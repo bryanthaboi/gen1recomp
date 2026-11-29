@@ -605,12 +605,16 @@ local function haveBridge()
     or osName == "UWP"
 end
 
+-- Same allowlist rule as haveBridge. NX is listed because the Switch build's
+-- love-nx is patched with a native curl bridge (ports/switch/love-nx); the
+-- Switch cannot spawn curl, so that bridge is save sync's only transport.
 local function haveRequestBridge()
   if not (love and love.system and type(love.system.httpRequest) == "function") then
     return false
   end
   local osName = love.system.getOS and love.system.getOS()
-  return osName == "Android" or osName == "iOS" or osName == "UWP"
+  return osName == "Android" or osName == "iOS" or osName == "NX"
+    or osName == "UWP"
 end
 
 -- Is any transport available at all?  Callers gate on this, never on curl.

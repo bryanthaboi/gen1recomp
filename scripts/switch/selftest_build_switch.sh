@@ -53,6 +53,7 @@ printf '%s' "$HELP_LC" | grep -q 'loose' || MISSING="${MISSING} loose"
 printf '%s' "$HELP_LC" | grep -q 'fused' || MISSING="${MISSING} fused"
 printf '%s' "$HELP_LC" | grep -Eq 'devkitpro' || MISSING="${MISSING} DEVKITPRO"
 printf '%s' "$HELP_LC" | grep -Eq 'auto-download|downloads' || MISSING="${MISSING} auto-download"
+printf '%s' "$HELP_LC" | grep -q 'ports/switch/love-nx' || MISSING="${MISSING} love-nx-patch"
 printf '%s' "$HELP_LC" | grep -Eq 'non-goal|does not|never' || MISSING="${MISSING} non-goals"
 if [ -z "$MISSING" ]; then
   ok "build_switch.sh --help mentions fetch, loose, fused, DEVKITPRO (+ auto-download/non-goals)"
@@ -83,8 +84,8 @@ printf 'PK\x03\x04' > "$FAKE_LOVE"  # minimal placeholder; assemble only checks 
 
 # Temporarily hide the pin dir if present by pointing ROOT's pin via a subshell
 # that moves the pin aside — or run assemble against a missing path by
-# ensuring .bazinga/love-nx/11.5-nx1/love.nro is absent for this check.
-PIN_DIR="$ROOT/.bazinga/love-nx/11.5-nx1"
+# ensuring the built love.nro (.bazinga/love-nx/<RUNTIME_TAG>/) is absent.
+PIN_DIR="$(love_nx_dir)"
 PIN_BACKUP=""
 if [ -f "$PIN_DIR/love.nro" ]; then
   PIN_BACKUP="$STAGING/love.nro.bak"
@@ -164,8 +165,9 @@ if [ -d "$PIN_DIR" ]; then
   PIN_MOVED="$STAGING/pin-backup"
   mv "$PIN_DIR" "$PIN_MOVED"
 fi
-# Closed port / unreachable host — no real network asset required.
-GEN1_LOVE_NX_BASE_URL="http://127.0.0.1:1" \
+# Closed port / unreachable host — no real network asset required. The source
+# fetch is the first network step, so it is the one that fails.
+GEN1_LOVE_NX_REPO_URL="http://127.0.0.1:1/love-nx.git" \
   "$ROOT/scripts/switch/fetch_love_nx.sh" >"$FETCH_FAIL_OUT" 2>"$FETCH_FAIL_ERR" || FETCH_FAIL_RC=$?
 if [ -n "$PIN_MOVED" ]; then
   rm -rf "$PIN_DIR"
@@ -173,7 +175,7 @@ if [ -n "$PIN_MOVED" ]; then
 fi
 if [ "$FETCH_FAIL_RC" -ne 0 ] \
   && grep -q 'download failed:' "$FETCH_FAIL_ERR" \
-  && grep -Eq 'curl exit|wget exit|HTTP status' "$FETCH_FAIL_ERR" \
+  && grep -Eq 'git exit|curl exit|wget exit|HTTP status' "$FETCH_FAIL_ERR" \
   && grep -q 'retry: scripts/build_switch.sh --fetch' "$FETCH_FAIL_ERR"; then
   ok "fetch network failure cites URL status and retry --fetch"
 else

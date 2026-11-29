@@ -96,7 +96,7 @@ end
 function SwitchDiagnostics.identityOverlay()
   if identityLine then return identityLine end
   local gitCommit = os.getenv("POKEPORT_GIT_COMMIT") or "unknown"
-  local loveNxTag = "11.5-nx1"
+  local loveNxTag = "11.5-nx1-g1r1"
   local buildVersion = "dev"
   local filesystem = fs()
   if filesystem then

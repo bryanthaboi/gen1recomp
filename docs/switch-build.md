@@ -6,8 +6,10 @@ at your microSD root. See [switch-install.md](switch-install.md).
 This guide is for contributors who build Gen1Recomp for Switch from source.
 
 > Releases ship `gen1recomp-*-switch.zip` (SD tree under `switch/gen1recomp/`).
-> Runtime target is pinned [love-nx](https://github.com/retronx-team/love-nx)
-> `11.5-nx1`. Player install and limitations: [switch-install.md](switch-install.md).
+> Runtime target is [love-nx](https://github.com/retronx-team/love-nx)
+> `11.5-nx1`, built from pinned source with the patch in
+> [`ports/switch/love-nx/`](../ports/switch/love-nx/README.md) (native HTTPS
+> bridge for save sync). Player install and limitations: [switch-install.md](switch-install.md).
 
 ---
 
@@ -89,7 +91,7 @@ See `ports/switch/ota-launcher/README.md` and
 
 | Mode | What it does |
 | ---- | ------------ |
-| `--fetch` | Downloads pinned **love.nro** + **love.elf** into `.bazinga/love-nx/11.5-nx1/` and verifies SHA-256 against `scripts/switch/love-nx-11.5-nx1.sha256`. |
+| `--fetch` | Builds **love.nro** + **love.elf** from pinned love-nx source plus `ports/switch/love-nx/*.patch` into `.bazinga/love-nx/<RUNTIME_TAG>/` (pins in `ports/switch/love-nx/love-nx.pin`). Skips the build when `build.stamp` matches the current inputs. |
 | `--loose` | Packs `game.love`, copies pinned `love.nro` → `dist/switch/loose/` as `gen1recomp.nro` + `game.love` side by side. Needs the pin. |
 | `--fused` | Builds fused game NRO, OTA launcher NRO, and dual-NRO SD zip. **Requires DEVKITPRO** + `switch-dev`. OTA launcher: native packages or Docker. GitHub Releases publish the **zip only**. |
 
@@ -99,9 +101,16 @@ Rules:
 - `--loose` and `--fused` are **XOR**. Pick one packaging path per run.
 - `--version X.Y.Z` sets the NACP / filename version (defaults to short git SHA).
 
-### What `--fetch` downloads
+### What `--fetch` downloads and builds
 
-Only the two pinned love-nx release assets (`love.nro`, `love.elf`). It does
+It downloads only the pinned love-nx source commit and the pinned CA bundle
+(`cacert-*.pem` from curl.se, checked by SHA-256, compiled into the engine),
+applies `ports/switch/love-nx/*.patch`, and builds with love-nx's own
+`build.sh`: in the devkitPro Docker image named in
+`scripts/switch/dkp-docker.image`, or natively on Linux when devkitPro and the
+Switch portlibs are installed (`GEN1_LOVE_NX_BUILD=docker|native` forces a
+route). The build takes about a minute; CI caches `.bazinga/love-nx/` keyed on
+`ports/switch/love-nx/**` and `scripts/switch/fetch_love_nx.sh`. It does
 **not** install:
 
 - devkitPro / `dkp-pacman` / `switch-dev`
@@ -130,7 +139,7 @@ macOS / Linux / Windows / Docker hints and a pointer to this doc.
 From the repo root:
 
 ```sh
-# Download pinned love-nx only
+# Build the pinned, patched love-nx only
 scripts/build_switch.sh --fetch
 
 # Loose pair for iteration (fetch + assemble)

@@ -737,11 +737,15 @@ jobs:
         if: needs.notes.result == 'success'
         run: cp dist/release-notes/release-notes.md PATCH_NOTES.md
 
-      - name: Restore pinned love-nx binaries
+      # love-nx is built from pinned source plus ports/switch/love-nx/*.patch
+      # (the native HTTPS bridge save sync needs). The build takes minutes, so
+      # cache it on everything that decides its bytes; --fetch below verifies
+      # the restored copy against its build.stamp and rebuilds on any change.
+      - name: Restore built love-nx runtime
         uses: actions/cache@v6
         with:
-          path: .bazinga/love-nx/11.5-nx1
-          key: love-nx-11.5-nx1-${{ hashFiles('scripts/switch/love-nx-11.5-nx1.sha256') }}
+          path: .bazinga/love-nx
+          key: love-nx-${{ hashFiles('ports/switch/love-nx/**', 'scripts/switch/fetch_love_nx.sh') }}
 
       - name: Build Switch
         run: |

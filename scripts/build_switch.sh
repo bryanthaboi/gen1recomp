@@ -9,11 +9,14 @@
 #   scripts/build_switch.sh --fetch --fused [--version X.Y.Z]
 #
 # Modes:
-#   --fetch   Download pinned love.nro + love.elf into
-#             .bazinga/love-nx/11.5-nx1/ and verify SHA-256 against
-#             scripts/switch/love-nx-11.5-nx1.sha256.
-#             Auto-downloads those two release assets only.
-#             Does NOT install devkitPro / dkp-pacman.
+#   --fetch   Build love.nro + love.elf from pinned love-nx source plus
+#             ports/switch/love-nx/*.patch (native HTTPS bridge for save
+#             sync) into .bazinga/love-nx/<RUNTIME_TAG>/; see
+#             ports/switch/love-nx/love-nx.pin. Auto-downloads the pinned
+#             source commit and CA bundle only, then builds in the pinned
+#             devkitPro Docker image (or native devkitPro on Linux).
+#             Skips the build when the stamp matches. Does NOT install
+#             devkitPro / dkp-pacman / Docker.
 #
 #   --loose   Pack game.love and copy pinned love.nro → dist/switch/loose/
 #             (gen1recomp.nro + game.love side by side). Requires the pin
@@ -52,7 +55,7 @@ say()  { printf '\033[1;32m==>\033[0m %s\n' "$*" >&2; }
 fail() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
 usage() {
-  sed -n '2,38p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,41p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 while [ $# -gt 0 ]; do

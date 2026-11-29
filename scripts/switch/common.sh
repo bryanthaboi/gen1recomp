@@ -39,6 +39,74 @@ fail_need_fetch() {
   fail "${1:-missing pinned love-nx} — run: scripts/build_switch.sh --fetch"
 }
 
+# ---------------------------------------------------------------------------
+# love-nx runtime, built from pinned source (scripts/switch/fetch_love_nx.sh)
+# ---------------------------------------------------------------------------
+LOVE_NX_PIN_FILE="$ROOT/ports/switch/love-nx/love-nx.pin"
+
+# Value of KEY in ports/switch/love-nx/love-nx.pin.
+love_nx_pin() {
+  local key="$1" line
+  [ -f "$LOVE_NX_PIN_FILE" ] || fail "missing love-nx pin: $LOVE_NX_PIN_FILE"
+  line="$(grep -E "^${key}=" "$LOVE_NX_PIN_FILE" | head -1 || true)"
+  [ -n "$line" ] || fail "love-nx pin has no $key: $LOVE_NX_PIN_FILE"
+  printf '%s' "${line#*=}"
+}
+
+# Where the built love.nro / love.elf / build.stamp live.
+love_nx_dir() {
+  printf '%s' "$ROOT/.bazinga/love-nx/$(love_nx_pin RUNTIME_TAG)"
+}
+
+# One digest over everything that decides the runtime's bytes: the pin, every
+# patch, and the build script. A change to any of them means a rebuild.
+love_nx_inputs_sha() {
+  local listing f
+  listing="$(mktemp "${TMPDIR:-/tmp}/love-nx-inputs.XXXXXX")"
+  {
+    printf '%s  %s\n' "$(sha256_file "$LOVE_NX_PIN_FILE")" "love-nx.pin"
+    while IFS= read -r f; do
+      printf '%s  %s\n' "$(sha256_file "$f")" "$(basename "$f")"
+    done < <(find "$ROOT/ports/switch/love-nx" -maxdepth 1 -name '*.patch' | LC_ALL=C sort)
+    printf '%s  %s\n' "$(sha256_file "$ROOT/scripts/switch/fetch_love_nx.sh")" "fetch_love_nx.sh"
+  } > "$listing"
+  sha256_file "$listing"
+  rm -f "$listing"
+}
+
+# dkp packages a native love-nx build needs (the Docker image has them all).
+LOVE_NX_PKGS=(switch-cmake switch-sdl2 switch-physfs switch-openal-soft
+  switch-freetype switch-harfbuzz switch-libmodplug switch-libtheora
+  switch-libvorbis switch-libvorbisidec switch-libogg switch-mesa
+  switch-libdrm_nouveau switch-libpng switch-bzip2 switch-zlib
+  switch-curl switch-mbedtls)
+
+love_nx_native_ready() {
+  devkitpro_ready || return 1
+  command -v cmake >/dev/null 2>&1 || return 1
+  [ -f "$DEVKITPRO/cmake/Switch.cmake" ] || return 1
+  local lib
+  for lib in SDL2 physfs openal freetype harfbuzz modplug theora vorbisidec \
+             EGL drm_nouveau curl mbedtls; do
+    [ -f "$DEVKITPRO/portlibs/switch/lib/lib$lib.a" ] || return 1
+  done
+}
+
+fail_love_nx_toolchain() {
+  fail "$(cat <<'EOF'
+--fetch builds love-nx from pinned source and needs Docker (any OS) or, on
+Linux, a native devkitPro with the Switch portlibs:
+
+  Docker:   install Docker; the build uses scripts/switch/dkp-docker.image
+  Native:   sudo dkp-pacman -S switch-dev switch-portlibs switch-cmake
+
+Then re-run: scripts/build_switch.sh --fetch
+
+See docs/switch-build.md (mode --fetch).
+EOF
+)"
+}
+
 # OTA launcher native build packages (shared with install_devkitpro_deps.sh).
 OTA_LAUNCHER_PKGS=(switch-curl switch-mbedtls switch-zlib switch-zziplib)
 
