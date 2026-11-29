@@ -1,0 +1,189 @@
+diff --git a/repo/love/src/modules/system/nx/Http.cpp b/repo/love/src/modules/system/nx/Http.cpp
+index 8f9e788..7c7b75f 100644
+--- a/repo/love/src/modules/system/nx/Http.cpp
++++ b/repo/love/src/modules/system/nx/Http.cpp
+@@ -10,6 +10,7 @@
+ #include "Http.h"
+ 
+ #include <cctype>
++#include <cstdio>
+ #include <cstring>
+ #include <mutex>
+ #include <strings.h>
+@@ -78,6 +79,16 @@ size_t writeMemory(char *ptr, size_t size, size_t nmemb, void *userdata)
+ 	return n;
+ }
+ 
++size_t writeFile(char *ptr, size_t size, size_t nmemb, void *userdata)
++{
++	return fwrite(ptr, size, nmemb, static_cast<FILE *>(userdata));
++}
++
++size_t discard(char *, size_t size, size_t nmemb, void *)
++{
++	return size * nmemb;
++}
++
+ // One easy handle with the rules every bridge call shares.
+ CURL *newHandle(const char *url, const char *userAgent, char *errbuf)
+ {
+@@ -131,6 +142,97 @@ std::string errorText(CURLcode code, const char *errbuf)
+ 
+ } // anonymous namespace
+ 
++bool httpDownload(const char *url, const char *destPath,
++                  const char *userAgent, const char *accept)
++{
++	std::string err;
++	if (url == nullptr || destPath == nullptr || !startsWithHttps(url))
++		return false;
++	if ((userAgent != nullptr && isUnsafeField(userAgent))
++		|| (accept != nullptr && isUnsafeField(accept)))
++		return false;
++	if (!ensureInit(err))
++		return false;
++
++	std::string part = std::string(destPath) + ".part";
++	FILE *file = fopen(part.c_str(), "wb");
++	if (file == nullptr)
++		return false;
++
++	char errbuf[CURL_ERROR_SIZE];
++	CURL *curl = newHandle(url, userAgent, errbuf);
++	if (curl == nullptr)
++	{
++		fclose(file);
++		remove(part.c_str());
++		return false;
++	}
++	struct curl_slist *headers = nullptr;
++	if (accept != nullptr)
++	{
++		headers = curl_slist_append(headers, (std::string("Accept: ") + accept).c_str());
++		curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
++	}
++	curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeFile);
++	curl_easy_setopt(curl, CURLOPT_WRITEDATA, file);
++
++	CURLcode rc = curl_easy_perform(curl);
++	long status = 0;
++	curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
++	curl_easy_cleanup(curl);
++	curl_slist_free_all(headers);
++
++	long size = ftell(file);
++	bool closed = fclose(file) == 0;
++	if (rc != CURLE_OK || status < 200 || status > 299 || !closed || size <= 0)
++	{
++		remove(part.c_str());
++		return false;
++	}
++
++	remove(destPath);
++	if (rename(part.c_str(), destPath) != 0)
++	{
++		remove(part.c_str());
++		return false;
++	}
++	return true;
++}
++
++bool httpPost(const char *url, const char *body, size_t bodyLen,
++              const char *contentType, const char *userAgent)
++{
++	std::string err;
++	if (url == nullptr || body == nullptr || !startsWithHttps(url))
++		return false;
++	if ((contentType != nullptr && isUnsafeField(contentType))
++		|| (userAgent != nullptr && isUnsafeField(userAgent)))
++		return false;
++	if (!ensureInit(err))
++		return false;
++
++	char errbuf[CURL_ERROR_SIZE];
++	CURL *curl = newHandle(url, userAgent, errbuf);
++	if (curl == nullptr)
++		return false;
++	struct curl_slist *headers = nullptr;
++	headers = curl_slist_append(headers, (std::string("Content-Type: ")
++		+ (contentType != nullptr ? contentType : "text/plain")).c_str());
++	headers = curl_slist_append(headers, "Expect:");
++	curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
++	curl_easy_setopt(curl, CURLOPT_POST, 1L);
++	curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body);
++	curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE_LARGE, (curl_off_t) bodyLen);
++	curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, discard);
++
++	CURLcode rc = curl_easy_perform(curl);
++	long status = 0;
++	curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
++	curl_easy_cleanup(curl);
++	curl_slist_free_all(headers);
++	return rc == CURLE_OK && status >= 200 && status <= 299;
++}
++
+ void httpRequest(const char *url, const char *method,
+                  const std::vector<std::string> &headerPairs,
+                  const char *body, size_t bodyLen,
+diff --git a/repo/love/src/modules/system/nx/Http.h b/repo/love/src/modules/system/nx/Http.h
+index 9dcb5cf..e277afa 100644
+--- a/repo/love/src/modules/system/nx/Http.h
++++ b/repo/love/src/modules/system/nx/Http.h
+@@ -24,6 +24,12 @@ namespace system
+ namespace nx
+ {
+ 
++bool httpDownload(const char *url, const char *destPath,
++                  const char *userAgent, const char *accept);
++
++bool httpPost(const char *url, const char *body, size_t bodyLen,
++              const char *contentType, const char *userAgent);
++
+ // Request with a method, flat name/value header list and optional body.
+ // Always fills `out` with an envelope: "STATUS <code>\n<body>" or
+ // "ERROR <one-line text>\n".
+diff --git a/repo/love/src/modules/system/wrap_System.cpp b/repo/love/src/modules/system/wrap_System.cpp
+index 3a37c10..5f46c5b 100644
+--- a/repo/love/src/modules/system/wrap_System.cpp
++++ b/repo/love/src/modules/system/wrap_System.cpp
+@@ -108,6 +108,31 @@ int w_hasBackgroundMusic(lua_State *L)
+ }
+ 
+ #ifdef LOVE_NX
++int w_httpDownload(lua_State *L)
++{
++	const char *url = luaL_checkstring(L, 1);
++	const char *dest = luaL_checkstring(L, 2);
++	const char *ua = luaL_optstring(L, 3, nullptr);
++	const char *accept = luaL_optstring(L, 4, nullptr);
++	bool ok = false;
++	luax_catchexcept(L, [&]() { ok = nx::httpDownload(url, dest, ua, accept); });
++	luax_pushboolean(L, ok);
++	return 1;
++}
++
++int w_httpPost(lua_State *L)
++{
++	const char *url = luaL_checkstring(L, 1);
++	size_t bodyLen = 0;
++	const char *body = luaL_checklstring(L, 2, &bodyLen);
++	const char *ct = luaL_optstring(L, 3, nullptr);
++	const char *ua = luaL_optstring(L, 4, nullptr);
++	bool ok = false;
++	luax_catchexcept(L, [&]() { ok = nx::httpPost(url, body, bodyLen, ct, ua); });
++	luax_pushboolean(L, ok);
++	return 1;
++}
++
+ /*
+  * Gen1Recomp: love.system.httpRequest(url, method, headers, body, userAgent)
+  * -> envelope, the same Lua contract as the Android build's bridge.
+@@ -166,6 +191,8 @@ static const luaL_Reg functions[] =
+ 	{ "vibrate", w_vibrate },
+ 	{ "hasBackgroundMusic", w_hasBackgroundMusic },
+ #ifdef LOVE_NX
++	{ "httpDownload", w_httpDownload },
++	{ "httpPost", w_httpPost },
+ 	{ "httpRequest", w_httpRequest },
+ #endif
+ 	{ 0, 0 }

@@ -17,6 +17,11 @@ static std::string req(const char *url, const char *method = "GET", std::vector<
 }
 int main() {
   std::string r;
+  for (int i = 0; i < 3 && head(r) != "STATUS 200"; i++) r = req("https://httpbin.org/get");
+  if (head(r) != "STATUS 200") {
+    printf("httpbin.org is not answering (%s), so most checks cannot run. Try again later.\n", head(r).c_str());
+    return 2;
+  }
   r = req("https://example.com/"); expect(head(r) == "STATUS 200", "GET example.com", head(r));
   r = req("https://sync.147.182.215.255.sslip.io/"); expect(head(r).rfind("STATUS ", 0) == 0, "sync server TLS chain (ISRG Root X2 / Root YE) verifies", head(r));
   r = req("http://example.com/"); expect(head(r) == "ERROR https only", "plain http refused", head(r));
@@ -48,6 +53,24 @@ int main() {
   r = req("https://example.com/", "GET", {"x-a", std::string("ok\0Injected: 1", 14)}); expect(head(r) == "ERROR bad request header", "NUL in value refused", head(r));
   { std::string out; httpRequest("https://example.com/", "GET", {}, nullptr, 0, "ua\r\nX-Evil: 1", out);
     expect(head(out) == "ERROR bad request header", "CRLF in user agent refused", head(out)); }
+  bool dl = httpDownload("https://example.com/", "/tmp/g1r-dl.html", "gen1recomp-hosttest", "text/html");
+  FILE *f = fopen("/tmp/g1r-dl.html", "rb"); expect(dl && f != nullptr, "httpDownload writes the file", dl ? "true" : "false"); if (f) fclose(f);
+  FILE *p = fopen("/tmp/g1r-dl.html.part", "rb"); expect(p == nullptr, "no .part left behind", ""); if (p) fclose(p);
+  dl = httpDownload("https://github.com/bryanthaboi/gen1recomp-mod-index/archive/refs/heads/main.zip", "/tmp/g1r-index.zip", "gen1recomp-mod-index", nullptr);
+  expect(dl, "httpDownload follows GitHub's redirect to its download host", dl ? "true" : "false");
+  f = fopen("/tmp/g1r-keep.txt", "wb"); if (f) { fputs("good", f); fclose(f); }
+  dl = httpDownload("https://httpbin.org/status/404", "/tmp/g1r-keep.txt", nullptr, nullptr); expect(!dl, "httpDownload 404 is false", dl ? "true" : "false");
+  char keep[8] = {0}; f = fopen("/tmp/g1r-keep.txt", "rb"); if (f) { fread(keep, 1, 4, f); fclose(f); }
+  expect(std::string(keep) == "good", "a failed download leaves the old file alone", keep);
+  dl = httpDownload("http://example.com/", "/tmp/g1r-http.html", nullptr, nullptr); expect(!dl, "httpDownload refuses plain http", dl ? "true" : "false");
+  dl = httpDownload("https://expired.badssl.com/", "/tmp/g1r-bad.html", nullptr, nullptr); expect(!dl, "httpDownload refuses a bad cert", dl ? "true" : "false");
+  bool posted = httpPost("https://httpbin.org/post", "log line\n", 9, "text/plain", nullptr); expect(posted, "httpPost 2xx is true", posted ? "true" : "false");
+  posted = httpPost("https://httpbin.org/status/500", "x", 1, nullptr, nullptr); expect(!posted, "httpPost 500 is false", posted ? "true" : "false");
+  posted = httpPost("https://httpbin.org/post", "x", 1, "text/plain\r\nX-Evil: 1", nullptr); expect(!posted, "httpPost refuses CRLF in content type", posted ? "true" : "false");
+  posted = httpPost("https://httpbin.org/post", "x", 1, nullptr, "ua\r\nX-Evil: 1"); expect(!posted, "httpPost refuses CRLF in user agent", posted ? "true" : "false");
+  dl = httpDownload("https://example.com/", "/tmp/g1r-ua.html", "ua\r\nX-Evil: 1", nullptr); expect(!dl, "httpDownload refuses CRLF in user agent", dl ? "true" : "false");
+  dl = httpDownload("https://example.com/", "/tmp/g1r-acc.html", nullptr, "text/html\r\nX-Evil: 1"); expect(!dl, "httpDownload refuses CRLF in accept", dl ? "true" : "false");
+
   printf("\n%d failed\n", fails);
   return fails ? 1 : 0;
 }
