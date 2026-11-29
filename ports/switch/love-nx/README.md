@@ -26,10 +26,18 @@ Android build's bridge (`mobile/android/.../GameActivity.httpRequest`):
 
 It is devkitPro's libcurl, whose TLS runs in the console's own ssl service
 (curl's "libnx" backend, the same one the OTA launcher uses), with peer, host
-name and date checks on. The trusted roots are the Mozilla bundle pinned in
-`love-nx.pin`, compiled into the engine and imported into each TLS context
-(what `CURLOPT_CAINFO` does with a file), so loose and fused installs need no
-certificate file on the SD card.
+name and date checks on. Servers are checked against the console firmware's
+built-in list of trusted certificate authorities; nothing is shipped on top.
+
+Measured on a Switch OLED: expired, self-signed, wrong-host and
+untrusted-root certificates (badssl.com) are all refused; the sync server,
+`api.github.com` and GitHub downloads connect; a few sites whose CA the
+firmware does not carry (example.com, www.ssl.com, Let's Encrypt's
+root-X2-only test site) do not. Importing the whole curl.se CA bundle into the
+ssl service with `sslContextImportServerPki` made no difference to any of
+those results, so the engine does not carry one. If a host G1R needs ever
+lacks a CA in the firmware list, importing just that CA (one object per
+import; libnx documents a limit of 71) is the place to start.
 
 Only `httpRequest` is exported. `httpDownload` is not, so **FIND MODS**,
 **DOWNLOAD SHADERS** and patch notes stay off on Switch as before.
@@ -38,9 +46,9 @@ Only `httpRequest` is exported. `httpDownload` is not, so **FIND MODS**,
 
 | File | What it is |
 | ---- | ---------- |
-| `love-nx.pin` | love-nx commit, runtime tag and CA bundle pins |
+| `love-nx.pin` | love-nx commit, runtime tag and build image pins |
 | `*.patch` | applied in name order to the pinned love-nx checkout |
-| `hosttest/` | manual check: the bridge built for Linux against curl 7.69.1, run against real HTTPS endpoints (needs Docker + network). It covers the request logic and the CA bundle, not the console's ssl service |
+| `hosttest/` | manual check: the bridge built for Linux against curl 7.69.1, run against real HTTPS endpoints (needs Docker + network). It covers the request logic, not the console's ssl service |
 
 `scripts/build_switch.sh --fetch` (`scripts/switch/fetch_love_nx.sh`) does the
 checkout, patching and build; see [docs/switch-build.md](../../../docs/switch-build.md).
@@ -51,7 +59,7 @@ checkout, patching and build; see [docs/switch-build.md](../../../docs/switch-bu
 scripts/build_switch.sh --fetch                 # checkout + patch in .bazinga/src/love-nx-11.5-nx1
 cd .bazinga/src/love-nx-11.5-nx1                # edit repo/love/... there
 git add -N repo/love/src/modules/system/nx/Http.cpp repo/love/src/modules/system/nx/Http.h
-git diff --binary -- . ':!repo/love/src/modules/system/nx/ca_bundle.inc' \
+git diff --binary \
   > ../../../ports/switch/love-nx/0001-gen1recomp-https-bridge.patch
 ```
 

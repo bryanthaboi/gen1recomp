@@ -13,7 +13,7 @@
 #             ports/switch/love-nx/*.patch (native HTTPS bridge for save
 #             sync) into .bazinga/love-nx/<RUNTIME_TAG>/; see
 #             ports/switch/love-nx/love-nx.pin. Auto-downloads the pinned
-#             source commit and CA bundle only, then builds in the pinned
+#             source commit only, then builds in the pinned
 #             devkitPro Docker image (or native devkitPro on Linux).
 #             Skips the build when the stamp matches. Does NOT install
 #             devkitPro / dkp-pacman / Docker.

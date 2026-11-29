@@ -1,8 +1,7 @@
 # love-nx runtime for the Switch build, built from pinned source.
 #
 # scripts/switch/fetch_love_nx.sh checks out LOVE_NX_COMMIT, applies every
-# *.patch in this folder, compiles in the CA bundle below, and builds
-# love.nro + love.elf into .bazinga/love-nx/$RUNTIME_TAG/ inside DKP_IMAGE.
+# *.patch in this folder, and builds love.nro + love.elf into .bazinga/love-nx/$RUNTIME_TAG/ inside DKP_IMAGE.
 #
 # Stock love-nx has no HTTPS transport, so the patch adds the native
 # love.system.httpRequest bridge that save sync uses (same Lua contract as the
@@ -10,7 +9,7 @@
 #
 # Everything that decides the engine's bytes is pinned here: the source
 # commit, the devkitPro image (its toolchain, libnx and switch-curl end up in
-# love.nro) and the CA bundle. Changing any value here, a patch, or
+# love.nro). Changing any value here, a patch, or
 # fetch_love_nx.sh rebuilds the runtime and changes CI's cache key.
 
 RUNTIME_TAG=11.5-nx1-g1r1
@@ -23,8 +22,3 @@ LOVE_NX_COMMIT=289e646a3ea439568796580665215a58044bb498
 # runners pull the same devkitPro release). Refresh: docker pull devkitpro/devkita64:latest
 # and docker image inspect --format '{{index .RepoDigests 0}}' devkitpro/devkita64:latest
 DKP_IMAGE=devkitpro/devkita64@sha256:1fc388c3a0d34bd2045a6dadcb1020e069d5f876a187fd705de14b4440c00282
-
-# Mozilla's trusted roots as published by curl.se (dated, immutable file).
-# Bump both lines together to refresh: https://curl.se/docs/caextract.html
-CACERT_NAME=cacert-2026-11-05.pem
-CACERT_SHA256=427c064216761a1e72a8b30f0d954d08cb6e4435a82091fb865afd20c8497285

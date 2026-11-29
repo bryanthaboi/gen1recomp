@@ -103,9 +103,7 @@ Rules:
 
 ### What `--fetch` downloads and builds
 
-It downloads only the pinned love-nx source commit and the pinned CA bundle
-(`cacert-*.pem` from curl.se, checked by SHA-256, compiled into the engine),
-applies `ports/switch/love-nx/*.patch`, and builds with love-nx's own
+It downloads only the pinned love-nx source commit, applies `ports/switch/love-nx/*.patch`, and builds with love-nx's own
 `build.sh` inside the devkitPro Docker image pinned by digest as `DKP_IMAGE`
 in `ports/switch/love-nx/love-nx.pin` (its toolchain, libnx and switch-curl
 are compiled into the engine, so it is pinned with the source). **`--fetch`
