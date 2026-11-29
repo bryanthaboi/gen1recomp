@@ -94,11 +94,12 @@ love_nx_native_ready() {
 
 fail_love_nx_toolchain() {
   fail "$(cat <<'EOF'
---fetch builds love-nx from pinned source and needs Docker (any OS) or, on
-Linux, a native devkitPro with the Switch portlibs:
+--fetch builds love-nx from pinned source inside the devkitPro Docker image
+pinned in ports/switch/love-nx/love-nx.pin (DKP_IMAGE), so it needs Docker.
 
-  Docker:   install Docker; the build uses scripts/switch/dkp-docker.image
-  Native:   sudo dkp-pacman -S switch-dev switch-portlibs switch-cmake
+  Docker:   install Docker and start it
+  Native:   (Linux, local work only) GEN1_LOVE_NX_BUILD=native with
+            sudo dkp-pacman -S switch-dev switch-portlibs switch-cmake
 
 Then re-run: scripts/build_switch.sh --fetch
 

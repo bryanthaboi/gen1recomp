@@ -106,12 +106,15 @@ Rules:
 It downloads only the pinned love-nx source commit and the pinned CA bundle
 (`cacert-*.pem` from curl.se, checked by SHA-256, compiled into the engine),
 applies `ports/switch/love-nx/*.patch`, and builds with love-nx's own
-`build.sh`: in the devkitPro Docker image named in
-`scripts/switch/dkp-docker.image`, or natively on Linux when devkitPro and the
-Switch portlibs are installed (`GEN1_LOVE_NX_BUILD=docker|native` forces a
-route). The build takes about a minute; CI caches `.bazinga/love-nx/` keyed on
-`ports/switch/love-nx/**` and `scripts/switch/fetch_love_nx.sh`. It does
-**not** install:
+`build.sh` inside the devkitPro Docker image pinned by digest as `DKP_IMAGE`
+in `ports/switch/love-nx/love-nx.pin` (its toolchain, libnx and switch-curl
+are compiled into the engine, so it is pinned with the source). **`--fetch`
+therefore needs Docker**, including on the self-hosted Mac runner.
+`GEN1_LOVE_NX_BUILD=native` builds with a local devkitPro instead (Linux only,
+for local work; that toolchain is not pinned). The build takes about a minute
+on an Apple-silicon Mac; `build.stamp` next to the binaries records the input
+hash, image and checksums, and CI caches `.bazinga/love-nx/` keyed on the pin,
+the patches and `scripts/switch/fetch_love_nx.sh`. It does **not** install:
 
 - devkitPro / `dkp-pacman` / `switch-dev`
 - Docker

@@ -29,10 +29,10 @@ index 72e8d84..5153a84 100644
  endif()
 diff --git a/repo/love/src/modules/system/nx/Http.cpp b/repo/love/src/modules/system/nx/Http.cpp
 new file mode 100644
-index 0000000..d2cf4ac
+index 0000000..b67b633
 --- /dev/null
 +++ b/repo/love/src/modules/system/nx/Http.cpp
-@@ -0,0 +1,288 @@
+@@ -0,0 +1,296 @@
 +/**
 + * Gen1Recomp addition to love-nx: native HTTPS bridge for Nintendo Switch.
 + * See Http.h for the contract.
@@ -232,6 +232,14 @@ index 0000000..d2cf4ac
 +		}
 +	}
 +
++	// curl writes the user agent into the request verbatim, so it gets the
++	// same check as every other header field.
++	if (userAgent != nullptr && isUnsafeField(userAgent))
++	{
++		out = "ERROR bad request header\n";
++		return;
++	}
++
 +	if (!startsWithHttps(url))
 +	{
 +		out = "ERROR https only\n";
@@ -367,7 +375,7 @@ index 0000000..9dcb5cf
 +
 +#endif // LOVE_SYSTEM_NX_HTTP_H
 diff --git a/repo/love/src/modules/system/wrap_System.cpp b/repo/love/src/modules/system/wrap_System.cpp
-index d0d2db7..b4c9abb 100644
+index d0d2db7..3a37c10 100644
 --- a/repo/love/src/modules/system/wrap_System.cpp
 +++ b/repo/love/src/modules/system/wrap_System.cpp
 @@ -22,6 +22,12 @@
@@ -383,7 +391,7 @@ index d0d2db7..b4c9abb 100644
  namespace love
  {
  namespace system
-@@ -101,6 +107,48 @@ int w_hasBackgroundMusic(lua_State *L)
+@@ -101,6 +107,54 @@ int w_hasBackgroundMusic(lua_State *L)
  	return 1;
  }
  
@@ -398,32 +406,38 @@ index d0d2db7..b4c9abb 100644
 + */
 +int w_httpRequest(lua_State *L)
 +{
++	// Every argument is read before anything is allocated, so a bad type
++	// raises its Lua error with nothing on the C++ side to unwind.
 +	const char *url = luaL_checkstring(L, 1);
 +	const char *method = luaL_optstring(L, 2, "GET");
-+
-+	std::vector<std::string> fields;
-+	if (!lua_isnoneornil(L, 3))
-+	{
++	bool hasHeaders = !lua_isnoneornil(L, 3);
++	if (hasHeaders)
 +		luaL_checktype(L, 3, LUA_TTABLE);
-+		size_t count = luax_objlen(L, 3);
-+		for (size_t i = 1; i <= count; i++)
-+		{
-+			lua_rawgeti(L, 3, (int) i);
-+			size_t len = 0;
-+			const char *field = lua_tolstring(L, -1, &len);
-+			fields.push_back(field != nullptr ? std::string(field, len) : std::string());
-+			lua_pop(L, 1);
-+		}
-+	}
-+
 +	size_t bodyLen = 0;
 +	const char *body = nullptr;
 +	if (!lua_isnoneornil(L, 4))
 +		body = luaL_checklstring(L, 4, &bodyLen);
 +	const char *ua = luaL_optstring(L, 5, nullptr);
 +
++	// Header fields are copied out first too: lua_tolstring can convert a
++	// number in place, but cannot raise once the table type is checked.
++	std::vector<std::string> fields;
 +	std::string out;
-+	nx::httpRequest(url, method, fields, body, bodyLen, ua, out);
++	luax_catchexcept(L, [&]() {
++		if (hasHeaders)
++		{
++			size_t count = luax_objlen(L, 3);
++			for (size_t i = 1; i <= count; i++)
++			{
++				lua_rawgeti(L, 3, (int) i);
++				size_t len = 0;
++				const char *field = lua_tolstring(L, -1, &len);
++				fields.push_back(field != nullptr ? std::string(field, len) : std::string());
++				lua_pop(L, 1);
++			}
++		}
++		nx::httpRequest(url, method, fields, body, bodyLen, ua, out);
++	});
 +	lua_pushlstring(L, out.data(), out.size());
 +	return 1;
 +}
@@ -432,7 +446,7 @@ index d0d2db7..b4c9abb 100644
  static const luaL_Reg functions[] =
  {
  	{ "getOS", w_getOS },
-@@ -111,6 +159,9 @@ static const luaL_Reg functions[] =
+@@ -111,6 +165,9 @@ static const luaL_Reg functions[] =
  	{ "openURL", w_openURL },
  	{ "vibrate", w_vibrate },
  	{ "hasBackgroundMusic", w_hasBackgroundMusic },

@@ -7,19 +7,21 @@
 #   1. checks out LOVE_NX_COMMIT of love-nx (verified by commit id),
 #   2. downloads the pinned CA bundle from curl.se (verified by SHA-256),
 #   3. applies ports/switch/love-nx/*.patch -- the native HTTPS bridge
-#      (love.system.httpRequest / httpDownload / httpPost) that stock love-nx
-#      lacks, so save sync and downloads have a transport on Switch,
-#   4. builds with love-nx's own build.sh, in the pinned devkitPro Docker image
-#      (scripts/switch/dkp-docker.image, the image love-nx's CI uses) or with a
-#      native devkitPro install on Linux,
+#      (love.system.httpRequest) that stock love-nx lacks, so save sync has a
+#      transport on Switch,
+#   4. builds with love-nx's own build.sh inside DKP_IMAGE from the pin (the
+#      devkitPro image love-nx's own CI builds in, pinned by digest), or with
+#      a native devkitPro install on Linux when asked (GEN1_LOVE_NX_BUILD),
 #   5. writes .bazinga/love-nx/$RUNTIME_TAG/{love.nro,love.elf,build.stamp}.
 #
 # Idempotent: when build.stamp matches the current inputs (pin, patches, this
 # script) and the binaries' checksums, exits 0 without rebuilding.
 #
 # Env:
-#   GEN1_LOVE_NX_BUILD=docker|native  force a build route (default: auto)
-#   GEN1_DKP_IMAGE                    override the Docker image
+#   GEN1_LOVE_NX_BUILD=docker|native  build route (default docker; native is
+#                                     Linux-only and uses whatever devkitPro is
+#                                     installed, so it is for local work, not
+#                                     release builds)
 #   GEN1_LOVE_NX_REPO_URL             override the love-nx git URL (selftests)
 #   GEN1_CACERT_BASE_URL              override the CA bundle base URL (selftests)
 #
@@ -32,7 +34,6 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$SCRIPT_DIR/common.sh"
 
 PATCH_DIR="$ROOT/ports/switch/love-nx"
-DKP_IMAGE_FILE="$ROOT/scripts/switch/dkp-docker.image"
 
 RUNTIME_TAG="$(love_nx_pin RUNTIME_TAG)"
 LOVE_NX_REPO="${GEN1_LOVE_NX_REPO_URL:-$(love_nx_pin LOVE_NX_REPO)}"
@@ -40,6 +41,7 @@ LOVE_NX_TAG="$(love_nx_pin LOVE_NX_TAG)"
 LOVE_NX_COMMIT="$(love_nx_pin LOVE_NX_COMMIT)"
 CACERT_NAME="$(love_nx_pin CACERT_NAME)"
 CACERT_SHA256="$(love_nx_pin CACERT_SHA256)"
+DKP_IMAGE="$(love_nx_pin DKP_IMAGE)"
 CACERT_URL="${GEN1_CACERT_BASE_URL:-https://curl.se/ca}/$CACERT_NAME"
 
 LOVE_NX_DIR="$(love_nx_dir)"
@@ -104,24 +106,31 @@ command -v git >/dev/null 2>&1 || fail "need git to fetch love-nx source"
 # 1. Source at the pinned commit
 # ---------------------------------------------------------------------------
 say "fetching love-nx $LOVE_NX_TAG ($LOVE_NX_COMMIT)"
-rm -rf "$SRC_DIR"
-mkdir -p "$SRC_DIR"
+# Fetched beside the old tree and swapped in only once it is verified, so a
+# failed fetch (offline, selftests) leaves a working source tree alone.
+FETCH_DIR="$SRC_DIR.fetching"
+rm -rf "$FETCH_DIR"
+mkdir -p "$FETCH_DIR"
 GIT_ERR="$(mktemp "${TMPDIR:-/tmp}/love-nx-git.XXXXXX")"
 GIT_RC=0
 {
-  git -C "$SRC_DIR" init -q &&
-  git -C "$SRC_DIR" fetch -q --depth 1 "$LOVE_NX_REPO" "$LOVE_NX_COMMIT" &&
-  git -C "$SRC_DIR" -c advice.detachedHead=false checkout -q FETCH_HEAD
+  git -C "$FETCH_DIR" init -q &&
+  git -C "$FETCH_DIR" fetch -q --depth 1 "$LOVE_NX_REPO" "$LOVE_NX_COMMIT" &&
+  git -C "$FETCH_DIR" -c advice.detachedHead=false checkout -q FETCH_HEAD
 } 2>"$GIT_ERR" || GIT_RC=$?
 if [ "$GIT_RC" -ne 0 ]; then
   DETAIL="git exit $GIT_RC; $(tr '\n' ' ' <"$GIT_ERR" | sed 's/[[:space:]]*$//')"
   rm -f "$GIT_ERR"
-  fail_download "$LOVE_NX_REPO" "$DETAIL" "$SRC_DIR"
+  fail_download "$LOVE_NX_REPO" "$DETAIL" "$FETCH_DIR"
 fi
 rm -f "$GIT_ERR"
-GOT_COMMIT="$(git -C "$SRC_DIR" rev-parse HEAD)"
-[ "$GOT_COMMIT" = "$LOVE_NX_COMMIT" ] \
-  || fail "love-nx commit mismatch (expected $LOVE_NX_COMMIT, got $GOT_COMMIT)"
+GOT_COMMIT="$(git -C "$FETCH_DIR" rev-parse HEAD)"
+if [ "$GOT_COMMIT" != "$LOVE_NX_COMMIT" ]; then
+  rm -rf "$FETCH_DIR"
+  fail "love-nx commit mismatch (expected $LOVE_NX_COMMIT, got $GOT_COMMIT)"
+fi
+rm -rf "$SRC_DIR"
+mv "$FETCH_DIR" "$SRC_DIR"
 
 # ---------------------------------------------------------------------------
 # 2. Pinned CA bundle
@@ -168,51 +177,29 @@ CA_INC="$SRC_DIR/repo/love/src/modules/system/nx/ca_bundle.inc"
 # ---------------------------------------------------------------------------
 # 4. Build
 # ---------------------------------------------------------------------------
-resolve_dkp_image() {
-  if [ -n "${GEN1_DKP_IMAGE:-}" ]; then
-    printf '%s' "$GEN1_DKP_IMAGE"
-    return 0
-  fi
-  [ -f "$DKP_IMAGE_FILE" ] || fail "missing Docker image pin: $DKP_IMAGE_FILE"
-  local line
-  line="$(grep -v '^[[:space:]]*#' "$DKP_IMAGE_FILE" | grep -v '^[[:space:]]*$' | head -1 || true)"
-  [ -n "$line" ] || fail "empty Docker image pin: $DKP_IMAGE_FILE"
-  printf '%s' "$line"
-}
-
 cpu_count() {
   getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4
 }
 
-ROUTE="${GEN1_LOVE_NX_BUILD:-auto}"
-if [ "$ROUTE" = "auto" ]; then
-  # love-nx's build.sh assumes GNU userland (nproc, cp -u), so a native build
-  # is only attempted on Linux with every portlib present; elsewhere the
-  # Docker image is the same environment love-nx's own CI builds in.
-  if [ "$(uname -s)" = "Linux" ] && love_nx_native_ready; then
-    ROUTE=native
-  elif command -v docker >/dev/null 2>&1; then
-    ROUTE=docker
-  else
-    fail_love_nx_toolchain
-  fi
-fi
-
+ROUTE="${GEN1_LOVE_NX_BUILD:-docker}"
 JOBS="${JOBS:-$(cpu_count)}"
 case "$ROUTE" in
   native)
+    [ "$(uname -s)" = "Linux" ] || fail "GEN1_LOVE_NX_BUILD=native needs Linux (love-nx's build.sh assumes GNU nproc / cp -u)"
     love_nx_native_ready || fail_love_nx_toolchain
     say "building love-nx natively (JOBS=$JOBS)"
     (cd "$SRC_DIR" && JOBS="$JOBS" ./build.sh)
     ;;
   docker)
     command -v docker >/dev/null 2>&1 || fail_love_nx_toolchain
-    IMAGE="$(resolve_dkp_image)"
-    say "building love-nx in Docker ($IMAGE, JOBS=$JOBS)"
+    say "building love-nx in Docker ($DKP_IMAGE, JOBS=$JOBS)"
+    # Run as the calling user so the build tree stays deletable without root
+    # (rootful Docker on Linux would otherwise leave root-owned files behind).
     docker run --rm \
+      --user "$(id -u):$(id -g)" -e HOME=/tmp \
       -v "$SRC_DIR":/src -w /src \
       -e JOBS="$JOBS" \
-      "$IMAGE" \
+      "$DKP_IMAGE" \
       bash -c 'git config --global --add safe.directory "*" && ./build.sh'
     ;;
   *)
@@ -232,6 +219,8 @@ mkdir -p "$LOVE_NX_DIR"
 cp "$SRC_DIR/dist/love.nro" "$SRC_DIR/dist/love.elf" "$LOVE_NX_DIR/"
 cat > "$LOVE_NX_DIR/build.stamp" <<EOF
 inputs $INPUTS_SHA
+route $ROUTE
+image $([ "$ROUTE" = docker ] && printf '%s' "$DKP_IMAGE" || printf 'native devkitPro')
 commit $LOVE_NX_COMMIT
 cacert $CACERT_NAME
 love.nro $(sha256_file "$LOVE_NX_DIR/love.nro")

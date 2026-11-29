@@ -77,6 +77,8 @@ int main() {
   r = req("https://example.com/", "GET", {"Host: evil.com", "x"}); expect(head(r) == "ERROR bad request header", "colon in name refused", head(r));
   r = req("https://no-such-host.invalid/"); expect(head(r).rfind("ERROR", 0) == 0, "DNS failure is ERROR", head(r));
   r = req("https://example.com/", "GET", {"x-a", std::string("ok\0Injected: 1", 14)}); expect(head(r) == "ERROR bad request header", "NUL in value refused", head(r));
+  { std::string out; httpRequest("https://example.com/", "GET", {}, nullptr, 0, "ua\r\nX-Evil: 1", out);
+    expect(head(out) == "ERROR bad request header", "CRLF in user agent refused", head(out)); }
   printf("\n%d failed\n", fails);
   return fails ? 1 : 0;
 }

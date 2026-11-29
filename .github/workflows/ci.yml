@@ -175,7 +175,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: .bazinga/love-nx
-          key: love-nx-${{ hashFiles('ports/switch/love-nx/**', 'scripts/switch/fetch_love_nx.sh') }}
+          key: love-nx-${{ hashFiles('ports/switch/love-nx/love-nx.pin', 'ports/switch/love-nx/*.patch', 'scripts/switch/fetch_love_nx.sh') }}
       - name: Build Switch fused NRO
         run: |
           set -euo pipefail

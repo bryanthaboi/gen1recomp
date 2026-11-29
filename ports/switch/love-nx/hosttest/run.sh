@@ -32,11 +32,15 @@ set -euo pipefail
 apt-get update -qq >/dev/null
 apt-get install -y -qq build-essential cmake curl zlib1g-dev >/dev/null 2>&1
 cd /tmp
-curl -sSfL https://github.com/Mbed-TLS/mbedtls/archive/refs/tags/v2.28.10.tar.gz | tar xz
+curl -sSfL -o mbedtls.tgz https://github.com/Mbed-TLS/mbedtls/archive/refs/tags/v2.28.10.tar.gz
+echo "0f2e0525903a89ae1d39ce439d858be66933bda54c5b6102b72a29ed8fe7c088  mbedtls.tgz" | sha256sum -c --quiet
+tar xzf mbedtls.tgz
 cmake -S mbedtls-2.28.10 -B mb -DENABLE_TESTING=OFF -DENABLE_PROGRAMS=OFF \
   -DCMAKE_INSTALL_PREFIX=/opt/dep >/dev/null
 cmake --build mb -j"$(nproc)" >/dev/null && cmake --install mb >/dev/null
-curl -sSfL https://curl.se/download/curl-7.69.1.tar.gz | tar xz
+curl -sSfL -o curl.tgz https://curl.se/download/curl-7.69.1.tar.gz
+echo "01ae0c123dee45b01bbaef94c0bc00ed2aec89cb2ee0fd598e0d302a6b5e0a98  curl.tgz" | sha256sum -c --quiet
+tar xzf curl.tgz
 cd curl-7.69.1
 ./configure -q --prefix=/opt/dep --with-mbedtls=/opt/dep --without-ssl \
   --disable-shared --disable-ldap --without-libidn2 --without-nghttp2 \

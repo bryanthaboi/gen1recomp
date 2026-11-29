@@ -738,14 +738,15 @@ jobs:
         run: cp dist/release-notes/release-notes.md PATCH_NOTES.md
 
       # love-nx is built from pinned source plus ports/switch/love-nx/*.patch
-      # (the native HTTPS bridge save sync needs). The build takes minutes, so
-      # cache it on everything that decides its bytes; --fetch below verifies
-      # the restored copy against its build.stamp and rebuilds on any change.
+      # (the native HTTPS bridge save sync needs) in the devkitPro image pinned
+      # in love-nx.pin, so this runner needs Docker on a cache miss. Cache it on
+      # exactly what decides its bytes (the same inputs as build.stamp);
+      # --fetch below re-verifies the restored copy and rebuilds on a change.
       - name: Restore built love-nx runtime
         uses: actions/cache@v6
         with:
           path: .bazinga/love-nx
-          key: love-nx-${{ hashFiles('ports/switch/love-nx/**', 'scripts/switch/fetch_love_nx.sh') }}
+          key: love-nx-${{ hashFiles('ports/switch/love-nx/love-nx.pin', 'ports/switch/love-nx/*.patch', 'scripts/switch/fetch_love_nx.sh') }}
 
       - name: Build Switch
         run: |
@@ -753,8 +754,9 @@ jobs:
           # Hard-fail gate: Switch ships with every release (never soft-fail).
           # PR CI is path-gated (ubuntu selftest + canonical fused); release
           # always builds Switch regardless of which files changed.
-          # Needs native switch-tools (nacptool/elf2nro) and/or Docker on the
-          # Mac self-hosted runner; see docs/switch-build.md.
+          # Needs Docker on the Mac self-hosted runner for the love-nx engine
+          # build (cache miss), plus native switch-tools (nacptool/elf2nro)
+          # and/or Docker for packaging; see docs/switch-build.md.
           scripts/build_switch.sh --fetch --fused \
             --version "${{ needs.version.outputs.version }}"
 

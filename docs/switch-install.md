@@ -219,8 +219,7 @@ copying. Converted presets have not yet been confirmed on Switch hardware.
 **SYNC** in the launcher works on Switch the same way as on desktop and
 Android: link with the same sync code and your saves follow you. The Switch
 build's engine carries its own HTTPS client for this, so the console only needs
-an internet connection (Wi-Fi). Save sync on Switch has not yet been confirmed
-on hardware.
+an internet connection (Wi-Fi). Confirmed on a Switch OLED.
 
 ## Limitations
 
