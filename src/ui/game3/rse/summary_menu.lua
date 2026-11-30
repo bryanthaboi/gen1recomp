@@ -297,7 +297,8 @@ local function drawPortrait(m, Sm, mon, egg, detail, page)
     local sprite = st.monSprite
     if sprite and sprite.mon ~= mon then sprite = nil end
     if sprite then
-      local pic = MonAnim.framePic(Pokemon.monPicSpecies(mon), sprite.frame, Pokemon.isShiny(mon)) or front
+      local pic = MonAnim.framePic(Pokemon.monPicSpecies(mon), sprite.frame, Pokemon.isShiny(mon),
+        "summary_anim", mon) or front
       MonAnim.draw(sprite, pic.image, 40, 64)
     elseif flip then
       love.graphics.draw(front.image, 40 + iw / 2, 64 - ih / 2, 0, -1, 1)

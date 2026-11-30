@@ -192,18 +192,20 @@ function Extract.findImport(imports)
   return nil, nil
 end
 
-function Extract.cacheReady(cache)
+function Extract.cacheReady(cache, rebuildingNative)
   return cache and cache:exists(Extract.CACHE_ROOT .. "/meta.json")
-    and Extract.nativeReady(cache)
+    and Extract.nativeReady(cache, rebuildingNative)
 end
 
-function Extract.nativeReady(cache)
+function Extract.nativeReady(cache, rebuildingNative)
   if not cache then return false end
   local OwExtract = require("src.import.gba.ow_extract")
   local AnimPack = require("src.import.gba.tileset_anim_pack")
   if not cache:exists(Extract.NATIVE_ROOT .. "/manifest.lua") then return false end
   if not OwExtract.ready(cache, Extract.CACHE_ROOT) then return false end
-  if not AnimPack.ready(cache, Extract.CACHE_ROOT) then return false end
+  local rebuildFrlg = rebuildingNative and require("src.import.gba.family").active().name == "frlg"
+    and cache:exists(Extract.NATIVE_ROOT .. "/general/anim/water_0.4bpp")
+  if not rebuildFrlg and not AnimPack.ready(cache, Extract.CACHE_ROOT) then return false end
   -- Dual-layer under/over atlases (NATIVE_VERSION >= 5).
   local src = cache:read(Extract.NATIVE_ROOT .. "/manifest.lua")
   if not src then return false end
@@ -1957,7 +1959,7 @@ function Extract.runNativeOnly(imports, cache, progressCb)
   end
   local version, verr = Versions.lookup(info.md5)
   if not version then return false, verr end
-  if not Extract.cacheReady(cache) or not Extract.metaMd5Matches(cache, info.md5) then
+  if not Extract.cacheReady(cache, true) or not Extract.metaMd5Matches(cache, info.md5) then
     return false, "demake cache missing — run full extract first"
   end
 

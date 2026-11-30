@@ -320,6 +320,35 @@ do
     "and the bake taken off the edited blocks went with it")
 end
 
+do
+  local Game2 = require("src.core.Game2")
+  local function noop() end
+  local trade = require("src.online.union.TradeTxn")
+  local resumePending = trade.resumePending
+  trade.resumePending = noop
+  for _, action in ipairs({ "continueGame", "newGame", "returnToTitle", "softReset" }) do
+    local world = callbackWorld(nil, {})
+    local def = world.maps.TEST_MAP
+    local obj = { index = 1, x = 1, y = 2 }
+    def.objects[1] = obj
+    world.refreshMapImages = noop
+    assert(world:replaceBlock(1, 99))
+    world:moveObject(2, 5, 6)
+    assert(obj.x == 5 and obj.y == 6)
+    local game = setmetatable({
+      world = world, save = { player = { name = "GOLD" } }, data = {}, options = {},
+      stack = { clear = noop }, adoptSave = noop, applyOptions = noop,
+      startWorld = noop, showOakSpeech = noop, showTitle = noop, showCopyright = noop,
+    }, { __index = Game2 })
+    game[action](game, { position = { map = "TEST_MAP", x = 1, y = 1 } })
+    eq(def.blocks[1], 1, action .. " restores the shared block")
+    eq(obj.x, 1, action .. " restores the object x")
+    eq(obj.y, 2, action .. " restores the object y")
+    check(game.world == nil, action .. " drops the old world")
+  end
+  trade.resumePending = resumePending
+end
+
 -- ---------------------------------------------------------------------------
 -- readvar VAR_WEEKDAY
 -- ---------------------------------------------------------------------------

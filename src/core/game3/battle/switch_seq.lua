@@ -348,6 +348,7 @@ function SwitchSeq.beginSendOut(st, side, newSlot, opts)
       end
     else
       st.enemy = State.makeBattler(st.foeParty[newSlot], "enemy", { partyIndex = newSlot, st = st, state = st })
+      State.markOpponentSeen(st, st.enemy)
       State.opponentSwitchInResetSentPokes(st, st.enemy)
       Anim.syncDisplayFromState(st)
       if SwitchSeq._pushMsg then
@@ -493,6 +494,7 @@ function SwitchSeq.beginShiftSwitch(st, playerSlot, enemySlot, opts)
     -- pokefirered/src/battle_script_commands.c:5945
     State.resetSentPokes(st)
     st.enemy = State.makeBattler(st.foeParty[enemySlot], "enemy", { partyIndex = enemySlot, st = st })
+    State.markOpponentSeen(st, st.enemy)
     -- pokefirered/src/battle_util.c:254
     State.opponentSwitchInResetSentPokes(st, st.enemy)
     Anim.syncDisplayFromState(st)
@@ -703,6 +705,7 @@ local function run_step(step)
         State.wipeVolatilesAndStages(st.enemy)
       end
       st.enemy = State.makeBattler(st.foeParty[newSlot], "enemy", { partyIndex = newSlot, st = st, state = st })
+      State.markOpponentSeen(st, st.enemy)
       State.opponentSwitchInResetSentPokes(st, st.enemy)
     end
     Anim.syncDisplayFromState(st)

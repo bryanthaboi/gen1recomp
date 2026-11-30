@@ -1439,6 +1439,10 @@ Ai.LAYERS = {
         end
       elseif def.effect == "EFFECT_SWAGGER" and defender.confused then
         return score + DISMISS
+      -- engine/battle/ai/redundant.asm:102
+      elseif (def.effect == "EFFECT_SNORE" or def.effect == "EFFECT_SLEEP_TALK")
+          and (view.context.smart or {}).enemySleepTurns == 0 then
+        return score + DISMISS
       -- engine/battle/ai/redundant.asm:114
       elseif def.effect == "EFFECT_NIGHTMARE"
           and (not defender.status or defender.nightmare) then

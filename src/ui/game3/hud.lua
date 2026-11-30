@@ -202,7 +202,7 @@ function Hud.sampleFieldInput(game)
   }
 end
 
-function Hud.update(game, _dt, inputTop)
+function Hud.update(game, _dt, inputTop, inputChoice)
   local dt = tonumber(_dt) or (1 / 60)
 
   -- Active stack modal menu tick
@@ -271,6 +271,7 @@ function Hud.update(game, _dt, inputTop)
 
   -- Choice in field/scripting (in battle, Choice is driven by Battle.update).
   if not inBattle and Choice.active then
+    if inputChoice ~= nil and Choice.generation ~= inputChoice then return end
     if input:wasPressed("up") then Choice.move(-1, 0)
     elseif input:wasPressed("down") then Choice.move(1, 0)
     elseif input:wasPressed("left") then Choice.move(0, -1)

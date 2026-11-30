@@ -76,6 +76,10 @@ function D.pair(cache, root, pair)
     end
     out.animFiles[path .. "/palettes.bin"] = pals
     for _, row in ipairs(man.banks or {}) do read(row.file); read(row.overFile) end
+    if man.secondary then
+      read(man.secondary.bank.file)
+      read(man.secondary.bank.overFile)
+    end
     for _, kind in ipairs({ "water", "sand", "flower" }) do
       if man[kind] then read("anim_" .. kind .. ".rgba") end
     end

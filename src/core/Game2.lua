@@ -283,9 +283,18 @@ function Game2:showOakSpeech()
   })
 end
 
+local function discardWorld(game)
+  local world = game.world
+  if not world then return end
+  world:restoreBlocks()
+  world:restoreObjectSpawns()
+  game.world = nil
+end
+
 -- NEW GAME: a fresh save, then the Oak speech (which collects the name), then
 -- SPAWN_HOME.  engine/menus/intro_menu.asm NewGame is this same order.
 function Game2:newGame()
+  discardWorld(self)
   local boot = self.data and self.data.field and self.data.field.boot
   self.save = Save.newGame({
     playerName = self.save.player.name,
@@ -343,7 +352,7 @@ function Game2:continueGame(save)
   self.save.options = self.options
   self:applyOptions()
   self.stack:clear()
-  self.world = nil
+  discardWorld(self)
   require("src.world.gen2.UnionSafety").settle(save, self.data)
   self:startWorld()
   require("src.online.union.TradeTxn").resumePending(self)
@@ -376,7 +385,7 @@ end
 function Game2:returnToTitle()
   Music.stop()
   self.stack:clear()
-  self.world = nil
+  discardWorld(self)
   self:showTitle()
 end
 
@@ -385,7 +394,7 @@ end
 function Game2:softReset()
   Music.stop()
   self.stack:clear()
-  self.world = nil
+  discardWorld(self)
   self:showCopyright()
 end
 

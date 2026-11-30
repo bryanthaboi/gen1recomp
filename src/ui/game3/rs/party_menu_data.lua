@@ -5,7 +5,12 @@ Data.actionIds = {SUMMARY = 0, SWITCH = 1, ITEM = 2, CANCEL = 3, GIVE = 4,
 Data.extraLabels = {SHIFT = "OtherText_Shift", ["SEND OUT"] = "OtherText_SendOut",
   ENTER = "OtherText_Enter2", ["NO ENTRY"] = "OtherText_NoEntry", STORE = "OtherText_Store"}
 Data.insets = {msgX = 0, msgY = 0, actX = 0, actY = 0, cursorX = 0}
-Data.text = {level = "gOtherText_Lv"}
+Data.text = {
+  level = "gOtherText_Lv",
+  -- pokeruby/src/party_menu.c:3972
+  levelUpStats = {"gOtherText_HP", "gOtherText_Attack", "gOtherText_Defense",
+    "gOtherText_SpAtk", "gOtherText_SpDef", "gOtherText_Speed"},
+}
 Data.buttons = {cancel = "gOtherText_CancelWithTerminator", confirm = "OtherText_Confirm"}
 
 local function menuData()

@@ -106,6 +106,14 @@ native Gen 3 call site.
   `onSelect` rows. Any other row makes the engine log an error and keep the
   vanilla list (`src/ui/game3/party_menu.lua` `submenu_actions`).
 - *Sprites:* `pokemon.sprite`, `pokemon.icon`.
+  In Emerald, `pokemon.sprite` also runs for alternate front images with
+  `ctx.kind` set to `battle_anim`, `summary_anim`, `evolution_anim`,
+  `hatch_anim` or `contest_anim`. The hook receives the normal or shiny
+  cache sheet path. `ctx.side` is `"front"` and `ctx.frame` is zero-based,
+  so `1` selects the second image. Return the path to one 64x64 replacement
+  image or call `next(path, ctx)` to pass through. Pass-through draws the
+  original animation frame when no other hook replaces it. The first image
+  still uses the static hook, where `ctx.frame` is absent.
 - *The frame (`src/core/Game3.lua`):* `core.logic_speed` (the resolved
   logic-clock multiplier, clamped by `GameSpeed.clamp`; a locked or overridden
   speed never reaches it), `input.step`, `input.pointer`, `input.key`,

@@ -42,6 +42,7 @@ function TilesetAnim.invalidate()
   TilesetAnim._sandFrame = 0
   TilesetAnim._flowerFrame = 0
   TilesetAnim._rse = nil
+  TilesetAnim._frlgSecondary = nil
 end
 
 local function native_root()
@@ -216,12 +217,47 @@ local function rse_counters(man)
   return c.primary or {}, c.secondary or {}
 end
 
+local function applyFrlgSecondary(entry, frame, primaryDirty)
+  if not (entry and entry.secondary) then return end
+  local bank = entry.secondary
+  if not primaryDirty and bank.frame == (frame or bank.row.frames) then return end
+  local dirty = { under = primaryDirty }
+  if primaryDirty and bank.under then bank.frame = nil end
+  rse_apply(entry, bank, frame or bank.row.frames, dirty)
+  if dirty.under or dirty.over then
+    NativeTileset().flush(entry.atlas, dirty.under, dirty.over)
+  end
+end
+
+local function applyFrlgPair(pair, entry, deferPrimary)
+  local defer = deferPrimary or entry.secondary ~= nil
+  local water = TilesetAnim._applyKind(entry, "water", TilesetAnim._waterFrame, defer)
+  local sand = TilesetAnim._applyKind(entry, "sand", TilesetAnim._sandFrame, defer)
+  local flower = TilesetAnim._applyKind(entry, "flower", TilesetAnim._flowerFrame, defer)
+  local dirty = water or sand or flower
+  if entry.secondary then
+    local secondary = TilesetAnim._frlgSecondary
+    local frame = secondary and secondary.pair == pair and secondary.frame or nil
+    applyFrlgSecondary(entry, frame, dirty)
+  elseif dirty then
+    NativeTileset().flush(entry.atlas, true, false)
+  end
+end
+
 -- pokeemerald/src/tileset_anims.c:574
 function TilesetAnim.enterMap(pair, seamless)
   local cache = TilesetAnim._cache
   if not cache or not pair then return false end
   local man = read_manifest(cache, pair)
-  if not man or man.family ~= "rse" then return false end
+  if not man or man.family ~= "rse" then
+    local previous = TilesetAnim._frlgSecondary
+    if previous then applyFrlgSecondary(TilesetAnim._pairs[previous.pair]) end
+    local secondary = man and man.secondary
+    TilesetAnim._frlgSecondary = secondary and { pair = pair, timer = 0, max = secondary.max,
+      period = secondary.bank.period, frames = secondary.bank.frames } or nil
+    if secondary then applyFrlgSecondary(TilesetAnim._pairs[pair]) end
+    return secondary ~= nil
+  end
   local st = TilesetAnim._rse or {}
   TilesetAnim._rse = st
   local p, s = rse_counters(man)
@@ -368,18 +404,18 @@ function TilesetAnim.bindPair(pair, atlas, prepared)
       sand = load_bank(cache, pair, "sand", man.sand),
       flower = load_bank(cache, pair, "flower", man.flower),
     } }
+    if man.secondary then
+      entry.lut, entry.lutOver = rse_luts(cache, pair)
+      if entry.lut then entry.secondary = rse_bank(cache, pair, man.secondary.bank) end
+    end
     TilesetAnim._pairs[pair] = entry
     prewarm(pair, entry)
   end
   TilesetAnim._visible[pair] = true
   if entry.rse then return true end
-  local dirty = false
-  if TilesetAnim._applyKind(entry, "water", TilesetAnim._waterFrame, true) then dirty = true end
-  if TilesetAnim._applyKind(entry, "sand", TilesetAnim._sandFrame, true) then dirty = true end
-  if TilesetAnim._applyKind(entry, "flower", TilesetAnim._flowerFrame, true) then dirty = true end
   -- Initial/catch-up preparation uploads once after all CPU patches. This
   -- also keeps a warming pair's final step within one texture submission.
-  if dirty then NativeTileset().flush(atlas, true, false) end
+  applyFrlgPair(pair, entry, true)
   return true
 end
 
@@ -399,9 +435,7 @@ function TilesetAnim.setVisiblePairs(visible)
       -- a General atlas coming back into view catches up before it is drawn
       local entry = TilesetAnim._pairs[pair]
       if entry and not entry.rse then
-        TilesetAnim._applyKind(entry, "water", TilesetAnim._waterFrame)
-        TilesetAnim._applyKind(entry, "sand", TilesetAnim._sandFrame)
-        TilesetAnim._applyKind(entry, "flower", TilesetAnim._flowerFrame)
+        applyFrlgPair(pair, entry)
       end
     end
   end
@@ -494,6 +528,13 @@ function TilesetAnim.step()
     TilesetAnim.counter = 0
   end
   local timer = TilesetAnim.counter
+  local secondary = TilesetAnim._frlgSecondary
+  if secondary then
+    secondary.timer = (secondary.timer + 1) % secondary.max
+    if secondary.timer % secondary.period == 0 then
+      secondary.frame = math.floor(secondary.timer / secondary.period) % secondary.frames
+    end
+  end
 
   if timer % 8 == 0 then
     local frame = math.floor(timer / 8) % 8
@@ -515,11 +556,7 @@ function TilesetAnim.step()
   end
   for pair in pairs(TilesetAnim._visible) do
     local entry = TilesetAnim._pairs[pair]
-    if entry then
-      TilesetAnim._applyKind(entry, "sand", TilesetAnim._sandFrame)
-      TilesetAnim._applyKind(entry, "water", TilesetAnim._waterFrame)
-      TilesetAnim._applyKind(entry, "flower", TilesetAnim._flowerFrame)
-    end
+    if entry then applyFrlgPair(pair, entry) end
   end
 end
 

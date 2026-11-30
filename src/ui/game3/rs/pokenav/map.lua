@@ -94,7 +94,8 @@ function M:draw(native, shell)
       if self.zoomed then x, y = self.playerX * 16 - 48 - self.scrollX * 2, self.playerY * 16 - 66 - self.scrollY * 2 end
       Gfx.draw(who, x - 8, y - 8)
     end
-    if self.zoomed then Gfx.frame(self.man.cursors.large, ({0, 1, 2, 1})[math.floor(self.frames / 10) % 4 + 1], 32, 48)
+    if self.zoomed then Gfx.frame(self.man.cursors.large, ({0, 1, 2, 1})[math.floor(self.frames / 10) % 4 + 1],
+      self.centerX - 16, self.centerY - 16)
     else Gfx.frame(self.man.cursors.small, math.floor(self.frames / 20) % 2, self.cursorX - 8, self.cursorY - 8) end
   end
   if self.infoScroll < 96 then

@@ -4802,6 +4802,12 @@ function RomImporter:gamepadpressed(_, button)
         Kit.VirtualKeyboard.close(false)
         return
       end
+      if self._syncModal then
+        local field = ({ ["sync-code1"] = "code1", ["sync-code2"] = "code2",
+          ["sync-share-code"] = "share" })[Kit.focusId] or self._syncFocus
+        self:_syncOpenKeyboard(field)
+        return
+      end
       if self._boxPrompt then
         require("src.import.BoxPrompt").openKeyboard(self)
         return
@@ -5916,6 +5922,23 @@ function RomImporter:_syncFocusField(field)
   end
   self._syncFocus = field
   self:_armTextInput()
+end
+
+function RomImporter:_syncOpenKeyboard(field, title)
+  local modal = self._syncModal
+  if not modal then return false end
+  local digits = (field == "code1" or field == "code2") and modal.view == "link"
+  if not digits and not (field == "share" and modal.view == "mods") then return false end
+  local view = modal.view
+  return require("src.ui.kit.VirtualKeyboard").open({
+    text = modal[field], title = title or (digits and Strings("Sync code") or Strings("Mod code")),
+    digits = digits, maxLen = digits and MAX_SYNC_CODE or nil,
+    onDone = function(value, confirmed)
+      if confirmed and self._syncModal == modal and modal.view == view then
+        modal[field] = digits and RomImporter.syncDigits(value) or RomImporter.syncShareCode(value)
+      end
+    end,
+  })
 end
 
 function RomImporter:_syncTypeInto(field, text)

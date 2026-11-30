@@ -39,6 +39,15 @@ for _,row in ipairs(cases) do
 end
 local missing=context('ATTRACT',nil,'female',false,false)
 local _,scores=Ai.choose(missing);eq(scores[1],30,'missing gender conservatively redundant')
+for _,move in ipairs({'SNORE','SLEEP_TALK'}) do
+  local ctx=context(move,'male','female',false,false)
+  ctx.flags=Ai.FLAGS.BASIC+Ai.FLAGS.SMART
+  ctx.smart={enemySleepTurns=0}
+  ctx.defender.status='sleep'
+  eq(Ai.choose(ctx),'TACKLE',move..' redundant when the opponent is awake')
+  ctx.smart.enemySleepTurns=2
+  eq(Ai.choose(ctx),move,move..' usable when the opponent is asleep')
+end
 local overrideCalls=0
 missing.data={gen2AiClasses={BASIC={kind='layer',flag='BASIC',score=function(view,def,score)
   overrideCalls=overrideCalls+1;eq(view.attacker.gender,nil,'mod receives original missing gender');return score-3

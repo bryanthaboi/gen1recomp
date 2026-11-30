@@ -107,10 +107,10 @@ end
 AnimVm.keepPanInRange = keep_pan_in_range
 AnimVm.calcPanIncrement = calc_pan_increment
 
-local function play_se12(se, pan)
+local function play_se12(se, pan, livePan)
   if se == nil then return end
   local ok, Audio = pcall(require, "src.core.game3.audio")
-  if ok and Audio and Audio.playSe then pcall(Audio.playSe, se, { pan = pan }) end
+  if ok and Audio and Audio.playSe then pcall(Audio.playSe, se, { pan = pan, livePan = livePan }) end
 end
 
 -- pokefirered/src/sound.c:606
@@ -1558,7 +1558,7 @@ local function panse(vm, op, mode)
     _init = cur, _target = target, _inc = inc,
     _wait = band(tonumber(op.wait) or 0, 0xFF), _cur = cur, _counter = 0,
   }, false)
-  play_se12(op.song or op.se or op.id or op[1], cur)
+  play_se12(op.song or op.se or op.id or op[1], cur, true)
   return true
 end
 

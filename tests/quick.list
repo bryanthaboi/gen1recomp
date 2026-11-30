@@ -1060,3 +1060,14 @@ tests/engine/gen3_launcher_export_ability_f9.lua
 tests/engine/options_controls_caption_f3.lua
 tests/engine/shaderfx_docked_ui_grid_phase.lua
 tests/game3_swap_line_f7_test.lua
+tests/emerald_link_loopback_test.lua
+tests/engine/gen3_animated_pokemon_sprite_3154.lua
+tests/game3_battle_switch_and_faint_test.lua
+tests/game3_field_actor_lifetime_3160_test.lua
+tests/game3_live_se_pan_3156_test.lua
+tests/game3_rare_candy_stat_growth_3162_test.lua
+tests/game3_runtime_input_order_test.lua
+tests/game3_rusturf_rock_smash_test.lua
+tests/game3_substitute_secondary_3169_test.lua
+tests/game3_trainer_party_item_test.lua
+tests/gen2_map_callbacks_test.lua

@@ -396,6 +396,7 @@ CacheContract.VERSION_REQUIRED_FILES_OVERRIDE = {
     "data/generated/gba/doors/manifest.lua",
     "data/generated/gba/doors/pallet.rgba",
     "data/generated/gba/native/manifest.lua",
+    "data/generated/gba/native/anim_index.lua",
     -- src/scrcmd.c:711, include/constants/layouts.h:253,267,268,308
     "data/generated/gba/native/layouts/alt_264.mid",
     "data/generated/gba/native/layouts/alt_278.mid",
@@ -958,7 +959,12 @@ local function nativeMeta(fs)
   if ok and type(meta) == "table" then return meta end
 end
 
+local function frlgAnimReady(fs)
+  return require("src.import.gba.tileset_anims_firered").ready("data/generated/gba/native/", fs.read, fs.exists)
+end
+
 local function nativeDataReady(version, fs, sha1)
+  if version == "firered" or version == "leafgreen" then return frlgAnimReady(fs) end
   if not nativeRs(version) then return true end
   local path = "data/generated/gba/meta.json"
   if sha1 ~= nil and type(sha1) ~= "string" then return false, path end
