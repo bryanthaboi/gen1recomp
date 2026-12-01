@@ -8,6 +8,7 @@ local SE = require("src.core.game3.se_ids")
 local Choice = {}
 
 Choice.active = false
+Choice.generation = 0
 Choice.kind = nil -- "yesno" | "multi"
 Choice.options = nil
 Choice.cursor = 1
@@ -57,6 +58,7 @@ end
 
 function Choice.yesNo(cb, layout)
   Choice.active = true
+  Choice.generation = Choice.generation + 1
   Choice.kind = "yesno"
   layout = layout or {}
   Choice.style = layout.style
@@ -89,6 +91,7 @@ end
 
 function Choice.multi(options, defaultIdx, cb, layout)
   Choice.active = true
+  Choice.generation = Choice.generation + 1
   Choice.kind = "multi"
   Choice.style = nil
   Choice.options = options or {}

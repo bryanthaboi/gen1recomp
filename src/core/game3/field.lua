@@ -1516,9 +1516,20 @@ function Field.executeFieldMove(payload)
       if payload.se then Audio.playSe(payload.se) end
       -- pokefirered/data/scripts/field_moves.inc:85
       removeObstacle(payload.target, 0x68, function()
+        local handled = false
+        local Space = package.loaded["src.core.game3.scripting.space"]
+        local vm = Space and Space.vm
+        local Constants = lazyReq("src.core.game3.constants")
+        if vm and vm.ctx and Space.store and Constants.versionOf(Field._session) == "emerald" then
+          -- pokeemerald/data/scripts/field_move_scripts.inc:88
+          local special = Constants.active(Field._session):require("specials", "TryUpdateRusturfTunnelState")
+          local Natives = lazyReq("src.core.game3.scripting.natives")
+          local _, result = Natives.special(vm.ctx, special, vm.adapters)
+          handled = result == 1
+        end
         Field.locked = false
         -- pokefirered/data/scripts/field_moves.inc:88
-        Field.tryRockSmashEncounter()
+        if not handled then Field.tryRockSmashEncounter() end
       end)
     end)
   elseif act == "strength" then

@@ -2263,7 +2263,7 @@ local function draw_mon_sprite(battler, base, back, id)
   end
   if not back and not ghost and not dollImg and pres and (tonumber(pres.monFrame) or 0) ~= 0 then
     -- pokeemerald/src/sprite.c:917
-    entry = require("src.core.game3.mon_anim").framePic(picSp, pres.monFrame, shiny) or entry
+    entry = require("src.core.game3.mon_anim").framePic(picSp, pres.monFrame, shiny, "battle_anim", mon, form) or entry
   end
   if entry and entry.image then
     local a = (pres and pres.alpha) or 1

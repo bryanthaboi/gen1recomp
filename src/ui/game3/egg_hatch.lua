@@ -440,7 +440,7 @@ function EggHatch.draw()
       local MonAnim = require("src.core.game3.mon_anim")
       local mon = EggHatch._mon
       local f = MonAnim.framePic(Pokemon.picSpecies(EggHatch._species, mon and mon.personality), ma.frame,
-        Pokemon.isShiny(mon)) or pic
+        Pokemon.isShiny(mon), "hatch_anim", mon) or pic
       MonAnim.draw(ma, f.image, MON_X, MON_Y)
     elseif pic and pic.image then
       love.graphics.draw(pic.image, MON_X, MON_Y, 0, 1, 1, 32, 32)

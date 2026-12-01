@@ -2045,6 +2045,7 @@ function Engine.performSwitch(st, adapter, side, slot, opts)
   end
   if st.battlers then st.battlers[id] = nb else st[side] = nb end
   if st.absent then st.absent[id] = nil end
+  State.markOpponentSeen(st, nb)
   local sequencing = BattleProfile.rule(st, "sequencingPolicy")
   if sequencing then
     local kind = opts.nativeSwitchKind or opts.reason or "switch"

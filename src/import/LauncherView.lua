@@ -610,7 +610,7 @@ LauncherView.queueAction = queueAction
 -- Read-only text field.  The importer owns the string (its textinput /
 -- keypressed routing writes it); this only renders it, keeps the TAIL
 -- visible while typing, and blinks a caret on the importer's pulse clock.
-local function textField(imp, x, y, w, h, key, rawText, placeholder, focused, action)
+local function textField(imp, x, y, w, h, key, rawText, placeholder, focused, action, syncField)
   Kit._audit("control", x, y, w, h, key)
   local isFocused = Kit.focusable(key, x, y, w, h)
   Theme.fill(x, y, w, h, PAL.bg, 1)
@@ -641,7 +641,9 @@ local function textField(imp, x, y, w, h, key, rawText, placeholder, focused, ac
   end
   if (Kit.press(x, y, w, h) or Kit._activateId == key) then
     local osk = false
-    if Kit.VirtualKeyboard then
+    if syncField then
+      osk = imp:_syncOpenKeyboard(syncField, placeholder)
+    elseif Kit.VirtualKeyboard then
       osk = Kit.VirtualKeyboard.open({
         text = text,
         targetId = key,
@@ -6396,11 +6398,11 @@ function Sync.link(imp, m, eng)
     PAL.detail, fit.lines[1]) + math.floor(10 * m.s)
   textField(imp, px + pad, cy, innerW, fieldH, "sync-code1",
     mo.code1 or "", Strings("First code"), imp._syncFocus == "code1",
-    function() imp:_syncFocusField("code1") end)
+    function() imp:_syncFocusField("code1") end, "code1")
   cy = cy + fieldH + fit.gap
   textField(imp, px + pad, cy, innerW, fieldH, "sync-code2",
     mo.code2 or "", Strings("Second code"), imp._syncFocus == "code2",
-    function() imp:_syncFocusField("code2") end)
+    function() imp:_syncFocusField("code2") end, "code2")
   cy = cy + fieldH + fit.gap
   cy = cy + Sync.status(imp, m, px + pad, cy, innerW, eng, fit)
   cy = Sync.row(imp, m, px + pad, cy, innerW, "sync-link-go",
@@ -6451,7 +6453,7 @@ function Sync.mods(imp, m, eng)
 
   textField(imp, px + pad, cy, innerW, fieldH, "sync-share-code",
     mo.share or "", Strings("Paste a 6-character mod code"),
-    imp._syncFocus == "share", function() imp:_syncFocusField("share") end)
+    imp._syncFocus == "share", function() imp:_syncFocusField("share") end, "share")
   cy = cy + fieldH + fit.gap
   cy = Sync.row(imp, m, px + pad, cy, innerW, "sync-get-mods",
     Strings("Get mod list"), { kind = "accent", enabled = not eng:busy(),

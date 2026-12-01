@@ -262,11 +262,19 @@ for _, path in ipairs({
 end
 
 local fakeFs = { prefix = "" }
+local AnimIndex = require("tests.fixture_data.frlg_anim_index")
 local present = {}
 for path in pairs(required) do present[path] = true end
+for path in pairs(AnimIndex.files) do present[path] = true end
 function fakeFs.exists(rel) return present[rel] == true end
+function fakeFs.read(rel) if rel == AnimIndex.path then return AnimIndex.text end end
 local complete = CacheContract.allRequiredFilesExist("firered", fakeFs)
 check(complete == true, "a cache holding every required file is complete")
+local brokenBank = "data/generated/gba/native/fixture_ember_steam/anim_ember_steam.idx"
+present[brokenBank] = nil
+local bankReady, bankMissing = CacheContract.allRequiredFilesExist("firered", fakeFs)
+check(not bankReady and bankMissing == brokenBank, "a missing secondary animation bank requires reimport")
+present[brokenBank] = true
 present["data/generated/gba/pokemon/front/411.rgba"] = nil
 local incomplete, missing = CacheContract.allRequiredFilesExist("firered", fakeFs)
 check(incomplete == false, "a cache without the last species front sprite is incomplete")
@@ -280,6 +288,7 @@ local stamp = tostring(GbaVersions.CACHE_VERSION)
 local stampFs = { prefix = "" }
 function stampFs.exists(rel) return present[rel] == true end
 function stampFs.read(rel)
+  if rel == AnimIndex.path then return AnimIndex.text end
   if rel == CacheContract.MARKER_PATH then return CacheContract.markerFor("firered") end
   if rel == META then
     return '{"md5":"x","cache_version":' .. stamp .. ',"native_version":6}'

@@ -168,6 +168,7 @@ for key, info in pairs(manifest.terrains) do
   complete["emerald/" .. path] = saved
 end
 local GameVersion = require("src.core.GameVersion")
+local AnimIndex = require("tests.fixture_data.frlg_anim_index")
 for _, profile in ipairs(profiles) do
   local version = GameVersion.forSha1(profile[2])
   Versions.select(profile[2])
@@ -179,6 +180,8 @@ for _, profile in ipairs(profiles) do
     set[path] = true
   end
   local meta = version .. "/data/generated/gba/meta.json"
+  files[version .. "/" .. AnimIndex.path] = AnimIndex.text
+  for path in pairs(AnimIndex.files) do files[version .. "/" .. path] = "fixture" end
   files[version .. "/" .. Contract.MARKER_PATH] = Contract.markerFor(version, profile[2])
   local profileFs = { prefix = "" }
   profileFs.exists = function(path) return files[profileFs.prefix .. path] ~= nil end

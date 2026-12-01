@@ -315,10 +315,17 @@ do
     fromIndex = 1, toIndex = 1 })
   eq(plan, nil, "no cross-version trade before either side has progressed")
   eq(why, "you can't trade with that game yet", "and it says why")
-  em.flags = em.flags or {}
-  em.flags[EM:flag("FLAG_IS_CHAMPION")] = true
-  fr.flags = fr.flags or {}
-  fr.flags[FR:flag("FLAG_SYS_CAN_LINK_WITH_RS")] = true
+  local Flags = require("src.core.game3.scripting.flags")
+  local function persistProgress(save, id)
+    save.flags[id] = true
+    save.flags = Flags.serialize({ flags = save.flags }).flags
+    return SaveData.decode(SaveData.encode(save))
+  end
+  fr = persistProgress(fr, FR:flag("FLAG_SYS_CAN_LINK_WITH_RS"))
+  _, why = Trade.plan({ from = handle("firered", "s1", fr), to = handle("emerald", "s1", em),
+    fromIndex = 1, toIndex = 1 })
+  eq(why, "the other game can't trade with you yet", "saved Celio flag clears FireRed's own gate")
+  em = persistProgress(em, EM:flag("FLAG_IS_CHAMPION"))
   eq(Trade.partnerInfo3(handle("emerald", "s", em)).progressFlags, 0x10, "the champion flag sets progress bit 0x10")
   _, why = Trade.plan({ from = handle("firered", "s1", fr), to = handle("emerald", "s1", em),
     fromIndex = 1, toIndex = 3 })
@@ -326,6 +333,9 @@ do
   plan, why = Trade.plan({ from = handle("firered", "s1", fr), to = handle("emerald", "s1", em),
     fromIndex = 1, toIndex = 1 })
   check(plan ~= nil, "FireRed's Pikachu for Emerald's Treecko plans: " .. tostring(why))
+  local reversed = Trade.plan({ from = handle("emerald", "s1", em), to = handle("firered", "s1", fr),
+    fromIndex = 1, toIndex = 1 })
+  check(reversed ~= nil, "both serialized progression flags also work with Emerald first")
   eq(plan and plan.get.species, 277, "FireRed receives Treecko")
   eq(plan and plan.give.species, 25, "Emerald receives Pikachu")
   eq(plan and plan.give.otName, "RED", "Pikachu keeps its FireRed OT")

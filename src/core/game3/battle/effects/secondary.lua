@@ -313,7 +313,8 @@ function Secondary.set(M, eff, primary, certain, affectsUser)
     if side and (side.expSafeguardTurns or 0) > 0 then return false end
   end
   if ad:hp(effBattler) <= 0 and eff ~= "PAYDAY" and eff ~= "STEAL_ITEM" then return false end
-  if not affectsUser and (effBattler.substituteHP or 0) > 0 then return false end
+  -- pokefirered/src/battle_script_commands.c:2145
+  if not affectsUser and (M.hitSubstitute == effBattler or (effBattler.substituteHP or 0) > 0) then return false end
 
   if EFFECT_TO_STATUS[eff] then
     return apply_status_effect(M, eff, primary, certain, effBattler)

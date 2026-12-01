@@ -408,7 +408,7 @@ function NavMap:drawMap()
     if self.zoomed then
       local seq = { 0, 1, 2, 1 }
       local f = seq[math.floor(self.cursorAnim / 10) % 4 + 1]
-      Gfx.drawFrame(Gfx.manifest().sprites.cursorLarge, f, 48 - 16, 64 - 16, 32, 32)
+      Gfx.drawFrame(Gfx.manifest().sprites.cursorLarge, f, c - 16, d - 16, 32, 32)
     else
       local f = math.floor(self.cursorAnim / 20) % 2
       Gfx.drawImage(man.sprites.cursor, 0, f * 16, 16, 16, self.cursorSx - 8, self.cursorSy - 8)
