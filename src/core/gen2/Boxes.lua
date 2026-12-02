@@ -56,7 +56,7 @@ end
 
 -- engine/menus/intro_menu.asm:148
 function Boxes.defaultName(index, data)
-  return RomText(data, "SetDefaultBoxNames.Box") .. tostring(index)
+  return RomText(data, "SetDefaultBoxNames.Box", "BOX") .. tostring(index)
 end
 
 function Boxes.name(save, index, data)

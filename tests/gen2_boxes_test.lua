@@ -21,8 +21,8 @@ eq(Boxes.defaultName(1, DATA), TEXT["SetDefaultBoxNames.Box"] .. "1",
   "first default box name")
 eq(Boxes.defaultName(14, DATA), TEXT["SetDefaultBoxNames.Box"] .. "14",
   "last default box name")
-check(not pcall(Boxes.defaultName, 1, { text = {} }),
-  "a cache without SetDefaultBoxNames.Box is an error")
+eq(Boxes.defaultName(1, { text = {} }), "BOX1",
+  "a cache without SetDefaultBoxNames.Box falls back to the engine literal")
 
 local function mon(species, hp)
   return { species = species, name = species, level = 5,

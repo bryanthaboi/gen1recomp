@@ -294,6 +294,7 @@ tests/engine/gen2_bike_warp_music_bug2286.lua
 tests/engine/gen2_body_slam_bounce_bug2102.lua
 tests/engine/gen2_boulder_side_wall_bug1936.lua
 tests/engine/gen2_bump_walk_in_place_bug1978.lua
+tests/engine/gen2_cache_contract_test.lua
 tests/engine/gen2_card_flip_layout_3042.lua
 tests/engine/gen2_caught_ball_palette_bug1896.lua
 tests/engine/gen2_caught_data_stamp_bug1886.lua

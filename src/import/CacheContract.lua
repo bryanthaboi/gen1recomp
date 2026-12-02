@@ -963,7 +963,35 @@ local function frlgAnimReady(fs)
   return require("src.import.gba.tileset_anims_firered").ready("data/generated/gba/native/", fs.read, fs.exists)
 end
 
-local function nativeDataReady(version, fs, sha1)
+-- A file-existing rom_text.lua is not enough: caches written before a label
+-- was extracted can otherwise keep passing the completion contract and then
+-- crash hours later when a screen reads that label.  These two are canaries
+-- for both shapes extractText writes: a single-op string and one entry from a
+-- multi-op strings table.
+local GEN2_ROM_TEXT_CANARIES = {
+  "SetDefaultBoxNames.Box",
+  "_BillsPC.strings#1",
+}
+
+local function gen2RomTextReady(fs)
+  local path = "data/generated/rom_text.lua"
+  local raw = fs.read and fs.read(path)
+  if type(raw) ~= "string" then return false, path end
+  local loader = loadstring or load
+  local chunk = loader(raw, "@" .. path)
+  if not chunk then return false, path end
+  local ok, text = pcall(chunk)
+  if not ok or type(text) ~= "table" then return false, path end
+  for _, label in ipairs(GEN2_ROM_TEXT_CANARIES) do
+    if type(text[label]) ~= "string" then
+      return false, path .. "#" .. label
+    end
+  end
+  return true
+end
+
+local function generatedDataReady(version, fs, sha1)
+  if GameVersion.generation(version) == 2 then return gen2RomTextReady(fs) end
   if version == "firered" or version == "leafgreen" then return frlgAnimReady(fs) end
   if not nativeRs(version) then return true end
   local path = "data/generated/gba/meta.json"
@@ -994,7 +1022,7 @@ function CacheContract.allRequiredFilesExist(version, fs, sha1)
       end
     end
     if missingPath then return false, missingPath end
-    return nativeDataReady(version, fs, sha1)
+    return generatedDataReady(version, fs, sha1)
   end)
   if not ok then return false, complete end
   return complete, missing
@@ -1109,7 +1137,7 @@ function CacheContract.sourceTreeHasData(version)
       end
     end
   end
-  if nativeRs(version) then
+  if nativeRs(version) or GameVersion.generation(version) == 2 then
     local exact = {
       read = function(path)
         local full = prefix .. path
@@ -1121,7 +1149,7 @@ function CacheContract.sourceTreeHasData(version)
           and love.filesystem.getRealDirectory(full) == source
       end,
     }
-    return nativeDataReady(version, exact)
+    return generatedDataReady(version, exact)
   end
   return true
 end
@@ -1158,7 +1186,7 @@ local function sourceReady(version, fs, semantic)
   if not complete then return nil end
   local first = prefix .. CacheContract.requiredFiles(version, semantic)[1]
   if fs.getRealDirectory(first) ~= fs.getSource() then return nil end
-  if nativeRs(version) then
+  if nativeRs(version) or GameVersion.generation(version) == 2 then
     local source = fs.getSource()
     for _, path in ipairs(CacheContract.requiredFiles(version, semantic)) do
       if fs.getRealDirectory(prefix .. path) ~= source then return nil end
@@ -1173,7 +1201,7 @@ local function sourceReady(version, fs, semantic)
         return isFileAt(fs, full) and fs.getRealDirectory(full) == source
       end,
     }
-    if not nativeDataReady(version, relative) then return nil end
+    if not generatedDataReady(version, relative) then return nil end
   end
   return { kind = "source", prefix = prefix }
 end
@@ -1196,13 +1224,13 @@ function CacheContract.inspect(version, fs, opts)
   if not complete then
     return nil, "not_imported", "required cache file is missing: " .. tostring(missing)
   end
-  if nativeRs(version) then
+  if nativeRs(version) or GameVersion.generation(version) == 2 then
     local relative = {
       read = function(path) return readAt(fs, prefix .. path) end,
       exists = function(path) return isFileAt(fs, prefix .. path) end,
     }
-    local ready, invalid = nativeDataReady(version, relative, marker:match(":([%x]+)$"))
-    if not ready then return nil, "not_imported", "native cache data is missing or stale: " .. tostring(invalid) end
+    local ready, invalid = generatedDataReady(version, relative, marker:match(":([%x]+)$"))
+    if not ready then return nil, "not_imported", "generated cache data is missing or stale: " .. tostring(invalid) end
   end
   return { kind = "cache", prefix = prefix, marker = marker }
 end
