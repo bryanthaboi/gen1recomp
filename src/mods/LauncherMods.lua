@@ -51,7 +51,9 @@ local discover  -- forward declaration for helper functions above line 343
 -- the id -> validated-manifest map resolveToggle reads (its dependencySpecs,
 -- conflictSpecs, version and game_version are exactly the fields the loader's
 -- Manifest.validate produced); enabledSet is the current desired enable-set.
-local function statusFor(mods, id, enabledSet, enabled, version, forcedFor)
+local function statusFor(mods, id, enabledSet, enabled, version, forcedFor,
+  explicitSet)
+  explicitSet = explicitSet or {}
   local m = mods[id]
   local forced = forcedFor(id)
   -- The game this mod is for outranks everything below it: a mod that is not
@@ -93,13 +95,25 @@ local function statusFor(mods, id, enabledSet, enabled, version, forcedFor)
       local dep = mods[spec.id]
       if not dep then
         return "warn", "Needs " .. spec.id .. " (not installed)"
-      elseif not enabledSet[spec.id] then
+      end
+      local runsHere = version
+        and ModTargets.runsHere(dep, version, nil, forcedFor(spec.id))
+      if not enabledSet[spec.id] then
+        -- An unanswered non-experimental mod is still enabled inside the
+        -- loader and is then target-gated; only an explicit off switch (or an
+        -- experimental default) is the "disabled" dependency the loader
+        -- reports.  Keep the launcher on the same cause rather than letting
+        -- the new display default rename a target skip.
+        if version and not runsHere and explicitSet[spec.id] ~= true
+            and dep.experimental ~= true then
+          return "warn", "Needs " .. spec.id .. " (not for "
+            .. ModTargets.gameLabel(version) .. ")"
+        end
         return "warn", "Needs " .. spec.id .. " (disabled)"
       -- installed and on, but not for THIS game: the loader skips the
       -- dependency and the skip is contagious (Loader:_enforceDependencies),
       -- so a mod that runs everywhere still does not run here
-      elseif version
-          and not ModTargets.runsHere(dep, version, nil, forcedFor(spec.id)) then
+      elseif version and not runsHere then
         return "warn", "Needs " .. spec.id .. " (not for "
           .. ModTargets.gameLabel(version) .. ")"
       elseif spec.range
@@ -216,11 +230,12 @@ function LauncherMods.checkDependencies(manifest, options, version, installedMan
   local scope = SaveData.modScope and SaveData.modScope(version) or version
 
   local isEnabled = function(modId)
-    if not options then return true end
     local dec = SaveData.modEnabled(options, modId, scope)
     if dec ~= nil then return dec == true end
     local m = installedMap[modId]
-    return m and not m.experimental
+    if not m then return false end
+    local forced = version and SaveData.modForced(options, modId, version) or false
+    return ModTargets.defaultEnabled(m, version, forced)
   end
 
   local function conflictApplies(spec, other)
@@ -323,16 +338,21 @@ function LauncherMods.deriveList(manifests, options, version)
   local forcedFor = function(id)
     return version and SaveData.modForced(options, id, version) or false
   end
-  local byId, enabledSet = {}, {}
+  local byId, enabledSet, explicitSet = {}, {}, {}
   for _, m in ipairs(ordered) do
     byId[m.id] = m
-    -- this game's choice, then the shared flag, then the default: enabled,
-    -- matching the loader -- except experimental mods, which stay off until
-    -- the player opts in.  Scoped through modScope, so this reads exactly what
-    -- setEnabled writes and the loader loads for the selected game.
+    -- this game's choice, then the shared flag, then the manifest-aware
+    -- default: on where the mod will run (targeted or player-forced), off on
+    -- every other game, and always off for experimental mods until the player
+    -- opts in.  Scoped through modScope, so this reads exactly what setEnabled
+    -- writes and the loader loads for the selected game.
     if not safeMode then
       local decided = SaveData.modEnabled(options, m.id, SaveData.modScope(version))
-      if decided == nil then decided = not m.experimental end
+      if decided == nil then
+        decided = ModTargets.defaultEnabled(m, version, forcedFor(m.id))
+      else
+        explicitSet[m.id] = true
+      end
       if decided then enabledSet[m.id] = true end
     end
   end
@@ -345,8 +365,8 @@ function LauncherMods.deriveList(manifests, options, version)
     if safeMode then
       status, detail = "safe_mode", "Disabled by safe mode"
     else
-      status, detail =
-        statusFor(byId, m.id, enabledSet, enabled, version, forcedFor)
+      status, detail = statusFor(byId, m.id, enabledSet, enabled, version,
+        forcedFor, explicitSet)
     end
     -- nil, not false, when the panel is showing every game at once
     local here = nil
@@ -365,8 +385,9 @@ function LauncherMods.deriveList(manifests, options, version)
         local answers = {}
         for _, game in ipairs(GameVersion.ORDER) do
           local answer = SaveData.modEnabled(options, m.id, game)
-          answers[game] = not safeMode
-            and (answer == true or (answer == nil and not m.experimental))
+          local forced = SaveData.modForced(options, m.id, game)
+          answers[game] = not safeMode and (answer == true
+            or (answer == nil and ModTargets.defaultEnabled(m, game, forced)))
         end
         return answers
       end)(),
@@ -1544,7 +1565,7 @@ function LauncherMods.uninstall(id)
   for _, path in ipairs(trees) do removeTree(path) end
   CacheFs.prefix = savedPrefix
   -- Drop the enable flag so a reinstall of the same id starts from the
-  -- loader's default (enabled) rather than a stale false.
+  -- manifest-aware default rather than a stale false.
   local options = SaveData.loadOptions()
   local changed = false
   if options.mods and options.mods[id] ~= nil then

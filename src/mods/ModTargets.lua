@@ -134,6 +134,27 @@ function ModTargets.runsHere(manifest, version, generation, forced)
   return ModTargets.supports(manifest, version, generation)
 end
 
+-- The enable-state a never-configured mod starts with.  Experimental mods
+-- always wait for an explicit opt-in.  For one real game the default is
+-- whether the mod will actually run there -- targeted, or forced past the
+-- target gate by the player -- so a freshly installed Gen 2 mod does not
+-- begin switched on for Red.  With no game named (the all-games launcher
+-- view and older callers) the historical non-experimental default is true.
+-- Accepts either a validated manifest or a loader row carrying one.
+function ModTargets.defaultEnabled(manifestOrMod, version, forced)
+  if type(manifestOrMod) ~= "table" then return true end
+  local manifest = type(manifestOrMod.manifest) == "table"
+    and manifestOrMod.manifest or manifestOrMod
+  if manifestOrMod.experimental == true or manifest.experimental == true then
+    return false
+  end
+  if version ~= nil then
+    if not GameVersion.VERSIONS[version] then return false end
+    return ModTargets.runsHere(manifest, version, nil, forced)
+  end
+  return true
+end
+
 -- "Gen 1" / "Gen 1+2" while a mod takes whole generations, the version names
 -- ("Red/Gold") once it takes only some of one
 function ModTargets.label(manifest)

@@ -12,6 +12,8 @@ local T = require("tests.harness")
 local check, eq = T.check, T.eq
 local Manifest = require("src.mods.Manifest")
 local Version = require("src.core.Version")
+local GameVersion = require("src.core.GameVersion")
+local SaveData = require("src.core.SaveData")
 local LauncherMods = require("src.mods.LauncherMods")
 
 -- validated manifests are the exact shape deriveList/resolveToggle read
@@ -46,7 +48,7 @@ do
     "rows come back sorted by id (cat < plain < prof)")
 end
 
--- ------- enabled defaults to true; a false entry disables
+-- ------- enablement defaults follow the manifest's games
 
 do
   local manifests = {
@@ -54,12 +56,86 @@ do
     mf({ id = "bbb", name = "B", version = "1.0.0", entry = "m.lua" }),
   }
   local m = byId(LauncherMods.deriveList(manifests, { mods = { bbb = false } }))
-  check(m.aaa.enabled, "a mod with no options entry defaults to enabled")
+  check(m.aaa.enabled, "the gameless all-games row keeps the legacy enabled default")
   check(not m.bbb.enabled, "an explicit false disables the mod")
-  check(m.aaa.enabledByVersion.red and m.aaa.enabledByVersion.gold,
-    "every row exposes its enabled answer for each game")
+  check(m.aaa.enabledByVersion.red and not m.aaa.enabledByVersion.gold,
+    "each game's checkbox gets its own manifest-aware default")
   eq(m.aaa.status, "ok", "a healthy enabled mod is ok")
   eq(m.aaa.statusDetail, "Ready", "ok detail reads Ready")
+end
+
+do
+  local manifests = {
+    mf({ id = "g2", name = "G2", version = "1.0.0", entry = "m.lua",
+         games = { "gen2" } }),
+  }
+  local row = byId(LauncherMods.deriveList(manifests, { mods = {} }, "red")).g2
+  eq(row.enabledByVersion.gold, true, "a Gen 2 mod defaults on for Gold")
+  eq(row.enabledByVersion.silver, true, "and Silver")
+  eq(row.enabledByVersion.crystal, true, "and Crystal")
+  eq(row.enabledByVersion.red, false, "but not for Red")
+  eq(row.enabled, false, "the selected Red row reads the Red checkbox")
+end
+
+do
+  local legacy = mf({ id = "legacy", name = "Legacy", version = "1.0.0",
+    entry = "m.lua" })
+  local row = byId(LauncherMods.deriveList({ legacy }, { mods = {} }, "red")).legacy
+  for _, game in ipairs(GameVersion.ORDER) do
+    local want = GameVersion.generation(game) == 1
+    eq(row.enabledByVersion[game], want,
+      "a legacy Gen 1 mod defaults " .. (want and "on" or "off") .. " for " .. game)
+  end
+end
+
+do
+  local manifests = {
+    mf({ id = "g2", name = "G2", version = "1.0.0", entry = "m.lua",
+         games = { "gen2" } }),
+  }
+  local options = { mods = {}, modsByVersion = {
+    red = { g2 = true }, gold = { g2 = false } } }
+  local row = byId(LauncherMods.deriveList(manifests, options, "red")).g2
+  eq(row.enabledByVersion.red, true,
+    "an explicit on answer overrides the unsupported-game default")
+  eq(row.enabledByVersion.gold, false,
+    "an explicit off answer overrides the supported-game default")
+  eq(row.enabled, true, "the selected row reads the explicit Red answer")
+end
+
+do
+  local experimental = mf({ id = "lab2", name = "Lab2", version = "1.0.0",
+    entry = "m.lua", games = { "gen2" }, experimental = true })
+  local row = byId(LauncherMods.deriveList({ experimental }, { mods = {} }, "gold")).lab2
+  for _, game in ipairs(GameVersion.ORDER) do
+    eq(row.enabledByVersion[game], false,
+      "an experimental mod stays off for " .. game .. " even where targeted")
+  end
+  eq(row.enabled, false, "and the selected row agrees")
+end
+
+do
+  local manifests = {
+    mf({ id = "g2", name = "G2", version = "1.0.0", entry = "m.lua",
+         games = { "gen2" } }),
+  }
+  local options = { mods = {} }
+  SaveData.setModEnabled(options, "g2", true, "red")
+  eq(SaveData.modEnabled(options, "g2", "red"), true,
+    "switching a non-targeted game on is persisted as that game's answer")
+  local row = byId(LauncherMods.deriveList(manifests, options, "red")).g2
+  eq(row.enabled, true, "and the launcher honors the explicit answer")
+  eq(row.targetsHere, false, "while the target gate remains a separate verdict")
+
+  local forced = byId(LauncherMods.deriveList(manifests,
+    { mods = {}, modsGen2 = { g2 = { red = true } } }, "red")).g2
+  eq(forced.enabled, true,
+    "TRY HERE ANYWAY makes an unanswered mod's checkbox match the forced run")
+  local forcedOffOptions = { mods = {}, modsGen2 = { g2 = { red = true } } }
+  SaveData.setModEnabled(forcedOffOptions, "g2", false, "red")
+  local forcedOff = byId(LauncherMods.deriveList(manifests,
+    forcedOffOptions, "red")).g2
+  eq(forcedOff.enabled, false, "an explicit disable still outranks the forced default")
 end
 
 do
@@ -94,6 +170,21 @@ do
 end
 
 -- ------- conflict: only when this mod is enabled and the other is too
+
+do
+  local target = mf({ id = "target", name = "Target", version = "1.0.0",
+    entry = "m.lua", games = { "all" }, conflicts = { "g2" } })
+  local g2 = mf({ id = "g2", name = "G2", version = "1.0.0", entry = "m.lua",
+    games = { "gen2" } })
+  local installed = { target, g2 }
+  eq(LauncherMods.checkDependencies(target, { mods = {} }, "gold", installed).hasIssues,
+    true, "dependency checking sees a targeted conflicting mod as enabled")
+  eq(LauncherMods.checkDependencies(target, { mods = {} }, "red", installed).hasIssues,
+    false, "and sees the unanswered unsupported-game default as disabled")
+  eq(LauncherMods.checkDependencies(target,
+    { mods = {}, modsByVersion = { red = { g2 = true } } }, "red", installed).hasIssues,
+    true, "while an explicit answer still overrides that default")
+end
 
 do
   local manifests = {
@@ -259,6 +350,8 @@ do
     local ran = run.loader.mods[id].state ~= "wrong_generation"
     eq(ran, rows[id].targetsHere,
       "the loader and the panel agree about " .. id .. " on Red")
+    eq(rows[id].enabled, ran,
+      "and the unanswered checkbox matches what the boot does for " .. id)
   end
   eq(run.loader.mods.blueonly.state, "wrong_generation",
     "a Blue-only mod does not run on Red")
@@ -311,8 +404,6 @@ end
 -- One scope for both halves (SaveData.modScope).  Per-game flags are live, so
 -- a modsByVersion answer -- including one restored from a .g1rmodlist -- is
 -- both what the launcher shows and what the next boot reads.
-
-local SaveData = require("src.core.SaveData")
 
 local function flip(options, id, enabled, version)
   SaveData.setModEnabled(options, id, enabled, SaveData.modScope(version))
@@ -382,6 +473,14 @@ do
   eq(byId(LauncherMods.deriveList(manifests,
     { mods = {}, modsGen2 = { base = { red = true } } }, "gold")).user.status,
     "warn", "an override for another game does not answer for this one")
+
+  -- The new default is display state, not a loader disable: an unanswered
+  -- non-targeted dependency keeps the target-skip reason above, while a real
+  -- off switch keeps the loader's own disabled reason.
+  local off = byId(LauncherMods.deriveList(manifests,
+    { mods = {}, modsByVersion = { gold = { base = false } } }, "gold")).user
+  check(off.statusDetail:find("disabled", 1, true) ~= nil,
+    "an explicitly disabled unsupported dependency still reads as disabled")
 end
 
 -- ------- locateRoot: manifest at the archive root

@@ -133,6 +133,23 @@ do
     "the player's override is what forces one anyway")
 end
 
+-- ------- defaultEnabled: one resolver for every unanswered enable checkbox
+
+do
+  local gen2 = mf({ id = "g2", games = { "gen2" } })
+  eq(ModTargets.defaultEnabled(gen2, "gold"), true,
+    "a targeted game defaults on")
+  eq(ModTargets.defaultEnabled(gen2, "red"), false,
+    "an untargeted game defaults off")
+  eq(ModTargets.defaultEnabled(gen2, "red", true), true,
+    "the player's target override is part of the default")
+  eq(ModTargets.defaultEnabled(gen2), true,
+    "the gameless legacy view stays on for a non-experimental mod")
+  eq(ModTargets.defaultEnabled(mf({ id = "lab", games = { "gen2" },
+    experimental = true }), "gold"), false,
+    "experimental stays opt-in even on a targeted game")
+end
+
 -- ------- one label, both surfaces
 
 do
