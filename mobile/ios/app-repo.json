@@ -13,6 +13,13 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.4.9",
+          "date": "2026-12-04",
+          "size": 44819513,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.9/gen1recomp++-0.4.9-ios.ipa",
+          "localizedDescription": "security.ubuntu.com now 403s the openssl pool listing the love-ps4 runtime scrapes for libssl1.1, which failed the PS4 release job. The release job now downloads a pinned libssl1.1 .deb by name, checks its sha256 and hands it to make-pkg-plus.sh through PS4_PKGTOOL_OPENSSL_LIB.\n\n## Issues closed\n\n- #3150 [Idea - Not a bug] Derive default enable settings from configured games for a mod\n- #3151 Unable to trade between fire red and emerald\n- #3153 Problem in Red's AI\n- #3154 [Modding API] No way to replace second frame of animated Pokemon sprites\n- #3155 [Gen 2] Crash when opening PC Box: ROM text SetDefaultBoxNames.Box is not in the cache\n- #3156 Lag druing Flamethrower attack animation\n- #3158 Some NPC Pokémon have the wrong ability\n- #3159 FRLG: script menus are confirmed by the A press that opened them when text is instant (Seagallop ferry stuck between One/Two Island, elevator)\n- #3160 Lua memory grows ~0.1 MB on every quick load (F2) and is never released\n- #3162 Stat increases don't show up when you level up a pokémon with rare candies.\n- #3163 Crosshair problem in PokéNav\n- #3164 Sync Bug\n- #3167 Missing Animations Fire Red\n- #3169 Substitute not working correctly in Gen 3\n- #3170 Strength unobtainable in Emerald\n- #3172 Gen 2: changeblock/CUT edits survive CONTINUE, soft reset and return to title\n- #3173 [FireRed/0.4.8] Opponent Pokémon after the lead are never registered as seen\n- #3174 Copy error in android devices touchscreen\n- #3175 Game random Crashes and makes me reupdate\n\n## Contributors\n\n- @bryanthaboi\n- @Ellimisty\n- @Fileover\n- @Waifu4Life"
+        },
+        {
           "version": "0.4.8",
           "date": "2026-11-17",
           "size": 44801773,
