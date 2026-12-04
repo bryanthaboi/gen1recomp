@@ -16,6 +16,8 @@ love = love or require("tests.love_stub")
 local FileBrowser = require("src.ui.kit.FileBrowser")
 local HostShell = require("src.core.HostShell")
 
+FileBrowser.nativeFs = {}
+
 local realRomArchive = package.loaded["src.import.RomArchive"]
 package.loaded["src.import.RomArchive"] = {
   capabilities = function() return { zip = true, z7 = false } end,
@@ -117,5 +119,6 @@ io.popen = realPopen
 love.filesystem.getDirectoryItems = realItems
 love.filesystem.getInfo = realInfo
 package.loaded["src.import.RomArchive"] = realRomArchive
+FileBrowser.nativeFs = nil
 
 T.finish("game3_file_browser_quote_test")

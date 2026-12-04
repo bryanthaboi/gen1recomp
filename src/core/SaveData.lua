@@ -217,6 +217,11 @@ local function loadWinApi()
     return out
   end
 
+  function api.isDir(p)
+    local a = api.attrs(p)
+    return a ~= nil and a % 32 >= 16
+  end
+
   winApi = api
   return winApi
 end
@@ -271,6 +276,12 @@ local function loadPosixApi()
       end
       C.closedir(d)
       return out
+    end
+    function api.isDir(p)
+      local d = C.opendir(p)
+      if d == nil then return false end
+      C.closedir(d)
+      return true
     end
   end
   posixApi = api
@@ -335,6 +346,12 @@ local function nativeList(path)
   return api.list(path)
 end
 
+local function nativeIsDir(path)
+  local api = loadWinApi() or loadPosixApi()
+  if not (api and api.isDir) then return nil end
+  return api.isDir(path)
+end
+
 local function pathExists(path)
   return nativeStat(path) ~= nil
 end
@@ -344,6 +361,7 @@ SaveData.removeNative = nativeRemove
 SaveData.statNative = nativeStat
 SaveData.mkdirNative = nativeMkdirp
 SaveData.listNative = nativeList
+SaveData.isDirNative = nativeIsDir
 SaveData.listNativeStrict = function(path)
   local items, err = nativeList(path)
   if items == nil or err ~= nil then return nil, err or "no directory lister" end
