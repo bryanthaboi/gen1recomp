@@ -16,10 +16,6 @@ love = love or require("tests.love_stub")
 local FileBrowser = require("src.ui.kit.FileBrowser")
 local HostShell = require("src.core.HostShell")
 
--- This suite is about the shell path: a directory name has to reach `ls`
--- quoted.  A native enumerator (SaveData's FFI listing, used on desktop since
--- the Windows fix) bypasses the shell entirely, so opt out of it here; the
--- desktop listing has its own suite in file_browser_desktop_test.lua.
 FileBrowser.nativeFs = {}
 
 local realRomArchive = package.loaded["src.import.RomArchive"]

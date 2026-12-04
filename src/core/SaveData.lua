@@ -277,8 +277,6 @@ local function loadPosixApi()
       C.closedir(d)
       return out
     end
-    -- opendir on a non-directory fails at once, so this never opens the file
-    -- itself: opening a fifo (/dev/watchdog on a handheld) would block.
     function api.isDir(p)
       local d = C.opendir(p)
       if d == nil then return false end
@@ -348,7 +346,6 @@ local function nativeList(path)
   return api.list(path)
 end
 
--- nil when the platform has no cheap probe; callers fall back to statNative.
 local function nativeIsDir(path)
   local api = loadWinApi() or loadPosixApi()
   if not (api and api.isDir) then return nil end

@@ -33,12 +33,9 @@ local FileBrowser = {
   onSelect = nil,
   onCancel = nil,
   shortcutIdx = 1,
-  -- Test seam: replaces SaveData's native FS (listNative, statNative, ...).
   nativeFs = nil,
 }
 
--- ------- paths
--- Windows paths keep their drive letter (C:/roms, not /C:/roms).
 local function stripTrailingSlash(p)
   if #p > 1 and p:sub(-1) == "/" and not p:match("^%a:/$") then
     return p:sub(1, -2)
@@ -79,12 +76,8 @@ local function isRootPath(p)
   return p == "/" or p == "." or p:match("^%a:/$") ~= nil
 end
 
--- ------- filesystem access
--- love.filesystem only reaches the save directory, so absolute paths need the
--- native enumerator in SaveData.
 local nativeFs, nativeProbed = nil, false
 local function getNativeFs()
-  -- Test seam: a stub table overrides the real module.
   if type(FileBrowser.nativeFs) == "table" then return FileBrowser.nativeFs end
   if nativeProbed then return nativeFs end
   nativeProbed = true
@@ -103,7 +96,6 @@ end
 
 local function isWindows() return osName() == "Windows" end
 
--- A handheld keeps its ROMs on an SD card, not in the game folder.
 local function isHandheldEnv()
   return os.getenv("HANDHELD") == "1" or os.getenv("PORTMASTER") == "1"
     or os.getenv("POKEPORT_HANDHELD") == "1" or os.getenv("TRIMUI") == "1"
@@ -141,7 +133,6 @@ local function isDirectory(path)
   return st ~= nil and st.type == "directory"
 end
 
--- Where the SD-card mounts would be on a handheld.
 local SD_CARD_CANDIDATES = {
   "/mnt/SDCARD",
   "/mnt/sdcard",
@@ -154,7 +145,6 @@ local SD_CARD_CANDIDATES = {
   "/userdata",
 }
 
--- The first existing folder from SaveData.gameFolders(), or the save directory.
 local function desktopStartDir()
   local fs = getNativeFs()
   if fs and type(fs.gameFolders) == "function" then
@@ -175,8 +165,6 @@ local function desktopStartDir()
   return nil
 end
 
--- baseroms/ in any game folder; it is not always the first one gameFolders()
--- returns.
 local function romDropDir()
   local fs = getNativeFs()
   if not (fs and type(fs.gameFolders) == "function") then return nil end
@@ -195,7 +183,6 @@ local function findSdCardRoot()
   if isDesktopShell() then
     local dir = desktopStartDir()
     if dir then return dir end
-    -- No native enumerator: the POSIX probes below would only fail on Windows.
     if isWindows() then return "/" end
   end
   for _, path in ipairs(SD_CARD_CANDIDATES) do
@@ -222,7 +209,6 @@ local HANDHELD_SHORTCUTS = {
   { label = "Root /", path = "/" },
 }
 
--- The handheld list is meaningless on a desktop (/mnt/SDCARD does not exist).
 local function desktopShortcuts()
   local out, seen = {}, {}
   local function add(label, path)
@@ -358,7 +344,6 @@ function FileBrowser.open(opts)
   end
   FileBrowser.currentDir = normalizePath(initPath)
   FileBrowser.entries = scanDirectory(FileBrowser.currentDir, FileBrowser.mode)
-  -- "/" is an SD-card notion; on a desktop it is the drive root.
   if #FileBrowser.entries == 0 and initPath ~= "/" and not isDesktopShell() then
     FileBrowser.currentDir = "/"
     FileBrowser.entries = scanDirectory(FileBrowser.currentDir, FileBrowser.mode)
