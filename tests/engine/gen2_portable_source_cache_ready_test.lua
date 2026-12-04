@@ -65,8 +65,10 @@ eq(CacheFs.root(), dir, "portable.txt in the source folder makes it the cache ro
 
 local GEN1_CHART = "return { types = {}, matchups = { { attacker = 'WATER', defender = 'FIRE', multiplier = 20 } } }"
 local GEN2_CHART = "return { generation = 2, types = {}, matchups = {}, battleRules = { accuracyMultipliers = {} } }"
+local ROM_TEXT = "return { ['SetDefaultBoxNames.Box'] = 'BOX', ['_BillsPC.strings#1'] = 'Withdraw' }"
 
 for _, path in ipairs(CacheContract.requiredFiles("gold", true)) do put("gold/" .. path) end
+put("gold/data/generated/rom_text.lua", ROM_TEXT)
 put("gold/data/generated/type_chart.lua", GEN1_CHART)
 local sha1 = GameVersion.info("gold").sha1
 put("gold/" .. CacheContract.MARKER_PATH, "rom-cache-v15:" .. sha1)

@@ -123,7 +123,8 @@ local function evo_anim_draw(species, pic, cx, cy)
   if not (sprite and sprite.evoSpecies == species and pic and pic.image) then return false end
   local MonAnim = require("src.core.game3.mon_anim")
   local mon = EvolutionScene._mon
-  local f = MonAnim.framePic(Pokemon.picSpecies(species, mon and mon.personality), sprite.frame, Pokemon.isShiny(mon))
+  local f = MonAnim.framePic(Pokemon.picSpecies(species, mon and mon.personality), sprite.frame,
+    Pokemon.isShiny(mon), "evolution_anim", mon)
   love.graphics.setColor(1, 1, 1, 1)
   MonAnim.draw(sprite, (f or pic).image, cx, cy)
   return true

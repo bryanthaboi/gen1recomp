@@ -181,11 +181,14 @@ end
 drawn = {}
 local copyLoop = love.errorhandler("src/core/Game2.lua:42: crash")
 copyLoop()
-eq(copiedPath, "/tmp/pokeport-stub-save/lua-error.log",
-  "Ctrl+C copies the exact log path")
+check(type(copiedPath) == "string"
+    and copiedPath:find("Game2.lua:42: crash", 1, true) ~= nil
+    and copiedPath:find("stack traceback", 1, true) ~= nil
+    and copiedPath:find("/tmp/pokeport-stub-save/lua-error.log", 1, true) ~= nil,
+  "Ctrl+C copies the full error log entry")
 display = table.concat(drawn, "\n")
 check(display:find("copied to clipboard", 1, true) ~= nil,
-  "screen confirms the copied path")
+  "screen confirms the copied log")
 
 love.event.poll = function()
   local sent = false

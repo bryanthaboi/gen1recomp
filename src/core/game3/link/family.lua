@@ -318,7 +318,8 @@ end
 local function flagSet(store, id)
   if type(store) ~= "table" or type(store.flags) ~= "table" or id == nil then return false end
   local v = store.flags[id]
-  return v == true or v == 1
+  local saved = store.flags[tostring(id)]
+  return v == true or v == 1 or saved == true or saved == 1
 end
 
 function Family.nationalDex(session, version)

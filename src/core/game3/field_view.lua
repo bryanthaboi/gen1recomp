@@ -356,7 +356,7 @@ local function neighborActorDefs(mapId, def)
   return type(defs) == "table" and defs or nil
 end
 
-local ghostActors = setmetatable({}, { __mode = "k" })
+local ghostActors = setmetatable({}, { __mode = "kv" })
 local ACTOR_CULL_MARGIN = 64
 
 local function entryInView(entry, x0, y0, x1, y1)
@@ -626,7 +626,7 @@ local function drawSingleActor(game, mapDef, a, camX, camY)
 end
 
 local frameActors, frameUnder, frameOver = {}, {}, {}
-local npcActors = setmetatable({}, { __mode = "k" })
+local npcActors = setmetatable({}, { __mode = "kv" })
 local playerActor = {}
 
 local function collectGame3Actors(game, mapDef, camX, camY, px, py, facing, walkPhase, stepFlip, playerYOff, playerXOff)
@@ -1216,7 +1216,6 @@ local function drawNativeTiles(mapDef, camX, camY, canvasW, canvasH, prepareOnly
         mid, srcPair = fill, pair
       end
     end
-    if not NativeTileset.ready(srcPair) then srcPair = pair end
     local info = { pair = srcPair, draw = not skip }
     if not skip then
       local key = (isVoid and voidMode == "map") and voidKeys[srcPair] or srcPair

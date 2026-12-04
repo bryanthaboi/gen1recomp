@@ -276,6 +276,7 @@ function Runtime.update(dt)
   local game = Runtime._game
   local Hud = lazyReq("src.ui.game3.hud")
   local inputTop = lazyReq("src.ui.game3.stack").top() or false
+  local inputChoice = lazyReq("src.ui.game3.choice").generation
   local inMenu = Hud.isMenuOpen and Hud.isMenuOpen() or false
   Runtime.drainDeferred()
   Runtime.noteFieldFocus(Runtime.fieldScreenOpen(inMenu))
@@ -330,7 +331,7 @@ function Runtime.update(dt)
     end
     local Message = package.loaded["src.ui.game3.message"]
     if Message and Message.tick then Message.tick() end
-    Hud.update(game, dt, inputTop)
+    Hud.update(game, dt, inputTop, inputChoice)
     return
   else
     local Weather = lazyReq("src.core.game3.weather")
@@ -341,7 +342,7 @@ function Runtime.update(dt)
     local Field = lazyReq("src.core.game3.field")
     Field.update(dt)
   end
-  Hud.update(game, dt, inputTop)
+  Hud.update(game, dt, inputTop, inputChoice)
 end
 
 -- pokeemerald/src/main.c:349

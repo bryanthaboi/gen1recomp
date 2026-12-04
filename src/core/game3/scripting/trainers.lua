@@ -152,18 +152,18 @@ local function gba_char_sum(text)
 end
 
 -- pokefirered/src/battle_main.c:1555
-local function double_personalities(t)
+local function trainer_personalities(t, base)
   local Pokemon = require("src.core.game3.pokemon")
   local nameHash = 0
   local out = {}
   for i, m in ipairs(t.party or {}) do
     nameHash = (nameHash + gba_char_sum(t.name)) % 0x100000000
     nameHash = (nameHash + gba_char_sum(Pokemon.name(tonumber(m.species) or 0))) % 0x100000000
-    out[i] = (0x80 + (nameHash * 256) % 0x100000000) % 0x100000000
+    out[i] = ((base or 0x80) + (nameHash * 256) % 0x100000000) % 0x100000000
   end
   return out
 end
-Trainers._doublePersonalities = double_personalities
+Trainers._doublePersonalities = trainer_personalities
 
 --- Resolve a foe battler struct + full party for battle runtime.
 -- Guarantees:
@@ -182,8 +182,9 @@ function Trainers.foeFromId(trainerId)
   local foeParty = {}
   local bp = require("src.core.game3.battle.profile").get()
   local nativeParty = bp.trainerParty
+  local base = t.doubleBattle and 0x80 or (t.gender == 1 and 0x78 or 0x88)
   local pers = nativeParty and nativeParty.personalities(t, bp.gameId)
-    or (t.doubleBattle and double_personalities(t) or {})
+    or ((bp.family == "frlg" or t.doubleBattle) and trainer_personalities(t, base) or {})
   for pi, m in ipairs(t.party) do
     local rawIv = tonumber(m.rawIv) or tonumber(m.iv) or 0
     local iv = tonumber(m.iv) or math.floor((rawIv * 31) / 255)

@@ -78,11 +78,13 @@ end
 
 print("[test] 4. the staleness gate rejects an older cache")
 local META = "data/generated/gba/meta.json"
+local AnimIndex = require("tests.fixture_data.frlg_anim_index")
 local stamp = CURRENT
 local stampFs = {
   prefix = "",
   exists = function() return true end,
   read = function(rel)
+    if rel == AnimIndex.path then return AnimIndex.text end
     if rel == CacheContract.MARKER_PATH then return CacheContract.markerFor("firered") end
     if rel == META then
       return '{"md5":"x","cache_version":' .. tostring(stamp) .. ',"native_version":6}'
@@ -142,7 +144,13 @@ end
 check(walked >= 100, "the walk covered the whole firered contract (" .. walked .. ")")
 check(#missing == 0, "no required key is missing (" .. (missing[1] or "none") .. ")")
 
-local liveFs = { prefix = "", exists = present }
+local liveFs = { prefix = "", exists = present, read = function(rel)
+  local f = io.open(base .. "/" .. rel, "rb")
+  if not f then return nil end
+  local data = f:read("*a")
+  f:close()
+  return data
+end }
 local complete, firstMissing = CacheContract.allRequiredFilesExist("firered", liveFs)
 check(complete == true,
   "CacheContract calls the imported cache complete (" .. tostring(firstMissing) .. ")")

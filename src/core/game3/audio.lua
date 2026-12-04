@@ -852,7 +852,7 @@ function Audio._seRawPut(id, loop, rawL, rawR, loopStart)
   if prev then Audio._seRawFrames = Audio._seRawFrames - prev.frames end
   Audio._seRawTick = Audio._seRawTick + 1
   Audio._seRaw[id] = { loop = loop, rawL = rawL, rawR = rawR, loopStart = loopStart, frames = n,
-    tick = Audio._seRawTick }
+    token = {}, tick = Audio._seRawTick }
   Audio._seRawFrames = Audio._seRawFrames + n
   while Audio._seRawFrames > Audio.SE_RAW_MAX_FRAMES do
     local oldId, oldTick
@@ -880,15 +880,15 @@ function Audio._seSourceClear()
   Audio._seSrcTick = 0
 end
 
-function Audio._seSourceFor(id, rawL, rawR, master, pan, mono, loop)
+function Audio._seSourceFor(id, rawL, rawR, master, pan, mono, loop, channel)
   if not (love and love.audio and love.audio.newSource) then return nil end
   local hit = Audio._seRaw and Audio._seRaw[id]
   local cacheable = hit and hit.rawL == rawL and hit.rawR == rawR
   local key = cacheable and table.concat({ tostring(id), tostring(pan),
-    tostring(master), mono and "m" or "s", loop and "l" or "o" }, ":")
+    tostring(master), channel or (mono and "m" or "s"), loop and "l" or "o" }, ":")
   if not Audio._seSrcCache then Audio._seSourceClear() end
   local entry = key and Audio._seSrcCache[key]
-  if entry and entry.rawL == rawL then
+  if entry and entry.rawToken == hit.token then
     Audio._seSrcTick = Audio._seSrcTick + 1
     entry.tick = Audio._seSrcTick
     local src = entry.src
@@ -904,9 +904,10 @@ function Audio._seSourceFor(id, rawL, rawR, master, pan, mono, loop)
     end
     key = nil -- no clone support: build a one-off, keep the cached entry
   end
-  local sd = Audio._buildSeSoundData(rawL, rawR, master, pan, mono)
+  local sd = Audio._buildSeSoundData(rawL, rawR, master, pan, mono, channel)
   if not sd then return nil end
   local src = love.audio.newSource(sd, "static")
+  if not src then return nil end
   if loop then
     pcall(function() src:setLooping(true) end)
   end
@@ -915,7 +916,7 @@ function Audio._seSourceFor(id, rawL, rawR, master, pan, mono, loop)
       Audio._seSrcCount = Audio._seSrcCount + 1
     end
     Audio._seSrcTick = Audio._seSrcTick + 1
-    Audio._seSrcCache[key] = { src = src, rawL = rawL, tick = Audio._seSrcTick }
+    Audio._seSrcCache[key] = { src = src, rawToken = hit.token, tick = Audio._seSrcTick }
     while Audio._seSrcCount > Audio.SE_SOURCE_CACHE_MAX do
       local oldKey, oldTick
       for k, e in pairs(Audio._seSrcCache) do
@@ -980,6 +981,31 @@ function Audio.prewarmSe(id, priority)
   end, priority)
 end
 
+local function set_pair_pan(left, right, pan)
+  local gainL, gainR = Audio._seGains(pan)
+  left:setVolume(gainL)
+  right:setVolume(gainR)
+end
+
+local function stop_source(src)
+  if src then pcall(function() src:stop() end) end
+end
+
+local function play_pan_pair(id, rawL, rawR, master, pan)
+  local left, right
+  local ok, playing = pcall(function()
+    left = Audio._seSourceFor(id, rawL, rawR, master, 0, false, false, "left")
+    if not left then return false end
+    right = Audio._seSourceFor(id, rawL, rawR, master, 0, false, false, "right")
+    if not right then return false end
+    set_pair_pan(left, right, pan)
+    return love.audio.play(left, right)
+  end)
+  if ok and playing then return left, right end
+  stop_source(left)
+  stop_source(right)
+end
+
 function Audio.playSe(id, opts)
   opts = opts or {}
   local modPlayed = ModAudio.playSe(id)
@@ -1013,28 +1039,32 @@ function Audio.playSe(id, opts)
 
   local pan = Audio.normalizePan(opts.pan)
   local master = (Audio._sfxVolume or 1) * (opts.volume or 1)
-  local src, body
-  if loop and loopStart and love and love.audio and love.audio.newQueueableSource then
+  local src, body, right
+  if opts.livePan and not loop and not Audio._mono and (mplay == 1 or mplay == 2)
+    and love and love.audio and love.audio.play and love.sound and love.sound.newSoundData then
+    src, right = play_pan_pair(id, rawL, rawR, master, pan)
+    if not src then return false end
+  elseif loop and loopStart and love and love.audio and love.audio.newQueueableSource then
     src, body = Audio._newIntroLoopSource(rawL, rawR, loopStart, master, pan, Audio._mono)
   end
   if not src then
     src = Audio._seSourceFor(id, rawL, rawR, master, pan, Audio._mono, loop)
   end
   if src then
-    src:setVolume(1)
+    if not right then src:setVolume(1) end
     Audio._seSources[#Audio._seSources + 1] = src
     Audio._seByPlayer[mplay] = src
-    Audio._seMeta[src] = { id = id, player = mplay,
+    local meta = { id = id, player = mplay,
       rawL = rawL, rawR = rawR, master = master, pan = pan,
-      mono = Audio._mono, loop = loop and true or false, body = body }
-    src:play()
+      mono = Audio._mono, loop = loop and true or false, body = body, right = right }
+    Audio._seMeta[src] = meta
+    if right then Audio._seMeta[right] = meta else src:play() end
     while #Audio._seSources > 8 do
       local idx = 1
       if Audio._seSources[idx] == Audio._fanfareSource then idx = 2 end
       local old = table.remove(Audio._seSources, idx)
       if not old then break end
-      Audio._forgetSeSource(old)
-      pcall(function() old:stop() end)
+      Audio._stopSeSource(old)
     end
     log(string.format("playse id=%s player=%s pan=%s loop=%s", tostring(id), tostring(mplay), tostring(pan), tostring(loop)))
     return true
@@ -1067,7 +1097,7 @@ function Audio._seGains(pan)
   return 1 - math.max(0, panN), 1 - math.max(0, -panN)
 end
 
-function Audio._buildSeSoundData(L, R, master, pan, mono)
+function Audio._buildSeSoundData(L, R, master, pan, mono, channel)
   if type(L) ~= "table" then return nil end
   if not (love and love.sound and love.sound.newSoundData) then return nil end
   local n = math.max(1, #L)
@@ -1076,6 +1106,7 @@ function Audio._buildSeSoundData(L, R, master, pan, mono)
   master = master or 1
   local gainL, gainR = Audio._seGains(pan)
   local gl, gr = master * gainL, master * gainR
+  local writeL, writeR = channel ~= "right", channel ~= "left"
   local warm = package.loaded["src.core.game3.warm"]
   local ptr
   if ffiOk and ffi and sd.getFFIPointer then
@@ -1091,14 +1122,14 @@ function Audio._buildSeSoundData(L, R, master, pan, mono)
       if ch == 1 then
         ptr[i - 1] = (l + r) * 0.5 * 32767
       else
-        ptr[(i - 1) * 2] = l * 32767
-        ptr[(i - 1) * 2 + 1] = r * 32767
+        if writeL then ptr[(i - 1) * 2] = l * 32767 end
+        if writeR then ptr[(i - 1) * 2 + 1] = r * 32767 end
       end
     elseif ch == 1 then
       sd:setSample(i - 1, (l + r) * 0.5)
     else
-      sd:setSample(i - 1, 1, l)
-      sd:setSample(i - 1, 2, r)
+      if writeL then sd:setSample(i - 1, 1, l) end
+      if writeR then sd:setSample(i - 1, 2, r) end
     end
     if warm and i % 4096 == 0 then warm.yield() end
   end
@@ -1108,10 +1139,18 @@ end
 -- pokefirered/src/sound.c:606
 function Audio.setSePan(pan)
   pan = Audio.normalizePan(pan)
-  for _, mplay in ipairs({ 1, 2 }) do
+  for mplay = 1, 2 do
     local old = Audio._seByPlayer[mplay]
     local meta = old and Audio._seMeta[old]
-    if meta and meta.rawL and not meta.body and meta.pan ~= pan then
+    if meta and meta.right then
+      if meta.pan ~= pan and old:isPlaying() then
+        if pcall(set_pair_pan, old, meta.right, pan) then
+          meta.pan = pan
+        else
+          Audio._stopSePlayer(mplay)
+        end
+      end
+    elseif meta and meta.rawL and not meta.body and meta.pan ~= pan then
       local playing = false
       pcall(function() playing = old:isPlaying() end)
       meta.pan = pan
@@ -1182,9 +1221,13 @@ function Audio._songHasGoto(slot)
   return false
 end
 
-function Audio._forgetSeSource(src)
-  if not src then return end
+function Audio._stopSeSource(src)
+  stop_source(src)
   local meta = Audio._seMeta[src]
+  if meta and meta.right then
+    stop_source(meta.right)
+    Audio._seMeta[meta.right] = nil
+  end
   if meta and Audio._seByPlayer[meta.player] == src then
     Audio._seByPlayer[meta.player] = nil
   end
@@ -1196,8 +1239,7 @@ function Audio._stopSePlayer(mplay)
   if not mplay then return end
   local src = Audio._seByPlayer[mplay]
   if not src then return end
-  pcall(function() src:stop() end)
-  Audio._forgetSeSource(src)
+  Audio._stopSeSource(src)
   for i = #Audio._seSources, 1, -1 do
     if Audio._seSources[i] == src then
       table.remove(Audio._seSources, i)
@@ -1208,8 +1250,7 @@ end
 function Audio.stopSe(id)
   if id == nil then
     for _, src in ipairs(Audio._seSources) do
-      pcall(function() src:stop() end)
-      Audio._forgetSeSource(src)
+      Audio._stopSeSource(src)
     end
     Audio._seSources = {}
     Audio._seByPlayer = {}
@@ -1221,8 +1262,7 @@ function Audio.stopSe(id)
     local src = Audio._seSources[i]
     local meta = Audio._seMeta[src]
     if meta and meta.id == id then
-      pcall(function() src:stop() end)
-      Audio._forgetSeSource(src)
+      Audio._stopSeSource(src)
       table.remove(Audio._seSources, i)
     end
   end
@@ -1287,8 +1327,7 @@ local function start_fanfare_source(id, mplay)
   local old = Audio._fanfareSource
   if old then
     Audio._fanfareSource = nil
-    pcall(function() old:stop() end)
-    Audio._forgetSeSource(old)
+    Audio._stopSeSource(old)
     for i = #Audio._seSources, 1, -1 do
       if Audio._seSources[i] == old then table.remove(Audio._seSources, i) end
     end

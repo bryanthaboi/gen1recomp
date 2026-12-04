@@ -201,6 +201,8 @@ end
 
 print("\n--- Testing Multi-Mon Enemy Trainer Battle & Shift Species Leak ---")
 do
+  local Dex = require("src.core.game3.dex")
+  local dex = Dex.new()
   local pMon1 = Damage.ensureStats({ species = 1, level = 20, hp = 50, maxHp = 50, moves = { 33 }, pp = { 35 } })
   local pMon2 = Damage.ensureStats({ species = 4, level = 20, hp = 50, maxHp = 50, moves = { 33 }, pp = { 35 } })
   local eMon1 = Damage.ensureStats({ species = 16, level = 5, hp = 1, maxHp = 15, moves = { 33 }, pp = { 35 } })
@@ -209,6 +211,7 @@ do
   local ok, err = Battle.start({ playerName = "RED",
     headless = true,
     autoFight = false,
+    session = { version = "firered", dex = dex },
     playerParty = { pMon1, pMon2 },
     foeParty = { eMon1, eMon2 },
     foe = { trainerId = 326 },
@@ -220,6 +223,7 @@ do
   local st = Battle.getState()
   eq(#st.foeParty, 2, "st.foeParty has 2 Pokémon")
   eq(st.enemy.partyIndex, 1, "starts with enemy slot 1")
+  check(Dex.isSeen(dex, 16) and not Dex.isSeen(dex, 19), "only the lead is seen at intro")
 
   -- Defeat first enemy Pokémon (1 HP)
   Battle._actions = {
@@ -232,6 +236,7 @@ do
   eq(st.over, false, "battle is NOT over after first enemy Pokémon faints")
   eq(st.enemy.partyIndex, 2, "enemy trainer sent out second Pokémon (slot 2)")
   eq(st.enemy.species, 19, "second enemy Pokémon is species 19 (RATTATA)")
+  check(Dex.isSeen(dex, 19) and not Dex.isCaught(dex, 19), "replacement is seen and uncaught after KO")
 
   -- Defeat second enemy Pokémon
   Battle._actions = {
@@ -637,6 +642,67 @@ do
   Battle.update(1 / 60, { input = fakeInput })
   check(not StatGrowth.isOpen(), "Battle.update closed a stat window outside its phases")
   Battle._active, Battle._phase, Battle._headless = savedActive, savedPhase, savedHeadless
+end
+
+do
+  local Adapter = require("src.core.game3.battle.adapter")
+  local Dex = require("src.core.game3.dex")
+  local function setup(version, double)
+    local function mon(species, personality)
+      return { species = species, personality = personality, level = 20, hp = 50, maxHp = 50 }
+    end
+    local st = State.new({ double = double, playerParty = { mon(1), mon(4) },
+      foeParty = { mon(16), mon(19), mon(201, 0x12345678), mon(201, 7) } })
+    st.session = { version = version, dex = Dex.new() }
+    st.dex = st.session.dex
+    st.trainerClassName, st.trainerName = "YOUNGSTER", "BEN"
+    return st, Adapter.new(st)
+  end
+
+  local st, ad = setup("firered")
+  SwitchSeq.beginShiftSwitch(st, 2, 2, { headless = true })
+  check(st.player.partyIndex == 2 and st.enemy.partyIndex == 2 and Dex.isSeen(st.dex, 19)
+    and not Dex.isSeen(st.dex, 4) and not Dex.isSeen(st.dex, 201), "headless Shift registers only the incoming foe")
+
+  local savedAdapter = Battle._adapter
+  for _, withAdapter in ipairs({ true, false }) do
+    st, ad = setup("firered")
+    Battle._adapter = withAdapter and ad or nil
+    SwitchSeq.beginSendOut(st, "enemy", 2)
+    check(not Dex.isSeen(st.dex, 19), "sequenced replacement stays unseen before swap_data")
+    SwitchSeq.update()
+    check(st.enemy.partyIndex == 2 and Dex.isSeen(st.dex, 19), "swap_data registers foe, adapter=" .. tostring(withAdapter))
+    SwitchSeq.reset()
+  end
+  Battle._adapter = savedAdapter
+
+  for _, version in ipairs({ "firered", "emerald", "ruby", "sapphire" }) do
+    st, ad = setup(version, true)
+    local dex = st.dex
+    if version == "firered" then st.dex = Dex.new() end
+    if version == "emerald" then st.session.dex = nil end
+    check(Engine.performSwitch(st, ad, 3, 99) == nil and not next(dex.seen), "failed switch records nothing")
+    check(Engine.performSwitch(st, ad, 3, 3).species == 201 and Dex.isSeen(dex, 201)
+      and not Dex.isCaught(dex, 201), version .. " doubles slot 3 registers the new foe")
+    Engine.performSwitch(st, ad, 3, 4)
+    local expected = (version == "ruby" or version == "sapphire") and 0 or 0x12345678
+    eq(Dex.defaultPersonality(dex, 201), expected, version .. " keeps the cart's seen personality behavior")
+    if version == "firered" then check(not next(st.dex.seen), "session Dex takes precedence") end
+  end
+
+  for _, case in ipairs({
+    { "firered", "link" }, { "firered", "spectate" }, { "firered", "eReader" },
+    { "firered", "ghostBattle" }, { "firered", "legendary" }, { "firered", "oldManTutorial" },
+    { "firered", "pokedude" }, { "ruby", "battleTower" }, { "emerald", "recordedLink", true },
+    { "emerald", "trainerHill", true }, { "emerald", "frontier", true },
+  }) do
+    st, ad = setup(case[1])
+    st.kinds = {}
+    local flags = case[3] and st.kinds or st
+    flags[case[2]] = true
+    check(Engine.performSwitch(st, ad, "enemy", 2).species == 19 and not Dex.isSeen(st.dex, 19),
+      case[1] .. " " .. case[2] .. " switch records nothing")
+  end
 end
 
 print("\nALL BATTLE SWITCH & FAINT TESTS PASSED! (100%)")

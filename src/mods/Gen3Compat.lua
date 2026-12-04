@@ -1687,9 +1687,6 @@ local function buildOverworld()
       "[%s] OverworldState.replaceBlock on FireRed sets one 16px METATILE at "
       .. "(x, y) in metatile coordinates; FireRed has no 32px blocks", who(OW))
     Field.setMetatile(bx, by, block)
-    local M = package.loaded["src.core.game3.map"]
-    Runtime.emit("world.block_replaced",
-      { mapId = M and M.current, bx = bx, by = by, block = block })
     return true
   end
 
@@ -2277,20 +2274,24 @@ local function unownLetterIndex(species)
   return letter and letter + 1 or nil
 end
 
-local function hookedEntry(side, species, form, vanilla, kind, shiny, mon)
+local function hookedEntry(side, species, form, vanilla, kind, shiny, mon, path, frame)
   if not Runtime.wantsHook("pokemon.sprite") then return vanilla end
-  local path = spriteOverrides[side][species]
+  path = path or spriteOverrides[side][species]
     or ("data/generated/gba/pokemon/" .. side .. "/" .. species .. ".rgba")
   local g = live()
   local ctx = { data = g and dataProxy(g.data), species = Gen3Compat.speciesName(species),
                 gen3Species = species, form = form, side = side, kind = kind or "battle",
                 trueColor = true, path = path, letter = unownLetterIndex(species),
-                shiny = shiny and true or false, mon = mon }
+                shiny = shiny and true or false, mon = mon, frame = frame }
   local hooked = Runtime.call("pokemon.sprite", samePath, path, ctx)
   if type(hooked) ~= "string" or hooked == path or isVanillaPic(hooked) then
     return vanilla
   end
   return centredEntry(hooked) or vanilla
+end
+
+function Gen3Compat.hookFrontFrame(species, frame, shiny, kind, mon, form, path, vanilla)
+  return hookedEntry("front", species, form, vanilla, kind, shiny, mon, path, frame)
 end
 
 local iconCache = {}

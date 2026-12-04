@@ -158,4 +158,26 @@ frame(true)
 check(StartMenu.isOpen() == false, "a locked field still gates it")
 Field.locked = false
 
+local Choice = require("src.ui.game3.choice")
+local updateField = Field.update
+for _, kind in ipairs({ "multi", "yesNo" }) do
+  local picked
+  local function choose(result) picked = result end
+  Field.update = function()
+    if kind == "multi" then Choice.multi({ "ONE", "THREE" }, 0, choose)
+    else Choice.yesNo(choose) end
+  end
+  input:release()
+  input:press("a")
+  Runtime.update(1 / 60)
+  check(Choice.isOpen() and picked == nil, kind .. " ignores its opening A press")
+  Field.update = updateField
+  input:release()
+  input:press("a")
+  Runtime.update(1 / 60)
+  check(not Choice.isOpen() and picked == (kind == "multi" and 0 or true),
+    kind .. " accepts a fresh A press on the next frame")
+  Choice.reset()
+end
+
 done()

@@ -552,8 +552,14 @@ local function confirm_link_forfeit(act)
   Ui._selCmd = nil
   Ui._selReturn = "menu"
   Ui._mode = "selmsg"
-  -- pokeemerald/src/battle_message.c:1422
-  Ui.askYesNo(Strings("Would you like to forfeit the match\nand quit now?"), function(yes)
+  local text
+  if act.forfeit or BattleChrome.layout() == "emerald" then
+    -- pokeemerald/data/battle_scripts_1.s:4548
+    text = BattleText.get("STRINGID_QUESTIONFORFEITMATCH")
+  else
+    text = Strings("Would you like to forfeit the match\nand quit now?")
+  end
+  Ui.askYesNo(text, function(yes)
     if yes then Ui._selCmd = act end
   end)
 end
@@ -2257,7 +2263,7 @@ local function draw_mon_sprite(battler, base, back, id)
   end
   if not back and not ghost and not dollImg and pres and (tonumber(pres.monFrame) or 0) ~= 0 then
     -- pokeemerald/src/sprite.c:917
-    entry = require("src.core.game3.mon_anim").framePic(picSp, pres.monFrame, shiny) or entry
+    entry = require("src.core.game3.mon_anim").framePic(picSp, pres.monFrame, shiny, "battle_anim", mon, form) or entry
   end
   if entry and entry.image then
     local a = (pres and pres.alpha) or 1

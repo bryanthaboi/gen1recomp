@@ -182,7 +182,10 @@ really does not load on Red and the skip line is the launcher's line, `For
 Blue, not Red`, and `"games": ["gold"]` alone does not load on Red either. A
 manifest with neither key still covers every Gen 1 game, so nothing written
 before the key existed changes behavior; list both generations or say `"all"`
-when you mean everywhere.
+when you mean everywhere. For a newly installed mod with no saved per-game
+choice, the launcher's checkboxes default to enabled only for the games this
+list covers (plus any game the player has forced with TRY HERE ANYWAY);
+existing explicit enable/disable choices are unchanged.
 
 Gen 3 is FireRed, LeafGreen, Ruby, Sapphire and Emerald, and `"gen3"` covers
 all five. That includes Ruby, Sapphire and Emerald on purpose: a manifest that

@@ -291,8 +291,6 @@ end
 local function chainload(name, args)
   local rel = PAYLOAD_DIR .. "/" .. name
 
-  -- Crash marker: if we die between here and clearing it, the next boot's
-  -- crash guard distrusts this payload and deletes it.
   love.filesystem.write(PENDING, name)
 
   -- Prepend-mount the payload at "/" (appendToPath = false) so its files win
@@ -331,29 +329,31 @@ local function chainload(name, args)
     purgeBundledModules()
     restoreCallbacks(snapshot)
     if not love.filesystem.remove(rel) then markBad(name, err) end
+    love.filesystem.remove(rel .. ".strike")
     love.filesystem.remove(PENDING)
     return false
   end
 
-  -- Success: the payload owns the game now.  Drop the marker and tell the
-  -- caller to stop so the bundled love.load does not run on top of it.
   love.filesystem.remove(PENDING)
+  love.filesystem.remove(rel .. ".strike")
   return true
 end
 
 -- Everything after the fused / flag guards, wrapped so an unexpected error in
 -- enumeration or selection can never crash the boot.
 local function runInner(args)
-  -- Crash guard first: a pending.txt naming a payload means a previous boot
-  -- crashed mid-handoff.  Distrust that payload -- delete it and the marker --
-  -- then continue (we may still pick an older valid payload, or fall through
-  -- to the bundled game).
   local pending = love.filesystem.read(PENDING)
   if pending then
     pending = pending:gsub("%s+$", "")
     if pending ~= "" then
-      if not love.filesystem.remove(PAYLOAD_DIR .. "/" .. pending) then
-        markBad(pending, "crash during handoff")
+      local strike = PAYLOAD_DIR .. "/" .. pending .. ".strike"
+      if love.filesystem.getInfo(strike) then
+        love.filesystem.remove(strike)
+        if not love.filesystem.remove(PAYLOAD_DIR .. "/" .. pending) then
+          markBad(pending, "crash during handoff")
+        end
+      else
+        love.filesystem.write(strike, "1")
       end
     end
     love.filesystem.remove(PENDING)
