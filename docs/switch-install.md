@@ -3,7 +3,7 @@
 Every GitHub Release that includes Switch support ships an SD-ready zip:
 `gen1recomp-*-switch.zip`. Extract it at the root of your microSD (install
 or update, same steps), launch with **title override**, then import your
-own legal `.gb` / `.gbc` ROM.
+own legal `.gb` / `.gbc` / `.gba` ROM.
 
 > You need a console that can run Switch homebrew (custom firmware / hbmenu).
 > This project does not help you set that up.
@@ -91,14 +91,18 @@ Do **not** launch from the Album applet path for normal play.
 
 This project ships **no** game data. On first launch:
 
-1. Put your own legally obtained Pokémon Red, Blue (`.gb`), Yellow, Gold, or
-   Silver (`.gbc`) dump into `switch/gen1recomp/pokemon-love2d/imports/` (the
-   launcher also shows the live save-dir path). All five can sit in the
+1. Put your own legally obtained Pokémon Red, Blue, Yellow, Gold, Silver,
+   Crystal, FireRed, LeafGreen, Ruby, Sapphire, or Emerald dump (`.gb`,
+   `.gbc`, or `.gba`) into `switch/gen1recomp/pokemon-love2d/imports/` (the
+   launcher also shows the live save-dir path). All eleven can sit in the
    same folder.
-2. Use **Scan again** on that game's tab (Red / Blue / Yellow / Gold /
-   Silver). Rescan matches by ROM SHA-1 for the open tab only. A Red dump
-   never imports from the Yellow tab (and vice versa). A clean US Gold or
-   Silver dump is enough to Play.
+2. Use **Scan again** on the matching game's tab. Rescan matches by ROM
+   SHA-1 for the open tab only. A Red dump never imports from the Yellow tab
+   (and vice versa). A clean US dump for the open tab is enough to Play.
+
+A finished import writes that game's generated cache under
+`pokemon-love2d/<game>/` and publishes `<game>/rom-cache.complete` (for
+example, `red/rom-cache.complete`).
 
 ## 5. Import / Export a raw `.sav`
 
@@ -112,13 +116,16 @@ SD / FTP, same transfer methods as ROMs. Paths are **per game**:
 | Yellow | `imports/saves/yellow/` | `exports/yellow/` |
 | Gold | `imports/saves/gold/` | `exports/gold/` |
 | Silver | `imports/saves/silver/` | `exports/silver/` |
+| Crystal | `imports/saves/crystal/` | `exports/crystal/` |
+| FireRed | `imports/saves/firered/` | `exports/firered/` |
+| LeafGreen | `imports/saves/leafgreen/` | `exports/leafgreen/` |
+| Ruby | `imports/saves/ruby/` | `exports/ruby/` |
+| Sapphire | `imports/saves/sapphire/` | `exports/sapphire/` |
+| Emerald | `imports/saves/emerald/` | `exports/emerald/` |
 
-(Under the save dir `pokemon-love2d/`. The zip already creates these folders.
-Gold and Silver cart `.sav` import/export is not supported yet -- the folders
-exist so MTP browsing matches the other games. Gold and Silver progress still
-saves in-engine.)
+(Under the save dir `pokemon-love2d/`. The zip already creates these folders.)
 
-1. Copy a Gen 1 `.sav` (32 KB) into that game's inbox under the save dir
+1. Copy that game's raw `.sav` into its inbox under the save dir
    ([switch-transfer.md](switch-transfer.md)).
 2. With the game's ROM already imported, open **that game's tab** →
    **SAVE FILES** → **Import save**. Only that folder is scanned.

@@ -71,15 +71,19 @@ First install or update (same steps):
      your saves, imported ROMs, mods, and options. Re-extracting only
      replaces the NRO(s) and these help files.
   3. Launch with title override (hold R on HOME, open any title → hbmenu).
-  4. Copy a legal Pokemon Red/Blue .gb or Yellow/Gold/Silver/Crystal .gbc into:
+  4. Copy a legal Pokemon Red, Blue, Yellow, Gold, Silver, Crystal, FireRed,
+     LeafGreen, Ruby, Sapphire, or Emerald ROM (.gb/.gbc/.gba) into:
        switch/gen1recomp/pokemon-love2d/imports/
      then use Scan again in the launcher if needed.
 
 Inboxes (drop files here via MTP / SD / FTP):
-  imports/                      — ROM .gb / .gbc
+  imports/                      — ROM .gb / .gbc / .gba
   imports/mods/                 — community mod .zip
-  imports/saves/red|blue|yellow|gold|silver|crystal/  - raw .sav import (Gen 2 cart .sav not yet)
-  exports/red|blue|yellow|gold|silver|crystal/        - pull after Export save (Gen 2 not yet)
+  imports/saves/<game>/         - raw .sav import
+  exports/<game>/               - pull after Export save
+
+<game> is red, blue, yellow, gold, silver, crystal, firered, leafgreen, ruby,
+sapphire, or emerald.
 
 Full guide: https://github.com/bryanthaboi/gen1recomp/blob/main/docs/switch-install.md
 EOF
@@ -92,7 +96,7 @@ write_readme() {
 }
 
 write_readme "$SAVE_ROOT/imports/README.txt" \
-  "Put a legal Pokemon Red/Blue .gb or Yellow/Gold/Silver/Crystal .gbc here, then Scan again in the launcher."
+  "Put a legal Pokemon Red, Blue, Yellow, Gold, Silver, Crystal, FireRed, LeafGreen, Ruby, Sapphire, or Emerald ROM (.gb/.gbc/.gba) here, then Scan again in the launcher."
 write_readme "$SAVE_ROOT/imports/mods/README.txt" \
   "Put community mod .zip files here, then MODS → Scan again."
 write_readme "$SAVE_ROOT/imports/saves/red/README.txt" \
@@ -102,11 +106,21 @@ write_readme "$SAVE_ROOT/imports/saves/blue/README.txt" \
 write_readme "$SAVE_ROOT/imports/saves/yellow/README.txt" \
   "Put a Yellow .sav (32 KB) here, then Yellow tab → SAVE FILES → Import save."
 write_readme "$SAVE_ROOT/imports/saves/gold/README.txt" \
-  "Gold cart .sav import is not supported yet. Folder reserved so MTP matches the other games."
+  "Put a Gold .sav here, then Gold tab → SAVE FILES → Import save."
 write_readme "$SAVE_ROOT/imports/saves/silver/README.txt" \
-  "Silver cart .sav import is not supported yet. Folder reserved so MTP matches the other games."
+  "Put a Silver .sav here, then Silver tab → SAVE FILES → Import save."
 write_readme "$SAVE_ROOT/imports/saves/crystal/README.txt" \
-  "Crystal cart .sav import is not supported yet. Folder reserved so MTP matches the other games."
+  "Put a Crystal .sav here, then Crystal tab → SAVE FILES → Import save."
+write_readme "$SAVE_ROOT/imports/saves/firered/README.txt" \
+  "Put a FireRed .sav here, then FireRed tab → SAVE FILES → Import save."
+write_readme "$SAVE_ROOT/imports/saves/leafgreen/README.txt" \
+  "Put a LeafGreen .sav here, then LeafGreen tab → SAVE FILES → Import save."
+write_readme "$SAVE_ROOT/imports/saves/ruby/README.txt" \
+  "Put a Ruby .sav here, then Ruby tab → SAVE FILES → Import save."
+write_readme "$SAVE_ROOT/imports/saves/sapphire/README.txt" \
+  "Put a Sapphire .sav here, then Sapphire tab → SAVE FILES → Import save."
+write_readme "$SAVE_ROOT/imports/saves/emerald/README.txt" \
+  "Put an Emerald .sav here, then Emerald tab → SAVE FILES → Import save."
 write_readme "$SAVE_ROOT/exports/red/README.txt" \
   "After Export save (Red), copy the .sav out of this folder via MTP / SD / FTP."
 write_readme "$SAVE_ROOT/exports/blue/README.txt" \
@@ -114,11 +128,21 @@ write_readme "$SAVE_ROOT/exports/blue/README.txt" \
 write_readme "$SAVE_ROOT/exports/yellow/README.txt" \
   "After Export save (Yellow), copy the .sav out of this folder via MTP / SD / FTP."
 write_readme "$SAVE_ROOT/exports/gold/README.txt" \
-  "Gold cart .sav export is not supported yet. Folder reserved so MTP matches the other games."
+  "After Export save (Gold), copy the .sav out of this folder via MTP / SD / FTP."
 write_readme "$SAVE_ROOT/exports/silver/README.txt" \
-  "Silver cart .sav export is not supported yet. Folder reserved so MTP matches the other games."
+  "After Export save (Silver), copy the .sav out of this folder via MTP / SD / FTP."
 write_readme "$SAVE_ROOT/exports/crystal/README.txt" \
-  "Crystal cart .sav export is not supported yet. Folder reserved so MTP matches the other games."
+  "After Export save (Crystal), copy the .sav out of this folder via MTP / SD / FTP."
+write_readme "$SAVE_ROOT/exports/firered/README.txt" \
+  "After Export save (FireRed), copy the .sav out of this folder via MTP / SD / FTP."
+write_readme "$SAVE_ROOT/exports/leafgreen/README.txt" \
+  "After Export save (LeafGreen), copy the .sav out of this folder via MTP / SD / FTP."
+write_readme "$SAVE_ROOT/exports/ruby/README.txt" \
+  "After Export save (Ruby), copy the .sav out of this folder via MTP / SD / FTP."
+write_readme "$SAVE_ROOT/exports/sapphire/README.txt" \
+  "After Export save (Sapphire), copy the .sav out of this folder via MTP / SD / FTP."
+write_readme "$SAVE_ROOT/exports/emerald/README.txt" \
+  "After Export save (Emerald), copy the .sav out of this folder via MTP / SD / FTP."
 
 rm -f "$OUT_ZIP"
 (
@@ -150,12 +174,22 @@ REQUIRED=(
   "switch/gen1recomp/pokemon-love2d/imports/saves/gold/README.txt"
   "switch/gen1recomp/pokemon-love2d/imports/saves/silver/README.txt"
   "switch/gen1recomp/pokemon-love2d/imports/saves/crystal/README.txt"
+  "switch/gen1recomp/pokemon-love2d/imports/saves/firered/README.txt"
+  "switch/gen1recomp/pokemon-love2d/imports/saves/leafgreen/README.txt"
+  "switch/gen1recomp/pokemon-love2d/imports/saves/ruby/README.txt"
+  "switch/gen1recomp/pokemon-love2d/imports/saves/sapphire/README.txt"
+  "switch/gen1recomp/pokemon-love2d/imports/saves/emerald/README.txt"
   "switch/gen1recomp/pokemon-love2d/exports/red/README.txt"
   "switch/gen1recomp/pokemon-love2d/exports/blue/README.txt"
   "switch/gen1recomp/pokemon-love2d/exports/yellow/README.txt"
   "switch/gen1recomp/pokemon-love2d/exports/gold/README.txt"
   "switch/gen1recomp/pokemon-love2d/exports/silver/README.txt"
   "switch/gen1recomp/pokemon-love2d/exports/crystal/README.txt"
+  "switch/gen1recomp/pokemon-love2d/exports/firered/README.txt"
+  "switch/gen1recomp/pokemon-love2d/exports/leafgreen/README.txt"
+  "switch/gen1recomp/pokemon-love2d/exports/ruby/README.txt"
+  "switch/gen1recomp/pokemon-love2d/exports/sapphire/README.txt"
+  "switch/gen1recomp/pokemon-love2d/exports/emerald/README.txt"
 )
 for rel in "${REQUIRED[@]}"; do
   printf '%s\n' "$LISTING" | grep -Fq "$rel" || fail "zip missing $rel"
