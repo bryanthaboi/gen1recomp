@@ -13,8 +13,12 @@
 #      a native devkitPro install on Linux when asked (GEN1_LOVE_NX_BUILD),
 #   4. writes .bazinga/love-nx/$RUNTIME_TAG/{love.nro,love.elf,build.stamp}.
 #
+# The build must reproduce LOVE_NRO_SHA256 / LOVE_ELF_SHA256 from the pin
+# exactly; a build that differs is refused and nothing is installed.
+#
 # Idempotent: when build.stamp matches the current inputs (pin, patches, this
-# script) and the binaries' checksums, exits 0 without rebuilding.
+# script) and the binaries match the pinned checksums, exits 0 without
+# rebuilding.
 #
 # Env:
 #   GEN1_LOVE_NX_BUILD=docker|native  build route (default docker; native is
@@ -38,6 +42,7 @@ LOVE_NX_REPO="${GEN1_LOVE_NX_REPO_URL:-$(love_nx_pin LOVE_NX_REPO)}"
 LOVE_NX_TAG="$(love_nx_pin LOVE_NX_TAG)"
 LOVE_NX_COMMIT="$(love_nx_pin LOVE_NX_COMMIT)"
 DKP_IMAGE="$(love_nx_pin DKP_IMAGE)"
+DKP_PLATFORM="$(love_nx_pin DKP_PLATFORM)"
 
 LOVE_NX_DIR="$(love_nx_dir)"
 SRC_DIR="$ROOT/.bazinga/src/love-nx-$LOVE_NX_TAG"
@@ -124,10 +129,10 @@ case "$ROUTE" in
     ;;
   docker)
     command -v docker >/dev/null 2>&1 || fail_love_nx_toolchain
-    say "building love-nx in Docker ($DKP_IMAGE, JOBS=$JOBS)"
+    say "building love-nx in Docker ($DKP_IMAGE, $DKP_PLATFORM, JOBS=$JOBS)"
     # Run as the calling user so the build tree stays deletable without root
     # (rootful Docker on Linux would otherwise leave root-owned files behind).
-    docker run --rm \
+    docker run --rm --platform "$DKP_PLATFORM" \
       --user "$(id -u):$(id -g)" -e HOME=/tmp \
       -v "$SRC_DIR":/src -w /src \
       -e JOBS="$JOBS" \
@@ -143,6 +148,23 @@ for f in love.nro love.elf; do
   [ -s "$SRC_DIR/dist/$f" ] || fail "love-nx build produced no $f"
 done
 
+# The committed checksums decide what ships. A build that differs is not
+# installed, so the cache never holds an engine nobody pinned.
+GOT_NRO="$(sha256_file "$SRC_DIR/dist/love.nro")"
+GOT_ELF="$(sha256_file "$SRC_DIR/dist/love.elf")"
+WANT_NRO="$(love_nx_pin LOVE_NRO_SHA256)"
+WANT_ELF="$(love_nx_pin LOVE_ELF_SHA256)"
+if [ "$GOT_NRO" != "$WANT_NRO" ] || [ "$GOT_ELF" != "$WANT_ELF" ]; then
+  fail "love-nx build does not match the checksums pinned in love-nx.pin
+  love.nro  pinned $WANT_NRO
+            built  $GOT_NRO
+  love.elf  pinned $WANT_ELF
+            built  $GOT_ELF
+  If you changed the pin or a patch on purpose, put the built values in
+  ports/switch/love-nx/love-nx.pin (LOVE_NRO_SHA256 / LOVE_ELF_SHA256).
+  Otherwise the toolchain differs from the pinned image$( [ "$ROUTE" = native ] && printf ' (native builds are not pinned; use the default Docker route)')."
+fi
+
 # ---------------------------------------------------------------------------
 # 4. Install + stamp
 # ---------------------------------------------------------------------------
@@ -152,7 +174,7 @@ cp "$SRC_DIR/dist/love.nro" "$SRC_DIR/dist/love.elf" "$LOVE_NX_DIR/"
 cat > "$LOVE_NX_DIR/build.stamp" <<EOF
 inputs $INPUTS_SHA
 route $ROUTE
-image $([ "$ROUTE" = docker ] && printf '%s' "$DKP_IMAGE" || printf 'native devkitPro')
+image $([ "$ROUTE" = docker ] && printf '%s %s' "$DKP_IMAGE" "$DKP_PLATFORM" || printf 'native devkitPro')
 commit $LOVE_NX_COMMIT
 love.nro $(sha256_file "$LOVE_NX_DIR/love.nro")
 love.elf $(sha256_file "$LOVE_NX_DIR/love.elf")

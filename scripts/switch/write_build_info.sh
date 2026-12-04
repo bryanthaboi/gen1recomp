@@ -25,17 +25,10 @@ GIT_COMMIT="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
 GIT_SHORT="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo dev)"
 BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-# Checksums of the runtime actually built (recorded in its build.stamp);
-# "unbuilt" when packaging runs before --fetch, e.g. in offline selftests.
-stamp_sha() {
-  local stamp line
-  stamp="$(love_nx_dir)/build.stamp"
-  line="$(grep -E "^$1[[:space:]]+" "$stamp" 2>/dev/null | head -1 || true)"
-  if [ -n "$line" ]; then printf '%s' "$line" | awk '{print $2}'; else printf 'unbuilt'; fi
-}
-
-LOVE_NRO_SHA="$(stamp_sha love.nro)"
-LOVE_ELF_SHA="$(stamp_sha love.elf)"
+# The committed checksums (verify_love_nx.sh has checked the binaries against
+# them before --fused packages anything).
+LOVE_NRO_SHA="$(love_nx_pin LOVE_NRO_SHA256)"
+LOVE_ELF_SHA="$(love_nx_pin LOVE_ELF_SHA256)"
 
 mkdir -p "$(dirname "$OUTPUT")"
 cat > "$OUTPUT" <<EOF

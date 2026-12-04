@@ -46,7 +46,7 @@ Only `httpRequest` is exported. `httpDownload` is not, so **FIND MODS**,
 
 | File | What it is |
 | ---- | ---------- |
-| `love-nx.pin` | love-nx commit, runtime tag and build image pins |
+| `love-nx.pin` | love-nx commit, runtime tag, build image + platform, and the SHA-256 of the `love.nro` / `love.elf` they must produce |
 | `*.patch` | applied in name order to the pinned love-nx checkout |
 | `hosttest/` | manual check: the bridge built for Linux against curl 7.69.1, run against real HTTPS endpoints (needs Docker + network). It covers the request logic, not the console's ssl service |
 
@@ -62,6 +62,10 @@ git add -N repo/love/src/modules/system/nx/Http.cpp repo/love/src/modules/system
 git diff --binary \
   > ../../../ports/switch/love-nx/0001-gen1recomp-https-bridge.patch
 ```
+
+After editing a patch, `scripts/build_switch.sh --fetch` refuses the new build
+and prints its checksums: commit them as `LOVE_NRO_SHA256` / `LOVE_ELF_SHA256`
+in `love-nx.pin` with the patch.
 
 Bump `RUNTIME_TAG` in `love-nx.pin` when the engine's behaviour changes, so
 build-info and Switch diagnostics show which runtime a build carries.
