@@ -1,0 +1,40 @@
+# love-nx runtime for the Switch build, built from pinned source.
+#
+# scripts/switch/fetch_love_nx.sh checks out LOVE_NX_COMMIT, applies every
+# *.patch in this folder, and builds love.nro + love.elf into .bazinga/love-nx/$RUNTIME_TAG/ inside DKP_IMAGE.
+#
+# Stock love-nx has no HTTPS transport, so the patch adds the native
+# love.system.httpRequest bridge that save sync uses (same Lua contract as the
+# Android build).
+#
+# Everything that decides the engine's bytes is pinned here: the source
+# commit, the devkitPro image (its toolchain, libnx and switch-curl end up in
+# love.nro). Changing any value here, a patch, or
+# fetch_love_nx.sh rebuilds the runtime and changes CI's cache key.
+
+RUNTIME_TAG=11.5-nx1-g1r1
+
+LOVE_NX_REPO=https://github.com/retronx-team/love-nx.git
+LOVE_NX_TAG=11.5-nx1
+LOVE_NX_COMMIT=289e646a3ea439568796580665215a58044bb498
+
+# devkitPro's own image, by digest (the multi-arch index, so arm64 and amd64
+# runners pull the same devkitPro release). Refresh: docker pull devkitpro/devkita64:latest
+# and docker image inspect --format '{{index .RepoDigests 0}}' devkitpro/devkita64:latest
+DKP_IMAGE=devkitpro/devkita64@sha256:1fc388c3a0d34bd2045a6dadcb1020e069d5f876a187fd705de14b4440c00282
+
+# The image platform every build uses, on any host (native on x86_64, emulated
+# on Apple silicon: about 1.5 minutes either way). The Switch code comes out
+# identical on arm64 and amd64 hosts, but the ELF's build-id note hashes the
+# debug info too, and that differs by host, so one platform is pinned to keep
+# a single pair of checksums below.
+DKP_PLATFORM=linux/amd64
+
+# What --fetch must produce from everything above. verify_love_nx.sh (run by
+# --fetch and by --fused before packaging) fails if love.nro or love.elf differ
+# from these, so a stale or wrong engine in the CI cache cannot ship. The build
+# is byte-identical across runs and hosts on DKP_PLATFORM; after a deliberate
+# change to a value above or to a patch, --fetch fails and prints the new
+# checksums to put here.
+LOVE_NRO_SHA256=4910656f520abeeabb93b89c972f92cd7bc485cae5382468a5f548d86e1084d6
+LOVE_ELF_SHA256=4ac248d684fdba52490376f1eaca6f15c10eef867684520cb27c4c44f84880e6

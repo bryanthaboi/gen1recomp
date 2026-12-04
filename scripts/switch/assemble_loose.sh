@@ -5,7 +5,8 @@
 #   scripts/switch/assemble_loose.sh [path/to/game.love]
 #
 # Defaults game.love to .bazinga/work/game.love. Copies pinned love.nro from
-# .bazinga/love-nx/11.5-nx1/love.nro → dist/switch/loose/gen1recomp.nro.
+# the built love.nro (.bazinga/love-nx/<RUNTIME_TAG>/, see fetch_love_nx.sh)
+# → dist/switch/loose/gen1recomp.nro.
 # Prints SHA-256 for both outputs. Exits non-zero if love.nro is missing.
 
 set -euo pipefail
@@ -14,7 +15,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=common.sh
 . "$SCRIPT_DIR/common.sh"
 
-LOVE_NRO="$ROOT/.bazinga/love-nx/11.5-nx1/love.nro"
+LOVE_NRO="$(love_nx_dir)/love.nro"
 GAME_LOVE="${1:-$ROOT/.bazinga/work/game.love}"
 OUT_DIR="$ROOT/dist/switch/loose"
 OUT_NRO="$OUT_DIR/gen1recomp.nro"
