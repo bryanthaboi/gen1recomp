@@ -20,7 +20,7 @@ local body = Json.encode({
 
 -- Execute the real worker command loop with deterministic transport, hashing
 -- and archive probes. Both cached and fresh payloads must pass the same gate.
-local function runWorker(boot, cached)
+local function runWorker(boot, cached, sumsDown)
   local files, states = {}, {}
   if cached then files[payloadRel] = "payload" end
   local commands = { { cmd = "check", target = { os = "Windows" } } }
@@ -37,6 +37,7 @@ local function runWorker(boot, cached)
       canFetch = function() return true end,
       haveCurl = function() return false end,
       httpGet = function(url)
+        if url == "fixture:sums" and sumsDown then return nil end
         if url == "fixture:sums" then return hash .. "  " .. payloadName .. "\n" end
         return body
       end,
@@ -134,6 +135,14 @@ for _, cached in ipairs({ true, false }) do
   end }, cached)
   eq(states[#states].status, "ready", route .. " compatible payload offers a restart")
   eq(files[payloadRel], "payload", route .. " compatible payload is retained")
+end
+
+do
+  local states, files = runWorker({ probePayload = function()
+    return { engine = "0.3.47", minShell = 2, payloadHost = "love" }
+  end }, true, true)
+  eq(states[#states].status, "ready", "cached payload still offers a restart when sha256sums is unreachable")
+  eq(files[payloadRel], "payload", "cached payload survives an unreachable sha256sums")
 end
 
 T.finish("update worker probe gate")

@@ -217,6 +217,11 @@ local function loadWinApi()
     return out
   end
 
+  function api.isDir(p)
+    local a = api.attrs(p)
+    return a ~= nil and a % 32 >= 16
+  end
+
   winApi = api
   return winApi
 end
@@ -271,6 +276,12 @@ local function loadPosixApi()
       end
       C.closedir(d)
       return out
+    end
+    function api.isDir(p)
+      local d = C.opendir(p)
+      if d == nil then return false end
+      C.closedir(d)
+      return true
     end
   end
   posixApi = api
@@ -335,6 +346,12 @@ local function nativeList(path)
   return api.list(path)
 end
 
+local function nativeIsDir(path)
+  local api = loadWinApi() or loadPosixApi()
+  if not (api and api.isDir) then return nil end
+  return api.isDir(path)
+end
+
 local function pathExists(path)
   return nativeStat(path) ~= nil
 end
@@ -344,6 +361,7 @@ SaveData.removeNative = nativeRemove
 SaveData.statNative = nativeStat
 SaveData.mkdirNative = nativeMkdirp
 SaveData.listNative = nativeList
+SaveData.isDirNative = nativeIsDir
 SaveData.listNativeStrict = function(path)
   local items, err = nativeList(path)
   if items == nil or err ~= nil then return nil, err or "no directory lister" end
@@ -693,8 +711,6 @@ function SaveData.defaultOptions()
     -- is kept rather than pruned, so re-enabling the mod restores the mode
     -- the player left it in.
     pipelines = {},
-    -- Native mod enablement is an installation option, not save-slot data.
-    -- Missing entries mean enabled so newly installed mods work by default.
     mods = {},
     safeMode = false,
     -- Mods the player forced past the target gate (Loader:_gateGeneration).
@@ -1130,12 +1146,6 @@ function SaveData.modScope(version)
   return nil
 end
 
--- Promote an installation that predates per-game flags.  `mods` may contain
--- manifest rows ({ id, experimental }) or bare ids.  A mod with no old entry
--- had the loader default: on, except for experimental mods.  Copy that answer
--- to every game once, preserving any per-game overlay somebody imported before
--- this feature shipped.  New installs need no rows here: an absent answer
--- still defaults to enabled for every game.
 function SaveData.migrateModEnablement(options, mods)
   if type(options) ~= "table" or options.modsByVersionMigrated then return false end
   options.mods = type(options.mods) == "table" and options.mods or {}
@@ -1181,9 +1191,6 @@ function SaveData.migrateModEnablement(options, mods)
   return true
 end
 
--- true/false as chosen for `version`, else the shared flag, else nil -- the
--- caller owns the default (the loader enables, the launcher keeps
--- experimental mods off until asked).
 function SaveData.modEnabled(options, id, version)
   local byVersion = options and options.modsByVersion
   local bucket = version and type(byVersion) == "table" and byVersion[version]

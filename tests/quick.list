@@ -20,6 +20,7 @@ tests/engine/bag_item_box_bug1521.lua
 tests/engine/bag_split_stack_bug2671.lua
 tests/engine/bag_use_toss_hollow_cursor_2063.lua
 tests/engine/ball_toss_sound_sync_bug2611.lua
+tests/engine/baserom_scan_test.lua
 tests/engine/battle_ai_item_messages_2589.lua
 tests/engine/battle_ai_item_sfx_bug2541.lua
 tests/engine/battle_already_out_bug1953.lua
@@ -113,6 +114,7 @@ tests/engine/falling_objects_delta_bug2428.lua
 tests/engine/fanfare_music_hold.lua
 tests/engine/fast_forward_rate_bug2471.lua
 tests/engine/field_move_submenu_bug2273.lua
+tests/engine/file_browser_desktop_test.lua
 tests/engine/firered_house_wall_warp_bug2297.lua
 tests/engine/fishing_cast_timing_bug2064.lua
 tests/engine/fixed_damage_immunity_bug616.lua
@@ -294,6 +296,7 @@ tests/engine/gen2_bike_warp_music_bug2286.lua
 tests/engine/gen2_body_slam_bounce_bug2102.lua
 tests/engine/gen2_boulder_side_wall_bug1936.lua
 tests/engine/gen2_bump_walk_in_place_bug1978.lua
+tests/engine/gen2_cache_contract_test.lua
 tests/engine/gen2_card_flip_layout_3042.lua
 tests/engine/gen2_caught_ball_palette_bug1896.lua
 tests/engine/gen2_caught_data_stamp_bug1886.lua
@@ -685,6 +688,7 @@ tests/engine/residual_psn_seed_order_bug2542.lua
 tests/engine/restore_standing_trigger_bug1547.lua
 tests/engine/resume_boot_music_no_fade.lua
 tests/engine/rom_cache_contract_test.lua
+tests/engine/rom_detect_test.lua
 tests/engine/rom_importer_nx_flags_test.lua
 tests/engine/rom_importer_source_tree_test.lua
 tests/engine/rom_pick_error_bug442.lua
