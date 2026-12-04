@@ -17,7 +17,8 @@ for _, version in ipairs({ "gold", "silver", "crystal" }) do
   local listed = {}
   for _, path in ipairs(Contract.requiredFiles(version)) do
     listed[path] = true
-    files[prefix .. path] = "fixture"
+    files[prefix .. path] = path == "data/generated/rom_text.lua"
+      and "return { ['SetDefaultBoxNames.Box'] = 'BOX', ['_BillsPC.strings#1'] = 'WITHDRAW' }" or "fixture"
   end
   local revisions = Version.revisions(version)
   local sha1 = revisions and revisions[1] and revisions[1].sha1 or nil

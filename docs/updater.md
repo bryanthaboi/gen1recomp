@@ -106,10 +106,14 @@ updates/full-update.json                        persistent native-package requir
 `pending.txt` holds the filename of the payload currently being chainloaded.
 `Boot.run`'s `chainload` writes it immediately before mounting, and removes it
 on both a successful handoff and a clean rollback. If it is still present the
-*next* time `Boot.run` starts, the previous boot died mid-handoff, so that
-named payload is distrusted: it and the marker are deleted before candidates
-are enumerated. Boot may still fall back to an older valid payload, or to the
-bundled game, in that case.
+*next* time `Boot.run` starts, the previous boot died mid-handoff. The first
+interrupted handoff only records a strike (`<payload>.strike`) and the payload
+is tried again; a second interrupted handoff in a row deletes the payload and
+its strike before candidates are enumerated. A completed handoff or a clean
+rollback clears the strike. A process killed during boot (Steam's Exit Game in
+gaming mode) therefore no longer throws away a good update. Boot may still
+fall back to an older valid payload, or to the bundled game, once a payload is
+deleted.
 
 ## Update flow
 
@@ -155,7 +159,7 @@ bundled game, in that case.
    PortMaster-style port has no browser to open a download in, so it fetches
    its own package (`-sbc-portmaster.zip`, `-rg34xxsp-stockos64-mod.zip`) into
    the save directory through the same verified download, and the player
-   re-extracts it over the port folder — see
+   re-extracts it over the port folder, see
    [linux-arm-sbc.md](linux-arm-sbc.md). Switch keeps its native OTA flow.
    Which package a port offers comes from the launcher's environment
    (`POKEPORT_PORTMASTER`, `POKEPORT_RG34XXSP`, with `POKEPORT_HANDHELD`

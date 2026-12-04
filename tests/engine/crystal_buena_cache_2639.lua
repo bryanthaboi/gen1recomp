@@ -11,7 +11,8 @@ function fs.remove(path) files[fs.prefix .. path] = nil; return true end
 
 for _, version in ipairs({ "crystal", "gold", "silver" }) do
   for _, path in ipairs(Contract.requiredFiles(version)) do
-    files[Version.cachePrefix(version) .. path] = "fixture"
+    files[Version.cachePrefix(version) .. path] = path == "data/generated/rom_text.lua"
+      and "return { ['SetDefaultBoxNames.Box'] = 'BOX', ['_BillsPC.strings#1'] = 'WITHDRAW' }" or "fixture"
   end
 end
 

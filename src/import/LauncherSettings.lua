@@ -20,6 +20,7 @@
 
 local Strings = require("src.core.Strings")
 local SaveData = require("src.core.SaveData")
+local ModTargets = require("src.mods.ModTargets")
 
 local LauncherSettings = {}
 
@@ -442,7 +443,7 @@ local OPTION_TYPES = { toggle = true, choice = true, number = true, text = true 
 -- Enabled mods with a loadable options_schema, discovered the same way
 -- LauncherMods discovers manifests (mods/ one level deep; the launcher's
 -- readiness check has already mounted a portable install's game folder).
-local function discoverModSchemas(opts)
+local function discoverModSchemas(opts, version)
   local fs = love and love.filesystem
   local out = {}
   if not (fs and fs.getInfo and fs.getDirectoryItems) then return out end
@@ -461,11 +462,11 @@ local function discoverModSchemas(opts)
       if data then okV, m = pcall(Manifest.validate, data, path) end
       if okV and m and not seen[m.id] and m.options_schema then
         seen[m.id] = true
-        -- deriveList's enable resolution, through the one reader both mod
-        -- surfaces use (SaveData.modEnabled): unanswered means enabled,
-        -- except experimental mods, which stay off until opted in.
-        local flag = require("src.core.SaveData").modEnabled(opts, m.id)
-        local enabled = flag == true or (flag == nil and not m.experimental)
+        local scope = SaveData.modScope(version)
+        local flag = SaveData.modEnabled(opts, m.id, scope)
+        local forced = version and SaveData.modForced(opts, m.id, version) or false
+        local enabled = flag == true or (flag == nil
+          and ModTargets.defaultEnabled(m, version, forced))
         if enabled and not SaveData.isSafeMode(opts) then
           local rel = path .. "/" .. m.options_schema
           local schema = require("src.mods.Sandbox").evalData(fs.read(rel), "@" .. rel)
@@ -961,9 +962,7 @@ function LauncherSettings.open(hooks, version)
     end,
   }
   table.insert(sections, 1, launcher)
-  -- Mod options are generation-agnostic (the manager's options_schema
-  -- contract), so they ride along either way.
-  for _, mod in ipairs(discoverModSchemas(opts)) do
+  for _, mod in ipairs(discoverModSchemas(opts, version)) do
     local rows = modRows(opts, mod)
     if #rows > 0 then
       sections[#sections + 1] = { title = mod.name, rows = rows }

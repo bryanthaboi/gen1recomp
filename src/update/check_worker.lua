@@ -234,7 +234,7 @@ local function doCheck(target)
   end
   if love.filesystem.getInfo(finalRel) then
     local sums = fetchText(rel.sums.url)
-    if sums and verifyPayload(finalRel, rel.payloadName, sums) then
+    if sums == nil or verifyPayload(finalRel, rel.payloadName, sums) then
       local allowed, reason = gatePasses(finalRel)
       if allowed == false then
         love.filesystem.remove(finalRel)

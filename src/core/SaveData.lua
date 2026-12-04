@@ -693,8 +693,6 @@ function SaveData.defaultOptions()
     -- is kept rather than pruned, so re-enabling the mod restores the mode
     -- the player left it in.
     pipelines = {},
-    -- Native mod enablement is an installation option, not save-slot data.
-    -- Missing entries mean enabled so newly installed mods work by default.
     mods = {},
     safeMode = false,
     -- Mods the player forced past the target gate (Loader:_gateGeneration).
@@ -1130,12 +1128,6 @@ function SaveData.modScope(version)
   return nil
 end
 
--- Promote an installation that predates per-game flags.  `mods` may contain
--- manifest rows ({ id, experimental }) or bare ids.  A mod with no old entry
--- had the loader default: on, except for experimental mods.  Copy that answer
--- to every game once, preserving any per-game overlay somebody imported before
--- this feature shipped.  New installs need no rows here: an absent answer
--- still defaults to enabled for every game.
 function SaveData.migrateModEnablement(options, mods)
   if type(options) ~= "table" or options.modsByVersionMigrated then return false end
   options.mods = type(options.mods) == "table" and options.mods or {}
@@ -1181,9 +1173,6 @@ function SaveData.migrateModEnablement(options, mods)
   return true
 end
 
--- true/false as chosen for `version`, else the shared flag, else nil -- the
--- caller owns the default (the loader enables, the launcher keeps
--- experimental mods off until asked).
 function SaveData.modEnabled(options, id, version)
   local byVersion = options and options.modsByVersion
   local bucket = version and type(byVersion) == "table" and byVersion[version]
