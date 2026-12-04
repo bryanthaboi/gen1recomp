@@ -772,6 +772,8 @@ jobs:
       OO_TAG: v0.5.4
       OO_SHA256: 3c7cd5bb593ca74fa1c13fd59f3938dc0fc07985167f7275063019e63abe4526
       OO_PS4_TOOLCHAIN: ${{ github.workspace }}/.bazinga/openorbis/OpenOrbis/PS4Toolchain
+      LIBSSL11_DEB: libssl1.1_1.1.1f-1ubuntu2_amd64.deb
+      LIBSSL11_SHA256: 09ee28588a1fb5613ddc6c26a992d5a76931b3cf22c022930da413a5e580599e
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -809,6 +811,15 @@ jobs:
             "https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/$OO_TAG/toolchain-llvm-18.tar.gz"
           echo "$OO_SHA256  $RUNNER_TEMP/oo.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/oo.tar.gz" -C .bazinga/openorbis OpenOrbis/PS4Toolchain/bin/linux
+
+      - name: Fetch pinned OpenSSL 1.1 for PkgTool
+        run: |
+          set -euo pipefail
+          deb="$RUNNER_TEMP/libssl1.1.deb"
+          curl -fL --retry 3 -o "$deb" "http://archive.ubuntu.com/ubuntu/pool/main/o/openssl/$LIBSSL11_DEB"
+          echo "$LIBSSL11_SHA256  $deb" | sha256sum -c -
+          dpkg-deb -x "$deb" "$RUNNER_TEMP/libssl11"
+          echo "PS4_PKGTOOL_OPENSSL_LIB=$RUNNER_TEMP/libssl11/usr/lib/x86_64-linux-gnu" >> "$GITHUB_ENV"
 
       - name: Build PS4
         run: |
