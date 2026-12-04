@@ -833,7 +833,6 @@ local function baseRomScanSatisfied(self)
   return true
 end
 
--- baseroms/ next to the game, minus the portable folder pfs() already scans.
 local function nativeBaseRomDirs()
   if not Platform.isDesktop() or Platform.isHandheld() then return {} end
   local SaveData = require("src.core.SaveData")
@@ -854,7 +853,6 @@ local function nativeBaseRomDirs()
   return dirs
 end
 
--- Where a player should drop a ROM: the game folder, portable, then the save dir.
 local function baseRomDirHint()
   local SaveData = require("src.core.SaveData")
   local portable = SaveData.portableBaseDir and SaveData.portableBaseDir()
@@ -878,17 +876,12 @@ local function addBaseRomEntry(entries, seen, entry)
   entries[#entries + 1] = entry
 end
 
--- Every ROM in baseroms/, from the save directory and the desktop game folders.
 local function collectBaseRomEntries()
   local entries, seen = {}, {}
   local fs = pfs()
-  -- Xbox ships the empty folder to fill; a desktop player creates it.
   if Platform.isUWP() and not fs.getInfo(BASE_ROMS_DIR) and fs.createDirectory then
     pcall(fs.createDirectory, BASE_ROMS_DIR)
   end
-  -- A source checkout mounts its own baseroms/, so the native walk below finds
-  -- the same files again: one name is one candidate, and the mount wins
-  -- because readBaseRom() reads it.
   local mounted = {}
   for _, name in ipairs(fs.getDirectoryItems(BASE_ROMS_DIR) or {}) do
     if name:sub(1, 1) ~= "." and isRomFilename(name) then
@@ -931,7 +924,6 @@ local function readBaseRom(rec)
   return pfs().read(rec.path)
 end
 
--- Versions the launcher still needs; locked secret games stay out.
 local function unresolvedBaseRoms(self)
   local set = {}
   for _, version in ipairs(GameVersion.ORDER) do
@@ -946,7 +938,6 @@ end
 local function finishBaseRomScan(self, scan)
   if scan.state == "done" then return end
   scan.state = "done"
-  -- Warn only while a game is still missing, and on that game's tab.
   if scan.unrecognised and #scan.unrecognised > 0 then
     local pending = unresolvedBaseRoms(self)
     local candidates = scan.unrecognised[1].versions or {}
@@ -963,7 +954,6 @@ local function finishBaseRomScan(self, scan)
     if version then
       self.notice = {
         version = version,
-        -- status and detail print as one paragraph under "No ROM imported".
         status = Strings("Could not identify a ROM in baseroms/."),
         detail = Strings("Only a clean, unpatched dump is accepted; the README "
           .. "lists the SHA-1 of each one."),
@@ -1000,17 +990,25 @@ function RomImporter:_stepBaseRomScan()
   end
   scan.index = scan.index + 1
 
-  -- Size before bytes: no cart is 3 MiB, so do not read and hash it to say so.
   local unsupported = entry.size and #RomDetect.versionsForSize(entry.size) == 0
 
+  local settled = false
+  if entry.size and not unsupported then
+    settled = true
+    local open = unresolvedBaseRoms(self)
+    for _, version in ipairs(RomDetect.versionsForSize(entry.size)) do
+      if open[version] then settled = false break end
+    end
+  end
+
   local data, readErr
-  if not unsupported then data, readErr = readBaseRom(entry) end
+  if not unsupported and not settled then data, readErr = readBaseRom(entry) end
 
   if unsupported then
     Logger.warn("baseroms: skipped %s (unsupported size %d)", entry.name, entry.size)
-  elseif type(data) ~= "string" then
+  elseif not settled and type(data) ~= "string" then
     Logger.warn("baseroms: could not read %s: %s", entry.path, tostring(readErr))
-  else
+  elseif not settled then
     local result = RomDetect.identify({
       size = #data, data = data, sha1 = sha1,
     }, {
@@ -1035,7 +1033,6 @@ function RomImporter:_stepBaseRomScan()
       }
       Logger.warn("baseroms: skipped %s (no SHA-1 match)", entry.name)
     elseif result.reject ~= "already" then
-      -- "already" is the steady state of a rescan, not something to report.
       Logger.warn("baseroms: skipped %s (%s)", entry.name, result.reject)
     end
   end
@@ -2166,8 +2163,6 @@ function RomImporter.new(onComplete, opts)
     android = android,
     ios = mobileOS == "iOS",
     nativePicker = romImportMode == "native-picker",
-    -- Xbox has always had a baseroms/ drop folder; desktop gets the same one
-    -- next to the game.  Handhelds keep their ROMs on the SD card.
     baseRomDiscovery = opts.launcher
       and (Platform.isUWP()
         or (Platform.isDesktop() and not Platform.isHandheld())),

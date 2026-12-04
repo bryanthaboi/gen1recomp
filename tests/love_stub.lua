@@ -225,7 +225,6 @@ end
 function stub.filesystem.getInfo(name, filter)
   if files[name] then
     if filter and filter ~= "file" then return nil end
-    -- getInfo reports size; the ROM scan uses it to reject a file unread.
     return { type = "file", size = #files[name] }
   end
   local prefix = name .. "/"

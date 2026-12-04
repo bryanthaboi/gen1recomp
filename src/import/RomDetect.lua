@@ -1,11 +1,8 @@
--- Identify a baseroms/ candidate by SHA-1; size is only a gate.  Pure Lua so
--- the test tier can drive it without love.
 
 local GameVersion = require("src.core.GameVersion")
 
 local RomDetect = {}
 
--- Versions whose clean dump has this exact size.
 function RomDetect.versionsForSize(size)
   local out = {}
   if type(size) ~= "number" then return out end
@@ -17,7 +14,6 @@ function RomDetect.versionsForSize(size)
   return out
 end
 
--- The revision label ("1.0", "1.1") a hash belongs to, or nil.
 function RomDetect.revisionFor(version, hash)
   for _, revision in ipairs(GameVersion.revisions(version)) do
     if revision.sha1 == hash then return revision.label end
@@ -25,9 +21,6 @@ function RomDetect.revisionFor(version, hash)
   return nil
 end
 
--- identify({ size, data, sha1 }, { unresolved }) -> { version, revision }
--- or { reject = "size" | "unknown" | "already", ... }.  sha1 may be a hex
--- string or a function(data) -> hex.
 function RomDetect.identify(entry, opts)
   opts = opts or {}
   entry = entry or {}
@@ -45,7 +38,6 @@ function RomDetect.identify(entry, opts)
   end
 
   local version = GameVersion.forSha1(hash)
-  -- A hash from another generation cannot belong to a file of this size.
   if version and GameVersion.info(version).romSize ~= size then version = nil end
   if not version then
     return { reject = "unknown", versions = candidates }

@@ -11,7 +11,6 @@ local HASH = {
   yellow = "cc7d03262ebfaf2f06772c1a480c7d9d5f4a38e1",
 }
 
--- The importer hashes through love.data; answer from the first eight bytes.
 local TAG_HASH = {
   ["red00000"] = HASH.red,
   ["blue0000"] = HASH.blue,
@@ -27,7 +26,6 @@ local Importer = require("src.import.RomImporter")
 
 local MIB = 1024 * 1024
 
--- Only the tag matters; nothing in the scan reads a header.
 local function romBytes(tag, size)
   return tag .. string.rep("\0", size - #tag)
 end
@@ -46,7 +44,6 @@ local function newImporter()
   return imp
 end
 
--- 1. SHA-1 decides, whatever the file is called ------------------------------
 
 love.filesystem.write("baseroms/rom-a.gb", romBytes("red00000", MIB))
 love.filesystem.write("baseroms/Pokemon - Red Version (USA, Europe).gb",
@@ -70,9 +67,7 @@ eq(imp.baseRomScan and imp.baseRomScan.state, "done", "the scan finished")
 love.filesystem.remove("baseroms/rom-a.gb")
 love.filesystem.remove("baseroms/Pokemon - Red Version (USA, Europe).gb")
 
--- 2. An unknown hash is not guessed at --------------------------------------
 
--- 1 MiB could be Red, Blue or Yellow, so size alone must not pick one.
 love.filesystem.write("baseroms/rom.gb", romBytes("unk00000", MIB))
 
 imp = newImporter()
@@ -85,7 +80,6 @@ eq(imp.notice and imp.notice.status, "Could not identify a ROM in baseroms/.",
 eq(imp.notice and imp.notice.version, "red",
   "and it lands on a tab that is still missing a ROM")
 
--- A size match is not evidence either: startData would refuse the import.
 imp = newImporter()
 imp.ready.blue = true
 imp.ready.yellow = true
@@ -94,7 +88,6 @@ scan(imp)
 eq(next(imp.baseRoms), nil, "the last remaining cart is still not guessed at")
 eq(imp.notice and imp.notice.version, "red", "and the notice still points at it")
 
--- The notice renders on the tab it names, not the tab that is open.
 imp = newImporter()
 imp.tab = "box"
 scan(imp)
@@ -103,7 +96,6 @@ eq(imp.notice and imp.notice.version, "red",
 
 love.filesystem.remove("baseroms/rom.gb")
 
--- 3. The card says the hash is what matched ---------------------------------
 
 love.filesystem.write("baseroms/rom-a.gb", romBytes("red00000", MIB))
 love.filesystem.write("baseroms/rom-b.gb", romBytes("blue0000", MIB))
@@ -123,9 +115,7 @@ eq(model and model.label, "Import detected ROM",
 love.filesystem.remove("baseroms/rom-a.gb")
 love.filesystem.remove("baseroms/rom-b.gb")
 
--- 4. Size gates the read ----------------------------------------------------
 
--- No cart is 3 MiB, so reading and hashing it would be pure waste.
 love.filesystem.write("baseroms/big.gba", string.rep("\0", 3 * MIB))
 
 local reads = 0
@@ -142,7 +132,6 @@ eq(next(imp.baseRoms), nil, "and nothing is assigned from it")
 love.filesystem.read = realRead
 love.filesystem.remove("baseroms/big.gba")
 
--- 5. A cart that is already imported is not offered again -------------------
 
 love.filesystem.write("baseroms/rom-a.gb", romBytes("red00000", MIB))
 
@@ -153,9 +142,17 @@ scan(imp)
 eq(imp.baseRoms.red, nil, "an already imported cart is not offered again")
 eq(imp.notice, nil, "and its own file raises no notice")
 
+local RomDetect = require("src.import.RomDetect")
+imp = newImporter()
+for _, version in ipairs(RomDetect.versionsForSize(MIB)) do imp.ready[version] = true end
+reads = 0
+love.filesystem.read = function(...) reads = reads + 1 return realRead(...) end
+scan(imp)
+love.filesystem.read = realRead
+eq(reads, 0, "a cart whose possible games are all imported is not read again")
+
 love.filesystem.remove("baseroms/rom-a.gb")
 
--- 6. The mount and the native walk see the same file once -------------------
 
 local SaveData = require("src.core.SaveData")
 local realFolders, realList, realStat =
@@ -174,7 +171,6 @@ love.filesystem.remove("baseroms/rom-a.gb")
 SaveData.gameFolders, SaveData.listNative, SaveData.statNative =
   realFolders, realList, realStat
 
--- 7. Desktop does not create the folder, and handhelds do not scan ----------
 
 local created = 0
 local realCreate = love.filesystem.createDirectory

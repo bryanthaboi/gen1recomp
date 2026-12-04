@@ -19,7 +19,6 @@ local SHA = {
 }
 local UNKNOWN = "0000000000000000000000000000000000000000"
 
--- 1. Size narrows the field --------------------------------------------------
 
 local function names(list) return table.concat(list, ",") end
 
@@ -34,7 +33,6 @@ T.eq(#RomDetect.versionsForSize(3 * MIB), 0, "3 MiB is no cart at all")
 T.eq(#RomDetect.versionsForSize(nil), 0, "a missing size is no cart at all")
 T.eq(#RomDetect.versionsForSize("1048576"), 0, "a string size is not a size")
 
--- Every cart is reachable through its own size, so the gate hides nothing.
 local rows = 0
 for _, version in ipairs(GameVersion.ORDER) do
   local size = GameVersion.info(version).romSize
@@ -47,7 +45,6 @@ for _, version in ipairs(GameVersion.ORDER) do
 end
 T.eq(rows, 18, "the README table still has 18 accepted revisions")
 
--- 2. SHA-1 decides -----------------------------------------------------------
 
 local function identify(hash, size, extra)
   local entry = { size = size, data = string.rep("\0", size or 0), sha1 = hash }
@@ -66,14 +63,12 @@ T.eq(hit.revision, "1.1", "and the revision label is carried through")
 hit = identify(SHA.emerald, 16 * MIB)
 T.eq(hit.version, "emerald", "a 16 MiB GBA dump resolves through its own size")
 
--- The name is not an input: Blue bytes are Blue whatever the file is called.
 hit = identify(SHA.blue, MIB, { name = "totally unrelated name.gb" })
 T.eq(hit.version, "blue", "the name has no say in the result")
 
 hit = identify(SHA.blue, MIB, { name = "Pokemon - Red Version (USA, Europe).gb" })
 T.eq(hit.version, "blue", "a Red filename over Blue bytes still resolves to Blue")
 
--- 3. What a hash alone cannot do ---------------------------------------------
 
 local miss = identify(UNKNOWN, MIB)
 T.eq(miss.reject, "unknown", "an unrecognised hash is not guessed at")
@@ -83,14 +78,12 @@ T.eq(names(miss.versions or {}), "red,blue,yellow",
 miss = identify(SHA.red, 3 * MIB)
 T.eq(miss.reject, "size", "an impossible size is rejected before any hash work")
 
--- A Gold hash cannot belong to a 1 MiB file.
 miss = identify(SHA.gold, MIB)
 T.eq(miss.reject, "unknown", "a hash the size contradicts is not trusted")
 
 miss = identify(nil, MIB)
 T.eq(miss.reject, "unknown", "a caller with no hash gets no answer")
 
--- 4. Already-satisfied versions ----------------------------------------------
 
 local unresolved = { blue = true, yellow = true }
 local already = RomDetect.identify(
@@ -104,7 +97,6 @@ local wanted = RomDetect.identify(
   { unresolved = unresolved })
 T.eq(wanted.version, "blue", "a cart that is still needed is offered")
 
--- 5. Hash as a function, and revisionFor --------------------------------------
 
 local calls = 0
 local hashed = RomDetect.identify({
