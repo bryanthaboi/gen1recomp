@@ -1,5 +1,5 @@
 -- Opt-in Switch diagnostics: ring buffer + ≤1 Hz flush when switch-debug.txt exists.
--- Never logs ROM/save bytes — see spec SWNX-13/28.
+-- Never logs ROM/save bytes; see spec SWNX-13/28.
 
 local SwitchDiagnostics = {}
 
@@ -346,12 +346,12 @@ function SwitchDiagnostics.logLuaError(msg, traceback)
   local line = ("[%s] %s\n%s\n"):format(stamp, source, message)
   if trace then line = line .. trace .. "\n" end
   local path = errorLogPath(filesystem)
-  local written = filesystem.write(ERROR_LOG,
-    existing .. line .. "Error log: " .. path .. "\n"
-      .. SwitchDiagnostics.identityOverlay() .. "\n")
+  local entry = line .. "Error log: " .. path .. "\n"
+    .. SwitchDiagnostics.identityOverlay() .. "\n"
+  local written = filesystem.write(ERROR_LOG, existing .. entry)
 
   local report = { owner = owner, source = source, logPath = path,
-    details = message .. (trace and ("\n" .. trace) or ""),
+    details = message .. (trace and ("\n" .. trace) or ""), entry = entry,
     saved = written and true or false }
   if written then return "Error log: " .. path, source, report end
   return "Could not save error log: " .. path, source, report
@@ -370,7 +370,7 @@ function SwitchDiagnostics.maybeFlush(force, now)
   filesystem.write(LOG_FILE, table.concat(lines, "\n") .. "\n")
 end
 
--- One-shot NX asset probe written on every Play. No ROM/save bytes — only
+-- One-shot NX asset probe written on every Play. No ROM/save bytes, only
 -- paths, sizes, resolve results, and whether newImage/newImageData open.
 -- Pull sdmc:.../pokemon-love2d/nx-asset-probe.log after a Yellow boot.
 local PROBE_LOG = "nx-asset-probe.log"

@@ -95,8 +95,16 @@ end
 -- pokeemerald/src/overworld.c:1711
 function Rules.resetStateOnContinue(session)
   local Flags = require("src.core.game3.scripting.flags")
-  Flags.setFlag(session, nil, constants():require("flags", "FLAG_SYS_SAFARI_MODE"), false)
+  local C = constants()
+  local F = C.flags.byName
+  Flags.setFlag(session, nil, F.FLAG_SYS_SAFARI_MODE, false)
   session.safari = nil
+  if Flags.getVar(session, nil, C.vars.byName.VAR_RUSTURF_TUNNEL_STATE) == 3
+      and not Flags.getFlag(session, nil, F.FLAG_RUSTURF_TUNNEL_OPENED)
+      and not Flags.getFlag(session, nil, F.FLAG_RECEIVED_HM_STRENGTH) then
+    Flags.setFlag(session, nil, F.FLAG_HIDE_RUSTURF_TUNNEL_ROCK_1, false)
+    Flags.setFlag(session, nil, F.FLAG_HIDE_RUSTURF_TUNNEL_ROCK_2, false)
+  end
 end
 
 local CONTINUE_GAME_WARP = 0x01

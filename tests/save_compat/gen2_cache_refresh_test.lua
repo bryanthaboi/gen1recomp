@@ -40,6 +40,7 @@ local function fixture(version, metadata)
   local blocks = {}
   for i = 1, 180 do blocks[i] = 1 end
   return { pokemon = {}, moves = {}, items = {}, scripts = {}, constants = constants, sprites = sprites,
+    rom_text = { ["SetDefaultBoxNames.Box"] = "BOX", ["_BillsPC.strings#1"] = "WITHDRAW" },
     maps = { CHERRYGROVE_CITY = { group = 26, map = 3, width = 20, height = 9, blocks = blocks,
       objectEventsAddr = 0x4000, environment = "TOWN", objects = {
         { spriteId = teacher, x = 8, y = 4, movement = 1, radius = { x = 0, y = 0 } },

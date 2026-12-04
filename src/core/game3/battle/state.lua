@@ -1,6 +1,8 @@
 -- Battle state: battlers, sides, weather, result.
 
 local Damage = require("src.core.game3.battle.damage")
+local BattleProfile = require("src.core.game3.battle.profile")
+local Dex = require("src.core.game3.dex")
 local Pokemon = require("src.core.game3.pokemon")
 local bit = require("bit")
 
@@ -71,6 +73,28 @@ function State.makeBattler(mon, side, opts)
     b.expKnockedOff = true
   end
   return b
+end
+
+function State.markOpponentSeen(st, battler)
+  if battler.side ~= "enemy" or st.link or st.spectate or st.eReader then return end
+  local dex = (st.session and st.session.dex) or st.dex
+  local mon = battler.mon
+  if not dex or not mon or Pokemon.isEgg(mon) then return end
+  local species = Pokemon.speciesOf(mon)
+  if not species then return end
+
+  local profile = BattleProfile.of(st)
+  -- pokefirered/src/battle_script_commands.c:4519
+  if profile.family == "frlg" and (st.legendary or st.oldManTutorial or st.pokedude or st.ghostBattle) then return end
+  -- pokeemerald/src/battle_script_commands.c:4681
+  local kinds = st.kinds
+  if profile.gameId == "emerald" and kinds and (kinds.recordedLink or kinds.trainerHill or kinds.frontier) then return end
+  -- pokeruby/src/battle_script_commands.c:4693
+  if profile.gameId == "ruby" or profile.gameId == "sapphire" then
+    if not st.battleTower then Dex.setSeen(dex, species) end
+  else
+    Dex.handleSetPokedexFlag(dex, species, false, mon.personality)
+  end
 end
 
 -- pokefirered/src/battle_main.c:2565

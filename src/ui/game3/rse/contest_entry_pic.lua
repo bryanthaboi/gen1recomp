@@ -37,7 +37,7 @@ function EntryPic.show(m, isPlayerMon)
       onStep = function(s)
         if EntryPic._animation ~= s then return end
         mp._animTransform = MonAnim.transform(s)
-        local frame = MonAnim.framePic(picSpecies, s.frame, shiny)
+        local frame = MonAnim.framePic(picSpecies, s.frame, shiny, "contest_anim", nil, 0)
         mp._img = frame and frame.image or (pic and pic.image) or mp._img
       end,
       onDone = function(s)

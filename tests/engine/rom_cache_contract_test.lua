@@ -68,17 +68,20 @@ eq(marker, CacheContract.markerFor("red"), "marker reads through the version pre
 eq(writes[#writes], "red/" .. CacheContract.MARKER_PATH,
   "the marker is the only publication write and comes last")
 
+local ROM_TEXT = "return { ['SetDefaultBoxNames.Box'] = 'BOX', ['_BillsPC.strings#1'] = 'Withdraw' }"
+local function fill(fsFiles, prefix, paths)
+  for _, path in ipairs(paths) do
+    fsFiles[prefix .. path] = path == "data/generated/rom_text.lua" and ROM_TEXT or true
+  end
+end
+
 -- Every supported version gets its own marker and complete cache semantics;
 -- Yellow adds its three outputs, while Gold/Silver replace the Gen 1 set.
 for _, version in ipairs({ "red", "blue", "yellow", "gold", "silver" }) do
   local versionFiles, override = CacheContract.requiredFilesFor(version)
-  for _, path in ipairs(versionFiles) do
-    fs.files[version .. "/" .. path] = true
-  end
+  fill(fs.files, version .. "/", versionFiles)
   if not override then
-    for _, path in ipairs(CacheContract.VERSION_REQUIRED_FILES[version] or {}) do
-      fs.files[version .. "/" .. path] = true
-    end
+    fill(fs.files, version .. "/", CacheContract.VERSION_REQUIRED_FILES[version] or {})
   end
   local ready, missing = CacheContract.allRequiredFilesExist(version, fs)
   check(ready, version .. " complete cache is ready (" .. tostring(missing) .. ")")
@@ -145,9 +148,7 @@ end
 function crystalFs.remove(path) crystalFs.files[crystalFs.prefix .. path] = nil end
 
 local crystalRequired = CacheContract.requiredFilesFor("crystal")
-for _, path in ipairs(crystalRequired) do
-  crystalFs.files["crystal/" .. path] = true
-end
+fill(crystalFs.files, "crystal/", crystalRequired)
 local published11 = CacheContract.publish("crystal", crystalFs, CRYSTAL_1_1)
 check(published11, "publishing with the 1.1 sha1 succeeds")
 eq(crystalFs.files["crystal/" .. CacheContract.MARKER_PATH],
@@ -197,6 +198,9 @@ love = {
     getSource = function() return "/source" end,
     getInfo = function(path)
       return sourceFiles[path] and { type = "file" } or nil
+    end,
+    read = function(path)
+      if path:match("rom_text%.lua$") and sourceFiles[path] == "/source" then return ROM_TEXT end
     end,
   },
 }

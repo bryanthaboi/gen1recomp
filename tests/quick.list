@@ -123,6 +123,7 @@ tests/engine/fly_map_arrows_bug1892.lua
 tests/engine/formulas.lua
 tests/engine/frame_cap_display.lua
 tests/engine/frame_cap_legacy_loop_2106.lua
+tests/engine/g1r_folder_move_test.lua
 tests/engine/game3_anim_pack_lazy_3116.lua
 tests/engine/game3_avatar_restore_2759_2761.lua
 tests/engine/game3_bag_select_icon_2892.lua
@@ -276,6 +277,7 @@ tests/engine/gen2_badge_jingle_bug1930.lua
 tests/engine/gen2_badge_sfx_after_waitbutton_bug1934.lua
 tests/engine/gen2_bake_chunk_3093_test.lua
 tests/engine/gen2_bake_queue_test.lua
+tests/engine/gen2_boot_binds_engine_flags_3147.lua
 tests/engine/gen2_prefetch_drain_3093.lua
 tests/engine/gen2_ball_anim_id_bug1804.lua
 tests/engine/gen2_ball_throw_pic_latch_bug1232.lua
@@ -293,6 +295,7 @@ tests/engine/gen2_bike_warp_music_bug2286.lua
 tests/engine/gen2_body_slam_bounce_bug2102.lua
 tests/engine/gen2_boulder_side_wall_bug1936.lua
 tests/engine/gen2_bump_walk_in_place_bug1978.lua
+tests/engine/gen2_cache_contract_test.lua
 tests/engine/gen2_card_flip_layout_3042.lua
 tests/engine/gen2_caught_ball_palette_bug1896.lua
 tests/engine/gen2_caught_data_stamp_bug1886.lua
@@ -489,6 +492,7 @@ tests/engine/lance_victory_music_bug2659.lua
 tests/engine/lance_walk_in_bug2665.lua
 tests/engine/launch_options_flags_bug1657.lua
 tests/engine/launch_prelaunch_bug1657.lua
+tests/engine/launch_rom_arg_test.lua
 tests/engine/launch_update_mods_bug2037.lua
 tests/engine/launch_uri_args_test.lua
 tests/engine/launcher_cart_ring_bug2003.lua
@@ -658,7 +662,6 @@ tests/engine/pp_restore_jingle_menu_2155.lua
 tests/engine/present_probe.lua
 tests/engine/present_sync_logic.lua
 tests/engine/printer_android_gallery_bug2103.lua
-tests/engine/prize_counter_name_clamp_test.lua
 tests/engine/prize_full_party_bug2034.lua
 tests/engine/prize_menu_scroll_pages_test.lua
 tests/engine/prize_window_bug1867.lua
@@ -1059,3 +1062,14 @@ tests/engine/gen3_launcher_export_ability_f9.lua
 tests/engine/options_controls_caption_f3.lua
 tests/engine/shaderfx_docked_ui_grid_phase.lua
 tests/game3_swap_line_f7_test.lua
+tests/emerald_link_loopback_test.lua
+tests/engine/gen3_animated_pokemon_sprite_3154.lua
+tests/game3_battle_switch_and_faint_test.lua
+tests/game3_field_actor_lifetime_3160_test.lua
+tests/game3_live_se_pan_3156_test.lua
+tests/game3_rare_candy_stat_growth_3162_test.lua
+tests/game3_runtime_input_order_test.lua
+tests/game3_rusturf_rock_smash_test.lua
+tests/game3_substitute_secondary_3169_test.lua
+tests/game3_trainer_party_item_test.lua
+tests/gen2_map_callbacks_test.lua

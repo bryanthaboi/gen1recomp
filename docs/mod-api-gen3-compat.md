@@ -98,8 +98,22 @@ native Gen 3 call site.
   calls `continueBattle`, optionally with `{ cancel = true }`.
 - *Menus (`src/ui/game3`):* `ui.start_menu.items`, `ui.options.rows`,
   `ui.party.submenu`, `ui.party.grid_navigation`, `ui.naming.grid`,
-  `ui.list_menu`.
+  `ui.list_menu`. On the field list `ui.party.submenu` keeps vanilla rows,
+  `{ label, onSelect }` rows and field-move rows (`{ label, move = "CUT" }`
+  or `action` set to one of the game's field-move labels) that this version's
+  party menu has a slot for; the move runs for the selected Pokémon even when
+  it does not know it. Battle and choose lists take only vanilla and
+  `onSelect` rows. Any other row makes the engine log an error and keep the
+  vanilla list (`src/ui/game3/party_menu.lua` `submenu_actions`).
 - *Sprites:* `pokemon.sprite`, `pokemon.icon`.
+  In Emerald, `pokemon.sprite` also runs for alternate front images with
+  `ctx.kind` set to `battle_anim`, `summary_anim`, `evolution_anim`,
+  `hatch_anim` or `contest_anim`. The hook receives the normal or shiny
+  cache sheet path. `ctx.side` is `"front"` and `ctx.frame` is zero-based,
+  so `1` selects the second image. Return the path to one 64x64 replacement
+  image or call `next(path, ctx)` to pass through. Pass-through draws the
+  original animation frame when no other hook replaces it. The first image
+  still uses the static hook, where `ctx.frame` is absent.
 - *The frame (`src/core/Game3.lua`):* `core.logic_speed` (the resolved
   logic-clock multiplier, clamped by `GameSpeed.clamp`; a locked or overridden
   speed never reaches it), `input.step`, `input.pointer`, `input.key`,

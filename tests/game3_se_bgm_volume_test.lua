@@ -38,7 +38,7 @@ Audio._seByPlayer = { [2] = se }
 local gone = fake_source(false)
 Audio._seSources[2] = gone
 Audio._seMeta[gone] = { id = 2, player = 3, duckBgm = true, loop = false }
-Audio._forgetSeSource(gone)
+Audio.stopSe(2)
 Audio.applyGain()
 check(math.abs((bgm.vol or 0) - 1) < 1e-9,
   string.format("one-shot SE leaves BGM at full volume (got %s)", tostring(bgm.vol)))

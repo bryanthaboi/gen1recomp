@@ -1,6 +1,7 @@
 local bit = require("bit")
 local Trig = require("src.core.game3.trig")
 local Data = require("src.core.game3.mon_anim_data")
+local ModRuntime = require("src.mods.Runtime")
 
 local band, arshift = bit.band, bit.arshift
 local floor = math.floor
@@ -3445,27 +3446,33 @@ end
 
 local sheets = {}
 
-function MonAnim.framePic(species, frame, shiny)
+function MonAnim.framePic(species, frame, shiny, kind, mon, form)
   if (tonumber(frame) or 0) == 0 then return nil end
   if not (love and love.graphics and love.image) then return nil end
   species = tonumber(species)
-  local key = require("src.core.GameVersion").get() .. ":" .. tostring(species) .. ":" .. tostring(frame)
+  local version = require("src.core.GameVersion").get()
+  local key = version .. ":" .. tostring(species) .. ":" .. tostring(frame)
     .. (shiny and ":s" or "")
   local hit = sheets[key]
-  if hit ~= nil then return hit or nil end
-  local cache = Data.cache()
-  local rgba = cache and cache:read(string.format(shiny and Data.SHEET_SHINY or Data.SHEET, species))
-  local size = 64 * 64 * 4
-  if type(rgba) ~= "string" or #rgba < size * (frame + 1) then
-    sheets[key] = false
-    return nil
+  if hit == nil then
+    local path = string.format(shiny and Data.SHEET_SHINY or Data.SHEET, species)
+    local cache = Data.cache()
+    local rgba = cache and cache:read(path)
+    local size = 64 * 64 * 4
+    if type(rgba) ~= "string" or #rgba < size * (frame + 1) then
+      sheets[key] = false
+      return nil
+    end
+    local img = love.image.newImageData(64, 64, "rgba8", rgba:sub(size * frame + 1, size * (frame + 1)))
+    local image = love.graphics.newImage(img)
+    image:setFilter("nearest", "nearest")
+    hit = { image = image, w = 64, h = 64, path = path }
+    sheets[key] = hit
   end
-  local img = love.image.newImageData(64, 64, "rgba8", rgba:sub(size * frame + 1, size * (frame + 1)))
-  local image = love.graphics.newImage(img)
-  image:setFilter("nearest", "nearest")
-  hit = { image = image, w = 64, h = 64 }
-  sheets[key] = hit
-  return hit
+  if hit and version == "emerald" and kind and ModRuntime.wantsHook("pokemon.sprite") then
+    return require("src.mods.Gen3Compat").hookFrontFrame(species, frame, shiny, kind, mon, form, hit.path, hit)
+  end
+  return hit or nil
 end
 
 local silhouette

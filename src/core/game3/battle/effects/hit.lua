@@ -51,6 +51,7 @@ end
 -- pokefirered/src/battle_script_commands.c:1744
 function Hit.dealDamage(M, dmg, info)
   local ad, user, target = M.adapter, M.user, M.target
+  M.hitSubstitute = nil
   info = info or {}
   dmg = math.max(0, math.floor(dmg or 0))
   if (target.substituteHP or 0) > 0 and not info.ignoreSub then
@@ -63,7 +64,7 @@ function Hit.dealDamage(M, dmg, info)
       ad:playAnim("general", "SUBSTITUTE_FADE", target, target)
       ad:sayText("STRINGID_PKMNSUBSTITUTEFADED", { def = target })
     end
-    M.hitSubstitute = true
+    M.hitSubstitute = target
     if (M.firstDmg or 0) == 0 then
       M.firstDmg = BattleProfile.rule(M.st, "multiHitMoveEnd") and dealt or dmg
     end
@@ -371,7 +372,7 @@ local function secondary_after(M, policy, descriptor)
   local eff = M.effect
   if M.noEffect then return end
   local spec = E.SECONDARY[eff]
-  if eff == E.SMELLINGSALT and M.hitSubstitute then spec = nil end
+  if eff == E.SMELLINGSALT and M.hitSubstitute == M.target then spec = nil end
   if eff == E.SECRET_POWER then
     local Engine = require("src.core.game3.battle.engine")
     local name = E.SECRET_POWER_BY_TERRAIN[Engine.terrainOf(M.st)] or "PARALYSIS"
@@ -707,6 +708,8 @@ function Hit.run(M)
     if status ~= "ok" and status ~= "endured" and status ~= "hung" then break end
     landed = landed + 1
     if perHit then perHit.afterHit(M) end
+    -- pokefirered/data/battle_scripts_1.s:638
+    if isMulti then M.hitSubstitute = nil end
     if status == "endured" then
       ad:sayText("STRINGID_PKMNENDUREDHIT", { def = target })
       break
@@ -774,6 +777,8 @@ function Hit.tripleKick(M)
     if status ~= "ok" and status ~= "endured" and status ~= "hung" then nativeNoEffect = true; break end
     landed = landed + 1
     if perHit then perHit.afterHit(M) end
+    -- pokefirered/data/battle_scripts_1.s:1414
+    M.hitSubstitute = nil
     if status == "endured" then
       ad:sayText("STRINGID_PKMNENDUREDHIT", { def = target })
       break

@@ -161,6 +161,7 @@ function AnimPack.writeExtract(rom, cache, root, bundles, midLists, version, opt
 
       local pairDir = root .. "/native/" .. pairName
       local pairManifest = {
+        anim_version = globalManifest.anim_version,
         water = { mids = byKind.water, frames = #frames.water },
         sand = { mids = byKind.sand, frames = #frames.sand },
         flower = { mids = byKind.flower, frames = #frames.flower },
@@ -219,6 +220,7 @@ function AnimPack.writeExtract(rom, cache, root, bundles, midLists, version, opt
     end
   end
 
+  AnimPack.writeFrlgSecondary(rom, cache, root, bundles, midLists, version, globalManifest)
   return globalManifest
 end
 
@@ -376,11 +378,11 @@ local function bake_tile_bank(rom, bundle, bank, midList)
   local under, over = affected_mids(bundle, midList, tileSet)
   if #under == 0 and #over == 0 then return nil end
   local chunksU, chunksO = {}, {}
-  for i = 0, bank.frames - 1 do
+  for i = 0, bank.frames - (bank.staticFrame and 0 or 1) do
     local pri, sec = bundle.primaryTiles, bundle.secondaryTiles
     local priCopy, secCopy
     for _, p in ipairs(bank.parts) do
-      local src = frame_ptr(bank, p, i)
+      local src = i < bank.frames and frame_ptr(bank, p, i)
       if src then
         local sheet, localTid
         if p.dst < nPriTiles then
@@ -414,6 +416,52 @@ local function bake_tile_bank(rom, bundle, bank, midList)
     end
   end
   return under, over, table.concat(chunksU), table.concat(chunksO)
+end
+
+local function writeTileBank(rom, cache, pairDir, bundle, bank, mids, row)
+  local under, over, blobU, blobO = bake_tile_bank(rom, bundle, bank, mids)
+  if not under then return false end
+  row.mids, row.quads, row.overMids, row.overQuads = {}, {}, {}, {}
+  for i, r in ipairs(under) do row.mids[i] = r[1]; row.quads[i] = r[2] end
+  for i, r in ipairs(over) do row.overMids[i] = r[1]; row.overQuads[i] = r[2] end
+  if #under > 0 then
+    row.file = "anim_" .. bank.name .. ".idx"
+    cache:write(pairDir .. "/" .. row.file, blobU)
+  end
+  if #over > 0 then
+    row.overFile = "anim_" .. bank.name .. "_over.idx"
+    cache:write(pairDir .. "/" .. row.overFile, blobO)
+  end
+  return true
+end
+
+function AnimPack.writeFrlgSecondary(rom, cache, root, bundles, midLists, version, manifest)
+  local pairSpecs = (version and version.tileset_pairs) or Versions.TILESET_PAIRS
+  local isLeafGreen = require("src.import.gba.family").activeGame() == "leafgreen"
+  local index = { anim_version = manifest.anim_version, pairs = {} }
+  for pair, bundle in pairs(bundles) do
+    local spec = pairSpecs[pair]
+    local anim = spec and FrAnims.SECONDARY[spec.secondaryCallback]
+    if anim then
+      local tableOffset = anim.tableOffset - (isLeafGreen and 0x20 or 0)
+      local offsets = {}
+      for i = 1, anim.frames do
+        offsets[i] = assert(rom:ptrOffset(rom:u32(tableOffset + (i - 1) * 4)), anim.name)
+      end
+      local bank = { name = anim.name, frames = anim.frames, staticFrame = true,
+        parts = { { dst = anim.dst, tiles = anim.tiles, frames = offsets, offset = 0 } } }
+      local row = { name = anim.name, frames = anim.frames, period = anim.period, kind = "tiles" }
+      local dir = root .. "/native/" .. pair
+      if writeTileBank(rom, cache, dir, bundle, bank, midLists and midLists[pair], row) then
+        local man = manifest.pairs[pair] or { anim_version = manifest.anim_version }
+        man.secondary = { max = anim.max, bank = row }
+        manifest.pairs[pair] = man
+        index.pairs[pair] = { name = anim.name, file = row.file, overFile = row.overFile }
+        cache:write(dir .. "/anim_manifest.lua", "return " .. serialize(man) .. "\n")
+      end
+    end
+  end
+  cache:write(root .. "/" .. AnimPack.INDEX_FILE, "return " .. serialize(index) .. "\n")
 end
 
 -- pokeemerald/src/tileset_anims.c:574
@@ -478,19 +526,7 @@ function AnimPack.writeRse(rom, cache, root, bundles, midLists, version, opts)
             cache:write(pairDir .. "/" .. row.file, table.concat(parts))
             man.banks[#man.banks + 1] = row
           else
-            local under, over, blobU, blobO = bake_tile_bank(rom, bundle, bank, midLists and midLists[pairName])
-            if under then
-              row.mids, row.quads, row.overMids, row.overQuads = {}, {}, {}, {}
-              for i, r in ipairs(under) do row.mids[i] = r[1]; row.quads[i] = r[2] end
-              for i, r in ipairs(over) do row.overMids[i] = r[1]; row.overQuads[i] = r[2] end
-              if #under > 0 then
-                row.file = "anim_" .. bank.name .. ".idx"
-                cache:write(pairDir .. "/" .. row.file, blobU)
-              end
-              if #over > 0 then
-                row.overFile = "anim_" .. bank.name .. "_over.idx"
-                cache:write(pairDir .. "/" .. row.overFile, blobO)
-              end
+            if writeTileBank(rom, cache, pairDir, bundle, bank, midLists and midLists[pairName], row) then
               man.banks[#man.banks + 1] = row
             end
           end
@@ -511,10 +547,13 @@ end
 function AnimPack.ready(cache, root, pair)
   root = root or "data/generated/gba"
   if not pair then
+    if not cache then return false end
     if require("src.import.gba.family").active().name ~= "frlg" then
-      return cache and cache:exists(root .. "/" .. AnimPack.INDEX_FILE)
+      return cache:exists(root .. "/" .. AnimPack.INDEX_FILE)
     end
-    return cache and cache:exists(root .. "/native/general/anim/water_0.4bpp")
+    return not not cache:exists(root .. "/native/general/anim/water_0.4bpp")
+      and FrAnims.ready(root .. "/native/", function(path) return cache:read(path) end,
+        function(path) return cache:exists(path) end)
   end
   return cache and cache:exists(root .. "/native/" .. pair .. "/anim_manifest.lua")
 end

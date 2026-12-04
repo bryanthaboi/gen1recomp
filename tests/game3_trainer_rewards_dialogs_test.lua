@@ -1,6 +1,7 @@
 -- Unit tests for Trainer Dialogue, Behaviors, and Rewards (Prize Money & Routing).
 
 local Prize = require("src.core.game3.battle.prize")
+local Pokemon = require("src.core.game3.pokemon")
 local Trainers = require("src.core.game3.scripting.trainers")
 local Flags = require("src.core.game3.scripting.flags")
 local Ops = require("src.core.game3.scripting.ops_a")
@@ -111,7 +112,10 @@ local row = {
   type = 0,
 }
 
+local oldNames = Pokemon._names
+Pokemon._names = { [10] = "CATERPIE" }
 Ops.dispatch(mockVm, row)
+Pokemon._names = oldNames
 check(openedDialog == "Hey! You have POKéMON!", "Trainer intro dialog was displayed before battle")
 check(battleStarted == true, "Trainer battle launched after dialog dismiss")
 check(playedSong ~= nil, "Encounter music played on encounter")

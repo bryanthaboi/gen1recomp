@@ -109,6 +109,24 @@ do
   check(rolled > 0, "a wild Pokemon held its species item at least once in 40 battles (" .. rolled .. ")")
 end
 
+do
+  local Engine = require("src.core.game3.battle.engine")
+  for _, row in ipairs({ { 439, 5, 0x303788 }, { 366, 2, 0x12B188 }, { 367, 3, 0x1A7488 } }) do
+    local id, slot, pid = unpack(row)
+    local foe = assert(Trainers.foeFromId(id))
+    check(foe.party[slot].personality == pid, "trainer " .. id .. " supplies the fixed PID")
+    assert(BattleBridge.start(nil, game, foe, { trainerId = id, headless = true, autoFight = false, fade = false }))
+    local st, ad = Battle.getState(), Battle._adapter
+    local before = st.player.stages.attack
+    local enemy = assert(Engine.performSwitch(st, ad, "enemy", slot))
+    Engine.switchInEffects(st, ad, enemy)
+    check(ad:abilityOf(enemy) == "INTIMIDATE" and st.player.stages.attack == before - 1,
+      "trainer " .. id .. " applies Intimidate on entry")
+    finish()
+  end
+  check(Trainers.foeFromId(116).party[1].personality == 0x92478, "female trainer PID has the correct low byte")
+end
+
 if failed > 0 then
   print(("game3_trainer_party_item_test: %d failed"):format(failed))
   os.exit(1)

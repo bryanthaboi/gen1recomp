@@ -642,7 +642,8 @@ function Map.load(mod, game, mapId, opts)
   do
     local TilesetAnim = package.loaded["src.core.game3.tileset_anim"]
     local pair = def and (def.pair or (def.midLayout and def.midLayout.pair))
-    if TilesetAnim and TilesetAnim._rse and TilesetAnim.enterMap and type(pair) == "string" then
+    if TilesetAnim and TilesetAnim.enterMap and type(pair) == "string"
+        and (TilesetAnim._rse or require("src.import.gba.family").active().name == "frlg") then
       TilesetAnim.enterMap(pair, opts.seamless == true)
     end
   end

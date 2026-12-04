@@ -21,6 +21,12 @@ local WHITE = { 0.97, 0.98, 1 }
 local MUTED = { 0.72, 0.78, 0.85 }
 local BORDER = { 0.31, 0.39, 0.48 }
 
+local KICKER = "GEN1RECOMP  /  GAME INTERRUPTED"
+local TITLE = "The game ran into a problem"
+local CLOSE_LABEL = "Close game"
+local COPY_LABEL = "Copy log"
+local COPIED_LABEL = "Copied"
+
 local function color(g, value, alpha)
   g.setColor(value[1], value[2], value[3], alpha or 1)
 end
@@ -66,10 +72,27 @@ function CrashScreen.fallbackText(report)
   }, "\n\n")
 end
 
+function CrashScreen.logText(report)
+  if type(report.entry) == "string" and report.entry ~= "" then
+    return report.entry
+  end
+  return table.concat({
+    CrashScreen.fallbackText(report),
+    tostring(report.details or ""),
+  }, "\n\n")
+end
+
 local function makeFont(g, size)
   local ok, font = pcall(g.newFont, math.max(10, math.floor(size + 0.5)))
   if ok and font then return font end
   return g.getFont and g.getFont() or nil
+end
+
+local function touchDevice()
+  local system = love.system
+  if not system or not system.getOS then return false end
+  local ok, osName = pcall(system.getOS)
+  return ok and (osName == "Android" or osName == "iOS")
 end
 
 function CrashScreen.new(report, variant)
@@ -78,7 +101,8 @@ function CrashScreen.new(report, variant)
     return nil
   end
   local w, h = g.getDimensions()
-  local scale = math.min(1.4, w / 900, h / 620)
+  local scale = h > w and math.min(1.4, w / 600, h / 900)
+    or math.min(1.4, w / 900, h / 620)
   if scale <= 0 then return nil end
   if love.audio and love.audio.stop then pcall(love.audio.stop) end
   if love.mouse and love.mouse.setVisible then pcall(love.mouse.setVisible, true) end
@@ -99,33 +123,23 @@ function CrashScreen.new(report, variant)
     fonts = fonts,
     scale = scale,
     scroll = 0,
-    canCopy = report.saved and love.system and love.system.setClipboardText
-      and love.keyboard and love.keyboard.isDown and true or false,
+    touch = touchDevice(),
+    canCopy = love.system and love.system.setClipboardText and true or false,
   }
+end
+
+function CrashScreen.copyLog(screen)
+  if not screen.canCopy then return false end
+  local ok, result = pcall(love.system.setClipboardText,
+    CrashScreen.logText(screen.report))
+  if ok and result ~= false then screen.copied = true end
+  return screen.copied == true
 end
 
 local function write(g, font, value, x, y, width, ink, align)
   if font and g.setFont then g.setFont(font) end
   color(g, ink)
   g.printf(value, x, y, width, align or "left")
-end
-
-local function geometry(screen)
-  local g = love.graphics
-  local w, h = g.getDimensions()
-  local s = screen.scale
-  local cardW = math.min(w - 32 * s, 840 * s)
-  local cardH = math.min(h - 24 * s, 500 * s)
-  local x, y = (w - cardW) / 2, (h - cardH) / 2
-  local left, usable = x + 34 * s, cardW - 68 * s
-  return {
-    w = w, h = h, s = s, x = x, y = y,
-    cardW = cardW, cardH = cardH, left = left, usable = usable,
-    buttonX = x + cardW - 184 * s,
-    buttonY = y + cardH - 65 * s,
-    buttonW = 150 * s,
-    buttonH = 43 * s,
-  }
 end
 
 local function clamp(value, low, high)
@@ -160,6 +174,136 @@ local function wrappedLines(font, value, width)
   return lines
 end
 
+local function fontHeight(font, fallback)
+  return (font and font.getHeight and font:getHeight()) or fallback
+end
+
+local function textWidth(font, value, fallback)
+  if font and font.getWidth then return font:getWidth(value) end
+  return #value * fallback
+end
+
+local function blockHeight(font, value, width, fallback)
+  return #wrappedLines(font, value, width) * fontHeight(font, fallback)
+end
+
+local function hints(screen)
+  local copy = screen.copy
+  local footer, controls, scrollHint
+  if screen.touch then
+    footer = screen.canCopy and "Tap Copy log, then paste it into your report."
+      or copy.footer
+    scrollHint = "Drag to scroll"
+  else
+    footer = copy.footer
+    controls = "Esc / Start / Back: Close"
+    if screen.canCopy then controls = controls .. "  /  Ctrl+C: Copy log" end
+    scrollHint = "Scroll for details"
+  end
+  if screen.copied then controls = "Error log copied to clipboard." end
+  return footer, controls, scrollHint
+end
+
+local function layout(screen)
+  local g = love.graphics
+  local w, h = g.getDimensions()
+  local s = screen.scale
+  local fonts, copy = screen.fonts, screen.copy
+  local cardW = math.min(w - 32 * s, 840 * s)
+  local cardH = h > w and math.min(h - 48 * s, math.max(500 * s, cardW * 1.6))
+    or math.min(h - 24 * s, 500 * s)
+  local x, y = (w - cardW) / 2, (h - cardH) / 2
+  local left, usable = x + 34 * s, cardW - 68 * s
+  local smallH = fontHeight(fonts.small, 13 * s)
+  local bodyH = fontHeight(fonts.body, 16 * s)
+  local box = {
+    w = w, h = h, s = s, x = x, y = y,
+    cardW = cardW, cardH = cardH, left = left, usable = usable,
+  }
+
+  local cy = y + 22 * s
+  box.kickerY = cy
+  cy = cy + blockHeight(fonts.small, KICKER, usable, 13 * s) + 6 * s
+  box.titleY = cy
+  cy = cy + blockHeight(fonts.title, TITLE, usable, 31 * s) + 12 * s
+  box.ruleY = cy
+  cy = cy + 17 * s
+  box.sourceLabelY = cy
+  cy = cy + smallH + 4 * s
+  box.sourceY = cy
+  cy = cy + blockHeight(fonts.source, copy.source, usable, 22 * s) + 8 * s
+  box.adviceY = cy
+  cy = cy + blockHeight(fonts.body, copy.advice, usable, 16 * s) + 16 * s
+  box.panelY = cy
+
+  local footer, controls, scrollHint = hints(screen)
+  box.footer, box.controls = footer, controls
+  local padX, padY, gap = 16 * s, 10 * s, 12 * s
+  local buttonH = math.max(43 * s, bodyH + 2 * padY)
+  local closeW = math.max(150 * s, textWidth(fonts.body, CLOSE_LABEL, 9 * s) + 2 * padX)
+  local copyW = 0
+  if screen.canCopy then
+    copyW = math.max(150 * s, textWidth(fonts.body, COPY_LABEL, 9 * s) + 2 * padX)
+  end
+  local buttonsW = closeW + (screen.canCopy and (copyW + gap) or 0)
+  local hintW = usable - buttonsW - 24 * s
+  local stacked = hintW < usable * 0.45
+  if stacked then
+    hintW = usable
+    if screen.canCopy then
+      copyW = (usable - gap) / 2
+      closeW = usable - gap - copyW
+    else
+      closeW = usable
+    end
+  end
+  local footerH = blockHeight(fonts.small, footer, hintW, 13 * s)
+  local controlsH = controls and blockHeight(fonts.small, controls, hintW, 13 * s) or 0
+  local hintsH = footerH + (controls and (4 * s + controlsH) or 0)
+  local bottom = y + cardH - 22 * s
+  local buttonY, hintY, panelBottom
+  if stacked then
+    buttonY = bottom - buttonH
+    hintY = buttonY - 12 * s - hintsH
+    panelBottom = hintY - 14 * s
+  else
+    local rowH = math.max(buttonH, hintsH)
+    buttonY = bottom - rowH + (rowH - buttonH) / 2
+    hintY = bottom - rowH + (rowH - hintsH) / 2
+    panelBottom = bottom - rowH - 16 * s
+  end
+  box.hintY, box.hintW = hintY, hintW
+  box.controlsY = hintY + footerH + 4 * s
+  box.close = { x = left + usable - closeW, y = buttonY, w = closeW, h = buttonH }
+  if screen.canCopy then
+    box.copy = { x = box.close.x - gap - copyW, y = buttonY, w = copyW, h = buttonH }
+    box.copyLabel = screen.copied and COPIED_LABEL or COPY_LABEL
+  end
+
+  box.panelH = math.max(0, panelBottom - box.panelY)
+  box.innerX, box.innerW = left + 18 * s, usable - 36 * s
+  box.labelY = box.panelY + 12 * s
+  local labelW = textWidth(fonts.small, copy.logLabel, 7 * s)
+  local hintRoom = box.innerW - labelW - 12 * s
+  if textWidth(fonts.small, scrollHint, 7 * s) <= hintRoom then
+    box.scrollHint = scrollHint
+    box.scrollHintX, box.scrollHintW = box.innerX + labelW + 12 * s, hintRoom
+  end
+  box.pathY = box.labelY + smallH + 6 * s
+  local detailY = box.pathY
+    + blockHeight(fonts.path, copy.logPath, box.innerW, 14 * s) + 8 * s
+  box.area = {
+    x = box.innerX, y = detailY,
+    w = box.innerW,
+    h = math.max(1, box.panelY + box.panelH - 10 * s - detailY),
+    barX = left + usable - 23 * s,
+    textW = usable - 59 * s,
+  }
+  return box
+end
+
+CrashScreen.layout = layout
+
 local function point(box, x, y)
   if type(x) ~= "number" or type(y) ~= "number" then return nil, nil end
   -- Some touch hosts send normalized coordinates instead of pixels.
@@ -167,6 +311,12 @@ local function point(box, x, y)
     return x * box.w, y * box.h
   end
   return x, y
+end
+
+local function inside(rect, x, y)
+  return rect ~= nil and x ~= nil
+    and x >= rect.x and x <= rect.x + rect.w
+    and y >= rect.y and y <= rect.y + rect.h
 end
 
 function CrashScreen.scroll(screen, amount)
@@ -181,7 +331,7 @@ end
 function CrashScreen.pointerPressed(screen, id, x, y)
   local area = screen.detailArea
   if not area then return false end
-  x, y = point(geometry(screen), x, y)
+  x, y = point(layout(screen), x, y)
   if not x or x < area.x or x > area.x + area.w
       or y < area.y or y > area.y + area.h then return false end
   screen.drag = { id = id, y = y }
@@ -195,7 +345,7 @@ end
 
 function CrashScreen.pointerMoved(screen, id, x, y)
   if not screen.drag or screen.drag.id ~= id then return false end
-  local _, movedY = point(geometry(screen), x, y)
+  local _, movedY = point(layout(screen), x, y)
   y = movedY
   if not y then return false end
   CrashScreen.scroll(screen, screen.drag.y - y)
@@ -208,20 +358,31 @@ function CrashScreen.pointerReleased(screen, id)
 end
 
 function CrashScreen.hitClose(screen, x, y)
-  local box = geometry(screen)
+  local box = layout(screen)
   x, y = point(box, x, y)
-  if not x then return false end
-  return x >= box.buttonX and x <= box.buttonX + box.buttonW
-    and y >= box.buttonY and y <= box.buttonY + box.buttonH
+  return inside(box.close, x, y)
+end
+
+function CrashScreen.hitCopy(screen, x, y)
+  local box = layout(screen)
+  x, y = point(box, x, y)
+  return inside(box.copy, x, y)
+end
+
+local function button(g, font, rect, label, fill, ink, s)
+  color(g, fill)
+  g.rectangle("fill", rect.x, rect.y, rect.w, rect.h, 8 * s, 8 * s)
+  write(g, font, label, rect.x,
+    rect.y + (rect.h - fontHeight(font, 16 * s)) / 2, rect.w, ink, "center")
 end
 
 function CrashScreen.draw(screen)
   local g = love.graphics
-  local box = geometry(screen)
+  local box = layout(screen)
   local s, x, y = box.s, box.x, box.y
   local cardW, cardH, left, usable = box.cardW, box.cardH,
     box.left, box.usable
-  local palette, copy = screen.palette, screen.copy
+  local palette, copy, fonts = screen.palette, screen.copy, screen.fonts
 
   g.origin()
   color(g, palette.background)
@@ -233,62 +394,34 @@ function CrashScreen.draw(screen)
   color(g, palette.accent)
   g.rectangle("fill", x, y, cardW, 6 * s, 14 * s, 14 * s)
 
-  write(g, screen.fonts.small, "GEN1RECOMP  /  GAME INTERRUPTED",
-    left, y + 27 * s, usable, palette.accent)
-  write(g, screen.fonts.title, "The game ran into a problem",
-    left, y + 57 * s, usable, WHITE)
+  write(g, fonts.small, KICKER, left, box.kickerY, usable, palette.accent)
+  write(g, fonts.title, TITLE, left, box.titleY, usable, WHITE)
   color(g, BORDER, 0.55)
-  g.rectangle("fill", left, y + 108 * s, usable, 1 * s)
+  g.rectangle("fill", left, box.ruleY, usable, 1 * s)
 
-  write(g, screen.fonts.small, "Likely source",
-    left, y + 132 * s, usable, MUTED)
-  write(g, screen.fonts.source, copy.source,
-    left, y + 155 * s, usable, WHITE)
-  local sourceLines = wrappedLines(screen.fonts.source, copy.source, usable)
-  local sourceLineH = math.max(31 * s,
-    ((screen.fonts.source and screen.fonts.source.getHeight
-      and screen.fonts.source:getHeight()) or 22 * s) * 1.1)
-  local sourceHeight = #sourceLines * sourceLineH
-  local adviceY = y + 155 * s + sourceHeight + 10 * s
-  write(g, screen.fonts.body, copy.advice,
-    left, adviceY, usable, MUTED)
+  write(g, fonts.small, "Likely source", left, box.sourceLabelY, usable, MUTED)
+  write(g, fonts.source, copy.source, left, box.sourceY, usable, WHITE)
+  write(g, fonts.body, copy.advice, left, box.adviceY, usable, MUTED)
 
-  local adviceLines = wrappedLines(screen.fonts.body, copy.advice, usable)
-  local adviceLineH = math.max(20 * s,
-    ((screen.fonts.body and screen.fonts.body.getHeight
-      and screen.fonts.body:getHeight()) or 16 * s) * 1.2)
-  local panelY = math.max(y + 236 * s,
-    adviceY + #adviceLines * adviceLineH + 18 * s)
-  local panelH = math.max(0, y + cardH - 83 * s - panelY)
   color(g, palette.panel)
-  g.rectangle("fill", left, panelY, usable, panelH, 9 * s, 9 * s)
-  write(g, screen.fonts.small, copy.logLabel,
-    left + 18 * s, panelY + 15 * s, usable - 36 * s, palette.accent)
-  write(g, screen.fonts.small, "Scroll for details",
-    left + usable - 190 * s, panelY + 15 * s, 172 * s, MUTED, "right")
-  write(g, screen.fonts.path, copy.logPath,
-    left + 18 * s, panelY + 42 * s, usable - 36 * s, WHITE)
+  g.rectangle("fill", left, box.panelY, usable, box.panelH, 9 * s, 9 * s)
+  write(g, fonts.small, copy.logLabel,
+    box.innerX, box.labelY, box.innerW, palette.accent)
+  if box.scrollHint then
+    write(g, fonts.small, box.scrollHint,
+      box.scrollHintX, box.labelY, box.scrollHintW, MUTED, "right")
+  end
+  write(g, fonts.path, copy.logPath, box.innerX, box.pathY, box.innerW, WHITE)
 
-  local pathFont = screen.fonts.path
-  local pathLines = wrappedLines(pathFont, copy.logPath, usable - 36 * s)
-  local pathLineH = ((pathFont and pathFont.getHeight and pathFont:getHeight())
-    or 12 * s) * 1.25
-  local detailY = panelY + 42 * s + #pathLines * pathLineH + 7 * s
-  local area = {
-    x = left + 18 * s, y = detailY,
-    w = usable - 36 * s,
-    h = math.max(1, panelY + panelH - 8 * s - detailY),
-    barX = left + usable - 23 * s,
-    textW = usable - 59 * s,
-  }
+  local area = box.area
   screen.detailArea = area
   if screen.wrapWidth ~= area.textW then
-    screen.detailLines = wrappedLines(screen.fonts.path,
+    screen.detailLines = wrappedLines(fonts.path,
       screen.report.details or "No further details available.", area.textW)
     screen.wrapWidth = area.textW
   end
-  local font = screen.fonts.path
-  local lineH = ((font and font.getHeight and font:getHeight()) or 12 * s) * 1.25
+  local font = fonts.path
+  local lineH = fontHeight(font, 12 * s) * 1.25
   screen.lineHeight = lineH
   screen.scrollMax = math.max(0, #screen.detailLines * lineH - area.h)
   screen.scroll = clamp(screen.scroll or 0, 0, screen.scrollMax)
@@ -319,23 +452,16 @@ function CrashScreen.draw(screen)
     color(g, palette.accent)
     g.rectangle("fill", area.barX, thumbY, 4 * s, thumbH, 2 * s, 2 * s)
   end
-  write(g, screen.fonts.small, copy.footer,
-    left, y + cardH - 53 * s, usable - 174 * s, MUTED)
-  local controls = "Esc / Start / Back: Close"
-  if screen.copied then
-    controls = "Log path copied to clipboard."
-  elseif screen.canCopy then
-    controls = controls .. "  /  Ctrl+C: Copy path"
-  end
-  write(g, screen.fonts.small, controls,
-    left, y + cardH - 30 * s, usable - 174 * s, WHITE)
 
-  color(g, palette.accent)
-  g.rectangle("fill", box.buttonX, box.buttonY, box.buttonW, box.buttonH,
-    8 * s, 8 * s)
-  write(g, screen.fonts.body, "Close game",
-    box.buttonX + 15 * s, box.buttonY + 11 * s,
-    box.buttonW - 30 * s, palette.background)
+  write(g, fonts.small, box.footer, left, box.hintY, box.hintW, MUTED)
+  if box.controls then
+    write(g, fonts.small, box.controls, left, box.controlsY, box.hintW, WHITE)
+  end
+  if box.copy then
+    button(g, fonts.body, box.copy, box.copyLabel, BORDER, WHITE, s)
+  end
+  button(g, fonts.body, box.close, CLOSE_LABEL, palette.accent,
+    palette.background, s)
 end
 
 return CrashScreen
