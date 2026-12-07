@@ -242,9 +242,7 @@ local function pack_to_lua(pack)
       if t.defeatTextKey then
         lines[#lines + 1] = string.format("      defeatTextKey = %s,", lua_quote(t.defeatTextKey))
       end
-      if pack.extras then
-        lines[#lines + 1] = string.format("      encounterMusic = %d,", t.encounterMusic or 0)
-      end
+      lines[#lines + 1] = string.format("      encounterMusic = %d,", t.encounterMusic or 0)
       lines[#lines + 1] = "      party = " .. party_to_lua(t.party) .. ","
       lines[#lines + 1] = "      dialogs = " .. dialogs_to_lua(t.dialogs) .. ","
       lines[#lines + 1] = "    },"

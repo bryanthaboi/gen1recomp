@@ -1744,7 +1744,7 @@ function LB.startUnionRoomBattle(onDone, opts)
   end
   local ctx, adapters = L.vmCtx()
   -- pokefirered/src/union_room.c:1812 HealPlayerParty / SavePlayerParty / LoadPlayerBag
-  L.callSpecialNamed(ctx, adapters, "HealPlayerParty")
+  L.healPlayerParty()
   L.callSpecialNamed(ctx, adapters, "SavePlayerParty")
   L.loadPlayerBag()
   LB._onSetup = onDone or function() end
