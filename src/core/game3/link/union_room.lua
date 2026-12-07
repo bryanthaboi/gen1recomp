@@ -918,7 +918,7 @@ function Union.warpForCableClubActivity(dest, linkService, opts)
   L.setVar(ctx, L.VAR_CABLE_CLUB_STATE, linkService)
   if linkService ~= L.USING.TRADE_CENTER and linkService ~= L.USING.RECORD_CORNER then
     -- pokefirered/src/union_room.c:1901
-    L.callSpecialNamed(ctx, adapters, "HealPlayerParty")
+    L.healPlayerParty()
     L.callSpecialNamed(ctx, adapters, "SavePlayerParty")
     L.loadPlayerBag()
   end

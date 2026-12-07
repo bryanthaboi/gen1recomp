@@ -268,6 +268,14 @@ local function copyTable(value, depth)
   return out
 end
 
+-- pokefirered/src/script_pokemon_util.c:17
+function Link.healPlayerParty()
+  local s = Link.session()
+  if not s then return false end
+  lazyReq("src.core.game3.party").healAll(s.party)
+  return true
+end
+
 -- pokefirered/src/load_save.c:208 LoadPlayerBag
 function Link.loadPlayerBag()
   local s = Link.session()

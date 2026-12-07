@@ -2046,11 +2046,20 @@ public class GameActivity extends SDLActivity {
             Log.d("GameActivity", "Could not open destination file: " + e.getMessage());
         }
 
+        if (source == null || destination == null) {
+            if (source != null) {
+                try {
+                    source.close();
+                } catch (IOException ignored) {
+                }
+            }
+            return false;
+        }
+
         // perform the copying
         int chunk_read;
         int bytes_written = 0;
-
-        assert (source != null && destination != null);
+        boolean copied = true;
 
         try {
             byte[] buf = new byte[1024 * 1024];
@@ -2060,6 +2069,7 @@ public class GameActivity extends SDLActivity {
                 bytes_written += chunk_read;
             }
         } catch (IOException e) {
+            copied = false;
             Log.d("GameActivity", "Copying failed:" + e.getMessage());
         }
 
@@ -2067,7 +2077,7 @@ public class GameActivity extends SDLActivity {
         try {
             source.close();
             destination.close();
-            success = true;
+            success = copied;
         } catch (IOException e) {
             Log.d("GameActivity", "Copying failed: " + e.getMessage());
         }

@@ -58,7 +58,9 @@ return function(data, label, fallback, ...)
   elseif #args == slots - named then
     fillNamed = false
   else
-    if fallback == nil then error("ROM text " .. tostring(label) .. " does not fit the call", 2) end
+    if fallback == nil then
+      error(("ROM text %s does not fit the call (%d args for %q)"):format(tostring(label), #args, text), 2)
+    end
     return Strings(fallback, ...)
   end
 
