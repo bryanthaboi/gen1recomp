@@ -13,6 +13,13 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.4.10",
+          "date": "2026-12-07",
+          "size": 44818970,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.10/gen1recomp++-0.4.10-ios.ipa",
+          "localizedDescription": "Download the right version for your device below.\n\n## Issues closed\n\n- #3180 LeafGreen ↔ FireRed: Union Room battle doesn’t start, and exiting traps players behind the Pokémon Center counter\n- #3183 Incorrect Trainer Appears music is being played on many trainer classes when they spot you\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
           "version": "0.4.9",
           "date": "2026-12-04",
           "size": 44819513,
