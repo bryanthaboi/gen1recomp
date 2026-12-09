@@ -610,7 +610,8 @@ local function haveRequestBridge()
     return false
   end
   local osName = love.system.getOS and love.system.getOS()
-  return osName == "Android" or osName == "iOS" or osName == "UWP"
+  return osName == "Android" or osName == "iOS" or osName == "NX"
+    or osName == "UWP"
 end
 
 -- Is any transport available at all?  Callers gate on this, never on curl.

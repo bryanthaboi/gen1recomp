@@ -737,11 +737,11 @@ jobs:
         if: needs.notes.result == 'success'
         run: cp dist/release-notes/release-notes.md PATCH_NOTES.md
 
-      - name: Restore pinned love-nx binaries
+      - name: Restore built love-nx runtime
         uses: actions/cache@v6
         with:
-          path: .bazinga/love-nx/11.5-nx1
-          key: love-nx-11.5-nx1-${{ hashFiles('scripts/switch/love-nx-11.5-nx1.sha256') }}
+          path: .bazinga/love-nx
+          key: love-nx-${{ hashFiles('ports/switch/love-nx/love-nx.pin', 'ports/switch/love-nx/*.patch', 'scripts/switch/fetch_love_nx.sh') }}
 
       - name: Build Switch
         run: |
@@ -749,8 +749,8 @@ jobs:
           # Hard-fail gate: Switch ships with every release (never soft-fail).
           # PR CI is path-gated (ubuntu selftest + canonical fused); release
           # always builds Switch regardless of which files changed.
-          # Needs native switch-tools (nacptool/elf2nro) and/or Docker on the
-          # Mac self-hosted runner; see docs/switch-build.md.
+          # Needs Docker on the Mac self-hosted runner, plus native
+          # switch-tools (nacptool/elf2nro) or Docker; see docs/switch-build.md.
           scripts/build_switch.sh --fetch --fused \
             --version "${{ needs.version.outputs.version }}"
 

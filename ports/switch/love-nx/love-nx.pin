@@ -1,0 +1,18 @@
+# love-nx for the Switch build: this source commit plus ./*.patch, built by
+# scripts/switch/fetch_love_nx.sh in DKP_IMAGE. Changing anything here, a
+# patch or fetch_love_nx.sh rebuilds it.
+
+RUNTIME_TAG=11.5-nx1-g1r1
+
+LOVE_NX_REPO=https://github.com/retronx-team/love-nx.git
+LOVE_NX_TAG=11.5-nx1
+LOVE_NX_COMMIT=289e646a3ea439568796580665215a58044bb498
+
+# linux/amd64 manifest of devkitpro/devkita64 (not the multi-arch index).
+# Refresh: docker buildx imagetools inspect devkitpro/devkita64:latest
+DKP_IMAGE=devkitpro/devkita64@sha256:82575ea78651b530b2e232bb3799cfd1fe331514e053d5f724bb4b28191fb79d
+DKP_PLATFORM=linux/amd64
+
+# What the build must produce; --fetch and --fused fail on a mismatch.
+LOVE_NRO_SHA256=4910656f520abeeabb93b89c972f92cd7bc485cae5382468a5f548d86e1084d6
+LOVE_ELF_SHA256=4ac248d684fdba52490376f1eaca6f15c10eef867684520cb27c4c44f84880e6

@@ -221,6 +221,16 @@ Presets that use LUT images need a desktop build from this release or newer;
 an older convert stored the PC's absolute LUT paths, so reconvert those before
 copying. Converted presets have not yet been confirmed on Switch hardware.
 
+## Save sync
+
+**SYNC** in the launcher works on Switch the same way as on desktop and
+Android: link with the same sync code and your saves follow you. The Switch
+build's engine carries its own HTTPS client for this, so the console only needs
+an internet connection (Wi-Fi). Confirmed on a Switch OLED. Secure
+connections are checked against the console's own built-in list of trusted
+certificate authorities, so a website whose authority Nintendo does not ship
+cannot be reached from the Switch (the sync server and GitHub can).
+
 ## Limitations
 
 - You need homebrew (custom firmware, hbmenu). This project does not set that
