@@ -140,14 +140,10 @@ eq(download.path, "sdmc:/switch/gen1recomp/pokemon-love2d/mod_update_demo_1.2.0.
   "the Switch destination path reaches love-nx unchanged")
 eq(download.userAgent, "gen1recomp-mod-updater", "the mod updater user agent is preserved")
 
--- Stock love-nx exports no httpRequest, so the sync modal's "cannot run on
--- this build" notice stays right for it.
 love.system.httpRequest = nil
 check(not HostShell.canHttpRequest(),
   "a Switch build without the request bridge cannot make signed requests")
 
--- The patched love-nx (ports/switch/love-nx) exports the same bridge Android
--- does, and save sync must use it.
 calls = {}
 reply = "STATUS 409\n" .. '{"winner":"other"}'
 love.system.httpRequest = function(url, method, headers, body, userAgent)

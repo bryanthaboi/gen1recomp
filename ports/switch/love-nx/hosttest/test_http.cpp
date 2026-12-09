@@ -1,13 +1,4 @@
-// Host test for the love-nx HTTPS request bridge (../0001-gen1recomp-https-bridge.patch).
-//
-// Compiles the patched Http.cpp for Linux against curl 7.69.1 (the version
-// devkitPro ships for Switch) and runs it against real HTTPS endpoints. It
-// covers the request logic (methods, headers, bodies, redirects, envelope,
-// limits). It does NOT cover the Switch's TLS: devkitPro's curl uses the
-// console's ssl service and its built-in CA list, which only real hardware
-// has, so this host build uses mbedtls with Debian's CA store.
-// Needs the network, so it is a manual check, not a CI suite.
-// Run: ports/switch/love-nx/hosttest/run.sh
+// Manual host test for the love-nx HTTPS bridge. Run: ports/switch/love-nx/hosttest/run.sh
 #include "Http.h"
 #include <cstdio>
 #include <cstring>

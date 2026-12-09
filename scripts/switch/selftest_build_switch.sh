@@ -165,8 +165,7 @@ if [ -d "$PIN_DIR" ]; then
   PIN_MOVED="$STAGING/pin-backup"
   mv "$PIN_DIR" "$PIN_MOVED"
 fi
-# Closed port / unreachable host — no real network asset required. The source
-# fetch is the first network step, so it is the one that fails.
+# Closed port / unreachable host — no real network asset required.
 GEN1_LOVE_NX_REPO_URL="http://127.0.0.1:1/love-nx.git" \
   "$ROOT/scripts/switch/fetch_love_nx.sh" >"$FETCH_FAIL_OUT" 2>"$FETCH_FAIL_ERR" || FETCH_FAIL_RC=$?
 if [ -n "$PIN_MOVED" ]; then

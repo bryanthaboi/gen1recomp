@@ -25,8 +25,6 @@ GIT_COMMIT="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
 GIT_SHORT="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo dev)"
 BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-# The committed checksums (verify_love_nx.sh has checked the binaries against
-# them before --fused packages anything).
 LOVE_NRO_SHA="$(love_nx_pin LOVE_NRO_SHA256)"
 LOVE_ELF_SHA="$(love_nx_pin LOVE_ELF_SHA256)"
 

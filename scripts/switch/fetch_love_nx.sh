@@ -3,31 +3,9 @@
 #
 # Usage: scripts/switch/fetch_love_nx.sh
 #
-# Reads ports/switch/love-nx/love-nx.pin, then:
-#   1. checks out LOVE_NX_COMMIT of love-nx (verified by commit id),
-#   2. applies ports/switch/love-nx/*.patch -- the native HTTPS bridge
-#      (love.system.httpRequest) that stock love-nx lacks, so save sync has a
-#      transport on Switch,
-#   3. builds with love-nx's own build.sh inside DKP_IMAGE from the pin (the
-#      devkitPro image love-nx's own CI builds in, pinned by digest), or with
-#      a native devkitPro install on Linux when asked (GEN1_LOVE_NX_BUILD),
-#   4. writes .bazinga/love-nx/$RUNTIME_TAG/{love.nro,love.elf,build.stamp}.
-#
-# The build must reproduce LOVE_NRO_SHA256 / LOVE_ELF_SHA256 from the pin
-# exactly; a build that differs is refused and nothing is installed.
-#
-# Idempotent: when build.stamp matches the current inputs (pin, patches, this
-# script) and the binaries match the pinned checksums, exits 0 without
-# rebuilding.
-#
 # Env:
-#   GEN1_LOVE_NX_BUILD=docker|native  build route (default docker; native is
-#                                     Linux-only and uses whatever devkitPro is
-#                                     installed, so it is for local work, not
-#                                     release builds)
+#   GEN1_LOVE_NX_BUILD=docker|native  default docker; native is Linux-only, local work
 #   GEN1_LOVE_NX_REPO_URL             override the love-nx git URL (selftests)
-#
-# Does NOT install devkitPro, dkp-pacman packages or Docker.
 
 set -euo pipefail
 
@@ -58,9 +36,6 @@ fail_download() {
   See docs/switch-build.md (mode --fetch)."
 }
 
-# ---------------------------------------------------------------------------
-# Already built from these exact inputs?
-# ---------------------------------------------------------------------------
 if "$ROOT/scripts/switch/verify_love_nx.sh" >/dev/null 2>&1; then
   say "love-nx $RUNTIME_TAG already built and verified ($INPUTS_SHA) — skipping build"
   exit 0
@@ -68,12 +43,7 @@ fi
 
 command -v git >/dev/null 2>&1 || fail "need git to fetch love-nx source"
 
-# ---------------------------------------------------------------------------
-# 1. Source at the pinned commit
-# ---------------------------------------------------------------------------
 say "fetching love-nx $LOVE_NX_TAG ($LOVE_NX_COMMIT)"
-# Fetched beside the old tree and swapped in only once it is verified, so a
-# failed fetch (offline, selftests) leaves a working source tree alone.
 FETCH_DIR="$SRC_DIR.fetching"
 rm -rf "$FETCH_DIR"
 mkdir -p "$FETCH_DIR"
@@ -98,9 +68,6 @@ fi
 rm -rf "$SRC_DIR"
 mv "$FETCH_DIR" "$SRC_DIR"
 
-# ---------------------------------------------------------------------------
-# 2. Patches
-# ---------------------------------------------------------------------------
 PATCHES=()
 while IFS= read -r p; do PATCHES+=("$p"); done \
   < <(find "$PATCH_DIR" -maxdepth 1 -name '*.patch' | LC_ALL=C sort)
@@ -111,9 +78,6 @@ for p in "${PATCHES[@]}"; do
     || fail "patch does not apply to love-nx $LOVE_NX_COMMIT: $p"
 done
 
-# ---------------------------------------------------------------------------
-# 3. Build
-# ---------------------------------------------------------------------------
 cpu_count() {
   getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4
 }
@@ -130,8 +94,6 @@ case "$ROUTE" in
   docker)
     command -v docker >/dev/null 2>&1 || fail_love_nx_toolchain
     say "building love-nx in Docker ($DKP_IMAGE, $DKP_PLATFORM, JOBS=$JOBS)"
-    # Run as the calling user so the build tree stays deletable without root
-    # (rootful Docker on Linux would otherwise leave root-owned files behind).
     docker run --rm --platform "$DKP_PLATFORM" \
       --user "$(id -u):$(id -g)" -e HOME=/tmp \
       -v "$SRC_DIR":/src -w /src \
@@ -148,8 +110,6 @@ for f in love.nro love.elf; do
   [ -s "$SRC_DIR/dist/$f" ] || fail "love-nx build produced no $f"
 done
 
-# The committed checksums decide what ships. A build that differs is not
-# installed, so the cache never holds an engine nobody pinned.
 GOT_NRO="$(sha256_file "$SRC_DIR/dist/love.nro")"
 GOT_ELF="$(sha256_file "$SRC_DIR/dist/love.elf")"
 WANT_NRO="$(love_nx_pin LOVE_NRO_SHA256)"
@@ -165,9 +125,6 @@ if [ "$GOT_NRO" != "$WANT_NRO" ] || [ "$GOT_ELF" != "$WANT_ELF" ]; then
   Otherwise the toolchain differs from the pinned image$( [ "$ROUTE" = native ] && printf ' (native builds are not pinned; use the default Docker route)')."
 fi
 
-# ---------------------------------------------------------------------------
-# 4. Install + stamp
-# ---------------------------------------------------------------------------
 rm -rf "$LOVE_NX_DIR"
 mkdir -p "$LOVE_NX_DIR"
 cp "$SRC_DIR/dist/love.nro" "$SRC_DIR/dist/love.elf" "$LOVE_NX_DIR/"

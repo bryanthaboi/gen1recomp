@@ -169,8 +169,6 @@ jobs:
     runs-on: ["self-hosted", "macOS"]
     steps:
       - uses: actions/checkout@v7
-      # Same cache as release.yml: love-nx builds from pinned source plus
-      # ports/switch/love-nx/*.patch; --fetch verifies the restored copy.
       - name: Restore built love-nx runtime
         uses: actions/cache@v6
         with:

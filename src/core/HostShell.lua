@@ -605,9 +605,6 @@ local function haveBridge()
     or osName == "UWP"
 end
 
--- Same allowlist rule as haveBridge. NX is listed because the Switch build's
--- love-nx is patched with a native curl bridge (ports/switch/love-nx); the
--- Switch cannot spawn curl, so that bridge is save sync's only transport.
 local function haveRequestBridge()
   if not (love and love.system and type(love.system.httpRequest) == "function") then
     return false

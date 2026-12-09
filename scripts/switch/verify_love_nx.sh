@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-# Verify the built love-nx runtime: love.nro + love.elf exist, were built from
-# the current inputs (pin, patches, build script), and match the checksums
-# committed in ports/switch/love-nx/love-nx.pin. The committed checksums are
-# the authority: build.stamp lives in the same (cached) folder as the binaries,
-# so it can only say which inputs a build came from, never vouch for its bytes.
+# Verify the built love-nx runtime against the checksums in love-nx.pin.
 
 set -euo pipefail
 

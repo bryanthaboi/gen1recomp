@@ -1,15 +1,6 @@
 #!/usr/bin/env bash
-# Run the love-nx HTTPS bridge host test (see test_http.cpp).
-#
-# Usage: ports/switch/love-nx/hosttest/run.sh
-#
-# Needs Docker and the network, and a patched love-nx source tree from
-# scripts/build_switch.sh --fetch (it reads Http.cpp from
-# .bazinga/src/love-nx-<tag>/). Builds curl 7.69.1 (the version in devkitPro's
-# Switch portlibs) on mbedtls 2.28.10 in debian:bookworm, trusting Debian's CA
-# store, then links the bridge against them and runs the checks. The Switch
-# build does TLS in the console's ssl service instead, which this cannot
-# exercise.
+# Builds the bridge for Linux against curl 7.69.1 and runs test_http.cpp.
+# Needs Docker, the network, and scripts/build_switch.sh --fetch first.
 
 set -euo pipefail
 

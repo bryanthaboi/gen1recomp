@@ -39,12 +39,8 @@ fail_need_fetch() {
   fail "${1:-missing pinned love-nx} — run: scripts/build_switch.sh --fetch"
 }
 
-# ---------------------------------------------------------------------------
-# love-nx runtime, built from pinned source (scripts/switch/fetch_love_nx.sh)
-# ---------------------------------------------------------------------------
 LOVE_NX_PIN_FILE="$ROOT/ports/switch/love-nx/love-nx.pin"
 
-# Value of KEY in ports/switch/love-nx/love-nx.pin.
 love_nx_pin() {
   local key="$1" line
   [ -f "$LOVE_NX_PIN_FILE" ] || fail "missing love-nx pin: $LOVE_NX_PIN_FILE"
@@ -53,13 +49,10 @@ love_nx_pin() {
   printf '%s' "${line#*=}"
 }
 
-# Where the built love.nro / love.elf / build.stamp live.
 love_nx_dir() {
   printf '%s' "$ROOT/.bazinga/love-nx/$(love_nx_pin RUNTIME_TAG)"
 }
 
-# One digest over everything that decides the runtime's bytes: the pin, every
-# patch, and the build script. A change to any of them means a rebuild.
 love_nx_inputs_sha() {
   local listing f
   listing="$(mktemp "${TMPDIR:-/tmp}/love-nx-inputs.XXXXXX")"
@@ -74,7 +67,6 @@ love_nx_inputs_sha() {
   rm -f "$listing"
 }
 
-# dkp packages a native love-nx build needs (the Docker image has them all).
 LOVE_NX_PKGS=(switch-cmake switch-sdl2 switch-physfs switch-openal-soft
   switch-freetype switch-harfbuzz switch-libmodplug switch-libtheora
   switch-libvorbis switch-libvorbisidec switch-libogg switch-mesa

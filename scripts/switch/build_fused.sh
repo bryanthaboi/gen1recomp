@@ -12,7 +12,6 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=common.sh
 . "$SCRIPT_DIR/common.sh"
 
-# love-nx built from pinned source with the HTTPS bridge (fetch_love_nx.sh).
 LOVE_NX_TAG="$(love_nx_pin RUNTIME_TAG)"
 LOVE_NX_DIR="$(love_nx_dir)"
 LOVE_ELF="$LOVE_NX_DIR/love.elf"
