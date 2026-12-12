@@ -259,10 +259,12 @@ end
 function Pipelines.cycle(id, dir)
   local max = Pipelines.maxLevel(id)
   if max < 1 then return 0 end
-  local span = max + 1
-  local target = (Pipelines.level(id) + (dir or 1)) % span
+  local def = Pipelines.get(id)
+  local low = def and floorLevel(def) or 0
+  local span = max - low + 1
+  local target = (Pipelines.level(id) - low + (dir or 1)) % span
   if target < 0 then target = target + span end
-  return Pipelines.setLevel(id, target)
+  return Pipelines.setLevel(id, target + low)
 end
 
 -- Turning a world pipeline on must switch tilt off in the save too, not

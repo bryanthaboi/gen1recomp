@@ -52,6 +52,7 @@ end
 -- the view rises above row 0; a fence at the bottom-left drops below/left).
 -- endFrame composites the padded canvas back with a matching offset.
 Renderer.UPRIGHT_MARGIN = 160
+Renderer.SCALES_WORLD_OVERRIDE = true
 
 -- Whether endFrame composites a world override MIRRORED.  A pipeline owns its
 -- own clip convention and the ones in the wild pre-flip Y for LOVE 11, which
@@ -1200,19 +1201,26 @@ function Renderer:endFrame(zones, worldZones, frameOpts)
   local fxWorldOx, fxWorldOy = nil, nil
 
   if self.worldOverride then
-    -- A render pipeline already produced the whole world -- terrain,
-    -- characters and its own FX overlay -- as one window-resolution image,
-    -- so it composites with a straight 1:1 blit and the world canvas is
-    -- skipped entirely (nothing drew into it).  The UI blit below still
-    -- runs, so dialogs, menus and the HUD sit on top as usual.
+    local override = self.worldOverride
+    local osx, osy = 1 / dpiX, 1 / dpiY
+    local ow, oh = override:getWidth(), override:getHeight()
+    local minF, magF = nil, nil
+    if (ow ~= pw or oh ~= ph) and ow > 0 and oh > 0 then
+      osx, osy = vuw / ow, vuh / oh
+      if override.getFilter and override.setFilter then
+        minF, magF = override:getFilter()
+        override:setFilter("linear", "linear")
+      end
+    end
     love.graphics.setColor(1, 1, 1, 1)
     love.graphics.setScissor(vux, vuy, vuw, vuh)
     if Renderer.mirrorsWorldOverride() then
-      love.graphics.draw(self.worldOverride, vux, vuy + vuh, 0, 1 / dpiX, -1 / dpiY)
+      love.graphics.draw(override, vux, vuy + vuh, 0, osx, -osy)
     else
-      love.graphics.draw(self.worldOverride, vux, vuy, 0, 1 / dpiX, 1 / dpiY)
+      love.graphics.draw(override, vux, vuy, 0, osx, osy)
     end
     love.graphics.setScissor()
+    if minF then override:setFilter(minF, magF) end
     -- the screen-space overlays the flat path draws over its composite
     local fade = self.worldFadeAlpha
     if fade and fade > 0 then

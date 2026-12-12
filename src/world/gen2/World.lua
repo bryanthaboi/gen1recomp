@@ -12895,7 +12895,18 @@ function World:draw()
   local fadeStepped = false
   if override then
     G.setColor(1, 1, 1, 1)
-    G.draw(override, 0, 0)
+    local ow, oh = override:getWidth(), override:getHeight()
+    if (ow ~= w or oh ~= h) and ow > 0 and oh > 0 then
+      local minF, magF = nil, nil
+      if override.getFilter and override.setFilter then
+        minF, magF = override:getFilter()
+        override:setFilter("linear", "linear")
+      end
+      G.draw(override, 0, 0, 0, w / ow, h / oh)
+      if minF then override:setFilter(minF, magF) end
+    else
+      G.draw(override, 0, 0)
+    end
   else
     G.push()
     G.scale(1 / d, 1 / d)

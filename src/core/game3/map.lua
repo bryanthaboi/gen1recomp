@@ -174,6 +174,7 @@ function Map.refreshWorld(game, reachW, reachH, rootId)
       local root = maps[rootId]
       local pair = root and (root.pair or (root.midLayout and root.midLayout.pair))
       if pair then seen[pair] = true end
+      for p in pairs(Map.livePins()) do seen[p] = true end
       NativeTileset._stream:retain(seen)
     end
   end
@@ -189,6 +190,18 @@ Map.WARM_MARGIN_SCREENS = 1
 Map.WARM_BUDGET_SEC = 0.030
 Map.WARM_MAX_DEFER = 3
 Map._warmDefer = 0
+Map.pinnedPairs = {}
+Map.PIN_SECONDS = 0.5
+
+function Map.livePins()
+  local pins = Map.pinnedPairs
+  if not next(pins) then return pins end
+  local now = love.timer.getTime()
+  for p, t in pairs(pins) do
+    if now - t > Map.PIN_SECONDS then pins[p] = nil end
+  end
+  return pins
+end
 
 function Map.warmNow(game, rootId)
   local FieldView = package.loaded["src.core.game3.field_view"]
@@ -272,6 +285,12 @@ function Map.stepWarm(game)
       elseif near then wantedPairs[pair] = true end
     end
     if not queue[1] then Map._warmQueue = nil end
+    for pair in pairs(Map.livePins()) do
+      if not Native._pairs[pair] then
+        wantedPairs[pair] = true
+        priorities[pair] = priorities[pair] or 10
+      end
+    end
     if Native._stream then Native._stream:retain(wantedPairs) end
     for pair in pairs(wantedPairs) do Native.prefetch(pair, priorities[pair] or 1) end
     local Ow = package.loaded["src.core.game3.ow_sprites"]

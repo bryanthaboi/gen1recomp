@@ -914,6 +914,9 @@ function FieldView.trimNative(NativeTileset, Map, pair, visiblePairs)
   local keep, busy = {}, {}
   keep[pair] = true
   for p in pairs(visiblePairs or {}) do keep[p] = true end
+  if Map.livePins then
+    for p in pairs(Map.livePins()) do keep[p] = true end
+  end
   local x0, y0, x1, y1
   if Map.warmRect then x0, y0, x1, y1 = Map.warmRect() end
   for _, entry in ipairs(Map.world or {}) do

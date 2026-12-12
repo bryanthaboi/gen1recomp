@@ -868,8 +868,11 @@ state it already has. On a claimed frame:
   it does not, and your pipeline draws them, for example with
   `FieldView.draw(ctx.game, ctx.vw, ctx.vh, { actorsOnly = true, billboard = true })`.
 - The returned canvas is the whole world: the engine's compositor blits it
-  and skips `worldCanvas` and `uprightCanvas`. A `render.compose` hook can
-  tell a claimed frame from `ctx.worldOverride`.
+  and skips `worldCanvas` and `uprightCanvas`. A canvas of `ctx.width` x
+  `ctx.height` is drawn 1:1; any other size is stretched over the view with
+  linear filtering, so a reduced-resolution scene can be returned as is. A
+  `render.compose` hook can tell a claimed frame from `ctx.worldOverride`,
+  which may be that smaller canvas.
 
 On Gen 3, `ctx` carries `claimed = true`, `level`, `actorMode`, `transition`, `game`,
 `vw`/`vh` (the field view in GBA pixels), `cam` (`x`, `y`: the field camera)

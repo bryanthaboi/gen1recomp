@@ -780,7 +780,6 @@ function Game3:update(dt)
   self._frameSpeed = speed
   FixedStep.maxAccum = FixedStep.catchupLimit(speed, dt)
   FixedStep:update(dt, speed)
-  lazyReq("src.render.Pipelines").update(dt)
   self._audioAccum = (self._audioAccum or 0) + dt
   local STEP = 1 / 60
   local guard = 0
