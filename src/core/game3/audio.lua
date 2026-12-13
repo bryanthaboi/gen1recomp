@@ -177,7 +177,7 @@ local function ensure_worker()
   end
   Audio._worker = thread
   push_install()
-  return true
+  return true, true
 end
 
 local function ensure_bgm_source()
@@ -210,7 +210,8 @@ function Audio.install(cache, opts)
     Audio._fanfareSrc = {}
     Audio._fanfareRoot = Audio._root
   end
-  if ensure_worker() then
+  local worker, installed = ensure_worker()
+  if worker and not installed then
     push_install()
   end
   log("installed root=" .. Audio._root)

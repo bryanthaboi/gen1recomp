@@ -774,6 +774,18 @@ function Game3:zoomStep(delta)
   end
 end
 
+local function updateTilt(dt)
+  lazyReq("src.render.Tilt").update(dt)
+end
+
+local function updatePipelines(dt)
+  lazyReq("src.render.Pipelines").update(dt)
+end
+
+local function updatePresence(dt)
+  lazyReq("src.core.DiscordPresence").update(dt)
+end
+
 function Game3:update(dt)
   lazyReq("src.core.DeferredWrite").tick()
   local speed = self:logicSpeed()
@@ -790,11 +802,11 @@ function Game3:update(dt)
     if not okA then s9log("audio", errA) end
   end
   if self._audioAccum > 0.25 then self._audioAccum = 0 end
-  local okT, errT = pcall(function() lazyReq("src.render.Tilt").update(dt) end)
+  local okT, errT = pcall(updateTilt, dt)
   if not okT then s9log("tilt", errT) end
-  local okP, errP = pcall(function() lazyReq("src.render.Pipelines").update(dt) end)
+  local okP, errP = pcall(updatePipelines, dt)
   if not okP then s9log("pipelines", errP) end
-  pcall(function() lazyReq("src.core.DiscordPresence").update(dt) end)
+  pcall(updatePresence, dt)
   local okW, errW = pcall(Warm.step)
   if not okW then s9log("warm", errW) end
   Game3.stepGC()

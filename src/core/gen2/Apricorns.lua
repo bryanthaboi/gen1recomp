@@ -440,11 +440,9 @@ function Apricorns.checkDailyResetTimer(save, now)
     return false
   end
   local timer = save.dailyReset
-  local stamp = { day = timer.day }
-  local since = BugContest.elapsedSince(stamp, now, "day")
-  timer.day = stamp.day
-  local remaining, expired = updateTimeRemaining(timer.remaining or 1,
-    since.days)
+  local days, day = BugContest.daysSince(timer.day, now)
+  timer.day = day
+  local remaining, expired = updateTimeRemaining(timer.remaining or 1, days)
   timer.remaining = remaining
   if not expired then return false end
   Apricorns.dailyReset(save)
