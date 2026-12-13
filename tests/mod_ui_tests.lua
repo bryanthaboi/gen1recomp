@@ -360,6 +360,8 @@ check(om.game.save.options.voidFill == "water"
 orow(om, "voidFill").step(om.game, 1)
 check(om.game.save.options.voidFill == "black", "VOID FILL steps to BLACK")
 orow(om, "voidFill").step(om.game, 1)
+check(om.game.save.options.voidFill == "fade", "VOID FILL steps to FADE")
+orow(om, "voidFill").step(om.game, 1)
 check(om.game.save.options.voidFill == "trees", "VOID FILL wraps to TREES")
 
 -- the SHADER FX row now pushes a real ShaderFXScreen list instead of

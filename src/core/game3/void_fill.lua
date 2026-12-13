@@ -6,6 +6,23 @@ end
 
 local VoidFill = {}
 
+function VoidFill.tick()
+  VoidFill.frame = (VoidFill.frame or 0) + 1
+end
+
+function VoidFill.elapsed(owner)
+  local frame = VoidFill.frame
+  if not frame then return 1 end
+  local previous = owner.voidFrame
+  owner.voidFrame = frame
+  return previous and frame - previous or 1
+end
+
+function VoidFill.fillKey(def)
+  if VoidFill.mode == "map" then return def end
+  return VoidFill.mode
+end
+
 VoidFill.MODES = { "map", "trees", "water", "black" }
 VoidFill.LABELS = { map = "MAP", trees = "TREES", water = "WATER", black = "BLACK" }
 
