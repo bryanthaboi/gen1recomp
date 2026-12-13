@@ -429,6 +429,19 @@ mod.content.maps:register("MY_ROUTE", {
 })
 ```
 
+**Gen 3 art.** Mirror paths from `<version>/data/generated/gba/` under
+`overrides/gba/` in your mod and restart. For example, FireRed uses
+`overrides/gba/map_tree/tilesets/gTileset_PalletTown/tiles.png` (128x40)
+and `overrides/gba/trainers/front/professor_oak.png` (64x64).
+Use the primary and secondary names in `map_tree/maps/<name>/header.json`.
+Keep tilesets 128 pixels wide at the original height, non-interlaced,
+8-bit indexed, with indices 0 to 15 in the original order. The ROM selects
+palettes per tile. Index 0 is transparent on top. Sprite PNGs use their own
+colors and alpha. Match the original vertical sheet exactly, including all
+64x64 trainer and Pokemon frames, 32x32 icon frames or variable-size
+`ow/` frames. See [Gen 3 PNG overrides](docs/modding.md#gen-3-png-overrides)
+for forms, animation and packed file formats.
+
 **Gen 3 maps.** FireRed, LeafGreen, Ruby, Sapphire and Emerald maps take
 metatile grids instead of a tileset:
 

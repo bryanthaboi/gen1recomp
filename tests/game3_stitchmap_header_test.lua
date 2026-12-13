@@ -35,7 +35,7 @@ local DEFS = Dataset.buildMaps()
 local function header_of(mapId)
   local slot = MapCatalog.slotKeyFor and MapCatalog.slotKeyFor(mapId)
   if not slot then return nil end
-  local f = io.open(root .. "/map_tree/maps/" .. slot .. "/header.json", "rb")
+  local f = io.open(root .. "/map_tree/maps/" .. require("src.import.gba.map_tree").folder(slot, "firered") .. "/header.json", "rb")
   if not f then return nil end
   local raw = f:read("*a")
   f:close()

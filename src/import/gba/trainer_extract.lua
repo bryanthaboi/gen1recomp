@@ -689,6 +689,7 @@ function TrainerExtract.run(rom, cache, opts)
   for gender = 0, TrainerExtract.backPicCount() - 1 do
     local rgba = bake_back_pic(rom, gender)
     if rgba then
+      require("src.import.gba.art").writePicture(cache, root .. "/back_" .. gender .. ".rgba", rgba)
       cache:write(root .. "/back_" .. gender .. ".rgba", rgba)
     end
   end
@@ -701,6 +702,7 @@ function TrainerExtract.run(rom, cache, opts)
   for picId = 0, picCount - 1 do
     local rgba = bake_front_pic(rom, picId)
     if rgba then
+      require("src.import.gba.art").writePicture(cache, root .. "/front/" .. picId .. ".rgba", rgba)
       cache:write(root .. "/front/" .. picId .. ".rgba", rgba)
       baked = baked + 1
     end

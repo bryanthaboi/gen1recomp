@@ -30,10 +30,10 @@ local EXPECT = {
 
 local json = require("src.link.Json")
 for _, e in ipairs(EXPECT) do
-  local f = io.open(root .. "/map_tree/maps/" .. e.map .. "/events.json", "rb")
-  check(f ~= nil, e.map .. " events.json present")
+  local f = io.open(root .. "/map_tree/maps/" .. require("src.import.gba.map_tree").folder(e.map, "firered") .. "/header.json", "rb")
+  check(f ~= nil, e.map .. " header.json present")
   if f then
-    local ev = json.decode(f:read("*a"))
+    local ev = json.decode(f:read("*a")).events
     f:close()
     local o = ev.objects[e.index]
     check(o and o.kind == OBJ_KIND_CLONE, e.map .. " object " .. (e.index - 1) .. " is a clone")

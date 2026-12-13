@@ -90,6 +90,12 @@ function Methods:song(name)
   return self.songs.byName[name]
 end
 
+function Methods:songFile(id)
+  local name = self:name("songs", id, "MUS_") or self:name("songs", id, "SE_")
+    or self:name("songs", id, "PH_") or ("unused_" .. id)
+  return "songs/" .. name:lower() .. ".bin"
+end
+
 function Methods:map(name)
   return self.map_groups.byName[name]
 end

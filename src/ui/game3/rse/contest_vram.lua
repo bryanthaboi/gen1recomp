@@ -9,6 +9,10 @@ end
 
 local function readCache(path)
   if Vram.reader then return Vram.reader(path) end
+  if path:find("/pokemon/", 1, true) and path:match("%.rgba$") then
+    local pic = require("src.core.game3.dataset").cache():read(path)
+    if pic then return pic end
+  end
   local okC, CacheFs = pcall(require, "src.import.CacheFs")
   local data = okC and CacheFs and CacheFs.read and CacheFs.read(path) or nil
   if not data then

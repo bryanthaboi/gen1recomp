@@ -64,7 +64,13 @@ local function loveCache()
       if versioned(rel) then
         local prefix = require("src.core.GameVersion").cachePrefix()
         local bytes = require("src.import.CacheFs").readAt(prefix .. rel)
-        if type(bytes) == "string" then return bytes end
+        if type(bytes) == "string" then
+          if rel:match("%.rgba$") and (rel:find("/pokemon/") or rel:find("/trainers/")) then
+            local data = require("src.core.game3.art_overrides").picture(rel, nil, nil, #bytes)
+            if data then return data:getString() end
+          end
+          return bytes
+        end
       end
       if outsideCache(rel) then return CacheBlob.readFs(rel) end
       local data = fileBytes(rel)
@@ -158,7 +164,6 @@ function Dataset.buildMaps(warps)
         or allowEscaping == nil or allowRunning == nil or bikingAllowed == nil
         or battleType == nil or music == nil
         or borderWidth == nil or borderHeight == nil then
-      -- Try loading from data/generated/gba/map_tree/maps/{slot}/header.json
       local cache = loveCache()
       local candidates = {}
       local slot = MapCatalog.slotKeyFor and MapCatalog.slotKeyFor(mapId)
@@ -178,9 +183,10 @@ function Dataset.buildMaps(warps)
         end
       end
 
-      for _, slot in ipairs(candidates) do
-        local raw = cache:read("data/generated/gba/map_tree/maps/" .. slot .. "/header.json")
-          or cache:read(Extract.CACHE_ROOT .. "/map_tree/maps/" .. slot .. "/header.json")
+      for _, candidate in ipairs(candidates) do
+        local folder = require("src.import.gba.map_tree").folder(candidate)
+        local raw = folder and (cache:read("data/generated/gba/map_tree/maps/" .. folder .. "/header.json")
+          or cache:read(Extract.CACHE_ROOT .. "/map_tree/maps/" .. folder .. "/header.json"))
         if raw and Json and Json.decode then
           local okH, h = pcall(Json.decode, raw)
           if okH and type(h) == "table" then

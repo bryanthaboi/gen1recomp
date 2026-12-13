@@ -25,6 +25,7 @@ local function put(cache, rel, bytes)
   if ok == false then
     error("pokemon_extract: could not write " .. rel .. ": " .. tostring(err))
   end
+  require("src.import.gba.art").writePicture(cache, rel, bytes)
   return true
 end
 
@@ -1197,7 +1198,7 @@ function PokemonExtract.run(rom, cache, opts)
     local okP, palBytes = pcall(Lz77.decompressString, rom, ghostPal)
     if okT and okP and tiles and palBytes then
       local rgba = decode_pic_sheet(tiles, palBytes)
-      if rgba then cache:write(root .. "/front/ghost.rgba", rgba) end
+      if rgba then put(cache, root .. "/front/ghost.rgba", rgba) end
     end
   end
 

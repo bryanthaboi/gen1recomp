@@ -36,6 +36,10 @@ local _rseBadgeQuads = nil
 local _rseBadgeQuadsImg = nil
 
 local function read_cache_file(path)
+  if path:find("/trainers/front/", 1, true) then
+    local pic = require("src.core.game3.dataset").cache():read(path)
+    if pic then return pic end
+  end
   local ok, CacheFs = pcall(require, "src.import.CacheFs")
   if ok and CacheFs then
     if CacheFs.readActive then

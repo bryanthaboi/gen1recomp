@@ -35,7 +35,15 @@ function MapTree.slotKey(group, num)
 end
 
 function MapTree.tilesetId(gbaPtr)
-  return string.format("ts_%08x", gbaPtr or 0)
+  local name = Family.active():tilesetSymbol(gbaPtr - 0x08000000)
+  return name and "gTileset_" .. name or string.format("ts_%08x", gbaPtr)
+end
+
+function MapTree.folder(slot, game)
+  local g, n = slot:match("^(%d+)_(%d+)$")
+  local family = game and Family.of(game) or Family.active()
+  local group = family:groups().groups[tonumber(g)]
+  return group and group.maps[tonumber(n) + 1] or nil
 end
 
 --- Full MapHeader (pret global.fieldmap.h).

@@ -1,8 +1,3 @@
--- Serialize MapTree census → CacheFS:
---   data/generated/gba/map_tree/census.json
---   data/generated/gba/map_tree/maps/{group}_{num}/header.json|events.json|grid.bin|border.bin
---   data/generated/gba/map_tree/tilesets/{ts_id}/meta.json|tiles.4bpp|palettes.bin|metatiles.bin|attributes.bin
-
 local MapTree = require("src.import.gba.map_tree")
 local Lz77 = require("src.import.gba.lz77")
 local Canon = require("src.import.canonical_json")
@@ -45,7 +40,7 @@ local function rom_blob(rom, ptr, nbytes)
 end
 
 local function write_json(cache, rel, obj)
-  cache:write(rel, Canon.encode(obj) .. "\n")
+  cache:write(rel, Canon.encode(obj, true) .. "\n")
 end
 
 local function simplify_events(ev)
@@ -163,7 +158,8 @@ local function pack_tileset(rom, cache, root, ts)
     palette_count = ts.palette_count,
     tiles_bytes = tilesBlob and #tilesBlob or 0,
   })
-  if tilesBlob then cache:write(dir .. "/tiles.4bpp", tilesBlob) end
+  local sheet = require("src.import.gba.art").tiles(assert(tilesBlob), assert(pals), ts.secondary)
+  assert(cache:write(dir .. "/tiles.png", sheet) ~= false, dir)
   if pals then cache:write(dir .. "/palettes.bin", pals) end
   if mts then cache:write(dir .. "/metatiles.bin", mts) end
   if attrs then cache:write(dir .. "/attributes.bin", attrs) end
@@ -171,10 +167,11 @@ local function pack_tileset(rom, cache, root, ts)
 end
 
 local function pack_map(rom, cache, root, entry)
-  local dir = root .. "/maps/" .. entry.slot
+  local dir = root .. "/maps/" .. entry.id
   local h = entry.header
   local L = entry.layout
   write_json(cache, dir .. "/header.json", {
+    events = simplify_events(entry.events),
     id = entry.id,
     pretName = entry.pretName,
     group = entry.group,
@@ -203,7 +200,6 @@ local function pack_map(rom, cache, root, entry)
     headerOff = h.headerOff,
     layoutOff = L.layoutOff,
   })
-  write_json(cache, dir .. "/events.json", simplify_events(entry.events))
   local grid = MapTree.readGridBytes(rom, L)
   if grid then cache:write(dir .. "/grid.bin", grid) end
   local border = MapTree.readBorderBytes(rom, L)
@@ -259,7 +255,7 @@ function MapTreeExtract.run(rom, cache, opts)
   end
 
   write_json(cache, root .. "/census.json", {
-    version = "map_tree_v1",
+    version = "map_tree_v2",
     g_map_groups = census.g_map_groups,
     map_count = census.map_count,
     tileset_count = census.tileset_count,

@@ -121,7 +121,7 @@ T.eq(restored.party[1].customData.nested.sentinel, 17, "actual native load prese
 local flash = assert(codec.exportPort(saveTable, { version = "emerald", metGame = 3,
   toNational = Pokemon.national, speciesFromNational = Pokemon.speciesFromNational,
   mapLayoutId = function(group, num)
-    local f = assert(io.open(root .. "/map_tree/maps/" .. group .. "_" .. num .. "/header.json", "rb"))
+    local f = assert(io.open(root .. "/map_tree/maps/" .. require("src.import.gba.map_tree").folder(group .. "_" .. num, "emerald") .. "/header.json", "rb"))
     local s = f:read("*a"); f:close(); return tonumber(s:match('"layoutId"%s*:%s*(%d+)'))
   end,
   healWarp = function()

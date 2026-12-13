@@ -239,15 +239,15 @@ local function load_map_tree_cache()
           local slot = m.slot
           local rawH = nil
           if okFs and CacheFs and CacheFs.read then
-            rawH = CacheFs.read("data/generated/gba/map_tree/maps/" .. slot .. "/header.json")
-              or CacheFs.read("map_tree/maps/" .. slot .. "/header.json")
+            rawH = CacheFs.read("data/generated/gba/map_tree/maps/" .. m.id .. "/header.json")
+              or CacheFs.read("map_tree/maps/" .. m.id .. "/header.json")
           end
           if not rawH and love and love.filesystem and love.filesystem.read then
-            rawH = love.filesystem.read("data/generated/gba/map_tree/maps/" .. slot .. "/header.json")
+            rawH = love.filesystem.read("data/generated/gba/map_tree/maps/" .. m.id .. "/header.json")
           end
           if not rawH then
-            local fH = io.open(treeRoot .. "/maps/" .. slot .. "/header.json", "r")
-              or io.open("data/generated/gba/map_tree/maps/" .. slot .. "/header.json", "r")
+            local fH = io.open(treeRoot .. "/maps/" .. m.id .. "/header.json", "r")
+              or io.open("data/generated/gba/map_tree/maps/" .. m.id .. "/header.json", "r")
             if fH then rawH = fH:read("*a"); fH:close() end
           end
           if rawH then

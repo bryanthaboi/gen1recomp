@@ -83,6 +83,9 @@ function OwSprites.ready()
 end
 
 local function uploadSprite(meta)
+  local path = owRoot() .. "/" .. meta.graphicsId .. ".rgba"
+  local art = require("src.core.game3.art_overrides")
+  meta.imageData = art.picture(path, meta.width, meta.height * meta.frameCount) or meta.imageData
   local image = love.graphics.newImage(meta.imageData)
   image:setFilter("nearest", "nearest")
   coroutine.yield("texture")

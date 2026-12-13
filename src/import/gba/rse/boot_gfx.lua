@@ -81,14 +81,14 @@ function K.rgb8(c)
   return math.floor(r5 * 255 / 31 + 0.5), math.floor(g5 * 255 / 31 + 0.5), math.floor(b5 * 255 / 31 + 0.5)
 end
 
-function K.encodeIndexed(w, h, idx, pal, transparent0)
+function K.encodeIndexed(w, h, idx, pal, transparent0, paletteSize)
   local count = 1
   for i = 1, w * h do
     local v = idx[i]
     if v + 1 > count then count = v + 1 end
   end
   local plte = {}
-  for i = 0, count - 1 do
+  for i = 0, (paletteSize or count) - 1 do
     local r, g, b = K.rgb8(pal[i] or 0)
     plte[#plte + 1] = string.char(r, g, b)
   end

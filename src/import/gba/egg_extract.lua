@@ -102,12 +102,15 @@ function EggExtract.run(rom, cache, opts)
   local picPal = Lz77.decompress(get, picPalOff)
   if not (tiles and picPal) then error("egg_extract: the SPECIES_EGG pic did not decompress") end
   local picBank = BgBake.loadPalBanks(picPal, 1)[0]
-  cache:write(cacheRoot .. "/pokemon/front/" .. EggExtract.SPECIES_EGG .. ".rgba",
-    BgBake.bakeSpriteRgba(tiles, picBank, 0, PIC_W, PIC_H, false, false))
+  local function writeEgg(kind, rgba)
+    local path = cacheRoot .. "/pokemon/" .. kind .. "/" .. EggExtract.SPECIES_EGG .. ".rgba"
+    require("src.import.gba.art").writePicture(cache, path, rgba)
+    cache:write(path, rgba)
+  end
+  writeEgg("front", BgBake.bakeSpriteRgba(tiles, picBank, 0, PIC_W, PIC_H, false, false))
 
   -- src/party_menu.c:2655 draws an egg's icon from MON_DATA_SPECIES_OR_EGG
-  cache:write(cacheRoot .. "/pokemon/icons/" .. EggExtract.SPECIES_EGG .. ".rgba",
-    PokemonExtract.iconRgba(rom, EggExtract.SPECIES_EGG))
+  writeEgg("icons", PokemonExtract.iconRgba(rom, EggExtract.SPECIES_EGG))
 
   cache:write(root .. "/manifest.lua", string.format([[
 return {

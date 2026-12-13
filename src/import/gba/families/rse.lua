@@ -137,15 +137,20 @@ function F:mapConstAt(group, num)
   return c and c[tonumber(num) or -1] or nil
 end
 
-function F:tilesetName(structOff)
+function F:tilesetSymbol(structOff)
   if not structOff then return nil end
   for _, n in ipairs(self:syms().namesAt(structOff)) do
     local short = n:match("^gTileset_(.+)$")
     if short then
-      return (short:gsub("(%l)(%u)", "%1_%2"):gsub("(%d)(%u)", "%1_%2"):lower())
+      return short
     end
   end
   return nil
+end
+
+function F:tilesetName(off)
+  local short = self:tilesetSymbol(off)
+  return short and (short:gsub("(%l)(%u)", "%1_%2"):gsub("(%d)(%u)", "%1_%2"):lower())
 end
 
 function F:uncompressedTileBytes(_, tilesOff, _, secondary)

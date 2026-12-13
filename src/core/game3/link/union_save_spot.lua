@@ -140,20 +140,19 @@ end
 -- pokefirered/include/global.fieldmap.h:8
 local COLLISION_SHIFT, COLLISION_MASK = 10, 3
 
-function Spot.cacheLookup(read, slotOf, mapOf)
+function Spot.cacheLookup(read, folderOf, mapOf)
   local Json = require("src.link.Json")
   local memo = {}
   return function(mapId)
     if memo[mapId] ~= nil then return memo[mapId] or nil end
     memo[mapId] = false
-    local slot = slotOf(mapId)
-    local header = slot and read("map_tree/maps/" .. slot .. "/header.json")
-    local events = slot and read("map_tree/maps/" .. slot .. "/events.json")
-    local grid = slot and read("map_tree/maps/" .. slot .. "/grid.bin")
-    if not (header and events and grid) then return nil end
+    local folder = folderOf(mapId)
+    local header = folder and read("map_tree/maps/" .. folder .. "/header.json")
+    local grid = folder and read("map_tree/maps/" .. folder .. "/grid.bin")
+    if not (header and grid) then return nil end
     local okH, h = pcall(Json.decode, header)
-    local okE, e = pcall(Json.decode, events)
-    if not (okH and okE and type(h) == "table" and type(e) == "table") then return nil end
+    if not (okH and type(h) == "table" and type(h.events) == "table") then return nil end
+    local e = h.events
     local w, hgt = tonumber(h.width) or 0, tonumber(h.height) or 0
     local warps = {}
     for i, wp in ipairs(e.warps or {}) do

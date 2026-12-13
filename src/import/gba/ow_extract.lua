@@ -627,6 +627,7 @@ function OwExtract.writeExtract(rom, cache, root, version, opts)
       local rgba, aw, ah = OwExtract.bakeRgba(spr)
       local meta = OwExtract.encodeMeta(spr)
       cache:write(owRoot .. "/" .. gid .. ".meta", meta)
+      require("src.import.gba.art").writePicture(cache, owRoot .. "/" .. gid .. ".rgba", rgba, aw)
       cache:write(owRoot .. "/" .. gid .. ".rgba", rgba)
       manifest.sprites[gid] = {
         width = spr.width,
