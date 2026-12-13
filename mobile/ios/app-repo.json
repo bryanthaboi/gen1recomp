@@ -13,6 +13,13 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.4.11",
+          "date": "2026-12-13",
+          "size": 44825231,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.11/gen1recomp++-0.4.11-ios.ipa",
+          "localizedDescription": "Performance enhancements all gens\n\n## Issues closed\n\n- #3192 [Gen3, Modding] Local Generated Cache Issues\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
           "version": "0.4.10",
           "date": "2026-12-07",
           "size": 44818970,
