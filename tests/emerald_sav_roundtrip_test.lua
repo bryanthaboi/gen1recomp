@@ -8,11 +8,11 @@ local GameVersion = require("src.core.GameVersion")
 GameVersion.set("emerald")
 require("src.import.gba.versions").select("emerald")
 
-require("tests.game3_cache").mount("emerald")
+require("tests.game3_cache").mountOrSkip("emerald_sav_roundtrip_test", "emerald")
 local Dataset = require("src.core.game3.dataset")
 local cache = Dataset.cache()
 if not cache:read("data/generated/gba/native/manifest.lua") or not cache:read("data/generated/gba/pokemon/national.lua") then
-  print("emerald_sav_roundtrip_test: skipped (no Emerald cache for identity "
+  print("[skip] emerald_sav_roundtrip_test: skipped (no Emerald cache for identity "
     .. tostring(os.getenv("POKEPORT_IDENTITY") or "pokemon-love2d") .. ")")
   os.exit(0)
 end
@@ -77,7 +77,8 @@ local function mapExists(mapId)
   for g = 0, 40 do
     for n = 0, 120 do
       if E.mapFor(g, n) == mapId then
-        return cache:read(("data/generated/gba/map_tree/maps/%d_%d/header.json"):format(g, n)) ~= nil
+        local folder = require("src.import.gba.map_tree").folder(g .. "_" .. n, "emerald")
+        return folder and cache:read("data/generated/gba/map_tree/maps/" .. folder .. "/header.json") ~= nil
       end
     end
   end

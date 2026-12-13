@@ -2,12 +2,13 @@ local Json = require("src.link.Json")
 
 local Canon = {}
 
-local function encode(v, out)
+local function encode(v, out, indent)
   local t = type(v)
   if t ~= "table" then
     out[#out + 1] = Json.encode(v)
     return
   end
+  local inner = indent and indent .. "  "
   local n = #v
   local isArray = n > 0
   if not isArray then isArray = next(v) == nil end
@@ -15,8 +16,10 @@ local function encode(v, out)
     out[#out + 1] = "["
     for i = 1, n do
       if i > 1 then out[#out + 1] = "," end
-      encode(v[i], out)
+      if inner then out[#out + 1] = "\n" .. inner end
+      encode(v[i], out, inner)
     end
+    if indent and n > 0 then out[#out + 1] = "\n" .. indent end
     out[#out + 1] = "]"
     return
   end
@@ -26,16 +29,18 @@ local function encode(v, out)
   out[#out + 1] = "{"
   for i = 1, #keys do
     if i > 1 then out[#out + 1] = "," end
+    if inner then out[#out + 1] = "\n" .. inner end
     out[#out + 1] = Json.encode(tostring(keys[i]))
     out[#out + 1] = ":"
-    encode(v[keys[i]], out)
+    encode(v[keys[i]], out, inner)
   end
+  if indent then out[#out + 1] = "\n" .. indent end
   out[#out + 1] = "}"
 end
 
-function Canon.encode(v)
+function Canon.encode(v, pretty)
   local out = {}
-  encode(v, out)
+  encode(v, out, pretty and "" or nil)
   return table.concat(out)
 end
 

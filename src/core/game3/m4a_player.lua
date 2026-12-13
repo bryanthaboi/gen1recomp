@@ -73,7 +73,9 @@ function Player.loadSongBin(pack, cache, id)
   id = tonumber(id)
   if not id or not pack then return nil end
   if pack.songCache[id] then return pack.songCache[id] end
-  local blob = cache_read(cache, string.format("%s/songs/%d.bin", pack.root, id))
+  local info = Player.songInfo(pack, id)
+  if not (info and info.file) then return nil end
+  local blob = cache_read(cache, pack.root .. "/" .. info.file)
   if type(blob) ~= "string" then return nil end
   local parsed = Seq.parseSongBin(blob)
   pack.songCache[id] = parsed

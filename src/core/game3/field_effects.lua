@@ -1698,7 +1698,7 @@ function FieldEffects.step()
   end
 
   -- Update active transient animations
-  local active = {}
+  local active = next(FieldEffects._anims) == nil and FieldEffects._anims or {}
   for _, anim in ipairs(FieldEffects._anims) do
     anim.timer = anim.timer + 1
     local finished = false

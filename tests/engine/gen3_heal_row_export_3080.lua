@@ -58,7 +58,7 @@ local realOpen = io.open
 io.open = function(path, mode)
   if type(path) == "string" and path:sub(1, #FAKE) == FAKE then
     local body = files[path:sub(#FAKE + 1)]
-    if not body and path:match("map_tree/maps/%d+_%d+/header%.json$") then body = '{"layoutId": 1}' end
+    if not body and path:match("map_tree/maps/[%w_]+/header%.json$") then body = '{"layoutId": 1}' end
     if not body then return nil, "missing" end
     return { read = function() return body end, close = function() end, lines = function() return body:gmatch("[^\n]+") end }
   end

@@ -53,7 +53,8 @@ end
 
 function Title.songFrames(id)
   local Seq = require("src.core.game3.m4a_seq")
-  local blob = love.filesystem.read(string.format("data/generated/gba/audio/songs/%d.bin", id))
+  local file = require("src.core.game3.constants").of("emerald"):songFile(id)
+  local blob = love.filesystem.read("data/generated/gba/audio/" .. file)
   assert(blob, "title_rse: song " .. tostring(id) .. " missing from cache")
   local p = Seq.newPlayer(Seq.parseSongBin(blob))
   local n = 0

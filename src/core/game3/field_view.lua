@@ -914,6 +914,9 @@ function FieldView.trimNative(NativeTileset, Map, pair, visiblePairs)
   local keep, busy = {}, {}
   keep[pair] = true
   for p in pairs(visiblePairs or {}) do keep[p] = true end
+  if Map.livePins then
+    for p in pairs(Map.livePins()) do keep[p] = true end
+  end
   local x0, y0, x1, y1
   if Map.warmRect then x0, y0, x1, y1 = Map.warmRect() end
   for _, entry in ipairs(Map.world or {}) do
@@ -1096,14 +1099,23 @@ local function drawVoidFrom(batches, camX, camY)
   love.graphics.setColor(1, 1, 1, 1)
 end
 
-local function drawLayer(batches, pair, ox, oy, fromBatches, camX, camY)
+local function fullyVacant(batch, free, key)
+  local slots = free and free[key]
+  return slots and #slots > 0 and batch.getCount and #slots == batch:getCount()
+end
+
+local function drawLayer(batches, free, pair, ox, oy, fromBatches, camX, camY)
   for k, b in pairs(batches) do
-    if isVoidKey(k) then love.graphics.draw(b, ox, oy) end
+    if isVoidKey(k) and not fullyVacant(b, free, k) then love.graphics.draw(b, ox, oy) end
   end
   if fromBatches then drawVoidFrom(fromBatches, camX, camY) end
-  if batches[pair] then love.graphics.draw(batches[pair], ox, oy) end
+  if batches[pair] and not fullyVacant(batches[pair], free, pair) then
+    love.graphics.draw(batches[pair], ox, oy)
+  end
   for k, b in pairs(batches) do
-    if k ~= pair and not isVoidKey(k) then love.graphics.draw(b, ox, oy) end
+    if k ~= pair and not isVoidKey(k) and not fullyVacant(b, free, k) then
+      love.graphics.draw(b, ox, oy)
+    end
   end
 end
 
@@ -1167,6 +1179,7 @@ local function drawNativeTiles(mapDef, camX, camY, canvasW, canvasH, prepareOnly
     or FieldView._nativeViewCols ~= cols
     or FieldView._nativeViewRows ~= rows
     or type(FieldView._nativeVisibleCells) ~= "table"
+    or type(FieldView._nativeVisiblePairs) ~= "table"
     or type(FieldView._nativeFreeUnder) ~= "table"
     or type(FieldView._nativeFreeOver) ~= "table"
     or (FieldView._nativeSpriteSlots or 0) > capacity * 4
@@ -1325,16 +1338,21 @@ local function drawNativeTiles(mapDef, camX, camY, canvasW, canvasH, prepareOnly
     return true
   end
 
-  FieldView._nativeSwap = false
-  FieldView._nativeResetting = reset
-  if not fill() then
-    -- An atlas was reloaded while its cells were live: rebuild everything
-    -- this frame rather than swap the batch under their sprite indices.
+  if reset or moved or dirtyCells or FieldView._nativeSwap or FieldView._nativeFilledCells ~= visibleCells then
+    FieldView._nativeFilledCells = nil
     FieldView._nativeSwap = false
-    reset = true
-    resetNative()
-    FieldView._nativeResetting = true
-    fill()
+    FieldView._nativeResetting = reset
+    local complete = fill()
+    if not complete then
+      -- An atlas was reloaded while its cells were live: rebuild everything
+      -- this frame rather than swap the batch under their sprite indices.
+      FieldView._nativeSwap = false
+      reset = true
+      resetNative()
+      FieldView._nativeResetting = true
+      complete = fill()
+    end
+    if complete then FieldView._nativeFilledCells = visibleCells end
   end
   FieldView._nativeResetting = false
   FieldView._nativeSwap = false
@@ -1371,7 +1389,7 @@ local function drawNativeTiles(mapDef, camX, camY, canvasW, canvasH, prepareOnly
   FieldView._nativeCamX, FieldView._nativeCamY = camX, camY
   local from = FieldView._voidFrom
   if not prepareOnly then
-    drawLayer(FieldView._nativeBatches, pair, ox, oy, from and from.under, camX, camY)
+    drawLayer(FieldView._nativeBatches, FieldView._nativeFreeUnder, pair, ox, oy, from and from.under, camX, camY)
   end
   if from and not afterPrepare then
     from.t = from.t + 1
@@ -1398,7 +1416,7 @@ local function drawNativeOverTiles()
   local oy = FieldView._nativeOverOy or 0
   love.graphics.setColor(1, 1, 1, 1)
   local from = FieldView._voidFrom
-  drawLayer(batches, pair, ox, oy, from and from.over,
+  drawLayer(batches, FieldView._nativeFreeOver, pair, ox, oy, from and from.over,
     FieldView._nativeCamX or 0, FieldView._nativeCamY or 0)
 end
 
@@ -2011,6 +2029,7 @@ function FieldView.invalidate()
   FieldView._nativeBatches = nil
   FieldView._nativeOverBatches = nil
   FieldView._nativeVisibleCells = nil
+  FieldView._nativeFilledCells = nil
   FieldView._nativeVisiblePairs = nil
   FieldView._nativeFreeUnder, FieldView._nativeFreeOver = nil, nil
   FieldView._nativeSpriteSlots = 0

@@ -763,6 +763,11 @@ CacheContract.VERSION_REQUIRED_FILES_OVERRIDE = {
 }
 do
   local frlg = CacheContract.VERSION_REQUIRED_FILES_OVERRIDE.firered
+  frlg[#frlg + 1] = "data/generated/gba/map_tree/tilesets/gTileset_General/tiles.png"
+  frlg[#frlg + 1] = "data/generated/gba/map_tree/maps/PalletTown/header.json"
+  frlg[#frlg + 1] = "data/generated/gba/pokemon/front/bulbasaur.png"
+  frlg[#frlg + 1] = "data/generated/gba/trainers/front/professor_oak.png"
+  frlg[#frlg + 1] = "data/generated/gba/ow/red_normal.png"
   for _, path in ipairs(require("src.import.gba.battle_anim_extract").FRLG_REQUIRED) do
     frlg[#frlg + 1] = "data/generated/gba/" .. path
   end
@@ -850,6 +855,11 @@ function CacheContract.planFilesFor(version)
     end
   end
   for _, path in ipairs(CacheContract.PLAN_CORE_FILES) do add(path) end
+  add("data/generated/gba/map_tree/tilesets/gTileset_General/tiles.png")
+  add("data/generated/gba/map_tree/maps/LittlerootTown/header.json")
+  add("data/generated/gba/pokemon/front/bulbasaur.png")
+  add("data/generated/gba/trainers/front/youngster.png")
+  add("data/generated/gba/ow/brendan_normal.png")
   for _, path in ipairs(Plans.required(Plans.of(version), CachePaths.CACHE_ROOT)) do add(path) end
   if version == "emerald" then
     local cfg = require("src.import.gba.games.emerald").BATTLE_UI

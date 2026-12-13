@@ -222,13 +222,14 @@ function MapCatalog.tilesetNameForPtr(rom, tilesetPtr)
 end
 
 function MapCatalog.pairForLayout(rom, layout)
-  local priName = MapCatalog.tilesetNameForPtr(rom, layout.primaryTilesetPtr)
+  local priName, primary = MapCatalog.tilesetNameForPtr(rom, layout.primaryTilesetPtr)
   local secName, secondary = MapCatalog.tilesetNameForPtr(rom, layout.secondaryTilesetPtr)
   if not priName or not secName then return nil end
   MapCatalog.ensureRegistry()
   -- Prefer an existing named pair.
   for pairName, pair in pairs(Versions.TILESET_PAIRS or {}) do
     if pair.primary == priName and pair.secondary == secName then
+      pair.primarySymbol, pair.secondarySymbol = primary.id, secondary.id
       pair.secondaryCallback = secondary.callbackPtr
       return pairName
     end
@@ -236,7 +237,7 @@ function MapCatalog.pairForLayout(rom, layout)
   local pairName = priName .. "__" .. secName
   if not Versions.TILESET_PAIRS[pairName] then
     Versions.TILESET_PAIRS[pairName] = { primary = priName, secondary = secName,
-      secondaryCallback = secondary.callbackPtr }
+      primarySymbol = primary.id, secondarySymbol = secondary.id, secondaryCallback = secondary.callbackPtr }
   end
   if not Versions.PAIR_TILESET[pairName] then
     local F = Family.active()

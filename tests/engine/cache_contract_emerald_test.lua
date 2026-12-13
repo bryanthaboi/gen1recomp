@@ -20,12 +20,12 @@ eq(CacheContract.markerFor("emerald", SHA), "rom-cache-v5-emerald:" .. SHA, "eme
 check(CacheContract.markerMatches("emerald", "rom-cache-v5-emerald:" .. SHA), "emerald marker matches")
 check(not CacheContract.markerMatches("emerald", "rom-cache-v17-firered:" .. SHA), "a FireRed marker does not")
 
-eq(#CacheContract.requiredFiles("firered"), 488, "FireRed required list size")
-eq(digest(CacheContract.requiredFiles("firered")), 504684392, "FireRed required list")
-eq(#CacheContract.requiredFiles("leafgreen"), 489, "LeafGreen required list size")
-eq(digest(CacheContract.requiredFiles("leafgreen")), 14780462, "LeafGreen required list")
-eq(digest(CacheContract.requiredFiles("firered", true)), 2752157911, "FireRed semantic list")
-eq(digest(CacheContract.requiredFiles("leafgreen", true)), 3841560723, "LeafGreen semantic list")
+eq(#CacheContract.requiredFiles("firered"), 493, "FireRed required list size")
+eq(digest(CacheContract.requiredFiles("firered")), 10507944, "FireRed required list")
+eq(#CacheContract.requiredFiles("leafgreen"), 494, "LeafGreen required list size")
+eq(digest(CacheContract.requiredFiles("leafgreen")), 2501817036, "LeafGreen required list")
+eq(digest(CacheContract.requiredFiles("firered", true)), 3681672907, "FireRed semantic list")
+eq(digest(CacheContract.requiredFiles("leafgreen", true)), 1271396012, "LeafGreen semantic list")
 
 local em, isOverride = CacheContract.requiredFilesFor("emerald")
 check(isOverride == true, "emerald is a composed list, not the gen 1 list")

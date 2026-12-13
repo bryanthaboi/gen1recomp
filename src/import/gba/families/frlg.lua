@@ -85,8 +85,14 @@ function F.mapConstAt()
   return nil
 end
 
-function F.tilesetName()
-  return nil
+function F:tilesetSymbol(off)
+  local base = self.game == "leafgreen" and 0x2D4A74 or 0x2D4A94
+  return require("src.import.gba.frlg_tileset_symbols")[off - base]
+end
+
+function F:tilesetName(off)
+  local name = self:tilesetSymbol(off)
+  return name and (name:gsub("(%l)(%u)", "%1_%2"):lower())
 end
 
 function F:uncompressedTileBytes(_, tilesOff, palsOff)

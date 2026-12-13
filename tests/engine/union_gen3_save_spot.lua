@@ -84,28 +84,10 @@ do
   check(Rules.saveLocation(session, game) == nil, "a vanilla 2F save is untouched")
 end
 
-local function root(version)
-  local home = os.getenv("HOME")
-  if not home or home == "" then return nil end
-  local ids = {}
-  local env = os.getenv("POKEPORT_IDENTITY")
-  if env and env ~= "" then ids[#ids + 1] = env end
-  ids[#ids + 1] = "g1r-" .. version
-  for _, base in ipairs({ home .. "/Library/Application Support/LOVE", home .. "/.local/share/love" }) do
-    for _, id in ipairs(ids) do
-      local r = base .. "/" .. id .. "/" .. version .. "/data/generated/gba"
-      local f = io.open(r .. "/map_tree/census.json", "rb")
-      if f then
-        f:close()
-        return r
-      end
-    end
-  end
-  return nil
-end
+local Cache = require("tests.game3_cache")
 
 for _, v in ipairs({ "firered", "emerald", "ruby" }) do
-  local r = root(v)
+  local r = Cache.root(v, "map_tree/census.json")
   if not r then
     print("[skip] union_gen3_save_spot " .. v .. ": no cache")
   else
@@ -116,7 +98,8 @@ for _, v in ipairs({ "firered", "emerald", "ruby" }) do
     for line in out:gmatch("[^\n]+") do
       if line:find("FAIL", 1, true) then print(line) end
     end
-    check(ok == true or ok == 0, v .. ": cart export of an added-map save round-trips to the nurse front")
+    check((ok == true or ok == 0) and out:find("checks passed  (union_gen3_save_spot " .. v .. ")", 1, true),
+      v .. ": cart export of an added-map save round-trips to the nurse front")
   end
 end
 

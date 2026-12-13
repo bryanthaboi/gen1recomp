@@ -573,7 +573,8 @@ local function gen3ExportOpts(gameVersion, cartImage)
       return tonumber(id) or (okI and ItemsData.toNumericId(id)) or nil
     end,
     mapLayoutId = function(group, num)
-      local raw = gen3CacheBytes(gameVersion, ("map_tree/maps/%d_%d/header.json"):format(group, num))
+      local folder = require("src.import.gba.map_tree").folder(group .. "_" .. num, gameVersion)
+      local raw = folder and gen3CacheBytes(gameVersion, "map_tree/maps/" .. folder .. "/header.json")
       return raw and tonumber(raw:match('"layoutId"%s*:%s*(%d+)')) or nil
     end,
   }
@@ -676,7 +677,7 @@ local function gen3Sealed(saveTable, gameVersion)
   local lookup = Spot.cacheLookup(function(rel) return gen3CacheBytes(gameVersion, rel) end,
     function(mapId)
       local w = codec.cartWarp({ map = mapId })
-      return w and (w.group .. "_" .. w.num) or nil
+      return w and require("src.import.gba.map_tree").folder(w.group .. "_" .. w.num, gameVersion) or nil
     end, codec.mapFor)
   if not Spot.isAdded(gameVersion, lookup, saveTable.map, saveTable.x, saveTable.y) then return saveTable end
   local o = Spot.resolve(gameVersion, lookup, saveTable)

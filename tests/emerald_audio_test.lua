@@ -33,7 +33,7 @@ eq(idx.songTable, S.off("gSongTable"), "song table at gSongTable")
 local missing, bins = 0, 0
 for id = 0, 609 do
   if idx.songs[id].missing then missing = missing + 1 end
-  if files[("g/audio/songs/%d.bin"):format(id)] then bins = bins + 1 end
+  if files["g/audio/" .. idx.songs[id].file] then bins = bins + 1 end
 end
 eq(missing, 0, "every song header resolves")
 eq(bins, 610, "one bin per song")

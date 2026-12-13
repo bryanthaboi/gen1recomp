@@ -471,7 +471,7 @@ end
 
 --- Packed song bin: header + (offset,length,entry) per track. Bit 7 of blocks
 -- marks the extended table; branch offsets and entries are relative to each body.
-local function dump_song_tracks(data, headerOff, songId, cache, root)
+local function dump_song_tracks(data, headerOff, file, cache, root)
   local tracks = ru8(data, headerOff) or 0
   if tracks == 0 or tracks > 16 then tracks = 0 end
   local blocks = ru8(data, headerOff + 1) or 0
@@ -520,7 +520,7 @@ local function dump_song_tracks(data, headerOff, songId, cache, root)
     )
   end
   local blob = table.concat(hdr) .. table.concat(bodyParts)
-  write(cache, string.format("%s/songs/%d.bin", root, songId), blob)
+  write(cache, root .. "/" .. file, blob)
   return #blob, tracks, hasGoto
 end
 
@@ -698,7 +698,8 @@ function ExtractAudio.run(rom, cache, opts)
         info.priority = ru8(data, headerOff + 2)
         info.reverb = ru8(data, headerOff + 3)
         info.loop = (info.kind == "bgm")
-        local nbytes, _, hasGoto = dump_song_tracks(data, headerOff, id, cache, root)
+        info.file = C:songFile(id)
+        local nbytes, _, hasGoto = dump_song_tracks(data, headerOff, info.file, cache, root)
         info.hasGoto = hasGoto
         info.songBytes = nbytes
         local sid = song_primary_sample(data, headerOff, sampleMap, sampleParts, sampleCursor)

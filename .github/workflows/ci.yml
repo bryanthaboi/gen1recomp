@@ -248,6 +248,9 @@ jobs:
         with:
           name: gen1recomp-xbox-uwp-payload
           path: .bazinga/work
+      - name: Install unzip
+        shell: pwsh
+        run: choco install unzip --no-progress -y
       - name: Build Xbox UWP package
         shell: bash
         run: |

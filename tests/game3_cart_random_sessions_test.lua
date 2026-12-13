@@ -10,7 +10,7 @@ local GAME
 if os.getenv("POKEPORT_RANDOM_GAME") == "emerald" then
   GameVersion.set("emerald")
   require("src.import.gba.versions").select("emerald")
-  require("tests.game3_cache").mount("emerald")
+  require("tests.game3_cache").mountOrSkip(LABEL, "emerald")
   local Dataset = require("src.core.game3.dataset")
   local cache = Dataset.cache()
   if not cache:read("data/generated/gba/native/manifest.lua") or not cache:read("data/generated/gba/pokemon/national.lua") then
@@ -134,7 +134,8 @@ end
 local MAPS = {}
 for g = 0, 60 do
   for n = 0, 200 do
-    local raw = cache:read(("data/generated/gba/map_tree/maps/%d_%d/header.json"):format(g, n))
+    local folder = require("src.import.gba.map_tree").folder(g .. "_" .. n, GAME)
+    local raw = folder and cache:read("data/generated/gba/map_tree/maps/" .. folder .. "/header.json")
     if raw then
       local id = raw:match('"id"%s*:%s*"([^"]+)"')
       local width, height = tonumber(raw:match('"width"%s*:%s*(%d+)')), tonumber(raw:match('"height"%s*:%s*(%d+)'))

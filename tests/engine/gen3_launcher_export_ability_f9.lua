@@ -16,7 +16,7 @@ io.open = function(path, mode)
     local body
     if serveAbilities and path:match("pokemon/abilities%.lua$") then body = ABILITIES end
     if path:match("pokemon/national%.lua$") then body = NATIONAL end
-    if path:match("map_tree/maps/%d+_%d+/header%.json$") then body = '{"layoutId": 1}' end
+    if path:match("map_tree/maps/[%w_]+/header%.json$") then body = '{"layoutId": 1}' end
     if not body then return nil, "missing" end
     return { read = function() return body end, close = function() end, lines = function() return body:gmatch("[^\n]+") end }
   end

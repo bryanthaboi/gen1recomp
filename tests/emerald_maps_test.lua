@@ -171,10 +171,10 @@ local out = MapTreeExtract.run(rom, cache, { cacheRoot = "gba", strict = true })
 eq(out, true, "strict map tree extract runs")
 check(files["gba/map_tree/census.json"] ~= nil, "census.json written")
 check(MapTreeExtract.ready(cache, "gba"), "ready after run")
-local lr = files["gba/map_tree/maps/0_9/header.json"]
+local lr = files["gba/map_tree/maps/LittlerootTown/header.json"]
 check(lr and lr:find('"allowCycling":1', 1, true) ~= nil, "Littleroot header has allowCycling")
 check(lr and not lr:find('"floorNum"', 1, true), "RSE header has no floorNum")
-local r124 = files["gba/map_tree/maps/0_39/header.json"]
+local r124 = files["gba/map_tree/maps/Route124/header.json"]
 check(r124 and r124:find('"dive"', 1, true) ~= nil, "Route 124 header lists its dive connection")
 
 GameVersion.set(before)

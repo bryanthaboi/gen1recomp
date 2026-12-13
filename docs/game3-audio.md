@@ -11,7 +11,7 @@ data/generated/gba/audio/
   meta.json index.lua songtable.bin
   samples.bin samples.lua
   cries.lua crytable.bin
-  songs/<id>.bin
+  songs/<mus_name|se_name|ph_name|unused_id>.bin
 ```
 
 DirectSound PCM is stored as raw **s8**. WaveData.type `1` is **GameFreak DPCM** — the extractor decompresses it to linear s8 (agbplay-compatible). Playing compressed bytes as PCM sounds shrieky/garbled.

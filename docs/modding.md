@@ -293,6 +293,44 @@ quoted `assets/generated/...` literal passed straight to a view's
 `mod.assets:path("assets/generated/...")`, still fails MK301. The API never changes
 `mod.game`, the active `Data` table, `GameVersion`, or cache mount state.
 
+## Gen 3 PNG overrides
+
+FireRed, LeafGreen, Ruby, Sapphire and Emerald use the same mod search order
+as Gen 1 and 2. Find the original in `<version>/data/generated/gba/`.
+Copy its path starting at `gba/` under your mod's `overrides/` folder.
+Enable the mod and restart the game. Leave the imported files alone.
+
+For example, open `map_tree/maps/PalletTown/header.json` in FireRed.
+It lists dimensions, events, script references and both tileset names.
+`gTileset_General` is shared. Edit `gTileset_PalletTown` for the local art.
+
+```text
+overrides/gba/map_tree/tilesets/gTileset_PalletTown/tiles.png
+overrides/gba/trainers/front/professor_oak.png
+overrides/gba/pokemon/front/bulbasaur.png
+overrides/gba/pokemon/back/charizard.png
+overrides/gba/ow/red_normal.png
+```
+
+- Tilesets are 128 pixels wide, 16 tiles across. Keep the original height
+  (40 pixels for Pallet Town) and the 8x8 tile order. Save an 8-bit indexed,
+  non-interlaced PNG with indices 0 to 15. Disable palette optimization.
+  The PNG shows one ROM palette for preview. Each metatile selects its own
+  bank in game. Paint by index, keeping 0 clear on upper layers. Editing
+  palette colors alone has no effect. Animated cells still use ROM frames.
+- For sprites use an 8-bit PNG with transparency. Keep the exact sheet
+  size, frame order and vertical stacking. Trainer and Pokemon frames are
+  64x64, icons are 32x32 per frame. Red's walking sheet is 16x640.
+  Shiny, alternate forms and Emerald's 64x128 `front_anim` sheets have
+  separate paths. Change both the static and animated art when applicable.
+  Dynamic effects such as Spinda spots have separate source data.
+- `grid.bin` and `border.bin` contain little-endian map words. Use the map
+  registry below for layout edits. `metatiles.bin`, `attributes.bin` and
+  `palettes.bin` retain tile references, collision/layer flags and BGR555
+  banks. The renderer keeps packed `.idx` and `.rgba` files for fast loads.
+  These are not PNG override targets. Files such as `audio/songs/mus_pallet.bin`
+  contain M4A sequence data. Unnamed song slots use `unused_<id>.bin`.
+
 ## Editing maps in Tiled
 
 Maps are data, not assets, so they can be authored in a real map editor and
@@ -868,8 +906,11 @@ state it already has. On a claimed frame:
   it does not, and your pipeline draws them, for example with
   `FieldView.draw(ctx.game, ctx.vw, ctx.vh, { actorsOnly = true, billboard = true })`.
 - The returned canvas is the whole world: the engine's compositor blits it
-  and skips `worldCanvas` and `uprightCanvas`. A `render.compose` hook can
-  tell a claimed frame from `ctx.worldOverride`.
+  and skips `worldCanvas` and `uprightCanvas`. A canvas of `ctx.width` x
+  `ctx.height` is drawn 1:1; any other size is stretched over the view with
+  linear filtering, so a reduced-resolution scene can be returned as is. A
+  `render.compose` hook can tell a claimed frame from `ctx.worldOverride`,
+  which may be that smaller canvas.
 
 On Gen 3, `ctx` carries `claimed = true`, `level`, `actorMode`, `transition`, `game`,
 `vw`/`vh` (the field view in GBA pixels), `cam` (`x`, `y`: the field camera)

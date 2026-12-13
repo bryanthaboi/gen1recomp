@@ -87,6 +87,7 @@ local function bind_anim(pair, atlas, prepared)
 end
 
 local function uploadPair(data)
+  require("src.core.game3.art_overrides").pair(NativeTileset._cache, Extract.CACHE_ROOT, data)
   local ts = { pair = data.pair, midToSlot = data.midToSlot, cols = data.cols, rows = data.rows,
     midCount = data.midCount, layered = data.layered or false, idxBlob = data.idxBlob,
     overBlob = data.overBlob, bgr = data.bgr, quads = {}, overQuads = {}, slotPix = {}, preparedAnim = data.animFiles }

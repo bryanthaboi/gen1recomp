@@ -536,6 +536,10 @@ function NativePack.writeExtract(cache, root, bundles, grids, borders, pairNames
       local underTbl, overTbl, middleTbl = NativePack.buildLayeredIdx(bundle, midList)
       local palBlob = NativePack.encodePalettes(bundle.mapPals)
       local pairDir = NativeRoot .. "/" .. pairName
+      local pair = Versions.TILESET_PAIRS and Versions.TILESET_PAIRS[pairName]
+      if pair and pair.primarySymbol and pair.secondarySymbol then
+        cache:write(pairDir .. "/tilesets.txt", pair.primarySymbol .. "\n" .. pair.secondarySymbol .. "\n")
+      end
       cache:write(pairDir .. "/mids.idx", NativePack.encodeIdx(underTbl))
       cache:write(pairDir .. "/mids_over.idx", NativePack.encodeIdx(overTbl))
       cache:write(pairDir .. "/mids_mid.idx", NativePack.encodeIdx(middleTbl))

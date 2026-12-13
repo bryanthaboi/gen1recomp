@@ -44,6 +44,8 @@ check(Pipelines.level("must") == 2, "a stored higher level is kept")
 check(Pipelines.setLevel("must", 0) == 1, "setLevel cannot switch a required pipeline OFF")
 check(Pipelines.setLevel("must", 2) == 2, "setLevel reaches a required pipeline's higher levels")
 check(Pipelines.cycle("must", 1) == 1, "cycling wraps to 1, not OFF")
+check(Pipelines.cycle("must", -1) == 2, "cycling back from 1 wraps to the top, not OFF")
+Pipelines.setLevel("must", 1)
 
 -- 2. another world pipeline cannot displace it
 check(Pipelines.setLevel("other", 1) == 0, "another world pipeline cannot switch on")

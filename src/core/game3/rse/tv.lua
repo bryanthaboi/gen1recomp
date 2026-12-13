@@ -424,7 +424,8 @@ local function mapLayoutId(session)
   local key = g .. "_" .. num
   if layoutIds[key] == nil then
     local cache = require("src.core.game3.dataset").cache()
-    local raw = cache and cache:read("data/generated/gba/map_tree/maps/" .. key .. "/header.json")
+    local folder = require("src.import.gba.map_tree").folder(key)
+    local raw = cache and folder and cache:read("data/generated/gba/map_tree/maps/" .. folder .. "/header.json")
     layoutIds[key] = tonumber(raw and raw:match('"layoutId":(%d+)')) or 0
   end
   return layoutIds[key]

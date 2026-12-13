@@ -17,7 +17,8 @@ local function s16(v) v = band(v, 0xFFFF); return v < 0x8000 and v or v - 0x1000
 
 function Title.songFrames(id)
   local Seq = require("src.core.game3.m4a_seq")
-  local blob = assert(love.filesystem.read(string.format("data/generated/gba/audio/songs/%d.bin", id)), "RS title song missing")
+  local file = require("src.core.game3.constants").of("ruby"):songFile(id)
+  local blob = assert(love.filesystem.read("data/generated/gba/audio/" .. file), "RS title song missing")
   local p = Seq.newPlayer(Seq.parseSongBin(blob))
   for frame = 1, 1000000 do
     local done = true

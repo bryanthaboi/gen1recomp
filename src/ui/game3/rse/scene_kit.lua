@@ -58,8 +58,11 @@ function Kit.rgbaImage(path, w, h)
   if hit ~= nil then return hit or nil end
   local img = false
   local data
+  if path:find("/trainers/front/", 1, true) or path:find("/pokemon/front/", 1, true) then
+    data = require("src.core.game3.dataset").cache():read(path)
+  end
   local okC, CacheFs = pcall(require, "src.import.CacheFs")
-  if okC and CacheFs and CacheFs.read then data = CacheFs.read(path) end
+  if not data and okC and CacheFs and CacheFs.read then data = CacheFs.read(path) end
   if (not data) and love and love.filesystem and love.filesystem.getInfo(path) then
     data = CacheBlob.readFs(path)
   end
