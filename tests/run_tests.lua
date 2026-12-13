@@ -3008,6 +3008,8 @@ do
   press("a")
   eq(og.save.options.voidFill, "black", "A cycles VOID FILL to BLACK")
   press("a")
+  eq(og.save.options.voidFill, "fade", "A cycles VOID FILL to FADE")
+  press("a")
   eq(og.save.options.voidFill, "trees", "VOID FILL wraps back to TREES")
   check(seek("videoMode"), "cursor reaches VIDEO MODE")
   press("a")

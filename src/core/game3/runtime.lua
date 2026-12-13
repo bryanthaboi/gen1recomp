@@ -273,6 +273,7 @@ end
 
 function Runtime.update(dt)
   if not Runtime.active then return end
+  lazyReq("src.core.game3.void_fill").tick()
   local game = Runtime._game
   local Hud = lazyReq("src.ui.game3.hud")
   local inputTop = lazyReq("src.ui.game3.stack").top() or false

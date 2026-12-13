@@ -1051,7 +1051,8 @@ function FieldView.invalidateLayoutCell(layout, x, y)
   FieldView.invalidateCell(x, y, layout)
 end
 
-FieldView.VOID_FADE_FRAMES = 20
+local Fade = require("src.render.VoidFade")
+FieldView.VOID_FADE_FRAMES = Fade.CROSSFADE_FRAMES
 local voidKeys = setmetatable({}, { __index = function(t, pair)
   local k = "void|" .. pair
   t[pair] = k
@@ -1069,12 +1070,39 @@ local function connectedTo(Map, def)
   return false
 end
 
-local function beginVoidFade(Map, mapDef, camX, camY, voidMode)
+local function tileWarpBorder(from, layout, pair, camX, camY, cols, rows)
+  local ts = nativeAtlasByPair[pair]
+  local w, h = layout.borderWidth, layout.borderHeight
+  if not (ts and ts.image and layout.borderMids and w and w > 0 and h and h > 0) then return end
+  local key = voidKeys[pair]
+  local under = ensure_batch(from.under, key, ts.image, cols * rows)
+  if not under then return end
+  local over = ts.layered and ts.overImage and ensure_batch(from.over, key, ts.overImage, cols * rows)
+  local native = modNativeTileset()
+  under:clear()
+  if over then over:clear() end
+  from.bx, from.by = math.floor(camX / CELL) - 1, math.floor(camY / CELL) - 1
+  from.dx, from.dy = 0, 0
+  for y = 0, rows - 1 do
+    for x = 0, cols - 1 do
+      local mid = layout.borderMids[(from.by + y) % h * w + (from.bx + x) % w + 1]
+      local slot = native.slotFor(ts, mid)
+      if slot then
+        under:add(native.quad(ts, slot), x * CELL, y * CELL)
+        if over then over:add(native.overQuad(ts, slot), x * CELL, y * CELL) end
+      end
+    end
+  end
+end
+
+local function beginVoidFade(Map, mapDef, camX, camY, voidMode, cols, rows)
   local prev = FieldView._voidMapDef
-  if prev == mapDef then return end
-  FieldView._voidMapDef = mapDef
+  if prev == mapDef and FieldView._voidMode == voidMode then return end
+  local oldMode = FieldView._voidMode
+  FieldView._voidMapDef, FieldView._voidMode = mapDef, voidMode
+  releaseVoidFrom(FieldView._voidFrom)
   FieldView._voidFrom = nil
-  if not (prev and voidMode == "map" and FieldView._lastCamX and connectedTo(Map, prev)) then return end
+  if not (prev and oldMode == "map" and voidMode == "map" and FieldView._lastCamX) then return end
   local from = { under = {}, over = {}, bx = FieldView._nativeBaseBx or FieldView._nativeBx or 0,
     by = FieldView._nativeBaseBy or FieldView._nativeBy or 0,
     dx = FieldView._lastCamX - camX, dy = FieldView._lastCamY - camY, t = 0 }
@@ -1086,7 +1114,14 @@ local function beginVoidFade(Map, mapDef, camX, camY, voidMode)
       end
     end
   end
-  if next(from.under) then FieldView._voidFrom = from end
+  if not connectedTo(Map, prev) and prev.midLayout then
+    tileWarpBorder(from, prev.midLayout, prev.pair or prev.midLayout.pair, camX, camY, cols, rows)
+  end
+  if next(from.under) then
+    FieldView._voidFrom = from
+  else
+    releaseVoidFrom(from)
+  end
   FieldView._nativeDirty = true
 end
 
@@ -1104,11 +1139,13 @@ local function fullyVacant(batch, free, key)
   return slots and #slots > 0 and batch.getCount and #slots == batch:getCount()
 end
 
-local function drawLayer(batches, free, pair, ox, oy, fromBatches, camX, camY)
+local function drawVoidLayer(batches, free, ox, oy)
   for k, b in pairs(batches) do
     if isVoidKey(k) and not fullyVacant(b, free, k) then love.graphics.draw(b, ox, oy) end
   end
-  if fromBatches then drawVoidFrom(fromBatches, camX, camY) end
+end
+
+local function drawLayer(batches, free, pair, ox, oy)
   if batches[pair] and not fullyVacant(batches[pair], free, pair) then
     love.graphics.draw(batches[pair], ox, oy)
   end
@@ -1157,7 +1194,7 @@ local function drawNativeTiles(mapDef, camX, camY, canvasW, canvasH, prepareOnly
     or require("src.core.game3.map")
   local VoidFill = require("src.core.game3.void_fill")
   local voidMode = VoidFill.normalize(VoidFill.mode)
-  beginVoidFade(Map, mapDef, camX, camY, voidMode)
+  beginVoidFade(Map, mapDef, camX, camY, voidMode, cols, rows)
 
   local underStore = FieldView._nativeBatches
   if not underStore then
@@ -1386,17 +1423,23 @@ local function drawNativeTiles(mapDef, camX, camY, canvasW, canvasH, prepareOnly
   FieldView._nativeOverOx = ox
   FieldView._nativeOverOy = oy
   FieldView._nativeOverPair = pair
-  FieldView._nativeCamX, FieldView._nativeCamY = camX, camY
   local from = FieldView._voidFrom
-  if not prepareOnly then
-    drawLayer(FieldView._nativeBatches, FieldView._nativeFreeUnder, pair, ox, oy, from and from.under, camX, camY)
+  if not afterPrepare then
+    local ticks = VoidFill.elapsed(FieldView)
+    if from then from.t = from.t + (from.t == 0 and math.min(ticks, 1) or ticks) end
   end
-  if from and not afterPrepare then
-    from.t = from.t + 1
-    if from.t >= FieldView.VOID_FADE_FRAMES then
-      releaseVoidFrom(from)
-      FieldView._voidFrom = nil
+  if from and from.t >= FieldView.VOID_FADE_FRAMES then
+    releaseVoidFrom(from)
+    FieldView._voidFrom, from = nil, nil
+  end
+  if not prepareOnly then
+    drawVoidLayer(underStore, FieldView._nativeFreeUnder, ox, oy)
+    drawVoidLayer(overStore, FieldView._nativeFreeOver, ox, oy)
+    if from then
+      drawVoidFrom(from.under, camX, camY)
+      drawVoidFrom(from.over, camX, camY)
     end
+    drawLayer(underStore, FieldView._nativeFreeUnder, pair, ox, oy)
   end
   FieldView._lastCamX, FieldView._lastCamY = camX, camY
 
@@ -1415,9 +1458,7 @@ local function drawNativeOverTiles()
   local ox = FieldView._nativeOverOx or 0
   local oy = FieldView._nativeOverOy or 0
   love.graphics.setColor(1, 1, 1, 1)
-  local from = FieldView._voidFrom
-  drawLayer(batches, FieldView._nativeFreeOver, pair, ox, oy, from and from.over,
-    FieldView._nativeCamX or 0, FieldView._nativeCamY or 0)
+  drawLayer(batches, FieldView._nativeFreeOver, pair, ox, oy)
 end
 
 local function rseFamily()
@@ -2036,7 +2077,8 @@ function FieldView.invalidate()
   nativeSlots.under, nativeSlots.over = 0, 0
   FieldView._nativeDirtyCells = nil
   FieldView._nativeLayout = nil
-  FieldView._voidFrom, FieldView._voidMapDef = nil, nil
+  releaseVoidFrom(FieldView._voidFrom)
+  FieldView._voidFrom, FieldView._voidMapDef, FieldView._voidMode = nil, nil, nil
   FieldView._lastCamX, FieldView._lastCamY = nil, nil
   FieldView._nativeBx = nil
   FieldView._nativeBy = nil

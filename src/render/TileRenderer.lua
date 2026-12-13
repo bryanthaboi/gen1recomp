@@ -2,6 +2,7 @@
 -- a single static SpriteBatch covering the map plus a border-block ring
 -- (the ring plays the role of the GB border blocks around small maps).
 
+local Fade = require("src.render.VoidFade")
 local Assets = require("src.render.Assets")
 local PaletteFX = require("src.render.PaletteFX")
 local AtlasBake = require("src.render.AtlasBake")
@@ -19,12 +20,13 @@ local BORDER_BLOCKS = 3 -- ring width; > half a screen (2.5 blocks)
 -- Other tilesets keep their designated border (interiors stay black/void).
 local TREE_WALL_BLOCK = 0x0F
 local WATER_BORDER_BLOCK = 0x43
-TileRenderer.VOID_FILLS = { "trees", "water", "black" }
+TileRenderer.VOID_FILLS = { "trees", "water", "black", "fade" }
 TileRenderer.voidFill = "trees"
 
 local function borderBlockFor(map)
   if map.def.tileset == "OVERWORLD" then
     local mode = TileRenderer.voidFill or "trees"
+    if mode == "fade" then return map.def.borderBlock end
     if mode == "water" then return WATER_BORDER_BLOCK end
     if mode == "black" then return false end
     return TREE_WALL_BLOCK
@@ -32,6 +34,11 @@ local function borderBlockFor(map)
   return map.def.borderBlock
 end
 TileRenderer.borderBlockFor = borderBlockFor
+
+function TileRenderer.fillKey(map)
+  if TileRenderer.voidFill == "fade" or map.def.tileset ~= "OVERWORLD" then return map.def end
+  return TileRenderer.voidFill
+end
 
 function TileRenderer.setVoidFill(mode)
   local ok = false
@@ -58,6 +65,7 @@ end
 
 function TileRenderer.voidFillLabel(mode)
   mode = mode or TileRenderer.voidFill or "trees"
+  if mode == "fade" then return "FADE" end
   if mode == "water" then return "WATER" end
   if mode == "black" then return "BLACK" end
   return "TREES"
@@ -725,8 +733,11 @@ end
 
 -- tile the border block across the whole view (world-aligned so it
 -- meshes seamlessly with the ring batch)
-function TileRenderer:drawBorderFill(camX, camY, vw, vh)
+function TileRenderer:drawBorderFill(camX, camY, vw, vh, owner)
   self:ensureBorderFill()
+  if owner and owner.borderKey and TileRenderer.voidFill ~= "fade" then
+    owner.borderKey, owner.borderFrom, owner.borderLast, owner.borderFade = nil, nil, nil, nil
+  end
   if self.borderFillMode == "black" then
     love.graphics.setColor(0, 0, 0, 1)
     love.graphics.rectangle("fill", 0, 0, vw, vh)
@@ -761,6 +772,16 @@ function TileRenderer:drawBorderFill(camX, camY, vw, vh)
   else
     q = love.graphics.newQuad(x, y, vw, vh, 32, 32)
     self.borderQuad = q
+  end
+  if owner and TileRenderer.voidFill == "fade" then
+    local from, alpha = Fade.crossfade(owner, self, TileRenderer.fillKey(self.map), Fade.consume(owner))
+    if from and from.borderFill then
+      love.graphics.draw(from.borderFill, q, 0, 0)
+      love.graphics.setColor(1, 1, 1, alpha)
+      love.graphics.draw(self.borderFill, q, 0, 0)
+      love.graphics.setColor(1, 1, 1, 1)
+      return
+    end
   end
   love.graphics.draw(self.borderFill, q, 0, 0)
 end

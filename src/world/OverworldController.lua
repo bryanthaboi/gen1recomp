@@ -3,6 +3,7 @@
 -- surfing, Cut trees, trainer sight lines, and dispatches interactions to
 -- map scripts (data/scripts/), marts, nurses or extracted text.
 
+local VoidFade = require("src.render.VoidFade")
 local Assets = require("src.render.Assets")
 local Camera = require("src.render.Camera")
 local PixelCanvas = require("src.render.PixelCanvas")
@@ -350,6 +351,7 @@ end
 function OverworldState._setGameForTest(g) Game = g end
 
 function OverworldState:exit()
+  self.voidFade = nil
   self.map = nil
   self.neighbors = nil
 end
@@ -357,6 +359,7 @@ end
 function OverworldState:enter(mapId, x, y, facing, opts)
   Game = require("src.core.Game")
   Game.overworld = self
+  self.voidFade = {}
   Collision.load(Game.data) -- tile-pair (elevation) collisions
   Encounter.load(Game.data) -- constants.encounterBuckets
   mapScripts = require("data.scripts.init")
@@ -1460,6 +1463,7 @@ function OverworldState:updateParallel()
 end
 
 function OverworldState:update(dt)
+  if self.voidFade then VoidFade.tick(self.voidFade) end
   if self._modScriptLock then
     self._modScriptLock:isRunning()
   end
@@ -6711,7 +6715,7 @@ function OverworldState:drawWorld()
   -- path below on the vanilla flat/tilt draw
   local override
   if not pipelineId then
-    self.map.renderer:drawBorderFill(cam.x, bgY, vw, vh)
+    self.map.renderer:drawBorderFill(cam.x, bgY, vw, vh, self.voidFade)
     self.map.renderer:draw(cam.x, bgY, vw, vh)
     for _, nb in ipairs(self.neighbors) do
       nb.map.renderer:drawMapOnly(cam.x - nb.ox, bgY - nb.oy, vw, vh)
@@ -6824,7 +6828,7 @@ function OverworldState:drawWorld()
       -- was retired).  The ground pass was skipped on its behalf above, so
       -- draw it now and fall through to the flat path below rather than
       -- compositing an empty canvas.
-      self.map.renderer:drawBorderFill(cam.x, bgY, vw, vh)
+      self.map.renderer:drawBorderFill(cam.x, bgY, vw, vh, self.voidFade)
       self.map.renderer:draw(cam.x, bgY, vw, vh)
       for _, nb in ipairs(self.neighbors) do
         nb.map.renderer:drawMapOnly(cam.x - nb.ox, bgY - nb.oy, vw, vh)
