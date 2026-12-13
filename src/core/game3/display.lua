@@ -286,7 +286,9 @@ local function drawClaimedField(game, vw, vh, Renderer, id, exchange, transition
   end
   love.graphics.setCanvas(Renderer.worldCanvas)
   love.graphics.clear(0, 0, 0, 0)
-  FieldView.prepareFrame(game, vw, vh)
+  local pipeline = Pipelines.get(id)
+  local defer = actors == "mod" and pipeline.ownsField and pipeline.deferNativeTiles
+  FieldView.prepareFrame(game, vw, vh, defer)
   if actors == "engine" then uprightPass() end
   local ctx = Renderer:worldContext()
   ctx.claimed, ctx.level, ctx.actorMode = true, Pipelines.level(id), actors

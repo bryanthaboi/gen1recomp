@@ -36,7 +36,8 @@ function FieldView.draw(_, _, _, opts)
   if opts.actorsOnly then calls[#calls + 1] = "actors"
   else calls[#calls + 1] = "map" end
 end
-function FieldView.prepareFrame() calls[#calls + 1] = "prepare" end
+local lastDefer
+function FieldView.prepareFrame(_, _, _, defer) lastDefer = defer; calls[#calls + 1] = "prepare" end
 package.loaded["src.core.game3.field_view"] = FieldView
 
 local Schemas = require("src.mods.Schemas")
@@ -99,6 +100,18 @@ Pipelines.applyOptions({})
 local order, blanks = frame()
 check(Renderer.worldOverride == canvas and blanks == 0, "a drawn frame shows the pipeline's image")
 check(order == "prepare actors", "a drawn frame never draws the map: " .. order)
+
+local owner = Pipelines.get("p")
+owner.deferNativeTiles = true
+frame()
+check(not lastDefer, "engine actors still need overhead batches")
+owner.actors = "mod"
+frame()
+check(lastDefer, "an opted-in owner drawing actors can defer")
+owner.ownsField = false
+frame()
+check(not lastDefer, "a pipeline without field ownership cannot defer")
+owner.ownsField, owner.actors, owner.deferNativeTiles = true, nil, nil
 
 result = nil
 order, blanks = frame()
