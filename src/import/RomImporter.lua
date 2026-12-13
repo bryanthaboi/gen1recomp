@@ -225,24 +225,28 @@ function RomImporter.isReady(version)
   return CacheContract.isReady(version, CacheFs)
 end
 
-function RomImporter.syncAndroidShortcuts(activeVersion)
+function RomImporter.syncAndroidShortcuts(activeVersion, results)
   if not (love.system and love.system.getOS and love.system.getOS() == "Android"
       and love.system.updateShortcuts) then
     return false
   end
 
+  local function isReady(version)
+    if results and results[version] ~= nil then return results[version] end
+    return RomImporter.isReady(version)
+  end
   local allVersions = SecretGames.order()
   local ready = {}
   local seen = {}
 
   if activeVersion and SecretGames.visible(activeVersion)
-      and RomImporter.isReady(activeVersion) then
+      and isReady(activeVersion) then
     table.insert(ready, activeVersion)
     seen[activeVersion] = true
   end
 
   for _, v in ipairs(allVersions) do
-    if not seen[v] and RomImporter.isReady(v) then
+    if not seen[v] and isReady(v) then
       table.insert(ready, v)
       seen[v] = true
       if #ready >= 4 then break end
@@ -2265,9 +2269,11 @@ function RomImporter.new(onComplete, opts)
   -- such install would read as "never imported" and demand the ROM again.
   CacheFs.migrateLegacyRedCache()
 
+  local results = {}
   for _, version in ipairs(GameVersion.ORDER) do
     local info = GameVersion.info(version)
-    local ready = RomImporter.isReady(version) and not self.forceImport
+    results[version] = not not RomImporter.isReady(version)
+    local ready = results[version] and not self.forceImport
     self.ready[version] = ready
     -- a marker present but for an older cache generation / different ROM means
     -- "update required" (re-import) rather than a clean first-run choose
@@ -2294,7 +2300,7 @@ function RomImporter.new(onComplete, opts)
       detail = portableErr,
     }
   end
-  RomImporter.syncAndroidShortcuts()
+  RomImporter.syncAndroidShortcuts(nil, results)
   Transition.reset()
   Transition.armed = false
   local okMotion, motionOpts = pcall(function()

@@ -162,11 +162,10 @@ function Pokerus.checkTick(save, now)
     save.pokerusStartDay = (now or BugContest.now()).day
     return false
   end
-  local stamp = { day = save.pokerusStartDay }
-  local since = BugContest.elapsedSince(stamp, now, "day")
-  save.pokerusStartDay = stamp.day
-  if since.days == 0 then return false end
-  Pokerus.applyTick(save.party or {}, since.days)
+  local days, day = BugContest.daysSince(save.pokerusStartDay, now)
+  save.pokerusStartDay = day
+  if days == 0 then return false end
+  Pokerus.applyTick(save.party or {}, days)
   return true
 end
 

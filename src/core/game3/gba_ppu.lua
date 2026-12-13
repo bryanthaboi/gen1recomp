@@ -362,13 +362,24 @@ end
 
 function Ppu:_uploadPalette(g)
   local pltt, d = self.palette.pltt, g.palData
+  local snapshot = g.paletteSnapshot or {}
+  if g.paletteValid then
+    for i = 0, 511 do
+      if snapshot[i] ~= (pltt[i] or 0) then break end
+      if i == 511 then return end
+    end
+  end
+  g.paletteValid = false
+  g.paletteSnapshot = snapshot
   for row = 0, 1 do
     for i = 0, 255 do
       local c = pltt[row * 256 + i] or 0
+      snapshot[row * 256 + i] = c
       d:setPixel(i, row, c5to01(c, 0), c5to01(c, 5), c5to01(c, 10), 1)
     end
   end
   g.palImage:replacePixels(d)
+  g.paletteValid = true
 end
 
 local LINE_DEST = {
@@ -391,6 +402,26 @@ function Ppu:_bgEnabled(i)
   if mode == 1 and i == 3 then return false end
   if mode == 2 and i < 2 then return false end
   return self.bg[i].layer ~= nil
+end
+
+local function uploadLines(g, lines)
+  local snapshot = g.lineSnapshot or {}
+  if g.lineValid then
+    for y = 0, 159 do
+      if snapshot[y] ~= band(lines[y] or 0, 0x1FF) then break end
+      if y == 159 then return end
+    end
+  end
+  g.lineValid = false
+  g.lineSnapshot = snapshot
+  local d = g.lineData
+  for y = 0, 159 do
+    local v = band(lines[y] or 0, 0x1FF)
+    snapshot[y] = v
+    d:setPixel(y, 0, band(v, 0xFF) / 255, rshift(v, 8) / 255, 0, 1)
+  end
+  g.lineImage:replacePixels(d)
+  g.lineValid = true
 end
 
 function Ppu:_renderBg(g, i, lines, lineDest)
@@ -422,12 +453,7 @@ function Ppu:_renderBg(g, i, lines, lineDest)
     local mode = 0
     if lines and lineDest and lineDest[1] == i then
       mode = lineDest[2]
-      local d = g.lineData
-      for y = 0, 159 do
-        local v = band(lines[y] or 0, 0x1FF)
-        d:setPixel(y, 0, band(v, 0xFF) / 255, rshift(v, 8) / 255, 0, 1)
-      end
-      g.lineImage:replacePixels(d)
+      uploadLines(g, lines)
     end
     sh:send("lineTex", g.lineImage)
     sh:send("lineMode", mode)

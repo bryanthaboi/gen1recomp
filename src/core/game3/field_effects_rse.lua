@@ -996,10 +996,10 @@ end
 -- One record per effect / object, refilled each frame, drawn by a shared
 -- function that reads it (as FieldView's npcActors are): collectActors runs
 -- every frame over every object on the map.
-local entryActors = setmetatable({}, { __mode = "k" })
-local disguiseActors = setmetatable({}, { __mode = "k" })
-local berryActors = setmetatable({}, { __mode = "k" })
-local shadowActors = setmetatable({}, { __mode = "k" })
+local entryActors = setmetatable({}, { __mode = "kv" })
+local disguiseActors = setmetatable({}, { __mode = "kv" })
+local berryActors = setmetatable({}, { __mode = "kv" })
+local shadowActors = setmetatable({}, { __mode = "kv" })
 
 local function pushActor(pool, key, actors, sortY, elevation, x, y, draw)
   local a = pool[key]

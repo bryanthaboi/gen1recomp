@@ -36,21 +36,23 @@ local function defsFor(mapId, def)
 end
 
 local function contextFor(entry, pool)
-  local layout = entry.def and entry.def.midLayout
+  local def = entry.def
+  local layout = def and def.midLayout
+  local ox, oy = entry.ox or 0, entry.oy or 0
   local P = permissions()
   return {
-    ox = entry.ox or 0,
-    oy = entry.oy or 0,
+    ox = ox,
+    oy = oy,
     canEnter = function(tx, ty, fromX, fromY, dir)
       if not layout then return false end
       if tx < 0 or ty < 0 or tx >= (layout.width or 0) or ty >= (layout.height or 0) then
         return false
       end
       -- pokefirered/src/event_object_movement.c:4889
-      if dir and entry.def then
+      if dir and def then
         local C = lazyReq("src.core.game3.collision")
         if C.directionallyImpassableOn
-            and C.directionallyImpassableOn(entry.def, fromX, fromY, tx, ty, dir) then
+            and C.directionallyImpassableOn(def, fromX, fromY, tx, ty, dir) then
           return false
         end
       end
@@ -66,7 +68,7 @@ local function contextFor(entry, pool)
           if eo.moving and eo.targetX == tx and eo.targetY == ty then return true end
         end
       end
-      return Objects().playerBlocks(tx + (entry.ox or 0), ty + (entry.oy or 0))
+      return Objects().playerBlocks(tx + ox, ty + oy)
     end,
   }
 end

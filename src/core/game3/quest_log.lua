@@ -40,7 +40,10 @@ function Q.restore(value)
         local f=scene.frames[j]
         if type(f)=='table' and type(f.x)=='number' and type(f.y)=='number'
             and type(f.actors)=='table' then
-          local frame=copy(f);frame.actors={}
+          local frame={actors={}}
+          for k,v in pairs(f) do
+            if k~='actors' then frame[k]=copy(v) end
+          end
           for _,a in ipairs(f.actors) do
             if type(a)=='table' and type(a.id)=='number' then
               local row=copy(a)

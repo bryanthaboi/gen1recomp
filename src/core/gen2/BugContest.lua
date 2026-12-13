@@ -121,6 +121,12 @@ local function borrowed(value, wrap)
   return value, 0
 end
 
+function BugContest.daysSince(previous, now)
+  local day = (now or BugContest.now()).day or 0
+  local days = borrowed(day - (previous or 0), BugContest.DAY_WRAP)
+  return days, day
+end
+
 -- CalcSecsMinsHoursDaysSince.  Two things about this routine matter and both
 -- are easy to lose in a port:
 --
