@@ -16,7 +16,7 @@ local function newBatch(texture)
   function b:clear() self.sprites = {} end
   function b:getCount() return #self.sprites end
   function b:getTexture() return self.texture end
-  function b:release() end
+  function b:release() self.released = true end
   return b
 end
 
@@ -56,11 +56,12 @@ function Map.worldMidAt(wx, wy, def) return def.midLayout:midAt(wx, wy), "a" end
 package.loaded["src.core.game3.map"] = Map
 
 local FieldView = require("src.core.game3.field_view")
-local drawNativeTiles
+local drawNativeTiles, deferNativeTiles
 for i = 1, 200 do
   local name, fn = debug.getupvalue(FieldView.draw, i)
   if not name then break end
-  if name == "drawNativeTiles" then drawNativeTiles = fn break end
+  if name == "drawNativeTiles" then drawNativeTiles = fn end
+  if name == "deferNativeTiles" then deferNativeTiles = fn end
 end
 check(type(drawNativeTiles) == "function", "found drawNativeTiles")
 check(type(FieldView.prepareFrame) == "function", "prepareFrame exists")
@@ -98,6 +99,29 @@ for _, row in pairs(FieldView._nativeVisibleCells) do
   for _ in pairs(row) do live = live + 1 end
 end
 check(live == cols * rows, "visible cells match the view")
+
+-- An opted-in owner can scroll across a seam and edit a cell before fallback.
+Map.world = { { ox = 18, oy = 0, def = { midLayout = { width = 20, height = 20, pair = "b" } } } }
+local kept
+Native.RESIDENT_MAX = 1
+function Native.resident() return 2 end
+function Native.trim(keep) kept = keep; return {} end
+function Map.warmNear() return false end
+deferNativeTiles(mapDef, 0, 0, W, H)
+check(batch.released and not FieldView._nativeBatches, "defer releases unused geometry")
+check(animPairs.a and not animPairs.b, "distant tileset excluded")
+Native._gen = 2
+deferNativeTiles(mapDef, 32, 0, W, H)
+check(animPairs.a and animPairs.b and kept.b, "visible seam stays animated and resident")
+function layout:midAt() return 42 end
+FieldView.invalidateCell(3, 3, layout)
+draws = 0
+drawNativeTiles(mapDef, 32, 0, W, H)
+check(draws > 0 and not FieldView._deferredTiles, "same-frame native fallback")
+check(FieldView._nativeBatches.a.sprites[1].q.slot == 42, "fallback samples current cells")
+deferNativeTiles(mapDef, 32, 0, W, H)
+FieldView.invalidate()
+check(not FieldView._deferredTiles, "reload drops deferred state")
 
 print((failures == 0 and "PASS " or "FAIL ") .. "game3_field_prepare_frame_test")
 os.exit(failures == 0 and 0 or 1)

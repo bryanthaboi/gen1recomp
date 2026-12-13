@@ -1156,6 +1156,58 @@ local function drawLayer(batches, free, pair, ox, oy)
   end
 end
 
+-- An opted-in field owner needs animated atlases but no native sprites.
+-- Keep every tileset intersecting the normal overscan window animated.
+local function deferNativeTiles(mapDef, camX, camY, w, h)
+  local layout = mapDef.midLayout
+  local pair = mapDef.pair or (layout and layout.pair)
+  if not (Versions.NATIVE_RENDER and layout and pair) then return end
+  local Map = require("src.core.game3.map")
+  local tiles = modNativeTileset()
+  if not tiles then return end
+  local x, y = math.floor(camX / CELL) - 1, math.floor(camY / CELL) - 1
+  local state = FieldView._deferredTiles
+  if not state then
+    -- Detach geometry from the previous renderer without invalidating the
+    -- textures shared with the owner. A fallback must sample current cells.
+    for _, batch in pairs(FieldView._nativeBatches or {}) do releaseBatch(batch) end
+    for _, batch in pairs(FieldView._nativeOverBatches or {}) do releaseBatch(batch) end
+    FieldView._nativeBatches, FieldView._nativeOverBatches = nil, nil
+    FieldView._nativeLayout, FieldView._nativeVisiblePairs = nil, nil
+    FieldView._nativeFreeUnder, FieldView._nativeFreeOver = nil, nil
+    releaseVoidFrom(FieldView._voidFrom)
+    FieldView._voidFrom, FieldView._voidMapDef, FieldView._voidMode = nil, nil, nil
+    FieldView._nativeVisibleCells, FieldView._nativeFilledCells = nil, nil
+    FieldView._nativeOverPair, FieldView._nativeDirtyCells = nil, nil
+    FieldView._nativeDirty = true
+    state = { visible = {} }
+    FieldView._deferredTiles = state
+  end
+  local visible = state.visible
+  local changed = state.world ~= Map.world or state.layout ~= layout or state.pair ~= pair
+  if changed or state.gen ~= tiles._gen or x ~= state.x or y ~= state.y or w ~= state.w or h ~= state.h then
+    state.x, state.y, state.w, state.h = x, y, w, h
+    state.world, state.layout, state.pair = Map.world, layout, pair
+    for p in pairs(visible) do visible[p] = nil end
+    visible[pair] = true
+    local right, bottom = x + math.ceil(w / CELL) + 3, y + math.ceil(h / CELL) + 3
+    for _, entry in ipairs(Map.world or {}) do
+      local l = entry.def and entry.def.midLayout
+      if l and entry.ox < right and entry.oy < bottom
+          and entry.ox + l.width > x and entry.oy + l.height > y then
+        visible[l.pair or entry.def.pair or pair] = true
+      end
+    end
+    require("src.core.game3.tileset_anim").setVisiblePairs(visible)
+  end
+  if tiles.trim and (changed or state.gen ~= tiles._gen) then
+    state.gen = tiles._gen
+    if tiles.resident() > tiles.RESIDENT_MAX then
+      FieldView.trimNative(tiles, Map, pair, visible)
+    end
+  end
+end
+
 --- Prefer native mid atlas when ready. Supports cross-pair connection seams
 -- (e.g. Route1 pallet_outdoor → Viridian viridian_outdoor) by batching per pair.
 -- Draws under-layer (BG3/BG1) only; call drawNativeOverTiles after sprites for BG2.
@@ -1243,7 +1295,10 @@ local function drawNativeTiles(mapDef, camX, camY, canvasW, canvasH, prepareOnly
   local CellPlan = require("src.core.game3.field_plan")
   -- A same-layout bulk invalidation can come from a mod editing its cells
   -- directly. Resnapshot it rather than reuse an older planned window.
-  if FieldView._nativeDirty and FieldView._nativeLayout == layout then CellPlan.invalidate() end
+  if FieldView._deferredTiles or (FieldView._nativeDirty and FieldView._nativeLayout == layout) then
+    CellPlan.invalidate()
+  end
+  FieldView._deferredTiles = nil
   local preparedCells = CellPlan.get(mapDef, cx0, cy0, cols, rows, voidMode)
   FieldView._cellPreparationRoute = preparedCells and "worker" or "sync"
   local function addCell(wx, wy)
@@ -1850,7 +1905,11 @@ function FieldView.draw(game, canvasW, canvasH, opts)
   if opts.prepareOnly then
     -- this frame's camera, set even when the native tiles are not ready
     FieldView._prepareCamX, FieldView._prepareCamY = camX, camY
-    drawNativeTiles(mapDef, camX, camY, canvasW, canvasH, true)
+    if opts.deferNativeTiles then
+      deferNativeTiles(mapDef, camX, camY, canvasW, canvasH)
+    else
+      drawNativeTiles(mapDef, camX, camY, canvasW, canvasH, true)
+    end
     -- The screen-space overlays (heal machine, Sweet Scent, Itemfinder, Flash's
     -- Renderer.screenVeil) still run, into worldCanvas where the ground pass
     -- would have put them, so a pipeline that composites worldCanvas keeps them.
@@ -1867,6 +1926,7 @@ function FieldView.draw(game, canvasW, canvasH, opts)
 
   local usedNative = FieldView._nativeOverPair ~= nil
   if not opts.actorsOnly then
+    FieldView._nativeRequested = true
     usedNative = drawNativeTiles(mapDef, camX, camY, canvasW, canvasH, false, opts.afterPrepare)
     if usedNative then
       -- Native batch already covers viewport (+ overscan); wash skipped.
@@ -2045,17 +2105,22 @@ function FieldView.draw(game, canvasW, canvasH, opts)
 end
 
 local PREPARE_ONLY = { prepareOnly = true }
+local DEFER_TILES = { prepareOnly = true, deferNativeTiles = true }
 
 --- Everything the ground pass of FieldView.draw does except drawing: the world
 -- list, the session's position, the camera, and the native batches and their
 -- dirty, animation and eviction state.  A frame whose ground a render pipeline
 -- owns calls this in place of that pass.
-function FieldView.prepareFrame(game, canvasW, canvasH)
-  return FieldView.draw(game, canvasW, canvasH, PREPARE_ONLY)
+function FieldView.prepareFrame(game, canvasW, canvasH, defer)
+  local skip = defer and not FieldView._nativeRequested
+  FieldView._nativeRequested = nil
+  return FieldView.draw(game, canvasW, canvasH, skip and DEFER_TILES or PREPARE_ONLY)
 end
 
 --- Drop cached atlases/sprites (tileset hot-reload).
 function FieldView.invalidate()
+  FieldView._nativeRequested = nil
+  FieldView._deferredTiles = nil
   local Plan = package.loaded["src.core.game3.field_plan"]
   if Plan then Plan.invalidate() end
   FieldView._atlas = nil
