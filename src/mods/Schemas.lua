@@ -3273,6 +3273,9 @@ R.render_pipelines = {
     -- does not draw (declined, not available, retired) is black: the
     -- engine's own map never shows.
     ownsField = f.opt(f.bool),
+    -- Gen 3 field owners drawing their own actors can defer native tile
+    -- batches until a full FieldView.draw. No actorsOnly pass in this mode.
+    deferNativeTiles = f.opt(f.bool),
   },
   -- a pipeline that does neither half is dead weight and would silently
   -- occupy an options row and a hotkey

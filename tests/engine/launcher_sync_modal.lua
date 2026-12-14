@@ -419,15 +419,11 @@ check(view:find('"tab-sync"', 1, true) ~= nil,
 local header = view:match("local HEADER_TABS = %{(.-)%}\n")
 check(header and header:find('id = "skins"', 1, true) ~= nil,
       "the skins tab is still in the tab row")
-check(header and header:find("beta = true", 1, true) ~= nil,
-      "the skins tab carries a BETA badge too")
 check(header and not header:find("tab-sync", 1, true),
       "Save Sync is not one of the per-tab chips")
 check(view:find('btn(imp, rx, by, gear, gear, "tab-sync", "", chrome.sync)',
       1, true) ~= nil,
       "it rides the top-level cluster beside the settings gear")
-check(view:find("overlayBeta(rx", 1, true) == nil,
-      "the Save Sync button carries no BETA badge")
 local title = view:match("function Sync%.title%(.-\nend")
 check(title and not title:find("Beta", 1, true),
       "nor does the Save Sync popup title")

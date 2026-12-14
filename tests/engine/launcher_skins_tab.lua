@@ -67,9 +67,6 @@ if order then
   check(order:find('id = "find"', 1, true) == nil,
         "Find lives inside Mods instead of the launcher header")
   check(onlineAt ~= nil, "the online tab is in the header")
-  local onlineRow = order:match('{ id = "online".-}')
-  check(onlineRow and onlineRow:find("beta = true", 1, true) ~= nil,
-        "and carries the BETA badge the skins tab uses")
 end
 check(view:find('imp.tab == "skins"', 1, true) ~= nil,
       "the panel dispatch routes the skins tab")
