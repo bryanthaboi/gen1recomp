@@ -121,7 +121,6 @@ GameVersion.VERSIONS = {
     label = "FireRed",
     displayName = "Pokemon FireRed",
     launcherName = "Fire Red",
-    beta = true,
     sha1 = "41cb23d8dccc8ebd7c649cd8fbb58eeace6e2fdc",
     romSize = 16 * 1024 * 1024,
     revisions = {
@@ -141,7 +140,7 @@ GameVersion.VERSIONS = {
   },
   leafgreen = {
     id = "leafgreen", label = "LeafGreen", displayName = "Pokemon LeafGreen",
-    launcherName = "Leaf Green", beta = true,
+    launcherName = "Leaf Green",
     sha1 = "574fa542ffebb14be69902d1d36f1ec0a4afd71e",
     romSize = 16 * 1024 * 1024,
     revisions = {
@@ -157,7 +156,7 @@ GameVersion.VERSIONS = {
   -- pokeemerald/include/constants/global.h:10
   emerald = {
     id = "emerald", label = "Emerald", displayName = "Pokemon Emerald",
-    launcherName = "Emerald", beta = true,
+    launcherName = "Emerald",
     sha1 = "f3ae088181bf583e55daf962a92bb46f4f1d07b7",
     romSize = 16 * 1024 * 1024,
     revisions = {
@@ -172,7 +171,7 @@ GameVersion.VERSIONS = {
   -- pokeruby/include/constants/global.h:9
   ruby = {
     id = "ruby", label = "Ruby", displayName = "Pokemon Ruby",
-    launcherName = "Ruby", beta = true,
+    launcherName = "Ruby",
     sha1 = "f28b6ffc97847e94a6c21a63cacf633ee5c8df1e",
     romSize = 16 * 1024 * 1024,
     revisions = {
@@ -189,7 +188,7 @@ GameVersion.VERSIONS = {
   -- pokeruby/include/constants/global.h:8
   sapphire = {
     id = "sapphire", label = "Sapphire", displayName = "Pokemon Sapphire",
-    launcherName = "Sapphire", beta = true,
+    launcherName = "Sapphire",
     sha1 = "3ccbbd45f8553c36463f13b938e833f652b793e4",
     romSize = 16 * 1024 * 1024,
     revisions = {

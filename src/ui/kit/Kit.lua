@@ -794,7 +794,7 @@ function Kit.chip(x, y, w, h, label, on, color, id)
 end
 
 -- A status label with no interaction: outlined text, the "INSTALLED"/"UPDATE"
--- markers on mod rows.  Pass opts.fill for a solid chip (BETA badges); ink
+-- markers on mod rows.  Pass opts.fill for a solid chip; ink
 -- then defaults to PAL.inverse so the label stays readable on the fill.
 function Kit.tag(x, y, w, h, label, color, opts)
   if not G then return end

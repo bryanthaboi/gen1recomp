@@ -1644,25 +1644,13 @@ local GAME_TABS = {
 }
 
 local HEADER_TABS = {
-  { id = "box", key = "tab-box", glyph = true, beta = true },
+  { id = "box", key = "tab-box", glyph = true },
   { id = "mods",   key = "tab-mods" },
-  { id = "online", key = "tab-online", glyph = true, beta = true },
-  { id = "skins",  key = "tab-skins", glyph = true, beta = true },
+  { id = "online", key = "tab-online", glyph = true },
+  { id = "skins",  key = "tab-skins", glyph = true },
 }
 
 LauncherView.HEADER_TABS = HEADER_TABS
-
-local BETA_TAG_OPTS = { fill = true, bold = true, ink = PAL.inverse }
-
-local function drawBetaTag(x, y, w, h)
-  Kit.tag(x, y, w, h, "BETA", PAL.yellow, BETA_TAG_OPTS)
-end
-
-local function overlayBeta(tx, ty, w, tabH, m)
-  local bh = math.floor(11 * m.s)
-  local bw = math.min(w, Kit.textWidth("micro", "BETA") + math.floor(10 * m.s))
-  drawBetaTag(tx + (w - bw) / 2, ty + tabH - bh - math.floor(2 * m.s), bw, bh)
-end
 
 local TAB_ICONS = { box = "package", mods = "puzzle", online = "globe",
   skins = "paintbrush" }
@@ -1904,7 +1892,6 @@ local function buildHeader(imp, m)
     o.image = t.icon
     o.action = chrome.tab[t.id]
     btn(imp, tx, ty, w, tabH, t.key, "", o)
-    if t.beta then overlayBeta(tx, ty, w, tabH, m) end
     Kit.textCenter("micro", Strings(TAB_LABELS[t.id]), tx, ty + tabH + 3 * m.s, w,
       o.active and PAL.text or PAL.muted)
     tx = tx + w + tabGap
@@ -2405,23 +2392,17 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
   local gap = math.floor(8 * m.s)
   local titleH = Kit.textHeight("title")
   local tagH = Kit.textHeight("micro") + math.floor(10 * m.s)
-  local betaW = info and info.beta and (Kit.textWidth("micro", "BETA") + 12 * m.s) or 0
   local status = ready and Strings("Ready")
     or imp.baseRoms and imp.baseRoms[version] and Strings("ROM FOUND")
     or locked and Strings("COMING SOON") or Strings("ROM REQUIRED")
   local statusColor = ready and PAL.green or locked and PAL.steel or PAL.yellow
   local statusW = Kit.textWidth("micro", status) + 18 * m.s
   local nameW = Kit.textWidth("title", gameName)
-  local inline = nameW + betaW + statusW + 4 * gap + 150 * m.s <= w
-  local titleW = inline and w - betaW - statusW - 4 * gap - 150 * m.s
-    or w - (betaW > 0 and betaW + gap or 0)
+  local inline = nameW + statusW + 3 * gap + 150 * m.s <= w
+  local titleW = inline and w - statusW - 3 * gap - 150 * m.s or w
   local title = Kit.ellipsize("title", gameName, titleW)
   Kit.textBold("title", title, x, y, PAL.heading)
   local tx = x + Kit.textWidth("title", title) + gap
-  if betaW > 0 then
-    drawBetaTag(tx, y + (titleH - tagH) / 2, betaW, tagH)
-    tx = tx + betaW + gap
-  end
   local sy = y + (titleH - tagH) / 2
   if not inline then tx, sy = x, y + titleH + math.floor(4 * m.s) end
   Kit.tag(tx, sy, statusW, tagH, status, statusColor)

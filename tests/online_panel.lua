@@ -1775,13 +1775,11 @@ end
 
 do
   local LauncherView = require("src.import.LauncherView")
-  local ids, beta = {}, {}
+  local ids = {}
   for _, tab in ipairs(LauncherView.HEADER_TABS or {}) do
     ids[tab.id] = true
-    beta[tab.id] = tab.beta == true
   end
   T.check(ids.online, "ONLINE is still a header tab")
-  T.check(beta.online, "and it carries the BETA badge")
   T.check(not ids.bug, "the bug tab has left the header")
 
   local routed = nil
