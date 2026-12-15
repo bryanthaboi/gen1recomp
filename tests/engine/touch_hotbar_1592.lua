@@ -58,7 +58,7 @@ check(TC.hotbarOpen, "and opens the strip")
 TC:touchreleased("t1", L.hotbar.cx, L.hotbar.cy)
 
 local cells = TC:hotbarStrip()
-eq(#cells, 7, "six host keys plus HOME")
+eq(#cells, 6, "six host keys")
 local _, _, sw, sh = require("src.core.SafeArea").windowRect()
 for _, cell in ipairs(cells) do
   check(cell.x >= 0 and cell.x + cell.w <= sw, cell.label .. " fits across")

@@ -64,8 +64,7 @@ local CONTROLS = { "dpad", "a", "b", "start", "select", "hotbar", "l", "r" }
 
 -- `gens` limits a cell to the generations whose engine handles it (nil =
 -- every generation).  COLOR is a GB/GBC palette cycle: Game3:_hotkey has no
--- "2" branch, so on Gen 3 the cell was a dead button.  HOME uses the
--- existing exit_emulator bind (TouchSkin.HOTKEYS -> "quit").
+-- "2" branch, so on Gen 3 the cell was a dead button.
 local HOTBAR = {
   { spec = "key:f1", label = "SAVE" },
   { spec = "key:f2", label = "LOAD" },
@@ -73,11 +72,8 @@ local HOTBAR = {
   { spec = "key:2", label = "COLOR", gens = { [1] = true, [2] = true } },
   { spec = "key:3", label = "TILT" },
   { spec = "key:4", label = "ZOOM" },
-  { spec = "exit_emulator", label = "HOME", confirm = "SURE?" },
 }
 
--- seconds a first HOME tap stays armed waiting for the confirming tap
-local QUIT_CONFIRM_WINDOW = 2.5
 -- seconds a notify() message stays above the key bar
 local NOTICE_HOLD = 1.6
 
@@ -583,8 +579,6 @@ function TouchControls:hotbarItems()
     if not entry.gens or (gen and entry.gens[gen]) then
       local ctl = TouchSkin.newControl(entry.spec, 0, 0, 0, 0, "rect")
       ctl.label = entry.label
-      ctl.baseLabel = entry.label
-      ctl.confirmLabel = entry.confirm
       out[#out + 1] = ctl
     end
   end
@@ -602,23 +596,6 @@ end
 function TouchControls:notify(text)
   if not text or text == "" then self.notice = nil; return end
   self.notice = { text = tostring(text), at = nowSeconds() }
-end
-
--- HOME needs two taps: the first relabels the cell, the second (within
--- QUIT_CONFIRM_WINDOW) quits.  love.quit (main.lua) turns a quit during a
--- running game on Android/iOS into returnToLauncher, for every generation,
--- and deliberately does not write the save -- hence the confirm.
-function TouchControls:_armOrQuit(ctl)
-  local t = nowSeconds()
-  if self.quitArmedAt and t - self.quitArmedAt <= QUIT_CONFIRM_WINDOW then
-    self.quitArmedAt = nil
-    if ctl then ctl.label = ctl.baseLabel end
-    if love.event and love.event.quit then love.event.quit() end
-    return
-  end
-  self.quitArmedAt = t
-  if ctl and ctl.confirmLabel then ctl.label = ctl.confirmLabel end
-  self:notify("TAP AGAIN TO RETURN HOME (UNSAVED PROGRESS IS LOST)")
 end
 
 function TouchControls:hotbarShown()
@@ -744,12 +721,6 @@ local function pressKey(key, down)
 end
 
 local function fireHotkey(self, action, pressed, ctl)
-  -- exit_emulator (skins) and the key bar's HOME cell: handled here so
-  -- every generation gets it, not only engines with a handler branch
-  if action == "quit" then
-    if pressed then self:_armOrQuit(ctl) end
-    return false
-  end
   if action == "overlay_next" then
     if pressed then TouchSkin.nextPage(ctl and ctl.nextTarget) end
     return pressed
@@ -1127,13 +1098,6 @@ function TouchControls:draw()
     end
   end
 
-  -- an armed HOME that was not confirmed in time goes back to its label
-  if self.quitArmedAt and nowSeconds() - self.quitArmedAt > QUIT_CONFIRM_WINDOW then
-    self.quitArmedAt = nil
-    for _, ctl in ipairs(self.hotbarControls or {}) do
-      if ctl.baseLabel then ctl.label = ctl.baseLabel end
-    end
-  end
   self:drawNotice(alphaMul)
 
   love.graphics.pop()
