@@ -905,10 +905,25 @@ function Game3:draw()
   if self.touchControls then self.touchControls:draw() end
 end
 
+-- one-line feedback above the touch key bar (TouchControls:notify); a
+-- no-op without touch controls, so desktop keyboards are unchanged
+function Game3:_notice(text)
+  local tc = self.touchControls
+  if tc and tc.notify then pcall(tc.notify, tc, text) end
+end
+
 function Game3:_hotkey(key)
   local hk = Input.hotkeyKey(key)
   if key == "f1" then
-    if self:quickSaveAllowed() then self:saveGame() end
+    -- both outcomes used to be silent, so a refused quick save (menu,
+    -- dialogue, script running) looked exactly like a successful one
+    if not self:quickSaveAllowed() then
+      self:_notice("CAN'T SAVE RIGHT NOW")
+    elseif self:saveGame() then
+      self:_notice("SAVED")
+    else
+      self:_notice("SAVE FAILED")
+    end
     return true
   elseif key == "f2" then
     local okLoad, saved = pcall(SaveData.load)
@@ -916,6 +931,11 @@ function Game3:_hotkey(key)
       self:_tearDownField()
       pcall(function() lazyReq("src.core.game3.ghosts").clear() end)
       self:_handleBootAction({ action = "continue" })
+      self:_notice("LOADED")
+    elseif self.phase ~= "field" then
+      self:_notice("CAN'T LOAD RIGHT NOW")
+    else
+      self:_notice("NO SAVE TO LOAD")
     end
     return true
   elseif hk == "1" then
@@ -939,6 +959,7 @@ function Game3:_hotkey(key)
     end
     return true
   elseif hk == "4" then
+    if not self:zoomGateOK() then self:_notice("ZOOM: ONLY WHILE WALKING") end
     if self:zoomGateOK() then
       local Zoom = lazyReq("src.render.Zoom")
       local Renderer = lazyReq("src.render.Renderer")
