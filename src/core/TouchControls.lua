@@ -831,9 +831,29 @@ end
 -- decided here, at press, and rides self.touches[id] for the touch's
 -- whole lifecycle; an uncaptured touch is never tracked, so wandering
 -- across a control later neither presses it nor hides the touch from mods.
+-- A rotation (the ORIENTATION option, or the device turning) resizes the
+-- surface mid-touch.  Android drops the fingers that were down without a
+-- touchreleased, so whatever they held -- typically the d-pad direction
+-- that just cycled ORIENTATION -- stays pressed, the options row keeps
+-- auto-repeating and the pad looks dead.  Release everything when the
+-- surface size changes while touches are tracked.
+function TouchControls:checkSurface()
+  local w, h = surfaceRect()
+  if self._surfW and (w ~= self._surfW or h ~= self._surfH)
+     and self.touches and next(self.touches) ~= nil then
+    self:reset()
+  end
+  self._surfW, self._surfH = w, h
+end
+
 function TouchControls:touchpressed(id, x, y)
   -- preview mode is layout-edit only: never press GB buttons
   if self.preview then return end
+  self:checkSurface()
+  -- Android reuses pointer ids.  A press on an id we still track means its
+  -- release was lost (cancelled by the OS); finish that touch first, or the
+  -- overwrite below strands its buttons held forever.
+  if self.touches and self.touches[id] then self:touchreleased(id, x, y) end
   if not (self.active and self.enabled ~= false
           and (TouchSkin.active or self.img)) then return end
   -- a controller hid the overlay; the first touch only brings it back
@@ -1027,6 +1047,7 @@ end
 -- captured or scaled with any game viewport. Also used by the launcher layout
 -- editor under preview mode.
 function TouchControls:draw()
+  self:checkSurface()
   if not self:visible() then return end
   if TouchSkin.active then
     local mul = (self.preview and self.enabled == false) and 0.45 or 1
