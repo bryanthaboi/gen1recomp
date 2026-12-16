@@ -6,15 +6,16 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-LOVE_NX_TAG="11.5-nx1"
-MANIFEST="$ROOT/scripts/switch/love-nx-11.5-nx1.sha256"
+# shellcheck source=common.sh
+. "$ROOT/scripts/switch/common.sh"
 OUTPUT="${1:-}"
 VERSION="${2:-}"
 
-fail() { printf 'error: %s\n' "$*" >&2; exit 1; }
-
 [ -n "$OUTPUT" ] || fail "usage: $0 OUTPUT.json [VERSION]"
-[ -f "$MANIFEST" ] || fail "missing love-nx manifest: $MANIFEST"
+
+LOVE_NX_TAG="$(love_nx_pin RUNTIME_TAG)"
+LOVE_NX_COMMIT="$(love_nx_pin LOVE_NX_COMMIT)"
+LOVE_NX_INPUTS="$(love_nx_inputs_sha)"
 
 if [ -z "$VERSION" ]; then
   VERSION="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo dev)"
@@ -24,20 +25,8 @@ GIT_COMMIT="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
 GIT_SHORT="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo dev)"
 BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-read_manifest_hash() {
-  local name="$1"
-  local line hash
-  line="$(grep -E "^${name}[[:space:]]+" "$MANIFEST" | head -1 || true)"
-  [ -n "$line" ] || fail "manifest missing entry for $name"
-  hash="$(printf '%s' "$line" | awk '{print $2}')"
-  case "$hash" in
-    TBD_*|"") fail "manifest hash for $name is not filled in ($hash)" ;;
-  esac
-  printf '%s' "$hash"
-}
-
-LOVE_NRO_SHA="$(read_manifest_hash love.nro)"
-LOVE_ELF_SHA="$(read_manifest_hash love.elf)"
+LOVE_NRO_SHA="$(love_nx_pin LOVE_NRO_SHA256)"
+LOVE_ELF_SHA="$(love_nx_pin LOVE_ELF_SHA256)"
 
 mkdir -p "$(dirname "$OUTPUT")"
 cat > "$OUTPUT" <<EOF
@@ -46,6 +35,8 @@ cat > "$OUTPUT" <<EOF
   "gitCommit": "$GIT_SHORT",
   "gitCommitFull": "$GIT_COMMIT",
   "loveNxTag": "$LOVE_NX_TAG",
+  "loveNxCommit": "$LOVE_NX_COMMIT",
+  "loveNxInputs": "$LOVE_NX_INPUTS",
   "loveNxChecksums": {
     "love.nro": "$LOVE_NRO_SHA",
     "love.elf": "$LOVE_ELF_SHA"

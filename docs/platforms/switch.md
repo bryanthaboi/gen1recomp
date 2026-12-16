@@ -1,7 +1,9 @@
 # Nintendo Switch
 
-Releases ship an SD-ready `gen1recomp-*-switch.zip`. Runtime target is pinned
-[love-nx](https://github.com/retronx-team/love-nx) `11.5-nx1`. Requires a
+Releases ship an SD-ready `gen1recomp-*-switch.zip`. Runtime target is
+[love-nx](https://github.com/retronx-team/love-nx) `11.5-nx1`, built from
+pinned source with a native HTTPS bridge for save sync
+([ports/switch/love-nx](../../ports/switch/love-nx/README.md)). Requires a
 console that can run Switch homebrew.
 
 - Players: [switch-install.md](../switch-install.md). Download the zip,

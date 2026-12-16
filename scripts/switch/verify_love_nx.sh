@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify pinned love-nx binaries against the manifest checksums.
+# Verify the built love-nx runtime against the checksums in love-nx.pin.
 
 set -euo pipefail
 
@@ -7,32 +7,32 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=common.sh
 . "$SCRIPT_DIR/common.sh"
 
-LOVE_NX_TAG="11.5-nx1"
-LOVE_NX_DIR="$ROOT/.bazinga/love-nx/$LOVE_NX_TAG"
-MANIFEST="$ROOT/scripts/switch/love-nx-11.5-nx1.sha256"
+LOVE_NX_DIR="$(love_nx_dir)"
+STAMP="$LOVE_NX_DIR/build.stamp"
 
-read_manifest_hash() {
-  local name="$1"
-  local line hash
-  line="$(grep -E "^${name}[[:space:]]+" "$MANIFEST" | head -1 || true)"
-  [ -n "$line" ] || fail "manifest missing entry for $name"
-  hash="$(printf '%s' "$line" | awk '{print $2}')"
-  case "$hash" in
-    TBD_*|"") fail "manifest hash for $name is not filled in ($hash)" ;;
-  esac
-  printf '%s' "$hash"
+for name in love.nro love.elf; do
+  [ -f "$LOVE_NX_DIR/$name" ] || fail_need_fetch "missing built $name at $LOVE_NX_DIR/$name"
+done
+[ -f "$STAMP" ] || fail_need_fetch "missing build stamp at $STAMP"
+
+stamp_value() {
+  local key="$1" line
+  line="$(grep -E "^${key}[[:space:]]+" "$STAMP" | head -1 || true)"
+  [ -n "$line" ] || fail_need_fetch "build stamp has no $key"
+  printf '%s' "$line" | awk '{print $2}'
 }
 
-verify_file() {
-  local name="$1"
-  local path="$LOVE_NX_DIR/$name"
-  local expected actual
-  expected="$(read_manifest_hash "$name")"
-  [ -f "$path" ] || fail_need_fetch "missing pinned $name at $path"
-  actual="$(sha256_file "$path")"
+expected_inputs="$(love_nx_inputs_sha)"
+built_inputs="$(stamp_value inputs)"
+[ "$built_inputs" = "$expected_inputs" ] \
+  || fail_need_fetch "love-nx was built from other inputs (expected $expected_inputs, got $built_inputs)"
+
+check_pinned() {
+  local name="$1" key="$2" expected actual
+  expected="$(love_nx_pin "$key")"
+  actual="$(sha256_file "$LOVE_NX_DIR/$name")"
   [ "$actual" = "$expected" ] \
-    || fail "$name checksum mismatch (expected $expected, got $actual)"
+    || fail "$name checksum mismatch (expected $expected from $key in love-nx.pin, got $actual)"
 }
-
-verify_file love.nro
-verify_file love.elf
+check_pinned love.nro LOVE_NRO_SHA256
+check_pinned love.elf LOVE_ELF_SHA256
