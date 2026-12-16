@@ -610,7 +610,8 @@ local function haveRequestBridge()
     return false
   end
   local osName = love.system.getOS and love.system.getOS()
-  return osName == "Android" or osName == "iOS" or osName == "UWP"
+  return osName == "Android" or osName == "iOS" or osName == "NX"
+    or osName == "UWP"
 end
 
 -- Is any transport available at all?  Callers gate on this, never on curl.
@@ -978,6 +979,7 @@ function HostShell.httpRequest(url, opts)
   end
 
   local argv = curlBase(false, 10, maxTime)
+  if url:match("^https://") then argv[5] = "=https" end
   push(argv, "-X", method, "-H", { abs = headerPath, prefix = "@" })
   if body then
     push(argv, "--data-binary", { abs = bodyPath, prefix = "@" })

@@ -606,7 +606,8 @@ end
 
 function Commands.load_player_starter_name(ctx)
   local flags = ctx.save.flags or {}
-  local species = flags.EVENT_CHOSE_PIKACHU and "PIKACHU"
+  local species = flags.EVENT_CHOSE_PIKACHU
+      and require("src.world.Partner").species(ctx.save, ctx.game)
     or flags.EVENT_CHOSE_CHARMANDER and "CHARMANDER"
     or flags.EVENT_CHOSE_SQUIRTLE and "SQUIRTLE"
     or flags.EVENT_CHOSE_BULBASAUR and "BULBASAUR"

@@ -197,9 +197,7 @@ local function release(game)
       if not mon then return end
       local name = monName(game, mon)
       if require("src.core.GameVersion").isYellow()
-         and mon.species == "PIKACHU"
-         and mon.otId == game.save.player.id
-         and mon.ot == game.save.player.name then
+         and require("src.world.PikachuFollower").isStarterPikachu(game.save, mon) then
         require("src.core.Sound").playCry(game.data, mon.species)
         game.stack:push(TextBox.new(game,
           romText(game.data, "_PikachuUnhappyText", nil, name)))

@@ -545,7 +545,7 @@ function ItemEffects.use(data, save, itemId, target, battle, moveIndex, ow)
         -- The stone is NOT consumed on the refuse path.
         if require("src.core.GameVersion").isYellow()
            and require("src.world.PikachuFollower").isStarterPikachu(save, target) then
-          require("src.core.Sound").playCry(data, "PIKACHU")
+          require("src.core.Sound").playCry(data, target.species)
           -- engine/items/item_effects.asm:821
           save.pikachuEmotionModifier = 4
           save.pikachuMood = 0x82

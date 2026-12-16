@@ -133,7 +133,7 @@ function GCI.export(state)
         else
           local compatible, err = Catalog.compatible(entry, entry.version)
           if not compatible then return nil, err end
-          local native = codec.fromPortMon(entry.mon, {}, false)
+          local native = codec.fromPortMon(entry.mon, { metGame = require("src.core.GameVersion").gameCode(entry.version) }, false)
           if native.species <= 0 or native.species > 412 then return nil, "A species cannot be represented by native Pokémon Box." end
           if native.heldItem > 346 then return nil, "This held item is outside original Pokémon Box's Ruby/Sapphire item range." end
           for _, move in ipairs(native.moves) do

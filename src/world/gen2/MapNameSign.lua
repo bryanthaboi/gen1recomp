@@ -3,6 +3,7 @@
 -- ../pokecrystal/engine/events/map_name_sign.asm:197
 
 local Assets = require("src.render.Assets")
+local Chrome = require("src.ui.gen2.Chrome")
 local Font = require("src.render.Font")
 local GameVersion = require("src.core.GameVersion")
 local GbcPalette = require("src.render.GbcPalette")
@@ -191,6 +192,9 @@ function MapNameSign.draw(world, w, h, posLift)
     Playfield.snap((h - 144 * scale) / 2) - (posLift or 0))
   G.scale(scale, scale)
   G.setColor(1, 1, 1, 1)
+  local colors = MapNameSign.colors(world)
+  local shaded = colors and GbcPalette.available()
+  local ttf = Font.ttfActive()
   local function blit()
     for row = 0, ROWS - 1 do
       for col = 0, COLS - 1 do
@@ -198,12 +202,23 @@ function MapNameSign.draw(world, w, h, posLift)
         if quad then G.draw(img, quad, col * 8, TOP + row * 8) end
       end
     end
-    Font.draw(s.name, MapNameSign.textX(s.name), TOP + 2 * 8)
+    if not (shaded and ttf) then
+      Font.draw(s.name, MapNameSign.textX(s.name), TOP + 2 * 8)
+    end
   end
   -- ../pokecrystal/engine/events/map_name_sign.asm:181
-  local colors = MapNameSign.colors(world)
-  if colors and GbcPalette.available() then
+  if shaded then
     GbcPalette.with(colors, blit)
+    if ttf then
+      s.codes = s.codes or Font.encode(s.name)
+      local _, drawGlyph, finish = Chrome.paletteGlyphs(colors)
+      local pen = MapNameSign.textX(s.name)
+      for i = 1, #s.codes do
+        drawGlyph(s.codes[i], pen, TOP + 2 * 8)
+        pen = pen + Font.advanceOf(s.codes[i])
+      end
+      finish()
+    end
   else
     blit()
   end

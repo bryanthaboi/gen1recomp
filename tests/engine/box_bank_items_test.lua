@@ -185,7 +185,7 @@ do
   require("src.script.Commands").set_catch_rate(ctx,1,0xA3)
   T.eq(ctx.save.party[1].catchRate,0xA3,"Yellow starter Pikachu carries the LIGHT BALL catch rate byte")
   local body=assert(io.open("data/scripts/oaks_lab_yellow.lua")):read("*a")
-  T.check(body:find('{ "give_pokemon", "PIKACHU", 5 }\n      rows[#rows + 1] = { "set_catch_rate", 1, 0xA3 }',1,true)~=nil,
+  T.check(body:find('{ "give_pokemon", partner, 5 }\n      rows[#rows + 1] = { "set_catch_rate", 1, 0xA3 }',1,true)~=nil,
     "Oak's Lab stamps the catch rate right after giving Pikachu")
 end
 

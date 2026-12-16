@@ -67,6 +67,7 @@ names("hooks", 1, [[
   battle.field_residual pokemon.level_visible
 ]])
 names("hooks", 1, "battle.style catch.nickname catch.party_full transition.style")
+names("hooks", 1, "partner.species")
 names("hooks", 2, [[
   shiny.roll gender.roll held_item.trigger breeding.compatibility phone.contact_list
   battle.enemy_switch_or_item
@@ -92,6 +93,7 @@ nativeTo("events", GEN2_VERSIONS .. " " .. GEN3_VERSIONS, [[
   roamer.moved roamer.encountered
 ]])
 nativeTo("hooks", GEN2_VERSIONS, "phone.contact_list")
+nativeTo("hooks", "yellow", "partner.species")
 nativeTo("hooks", GEN2_VERSIONS .. " " .. GEN3_VERSIONS, [[
   shiny.roll gender.roll held_item.trigger breeding.compatibility battle.enemy_switch_or_item
 ]])
@@ -170,6 +172,7 @@ sites("hooks", "23", [[
 sites("hooks", "2", [[
   phone.contact_list
 ]])
+sites("hooks", "1", "partner.species")
 
 function UnifiedCallbacks.catalog()
   return { events = shallow(catalogs.events), hooks = shallow(catalogs.hooks) }

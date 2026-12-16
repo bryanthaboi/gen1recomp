@@ -213,8 +213,9 @@ return {
       -- OaksLabPlayerReceivedMonText clears wMonDataLocation, so AskName runs (#1013)
       rows[#rows + 1] = { "show_text", "_OaksLabOakGivesText" }
       rows[#rows + 1] = { "text_sound", "Get_Key_Item" }
-      rows[#rows + 1] = { "show_text", "_OaksLabReceivedText", { RAM = "PIKACHU" } }
-      rows[#rows + 1] = { "give_pokemon", "PIKACHU", 5 }
+      local partner = require("src.world.Partner").species(game.save, game)
+      rows[#rows + 1] = { "show_text", "_OaksLabReceivedText", { RAM = partner } }
+      rows[#rows + 1] = { "give_pokemon", partner, 5 }
       rows[#rows + 1] = { "set_catch_rate", 1, 0xA3 }
       -- DisablePikachuOverworldSpriteDrawing keeps it in the ball (#1009)
       rows[#rows + 1] = { "set_field", "pikachuInBall", true }

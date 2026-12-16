@@ -81,6 +81,7 @@ tests/engine/crystal_buena_cache_2639.lua
 tests/engine/crystal_credits_bug1967.lua
 tests/engine/crystal_map_name_sign_bug1943.lua
 tests/engine/crystal_map_name_sign_speed_bug1994.lua
+tests/engine/crystal_map_name_sign_ttf.lua
 tests/engine/crystal_phone_rematch_landmark_bug2832.lua
 tests/engine/dark_cave_battle_balls_bug2562.lua
 tests/engine/dataset_views_lazy_validation.lua
@@ -845,6 +846,7 @@ tests/engine/yellow_advanced_palette_bug1639.lua
 tests/engine/yellow_gifts_gotmon_2159.lua
 tests/engine/yellow_jessie_james_obp_bug3071.lua
 tests/engine/yellow_oak_back_pikapic.lua
+tests/engine/yellow_partner_species_hook.lua
 tests/engine/yellow_viridian_old_man_bug2122.lua
 tests/engine/zero_damage_miss_ruleset_bug2153.lua
 tests/fixture_data/text.lua
@@ -858,6 +860,7 @@ tests/game3_battle_evolution_rename_test.lua
 tests/game3_battle_pokeflute_test.lua
 tests/game3_battle_rendering_test.lua
 tests/game3_battle_shiny_test.lua
+tests/game3_battle_transition_row0_view_3200_test.lua
 tests/game3_battle_transition_test.lua
 tests/game3_battle_translated_text_test.lua
 tests/game3_battle_yesno_frame_test.lua

@@ -550,6 +550,38 @@ permission that grants raw filesystem access, because no mod needs one:
 everything a mod legitimately writes is already scoped by
 `mod.storage` or the asset-transform derived root.
 
+`mod.fetch:request(url, opts)` sends a POST when you need one, for example
+to sign in to a service with the credentials in the body instead of the
+URL:
+
+```lua
+local job, err = mod.fetch:request("https://example.com/login", {
+  method = "POST",
+  body = "u=" .. user .. "&p=" .. password,
+  contentType = "application/x-www-form-urlencoded",
+  accept = "application/json",
+})
+-- later: local r = mod.fetch:poll(job); r.status, r.code, r.body
+```
+
+- `method` is `"GET"` (the default) or `"POST"`; anything else is refused.
+  `mod.fetch:get(url, opts)` takes the same options.
+- A POST must go to an `https://` URL. A GET may not carry a `body`.
+- `body` is a string of at most 512 KiB. The engine never logs it.
+- `contentType` is `application/x-www-form-urlencoded` (the default),
+  `application/json` or `text/plain`, with an optional `; charset=...`.
+  `accept` may not hold control characters.
+- `poll` adds `code`, the HTTP status. A POST answered with a 4xx or 5xx
+  still polls `"ok"` with the server's reply in `body`, so check `code`.
+- POSTs share the four-in-flight ceiling, the 30 second clamp on
+  `maxSeconds`, the `network` permission and release-on-unload with GET.
+
+Every `mod.fetch` and `mod.postLog` request is sent with a User-Agent the
+engine builds from your manifest, which a mod cannot override:
+`<id>/<version> (Gen1Recomp <engine version>; <OS>)`, for example
+`recomp_achievements_online/2.10.0 (Gen1Recomp 0.4.10; Android)`. Characters
+outside letters, digits and `. + _ -` are dropped from the version.
+
 If your mod used one of the rerouted globals, the fix is almost always
 `mod.storage`. The overlay is a compatibility floor, not a second storage
 system: it is not scoped per playthrough, it does not migrate, and it is
