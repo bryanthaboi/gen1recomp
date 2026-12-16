@@ -13,6 +13,13 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.4.14",
+          "date": "2026-12-16",
+          "size": 44829557,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.14/gen1recomp++-0.4.14-ios.ipa",
+          "localizedDescription": "smh @ belacmu\n\n## Issues closed\n\n- #1642 Gold mod translation do not work in some words\n- #3188 mod.fetch: no POST with a reply, and the User-Agent can't carry the mod's version\n- #3189 Yellow's partner species is hard-coded to PIKACHU, so a mod can't change the partner\n- #3190 Gen 3: wild catches never get an origin game, so Box exports stamp the destination game (PKHeX legality mismatch)\n- #3200 Going into battle cause a line on across the screen\n- #3201 trying mystery events on sapphire crashes\n\n## Contributors\n\n- @belacmu\n- @bryanthaboi\n- @thibautbus"
+        },
+        {
           "version": "0.4.13",
           "date": "2026-12-14",
           "size": 44831193,
