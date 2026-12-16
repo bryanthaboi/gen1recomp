@@ -2614,7 +2614,7 @@ local function currentSort(imp, scope)
     if ok and type(opts) == "table" and type(opts.modSort) == "string" then
       sortKey = opts.modSort
     end
-    imp._modSortDefault = sortKey == nil
+    imp._modSortDefault = true
     sortKey = sortKey or "popularity"
     imp.modSort = sortKey
   end
@@ -3689,6 +3689,10 @@ local function buildFindPanel(imp, x, y, w, availH, m)
     -- green check when the mod is already installed.
     local hot = Kit.hover(x, ry, w, rowH)
     Kit.card(x, ry, w, rowH, hot)
+    if entry.featured then
+      Theme.strokeRounded(x, ry, w, rowH, PAL.railGold, 1,
+        math.max(2, math.floor(2 * m.s)), Theme.radius())
+    end
     local pad = math.floor(12 * m.s)
     local px, inner = x + pad, w - 2 * pad
     local ly = ry + math.floor(8 * m.s)
@@ -3788,6 +3792,15 @@ local function buildFindPanel(imp, x, y, w, availH, m)
       Loader.dot(bx + sw, by2, dh)
       Kit.text("small", Strings("Checking..."),
         bx + sw + dh + math.floor(6 * m.s), by2, PAL.muted)
+    end
+    if entry.featured then
+      local label = Strings("FEATURED")
+      local fh = Kit.textHeight("micro") + math.floor(4 * m.s)
+      local fw = Kit.textWidth("micro", label) + math.floor(14 * m.s)
+      local fx, fy = x + math.floor(10 * m.s), ry - math.floor(fh / 2)
+      Theme.fillRounded(fx, fy, fw, fh, PAL.railGold, 1, math.floor(fh / 2))
+      Kit.textCenterBold("micro", label, fx,
+        fy + (fh - Kit.textHeight("micro")) / 2, fw, PAL.inverse)
     end
   end
 
