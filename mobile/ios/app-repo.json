@@ -13,6 +13,13 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.4.15",
+          "date": "2026-12-16",
+          "size": 44829402,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.15/gen1recomp++-0.4.15-ios.ipa",
+          "localizedDescription": "featured\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
           "version": "0.4.14",
           "date": "2026-12-16",
           "size": 44829557,
