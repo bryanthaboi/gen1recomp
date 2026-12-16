@@ -1,0 +1,3 @@
+# Keep patches byte-exact (the love-nx CMakeLists.txt they touch uses CRLF), so
+# git apply works on any checkout and the runtime build hash stays stable.
+*.patch -text

@@ -12,8 +12,8 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=common.sh
 . "$SCRIPT_DIR/common.sh"
 
-LOVE_NX_TAG="11.5-nx1"
-LOVE_NX_DIR="$ROOT/.bazinga/love-nx/$LOVE_NX_TAG"
+LOVE_NX_TAG="$(love_nx_pin RUNTIME_TAG)"
+LOVE_NX_DIR="$(love_nx_dir)"
 LOVE_ELF="$LOVE_NX_DIR/love.elf"
 # Regenerated from assets/logo/gen1recomp_cover.png by tools/brand_platform_icons.py.
 ICON="$ROOT/ports/switch/assets/icon.jpg"

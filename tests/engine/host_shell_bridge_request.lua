@@ -140,4 +140,31 @@ eq(download.path, "sdmc:/switch/gen1recomp/pokemon-love2d/mod_update_demo_1.2.0.
   "the Switch destination path reaches love-nx unchanged")
 eq(download.userAgent, "gen1recomp-mod-updater", "the mod updater user agent is preserved")
 
+love.system.httpRequest = nil
+check(not HostShell.canHttpRequest(),
+  "a Switch build without the request bridge cannot make signed requests")
+
+calls = {}
+reply = "STATUS 409\n" .. '{"winner":"other"}'
+love.system.httpRequest = function(url, method, headers, body, userAgent)
+  calls[#calls + 1] = { url = url, method = method, headers = headers,
+                        body = body, userAgent = userAgent }
+  return reply
+end
+check(HostShell.canHttpRequest(), "Switch's request bridge counts as a request transport")
+body, err, code = HostShell.httpRequest("https://sync.example/sync/save", {
+  method = "PUT",
+  body = BODY,
+  headers = { ["x-sync-token"] = TOKEN },
+  userAgent = "gen1recomp-sync",
+})
+eq(err, nil, "a Switch sync request goes through the bridge: " .. tostring(err))
+eq(code, 409, "a conflict status comes back to the caller")
+eq(body, '{"winner":"other"}', "with the body of the save that won")
+eq(#calls, 1, "exactly one bridge call is made")
+eq(calls[1].method, "PUT", "the method reaches love-nx")
+eq(calls[1].body, BODY, "the body reaches love-nx unchanged")
+eq(calls[1].headers[1], "x-sync-token", "the token header name reaches love-nx")
+eq(calls[1].headers[2], TOKEN, "and its value")
+
 T.finish("host shell bridge request")
