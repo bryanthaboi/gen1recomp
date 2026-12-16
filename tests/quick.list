@@ -81,6 +81,7 @@ tests/engine/crystal_buena_cache_2639.lua
 tests/engine/crystal_credits_bug1967.lua
 tests/engine/crystal_map_name_sign_bug1943.lua
 tests/engine/crystal_map_name_sign_speed_bug1994.lua
+tests/engine/crystal_map_name_sign_ttf.lua
 tests/engine/crystal_phone_rematch_landmark_bug2832.lua
 tests/engine/dark_cave_battle_balls_bug2562.lua
 tests/engine/dataset_views_lazy_validation.lua
