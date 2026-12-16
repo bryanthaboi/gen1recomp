@@ -275,7 +275,8 @@ M.PALLET_TOWN = {
           -- Oak's turn on screen before the battle check fires.
           if oak then oak.facing = x == 10 and "right" or "left" end
           hold(2, nil, function()
-            local battle = BattleState.newWild(game, "PIKACHU", 5)
+            local battle = BattleState.newWild(game,
+              require("src.world.Partner").species(game.save, game), 5)
             battle:makeOldManDemo("oak")
             battle.onFinish = function()
               afterPikaBattle()

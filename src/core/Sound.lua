@@ -32,8 +32,9 @@ local pikaScale = 1
 local function isPikaKey(key)
   if type(key) ~= "string" then return false end
   if key:sub(1, 8) == "pikacry:" then return true end
-  return key == "cry:PIKACHU"
+  return key:sub(1, 4) == "cry:"
     and require("src.core.GameVersion").isYellow()
+    and key == "cry:" .. require("src.world.Partner").species()
 end
 
 local function volumeFor(key)
@@ -836,7 +837,7 @@ function Sound.playPikaCry(data, n)
   pcall(src.stop, src)
   applyRate(src, 1)
   pcall(src.play, src)
-  played("cry", "PIKACHU_PCM_" .. n, "PIKACHU")
+  played("cry", "PIKACHU_PCM_" .. n, require("src.world.Partner").species())
   return src
 end
 
@@ -846,7 +847,7 @@ function Sound.playCry(data, species, pikaClip)
   if not love.audio then return nil end
   if deviceSuspended() then return nil end
   -- pokeyellow/home/pokemon.asm:140
-  if species == "PIKACHU" and pikaClip ~= false then
+  if pikaClip ~= false and species == require("src.world.Partner").species() then
     local src = Sound.playPikaCry(data, pikaClip or 1)
     if src then return src end
   end
@@ -891,7 +892,7 @@ function Sound.prewarmCry(data, species)
   local def = audio and audio.cries and audio.cries[species]
   if not def then return false end
   -- pokeyellow/home/pokemon.asm:140 -- voiced by a PCM clip instead
-  if species == "PIKACHU" and audio.pikaCries then return false end
+  if audio.pikaCries and species == require("src.world.Partner").species() then return false end
   local resolved = resolveCry(data, def, 0)
   if type(resolved) ~= "table" or not (resolved.header or resolved.chip) then
     return false

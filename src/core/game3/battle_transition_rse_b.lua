@@ -246,6 +246,8 @@ function M.register(DEF, ID, H)
           return 1
         end
         fx, y = rowSrc(fx, screenY < 0 and 0 or DH - 1)
+      elseif y < 0 then
+        fx, y = rowSrc(fx, 0)
       end
       local n = winOutside(fx.shred1[DH + y], WSPANS)
       for i = 1, n do
@@ -255,7 +257,7 @@ function M.register(DEF, ID, H)
     end,
     shift = function(fx, y, R, screenY)
       if not fx.shred1 then return 0, 0 end
-      if screenY < 0 or screenY > DH - 1 then fx, y = rowSrc(fx, screenY < 0 and 0 or DH - 1) end
+      if screenY < 0 or screenY > DH - 1 or y < 0 then fx, y = rowSrc(fx, screenY > DH - 1 and DH - 1 or 0) end
       return R.hdist(s16(fx.shred1[y]) - (fx.t.cameraX or 0)), 0
     end,
     row0 = "prev",

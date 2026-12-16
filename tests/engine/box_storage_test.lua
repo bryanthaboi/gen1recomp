@@ -61,7 +61,7 @@ local function fixture(version)
     otSecretId = 92, moves = { generation == 3 and { move = 84, pp = 17 } or "THUNDERSHOCK" },
     dvs = { attack = 7, defense = 3, speed = 9, special = 4 },
     opaque = { raw = "\000\255\127", unknown = { [7] = "keep" } } }
-  if generation == 3 then mon.heldItem = 139 end
+  if generation == 3 then mon.heldItem, mon.metGame = 139, GameVersion.gameCode(version) end
   local save = { version = version, generation = generation, party = { Store.copy(mon) },
     money = 19374, unknown = { keep = true }, rawImport = "original-template" }
   if generation == 3 then

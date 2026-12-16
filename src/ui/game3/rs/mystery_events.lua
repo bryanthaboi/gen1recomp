@@ -147,15 +147,15 @@ function M:update(input, dt)
 end
 function M:drawList()
   local FrlgFont = require("src.ui.game3.frlg_font")
-  local RomText = require("src.core.game3.rom_text")
   local colors = Kit.messageColors()
   local rows = math.min(M.VISIBLE, #self.rows)
   Chrome.stdFrame(1, 1, 28, rows * 2)
   for i = 1, rows do
     local ev = self.rows[i + self.scroll]
-    FrlgFont.draw(ev.label or "", 16, 8 + (i - 1) * 16, {colors = colors})
+    FrlgFont.draw(ev.label or "", 8, 8 + (i - 1) * 16, {colors = colors})
   end
-  FrlgFont.draw(RomText.plain("gText_SelectorArrow3"), 8, 8 + (self.cursor - self.scroll - 1) * 16, {colors = colors})
+  -- pokeruby/src/menu.c:724
+  require("src.ui.game3.rs.menu_cursor").draw(8, 8 + (self.cursor - self.scroll - 1) * 16, 28 * 8)
 end
 function M:drawNews()
   local FrlgFont = require("src.ui.game3.frlg_font")

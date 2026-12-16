@@ -845,6 +845,7 @@ tests/engine/yellow_advanced_palette_bug1639.lua
 tests/engine/yellow_gifts_gotmon_2159.lua
 tests/engine/yellow_jessie_james_obp_bug3071.lua
 tests/engine/yellow_oak_back_pikapic.lua
+tests/engine/yellow_partner_species_hook.lua
 tests/engine/yellow_viridian_old_man_bug2122.lua
 tests/engine/zero_damage_miss_ruleset_bug2153.lua
 tests/fixture_data/text.lua
@@ -858,6 +859,7 @@ tests/game3_battle_evolution_rename_test.lua
 tests/game3_battle_pokeflute_test.lua
 tests/game3_battle_rendering_test.lua
 tests/game3_battle_shiny_test.lua
+tests/game3_battle_transition_row0_view_3200_test.lua
 tests/game3_battle_transition_test.lua
 tests/game3_battle_translated_text_test.lua
 tests/game3_battle_yesno_frame_test.lua

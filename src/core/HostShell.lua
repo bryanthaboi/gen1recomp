@@ -978,6 +978,7 @@ function HostShell.httpRequest(url, opts)
   end
 
   local argv = curlBase(false, 10, maxTime)
+  if url:match("^https://") then argv[5] = "=https" end
   push(argv, "-X", method, "-H", { abs = headerPath, prefix = "@" })
   if body then
     push(argv, "--data-binary", { abs = bodyPath, prefix = "@" })

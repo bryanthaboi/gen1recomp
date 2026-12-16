@@ -336,6 +336,9 @@ function Catching.storeCaught(session, foeBattler, ballId, opts)
   -- pokefirered/src/pokemon.c:1817
   mon.metLocation = Pokemon.currentMapSec(session) or mon.metLocation
   mon.metLevel = tonumber(mon.level) or tonumber(mon.metLevel)
+  -- pokefirered/src/pokemon.c:1819
+  -- pokeemerald/src/pokemon.c:2260
+  if mon.metGame == nil then mon.metGame = require("src.core.game3.party").metGame() end
   -- pokefirered/src/pokemon_summary_screen.c:2633 GetMapNameGeneric_
   local okSec, secName = pcall(function()
     local Sections = require("src.import.gba.map_sections_extract")

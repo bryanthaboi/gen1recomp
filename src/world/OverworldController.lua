@@ -2453,7 +2453,9 @@ function OverworldState:syncSurfingPikachu()
     return
   end
   local mon = self:partyKnows("SURF")
-  p.surfingPikachu = mon ~= nil and mon.species == "PIKACHU" or false
+  p.surfingPikachu = mon ~= nil
+    and require("src.world.Partner").is(mon.species, Game and Game.save, Game)
+    or false
 end
 
 -- _LeaveMapAnim drops the companion's sprite before the animation starts and

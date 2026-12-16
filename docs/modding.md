@@ -739,6 +739,18 @@ Sapphire and Emerald `mon.species` is the numeric species and ctx adds
 `species` (name) and `speciesId` (number), as `catch.nickname` does. Under API
 3, `ctx.mon` is the portable mon record.
 
+## Yellow's partner species
+
+Yellow picks the player's partner by species plus the player's OT ID and name, as the cart's `IsThisPartyMonStarterPikachu` does. That covers the follower, happiness and mood, the PC refusals, the surfing sprite, the recorded cries and PIKACHU VOL, the evolution-stone refusal, the Oak's Lab gift and the Pallet Town grass battle. `partner.species` names the species:
+
+```lua
+mod.hooks:wrap("partner.species", function(next, ctx)
+  return "CLEFAIRY"
+end)
+```
+
+`ctx` is `{ save, game }`. With nothing wrapped the answer is `PIKACHU`. Return a species id; any other value keeps `PIKACHU`. The hook is asked on Yellow only, so Red and Blue always answer `PIKACHU`. The cry paths ask with no save, so `ctx.save` and `ctx.game` can be nil; answer from the mod's own state. The OT check still applies, so a gift or wild mon of the partner species from another mod is an ordinary mon. The title screen, the Oak speech demo and the follower sheet have their own seams.
+
 ## Gifts
 
 `pokemon.before_give` fires just before a scripted gift is built, and a
@@ -1695,8 +1707,9 @@ end
 ```
 
 `get(url, opts)` returns an opaque handle, or `nil` plus a reason. `opts`
-takes `accept` (a request Accept header) and `maxSeconds` (clamped to 30).
-`poll(handle)` returns `{ status, body, err, progress }` where `status` is
+takes `accept` (a request Accept header) and `maxSeconds` (clamped to 30),
+plus `method`, `body` and `contentType` for a POST (see below).
+`poll(handle)` returns `{ status, body, err, code, progress }` where `status` is
 `"pending"`, `"ok"`, `"error"` or `"cancelled"`; it is a copy, and it never
 blocks, so calling it every frame is the intended use. `release(handle)`
 frees a finished job - do it, or you will hit the ceiling. `cancel(handle)`
@@ -1713,9 +1726,21 @@ The rules worth knowing before you design around it:
   `get` returns `nil` and a reason until you release something.
 - **Handles are yours alone.** A handle from another mod, a fabricated
   table, or a guessed number all poll as `"error"`.
-- **Your mod id is in the User-Agent**, so a server operator can see who is
-  calling and a mod cannot pose as the launcher.
+- **The engine writes the User-Agent**:
+  `<id>/<version> (Gen1Recomp <engine version>; <OS>)`, so a server operator
+  can see which mod and version is calling and a mod cannot pose as the
+  launcher.
 - Jobs are released when your mod unloads.
+
+**POST.** `mod.fetch:request(url, { method = "POST", body = "...",
+contentType = "application/x-www-form-urlencoded" })` sends a body and returns
+the reply through the same handle, so credentials go in the body rather than
+the URL. POST is https only, and a redirect never drops to http. The body is a
+string up to 512 KiB, and `contentType` is
+`application/x-www-form-urlencoded` (the default), `application/json` or
+`text/plain`, optionally with `; charset=...`. `accept` and `maxSeconds` work
+as for `get`. A 4xx or 5xx reply still polls `"ok"`, so check `code`. The
+engine never logs a request body.
 
 This is deliberately not `love.thread`. A LÖVE thread is a fresh Lua state
 with a full standard library that the sandbox cannot reach, so handing one
@@ -1751,7 +1776,7 @@ polled and released through `mod.fetch:poll` / `mod.fetch:release`. `opts`
 is a closed list with one switch: `format`, either `"text"` (the default)
 or `"json"`. `json` wraps the body in an envelope of `{ ts, mod, format,
 body }` so a server can attribute and sort reports; any other key or value
-is refused before a job is submitted. The body is capped at 64 KB, the
+is refused before a job is submitted. The body is capped at 512 KiB, the
 transfer is bounded by the same worker ceilings as `mod.fetch`, and the
 response body is never returned to the mod.
 
@@ -1934,7 +1959,7 @@ local hasEvent = mod:supports("events", "world.stepped")
 
 Surfaces are `content`, `world`, `hooks` and `events`. Every content handle also has `supports()` and an `available` boolean. Content and world answers describe implemented interfaces; game state may still refuse a call.
 
-For `hooks` and `events` the answer is **native per version**: a name returns true only on the versions that have a call site. Names with a call site in every generation (`pokemon.level_visible`, `battle.field_residual`, `core.logic_speed`, `trainer.before_battle`, `catch.nickname`, `battle.style`, `catch.party_full`, `pokemon.before_give`, `item.use`, `world.talk`) are true on every game, and a name raised in only some generations answers true for those generations alone (`transition.style` is Gen 1 and Gen 2; `mod.options_changed` is true everywhere); Gen 2 additions follow the cart (`phone.call_received`, `radio.channel`, `phone.contact_list` and the intro cinema are Gold, Silver and Crystal only; `shiny.roll`, `gender.roll`, `held_item.trigger`, `breeding.compatibility`, `egg.hatched`, `happiness.changed`, `pokerus.infected` and the roamer events are true on Gen 2 and Gen 3). Custom `mod.<id>.*` events are always true.
+For `hooks` and `events` the answer is **native per version**: a name returns true only on the versions that have a call site. Names with a call site in every generation (`pokemon.level_visible`, `battle.field_residual`, `core.logic_speed`, `trainer.before_battle`, `catch.nickname`, `battle.style`, `catch.party_full`, `pokemon.before_give`, `item.use`, `world.talk`) are true on every game, and a name raised in only some generations answers true for those generations alone (`transition.style` is Gen 1 and Gen 2; `partner.species` is Yellow only; `mod.options_changed` is true everywhere); Gen 2 additions follow the cart (`phone.call_received`, `radio.channel`, `phone.contact_list` and the intro cinema are Gold, Silver and Crystal only; `shiny.roll`, `gender.roll`, `held_item.trigger`, `breeding.compatibility`, `egg.hatched`, `happiness.changed`, `pokerus.infected` and the roamer events are true on Gen 2 and Gen 3). Custom `mod.<id>.*` events are always true.
 
 `hooks:wrap`, `events:on` and `events:once` accept any catalogued name on any game, so one source file loads everywhere; a subscription to a name the game does not raise simply never fires. Unknown names raise. Check `mod:supports` before relying on a callback.
 

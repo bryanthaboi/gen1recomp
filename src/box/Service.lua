@@ -160,6 +160,12 @@ function Service:deposit(source, refs, box, expectedBody, repair)
       end
       if #matches == 1 then returned = matches[1] end
     end
+    if generation == 3 and mon.metGame == nil then
+      local was = returned and nextState.departures[returned].entry
+      mon = Store.copy(mon)
+      if was and was.mon and was.mon.metGame ~= nil then mon.metGame = was.mon.metGame
+      else Records.stampOrigin(generation, mon, was and was.version or source.version) end
+    end
     local entry = returned and Store.copy(nextState.departures[returned].entry) or { id = nextState.nextId }
     entry.version, entry.generation, entry.slotId, entry.cartId = source.version, generation, source.slotId, sourceCart(source)
     entry.mon, entry.display = Store.copy(mon), Catalog.describe(source.version, mon)
@@ -180,6 +186,7 @@ function Service:withdraw(source, refs, pcBox, repair)
   for _, ref in ipairs(refs) do
     local entry = Store.at(nextState, ref.box, ref.slot)
     if not entry or ids[entry.id] then return nil, "A selected Box Pokémon is missing." end
+    Records.stampOrigin(entry.generation, entry.mon, entry.version)
     if entry.generation ~= GameVersion.generation(source.version) then
       local converted, convertWhy = require("src.box.Migration").convert(entry, source.version)
       if not converted then return nil, tostring(entry.display and entry.display.name or "This Pokémon") .. ": " .. tostring(convertWhy) end

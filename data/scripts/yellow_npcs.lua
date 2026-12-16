@@ -74,7 +74,8 @@ M.CELADON_MANSION_1F = {
       end
       run(ow, rows, npc, function()
         if cry then
-          require("src.core.Sound").playCry(game.data, "PIKACHU", 23)
+          require("src.core.Sound").playCry(game.data,
+            require("src.world.Partner").species(game.save, game), 23)
         end
         if done then done() end
       end)

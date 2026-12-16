@@ -63,6 +63,13 @@ local function catalog(version)
   return require("src.box.Catalog").get(version)
 end
 
+function Records.stampOrigin(generation, mon, version)
+  if generation ~= 3 or type(mon) ~= "table" or mon.metGame ~= nil then return mon end
+  local code = require("src.core.GameVersion").gameCode(version)
+  if type(code) == "number" then mon.metGame = code end
+  return mon
+end
+
 function Records.enterBox(version, generation, mon)
   if type(mon) ~= "table" then return mon end
   if generation == 2 then

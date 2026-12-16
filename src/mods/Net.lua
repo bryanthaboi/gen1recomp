@@ -82,11 +82,92 @@ function Net.available()
   return okAvail and avail and true or false
 end
 
+local METHODS = { GET = true, POST = true }
+
+local CONTENT_TYPES = {
+  ["application/x-www-form-urlencoded"] = true,
+  ["application/json"] = true,
+  ["text/plain"] = true,
+}
+
+local function token(value, fallback, limit)
+  local text = tostring(value or ""):gsub("[^%w%.%+_%-]", "")
+  if text == "" then return fallback end
+  return text:sub(1, limit)
+end
+
+function Net.userAgent(loader, modId)
+  local mod = loader and loader.mods and loader.mods[modId]
+  local version = token(mod and mod.manifest and mod.manifest.version, "0", 32)
+  local engine = token(require("src.core.Version").engine, "0", 32)
+  local osName = "Unknown"
+  local sys = rawget(_G, "love") and love.system
+  if sys and type(sys.getOS) == "function" then
+    local ok, name = pcall(sys.getOS)
+    if ok and type(name) == "string" then
+      local clean = name:gsub("[^%w%._ %-]", ""):sub(1, 32)
+      if clean:match("%S") then osName = clean end
+    end
+  end
+  return ("%s/%s (Gen1Recomp %s; %s)"):format(token(modId, "mod", 64),
+    version, engine, osName)
+end
+
+local function headerValueDenial(name, value)
+  if #value > 256 then return name .. " is too long" end
+  if value:find("[%c\128-\255]") then
+    return name .. " may not contain control or non-ASCII characters"
+  end
+  return nil
+end
+
+local function contentTypeDenial(value)
+  if type(value) ~= "string" then return "contentType must be a string" end
+  local base, charset = value:lower():match("^%s*([^;%s]+)%s*(.-)%s*$")
+  if not base or not CONTENT_TYPES[base] then
+    return ("contentType %q is not allowed (application/x-www-form-urlencoded, "
+      .. "application/json or text/plain)"):format(value)
+  end
+  if charset ~= "" and not charset:match("^;%s*charset=[%w_%-]+$") then
+    return ("contentType %q is not allowed (only a charset parameter may "
+      .. "follow the type)"):format(value)
+  end
+  return nil
+end
+
 -- Returns an opaque handle, or nil plus a reason.
-function Net.get(loader, modId, url, opts)
+function Net.request(loader, modId, url, opts)
   local denial = Net.urlDenial(url)
   if denial then return nil, denial end
   opts = type(opts) == "table" and opts or {}
+  local method = opts.method == nil and "GET" or opts.method
+  method = type(method) == "string" and method:upper() or ""
+  if not METHODS[method] then
+    return nil, ("method %q is not allowed (GET and POST only)")
+      :format(tostring(opts.method))
+  end
+  local accept = type(opts.accept) == "string" and opts.accept or nil
+  if accept then
+    denial = headerValueDenial("accept", accept)
+    if denial then return nil, denial end
+  end
+  local body, contentType
+  if method == "GET" then
+    if opts.body ~= nil then return nil, "a GET request cannot carry a body" end
+  else
+    if not url:lower():match("^https://") then
+      return nil, "POST requires an https:// url"
+    end
+    body = opts.body == nil and "" or opts.body
+    if type(body) ~= "string" then return nil, "body must be a string" end
+    if #body > Net.MAX_BODY then
+      return nil, ("body too large (%d bytes, limit %d)"):format(#body, Net.MAX_BODY)
+    end
+    contentType = opts.contentType == nil
+      and "application/x-www-form-urlencoded" or opts.contentType
+    denial = contentTypeDenial(contentType)
+    if denial then return nil, denial end
+  end
   local b = bucket(loader, modId)
   if inflight(b) >= Net.MAX_INFLIGHT then
     return nil, ("too many requests in flight (limit %d); poll and release "
@@ -95,17 +176,31 @@ function Net.get(loader, modId, url, opts)
   local maxSeconds = tonumber(opts.maxSeconds) or Net.MAX_SECONDS
   if maxSeconds > Net.MAX_SECONDS then maxSeconds = Net.MAX_SECONDS end
   if maxSeconds < 1 then maxSeconds = 1 end
-  -- The mod is named in the agent string so a server operator can see which
-  -- mod is calling them, and a mod cannot pretend to be the launcher.
-  local id = fetch().get(url, {
-    userAgent = "gen1recomp-mod/" .. tostring(modId),
-    accept = type(opts.accept) == "string" and opts.accept or nil,
-    maxSeconds = maxSeconds,
-  })
+  local userAgent = Net.userAgent(loader, modId)
+  local id
+  if method == "GET" then
+    id = fetch().get(url, {
+      userAgent = userAgent,
+      accept = accept,
+      maxSeconds = maxSeconds,
+    })
+  else
+    local headers = { "Content-Type: " .. contentType }
+    if accept then headers[2] = "Accept: " .. accept end
+    id = fetch().request(url, {
+      method = method,
+      body = body,
+      headers = headers,
+      userAgent = userAgent,
+      maxSeconds = maxSeconds,
+    })
+  end
   local handle = {}
   b[handle] = id
   return handle
 end
+
+Net.get = Net.request
 
 -- The closed list of postLog format switches.  Anything outside it is a
 -- caller bug, rejected before a job is submitted, so the surface stays
@@ -154,7 +249,7 @@ function Net.postLog(loader, modId, logUrl, body, opts)
     contentType = "application/json"
   end
   local id = fetch().post(logUrl, payload, {
-    userAgent = "gen1recomp-mod/" .. tostring(modId),
+    userAgent = Net.userAgent(loader, modId),
     contentType = contentType,
     maxSeconds = Net.MAX_SECONDS,
   })
@@ -171,7 +266,7 @@ function Net.poll(loader, modId, handle)
   if not id then return { status = "error", err = "unknown request" } end
   local st = fetch().poll(id)
   return { status = st.status, body = st.body, err = st.err,
-           progress = st.progress }
+           code = st.code, progress = st.progress }
 end
 
 function Net.release(loader, modId, handle)

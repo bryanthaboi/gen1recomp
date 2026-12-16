@@ -7,8 +7,9 @@
 -- session markers live on the overworld state, not the save).
 
 local function surfingPikachu(game)
+  local partner = require("src.world.Partner").species(game.save, game)
   for _, mon in ipairs(game.save.party or {}) do
-    if mon.species == "PIKACHU" then
+    if mon.species == partner then
       for _, mv in ipairs(mon.moves or {}) do
         if mv.id == "SURF" then return mon end
       end
