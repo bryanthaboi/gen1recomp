@@ -766,8 +766,8 @@ local view = (function()
   f:close()
   return src
 end)()
-check(view:find("imp._modSortDefault = sortKey == nil", 1, true) ~= nil,
-  "featured pinning is on only while no sort was ever picked")
+check(view:find("imp._modSortDefault = true", 1, true) ~= nil,
+  "a sort restored from options keeps featured pinning on until one is picked")
 check(view:find("imp._modSortDefault = false", 1, true) ~= nil,
   "picking a sort turns the pinning off")
 check(view:find('if pinFeatured then sorted = require("src.mods.ModIndex").pinFeatured(sorted) end', 1, true) ~= nil,
