@@ -2614,6 +2614,7 @@ local function currentSort(imp, scope)
     if ok and type(opts) == "table" and type(opts.modSort) == "string" then
       sortKey = opts.modSort
     end
+    imp._modSortDefault = sortKey == nil
     sortKey = sortKey or "popularity"
     imp.modSort = sortKey
   end
@@ -3618,13 +3619,15 @@ local function buildFindPanel(imp, x, y, w, availH, m)
   end
 
   local sortKey = currentSort(imp, "find")
+  local pinFeatured = imp._modSortDefault == true
+  local cacheKey = pinFeatured and (sortKey .. "+featured") or sortKey
 
   -- Same caching rule as the MODS tab: the comparator allocates, so only
   -- re-sort when the inputs actually change.
   local statsSort = sortKey ~= "name"
   local rev = statsSort and (imp._findStatsRev or 0) or 0
   local fcache = imp._findSortCache
-  if sortCacheOk(fcache, rows, sortKey, rev, imp._findStatsPending ~= nil) then
+  if sortCacheOk(fcache, rows, cacheKey, rev, imp._findStatsPending ~= nil) then
     rows = fcache.list
   else
     local scratch = imp._findSortScratch or {}
@@ -3644,7 +3647,8 @@ local function buildFindPanel(imp, x, y, w, availH, m)
     sortAsc = sortKey == "name"
     table.sort(scratch, decCompare)
     local sorted = undecorate(scratch, n)
-    imp._findSortCache = { src = rows, key = sortKey, rev = rev,
+    if pinFeatured then sorted = require("src.mods.ModIndex").pinFeatured(sorted) end
+    imp._findSortCache = { src = rows, key = cacheKey, rev = rev,
       at = Kit.time, list = sorted }
     rows = sorted
   end
@@ -4728,6 +4732,7 @@ local function buildSortModal(imp, m)
       kind = (cur == key) and "primary" or "ghost", font = "small",
       action = function()
         imp.modSort = key
+        imp._modSortDefault = false
         imp._sortPopup = nil
         pcall(function()
           local SaveData = require("src.core.SaveData")
