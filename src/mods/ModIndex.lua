@@ -224,6 +224,7 @@ local function parseEntry(raw)
     last_release = str(raw.last_release),
     latest = parseLatest(raw.latest),
     update_check = str(raw.update_check) or "pending",
+    featured = raw.featured == true,
   }
 end
 
@@ -305,7 +306,17 @@ local function parseCartEntry(raw)
     last_release = str(raw.last_release),
     latest = parseLatest(raw.latest),
     update_check = str(raw.update_check) or "pending",
+    featured = raw.featured == true,
   }
+end
+
+function ModIndex.pinFeatured(list)
+  local out, rest = {}, {}
+  for _, e in ipairs(list or {}) do
+    if e.featured then out[#out + 1] = e else rest[#rest + 1] = e end
+  end
+  for _, e in ipairs(rest) do out[#out + 1] = e end
+  return out
 end
 
 -- True for a listing that installs through CartStore, not the mod installer.

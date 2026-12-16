@@ -742,4 +742,35 @@ do
     "a cartless feed offers no base games")
 end
 
+do
+  local plain = {}
+  for k, v in pairs(NUZLOCKE) do plain[k] = v end
+  local pick = {}
+  for k, v in pairs(NUZLOCKE) do pick[k] = v end
+  pick.id, pick.title, pick.featured = "voxel", "Voxel", true
+  local index = ModIndex.parse(feed({ plain, pick }))
+  eq(index.mods[1].featured, false, "an unflagged listing is not featured")
+  eq(index.mods[2].featured, true, "featured is kept")
+  local a = { id = "a" }
+  local b = { id = "b", featured = true }
+  local c = { id = "c" }
+  local d = { id = "d", featured = true }
+  local out = ModIndex.pinFeatured({ a, b, c, d })
+  eq(table.concat({ out[1].id, out[2].id, out[3].id, out[4].id }, ","), "b,d,a,c",
+    "featured listings go first, each group keeps its sorted order")
+end
+
+local view = (function()
+  local f = assert(io.open("src/import/LauncherView.lua", "r"))
+  local src = f:read("*a")
+  f:close()
+  return src
+end)()
+check(view:find("imp._modSortDefault = sortKey == nil", 1, true) ~= nil,
+  "featured pinning is on only while no sort was ever picked")
+check(view:find("imp._modSortDefault = false", 1, true) ~= nil,
+  "picking a sort turns the pinning off")
+check(view:find('if pinFeatured then sorted = require("src.mods.ModIndex").pinFeatured(sorted) end', 1, true) ~= nil,
+  "FIND MODS pins featured listings on top of the default sort")
+
 T.finish("mod index")
