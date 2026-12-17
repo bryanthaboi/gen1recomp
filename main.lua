@@ -121,6 +121,12 @@ do
             local function closeCrash()
               local Lifecycle = package.loaded["src.core.SessionLifecycle"]
               if Lifecycle and Lifecycle.endProcess then pcall(Lifecycle.endProcess) end
+              local ModThreads = package.loaded["src.mods.ModThreads"]
+              local onIOS = love.system and love.system.getOS and love.system.getOS() == "iOS"
+              if ModThreads and ModThreads.modCodeRan and onIOS then
+                pcall(ModThreads.settle, 1)
+                os.exit(1)
+              end
               return 1
             end
             return function()
@@ -599,13 +605,16 @@ end
 
 local deferredLaunchRequest
 
-local function rebuildLauncherInProcess(opts)
+local function rebuildLauncherInProcess(opts, sessionEnded)
   if require("src.core.RequireGuard").repair() then
     print("boot: restored love.filesystem searcher (see #2001)")
   end
 
   local currentVersion = require("src.core.GameVersion").get()
-  SessionLifecycle.endGameSession(Game)
+  if not sessionEnded then
+    SessionLifecycle.endGameSession(Game)
+    require("src.mods.ModThreads").settle(1)
+  end
   Game = nil
   pcall(function() require("src.online.Trade").hostIsLive = nil end)
   local syncEngine = package.loaded["src.sync.SyncEngine"]
@@ -624,6 +633,7 @@ local function rebuildLauncherInProcess(opts)
   if cartId then SaveData.refreshSlotResolution("cart_" .. cartId) end
 
   applySavedOrientation()
+  applySavedAudioMode()
 
   local preload = require("src.mods.LauncherMods").translationStrings()
   if preload then require("src.core.Strings").load({ strings = preload }) end
@@ -637,6 +647,10 @@ local function rebuildLauncherInProcess(opts)
   if Importer.ignoreReturningPointer then
     Importer:ignoreReturningPointer()
   end
+  local driverPath = os.getenv("POKEPORT_DRIVER")
+  if driverPath then
+    driverCo = coroutine.create(assert(loadfile(driverPath))())
+  end
   if type(opts.request) == "table" then deferredLaunchRequest = opts.request end
 end
 
@@ -646,12 +660,23 @@ local function returnToLauncher(opts)
   if not require("src.core.HostShell").canRestart() then
     return rebuildLauncherInProcess(opts)
   end
+  local onIOS = love.system and love.system.getOS and love.system.getOS() == "iOS"
+  if onIOS and require("src.mods.ModThreads").modCodeRan then
+    require("src.core.HostShell").restarting = false
+    rebuildLauncherInProcess(opts)
+    return "in_process"
+  end
+  SessionLifecycle.endGameSession(Game)
+  if not require("src.mods.ModThreads").settle(1) then
+    require("src.core.HostShell").restarting = false
+    rebuildLauncherInProcess(opts, true)
+    return "in_process"
+  end
   quitToLauncher = true
   local handoff = { tab = opts.tab, invite = opts.invite, request = opts.request }
   local okEncode, body = pcall(require("src.core.SaveSerializer").encode, handoff)
   pcall(love.filesystem.write, RELAUNCH_MARKER, okEncode and body or "return {}\n")
 
-  SessionLifecycle.endGameSession(Game)
   Game = nil
   autopilot = nil
   driverCo = nil
@@ -1764,11 +1789,16 @@ function love.quit()
   if wouldReturnToLauncher then
     local HostShell = require("src.core.HostShell")
     if HostShell.restarting and HostShell.canRestart() then
-      returnToLauncher({ restarting = true })
+      if returnToLauncher({ restarting = true }) == "in_process" then return true end
     else
       returnToLauncher()
       return true
     end
+  end
+  local HostShell = require("src.core.HostShell")
+  if HostShell.restarting and not quitToLauncher and not require("src.mods.ModThreads").settle(1) then
+    HostShell.restarting = false
+    return true
   end
   -- Only a quit that really proceeds ends the profilers: the editor prompt
   -- and the quit-to-launcher paths above return true and keep the run alive

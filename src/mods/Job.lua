@@ -17,6 +17,7 @@
 
 local SafePath = require("src.mods.SafePath")
 local JobAssetIO = require("src.mods.JobAssetIO")
+local ModThreads = require("src.mods.ModThreads")
 
 local Job = {}
 
@@ -154,6 +155,7 @@ function Job.run(loader, modId, modPath, script, arg, opts)
   local started = pcall(thread.start, thread, modId, safe, argName, resultName,
     permissions, assetJson)
   if not started then return nil, "could not start a job thread" end
+  ModThreads.track(modId, thread)
 
   liveGlobal = liveGlobal + 1
   local handle = {}

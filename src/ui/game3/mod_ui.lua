@@ -17,14 +17,51 @@ local function emit(name, state)
   if ModRuntime.wants(name) then ModRuntime.emit(name, { state = state }) end
 end
 
-local function adapterFor(state)
-  local adapter = { isMenu = true, state = state }
-  function adapter.update(dt)
-    local update = callback(state, "update")
-    if update then update(state, dt) end
+local sinks = {}
+
+local function layerOf(id)
+  for _, layer in ipairs(Stack._layers) do
+    if layer.id == id then return layer end
   end
-  function adapter.handleInput() end
+  return nil
+end
+
+local function flushSinks()
+  for id in pairs(sinks) do
+    sinks[id] = nil
+    Stack.pop(id)
+  end
+end
+
+local function adapterFor(state, id)
+  local adapter = { isMenu = true, state = state, id = id }
+  function adapter.close()
+    adapter.closed = true
+    sinks[id] = true
+    local layer = layerOf(id)
+    if layer then
+      layer.hideBelow = false
+      layer.fullscreen = nil
+    end
+  end
+  local function drop()
+    sinks[id] = nil
+    Stack.pop(id)
+  end
+  function adapter.update(dt)
+    if adapter.closed then return drop() end
+    local update = callback(state, "update")
+    if not update then return end
+    adapter.ticking = true
+    local ok, err = pcall(update, state, dt)
+    adapter.ticking = false
+    if not ok then error(err, 0) end
+  end
+  function adapter.handleInput()
+    if adapter.closed then drop() end
+  end
   function adapter.draw()
+    if adapter.closed then return end
     local draw = callback(state, "draw")
     if not draw then return end
     local offset = not state.gbaCanvas
@@ -60,8 +97,10 @@ function Facade:push(state, ...)
   serial = serial + 1
   local id = "modui:" .. serial
   local opaque = state.isOpaque == true
-  self.entries[#self.entries + 1] = { id = id, state = state }
-  Stack.push(id, adapterFor(state), { isMenu = true, hideBelow = opaque, fullscreen = opaque })
+  local adapter = adapterFor(state, id)
+  flushSinks()
+  self.entries[#self.entries + 1] = { id = id, state = state, adapter = adapter }
+  Stack.push(id, adapter, { isMenu = true, hideBelow = opaque, fullscreen = opaque })
   local enter = callback(state, "enter")
   if enter then enter(state, ...) end
   emit("screen.pushed", state)
@@ -71,7 +110,11 @@ function Facade:pop()
   self:prune()
   local entry = table.remove(self.entries)
   if not entry then return nil end
-  Stack.pop(entry.id)
+  if entry.adapter and entry.adapter.ticking then
+    entry.adapter.close()
+  else
+    Stack.pop(entry.id)
+  end
   release(entry)
   return entry.state
 end
@@ -98,6 +141,7 @@ function Facade:draw()
 end
 
 Stack.onClear(function()
+  sinks = {}
   for facade in pairs(facades) do facade:prune() end
 end)
 
@@ -165,6 +209,52 @@ end
 
 Bridge.TextBox = setmetatable(Public, { __index = function(_, key)
   return require("src.render.TextBox")[key]
+end })
+
+local Font = {}
+
+local function glyphFont()
+  return require("src.ui.game3.frlg_font")
+end
+
+local function textOpts(FrlgFont)
+  return { colors = FrlgFont.COLOR.NORMAL }
+end
+
+function Font.width(text)
+  local FrlgFont = glyphFont()
+  return FrlgFont.measure(tostring(text), textOpts(FrlgFont)) or 0
+end
+
+function Font.draw(text, x, y)
+  local FrlgFont = glyphFont()
+  text = tostring(text)
+  FrlgFont.draw(text, x, y, textOpts(FrlgFont))
+  return Font.width(text)
+end
+
+function Font.lineHeight()
+  return glyphFont().linePitch()
+end
+
+function Font.drawCode(code, x, y)
+  local Theme = require("src.ui.Theme")
+  local ch = (code == Theme.cursor and "▶") or (code == Theme.moreArrow and "▼") or nil
+  if ch then Font.draw(ch, x, y) end
+end
+
+function Font.drawBox(tx, ty, tw, th, fill)
+  require("src.ui.game3.chrome").stdFrame(tx + 1, ty + 1, tw - 2, th - 2)
+  if type(fill) == "table" and fill[1] and fill[2] and fill[3] then
+    local r, g, b, a = love.graphics.getColor()
+    love.graphics.setColor(fill[1] / 255, fill[2] / 255, fill[3] / 255, 1)
+    love.graphics.rectangle("fill", (tx + 1) * 8, (ty + 1) * 8, (tw - 2) * 8, (th - 2) * 8)
+    love.graphics.setColor(r, g, b, a)
+  end
+end
+
+Bridge.Font = setmetatable(Font, { __index = function(_, key)
+  return require("src.render.Font")[key]
 end })
 
 return Bridge

@@ -205,6 +205,28 @@ package.loaded["src.core.SessionLifecycle"] = { endProcess = function() ended = 
 local clickLoop = love.errorhandler("src/core/Game2.lua:42: crash")
 eq(clickLoop(), 1, "clicking Close game exits the crash screen")
 eq(ended, 1, "closing the crash screen stops process workers before the restart")
+
+local realThreads = package.loaded["src.mods.ModThreads"]
+local realGetOS, realExit = love.system.getOS, os.exit
+local exits, settles = {}, 0
+os.exit = function(code) exits[#exits + 1] = code end
+local function closeOn(osName, modCodeRan)
+  exits, settles, ended = {}, 0, 0
+  love.system.getOS = function() return osName end
+  package.loaded["src.mods.ModThreads"] = { modCodeRan = modCodeRan,
+    settle = function() settles = settles + 1 return false end }
+  return love.errorhandler("src/core/Game2.lua:42: crash")()
+end
+closeOn("iOS", true)
+eq(ended, 1, "iOS crash close after mods ran still stops process workers")
+eq(settles, 1, "iOS crash close after mods ran waits for mod threads")
+eq(exits[1], 1, "iOS crash close after mods ran ends the process instead of restarting LOVE")
+eq(closeOn("iOS", false), 1, "iOS crash close with no mod code keeps the restart")
+eq(#exits, 0, "iOS crash close with no mod code does not end the process")
+eq(closeOn("OS X", true), 1, "desktop crash close after mods ran keeps its return")
+eq(#exits, 0, "desktop crash close never calls os.exit")
+love.system.getOS, os.exit = realGetOS, realExit
+package.loaded["src.mods.ModThreads"] = realThreads
 package.loaded["src.core.SessionLifecycle"] = realLifecycle
 
 love.event.poll = function()

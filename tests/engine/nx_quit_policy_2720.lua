@@ -21,7 +21,7 @@ local function scenario(osName, state, options)
   options = options or {}
   local stats = { events = {}, joins = 0, presence = 0, markers = 0,
     sessions = 0, editor = 0, platform = 0, splash = 0, theme = 0,
-    observe = 0, flush = 0 }
+    observe = 0, flush = 0, settles = 0, rebuilds = {} }
   local env = setmetatable({ processEnded = false, quitToLauncher = false,
     launchedIntoGame = options.shortcut or false, editorMode = state == "editor",
     RELAUNCH_MARKER = "marker" }, { __index = _G })
@@ -32,6 +32,9 @@ local function scenario(osName, state, options)
   env.Game = state == "game" and {} or nil
   env.Importer = state ~= "game" and { _themeVideo = {
     release = function() stats.theme = stats.theme + 1 end } } or nil
+  env.rebuildLauncherInProcess = function(_, sessionEnded)
+    stats.rebuilds[#stats.rebuilds + 1] = sessionEnded == true
+  end
   env.launcherSplash = { release = function() stats.splash = stats.splash + 1 end }
   env.EditorApp = { quit = function() stats.editor = stats.editor + 1 return true end }
   env.PlatformHooks = { quitToLauncher = function(fn)
@@ -58,6 +61,12 @@ local function scenario(osName, state, options)
       return { shutdown = function() stats.presence = stats.presence + 1 end }
     end
     if name == "src.core.SaveSerializer" then return { encode = function() return "{}" end } end
+    if name == "src.mods.ModThreads" then
+      return { modCodeRan = options.mods == true, settle = function()
+        stats.settles = stats.settles + 1
+        return not options.stragglers
+      end }
+    end
     if name == "src.import.LauncherWindow" then
       return { observe = function() stats.observe = stats.observe + 1 end,
         flush = function() stats.flush = stats.flush + 1 end }
@@ -122,5 +131,66 @@ eq(inGameStats.joins, 1, "NX in-game EXIT GAME joins workers once")
 eq(inGame.dispatch("restart"), "restart", "NX in-game queued restart retains action")
 eq(inGameStats.joins, 1, "NX in-game queued restart avoids duplicate joins")
 check(inGameStats.events[2] == nil, "NX in-game queued restart adds no event")
+
+local stuck, stuckStats = scenario("OS X", "game", { stragglers = true })
+eq(stuck.dispatch(), "veto", "desktop game close with a live mod thread stays in the app")
+eq(stuckStats.sessions, 1, "the game session ends before the mod threads are checked")
+eq(#stuckStats.events, 0, "a live mod thread queues no restart")
+eq(stuckStats.markers, 0, "a live mod thread writes no launcher handoff")
+eq(stuckStats.joins, 0, "a live mod thread leaves the process running")
+check(stuckStats.rebuilds[1] == true and #stuckStats.rebuilds == 1,
+  "a live mod thread rebuilds the launcher in process without a second session end")
+
+local manager, managerStats, managerEnv = scenario("OS X", "game", { stragglers = true })
+local managerHost = managerEnv.require("src.core.HostShell")
+managerHost.restarting = true
+eq(manager.dispatch("restart"), "veto", "an in-game restart with a live mod thread is refused")
+eq(managerHost.restarting, false, "the refused restart is no longer pending")
+eq(managerStats.joins, 0, "the refused in-game restart leaves the process running")
+eq(#managerStats.rebuilds, 1, "the refused in-game restart lands on the in-process launcher")
+
+local launcher, launcherStats, launcherEnv = scenario("OS X", "launcher", { stragglers = true })
+local launcherHost = launcherEnv.require("src.core.HostShell")
+launcherHost.restarting = true
+eq(launcher.dispatch("restart"), "veto", "a launcher restart with a live mod thread is refused")
+eq(launcherHost.restarting, false, "the refused launcher restart is no longer pending")
+eq(launcherStats.joins, 0, "the refused launcher restart leaves the process running")
+
+local iosMods, iosModsStats = scenario("iOS", "game", { mods = true })
+eq(iosMods.explicitReturn(), "in_process", "iOS EXIT GAME after mods ran rebuilds the launcher in process")
+eq(#iosModsStats.events, 0, "iOS EXIT GAME after mods ran queues no LOVE restart")
+eq(iosModsStats.markers, 0, "iOS EXIT GAME after mods ran writes no relaunch marker")
+eq(iosModsStats.joins, 0, "iOS EXIT GAME after mods ran keeps the process workers")
+eq(#iosModsStats.rebuilds, 1, "iOS EXIT GAME after mods ran builds the launcher once")
+eq(iosModsStats.rebuilds[1], false, "the in-process launcher ends the game session itself")
+
+local iosTitle, iosTitleStats = scenario("iOS", "game", { mods = true })
+eq(iosTitle.dispatch(), "veto", "iOS title EXIT GAME after mods ran keeps the app running")
+eq(#iosTitleStats.events, 0, "iOS title EXIT GAME after mods ran queues no LOVE restart")
+eq(iosTitleStats.joins, 0, "iOS title EXIT GAME after mods ran ends no process")
+eq(#iosTitleStats.rebuilds, 1, "iOS title EXIT GAME after mods ran lands on the in-process launcher")
+
+local iosRestart, iosRestartStats, iosRestartEnv = scenario("iOS", "game", { mods = true })
+local iosHost = iosRestartEnv.require("src.core.HostShell")
+iosHost.restarting = true
+eq(iosRestart.dispatch("restart"), "veto", "an iOS in-game restart after mods ran is turned into the in-process launcher")
+eq(iosHost.restarting, false, "the iOS in-game restart is no longer pending")
+eq(iosRestartStats.joins, 0, "the iOS in-game restart ends no process")
+eq(#iosRestartStats.rebuilds, 1, "the iOS in-game restart builds the launcher once")
+
+local iosPlain, iosPlainStats = scenario("iOS", "game")
+iosPlain.explicitReturn()
+eq(iosPlainStats.events[1], 0, "iOS EXIT GAME with no mods keeps the LOVE restart")
+eq(iosPlainStats.markers, 1, "iOS EXIT GAME with no mods writes the relaunch marker")
+eq(#iosPlainStats.rebuilds, 0, "iOS EXIT GAME with no mods does not rebuild in process")
+
+local desktopMods, desktopModsStats = scenario("OS X", "game", { mods = true })
+desktopMods.explicitReturn()
+eq(desktopModsStats.events[1], "restart", "desktop EXIT GAME after mods ran still restarts")
+
+local clean, cleanStats, cleanEnv = scenario("OS X", "launcher")
+cleanEnv.require("src.core.HostShell").restarting = true
+eq(clean.dispatch("restart"), "restart", "a launcher restart with no live mod thread goes ahead")
+eq(cleanStats.joins, 1, "the launcher restart still joins the engine workers")
 
 T.finish("nx_quit_policy_2720")

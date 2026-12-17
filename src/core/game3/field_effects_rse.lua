@@ -402,6 +402,7 @@ local function drawEntry(e, camX, camY)
   love.graphics.draw(e.sheet.image, q, x + (e.a.hflip and fw or 0), y + (e.a.vflip and fh or 0), 0,
     e.a.hflip and -1 or 1, e.a.vflip and -1 or 1)
 end
+FxRse.drawEntry = drawEntry
 
 
 local function st()

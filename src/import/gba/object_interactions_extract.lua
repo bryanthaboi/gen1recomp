@@ -164,6 +164,7 @@ function E.readRse(rom,version)
   pack.tileBits=bits
   pack.behaviors={}
   pack.encounterTypes={}
+  pack.layers={}
   local attrs={}
   local function attributes(name)
     if attrs[name] then return attrs[name] end
@@ -182,11 +183,13 @@ function E.readRse(rom,version)
   for name,pair in pairs(pairsTbl) do
     local out={};pack.behaviors[name]=out
     local enc={};pack.encounterTypes[name]=enc
+    local lay={};pack.layers[name]=lay
     for _,part in ipairs({{pair.primary,0},{pair.secondary,F.numPrimaryMetatiles}}) do
       for mid,w in pairs(attributes(part[1])) do
         local beh=Mb.canon(F.behaviorOf(w))
         out[mid+part[2]]=beh
         enc[mid+part[2]]=encounterType(beh)
+        lay[mid+part[2]]=F.layerOf(w)
       end
     end
   end

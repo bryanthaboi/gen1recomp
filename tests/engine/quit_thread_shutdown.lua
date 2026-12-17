@@ -247,8 +247,11 @@ check(androidAt ~= nil and androidAt < osAt,
       "the process exit is gated on Android")
 local driverExit = mainSrc:match('if os%.getenv%("POKEPORT_DRIVER"%) then%s+io%.stdout:write%("LUA ERROR: "[^\n]*\n[^\n]*\n%s*os%.exit%(3%)')
 check(driverExit ~= nil, "the driver-mode error exit is gated on POKEPORT_DRIVER")
+local crashExit = mainSrc:match('if ModThreads and ModThreads%.modCodeRan and onIOS then%s+pcall%(ModThreads%.settle, 1%)%s+os%.exit%(1%)')
+check(crashExit ~= nil, "the crash-screen exit is gated on iOS after mod code ran")
 local exits = 0
 for _ in mainSrc:gmatch("os%.exit") do exits = exits + 1 end
-eq(exits, driverExit and 2 or 1, "os.exit appears only at the quit event and the driver-mode error exit")
+eq(exits, 1 + (driverExit and 1 or 0) + (crashExit and 1 or 0),
+  "os.exit appears only at the quit event, the driver-mode error exit and the iOS crash close after mods ran")
 
 T.finish("quit thread shutdown")

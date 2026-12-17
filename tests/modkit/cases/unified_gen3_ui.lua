@@ -33,7 +33,7 @@ function Probe:update(dt)
   out.log.updates = out.log.updates + 1
   local input = self.game.input
   if input:wasPressed("down") then out.log.downs = (out.log.downs or 0) + 1 end
-  if input:wasPressed("b") then
+  if input:wasPressed("b") or (input:wasPressed("a") and self.opts and self.opts.closeOnA) then
     out.log.pops = out.log.pops + 1
     self.game.stack:pop()
   end
@@ -46,6 +46,7 @@ end
 mod.content.screens:register("ProbeScreen", { new = function(game, opts) return Probe.new(game, opts) end })
 out.factory = { new = function(game, opts) return Probe.new(game, opts) end }
 out.open = function(opts) return mod.ui.push(mod.game, "ProbeScreen", opts) end
+out.font = function() return mod.ui.Font end
 out.text = function(text, done)
   local TextBox = mod.ui.TextBox
   mod.game.stack:push(TextBox.new(mod.game, text, done))
@@ -135,6 +136,53 @@ for _, version in ipairs({ "firered", "emerald", "ruby" }) do
     end
     T.eq(finished, 1, version .. " TextBox completes through A and calls onDone")
     T.check(not Message.isOpen() and Stack.depth() == 0, version .. " TextBox closes and pops")
+
+    local under = {}
+    Stack.push("spy_under", {
+      isMenu = true,
+      handleInput = function(input)
+        for _, key in ipairs({ "a", "b", "down" }) do
+          if input:wasPressed(key) then under[#under + 1] = key end
+        end
+      end,
+    }, { isMenu = true })
+    for _, case in ipairs({ { key = "b" }, { key = "a", opts = { closeOnA = true } } }) do
+      local pops = out.log.pops
+      out.open(case.opts)
+      T.eq(Stack.depth(), 2, version .. " the screen opens over a native layer")
+      game.input = press(case.key)
+      Hud.update(game, 1 / 60)
+      T.eq(out.log.pops, pops + 1, version .. " " .. case.key .. " closes the mod screen")
+      T.eq(#under, 0, version .. " " .. case.key .. " that closes the mod screen never reaches the layer below")
+      T.check(Stack.top() and Stack.top().id == "spy_under", version .. " " .. case.key .. " leaves the layer below on top")
+      game.input = press("down")
+      Hud.update(game, 1 / 60)
+      T.eq(under[#under], "down", version .. " the layer below takes input from the next frame on")
+      under = {}
+    end
+    T.eq(Stack.depth(), 1, version .. " nothing is left above the native layer")
+    Stack.clear()
+
+    local Frlg = require("src.ui.game3.frlg_font")
+    local Chrome = require("src.ui.game3.chrome")
+    local realDraw, realFrame = Frlg.draw, Chrome.stdFrame
+    local texts, frames = {}, {}
+    Frlg.draw = function(text, x, y) texts[#texts + 1] = { text, x, y } end
+    Chrome.stdFrame = function(tx, ty, tw, th) frames[#frames + 1] = { tx, ty, tw, th } end
+    local ModFont = out.font()
+    local okFont, errFont = pcall(function()
+      ModFont.drawBox(0, 0, 20, 6)
+      ModFont.draw("HELLO", 16, 8)
+      ModFont.drawCode(require("src.ui.Theme").cursor, 8, 8)
+    end)
+    Frlg.draw, Chrome.stdFrame = realDraw, realFrame
+    T.check(okFont, version .. " mod.ui.Font draws on Gen 3: " .. tostring(errFont))
+    T.check(texts[1] and texts[1][1] == "HELLO" and texts[1][2] == 16 and texts[1][3] == 8,
+      version .. " mod.ui.Font.draw writes with the game's own font")
+    T.check(texts[2] and texts[2][1] == "▶", version .. " the Theme cursor draws as the game's selector arrow")
+    T.check(frames[1] and frames[1][1] == 1 and frames[1][2] == 1 and frames[1][3] == 18 and frames[1][4] == 4,
+      version .. " mod.ui.Font.drawBox draws the game's window frame inside the box")
+    T.eq(ModFont.width("HELLO"), 30, version .. " mod.ui.Font.width measures with the game's font")
   end, debug.traceback)
   T.check(ok, version .. " bridge run: " .. tostring(err))
   done()
