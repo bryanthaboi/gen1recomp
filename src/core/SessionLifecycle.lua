@@ -114,6 +114,12 @@ function SessionLifecycle.endGameSession(game)
     pcall(love.audio.stop)
   end
   pcall(function() require("src.render.SecondScreen").setEnabled(false) end)
+  pcall(function()
+    local ModRuntime = require("src.mods.Runtime")
+    if ModRuntime.wants("session.ending") then
+      ModRuntime.emit("session.ending", { game = game })
+    end
+  end)
 
   if game and game.reset then
     pcall(function() game:reset() end)
