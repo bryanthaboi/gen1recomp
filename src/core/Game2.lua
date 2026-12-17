@@ -2276,8 +2276,13 @@ function Game2:hotkey(key)
   end
   local hk = Input.hotkeyKey(key)
   if key == "f1" then
-    if not self:quickSaveAllowed() then return true end
+    local tc = self.touchControls
+    if not self:quickSaveAllowed() then
+      if tc and tc.notify then tc:notify("CAN'T SAVE RIGHT NOW") end
+      return true
+    end
     self:writeSave()
+    if tc and tc.notify then tc:notify("SAVED") end
     return true
   elseif key == "f2" then
     if not self:quickSaveAllowed() then return true end
