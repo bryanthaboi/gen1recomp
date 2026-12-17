@@ -624,6 +624,11 @@ local function fly_player()
   return package.loaded["src.core.game3.player"]
 end
 
+local function rse_fly()
+  local m = fx_manifest()
+  return m ~= nil and m.family == "rse"
+end
+
 -- pokefirered/src/field_effect.c:3338 CreateFlyBirdSprite
 local function new_bird()
   return { x = 255, y = 180, x2 = 0, y2 = 0, anim = 0, cb = nil, attached = false,
@@ -674,6 +679,8 @@ local function bird_step(b, gender)
       if not b.init then
         b.aff = { kind = "leave", k = 0, scale = 256, rot = 0 }
         b.x = (gender == 0) and 128 or 118
+        -- pokeemerald/src/field_effect.c:3351 SpriteCB_FlyBirdLeaveBall
+        if rse_fly() then b.x = 118 end
         b.y = -48
         b.init = true
         b.d1, b.d2 = 64, 256
@@ -710,6 +717,8 @@ local function bird_step(b, gender)
       if not b.init then
         b.aff = { kind = "return", k = 0, scale = 256, rot = 0 }
         b.x = (gender == 0) and 112 or 100
+        -- pokeemerald/src/field_effect.c:3404 SpriteCB_FlyBirdReturnToBall
+        if rse_fly() then b.x = 94 end
         b.y = -32
         b.init = true
         b.d1, b.d2, b.d4 = 240, 2048, 128
@@ -798,9 +807,12 @@ local function step_fly_out(a)
       a.jump = nil
       local b = a.bird
       b.attached = true
-      b.anim = a.gender * 2 + 1
-      b.aff = { kind = "out", k = 0, scale = 256, rot = 0 }
-      b.cb = "with_player"
+      -- pokeemerald/src/field_effect.c:3267 FlyOutFieldEffect_FlyOffWithBird
+      if not rse_fly() then
+        b.anim = a.gender * 2 + 1
+        b.aff = { kind = "out", k = 0, scale = 256, rot = 0 }
+        b.cb = "with_player"
+      end
       a.state = "wait_off"
     end
   elseif st == "wait_off" then
@@ -841,17 +853,21 @@ local function step_fly_in(a)
   local st = a.state
   if st == "swoop" then
     -- pokefirered/src/field_effect.c:3529 FlyInFieldEffect_BirdSwoopDown
+    -- pokeemerald/src/field_effect.c:3475 FlyInFieldEffect_BirdSwoopDown
+    local rse = rse_fly()
     a.state = "with_bird"
-    a.tTimer = 33
+    a.tTimer = rse and 17 or 33
     P.flyRide = true
     P.facing = "left"
     P.setVisible(true)
     local b = new_bird()
     bird_start_swoop(b)
     b.attached = true
-    b.anim = a.gender * 2 + 2
-    b.aff = { kind = "in", k = 0, scale = 256, rot = 0 }
-    b.cb = "with_player"
+    if not rse then
+      b.anim = a.gender * 2 + 2
+      b.aff = { kind = "in", k = 0, scale = 256, rot = 0 }
+      b.cb = "with_player"
+    end
     a.bird = b
   elseif st == "with_bird" then
     -- pokefirered/src/field_effect.c:3556 FlyInFieldEffect_FlyInWithBird
@@ -1035,26 +1051,26 @@ local function draw_bird(b, camX, camY)
   local q = sheet and sheet.quads[b.anim]
   local P = fly_player()
   if not (q and P) then return end
+  local fw, fh = sheet.fw, sheet.fh
   local cx = P.px - camX - PLAYER_SPRITE_X + 8 + b.x + b.x2
   local cy = P.py - camY - PLAYER_SPRITE_Y + b.y + b.y2
   love.graphics.setColor(1, 1, 1, 1)
   local a = b.aff
   if not a then
-    love.graphics.draw(sheet.image, q, cx - FLY_BIRD_W / 2, cy - FLY_BIRD_H / 2)
+    love.graphics.draw(sheet.image, q, cx - fw / 2, cy - fh / 2)
     return
   end
   local s = a.scale / 256
   local rot = a.rot % 65536
   if rot == 0 and s > 2 then
-    local half = FLY_BIRD_W / s
-    local u0 = FLY_BIRD_W / 2 - half
+    local half = fw / s
+    local u0 = fw / 2 - half
     local iw, ih = sheet.image:getDimensions()
     FieldEffects._birdQuad = FieldEffects._birdQuad or love.graphics.newQuad(0, 0, 1, 1, iw, ih)
-    FieldEffects._birdQuad:setViewport(u0, b.anim * FLY_BIRD_H + u0, half * 2, half * 2, iw, ih)
+    FieldEffects._birdQuad:setViewport(u0, b.anim * fh + u0, half * 2, half * 2, iw, ih)
     love.graphics.draw(sheet.image, FieldEffects._birdQuad, cx, cy, 0, s, s, half, half)
   else
-    love.graphics.draw(sheet.image, q, cx, cy, -rot * 2 * math.pi / 65536, s, s,
-      FLY_BIRD_W / 2, FLY_BIRD_H / 2)
+    love.graphics.draw(sheet.image, q, cx, cy, -rot * 2 * math.pi / 65536, s, s, fw / 2, fh / 2)
   end
 end
 
@@ -2014,27 +2030,37 @@ function FieldEffects.drawBehind(camX, camY)
 
   -- pokefirered/src/event_object_movement.c:9404 DoRippleFieldEffect
   for _, anim in ipairs(FieldEffects._anims) do
-    if anim.kind == "tracks" and anim.visible then
-      local sheet = load_sheet(anim.sheet)
-      local q = sheet and sheet.quads[anim.frame or 0]
-      if q and anim.cx and anim.cy then
-        local sx = anim.cx * CELL - camX
-        local sy = anim.cy * CELL - camY
-        love.graphics.setColor(1, 1, 1, 1)
-        love.graphics.draw(sheet.image, q, sx + (anim.hflip and CELL or 0), sy + (anim.vflip and CELL or 0), 0,
-          anim.hflip and -1 or 1, anim.vflip and -1 or 1)
-      end
-    elseif anim.kind == "ripple" then
-      local sheet = load_sheet("ripple", 16, 16, 5)
-      local q = sheet and sheet.quads[anim.frame or 0]
-      if q then
-        local sx = anim.cx * CELL - camX
-        local sy = anim.cy * CELL + 6 - camY
-        love.graphics.setColor(1, 1, 1, 1)
-        love.graphics.draw(sheet.image, q, sx, sy)
-      end
+    FieldEffects.drawGroundAnim(anim, camX, camY)
+  end
+end
+
+function FieldEffects.drawGroundAnim(anim, camX, camY)
+  camX, camY = camX or 0, camY or 0
+  if anim.kind == "tracks" and anim.visible then
+    -- pokefirered/src/field_effect_helpers.c:573
+    local sheet = load_sheet(anim.sheet)
+    local q = sheet and sheet.quads[anim.frame or 0]
+    if q and anim.cx and anim.cy then
+      local sx = anim.cx * CELL - camX
+      local sy = anim.cy * CELL - camY
+      love.graphics.setColor(1, 1, 1, 1)
+      love.graphics.draw(sheet.image, q, sx + (anim.hflip and CELL or 0), sy + (anim.vflip and CELL or 0), 0,
+        anim.hflip and -1 or 1, anim.vflip and -1 or 1)
+      return true
+    end
+  elseif anim.kind == "ripple" then
+    -- pokefirered/src/field_effect_helpers.c:737
+    local sheet = load_sheet("ripple", 16, 16, 5)
+    local q = sheet and sheet.quads[anim.frame or 0]
+    if q then
+      local sx = anim.cx * CELL - camX
+      local sy = anim.cy * CELL + 6 - camY
+      love.graphics.setColor(1, 1, 1, 1)
+      love.graphics.draw(sheet.image, q, sx, sy)
+      return true
     end
   end
+  return false
 end
 
 --- Collect ground/feet field effects as sorted actors (OAM Y-ordering with players/NPCs).
@@ -2276,36 +2302,44 @@ function FieldEffects.drawFront(camX, camY, playerPy)
 
   -- Transient airborne particle animations
   for _, anim in ipairs(FieldEffects._anims) do
-    if anim.kind == "cut_grass_scatter" then
-      local sheet = load_sheet("cut_grass", 8, 8, 1)
-      if sheet then
-        for _, p in ipairs(anim.particles or {}) do
-          local q = sheet.quads[0]
-          if q then
-            local sx = p.x - camX
-            local sy = p.y - camY
-            love.graphics.setColor(1, 1, 1, 1)
-            love.graphics.draw(sheet.image, q, sx, sy)
-          end
-        end
-      end
-    elseif anim.kind == "deoxys_rock_destroy" and anim.state == "shatter" then
-      -- pokefirered/src/field_effect.c:3975 CreateDeoxysRockFragments (4x 8x8 sprites)
-      local sheet = load_sheet("deoxys_rock_fragments", 8, 8, 4)
-      if sheet then
-        for _, f in ipairs(anim.frags or {}) do
-          if not f.off then
-            local q = sheet.quads[f.frame]
-            if q then
-              love.graphics.setColor(1, 1, 1, 1)
-              love.graphics.draw(sheet.image, q, f.x - camX, f.y - camY)
-            end
-          end
-        end
-      end
-    end
+    FieldEffects.drawFrontAnim(anim, camX, camY)
   end
   FieldEffects.drawFlyBird(camX, camY)
+end
+
+function FieldEffects.drawFrontAnim(anim, camX, camY)
+  camX, camY = camX or 0, camY or 0
+  if anim.kind == "cut_grass_scatter" then
+    local sheet = load_sheet("cut_grass", 8, 8, 1)
+    if sheet then
+      for _, p in ipairs(anim.particles or {}) do
+        local q = sheet.quads[0]
+        if q then
+          local sx = p.x - camX
+          local sy = p.y - camY
+          love.graphics.setColor(1, 1, 1, 1)
+          love.graphics.draw(sheet.image, q, sx, sy)
+        end
+      end
+      return true
+    end
+  elseif anim.kind == "deoxys_rock_destroy" and anim.state == "shatter" then
+    -- pokefirered/src/field_effect.c:3975 CreateDeoxysRockFragments
+    local sheet = load_sheet("deoxys_rock_fragments", 8, 8, 4)
+    if sheet then
+      for _, f in ipairs(anim.frags or {}) do
+        if not f.off then
+          local q = sheet.quads[f.frame]
+          if q then
+            love.graphics.setColor(1, 1, 1, 1)
+            love.graphics.draw(sheet.image, q, f.x - camX, f.y - camY)
+          end
+        end
+      end
+      return true
+    end
+  end
+  return false
 end
 
 -- pokefirered/src/field_effect.c:3338

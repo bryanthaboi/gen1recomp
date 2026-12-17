@@ -28,6 +28,7 @@ local Runtime = require("src.mods.Runtime")
 local Steps = require("src.mods.Steps")
 local Net = require("src.mods.Net")
 local Job = require("src.mods.Job")
+local ModThreads = require("src.mods.ModThreads")
 local LoadOrder = require("src.mods.LoadOrder")
 
 local Loader = {}
@@ -2252,6 +2253,7 @@ function Loader:load(data, opts)
       self.journal = nil
       if success then
         mod.state = "loaded"
+        ModThreads.modCodeRan = true
         self.loaded[#self.loaded + 1] = mod
         self.order[#self.order + 1] = modId
         self:_checkLinkClaims(mod)

@@ -93,6 +93,48 @@ do
   npcs = {}
 end
 
+-- pokefirered/src/field_effect_helpers.c:737
+do
+  local draws = {}
+  love.graphics.draw = function(img, _, x, y) draws[#draws + 1] = { img = img, x = x, y = y } end
+  local function sheet(img)
+    return { image = img, quads = { [0] = {}, [1] = {} }, quadsFront = { [0] = {}, [1] = {} }, fw = 16, fh = 16, frames = 2 }
+  end
+  local ripple, track, grass, leaf = {}, {}, {}, {}
+  FieldEffects._sheets.ripple = sheet(ripple)
+  FieldEffects._sheets.sand_footprints = sheet(track)
+  FieldEffects._sheets.tall_grass = sheet(grass)
+  FieldEffects._sheets.cut_grass = sheet(leaf)
+  package.loaded["src.core.game3.field_effects_rse"] = nil
+  local rippleAnim = { kind = "ripple", cx = 3, cy = 4, frame = 0 }
+  local trackAnim = { kind = "tracks", sheet = "sand_footprints", cx = 5, cy = 4, frame = 1, visible = true }
+  local cutAnim = { kind = "cut_grass_scatter", cx = 2, cy = 2, particles = { { x = 36, y = 36 } } }
+  FieldEffects._anims = { rippleAnim, trackAnim, cutAnim }
+  FieldEffects._fx = { cx = 7, cy = 8, step = 0 }
+  local function find(img)
+    for _, d in ipairs(draws) do if d.img == img then return d end end
+  end
+  FieldEffects.drawBehind(10, 20)
+  local r, t, g = find(ripple), find(track), find(grass)
+  check(r and r.x == 3 * 16 - 10 and r.y == 4 * 16 + 6 - 20, "the flat pass still draws a ripple on its cell")
+  check(t and t.x == 5 * 16 - 10 and t.y == 4 * 16 - 20, "the flat pass still draws sand footprints on their cell")
+  check(g and g.x == 7 * 16 - 10 and g.y == 8 * 16 - 20, "the flat pass still draws the tall grass base on its cell")
+  draws = {}
+  check(FieldEffects.drawGroundAnim and FieldEffects.drawGroundAnim(rippleAnim, 0, 0) == true and #draws == 1
+    and FieldEffects.drawGroundAnim(cutAnim, 0, 0) == false,
+    "drawGroundAnim draws one ground effect and skips the rest")
+  draws = {}
+  FieldEffects.drawFront(10, 20)
+  local l = find(leaf)
+  check(l and l.x == 26 and l.y == 16, "the flat pass still draws the cut grass leaves")
+  draws = {}
+  check(FieldEffects.drawFrontAnim and FieldEffects.drawFrontAnim(cutAnim, 0, 0) == true and #draws == 1
+    and FieldEffects.drawFrontAnim(rippleAnim, 0, 0) == false,
+    "drawFrontAnim draws one airborne effect and skips the rest")
+  FieldEffects._anims, FieldEffects._fx = {}, nil
+  love.graphics.draw = function() end
+end
+
 -- pokefirered/src/overworld.c:1470
 do
   local steps = 0

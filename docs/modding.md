@@ -1612,6 +1612,15 @@ next boot fails with "Failed to initialize filesystem: already
 initialized". On Android the process stays up between sessions, so workers
 not stopped here pile up across relaunches.
 
+The engine keeps track of every thread a mod starts through `love.thread`.
+After `session.ending` it waits up to a second for them to finish. A thread
+still running then is logged with the id of the mod that started it, and the
+engine rebuilds the launcher in process instead of restarting LOVE, since a
+restart with a live thread cannot boot again. A restart asked for later (from
+the launcher or a mod manager) is refused the same way while the thread runs.
+On Android the wait and the log line are the same, and the launcher is rebuilt
+in process as always. Threads started through `mod.job` are tracked too.
+
 Draw hooks (`render.*` and `battle.overlay`) run fenced: after each link
 returns or throws, the engine unwinds the `love.graphics` stack to the
 depth the link started at and rebinds the canvas it started with, and
@@ -2045,7 +2054,7 @@ Use a fresh, increasing intent ID per mod; native prompt, stale-revision and rep
 
 ### Screens on Gen 3
 
-`mod.ui.push(game, id, ...)` pushes a screen registered in `content.screens`. The Gen 3 bridge is what an `api` 3 mod gets from `mod.ui` (`ModUI.forApi`); `api` 1 and 2 mods keep the Screens-based `push` and the Gen 1 `TextBox`. Gen 3 has no builtin Gen 1 screens, so an unregistered id raises. A screen state table (`enter`, `update`, `draw`, `exit`, optional `isOpaque`) draws into the 160x144 interior of the 240x160 GBA frame, translated to (40, 8); set `gbaCanvas = true` on the state to draw in the full 240x160 space instead. `screen.pushed` and `screen.popped` are raised.
+`mod.ui.push(game, id, ...)` pushes a screen registered in `content.screens`. The Gen 3 bridge is what an `api` 3 mod gets from `mod.ui` (`ModUI.forApi`); `api` 1 and 2 mods keep the Screens-based `push` and the Gen 1 `TextBox` and `Font`. Gen 3 has no builtin Gen 1 screens, so an unregistered id raises. A screen state table (`enter`, `update`, `draw`, `exit`, optional `isOpaque`) draws into the 160x144 interior of the 240x160 GBA frame, translated to (40, 8); set `gbaCanvas = true` on the state to draw in the full 240x160 space instead. `screen.pushed` and `screen.popped` are raised. The screen's `update` reads `game.input` as it does on Gen 1 and Gen 2, and a press that pops the screen is spent on it, so B (or A on a close row) never also reaches the menu underneath, such as OPTION. On Gen 3 `mod.ui.Font` draws with the game's own font and window frame: `draw`, `width`, `drawBox` (the frame sits inside the box, as on Gen 1), `drawCode` for `Theme.cursor` and `Theme.moreArrow`, and `lineHeight()`. Gen 3 text is about 15 pixels tall, so lay rows out 16 pixels apart. Its other fields (`encode`, `split`, `advanceOf`, `spansFitting` and the rest) are the Gen 1 font's. The other widgets (`Menu`, `ListMenu`, `ChoiceBox`, `QuantityBox`, `NamingScreen`, `PicBox`) and a direct `require("src.render.Font")` draw with the Gen 1 tile font, which a Gen 3 game does not load, so their text does not show there.
 
 `mod.ui.TextBox.new(game, text, onDone, opts)` opens the native message window. `opts.choice` and `opts.stay` raise an error on Gen 3; use the `ask` or `choice` script rows for questions.
 
