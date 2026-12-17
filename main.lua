@@ -118,20 +118,25 @@ do
           local prepared, screen = pcall(CrashScreen.new, report, variant)
           if prepared and screen then
             local fallbackLoop
+            local function closeCrash()
+              local Lifecycle = package.loaded["src.core.SessionLifecycle"]
+              if Lifecycle and Lifecycle.endProcess then pcall(Lifecycle.endProcess) end
+              return 1
+            end
             return function()
               if fallbackLoop then return fallbackLoop() end
               local drawn, result = pcall(function()
                 love.event.pump()
                 for e, a, b, c, d, touchMouse in love.event.poll() do
                   if e == "quit" or (e == "keypressed" and a == "escape") then
-                    return 1
+                    return closeCrash()
                   elseif e == "gamepadpressed" and (b == "start" or b == "back") then
-                    return 1
+                    return closeCrash()
                   elseif e == "mousepressed" and c == 1 and not d
                       and CrashScreen.hitClose(screen, a, b) then
-                    return 1
+                    return closeCrash()
                   elseif e == "touchpressed" and CrashScreen.hitClose(screen, b, c) then
-                    return 1
+                    return closeCrash()
                   elseif e == "mousepressed" and c == 1 and not d
                       and CrashScreen.hitCopy(screen, a, b) then
                     CrashScreen.copyLog(screen)
@@ -1227,6 +1232,7 @@ function love.draw()
   end
   FrameProfiler.draw()
   HostDisplay.endFrame("game", Game)
+  require("src.render.GraphicsFence").endFrame()
 end
 
 function love.keypressed(key, scancode, isrepeat)

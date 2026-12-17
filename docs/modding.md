@@ -1602,6 +1602,22 @@ really quit -- for a platform host that owns its own "return to launcher"
 UI and would otherwise get looped straight back into the game it just
 quit.
 
+The `session.ending` event fires once with `{ game = game }` when a game
+session ends (EXIT GAME or any other return to the launcher), before
+the game is reset and while the mod runtime is still installed. A mod that
+starts `love.thread` workers must send them their quit and wait for them
+here. On iOS and macOS the launcher comes back through an in-process LOVE
+restart, and a worker still running keeps `love.filesystem` alive, so the
+next boot fails with "Failed to initialize filesystem: already
+initialized". On Android the process stays up between sessions, so workers
+not stopped here pile up across relaunches.
+
+Draw hooks (`render.*` and `battle.overlay`) run fenced: after each link
+returns or throws, the engine unwinds the `love.graphics` stack to the
+depth the link started at and rebinds the canvas it started with, and
+every frame ends on the screen with an empty stack before `present`.
+A link that leaves a push or a canvas behind gets one warning in the log.
+
 A manifest may also declare `force_enable_env`, an environment variable
 name that re-enables the mod regardless of a saved disable in
 `options.mods` when that variable is set to `"1"`. This is for a mod that

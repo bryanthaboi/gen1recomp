@@ -2303,8 +2303,16 @@ function FieldEffects.drawFront(camX, camY, playerPy)
           end
         end
       end
-    elseif (anim.kind == "fly_out" or anim.kind == "fly_in") and anim.bird then
-      draw_bird(anim.bird, camX, camY)
+    end
+  end
+  FieldEffects.drawFlyBird(camX, camY)
+end
+
+-- pokefirered/src/field_effect.c:3338
+function FieldEffects.drawFlyBird(camX, camY)
+  for _, anim in ipairs(FieldEffects._anims) do
+    if (anim.kind == "fly_out" or anim.kind == "fly_in") and anim.bird then
+      draw_bird(anim.bird, camX or 0, camY or 0)
     end
   end
 end

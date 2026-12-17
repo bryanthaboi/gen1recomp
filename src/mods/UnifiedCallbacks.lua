@@ -35,7 +35,7 @@ names("events", 1, [[
   link.connected link.ended link.battle_ended link.desync pokemon.received
   trade.completed
 ]])
-names("events", 1, "script.started script.ended mod.options_changed")
+names("events", 1, "script.started script.ended mod.options_changed session.ending")
 names("events", 2, [[
   intro.boot.copyright intro.boot.gamefreak intro.boot.title intro.boot.movie
   intro.boot.movie_ended clock.day_changed phone.call_received radio.channel
@@ -119,7 +119,7 @@ sites("events", "123", [[
   music.stopped player.warped pokemon.before_give pokemon.caught pokemon.evolved
   pokemon.level_up pokemon.move_learned pokemon.received save.created
   save.loaded save.loading save.writing screen.popped screen.pushed
-  script.ended script.started sound.played
+  script.ended script.started session.ending sound.played
   world.blacked_out world.block_replaced world.boulder_moved
   world.interacted world.npc_spawned world.object_toggled world.stepped
   world.trainer_engaged

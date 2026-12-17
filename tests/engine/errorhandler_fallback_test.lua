@@ -199,8 +199,13 @@ love.event.poll = function()
     end
   end
 end
+local realLifecycle = package.loaded["src.core.SessionLifecycle"]
+local ended = 0
+package.loaded["src.core.SessionLifecycle"] = { endProcess = function() ended = ended + 1 end }
 local clickLoop = love.errorhandler("src/core/Game2.lua:42: crash")
 eq(clickLoop(), 1, "clicking Close game exits the crash screen")
+eq(ended, 1, "closing the crash screen stops process workers before the restart")
+package.loaded["src.core.SessionLifecycle"] = realLifecycle
 
 love.event.poll = function()
   local sent = false

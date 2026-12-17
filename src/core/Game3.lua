@@ -845,10 +845,10 @@ function Game3:_drawHud(w, h)
     gameWidth = Display.W * scale, gameHeight = Display.H * (scaleY or scale),
     scale = scale,
   }
-  love.graphics.push("all")
-  local okR, errR = pcall(function() ModRuntime.call("render.hud", noop, self, viewport) end)
+  local okR, errR = pcall(require("src.render.GraphicsFence").call, function()
+    ModRuntime.call("render.hud", noop, self, viewport)
+  end)
   if not okR then s9log("render.hud", errR) end
-  love.graphics.pop()
 end
 
 function Game3:_drawFrame(w, h)

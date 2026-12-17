@@ -1,4 +1,5 @@
 local Logger = require("src.core.Logger")
+local Fence = require("src.render.GraphicsFence")
 
 local Hooks = {}
 Hooks.__index = Hooks
@@ -56,6 +57,25 @@ local function finish(ok, ...)
   error(err, 0)
 end
 
+local function drawHook(name)
+  return name:sub(1, 7) == "render." or name == "battle.overlay"
+end
+
+local unbalanced = {}
+local function settleLink(depth, canvas, owner, name)
+  if Fence.restore(depth, canvas) == 0 then return end
+  local key = tostring(owner or "?") .. "|" .. name
+  if unbalanced[key] then return end
+  unbalanced[key] = true
+  Logger.warn("[%s] hook %s left the graphics stack or canvas changed, restored",
+    tostring(owner or "?"), name)
+end
+
+local function settle(depth, canvas, ok, ...)
+  if not ok then Fence.restore(depth, canvas) end
+  return finish(ok, ...)
+end
+
 -- each link runs under pcall: a throwing wrapper is logged and skipped and
 -- the chain continues with the current arguments, so a broken mod degrades
 -- to "not installed for this call" instead of breaking the pipeline.
@@ -68,6 +88,7 @@ function Hooks:call(name, vanilla, ...)
   if not chain or #chain == 0 then return vanilla(...) end
   local args = pack(...)
   local ranVanilla = false
+  local fenced = drawHook(name)
   local function run(index)
     if index > #chain then
       ranVanilla = true
@@ -86,8 +107,14 @@ function Hooks:call(name, vanilla, ...)
       end
       return unpack(downstream, 1, downstream.n)
     end
+    local depth, canvas
+    if fenced then depth, canvas = Fence.mark() end
     local res = pack(pcall(entry.callback, nextFn, unpack(args, 1, args.n)))
-    if res[1] then return unpack(res, 2, res.n) end
+    if res[1] then
+      if depth then settleLink(depth, canvas, entry.owner, name) end
+      return unpack(res, 2, res.n)
+    end
+    if depth then Fence.restore(depth, canvas) end
     local err = res[2]
     if type(err) == "table" and err[PASS] ~= nil then error(err, 0) end
     if downstream ~= nil then
@@ -103,6 +130,10 @@ function Hooks:call(name, vanilla, ...)
     Logger.warn("[%s] hook %s failed: %s -- link skipped",
       tostring(entry.owner or "?"), name, tostring(err))
     return run(index + 1)
+  end
+  if fenced then
+    local depth, canvas = Fence.mark()
+    if depth then return settle(depth, canvas, pcall(run, 1)) end
   end
   return finish(pcall(run, 1))
 end
