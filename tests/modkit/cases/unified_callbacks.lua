@@ -35,7 +35,7 @@ local CATALOG = {
       intro.oak_speech.finished world.live_maps_preparing world.live_maps_updated
       world.tod_changed link.connected link.ended link.battle_ended link.desync
       pokemon.received trade.completed script.started script.ended
-      mod.options_changed]],
+      mod.options_changed session.ending]],
     [[intro.boot.copyright intro.boot.gamefreak intro.boot.title intro.boot.movie
       intro.boot.movie_ended clock.day_changed phone.call_received radio.channel
       breeding.egg_created egg.hatched happiness.changed pokerus.infected

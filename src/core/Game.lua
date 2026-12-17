@@ -681,6 +681,16 @@ local function centerClassicZones(zones, offset)
   return shifted
 end
 
+local function noHud() end
+
+function Game:drawHud(viewport)
+  if ModRuntime.wantsHook("render.hud") then
+    require("src.render.GraphicsFence").call(function()
+      ModRuntime.call("render.hud", noHud, self, viewport)
+    end)
+  end
+end
+
 function Game:draw()
   GameViewport.begin(1)
   -- the UI canvas clears transparent when the overworld's world pass
@@ -805,9 +815,7 @@ function Game:draw()
   -- Persistent tool status is screen-space UI: draw it over the completed
   -- render pipeline with exact playfield/margin geometry, but below mobile
   -- controls. It never becomes an updating game state.
-  if ModRuntime.wantsHook("render.hud") then
-    ModRuntime.call("render.hud", function() end, self, viewport)
-  end
+  Game.drawHud(self, viewport)
   GameViewport.finish(self)
   -- OS-window chrome: keep the pad full-size and above any composed companion
   -- view instead of capturing and shrinking it with the game viewport.

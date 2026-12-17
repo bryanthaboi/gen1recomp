@@ -49,6 +49,7 @@ function I.backgroundMatches(event,x,y,elevation,direction)
 end
 function I.install(pack)
   I.behaviors=pack and pack.behaviors or {}
+  I.layers=pack and pack.layers or nil
   I.interactions=pack and pack.interactions or nil
   if pack and pack.tileBits then
     require("src.core.game3.scripting.collision_rse").setTileBits(pack.tileBits)
