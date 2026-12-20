@@ -53,6 +53,7 @@ local RomText = require("src.core.RomText")
 local TextBox = require("src.render.TextBox")
 local Typer = require("src.ui.gen2.Typer")
 local Unown = require("src.core.gen2.Unown")
+local WideBattle = require("src.battle.WideBattle")
 
 local BattleState = {}
 BattleState.__index = BattleState
@@ -3088,16 +3089,7 @@ function BattleState:update(_dt)
     local moves = self:playerMoves()
     local grid
     if self:moveGridNavigation() then
-      local index, count = self.moveIndex, #moves
-      if input:wasPressed("left") or input:wasPressed("right") then
-        local other = math.floor((index - 1) / 2) * 2
-          + (1 - (index - 1) % 2) + 1
-        grid = other <= count and other or index
-      elseif input:wasPressed("up") or input:wasPressed("down") then
-        local other = (1 - math.floor((index - 1) / 2)) * 2
-          + (index - 1) % 2 + 1
-        grid = other <= count and other or index
-      end
+      grid = WideBattle.navigate(self.moveIndex, #moves, input)
     end
     if grid then
       self.moveIndex = grid

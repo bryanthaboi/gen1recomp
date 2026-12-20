@@ -468,30 +468,44 @@ function WideBattle.zones()
   return { { colors = false, x = 0, y = 0, w = w, h = h } }
 end
 
--- 2x2 move-grid navigation: LEFT/RIGHT cross the row, UP/DOWN the column,
--- and a direction pointing at an empty slot holds the current one.
+-- 2x2 move-grid navigation: each direction moves one cell in that direction
+-- and holds at the edge or an empty slot.  LEFT/RIGHT change the column and
+-- UP/DOWN change the row; neither wraps or toggles to the opposite side.
 function WideBattle.moveGridIndex(index, count, direction)
   if count < 1 then return nil end
   local row = math.floor((index - 1) / 2)
   local col = (index - 1) % 2
-  if direction == "left" or direction == "right" then
-    local other = row * 2 + (1 - col) + 1
-    return other <= count and other or index
+  local otherRow, otherCol = row, col
+  if direction == "left" then
+    otherCol = col - 1
+  elseif direction == "right" then
+    otherCol = col + 1
+  elseif direction == "up" then
+    otherRow = row - 1
+  elseif direction == "down" then
+    otherRow = row + 1
+  else
+    return index
   end
-  local otherRow = 1 - row
-  local other = otherRow * 2 + col + 1
+  if otherRow < 0 or otherRow > 1 or otherCol < 0 or otherCol > 1 then
+    return index
+  end
+  local other = otherRow * 2 + otherCol + 1
   return other <= count and other or index
 end
 
-local DIRECTIONS = { "left", "right", "up", "down" }
-
 -- the slot a directional press selects, or nil when none was pressed (the
--- caller then runs its normal list navigation / A / B / SELECT handling)
+-- caller then runs its normal list navigation / A / B / SELECT handling).
+-- Opposite directions on the same axis cancel out, so a left+right chord
+-- (or a neutral pad reporting both) leaves the cursor where it is.
 function WideBattle.navigate(index, count, input)
-  for _, key in ipairs(DIRECTIONS) do
-    if input:wasPressed(key) then
-      return WideBattle.moveGridIndex(index, count, key)
-    end
+  local left, right = input:wasPressed("left"), input:wasPressed("right")
+  local up, down = input:wasPressed("up"), input:wasPressed("down")
+  if left ~= right then
+    return WideBattle.moveGridIndex(index, count, left and "left" or "right")
+  end
+  if up ~= down then
+    return WideBattle.moveGridIndex(index, count, up and "up" or "down")
   end
   return nil
 end
