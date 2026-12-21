@@ -176,9 +176,10 @@ Mods install from a zip inbox (same transfer methods as ROMs):
 2. In the launcher, open **MODS** → **Scan again** → enable the mod →
    **Play**.
 
-Remote **FIND MODS** / GitHub downloads require the native HTTP download
-bridge in the installed love-nx build; if it is unavailable, install mods
-from the `imports/mods/` inbox instead. Do not put mod zips into git.
+**FIND MODS** works on Switch too: browse a mod index, download a mod and
+check for mod updates from the launcher, as on desktop (the console needs an
+internet connection). The `imports/mods/` inbox above still works for mods
+that are not in an index. Do not put mod zips into git.
 Community mods ship their own OPTIONS / rebinds. This port does not document
 third-party control tables.
 
@@ -200,11 +201,10 @@ If the handheld stutters with extras on, try **OPTIONS → PERFORMANCE** →
 
 ## Shader presets
 
-**OPTIONS → SHADER FX** cannot convert presets on Switch, and cannot download
-them unless the installed love-nx exports the native HTTP download bridge:
-stock love-nx 11.5-nx1 has no HTTPS transport, so **DOWNLOAD SHADERS** is
-greyed out. There is no shader converter in the Switch build, so an
-unconverted preset reads `UPDATE`.
+**OPTIONS → SHADER FX** cannot convert presets on Switch. There is no shader
+converter in the Switch build, so an unconverted preset reads `UPDATE`, and
+**DOWNLOAD SHADERS** stays greyed out: the download is unconverted presets
+the Switch could not use.
 Presets converted on a PC run on Switch:
 
 1. On a desktop build, open **SHADER FX**, press **DOWNLOAD SHADERS** (or copy
@@ -239,9 +239,9 @@ cannot be reached from the Switch (the sync server and GitHub can).
   not supported. The game needs full memory.
 - ROMs, mods, and saves are copied manually via MTP, direct SD, or FTP. There
   is no automated deploy.
-- Updates use the native OTA launcher only. The LÖVE self-updater stays off
-  on Switch. Remote **FIND MODS** and **DOWNLOAD SHADERS** stay off unless the
-  installed love-nx exports the native HTTP download bridge.
+- Updates use the native OTA launcher only. The LÖVE self-updater and patch
+  notes stay off on Switch. **DOWNLOAD SHADERS** stays off (no converter on
+  Switch; copy converted presets from a PC).
 - Tested on Switch OLED. Switch V1 / Erista boot confirmed by the community.
   Other models may work but are less tested.
 

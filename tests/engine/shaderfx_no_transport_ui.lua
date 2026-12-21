@@ -108,6 +108,14 @@ eq(s.footer, "SELECT:EDIT PARAMS", "the footer keeps its hint")
 s.onChoose(s.items[3])
 eq(s.footer, "Reinstall the app", "off Switch a missing bridge still advises a reinstall")
 
+fake.fetch, fake.can, fake.nx = true, false, true
+s = open()
+row = s.items[#s.items]
+eq(row.muted, true, "on Switch the download row stays muted even with a transport")
+s.onChoose(row)
+eq(downloads, 0, "and A on it never starts a download")
+eq(s.footer, "Copy to shaders/", "it keeps pointing at copying converted presets")
+
 package.loaded["src.core.HostShell"] = savedHostShell
 package.loaded["src.core.Platform"] = savedPlatform
 package.loaded["src.render.ShaderFX"] = savedShaderFX
