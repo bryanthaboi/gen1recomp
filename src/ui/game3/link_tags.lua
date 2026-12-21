@@ -403,7 +403,7 @@ local function drawList(src, list, camX, camY, viewW, billboard)
   for _, a in ipairs(list) do
     local tag = LinkTags.tagFor(src, a)
     if tag and tag.name and tag.name ~= "" and not tag.hidden then
-      local pushed = billboard and billboard(a.x, a.y, camX, camY)
+      local pushed = billboard and billboard(a.anchorX or a.x, a.anchorY or a.y, camX, camY)
       drawTag(a, tag, camX, camY, viewW, a.kind == "player")
       if pushed then love.graphics.pop() end
     end

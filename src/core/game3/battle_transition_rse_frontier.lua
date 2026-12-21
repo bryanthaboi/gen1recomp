@@ -7,6 +7,7 @@ local M = {}
 
 function M.register(DEF, ID, H)
   local DW, DH, Pal = H.DW, H.DH, H.Pal
+  local SCREEN = { X0 = 0, X1 = DW, Y0 = 0, Y1 = DH }
   local Sin, s16 = H.Sin, H.s16
   local fadeScreenBlack = H.fadeScreenBlack
   local A = require("src.core.game3.battle_transition_rse_a")
@@ -99,12 +100,12 @@ function M.register(DEF, ID, H)
       end
       if evb < 16 then
         G.setColor(0, 0, 0, 1 - evb / 16)
-        A.drawRows(G, img, hofs, vofs, DW, DH)
+        A.drawRows(G, img, hofs, vofs, SCREEN)
       end
       if eva > 0 then
         G.setBlendMode("add")
         G.setColor(eva / 16, eva / 16, eva / 16, 1)
-        A.drawRows(G, img, hofs, vofs, DW, DH)
+        A.drawRows(G, img, hofs, vofs, SCREEN)
         G.setBlendMode("alpha")
       end
       G.setColor(1, 1, 1, 1)
@@ -542,13 +543,13 @@ function M.register(DEF, ID, H)
       if logo then
         if evb < 16 then
           G.setColor(0, 0, 0, 1 - evb / 16)
-          A.drawRows(G, logo, hofs, vofs, DW, DH)
+          A.drawRows(G, logo, hofs, vofs, SCREEN)
         end
         if eva > 0 and bgMul > 0 then
           G.setBlendMode("add")
           local k = eva / 16 * bgMul
           G.setColor(k, k, k, 1)
-          A.drawRows(G, logo, hofs, vofs, DW, DH)
+          A.drawRows(G, logo, hofs, vofs, SCREEN)
           G.setBlendMode("alpha")
         end
       end

@@ -1011,6 +1011,7 @@ local function pushActor(pool, key, actors, sortY, elevation, x, y, draw)
   a.elevation, a.sortY, a.x, a.y = elevation or 3, sortY, x, y
   a.i, a.draw = 95000 + #actors, draw
   a.priority, a.subpriority, a.fixedPriority, a.disguiseObject = nil, nil, nil, nil
+  a.anchorX, a.anchorY = nil, nil
   actors[#actors + 1] = a
   return a
 end
@@ -1080,6 +1081,7 @@ function FxRse.collectActors(actors, camX, camY)
           a.fxImage, a.fxQuad, a.fxObject, a.fxFade = sheet.image, q, eo, O.fadeAlpha
           -- pokeemerald/src/field_effect_helpers.c:1365
           a.disguiseObject = eo
+          a.anchorX, a.anchorY = ex, ey
         end
       end
       local bt = eo.berryTree
@@ -1094,6 +1096,7 @@ function FxRse.collectActors(actors, camX, camY)
           local y = ey + 16 - fr.h
           local a = pushActor(berryActors, eo, actors, ey, eo.elevation, x, y, drawObjectActor)
           a.fxImage, a.fxQuad, a.fxObject, a.fxFade = img, bt.quad, eo, O.fadeAlpha
+          a.anchorX, a.anchorY = ex, ey
         end
       end
       if eo.jumpArc and eo.jumpArc.shadow and not eo.invisible then

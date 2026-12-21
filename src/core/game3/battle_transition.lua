@@ -1601,6 +1601,12 @@ function BattleTransition.isActive()
   return BattleTransition._active
 end
 
+function BattleTransition.needsField()
+  local fx = BattleTransition._fx
+  if BattleTransition._opts and BattleTransition._opts.overUi then return false end
+  return (BattleTransition._active and fx and (fx.def.redraw or (fx.mosaic or 0) > 0)) and true or false
+end
+
 function BattleTransition.finish()
   BattleTransition._active = false
   BattleTransition._phase = "done"

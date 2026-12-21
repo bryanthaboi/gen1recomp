@@ -369,6 +369,7 @@ function Renderer:beginFrame(transparent)
   self.uprightActive = false
   self.uprightOccluded = false
   self.worldOverride = nil
+  self.worldOverlay = nil
   -- warp-fade overlay from Transition (issue #121); cleared each frame so
   -- a popped transition cannot leave a sticky black veil
   self.worldFadeAlpha = nil
@@ -1221,6 +1222,17 @@ function Renderer:endFrame(zones, worldZones, frameOpts)
     end
     love.graphics.setScissor()
     if minF then override:setFilter(minF, magF) end
+    if self.worldOverlay and self.worldCanvas then
+      local sp = Zoom.scale(Sp)
+      local wvw, wvh = self.worldCanvas:getWidth(), self.worldCanvas:getHeight()
+      local wox = (vx + math.floor((pw - wvw * sp) / 2)) / dpiX
+      local woy = (vy + math.floor((ph - wvh * sp) / 2) - R.lift) / dpiY
+      love.graphics.setScissor(vux, vuy, vuw, vuh)
+      love.graphics.setBlendMode("alpha", "premultiplied")
+      love.graphics.draw(self.worldCanvas, wox, woy, 0, sp / dpiX, sp / dpiY)
+      love.graphics.setBlendMode("alpha")
+      love.graphics.setScissor()
+    end
     -- the screen-space overlays the flat path draws over its composite
     local fade = self.worldFadeAlpha
     if fade and fade > 0 then

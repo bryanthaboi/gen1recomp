@@ -575,7 +575,7 @@ local function drawSingleActor(game, mapDef, a, camX, camY)
   local OwSprites = modOwSprites()
   local useOw = OwSprites and OwSprites.ready and OwSprites.ready()
   love.graphics.setColor(1, 1, 1, 1)
-  local billboarded = pushBillboard(a.x, a.y, camX, camY)
+  local billboarded = pushBillboard(a.anchorX or a.x, a.anchorY or a.y, camX, camY)
   local drew = false
   if a.draw then
     a:draw(camX, camY)
