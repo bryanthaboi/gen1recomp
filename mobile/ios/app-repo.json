@@ -13,6 +13,13 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.4.20",
+          "date": "2026-12-21",
+          "size": 44833468,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.20/gen1recomp++-0.4.20-ios.ipa",
+          "localizedDescription": "Wide and tall views show no seam in the Rayquaza, Kyogre and Groudon transition backdrops.\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
           "version": "0.4.19",
           "date": "2026-12-21",
           "size": 44837301,
