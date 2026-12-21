@@ -307,6 +307,11 @@ local function drawClaimedField(game, vw, vh, Renderer, id, exchange, transition
   -- declined: the vanilla ground pass, on the canvas as beginWorldPass left it
   love.graphics.setCanvas(Renderer.worldCanvas)
   love.graphics.clear(1, 1, 1, 1)
+  if transitioning then
+    Renderer.uprightActive = false
+    FieldView.draw(game, vw, vh, { afterPrepare = true, exchangeCanvas = exchange })
+    return false
+  end
   FieldView.draw(game, vw, vh, { skipActors = true, afterPrepare = true, exchangeCanvas = exchange })
   if actors == "mod" then uprightPass() end
   return false
@@ -325,10 +330,8 @@ local function drawFieldPlane(game, vw, vh, Renderer)
     return Renderer and Renderer:exchangeWorldCanvas(current, replacement)
   end
   local Pipelines = require("src.render.Pipelines")
-  -- An ownsField pipeline that is on keeps every field frame, battle
-  -- transitions included: the engine's own map never shows under it.
   local owner = Renderer and Pipelines.fieldOwner()
-  local claim = Renderer and (owner or not transitioning) and Pipelines.worldPipeline()
+  local claim = Renderer and Pipelines.worldPipeline()
   if claim then
     drawClaimedField(game, vw, vh, Renderer, claim, exchange, transitioning)
   elseif owner then
@@ -383,6 +386,37 @@ local function drawUiPlane()
   Oam.animateSprites("ui")
   Oam.buildOamBuffer()
   Oam.flush("ui")
+end
+
+local function overlayWorld(Renderer, vw, vh, withField)
+  local G = love.graphics
+  G.push("all")
+  G.origin()
+  G.setCanvas(Renderer.worldCanvas)
+  if withField then
+    local over = Renderer.worldOverride
+    local R = Renderer:frameRects()
+    local sp = require("src.render.Zoom").scale(Renderer:fitScale())
+    local ow, oh = over:getWidth(), over:getHeight()
+    local sx, sy = R.pw / (sp * ow), R.ph / (sp * oh)
+    local x = -math.floor((R.pw - vw * sp) / 2) / sp
+    local y = -(math.floor((R.ph - vh * sp) / 2) - R.lift) / sp
+    G.clear(0, 0, 0, 1)
+    G.setBlendMode("alpha", "premultiplied")
+    G.setColor(1, 1, 1, 1)
+    local minF, magF = over:getFilter()
+    over:setFilter("linear", "linear")
+    if Renderer.mirrorsWorldOverride() then
+      G.draw(over, x, y + oh * sy, 0, sx, -sy)
+    else
+      G.draw(over, x, y, 0, sx, sy)
+    end
+    over:setFilter(minF, magF)
+  else
+    G.clear(0, 0, 0, 0)
+  end
+  G.pop()
+  Renderer.worldOverlay = true
 end
 
 local function presentPlanes(game)
@@ -447,13 +481,18 @@ local function presentPlanes(game)
   local vw, vh = Renderer:worldViewSize()
   drawFieldPlane(game, vw, vh, Renderer)
   love.graphics.pop()
-  love.graphics.setCanvas(Renderer.worldCanvas)
   local Transition = package.loaded["src.core.game3.battle_transition"]
-  if Transition and Transition.isActive and Transition.isActive() then
+  local transitionOn = Transition and Transition.isActive and Transition.isActive()
+  local Fade = package.loaded["src.ui.game3.fade"]
+  local wipeOn = Fade and Fade.barnDoorWipeActive and Fade.barnDoorWipeActive()
+  if Renderer.worldOverride and (transitionOn or wipeOn) then
+    overlayWorld(Renderer, vw, vh, transitionOn and Transition.needsField and Transition.needsField())
+  end
+  love.graphics.setCanvas(Renderer.worldCanvas)
+  if transitionOn then
     Transition.drawWorld(Renderer.worldCanvas, vw, vh)
   end
-  local Fade = package.loaded["src.ui.game3.fade"]
-  if Fade and Fade.barnDoorWipeActive and Fade.barnDoorWipeActive() then
+  if wipeOn then
     love.graphics.push("all")
     love.graphics.origin()
     love.graphics.setCanvas(Renderer.worldCanvas)

@@ -186,8 +186,14 @@ check(order:find("map") ~= nil and blanks == 0, "a declined frame draws the map:
 result = canvas
 transitioning = true
 order = frame()
-check(Renderer.worldOverride == nil and order:find("map") ~= nil,
-  "a battle transition draws the map: " .. order)
+check(Renderer.worldOverride == canvas and not order:find("map"),
+  "a battle transition stays the pipeline's: " .. order)
+result = nil
+Renderer.uprightActive = true
+order = frame()
+check(Renderer.worldOverride == nil and order:find("map") ~= nil and not Renderer.uprightActive,
+  "a declined transition frame draws the map with its actors flat: " .. order)
+result = canvas
 transitioning = false
 
 print((failures == 0 and "PASS " or "FAIL ") .. "game3_pipeline_owns_field_test")

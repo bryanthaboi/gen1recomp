@@ -17,14 +17,24 @@ end
 
 local QUADS = {}
 
-local function drawRows(G, img, rowHofs, rowVofs, DW, DH)
+local function drawRows(G, img, rowHofs, rowVofs, R, tileW, tileH)
   local q = quadFor(G, img, tostring(img), QUADS)
   local w, h = img:getDimensions()
-  for y = 0, DH - 1 do
-    local sx = band(rowHofs(y), w - 1)
-    local sy = band(y + rowVofs(y), h - 1)
-    q:setViewport(sx, sy, DW, 1, w, h)
-    G.draw(img, q, 0, y)
+  local X0, X1 = R.X0, R.X1
+  for y = R.Y0, R.Y1 - 1 do
+    local row = tileH and y % tileH or y
+    local hofs = rowHofs(row)
+    local sy = band(row + rowVofs(row), h - 1)
+    local x = X0
+    while x < X1 do
+      local col = tileW and x % tileW or x
+      local sx = band(hofs + col, w - 1)
+      local n = math.min(w - sx, X1 - x)
+      if tileW then n = math.min(n, tileW - col) end
+      q:setViewport(sx, sy, n, 1, w, h)
+      G.draw(img, q, x, y)
+      x = x + n
+    end
   end
 end
 
@@ -37,6 +47,7 @@ end
 function M.register(DEF, ID, H)
   local DW, DH, Pal = H.DW, H.DH, H.Pal
   local s16, Sin = H.s16, H.Sin
+  local SCREEN = { X0 = 0, X1 = DW, Y0 = 0, Y1 = DH }
   local winInside, winOutside, rowSrc = H.winInside, H.winOutside, H.rowSrc
   local copyBuf, setCircularMask, fadeScreenBlack = H.copyBuf, H.setCircularMask, H.fadeScreenBlack
 
@@ -178,12 +189,12 @@ function M.register(DEF, ID, H)
         local function zero() return 0 end
         if evb < 16 then
           G.setColor(0, 0, 0, 1 - evb / 16)
-          drawRows(G, img, rowHofs, zero, DW, DH)
+          drawRows(G, img, rowHofs, zero, SCREEN)
         end
         if eva > 0 then
           G.setBlendMode("add")
           G.setColor(eva / 16, eva / 16, eva / 16, 1)
-          drawRows(G, img, rowHofs, zero, DW, DH)
+          drawRows(G, img, rowHofs, zero, SCREEN)
           G.setBlendMode("alpha")
         end
         G.setColor(1, 1, 1, 1)
@@ -245,7 +256,7 @@ function M.register(DEF, ID, H)
     if mul <= 0 then return end
     local vofs = fx.bg0Vofs or 0
     G.setColor(mul, mul, mul, 1)
-    drawRows(G, img, function() return 0 end, function() return vofs end, DW, DH)
+    drawRows(G, img, function() return 0 end, function() return vofs end, R, DW, DH)
     G.setColor(1, 1, 1, 1)
   end
 
@@ -553,16 +564,22 @@ function M.registerWhiteBars(DEF, ID, H, emptyWin0)
         end
         return
       end
-      for y = 0, DH - 1 do
-        local f, sy = rowSrc(fx, y)
-        local v
-        if y > 0 then
+      for y = R.Y0, R.Y1 - 1 do
+        local v, x
+        if y > 0 and y < DH then
+          local f, sy = rowSrc(fx, y)
           v = math.min(16, fx.buf1[y - 1] or 0)
-        else
+          x = f.buf1[sy + DH] or DW
+        elseif y == 0 then
+          local f, sy = rowSrc(fx, y)
           -- pokeemerald/src/battle_transition.c:3706
           v = math.min(16, band(fx.buf1[DH + 67] or 0, 0x1F))
+          x = f.buf1[sy + DH] or DW
+        else
+          local yy = y % DH
+          v = math.min(16, fx.buf1[yy] or 0)
+          x = fx.buf1[yy + DH] or DW
         end
-        local x = f.buf1[sy + DH] or DW
         if emptyWin0 then
           if v > 0 then
             G.setColor(1, 1, 1, v / 16)
