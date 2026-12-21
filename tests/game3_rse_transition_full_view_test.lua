@@ -95,7 +95,7 @@ for _, d in ipairs(draws) do
   if d[1] < 0 or d[1] + d[3] > DW or d[2] < 256 or d[2] >= 256 + DH then inside = false end
   rowsSeen[d[5]] = (rowsSeen[d[5]] or 0) + d[3]
 end
-check(inside, "a backdrop past the GBA screen repeats the screen, never the unused tilemap")
+check(inside, "a backdrop past the GBA screen samples the visible screen, never the unused tilemap")
 check(rowsSeen[-16] == DW + 16 and rowsSeen[DH + 15] == DW + 16, "the backdrop fills the whole view")
 
 GR.setColor = function() end

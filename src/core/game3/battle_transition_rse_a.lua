@@ -17,23 +17,38 @@ end
 
 local QUADS = {}
 
-local function drawRows(G, img, rowHofs, rowVofs, R, tileW, tileH)
+local function mirrorIndex(v, size)
+  local m = v % (2 * size)
+  if m >= size then return 2 * size - 1 - m, true end
+  return m, false
+end
+
+local function drawRows(G, img, rowHofs, rowVofs, R, tileW, tileH, mirrorV)
   local q = quadFor(G, img, tostring(img), QUADS)
   local w, h = img:getDimensions()
   local X0, X1 = R.X0, R.X1
   for y = R.Y0, R.Y1 - 1 do
-    local row = tileH and y % tileH or y
+    local row = y
+    if tileH then row = mirrorV and mirrorIndex(y, tileH) or y % tileH end
     local hofs = rowHofs(row)
     local sy = band(row + rowVofs(row), h - 1)
     local x = X0
     while x < X1 do
-      local col = tileW and x % tileW or x
+      local col, back = x, false
+      if tileW then col, back = mirrorIndex(x, tileW) end
       local sx = band(hofs + col, w - 1)
-      local n = math.min(w - sx, X1 - x)
-      if tileW then n = math.min(n, tileW - col) end
-      q:setViewport(sx, sy, n, 1, w, h)
-      G.draw(img, q, x, y)
-      x = x + n
+      if back then
+        local n = math.min(sx + 1, col + 1, X1 - x)
+        q:setViewport(sx - n + 1, sy, n, 1, w, h)
+        G.draw(img, q, x + n, y, 0, -1, 1)
+        x = x + n
+      else
+        local n = math.min(w - sx, X1 - x)
+        if tileW then n = math.min(n, tileW - col) end
+        q:setViewport(sx, sy, n, 1, w, h)
+        G.draw(img, q, x, y)
+        x = x + n
+      end
     end
   end
 end
@@ -246,6 +261,8 @@ function M.register(DEF, ID, H)
     return false
   end
 
+  local BG0_WRAP_V = { kyogre = true }
+
   local function bg0Post(fx, R, G)
     if not fx.bg0Key or not fx.bg0Pal then return end
     local C = chrome()
@@ -256,7 +273,7 @@ function M.register(DEF, ID, H)
     if mul <= 0 then return end
     local vofs = fx.bg0Vofs or 0
     G.setColor(mul, mul, mul, 1)
-    drawRows(G, img, function() return 0 end, function() return vofs end, R, DW, DH)
+    drawRows(G, img, function() return 0 end, function() return vofs end, R, DW, DH, not BG0_WRAP_V[fx.bg0Key])
     G.setColor(1, 1, 1, 1)
   end
 
