@@ -287,7 +287,10 @@ do
     phase = "moves", moveIndex = 1,
     slideFrame = math.huge,
     game = { input = {
-      wasPressed = function(_, key) return key == pressed end,
+      wasPressed = function(_, key)
+        if type(pressed) == "table" then return pressed[key] == true end
+        return key == pressed
+      end,
     } },
     updateAlarm = function() end,
     stepHpAnim = function() return false end,
@@ -308,6 +311,18 @@ do
   gold:update(0)
   check(gold.moveIndex == 2,
     "Gold grid navigation does not select an empty fourth move slot")
+  pressed, moveCount, gold.moveIndex = "right", 4, 2
+  gold:update(0)
+  check(gold.moveIndex == 2,
+    "Gold RIGHT at the right edge holds the cursor")
+  pressed, gold.moveIndex = { left = true, right = true }, 2
+  gold:update(0)
+  check(gold.moveIndex == 2,
+    "Gold LEFT+RIGHT cancel instead of toggling columns")
+  pressed, gold.moveIndex = { left = true, right = true, up = true }, 3
+  gold:update(0)
+  check(gold.moveIndex == 1,
+    "Gold still takes the vertical direction when horizontal opposites cancel")
   unsub()
   pressed, gold.moveIndex = "right", 1
   gold:update(0)

@@ -30,13 +30,43 @@ T.eq(WideBattle.moveGridIndex(3, 3, "right"), 3,
 T.eq(WideBattle.moveGridIndex(1, 0, "right"), nil,
   "an empty move list has nothing to navigate")
 
-local function pressing(key)
-  return { wasPressed = function(_, k) return k == key end }
+-- a direction moves one cell and holds at the edge instead of toggling back
+T.eq(WideBattle.moveGridIndex(1, 4, "left"), 1,
+  "LEFT at the left edge holds the cursor")
+T.eq(WideBattle.moveGridIndex(2, 4, "right"), 2,
+  "RIGHT at the right edge holds the cursor")
+T.eq(WideBattle.moveGridIndex(1, 4, "up"), 1,
+  "UP at the top edge holds the cursor")
+T.eq(WideBattle.moveGridIndex(4, 4, "down"), 4,
+  "DOWN at the bottom edge holds the cursor")
+T.eq(WideBattle.moveGridIndex(3, 3, "down"), 3,
+  "DOWN into an absent fourth move slot holds the cursor")
+
+local function pressing(...)
+  local keys = { ... }
+  return {
+    wasPressed = function(_, k)
+      for _, key in ipairs(keys) do
+        if key == k then return true end
+      end
+      return false
+    end,
+  }
 end
 T.eq(WideBattle.navigate(1, 4, pressing("right")), 2,
   "navigate maps a direction onto the grid")
+T.eq(WideBattle.navigate(2, 4, pressing("right")), 2,
+  "navigate holds at the edge")
 T.eq(WideBattle.navigate(1, 4, pressing("a")), nil,
   "navigate leaves A / B / SELECT to the battle engine")
+T.eq(WideBattle.navigate(2, 4, pressing("left", "right")), nil,
+  "LEFT+RIGHT cancel on the horizontal axis")
+T.eq(WideBattle.navigate(3, 4, pressing("up", "down")), nil,
+  "UP+DOWN cancel on the vertical axis")
+T.eq(WideBattle.navigate(3, 4, pressing("left", "right", "up")), 1,
+  "a cancelled horizontal chord still lets the vertical direction through")
+T.eq(WideBattle.navigate(2, 4, pressing("left", "right", "up", "down")), nil,
+  "opposite directions on both axes leave the cursor untouched")
 
 -- animation frames shift as one rigid group toward the side they play on
 local px, py = WideBattle.animationOffset({ { x = 24 }, { x = 64 } })
