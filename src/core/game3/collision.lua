@@ -774,6 +774,25 @@ local function collWalkable(coll)
   return coll ~= 0x07 and coll ~= 0xff and coll ~= 0x29
 end
 
+-- Resolve a real connection without moving the player. The renderer can
+-- also show repeating border tiles where there is no map to enter.
+local function connectionTarget(game, fromX, fromY, dir)
+  local mapDef = Collision._mapDef
+  if not mapDef or not mapDef.connections then return end
+  local data = game and game.data and game.data.maps
+  if not data then return end
+  local Map = lazyReq("src.core.game3.map")
+  -- pokefirered/src/fieldmap.c:673
+  local conn, destDef = Connections.incoming(mapDef, DIR_CONN[dir], fromX, fromY, function(id)
+    local def = data[id]
+    if def and Map.ensureMidLayout then Map.ensureMidLayout(game, id, def) end
+    return def
+  end)
+  if not conn then return end
+  local lx, ly = Collision.connectionLanding(destDef, conn, dir, fromX, fromY)
+  if lx then return destDef, lx, ly, conn.map end
+end
+
 --- Outdoor edge transition (Pallet↔Route 1). Seamless remap mid-step like
 -- pret CameraMove → LoadMapFromCameraTransition / Gen2 World:tryConnection.
 -- Returns true if the crossing was accepted.
@@ -790,21 +809,9 @@ function Collision.tryConnection(game, fromX, fromY, dir, run)
   end
 
   local mapDef = Collision._mapDef
-  if not mapDef or type(mapDef.connections) ~= "table" then return false end
-  local data = game and game.data and game.data.maps
-  if not data then return false end
+  local destDef, lx, ly, destMap = connectionTarget(game, fromX, fromY, dir)
+  if not destDef then return false end
   local Map = lazyReq("src.core.game3.map")
-  -- pokefirered/src/fieldmap.c:673
-  local conn, destDef = Connections.incoming(mapDef, DIR_CONN[dir], fromX, fromY, function(id)
-    local def = data[id]
-    if def and Map.ensureMidLayout then Map.ensureMidLayout(game, id, def) end
-    return def
-  end)
-  if not conn then return false end
-  local destMap = conn.map
-
-  local lx, ly = Collision.connectionLanding(destDef, conn, dir, fromX, fromY)
-  if not lx then return false end
 
   local Player = lazyReq("src.core.game3.player")
   local L = destDef.midLayout
@@ -879,29 +886,26 @@ function Collision.tryConnection(game, fromX, fromY, dir, run)
 end
 
 -- pokeemerald/src/fieldmap.c:603 CameraMove
-function Collision.scriptConnection(game, fromX, fromY, dir)
+function Collision.scriptConnection(game, fromX, fromY, dir, surf)
   local d = DELTA[dir]
-  local mapDef = Collision._mapDef
-  if not d or not mapDef or type(mapDef.connections) ~= "table" then return nil end
+  if not d then return nil end
   local Runtime = package.loaded["src.core.game3.runtime"]
   game = game or (Runtime and Runtime._game)
-  local data = game and game.data and game.data.maps
-  if not data then return nil end
+  local destDef, lx, ly, destMap = connectionTarget(game, fromX, fromY, dir)
+  if not destDef then return nil end
+  if surf and (not Collision.isWaterOn(destDef, lx, ly)
+      or LEAVE_BLOCKED[dir](Collision.behavior(fromX, fromY))
+      or ENTER_BLOCKED[dir](Collision.behaviorOn(destDef, lx, ly))
+      or lazyReq("src.core.game3.ghosts").blocksOn(destMap, destDef, lx, ly)) then
+    return nil
+  end
   local Map = lazyReq("src.core.game3.map")
-  local conn, destDef = Connections.incoming(mapDef, DIR_CONN[dir], fromX, fromY, function(id)
-    local def = data[id]
-    if def and Map.ensureMidLayout then Map.ensureMidLayout(game, id, def) end
-    return def
-  end)
-  if not conn then return nil end
-  local lx, ly = Collision.connectionLanding(destDef, conn, dir, fromX, fromY)
-  if not lx then return nil end
   local dx, dy = lx - (fromX + d[1]), ly - (fromY + d[2])
   local Objects = lazyReq("src.core.game3.objects")
   local carry = Objects.carryOut(dx, dy)
   local Player = lazyReq("src.core.game3.player")
   local facing = Player.facing
-  Map.load(Runtime and Runtime._mod, game, conn.map, {
+  Map.load(Runtime and Runtime._mod, game, destMap, {
     x = lx, y = ly, facing = facing, seamless = true, depth1Connections = true, keepScript = true, carry = carry,
   })
   Player.cellX, Player.cellY = lx - d[1], ly - d[2]
@@ -981,6 +985,16 @@ function Collision.isWaterOn(mapDef, cx, cy, coll)
 end
 
 function Collision.isWater(cx, cy)
+  if not Collision.inBounds(cx, cy) then
+    local w, h = Collision._widthCells, Collision._heightCells
+    local dir = cx == -1 and "left" or cx == w and "right"
+      or cy == -1 and "up" or cy == h and "down"
+    local d = DELTA[dir]
+    if not d or not Collision.inBounds(cx - d[1], cy - d[2]) then return false end
+    local Runtime = package.loaded["src.core.game3.runtime"]
+    local def, x, y = connectionTarget(Runtime and Runtime._game, cx - d[1], cy - d[2], dir)
+    return def ~= nil and Collision.isWaterOn(def, x, y)
+  end
   return Collision.isWaterOn(Collision._mapDef, cx, cy, Collision.cell(cx, cy))
 end
 
