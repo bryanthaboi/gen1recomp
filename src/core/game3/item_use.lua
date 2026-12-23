@@ -1267,14 +1267,12 @@ function ItemUse.canFish()
   local DELTA = { up = { 0, -1 }, down = { 0, 1 }, left = { -1, 0 }, right = { 1, 0 } }
   local d = DELTA[P.facing or "down"] or DELTA.down
   local fx, fy = P.cellX + d[1], P.cellY + d[2]
-  local beh = Collision.behavior and Collision.behavior(fx, fy)
+  if not (Collision.isWater and Collision.isWater(fx, fy)) then return false end
+  local beh = Collision.worldBehavior and Collision.worldBehavior(fx, fy)
+    or Collision.behavior and Collision.behavior(fx, fy)
   if FieldMoves.isWaterfallBehavior(beh) then return false end
-  if not P.surfing then
-    -- pokefirered/src/field_player_avatar.c:1209 IsPlayerFacingSurfableFishableWater
-    return (Collision.isWater and Collision.isWater(fx, fy)) == true
-  end
-  return (Collision.isSurfable and Collision.isSurfable(beh)) == true
-    and Collision.isWater(fx, fy) == true
+  -- pokefirered/src/field_player_avatar.c:1209 IsPlayerFacingSurfableFishableWater
+  return not P.surfing or (Collision.isSurfable and Collision.isSurfable(beh)) == true
 end
 
 -- pokefirered/src/item_use.c:286 FieldUseFunc_Rod
