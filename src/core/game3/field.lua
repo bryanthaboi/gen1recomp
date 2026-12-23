@@ -1214,8 +1214,14 @@ function Field.interact(game)
 
   -- 4) Water / Surf interact on facing water tile
   if not P.surfing and Collision.isWater and Collision.isWater(fx, fy) then
-    local ctx = { party = party, store = Space.store, session = Field._session, isFacingWater = true }
+    local ctx = { party = party, store = Space.store, session = Field._session,
+      isFacingWater = true, isFastCurrent = FieldMoves.isFastWater(behavior) }
     local res = FieldMoves.trySurfOW(ctx)
+    if not res.ok and res.text then
+      local Message = lazyReq("src.ui.game3.message")
+      Message.show(res.text, function() Message.close() end)
+      return true
+    end
     if res.ask then
       local Message = lazyReq("src.ui.game3.message")
       local Choice = lazyReq("src.ui.game3.choice")

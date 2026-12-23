@@ -162,6 +162,7 @@ local function fieldContext(mon)
     session = s,
     facingObject = Objects and Objects.at(fx, fy),
     isFacingWater = C and C.isWater and C.isWater(fx, fy),
+    isFastCurrent = C and C.behavior and g3("field_moves").isFastWater(C.behavior(fx, fy)),
     isSurfing = P.surfing == true,
     hasCuttableGrass = C and C.isGrass
       and (C.isGrass(fx, fy) or C.isGrass(P.cellX, P.cellY)),
