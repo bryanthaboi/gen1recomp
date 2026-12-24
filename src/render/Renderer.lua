@@ -364,6 +364,8 @@ end
 
 -- transparent: the world pass shows through (UI pass draws overlays only)
 function Renderer:beginFrame(transparent)
+  local okFont, Font = pcall(require, "src.render.Font")
+  if okFont and Font and Font.beginHD then Font.beginHD() end
   self.uiOpaque = not transparent
   self.worldActive = false
   self.uprightActive = false
@@ -1394,7 +1396,10 @@ function Renderer:endFrame(zones, worldZones, frameOpts)
   -- centred letterbox.  With nothing anchored this is the single blit it has
   -- always been.
   local anchors = self.uiAnchors
+  local placed = nil
+  local splitInfo = nil
   if R.splitRow and (not anchors or #anchors == 0) then
+    splitInfo = { splitRow = R.splitRow, splitUox = R.splitUox }
     local cut = math.min(uvph, R.splitRow * 8 * Uy)
     local sx = R.splitUox
     blit(self.canvas, Ux, Uy, zones, Ux, Uy, sx, uoy, clipToView(sx, uoy, uvpw, cut))
@@ -1404,7 +1409,7 @@ function Renderer:endFrame(zones, worldZones, frameOpts)
     blit(self.canvas, Ux, Uy, zones, Ux, Uy, uox, uoy, clipToView(uox, uoy, uvpw, uvph))
   else
     local rest = { { clipToView(uox, uoy, uvpw, uvph) } }
-    local placed = {}
+    placed = {}
     for _, a in ipairs(anchors) do
       local dx, dy, dw, dh = Renderer.placeUIAnchor(R, a)
       placed[#placed + 1] = { a = a, dx = dx, dy = dy, dw = dw, dh = dh }
@@ -1562,6 +1567,10 @@ function Renderer:endFrame(zones, worldZones, frameOpts)
   self.uprightActive = false
   self.worldOverride = nil
   PaletteFX.setPass(nil)
+  local okFont, Font = pcall(require, "src.render.Font")
+  if okFont and Font and Font.flushHD then
+    Font.flushHD(uox, uoy, Ux, Uy, self.screenVeil, placed, self.canvas, splitInfo)
+  end
   return {
     width = ww, height = wh,
     gameX = ox, gameY = oy,
