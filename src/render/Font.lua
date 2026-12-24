@@ -42,6 +42,175 @@ local state
 local loadedFrom
 local currentFrame = 1
 
+-- Optional HD TTF text overlay (opt-in via Font.setHD(true), off by default).
+-- When enabled with a TTF font registered, glyphs drawn onto a low-res UI
+-- canvas are queued instead of rasterized at 8x8, pruned when covered by a
+-- later Font.drawBox, and rendered crisp at native display scale during
+-- Renderer:endFrame().
+local hdEnabled = false
+local hdQueue = {}
+local hdFontCache = {}
+
+function Font.setHD(enabled)
+  hdEnabled = not not enabled
+  if not hdEnabled then
+    hdQueue = {}
+  end
+end
+
+function Font.hdActive()
+  return hdEnabled and state ~= nil and state.ttf ~= nil
+end
+
+function Font.beginHD()
+  hdQueue = {}
+end
+
+local function hdFontFor(px)
+  local path = state and state.ttf and state.ttf.file
+  if not path then return nil end
+  local size = math.max(12, math.floor(px + 0.5))
+  local key = path .. ":" .. size
+  local hit = hdFontCache[key]
+  if hit ~= nil then return hit or nil end
+  local ok, f = pcall(love.graphics.newFont, path, size)
+  if ok and f then
+    if f.setFilter then pcall(f.setFilter, f, "linear", "linear") end
+    hdFontCache[key] = f
+    return f
+  end
+  hdFontCache[key] = false
+  return nil
+end
+
+local function isWideCodepoint(cp)
+  if not cp then return true end
+  return cp >= 0x1100
+end
+
+local function asciiAdvanceUnits(ch)
+  if ch == "i" or ch == "l" or ch == "I" or ch == "." or ch == ","
+     or ch == ":" or ch == ";" or ch == "'" or ch == "!" or ch == "|" then
+    return 2.6
+  elseif ch == " " or ch == "t" or ch == "r" or ch == "f" or ch == "j"
+     or ch == "[" or ch == "]" or ch == "(" or ch == ")" then
+    return 3.4
+  elseif ch == "m" or ch == "w" or ch == "M" or ch == "W" or ch == "%" then
+    return 6.4
+  else
+    return 4.8
+  end
+end
+
+local function pruneHDQueueRect(x0, y0, x1, y1)
+  local out = {}
+  local curCanvas = love.graphics and love.graphics.getCanvas
+    and love.graphics.getCanvas() or nil
+  for i = 1, #hdQueue do
+    local item = hdQueue[i]
+    if item.canvas == curCanvas and item.x >= x0 and item.x < x1
+       and item.y >= y0 and item.y < y1 then
+      -- covered by newly drawn box background
+    else
+      out[#out + 1] = item
+    end
+  end
+  hdQueue = out
+end
+
+function Font.flushHD(uox, uoy, Ux, Uy, veil, placed, mainCanvas, splitInfo)
+  if not hdEnabled or #hdQueue == 0 then
+    hdQueue = {}
+    return
+  end
+  local alphaMul = 1
+  if type(veil) == "table" then
+    local va = (#veil >= 4 and veil[4]) or veil[2] or 0
+    if type(va) == "number" and va > 0 then
+      alphaMul = math.max(0, 1 - va)
+    end
+  end
+  if alphaMul <= 0.01 then
+    hdQueue = {}
+    return
+  end
+  local scaleY = Uy or 1
+  local scaleX = Ux or scaleY
+  local pxSize = math.max(12, math.floor(GLYPH * scaleY * 1.05 + 0.5))
+  local font = hdFontFor(pxSize)
+  if not font then
+    hdQueue = {}
+    return
+  end
+  local prevFont = love.graphics.getFont()
+  local pr, pg, pb, pa = love.graphics.getColor()
+  love.graphics.setFont(font)
+  local fh = font:getHeight()
+  local vPad = (GLYPH * scaleY - fh) * 0.5
+  local hasPlaced = placed and #placed > 0
+  local splitY = splitInfo and splitInfo.splitRow and (splitInfo.splitRow * GLYPH) or nil
+  for i = 1, #hdQueue do
+    local item = hdQueue[i]
+    local a = item.a * alphaMul
+    if a > 0.01 then
+      -- Follow dynamic UI anchors (uiLayout="dynamic", extended battle HUD)
+      -- and split-screen row shifts so HD text stays aligned with its box.
+      local baseX, baseY = uox, uoy
+      local clipX1, clipY1, clipX2, clipY2 = nil, nil, nil, nil
+      if hasPlaced then
+        for k = #placed, 1, -1 do
+          local p = placed[k]
+          local anc = p.a
+          local aCanvas = anc.canvas or mainCanvas
+          if (item.canvas == nil or aCanvas == nil or item.canvas == aCanvas)
+             and item.x >= anc.x and item.x < anc.x + anc.w
+             and item.y >= anc.y and item.y < anc.y + anc.h then
+            baseX = p.dx - anc.x * scaleX
+            baseY = p.dy - anc.y * scaleY
+            clipX1, clipY1 = p.dx, p.dy
+            clipX2, clipY2 = p.dx + p.dw, p.dy + p.dh
+            break
+          end
+        end
+      elseif splitY and item.y < splitY then
+        baseX = splitInfo.splitUox
+      end
+      love.graphics.setColor(item.r, item.g, item.b, a)
+      local drawX = baseX + item.x * scaleX
+      local drawY = baseY + item.y * scaleY + vPad
+      local slotUnits = item.wide and GLYPH or asciiAdvanceUnits(item.ch)
+      local slotW = slotUnits * scaleX
+      local gw = font:getWidth(item.ch)
+      drawX = drawX + (slotW - gw) * 0.5
+      if item.sc then
+        local sx1 = baseX + item.sc[1] * scaleX
+        local sy1 = baseY + item.sc[2] * scaleY
+        local sx2 = sx1 + item.sc[3] * scaleX
+        local sy2 = sy1 + item.sc[4] * scaleY
+        if clipX1 then
+          sx1 = math.max(sx1, clipX1)
+          sy1 = math.max(sy1, clipY1)
+          sx2 = math.min(sx2, clipX2)
+          sy2 = math.min(sy2, clipY2)
+        end
+        love.graphics.setScissor(sx1, sy1, math.max(0, sx2 - sx1), math.max(0, sy2 - sy1))
+      elseif clipX1 then
+        love.graphics.setScissor(clipX1, clipY1, math.max(0, clipX2 - clipX1), math.max(0, clipY2 - clipY1))
+      else
+        love.graphics.setScissor()
+      end
+      love.graphics.print(item.ch, math.floor(drawX + 0.5), math.floor(drawY + 0.5))
+      if item.bold then
+        love.graphics.print(item.ch, math.floor(drawX + 1.5), math.floor(drawY + 0.5))
+      end
+    end
+  end
+  love.graphics.setScissor()
+  love.graphics.setColor(pr, pg, pb, pa)
+  if prevFont then love.graphics.setFont(prevFont) end
+  hdQueue = {}
+end
+
 -- the two vanilla pages as the legacy def spells them, so a cache that
 -- predates the pages table still loads and a mod that registers only one
 -- page replaces just that one
@@ -104,6 +273,8 @@ local resetTextCaches, resetWidthCache
 
 function Font.load(data)
   loadedFrom = data
+  hdFontCache = {}
+  hdQueue = {}
   -- a new charmap / page set / TTF: every cached encode and width is stale
   if resetTextCaches then resetTextCaches() end
   local def = data.font
@@ -515,9 +686,33 @@ end
 function Font.drawCode(code, x, y)
   local ttf = state and state.ttf
   if ttf and code >= TTF_BASE then
+    local ch = ttfChar(ttf, code)
+    if hdEnabled and love.graphics.getCanvas and love.graphics.getCanvas() ~= nil then
+      local r, g, b, a = love.graphics.getColor()
+      local sc = nil
+      if love.graphics.getScissor then
+        local sx, sy, sw, sh = love.graphics.getScissor()
+        if sx and sy and sw and sh then sc = { sx, sy, sw, sh } end
+      end
+      -- Capture translated coordinates (e.g. classic overlays over wide battle).
+      local gx, gy = x, y
+      if love.graphics.transformPoint then
+        gx, gy = love.graphics.transformPoint(x, y)
+      end
+      hdQueue[#hdQueue + 1] = {
+        ch = ch,
+        x = gx,
+        y = gy,
+        r = r, g = g, b = b, a = a,
+        bold = ttf.bold,
+        wide = isWideCodepoint(code - TTF_BASE),
+        sc = sc,
+        canvas = love.graphics.getCanvas(),
+      }
+      return
+    end
     local prev = love.graphics.getFont()
     love.graphics.setFont(ttf.font)
-    local ch = ttfChar(ttf, code)
     love.graphics.print(ch, x, y + ttf.yOffset)
     if ttf.bold then love.graphics.print(ch, x + 1, y + ttf.yOffset) end
     if prev then love.graphics.setFont(prev) end
@@ -629,6 +824,14 @@ function Font.drawBox(tx, ty, tw, th, fill)
     love.graphics.setColor(1, 1, 1, 1)
   end
   love.graphics.rectangle("fill", tx * 8, ty * 8, tw * 8, th * 8)
+  if hdEnabled and #hdQueue > 0 then
+    local px0, py0, px1, py1 = tx * 8, ty * 8, (tx + tw) * 8, (ty + th) * 8
+    if love.graphics.transformPoint then
+      px0, py0 = love.graphics.transformPoint(px0, py0)
+      px1, py1 = love.graphics.transformPoint(px1, py1)
+    end
+    pruneHDQueueRect(px0, py0, px1, py1)
+  end
   love.graphics.setColor(r, g, b, a)
   local B = Font.BORDER
   Font.drawCode(B.tl, tx * 8, ty * 8)
