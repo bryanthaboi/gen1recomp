@@ -55,26 +55,81 @@ local PERMISSION_ROWS = {
 
 local OPTION_TYPES = { toggle = true, choice = true, number = true, text = true }
 
+-- Split a string into UTF-8 codepoint slices so wrapping and truncation never
+-- cut a multi-byte character mid-sequence.
+local function utf8Chars(text)
+  local s = tostring(text or "")
+  local chars, i, n = {}, 1, #s
+  while i <= n do
+    local b = s:byte(i)
+    local len = 1
+    if b >= 0xF0 then len = 4
+    elseif b >= 0xE0 then len = 3
+    elseif b >= 0xC0 then len = 2 end
+    if i + len - 1 > n then len = n - i + 1 end
+    chars[#chars + 1] = s:sub(i, i + len - 1)
+    i = i + len
+  end
+  return chars
+end
+
+-- Approximate display width in 8px tile columns (2 for wide CJK/fullwidth
+-- characters starting at 0xE0+, 1 for ASCII and Latin/Cyrillic characters).
+local function charWidthUnits(ch)
+  local b = ch:byte(1) or 0
+  return (b >= 0xE0) and 2 or 1
+end
+
+local function textWidthUnits(s)
+  local w = 0
+  for _, ch in ipairs(utf8Chars(s)) do
+    w = w + charWidthUnits(ch)
+  end
+  return w
+end
+
+local function splitByUnits(chars, maxUnits)
+  local chunks, cur, curW = {}, {}, 0
+  for _, ch in ipairs(chars) do
+    local cw = charWidthUnits(ch)
+    if curW + cw > maxUnits and #cur > 0 then
+      chunks[#chunks + 1] = table.concat(cur)
+      cur, curW = {}, 0
+    end
+    cur[#cur + 1] = ch
+    curW = curW + cw
+  end
+  if #cur > 0 then chunks[#chunks + 1] = table.concat(cur) end
+  return chunks
+end
+
 local function wrap(text, width)
+  local maxUnits = math.max(2, width)
   local lines = {}
   for paragraph in tostring(text or ""):gmatch("[^\n]+") do
     local line = ""
+    local lineW = 0
     for word in paragraph:gmatch("%S+") do
-      while #word > width do
+      local wordW = textWidthUnits(word)
+      if wordW > maxUnits then
         if line ~= "" then
           lines[#lines + 1] = line
-          line = ""
+          line, lineW = "", 0
         end
-        lines[#lines + 1] = word:sub(1, width)
-        word = word:sub(width + 1)
-      end
-      if word ~= "" then
-        local candidate = line == "" and word or line .. " " .. word
-        if #candidate > width and line ~= "" then
+        local parts = splitByUnits(utf8Chars(word), maxUnits)
+        for j = 1, #parts - 1 do
+          lines[#lines + 1] = parts[j]
+        end
+        line = parts[#parts] or ""
+        lineW = textWidthUnits(line)
+      else
+        local candidateW = line == "" and wordW or (lineW + 1 + wordW)
+        if candidateW > maxUnits and line ~= "" then
           lines[#lines + 1] = line
-          line = word
+          line, lineW = word, wordW
         else
-          line = candidate
+          line = line == "" and word or (line .. " " .. word)
+          lineW = candidateW
         end
       end
     end
@@ -1294,9 +1349,15 @@ end
 -- ------- drawing
 
 local function drawTruncated(text, x, y, cols)
-  text = tostring(text or "")
-  if #text > cols then text = text:sub(1, cols) end
-  Font.draw(text, x, y)
+  local maxUnits = math.max(1, cols)
+  local out, used = {}, 0
+  for _, ch in ipairs(utf8Chars(text)) do
+    local cw = charWidthUnits(ch)
+    if used + cw > maxUnits then break end
+    out[#out + 1] = ch
+    used = used + cw
+  end
+  Font.draw(table.concat(out), x, y)
 end
 
 function ManagerState:drawRows(rows)
