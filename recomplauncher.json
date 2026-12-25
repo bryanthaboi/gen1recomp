@@ -17,17 +17,17 @@
     { "id": "rom-emerald", "label": "Your Pokemon Emerald ROM (.gba, or a .zip / .7z that holds it). The US English release.", "optional": true, "formats": [{ "type": "file", "extensions": ["gba", "zip", "7z"] }] }
   ],
   "games": [
-    { "id": "red", "name": "Pokemon Red", "args": ["--game=red", "--rom={input:rom-red}"], "inputs": ["rom-red"] },
-    { "id": "blue", "name": "Pokemon Blue", "args": ["--game=blue", "--rom={input:rom-blue}"], "inputs": ["rom-blue"] },
-    { "id": "yellow", "name": "Pokemon Yellow", "args": ["--game=yellow", "--rom={input:rom-yellow}"], "inputs": ["rom-yellow"] },
-    { "id": "gold", "name": "Pokemon Gold", "args": ["--game=gold", "--rom={input:rom-gold}"], "inputs": ["rom-gold"] },
-    { "id": "silver", "name": "Pokemon Silver", "args": ["--game=silver", "--rom={input:rom-silver}"], "inputs": ["rom-silver"] },
-    { "id": "crystal", "name": "Pokemon Crystal", "args": ["--game=crystal", "--rom={input:rom-crystal}"], "inputs": ["rom-crystal"] },
-    { "id": "firered", "name": "Pokemon FireRed", "args": ["--game=firered", "--rom={input:rom-firered}"], "inputs": ["rom-firered"] },
-    { "id": "leafgreen", "name": "Pokemon LeafGreen", "args": ["--game=leafgreen", "--rom={input:rom-leafgreen}"], "inputs": ["rom-leafgreen"] },
-    { "id": "ruby", "name": "Pokemon Ruby", "args": ["--game=ruby", "--rom={input:rom-ruby}"], "inputs": ["rom-ruby"] },
-    { "id": "sapphire", "name": "Pokemon Sapphire", "args": ["--game=sapphire", "--rom={input:rom-sapphire}"], "inputs": ["rom-sapphire"] },
-    { "id": "emerald", "name": "Pokemon Emerald", "args": ["--game=emerald", "--rom={input:rom-emerald}"], "inputs": ["rom-emerald"] }
+    { "id": "red", "name": "Pokemon Red", "args": ["--game=red", "--rom={input:rom-red}"], "inputs": ["rom-red"], "opens": "game" },
+    { "id": "blue", "name": "Pokemon Blue", "args": ["--game=blue", "--rom={input:rom-blue}"], "inputs": ["rom-blue"], "opens": "game" },
+    { "id": "yellow", "name": "Pokemon Yellow", "args": ["--game=yellow", "--rom={input:rom-yellow}"], "inputs": ["rom-yellow"], "opens": "game" },
+    { "id": "gold", "name": "Pokemon Gold", "args": ["--game=gold", "--rom={input:rom-gold}"], "inputs": ["rom-gold"], "opens": "game" },
+    { "id": "silver", "name": "Pokemon Silver", "args": ["--game=silver", "--rom={input:rom-silver}"], "inputs": ["rom-silver"], "opens": "game" },
+    { "id": "crystal", "name": "Pokemon Crystal", "args": ["--game=crystal", "--rom={input:rom-crystal}"], "inputs": ["rom-crystal"], "opens": "game" },
+    { "id": "firered", "name": "Pokemon FireRed", "args": ["--game=firered", "--rom={input:rom-firered}"], "inputs": ["rom-firered"], "opens": "game" },
+    { "id": "leafgreen", "name": "Pokemon LeafGreen", "args": ["--game=leafgreen", "--rom={input:rom-leafgreen}"], "inputs": ["rom-leafgreen"], "opens": "game" },
+    { "id": "ruby", "name": "Pokemon Ruby", "args": ["--game=ruby", "--rom={input:rom-ruby}"], "inputs": ["rom-ruby"], "opens": "game" },
+    { "id": "sapphire", "name": "Pokemon Sapphire", "args": ["--game=sapphire", "--rom={input:rom-sapphire}"], "inputs": ["rom-sapphire"], "opens": "game" },
+    { "id": "emerald", "name": "Pokemon Emerald", "args": ["--game=emerald", "--rom={input:rom-emerald}"], "inputs": ["rom-emerald"], "opens": "game" }
   ],
   "start": {
     "program": ["gen1recomp.exe", "gen1recomp.AppImage"]
