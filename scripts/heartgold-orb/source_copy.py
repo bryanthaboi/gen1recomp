@@ -16,7 +16,7 @@ import sys
 TOP = {".build", "dist", ".bazinga", "save", "saves", "baseroms", "pokeheartgold", "pokefirered",
        "pokeemerald", "pokeruby", "pokered", "pokegold", "pokecrystal"}
 FOLDERS = {"baseroms", "baseroms-recovery"}
-ENDINGS = {".nds", ".narc", ".sdat", ".gb", ".gbc", ".gba", ".sav", ".love"}
+ENDINGS = {".nds", ".narc", ".sdat", ".gb", ".gbc", ".gba", ".sav", ".pgf", ".pk4", ".pk5", ".love"}
 NAMES = {"rom-cache.complete", ".ds_store"}
 
 

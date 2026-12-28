@@ -20,7 +20,7 @@ For developers: [architecture](#architecture) ·
 ## Start and update
 
 Run the checkout with LÖVE 11.x. Under **Games → HeartGold**, choose or
-drop the raw 128 MiB US `.nds` file and select **Play**. From the
+drop the raw 128 MiB US `.nds` file and select **Play HeartGold**. From the
 project directory you can also run
 
 ```sh

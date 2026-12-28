@@ -1,0 +1,100 @@
+# HeartGold and Black
+
+The combined package uses [HeartGold](heartgold.md) and the
+[Black runtime](black.md) from the same checkout.
+The launcher and RECOMP settings are shared. Each game keeps its own
+save slots and extracted data. The installation packages contain no
+cartridges or player saves.
+
+## Playing on Android
+
+Use **Gen1Recomp HG + Black** on an ARM64 phone with Android 9 or later.
+The test APK installs separately from the HeartGold app. The combined app's ID is
+`com.theboisclub.pokemonred.johtounova`. Updates signed with the same
+test key can be installed over the combined app to retain its data.
+
+1. Select **Games → HeartGold** and choose the US 128 MiB HeartGold
+   `.nds` file from Downloads. Press **Play HeartGold** once the import
+   finishes. In the field, tap Start and save before leaving.
+2. Select **Games → Black** and choose the 256 MiB English USA/Europe
+   Black `.nds`. Press **Play Black**. Leave it open during first-time
+   preparation. A temporary copy survives a restart and is removed after
+   the game starts. **Keep copy** stores an extra copy for later imports.
+3. Use **Settings** above the Black title menu or the Android Back button
+   for RECOMP. Tap **Import .sav** to add a raw 512 KiB cartridge save as
+   a new slot. **Export** copies the last completed save. Save in the
+   field before leaving the game.
+
+To check the Move Reminder and Move Deleter, import a copy of a save
+from the Move Family house in Mistralton City. Bring a Heart Scale and
+a Pokémon missing a move it can relearn. See the [playtest notes](black-testing.md)
+for the expected results.
+
+## Playing on Apple silicon
+
+Install LÖVE 11.5 in Applications. Unzip
+`dist/Johto-Unova-osx-arm64.zip` and keep the whole
+folder together. Use **Open Launcher.command** to choose a game. Import
+the two cartridges as prompted. An older HeartGold cache needs one
+re-import for the new map and event tables. This build uses the usual
+desktop profile. Make a backup before using an older release.
+
+## Building and checking both packages
+
+Start from this checkout on an Apple silicon Mac. Follow the
+[Black build prerequisites](black.md#build-from-source), then run these
+commands in the repository root.
+
+```sh
+python3 scripts/build_black.py
+python3 scripts/build_johto_unova.py
+```
+
+The first command builds the native Black runtime and packages the Lua
+sources for both games. The second copies this archive into
+`dist/Johto-Unova/` and creates the portable Mac ZIP. When only Lua has
+changed, use `python3 scripts/build_black.py --package-only` for the
+first step.
+
+For Android, set `JAVA_HOME` to a JDK 17 installation and `ANDROID_HOME`
+to the Android SDK. Install platform 36, Build Tools 36.0.0, NDK
+28.2.13676358, Ninja and CMake 3.22 or later. Run the following once to
+download the SDL source and Gradle dependencies.
+
+```sh
+python3 scripts/build_johto_unova_android.py --fetch
+```
+
+Omit `--fetch` for subsequent offline builds. The signed test APK is
+`dist/android/johto-unova/Gen1Recomp-HeartGold-Black-arm64.apk`.
+For shader preset conversion, provide the existing Android shader bridge
+or set `SHADERFX_BRIDGE_ANDROID_DIR` to a directory containing
+`arm64-v8a/liblibrashader_bridge.so`. Set `SHADERFX_BRIDGE_REQUIRED=1`
+to require it.
+
+The builder checks the package signature, alignment, worker dependencies,
+ABI and exact embedded game archive. To test the worker with Android's
+C library, use a static link of the same ARM64 objects inside a muted
+OrbStack guest. The Linux client library talks to that process through
+the same socket protocol. The guest simulates the file picker.
+
+Build the [OrbStack test image](heartgold-orbstack.md) first.
+Set `HEARTGOLD_ROM` and `BLACK_ROM` to the original cartridge files,
+`HG_SLOT` to a copy of a HeartGold field save with a badge and
+`BW_SLOT` to a copy of a raw 512 KiB Black save inside the Move Family house.
+
+```sh
+bash scripts/heartgold-orb/black-build.sh
+build=.build/ds-game/android
+cmake --build "$build/core" --target guest_worker
+mkdir -p "$build/check"
+cp "$build/core/black-core" .build/black-full/orb-host/runtime/libblack.so "$build/check/"
+JOHTO_TEST_PICKER=1 bash scripts/heartgold-orb/johto-unova-test.sh \
+  dist/Johto-Unova "$build/check" "$HG_SLOT" "$BW_SLOT"
+```
+
+The full round trip imports both games into an empty guest profile,
+declines keeping Black's ROM, loads HeartGold, switches display layout,
+saves, boots Black, enters the Move Family house and reloads HeartGold.
+The test compares the saved HeartGold bytes across the switch.
+See the [playtest notes](black-testing.md) for individual scenarios.

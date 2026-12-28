@@ -211,12 +211,21 @@ GameVersion.VERSIONS = {
     cachePrefix = "heartgold/", saveSuffix = "_heartgold",
     generation = 4, engine = "game4", cartShape = "nds", preview = true,
   },
+  black = {
+    id = "black", label = "Black", displayName = "Pokemon Black",
+    launcherName = "Black",
+    sha1 = "26ad0b9967aa279c4a266ee69f52b9b2332399a5",
+    romSize = 256 * 1024 * 1024,
+    manifest = "tools/rom_manifest_black.json",
+    cachePrefix = "black/", saveSuffix = "_black",
+    generation = 5, engine = "game5", cartShape = "nds", preview = true,
+  },
 }
 
 local NO_FIXES = {}
 
 -- Launcher column order.
-GameVersion.ORDER = { "red", "blue", "yellow", "gold", "silver", "crystal", "firered", "leafgreen", "ruby", "sapphire", "emerald", "heartgold" }
+GameVersion.ORDER = { "red", "blue", "yellow", "gold", "silver", "crystal", "firered", "leafgreen", "ruby", "sapphire", "emerald", "heartgold", "black" }
 
 -- A preview appears in the launcher and importer, but has its own save
 -- format and no integration with mods, custom carts, BOX or online play.
@@ -256,7 +265,7 @@ function GameVersion.isGold()
   return GameVersion.current == "gold"
 end
 
--- 1 through 4.  The mod API is shared across generations (same hook names,
+-- 1 through 5.  The mod API is shared across generations (same hook names,
 -- same registry names), so the pieces that must branch -- the manifest
 -- gen2compat gate, the registry target routing, the mod.world arm -- ask
 -- this rather than each spelling out its own isGold() test.  A new
@@ -266,7 +275,7 @@ function GameVersion.generation(id)
   return GameVersion.info(id).generation or 1
 end
 
--- "gen1" | "gs" | "crystal" | "game3" | "game4": lineage within a generation.
+-- "gen1" | "gs" | "crystal" | "game3" | "game4" | "game5": lineage within a generation.
 function GameVersion.engine(id)
   return GameVersion.info(id).engine or "gen1"
 end

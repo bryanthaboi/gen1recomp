@@ -1,0 +1,265 @@
+# Pokémon Black | Unova
+
+The Unova package runs Black's game code, including areas beyond Route 1.
+It uses the [Aletheia decompilation](https://github.com/Project-Holon/aletheia)
+with [Eidos](https://github.com/Project-Holon/eidos) for the DS platform.
+The Lua application handles the launcher, input, tap-to-walk, audio playback,
+display, speed and profile. The game's battle engine, events, scripts, menus,
+clock and cartridge save code run in a compiled local process. You can play
+offline without a DS emulator.
+
+## HeartGold and Black on Android
+
+The [combined build](johto-unova.md) installs as **Gen1Recomp HG + Black**.
+Choose **Games → Black**, select the 256 MiB English Black `.nds` in
+Downloads and press **Play Black**. The first launch prepares the cartridge.
+You can decline **Keep copy**. That option is for future re-imports.
+
+At **New Game** or **Continue**, tap **Import .sav** above the game to
+add a 512 KiB cartridge save as a separate slot. Tap **Export** to copy
+the current completed save to a folder you choose. To change speed,
+zoom, audio or screens, tap **Settings** or press Android **Back**.
+Save in the field menu before returning to the launcher.
+
+## Launch on Apple silicon
+
+1. Keep `Black-Unova.love` and the `black-runtime` folder together. Install
+   LÖVE 11.5 in Applications or set `LOVE_BIN` to its executable.
+2. Open **Open Launcher.command** in the package, then select **Games → Black**.
+   Import the original English USA/Europe IRBO dump as an untrimmed 256 MiB
+   `.nds` file. The [manifest](../tools/rom_manifest_black.json) identifies the
+   supported revision. Keep the ROM available through the first launch.
+3. Choose **Play Black**. Preparing the cartridge on the first run takes
+   longer than subsequent launches. **Play Black.command** starts the game
+   directly once imported. The title menu offers **New Game** or **Continue**.
+
+**Play Black - Dual Screen.command** starts this session on two screens
+even if you usually play on one. Your saved layout is unchanged until
+you select a different setting in the game.
+
+If you see **Play preview**, the launcher is using the standalone
+[Route 1 version](black-preview.md). Check that you opened the package and
+kept its runtime next to the archive. The two versions have separate saves.
+
+## Controls
+
+| Action | Default control |
+|---|---|
+| Walk or face a direction | Arrows, WASD, or tap a destination on the upper screen |
+| Talk or examine | Z, Enter or Space, or tap the person or object |
+| Cancel or use Running Shoes | X or Backspace |
+| Touch the DS screen | Click or drag on the lower display |
+| Open the field menu | Esc or C |
+| DS X, Y, Start, Select, L and R | C, V, P, Tab, Q and E |
+| RECOMP settings | F5, or tap RECOMP in the field menu or Options |
+| Switch between stacked and single screens | F6 |
+| Show the other screen in single-screen mode | F7 |
+| Adjust speed | 0 and 1, or L2 and R2 |
+| Change field zoom | Scroll, − and +, or 4 to cycle |
+| Save or reload the active file in the field | F1 or F2 |
+| Export the last completed save | F3 at the title menu or in the field |
+| Connect a local donor when the Lab or Relocator is ready | F4 |
+| Start local play or switch between players | F8 |
+| Close Player 2 and keep playing as Player 1 | F9 twice |
+| Return to the launcher | F10 twice during a game |
+| Provide sound during Mic Test or Chatter | Hold M, or drop a short WAV file |
+
+Use the game's **Options** for text speed, battle style and battle animations.
+Press **Esc** or **C** and tap **RECOMP** at the bottom left of the lower
+display. You can also tap the sixth row of **Options**, press **Tab** (DS
+Select) on either menu, or open settings directly with **F5** (**fn + F5**
+on keyboards that use the function keys for system controls).
+The **Speed** page has separate settings for the overworld, battles and menus.
+The same settings and order as HeartGold are available in Black. Tap
+**More** for **Audio** and **Performance**. Tap **Unova** or press **Tab**
+from the first RECOMP page to open the separate cartridge activities.
+Stand still in the field and press **F5** for events and C-Gear activities.
+Changes apply immediately and are saved separately from your adventure.
+Play at 1× and default zoom for reference timing.
+Tap-to-walk uses the live field camera and the game's own movement rules.
+Manual input cancels the route. Use directional controls for timing puzzles.
+From **Controls** you can also remap the DS buttons. On a controller the
+default DS Start is a click on the right stick.
+
+The virtual microphone is silent until you give it input. Hold **M**
+while the game is listening to simulate blowing into the microphone.
+For a custom sound, drop an uncompressed 16-bit PCM `.wav` file during
+**Mic Test** or while standing in the field before using Chatter. Use
+mono or stereo, 8–48 kHz, up to 1 MiB. The game receives up to the first
+five seconds and may record a shorter sample. This uses no Mac microphone.
+
+## Single-screen play
+
+Press **F6** or choose **Screens** in RECOMP. Black follows the active
+part of the game, including the naming keyboard, gift box, field menu,
+Pokédex, battles and saving. Press **F7** to inspect the other LCD.
+Press it again to return. A new menu or prompt normally restores the
+automatic view.
+
+When a cutscene spans both displays, such as N's Castle rising or the
+credits rolling, a centered column preserves the complete scene. The
+picture returns to full width for scenes that use just one LCD.
+
+* Tap the world to walk or talk. The **X** button opens the field menu.
+  Once you have the **C-Gear**, tap its button to show it and **Back** to
+  return to the field.
+* In the Bag and party summary, tap **Details** or **Info** to read the
+  full upper screen. Tap the picture to return to the controls.
+* In a single battle the four commands appear below the question. Tap
+  **Fight** for the move grid. The small arrow returns to the commands.
+  Battles with additional targets use the full touch screen when needed.
+* At Continue, use the arrows beside the card to change saves. The C-Gear
+  questions accept taps directly on the answers.
+* Tap a row in the registered shortcut list, shop, PC or conversation to
+  move the cursor and confirm. Taps outside the active list are ignored.
+* In IR Trade, swipe between your party and the PC. Tap the two-Pokémon
+  preview beside the offer to expand it. Tap again to return.
+* In the Vs. Recorder, choose **Battle Videos → My Video**. Tap the
+  green triangle to play. The controls under the battle let you move
+  between turns or stop playback.
+* On the PC, choose **Records** to see your first clear and Hall of Fame
+  teams. Select a Pokémon, then use the small team view to change members.
+  In the PC manual, tap **Image** for the illustration and tap to return.
+* At the Pokémon Center globe, choose **See list** to open Geonet. Drag
+  the globe to turn it. Tap the instructions to see the full location
+  record, then tap to return. **Register** uses **Prev** and **Next**
+  to page through locations. The game makes registration permanent
+  after confirmation.
+* At the Move Reminder, use the arrows to scroll through moves. Tap **i**
+  to see your Pokémon's current moves, then tap to return.
+* When writing Mail, tap a blank, then use the word groups or alphabet.
+  Tap the sentence above the word list for the full instructions.
+* From **Mystery Gift**, select **Check the Card Album**. Tap a direction
+  toward the card you want, then tap it again or choose **View**. Tap
+  the card to play its animation. **Back** returns to the grid.
+* In the Union Room, **Draw** uses the full canvas. For **Spin Trade**,
+  choose an Egg, then trace circles on the swirling pad at the bottom
+  right. Use **F8** to switch between the two players.
+
+## Saves and event cards
+
+Save through the field menu or press **F1** while standing still in the
+field. Wait for save completion. **F2** discards your unsaved changes and
+continues from the active slot. The original preview save remains intact.
+
+* To use an existing Black save, drop a raw 512 KiB `.sav` on the **New Game**
+  or **Continue** menu. Import copies the file to a new slot. On Continue,
+  use Left or Right to switch slots. Emulator save states are unsupported.
+* Press **F3** to export the last saved adventure. Within the LÖVE save
+  directory, look under `saves/black/full/saves/exports/`. Keep a copy
+  before exchanging a save between devices.
+* To add an event card you own, drop a Gen 5 `.pgf` file (204 bytes) while
+  standing still in the field. Read the result and save after a successful
+  import. The game handles gift pickup and redemption.
+* For an optional offline event, stand still in the field and open
+  **F5 → Unova → Local Events**. Select a card, confirm **Yes**, save, then enter
+  a Pokémon Center. Speak to the deliveryman. Leave a space in your party
+  for a Pokémon. You can receive each card once per save.
+
+The local cards are generated by this port and identified as local in the
+album. They give access to in-game events without claiming an original
+distribution. They do not set story flags. To keep a save restricted to
+the original cartridge and your own cards, skip this menu.
+
+| Card | Where to use it |
+|---|---|
+| Liberty Pass | Show it at Liberty Pier in Castelia City to board the boat to Liberty Garden. |
+| Celebi | Bring Celebi to the boy in the GAME FREAK building on Castelia Street. |
+| Raikou, Entei or Suicune | Take one to Lostlorn Forest, north of Route 16. |
+| Keldeo | Take Keldeo and the three swordsmen to the Moor of Icirrus. |
+| Meloetta | Visit the café on Narrow Street in Castelia City with Meloetta. |
+| Genesect | Visit the P2 Laboratory with Genesect. |
+| Shaymin | Show Shaymin to the woman in Lacunosa Town. |
+| Thundurus | Bring Thundurus and the Tornadus you caught in Black to the Abundant Shrine on Route 14 to encounter Landorus. |
+
+Tap **More** at the bottom of **Local Events** to reach the last
+cards. Thundurus is an optional local stand-in for a trade from White.
+The shrine still checks your party, and you must battle Landorus yourself.
+
+After obtaining the C-Gear, **F5 → Unova → Dream World** opens an optional local
+matching game. Invite visitors to the Entree Forest or send Berries to
+the Entralink. See the [Dream World guide](black-dream.md) for pickup
+instructions, prerequisites and differences from the former web service.
+
+The [local transfer guide](black-transfer.md) describes the Relocator and
+the postgame Poké Transfer Lab. The game receives an explicitly selected
+copy from a local file and leaves the source unchanged.
+
+The full profile lives under `saves/black/full/`. It contains the session
+log and the game's save files. The extracted cartridge lives separately in
+`gen5/black/extract/`. Use one running instance per profile.
+
+## Two players on one Mac
+
+1. Save your game. From the field or the title menu, choose **F5 → Unova → Local
+   Play** or press **F8**. A second Black game opens using its own profile.
+   Start a new game, continue, or import a different save at its title menu.
+2. Press **F8** to switch control, both screens and audio between players.
+   Both games keep running while you play. They share the extracted
+   cartridge data and communicate directly inside the application.
+3. For a trade or battle, take **each** player upstairs at a Pokémon Center.
+   Talk to the Union Room receptionist. Approach the other player in the
+   room. Switch to the other player to answer prompts. For a battle, step
+   on opposing sides of the Colosseum floor.
+4. Leave the activity on both games. Save both adventures. Press **F9**
+   twice to close Player 2. Returning to the launcher closes both games.
+
+Player 2 saves and exports are under `saves/black/partner/`. A trade commits
+both game saves. Keep backups. Quick save and reload are unavailable in link
+rooms. This mode does not connect to external servers or nearby consoles.
+
+For a field trade, turn on the C-Gear in each game, choose **IR → Trade**
+on each lower screen and follow the prompts. The two profiles act as a
+pair of nearby cartridges. Switch with **F8** to show each Pokémon,
+offer the trade and confirm it from both sides. Wait until both players
+return to the field before closing the session.
+
+For **IR → Feeling Check**, enter on both games. Follow the rhythm prompts
+and hold the left contact during the two-thumb step. Add the right mouse
+button or hold the mapped A button to simulate the second thumb. Use **F8**
+to switch players.
+
+For an **Xtransceiver** call, choose **IR → Friend Code** on both games
+first. Return both players to the field with their C-Gears on. Have one
+player open **Wireless → Xtransceiver**, select the other trainer and tap
+**Call Friend(s)**. Switch players with **F8** and open the Xtransceiver
+to answer. The game uses its **Audio Only** screen. Hold **A** or press
+the talk pad to take a turn, then release it. Wait until the game hands
+the mic back before speaking again. Use the virtual mic key **M** to
+send a sound. This mode has no camera or physical microphone input.
+
+## Scope
+
+This package targets the supplied English Black release. Story and side
+content use the game's normal prerequisites. Original servers, external
+hardware, and official event distributions are outside the package. See
+the [playtest notes](black-testing.md) for what has been verified.
+
+## Build from source
+
+Run `python3 scripts/build_black.py` from the repository root with Git,
+authenticated GitHub CLI, a C/C++ toolchain, CMake, Ninja, Python 3.11+,
+pkg-config and SDL3 development files installed. The first run downloads
+the pinned source trees and build tools into `.build`. Supply `--sdl PREFIX`
+if SDL3 is outside pkg-config's search path. The default destination is
+`dist/Black-Unova/`. A build needs no cartridge. The launcher extracts data
+locally at play time.
+
+After building there, `love . --launcher --game=black` from the checkout
+also offers **Play Black**. The launcher checks the local runtime against
+the current source. If the interface has changed, rebuild and reopen the
+launcher. An independent `.love` file uses only its own adjacent runtime.
+
+* `--incremental` rebuilds an already configured core after adapter changes.
+* `--package-only` repackages the built core with current Lua code.
+* `--zip` includes the Mac launcher, runtime, notices and quick start in a
+  portable archive beside the output directory. Supply the cartridge
+  separately on first launch.
+* `--optimize` configures the higher-memory optimized host build.
+* `POKEPORT_BLACK_RUNTIME` can point at an absolute directory containing
+  `black-core` and its matching client library for development.
+* `POKEPORT_BLACK_PREVIEW=1` selects the independent preview.
+
+The [build script](../scripts/build_black.py) pins both upstream revisions.
+The adapter applies only to the local dependency checkouts. Runtime licenses
+and revision information accompany the binaries.

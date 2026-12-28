@@ -64,7 +64,7 @@ end
 local function keptName(version)
   local gen = GameVersion.generation(version)
   local ext = ".gb"
-  if gen == 4 then
+  if gen == 4 or gen == 5 then
     ext = ".nds"
   elseif gen == 3 then
     ext = ".gba"

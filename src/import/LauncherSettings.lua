@@ -200,12 +200,13 @@ local function clearTouchLayouts(tc)
   end
 end
 
--- The HeartGold in-game menu shares these ladders with the launcher.
+-- The DS in-game menus share these ladders with the launcher.
 -- Inherit each shared volume until a per-game value has been selected.
 function LauncherSettings.audioRows(opts, gen)
-  local function volumeRow(shared, heartgold)
-    local key = gen == 4 and heartgold or shared
-    local function level() return opts[key] or opts[shared] end
+  local Volume = require("src.core.ds.Volume")
+  local function volumeRow(shared)
+    local key = Volume.key(gen,shared)
+    local function level() return Volume.get(opts,gen,shared) end
     return {
       value = function() return volLabel(level()) end,
       step = function(dir) opts[key] = stepVolume(level(), dir); return true end,
@@ -214,8 +215,8 @@ function LauncherSettings.audioRows(opts, gen)
   local label, step = ladder(opts, "audioMode",
     { { "both", "BOTH" }, { "external_only", "EXT ONLY" }, { "game_only", "GAME ONLY" } }, "both")
   return {
-    musicVol = volumeRow("musicVol", "heartgoldMusicVol"),
-    sfxVol = volumeRow("sfxVol", "heartgoldSfxVol"),
+    musicVol = volumeRow("musicVol"),
+    sfxVol = volumeRow("sfxVol"),
     audioMode = { value = label, step = step },
   }
 end
@@ -438,8 +439,8 @@ local function coreRows(opts, hooks, gen)
     danger = true,
     action = function()
       opts.bindings = nil
-      if gen == 3 or gen == 4 then
-        local home = gen == 3 and "game3" or "game4"
+      if gen == 3 or gen == 4 or gen == 5 then
+        local home = "game"..gen
         if type(opts[home]) ~= "table" then opts[home] = {} end
         opts[home].touchControls = { layouts = {} }
       else

@@ -47,9 +47,9 @@ verify_love() {
     fail "forbidden generated cache path in $love"
   fi
 
-  if grep -Eiq '\.(gb|gbc|gba|nds|narc|sdat|sav)$' "$listing"; then
+  if grep -Eiq '\.(gb|gbc|gba|nds|narc|sdat|sav|pgf|pk4|pk5)$' "$listing"; then
     rm -f "$listing"
-    fail "forbidden ROM, extracted archive or save file extension in $love"
+    fail "forbidden ROM, extracted archive, save or gift file extension in $love"
   fi
 
   if grep -Eq '(^|/)rom-cache\.complete$' "$listing"; then
@@ -95,7 +95,7 @@ run_self_test() {
   fi
 
   local ext
-  for ext in NDS narc sdat; do
+  for ext in NDS narc sdat SAV pgf pk4 PK5; do
     echo x > "$staging/test.$ext"
     (cd "$staging" && zip -q "$work/test-$ext.love" "test.$ext")
     if ( verify_love "$work/test-$ext.love" >/dev/null 2>&1 ); then

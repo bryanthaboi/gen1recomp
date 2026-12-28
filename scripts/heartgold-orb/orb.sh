@@ -12,6 +12,13 @@ label=com.gen4recomp.heartgold-orb
 jobs="$root/.build/heartgold-orb"
 most=${HG_ORB_JOBS:-4}
 rom=${HEARTGOLD_ROM:-$HOME/Downloads/Pokemon - HeartGold Version (USA).nds}
+if [ "${HG_ORB_GAME:-}" = black ]; then
+  # Independent input and output roots keep Black and HG batches from
+  # sharing a lock, a cleanup scope, or a cartridge.
+  label=com.gen4recomp.black-orb
+  jobs="$root/.build/black-orb"
+  rom=${BLACK_ROM:-}
+fi
 id='' cid=''
 unset DOCKER_HOST DOCKER_CONTEXT
 orb() { docker --context orbstack "$@" 9>&-; }
@@ -43,6 +50,7 @@ limits: 2 CPUs, 3g and 7200 seconds (300 for check). A job that reaches its
 time limit ends with 124 or 137. HG_ORB_FROM=<run-id> shows the job the
 output of an earlier one at /in, read-only, so it can carry on from there.
 .build/heartgold-orb/<run-id>/job.txt records the source, image and ROM used.
+HG_ORB_GAME=black selects BLACK_ROM and .build/black-orb/ instead.
 U
 }
 
@@ -111,10 +119,11 @@ prepare() { # <name> <cmd>...
   if [ -n "$from" ]; then
     [[ "$from" =~ ^[a-z0-9][a-z0-9-]*$ ]] && [ -d "$jobs/$from/out" ] || die "HG_ORB_FROM: no output from $from"
   fi
-  [ -f "$rom" ] || die "ROM not found; set HEARTGOLD_ROM"
+  [ -f "$rom" ] || die "ROM not found; set BLACK_ROM for Black or HEARTGOLD_ROM for HeartGold"
   image_id=$(orb image inspect -f '{{.Id}}' "$image" 2>/dev/null) || die "image missing; run: orb.sh build"
   admit "$name"
   id="$name-$(date +%m%d-%H%M%S)-$$"
+  if [ "${HG_ORB_GAME:-}" = black ]; then id="bw-$id"; fi
   trap finish EXIT
   mkdir -p "$jobs/$id/project" "$jobs/$id/out"
   source=$(python3 "$here/source_copy.py" "$root" "$jobs/$id/project")
@@ -136,6 +145,25 @@ prepare() { # <name> <cmd>...
     --tmpfs /home/ubuntu:rw,exec,uid=1000,gid=1000,size=1g
     -v "$jobs/$id/project:/project:ro" -v "$rom:/rom/heartgold.nds:ro" -v "$jobs/$id/out:/out")
   [ -z "$from" ] || flags+=(-v "$jobs/$from/out:/in:ro")
+  if [ "${HG_ORB_GAME:-}" = black ]; then
+    # Use this job's copy of the display setup, including with a cached
+    # guest image that predates parallel jobs.
+    flags+=(--entrypoint /project/scripts/heartgold-orb/image/hg-entry
+      --env BLACK_ROM=/rom/heartgold.nds --env POKEPORT_BACKGROUND=1
+      --env ALSOFT_DRIVERS=null --env SDL_AUDIODRIVER=dummy)
+    if [ -n "${BLACK_ORB_RUNTIME:-}" ]; then
+      [ -x "$BLACK_ORB_RUNTIME/black-core" ] && [ -f "$BLACK_ORB_RUNTIME/libblack.so" ] || die "missing Linux Black runtime"
+      flags+=(-v "$BLACK_ORB_RUNTIME:/runtime:ro" --env POKEPORT_BLACK_RUNTIME=/runtime)
+    fi
+    if [ -n "${BLACK_ORB_ARCHIVE:-}" ]; then
+      [ -f "$BLACK_ORB_ARCHIVE" ] || die "missing Black .love archive"
+      flags+=(-v "$BLACK_ORB_ARCHIVE:/game/Black-Unova.love:ro")
+    fi
+    if [ -n "${BLACK_ORB_DATA:-}" ]; then
+      [ -f "$BLACK_ORB_DATA/eidos_manifest.json" ] || die "missing extracted Black data"
+      flags+=(-v "$BLACK_ORB_DATA:/data:ro" --env BLACK_DATA_ROOT=/data)
+    fi
+  fi
   cid=$(orb create "${flags[@]}" "$image_id" "$@")
 }
 

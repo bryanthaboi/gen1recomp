@@ -80,6 +80,9 @@ local HOTBAR_DS = {
   { spec = "key:f6", label = "SCREENS" },
 }
 
+-- Black uses the first two slots for its cartridge save shortcuts.
+local HOTBAR_BLACK = {HOTBAR[1], HOTBAR[2], HOTBAR_DS[3], HOTBAR_DS[4], HOTBAR_DS[5]}
+
 -- Per-orientation layout buckets (#633).  Orientation comes from the safe
 -- rect, not the device: sw > sh is landscape, so a resized desktop window
 -- under POKEPORT_TOUCH exercises the same path a phone rotation does.
@@ -224,7 +227,7 @@ end
 
 -- The GBA and the DS both have L and R.
 local function hasShoulders(generation)
-  return generation == 3 or generation == 4
+  return generation == 3 or generation == 4 or generation == 5
 end
 
 function TouchControls:buttons()
@@ -627,7 +630,8 @@ end
 function TouchControls:hotbarItems()
   if self.hotbarControls then return self.hotbarControls end
   local out = {}
-  for i, entry in ipairs(self.generation == 4 and HOTBAR_DS or HOTBAR) do
+  local items = self.generation == 5 and HOTBAR_BLACK or self.generation == 4 and HOTBAR_DS or HOTBAR
+  for i, entry in ipairs(items) do
     local ctl = TouchSkin.newControl(entry.spec, 0, 0, 0, 0, "rect")
     ctl.label = entry.label
     out[i] = ctl

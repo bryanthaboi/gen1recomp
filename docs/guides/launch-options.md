@@ -6,10 +6,10 @@ entry: a desktop shortcut per game, a Steam entry, or a handheld frontend.
 
 | Option | Effect |
 | --- | --- |
-| `--game=red` | boot Red, skipping the launcher (`blue`, `yellow`, `gold`, `silver`, `crystal`, `firered`, `leafgreen`, `ruby`, `sapphire`, `emerald` and `heartgold` too, or just `r` / `b` / `y` / `g` / `s` / `c` / `fr` / `lg` / `ru` / `sa` / `em` / `hg`) |
+| `--game=red` | boot Red, skipping the launcher (`blue`, `yellow`, `gold`, `silver`, `crystal`, `firered`, `leafgreen`, `ruby`, `sapphire`, `emerald`, `heartgold` and `black` too, or just `r` / `b` / `y` / `g` / `s` / `c` / `fr` / `lg` / `ru` / `sa` / `em` / `hg` / `pokemon_black`) |
 | `--rom=/path/to/game.gb` | with `--game`: import that ROM first if the game is not imported yet, then boot it. Ignored once the game is imported, and without `--game`. A ROM that is not that game, or that fails to import, opens the launcher on that game's tab with the error |
 | `--cart=id` | boot the installed custom cart with that id |
-| `--slot=2` | load that save slot; takes a slot number or a slot id. HeartGold ignores it: use **Change Save Slot** on its title menu |
+| `--slot=2` | load a save by slot number or ID. For HeartGold use **Change Save Slot** at the title. In the full Black runtime use Left or Right on **Continue** |
 | `--launcher` | open the launcher anyway, so you can edit a shortcut you already made |
 | `--no-sync` | skip the save sync a linked device otherwise runs before the game boots (`POKEPORT_LAUNCH_SYNC=0`) |
 | `--update` | check for a release first, and restart once into it if one is ready (`POKEPORT_LAUNCH_UPDATE=1`; `-update` works too) |

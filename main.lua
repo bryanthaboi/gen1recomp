@@ -592,6 +592,7 @@ local function makeLauncher(launcherOpts)
   end, {
     launcher = true,
     forceImport = forceImport,
+    launchRequest = launcherOpts and launcherOpts.launchRequest,
     initialTab = launcherOpts and launcherOpts.initialTab or nil,
     invite = launcherOpts and launcherOpts.invite or nil,
     onEditSave = openEditor,
@@ -690,6 +691,7 @@ local function returnToLauncher(opts)
 end
 
 local pendingLauncherReturn
+local blackRom
 local driverHost = {
   returnToLauncher = function(o) pendingLauncherReturn = o or {} end,
 }
@@ -763,7 +765,17 @@ function bootGame(version, cartId, opts)
   -- wiring.
   local arena = opts.arena
   local loadOpts = { arena = arena, cartId = cartId, onExit = opts.onExit }
-  if GameVersion.generation() == 4 then
+  if GameVersion.generation() == 5 then
+    require("src.core.Strings").load({})
+    local runtime = require("src.core.game5.native.Client").locate()
+    if runtime then
+      Game = require("src.core.game5.native.Game").new(runtime, opts.rom or blackRom)
+    else
+      Game = require("src.core.Game5").new()
+    end
+    Game.returnToLauncher = function() pendingLauncherReturn = { tab = "black" } end
+    Game:load()
+  elseif GameVersion.generation() == 4 then
     -- HeartGold has no mod merge to replace the launcher's translations.
     -- Its RECOMP menu still uses the shared options and bindings strings.
     require("src.core.Strings").load({})
@@ -895,7 +907,7 @@ local function startLaunchRequest(request)
   local function bootShortcut()
     if request.slot then LaunchOptions.selectSlot(version, request.slot) end
     launchedIntoGame = true
-    bootGame(version, cartId)
+    bootGame(version, cartId, { rom = request.rom })
   end
 
   local function bootAfterMods()
@@ -1004,6 +1016,7 @@ function love.load(args)
 
   local RomImporter = require("src.import.RomImporter")
   local resolvedLaunch = LaunchOptions.resolveRequest(arg, args)
+  blackRom = resolvedLaunch.game == "black" and resolvedLaunch.rom or nil
   local forceImport = os.getenv("POKEPORT_FORCE_IMPORT") == "1"
   local importPath = os.getenv("POKEPORT_IMPORT_ROM")
   -- Scripted / headless runs pick their game from POKEPORT_VERSION, then
@@ -1099,7 +1112,7 @@ function love.load(args)
   -- goes to its own service owner, src/core/Game2.lua -- docs/gold-phase1.md).
   -- Edit on a save row opens the bundled editor on that slot (openEditor).
   if not relaunched then
-    Importer = makeLauncher()
+    Importer = makeLauncher({ launchRequest = resolvedLaunch.launcher and resolvedLaunch or nil })
     launcherSplash = require("src.import.LauncherSplash").new()
     autoUpdateMods(resolvedLaunch,
       not resolvedLaunch.game and "mods" or nil)
@@ -1170,7 +1183,9 @@ function love.update(dt)
         return
       end
     end
-    return Importer:update(dt)
+    -- A launcher action can finish the import and boot the game synchronously.
+    if Importer then return Importer:update(dt) end
+    return
   end
   if not Game then return end
 
@@ -1284,6 +1299,9 @@ function love.keypressed(key, scancode, isrepeat)
   if Prelaunch then return Prelaunch:cancel() end
   if Importer then return Importer:keypressed(key) end
   if not Game then return end
+  -- The Black runtime owns F3 for save export and handles its own
+  -- repeat filtering for actions that require two distinct presses.
+  if Game.native and Game.exportSave then return Game:keypressed(key, isrepeat, scancode) end
   if key == "f3" then
     return FrameProfiler.keypressed(key, Game, require("src.core.Input"))
   end
@@ -1820,6 +1838,7 @@ function love.quit()
   -- and the quit-to-launcher paths above return true and keep the run alive
   -- (scripted/bench runs never take those paths, so their summary and jit.p
   -- report still land exactly once, here).
+  if not Studio and Game and Game.native and Game.reset then Game:reset() end
   FrameProfiler.finish()
   endProcessOnce()
 end
@@ -1837,6 +1856,17 @@ function love.filedropped(file)
     return EditorApp.filedropped(file)
   end
   if Studio then return Studio.filedropped(file) end
+  if Game and Game.dropDonor and filename and Game:dropDonor(file,filename) then return end
+  if Game and Game.dropSkin and filename and Game:dropSkin(file) then return end
+  if Game and Game.dropMicrophone and filename and filename:lower():match("%.wav$") then
+    return Game:dropMicrophone(file)
+  end
+  if Game and Game.gift and filename and filename:lower():match("%.pgf$") then
+    return Game:gift(file)
+  end
+  if Game and Game.importSave and filename and filename:lower():match("%.sav$") then
+    return Game:importSave(file)
+  end
   if Importer then Importer:filedropped(file) end
 end
 

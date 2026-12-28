@@ -30,16 +30,18 @@ function P.apply(opts)
 end
 
 -- What the shared touch controls need to know. The on/off switch, skin,
--- vibration and key bar are the same for every game. The layout is
--- HeartGold's own, and starts from the shared one until it is edited.
-function P.touchControls(opts)
+-- vibration and key bar are the same for every game. Each DS game
+-- uses the shared layout until the player edits its own layout.
+function P.touchControls(opts,gen)
+  gen=gen or 4
   local flat=type(opts.touchControls)=="table" and opts.touchControls or {}
-  local own=type(opts.game4)=="table" and opts.game4.touchControls
+  local home=opts["game"..gen]
+  local own=type(home)=="table" and home.touchControls
   local layout=type(own)=="table" and own or flat
   return {
     touchControls={enabled=flat.enabled,skin=flat.skin,
       layouts=layout.layouts,positions=layout.positions,scale=layout.scale},
-    haptics=opts.haptics,hotbar=opts.hotbar,generation=4,
+    haptics=opts.haptics,hotbar=opts.hotbar,generation=gen,
   }
 end
 

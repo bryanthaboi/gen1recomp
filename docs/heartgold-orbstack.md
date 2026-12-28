@@ -1,7 +1,7 @@
 # HeartGold OrbStack Background Test & Comparison Environment
 
 This environment runs both standalone **melonDS 1.1** (with your supplied US
-HeartGold ROM) and **Gen1Recomp's native LÖVE/Lua HeartGold preview** inside an
+HeartGold ROM) and **Gen1Recomp's native LÖVE/Lua HeartGold** inside an
 isolated Linux container on **OrbStack**, completely in the background. Nothing
 opens on macOS, no host windows or input are touched, and no private game data
 leaves local ignored storage.

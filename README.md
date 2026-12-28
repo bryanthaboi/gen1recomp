@@ -4,9 +4,19 @@ A native LÖVE2D recreation of Poke Red, Blue, Yellow, Gold, Silver, Crystal, Fi
 The engine and map behavior are hand-written Lua; game data and graphics are 
 decoded from a ROM supplied by the player.
 
-This development build also includes a [native HeartGold preview](docs/heartgold.md) (in-progress test build, mods disabled).
-It covers the whole story: all eight Johto Badges, the Pokémon League, Kanto with its eight Badges, and Red on Mt. Silver. The Pokéathlon, the Safari Zone, the Bug-Catching Contest, Voltorb Flip, the Ruins of Alph and the legendary Pokémon are in as well. Pokémon that evolve only by trading never evolve, and everything that needs a second DS or Wi-Fi answers as a DS without a connection does.
-Press **F6** in HeartGold to switch between one screen and two stacked screens that fit the window.
+This branch adds two DS games to the launcher. Each has its own save slots.
+Press **F6** to switch between one screen and two stacked screens.
+
+- [HeartGold](docs/heartgold.md) runs in Lua from New Bark Town through the
+  Pokémon League, Kanto and Red on Mt. Silver. Mods and external link play
+  are unavailable.
+- [Black](docs/black.md) uses Aletheia and Eidos with the Lua launcher.
+  The [playtest notes](docs/black-testing.md) cover the story, both credits
+  sequences and postgame activities. Without the native runtime, the
+  launcher offers a [Route 1 preview](docs/black-preview.md) with a separate save.
+
+Follow the [combined build guide](docs/johto-unova.md) for Apple silicon
+and Android ARM64. Supply your own cartridges when importing each game.
 
 <a href="https://recomplauncher.com/game/gen1recomp"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
@@ -91,9 +101,10 @@ imported side by side. Gen 2 support is still under construction.
    game starts automatically.
 4. Repeat for any other game you own. Each one gets its own tab in the launcher.
 
-For HeartGold, run this branch with LÖVE 11.x. Choose **Games → HeartGold**,
-import an untrimmed US `.nds` file, then choose **Play preview**.
-Use a raw dump for this game. The archive picker covers the earlier generations.
+For the DS games, choose **Games → HeartGold** or **Games → Black** and
+select the matching untrimmed `.nds` file. Choose **Play HeartGold** or
+**Play Black** once the import finishes. If you see **Play preview**, see
+the [Black build instructions](docs/black.md#build-from-source).
 
 Only the canonical US English ROMs below are accepted. The importer checks the
 SHA-1 before creating any game data. FireRed, LeafGreen, Ruby, Sapphire, and Emerald support is in beta.
@@ -118,7 +129,8 @@ SHA-1 before creating any game data. FireRed, LeafGreen, Ruby, Sapphire, and Eme
 | Sapphire | 1.0 | 16 MiB | `3ccbbd45f8553c36463f13b938e833f652b793e4` |
 | Sapphire | 1.1 | 16 MiB | `4722efb8cd45772ca32555b98fd3b9719f8e60a9` |
 | Sapphire | 1.2 | 16 MiB | `89b45fb172e6b55d51fc0e61989775187f6fe63c` |
-| HeartGold (preview) | US IPKE | 128 MiB | `4fcded0e2713dc03929845de631d0932ea2b5a37` |
+| HeartGold | US IPKE | 128 MiB | `4fcded0e2713dc03929845de631d0932ea2b5a37` |
+| Black | USA/Europe IRBO | 256 MiB | `26ad0b9967aa279c4a266ee69f52b9b2332399a5` |
 
 **Platform notes:** [Linux](docs/platforms/linux.md),
 [iOS](docs/platforms/ios.md), [Xbox Dev Mode](docs/platforms/xbox.md),

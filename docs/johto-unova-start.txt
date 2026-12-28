@@ -1,0 +1,32 @@
+HeartGold and Black
+
+Open the launcher on Apple silicon
+
+1. Install LÖVE 11.5 in Applications. Extract the whole Johto-Unova
+   folder. Keep the .love file and black-runtime folder together.
+2. Open “Open Launcher.command”. In Games, choose HeartGold or Black.
+   Drop the corresponding .nds file on the launcher or use the file picker.
+   HeartGold needs the 128 MiB US release. Black needs the untrimmed
+   256 MiB English USA/Europe release. Neither cartridge is included.
+3. Use Play HeartGold or Play Black. The first launch prepares private
+   game data. If you have an older HeartGold cache, import the ROM once
+   more. Keep your Black cartridge file available during setup.
+
+Controls and saves
+
+Walk with the arrows or tap the field. Z confirms, X cancels and Esc
+opens the field menu. F6 changes between one screen and two. You may
+need fn with the function keys. Both games offer RECOMP settings.
+
+HeartGold • Save in the field menu. Choose Launcher at the title or
+use RECOMP → Launcher when saving is allowed. Confirm Save & Quit to
+return. HeartGold keeps its own slots under saves/heartgold.
+
+Black • F5 opens RECOMP and F7 shows the other LCD in single-screen
+mode. Save in the field menu before pressing F10 twice to return.
+Black uses separate cartridge saves under saves/black/full. Drop a
+512 KiB Black .sav on New Game or Continue to copy it to a new slot.
+
+Both games use the usual Gen1Recomp profile. Back up your saves before
+testing a new release. Older HeartGold builds may not recognize later
+maps. Keep the last build that played your save if you switch versions.
