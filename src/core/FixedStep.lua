@@ -21,6 +21,7 @@ function FixedStep.setHz(hz)
   SMOOTH_MAX = FixedStep.STEP * 2.5
   STEP_EPS = FixedStep.STEP * 0.02
   FixedStep.phasedFor = nil
+  FixedStep.timeDebt = 0
   return hz
 end
 
@@ -67,6 +68,7 @@ function FixedStep:init(callback)
   self.suppressCatchup = false
   self.dtHistory, self.dtSum = nil, 0
   self.phasedFor = nil
+  self.timeDebt = 0
   self.frameBreak = false
 end
 
@@ -107,6 +109,7 @@ function FixedStep:update(dt, speed)
   if self.suppressCatchup then
     self.suppressCatchup = false
     self.dtHistory, self.dtSum = nil, 0
+    self.timeDebt = 0
     self.accum = self.STEP * RESEED_PHASE
     self.callback(self.STEP)
     self.frameBreak = false
@@ -149,10 +152,30 @@ function FixedStep:update(dt, speed)
   end
   if period and self.phasedFor ~= period then
     self.phasedFor = period
+    self.timeDebt = 0
     local target = phaseOffset(period, self.STEP)
     self.accum = self.accum - self.accum % self.STEP + target
   end
-  self.accum = math.min(self.accum + dt * speed, self.maxAccum or MAX_ACCUM)
+  -- Snapping / smoothing above only decides when steps run: the difference
+  -- between wall-clock dt and the paced dt is kept as a debt and paid back in
+  -- whole steps, so simulation time cannot drift away from elapsed time on
+  -- uneven frames.  Whole-step payments leave the accumulator's residual
+  -- (the display phase) untouched.
+  self.timeDebt = (self.timeDebt or 0) + (frameDt - dt) * speed
+  local debt = self.timeDebt
+  local pay = 0
+  if debt >= self.STEP - STEP_EPS then pay = self.STEP
+  elseif debt <= -(self.STEP - STEP_EPS) then pay = -self.STEP end
+  if pay ~= 0 then
+    self.timeDebt = debt - pay
+    dt = dt + pay / speed
+  end
+  local ceiling = self.maxAccum or MAX_ACCUM
+  if self.accum + dt * speed > ceiling then
+    -- An explicit catch-up clamp discards time on purpose; do not resurrect it.
+    self.timeDebt = 0
+  end
+  self.accum = math.min(self.accum + dt * speed, ceiling)
   local clock = speed > 1 and workClock() or nil
   local deadline = clock and (clock() + workBudget(self, frameDt)) or nil
   while self.accum >= self.STEP - STEP_EPS do
@@ -181,6 +204,7 @@ end
 -- leg animation (issue #93).
 function FixedStep:discardCatchup()
   self.accum = 0
+  self.timeDebt = 0
   self.suppressCatchup = true
 end
 
