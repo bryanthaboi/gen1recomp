@@ -267,6 +267,8 @@ local function through_the_battle(session, nick)
   for _ = 1, 600 do
     if Message.isOpen() then Message.tick() end
     BattleUi.pump()
+    require("src.ui.game3.fade").tick(1 / 60)
+    require("src.ui.game3.pokedex").update(1 / 60)
     Battle.update(1 / 60, { input = aInput })
     if Naming.isOpen() then break end
   end

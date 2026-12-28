@@ -27,6 +27,14 @@ end
 WideBattle.TOP_HUD = { x = 0, y = 0, w = 96, h = 32 }
 -- engine/battle/core.asm:4352
 WideBattle.BOTTOM = { x = 0, y = 56, w = 304, h = 88 }
+-- engine/pokemon/learn.asm:139
+WideBattle.BOTTOM_FORGET = { x = 0, y = 16, w = 304, h = 128 }
+
+function WideBattle.bottomRect(battle)
+  return battle.phase == "choose-forget" and WideBattle.BOTTOM_FORGET
+    or WideBattle.BOTTOM
+end
+
 function WideBattle.drawField(battle)
   local G = love.graphics
   Chrome.paletteFill(0, 0, WideBattle.WIDTH, WideBattle.HEIGHT)
@@ -101,7 +109,7 @@ function WideBattle.drawDocked(battle, scale, oy, py, ph)
   group(0, topY, WideBattle.TOP_HUD, function()
     WideBattle.drawTopHud(battle)
   end)
-  group(0, bottomY, WideBattle.BOTTOM, function()
+  group(0, bottomY, WideBattle.bottomRect(battle), function()
     WideBattle.drawBottomHud(battle)
   end)
 end

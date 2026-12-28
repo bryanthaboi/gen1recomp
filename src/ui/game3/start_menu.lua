@@ -12,7 +12,7 @@ local Logger = require("src.core.Logger")
 local FrlgData = require("src.ui.game3.start_menu_frlg")
 
 local StartMenu = { isMenu = true }
-local select_native
+local select_native, leave_overworld
 
 local function valid_entries(entries)
   if type(entries) ~= "table" then return false end
@@ -242,6 +242,7 @@ function StartMenu.show(opts)
   opts = opts or {}
   StartMenu.open = true
   StartMenu._confirmExit = false
+  StartMenu._fading = false
   StartMenu._prompt = nil
   StartMenu._confirmCursor = 2
   StartMenu._session = opts.session
@@ -259,7 +260,7 @@ function StartMenu.show(opts)
   end
   for index, entry in ipairs(entries) do
     local id, selection = entry.id, index - 1
-    entry.onSelect = function() return select_native(id, selection) end
+    entry.onSelect = function() return leave_overworld(id, selection) end
   end
   StartMenu.ENTRIES = entries
   StartMenu._kind = kind
@@ -302,7 +303,14 @@ function StartMenu.close(silent)
   if cb then cb() end
 end
 
+local function fading()
+  if StartMenu._fading and require("src.ui.game3.fade").isActive() then return true end
+  StartMenu._fading = false
+  return false
+end
+
 function StartMenu.cancel()
+  if fading() then return end
   if StartMenu.promptTyping() then
     speed_up_prompt()
     return
@@ -323,6 +331,7 @@ function StartMenu.cancel()
 end
 
 function StartMenu.move(delta)
+  if fading() then return end
   if StartMenu.promptTyping() then return end
   if StartMenu._confirmExit then
     StartMenu._confirmCursor = (StartMenu._confirmCursor == 1) and 2 or 1
@@ -335,6 +344,12 @@ function StartMenu.move(delta)
   StartMenu.cursor = ((StartMenu.cursor - 1 + delta) % n) + 1
   StartMenu.clampScroll(delta, prevCursor)
   se("SE_SELECT")
+end
+
+-- pokefirered/src/field_fadetransition.c:491
+local function return_fade()
+  local Fade = require("src.ui.game3.fade")
+  Fade.begin(Fade.MODE.FROM_BLACK, 1)
 end
 
 select_native = function(id, index)
@@ -364,11 +379,11 @@ select_native = function(id, index)
   elseif id == "pokedex" then
     if d.dexNeedsSeen and not StartMenu.anySeen(session) then return end
     local Pokedex = Screens.get("pokedex", session)
-    Pokedex.show(session and session.dex, { session = session })
+    Pokedex.show(session and session.dex, { session = session, menuFade = true, onClose = return_fade })
   elseif id == "pokemon" then
     local PartyMenu = Screens.get("party", session)
     PartyMenu.show(session and session.party, session and session.move_overlay, {
-      session = session,
+      session = session, menuFade = true, onClose = return_fade,
     })
   elseif id == "pokenav" or id == "pyramid_bag" or id == "retire_frontier" then
     local mod = Screens.get(id, session)
@@ -385,21 +400,22 @@ select_native = function(id, index)
   elseif id == "trainer_link" then
     -- pokefirered/src/start_menu.c:556 StartMenuLinkPlayerCallback
     local TrainerCard = require("src.ui.game3.trainer_card")
-    TrainerCard.show({ session = require("src.core.game3.link").localTrainerCard() })
+    TrainerCard.show({ session = require("src.core.game3.link").localTrainerCard(),
+      menuFade = true, onClose = return_fade })
   elseif id == "trainer" then
     local pass = StartMenu._kind ~= "union" and StartMenu.frontierPassScreen(session)
     if pass then
-      pass.show({ session = session, game = StartMenu._game }) -- pokeemerald/src/start_menu.c:711
+      pass.show({ session = session, game = StartMenu._game, onClose = return_fade }) -- pokeemerald/src/start_menu.c:711
     else
       local TrainerCard = Screens.get("trainer_card", session)
-      TrainerCard.show({ session = session })
+      TrainerCard.show({ session = session, menuFade = true, onClose = return_fade })
     end
   elseif id == "save" or id == "rest_frontier" then
     local SaveMenu = Screens.get("save", session)
     SaveMenu.show({ session = session, game = StartMenu._game })
   elseif id == "option" then
     local OptionMenu = Screens.get("option", session)
-    OptionMenu.show({ session = session })
+    OptionMenu.show({ session = session, menuFade = true, onClose = return_fade })
   elseif id == "mods" then
     local ModManager = require("src.ui.game3.mod_manager")
     ModManager.show({
@@ -409,7 +425,25 @@ select_native = function(id, index)
   end
 end
 
+-- pokefirered/src/start_menu.c:447
+-- pokeemerald/src/start_menu.c:618
+local STAYS = { save = true, rest_frontier = true, exit = true, retire = true, retire_frontier = true,
+  pokenav = true, mods = true }
+
+leave_overworld = function(id, index)
+  if StartMenu._tutorial or STAYS[id] then return select_native(id, index) end
+  local d = StartMenu._data or data(StartMenu._session)
+  if id == "pokedex" and d.dexNeedsSeen and not StartMenu.anySeen(StartMenu._session) then return end
+  local Fade = require("src.ui.game3.fade")
+  StartMenu._fading = true
+  Fade.begin(Fade.MODE.TO_BLACK, 1, function()
+    Fade.clear()
+    if StartMenu.open then select_native(id, index) end
+  end)
+end
+
 function StartMenu.confirm()
+  if fading() then return end
   if StartMenu.promptTyping() then
     speed_up_prompt()
     return
@@ -441,7 +475,7 @@ function StartMenu.confirm()
     local ok, err = pcall(e.onSelect, StartMenu._game, StartMenu._session)
     if not ok then print("[game3/start_menu] onSelect failed: " .. tostring(err)) end
   else
-    select_native(e.id, StartMenu.cursor - 1)
+    leave_overworld(e.id, StartMenu.cursor - 1)
   end
 end
 

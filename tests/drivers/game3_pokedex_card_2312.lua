@@ -93,7 +93,7 @@ return function(game)
   U.shot(game, DIR .. "/2312_01_registration_card.png")
 
   U.tap(game, "a")
-  U.wait(20)
+  U.wait(40)
   result(closed == 1, "registration closed through _onClose")
   result(Pokedex.isOpen() == false, "pokedex closed")
 

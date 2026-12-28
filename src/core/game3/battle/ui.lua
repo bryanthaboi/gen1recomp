@@ -208,6 +208,21 @@ local function battler_sprite_center(side, species, base, form, ghost)
 end
 Ui.battlerSpriteCenter = battler_sprite_center
 
+-- pokefirered/src/battle_main.c:1951
+function Ui.faintRows(id)
+  local Anim = require("src.core.game3.battle.anim")
+  local b = Anim.shownBattler(id, (live_battler(id)))
+  local pres = Anim.present(id)
+  local sp = b and (b.species or (b.mon and (b.mon.species or b.mon.speciesId)))
+  if b and b.expTransform and not (pres and pres.pendingTransform) then
+    sp = pres and pres.transformSpecies or b.expTransform.species
+  end
+  sp = tonumber(sp) or 0
+  local yo = PicCoords.front[sp] or 0
+  if sp == SPECIES_CASTFORM then yo = CASTFORM_FRONT_Y[castform_form(id, b)] end
+  return 8 - math.floor(yo / 8)
+end
+
 -- pokefirered/src/battle_gfx_sfx_util.c:328, :715
 local function pic_args(battler, sp)
   local mon = battler and battler.mon
@@ -1062,7 +1077,7 @@ local function tick_timed()
       t.pageFrames = (t.pageFrames or 0) + 1
       if t.pageFrames >= POKEDUDE_AUTO_SCROLL then
         t.pageFrames = 0
-        Message.advance()
+        Message.advance(true)
       end
     end
     return true
@@ -2175,6 +2190,16 @@ local function row_quad(iw, ih, r)
   return q
 end
 
+local faintQuads = {}
+local function faint_quad(rows)
+  local q = faintQuads[rows]
+  if not q then
+    q = love.graphics.newQuad(0, 0, 64, rows * 8, 64, 64)
+    faintQuads[rows] = q
+  end
+  return q
+end
+
 local function bg_blend_params(bb)
   if type(bb) ~= "table" then return nil end
   local coeff = tonumber(bb.coeff) or 0
@@ -2314,6 +2339,11 @@ local function draw_mon_sprite(battler, base, back, id)
         local q = row_quad(iw, ih, r)
         local dx = tonumber(pres.hShift[top + r]) or 0
         love.graphics.draw(img, q, cx + dx, top + r, 0, sx, 1, 32, 0)
+      end
+    elseif pres and pres.faintRows then
+      -- pokefirered/src/battle_main.c:2010
+      if pres.faintRows > 0 then
+        love.graphics.draw(entry.image, faint_quad(pres.faintRows), cx, cy, rot, sx, sy, 32, 32)
       end
     else
       love.graphics.draw(entry.image, cx, cy, rot, sx, sy, 32, 32)
