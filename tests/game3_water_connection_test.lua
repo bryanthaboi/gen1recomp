@@ -12,8 +12,6 @@ local Runtime = require("src.core.game3.runtime")
 local Space = require("src.core.game3.scripting.space")
 local Scripts = require("src.core.game3.scripting.interaction_scripts")
 
--- A small version of Mossdeep's west shore. The player stands on land
--- at (0,1). The west connection has an offset of -1, so the water is (3,2).
 local function layout()
   local cells = {}
   for i = 1, 16 do cells[i] = 0 end
@@ -64,7 +62,6 @@ Scripts.behaviors.shore[0x29] = 0x15
 Player.surfing = false
 T.check(not Collision.tryConnection(game, 0, 1, "left"), "cannot walk onto water")
 
--- A moving NPC can occupy the landing while the Surf animation plays.
 local Ghosts = require("src.core.game3.ghosts")
 Ghosts._pools.EM_ROUTE124 = {order = {1}, byId = {
   {visible = true, moving = true, cellX = 2, cellY = 2, targetX = 3, targetY = 2}
@@ -76,8 +73,6 @@ T.check(not Player.moving and not Player.surfHopping, "no hop into the occupied 
 T.eq(session.map, "EM_MOSSDEEP_CITY", "blocked Surf stays on shore")
 Ghosts.clear()
 
--- Keep the real connection, coordinate remap, jump and landing. Only
--- replace the full map loader, which would require imported game data.
 Map.load = function(_, g, id, opts)
   T.eq(id, "EM_ROUTE124", "load the connected map")
   T.check(opts.seamless and opts.keepScript, "preserve the field effect")

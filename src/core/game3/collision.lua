@@ -774,8 +774,6 @@ local function collWalkable(coll)
   return coll ~= 0x07 and coll ~= 0xff and coll ~= 0x29
 end
 
--- Resolve a real connection without moving the player. The renderer can
--- also show repeating border tiles where there is no map to enter.
 local function connectionTarget(game, fromX, fromY, dir)
   local mapDef = Collision._mapDef
   if not mapDef or not mapDef.connections then return end

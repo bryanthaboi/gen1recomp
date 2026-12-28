@@ -1205,8 +1205,6 @@ end
 function Player.startSurfing(game, onDone)
   local d = DELTA[Player.facing]
   if d and Collision._mapDef and not Collision.inBounds(Player.cellX + d[1], Player.cellY + d[2]) then
-    -- Remap before forceStep so the normal Surf hop lands inside the new
-    -- map and the field effect keeps its script and completion callback.
     if Player.moving or not Collision.scriptConnection(game, Player.cellX, Player.cellY, Player.facing, true) then
       lazyReq("src.core.game3.audio").stopSurfMusic()
       if onDone then onDone() end

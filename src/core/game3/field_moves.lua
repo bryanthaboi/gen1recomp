@@ -195,8 +195,7 @@ FieldMoves.BEHAVIORS = {
   DEEP_WATER = { [0x12] = true },
 }
 
--- FireRed MB_FAST_WATER marks banks where Surf cannot start.
--- Ruby, Sapphire and Emerald use 0x11 for a different water behavior.
+-- pokefirered/src/metatile_behavior.c:213
 function FieldMoves.isFastWater(behavior)
   return behavior == 0x11 and not isRse()
 end
@@ -965,7 +964,7 @@ function FieldMoves.trySurfOW(ctx)
 
   local mon, slot = FieldMoves.partyMoveUser(ctx.party, "SURF", ctx)
   if not mon then return { ok = false } end
-  -- FireRed checks fast water before checking the badge.
+  -- pokefirered/src/field_control_avatar.c:603
   if ctx.isFastCurrent then
     return { ok = false, text = FieldMoves.TEXT.CANT_SURF_CURRENT }
   end

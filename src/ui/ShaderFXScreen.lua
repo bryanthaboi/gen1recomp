@@ -58,7 +58,6 @@ function ShaderFXScreen.new(game, slot)
   local title = (slot == "secondary") and "SHADER FX 2" or "SHADER FX"
   ShaderFX.clearBridgeQuarantine()
   local canConvert = ShaderFX.canConvert()
-  -- Switch has no converter for the downloaded presets.
   local canFetch = HostShell.canFetch() and not Platform.isNX() and true or false
   local items, selected = buildItems(ShaderFX.activeEntry(slot), canConvert, canFetch)
 

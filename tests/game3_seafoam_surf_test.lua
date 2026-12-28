@@ -10,7 +10,6 @@ end
 assert(not FM.trySurfOW({ party = {}, isFacingWater = true, isFastCurrent = true }).text)
 print("PASS fast water by game")
 
--- Launch from the Gen1Recomp root with an imported FireRed cache.
 local Cache = require("tests.game3_cache")
 local root = Cache.mountOrSkip("seafoam_surf", "scripts/events.lua", { native = true })
 local Space = require("src.core.game3.scripting.space")
