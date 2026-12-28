@@ -1,0 +1,25 @@
+-- Columns are in ../Maps.lua. tools/heartgold_maps.py wrote the rows.
+return {
+  open=true,
+  rows={
+    [15]={"Route 7",0,15,12,186,431,336,1055,155,3,0,0,117,"bftiosk",0,2,0,0,12},
+    [59]={"Saffron City",0,12,56,827,600,529,1039,148,1,0,2,false,"bftiosk",0,1,0,0,12},
+    [198]={"Goldenrod Magnet Train Station 2F",112,48,191,894,667,588,1022,131,9,4,6,false,"nios",0,4,10,10,5},
+    [390]={"Route 8 Gate",70,63,347,189,434,339,1054,156,9,4,6,false,"biosk",0,4,42,7,12},
+    [398]={"Saffron Fighting Dojo",192,40,355,832,605,533,1039,148,9,4,6,false,"iosk",0,4,41,6,12},
+    [399]={"Mr. Psychic's House",97,25,356,833,606,534,1039,148,9,4,6,false,"iosk",0,4,41,7,12},
+    [400]={"Saffron Magnet Train Station 1F",187,48,357,834,607,535,1039,148,9,4,6,false,"iosk",0,4,40,6,12},
+    [401]={"Saffron Magnet Train Station 2F",188,48,358,835,608,536,1039,148,9,4,6,false,"niosk",0,4,40,6,12},
+    [402]={"Silph Co. Headquarters",189,39,359,837,610,537,1039,148,9,4,6,false,"iosk",0,4,40,7,12},
+    [404]={"Copycat's House 1F",190,39,361,840,613,540,1039,148,9,4,6,false,"iosk",0,4,40,6,12},
+    [405]={"Copycat's House 2F",191,39,362,841,614,541,1039,148,9,4,6,false,"iosk",0,4,40,6,12},
+    [407]={"Saffron Pokémon Center 1F",73,26,363,830,603,532,1063,148,9,4,6,false,"iosk",0,4,40,7,12},
+    [408]={"Saffron Pokémon Center 2F",77,26,364,831,604,3,1063,148,9,4,6,false,"iosk",0,4,40,7,12},
+    [409]={"Saffron Poké Mart",104,27,365,828,601,530,1064,148,9,4,6,false,"iosk",0,4,41,6,12},
+    [410]={"Saffron Gym",256,50,366,829,602,531,1065,148,9,0,6,false,"osk",0,4,41,6,12},
+    [445]={"Silph Co. Elevator",262,44,400,839,612,539,1039,148,9,4,6,false,"iosk",0,4,40,7,12},
+    [493]={"Route 7 Gate",70,63,445,187,432,337,1055,155,9,4,6,false,"biosk",0,4,39,7,12},
+    [519]={"Goldenrod Magnet Train Station 2F",282,48,471,895,668,3,1022,131,9,4,6,false,"nios",0,4,10,10,5},
+    [520]={"Saffron Magnet Train Station 2F",283,48,472,836,609,3,1039,148,9,4,6,false,"niosk",0,4,40,6,12},
+  },
+}

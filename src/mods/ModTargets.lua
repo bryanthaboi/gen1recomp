@@ -9,16 +9,26 @@ local ModTargets = {}
 -- every version of one generation, in launcher order (GameVersion.ORDER)
 function ModTargets.generationVersions(gen)
   local out = {}
-  for _, id in ipairs(GameVersion.ORDER) do
+  for _, id in ipairs(GameVersion.standardOrder()) do
     if GameVersion.generation(id) == gen then out[#out + 1] = id end
   end
   return out
 end
 
+-- A player can override a mod's declared games only on a host that runs
+-- mods. A generation-only loader has no version to check individually.
+function ModTargets.eligible(version, generation)
+  if version then
+    return GameVersion.isStandard(version)
+      and (generation == nil or GameVersion.generation(version) == generation)
+  end
+  return #ModTargets.generationVersions(generation or GameVersion.generation()) > 0
+end
+
 -- the generations this engine has games for, ascending
 local function generations()
   local seen, out = {}, {}
-  for _, id in ipairs(GameVersion.ORDER) do
+  for _, id in ipairs(GameVersion.standardOrder()) do
     local gen = GameVersion.generation(id)
     if not seen[gen] then
       seen[gen] = true
@@ -31,52 +41,63 @@ end
 
 function ModTargets.familyVersions(family)
   local out = {}
-  for _, id in ipairs(GameVersion.ORDER) do
+  for _, id in ipairs(GameVersion.standardOrder()) do
     if GameVersion.layout(id) == family then out[#out + 1] = id end
   end
   return out
 end
 
--- one manifest token -> the version ids it covers, or nil when it names no
--- game this engine knows: "red" | "gen1" | "all"
-function ModTargets.expand(token)
+-- Keep a known but unavailable game distinct from an unknown spelling.
+-- Only the former rules out the legacy fallback when no target survives.
+local function expand(token)
   if type(token) ~= "string" then return nil end
   local key = token:lower():match("^%s*(.-)%s*$")
-  if key == "all" then return GameVersion.ORDER end
-  if GameVersion.VERSIONS[key] then return { key } end
+  if key == "all" then return GameVersion.standardOrder() end
+  if ModTargets.eligible(key) then return { key } end
   local gen = key:match("^gen%s*(%d+)$")
   if gen then
-    local list = ModTargets.generationVersions(tonumber(gen))
+    gen = tonumber(gen)
+    local list = ModTargets.generationVersions(gen)
     if #list > 0 then return list end
   end
   local family = ModTargets.familyVersions(key)
   if #family > 0 then return family end
+  for _, id in ipairs(GameVersion.ORDER) do
+    if key == id or gen == GameVersion.generation(id) or key == GameVersion.layout(id) then
+      return nil, true
+    end
+  end
   return nil
+end
+
+function ModTargets.expand(token)
+  return (expand(token))
 end
 
 -- version-id lists are always ORDER-sorted and deduped, so two manifests that
 -- say the same thing different ways encode and compare the same
 local function fromSet(set)
   local out = {}
-  for _, id in ipairs(GameVersion.ORDER) do
+  for _, id in ipairs(GameVersion.standardOrder()) do
     if set[id] then out[#out + 1] = id end
   end
   return out
 end
 
 -- normalize a manifest `games` array; second return is the tokens that named
--- no game, which Manifest reports at its own api level
+-- no eligible game; the third flags an explicitly gated target
 function ModTargets.normalize(list)
-  local set, unknown = {}, {}
+  local set, unknown, gated = {}, {}, false
   for _, token in ipairs(type(list) == "table" and list or {}) do
-    local ids = ModTargets.expand(token)
+    local ids, unavailable = expand(token)
     if ids then
       for _, id in ipairs(ids) do set[id] = true end
     else
+      gated = gated or unavailable == true
       unknown[#unknown + 1] = tostring(token)
     end
   end
-  return fromSet(set), unknown
+  return fromSet(set), unknown, gated
 end
 
 function ModTargets.union(a, b)
@@ -116,8 +137,9 @@ end
 -- Does the mod target this game?  `version` is a version id; pass nil with a
 -- generation to ask about a whole generation (the loader's injected seam).
 function ModTargets.supports(manifest, version, generation)
+  if not ModTargets.eligible(version, generation) then return false end
   local versions = ModTargets.versions(manifest)
-  if version and GameVersion.VERSIONS[version] then
+  if version then
     for _, id in ipairs(versions) do
       if id == version then return true end
     end
@@ -130,7 +152,7 @@ end
 -- version (Loader:_gateGeneration), and the player's override forces past it,
 -- so the two UIs report a run, not a claim.
 function ModTargets.runsHere(manifest, version, generation, forced)
-  if forced then return true end
+  if forced then return ModTargets.eligible(version, generation) end
   return ModTargets.supports(manifest, version, generation)
 end
 

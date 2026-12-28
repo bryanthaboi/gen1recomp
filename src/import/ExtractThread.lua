@@ -45,7 +45,9 @@ local ok, err = pcall(function()
   local manifest = require("src.import.RomManifest").decode(version)
   local GameVersion = require("src.core.GameVersion")
   local gen = GameVersion.generation(version)
-  local RomExtractor = gen == 3
+  local RomExtractor = gen == 4
+    and require("src.import.RomExtractorGen4")
+    or gen == 3
     and require("src.import.RomExtractorGen3")
     or gen == 2
     and require("src.import.RomExtractorGen2")

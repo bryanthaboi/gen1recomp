@@ -493,20 +493,23 @@ local PICKED_CART = "picked_cart.g1rcart"
 local ROM_BYTES_GEN1 = 1024 * 1024
 local ROM_BYTES_GEN2 = 2 * 1024 * 1024
 local ROM_BYTES_GEN3 = 16 * 1024 * 1024
+local ROM_BYTES_GEN4 = GameVersion.info("heartgold").romSize
 -- Historical alias: Gen 1 helpers and tests still refer to ROM_BYTES.
 local ROM_BYTES = ROM_BYTES_GEN1
 
 local function isAcceptedRomSize(n)
   return n == ROM_BYTES_GEN1 or n == ROM_BYTES_GEN2 or n == ROM_BYTES_GEN3
+    or n == ROM_BYTES_GEN4
 end
 
--- .gb / .gbc / .gba (case-insensitive after lowercasing the name).
 local function isRomFilename(name)
-  return type(name) == "string" and name:lower():match("%.gb[ac]?$") ~= nil
+  if type(name) ~= "string" then return false end
+  name = name:lower()
+  return name:match("%.gb[ac]?$") ~= nil or name:match("%.nds$") ~= nil
 end
 
 local ROM_CANDIDATE_EXTS = {
-  gb = true, gbc = true, gba = true, agb = true, bin = true, zip = true, ["7z"] = true,
+  gb = true, gbc = true, gba = true, nds = true, agb = true, bin = true, zip = true, ["7z"] = true,
 }
 
 local function isRomCandidateName(name)
@@ -519,7 +522,7 @@ end
 local function isRomCandidateSize(n)
   local mib = 1024 * 1024
   return n == mib or n == 2 * mib or n == 4 * mib or n == 8 * mib
-    or n == 16 * mib or n == 32 * mib
+    or n == 16 * mib or n == 32 * mib or n == ROM_BYTES_GEN4
 end
 
 local GBA_GAME_CODES = {
@@ -535,6 +538,7 @@ local GB_TITLES = {
 
 local function romHeaderGuess(data)
   if type(data) ~= "string" then return nil end
+  if data:sub(13, 16) == "IPKE" then return "HeartGold (USA)" end
   if #data >= 0xC0 and data:byte(0xB3) == 0x96 then
     local code = data:sub(0xAD, 0xB0)
     local game = GBA_GAME_CODES[code:sub(1, 3)]
@@ -561,14 +565,14 @@ local function romSkipReason(self, name, data)
   if kind then
     local caps = RomArchive.capabilities()
     if (kind == "zip" and not caps.zip) or (kind == "7z" and not caps.z7) then
-      return ("a .%s archive this device cannot open; extract the raw .gb/.gbc/.gba next to it")
+      return ("a .%s archive this device cannot open; extract the raw .gb/.gbc/.gba/.nds next to it")
         :format(kind)
     end
-    return ("a .%s archive; pick it from the file browser or extract the raw .gb/.gbc/.gba next to it")
+    return ("a .%s archive; pick it from the file browser or extract the raw .gb/.gbc/.gba/.nds next to it")
       :format(kind)
   end
   if not isAcceptedRomSize(#data) then
-    return ("wrong size %.2f MiB (%d bytes); a clean cart is exactly 1 MiB (.gb), 2 MiB (.gbc) or 16 MiB (.gba)")
+    return ("wrong size %.2f MiB (%d bytes); expected 1 MiB (.gb), 2 MiB (.gbc), 16 MiB (.gba) or 128 MiB (.nds)")
       :format(math.floor(#data / 1024 / 1024 * 100) / 100, #data)
   end
   local hash = sha1(data)
@@ -578,7 +582,8 @@ local function romSkipReason(self, name, data)
       :format(hash, guess and (", header says " .. guess) or "")
   end
   if not isRomFilename(name) then
-    local ext = #data == ROM_BYTES_GEN3 and "gba" or (#data == ROM_BYTES_GEN2 and "gbc" or "gb")
+    local ext = #data == ROM_BYTES_GEN4 and "nds" or #data == ROM_BYTES_GEN3 and "gba"
+      or (#data == ROM_BYTES_GEN2 and "gbc" or "gb")
     return ("unrecognized extension .%s; rename it to .%s")
       :format(name:match("%.([^.]+)$") or "", ext)
   end
@@ -744,7 +749,7 @@ function RomImporter:_setNxInboxNotice(version)
   if rel ~= "" and rel:sub(-1) ~= "/" then rel = rel .. "/" end
   self.notice = {
     version = version,
-    status = Strings("Copy your .gb/.gbc/.gba into:"),
+    status = Strings("Copy your .gb/.gbc/.gba/.nds into:"),
     detail = Platform.inboxTransfer() == "ftp"
       and Strings("%s/imports/\nover FTP (GoldHEN, port 2121)", saveDir)
       or Strings("%s/imports/\nDBI MTP → 1: SD Card/%simports/", saveDir, rel),
@@ -1824,7 +1829,7 @@ function RomImporter._pickerGlobs(exts)
 end
 
 local function romPickerExts()
-  local exts = { "gb", "gbc", "gba" }
+  local exts = { "gb", "gbc", "gba", "nds" }
   local ok, RomArchive = pcall(require, "src.import.RomArchive")
   if ok then
     local caps = RomArchive.capabilities()
@@ -1853,7 +1858,7 @@ local function chooseRom(promptName)
     local script = table.concat({
       HostPicker.WIN_OPEN_DIALOG,
       "$d.Title='" .. prompt .. "';",
-      "$d.Filter='Game Boy / GBA ROM (" .. table.concat(semis, ";") .. ")|"
+      "$d.Filter='Game Boy / GBA / DS ROM (" .. table.concat(semis, ";") .. ")|"
         .. table.concat(semis, ";") .. "|All files (*.*)|*.*';",
       -- copy the pick to a plain-ASCII temp name and answer with that:
       -- the console's OEM codepage would mangle a non-ASCII path
@@ -1870,11 +1875,11 @@ local function chooseRom(promptName)
       'powershell -NoProfile -STA -Command "' .. script .. '"')
   elseif platform == "Linux" then
     local path = commandOutput(
-      ([[zenity --file-selection --title="%s" --file-filter="Game Boy / GBA ROM | %s" 2>/dev/null]])
+      ([[zenity --file-selection --title="%s" --file-filter="Game Boy / GBA / DS ROM | %s" 2>/dev/null]])
         :format(prompt, table.concat(globs, " ")))
     if path then return path end
     return commandOutput(
-      ([[kdialog --getopenfilename "$HOME" "%s|Game Boy / GBA ROM" 2>/dev/null]])
+      ([[kdialog --getopenfilename "$HOME" "%s|Game Boy / GBA / DS ROM" 2>/dev/null]])
         :format(table.concat(globs, " ")))
   end
   return nil
@@ -2282,7 +2287,9 @@ function RomImporter.new(onComplete, opts)
       (not ready) and marker ~= nil and not CacheContract.markerMatches(version, marker)
     local gen = GameVersion.generation(version)
     local ext = ".gb"
-    if gen == 3 then
+    if gen == 4 then
+      ext = ".nds"
+    elseif gen == 3 then
       ext = ".gba"
     elseif info.id == "yellow" or gen == 2 then
       ext = ".gbc"
@@ -2409,7 +2416,7 @@ function RomImporter.new(onComplete, opts)
     end
   end
 
-  if GameVersion.VERSIONS[self.tab] then
+  if GameVersion.isStandard(self.tab) then
     self.modScope = self.tab
   end
 
@@ -2723,6 +2730,13 @@ end
 -- right one.
 function RomImporter:startData(data, displayName, sourcePath)
   if self.workState == "working" then return end
+  -- Keep errors visible on the DS panel even on a drop from another tab.
+  -- A filename selects the error destination only. The SHA-1 decides the game.
+  local ds = type(displayName) == "string" and displayName:lower():match("%.nds$")
+  if self.launcher and not self._launchRom and ds then
+    self.chooseVersion = "heartgold"
+    if self.tab ~= "heartgold" then self:_switchTab("heartgold") end
+  end
   self._importSource = sourcePath
   if type(data) ~= "string" then
     self:setError("The selected file could not be read.")
@@ -2732,8 +2746,8 @@ function RomImporter:startData(data, displayName, sourcePath)
   local kind = RomArchive.kind(data)
   if kind then
     if #data > RomArchive.MAX_ARCHIVE_BYTES then
-      self:setError(("That .%s is %.1f MiB; a ROM archive only has to hold "
-        .. "one small cart. Drop the raw .gb/.gbc/.gba instead.")
+      self:setError(("That .%s is %.1f MiB and exceeds the archive limit. "
+        .. "Drop the raw .gb/.gbc/.gba/.nds instead.")
         :format(kind, #data / 1024 / 1024))
       return
     end
@@ -2752,8 +2766,14 @@ function RomImporter:startData(data, displayName, sourcePath)
     displayName = displayName and (displayName .. " / " .. entry) or entry
   end
   if not isAcceptedRomSize(#data) then
+    if ds then
+      self:setError(("HeartGold needs a 128 MiB .nds file. This file is %.2f MiB.")
+        :format(#data / 1024 / 1024))
+      return
+    end
     self:setError(("Expected a 1 MiB Game Boy ROM (%s), a "
-      .. "2 MiB Game Boy Color ROM (%s), or a 16 MiB Game Boy Advance ROM (%s); "
+      .. "2 MiB Game Boy Color ROM (%s), a 16 MiB Game Boy Advance ROM (%s), "
+      .. "or a 128 MiB Nintendo DS ROM (HeartGold); "
       .. "this file is %.2f MiB.")
       :format(cartsSlashed(1, self), cartsSlashed(2, self), cartsSlashed(3, self),
         #data / 1024 / 1024))
@@ -2761,8 +2781,12 @@ function RomImporter:startData(data, displayName, sourcePath)
   end
   local actualHash = sha1(data)
   local version = self:_versionForSha1(actualHash)
-  if not version then
-    self:setError(unsupportedRomText(self, actualHash))
+  if not version or GameVersion.info(version).romSize ~= #data then
+    if ds or #data == ROM_BYTES_GEN4 then
+      self:setError("Expected a clean US HeartGold dump. This file's SHA-1 is " .. actualHash)
+    else
+      self:setError(unsupportedRomText(self, actualHash))
+    end
     return
   end
   local wanted = self._launchRom and self._launchRom.version
@@ -2777,7 +2801,9 @@ function RomImporter:startData(data, displayName, sourcePath)
 
   -- Bring the launcher to this version's tab so its progress bar is on screen
   -- (a dropped cart is routed by SHA-1 regardless of which tab was showing).
-  if GameVersion.VERSIONS[self.tab] then
+  if version == "heartgold" and self.launcher and self.tab ~= version then
+    self:_switchTab(version)
+  elseif GameVersion.VERSIONS[self.tab] then
     self.tab = version
   end
   self.importing = version
@@ -2795,6 +2821,7 @@ function RomImporter:startData(data, displayName, sourcePath)
   local CacheFs = require("src.import.CacheFs")
   local prefix = info.cachePrefix
   local savedPrefix = CacheFs.prefix
+  if self.ready then self.ready[version] = false end
   CacheFs.prefix = prefix
   local cleared, clearError = pcall(function()
     removeTree(prefix .. "data/generated")
@@ -2835,7 +2862,7 @@ function RomImporter:_startExtractThread(version, prefix, data, displayName)
     progress = love.thread.getChannel(progressName),
     result = love.thread.getChannel(resultName),
   }
-  -- The worker owns the bytes now; drop ours so the 1-16 MiB string can go.
+  -- The worker owns the bytes now. Release the importer's reference.
   self.romData = nil
   return true
 end
@@ -2847,7 +2874,9 @@ function RomImporter:_startExtractCoroutine(version, info, prefix, displayName)
     CacheFs.prefix = prefix
     local manifest = require("src.import.RomManifest").decode(version)
     local gen = GameVersion.generation(version)
-    local RomExtractor = gen == 3
+    local RomExtractor = gen == 4
+      and require("src.import.RomExtractorGen4")
+      or gen == 3
       and require("src.import.RomExtractorGen3")
       or gen == 2
       and require("src.import.RomExtractorGen2")
@@ -2943,18 +2972,18 @@ function RomImporter:_pumpExtract()
     local threadError = job.thread.getError and job.thread:getError()
     if threadError then
       self._extract = nil
-      self:setError(tostring(threadError), job.version)
+      self:_importFailed(threadError, job.version)
     end
     return
   end
   self._extract = nil
   if not res.ok then
-    self:setError(tostring(res.error), job.version)
+    self:_importFailed(res.error, job.version)
     return
   end
   local ok, err = pcall(self._completeImport, self, job.version, job.prefix,
     job.displayName)
-  if not ok then self:setError(tostring(err), job.version) end
+  if not ok then self:_importFailed(err, job.version) end
 end
 
 function RomImporter:_rememberRomSource(version, displayName)
@@ -3149,6 +3178,21 @@ local function reimportFailReason(detail)
     return Strings("Something went wrong while importing. Details were written to the log.")
   end
   return stripped
+end
+
+-- An import that stopped halfway. HeartGold's files take about 100 MiB, so
+-- what was written goes again: on a full device it would leave no room for
+-- saves, and nothing can use it.
+function RomImporter:_importFailed(err, version)
+  if version ~= "heartgold" then return self:setError(tostring(err), version) end
+  Logger.error("import of %s failed: %s", version, tostring(err))
+  local CacheFs = require("src.import.CacheFs")
+  local prefix, savedPrefix = GameVersion.info(version).cachePrefix, CacheFs.prefix
+  CacheFs.prefix = prefix
+  pcall(removeTree, prefix .. "data/generated")
+  pcall(CacheFs.removeTree, "data/generated")
+  CacheFs.prefix = savedPrefix
+  self:setError(reimportFailReason(err), version)
 end
 
 function RomImporter:_offerReimportFailed(version)
@@ -3913,6 +3957,11 @@ end
 -- playable with its game's data present.
 function RomImporter:_importSave(version, source, force)
   if self.workState == "working" then return end
+  if version == "heartgold" then
+    self.saveNotice[version] = { ok = false,
+      text = Strings("HeartGold uses its own save. Importing saves is unavailable.") }
+    return
+  end
   if GameVersion.VERSIONS[self.tab] or self.tab == "mods" then
     self.tab = version
   end
@@ -4253,13 +4302,13 @@ function RomImporter:choose(version)
       or "the game folder"
     self.notice = {
       version = self.chooseVersion,
-      status = "No file picker. Copy your .gb/.gbc/.gba into:",
+      status = "No file picker. Copy your .gb/.gbc/.gba/.nds into:",
       detail = where,
     }
     return
   end
   if love.system.getOS() ~= "OS X" and love.system.getOS() ~= "Windows" then
-    self:setError("File selection is unavailable here. Drop the .gb/.gbc/.gba file onto the window.")
+    self:setError("File selection is unavailable here. Drop the .gb/.gbc/.gba/.nds file onto the window.")
   end
 end
 
@@ -4614,7 +4663,7 @@ function RomImporter:update(dt)
     local ok, workerError = coroutine.resume(self.worker)
     if not ok then
       print(debug.traceback(self.worker, tostring(workerError)))
-      self:setError(tostring(workerError))
+      self:_importFailed(workerError, self.importing)
       return
     end
     if coroutine.status(self.worker) == "dead" then
@@ -7256,7 +7305,7 @@ function RomImporter:_restoreActiveCarts(opts)
   local saved = opts and opts.activeCart
   if type(saved) ~= "table" then return end
   for version, id in pairs(saved) do
-    if GameVersion.VERSIONS[version] and type(id) == "string"
+    if GameVersion.isStandard(version) and type(id) == "string"
         and self:_cartById(version, id) then
       self.activeCart[version] = id
     end
@@ -7999,7 +8048,7 @@ end
 -- Point the MODS panel at one game (or nil for all of them) and relist, so
 -- every row's status is answered for that game.
 function RomImporter:_setModScope(version)
-  self.modScope = GameVersion.VERSIONS[version] and version or nil
+  self.modScope = GameVersion.isStandard(version) and version or nil
   self:_refreshMods()
 end
 
@@ -8242,7 +8291,7 @@ function RomImporter:_setAllMods(want, confirmed)
     local mismatched = m.enabled ~= want
     if not self.modScope and type(m.enabledByVersion) == "table" then
       mismatched = false
-      for _, game in ipairs(GameVersion.ORDER) do
+      for _, game in ipairs(GameVersion.standardOrder()) do
         if m.enabledByVersion[game] ~= want then
           mismatched = true
           break

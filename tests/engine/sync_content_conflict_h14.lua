@@ -289,7 +289,9 @@ for _, choice in ipairs({ "local", "remote", "both" }) do
     end
     if choice ~= "remote" then
       T.eq(r.server.blob, r.localBlob, choice .. " uploads only after user selection")
-      T.eq(Json.decode(r.transport.sent[#r.transport.sent].body).force, true, choice .. " explicit force remains")
+      local upload = Json.decode(r.transport.sent[#r.transport.sent].body)
+      T.eq(upload.baseRev, 9, choice .. " targets the reviewed revision")
+      T.check(not upload.force, choice .. " preserves later cloud changes")
     end
   else T.check(false, choice .. " divergent contents must first be presented") end
 end
@@ -341,8 +343,9 @@ end
 do
   local r = scenario("red", { mutate = function(s) s.inventory.POTION = 2 end, forceRefusal = true })
   if #r.e.conflicts > 0 then r.e:resolveConflict(r.key, "local"); pump(r.e) end
-  T.eq(r.transport.puts, 1, "a refused explicit force is not retried")
-  T.eq(r.transport.gets, 1, "a refused explicit force does not enter automatic equality handling")
-  T.eq(r.e.phase, "conflict", "explicit force refusal remains a conflict")
+  T.eq(r.transport.puts, 1, "a refused choice is not retried")
+  T.eq(r.transport.gets, 2, "a 409 fetches the other copy again for comparison")
+  T.eq(r.e.phase, "conflict", "a refused choice on different contents remains a conflict")
+  T.eq(r.server.blob, r.remoteBlob, "refusal preserves the other device's save")
 end
 T.finish()

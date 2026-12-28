@@ -410,12 +410,14 @@ function Manifest.validate(raw, path)
   -- from the resolved list -- the loader's gate reads that one field.
   assert(raw.games == nil or type(raw.games) == "table",
     "games must be an array")
-  local games, unknownGames = ModTargets.normalize(raw.games)
+  local games, unknownGames, gated = ModTargets.normalize(raw.games)
   for _, token in ipairs(unknownGames) do
     violation(strict, raw.id, ("unknown game %q"):format(token))
   end
   if raw.games ~= nil and #games == 0 then
-    violation(strict, raw.id, "games names no game this engine knows")
+    -- A preview-only declaration must never become a Gen 1 mod, even at
+    -- API 1. Empty lists and old unknown spellings keep their old fallback.
+    violation(strict or gated, raw.id, "games names no game this engine supports")
   end
   if #games == 0 then
     games = ModTargets.legacy(raw.gen2compat == true)

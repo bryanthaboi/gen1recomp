@@ -1,0 +1,2 @@
+-- Every region file in this folder.
+return {"today","olivine","cianwood","mahogany","hideout","takeover","deptstore","icepath","blackthorn","dragonsden","johtoextra","belltower","goldenrod2","tohjo","victoryroad","league","aqua","vermilion","saffron","rotom","celadon","lavender","cerulean","fuchsia","pewter","viridian","cinnabar","silver","whirl","ceruleancave","alph","gamecorner","bugcontest","safari","cliffs","offline","pokeathlon","frontier","sinjoh","unused"}

@@ -344,8 +344,10 @@ function CacheFs.write(rel, data)
     ensureParents(root, rel)
     local f, err = SaveData.openNative(realPath(root, rel), "wb")
     if not f then return false, err end
-    f:write(data)
-    f:close()
+    local okWrite, writeErr = f:write(data)
+    local okClose, closeErr = f:close()
+    if not okWrite then return false, writeErr or "write failed" end
+    if not okClose then return false, closeErr or "close failed" end
     return true
   end
   local parent = rel:match("^(.*)/[^/]+$")

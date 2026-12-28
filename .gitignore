@@ -110,13 +110,17 @@ tools/reimport.local
 /imports/baseroms/
 /imports/baseroms-recovery/
 
-# GBA/GBC ROM files and save states
+# ROMs, extracted DS archives and save states
+*.[nN][dD][sS]
+*.[nN][aA][rR][cC]
+*.[sS][dD][aA][tT]
 *.gba
 *.gb
 *.gbc
 *.sav
 
 # Reference decompilation repositories (used for reference / extraction only)
+pokeheartgold/
 pokefirered/
 pokeemerald/
 pokeruby/

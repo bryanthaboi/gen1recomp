@@ -2,11 +2,14 @@ local UnifiedBattle = {}
 
 local MODULES = {
   "src.battle.BattleAPI", "src.battle.gen2.BattleAPI", "src.battle.game3.BattleAPI",
+  "src.battle.game4.BattleAPI",
 }
 local TYPES = { [0] = "NORMAL", "FIGHTING", "FLYING", "POISON", "GROUND",
   "ROCK", "BUG", "GHOST", "STEEL", "MYSTERY", "FIRE", "WATER", "GRASS",
   "ELECTRIC", "PSYCHIC", "ICE", "DRAGON", "DARK" }
+UnifiedBattle.TYPES = TYPES
 
+function UnifiedBattle.moduleFor(generation) return MODULES[generation] end
 
 local function copy(value, seen)
   if type(value) ~= "table" then
@@ -90,8 +93,13 @@ local function intentCopy(intent)
   return copy(intent)
 end
 
+-- A copy of what a mod submits, or nil and what is wrong with it.
+UnifiedBattle.intent = intentCopy
+
 function UnifiedBattle.new(gameProvider, generation, version, engineRequire)
   local req = engineRequire or require
+  -- HeartGold's own adapter already answers in the portable shape.
+  if generation == 4 then return req(MODULES[4]).new(gameProvider) end
   local facade = {}
   local owners = {}
 

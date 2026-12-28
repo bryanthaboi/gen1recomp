@@ -100,6 +100,7 @@ normalizeVersion = function(v)
     firered = "firered", fr = "firered", fire_red = "firered",
     leafgreen = "leafgreen", lg = "leafgreen", leaf_green = "leafgreen",
     emerald = "emerald", em = "emerald",
+    heartgold = "heartgold", hg = "heartgold", heart_gold = "heartgold",
     ruby = "ruby", ru = "ruby",
     sapphire = "sapphire", sa = "sapphire",
   }
@@ -355,6 +356,7 @@ end
 -- ignored: booting the game on its previous slot beats refusing to start.
 -- Returns the id actually selected, or nil.
 function LaunchOptions.selectSlot(version, slot)
+  if version == "heartgold" then return nil end
   local ok, SaveData = pcall(require, "src.core.SaveData")
   if not ok then return nil end
   local listed = SaveData.listSlots and SaveData.listSlots(version) or nil

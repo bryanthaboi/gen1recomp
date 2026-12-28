@@ -1,0 +1,28 @@
+-- Columns are in ../Maps.lua. tools/heartgold_maps.py wrote the rows.
+return {
+  open=false,
+  rows={
+    [82]={"Ecruteak Unused House",66,25,79,139,399,3,1023,6,9,4,6,false,"ios",0,4,0,0,7},
+    [105]={"Ecruteak Unused Gatehouse",70,63,102,139,399,3,1033,6,9,4,6,false,"ios",0,4,0,0,7},
+    [128]={"Ecruteak Pokémon Center Unused 1",74,26,125,139,399,3,1063,133,9,4,6,false,"ios",0,4,12,5,7},
+    [129]={"Ecruteak Pokémon Center Unused 2",75,26,126,139,399,3,1063,133,9,4,6,false,"ios",0,4,12,5,7},
+    [130]={"Ecruteak Pokémon Center Unused 3",76,26,0,139,399,3,1063,133,9,4,6,false,"ios",0,4,12,5,7},
+    [148]={"Route 9 Unused",66,25,0,139,399,3,1044,201,9,4,6,false,"iosk",0,4,0,0,12},
+    [150]={"National Park Unused Gatehouse",69,63,145,28,289,64,1134,225,9,4,6,false,"ios",0,4,11,7,9},
+    [161]={"Violet Unused",66,25,0,139,399,3,1019,6,0,4,6,false,"ios",0,4,0,0,3},
+    [175]={"Ecruteak Unused 1",66,25,0,139,399,3,1023,6,9,4,6,false,"ios",0,4,0,0,7},
+    [183]={"Goldenrod Game Corner (Japan)",109,27,176,906,679,599,1069,131,9,4,6,false,"ios",0,4,10,11,5},
+    [208]={"Goldenrod Unused 1",119,63,0,139,399,3,1022,131,9,4,6,false,"ios",0,4,0,0,5},
+    [209]={"Goldenrod Unused 2",120,63,0,139,399,3,1022,131,9,4,6,false,"ios",0,4,0,0,5},
+    [210]={"Goldenrod Unused 3",121,63,0,139,399,3,1022,131,9,4,6,false,"ios",0,4,0,0,5},
+    [211]={"Goldenrod Unused 4",122,63,0,139,399,3,1022,131,9,4,6,false,"ios",0,4,0,0,5},
+    [212]={"Goldenrod Unused 5",123,63,0,139,399,3,1022,131,9,4,6,false,"ios",0,4,0,0,5},
+    [213]={"Goldenrod Unused 6",124,63,0,139,399,3,1022,131,9,4,6,false,"ios",0,4,0,0,5},
+    [274]={"Battle Frontier Battle Tower Unused",232,56,245,83,344,3,1071,80,9,0,6,false,"nios",0,4,0,0,10},
+    [381]={"Celadon Game Corner (Japan)",213,40,338,803,576,508,1069,144,9,4,6,false,"iosk",0,4,38,7,12},
+    [406]={"Saffron Unused",66,40,0,139,399,3,1039,148,9,4,6,false,"iosk",0,4,0,0,12},
+    [458]={"Seafoam Islands",264,70,0,139,399,3,1080,203,4,0,9,false,"rtiosk",0,3,0,0,10},
+    [468]={"Route 5 Unused",252,44,0,139,399,3,1053,153,9,4,6,false,"iosk",0,4,0,0,12},
+    [488]={"National Park",27,71,0,139,399,3,1075,207,7,0,0,false,"btos",0,1,11,7,9},
+  },
+}

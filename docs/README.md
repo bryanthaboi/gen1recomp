@@ -12,6 +12,8 @@ editor, and developer setup live on the
 - [Portable mode](guides/portable-mode.md): keep saves and cache next to the game
 - [Running from source](guides/running-from-source.md)
 - [New features](new-features.md): what this port adds over the originals
+- [HeartGold preview](heartgold.md): playing it, how it differs, and how it is built
+- [HeartGold test guest](heartgold-orbstack.md): the Linux container for its picture tests
 
 ## Platforms
 

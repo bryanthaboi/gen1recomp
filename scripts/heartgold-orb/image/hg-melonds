@@ -1,0 +1,15 @@
+#!/bin/sh
+# Boots the ROM in melonDS with its built-in open BIOS. The ROM is read-only,
+# so saves go to the throwaway home.
+config="$HOME/.config/melonDS"
+mkdir -p "$config" "$HOME/saves"
+[ -e "$config/melonDS.toml" ] || cat >"$config/melonDS.toml" <<T
+[Emu]
+DirectBoot = true
+ExternalBIOSEnable = false
+
+[Instance0]
+SaveFilePath = "$HOME/saves"
+SavestatePath = "$HOME/saves"
+T
+exec melonDS "$@" "$HEARTGOLD_ROM"

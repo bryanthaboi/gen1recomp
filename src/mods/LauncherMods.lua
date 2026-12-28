@@ -330,8 +330,9 @@ function LauncherMods.deriveList(manifests, options, version)
 
   -- the override is one answer per game (SaveData.modForced), the same scope
   -- the loader resolves it under
+  local canForce = version and ModTargets.eligible(version)
   local forcedFor = function(id)
-    return version and SaveData.modForced(options, id, version) or false
+    return canForce and SaveData.modForced(options, id, version) or false
   end
   local byId, enabledSet, explicitSet = {}, {}, {}
   for _, m in ipairs(ordered) do
@@ -376,7 +377,7 @@ function LauncherMods.deriveList(manifests, options, version)
         for _, game in ipairs(GameVersion.ORDER) do
           local answer = SaveData.modEnabled(options, m.id, game)
           local forced = SaveData.modForced(options, m.id, game)
-          answers[game] = not safeMode and (answer == true
+          answers[game] = ModTargets.eligible(game) and not safeMode and (answer == true
             or (answer == nil and ModTargets.defaultEnabled(m, game, forced)))
         end
         return answers
@@ -727,7 +728,7 @@ function LauncherMods.setAllEnabled(ids, enabled, version)
     if scope then
       SaveData.setModEnabled(options, id, enabled, scope)
     elseif SaveData.PER_VERSION_MODS then
-      for _, game in ipairs(GameVersion.ORDER) do
+      for _, game in ipairs(GameVersion.standardOrder()) do
         SaveData.setModEnabled(options, id, enabled, game)
       end
     else

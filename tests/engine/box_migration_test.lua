@@ -46,8 +46,8 @@ local function entry(v)
   end
   return {id=1,version=v,generation=gen,mon=mon,display=Catalog.describe(v,mon),tags="original"}
 end
-for _,from in ipairs(GameVersion.ORDER) do
-  for _,to in ipairs(GameVersion.ORDER) do
+for _,from in ipairs(GameVersion.standardOrder()) do
+  for _,to in ipairs(GameVersion.standardOrder()) do
     if GameVersion.generation(from)~=GameVersion.generation(to) then
       local original=entry(from)
       local before=Serializer.encode(original)
@@ -75,6 +75,7 @@ for _,from in ipairs(GameVersion.ORDER) do
   end
 end
 local e=entry("emerald")
+T.check(not Migration.convert(e,"heartgold"),"the preview has no supported Box migration data")
 e.mon.status="PAR"
 T.eq(assert(Migration.convert(e,"gold")).status,"paralyze","Gen3 status converts to native Gen2 status")
 local statusEntry=entry("gold");statusEntry.mon.status="paralyze"

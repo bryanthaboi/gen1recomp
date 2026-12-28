@@ -12,6 +12,10 @@ local CacheContract = {}
 -- engine/movie/title.asm:97, engine/events/hidden_events/school_blackboard.asm:70
 CacheContract.FORMAT = "rom-cache-v17-gen1:"
 CacheContract.VERSION_FORMAT = {
+  -- v5: the rest of the archives, the Lighthouse lights and the tables
+  -- that stand beside the program's code (src/import/gen4/Tables.lua), so that
+  -- later features need no further import.
+  heartgold = "rom-cache-v5-heartgold:",
   -- v11: Gen 2 maps carry their object list's ROM address, which a .sav
   -- export re-anchoring a save onto another map writes back into
   -- wCurMapObjectEventsPointer. A v10 cache has no address to write, and
@@ -143,6 +147,7 @@ CacheContract.VERSION_REQUIRED_FILES = {
 }
 
 CacheContract.VERSION_REQUIRED_FILES_OVERRIDE = {
+  heartgold = require("src.import.gen4.Cart").files,
   gold = {
     "data/generated/constants.lua",
     "data/generated/maps.lua",
@@ -995,7 +1000,31 @@ local function gen2RomTextReady(fs)
   return true
 end
 
+-- The small files added since v3 are checked in full, so a damaged one asks
+-- for a re-import in the launcher instead of failing during play.
+local function heartgoldTablesReady(fs)
+  local Cart = require("src.import.gen4.Cart")
+  local Narc = require("src.import.gen5.Narc")
+  local routes, tutors = Cart.fileFor(Cart.azalea), Cart.fileFor(Cart.tutors)
+  if not pcall(function()
+    require("src.import.gen4.AzaleaRoutes").decode((fs.read(routes)))
+  end) then return false, routes end
+  local bytes = fs.read(tutors)
+  if type(bytes) ~= "string" or #bytes % 8 ~= 0 or #bytes < 493 * 8 then return false, tutors end
+  local babies = Cart.fileFor(Cart.babies)
+  bytes = fs.read(babies)
+  if type(bytes) ~= "string" or #bytes % 2 ~= 0 or #bytes < 494 * 2 then return false, babies end
+  for _, path in ipairs(Cart.checked) do
+    if not pcall(function()
+      local archive = Narc.open((fs.read(Cart.fileFor(path))))
+      for i = 0, archive.count - 1 do archive.member(i) end
+    end) then return false, Cart.fileFor(path) end
+  end
+  return true
+end
+
 local function generatedDataReady(version, fs, sha1)
+  if version == "heartgold" then return heartgoldTablesReady(fs) end
   if GameVersion.generation(version) == 2 then return gen2RomTextReady(fs) end
   if version == "firered" or version == "leafgreen" then return frlgAnimReady(fs) end
   if not nativeRs(version) then return true end
@@ -1229,7 +1258,7 @@ function CacheContract.inspect(version, fs, opts)
   if not complete then
     return nil, "not_imported", "required cache file is missing: " .. tostring(missing)
   end
-  if nativeRs(version) then
+  if nativeRs(version) or version == "heartgold" then
     local relative = {
       read = function(path) return readAt(fs, prefix .. path) end,
       exists = function(path) return isFileAt(fs, prefix .. path) end,

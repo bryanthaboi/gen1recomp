@@ -246,7 +246,7 @@ local function isMatchingFilter(name, isDir, mode)
   if not ext then return (mode == "all") end
   ext = ext:lower()
   if mode == "rom" then
-    return ext == "gb" or ext == "gbc" or ext == "gba" or ext == "agb"
+    return ext == "gb" or ext == "gbc" or ext == "gba" or ext == "agb" or ext == "nds"
       or ext == "bin" or ext == "zip" or ext == "7z"
   elseif mode == "save" then
     return (ext == "sav" or ext == "srm" or ext == "lua")

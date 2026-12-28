@@ -80,7 +80,7 @@ else
     tools/rom_manifest.json tools/rom_manifest_blue.json \
     tools/rom_manifest_yellow.json tools/rom_manifest_gold.json \
     tools/rom_manifest_silver.json tools/rom_manifest_crystal.json \
-    tools/rom_manifest_firered.json tools/rom_manifest_leafgreen.json tools/rom_manifest_emerald.json tools/rom_manifest_ruby.json tools/rom_manifest_sapphire.json \
+    tools/rom_manifest_firered.json tools/rom_manifest_leafgreen.json tools/rom_manifest_emerald.json tools/rom_manifest_ruby.json tools/rom_manifest_sapphire.json tools/rom_manifest_heartgold.json \
     -x '*.DS_Store' '*.psd' 'data/generated/*' 'assets/generated/*')
 fi
 # Materialize the listing once and grep the file: piping unzip straight into
@@ -104,7 +104,7 @@ for required in tools/save-editor/App.lua tools/save-editor/Kit.lua \
                 tools/rom_manifest_yellow.json tools/rom_manifest_gold.json \
                 tools/rom_manifest_silver.json \
                 tools/rom_manifest_crystal.json \
-                tools/rom_manifest_firered.json tools/rom_manifest_leafgreen.json tools/rom_manifest_emerald.json tools/rom_manifest_ruby.json tools/rom_manifest_sapphire.json; do
+                tools/rom_manifest_firered.json tools/rom_manifest_leafgreen.json tools/rom_manifest_emerald.json tools/rom_manifest_ruby.json tools/rom_manifest_sapphire.json tools/rom_manifest_heartgold.json; do
   grep -qxF "$required" "$LOVE_LISTING" \
     || fail "game.love is missing $required"
 done
@@ -246,6 +246,12 @@ build_mac() {
     || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string $VERSION" "$plist"
   /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $VERSION" "$plist" 2>/dev/null \
     || /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string $VERSION" "$plist"
+
+  # Chatter in HeartGold records a saying. macOS ends an app that opens the
+  # microphone without saying why, and asks the player the first time.
+  local mic="Chatot learns what you say with the move Chatter."
+  /usr/libexec/PlistBuddy -c "Set :NSMicrophoneUsageDescription $mic" "$plist" 2>/dev/null \
+    || /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string $mic" "$plist"
 
   # Brand the app icon. LÖVE.app resolves its icon through CFBundleIconName ->
   # Assets.car first, so overwriting the loose .icns files alone changes

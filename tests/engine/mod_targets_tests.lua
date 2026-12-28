@@ -54,7 +54,11 @@ do
   eq(table.concat(ModTargets.expand("sapphire"), ","), "sapphire",
     "and so does Sapphire")
   eq(table.concat(ModTargets.expand("all"), ","),
-    table.concat(GameVersion.ORDER, ","), "all is the launcher order itself")
+    table.concat(GameVersion.standardOrder(), ","), "all keeps launcher order and excludes previews")
+  eq(ModTargets.expand("heartgold"), nil, "preview games cannot be mod targets")
+  eq(ModTargets.expand("gen4"), nil, "Gen 4 has no standard mod targets")
+  eq(ModTargets.runsHere({ games = { "heartgold" } }, "heartgold", nil, true), false,
+    "forcing a mod cannot add preview support")
   eq(ModTargets.expand(NO_SUCH_GAME), nil, "a game this engine has no cache for")
   eq(ModTargets.expand("gen9"), nil, "a generation with no games is unknown")
   eq(ModTargets.expand(7), nil, "a non-string token is not a game")

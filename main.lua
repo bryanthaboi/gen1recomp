@@ -635,8 +635,9 @@ local function rebuildLauncherInProcess(opts, sessionEnded)
   applySavedOrientation()
   applySavedAudioMode()
 
+  -- An empty launcher catalog must also replace the last game's overrides.
   local preload = require("src.mods.LauncherMods").translationStrings()
-  if preload then require("src.core.Strings").load({ strings = preload }) end
+  require("src.core.Strings").load({ strings = preload })
 
   if love.window and love.window.setTitle then
     local Version = require("src.core.Version")
@@ -681,6 +682,9 @@ local function returnToLauncher(opts)
   autopilot = nil
   driverCo = nil
   endProcessOnce()
+  -- Events already queued behind EXIT GAME can run before the restart.
+  local compat = package.loaded["src.mods.LegacyCompat"]
+  if compat then compat.resetInputs() end
   if opts.restarting then return end
   require("src.core.HostShell").restart()
 end
@@ -720,6 +724,9 @@ function bootGame(version, cartId, opts)
   -- (Blue/Yellow/Gold caches live under blue/ / yellow/ / gold/).
   CacheFs.prefix = GameVersion.cachePrefix()
   CacheFs.mountVersion(GameVersion.get())
+  -- Scripted runs can supply POKEPORT_CART independently of the selected
+  -- version. Never scope a preview's save or options to a custom cart.
+  if not GameVersion.isStandard(GameVersion.get()) then cartId = nil end
   local cartHash, cartSpeeds, cartOptions
   if cartId then
     local ok, cart, hash = pcall(function()
@@ -756,7 +763,14 @@ function bootGame(version, cartId, opts)
   -- wiring.
   local arena = opts.arena
   local loadOpts = { arena = arena, cartId = cartId, onExit = opts.onExit }
-  if GameVersion.generation() == 3 then
+  if GameVersion.generation() == 4 then
+    -- HeartGold has no mod merge to replace the launcher's translations.
+    -- Its RECOMP menu still uses the shared options and bindings strings.
+    require("src.core.Strings").load({})
+    Game = require("src.core.Game4").new()
+    Game.returnToLauncher = function() pendingLauncherReturn = { tab = "heartgold" } end
+    Game:load()
+  elseif GameVersion.generation() == 3 then
     Game = require("src.core.Game3").new()
     Game.returnToLauncher = function(o) pendingLauncherReturn = o or {} end
     Game:load(loadOpts)
@@ -1020,7 +1034,9 @@ function love.load(args)
 
   local handoff = readRelaunchHandoff()
   local relaunched = handoff ~= nil
-  if relaunched and os.getenv("POKEPORT_DRIVER") then scripted = nil end
+  -- Honor an explicit return to the launcher even if the original import
+  -- path is still in the environment after a LÖVE restart.
+  if relaunched then scripted = nil end
 
   if scripted then
     if forceImport or not ready then

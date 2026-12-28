@@ -117,12 +117,17 @@ function UnifiedContent.supports(name, generation, version)
   name = canonicalName(name)
   local spec = Schemas.REGISTRIES[name]
   if not spec then return false, UNSUPPORTED .. "unknown registry" end
-  if generation ~= 1 and generation ~= 2 and generation ~= 3 then
+  if generation ~= 1 and generation ~= 2 and generation ~= 3 and generation ~= 4 then
     return false, UNSUPPORTED .. "unknown generation"
   end
   if version ~= nil and (not GameVersion.VERSIONS[version]
       or GameVersion.generation(version) ~= generation) then
     return false, UNSUPPORTED .. "version does not match generation"
+  end
+  -- HeartGold consumes the shared UI strings table. Other registries
+  -- would fall through to the Gen 1 data paths without a native adapter.
+  if generation == 4 and name ~= "strings" then
+    return false, UNSUPPORTED .. name .. " has no Gen 4 target"
   end
   if Schemas.gatedFor(name, generation, version) then
     return false, UNSUPPORTED .. name .. " has no native target"

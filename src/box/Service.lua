@@ -33,7 +33,7 @@ end
 
 function Service.sources()
   local out = {}
-  for _, version in ipairs(GameVersion.ORDER) do
+  for _, version in ipairs(GameVersion.standardOrder()) do
     for _, slot in ipairs(SaveData.listSlots(version)) do
       if slot.exists then
         out[#out + 1] = { version = version, slotId = slot.id,
@@ -47,7 +47,7 @@ function Service.sources()
       if slot.exists and not SaveData.slotSealBroken(cartId, slot.id) then
         local body = SaveData.readCartSlotSource(cartId, slot.id)
         local save = body and Serializer.decode(body)
-        if type(save) == "table" and GameVersion.VERSIONS[save.version] then
+        if type(save) == "table" and GameVersion.isStandard(save.version) then
           out[#out + 1] = { version = save.version, slotId = slot.id, cartId = cartId,
             path = "saves/cart_" .. cartId .. "/" .. slot.id .. ".lua",
             label = cartId .. " · " .. tostring(slot.name or slot.id) }
@@ -59,7 +59,7 @@ function Service.sources()
 end
 
 function Service:read(source)
-  if type(source) ~= "table" or not GameVersion.VERSIONS[source.version] then return nil, "Choose a save." end
+  if type(source) ~= "table" or not GameVersion.isStandard(source.version) then return nil, "Choose a save." end
   if source.cartId and SaveData.slotSealBroken(source.cartId, source.slotId) then
     return nil, "This save's seal is broken."
   end

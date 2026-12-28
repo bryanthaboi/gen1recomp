@@ -14,7 +14,7 @@ local tables = {}
 local function put(version, path, value)
   tables[GameVersion.cachePrefix(version) .. path] = Serializer.encode(value)
 end
-for _, version in ipairs(GameVersion.ORDER) do
+for _, version in ipairs(GameVersion.standardOrder()) do
   if GameVersion.generation(version) == 3 then
     put(version, "data/generated/gba/pokemon/names.lua", { [25] = "PIKACHU" })
     put(version, "data/generated/gba/pokemon/national.lua", { toNational = { [25] = 25 }, toSpecies = { [25] = 25 } })
@@ -70,7 +70,7 @@ local function fixture(version)
   return save, mon, { where = "box", box = 1, index = generation == 3 and 4 or 1 }
 end
 
-for _, version in ipairs(GameVersion.ORDER) do
+for _, version in ipairs(GameVersion.standardOrder()) do
   local fs, files = filesystem()
   local save, mon, ref = fixture(version)
   local source = { version = version, slotId = "slot1", path = "saves/" .. version .. "/slot1.lua" }

@@ -43,6 +43,12 @@ done
 mkdir -p "$(dirname "$OUTPUT")" "$(dirname "$LISTING")"
 
 say "packing game.love"
+# PhysFS reopens the archive by path using offsets cached when LÖVE
+# started. Even an atomic replacement can break later module loads.
+if [ -f "$OUTPUT" ] && command -v lsof >/dev/null 2>&1 &&
+    lsof -nP -t -a -c love -- "$OUTPUT" >/dev/null 2>&1; then
+  fail "LÖVE is running from $OUTPUT. Use --output with a new filename to keep playing."
+fi
 rm -f "$OUTPUT"
 # The launcher UI kit lives at src/ui/kit (inside src/, packed wholesale);
 # the vendored libs/flexlove tree it replaced is gone.
@@ -51,7 +57,7 @@ rm -f "$OUTPUT"
   tools/rom_manifest.json tools/rom_manifest_blue.json \
   tools/rom_manifest_yellow.json tools/rom_manifest_gold.json \
   tools/rom_manifest_silver.json tools/rom_manifest_crystal.json \
-  tools/rom_manifest_firered.json tools/rom_manifest_leafgreen.json tools/rom_manifest_emerald.json tools/rom_manifest_ruby.json tools/rom_manifest_sapphire.json \
+  tools/rom_manifest_firered.json tools/rom_manifest_leafgreen.json tools/rom_manifest_emerald.json tools/rom_manifest_ruby.json tools/rom_manifest_sapphire.json tools/rom_manifest_heartgold.json \
   -x '*.DS_Store' '*.psd' 'data/generated/*' 'assets/generated/*')
 if [ -f "$ROOT/PATCH_NOTES.md" ]; then
   (cd "$ROOT" && zip -q "$OUTPUT" PATCH_NOTES.md)
@@ -92,13 +98,15 @@ if grep -Eq '^(data|assets)/generated/[^/]+|^(data|assets)/generated/.+/' "$LIST
 fi
 
 for required in tools/save-editor/App.lua tools/save-editor/Kit.lua \
+                src/core/game4/FieldMenu.lua src/core/game4/Bag.lua \
+                src/core/game4/Party.lua src/core/game4/Dex.lua src/core/game4/Gear.lua \
                 tools/save-editor/PadInput.lua \
                 tools/save-editor/panels/Party.lua \
                 tools/rom_manifest.json tools/rom_manifest_blue.json \
                 tools/rom_manifest_yellow.json tools/rom_manifest_gold.json \
                 tools/rom_manifest_silver.json \
                 tools/rom_manifest_crystal.json \
-                tools/rom_manifest_firered.json tools/rom_manifest_leafgreen.json tools/rom_manifest_emerald.json tools/rom_manifest_ruby.json tools/rom_manifest_sapphire.json \
+                tools/rom_manifest_firered.json tools/rom_manifest_leafgreen.json tools/rom_manifest_emerald.json tools/rom_manifest_ruby.json tools/rom_manifest_sapphire.json tools/rom_manifest_heartgold.json \
                 src/ui/kit/Kit.lua \
                 src/import/LauncherView.lua; do
   grep -qxF "$required" "$LISTING" \

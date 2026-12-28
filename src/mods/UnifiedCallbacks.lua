@@ -369,6 +369,7 @@ local function boundary(loader, name, fishing)
       if not (raw.mon or raw.species or raw.speciesId) then return raw end
       local out = { mon = monView(raw.mon or raw), id = raw.id,
         side = raw.side or (raw.isPlayer == true and "player" or raw.isPlayer == false and "enemy" or nil) }
+      if generation == 4 then out.partyIndex = raw.partyIndex end
       for k, v in pairs(out.mon) do if k ~= "native" then out[k] = v end end
       return bind(out, raw, "battler")
     elseif kind == "mon" then return monView(raw)

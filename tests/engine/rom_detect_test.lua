@@ -16,6 +16,7 @@ local SHA = {
   crystal11 = "f2f52230b536214ef7c9924f483392993e226cfb",
   firered = "41cb23d8dccc8ebd7c649cd8fbb58eeace6e2fdc",
   emerald = "f3ae088181bf583e55daf962a92bb46f4f1d07b7",
+  heartgold = "4fcded0e2713dc03929845de631d0932ea2b5a37",
 }
 local UNKNOWN = "0000000000000000000000000000000000000000"
 
@@ -29,6 +30,8 @@ T.eq(names(RomDetect.versionsForSize(2 * MIB)), "gold,silver,crystal",
 T.eq(names(RomDetect.versionsForSize(16 * MIB)),
   "firered,leafgreen,ruby,sapphire,emerald",
   "16 MiB is only the five GBA games")
+T.eq(names(RomDetect.versionsForSize(128 * MIB)), "heartgold",
+  "128 MiB is only the HeartGold cartridge")
 T.eq(#RomDetect.versionsForSize(3 * MIB), 0, "3 MiB is no cart at all")
 T.eq(#RomDetect.versionsForSize(nil), 0, "a missing size is no cart at all")
 T.eq(#RomDetect.versionsForSize("1048576"), 0, "a string size is not a size")
@@ -43,7 +46,7 @@ for _, version in ipairs(GameVersion.ORDER) do
   T.check(found, version .. " is reachable through its own size")
   rows = rows + #GameVersion.revisions(version)
 end
-T.eq(rows, 18, "the README table still has 18 accepted revisions")
+T.eq(rows, 19, "the README table has 19 accepted revisions")
 
 
 local function identify(hash, size, extra)
@@ -62,6 +65,9 @@ T.eq(hit.revision, "1.1", "and the revision label is carried through")
 
 hit = identify(SHA.emerald, 16 * MIB)
 T.eq(hit.version, "emerald", "a 16 MiB GBA dump resolves through its own size")
+
+hit = RomDetect.identify({ size = 128 * MIB, sha1 = SHA.heartgold })
+T.eq(hit.version, "heartgold", "the clean US HeartGold hash resolves to HeartGold")
 
 hit = identify(SHA.blue, MIB, { name = "totally unrelated name.gb" })
 T.eq(hit.version, "blue", "the name has no say in the result")

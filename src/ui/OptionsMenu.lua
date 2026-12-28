@@ -818,7 +818,11 @@ function OptionsMenu.new(game, opts)
                           onCancel = opts.onCancel }, OptionsMenu)
   end
   local rows = buildRows(game)
-  local hooked = Runtime.call("ui.options.rows", sameRows, game, rows)
+  -- Engines with their own renderer can reuse the settings, groups and
+  -- navigation while adapting the rows to their available services.
+  local hooked
+  if opts.adaptRows then hooked = opts.adaptRows(rows)
+  else hooked = Runtime.call("ui.options.rows", sameRows, game, rows) end
   if type(hooked) == "table" then
     rows = hooked
   else

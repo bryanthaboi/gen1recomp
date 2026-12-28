@@ -24,6 +24,10 @@ function Sites.generations(path)
   end
   if path:find("game3", 1, true) or path:find("Game3", 1, true)
       or path == "src/mods/Gen3Compat.lua" then return { [3] = true } end
+  if path:find("game4", 1, true) or path:find("Game4", 1, true)
+      or path:find("/gen4/", 1, true) or path == "src/mods/Gen4Compat.lua" then
+    return { [4] = true }
+  end
   if path == "src/link/LinkBattle.lua" or path == "src/render/BattleTransition.lua" then
     return { [1] = true }
   end
@@ -33,23 +37,36 @@ function Sites.generations(path)
   return { [1] = true, [2] = true, [3] = true }
 end
 
+function Sites.collect(path, text, found)
+  found = found or { events = {}, hooks = {}, files = { events = {}, hooks = {} } }
+  found.files = found.files or { events = {}, hooks = {} }
+  found.files.events = found.files.events or {}
+  found.files.hooks = found.files.hooks or {}
+  if isAdapter(path) then return found end
+  text = tostring(text or ""):gsub("%-%-[^\n]*", "")
+  for fn, name in text:gmatch("[%w_]+[.:](%a+)%(%s*\"([%l][%l%d_]*%.[%l%d_.]+)\"") do
+    local surface = (fn == "call" or fn == "wantsHook") and "hooks"
+      or (fn == "emit" or fn == "wants") and "events" or nil
+    if surface then
+      local set = found[surface][name] or {}
+      found[surface][name] = set
+      local byPath = found.files[surface][name] or {}
+      found.files[surface][name] = byPath
+      byPath[path] = true
+      for gen in pairs(Sites.generations(path)) do set[gen] = true end
+    end
+  end
+  return found
+end
+
 function Sites.scan(root)
-  local found = { events = {}, hooks = {} }
+  local found = { events = {}, hooks = {}, files = { events = {}, hooks = {} } }
   for _, path in ipairs(FsIo.luaFilesUnder(root or "src")) do
     if not isAdapter(path) then
       local file = io.open(path, "rb")
       local text = file:read("*a")
       file:close()
-      text = text:gsub("%-%-[^\n]*", "")
-      for fn, name in text:gmatch("[%w_]+[.:](%a+)%(%s*\"([%l][%l%d_]*%.[%l%d_.]+)\"") do
-        local surface = (fn == "call" or fn == "wantsHook") and "hooks"
-          or (fn == "emit" or fn == "wants") and "events" or nil
-        if surface then
-          local set = found[surface][name] or {}
-          found[surface][name] = set
-          for gen in pairs(Sites.generations(path)) do set[gen] = true end
-        end
-      end
+      Sites.collect(path, text, found)
     end
   end
   return found

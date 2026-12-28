@@ -1398,7 +1398,7 @@ local function modScopeOptions(imp)
   local GameVersion = require("src.core.GameVersion")
   local options = { { id = nil, label = Strings("All games") } }
   for _, version in ipairs(SecretGames.order(imp)) do
-    if imp.ready and imp.ready[version] then
+    if GameVersion.isStandard(version) and imp.ready and imp.ready[version] then
       options[#options + 1] =
         { id = version, label = GameVersion.info(version).label }
     end
@@ -1641,6 +1641,8 @@ local GAME_TABS = {
     color = PAL.railSapphire, label = "Sapphire" },
   { id = "emerald", key = "tab-emerald", letter = "E",
     color = PAL.railEmerald, label = "Emerald" },
+  { id = "heartgold", key = "tab-heartgold", letter = "H",
+    color = { 255, 183, 58 }, label = "HeartGold" },
 }
 
 local HEADER_TABS = {
@@ -1679,25 +1681,26 @@ end
 -- Which cartridge the dropdown is showing: the open game tab, else the last
 -- one visited, else Red.  Kept as a function so the mods/find/skins panels
 -- still answer "for which game" without a game tab being open.
-local function gameTabs(imp)
+local function gameTabs(imp, modsOnly)
   SecretGames.update()
   local launcher = type(imp) ~= "table" or imp.launcher and true or false
   local c = imp and imp._gameTabs
   if c and c.rev == SecretGames.rev and c.launcher == launcher then
-    return c.list, c.colors
+    return modsOnly and c.mods or c.list, c.colors
   end
-  local list, colors = {}, {}
+  local list, colors, mods = {}, {}, {}
   for _, g in ipairs(GAME_TABS) do
     if SecretGames.shown(imp, g.id) then
       list[#list + 1] = g
       colors[#colors + 1] = g.color
+      if GameVersion.isStandard(g.id) then mods[#mods + 1] = g end
     end
   end
   if type(imp) == "table" then
     imp._gameTabs = { rev = SecretGames.rev, launcher = launcher,
-      list = list, colors = colors }
+      list = list, colors = colors, mods = mods }
   end
-  return list, colors
+  return modsOnly and mods or list, colors
 end
 
 local function currentGame(imp)
@@ -1963,7 +1966,8 @@ local function romModel(imp, version, info, ready, locked)
       detail = Strings("Support for this game is on the way."),
       label = Strings("Import unavailable"), enabled = false }
   end
-  local ext = GameVersion.generation(version) == 3 and ".gba" or ".gb/.gbc"
+  local gen = GameVersion.generation(version)
+  local ext = gen == 4 and ".nds" or gen == 3 and ".gba" or ".gb/.gbc"
   local viaFtp = require("src.core.Platform").inboxTransfer() == "ftp"
   local dropHint = LauncherView.inboxImport(imp) and (viaFtp
       and Strings("Copy the %s via FTP into imports/.", ext)
@@ -2017,6 +2021,11 @@ local function romModel(imp, version, info, ready, locked)
       detail = Strings("This build needs a few more things from your ")
         .. info.label .. Strings(" ROM. Re-import to continue."),
       label = Strings("Re-import ROM"), enabled = true }
+  end
+  if gen == 4 and imp.baseRomDiscovery then
+    return { state = Strings("No ROM imported"),
+      detail = Strings("Drop your .nds file here or put it in baseroms/."),
+      label = importLabel, enabled = true }
   end
   return { state = Strings("No ROM imported"),
     detail = Strings("The ROM is verified before any files are created. ")
@@ -2381,8 +2390,65 @@ local function buildCartCard(imp, x, y, w, m, version)
   return h
 end
 
+-- HeartGold manages its own save slots inside the game. Keep the
+-- regular ROM states and Play handoff, without offering operations on the
+-- other engines' save slots.
+function LauncherView.buildHeartGoldPanel(imp, x, y, w, m)
+  local version = "heartgold"
+  local info = GameVersion.info(version)
+  local ready = imp.ready[version]
+  local mdl = romModel(imp, version, info, ready, false)
+  local gap, pad = m.gap, math.floor(14 * m.s)
+  local titleH = Kit.textHeight("title")
+  local tag = Strings("GEN 4")
+  local tw = Kit.textWidth("micro", tag) + 18 * m.s
+  local th = Kit.textHeight("micro") + 10 * m.s
+  local title = Kit.ellipsize("title", info.label, w - tw - gap)
+  Kit.textBold("title", title, x, y, PAL.heading)
+  Kit.tag(x + Kit.textWidth("title", title) + gap, y + (titleH - th) / 2,
+    tw, th, tag, PAL.railGold)
+
+  local top = y + math.max(titleH, th) + gap
+  local cw = m.twoCol and math.floor((w - m.colGap) / 2) or w
+  local cy = top
+  if ready then
+    btn(imp, x, cy, cw, m.btnH, "play-heartgold", Strings("Play"), {
+      kind = "primary", icon = "play", enabled = imp.workState ~= "working",
+      action = function() imp:play(version, true) end,
+    })
+    cy = cy + m.btnH + gap
+    if not mdl.state then
+      btn(imp, x, cy, cw, m.btnH, "rom-heartgold", mdl.label, {
+        kind = "ghost", enabled = mdl.enabled, action = romAction(imp, version, mdl),
+      })
+      cy = cy + m.btnH
+    end
+  end
+  cy = cy + buildRomCard(imp, x, cy, cw, m, version, mdl)
+  local rx = m.twoCol and (x + cw + m.colGap) or x
+  local ry = m.twoCol and top or (cy + gap)
+  local body = Strings("Choose a partner in New Bark Town, catch Pokémon, and challenge trainers. "
+    .. "Play through Johto, the Pokémon League, and Kanto to Mt. Silver, and visit the Pokéathlon and the Battle Frontier.")
+  local note = imp.saveNotice and imp.saveNotice[version]
+  local help = note and note.text or (ready and Strings("Press Esc or Start and choose Save. HeartGold uses its own save slots; switch slots on the title screen when multiple saves exist.")
+    or Strings("Requires a clean 128 MiB US HeartGold .nds file."))
+  local iw = cw - 2 * pad
+  local h = 2 * pad + Kit.textHeight("button") + gap
+    + Kit.wrapHeight("small", body, iw) + gap + Kit.wrapHeight("small", help, iw)
+  Kit.card(rx, ry, cw, h)
+  local tx, ty = rx + pad, ry + pad
+  Kit.text("button", Strings("New Game to Red"), tx, ty, PAL.railGold)
+  ty = ty + Kit.textHeight("button") + gap
+  ty = ty + Kit.textWrapped("small", body, tx, ty, iw, PAL.detail) + gap
+  Kit.textWrapped("small", help, tx, ty, iw, note and PAL.red or PAL.muted)
+  return math.max(cy, ry + h) - y
+end
+
 local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
   imp.panelVersion = version
+  if version == "heartgold" then
+    return LauncherView.buildHeartGoldPanel(imp, x, y, w, m)
+  end
   local info = GameVersion.info(version)
   local locked = info == nil
   local skin = cartSkin(imp, version)
@@ -2883,7 +2949,7 @@ local function buildModsPanel(imp, x, y, w, availH, m)
         or Strings("In this cart: Disabled")) or Strings("Pinned, sealed:")
     else
       local count, names = 0, {}
-      for _, game in ipairs(gameTabs(imp)) do
+      for _, game in ipairs(gameTabs(imp, true)) do
         if mod.enabledByVersion and mod.enabledByVersion[game.id] then
           count = count + 1
           names[#names + 1] = Strings(game.label)
@@ -4215,10 +4281,10 @@ local function buildModGamesPicker(imp, m)
   if not mod then imp._modGames = nil return end
   local rowH = m.btnH + math.floor(12 * m.s)
   local x, y, w, h, at, maxAt, fy, gap = pickerFrame(imp, m, state, "_modGames",
-    Strings("Enable for games"), #gameTabs(imp), rowH)
+    Strings("Enable for games"), #gameTabs(imp, true), rowH)
   local py = Kit.scrollBegin(x, y, w, h, at, maxAt)
   local rw = w - Kit.scrollGutter(m.s)
-  for i, game in ipairs(gameTabs(imp)) do
+  for i, game in ipairs(gameTabs(imp, true)) do
     local ry = py + (i - 1) * (rowH + gap)
     local on = mod.enabledByVersion and mod.enabledByVersion[game.id] == true
     local key = "_modGames-row-" .. i
@@ -5110,7 +5176,8 @@ end
 local function findGameOptions(imp)
   local out = { { key = nil, label = Strings("All games") } }
   local seen = {}
-  local games = SecretGames.order(imp)
+  local games = {}
+  for _, game in ipairs(gameTabs(imp, true)) do games[#games + 1] = game.id end
   for _, version in ipairs(games) do
     local gen = GameVersion.generation(version)
     if gen and not seen[gen] then

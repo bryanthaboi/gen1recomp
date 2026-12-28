@@ -10,6 +10,10 @@ scripts/run.sh
 
 then `love .` for later launches.
 
+For the [HeartGold preview](../heartgold.md), use a raw US Nintendo DS dump
+with `love . --game=heartgold --rom="/path/to/HeartGold.nds"`. Once imported,
+`love . --game=heartgold` opens the title directly.
+
 ## The `baseroms/` drop folder
 
 The launcher scans `baseroms/` once at startup on desktop, the same way the
@@ -24,7 +28,7 @@ Where the folder is looked for:
 - inside the portable folder when `portable.txt` is present.
 
 A file is identified by its SHA-1. The size is only a gate: a clean dump is
-1, 2 or 16 MiB and nothing else, so a file of any other size is skipped
+1, 2, 16 or 128 MiB, so a file of any other size is skipped
 without being read. The filename is ignored on purpose, because a name proves
 nothing and the importer re-verifies the hash before it writes a cache.
 
