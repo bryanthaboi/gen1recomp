@@ -13,6 +13,13 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.4.21",
+          "date": "2026-12-28",
+          "size": 44841682,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.21/gen1recomp++-0.4.21-ios.ipa",
+          "localizedDescription": "bug deez\n\n## Issues closed\n\n- #3213 FixedStep frame-time rounding causes simulation time drift under uneven frame pacing\n- #3216 bug: Can't open mods tab\n- #3220 learn new attack is cut off\n- #3221 Missing Transitions and Sound Effects and Fainted Pokemon Sprite clipping.\n- #3222 Can't import game carts in Xbox Dev Mode\n- #3223 [Linux] \"Import ROM\" freezes application\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
           "version": "0.4.20",
           "date": "2026-12-21",
           "size": 44833468,
