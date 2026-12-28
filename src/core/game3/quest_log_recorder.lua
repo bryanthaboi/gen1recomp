@@ -85,8 +85,6 @@ function R.event(session,key,args,trainerClass)
   if not Q.recording(session) and R.isPartyAction(session,key,trainerClass) then return end
   local f=R.capture(game,session)
   Q.record(session,key,args,f);Q.addTiles(session,R.tiles(game,session,f))
-  local scene=session.questLog.scenes[#session.questLog.scenes]
-  if scene then scene.song=require('src.core.game3.audio')._mapSong end
 end
 -- pokefirered/src/quest_log.c:1294
 function R.cut(session)
@@ -99,7 +97,6 @@ function R.save(game)
   if not session or not session.questLog then return end
   local frame=R.capture(game,session)
   session.questLog.final={map=session.map,frames={frame},tiles=R.tiles(game,session,frame),
-    song=require("src.core.game3.audio")._mapSong,
     events={{key='SavedGameAtLocation',args={R.location(game,session)},frame=1}}}
 end
 -- pokefirered/src/quest_log_events.c:2176

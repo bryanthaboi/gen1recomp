@@ -35,7 +35,7 @@ local function begin(version, first, location)
   local enemyMon = { species = 290, name = "WURMPLE", personality = 0x10001, otId = 0, otSecretId = 0 }
   local session = { version = version, party = {}, flags = {}, vars = {} }
   package.loaded["src.core.game3.runtime"] = { getSession = function() return session end }
-  Battle._active, Battle._headless = true, false
+  Battle._active, Battle._headless, Battle._fade = true, false, false
   Battle._st = { session = session, enemy = { mon = enemyMon } }
   local res = { mon = mon, firstTimeCaught = first, location = location or "party", pending = location == "pc" }
   Battle.startPostCatchFlow(res)

@@ -283,8 +283,10 @@ assert(Pokedex.mode == "registration", "Mode is registration")
 assert(Pokedex._regSpecies == 19, "Registered species is Rattata (19)")
 
 -- Press A to dismiss registration screen
+for _ = 1, 25 do Pokedex.update(1 / 60) end
 mockInput:press("a")
 Pokedex.handleInput(mockInput)
+for _ = 1, 25 do Pokedex.update(1 / 60) end
 assert(Pokedex.isOpen() == false, "Registration screen closed on A press")
 assert(regClosed == true, "onDone callback invoked")
 print("[ok] Pokédex UI navigation, chrome entries, and registration view passed")
@@ -445,8 +447,10 @@ Battle._phase = "pokedex_reg"
 assert(Pokedex.isOpen() == true, "Pokedex registration is open during battle")
 
 -- Send A press via Battle.update
+for _ = 1, 25 do Pokedex.update(1 / 60) end
 mockInput:press("a")
 Battle.update(1 / 60, { input = mockInput })
+for _ = 1, 25 do Pokedex.update(1 / 60) end
 assert(Pokedex.isOpen() == false, "Pokedex registration closed via Battle.update input dispatch")
 assert(onDoneCalled == true, "onDone callback invoked successfully")
 assert(Battle._phase == "ending", "Battle transitioned to ending phase")

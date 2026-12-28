@@ -1834,17 +1834,68 @@ local function romPickerExts()
   return exts
 end
 
+local function firstOutput(commands)
+  for _, command in ipairs(commands) do
+    local path = commandOutput(command)
+    if path then return path end
+  end
+  return nil
+end
+
+local function linuxPickCommands(prompt, label, globs)
+  if not label then
+    return {
+      ([[zenity --file-selection --title="%s" 2>/dev/null]]):format(prompt),
+      [[kdialog --getopenfilename "$HOME" 2>/dev/null]],
+    }
+  end
+  return {
+    ([[zenity --file-selection --title="%s" --file-filter="%s | %s" 2>/dev/null]])
+      :format(prompt, label, globs),
+    ([[kdialog --getopenfilename "$HOME" "%s|%s" 2>/dev/null]]):format(globs, label),
+  }
+end
+
+local function romPickCommands(promptName)
+  return linuxPickCommands(
+    shellSafe("Choose your " .. (promptName or "Pokemon") .. " ROM"),
+    "Game Boy / GBA ROM",
+    table.concat(RomImporter._pickerGlobs(romPickerExts()), " "))
+end
+
+local function importerPickCommands(promptName, exts)
+  local globs = {}
+  for i, ext in ipairs(exts) do globs[i] = "*." .. ext end
+  return linuxPickCommands(
+    shellSafe("Choose your " .. (promptName or "game") .. " dump"),
+    "Cartridge dump", table.concat(globs, " "))
+end
+
+local function skinPickCommands()
+  return linuxPickCommands(
+    shellSafe(Strings("Choose a skin .zip or .deltaskin")),
+    "Skin archive", "*.zip *.deltaskin")
+end
+
+local function savPickCommands()
+  return linuxPickCommands(shellSafe(Strings("Choose a .sav save file")),
+    "Save file", "*.sav *.srm *.lua")
+end
+
+local function requiredPickCommands()
+  return linuxPickCommands(shellSafe(Strings("Choose required mod file")))
+end
+
 local function chooseRom(promptName)
   promptName = promptName or "Pokemon"
   local prompt = shellSafe("Choose your " .. promptName .. " ROM")
   local platform = love.system.getOS()
-  local quoted, globs, semis = {}, {}, {}
+  local quoted, semis = {}, {}
   local exts = romPickerExts()
   for _, ext in ipairs(exts) do
     quoted[#quoted + 1] = ('"%s"'):format(ext)
     semis[#semis + 1] = "*." .. ext
   end
-  globs = RomImporter._pickerGlobs(exts)
   if platform == "OS X" then
     return commandOutput(
       ([[osascript -e 'POSIX path of (choose file with prompt "%s" of type {%s})' 2>/dev/null]])
@@ -1869,13 +1920,7 @@ local function chooseRom(promptName)
     return commandOutput(
       'powershell -NoProfile -STA -Command "' .. script .. '"')
   elseif platform == "Linux" then
-    local path = commandOutput(
-      ([[zenity --file-selection --title="%s" --file-filter="Game Boy / GBA ROM | %s" 2>/dev/null]])
-        :format(prompt, table.concat(globs, " ")))
-    if path then return path end
-    return commandOutput(
-      ([[kdialog --getopenfilename "$HOME" "%s|Game Boy / GBA ROM" 2>/dev/null]])
-        :format(table.concat(globs, " ")))
+    return firstOutput(romPickCommands(promptName))
   end
   return nil
 end
@@ -1885,10 +1930,9 @@ end
 local function chooseImporterFile(promptName, exts)
   local prompt = shellSafe("Choose your " .. (promptName or "game") .. " dump")
   local platform = love.system.getOS()
-  local quoted, globs, semis = {}, {}, {}
+  local quoted, semis = {}, {}
   for _, ext in ipairs(exts) do
     quoted[#quoted + 1] = ('"%s"'):format(ext)
-    globs[#globs + 1] = "*." .. ext
     semis[#semis + 1] = "*." .. ext
   end
   if platform == "OS X" then
@@ -1908,13 +1952,7 @@ local function chooseImporterFile(promptName, exts)
     return commandOutput(
       'powershell -NoProfile -STA -Command "' .. script .. '"')
   elseif platform == "Linux" then
-    local path = commandOutput(
-      ([[zenity --file-selection --title="%s" --file-filter="Cartridge dump | %s" 2>/dev/null]])
-        :format(prompt, table.concat(globs, " ")))
-    if path then return path end
-    return commandOutput(
-      ([[kdialog --getopenfilename "$HOME" "%s|Cartridge dump" 2>/dev/null]])
-        :format(table.concat(globs, " ")))
+    return firstOutput(importerPickCommands(promptName, exts))
   end
   return nil
 end
@@ -1954,11 +1992,7 @@ local function zipPickCommands()
 end
 
 local function chooseZip()
-  for _, command in ipairs(zipPickCommands() or {}) do
-    local path = commandOutput(command)
-    if path then return path end
-  end
-  return nil
+  return firstOutput(zipPickCommands() or {})
 end
 
 RomImporter._zipPickCommands = zipPickCommands
@@ -1985,12 +2019,7 @@ local function chooseSkinZip()
     return commandOutput(
       'powershell -NoProfile -STA -Command "' .. script .. '"')
   elseif platform == "Linux" then
-    local path = commandOutput(
-      ([[zenity --file-selection --title="%s" --file-filter="Skin archive | *.zip *.deltaskin" 2>/dev/null]])
-        :format(prompt))
-    if path then return path end
-    return commandOutput(
-      [[kdialog --getopenfilename "$HOME" "*.zip *.deltaskin|Skin archive" 2>/dev/null]])
+    return firstOutput(skinPickCommands())
   end
   return nil
 end
@@ -2022,12 +2051,7 @@ local function chooseSav()
     return commandOutput(
       'powershell -NoProfile -STA -Command "' .. script .. '"')
   elseif platform == "Linux" then
-    local path = commandOutput(
-      ([[zenity --file-selection --title="%s" --file-filter="Save file | *.sav *.srm *.lua" 2>/dev/null]])
-        :format(prompt))
-    if path then return path end
-    return commandOutput(
-      [[kdialog --getopenfilename "$HOME" "*.sav *.srm *.lua|Save file" 2>/dev/null]])
+    return firstOutput(savPickCommands())
   end
   return nil
 end
@@ -2069,10 +2093,7 @@ local function chooseRequiredFile(spec)
     return commandOutput(
       'powershell -NoProfile -STA -Command "' .. script .. '"')
   elseif platform == "Linux" then
-    local path = commandOutput(
-      ([[zenity --file-selection --title="%s" 2>/dev/null]]):format(prompt))
-    if path then return path end
-    return commandOutput([[kdialog --getopenfilename "$HOME" 2>/dev/null]])
+    return firstOutput(requiredPickCommands())
   end
   return nil
 end
@@ -3232,6 +3253,7 @@ end
 
 function RomImporter:filedropped(file)
   if self.workState == "working" then return end
+  if GameVersion.VERSIONS[self.tab] then self.chooseVersion = self.tab end
   -- A dropped .zip is a mod archive: hand it straight to the mods installer
   -- (which mounts + validates it).  A .deltaskin is only ever a skin, and
   -- everything else is treated as a ROM.  The dropped file itself is passed
@@ -3346,8 +3368,19 @@ function RomImporter:chooseBoxImport()
       mode = "box", onSelect = function(path) self:_importBoxFile(path) end })
     return
   end
-  local path = chooseImporterFile("Pokémon Box save", { "gci", "sav" })
-  if path and path ~= "" then self:_importBoxFile(path) end
+  local function picked(path, abandoned)
+    if path and path ~= "" then
+      self:_importBoxFile(path)
+    elseif abandoned then
+      require("src.ui.kit.Kit").FileBrowser.open({ title = "Select Pokémon Box save (.gci / .sav)",
+        mode = "box", onSelect = function(chosen) self:_importBoxFile(chosen) end })
+    end
+  end
+  if self:_startLinuxPick(importerPickCommands("Pokémon Box save", { "gci", "sav" }),
+      nil, picked) then
+    return
+  end
+  picked(chooseImporterFile("Pokémon Box save", { "gci", "sav" }))
 end
 
 -- Install a mod .zip from a picker path or a dropped file, then surface the
@@ -3489,12 +3522,37 @@ function RomImporter:chooseMod()
     end
   end
 
-  local path = chooseZip()
-  if path then
-    self:_installMod(path)
+  local function picked(path)
+    if path then self:_installMod(path) else self:_openModBrowser() end
+  end
+  if self:_startLinuxPick(zipPickCommands(), function(text)
+        local notice = { ok = true, text = text }
+        self.tab = "mods"
+        self.modNotice = notice
+        return function() if self.modNotice == notice then self.modNotice = nil end end
+      end, picked) then
     return
   end
-  self:_openModBrowser()
+  picked(chooseZip())
+end
+
+function RomImporter:_startLinuxPick(commands, show, picked)
+  if love.system.getOS() ~= "Linux" or not Platform.canSpawnProcess() then return false end
+  local id = HostPicker.start(commands)
+  if not id then return false end
+  local clear = show and show(Strings(
+    "Choose a file in the system dialog. If none opened, press Esc or B to browse here."))
+  self._hostPick = { id = id, picked = picked, clear = clear }
+  return true
+end
+
+function RomImporter:_abandonHostPick()
+  local job = self._hostPick
+  if not (job and job.picked) then return end
+  HostPicker.abandon(job.id)
+  self._hostPick = nil
+  if job.clear then job.clear() end
+  job.picked(nil, true)
 end
 
 function RomImporter:_openModBrowser()
@@ -3525,6 +3583,13 @@ function RomImporter:_pumpHostPick()
   local state, output, err = HostPicker.poll(job.id)
   if state == "pending" then return end
   self._hostPick = nil
+  if job.picked then
+    if job.clear then job.clear() end
+    self:_resyncPointerAfterDialog()
+    output = trim(output)
+    job.picked(output ~= "" and output or nil)
+    return
+  end
   if job.kind == "cart" then
     if self._cartNotice == job.notice then self._cartNotice = nil end
   elseif self.modNotice == job.notice then
@@ -3885,15 +3950,33 @@ function RomImporter:chooseRequiredImport(modId, importId)
     return
   end
 
-  local path = chooseRequiredFile(spec)
-  if not path then return end
-  local extErr = require("src.mods.RequiredImports").extensionError(spec, path)
-  if extErr then
-    requiredImportNotice(self, modId, importId, extErr)
-    self.modNotice = nil
+  local function picked(path, abandoned)
+    if not path then
+      if abandoned then
+        require("src.ui.kit.Kit").FileBrowser.open({
+          title = Strings("Choose required mod file"), mode = "all",
+          onSelect = function(chosen) picked(chosen) end })
+      end
+      return
+    end
+    local extErr = require("src.mods.RequiredImports").extensionError(spec, path)
+    if extErr then
+      requiredImportNotice(self, modId, importId, extErr)
+      self.modNotice = nil
+      return
+    end
+    self:_importRequiredSource(modId, importId, path)
+  end
+  if self:_startLinuxPick(requiredPickCommands(), function(text)
+        requiredImportNotice(self, modId, importId, text)
+        local notice = self.requiredImportNotice
+        return function()
+          if self.requiredImportNotice == notice then self.requiredImportNotice = nil end
+        end
+      end, picked) then
     return
   end
-  self:_importRequiredSource(modId, importId, path)
+  picked(chooseRequiredFile(spec))
 end
 
 -- Which game a dropped .sav imports into: a .sav has no version signature of
@@ -4022,23 +4105,33 @@ function RomImporter:chooseSaveImport(version)
     end
   end
 
-  local path = chooseSav()
-  if path then
-    self:_importSave(version, path)
+  local function picked(path)
+    if path then
+      self:_importSave(version, path)
+      return
+    end
+    local okKit, Kit = pcall(require, "src.ui.kit.Kit")
+    if okKit and Kit.FileBrowser then
+      self._padCursorActive = false
+      Kit.FileBrowser.open({
+        title = "Select Save (.sav / .srm / .lua)",
+        mode = "save",
+        onSelect = function(pickedPath)
+          self:_importSave(version, pickedPath)
+        end,
+      })
+    end
+  end
+  if self:_startLinuxPick(savPickCommands(), function(text)
+        local notice = { ok = true, text = text }
+        self.saveNotice[version] = notice
+        return function()
+          if self.saveNotice[version] == notice then self.saveNotice[version] = nil end
+        end
+      end, picked) then
     return
   end
-  local okKit, Kit = pcall(require, "src.ui.kit.Kit")
-  if okKit and Kit.FileBrowser then
-    self._padCursorActive = false
-    Kit.FileBrowser.open({
-      title = "Select Save (.sav / .srm / .lua)",
-      mode = "save",
-      onSelect = function(pickedPath)
-        self:_importSave(version, pickedPath)
-      end,
-    })
-    return
-  end
+  picked(chooseSav())
 end
 
 -- "Export save" button: write the active slot back out to a raw .sav in the save
@@ -4226,7 +4319,18 @@ function RomImporter:choose(version)
     end
   end
 
-  local path = chooseRom(GameVersion.info(self.chooseVersion).displayName)
+  local displayName = GameVersion.info(self.chooseVersion).displayName
+  if self:_startLinuxPick(romPickCommands(displayName), function(text)
+        local notice = { version = self.chooseVersion, status = text }
+        self.notice = notice
+        return function() if self.notice == notice then self.notice = nil end end
+      end, function(path) self:_romPicked(path) end) then
+    return
+  end
+  self:_romPicked(chooseRom(displayName))
+end
+
+function RomImporter:_romPicked(path)
   if path then
     self:startPath(path)
     return
@@ -4924,7 +5028,10 @@ end
 
 function RomImporter:gamepadpressed(_, button)
   if Transition.active() then return end
-  if self._hostPick then return end
+  if self._hostPick then
+    if button == "b" then self:_abandonHostPick() end
+    return
+  end
   local action =(GamepadMap.mapLauncherButton and GamepadMap.mapLauncherButton(button)) or button
   local okKit, Kit = pcall(require, "src.ui.kit.Kit")
   if okKit then
@@ -5527,27 +5634,39 @@ function RomImporter:_beginImporterImport(importerId)
     self.pickerPendingKind = nil
     self.pickerPendingImporterId = nil
   end
-  local path = chooseImporterFile(desc.name, desc.source.formats or { "sfc" })
-  if path then
-    self:_runImporter(importerId, path)
+  local formats = desc.source.formats or { "sfc" }
+  local function picked(path)
+    if path then
+      self:_runImporter(importerId, path)
+      return
+    end
+    local okKit, Kit = pcall(require, "src.ui.kit.Kit")
+    if okKit and Kit.FileBrowser then
+      self._padCursorActive = false
+      Kit.FileBrowser.open({
+        title = "Select " .. desc.name,
+        mode = "all",
+        onSelect = function(pickedPath)
+          self:_runImporter(importerId, pickedPath)
+        end,
+      })
+      return
+    end
+    self._importerNotice = {
+      text = "Drop your " .. desc.name .. " dump onto this window.",
+    }
+    self._importerDropFor = importerId
+  end
+  if self:_startLinuxPick(importerPickCommands(desc.name, formats), function(text)
+        local notice = { text = text }
+        self._importerNotice = notice
+        return function()
+          if self._importerNotice == notice then self._importerNotice = nil end
+        end
+      end, picked) then
     return
   end
-  local okKit, Kit = pcall(require, "src.ui.kit.Kit")
-  if okKit and Kit.FileBrowser then
-    self._padCursorActive = false
-    Kit.FileBrowser.open({
-      title = "Select " .. desc.name,
-      mode = "all",
-      onSelect = function(pickedPath)
-        self:_runImporter(importerId, pickedPath)
-      end,
-    })
-    return
-  end
-  self._importerNotice = {
-    text = "Drop your " .. desc.name .. " dump onto this window.",
-  }
-  self._importerDropFor = importerId
+  picked(chooseImporterFile(desc.name, formats))
 end
 
 function RomImporter:_runImporter(importerId, path)
@@ -6263,8 +6382,22 @@ function RomImporter:chooseSkin()
     end
     return
   end
-  local path = chooseSkinZip()
-  if path then self:_installSkinZip(path) end
+  local function picked(path, abandoned)
+    if path then
+      self:_installSkinZip(path)
+    elseif abandoned then
+      require("src.ui.kit.Kit").FileBrowser.open({ title = "Select Skin (.zip)",
+        mode = "mod", onSelect = function(chosen) self:_installSkinZip(chosen) end })
+    end
+  end
+  if self:_startLinuxPick(skinPickCommands(), function(text)
+        local notice = { ok = true, text = text }
+        self._skinNotice = notice
+        return function() if self._skinNotice == notice then self._skinNotice = nil end end
+      end, picked) then
+    return
+  end
+  picked(chooseSkinZip())
 end
 
 function RomImporter:_toggleFindSearchFocus()
@@ -6594,7 +6727,7 @@ function RomImporter:importCartFile(version)
     return self:rescanCartsAction(version)
   end
   if self.nativePicker and love.system.getPickedFile then
-    if pickerHasKind("cart") and pickFile("cart") then
+    if (love.system.pickFileKinds == nil or pickerHasKind("cart")) and pickFile("cart") then
       self.pickerPendingKind = "cart"
       self.pickerPendingVersion = version
       return true
@@ -6647,6 +6780,16 @@ function RomImporter:importCartFile(version)
       return true
     end
   end
+  if self:_startLinuxPick(FilePicker.commands(Strings("Choose a .g1rcart cart"), CART_PICK),
+      function(text)
+        self._cartNotice = text
+        return function() if self._cartNotice == text then self._cartNotice = nil end end
+      end, function(path, abandoned)
+        if path then self:_installCartFile(path, version)
+        elseif abandoned then self:_openCartBrowser(version) end
+      end) then
+    return true
+  end
   if FilePicker.available() then
     local path = FilePicker.open(Strings("Choose a .g1rcart cart"), CART_PICK)
     self:_resyncPointerAfterDialog()
@@ -6670,7 +6813,7 @@ function RomImporter:cartsDir()
   if fs.createDirectory then pcall(fs.createDirectory, CartStore.DIR) end
   local base = fs.getSaveDirectory and fs.getSaveDirectory()
   if not base or base == "" then return nil end
-  return base .. "/" .. CartStore.DIR
+  return (base:gsub("\\/", "\\")) .. "/" .. CartStore.DIR
 end
 
 function RomImporter:fileUrl(path)
@@ -6679,7 +6822,10 @@ end
 
 function RomImporter:keypressed(key)
   if Transition.active() then return end
-  if self._hostPick then return end
+  if self._hostPick then
+    if key == "escape" then self:_abandonHostPick() end
+    return
+  end
   local okKit, Kit = pcall(require, "src.ui.kit.Kit")
   if okKit then
     if Kit.FileBrowser and Kit.FileBrowser.active then

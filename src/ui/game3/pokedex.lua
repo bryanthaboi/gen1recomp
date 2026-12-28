@@ -11,6 +11,8 @@
 local Dex = require("src.core.game3.dex")
 local Pokemon = require("src.core.game3.pokemon")
 local Stack = require("src.ui.game3.stack")
+local Pal = require("src.core.game3.pal_fade")
+local ScreenFade = require("src.ui.game3.screen_fade")
 local FrlgFont = require("src.ui.game3.frlg_font")
 local PokedexData = require("src.core.game3.pokedex_data")
 local PokedexChrome = require("src.ui.game3.pokedex_chrome")
@@ -173,6 +175,7 @@ function Pokedex.show(dex, opts)
   Pokedex._dex = dex or (opts.session and opts.session.dex) or Dex.new()
   Pokedex._session = opts.session
   Pokedex._onClose = opts.onClose
+  Pokedex._menuFade, Pokedex._screenFade = opts.menuFade, nil
   Pokedex._regSpecies = nil
 
   PokedexData.init()
@@ -258,8 +261,12 @@ function Pokedex.showRegistration(speciesId, opts)
     Pokedex.subScreenPrev = "mode_select"
   end
 
+  -- pokefirered/src/pokedex_screen.c:3363
+  Pokedex._regPal = Pal.new()
+  Pokedex._regPal:beginFade(Pal.ALL, 0, 16, 0, Pal.WHITE)
+  Pokedex._regState = "in"
+
   Stack.push("pokedex", Pokedex, { hideBelow = true, fullscreen = true })
-  play_cry(Pokedex._regSpecies)
 end
 
 -- pokedex_screen.c
@@ -282,10 +289,24 @@ function Pokedex.resetScreenState()
   Pokedex.selectedSpecies = 1
   Pokedex.dataPage = 1
   Pokedex._regSpecies = nil
+  Pokedex._regPal = nil
+  Pokedex._regState = nil
 end
 
 function Pokedex.update(_dt)
   PokedexChrome._animTimer = (PokedexChrome._animTimer or 0) + 0.05
+  ScreenFade.update(Pokedex)
+  local pal = Pokedex._regPal
+  if not pal then return end
+  pal:updateFade()
+  if pal:fadeActive() then return end
+  if Pokedex._regState == "in" then
+    -- pokefirered/src/pokedex_screen.c:3421
+    Pokedex._regState = "input"
+    play_cry(Pokedex._regSpecies)
+  elseif Pokedex._regState == "out" then
+    Pokedex.close()
+  end
 end
 
 function Pokedex.close()
@@ -370,6 +391,12 @@ local function mode_change_selection(movingDown)
   return changed
 end
 
+local function leave()
+  -- pokefirered/src/pokedex_screen.c:954
+  if Pokedex._menuFade then return ScreenFade.leave(Pokedex, Pokedex.close) end
+  Pokedex.close()
+end
+
 local function handle_mode_select_input(input)
   if input:wasPressed("up") then
     -- pokefirered/src/pokedex_screen.c:1175-1176
@@ -395,10 +422,10 @@ local function handle_mode_select_input(input)
       Pokedex.screen = "ordered_list"
       se("SE_SELECT")
     elseif m.type == "cancel" then
-      Pokedex.close()
+      leave()
     end
   elseif input:wasPressed("b") or input:wasPressed("start") then
-    Pokedex.close()
+    leave()
   end
 end
 
@@ -618,13 +645,16 @@ end
 
 -- pokefirered/src/pokedex_screen.c:3427
 local function handle_registration_input(input)
+  if Pokedex._regState ~= "input" then return end
   if input:wasPressed("a") or input:wasPressed("b") then
-    Pokedex.close()
+    -- pokefirered/src/pokedex_screen.c:954
+    Pokedex._regPal:beginFade(Pal.ALL, 0, 0, 16, Pal.BLACK)
+    Pokedex._regState = "out"
   end
 end
 
 function Pokedex.handleInput(input)
-  if not input then return end
+  if not input or ScreenFade.active(Pokedex) then return end
 
   if Pokedex.screen == "mode_select" then
     handle_mode_select_input(input)
@@ -1145,6 +1175,8 @@ function Pokedex.draw()
   elseif Pokedex.screen == "data" or Pokedex.screen == "registration" then
     draw_data_screen()
   end
+  if Pokedex._regPal then require("src.ui.game3.rse.scene_kit").drawFade(Pokedex._regPal, 0) end
+  ScreenFade.draw(Pokedex)
 end
 
 return Pokedex

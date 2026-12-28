@@ -203,6 +203,7 @@ local fakeInput = { wasPressed = function(_, b) return pressed[b] == true end }
 local calls = 0
 Pokedex.showRegistration(19, { onDone = function() calls = calls + 1 end })
 eq(Pokedex.screen, "registration", "registration screen open")
+for _ = 1, 25 do Pokedex.update(1 / 60) end
 pressed.start = true
 Pokedex.handleInput(fakeInput)
 eq(calls, 0, "START does not close the registration card")
@@ -214,14 +215,17 @@ eq(calls, 0, "SELECT does not close the registration card")
 pressed.select = false
 pressed.b = true
 Pokedex.handleInput(fakeInput)
+for _ = 1, 25 do Pokedex.update(1 / 60) end
 eq(calls, 1, "B closes the registration card")
 eq(Pokedex.open, false, "registration card closed on B")
 pressed.b = false
 
 calls = 0
 Pokedex.showRegistration(19, { onDone = function() calls = calls + 1 end })
+for _ = 1, 25 do Pokedex.update(1 / 60) end
 pressed.a = true
 Pokedex.handleInput(fakeInput)
+for _ = 1, 25 do Pokedex.update(1 / 60) end
 eq(calls, 1, "A closes the registration card")
 pressed.a = false
 
