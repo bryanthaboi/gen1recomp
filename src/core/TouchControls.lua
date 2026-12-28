@@ -62,14 +62,20 @@ local BUTTONS_GBA = { "a", "b", "start", "select", "l", "r" }
 local BUTTONS = BUTTONS_GB
 local CONTROLS = { "dpad", "a", "b", "start", "select", "hotbar", "l", "r" }
 
+-- `gens` limits a cell to the generations whose engine handles it (nil =
+-- every generation).  COLOR is a GB/GBC palette cycle: Game3:_hotkey has no
+-- "2" branch, so on Gen 3 the cell was a dead button.
 local HOTBAR = {
   { spec = "key:f1", label = "SAVE" },
   { spec = "key:f2", label = "LOAD" },
   { spec = "key:1", label = "SPEED" },
-  { spec = "key:2", label = "COLOR" },
+  { spec = "key:2", label = "COLOR", gens = { [1] = true, [2] = true } },
   { spec = "key:3", label = "TILT" },
   { spec = "key:4", label = "ZOOM" },
 }
+
+-- seconds a notify() message stays above the key bar
+local NOTICE_HOLD = 1.6
 
 -- Per-orientation layout buckets (#633).  Orientation comes from the safe
 -- rect, not the device: sw > sh is landscape, so a resized desktop window
@@ -332,6 +338,11 @@ function TouchControls:applyOptions(opts)
     if ok and GV and GV.generation then self.generation = GV.generation() end
   end
   self.shoulders = (self.generation == 3) or (opts and opts.shoulders == true)
+  -- the key bar's cells depend on the generation (see HOTBAR.gens)
+  if self.hotbarGeneration ~= self.generation then
+    self.hotbarControls = nil
+    self.hotbarGeneration = self.generation
+  end
   -- haptics is a plain top-level option, not part of the layout config the
   -- launcher editor round-trips through config() (#806)
   self.haptics = TouchControls.normalizeHaptics(opts and opts.haptics)
@@ -563,13 +574,28 @@ end
 function TouchControls:hotbarItems()
   if self.hotbarControls then return self.hotbarControls end
   local out = {}
-  for i, entry in ipairs(HOTBAR) do
-    local ctl = TouchSkin.newControl(entry.spec, 0, 0, 0, 0, "rect")
-    ctl.label = entry.label
-    out[i] = ctl
+  local gen = self.generation
+  for _, entry in ipairs(HOTBAR) do
+    if not entry.gens or (gen and entry.gens[gen]) then
+      local ctl = TouchSkin.newControl(entry.spec, 0, 0, 0, 0, "rect")
+      ctl.label = entry.label
+      out[#out + 1] = ctl
+    end
   end
   self.hotbarControls = out
   return out
+end
+
+-- Short message drawn above the key bar, so a hotkey that did nothing
+-- (SAVE refused mid-dialogue, ZOOM outside the field) says so instead of
+-- looking broken.  Engines call it from their hotkey handlers.
+local function nowSeconds()
+  return love.timer and love.timer.getTime and love.timer.getTime() or 0
+end
+
+function TouchControls:notify(text)
+  if not text or text == "" then self.notice = nil; return end
+  self.notice = { text = tostring(text), at = nowSeconds() }
 end
 
 function TouchControls:hotbarShown()
@@ -776,9 +802,29 @@ end
 -- decided here, at press, and rides self.touches[id] for the touch's
 -- whole lifecycle; an uncaptured touch is never tracked, so wandering
 -- across a control later neither presses it nor hides the touch from mods.
+-- A rotation (the ORIENTATION option, or the device turning) resizes the
+-- surface mid-touch.  Android drops the fingers that were down without a
+-- touchreleased, so whatever they held -- typically the d-pad direction
+-- that just cycled ORIENTATION -- stays pressed, the options row keeps
+-- auto-repeating and the pad looks dead.  Release everything when the
+-- surface size changes while touches are tracked.
+function TouchControls:checkSurface()
+  local w, h = surfaceRect()
+  if self._surfW and (w ~= self._surfW or h ~= self._surfH)
+     and self.touches and next(self.touches) ~= nil then
+    self:reset()
+  end
+  self._surfW, self._surfH = w, h
+end
+
 function TouchControls:touchpressed(id, x, y)
   -- preview mode is layout-edit only: never press GB buttons
   if self.preview then return end
+  self:checkSurface()
+  -- Android reuses pointer ids.  A press on an id we still track means its
+  -- release was lost (cancelled by the OS); finish that touch first, or the
+  -- overwrite below strands its buttons held forever.
+  if self.touches and self.touches[id] then self:touchreleased(id, x, y) end
   if not (self.active and self.enabled ~= false
           and (TouchSkin.active or self.img)) then return end
   -- a controller hid the overlay; the first touch only brings it back
@@ -972,6 +1018,7 @@ end
 -- captured or scaled with any game viewport. Also used by the launcher layout
 -- editor under preview mode.
 function TouchControls:draw()
+  self:checkSurface()
   if not self:visible() then return end
   if TouchSkin.active then
     local mul = (self.preview and self.enabled == false) and 0.45 or 1
@@ -1051,7 +1098,26 @@ function TouchControls:draw()
     end
   end
 
+  self:drawNotice(alphaMul)
+
   love.graphics.pop()
+end
+
+-- the notify() pill: centred near the top of the safe area
+function TouchControls:drawNotice(alphaMul)
+  local n = self.notice
+  if not n or not self.labelFont then return end
+  if nowSeconds() - n.at > NOTICE_HOLD then self.notice = nil; return end
+  local ox, oy, sw = SafeArea.windowRect()
+  local font = self.labelFont
+  local tw, th = font:getWidth(n.text), font:getHeight()
+  local pad = th * 0.6
+  local w, h = tw + pad * 2, th + pad
+  local x, y = ox + (sw - w) * 0.5, oy + th
+  love.graphics.setColor(0.1, 0.1, 0.1, 0.8 * (alphaMul or 1))
+  love.graphics.rectangle("fill", x, y, w, h, h * 0.3)
+  love.graphics.setColor(1, 1, 1, alphaMul or 1)
+  love.graphics.print(n.text, x + pad, y + pad * 0.5)
 end
 
 TouchControls.CONTROLS = CONTROLS
