@@ -2,6 +2,7 @@
 -- and placement. Only the show counter updates the Appeal record.
 local Outfit=require("src.core.game5.activities.Outfit")
 local Records=require("src.core.game5.activities.MusicalRecords")
+local Lifecycle=require("src.core.game5.Lifecycle")
 local Musical={}
 Musical.shows={"Stardom","Forest Stroll","A Sweet Soirée","Exciting Nimbasa"}
 
@@ -87,6 +88,14 @@ function Musical.review(g,result,stage)
   say(17)
 end
 
+-- Member 156 +0x7ff hides the empty places among the visitors and lets
+-- the stylist comment again.
+local seats={670,671,672,673,674,752,753,754,755,756}
+function Musical.seat(g,state)
+  for i,flag in ipairs(seats) do Lifecycle.setFlag(g,flag,Records.fan(state,i-1).type==4) end
+  Lifecycle.setFlag(g,0x146,false)
+end
+
 function Musical.play(g,state,practice)
   if require("src.core.game5.Inventory").count(g.player,578)==0 then
     return g:say("You need the Prop Case.")
@@ -111,6 +120,7 @@ function Musical.play(g,state,practice)
       if stage then g:say(stage) end
       return
     end
+    Musical.seat(g,state)
     Musical.review(g,result,stage)
     local Photo=require("src.core.game5.activities.MusicalPhoto")
     local taken=Records.photo(stage,result,require("src.core.game5.Clock").date(g.player))

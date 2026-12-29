@@ -73,6 +73,10 @@ for i=1,10 do state.fans[i]={type=4,gift=false,prop=0} end
 state.fans[1]={type=0,gift=true,prop=44}
 state.fans[2]={type=0,gift=false,prop=0}
 state.wins,state.stagings,state.score,state.worn=5,5,40,{0,2,1,0}
+for id=670,674 do p.flags[id]=true end
+for id=752,756 do p.flags[id]=true end
+require("src.core.game5.activities.Musical").seat(game,state)
+T.check(not p.flags[670] and p.flags[672] and p.flags[756],"a show opens and closes the visitors' places")
 game:scene("field")
 local function present()
   local list={}

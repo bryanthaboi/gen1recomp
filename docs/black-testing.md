@@ -243,8 +243,10 @@ shortcut directly from source and packaged builds.
   display checks covered single and dual screens. A prepared profile also dressed
   Pignite with seven Props, finished a show, read the owner's comments,
   hung the photo, saved, reloaded and collected four Props from the
-  visitors. These checks do not
-  establish audible playback or an exact match to cartridge randomness.
+  visitors. All four shows also ran
+  unmuted on a Mac, where the choreography stayed within 40 ms of the
+  score. Nobody has judged that sound by ear, and these checks do not
+  establish an exact match to cartridge randomness.
 * **Focused module and persistence checks.** Unit suites verify cache
   validation, damaged and future save refusal, schema-1 migration, short
   write recovery, safe refusal of raw 512 KiB `.sav` drops/F3 export
