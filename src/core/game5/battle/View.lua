@@ -6,6 +6,7 @@ local Controls = require("src.core.game5.battle.Controls")
 local Gauge = require("src.core.game5.battle.Gauge")
 local Motion = require("src.core.game5.battle.Motion")
 local Timing = require("src.core.game5.battle.Timing")
+local Message = require("src.core.game5.battle.Message")
 local Effects = require("src.core.game5.battle.Effects")
 local View = {}
 View.__index = View
@@ -193,11 +194,10 @@ local function creature(view,b,mon,back,compact,camera,slotIndex,slotCount)
   if e and targeted then
     if e.kind=="hit" then
       local old=(e.olds and e.olds[mon]) or e.old or mon.hp
-      local damage=math.max(0,floor((t-Timing.impact(e,b.p.noScene))*30+1e-6))
-      return math.max(mon.hp,old-damage),p
+      return Gauge.drained(mon,old,floor((t-Timing.impact(e,b.p.noScene))*60+1e-6)),p
     elseif e.kind=="heal" or e.kind=="drain" then
       local old=(e.olds and e.olds[mon]) or e.old or mon.hp
-      return math.ceil(old+(mon.hp-old)*clamp((t-0.18)/0.38)),p
+      return Gauge.drained(mon,old,floor(t*60+1e-6)),p
     end
   end
   return mon.hp,p
@@ -209,11 +209,11 @@ local function gauge(view,b,mon,back,hp,compact,time)
   if not hp then return end
   local e,t,age=b.effect,b.elapsed
   if e and e.move and t>=0 and t<Timing.impact(e,b.p.noScene) then return end
-  if e and e.kind=="faint" and e.target==mon and t>=34/60 then return end
+  if e and e.kind=="faint" and e.target==mon and t>=0 then return end
   if back and (b.caught or e and e.kind=="throw" and t>=0) then return end
   if e and e.kind=="enter" and e.target==mon then
     if e.wild then return end
-    age=t-(e.firstThrow and 272/60 or 150/60)
+    age=t-(e.firstThrow and 272/60 or 144/60)
     if e.firstThrow and b.trainer and age<0 then
       if t>=0 and t<166/60 then view.controls:trainerBalls(b,true,t) end
       return
@@ -235,16 +235,13 @@ end
 
 local function messageAge(b,e)
   local t=b.elapsed
-  if not e then return t end
+  if b.message=="" or e and e.again then return -1 end
+  if not e then return Message.look(b) end
   if e.kind=="challenge" then return t-Motion.challenge end
   if e.firstThrow then return t<Motion.release(e) and t-Motion.go or -1 end
   if e.wild then return t-80/60 end
   if e.kind=="tutorialFight" then return -1 end
-  if e.lead then
-    if t<0 or b.p.noScene or e.kind=="throw" then return t+e.lead end
-    return -1
-  end
-  return t
+  return Message.look(b)
 end
 
 -- Compact HP strip for additional active combatants in doubles, triples and
@@ -347,14 +344,12 @@ local function drawScreen(self,b,time,screen)
     return
   end
   if message then
-    local age=messageAge(b,e)
+    local age,shown=messageAge(b,e)
     if b.mode=="done" or e and e.kind=="stats" then self.controls:message(b.message,true)
-    elseif age>=0 then
-      local alpha=1
+    elseif age>=0 or shown and shown>0 then
+      local alpha=shown or 1
       if e and e.kind=="challenge" then
         alpha=clamp(((Motion.duration(e)-b.elapsed)*60-6)/6)
-      elseif e and e.kind=="enter" and e.lead then
-        alpha=clamp(-b.elapsed*60/6)
       end
       self.controls:message(b.message,true,age,alpha)
     end

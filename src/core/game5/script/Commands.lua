@@ -141,11 +141,12 @@ local function message(s,id,system)
   end
   text=fill(s,text)
   if system and not s.focus then s.g.speaker="system" end
+  s.voice=s.g.speaker
   if prompt then
     local before,last=text:match("^(.*)\f(.-)%s*$")
-    if before and last~="" then s.g:say(before) else last=text:gsub("%s+$","") end
-    s.prompt=last
-  else s.g:say(text) end
+    if before and last~="" then s.g:say(before,nil,true) else last=text:gsub("%s+$","") end
+    s.prompt,s.asker=last,{speaker=s.g.speaker,top=s.g.textTop}
+  else s.g:say(text,nil,true) end
   s.g.speaker=nil
 end
 
@@ -166,6 +167,21 @@ C[0x4a]=function(s)
   message(s,id,true)
   s.g.textTop=nil
 end
+-- Overlay 21 0x021b09ec: 1, 3 and 5 stand at the top, 3 and 4 point
+-- from the left, 5 and 6 from the right. 0 (0x021b0a40) looks at the row
+-- of the speaker.
+local function speak(s,id,position)
+  local g,actor=s.g,nil
+  if id==255 then actor=g.player
+  else
+    for _,a in ipairs(g.field and g.field.actors and g.field:actors(g.player) or {}) do
+      if a.id==id then actor=a break end
+    end
+  end
+  if position==0 and actor then position=actor.y<g.player.y and 1 or 2 end
+  g.textTop=position%2==1
+  if actor then g.speaker=("#%d%s"):format(id,position>=5 and "R" or position>=3 and "L" or "") end
+end
 local function actorMessage(s,variant)
   local bank,id=s:word(),s:value()
   assert(bank==0x400,"unsupported message bank selector")
@@ -175,10 +191,9 @@ local function actorMessage(s,variant)
     -- to the dialogue routine. Black uses the second line of the pair.
     if variant=="edition" or s.g.player.gender=="girl" then id=other end
   end
-  s:word() -- speaker actor
-  local position=s:word()
+  local actor,position=s:value(),s:word()
   s:word() -- window style
-  s.g.textTop=position==5 or position==6
+  speak(s,actor,position)
   message(s,id,false)
   s.g.textTop=nil
 end
@@ -188,14 +203,24 @@ C[0x49] = function(s) actorMessage(s,"edition") end
 C[0x3d] = function(s)
   local bank,id=s:word(),s:value()
   assert(bank==0x400,"unsupported message bank selector")
+  local position=s:word()
   s:word()
-  s:word()
+  if s.object then speak(s,s.object.id,position) end
   message(s,id,false)
+  s.g.textTop=nil
 end
 C[0x43] = C[0x34] -- signs
 -- A timed wait may keep the last page visible. An explicit close
 -- removes it, including before the release effect in member 556.
-local function close(s) s.g.speaker,s.g.textTop,s.g.page=nil,nil,nil end
+local function close(s)
+  local g=s.g
+  local open=g.balloon
+  if open and open~="system" then
+    g.speaker,g.textTop,g.scrollFrom=open,g.balloonTop,nil
+    Scenes.timed(g,"closeText",8/60)
+  end
+  g.speaker,g.textTop,g.page,g.balloon=nil,nil,nil,nil
+end
 C[0x32],C[0x36],C[0x39],C[0x3e],C[0x3f],C[0x44],C[0x4b]=close,close,close,close,close,close,close
 C[0x3a] = function(s)
   local id=s:value()
@@ -205,11 +230,20 @@ C[0x3a] = function(s)
   message(s,id,false)
 end
 C[0x3b] = function(s) s:word() close(s) end
+-- A choice stands beside its question, in the speaker's balloon.
+local function asking(s,fn)
+  local g,by=s.g,s.asker or {}
+  local top=g.textTop
+  g.speaker,g.textTop=by.speaker,by.top or top
+  local result=fn()
+  g.speaker,g.textTop=nil,top
+  s.prompt,s.asker=nil,nil
+  return result
+end
 C[0x47] = function(s)
   local dest=s:word()
   local prompt=assert(s.prompt,"choice without prompt")
-  s:write(dest,s.g:ask(prompt) and 0 or 1)
-  s.prompt=nil
+  s:write(dest,asking(s,function() return s.g:ask(prompt) end) and 0 or 1)
 end
 C[0x4c] = function(s) s.slots[s:byte()]=s.g.player.name end
 C[0x4d] = function(s) s.slots[s:byte()]=s.g.text:get(54,s:value()) end
@@ -353,33 +387,33 @@ C[0xac] = function(s)
   error("cry wait timed out")
 end
 C[0xb2] = function(s)
-  s:word()
+  s:byte() -- right edge, always 31
+  local y=s:byte()
   local cursor,cancel,dest=s:value(),s:byte(),s:word()
-  s.menu={cursor=cursor,cancel=cancel~=0,dest=dest}
+  s.menu={y=y,cursor=cursor,cancel=cancel~=0,dest=dest,about={}}
 end
 C[0xaf] = function(s)
-  local id,_,value=s:word(),s:word(),s:value()
+  local id,about,value=s:word(),s:word(),s:value()
   assert(s.menu and #s.menu<32,"unexpected menu option")
-  s.menu[#s.menu+1]={label=fill(s,s.g.text:get(s.bank,id,true)),value=value}
+  local m=s.menu
+  m[#m+1]={label=fill(s,s.g.text:get(s.bank,id,true)),value=value}
+  if about~=0xffff then m.about[#m]=fill(s,s.g.text:get(s.bank,about,true)) end
 end
 C[0xb0] = function(s)
   local m=s.menu
   assert(m and #m>0,"menu without options")
-  local prompt=s.prompt
-  s.prompt,s.menu=nil,nil
-  if prompt and not s.balance and #m==2 and m[1].label=="Yes" and m[2].label=="No" then
-    local answer=s.g:ask(prompt,m.cursor==1)
-    s.limit.left=4096
-    return s:write(m.dest,m[answer and 1 or 2].value)
-  end
-  if prompt then s.g:say(prompt) end
+  s.menu=nil
+  local g,prompt=s.g,s.prompt
   local rows={}
   for i,row in ipairs(m) do rows[i]=row.label end
-  local title=s.balance and "$"..s.balance or ""
-  local index
-  repeat
-    index=require("src.core.game5.menu.Services").choose(s.g,title,rows,math.min(m.cursor+1,#rows))
-  until index or m.cancel
+  local by=s.voice
+  local box={y=m.y,cancel=m.cancel,about=next(m.about) and m.about,speech=by and by~="system",prompt=prompt~=nil}
+  local index=asking(s,function()
+    if prompt then g:say(prompt,true) end
+    local index=require("src.core.game5.menu.Services").choose(g,prompt or "",rows,math.min(m.cursor+1,#rows),box)
+    g.balloon,g.balloonTop=g.speaker,g.textTop
+    return index
+  end)
   s.limit.left=4096
   -- Overlay 10 +0x57f4 returns 0xfffe for B.
   s:write(m.dest,index and m[index].value or 0xfffe)

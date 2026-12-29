@@ -135,7 +135,7 @@ function Game4:load()
   self.starterView = Starter.new(self.cart)
   self.audio = require("src.core.game4.Audio").new(self.cart,self.options)
   self.audio.saying=function() return self.player and self.player.chatot end
-  Input:init(true)
+  Input:init(true,true)
   Input:applyBindings(self.options.bindings)
   self.title = require("src.core.game4.Title").new(self, self:openSlot())
   self.title:startOpening(self)
@@ -967,8 +967,11 @@ function Game4:step(dt)
   if self.menu and self.menu.recomp and self.menu.recomp:captureInput() then return end
   if self.blockedDir and not Input:isDown(self.blockedDir) then self.blockedDir = nil end
   -- Y and X of the DS: a registered item in the field, and the Pokédex.
+  if Input:wasPressed("y") then self.extraKey=(Input:isDown("r") or Input:wasPressed("r")) and "u" or "y"
+  elseif Input:wasPressed("x") then self.extraKey="c" end
   local extra,panel=self.extraKey,self.menu and (self.fieldPanel and self.menu or self.menu.panel)
-  self.extraKey,panel=nil,panel and (panel.bag or panel).allKeys
+  panel=panel and (panel.bag or panel).allKeys
+  if not self.pc then self.extraKey=nil end
   if not self:roaming() then self.itemKey=nil
   elseif extra=="y" or extra=="u" then self.itemKey=extra=="y" and 1 or 2 end
   if self.slide and not self.motion and self:roaming() then return self:slideOn() end
@@ -984,6 +987,8 @@ function Game4:step(dt)
     if not key and Input:wasPressed(dir) then key = dir end
   end
   if panel and not key and (extra=="y" or extra=="c") then key=extra end
+  -- src/field/field_control.c:151, src/start_menu.c:576
+  if extra=="c" and not key and (self:roaming() or Menu.isRoot(self.menu)) then key="escape" end
   if key then self.buffer,self.route,self.lowerTap = nil,nil,nil; return self:action(key) end
   -- After the keys, or one meant for the question would answer its list.
   if self.asks and self.dialog and not self.pages[1] and not self:isPrinting() then
@@ -1251,7 +1256,7 @@ function Game4:keypressed(key,isrepeat,scancode)
   if isrepeat then return end
   if not Input.captureArmed and not (Input.keyBindings and Input.keyBindings[key]) then
     if key=="f6" then return self:toggleScreens() end
-    if key=="y" or key=="u" or key=="c" then self.extraKey=key; return end
+    if key=="u" then self.extraKey=key; return end
     local hot=Input.hotkeyKey(key,scancode)
     if hot=="1" or hot=="0" then return self:_cycleSpeed(hot=="1" and 1 or -1) end
     if hot=="4" then return self:zoomStep() end
@@ -1266,20 +1271,11 @@ function Game4:wheelmoved(_,y)
   if y~=0 then self:zoomStep(y>0 and 1 or -1) end
 end
 
--- The upper two buttons of a controller. With R held, Y is the second item.
-function Game4:face(button)
-  if button=="y" then self.extraKey=Input:isDown("r") and "u" or "y"
-  elseif button=="x" then self.extraKey="c" end
-end
-
 function Game4:gamepadpressed(joystick,button)
   usingPad(self)
   Input:padEventSeen(button)
   local action=not Input.captureArmed and Input:padAction(button,true)
   if action then return self:_cycleSpeed(action=="speedUp" and 1 or -1) end
-  if not Input.captureArmed and not (Input.padBindings and Input.padBindings[button]) then
-    self:face(GamepadMap.mapLauncherButton(button))
-  end
   Input:gamepadpressed(joystick,button)
 end
 
@@ -1312,7 +1308,6 @@ function Game4:joystickpressed(joystick,button)
       if action then return self:_cycleSpeed(action=="speedUp" and 1 or -1) end
       local binding=Input.padBindings[pad]
       if binding then return Input:sourcePress(binding,"joy:"..button) end
-      self:face(GamepadMap.mapLauncherButton(pad))
     end
   end
   Input:joystickpressed(joystick,button)

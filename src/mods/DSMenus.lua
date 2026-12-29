@@ -67,10 +67,10 @@ function DSMenus.partyGrid(menu, game)
   return Runtime.call("ui.party.grid_navigation", function() return true end, menu) == true
 end
 
-function DSMenus.list(game, title, count)
-  local opts = { wrap = true, pageJump = true }
+function DSMenus.list(game, title, count, opts)
+  opts = opts or { wrap = true, pageJump = true }
   if not (live(game) and Runtime.wantsHook("ui.list_menu")) then return opts end
-  local hooked = Runtime.call("ui.list_menu", same, { wrap = true, pageJump = true },
+  local hooked = Runtime.call("ui.list_menu", same, { wrap = opts.wrap, pageJump = opts.pageJump },
     { game = game, title = title, kind = "services", itemCount = count })
   if type(hooked) ~= "table" then return opts end
   for key in pairs(opts) do

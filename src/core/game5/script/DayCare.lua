@@ -58,11 +58,9 @@ function DayCare.install(C)
   read(0xf6,function(e) return 100*(1+gained(e)) end)
   read(0xf8,function(e) return e.mon.gender or 2 end)
   C[0xf7]=function(s)
-    local dest,rows=s:word(),{}
-    for i,mon in ipairs(s.g.player.party) do
-      rows[i]=s.g.battle:label(mon)..(mon.egg and "" or "  Lv. "..mon.level)
-    end
-    local index=require("src.core.game5.menu.Services").choose(s.g,"Pokémon",rows)
+    local dest=s:word()
+    -- "Deposit which Pokémon?" and STORE
+    local index=require("src.core.game5.menu.Member").pick(s.g,{prompt=16,action=114})
     s:write(dest,index and index-1 or 255)
   end
   C[0x251]=function(s)

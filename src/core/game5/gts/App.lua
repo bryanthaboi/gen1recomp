@@ -71,14 +71,17 @@ function App:ofLetter(letter)
   return self.letters[letter]
 end
 
-function App.open(game)
+-- kind is App or something made of it.
+function App.open(game, kind)
+  kind = kind or App
   local self = setmetatable({ game = game, cart = game.cart, player = game.player, audio = game.audio,
-    time = 0, tick = 0, dark = 16, high = 16, view = 2 }, App)
+    time = 0, tick = 0, dark = 16, high = 16, view = 2 }, kind)
   local faces = self:faces()
   self.kit = Kit.new(game.cart, { text = game.text, normal = faces.normal, bold = faces.normal }, App.archive, App.sets)
   self.kit.print = App.printed
   self.cargo = Cargo.new(5, game)
   self.gts = Gts.new(Link.terminal(game), self.cargo)
+  if self.prepare then self:prepare() end
   self.room = { y = -20, anim = 0, people = {} }
   local Scenes = require("src.core.game5.Scenes")
   Scenes.cover(game, "field", 16)

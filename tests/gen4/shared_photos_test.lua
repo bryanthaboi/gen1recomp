@@ -1,12 +1,10 @@
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/shared_photos_test.lua
+-- HEARTGOLD_ROM or SOULSILVER_ROM=/path/to/your.nds luajit tests/gen4/shared_photos_test.lua
 -- Dress-Up photos, PC Boxes and Musical Photos of the Global Terminal: what a
 -- client sends and takes, and answers that are none.
-local T=require("tests.harness").suite("Shared photos and Boxes")
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom or rom=="" then T.finish();return end
-local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
+local Johto=require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label.." Shared photos and Boxes")
+local cart=Johto.open()
+if not cart then T.finish();return end
 love=require("tests.love_stub")
 local Photos=require("src.online.global.Photos")
 local Server=require("tests.gen4.support.photos")

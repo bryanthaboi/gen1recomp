@@ -5,9 +5,6 @@ local Party = {}
 function Party.swap(p,i,j)
   local team=p.party
   if not team[i] or not team[j] then return false,"Invalid slot." end
-  if (i==1 and team[j].hp==0) or (j==1 and team[i].hp==0) then
-    return false,"Choose a Pokémon that can battle."
-  end
   team[i],team[j]=team[j],team[i]
   return true
 end

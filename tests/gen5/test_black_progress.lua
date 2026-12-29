@@ -198,7 +198,8 @@ end
 continueGame()
 local function awaitMode(mode)
   for _=1,240 do
-    if g.mode==mode then return end
+    local box=mode=="services" and g.service and g.service.box
+    if g.mode==mode and not ((mode=="confirm" or box and box.prompt) and g:printing()) then return end
     tick()
   end
   error("expected "..mode.." in "..state())

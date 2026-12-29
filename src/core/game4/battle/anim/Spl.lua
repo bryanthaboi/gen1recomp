@@ -507,7 +507,7 @@ local function row(self,cam,out,m,p,kind,axis,plane,s,t,dx,dy)
   local zoom,depth=96/16384,-1
   if self.perspective==0 then
     if away<=4096 then return end
-    zoom=zoom*16384/away
+    zoom=(self.focal or 96)/away
     depth=901/899-1800/899*4096/away
   end
   -- The picture's sides on the camera's plane.

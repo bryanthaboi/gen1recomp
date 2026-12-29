@@ -171,7 +171,8 @@ return function(game,P)
   local function streak(where,team,stat,goal,...)
     local began,lost,most=os.clock(),0,goal>21 and 200 or 10
     while Save.stat(P.player,stat)<goal do
-      if #challenge(where,team(),...)<(where=="hall" and 10 or 7) then
+      local held=Save.stat(P.player,stat)
+      if #challenge(where,team(),...)<(where=="hall" and 10 or 7) or Save.stat(P.player,stat)<=held then
         lost=lost+1
         print(("  streak lost at %d, %d times so far"):format(Save.stat(P.player,stat),lost))
         assert(lost<most,"Never came to "..goal.." wins")

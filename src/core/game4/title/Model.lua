@@ -96,7 +96,7 @@ end
 local function shape(self, r, at, material, state)
   local dressed, tex = Nitro.dressed(self.set, material, self.shared)
   if not dressed and self.shared then return end
-  assert(tex or self.shared, "Missing title texture")
+  assert(tex or self.shared or not material.texture, "Missing title texture")
   local part = copy(material)
   part.node = state.slot.id
   part.vertices = Nitro.triangles(r, at+r.u32(at+8), r.u32(at+12), self.posScale/4096, tex, state)

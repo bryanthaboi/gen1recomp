@@ -13,7 +13,6 @@ p.stage,p.starter=5,495
 local a,b={id=495,hp=1},{id=498,hp=0}
 T.check(Storage.receive(p,a),"first party slot")
 T.check(Storage.receive(p,b),"second party slot")
-T.check(not Party.swap(p,1,2),"fainted lead rejected")
 T.check(not Storage.move(p,0,1,1,1),"cannot deposit last healthy member")
 T.check(not p.boxes[1] and p.party[1]==a,"failed deposit has no effects")
 b.hp=1
@@ -134,9 +133,10 @@ g:press("up")
 g:press("a")
 T.eq(p.party[2],other,"withdraw through the PC interface")
 g:press("b")
+g.audio={effect=function() end}
+p.party[1].moves={}
 run(Apps.open,1,function() end)
-g:press("right")
-g:press("a")
+for _,key in ipairs({"a","down","a","right","a"}) do g:press(key) end
 T.eq(p.party[1],other,"party action changes the lead")
 T.eq(package.loaded["src.core.game5.native.Client"],nil,"no worker")
 T.finish()

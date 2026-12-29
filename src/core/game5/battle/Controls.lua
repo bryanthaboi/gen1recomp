@@ -4,6 +4,7 @@ local DSArt = require("src.mods.DSArt")
 local DSHooks = require("src.mods.DSHooks")
 local UiArt = require("src.core.game4.UiArt")
 local Clock = require("src.core.game5.Clock")
+local Message = require("src.core.game5.battle.Message")
 local Motion = require("src.core.game5.battle.Motion")
 local Animation = require("src.import.gen5.Animation")
 local Tutorial = require("src.core.game5.battle.Tutorial")
@@ -53,8 +54,8 @@ function Controls:message(line,translucent,age,alpha)
   self:drawPart(self.frame,48,0,8,8,0,184,256,8,opacity)
   local lines=self.view.font:wrap(line,240)
   if #lines>2 then lines=self.view.font:wrap(line:gsub("%s+"," "),240) end
-  local rate=({30,60,120})[self.view.battle.p.speed or 2]
-  local remaining=age and math.floor(age*rate+1e-6)+1
+  local rate=Message.rate(self.view.battle.p.speed)
+  local remaining=age and (age<0 and 0 or math.floor(age*rate+1e-6)+1)
   for i,s in ipairs(lines) do
     -- Wrap first so a partially printed word never jumps between rows.
     if remaining then
@@ -120,7 +121,8 @@ local function partyArt(cart)
   return {
     grid=UiArt.screen(cart,party,15,20,6),
     slots=UiArt.screen(cart,party,12,18,6,{height=200}),
-    selected=UiArt.screen(cart,party,12,18,6,{bank=4,width=128,height=56}),
+    selected=UiArt.screen(cart,party,12,18,6,{bank=1,width=128,height=56}),
+    both=UiArt.screen(cart,party,12,18,6,{bank=-3,width=128,height=104}),
     bar=UiArt.cell(cart,icons,4,7,0,0,0,4),
     close=UiArt.cell(cart,icons,20,23,0,19,nil,4),
     back=UiArt.cell(cart,icons,20,23,1,19,nil,4),
@@ -147,7 +149,7 @@ end
 
 -- PLIST_PLATE_DrawMonInfo positions all labels relative to each 128x48
 -- plate. The small digits use a dedicated font, including the Lv. glyph.
-function Controls:party(p,cursor,time,prompt,entry)
+function Controls:party(p,cursor,time,prompt,entry,from)
   local g,b=love.graphics,self.view.battle
   self.partyArt=self.partyArt or partyArt(self.cart)
   local a=self.partyArt
@@ -162,24 +164,27 @@ function Controls:party(p,cursor,time,prompt,entry)
     if not mon then
       self:drawPart(a.slots,0,152,128,48,x,y)
     else
-      if i==cursor then self:drawPart(a.selected,0,8,128,48,x,y)
-      elseif mon.hp==0 and not mon.egg then self:drawPart(a.slots,128,64,128,48,x,y)
+      local down=mon.hp==0 and not mon.egg
+      if i==from then self:drawPart(i==cursor and a.both or a.slots,0,56,128,48,x,y)
+      elseif i==cursor then self:drawPart(down and a.slots or a.selected,0,8,128,48,x,y)
+      elseif down then self:drawPart(a.slots,128,64,128,48,x,y)
       else self:drawPart(a.slots,0,104,128,48,x,y) end
       local note
       if entry then
         local img,sx,sy,line=entry(i)
-        self:drawPart(img,sx,sy,128,48,x,y)
+        if img then self:drawPart(img,sx,sy,128,48,x,y) end
         note=line
       end
       local step=(mon.egg or mon.hp>0) and math.floor(time*3)%2 or 0
       self:icon(mon,x+8,y-(i==cursor and 6*step or 0),step)
       text(self.view.font,b:label(mon),x+41,y+9)
-      if note then text(self.view.font,note,x+45,y+31) end
+      -- A line under the bar, or on a plate without one.
+      if note then text(self.view.font,note,x+(prompt and 28 or 45),y+31) end
       if not mon.egg then
-        if not note then a.bar(x+84,y+28) end
+        if not note or prompt then a.bar(x+84,y+28) end
         local frac=mon.hp/mon.maxHp
         local pair=hpColors[frac<=0.2 and 1 or frac<=0.5 and 2 or 3]
-        for row,color in ipairs(note and {} or pair) do
+        for row,color in ipairs(note and not prompt and {} or pair) do
           g.setColor(color)
           g.rectangle("fill",x+61,y+26+row,math.max(mon.hp>0 and 1 or 0,math.floor(frac*48)),1)
         end
@@ -187,7 +192,7 @@ function Controls:party(p,cursor,time,prompt,entry)
           text(self.view.font,b:msg(157,7+(mon.gender or 0)),x+105,y+9,nil,
             mon.gender==1 and {1,0.3,0.4} or {0,0.9,1})
         end
-        if DSArt.level(mon,"party") then text(a.digits,b:msg(157,2,mon.level),x+9,y+35) end
+        if not (note and prompt) and DSArt.level(mon,"party") then text(a.digits,b:msg(157,2,mon.level),x+9,y+35) end
         if not note then
           text(a.digits,tostring(mon.hp),x+81,y+35,"right")
           text(a.digits,b:msg(157,6),x+82,y+35)
@@ -204,7 +209,7 @@ function Controls:party(p,cursor,time,prompt,entry)
     g.rectangle("fill",184,168+row,72,1)
   end
   g.setColor(white)
-  if entry then return end
+  if entry and not prompt then return end
   a.close(196,168)
   a.back(224,168)
   for row=0,3 do

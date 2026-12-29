@@ -1,12 +1,10 @@
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/videos_test.lua
+-- HEARTGOLD_ROM or SOULSILVER_ROM=/path/to/your.nds luajit tests/gen4/videos_test.lua
 -- Battle Videos of the Global Terminal: what a client sends and takes, answers
 -- that are no videos, and what the save keeps of others.
-local T=require("tests.harness").suite("HeartGold shared Battle Videos")
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom or rom=="" then T.finish();return end
-local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
+local Johto=require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label.." shared Battle Videos")
+local cart=Johto.open()
+if not cart then T.finish();return end
 love=require("tests.love_stub")
 local Encoder=require("src.core.SaveData")
 local Recording=require("src.core.game4.battle.Recording")

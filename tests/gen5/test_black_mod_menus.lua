@@ -32,63 +32,43 @@ local function force(name,fn) probe.force[name]=fn end
 local Services=require("src.core.game5.menu.Services")
 local p=game.player
 p.party[1]=game.battle:mon(497,50,20)
-local function menu()
-  local co=coroutine.create(function() Services.party(game,1) end)
-  assert(coroutine.resume(co))
-  return co,game.service
-end
-local _,service=menu()
+local Member=require("src.core.game5.menu.Member")
+local function rows() return Member.rows(game,p.party[1]) end
+local list=rows()
 local call=probe.calls["ui.party.submenu"]
-T.eq(call[2][1].action,"SWITCH","the port's rows have names")
+T.eq(call[2][1].action,"SUMMARY","the port's rows have names")
 T.eq(call[3].species,"SERPERIOR","the Pokemon as a record")
-T.eq(service.rows[1],"Switch","an untouched list")
+T.eq(list[1].label,"SUMMARY","an untouched list")
+T.eq(#list,4,"SUMMARY, SWITCH, ITEM and QUIT")
 local got
 force("ui.party.submenu",function(nextLink,...)
-  local rows=nextLink(...)
-  table.remove(rows,3)
-  table.insert(rows,1,{label="PET",onSelect=function(mon,g) got={mon.species,g} end})
-  return rows
+  local out=nextLink(...)
+  table.remove(out,3)
+  table.insert(out,1,{label="PET",onSelect=function(mon,g) got={mon.species,g} end})
+  return out
 end)
-local co
-co,service=menu()
-T.eq(service.rows[1],"PET","an added row")
-T.eq(#service.rows,4,"a removed row is gone")
-T.eq(service.rows[4],"Summary","removing Take keeps Summary")
-assert(coroutine.resume(co,1))
+list=rows()
+T.eq(list[1].label,"PET","an added row")
+T.eq(#list,4,"a removed row is gone")
+list[1].onSelect(p.party[1],game)
 T.eq(got and got[1],"SERPERIOR","the callback gets the Pokemon")
 T.eq(got and got[2],game,"and the game")
-co=menu()
-assert(coroutine.resume(co,2))
-T.eq(game.service and game.service.title,"Party","a moved row keeps what it does")
-force("ui.party.submenu",function(nextLink,...)
-  local rows=nextLink(...)
-  for i,row in ipairs(rows) do
-    if row.action=="SUMMARY" then
-      table.insert(rows,1,table.remove(rows,i))
-      break
-    end
-  end
-  return rows
-end)
-co,service=menu()
-T.eq(service.rows[1],"Summary","mod can move Summary to first row")
-assert(coroutine.resume(co,1))
-T.check(game.service and game.service.mon==game.player.party[1],"moved Summary still opens Summary")
-assert(coroutine.resume(co,nil))
+T.eq((list[3].native or list[3]).action,"SWITCH","a moved row keeps what it does")
 force("ui.party.submenu",function() return {{label="X",move="CUT"}} end)
-_,service=menu()
-T.eq(service.rows[1],"X","a field move can be added")
+T.eq(rows()[1].label,"X","a field move can be added")
 force("ui.party.submenu",function() return {{label="X",move="TACKLE"}} end)
-_,service=menu()
-T.eq(service.rows[1],"Switch","a move the menu can't run keeps the port's list")
+T.eq(rows()[1].label,"SUMMARY","a move the menu can't run keeps the port's list")
 force("ui.party.submenu",nil)
 p.badges[1]=true
 p.party[1].moves={{id=15,pp=30},{id=19,pp=15}}
-_,service=menu()
-T.eq(service.rows[4],"Fly","Fly stays at row 4 even with Cut and Summary")
-T.eq(service.rows[5],"Summary","Summary follows Fly")
-T.eq(service.rows[6],"Cut","field moves follow Summary")
+list=rows()
+T.eq(list[1].label,"Cut","field moves come first")
+T.eq(list[2].label,"Fly","in their order")
 p.badges[1]=nil
+local function menu()
+  local co=coroutine.create(function() Services.choose(game,"List",{"1","2","3"}) end)
+  assert(coroutine.resume(co))
+end
 menu()
 Services.press(game,"up")
 T.eq(game.service.index,#game.service.rows,"the port's lists wrap")

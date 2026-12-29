@@ -72,6 +72,10 @@ refused("invalid party slot","POTION",{slot=9})
 local function settle()
   for _=1,6000 do
     if g.mode=="dialogue" then g:keypressed("z") g:keyreleased("z") end
+    if g.mode=="confirm" then
+      local key=g.page[1]:find("^Give up") and "z" or "x"
+      g:keypressed(key) g:keyreleased(key)
+    end
     g:step(1/60)
     if not g.script and not g.motion and g.mode=="field" then return true end
   end
