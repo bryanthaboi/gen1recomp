@@ -5,7 +5,7 @@
 -- exits, the cave exit and the Icirrus Center exit before the seventh Gym.
 -- The mountain crossing uses the winter map. After the summit, the
 -- tower exit, Fly landing in Nimbasa, castle return and Route 9
--- arrival, Opelucid Center exit and eighth Gym exit are also accepted.
+-- arrival, Opelucid Center exit, eighth Gym exit and League approach are also accepted.
 local checkpoint,rom=os.getenv("BLACK_CHECKPOINT"),os.getenv("BLACK_ROM")
 if not rom then return end
 love=require("tests.love_stub")
@@ -45,6 +45,7 @@ local function press(k)
   tick()
 end
 local fought={}
+local battleKey
 local defend,training,castelia=false,false,false
 local function wait(catchId)
   -- Long scripted walks and battles must complete through the game clock.
@@ -56,7 +57,9 @@ local function wait(catchId)
     elseif mode=="battle" then
       local b=g.battle
       if b.opponent then fought[b.opponent.id]=true end
-      if b.mode=="message" and b.duration>0 then tick()
+      local key=battleKey and battleKey(b)
+      if key then press(key)
+      elseif b.mode=="message" and b.duration>0 then tick()
       elseif b.mode=="commands" and b.kind=="wild" and b.foe.id==catchId then
         assert(b:ballCount()>0,"out of balls")
         press(b.cursor==2 and "z" or "left")
@@ -216,16 +219,24 @@ end
 local input={
   press=press,wait=wait,tick=tick,walk=walk,check=check,save=save,talk=talk,useOnLead=useOnLead,
   fought=fought,awaitMode=awaitMode,reopen=reopen,setTraining=function(active) training=active end,
+  battleKeys=function(choose) battleKey=choose end,
 }
-local function afterEighth()
-  require("tests.support.black_late")(g,input)
-  reopen()
+local function league()
   local p=g.player
   assert(p.map=="zone:136" and p.x==32 and p.y==57 and p.rail==nil)
   for i=1,8 do assert(p.badges[i] and p.flags[135+i]) end
   assert(p.vars[0x40b8]==4 and p.flags[594] and p.vars[0x40cf]==1)
+  require("tests.support.black_late")(g,input)
+  reopen()
+  assert(g.player.map=="zone:138" and g.player.x==30 and g.player.y==83 and g.player.dir=="down")
+  for flag=0x969,0x96c do assert(g.player.flags[flag]) end
   g:reset()
-  print("PASS Black through Victory Road and Continue at the League entrance")
+  print("PASS Black through four League rooms and Continue at the stairs")
+end
+local function afterEighth()
+  require("tests.support.black_late")(g,input)
+  reopen()
+  return league()
 end
 local function afterCastle()
   require("tests.support.black_late")(g,input)
@@ -253,6 +264,7 @@ local function middle()
   g:reset()
   print("PASS Black through the sixth Gym exit")
 end
+if checkpoint and g.player.map=="zone:136" then return league() end
 if checkpoint and g.player.badges[8] and g.player.map=="zone:120"
     and g.player.x==430 and g.player.y==139 then return afterEighth() end
 if checkpoint and g.player.badges[7] and (

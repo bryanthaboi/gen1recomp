@@ -6,7 +6,7 @@ local delta={{0,-1},{1,0},{0,1},{-1,0}}
 
 -- A tower floor starts on its grid and ends on the spiral staircase.
 -- The roof is entirely on the grid.
-local mixed={["zone:30"]=true,["zone:338"]=true,["zone:339"]=true,
+local mixed={["zone:30"]=true,["zone:137"]=true,["zone:338"]=true,["zone:339"]=true,
   ["zone:340"]=true,["zone:341"]=true}
 function Rails.isMixed(map)
   return mixed[map]==true

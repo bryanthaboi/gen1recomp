@@ -1084,7 +1084,220 @@ local function throughRoad(g,input)
   leg("L5 U2",136)
 end
 
+-- Build a team on the summit side before accepting the one-way challenge.
+-- The two new party slots can arrive in either order.
+local function throughLeague(g,input)
+  local move=directions(g,input)
+  local walk,press,wait,talk=input.walk,input.press,input.wait,input.talk
+  local check,save,awaitMode=input.check,input.save,input.awaitMode
+  local function center()
+    walk(32,51)
+    walk(21,51)
+    walk(19,47)
+    assert(g.player.map=="zone:146" and g.player.returnPoint==12)
+    walk(7,12)
+    talk("up")
+    for _,mon in ipairs(g.player.party) do assert(mon.hp==mon.maxHp) end
+    save()
+  end
+  local function approach(y)
+    walk(7,19)
+    walk(21,51)
+    walk(32,51)
+    walk(32,y)
+  end
+  local function cave()
+    approach(57)
+    walk(32,58)
+    assert(g.player.map=="zone:214" and g.player.rail==60)
+    move("R1 D1 R4 U1")
+    assert(g.player.map=="zone:228" and g.player.x==9 and g.player.y==9)
+    save()
+  end
+  local function retreat()
+    walk(9,9)
+    move("D1 L5 U2")
+    assert(g.player.map=="zone:136")
+    center()
+  end
+  local function party(id)
+    for i,m in ipairs(g.player.party) do if m.id==id then return i end end
+  end
+  local function selectMon(i)
+    press("escape")
+    awaitMode("menu")
+    for _=1,6 do
+      if g.menu.choice==1 then break end
+      press("up")
+    end
+    assert(g.menu.choice==1)
+    press("z")
+    awaitMode("party")
+    for _=2,i do press("down") end
+    assert(g.cursor==i)
+  end
+  local function lead(id)
+    local i=assert(party(id))
+    if i==1 then return end
+    selectMon(i)
+    press("z")
+    wait()
+    assert(g.player.party[1].id==id)
+  end
+  local function pace()
+    press(g.player.x==9 and "left" or "right")
+    wait()
+    assert(g.player.map=="zone:228" and g.player.y==9)
+  end
+  center()
+  cave()
+  input.battleKeys(function(b)
+    if b.kind~="wild" or party(b.foe.id) or b.foe.id~=525 and b.foe.id~=632 then return end
+    if b.mode=="commands" and b.hero.hp>=60 and (g.player.inventory[2] or 0)>0 then
+      local weak=b.foe.hp<=b.foe.maxHp*(b.foe.id==525 and 0.9 or 0.48)
+      return b.cursor==(weak and 2 or 1) and "z" or "left"
+    elseif b.mode=="bag" then return b.ballId==2 and "z" or "right" end
+  end)
+  for _=1,3200 do
+    if party(525) and party(632) then break end
+    assert((g.player.inventory[2] or 0)>0,"out of Ultra Balls")
+    local m=g.player.party[1]
+    if m.hp<60 or m.moves[1].pp<=1 then retreat() cave() end
+    pace()
+  end
+  assert(party(525) and party(632))
+  check("Summit catches")
+  retreat()
+
+  -- Move the Lucky Egg from Serperior to Durant.
+  assert(g.player.party[1].item==231)
+  selectMon(1)
+  press("tab")
+  awaitMode("services")
+  press("down")
+  press("down")
+  press("z")
+  wait()
+  lead(632)
+  selectMon(1)
+  press("tab")
+  awaitMode("services")
+  press("down")
+  press("z")
+  local name=g.text:get(54,231)
+  for _=1,#g.service.rows do
+    if g.service.rows[g.service.index]:sub(1,#name)==name then break end
+    press("down")
+  end
+  assert(g.service.rows[g.service.index]:sub(1,#name)==name)
+  press("z")
+  wait()
+  assert(g.player.party[1].item==231)
+  input.battleKeys(function(b)
+    if b.mode=="learn" and b.candidate.id==404 then return "z" end
+    if b.kind=="wild" and (b.foe.id==525 or b.foe.id==527) then
+      if b.mode=="commands" then return "z" end
+      if b.mode=="moves" then
+        local slot=b.foe.id==527 and 3 or 4
+        return b.cursor==slot and "z" or "right"
+      end
+    end
+  end)
+  for _=1,24 do
+    if g.player.party[1].level>=55 then break end
+    cave()
+    for _=1,2400 do
+      local m=g.player.party[1]
+      assert(m.hp>0)
+      if m.level>=55 or m.hp<math.max(60,m.maxHp*0.55) or m.moves[4].pp<=2
+          or m.moves[3].pp<=2 or m.status and m.status~=0 then break end
+      pace()
+    end
+    retreat()
+  end
+  assert(g.player.party[1].level>=55 and g.player.party[1].moves[1].id==404)
+  lead(497)
+  approach(49)
+  move("U1")
+  assert(g.player.vars[0x40a1]==1)
+  move("U3")
+  assert(g.player.map=="zone:137" and g.player.x==31 and g.player.y==50)
+  save()
+  move("U5")
+  press("z")
+  wait()
+  assert(g.player.map=="zone:137" and g.player.y==45,"statue opened before victories")
+  move("D3")
+
+  input.battleKeys(function(b)
+    if b.mode=="party" then
+      for _,id in ipairs({525,632,497,527,506}) do
+        local i=party(id)
+        local m=g.player.party[i]
+        if m and m.hp>0 and m~=b.hero then return b.cursor==i and "z" or "right" end
+      end
+    end
+    if b.mode~="moves" then return end
+    local slot
+    if b.hero.id==632 then
+      if g.player.map=="zone:142" then slot=4
+      elseif g.player.map=="zone:140" or b.foe.id==561 then slot=3
+      else slot=b.hero.moves[1].pp>0 and 1 or 2 end
+    elseif b.hero.id==525 then slot=3
+    elseif b.hero.id==497 and (b.foe.id==609 or b.hero.moves[1].pp==0) then slot=3 end
+    if slot and b.hero.moves[slot].pp>0 then return b.cursor==slot and "z" or "right" end
+  end)
+  local function room(id,keys,trainer,pad)
+    local flag=0x969+id-140
+    assert(not g.player.flags[flag])
+    move(keys)
+    assert(g.player.map=="zone:"..id and g.player.y==29)
+    move("U4")
+    assert(g.player.vars[0x4000]==1 and g.player.y==(id%2==0 and 13 or 12))
+    move(id==142 and "U2" or id==140 and "U4" or "U3")
+    save()
+    press("z")
+    wait()
+    check("League trainer "..trainer)
+    assert(g.battle.result=="win" and g.battle.opponent.id==trainer)
+    save()
+    assert(g.player.flags[flag] and g.player.vars[0x400a]==555)
+    move(pad)
+    assert(g.player.map=="zone:137" and g.player.x==31 and g.player.y==48)
+    assert(g.player.flags[flag] and (g.player.vars[0x400a] or 0)==0)
+    save()
+  end
+  local function healLead()
+    local m=g.player.party[1]
+    if m.hp==m.maxHp then return end
+    input.useOnLead(m.hp==0 and 29 or 25)
+    wait()
+    assert(m.hp==m.maxHp)
+  end
+  room(140,"L8 U9",228,"R3 U1")
+  healLead()
+  room(142,"R8 U9",229,"R2 U3")
+  healLead()
+  lead(632)
+  healLead()
+  room(143,"U3 R2 U6 R4 U7",231,"R3")
+  healLead()
+  room(141,"U3 L2 U6 L4 U7",230,"R3 U1")
+  input.battleKeys(nil)
+  g=input.reopen()
+  assert(g.player.map=="zone:137" and g.player.x==31 and g.player.y==48 and g.player.returnPoint==12)
+  for flag=0x969,0x96c do assert(g.player.flags[flag]) end
+  move=directions(g,input)
+  move("U3")
+  press("z")
+  wait()
+  check("League stairs")
+  assert(g.player.map=="zone:138" and g.player.x==30 and g.player.y==83 and g.player.dir=="down")
+  save()
+end
+
 return function(g,input)
+  if g.player.map=="zone:136" then return throughLeague(g,input) end
   if g.player.map=="zone:120" and g.player.badges[8] then return throughRoad(g,input) end
   if g.player.map=="zone:158" then throughBridge(g,input) end
   if g.player.map=="zone:348" then throughCity(g,input) end

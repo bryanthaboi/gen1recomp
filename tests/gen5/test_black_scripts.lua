@@ -1563,6 +1563,40 @@ if path then
       field:clearAnimation()
     end
   end
+  -- Member 272 e3. The first prompt sets a flag before jumping to the
+  -- same choice used by the shorter question on the next attempt.
+  for x=31,33 do
+    local game=session()
+    local p=game.player
+    p.map,p.x,p.y,p.dir="zone:136",x,49,"up"
+    game:event(function() assert(Script.enter(game,field:zone(p.map))) end)
+    game:finish()
+    function game:ask(prompt)
+      self.question=prompt
+      self.mode="confirm"
+      return coroutine.yield()
+    end
+    for attempt=1,2 do
+      p.y=48
+      T.check(Story.step(game),"League entrance prompt")
+      for _=1,48 do
+        if not game.script or game.mode=="confirm" then break end
+        if Scenes.active(game.mode) then Scenes.update(game,1/60,true) else game:resume() end
+      end
+      T.check(game.mode=="confirm" and game.question:find("Do you want to go in?",1,true)
+        and p.flags[0x12e] and not p.vars[0x40a1],game.scriptError or "await League choice")
+      game:finish(attempt==2)
+      if attempt==1 then
+        T.check(not game.scriptError and p.y==49 and not p.vars[0x40a1]
+          and table.concat(game.lines,",")=="141.0,141.3","League refusal")
+      else
+        local guard=p.services.objects[p.map][0]
+        T.check(not game.scriptError and p.vars[0x40a1]==1 and guard.y==48 and guard.x==(x==31 and 34 or 30)
+          and table.concat(game.lines,",")=="141.0,141.3,141.1,141.2","League repeat and accept")
+      end
+    end
+    field:clearAnimation()
+  end
   local n,total,missing=0,0,{}
   for op,fn in pairs(original) do
     Commands[op]=fn

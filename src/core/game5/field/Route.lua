@@ -11,6 +11,7 @@ local RelicCastle=require("src.core.game5.field.RelicCastle")
 local TowerView=require("src.core.game5.field.TowerView")
 local Winter=require("src.core.game5.field.Winter")
 local Rails=require("src.core.game5.field.Rails")
+local LeagueFloor=require("src.core.game5.field.LeagueFloor")
 local steps = {{"up",0,-1},{"down",0,1},{"left",-1,0},{"right",1,0}}
 local floor = math.floor
 
@@ -23,6 +24,10 @@ local function camera(g)
   end
   local t = m and 1-m.elapsed/m.duration or 0
   local x,y = p.x+(m and t*m.x or 0),p.y+(m and t*m.y or 0)
+  if LeagueFloor.uses(p) then
+    local cx,cy,k,s,c,inv=g.field:camera(p,x,y)
+    return cx,cy,k,s,c,inv,LeagueFloor.height(p,y)
+  end
   if g.field.sand or RelicCastle.uses(p) then
     if g.field.sand then x,y=RelicCastle.position(g.field) end
     local cx,cy,k,s,c,inv=g.field:camera(p,x,y)
@@ -62,6 +67,8 @@ function Route.project(g,x,y,h,rail,upper)
     h=(h or 0)+TowerView.height(g.field,g.player,x,y,upper)-TowerView.cameraHeight(g.field,g.player,g.motion)
   elseif g.field.sand or RelicCastle.uses(g.player) then
     h=(h or 0)+RelicCastle.height(g.field,g.player,x,y)-level
+  elseif LeagueFloor.uses(g.player) then
+    h=(h or 0)+LeagueFloor.height(g.player,y)-level
   elseif level then
     h=(h or 0)+require("src.core.game5.field.IceGym").height(g.field,x,y)-level
   elseif StoneView.uses(g.player) then
@@ -100,6 +107,8 @@ function Route.unproject(g,x,y)
       if Forest.height(g.field,g.player,gx,gy,true)==height then return gx,gy end
     end
     return at(-focus)
+  elseif LeagueFloor.uses(g.player) then
+    return LeagueFloor.pick(g.player,level,at)
   elseif g.player.map=="zone:97" and g.player.liftHeight==-944 then
     -- Project each row of the ramp on the chamber floor. Higher
     -- decks in the same column cannot be selected from here.

@@ -53,6 +53,10 @@ C[0x21] = function(s)
   local entry=s:word()
   local nextOp=s.r.u16(s.pc)
   local pit=s.member==328 and entry==1 and nextOp==0xd8
+  if s.member==274 and s.entry==3 and s.hook==4 and entry==4 and nextOp==2 then
+    s.afterInit=entry
+    return
+  end
   assert(not s.nextEntry and entry>0 and (nextOp==0xc4 or pit),"unsupported arrival script")
   s.nextEntry=entry
 end
@@ -92,8 +96,12 @@ local function message(s,id,system)
   if nextOp==0x64 and s.pc+12<=s.r.size then
     prompt=s.r.u16(s.pc+8)==0x65 and s.r.u16(s.pc+10)==0x47
   end
-  if nextOp==0x1e and s.pc+6<=s.r.size then
-    local target=s.pc+6+s.r.s32(s.pc+2)
+  -- The League attendant marks the introduction heard before jumping
+  -- to the repeat question's choice. Only inspect the instructions here.
+  local jump=s.pc
+  if nextOp==0x23 and jump+6<=s.r.size then jump=jump+4 end
+  if jump+6<=s.r.size and s.r.u16(jump)==0x1e then
+    local target=jump+6+s.r.s32(jump+2)
     prompt=target>=s.base and target+2<=s.r.size and s.r.u16(target)==0x47
   end
   -- Some questions initialize their result register before opening the
@@ -367,6 +375,19 @@ C[0xb6] = function(s)
   local removed=require("src.core.game5.Inventory").remove(s.g.player,id,n)
   s:write(dest,removed and 1 or 0)
 end
+-- The League room pads supply immediate coordinates and direction.
+C[0xbf] = function(s)
+  local zone,x,y,dir=s:word(),s:word(),s:word(),s:word()
+  local g=s.g
+  local map=g.field:mapName(zone)
+  s.target=g.field:zone(map)
+  assert(s.target and dirs[dir],"missing warp destination")
+  g:place({map=map,x=x,y=y,dir=dirs[dir]})
+end
+C[0xd9] = function(s)
+  local point=s:value()
+  if point>=1 and point<=17 then s.g.player.returnPoint=point end
+end
 C[0xc2] = function(s)
   local zone,x,y,dir=s:value(),s:value(),s:value(),s:word()
   local g=s.g
@@ -516,6 +537,7 @@ require("src.core.game5.field.Coaster").install(C)
 require("src.core.game5.field.Lifts").install(C)
 require("src.core.game5.field.Dragons").install(C)
 require("src.core.game5.field.RelicCastle").install(C)
+require("src.core.game5.field.League").install(C)
 local IceGym=require("src.core.game5.field.IceGym")
 IceGym.install(C)
 -- The trigger stores cardinal directions as 1..4. Action 32..35

@@ -20,8 +20,9 @@ Press **F6** to switch between one screen and two stacked screens.
   Tubeline Bridge. The player then crossed Route 9, earned the eighth
   badge in Opelucid City and resumed outside the Gym with Continue.
   The player then crossed Route 10 and Victory Road and saved at the
-  Pokémon League entrance. League battles, credits and postgame remain
-  unverified in the campaign.
+  Pokémon League entrance. After defeating all four Elite Four members,
+  the player used the central statue and resumed at the stairs. The
+  ending, credits and postgame remain unverified in the campaign.
 
 HeartGold and Black support [API 3 mods](docs/mod-api-ds.md)
 that explicitly target them. Select a game in the launcher and open **Mods**

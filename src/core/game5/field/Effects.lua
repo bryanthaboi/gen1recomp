@@ -13,6 +13,10 @@ function Effects.clips(r,at,index,indoor)
   end
   if indoor then
     if index==140 then return {motion=Joints.new(read(0)),color=Materials.colorAnimation(read(1))} end
+    if index==114 then return {motion=Materials.textureAnimation(read(0)),scripted=index} end
+  elseif index==294 then
+    -- The gate's palette and UV tracks retain their initial values.
+    return {motion=Joints.new(read(0)),scripted=index}
   elseif index==290 or index==162 or index>=168 and index<=174 then
     return {motion=Joints.new(read(0)),scripted=index}
   elseif index==164 or index==165 then
@@ -27,6 +31,9 @@ function Effects.clips(r,at,index,indoor)
 end
 
 function Effects.propFrame(p,prop,id,frames,time)
+  if id==294 or id==114 then
+    return require("src.core.game5.field.League").propFrame(p,prop,id,frames,time)
+  end
   if prop and prop.map==p.map and prop.id==id then
     return math.max(0,math.min(frames-1,floor(30*(time-prop.started))))
   end

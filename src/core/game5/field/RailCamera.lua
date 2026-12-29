@@ -31,20 +31,32 @@ local function basis(data,rail,distance)
   return -dx/span,-dz/span,0
 end
 
+-- Courtyard ramps and the Gym share a fixed camera with their grid.
+-- All four courtyard approaches rise one tile over the last stair
+-- then stay level for two grid tiles, including the rail joint.
 local function fixedPoint(cam,rail,x,y,upper)
   local area,field=cam.area,cam.field
   if rail~=nil then return area.world(field,cam.grid,x,y,rail) end
-  return x+0.5,area.height(field,cam.grid,x,y,upper)/16,y+0.5
+  if cam.gym then return x+0.5,area.height(field,cam.grid,x,y,upper)/16,y+0.5 end
+  for _,room in ipairs(area.rooms) do
+    local j=room.joint
+    if x==j.x and y>=j.y and y<j.y+3 then
+      local _,h=area.world(field,cam.grid,0,0,room.rail)
+      return x+0.5,h*math.min(1,(j.y+3-y)/2),y+0.5
+    end
+  end
+  return x+0.5,0,y+0.5
 end
 
 local function fixedFrame(field,p,motion,player,time)
-  local area=require("src.core.game5.field.Dragons")
+  local gym=p.map=="zone:121"
+  local area=gym and require("src.core.game5.field.Dragons") or require("src.core.game5.field.League")
   if not area.load(field) then return end
-  local cam={gym=true,area=area,field=field,grid={map=p.map},rx=1,rz=0}
+  local cam={gym=gym,area=area,field=field,grid={map=p.map},rx=1,rz=0}
   local x,y,z=fixedPoint(cam,p.rail,player.x,player.y,p.upper)
   if not x then return end
   local from=motion and motion.from
-  local hop=area.motion(field,time or 0)
+  local hop=gym and area.motion(field,time or 0)
   if hop then
     x,z=hop.x+0.5,hop.y+0.5
   elseif from then
@@ -63,7 +75,7 @@ local function fixedFrame(field,p,motion,player,time)
 end
 
 function Camera.frame(field,p,motion,player,time)
-  if p.map=="zone:121" then return fixedFrame(field,p,motion,player or p,time) end
+  if p.map=="zone:121" or p.map=="zone:137" then return fixedFrame(field,p,motion,player or p,time) end
   local data=field:railData(p.map)
   player=player or p
   local x,y,z=point(data,p.rail,player.x,player.y)

@@ -137,6 +137,7 @@ local function enter(self)
   if self.entry=="init" then
     self.street=false
     if self.fresh~=false then
+      if self.g.field.leagueProps then require("src.core.game5.field.LeagueProps").clear(self.g) end
       local p=self.g.player
       Script.resetLocal(p,zone)
       if zone.id==41 then require("src.core.game5.script.Opening").resetRecovery(p) end
@@ -163,6 +164,11 @@ local function enter(self)
       self.hook=4
       execute(self,hooks[4])
       self.hook=nil
+      if self.afterInit then
+        local arrival=self.afterInit
+        self.afterInit=nil
+        execute(self,arrival)
+      end
     end
     -- A warp may land directly on an event rectangle, before the next
     -- player-controlled step. Resolve it after the map's object setup.
@@ -229,6 +235,8 @@ local function run(g, zone, entry, object,fn)
   local motion,prop=g.motion,g.field and g.field.scriptProp
   local camera=g.field and g.field.gateCamera
   local banner,cover,reveal=g.banner,g.cover,g.reveal
+  local props=g.field and g.field.leagueProps
+  if props then props=copy(props) end
   local ok, err = pcall(chain,self,fn,entry)
   g.roadTrack,g.scriptBanner=nil,nil
   if g.field then g.field.scriptProp=prop end
@@ -239,6 +247,7 @@ local function run(g, zone, entry, object,fn)
   while self.child do self=self.child end
   g.banner,g.cover,g.reveal=banner,cover,reveal
   if g.field then g.field.gateCamera=camera end
+  if g.field then g.field.leagueProps=props end
   Script.restore(player,before)
   g.motion=motion
   if g.field and g.field.clearAnimation then g.field:clearAnimation() end

@@ -26,7 +26,8 @@ and healed at the Pokémon Center. The player then cleared the dragon
 switch puzzle, earned the eighth badge and resumed outside the Gym.
 After the Route 10 rival battle, the player passed all eight badge
 checks and crossed Victory Road. Continue restored the player at the
-Pokémon League entrance.
+Pokémon League entrance. The player defeated all four Elite Four
+members and resumed at the stairs beyond the courtyard.
 See the [playtest notes](black-testing.md) for what each check covered.
 
 Enter a Pokémon Center to set where you recover after a loss. Continue
@@ -100,6 +101,10 @@ cartridge from **Games → Black**.
 
 On Victory Road, wait for a slide or jump to finish before saving.
 When you reach the League, wait for the camera to return to the player.
+
+Prepare your team before accepting the League challenge. Use the pad
+after each win to return to the courtyard. After all four wins, face
+the central statue and press **Z** or **Enter** to reach the stairs.
 
 ## Launch from source
 

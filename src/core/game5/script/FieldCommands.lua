@@ -1,4 +1,5 @@
 local Scenes=require("src.core.game5.Scenes")
+local LeagueProps=require("src.core.game5.field.LeagueProps")
 local Gates=require("src.core.game5.script.Gates")
 local dirs={up=0,down=1,left=2,right=3}
 local facing={[0]="up","down","left","right"}
@@ -138,25 +139,46 @@ return function(C)
   end
   C[0x12d]=function(s)
     local kind,x,y,state=s:word(),s:value(),s:value(),s:word()
+    if s.member==274 then
+      return require("src.core.game5.field.League").prop(s,kind,x,y,state)
+    end
     assert(kind==8 and state==0 and (s.zone.id==38 or s.zone.id==40),
       "unsupported dock model")
     s.g.field.dock={map=s.g.player.map,x=x,y=y,kind=kind,state=state}
   end
+  C[0x12e]=function(s)
+    assert(s.zone.id>=140 and s.zone.id<=143,"unsupported lobby prop")
+    local kind,x,y=s:word(),s:value(),s:value()
+    if LeagueProps.uses(s.zone.id,kind) then return LeagueProps.loop(s,kind,x,y) end
+    return require("src.core.game5.field.League").prop(s,kind,x,y)
+  end
   C[0x12b]=function(s)
     local kind,x,y=s:word(),s:value(),s:value()
-    return Gates.prop(s,kind,x,y)
+    -- Effects.propFrame restores the final frame from this gate's flag.
+    if Gates.index(s) then return Gates.prop(s,kind,x,y) end
+    assert(LeagueProps.uses(s.zone.id,kind),"unsupported prop pose")
+    return LeagueProps.snapEnd(s,kind,x,y)
+  end
+  C[0x12c]=function(s)
+    local handle=s:value()
+    assert(LeagueProps.hasHandle(s,handle),"unknown animated prop")
+    return LeagueProps.hold(s,handle)
   end
   C[0x127]=function(s)
     local dest,kind,x,y=s:word(),s:word(),s:value(),s:value()
+    if LeagueProps.uses(s.zone.id,kind) then return LeagueProps.acquire(s,dest,kind,x,y) end
     local bell=s.zone.id==342 and kind==8 and x==16 and y==7
-    assert(kind==1 or kind==8 and s.zone.id==17 or bell,"unsupported object animation")
+    local league=s.member==274 and s.entry==4 and kind==8 and x==31 and y==50
+    assert(kind==1 or kind==8 and s.zone.id==17 or bell or league,"unsupported object animation")
     s.door={x=x,y=y,kind=kind}
-    if Gates.index(s) then s.door.id,s.door.frames=Gates.prop(s,kind,x,y),54 end
     if bell then s.door.id,s.door.frames=290,246 end
+    if league then s.door.id,s.door.frames=294,13 end
+    if Gates.index(s) then s.door.id,s.door.frames=Gates.prop(s,kind,x,y),54 end
     s:write(dest,1)
   end
   C[0x129]=function(s)
     local handle,mode=s:value(),s:word()
+    if LeagueProps.hasHandle(s,handle) then return LeagueProps.play(s,handle,mode) end
     assert(handle==1 and s.door and mode<=1,"unsupported door motion")
     if s.door.frames then
       assert(mode==0,"unsupported prop animation")
@@ -173,7 +195,9 @@ return function(C)
     Scenes.field(s.g,{script=s.r,commands={},door=s.door})
   end
   C[0x12a]=function(s)
-    assert(s:value()==1 and s.door,"unknown door")
+    local handle=s:value()
+    if LeagueProps.hasHandle(s,handle) then return LeagueProps.wait(s,handle) end
+    assert(handle==1 and s.door,"unknown door")
     if s.door.frames then
       local prop=assert(s.g.field.scriptProp,"missing prop animation")
       local left=prop.frames/30-(s.g.time-prop.started)
@@ -181,7 +205,9 @@ return function(C)
     end
   end
   C[0x128]=function(s)
-    assert(s:value()==1 and s.door,"unknown door")
+    local handle=s:value()
+    if LeagueProps.hasHandle(s,handle) then return LeagueProps.releaseHandle(s,handle) end
+    assert(handle==1 and s.door,"unknown door")
     if s.door.frames then s.g.field.scriptProp=nil end
     s.door=nil
   end

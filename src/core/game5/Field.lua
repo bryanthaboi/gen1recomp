@@ -20,8 +20,13 @@ local function dragons()
   return require("src.core.game5.field.Dragons")
 end
 
+local function league()
+  return require("src.core.game5.field.League")
+end
+
 local function warpResources(zone)
   if zone==97 or zone==98 then return lifts() end
+  if zone==137 then return league() end
   if zone==121 then return dragons() end
   if zone==114 then return iceGym() end
   if zone==108 then return require("src.core.game5.field.CannonView") end
@@ -104,11 +109,12 @@ function Field:isRailMap(map)
 end
 
 function Field:supportsRail(map)
-  return map=="zone:121" or Rails.supports(self.ids[map])
+  return map=="zone:121" or map=="zone:137" or Rails.supports(self.ids[map])
 end
 
 function Field:railData(map)
   if map=="zone:121" then return dragons().load(self) end
+  if map=="zone:137" then return league().load(self) end
   return Rails.data(self,map)
 end
 
@@ -408,6 +414,7 @@ end
 
 function Field:attribute(p,x,y)
   if p.map=="zone:121" then return (dragons().attribute(self,p,x,y)) end
+  if p.map=="zone:137" and p.rail~=nil then return league().attribute(self,p,x,y) end
   if p.rail then return Rails.attribute(self,p,x,y) end
   return (gridAttributes(self,p,x,y))
 end
@@ -424,6 +431,7 @@ end
 
 function Field:step(p,dir)
   if p.map=="zone:121" then return dragons().step(self,p,dir) end
+  if p.map=="zone:137" then return league().step(self,p,dir) end
   if p.map=="zone:214" then return require("src.core.game5.field.VictoryRoad").step(self,p,dir) end
   if p.rail~=nil then return Rails.step(self,p,dir) end
   local x,y=Rails.adjacent(p.x,p.y,dir)
@@ -453,6 +461,7 @@ function Field:warp(p,zone,anchor)
   if not target then return nil,"Missing Black warp destination" end
   local dir,w,h = target.dir,target.width,target.height
   if not dir or w==0 or h==0 then return nil,"Invalid Black warp anchor" end
+  if zone==137 and target.rail then return league().landing(self,p,target) end
   if target.rail then return Rails.landing(self,p,map,target) end
   local x,y = target.x+floor(w/2),target.y+floor(h/2)
   if dir=="up" then y=target.y-1
@@ -473,6 +482,7 @@ function Field:tile(p,x,y,rail)
     if not coordinate(x) or not coordinate(y) then return "wall" end
     return dragons().tile(self,p,x,y,rail)
   end
+  if p.map=="zone:137" and (p.rail~=nil or rail~=nil) then return league().tile(self,p,x,y,rail) end
   if p.rail~=nil then return Rails.tile(self,p,x,y,rail or p.rail) end
   if not coordinate(x) or not coordinate(y) then return "wall" end
   local index,owner = self:gridCell(p,x,y)

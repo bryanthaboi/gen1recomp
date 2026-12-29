@@ -11,6 +11,7 @@ local RelicCastle = require("src.core.game5.field.RelicCastle")
 local TowerView = require("src.core.game5.field.TowerView")
 local Winter = require("src.core.game5.field.Winter")
 local StoneView = require("src.core.game5.field.StoneView")
+local LeagueFloor = require("src.core.game5.field.LeagueFloor")
 local Scene = {}
 Scene.__index = Scene
 local g = love.graphics
@@ -95,7 +96,7 @@ end
 
 -- Maps bake most indoor lighting into vertex colors. Outdoor meshes have
 -- normals instead, so shade them under a fixed daytime light.
-local function meshes(bytes,set,room,anim,color)
+local function meshes(bytes,set,room,anim,color,pattern)
   local parts = {}
   local function add(mat,tex,palette,vertices)
     if #vertices==0 then return end
@@ -113,6 +114,7 @@ local function meshes(bytes,set,room,anim,color)
     if tex then mesh:setTexture(image(set,tex,palette,mat.wrap)) end
     parts[#parts+1] = {
       mesh=mesh, alpha=mat.alpha, window=mat.texture=="h_mado",
+      material=mat.material,wrap=pattern and mat.wrap,palette=pattern and mat.palette,
       environment=mat.environment and vertices, effect=mat.effect,
       cull=mat.faces==2 and "back" or mat.faces==1 and "front" or "none",
       blended=alphaTrack or mat.alpha<1 or tex and (tex.format==1 or tex.format==6),
@@ -160,6 +162,36 @@ local function animate(parts,tick,clip)
   end
 end
 
+-- Each room mechanism owns its playback state. Pattern-only clips
+-- select an image without modifying the model's joints or UVs.
+local function mechanism(field,p,parts,time)
+  local frame,index=require("src.core.game5.field.LeagueProps").frame(field,p,parts.prop,nil,time)
+  local clip=parts.clips[index]
+  if parts.lastClip==index and parts.lastFrame==frame then return end
+  for _,track in ipairs(clip.tracks) do
+    if track.type=="BCA0" then
+      animate(parts,frame,track.anim)
+    elseif track.type=="BTP0" or track.type=="BTA0" then
+      -- Prop 103 plays a texture transform alongside its joint animation.
+      -- Sampling that transform by node index would overwrite the pose.
+      local set=parts.set
+      for _,part in ipairs(parts) do
+        if track.anim.tracks[part.material] then
+          local sample=track.anim:sample(frame,part.material)
+          if track.type=="BTA0" then
+            part.scroll={sample.offsetU,sample.offsetV}
+          else
+            local tex=set.textures[sample.texture]
+            local pal=set.palettes[sample.palette or part.palette]
+            part.mesh:setTexture(image(set,tex,pal,part.wrap))
+          end
+        end
+      end
+    end
+  end
+  parts.lastClip,parts.lastFrame=index,frame
+end
+
 -- In the AB archive the first half of the directory points to model
 -- definitions and their animations. The second half points to the BMDs.
 local function propBank(cart,indoor,id)
@@ -180,10 +212,18 @@ local function propBank(cart,indoor,id)
     if not entry.parts then
       local at = entry.address
       local clips=Effects.clips(r,entry.clips,index,indoor) or Wheel.clips(r,entry.clips,index,indoor)
+      if indoor and id>=51 and id<=53 and not clips then
+        clips=require("src.core.game5.field.LeagueProps").clips(r,entry.clips,index,indoor)
+      end
       entry.doorClips=clips and clips.door
       entry.scripted=clips and clips.scripted
       local tag=indoor and index==140 and "smoke" or nil
-      entry.parts = meshes(r.sub(at,r.u32(at+8)),set,tag,clips and clips.motion,clips and clips.color)
+      entry.parts = meshes(r.sub(at,r.u32(at+8)),set,tag,clips and clips.motion,clips and clips.color,
+        clips and clips.pattern)
+      if clips and clips.leagueClips then
+        entry.parts.prop,entry.parts.clips,entry.parts.set=index,clips.leagueClips,set
+        entry.scripted=nil
+      end
     end
     return entry
   end
@@ -294,6 +334,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     self.blocks,self.textures,self.banks,self.sprites = {},{},{},{}
     self.liftMeshes,self.iceMeshes,self.stoneMeshes=nil,nil,nil
     self.coasterMeshes,self.cannonMeshes,self.dragonMeshes=nil,nil,nil
+    self.leagueStatueMeshes=nil
   end
   local shader = self.shader
   local pose = self.field:pose(p)
@@ -303,7 +344,9 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   local cannons=zone.id==108 and require("src.core.game5.field.CannonView")
   local coaster=zone.id==63 and require("src.core.game5.field.CoasterView")
   local sand=self.field.sand or RelicCastle.uses(p)
-  local heroLift=0
+  local chamber=LeagueFloor.uses(p)
+  local statue=zone.id==137 and require("src.core.game5.field.LeagueStatueView")
+  local heroLift=statue and statue.heroLift(self.field,time) or 0
   local ice=zone.id==114 and require("src.core.game5.field.IceGym")
   local dragon=zone.id==121 and require("src.core.game5.field.DragonView")
   local ride=cannons or coaster
@@ -312,6 +355,8 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   elseif ice then
     if motion then playerX,playerY,elevation=ice.position(self.field,p,motion)
     else elevation=ice.height(self.field,playerX,playerY) end
+  elseif chamber then
+    elevation=LeagueFloor.height(p,playerY)
   elseif sand then
     local tx,ty,h=RelicCastle.position(self.field)
     if tx then playerX,playerY=tx,ty end
@@ -394,15 +439,20 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       dx,dz=((cx+0.5)*span-x)*16,((cy+0.5)*span-y)*16
     end
     for _,model in ipairs(self:block(index,area)) do
-      if not model.smoke or smokeFrame and smokeFrame<model.parts.anim.frames then
-        if model.door then
+      local scripted
+      if model.scripted then
+        scripted=Effects.propFrame(p,self.field.scriptProp,model.scripted,model.parts.anim.frames,time)
+      end
+      if (not model.scripted or scripted) and (not model.smoke or smokeFrame and smokeFrame<model.parts.anim.frames) then
+        if model.parts.clips then
+          mechanism(self.field,p,model.parts,time)
+        elseif model.door then
           local doorX = cx*32+floor(15.5+model.x/16)
           local doorY = cy*32+floor(16+model.z/16)
           local action,frame = Effects.door(pose,doorX,doorY)
           animate(model.parts,frame or 0,model.door[action or "open"])
-        elseif model.scripted then
-          local frame=Effects.propFrame(p,self.field.scriptProp,model.scripted,model.parts.anim.frames,time)
-          animate(model.parts,frame,model.parts.anim)
+        elseif scripted then
+          animate(model.parts,scripted,model.parts.anim)
         elseif model.parts.anim then
           animate(model.parts,model.smoke and smokeFrame or floor(30*time))
         end
@@ -429,7 +479,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       end
     end
   end
-  local view=ride or dragon or ice and require("src.core.game5.field.IceGymView")
+  local view=statue or ride or dragon or ice and require("src.core.game5.field.IceGymView")
     or stones and not self.field.hideActors and StoneView
     or lifts and require("src.core.game5.field.LiftView")
   if view then
@@ -527,6 +577,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
           or roof and Effects.roof(self.field,p,npc.x,npc.y)
           or winter and Winter.height(self.field,p,npc.x,npc.y)
           or tower and TowerView.height(self.field,p,npc.x,npc.y)
+          or chamber and LeagueFloor.height(p,npc.y)
           or sand and RelicCastle.height(self.field,p,npc.x,npc.y)
         actor(tex,npc.dir,npc.frame or 0,npc.x,npc.y,npc.lift,npc.textureIndex,false,npc.rail,level,npc)
         if npc.icon then icon=npc end
@@ -569,6 +620,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
         or stones and StoneView.height(self.field,p,icon.x,icon.y)
         or winter and Winter.height(self.field,p,icon.x,icon.y)
         or tower and TowerView.height(self.field,p,icon.x,icon.y)
+        or chamber and LeagueFloor.height(p,icon.y)
         or sand and RelicCastle.height(self.field,p,icon.x,icon.y)
         or roof and Effects.roof(self.field,p,icon.x,icon.y) or Forest.height(self.field,p,icon.x,icon.y)
       local dx,dy,dz=(icon.x-x)*16,level-elevation,(icon.y-y)*16

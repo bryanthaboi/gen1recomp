@@ -168,6 +168,14 @@ shortcut directly from source and packaged builds.
   step toward trainer 275 in Opelucid Gym. The automated route now
   includes those inputs and allows two retries against the rival.
   Battle outcomes can vary.
+* **Pokémon League.** From the League entrance save, the player
+  caught Boldore and Durant and trained Durant to level 55 before
+  accepting the challenge. The statue stayed closed until the player
+  won all four battles. Each room's pad returned the player to the
+  courtyard. Continue preserved all four wins at (31, 48). After the
+  statue opened, the player saved, reloaded and used Continue at the
+  stairs (30, 83). A separate loss check returned the player to the
+  League Pokémon Center.
 * **Battle presentation, formations and offline activities.** Targeted
   LuaJIT and LÖVE checks verified form, gender and shiny Pokémon sprites
   (`60` distinct form blocks in `a/0/0/4`), trainer portraits (`0..94`
@@ -201,8 +209,8 @@ shortcut directly from source and packaged builds.
 
 ## Known limits and remaining gaps
 
-* **Campaign frontier.** The verified route ends at the Pokémon
-  League entrance. Other seasons on Twist Mountain, League battles, both credits
+* **Campaign frontier.** The verified route ends at the stairs beyond
+  the Elite Four. Other seasons on Twist Mountain, the ending, both credits
   sequences and postgame remain unverified.
 * **Raw `.sav` files.** Existing 512 KiB cartridge `.sav` files are not
   imported, converted or exported; Black preserves existing files

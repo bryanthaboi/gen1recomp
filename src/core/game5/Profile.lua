@@ -101,6 +101,9 @@ local function location(p,field,legacy)
     if not require("src.core.game5.field.IceGym").available(field) then return false,"ice" end
   elseif p.map=="zone:121" then
     if not require("src.core.game5.field.Dragons").available(field) then return false,"dragon" end
+  elseif p.map=="zone:137" then
+    -- Courtyard movement needs the ramp data even while on the grid.
+    if not require("src.core.game5.field.League").available(field) then return false,"rail" end
   end
   local tile,err=field:tile(p,p.x,p.y)
   if p.rail~=nil and (not tile or tile=="wall") and err=="Missing or damaged rail data. Please re-import Black." then
