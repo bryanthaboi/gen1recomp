@@ -1,5 +1,6 @@
 -- The lobby script selects the performer and branches on the result.
 -- Only the activity knows which outfits are available in the cartridge.
+local Records=require("src.core.game5.activities.MusicalRecords")
 local Musical={}
 local function activity()
   return require("src.core.game5.activities.Musical")
@@ -14,7 +15,43 @@ function Musical.prepare(s)
   s.canDress=checked(api.available(s.g.cart,s.g.player))
 end
 
+-- Overlay 10 +0x83a4. Only the questions the lobby asks after a show.
+local function query(s,kind,arg)
+  local state=Records.state(s.g.player)
+  if kind==0 then return state.stagings or 0
+  elseif kind==1 then return state.wins or 0
+  elseif kind==2 then return state.score or 0
+  elseif kind==6 then return Records.styled(state) and 1 or 0
+  elseif kind==7 then return state.photo and 1 or 0
+  elseif kind==15 then return Records.owns(state,arg) and 1 or 0 end
+  error("unsupported Musical query "..kind)
+end
+
 function Musical.install(C)
+  C[0x5d]=function(s)
+    local kind,slot,value=s:byte(),s:byte(),s:value()
+    local text=s.g.text
+    if kind==1 then s.slots[slot]=text:get(79,value+3)
+    elseif kind==3 then s.slots[slot]=text:get(75,value)
+    elseif kind==4 then s.slots[slot]=text:get(75,value+4)
+    elseif kind==7 then
+      local a,b,c=Records.summary(Records.state(s.g.player))
+      s.slots[0],s.slots[1],s.slots[2]=text:get(75,a),text:get(75,b),text:get(75,c)
+    else error("unsupported Musical word "..kind) end
+  end
+  C[0x16a]=function(s)
+    local fan,kind,dest=s:value(),s:byte(),s:word()
+    s:write(dest,Records.visitor(Records.state(s.g.player),fan,kind))
+  end
+  C[0x16c]=function(s) Records.add(Records.state(s.g.player),s:value()) end
+  C[0x16d]=function(s)
+    Records.fan(Records.state(s.g.player),s:value()).gift=false
+  end
+  C[0x167]=function(s)
+    local value,kind=s:value(),s:byte()
+    assert(value==0 and kind==2,"unsupported Musical screen "..kind)
+    require("src.core.game5.activities.MusicalPhoto").open(s.g,assert(Records.state(s.g.player).photo))
+  end
   C[0x16b]=function(s)
     local mode,a,b,c=s:word(),s:word(),s:word(),s:word()
     assert(s.canDress~=nil and a==0 and b==0 and c==0,"unsupported Musical setup")
@@ -24,7 +61,8 @@ function Musical.install(C)
   end
   C[0x169]=function(s)
     local kind,arg,dest=s:byte(),s:word(),s:word()
-    assert(s.practice and arg==0,"unsupported Musical query "..kind)
+    if not s.practice then return s:write(dest,query(s,kind,arg)) end
+    assert(arg==0,"unsupported Musical query "..kind)
     if kind==11 then s:write(dest,s.canDress and 1 or 0)
     elseif kind==13 then s:write(dest,assert(s.dressed,"missing dress result"))
     else error("unsupported Musical query "..kind) end

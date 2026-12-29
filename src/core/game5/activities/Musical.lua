@@ -1,8 +1,9 @@
 -- The story lesson and the two solo counters share performer selection
 -- and placement. Only the show counter updates the Appeal record.
 local Outfit=require("src.core.game5.activities.Outfit")
+local Records=require("src.core.game5.activities.MusicalRecords")
 local Musical={}
-local shows={"Stardom","Forest Stroll","A Sweet Soirée","Exciting Nimbasa"}
+Musical.shows={"Stardom","Forest Stroll","A Sweet Soirée","Exciting Nimbasa"}
 
 function Musical.eligible(cart,mon)
   local outfit,err=Outfit.new(cart,mon)
@@ -40,15 +41,12 @@ function Musical.select(g)
 end
 
 local function dress(g,index)
-  local outfit,err=Outfit.new(g.cart,g.player.party[index])
+  local mon=g.player.party[index]
+  local outfit,err=Outfit.new(g.cart,mon,Records.owned(Records.state(g.player)))
   if not outfit then return nil,err or "This Pokémon can't play Dress Up." end
   local track=g.track
   g:music(1108)
-  for _,prop in ipairs(outfit.props) do
-    if Outfit.position(outfit,prop.id) and g:ask("Equip "..g.text:get(79,prop.id+3).."?") then
-      Outfit.equip(outfit,prop.id)
-    end
-  end
+  require("src.core.game5.activities.Dressing").open(g,outfit,mon)
   g:music(track)
   return outfit
 end
@@ -58,6 +56,35 @@ function Musical.dress(g,index)
   if not outfit then return nil,err end
   -- Bank 82 messages 5 and 8 distinguish an undecorated performer.
   return outfit.count>0 and 1 or 0
+end
+
+-- Member 156 entry 5. The owner reads one comment per performer, from
+-- the last place to the first.
+function Musical.review(g,result,stage)
+  local top,low=0,255
+  for i=0,3 do
+    top,low=math.max(top,result.scores[i]),math.min(low,result.scores[i])
+  end
+  local function say(id,...)
+    local words={...}
+    local line=g.text:get(83,id,true):gsub("{(%x+):(%d+)}",function(kind,key)
+      if kind=="be01" then return "\f" end
+      if kind=="be00" then return "\n" end
+      return assert(words[tonumber(key)+1],"unsupported message token "..kind)
+    end)
+    g:say((line:gsub("%s+$","")))
+  end
+  say(top>=100 and 8 or low>=70 and 5 or low>=30 and 6 or 7)
+  for rank=4,1,-1 do
+    local i=result.order[rank]
+    local name=i==result.player and g.player.name or stage.trainers[i]
+    local style,score=result.styles[i],result.scores[i]
+    local word=g.text:get(75,style+4)
+    say(style==4 and 10 or 9,name,word)
+    say(score>=100 and 11 or score>=70 and 12 or score>=40 and 13 or score>=30 and 14
+      or score>=20 and 15 or 16,name,word)
+  end
+  say(17)
 end
 
 function Musical.play(g,state,practice)
@@ -70,20 +97,25 @@ function Musical.play(g,state,practice)
   if not index then return end
   local show
   if not practice then
-    show=choose(g,"Choose a Musical",shows)
+    show=choose(g,"Choose a Musical",Musical.shows)
     if not show then return end
   end
   local outfit,reason=dress(g,index)
   if not outfit then return g:say(reason) end
   if practice then
     g:say(outfit.count.." Props equipped, including "..#outfit.hands.." hand Props.")
-  elseif g:ask("Begin "..shows[show].."?") then
+  elseif g:ask("Begin "..Musical.shows[show].."?") then
     local performance=require("src.core.game5.activities.MusicalPerformance")
-    local result,stage=performance.play(g,state,show,shows[show],g.player.party[index],outfit)
+    local result,stage=performance.play(g,state,show,Musical.shows[show],g.player.party[index],outfit)
     if not result then
       if stage then g:say(stage) end
       return
     end
+    Musical.review(g,result,stage)
+    local Photo=require("src.core.game5.activities.MusicalPhoto")
+    local taken=Records.photo(stage,result,require("src.core.game5.Clock").date(g.player))
+    Photo.open(g,taken)
+    if g:ask((g.text:get(78,3):gsub("\n"," "))) then state.photo=taken end
     local lines={}
     for rank,i in ipairs(result.order) do
       local name=stage.names[i]..(i==result.player and " (you)" or "")

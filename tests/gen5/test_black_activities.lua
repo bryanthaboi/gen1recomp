@@ -43,11 +43,23 @@ local function visit(zone,x,y,choices)
   assert(g.field:tile(p,x,y+1)=="floor","counter requires walkable approach")
   g.line=nil
   local co=coroutine.create(function() return Services.interact(g,g.field:tile(p,x,y),x,y) end)
-  local ok,handled=coroutine.resume(co)
+  local function step(choice)
+    local ok,handled=coroutine.resume(co,choice)
+    while ok and g.service and g.service.screen and coroutine.status(co)~="dead" do
+      local s=g.service
+      for i,prop in ipairs(s.outfit and s.outfit.props or {}) do
+        s.index=i
+        if prop.id==28 or prop.id==63 then s.screen.press(g,"a") end
+      end
+      ok,handled=coroutine.resume(co)
+    end
+    return ok,handled
+  end
+  local ok,handled=step()
   for _,choice in ipairs(choices) do
     assert(ok,handled)
     assert(g.service and g.service.rows[choice],g.line or "unexpected menu")
-    ok,handled=coroutine.resume(co,choice)
+    ok,handled=step(choice)
   end
   assert(ok,handled)
   if coroutine.status(co)~="dead" then ok,handled=coroutine.resume(co) end

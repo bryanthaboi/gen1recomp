@@ -6,9 +6,18 @@ counters.
 
 ## Rehearse or enter a show
 
-Choose an eligible Pokémon from your party. At the rehearsal counter,
-try on the starter Props that fit your performer. Rehearsal leaves your
-scores unchanged.
+Choose an eligible Pokémon from your party to enter the dressing room.
+The Prop Case starts with 15 Props. Rings on the performer show where
+the selected Prop fits: green is free, yellow holds this Prop and grey
+holds another one.
+
+* Tap a ring to place the Prop there, or to take it off again.
+* Without a pointer, press **A** to move the Prop to its next free place.
+  After the last one, it goes back into the case.
+* Press **B** or choose **Done** when you are ready.
+
+A cross marks a Prop that does not fit this Pokémon. Rehearsal leaves
+your scores unchanged.
 
 At the show counter, choose **Stardom**, **Forest Stroll**, **A Sweet
 Soirée** or **Exciting Nimbasa**. Equip your Props and confirm to join
@@ -29,10 +38,15 @@ mode, tap the lower screen. Each equipped hand Prop can be used once.
 **Used** means you spent the Prop. **Scored** means it earned a bonus.
 Try to leave about three seconds between your Appeal and another
 performer's. Overlapping Appeals can cost both performers their bonuses.
-Each Appeal takes the spotlight, and its Prop leaves the performer's hand.
+Each Appeal takes the spotlight. Its Prop spins, sheds sparkles, floats
+away, flies off or pulses, depending on the kind of Prop.
 A last-second Appeal can still score during the finale.
 
 ## Results and saves
+
+The owner comments on every performer, from last place to first. Then
+you see the photo of the show and can hang it in the lobby. Look at the
+frame on the lobby's back wall to see it again.
 
 The results rank all four performers. Each show's style weights and
 the Props worn by all four performers determine the base scores.
@@ -40,7 +54,9 @@ A successful Appeal adds the value of its hand Prop again.
 
 Save after returning to the field to keep your cumulative points and
 your best Appeal count for each show (up to two). Higher totals can
-bring new opponents into the cast. Older saves keep their best counts
+bring new opponents into the cast and more visitors into the lobby. Talk
+to the visitors after a show, because some of them give you a new Prop.
+The theater owner also rewards five and ten first places. Older saves keep their best counts
 and start with zero cumulative points. Press **B** during a show to
 cancel without changing either record.
 
@@ -52,10 +68,11 @@ Your saves stay separate from the imported files.
 
 * The story playtest covered the lesson. Separate checks used prepared
   profiles for the theater counters. Some forms remain unverified.
-* Free placement of Props, audience reviews, saved theater photographs,
-  fan Prop gifts and two-player wireless Musicals remain unavailable.
-* The stage leaves out blinking, a few particle effects, screen fades
-  and the flight of a used hand Prop.
+* Two-player wireless Musicals remain unavailable, and so does the Prop
+  that the owner gives for playing one with friends.
+* The birthday Prop needs the birthday stored in the DS itself, which a
+  save here does not have.
+* The stage leaves out blinking and screen fades.
 * Downloadable Musical shows and external background installers are
   unsupported. See [C-Gear and Pokédex backgrounds](black-skins.md).
 
