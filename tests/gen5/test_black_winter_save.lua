@@ -45,9 +45,7 @@ local function check()
 
   g=Game.new()
   g:init(cart,{blackMusicVol=0,blackSfxVol=0})
-  g:press("a")
-  g:press("a")
-  for _=1,150 do g:step(1/60) end
+  require("tests.support.black_title")(g)
   T.check(g.mode=="titlesave" and g.continue and g.continue.season==4 and not g.recovered,
     "title reads the original winter save")
   g:press("a")

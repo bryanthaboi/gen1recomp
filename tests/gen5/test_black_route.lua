@@ -20,8 +20,7 @@ for choice=1,3 do
   local continued=Game5.new()
   continued:init(cart,{})
   continued:press("a")
-  continued:press("a")
-  for _=1,23 do continued:update(0.1) end
+  require("tests.support.black_title")(continued)
   assert(continued.mode=="titlesave")
   continued:press("down")
   continued:press("a")
@@ -29,8 +28,9 @@ for choice=1,3 do
   assert(continued.mode=="confirm")
   continued:press("b")
   assert(continued.mode=="title")
+  for _=1,5 do continued:update(0.1) end
   continued:press("a")
-  for _=1,23 do continued:update(0.1) end
+  for _=1,26 do continued:update(0.1) end
   continued:press("a")
   assert(continued.mode=="startrow")
   for _=1,27 do continued:update(1/60) end

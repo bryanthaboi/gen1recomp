@@ -96,7 +96,7 @@ local function verify()
     end
     return digest
   end
-  assert(Opening.music(339/60) == nil and Opening.music(340/60) == 1173)
+  assert(Opening.music(360/60) == nil and Opening.music(361/60) == 1173)
   assert(Opening.music(22) == 1003 and Opening.music(68) == 1004)
   assert(Opening.music(Opening.duration) == nil)
   for _,s in ipairs{1,4,8,12,23,31,45,61,66,71} do
@@ -111,7 +111,7 @@ local function verify()
   end
   check("backdrop-title","title",0,nil,nil,nil,nil,nil,1)
   for _,s in ipairs{0.35,1,3,6,11,12,23,48,76} do
-    local top = s<689/60
+    local top = s<691/60
     check("dual-logo"..s,"title",s,nil,nil,nil,nil,nil,top and 1 or 2)
     check("dual-dragon"..s,"title",s,nil,nil,nil,nil,nil,top and 2 or 1)
   end
@@ -119,9 +119,9 @@ local function verify()
   assert(not opening:resumeTitle(12,"down"))
   assert(opening:resumeTitle(12,"a"))
   assert(not opening:resumeTitle(13,"a"),"next press must start the game")
-  local idle=check("dual-dragon-idle","title",12,nil,nil,nil,nil,nil,2)
-  assert(idle==check("dual-dragon-loop","title",12+318/60,nil,nil,nil,nil,nil,2))
-  assert(idle~=check("dual-dragon-flap","title",12+319/60,nil,nil,nil,nil,nil,2))
+  local idle=check("dual-dragon-idle","title",12+2/60,nil,nil,nil,nil,nil,2)
+  assert(idle==check("dual-dragon-loop","title",12+320/60,nil,nil,nil,nil,nil,2))
+  assert(idle~=check("dual-dragon-flap","title",12+321/60,nil,nil,nil,nil,nil,2))
   check("backdrop-timeout","title",Opening.titleDuration,nil,nil,nil,nil,nil,2)
   for _,s in ipairs{0.5,1.5} do
     check("cry-logo"..s,"cry",s,nil,nil,nil,nil,nil,1)

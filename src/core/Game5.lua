@@ -778,8 +778,11 @@ function Game5:press(key)
     self.audio:effect(dirs[key] and 1352 or key=="b" and 1361 or m=="gender" and 1357 or 1356)
   end
   if m=="opening" then
-    if key=="a" or key=="start" or key=="b" then openTitle(self) end
+    if (key=="a" or key=="start" or key=="b") and self.opening:skip(self.time) then
+      self.audio:fadeMusic(0,4)
+    end
   elseif m=="title" then
+    if self.time-self.since<Opening.titleReady then return end
     if self.opening:resumeTitle(self.time-self.since,key) then return end
     if key=="a" or key=="start" then
       self.audio:fadeMusic(0,4)
@@ -912,14 +915,15 @@ function Game5:step(dt)
     require("src.core.game5.menu.Services").update(self,dt,held)
   end
   if self.background=="opening" then
+    self.time=self.opening:skipped(self.time) or self.time
     if self.time>=Opening.duration then openTitle(self)
-    else self:music(Opening.music(self.time)) end
+    elseif not self.opening.skipping then self:music(Opening.music(self.time)) end
   elseif self.background=="title" then
     local elapsed=self.time-self.since
     if elapsed>=Opening.titleDuration then
       self:music(nil)
       self:scene("opening")
-      self.time,self.since=0,0
+      self.time,self.since=Opening.again,0
     elseif elapsed>=Opening.titleFade and elapsed-dt<Opening.titleFade then
       self.audio:fadeMusic(0,16)
     end
