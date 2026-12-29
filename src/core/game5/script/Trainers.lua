@@ -97,9 +97,11 @@ function Trainers.install(C)
   end
   C[0x83]=function(s)
     -- This command reads the encounter layout, distinct from the map's
-    -- sight type. Tower trainers use type 11 with single battle rosters.
+    -- sight type. Tower trainers use type 11. Route 9's two type 13
+    -- trainers have single rosters, separate from the paired team 157.
     local a=s.object
-    local single=a.trainer==11 and not a.partner and opponent(s,number(a)).format==0
+    local route9=s.zone.id==348 and a.trainer==13 and (a.script==3180 or a.script==3181)
+    local single=(a.trainer==11 or route9) and not a.partner and opponent(s,number(a)).format==0
     assert(a.trainer==1 or a.trainer==2 or single,"unsupported trainer sight type")
     s:write(s:word(),s.object.partner and 1 or 0)
   end

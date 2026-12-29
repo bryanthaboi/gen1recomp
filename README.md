@@ -17,8 +17,9 @@ Press **F6** to switch between one screen and two stacked screens.
   badge in Icirrus City, climbed Dragonspiral Tower and flew back
   to Nimbasa City after catching a Woobat. The run continued through
   Relic Castle, the Nacrene Museum meeting, winter Route 8 and
-  Tubeline Bridge to the start of Route 9. The eighth badge, Pokémon
-  League, credits and postgame remain unverified in the campaign.
+  Tubeline Bridge. The player then crossed Route 9 and reached the
+  Pokémon Center in Opelucid City. The eighth badge, Pokémon League,
+  credits and postgame remain unverified in the campaign.
 
 HeartGold and Black support [API 3 mods](docs/mod-api-ds.md)
 that explicitly target them. Select a game in the launcher and open **Mods**

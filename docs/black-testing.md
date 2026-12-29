@@ -145,6 +145,12 @@ shortcut directly from source and packaged builds.
   the bridge meeting and saved and reloaded just beyond the east
   gate. Prepared checks covered slide stops, both bridge entrances
   and restoring bridge crowds without resetting trainer wins.
+* **Route 9 and Opelucid City.** The player defeated trainer 181,
+  attended the city gathering and followed the escort into the
+  house. The meeting unlocked Gym access. After healing the party,
+  the player saved and reloaded outside the Pokémon Center. Separate
+  checks covered a trainer spotting the player, direct interaction,
+  a loss and prevention of a repeat battle after a win.
 * **Battle presentation, formations and offline activities.** Targeted
   LuaJIT and LÖVE checks verified form, gender and shiny Pokémon sprites
   (`60` distinct form blocks in `a/0/0/4`), trainer portraits (`0..94`
@@ -178,8 +184,8 @@ shortcut directly from source and packaged builds.
 
 ## Known limits and remaining gaps
 
-* **Campaign frontier.** The verified route ends at the start of
-  Route 9, east of Tubeline Bridge. Other seasons on Twist
+* **Campaign frontier.** The verified route ends outside the
+  Opelucid Pokémon Center. Other seasons on Twist
   Mountain, the eighth badge, the Pokémon League, both credits
   sequences and postgame remain unverified.
 * **Raw `.sav` files.** Existing 512 KiB cartridge `.sav` files are not

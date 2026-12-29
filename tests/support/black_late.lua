@@ -686,8 +686,61 @@ local function throughBridge(g,input)
   save()
 end
 
+local function throughCity(g,input)
+  local walk,talk,check,save=input.walk,input.talk,input.check,input.save
+  walk(361,175)
+  check("Route 9 approach")
+  save()
+
+  walk(362,175)
+  check("Route 9 trainer")
+  assert(g.battle.result=="win" and g.battle.opponent.id==181)
+  save()
+
+  walk(377,175)
+  check("Opelucid gate")
+  assert(g.player.map=="zone:131")
+  walk(15,5)
+  check("Opelucid City")
+  assert(g.player.map=="zone:120")
+  save()
+
+  walk(395,175)
+  check("Opelucid gathering")
+  assert(g.player.vars[0x40a8]==1)
+  save()
+
+  walk(418,167)
+  check("Opelucid escort")
+  assert(g.player.vars[0x40a8]==2)
+  save()
+
+  walk(418,162)
+  check("Opelucid house")
+  assert(g.player.vars[0x40a8]==3)
+  walk(418,159)
+  check("Gym access")
+  assert(g.player.map=="zone:123" and g.player.vars[0x40a8]==4 and g.player.flags[620])
+  save()
+
+  walk(8,14)
+  check("Opelucid return")
+  assert(g.player.map=="zone:120")
+  walk(425,172)
+  assert(g.player.map=="zone:122")
+  walk(7,12)
+  talk("up")
+  for _,mon in ipairs(g.player.party) do assert(mon.hp==mon.maxHp) end
+  walk(7,19)
+  assert(g.player.x==425 and g.player.y==173)
+  check("Opelucid Center")
+  assert(g.player.map=="zone:120")
+  save()
+end
+
 return function(g,input)
-  if g.player.map=="zone:158" then return throughBridge(g,input) end
+  if g.player.map=="zone:158" then throughBridge(g,input) end
+  if g.player.map=="zone:348" then return throughCity(g,input) end
   if g.player.map=="zone:205" then returnToNimbasa(g,input) end
   if g.player.map=="zone:62" then return throughCastle(g,input) end
   if g.player.map=="zone:107" then throughMountain(g,input) end

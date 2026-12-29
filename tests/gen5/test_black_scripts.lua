@@ -297,6 +297,34 @@ if path then
     T.eq(count,1,"one tower battle")
     field:clearAnimation()
   end
+  for _,case in ipairs({{"right","win"},{"right","lose"},{"up","win"}}) do
+    local game=session()
+    local p=game.player
+    p.map,p.x,p.y,p.dir="zone:348",362,175,case[1]
+    p.party[1].hp=30
+    local count=0
+    function game:fight(kind,options)
+      count=count+1
+      T.check(kind=="trainer" and options.trainerId==181 and not options.secondTrainerId,
+        "Route 9 single roster")
+      return case[2]
+    end
+    if p.dir=="right" then T.check(Story.step(game,{x=361,y=175}),"Route 9 sight")
+    else
+      p.y=174
+      game:event(Story.talk,"actor",362,173)
+    end
+    game:finish()
+    T.eq(game.scriptError,nil,"Route 9 trainer")
+    if case[2]=="lose" then
+      T.check(p.map=="home" and not (p.defeatedTrainers and p.defeatedTrainers[181]),
+        "Route 9 loss preserves opponent")
+    else
+      T.check(p.defeatedTrainers[181] and not Story.step(game),"Route 9 win persists")
+    end
+    T.eq(count,1,"one Route 9 battle")
+    field:clearAnimation()
+  end
   for _,x in ipairs({64,65}) do
     local game=session()
     local p=game.player
@@ -951,6 +979,19 @@ if path then
       "bridge rematches affect only the designated trainers")
     Story.clearStreet(game)
     field:clearAnimation()
+  end
+  do
+    local game=session()
+    local p=game.player
+    for i,pos in ipairs({{395,175,"right"},{418,167,"up"},{418,162,"up"}}) do
+      p.map,p.x,p.y,p.dir="zone:120",unpack(pos)
+      T.check(Story.step(game),"city approach")
+      game:finish()
+      T.check(p.vars[0x40a8]==i and not p.flags[620],"door remains guarded")
+    end
+    game:event(Story.warp,assert(field:tile(p,418,159)))
+    game:finish()
+    T.check(p.map=="zone:123" and p.vars[0x40a8]==4 and p.flags[620],"door guard released")
   end
   for i=1,6 do
     local game=session()

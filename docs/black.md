@@ -20,7 +20,9 @@ Fly with HM02 and flew to Nimbasa City. From there, the player
 crossed Route 4, descended through Relic Castle and resumed at
 Desert Resort with Continue. After the museum meeting in Nacrene
 City, the player returned to Icirrus, won the rival battle on
-Route 8 and crossed Tubeline Bridge to Route 9.
+Route 8 and crossed Tubeline Bridge to Route 9. In Opelucid City,
+the player followed the escort to the house, unlocked Gym access
+and healed at the Pokémon Center.
 See the [playtest notes](black-testing.md) for what each check covered.
 
 In Nimbasa Gym, stand at a platform and press **Up** to board. If a
