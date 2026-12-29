@@ -434,6 +434,7 @@ local function screen(g,index)
   if m=="castleRise" then return require("src.core.game5.field.CastleRise").draw(g,index) end
   if m=="castleDemo" then return require("src.core.game5.field.CastleDemo").draw(g,index) end
   if m=="railMap" and index~=2 then return require("src.core.game5.script.Trains").draw(g) end
+  if m=="words" then return g.words:draw(index) end
   if m=="testResult" then return require("src.core.game5.script.Institute").draw(g,index) end
   if m=="cruise" then return require("src.core.game5.field.Cruise").draw(g,index) end
   if m=="drawbridge" then return require("src.core.game5.field.Drawbridge").draw(g,index) end
@@ -570,6 +571,7 @@ function View.tap(g,x,y)
   elseif m=="field" then return g:press("start")
   elseif m=="menu" then return g:menuAction(g.menu:tap(x,y))
   elseif m=="options" then return g:optionsAction(g.options:tap(x,y))
+  elseif m=="words" then return g:acceptWords(g.words:tap(x,y))
   elseif m=="services" then return require("src.core.game5.menu.Services").tap(g,x,y)
   elseif m=="party" then
     if not g.usingPotion and x<184 and y>=160 then return g:press("select") end

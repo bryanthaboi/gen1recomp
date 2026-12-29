@@ -679,6 +679,10 @@ function Game5:acceptName(done,name)
   if done then self:resume(name) end
 end
 
+function Game5:acceptWords(done,words)
+  if done then self:resume(words) end
+end
+
 function Game5:menuAction(choice)
   if choice==6 then
     self.mode="field"
@@ -757,6 +761,7 @@ function Game5:press(key)
     return
   end
   if m=="cry" then return end
+  if m=="words" then return self:acceptWords(self.words:press(key)) end
   if m=="titlesave" and self.refused and key~="b" then return end
   if m~="field" and m~="opening" and m~="title" and m~="battle" and m~="dialogue"
       and m~="menu" and m~="name" and m~="options" then
