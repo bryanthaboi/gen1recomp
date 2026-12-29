@@ -110,7 +110,7 @@ local function trainer(view,b,camera,speaking)
   local t=b.elapsed*60
   if speaking then
     local who=b.opponent
-    if b.partner and b.trainer==b:msg(190,b.partner.id) then who=b.partner end
+    if b.partner and b.trainer==b:owner(b.partner) then who=b.partner end
     local id=b.kind=="trainer" and trainerId(b,who) or trainerId(b)
     if not id then return end
     local f=b.trainerOnStage and 1 or clamp(Motion.trainerTick(b)/16)
@@ -297,7 +297,7 @@ local function drawTeam(view,b,team,back,compact,camera,time)
   return focusHp,extras
 end
 
-function View:draw(b,time,screen)
+local function drawScreen(self,b,time,screen)
   local g=love.graphics
   local e=b.effect
   if screen==2 then return self.controls:lower(b,time) end
@@ -361,6 +361,11 @@ function View:draw(b,time,screen)
     self.controls:moves(b)
   end
   g.setColor(white)
+end
+
+function View:draw(b,time,screen)
+  drawScreen(self,b,time,screen)
+  if screen~=1 and b.tape and b.tape.playing then self.controls:quit() end
 end
 
 return View

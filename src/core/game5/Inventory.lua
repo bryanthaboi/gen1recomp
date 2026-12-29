@@ -67,7 +67,7 @@ function Inventory.info(cart,id)
 end
 
 function Inventory.usable(cart,id)
-  if id==78 or Repel.isItem(id) then return true end
+  if id==78 or id==465 or Repel.isItem(id) then return true end
   local i=Inventory.info(cart,id)
   return i and (i.machine or i.candy or i.stone or i.revive or i.hp and (i.hp>0 or i.pp>0 or i.cure>0))
 end
@@ -172,7 +172,7 @@ end
 
 function Inventory.use(data,p,id,index,slot)
   local mon=p.party[index]
-  if id==78 or Repel.isItem(id) or not mon or not Inventory.usable(data.cart,id)
+  if id==78 or id==465 or Repel.isItem(id) or not mon or not Inventory.usable(data.cart,id)
       or Inventory.count(p,id)<1 then return false end
   local info=Inventory.info(data.cart,id)
   local Progression=require("src.core.game5.Progression")

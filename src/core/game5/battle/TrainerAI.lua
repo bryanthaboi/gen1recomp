@@ -1,6 +1,7 @@
 -- Battle-local orders. A trainer's bag belongs to that trainer even when
 -- two opponents share the field. Reserve at selection and consume on use.
 local Rules=require("src.core.game5.battle.Rules")
+local dice=require("src.core.game5.battle.Random").dice
 local AI={}
 local healing={[17]=20,[23]=math.huge,[25]=200,[26]=50}
 local boosts={[56]="focus",[57]=2,[58]=3,[59]=4,[61]=5,[62]=6}
@@ -33,8 +34,8 @@ function AI.use(b,action)
   local owner,mon,id=action.owner,action.source,action.item
   if mon.hp<=0 or owner.items[action.index]~=id then return false end
   owner.items[action.index]=0
-  local name=owner.name or b:msg(190,owner.id)
-  b:say(b:msg(15,35,b:msg(191,owner.class),name,b:msg(54,id)))
+  local name,class=b:owner(owner)
+  b:say(b:msg(15,35,class,name,b:msg(54,id)))
   local stages=b.stages[mon]
   if id==23 or id==27 then
     mon.status,mon.sleepTurns,stages.confused,stages.toxic=nil,nil,nil,nil
@@ -80,7 +81,7 @@ function AI.move(b,source,targets,owner)
         elseif mon==source or not ally then
           choice=move.heal>0 and (source.hp*2<=source.maxHp and 110 or -1) or 25
         end
-        if choice and not owner then choice=math.random(65536) end
+        if choice and not owner then choice=dice(65536) end
         if choice and (not score or choice>score) then
           best,target,score=slot,mon,choice
         end

@@ -11,6 +11,8 @@ local Formation = require("src.core.game5.battle.Formation")
 local Rewards = require("src.core.game5.battle.Rewards")
 local Balls = require("src.core.game5.battle.Balls")
 local TrainerAI = require("src.core.game5.battle.TrainerAI")
+local Random = require("src.core.game5.battle.Random")
+local dice = Random.dice
 local Battle = {}
 Battle.__index = Battle
 
@@ -48,6 +50,11 @@ function Battle:msg(bank,id,...)
   local slots={...}
   local line=self.data.text:get(bank,id):gsub("{be%x%x:%d+}","")
   return (line:gsub("{%x+:(%d+)}",function(n) return tostring(assert(slots[tonumber(n)+1])) end))
+end
+
+-- Facility rosters name their trainers in bank 11 instead of bank 190.
+function Battle:owner(trainer)
+  return trainer.name or self:msg(190,trainer.id),self:msg(191,trainer.class)
 end
 
 local function wording(b,mon)
@@ -242,8 +249,8 @@ local function attack(b,source,target,slot,extra,spread)
   for hit=1,Rules.hits(b,source,move) do
     local power=Rules.power(b,source,target,move,effectiveness)
     local damage=math.floor((math.floor(2*source.level/5)+2)*power*offense/defense/50)+2
-    local crit=ability~=4 and ability~=75 and b.kind~="tutorial" and math.random(b.stages[source].focus and 4 or 16)==1
-    damage=math.floor(damage*(crit and 2 or 1)*math.random(85,100)/100)
+    local crit=ability~=4 and ability~=75 and b.kind~="tutorial" and dice(b.stages[source].focus and 4 or 16)==1
+    damage=math.floor(damage*(crit and 2 or 1)*dice(85,100)/100)
     if same then damage=math.floor(damage*(Rules.ability(b,source)==91 and 2 or 1.5)) end
     damage=Rules.damage(b,source,target,move,math.max(1,math.floor(damage*effectiveness*(spread and 0.75 or 1))))
     local old=target.hp
@@ -254,7 +261,7 @@ local function attack(b,source,target,slot,extra,spread)
     if effectiveness~=1 then say(b,b:msg(15,effectiveness>1 and 78 or 79)) end
     Rules.afterHit(b,source,target,move,old-target.hp)
     if source.hp==0 or target.hp==0 then break end
-    if old>target.hp and move.flinch>0 and ability~=39 and math.random(100)<=move.flinch then flinch=true end
+    if old>target.hp and move.flinch>0 and ability~=39 and dice(100)<=move.flinch then flinch=true end
   end
   if not spread then Rules.finishMove(b,source,move) end
   return flinch and not b.stages[target].subHit,true
@@ -283,8 +290,8 @@ local function rivalMove(b)
     -- for +1 as player HP falls. Ties are uniform.
     if b.turn==1 then return moves[1] end
     local percent=math.floor(100*b.hero.hp/b.hero.maxHp)
-    if percent<=50 and math.random(0,255)>=128 then return moves[2] end
-    if percent<=25 and math.random(0,255)>=128 then return moves[2] end
+    if percent<=50 and dice(0,255)>=128 then return moves[2] end
+    if percent<=25 and dice(0,255)>=128 then return moves[2] end
   end
   if b.opponent and (b.opponent.ai or 0)>0 and b.opponent.ai~=16 then
     local best,score={},-math.huge
@@ -301,9 +308,9 @@ local function rivalMove(b)
       if value>score then best,score={},value end
       if value==score then best[#best+1]=slot end
     end
-    return best[math.random(#best)]
+    return best[dice(#best)]
   end
-  return moves[math.random(#moves)]
+  return moves[dice(#moves)]
 end
 
 local function useTrainerItem(b)
@@ -324,7 +331,7 @@ local function reserve(team,active,random)
       choices[#choices+1]=i
     end
   end
-  if #choices>0 then return choices[math.random(#choices)] end
+  if #choices>0 then return choices[dice(#choices)] end
 end
 
 local function sendHero(b,mon)
@@ -427,7 +434,7 @@ function Battle:escape()
   self.attempts=self.attempts+1
   local speed,other=stat(self,self.hero,4),stat(self,self.foe,4)
   if Rules.held(self,self.hero)==63 or Rules.ability(self,self.hero)==50
-    or speed>=other or math.random(256)<=math.floor(128*speed/other)+30*self.attempts then
+    or speed>=other or dice(256)<=math.floor(128*speed/other)+30*self.attempts then
     say(self,self:msg(15,72),{kind="run"})
     return true
   end
@@ -442,7 +449,7 @@ local function sendFoe(b,index)
     for _,mon in ipairs(b.partner.party) do
       if mon==b.foe then owner=b.partner break end
     end
-    b.trainer,b.class=b:msg(190,owner.id),b:msg(191,owner.class)
+    b.trainer,b.class=b:owner(owner)
   end
   b.stages[b.foe]={}
   if b.kind~="tutorial" and not b.facility and b.p.seen then require("src.core.game5.Party").sight(b.p,b.foe) end
@@ -492,7 +499,7 @@ local function fight(b,slot)
   local p2=Rules.priority(b,foe,b:move(other and other.id or 165))
   local speed=stat(b,hero,4)-stat(b,foe,4)
   if b.trickRoom then speed=-speed end
-  if p2>p1 or p2==p1 and (speed<0 or speed==0 and math.random(2)==1) then
+  if p2>p1 or p2==p1 and (speed<0 or speed==0 and dice(2)==1) then
     hero,foe,slot,other=foe,hero,other,slot
   end
   local flinch=attack(b,hero,foe,slot)
@@ -507,8 +514,11 @@ end
 
 local function victory(b)
   if b.trainer then
-    if b.partner then b.trainer,b.class=b:msg(190,b.opponent.id),b:msg(191,b.opponent.class) end
-    say(b,b:msg(15,44,b.class,b.trainer),{kind="victory"})
+    if b.partner then b.trainer,b.class=b:owner(b.opponent) end
+    if b.facility and b.partner then
+      local name,class=b:owner(b.partner)
+      say(b,b:msg(15,45,b.class,b.trainer,class,name),{kind="victory"})
+    else say(b,b:msg(15,44,b.class,b.trainer),{kind="victory"}) end
     local defeat=b.opponent.quotes[1]
     if defeat then say(b,b:msg(189,defeat),{kind="victory"}) end
     if b.facility then return end
@@ -605,7 +615,12 @@ Battle.attack,Battle.reward,Battle.victory=attack,reward,victory
 Battle.sendFoe,Battle.enemyMove=sendFoe,rivalMove
 local function script(b)
   if b.trainer then
-    say(b,b:msg(15,7,b.class,b.trainer),{kind="challenge"})
+    local line=b:msg(15,7,b.class,b.trainer)
+    if b.partner then
+      local name,class=b:owner(b.partner)
+      line=b:msg(15,9,b.class,b.trainer,class,name)
+    end
+    say(b,line,{kind="challenge"})
   end
   sendFoe(b,1)
   say(b,b:msg(15,11,b:label(b.hero)),{kind="enter",target=b.hero,firstThrow=true})
@@ -638,9 +653,12 @@ local function resume(b,answer)
   local camera=b.mode and Motion.camera(b)
   b.trainerOnStage=Motion.speaking(b.effect)
   local message,effect=b.message,b.effect
-  local ok,result=coroutine.resume(b.script,answer)
+  local tape=b.tape
+  if tape and b.mode and b.mode~="message" then tape:answer(b,answer) end
+  local ok,result=Random.with(tape and tape.roll,coroutine.resume,b.script,answer)
   assert(ok,result)
   if result then
+    if tape then tape:finish(b,result) end
     -- Keep the final prompt on both LCDs while the field fades back in.
     b.mode,b.result,b.script="done",result,nil
     b.message,b.effect=message,effect
@@ -649,8 +667,23 @@ local function resume(b,answer)
   b.cameraStart=camera
 end
 
+-- One step of a Battle Video. The recorded answer takes the place of
+-- the player's, and a video that no longer fits its battle ends there.
+function Battle:follow()
+  if self.mode=="message" then return resume(self) end
+  local answer=self.tape:peek(self)
+  if not answer then return self:halt("corrupted") end
+  resume(self,answer>0 and answer or nil)
+end
+
+function Battle:halt(result)
+  self.mode,self.result,self.script="done",result,nil
+  self.message=self.message or ""
+end
+
 function Battle:begin(p,kind,options)
   options=options or {}
+  self.tape=options.tape
   self.mode,self.effect,self.cameraStart=nil,nil,nil
   self.age,self.appeared,self.panel=0,{},0
   if self.view then self.view.art.atlases={} end
@@ -676,7 +709,7 @@ function Battle:begin(p,kind,options)
   end
   if kind=="wild" then
     if options.species then self.foe=self:mon(options.species,options.level,nil,options.form)
-    else self.foe=self.data:wild(math.random(100),options.area,options.method,self.season) end
+    else self.foe=self.data:wild(dice(100),options.area,options.method,self.season) end
     if self.foe and options.hidden then self.foe.abilitySlot=3 end
     if self.foe and options.gender and self.foe.gender
         and self.data:personal(self.foe.id,self.foe.form).genderRatio~=254
@@ -710,8 +743,11 @@ function Battle:begin(p,kind,options)
   end
   self.foes=self.foes or {self.foe}
   self.format=options.format or (self.opponent and self.opponent.format or 0)
-  if options.secondTrainerId and self.opponent and not self.facility then
+  if self.facility then self.partner=options.facilityPartner
+  elseif options.secondTrainerId and self.opponent then
     self.partner=self.data:trainer(options.secondTrainerId)
+  end
+  if self.partner then
     self.format=1
     self.foes=Formation.combine(self.opponent.party,self.partner.party)
   end
@@ -732,7 +768,16 @@ function Battle:update(dt)
   self.age=self.age+dt
   local before=self.elapsed
   self.elapsed=self.elapsed+dt
-  if self.mode~="message" then return end
+  local playing=self.tape and self.tape.playing
+  if self.mode~="message" then
+    if playing then
+      local answer=self.tape:peek(self)
+      if answer and answer>0 then self.cursor,self.showCursor=answer,true end
+      if self.elapsed>=playing.choice then self:follow() end
+    end
+    return
+  end
+  if playing and self.duration==0 and self.elapsed>=playing.message then return self:follow() end
   Sound.update(self,before,self.elapsed)
   if self.elapsed+1e-8<self.duration then return end
   if self.duration>0 or self.kind=="tutorial" and self.elapsed>=1.8 then resume(self) end
@@ -749,6 +794,10 @@ local commands={
 
 function Battle:press(key)
   if not self.script then return end
+  if self.tape and self.tape.playing then
+    if key=="b" or key=="start" then return self:halt("stop") end
+    if self.mode~="message" or key~="a" then return end
+  end
   if self.mode=="bag" and self.cursor==1 and Balls.cycle(self,key) then
     if self.audio then self.audio:effect(0x552) end
     return

@@ -3,6 +3,7 @@
 local Rules=require("src.core.game5.battle.Rules")
 local Gear=require("src.core.game5.battle.Gear")
 local AI=require("src.core.game5.battle.TrainerAI")
+local dice=require("src.core.game5.battle.Random").dice
 local Formation={}
 
 local function position(list,mon)
@@ -16,7 +17,7 @@ function Formation.wildPair(p,options,ally)
   -- The second land table supplies the species and levels. The chance of
   -- finding a pair in that grass is an estimate, separate from its rate.
   if options.paired~=nil then return options.paired end
-  return options.method==2 and math.random(100)<=40
+  return options.method==2 and dice(100)<=40
 end
 
 function Formation.configure(b,options)
@@ -28,7 +29,7 @@ function Formation.configure(b,options)
   local pair=Formation.wildPair(b.p,options,b.allyTrainer)
   if pair==nil then return end
   local other=options.secondWild
-  if not other and pair then other=b.data:wild(math.random(100),options.area,options.method,b.season) end
+  if not other and pair then other=b.data:wild(dice(100),options.area,options.method,b.season) end
   if other then b.foes[2],b.format=other,1 end
 end
 
@@ -60,6 +61,11 @@ local function bench(team,active,reserved)
   end
 end
 
+-- A Multi Train team fights on until both trainers are out of Pokémon.
+local function standing(b)
+  return bench(b.p.party) or b.facility and b.allyTrainer and bench(b.allyTrainer.party)
+end
+
 local function replacement(b,reserved,forced)
   local team=b.p.party
   local first=bench(team,b.allies,reserved)
@@ -81,7 +87,12 @@ local function send(b,side,lane,mon)
   side[i or #side+1],b.lanes[mon]=mon,lane
   if side==b.allies then
     b.hero,b.stages[mon],b.used[mon]=mon,{},true
-    b:say(b:msg(15,11,b:label(mon)),{kind="enter",target=mon})
+    local line=b:msg(15,11,b:label(mon))
+    if b.facility and b.allyTrainer and lane==2 then
+      local name,class=b:owner(b.allyTrainer)
+      line=b:msg(15,14,class,name,b:label(mon))
+    end
+    b:say(line,{kind="enter",target=mon})
     Rules.enter(b,mon)
   else
     b:sendFoe(assert(position(b.foes,mon)))
@@ -111,7 +122,7 @@ local function fill(b,opening)
     end
     if b.format~=3 then table.sort(side,function(a,c) return b.lanes[a]<b.lanes[c] end) end
     if #side==0 then return side==b.allies and "lose" or "win" end
-    if side==b.allies and not bench(b.p.party) then return "lose" end
+    if side==b.allies and not standing(b) then return "lose" end
   end
   b.hero,b.foe=b.allies[1],b.enemies[1]
   if b.format==2 and #b.allies==1 and #b.enemies==1 then
@@ -165,7 +176,7 @@ local function order(b,source,target,slot)
   local speed=Rules.stat(b,source,4)
   return {source=source,target=target,slot=slot,move=move,priority=Rules.priority(b,source,move),
     lane=b.lanes[target],same=target and b.used[source]==b.used[target],
-    speed=b.trickRoom and -speed or speed,tie=math.random(65536)}
+    speed=b.trickRoom and -speed or speed,tie=dice(65536)}
 end
 
 local function forced(b,source)
@@ -179,7 +190,7 @@ end
 
 local function shift(b,source)
   local speed=Rules.stat(b,source,4)
-  return {source=source,shift=true,priority=0,speed=b.trickRoom and -speed or speed,tie=math.random(65536)}
+  return {source=source,shift=true,priority=0,speed=b.trickRoom and -speed or speed,tie=dice(65536)}
 end
 
 local function command(b,index,reserved)
@@ -250,7 +261,9 @@ end
 local function collect(b)
   local queue,reserved={},{}
   local rotate=b.format==3
-  while #queue<((rotate or b.allyTrainer) and 1 or #b.allies) do
+  local own=rotate and 1 or #b.allies
+  if b.allyTrainer then own=at(b,b.allies,1) and 1 or 0 end
+  while #queue<own do
     local action=command(b,#queue+1,reserved)
     if action==false then
       local old=table.remove(queue)
@@ -262,7 +275,7 @@ local function collect(b)
     end
   end
   if rotate then
-    local i=math.random(#b.enemies)
+    local i=dice(#b.enemies)
     b.enemies[1],b.enemies[i]=b.enemies[i],b.enemies[1]
   end
   local function automatic(side,source)
@@ -279,7 +292,8 @@ local function collect(b)
     end
     queue[#queue+1]=action
   end
-  if b.allyTrainer and b.allies[2] then automatic(b.allies,b.allies[2]) end
+  local friend=b.allyTrainer and at(b,b.allies,2)
+  if friend then automatic(b.allies,friend) end
   for i=1,rotate and 1 or #b.enemies do automatic(b.enemies,b.enemies[i]) end
   table.sort(queue,function(a,c)
     if a.priority~=c.priority then return a.priority>c.priority end
@@ -318,7 +332,7 @@ local function act(b,action,flinch)
   local spread=move.target==4 or move.target==5 or move.target==6 or move.target==8
   if not spread then
     local chosen=at(b,action.same and friends or foes,action.lane)
-    if move.target==9 and #choices>0 then chosen=choices[math.random(#choices)] end
+    if move.target==9 and #choices>0 then chosen=choices[dice(#choices)] end
     if b.format==3 or choices[1]==source and #choices==1 then chosen=choices[1] end
     if not chosen or not position(choices,chosen) then
       chosen=nil
@@ -377,7 +391,7 @@ function Formation.play(b)
           b.sides[side==b.allies and 1 or 2].pass=nil
         end
       end
-      if not bench(b.foes) or not bench(b.p.party) then break end
+      if not bench(b.foes) or not standing(b) then break end
     end
     for _,team in ipairs({b.allies,b.enemies}) do
       for i,mon in ipairs(team) do
@@ -390,7 +404,7 @@ function Formation.play(b)
         end
       end
     end
-    if not bench(b.p.party) then return "lose" end
+    if not standing(b) then return "lose" end
     local result=fill(b,false)
     if result=="lose" then return result end
     if result=="win" then
