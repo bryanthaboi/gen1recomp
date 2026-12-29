@@ -217,7 +217,7 @@ touch, audio and graphics still need testing on each target platform.
 | Confirm or interact | Z, Enter or Space |
 | Cancel | X or Backspace |
 | Open the field menu | Esc, C or controller X |
-| Open the Ready list | Y |
+| Open the Ready list | Y or controller Y |
 | Open RECOMP from the menu or Options | Tab |
 | Switch between single and stacked screens | F6 |
 | Adjust speed | 0 and 1 |
@@ -235,7 +235,7 @@ temporary and backup copies before changing builds. Keep them private.
 The default [save root](heartgold.md#save-sync) is shared with HeartGold.
 The two games keep separate slots.
 
-* Black stores adventures in `saves/black/slotN.lua`. The DS games ignore
+* Black stores adventures in `saves/black/slotN.lua`. Black ignores
   the `--slot` shortcut flag. An older single-file `save_black.lua` may
   still be active before slot registration. A valid schema 1 adventure
   upgrades in memory, and new saves use schema 2.

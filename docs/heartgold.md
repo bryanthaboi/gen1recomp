@@ -185,7 +185,8 @@ tap on the lower screen's menu, once the current step is finished.
 
 ### On-screen buttons
 
-Phones and tablets show the same buttons as the other games. **L** and
+Phones and tablets show the same buttons as the other games, plus **X** and
+**Y**. **L** and
 **R** appear where they do something: in the PC, when entering a name, and
 with **L=A**. The **•••** key opens **ITEM 1**, **ITEM 2**, **SPEED**,
 **ZOOM** and **SCREENS**. In
