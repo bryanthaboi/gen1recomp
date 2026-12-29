@@ -287,19 +287,27 @@ local function coordinate(n)
   return type(n)=="number" and n>=0 and n<=65535 and n%1==0
 end
 
--- nil selects the ground, true the log, false an invalid transition.
+-- nil selects the ground, true the upper grid, false an invalid transition.
 -- A player underneath can cross the log but cannot climb its side.
 local function layer(block,p,x,y)
   local pos=x%32+y%32*32
   local log=block.logs and block.logs[pos]
+  local deck=block.decks
   local dx,dy=x-(p.x or x),y-(p.y or y)
   if dx==0 and dy==0 then
-    if p.upper~=nil then return p.upper==true and log~=nil end
+    if p.upper~=nil then return p.upper==true and (log~=nil or deck~=nil and deck[pos]==true) end
     return
   end
   if math.abs(dx)+math.abs(dy)~=1 then return end
   local d=dx+dy*32
   local from=pos-d
+  -- Deck entries are false on the dry banks and true over the water.
+  -- Stay on a span until reaching a bank, including lateral steps.
+  if deck and (p.upper and deck[from] or deck[from]==false) then
+    if deck[pos] then return true end
+    if p.upper and deck[pos]==nil then return false end
+    return
+  end
   local prev=block.logs and block.logs[from]
   if p.upper or prev and block.r.u32(block.grid+from*8)==prev.height then
     if not prev or math.abs(d)~=prev.stride then return false end

@@ -75,6 +75,30 @@ local function logs(r,props,grid,upper)
   return tiles
 end
 
+-- The two level walkways in forest block 290 share a lower water grid.
+-- Match each span to the dry approaches on both banks. The divider has
+-- no such approaches and is solid on the upper grid as well.
+local function decks(r,grid,upper)
+  local tiles={}
+  for _,x in ipairs({7,8,11,12}) do
+    local first=16*32+x
+    local valid=true
+    for row=0,7 do
+      local offset=(first+row*32)*8+4
+      local bank=row<2 or row>=6
+      if r.u16(upper+offset)~=0 or r.u16(upper+offset+2)~=128
+        or bank and (r.u16(grid+offset)~=3 or r.u16(grid+offset+2)~=128) then
+        valid=false
+        break
+      end
+    end
+    if valid then
+      for row=0,7 do tiles[first+row*32]=row>=2 and row<6 end
+    end
+  end
+  return tiles
+end
+
 function Maps.block(cart,index)
   local r = Binary.reader(cart:member("a/0/0/8",index))
   local kind,count = r.sub(0,2),r.u16(2)
@@ -94,6 +118,7 @@ function Maps.block(cart,index)
     if at+8196<=props and r.u16(at)==32 and r.u16(at+2)==32 then
       block.upper=at+4
       block.logs=logs(r,props,grid,block.upper)
+      if index==290 then block.decks=decks(r,grid,block.upper) end
     end
   end
   return block
