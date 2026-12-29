@@ -802,7 +802,7 @@ world need the player to be idle in the field.
 | `spawnNpc(map, def)`, `removeNpc(id)` | `def.sprite` is the cartridge's sprite number, or the name of a [sprite of a mod](#sprites-colors-and-letters) | Same, with Black's model number |
 | `npc(map, ref)` | `scriptMove`, `marchInPlace`, `stepNow`, `face`, `placeAt`, `setPassable`, `setAppearance`, `position`, `isMoving`, `canStep` | Same |
 | `effectiveEncounters(map, terrain, opts)` | `opts.daytime` picks the time of day | `opts.season` is `SPRING`, `SUMMER`, `AUTUMN` or `WINTER` |
-| `availableFieldActions()`, `useFieldAction(id, opts)` | What the player could do with the tile ahead | `cut`, `surf`, `strength` and `fish` |
+| `availableFieldActions()`, `useFieldAction(id, opts)` | `bicycle`, `fish` and every field move of the party that works here, except Fly | Same |
 | `mapOverview()` | Rows of tiles plus `x0` and `y0`, where the map starts on the shared outdoor grid | Same |
 | `liveMaps()`, `invalidateMap(map)` | The current map and its neighbours | Same |
 

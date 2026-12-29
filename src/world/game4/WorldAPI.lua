@@ -170,29 +170,12 @@ function N.encounters(game, map, water, opts)
   return (water and 0.4 or 0.2) * math.min(100, rate) / 100, out
 end
 
-local labels = { rock_smash = "ROCK SMASH", rock_climb = "ROCK CLIMB", sweet_scent = "SWEET SCENT",
-  milk_drink = "MILK DRINK" }
-local function label(id) return labels[id] or id:upper() end
+local label = DSWorldAPI.moveLabel
 
 local function sources(game)
-  local built, out = {}, {}
-  local party = game.player.party
-  for slot, record in ipairs(party) do built[slot] = Records.mon(game.cart, record, game.player) end
-  for slot, mon in ipairs(built) do
-    local cost = math.floor(mon.maxHp / 5)
-    if not mon.isEgg and mon.hp > cost then
-      local targets = {}
-      for other, target in ipairs(built) do
-        if other ~= slot and not target.isEgg and target.hp > 0 and target.hp < target.maxHp then
-          targets[#targets + 1] = { slot = other, species = target.species, name = target.nickname or target.name,
-            hp = target.hp, maxHp = target.maxHp }
-        end
-      end
-      out[slot] = targets[1] and { slot = slot, species = mon.species, name = mon.nickname or mon.name,
-        hp = mon.hp, maxHp = mon.maxHp, cost = cost, targets = targets } or nil
-    end
-  end
-  return out
+  local built = {}
+  for slot, record in ipairs(game.player.party) do built[slot] = Records.mon(game.cart, record, game.player) end
+  return DSWorldAPI.healers(built)
 end
 
 local function share(game, list, opts)
