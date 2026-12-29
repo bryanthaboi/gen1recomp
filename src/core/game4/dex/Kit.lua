@@ -137,12 +137,12 @@ function Kit:sprite(name,anim,x,y,opts)
   local bank=bankOf(self,set)
   local frame=Animation.frame(bank,anim,opts.tick or 0)
   if not frame then return end
-  local cell,pal=frame.index,opts.pal or 0
+  local cell,pal=frame.index,opts.pal or set.own and "own" or 0
   local key=name..cell.."/"..pal.."/"..(opts.tiles or "")
   if not self.cells[key] then
     local from=set.from or self.path
     self.cells[key]=Art.cell(self.cart,from,opts.tiles or set[1],set[2],cell,
-      Art.member(self.cart,set.colors or from,set[4]),pal,set.stride or 2)
+      Art.member(self.cart,set.colors or from,set[4]),pal~="own" and pal or nil,set.stride or 2)
   end
   x,y=x+frame.translate_x,y+frame.translate_y
   local g=love.graphics

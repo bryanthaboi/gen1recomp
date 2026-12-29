@@ -31,12 +31,13 @@ function Hud:frame(id)
     for i = 0,17 do
       tiles[i] = g.newQuad(i%6*8, math.floor(i/6)*8, 8, 8, 48, 24)
     end
-    self.frames[id] = function()
-      for row = 0,5 do
-        local first = row == 0 and 0 or row == 5 and 12 or 6
+    self.frames[id] = function(rows)
+      local last = (rows or 4) + 1
+      for row = 0,last do
+        local first = row == 0 and 0 or row == last and 12 or 6
         for col = 0,31 do
           local t = col < 2 and col or col >= 29 and col-26 or 2
-          if t ~= 2 or first ~= 6 then g.draw(image, tiles[first+t], col*8, 144+row*8) end
+          if t ~= 2 or first ~= 6 then g.draw(image, tiles[first+t], col*8, 184-(last-row)*8) end
         end
       end
     end
@@ -70,6 +71,14 @@ function Hud:message(text, frame, left)
   for i = 1, math.min(2,#lines) do
     self.font:draw(lines[i],16+(left or 0),136+i*16,ink)
   end
+end
+
+-- src/gts/gts_main_menu.c:641
+function Hud:line(text, frame)
+  g.setColor(1,1,1)
+  g.rectangle("fill", 16,168,216,16)
+  self:frame(frame or self.frameId or 0)(2)
+  self.font:draw(text,16,168,fieldInk)
 end
 
 -- render_window_icons.c composites the three 2x2 arrow cells over the
