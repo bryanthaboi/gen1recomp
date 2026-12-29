@@ -272,7 +272,7 @@ end
 -- pending answers, never enter a save file.
 function Game5:resume(...)
   local ok, err = coroutine.resume(self.script,...)
-  if not ok then error(debug.traceback(self.script,err),0) end
+  if not ok then error(message(self,debug.traceback(self.script,err)),0) end
   if self.done then return end
   if coroutine.status(self.script)=="dead" then
     self.script = nil

@@ -75,7 +75,7 @@ local function learn(data,rows)
   local moves={}
   for i,row in ipairs(rows) do
     local pp=data:move(row.id).pp
-    if row.ups>0 then error("Black keeps no PP Ups",0) end
+    if row.ups>0 then error("Black and White keep no PP Ups",0) end
     if row.maxPp and row.maxPp~=pp then error("maxPp follows the move",0) end
     if row.pp and row.pp>pp then error("invalid move PP",0) end
     moves[i]={id=row.id,pp=row.pp or pp}

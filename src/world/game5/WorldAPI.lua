@@ -575,7 +575,7 @@ end
 
 local unsupported = { activeBlockAt = true, replaceBlock = true }
 return DSWorldAPI.new(N, function(name)
-  if name == "gear" or name == "openGear" or name == "tuneRadio" then return false, "not on Black: it has no Pokégear" end
+  if name == "gear" or name == "openGear" or name == "tuneRadio" then return false, "not on Black or White: they have no Pokégear" end
   if DSWorldAPI.methods[name] then return true end
-  return false, unsupported[name] and "not on Black: its maps are 3D models, not blocks" or "not available on Black"
+  return false, unsupported[name] and "not on Black or White: their maps are 3D models, not blocks" or "not available on Black or White"
 end)
