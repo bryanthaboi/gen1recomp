@@ -16,6 +16,7 @@ local g={player=p,cart=cart,answer=true,outcome="win",musicLog={},
   battle=require("src.core.game5.Battle").new(cart),
   text=require("src.core.game5.Text").new(cart),
   field=require("src.core.game5.Field").new(cart)}
+require("tests.gen5._black_scenes")(g)
 function g:ask(text) assert(#text>0) return self.answer end
 function g:say(text) assert(#text>0) self.line=text end
 function g:music(track) self.track=track table.insert(self.musicLog,track) end

@@ -22,6 +22,7 @@ p.party[1].hp,p.party[1].item=7,17
 Services.visit(g)
 p.services.activities=state
 
+require("tests.gen5._black_scenes")(g)
 function g:ask() return true end
 function g:say(line) self.line=line end
 function g:fight(kind,options)
