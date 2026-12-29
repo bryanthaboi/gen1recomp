@@ -195,6 +195,7 @@ do
   mon.moves,mon.pp={15,249,33,43},{["15"]=3,["249"]=1,["33"]=2,["43"]=5}
   local growth=Roster.mon(cart,mon).growth
   DayCare.put(cart,p,1)
+  eq(require("src.core.game4.Records").get(p,41),1,"leaving one is counted")
   p.daycare.mons[1].boarded=growth.u32(20*4)-mon.experience
   local expected={15,249,33,43}
   for level=11,20 do for _,id in ipairs(Rules.learnset(cart,155,level,level-1)) do Rules.learn(expected,id) end end

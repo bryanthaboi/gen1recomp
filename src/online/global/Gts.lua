@@ -123,6 +123,7 @@ function Gts:deposit(ref, wanted)
   local data, why = self.terminal:call("gts/deposit", { op = gts.op, record = record, wanted = wanted })
   if data and data.op == gts.op and data.status == "listed" then
     gts.listed = true
+    self.cargo:listed()
     self.terminal.write()
     return { what = "waiting", mon = gts.mon, wanted = wanted }
   end
