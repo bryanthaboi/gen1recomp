@@ -347,14 +347,40 @@ if path then
     T.eq(r.u32(0x5c),want[2],"requested species "..id)
     T.eq(r.u32(0x0c),want[3],"traded level "..id)
   end
+  local Trade=require("src.core.game5.Trade")
+  local play,shown=Trade.run,nil
+  Trade.run=function(_,mon,theirs,name,home) shown={mon.id,theirs.id,name,home} end
   local _,p,said=event(343,1,{d:mon(495,20),d:mon(525,33)},{keys={"right","a"}})
+  Trade.run=play
   local got=p.party[2]
+  T.same(shown,{525,587,got.otName,got.otId},"both Pokémon are shown in the trade")
   T.eq(got.id,587,"traded Pokémon")
   T.check(got.nickname and got.otName and got.otId==11195,"traded names and ID")
   T.eq(got.ivs[4],20,"traded individual values")
   T.check(d:valid(got),"traded Pokémon is valid")
   T.check(p.caught["587"],"trade is registered")
   T.check(not said:find("{",1,true),"trade text is complete")
+
+  -- The original's trade runs at 60 frames a second from black to black.
+  do
+    local heard={}
+    local g={cart=cart,battle={data=d,label=function(_,m) return m.nickname or "x" end},time=0,text=text,
+      player={trainerId=1},audio={effect=function(_,id) heard[id]=true end,cry=function(_,id) heard[-id]=true end,
+        fanfare=function(_,id) heard.fanfare=id end}}
+    local co=coroutine.create(function() Trade.run(g,d:mon(525,33),got,got.otName,got.otId) end)
+    local frames,lines=0,{}
+    while true do
+      assert(coroutine.resume(co))
+      if coroutine.status(co)=="dead" then break end
+      local line=g.stage.lines and g.stage.lines[1]
+      if line~=lines[#lines] and line then lines[#lines+1]=line end
+      frames,g.time=frames+1,g.time+1/60
+    end
+    T.eq(frames,32+42+6+4+191+0x293+6+420,"frames of a trade")
+    T.eq(#lines,3,"messages of a trade")
+    T.check(heard[-525] and heard[-587] and heard.fanfare==0x518 and heard[0x787],"sounds of a trade")
+    T.eq(g.stage,nil,"trade is over")
+  end
 
   -- Name Rater, move deleter and the Hidden Power guru.
   _,p,said=event(6,2225,{d:mon(495,20)},{keys={"a"},typed="Vine"})

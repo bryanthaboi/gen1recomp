@@ -44,39 +44,6 @@ function Balls.reset(b,options)
   if b.kind=="wild" and Balls.count(b)==0 then b.ballId=nextBall(b,1) end
 end
 
-function Balls.multiple(b)
-  return not b.trainer and nextBall(b,1)~=b.ballId
-end
-
-function Balls.cycle(b,key)
-  if (key~="left" and key~="right") or not Balls.multiple(b) then return false end
-  b.ballId=nextBall(b,key=="left" and -1 or 1)
-  return true
-end
-
-local function rest(b)
-  local out={17}
-  for _,id in ipairs(DSMechanics.battleItems(b.cart,function(id) return Inventory.count(b.p,id) end)) do
-    if id~=17 and not Balls.valid(id) then out[#out+1]=id end
-  end
-  return out
-end
-function Balls.item(b)
-  local list=rest(b)
-  for i,id in ipairs(list) do if id==b.itemId then return id,i,list end end
-  return 17,1,list
-end
-function Balls.countItem(b,id)
-  return id==17 and (b.p.potions or 0) or Inventory.count(b.p,id)
-end
-function Balls.itemCount(b) return Balls.countItem(b,(Balls.item(b))) end
-function Balls.cycleItem(b,key)
-  local _,at,list=Balls.item(b)
-  if (key~="left" and key~="right") or #list<2 then return false end
-  b.itemId=list[(at-1+(key=="left" and -1 or 1))%#list+1]
-  return true
-end
-
 local function certain(b,id)
   local own=DSMechanics.ball(b,id)
   return id==1 or own and own.autoCatch==true

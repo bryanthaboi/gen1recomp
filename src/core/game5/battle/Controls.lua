@@ -14,7 +14,6 @@ Controls.__index = Controls
 local battle = "a/0/1/1"
 local icons = "a/0/8/3"
 local party = "a/0/7/6"
-local bag = "a/0/9/9"
 local white, black = {1,1,1}, {0,0,0}
 local function text(font,s,x,y,align,color)
   font:draw(s,x,y,{align=align,color=color or white,shadow=black})
@@ -230,14 +229,6 @@ local function commandRegions(b,dual)
   return Motion.isMulti(b) and Panel.row or Panel.regions
 end
 
-local function loadBalls()
-  local ok,Balls=pcall(require,"src.core.game5.battle.Balls")
-  return ok and Balls or nil
-end
-local function loadInventory()
-  local ok,Inventory=pcall(require,"src.core.game5.Inventory")
-  return ok and Inventory or nil
-end
 function Controls:loadActions()
   -- The affine Poké Ball on BG7 stores rows linearly. BG4 and BG5 are
   -- regular text backgrounds composed of 256 x 256 screen blocks.
@@ -363,6 +354,7 @@ function Controls:moves(b,dual)
     end
     if i==b.cursor and b.showCursor then self:cursor(x,y,128,h) end
   end
+  if b.asking then text(self.view.font,b.asking,128,dual and 17 or 110,"center") end
 end
 
 local function pickBounds(i,count,dual)
@@ -432,87 +424,9 @@ function Controls:clock(b)
   text(self.view.small,("%d:%02d"):format(math.floor(left/60),left%60),128,4,"center")
 end
 
-function Controls:bag(b,dual,page)
-  self.bagBg=self.bagBg or UiArt.screen(self.cart,bag,0,2,1)
-  self.bagSlots=self.bagSlots or UiArt.screen(self.cart,bag,0,3,1,{blocks=true,width=512,height=448})
-  self.ball=self.ball or UiArt.tiles(self.cart,"a/0/2/5",8,9,4,4)
-  self.potion=self.potion or UiArt.tiles(self.cart,"a/0/2/5",24,25,4,4)
-  self.ballIcons=self.ballIcons or {}
-  local ballId=b.ballId or 4
-  local function icon(id,default)
-    if self.ballIcons[id] then return self.ballIcons[id] end
-    local Inventory=loadInventory()
-    local ok,tiles,palette=pcall(function()
-      if Inventory and Inventory.icon then return Inventory.icon(self.cart,id) end
-    end)
-    self.ballIcons[id]=ok and tiles and palette and UiArt.tiles(self.cart,"a/0/2/5",tiles,palette,4,4) or default
-    return self.ballIcons[id]
-  end
-  local ballIcon=icon(ballId,self.ball)
-  local Balls=loadBalls()
-  local itemId,_,others=17,1,{}
-  if Balls and Balls.item then itemId,_,others=Balls.item(b) end
-  local itemIcon=itemId==17 and self.potion or icon(itemId,self.potion)
-  local itemCount=itemId==17 and b.p.potions or Balls and Balls.itemCount(b) or 0
-  local ballCount=(b.ballCount and b:ballCount())
-    or (Balls and Balls.count and Balls.count(b))
-    or (b.p.balls or 0)
-  local multiBalls=(Balls and Balls.multiple and Balls.multiple(b)) or b.multipleBalls==true
-  local y=dual and 8 or 133
-  if dual then
-    self:drawPart(self.bagBg,0,0,256,192,0,0)
-    if page=="pockets" then
-      self:drawPart(self.bagSlots,0,0,256,192,0,0)
-      for i,label in ipairs({0,7,2,6}) do
-        local x=64+(i-1)%2*128
-        local y=i>2 and 100 or 28
-        local two=label==0 or label==2
-        text(self.view.font,b:msg(17,label),x,y+(two and 0 or 8),"center")
-        if two then text(self.view.font,b:msg(17,label+1),x,y+16,"center") end
-      end
-      self:drawPart(self.bagSlots,8,152,200,40,8,152,200,40,0.65)
-      return
-    elseif page=="balls" then
-      self:drawPart(self.bagSlots,256,0,256,192,0,0)
-      love.graphics.setColor(0,0,0,0.72)
-      love.graphics.rectangle("fill",128,8,128,48)
-      love.graphics.rectangle("fill",0,56,256,88)
-      love.graphics.setColor(white)
-      love.graphics.draw(self.ball,16,24)
-      text(self.view.font,b:msg(54,4),64,12,"center")
-      text(self.view.font,b:msg(17,10,30),64,33,"center")
-      text(self.view.font,b:msg(17,7),120,160,"center")
-      text(self.view.font,"1/1",182,160,"center")
-      return
-    elseif page=="details" then
-      -- Juniper demonstrates the item detail page with her own supply.
-      self:drawPart(self.bagSlots,0,256,256,192,0,0)
-      love.graphics.draw(self.ball,24,28)
-      local font=self.view.font
-      local ink={color=white,shadow={0.3,0.3,0.3},spacing=16}
-      font:draw(b:msg(54,4),56,32,ink)
-      font:draw(b:msg(17,10,30),160,32,ink)
-      font:draw(b:msg(53,4),20,72,ink)
-      text(font,b:msg(17,31),108,168,"center")
-      return
-    end
-    self:drawPart(self.bagSlots,0,278,256,100,0,58)
-    self:drawPart(self.bagSlots,216,152,40,40,216,152)
-    text(self.view.font,b:msg(53,b.cursor==1 and ballId or itemId),16,86)
-  else
-    self:drawPart(self.bagBg,0,126,256,64,0,128)
-  end
-  for i=1,2 do
-    local x=(i-1)*128
-    self:drawPart(self.bagSlots,256+x,8,128,48,x,y)
-    love.graphics.draw(i==1 and ballIcon or itemIcon,x+8,y+8)
-    text(self.view.medium,b:msg(54,i==1 and ballId or itemId),x+43,y+7)
-    text(self.view.medium,b:msg(17,10,i==1 and ballCount or itemCount or 0),x+107,y+22,"right")
-    if i==1 and multiBalls or i==2 and #others>1 then
-      text(self.view.small,"< >",x+43,y+28)
-    end
-    if i==b.cursor then self:cursor(x,y,128,48) end
-  end
+function Controls:bag(b,page)
+  local BattleBag=require("src.core.game5.battle.BattleBag")
+  BattleBag.draw(self,page and BattleBag.lesson(b,page) or b)
 end
 
 -- The waiting screen fades the first two 16-color banks toward dark
@@ -542,7 +456,7 @@ function Controls:lower(b,time)
     if page then
       if page=="commands" then self:commands(b,true)
       elseif page=="moves" then self:moves(b,true)
-      else self:bag(b,true,page) end
+      else self:bag(b,page) end
       if page=="commands" or page=="moves" then Clock.draw(self.cart) end
       self.hand=self.hand or UiArt.cell(self.cart,"a/2/0/5",17,24,0,11)
       g.setColor(white)
@@ -558,10 +472,10 @@ function Controls:lower(b,time)
   end
   local shown=DSHooks.bottomVisible(b)
   if b.picks and shown then self:targets(b,true)
-  elseif b.mode=="party" then self:party(b.p,b.cursor,time,b:msg(18,9))
-  elseif b.mode=="bag" then self:bag(b,true)
+  elseif b.mode=="party" then self:party(b.p,b.cursor,time,b.asking or b:msg(18,9))
+  elseif b.mode=="bag" then self:bag(b)
   elseif shown and b.panel==8 and b.mode=="commands" then self:commands(b,true)
-  elseif shown and b.panel==8 and (b.mode=="moves" or b.mode=="learn") then self:moves(b,true)
+  elseif shown and b.panel==8 and (b.mode=="moves" or b.mode=="learn" or b.mode=="restore") then self:moves(b,true)
   else
     -- BTLV_INPUT_BgZoomTaskMain advances BG7's inverse scale by 0x400
     -- and its scroll by two pixels on each tick, then swaps BG4/5 in.
@@ -611,10 +525,7 @@ function Controls:tap(b,x,y,dual)
       end
     end
     if not i then return end
-  elseif b.mode=="bag" then
-    if x>=216 and y>=152 then return b:press("b") end
-    if y>=8 and y<56 then i=x<128 and 1 or 2 end
-    if dual and not i then return end
+  elseif b.mode=="bag" then return require("src.core.game5.battle.BattleBag").tap(b,x,y)
   elseif dual then
     if x>=176 and y>=144 then return b:press("b") end
     if y>=32 and y<128 then i=(x<128 and 1 or 2)+(y>=80 and 2 or 0) end

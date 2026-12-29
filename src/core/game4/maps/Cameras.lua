@@ -1,12 +1,11 @@
 -- field_camera.c. angle is the pitch, inv the reciprocal distance (zero for
 -- the orthographic indoor camera), fov the half angle, y and z the offset of
--- the look-at point from the player. All angles are out of 65536. Preset 1
--- has no fov because its scale at the look-at point is already 0.999. far is
--- the far plane where it isn't 1200. No map uses presets 6 and 11.
-local ortho = {distance=1563.537841796875, far=1735}
+-- the look-at point from the player. All angles are out of 65536. far is the
+-- far plane where it isn't 1200. No map uses presets 6 and 11.
+local ortho = {distance=1563.537841796875, far=1735, fov=0x281}
 return {
   [0] = {angle=0xDD62, inv=1/666.922119, near=150, fov=0x5C1},
-  [1] = {angle=0xE383, inv=1/404.39746, near=134, y=37, z=-15},
+  [1] = {angle=0xE383, inv=1/404.39746, near=134, fov=0x981, y=37, z=-15},
   [2] = {angle=0xE3C2, inv=1/666.922119, near=150, fov=0x5C1},
   [3] = {angle=0xF242, inv=1/666.922119, near=150, fov=0x5C1, y=30.61, z=-12.05},
   [4] = {angle=0xDC82, inv=0, near=150, ortho=ortho},

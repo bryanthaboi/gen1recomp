@@ -241,13 +241,13 @@ mod.content.pokemon:patch("RATTATA", {
   tenths, 0 to 255, and replaces the Ball's own bonus. `autoCatch` never fails.
 - Register an item effect or an evolution method before a record names it.
 - `use(ctx)` gets `data, save, game, itemId, item, target, partySlot, battle`
-  and, for a move the player picked in HeartGold, `moveIndex`. It returns
+  and, for a move the player picked, `moveIndex`. It returns
   `"consumed"`, `"kept"` or anything else for no effect, then a list of messages.
   No effect takes neither the item nor the turn.
 - `target` is the Pokemon's record from the party. `needsTarget` opens the party
   first. `battle = false` or `field = false` keeps an item out of one of them.
-- In a Black battle, left and right on the Potion's row turn to the other items
-  with an effect. There the target is the Pokemon that is out.
+- In a Black battle, items with a target are in the HP/PP pocket, others with
+  the battle items.
 - An evolution row of a mod's method takes one of `level`, `item` or `param`.
   `trigger.kind` is `levelup`, `item` or `trade`, and `trigger.item` names the
   item used. A row for one kind has to check for it.

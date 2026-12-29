@@ -8,7 +8,7 @@ local file=assert(io.open(path,"rb"))
 local cart=require("src.import.gen5.Cart").open(file:read("*a"))
 file:close()
 local b=require("src.core.game5.Battle").new(cart)
-local p={name="Test",money=50,balls=5,potions=1,party={},seen={}}
+local p={name="Test",money=50,balls=5,potions=1,party={},seen={},stage=0,inventory={}}
 local function advance()
   for _=1,50 do
     if b.mode~="message" then return end

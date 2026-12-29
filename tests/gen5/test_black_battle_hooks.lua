@@ -10,7 +10,7 @@ local f=assert(io.open(path,"rb"))
 local cart=require("src.import.gen5.Cart").open(f:read("*a"))
 f:close()
 local b=require("src.core.game5.Battle").new(cart)
-local p={name="Test",seen={},caught={},party={},inventory={[1]=1},balls=2,potions=1}
+local p={name="Test",seen={},caught={},party={},stage=0,inventory={[1]=1},balls=2,potions=1}
 
 local function moves(mon,...)
   mon.moves={}
@@ -41,6 +41,8 @@ wild(5)
 b:press("left")
 b:press("a")
 b:press("right")
+b:press("a")
+b:press("a")
 b:press("a")
 T.eq(b.effect.ballId,1,"throw displays the ball just spent")
 T.eq(b.ballId,4,"next stack selected when stock empties")

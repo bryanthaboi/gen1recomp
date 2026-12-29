@@ -80,7 +80,10 @@ local function wait(catchId)
         assert(b:ballCount()>0,"out of balls")
         press(b.cursor==2 and "z" or "left")
       elseif b.mode=="bag" and b.kind=="wild" and b.foe.id==catchId then
-        press(b.ballId~=2 and (g.player.inventory[2] or 0)>0 and "right" or "z")
+        if b.sack.page~="details" then
+          require("src.core.game5.battle.BattleBag").show(b,(g.player.inventory[2] or 0)>0 and 2 or b.ballId)
+        end
+        press("z")
       elseif b.mode=="commands" and b.kind=="wild" and b.cursor~=4
           and (not training or g.player.map=="zone:355" and
             (b.foe.id==629 or b.foe.id==590 or b.foe.id==539 or b.foe.id==626)) then press("down")

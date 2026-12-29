@@ -641,7 +641,9 @@ function View.tap(g,x,y)
     g.battle:tap(x,y,g.dualScreen)
     return g:checkBattle()
   elseif m=="field" and g.dowsing then return require("src.core.game5.field.Dowsing").tap(g,x,y)
-  elseif m=="field" then return g:press("start")
+  elseif m=="field" then
+    if g.dualScreen and g.player.cgear and not g.script and require("src.core.game5.menu.Gear").tap(g,x,y) then return end
+    return g:press("start")
   elseif m=="menu" then return g:menuAction(g.menu:tap(x,y))
   elseif m=="options" then return g:optionsAction(g.options:tap(x,y))
   elseif m=="words" then return g:acceptWords(g.words:tap(x,y))

@@ -29,6 +29,8 @@ Cart.paths = {
   "a/0/0/7", "a/0/2/5", "a/0/7/6", "a/0/4/0", -- party icons, item art, battle menus
   "a/1/5/2", -- battlefields of every background type
   "a/1/8/2", "a/1/8/9", -- the evolution scene and the hatching of Eggs
+  "a/1/0/3", "a/1/0/4", -- trades
+  "a/2/1/3", -- the teams of the Record System
   "a/0/5/4", -- the shop's buying screen
   "a/0/0/4", "a/0/1/1", "a/0/7/2", -- Pokémon, battle stages, trainers
   "a/0/7/3", "a/0/7/5", -- throwing poses and animated field effects
