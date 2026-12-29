@@ -74,7 +74,7 @@ function Scenes.gift(g,letter)
 end
 
 local locked={credits=true,creditWait=true,summit=true,castleRise=true,departure=true,
-  cruise=true,leagueStatue=true,gate=true,castleDemo=true}
+  cruise=true,leagueStatue=true,gate=true,castleDemo=true,musical=true}
 function Scenes.active(mode)
   return mode=="release" or mode=="gift" or mode=="letter" or mode=="walkscene"
     or mode=="wipe" or mode=="season" or mode=="aerial" or mode=="receive" or mode=="saving"
@@ -86,6 +86,8 @@ end
 function Scenes.update(g,dt,skip)
   if g.mode=="credits" then
     if dt>0 and not skip then g:updateCredits(dt) end
+  elseif g.mode=="musical" then
+    if dt>0 and not skip then g:updateMusical(dt) end
   elseif g.duration then
     local elapsed=g.time-g.since
     if g.roadTrack then require("src.core.game5.script.Road").update(g) end

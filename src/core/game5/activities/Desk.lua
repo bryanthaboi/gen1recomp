@@ -1,6 +1,7 @@
 -- Event IDs are shared across platforms, so verify the zone as well.
 local Subway=require("src.core.game5.activities.Subway")
 local Musical=require("src.core.game5.activities.Musical")
+local Results=require("src.core.game5.activities.MusicalResults")
 local Desk={}
 
 local function counter(n,limit)
@@ -8,7 +9,7 @@ local function counter(n,limit)
 end
 
 function Desk.valid(s,battle)
-  if type(s)~="table" or not counter(s.points,9999)
+  if not Results.total(s) or not counter(s.points,9999)
     or type(s.best)~="table" or type(s.shows)~="table" then return false end
   for id,n in pairs(s.best) do
     local limit=Subway.limit(id)

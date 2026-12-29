@@ -161,12 +161,28 @@ g.answer=false
 visit(77,14,11,{1,1})
 T.check(g.track==1007 and not next(state.shows),"decline show")
 g.answer=true
+local both=true
+function g:playMusical(controller,stage)
+  self.musical=stage
+  local open=stage.timeline.openTick
+  while stage.tick<=stage.timeline.endTick+10 do
+    local done,reason=controller.update(self,1/60,{
+      left=stage.tick==open+1,right=both and stage.tick==open+201})
+    assert(done~=nil,reason)
+    if done then
+      self.musical=nil
+      return true
+    end
+  end
+  error("Musical failed to finish")
+end
 for show=1,4 do
-  visit(77,14,11,{1,show,1,1})
+  visit(77,14,11,{1,show})
   T.eq(state.shows[show],2,"two unique Appeals")
   T.check(g.track==1007 and g.musicLog[#g.musicLog-1]==1109+show,"restore music")
 end
-visit(77,14,11,{1,1,1})
+both=false
+visit(77,14,11,{1,1})
 T.eq(state.shows[1],2,"shorter repeat keeps best")
 state.shows[1]=3
 T.check(not Services.valid(p,g.battle),"invalid record")

@@ -96,6 +96,20 @@ local layouts = {
       "BTA0","BTA0","BTA0","BTA0","BTA0","BTA0","BTA0",
       "BTA0","BTA0","BTA0","BTA0","BTA0","BTA0","BTA0","BTA0","BMA0",740,2180}},
 }
+-- Each IRBO show pairs a roster (member 0) with a timeline (member 2).
+-- Their raw records have no Nitro headers. Check both independently so
+-- changes to a weight or wait operand cannot silently alter judging.
+local shows = {
+  {size=25144, timelineSize=7540, rosterSum=0x6a2f4f48, timelineSum=0x7073a243},
+  {size=23876, timelineSize=6272, rosterSum=0xeda24c00, timelineSum=0x591875ea},
+  {size=24000, timelineSize=6392, rosterSum=0x3b6d4dd9, timelineSum=0x9827f783},
+  {size=23876, timelineSize=6256, rosterSum=0xea334fe8, timelineSum=0x90c3bb68},
+}
+for i, show in ipairs(shows) do
+  local path = "a/1/1/" .. i
+  Cart.optional[#Cart.optional+1] = path
+  layouts[path] = {size=show.size, count=6, message=musicalError, show=i}
+end
 local files = {}
 Cart.files = {}
 for _, paths in ipairs({Cart.paths, Cart.optional}) do
@@ -142,6 +156,15 @@ local function checkRails(archive)
   end
 end
 
+local function adler32(bytes)
+  local a, b = 1, 0
+  for i=1,#bytes do
+    a = (a + bytes:byte(i)) % 65521
+    b = (b + a) % 65521
+  end
+  return b * 65536 + a
+end
+
 local function checkedArchive(path, bytes)
   assert(Cart.validHeader(path, bytes, #bytes))
   local archive = Narc.open(bytes)
@@ -162,6 +185,11 @@ local function checkedArchive(path, bytes)
         assert(motion.u32(4) == 0x10000 and 8 + 12 * motion.u32(0) == motion.size)
       end
     end
+  elseif layout.show then
+    local show = shows[layout.show]
+    local roster, timeline = archive.member(0), archive.member(2)
+    assert(#roster == 276 and roster:byte(7) == layout.show-1 and #timeline == show.timelineSize)
+    assert(adler32(roster) == show.rosterSum and adler32(timeline) == show.timelineSum)
   elseif path == Cart.rails then checkRails(archive)
   elseif path == props then assert(#archive.member(101) == 3000)
   elseif path == street then

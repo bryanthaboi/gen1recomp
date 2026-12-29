@@ -47,6 +47,14 @@ The front sprite's joint markers come from member `species * 20 + 8` of
 `a/0/5/2` for base species. Both archives follow the same optional-at-boot
 rule. Check the selected performer’s joint record before starting Dress Up.
 
+The four built-in Musical shows use `a/1/1/1` through `a/1/1/4` in order.
+Member 0 contains the style weights, zero-based show ID and six candidate
+outfits. Member 2 supplies the synchronized event streams for Appeals.
+Fresh imports and first archive access check the show ID, record lengths
+and Adler-32 checksums of those two members against the verified IRBO data.
+Older caches can still launch. If the selected show is missing or damaged,
+stop before starting it and ask the player to re-import Black.
+
 The fifth Gym uses `a/1/3/8` for three models, four material animations and
 one joint animation. Check availability before entering the lift rooms.
 Street crowds use `a/1/8/6` for five tables, the zone list and the model

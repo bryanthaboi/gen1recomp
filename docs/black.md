@@ -221,8 +221,8 @@ are currently unavailable; see [Entralink notes](black-entralink.md) and
 ## Missing or damaged data during play
 
 Older imports still launch. Fresh imports include the paths for Skyarrow
-Bridge, Castelia City and Celestial Tower, Musical props, lift
-models, street records and Gym animations. They also include trainer
+Bridge, Castelia City and Celestial Tower, Musical Props and all four
+shows, lift models, street records and Gym animations. They also include trainer
 data for Big Stadium and Small Court, Royal Unova graphics, castle
 effects, League statue animations and the first credits sequence.
 

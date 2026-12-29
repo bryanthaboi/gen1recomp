@@ -4,26 +4,50 @@ In Nimbasa City, complete the Musical Theater lesson to receive the
 **Prop Case**. You can then rehearse or perform solo at the theater
 counters.
 
-## Supported offline features
+## Rehearse or enter a show
 
-* **Dress Up.** Choose an eligible Pokémon from your party. The game
-  checks which of the four starter Props fit that performer and asks
-  which to equip. Only hand Props count toward Appeals.
-* **Four built-in shows and BGM:** Choose from **Stardom**, **Forest
-  Stroll**, **A Sweet Soirée** and **Exciting Nimbasa**, playing the
-  cartridge rehearsal and show music (`1108`, `1110..1113`).
-* **Appeal tracking:** Use equipped hand Props as Appeals during a show
-  and record your best appeal count (up to 2) per show in your save.
+Choose an eligible Pokémon from your party. At the rehearsal counter,
+try on the starter Props that fit your performer. Rehearsal leaves your
+scores unchanged.
+
+At the show counter, choose **Stardom**, **Forest Stroll**, **A Sweet
+Soirée** or **Exciting Nimbasa**. Equip your Props and confirm to join
+three other performers. The show follows the cartridge's music cues.
+
+## Time your Appeals
+
+When **Appeal Open** appears, look for a hand marked **Ready**. Press
+**Left** or **Right**, or tap the matching hand button. In dual-screen
+mode, tap the lower screen. Each equipped hand Prop can be used once.
+
+**Used** means you spent the Prop. **Scored** means it earned a bonus.
+Try to leave about three seconds between your Appeal and another
+performer's. Overlapping Appeals can cost both performers their bonuses.
+A last-second Appeal can still score during the finale.
+
+## Results and saves
+
+The results rank all four performers. Each show's style weights and
+the Props worn by all four performers determine the base scores.
+A successful Appeal adds the value of its hand Prop again.
+
+Save after returning to the field to keep your cumulative points and
+your best Appeal count for each show (up to two). Higher totals can
+bring new opponents into the cast. Older saves keep their best counts
+and start with zero cumulative points. Press **B** during a show to
+cancel without changing either record.
+
+If a show reports missing or damaged data, [re-import Black](black.md#missing-or-damaged-data-during-play).
+Your saves stay separate from the imported files.
 
 ## Current limits
 
 * The story playtest covered the lesson. Separate checks used prepared
   profiles for the theater counters. Some forms remain unverified.
-* Free placement of Props, animated
-  stage choreography, judging and audience reviews, saved theater
-  photographs, fan Prop gifts and two-player wireless Musicals are not
-  yet implemented.
-* Downloadable Musical shows and external background installers are not
-  supported; see [C-Gear and Pokédex backgrounds](black-skins.md).
+* The stage shows the performers and hand controls. Free placement of
+  Props, full choreography, audience reviews, saved theater photographs,
+  fan Prop gifts and two-player wireless Musicals remain unavailable.
+* Downloadable Musical shows and external background installers are
+  unsupported. See [C-Gear and Pokédex backgrounds](black-skins.md).
 
 Return to the [Black guide](black.md) for controls and saves.

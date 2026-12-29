@@ -75,23 +75,22 @@ function Musical.play(g,state,practice)
   end
   local outfit,reason=dress(g,index)
   if not outfit then return g:say(reason) end
-  local hands={}
-  for i,id in ipairs(outfit.hands) do hands[i]=g.text:get(79,id+3) end
   if practice then
-    g:say(outfit.count.." Props equipped, including "..#hands.." hand Props.")
+    g:say(outfit.count.." Props equipped, including "..#outfit.hands.." hand Props.")
   elseif g:ask("Begin "..shows[show].."?") then
-    local track=g.track
-    g:music(1109+show)
-    local appeals=0
-    while #hands>0 do
-      local slot=choose(g,"Appeal",hands)
-      if not slot then break end
-      table.remove(hands,slot)
-      appeals=appeals+1
+    local performance=require("src.core.game5.activities.MusicalPerformance")
+    local result,stage=performance.play(g,state,show,shows[show],g.player.party[index],outfit)
+    if not result then
+      if stage then g:say(stage) end
+      return
     end
-    state.shows[show]=math.max(state.shows[show] or 0,appeals)
-    g:say("Appeals used "..appeals.."\nBest "..state.shows[show])
-    g:music(track)
+    local lines={}
+    for rank,i in ipairs(result.order) do
+      local name=stage.names[i]..(i==result.player and " (you)" or "")
+      lines[rank]=rank..". "..name.."  "..result.scores[i]
+    end
+    g:say(lines[1].."\n"..lines[2].."\f"..lines[3].."\n"..lines[4]
+      .."\fAppeals used "..stage.appeals.."\nBest "..state.shows[show])
   end
 end
 

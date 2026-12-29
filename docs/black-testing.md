@@ -228,8 +228,12 @@ shortcut directly from source and packaged builds.
   rewards. Battle results were scripted. A separate roster check tried
   every listed first pick across the 190 Super Train opponents and
   both bosses. The ordinary train checks also covered BP exchange.
-  At Nimbasa Theater, a prepared profile covered solo
-  [Musical](black-musical.md) rehearsal and hand-Prop Appeals with Pignite.
+  At Nimbasa Theater, prepared profiles covered [Musical](black-musical.md)
+  rehearsal and all four shows. Keyboard and touch checks with Pignite
+  covered last-tick Appeals, interrupted bonuses, cancellation, and
+  saving and reloading scores alongside existing Subway records. Muted
+  display checks covered single and dual screens. These checks do not
+  establish audible playback or an exact match to cartridge randomness.
 * **Focused module and persistence checks.** Unit suites verify cache
   validation, damaged and future save refusal, schema-1 migration, short
   write recovery, safe refusal of raw 512 KiB `.sav` drops/F3 export
@@ -260,7 +264,7 @@ shortcut directly from source and packaged builds.
 * **Offline vs linked features.** Second-console local wireless, Union
   Room, IR Trade, Xtransceiver, Entralink missions, Pass Powers, live
   transfer receiving, Battle Subway Multi Train and Battle
-  Videos, full Musical choreography, judging, photos and online
+  Videos, full Musical choreography, audience reviews, photos and online
   services are not yet implemented.
 * **Unrendered battle art checks.** Arceus's `16` alternate form
   palettes (`a/0/0/4`) are verified by LuaJIT palette and asset-read
@@ -307,8 +311,9 @@ HG_ORB_GAME=black bash scripts/heartgold-orb/orb.sh run bw-suite -- \
 
 Substitute `test_black_cache.lua`, `test_black_persistence.lua`,
 `test_black_scripts.lua`, `test_black_progress.lua`,
-`test_black_presentation.lua`, `test_black_activities.lua` or
-`test_black_super_trains.lua` for targeted module checks.
+`test_black_presentation.lua`, `test_black_activities.lua`,
+`test_black_super_trains.lua`, `test_black_musical_performance.lua` or
+`test_black_musical_view.lua` for targeted module checks.
 For focused rendering checks see
 [Black display and rendering checks](black-rendering.md).
 For a combined HeartGold + Black build check, run:

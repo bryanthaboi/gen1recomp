@@ -65,7 +65,10 @@ T.raises(function() Cart.cached():member(Cart.rails, 11) end, railError, "old ca
 T.eq(fs.read(marker), v4, "rail lookup leaves the old marker intact")
 local musicalError = "Missing or damaged Musical data. Please re-import Black."
 local props, joints = "a/0/4/5", "a/0/5/2"
-for _, path in ipairs({props, joints}) do
+local shows = {"a/1/1/1", "a/1/1/2", "a/1/1/3", "a/1/1/4"}
+local musicalArchives = {props, joints}
+for _, path in ipairs(shows) do musicalArchives[#musicalArchives+1] = path end
+for _, path in ipairs(musicalArchives) do
   T.raises(function() Cart.cached():archive(path) end, musicalError, "missing Musical archive "..path)
 end
 T.check(Contract.isReady("black") and fs.read(marker)==v4, "Musical lookup preserves legacy cache")
@@ -255,6 +258,27 @@ if rom then
   end
   T.eq(cached:archive(props).count, 102, "Musical prop archive")
   T.eq(#cached:member(props, 101), 3000, "Musical prop records")
+  for show, path in ipairs(shows) do
+    local file = prefix .. Cart.fileFor(path)
+    local original = fs.read(file)
+    local sections, reader = Binary.sections(original, "NARC")
+    local roster = cached:member(path, 0)
+    T.check(#roster == 276 and roster:byte(7) == show-1, "Musical roster "..path)
+    T.eq(#cached:member(path, 2), ({7540,6272,6392,6256})[show], "Musical timeline "..path)
+    for _, index in ipairs({0, 2}) do
+      -- Change a style weight or wait operand, preserving all lengths.
+      local entry = sections.BTAF.offset + 12 + index*8
+      local offset = sections.GMIF.dataOffset + reader.u32(entry) + (index == 0 and 1 or 64)
+      local bad = original:sub(1,offset) .. string.char((reader.u8(offset)+1)%256) .. original:sub(offset+2)
+      T.raises(function() Cart.openArchive(path, bad) end, musicalError, "reject damaged import "..path.."/"..index)
+      fs.write(file, bad)
+      local retry = Cart.cached()
+      T.raises(function() retry:archive(path) end, musicalError, "reject damaged show "..path.."/"..index)
+      T.check(Contract.isReady("black") and fs.read(marker)==v4, "show damage preserves startup "..path)
+      fs.write(file, original)
+      T.eq(retry:member(path,index), raw:member(path,index), "repaired show "..path.."/"..index)
+    end
+  end
   T.eq(cached:archive(joints).count, 14285, "Musical sprite archive")
   for _, species in ipairs({1, 499, 649}) do
     local row = Binary.reader(cached:member(joints, species * 20 + 8))
@@ -263,7 +287,7 @@ if rom then
     T.check(count >= 3 and count <= 53 and remaining > 0 and remaining % 20 == 0,
       "Musical joint row " .. species)
   end
-  for _, path in ipairs({props, joints}) do
+  for _, path in ipairs(musicalArchives) do
     local file = prefix .. Cart.fileFor(path)
     local data = fs.read(file)
     local fat = Binary.sections(data, "NARC").BTAF

@@ -29,8 +29,8 @@ files are a separate format; Black leaves existing .sav files and any
 saves/black/full/ folder untouched rather than modifying or converting
 them. Save before leaving through Options → Launcher.
 
-Older imports still launch. Fresh imports add paths, Musical props,
-lift models, street data and Gym animations. They also include data
+Older imports still launch. Fresh imports add paths, Musical Props
+and shows, lift models, street data and Gym animations. They include data
 for stadiums, Royal Unova, castle effects and the League statue.
 These scenes are still in development.
 

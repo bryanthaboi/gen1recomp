@@ -183,12 +183,12 @@ local function defaultSpeed(self)
 end
 
 function Game5:logicSpeed()
-  if self.credits or self.castleDemo then return 1 end
+  if self.credits or self.castleDemo or self.musical then return 1 end
   return DSHost.speed(self,defaultSpeed)
 end
 
 function Game5:_cycleSpeed(dir)
-  if self.credits then return end
+  if self.credits or self.musical then return end
   local speed=GameSpeed.step(self.host[GameSpeed.optionKey(self:speedCategory())],dir)
   if titleModes[self.mode] then self.titleSpeed=speed end
   for _,category in ipairs(GameSpeed.CATEGORIES) do
@@ -233,8 +233,8 @@ end
 
 -- Scripts may yield at prompts, timed scenes and battles. Their locals, including
 -- pending answers, never enter a save file.
-function Game5:resume(answer)
-  local ok, err = coroutine.resume(self.script,answer)
+function Game5:resume(...)
+  local ok, err = coroutine.resume(self.script,...)
   if not ok then error(debug.traceback(self.script,err),0) end
   if self.done then return end
   if coroutine.status(self.script)=="dead" then
@@ -294,6 +294,55 @@ function Game5:updateCredits(dt)
     elseif not done and not state.error then return end
   end
   self:resume(not state.error)
+end
+
+local function releaseMusical(g,abort)
+  local ctrl=g.musicalController
+  if abort and ctrl and ctrl.release then
+    local ok,err=pcall(ctrl.release,g)
+    if not ok then Logger.warn("Musical cleanup failed: %s",err) end
+  end
+  g.musical,g.musicalController,g.musicalTap=nil,nil,nil
+end
+
+function Game5:playMusical(controller,stage)
+  if self.musical or not self.script or type(controller)~="table"
+      or type(controller.update)~="function" or not stage then
+    return nil,"Musical cannot start now."
+  end
+  local previous=self.mode
+  self.mode,self.musical,self.musicalController,self.musicalTap="musical",stage,controller,nil
+  self.pending,self.pendingTap,self.skinSpeed=nil,nil,nil
+  Route.cancel(self)
+  Input:reset()
+  local completed,reason=coroutine.yield()
+  releaseMusical(self,not completed)
+  self.mode=previous
+  self.pending,self.pendingTap,self.skinSpeed=nil,nil,nil
+  Input:reset()
+  if completed then return true end
+  return nil,reason
+end
+
+local musicalKeys={"a","b","start","select","up","down","left","right","x","y"}
+function Game5:updateMusical(dt)
+  local state,ctrl=self.musical,self.musicalController
+  if not state or not ctrl or dt<=0 then return end
+  local tap=self.musicalTap
+  self.musicalTap=nil
+  if state.error then return self:resume(nil,state.error) end
+  local edges={}
+  for _,button in ipairs(musicalKeys) do
+    if Input:wasPressed(button) then edges[button]=true end
+  end
+  local ok,done,reason=pcall(ctrl.update,self,dt,edges,tap)
+  if not ok then
+    state.error=tostring(done)
+    return self:resume(nil,state.error)
+  end
+  if state.error then return self:resume(nil,state.error) end
+  if done==true then return self:resume(true) end
+  if done==nil then return self:resume(nil,reason) end
 end
 
 local function glyphCount(s)
@@ -618,7 +667,7 @@ function Game5:leave()
 end
 
 function Game5:press(key)
-  if self.done or self.leaving or self.cannonFlight or self.castleDemo then return end
+  if self.done or self.leaving or self.cannonFlight or self.castleDemo or self.musical then return end
   if self.cruise then return require("src.core.game5.field.Cruise").press(self,key) end
   if self.credits then
     if self.credits.part=="end" and self.credits.phase=="wait"
@@ -791,6 +840,7 @@ function Game5:step(dt)
     end
     return Scenes.update(self,dt)
   end
+  if self.musical then return Scenes.update(self,dt) end
   if self.menu.recomp and self.menu.recomp:captureInput() then return end
   if self.mode=="field" and not self.script then
     if self.player.royal and require("src.core.game5.script.RoyalUnova").update(self,dt) then return end
@@ -881,6 +931,10 @@ function Game5:pointer(x,y)
   local sx,sy=Preferences.touch(x,y,self.dualScreen,upper)
   if not sx then return end
   sx,sy=sx/2,sy/2
+  if self.musical then
+    if not self.dualScreen or not upper then self.musicalTap={x=sx,y=sy} end
+    return
+  end
   if self.mode=="field" and (upper or not self.dualScreen) then
     if self.touchControls and self.touchControls:near(x,y) then return end
     if not self.dualScreen and sx>216 and sy<28 then
@@ -906,7 +960,7 @@ end
 
 function Game5:skinAction(action,pressed)
   if self.castleDemo and pressed then return end
-  if self.credits then return end
+  if self.credits or self.musical then return end
   if action=="fast_forward_hold" then self.skinSpeed=pressed and 4 or nil
   elseif pressed and action=="fast_forward_toggle" then self:_cycleSpeed(1)
   elseif pressed and action=="menu" and self.mode=="field" then
@@ -943,7 +997,7 @@ function Game5:wheelmoved(_,y)
 end
 function Game5:keypressed(key,isrepeat)
   if self.done or self.leaving or self.paused or self.castleDemo then return end
-  if self.credits or self.cruise then
+  if self.credits or self.cruise or self.musical then
     if not isrepeat then Input:keypressed(key) end
     return
   end
@@ -981,7 +1035,7 @@ function Game5:focus(f)
   self.paused=not f and not os.getenv("POKEPORT_DRIVER")
   if self.paused then DeferredWrite.flush("options") end
   self.audio:pause(self.paused)
-  self.pending,self.skinSpeed,self.pendingTap=nil,nil,nil
+  self.pending,self.skinSpeed,self.pendingTap,self.musicalTap=nil,nil,nil,nil
   Route.cancel(self)
   if self.touchControls then self.touchControls:reset() end
   Input:reset()
@@ -1001,6 +1055,7 @@ function Game5:reset()
   self.done=true
   self.clock:endFrame()
   if self.credits then releaseCredits(self) end
+  if self.musical then releaseMusical(self,true) end
   if self.castleDemo then cleanup(require("src.core.game5.field.CastleDemo").release,self) end
   if self.cruise then cleanup(require("src.core.game5.field.Cruise").release,self) end
   if self.field and self.field.departure then
