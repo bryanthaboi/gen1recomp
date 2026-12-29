@@ -54,6 +54,18 @@ records. Both archives are included on every fresh import. An older cache
 can still launch without them. On a missing or damaged archive, prompt
 the player to re-import Black from the same supported cartridge.
 
+The seventh Gym uses `a/1/5/3` for switch and ramp resources. Its nine
+members are three models, four joint animations and two material animations,
+in that order. Zone 114 also uses the existing rail pair 2 and 19 in
+`a/0/7/9`. Check the resources before using the switches on an older cache.
+
+The sixth Gym's cannon archive `a/1/2/1` contains a model and four pairs
+of animations in members 0–8, followed by trajectories 9–22. The fourth
+Gym's coaster archive `a/1/0/7` contains car, switch and track resources
+in members 0–30 and trajectories in 31–38. Fresh imports and first access
+check each Nitro signature and declared size, plus the byte length of
+each raw trajectory. Older caches can launch without either archive.
+
 Run `luajit tests/gen5/test_black_cache.lua` for the synthetic cache checks.
 Set `BLACK_ROM` to a verified player dump to also run the extraction worker
 entry point with in-memory channels and compare every output to its source.

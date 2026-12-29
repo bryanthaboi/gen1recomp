@@ -44,14 +44,30 @@ Cart.paths = {
 Cart.rails = "a/0/7/9"
 local props, joints = "a/0/4/5", "a/0/5/2"
 local lifts, street = "a/1/3/8", "a/1/8/6"
-Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street}
+local switches = "a/1/5/3"
+local cannon, coaster = "a/1/2/1", "a/1/0/7"
+Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street, switches, cannon, coaster}
 local musicalError = "Missing or damaged Musical data. Please re-import Black."
+-- Members with Nitro headers declare their own size. Raw tables use byte lengths.
 local layouts = {
   [Cart.rails] = {size=164308, count=34, message="Missing or damaged rail data. Please re-import Black."},
   [props] = {size=91248, count=102, message=musicalError},
   [joints] = {size=8914092, count=14285, message=musicalError},
-  [lifts] = {size=26132, count=8, message="Missing or damaged lift data. Please re-import Black."},
+  [lifts] = {size=26132, message="Missing or damaged lift data. Please re-import Black.",
+    members={"BMD0","BMD0","BMD0","BTA0","BTA0","BTA0","BTA0","BCA0"}},
   [street] = {size=468, count=7, message="Missing or damaged street data. Please re-import Black."},
+  [switches] = {size=60708, message="Missing or damaged Gym switch data. Please re-import Black.",
+    members={"BMD0","BMD0","BMD0","BCA0","BCA0","BCA0","BCA0","BTA0","BTA0"}},
+  [cannon] = {size=62356, message="Missing or damaged cannon data. Please re-import Black.",
+    members={"BMD0","BCA0","BMA0","BCA0","BMA0","BCA0","BMA0","BCA0","BMA0",
+      968,968,1004,1148,968,968,968,968,968,1064,1112,1448,968,1232}},
+  [coaster] = {size=155952, message="Missing or damaged coaster data. Please re-import Black.",
+    members={"BMD0","BTA0","BMD0",
+      "BTA0","BTA0","BTA0","BTA0","BTA0","BTA0","BTA0","BTA0",
+      "BCA0","BCA0","BCA0","BCA0","BCA0","BCA0","BCA0","BCA0",
+      "BMD0","BMD0","BMD0","BMD0",
+      "BTA0","BTA0","BTA0","BTA0","BTA0","BTA0","BTA0","BTA0",
+      4376,5312,3824,4304,6896,8648,5384,5480}},
 }
 local files = {}
 Cart.files = {}
@@ -102,15 +118,19 @@ end
 local function checkedArchive(path, bytes)
   assert(Cart.validHeader(path, bytes, #bytes))
   local archive = Narc.open(bytes)
-  assert(archive.count == layouts[path].count)
-  if path == Cart.rails then checkRails(archive)
-  elseif path == props then assert(#archive.member(101) == 3000)
-  elseif path == lifts then
-    for i = 0, 7 do
-      local member = Binary.reader(archive.member(i))
-      local tag = i < 3 and "BMD0" or i < 7 and "BTA0" or "BCA0"
-      assert(member.sub(0, 4) == tag and member.u32(8) == member.size)
+  local layout = layouts[path]
+  assert(archive.count == (layout.count or #layout.members))
+  if layout.members then
+    for i, expected in ipairs(layout.members) do
+      local member = Binary.reader(archive.member(i-1))
+      if type(expected) == "number" then
+        assert(member.size == expected)
+      else
+        assert(member.sub(0, 4) == expected and member.u32(8) == member.size)
+      end
     end
+  elseif path == Cart.rails then checkRails(archive)
+  elseif path == props then assert(#archive.member(101) == 3000)
   elseif path == street then
     for i = 0, 4 do assert(#archive.member(i) == 50) end
     assert(#archive.member(5) == 20 and #archive.member(6) == 80)

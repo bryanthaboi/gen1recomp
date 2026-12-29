@@ -15,7 +15,9 @@ See the [playtest notes](black-testing.md) for what each check covered.
 
 In Nimbasa Gym, stand at a platform and press **Up** to board. If a
 trainer steps out, win the battle, return to the platform and press
-**Up** again. You can save between rides.
+**Up** again. You can save between rides. If the cars or switches
+are missing on an older import, re-import Black to add their models
+and animations.
 
 At Cold Storage, wait until you stop sliding before saving. In
 Driftveil Gym, face a lift control and press **Z** or **Enter**.
@@ -116,7 +118,8 @@ are currently unavailable; see [Entralink notes](black-entralink.md) and
 
 Older imports still launch. Fresh imports include the paths for Skyarrow
 Bridge and Castelia City, Musical props and their placement data, lift
-models and street records. Some of these scenes are still in development.
+models, street records and Gym animations. Some of these scenes are
+still in development.
 
 If Black reports missing or damaged data while you play, save on the
 last valid tile and return to the launcher. If the message appears on

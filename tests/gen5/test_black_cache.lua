@@ -70,9 +70,14 @@ for _, path in ipairs({props, joints}) do
 end
 T.check(Contract.isReady("black") and fs.read(marker)==v4, "Musical lookup preserves legacy cache")
 local lifts, street = "a/1/3/8", "a/1/8/6"
+local switches = "a/1/5/3"
+local cannon, coaster = "a/1/2/1", "a/1/0/7"
 local fieldErrors = {
   [lifts] = "Missing or damaged lift data. Please re-import Black.",
   [street] = "Missing or damaged street data. Please re-import Black.",
+  [switches] = "Missing or damaged Gym switch data. Please re-import Black.",
+  [cannon] = "Missing or damaged cannon data. Please re-import Black.",
+  [coaster] = "Missing or damaged coaster data. Please re-import Black.",
 }
 for path, message in pairs(fieldErrors) do
   T.raises(function() Cart.cached():archive(path) end, message, "old cache missing "..path)
@@ -165,6 +170,24 @@ if rom then
   for i, size in ipairs({6248,5708,10400,292,292,192,192,2692}) do
     T.eq(#lift.member(i-1), size, "lift member size "..(i-1))
   end
+  local gym = cached:archive(switches)
+  T.eq(gym.count, 9, "Gym switch model and animation count")
+  for i, size in ipairs({23476,28572,1876,1240,1240,1728,2076,188,188}) do
+    T.eq(#gym.member(i-1), size, "Gym switch member size "..(i-1))
+  end
+  for path, count in pairs({[cannon]=23, [coaster]=39}) do
+    local ride = cached:archive(path)
+    T.eq(ride.count, count, "model, animation and trajectory count "..path)
+    T.eq(#ride.member(count-1), path == cannon and 1232 or 5480, "last trajectory "..path)
+    -- Move the last trajectory's start forward one byte without changing the container.
+    local file = prefix .. Cart.fileFor(path)
+    local original = fs.read(file)
+    local chunks, reader = Binary.sections(original, "NARC")
+    local offset = chunks.BTAF.offset + 12 + (count-1)*8
+    fs.write(file, original:sub(1, offset) .. string.char(reader.u8(offset)+1) .. original:sub(offset+2))
+    T.raises(function() Cart.cached():archive(path) end, fieldErrors[path], "short trajectory "..path)
+    fs.write(file, original)
+  end
   local crowd = cached:archive(street)
   T.eq(crowd.count, 7, "street table count")
   local zones = Binary.reader(crowd.member(5))
@@ -178,7 +201,7 @@ if rom then
     -- Break a middle model signature or shorten a street table in the FAT.
     -- Preserve both the archive length and the declared member count.
     local entry = chunks.BTAF.offset + 12 + 8
-    local offset = path == lifts and chunks.GMIF.dataOffset + reader.u32(entry) or entry + 4
+    local offset = path == street and entry + 4 or chunks.GMIF.dataOffset + reader.u32(entry)
     fs.write(file, original:sub(1, offset) .. string.char((reader.u8(offset)-1)%256) .. original:sub(offset+2))
     local retry = Cart.cached()
     T.raises(function() retry:archive(path) end, message, "damaged member in "..path)

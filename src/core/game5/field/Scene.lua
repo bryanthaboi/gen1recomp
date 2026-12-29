@@ -288,13 +288,19 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     self.season,self.map = season,p.map
     self.blocks,self.textures,self.banks,self.sprites = {},{},{},{}
     self.liftMeshes,self.stoneMeshes=nil,nil
+    self.coasterMeshes=nil
   end
   local shader = self.shader
   local pose = self.field:pose(p)
   local player = pose and not (type(pose.name)=="table" and pose.time>=pose.duration) and pose.player or p
   local playerX,playerY = player.x+ox,player.y+oy
-  local x,y,scale,s,c,inv = self.field:camera(p,playerX,playerY)
   local elevation=Forest.cameraHeight(self.field,p,motion)
+  local coaster=zone.id==63 and require("src.core.game5.field.CoasterView")
+  local heroLift=0
+  if coaster then
+    playerX,playerY,elevation,heroLift=coaster.frame(self.field,p,playerX,playerY,time)
+  end
+  local x,y,scale,s,c,inv = self.field:camera(p,playerX,playerY)
   local wheel=p.map=="zone:64" and self.field.wheelScene
   local lifts=(zone.id==97 or zone.id==98) and require("src.core.game5.field.Lifts")
   local stones=StoneView.uses(p)
@@ -386,8 +392,9 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       end
     end
   end
-  if lifts or stones and not self.field.hideActors then
-    local view=stones and StoneView or require("src.core.game5.field.LiftView")
+  local view=coaster or stones and not self.field.hideActors and StoneView
+    or lifts and require("src.core.game5.field.LiftView")
+  if view then
     view.draw(self,p,time,meshes,animate,function(parts,tx,h,ty)
       local offset,turn={(tx-x)*16,h-elevation,(ty-y)*16},{1,0}
       shader:send("offset",offset)
@@ -456,6 +463,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       if tex and not (lifts and tex==0) and not npc.hidden and (zone.id~=97 or lifts.visible(self.field,p,npc))
           and (npc.kind~="gift" or not self.field.messy) then
         local level=lifts and lifts.actorLevel(self.field,p,npc,time)
+          or coaster and coaster.height(self.field,p,npc.x,npc.y)
           or stones and StoneView.height(self.field,p,npc.x,npc.y)
         actor(tex,npc.dir,npc.frame or 0,npc.x,npc.y,npc.lift,npc.textureIndex,false,npc.rail,level)
         if npc.icon then icon=npc end
@@ -470,7 +478,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     local frame = stride>0.5 and 1+(p.x+p.y)%2 or 0
     -- Walking and running each have their own four sets of three poses.
     if stepDuration and stepDuration<=0.1 then frame=frame+12 end
-    actor(p.gender=="girl" and 9 or 6,player.dir,player.frame or frame,playerX,playerY,0,nil,true)
+    actor(p.gender=="girl" and 9 or 6,player.dir,player.frame or frame,playerX,playerY,heroLift,nil,true)
     if self.grass then
       local step=player.step
       Effects.step(self.grass,self.field,p,"player",step and step.toX or player.x,step and step.toY or player.y,
@@ -491,6 +499,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       shader:send("size",0.5)
       shader:send("raise",icon.iconHeight+1.5)
       local level=lifts and lifts.actorLevel(self.field,p,icon,time)
+        or coaster and coaster.height(self.field,p,icon.x,icon.y)
         or stones and StoneView.height(self.field,p,icon.x,icon.y) or Forest.height(self.field,p,icon.x,icon.y)
       local dx,dy,dz=(icon.x-x)*16,level-elevation,(icon.y-y)*16
       if cam then dx,dy,dz=RailCamera.offset(cam,icon.rail,icon.x,icon.y) end

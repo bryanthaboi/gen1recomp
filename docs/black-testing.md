@@ -66,8 +66,10 @@ shortcut directly from source and packaged builds.
   the switches stayed set and the express route led to the Gym Leader.
   A quick save and reload preserved the fourth badge and reward
   (item 399). The player then rode back and exited into Nimbasa City.
-  These checks covered routing and controls. The ride and switch
-  animations are incomplete.
+  Separate scene checks showed the car at rest and in motion, the
+  trainer jumping out and the switch changing position. Controls and
+  saving stayed locked until both parts of the switch finished moving.
+  A prepared older import also loaded the Gym without the coaster models.
 * **Route 5 and Driftveil Drawbridge.** From the fourth-badge save,
   the player healed in Nimbasa City, took the west gate and won the
   partner battle on Route 5. The drawbridge lowered before the player
