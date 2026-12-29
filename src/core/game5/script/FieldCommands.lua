@@ -122,7 +122,10 @@ return function(C)
   C[0x75]=function(s)
     local mode=s:word()
     assert(mode==1,"unsupported movement mode "..mode)
-    s.g.player.cycling=nil
+    if s.g.player.cycling then
+      s.g.player.cycling=nil
+      require("src.core.game5.field.Ride").tune(s.g)
+    end
   end
   C[0xd0]=function(s)
     local date=require("src.core.game5.Clock").date(s.g.player)
