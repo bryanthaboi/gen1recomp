@@ -97,15 +97,15 @@ T.eq(board().chars[1],"A","a grid of another shape is refused")
 local b=game.battle
 b.p,b.hero,b.ballId=p,p.party[1],4
 local ran={}
-local function run(potion) ran[#ran+1]=potion and "potion" or b.ballId return "done" end
-T.eq(b:useItem(2,b.hero,run),"done","an item is used in battle")
+local function run(potion) ran[#ran+1]=potion or b.ballId return "done" end
+T.eq(b:useItem(17,b.hero,run),"done","an item is used in battle")
 T.eq(probe.calls["item.use"][3],"POTION","the item has its name")
 T.eq(probe.calls["item.use"][4].species,"SERPERIOR","and who it is for")
 force("item.use",function(nextLink,g,battle,id,target) return nextLink(g,battle,"GREAT_BALL",target) end)
-b:useItem(1,b.hero,run)
+b:useItem(4,nil,run)
 T.eq(ran[2],3,"another Ball can take its place")
 force("item.use",function() end)
-T.eq(b:useItem(2,b.hero,run),nil,"a mod can claim the use")
+T.eq(b:useItem(17,b.hero,run),nil,"a mod can claim the use")
 T.eq(#ran,2,"and nothing runs")
 
 b.script,b.mode,b.count,b.cursor=true,"party",4,1

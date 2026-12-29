@@ -2,6 +2,7 @@
 -- removing a fainted middle battler never brings the two edges closer.
 local DSStatus = require("src.mods.DSStatus")
 local Rules=require("src.core.game5.battle.Rules")
+local Items=require("src.core.game5.battle.Items")
 local Gear=require("src.core.game5.battle.Gear")
 local AI=require("src.core.game5.battle.TrainerAI")
 local Events=require("src.core.game5.BattleEvents")
@@ -267,18 +268,18 @@ local function command(b,index,reserved)
       return {source=source,switch=mon,priority=7,speed=0,tie=index}
     end
   elseif choice==2 then
-    local item=b:choose("bag",2)
-    local action=item and b:useItem(item,source,function(potion)
-      if not potion then
+    local item,mon,move=Items.pick(b,source)
+    if not item then return end
+    local action=b:useItem(item,mon,function(id)
+      if not id then
         if b.trainer then b:say(b:msg(15,67))
-        elseif #b.enemies>1 then b:say(b:msg(17,44))
-        elseif b:ballCount()>0 then return {source=source,ball=true,priority=6,speed=0,tie=index} end
-      elseif source.hp<source.maxHp and (b.p.potions or 0)>(reserved.potions or 0) then
-        reserved.potions=(reserved.potions or 0)+1
-        return {source=source,potion=true,priority=6,speed=0,tie=index}
+        elseif b:ballCount()>0 then return {source=source,ball=true} end
+      elseif Items.left(b,id)>0 then
+        Items.reserve(b,id,1)
+        return {source=source,used=id,target=mon or source,move=move}
       end
-    end)
-    if action and action.used then action.priority,action.speed,action.tie=6,0,index end
+    end,move)
+    if action then action.priority,action.speed,action.tie=6,0,index end
     return action
   elseif choice==4 then
     if b.duel then return b.duel.forfeit(b)
@@ -301,10 +302,10 @@ local function collect(b)
   if b.allyTrainer then own=at(b,b.allies,1) and 1 or 0 end
   while #queue<own do
     local action=command(b,#queue+1,reserved)
-    if action==false and not queue[#queue].used then
+    if action==false and not queue[#queue].spent then
       local old=table.remove(queue)
       if old.switch then reserved[old.switch]=nil end
-      if old.potion then reserved.potions=reserved.potions-1 end
+      if old.used then Items.reserve(b,old.used,-1) end
     elseif action then
       queue[#queue+1]=action
       if action.run or action.ball then break end
@@ -360,15 +361,10 @@ local function act(b,action,flinch)
   if action.switch and not own then AI.withdraw(b,source) end
   if action.switch and own and b.judge then b.judge.switches=b.judge.switches+1 end
   if action.switch then send(b,friends,lane,action.switch) return end
-  if action.used then return end
+  if action.used then return not action.spent and Items.act(b,action) or nil end
   if action.item then AI.use(b,action) return end
   if action.run then if b:escape() then return "run" end return end
   if action.ball then if b:throwBall() then return "caught" end return end
-  if action.potion then
-    b.p.potions=b.p.potions-1
-    Rules.heal(b,source,20)
-    return
-  end
   if flinch[source] then b:notify(source,363) return end
   if action.shift then
     local other=at(b,friends,2)
