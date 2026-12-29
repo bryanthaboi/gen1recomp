@@ -344,6 +344,53 @@ function Art:sprite(id,x,y,scale,time,back,bottom,speaking,sink,shut,kind)
     frame.rotation*math.pi/32768,scale*frame.scale_x/4096,scale*frame.scale_y/4096,ox,oy)
 end
 
+-- Members 0, 1, 9 and 10 of a block are still pictures of 96 by 96, cut
+-- into objects of 64x64, 32x64, 64x32 and 32x32.
+local pieces={{0,0,8,8},{64,0,4,8},{0,64,8,4},{64,64,4,4}}
+
+local function still(actor,archive,block,back,female)
+  local at=block*20+(back and 9 or 0)
+  if female and #archive.member(at+1)>0 then at=at+1 end
+  local bytes=Lz.decode(archive.member(at))
+  local colors=(actor.shiny and actor.sprite.shiny or actor.sprite.normal).colors
+  local data,tile=love.image.newImageData(96,96),0
+  for _,piece in ipairs(pieces) do
+    for row=0,piece[4]-1 do
+      for col=0,piece[3]-1 do
+        for i=0,63 do
+          local byte=bytes:byte(49+tile*32+math.floor(i/2))
+          local n=i%2==0 and byte%16 or math.floor(byte/16)
+          local c=n>0 and colors[n+1]
+          if c then data:setPixel(piece[1]+col*8+i%8,piece[2]+row*8+math.floor(i/8),c.r/255,c.g/255,c.b/255,1) end
+        end
+        tile=tile+1
+      end
+    end
+  end
+  return image(data,"nearest")
+end
+
+-- Members 8 and 17 keep how far the middle of the body is from the origin.
+function Art:lean(mon,back)
+  local actor=self:actor(mon,back)
+  if not actor.lean then
+    local block=Art.spriteIndex(self.cart,mon,nil,self.formInfo)
+    local n=Binary.reader(Lz.decode(self.cart:archive("a/0/0/4").member(block*20+(back and 17 or 8)))).u16(8)
+    actor.lean=n>=32768 and n-65536 or n
+  end
+  return actor.lean
+end
+
+-- The picture of a Pokémon outside of battle, by its center.
+function Art:still(mon,x,y,scale,back)
+  if DSArt.sprite(mon.id,back,nil,nil,mon.shiny) then return self:sprite(mon,x,y,scale,0,back) end
+  local actor=self:actor(mon,back)
+  if not actor.still then
+    actor.still=still(actor,self.cart:archive("a/0/0/4"),Art.spriteIndex(self.cart,mon,nil,self.formInfo),back,mon.gender==1)
+  end
+  love.graphics.draw(actor.still,x,y,0,scale or 1,scale or 1,48,48)
+end
+
 function Art:background(battle,time,camera)
   -- Sample the area's light at battle start, keeping it fixed through the
   -- rest of the fight.

@@ -14,7 +14,7 @@ local floor, min, max = math.floor, math.min, math.max
 local STARTERS = { [0] = 495, 498, 501 }
 local FLAGS, FLAG_COUNT, VARS, FIRST_VAR = 0x27C, 0xB60, 0x13E, 0x4000
 local TRAINERS, TRAINER_COUNT = 0x58C, 615
-local POTION_GIFT, GAME_CLEAR, SECOND_CLEAR, CONTINUE = 0x84, 0x960, 0x97B, 0x966
+local POTION_GIFT, GAME_CLEAR, CONTINUE = 0x84, 0x960, 0x966
 local MAP, PHONES = 442, { boy = 621, girl = 626 }
 local COUNTERS = { [4] = "balls", [17] = "potions" }
 -- Each pocket's number in the item records, its place and its slots.
@@ -78,7 +78,7 @@ local function putMon(v, at, size, record, ctx, section)
   v:set(at, bytes)
 end
 
-local sections = { PLACE = BlackPlaces }
+local sections = { PLACE = BlackPlaces, BLOCK66 = require("src.save_convert.ds.BlackFame") }
 for section, codec in pairs(Feats) do sections[section] = codec end
 
 local function saved(v)
@@ -274,7 +274,7 @@ sections.EVENTS = {
     end
     p.potionGift = p.flags[POTION_GIFT]
     p.postgame = p.flags[GAME_CLEAR] == true
-    p.credits = p.postgame and (p.flags[SECOND_CLEAR] and 2 or 1) or 0
+    p.credits = p.postgame and 1 or 0
     for _, place in ipairs(ctx.places()) do
       if place.flag and p.flags[place.flag] then ctx.services.visited[place.zone] = true end
     end
@@ -598,7 +598,7 @@ sections.TOWER = {
 local ORDER = { "TRAINER", "EVENTS", "MISC", "PARTY", "BAG", "BOXES" }
 for box = 1, 24 do ORDER[#ORDER + 1] = "BOX" .. box end
 for _, section in ipairs({ "BATTLEBOX", "DAYCARE", "MAIL", "POKEDEX", "READY", "CGEAR", "TOWER", "GIFTS", "RECORDS",
-  "INSTITUTE", "MUSICAL", "SUBWAY", "ROAMERS", "PHRASES", "SURVEY", "CITY", "PLACE" }) do ORDER[#ORDER + 1] = section end
+  "INSTITUTE", "MUSICAL", "SUBWAY", "ROAMERS", "PHRASES", "SURVEY", "CITY", "PLACE", "BLOCK66" }) do ORDER[#ORDER + 1] = section end
 
 local readers = setmetatable({}, { __mode = "k" })
 local function games(cart)
@@ -614,7 +614,7 @@ local function context(cart, p, image)
   local game = games(cart)
   p.services = p.services or { visited = {}, claimed = {}, care = {}, objects = {} }
   return { cart = cart, p = p, image = image, battle = game.battle, data = game.data, field = game.field,
-    services = p.services, stop = stop, alike = alike,
+    services = p.services, stop = stop, alike = alike, name = name, putName = putName,
     places = function() return require("src.core.game5.menu.TownMap").places(cart) end }
 end
 

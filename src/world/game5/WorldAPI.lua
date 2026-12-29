@@ -176,7 +176,7 @@ function N.step(game, object, dir)
   field.strides[map][object.id] = { dir = dir, since = game.time }
 end
 function N.moving(object, game) return game.field:striding(game.player, object.id, game.time) ~= nil end
-function N.step(game, map, x, y, dir, from)
+function N.stepFrom(game, map, x, y, dir, from)
   local p, field = game.player, game.field
   local at = probe(game, map, x, y)
   local px, py = Rails.spot(field, p, p.x, p.y, p.rail)
@@ -553,7 +553,7 @@ function N.weekly(game)
   if today then add({ id = "OUTBREAK", kind = "outbreak", map = today.zone, species = today.species }) end
   return out
 end
-function N.place(game, map) return game.text:get(89, game.field:zone(map).place) end
+function N.placeName(game, map) return game.text:get(89, game.field:zone(map).place) end
 
 function N.egg(game, mon)
   return mon.friendship, require("src.core.game5.Breeding").left(game, mon)

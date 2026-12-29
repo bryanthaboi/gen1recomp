@@ -44,10 +44,7 @@ local function prepare(g,show,mon,outfit,total)
   stage.show,stage.mon,stage.outfit=show,mon,outfit
   stage.appeals,stage.fraction,stage.sounds=0,0,{}
   stage.lead=View.lead
-  stage.track=g.track
-  stage.moving=Stage.new(stage.timeline,function(i) return g.cart:member(Stage.archive,i) end,
-    stage.actors,stage.player,traits)
-  stage.scene=Scene.new(g.cart,program:byte(1))
+  stage.traits=traits
   stage.onUse=function(index,slot,prop)
     stage.moving:use(index,slot,prop)
     if index==stage.player then stage.appeals=stage.appeals+1 end
@@ -129,12 +126,24 @@ end
 
 Performance.trait=trait
 
-function Performance.play(g,state,show,title,mon,outfit)
+-- The cast is chosen before the player opens the Prop Case.
+function Performance.new(g,state,show,title,mon,outfit)
   local total,err=Results.total(state)
   if not total then return nil,err end
   local ok,stage=pcall(prepare,g,show,mon,outfit,total)
   if not ok then return nil,missing end
   stage.title=title
+  return stage
+end
+
+function Performance.play(g,state,stage)
+  stage:dress(g.cart:archive("a/0/4/5").member(101),stage.outfit)
+  local ready,scene,moving=pcall(function()
+    return Scene.new(g.cart,stage.program:byte(1)),
+      Stage.new(stage.timeline,function(i) return g.cart:member(Stage.archive,i) end,stage.actors,stage.player,stage.traits)
+  end)
+  if not ready then return nil,missing end
+  stage.scene,stage.moving,stage.track=scene,moving,g.track
   local ran,done,reason=pcall(g.playMusical,g,Performance,stage)
   restore(g,stage)
   if not ran or not done or stage.error or not stage:complete() then
@@ -145,8 +154,8 @@ function Performance.play(g,state,show,title,mon,outfit)
   local result,failure=Results.commit(state,stage)
   if not result then return nil,failure end
   Records.finish(state,stage,result,stage.program,roll)
-  state.shows[show]=math.max(state.shows[show] or 0,stage.appeals)
-  return result,stage
+  state.shows[stage.show]=math.max(state.shows[stage.show] or 0,stage.appeals)
+  return result
 end
 
 return Performance

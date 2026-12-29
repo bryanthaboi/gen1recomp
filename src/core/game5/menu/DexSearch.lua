@@ -29,7 +29,9 @@ function Search.open(g)
   local p=g.player
   if p.dexUpgrade~=true then return end
   local masks={}
-  for id,mask in pairs(p.seenForms or {}) do masks[tonumber(id)]=mask end
+  for _,seen in ipairs({p.seenForms or {},p.seenShinyForms or {}}) do
+    for id,mask in pairs(seen) do masks[tonumber(id)]=bit.bor(masks[tonumber(id)] or 0,mask) end
+  end
   -- Earlier saves know only species. A living record proves its own form,
   -- never the other forms or even the default one.
   local function add(mon)

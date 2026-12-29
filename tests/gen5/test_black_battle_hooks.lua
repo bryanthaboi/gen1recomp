@@ -54,8 +54,8 @@ moves(hero,33,55)
 wild(70)
 advance("a","a")
 T.check(not b:canUse(hero,hero.moves[2]),"choice lock blocks other slots")
-advance("right","a","right","a")
-advance("right","a","a")
+advance("right","a","right","a","a")
+advance("right","a","right","a","a")
 T.check(b.hero==hero and b:canUse(hero,hero.moves[2]),"switch resets lock")
 
 hero.item=nil
@@ -83,7 +83,7 @@ b.foe.ability=5 -- Sturdy keeps the slower opponent alive even on a critical hit
 moves(b.foe,33)
 advance("a","down","a")
 T.eq(b.mode,"party","pivot requests reserve")
-advance("a")
+advance("a","a")
 T.eq(b.hero,reserve,"pivot brings in selected member")
 T.check(hero.hp==hero.maxHp and reserve.hp<reserve.maxHp,"pending attack follows pivot")
 
@@ -107,8 +107,10 @@ wild(5)
 b.stages[hero].trapper=b.foe
 advance("down","a")
 T.check(b.turn==1 and b.mode=="commands","trapped escape costs no turn")
-advance("right","a")
-T.check(b.turn==1 and b.mode=="commands","trap blocks voluntary switching")
+advance("right","a","right","a","a")
+T.eq(b.roster.line,b:msg(18,88,b:label(hero)),"trap blocks voluntary switching")
+advance("a","b","b","b")
+T.eq(b.mode,"commands","and leaves the way back")
 advance("a","a")
 T.eq(b.result,"run","forcing the wild target out ends the encounter")
 

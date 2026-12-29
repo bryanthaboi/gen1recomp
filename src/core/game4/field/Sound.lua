@@ -9,9 +9,9 @@ function Sound.effect(screen,id,pitch,level)
 end
 
 -- who is a species, or a Pokémon in one of its forms.
-function Sound.cry(screen,who,mode)
+function Sound.cry(screen,who,mode,level)
   local audio=screen.audio
-  if audio and audio.cry and who then return audio:cry(Forms.voice(who),mode) end
+  if audio and audio.cry and who then return audio:cry(Forms.voice(who),mode,level) end
 end
 
 -- field_control.c sSoundplateSounds and volume tables. Volumes

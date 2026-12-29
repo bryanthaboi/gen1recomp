@@ -206,18 +206,22 @@ function Items.pick(b,source)
     if not id then return end
     if Items.kind(b,id)~=2 then return id end
     local at,used=place(b,source),nil
+    local function refused(i,slot)
+      local mon=b.p.party[i]
+      if not Items.useful(b,id,mon) or mon.egg or slot and not Items.useful(b,id,mon,slot) then return b:msg(18,91) end
+    end
     repeat
-      b.asking=b:msg(18,7)
+      b.targeting=refused
       local i=b:choose("party",#b.p.party,at)
-      b.asking=nil
+      b.targeting=nil
       if not i then break end
       at=i
       local mon=b.p.party[i]
       if not Items.useful(b,id,mon) or mon.egg then b:say(b:msg(18,91))
       elseif Items.needsMove(b,id) then
-        b.learning,b.asking=mon,b:msg(18,104)
+        b.learning,b.targeting=mon,refused
         local move=b:choose("restore",#mon.moves)
-        b.learning,b.asking=nil,nil
+        b.learning,b.targeting=nil,nil
         if move and Items.useful(b,id,mon,move) then used={id,mon,move}
         elseif move then b:say(b:msg(18,91)) end
       else used={id,mon} end

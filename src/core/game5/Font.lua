@@ -30,17 +30,33 @@ local function lookup(r, code)
   end
 end
 
+local function read(self, code)
+  local id = lookup(self.r, code)
+  if not id or id == 65535 then return end
+  local pos = self.data + self.size*id
+  return {code=code, offset=pos+3, left=self.r.u8(pos), width=self.r.u8(pos+2)}
+end
+
+local function find(self, ch)
+  local glyph = self.glyphs[ch]
+  if glyph then return glyph end
+  if self.more[ch] == nil then
+    local a, b, c, d = ch:byte(1, 4)
+    local code = not b and a or not c and a%32*64+b%64 or not d and a%16*4096+b%64*64+c%64
+    self.more[ch] = code and read(self, code) or false
+  end
+  return self.more[ch] or nil
+end
+
 function Font.new(cart, member)
   local r = Binary.reader(cart:member("a/0/2/3", member or 0))
   local data = r.u32(32)
   assert(r.sub(0,4) == "RTFN" and r.u8(data+6) == 2, "Invalid Black font")
   local self = setmetatable({r=r, data=data+8, w=r.u8(data), h=r.u8(data+1),
-    size=r.u16(data+2), glyphs={}, list={}}, Font)
+    size=r.u16(data+2), glyphs={}, list={}, more={}}, Font)
   local function add(ch, code)
-    local id = lookup(r, code)
-    if not id or id == 65535 then return end
-    local pos = self.data + self.size*id
-    local glyph = {code=code, offset=pos+3, left=r.u8(pos), width=r.u8(pos+2)}
+    local glyph = read(self, code)
+    if not glyph then return end
     self.glyphs[ch] = glyph
     self.list[#self.list+1] = glyph
   end
@@ -57,7 +73,7 @@ end
 function Font:width(text)
   local w, own = 0, DSFont.active()
   for ch in text:gmatch(chars) do
-    local glyph = self.glyphs[ch]
+    local glyph = find(self, ch)
     w = w + (own and DSFont.advance(ch, glyph and glyph.code) or (glyph or self.glyphs["?"]).width)
   end
   return w
@@ -78,19 +94,34 @@ function Font:wrap(text, limit)
   return lines
 end
 
+local function paint(self, pixels, glyph, ox, oy, height)
+  local w = self.w
+  for bit=0,w*self.h-1 do
+    local packed = self.r.u8(glyph.offset + floor(bit/4))
+    local ink = floor(packed / 4^(3-bit%4))%4
+    if ink == 1 or ink == 2 then
+      pixels:setPixel(ox + bit%w, oy + floor(bit/w) + (ink-1)*height, 1,1,1,1)
+    end
+  end
+end
+
+local function single(self, glyph)
+  local w, h = self.w, self.h
+  local pixels = love.image.newImageData(w,h*2)
+  paint(self, pixels, glyph, 0, 0, h)
+  glyph.image = love.graphics.newImage(pixels)
+  glyph.image:setFilter("nearest","nearest")
+  for layer=1,2 do glyph[layer] = love.graphics.newQuad(0,(layer-1)*h,w,h,w,h*2) end
+  pixels:release()
+end
+
 local function build(self)
   local w, h = self.w, self.h
   local width, height = 16*w, math.ceil(#self.list/16)*h
   local pixels = love.image.newImageData(width,height*2)
   for i, glyph in ipairs(self.list) do
     local ox, oy = (i-1)%16*w, floor((i-1)/16)*h
-    for bit=0,w*h-1 do
-      local packed = self.r.u8(glyph.offset + floor(bit/4))
-      local ink = floor(packed / 4^(3-bit%4))%4
-      if ink == 1 or ink == 2 then
-        pixels:setPixel(ox + bit%w, oy + floor(bit/w) + (ink-1)*height, 1,1,1,1)
-      end
-    end
+    paint(self, pixels, glyph, ox, oy, height)
     for layer=1,2 do
       glyph[layer] = love.graphics.newQuad(ox,oy+(layer-1)*height,w,h,width,height*2)
     end
@@ -116,11 +147,13 @@ function Font:draw(text, x, y, opts)
         g.setColor(layer == 1 and (opts.color or ink) or (opts.shadow or shadow))
         local at = floor(left)
         for ch in line:gmatch(chars) do
-          local glyph = self.glyphs[ch] or self.glyphs["?"]
-          local code = self.glyphs[ch] and glyph.code
+          local known = find(self, ch)
+          local glyph = known or self.glyphs["?"]
+          local code = known and glyph.code
+          if not glyph[layer] then single(self, glyph) end
           local advance = own and DSFont.advance(ch, code)
           if advance then DSFont.draw(ch, code, layer, at, floor(y))
-          else g.draw(self.atlas, glyph[layer], at+glyph.left, floor(y)) end
+          else g.draw(glyph.image or self.atlas, glyph[layer], at+glyph.left, floor(y)) end
           at = at + (advance or glyph.width)
         end
       end

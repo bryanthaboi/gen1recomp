@@ -732,6 +732,7 @@ local function useMenu(g, choice)
     g.options:begin(p)
     local action = coroutine.yield()
     switchPage(g)
+    if action=="field" then g:closeMenu() end
     g.audio.mono = p.mono
     if action=="launcher" and g:ask("Return to the launcher? Unsaved progress will be lost.",true) then
       g:leave()
@@ -903,11 +904,12 @@ function Game5:press(key)
     elseif key=="start" then
       self.mode="menu"
       self.menu:begin(p,nil,self)
+      self.menu:rest()
       self.menu.openAt,self.menu.closeAt=self.time,nil
     end
   elseif m=="menu" then self:menuAction(self.menu:press(key))
   elseif m=="options" then self:optionsAction(self.options:press(key))
-  elseif m=="party" or m=="bag" or m=="dex" or m=="services" then
+  elseif m=="party" or m=="bag" or m=="services" then
     return require("src.core.game5.Apps").press(self,key)
   elseif m=="battle" then
     self.battle:press(key)

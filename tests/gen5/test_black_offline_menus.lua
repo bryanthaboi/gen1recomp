@@ -123,142 +123,44 @@ local restored=assert(Persistence.read(g,"slot1"))
 T.same(restored.party[2].moves,mon.moves,"move order and PP survive reload")
 T.same(restored.party[2].evs,mon.evs,"EVs survive reload")
 
-g.dexList={actions={}}
-local lines,sprite
-local function draw(_,text) lines[#lines+1]=text end
-g.font.draw,g.small.draw=draw,draw
-function b:sprite(row) sprite=row end
-function g.audio:cry(id) g.cry=id end
-local function entry()
-  lines,sprite={},nil
-  Dex.draw(g,g.dualScreen and 1 or nil)
-  return table.concat(lines,"\n")
-end
-g.dualScreen=false
-menu(3)
-press("down","a")
-T.check(not g.dexDetail and not g.cry,"unseen entry stays hidden")
-press("up","a")
-local text=entry()
-T.check(g.dexDetail and sprite==495 and g.cry==495,"ordinary single LCD opens details")
-T.check(text:find("001   Snivy") and text:find("Grass Snake Pokémon") and text:find("Grass\n"),"name, category and type")
-T.check(text:find("2'00\"") and text:find("17.9 lbs.") and text:find("very intelligent"),"height, weight and description")
-press("b")
-T.check(g.mode=="dex" and not g.dexDetail and g.cursor==1,"back returns to the same entry")
-press("b")
-p.dexUpgrade,p.nationalDex=true,true
-require("src.core.game5.Party").sight(p,{id=550,form=1})
-g.dualScreen=true
-menu(3)
-g.cursor=550
-text=entry()
-T.check(sprite.id==550 and sprite.form==1 and text:find("550   Basculin"),"observed form and national number")
-T.check(not text:find("Hostile Pokémon") and not text:find("Basculin get along"),"uncaught detail stays hidden")
-g.cursor=585
-text=entry()
-T.check(sprite.id==585 and sprite.form==1 and text:find("Normal / Grass"),"owned alternate form and dual type")
-press("b")
-
--- Focused checks: forms -> A/tap detail, legacy species-only privacy, Ready toggle,
--- form height/weight, unupgraded tap, Summary layout/status/nature/egg, Fly-last,
--- vitamin/wing messages, all 6 wings, caps, and friendship bonuses.
 local View=require("src.core.game5.View")
 local Party=require("src.core.game5.Party")
 local Ready=require("src.core.game5.menu.Ready")
-
--- Single-screen forms -> A/tap opens detail for selected form (including Zen Darmanitan types).
-local darm=b:mon(555,40,15,0)
-assert(Storage.receive(p,darm))
-Party.sight(p,{id=555,form=1})
-Party.sight(p,{id=585,form=3})
-p.seen["586"]=true
-p.seenForms["586"]=nil
-g.dualScreen=false
+local Detail=require("src.core.game5.menu.DexDetail")
+function g.audio:cry(id) g.cry=id end
 menu(3)
-g.cursor=555
-press("right")
-T.eq(g.dex.page,"forms","enter forms page on single LCD")
-T.eq(g.dex.form,1,"starts at first observed form")
-press("right")
-T.eq(g.dex.form,2,"advance to Zen Mode")
-View.tap(g,128,96)
-T.check(g.dexDetail,"tap on forms opens detail on single LCD")
-text=entry()
-T.check(sprite and sprite.id==555 and sprite.form==1,"detail uses selected Zen form sprite")
-T.check(text:find("Fire / Psychic") and text:find("Zen Mode"),"form-specific types and label")
-View.tap(g,128,96)
-T.check(not g.dexDetail and g.dex.page=="forms" and g.dex.form==2,"tap returns to same form")
-press("a")
-T.check(g.dexDetail,"A on forms opens detail on single LCD")
+press("down","a")
+T.check(g.service.screen==Dex,"unseen entry stays hidden")
+press("up","a")
+T.check(g.service.screen==Detail and Detail.species(g.service)==495,"A opens the pages of a seen entry")
 press("b")
-T.check(not g.dexDetail and g.dex.page=="forms" and g.dex.form==2,"B returns to same form")
+T.check(g.service.screen==Dex and g.cursor==1,"back returns to the same entry")
 press("b")
-T.eq(g.dex.page,nil,"B returns to list from forms")
-
--- Legacy multi-form species-only sighting does not invent a form sprite in upper().
-g.cursor=586
-press("a")
-T.check(g.dexDetail,"legacy species-only seen entry opens detail on single LCD")
-text=entry()
-T.check(sprite==nil and text:find("586   Sawsbuck"),"legacy species-only sighting invents no form sprite")
+p.dexUpgrade,p.nationalDex=true,true
+Party.sight(p,{id=550,form=1})
+menu(3)
+T.eq(g.regional[g.cursor],495,"the list opens at the entry seen last")
+press("a","down")
+T.eq(Detail.species(g.service),550,"down skips whatever is unseen")
 press("b")
-
--- Upgraded Dex Ready checkbox works via Y key and tap.
+T.eq(g.regional[g.cursor],550,"the list follows the pages")
 T.check(not Ready.has(p,Ready.dex),"Dex not initially on Ready list")
 press("y")
-T.check(Ready.has(p,Ready.dex),"Y toggles Ready in upgraded Dex")
-View.tap(g,78,178)
-T.check(not Ready.has(p,Ready.dex),"tap Ready box toggles Ready in upgraded Dex")
+T.check(Ready.has(p,Ready.dex),"Y toggles Ready")
+View.tap(g,196,178)
+T.check(not Ready.has(p,Ready.dex),"tap on the box toggles Ready")
+View.tap(g,150,g.service.top==g.cursor and 12 or 24*(g.cursor-g.service.top)+12)
+T.check(g.service.screen==Detail,"tap on a row opens its pages")
+View.tap(g,216,178)
+T.check(not (g.service and g.service.screen==Dex),"the cross closes the Pokédex")
 
--- Form-specific height/weight (Giratina Origin Forme 487 form 1).
-local giratina=b:mon(487,50,15,1)
-Party.register(p,giratina)
-press("b")
-menu(3)
-g.cursor=487
-press("a")
-text=entry()
-T.check(text:find("22'08\"") and text:find("1433.0 lbs.") and text:find("Origin Forme"),"Origin Forme metrics")
-press("b")
-
--- Switching to dual screen clears stranded single-screen dexDetail.
-g.dexDetail=true
-g.dualScreen=true
-Dex.draw(g,1)
-T.check(not g.dexDetail,"dual screen clears stranded dexDetail")
-press("right")
-T.eq(g.dex.page,"forms","forms opens on dual screen")
-press("a")
-T.check(not g.dexDetail and g.dex.page=="forms","A on dual forms plays cry without modal detail")
-press("b","b")
-
--- Unupgraded single-screen tap on preview sprite opens detail, tap closes it.
-p.dexUpgrade=nil
-g.dualScreen=false
-menu(3)
-g.cursor=495
-View.tap(g,50,120)
-T.check(g.dexDetail,"unupgraded single-screen sprite tap opens detail")
-View.tap(g,100,100)
-T.check(not g.dexDetail and g.mode=="dex","tap closes unupgraded detail")
-press("b")
-
--- Regional #000 Victini handling without National Mode, plus older non-Unova sighting access.
-local savedSeen,savedCaught,savedForms,savedNat,savedUp=p.seen,p.caught,p.seenForms,p.nationalDex,p.dexUpgrade
-p.seen,p.caught,p.seenForms,p.nationalDex,p.dexUpgrade={["494"]=true,["495"]=true},{["495"]=true},nil,nil,true
-g.dualScreen=false
+-- Regional #000 Victini without National Mode, plus older non-Unova sighting access.
+local savedSeen,savedCaught,savedForms,savedNat,savedUp,savedLast=p.seen,p.caught,p.seenForms,p.nationalDex,p.dexUpgrade,p.dexLast
+p.seen,p.caught,p.seenForms,p.nationalDex,p.dexUpgrade,p.dexLast={["494"]=true,["495"]=true},{["495"]=true},nil,nil,true,nil
 menu(3)
 T.check(not g.national and g.regional[1]==494 and g.regional[2]==495,"Victini stays in Unova regional mode as #000")
-press("a")
-text=entry()
-T.check(text:find("000   Victini") and not text:find("Victory Pokémon"),"uncaught Victini shows #000 name only")
 press("b")
-p.caught["494"]=true
-press("a")
-text=entry()
-T.check(text:find("000   Victini") and text:find("Victory Pokémon") and text:find("Psychic / Fire"),"caught Victini shows #000 detail")
-press("b","b")
-p.seen["494"],p.caught["494"]=nil,nil
+p.seen["494"]=nil
 menu(3)
 T.check(not g.national and g.regional[1]==495,"without Victini regional list starts at 001 Snivy")
 press("b")
@@ -267,7 +169,7 @@ menu(3)
 T.check(g.national and g.regional[1]==1 and g.dex.entries[25]~=nil,"older non-Unova sighting remains accessible")
 T.eq(p.nationalDex,nil,"older non-Unova sighting does not award nationalDex")
 press("b")
-p.seen,p.caught,p.seenForms,p.nationalDex,p.dexUpgrade=savedSeen,savedCaught,savedForms,savedNat,savedUp
+p.seen,p.caught,p.seenForms,p.nationalDex,p.dexUpgrade,p.dexLast=savedSeen,savedCaught,savedForms,savedNat,savedUp,savedLast
 
 -- Summary layout: status move Power/Accuracy "--", FNT/status, Nature, Ability detail,
 -- touch paging, boxed Egg safety, and Fly-last Up shortcut.

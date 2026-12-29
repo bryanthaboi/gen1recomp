@@ -1,4 +1,5 @@
 local DSHooks = require("src.mods.DSHooks")
+local BattleParty=require("src.core.game5.battle.BattleParty")
 local Art = require("src.core.game5.battle.Art")
 local Camera = require("src.core.game5.battle.Camera")
 local Font = require("src.core.game5.Font")
@@ -25,6 +26,13 @@ end
 function View:sprite(...)
   love.graphics.setColor(1,1,1)
   self.art:sprite(...)
+end
+
+function View:lean(...) return self.art:lean(...) end
+
+function View:still(...)
+  love.graphics.setColor(1,1,1)
+  self.art:still(...)
 end
 
 local function slotAnchor(b,mon,camera,back)
@@ -301,7 +309,7 @@ local function drawScreen(self,b,time,screen)
   if screen==2 then return self.controls:lower(b,time) end
   local message=b.mode=="message" or b.mode=="done" or b.mode=="wait"
   local compact=not screen and not message
-  if compact and b.mode=="party" then return self.controls:party(b.p,b.cursor,time,b.asking or b:msg(18,9)) end
+  if compact and BattleParty.owns(b.mode) then return BattleParty.draw(self.controls,b,time) end
   if compact and b.mode=="bag" then return self.controls:bag(b) end
   local camera=Motion.camera(b,compact)
   self.art:background(b,b.age,camera)
