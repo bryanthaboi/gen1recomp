@@ -4,7 +4,7 @@ local Art=require("src.core.game4.UiArt")
 local Animation=require("src.import.gen5.Animation")
 local Binary=require("src.import.gen5.Binary")
 local Buttons=require("src.core.game5.menu.Buttons")
-local TownMap={art="a/0/8/5",data="a/0/8/6"}
+local TownMap={art="a/0/8/5",data="a/0/8/6",quiet=true}
 local floor,min,max=math.floor,math.min,math.max
 local common="a/0/8/3"
 local missing="Missing or damaged Town Map data. Please re-import Black."

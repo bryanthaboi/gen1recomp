@@ -3,6 +3,7 @@
 local Art = require("src.core.game4.UiArt")
 local Inventory = require("src.core.game5.Inventory")
 local Buttons = require("src.core.game5.menu.Buttons")
+local Ready = require("src.core.game5.menu.Ready")
 local Bag = {}
 local path,common = "a/0/8/8","a/0/8/3"
 local white = {1,1,1}
@@ -32,7 +33,7 @@ local function load(g)
     footer=Art.screen(cart,common,28,29,27),
     row=Art.cell(cart,path,20,19,0,blue and 22 or 21,nil,4),
     sort=Art.cell(cart,path,38,37,4,39,nil,4),
-    check=Art.cell(cart,path,31,30,1,32,nil,4),
+    checks={[true]=Art.cell(cart,path,31,30,0,32,nil,4),[false]=Art.cell(cart,path,31,30,1,32,nil,4)},
     window=Art.tiles(cart,"a/0/0/5",9,3,3,3),
     buttons=Buttons.new(cart,g.font),parts={},tabs={},items={},frame={},keys={}
   }
@@ -40,7 +41,7 @@ local function load(g)
     a.parts[i]=Art.cell(cart,path,blue and 15 or 11,blue and 14 or 10,i,blue and 16 or 12,nil,4)
   end
   for _,i in ipairs({0,1,4,5}) do a.keys[i]=Art.cell(cart,common,20,21,i,19) end
-  for page,cell in pairs({[0]=3,[1]=4,[4]=5}) do a.tabs[page]=Art.cell(cart,path,31,30,cell,32,nil,4) end
+  for page,cell in pairs({[0]=3,[1]=4}) do a.tabs[page]=Art.cell(cart,path,31,30,cell,32,nil,4) end
   for i=0,8 do a.frame[i]=love.graphics.newQuad(i%3*8,math.floor(i/3)*8,8,8,24,24) end
   return a
 end
@@ -92,6 +93,7 @@ local function lower(g,a,id)
     lg.setColor(white)
     a.row(140,y)
     if a.tabs[page] then a.tabs[page](116,y) end
+    if page==4 and Ready.items[item] then a.checks[Ready.has(g.player,Ready.items[item])](117,y) end
     g.font:draw(g.text:get(54,item),140,y-8,item==id and label or {color={0.7,0.7,0.7}})
     y=y+24
   end
@@ -100,7 +102,7 @@ local function lower(g,a,id)
   a.keys[4](0,168)
   a.keys[5](120,168)
   a.sort(146,176)
-  a.check(170,180)
+  a.checks[Ready.has(g.player,Ready.bag+page)](170,180)
   a.keys[0](192,168)
   a.keys[1](224,168)
   g.font:draw(g.text:get(55,page),72,172,center)
@@ -146,13 +148,17 @@ function Bag.tap(g,x,y)
   if y>=168 then
     if x>=192 then return g:press("b") end
     if x<144 then return g:press(x<72 and "left" or "right") end
+    if x>=168 and not g.bagPick then Ready.toggle(g.player,Ready.bag+window(g)) end
     return
   end
   if x<116 then return g:press(x<58 and "left" or "right") end
   if y<12 then return end
   local row=math.floor((y-12)/24)
   local _,first,last=window(g)
-  if first+row<=last then g.cursor=first+row return g:press("a") end
+  if first+row<=last then
+    g.cursor=first+row
+    return g:press(x<136 and not g.bagPick and Ready.items[g.items[g.cursor]] and "y" or "a")
+  end
 end
 
 return Bag
