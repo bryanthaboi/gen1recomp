@@ -144,65 +144,6 @@ function Services.fly(g)
   if place and not field.fly(g,place.zone) then g:say(Inventory.say(g.battle.data,80)) end
 end
 
-local function pickBox(g)
-  local rows={}
-  for box=1,Storage.boxes do
-    rows[box]=("Box %02d    %d / %d"):format(box,Records.count(g.player.boxes[box]),Storage.slots)
-  end
-  return choose(g,"Choose box",rows)
-end
-
-local function pickMon(g,box,empty)
-  local rows={}
-  local group=box==0 and g.player.party or g.player.boxes[box] or {}
-  for i=1,box==0 and #group or Storage.slots do
-    local mon=group[i]
-    rows[i]=("%02d   %s"):format(i,mon and g.battle:label(mon)..(mon.egg and "" or "    Lv. "..mon.level) or "-----")
-  end
-  local i=choose(g,box==0 and "Party" or "Box "..box,rows)
-  if i and not empty and not group[i] then g:say("That slot is empty.") return end
-  return i
-end
-
-function Services.pc(g)
-  local p=g.player
-  while true do
-    local option=choose(g,"Storage",{"Deposit","Withdraw","Exchange","Move between boxes","Summary"})
-    if not option then return end
-    local from=option==1 and 0 or pickBox(g)
-    local i=from and pickMon(g,from)
-    if i and option==5 then
-      local list,at={},nil
-      for slot=1,Storage.slots do
-        if p.boxes[from][slot] then list[#list+1]=p.boxes[from][slot] end
-        if slot==i then at=#list end
-      end
-      require("src.core.game5.menu.Summary").open(g,list[at],{list=list,index=at})
-    elseif i then
-      local to,j
-      if option==2 then to,j=0,#p.party+1
-      elseif option==3 then to,j=0,pickMon(g,0)
-      else
-        to=pickBox(g)
-        if to then
-          if option==1 then j=Storage.firstFree(p,to)
-          else j=pickMon(g,to,true) end
-        end
-      end
-      if option==2 and j>6 then g:say("Your party is full.")
-      elseif option==1 and to and not j then g:say("That box is full.")
-      elseif j then
-        local ok,reason=Storage.move(p,from,i,to,j)
-        for box,place in pairs(ok and {[from]=i,[to]=j} or {}) do
-          local stored=box>0 and p.boxes[box][place]
-          if stored then require("src.core.game5.Progression").land(g.battle.data,stored) end
-        end
-        g:say(ok and "Transfer complete." or reason)
-      end
-    end
-  end
-end
-
 -- Ordinary shops expand as the player earns badges.
 local function ordinary(p)
   local stock={4,17,18,22}
@@ -215,33 +156,25 @@ end
 
 -- An offer lists its items and may hold prices and a Battle Points record.
 function Services.trade(g,offer)
+  if offer then return require("src.core.game5.menu.Shop").run(g,offer) end
   local p,cart=g.player,g.cart
-  local prices,points=offer and offer.prices or {},offer and offer.points
-  local function price(id)
-    local info=Inventory.info(cart,id)
-    return prices[id] or info.price/(offer and 1 or 2)
-  end
   while true do
     local rows,ids={},{}
-    for _,id in ipairs(offer and offer.items or Inventory.list(cart,p)) do
+    for _,id in ipairs(Inventory.list(cart,p)) do
       local info=Inventory.info(cart,id)
-      if info and price(id)>0 and info.pocket~=4 and (offer or not info.machine) then
+      if info and info.price>1 and info.pocket~=4 and not info.machine then
         ids[#ids+1]=id
-        rows[#rows+1]=g.text:get(54,id).."   "..price(id)
+        rows[#rows+1]=g.text:get(54,id).."   "..info.price/2
       end
     end
-    local selected=choose(g,points and "BP "..points.points or "Money "..p.money,rows)
+    local selected=choose(g,"Money "..p.money,rows)
     if not selected then return end
     local id=ids[selected]
-    local each,amounts=price(id),{}
-    for n=1,Inventory.info(cart,id).machine and 1 or 99 do amounts[n]=n.."    "..each*n end
+    local each,amounts=Inventory.info(cart,id).price/2,{}
+    for n=1,99 do amounts[n]=n.."    "..each*n end
     local count=choose(g,"Quantity",amounts)
-    if count and g:ask((offer and "Buy " or "Sell ")..count.." "..g.text:get(54,id).." for "
-      ..each*count..(points and " BP?" or "?"),true) then
-      local _,message
-      if offer then _,message=Inventory.buy(cart,p,id,count,prices[id],points)
-      else _,message=Inventory.sell(cart,p,id,count) end
-      g:say(message)
+    if count and g:ask("Sell "..count.." "..g.text:get(54,id).." for "..each*count.."?",true) then
+      g:say(select(2,Inventory.sell(cart,p,id,count)))
     end
   end
 end

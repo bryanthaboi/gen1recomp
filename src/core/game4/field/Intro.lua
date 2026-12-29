@@ -293,6 +293,8 @@ function Intro:pointer(x,y)
 end
 
 local function screen(self,tiles,map,pal)
+  -- src/oaks_speech.c:1165
+  if self.game.version=="soulsilver" and (pal==1 or pal==30) then pal=pal+1 end
   if not self.images[tiles] then self.images[tiles]={} end
   local images = self.images[tiles]
   if not images[map] then images[map]=Art.screen(self.game.cart,path,tiles,map,pal) end
