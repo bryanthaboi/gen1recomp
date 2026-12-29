@@ -1,4 +1,4 @@
--- Local trainer cards are snapshots of a selected second Lua adventure.
+-- Local trainer cards are snapshots of a selected second adventure.
 -- Never activate its slot, run its scripts or pass along its player table.
 local SaveData=require("src.core.SaveData")
 local Persistence=require("src.core.game5.Persistence")
@@ -47,7 +47,7 @@ function Session:connect(slot)
   for _,id in ipairs(self:partners()) do
     if slot==id then allowed=true break end
   end
-  if not allowed then return nil,"Select another Lua adventure." end
+  if not allowed then return nil,"Select another adventure." end
   local other,_,_,err=Persistence.read(self.game,slot)
   if not other then return nil,err=="future" and "Newer save version." or "No usable adventure." end
   if not other.cgear then return nil,"Partner needs the C-Gear." end

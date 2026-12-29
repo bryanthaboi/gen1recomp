@@ -25,13 +25,8 @@ local Kit = require("src.ui.kit.Kit")
 local CacheFs = require("src.import.CacheFs")
 local Cart = require("src.import.gen5.Cart")
 local Fixture = require("tests.gen5._black_cache_fixture")
-local Client = require("src.core.game5.native.Client")
-local runtime
-local reason = "Black needs a matching runtime. Run python3 scripts/build_black.py and restart the launcher."
-Client.locate = function()
-  if runtime then return runtime end
-  return nil,reason
-end
+T.eq(info.displayName,"Black","game title")
+T.eq(info.developmentLabel,"In development","development warning")
 local function panel(imp)
   local lines,buttons = {},{}
   local wrap = Kit.textWrapped
@@ -46,7 +41,7 @@ local function panel(imp)
 end
 local launched
 local imp = Importer.new(function(id) launched=id end,
-  {launcher=true,initialTab="heartgold",reduceMotion=true,blackCompat=true})
+  {launcher=true,initialTab="heartgold",reduceMotion=true})
 T.eq(imp.romName.black,"pokemon_black.nds","DS file extension")
 imp:startData(data:sub(1,16),"bad.nds")
 T.eq(imp.tab,"black","IRBO errors are shown on the Black tab")
@@ -57,7 +52,7 @@ T.eq(View.currentGame(imp).id,"black","launcher selects Black")
 local modTabs = {}
 for _,tab in ipairs(View.gameTabs(imp,true)) do modTabs[tab.id] = true end
 T.check(modTabs.black,"Black appears in the mod picker")
-T.check(panel(imp)["rom-black"],"a missing runtime does not prevent ROM import")
+T.check(panel(imp)["rom-black"],"ROM import available before cache publication")
 love.filesystem.write("baseroms/test.NDS",data)
 imp:_queueBaseRomScan()
 imp:_stepBaseRomScan()
@@ -83,42 +78,28 @@ T.eq(launched,nil,"launcher import waits for Play")
 local folder = "saves/black/full/saves/"
 love.filesystem.write(folder.."slot.txt", "2\n")
 love.filesystem.write(folder.."slots/save2.sav", ("x"):rep(524288))
-local blocked,help=panel(imp)
-T.check(not blocked["play-black"] and not blocked["sav-title-black"] and blocked["manage-black"],
-  "missing runtime blocks both launch controls but keeps ROM management")
-T.check(not imp._blackLauncher.slot and not blocked["sav-folder-black"],
-  "native save controls stay hidden without the runtime")
-T.check(help:find(reason,1,true),"the game panel explains how to restore the missing runtime")
-do
-  local ios,install = imp.ios,love.system.installWebClip
-  imp.ios,imp._gameManage,love.system.installWebClip = true,"black",function() end
-  local manage=panel(imp)
-  T.check(manage["manage-rom"] and not manage["manage-webclip"],
-    "ROM re-import stays available without offering a broken home screen shortcut")
-  imp.ios,imp._gameManage,love.system.installWebClip = ios,nil,install
-end
-imp:gamepadpressed(nil,"start")
-imp:keypressed("return")
-imp:play("black",true)
-T.check(not launched and not imp._handedOff and not imp._launchFade,"shortcuts cannot bypass disabled Play")
-T.check(not imp:playArena("black",nil,{}),"arena handoff rejects Black")
-imp:_importSave("black","slot.sav")
-T.eq(imp.saveNotice.black.text,reason,"save import explains the missing runtime")
-imp.saveNotice.black=nil
-runtime={core="black-core",lib="libblack.dylib"}
-imp:_switchTab("black")
 local buttons,body=panel(imp)
 T.check(imp._cartridgeLabels.black and buttons["play-black"] and buttons["manage-black"],
   "Black gets a labelled play cart and ROM management")
 T.check(buttons["mods-black"] and buttons["settings-black"],"Black offers DS shortcuts")
-T.eq(imp._blackLauncher.slot,2,"the native panel identifies the selected file")
-T.check(buttons["sav-folder-black"] and buttons["sav-title-black"] and not buttons["slot-new-black"]
+T.check(not buttons["sav-folder-black"] and not buttons["sav-title-black"] and not buttons["slot-new-black"]
   and not buttons["sav-import-black"] and not buttons["idsync-black"],
-  "native saves stay out of launcher slot management")
-T.check(body:find("512 KiB .sav",1,true) and not body:find("preview",1,true),
-  "the panel explains native cartridge saves")
+  "no launcher save slots or second play path")
+T.check(body:find("still in development",1,true) and body:find("Continue",1,true),
+  "the panel describes unfinished features and in-game saves")
+T.check(not imp:playArena("black",nil,{}),"arena handoff rejects Black")
 imp:_importSave("black","slot.sav")
-T.check(imp.saveNotice.black.text:find("New Game or Continue",1,true),"drop a save at the Black title screen")
+T.check(imp.saveNotice.black.text:find("cannot import cartridge saves",1,true),"drop leaves the source alone")
+T.eq(love.filesystem.read(folder.."slot.txt"),"2\n","previous slot marker untouched")
+T.eq(love.filesystem.read(folder.."slots/save2.sav"),("x"):rep(524288),"previous cartridge file untouched")
+do
+  local ios,install = imp.ios,love.system.installWebClip
+  imp.ios,imp._gameManage,love.system.installWebClip = true,"black",function() end
+  local manage=panel(imp)
+  T.check(manage["manage-rom"] and manage["manage-webclip"],
+    "a verified cache enables re-import and home screen shortcuts")
+  imp.ios,imp._gameManage,love.system.installWebClip = ios,nil,install
+end
 imp:gamepadpressed(nil,"start")
 T.eq(launched,"black","Start launches Black")
 for _,path in ipairs({"a/0/0/2","a/0/2/3","a/0/2/7","a/0/3/5"}) do
@@ -133,7 +114,7 @@ T.check(not Importer.isReady("black"),"missing audio invalidates an otherwise re
 -- A desktop launcher shortcut can supply a ROM and still wait for Play.
 local LaunchOptions = require("src.core.LaunchOptions")
 local request = LaunchOptions.resolveRequest({
-  "--launcher", "--game=black", "--black-compat", "--rom=Pokemon Black.nds",
+  "--launcher", "--game=black", "--rom=Pokemon Black.nds",
 })
 T.check(request.launcher,"launcher flag is retained")
 LaunchOptions.pendingTab = request.game
@@ -162,18 +143,12 @@ T.eq(launched,"black","Play starts the verified game")
 local again = openLauncher()
 T.check(again.ready.black,"reopening uses the completed cache")
 T.eq(reads,1,"a ready game skips the ROM read")
-T.check(panel(again)["play-black"],"the installed runtime makes the cartridge playable")
-runtime,launched=nil,nil
-again:play("black",true)
-local lost,errorText=panel(again)
-T.check(not again._launchFade and not lost["play-black"] and errorText:find(reason,1,true),
-  "losing the runtime after opening the panel replaces Play with recovery instructions")
--- An explicit --game + --rom also uses the importer, with an automatic
--- handoff after verification. Losing the runtime must keep the launcher up.
+T.check(panel(again)["play-black"],"the published cache makes the cartridge playable")
+launched=nil
 again:startLaunchRom(request.rom,"black",function(id) launched=id end)
 while coroutine.status(again.worker)~="dead" do assert(coroutine.resume(again.worker)) end
-T.check(again.ready.black and not again._handedOff and not launched,
-  "an automatic launch without a runtime stops after successful import")
+T.check(again.ready.black and again._handedOff and launched=="black",
+  "explicit import automatically launches after verification")
 Importer.startPath = startPath
 LaunchOptions.pendingTab = nil
 
@@ -182,12 +157,9 @@ local shortcuts
 love.system.getOS=function() return "Android" end
 love.system.updateShortcuts=function(ids) shortcuts=ids end
 Importer.syncAndroidShortcuts("black",again.ready)
-T.eq(shortcuts[1],"black","Android shortcuts target Lua even when the compatibility runtime is missing")
-runtime={android=true}
-Importer.syncAndroidShortcuts("black",again.ready)
-T.eq(shortcuts[1],"black","Android can launch Black with the runtime")
-local _,androidHelp=panel(again)
-T.check(androidHelp:find("Import .sav",1,true),"the Android panel explains in-game save import")
+T.eq(shortcuts[1],"black","Android shortcut uses the verified game")
+Importer.syncAndroidShortcuts("black",{black=false})
+for _,id in ipairs(shortcuts) do T.neq(id,"black","incomplete Black cache excluded") end
 love.system.getOS,love.system.updateShortcuts=getOS,updateShortcuts
 
 -- Exercise real discovery and writes against the test filesystem.

@@ -1,7 +1,7 @@
 -- Use a clean cartridge import and real LÖVE playback. No save is written.
 return function(game, stage)
   assert((os.getenv("POKEPORT_IDENTITY") or ""):match("^black%-test%-"))
-  assert(not game.native and not package.loaded["src.core.game5.native.Client"])
+  assert(getmetatable(game)==require("src.core.Game5"))
   assert(love.audio.getVolume() > 0 or os.getenv("POKEPORT_BACKGROUND")=="1",
     "LÖVE master volume is muted outside the test guest")
   local audio = game.audio
@@ -53,5 +53,6 @@ return function(game, stage)
   assert(confirm:getVolume() > 0 and confirm:isPlaying(), "menu sound did not play")
   waitFor(function() return game.background=="intro" end, "New Game wipe stalled")
   music(1009)
+  assert(love.filesystem.write("black-test-complete.txt","music"))
   print("Black music, Reshiram cry and menu sound passed")
 end

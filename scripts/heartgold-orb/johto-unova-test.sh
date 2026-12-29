@@ -1,35 +1,26 @@
 #!/bin/bash
 # Run a combined release against disposable copies of both games' checkpoints.
 # Usage: HEARTGOLD_ROM=... BLACK_ROM=... bash scripts/heartgold-orb/johto-unova-test.sh \
-#        <build folder> <linux-arm64 runtime> <HG .lua slot> <Black .sav>
-# JOHTO_TEST_MODS=1 also walks one tile south in both games. Use the Fog
-# Badge checkpoint facing Morty and the Move Family checkpoint.
+#        <build folder> <HeartGold slot.lua> <Black slot.lua>
+# Use a HeartGold save with a badge and a Black overworld save with a party.
+# JOHTO_TEST_MODS=1 also walks one tile south in both games.
 set -euo pipefail
 if [[ ${1:-} == --guest ]]; then
   [[ -f /.dockerenv && "$POKEPORT_IDENTITY" == black-test-johto-orb ]]
   app=/game/Johto-Unova.love
   data="$HOME/.local/share/love/$POKEPORT_IDENTITY"
-  mkdir -p "$data/saves/heartgold"
+  mkdir -p "$data/saves/heartgold" "$data/saves/black"
   cp /in/heartgold.lua "$data/saves/heartgold/slot1.lua"
-  cp /in/black.sav /tmp/black.sav
+  cp /in/black.lua "$data/saves/black/slot1.lua"
   if [[ ${JOHTO_TEST_MODS:-0} == 1 ]]; then
     journal="$data/mods/example_ds_journal"
     mkdir -p "$journal"
     cp /in/journal/{manifest.json,main.lua} "$journal/"
   fi
-  export BLACK_TEST_SAVE=/tmp/black.sav
   for version in heartgold black; do
     echo "Importing $version"
     if [[ $version == black && ${JOHTO_TEST_PICKER:-0} == 1 ]]; then
-      # Use the APK's library names and a delivered SAF pick. The guest
-      # can use either a Linux worker or the Bionic guest_worker target.
-      export POKEPORT_ANDROID_LIB_DIR=/tmp/lib
-      mkdir "$POKEPORT_ANDROID_LIB_DIR"
-      cp /game/black-runtime/linux-arm64/black-core /tmp/lib/libblackcore.so
-      cp /game/black-runtime/linux-arm64/libblack.so /tmp/lib/
-      if [[ -f /game/black-runtime/linux-arm64/libSDL3.so.0 ]]; then
-        cp /game/black-runtime/linux-arm64/libSDL3.so.0 /tmp/lib/
-      fi
+      # Deliver a picker result to the launcher inside this private HOME.
       cp /rom/black.nds "$data/picked_rom.gb"
       continue
     fi
@@ -42,15 +33,22 @@ if [[ ${1:-} == --guest ]]; then
   export POKEPORT_DRIVER=/drivers/johto_unova.lua
   love "$app" --launcher --game=heartgold
   grep -qx complete "$data/combined-test.txt"
-  cmp /in/black.sav /tmp/black.sav
+  cmp "$data/black.saved" "$data/saves/black/slot1.lua"
+  cmp "$data/johto.saved" "$data/saves/heartgold/slot1.lua"
   echo "Combined launcher and save isolation passed"
   exit
 fi
 
-[[ $# == 4 && -f "$1/Johto-Unova.love" && -x "$2/black-core" && -f "$2/libblack.so" ]]
+if [[ $# != 3 || ! -f "$1/Johto-Unova.love" || $2 != *.lua || $3 != *.lua || ! -s "$2" || ! -s "$3" ]]; then
+  echo "Usage: bash $0 <build folder> <HeartGold slot.lua> <Black slot.lua>" >&2
+  exit 64
+fi
 [[ -f "${HEARTGOLD_ROM:?Set HEARTGOLD_ROM}" && -f "${BLACK_ROM:?Set BLACK_ROM}" ]]
-[[ -f "$3" && -f "$4" && $(stat -f %z "$4") == 524288 ]]
 root=$(cd "$(dirname "$0")/../.." && pwd)
+python3 "$root/scripts/ds_lua_package.py" --verify "$1/Johto-Unova.love" || {
+  echo "Unsupported or stale archive. Rebuild with python3 scripts/build_johto_unova.py" >&2
+  exit 64
+}
 abspath() { printf '%s/%s\n' "$(cd "$(dirname "$1")" && pwd)" "$(basename "$1")"; }
 mod_args=(-e JOHTO_TEST_MODS="${JOHTO_TEST_MODS:-0}")
 if [[ ${JOHTO_TEST_MODS:-0} == 1 ]]; then
@@ -69,8 +67,7 @@ exec docker --context orbstack run --pull=never --init --rm --network none \
   -e POKEPORT_IDENTITY=black-test-johto-orb -e POKEPORT_BACKGROUND=1 \
   -v "$root/scripts/heartgold-orb:/scripts:ro" -v "$root/tests/drivers:/drivers:ro" \
   -v "$(abspath "$1/Johto-Unova.love"):/game/Johto-Unova.love:ro" \
-  -v "$(cd "$2" && pwd):/game/black-runtime/linux-arm64:ro" \
   -v "$(abspath "$HEARTGOLD_ROM"):/rom/heartgold.nds:ro" \
   -v "$(abspath "$BLACK_ROM"):/rom/black.nds:ro" \
-  -v "$(abspath "$3"):/in/heartgold.lua:ro" -v "$(abspath "$4"):/in/black.sav:ro" \
+  -v "$(abspath "$2"):/in/heartgold.lua:ro" -v "$(abspath "$3"):/in/black.lua:ro" \
   --entrypoint /scripts/image/hg-entry heartgold-orb:1 bash /scripts/johto-unova-test.sh --guest

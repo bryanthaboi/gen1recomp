@@ -51,6 +51,7 @@ time limit ends with 124 or 137. HG_ORB_FROM=<run-id> shows the job the
 output of an earlier one at /in, read-only, so it can carry on from there.
 .build/heartgold-orb/<run-id>/job.txt records the source, image and ROM used.
 HG_ORB_GAME=black selects BLACK_ROM and .build/black-orb/ instead.
+Set BLACK_ORB_ARCHIVE to check a current packaged game instead of /project.
 U
 }
 
@@ -120,6 +121,12 @@ prepare() { # <name> <cmd>...
     [[ "$from" =~ ^[a-z0-9][a-z0-9-]*$ ]] && [ -d "$jobs/$from/out" ] || die "HG_ORB_FROM: no output from $from"
   fi
   [ -f "$rom" ] || die "ROM not found; set BLACK_ROM for Black or HEARTGOLD_ROM for HeartGold"
+  if [ "${HG_ORB_GAME:-}" = black ] && [ -n "${BLACK_ORB_ARCHIVE:-}" ]; then
+    [ -f "$BLACK_ORB_ARCHIVE" ] || die "missing Black .love archive"
+    BLACK_ORB_ARCHIVE=$(cd "$(dirname "$BLACK_ORB_ARCHIVE")" && pwd)/$(basename "$BLACK_ORB_ARCHIVE")
+    python3 "$root/scripts/ds_lua_package.py" --verify "$BLACK_ORB_ARCHIVE" ||
+      die "unsupported or stale Black archive; rebuild with python3 scripts/build_black.py"
+  fi
   image_id=$(orb image inspect -f '{{.Id}}' "$image" 2>/dev/null) || die "image missing; run: orb.sh build"
   admit "$name"
   id="$name-$(date +%m%d-%H%M%S)-$$"
@@ -151,17 +158,8 @@ prepare() { # <name> <cmd>...
     flags+=(--entrypoint /project/scripts/heartgold-orb/image/hg-entry
       --env BLACK_ROM=/rom/heartgold.nds --env POKEPORT_BACKGROUND=1
       --env ALSOFT_DRIVERS=null --env SDL_AUDIODRIVER=dummy)
-    if [ -n "${BLACK_ORB_RUNTIME:-}" ]; then
-      [ -x "$BLACK_ORB_RUNTIME/black-core" ] && [ -f "$BLACK_ORB_RUNTIME/libblack.so" ] || die "missing Linux Black runtime"
-      flags+=(-v "$BLACK_ORB_RUNTIME:/runtime:ro" --env POKEPORT_BLACK_RUNTIME=/runtime)
-    fi
     if [ -n "${BLACK_ORB_ARCHIVE:-}" ]; then
-      [ -f "$BLACK_ORB_ARCHIVE" ] || die "missing Black .love archive"
       flags+=(-v "$BLACK_ORB_ARCHIVE:/game/Black-Unova.love:ro")
-    fi
-    if [ -n "${BLACK_ORB_DATA:-}" ]; then
-      [ -f "$BLACK_ORB_DATA/eidos_manifest.json" ] || die "missing extracted Black data"
-      flags+=(-v "$BLACK_ORB_DATA:/data:ro" --env BLACK_DATA_ROOT=/data)
     fi
   fi
   cid=$(orb create "${flags[@]}" "$image_id" "$@")

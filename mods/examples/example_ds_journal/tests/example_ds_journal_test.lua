@@ -1,7 +1,5 @@
 -- ROM-free. Load the shipped mod through the sandbox on each DS host.
 package.path = "./?.lua;./?/init.lua;" .. package.path
--- Read the native field flags before the SDK installs its test filesystem.
-local C = require("src.core.game5.native.Client").bind()
 local T = require("tests.modkit")
 local Runtime = require("src.mods.Runtime")
 local g = love.graphics
@@ -37,14 +35,21 @@ for _, version in ipairs({ "heartgold", "black" }) do
     game.scene = { height = function() return 0 end }
     mapId = "ROUTE_33"
   else
-    game.native = { frame = { flags = C.BLACK_IN_GAME + C.BLACK_FIELD, zone = 391,
-      map = 1, x = 5, z = 6, height = 0, direction = 2 } }
+    game.mods, game.modStatus = run.loader, run.loader:status()
+    game.background = "field"
+    game.player = require("src.core.game5.Profile").new()
+    game.field = { zone = function() return { id = 391 } end }
+    require("src.core.game5.Lifecycle").enter(game, true)
     mapId = "ZONE_391"
   end
   render()
   T.eq(journal.mapId, mapId, "reads the active map via world:current")
-  Runtime.emit("map.entered", { mapId = mapId })
-  Runtime.emit("world.stepped", { mapId = mapId })
+  if version == "black" then
+    require("src.core.game5.Lifecycle").stepped(game)
+  else
+    Runtime.emit("map.entered", { mapId = mapId })
+    Runtime.emit("world.stepped", { mapId = mapId })
+  end
   render()
   T.eq(journal.entries, 1, "counts the map entry")
   T.eq(journal.steps, 1, "rendering does not advance steps")

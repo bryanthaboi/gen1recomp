@@ -1,4 +1,4 @@
--- Black's Lua session. Consume an input edge once, even when a frame
+-- Black session. Consume an input edge once, even when a frame
 -- spans several gameplay ticks or a change of scene.
 local Input = require("src.core.Input")
 local Preferences = require("src.core.game4.Preferences")
@@ -28,7 +28,7 @@ local Story = require("src.core.game5.Story")
 local Services = require("src.core.game5.Services")
 local Profile = require("src.core.game5.Profile")
 local Persistence = require("src.core.game5.Persistence")
-local Lifecycle = require("src.core.game5.LuaLifecycle")
+local Lifecycle = require("src.core.game5.Lifecycle")
 local unpack = table.unpack or unpack
 local Game5 = {}
 Game5.__index = Game5

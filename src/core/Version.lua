@@ -9,7 +9,7 @@ local Version = {
                           -- the packed game.love only, never the working tree.
   shell = 3,              -- native-shell contract this build implements
   -- The DS launcher shares the desktop save directory with the base game.
-  -- Only mount updates built for this launcher and its Black native client.
+  -- Only mount updates built for this launcher.
   payloadHost = "love-johto-unova",
   minShell = 1,           -- lowest shell contract that can RUN this payload.
                           -- Bump only when a payload needs a newer native

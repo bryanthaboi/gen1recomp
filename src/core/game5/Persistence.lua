@@ -1,4 +1,4 @@
--- Lua saves share the launcher's slot selection and portable storage root.
+-- Black saves share the launcher's slot selection and portable storage root.
 -- The cartridge image directories are outside this module's namespace.
 local SaveData = require("src.core.SaveData")
 local Serializer = require("src.core.SaveSerializer")
@@ -110,16 +110,14 @@ function Persistence.write(g,slot)
   return saved,err
 end
 
--- Cartridge sector selection, checksums and version checks belong to the
--- compatibility save controller. Size alone cannot authenticate a Black save.
--- Leave dropped files unopened and never pass them to earlier SRAM codecs.
+-- Leave cartridge saves unopened. File size alone cannot validate a save.
 function Persistence.importSave(g,file)
-  g:notice("Open .sav with --black-compat")
+  g:notice("Black cannot import .sav files.")
   return false,"unsupported"
 end
 
 function Persistence.exportSave(g)
-  g:notice("Lua saves cannot export .sav")
+  g:notice("Black cannot export .sav files.")
   return false,"unsupported"
 end
 

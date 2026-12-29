@@ -7,13 +7,14 @@ decoded from a ROM supplied by the player.
 This branch adds two DS games to the launcher. Each has its own save slots.
 Press **F6** to switch between one screen and two stacked screens.
 
-- [HeartGold](docs/heartgold.md) runs in Lua from New Bark Town through the
+- [HeartGold](docs/heartgold.md) runs from New Bark Town through the
   Pokémon League, Kanto and Red on Mt. Silver. External link play is unavailable.
-- [Black](docs/black.md) now starts in Lua with the same LÖVE launcher.
-  **The campaign is incomplete.** The [Lua checks](docs/black-testing.md)
-  cover the opening, both rivals, Route 1, catching, saving and Continue.
-  The earlier run that reached both credits used a separate compatibility
-  runtime and a different save format.
+- [Black](docs/black.md) runs in the same LÖVE launcher with its own save
+  slots. **The campaign is still in progress.** Current
+  [playtest checks](docs/black-testing.md) cover all three starters through
+  both rivals, Route 1, catching, saving and Continue, plus a Snivy run
+  through the first Gym badge, Dreamyard Cut and the C-Gear. Later badges,
+  credits and postgame progression are still in progress.
 
 HeartGold and Black support [API 3 mods](docs/mod-api-ds.md)
 that explicitly target them. Select a game in the launcher and open **Mods**
@@ -112,8 +113,8 @@ imported side by side. Gen 2 support is still under construction.
 
 For the DS games, choose **Games → HeartGold** or **Games → Black** and
 select the matching untrimmed `.nds` file. Press the cartridge to play
-once the import finishes. Re-import older reduced Black caches once.
-Read [Black save compatibility](docs/black.md#saves-and-upgrades) before switching builds.
+once the import finishes. Re-import older incomplete Black caches once.
+Read [Black saves and upgrades](docs/black.md#saves-and-upgrades) before changing builds.
 
 Only the English revisions listed below are accepted. The importer checks the
 SHA-1 before creating any game data. FireRed, LeafGreen, Ruby, Sapphire, and Emerald support is in beta.
@@ -175,7 +176,7 @@ Rebind any of these in-game under **OPTIONS > CONTROLS**.
 | `4`       | Cycle ZOOM through every level (free-roam overworld)   |
 | `F1`      | Save                                                   |
 | `F2`      | Load                                                   |
-| `F10`     | Toggle the mod manager in Gen 1–3. In Black's Lua version, use Options to leave. |
+| `F10`     | Toggle the mod manager in Gen 1–3. In Black, use Options to return to the launcher. |
 
 COLORS, TILT, ZOOM, SHADER FX, GAME SPEED, and VOID FILL are also in the
 Options menu and persist in `options.lua`.

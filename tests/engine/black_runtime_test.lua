@@ -1,66 +1,77 @@
--- Exercise real discovery without using the developer's builds or environment.
-local T = require("tests.harness").suite("Black runtime discovery")
-local files, env = {}, {}
-local source, base, platform = "/checkout", "/", "OS X"
-local sandbox = setmetatable({
-  love = {
-    system = { getOS = function() return platform end },
-    filesystem = {
-      getSource = function() return source end,
-      getSourceBaseDirectory = function() return base end,
-    },
-  },
-  jit = { os = "OSX", arch = "arm64" },
-  os = { getenv = function(key) return env[key] end },
-  io = { open = function(path)
-    if files[path] then return { read = function() return files[path] end, close = function() end } end
-  end },
-}, { __index = _G })
-local function client()
-  local chunk = assert(loadfile("src/core/game5/native/Client.lua"))
-  setfenv(chunk, sandbox)
-  return chunk()
+-- Old launch arguments, cached URLs and platform environment hints must
+-- resolve to the same game as a newly created shortcut.
+love = require("tests.love_stub")
+local T = require("tests.harness").suite("Black shortcut resolution")
+local env = { POKEPORT_BLACK_RUNTIME = "/unused", POKEPORT_ANDROID_LIB_DIR = "/unused" }
+local probes = 0
+local getenv = os.getenv
+os.getenv = function(key)
+  if env[key] then probes = probes + 1 end
+  if key:match("^POKEPORT_") then return env[key] end
+  return getenv(key)
 end
-local function install(path, protocol)
-  files[path.."/wire.h"] = protocol
-  files[path.."/black-core"] = "core"
-  files[path.."/libblack.dylib"] = "client"
+local Version = require("src.core.GameVersion")
+-- The importer snapshots supported cartridge sizes when it loads.
+local info = Version.info("black")
+local data = ("x"):rep(12) .. "IRBO" .. ("x"):rep(112)
+info.romSize = #data
+local Launch = require("src.core.LaunchOptions")
+local Importer = require("src.import.RomImporter")
+local Save = require("src.core.SaveData")
+local slotAccess = 0
+Save.listSlots = function() slotAccess = slotAccess + 1 return {} end
+local url = Launch.uriFor("black")
+T.eq(Launch.commandFor("black"), "--game=black", "desktop shortcut")
+T.eq(Version.info("black").engine, "game5", "only game host")
+T.eq(Importer.blackRuntime, nil, "no alternate launch resolver")
+local function check(request, name)
+  T.eq(request.game, "black", name)
+  T.eq(request.blackCompat, nil, "discard obsolete option")
+  T.eq(Launch.selectSlot(request.game, request.slot or "slot2"), nil, "in-game save selection")
 end
-local suffix = "/black-runtime/osx-arm64"
-local standalone = source.."/dist/Black-Unova"..suffix
-local combined = source.."/dist/Johto-Unova"..suffix
-files[source.."/scripts/build_black.py"] = "build"
-files[source.."/src/core/game5/native/wire.h"] = "current"
-local missing, why = client().locate()
-T.check(not missing and why:find("build_black.py",1,true), "missing worker explains the source build")
-install(standalone, "old")
-T.check(not client().locate(), "a stale build cannot run")
-install(combined, "current")
-local paths = assert(client().locate())
-T.eq(paths.core, combined.."/black-core", "combined build works alongside a stale standalone build")
-T.eq(paths.lib, combined.."/libblack.dylib", "client and worker come from the same directory")
-install(standalone, "current")
-T.eq(client().locate().core, standalone.."/black-core", "prefer the local standalone build")
-files[standalone.."/libblack.dylib"] = nil
-T.eq(client().locate().core, combined.."/black-core", "skip incomplete builds")
-install(source..suffix, "current")
-T.eq(client().locate().core, source..suffix.."/black-core", "support a checkout with an adjacent runtime")
+local normal = Launch.resolveRequest({"--game=black"})
+for _,flag in ipairs({"--black-compat", "--black-compat=1", "--black-compat=true"}) do
+  local parsed = Launch.resolveRequest({"--game=black",flag}, {flag})
+  T.same(parsed, normal, "obsolete arguments have no effect")
+end
+check(Launch.resolveRequest({"--game=black","--slot=2"}), "desktop")
+love.system.getLaunchURI = function() return url .. "&black-compat=1&slot=slot2" end
+check(Launch.resolveRequest({}, {}), "saved URL")
+love.system.getLaunchURI = nil
+love.system.getOS = function() return "Android" end
+love.system.getLaunchGame = function() return "black" end
+check(Launch.fromGame("black"), "intent")
+T.eq(slotAccess, 0, "no launcher slot lookup")
 
-source, base = "/bundle/Johto-Unova.love", "/bundle"
-missing, why = client().locate()
-T.check(not missing and why:find("black-runtime",1,true), "package needs its own runtime")
-install(base..suffix, "current")
-T.eq(client().locate().core, base..suffix.."/black-core", "package runs its adjacent worker")
-env.POKEPORT_BLACK_RUNTIME = "relative"
-T.check(not client().locate(), "reject relative runtime overrides")
-env.POKEPORT_BLACK_RUNTIME = "/custom"
-install("/custom")
-T.eq(client().locate().core, "/custom/black-core", "respect explicit development runtime")
-
-platform = "Android"
-env.POKEPORT_ANDROID_LIB_DIR = "/app/lib"
-T.check(not client().locate(), "Android never starts a desktop worker")
-files["/app/lib/libblackcore.so"], files["/app/lib/libblack.so"] = "core", "client"
-paths = assert(client().locate())
-T.check(paths.android and paths.core == "/app/lib/libblackcore.so", "Android uses its packaged libraries")
+-- A mobile picker provides the same verified bytes as a desktop drop.
+-- Stop at the extraction boundary to catch any second copy before it.
+love.data = {
+  hash = function(_, bytes) return bytes == data and info.sha1 or "" end,
+  encode = function(_, _, digest) return digest end,
+}
+local importer = Importer.new(nil, { launcher = true })
+T.eq(importer.tab, "red", "old library hints cannot choose the initial game")
+T.check(importer.mobileFileBridge, "mobile picker active")
+Launch.pendingTab = "black"
+local mobile = Importer.new(nil, { launcher = true })
+T.eq(mobile.tab, "black", "explicit game takes priority")
+local fs, copies, extracts = love.filesystem, 0, 0
+local write = fs.write
+fs.write = function(path, bytes, ...)
+  if bytes == data then copies = copies + 1 end
+  return write(path, bytes, ...)
+end
+function mobile:_startExtractThread(version, prefix, bytes, name)
+  extracts = extracts + 1
+  T.eq(version, "black", "picked game")
+  T.eq(prefix, "black/", "private cache")
+  T.eq(bytes, data, "verified input")
+  T.eq(name, "picked_rom.gb", "picker source")
+  return true
+end
+mobile:startData(data, "picked_rom.gb")
+fs.write = write
+T.eq(extracts, 1, "one extraction")
+T.eq(copies, 0, "no staged play copy")
+T.eq(probes, 0, "no library or runtime discovery")
 T.finish()

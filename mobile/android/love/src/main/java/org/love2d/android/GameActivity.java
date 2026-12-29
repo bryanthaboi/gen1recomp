@@ -247,19 +247,6 @@ public class GameActivity extends SDLActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         Log.d("GameActivity", "started");
-        // The Black worker is installed with the APK's native libraries.
-        // Never run an executable copied into the writable save directory.
-        if (Build.VERSION.SDK_INT >= 28) {
-            String libs = getApplicationInfo().nativeLibraryDir;
-            if (libs != null && new File(libs, "libblackcore.so").isFile()) {
-                try {
-                    android.system.Os.setenv("POKEPORT_ANDROID_LIB_DIR", libs, true);
-                } catch (android.system.ErrnoException e) {
-                    Log.e("GameActivity", "Cannot locate the Black runtime", e);
-                }
-            }
-        }
-
         int res = checkCallingOrSelfPermission(Manifest.permission.VIBRATE);
         if (res == PackageManager.PERMISSION_GRANTED) {
             vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);

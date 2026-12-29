@@ -1,37 +1,35 @@
 Pokémon Black • Unova
 
-Getting started on Apple silicon
+Getting started
 
-1. Extract the whole Black-Unova folder. Keep Black-Unova.love and the
-   black-runtime folder together. Install LÖVE 11.5 in Applications.
-2. Open “Open Launcher.command” and choose Games → Black. Select the
-   untrimmed English USA/Europe Pokémon Black cartridge file (.nds,
-   256 MiB). The cartridge is required and is not included.
-3. Click the Black cartridge. The first launch prepares game data locally.
-   For a new adventure, choose New Game at the title.
-
-Play Black.command starts the imported game directly. Play Black - Dual
-Screen.command uses two screens for this session. F6 changes the saved
-layout. On some keyboards, hold fn with a function key.
+1. Install LÖVE 11.5. Extract the Black package and open the launcher
+   (or open Black-Unova.love with LÖVE 11.5).
+2. Choose Games → Black and select your untrimmed English USA/Europe
+   Pokémon Black cartridge file (.nds, 256 MiB). The cartridge is
+   required and is not included.
+3. Click the Black cartridge to play once the import finishes.
 
 Controls
 
   Walk                 Arrows, WASD, or tap the field
   Talk or confirm      Z, Enter or Space
-  Cancel or run        X or Backspace
-  Field menu           C or Esc
-  RECOMP settings      F5 for speed, zoom, screens, controls and audio
-  Other LCD            F7 during single-screen play
-  Return to launcher   F10 twice
+  Cancel               X or Backspace
+  Field menu           Esc
+  RECOMP settings      Tab from the field menu or Options
+  Switch screens       F6 (stacked dual screen or single screen)
+  Adjust speed         0 and 1
+  Adjust field zoom    Scroll, - and +, or 4 to cycle
+  Save or reload       F1 or F2 while standing still in the field
+  Return to launcher   Options → Launcher (or Cancel at the title)
 
-Saves and optional activities
+Saves and scope
 
-Save from the field menu. F1 saves and F2 reloads while standing still
-in the field. F3 exports a copy of the last completed save. To import a
-512 KiB Black save, drop its .sav file on the New Game or Continue menu.
-Each import gets a new slot. Use Left and Right on Continue to choose.
+Black stores adventures in saves/black/slot*.lua. Raw 512 KiB .sav
+files are a separate format; Black leaves existing .sav files and any
+saves/black/full/ folder untouched rather than modifying or converting
+them. Save before leaving through Options → Launcher.
 
-F8 starts a second local player and switches between the two games.
-F5 → Unova offers optional local event cards and Dream World activities.
-These work offline and do not connect to Nintendo services. Both players
-use Black. The virtual mic accepts M or a short 16-bit PCM WAV file.
+Campaign progression is still in progress. Offline tools under
+RECOMP → UNOVA include Mic Test, Donor Check (read-only), local C-Gear
+card summaries and Dream Match practice once you have the C-Gear.
+External link play and online services are unavailable.

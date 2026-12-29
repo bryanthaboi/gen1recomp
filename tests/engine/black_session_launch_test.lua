@@ -1,7 +1,7 @@
 -- Real launcher, main.lua, cache, Game5.new and Game5:load. Replace only
 -- scene construction with a read from a tiny synthetic cartridge.
 love = require("tests.love_stub")
-local T = require("tests.harness").suite("Black Lua launch")
+local T = require("tests.harness").suite("Black session launch")
 local env = { POKEPORT_BLACK_RUNTIME = "/unused", POKEPORT_REDUCE_MOTION = "1" }
 local getenv, originalRequire = os.getenv, require
 os.getenv = function(key)
@@ -63,8 +63,9 @@ local function stop()
   Cache.prefix = ""
 end
 local legacy = "saves/black/full/saves/pokeblack.sav"
-fs.write(legacy, "compiled save")
-fs.write("saves/black/slot1.lua", "lua save")
+local slot = "saves/black/slot1.lua"
+fs.write(legacy, "private save")
+fs.write(slot, "game save")
 boot("--game=black")
 T.check(launcher.tab == "black" and not launcher.ready.black, "missing cache opens Black")
 env.POKEPORT_DRIVER = "unused.lua"
@@ -86,11 +87,11 @@ boot("--game=black")
 T.check(exitCode == 0 and not game, "complete cache satisfies an import-only request")
 env.POKEPORT_IMPORT_ONLY = nil
 boot("--game=black", "--launcher")
-T.check(launcher.ready.black and not launcher.blackCompat, "Lua Play is available")
+T.check(launcher.ready.black, "Play is available")
 require("src.import.LauncherView").draw(launcher)
-T.check(not launcher._blackLauncher, "does not inspect compatibility slots")
+T.eq(Launch.selectSlot("black","2"),nil,"Black keeps its in-game slot")
 launcher:_importSave("black", "unused.sav")
-T.check(launcher.saveNotice.black.text:find("--black-compat", 1, true), "explains separate saves")
+T.check(launcher.saveNotice.black.text:find("cannot import cartridge saves", 1, true), "explains unsupported saves")
 fs.remove(file)
 launcher:play("black")
 T.check(not launcher.ready.black and not game, "cache lost after drawing Play is rejected")
@@ -102,16 +103,16 @@ T.check(launcher.ready.black and not launcher.saveNotice.black and not game,
 fail = true
 boot("--game=black")
 T.check(game.done and not exitCode and launcher.tab == "black" and launcher.saveNotice.black,
-  "failed Lua load closes the partial game and returns to Black")
+  "failed load closes the partial game and returns to Black")
 T.check(Version.get() == "red" and Cache.prefix == "" and #fs._mounts == 0, "failed session released")
 fail = false
 launcher:gamepadpressed(nil, "start")
 stop()
-boot(Launch.commandFor("black"))
+boot(Launch.commandFor("black"), "--slot=2", "--black-compat", "--rom=unused.nds")
 local _, export = love.keypressed("f3", "f3", false)
-T.eq(export, "unsupported", "Lua host handles F3 without exporting over the cartridge")
+T.eq(export, "unsupported", "Black handles F3 without exporting over the cartridge")
 local _, import = love.filedropped({ getFilename = function() return "test.SAV" end })
-T.eq(import, "unsupported", "Lua host handles raw saves without opening a native client")
+T.eq(import, "unsupported", "Black handles raw saves without opening a native client")
 stop()
 love.system.getLaunchURI = function() return Launch.uriFor("black") .. "&black-compat=1" end
 boot()
@@ -121,9 +122,9 @@ env.POKEPORT_GAME = "black"
 boot()
 T.check(game and game.canvas, "environment shortcut reached opening")
 love.quit()
-T.check(game.done and not game.canvas, "direct quit releases the Lua session")
+T.check(game.done and not game.canvas, "direct quit releases the session")
 T.eq(loads, 5, "failure, retry, direct, URL and environment use Game5.load")
-T.eq(fs.read(legacy), "compiled save", "compiled save unchanged")
-T.eq(fs.read("saves/black/slot1.lua"), "lua save", "Lua save unchanged")
+T.eq(fs.read(legacy), "private save", "private save unchanged")
+T.eq(fs.read(slot), "game save", "Game save unchanged")
 T.eq(#probes, 0, "no Black runtime or FFI probes")
 T.finish()

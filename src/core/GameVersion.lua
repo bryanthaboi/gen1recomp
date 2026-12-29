@@ -213,14 +213,14 @@ GameVersion.VERSIONS = {
     cartShell = "#efaa34", cartLabel = "assets/labels/gold.png",
   },
   black = {
-    id = "black", label = "Black", displayName = "Pokemon Black",
+    id = "black", label = "Black", displayName = "Black",
     launcherName = "Black",
     sha1 = "26ad0b9967aa279c4a266ee69f52b9b2332399a5",
     romSize = 256 * 1024 * 1024,
     manifest = "tools/rom_manifest_black.json",
     cachePrefix = "black/", saveSuffix = "_black",
     generation = 5, engine = "game5", cartShape = "nds", inGameSaves = true,
-    developmentLabel = "Lua (incomplete)",
+    developmentLabel = "In development",
     cartShell = "#455366", cartLabel = "assets/labels/silver.png",
   },
 }

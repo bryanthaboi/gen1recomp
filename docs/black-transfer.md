@@ -1,53 +1,27 @@
-# Local Poké Transfer and Relocator
+# Local Donor Check (Poké Transfer and Relocator)
 
-The game runs the original receiving screens, eligibility prompts, PC
-storage and save sequence. A local player takes the place of the second
-DS. It reads only the file you drop and never removes anything from it.
-This differs from a one-way cartridge transfer. Back up the receiving
-save with **F3** before you start.
+From the field menu or Options, press **Tab** (or select **RECOMP**) and
+choose **UNOVA → Donor Check** to inspect eligible Gen IV Pokémon
+without modifying either save file.
 
-## Unlock the Relocator
+## Supported donor inputs
 
-From the Castelia waterfront, go up Narrow Street to the fountain. Follow
-the street north toward Route 4. In the building on the left with Name
-Rating Services, take the elevator to 11F and talk to the scientist.
+* A HeartGold `.lua` save slot from Gen1Recomp (boxes only; party, Eggs
+  and HM moves are excluded for the Poké Transfer Lab).
+* A decoded 136-byte boxed `.pk4` export (for Poké Transfer Lab or
+  eligible fateful-encounter event Celebi / shiny Raikou, Entei and
+  Suicune checks for the Relocator).
 
-1. Select **EVERYONE** under People and **HAPPY** under Feelings. Confirm.
-2. Select **SIMPLE** under Stats and **CONNECTION** under Connection.
-   Confirm the second phrase.
-3. Save, return to the title menu and select **Relocator**.
+Donor Check reads the supplied file only while the panel is open,
+displays eligible Relocator and Transfer Lab candidate totals, and
+writes nothing to the donor file or your Black save.
 
-This mode accepts eligible Gen IV event Celebi or shiny event Raikou,
-Entei and Suicune from decoded boxed Pokémon exports. It checks the
-fateful encounter marker. A regular boxed Pokémon from HeartGold
-RECOMP cannot stand in for one of these events.
+## Current limits
 
-## Use the Poké Transfer Lab
+* Donor Check is read-only. Receiving Pokémon into Black PC boxes, the
+  Poké Transfer Lab catching minigame, Relocator claiming and raw DS
+  `.sav` donor imports are not yet implemented.
+* External Download Play and wireless two-console transfers are
+  unavailable.
 
-After the credits, visit the Lab on Route 15 and speak to the staff.
-Bring six eligible Pokémon in PC Boxes in your HeartGold RECOMP save,
-or use individual decoded Gen IV box exports. The party, Eggs and
-Pokémon with HM moves are excluded. Held items stay in the source file.
-
-## Connect and choose
-
-1. Close Player 2 if local play is active. When the game starts waiting
-   for a donor, press **F4** or choose **F5 → Unova → Local Donor**.
-2. Drop a HeartGold RECOMP `.lua` save for the Lab or a decoded 136-byte
-   boxed `.pk4` file for either activity. Raw DS saves and party exports
-   cannot be used as donor files. You can drop several box files.
-3. Tap a row or press **Z** to select it. Press **P** (DS Start) or use
-   the bottom-left button. The first confirmation defaults to **No**.
-4. At the Lab, pull the ball down and away from your target, then release.
-   Aim ahead of a Pokémon in midair. Hit the pink cloud to put the
-   Pokémon to sleep. With a keyboard, hold **Z**, aim with the arrows and
-   release **Z**. The first two minutes are the catching round. Catching
-   all six ends the round early.
-5. Review the selection and confirm. Only caught Pokémon are offered by
-   the Lab. Finish the receiving game's prompts and wait for the in-game
-   save to complete. Check the PC Boxes for arrivals.
-
-**X** goes back. During the catching game, **X** pauses for a quit prompt.
-You can cancel before sending. The local catching game uses art and sound
-from the supplied cartridge. Its movement, scoring and timing are recreated
-locally and may differ from the original Download Play software.
+Return to the [Black guide](black.md) for controls and save locations.

@@ -226,15 +226,6 @@ function RomImporter.isReady(version)
   return CacheContract.isReady(version, CacheFs)
 end
 
--- The optional compiled host may not even be packaged. Only --black-compat
--- callers need it. Home screen shortcuts always start ordinary Lua sessions.
-function RomImporter.blackRuntime()
-  local ok, client = pcall(require, "src.core.game5.native.Client")
-  if not ok then return nil, "This build does not include Black compatibility mode." end
-  local paths, reason = client.locate()
-  return paths, reason, client
-end
-
 function RomImporter.syncAndroidShortcuts(activeVersion, results)
   if not (love.system and love.system.getOS and love.system.getOS() == "Android"
       and love.system.updateShortcuts) then
@@ -2171,7 +2162,6 @@ function RomImporter.new(onComplete, opts)
   local CacheFs = require("src.import.CacheFs")
   local self = setmetatable({
     onComplete = onComplete,
-    blackCompat = opts.blackCompat == true or (opts.launchRequest and opts.launchRequest.blackCompat == true),
     launcher = opts.launcher or false,
     cartShape = os.getenv("POKEPORT_CART_SHAPE") == "gba" and "gba" or nil,
     forceImport = opts.forceImport or false,
@@ -2212,8 +2202,7 @@ function RomImporter.new(onComplete, opts)
     -- player at least arrives on the tab they asked for (src/core/LaunchOptions).
     tab = (function()
       local okLO, LO = pcall(require, "src.core.LaunchOptions")
-      return (okLO and LO.pendingTab) or os.getenv("POKEPORT_LAUNCHER_TAB")
-        or (mobileOS == "Android" and os.getenv("POKEPORT_ANDROID_LIB_DIR") and "heartgold") or "red"
+      return (okLO and LO.pendingTab) or os.getenv("POKEPORT_LAUNCHER_TAB") or "red"
     end)(),
     logo = love.graphics.newImage("assets/logo/logo.png"),
     bcg = love.graphics.newImage("assets/logo/bcg.png"),
@@ -2295,8 +2284,7 @@ function RomImporter.new(onComplete, opts)
     results[version] = not not RomImporter.isReady(version)
     local ready = results[version] and not self.forceImport
     self.ready[version] = ready
-    -- Older compiled-only Black caches may share the same marker but lack
-    -- the archives required for Lua. Explain the need to re-import.
+    -- A Black cache can have a matching marker but missing archives.
     local marker = CacheContract.readMarker(version, CacheFs)
     self.returning[version] =
       (not results[version]) and marker ~= nil and (version == "black" or not CacheContract.markerMatches(version, marker))
@@ -2866,14 +2854,6 @@ function RomImporter:startData(data, displayName, sourcePath)
     return
   end
 
-  self._blackPending = nil
-  if self.blackCompat and self.mobileFileBridge and version == "black" and os.getenv("POKEPORT_ANDROID_LIB_DIR") then
-    local _, reason, client = RomImporter.blackRuntime()
-    if not client then return self:setError(reason, version) end
-    local ok, pending = pcall(client.stageAndroidRom, displayName, data)
-    if not ok then return self:setError(tostring(pending), version) end
-    self._blackPending = pending
-  end
   if self:_startExtractThread(version, prefix, data, displayName) then return end
   self:_startExtractCoroutine(version, info, prefix, displayName)
 end
@@ -2959,11 +2939,7 @@ function RomImporter:_completeImport(version, prefix, displayName)
   self.romName[version] = (displayName
     and (displayName:match("[^/\\]+$") or displayName)) or self.romName[version]
   pcall(self._rememberRomSource, self, version, displayName)
-  self._blackPending = nil
-  if version == "black" then
-    self._blackLauncher = nil
-    self.saveNotice.black = nil
-  end
+  if version == "black" then self.saveNotice.black = nil end
   -- Android: drop the consumed save-dir .gb/.gbc/.gba (picked_rom.gb or a USB copy)
   -- so the next Choose / focus cannot treat it as a fresh pending ROM.
   if self.mobileFileBridge and type(displayName) == "string"
@@ -2986,11 +2962,7 @@ function RomImporter:_completeImport(version, prefix, displayName)
   self.progress = 1
   local onImported = self._launchRom and self._launchRom.onImported
   self._launchRom = nil
-  if self.launcher and (not onImported or (self.blackCompat and version == "black"
-      and not RomImporter.blackRuntime())) then
-    -- Keep the launcher open for manual Play or to show the runtime error.
-    return
-  end
+  if self.launcher and not onImported then return end
   self._handedOff = true
   resetPointerCursor(self)
   if self._flex then require("src.import.LauncherView").detach(self) end
@@ -3048,11 +3020,8 @@ function RomImporter:_rememberRomSource(version, displayName)
       rec.path, rec.kept = kept, true
     elseif self.launcher and RomSources.promptsAllowed()
         and type(displayName) == "string" and not displayName:find("[/\\]") then
-      local pending = version == "black" and self._blackPending
-      local data = not pending and love.filesystem.read(displayName)
-      if pending then
-        self:_offerKeepRom(version, function() return love.filesystem.read(pending) end, rec)
-      elseif type(data) == "string" then
+      local data = love.filesystem.read(displayName)
+      if type(data) == "string" then
         self:_offerKeepRom(version, data, rec)
       end
     end
@@ -3078,10 +3047,7 @@ function RomImporter:_offerKeepRom(version, data, rec)
     yesLabel = Strings("Keep copy"),
     noLabel = Strings("No"),
     onYes = function()
-      local bytes = data
-      if type(data) == "function" then bytes = data() end
-      if type(bytes) ~= "string" then return end
-      local path = RomSources.keep(version, bytes)
+      local path = RomSources.keep(version, data)
       if path then
         RomSources.remember(version, {
           sha1 = rec.sha1, at = rec.at, path = path, kept = true,
@@ -4016,15 +3982,8 @@ function RomImporter:_importSave(version, source, force)
   if self.workState == "working" then return end
   local game = GameVersion.VERSIONS[version]
   if game and game.inGameSaves then
-    local black, runtimeError
-    if version == "black" and self.blackCompat then black, runtimeError = RomImporter.blackRuntime() end
     self.saveNotice[version] = { ok = false,
-      text = runtimeError and Strings(runtimeError)
-        or black and black.android
-        and Strings("Launch Black and tap Import .sav above New Game or Continue to add a save slot.")
-        or black
-        and Strings("Launch Black, then drop your .sav on New Game or Continue to copy it to a new slot.")
-        or version == "black" and Strings("Lua saves are separate. Use --black-compat to open cartridge saves.")
+      text = version == "black" and Strings("Black cannot import cartridge saves. Your file was left unchanged.")
         or version == "heartgold" and Strings("HeartGold cannot import cartridge saves. Choose Other saves to load a launcher save.")
         or Strings("%s manages save slots in the game. Launcher save import is unavailable.", game.label) }
     return
@@ -5383,11 +5342,6 @@ function RomImporter:play(version, fade)
     return
   end
   if not self.ready[version] then return end
-  if self.blackCompat and version == "black" and not RomImporter.blackRuntime() then
-    -- The runtime may have disappeared since the cartridge was drawn.
-    self._blackLauncher = nil
-    return
-  end
   if fade then
     if not self._launchFade then
       self._launchFade = { version = version, elapsed = 0, duration = 0.24 }
@@ -5781,7 +5735,6 @@ function RomImporter:_switchTab(id)
   -- the skins list is cheap and can change behind the launcher's back
   -- (an export, a hand-dropped folder), so re-read it on every visit
   if id == "skins" then self:_ensureSkins(true) end
-  if id == "black" then self._blackLauncher = nil end
   if id == "importers" then self._importerRows = nil end
   if GameVersion.VERSIONS[id] then
     self:_setModScope(id)

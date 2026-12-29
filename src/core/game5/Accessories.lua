@@ -134,7 +134,7 @@ local function partners(session)
       trainer.onClose=function() session.peer=nil end
     end}
   end
-  page(session,"LOCAL CARDS",rows,#rows>0 and "Choose a saved Lua adventure." or "No other saved Lua slots.")
+  page(session,"LOCAL CARDS",rows,#rows>0 and "Choose a saved adventure." or "No other saved adventures.")
 end
 
 local function tables(game)
@@ -147,8 +147,7 @@ local function matches(session,garden)
   local rows={}
   for i,area in ipairs(areas) do
     rows[i]={label=area.name,right="Play",select=function()
-      -- Practice rounds have no pending delivery until a Lua Entree
-      -- Forest receiver exists. Never write a compatibility reward.
+      -- Practice rounds have no pending delivery or reward.
       local board=Dream.board(game,menu,area,nil,function() end,tables)
       board.finishedText="All six pairs! Practice complete."
       board.finishedButton="Done"

@@ -1,10 +1,11 @@
 -- One fresh, isolated LÖVE launch. The normal launcher restart reloads
 -- this driver first with the launcher, then with a fresh Game5 instance.
-local function assertLua()
-  for name in pairs(package.loaded) do
-    assert(not name:match("^src%.core%.game5%.native%."),"compiled dependency: "..name)
-  end
+-- Archives exclude tests. Load only these two helpers from the driver
+-- directory, leaving all game module lookups inside the package.
+local here=assert(os.getenv("POKEPORT_DRIVER")):match("^(.*[/])") or ""
+local function checkProfile()
   assert(not love.filesystem.getInfo("saves/black/full"),"unexpected cartridge profile")
+  assert(not love.filesystem.getInfo("saves/black/partner"),"unexpected partner profile")
 end
 
 local function image(label,data)
@@ -24,12 +25,12 @@ end
 return function(g)
   io.stdout:setvbuf("no")
   assert((os.getenv("POKEPORT_IDENTITY") or ""):match("^black%-test%-"))
-  assertLua()
+  checkProfile()
   local fs=love.filesystem
   local pending="black-smoke-return.txt"
   local resumed="black-smoke-continue.txt"
   if g.launcher then
-    assert(g.tab=="black" and g.ready.black and not g.blackCompat,"wrong launcher destination")
+    assert(g.tab=="black" and g.ready.black,"wrong launcher destination")
     local expected=assert(fs.read(pending),"unexpected launcher before save")
     assert(fs.write(resumed,expected) and fs.remove(pending))
     print("PASS Black launcher return, cache ready")
@@ -38,9 +39,9 @@ return function(g)
     return
   end
   assert(not fs.getInfo(pending),"bypassed launcher after exit")
-  assert(g.mode=="opening" and g.cart and g.field and g.battle and not g.native)
+  assert(getmetatable(g)==require("src.core.Game5") and g.mode=="opening" and g.cart and g.field and g.battle)
   assert(require("src.import.RomImporter").isReady("black"))
-  local route=require("tests.drivers.black_route")
+  local route=assert(loadfile(here.."black_route.lua"))()
   local function identity()
     local p=g.player
     return table.concat({p.trainerId,p.name,p.map,p.x,p.y,p.starter,p.party[2].id,p.balls,p.speed},",")
@@ -49,13 +50,14 @@ return function(g)
     route(g,{resume=true,image=image})
     assert(identity()==fs.read(resumed),"Continue did not restore the earned checkpoint")
     assert(fs.remove(resumed))
-    assertLua()
-    print("PASS Black Lua smoke",identity())
+    checkProfile()
+    assert(fs.write("black-test-complete.txt","smoke"))
+    print("PASS Black smoke",identity())
     return
   end
   assert(not fs.getInfo("saves/black/slot1.lua") and not fs.getInfo("save_black.lua"),"fresh profile required")
   local function observe(label)
-    if label=="title" then require("tests.drivers.black_music")(g,label) end
+    if label=="title" then assert(loadfile(here.."black_music.lua"))()(g,label) end
     if label=="newgame" then
       assert(g.audio.lastCry and g.audio.lastCry:getDuration()>0,"missing title cry")
     end
@@ -64,8 +66,8 @@ return function(g)
     end
   end
   route(g,{image=image,observe=observe})
-  assertLua()
-  assert(g.player.speed==3 and fs.getInfo("saves/black/slot1.lua"),"missing Lua save or options")
+  checkProfile()
+  assert(g.player.speed==3 and fs.getInfo("saves/black/slot1.lua"),"missing save or options")
   assert(fs.write(pending,identity()))
   print("PASS Black route and settings saved",identity())
   local x,y,s=require("src.core.game4.Preferences").viewport(true)

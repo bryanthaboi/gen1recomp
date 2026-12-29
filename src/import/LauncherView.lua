@@ -2410,70 +2410,19 @@ local function buildCartCard(imp, x, y, w, m, version)
   return h
 end
 
--- Never inspect the compatibility host's cartridge slots for a Lua session.
-local function buildBlackSaveCard(imp, x, y, w, m, ready, black)
+local function buildBlackSaveCard(imp, x, y, w, m)
   local pad, gap = math.floor(14 * m.s), math.floor(8 * m.s)
   local px, iw = x + pad, w - 2 * pad
   local notice = imp.saveNotice.black
-  if not imp.blackCompat then
-    local help = Strings("Black is still in development. Lua saves are stored in saves/black/. To use existing .sav files in saves/black/full/, start with --black-compat.")
-    local offset = Kit.textHeight("button") + gap
-    local h = 2 * pad + offset + Kit.wrapHeight("small", help, iw)
-    if notice then h = h + gap + Kit.wrapHeight("small", notice.text, iw) end
-    Kit.card(x, y, w, h)
-    Kit.textBold("button", Strings("Lua saves"), px, y + pad, PAL.heading)
-    local cy = y + pad + offset
-    cy = cy + Kit.textWrapped("small", help, px, cy, iw, PAL.muted) + gap
-    if notice then Kit.textWrapped("small", notice.text, px, cy, iw, PAL.red) end
-    return h
-  end
-  if not black.runtime then
-    local help = Strings(black.runtimeError)
-    local offset = Kit.textHeight("button") + gap
-    local h = 2 * pad + offset + Kit.wrapHeight("small", help, iw)
-    Kit.card(x, y, w, h)
-    Kit.textBold("button", Strings("Black runtime required"), px, y + pad, PAL.heading)
-    Kit.textWrapped("small", help, px, y + pad + offset, iw, PAL.red)
-    return h
-  end
-  local help = black.runtime.android and Strings("Tap Import .sav on the title screen to add a save. Use the arrows on Continue to switch slots.")
-    or Strings("Drop a 512 KiB .sav on New Game or Continue to import it. Use Left or Right on Continue to switch slots.")
-  local title = black.slot and Strings("Save slot %d", black.slot) or Strings("Cartridge saves")
-  local folder = black.dir and not imp.android and not LauncherView.inboxImport(imp)
-  local headingH = Kit.textHeight("button")
-  local headH = folder and m.btnH or headingH
-  local rowH = 3 * gap + headingH + Kit.wrapHeight("small", help, iw - 2 * gap)
-  local h = 2 * pad + headH + gap + rowH + (ready and gap + m.btnH or 0)
+  local help = Strings("Black is still in development. Some story events and features are unfinished. Save in the game and choose Continue on the title screen to resume.")
+  local offset = Kit.textHeight("button") + gap
+  local h = 2 * pad + offset + Kit.wrapHeight("small", help, iw)
   if notice then h = h + gap + Kit.wrapHeight("small", notice.text, iw) end
   Kit.card(x, y, w, h)
-  local cy = y + pad
-  Kit.textBold("button", Strings("SAVE"), px, cy + (headH - headingH) / 2, PAL.heading)
-  if folder then
-    local label = Strings("Open folder")
-    local bw = math.min(iw - Kit.textWidth("button", Strings("SAVE")) - gap,
-      chipWidth(label, m) + m.btnH * 0.6)
-    btn(imp, px + iw - bw, cy, bw, m.btnH, "sav-folder-black", label, {
-      icon = "folder", font = "small", action = function()
-        love.system.openURL(imp:fileUrl(love.filesystem.getSaveDirectory() .. "/" .. black.dir))
-      end,
-    })
-  end
-  cy = cy + headH + gap
-  Kit.card(px, cy, iw, rowH, "row")
-  if black.slot then
-    Theme.strokeRounded(px, cy, iw, rowH, PAL.green, 0.65, 1, Theme.cardRadius())
-  end
-  Kit.textBold("button", Kit.ellipsize("button", title, iw - 2 * gap), px + gap, cy + gap, PAL.heading)
-  Kit.textWrapped("small", help, px + gap, cy + headingH + 2 * gap, iw - 2 * gap, PAL.muted)
-  cy = cy + rowH + gap
-  if notice then
-    cy = cy + Kit.textWrapped("small", notice.text, px, cy, iw, notice.ok and PAL.green or PAL.red) + gap
-  end
-  if ready then
-    btn(imp, px, cy, iw, m.btnH, "sav-title-black", Strings("Open title screen"), {
-      kind = "good", enabled = imp.workState ~= "working", action = function() imp:play("black", true) end,
-    })
-  end
+  Kit.textBold("button", Strings("Save files"), px, y + pad, PAL.heading)
+  local cy = y + pad + offset
+  cy = cy + Kit.textWrapped("small", help, px, cy, iw, PAL.muted) + gap
+  if notice then Kit.textWrapped("small", notice.text, px, cy, iw, PAL.red) end
   return h
 end
 
@@ -2481,19 +2430,11 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
   imp.panelVersion = version
   local info = GameVersion.info(version)
   local ds = info and info.cartShape == "nds"
-  local compat = version == "black" and imp.blackCompat
-  if compat and not imp._blackLauncher then
-    local black, client = {}
-    black.runtime, black.runtimeError, client = imp.blackRuntime()
-    if black.runtime then black.slot, black.dir = client.selectedSave() end
-    imp._blackLauncher = black
-  end
   local locked = info == nil
   local skin = cartSkin(imp, version)
   local gameName = skin.name or (info and (info.launcherName or info.displayName))
     or tostring(version)
   local ready = (not locked) and imp.ready[version] or false
-  local playable = ready and (not compat or imp._blackLauncher.runtime ~= nil)
   local gap = math.floor(8 * m.s)
   local titleH = Kit.textHeight("title")
   local tagH = Kit.textHeight("micro") + math.floor(10 * m.s)
@@ -2501,11 +2442,8 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
     or imp.baseRoms and imp.baseRoms[version] and Strings("ROM FOUND")
     or locked and Strings("COMING SOON") or Strings("ROM REQUIRED")
   local statusColor = ready and PAL.green or locked and PAL.steel or PAL.yellow
-  if ready and not playable then
-    status, statusColor = Strings("Runtime required"), PAL.yellow
-  elseif ready and version == "black" then
-    status = compat and Strings("Compatibility mode") or Strings(info.developmentLabel)
-    if not compat then statusColor = PAL.yellow end
+  if ready and info.developmentLabel then
+    status, statusColor = Strings(info.developmentLabel), PAL.yellow
   end
   local statusW = Kit.textWidth("micro", status) + 18 * m.s
   local nameW = Kit.textWidth("title", gameName)
@@ -2517,7 +2455,7 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
   local sy = y + (titleH - tagH) / 2
   if not inline then tx, sy = x, y + titleH + math.floor(4 * m.s) end
   Kit.tag(tx, sy, statusW, tagH, status, statusColor)
-  if playable then
+  if ready then
     local hx = tx + statusW + gap
     Kit.text("micro", Kit.ellipsize("micro", Strings("(PRESS THE CART TO PLAY)"), math.max(0, x + w - hx)),
       hx, sy + (tagH - Kit.textHeight("micro")) / 2, PAL.muted)
@@ -2578,7 +2516,7 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
     end
     local cartX = lx + math.floor((cartAreaW - cartW) / 2)
     cartridgeButton(imp, cartX, ly, cartW, cartH, "play-" .. version,
-      skin, playable and function() imp:play(version, true) end, version)
+      skin, ready and function() imp:play(version, true) end, version)
     btn(imp, lx + lw - mgW, ly, mgW, mgW, "manage-" .. version, "", {
       face = "invert", icon = "pencil",
       action = function() imp._gameManage = version end,
@@ -2620,7 +2558,7 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
   if not locked then
     local slotY = m.twoCol and cy or ly
     local slotAvail = m.twoCol and budgetLeft or (cy + budgetLeft - ly)
-    local slotH = version == "black" and buildBlackSaveCard(imp, rx2, slotY, rw, m, ready, imp._blackLauncher)
+    local slotH = version == "black" and buildBlackSaveCard(imp, rx2, slotY, rw, m)
       or buildSlotCard(imp, rx2, slotY, rw, slotAvail, m, version, ready)
     bottom = math.max(bottom, slotY + (slotH or 0))
   end
@@ -5593,7 +5531,7 @@ local function buildGameManageModal(imp, m)
   -- The folder link is desktop-only: Android and NX have no browsable path to
   -- open, and both already print their own transfer hint on the slot card.
   local canOpenFolder = saveDir and not imp.android and not LauncherView.inboxImport(imp)
-  local canWebClip = ready and webClipAvailable(imp) and not (version == "black" and imp.blackCompat)
+  local canWebClip = ready and webClipAvailable(imp)
   local webClipKey = tostring(version) .. ":" .. tostring(cartId or "")
   local webClipNotice = imp._webClipNotice
   if not webClipNotice or webClipNotice.key ~= webClipKey then webClipNotice = nil end

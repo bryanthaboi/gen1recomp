@@ -71,13 +71,6 @@ function Storage.new(modId, fs)
   return setmetatable({ modId = modId, injectedFs = fs }, Storage)
 end
 
--- A cartridge save cannot hold Lua tables. Keep its mod.save companion
--- separate from per-mod storage, using the same staged writes and recovery.
--- Only the game adapter creates this store, never a sandboxed entry.
-function Storage.saveCompanion(fs)
-  return setmetatable({ companion = true, injectedFs = fs }, Storage)
-end
-
 function Storage:_scope(game)
   local save = activeSave(game)
   local meta = save and save.meta
@@ -98,12 +91,7 @@ function Storage:_scope(game)
   if not (fs and fs.read and fs.write and fs.getInfo) then
     return failure("storage_unavailable", "The persistence backend is unavailable.")
   end
-  local base
-  if self.companion then
-    base = table.concat({ "saves", version, "mods", playthroughId }, "/")
-  else
-    base = table.concat({ ROOT, version, playthroughId, self.modId }, "/")
-  end
+  local base = table.concat({ ROOT, version, playthroughId, self.modId }, "/")
   return { gameVersion = version, playthroughId = playthroughId,
            base = base, fs = fs }
 end
@@ -274,9 +262,10 @@ function Storage:read(game, key)
     return failure("type_mismatch",
       "This storage key contains opaque bytes; use readBytes instead.")
   end
-  local data, body = decodeAt(fs, main)
+  local data = decodeAt(fs, main)
   if data then return data end
 
+  local body
   data, body = decodeAt(fs, tmp)
   if not data then data, body = decodeAt(fs, bak) end
   if not data then

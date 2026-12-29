@@ -8,7 +8,6 @@ return function(game)
   local stage=fs.read(marker) or "heartgold"
   local target=stage=="black" and "black" or "heartgold"
   local android=os.getenv("JOHTO_TEST_PICKER")=="1"
-  local pending="gen5/black/first-launch.bin"
   local function wait(n)
     for _=1,n do coroutine.yield() end
   end
@@ -16,7 +15,6 @@ return function(game)
     local kit=require("src.ui.kit.Kit")
     if android then
       love.system.getOS=function() return "Android" end
-      assert(require("src.core.game5.native.Client").locate().android)
       game.android,game.mobileFileBridge=true,true
       if stage=="heartgold" then
         assert(not game.ready.black and fs.getInfo("picked_rom.gb"))
@@ -31,7 +29,6 @@ return function(game)
         sources.promptsAllowed=allow
         assert(game.ready.black,game.detail or game.status)
         assert(not fs.getInfo("picked_rom.gb"))
-        assert(fs.getInfo(pending).size==268435456)
         assert(game._modConfirm and game._modConfirm.kind=="keepRom")
         local deadline=love.timer.getTime()+4
         local picked=false
@@ -52,8 +49,6 @@ return function(game)
         assert(picked,"Keep copy prompt never accepted input")
         assert(not game._modConfirm and not sources.get("black").kept)
         print("Android Black import, Keep copy declined, switching games before first boot")
-      elseif stage=="black" then
-        assert(fs.getInfo(pending),"lost first-launch ROM on restart")
       end
     end
     assert(game.ready.heartgold and game.ready.black,"both imports must survive a restart")
@@ -102,20 +97,26 @@ return function(game)
     assert(journal.draws>0,target.." journal HUD did not draw")
     -- Keep the original HeartGold save point until after the round trip.
     if stage~="heartgold" then
-      local z,steps=position.z,journal.steps
-      game:keypressed("down")
-      for _=1,60 do
-        wait(1)
-        if game.motion or position.z~=z then break end
+      local axis=target=="black" and "y" or "z"
+      local z,steps=position[axis],journal.steps
+      if target=="black" then
+        game:press("down")
+      else
+        game:keypressed("down")
+        for _=1,60 do
+          wait(1)
+          if game.motion or position.z~=z then break end
+        end
+        game:keyreleased("down")
       end
-      game:keyreleased("down")
       wait(36)
-      assert(position.z==z+1,target.." expected one tile south, moved "..(position.z-z))
+      assert(position[axis]==z+1,target.." expected one tile south, moved "..(position[axis]-z))
       assert(journal.steps==steps+1 and journal.mapId==mapId,target.." world.stepped count "..journal.steps)
     end
     print("DS Step Journal",stage,journal.mapId,journal.entries,journal.steps,journal.draws)
   end
   local save="saves/heartgold/slot1.lua"
+  local black="saves/black/slot1.lua"
   if target=="heartgold" then
     assert(game.hasSave,tostring(game.refused or "missing HeartGold slot"))
     assert(game.title.opening and game.cart and game.world and game.audio)
@@ -143,34 +144,43 @@ return function(game)
     assert(game.dualScreen==initial)
     if stage=="reload" then
       assert(fs.read(save)==fs.read("johto.saved"),"Black changed HeartGold's save")
-      assert(fs.getInfo("saves/black/full/session.log"))
+      assert(fs.read(black)==assert(fs.read("black.saved")),"HeartGold changed Black's save")
       assert(fs.write(marker,"complete"))
       return
     end
     assert(game:save())
-    assert(fs.write("johto.saved",fs.read(save)))
+    assert(fs.write("johto.saved",assert(fs.read(save))))
     assert(fs.write(marker,"black"))
     game.returnToLauncher()
   else
-    assert(game.native,game.problem or "missing adjacent Black runtime")
-    local ui=assert(loadfile("/drivers/black_host.lua"))()(game)
-    ui.title()
-    if android then
-      assert(game.paths.android and game.paths.core=="/tmp/lib/libblackcore.so")
-      assert(not fs.getInfo(pending) and fs.getInfo("gen5/black/extract/eidos_manifest.json"))
-      print("Black worker extracted the cartridge and released only the temporary pick")
-    end
-    if game.dualScreen then ui.press("f6") end
-    ui.continueSingle()
-    wait(2)
-    print("Black field",ui.frame.zone,ui.frame.x,ui.frame.z)
-    assert(ui.frame.zone==112,"expected Move Family checkpoint")
-    if journal then checkJournal(ui.frame,"ZONE_112") end
+    assert(getmetatable(game)==require("src.core.Game5") and game.mode=="opening")
+    assert(require("src.import.RomImporter").isReady("black"))
+    game:press("a")
+    game:press("a")
+    for _=1,23 do game:update(0.1) end
+    assert(game.mode=="titlesave" and game.continue and not game.recovered,"invalid Black slot")
+    local continued=game.continue
+    game:press("a")
+    for _=1,50 do game:update(0.1) end
+    assert(game.mode=="field" and game.player==continued and #continued.party>0,"Black did not continue")
+    local zone=assert(game.field:zone(continued.map))
+    print("Black field",zone.id,continued.x,continued.y)
+    if journal then checkJournal(continued,"ZONE_"..zone.id) end
+    local initial=game.dualScreen
+    game:keypressed("f6")
+    assert(game.dualScreen~=initial)
+    game:keypressed("f6")
+    assert(game.dualScreen==initial)
+    assert(game:quickSaveAllowed())
+    game:quickSave()
+    local saved=assert(require("src.core.game5.Persistence").read(game))
+    assert(saved.trainerId==continued.trainerId and saved.map==continued.map and
+      saved.x==continued.x and saved.y==continued.y and tostring(saved.playtime)==tostring(continued.playtime),
+      "Black quick save did not persist")
+    assert(fs.write("black.saved",assert(fs.read(black))))
     assert(fs.read(save)==fs.read("johto.saved"))
     assert(fs.write(marker,"reload"))
-    ui.press("f10",6)
-    assert(game.exitTime)
-    ui.press("f10",6)
+    game:leave()
     assert(game.leaving)
   end
   wait(120)

@@ -1,40 +1,57 @@
--- A ready --game shortcut bypasses RomImporter:play. Exercise the real
--- main.lua entry point without opening a window, cart or native worker.
+-- Exercise shortcut, driver and failed-load dispatch through main.lua.
 love = require("tests.love_stub")
 local T = require("tests.harness").suite("Black direct launch")
-local env = {}
+local env = { POKEPORT_BLACK_RUNTIME = "/unused" }
 local getenv = os.getenv
 os.getenv = function(key)
   if key:match("^POKEPORT_") then return env[key] end
   return getenv(key)
 end
-arg = { "--game=black", "--black-compat", "--rom=Black.nds", "--no-sync" }
-dofile("main.lua")
 local Importer = require("src.import.RomImporter")
-local Client = require("src.core.game5.native.Client")
-local tab, runtime, loaded, exitCode
-Importer.isReady = function(version) return version == "black" end
-Importer.new = function(_, opts) tab = opts.initialTab return {} end
-Client.locate = function() return runtime, "Missing test runtime" end
+local Version = require("src.core.GameVersion")
+local Save = require("src.core.SaveData")
+local cache = require("src.import.CacheFs")
+local ready, fail, loaded, resets, exitCode, tab = false, false, 0, 0
+Importer.isReady = function(version) return ready and version == "black" end
+Importer.new = function(_, opts) tab = opts.initialTab return {saveNotice={}} end
 love.event = { quit = function(code) exitCode = code end }
-package.loaded["src.core.game5.native.Game"] = {
-  new = function(paths, rom)
-    T.check(paths == runtime and paths ~= nil, "pass the located worker to the native host")
-    T.eq(rom, "Black.nds", "forward the selected cartridge")
-    return { load = function() loaded = true end }
+local slots = 0
+Save.setActiveSlot = function() slots = slots + 1 end
+package.loaded["src.core.Game5"] = {
+  new = function(...)
+    T.eq(select("#", ...), 0, "Game5 takes no cartridge path")
+    return {
+      load = function(self)
+        loaded = loaded + 1
+        T.eq(Version.get(), "black", "Black selected before loading")
+        T.eq(cache.prefix, "black/", "Black cache mounted before loading")
+        T.check(type(self.returnToLauncher) == "function", "return hook installed")
+        if fail then return false, "synthetic load failure" end
+      end,
+      reset = function() resets = resets + 1 end,
+    }
   end,
 }
-
-love.load(arg)
-T.eq(tab, "black", "missing runtime keeps a direct launch on the Black tab")
-T.check(not loaded and not exitCode, "interactive launch stays open without starting a game")
-tab, env.POKEPORT_DRIVER = nil, "driver.lua"
-love.load(arg)
-T.eq(exitCode, 1, "a scripted launch without the worker cannot hang at the launcher")
-T.check(not tab and not loaded, "no handoff when the worker is missing")
-
-env.POKEPORT_DRIVER, exitCode = nil, nil
-runtime = { core = "/worker/black-core", lib = "/worker/libblack.dylib" }
-love.load(arg)
-T.check(loaded and not tab and not exitCode, "the native game starts directly")
+local function boot(...)
+  arg = { "--game=black", "--black-compat", "--slot=2", "--no-sync", ... }
+  tab, exitCode = nil, nil
+  dofile("main.lua")
+  love.load(arg)
+end
+boot()
+T.eq(tab, "black", "missing cache opens the Black tab")
+T.check(loaded == 0 and not exitCode, "interactive launch stays open")
+env.POKEPORT_AUTOPILOT = "1"
+boot()
+T.eq(exitCode, 1, "missing cache stops a scripted launch")
+T.check(not tab and loaded == 0, "missing cache cannot hand off")
+ready, fail = true, true
+boot("--rom=unused.nds")
+T.check(exitCode == 1 and not tab, "explicit load rejection stops a scripted launch")
+T.check(loaded == 1 and resets == 1, "partial session closed once")
+T.check(cache.prefix == "" and Version.get() == "red", "failed mount released")
+fail, env.POKEPORT_AUTOPILOT = false, nil
+boot("--rom=unused.nds")
+T.check(loaded == 2 and not tab and not exitCode, "ready cache goes directly to Game5")
+T.eq(slots, 0, "stale slot option cannot switch save scope")
 T.finish()

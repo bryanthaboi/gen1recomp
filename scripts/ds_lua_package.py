@@ -1,7 +1,8 @@
-"""Build and check a portable Lua payload independently of compatibility builds."""
+"""Build and verify the shared portable game archive."""
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -60,18 +61,35 @@ def inventory():
     return files
 
 
-def verify(archive):
+def verify(archive, *, release=False):
     expected = inventory()
     with ZipFile(archive) as game:
         names = game.namelist()
         if len(set(names)) != len(names):
-            raise ValueError("Duplicate Lua package entry")
+            raise ValueError("Duplicate package entry")
+        if release and "build-info.json" in names:
+            json.loads(game.read("build-info.json"))
+            names.remove("build-info.json")
         mismatch = expected ^ set(names)
         if mismatch:
-            raise ValueError(f"Unexpected or missing Lua package entry: {min(mismatch)}")
+            raise ValueError(f"Unexpected or missing package entry: {min(mismatch)}")
         for name in names:
-            if game.read(name) != (ROOT / name).read_bytes():
-                raise ValueError(f"Stale Lua package entry: {name}")
+            actual, source = game.read(name), (ROOT / name).read_bytes()
+            if release and name == "src/core/Version.lua":
+                stamp = re.search(rb'engine\s*=\s*"(\d+\.\d+\.\d+)"', actual)
+                if stamp:
+                    source = re.sub(rb'(engine\s*=\s*")[^"]*"', rb'\g<1>' + stamp[1] + b'"', source, count=1)
+            if actual != source:
+                raise ValueError(f"Stale package entry: {name}")
+
+
+def check_idle(archive):
+    # LÖVE can reopen the game by name using offsets from the original ZIP.
+    if archive.is_file() and shutil.which("lsof") and subprocess.run(
+        ["lsof", "-nP", "-t", "-a", "-c", "love", "--", str(archive)],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    ).returncode == 0:
+        raise SystemExit(f"LÖVE is running from {archive}. Choose a new output directory.")
 
 
 def package(archive):
@@ -84,14 +102,62 @@ def package(archive):
                 game.write(ROOT / name, name)
         verify(staged)
         subprocess.run(["bash", ROOT / "scripts/switch/verify_payload.sh", staged], check=True)
+        check_idle(archive)
         staged.replace(archive)
-    print("Portable Lua game", archive)
+
+
+def bundle(output, name, default, zipped):
+    """Publish only the files generated here. Never zip an existing output tree."""
+    output = output.absolute()
+    archive = output / (name + ".love")
+    if output.is_symlink() or (output.exists() and any(output.iterdir()) and not archive.is_file()):
+        raise ValueError("Choose a new build folder")
+    check_idle(archive)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=output.parent) as tmp:
+        stage = Path(tmp) / name
+        package(stage / archive.name)
+        shutil.copy2(ROOT / "LICENSE.MD", stage)
+        guide = "black" if default == "black" else "johto-unova"
+        shutil.copy2(ROOT / "docs" / (guide + "-start.txt"), stage / "Read Me.txt")
+        commands = {"Open Launcher": f"--launcher --game={default}", "Play Black": "--game=black"}
+        if default == "heartgold":
+            commands["Play HeartGold"] = "--game=heartgold"
+        for title, flags in commands.items():
+            entry = stage / (title + ".command")
+            entry.write_text('#!/bin/zsh\nset -eu\ncd "${0:A:h}"\n'
+                             'player="${LOVE_BIN:-/Applications/love.app/Contents/MacOS/love}"\n'
+                             'args=()\n' +
+                             ('if [[ -n "${BLACK_ROM:-}" ]]; then args+=("--rom=$BLACK_ROM"); fi\n'
+                              if flags.endswith("=black") else '') +
+                             f'exec "$player" "$PWD/{archive.name}" {flags} "${{args[@]}}"\n')
+            entry.chmod(0o755)
+        files = sorted(stage.iterdir())
+        if zipped:
+            candidate = Path(tmp) / f"{name}-osx-arm64.zip"
+            with ZipFile(candidate, "w", ZIP_DEFLATED) as z:
+                for path in files:
+                    z.write(path, path.relative_to(tmp))
+            with ZipFile(candidate) as z:
+                if z.testzip() is not None:
+                    raise ValueError("Damaged launcher ZIP")
+        check_idle(archive)
+        output.mkdir(exist_ok=True)
+        for path in files:
+            path.replace(output / path.name)
+        if zipped:
+            candidate.replace(output.parent / candidate.name)
+            print("Launcher ZIP", output.parent / candidate.name)
+    print("Portable game", archive)
 
 
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
-    parser.add_argument("--verify", action="store_true")
+    parser.add_argument("--verify", action="store_true", help="check a prebuilt game including release stamps")
     args = parser.parse_args()
-    (verify if args.verify else package)(args.archive)
+    if args.verify:
+        verify(args.archive, release=True)
+    else:
+        package(args.archive)

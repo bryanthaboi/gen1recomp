@@ -48,13 +48,15 @@ end
 local session=menu:top().session
 T.eq(menu:top().title,"UNOVA","keyboard shortcut")
 T.same(session:partners(),{"slot2"},"exclude own slot")
+local _,reason=session:connect("slot1")
+T.eq(reason,"Select another adventure.","select a different adventure")
 T.check(not session:connect("slot1") and not session:connect("../partner"),"reject self and unregistered slots")
 owner.cgear=false
 press("z")
 T.check(g.hint:find("C-Gear",1,true) and not session:connect("slot2"),"requires C-Gear")
 owner.cgear=true
 local card=press("z","z","z")
-T.eq(card.title,"Guest","trainer from second Lua slot")
+T.eq(card.title,"Guest","trainer from second slot")
 T.eq(card.view[1].right,"1","saved badge count")
 T.check(not session.peer.party and not session.peer.inventory,"summary contains no player table")
 press("x")
@@ -131,5 +133,4 @@ T.eq(Save.activeSlot("black"),"slot1","active slot unchanged")
 T.eq(fs.read("saves/black/slot1.lua"),raw1,"host save intact")
 T.eq(fs.read("saves/black/slot2.lua"),raw2,"second save intact")
 T.eq(Serializer.encode(owner),raw1,"no durable activity state")
-T.check(not package.loaded["src.core.game5.native.Client"],"no compatibility client")
 T.finish()

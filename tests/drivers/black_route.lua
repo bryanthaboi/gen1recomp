@@ -1,13 +1,14 @@
 -- Real input and display checks for a disposable Black test profile.
 return function(game, checks)
   assert((os.getenv("POKEPORT_IDENTITY") or ""):match("^black%-test%-"))
-  assert(getmetatable(game)==require("src.core.Game5") and not game.native)
-  assert(not package.loaded["src.core.game5.native.Client"] and game.dualScreen)
-  checks=checks or {}
+  assert(getmetatable(game)==require("src.core.Game5") and game.dualScreen)
+  local standalone=assert(os.getenv("POKEPORT_DRIVER")):match("black_route%.lua$")~=nil
+  if standalone then checks={} end
   local output=os.getenv("BLACK_FRAMES")
+  local capture=os.getenv("BLACK_CAPTURE")
   local function saveImage(label,target)
     local data=target:newImageData()
-    if output then
+    if output and (not capture or label==capture) then
       local png=assert(io.open(output.."/"..label..".png","wb"))
       png:write(data:encode("png"):getString())
       png:close()
@@ -51,6 +52,8 @@ return function(game, checks)
     assert(game.mode=="field")
     print("PASS Black Continue, single screen, dual screen, touch and party")
   else
-    require("tests.support.black_route")(game,tonumber(os.getenv("BLACK_CHOICE")) or 1,snap)
+    local tests=assert(os.getenv("POKEPORT_DRIVER")):match("^(.*[/])drivers/") or "tests/"
+    assert(loadfile(tests.."support/black_route.lua"))()(game,tonumber(os.getenv("BLACK_CHOICE")) or 1,snap)
   end
+  if standalone then assert(love.filesystem.write("black-test-complete.txt","route")) end
 end

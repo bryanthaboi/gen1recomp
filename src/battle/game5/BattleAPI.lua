@@ -1,72 +1,27 @@
 -- Only copy visible battlers and the player's moves into a snapshot.
-local bit=require("bit")
 local Records=require("src.world.game5.Records")
 local BattleAPI={}
 local formats={[0]="single","double","triple","rotation"}
-local prompts={[1]="menu",[2]="moves",[3]="target",[198]="party"}
-local kinds={[0]="trainer","wild"}
 local revisions=setmetatable({},{__mode="k"})
-local battleFlag
+local prompts={commands="menu",moves="moves",party="party",target="target"}
 
-local function battler(game,m,key)
-  local id=m.slot-2
-  local own=id%2==0
-  local species,name=Records.lookup(game,"species",m.species)
-  local row={id=id,side=own and "player" or "enemy",species=species,name=name,
-    speciesId=m.species,level=m.level,hp=m.hp,maxHp=m.max_hp,active=m.hp>0}
-  key[#key+1]=table.concat({id,m.species,m.level,m.hp,m.max_hp},",")
-  if own then
-    row.moves={}
-    for i=0,3 do
-      local num=m.moves[i]
-      if num~=0 then
-        if num>559 or m.max_pp[i]==0 or m.pp[i]>m.max_pp[i] then return nil end
-        local move,label=Records.lookup(game,"move",num)
-        row.moves[#row.moves+1]={slot=i+1,id=move,name=label,pp=m.pp[i],maxPp=m.max_pp[i]}
-        key[#key+1]=table.concat({i,num,m.pp[i],m.max_pp[i]},",")
-      end
-    end
-  end
-  return row
+local function integer(n,lo,hi)
+  return type(n)=="number" and n%1==0 and n>=lo and n<=hi
 end
 
-local function read(game,f)
-  local rule,count=f.battle_rule,f.mod_battle_count
-  local limit=rule==0 and 2 or rule==1 and 4 or 6
-  if not formats[rule] or count<1 or count>limit then return nil end
-  local prompt=f.battle_busy==0 and prompts[f.battle_screen] or "locked"
-  local out={kind=kinds[f.battle_wild],format=formats[rule],double=rule==1,
-    prompt=prompt,battlers={}}
-  local key={game.player or 1,f.slot,rule,f.battle_wild,f.battle_screen,
-    f.battle_cursor,f.battle_busy,f.mod_battle_chooser}
-  local last=1
-  for i=0,count-1 do
-    local m=f.mod_battle[i]
-    if m.slot<=last or m.slot>limit+1 or m.species<1 or m.species>649
-        or m.level<1 or m.level>100 or m.max_hp<1 or m.hp>m.max_hp then return nil end
-    last=m.slot
-    local row=battler(game,m,key)
-    if not row then return nil end
-    out.battlers[i+1]=row
-    if row.side=="enemy" then
-      out.enemy=out.enemy or row
-    else
-      out.player=out.player or row
-      if m.slot==f.mod_battle_chooser or rule==0 then
-        out.active,out.player,out.moves=row.id,row,row.moves
-      end
-    end
-  end
-  return out,table.concat(key,"|")
-end
-
-local luaPrompts={commands="menu",moves="moves",party="party",target="target"}
-local function readLua(game,b)
+local function read(game,b)
   local rule=b.format or 0
+  if not formats[rule] or not b.hero or not b.foe then return nil end
+  local lanes=rule==0 and 1 or rule==1 and 2 or 3
+  local occupied={}
   local out={kind=b.trainer and "trainer" or "wild",format=formats[rule],double=rule==1,
-    prompt=luaPrompts[b.mode] or "locked",battlers={}}
+    prompt=prompts[b.mode] or "locked",battlers={}}
   local key={out.kind,out.format,out.prompt,b.cursor or 0,b.turn}
   local function add(mon,id)
+    assert(integer(id,0,lanes*2-1) and not occupied[id] and not occupied[mon])
+    occupied[id],occupied[mon]=true,true
+    assert(integer(mon.id,1,649) and integer(mon.level,1,100)
+      and integer(mon.maxHp,1,65535) and integer(mon.hp,0,mon.maxHp))
     local species,name=Records.lookup(game,"species",mon.id)
     local own=id%2==0
     local row={id=id,side=own and "player" or "enemy",species=species,speciesId=mon.id,
@@ -75,9 +30,12 @@ local function readLua(game,b)
     key[#key+1]=table.concat({id,mon.id,mon.level,mon.hp,mon.maxHp},",")
     if own then
       row.moves={}
+      assert(#mon.moves<=4)
       for i,m in ipairs(mon.moves) do
+        assert(integer(m.id,1,559))
         local move,label=Records.lookup(game,"move",m.id)
         local pp=b:move(m.id).pp
+        assert(integer(m.pp,0,pp))
         row.moves[i]={slot=i,id=move,name=label,pp=m.pp,maxPp=pp}
         key[#key+1]=table.concat({m.id,m.pp,pp},",")
       end
@@ -86,9 +44,16 @@ local function readLua(game,b)
   end
   local allies=b.allies and #b.allies>0 and b.allies or {b.hero}
   local enemies=b.enemies and #b.enemies>0 and b.enemies or {b.foe}
+  if #allies>lanes or #enemies>lanes then return nil end
+  -- Active lists are dense, but an empty lane must not renumber its neighbors.
+  local function position(mon,i)
+    local lane=b.lanes and b.lanes[mon] or i
+    assert(integer(lane,1,lanes))
+    return 2*(lane-1)
+  end
   for i=1,math.max(#allies,#enemies) do
-    if allies[i] then add(allies[i],2*i-2) end
-    if enemies[i] then add(enemies[i],2*i-1) end
+    if allies[i] then add(allies[i],position(allies[i],i)) end
+    if enemies[i] then add(enemies[i],position(enemies[i],i)+1) end
   end
   key[#key+1]=out.active or -1
   key[#key+1]=out.enemy and out.enemy.id or -1
@@ -106,19 +71,13 @@ local function revision(game,out,signature)
 end
 
 function BattleAPI.snapshot(game)
-  local f=game and require("src.core.game5.Lifecycle").adventure(game)
-  local reader=read
-  if f and game.native then
-    battleFlag=battleFlag or require("src.core.game5.native.Client").bind().BLACK_BATTLE
-    if bit.band(f.flags,battleFlag)==0 then f=nil end
-  elseif f then
-    f,reader=game.adopted.battle,readLua
-  end
+  local player=game and require("src.core.game5.Lifecycle").adventure(game)
+  local f=player and game.adopted.battle
   if not f then
     if revisions[game] then revisions[game].key=nil end
     return nil,"no battle"
   end
-  local ok,result,key=pcall(reader,game,f)
+  local ok,result,key=pcall(read,game,f)
   if ok and result then return revision(game,result,key) end
   return nil,"battle snapshot unavailable"
 end

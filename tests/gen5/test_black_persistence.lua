@@ -1,7 +1,7 @@
 -- LuaJIT, no save directory or cartridge required. BLACK_ROM adds a field and
 -- party round trip against the supplied cartridge, still using memory-only IO.
 love = require("tests.love_stub")
-local T = require("tests.harness").suite("Black Lua save recovery")
+local T = require("tests.harness").suite("Black save recovery")
 local Save = require("src.core.SaveData")
 local Serializer = require("src.core.SaveSerializer")
 local Version = require("src.core.Version")

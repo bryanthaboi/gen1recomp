@@ -50,6 +50,44 @@ class LuaPackage(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     payload.verify(archive)
 
+    def test_release_stamp(self):
+        name = "src/core/Version.lua"
+        with tempfile.TemporaryDirectory() as work, patch.object(payload, "inventory", return_value={name}):
+            archive = Path(work) / "game.love"
+            original = (payload.ROOT / name).read_bytes()
+            stamped = original.replace(b"0.0.0-dev", b"1.2.3", 1)
+            for extra in (b"", b" -- modified"):
+                with ZipFile(archive, "w") as z:
+                    z.writestr(name, stamped + extra)
+                    z.writestr("build-info.json", "{}")
+                if extra:
+                    with self.assertRaises(ValueError):
+                        payload.verify(archive, release=True)
+                else:
+                    payload.verify(archive, release=True)
+                    with self.assertRaises(ValueError):
+                        payload.verify(archive)
+
+    def test_launcher_bundles(self):
+        with tempfile.TemporaryDirectory() as work, patch.object(payload, "inventory", return_value={"main.lua"}):
+            for name, default in (("Black-Unova", "black"), ("Johto-Unova", "heartgold")):
+                folder = Path(work) / name
+                folder.mkdir()
+                (folder / (name + ".love")).touch()
+                private = folder / "slot1.lua"
+                private.write_text("untouched")
+                payload.bundle(folder, name, default, True)
+                self.assertEqual(private.read_text(), "untouched")
+                with ZipFile(Path(work) / (name + "-osx-arm64.zip")) as z:
+                    expected = {name + ".love", "Read Me.txt", "LICENSE.MD",
+                                "Open Launcher.command", "Play Black.command"}
+                    if default == "heartgold":
+                        expected.add("Play HeartGold.command")
+                    self.assertEqual(set(z.namelist()), {name + "/" + entry for entry in expected})
+                    command = z.read(name + "/Play Black.command")
+                    self.assertIn(b"--game=black", command)
+                    self.assertIn((name + ".love").encode(), command)
+
 
 if __name__ == "__main__":
     unittest.main()

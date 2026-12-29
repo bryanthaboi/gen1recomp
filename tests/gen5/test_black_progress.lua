@@ -1,7 +1,7 @@
--- Earn a fresh Route 1 catch or reuse an isolated black_lua_smoke checkpoint.
+-- Earn a fresh Route 1 catch or reuse an isolated Black smoke checkpoint.
 -- A copy is used in memory. All travel uses clock ticks and key presses.
 -- BLACK_ROM=<IRBO> luajit tests/gen5/test_black_progress.lua
-local checkpoint,rom=os.getenv("BLACK_LUA_CHECKPOINT"),os.getenv("BLACK_ROM")
+local checkpoint,rom=os.getenv("BLACK_CHECKPOINT"),os.getenv("BLACK_ROM")
 if not rom then return end
 love=require("tests.love_stub")
 love.audio=nil
@@ -114,7 +114,9 @@ local function walk(tx,ty)
 end
 local function check(label)
   print(label,state())
-  assert(not package.loaded["src.core.game5.native.Client"])
+  for name in pairs(package.loaded) do
+    assert(not name:match("^src%.core%.game5%.native%."),name)
+  end
 end
 local function save()
   local p=g.player

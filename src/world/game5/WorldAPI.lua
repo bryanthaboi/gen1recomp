@@ -1,4 +1,4 @@
--- Both Black hosts expose detached snapshots of the active adventure.
+-- Black exposes detached snapshots of the active adventure.
 local UnifiedWorld=require("src.mods.UnifiedWorld")
 local WorldAPI={}
 

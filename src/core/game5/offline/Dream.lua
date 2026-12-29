@@ -4,8 +4,7 @@ local Dream={}
 local floor=math.floor
 
 -- A local selection from the game's forest table, a/2/2/7. Each is a
--- base form with its own field figure. The core validates invitations
--- independently in native/black/dream.inc.
+-- base form with its own field figure.
 Dream.areas={
   {name="Pleasant Forest",ids={19,29,32,43,69,102,114,133,161,179,187,234,261,263,270,273,300,399,403,417}},
   {name="Windswept Sky",ids={16,21,41,83,84,142,163,165,177,193,198,207,225,227,276,278,333,396,425,441}},
@@ -23,7 +22,7 @@ local function shuffle(list,random)
   end
 end
 
--- Negative choices identify Berries in the native request. Each of the
+-- Negative choices identify Berries on the board. Each of the
 -- eight garden beds draws six of eight cards from the Bag's berry pocket.
 local function name(game,id)
   return id<0 and game.text:get(54,-id) or game.text:get(70,id)

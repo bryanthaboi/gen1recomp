@@ -246,7 +246,7 @@ scripts/heartgold-orb/orb.sh stop <run-id>      # stop only that owned job
 scripts/heartgold-orb/orb.sh clean <run-id>     # clean one finished job's container & source copy
 ```
 
-For [Black Lua checks](black-testing.md#run-a-lua-check), prefix these commands
+For [Black checks](black-testing.md#run-a-check), prefix these commands
 with `HG_ORB_GAME=black`. Black jobs have their own label and use
 `.build/black-orb/<run-id>/`. A foreground `run` removes the guest and
 source copy automatically. For a background job, use `clean <run-id>`
