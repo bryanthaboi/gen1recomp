@@ -1,5 +1,6 @@
 -- Heights sampled at tile centers on the winter mountain and city
 -- models. A cell can also contain a cliff face or a lower snow layer.
+local Elevation=require("src.core.game5.field.Elevation")
 local Winter={}
 local floor=math.floor
 local decks={
@@ -23,11 +24,11 @@ function Winter.height(field,p,x,y)
   if not block or not block.grid then return 0 end
   local at=block.grid+(x%32+y%32*32)*8
   local kind,record=block.r.u16(at),block.r.u16(at+2)
-  if kind==0 then return decks[owner][record] or 0 end
+  if kind==0 and decks[owner][record] then return decks[owner][record] end
   if owner==113 and kind==8 and record==115 and y>=198 and y<=200 then
     return 10+(200-y)*16
   end
-  return 0
+  return Elevation.height(field,p,x,y)
 end
 
 function Winter.focus(field,p,x,y)
