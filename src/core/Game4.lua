@@ -67,7 +67,6 @@ local Shaymin = require("src.core.game4.field.Shaymin")
 local Roamer = require("src.core.game4.field.Roamer")
 local Egg = require("src.core.game4.field.Egg")
 local DayCare = require("src.core.game4.field.DayCare")
-local Identity = require("src.core.game4.Identity")
 local Days = require("src.core.game4.field.Days")
 local Phone = require("src.core.game4.field.Phone")
 local UnionRoom = require("src.core.game4.field.UnionRoom")
@@ -797,9 +796,8 @@ function Game4:action(key)
         local p = self.player
         p.starter = starters[self.choice]
         self.choice, self.inspectChoice, self.confirmChoice = nil, nil, nil
+        p.party[1] = require("src.core.game4.EventMons").starter(self.cart,p,p.starter)
         Roster.heal(self.cart,p)
-        Identity.prepare(self.cart,p.party[1])
-        require("src.core.game4.summary.Memo").met(p,p.party[1])
       end
     end
   elseif self.menu and self.fieldPanel then return self.menu:keypressed(key)

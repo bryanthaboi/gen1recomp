@@ -57,7 +57,7 @@ function HeartGoldMon.toRaw(cart, player, record, party)
     gender = mon.gender, form = record.form or 0, nickname = nickname, ot = ot,
     origin = record.metGame or HEARTGOLD, eggDate = toDate(record.eggDate), metDate = toDate(record.metDate),
     eggLocation = record.eggLocation or 0, metLocation = record.metLocation or unplaced and NEW_BARK or 0,
-    pokerus = record.pokerus, ball = ball, terrain = record.metTerrain,
+    pokerus = record.pokerus, ball = ball, terrain = record.metTerrain or record.isStarter and 12 or nil,
     metLevel = record.metLevel or unplaced and 5 or record.egg and 0 or record.level,
     otGender = record.otGender or own and player.sprite == Actors.female and 1 or 0,
     shinyLeaves = record.shinyLeaves, mood = record.mood }
