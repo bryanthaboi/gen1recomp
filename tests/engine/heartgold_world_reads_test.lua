@@ -361,13 +361,13 @@ do
     if okSupC then T.eq(supC[2], true, "API 3 mod:supports('world', 'current') is true") end
     local okSupP, supP = pcallMod("API 3 supports(party)", api3.supports, "world", "party")
     if okSupP then T.eq(supP[2], true, "API 3 mod:supports('world', 'party') is true") end
-    local okSupW, supW = pcallMod("API 3 supports(warpTo)", api3.supports, "world", "warpTo")
+    local okSupW, supW = pcallMod("API 3 supports(replaceBlock)", api3.supports, "world", "replaceBlock")
     if okSupW then
-      T.eq(supW[2], false, "API 3 mod:supports('world', 'warpTo') is false")
-      local okWarpRef, wVal, wWhy = both("unsupported warpTo", generation.call, api3.call, "warpTo", "ROUTE_33", 1, 1)
+      T.eq(supW[2], false, "API 3 mod:supports('world', 'replaceBlock') is false")
+      local okWarpRef, wVal, wWhy = both("unsupported replaceBlock", generation.call, api3.call, "replaceBlock", "ROUTE_33", 1, 1)
       if okWarpRef then
-        T.check(wVal == nil and wWhy == "warpTo is " .. tostring(supW[3]),
-          "warpTo refuses with capability reason: " .. tostring(wWhy))
+        T.check(wVal == nil and wWhy == "replaceBlock is " .. tostring(supW[3]),
+          "replaceBlock refuses with capability reason: " .. tostring(wWhy))
       end
     end
     for _, name in ipairs(UnifiedWorld.METHODS) do

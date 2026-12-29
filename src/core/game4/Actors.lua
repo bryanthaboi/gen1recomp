@@ -98,6 +98,8 @@ function Actors.sprite(player, sprite)
   if sprite <= 102 then return player.sprite == Actors.female and Actors.male or Actors.female end
 end
 
+function Actors.known(sprite) return (models[sprite] or Actors.models[sprite] or Actors.doors[sprite]) ~= nil end
+
 -- The model and the textures of a thing that is not a billboard, or nil.
 function Actors:solid(sprite)
   local member, door = Actors.models[sprite], Actors.doors[sprite]

@@ -1,0 +1,408 @@
+local activeSave = require("src.mods.ActiveSave")
+local DSHost = require("src.mods.DSHost")
+local DSWorld = require("src.mods.DSWorld")
+local Runtime = require("src.mods.Runtime")
+local UnifiedWorld = require("src.mods.UnifiedWorld")
+local DSWorldAPI = {}
+
+local dirs = { up = true, down = true, left = true, right = true }
+
+local function integer(n, low, high)
+  return type(n) == "number" and n % 1 == 0 and (not low or n >= low) and (not high or n <= high)
+end
+local function identifier(s) return type(s) == "string" and #s > 0 and #s <= 256 and not s:find("%c") end
+local function reference(v) return identifier(v) or integer(v, 0) end
+DSWorldAPI.integer, DSWorldAPI.identifier = integer, identifier
+
+-- The callback runs at most once, and only while the same adventure and mod are live.
+function DSWorldAPI.once(game, modId, what, callback)
+  if not callback then return function() end end
+  local loader, adopted, player = DSHost.active(game), game.adopted, game.player
+  local hooks = Runtime.hooks
+  local epoch = hooks and hooks.ownerEpoch and hooks:ownerEpoch(modId)
+  local run = callback
+  return function(...)
+    local fn = run
+    run = nil
+    if not fn or game.adopted ~= adopted or game.player ~= player or DSHost.active(game) ~= loader
+        or hooks and hooks.ownerEpoch and hooks:ownerEpoch(modId) ~= epoch then return end
+    local previous = Runtime.currentMod
+    Runtime.currentMod = modId
+    local ok, why = pcall(fn, ...)
+    Runtime.currentMod = previous
+    if not ok then Runtime.reportError(modId, "world " .. what .. " callback failed: " .. tostring(why)) end
+  end
+end
+
+local function place(N, game, id)
+  if not identifier(id) then return nil, "invalid map id" end
+  local map = N.map(game, id)
+  if not map then return nil, "unknown map: " .. id end
+  return map
+end
+
+local function find(N, game, id, map, ref)
+  local object = N.object(game, map, ref)
+  if object or type(ref) ~= "string" or ref:sub(1, #id + 5) ~= id .. "_obj_" then return object end
+  return N.object(game, map, tonumber(ref:sub(#id + 6)))
+end
+
+local options = { arrive = true, onDone = true, keepMusic = true, fade = true }
+function DSWorldAPI.warpArgs(N, game, id, x, y, facing, opts)
+  local map, why = place(N, game, id)
+  if not map then return nil, why end
+  if not integer(x, 0) or not integer(y, 0) then return nil, "invalid coordinates" end
+  if not N.inside(game, map, x, y) then return nil, "coordinates out of bounds" end
+  if facing ~= nil and not dirs[facing] then return nil, "invalid facing" end
+  if opts ~= nil and type(opts) ~= "table" then return nil, "invalid options" end
+  for key, value in pairs(opts or {}) do
+    if not options[key] then return nil, "unknown warp option: " .. tostring(key) end
+    if key == "arrive" and value ~= "fly" and value ~= "teleport" then return nil, "invalid arrival" end
+    if key == "onDone" and type(value) ~= "function" then return nil, "invalid callback" end
+    if (key == "keepMusic" or key == "fade") and type(value) ~= "boolean" then return nil, "invalid options" end
+  end
+  return map
+end
+
+function DSWorldAPI.wildArgs(N, game, species, level, onDone)
+  if not identifier(species) then return nil, "invalid species id" end
+  if not integer(level, 1, 100) then return nil, "level must be a whole number 1..100" end
+  if onDone ~= nil and type(onDone) ~= "function" then return nil, "invalid callback" end
+  local number = N.species(game, species)
+  if not number then return nil, "unknown species: " .. species end
+  for _, mon in ipairs(game.player.party) do
+    if (mon.hp or 0) > 0 and not (mon.egg or mon.isEgg) then return number end
+  end
+  return nil, "no healthy party"
+end
+
+local ranges = { ANY_DIR = "any", UP_DOWN = "vertical", LEFT_RIGHT = "horizontal" }
+
+local M = {}
+
+function M.overworld(N, game) return N.overworld(game) end
+function M.current(N, game) return N.current(game) end
+function M.party(N, game) return N.party(game) end
+function M.canReorderParty(N, game) return #game.player.party > 1 and N.idle(game) and true or false end
+
+function M.reorderParty(N, game, _, from, to)
+  if not N.idle(game) then return nil, "world is busy" end
+  local party = game.player.party
+  if not integer(from, 1) or not integer(to, 1) or not party[from] or not party[to] then
+    return nil, "invalid party slot"
+  end
+  if from == to then return true end
+  return N.swap(game, from, to)
+end
+
+function M.getFlag(N, game, modId, name)
+  local key, problem = UnifiedWorld.modFlagKey(name, modId)
+  if problem then return nil, problem end
+  if key then return UnifiedWorld.modFlag(game.player, modId, key) end
+  local on = N.flag(game, name)
+  if on == nil then return nil, "invalid or unknown flag" end
+  return on
+end
+
+function M.setFlag(N, game, modId, name, value)
+  if type(value) ~= "boolean" then return nil, "flag value must be boolean" end
+  local key, problem = UnifiedWorld.modFlagKey(name, modId)
+  if problem then return nil, problem end
+  if key then
+    local open, why = N.open(game)
+    if not open then return nil, why end
+    return UnifiedWorld.modFlag(game.player, modId, key, value,
+      DSHost.active(game) and Runtime.wants("flag.changed") and Runtime.emit)
+  end
+  if N.flag(game, name) == nil then return nil, "invalid or unknown flag" end
+  return N.setFlag(game, name, value)
+end
+
+function M.warpTo(N, game, modId, id, x, y, facing, opts)
+  if not N.idle(game) then return nil, "world is busy" end
+  local map, why = DSWorldAPI.warpArgs(N, game, id, x, y, facing, opts)
+  if not map then return nil, why end
+  if N.landing and not N.landing(game, map, x, y) then return nil, "destination is blocked" end
+  opts = opts or {}
+  local done = DSWorldAPI.once(game, modId, "warp", opts.onDone)
+  return N.warp(game, map, x, y, facing, { arrive = opts.arrive, keepMusic = opts.keepMusic,
+    fade = opts.fade }, function() if game.player.map == map then done() end end)
+end
+
+function M.canFly(N, game) return N.idle(game) and N.flyer(game) ~= nil end
+
+function M.flyTo(N, game, _, id)
+  if not N.idle(game) then return nil, "world is busy" end
+  if not identifier(id) then return nil, "invalid map id" end
+  local slot = N.flyer(game)
+  if not slot then return nil, "fly unavailable" end
+  local map = N.map(game, id)
+  if not map then return nil, "unknown map: " .. id end
+  if not N.fly(game, slot, map) then return nil, "destination unavailable" end
+  return true
+end
+
+function M.startWildBattle(N, game, modId, species, level, onDone)
+  if not N.idle(game) then return nil, "world is busy" end
+  local number, why = DSWorldAPI.wildArgs(N, game, species, level, onDone)
+  if not number then return nil, why end
+  N.wild(game, number, level, DSWorldAPI.once(game, modId, "battle", onDone))
+  return true
+end
+
+function M.toggleObject(N, game, _, id, ref, visible)
+  if not N.idle(game) then return nil, "world is busy" end
+  if not identifier(id) or not reference(ref) or type(visible) ~= "boolean" then
+    return nil, "invalid object toggle"
+  end
+  local map, why = place(N, game, id)
+  if not map then return nil, why end
+  local object = find(N, game, id, map, ref)
+  if not object then return nil, "no such object: " .. tostring(ref) end
+  if object.runtime then return nil, "runtime NPCs are removed, not hidden" end
+  local ok
+  ok, why = N.show(game, map, object, visible)
+  if not ok then return nil, why end
+  DSWorld.toggled(game, id, ref, visible)
+  return true
+end
+
+local plain = { sprite = "number", facing = "string", movement = "string", range = "string",
+  radius = "table", x = "number", y = "number" }
+function M.spawnNpc(N, game, modId, id, def)
+  if not N.idle(game) then return nil, "world is busy" end
+  if not identifier(id) or type(def) ~= "table" then return nil, "invalid NPC definition" end
+  local map, why = place(N, game, id)
+  if not map then return nil, why end
+  if not integer(def.x, 0) or not integer(def.y, 0) then return nil, "invalid NPC coordinates" end
+  if not N.inside(game, map, def.x, def.y) then return nil, "coordinates out of bounds" end
+  for key, kind in pairs(plain) do
+    if def[key] ~= nil and type(def[key]) ~= kind then return nil, "invalid NPC " .. key end
+  end
+  local facing = (def.facing or "down"):lower()
+  if not dirs[facing] then return nil, "invalid NPC facing" end
+  if def.movement and def.movement ~= "WALK" and def.movement ~= "STAY" then return nil, "invalid NPC movement" end
+  if def.range and not ranges[def.range] then return nil, "invalid NPC range" end
+  local radius = def.radius
+  if radius and not (integer(radius.x, 0, 255) and integer(radius.y, 0, 255)) then return nil, "invalid NPC radius" end
+  if not integer(def.sprite, 0, 65535) or not N.sprite(game, def.sprite) then return nil, "invalid NPC sprite" end
+  local extras = N.npcs(game)
+  extras.next = (extras.next or 1000) + 1
+  local npc = N.spawn(game, map, { id = id .. "_obj_" .. extras.next, x = def.x, y = def.y, dir = facing,
+    sprite = def.sprite, walks = def.movement == "WALK" and (ranges[def.range] or "any") or nil, radius = radius })
+  npc.runtime, npc.owner = true, modId
+  extras[map] = extras[map] or {}
+  table.insert(extras[map], npc)
+  N.rebuild(game, map)
+  if game.player.map == map then DSWorld.spawned(game, { npc }) end
+  return npc.id
+end
+
+function M.removeNpc(N, game, modId, ref)
+  if not N.idle(game) then return nil, "world is busy" end
+  if not reference(ref) then return nil, "invalid NPC id" end
+  for map, list in pairs(N.npcs(game)) do
+    for i, npc in ipairs(type(list) == "table" and list or {}) do
+      if npc.id == ref then
+        if npc.owner ~= modId then return nil, "NPC belongs to another mod" end
+        table.remove(list, i)
+        N.rebuild(game, map)
+        return true
+      end
+    end
+  end
+  return nil, "no such runtime NPC: " .. tostring(ref)
+end
+
+local operations = {}
+function operations.scriptMove(N, game, object, once, dir, tiles, onDone)
+  if not dirs[dir] then return nil, "invalid direction" end
+  if tiles ~= nil and not integer(tiles, 1, 1024) or onDone ~= nil and type(onDone) ~= "function" then
+    return nil, "invalid movement"
+  end
+  N.move(game, object, dir, tiles or 1, once(onDone))
+  return true
+end
+function operations.marchInPlace(N, game, object, once, onDone)
+  if onDone ~= nil and type(onDone) ~= "function" then return nil, "invalid callback" end
+  N.move(game, object, object.dir, 0, once(onDone))
+  return true
+end
+function operations.stepNow(N, game, object, _, dir)
+  if not dirs[dir] then return nil, "invalid direction" end
+  if N.moving(object, game) then return nil, "already moving" end
+  N.step(game, object, dir)
+  return true
+end
+function operations.face(N, game, object, _, dir)
+  if not dirs[dir] then return nil, "invalid direction" end
+  N.place(game, object, object.x, N.y(object), dir)
+  return true
+end
+function operations.placeAt(N, game, object, _, x, y, facing)
+  if not integer(x, 0) or not integer(y, 0) or facing ~= nil and not dirs[facing]
+      or not N.inside(game, game.player.map, x, y) then return nil, "invalid coordinates" end
+  N.place(game, object, x, y, facing or object.dir)
+  return true
+end
+function operations.setPassable(N, game, object, _, passable)
+  if type(passable) ~= "boolean" then return nil, "invalid passability" end
+  N.passable(game, object, passable)
+  return true
+end
+function operations.setAppearance(N, game, object, _, sprite)
+  sprite = tonumber(sprite)
+  if not integer(sprite, 1, 65535) or not N.sprite(game, sprite) then return nil, "invalid sprite id" end
+  N.appearance(game, object, sprite)
+  return true
+end
+local reads = {}
+function reads.position(N, _, object) return object.x, N.y(object) end
+function reads.isMoving(N, game, object) return N.moving(object, game) and true or false end
+function reads.canStep(N, game, object, dir)
+  if not dirs[dir] then return nil, "invalid direction" end
+  return N.canStep(game, object, dir) and true or false
+end
+
+function M.npc(N, game, modId, id, ref)
+  if not identifier(id) or not reference(ref) then return nil, "invalid NPC reference" end
+  local map, why = place(N, game, id)
+  if not map then return nil, why end
+  local function resolve()
+    if game.player.map ~= map then return nil, "map is not live" end
+    local object = find(N, game, id, map, ref)
+    if not object then return nil, "no such object: " .. tostring(ref) end
+    return object
+  end
+  local object
+  object, why = resolve()
+  if not object then return nil, why end
+  local handle = { id = object.runtime and object.id or id .. "_obj_" .. tostring(object.id) }
+  local adopted = game.adopted
+  local function bind(set, mutates)
+    for name, run in pairs(set) do
+      handle[name] = function(_, ...)
+        if game.adopted ~= adopted or not activeSave(game) then return nil, "no adventure is open" end
+        local live, gone = resolve()
+        if not live then return nil, gone end
+        if mutates and not N.idle(game) then return nil, "world is busy" end
+        if mutates then
+          return run(N, game, live, function(fn) return DSWorldAPI.once(game, modId, "movement", fn) end, ...)
+        end
+        return run(N, game, live, ...)
+      end
+    end
+  end
+  bind(operations, true)
+  bind(reads, false)
+  return handle
+end
+
+function M.effectiveEncounters(N, game, _, id, terrain, opts)
+  if not identifier(id) then return nil, "invalid map id" end
+  if terrain ~= "grass" and terrain ~= "water" and terrain ~= "indoor" then return nil, "invalid terrain" end
+  if opts ~= nil and type(opts) ~= "table" then return nil, "invalid encounter options" end
+  for key, value in pairs(opts or {}) do
+    if not N.encounterOption(key, value) then return nil, "invalid encounter option" end
+  end
+  local map, why = place(N, game, id)
+  if not map then return nil, why end
+  local chance, weights = N.encounters(game, map, terrain == "water", opts or {})
+  local dist = {}
+  for species, weight in pairs(weights) do
+    local name = N.speciesName(game, species)
+    if name then dist[name] = (dist[name] or 0) + weight end
+  end
+  return { chance = chance, dist = DSWorld.encounterTable(game, dist, id, terrain, opts) }
+end
+
+function M.availableFieldActions(N, game)
+  if not N.idle(game) then return nil, "world is busy" end
+  local out = {}
+  for i, action in ipairs(N.actions(game)) do
+    out[i] = { id = action.id, label = action.label, rods = action.rods, sources = action.sources }
+  end
+  return out
+end
+
+function M.useFieldAction(N, game, _, id, opts)
+  if not N.idle(game) then return nil, "world is busy" end
+  if not identifier(id) or opts ~= nil and type(opts) ~= "table" then return nil, "invalid field action" end
+  for key, value in pairs(opts or {}) do
+    if key == "rod" then
+      if not identifier(value) then return nil, "invalid fishing rod" end
+    elseif key == "sourceSlot" or key == "targetSlot" then
+      if not integer(value, 1, #game.player.party) then return nil, "invalid party slot" end
+    else return nil, "unknown field action option" end
+  end
+  for _, action in ipairs(N.actions(game)) do
+    if action.id == id then
+      local ok, why = action.use(opts or {})
+      if ok == nil or ok == false then return nil, why or "field action unavailable" end
+      return true
+    end
+  end
+  return nil, "field action unavailable"
+end
+
+function M.mapOverview(N, game)
+  local view, markers = N.overview(game)
+  if not view then return nil, "no overworld" end
+  local width, height = view.left + view.width, view.top + view.height
+  local margin, rows = (" "):rep(view.left), {}
+  local blank = (" "):rep(width)
+  for y = 0, height - 1 do
+    if y < view.top then rows[y + 1] = blank
+    else
+      local row = {}
+      for x = view.left, width - 1 do row[#row + 1] = view.at(x, y) end
+      rows[y + 1] = margin .. table.concat(row)
+    end
+  end
+  return { mapId = N.name(game, game.player.map), width = width, height = height, rows = rows,
+    markers = markers, x0 = view.left, y0 = view.top, block = N.block() }
+end
+
+function M.liveMaps(N, game) return N.liveMaps(game) end
+
+function M.invalidateMap(N, game, _, id)
+  if not N.idle(game) then return nil, "world is busy" end
+  local map = identifier(id) and N.map(game, id)
+  if not map then return nil, "unknown map" end
+  N.invalidate(game, map)
+  DSWorld.reloaded(game, id)
+  return true
+end
+
+function M.queueScript(N, game, modId, rows, extra)
+  return require("src.mods.DSScripts").queue(N, game, modId, rows, extra)
+end
+
+DSWorldAPI.methods = M
+
+function DSWorldAPI.new(N, supports)
+  local API = { supports = supports }
+  function API.new(source, modId)
+    local facade = {}
+    for _, name in ipairs(UnifiedWorld.METHODS) do
+      facade[name] = function(_, ...)
+        local supported, reason = supports(name)
+        if not supported then return nil, name .. " is " .. reason end
+        local game = source
+        if type(source) == "function" then game = source() end
+        if not game then return nil, "no game" end
+        if not activeSave(game) then
+          if name == "canReorderParty" or name == "canFly" then return false end
+          return nil, "no adventure is open"
+        end
+        local ok, result, why = pcall(M[name], N, game, modId, ...)
+        if not ok then return nil, "world operation failed: " .. tostring(result) end
+        return result, why
+      end
+    end
+    return facade
+  end
+  return API
+end
+
+return DSWorldAPI

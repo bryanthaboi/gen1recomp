@@ -107,7 +107,8 @@ for _, target in ipairs({ "heartgold", "gen4" }) do
   T.eq(accepted, nil, "no battle intent accepted on the title")
   T.eq(message, "no battle", "submit explains the missing battle")
   T.eq(probe.supports("world", "current"), true, "world read is available")
-  T.eq(probe.supports("world", "warpTo"), false, "no advertised warp support")
+  T.eq(probe.supports("world", "warpTo"), true, "warps are advertised")
+  T.eq(probe.supports("world", "replaceBlock"), false, "no advertised block edits")
   T.eq(probe.supports("battle", "snapshot"), true, "HeartGold exposes battle snapshots")
   T.eq(probe.supports("battle", "submit"), true, "HeartGold accepts supported battle intents")
 

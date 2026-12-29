@@ -49,6 +49,7 @@ fs.write("mods/probe/main.lua",[[
   out.party=function() return mod.world:party() end
   out.read=function() return mod.battle:snapshot() end
   out.supports=function(name) return mod:supports("world",name) end
+  out.block=function() return mod.world:replaceBlock(1,1,1) end
   out.warp=function() return mod.world:warpTo("ZONE_1",1,1) end
   out.context=function() return mod.storage:context(mod.game) end
   out.set=function(n) mod.save:set("counter",n) end
@@ -93,8 +94,10 @@ local g=boot()
 local probe=assert(g.mods.exports.probe)
 T.check(probe.ready,"mod.game receives game.ready")
 T.check(probe.supports("current") and probe.supports("party"),"world reads available")
-T.check(not probe.supports("warpTo"),"no mutation capability")
-local ok,why=probe.warp()
+T.check(probe.supports("warpTo"),"warps are advertised")
+T.eq(probe.warp(),nil,"no warp at title")
+T.check(not probe.supports("replaceBlock"),"no block edits")
+local ok,why=probe.block()
 T.check(not ok and why:find("Black"),"unsupported operations explain why")
 T.eq(probe.party(),nil,"no party at title")
 T.eq(probe.world(),nil,"no world at title")

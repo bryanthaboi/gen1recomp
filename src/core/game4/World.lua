@@ -255,8 +255,30 @@ local function zone(self, mapId)
       map = r.u16(pos + 4), anchor = r.u16(pos + 6) }
     pos = pos + 12
   end
+  for _, object in ipairs(self.extras and self.extras[mapId] or {}) do
+    result.objects[#result.objects + 1] = object
+    result.byId[object.id] = object
+  end
   self.events[mapId] = result
   return result
+end
+
+function World:warps(mapId) return zone(self, mapId).warps end
+
+function World:bounds(mapId)
+  self:renderCell(mapId, 0, 0)
+  local m = self.matrices[maps[mapId].matrix]
+  local left, top, right, bottom
+  for cz = 0, m.height - 1 do
+    for cx = 0, m.width - 1 do
+      local cell = self:cell(mapId, cx * 32, cz * 32)
+      if cell and cell.map == mapId then
+        left, right = math.min(left or cx, cx), math.max(right or cx, cx)
+        top, bottom = math.min(top or cz, cz), math.max(bottom or cz, cz)
+      end
+    end
+  end
+  if left then return left * 32, top * 32, (right + 1) * 32, (bottom + 1) * 32 end
 end
 
 function World:allObjects(mapId)
@@ -278,7 +300,7 @@ end
 function World:snapshot(map)
   local state={}
   for _,o in ipairs(self:allObjects(map)) do
-    state[tostring(o.id)]={x=o.x,z=o.z,dir=o.dir,hidden=o.hidden,movement=o.movement,leg=o.leg}
+    if not o.runtime then state[tostring(o.id)]={x=o.x,z=o.z,dir=o.dir,hidden=o.hidden,movement=o.movement,leg=o.leg} end
   end
   return state
 end
@@ -319,7 +341,7 @@ local function occupied(self, mapId, x, z, y)
   for _, obj in ipairs(self:allObjects(mapId)) do
     local from = obj.from
     if (obj.x == x and obj.z == z or from and from.x == x and from.z == z)
-        and visible(self.player, mapId, obj)
+        and not obj.passable and visible(self.player, mapId, obj)
         and self:level(mapId, obj, y) then return obj end
   end
 end
@@ -335,6 +357,7 @@ local water = kinds(16, 17, 18, 19, 20, 21, 25, 42, 80, 81, 82, 83, 120, 124)
 -- Whirlpools take a field move of their own. Waterfalls too, but the tile of a
 -- few open ones is water like that above them, up to the edge.
 local rough = kinds(17)
+World.water = water
 local bridge = 115
 -- Behind a waterfall a path runs under the water that comes over the edge.
 local ledge = 34

@@ -123,19 +123,17 @@ end
 | Surface or feature | HeartGold · Gen 4 | Black · Gen 5 |
 | --- | --- | --- |
 | `content` | `strings` | `strings` |
-| `world` reads | `current`, `party`, `getFlag`, `canReorderParty` | `current`, `party` |
-| `world` changes | `setFlag`, `reorderParty` | None |
+| [`world`](#world-calls) | Every call except `replaceBlock`, `activeBlockAt` and `queueScript` | Same |
 | `battle` | `snapshot`, limited `submit` | `snapshot` |
 | `mod.save` | Embedded in the save slot | Embedded in the save slot |
 | `mod.storage` | Active adventure and title selection | Active adventure only |
-| [Engine events](#events) | 39 | 39 |
-| [Hooks](#hooks) | 44 | 41 |
+| [Engine events](#events) | 40 | 40 |
+| [Hooks](#hooks) | 45 | 42 |
 
 Only the shared UI string catalog is writable through `mod.content`.
 For example, `mod.content.strings:override("BACK", "EXIT")` changes
 controls that use that string. Cartridge dialogue, species, moves, items,
-encounters, scripts and graphics have no DS content registry. Both games
-exclude world operations such as `warpTo`, `spawnNpc` and `queueScript`.
+encounters, scripts and graphics have no DS content registry.
 The Gen 1 checkpoint API does not capture DS games.
 
 ## Events
@@ -162,7 +160,8 @@ when there is no corresponding object, such as a trainer in a wild battle.
 | `save.writing` | `save, meta` before final validation | Same fields before writing the save slot |
 | `map.exited` | `mapId, toMapId` | Same on zone change |
 | `map.entered` | `mapId, map, fromMapId, via` with a copied header | Same keys with `map = {id, zone}` and `via` of `boot` or `zone` |
-| `map.reloaded` | `mapId, reason` on a same-map restart | Same |
+| `map.reloaded` | `mapId, reason` on a same-map restart, or with a `reason` of `invalidate` after `invalidateMap` | Same |
+| `world.object_toggled` | `mapId, objName, visible` after `toggleObject` | Same |
 | `player.warped` | `fromMap, toMap, x, y, warp` with source coordinates when known and `warp.destMap` | Same |
 | `world.stepped` | `mapId, x, y, facing, tile` on a committed step | `mapId, x, y, facing` on a completed step |
 | `world.interacted` | `mapId, x, y, kind, target` for an NPC, follower, sign, hidden item or script | Same keys for an NPC, sign or object |
@@ -246,6 +245,7 @@ chain. Registration returns a function that removes the wrapper.
 | `trainer.party` | `class, id, party` | Return the list to fight | Same |
 | `encounter.roll` | `encDef, {mapId, terrain, rng}` | Return `{species, level}` or `nil` | Same |
 | `encounter.species` | `enc, {mapId, terrain, rng}` | Return `{species, level}` | Same |
+| `encounter.table` | `dist, {mapId, terrain, preview, opts}` | Return the `species = percent` table that `effectiveEncounters` reports | Same |
 | `encounter.fishing` | `rod, mapId, candidates` | Return `{species, level}` or `nil` | No fishing in the port yet |
 | `trainer.before_battle` | `game, {trainerClass, partyIndex, trainerId, mapId, npcId}, continue` | Return `true` to hold the battle, then call `continue()` or `continue({cancel=true})` once | Same |
 | `catch.nickname` | `mon, {battle, name, game, species}` | Return a name of up to 10 characters, `false` to keep the species name or `true` for the usual question | A name is used. There is no question to skip after a catch |
@@ -298,6 +298,33 @@ HeartGold adds `shiny`, optional `nickname` and `status`, a copied `native`
 record and `maxPp, ppUps` per move. Use `mod.world:canReorderParty()` before
 `mod.world:reorderParty(from, to)`, which swaps two occupied one-based
 slots while the player is idle in the field.
+
+### World calls
+
+Every call returns `nil, reason` when it can't run. Calls that change the
+world need the player to be idle in the field.
+
+| Call | HeartGold | Black |
+| --- | --- | --- |
+| `warpTo(map, x, y, facing, opts)` | `opts` takes `arrive`, `keepMusic`, `fade` and `onDone`. A blocked tile is refused | Same, but `arrive` looks like any other warp |
+| `canFly()`, `flyTo(map)` | Visited towns only, with a party member that can use Fly | Same |
+| `startWildBattle(species, level, onDone)` | A loss blacks out | Same |
+| `toggleObject(map, ref, visible)` | Sets the object's own flag, so the change is saved | Same. Actors on a curved path can't be hidden |
+| `spawnNpc(map, def)`, `removeNpc(id)` | `def.sprite` is the cartridge's sprite number | Same, with Black's model number |
+| `npc(map, ref)` | `scriptMove`, `marchInPlace`, `stepNow`, `face`, `placeAt`, `setPassable`, `setAppearance`, `position`, `isMoving`, `canStep` | Same |
+| `effectiveEncounters(map, terrain, opts)` | `opts.daytime` picks the time of day | `opts.season` is `SPRING`, `SUMMER`, `AUTUMN` or `WINTER` |
+| `availableFieldActions()`, `useFieldAction(id, opts)` | What the player could do with the tile ahead | `cut`, `surf` and `strength` |
+| `mapOverview()` | Rows of tiles plus `x0` and `y0`, where the map starts on the shared outdoor grid | Same |
+| `liveMaps()`, `invalidateMap(map)` | The current map and its neighbours | Same |
+
+`replaceBlock` and `activeBlockAt` don't apply. DS maps are 3D models with
+no set of blocks to pick from. Spawned people last until the adventure is
+closed and are not saved.
+
+### Black flags
+
+Native flags take integer IDs from 0 through 4095. Mod flags use the same
+`mod:` names as on HeartGold.
 
 ### HeartGold flags
 
