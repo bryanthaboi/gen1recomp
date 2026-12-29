@@ -23,6 +23,11 @@ function Institute.valid(s)
   if type(last)~="table" or type(last.double)~="boolean" or not integer(last.score,0,9999)
     or type(last.party)~="table" or #last.party~=(last.double and 4 or 3) then return false end
   for _,id in ipairs(last.party) do if not integer(id,1,649) then return false end end
+  for key,high in pairs({forms=31,genders=2}) do
+    local list=last[key]
+    if list~=nil and (type(list)~="table" or #list~=#last.party) then return false end
+    for _,n in ipairs(list or {}) do if not integer(n,0,high) then return false end end
+  end
   return true
 end
 
@@ -178,8 +183,8 @@ function Institute.draw(g,index)
       r.star=Art.cell(g.cart,art,3,6,0,1)
       r.icons={}
       for i,id in ipairs(r.last.party) do
-        r.icons[i]=Art.cell(g.cart,"a/0/0/7",id*2+7,2,0,0,g.cart:member("menu_tables",0):byte(id+1)%16,nil,
-          require("src.mods.DSSprites").monRamp(id))
+        r.icons[i]=require("src.core.game5.Icons").cell(g.cart,
+          {id=id,form=r.last.forms and r.last.forms[i],gender=r.last.genders and r.last.genders[i]})
       end
     end
     lg.setColor(1,1,1,1)
@@ -271,8 +276,9 @@ function Institute.install(C)
     s:write(rankDest,rank)
     s:write(scoreDest,score)
     local party={}
-    for i,mon in ipairs(run.team) do party[i]=mon.id end
-    state.last={double=run.double,score=score,party=party}
+    local forms,genders={},{}
+    for i,mon in ipairs(run.team) do party[i],forms[i],genders[i]=mon.id,mon.form or 0,mon.gender or 2 end
+    state.last={double=run.double,score=score,party=party,forms=forms,genders=genders}
     state.rank,state.score=math.max(state.rank,rank),math.max(state.score,score)
   end
   C[0x205]=function(s) s:write(s:word(),0) end

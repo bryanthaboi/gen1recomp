@@ -1,6 +1,7 @@
 -- The Pokédex list, overlay 209. Art a/1/5/9, text bank 276.
 local Art=require("src.core.game4.UiArt")
 local Detail=require("src.core.game5.menu.DexDetail")
+local Icons=require("src.core.game5.Icons")
 local Info=require("src.core.game5.menu.DexInfo")
 local Ready=require("src.core.game5.menu.Ready")
 local Records=require("src.core.game5.menu.Records")
@@ -220,16 +221,14 @@ local function load(g)
 end
 
 local function icon(g,a,id,x,y,selected)
-  if not a.icons[id] then
+  local mon=Info.mon(g,id)
+  local key=Icons.key(mon)
+  if not a.icons[key] then
     local images={}
-    for frame=0,1 do
-      images[frame]=Art.tiles(g.cart,"a/0/0/7",id*2+7,0,4,4,
-        {palette=g.cart:member("menu_tables",0):byte(id+1)%16,first=frame*16,
-          ramp=require("src.mods.DSSprites").monRamp(id)})
-    end
-    a.icons[id]=images
+    for frame=0,1 do images[frame]=Icons.tiles(g.cart,mon,4,frame*16) end
+    a.icons[key]=images
   end
-  love.graphics.draw(a.icons[id][selected and floor(g.time*3)%2 or 0],x,y)
+  love.graphics.draw(a.icons[key][selected and floor(g.time*3)%2 or 0],x,y)
 end
 
 local function ground(g,image)

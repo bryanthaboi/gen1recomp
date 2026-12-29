@@ -92,10 +92,10 @@ local function say(g, bank, first, last, species)
   end
 end
 
-local function nameEntry(g, nickname, box)
+local function nameEntry(g, nickname, box, mon)
   Scenes.cover(g,(nickname or box) and "field" or "intro",12)
   g.mode = "name"
-  g.naming:begin(g.player,nickname,box)
+  g.naming:begin(g.player,nickname,box,mon)
   Scenes.reveal(g,12)
   local name=coroutine.yield()
   Scenes.cover(g,"name",12)
@@ -103,7 +103,7 @@ local function nameEntry(g, nickname, box)
   return name
 end
 
-function Story.nickname(g,mon) return nameEntry(g,mon.id) end
+function Story.nickname(g,mon) return nameEntry(g,mon.id,nil,mon) end
 function Story.boxName(g,name) return nameEntry(g,nil,name) end
 
 local function confirmIntro(g,id)
