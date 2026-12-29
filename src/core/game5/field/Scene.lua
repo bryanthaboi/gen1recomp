@@ -7,6 +7,7 @@ local Effects = require("src.core.game5.field.Effects")
 local Forest = require("src.core.game5.field.Forest")
 local RailCamera = require("src.core.game5.field.RailCamera")
 local Wheel = require("src.core.game5.field.Wheel")
+local SubwayTrain=require("src.core.game5.field.SubwayTrain")
 local StoneView = require("src.core.game5.field.StoneView")
 local Winter = require("src.core.game5.field.Winter")
 local RelicCastle = require("src.core.game5.field.RelicCastle")
@@ -504,6 +505,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   local view=castle or statue or ride or dragon or ice and require("src.core.game5.field.IceGymView")
     or stones and not self.field.hideActors and StoneView or lifts and require("src.core.game5.field.LiftView")
     or self.field.board and self.field.boardMap==p.map and GateBoard
+    or SubwayTrain.model(p) and SubwayTrain
   if view then
     view.draw(self,p,time,meshes,animate,function(parts,tx,h,ty,angle)
       -- The path camera uses world tile centers. The Gym's model
@@ -636,8 +638,10 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     -- Walking and running each have their own four sets of three poses.
     if stepDuration and stepDuration<=0.1 then frame=frame+12 end
     local hop=cam and cam.hop
-    actor(p.gender=="girl" and 9 or 6,hop and hop.dir or player.dir,player.frame or frame,
-      playerX,playerY,hop and hop.heightOffset or heroLift,nil,true)
+    if not player.hidden and not self.field.subwayTrain then
+      actor(p.gender=="girl" and 9 or 6,hop and hop.dir or player.dir,player.frame or frame,
+        playerX,playerY,hop and hop.heightOffset or heroLift,nil,true)
+    end
     if self.grass then
       local step=player.step
       Effects.step(self.grass,self.field,p,"player",step and step.toX or player.x,step and step.toY or player.y,

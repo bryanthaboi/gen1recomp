@@ -2,6 +2,7 @@
 -- The attendant stands on (12,15) and the train's door is at (16,13).
 local Binary=require("src.import.gen5.Binary")
 local Scenes=require("src.core.game5.Scenes")
+local Train=require("src.core.game5.field.SubwayTrain")
 local Platform={}
 
 -- +0x3139 numbers the four sides of the attendant. Movement commands:
@@ -45,7 +46,7 @@ function Platform.clear(g)
 end
 
 -- The profile keeps the tile beside the attendant during the ride, so
--- every save between cars loads back onto the platform.
+-- every save between cars loads back onto the platform. +0x2505.
 function Platform.board(g,partner)
   local p=g.player
   local s,dir=side(p),p.dir
@@ -53,10 +54,14 @@ function Platform.board(g,partner)
     {id=255,at=partner and s.pairPlayer or s.player}}
   if partner then commands[3]={id="partner",at=s.partner} end
   play(g,commands)
-  p.x,p.y,p.dir=s.x,s.y,dir
+  Train.depart(g)
   g.audio:effect(0x7b3)
-  Scenes.cover(g,"field",20)
+  Scenes.timed(g,"wipe",20/60)
   g.audio:effect(0x7b4)
+  Scenes.timed(g,"wipe",30/60)
+  Scenes.cover(g,"field",8)
+  Train.park(g)
+  p.x,p.y,p.dir=s.x,s.y,dir
   Platform.clear(g)
 end
 
