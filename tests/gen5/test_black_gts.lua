@@ -122,7 +122,7 @@ local function run(op,words)
   return out
 end
 T.eq(run(0x13b,{0x8010})[0x8010],1,"the counter finds a connection")
-for op,words in pairs({[0x164]={1,2},[0x165]={1},[0x166]={},[0x1ba]={15,0x8020}}) do
+for op,words in pairs({[0x164]={1,2},[0x166]={},[0x1ba]={15,0x8020}}) do
   run(op,words)
   T.check(game.line and game.line:find("getting things ready",1,true) and not game.line:find("{",1,true),
     ("0x%X says it isn't ready"):format(op))

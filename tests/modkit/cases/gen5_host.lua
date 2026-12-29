@@ -155,7 +155,10 @@ local saved=assert(fs.read(path))
 probe.log={}
 g:walk("right")
 T.eq(#probe.log,0,"motion is pending")
-for _=1,12 do g:update(1/60) end
+local steps=0
+while g.motion do steps=steps+1 g:update(1/60) end
+T.eq(steps,16,"sixteen frames for a step")
+for _=1,20 do g:update(1/60) end
 g:place{map="home",x=3,y=2,dir="up"}
 T.same(probe.log,{"world.stepped","map.exited","map.entered"},"land once then change zones")
 T.eq(probe.world().mapId,"ZONE_392","destination")
