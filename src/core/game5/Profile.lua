@@ -151,6 +151,8 @@ local function valid(p,field,battle,legacy)
   end
   -- The starter can evolve, then leave the party once the tutorial is over.
   if p.stage>0 and (not alive or (legacy or p.stage<5) and not partner) then return false end
+  if p.globalTerminal~=nil and (legacy or not require("src.online.global.State").valid(p.globalTerminal,
+      function(mon) return member(mon,battle)==true end)) then return false end
   if not legacy then
     if p.seenForms~=nil then
       if type(p.seenForms)~="table" then return false end
