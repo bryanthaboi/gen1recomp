@@ -125,8 +125,11 @@ function Services.party(g,index,switchPage)
   local mon=p.party[index]
   if not mon then return end
   local rows=mon.egg and {"Switch"} or {"Switch","Give item","Take item"}
-  if mon.item and mon.item>0 then rows[3]="Take "..g.text:get(54,mon.item) end
-  local names,native={"SWITCH","GIVE","TAKE"},{}
+  local Mail=require("src.core.game5.Mail")
+  local letter=Mail.held(mon)
+  if letter and not mon.egg then rows={"Switch",g.text:get(157,111)}
+  elseif mon.item and mon.item>0 then rows[3]="Take "..g.text:get(54,mon.item) end
+  local names,native=letter and {"SWITCH","MAIL"} or {"SWITCH","GIVE","TAKE"},{}
   local function add(label,action,move)
     rows[#rows+1]=label
     native[#rows]={action=action,move=move,label=label,place=#rows}
@@ -152,6 +155,7 @@ function Services.party(g,index,switchPage)
   if picked.move then return Moves.use(g,picked.move,mon,switchPage) end
   local row=picked.native or picked
   if row.action=="SUMMARY" then return require("src.core.game5.menu.Summary").open(g,mon) end
+  if row.action=="MAIL" then return require("src.core.game5.menu.Mail").held(g,mon) end
   local action=row.place
   if action==1 then
     local other=pickMon(g,0)
@@ -173,6 +177,7 @@ function Services.party(g,index,switchPage)
     end
     item=ids[choose(g,"Give item",names)]
     if not item then return end
+    if Mail.is(item) then return require("src.core.game5.menu.Mail").give(g,mon,item) end
   end
   local _,message=Inventory.hold(g.cart,p,index,item)
   g:say(message)
