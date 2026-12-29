@@ -13,6 +13,7 @@ local Rails = require("src.core.game5.field.Rails")
 local IceGym = require("src.core.game5.field.IceGym")
 local Dowsing = require("src.core.game5.field.Dowsing")
 local FieldMoves = require("src.core.game5.field.Moves")
+local Elevation = require("src.core.game5.field.Elevation")
 local RelicCastle = require("src.core.game5.field.RelicCastle")
 local SaveData = require("src.core.SaveData")
 local DSHost = require("src.mods.DSHost")
@@ -598,10 +599,12 @@ function Game5:walk(dir)
     end
     -- One input and one landing. Interpolate over both tiles at walking speed.
     local distance = ledge and 2 or 1
-    local duration=DSWorld.speed(self,distance*(p.cycling and 2/30 or running and 8/60 or 16/60),{onBike=p.cycling==true,
+    local pace=p.cycling and 4 or running and 8 or 16
+    if Elevation.rises(self.field,p,x,y,upper,rail) then pace=pace+math.max(4,pace/2) end
+    local duration=DSWorld.speed(self,distance*pace/60,{onBike=p.cycling==true,
       surfing=p.services~=nil and p.services.surf==p.map,running=running,dir=dir})
     self.motion = {x=-d[1]*distance,y=-d[2]*distance,from=from,elapsed=0,
-      duration=duration,kind=kind,ledge=ledge}
+      duration=duration,running=running,kind=kind,ledge=ledge}
     p.x,p.y,p.upper,p.rail = x,y,upper,rail
     if p.services and p.services.surf==p.map and p.rail==nil and self.field.water then
       if not self.field:water(p,x,y) then
