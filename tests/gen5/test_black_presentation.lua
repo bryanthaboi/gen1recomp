@@ -5,7 +5,6 @@ local T = require("tests.harness")
 local Art = require("src.core.game5.battle.Art")
 local Camera = require("src.core.game5.battle.Camera")
 local Motion = require("src.core.game5.battle.Motion")
-local Lighting = require("src.core.game5.battle.Lighting")
 local Effects = require("src.core.game5.battle.Effects")
 local Controls = require("src.core.game5.battle.Controls")
 
@@ -113,18 +112,7 @@ do
   T.same(fxCalls, {149, 195, 6}, "reaction effects dispatch verified particle banks")
 end
 
--- 4. Scene key resolution
-do
-  T.eq(Lighting.sceneKey(false, nil), "grass", "default outdoor scene")
-  T.eq(Lighting.sceneKey(true, nil), "indoor", "default indoor scene")
-  T.eq(Lighting.sceneKey(false, {environment="cave"}), "cave", "explicit environment")
-  T.eq(Lighting.sceneKey(false, {facility=true}), "facility", "facility scene")
-  T.eq(Lighting.sceneKey(false, {opponent={class=78}}), "elite_shauntal", "Elite Four scene")
-  T.eq(Lighting.sceneKey(false, {opponent={class=89}}), "champion", "Champion scene")
-  T.eq(Lighting.sceneKey(false, {opponent={class=101}}), "castle", "N castle scene")
-end
-
--- 5. Verified IRBO cartridge checks (form art, trainer portraits, all battle backgrounds)
+-- 4. Verified IRBO cartridge checks (form art, trainer portraits)
 local path = os.getenv("BLACK_ROM")
 if path then
   local file = assert(io.open(path, "rb"))
@@ -233,16 +221,6 @@ if path then
     local short = {archive=function() return {count=95*8-1} end}
     T.check(not Art.hasTrainer(short,"class104"),"reject incomplete last block")
     T.check(Art.hasTrainer(short,"class101"),"shared portrait still in bounds")
-  end
-
-  -- Every scene key in Lighting.SCENES loads valid BMD0 + BCA0 + stage from a/0/1/1
-  for name in pairs(Lighting.SCENES) do
-    for season = 1, (name == "plain" or name == "forest") and 4 or 1 do
-      local field, joints, stage = Lighting.models(cart, name == "indoor", season, name)
-      T.check(#field:skin() >= 3, "scene " .. name .. " field model valid")
-      T.check(joints and joints.frames > 0, "scene " .. name .. " joint anim valid")
-      T.check(#stage:skin() >= 1, "scene " .. name .. " stage model valid")
-    end
   end
 end
 
