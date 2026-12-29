@@ -239,6 +239,7 @@ function Game5:place(target)
   local from = not target.seamless and {map=p.map,x=p.x,y=p.y} or nil
   p.map,p.x,p.y,p.dir = target.map,target.x,target.y,target.dir
   p.upper,p.rail = target.upper,target.rail
+  if target.surf and p.services then p.services.surf=p.map end
   -- Overlapping lift platforms share coordinates. Keep the scripted
   -- height on this map only, including a return after a failed warp.
   p.liftHeight = p.map=="zone:97" and (target.liftHeight or p.liftHeight) or nil
@@ -596,6 +597,12 @@ function Game5:walk(dir)
     self.motion = {x=-d[1]*distance,y=-d[2]*distance,from=from,elapsed=0,
       duration=duration,kind=kind,ledge=ledge}
     p.x,p.y,p.upper,p.rail = x,y,upper,rail
+    if p.services and p.services.surf==p.map and p.rail==nil and self.field.water then
+      if not self.field:water(p,x,y) then
+        p.services.surf=nil
+        Ride.tune(self)
+      end
+    end
   elseif type(kind)=="table" or kind=="end" then
     self.blocked = dir
     if kind=="end" then self:event(Story.talk,kind,x,y)

@@ -154,6 +154,20 @@ function Moves.use(g,id,mon,switchPage)
     if not Dark.uses(g.field,p) or Dark.lit(p) then return no() end
     Moves.show(g,id,mon)
     return Dark.light(g)
+  elseif id==291 and p.services and p.services.dive then
+    local Dive=require("src.core.game5.field.Dive")
+    local at=p.services.dive
+    local surface=g.field:mapName(240)
+    local probe=surface and at and {map=surface,x=at.x,y=at.y,dir="down",stage=p.stage,
+      postgame=p.postgame,flags=p.flags,vars=p.vars,season=p.season,
+      services=setmetatable({surf=surface,dive=false},{__index=p.services})}
+    if not zone or zone.id<241 or zone.id>244 or not Dive.valid(p.services) or not probe
+        or g.field:objectAt(probe,at.x,at.y) or g.field:tile(probe,at.x,at.y)~="floor" then
+      return no()
+    end
+    Moves.show(g,id,mon)
+    Dive.surface(g)
+    return true
   elseif id==57 and p.services.surf==p.map then return g:say(Inventory.say(g.battle.data,79)) end
   if Services.faces(g)~=id then return no() end
   Services.apply(g,id,mon)

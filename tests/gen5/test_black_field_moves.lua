@@ -64,9 +64,10 @@ run(function()
   rows=g.service.rows
   g.service=nil
 end)
-T.eq(rows[4],g.battle:move(148).name,"Flash is a row")
-T.eq(rows[5],g.battle:move(91).name,"Dig is the next one")
-T.eq(#rows,5,"other moves are not")
+T.eq(rows[4],"Summary","Summary is a row")
+T.eq(rows[5],g.battle:move(148).name,"Flash is a row")
+T.eq(rows[6],g.battle:move(91).name,"Dig is the next one")
+T.eq(#rows,6,"other moves are not")
 
 -- Dig needs a way out.
 at("town",782,750,"down")
