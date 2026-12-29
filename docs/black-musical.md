@@ -19,9 +19,11 @@ holds another one.
 A cross marks a Prop that does not fit this Pokémon. Rehearsal leaves
 your scores unchanged.
 
-At the show counter, choose **Stardom**, **Forest Stroll**, **A Sweet
-Soirée** or **Exciting Nimbasa**. Equip your Props and confirm to join
-three other performers. The show follows the cartridge's music cues.
+The receptionists ask if you want to take part. Choose **Info** to hear
+how Musicals work. At the show counter, pick your Pokémon, then choose
+**Stardom**, **Forest Stroll**, **A Sweet Soirée** or **Exciting
+Nimbasa**. Equip your Props and choose **Done** to join three other
+performers. The show follows the cartridge's music cues.
 
 The curtain opens on that show's own set. All four performers wear
 their Props while they walk, hop, spin and take solos under the
@@ -48,7 +50,7 @@ The owner comments on every performer, from last place to first. Then
 you see the photo of the show and can hang it in the lobby. Look at the
 frame on the lobby's back wall to see it again.
 
-The results rank all four performers. Each show's style weights and
+All four performers are ranked. Each show's style weights and
 the Props worn by all four performers determine the base scores.
 A successful Appeal adds the value of its hand Prop again.
 

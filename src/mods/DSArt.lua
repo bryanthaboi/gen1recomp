@@ -45,7 +45,7 @@ local function iconSheet(path)
   return sheet
 end
 
-function DSArt.icon(species, mon, frame, x, y, name)
+function DSArt.iconSheet(species, mon, name)
   local game = DSHost.game()
   local words = game and game.cart and game.cart.words
   local own = words and words.icons and not (mon and mon.egg) and words.icons[species]
@@ -56,7 +56,12 @@ function DSArt.icon(species, mon, frame, x, y, name)
     data = game.data, kind = "icon" })
   if path == nil or path == false then return true end
   local sheet = replaced(path, vanilla) and picture(game, "icon", path, iconSheet)
-  if not sheet then return false end
+  return sheet and true or false, sheet or nil
+end
+
+function DSArt.icon(species, mon, frame, x, y, name)
+  local claimed, sheet = DSArt.iconSheet(species, mon, name)
+  if not sheet then return claimed end
   love.graphics.draw(sheet.image, sheet[frame % 2], x, y, 0, 32 / sheet.w, 32 / sheet.h)
   return true
 end

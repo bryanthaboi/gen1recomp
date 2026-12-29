@@ -100,7 +100,7 @@ reload()
 T.check(not state.run and state.best[67]==4,"retire ordinary run")
 p.party[5]=g.battle:mon(150,50)
 board(67,{5,2,3})
-T.check(not g.last and g.line:find("species"),"new ordinary entry applies the same mask")
+T.check(not g.last and g.line:find("three\neligible",1,true),"new ordinary entry applies the same mask")
 
 for _,platform in ipairs({68,70}) do
   local ordinary=platform-1

@@ -1,3 +1,5 @@
+local DSPictures = require("src.mods.DSPictures")
+local DSSprites = require("src.mods.DSSprites")
 local DSWorldAPI = require("src.mods.DSWorldAPI")
 local Lifecycle = require("src.core.game5.Lifecycle")
 local Gear = require("src.core.game5.battle.Gear")
@@ -32,6 +34,9 @@ function N.landing(game, map, x, y)
   return open((game.field:tile(at, x, y)))
 end
 function N.species(game, id) return Records.number(game, "species", id) end
+function N.item(game, number) return Records.name(game, "item", number) end
+function N.itemNumber(game, id) return Records.number(game, "item", id) end
+function N.speciesNumber(game, id) return Records.number(game, "species", id) end
 function N.speciesName(game, number) return Records.name(game, "species", number) end
 
 function N.overworld(game) return game.field end
@@ -230,6 +235,46 @@ local function share(game, list, opts)
   end
   return nil, "softboiled target unavailable"
 end
+
+function N.pictured(_, mon)
+  return { species = mon.id, form = mon.form or 0, gender = mon.gender, shiny = mon.shiny == true, egg = mon.egg == true, native = mon }
+end
+function N.portrait(game, mon, back)
+  game.modArt = game.modArt or require("src.core.game5.battle.Art").new(game.cart)
+  local atlas, quad = game.modArt:pose({ id = mon.species, form = mon.form, gender = mon.gender, shiny = mon.shiny }, 0, back)
+  return { image = atlas.image, quad = quad, width = atlas.width, height = atlas.height }
+end
+function N.icon(game, mon)
+  local id = mon.egg and 650 or mon.species
+  return require("src.core.game4.UiArt").tiles(game.cart, "a/0/0/7", id * 2 + 7, 0, 4, 4, {
+    palette = mon.egg and 1 or game.cart:member("menu_tables", 0):byte(id + 1) % 16,
+    ramp = not mon.egg and DSSprites.monRamp(id) or nil })
+end
+function N.itemIcon(game, id)
+  local tile, palette = Inventory.icon(game.cart, id)
+  return require("src.core.game4.UiArt").tiles(game.cart, "a/0/2/5", tile, palette, 4, 4)
+end
+local function hero(game) return game.player.gender == "girl" and 9 or 6 end
+function N.playerSprite(game) return DSSprites.look(hero(game)) end
+function N.person(game, number, facing, player)
+  local texture = player and hero(game) or game.field.models[number]
+  local image, mirror = game.field:view():sprite(texture, facing, 0)
+  return DSPictures.whole(image, { mirror = mirror and true or false })
+end
+
+N.pockets = { "ITEMS", "MEDICINE", "TMS_HMS", "BERRIES", "KEY_ITEMS" }
+function N.pocketName(game, pocket) return game.text:get(55, pocket - 1) end
+function N.bag(game, pocket)
+  local out = {}
+  for _, id in ipairs(Inventory.list(game.cart, game.player)) do
+    if Inventory.info(game.cart, id).pocket == pocket - 1 then
+      out[#out + 1] = { number = id, name = game.text:get(54, id), count = Inventory.count(game.player, id) }
+    end
+  end
+  return out
+end
+function N.usable(game, id) return Inventory.usable(game.cart, id) and true or false end
+function N.use(game, id, slot) game:useItem(id, slot) end
 
 function N.actions(game)
   local p, out = game.player, {}
