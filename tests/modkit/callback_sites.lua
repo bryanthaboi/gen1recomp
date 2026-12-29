@@ -17,6 +17,7 @@ local PATH_GENERATIONS = {
   ["src/mods/AssetTransform.lua"] = ALL,
   ["src/mods/Loader.lua"] = ALL,
   ["src/mods/DSHost.lua"] = { [4] = true, [5] = true },
+  ["src/mods/DSHooks.lua"] = { [4] = true, [5] = true },
   ["src/ui/LevelDisplay.lua"] = { [1] = true, [2] = true, [3] = true },
   ["src/pokemon/Sprites.lua"] = { [1] = true, [2] = true },
   ["src/core/Game.lua"] = { [1] = true },

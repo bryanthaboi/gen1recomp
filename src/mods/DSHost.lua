@@ -7,6 +7,7 @@ local ModTargets = require("src.mods.ModTargets")
 local Runtime = require("src.mods.Runtime")
 local Strings = require("src.core.Strings")
 local DSHost = {}
+local opened
 
 -- A callback queued by the previous game must never reach this session.
 function DSHost.active(game)
@@ -14,6 +15,8 @@ function DSHost.active(game)
   if loader and loader.game == game and loader.events == Runtime.events
       and loader.hooks == Runtime.hooks then return loader end
 end
+
+function DSHost.game() return opened and DSHost.active(opened) and opened or nil end
 
 local function release(loader, abort)
   loader.game = nil
@@ -51,6 +54,7 @@ function DSHost.start(game, version)
     loader = require("src.mods.Loader").new({ version = version, generation = generation })
     loader.game = game
     local data = {}
+    require("src.mods.DSRecords").bind(data, game)
     local _, reason = loader:load(data)
     -- One bad entry can return false with healthy siblings still running.
     if not loader.initialized then error(reason or "incomplete mod load") end
@@ -59,6 +63,7 @@ function DSHost.start(game, version)
     if #status.loaded == 0 then return end
     Strings.load(data)
     game.data, game.modStatus, game.mods = data, status, loader
+    opened = game
   end)
   if ok and game.mods then return end
   if loader then
@@ -104,6 +109,7 @@ function DSHost.close(game)
   local loader = game.mods
   if not loader or loader.game ~= game then return end
   game.mods, game.modStatus, game.data = nil, nil, nil
+  if opened == game then opened = nil end
   release(loader)
 end
 

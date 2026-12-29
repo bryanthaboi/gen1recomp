@@ -9,6 +9,7 @@ local Roster = require("src.core.game4.battle.Roster")
 local Rules = require("src.core.game4.battle.Rules")
 local Screen = require("src.core.game4.mail.Screen")
 local Sound = require("src.core.game4.field.Sound")
+local DSHooks = require("src.mods.DSHooks")
 local Treat = Screen.class()
 local g = love and love.graphics
 local bank = 300
@@ -217,6 +218,7 @@ local function candy(self)
     teach(self, id, function(_, slot)
       if slot then return Roster.replace(cart, record, slot, id) end
       Rules.learn(record.moves, id)
+      DSHooks.learned(DSHooks.owner(self.player), record, id)
       Roster.store(record, Roster.mon(cart, record))
     end, 178)
   end

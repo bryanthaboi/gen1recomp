@@ -7,6 +7,7 @@ local Field = require("src.core.game4.battle.Field")
 local Types = require("src.core.game4.battle.Types")
 local Wards = require("src.core.game4.battle.Wards")
 local Words = require("src.core.game4.battle.Words")
+local DSHooks = require("src.mods.DSHooks")
 local Ailments = {}
 
 -- The message when a move causes one.
@@ -47,6 +48,7 @@ function Ailments.afflict(mon,kind,random,user,how,weather)
     Carry.stop(mon)
   end
   if kind=="toxic" then mon.volatile.toxic=0 end
+  DSHooks.afflicted(mon,kind,user)
   return true
 end
 

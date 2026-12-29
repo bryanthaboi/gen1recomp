@@ -4,6 +4,7 @@ local Dialogue = require("src.core.game4.Dialogue")
 local Art = require("src.core.game4.UiArt")
 local Forms = require("src.core.game4.Forms")
 local Machines = require("src.core.game4.Machines")
+local DSHooks = require("src.mods.DSHooks")
 local Inventory = {}
 
 -- Field tab order differs from both the cartridge pocket numbers and the
@@ -147,6 +148,7 @@ local function learn(cart,record,id,replace)
   if #record.moves<4 then
     record.moves[#record.moves+1]=id
     record.pp[tostring(id)]=cart:member("a/0/1/1",id):byte(7)
+    DSHooks.learned(nil,record,id)
     return true
   end
   local slot=knownSlot(record,replace)
@@ -246,6 +248,7 @@ function Inventory.candy(cart,p,id,record)
   end
   Inventory.regard(cart,p,id,record)
   Roster.sync(p)
+  DSHooks.leveled(DSHooks.owner(p),record,record.level-1,Roster.newMoves(cart,record))
   return old,new
 end
 

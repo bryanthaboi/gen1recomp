@@ -83,7 +83,7 @@ function BagUse:_throw(id,name)
       if self.audio and self.audio.play then self.audio:play(1129,true) end
       if not self.tutorialMode then
         if id==14 then self.foe.hp,self.foe.status,self.foe.sleep=self.foe.maxHp,nil,nil end
-        self.captured=Roster.catch(self.player,self.foe,id)
+        self.captured=Roster.keep(self,id)
       end
       local caught=self:_text(867,self.foe.name,"Caught "..self.foe.name.."!")
       self:_finish("caught",self:_rewardLine({text=caught,fanfare=1187}))

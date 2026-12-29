@@ -1,6 +1,7 @@
 -- English Black field commands. Each handler consumes its own operands.
 -- Unknown variants fail at the instruction instead of guessing its length.
 local Scenes = require("src.core.game5.Scenes")
+local Lifecycle = require("src.core.game5.Lifecycle")
 local Common = require("src.core.game5.script.Common")
 local Road = require("src.core.game5.script.Road")
 local C = {}
@@ -71,8 +72,8 @@ C[0x21] = function(s)
     "unsupported arrival script")
   s.nextEntry=entry
 end
-C[0x23] = function(s) s.g.player.flags[s:value()]=true end
-C[0x24] = function(s) s.g.player.flags[s:value()]=nil end
+C[0x23] = function(s) Lifecycle.setFlag(s.g,s:value(),true) end
+C[0x24] = function(s) Lifecycle.setFlag(s.g,s:value(),nil) end
 C[0x25] = function(s)
   local flag=s:value()
   s:write(s:word(),s.g.player.flags[flag] and 1 or 0)

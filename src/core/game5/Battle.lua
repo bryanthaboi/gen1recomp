@@ -11,6 +11,8 @@ local Formation = require("src.core.game5.battle.Formation")
 local Rewards = require("src.core.game5.battle.Rewards")
 local Balls = require("src.core.game5.battle.Balls")
 local TrainerAI = require("src.core.game5.battle.TrainerAI")
+local Events = require("src.core.game5.BattleEvents")
+local DSHooks = require("src.mods.DSHooks")
 local Battle = {}
 Battle.__index = Battle
 
@@ -132,6 +134,7 @@ local function learn(b,mon,id)
     if not slot then return end
   end
   mon.moves[slot]={id=id,pp=move.pp}
+  DSHooks.learned(b.game,mon,id)
   say(b,b:msg(204,3,b:label(mon),move.name),{kind="learn"})
 end
 
@@ -175,15 +178,21 @@ local function reward(b)
       if shares>0 then share=(share+(held==51 and 1/shares or 0))/2 end
       local award=math.floor(math.floor(base*share/5)*scale)+1
       if held==66 then award=math.floor(award*1.5) end
+      award=DSHooks.experience(b,mon,foe,count,award)
+      local from=mon.level
       local old=b:progress(mon)
       mon.exp=math.min(species.exp[100],mon.exp+award)
       say(b,b:msg(15,42,b:label(mon),award),{kind="exp",target=mon,old=old})
       while mon.level<100 and mon.exp>=species.exp[mon.level+1] do
         levelUp(b,mon)
+        local list={}
         for _,entry in ipairs(species.learn) do
-          if entry.level==mon.level then learn(b,mon,entry.id) end
+          if entry.level==mon.level then list[#list+1]=entry.id end
         end
+        DSHooks.leveled(b.game,mon,mon.level-1,list)
+        for _,id in ipairs(list) do learn(b,mon,id) end
       end
+      DSHooks.gained(b,mon,award,from)
     end
   end
 end
@@ -206,16 +215,18 @@ local function status(b,source,target,move)
   end
 end
 
-local function attack(b,source,target,slot,extra,spread)
+local function strike(b,source,target,slot,extra,spread)
   local move=Rules.prepare(b,source,target,slot,extra)
   if not move then return end
+  if not extra then Events.moveUsed(b,source,target,move,slot) end
   local action=b:msg(13,3*move.id+wording(b,source),b:label(source))
   if move.target~=7 and b.stages[target].protect then
     say(b,action)
     b:notify(target,216)
     return
   end
-  if not Rules.accurate(b,source,target,move) then
+  local hits=DSHooks.accuracy(b,source,target,move,function(m) return Rules.accurate(b,source,target,m) end)
+  if not hits then
     say(b,action)
     say(b,phrase(b,213,target))
     return
@@ -240,24 +251,37 @@ local function attack(b,source,target,slot,extra,spread)
   local ability=Rules.ability(b,target)
   local flinch=false
   for hit=1,Rules.hits(b,source,move) do
-    local power=Rules.power(b,source,target,move,effectiveness)
-    local damage=math.floor((math.floor(2*source.level/5)+2)*power*offense/defense/50)+2
-    local crit=ability~=4 and ability~=75 and b.kind~="tutorial" and math.random(b.stages[source].focus and 4 or 16)==1
-    damage=math.floor(damage*(crit and 2 or 1)*math.random(85,100)/100)
-    if same then damage=math.floor(damage*(Rules.ability(b,source)==91 and 2 or 1.5)) end
-    damage=Rules.damage(b,source,target,move,math.max(1,math.floor(damage*effectiveness*(spread and 0.75 or 1))))
+    local damage,crit,factor=DSHooks.damage(b,source,target,move,function(m)
+      local power=Rules.power(b,source,target,m,effectiveness)
+      local amount=math.floor((math.floor(2*source.level/5)+2)*power*offense/defense/50)+2
+      local critical=DSHooks.crit(b,source,m,b.stages[source].focus,function()
+        return ability~=4 and ability~=75 and b.kind~="tutorial" and math.random(b.stages[source].focus and 4 or 16)==1
+      end)
+      amount=math.floor(amount*(critical and 2 or 1)*math.random(85,100)/100)
+      if same then amount=math.floor(amount*(Rules.ability(b,source)==91 and 2 or 1.5)) end
+      amount=math.max(1,math.floor(amount*effectiveness*(spread and 0.75 or 1)))
+      return Rules.baseDamage(b,source,target,m,amount),critical,effectiveness
+    end)
+    damage=Rules.absorb(b,source,target,move,damage)
     local old=target.hp
     target.hp=math.max(b.kind=="tutorial" and 1 or 0,old-damage)
+    DSHooks.damageDealt(b,source,target,move,old-target.hp,crit,factor)
     if not slot then source.hp=math.max(0,source.hp-math.max(1,math.floor(source.maxHp/4))) end
     say(b,action,{kind="hit",source=source,target=target,old=old,move=move})
     if crit then say(b,b:msg(15,81),{kind="critical",target=target}) end
-    if effectiveness~=1 then say(b,b:msg(15,effectiveness>1 and 78 or 79)) end
+    if factor~=1 then say(b,b:msg(15,factor>1 and 78 or 79)) end
     Rules.afterHit(b,source,target,move,old-target.hp)
     if source.hp==0 or target.hp==0 then break end
     if old>target.hp and move.flinch>0 and ability~=39 and math.random(100)<=move.flinch then flinch=true end
   end
   if not spread then Rules.finishMove(b,source,move) end
   return flinch and not b.stages[target].subHit,true
+end
+
+local function attack(b,...)
+  local flinch,landed=strike(b,...)
+  Events.faints(b)
+  return flinch,landed
 end
 
 function Battle:canUse(mon,slot)
@@ -306,14 +330,29 @@ local function rivalMove(b)
   return moves[math.random(#moves)]
 end
 
-local function useTrainerItem(b)
-  if Rules.forced(b,b.foe) then return false end
-  local order=TrainerAI.item(b,b.opponent,b.foe)
-  return order and TrainerAI.use(b,order)
+local function trainerItem(b)
+  if Rules.forced(b,b.foe) then return end
+  return TrainerAI.item(b,b.opponent,b.foe)
 end
 
-local function respond(b)
-  if b.hero.hp>0 and not useTrainerItem(b) then attack(b,b.foe,b.hero,rivalMove(b)) end
+local function decide(b)
+  local item,slot
+  local function choose()
+    item=trainerItem(b)
+    slot=not item and rivalMove(b) or nil
+    return Formation.choice(b.foe,item,slot)
+  end
+  if Rules.forced(b,b.foe) then choose() return nil,slot end
+  local action=DSHooks.enemyAction(b,b.foe,Formation.choices(b,b.foe),choose)
+  if action.changed then return nil,b.foe.moves[action.slot] end
+  return item,slot
+end
+
+local function respond(b,mine)
+  if b.hero.hp<=0 then return end
+  local item,slot=decide(b)
+  Events.turnStarted(b,{mine,item or {source=b.foe,slot=slot,target=b.hero}})
+  if not (item and TrainerAI.use(b,item)) then attack(b,b.foe,b.hero,slot) end
 end
 
 local function reserve(team,active,random)
@@ -327,9 +366,11 @@ local function reserve(team,active,random)
   if #choices>0 then return choices[math.random(#choices)] end
 end
 
-local function sendHero(b,mon)
+local function sendHero(b,mon,reason)
+  local previous=Events.leaving(b,b.hero)
   b.hero=mon
   b.stages[mon]={}
+  Events.switched(b,mon,previous,reason)
   if b.foe.hp>0 then b.used[mon]=true end
   say(b,b:msg(15,11,b:label(mon)),{kind="enter",target=mon})
   Rules.enter(b,mon)
@@ -388,6 +429,7 @@ function Battle:throwBall()
   -- The last ball from a stack can change the selection for the next turn.
   local ballId=b.ballId
   local shakes=b.kind=="tutorial" and 3 or Balls.throw(b)
+  DSHooks.ballThrown(b,ballId,foe,shakes==3,shakes)
   local line=b.kind=="tutorial" and b:msg(20,1) or b:msg(15,33,b.p.name,b:msg(54,ballId))
   say(b,line,{kind="throw",shakes=shakes,ballId=ballId})
   local caught=shakes==3
@@ -404,6 +446,7 @@ function Battle:throwBall()
         b.captureBox,b.captureSlot=box,slot
       end
       if b.p.caught then b.p.caught[tostring(foe.id)]=true end
+      DSHooks.caught(b,foe,ballId,newEntry,box>0 and box or nil,slot)
     end
     say(b,b:msg(15,65,b:label(foe)),{kind="caught"})
     -- BTL_CLIENT_StepThrowBall starts WIN1 even for an existing dex entry.
@@ -426,8 +469,11 @@ function Battle:escape()
   end
   self.attempts=self.attempts+1
   local speed,other=stat(self,self.hero,4),stat(self,self.foe,4)
-  if Rules.held(self,self.hero)==63 or Rules.ability(self,self.hero)==50
-    or speed>=other or math.random(256)<=math.floor(128*speed/other)+30*self.attempts then
+  local away=Rules.held(self,self.hero)==63 or Rules.ability(self,self.hero)==50
+    or DSHooks.run(self,speed,other,self.attempts,function()
+      return speed>=other or math.random(256)<=math.floor(128*speed/other)+30*self.attempts
+    end)
+  if away then
     say(self,self:msg(15,72),{kind="run"})
     return true
   end
@@ -435,7 +481,7 @@ function Battle:escape()
   return false
 end
 
-local function sendFoe(b,index)
+local function sendFoe(b,index,previous,reason)
   b.foeIndex,b.foe=index,b.foes[index]
   if b.partner then
     local owner=b.opponent
@@ -445,6 +491,7 @@ local function sendFoe(b,index)
     b.trainer,b.class=b:msg(190,owner.id),b:msg(191,owner.class)
   end
   b.stages[b.foe]={}
+  Events.switched(b,b.foe,previous,reason)
   if b.kind~="tutorial" and not b.facility and b.p.seen then require("src.core.game5.Party").sight(b.p,b.foe) end
   if b.trainer then
     say(b,b:msg(15,14,b.class,b.trainer,b:label(b.foe)),{kind="enter",target=b.foe,replacement=index>1})
@@ -454,13 +501,14 @@ local function sendFoe(b,index)
   Rules.enter(b,b.foe)
 end
 
-local function replaceFoe(b,index)
+local function replaceFoe(b,index,reason)
+  local previous=Events.leaving(b,b.foe)
   -- A previous opponent can return after a pivot. Keep the participants
   -- for each opponent separate until its experience is awarded.
   b.participants[b.foe]=b.used
   b.used=b.participants[b.foes[index]] or {}
   b.used[b.hero]=true
-  sendFoe(b,index)
+  sendFoe(b,index,previous,reason)
 end
 
 local function resolveSwitch(b)
@@ -469,11 +517,11 @@ local function resolveSwitch(b)
   if outgoing==b.hero then
     local index=reserve(b.p.party,b.hero,forced)
     if not index or b.foe.hp==0 and not reserve(b.foes,b.foe) then return end
-    if forced then sendHero(b,b.p.party[index]) else switch(b,true) end
+    if forced then sendHero(b,b.p.party[index],"force") else switch(b,true) end
   elseif outgoing==b.foe then
     local nextIndex=reserve(b.foes,b.foe,forced)
     if nextIndex then
-      replaceFoe(b,nextIndex)
+      replaceFoe(b,nextIndex,forced and "force" or nil)
     elseif forced and not b.trainer then
       say(b,b:msg(15,72),{kind="run"})
       return true
@@ -483,16 +531,20 @@ end
 
 local function fight(b,slot)
   local hero,foe=b.hero,b.foe
-  if useTrainerItem(b) then
+  local item,other=decide(b)
+  Events.turnStarted(b,{{source=hero,slot=slot,target=foe},item or {source=foe,slot=other,target=hero}})
+  if item and TrainerAI.use(b,item) then
     attack(b,hero,foe,slot)
     return
   end
-  local other=rivalMove(b)
-  local p1=Rules.priority(b,hero,b:move(slot and slot.id or 165))
-  local p2=Rules.priority(b,foe,b:move(other and other.id or 165))
-  local speed=stat(b,hero,4)-stat(b,foe,4)
-  if b.trickRoom then speed=-speed end
-  if p2>p1 or p2==p1 and (speed<0 or speed==0 and math.random(2)==1) then
+  local mine,theirs=b:move(slot and slot.id or 165),b:move(other and other.id or 165)
+  local first=DSHooks.first(b,hero,mine,foe,theirs,function()
+    local p1,p2=Rules.priority(b,hero,mine),Rules.priority(b,foe,theirs)
+    local speed=stat(b,hero,4)-stat(b,foe,4)
+    if b.trickRoom then speed=-speed end
+    return not (p2>p1 or p2==p1 and (speed<0 or speed==0 and math.random(2)==1))
+  end)
+  if not first then
     hero,foe,slot,other=foe,hero,other,slot
   end
   local flinch=attack(b,hero,foe,slot)
@@ -556,20 +608,22 @@ local function turn(b)
       local amount=math.min(20,b.hero.maxHp-b.hero.hp)
       b.p.potions,b.hero.hp=b.p.potions-1,b.hero.hp+amount
       say(b,phrase(b,387,b.hero),{kind="heal",target=b.hero,old=b.hero.hp-amount})
+      respond(b,{source=b.hero,potion=true})
     else
+      local ballId=b.ballId
       local caught=b:throwBall()
       if caught==nil then return end
       if caught then return "caught" end
+      respond(b,{source=b.hero,ball=true,ballId=ballId})
     end
-    respond(b)
   elseif command==3 then
     if not switch(b,false) then return end
-    respond(b)
+    respond(b,{source=b.hero,switch=b.hero})
   elseif command==4 then
     local escaped=b:escape()
     if escaped==nil then return end
     if escaped then return "run" end
-    respond(b)
+    respond(b,{source=b.hero,run=true})
   else
     return
   end
@@ -580,6 +634,8 @@ local function turn(b)
   end
   b.stages[b.hero].protect,b.stages[b.foe].protect=nil,nil
   Rules.tick(b)
+  Events.faints(b)
+  Events.turnEnded(b)
   b.turn=b.turn+1
   while b.hero.hp==0 do
     say(b,phrase(b,0,b.hero),{kind="faint",target=b.hero})
@@ -696,6 +752,7 @@ function Battle:begin(p,kind,options)
       assert(kind=="bianca" or kind=="cheren","Unknown encounter kind")
       trainer=select(3,self.data:rival(kind,p.starter))
     end
+    if not self.facility then trainer.party=DSHooks.trainerParty(self.game,trainer.class,trainer.id,trainer.party) end
     self.opponent,self.foes,self.foe=trainer,trainer.party,trainer.party[1]
     self.trainer=self.facility and trainer.name or self:msg(190,trainer.id)
     self.quote=trainer.quotes[17]
@@ -706,6 +763,7 @@ function Battle:begin(p,kind,options)
   self.format=options.format or (self.opponent and self.opponent.format or 0)
   if options.secondTrainerId and self.opponent and not self.facility then
     self.partner=self.data:trainer(options.secondTrainerId)
+    self.partner.party=DSHooks.trainerParty(self.game,self.partner.class,self.partner.id,self.partner.party)
     self.format=1
     self.foes=Formation.combine(self.opponent.party,self.partner.party)
   end

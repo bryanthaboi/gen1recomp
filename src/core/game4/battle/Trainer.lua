@@ -5,6 +5,7 @@ local Animation = require("src.import.gen5.Animation")
 local Rules = require("src.core.game4.battle.Rules")
 local Stats = require("src.core.game4.battle.Stats")
 local BallCapsules = require("src.core.game4.BallCapsules")
+local DSHooks = require("src.mods.DSHooks")
 local Trainer = {}
 
 -- sPrizeMoneyTbl factors (asm/overlay_12_battle_command.s). Class 2
@@ -149,7 +150,8 @@ function Trainer.load(cart,p,id)
     Rules.hold(cart,mon,item)
     trainer.party[i]=mon
   end
-  trainer.prize=trainer.party[count].level*4*(double and 2 or 1)*(prize[class] or 4)
+  trainer.party=DSHooks.trainerParty(DSHooks.owner(p),class,id,trainer.party)
+  trainer.prize=trainer.party[#trainer.party].level*4*(double and 2 or 1)*(prize[class] or 4)
   return trainer
 end
 

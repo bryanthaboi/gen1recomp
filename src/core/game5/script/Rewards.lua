@@ -3,6 +3,7 @@
 local Binary=require("src.import.gen5.Binary")
 local Inventory=require("src.core.game5.Inventory")
 local Scenes=require("src.core.game5.Scenes")
+local Lifecycle=require("src.core.game5.Lifecycle")
 local Rewards={}
 
 local function item(g,id)
@@ -96,7 +97,7 @@ local function gift(s)
   s:common(862,6,283)
   if Inventory.count(p,id)~=before+n then return end
   giftLine(s,0x8004)
-  p.flags[flag]=true
+  Lifecycle.setFlag(g,flag,true)
   if potion then p.potionGift=true end
 end
 
@@ -134,7 +135,7 @@ local function pickup(s,id,n,flag,visible)
   end
   Scenes.waitFanfare(g)
   system(g,11,{[0]=p.name,amount(g,id,n,false),g.text:get(55,info.pocket)})
-  p.flags[flag]=true
+  Lifecycle.setFlag(g,flag,true)
   s:write(0x8010,1)
 end
 

@@ -6,6 +6,7 @@ local SaveData = require("src.core.SaveData")
 local Serializer = require("src.core.SaveSerializer")
 local Persistence = require("src.core.game5.Persistence")
 local copy = require("src.mods.Merge").deepCopy
+local Events = require("src.core.game5.BattleEvents")
 local Lifecycle = {}
 
 function Lifecycle.adventure(game)
@@ -34,6 +35,31 @@ local function migrate(p,loader,mods)
   return draft.modData
 end
 
+local function identity(p) return p end
+
+local function edit(game,loader,fresh)
+  local p=game.player
+  local draft=copy(p)
+  local meta=Serializer.encode(p.meta)
+  if fresh then draft=Runtime.call("save.new_game",identity,draft)
+  else Runtime.emit("save.loading",{raw=draft}) end
+  if game.player~=p or loader~=DSHost.active(game) then return end
+  local ok,why=pcall(function()
+    assert(type(draft)=="table" and type(draft.modData)=="table","missing mod data")
+    assert(Serializer.encode(draft.meta)==meta,"changed metadata")
+    local valid,reason=require("src.core.game5.Profile").valid(draft,game.field,game.battle)
+    assert(valid,reason or "invalid adventure")
+    Serializer.encode(draft)
+  end)
+  if not ok then
+    require("src.core.Logger").warn("Ignored Black save edit: %s",why)
+    return
+  end
+  if draft==p then return end
+  for key in pairs(p) do p[key]=nil end
+  for key,value in pairs(draft) do p[key]=value end
+end
+
 function Lifecycle.close(game)
   local loader=game.mods
   if loader and loader.game==game then loader.modSave={} end
@@ -51,6 +77,8 @@ local function adopt(game,loader,fresh)
   end
   local token={player=p,loader=loader}
   if type(p.modData)~="table" then p.modData={} end
+  if not fresh and Runtime.wants("save.loading") then edit(game,loader,false) end
+  if loader~=DSHost.active(game) or p~=game.player then return end
   if not fresh and next(loader.migrations) and next(p.modData) then
     local ok,buckets=pcall(migrate,p,loader,mods)
     if ok then p.modData=buckets
@@ -63,6 +91,10 @@ local function adopt(game,loader,fresh)
   for key,bucket in pairs(game.modDefaults) do
     if type(p.modData[key])~="table" then p.modData[key]=copy(bucket) end
   end
+  if fresh and Runtime.wantsHook("save.new_game") then
+    edit(game,loader,true)
+    if loader~=DSHost.active(game) or p~=game.player then return end
+  end
   game.adopted,loader.modSave=token,p.modData
   if fresh then
     Runtime.emit("save.created",{save=view(p)})
@@ -72,6 +104,8 @@ local function adopt(game,loader,fresh)
   end
 end
 
+local function allow() return true end
+
 function Lifecycle.write(game)
   if not game.mods then return Persistence.write(game) end
   local p=Lifecycle.adventure(game)
@@ -79,6 +113,11 @@ function Lifecycle.write(game)
   if not p or token.writing or token.loader.modSave~=p.modData then return false,"invalid" end
   local previous=p.meta
   token.writing=true
+  if Runtime.wantsHook("save.write") and Runtime.call("save.write",allow,game)==false
+      or Lifecycle.adventure(game)~=p or game.adopted~=token then
+    token.writing=nil
+    return false,"cancelled"
+  end
   p.meta=SaveData.buildMeta(not token.keepVersions and game.modStatus.loaded or nil,previous)
   if Runtime.wants("save.writing") then
     local save=view(p)
@@ -154,6 +193,43 @@ function Lifecycle.enter(game,fresh)
   end
 end
 
+function Lifecycle.warped(game,from)
+  local p=Lifecycle.adventure(game)
+  local token=game.adopted
+  if not from or not p or not token.zone then return end
+  local old,new=game.field:zone(from.map),game.field:zone(p.map)
+  if not old or not new then return end
+  local to=mapId(new.id)
+  if Runtime.wants("player.warped") then
+    Runtime.emit("player.warped",{fromMap=mapId(old.id),toMap=to,x=p.x,y=p.y,
+      warp={x=from.x,y=from.y,destMap=to}})
+  end
+  if old.id~=new.id or not Runtime.wants("map.reloaded") then return end
+  return function()
+    if token==game.adopted and Lifecycle.adventure(game)==p and token.zone==new.id then
+      Runtime.emit("map.reloaded",{mapId=to,reason="warp"})
+    end
+  end
+end
+
+local ground={floor=true,grass=true,wall=true}
+function Lifecycle.interacted(game,kind,x,y)
+  local p=Lifecycle.adventure(game)
+  if not p or not Runtime.wants("world.interacted") then return end
+  local object=game.field.objectAt and game.field:objectAt(p,x,y)
+  if not object and (type(kind)~="string" or ground[kind]) then return end
+  local target=object and {id=object.id,script=object.script,sprite=object.sprite,x=x,y=y,dir=object.dir}
+  Runtime.emit("world.interacted",{mapId=mapId(game.adopted.zone),x=x,y=y,
+    kind=kind=="sign" and "sign" or "npc",target=target})
+end
+
+function Lifecycle.setFlag(game,id,on)
+  local flags=game.player.flags
+  local before=flags[id]==true
+  flags[id]=on and true or nil
+  require("src.mods.DSHooks").flagChanged(game.player,id,before,on)
+end
+
 function Lifecycle.stepped(game)
   local p=Lifecycle.adventure(game)
   if p and Runtime.wants("world.stepped") then
@@ -165,10 +241,12 @@ local formats={[0]="single","double","triple","rotation","multi"}
 function Lifecycle.battleStarted(game)
   if not Lifecycle.adventure(game) then return end
   local token,b=game.adopted,game.battle
-  token.battle,token.turn=b,nil
+  token.battle=b
+  Events.begin(b,token)
   if Runtime.wants("battle.started") then
     local format=formats[b.format or 0]
-    Runtime.emit("battle.started",{kind=b.trainer and "trainer" or "wild",format=format,
+    Runtime.emit("battle.started",{battle=b,species=b.foe and b.foe.id,speciesId=b.foe and b.foe.id,
+      level=b.foe and b.foe.level,trainerClass=b.opponent and b.opponent.class,kind=b.trainer and "trainer" or "wild",format=format,
       double=format=="double",trainerId=b.opponent and b.opponent.id})
   end
 end
@@ -178,14 +256,11 @@ function Lifecycle.battleChanged(game)
   local token,b=game.adopted,game.battle
   if token.battle~=b then return end
   if b.result then
+    Events.turnEnded(b)
     token.battle=nil
+    Events.close(b)
     if Runtime.wants("battle.ended") then
-      Runtime.emit("battle.ended",{result=b.result=="caught" and "catch" or b.result,turn=b.turn})
-    end
-  elseif b.mode=="commands" and b.turn~=token.turn then
-    token.turn=b.turn
-    if Runtime.wants("battle.turn_started") then
-      Runtime.emit("battle.turn_started",{turn=b.turn,weather=type(b.weather)=="number" and b.weather or 0})
+      Runtime.emit("battle.ended",{battle=b,result=b.result=="caught" and "catch" or b.result,turn=b.turn})
     end
   end
 end

@@ -2,6 +2,7 @@
 -- held items update party records. Turn counters live on battle stages.
 local Types=require("src.core.game4.battle.Types")
 local Gear=require("src.core.game5.battle.Gear")
+local DSHooks=require("src.mods.DSHooks")
 local Rules={}
 local Moves
 local floor,max,min=math.floor,math.max,math.min
@@ -146,7 +147,7 @@ end
 
 local prevent={[1]=7,[2]=15,[3]=40,[4]=41,[5]=17}
 local onset={273,306,288,255,234,237}
-local function afflict(b,mon,kind,move)
+local function afflict(b,mon,kind,move,source)
   local stages=b.stages[mon]
   local ability=Rules.ability(b,mon)
   if kind==6 then
@@ -161,6 +162,7 @@ local function afflict(b,mon,kind,move)
     if kind==2 then mon.sleepTurns=math.random(1,3) end
     if mon.status==6 then stages.toxic=0 end
     b:notify(mon,onset[mon.status])
+    DSHooks.statusInflicted(b,mon,mon.status,source)
   else return false end
   Rules.berry(b,mon)
   return true
@@ -216,7 +218,7 @@ function Rules.effects(b,source,target,move)
   if handled~=nil then return handled end
   if (move.heal or 0)>0 then changed=Rules.heal(b,source,source.maxHp*move.heal/100) end
   if (move.ailment or 0)>0 and target.hp>0 and not Moves.side(b,target).safeguard and chance(move.chance or 0) then
-    if afflict(b,target,move.ailment,move) then changed=true end
+    if afflict(b,target,move.ailment,move,source) then changed=true end
   end
   local mon=(move.target==7 or move.class==7) and source or target
   if mon.hp==0 then return changed end

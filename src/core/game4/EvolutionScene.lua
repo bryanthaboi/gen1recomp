@@ -15,6 +15,7 @@ local Rules = require("src.core.game4.battle.Rules")
 local Spl = require("src.core.game4.battle.anim.Spl")
 local Widgets = require("src.core.game4.battle.Widgets")
 local Sound = require("src.core.game4.field.Sound")
+local DSHooks = require("src.mods.DSHooks")
 local Scene = {}
 Scene.__index = Scene
 
@@ -153,6 +154,7 @@ local function learn(self,id)
   local values={name(self),move}
   if #record.moves<4 then
     Rules.learn(record.moves,id)
+    DSHooks.learned(self.game,record,id)
     Roster.store(record,Roster.mon(cart,record))
     say(self,4,values,{after=levelUp})
     return wait(30)
@@ -249,10 +251,12 @@ local function run(self)
   yield()
   while #self.lights.emitters>0 or not select(2,shade(self,"white")) do yield() end
   greeted(self,greet(self,"new"))
+  local from=record.species
   Evolution.change(cart,p,record,self.target)
   say(self,918,{name(self),game.dialogue:message(237,self.target)},{before=congratulations})
   wait(40)
   Evolution.register(p,self.target,record)
+  DSHooks.evolved(game,record,from,Evolution.trigger(self.method))
   self.named=self.target
   for _,id in ipairs(Roster.newMoves(cart,record)) do learn(self,id) end
   fade(self,"black",0,16,2)
