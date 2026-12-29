@@ -464,6 +464,27 @@ function World:exitDirection(mapId,x,z)
   return tile and mats[tile%256]
 end
 
+-- Exits facing the empty space outside a room. North gates use a doorway
+-- (110) instead of an arrow mat. Stairs and interior warp panels stay separate.
+function World:roomExits(mapId)
+  if not maps[mapId].indoors then return end
+  local room=zone(self,mapId)
+  if room.exits then return room.exits end
+  room.exits={}
+  for _,w in ipairs(room.warps) do
+    local kind=(self:tile(mapId,w.x,w.z) or 0)%256
+    local dir=mats[kind] or kind==110 and entrance[kind]
+    if dir then
+      local d=delta[dir]
+      local beyond=self:tile(mapId,w.x+d[1],w.z+d[2])
+      if not beyond or beyond>=0x8000 then
+        room.exits[#room.exits+1]={x=w.x,z=w.z,dir=dir}
+      end
+    end
+  end
+  return room.exits
+end
+
 -- A door, cave mouth or stairs, or a mat that leads out in one direction,
 -- which is the second result.
 function World:leadsOut(mapId, x, z)

@@ -88,11 +88,27 @@ return function(game)
   print(("tiles found from their pixels: %d of %d"):format(seen-wrong,seen))
   for _,dual in ipairs({false,true}) do
     if game.dualScreen~=dual then game:keypressed("f6"); U.wait(3) end
+    if dual then
+      -- Open Options on the lower screen, then return to the field menu.
+      p.optionsButton=true
+      local left,top,scale=Prefs.viewport(true)
+      local function lower(x,y)
+        game:touchpressed(3,left+2*x*scale,top+(384+2*y)*scale)
+        game:touchreleased(3,0,0)
+      end
+      lower(124,118)
+      U.wait(2)
+      assert(game.menu and game.menu.options,"Options did not open")
+      lower(212,180) -- Quit
+      U.wait(24)
+      assert(game.menu and not game.menu.options,"did not return to the field menu")
+    end
     local tx,tz
     for r=6,2,-1 do for _,c in ipairs({{r,0},{-r,0},{r,-1},{-r,-1},{2,-r},{-2,-r}}) do
       if not tx and game.world:canStand(p.map,p.x+c[1],p.z+c[2],nil,{y=p.y}) and c[2]>=-4 then tx,tz=p.x+c[1],p.z+c[2] end
     end end
     local ms=tapTile(tx,tz)
+    assert(not game.menu,"the field tap did not close the menu")
     assert(game.route,"the tap planned nothing")
     U.wait(12)
     shot("tap-walk"..(dual and "-dual" or ""))

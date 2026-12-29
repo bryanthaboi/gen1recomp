@@ -120,6 +120,10 @@ function Menu:move(game,key)
   end
 end
 
+function Menu.isRoot(menu)
+  return getmetatable(menu)==Menu and not (menu.recomp or menu.panel or menu.options or menu.saving)
+end
+
 function Menu:action(game,key)
   if self.recomp then return self.recomp:action(key) end
   if self.panel then return self.panel:keypressed(key) end
