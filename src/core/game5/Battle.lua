@@ -651,6 +651,20 @@ local function fight(b,slot)
   else attack(b,foe,foe==b.hero and b.foe or b.hero,other) end
 end
 
+-- {be00} and {be01} wait for a button between two parts of a line.
+local function remark(b,text)
+  for page in (text:gsub("{be0[01]:0}\n?","\f").."\f"):gmatch("([^\f]*)\f") do
+    if page~="" then say(b,page,{kind="victory"}) end
+  end
+end
+
+local function remarks(b,key)
+  for _,trainer in ipairs({b.opponent,b.partner}) do
+    b.trainer,b.class=b:owner(trainer)
+    if trainer[key] then remark(b,trainer[key]) end
+  end
+end
+
 local function victory(b)
   if b.trainer then
     if b.partner then b.trainer,b.class=b:owner(b.opponent) end
@@ -660,7 +674,7 @@ local function victory(b)
     else say(b,b:msg(15,44,b.class,b.trainer),{kind="victory"}) end
     local defeat=b.opponent.quotes[1]
     if defeat then say(b,b:msg(189,defeat),{kind="victory"}) end
-    if b.facility then return end
+    if b.facility then return remarks(b,"lost") end
     local prize=b.prize*4*b.opponent.party[#b.opponent.party].level
     if b.partner then
       say(b,b:msg(15,44,b:msg(191,b.partner.class),b:msg(190,b.partner.id)),{kind="victory"})
@@ -804,6 +818,7 @@ local function script(b)
   local result
   if b.format~=0 then result=Formation.play(b)
   else repeat result=turn(b) until result end
+  if result=="lose" and b.facility then remarks(b,"won") end
   if result~="lose" and next(b.leveled) then
     local Progression=require("src.core.game5.Progression")
     for _,mon in ipairs(b.p.party) do

@@ -292,6 +292,7 @@ local function people(self,p)
   end
   if z.id>=195 and z.id<=197 then
     require("src.core.game5.field.Stones").append(p,list)
+  elseif z.id==76 then require("src.core.game5.script.SubwayStop").append(self,p,list)
   else BlackCity.append(self,p,z.id,list) end
   return list
 end

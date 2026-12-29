@@ -26,7 +26,7 @@ end
 function Stage.update(g,t,elapsed)
   local tick=math.floor(elapsed*rate+1e-6)
   local pose=t.pose
-  if tick>pose.time then pose:update(g.player,(tick-pose.time)/60) end
+  if tick>pose.time then pose:update(g.player,(tick-pose.time)/rate) end
   local rise,circle=t.rise,t.circle
   if rise then
     local n=math.min(rise.frames,tick-rise.start)
@@ -52,7 +52,7 @@ function Stage.install(C)
     local base=C[op]
     C[op]=function(s) if on(s) then return run(s) end return base(s) end
   end
-  wrap(0x03,function(s) wait(s,s:word()) end)
+  wrap(0x03,function(s) wait(s,s:word()+1) end)
   wrap(0x64,function(s)
     local id,target=s:value(),s:relative()
     assert(target>=s.base and target<=s.r.size-4,"invalid movement destination")

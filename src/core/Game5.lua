@@ -577,7 +577,7 @@ function Game5:walk(dir)
     end
     -- One input and one landing. Interpolate over both tiles at walking speed.
     local distance = ledge and 2 or 1
-    local duration=DSWorld.speed(self,distance*(p.cycling and 2/30 or running and 0.095 or 0.16),{onBike=p.cycling==true,
+    local duration=DSWorld.speed(self,distance*(p.cycling and 2/30 or running and 8/60 or 16/60),{onBike=p.cycling==true,
       surfing=p.services~=nil and p.services.surf==p.map,running=running,dir=dir})
     self.motion = {x=-d[1]*distance,y=-d[2]*distance,from=from,elapsed=0,
       duration=duration,kind=kind,ledge=ledge}
@@ -796,12 +796,10 @@ function Game5:press(key)
       self.audio:fadeMusic(0,4)
     end
   elseif m=="title" then
-    if self.time-self.since<Opening.titleReady then return end
+    if self.titleStart or self.time-self.since<Opening.titleReady then return end
     if self.opening:resumeTitle(self.time-self.since,key) then return end
     if key=="a" or key=="start" then
-      self.audio:fadeMusic(0,4)
-      self.audio:cry(643)
-      self:scene("cry")
+      self.titleStart=self.time+Opening.titleStart
     elseif key=="b" then self:leave() end
   elseif m=="titlesave" then
     if key=="b" then self:scene("title")
@@ -936,7 +934,14 @@ function Game5:step(dt)
     elseif not self.opening.skipping then self:music(Opening.music(self.time)) end
   elseif self.background=="title" then
     local elapsed=self.time-self.since
-    if elapsed>=Opening.titleDuration then
+    if self.titleStart then
+      if self.time+1e-6>=self.titleStart then
+        self.titleStart=nil
+        self.audio:fadeMusic(0,4)
+        self.audio:cry(643)
+        self:scene("cry")
+      end
+    elseif elapsed>=Opening.titleDuration then
       self:music(nil)
       self:scene("opening")
       self.time,self.since=Opening.again,0

@@ -39,7 +39,7 @@ for _,run in ipairs({true,false}) do
     local m=assert(g.motion)
     T.check(m.from.x==16 and m.from.y==12 and m.from.dir=="down","step origin and heading")
     T.eq(m.from.running,run,"run state survives input release")
-    T.eq(m.duration,run and 0.095 or 0.16,"consistent step duration")
+    T.eq(m.duration,run and 8/60 or 16/60,"consistent step duration")
     T.check(not g:quickSaveAllowed(),"in-flight save lock")
     g:reset()
   end

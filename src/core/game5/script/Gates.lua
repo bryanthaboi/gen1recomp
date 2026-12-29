@@ -43,8 +43,8 @@ function Gates.camera(s)
   local preset,ticks=s:word(),s:word()
   assert(s.cameraSaved and preset==6 and ticks==30,"unsupported gate camera")
   local g=s.g
-  g.field.gateCamera=setmetatable({map=g.player.map,g=g,start=g.time,duration=ticks/60},Camera)
-  Scenes.timed(g,"gate",ticks/60)
+  g.field.gateCamera=setmetatable({map=g.player.map,g=g,start=g.time,duration=ticks/30},Camera)
+  Scenes.timed(g,"gate",ticks/30)
 end
 
 function Gates.transfer(s,id,x,height,y,dir)

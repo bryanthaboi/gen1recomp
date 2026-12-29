@@ -52,7 +52,7 @@ local function step(dir)
   g:keyreleased(dir)
   g:step(1/60)
   assert(g.motion and g.motion.kind=="floor")
-  for _=1,12 do
+  for _=1,18 do
     g:step(1/60)
     if not g.motion then return end
   end

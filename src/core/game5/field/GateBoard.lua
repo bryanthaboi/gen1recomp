@@ -272,14 +272,14 @@ function GateBoard.install(C)
     GateBoard.enter(g)
     assert(field.board,field.boardError or "missing bulletin board")
     g.audio:effect(0x547)
-    local camera=setmetatable({map=g.player.map,g=g,start=g.time,duration=ticks/60,
+    local camera=setmetatable({map=g.player.map,g=g,start=g.time,duration=ticks/30,
       side=field.board.record[5]==3},Camera)
     field.gateCamera=camera
-    Scenes.timed(g,"gate",ticks/60)
+    Scenes.timed(g,"gate",ticks/30)
     g.mode="board"
     coroutine.yield()
     camera.start,camera.back=g.time,true
-    Scenes.timed(g,"gate",ticks/60)
+    Scenes.timed(g,"gate",ticks/30)
     field.gateCamera=nil
   end
 end

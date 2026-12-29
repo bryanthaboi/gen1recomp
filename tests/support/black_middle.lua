@@ -724,6 +724,7 @@ local function throughSixth(g,input)
   end
 
   -- Heal after the first circuit and use the cleared route for the leader.
+  math.randomseed(624)
   climb()
   leave()
   climb()

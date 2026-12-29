@@ -55,6 +55,7 @@ local function ride(platform,results,answers,gender,wins)
   end
   Scenes.timed=function(self,_,seconds) self.time=self.time+seconds end
   Services.choose=function(self,_,rows)
+    if rows[1]==self.text:get(9,47,true) then return 1 end
     if p.map~="zone:75" then return #log.menus==0 and self.pick() or 1 end
     log.menus[#log.menus+1]=p.map
     log.rows[#log.rows+1]=table.concat(rows,",")
@@ -104,7 +105,9 @@ end
 T.eq(state.run.wins,2,"Rest keeps the streak")
 T.check(table.concat(log.lines,"|"):find("zone:75 Current winning streak: 1!",1,true),"the streak is announced in the car")
 local greeting=text:get(184,3*(log.fights[1].id-1)):match("^[^{]+")
-T.eq(log.lines[1]:sub(1,8+#greeting),"zone:75 "..greeting,"the opponent speaks first")
+local first=1
+while log.lines[first]:sub(1,7)~="zone:75" do first=first+1 end
+T.eq(log.lines[first]:sub(1,8+#greeting),"zone:75 "..greeting,"the opponent speaks first")
 
 log,state=ride(67,{"lose"},{},"girl",20)
 T.eq(log.fights[1].id,307,"Ingo waits in the last car")
