@@ -15,10 +15,10 @@ end
 function Extractor:run()
   for i, path in ipairs(Cart.paths) do
     local bytes = self.cart.read(path)
-    if path == Cart.sound then
-      assert(bytes:sub(1,4) == "SDAT", "Missing Black sound archive")
-    else
+    assert(Cart.validHeader(path, bytes, #bytes), "Invalid Black archive: " .. path)
+    if path ~= Cart.sound then
       local archive = Narc.open(bytes)
+      archive.member(0)
       archive.member(archive.count - 1)
     end
     assert(CacheFs.write(Cart.files[i], bytes))

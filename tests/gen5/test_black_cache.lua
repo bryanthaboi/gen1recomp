@@ -1,0 +1,149 @@
+-- Run with BLACK_ROM pointing to a verified English cartridge to include the
+-- extraction worker. All writes (including completion markers) stay in memory.
+love = require("tests.love_stub")
+local T = require("tests.harness").suite("Black cartridge cache")
+local client = "src.core.game5.native.Client"
+package.preload[client] = function() error("cache must not load a separate game client") end
+local Version = require("src.core.GameVersion")
+local Cart = require("src.import.gen5.Cart")
+local Contract = require("src.import.CacheContract")
+local CacheFs = require("src.import.CacheFs")
+local Extractor = require("src.import.RomExtractorGen5")
+local Fixture = require("tests.gen5._black_cache_fixture")
+local fs = love.filesystem
+local info, prefix = Version.info("black"), Version.cachePrefix("black")
+local marker = prefix .. Contract.MARKER_PATH
+local function read(path)
+  local f = assert(io.open(path, "rb"))
+  local bytes = f:read("*a")
+  f:close()
+  return bytes
+end
+fs.write(info.manifest, read(info.manifest))
+local manifest = require("src.import.RomManifest").decode("black")
+local protected = {"save_black.lua", "saves/black/slot1.lua", "saves/black/full/saves/slots/save1.sav",
+  "saves/black/partner/saves/slots/save1.sav", "saves/heartgold/slot1.lua", "options.lua",
+  Version.cachePrefix("heartgold") .. Contract.MARKER_PATH}
+for _, key in ipairs(protected) do fs.write(key, key) end
+Version.set("black")
+CacheFs.prefix = "unrelated/"
+
+T.same(Contract.requiredFiles("black"), Cart.files, "required files match cartridge output order")
+T.eq(#Cart.files, #Cart.paths, "one output per archive")
+local seen = {}
+for i, path in ipairs(Cart.paths) do
+  local file = Cart.fileFor(path)
+  T.check(file == Cart.files[i] and not seen[file], path .. " has a unique cache key")
+  seen[file] = true
+end
+local extra = {"a/0/0/9","a/0/1/2","a/0/4/8","a/0/9/0","a/0/9/1","a/0/1/9","a/0/2/4",Cart.menuTables}
+for _, path in ipairs({"a/0/0/4","a/0/5/7","a/1/2/5","a/1/2/6","a/2/0/5","a/2/3/0",Cart.sound}) do
+  T.check(seen[Cart.fileFor(path)], "includes " .. path)
+end
+
+-- Both the reduced host-only cache and the full Lua cache used v4.
+local v4 = "rom-cache-v4-black:" .. info.sha1
+fs.write(marker, v4)
+for _, path in ipairs({"a/0/0/2","a/0/0/3","a/0/2/3","a/0/3/5","a/0/2/7","a/0/8/3",
+    "a/0/0/7","a/0/2/5","a/0/1/6","a/0/1/7",Cart.sound}) do
+  fs.write(prefix .. Cart.fileFor(path), Fixture.bytes(path))
+end
+T.check(not Contract.isReady("black"), "reduced v4 requires re-import")
+T.eq(fs.read(marker), v4, "readiness probe leaves the old marker alone")
+for _, file in ipairs(Cart.files) do fs.write(prefix .. file, Fixture.bytes(file)) end
+for _, path in ipairs(extra) do
+  local key = prefix .. Cart.fileFor(path)
+  fs.remove(key)
+  T.check(not Contract.isReady("black"), "older Lua cache lacks " .. path)
+  fs.write(key, Fixture.bytes(path))
+end
+T.check(Contract.isReady("black"), "complete v4 remains usable")
+fs.write(marker, "rom-cache-v3-black:" .. info.sha1)
+T.check(not Contract.isReady("black"), "stale format")
+fs.write(marker, Contract.markerFor("black", ("0"):rep(40)))
+T.check(not Contract.isReady("black"), "wrong digest")
+fs.remove(marker)
+T.check(not Contract.isReady("black"), "interrupted before publication")
+T.check(Contract.publish("black"), "publish only complete data")
+T.check(Contract.inspect("black", CacheFs), "read-only inspector accepts full cache")
+T.eq(Cart.cached():member("a/0/5/7", 0), "test", "cached NARC member")
+T.eq(Cart.cached():readSound(), Fixture.bytes(Cart.sound), "cached SDAT")
+
+for _, path in ipairs({"a/0/5/7", "a/2/3/0", Cart.sound}) do
+  local file = prefix .. Cart.fileFor(path)
+  local bytes = fs.read(file)
+  fs.remove(file)
+  T.check(not Contract.isReady("black"), "missing " .. path)
+  for _, bad in ipairs({bytes:sub(1, 4), bytes:sub(1, -2), "bad!" .. bytes:sub(5)}) do
+    fs.write(file, bad)
+    T.check(not Contract.isReady("black"), "damaged " .. path)
+    T.check(not Contract.inspect("black", CacheFs), "inspection rejects damage")
+    T.raises(function() Cart.cached().read(path) end, "re-import", "late damage on first read")
+    fs.getSource = function() return "source" end
+    fs.getRealDirectory = fs.getSource
+    T.check(not Contract.sourceTreeHasData("black"), "source data also checked")
+    T.check(not Contract.inspect("black", fs, {allowSource=true}), "source inspection rejects damage")
+    fs.getSource, fs.getRealDirectory = nil, nil
+  end
+  T.check(not Contract.publish("black") and not fs.read(marker), "failed publication withdraws marker")
+  fs.write(file, bytes)
+  T.check(Contract.publish("black") and Contract.isReady("black"), "repair " .. path)
+end
+T.eq(CacheFs.prefix, "unrelated/", "all probes restore the caller prefix")
+
+T.raises(function() Cart.open(("x"):rep(12) .. "IRAO" .. ("x"):rep(496)) end,
+  "unexpected NDS game code", "reject a different game")
+T.raises(function() Extractor.new("short", manifest, nil, info.sha1) end,
+  "verified English Black", "reject truncated ROM")
+local rom = os.getenv("BLACK_ROM")
+if rom then
+  local data = read(rom)
+  T.raises(function() Extractor.new(data, manifest, nil, ("0"):rep(40)) end,
+    "verified English Black", "reject wrong launcher hash")
+  T.raises(function() Extractor.new(data, {gameCode="IRAO",romSha1=info.sha1}, nil, info.sha1) end,
+    "verified English Black", "reject wrong manifest code")
+  T.raises(function() Extractor.new(data, {gameCode="IRBO",romSha1=""}, nil, info.sha1) end,
+    "verified English Black", "reject wrong manifest hash")
+
+  -- Exercise the real thread entry point, with in-process channels and stub FS.
+  fs.remove(marker)
+  for _, file in ipairs(Cart.files) do fs.remove(prefix .. file) end
+  local result, progress, clock = nil, 0, 0
+  local channels = {
+    progress={push=function(_, msg)
+      progress = progress + 1
+      assert(msg.progress == progress and msg.total == #Cart.paths)
+    end},
+    result={push=function(_, msg) result = msg end},
+  }
+  love.thread = {getChannel=function(name) return channels[name] end}
+  love.timer.getTime = function() clock = clock+1; return clock end
+  assert(loadfile("src/import/ExtractThread.lua"))("black", prefix, data, "progress", "result", info.sha1)
+  assert(result.ok, result.error)
+  CacheFs.prefix = ""
+  T.eq(progress, #Cart.files, "one extraction step per archive")
+  T.check(not fs.read(marker), "worker leaves publication to launcher")
+  T.check(Contract.publish("black", CacheFs, info.sha1) and Contract.isReady("black"), "real import")
+  local raw, cached = Cart.open(data), Cart.cached()
+  T.eq(cached:archive("a/0/1/9").count, 668, "evolution records")
+  T.eq(#cached:member("a/0/1/9", 1), 42, "evolution record size")
+  T.eq(cached:archive("a/0/2/4").count, 627, "item records")
+  T.eq(#cached:member("a/0/2/4", 1), 36, "item record size")
+  T.eq(cached:archive(Cart.menuTables).count, 3, "derived menu tables")
+  for i, size in ipairs({650,202,2508}) do
+    T.eq(#cached:member(Cart.menuTables, i-1), size, "menu table size " .. i)
+  end
+  for _, path in ipairs(Cart.paths) do
+    T.check(raw.read(path) == cached.read(path), "exact raw bytes " .. path)
+    if path ~= Cart.sound then
+      local archive = cached:archive(path)
+      for i = 0, archive.count-1 do archive.member(i) end
+    end
+  end
+  print("Black worker import and every cached member checked")
+else
+  print("Set BLACK_ROM to include worker extraction and cartridge checks")
+end
+for _, key in ipairs(protected) do T.eq(fs.read(key), key, "preserved " .. key) end
+T.check(not package.loaded[client], "no separate game client")
+T.finish()

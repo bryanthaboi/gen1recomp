@@ -24,6 +24,7 @@ local View = require("src.import.LauncherView")
 local Kit = require("src.ui.kit.Kit")
 local CacheFs = require("src.import.CacheFs")
 local Cart = require("src.import.gen5.Cart")
+local Fixture = require("tests.gen5._black_cache_fixture")
 local Client = require("src.core.game5.native.Client")
 local runtime
 local reason = "Black needs a matching runtime. Run python3 scripts/build_black.py and restart the launcher."
@@ -69,7 +70,7 @@ package.loaded["src.import.RomExtractorGen5"]={
     T.eq(hash,info.sha1,"verified digest")
     return {run=function()
       for i,path in ipairs(Cart.files) do
-        assert(CacheFs.write(path,"fixture"))
+        assert(CacheFs.write(path,Fixture.bytes(path)))
         progress(i,#Cart.files,"test",i,#Cart.files)
       end
     end}
@@ -124,7 +125,7 @@ for _,path in ipairs({"a/0/0/2","a/0/2/3","a/0/2/7","a/0/3/5"}) do
   local cached=Version.cachePrefix("black")..Cart.fileFor(path)
   love.filesystem.remove(cached)
   T.check(not Importer.isReady("black"),"re-import a cache missing interface data "..path)
-  love.filesystem.write(cached,"fixture")
+  love.filesystem.write(cached,Fixture.bytes(cached))
 end
 love.filesystem.remove(Version.cachePrefix("black")..Cart.fileFor(Cart.sound))
 T.check(not Importer.isReady("black"),"missing audio invalidates an otherwise ready cache")

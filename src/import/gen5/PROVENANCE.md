@@ -9,3 +9,31 @@ The Lua port adds strict resource bounds, sparse indexed buffers, loop-prefix
 timing and explicit capped cycles. Coordinates use symmetric nearest-neighbor
 rounding. Source indices remain zero-based; Lua arrays are one-based. No ROM
 data, extracted assets or native decoder binaries are included.
+
+## Extending the Black cartridge cache
+
+The Lua inventory starts with the paths from revision `27352331`. It also
+includes the map matrices, zone headers and actor model table read by
+`game5/field/Maps.lua` and the trainer quote tables read by
+`game5/battle/Data.lua`, plus the evolution and item records for the party
+and inventory screens. `Cart.menuTables` is the derived NARC built by
+`MenuTables.extract` with icon palettes, machine moves and item art indices.
+All files come from the player's verified IRBO dump.
+
+For a new NARC, confirm its path and member indices against that dump. Add
+the path once to `Cart.paths` beside its consumers' other archives and give
+it a descriptive comment. Use `cart:member(path, index)` with a zero-based
+index in the consumer. Add a check of the actual member layout to the
+consumer's tests. The extractor and cache contract both use the same list.
+An additional file type needs its own naming and validation rules before
+it can join this list.
+
+The v4 marker identifies the archive cache. Missing files, including those
+absent from an older v4 import, require re-import. If a file's encoding or
+meaning changes in place, bump only the Black format in `CacheContract.lua`.
+Keep generated data under `black/data/generated/nds/` and leave saves alone.
+
+Run `luajit tests/gen5/test_black_cache.lua` for the synthetic cache checks.
+Set `BLACK_ROM` to a verified player dump to also run the extraction worker
+entry point with in-memory channels and compare every output to its source.
+Both modes write only to an in-memory filesystem.

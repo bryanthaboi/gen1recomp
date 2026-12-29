@@ -16,7 +16,7 @@ CacheContract.VERSION_FORMAT = {
   -- that stand beside the program's code (src/import/gen4/Tables.lua), so that
   -- later features need no further import.
   heartgold = "rom-cache-v5-heartgold:",
-  -- The native host uses a subset of v4. Existing imports remain valid.
+  -- Keep full v4 imports. A smaller host-only v4 is missing required files.
   black = "rom-cache-v4-black:",
   -- v11: Gen 2 maps carry their object list's ROM address, which a .sav
   -- export re-anchoring a save onto another map writes back into
@@ -1026,7 +1026,39 @@ local function heartgoldTablesReady(fs)
   return true
 end
 
+-- Give the source and inspection adapters the same bounded reads as CacheFs.
+-- A plain in-memory adapter may only provide read(), in which case the
+-- validator below can use the bytes directly.
+local function headerReader(fs, prefix)
+  if fs.readHeaderAt then
+    return function(path, count) return fs.readHeaderAt(prefix .. path, count) end
+  end
+  if fs.getInfo and fs.read and not fs.readAt then
+    return function(path, count)
+      local full = prefix .. path
+      local info = fs.getInfo(full, "file")
+      if info and info.size then return fs.read(full, count), info.size end
+      local bytes = fs.read(full)
+      return bytes, bytes and #bytes
+    end
+  end
+end
+
+local function blackArchivesReady(fs)
+  local Cart = require("src.import.gen5.Cart")
+  local function header(path)
+    if fs.readHeader then return fs.readHeader(path, Cart.headerBytes) end
+    local bytes = fs.read(path)
+    return bytes, bytes and #bytes
+  end
+  for i, file in ipairs(Cart.files) do
+    if not Cart.validHeader(Cart.paths[i], header(file)) then return false, file end
+  end
+  return true
+end
+
 local function generatedDataReady(version, fs, sha1)
+  if version == "black" then return blackArchivesReady(fs) end
   if version == "heartgold" then return heartgoldTablesReady(fs) end
   if GameVersion.generation(version) == 2 then return gen2RomTextReady(fs) end
   if version == "firered" or version == "leafgreen" then return frlgAnimReady(fs) end
@@ -1174,8 +1206,9 @@ function CacheContract.sourceTreeHasData(version)
       end
     end
   end
-  if nativeRs(version) or GameVersion.generation(version) == 2 then
+  if nativeRs(version) or GameVersion.generation(version) == 2 or version == "black" then
     local exact = {
+      readHeader = headerReader(love.filesystem, prefix),
       read = function(path)
         local full = prefix .. path
         if love.filesystem.getRealDirectory(full) == source then return require("src.import.CacheBlob").readFs(full) end
@@ -1223,12 +1256,13 @@ local function sourceReady(version, fs, semantic)
   if not complete then return nil end
   local first = prefix .. CacheContract.requiredFiles(version, semantic)[1]
   if fs.getRealDirectory(first) ~= fs.getSource() then return nil end
-  if nativeRs(version) or GameVersion.generation(version) == 2 then
+  if nativeRs(version) or GameVersion.generation(version) == 2 or version == "black" then
     local source = fs.getSource()
     for _, path in ipairs(CacheContract.requiredFiles(version, semantic)) do
       if fs.getRealDirectory(prefix .. path) ~= source then return nil end
     end
     local relative = {
+      readHeader = headerReader(fs, prefix),
       read = function(path)
         local full = prefix .. path
         if fs.getRealDirectory(full) == source then return readAt(fs, full) end
@@ -1261,8 +1295,9 @@ function CacheContract.inspect(version, fs, opts)
   if not complete then
     return nil, "not_imported", "required cache file is missing: " .. tostring(missing)
   end
-  if nativeRs(version) or version == "heartgold" then
+  if nativeRs(version) or version == "heartgold" or version == "black" then
     local relative = {
+      readHeader = headerReader(fs, prefix),
       read = function(path) return readAt(fs, prefix .. path) end,
       exists = function(path) return isFileAt(fs, prefix .. path) end,
     }

@@ -425,6 +425,27 @@ function CacheFs.read(rel)
   return CacheFs.readAt(withPrefix(rel))
 end
 
+-- A small prefix and the total size of an unpacked cache file. The launcher
+-- can check archive lengths without loading the complete sound bank or maps.
+function CacheFs.readHeaderAt(rel, count)
+  if unsafe_rel(rel) or CacheBlob.packs(rel) then return nil end
+  local root = CacheFs.root()
+  if root then
+    local f = SaveData.openNative(realPath(root, rel), "rb")
+    if not f then return nil end
+    local header, size = f:read(count), f:seek("end")
+    f:close()
+    return header, size
+  end
+  local fs = love and love.filesystem
+  local info = fs and fs.getInfo and fs.getInfo(rel, "file")
+  if info then return fs.read(rel, count), info.size end
+end
+
+function CacheFs.readHeader(rel, count)
+  return CacheFs.readHeaderAt(withPrefix(rel), count)
+end
+
 -- Read cache-relative `rel` for the active GameVersion when PhysFS may hide
 -- prefixed Blue/Yellow/Gold trees (fused NX mount hole): active version
 -- prefix with CacheFs.prefix cleared, then `rel` under the caller's
