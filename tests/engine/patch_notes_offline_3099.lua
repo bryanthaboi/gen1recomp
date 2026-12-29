@@ -109,8 +109,19 @@ local notesJob = jobBlock(release, "notes") or ""
 check(notesJob:find("\n    if:", 1, true) == nil,
   "C: the notes job runs wherever the packing jobs do")
 
-for _, script in ipairs({ "scripts/pack_love.sh", "scripts/build_ios.sh", "scripts/build_android.sh",
-                          "build-rg34xxsp.sh", "build-linux-arm-sbc.sh" }) do
+-- Mobile builds share the archive policy for both fresh and prebuilt payloads.
+local policy = read("scripts/ds_lua_package.py")
+check(policy:find('"PATCH_NOTES.md"', 1, true) ~= nil, "C: the shared policy handles PATCH_NOTES.md")
+check(read("scripts/pack_love.sh"):find('\n%s*python3 "%$ROOT/scripts/ds_lua_package%.py" "%$OUTPUT"') ~= nil,
+  "C: pack_love.sh builds the archive through the shared policy")
+for _, script in ipairs({ "scripts/build_ios.sh", "scripts/build_android.sh" }) do
+  local builder = read(script)
+  check(builder:find('\n%s*bash "%$ROOT/scripts/pack_love%.sh"') ~= nil,
+    "C: " .. script .. " delegates fresh payloads to pack_love.sh")
+  check(builder:find('\n%s*python3 "%$ROOT/scripts/ds_lua_package%.py" %-%-verify "%$PACKED_GAME_LOVE"') ~= nil,
+    "C: " .. script .. " verifies prebuilt payloads through the shared policy")
+end
+for _, script in ipairs({ "build-rg34xxsp.sh", "build-linux-arm-sbc.sh" }) do
   check(read(script):find("PATCH_NOTES.md", 1, true) ~= nil, "C: " .. script .. " packs PATCH_NOTES.md")
 end
 

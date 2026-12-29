@@ -1,5 +1,6 @@
 """Build and verify the shared portable game archive."""
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -37,7 +38,7 @@ def runtime_file(name):
 
 
 def inventory():
-    # Only ship tracked inputs, including optional release notes.
+    # Local files, including a stray PATCH_NOTES.md, are not release inputs.
     tracked = subprocess.check_output(
         ["git", "ls-files", "-z"], cwd=ROOT)
     names = set(tracked.decode().split("\0"))
@@ -51,9 +52,9 @@ def inventory():
         if (not row or name not in files or manifest.get("gameCode") != code
                 or f'sha1 = "{manifest.get("romSha1")}"' not in row[1]):
             raise ValueError(f"{game} import manifest mismatch")
-    for optional in ("PATCH_NOTES.md", "mobile/ios/app-repo.json"):
-        if optional in names and (ROOT / optional).is_file():
-            files.add(optional)
+    optional = "mobile/ios/app-repo.json"
+    if optional in names and (ROOT / optional).is_file():
+        files.add(optional)
     for name in files:
         path = ROOT / name
         if name not in names or not path.is_file() or path.resolve() != path:
@@ -61,8 +62,19 @@ def inventory():
     return files
 
 
+def package_inputs():
+    sources = {name: ROOT / name for name in inventory()}
+    # Both the packing and verification jobs download the same run's artifact.
+    if os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("POKEPORT_RELEASE_NOTES") == "true":
+        notes = ROOT / "dist/release-notes/release-notes.md"
+        if notes.resolve() != notes or not notes.is_file():
+            raise ValueError("Missing or linked release notes artifact")
+        sources["PATCH_NOTES.md"] = notes
+    return sources
+
+
 def verify(archive, *, release=False):
-    expected = inventory()
+    sources = package_inputs()
     with ZipFile(archive) as game:
         names = game.namelist()
         if len(set(names)) != len(names):
@@ -70,11 +82,11 @@ def verify(archive, *, release=False):
         if release and "build-info.json" in names:
             json.loads(game.read("build-info.json"))
             names.remove("build-info.json")
-        mismatch = expected ^ set(names)
+        mismatch = sources.keys() ^ set(names)
         if mismatch:
             raise ValueError(f"Unexpected or missing package entry: {min(mismatch)}")
         for name in names:
-            actual, source = game.read(name), (ROOT / name).read_bytes()
+            actual, source = game.read(name), sources[name].read_bytes()
             if release and name == "src/core/Version.lua":
                 stamp = re.search(rb'engine\s*=\s*"(\d+\.\d+\.\d+)"', actual)
                 if stamp:
@@ -98,8 +110,8 @@ def package(archive):
     with TemporaryDirectory(dir=archive.parent) as tmp:
         staged = Path(tmp) / archive.name
         with ZipFile(staged, "w", ZIP_DEFLATED) as game:
-            for name in sorted(inventory()):
-                game.write(ROOT / name, name)
+            for name, source in sorted(package_inputs().items()):
+                game.write(source, name)
         verify(staged)
         subprocess.run(["bash", ROOT / "scripts/switch/verify_payload.sh", staged], check=True)
         check_idle(archive)

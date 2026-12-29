@@ -1,4 +1,5 @@
 """Portable archive policy, independent of installed game data or SDKs."""
+import os
 import sys
 import tempfile
 import unittest
@@ -87,6 +88,82 @@ class LuaPackage(unittest.TestCase):
                     command = z.read(name + "/Play Black.command")
                     self.assertIn(b"--game=black", command)
                     self.assertIn((name + ".love").encode(), command)
+
+
+class ReleaseNotes(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        root = Path(work.name).resolve()
+        self.archive = root / "game.love"
+        self.notes = root / "dist/release-notes/release-notes.md"
+        self.local = root / "PATCH_NOTES.md"
+        (root / "main.lua").write_text("return true")
+        # Isolate the source inventory and external shell verifier. Exercise
+        # the real archive writer and both modes of Python verification.
+        for stub in (patch.object(payload, "ROOT", root),
+                     patch.object(payload, "inventory", return_value={"main.lua"}),
+                     patch.object(payload.subprocess, "run"),
+                     patch.dict(os.environ, GITHUB_ACTIONS="true", POKEPORT_RELEASE_NOTES="true")):
+            stub.start()
+            self.addCleanup(stub.stop)
+
+    def test_only_selected_artifact(self):
+        self.notes.parent.mkdir(parents=True)
+        self.notes.write_bytes(b"release notes\n")
+        self.local.write_bytes(b"private")
+        payload.package(self.archive)
+        with ZipFile(self.archive) as z:
+            self.assertCountEqual(z.namelist(), ["main.lua", "PATCH_NOTES.md"])
+            self.assertEqual(z.read("PATCH_NOTES.md"), self.notes.read_bytes())
+        self.local.unlink()  # Desktop verifies in a separate checkout.
+        payload.verify(self.archive, release=True)
+        self.notes.write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "Stale package entry: PATCH_NOTES"):
+            payload.verify(self.archive, release=True)
+        self.notes.unlink()
+        with self.assertRaisesRegex(ValueError, "Missing or linked"):
+            payload.verify(self.archive, release=True)
+
+    def test_clean_and_local_builds(self):
+        with patch.dict(os.environ, POKEPORT_RELEASE_NOTES="false"):
+            payload.package(self.archive)
+            payload.verify(self.archive, release=True)
+        self.local.write_text("private")
+        self.notes.parent.mkdir(parents=True)
+        self.notes.write_text("stale")
+        with self.assertRaisesRegex(ValueError, "missing package entry: PATCH_NOTES"):
+            payload.verify(self.archive, release=True)
+        for disabled in ("GITHUB_ACTIONS", "POKEPORT_RELEASE_NOTES"):
+            with self.subTest(disabled=disabled), patch.dict(os.environ, {disabled: "false"}):
+                payload.package(self.archive)
+                with ZipFile(self.archive) as z:
+                    self.assertEqual(z.namelist(), ["main.lua"])
+
+    def test_missing_and_linked_artifacts(self):
+        self.local.write_text("private")
+        self.notes.parent.mkdir(parents=True)
+        with self.assertRaisesRegex(ValueError, "Missing or linked"):
+            payload.package(self.archive)
+        self.notes.symlink_to(self.local)
+        with self.assertRaisesRegex(ValueError, "Missing or linked"):
+            payload.package(self.archive)
+        self.notes.unlink()
+        self.notes.write_bytes(b"notes")
+        target = self.notes.parent.rename(self.notes.parent.with_name("elsewhere"))
+        self.notes.parent.symlink_to(target, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "Missing or linked"):
+            payload.package(self.archive)
+        self.assertFalse(self.archive.exists())
+
+    def test_duplicate_notes(self):
+        self.notes.parent.mkdir(parents=True)
+        self.notes.write_bytes(b"notes")
+        payload.package(self.archive)
+        with ZipFile(self.archive, "a") as z, self.assertWarns(UserWarning):
+            z.writestr("PATCH_NOTES.md", b"duplicate")
+        with self.assertRaisesRegex(ValueError, "Duplicate package entry"):
+            payload.verify(self.archive, release=True)
 
 
 if __name__ == "__main__":
