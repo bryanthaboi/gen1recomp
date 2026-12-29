@@ -94,6 +94,7 @@ local fieldErrors = {
   [dragons] = "Missing or damaged dragon puzzle data. Please re-import Black.",
   [credits] = "Missing or damaged credits data. Please re-import Black.",
   [creditTables] = "Missing or damaged credits data. Please re-import Black.",
+  ["a/1/6/5"] = "Missing or damaged trade data. Please re-import Black.",
 }
 for path, message in pairs(fieldErrors) do
   T.raises(function() Cart.cached():archive(path) end, message, "old cache missing "..path)
@@ -108,6 +109,14 @@ for _,path in ipairs(Cart.optional) do
   T.check(Contract.isReady("black"),"activity data not required to boot")
   T.raises(function() Cart.cached().read(path) end,"re-import","damaged optional file")
 end
+local sources=io.popen("grep -rhoE '\"a/[0-9]/[0-9]/[0-9]\"' src/core/game5 --include='*.lua' | sort -u")
+local reads=0
+for path in sources:read("*a"):gmatch('"([^"]+)"') do
+  reads=reads+1
+  T.check(Cart.fileFor(path),"imported archive "..path)
+end
+sources:close()
+T.check(reads>50,"archive reads found")
 fs.write(marker, "rom-cache-v3-black:" .. info.sha1)
 T.check(not Contract.isReady("black"), "stale format")
 fs.write(marker, Contract.markerFor("black", ("0"):rep(40)))

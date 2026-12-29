@@ -53,8 +53,9 @@ local cruise = "a/0/8/5"
 local castle = "a/2/1/9"
 local statue = "a/1/5/7"
 local musical = "a/0/4/7"
+local trades = "a/1/6/5"
 Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street, switches,
-  cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue, musical}
+  cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue, musical, trades}
 local creditsError = "Missing or damaged credits data. Please re-import Black."
 local musicalError = "Missing or damaged Musical data. Please re-import Black."
 -- Members with Nitro headers declare their own size. Raw tables use byte lengths.
@@ -92,6 +93,8 @@ local layouts = {
       "RECN","RECN","RCSN","RCSN","RCSN","RCSN","RCSN","RNAN","RNAN"}},
   [castle] = {size=66120, message="Missing or damaged castle effect data. Please re-import Black.",
     members={"BMD0","BCA0","BMA0","BTA0","BTP0","BTP0","BMD0","BCA0","BMA0","BTP0"}},
+  [trades] = {size=1560, message="Missing or damaged trade data. Please re-import Black.",
+    members={108,108,108,108,108,108,108,108,108,108,108,108,108}},
   [statue] = {size=51428, message="Missing or damaged League statue data. Please re-import Black.",
     members={"BMD0","BMD0","BMD0","BMD0","BMD0","BMD0","BMD0","BMD0",
       "BTA0","BTA0","BTA0","BTA0","BTA0","BTA0","BTA0",
