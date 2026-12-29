@@ -59,11 +59,25 @@ local function answer(game, key, target)
   return false
 end
 
+local function keys(game, map, id) 
+  return tostring(id), tostring(world(game).name(game, map)) .. "_obj_" .. tostring(id)
+end
+
 function DSMapScripts.talk(game, target)
-  local id = tostring(target.id)
-  if answer(game, id, target) then return true end
-  local map = world(game).name(game, game.player.map)
-  return answer(game, tostring(map) .. "_obj_" .. id, target)
+  local id, ref = keys(game, game.player.map, target.id)
+  return answer(game, id, target) or answer(game, ref, target)
+end
+
+function DSMapScripts.speaks(game, map, target)
+  local found = game.player.map == map and view(game)
+  if not found then return false end
+  local id, ref = keys(game, map, target.id)
+  return (found.value.talk[id] or found.value.talk[ref]) ~= nil
+end
+
+function DSMapScripts.reads(game, map, x, y)
+  local found = game.player.map == map and view(game)
+  return found and found.value.talk[("sign:%d,%d"):format(x, y)] ~= nil or false
 end
 
 function DSMapScripts.sign(game, x, y) return answer(game, ("sign:%d,%d"):format(x, y)) end

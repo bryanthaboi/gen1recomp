@@ -703,7 +703,7 @@ local DS_ROUTING = setmetatable({ strings = "strings", screens = "screens",
   balls = "balls", item_effects = "item_effects", evolution_methods = "evolution_methods",
   move_effects = "move_effects", statuses = "statuses", ai_classes = "ai_classes",
   sprites = "sprites", palettes = "dsPalettes", font = "font",
-  map_scripts = "map_scripts",
+  map_scripts = "map_scripts", maps = "dsMaps", landmarks = "dsLandmarks",
   render_pipelines = "render_pipelines" }, {
   __index = function() return false end,
 })
@@ -2408,6 +2408,8 @@ end
 
 R.maps = {
   semantics = "record", target = "maps",
+  dsFields = false, dsExtra = false, dsWrite = DSContent.write("maps"),
+  dsBaseAt = DSContent.at("maps"), dsBaseIds = DSContent.ids("maps"),
   fields = {
     -- the byte cap is a ROM table artifact; mod maps use ids at or above
     -- 1000, and the indoor/connection range compares read the number
@@ -4068,6 +4070,8 @@ R.apricorns = {
 -- can already draw.
 R.landmarks = {
   semantics = "record",
+  dsFields = false, dsWrite = DSContent.write("landmarks"),
+  dsBaseAt = DSContent.at("landmarks"), dsBaseIds = DSContent.ids("landmarks"),
   fields = {
     id = f.opt(f.str),
     -- the two-line name the town map prints, "\n" and all

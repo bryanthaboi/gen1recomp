@@ -122,7 +122,7 @@ end
 
 | Surface or feature | HeartGold · Gen 4 | Black · Gen 5 |
 | --- | --- | --- |
-| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters`, `type_chart`, `growth_rates`, `text`, `map_songs`, `music`, `sfx`, `cries`, `icons`, `commands`, `tokens`, `balls`, `item_effects`, `evolution_methods`, `move_effects`, `statuses`, `ai_classes`, [`sprites`, `palettes`, `font`](#sprites-colors-and-letters), [`map_scripts`](#map-scripts), [`render_pipelines`](#render-pipelines) | Same |
+| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters`, `type_chart`, `growth_rates`, `text`, `map_songs`, `music`, `sfx`, `cries`, `icons`, `commands`, `tokens`, `balls`, `item_effects`, `evolution_methods`, `move_effects`, `statuses`, `ai_classes`, [`sprites`, `palettes`, `font`](#sprites-colors-and-letters), [`map_scripts`](#map-scripts), [`maps`, `landmarks`](#maps-and-landmarks), [`render_pipelines`](#render-pipelines) | Same |
 | [`mod.ui`](#mod-screens) | Every widget, `push` and the list helpers | Same |
 | [`world`](#world-calls) | Every call except `replaceBlock` and `activeBlockAt` | Same |
 | `battle` | `snapshot`, limited `submit` | Same |
@@ -410,6 +410,39 @@ mod.content.map_scripts:register("GOLDENROD_POKECENTER_1F", {
   step or press. `onInteract` runs when nobody and no sign is ahead.
 - The cartridge's scripts are not records to patch. `scripts` and `snorlaxWake`
   are refused, because nothing in a DS game runs them.
+
+### Maps and landmarks
+
+```lua
+mod.content.maps:patch("GOLDENROD_POKECENTER_1F", {
+  objects = { __append = { { id = 90, x = 8, y = 14, sprite = 5, facing = "down" } } },
+  weather = 0,
+})
+mod.content.landmarks:patch("LANDMARK_GOLDENROD_CITY", { name = "Golden City" })
+```
+
+A map has these fields, and `maps:get(id)` gives the cartridge's own:
+
+- `objects`: `id` from 0 to 200, `sprite`, `x`, `y`, `facing`, `movement`,
+  `script`, `flag`, `sight` and `trainerType`. All but `x`, `y` and `facing` are
+  the cartridge's numbers. A flag hides the person while it is set. A new one
+  needs `id`, `sprite`, `x` and `y`, and says something once
+  [`map_scripts`](#map-scripts) has its ID.
+- `signs`: `x`, `y`, `script` and `kind`, and `facing` in HeartGold, the way the
+  player has to look or `"any"`.
+- `warps`: `x`, `y`, `destMap` and `destWarp`, and `facing`, `width` and `height`
+  in Black. `destWarp` counts from 0. The tile decides if a warp is used, so a
+  new one belongs on a door, stairs or an exit.
+- `weather`: the number in the map's header.
+
+A list replaces the whole list, and `__append` adds to it. `id` of a sign or a
+warp is its place in the list from 0, because other maps lead to that number.
+Rows on Black's curved paths have `rail` in place of `x` and `y` and can't be
+changed. Music goes through `map_songs`. Maps are 3D models, so there are no
+`blocks` and no new maps.
+
+`landmarks` has the `name` of each place and its `index`. The spots on the town
+map are part of its picture and can't move.
 
 ## Events
 
