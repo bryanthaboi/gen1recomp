@@ -10,7 +10,7 @@ local function head(cast,video,name,card)
     out[side]={}
     for i=1,half do out[side][i]=all[(side-1)*half+i] or nil end
   end
-  return {type=video.type,streak=video.streak,four=four,cast=out,rules=video.version,name=name,
+  return {type=video.type or video.platform,streak=video.streak or video.car,four=four,cast=out,rules=video.version,name=name,
     sprite=video.sprite,gender=video.gender,profile=card}
 end
 
@@ -35,7 +35,7 @@ function Server.new(cast,prefix)
       for _,post in ipairs(self.posts) do
         if Json.encode(post.video)==text then return {error="same",number=post.number},409 end
       end
-      return {number=self.put(body.data.video,"ME",body.data.profile)}
+      return {number=self.put(body.data.video,body.data.video.name or "ME",body.data.profile)}
     end,
     ["videos/list"]=function(body)
       local out={}
