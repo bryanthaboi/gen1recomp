@@ -153,6 +153,11 @@ function Rewards.owns(id)
   return id==0xaf0 or id==0xafb or id>=7000 and id<=7305 or id>=8000 and id<=8176
 end
 
+function Rewards.hiddenFlag(cart,id)
+  local r,at=record({g={cart=cart}},865,id-8000,0x2c4,30)
+  return r.u16(at+2+2*6+4)
+end
+
 function Rewards.run(s,id)
   if id==0xaf0 then
     gift(s)

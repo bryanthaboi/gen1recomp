@@ -185,18 +185,19 @@ sites("events", "45", [[
   music.stopped player.warped pokemon.caught pokemon.evolved pokemon.level_up
   pokemon.move_learned save.created save.loaded save.loading save.writing
   script.ended script.started session.ending sound.played world.blacked_out
-  world.boulder_moved world.interacted world.npc_spawned world.stepped
-  world.trainer_engaged
+  world.boulder_moved world.interacted world.npc_spawned world.object_toggled
+  world.stepped world.trainer_engaged
 ]])
 sites("hooks", "45", [[
   battle.accuracy battle.crit battle.damage battle.enemy_action battle.run
   battle.turn_order catch.nickname catch.party_full catch.rate core.logic_speed
-  core.quit_to_launcher core.update encounter.roll encounter.species evolution.check
-  exp.gain fieldmove.eligibility input.gamepad input.key input.pointer input.step
-  input.wheel movement.collision movement.speed music.select music.volume
-  render.compose render.hud render.letterbox render.output render.output_enabled
-  render.viewport render.window render.zones save.new_game save.write
-  trainer.before_battle trainer.party warp.destination world.talk zoom.range
+  core.quit_to_launcher core.update encounter.roll encounter.species encounter.table
+  evolution.check exp.gain fieldmove.eligibility input.gamepad input.key
+  input.pointer input.step input.wheel movement.collision movement.speed
+  music.select music.volume render.compose render.hud render.letterbox render.output
+  render.output_enabled render.viewport render.window render.zones save.new_game
+  save.write trainer.before_battle trainer.party warp.destination world.talk
+  zoom.range
 ]])
 sites("hooks", "4", [[
   encounter.fishing script.command world.follower.spawn

@@ -246,6 +246,9 @@ function Game5:resume(...)
   if coroutine.status(self.script)=="dead" then
     self.script = nil
     if not self.leaving and self.mode~="title" then self:scene("field") end
+    local after=self.afterEvent
+    self.afterEvent=nil
+    if after then after() end
   end
 end
 

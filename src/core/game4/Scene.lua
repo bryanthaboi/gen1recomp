@@ -735,6 +735,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
       end
     end
   end
+  self.shown = visible
   for id in pairs(visible) do
     for _, o in ipairs(self.world:objects(id)) do
       if (Actors.models[o.sprite] or Actors.doors[o.sprite]) and not o.hidden and not o.unseen then

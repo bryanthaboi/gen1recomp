@@ -207,10 +207,10 @@ if rom then
   T.eq(both("canReorderParty"),false,"one Pokémon has no order")
 
   -- Everything else refuses, and says why.
-  local works={current=true,party=true,getFlag=true,setFlag=true,canReorderParty=true,reorderParty=true}
+  local refused={activeBlockAt=true,replaceBlock=true,queueScript=true}
   for _,name in ipairs(UnifiedWorld.METHODS) do
     local yes,reason=UnifiedWorld.supports(name,4,"heartgold")
-    T.eq(yes,works[name]==true,name.." is announced as it is")
+    T.eq(yes,not refused[name],name.." is announced as it is")
     if not yes then
       local value,why=both(name,"ROUTE_33",1,1)
       T.check(value==nil and why==name.." is "..reason,name.." refuses: "..tostring(why))

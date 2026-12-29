@@ -277,7 +277,7 @@ end
 
 function Game4:place(fresh,via)
   local p=self.player
-  if fresh or not self.adopted then via="boot";UnionRoom.resume(p) end
+  if fresh or not self.adopted then via="boot";self.world.extras=nil;UnionRoom.resume(p) end
   local warp=self.motion and self.motion.dest
   local after=Lifecycle.enter(self,fresh)
   -- A callback may already have placed another adventure.
@@ -287,6 +287,7 @@ function Game4:place(fresh,via)
   if via=="boot" then Roamer.prepare(self.cart,p) end
   Roamer.move(p,p.map,(via=="boot" or via=="respawn") and "fly" or "warp",self.world.random)
   if via~="boot" then Travel.enter(p,true) end
+  p.song,self.keepSong=self.keepSong or p.song,nil
   Travel.stop(self)
   -- A scene can leave its pose on the player when it warps away.
   p.hidden,p.jump,p.emote,p.frame=nil,nil,nil,nil

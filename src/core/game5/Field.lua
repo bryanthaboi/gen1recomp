@@ -249,7 +249,7 @@ local function visible(p,a)
   return a.flag==0 or not (p.flags and p.flags[a.flag])
 end
 
-function Field:actors(p)
+local function people(self,p)
   local z = self:zone(p.map)
   if not z then return {} end
   local stage = p.stage or 0
@@ -286,6 +286,47 @@ function Field:actors(p)
     require("src.core.game5.field.Stones").append(p,list)
   end
   return list
+end
+
+function Field:actors(p)
+  local list=people(self,p)
+  local extras=self.extras and self.extras[p.map]
+  local traits=self.traits and self.traits[p.map]
+  if not extras and not traits then return list end
+  local all={}
+  for i,a in ipairs(list) do
+    local trait=traits and traits[a.id]
+    if trait then
+      a=setmetatable({passable=trait.passable},{__index=a})
+      if trait.model then a.model,a.texture=trait.model,self.models[trait.model] end
+    end
+    all[i]=a
+  end
+  for _,a in ipairs(extras or {}) do all[#all+1]=a end
+  return all
+end
+
+local offsets={up={0,-1},down={0,1},left={-1,0},right={1,0}}
+Field.stride=16/60
+function Field:striding(p,id,time)
+  local step=self.strides and self.strides[p.map] and self.strides[p.map][id]
+  local t=step and (time-step.since)/Field.stride
+  return t and t>=0 and t<1 and t or nil,step
+end
+
+function Field:cast(p,time)
+  local list=self:actors(p)
+  if not (self.strides and self.strides[p.map]) then return list end
+  local out={}
+  for i,a in ipairs(list) do
+    local t,step=self:striding(p,a.id,time)
+    if t then
+      local d=offsets[step.dir]
+      a=setmetatable({x=a.x-d[1]*(1-t),y=a.y-d[2]*(1-t),frame=t<0.5 and 1+(a.x+a.y)%2 or 0},{__index=a})
+    end
+    out[i]=a
+  end
+  return out
 end
 
 function Field:objectAt(p,x,y,rail)
@@ -419,6 +460,11 @@ local function gridAttributes(self,p,x,y)
   end
 end
 
+function Field:walkable(p,x,y)
+  local attr,flags=gridAttributes(self,p,x,y)
+  return flags~=nil and flags%2==0 and not (attr>=61 and attr<=68)
+end
+
 function Field:attribute(p,x,y)
   if p.map=="zone:121" then return (dragons().attribute(self,p,x,y)) end
   if p.map=="zone:137" and p.rail~=nil then return league().attribute(self,p,x,y) end
@@ -529,6 +575,7 @@ function Field:tile(p,x,y,rail)
     end
   end
   local obj = self:objectAt(p,x,y)
+  if obj and obj.passable then obj=nil end
   if obj and obj.kind~="sign" then return obj.kind end
   local placed=p.services and p.services.warps and p.services.warps[map]
   for i=0,z.warpCount-1 do
