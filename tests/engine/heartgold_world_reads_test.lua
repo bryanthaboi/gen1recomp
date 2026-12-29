@@ -1,7 +1,6 @@
 -- #2643: Public mod.world:current() and mod.world:party() reads on HeartGold.
--- Reuses the #2595 real-Loader + heartgold_session fixture (no duplicate
--- harness, public HG mod targeting remains closed). Verifies API 2 & API 3
--- parity via the real skipped sandbox entry, x/y vs x/z + elevation, party
+-- Compare two API 3 manifests (gen4 and heartgold) on a live session. Check
+-- x/y vs x/z + elevation, party
 -- names/stats/moves/PP against native Roster.mon, detached copies, Game4:save
 -- preservation, unsupported-method refusals, live transition + Title slot
 -- switch, a Gen 1 Red legacy control, and (when HEARTGOLD_ROM is set) a real
@@ -12,12 +11,12 @@ local bit = require("bit")
 local T = require("tests.harness").suite("HeartGold mod world reads")
 local Session = require("tests.support.heartgold_session")
 
-local API2_ID = "hg_world_api2"
+local GEN4_ID = "hg_world_gen4"
 local API3_ID = "hg_world_api3"
 
-local function manifestJson(id, api)
+local function manifestJson(id, api, target)
   return ('{"id":"%s","name":"HG World API %d","version":"1.0.0",'
-    .. '"api":%d,"games":["all"],"entry":"main.lua"}'):format(id, api, api)
+    .. '"api":%d,"games":["%s"],"entry":"main.lua"}'):format(id, api, api, target or "all")
 end
 
 local MOD_MAIN = [[
@@ -175,26 +174,12 @@ local function makeSlotSave(route33, sprite, starter, opts)
   return p
 end
 
-local function attachMods(loader, g, expectPublicGate)
-  local ModTargets = require("src.mods.ModTargets")
-  if expectPublicGate then
-    T.eq(ModTargets.eligible("heartgold"), false, "public HeartGold mod targeting remains closed")
+local function probes(files)
+  for id, target in pairs({[GEN4_ID] = "gen4", [API3_ID] = "heartgold"}) do
+    files["mods/" .. id .. "/manifest.json"] = manifestJson(id, 3, target)
+    files["mods/" .. id .. "/main.lua"] = MOD_MAIN
   end
-  T.eq(loader:load({}), true, "HeartGold loader finishes without errors")
-  T.eq(#loader.loaded, 0, "public HeartGold gate loads zero mods")
-  T.eq(next(loader.exports), nil, "public HeartGold gate produces zero exports")
-
-  local mod2 = assert(loader.mods[API2_ID], "Loader discovered API 2 world probe")
-  local mod3 = assert(loader.mods[API3_ID], "Loader discovered API 3 world probe")
-  T.eq(mod2.state, "wrong_generation", "API 2 probe skipped as wrong_generation by public gate")
-  T.eq(mod3.state, "wrong_generation", "API 3 probe skipped as wrong_generation by public gate")
-
-  local ok2, err2 = pcall(loader._loadMod, loader, mod2)
-  local ok3, err3 = pcall(loader._loadMod, loader, mod3)
-  T.check(ok2, "API 2 skipped sandbox entry loads in isolated test: " .. tostring(err2))
-  T.check(ok3, "API 3 skipped sandbox entry loads in isolated test: " .. tostring(err3))
-  g.mods = loader
-  return loader.exports[API2_ID], loader.exports[API3_ID]
+  return files
 end
 
 -- ------- Part A: ROM-free live Game4 session + real Loader + transitions + slot switch
@@ -223,6 +208,7 @@ do
     map = 37, x = 448, z = 470, y = 32, dir = "left",
   })
   p1.party[1].nickname = "ACE"
+  p1.trainerId, p1.party[1].pid, p1.party[1].otId = 2468, 2468, nil
   p1.party[1].status = "paralyze"
   p1.party[1].item = 221
   p1.party[1].moves = { 43, 108, 52, 98 }
@@ -246,12 +232,6 @@ do
 
   assert(c.SaveData.setActiveSlot("heartgold", slot1))
 
-  -- Add API 2 and API 3 "all"-game probe mods to the in-memory filesystem.
-  c.files["mods/" .. API2_ID .. "/manifest.json"] = manifestJson(API2_ID, 2)
-  c.files["mods/" .. API2_ID .. "/main.lua"] = MOD_MAIN
-  c.files["mods/" .. API3_ID .. "/manifest.json"] = manifestJson(API3_ID, 3)
-  c.files["mods/" .. API3_ID .. "/main.lua"] = MOD_MAIN
-
   local g = c.play("heartgold")
   T.eq(type(g.save), "function", "Game4:save remains callable (not a table surrogate)")
   T.eq(g.mods, nil, "ordinary HeartGold boot leaves g.mods nil")
@@ -273,7 +253,11 @@ do
 
   local loader = Loader.new({ fs = c.fs, generation = 4, version = "heartgold" })
   loader.game = g
-  local api2, api3 = attachMods(loader, g, true)
+  probes(c.files)
+  assert(loader:load({}))
+  g.mods, g.modStatus = loader, loader:status()
+  local generation = assert(loader.exports[GEN4_ID])
+  local api3 = assert(loader.exports[API3_ID])
 
   -- Re-open slot1 at title with internal loader mounted.
   local preview = g:openSlot()
@@ -281,26 +265,26 @@ do
   g.title.mode = "menu"
 
   local function both(label, fn2, fn3, ...)
-    local ok2, r2 = pcallMod("API 2 " .. label, fn2, ...)
+    local ok2, r2 = pcallMod("gen4 " .. label, fn2, ...)
     local ok3, r3 = pcallMod("API 3 " .. label, fn3, ...)
     if ok2 and ok3 then
-      T.same({ r2[2], r2[3] }, { r3[2], r3[3] }, label .. " matches across API 2 and API 3")
+      T.same({ r2[2], r2[3] }, { r3[2], r3[3] }, label .. " matches across gen4 and heartgold")
       return true, r2[2], r2[3]
     end
     return false, nil, nil
   end
 
-  if api2 and api3 then
-    T.eq(api2.game(), g, "API 2 mod.game resolves to live Game4")
+  do
+    T.eq(generation.game(), g, "gen4 mod.game resolves to live Game4")
     T.eq(api3.game(), g, "API 3 mod.game resolves to live Game4")
 
     -- 1. Title screen (no adventure open): current() and party() refuse cleanly.
-    local okTC, curT, curTWhy = both("title current()", api2.current, api3.current)
+    local okTC, curT, curTWhy = both("title current()", generation.current, api3.current)
     if okTC then
       T.eq(curT, nil, "title current() returns nil")
       T.eq(curTWhy, "no adventure is open", "title current() explains no adventure is open")
     end
-    local okTP, parT, parTWhy = both("title party()", api2.party, api3.party)
+    local okTP, parT, parTWhy = both("title party()", generation.party, api3.party)
     if okTP then
       T.eq(parT, nil, "title party() returns nil")
       T.eq(parTWhy, "no adventure is open", "title party() explains no adventure is open")
@@ -314,7 +298,7 @@ do
 
     local beforeBytes = Encoder.encode(g.player)
 
-    local okCur, cur = both("Route 33 current()", api2.current, api3.current)
+    local okCur, cur = both("Route 33 current()", generation.current, api3.current)
     if okCur and type(cur) == "table" then
       T.same(cur, {
         mapId = "ROUTE_33",
@@ -329,7 +313,7 @@ do
       T.check(false, "Route 33 current() returned a location table")
     end
 
-    local okPar, party = both("Route 33 party()", api2.party, api3.party)
+    local okPar, party = both("Route 33 party()", generation.party, api3.party)
     if okPar and type(party) == "table" then
       T.eq(#party, 2, "Route 33 party has starter and Egg")
       local native0 = Roster.mon(cart, copyTable(g.player.party[1]))
@@ -337,7 +321,7 @@ do
       T.same({ mon.species, mon.name, mon.nickname, mon.level, mon.hp, mon.maxHp,
         mon.status, mon.item, mon.isEgg, mon.shiny },
         { "CYNDAQUIL", "ACE", "ACE", 18, native0.hp, native0.maxHp,
-          "PAR", "KINGS_ROCK", false, false },
+          "PAR", "KINGS_ROCK", false, true },
         "starter fields match native Roster.mon data")
       T.same(mon.stats, {
         hp = native0.maxHp, attack = native0.attack, defense = native0.defense,
@@ -380,7 +364,7 @@ do
     local okSupW, supW = pcallMod("API 3 supports(warpTo)", api3.supports, "world", "warpTo")
     if okSupW then
       T.eq(supW[2], false, "API 3 mod:supports('world', 'warpTo') is false")
-      local okWarpRef, wVal, wWhy = both("unsupported warpTo", api2.call, api3.call, "warpTo", "ROUTE_33", 1, 1)
+      local okWarpRef, wVal, wWhy = both("unsupported warpTo", generation.call, api3.call, "warpTo", "ROUTE_33", 1, 1)
       if okWarpRef then
         T.check(wVal == nil and wWhy == "warpTo is " .. tostring(supW[3]),
           "warpTo refuses with capability reason: " .. tostring(wWhy))
@@ -389,7 +373,7 @@ do
     for _, name in ipairs(UnifiedWorld.METHODS) do
       local okSup, supRes = pcallMod("API 3 supports(" .. name .. ")", api3.supports, "world", name)
       if okSup and supRes[2] == false then
-        local okRef, val, why = both("unsupported " .. name, api2.call, api3.call, name, "ROUTE_33", 1, 1)
+        local okRef, val, why = both("unsupported " .. name, generation.call, api3.call, name, "ROUTE_33", 1, 1)
         if okRef then
           T.check(val == nil and why == name .. " is " .. tostring(supRes[3]),
             name .. " refuses with reason: " .. tostring(why))
@@ -400,7 +384,7 @@ do
     -- 4. Live in-session map transition (Game4:place) updates the same captured mod.world handle.
     g.player.map, g.player.x, g.player.z, g.player.y, g.player.dir = 135, 15, 20, 464, "down"
     g:place()
-    local okWarp, warped = both("after transition current()", api2.current, api3.current)
+    local okWarp, warped = both("after transition current()", generation.current, api3.current)
     if okWarp and type(warped) == "table" then
       T.same({ warped.mapId, warped.x, warped.y, warped.facing, warped.elevation },
         { "VIOLET_GYM", 15, 20, "down", 464 },
@@ -418,7 +402,7 @@ do
     -- 5. Return to title -> real Title CHANGE SAVE SLOT to slot2 -> Continue -> back to slot1.
     g.title = Title.new(g, g:openSlot())
     g.title.mode = "menu"
-    local okBackT, backVal, backWhy = both("returned-to-title current()", api2.current, api3.current)
+    local okBackT, backVal, backWhy = both("returned-to-title current()", generation.current, api3.current)
     if okBackT then
       T.check(backVal == nil and backWhy == "no adventure is open",
         "returning to title stops reads until another slot is continued")
@@ -432,7 +416,7 @@ do
     g.title:action(g, "z")
     T.eq(g.title, nil, "Continued slot2")
 
-    local okS2C, cur2 = both("slot2 current()", api2.current, api3.current)
+    local okS2C, cur2 = both("slot2 current()", generation.current, api3.current)
     if okS2C and type(cur2) == "table" then
       T.same({ cur2.mapId, cur2.x, cur2.y, cur2.facing, cur2.elevation },
         { "GOLDENROD", 212, 304, "up", 16 },
@@ -440,7 +424,7 @@ do
     else
       T.check(false, "slot2 current() returned location")
     end
-    local okS2P, party2 = both("slot2 party()", api2.party, api3.party)
+    local okS2P, party2 = both("slot2 party()", generation.party, api3.party)
     if okS2P and type(party2) == "table" then
       T.eq(#party2, 1, "slot2 party has 1 Pokemon")
       T.same({ party2[1].species, party2[1].name, party2[1].level,
@@ -459,8 +443,8 @@ do
     T.eq(c.SaveData.activeSlot("heartgold"), slot1, "CHANGE SAVE SLOT switched back to slot1")
     g.title.index = 1
     g.title:action(g, "z")
-    local okBack1C, back1C = both("slot1 current() after roundtrip", api2.current, api3.current)
-    local okBack1P, back1P = both("slot1 party() after roundtrip", api2.party, api3.party)
+    local okBack1C, back1C = both("slot1 current() after roundtrip", generation.current, api3.current)
+    local okBack1P, back1P = both("slot1 party() after roundtrip", generation.party, api3.party)
     if okBack1C and type(back1C) == "table" then
       T.same({ back1C.mapId, back1C.x, back1C.y }, { "ROUTE_33", 448, 470 },
         "slot1 Route 33 coordinates return after slot switch roundtrip")
@@ -475,6 +459,7 @@ end
 
 -- ------- Part B: Legacy Gen 1 Red control (real Loader + API 2 & API 3 mod.world reads)
 do
+  local API2_ID = "hg_world_api2"
   local c = Session.start({ initialFiles = {} })
   local Loader = require("src.mods.Loader")
   c.GameVersion.set("red")
@@ -558,28 +543,26 @@ if rom and rom ~= "" then
   local game = run.game
   game.scene.world, game.scene.height = run.w, Scene.height
 
-  local fs = Sdk.memfs({
-    ["mods/" .. API2_ID .. "/manifest.json"] = manifestJson(API2_ID, 2),
-    ["mods/" .. API2_ID .. "/main.lua"] = MOD_MAIN,
-    ["mods/" .. API3_ID .. "/manifest.json"] = manifestJson(API3_ID, 3),
-    ["mods/" .. API3_ID .. "/main.lua"] = MOD_MAIN,
-  })
+  local fs = Sdk.memfs(probes({}))
   Sdk.captureRuntime()
   local loader = Loader.new({ fs = fs, generation = 4, version = "heartgold" })
   loader.game = game
-  local api2, api3 = attachMods(loader, game, true)
+  assert(loader:load({}))
+  game.mods, game.modStatus = loader, loader:status()
+  local generation = assert(loader.exports[GEN4_ID])
+  local api3 = assert(loader.exports[API3_ID])
 
-  if api2 and api3 then
+  do
     T.eq(type(game.save), "function", "ROM Game4:save remains callable")
     local before = Encoder.encode(p)
-    local c2, c3 = api2.current(), api3.current()
-    T.same(c2, c3, "ROM API 2 and API 3 current() match")
+    local c2, c3 = generation.current(), api3.current()
+    T.same(c2, c3, "ROM gen4 and heartgold current() match")
     T.same({ c2.mapId, c2.x, c2.y, c2.facing, c2.elevation },
       { "ROUTE_33", 448, 470, "left", run.w:height(37, 448, 470) },
       "ROM Route 33 current() matches real cartridge map and elevation")
 
-    local p2, p3 = api2.party(), api3.party()
-    T.same(p2, p3, "ROM API 2 and API 3 party() match")
+    local p2, p3 = generation.party(), api3.party()
+    T.same(p2, p3, "ROM gen4 and heartgold party() match")
     local moves = {}
     for i, m in ipairs(p2[1].moves) do
       moves[i] = ("%s %d/%d %d"):format(m.id, m.pp, m.maxPp, m.ppUps)
@@ -605,7 +588,7 @@ if rom and rom ~= "" then
     p.liftUp = false
     local low = api3.current()
     p.liftUp = true
-    local high = api2.current()
+    local high = generation.current()
     T.same({ low.mapId, low.x, low.y }, { "VIOLET_GYM", 15, 20 },
       "ROM transition to Violet Gym updates mapId and x/y")
     T.eq(high.elevation - low.elevation, 464,

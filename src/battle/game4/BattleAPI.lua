@@ -115,7 +115,7 @@ local function snapshot(game, battle, revision)
     local mon, index = rows[id] and rows[id].mon, rows[id] and rows[id].index
     if not mon then return nil end
     local own = id % 2 == 0
-    local row = Records.view(cart, mon, own and player.party[index] or nil)
+    local row = Records.view(cart, mon, own and player.party[index] or nil, player)
     row.id, row.side, row.partyIndex = id, own and "player" or "enemy", index
     row.active = mon.hp > 0
     row.absent = not row.active
@@ -128,7 +128,7 @@ local function snapshot(game, battle, revision)
   local fighting = {}
   for id = 0, 2, 2 do if rows[id] and rows[id].index then fighting[rows[id].index] = true end end
   for slot, record in ipairs(player.party) do
-    local row = Records.mon(cart, record)
+    local row = Records.mon(cart, record, player)
     row.slot, row.active = slot, fighting[slot] == true
     out.party[slot] = row
   end

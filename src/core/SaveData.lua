@@ -2861,7 +2861,7 @@ local function semverLt(a, b)
   return order ~= nil and order < 0
 end
 
-function SaveData.runMigrations(save, modChains, activeMods)
+function SaveData.runMigrations(save, modChains, activeMods, rejectOnFailure)
   table.sort(coreMigrations, function(a, b)
     if a.from ~= b.from then return a.from < b.from end
     return a.seq < b.seq
@@ -2892,6 +2892,9 @@ function SaveData.runMigrations(save, modChains, activeMods)
           -- re-raise on every load and lock the player out of the save
           local ok, err = pcall(m.apply, modSave, save)
           if not ok then
+            -- The DS hosts migrate a disposable draft. Reject the entire
+            -- draft so the previous data and version can be retried together.
+            if rejectOnFailure then error(tostring(err), 0) end
             Logger.error("[%s] migration %s: %s -- skipped",
               active.id, tostring(m.since), tostring(err))
             break

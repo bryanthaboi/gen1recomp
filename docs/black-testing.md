@@ -262,6 +262,31 @@ reference. The two systems can exchange raw 512 KiB game saves.
   byte-identical. Physical device rendering and document-provider
   behavior require a separate device playtest.
 
+### Gen1Recomp API 3
+
+The [mod API guide](mod-api-ds.md) lists the supported callbacks. These
+checks used disposable profiles in muted OrbStack guests.
+
+* `fresh:mod_api` loaded an API 3 mod during New Game. It observed one
+  creation, the first Bianca battle, each native turn and the outcome.
+  The snapshot included Tepig's moves and omitted the opponent's moves.
+* `continue:mod_api:move-family` read the five-member party, including
+  Emboar. The mod wrote to `mod.save` and `mod.storage`. The test changed
+  the in-memory value without saving again, reloaded and recovered both
+  stored values. It observed a single save attempt and one load per boot.
+* The [storage fixture](../tests/modkit/cases/gen5_storage.lua) simulated
+  two consoles, replacement trainers, a failed native save, recovery from
+  a damaged companion and retry after a rejected migration. These cases
+  exercise the adapter with simulated replies.
+* The combined package ran [DS Step Journal](../mods/examples/example_ds_journal/)
+  through HeartGold, Black and a second HeartGold launch. It rendered in
+  Ecruteak Gym and at the Move Family house. One tile of movement counted
+  once in each game, the counter reset on each launch and the HeartGold
+  save stayed byte-identical across the switch. This run used the Android
+  picker simulation and the static ARM64 Bionic worker. A second round
+  trip with the Linux worker and no installed mods confirmed that both
+  games left the mod loader detached.
+
 ## Visual checks
 
 The reference captures use the same saves, trainer, party and location.

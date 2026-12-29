@@ -30,3 +30,14 @@ Black uses separate cartridge saves under saves/black/full. Drop a
 Both games use the usual Gen1Recomp profile. Back up your saves before
 testing a new release. Older HeartGold builds may not recognize later
 maps. Keep the last build that played your save if you switch versions.
+
+Mods
+
+Import a mod ZIP from the launcher and choose Mods for each game you
+want to use it with. Look for an API 3 mod that lists HeartGold or
+Black explicitly. DS Step Journal is an optional example. It shows a
+step counter in the field and starts fresh each time you launch.
+
+Black keeps mod progress outside the cartridge save. If you back up
+your profile, include saves/black/mods and mod_storage alongside the
+game saves. Exporting a .sav alone copies only cartridge progress.

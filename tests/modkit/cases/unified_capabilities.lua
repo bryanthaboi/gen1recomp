@@ -4,6 +4,7 @@ local T = require("tests.modkit")
 local GameVersion = require("src.core.GameVersion")
 local Callbacks = require("src.mods.UnifiedCallbacks")
 
+local GEN1 = { red = true, blue = true, yellow = true }
 local GEN2 = { gold = true, silver = true, crystal = true }
 local GEN3 = { firered = true, leafgreen = true, ruby = true, sapphire = true, emerald = true }
 
@@ -12,6 +13,10 @@ local function set(...)
   for _, group in ipairs({ ... }) do for v in pairs(group) do out[v] = true end end
   return out
 end
+
+local STANDARD = set(GEN1, GEN2, GEN3)
+local THROUGH_HG = set(STANDARD, { heartgold = true })
+local ALL = set(THROUGH_HG, { black = true })
 
 local EXPECT = {
   { "events", "phone.call_received", GEN2 },
@@ -35,7 +40,22 @@ local EXPECT = {
   { "hooks", "shiny.roll", set(GEN2, GEN3) },
   { "hooks", "gender.roll", set(GEN2, GEN3) },
   { "hooks", "held_item.trigger", set(GEN2, GEN3) },
-  { "events", "battle.started", set(GEN2, GEN3, { red = true, blue = true, yellow = true }) },
+  { "events", "battle.started", ALL },
+  { "events", "battle.turn_started", ALL },
+  { "events", "battle.turn_ended", THROUGH_HG },
+  { "events", "battle.ball_thrown", STANDARD },
+  { "events", "pokemon.caught", STANDARD },
+  { "events", "world.stepped", ALL },
+  { "events", "world.interacted", THROUGH_HG },
+  { "events", "flag.changed", THROUGH_HG },
+  { "events", "save.loading", THROUGH_HG },
+  { "events", "save.loaded", ALL },
+  { "hooks", "save.write", THROUGH_HG },
+  { "hooks", "save.new_game", THROUGH_HG },
+  { "hooks", "core.update", ALL },
+  { "hooks", "input.step", ALL },
+  { "hooks", "input.key", STANDARD },
+  { "hooks", "render.hud", ALL },
 }
 
 for _, row in ipairs(EXPECT) do
@@ -47,7 +67,7 @@ for _, row in ipairs(EXPECT) do
   end
   local gens = {}
   for version in pairs(versions) do gens[GameVersion.generation(version)] = true end
-  for generation = 1, 3 do
+  for generation = 1, 5 do
     T.eq(Callbacks.supports(surface, name, generation) == true, gens[generation] == true,
       ("%s %s on generation %d"):format(surface, name, generation))
   end

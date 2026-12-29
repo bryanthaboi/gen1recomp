@@ -3,16 +3,14 @@
 local Runtime = require("src.mods.Runtime")
 local Ids = require("src.mods.gen4.Ids")
 local SaveData = require("src.core.SaveData")
+local SaveSerializer = require("src.core.SaveSerializer")
 local State = require("src.core.game4.State")
 local SaveCheck = require("src.core.game4.SaveCheck")
 local Pokerus = require("src.core.game4.field.Pokerus")
 local Logger = require("src.core.Logger")
 local Lifecycle = {}
 
-local function active(game)
-  local loader=game.mods
-  if loader and loader.events==Runtime.events and loader.hooks==Runtime.hooks then return loader end
-end
+local active=require("src.mods.DSHost").active
 
 local function current(game,loader,token)
   return token and token==game.adopted and token.player==game.player and loader==active(game)
@@ -257,21 +255,27 @@ local function identity(p) return p end
 
 -- Keep the checked player and the world's reference to it. Only an edit
 -- that can survive Continue may replace its contents.
-local function edit(game,loader,fresh)
+local function edit(game,loader,fresh,upgrade)
   local p,token=game.player,game.adopted
   local draft=require("src.mods.Merge").deepCopy(p)
+  local failure
   if fresh then
     loader.modSave=draft.modData
     draft=Runtime.call("save.new_game",identity,draft)
   else
     Runtime.emit("save.loading",{raw=draft})
+    if upgrade and game.player==p and game.adopted==token and loader==active(game) then
+      local ok,err=pcall(SaveData.runMigrations,draft,loader.migrations,game.modStatus.loaded,true)
+      if not ok then failure=tostring(err) end
+    end
   end
   if game.player~=p or game.adopted~=token or loader~=active(game) then return end
   if fresh then loader.modSave=p.modData end
   local ok,why=SaveCheck.check(game.cart,draft,game.world)
-  if not ok or (fresh and not draft.modData) or (draft.meta and draft.meta.playthroughId)~=(p.meta and p.meta.playthroughId) then
-    Logger.warn("Ignored HeartGold save edit: %s",why or "missing mod data or changed playthrough identity")
-    return
+  if failure or not ok or (p.modData and not draft.modData) or draft.options~=nil
+      or SaveSerializer.encode(draft.meta or {})~=SaveSerializer.encode(p.meta or {}) then
+    Logger.warn("Ignored HeartGold save edit: %s",failure or why or "changed metadata, options or missing mod data")
+    return false
   end
   if draft==p then return end
   for k in pairs(p) do p[k]=nil end
@@ -282,11 +286,16 @@ end
 -- Doors, script warps and blackouts keep their player and do not re-adopt.
 function Lifecycle.enter(game,fresh)
   local p,loader=game.player,active(game)
-  if loader and not fresh and not game.adopted and Runtime.wants("save.loading") then
-    edit(game,loader,false)
+  local retry
+  if loader and not fresh and not game.adopted then
+    local upgrade=p.modData and loader.migrations and next(loader.migrations)
+    if upgrade or Runtime.wants("save.loading") then
+      retry=edit(game,loader,false,upgrade)==false and upgrade
+    end
     if game.player~=p then return end
   end
   local opened=State.adopt(game)
+  if opened and retry then game.adopted.keepModVersions=true end
   SaveCheck.prepare(game.cart,p)
   if not loader or loader~=active(game) then return end
   if fresh then
@@ -306,16 +315,20 @@ end
 
 local function allow() return true end
 
-local function prepare(game,loader,token,id)
+local function prepare(game,loader,token,id,modData)
   if Runtime.call("save.write",allow,game)==false then return false,"save cancelled",true end
   if not current(game,loader,token) then return false,"adventure changed",true end
   local p=token.player
-  local meta=SaveData.buildMeta(game.modStatus and game.modStatus.loaded,p.meta)
+  -- A rejected migration leaves the old data and versions together for a
+  -- later Continue, without preventing an ordinary progress save.
+  local loaded=not token.keepModVersions and game.modStatus and game.modStatus.loaded or nil
+  local meta=SaveData.buildMeta(loaded,p.meta)
   if meta.playthroughId~=id then return false,"save identity changed" end
   p.meta=meta
   Runtime.emit("save.writing",{save=p,meta=meta})
   if not current(game,loader,token) then return false,"adventure changed",true end
   if p.meta~=meta or meta.playthroughId~=id then return false,"save identity changed" end
+  if p.modData~=modData or loader.modSave~=modData then return false,"mod save data was replaced" end
   return State.ready(game)
 end
 
@@ -335,12 +348,15 @@ function Lifecycle.prepareSave(game)
     return true
   end
   local id=previous and previous.playthroughId
+  local modData=loader.modSave
+  if p.modData~=modData then return false,"mod save data was replaced" end
   game.saving=true
-  local ran,ready,reason,busy=pcall(prepare,game,loader,token,id)
+  local ran,ready,reason,busy=pcall(prepare,game,loader,token,id,modData)
   game.saving=nil
   if not ran or not ready then
     if previous then previous.playthroughId=id end
-    p.meta=previous
+    p.meta,p.modData=previous,modData
+    if current(game,loader,token) then loader.modSave=modData end
   end
   if not ran then error(ready,0) end
   return ready,reason,busy

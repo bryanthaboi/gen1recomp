@@ -8,6 +8,10 @@ display, speed and profile. The game's battle engine, events, scripts, menus,
 clock and cartridge save code run in a compiled local process. You can play
 offline without a DS emulator.
 
+Select **Black** in the launcher's **Mods** tab to manage
+[API 3 mods](mod-api-ds.md). Mods can draw a HUD and read field, party
+and battle data. The [Route 1 preview](black-preview.md) skips the mod loader.
+
 ## HeartGold and Black on Android
 
 The [combined build](johto-unova.md) installs as **Gen1Recomp HG + Black**.
@@ -147,7 +151,8 @@ continues from the active slot. The original preview save remains intact.
   use Left or Right to switch slots. Emulator save states are unsupported.
 * Press **F3** to export the last saved adventure. Within the LÖVE save
   directory, look under `saves/black/full/saves/exports/`. Keep a copy
-  before exchanging a save between devices.
+  before exchanging a save between devices. The raw `.sav` excludes
+  [mod data](mod-api-ds.md#persistence), which stays in the local profile.
 * To add an event card you own, drop a Gen 5 `.pgf` file (204 bytes) while
   standing still in the field. Read the result and save after a successful
   import. The game handles gift pickup and redemption.

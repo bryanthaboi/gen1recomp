@@ -28,6 +28,7 @@ local Profile = require("src.core.game4.Profile")
 local SaveCheck = require("src.core.game4.SaveCheck")
 local State = require("src.core.game4.State")
 local ModHost = require("src.core.game4.ModHost")
+local DSHost = require("src.mods.DSHost")
 local Lifecycle = require("src.core.game4.Lifecycle")
 local Font = require("src.core.game4.Font")
 local Starter = require("src.core.game4.Starter")
@@ -123,6 +124,7 @@ function Game4:load()
   Input:applyBindings(self.options.bindings)
   self.title = require("src.core.game4.Title").new(self, self:openSlot())
   self.title:startOpening(self)
+  DSHost.ready(self)
 end
 
 -- OS_ResetSystem after the credits: the opening movie again, and the save read
@@ -227,11 +229,15 @@ function Game4:speedCategory()
   return "overworld"
 end
 
-function Game4:logicSpeed()
+local function nativeSpeed(self)
   if self.speedOverride then return GameSpeed.clamp(self.speedOverride) end
   -- So do the scenes after a League win, whose music has a fixed length.
   if self.title or self.pc and self.pc.realtime then return 1 end
   return GameSpeed.clamp(self.options[GameSpeed.optionKey(self:speedCategory())])
+end
+
+function Game4:logicSpeed()
+  return DSHost.speed(self,nativeSpeed)
 end
 
 function Game4:_cycleSpeed(dir)
@@ -822,6 +828,7 @@ function Game4:step(dt)
     if not (self.motion and self.motion.update) then Wander.update(self,dt) end
   end
   Phone.sound(self,dt)
+  DSHost.step(self,dt)
   Input:step()
   if self.menu and self.menu.recomp and self.menu.recomp:captureInput() then return end
   if self.blockedDir and not Input:isDown(self.blockedDir) then self.blockedDir = nil end
@@ -994,6 +1001,7 @@ function Game4:draw()
   g.setColor(1, 1, 1, 1)
   Preferences.present(self.canvas,self.dualScreen and self.bottom or nil)
   g.pop()
+  DSHost.hud(self,Preferences.hudViewport)
   if self.touchControls then self:fitPad(); self.touchControls:draw() end
 end
 

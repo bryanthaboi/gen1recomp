@@ -74,6 +74,19 @@ function P.viewport(dual)
   return math.floor((w-512*scale)/2),y,scale
 end
 
+-- render.hud draws in window units over the primary 256×192 display.
+-- Fit both screens together, then report the top screen in window units.
+function P.hudViewport(game)
+  local g=love.graphics
+  local width,height=g.getDimensions()
+  local pw,ph=width,height
+  if g.getPixelDimensions then pw,ph=g.getPixelDimensions() end
+  local x,y,scale=P.viewport(game.dualScreen)
+  return {width=width,height=height,gameX=x,gameY=y,
+    gameWidth=512*scale,gameHeight=384*scale,scale=2*scale,
+    dpiX=width>0 and pw/width or 1,dpiY=height>0 and ph/height or 1}
+end
+
 -- OptionsApp's paper shade (palette 2, color 13).
 local function paper() return 231/255,239/255,239/255 end
 

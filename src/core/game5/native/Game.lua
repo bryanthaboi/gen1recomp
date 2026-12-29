@@ -1,6 +1,9 @@
 -- Full cartridge-backed Black session. Aletheia runs in a windowless game
 -- core, while this object owns the DS controls, renderer and player profile.
 local Base=require("src.core.Game5")
+local DSHost=require("src.mods.DSHost")
+local Lifecycle=require("src.core.game5.Lifecycle")
+local ModSave=require("src.core.game5.ModSave")
 local Client=require("src.core.game5.native.Client")
 local Local=require("src.core.game5.native.Local")
 local Audio=require("src.core.game5.native.Audio")
@@ -35,6 +38,7 @@ function Game.new(paths,rom)
 end
 
 Game.configureDSBindings=Bindings.configure
+Game.modSaveContext=ModSave.current
 
 function Game:load()
   self.host=SaveData.loadOptions()
@@ -72,6 +76,10 @@ function Game:load()
   end)
   self.audio=Audio.new(self)
   if not ok then self:failed(err) end
+  if self.native then
+    DSHost.start(self,"black")
+    DSHost.ready(self)
+  end
 end
 
 function Game:failed(err)
@@ -85,6 +93,10 @@ function Game:failed(err)
 end
 
 function Game:applyAudio() self.audio:apply() end
+
+function Game:logicSpeed()
+  return DSHost.speed(self,Base.logicSpeed)
+end
 
 function Game:speedCategory()
   if self.mode=="battle" then
@@ -242,6 +254,7 @@ function Game:received()
   if self.peer then displayFrame(self.peer) end
   if frame.video>0 then self.dirty=true end
   Walk.after(self,C)
+  Lifecycle.received(self)
 end
 
 local function clearPen(game)
@@ -362,6 +375,7 @@ end
 function Game:keys()
   if self.androidFile then return 0 end
   local held=0
+  DSHost.step(self,1/hz)
   Input:step()
   local frame=self.native.frame
   local fieldMenu=has(frame.flags,C.BLACK_X_MENU)
@@ -391,6 +405,7 @@ function Game:submit(draw,sound)
   local req=self.native.input
   Microphone.frame(self)
   req.flags=bor(draw and C.BLACK_VIDEO or 0,sound and 0 or C.BLACK_HOLD_AUDIO,self.request or 0)
+  if DSHost.active(self) then req.flags=bor(req.flags,C.BLACK_MODS) end
   req.zoom=math.floor(self.field.zoom*4096+0.5)
   if self.donorFrames then
     -- One neutral sample submits the batch. The next one reads the
@@ -571,6 +586,17 @@ function Game:fitPad()
   Base.fitPad(self)
 end
 
+local function hudViewport(game)
+  local view=Preferences.hudViewport(game)
+  local v=game.androidView
+  if v then
+    view.gameX,view.gameY=v.x+v.k*view.gameX,v.y+v.k*view.gameY
+    view.gameWidth,view.gameHeight=v.k*view.gameWidth,v.k*view.gameHeight
+    view.scale=v.k*view.scale
+  end
+  return view
+end
+
 function Game:draw()
   local g=love.graphics
   g.push("all")
@@ -589,6 +615,7 @@ function Game:draw()
   Preferences.present(self.canvas,dual and self.bottom or nil)
   if v then Android.toolbar(self,v) end
   g.pop()
+  DSHost.hud(self,hudViewport)
   self.touchControls:draw()
 end
 
@@ -808,6 +835,7 @@ function Game:reset()
   if self.done then return end
   if self.donor then self.donor:stop() end
   self.done=true
+  DSHost.close(self)
   DeferredWrite.flush("options")
   Input:disarmCapture()
   Input:applyBindings(self.host.bindings)

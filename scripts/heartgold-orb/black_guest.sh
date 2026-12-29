@@ -23,7 +23,7 @@ echo "Black guest $mode $scenario"
 case "$scenario" in
   skins) family=entralink-skins ;;
   single_hall_of_fame) family=hof ;;
-  single_intro*) family=single-intro ;;
+  single_intro*|mod_api) family=single-intro ;;
   single_mail) family=mail ;;
   single_recorder) family=subway ;;
   dream*|entralink*|musical*|subway*|transfer*) family=${scenario%%_*} ;;

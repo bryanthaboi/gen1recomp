@@ -57,6 +57,8 @@ static int black_channel_music[16];
 static char black_prompt[1024];
 static u32 black_messages;
 
+#include "mod_events.inc"
+
 /* One local DS radio per profile. Its packets ride on the same private
  * controller socket as the LCDs. No host name, port, relay or external
  * traffic is involved. Both consoles advance at the same frame rate. */
@@ -541,12 +543,16 @@ static void black_inspect(const BwModState *state, const AccPlayer *player)
     }
 }
 
+#include "mod_party.inc"
+#include "mod_battle.inc"
+
 static void black_battle(const BwModState *s)
 {
     Bt b;
     BlackFrame *f = &black_frame;
     f->flags |= BLACK_BATTLE;
     if (!bt_read(&b)) return;
+    if (black_input.flags & BLACK_MODS) black_mod_battle(&b, f);
     f->battle_rule = b.rule;
     if (b.in) {
         f->battle_screen = b.bag ? 197 : b.plist ? 198 : b.screen;
@@ -763,6 +769,10 @@ static void black_status(void)
     f->party = (int)s->party_count();
     f->badges = (int)s->badge_count();
     f->money = (int)s->money();
+    if (black_input.flags & BLACK_MODS) {
+        black_mod_profile(gd, f);
+        black_mod_party(s, f);
+    }
     if (GFL_USE_GetCurrentBgmId) f->bgm = GFL_USE_GetCurrentBgmId();
     AccPlayer p;
     if (!(f->flags & BLACK_BATTLE) && bw_overlay_is_loaded(21) && acc_world_player(&p)) {
@@ -898,6 +908,7 @@ static void black_end(BootRun *run)
     if (!(f->flags & BLACK_FREE) || zoom < 256 || zoom > 65536) zoom = 4096;
     g3d_hw_set_view_scale(zoom, zoom);
     black_actions();
+    black_mod_observe(f);
     f->slot = bw_slots_current();
     if ((f->flags & BLACK_TITLE_MENU) || f->transfer == 1) f->slot_count = bw_slots_count();
     black_radio_end(f);

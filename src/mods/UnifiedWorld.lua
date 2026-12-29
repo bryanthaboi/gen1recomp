@@ -13,7 +13,7 @@ local METHOD_SET = {}
 for _, name in ipairs(UnifiedWorld.METHODS) do METHOD_SET[name] = true end
 local MODULES = {
   "src.world.WorldAPI", "src.world.gen2.WorldAPI", "src.world.game3.WorldAPI",
-  "src.world.game4.WorldAPI",
+  "src.world.game4.WorldAPI", "src.world.game5.WorldAPI",
 }
 local DIRS = { up = true, down = true, left = true, right = true }
 local SCRIPT_CANCEL = setmetatable({}, { __mode = "k" })
@@ -83,16 +83,20 @@ function UnifiedWorld.modFlag(save, modId, key, value, emit)
   flags = flags or {}
   bucket.worldFlags = flags
   flags[key] = value or nil
-  if before ~= value then
+  if emit and before ~= value then
     emit("flag.changed", { name = "mod." .. modId .. "." .. key, value = value })
   end
   return true
 end
 
-function UnifiedWorld.supports(name, generation, version)
+function UnifiedWorld.supports(name, generation, version, engineRequire)
   if not METHOD_SET[name] then return false, "unknown world method" end
   if not MODULES[generation] then return false, "unsupported generation" end
-  if generation == 4 then return require(MODULES[4]).supports(name) end
+  if generation == 4 or generation == 5 then
+    -- This is a public capability query, not a mod requiring engine internals.
+    local adapter = (engineRequire or require)(MODULES[generation])
+    return adapter.supports(name)
+  end
   return true
 end
 
@@ -104,8 +108,8 @@ end
 
 function UnifiedWorld.new(gameProvider, generation, version, modId, engineRequire)
   local req = engineRequire or require
-  -- HeartGold's own adapter already answers in the portable shape.
-  if generation == 4 then return req(MODULES[4]).new(gameProvider, modId) end
+  -- DS adapters already answer in the portable shape.
+  if generation == 4 or generation == 5 then return req(MODULES[generation]).new(gameProvider, modId) end
   local Ids = req("src.mods.UnifiedIds")
   local facade = {}
   local queueFn

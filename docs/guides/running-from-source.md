@@ -10,9 +10,13 @@ scripts/run.sh
 
 then `love .` for later launches.
 
-For the [HeartGold preview](../heartgold.md), use a raw US Nintendo DS dump
+For [HeartGold](../heartgold.md), use a raw US Nintendo DS dump
 with `love . --game=heartgold --rom="/path/to/HeartGold.nds"`. Once imported,
 `love . --game=heartgold` opens the title directly.
+
+For [Black](../black.md), follow the [combined build guide](../johto-unova.md)
+to include the native runtime. [DS mods](../mod-api-ds.md) run in HeartGold
+and full Black. The separate [Route 1 preview](../black-preview.md) has no mod support.
 
 ## The `baseroms/` drop folder
 
@@ -28,7 +32,7 @@ Where the folder is looked for:
 - inside the portable folder when `portable.txt` is present.
 
 A file is identified by its SHA-1. The size is only a gate: a clean dump is
-1, 2, 16 or 128 MiB, so a file of any other size is skipped
+1, 2, 16, 128 or 256 MiB, so a file of any other size is skipped
 without being read. The filename is ignored on purpose, because a name proves
 nothing and the importer re-verifies the hash before it writes a cache.
 

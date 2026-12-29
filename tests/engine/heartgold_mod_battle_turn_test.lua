@@ -1,7 +1,7 @@
 -- #2898: Narrow end-to-end proof that an API 3 mod loaded through normal
--- gated Game4 startup can observe a real native battle, read a real snapshot,
+-- Game4 startup can observe a real native battle, read a real snapshot,
 -- submit one valid move applied once by the engine (PP + HP), and have stale
--- intent replays refused with zero effect. Keeps a public gate-off control.
+-- intent replays refused with zero effect. Includes an untargeted control.
 package.path = "./?.lua;./?/init.lua;" .. package.path
 
 local bit = require("bit")
@@ -10,7 +10,7 @@ local Session = require("tests.support.heartgold_session")
 
 local MOD_ID = "hg_api3_battle_turn"
 local MOD_MANIFEST = ('{"id":"%s","name":"HG API3 Battle Turn","version":"1.0.0",'
-  .. '"api":3,"games":["all"],"entry":"main.lua"}'):format(MOD_ID)
+  .. '"api":3,"games":["%s"],"entry":"main.lua"}')
 local MOD_MAIN = [[
 local mod = ...
 local out = mod.exports
@@ -150,9 +150,9 @@ local function makeBattleCart()
   return cart
 end
 
-local function bootBattleSession(seedFiles, eligibleOverride)
+local function bootBattleSession(seedFiles, targeted)
   local files = copyTable(seedFiles)
-  files["mods/" .. MOD_ID .. "/manifest.json"] = MOD_MANIFEST
+  files["mods/" .. MOD_ID .. "/manifest.json"] = MOD_MANIFEST:format(MOD_ID, targeted and "gen4" or "all")
   files["mods/" .. MOD_ID .. "/main.lua"] = MOD_MAIN
 
   local c = Session.start({ canRestart = false, initialFiles = files })
@@ -195,16 +195,7 @@ local function bootBattleSession(seedFiles, eligibleOverride)
     bank = function() return { emitters = {} } end,
   }, { __index = function() return nop end })
 
-  local Targets = require("src.mods.ModTargets")
   local Runtime = require("src.mods.Runtime")
-  local origEligible = Targets.eligible
-  if eligibleOverride then
-    Targets.eligible = function(version, generation)
-      if version == "heartgold" then return generation == nil or generation == 4 end
-      return origEligible(version, generation)
-    end
-  end
-
   local g = c.play("heartgold")
   g.world.tile = function() return 0 end
   g.world.weather = function() return 0 end
@@ -230,7 +221,6 @@ local function bootBattleSession(seedFiles, eligibleOverride)
     g = g,
     cart = cart,
     Runtime = Runtime,
-    Targets = Targets,
     waitForChoose = waitForChoose,
     continueGame = function()
       c.enterHgContinueMenu(g)
@@ -239,11 +229,10 @@ local function bootBattleSession(seedFiles, eligibleOverride)
       g.title:action(g, "z")
       T.eq(g.title, nil, "Continue entered the field")
     end,
-    finish = function() Targets.eligible = origEligible end,
   }
 end
 
--- Seed a valid HeartGold save with a level 5 Chikorita starter + saved enable/force.
+-- Seed a valid HeartGold save with a level 5 Chikorita starter + saved enable.
 local seedFiles
 do
   local init = Session.start({ initialFiles = {} })
@@ -265,43 +254,40 @@ do
 
   local opts = init.SaveData.loadOptions()
   init.SaveData.setModEnabled(opts, MOD_ID, true, "heartgold")
-  init.SaveData.setModForced(opts, MOD_ID, true, "heartgold")
-  T.check(init.SaveData.saveOptions(opts), "saved enable+force for API 3 battle fixture")
+  T.check(init.SaveData.saveOptions(opts), "saved enable for API 3 battle fixture")
   seedFiles = copyTable(init.files)
 end
 
--- ------- 1. Public gate-off control: locked boot runs native battle with zero mod callbacks
+-- ------- 1. An enabled games:["all"] mod runs native battle with zero mod callbacks
 do
-  local locked = bootBattleSession(seedFiles, false)
-  T.eq(locked.Targets.eligible("heartgold", 4), false, "production HeartGold gate remains closed")
-  T.eq(locked.g.mods, nil, "locked boot mounts no mod loader")
-  T.eq(locked.Runtime.wants("battle.started"), false, "no battle.started listener on locked boot")
-  T.eq(locked.Runtime.wants("battle.turn_started"), false, "no battle.turn_started listener on locked boot")
-  T.eq(locked.Runtime.wants("battle.turn_ended"), false, "no battle.turn_ended listener on locked boot")
+  local untargeted = bootBattleSession(seedFiles, false)
+  T.eq(untargeted.g.mods, nil, "untargeted boot mounts no mod loader")
+  T.eq(untargeted.Runtime.wants("battle.started"), false, "no battle.started listener on untargeted boot")
+  T.eq(untargeted.Runtime.wants("battle.turn_started"), false, "no battle.turn_started listener on untargeted boot")
+  T.eq(untargeted.Runtime.wants("battle.turn_ended"), false, "no battle.turn_ended listener on untargeted boot")
 
-  locked.continueGame()
-  locked.g:startBattle(16, 4)
-  local b = assert(locked.g.battle, "locked Game4 started real native battle")
+  untargeted.continueGame()
+  untargeted.g:startBattle(16, 4)
+  local b = assert(untargeted.g.battle, "untargeted Game4 started real native battle")
   b.random = function() return 1 end
-  locked.waitForChoose()
+  untargeted.waitForChoose()
   local ppBefore, foeHpBefore = b.ally.pp["33"], b.foe.hp
   -- Ordinary player turn: field->command->moves->slot1 Tackle.
-  locked.g:action("z")
-  locked.g:action("z")
-  locked.g:action("z")
-  locked.waitForChoose()
-  T.eq(b.turns, 1, "locked native battle completed turn 1 normally")
-  T.eq(b.ally.pp["33"], ppBefore - 1, "locked native battle spent 1 PP on Tackle")
-  T.check(b.foe.hp < foeHpBefore, "locked native battle damaged foe")
-  T.eq(locked.g.player.modData, nil, "locked battle created no modData")
-  T.eq(love.quit(), true, "locked battle session quit cleanly")
-  locked.finish()
+  untargeted.g:action("z")
+  untargeted.g:action("z")
+  untargeted.g:action("z")
+  untargeted.waitForChoose()
+  T.eq(b.turns, 1, "untargeted native battle completed turn 1 normally")
+  T.eq(b.ally.pp["33"], ppBefore - 1, "untargeted native battle spent 1 PP on Tackle")
+  T.check(b.foe.hp < foeHpBefore, "untargeted native battle damaged foe")
+  T.eq(untargeted.g.player.modData, nil, "untargeted battle created no modData")
+  T.eq(love.quit(), true, "untargeted battle session quit cleanly")
 end
 
--- ------- 2. Isolated eligible startup -> real battle -> snapshot -> submit -> verify -> stale replay
+-- ------- 2. Explicit generation target -> real battle -> snapshot -> submit -> verify -> stale replay
 do
   local live = bootBattleSession(seedFiles, true)
-  local loader = assert(live.g.mods, "eligible Game4:load() started ModHost automatically")
+  local loader = assert(live.g.mods, "Game4:load() started ModHost automatically")
   local probe = assert(loader.exports[MOD_ID],
     "API 3 battle fixture loaded via normal startup: " .. table.concat(loader.errors, " / "))
   T.eq(#loader.errors, 0, "API 3 battle fixture loaded with zero errors")
@@ -402,7 +388,6 @@ do
     "replaying stale intents did not alter turn, PP, HP, menu, or events")
 
   T.eq(love.quit(), true, "eligible battle session quit cleanly")
-  live.finish()
 end
 
 Session.restore()

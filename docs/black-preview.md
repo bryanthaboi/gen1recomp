@@ -1,6 +1,8 @@
 # Black Route 1 preview
 
 For the game that continues past Route 1, use the [Unova package](black.md).
+Only full Black loads [API 3 mods](mod-api-ds.md). **Play preview** uses
+its own save and skips the mod loader even when mods are enabled for Black.
 
 This LÖVE 11.5 build covers English Pokémon Black from the opening movie through Route 1. It starts with two stacked screens. Black has its own layout setting and save. Switching screens or importing an updated cache leaves the save in place.
 

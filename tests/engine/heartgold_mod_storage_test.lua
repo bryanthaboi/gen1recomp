@@ -3,7 +3,7 @@
 -- mod.game on a real Game4 instance whose Game4:save stays callable), verifies
 -- cold Continue, independent slots, failed/abandoned same-slot replacement,
 -- non-minting title browsing, vanilla-Continue save.writing compatibility, and
--- a legacy Gen 1 Red control. Public HeartGold mod targeting remains closed.
+-- a legacy Gen 1 Red control.
 package.path = "./?.lua;./?/init.lua;" .. package.path
 
 local T = require("tests.harness").suite("HeartGold mod storage")
@@ -11,7 +11,7 @@ local Session = require("tests.support.heartgold_session")
 
 local MOD_ID = "hg_storage_probe"
 local MOD_MANIFEST = ('{"id":"%s","name":"HG Storage Probe","version":"1.0.0",'
-  .. '"api":2,"games":["all"],"entry":"main.lua"}'):format(MOD_ID)
+  .. '"api":3,"games":["heartgold"],"entry":"main.lua"}'):format(MOD_ID)
 local MOD_MAIN = [[
 local mod = ...
 local out = mod.exports
@@ -38,7 +38,7 @@ end)
 
 local API3_ID = "hg_storage_api3"
 local API3_MANIFEST = ('{"id":"%s","name":"HG Storage API3","version":"1.0.0",'
-  .. '"api":3,"games":["all"],"entry":"main.lua"}'):format(API3_ID)
+  .. '"api":3,"games":["gen4"],"entry":"main.lua"}'):format(API3_ID)
 local API3_MAIN = [[
 local mod = ...
 local out = mod.exports
@@ -76,48 +76,17 @@ local function bootCold(diskFiles, withApi3)
   end
 
   local c = Session.start({ initialFiles = files })
-  local ModTargets = require("src.mods.ModTargets")
-  T.check(ModTargets.eligible("heartgold") == false,
-    "public HeartGold mod targeting remains closed")
-
   local g = c.play("heartgold")
-  T.eq(type(g.save), "function", "Game4:save remains callable (not a table surrogate)")
-  T.eq(g.mods, nil, "ordinary HeartGold boot does not mount a public mod loader")
-
-  local Loader = require("src.mods.Loader")
+  T.eq(type(g.save), "function", "Game4:save remains callable")
   local Title = require("src.core.game4.Title")
   local Actors = require("src.core.game4.Actors")
   local Encoder = require("src.core.SaveSerializer")
 
-  -- Run the real Loader first with public ModTargets untouched: HeartGold stays gated off.
-  local loader = Loader.new({ fs = c.fs, generation = 4, version = "heartgold" })
-  loader.game = g
-  T.eq(loader:load({}), true, "gated HeartGold loader finishes without errors")
-  T.eq(#loader.loaded, 0, "public HeartGold gate loads zero mods")
-  local modEntry = assert(loader.mods[MOD_ID], "Loader discovered sandboxed probe mod")
-  T.eq(modEntry.state, "wrong_generation", "public HeartGold gate skips probe as wrong_generation")
-
-  -- Mount the discovered mod through the real sandboxed Loader:_loadMod seam
-  -- strictly inside this isolated test instance (no public activation).
-  loader:_loadMod(modEntry)
-  local probe = assert(loader.exports[MOD_ID], "sandboxed mod published exports")
-  local api3
-  if withApi3 then
-    local mod3 = assert(loader.mods[API3_ID], "Loader discovered API 3 probe mod")
-    T.eq(mod3.state, "wrong_generation", "public HeartGold gate skips API 3 probe")
-    loader:_loadMod(mod3)
-    api3 = assert(loader.exports[API3_ID], "sandboxed API 3 mod published exports")
-  end
-
-  g.mods = loader
-  g.modStatus = { loaded = { { id = MOD_ID, version = "1.0.0", api = 2 } } }
+  local loader = assert(g.mods, "Game4 loaded the targeted storage probe")
+  local probe = assert(loader.exports[MOD_ID], table.concat(loader.errors, " / "))
+  local api3 = withApi3 and assert(loader.exports[API3_ID], "second API 3 mod published exports")
   T.eq(probe.game(), g, "mod.game resolves to the live Game4 instance")
-
-  -- Re-open the active slot with loader attached so State.close records defaults,
-  -- increments titleRevision, and matches a live title screen.
-  local preview = g:openSlot()
-  g.title = Title.new(g, preview)
-  if preview then g.title.mode = "menu" end
+  if g.title.save then g.title.mode = "menu" end
 
   local function readOptions()
     local raw = c.files["options.lua"]

@@ -6,6 +6,11 @@ The launcher and RECOMP settings are shared. Each game keeps its own
 save slots and extracted data. The installation packages contain no
 cartridges or player saves.
 
+In **Mods**, select **HeartGold** or **Black** to set which mods run
+in each game. Both support [API 3](mod-api-ds.md) with different battle
+and save features. The [DS Step Journal](../mods/examples/example_ds_journal/)
+works with both games.
+
 ## Playing on Android
 
 Use **Gen1Recomp HG + Black** on an ARM64 phone with Android 9 or later.
@@ -65,8 +70,9 @@ download the SDL source and Gradle dependencies.
 python3 scripts/build_johto_unova_android.py --fetch
 ```
 
-Omit `--fetch` for subsequent offline builds. The signed test APK is
+Omit `--fetch` for subsequent offline builds. The signed test APK defaults to
 `dist/android/johto-unova/Gen1Recomp-HeartGold-Black-arm64.apk`.
+Use `--output dist/testing/johto-unova.apk` to keep an earlier APK.
 For shader preset conversion, provide the existing Android shader bridge
 or set `SHADERFX_BRIDGE_ANDROID_DIR` to a directory containing
 `arm64-v8a/liblibrashader_bridge.so`. Set `SHADERFX_BRIDGE_REQUIRED=1`
@@ -80,8 +86,9 @@ the same socket protocol. The guest simulates the file picker.
 
 Build the [OrbStack test image](heartgold-orbstack.md) first.
 Set `HEARTGOLD_ROM` and `BLACK_ROM` to the original cartridge files,
-`HG_SLOT` to a copy of a HeartGold field save with a badge and
+`HG_SLOT` to a copy of the HeartGold Fog Badge save facing Morty and
 `BW_SLOT` to a copy of a raw 512 KiB Black save inside the Move Family house.
+Both checkpoints need a free tile to the south for the step counter check.
 
 ```sh
 bash scripts/heartgold-orb/black-build.sh
@@ -89,7 +96,7 @@ build=.build/ds-game/android
 cmake --build "$build/core" --target guest_worker
 mkdir -p "$build/check"
 cp "$build/core/black-core" .build/black-full/orb-host/runtime/libblack.so "$build/check/"
-JOHTO_TEST_PICKER=1 bash scripts/heartgold-orb/johto-unova-test.sh \
+JOHTO_TEST_MODS=1 JOHTO_TEST_PICKER=1 bash scripts/heartgold-orb/johto-unova-test.sh \
   dist/Johto-Unova "$build/check" "$HG_SLOT" "$BW_SLOT"
 ```
 
@@ -97,4 +104,8 @@ The full round trip imports both games into an empty guest profile,
 declines keeping Black's ROM, loads HeartGold, switches display layout,
 saves, boots Black, enters the Move Family house and reloads HeartGold.
 The test compares the saved HeartGold bytes across the switch.
+`JOHTO_TEST_MODS=1` installs DS Step Journal in the guest profile and
+checks its HUD, map entries and one step south in each game. Omit that
+flag to check the same round trip without mods. `JOHTO_TEST_PICKER=1`
+exercises the simulated Android file picker.
 See the [playtest notes](black-testing.md) for individual scenarios.

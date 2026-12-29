@@ -392,7 +392,7 @@ function ManagerState:detailRows(m)
   local loader = self.game.mods
   local version, gen = self:targetGame()
   if loader and loader.setGen2Forced and not Runtime.safeMode
-      and ModTargets.eligible(version, gen)
+      and ModTargets.canForce(version, gen)
       and not ModTargets.supports(m, version, gen) then
     rows[#rows + 1] = {
       label = m.gen2Forced and Strings("DON'T TRY HERE") or Strings("TRY HERE ANYWAY"),

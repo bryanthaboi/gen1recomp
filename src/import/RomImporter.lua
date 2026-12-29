@@ -1,4 +1,5 @@
 local GameVersion = require("src.core.GameVersion")
+local ModTargets = require("src.mods.ModTargets")
 local GamepadMap = require("src.core.GamepadMap")
 local Logger = require("src.core.Logger")
 local Strings = require("src.core.Strings")
@@ -2423,7 +2424,7 @@ function RomImporter.new(onComplete, opts)
     end
   end
 
-  if GameVersion.isStandard(self.tab) then
+  if ModTargets.eligible(self.tab) then
     self.modScope = self.tab
   end
 
@@ -7391,7 +7392,7 @@ end
 -- Every mod that targets this game, switched on or off: CartStore.capture
 -- pins the off ones too, so they are part of the cart it would write.
 function RomImporter:_cartCaptureCount(version)
-  if not GameVersion.VERSIONS[version] then return 0 end
+  if not GameVersion.isStandard(version) then return 0 end
   local cache = self._cartCaptureCache
   if cache and cache.version == version then return cache.n end
   local n = #cartModRows(self, version)
@@ -7421,7 +7422,7 @@ local function cartIdentity(st, id, title)
 end
 
 function RomImporter:_beginCartSave(version)
-  if not GameVersion.VERSIONS[version] then return end
+  if not GameVersion.isStandard(version) then return end
   local LauncherMods = require("src.mods.LauncherMods")
   local CartStore = require("src.carts.CartStore")
   local st = {
@@ -8024,7 +8025,7 @@ end
 -- pins, or nil when the panel is on a base game.
 function RomImporter:modCartPlan(listed)
   local version = self.modScope
-  if not version then return nil end
+  if not GameVersion.isStandard(version) then return nil end
   local id = self.activeCart and self.activeCart[version] or nil
   if not id then return nil end
   local report = self:cartPlan(version, listed)
@@ -8095,7 +8096,7 @@ end
 -- Point the MODS panel at one game (or nil for all of them) and relist, so
 -- every row's status is answered for that game.
 function RomImporter:_setModScope(version)
-  self.modScope = GameVersion.isStandard(version) and version or nil
+  self.modScope = ModTargets.eligible(version) and version or nil
   self:_refreshMods()
 end
 
@@ -8338,8 +8339,8 @@ function RomImporter:_setAllMods(want, confirmed)
     local mismatched = m.enabled ~= want
     if not self.modScope and type(m.enabledByVersion) == "table" then
       mismatched = false
-      for _, game in ipairs(GameVersion.standardOrder()) do
-        if m.enabledByVersion[game] ~= want then
+      for _, game in ipairs(GameVersion.ORDER) do
+        if ModTargets.selectable(m.manifest or m, game) and m.enabledByVersion[game] ~= want then
           mismatched = true
           break
         end
@@ -8370,7 +8371,7 @@ function RomImporter:_setAllMods(want, confirmed)
     return
   end
   self._modConfirm = nil
-  LauncherMods.setAllEnabled(ids, want, self.modScope)
+  LauncherMods.setAllEnabled(ids, want, self.modScope, self.mods)
   self:_refreshMods()
   self.modNotice = { ok = true, text = want
     and Strings("Enabled %d mods.", #ids)

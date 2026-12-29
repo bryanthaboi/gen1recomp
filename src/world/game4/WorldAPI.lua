@@ -3,6 +3,7 @@
 -- copies, and changes go through State, which keeps or refuses them whole.
 local UnifiedWorld = require("src.mods.UnifiedWorld")
 local activeSave = require("src.mods.ActiveSave")
+local DSHost = require("src.mods.DSHost")
 local Runtime = require("src.mods.Runtime")
 local State = require("src.core.game4.State")
 local Ids = require("src.mods.gen4.Ids")
@@ -23,7 +24,7 @@ end
 
 function methods.party(game, p)
   local out = {}
-  for slot, record in ipairs(p.party) do out[slot] = Records.mon(game.cart, record) end
+  for slot, record in ipairs(p.party) do out[slot] = Records.mon(game.cart, record, p) end
   return out
 end
 
@@ -64,7 +65,8 @@ function methods.setFlag(game, p, modId, name, value)
   if key then
     local open, why = State.open(game)
     if not open then return nil, why end
-    return UnifiedWorld.modFlag(p, modId, key, value, Runtime.emit)
+    local emit = DSHost.active(game) and Runtime.wants("flag.changed") and Runtime.emit
+    return UnifiedWorld.modFlag(p, modId, key, value, emit)
   end
   if State.flag(p, name) == nil then return nil, "invalid or unknown flag" end
   return State.setFlag(game, name, value)

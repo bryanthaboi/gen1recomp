@@ -35,8 +35,11 @@ for _, desktopOS in ipairs({ "OS X", "Linux" }) do
   eq(c.Strings("BACK"), "CBACK", "S1 " .. desktopOS .. " cold boot: launcher uses Red-only catalog BACK=CBACK")
   eq(c.Strings("ZOOM"), "CZOOM", "S1 " .. desktopOS .. " cold boot: launcher uses Red-only catalog ZOOM=CZOOM")
 
-  local readsBeforeHg = c.schemaReads
   local hg = c.play("heartgold")
+  -- Loader discovery may check for an old schema file. Native menus have
+  -- no reason to read one after the loader has found no compatible mods.
+  local readsBeforeMenu = c.schemaReads
+  eq(c.files["mod_option_schemas.json"], nil, "no Red schema exported by HeartGold")
   eq(hg.mods, nil, "S1 " .. desktopOS .. " cold boot: HG runs with no mod loader")
   eq(c.Strings("BACK"), "BACK", "S1 " .. desktopOS .. " cold boot: HG does NOT inherit CBACK")
   eq(c.Strings("ZOOM"), "ZOOM", "S1 " .. desktopOS .. " cold boot: HG does NOT inherit CZOOM")
@@ -47,7 +50,7 @@ for _, desktopOS in ipairs({ "OS X", "Linux" }) do
     "S1 " .. desktopOS .. " cold boot: HG Recomp draws native ZOOM (not CZOOM): " .. recompInk)
   check(recompInk:find("|BACK", 1, true) ~= nil and not recompInk:find("CBACK", 1, true),
     "S1 " .. desktopOS .. " cold boot: HG Recomp draws native BACK (not CBACK): " .. recompInk)
-  eq(c.schemaReads, readsBeforeHg, "S1 " .. desktopOS .. " cold boot: HG never reads mod_option_schemas.json")
+  eq(c.schemaReads, readsBeforeMenu, "S1 " .. desktopOS .. " cold boot: HG menus ignore mod schemas")
 
   -- Return from HG to launcher -> launcher restores catalog
   eq(love.quit(), true, "S1 " .. desktopOS .. " return from HG stays in process")
@@ -186,8 +189,10 @@ do
   eq(redExports.tapped, 1, "S3 iOS: zero stale touch dispatch in launcher after Red unmount")
 
   -- Launch HeartGold in same process -> Down MUST move title cursor 1 -> 2, touch opens menu, native labels
-  local readsBeforeHg = c.schemaReads
   local hg = c.play("heartgold")
+  local readsBeforeMenu = c.schemaReads
+  check(not (c.files["mod_option_schemas.json"] or ""):find("red_iso_fixture", 1, true),
+    "S3 iOS: no Red schema survives HeartGold discovery")
   eq(hg.mods, nil, "S3 iOS: HG has no mod loader")
   eq(c.Strings("BACK"), "BACK", "S3 iOS: HG BACK is native (no RBACK/CBACK leak)")
   eq(c.Strings("ZOOM"), "ZOOM", "S3 iOS: HG ZOOM is native (no RZOOM/CZOOM leak)")
@@ -218,7 +223,7 @@ do
     end
   end
 
-  eq(c.schemaReads, readsBeforeHg, "S3 iOS: HG never reads mod_option_schemas.json")
+  eq(c.schemaReads, readsBeforeMenu, "S3 iOS: HG menus ignore mod schemas")
   c.SaveData.invalidateOptionsCache()
   eq(c.SaveData.loadOptions().musicVol, 6, "S3 iOS: saved musicVol intact")
   eq(c.SaveData.modEnabled(c.SaveData.loadOptions(), "red_iso_fixture", "red"), true,

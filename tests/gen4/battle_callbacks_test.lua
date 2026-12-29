@@ -120,6 +120,7 @@ local function play(loader)
   g.challenge=nil -- restore Game4:challenge in place of field_run's instant win
   g.audio.update,g.audio.fanfare,g.audio.fanfarePlaying,g.audio.effectPlaying=quiet,quiet,quiet,quiet
   g.mods=loader
+  if loader then loader.game=g end
   math.randomseed(123)
   local frame=0
   local function tap(keys)

@@ -24,13 +24,15 @@ def copy_game(source, target):
         names = set(game.namelist())
         if len(names) != len(game.namelist()) or game.testzip() is not None:
             raise ValueError(f"Corrupt or duplicate entry in {source}")
-        required = ("main.lua", "conf.lua", "src/import/LauncherView.lua",
-                    "src/core/Game4.lua", "src/core/game4/frontier/App.lua",
-                    "src/core/game4/pokeathlon/Course.lua", "src/core/game4/Credits.lua",
-                    "src/import/gen4/Tables.lua", "src/core/Game5.lua",
-                    "src/core/game5/native/wire.h", "src/core/game5/native/Client.lua",
-                    "src/core/game5/native/SingleRelearn.lua", "src/core/game5/Audio.lua",
-                    "tools/rom_manifest_heartgold.json", "tools/rom_manifest_black.json")
+        # Loader, adapters, and native client must all come from this source
+        # tree. A hand-picked list missed stale helpers when switching branches.
+        modules = {path.relative_to(ROOT).as_posix() for path in (ROOT / "src").rglob("*.lua")}
+        shipped = {name for name in names if name.startswith("src/") and name.endswith(".lua")}
+        if modules != shipped:
+            raise ValueError(f"Repackage Black before combining. Source mismatch: {min(modules ^ shipped)}")
+        required = ["main.lua", "conf.lua", "src/core/game5/native/wire.h",
+                    "tools/rom_manifest_heartgold.json", "tools/rom_manifest_black.json",
+                    *sorted(modules)]
         for path in required:
             if path not in names or game.read(path) != (ROOT / path).read_bytes():
                 raise ValueError(f"Repackage Black before combining. Missing or outdated {path}")

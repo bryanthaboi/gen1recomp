@@ -227,8 +227,8 @@ local NO_FIXES = {}
 -- Launcher column order.
 GameVersion.ORDER = { "red", "blue", "yellow", "gold", "silver", "crystal", "firered", "leafgreen", "ruby", "sapphire", "emerald", "heartgold", "black" }
 
--- A preview appears in the launcher and importer, but has its own save
--- format and no integration with mods, custom carts, BOX or online play.
+-- A preview has its own save format and no custom carts, BOX or online
+-- play. ModTargets separately controls explicit mod support.
 function GameVersion.isStandard(id)
   local info = GameVersion.VERSIONS[id]
   return info ~= nil and not info.preview

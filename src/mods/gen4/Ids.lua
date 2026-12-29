@@ -14,12 +14,7 @@ for number, name in pairs(MapNames) do mapNumbers[name] = number end
 function Ids.map(number) return MapNames[number] end
 function Ids.mapNumber(name) return mapNumbers[name] end
 
-local function spell(text)
-  text = text:gsub("’", ""):gsub("'", ""):gsub("é", "E"):gsub("É", "E")
-    :gsub("♀", "_F"):gsub("♂", "_M")
-  text = text:upper():gsub("[^%w]+", "_"):gsub("^_+", ""):gsub("_+$", "")
-  return text ~= "" and text or nil
-end
+local spell = require("src.mods.UnifiedIds").spell
 
 local function read(cart)
   local self = setmetatable({ names = {}, numbers = {} }, Ids)

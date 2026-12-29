@@ -2,6 +2,8 @@
 # Run a combined release against disposable copies of both games' checkpoints.
 # Usage: HEARTGOLD_ROM=... BLACK_ROM=... bash scripts/heartgold-orb/johto-unova-test.sh \
 #        <build folder> <linux-arm64 runtime> <HG .lua slot> <Black .sav>
+# JOHTO_TEST_MODS=1 also walks one tile south in both games. Use the Fog
+# Badge checkpoint facing Morty and the Move Family checkpoint.
 set -euo pipefail
 if [[ ${1:-} == --guest ]]; then
   [[ -f /.dockerenv && "$POKEPORT_IDENTITY" == black-test-johto-orb ]]
@@ -10,6 +12,11 @@ if [[ ${1:-} == --guest ]]; then
   mkdir -p "$data/saves/heartgold"
   cp /in/heartgold.lua "$data/saves/heartgold/slot1.lua"
   cp /in/black.sav /tmp/black.sav
+  if [[ ${JOHTO_TEST_MODS:-0} == 1 ]]; then
+    journal="$data/mods/example_ds_journal"
+    mkdir -p "$journal"
+    cp /in/journal/{manifest.json,main.lua} "$journal/"
+  fi
   export BLACK_TEST_SAVE=/tmp/black.sav
   for version in heartgold black; do
     echo "Importing $version"
@@ -45,6 +52,12 @@ fi
 [[ -f "$3" && -f "$4" && $(stat -f %z "$4") == 524288 ]]
 root=$(cd "$(dirname "$0")/../.." && pwd)
 abspath() { printf '%s/%s\n' "$(cd "$(dirname "$1")" && pwd)" "$(basename "$1")"; }
+mod_args=(-e JOHTO_TEST_MODS="${JOHTO_TEST_MODS:-0}")
+if [[ ${JOHTO_TEST_MODS:-0} == 1 ]]; then
+  journal="$root/mods/examples/example_ds_journal"
+  [[ -f "$journal/manifest.json" && -f "$journal/main.lua" ]]
+  mod_args+=(-v "$journal:/in/journal:ro")
+fi
 exec docker --context orbstack run --pull=never --init --rm --network none \
   --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 256 \
   --cpus 2 --memory 3g --memory-swap 3g --shm-size 256m \
@@ -52,6 +65,7 @@ exec docker --context orbstack run --pull=never --init --rm --network none \
   --tmpfs /home/ubuntu:rw,exec,uid=1000,gid=1000,size=1500m \
   -e HG_JOB_LIMIT=180 -e SDL_AUDIODRIVER=dummy -e ALSOFT_DRIVERS=null \
   -e JOHTO_TEST_PICKER="${JOHTO_TEST_PICKER:-0}" \
+  "${mod_args[@]}" \
   -e POKEPORT_IDENTITY=black-test-johto-orb -e POKEPORT_BACKGROUND=1 \
   -v "$root/scripts/heartgold-orb:/scripts:ro" -v "$root/tests/drivers:/drivers:ro" \
   -v "$(abspath "$1/Johto-Unova.love"):/game/Johto-Unova.love:ro" \

@@ -1395,10 +1395,10 @@ end
 
 -- MODS panel scope row: which game the list is answering for, plus dedicated Profile control (cycle + gear).
 local function modScopeOptions(imp)
-  local GameVersion = require("src.core.GameVersion")
+  local ModTargets = require("src.mods.ModTargets")
   local options = { { id = nil, label = Strings("All games") } }
   for _, version in ipairs(SecretGames.order(imp)) do
-    if GameVersion.isStandard(version) and imp.ready and imp.ready[version] then
+    if ModTargets.eligible(version) and imp.ready and imp.ready[version] then
       options[#options + 1] =
         { id = version, label = GameVersion.info(version).label }
     end
@@ -1529,6 +1529,7 @@ end
 
 local function buildSaveCartRow(imp, x, y, w, m)
   local version = imp.modScope
+  if version and not GameVersion.isStandard(version) then return 0 end
   local h = m.btnH
   local gap = math.floor(8 * m.s)
   local label = Strings("Save as cart")
@@ -1691,11 +1692,12 @@ local function gameTabs(imp, modsOnly)
     return modsOnly and c.mods or c.list, c.colors
   end
   local list, colors, mods = {}, {}, {}
+  local ModTargets = require("src.mods.ModTargets")
   for _, g in ipairs(GAME_TABS) do
     if SecretGames.shown(imp, g.id) then
       list[#list + 1] = g
       colors[#colors + 1] = g.color
-      if GameVersion.isStandard(g.id) then mods[#mods + 1] = g end
+      if ModTargets.eligible(g.id) then mods[#mods + 1] = g end
     end
   end
   if type(imp) == "table" then
@@ -4293,12 +4295,17 @@ local function buildModGamesPicker(imp, m)
   local state, mod = imp._modGames, nil
   for _, entry in ipairs(imp.mods or {}) do if entry.id == state.id then mod = entry break end end
   if not mod then imp._modGames = nil return end
+  local ModTargets = require("src.mods.ModTargets")
+  local games = {}
+  for _, game in ipairs(gameTabs(imp, true)) do
+    if ModTargets.selectable(mod.manifest or mod, game.id) then games[#games + 1] = game end
+  end
   local rowH = m.btnH + math.floor(12 * m.s)
   local x, y, w, h, at, maxAt, fy, gap = pickerFrame(imp, m, state, "_modGames",
-    Strings("Enable for games"), #gameTabs(imp, true), rowH)
+    Strings("Enable for games"), #games, rowH)
   local py = Kit.scrollBegin(x, y, w, h, at, maxAt)
   local rw = w - Kit.scrollGutter(m.s)
-  for i, game in ipairs(gameTabs(imp, true)) do
+  for i, game in ipairs(games) do
     local ry = py + (i - 1) * (rowH + gap)
     local on = mod.enabledByVersion and mod.enabledByVersion[game.id] == true
     local key = "_modGames-row-" .. i
@@ -5191,7 +5198,9 @@ local function findGameOptions(imp)
   local out = { { key = nil, label = Strings("All games") } }
   local seen = {}
   local games = {}
-  for _, game in ipairs(gameTabs(imp, true)) do games[#games + 1] = game.id end
+  for _, game in ipairs(gameTabs(imp, true)) do
+    if imp.findKind ~= "carts" or GameVersion.isStandard(game.id) then games[#games + 1] = game.id end
+  end
   for _, version in ipairs(games) do
     local gen = GameVersion.generation(version)
     if gen and not seen[gen] then

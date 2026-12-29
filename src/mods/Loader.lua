@@ -146,6 +146,10 @@ local function moduleGeneration(name)
       or name == "src.core.Game4" then
     return 4
   end
+  if name:find("^src%.[%w_]+%.game5%.") or name:find("^src%.[%w_]+%.gen5%.")
+      or name == "src.core.Game5" then
+    return 5
+  end
   return nil
 end
 
@@ -155,11 +159,11 @@ local function crossGenerationDenial(name, generation)
   generation = generation or GameVersion.generation()
   if owner == nil or owner == generation then return nil end
   -- Gold and the GBA games already serve Gen 1 names through their
-  -- compatibility layers. HeartGold has no such adapters.
+  -- compatibility layers. The DS games have no such adapters.
   if owner == 1 and (generation == 2 or generation == 3) then return nil end
-  if generation == 4 then
-    return ("%s is a Gen %d engine module and this is a Gen 4 game; "
-      .. "use mod.game for the active game"):format(name, owner)
+  if generation == 4 or generation == 5 then
+    return ("%s is a Gen %d engine module and this is a Gen %d game. "
+      .. "Use mod.game for the active game"):format(name, owner, generation)
   end
   return ("%s is a Gen %d engine module and this is a Gen %d game; the structs "
     .. "it reads and writes are not this game's, so anything it stores lands "
@@ -505,7 +509,7 @@ function Loader:_loadState()
   -- Gold never changes whether it runs on Red (SaveData.modForced)
   self.gen2Forced = {}
   local version = self:_targetVersion()
-  if ModTargets.eligible(version, self.generation) then
+  if ModTargets.canForce(version, self.generation) then
     for id in pairs(options.modsGen2 or {}) do
       if SaveData.modForced(options, id, version, self.generation) then
         self.gen2Forced[id] = true
@@ -543,7 +547,7 @@ function Loader:_saveState()
   options.mods = options.mods or {}
   local scope = self:_enableScope()
   local version = self:_targetVersion()
-  local canForce = version and ModTargets.eligible(version, self.generation)
+  local canForce = version and ModTargets.canForce(version, self.generation)
   for id in pairs(self.mods) do
     -- a switch the cart owns is answered in the cart's scope by setEnabled,
     -- so it never rewrites what the base game runs
@@ -569,10 +573,15 @@ function Loader:_writeOptionSchemas()
   local fs = SaveData.persistenceFs(self.fs)
   if not (fs and fs.write) then return end
 
-  local mods = {}
+  local ds = self.version == "heartgold" or self.version == "black"
+  local mods, runtime = {}, {}
   for id, mod in pairs(self.mods) do
     if mod.enabled and not mod.failed then
       local schema = self.optionSchemas[id]
+      if ds and schema and mod.state == "loaded" and mod.manifest.api == 3
+          and not mod.manifest.options_schema then
+        runtime[id] = { version = mod.manifest.version, rows = schema }
+      end
       -- Keep the legacy manifest options_schema path visible to native
       -- consumers too. ManagerState loads this same data-only chunk on
       -- demand; using it here means older mods do not need to migrate to
@@ -592,25 +601,29 @@ function Loader:_writeOptionSchemas()
     end
   end
 
-  -- Do not create storage on a fresh mod-free boot, but do overwrite an old
-  -- snapshot when the current boot has no schemas so disabled/failed mods do
-  -- not leave stale native settings rows behind.
-  if next(mods) == nil
-      and not (fs.getInfo and fs.getInfo(OPTION_SCHEMAS_FILENAME)) then
-    return
+  local function write(path, entries, game)
+    -- Clear stale rows after a failed or disabled mod, without creating
+    -- storage on a fresh mod-free boot.
+    if not next(entries) and not (fs.getInfo and fs.getInfo(path)) then return end
+    local ok, encoded = pcall(Json.encode, {
+      schema_version = OPTION_SCHEMAS_VERSION, mods = entries, game = game,
+    })
+    if not ok then
+      Logger.warn("mod option schema export: failed to encode: %s", tostring(encoded))
+      return
+    end
+    local written, err = fs.write(path, encoded)
+    if not written then
+      Logger.warn("mod option schema export: failed to write: %s", tostring(err))
+    end
   end
 
-  local ok, encoded = pcall(Json.encode, {
-    schema_version = OPTION_SCHEMAS_VERSION,
-    mods = mods,
-  })
-  if not ok then
-    Logger.warn("mod option schema export: failed to encode: %s", tostring(encoded))
-    return
-  end
-  local written, err = fs.write(OPTION_SCHEMAS_FILENAME, encoded)
-  if not written then
-    Logger.warn("mod option schema export: failed to write: %s", tostring(err))
+  -- Preserve the native snapshot exactly. The DS launcher also needs the
+  -- last successful definitions for each game across intervening boots.
+  write(OPTION_SCHEMAS_FILENAME, mods)
+  if ds and not self.safeMode then
+    local ok, err = pcall(write, "mod_option_schemas_" .. self.version .. ".json", runtime, self.version)
+    if not ok then Logger.warn("DS option schema export failed: %s", tostring(err)) end
   end
 end
 
@@ -633,7 +646,7 @@ end
 function Loader:setGen2Forced(id, forced)
   if self.safeMode then return false, false end
   if not self.mods[id] then return false, false end
-  if not ModTargets.eligible(self:_targetVersion(), self.generation) then return false, false end
+  if not ModTargets.canForce(self:_targetVersion(), self.generation) then return false, false end
   self.gen2Forced[id] = forced or nil
   self:_saveState()
   local persisted = self:_targetVersion() ~= nil and self.fs.write ~= nil
@@ -1451,9 +1464,10 @@ local GEN3_API_DEFAULT = GEN3_API.firered
 
 function Loader.apiModule(kind, generation, version)
   generation = generation or GameVersion.generation(version)
-  -- Legacy and API 3 mods share HeartGold's native adapters.
-  if generation == 4 and kind == "world" then return UnifiedWorld.moduleFor(4) end
-  if generation == 4 and kind == "battle" then return UnifiedBattle.moduleFor(4) end
+  if generation == 4 or generation == 5 then
+    if kind == "world" then return UnifiedWorld.moduleFor(generation) end
+    if kind == "battle" then return UnifiedBattle.moduleFor(generation) end
+  end
   if generation == 3 then
     local row = type(version) == "string"
       and (GEN3_API[version] or (GameVersion.VERSIONS[version]
@@ -1841,7 +1855,7 @@ function Loader:_api(mod)
       modId, engineRequire)
     -- Expose a battle handle only when it has a native adapter. Otherwise
     -- access uses the same named refusal as the legacy API below.
-    local battlePath, battleReason = Loader.apiModule("battle", loader.generation, loader.version)
+    local battlePath = Loader.apiModule("battle", loader.generation, loader.version)
     if battlePath then
       api.battle = UnifiedBattle.new(gameProvider, loader.generation, loader.version,
         engineRequire)
@@ -1850,9 +1864,9 @@ function Loader:_api(mod)
       if surface == "content" then
         return UnifiedContent.supports(name, loader.generation, loader.version)
       elseif surface == "world" then
-        return UnifiedWorld.supports(name, loader.generation, loader.version)
-      elseif surface == "battle" and battleReason then
-        return false, battleReason
+        return UnifiedWorld.supports(name, loader.generation, loader.version, engineRequire)
+      elseif surface == "battle" then
+        return UnifiedBattle.supports(name, loader.generation)
       elseif surface == "hooks" or surface == "events" then
         return UnifiedCallbacks.supports(surface, name, loader.generation, loader.version)
       end

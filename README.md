@@ -8,15 +8,20 @@ This branch adds two DS games to the launcher. Each has its own save slots.
 Press **F6** to switch between one screen and two stacked screens.
 
 - [HeartGold](docs/heartgold.md) runs in Lua from New Bark Town through the
-  Pokémon League, Kanto and Red on Mt. Silver. Mods and external link play
-  are unavailable.
+  Pokémon League, Kanto and Red on Mt. Silver. External link play is unavailable.
 - [Black](docs/black.md) uses Aletheia and Eidos with the Lua launcher.
   The [playtest notes](docs/black-testing.md) cover the story, both credits
   sequences and postgame activities. Without the native runtime, the
   launcher offers a [Route 1 preview](docs/black-preview.md) with a separate save.
 
+HeartGold and the full Black runtime support [API 3 mods](docs/mod-api-ds.md)
+that explicitly target them. Select a game in the launcher and open **Mods**
+to manage it. Try the [DS Step Journal](mods/examples/example_ds_journal/).
+
 Follow the [combined build guide](docs/johto-unova.md) for Apple silicon
 and Android ARM64. Supply your own cartridges when importing each game.
+For code ownership, save formats and the Black worker protocol, start with
+[Developing HeartGold and Black](docs/johto-unova-development.md).
 
 <a href="https://recomplauncher.com/game/gen1recomp"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
@@ -166,7 +171,7 @@ Rebind any of these in-game under **OPTIONS > CONTROLS**.
 | `4`       | Cycle ZOOM through every level (free-roam overworld)   |
 | `F1`      | Save                                                   |
 | `F2`      | Load                                                   |
-| `F10`     | Open / close the mod manager                           |
+| `F10`     | Toggle the mod manager in Gen 1–3. In Black, leave the game. |
 
 COLORS, TILT, ZOOM, SHADER FX, GAME SPEED, and VOID FILL are also in the
 Options menu and persist in `options.lua`.

@@ -6,8 +6,11 @@ eight Badges, and Red on Mt. Silver. The side features are there too, among
 them the Pokéathlon, the Safari Zone, the Bug-Catching Contest, Voltorb Flip,
 the Ruins of Alph and the legendary Pokémon. 496 maps are open.
 
-HeartGold mods are disabled. An automated run without pictures plays the story from New Game to Red. Most screens and
-sounds were not compared side by side with a DS.
+To use [API 3 mods](mod-api-ds.md), select **HeartGold** in the launcher's
+**Mods** tab. Only mods that explicitly target HeartGold can run here.
+
+An automated run without pictures plays the story from New Game to Red.
+Most screens and sounds were not compared side by side with a DS.
 
 For players: [start and update](#start-and-update) · [saves](#saves) ·
 [one or two screens](#choose-one-or-two-screens) · [touch](#touch) ·
@@ -72,7 +75,9 @@ Saves from before event flags were recorded only have their early story
 guessed. Start a new game if you want to see the whole opening.
 
 HeartGold keeps its own slots under `saves/heartgold/slot*.lua`, apart from the
-launcher's cards for the other games.
+launcher's cards for the other games. Each slot includes the data mods
+save with your adventure. Back up `mod_storage/heartgold/` too if your mods
+use [independent storage](mod-api-ds.md#persistence).
 
 - **Several slots:** the title menu has **Continue**, **New Game** and
   **Launcher**. When more than one slot has files it adds **Change Save Slot**,
@@ -457,7 +462,7 @@ with no connection:
 
 Not available:
 
-- HeartGold mods, DS saves, save editing, custom carts, BOX and online play.
+- DS save import and export, a save editor, custom carts, BOX and online play.
 - The two courses that only a Pokéwalker can use, Yellow Forest and Winner's Path.
 
 Numbers and rules:
@@ -504,8 +509,9 @@ or `tools/`.
   field, battle and menus. Each screen is 256 × 192. Drawing and touch share one
   calculation of the viewport.
 - `Profile.lua` lists every field of a save. `SaveCheck.lua` decides whether a save can
-  be opened. `State.lua` holds the open adventure. `Lifecycle.lua` and `ModHost.lua` are
-  the seams for mods, which stay disabled for players.
+  be opened. `State.lua` holds the open adventure. `ModHost.lua` starts the
+  shared DS loader and `Lifecycle.lua` dispatches [save, field and battle
+  events](mod-api-ds.md#events).
 - `Recomp.lua` and `Preferences.lua` are the port's own settings.
 
 ### Maps and field
@@ -578,6 +584,9 @@ speed. `field/MapMusic.lua` chooses the music of a map.
 
 ## Add or change something
 
+Run the Lua commands below inside a [muted OrbStack guest](heartgold-orbstack.md).
+Use read-only inputs and disposable copies of saves.
+
 **Open a region.** Set `open=true` in its file in `maps/`. All its maps open at once, from
 every side. Players save there, so it must never close again. First run the tests as if it
 were open:
@@ -633,26 +642,22 @@ which ones they had. The rows are in `MysteryGift.lua`.
 
 ## Verification
 
-Four layers keep logic, pictures, the way through the story and the comparison with the
-original apart. **Never run the graphical drivers on the macOS desktop.** Use the headless
-tests, or the background Linux guest described in
-[docs/heartgold-orbstack.md](heartgold-orbstack.md). It runs a few jobs side by side and keeps ROMs,
-saves and screenshots private under `.build/`.
+Use [muted OrbStack guests](heartgold-orbstack.md) for all tests, including
+headless runs. Choose the closest checkpoint and run one focused test for
+each fix. Use picture drivers only when a specific visual question remains.
 
 ### 1. Headless tests
 
-No window or container is needed:
+Set `HEARTGOLD_ROM` on the host. Choose a command to run from the project root.
 
 ```sh
 export HEARTGOLD_ROM="/path/to/HeartGold.nds"
-luajit tests/run_gen4.lua     # everything in tests/gen4
-luajit tests/run_engine.lua   # launcher and shared engine
-luajit tests/run_modkit.lua   # modkit
-luajit tests/gen4/world_test.lua   # a single file
+scripts/heartgold-orb/orb.sh run world -- luajit tests/gen4/world_test.lua
+scripts/heartgold-orb/orb.sh run hg-mod -- luajit tests/engine/heartgold_mod_api3_startup_test.lua
+scripts/heartgold-orb/orb.sh run hg-suite -- luajit tests/run_gen4.lua
 ```
 
-Without `HEARTGOLD_ROM` only the tests that need no ROM do anything. Tests that guard the whole
-game:
+The full suite includes these checks.
 
 | Test in `tests/gen4/` | What it guards |
 | --- | --- |
@@ -702,7 +707,7 @@ with Kyogre, and some checks of field moves are legs aside from the way.
 
 ```sh
 # Every leg from New Game to Red, without graphics, for three starters at three times of day
-scripts/heartgold-orb/route_matrix.sh <new folder>
+scripts/heartgold-orb/orb.sh run hg-matrix -- bash scripts/heartgold-orb/route_matrix.sh /out/matrix
 
 # One run in the guest, with screenshots. Without phases it ends with Elm's Everstone
 scripts/heartgold-orb/route.sh --starter cyndaquil
@@ -710,9 +715,6 @@ scripts/heartgold-orb/route.sh --starter cyndaquil
 # Carry on from the save an earlier run kept
 scripts/heartgold-orb/route.sh --starter cyndaquil --from <run-id> glacier \
   costume undercover impostor
-
-# The same driver without a guest
-scripts/heartgold-orb/route.sh --headless --starter cyndaquil
 ```
 
 - **Settings of the matrix:** `HEARTGOLD_STARTERS`, `HEARTGOLD_CLOCKS`, `HEARTGOLD_JOBS` and
@@ -722,9 +724,8 @@ scripts/heartgold-orb/route.sh --headless --starter cyndaquil
 - **Phases:** each leg file names its own in its first lines. The full list is in
   [docs/heartgold-orbstack.md](heartgold-orbstack.md#phases-of-the-story-route).
 - **A new leg** is a file in `tests/drivers/heartgold_route/` with a line in `legs.lua`.
-- **Results** of the guest stay in `.build/heartgold-orb/<run-id>/out`, those of `--headless` in
-  `.build/heartgold-route/`. If `orb.sh` exits `70`, the display did not start and nothing was
-  played. Run it again.
+- **Results** stay in `.build/heartgold-orb/<run-id>/out`. Exit code `70`
+  indicates that the guest display failed to start before the test.
 
 On 28 December 2026 all nine headless runs (three starters at three times of day) went from New Game
 to Red: 116 phases each, in five to eight minutes. The three Chikorita runs had to play the last

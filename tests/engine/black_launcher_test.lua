@@ -28,9 +28,9 @@ T.eq(imp.errorVersion,"black","truncated drop")
 imp:startData(("0"):rep(#data),"other.nds")
 T.check(imp.detail:find("SHA-1",1,true),"header cannot replace hash verification")
 T.eq(View.currentGame(imp).id,"black","launcher selects Black")
-for _,tab in ipairs(View.gameTabs(imp,true)) do
-  T.neq(tab.id,"black","preview excluded from supported mod games")
-end
+local modTabs = {}
+for _,tab in ipairs(View.gameTabs(imp,true)) do modTabs[tab.id] = true end
+T.check(modTabs.black,"Black appears in the mod picker")
 love.filesystem.write("baseroms/test.NDS",data)
 imp:_queueBaseRomScan()
 imp:_stepBaseRomScan()
@@ -98,4 +98,30 @@ T.check(again.ready.black,"reopening uses the completed cache")
 T.eq(reads,1,"a ready game skips the ROM read")
 Importer.startPath = startPath
 LaunchOptions.pendingTab = nil
+
+-- Exercise real discovery and writes against the test filesystem.
+love.filesystem.write("mods/ds/manifest.json", [[
+  {"id":"ds","name":"DS","api":3,"version":"1.0.0","entry":"main.lua","games":["gen4","black"]}
+]])
+love.filesystem.write("mods/other/manifest.json", [[
+  {"id":"other","name":"Older games","api":3,"version":"1.0.0","entry":"main.lua","games":["all"]}
+]])
+again:_setModScope("black")
+T.eq(again.modScope,"black","Black stays selected in Mods")
+T.eq(#again.mods,1,"Black filters out wildcard mods")
+T.eq(again.mods[1].id,"ds","explicit DS manifest appears")
+T.eq(again:_cartCaptureCount("black"),0,"Black mods cannot become custom carts")
+again:_toggleMod("ds",nil,"black")
+T.eq(again.mods[1].enabled,false,"Black switch persisted")
+again:_setModScope("heartgold")
+T.eq(again.mods[1].enabled,true,"HeartGold stayed enabled")
+again:_setAllMods(false)
+again:_setModScope("black")
+again:_setAllMods(true)
+T.eq(again.mods[1].enabledByVersion.black,true,"bulk enable scopes to Black")
+T.eq(again.mods[1].enabledByVersion.heartgold,false,"bulk enable preserved HeartGold")
+again:_setModScope(nil)
+again:_setAllMods(false)
+again:_setModScope("black")
+T.eq(again.mods[1].enabled,false,"all-games bulk disable includes DS targets")
 T.finish()

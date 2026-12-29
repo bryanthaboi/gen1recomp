@@ -776,8 +776,7 @@ function bootGame(version, cartId, opts)
     Game.returnToLauncher = function() pendingLauncherReturn = { tab = "black" } end
     Game:load()
   elseif GameVersion.generation() == 4 then
-    -- HeartGold has no mod merge to replace the launcher's translations.
-    -- Its RECOMP menu still uses the shared options and bindings strings.
+    -- Drop the launcher catalog before the game loads its own translations.
     require("src.core.Strings").load({})
     Game = require("src.core.Game4").new()
     Game.returnToLauncher = function() pendingLauncherReturn = { tab = "heartgold" } end

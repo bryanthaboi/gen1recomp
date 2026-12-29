@@ -30,9 +30,10 @@ local imp = Importer.new(function(id) launched = id end,
   { launcher = true, initialTab = "heartgold", reduceMotion = true })
 T.eq(imp.romName.heartgold, "pokemon_heartgold.nds", "default DS filename")
 T.eq(View.currentGame(imp).id, "heartgold", "game selector shows HeartGold")
-for _, tab in ipairs(View.gameTabs(imp, true)) do
-  T.neq(tab.id, "heartgold", "preview does not advertise mod compatibility")
-end
+local modTabs = {}
+for _, tab in ipairs(View.gameTabs(imp, true)) do modTabs[tab.id] = true end
+T.check(modTabs.heartgold, "HeartGold appears in the mod picker")
+T.eq(imp.modScope, "heartgold", "HeartGold initially scopes the Mods panel")
 
 local function controls()
   View.draw(imp)

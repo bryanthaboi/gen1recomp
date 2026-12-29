@@ -35,9 +35,18 @@ def integrate(root):
     for name in ("scanline.h", "render_rows.inc"):
         write(root / "engine/g2d" / name, (HERE / name).read_bytes())
     write(root / "engine/boot/recomp.inc", (HERE / "frame.inc").read_bytes())
-    write(root / "engine/boot/field_touch.inc", (HERE / "field_touch.inc").read_bytes())
-    write(root / "engine/boot/dream.inc", (HERE / "dream.inc").read_bytes())
-    write(root / "engine/boot/skins.inc", (HERE / "skins.inc").read_bytes())
+    for name in ("field_touch.inc", "dream.inc", "skins.inc", "mod_events.inc",
+                 "mod_party.inc", "mod_battle.inc"):
+        write(root / "engine/boot" / name, (HERE / name).read_bytes())
+    # Register after every reset of Eidos' native event table. The bridge
+    # observes the selected events and never changes the event payload.
+    edit("sdk/mod_event.c", [
+        ("void bw_mod_event_bind_all(void)\n{", """void bw_mod_event_bind_all(void)
+{
+    /* Recomp adapter */
+    extern void black_mod_bind(void) __attribute__((weak));
+    if (black_mod_bind) black_mod_bind();"""),
+    ])
     edit("engine/boot/frame.c", [
         ('#include "../../sdk/field_time.h"', '#include "../../sdk/field_time.h"\n/* Recomp adapter */\n#include "recomp.inc"'),
         ("    restart_step(run);", """    if (black_attached && g_boot_restart_pending && g_boot_run_next == BOOT_RUN_TITLE) {

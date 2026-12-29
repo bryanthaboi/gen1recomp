@@ -30,8 +30,11 @@ editor, and developer setup live on the
 ## Modding
 
 - [Modding overview](modding-overview.md)
+- [HeartGold and Black mod capabilities](mod-api-ds.md)
+- [Manifest and API reference](modding.md)
 
 ## Internals
 
+- [Developing HeartGold and Black](johto-unova-development.md)
 - [Architecture](architecture.md)
 - [Link security](link-security.md)

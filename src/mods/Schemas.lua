@@ -691,8 +691,14 @@ local mergedRouting = setmetatable({}, { __mode = "k" })
 
 -- The routing table for a generation: which one is consulted is the only
 local NO_ROUTING = {}
+-- The DS hosts only consume the shared string catalog. Gate every other
+-- registry, including future additions, before it can inherit a Gen 1 path.
+local DS_ROUTING = setmetatable({ strings = "strings" }, {
+  __index = function() return false end,
+})
 
 function Schemas.routing(generation, version)
+  if generation == 4 or generation == 5 then return DS_ROUTING end
   if generation == 3 then
     local overlay = type(version) == "string" and Schemas.GEN3_ROUTING[version]
     if not overlay then return Schemas.GEN3 end

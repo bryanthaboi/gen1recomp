@@ -163,17 +163,16 @@ scripts/heartgold-orb/route.sh --starter cyndaquil --from <run-id> south        
 scripts/heartgold-orb/route.sh --starter cyndaquil --from <run-id> goldenrod \
   radio whitney plain bottle                                                     # later phases have to be named
 
-# 5. The same driver without a guest or graphics (saves in .build/heartgold-route/)
-HEARTGOLD_ROM="/path/to/HeartGold.nds" scripts/heartgold-orb/route.sh --headless --starter cyndaquil
-
-# 6. Every leg from New Game to Red, headless, with every starter at three times of day
-HEARTGOLD_ROM="/path/to/HeartGold.nds" scripts/heartgold-orb/route_matrix.sh <new folder>
+# 5. Every leg from New Game to Red with three starters at three times of day
+scripts/heartgold-orb/orb.sh run hg-matrix -- bash scripts/heartgold-orb/route_matrix.sh /out/matrix
 ```
 
 `route.sh` options: `--starter chikorita|cyndaquil|totodile`, `--lyra`,
 `--dual`, `--forest-first`, `--clock HH:MM`, `--kurt-cancel`,
-`--kurt-none`, `--from RUN-ID PHASE`, `--bg` and `--headless`, followed by the
-phases to play, if any. `route_matrix.sh` takes phases after the folder. Its
+`--kurt-none`, `--from RUN-ID PHASE` and `--bg`, followed by the
+phases to play, if any. Avoid `--headless` on the host because it bypasses
+the guest. Use the matrix command above for headless runs.
+`route_matrix.sh` takes phases after the folder. Its
 settings are `HEARTGOLD_STARTERS="152 155 158"`,
 `HEARTGOLD_CLOCKS="08:00 12:00 21:00"`, `HEARTGOLD_JOBS=3` (runs at a time) and
 `HEARTGOLD_SEED` (a folder with saves to begin with). It leaves out the legs

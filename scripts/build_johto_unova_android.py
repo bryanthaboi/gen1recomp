@@ -27,6 +27,8 @@ BRIDGE = "liblibrashader_bridge.so"
 SDL = "SDL3-3.4.18"
 SDL_SHA256 = "9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3"
 APK = "Gen1Recomp-HeartGold-Black-arm64.apk"
+VERSION_CODE = 3
+VERSION_NAME = f"HG-BW.{VERSION_CODE}"
 
 
 def update(path, data):
@@ -157,7 +159,7 @@ def assemble(jobs, fetch):
     # much larger native engine build and Gradle's dependency cache.
     args = ["./gradlew", "--no-daemon", f"--max-workers={jobs}",
             "-Papp.application_id=" + ID, "-Papp.name=Gen1Recomp HG + Black",
-            "-Papp.version_name=HG-BW.2", "-Papp.version_code=2",
+            f"-Papp.version_name={VERSION_NAME}", f"-Papp.version_code={VERSION_CODE}",
             ":app:clean", ":app:assembleEmbedNoRecordDebug"]
     if not fetch:
         args.insert(1, "--offline")
@@ -166,13 +168,13 @@ def assemble(jobs, fetch):
     return apk
 
 
-def verify(apk, sdk, build):
+def verify(apk, sdk, build, dest):
     tools = sdk / "build-tools/36.0.0"
     readelf = next((sdk / "ndk" / NDK / "toolchains/llvm/prebuilt").glob("*/bin/llvm-readelf"))
     run(tools / "apksigner", "verify", "--verbose", apk)
     run(tools / "zipalign", "-c", "-P", "16", "4", apk)
     badging = subprocess.check_output([tools / "aapt", "dump", "badging", apk], text=True)
-    assert f"package: name='{ID}' versionCode='2' versionName='HG-BW.2'" in badging
+    assert f"package: name='{ID}' versionCode='{VERSION_CODE}' versionName='{VERSION_NAME}'" in badging
     assert "sdkVersion:'28'" in badging
     assert "native-code: 'arm64-v8a'" in badging
     manifest = subprocess.check_output([tools / "aapt", "dump", "xmltree", apk, "AndroidManifest.xml"], text=True)
@@ -193,7 +195,6 @@ def verify(apk, sdk, build):
             needed = {line.split("[")[-1].split("]")[0] for line in elf.splitlines() if "(NEEDED)" in line}
             assert needed <= {"libc.so", "libm.so", "libdl.so"} and "libc.so" in needed, needed
         assert not any(n.lower().endswith((".sav", ".nds", ".pk4", ".pk5", ".pgf", ".sdat", ".narc")) for n in z.namelist())
-    dest = ROOT / "dist/android/johto-unova" / APK
     dest.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
         shutil.copy2(apk, tmp)
@@ -214,6 +215,8 @@ def require_gradle_cache():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build", type=Path, default=ROOT / "dist" / NAME)
+    parser.add_argument("--output", type=Path, default=ROOT / "dist/android/johto-unova" / APK,
+                        help="destination .apk file for the verified package")
     parser.add_argument("--jobs", type=int, default=4)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--native-only", action="store_true")
@@ -243,4 +246,4 @@ if __name__ == "__main__":
     if not args.native_only:
         stage(sdk, ndk, build)
         if not args.stage_only:
-            verify(assemble(args.jobs, args.fetch), sdk, build)
+            verify(assemble(args.jobs, args.fetch), sdk, build, args.output.absolute())

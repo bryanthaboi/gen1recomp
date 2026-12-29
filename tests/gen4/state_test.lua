@@ -386,7 +386,16 @@ do
   T.eq(files[name..".bak"],before[name],"and the last good save becomes the backup")
   T.same(continue(boot(mods)).player.modData,{alpha={fine={1,"two",true}}},"Continue restores it")
 
-  -- Without mods nothing is checked or added.
+  -- A vanilla replacement must not reuse the previous mod's storage.
+  local old=SaveData.selectedPlaythroughId({version="heartgold"})
+  local replacement=begin(boot(),"NEW")
+  T.check(old and replacement.player.meta.playthroughId~=old,"vanilla replacement starts independently")
+  T.check(replacement:save(),"vanilla replacement saves")
+  T.eq(SaveData.selectedPlaythroughId({version="heartgold"}),replacement.player.meta.playthroughId,
+    "a successful replacement publishes its own storage identity")
+
+  -- Without mods or prior storage nothing is checked or added.
+  newSlot()
   local plain=begin(boot(),"PLAIN")
   T.check(plain.player.modData==nil and plain.player.meta==nil,"a game without mods has no mod data")
   plain.player.money=-1

@@ -43,6 +43,7 @@ local function visit(loader)
   local r=Run.new(cart,goldenrod(0,155))
   local g=r.game
   g.mods=loader
+  if loader then loader.game=g end
   local function want(list,label) expect(loader==bus and list or {},label) end
   -- Looking up a path and bumping into the counter never commit a step.
   T.check(r.w:step(185,8,13,"down",155),"the route preview found a step")
@@ -94,6 +95,7 @@ T.same(after,rolls,"observing the visit leaves the next random rolls unchanged")
 
 local r=Run.new(cart,require("tests.gen4.support.route33_save")(0,155))
 r.game.mods=bus
+bus.game=r.game
 r:press("left")
 T.check(r:at(74,447,470),"crossed Route 33 into Azalea")
 expect({{"exit","ROUTE_33","AZALEA"},{"enter","AZALEA","AZALEA","connection","ROUTE_33"},

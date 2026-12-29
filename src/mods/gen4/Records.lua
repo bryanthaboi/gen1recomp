@@ -2,6 +2,7 @@
 -- the other games. The cartridge works out stats and PP limits, so they come
 -- from there. The result is a copy: changing it changes nothing.
 local Roster = require("src.core.game4.battle.Roster")
+local Shiny = require("src.core.game4.battle.Shiny")
 local Merge = require("src.mods.Merge")
 local Ids = require("src.mods.gen4.Ids")
 local Records = {}
@@ -11,7 +12,7 @@ local SHORT_STATUS = { sleep = "SLP", poison = "PSN", burn = "BRN",
 
 -- mon is one that the game has built, such as those in a battle. record is
 -- where it comes from, if it is the player's.
-function Records.view(cart, mon, record)
+function Records.view(cart, mon, record, player)
   local ids = Ids.of(cart)
   local ups, item = record and record.ppUps, mon.item or record and record.item
   local moves = {}
@@ -29,14 +30,13 @@ function Records.view(cart, mon, record)
       speed = mon.speed, special = mon.specialAttack,
       specialAttack = mon.specialAttack, specialDefense = mon.specialDefense },
     moves = moves,
-    -- The game has no shiny Pokémon yet.
-    shiny = false,
+    shiny = Shiny.of(player, record or mon),
   }
 end
 
-function Records.mon(cart, record)
+function Records.mon(cart, record, player)
   -- Building one fills in its PP, in the table it is given.
-  local out = Records.view(cart, Roster.mon(cart, Merge.deepCopy(record)), record)
+  local out = Records.view(cart, Roster.mon(cart, Merge.deepCopy(record)), record, player)
   out.native = Merge.deepCopy(record)
   return out
 end

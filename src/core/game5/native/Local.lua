@@ -2,6 +2,7 @@
 -- One receives the player's input. Both advance once per tick, including
 -- while a dialogue on the other console is awaiting a response.
 local Client=require("src.core.game5.native.Client")
+local ModSave=require("src.core.game5.ModSave")
 local bit=require("bit")
 local C=Client.bind()
 local Local={}
@@ -24,6 +25,7 @@ end
 local function exchange(game)
   game.native,game.peer=game.peer,game.native
   game.player=3-game.player
+  ModSave.switch(game)
   game.paths,game.screens=game.native.paths,game.native.screens
   game.slot=game.native.frame.slot
   game.dirty=true

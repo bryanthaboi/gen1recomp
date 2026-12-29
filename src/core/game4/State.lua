@@ -7,7 +7,6 @@
 -- game.titleRevision does the same for the title: it goes up when the title
 -- opens, shows another slot or a New Game is left. Others only read these.
 local SaveData = require("src.core.SaveData")
-local ModTargets = require("src.mods.ModTargets")
 local SaveCheck = require("src.core.game4.SaveCheck")
 local Profile = require("src.core.game4.Profile")
 local Inventory = require("src.core.game4.Inventory")
@@ -50,10 +49,9 @@ function State.adopt(game,fresh)
   local loader=game.mods
   if fresh then
     if loader then p.modData=copy(loader.modSave or {}) end
-    -- Its own identity from the start, or it would read what mods stored for
-    -- the adventure it replaces. Also when the loader failed, because the slot
-    -- would pass on the old identity with the first save.
-    if loader or ModTargets.eligible("heartgold",4) then
+    -- Even with mods disabled, a replacement must not inherit the slot's
+    -- old storage on its first save. Leave untouched slots without an ID.
+    if loader or SaveData.selectedPlaythroughId(p) then
       p.meta={playthroughId=SaveData.newPlaythroughId()}
     end
   elseif loader then

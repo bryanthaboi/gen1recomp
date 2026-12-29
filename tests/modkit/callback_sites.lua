@@ -8,7 +8,15 @@ local function isAdapter(path)
   return path:match("^src/mods/Unified") ~= nil
 end
 
+-- Only these shared dispatchers are used by both DS hosts. The older
+-- engines also use shared modules that the DS games do not call.
+local ALL = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true }
 local PATH_GENERATIONS = {
+  ["src/core/PlatformHooks.lua"] = ALL,
+  ["src/core/SessionLifecycle.lua"] = ALL,
+  ["src/mods/AssetTransform.lua"] = ALL,
+  ["src/mods/Loader.lua"] = ALL,
+  ["src/mods/DSHost.lua"] = { [4] = true, [5] = true },
   ["src/ui/LevelDisplay.lua"] = { [1] = true, [2] = true, [3] = true },
   ["src/pokemon/Sprites.lua"] = { [1] = true, [2] = true },
   ["src/core/Game.lua"] = { [1] = true },
@@ -27,6 +35,10 @@ function Sites.generations(path)
   if path:find("game4", 1, true) or path:find("Game4", 1, true)
       or path:find("/gen4/", 1, true) or path == "src/mods/Gen4Compat.lua" then
     return { [4] = true }
+  end
+  if path:find("game5", 1, true) or path:find("Game5", 1, true)
+      or path:find("/gen5/", 1, true) then
+    return { [5] = true }
   end
   if path == "src/link/LinkBattle.lua" or path == "src/render/BattleTransition.lua" then
     return { [1] = true }

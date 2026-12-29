@@ -10,6 +10,7 @@
 --      while omitted/empty games, mixed ["heartgold", "red"], and normal
 --      supported controls retain their behavior with real SaveData.newGame effects.
 --   3. Normal supported cross-gen forcing (Red-only forced onto Gold) keeps working.
+--   4. API 3 can select either DS host explicitly, with independent switches.
 
 package.path = "./?.lua;./?/init.lua;" .. package.path
 _G.love = _G.love or require("tests.love_stub")
@@ -24,21 +25,26 @@ local SaveData = require("src.core.SaveData")
 local SaveSerializer = require("src.core.SaveSerializer")
 local Json = require("src.link.Json")
 
-local function makeMod(id, api, gamesField, targetMoney)
+local function makeMod(id, api, gamesField, targetMoney, gen2compat)
   local mf = { id = id, name = id, version = "1.0.0", api = api, entry = "main.lua" }
   if gamesField ~= nil then mf.games = gamesField end
-  local body = ([[
+  mf.gen2compat = gen2compat
+  local body = [[
     local mod = ...
     local e = mod.exports
     e.ran = (e.ran or 0) + 1
     e.hookCalls = 0
-    mod.hooks:wrap("save.new_game", function(next, save)
-      e.hookCalls = e.hookCalls + 1
-      local out = next(save)
-      if out then out.money = %d end
-      return out
-    end)
-  ]]):format(targetMoney or 7777)
+  ]]
+  if targetMoney then
+    body = body .. ([[
+      mod.hooks:wrap("save.new_game", function(next, save)
+        e.hookCalls = e.hookCalls + 1
+        local out = next(save)
+        if out then out.money = %d end
+        return out
+      end)
+    ]]):format(targetMoney)
+  end
   return {
     ["mods/" .. id .. "/manifest.json"] = Json.encode(mf),
     ["mods/" .. id .. "/main.lua"] = body,
@@ -72,7 +78,7 @@ local function bootLoader(version, generation, files, optionsTable, extraFn)
   GameVersion.set(version)
 
   T.sdk.captureRuntime()
-  local data = generation == 4 and T.sdk.gen4Data() or T.fixtures.fresh()
+  local data = generation >= 4 and {} or T.fixtures.fresh()
   local loader = Loader.new({ fs = fs, generation = generation, version = version })
   loader:load(data)
 
@@ -237,10 +243,44 @@ do
   T.eq(rGold.mods.red_forced.hookCalls, 1, "Gold supported force control hook fires")
   T.eq(rGold.newGameMoney, 8333, "Gold supported force control changes SaveData.newGame money 3000->8333")
 
-  -- Production targeting stays closed
-  T.eq(GameVersion.isStandard("heartgold"), false, "HeartGold stays non-standard (gate closed)")
+  T.eq(GameVersion.isStandard("heartgold"), false, "HeartGold stays non-standard")
   T.eq(ModTargets.runsHere({ games = { "all" } }, "heartgold", 4, true), false,
     "ModTargets.runsHere stays false on HeartGold even when forced")
+end
+
+-- Selection and entry execution only. The DS host tests exercise gameplay.
+for _, version in ipairs({ "heartgold", "black" }) do
+  local generation = GameVersion.generation(version)
+  local other = version == "heartgold" and "black" or "heartgold"
+  local files = merge(
+    makeMod("explicit", 3, { version }),
+    makeMod("disabled", 3, { "gen4", "gen5" }),
+    makeMod("generation", 3, { "gen" .. generation }),
+    makeMod("sibling", 3, { other }),
+    makeMod("wildcard", 3, { "all" }),
+    makeMod("omitted", 3, nil),
+    makeMod("legacy", 3, nil, nil, true)
+  )
+  local opts = SaveData.defaultOptions()
+  opts.modsByVersion = { [version] = { disabled = false }, [other] = { disabled = true } }
+  opts.modsGen2 = { legacy = true, sibling = { [version] = true }, wildcard = { [version] = true } }
+  local result = bootLoader(version, generation, files, opts, function(loader, _, store)
+    local before = store["options.lua"]
+    local allowed, persisted = loader:setGen2Forced("wildcard", true)
+    T.eq(allowed, false, version .. " refuses a new override")
+    T.eq(persisted, false, version .. " refuses to persist an override")
+    T.eq(store["options.lua"], before, version .. " leaves saved switches untouched")
+  end)
+  for _, id in ipairs({ "explicit", "generation" }) do
+    T.eq(result.mods[id].state, "loaded", version .. " accepts " .. id)
+    T.eq(result.mods[id].ran, 1, version .. " executes " .. id .. " exactly once")
+  end
+  T.eq(result.mods.disabled.state, "disabled", version .. " respects its own switch")
+  for _, id in ipairs({ "wildcard", "sibling", "omitted", "legacy" }) do
+    T.eq(result.mods[id].state, "wrong_generation", version .. " rejects " .. id)
+    T.eq(result.mods[id].ran, 0, version .. " skips " .. id .. " entry")
+    T.eq(result.mods[id].isForced, false, version .. " ignores stale overrides for " .. id)
+  end
 end
 
 T.finish("gen4_selection_boundaries")

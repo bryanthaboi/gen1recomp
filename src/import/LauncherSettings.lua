@@ -14,8 +14,8 @@
 --     editText = { maxLen } }   -- editText marks a free-text row; the view
 --                                  opens its prompt and commits via setText.
 --
--- Mod rows come from each enabled mod's options_schema (the manager's auto-UI
--- contract, src/mods/ManagerState.lua buildOptionRows) and persist in
+-- Mod rows come from each enabled mod's options_schema or the DS loader's
+-- last exported runtime definitions for that game and mod version. They persist in
 -- options.modOptions[modId][key], the exact table the loader reads on boot.
 
 local Strings = require("src.core.Strings")
@@ -457,17 +457,49 @@ end
 
 local OPTION_TYPES = { toggle = true, choice = true, number = true, text = true }
 
--- Enabled mods with a loadable options_schema, discovered the same way
+-- Enabled mods with an options schema, discovered the same way
 -- LauncherMods discovers manifests (mods/ one level deep; the launcher's
 -- readiness check has already mounted a portable install's game folder).
 local function discoverModSchemas(opts, version)
   local fs = love and love.filesystem
   local out = {}
   if not (fs and fs.getInfo and fs.getDirectoryItems) then return out end
-  if not fs.getInfo("mods") then return out end
+  if SaveData.isSafeMode(opts) or not fs.getInfo("mods") then return out end
   local okJson, Json = pcall(require, "src.link.Json")
   local okMan, Manifest = pcall(require, "src.mods.Manifest")
   if not (okJson and okMan) then return out end
+  local ds = version == "heartgold" or version == "black"
+  local runtime
+  local function runtimeSchema(m)
+    if not runtime then
+      runtime = {}
+      local store = SaveData.persistenceFs(fs)
+      local ok, raw = pcall(store.read, "mod_option_schemas_" .. version .. ".json")
+      local snapshot = ok and Json.decode(raw)
+      if type(snapshot) == "table" and snapshot.schema_version == 1
+          and snapshot.game == version and type(snapshot.mods) == "table" then
+        runtime = snapshot.mods
+      end
+    end
+    local entry = runtime[m.id]
+    if type(entry) ~= "table" or entry.version ~= m.version or type(entry.rows) ~= "table" then return end
+    -- This cache can outlive a build. Ignore damaged descriptors before
+    -- the UI closes over their choice lists and numeric bounds.
+    for _, row in ipairs(entry.rows) do
+      if type(row) ~= "table" or (row.label ~= nil and type(row.label) ~= "string") then return end
+      if row.type == "choice" then
+        if type(row.choices) ~= "table" then return end
+        for _, choice in ipairs(row.choices) do
+          if type(choice) ~= "table" or choice[1] == nil or choice[2] == nil then return end
+        end
+      elseif row.type == "number" then
+        for _, key in ipairs({ "min", "max", "step" }) do
+          if row[key] ~= nil and type(row[key]) ~= "number" then return end
+        end
+      elseif row.type == "text" and row.maxLen ~= nil and type(row.maxLen) ~= "number" then return end
+    end
+    return entry.rows
+  end
   local seen = {}
   for _, name in ipairs(fs.getDirectoryItems("mods")) do
     local path = "mods/" .. name
@@ -477,16 +509,21 @@ local function discoverModSchemas(opts, version)
       local data = raw and select(1, Json.decode(raw))
       local okV, m = false, nil
       if data then okV, m = pcall(Manifest.validate, data, path) end
-      if okV and m and not seen[m.id] and m.options_schema then
+      if okV and m and not seen[m.id] and (m.options_schema or (ds and m.api == 3)) then
         seen[m.id] = true
         local scope = SaveData.modScope(version)
         local flag = SaveData.modEnabled(opts, m.id, scope)
         local forced = version and SaveData.modForced(opts, m.id, version) or false
         local enabled = flag == true or (flag == nil
           and ModTargets.defaultEnabled(m, version, forced))
-        if enabled and not SaveData.isSafeMode(opts) then
-          local rel = path .. "/" .. m.options_schema
-          local schema = require("src.mods.Sandbox").evalData(fs.read(rel), "@" .. rel)
+        if enabled and (not version or ModTargets.selectable(m, version)) then
+          local schema
+          if m.options_schema then
+            local rel = path .. "/" .. m.options_schema
+            schema = require("src.mods.Sandbox").evalData(fs.read(rel), "@" .. rel)
+          else
+            schema = runtimeSchema(m)
+          end
           if schema then
             out[#out + 1] = { id = m.id, name = m.name or m.id, schema = schema }
           end

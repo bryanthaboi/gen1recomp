@@ -1,19 +1,17 @@
 -- Launcher -> native Game4 -> real loader. The cartridge, mods and saves are
--- provided by the in-memory session. Eligibility changes only in this test.
+-- provided by the in-memory session.
 package.path = "./?.lua;./?/init.lua;" .. package.path
 local T = require("tests.harness")
 local Session = require("tests.support.heartgold_session")
 local c = Session.start({ canRestart = false })
 local SaveData = c.SaveData
-local Targets = require("src.mods.ModTargets")
 local Runtime = require("src.mods.Runtime")
 local Assets = require("src.render.Assets")
 local Actors = require("src.core.game4.Actors")
 local schema = "mod_option_schemas.json"
 local focus = love.focus
 
--- Exercise the legacy strings registry. API 3 content has its own generation
--- checks and is outside this host test.
+-- The saved compatibility override cannot open a legacy mod on a DS game.
 c.files["mods/startup/manifest.json"] = [[
   {"id":"startup","name":"Startup","version":"1.0.0","api":2,"games":["all"],"entry":"main.lua"}
 ]]
@@ -26,6 +24,11 @@ c.files["mods/startup/main.lua"] = [[
   m.save:set("seed", 7)
   m.options:define({ { key = "flag", default = "ok" } })
   m.content.strings:override("BACK", "MOD BACK")
+  m.hooks:wrap("save.new_game", function(next, draft)
+    local save = next(draft)
+    save.money = 4321
+    return save
+  end)
   m.events:on("mods.loaded", function() e.loaded = true end)
   m.events:on("save.created", function() m.save:set("seed", m.save:get("seed") + 1) end)
   m.events:on("session.ending", function() e.ended = e.ended + 1 end)
@@ -60,13 +63,9 @@ T.eq(c.files[schema], nil, "no settings export on locked boot")
 T.eq(newGame(locked, "LOCKED"), nil, "locked New Game unchanged")
 T.check(love.quit(), "return from ordinary HeartGold")
 
--- Keep standardOrder and the preview flag untouched. The fixture's saved
--- override now has an eligible host, so normal discovery can select it.
-local eligible = Targets.eligible
-Targets.eligible = function(version, generation)
-  if version == "heartgold" then return generation == nil or generation == 4 end
-  return eligible(version, generation)
-end
+c.files["mods/startup/manifest.json"] = [[
+  {"id":"startup","name":"Startup","version":"1.0.0","api":3,"games":["heartgold"],"entry":"main.lua"}
+]]
 local game = c.play("heartgold")
 local loader = assert(game.mods, "eligible Game4 did not start its loader")
 local entry = assert(loader.exports.startup, table.concat(loader.errors, " / "))
@@ -81,6 +80,7 @@ T.check(c.files[schema] and c.files[schema]:find("startup"), "options exported")
 T.eq(c.Strings.lookup("BACK"), "MOD BACK", "merged strings")
 T.neq(love.focus, focus, "legacy wrapper installed")
 local first = assert(newGame(game, "FIRST"))
+T.eq(game.player.money, 4321, "the validated save.new_game draft becomes the active player")
 T.eq(loader.modSave, game.player.modData, "storage follows adoption")
 T.eq(game.player.modData.startup.seed, 8, "startup default and save.created")
 assert(game:save())
@@ -99,13 +99,12 @@ T.eq(game.adopted, nil, "adventure closed")
 T.eq(game.player.modData.startup.seed, 8, "teardown preserved saved data")
 T.eq(love.focus, focus, "normal return restored focus")
 
--- A deliberate safe boot has an empty loader, unlike a startup failure.
+-- A deliberate safe boot runs the native game without a mod loader.
 options = SaveData.loadOptions()
 SaveData.setSafeMode(options, true)
 assert(SaveData.saveOptions(options))
 local safe = c.play("heartgold")
-T.check(safe.mods and safe.mods.safeMode, "safe mode binds the loader")
-T.eq(#safe.modStatus.loaded, 0, "safe mode skips the entry")
+vanilla(safe)
 T.eq(love.focus, focus, "no legacy wrapper in safe mode")
 T.check(love.quit(), "return from safe mode")
 T.eq(Runtime.safeMode, false, "session safe mode cleared")
@@ -144,6 +143,5 @@ T.eq(selected(), replacement, "successful save publishes replacement")
 T.eq(SaveData.load("heartgold").meta.playthroughId, replacement, "durable identity matches")
 T.check(love.quit(), "return after failed startup")
 T.eq(fallback.adopted, nil, "fallback adventure closed")
-Targets.eligible = eligible
 Session.restore()
 T.finish("heartgold_mod_startup")

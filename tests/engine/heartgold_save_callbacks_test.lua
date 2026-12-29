@@ -92,6 +92,7 @@ continue()
 T.check(g:save(),"vanilla save")
 expect("enter","no callbacks to a foreign bus")
 g.mods=bus
+bus.game=g
 bus.modSave={test={}}
 g.modStatus={loaded={{id="test",version="1.0.0",api=3}}}
 menu()
@@ -124,6 +125,12 @@ T.check(c.files[path]==bytes,"refusal kept old file")
 g.dialog=nil
 g.player.money=4321
 bad=false
+bus.events:once("save.writing",function(e) e.save.modData={} end)
+T.eq(g:save(),false,"a handler cannot replace all mods' save data")
+expect("write writing","detached mod data refused after callback")
+T.eq(c.files[path],bytes,"refusal leaves the original slot untouched")
+T.eq(g.player.modData,bus.modSave,"refusal restores the active mod data for retry")
+g.dialog=nil
 
 local write=c.fs.write
 c.fs.write=function(name,...)
@@ -180,6 +187,9 @@ end
 continue()
 expect("loading enter new created enter","no late loaded event after map entry changed player")
 local pending=Lifecycle.once(g,function() return g:save() end)
+bus.game={}
+T.eq(g:save(),false,"a loader now bound to another game cannot save the previous player")
+expect("","rebound loader receives no save callbacks")
 Runtime.reset()
 T.eq(pending(),false,"unmounted bus invalidates queued work")
 T.check(c.files[path]==bytes,"no writes after owner change")

@@ -1,17 +1,17 @@
--- #2812: Real gated Game4 startup with one API 3 mod fixture.
+-- #2812: Real Game4 startup with one API 3 mod fixture.
 -- Exercises normal launcher -> Game4:load() -> ModHost.start() -> Continue ->
 -- real field events (map.entered, map.exited, world.stepped) -> mod.world map
--- read -> mod.storage persistence across a true cold Continue, plus locked-start
--- controls where production ModTargets.eligible("heartgold") stays closed.
+-- read -> mod.storage persistence across a true cold Continue, with an untargeted
+-- control that exercises the same save without running any mods.
 -- Reuses tests.support.heartgold_session with zero manual Loader wiring.
 package.path = "./?.lua;./?/init.lua;" .. package.path
 
-local T = require("tests.harness").suite("HeartGold gated API3 startup")
+local T = require("tests.harness").suite("HeartGold API 3 startup")
 local Session = require("tests.support.heartgold_session")
 
 local MOD_ID = "hg_api3_startup"
 local MOD_MANIFEST = ('{"id":"%s","name":"HG API3 Startup","version":"1.0.0",'
-  .. '"api":3,"games":["all"],"entry":"main.lua"}'):format(MOD_ID)
+  .. '"api":3,"games":["%s"],"entry":"main.lua"}')
 local MOD_MAIN = [[
 local mod = ...
 local out = mod.exports
@@ -21,6 +21,40 @@ local storage = mod.storage
 out.events = {}
 out.ended = 0
 out.loaded = 0
+out.ready = 0
+out.steps = 0
+
+mod.events:on("game.ready", function(ev)
+  out.ready = out.ready + 1
+  out.atTitle = ev.game == mod.game and mod.game.title ~= nil
+end)
+
+mod.hooks:wrap("input.step", function(next, game, dt)
+  if game == mod.game and dt > 0 then out.steps = out.steps + 1 end
+  return next(game, dt)
+end)
+
+mod.hooks:wrap("core.logic_speed", function(next, game)
+  return out.speed or next(game)
+end)
+
+mod.hooks:wrap("render.hud", function(next, game, viewport)
+  out.viewport = viewport
+  return next(game, viewport)
+end)
+
+mod.events:on("flag.changed", function(ev)
+  out.changed = ev.name
+end)
+
+mod.hooks:wrap("save.write", function(next, game)
+  if out.veto then return false end
+  return next(game)
+end)
+
+mod.events:on("save.writing", function()
+  mod.save:set("lastMap", world:current().mapId)
+end)
 
 mod.events:on("mods.loaded", function()
   out.loaded = out.loaded + 1
@@ -63,6 +97,7 @@ mod.events:on("world.stepped", function(ev)
   }
   local prev = storage:read(mod.game, "visits")
   local count = (prev and prev.count or 0) + 1
+  if cur.mapId == "AZALEA" then world:setFlag("mod:visited", true) end
   out.lastStepWriteOk, out.lastStepWriteCode = storage:write(mod.game, "visits", {
     count = count,
     lastMap = cur and cur.mapId,
@@ -84,6 +119,8 @@ function out.selected() return storage:selected(mod.game) end
 function out.read(key) return storage:read(mod.game, key or "visits") end
 function out.write(value, key) return storage:write(mod.game, key or "visits", value) end
 function out.context() return storage:context(mod.game) end
+function out.savedMap() return mod.save:get("lastMap") end
+function out.visited() return world:getFlag("mod:visited") end
 ]]
 
 local function copyTable(v, seen)
@@ -107,9 +144,9 @@ end
 -- Prepare an isolated session with real Events/Movement/Stage (no ROM required)
 -- so Game4:place() and Game4:walk() -> Game4:arrive() run the genuine HeartGold
 -- field event call sites (map.entered, map.exited, world.stepped).
-local function bootSession(diskFiles, eligibleOverride)
+local function bootSession(diskFiles, targeted)
   local files = copyTable(diskFiles or {})
-  files["mods/" .. MOD_ID .. "/manifest.json"] = MOD_MANIFEST
+  files["mods/" .. MOD_ID .. "/manifest.json"] = MOD_MANIFEST:format(MOD_ID, targeted and "heartgold" or "all")
   files["mods/" .. MOD_ID .. "/main.lua"] = MOD_MAIN
 
   local c = Session.start({ canRestart = false, initialFiles = files })
@@ -131,16 +168,7 @@ local function bootSession(diskFiles, eligibleOverride)
     return ev
   end
 
-  local Targets = require("src.mods.ModTargets")
   local Runtime = require("src.mods.Runtime")
-  local origEligible = Targets.eligible
-  if eligibleOverride then
-    Targets.eligible = function(version, generation)
-      if version == "heartgold" then return generation == nil or generation == 4 end
-      return origEligible(version, generation)
-    end
-  end
-
   local g = c.play("heartgold")
   -- Attach synthetic floor/tile/step geometry onto the live World & Scene.
   g.world.height = function(_, _, _, _, y) return y or 0 end
@@ -156,15 +184,10 @@ local function bootSession(diskFiles, eligibleOverride)
   end
   g.scene.height = function(_, map, x, z, y) return g.world:height(map, x, z, y) end
 
-  local function finish()
-    Targets.eligible = origEligible
-  end
-
   return {
     c = c,
     g = g,
     Runtime = Runtime,
-    Targets = Targets,
     SaveData = c.SaveData,
     snapshot = function()
       local out = copyTable(c.files)
@@ -184,12 +207,11 @@ local function bootSession(diskFiles, eligibleOverride)
       g:walk(dir)
       if g.motion then g:updateMotion(5) end
     end,
-    finish = finish,
   }
 end
 
--- Seed slot1 on Route 33 (448, 470, facing left, floor y=32) with saved enable+force
--- for the API 3 fixture so normal discovery sees it whenever the host is eligible.
+-- Seed slot1 on Route 33 (448, 470, facing left, floor y=32) with saved enable
+-- for the API 3 fixture so normal discovery sees it for explicit targets.
 local seedDisk, slot1
 do
   local init = Session.start({ initialFiles = {} })
@@ -205,52 +227,63 @@ do
 
   local opts = init.SaveData.loadOptions()
   init.SaveData.setModEnabled(opts, MOD_ID, true, "heartgold")
-  init.SaveData.setModForced(opts, MOD_ID, true, "heartgold")
-  T.check(init.SaveData.saveOptions(opts), "saved per-game enable+force for fixture")
+  T.check(init.SaveData.saveOptions(opts), "saved per-game enable for fixture")
   seedDisk = copyTable(init.files)
 end
 
--- ------- 1. Normal locked-start control (production ModTargets.eligible untouched)
+-- ------- 1. An enabled games:["all"] mod still cannot run in HeartGold
 do
-  local locked = bootSession(seedDisk, false)
-  T.eq(locked.Targets.eligible("heartgold", 4), false,
-    "production HeartGold mod eligibility remains closed")
-  T.eq(locked.g.mods, nil, "locked Game4 startup mounts no mod loader")
-  T.eq(locked.g.modStatus, nil, "locked Game4 startup has no modStatus")
-  T.eq(type(locked.g.save), "function", "Game4:save remains callable on locked boot")
-  T.eq(locked.Runtime.wants("map.entered"), false, "no map.entered listener on locked boot")
-  T.eq(locked.Runtime.wants("world.stepped"), false, "no world.stepped listener on locked boot")
-  T.eq(locked.Runtime.wants("save.loaded"), false, "no save.loaded listener on locked boot")
-  T.eq(locked.c.files["mod_option_schemas.json"], nil, "no option schema written on locked boot")
+  local untargeted = bootSession(seedDisk, false)
+  T.eq(untargeted.g.mods, nil, "untargeted Game4 startup mounts no mod loader")
+  T.eq(untargeted.g.modStatus, nil, "untargeted Game4 startup has no modStatus")
+  T.eq(type(untargeted.g.save), "function", "Game4:save remains callable on untargeted boot")
+  T.eq(untargeted.Runtime.wants("map.entered"), false, "no map.entered listener on untargeted boot")
+  T.eq(untargeted.Runtime.wants("world.stepped"), false, "no world.stepped listener on untargeted boot")
+  T.eq(untargeted.Runtime.wants("save.loaded"), false, "no save.loaded listener on untargeted boot")
+  T.eq(untargeted.c.files["mod_option_schemas.json"], nil, "no option schema written on untargeted boot")
 
-  local storageBefore = storageFiles(locked.c.files)
-  local idsBefore = copyTable(locked.SaveData.loadOptions().playthroughIds)
-  locked.continueGame()
-  locked.step("left")
-  T.same({ locked.g.player.map, locked.g.player.x, locked.g.player.z }, { 74, 447, 470 },
-    "locked HeartGold still walks normally across Route 33 -> Azalea")
-  T.eq(locked.g.player.modData, nil, "locked playthrough creates no modData")
-  T.eq(locked.g:save(), true, "locked HeartGold saves cleanly")
-  T.same(storageFiles(locked.c.files), storageBefore,
-    "locked startup + Continue + walk + save creates zero mod_storage files")
-  T.same(locked.SaveData.loadOptions().playthroughIds, idsBefore,
-    "locked startup + Continue + save mints no playthroughIds")
-  T.eq(love.quit(), true, "locked HeartGold returns cleanly to launcher")
-  T.eq(locked.g.adopted, nil, "locked quit closes adventure adoption")
-  locked.finish()
+  local storageBefore = storageFiles(untargeted.c.files)
+  local idsBefore = copyTable(untargeted.SaveData.loadOptions().playthroughIds)
+  untargeted.continueGame()
+  untargeted.step("left")
+  T.same({ untargeted.g.player.map, untargeted.g.player.x, untargeted.g.player.z }, { 74, 447, 470 },
+    "untargeted HeartGold still walks normally across Route 33 -> Azalea")
+  T.eq(untargeted.g.player.modData, nil, "untargeted playthrough creates no modData")
+  T.eq(untargeted.g:save(), true, "untargeted HeartGold saves cleanly")
+  T.same(storageFiles(untargeted.c.files), storageBefore,
+    "untargeted startup + Continue + walk + save creates zero mod_storage files")
+  T.same(untargeted.SaveData.loadOptions().playthroughIds, idsBefore,
+    "untargeted startup + Continue + save mints no playthroughIds")
+  T.eq(love.quit(), true, "untargeted HeartGold returns cleanly to launcher")
+  T.eq(untargeted.g.adopted, nil, "untargeted quit closes adventure adoption")
 end
 
--- ------- 2. Eligible normal Game4 startup (no manual loader wiring) -> field events + world + storage -> cold Continue
+-- ------- 2. Normal Game4 startup (no manual loader wiring) -> field events + world + storage -> cold Continue
 local afterSessionDisk, pid1
 do
   local live = bootSession(seedDisk, true)
-  local loader = assert(live.g.mods, "eligible Game4:load() started ModHost automatically")
+  local loader = assert(live.g.mods, "Game4:load() started ModHost automatically")
   local probe = assert(loader.exports[MOD_ID],
     "API 3 fixture loaded via normal Game4 startup: " .. table.concat(loader.errors, " / "))
   T.eq(#loader.errors, 0, "API 3 fixture loaded with zero errors")
   T.eq(loader.game, live.g, "ModHost bound loader.game to live Game4")
   T.eq(type(live.g.save), "function", "Game4:save remains callable with ModHost mounted")
   T.eq(probe.loaded, 1, "API 3 fixture observed mods.loaded once")
+  T.check(probe.ready == 1 and probe.atTitle, "game.ready runs once after title initialization")
+
+  -- The session normally skips the renderer. Exercise Game4:draw with the
+  -- real viewport calculation and an in-memory graphics target.
+  local prefs = require("src.core.game4.Preferences")
+  prefs.hudViewport = assert(loadfile("src/core/game4/Preferences.lua"))().hudViewport
+  prefs.present = function() end
+  love.graphics.getDimensions = function() return 1024, 768 end
+  love.graphics.getPixelDimensions = function() return 2048, 1536 end
+  live.g.dualScreen = true
+  live.g:draw()
+  T.same(probe.viewport, { width = 1024, height = 768, gameX = 256, gameY = 0,
+    gameWidth = 512, gameHeight = 384, scale = 2, dpiX = 2, dpiY = 2 },
+    "render.hud receives the primary LCD in window coordinates")
+  live.g.dualScreen = false
 
   -- Title before Continue: world read and active storage both refuse cleanly.
   local titleCur, titleWhy = probe.current()
@@ -265,6 +298,10 @@ do
 
   -- Continue enters Route 33 -> fires real map.entered + save.loaded.
   live.continueGame()
+  T.check(probe.steps > 0, "input.step receives fixed ticks while navigating the title")
+  probe.speed = 3
+  T.eq(live.g:logicSpeed(), 3, "logic speed hook changes the running game")
+  probe.speed = nil
   pid1 = live.g.player.meta and live.g.player.meta.playthroughId
   T.check(type(pid1) == "string" and pid1 ~= "", "Continue assigned playthroughId for pre-mod save")
   T.eq(#probe.events, 2, "Continue delivered map.entered then save.loaded")
@@ -288,6 +325,7 @@ do
 
   -- Real walk step crosses Route 33 (37) -> Azalea (74): fires map.exited, map.entered, world.stepped.
   live.step("left")
+  T.eq(probe.changed, "mod." .. MOD_ID .. ".visited", "mod flag emits its namespaced event")
   T.eq(#probe.events, 5, "walk connection delivered map.exited, map.entered, and world.stepped")
   T.same(probe.events[3], { kind = "map.exited", mapId = "ROUTE_33", toMapId = "AZALEA" },
     "API 3 received map.exited (ROUTE_33 -> AZALEA)")
@@ -317,6 +355,13 @@ do
     "in-session storage reflects step-updated Azalea state")
 
   -- Save via real Game4:save and exit cleanly via love.quit() -> ModHost.close.
+  local path = live.SaveData.saveFilename("heartgold")
+  local before = live.c.files[path]
+  probe.veto = true
+  T.eq(live.g:save(), false, "save.write veto stops the write")
+  T.eq(live.c.files[path], before, "veto leaves the previous save intact")
+  T.eq(probe.savedMap(), nil, "veto skips save.writing")
+  probe.veto = false
   T.eq(live.g:save(), true, "real Game4:save succeeded after API 3 field events and storage writes")
   T.eq(love.quit(), true, "eligible HeartGold quit cleanly")
   T.eq(probe.ended, 1, "session.ending delivered once on quit")
@@ -325,7 +370,6 @@ do
   T.eq(live.Runtime.wants("world.stepped"), false, "ModHost.close retired field listeners")
 
   afterSessionDisk = live.snapshot()
-  live.finish()
 end
 
 -- ------- 3. Cold Continue on a fresh Game4 + ModHost startup reads persisted map + storage
@@ -349,6 +393,8 @@ do
 
   -- Cold Continue restores Azalea (447, 470), fires map.entered + save.loaded, and keeps storage.
   cold.continueGame()
+  T.eq(probe.visited(), true, "mod world flag survives a cold Continue")
+  T.eq(probe.savedMap(), "AZALEA", "mod.save written in save.writing survives a cold Continue")
   T.eq(cold.g.player.meta.playthroughId, pid1, "cold Continue retained durable playthroughId")
   if type(sel) == "table" then
     local staleW, staleCode = sel:write("visits", { count = 999 })
@@ -386,29 +432,29 @@ do
 
   T.eq(love.quit(), true, "cold eligible session quit cleanly")
   T.eq(probe.ended, 1, "cold session delivered session.ending once")
-  cold.finish()
 end
 
--- ------- 4. Locked-start control on the already-populated disk leaves mod_storage untouched
+-- ------- 4. Untargeted control on the already-populated disk leaves mod_storage untouched
 do
-  local lockedAfter = bootSession(afterSessionDisk, false)
-  local beforeStorage = storageFiles(lockedAfter.c.files)
-  local beforeIds = copyTable(lockedAfter.SaveData.loadOptions().playthroughIds)
+  local untargetedAfter = bootSession(afterSessionDisk, false)
+  local beforeStorage = storageFiles(untargetedAfter.c.files)
+  local beforeIds = copyTable(untargetedAfter.SaveData.loadOptions().playthroughIds)
   T.check(next(beforeStorage) ~= nil, "persisted disk contains prior mod_storage files")
-  T.eq(lockedAfter.g.mods, nil, "locked restart mounts no loader even with saved mod_storage")
-  T.eq(lockedAfter.Runtime.wants("world.stepped"), false, "locked restart registers no field callbacks")
+  T.eq(untargetedAfter.g.mods, nil, "untargeted restart mounts no loader even with saved mod_storage")
+  T.eq(untargetedAfter.Runtime.wants("world.stepped"), false, "untargeted restart registers no field callbacks")
 
-  lockedAfter.continueGame()
-  lockedAfter.step("right")
-  T.same({ lockedAfter.g.player.map, lockedAfter.g.player.x, lockedAfter.g.player.z }, { 37, 448, 470 },
-    "locked restart walks cleanly back onto Route 33")
-  T.eq(lockedAfter.g:save(), true, "locked restart saves cleanly")
-  T.same(storageFiles(lockedAfter.c.files), beforeStorage,
-    "locked restart leaves all mod_storage files byte-identical")
-  T.same(lockedAfter.SaveData.loadOptions().playthroughIds, beforeIds,
-    "locked restart preserves prior playthroughIds mapping unchanged")
-  T.eq(love.quit(), true, "locked restart quit cleanly")
-  lockedAfter.finish()
+  untargetedAfter.continueGame()
+  untargetedAfter.step("right")
+  T.same({ untargetedAfter.g.player.map, untargetedAfter.g.player.x, untargetedAfter.g.player.z }, { 37, 448, 470 },
+    "untargeted restart walks cleanly back onto Route 33")
+  T.eq(untargetedAfter.g:save(), true, "untargeted restart saves cleanly")
+  T.eq(untargetedAfter.SaveData.load("heartgold").modData[MOD_ID].lastMap, "AZALEA",
+    "saving with the mod absent preserves its embedded data")
+  T.same(storageFiles(untargetedAfter.c.files), beforeStorage,
+    "untargeted restart leaves all mod_storage files byte-identical")
+  T.same(untargetedAfter.SaveData.loadOptions().playthroughIds, beforeIds,
+    "untargeted restart preserves prior playthroughIds mapping unchanged")
+  T.eq(love.quit(), true, "untargeted restart quit cleanly")
 end
 
 Session.restore()

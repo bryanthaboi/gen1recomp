@@ -2,13 +2,17 @@
  * Only fixed-width values cross the process boundary. A request advances
  * one DS frame, even when the host elects to skip drawing that frame. */
 enum {
-    BLACK_PROTOCOL = 0x424B0008,
+    BLACK_PROTOCOL = 0x424B0009,
     BLACK_VIDEO = 1, BLACK_TOUCH = 2, BLACK_LID = 4,
     BLACK_NAV = 8, BLACK_INSPECT = 16, BLACK_QUIT = 32,
     BLACK_SAVE = 64, BLACK_LOAD = 128, BLACK_GIFT = 256,
     BLACK_HOLD_AUDIO = 512, BLACK_DETAILS = 1024,
     BLACK_IMPORT = 2048, BLACK_EXPORT = 4096, BLACK_PICK = 8192, BLACK_LOCAL = 16384,
-    BLACK_DREAM = 32768,
+    BLACK_DREAM = 32768, BLACK_MODS = 65536,
+    /* Mod observations apply only to this reply. No native handles cross. */
+    BLACK_MOD_PROFILE = 1, BLACK_MOD_NEW = 2, BLACK_MOD_CONTINUE = 4,
+    BLACK_MOD_SAVING = 8, BLACK_MOD_SAVED = 16,
+    BLACK_MOD_BATTLE = 32, BLACK_MOD_TURN = 64, BLACK_MOD_RESULT = 128,
     BLACK_IN_GAME = 1, BLACK_FIELD = 2, BLACK_FREE = 4, BLACK_MOVING = 8,
     BLACK_GRID = 16, BLACK_BATTLE = 32, BLACK_EVENT = 64,
     BLACK_TITLE_MENU = 128, BLACK_X_MENU = 256, BLACK_WRITING = 512,
@@ -45,6 +49,11 @@ typedef struct BlackInput {
     uint32_t radio_size;
     uint8_t radio[BLACK_RADIO];
 } BlackInput;
+typedef struct BlackPartyMon {
+    uint16_t species, item, level, hp, max_hp, is_egg;
+    uint16_t attack, defense, speed, special_attack, special_defense;
+    uint16_t moves[4], pp[4];
+} BlackPartyMon;
 typedef struct BlackFrame {
     uint32_t protocol, frame, flags, samples, video, extra;
     int32_t overlay, sub, root, zone, map, x, z, height, direction, mode;
@@ -68,6 +77,16 @@ typedef struct BlackFrame {
     int32_t donor_mode, donor_status, donor_space, donor_saved;
     uint32_t radio_size, radio_state, radio_sent, radio_heard;
     uint32_t radio_parents, radio_children, radio_dropped;
+    uint32_t mod_events, mod_trainer;
+    uint16_t mod_opponent, mod_turn;
+    uint8_t mod_wild, mod_format, mod_result, mod_weather;
+    int32_t mod_party_count;
+    int32_t mod_battle_count, mod_battle_chooser;
+    struct BlackBattleMon {
+        uint16_t slot, species, level, hp, max_hp;
+        uint16_t moves[4], pp[4], max_pp[4];
+    } mod_battle[6];
+    BlackPartyMon mod_party[6];
 } BlackFrame;
 typedef struct BlackConnection BlackConnection;
 uint32_t black_protocol(void);

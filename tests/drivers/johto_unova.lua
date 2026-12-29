@@ -85,6 +85,36 @@ return function(game)
 
   local versions=require("src.core.GameVersion")
   assert(versions.generation()==versions.generation(target))
+  local journal
+  if os.getenv("JOHTO_TEST_MODS")=="1" then
+    journal=assert(game.mods and game.mods.exports.example_ds_journal,target.." journal missing")
+    assert(journal.ready and journal.generation==versions.generation(target),target.." game.ready")
+    assert(journal.entries==0 and journal.steps==0 and journal.draws==0,"journal leaked across games")
+  else
+    assert(not game.mods and not game.modStatus,target.." unexpectedly loaded a mod")
+  end
+  local function checkJournal(position,mapId)
+    for _=1,90 do
+      if journal.draws>0 then break end
+      wait(1)
+    end
+    assert(mapId and journal.entries>0 and journal.mapId==mapId,target.." map.entered: "..tostring(journal.mapId))
+    assert(journal.draws>0,target.." journal HUD did not draw")
+    -- Keep the original HeartGold save point until after the round trip.
+    if stage~="heartgold" then
+      local z,steps=position.z,journal.steps
+      game:keypressed("down")
+      for _=1,60 do
+        wait(1)
+        if game.motion or position.z~=z then break end
+      end
+      game:keyreleased("down")
+      wait(36)
+      assert(position.z==z+1,target.." expected one tile south, moved "..(position.z-z))
+      assert(journal.steps==steps+1 and journal.mapId==mapId,target.." world.stepped count "..journal.steps)
+    end
+    print("DS Step Journal",stage,journal.mapId,journal.entries,journal.steps,journal.draws)
+  end
   local save="saves/heartgold/slot1.lua"
   if target=="heartgold" then
     assert(game.hasSave,tostring(game.refused or "missing HeartGold slot"))
@@ -104,6 +134,7 @@ return function(game)
     local player=assert(game.player,"HeartGold did not continue")
     print("HeartGold field",player.name,player.map,player.badges,#player.party)
     assert(player.badges>=1 and #player.party>0)
+    if journal then checkJournal(player,require("src.mods.gen4.Ids").map(player.map)) end
     local initial=game.dualScreen
     game:keypressed("f6")
     wait(2)
@@ -134,6 +165,7 @@ return function(game)
     wait(2)
     print("Black field",ui.frame.zone,ui.frame.x,ui.frame.z)
     assert(ui.frame.zone==112,"expected Move Family checkpoint")
+    if journal then checkJournal(ui.frame,"ZONE_112") end
     assert(fs.read(save)==fs.read("johto.saved"))
     assert(fs.write(marker,"reload"))
     ui.press("f10",6)

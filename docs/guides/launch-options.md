@@ -15,6 +15,9 @@ entry: a desktop shortcut per game, a Steam entry, or a handheld frontend.
 | `--update` | check for a release first, and restart once into it if one is ready (`POKEPORT_LAUNCH_UPDATE=1`; `-update` works too) |
 | `--update-mods` | run the MODS tab's Update all (mods and custom carts) without the confirm, then boot; stays on the launcher if an update fails (`POKEPORT_LAUNCH_UPDATE_MODS=1`; `--updatemods` works too) |
 
+For [HeartGold and full Black](../johto-unova.md), choose [compatible mods](../mod-api-ds.md)
+in the launcher before using a shortcut. Custom carts are limited to Gen 1–3.
+
 If this device is linked for save sync, a shortcut syncs before it boots so
 CONTINUE never loads a save another device has already moved past. The screen
 shows what it is doing and any button skips straight into the game; a sync

@@ -5,10 +5,8 @@
 --   1. Real exercised mod effects in existing supported games (Red Gen 1
 --      save.new_game and FireRed Gen 3 battle.style), proving registration,
 --      execution, argument validity, and observable return-path game effect.
---   2. Gate-off HeartGold (Gen 4) control proving production mod targeting
---      stays closed, UnifiedCallbacks rejects Gen 4, Loader gates games:["all"]
---      as wrong_generation with 0 hooks active, and Sdk.gen4Data aligns with
---      tests/gen4/support/route33_save.lua.
+--   2. HeartGold API 3 callbacks, including the unsupported battle.style,
+--      and exclusion of games:["all"] even with a compatibility override.
 --   3. Negative fixtures proving stubs / dead registrations / throwing hooks
 --      and silent no-op hooks NEVER count as working conformance.
 --   4. Gen 4 scanner isolation checks (Sites.generations & Sites.collect).
@@ -146,26 +144,27 @@ do
 end
 
 -- ============================================================================
--- 2. Gate-off HeartGold (Gen 4) control — production mod targeting stays closed
+-- 2. HeartGold (Gen 4) requires explicit API 3 targeting
 -- ============================================================================
 do
-  local manifest = { id = "conf_probe", games = ModTargets.normalize({ "all" }) }
+  local manifest = { id = "conf_probe", api = 3, games = ModTargets.normalize({ "all" }, 3) }
   T.eq(GameVersion.generation("heartgold"), 4, "HeartGold is generation 4")
   T.eq(GameVersion.isStandard("heartgold"), false, "HeartGold stays outside standard mod targets")
-  T.eq(ModTargets.supports(manifest, "heartgold"), false, "games:['all'] does not target HeartGold while gated off")
+  T.eq(ModTargets.supports(manifest, "heartgold"), false, "games:['all'] does not target HeartGold")
   T.eq(ModTargets.runsHere(manifest, "heartgold", 4, false), false, "HeartGold runsHere is false")
-  T.eq(ModTargets.runsHere(manifest, "heartgold", 4, true), false, "even forced=true cannot open gated HeartGold targeting")
+  T.eq(ModTargets.runsHere(manifest, "heartgold", 4, true), false, "forced=true cannot bypass explicit targeting")
 
   for _, pair in ipairs({
     { "hooks", "save.new_game" },
-    { "hooks", "battle.style" },
     { "hooks", "core.update" },
     { "events", "game.ready" },
   }) do
-    local sup, reason = UnifiedCallbacks.supports(pair[1], pair[2], 4, "heartgold")
-    T.eq(sup, false, "UnifiedCallbacks refuses Gen 4 " .. pair[1] .. "/" .. pair[2])
-    T.check(type(reason) == "string" and #reason > 0, "UnifiedCallbacks gives explicit refusal reason for Gen 4")
+    T.eq(UnifiedCallbacks.supports(pair[1], pair[2], 4, "heartgold"), true,
+      "HeartGold supports " .. pair[1] .. "/" .. pair[2])
   end
+  local sup, reason = UnifiedCallbacks.supports("hooks", "battle.style", 4, "heartgold")
+  T.eq(sup, false, "HeartGold has no battle.style hook")
+  T.check(type(reason) == "string" and #reason > 0, "unsupported hook has a reason")
 
   local gen4Data = T.sdk.gen4Data()
   T.eq(gen4Data.version, "heartgold", "Sdk.gen4Data exposes synthetic HeartGold fixture")
@@ -177,13 +176,13 @@ do
     version = "heartgold",
     data = gen4Data,
   })
-  T.eq(#run.errors, 0, "HeartGold gate-off load produces zero fatal errors")
+  T.eq(#run.errors, 0, "Untargeted HeartGold load produces zero fatal errors")
   local modEntry = run.loader.mods.conf_probe
   T.check(modEntry ~= nil, "HeartGold loader discovered conf_probe")
-  T.eq(modEntry and modEntry.state, "wrong_generation", "HeartGold gates games:['all'] off as wrong_generation")
-  T.eq(run.loader.exports.conf_probe, nil, "HeartGold gate-off never executes mod entry chunk")
-  T.eq(Runtime.wantsHook("save.new_game"), false, "HeartGold gate-off installs no save.new_game hook")
-  T.eq(Runtime.wantsHook("battle.style"), false, "HeartGold gate-off installs no battle.style hook")
+  T.eq(modEntry and modEntry.state, "wrong_generation", "HeartGold skips games:['all']")
+  T.eq(run.loader.exports.conf_probe, nil, "Untargeted HeartGold never executes mod entry chunk")
+  T.eq(Runtime.wantsHook("save.new_game"), false, "Untargeted HeartGold installs no save.new_game hook")
+  T.eq(Runtime.wantsHook("battle.style"), false, "Untargeted HeartGold installs no battle.style hook")
   run.release()
 end
 
