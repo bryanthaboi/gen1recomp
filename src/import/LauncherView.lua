@@ -2145,7 +2145,8 @@ local function saveActions(imp, scope, version, slot)
     actions[#actions + 1] = { label = Strings("Rename"), icon = "pencil", key = key .. "-rename",
       action = function() imp:_beginRename(scope, slot.id) end }
   end
-  if imp.onEditSave and slot.exists and scope == version and GameVersion.isStandard(version) then
+  if imp.onEditSave and slot.exists and scope == version
+      and (GameVersion.isStandard(version) or require("src.save_convert.ds.DSSave").supported(version)) then
     actions[#actions + 1] = { label = Strings("Edit save"), icon = "file-pen-line", key = key .. "-edit",
       action = function() imp.onEditSave(version, slot.id) end }
   end

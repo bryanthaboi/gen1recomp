@@ -125,4 +125,37 @@ for _,clears in ipairs({1,14,15,17}) do
   local again=DSSave.import(assert(DSSave.export(q,"black")),"black")
   T.eq(#again.services.postgame.hallOfFame,math.min(clears+1,15),"another clear is added after "..clears)
 end
+
+local Records=require("src.core.game5.activities.MusicalRecords")
+local function dressed(outfit,new)
+  local p=adventure()
+  local state=Records.state(p)
+  for _,id in ipairs({2,3,99}) do Records.add(state,id) end
+  state.outfit,state.newProps=outfit,new
+  local bytes=assert(DSSave.export(p,"black"))
+  local q=assert(DSSave.import(bytes,"black"))
+  T.check(Profile.valid(q,games.field,games.battle),"it is playable")
+  T.check(DSSave.export(q,"black")==bytes,"an untouched import gives the same file")
+  return q,Image.open(bytes):chunk("MUSICAL")
+end
+local rows={{id=2,slot=4,angle=-2730},{id=48,slot=0,angle=15}}
+local q,v=dressed(rows,{99})
+local state=q.services.activities
+T.check(same(rows,state.outfit),"the outfit survives")
+T.check(same({99},state.newProps),"so does the new tag")
+T.eq(v:u8(0x1B0),4,"slot")
+T.eq(v:u16(0x1B4),65536-2730,"angle")
+T.eq(v:u8(0x1BC),10,"an empty row")
+T.eq(v:u8(0x29F),1,"the lesson has been shown")
+T.check(not v:flag(0x278,48),"a first Prop is no longer new")
+state.outfit,state.newProps={},nil
+q=assert(DSSave.import(assert(DSSave.export(q,"black")),"black"))
+T.check(same({},q.services.activities.outfit),"an emptied outfit stays emptied")
+T.eq(q.services.activities.newProps,nil,"and its Props stay old")
+q,v=dressed(nil,{2,3,99})
+T.eq(q.services.activities.outfit,nil,"no visit means no outfit")
+T.eq(v:u8(0x29F),0,"and the lesson is still to come")
+T.check(same({2,3,99},q.services.activities.newProps),"with every Prop new")
+T.check(v:flag(0x278,48),"the first ones included")
+
 T.finish("Black cartridge files")

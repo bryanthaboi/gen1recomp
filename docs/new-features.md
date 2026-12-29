@@ -41,10 +41,11 @@ Features intentionally added to the games themselves, beyond what the original c
 * **Q / E switch games in the launcher**, a one-press keyboard twin of the controller shoulders, in the GAMES dropdown's order
 * **Bank-style Box migration** from Gen 1 and 2 to Gen 3: nature from EXP, IVs from DVs (Special fills both Sp. Atk and Sp. Def), EVs reset, second ability when there is one
 * **EXP-to-nature helper** in Box migration, showing how much EXP each nature needs before a Gen 1 or 2 Pokémon moves to Gen 3
-* **HeartGold, SoulSilver and Black in Box**: store, sort and move Pokémon and items between those games and the older ones
+* **HeartGold, SoulSilver and Black in Box**: store, sort and move Pokémon to and from the older games, and share items between the three
+* **HeartGold, SoulSilver and Black save editor**: party, Boxes, Bag, Pokédex and Trainer, held to each game's own limits, with Undo/Redo
 * **Box item stash**: store bag items in Box, send them to another game's bag, give or take held items and change a Gen 3 Pokémon's ball
 * **Unown form picker** in the save editor on Gen 2 and Gen 3, keeping HP DV, nature and shininess where the cart allows
-* **One-click box sort** in the save editor for every game: Living Dex order, species then level, level, or remove gaps, eggs last, with Undo/Redo
+* **One-click box sort** in the Gen 1, 2 and 3 save editor: Living Dex order, species then level, level, or remove gaps, eggs last, with Undo/Redo
 * **Mirage Island control** in the Ruby, Sapphire and Emerald save editor: Trainer shows whether the island is up and makes it appear from the first party Pokémon's PID
 * **Pokéblock Case editor** in the Ruby, Sapphire and Emerald save editor: Items / Pokéblocks lists all 40 slots and adds, recolors, retunes or deletes blocks, with Undo/Redo
 

@@ -834,11 +834,13 @@ function Tools.draw(imp, s, x, y, w, m, api)
       y = y + require("src.import.BoxOrganizer").draw(imp, s, x, y, w, m, api, section == "Sort" and "sort" or "rules")
     elseif section == "Labels" then
     s.editMarkings = s.editMarkings or 0
-    local onlyDS = #refs > 0
+    local newer, older = 0, 0
     for _, ref in ipairs(refs) do
       local entry = Store.at(s.service.state, ref.box, ref.slot)
-      onlyDS = onlyDS and entry ~= nil and entry.generation > 3
+      if entry and entry.generation > 3 then newer = newer + 1 else older = older + 1 end
     end
+    local onlyDS, mixed = newer > 0 and older == 0, newer > 0 and older > 0
+    if mixed then text("Mark Gen 4 and 5 Pokémon separately from the older ones.", true) end
     if not onlyDS then s.editMarkings = s.editMarkings % 16 end
     for i, label in ipairs(onlyDS and { "Circle", "Triangle", "Square", "Heart", "Star", "Diamond" }
         or { "Circle", "Square", "Triangle", "Heart" }) do
@@ -851,7 +853,7 @@ function Tools.draw(imp, s, x, y, w, m, api)
     end
     actions({ { "apply-marks", "Apply marks", function()
       operation(function() return s.service:mark(refs, s.editMarkings) end, "Markings saved.")
-    end, #refs == 0 }, { "tags", "Set tags", function()
+    end, #refs == 0 or mixed }, { "tags", "Set tags", function()
       namePrompt("Local tags", "", function(value)
         operation(function() return s.service:mark(refs, s.editMarkings, value) end, "Tags saved.")
       end)
