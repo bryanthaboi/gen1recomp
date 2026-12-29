@@ -64,7 +64,9 @@ function Repel.allow(g,options)
   options.paired=false
   -- Overlay 21, 0x021a9508 checks each candidate independently.
   for _=1,pair and 2 or 1 do
-    local id,n,form=data:wildSlot(math.random(100),options.area,options.method,options.season)
+    local id,n,form
+    if options.roll then id,n,form=options.roll()
+    else id,n,form=data:wildSlot(math.random(100),options.area,options.method,options.season) end
     if id and n>=level then
       if options.species then
         options.second={species=id,level=n,form=form}

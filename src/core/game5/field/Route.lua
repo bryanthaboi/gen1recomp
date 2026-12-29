@@ -113,14 +113,19 @@ function Route.unproject(g,x,y)
   elseif LeagueFloor.uses(g.player) then
     return LeagueFloor.pick(g.player,level,at)
   elseif g.player.map=="zone:97" and g.player.liftHeight==-944 then
-    -- Project each row of the ramp on the chamber floor. Higher
-    -- decks in the same column cannot be selected from here.
+    -- The chamber has one continuous ramp. Treating its rows as flat
+    -- decks makes adjacent hits overlap at the cartridge camera's pitch.
     local lifts=require("src.core.game5.field.Lifts")
     local level=lifts.level(g.field,g.player,g.time)
-    for row=11,18 do
-      local gx,gy=at(lifts.ground(g.field,g.player,15,row)-level)
-      if floor(gy+0.5)==row or row==11 and gy<11 or row==18 and gy>18 then return gx,gy end
+    local lo,hi=lifts.ground(g.field,g.player,15,11),lifts.ground(g.field,g.player,15,18)
+    for _=1,16 do
+      local mid=(lo+hi)/2
+      local gx,gy=at(mid-level)
+      local surface=lifts.ground(g.field,g.player,gx,gy)
+      if surface==mid then return gx,gy end
+      if surface<mid then hi=mid else lo=mid end
     end
+    return at((lo+hi)/2-level)
   elseif g.player.map=="zone:108" then
     return require("src.core.game5.field.CannonView").pickFloor(g,at)
   elseif StoneView.uses(g.player) then
@@ -261,9 +266,19 @@ function Route.pick(g,x,y)
   local kind = field:tile(p,tx,ty)
   if kind=="wall" then
     local attr=field.ids and field:attribute(p,tx,ty)
-    if attr==214 or attr==212 or attr==68 or attr==65
+    if attr==214 or attr==212 or attr==68 or attr==63 or attr==65
       or field.ids and field:water(p,tx,ty) then
-      return goal(g,tx,ty,"action") end
+      return goal(g,tx,ty,"action")
+    end
+    -- A sloped stair can project into the wall just below it. Only
+    -- redirect taps within half a tile of the visible stair center.
+    local stairs=field:tile(p,tx,ty-1)
+    if type(stairs)=="table" then
+      local sx,sy,size=Route.project(g,tx,ty-1)
+      if sx and math.abs(x-sx)<=8*size and math.abs(y-sy)<=8*size then
+        return goal(g,tx,ty-1,stairs)
+      end
+    end
     -- A door or sign can cover the tile immediately behind it.
     local front = field:tile(p,tx,ty+1)
     if type(front)=="table" or front=="sign" then return goal(g,tx,ty+1,front) end

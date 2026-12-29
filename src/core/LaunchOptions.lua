@@ -5,6 +5,7 @@
 --   love . --game=gold              -- boot Gold (src/core/Game2.lua)
 --   love . --game=firered           -- boot FireRed (src/core/game3.lua)
 --   love . --game=black             -- boot Black from the verified cache
+--   love . --game=white             -- boot White from the verified cache
 --   love . --game=red --launcher    -- open the launcher anyway (a shortcut
 --                                      the player wants to edit)
 --   POKEPORT_GAME=blue love .       -- same, for launchers that only pass env
@@ -104,6 +105,7 @@ normalizeVersion = function(v)
     heartgold = "heartgold", hg = "heartgold", heart_gold = "heartgold",
     soulsilver = "soulsilver", ss = "soulsilver", soul_silver = "soulsilver",
     black = "black", pokemon_black = "black",
+    white = "white", pokemon_white = "white",
     ruby = "ruby", ru = "ruby",
     sapphire = "sapphire", sa = "sapphire",
   }

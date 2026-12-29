@@ -413,7 +413,7 @@ end
 
 -- Bank 10 lines 10 to 12, by how many Pokémon the train takes.
 local short={[2]=12,[3]=10,[4]=11}
-local function ready(g,platform)
+function Subway.ready(g,platform)
   local n,party=sizes[platform],g.player.party
   local function fits(slots,from)
     if #slots==n then return Subway.team(g.battle.data,g.player,platform,slots)~=nil end
@@ -485,7 +485,7 @@ function Subway.board(g,state,platform)
       if scored==nil then return farewell(g) end
     elseif not welcome(g,state,platform) then return farewell(g) end
     local n=sizes[platform]
-    if not ready(g,platform) then return g:say(line(g,10,short[n])) end
+    if not Subway.ready(g,platform) then return g:say(line(g,10,short[n])) end
     g:say(line(g,9,31))
     local slots=Subway.pick(g,n)
     if not slots then return farewell(g) end

@@ -377,7 +377,10 @@ local function step(b, dt)
   end
   if run.fresh and b.mode == "message" then
     run.fresh = nil
-    if b.duration > 0 and not b.effect.lead and b.message ~= "" then b.duration = math.max(b.duration, readTime(b)) end
+    -- Plain dialogue has a display duration even when it has no animation.
+    if b.duration > 0 and not (b.effect and b.effect.lead) and b.message ~= "" then
+      b.duration = math.max(b.duration, readTime(b))
+    end
   end
   Battle.update(b, dt)
   if b.mode == "message" and b.duration == 0 and not b.asking and not run.waiting and b.elapsed >= readTime(b) then b:advance() end

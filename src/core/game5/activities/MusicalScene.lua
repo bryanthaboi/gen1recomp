@@ -115,7 +115,7 @@ local function drawCast(self,stage,moving)
     local a,actor=moving.actors[i],stage.actors[i]
     lg.push()
     lg.translate(math.floor(a.x-moving.scroll+0.5),math.floor(a.y-a.rise+0.5))
-    local mon,turn=i==stage.player and stage.mon or actor.species,math.rad(a.angle)
+    local mon,turn=i==stage.player and stage.mon or actor.mon or actor.species,math.rad(a.angle)
     self.body:draw(mon,a.clock,not a.front,turn,a.flip,actor.props,a.moves,a.shut)
     lg.pop()
     for slot,p in pairs(a.moves) do

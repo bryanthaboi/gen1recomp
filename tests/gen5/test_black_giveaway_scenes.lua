@@ -71,7 +71,9 @@ local function finish(g,name)
     if g.field.cutin then seen.cutin=true end
     local menu=g.mode=="services" and g.service or {}
     local first=menu.learn and menu.select.index==5 and not menu.asking
-    if i%12==0 then press(g,g.mode=="name" and "return" or first and "down" or "z") else g:update(1/60) end
+    local keep=g.mode=="battle" and g.battle.mode=="ask"
+    if i%12==0 then press(g,keep and "x" or g.mode=="name" and "return" or first and "down" or "z")
+    else g:update(1/60) end
   end
   T.check(false,name.." never ended in mode "..g.mode)
   return seen

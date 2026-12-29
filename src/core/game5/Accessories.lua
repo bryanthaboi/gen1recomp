@@ -131,6 +131,19 @@ local function partners(session)
         {label="Seen",right=tostring(card.seen)},
         {label="Play time",right=("%d:%02d"):format(math.floor(card.time/60),card.time%60)},
       },"Saved trainer card. Read only.")
+      local survey=card.survey
+      if survey then
+        local rows=trainer.view
+        if survey.greeting then rows[#rows+1]={label="Greeting",right=survey.greeting} end
+        if survey.thanks then rows[#rows+1]={label="Their thanks",right=survey.thanks} end
+        rows[#rows+1]={label="Say thanks",right=survey.thanked and "On card" or "Add",select=function(_,row)
+          if require("src.core.game5.script.CityActivities").thank(session.game,survey) then
+            row.right="On card"
+            trainer.footer="Save to keep it on your card."
+          end
+        end}
+        trainer.footer="Thanks go on your own card."
+      end
       trainer.onClose=function() session.peer=nil end
     end}
   end
@@ -159,11 +172,14 @@ end
 
 local function gear(session)
   if not session.owner.cgear then return session.game:notice("Get the C-Gear first.") end
+  local link=require("src.core.game5.script.Entralink")
   local menu=page(session,"C-GEAR",{
     {label="Local cards",right="View",select=function() partners(session) end},
     {label="Forest match",right="Practice",select=function() matches(session,false) end},
     {label="Berry match",right="Practice",select=function() matches(session,true) end},
-  },"Offline practice. No deliveries.")
+    {label="Entralink",right=link.inside(session.owner) and "Return" or "Visit",
+      select=function() link.visit(session.game) end},
+  },"Local play. No deliveries.")
   menu.onClose=function() session.peer=nil end
 end
 

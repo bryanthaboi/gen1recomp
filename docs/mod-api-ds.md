@@ -1,9 +1,10 @@
-# Gen1Recomp mod API 3 for HeartGold, SoulSilver and Black
+# Gen1Recomp mod API 3 for HeartGold, SoulSilver, Black and White
 
-[HeartGold](heartgold.md), [SoulSilver](soulsilver.md) and [Black](black.md) support API 3 mods
-and can run the same mod in the [combined launcher](johto-unova.md).
-The HeartGold capability tables also apply to SoulSilver. Each edition
-has its own saves, mod storage and option schemas.
+[HeartGold](heartgold.md), [SoulSilver](soulsilver.md), [Black](black.md) and [White](white.md)
+support API 3 mods in the [combined launcher](johto-unova.md).
+The HeartGold capability tables also apply to SoulSilver. The Black
+tables also apply to White. Each edition has its own saves, mod storage
+and option schemas.
 
 ## Try a mod
 
@@ -25,7 +26,7 @@ logs each map entry without changing a save or requesting permissions.
   "name": "Map Log",
   "version": "1.0.0",
   "api": 3,
-  "games": ["heartgold", "soulsilver", "black"],
+  "games": ["gen4", "gen5"],
   "entry": "main.lua"
 }
 ```
@@ -43,9 +44,9 @@ end
 ### Targeting and startup
 
 - Use `heartgold` or `soulsilver` for a single edition, or `gen4` for both.
-  Use `black` or `gen5` for generation 5.
+  Use `black` or `white` for a single Unova game, or `gen5` for both.
   The same tokens work in [dependency scopes](modding.md#declaring-dependencies--scoping).
-  To include earlier games too, use `["all", "gen4", "black"]`.
+  To include earlier games too, use `["all", "gen4", "gen5"]`.
   `all` alone covers Gen 1–3. Omitting `games`, setting `gen2compat` or
   forcing compatibility cannot enable a DS target. API 1 and 2 cannot run here.
 - The launcher stores enablement per game. Eligible mods default to enabled
@@ -60,7 +61,7 @@ end
   asset transforms and emits `mods.loaded`. Use `mod.exports` to publish a
   table and `mod:find(id)` to get `{id, version, exports}` or `nil`.
   `mod.version` is your mod's version. `mod.generation` identifies the host.
-- `game.ready` can fire at the title or while Black is starting. Wait for
+- `game.ready` can fire at the title or during startup. Wait for
   field or save events before using adventure data. `mod.game` resolves the
   live host for shared calls. Its internals differ by game. On HeartGold
   `game.save` is a method. Use the public services below.
@@ -93,7 +94,8 @@ The launcher reads `options_schema` before first boot, without running
 `main.lua`. That file takes precedence. If you only use `mod.options:define`,
 launch the game once with the mod enabled. After a successful load, the
 launcher reads the matching mod ID and version from
-`mod_option_schemas_heartgold.json`, `mod_option_schemas_soulsilver.json` or `mod_option_schemas_black.json`.
+`mod_option_schemas_heartgold.json`, `mod_option_schemas_soulsilver.json`,
+`mod_option_schemas_black.json` or `mod_option_schemas_white.json`.
 These files describe rows. The [shared schema export](mod-option-schema.md)
 remains separate.
 
@@ -123,7 +125,7 @@ if mod:supports("world", "party") then
 end
 ```
 
-| Surface or feature | HeartGold · Gen 4 | Black · Gen 5 |
+| Surface or feature | HeartGold · Gen 4 | Black and White · Gen 5 |
 | --- | --- | --- |
 | [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters`, `type_chart`, `growth_rates`, `text`, `map_songs`, `music`, `sfx`, `cries`, `icons`, `commands`, `tokens`, `balls`, `item_effects`, `evolution_methods`, `move_effects`, `statuses`, `ai_classes`, [`sprites`, `palettes`, `font`](#sprites-colors-and-letters), [`map_scripts`](#map-scripts), [`maps`, `landmarks`](#maps-and-landmarks), [`battle_anims`](#battle-animations), [`render_pipelines`](#render-pipelines) | Same |
 | [`mod.ui`](#mod-screens) | Every widget, `push` and the list helpers | Same |
@@ -497,7 +499,7 @@ These tables list the engine callbacks advertised by
 [UnifiedCallbacks](../src/mods/UnifiedCallbacks.lua). Fields can be absent
 when there is no corresponding object, such as a trainer in a wild battle.
 
-| Event | HeartGold | Black |
+| Event | HeartGold | Black and White |
 | --- | --- | --- |
 | `assets.transformed` | `modId, count` when a transform runs | Same |
 | `mods.loaded` | `loader.exports, data` after merge | Same |
@@ -536,10 +538,11 @@ when there is no corresponding object, such as a trainer in a wild battle.
 | `roamer.encountered` | `index, slot, species, level, mapId` | Same |
 
 HeartGold emits a door warp before exit and entry. Walking across a map
-connection emits exit, entry and then the step. Black reports zone changes in `Lifecycle.enter` and completed steps
-in `Lifecycle.stepped`. A battle can hide the field without changing the zone.
+connection emits exit, entry and then the step. Black and White report
+zone changes in `Lifecycle.enter` and completed steps in `Lifecycle.stepped`.
+A battle can hide the field without changing the zone.
 
-| Battle event | HeartGold | Black |
+| Battle event | HeartGold | Black and White |
 | --- | --- | --- |
 | `battle.started` | `kind, double, trainerId, trainerClass, level, species, speciesId` | Same plus `format` |
 | `battle.turn_started` | `turn, playerAction, enemyAction` and `actions` in doubles | Same plus `weather` (`rain`, `sun`, `sand`, `hail` or absent) |
@@ -558,7 +561,7 @@ in `Lifecycle.stepped`. A battle can hide the field without changing the zone.
 | `pokemon.evolved` | `mon, fromSpecies, toSpecies, via` | Same |
 | `battle.ended` | `result` | `result, turn` |
 
-Both games also pass a live `battle` reference. Prefer a snapshot for data
+All four games pass a live `battle` reference. Prefer a snapshot for data
 you keep. Double-battle `actions` use zero-based battler IDs as keys.
 Each action has a `kind` and `battler` with command-specific fields such as
 `slot`, `move`, `target`, `item` or `index`. Results are `win`, `lose`, `run`
@@ -570,7 +573,7 @@ Use `mod.hooks:wrap(name, function(next, ...) ... end, priority)`. Higher
 priorities wrap lower ones. Return `next(...)` to preserve the rest of the
 chain. Registration returns a function that removes the wrapper.
 
-| Hook | Arguments after `next` | HeartGold | Black |
+| Hook | Arguments after `next` | HeartGold | Black and White |
 | --- | --- | --- | --- |
 | `core.update` | `game, dt` | Wrap the frame update | Same |
 | `core.quit_to_launcher` | None | Return the launcher decision from `next()` | Same |
@@ -644,7 +647,7 @@ chain. Registration returns a function that removes the wrapper.
 | `gender.roll` | `{species, level, ratio, personality, def}` | Return `male`, `female` or `genderless`. A gender the game sets itself stays | Same |
 | `shiny.roll` | `{species, level, def, personality, ivs, otId, otSecretId}` | Return whether the Pokémon is shiny. One the game makes shiny itself stays | Asked once, when a wild, given or bred Pokémon is made, and again when an Egg hatches. A Mystery Gift is asked about only when its card leaves it open |
 | `breeding.compatibility` | `{data, mon1, mon2, dayCare}` | Return 0 to 255. The cartridge knows 4 rates, so the nearest one counts | Same |
-| `world.follower.spawn` | `game, {player, map}` | Return `false` to hide the partner, asked once per tile | Black has no partner on the field |
+| `world.follower.spawn` | `game, {player, map}` | Return `false` to hide the partner, asked once per tile | No partner on the field |
 
 `mod.input:tap(game, button)` queues a press. Hold with
 `local token = mod.input:press(game, button)` and release with
@@ -656,7 +659,7 @@ For the HUD, `view.width` and `view.height` describe the window. Use `gameX`, `g
 `gameWidth` and `gameHeight` on `view` for the primary 256 × 192 display
 in window coordinates. `scale` converts LCD pixels to window units.
 `dpiX` and `dpiY` describe pixel density. The rectangle already accounts
-for dual screens, letterboxing and the Black Android viewport.
+for dual screens, letterboxing and the Gen 5 Android viewport.
 
 The render context carries both displays: `sceneCanvas` is the primary LCD
 and `bottomCanvas` the lower one in dual-screen mode. Both canvases are
@@ -728,7 +731,7 @@ Some parts of the Gen 1 to 3 contract have no counterpart here:
 Register a screen with `mod.content.screens:register("QuestLog", {new=function(game) ... end})`
 and open it with `mod.ui.push(game, "QuestLog", ...)`, or push any state
 table onto `game.stack`. The game waits while a screen is open. `game.stack`
-has `push`, `pop`, `top` and `clear`. Neither game has built-in screens to
+has `push`, `pop`, `top` and `clear`. The DS games have no built-in screens to
 open or replace by name.
 
 A state may have `enter`, `exit`, `update(dt)` and `draw`. It draws on the
@@ -739,21 +742,21 @@ use the cartridge's own font and windows. `TextBox` refuses the `choice` and
 `stay` options.
 
 Rows for `ui.start_menu.items` are `{id, label, onSelect}`. The buttons are
-fixed on both games, so a removed row loses its button, a new `label` or
+fixed in all four games, so a removed row loses its button, a new `label` or
 `onSelect` is used in place, and the order is kept. Added rows come first on
 the RECOMP page. The IDs are `dex`, `party`, `bag`, `gear` on HeartGold,
 `trainerCard`, `save`, `options` and `recomp`.
 
 Rows for `ui.party.submenu` are `{label, action}`. HeartGold has `SUMMARY`,
-`SWITCH`, `ITEM` or `MAIL`, and `CANCEL`. Black has `SUMMARY`,
+`SWITCH`, `ITEM` or `MAIL`, and `CANCEL`. Black and White have `SUMMARY`,
 `SWITCH`, and `ITEM` or `MAIL`, with QUIT always last. A field move has its ID in `action` and `move`. Rows can be moved,
 renamed or removed. Add `{label, onSelect=function(mon, game) ... end}`, or
 `{label, move="FLASH"}` to use a field move the Pokémon doesn't know. The
 game still checks the badge and the place.
 HeartGold shows up to 16 rows beside `CANCEL`.
 
-`path` is a name such as `heartgold/pokemon/front/PIKACHU` or
-`black/icons/PIKACHU`, starting with the running game, because the picture comes from the cartridge. There
+`path` is a name such as `heartgold/pokemon/front/PIKACHU`,
+`black/icons/PIKACHU` or `white/icons/PIKACHU`. The picture comes from the cartridge. There
 is no file at that path, so return it unchanged to keep the picture.
 `mod.ui.PokemonIcon.draw(game, summary, x, y, opts)` draws a cartridge icon.
 
@@ -776,8 +779,8 @@ HeartGold also supplies `elevation` and exposes its `z` as `y`. Facing is `up`, 
 - HeartGold uses [map names](../src/mods/gen4/MapNames.lua) such as
   `ROUTE_33`. Outdoors share a grid. Interiors start at zero. A position
   can remain available under a menu or battle.
-- Black requires a visible field state. It uses IDs such as `ZONE_391` and
-  adds `zone, partyCount, badges, money, slot, player`.
+- Black and White require a visible field state. They use IDs such as
+  `ZONE_391` and add `zone, partyCount, badges, money, slot, player`.
 
 `mod.world:party()` returns a detached, one-based list. An empty table
 means no party members. A failed read returns `nil, reason`. Each member
@@ -976,13 +979,13 @@ Black doesn't call battle hooks or a mod's move effects against another player.
 Every call returns `nil, reason` when it can't run. Calls that change the
 world need the player to be idle in the field.
 
-| Call | HeartGold | Black |
+| Call | HeartGold | Black and White |
 | --- | --- | --- |
 | `warpTo(map, x, y, facing, opts)` | `opts` takes `arrive`, `keepMusic`, `fade` and `onDone`. A blocked tile is refused | Same, but `arrive` looks like any other warp |
 | `canFly()`, `flyTo(map)` | Visited towns only, with a party member that can use Fly | Same |
 | `startWildBattle(species, level, onDone)` | A loss blacks out | Same |
 | `toggleObject(map, ref, visible)` | Sets the object's own flag, so the change is saved | Same. Actors on a curved path can't be hidden |
-| `spawnNpc(map, def)`, `removeNpc(id)` | `def.sprite` is the cartridge's sprite number, or the name of a [sprite of a mod](#sprites-colors-and-letters) | Same, with Black's model number |
+| `spawnNpc(map, def)`, `removeNpc(id)` | `def.sprite` is the cartridge's sprite number, or the name of a [sprite of a mod](#sprites-colors-and-letters) | Same, with the Gen 5 model number |
 | `npc(map, ref)` | `scriptMove`, `marchInPlace`, `stepNow`, `face`, `placeAt`, `setPassable`, `setAppearance`, `position`, `isMoving`, `canStep` | Same |
 | `effectiveEncounters(map, terrain, opts)` | `opts.daytime` picks the time of day | `opts.season` is `SPRING`, `SUMMER`, `AUTUMN` or `WINTER` |
 | `availableFieldActions()`, `useFieldAction(id, opts)` | `bicycle`, `fish` and every field move of the party that works here, except Fly | Same |
@@ -1029,7 +1032,7 @@ nothing. `onDone(ok, reason)` always runs, and may queue the next script.
 Species and items go by name or by number. Music and sounds go by the
 cartridge's sequence number.
 
-| Rows | HeartGold | Black |
+| Rows | HeartGold | Black and White |
 | --- | --- | --- |
 | `label`, `jump`, `jump_if_true`, `jump_if_false`, `end`, `wait`, `wait_flag`, `wait_sound` | Same as in other games | Same |
 | `text`, `ask`, `choice`, `text_opts` | `{PLAYER}` and your own names in braces are filled in | Same |
@@ -1046,7 +1049,7 @@ cartridge's sequence number.
 
 `replace_block`, `push_screen`, `pan_camera` and `march_in_place` are refused.
 
-### Black flags
+### Black and White flags
 
 Native flags take integer IDs from 0 through 4095. Mod flags use the same
 `mod:` names as on HeartGold.
@@ -1068,11 +1071,11 @@ use a disposable save when changing progression flags.
 ## Battle snapshots and commands
 
 `mod.battle:snapshot()` returns a copy or `nil, reason`. A battle start
-event can arrive before Black has valid battlers. Read again on a later
+event can arrive before Gen 5 has valid battlers. Read again on a later
 update. Treat `revision` as a context identifier. It can stay unchanged
 across many frames.
 
-- Both games return `kind, double, prompt, revision, battlers`. Look for
+- All four games return `kind, double, prompt, revision, battlers`. Look for
   `player, enemy, active, moves` when choosing. `active` is a battler ID.
   Iterate the `battlers` list and read each row's `id`. Even IDs belong
   to the player, odd IDs to the enemy. Empty positions can be skipped.
@@ -1086,15 +1089,15 @@ across many frames.
   commands.
 - `canSwitch` and `canUseItem` tell whether `switch` and `item` are possible
   now. Each party row has its own `canSwitch`, and a `switchReason` when false.
-- Black adds `format` (`single`, `double`, `triple` or `rotation`) and
+- Black and White add `format` (`single`, `double`, `triple` or `rotation`) and
   numeric `speciesId` on battlers. Only player battlers expose moves.
-  Triple battles use the IDs 0 to 5. Both games report `menu`, `moves`,
+  Triple battles use the IDs 0 to 5. All four games report `menu`, `moves`,
   `target`, `party` or `locked` prompts. A rotation battle also
   asks `target` for the Pokémon that turns to the front. Black's questions
   about sending in another Pokémon are `party` too: answer `switch`, or `back`
   to run or keep battling. HeartGold can also report `advance`.
 
-Both games accept a plain table in `mod.battle:submit(intent)`. Include a
+All four games accept a plain table in `mod.battle:submit(intent)`. Include a
 positive integer `id` that increases with every accepted command and the
 latest snapshot's `revision`. Send one command, then read a fresh snapshot.
 
@@ -1130,18 +1133,19 @@ switch. A cached table can still point to the previous adventure.
   `save.loading` and migrations to a draft before opening it. Invalid edits
   are discarded. Keep metadata, options and the mod data container intact.
   `save.created` runs before map entry and `save.loaded` runs after it.
-- **Black** keeps `modData[mod.id]` in `saves/black/slot*.lua`. The
+- **Black** and **White** keep `modData[mod.id]` in their own slots under
+  `saves/black/slot*.lua` and `saves/white/slot*.lua` respectively. The
   [lifecycle](../src/core/game5/Lifecycle.lua) adopts the adventure before
   map events. Save callbacks receive `version, modData, meta`. A reload
   replaces the active player and invalidates earlier references.
 
-`save.writing` signals an attempt. Neither host exposes a save-complete
+`save.writing` signals an attempt. The DS games expose no save-complete
 event. On Continue, `modsDiff` lists `added` and `removed` IDs and
 `changed` entries with `id, from, to`. Register upgrades with
 `mod.migrations:add("2.0.0", function(bucket, save) ... end)`.
 For an existing bucket, steps run in version order when the stored version
 is below the step and the active version reaches it. Edit your bucket only.
-Both hosts discard a failed migration draft and preserve the previous
+The DS games discard a failed migration draft and preserve the previous
 version records so a later Continue can retry the upgrade.
 
 For independent writes use `mod.storage:context(mod.game)` to check the
@@ -1156,6 +1160,14 @@ existing identified slot. Its reads and writes take only the key and
 any value. Changing slots or entering the adventure invalidates access.
 
 ## Contributor checks
+
+The ROM-free example loads the same mod on all four DS games. The settings
+fixture checks that Black and White use separate schema files.
+
+```sh
+luajit mods/examples/example_ds_journal/tests/example_ds_journal_test.lua
+luajit tests/modkit/cases/ds_launcher_options.lua
+```
 
 Use [muted OrbStack guests](heartgold-orbstack.md) with read-only inputs
 and private writable saves. Follow the [build and test guide](johto-unova-development.md)

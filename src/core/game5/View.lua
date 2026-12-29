@@ -446,6 +446,7 @@ local function screen(g,index)
   if m=="castleRise" then return require("src.core.game5.field.CastleRise").draw(g,index) end
   if m=="castleDemo" then return require("src.core.game5.field.CastleDemo").draw(g,index) end
   if m=="railMap" and index~=2 then return require("src.core.game5.script.Trains").draw(g) end
+  if m=="diploma" then return require("src.core.game5.script.Diploma").draw(g,index) end
   if m=="words" then return g.words:draw(index) end
   if m=="testResult" then return require("src.core.game5.script.Institute").draw(g,index) end
   if m=="cruise" then return require("src.core.game5.field.Cruise").draw(g,index) end

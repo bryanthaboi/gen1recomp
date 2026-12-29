@@ -31,10 +31,17 @@ function Stop.valid(s)
   end
   local stop=s.stop
   if stop==nil then return true end
-  return type(stop)=="table" and kinds[stop.platform]~=nil and integer(stop.wins,7,65535) and stop.wins%7==0
-    and integer(stop.points,0,9999) and (stop.boss==nil or stop.boss==true)
-    and (stop.scored==nil or stop.scored==true) and (stop.promoted==nil or stop.promoted==true)
-    and (s.run==nil or s.run.platform==stop.platform)
+  if type(stop)~="table" or not kinds[stop.platform] or not integer(stop.points,0,30) then return false end
+  if stop.platform==73 then
+    return stop.wins==7 and not stop.boss and s.run==nil
+      and (stop.scored==nil or stop.scored==true) and (stop.promoted==nil or stop.promoted==true)
+  end
+  local advanced=super[stop.platform]
+  if not integer(stop.wins,7,advanced and 65535 or 21) or stop.wins%7~=0
+      or stop.boss~=(stop.wins==(advanced and 49 or 21) and true or nil)
+      or (s.best[stop.platform] or 0)<stop.wins then return false end
+  if not advanced and stop.wins==21 then return s.run==nil end
+  return type(s.run)=="table" and s.run.platform==stop.platform and s.run.wins==stop.wins
 end
 
 -- Overlay 21 +0x52fbc lists 80 passengers: model, sets won, place and
@@ -122,7 +129,12 @@ commands[0xf]=function(s,stop)
   activities.trophies[stop.platform]=true
 end
 -- +0x42e10: Hilda rides with a boy and Hilbert with a girl.
-commands[0x1f]=function(s) return s.g.player.gender=="girl" and 1 or 4 end
+local function partner(s) return s.g.player.gender=="girl" and 1 or 4 end
+commands[0x1f]=partner
+commands[0x24]=function(s,stop,id)
+  assert(double[stop.platform] and id==2,"unsupported Subway partner")
+  s.g.player.vars[0x4020]=partner(s)
+end
 commands[0xd]=function(s,_,id,hidden)
   assert(hidden==1,"unsupported rider")
   s.riders=s.riders or {}
@@ -143,11 +155,67 @@ commands[0x27]=function(s,_,id) return passenger(s,id)[5] and 1 or 0 end
 commands[0x28]=commands[0x1a]
 commands[0x29]=function(s,_,id) return passenger(s,id).after end
 commands[0x2a]=function(s,_,id) return passenger(s,id)[5] end
--- These set up the original's save block, wireless link and actor heights.
-for _,kind in ipairs({0x64,0x5,0x12,0x17,0x18,0x24,0xca,0x13c,0x141,0x142,0x149,0x14d,0x15d}) do commands[kind]=function() end end
 
--- Event 10344 sends a Wi-Fi Train's results. 10345 to 10347 choose the team
--- for the next seven cars and ask the partner how to fight.
+-- A stop starts with the same train and its passengers still aboard.
+-- Forest.height supplies the fixed platform height during the walks.
+commands[0x12]=function(s,stop,line,location)
+  assert(line==kinds[stop.platform] and location==1,"wrong train at stop")
+  Train.park(s.g)
+end
+commands[0x149]=function(s) s.g.field.unseen=map end
+commands[0x17]=function(s,stop,id)
+  assert(id==255 or id==2 and double[stop.platform],"unexpected rider")
+  s.riders=s.riders or {}
+  s.riders[id]=true
+end
+commands[0x18]=function(s,_,id)
+  assert(s.riders and s.riders[id],"rider already released")
+  s.riders[id]=nil
+end
+commands[0x14d]=function(s) release(s.g) end
+commands[0xca]=function(s,stop,phase)
+  assert(phase==99 or phase==100,"unexpected platform transfer")
+  s.returnPlatform=phase==99 and stop.platform or nil
+end
+
+-- The car has already awarded the BP. Keep the resolved streak and its
+-- stop in sync before the script writes the save, without paying twice.
+commands[0x5]=function(s,stop)
+  local saved=state(s.g.player)
+  assert(Stop.valid(saved),"invalid Subway result")
+  -- The Wi-Fi Train has ranks instead of an ongoing winning streak.
+  if stop.platform~=73 then saved.best[stop.platform]=math.max(saved.best[stop.platform] or 0,stop.wins) end
+end
+-- Member 152 +0x123c defers sending the result. WifiTrain.car already
+-- recorded it for the attendant to offer again on the next visit.
+commands[0x64]=function(s,stop,defer)
+  local wifi=state(s.g.player).wifi
+  assert(stop.platform==73 and stop.scored and defer==1 and wifi and wifi.result,"missing Wi-Fi Train result")
+  s:write(0x8031,0)
+end
+local function finished(stop) return stop.platform==73 or stop.boss and not super[stop.platform] end
+commands[0x15d]=function(s,stop)
+  assert(finished(stop),"unexpected end of line")
+  state(s.g.player).run=nil
+end
+commands[0x141]=function(s,stop)
+  assert(s.g.player.vars[0x4133]==(finished(stop) and 3 or 2),"invalid Subway stop")
+  assert(Stop.valid(state(s.g.player)),"invalid Subway record")
+end
+-- The new team is provisional until the partner also accepts.
+commands[0x142]=function(s,stop)
+  local run=assert(state(s.g.player).run,"missing challenge")
+  run.team=assert(s.team,"missing team")
+  if double[stop.platform] then run.partner=assert(s.partner,"missing partner") end
+end
+commands[0x13c]=function(s)
+  local saved=state(s.g.player)
+  assert(require("src.core.game5.activities.Subway").valid(saved,s.g.battle),"invalid Subway team")
+  s.team,s.partner=nil,nil
+end
+
+-- Events 10345 to 10347 choose the team for the next seven cars and ask
+-- the partner how to fight.
 function Stop.choose(s,id)
   if s.zone.id~=zone or id<10344 or id>10347 then return end
   local g=s.g
@@ -159,7 +227,7 @@ function Stop.choose(s,id)
   local activities=state(g.player)
   local run=assert(activities.run,"missing challenge")
   local ok
-  if id==10345 then ok=true
+  if id==10345 then ok=Subway.ready(g,run.platform)
   elseif id==10346 then
     g:say(Subway.line(g,9,31))
     local slots=Subway.pick(g,#run.team)
@@ -168,14 +236,10 @@ function Stop.choose(s,id)
       team,err=Subway.team(g.battle.data,g.player,run.platform,slots)
       if err then g:say(err) end
     end
-    if team then
-      s.team=team
-      if not run.partner then run.team=team end
-      ok=true
-    end
+    if team then s.team,ok=team,true end
   else
     local partner=Subway.ask(g,assert(s.team,"missing team"),103)
-    if partner then run.team,run.partner,ok=s.team,partner,true end
+    if partner then s.partner,ok=partner,true end
   end
   s:write(0x8010,ok and 1 or 0)
   return true
@@ -187,7 +251,8 @@ function Stop.transfer(s,id,x,height,y,dir)
   local p=g.player
   local stop=assert(Stop.state(p),"missing Subway stop")
   local on=id==75 and x==7 and height==0 and y==4 and dir==0
-  assert(on or id==stop.platform and x==11 and height==0 and y==15 and dir==3,"unsupported Subway line")
+  assert(on or id==s.returnPlatform and id==stop.platform and x==11 and height==0 and y==15 and dir==3,
+    "unsupported Subway line")
   -- Members 150 and 882 read these when they load.
   p.vars[0x4130],p.vars[0x4132]=0,0
   s.done=true
@@ -222,7 +287,7 @@ function Stop.install(C)
   -- Events 10332 and 10333 of member 882 open the attendant's desk here.
   C[0x157]=function(s)
     local g,id=s.g,s.zone.id
-    assert(platforms[id],"unsupported Subway desk")
+    assert(s.member==882 and platforms[id],"unsupported Subway desk")
     local object=s.object
     g.afterScript=function()
       local function board()
@@ -234,9 +299,10 @@ function Stop.install(C)
   end
   local move=C[0x6d]
   C[0x6d]=function(s)
+    if s.zone.id~=zone or not s.riders then return move(s) end
     local id=s.r.u16(s.pc)
     move(s)
-    if s.zone.id==zone and s.riders and s.riders[id] then hide(s,id) end
+    if s.riders[id] then hide(s,id) end
   end
   local queue=C[0x64]
   C[0x64]=function(s)
@@ -263,8 +329,8 @@ function Stop.install(C)
     if platform then
       if kind==0 then return s:write(dest,platform) end
       -- +0x42d96 sets the waiting train, which SubwayTrain draws.
-      assert(kind==0x12 and a==platform,("unsupported facility command 0x%X"):format(kind))
-      return
+      assert(kind==0x12 and a==platform and b==0,("unsupported facility command 0x%X"):format(kind))
+      return Train.park(s.g)
     end
     local command=assert(commands[kind],("unsupported facility command 0x%X"):format(kind))
     local result=command(s,assert(Stop.state(s.g.player),"missing Subway stop"),a,b)

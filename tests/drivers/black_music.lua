@@ -1,14 +1,17 @@
 -- Use a clean cartridge import and real LÖVE playback. No save is written.
 return function(game, stage)
-  assert((os.getenv("POKEPORT_IDENTITY") or ""):match("^black%-test%-"))
+  local version=game.version
+  assert(version=="black" or version=="white")
+  local name=version=="white" and "White" or "Black"
+  assert((os.getenv("POKEPORT_IDENTITY") or ""):match("^"..version.."%-test%-"))
   assert(getmetatable(game)==require("src.core.Game5"))
   assert(love.audio.getVolume() > 0 or os.getenv("POKEPORT_BACKGROUND")=="1",
     "LÖVE master volume is muted outside the test guest")
   local audio = game.audio
-  local source = assert(audio.source, "Black music source missing or disabled")
+  local source = assert(audio.source, name.." music source missing or disabled")
   assert(audio.sfxGain > 0, "enable effects in the test profile")
   game.driverSpeed = 1
-  print(("Black mixer  music %.3f  effects %.3f  master %.3f"):format(
+  print((name.." mixer  music %.3f  effects %.3f  master %.3f"):format(
     audio.musicGain, audio.sfxGain, love.audio.getVolume()))
 
   local function waitFor(test, label)
@@ -33,7 +36,7 @@ return function(game, stage)
       return source:isPlaying() and song.clock > tick and peak > 0.001
         and love.timer.getTime()-start > 0.6
     end, "silent or stalled score "..id)
-    print(("Black track %d  streamed %d ticks  peak %.4f"):format(id, song.clock-tick, peak))
+    print((name.." track %d  streamed %d ticks  peak %.4f"):format(id, song.clock-tick, peak))
   end
 
   -- The route driver can check the same mixer in the running session.
@@ -46,7 +49,7 @@ return function(game, stage)
   music(1007)
   game:press("a")
   waitFor(function() return game.mode == "cry" end, "title ignored A")
-  local cry = assert(audio.lastCry, "missing Reshiram cry")
+  local cry = assert(audio.lastCry, "missing title cry")
   waitFor(function() return cry:isPlaying() and cry:tell("samples") > 0 end, "cry stalled")
   waitFor(function() return game.mode == "titlesave" end, "title did not advance")
   assert(not game.hasFile, "use a fresh test profile")
@@ -55,6 +58,6 @@ return function(game, stage)
   assert(confirm:getVolume() > 0 and confirm:isPlaying(), "menu sound did not play")
   waitFor(function() return game.background=="intro" end, "New Game wipe stalled")
   music(1009)
-  assert(love.filesystem.write("black-test-complete.txt","music"))
-  print("Black music, Reshiram cry and menu sound passed")
+  assert(love.filesystem.write(version.."-test-complete.txt","music"))
+  print(name.." music, title cry and menu sound passed")
 end

@@ -1,4 +1,4 @@
--- Earn a fresh Route 1 catch or reuse an isolated Black smoke checkpoint.
+-- Earn a fresh Route 1 catch or reuse an isolated Unova smoke checkpoint.
 -- A copy is used in memory. All travel uses clock ticks and key presses.
 -- BLACK_ROM=<IRBO> luajit tests/gen5/test_black_progress.lua
 -- BLACK_CHECKPOINT also accepts the third, fifth, sixth and seventh Gym
@@ -8,9 +8,19 @@
 -- arrival, Opelucid Center exit, eighth Gym exit and League approach are also accepted.
 -- The League stairs and the throne room before the encounter can resume the ending.
 -- An earned first-clear copy from this driver starts the postgame checks only.
-local checkpoint,rom=os.getenv("BLACK_CHECKPOINT"),os.getenv("BLACK_ROM")
+-- UNOVA_POSTGAME=1 continues from a fresh run through the second ending.
+local version=...=="white" and "white" or "black"
+local checkpoint,rom=os.getenv(version:upper().."_CHECKPOINT"),os.getenv(version:upper().."_ROM")
 if not rom then return end
+-- This input route crosses the winter courtyard and the frozen Route 8.
+-- Always exercise it on a fresh run, regardless of the host calendar.
+if not checkpoint then
+  local time=os.time
+  local winter=time{year=2026,month=12,day=29,hour=12}
+  os.time=function(date) return date and time(date) or winter end
+end
 love=require("tests.love_stub")
+require("tests.gen5._images")
 love.audio=nil
 local function read(path)
   local f=assert(io.open(path,"rb"))
@@ -19,11 +29,11 @@ local function read(path)
   return bytes
 end
 assert(require("src.core.SaveData").persistenceFs()==love.filesystem)
-local cart=require("src.import.gen5.Cart").open(read(rom))
+local cart=require("src.import.gen5.Cart").open(read(rom),version)
 local Game5=require("src.core.Game5")
-require("src.core.GameVersion").set("black")
+require("src.core.GameVersion").set(version)
 if checkpoint then
-  love.filesystem.write("saves/black/slot1.lua",read(checkpoint))
+  love.filesystem.write("saves/"..version.."/slot1.lua",read(checkpoint))
 else
   local first=Game5.new()
   first:init(cart,{})
@@ -65,8 +75,8 @@ local function wait(catchId)
       local s=g.service
       if s.held or s.mode=="check" then press("z")
       elseif s.mode=="ring" and s.keyTurn==0 and not s.spin then
-        if s.outfit.count>0 then press("x") else press("right") for _=1,10 do g:update(1/60) end press("z") end
-      end
+        if s.outfit.count>0 then press("x") else press("right") for _=1,10 do tick() end press("z") end
+      else tick() end
     elseif mode=="dialogue" or mode=="services" then press("z")
     elseif mode=="confirm" then press(g.cursor==1 and "z" or "up")
     elseif mode=="battle" then
@@ -78,24 +88,32 @@ local function wait(catchId)
         for _,m in ipairs(b.hero.moves) do if m.pp<=1 then m.pp=b:move(m.id).pp end end
       end
       local key=battleKey and battleKey(b)
-      if key then press(key)
+      if b.mode=="ask" and b.picks[1].label==b:msg(16,6) then
+        press("x") -- Keep battling when the opposing trainer sends out another Pokémon.
+      elseif b.mode=="learn" and b.roster.page=="forget" then press("z")
+      elseif b.mode=="party" and b.roster.page=="menu" then press("z")
+      elseif key then press(key)
+      elseif b.mode=="party" then
+        local mon=b.p.party[b.cursor]
+        press(mon and mon.hp>0 and mon~=b.hero and "z" or "right")
       elseif b.mode=="message" and b.duration>0 then tick()
       elseif b.mode=="commands" and b.kind=="wild" and b.foe.id==catchId then
         assert(b:ballCount()>0,"out of balls")
         press(b.cursor==2 and "z" or "left")
       elseif b.mode=="bag" and b.kind=="wild" and b.foe.id==catchId then
-        if b.sack.page~="details" then
-          require("src.core.game5.battle.BattleBag").show(b,(g.player.inventory[2] or 0)>0 and 2 or b.ballId)
-        end
-        press("z")
+        local ball=(g.player.inventory[2] or 0)>0 and 2 or b.ballId
+        press(require("tests.support.black_ball")(b.sack,ball))
       elseif b.mode=="commands" and b.kind=="wild" and b.cursor~=4
           and (not training or g.player.map=="zone:355" and
             (b.foe.id==629 or b.foe.id==590 or b.foe.id==539 or b.foe.id==626)) then press("down")
       elseif b.mode=="learn" and b.candidate.id==437 and g.player.map=="zone:355" then
         -- Replace Vine Whip with Leaf Storm, keeping Leaf Blade and Cut.
         assert(b.learning.moves[3].id==22)
-        press(b.cursor==3 and "z" or "right")
-      elseif b.mode=="learn" then press((b.candidate.id==348 or b.candidate.id==406) and "z" or "x")
+        press(b.cursor==3 and "z" or "down")
+      elseif b.mode=="learn" then
+        -- The castle or Route 11 can level the dragon before League training.
+        local claw=b.learning.id==644 and b.candidate.id==337
+        press((claw or b.candidate.id==348 or b.candidate.id==406) and "z" or "x")
       elseif b.mode=="moves" then
         local slot=1
         for i,m in ipairs(b.hero.moves) do
@@ -110,7 +128,7 @@ local function wait(catchId)
             and b.hero.moves[4].id==15 and b.hero.moves[4].pp>0 then slot=4 end
         -- Use Leer once against Druddigon before attacking.
         local leer=b.hero.moves[2]
-        if gym and b.opponent and b.opponent.id==133 and b.foe.id==621
+        if gym and b.opponent and b.opponent.id==(version=="white" and 132 or 133) and b.foe.id==621
             and b.hero.id==497 and leer and leer.id==43 and leer.pp==30 then slot=2 end
         if b.opponent and b.opponent.id==588 and b.foe.id==500 then
           local storm=b.hero.moves[3]
@@ -122,7 +140,7 @@ local function wait(catchId)
       else press("z") end
     else tick() end
   end
-  error("busy "..state())
+  error("busy "..state().." "..tostring(g.battle.mode).." "..tostring(g.battle.cursor).." "..tostring(g.battle.kind))
 end
 local function talk(dir)
   press(dir)
@@ -197,7 +215,7 @@ local function save()
 end
 local function continueGame()
   require("tests.support.black_title")(g)
-  assert(g.mode=="titlesave" and g.continue and not g.recovered,state())
+  assert(g.mode=="titlesave" and g.continue and g.continue.version==version and not g.recovered,state())
   press("z")
   wait()
   check("Continue")
@@ -211,15 +229,20 @@ local function awaitMode(mode)
   end
   error("expected "..mode.." in "..state())
 end
-local function useOnLead(item)
+local function menu(choice)
   press("escape")
   awaitMode("menu")
-  for _=1,5 do
-    if g.menu.choice==2 then break end
-    press("down")
+  if g.menu.unlit then press("z") end
+  local slot=assert(({1,3,2,5,6})[choice])
+  if g.menu.choice==8 then press("down") end
+  if g.menu.slot%2~=slot%2 then press(slot%2==0 and "right" or "left") end
+  for _=1,2 do
+    if g.menu.slot~=slot then press(g.menu.slot<slot and "down" or "up") end
   end
-  assert(g.menu.choice==2)
+  assert(g.menu.choice==choice)
   press("z")
+end
+local function bagItem(item)
   awaitMode("bag")
   local pocket=require("src.core.game5.Inventory").info(g.cart,item).pocket
   for _=1,5 do if g.bagPocket~=pocket then press("right") end end
@@ -230,6 +253,10 @@ local function useOnLead(item)
   assert(g.items[g.cursor]==item)
   press("z")
   if g.bagDetail then press("z") end
+end
+local function useOnLead(item)
+  menu(2)
+  bagItem(item)
   awaitMode("party")
   press("z")
 end
@@ -245,10 +272,80 @@ local input={
   fought=fought,won=won,awaitMode=awaitMode,reopen=reopen,setTraining=function(active) training=active end,
   battleKeys=function(choose) battleKey=choose end,
 }
-if checkpoint and g.player.postgame then
+-- Drive the cartridge party grid and its contextual rows by action.
+input.menu,input.bagItem=menu,bagItem
+local function member(slot,action)
+  menu(1)
+  awaitMode("services")
+  local s=g.service
+  assert(s.screen==require("src.core.game5.menu.Member"))
+  for _=2,slot do press("right") end
+  assert(s.index==slot)
+  press("z")
+  for _,row in ipairs(s.rows) do
+    if type(row)=="table" and (row.action==action or row.move==action) then return press("z") end
+    press("down")
+  end
+  error("missing party action "..action)
+end
+local function closeParty()
+  for _=1,60 do
+    if g.mode=="field" and not g.script then return end
+    if g.mode=="services" then press(g.service.line and "z" or "x") else tick() end
+  end
+  error("could not close party in "..state())
+end
+function input.lead(id)
+  for slot,mon in ipairs(g.player.party) do
+    if mon.id==id then
+      if slot==1 then return end
+      member(slot,"SWITCH")
+      for _=2,slot do press("left") end
+      assert(g.service.index==1)
+      press("z")
+      closeParty()
+      return assert(g.player.party[1].id==id)
+    end
+  end
+  error("missing party species "..id)
+end
+function input.egg(give)
+  member(1,"ITEM")
+  if not give then press("down") end
+  press("z")
+  if give then bagItem(231) end
+  closeParty()
+  assert((g.player.party[1].item==231)==give)
+end
+function input.fly(id)
+  local field=require("src.core.game5.Services")
+  assert(field.canUse(g.player,19))
+  local slot
+  for i,mon in ipairs(g.player.party) do
+    for _,move in ipairs(mon.moves) do if move.id==19 then slot=i end end
+  end
+  member(assert(slot),19)
+  awaitMode("services")
+  local listed=false
+  for _,stop in ipairs(field.destinations(g)) do listed=listed or stop.zone==id end
+  assert(listed)
+  for _,place in ipairs(g.service.places) do
+    if place.zone==id then g.service.cx,g.service.cy=place.snapX,place.snapY end
+  end
+  for _=1,8 do tick() end
+  assert(g.service.place.zone==id)
+  press("z")
+  wait()
+  check("Fly")
+  assert(g.player.map==g.field:mapName(id))
+  save()
+end
+local function postgame()
+  for id in pairs(fought) do fought[id]=nil end
+  math.randomseed(624)
   -- The second ending commits before the credits and omits the demo.
   local parts,automatic={},nil
-  local slot="saves/black/slot1.lua"
+  local slot="saves/"..version.."/slot1.lua"
   creditsTick=function(host)
     local scene=assert(host.credits)
     if scene.part~=parts[#parts] then
@@ -282,11 +379,12 @@ if checkpoint and g.player.postgame then
   talk("up")
   check("Bianca in the lab")
   g:reset()
-  return
+  print("PASS "..cart.soundProfile.name.." second credits, Hall of Fame and Continue")
 end
+if checkpoint and g.player.postgame then return postgame() end
 local function castle()
   local parts,automatic={},nil
-  local slot="saves/black/slot1.lua"
+  local slot="saves/"..version.."/slot1.lua"
   creditsTick=function(host)
     local scene=assert(host.credits)
     if scene.part~=parts[#parts] then
@@ -309,11 +407,12 @@ local function castle()
   local p=g.player
   assert(love.filesystem.read(slot)==automatic and p.vars[0x40b6]==5)
   assert(p.map=="bedroom" and p.x==5 and p.y==6 and p.dir=="down")
-  assert(p.postgame and p.credits==1 and p.flags[0x960] and p.flags[0x133] and p.caught["643"])
+  assert(p.postgame and p.credits==1 and p.flags[0x960] and p.flags[0x133] and p.caught[version=="white" and "644" or "643"])
   assert(not g.credits and not g.script and g:quickSaveAllowed())
   for _,mon in ipairs(p.party) do assert(mon.hp==mon.maxHp) end
+  print("PASS "..cart.soundProfile.name.." first credits, automatic save and Continue")
+  if os.getenv("UNOVA_POSTGAME")=="1" then return postgame() end
   g:reset()
-  print("PASS Black first credits, automatic save and Continue")
 end
 local function league()
   local p=g.player
@@ -334,7 +433,7 @@ end
 local function afterCastle()
   require("tests.support.black_late")(g,input)
   reopen()
-  assert(g.player.badges[8] and g.player.map=="zone:120" and g.player.x==430 and g.player.y==139)
+  assert(g.player.badges[8] and g.player.map=="zone:120" and g.player.x==430 and g.player.y==(version=="white" and 140 or 139))
   return afterEighth()
 end
 local function afterTower()
@@ -355,13 +454,13 @@ local function middle()
   require("tests.support.black_middle")(g,input)
   if g.player.season==4 then return late() end
   g:reset()
-  print("PASS Black through the sixth Gym exit")
+  print("PASS "..cart.soundProfile.name.." through the sixth Gym exit")
 end
 if checkpoint and (g.player.map=="zone:138" or g.player.map=="zone:278"
     and g.player.x==16 and g.player.y==43 and g.player.vars[0x40b6]==1) then return castle() end
 if checkpoint and g.player.map=="zone:136" then return league() end
 if checkpoint and g.player.badges[8] and g.player.map=="zone:120"
-    and g.player.x==430 and g.player.y==139 then return afterEighth() end
+    and g.player.x==430 and g.player.y==(version=="white" and 140 or 139) then return afterEighth() end
 if checkpoint and g.player.badges[7] and (
     g.player.map=="zone:158" and g.player.x==61 and g.player.y==32 and g.player.vars[0x409f]==1 or
     g.player.map=="zone:348" and g.player.x==337 and g.player.y==175 or
@@ -1133,5 +1232,5 @@ walk(31,48)
 check("Third Gym exit")
 assert(g.player.map=="zone:31" and g.player.vars[0x40af]==5)
 save()
-print("PASS Black early progression")
+print("PASS "..cart.soundProfile.name.." early progression")
 middle()

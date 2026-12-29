@@ -1,7 +1,8 @@
--- Only the IRBO lookup data needed by Lua. As in gen4/Tables, store these
+-- Only the lookup data needed by Lua. As in gen4/Tables, store these
 -- small tables in a Nitro archive alongside the game's other archives.
 local Binary = require("src.import.gen5.Binary")
 local Overlay = require("src.import.gen4.Overlay")
+local offsets = require("src.import.gen5.BwOffsets")
 local MenuTables = {}
 
 local function word(n)
@@ -10,12 +11,13 @@ end
 
 function MenuTables.extract(data)
   local r = Binary.reader(data)
-  assert(r.sub(12,4)=="IRBO" and r.u32(0x28)==0x02004000,"Expected English Black")
+  local layout = offsets(data)
+  assert(r.u32(0x28)==0x02004000,"Unexpected ARM9 base")
   local arm = Binary.reader(Overlay.unpack(r.sub(r.u32(0x20),r.u32(0x2c))))
   local tables = {
-    arm.sub(0x9a474,650),   -- default party icon palette, species 0..649
-    arm.sub(0x9aaa0,101*2), -- machine to move, TM01..92, HM01..06, TM93..95
-    arm.sub(0x9ab6c,627*4), -- tile and palette indices, item 0..626
+    arm.sub(layout.palettes,650),   -- default party icon palette, species 0..649
+    arm.sub(layout.machines,101*2), -- machine to move, TM01..92, HM01..06, TM93..95
+    arm.sub(layout.itemArt,627*4),  -- tile and palette indices, item 0..626
   }
   local entries,at = {},0
   for i,bytes in ipairs(tables) do

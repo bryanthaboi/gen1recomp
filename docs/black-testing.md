@@ -266,6 +266,26 @@ shortcut directly from source and packaged builds.
   bytes and asset exclusions). Physical Android device installation and
   gameplay remain unverified.
 
+## Script validation for Black and White
+
+Set `BLACK_ROM` and `WHITE_ROM` to the verified English cartridges. Run
+the two validators independently and compare both editions in memory.
+
+```sh
+luajit tools/black/validate.lua --all --strict
+luajit tools/black/validate.lua --white --all --strict
+luajit tests/gen5/test_white_coverage.lua
+UNOVA_POSTGAME=1 luajit tests/run_gen5.lua
+```
+
+Each scan reports zero outstanding diagnostics across 150 archives,
+427 zones, 2,064 local entries and 100 common entries. The trainer checks
+include every possible team from Black City, Royal Unova and the Ferris
+wheel. The scan follows four Musical scripts. The Battle Subway handles
+14 entries directly. Tests exercise both activities and the strict scan
+also rejects unknown trainer variables, broken rosters and unterminated
+movement sequences.
+
 ## Known limits and remaining gaps
 
 * **Campaign coverage.** The winter campaign and the postgame were
@@ -275,8 +295,8 @@ shortcut directly from source and packaged builds.
   hardware remain unverified.
 * **Offline vs linked features.** Second-console local wireless,
   IR Trade, Xtransceiver, Entralink missions, Pass Powers, live
-  transfer receiving, wireless Multi Train partners, two-player Musicals and online
-  services are not yet implemented.
+  transfer receiving, wireless Multi Train partners and Nintendo WFC are unavailable. The [Union Room](union-room.md) and
+  Global Terminal use the port's own services.
 * **Unrendered battle art checks.** Arceus's `16` alternate form
   palettes (`a/0/0/4`) are verified by LuaJIT palette and asset-read
   checks only (falling back to base colors on invalid, missing or

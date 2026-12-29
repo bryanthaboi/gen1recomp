@@ -4,20 +4,25 @@ local Recording=require("src.core.game5.battle.Recording")
 local Subway=require("src.core.game5.activities.Subway")
 local Videos={}
 
-local function fight(g,options)
-  local b=g.battle
-  assert(b:begin(g.player,"trainer",options))
+-- Count each choice once, including switches that take several presses
+-- to confirm SHIFT or back out after a refusal.
+function Videos.settle(b)
   local n=0
   for _=1,40000 do
-    if b.result then return end
+    if b.result then return b.result end
     if b.mode=="message" then b:press("start")
+    elseif b.mode=="party" and b.roster.line then
+      b:press("a")
+      if b.roster.page=="menu" then b:press("b") end
+    elseif b.mode=="party" and b.roster.page=="menu" then
+      b:press("a")
     else
       n=n+1
       b.cursor=b.mode=="commands" and (n%7==0 and 3 or 1) or n%b.count+1
       b:press(n%11==0 and "b" or "a")
     end
   end
-  error("battle did not end")
+  error("battle did not end at "..tostring(b.mode))
 end
 
 function Videos.make(g,seed,platform,car,name)
@@ -37,7 +42,8 @@ function Videos.make(g,seed,platform,car,name)
   p.name=name or real
   options.tape=Recording.start(p,platform,car or 1,options)
   p.name=real
-  fight(g,options)
+  assert(g.battle:begin(g.player,"trainer",options))
+  Videos.settle(g.battle)
   p.party=mine
   g.battle.result=nil
   assert(options.tape.done,"a battle that ends")

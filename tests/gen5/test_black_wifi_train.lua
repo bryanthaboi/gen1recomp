@@ -278,15 +278,13 @@ T.check(#g.menus==0 and #g.lines>0,"without any the monitor says so")
 
 -- ------- a real battle
 
+local settle=require("tests.gen5._black_videos").settle
 visit(g,"Cancel")
 g.real=function(options)
   g.real=nil
   local b=battle
   assert(b:begin(p,"trainer",options))
-  for n=1,60000 do
-    if b.result then break end
-    if b.mode=="message" then b:press("start") else b.cursor=b.mode=="commands" and 1 or n%b.count+1 b:press("a") end
-  end
+  settle(b)
   g.hurt=options.judge.damage
   return b.result
 end
@@ -310,10 +308,7 @@ local function ride(trainers)
     g.real,taped=nil,options.tape
     local b=battle
     assert(b:begin(p,"trainer",options))
-    for n=1,60000 do
-      if b.result then break end
-      if b.mode=="message" then b:press("start") else b.cursor=b.mode=="commands" and 1 or n%b.count+1 b:press("a") end
-    end
+    settle(b)
     return b.result
   end
   state.run={platform=73,team=run.team,wins=6,seed=5,tally={turns=0,fainted=0,damage=0}}

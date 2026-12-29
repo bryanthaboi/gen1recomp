@@ -1,7 +1,8 @@
--- IRBO overlay 21 +0x53aa0 and +0x54258: the surface normals and plane
+-- Overlay 21 holds the surface normals and plane
 -- distances named by the first two halfwords of a collision tile.
 local Binary = require("src.import.gen5.Binary")
 local Overlay = require("src.import.gen4.Overlay")
+local offsets = require("src.import.gen5.BwOffsets")
 local TerrainTables = {normals=329, planes=1314}
 
 local function word(n)
@@ -17,11 +18,11 @@ function TerrainTables.pack(normals,planes)
 end
 
 function TerrainTables.extract(data)
-  assert(data:sub(13,16)=="IRBO")
+  local layout = offsets(data)
   local bytes,base = Overlay.read(data,21)
-  assert(base==0x2187f00)
+  assert(base==layout.fieldBase)
   local r = Binary.reader(bytes)
-  return TerrainTables.pack(r.sub(0x53aa0,TerrainTables.normals*6),r.sub(0x54258,TerrainTables.planes*4))
+  return TerrainTables.pack(r.sub(layout.normals,TerrainTables.normals*6),r.sub(layout.planes,TerrainTables.planes*4))
 end
 
 return TerrainTables

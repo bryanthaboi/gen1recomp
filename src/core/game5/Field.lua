@@ -337,6 +337,7 @@ local function people(self,p)
   if z.id>=195 and z.id<=197 then
     require("src.core.game5.field.Stones").append(p,list)
   elseif z.id==76 then require("src.core.game5.script.SubwayStop").append(self,p,list)
+  elseif z.id==294 or z.id==295 then require("src.core.game5.script.Entralink").append(self,p,z.id,list)
   else BlackCity.append(self,p,z.id,list) end
   return list
 end
@@ -542,6 +543,7 @@ end
 function Field:encounterMethod(p)
   if p.rail~=nil then return end
   local attr,flags=gridAttributes(self,p,p.x,p.y)
+  if p.map=="zone:424" and attr==61 and p.services and p.services.surf==p.map then return 4,false end
   if not flags or floor(flags/4)%2==0 or flags%2==1 then return end
   if flags%4==2 then return 4,false end
   local dark=attr==6 or attr==34 or attr==7 or attr==9
@@ -637,6 +639,12 @@ function Field:tile(p,x,y,rail)
   local upper=layer(block,p,x,y)
   if upper==false then return "wall" end
   local kind = terrain(block,x,y,upper)
+  -- The resident-built groves use 33 for tall grass and 61 for ponds.
+  if z.id==BlackCity.whiteZone then
+    local attr=block.r.u16(tileOffset(block,x,y,upper)+4)
+    if kind=="floor" and attr==33 then kind="grass"
+    elseif attr==61 and p.services and p.services.surf==map then kind="floor" end
+  end
   if z.id==97 then kind=lifts().tile(self,p,x,y) end
   if map~=p.map then
     local from=self:zone(p.map)

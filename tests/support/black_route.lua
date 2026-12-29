@@ -1,4 +1,4 @@
--- Drive Black through the ordinary input handlers. Pathfinding sees
+-- Drive Black and White through the ordinary input handlers. Pathfinding sees
 -- only the current tile grid. No script flags, coordinates or party edits.
 local function path(g, target)
   local p = g.player
@@ -26,7 +26,8 @@ local function path(g, target)
   error(("no path from %s (%d,%d) to %s"):format(p.map,p.x,p.y,target))
 end
 
-return function(g, choice, shot)
+return function(g, choice, shot, turn)
+  turn=turn or require("tests.support.black_turn")
   math.randomseed(132)
   local seen={}
   local function capture(name)
@@ -53,7 +54,7 @@ return function(g, choice, shot)
           capture("vs-"..g.encounter.opening.."-"..t)
         end
       elseif g.mode=="fade" then
-        if math.abs(g.time-g.since-g.cover.fade/2)<0.001 then capture("fade-"..g.cover.view) end
+        if g.cover and math.abs(g.time-g.since-g.cover.fade/2)<0.001 then capture("fade-"..g.cover.view) end
       elseif g.mode=="closeText" then
         if math.abs(g.time-g.since-1/60)<0.001 then capture("closing") end
       elseif g.mode~="startrow" and g.walkScene~="enterDoor" and g.walkScene~="exitDoor" then
@@ -67,7 +68,7 @@ return function(g, choice, shot)
   end
   local function key(button)
     local k=({a="z",b="x",start="escape"})[button] or button
-    require("tests.support.black_turn")(g,k)
+    turn(g,k)
     g:keypressed(k)
     g:keyreleased(k)
     g:update(1/60)
@@ -205,7 +206,7 @@ return function(g, choice, shot)
   assert(g.mode=="cry")
   for _=1,10 do g:update(0.1) end
   capture("cry")
-  for _=1,16 do g:update(0.1) end
+  for _=1,math.ceil(g.opening.cryDuration*10)-7 do g:update(0.1) end
   assert(g.mode=="titlesave" and not g.continue)
   capture("newgame")
   if g.canvas then
@@ -243,6 +244,10 @@ return function(g, choice, shot)
   advance("starter")
   for _=1,20 do g:update(1/60) end
   capture("starter-ready")
+  -- White Forest draws daily items during the first map visit. Start the
+  -- battle sequence at the same point in both editions, after the ID draw.
+  math.randomseed(132)
+  math.random(0,65535)
   for _=2,choice do key("right") end
   if choice==1 then key("a") end
   for i=1,48 do
@@ -276,8 +281,10 @@ return function(g, choice, shot)
   advance("field")
   assert(p.starter==492+choice*3 and p.stage==1 and #p.party==1)
   assert(seen["bianca-commands"] and seen["cheren-commands"])
+  local route=require("src.core.game5.field.Route")
+  local u,v=route.project(g,9,2)
+  assert(route.pick(g,u,v).warp,"tap on the sloped bedroom stairs")
   if g.canvas then
-    local u,v=require("src.core.game5.field.Route").project(g,9,2)
     tap(u,v)
     assert(g.route and g.route.goal.warp,"upper tap on stairs")
     capture("stairs")
@@ -327,7 +334,10 @@ return function(g, choice, shot)
     if g.battle.mode=="commands" then
       for _=1,12 do g:update(1/60) end
       capture("wild")
+      if not g.battle.showCursor then key("left") end
       key("left")
+      key("a")
+      if g.battle.sack.cursor~=3 then key("right") end -- Poké Balls
     end
     if g.battle.mode=="message" and g.battle.duration>0 then
       for _=1,120 do
@@ -343,7 +353,10 @@ return function(g, choice, shot)
   for id,mode in ipairs({"party","bag","dex"}) do
     menu(id)
     key("a")
-    assert(g.mode==mode)
+    if mode=="party" or mode=="dex" then
+      local screen=mode=="party" and "src.core.game5.menu.Member" or "src.core.game5.Dex"
+      assert(g.mode=="services" and g.service.screen==require(screen))
+    else assert(g.mode==mode) end
     capture(mode)
     if mode=="bag" and g.dualScreen then
       key("a")
@@ -377,5 +390,5 @@ return function(g, choice, shot)
   local restored=require("src.core.game5.Persistence").read(g)
   assert(restored and restored.stage==5 and #restored.party==2)
   assert(require("src.core.game5.Profile").valid(restored,g.field,g.battle))
-  print("PASS Black, starter "..p.starter..", Route 1 catch "..p.party[2].id.." and save")
+  print("PASS "..g.cart.soundProfile.name..", starter "..p.starter..", Route 1 catch "..p.party[2].id.." and save")
 end

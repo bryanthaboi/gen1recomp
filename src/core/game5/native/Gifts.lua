@@ -16,15 +16,21 @@ Gifts.events={
   {name="Meloetta",place="Castelia",id=0x7c5,species=648,level=15},
   {name="Genesect",place="P2 Laboratory",id=0x7c6,species=649,level=15},
   {name="Shaymin",place="Lacunosa",id=0x7c7,species=492,level=30},
-  -- Match White's level 40 roamer (ov010/move_pokemon.c, slot 0).
-  -- The shrine still checks the party, including Black's own Tornadus.
+  -- The shrine requires both roamers. Offer only the other edition's partner.
   {name="Thundurus",place="Abundant Shrine",id=0x7c8,species=642,level=40,origin=20},
 }
+local tornadus={name="Tornadus",place="Abundant Shrine",id=0x7c8,species=641,level=40,origin=21}
+
+local function eventFor(index,version)
+  local event=assert(Gifts.events[index])
+  if version=="white" and event.species==642 then return tornadus end
+  return event
+end
 
 -- The first 0x5D bytes of a Pokémon card match ov010/GiftMon.
 -- Leave names, moves, IVs, nature and owner to the game.
-function Gifts.card(index)
-  local event=assert(Gifts.events[index])
+function Gifts.card(index,version)
+  local event=eventFor(index,version)
   local data={}
   for i=1,204 do data[i]=0 end
   local function byte(at,v) data[at+1]=v end
@@ -86,7 +92,9 @@ end
 
 function Gifts.open(game,menu)
   local page={title="LOCAL EVENTS",index=1,view={}}
-  for i,event in ipairs(Gifts.events) do
+  local version=game.version or game.cart and game.cart.version
+  for i=1,#Gifts.events do
+    local event=eventFor(i,version)
     page.view[i]={label=event.name,right=event.place}
   end
   function page:update()
@@ -97,12 +105,12 @@ function Gifts.open(game,menu)
     elseif key=="down" then self.index=self.index%count+1
     elseif key=="a" then
       local choice=self.index
-      self.footer="Add "..Gifts.events[choice].name.." card?"
+      self.footer="Add "..self.view[choice].label.." card?"
       local ChoiceBox=require("src.ui.ChoiceBox")
       menu:push(ChoiceBox.new(menu.pages[1].game,function(yes)
         if not yes then return end
         game:closeRecomp()
-        game:receiveCard(Gifts.card(choice))
+        game:receiveCard(Gifts.card(choice,version))
       end,{defaultNo=true}))
     end
   end

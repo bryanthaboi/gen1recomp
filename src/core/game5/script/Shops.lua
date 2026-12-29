@@ -15,7 +15,7 @@ end
 function Shops.offer(g,shop)
   local p=g.player
   if shop>=0xf7 and shop<=0xfb then
-    local city=assert(p.services and p.services.city,BlackCity.missing)
+    local city=assert(p.services and p.services.city,BlackCity.missingFor(g.cart))
     local items,prices=BlackCity.stock(g.cart,city,shop)
     return {items=items,prices=prices}
   end

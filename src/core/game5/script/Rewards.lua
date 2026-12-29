@@ -111,7 +111,7 @@ local function system(g,index,slots)
   g.speaker=nil
 end
 
--- Overlay 21 +0x1be3c.
+-- Overlay 21 +0x1be3c. The pickup pose only plays on foot.
 function Rewards.onFoot(p)
   local services=p.services or {}
   return not (p.cycling or services.surf==p.map or services.dive)

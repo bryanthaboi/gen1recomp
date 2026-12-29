@@ -8,7 +8,7 @@ local box, label
 g.rectangle = function(_, x, y, w, h) box = { x = x, y = y, w = w, h = h } end
 g.print = function(text) label = text end
 
-for _, version in ipairs({ "heartgold", "soulsilver", "black" }) do
+for _, version in ipairs({ "heartgold", "soulsilver", "black", "white" }) do
   local run = T.sdk.loadMod("mods/examples/example_ds_journal", { version = version, data = {} })
   local journal = assert(run.loader.exports.example_ds_journal)
   local game = { roaming = function(self) return not self.menu end }
@@ -32,20 +32,21 @@ for _, version in ipairs({ "heartgold", "soulsilver", "black" }) do
   local mapId
   if version == "heartgold" or version == "soulsilver" then
     game.player = { map = 37, x = 448, y = 0, z = 470 }
-    game.adopted = { player = game.player }
+    require("src.core.game4.State").adopt(game)
     game.scene = { height = function() return 0 end }
     mapId = "ROUTE_33"
   else
     game.mods, game.modStatus = run.loader, run.loader:status()
     game.background = "field"
-    game.player = require("src.core.game5.Profile").new()
+    game.version = version
+    game.player = require("src.core.game5.Profile").new(version)
     game.field = { zone = function() return { id = 391 } end }
     require("src.core.game5.Lifecycle").enter(game, true)
     mapId = "ZONE_391"
   end
   render()
   T.eq(journal.mapId, mapId, "reads the active map via world:current")
-  if version == "black" then
+  if journal.generation == 5 then
     require("src.core.game5.Lifecycle").stepped(game)
   else
     Runtime.emit("map.entered", { mapId = mapId })

@@ -4,6 +4,8 @@ local Movement = {}
 Movement.__index = Movement
 -- The field moves actors and the camera on every second frame.
 Movement.rate = 30
+-- Including the terminator. Member 878 spins 32 times before two hops.
+Movement.maxRecords=64
 local scripts = {bedroom=782,home=780,bianca=784,lab=792,town=778,route=634}
 local directions = {[0]="up","down","left","right"}
 local offsets = {up={0,-1},down={0,1},left={-1,0},right={1,0}}
@@ -47,7 +49,7 @@ local tear = {{0,4},{1,6},{2,6},{3,6}}
 local speak = {{3,4},{16,4},{17,4},{16,4},{18,4},{16,4},{17,4},{16,4},{3,4}}
 -- Model 103, billboard table 25 action 42 (overlay 21 +0x4e954).
 local raise = {{3,10},{21,5},{19,2},{20,10}}
--- Model 213, billboard table 18 action 2, overlay 21 +0x4f860.
+-- Summit models 211 and 213 share the ascent and takeoff tracks.
 local ascent={{0,7},{1,7},{2,7},{3,7},{1,7},{0,5},{13,5}}
 for _=1,2 do
   for _,frame in ipairs({8,9,10,11,7}) do ascent[#ascent+1]={frame,5} end
@@ -84,9 +86,10 @@ end
 -- relative to the END of the instruction, and can point backwards.
 local function play(a,at)
   local r = a.script
+  local summitDragon = a.texture==188 or a.texture==186
   assert(r.u16(at)==100,"Missing Black actor movement")
   local pos = at+8+r.s32(at+4)
-  for _=1,32 do
+  for _=1,Movement.maxRecords do
     local cmd,n = r.u16(pos),r.u16(pos+2)
     if cmd==254 then return end
     -- The escort to the Musical includes a 42-tile straight run, and the
@@ -138,17 +141,17 @@ local function play(a,at)
         end
       elseif cmd>=0xb1 and cmd<=0xb3 and a.texture==124 then gesture(a,dance[cmd-0xb0])
       elseif cmd==0xab and a.texture==145 then gesture(a,tear)
-      elseif cmd==0xac and a.castle and a.id==4 and a.model==163 and a.billboard==212 then
+      elseif cmd==0xac and a.castle and a.id==4 and a.model==163 and (a.billboard==212 or a.billboard==214) then
         add(a,1).cry=true
-      elseif cmd==0xae and a.texture==188 then
+      elseif cmd==0xae and summitDragon then
         -- After 95 ticks the actor rises two field units per tick.
         gesture(a,ascent)
         for i=1,8 do
           local step=add(a,1)
           step.lift,step.textureIndex=i*2,i<=5 and 8 or 9
         end
-      elseif cmd==0xb4 and a.texture==188 then add(a,1).lift=0
-      elseif cmd==0xad and a.texture==188 then
+      elseif cmd==0xb4 and summitDragon then add(a,1).lift=0
+      elseif cmd==0xad and summitDragon then
         local step=add(a,2,"left",true)
         step.textureIndex=12
       elseif cmd==181 then gesture(a,glasses)

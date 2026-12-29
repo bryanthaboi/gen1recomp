@@ -1,5 +1,6 @@
--- Black session. Consume an input edge once, even when a frame
+-- Black and White sessions. Consume an input edge once, even when a frame
 -- spans several gameplay ticks or a change of scene.
+local GameVersion = require("src.core.GameVersion")
 local Input = require("src.core.Input")
 local Preferences = require("src.core.game4.Preferences")
 local TouchControls = require("src.core.TouchControls")
@@ -69,8 +70,10 @@ local function delta(key)
   return 0
 end
 
-function Game5.new()
-  local self=setmetatable({time=0, input=Input, host=SaveData.defaultOptions()}, Game5)
+function Game5.new(version)
+  version=version or (GameVersion.get()=="white" and "white" or "black")
+  assert(version=="black" or version=="white","unsupported Unova cartridge")
+  local self=setmetatable({version=version,time=0,input=Input,host=SaveData.defaultOptions()}, Game5)
   self.clock=FixedStep.newClock(function(dt)
     self:step(dt)
     if self.done or self.leaving or self.frameSpeed~=self:logicSpeed() then self.clock:endFrame() end
@@ -82,8 +85,8 @@ local function loadSession(self)
   if love.math and love.math.random and not os.getenv("POKEPORT_DRIVER") then
     math.randomseed(love.math.random(0,0x7fffffff))
   end
-  self:init(Cart.cached(), SaveData.loadOptions())
-  DSHost.start(self,"black")
+  self:init(Cart.cached(self.version), SaveData.loadOptions())
+  DSHost.start(self,self.version)
   self.touchControls=TouchControls
   TouchControls:init()
   TouchControls:setHotkeyHandler(function(action,pressed) self:skinAction(action,pressed) end)
@@ -117,10 +120,12 @@ function Game5:init(cart, options)
     self.clock:init(self.clock.callback)
   end
   self.cart, self.host = cart, options
+  self.version=cart.version or self.version
   local display=type(options.game5)=="table" and options.game5 or {}
   self.dualScreen=display.dualScreen~=false
-  self.player = Profile.new()
-  self.opening, self.field, self.battle = Opening.new(Cart.new(cart.read)), Field.new(cart), Battle.new(cart)
+  self.player = Profile.new(self.version)
+  self.opening = Opening.new(Cart.new(cart.read,self.version),self.version)
+  self.field, self.battle = Field.new(cart), Battle.new(cart)
   self.battle.game, self.battle.data.game = self, self
   self.font, self.small = Font.new(cart), Font.new(cart,1)
   self.text = Text.new(cart)
@@ -136,7 +141,7 @@ function Game5:init(cart, options)
 end
 
 -- Use HeartGold's compositor, resolution limits and touch layout. Keep
--- Black's screen preference independent of the other DS save and options.
+-- Unova's screen preference independent of the other DS save and options.
 function Game5:applyDisplay()
   local opts=setmetatable({dualScreen=self.dualScreen},{__index=self.host})
   Preferences.apply(opts)
@@ -176,8 +181,17 @@ local reimport = {}
 for code,name in pairs(Persistence.missingData) do
   reimport[code]="Missing or damaged "..name.." data. Please re-import Black."
 end
+-- Field and activity modules share the original error strings as status
+-- codes. Keep these stable internally and name the active cart on screen.
+local function message(g,text)
+  if g.version=="white" and text and text:find("Please re-import Black.",1,true) then
+    return (text:gsub("Please re%-import Black%.","Please re-import White."))
+  end
+  return text
+end
+
 function Game5:notice(text)
-  self.hint,self.hintTime=text,text and text:find("Please re-import Black.",1,true) and 4 or 1.3
+  self.hint,self.hintTime=message(self,text),text and text:find("Please re-import ",1,true) and 4 or 1.3
 end
 
 local menus={menu=true,options=true,party=true,bag=true,dex=true,services=true,name=true,starter=true,
@@ -272,7 +286,7 @@ end
 function Game5:event(fn,...)
   self.pendingTap=nil
   Route.cancel(self)
-  assert(not self.script,"Overlapping Black events")
+  assert(not self.script,"Overlapping Unova events")
   local args = {...}
   self.script = coroutine.create(function() fn(self,unpack(args)) end)
   self:resume()
@@ -380,7 +394,7 @@ end
 function Game5:say(text,stay,open)
   if self.talker then self.speaker,open=self.speaker or self.talker,true end
   local parts={}
-  for page in (text.."\f"):gmatch("(.-)\f") do parts[#parts+1]=page end
+  for page in (message(self,text).."\f"):gmatch("(.-)\f") do parts[#parts+1]=page end
   for n,page in ipairs(parts) do
     local lines = self.font:wrap(page,232)
     -- BE01 clears the window. BE00 scrolls its last printed line up,
@@ -515,7 +529,7 @@ local function startGame(g)
       return
     end
   end
-  g.player,g.continue,g.fresh = Profile.new(),nil,true
+  g.player,g.continue,g.fresh = Profile.new(g.version),nil,true
   require("src.core.game5.Mail").welcome(g)
   Story.clearStreet(g)
   Story.intro(g)
@@ -539,6 +553,13 @@ function Game5:interact()
   local kind,x,y,rail,err = ahead(self.field,self.player)
   if err then return self:notice(err) end
   if kind=="stone" then return end
+  if self.player.map=="zone:279" and x and y and x>=30 and x<=32 and y>=26 and y<=29 then
+    local zone=self.field:zone(self.player.map)
+    return self:event(function(g)
+      local ok,reason=require("src.core.game5.script.Script").run(g,zone,4)
+      if not ok and reason then g:say(reason) end
+    end)
+  end
   Lifecycle.interacted(self,kind,x,y,rail)
   if type(kind)=="table" then return self:event(Story.warp,kind) end
   local object=kind~="sign" and self.field.objectAt and self.field:objectAt(self.player,x,y)
@@ -564,6 +585,7 @@ function Game5:walk(dir)
   local p = self.player
   p.dir = dir
   if UnionRoom.leave(self,dir) then return end
+  if p.map=="zone:279" and require("src.core.game5.script.Entree").approach(self,dir) then return end
   if p.map=="zone:63" then
     local coaster=require("src.core.game5.field.Coaster")
     if coaster.canBoard(self.field,p,dir) then
@@ -928,6 +950,7 @@ function Game5:update(dt)
   self.frameSpeed=self:logicSpeed()
   self.clock.maxAccum=math.max(dt,FixedStep.catchupLimit(self.frameSpeed,dt))
   self.clock:update(dt,self.frameSpeed)
+  if self.company then self.company:beat() end
   if not self.done then
     self.audio:update(dt,true)
     DSPipelines.update(self,dt)
@@ -992,7 +1015,7 @@ function Game5:step(dt)
       if self.time+1e-6>=self.titleStart then
         self.titleStart=nil
         self.audio:fadeMusic(0,4)
-        self.audio:cry(643)
+        self.audio:cry(self.version=="white" and 644 or 643)
         self:scene("cry")
       end
     elseif elapsed>=Opening.titleDuration then
@@ -1003,7 +1026,7 @@ function Game5:step(dt)
       self.audio:fadeMusic(0,16)
     end
   elseif self.background=="cry" then
-    if self.time-self.since>=Opening.cryDuration then
+    if self.time-self.since>=self.opening.cryDuration then
       self:music(nil)
       self:scene("titlesave")
       Scenes.reveal(self,6)
@@ -1284,7 +1307,7 @@ function Game5:onResume() self:focus(true) end
 -- a display. Continue tearing down the other owners if one release fails.
 local function cleanup(fn,owner)
   local ok,err=pcall(fn,owner)
-  if not ok then Logger.warn("Black session cleanup failed: %s",err) end
+  if not ok then Logger.warn("Unova session cleanup failed: %s",err) end
 end
 
 function Game5:reset()
@@ -1317,7 +1340,7 @@ function Game5:reset()
   -- Drop the cartridge, its cached graphics and any suspended script.
   -- Keep the launcher callback and clock for another load on this host.
   for key in pairs(self) do
-    if key~="done" and key~="returnToLauncher" and key~="input" and key~="clock" then self[key]=nil end
+    if key~="done" and key~="returnToLauncher" and key~="input" and key~="clock" and key~="version" then self[key]=nil end
   end
   self.time=0
 end

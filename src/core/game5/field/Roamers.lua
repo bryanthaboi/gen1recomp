@@ -1,5 +1,5 @@
 -- Overlay 10 +0x92a0 to +0x96f8: the two Pokémon that travel Unova with
--- a storm. Black only ever starts Tornadus.
+-- a storm. Script 674 starts Tornadus (index 1) in Black and Thundurus (index 0) in White.
 local Clock=require("src.core.game5.Clock")
 local DSHooks=require("src.mods.DSHooks")
 local Runtime=require("src.mods.Runtime")

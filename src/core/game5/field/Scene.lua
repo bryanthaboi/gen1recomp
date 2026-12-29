@@ -286,7 +286,7 @@ local function propBank(cart,indoor,id)
     if not entry.parts then
       local at = entry.address
       local clips=Effects.clips(r,entry.clips,index,indoor) or Wheel.clips(r,entry.clips,index,indoor)
-      if indoor and id>=51 and id<=53 and not clips then
+      if indoor and (id>=51 and id<=53 or id==21 and index==134) and not clips then
         clips=require("src.core.game5.field.LeagueProps").clips(r,entry.clips,index,indoor)
       end
       entry.doorClips=clips and clips.door
@@ -738,7 +738,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   shader:send("actor",true)
   shader:send("raise",0)
   if p.map~=self.grassMap or p.stage~=self.grassStage then
-    self.grass,self.grassStage,self.grassMap=zone.encounter and Effects.new(),p.stage,p.map
+    self.grass,self.grassStage,self.grassMap=(zone.encounter or zone.id==424) and Effects.new(),p.stage,p.map
   end
   local function actorOffset(rail,ax,ay,npc)
     if zone.id==214 and npc and npc.id==5 and npc.drop then
@@ -764,7 +764,8 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     local art=npc and npc.picture and npc.picture(npc)
     if npc and npc.picture and not art then return end
     if not art then art=DSSprites.picture(npc and npc.look or DSSprites.look(id),dir,frame%12) end
-    local img,flip,quad=nil,false,self.quad
+    local img,flip
+    local quad=self.quad
     if art then img,quad=art.image,self:picture(art)
       flip=art.mirror==true
     else img,flip = self:sprite(id,dir,frame,absolute) end
@@ -816,7 +817,8 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     local icon
     for _,npc in ipairs(pose and pose.list or self.field:cast(p,time)) do
       local tex = Wheel.actorTexture(self.field,p,npc)
-      if (zone.id==278 or zone.id==76) and (npc.model==162 or npc.model==163) then
+      if (zone.id==278 or zone.id==76) and (npc.model==162 or npc.model==163)
+          or zone.id==149 and npc.model and npc.model>=162 and npc.model<=166 then
         tex=self.field.models[p.vars and p.vars[0x4020+npc.model-162]] or tex
       elseif zone.id==52 and npc.model and npc.model>=162 and npc.model<=176 then
         local slot=npc.model-162

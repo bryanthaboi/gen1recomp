@@ -1,6 +1,4 @@
--- Dedicated animation & lookup helper for League room mechanisms (zones 141..143; #4731).
--- Handles non-pad (kind=8 / bank kind_u16=11) room props ONLY, preserving kind=7
--- return pads in League.lua (#4223) and existing statue/room mechanics (#3244).
+-- Animation and lookup for League room mechanisms and the Poké Transfer Lab.
 -- Verified directly from IRBO a/0/0/8[554..556], a/2/3/0[51..53] (core cached),
 -- a/0/5/7[282,284,286], and ov21 0x021b2c08..0x021b2ea0:
 --   zone:141 (bank 51): id=103 (7.5,15.5) 13f BCA0+BMA0+BTP0+BTA0;
@@ -10,6 +8,7 @@
 --                       id=128 (7.5,15.5) clip0 81f BCA0 / clip1 21f BCA0;
 --                       id=117 (23.5,15.5) 691f BCA0+BTP0
 --   zone:143 (bank 53): id=122 (23.5,15.5) 41f BCA0
+--   zone:381 (bank 21): id=134 (10,4) two BTP0 clips, kind 9 / bank kind 12.
 local Binary=require("src.import.gen5.Binary")
 local Joints=require("src.core.game4.title.Joints")
 local Materials=require("src.core.game4.title.Materials")
@@ -20,8 +19,8 @@ local LeagueProps={
   rate=30,
   kind=8,
   bankKind=11,
-  zones={[141]=true,[142]=true,[143]=true},
-  propIds={[103]=true,[117]=true,[120]=true,[121]=true,[122]=true,[125]=true,[128]=true},
+  zones={[141]=true,[142]=true,[143]=true,[381]=true},
+  propIds={[103]=true,[117]=true,[120]=true,[121]=true,[122]=true,[125]=true,[128]=true,[134]=true},
 }
 
 local function decodeClip(bytes)
@@ -121,7 +120,7 @@ local function loadRoomProps(field,zoneId)
     local at=descById[id]
     if at then
       local desc=parseDescriptor(br,at)
-      if desc.kindU16==LeagueProps.bankKind then
+      if desc.kindU16==(zoneId==381 and 12 or LeagueProps.bankKind) then
         desc.x=15.5+b.r.s32(p)/65536
         desc.y=15.5-b.r.s32(p+8)/65536
         desc.elev=b.r.s32(p+4)/4096
@@ -137,7 +136,7 @@ end
 
 -- Exact ov21 0x0218c9c4 bounding lookup (+-2 X, +-3 Y) matching kind==8 (bank kind_u16==11).
 function LeagueProps.lookup(field,zoneId,kind,x,y)
-  if kind~=LeagueProps.kind or not LeagueProps.zones[zoneId] then return nil end
+  if not LeagueProps.uses(zoneId,kind) then return nil end
   local list=loadRoomProps(field,zoneId)
   if not list then return nil end
   local best,bestDist
@@ -154,6 +153,7 @@ function LeagueProps.lookup(field,zoneId,kind,x,y)
 end
 
 function LeagueProps.uses(zoneId,kind)
+  if zoneId==381 then return kind==9 end
   return LeagueProps.zones[zoneId]==true and kind==LeagueProps.kind
 end
 
@@ -162,7 +162,7 @@ local function activeMap(g)
   return g.field.leagueProps
 end
 
--- 0x0127: allocate handle for kind=8 mechanism at (x,y) in zones 141..143.
+-- 0x0127: allocate a handle for the mechanism at (x,y).
 function LeagueProps.acquire(s,dest,kind,x,y)
   local g=s.g
   local prop=assert(LeagueProps.lookup(g.field,s.zone.id,kind,x,y),
@@ -179,15 +179,15 @@ function LeagueProps.hasHandle(s,handle)
   return s~=nil and s.leagueHandles~=nil and s.leagueHandles.byId[handle]~=nil
 end
 
--- 0x0129: start play-once 30 Hz clip on acquired handle (non-blocking).
-function LeagueProps.play(s,handle,clip)
+-- 0x0129 plays once. 0x0124 starts a looping clip on the same handle.
+function LeagueProps.play(s,handle,clip,loop)
   local prop=assert(s.leagueHandles and s.leagueHandles.byId[handle],"unknown league prop handle")
   local entry=assert(prop.clips[clip],"invalid league prop clip "..tostring(clip))
   local g=s.g
   activeMap(g)[prop.id]={
     map=g.player.map,
     id=prop.id,
-    mode="once",
+    mode=loop and "loop" or "once",
     clip=clip,
     frames=entry.frames,
     started=g.time or 0,

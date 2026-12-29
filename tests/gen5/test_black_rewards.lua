@@ -1,10 +1,14 @@
 -- LuaJIT with the supplied English cartridge, isolated in-memory player.
 love=require("tests.love_stub")
-local T=require("tests.harness").suite("Black battle rewards and capture")
-local path=os.getenv("BLACK_ROM")
-if not path then print("Black rewards skipped (set BLACK_ROM)") return end
+local version=...=="white" and "white" or "black"
+local env=version:upper().."_ROM"
+local path=os.getenv(env)
+if not path or path=="" then print("Battle rewards skipped (set "..env..")") return end
+local Version=require("src.core.GameVersion")
+Version.set(version)
+local T=require("tests.harness").suite(Version.info(version).label.." battle rewards and capture")
 local file=assert(io.open(path,"rb"))
-local cart=require("src.import.gen5.Cart").open(file:read("*a"))
+local cart=require("src.import.gen5.Cart").open(file:read("*a"),version)
 file:close()
 local Battle=require("src.core.game5.Battle")
 local Rewards=require("src.core.game5.battle.Rewards")
@@ -14,7 +18,7 @@ local Balls=require("src.core.game5.battle.Balls")
 local Persistence=require("src.core.game5.Persistence")
 local b=Battle.new(cart)
 local d=b.data
-local p=require("src.core.game5.Profile").new()
+local p=require("src.core.game5.Profile").new(version)
 local g={player=p,battle=b,field=require("src.core.game5.Field").new(cart)}
 p.name,p.stage,p.starter="Test",5,495
 local hero=d:mon(495,100,31)
@@ -47,14 +51,15 @@ T.eq(d:personal(479,2).secondary,10,"form typing")
 T.eq(d:personal(585,3),d:personal(585),"cosmetic form shares data")
 T.eq(d:wild(1,84,1,4).form,3,"seasonal form")
 local fish=d:wild(1,0,5,1)
-T.eq(fish.form,1,"water form")
-local own,abilities=Gear.ability(b,fish),d:personal(550,1).abilities
+local waterForm=version=="white" and 0 or 1
+T.eq(fish.form,waterForm,"water form")
+local own,abilities=Gear.ability(b,fish),d:personal(550,waterForm).abilities
 T.check(own==abilities[1] or own==abilities[2],"form ability")
 fish.form=2
 T.check(b:valid(fish),"legacy encounter encoding")
 fish.form=31
 T.check(not b:valid(fish),"unavailable form")
-fish.form=1
+fish.form=waterForm
 p.boxes[1]={[1]=form,[2]=fish}
 
 local attack=d:stat(hero,2)
@@ -187,13 +192,23 @@ T.check(b.mode=="commands" and not b.foe.ball,"breakout leaves target wild")
 play("down","a")
 math.random=random
 require("src.core.game5.Identity").restore(g.battle.data,p)
+-- Bag item 17 is a Potion. Stored ball codes also cover gifts and
+-- transfers, including Fast Ball (17) and Dream Ball (25).
+T.check(not Balls.valid(17),"a Potion cannot be thrown as a ball")
+form.ball,fish.ball=17,25
 T.check(Persistence.write(g,"slot1"),"save new party and forms")
 T.same(Persistence.read(g,"slot1"),p,"party, inventory, effort and boxed form round trip")
+local slot="saves/"..version.."/slot1.lua"
+local saved=assert(love.filesystem.read(slot))
 p.boxes[1][1].evs={255,255,1,0,0,0}
 T.check(not Persistence.write(g,"slot1"),"reject invalid boxed effort")
 p.boxes[1][1].evs=nil
-p.party[4].ball=26
-T.check(not Persistence.write(g,"slot1"),"reject non-ball ID")
+for _,invalid in ipairs({0,26,17.5,"17"}) do
+  p.party[4].ball=invalid
+  local ok,reason=Persistence.write(g,"slot1")
+  T.check(not ok and reason=="invalid","reject invalid stored ball "..type(invalid).." "..tostring(invalid))
+  T.check(love.filesystem.read(slot)==saved,"invalid ball leaves the committed bytes intact")
+end
 p.party[4].ball=14
 T.same(Persistence.read(g,"slot1"),p,"failed writes leave saved party intact")
 T.finish()

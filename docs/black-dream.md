@@ -1,6 +1,6 @@
-# Dream Match in Pokémon Black
+# Dream Match in Pokémon Black and White
 
-After Fennel gives you the C-Gear, open **RECOMP → UNOVA → Dream Match**
+After Fennel gives you the C-Gear, open **RECOMP → UNOVA → C-Gear**
 from the field menu or Options (**Tab**). You can play alone with no
 account, Game Sync or internet connection.
 
@@ -18,9 +18,10 @@ can replay rounds as practice without altering external services.
 ## Current limits
 
 Dream Match currently runs as an offline matching practice activity
-using cartridge names, icons and artwork. Entralink trips, Entree Forest
-visitor encounters, Dream Ball deliveries and Berry parcel pickups are
-not yet implemented. This feature does not contact Pokémon Global Link
-or any online service.
+using cartridge names, icons and artwork. [Local Entralink visits](black-entralink.md)
+are available separately. Dream World visitor encounters, Dream Ball
+deliveries and Berry parcel pickups remain unavailable. Dream Match
+works entirely offline.
 
-Return to the [Black guide](black.md) for controls and save locations.
+See the [Black guide](black.md) or [White guide](white.md) for controls
+and save locations.
