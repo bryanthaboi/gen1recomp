@@ -2040,7 +2040,7 @@ local function romModel(imp, version, info, ready, locked)
       label = Strings("Re-import ROM"), enabled = true }
   end
   if gen == 4 or gen == 5 then
-    local required = version == "soulsilver" and Strings("Use a clean 128 MiB English SoulSilver .nds file.")
+    local required = version == "soulsilver" and Strings("Use a clean 128 MiB English SoulSilver .nds file (USA or Europe).")
       or gen == 4 and Strings("Use a clean 128 MiB US HeartGold .nds file.")
       or Strings("Use a clean 256 MiB English Black .nds file (USA or Europe).")
     if imp.baseRomDiscovery and not LauncherView.inboxImport(imp) then

@@ -67,9 +67,11 @@ local function accept(self)
   self.game:effect(1506)
   local name = table.concat(self.name)
   if not name:find("%S") then
+    -- src/naming_screen.c:645
+    local silver = self.game.version == "soulsilver"
     if self.kind == "pokemon" then name = nil
-    elseif self.kind == "rival" then name = self.game.dialogue:message(254,84)
-    else name = self.game.dialogue:message(254,(self.female and 18 or 0)+math.random(18)-1) end
+    elseif self.kind == "rival" then name = self.game.dialogue:message(254,silver and 85 or 84)
+    else name = self.game.dialogue:message(254,(silver and 42 or 0)+(self.female and 18 or 0)+math.random(18)-1) end
   end
   self.onAccept(name)
 end

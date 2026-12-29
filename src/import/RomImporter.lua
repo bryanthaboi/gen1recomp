@@ -2834,9 +2834,9 @@ function RomImporter:startData(data, displayName, sourcePath)
   local version = self:_versionForSha1(actualHash)
   if not version or GameVersion.info(version).romSize ~= #data then
     if ds or #data == ROM_BYTES_GEN4 or #data == ROM_BYTES_GEN5 or header then
-      local region = target == "heartgold" and "US" or "English"
-      self:setError(("Expected a clean %s %s dump. This file's SHA-1 is %s")
-        :format(region, GameVersion.info(target).label, actualHash))
+      local region = target == "heartgold" and "US" or "US or European English"
+      self:setError(Strings("This isn't a %s copy of %s, or it was changed, patched or trimmed. Its SHA-1 is %s",
+        region, GameVersion.info(target).label, actualHash))
     else
       self:setError(unsupportedRomText(self, actualHash))
     end
