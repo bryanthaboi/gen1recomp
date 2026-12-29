@@ -182,7 +182,7 @@ sites("events", "45", [[
   sound.played world.blacked_out world.boulder_moved world.interacted
   world.npc_spawned world.object_toggled world.stepped world.trainer_engaged
 ]])
-sites("events", "4", "pokerus.infected")
+sites("events", "45", "pokerus.infected")
 sites("hooks", "45", [[
   battle.accuracy battle.bottom_ui_visible battle.catch_exp
   battle.caught_marker_visible battle.charge_required battle.crit battle.damage

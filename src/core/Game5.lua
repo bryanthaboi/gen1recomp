@@ -456,6 +456,7 @@ function Game5:fight(kind,options)
   local result = coroutine.yield()
   if kind=="wild" and not options.player then require("src.core.game5.field.Roamers").finished(self,self.battle.foe,result) end
   if not options or not options.player then
+    if kind~="tutorial" and not self.battle.facility then require("src.core.game5.Pokerus").fought(self) end
     local opponent=self.battle.opponent
     if result=="caught" then
       local zone=self.field.zone and self.field:zone(self.player.map)

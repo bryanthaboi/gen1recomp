@@ -1,5 +1,6 @@
 -- Read Black's personal, growth, learnset, move, trainer and encounter tables.
 -- Only changing party data is saved. The rest always comes from the cartridge.
+local Pokerus=require("src.core.game5.Pokerus")
 local DSHooks=require("src.mods.DSHooks")
 local Binary = require("src.import.gen5.Binary")
 local Text = require("src.core.game5.Text")
@@ -303,7 +304,7 @@ function Data:valid(mon)
   if type(mon)~="table" or not integer(mon.id,1,649)
     or mon.form~=nil and not integer(mon.form,0,63)
     or mon.ball~=nil and not integer(mon.ball,1,25)
-    or mon.pokerus~=nil and type(mon.pokerus)~="boolean"
+    or not Pokerus.valid(mon.pokerus)
     or mon.friendship~=nil and not integer(mon.friendship,0,255)
     or mon.egg~=nil and mon.egg~=true
     or mon.item~=nil and not integer(mon.item,0,626)

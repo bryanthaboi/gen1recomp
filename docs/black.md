@@ -102,6 +102,8 @@ Choose Mail in the Bag to look at it or to write a letter for a Pokémon to
 hold. Fill in the sentences, add one last word if you like, and confirm.
 Press **Select** on that Pokémon in **Party** to read the letter or take
 it. A letter you take can go to the Mailbox on your own PC, which keeps 20.
+Pokérus can turn up after a battle, reach the Pokémon next to its carrier
+and wear off as the days pass. Saves keep the strain and the days left.
 
 The Town Map in the Key Items opens the same map. A marker shows where you
 are. Press **Select** or the plus sign to zoom in. On one screen, press
