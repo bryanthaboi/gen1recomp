@@ -214,6 +214,14 @@ The two games keep separate slots.
   `saves/black/full/` or `saves/black/partner/` folders intact.
   Re-importing the ROM never modifies or converts a save.
 
+## Weather
+
+Rain, snow, hail, sandstorms, blizzards, thunderstorms, diamond dust and
+mist are drawn over the map with their fog, light and sound. Which one you
+see depends on the zone, the date and the story. It fades when you walk
+into the next zone and is there at once when you come through a door.
+Older imports need one re-import for it.
+
 ## Offline tools and activities
 
 From the field menu or Options, press **Tab** (or select **RECOMP**) and

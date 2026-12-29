@@ -45,8 +45,26 @@ T.eq(layout.focus,nil,"no marks without the code")
 local red={0xfffe,0xff00,1,1,a,0xfffe,0xff00,1,0,a,0xffff}
 T.eq(reader(red):message(1,0,{},{inks=true}),"\0041a\0040a","colors are kept for a text with inks")
 T.eq(reader(red):message(1,0,{},true),"aa","and dropped for others")
+local function color(n) return 0xfffe,0xff00,1,n end
+local function codes(...) return {...} end
+local named=codes(0xfffe,0xff00,1,2,0xfffe,0x108,1,0,0xfffe,0xff00,1,0,a,0xffff)
+local raw={plain=true,inks="raw"}
+T.eq(reader(named):message(1,0,{"\0042i\0040n"},raw),"\0042\0042i\0040n\0040a","a name in a colored text keeps its own colors")
+T.eq(reader(named):message(1,0,{"\0042i\0040n"},true),"ina","and loses them in a plain one")
+T.eq(reader(codes(0xfffe,0xff00,1,101,0xfffe,0xff00,1,255,a,0xffff)):message(1,0,{},raw),"\4b\4sa","the codes that keep a color")
+T.eq(Dialogue.settle("\0042\0042i\0040n\0040a"),"\0042i\0040na","a color is set once")
+T.eq(Dialogue.settle("a\4b\4sb\4sc"),"a\0041b\0040c","a kept color comes back")
+T.eq(Dialogue.settle("a\4sb\0040"),"ab","with none kept the color stays")
+T.eq(Font.cut("a\0042é\0040b",3),"a\0042é\0040","a printed part counts letters, not colors")
+T.eq(Font.cut("a\0042é\0040b",2),"a\0042","and never half a letter")
 
 local Game4=require("src.core.Game4")
+local lined=setmetatable({hud={font={wrap=function(_,line) return {line} end}}},Game4)
+Game4.say(lined,"a \0042b\nc\rd\0040e")
+T.eq(lined.dialog,"a \0042b\n\0042c","the next line goes on in the color")
+T.eq(lined.pages[1],"\0042d\0040e","so does the next page")
+lined.textTime=5
+T.eq(lined:isPrinting(),false,"a color takes no time to print")
 local talk=setmetatable({marks=true,hud={font={wrap=function(_,line) return {line} end}}},Game4)
 Game4.say(talk,"One\r")
 T.eq(talk.more,true,"a text that waits at its end has an arrow")

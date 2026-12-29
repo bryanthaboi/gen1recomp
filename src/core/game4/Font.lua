@@ -42,9 +42,26 @@ function Font.new(cart, member)
   return setmetatable({r=r, data=data, widths=widths, cols=cols, rows=rows}, Font)
 end
 
+function Font.plain(text) return (text:gsub("\4%d", "")) end
+
+function Font.cut(text, count)
+  local at = 1
+  while at <= #text do
+    if text:byte(at) == 4 then at = at + 2
+    else
+      local last = at
+      while (text:byte(last + 1) or 0) >= 128 and text:byte(last + 1) < 192 do last = last + 1 end
+      count = count - (last - at + 1)
+      if count < 0 then break end
+      at = last + 1
+    end
+  end
+  return text:sub(1, at - 1)
+end
+
 function Font:width(text)
   local w = 0
-  text = text:gsub("\4%d", "")
+  text = Font.plain(text)
   for ch in text:gmatch(pattern) do w = w + self.r.u8(self.widths + glyph(ch) - 1) end
   return w
 end
