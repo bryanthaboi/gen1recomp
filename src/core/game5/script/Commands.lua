@@ -666,8 +666,8 @@ C[0x1d4] = function(s)
 end
 C[0x1b1] = function(s)
   if s.fade=="reveal" or s.fade=="fastReveal" or s.fade=="whiteReveal" then s.g.blackHold=nil end
-  if s.fade=="cover" then Scenes.cover(s.g,"field",8)
-  elseif s.fade=="reveal" then Scenes.reveal(s.g,8)
+  if s.fade=="cover" then Scenes.cover(s.g,"field",4)
+  elseif s.fade=="reveal" then Scenes.reveal(s.g,4)
   elseif s.fade=="fastCover" then Scenes.cover(s.g,"field",4)
   elseif s.fade=="fastReveal" then Scenes.reveal(s.g,4)
   elseif s.fade=="whiteReveal" then Scenes.reveal(s.g,4,true)
