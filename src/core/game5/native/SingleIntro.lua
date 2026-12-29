@@ -1,6 +1,7 @@
 -- Layouts for the opening movie, title demo, Juniper's introduction,
--- name entry and the starter gift. All art comes from the current LCDs.
+-- name entry and the starter gift.
 local Demo=require("src.core.game5.native.SingleDemo")
+local Title=require("src.core.game5.native.SingleTitle")
 local M={}
 
 local function hit(action,x,y,w,h)
@@ -129,6 +130,8 @@ local function starter(view)
 end
 
 function M.layout(game,f,view)
+  local menu=Title.layout(f,view)
+  if menu then return menu end
   if f.overlay==223 then return starter(view) end
   if f.overlay==194 or (f.overlay==215 and f.sub==194) then return keyboard(view) end
   if f.overlay==203 then return Demo.layout(game,f,view) end
