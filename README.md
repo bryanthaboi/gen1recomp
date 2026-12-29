@@ -23,6 +23,10 @@ and Android ARM64. Supply your own cartridges when importing each game.
 For code ownership, save formats and the Black worker protocol, start with
 [Developing HeartGold and Black](docs/johto-unova-development.md).
 
+The launcher uses [Nintendo DS Cartridge by Pcwer](https://sketchfab.com/3d-models/nintendo-ds-cartridge-364e487e31fd4135b6c6941a0ffaba82)
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The [adapted mesh](assets/models/nds.txt) uses the project's own labels and shell colors.
+
 <a href="https://recomplauncher.com/game/gen1recomp"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
 And before you say, "that's not a recomp", you're wrong. Recomp is an acronym. ***Reverse Engineering Causes Obsessive Mental Problems***

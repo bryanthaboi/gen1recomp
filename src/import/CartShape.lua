@@ -1,5 +1,5 @@
 -- Clockwise, normalized shell profiles.
-local CartShape = { GBA_ASPECT = 60 / 34.5 }
+local CartShape = { GBA_ASPECT = 60 / 34.5, NDS_ASPECT = 33 / 35 }
 
 local GB_BODY = {
   { -0.5, -0.5 + 3 / 65 }, { 0.5, -0.5 + 3 / 65 },

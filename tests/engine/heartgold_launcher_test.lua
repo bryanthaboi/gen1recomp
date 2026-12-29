@@ -63,7 +63,7 @@ love.filesystem.write("baseroms/cart.NDS", fixture)
 imp:_queueBaseRomScan()
 imp:_stepBaseRomScan()
 T.check(imp.baseRoms.heartgold, "baseroms detects uppercase .NDS")
-T.check(controls()["rom-heartgold"], "the preview has an import button")
+T.check(controls()["rom-heartgold"], "the launcher has an import button")
 
 local tables = require("tests.gen4.support.heartgold_tables")()
 imp._startExtractThread = function() return false end
@@ -86,27 +86,13 @@ while coroutine.status(imp.worker) ~= "dead" do assert(coroutine.resume(imp.work
 T.check(Importer.isReady("heartgold"), "cache published after extraction")
 T.eq(launched, nil, "detecting and importing do not auto-play")
 local actions = controls()
-T.check(actions["play-heartgold"], "ready preview offers Play")
-T.check(not actions["carts-heartgold"] and not actions["slot-new-heartgold"]
-  and not actions["idsync-heartgold"], "no unsupported cart, slot or sync actions")
+T.check(actions["play-heartgold"] and actions["manage-heartgold"], "playable cart with ROM management")
+T.check(imp._cartridgeLabels.heartgold, "the DS cartridge has label art")
+T.check(actions["mods-heartgold"] and actions["settings-heartgold"], "DS shortcuts")
+T.check(not actions["carts-heartgold"] and not actions["sav-import-heartgold"]
+  and not actions["idsync-heartgold"], "no unsupported cart, .sav import or sync actions")
+T.check(actions["slot-new-heartgold"], "HeartGold offers launcher save slots")
 do
-  local rendered, origWrap = {}, Kit.textWrapped
-  Kit.textWrapped = function(font, text, ...)
-    rendered[#rendered + 1] = tostring(text)
-    return origWrap(font, text, ...)
-  end
-  View.draw(imp)
-  Kit.textWrapped = origWrap
-  local cardText = table.concat(rendered, "\n")
-  T.check(not cardText:find("one separate save file", 1, true),
-    "ready preview does not claim a single save file")
-  T.check(cardText:find("save slots", 1, true) and cardText:find("title screen", 1, true),
-    "ready preview notes HeartGold title-screen save slots")
-  T.check(not cardText:find("Zephyr Badge", 1, true),
-    "ready preview no longer stops at the Zephyr Badge")
-  T.check(cardText:find("Johto", 1, true) and cardText:find("Kanto", 1, true)
-    and cardText:find("Mt. Silver", 1, true) and cardText:find("Battle Frontier", 1, true),
-    "the preview names the whole game")
   for _, vp in ipairs({ {1024, 768, "desktop 1024x768"}, {390, 844, "phone 390x844"}, {360, 640, "phone 360x640"} }) do
     local vw, vh, label = vp[1], vp[2], vp[3]
     love.graphics.getDimensions = function() return vw, vh end
@@ -119,14 +105,32 @@ do
     local ok, err = pcall(View.draw, imp)
     Kit.card = origCard
     T.check(ok, "HeartGold panel draws cleanly at " .. label .. (ok and "" or (": " .. tostring(err))))
-    local previewCard = cards[#cards]
-    T.check(previewCard and previewCard.x >= 0 and previewCard.x + previewCard.w <= vw,
-      "HeartGold preview card fits horizontally at " .. label)
-    T.check(previewCard and previewCard.h > 0 and previewCard.y + previewCard.h <= vh,
-      "HeartGold preview card fits vertically within viewport at " .. label)
+    local saveCard = cards[1]
+    T.check(saveCard and saveCard.x >= 0 and saveCard.x + saveCard.w <= vw,
+      "HeartGold save card fits horizontally at " .. label)
+    T.check(saveCard and saveCard.h > 0 and saveCard.y + saveCard.h <= vh,
+      "HeartGold save card fits vertically within viewport at " .. label)
   end
   love.graphics.getDimensions = function() return 1024, 768 end
   love.graphics.getPixelDimensions = love.graphics.getDimensions
+end
+do
+  Kit.setFocus("slot-new-heartgold")
+  Kit.activateFocused()
+  View.draw(imp)
+  View.update(imp, 0)
+  local id = imp.activeSlot.heartgold
+  local saves = require("src.core.SaveData")
+  T.check(id and id == saves.activeSlot("heartgold"), "new slot is selected for the next launch")
+  assert(saves.writeSlot("heartgold", id, { engine="game4", name="ETHAN", playtime=120, caught={["1"]=true} }))
+  imp:savesChanged("heartgold")
+  imp.onEditSave = function() error("unsupported editor") end
+  local buttons, key = controls(), "slot-heartgold-" .. id
+  T.check(buttons["sav-browse-heartgold"] and buttons[key .. "-export"]
+    and buttons[key .. "-dup"] and buttons[key .. "-rename"] and buttons[key .. "-del"],
+    "the loaded save offers supported slot actions")
+  T.check(not buttons[key .. "-edit"], "the older games' editor cannot open HeartGold")
+  T.eq(imp.slots.heartgold[1].meta.dexCount, 1, "the save card reads HeartGold progress")
 end
 local Online = require("src.import.OnlinePanel")
 local standalone = { modScope = "heartgold", ready = { heartgold = true } }

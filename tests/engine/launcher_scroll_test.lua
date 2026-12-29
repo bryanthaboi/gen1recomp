@@ -92,65 +92,6 @@ LauncherView.draw(compact)
 eq(compact._tabScrollMax.skins or 0, 0,
   "the compact Skins landing panel never scrolls through installed skins")
 
--- Historical assertions for the old installed-skins list.  Skin browsing now
--- lives exclusively in My Skins, so this launcher panel intentionally has no
--- list/pager region to exercise.
-if false then
-local imp = skinLauncher(12)
-LauncherView.draw(imp)
-LauncherView.draw(imp)
-local rect = imp._tabRegionRect
-check(rect ~= nil, "the panel publishes the rect its region occupies")
-check((imp._tabScrollMax.skins or 0) > 0,
-  "a panel with more rows than its viewport scrolls")
-eq(imp._tabScroll.skins, 0, "a freshly drawn panel sits at the top")
-check(imp._tabContentH.skins > rect.h,
-  "the region's content is taller than the viewport it is clipped to")
-
-pointer(rect.x + 10, rect.y + 10)
-imp._wheelY = -1
-LauncherView.draw(imp)
-local step = math.floor(48 * Kit.scale)
-eq(imp._tabScroll.skins, step, "one notch scrolls the panel by one step")
-eq(imp._pageScroll, 0,
-  "and the page under it does not move while the panel still can")
-
-for _ = 1, 30 do
-  imp._wheelY = -1
-  LauncherView.draw(imp)
-end
-eq(imp._tabScroll.skins, imp._tabScrollMax.skins,
-  "held down, the panel reaches its own bottom")
-eq(imp._pageScroll, imp._pageScrollMax,
-  "and only then does the leftover scroll the page")
-
-for _ = 1, 40 do
-  imp._wheelY = 1
-  LauncherView.draw(imp)
-end
-eq(imp._tabScroll.skins, 0, "scrolling back up returns the panel to the top")
-eq(imp._pageScroll, 0, "and the page with it")
-
-imp._wheelY = -1
-LauncherView.draw(imp)
-local parked = imp._tabScroll.skins
-check(parked > 0, "the skins panel is parked mid-scroll")
-imp:_switchTab("red")
-LauncherView.draw(imp)
-eq(imp._tabScroll.red or 0, 0, "the game tab has its own offset")
-eq(imp._tabScroll.skins, parked, "and the skins offset survives the switch")
-imp:_switchTab("skins")
-LauncherView.draw(imp)
-eq(imp._tabScroll.skins, parked, "coming back lands where the player left")
-
-imp._skins = {}
-imp._ensureSkins = function() return {} end
-LauncherView.draw(imp)
-LauncherView.draw(imp)
-eq(imp._tabScrollMax.skins, 0, "a panel that now fits has no travel")
-eq(imp._tabScroll.skins, 0, "and its offset comes back with it")
-end
-
 local mods = {}
 for i = 1, 60 do
   mods[#mods + 1] = {
@@ -219,25 +160,6 @@ gameImp._wheelY = -1
 LauncherView.draw(gameImp)
 check((gameImp._tabScroll.red or 0) > 0, "and a notch over it moves it")
 
-if false then
-window(360, 780)
-local touchImp = skinLauncher(12)
-LauncherView.draw(touchImp)
-LauncherView.draw(touchImp)
-local treg = touchImp._tabRegionRect
-local tmax = touchImp._tabScrollMax.skins
-check(tmax > 0, "the touched panel has travel")
-LauncherView.touchpressed(touchImp, 1, treg.x + 20, treg.y + 40)
-LauncherView.touchmoved(touchImp, 1, treg.x + 20, treg.y + 40 - 200)
-eq(touchImp._tabScroll.skins, math.min(200, tmax),
-  "dragging up scrolls the panel by the finger's travel")
-eq(touchImp._pageScroll, 0, "while the panel still has travel, the page waits")
-LauncherView.touchmoved(touchImp, 1, treg.x + 20, treg.y + 40 - 200 - tmax * 2)
-eq(touchImp._tabScroll.skins, tmax, "a longer drag reaches the panel's bottom")
-check((touchImp._pageScroll or 0) > 0, "and spills into the page from there")
-LauncherView.touchreleased(touchImp, 1, treg.x + 20, treg.y - 400)
-end
-
 window(360, 780)
 local dragMods = RomImporter.new(function() end, { launcher = true })
 dragMods.tab = "mods"
@@ -257,72 +179,6 @@ LauncherView.touchmoved(dragMods, 7, dreg.x + 20,
 eq(dragMods._tabScroll.mods, dRegionMax, "carrying on saturates the region")
 eq(dreg.y + dreg.h, dragMods._footerBarRect.y, "and the region it saturates is the only scroller down to the footer bar")
 LauncherView.touchreleased(dragMods, 7, dreg.x + 20, dreg.y - 900)
-
-if false then
-dragMods._skins = { { id = "s1", source = "user", controls = 8, pages = 1 } }
-for i = 2, 12 do
-  dragMods._skins[i] = { id = "s" .. i, source = "user", controls = 8, pages = 1 }
-end
-dragMods._ensureSkins = function() return dragMods._skins end
-local heldModsPage = dragMods._pages.mods or 1
-local heldModsAt = dragMods._tabScroll.mods
-local overList = dreg.y + 60
-dragMods:_switchTab("skins")
-LauncherView.draw(dragMods)
-LauncherView.draw(dragMods)
-local sreg = dragMods._tabRegionRect
-check((dragMods._tabScrollMax.skins or 0) > 0, "the skins tab has travel")
-LauncherView.touchpressed(dragMods, 9, sreg.x + 20, overList)
-LauncherView.touchmoved(dragMods, 9, sreg.x + 20, overList - 200)
-check((dragMods._tabScroll.skins or 0) > 0,
-  "a drag on the skins tab scrolls the skins tab")
-eq(dragMods._pages.mods or 1, heldModsPage,
-  "and leaves the mod list on the page the player parked it")
-eq(dragMods._tabScroll.mods, heldModsAt,
-  "with its region offset held for the return trip")
-LauncherView.touchreleased(dragMods, 9, sreg.x + 20, sreg.y - 400)
-end
-
-if false then
-love.graphics.polygon = love.graphics.polygon or function() end
-window(360, 780)
-local padImp = skinLauncher(12)
-LauncherView.draw(padImp)
-LauncherView.draw(padImp)
-local preg = padImp._tabRegionRect
-padImp._padCursorActive = true
-padImp._padCursor = { x = preg.x + 10, y = preg.y + preg.h - 4 }
-LauncherView.wheelmoved(padImp, 0, -1)
-LauncherView.draw(padImp)
-check((padImp._tabScroll.skins or 0) > 0,
-  "the pad's synthesized wheel scrolls the region its cursor sits in")
-eq(padImp._pageScroll, 0, "and not the page behind it")
-
-window(1280, 720)
-local edgeImp = skinLauncher(40)
-LauncherView.draw(edgeImp)
-LauncherView.draw(edgeImp)
-local ereg = edgeImp._tabRegionRect
-check((edgeImp._tabScrollMax.skins or 0) > 0, "the wide window still overflows")
-eq(edgeImp._pageScrollMax, 0, "with no page scroll left to catch the notch")
-check(ereg.y + ereg.h < 720, "and a region that ends above the safe area")
-edgeImp._padCursorActive = true
-edgeImp._padCursor = { x = ereg.x + 20, y = 719 }
-edgeImp._padDir = {}
-pointer(ereg.x + 20, 719)
-edgeImp:gamepadaxis(nil, "lefty", 1)
-edgeImp:_updatePadCursor(0.5)
-eq(edgeImp._wheelY or 0, 0,
-  "an axis that has never read under the deadzone cannot edge-scroll")
-edgeImp._padCursor = { x = ereg.x + 20, y = 719 }
-edgeImp:gamepadaxis(nil, "lefty", 0)
-edgeImp:gamepadaxis(nil, "lefty", 1)
-edgeImp:_updatePadCursor(0.5)
-check((edgeImp._wheelY or 0) < 0, "the edge push synthesizes a notch")
-LauncherView.draw(edgeImp)
-check((edgeImp._tabScroll.skins or 0) > 0,
-  "which reaches the tab region even though the cursor is below it")
-end
 
 Kit.blockClicks = false
 Kit._clipRect = nil
@@ -347,50 +203,6 @@ eq(pg, 1, "a drag that began outside the list is not the list's")
 eq(Kit.dragAccum, 200, "and its travel stays queued")
 Kit.dragEnd()
 eq(Kit.dragAccum, 0, "releasing the button retires the gesture")
-
-if false then
-window(360, 780)
-local mouseImp = skinLauncher(12)
-LauncherView.draw(mouseImp)
-LauncherView.draw(mouseImp)
-local mreg = mouseImp._tabRegionRect
-local mmax = mouseImp._tabScrollMax.skins
-check(mmax > 0, "the mouse-dragged panel has travel")
-local mdown = false
-love.mouse.isDown = function() return mdown end
-
-pointer(mreg.x + 20, mreg.y + 40)
-mdown = true
-LauncherView.update(mouseImp, 0.016)
-check(mouseImp._clickPt == nil,
-  "a press over a scrollable region mints no click")
-check(mouseImp._mouseAt ~= nil, "it arms a drag instead")
-pointer(mreg.x + 20, mreg.y + 40 - 200)
-LauncherView.update(mouseImp, 0.016)
-eq(mouseImp._tabScroll.skins, math.min(200, mmax),
-  "dragging the held mouse scrolls the panel by its travel")
-eq(mouseImp._pageScroll or 0, 0,
-  "while the panel still has travel, the page waits")
-pointer(mreg.x + 20, mreg.y + 40 - 200 - mmax * 2)
-LauncherView.update(mouseImp, 0.016)
-eq(mouseImp._tabScroll.skins, mmax,
-  "a longer mouse drag reaches the panel's bottom")
-check((mouseImp._pageScroll or 0) > 0, "and spills into the page from there")
-mdown = false
-LauncherView.update(mouseImp, 0.016)
-check(mouseImp._clickPt == nil, "a released drag is not a click")
-check(mouseImp._mouseAt == nil, "and the gesture is retired")
-
-pointer(mreg.x + 20, mreg.y + 40)
-mdown = true
-LauncherView.update(mouseImp, 0.016)
-check(mouseImp._clickPt == nil, "a fresh press still holds its click back")
-mdown = false
-LauncherView.update(mouseImp, 0.016)
-check(mouseImp._clickPt ~= nil,
-  "press and release without travel is still a tap, on release")
-mouseImp._clickPt = nil
-end
 
 LauncherView.draw(gameImp)
 LauncherView.draw(gameImp)

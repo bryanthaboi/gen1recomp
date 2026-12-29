@@ -99,6 +99,38 @@ T.eq(reads,1,"a ready game skips the ROM read")
 Importer.startPath = startPath
 LaunchOptions.pendingTab = nil
 
+-- The native save belongs to the worker. Never offer the older preview's
+-- launcher slots for it, even when both sets of files exist.
+do
+  local Kit = require("src.ui.kit.Kit")
+  local Client = require("src.core.game5.native.Client")
+  local locate = Client.locate
+  love.graphics.getDimensions = function() return 1024, 768 end
+  love.graphics.getPixelDimensions = love.graphics.getDimensions
+  love.graphics.setLineJoin = function() end
+  love.graphics.newShader = function() return {} end
+  local folder = "saves/black/full/saves/"
+  love.filesystem.write(folder.."slot.txt", "2\n")
+  love.filesystem.write(folder.."slots/save2.sav", ("x"):rep(524288))
+  Client.locate = function() return {} end
+  View.draw(again)
+  local buttons = {}
+  for i=1,Kit._navPrevN do buttons[Kit._nav[i].id] = true end
+  T.check(again._cartridgeLabels.black and buttons["play-black"] and buttons["manage-black"],
+    "Black gets a labelled play cart and ROM management")
+  T.check(buttons["mods-black"] and buttons["settings-black"], "Black offers DS shortcuts")
+  T.eq(again._blackLauncher.slot, 2, "the native panel identifies the selected file")
+  T.check(buttons["sav-folder-black"] and not buttons["slot-new-black"]
+    and not buttons["sav-import-black"] and not buttons["idsync-black"],
+    "native saves stay out of launcher slot management")
+  Client.locate = function() return nil end
+  again:_switchTab("black")
+  View.draw(again)
+  T.check(not again._blackLauncher.runtime and not again._blackLauncher.slot,
+    "the preview never shows the native save")
+  Client.locate = locate
+end
+
 -- Exercise real discovery and writes against the test filesystem.
 love.filesystem.write("mods/ds/manifest.json", [[
   {"id":"ds","name":"DS","api":3,"version":"1.0.0","entry":"main.lua","games":["gen4","black"]}

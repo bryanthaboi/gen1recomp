@@ -125,7 +125,11 @@ for _, cached in ipairs({ true, false }) do
     local record = Json.decode(files["updates/full-update.json"] or "{}")
     eq(record.reason, case.reason, label .. " persists its reason")
     eq(record.full and record.full.url, "fixture:full", label .. " persists the Windows package")
-    eq(files[payloadRel], nil, label .. " removes the rejected payload")
+    if cached and case.reason == "payload_host" then
+      eq(files[payloadRel], "payload", label .. " preserves the other app's cached update")
+    else
+      eq(files[payloadRel], nil, label .. " removes the rejected payload")
+    end
     eq(files[payloadRel .. ".part"], nil, label .. " removes the rejected partial payload")
     eq(Json.decode(files["updates/notes_cache.json"])["0.3.47"], notes,
       label .. " caches notes before rejecting the payload")

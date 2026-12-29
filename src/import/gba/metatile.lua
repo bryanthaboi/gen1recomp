@@ -1,4 +1,4 @@
--- Dual-layer GBA metatile composite (indexed + BGR555).
+-- Indexed GBA metatile layers.
 -- pret DrawMetatile (field_camera.c): bottom entries 0–3, top 4–7.
 -- Layer type picks which BG gets each half:
 --   NORMAL  → bottom BG1 (under sprites), top BG2 (covers sprites)
@@ -135,7 +135,7 @@ function Metatile.compositeIndexedMiddle(bundle, mid)
   return empty_idx()
 end
 
---- Flat composite (bottom then top). Used by demake/quantize paths.
+--- Flat composite (bottom then top).
 function Metatile.compositeIndexed(bundle, mid)
   local entries = Tileset.metatileEntries(bundle.primaryMt, bundle.secondaryMt, mid)
   local idxBuf = empty_idx()
@@ -143,66 +143,6 @@ function Metatile.compositeIndexed(bundle, mid)
   blit_layer(bundle, entries, 0, idxBuf)
   blit_layer(bundle, entries, 1, idxBuf)
   return idxBuf
-end
-
---- Composite mid → 256 BGR555 colours (0..0x7FFF); index 0 top = keep bottom.
--- Also returns palBuf[i] = FRLG map palette slot that last wrote that pixel.
--- Implemented via compositeIndexed so quantize and native share one composite.
-function Metatile.compositeBgr555(bundle, mid)
-  local idxBuf = Metatile.compositeIndexed(bundle, mid)
-  local buf, palBuf = {}, {}
-  local mapPals = bundle.mapPals or {}
-  for i = 1, 256 do
-    local byte = idxBuf[i] or 0
-    local palSlot = math.floor(byte / 16) % 16
-    local colorIndex = byte % 16
-    local pal = mapPals[palSlot] or mapPals[0]
-    local c = (pal and pal[colorIndex]) or 0
-    buf[i] = c % 32768
-    palBuf[i] = palSlot
-  end
-  return buf, palBuf
-end
-
---- Crop one 8×8 quadrant (0=TL,1=TR,2=BL,3=BR) from a 16×16 buffer.
-function Metatile.quadrant(buf16, q)
-  local ox = (q % 2) * 8
-  local oy = math.floor(q / 2) * 8
-  local out = {}
-  for y = 0, 7 do
-    for x = 0, 7 do
-      out[y * 8 + x + 1] = buf16[(oy + y) * 16 + (ox + x) + 1]
-    end
-  end
-  return out
-end
-
---- True when every pixel is BGR555 0 (FRLG in-map void / solid black).
-function Metatile.isExactBlackBuf(buf, n)
-  n = n or (buf and #buf) or 0
-  if n < 1 then return false end
-  for i = 1, n do
-    local c = buf[i] or 0
-    if (c % 0x8000) ~= 0 then return false end
-  end
-  return true
-end
-
---- Majority FRLG palette slot among an 8×8 palBuf quadrant.
-function Metatile.quadrantPal(palBuf16, q)
-  local ox = (q % 2) * 8
-  local oy = math.floor(q / 2) * 8
-  local counts = {}
-  local best, bestN = 0, 0
-  for y = 0, 7 do
-    for x = 0, 7 do
-      local p = palBuf16[(oy + y) * 16 + (ox + x) + 1] or 0
-      local n = (counts[p] or 0) + 1
-      counts[p] = n
-      if n > bestN then best, bestN = p, n end
-    end
-  end
-  return best
 end
 
 return Metatile

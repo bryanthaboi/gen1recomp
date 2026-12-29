@@ -111,6 +111,8 @@ for required in tools/save-editor/App.lua tools/save-editor/Kit.lua \
                 tools/rom_manifest_crystal.json \
                 tools/rom_manifest_firered.json tools/rom_manifest_leafgreen.json tools/rom_manifest_emerald.json tools/rom_manifest_ruby.json tools/rom_manifest_sapphire.json tools/rom_manifest_heartgold.json tools/rom_manifest_black.json \
                 src/ui/kit/Kit.lua \
+                src/import/NdsCartridge.lua assets/models/nds.mesh assets/models/nds.txt \
+                assets/labels/gold.png assets/labels/silver.png \
                 src/import/LauncherView.lua; do
   grep -qxF "$required" "$LISTING" \
     || fail "game.love is missing $required"
