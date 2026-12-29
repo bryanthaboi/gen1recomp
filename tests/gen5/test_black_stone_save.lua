@@ -15,17 +15,19 @@ do
     inventory={[78]=1},party={{moves={{id=19}}}},
     services={stones=stones,escape={zone=194,anchor=0},visited={[389]=true}}}
   local g={player=p,field={}}
-  function g.field.warp() return {map="zone:194"} end
-  function g.field.zone() return {id=389,matrix={owners=true},fly=true} end
+  function g.field.warp() return g.open and {map="zone:194"} or nil end
+  function g.field.zone() return {id=389,matrix={owners=true},fly=true,escape=true} end
   function g.field.mapName() return "town" end
   function g.field.tile() return g.blocked and "wall" or "floor" end
   function g:place(target) self.player.map=target.map end
-  function g:ask() return self.answer end
+  function g:say() end
+  g.battle={msg=function() return "" end}
+  g.text={get=function() return "" end}
   T.check(not Services.escape(g) and p.services.stones==stones and p.inventory[78]==1,
-    "declining escape keeps puzzle and item")
-  g.answer=true
+    "a refused escape keeps puzzle and item")
+  g.open=true
   T.check(Services.escape(g) and p.map=="zone:194" and not p.services.stones and not p.inventory[78],
-    "accepted escape clears the active puzzle")
+    "an escape clears the active puzzle")
   T.check(not p.flags[25] and not p.vars[0x4001] and p.flags[100] and p.vars[0x401f]==3,
     "escape resets only map locals")
   p.vars[0x4001],g.blocked=2,true

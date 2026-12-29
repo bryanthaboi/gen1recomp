@@ -73,7 +73,7 @@ function Scenes.gift(g,letter)
   g.letter,g.giftTime=nil,nil
 end
 
-local locked={credits=true,creditWait=true,summit=true,castleRise=true,departure=true,cutin=true,
+local locked={credits=true,creditWait=true,summit=true,castleRise=true,departure=true,cutin=true,waterfall=true,
   cruise=true,leagueStatue=true,gate=true,castleDemo=true,musical=true,board=true,railMap=true,testResult=true}
 function Scenes.active(mode)
   return mode=="release" or mode=="gift" or mode=="letter" or mode=="walkscene"

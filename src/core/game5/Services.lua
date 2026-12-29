@@ -83,7 +83,7 @@ function Services.visit(g,now)
   if g.weather and g.weather.map~=p.map then g.weather=nil end
   BlackCity.visit(g,z.id,os.date("*t",p.clock.last))
   if destination(g.field,z) then s.visited[z.id]=true end
-  if z.matrix.owners or not z.encounter then
+  if z.matrix.owners or not (z.encounter or z.escape) then
     s.escape=nil
   elseif not s.escape then
     for i=0,z.warpCount-1 do
@@ -97,7 +97,7 @@ function Services.visit(g,now)
   end
 end
 
-function Services.canUse(p,moveId)
+function Services.user(p,moveId)
   return DSWorld.moveUser(DSHooks.owner(p),moveId,function()
     for _,mon in ipairs(p.party) do
       if not mon.egg then
@@ -106,8 +106,10 @@ function Services.canUse(p,moveId)
         end
       end
     end
-  end)~=nil
+  end)
 end
+
+function Services.canUse(p,moveId) return Services.user(p,moveId)~=nil end
 
 function Services.destinations(g)
   local list={}
@@ -130,17 +132,10 @@ local function travel(g,target)
   return true
 end
 
-function Services.fly(g,id)
+local function land(g,id)
   local p=g.player
-  if not Services.canUse(p,19) then return false end
-  local open=false
-  for _,place in ipairs(Services.destinations(g)) do open=open or place.zone==id end
-  if not open then return false end
-  local from=g.field:zone(p.map)
   local map=g.field:mapName(id)
   local z=g.field:zone(map)
-  -- Overlay 10 0x0215e908.
-  if not from or not from.fly then return false end
   -- Header +0x24 is a rail in Castelia City and Victory Road.
   local rail=g.field.isRailMap and g.field:isRailMap(map)
   local landing={map=map,rail=rail and z.x or nil,x=rail and z.startHeight or z.x,y=z.y,dir="down",stage=p.stage,flags=p.flags,vars=p.vars,
@@ -162,19 +157,48 @@ function Services.fly(g,id)
   return travel(g,landing)
 end
 
+function Services.fly(g,id)
+  local p=g.player
+  if not Services.canUse(p,19) then return false end
+  local open=false
+  for _,place in ipairs(Services.destinations(g)) do open=open or place.zone==id end
+  if not open then return false end
+  local from=g.field:zone(p.map)
+  -- Overlay 10 0x0215e908.
+  if not from or not from.fly then return false end
+  return land(g,id)
+end
+
+-- Teleport arrives outside the last place that healed the party.
+function Services.recovery(g)
+  local id=require("src.core.game5.field.ReturnPoints").exterior(g.player)
+  return function() return land(g,id) end
+end
+
 -- Keep the entrance through deeper floors. Resolve the return anchor again
 -- at use time, since a script may have changed the landing tile.
+function Services.exit(g)
+  local exit=state(g.player).escape
+  -- Zone header +0x1e, bit 12.
+  if not g.field:zone(g.player.map).escape then return end
+  if state(g.player).dive then return function() return require("src.core.game5.field.Dive").surface(g) end end
+  local target=exit and g.field:warp(g.player,exit.zone,exit.anchor)
+  return target and function() return travel(g,target) end
+end
+
 function Services.escape(g)
   local p=g.player
-  local exit=state(p).escape
   local inventory=require("src.core.game5.Inventory")
-  local target=exit and g.field:warp(p,exit.zone,exit.anchor)
-  if not target or inventory.count(p,78)==0 then
-    g:say("You can't use that here.")
+  local leave=Services.exit(g)
+  if inventory.count(p,78)==0 then return false end
+  if not leave then
+    g:say(g.battle:msg(3,56,p.name))
     return false
   end
-  if not g:ask("Use the Escape Rope?") or not inventory.remove(p,78) then return false end
-  return travel(g,target)
+  local message=g.battle:msg(3,63,p.name,g.text:get(54,78))
+  if not inventory.remove(p,78) then return false end
+  g:say(message)
+  return leave()
 end
 
 function Services.heal(g)
@@ -194,6 +218,7 @@ function Services.deposit(g,slot)
   for i,other in ipairs(p.party) do
     if i~=slot and not other.egg and other.hp>0 then
       care[#care+1]={mon=table.remove(p.party,slot),level=mon.level}
+      require("src.core.game5.Progression").land(g.battle.data,mon)
       return true
     end
   end
@@ -234,6 +259,9 @@ function Services.step(g,now)
       end
     end
   end
+  if require("src.core.game5.Clock").period(g)>=3 then
+    for _,mon in ipairs(p.party) do require("src.core.game5.Progression").land(g.battle.data,mon) end
+  end
   require("src.core.game5.Breeding").step(g,s)
   require("src.core.game5.Friendship").step(g,s)
 end
@@ -247,13 +275,17 @@ local function object(g,obj)
   return record[obj.id]
 end
 
+-- A move from the party screen has its user and asks nothing.
 local function move(g,id)
-  local name=g.battle:move(id).name
-  if not Services.canUse(g.player,id) then
-    g:say("A Pokémon could use "..name.." here.")
+  local Moves=require("src.core.game5.field.Moves")
+  local mon=g.fieldMove or Services.user(g.player,id)
+  if not mon then
+    Moves.refuse(g,id)
     return false
   end
-  return g:ask("Use "..name.."?")
+  if not g.fieldMove and not Moves.ask(g,id) then return false end
+  Moves.show(g,id,mon)
+  return true
 end
 
 local function push(g,obj,dx,dy)
@@ -261,10 +293,14 @@ local function push(g,obj,dx,dy)
   local x,y=obj.x+dx,obj.y+dy
   local tile=g.field:tile(p,x,y)
   local hole=g.field:attribute(p,x,y)==29
-  if tile~="floor" and not hole or not Services.canUse(p,70) then return end
   local s=state(p)
-  if s.strength~=p.map and not move(g,70) then return end
-  s.strength=p.map
+  if s.strength~=p.map then
+    if not move(g,70) then return end
+    s.strength=p.map
+    g:say(require("src.core.game5.field.Moves").line(g,11,g.fieldMove or Services.user(p,70)))
+    return
+  end
+  if tile~="floor" and not hole then return end
   local change=object(g,obj)
   change.x,change.y,change.sunk=x,y,hole
   DSWorld.boulder(g,obj.id,x,y)
@@ -272,6 +308,37 @@ end
 
 local desks={["zone:67"]=true,["zone:68"]=true,["zone:69"]=true,["zone:70"]=true,
   ["zone:71"]=true,["zone:72"]=true,["zone:73"]=true,["zone:77"]=true}
+
+-- The move that works on what the player faces.
+function Services.faces(g)
+  local p,field=g.player,g.field
+  if p.rail~=nil then return end
+  local d=({up={0,-1},down={0,1},left={-1,0},right={1,0}})[p.dir]
+  local x,y=p.x+d[1],p.y+d[2]
+  local obj=field:objectAt(p,x,y)
+  if obj then
+    if obj.script==10004 and obj.model==108 then return 15 end
+    if obj.script==10000 and (obj.model==8195 or obj.model==8197) then return 70 end
+    return
+  end
+  local s,attr=state(p),field:attribute(p,x,y)
+  if s.surf~=p.map then
+    if attr==65 or attr==68 then x,y=x+d[1],y+d[2] end
+    return field:water(p,x,y) and 57 or nil
+  end
+  if select(3,require("src.core.game5.field.Moves").fall(g)) then return 127 end
+  if require("src.core.game5.field.Dive").spot(field:zone(p.map).id,p.x,p.y) then return 291 end
+end
+
+function Services.apply(g,id,mon)
+  local p=g.player
+  local d=({up={0,-1},down={0,1},left={-1,0},right={1,0}})[p.dir]
+  if id==70 then state(p).strength=nil end
+  g.fieldMove=mon
+  local done=Services.interact(g,nil,p.x+d[1],p.y+d[2])
+  g.fieldMove=nil
+  return done
+end
 
 -- Called inside the same event coroutine as other conversations. A counter
 -- separates the player from the nurse, attendants and Day Care owner.
@@ -312,6 +379,8 @@ function Services.interact(g,kind,x,y)
     if move(g,15) then object(g,obj).cut=true end
   elseif obj and obj.script==10000 and (obj.model==8195 or obj.model==8197) then
     push(g,obj,dx,dy)
+  elseif not obj and attr==64 and select(3,require("src.core.game5.field.Moves").fall(g)) then
+    if move(g,127) then require("src.core.game5.field.Moves").cross(g) end
   elseif state(p).surf==p.map and require("src.core.game5.field.Dive").spot(field:zone(p.map).id,p.x,p.y) then
     if not move(g,291) then return true end
     require("src.core.game5.field.Dive").descend(g)

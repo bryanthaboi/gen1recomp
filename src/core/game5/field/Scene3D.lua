@@ -72,7 +72,7 @@ local function render(scene,elapsed,index)
   local lg = love.graphics
   local tick = math.min(scene.frames-1,math.floor(elapsed+1e-6))
   if not scene.shader then
-    scene.image = require("src.core.game5.field.Scene").image
+    scene.image = scene.image or require("src.core.game5.field.Scene").image
     scene.shader = lg.newShader(shader)
     scene.shader:send("focal",scene.focal)
   end
