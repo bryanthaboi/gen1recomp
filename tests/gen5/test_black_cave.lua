@@ -1,10 +1,6 @@
 -- Prepared winter walking fixture. The real encounter rate and species
 -- rolls run unchanged. No campaign save or catch is involved.
 local T=require("tests.harness")
-local Lighting=require("src.core.game5.battle.Lighting")
-T.eq(Lighting.sceneKey(false,{cave=true}),"cave","cave background")
-T.eq(Lighting.sceneKey(false,{cave=true,environment="water"}),"water","explicit background")
-T.eq(Lighting.sceneKey(false,{}),"grass","ordinary outdoor background")
 local path=os.getenv("BLACK_ROM")
 if not path then return T.finish("Black cave lighting") end
 love=require("tests.love_stub")
@@ -77,7 +73,7 @@ for _=1,200 do
 end
 T.check(g.mode=="battle" and b.foe and b.season==4 and b.cave and not b.waterEncounter,
   "walking starts an ordinary winter cave battle")
-T.eq(Lighting.sceneKey(b.inside,b),"cave","field to battle presentation")
+T.eq(b.place.background,4,"a cave battlefield")
 
 -- A real step event at the third landing consumes the turn first.
 local other=require("src.core.Game5").new()

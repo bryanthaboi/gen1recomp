@@ -445,6 +445,7 @@ function Game5:fight(kind,options)
   self.encounter=nil
   options=options or {}
   if not options.player then options.weather=require("src.core.game5.field.Weather").battle(self) end
+  options.place=options.place or require("src.core.game5.battle.Arena").at(self,kind)
   -- No battle view exists when the table has no opponent or the party
   -- has no fit member. Let the calling event handle that result directly.
   if self.battle:begin(options and options.player or self.player,kind,options)==false then
@@ -684,17 +685,11 @@ local function saveGame(g)
     if reimport[reason] then return g:say(reimport[reason]) end
     return g:say("You can't save here. Move to a clear space first.")
   end
-  g.saveWindow=true
-  if not g:ask(g.text:get(39,3)) then g.saveWindow=nil return end
-  local saved,code=Lifecycle.write(g)
-  if saved then
-    Scenes.timed(g,"saving",80/60)
-    g.audio:effect(1368)
-    g:say((g.text:get(36,4):gsub("{0100:0}",function() return p.name end)))
-  else
-    g:say(saveError(code))
-  end
-  g.saveWindow=nil
+  require("src.core.game5.SaveWindow").ask(g,function()
+    local saved,code=Lifecycle.write(g)
+    if not saved then g:say(saveError(code)) end
+    return saved
+  end)
 end
 
 -- Pause on the outgoing page, change the controls while covered, and

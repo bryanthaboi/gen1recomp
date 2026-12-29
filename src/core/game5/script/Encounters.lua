@@ -8,7 +8,7 @@ local function encounter(s)
   assert(bit.band(flags,bit.bnot(0x1fd))==0,"unsupported encounter flags "..flags)
   local gender
   if bit.band(flags,0x20)~=0 then gender=0 elseif bit.band(flags,0x40)~=0 then gender=1 end
-  s.result=s.g:fight("wild",{species=species,level=level,inside=s.member==556,
+  s.result=s.g:fight("wild",{species=species,level=level,
     hidden=bit.band(flags,8)~=0,gender=gender,plain=bit.band(flags,0x10)~=0,bare=bit.band(flags,4)~=0})
   assert(s.result=="caught" or s.result=="win" or s.result=="run" or s.result=="lose",
     "missing encounter result")

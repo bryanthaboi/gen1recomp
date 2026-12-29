@@ -8,7 +8,10 @@ Each format unlocks independently.
 
 ## Choosing a team
 
-Choose three Pokémon for Singles, four for Doubles or two for Multi. Each must be a
+Choose three Pokémon for Singles, four for Doubles or two for Multi. Pick each
+one on the party screen, choose **Enter**, and confirm when all are in. The
+order you enter them in is the order they battle in. The game saves before you
+board. Each must be a
 different species, and no two can hold the same item. Both ordinary
 and Super trains refuse Eggs, restricted species in any form and
 Pokémon holding Soul Dew. You can still resume or retire an ordinary

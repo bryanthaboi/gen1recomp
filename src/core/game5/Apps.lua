@@ -101,6 +101,8 @@ function Apps.open(g,choice,switchPage)
       if not ok then g:say(reason) end
     end
   elseif choice==2 then
+    local Bag=require("src.core.game5.Bag")
+    local Trash=require("src.core.game5.menu.Trash")
     g.items,g.bagDetail=require("src.core.game5.Inventory").list(g.cart,p),nil
     local first=1
     for i=#g.items,1,-1 do
@@ -108,8 +110,23 @@ function Apps.open(g,choice,switchPage)
     end
     g.bagPage=nil
     local item=choose(g,"bag",first)
+    while item and (g.bagAction=="trash" or g.bagAction=="check") do
+      local at,action=g.cursor,g.bagAction
+      g.bagAction,g.bagDetail=nil,action
+      if action=="check" then require("src.core.game5.menu.Mail").check(g,item)
+      else Trash.run(g,item,function(index) Bag.draw(g,index) end) end
+      g.items,g.bagDetail=require("src.core.game5.Inventory").list(g.cart,p),nil
+      local info=require("src.core.game5.Inventory").info
+      local pocket=info(g.cart,item).pocket
+      -- The next one in the pocket, or the one before it.
+      if at>1 and (not g.items[at] or info(g.cart,g.items[at]).pocket~=pocket)
+        and info(g.cart,g.items[at-1]).pocket==pocket then at=at-1 end
+      item=choose(g,"bag",math.max(1,math.min(at,#g.items)))
+    end
     switchPage(g)
-    g.items,g.bagDetail=nil,nil
+    local action=g.bagAction
+    g.items,g.bagDetail,g.bagAction=nil,nil,nil
+    if action=="give" then return require("src.core.game5.menu.Mail").hand(g,item,switchPage) end
     if item then
       DSMenus.useItem(g,nil,item,nil,function(id) return Apps.useItem(g,id,switchPage) end)
     end
@@ -148,6 +165,8 @@ function Apps.press(g,key)
     return
   end
   if m=="bag" and g.dualScreen then return require("src.core.game5.Bag").press(g,key) end
+  if m=="bag" and key=="select" and not g.bagPick and g.items[g.cursor]
+    and require("src.core.game5.menu.Trash").allowed(g,g.items[g.cursor]) then return require("src.core.game5.Bag").act(g,"trash") end
   local rows=m=="party" and g.player.party or m=="bag" and g.items or g.regional
   local delta=(key=="left" or key=="up") and -1 or (key=="right" or key=="down") and 1
   if delta and #rows>0 then g.cursor=(g.cursor-1+delta)%#rows+1
