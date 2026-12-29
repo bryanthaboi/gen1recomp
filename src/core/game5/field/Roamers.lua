@@ -1,6 +1,8 @@
 -- Overlay 10 +0x92a0 to +0x96f8: the two Pokémon that travel Unova with
 -- a storm. Black only ever starts Tornadus.
 local Clock=require("src.core.game5.Clock")
+local DSHooks=require("src.mods.DSHooks")
+local Runtime=require("src.mods.Runtime")
 local Roamers={}
 
 local nowhere=16
@@ -22,6 +24,21 @@ end
 
 local function all(p)
   return p.services and p.services.roamers
+end
+
+local function place(at) return at~=nowhere and "ZONE_"..routes[at] or nil end
+local function indexOf(g,entry)
+  for index,row in ipairs(all(g.player)) do if row==entry then return index end end
+end
+local function moved(g,entry,from)
+  if from==entry.at or not (DSHooks.live(g) and Runtime.wants("roamer.moved")) then return end
+  Runtime.emit("roamer.moved",{index=indexOf(g,entry),slot=entry,species=DSHooks.named(g,"species",entry.mon.id),
+    from=place(from),to=place(entry.at),reason="jump"})
+end
+function Roamers.met(g,entry)
+  if not (DSHooks.live(g) and Runtime.wants("roamer.encountered")) then return end
+  Runtime.emit("roamer.encountered",{index=indexOf(g,entry),slot=entry,species=DSHooks.named(g,"species",entry.mon.id),
+    level=entry.mon.level,mapId=place(entry.at)})
 end
 
 local function move(g,entry,except)
@@ -62,7 +79,11 @@ end
 
 function Roamers.moveAll(g)
   for _,entry in ipairs(all(g.player) or {}) do
-    if entry.state==1 then move(g,entry) end
+    if entry.state==1 then
+      local from=entry.at
+      move(g,entry)
+      moved(g,entry,from)
+    end
   end
 end
 
