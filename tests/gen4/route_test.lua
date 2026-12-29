@@ -3,6 +3,8 @@ local T=require("tests.harness").suite("HeartGold tap to walk")
 love=require("tests.love_stub")
 local Game=require("src.core.Game4")
 local Input=require("src.core.Input")
+local Menu=require("src.core.game4.FieldMenu")
+local Prefs=require("src.core.game4.Preferences")
 local Events=require("src.core.game4.field.Events")
 local Route=require("src.core.game4.field.Route")
 local Scene=require("src.core.game4.Scene")
@@ -38,6 +40,7 @@ local hills={}
 function world:height(_,x,z) return hills[math.floor(x+0.5)..","..math.floor(z+0.5)] or 0 end
 function world:level() return true end
 function world:objects() return people end
+function world:roomExits() return {{x=4,z=9,dir="down"}} end
 local stairs
 function world:leadsOut(_,x,z)
   if x==stairs and z==3 then return true,"left" end
@@ -116,6 +119,33 @@ game.tapTile(6,2); game.go()
 stands(game,6,2,"walks around a wall")
 T.check(not game.route and not talked,"and stops there")
 
+-- Back from a lower-screen app, the first tap on the map should walk.
+game=session(1,4)
+game.dualScreen=true
+local left,top,scale=Prefs.viewport(true)
+local gx,gy=game.scene:project(6*16+8,0,2*16+8)
+local wx,wy=left+gx*scale,top+gy*scale
+local panel={}
+game.menu,game.fieldPanel=panel,true
+game:mousepressed(wx,wy,1)
+T.check(game.menu==panel and not game.route,"a script's field panel stays open")
+local menu=setmetatable({icons={}},Menu)
+game.menu,game.fieldPanel=menu,nil
+for _,name in ipairs({"panel","options","recomp","saving"}) do
+  menu[name]={}
+  game:mousepressed(wx,wy,1)
+  T.check(game.menu==menu and menu[name] and not game.route,"map taps leave "..name.." alone")
+  menu[name]=nil
+end
+game.pc={}
+game:touchpressed(1,wx,wy)
+T.check(game.menu==menu and not game.route,"the Trainer Card keeps the menu beneath it")
+game.pc=nil
+game:mousepressed(wx,wy,1)
+T.check(not game.menu and game.route,"one tap closes the field menu and starts a walk")
+game.go()
+stands(game,6,2,"walks to the tile tapped with the menu open")
+
 game=session(1,5)
 game.tapTile(6,4)
 local wet=0
@@ -174,6 +204,9 @@ T.check(game.left and game.left.x==4,"leaves over a mat")
 game=session(4,9)
 game.tapTile(4,10); game.go()
 T.check(game.left and game.left.x==4,"or where the arrow of its mat points")
+game=session(4,8)
+game.tapTile(4,11); game.go()
+T.check(game.left and game.left.x==4,"a tap past the edge of the map walks out through the mat")
 game=session(1,9)
 game.tapTile(6,9); game.go()
 stands(game,6,9,"but only walks over one on the way")

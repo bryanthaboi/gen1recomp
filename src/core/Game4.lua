@@ -785,12 +785,16 @@ local function escapeRope(game)
   require("src.core.game4.field.Escape").rope(game,dest)
 end
 
--- Nothing but the player's own steps is going on in the field.
-function Game4:roaming()
+-- The field can accept movement once the menu is out of the way.
+local function fieldReady(self)
   local events=self.events
   return self.player and events and not (events.thread or events.checkFrame or self.title or self.battle
-    or self.dialog or self.menu or self.list or self.pc or self.namingScreen or self.choice or self.fade
+    or self.dialog or self.list or self.pc or self.namingScreen or self.choice or self.fade
     or self.scene:lifting())
+end
+
+function Game4:roaming()
+  return not self.menu and fieldReady(self)
 end
 
 function Game4:step(dt)
@@ -1059,7 +1063,12 @@ function Game4:tapField(x,y,wx,wy)
     return self:action("z")
   end
   if self.battle then return self.battle:tapField(x/2,y/2) end
-  if self:roaming() then Route.tap(self,x,y) end
+  if not fieldReady(self) then return end
+  if self.menu then
+    if not self.dualScreen or not Menu.isRoot(self.menu) then return end
+    self.menu:action(self,"x")
+  end
+  Route.tap(self,x,y)
 end
 
 function Game4:mousepressed(x, y, button, istouch)

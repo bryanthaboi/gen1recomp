@@ -122,4 +122,35 @@ T.check(game.route and game.route.goal.use,"a sign on the next map can be used")
 game.settle()
 T.check(game.dialog or game.events.thread,"and is read on arriving")
 T.eq(p.map,33,"over there")
+
+-- Route 31 Gate. The west ramp runs off the map, while the east ramp
+-- extends over unused tiles behind the wall. Both belong to their exits.
+local function gate(p) p.vars[tostring(0x4132)]=1 end -- already met the friend
+for _,tap in ipairs({
+  {79,180,73,510,269}, {64,225,73,510,269}, {36,192,73,510,269},
+  {465,180,35,519,269}, {480,225,35,519,269}, {500,212,35,519,269},
+}) do
+  game,p=start(97,5,7,gate)
+  Route.tap(game,tap[1],tap[2])
+  game.settle()
+  T.same({p.map,p.x,p.z},{tap[3],tap[4],tap[5]},"through the gate from pixel "..tap[1]..","..tap[2])
+end
+game,p=start(97,5,7,gate)
+for _,tap in ipairs({{125,165,1,6},{420,215,10,8}}) do
+  local goal=Route.pick(game,tap[1],tap[2])
+  T.check(goal and not goal.warp and goal.x==tap[3] and goal.z==tap[4],"floor beside the ramp stays walkable")
+end
+for _,tap in ipairs({{0,192},{64,100},{480,270}}) do
+  local goal=Route.pick(game,tap[1],tap[2])
+  T.check(not goal or not goal.warp,"distant void at "..tap[1]..","..tap[2].." does not trigger an exit")
+end
+
+-- The same gesture beyond the north and south openings of Route 35 Gate.
+for _,exit in ipairs({{4,0,39},{10,14,76}}) do
+  game,p=start(101,5,exit[1])
+  local x,y=game.scene:project(5*16+8,p.y,exit[2]*16+8)
+  Route.tap(game,x,y)
+  game.settle()
+  T.eq(p.map,exit[3],"through the gate toward map "..exit[3])
+end
 T.finish()
