@@ -127,8 +127,9 @@ function Train.clean(data,entry)
   mon.iv=mon.ivs and mon.ivs[1] or entry.iv or 0
   if mon.ability==0 then mon.ability=nil end
   if mon.ability then
+    -- A changed form keeps the Ability of the first one.
     local own=false
-    for _,id in ipairs(species.abilities) do own=own or id==mon.ability end
+    for i=1,3 do own=own or species.abilities[i]==mon.ability or data:personal(entry.id).abilities[i]==mon.ability end
     if not own then return end
   end
   for i,move in ipairs(entry.moves) do
