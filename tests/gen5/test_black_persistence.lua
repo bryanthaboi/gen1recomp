@@ -85,6 +85,47 @@ p.services={visited={},claimed={},care={},objects={},postgame={
 }}
 T.check(Persistence.write(g),"save after depositing starter")
 T.same(load(),p,"world, party, box, clock and progression round trip")
+do
+  local screens=copy(p)
+  screens.boxNames,screens.boxWallpapers={["1"]="Zoë 2345"},{["1"]=23,["24"]=0}
+  screens.activeBox,screens.boxCount,screens.boxThemes=24,24,3
+  screens.battleBox={mons={g.battle:mon(504,8)},locked=true}
+  screens.battleBox.mons[1].pid=nil
+  screens.seenLooks,screens.seenShinyForms={["585"]=15},{["585"]=8}
+  screens.dexShown,screens.dexLanguages={["585"]={form=3,look=8}},{["504"]=127}
+  screens.party[1].markings,screens.party[1].ribbons=63,{["0"]=true,["79"]=true}
+  local restored=assert(Profile.restore(copy(screens),g.field,g.battle))
+  T.check(restored.battleBox.mons[1].pid~=nil,"Battle Box members get an identity")
+  screens.battleBox.mons[1].pid=restored.battleBox.mons[1].pid
+  T.same(restored,screens,"box, Pokédex, marking and ribbon fields survive")
+  for label,change in pairs({
+    ["long box name"]=function(q) q.boxNames["1"]="123456789" end,
+    ["empty box name"]=function(q) q.boxNames["1"]="" end,
+    ["box name number key"]=function(q) q.boxNames[1]="Box" end,
+    ["wallpaper overflow"]=function(q) q.boxWallpapers["1"]=24 end,
+    ["box 25"]=function(q) q.activeBox=25 end,
+    ["odd box count"]=function(q) q.boxCount=9 end,
+    ["unknown theme"]=function(q) q.boxThemes=4 end,
+    ["Battle Box without a list"]=function(q) q.battleBox={locked=true} end,
+    ["Battle Box gap"]=function(q) q.battleBox.mons[3]=q.battleBox.mons[1] end,
+    ["Battle Box member"]=function(q) q.battleBox.mons[1].hp=-1 end,
+    ["Battle Box lock"]=function(q) q.battleBox.locked=false end,
+    ["look overflow"]=function(q) q.seenLooks["585"]=16 end,
+    ["look of unseen species"]=function(q) q.seenLooks["1"]=1 end,
+    ["shiny form overflow"]=function(q) q.seenShinyForms["585"]=16 end,
+    ["shown form overflow"]=function(q) q.dexShown["585"].form=4 end,
+    ["two shown looks"]=function(q) q.dexShown["585"].look=3 end,
+    ["language overflow"]=function(q) q.dexLanguages["504"]=128 end,
+    ["marking overflow"]=function(q) q.party[1].markings=64 end,
+    ["ribbon overflow"]=function(q) q.party[1].ribbons["80"]=true end,
+    ["ribbon number key"]=function(q) q.party[1].ribbons[1]=true end,
+    ["ribbon false"]=function(q) q.party[1].ribbons["1"]=false end,
+  }) do
+    local q=copy(screens)
+    change(q)
+    T.check(not Profile.valid(q,g.field,g.battle),label.." rejected")
+  end
+end
 local early=copy(p)
 early.vars[0x407f]=1
 T.eq(assert(Profile.restore(early,g.field,g.battle)).vars[0x407f],2,"repair an explicit stale town visit")

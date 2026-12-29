@@ -63,12 +63,49 @@ local function dex(t)
   return true
 end
 
+local function keyed(t,first,last,check)
+  if type(t)~="table" then return false end
+  for k,v in pairs(t) do
+    local id=type(k)=="string" and tonumber(k)
+    if not integer(id,first,last) or tostring(id)~=k or not check(v,id) then return false end
+  end
+  return true
+end
+
 local function member(mon,battle)
   return type(mon)=="table" and integer(mon.id,1,649)
     and (mon.nickname==nil or name(mon.nickname,10))
     and list(mon.moves,4) and (mon.ivs==nil or list(mon.ivs,6))
     and (mon.mail==nil or require("src.core.game5.Mail").valid(mon.mail))
     and battle:valid(mon)
+end
+
+local function storage(p,battle)
+  if p.boxNames~=nil and not keyed(p.boxNames,1,24,function(s) return name(s,8) end)
+      or p.boxWallpapers~=nil and not keyed(p.boxWallpapers,1,24,function(n) return integer(n,0,23) end)
+      or p.activeBox~=nil and not integer(p.activeBox,1,24)
+      or p.boxCount~=nil and p.boxCount~=8 and p.boxCount~=16 and p.boxCount~=24
+      or p.boxThemes~=nil and not integer(p.boxThemes,0,3) then return false end
+  local team=p.battleBox
+  if team~=nil then
+    if type(team)~="table" or team.locked~=nil and team.locked~=true or not list(team.mons,6) then return false end
+    for _,mon in ipairs(team.mons) do if not member(mon,battle) then return false end end
+  end
+  return true
+end
+
+local looks={[1]=true,[2]=true,[4]=true,[8]=true}
+local function history(p,battle)
+  local function forms(id) return battle.data:personal(id).forms or 1 end
+  local function known(t,check)
+    return t==nil or keyed(t,1,649,function(v,id) return p.seen[tostring(id)]==true and check(v,id) end)
+  end
+  return known(p.seenLooks,function(v) return integer(v,1,15) end)
+    and known(p.seenShinyForms,function(v,id) return integer(v,1,2^forms(id)-1) end)
+    and known(p.dexShown,function(v,id)
+      return type(v)=="table" and integer(v.form,0,forms(id)-1) and looks[v.look]==true
+    end)
+    and known(p.dexLanguages,function(v) return integer(v,1,127) end)
 end
 
 local aliases = {bedroom=true,home=true,bianca=true,lab=true,town=true,route=true}
@@ -170,6 +207,7 @@ local function valid(p,field,battle,legacy)
         if not integer(mask,1,2^count-1) then return false end
       end
     end
+    if not storage(p,battle) or not history(p,battle) then return false end
     if p.mysteryGift~=nil and not require("src.core.game5.MysteryGift").valid(p.mysteryGift) then return false end
     if p.services~=nil then
       local accepted,reason=require("src.core.game5.Services").valid(p,battle,field)

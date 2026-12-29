@@ -14,6 +14,7 @@ end
 
 -- Overlay 10 +0x12fb2 reads bank 184. Trainers have three lines each.
 function Car.greeting(g,trainer)
+  if trainer.greeting then return trainer.greeting end
   return (g.text:get(184,3*(trainer.id-1)):gsub("{be01:0}\n?","\f"):gsub("{be00:0}",""):gsub("\f$",""))
 end
 
