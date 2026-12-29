@@ -106,6 +106,12 @@ use [independent storage](mod-api-ds.md#persistence).
 - Not in an exported file: presents still waiting with the deliveryman, a saved Battle Video and
   the Battle Hall's records for each species. If the slot came from a `.sav`, what the port does
   not use, such as friend lists, stays as it was in that file.
+- **Save editor:** **Edit save** on a slot opens your party, Boxes, Bag, Pokédex and Trainer. Limits
+  follow the game's own rules, and **Save** waits until the game would accept the file. The
+  Events and Map pages of the older games are not there. Your Trainer ID and Secret ID can't be
+  changed, nor can your name if the slot came from a `.sav`.
+- The editor does not make a Pokémon look caught. In the originals a wild Pokémon's IVs, nature and
+  shininess come from one number, so changing any of them is something legality checkers notice.
 
 ### Save Sync
 
@@ -494,7 +500,7 @@ with no connection:
 
 Not available:
 
-- A save editor and custom carts.
+- Custom carts.
 - Searching Battle Videos by location. It would publish where players live, so videos carry no
   place and the button is hidden.
 - The two courses that only a Pokéwalker can use, Yellow Forest and Winner's Path.

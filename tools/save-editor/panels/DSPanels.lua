@@ -133,8 +133,6 @@ local function chips(Kit, title, list, least, active, toggle)
   end
 end
 
--- ------------------------------------------------------------ inspector
-
 local BODY = {}
 
 function BODY.main(S, Kit, mon, facts, l, x, y, w)
@@ -338,8 +336,6 @@ local function addMenu(S, Kit, box)
   Touch.open(S, Kit, { mode = "choice", id = "ds-add", title = "Add a Pokémon", options = S.choices.species,
     apply = function(id) D.add(S, id, box) end })
 end
-
--- ------------------------------------------------------------ pages
 
 P.party = { draw = function(S, Kit, x, y, w, h)
   split(S, Kit, x, y, w, h, function(lx, ly, lw, lh)

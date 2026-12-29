@@ -42,8 +42,6 @@ local function owner(save, mon)
   return mon.otId + (mon.otSecret or 0) * 65536
 end
 
--- ------------------------------------------------------------ file
-
 local function choices(S)
   local g, data = game(S), S.catalog
   local out = { species = {}, moves = {}, held = { { 0, "Nothing" } }, bag = {}, balls = {} }
@@ -117,8 +115,6 @@ function D.write(S)
   Ops.say(S, "Saved " .. S.path, "ok")
   return true
 end
-
--- ------------------------------------------------------------ edits
 
 function D.change(S, message, fn)
   if not S.allowSave then return Ops.say(S, S.dsError or "Save disabled") end
@@ -204,8 +200,6 @@ function D.edit(S, message, fn)
     return true
   end)
 end
-
--- ------------------------------------------------------------ personality
 
 local function genderOf(ratio, pid)
   if ratio == 255 then return 2 end
@@ -495,8 +489,6 @@ function Five.create(g, save, id, level)
   return c
 end
 
--- ------------------------------------------------------------ one Pokémon
-
 local function hatched(c)
   if c.egg then return false, "That can't be changed on an Egg." end
 end
@@ -748,8 +740,6 @@ function D.ribbonList(S)
   return out
 end
 
--- ------------------------------------------------------------ party and Boxes
-
 function D.freeSlot(S, box)
   local row = DS.boxes(S.save, game(S).generation)[box] or {}
   for slot = 1, SLOTS do if not row[slot] then return slot end end
@@ -903,8 +893,6 @@ function D.renameBox(S, box, text)
   end)
 end
 
--- ------------------------------------------------------------ Bag
-
 function D.bag(S)
   if S._dsBag and S._dsBag.revision == S.revision then return S._dsBag end
   local out = { revision = S.revision }
@@ -935,8 +923,6 @@ function D.setItemCount(S, id, count)
     return ok, why or "The game needs that item."
   end)
 end
-
--- ------------------------------------------------------------ Trainer
 
 local function activities(save) return save.services and save.services.activities end
 
@@ -1010,8 +996,6 @@ function D.toggleBadge(S, index)
     return true
   end)
 end
-
--- ------------------------------------------------------------ Pokédex
 
 function D.dexState(S, id)
   local key = tostring(id)
