@@ -64,6 +64,7 @@ local function run(body,options)
     if g.mode=="services" then
       g.resume=function(_,v) assert(coroutine.resume(co,v)) end
       Services.press(g,assert(table.remove(keys,1),"menu without a key"))
+      g.warned=g.warned or g.service and g.service.warned
     elseif g.mode=="name" then assert(coroutine.resume(co,options.typed))
     else assert(coroutine.resume(co)) end
   end
@@ -167,16 +168,16 @@ end
 -- Forgetting and teaching moves.
 do
   local function team() return {mon(1,30,{moves={{id=10,pp=1},{id=99,pp=1},{id=12,pp=1},{id=13,pp=1}}})} end
-  local v,p=run(words(0x109,V,V+1,0,0,0x10b,0,V+1,0,2),{party=team(),keys={"down","a","a"}})
+  local v,p=run(words(0x109,V,V+1,0,0,0x10b,0,V+1,0,2),{party=team(),keys={"down","a"}})
   T.eq(v[V],1,"move chosen")
   T.eq(v[V+1],1,"move slot")
   T.eq(#p.party[1].moves,3,"move deleted")
   T.eq(p.party[1].moves[2].id,12,"later moves close the gap")
   v=run(words(0x109,V,V+1,0,0,2),{party=team(),keys={"b"}})
   T.eq(v[V],0,"cancelled move choice")
-  local g
+  local _,_,g
   v,p,g=run(words(0x109,V,V+1,0,20,0x10b,0,V+1,20,2),{party=team(),keys={"down","down","a","down","a","a"}})
-  T.eq(#g.said,0,"HM moves are refused on the picker")
+  T.check(g.warned,"HM moves are refused")
   T.eq(v[V+1],2,"replaced slot")
   T.eq(p.party[1].moves[3].id,20,"taught move")
   T.eq(p.party[1].moves[3].pp,20,"taught move has full PP")

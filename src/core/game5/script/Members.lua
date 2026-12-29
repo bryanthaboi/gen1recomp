@@ -8,6 +8,7 @@ local Menu=require("src.core.game5.menu.Services")
 local Party=require("src.core.game5.Party")
 local Progression=require("src.core.game5.Progression")
 local Scenes=require("src.core.game5.Scenes")
+local Summary=require("src.core.game5.menu.Summary")
 local bit=require("bit")
 local Members={}
 
@@ -65,8 +66,6 @@ local function pick(s,title)
   return Menu.choose(s.g,title,rows)
 end
 
-local function forget(s,mon,id) return Menu.move(s.g,mon,{machine=id}) end
-
 -- Overlay 10 +0x1b1c8.
 local function forgotten(s,mon)
   local out,listed={},{}
@@ -86,7 +85,7 @@ local function remember(s,mon)
   while true do
     local index=Menu.choose(s.g,"Remember which?",rows)
     if not index then return false end
-    local slot=#mon.moves<4 and #mon.moves+1 or forget(s,mon,ids[index])
+    local slot=#mon.moves<4 and #mon.moves+1 or Summary.pick(s.g,mon,ids[index])
     if slot then
       assert(Progression.learn(data,mon,ids[index],slot))
       return true
@@ -244,7 +243,7 @@ function Members.install(C)
   C[0x109]=function(s)
     local accepted,dest,index,id=s:word(),s:word(),s:value(),s:value()
     local mon=assert(party(s)[index+1],"missing party member")
-    local slot=forget(s,mon,id)
+    local slot=Summary.pick(s.g,mon,id)
     if slot then s:write(dest,slot-1) end
     s:write(accepted,slot and 1 or 0)
   end
