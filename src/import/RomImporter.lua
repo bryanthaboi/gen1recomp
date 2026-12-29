@@ -4064,10 +4064,9 @@ end
 function RomImporter:_importSave(version, source, force)
   if self.workState == "working" then return end
   local game = GameVersion.VERSIONS[version]
-  if game and game.inGameSaves then
+  if game and game.inGameSaves and not require("src.save_convert.ds.DSSave").supported(version) then
     self.saveNotice[version] = { ok = false,
       text = version == "black" and Strings("Black cannot import cartridge saves. Your file was left unchanged.")
-        or version == "heartgold" and Strings("HeartGold cannot import cartridge saves. Choose Other saves to load a launcher save.")
         or Strings("%s manages save slots in the game. Launcher save import is unavailable.", game.label) }
     return
   end

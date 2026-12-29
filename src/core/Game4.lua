@@ -797,9 +797,8 @@ function Game4:action(key)
         local p = self.player
         p.starter = starters[self.choice]
         self.choice, self.inspectChoice, self.confirmChoice = nil, nil, nil
+        p.party[1] = require("src.core.game4.EventMons").starter(self.cart,p,p.starter)
         Roster.heal(self.cart,p)
-        Identity.prepare(self.cart,p.party[1])
-        require("src.core.game4.summary.Memo").met(p,p.party[1])
       end
     end
   elseif self.menu and self.fieldPanel then return self.menu:keypressed(key)
