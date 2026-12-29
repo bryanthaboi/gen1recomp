@@ -805,6 +805,23 @@ two are stat names, and absent for a nature that changes nothing.
 ID, either one returns the whole list. Check `mod:supports("world", "describe")`
 in a mod that also runs on older games, which don't have the call.
 
+### Bag
+
+`mod.world:bag()` lists the pockets in the game's own order, each with
+`id, name, items`. An item has `id, name, count, usable`. `usable` says
+whether it does anything in the field.
+
+- HeartGold: `ITEMS`, `MEDICINE`, `BALLS`, `TMS_HMS`, `BERRIES`, `MAIL`,
+  `BATTLE_ITEMS`, `KEY_ITEMS`.
+- Black: `ITEMS` (Poké Balls too), `MEDICINE`, `TMS_HMS`, `BERRIES`, `KEY_ITEMS`.
+
+`mod.world:useItem(id, {slot = n})` uses one the way the Bag does, with its
+messages, evolutions and the `item.use` hook. `slot` is the party member it
+is for. Leave it out and the player picks. The player also picks a move to
+forget or to restore. It returns `true` once the use has started. An unknown
+item, one the player doesn't have, one without a use in the field, an Egg and a
+busy world return `nil, reason`. The field comes back on its own afterwards.
+
 ### World calls
 
 Every call returns `nil, reason` when it can't run. Calls that change the

@@ -32,6 +32,8 @@ function N.landing(game, map, x, y)
   return open((game.field:tile(at, x, y)))
 end
 function N.species(game, id) return Records.number(game, "species", id) end
+function N.item(game, number) return Records.name(game, "item", number) end
+function N.itemNumber(game, id) return Records.number(game, "item", id) end
 function N.speciesName(game, number) return Records.name(game, "species", number) end
 
 function N.overworld(game) return game.field end
@@ -230,6 +232,20 @@ local function share(game, list, opts)
   end
   return nil, "softboiled target unavailable"
 end
+
+N.pockets = { "ITEMS", "MEDICINE", "TMS_HMS", "BERRIES", "KEY_ITEMS" }
+function N.pocketName(game, pocket) return game.text:get(55, pocket - 1) end
+function N.bag(game, pocket)
+  local out = {}
+  for _, id in ipairs(Inventory.list(game.cart, game.player)) do
+    if Inventory.info(game.cart, id).pocket == pocket - 1 then
+      out[#out + 1] = { number = id, name = game.text:get(54, id), count = Inventory.count(game.player, id) }
+    end
+  end
+  return out
+end
+function N.usable(game, id) return Inventory.usable(game.cart, id) and true or false end
+function N.use(game, id, slot) game:useItem(id, slot) end
 
 function N.actions(game)
   local p, out = game.player, {}

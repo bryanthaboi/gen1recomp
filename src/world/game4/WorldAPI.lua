@@ -26,6 +26,8 @@ function N.landing(game, map, x, z)
   return game.world:canStand(map, x, z, nil, nil, true)
 end
 function N.species(game, id) return Records.number(game, "species", id) end
+function N.item(game, number) return Records.name(game, "item", number) end
+function N.itemNumber(game, id) return Records.number(game, "item", id) end
 function N.speciesName(game, number) return Records.name(game, "species", number) end
 
 function N.overworld(game) return game.world end
@@ -207,6 +209,18 @@ local function share(game, list, opts)
   end
   return nil, "softboiled target unavailable"
 end
+
+N.pockets = { "ITEMS", "MEDICINE", "BALLS", "TMS_HMS", "BERRIES", "MAIL", "BATTLE_ITEMS", "KEY_ITEMS" }
+function N.pocketName(game, pocket) return (Rules.message(game.cart, 10, 119 + pocket):match("^(.-) Pocket")) end
+function N.bag(game, pocket)
+  local Inventory, out = require("src.core.game4.Inventory"), {}
+  for i, id in ipairs(Inventory.list(game.player, pocket)) do
+    out[i] = { number = id, name = Inventory.name(game.cart, id), count = Inventory.count(game.player, id) }
+  end
+  return out
+end
+function N.usable(game, id) return require("src.core.game4.Bag").usable(game.cart, id) end
+function N.use(game, id, slot) require("src.core.game4.Bag").useOne(game, id, slot) end
 
 local rods = { 445, 446, 447 }
 function N.actions(game)
