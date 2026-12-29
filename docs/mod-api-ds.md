@@ -464,7 +464,8 @@ across many frames.
   Rows include `side, species, name, level, hp, maxHp, active`. Command
   moves include `slot, id, name, pp, maxPp`.
 - Both add `turn, catchable, party, items, targets` and optional
-  `message` lines. Items list balls. Battlers include `stages, status,
+  `message` lines. Items list balls, with `catchChance` as a percentage
+  unless a mod wraps `catch.rate`. Battlers include `stages, status,
   absent`, and HeartGold a `partyIndex` where known. Moves add `type, power,
   accuracy, disabled`. A catching tutorial has `kind = "oldman"` and rejects
   commands.

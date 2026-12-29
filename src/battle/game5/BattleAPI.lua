@@ -1,6 +1,7 @@
 local UnifiedBattle=require("src.mods.UnifiedBattle")
 local Balls=require("src.core.game5.battle.Balls")
 local Records=require("src.world.game5.Records")
+local Runtime=require("src.mods.Runtime")
 local BattleAPI={}
 local formats={[0]="single","double","triple","rotation"}
 local revisions=setmetatable({},{__mode="k"})
@@ -93,7 +94,8 @@ local function read(game,b)
   end
   for i,ball in ipairs(Balls.list(game.player)) do
     local item,name=Records.lookup(game,"item",ball.id)
-    out.items[i]={id=item,name=name,count=ball.count,ball=true,needsTarget=false,catchable=out.catchable}
+    out.items[i]={id=item,name=name,count=ball.count,ball=true,needsTarget=false,catchable=out.catchable,
+      catchChance=out.catchable and not Runtime.wantsHook("catch.rate") and Balls.chance(b,ball.id) or nil}
     key[#key+1]=ball.id..","..ball.count
   end
   if b.message and b.message~="" then

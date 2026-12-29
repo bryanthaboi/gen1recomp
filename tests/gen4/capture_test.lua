@@ -103,5 +103,11 @@ do
   b.random=function() n=n+1 return n<3 and 1 or 65536 end
   T.eq(Capture.roll(b,4),2,"it breaks out after two")
 end
+do
+  local b=battle()
+  local limit=measured(b,4)
+  T.eq(Capture.chance(b,4),(limit/65536)^4*100,"the chance of four shakes")
+  T.eq(Capture.chance(b,1),100,"a Master Ball always catches")
+end
 os.date=clock
 T.finish()

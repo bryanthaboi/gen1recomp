@@ -15,6 +15,9 @@ love.filesystem.write("mods/probe/manifest.json",[[{"id":"probe","name":"Command
 love.filesystem.write("mods/probe/main.lua",[[
   local mod=...
   mod.exports.battle=mod.battle
+  mod.events:on("world.interacted",function(ev)
+    if mod.exports.talked then mod.exports.talked(ev) end
+  end)
   mod.events:on("battle.turn_started",function()
     if mod.exports.during then mod.exports.during() end
   end)
@@ -85,5 +88,28 @@ end
 for _,key in ipairs({"attack","defense","speed","specialAttack","specialDefense","accuracy","evasion"}) do
   T.eq(type(view.player.stages[key]),"number",key.." stage")
 end
+local Balls=require("src.core.game5.battle.Balls")
+b.foe.hp,b.foe.status=b.foe.maxHp,nil
+local odds=api:snapshot().items[1].catchChance
+local tries,caught=4000,0
+for _=1,tries do
+  p.balls,b.ballId=3,4
+  if Balls.throw(b)==3 then caught=caught+1 end
+end
+T.check(odds>0 and odds<100 and math.abs(caught/tries*100-odds)<4,"the catch chance matches what is thrown")
+local Records=require("src.world.game5.Records")
+T.eq(Records.name(game,"species",29),"NIDORAN_F","the two Nidoran")
+T.eq(Records.name(game,"species",32),"NIDORAN_M","have their own IDs")
+T.eq(Records.number(game,"species","NIDORAN_M"),32,"which lead back to them")
+local seen={}
+for number=1,649 do
+  local id=Records.name(game,"species",number)
+  T.check(id and not seen[id],"species "..number.." has its own ID")
+  seen[id or 0]=true
+end
+probe.talked=function(ev) seen.event=ev end
+game.field.objectAt=function() return {id=7,script=12,sprite=30,dir="up"} end
+Lifecycle.interacted(game,"npc",4,5)
+T.same(seen.event and seen.event.target,{id=7,script=12,sprite=30,x=4,y=5,dir="up"},"a person is not read as a Pokemon")
 DSHost.close(game)
 T.finish()
