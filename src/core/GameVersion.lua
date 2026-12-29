@@ -209,7 +209,7 @@ GameVersion.VERSIONS = {
     romSize = 128 * 1024 * 1024,
     manifest = "tools/rom_manifest_heartgold.json",
     cachePrefix = "heartgold/", saveSuffix = "_heartgold",
-    generation = 4, engine = "game4", cartShape = "nds", preview = true,
+    generation = 4, engine = "game4", cartShape = "nds", inGameSaves = true,
   },
   black = {
     id = "black", label = "Black", displayName = "Pokemon Black",
@@ -218,7 +218,7 @@ GameVersion.VERSIONS = {
     romSize = 256 * 1024 * 1024,
     manifest = "tools/rom_manifest_black.json",
     cachePrefix = "black/", saveSuffix = "_black",
-    generation = 5, engine = "game5", cartShape = "nds", preview = true,
+    generation = 5, engine = "game5", cartShape = "nds", inGameSaves = true,
   },
 }
 
@@ -227,11 +227,11 @@ local NO_FIXES = {}
 -- Launcher column order.
 GameVersion.ORDER = { "red", "blue", "yellow", "gold", "silver", "crystal", "firered", "leafgreen", "ruby", "sapphire", "emerald", "heartgold", "black" }
 
--- A preview has its own save format and no custom carts, BOX or online
--- play. ModTargets separately controls explicit mod support.
+-- The DS games manage saves in-game and do not support custom carts, BOX
+-- or online play. ModTargets separately controls explicit mod support.
 function GameVersion.isStandard(id)
   local info = GameVersion.VERSIONS[id]
-  return info ~= nil and not info.preview
+  return info ~= nil and not info.inGameSaves
 end
 
 function GameVersion.standardOrder()

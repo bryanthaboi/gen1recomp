@@ -16,7 +16,7 @@ CacheContract.VERSION_FORMAT = {
   -- that stand beside the program's code (src/import/gen4/Tables.lua), so that
   -- later features need no further import.
   heartgold = "rom-cache-v5-heartgold:",
-  -- v4 adds the capture ball graphics, VS portraits and battle lighting tables.
+  -- The native host uses a subset of v4. Existing imports remain valid.
   black = "rom-cache-v4-black:",
   -- v11: Gen 2 maps carry their object list's ROM address, which a .sav
   -- export re-anchoring a save onto another map writes back into

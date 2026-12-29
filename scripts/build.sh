@@ -221,6 +221,28 @@ bundle_shader_bridge() {
   warn "$name not found: this build can run converted presets but not CONVERT new ones (set $var or install cargo)"
 }
 
+# The Mac app runs Contents/Resources/game.love. Keep the matching worker
+# beside that archive, even when the launcher was packed separately.
+bundle_black_mac() {
+  local resources="$1" target="black-runtime/osx-arm64" base runtime
+  for base in "$ROOT" "$DIST/Black-Unova" "$DIST/Johto-Unova"; do
+    runtime="$base/$target"
+    [ -x "$runtime/black-core" ] && [ -f "$runtime/libblack.dylib" ] &&
+      [ -f "$runtime/libSDL3.0.dylib" ] && [ -f "$runtime/wire.h" ] &&
+      [ -d "$runtime/licenses" ] || continue
+    if ! unzip -p "$resources/game.love" src/core/game5/native/wire.h | cmp -s - "$runtime/wire.h"; then
+      warn "skipping incompatible Black runtime at $runtime"
+      continue
+    fi
+    mkdir -p "$resources/$target"
+    cp "$runtime"/{black-core,libblack.dylib,libSDL3.0.dylib,wire.h} "$resources/$target/"
+    cp -R "$runtime/licenses" "$resources/$target/"
+    say "bundled Black for Apple silicon from $runtime"
+    return 0
+  done
+  warn "Black will be unavailable in the app. Run python3 scripts/build_black.py before packaging to include it."
+}
+
 build_mac() {
   say "building macOS app"
   local love_app="${LOVE_APP:-/Applications/love.app}"
@@ -233,6 +255,7 @@ build_mac() {
   # drop any bundled placeholder .love and fuse ours in
   find "$out_app/Contents/Resources" -maxdepth 1 -name '*.love' -delete
   cp "$LOVE_FILE" "$out_app/Contents/Resources/game.love"
+  bundle_black_mac "$out_app/Contents/Resources"
   bundle_shader_bridge "$out_app/Contents/MacOS" "liblibrashader_bridge.dylib" mac
 
   local plist="$out_app/Contents/Info.plist"

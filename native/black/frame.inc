@@ -1,5 +1,5 @@
 /* Included in engine/boot/frame.c. The same calls that feed the game's
- * hardware in a window now take their clock and input from Game5.lua. */
+ * hardware in a window now take their clock and input from the Lua host. */
 #include <stdarg.h>
 #include "wire.h"
 #include "../g2d/scanline.h"

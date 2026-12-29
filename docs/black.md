@@ -1,6 +1,6 @@
 # Pokémon Black | Unova
 
-The Unova package runs Black's game code, including areas beyond Route 1.
+Black requires the native runtime included in the Unova package.
 It uses the [Aletheia decompilation](https://github.com/Project-Holon/aletheia)
 with [Eidos](https://github.com/Project-Holon/eidos) for the DS platform.
 The Lua application handles the launcher, input, tap-to-walk, audio playback,
@@ -10,7 +10,7 @@ offline without a DS emulator.
 
 Select **Black** in the launcher's **Mods** tab to manage
 [API 3 mods](mod-api-ds.md). Mods can draw a HUD and read field, party
-and battle data. The [Route 1 preview](black-preview.md) skips the mod loader.
+and battle data.
 
 ## HeartGold and Black on Android
 
@@ -41,9 +41,20 @@ Save in the field menu before returning to the launcher.
 even if you usually play on one. Your saved layout is unchanged until
 you select a different setting in the game.
 
-If you see **Play preview**, the launcher is using the standalone
-[Route 1 version](black-preview.md). Check that you opened the package and
-kept its runtime next to the archive. The two versions have separate saves.
+## If Black won't start
+
+The launcher needs both the cartridge data and a compatible runtime.
+If the runtime is missing, Black can't start. Importing the cartridge
+again won't install the runtime.
+
+* **Mac package** — Extract the complete `Black-Unova` or `Johto-Unova`
+  folder. Keep `black-runtime` beside the `.love` file and open
+  **Open Launcher.command** in that folder.
+* **Source checkout** — [Build the runtime](#build-from-source) in the
+  checkout you're launching, then restart LÖVE. Each worktree has its
+  own build directory.
+* **Android** — Use the [combined ARM64 package](johto-unova.md#playing-on-android),
+  which includes the native libraries.
 
 ## Controls
 
@@ -144,7 +155,8 @@ picture returns to full width for scenes that use just one LCD.
 
 Save through the field menu or press **F1** while standing still in the
 field. Wait for save completion. **F2** discards your unsaved changes and
-continues from the active slot. The original preview save remains intact.
+continues from the active slot. Older Lua saves remain on disk and cannot
+be loaded as cartridge saves.
 
 * To use an existing Black save, drop a raw 512 KiB `.sav` on the **New Game**
   or **Continue** menu. Import copies the file to a new slot. On Continue,
@@ -250,10 +262,13 @@ if SDL3 is outside pkg-config's search path. The default destination is
 `dist/Black-Unova/`. A build needs no cartridge. The launcher extracts data
 locally at play time.
 
-After building there, `love . --launcher --game=black` from the checkout
-also offers **Play Black**. The launcher checks the local runtime against
-the current source. If the interface has changed, rebuild and reopen the
-launcher. An independent `.love` file uses only its own adjacent runtime.
+Run `love . --launcher --game=black` from the checkout and choose **Play Black**.
+The source launcher recognizes matching runtimes in `dist/Black-Unova/`
+and [`dist/Johto-Unova/`](johto-unova.md#building-and-checking-both-packages).
+If the interface has changed, rebuild and reopen the launcher. Packaged
+`.love` files look for `black-runtime` beside the archive. When building
+the desktop app with `bash scripts/build.sh mac`, build Black first so the
+app can include the matching Apple silicon runtime.
 
 * `--incremental` rebuilds an already configured core after adapter changes.
 * `--package-only` repackages the built core with current Lua code.
@@ -263,7 +278,6 @@ launcher. An independent `.love` file uses only its own adjacent runtime.
 * `--optimize` configures the higher-memory optimized host build.
 * `POKEPORT_BLACK_RUNTIME` can point at an absolute directory containing
   `black-core` and its matching client library for development.
-* `POKEPORT_BLACK_PREVIEW=1` selects the independent preview.
 
 The [build script](../scripts/build_black.py) pins both upstream revisions.
 The adapter applies only to the local dependency checkouts. Runtime licenses

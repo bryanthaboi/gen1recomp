@@ -226,6 +226,12 @@ function RomImporter.isReady(version)
   return CacheContract.isReady(version, CacheFs)
 end
 
+-- isReady describes the imported data. Black also needs its native worker
+-- before a Play action, shortcut or automatic launch can use that data.
+local function hasRuntime(version)
+  return version ~= "black" or require("src.core.game5.native.Client").locate() ~= nil
+end
+
 function RomImporter.syncAndroidShortcuts(activeVersion, results)
   if not (love.system and love.system.getOS and love.system.getOS() == "Android"
       and love.system.updateShortcuts) then
@@ -233,8 +239,9 @@ function RomImporter.syncAndroidShortcuts(activeVersion, results)
   end
 
   local function isReady(version)
-    if results and results[version] ~= nil then return results[version] end
-    return RomImporter.isReady(version)
+    local imported = results and results[version]
+    if imported == nil then imported = RomImporter.isReady(version) end
+    return imported and hasRuntime(version)
   end
   local allVersions = SecretGames.order()
   local ready = {}
@@ -2818,7 +2825,7 @@ function RomImporter:startData(data, displayName, sourcePath)
 
   -- Bring the launcher to this version's tab so its progress bar is on screen
   -- (a dropped cart is routed by SHA-1 regardless of which tab was showing).
-  if info.preview and self.launcher and self.tab ~= version then
+  if info.inGameSaves and self.launcher and self.tab ~= version then
     self:_switchTab(version)
   elseif GameVersion.VERSIONS[self.tab] then
     self.tab = version
@@ -2969,8 +2976,8 @@ function RomImporter:_completeImport(version, prefix, displayName)
   self.progress = 1
   local onImported = self._launchRom and self._launchRom.onImported
   self._launchRom = nil
-  if self.launcher and not onImported then
-    -- Stay on the launcher; the player presses Play to boot the new game.
+  if self.launcher and (not onImported or not hasRuntime(version)) then
+    -- Keep the launcher open for manual Play or to show the runtime error.
     return
   end
   self._handedOff = true
@@ -3997,10 +4004,12 @@ end
 function RomImporter:_importSave(version, source, force)
   if self.workState == "working" then return end
   local game = GameVersion.VERSIONS[version]
-  if game and game.preview then
-    local black = version == "black" and require("src.core.game5.native.Client").locate()
+  if game and game.inGameSaves then
+    local black, runtimeError
+    if version == "black" then black, runtimeError = require("src.core.game5.native.Client").locate() end
     self.saveNotice[version] = { ok = false,
-      text = black and black.android
+      text = runtimeError and Strings(runtimeError)
+        or black and black.android
         and Strings("Launch Black and tap Import .sav above New Game or Continue to add a save slot.")
         or black
         and Strings("Launch Black, then drop your .sav on New Game or Continue to copy it to a new slot.")
@@ -5360,7 +5369,7 @@ function RomImporter:play(version, fade)
     self.tab = self._inboxJob.tab or self.tab
     return
   end
-  if not self.ready[version] then return end
+  if not self.ready[version] or not hasRuntime(version) then return end
   if fade then
     if not self._launchFade then
       self._launchFade = { version = version, elapsed = 0, duration = 0.24 }
@@ -7781,7 +7790,7 @@ function RomImporter:_commitOnlineField()
 end
 
 function RomImporter:playArena(version, cartId, spec)
-  if not version or not spec then return false end
+  if not GameVersion.isStandard(version) or not spec then return false end
   self:_cancelInboxJob()
   self._handedOff = true
   resetPointerCursor(self)

@@ -1,9 +1,8 @@
 # Gen1Recomp mod API 3 for HeartGold and Black
 
-[HeartGold](heartgold.md) runs its field and battles in Lua. [Full Black](black.md)
+[HeartGold](heartgold.md) runs its field and battles in Lua. [Black](black.md)
 runs them in a worker and reports observations to Lua. Both games can run the
-same mod, including in the [combined launcher](johto-unova.md). The
-[Route 1 preview](black-preview.md) skips the mod loader.
+same mod, including in the [combined launcher](johto-unova.md).
 
 ## Try a mod
 
@@ -122,7 +121,7 @@ if mod:supports("world", "party") then
 end
 ```
 
-| Surface or feature | HeartGold · Gen 4 | Full Black · Gen 5 |
+| Surface or feature | HeartGold · Gen 4 | Black · Gen 5 |
 | --- | --- | --- |
 | `content` | `strings` | `strings` |
 | `world` reads | `current`, `party`, `getFlag`, `canReorderParty` | `current`, `party` |
@@ -153,7 +152,7 @@ These tables list the engine callbacks advertised by
 [UnifiedCallbacks](../src/mods/UnifiedCallbacks.lua). Fields can be absent
 when there is no corresponding object, such as a trainer in a wild battle.
 
-| Event | HeartGold | Full Black |
+| Event | HeartGold | Black |
 | --- | --- | --- |
 | `assets.transformed` | `modId, count` when a transform runs | Same |
 | `mods.loaded` | `loader.exports, data` after merge | Same |
@@ -175,7 +174,7 @@ connection emits exit, entry and then the step. Black observes completed
 worker replies. A battle can hide the field without changing the zone.
 A missing position or a jump of several tiles produces no inferred step.
 
-| Battle event | HeartGold | Full Black |
+| Battle event | HeartGold | Black |
 | --- | --- | --- |
 | `battle.started` | `kind, double, trainerId, trainerClass, level, species, speciesId` | `kind, double, trainerId, format` |
 | `battle.turn_started` | `turn, playerAction, enemyAction` and `actions` in doubles | `turn, weather` |
@@ -198,7 +197,7 @@ Use `mod.hooks:wrap(name, function(next, ...) ... end, priority)`. Higher
 priorities wrap lower ones. Return `next(...)` to preserve the rest of the
 chain. Registration returns a function that removes the wrapper.
 
-| Hook | Arguments after `next` | HeartGold | Full Black |
+| Hook | Arguments after `next` | HeartGold | Black |
 | --- | --- | --- | --- |
 | `core.update` | `game, dt` | Wrap the frame update | Same |
 | `core.quit_to_launcher` | None | Return the launcher decision from `next()` | Same |

@@ -5,6 +5,7 @@ local T = require("tests.harness").suite("Black launcher")
 local Version = require("src.core.GameVersion")
 local info = Version.info("black")
 T.eq(info.romSize,256*1024*1024,"English Black cartridge size")
+T.check(info.inGameSaves and not Version.isStandard("black"),"Black manages its own saves")
 local data = ("x"):rep(12).."IRBO"..("x"):rep(112)
 info.romSize = #data
 local f = assert(io.open(info.manifest,"rb"))
@@ -14,10 +15,37 @@ love.data = {
   hash=function(_,bytes) return bytes==data and info.sha1 or ("0"):rep(40) end,
   encode=function(_,_,hash) return hash end,
 }
+love.graphics.getDimensions = function() return 1024,768 end
+love.graphics.getPixelDimensions = love.graphics.getDimensions
+love.graphics.setLineJoin = function() end
+love.graphics.newShader = function() return {} end
 local Importer = require("src.import.RomImporter")
 local View = require("src.import.LauncherView")
+local Kit = require("src.ui.kit.Kit")
 local CacheFs = require("src.import.CacheFs")
 local Cart = require("src.import.gen5.Cart")
+local Client = require("src.core.game5.native.Client")
+local runtime
+local reason = "Black needs a matching runtime. Run python3 scripts/build_black.py and restart the launcher."
+Client.locate = function()
+  if runtime then return runtime end
+  return nil,reason
+end
+local function panel(imp)
+  local lines,buttons = {},{}
+  local wrap,button = Kit.textWrapped,Kit.button
+  Kit.textWrapped=function(font,text,...)
+    lines[#lines+1]=text
+    return wrap(font,text,...)
+  end
+  Kit.button=function(x,y,w,h,label,opts)
+    if opts and opts.id and opts.enabled~=false then buttons[opts.id]=label end
+    return button(x,y,w,h,label,opts)
+  end
+  View.draw(imp)
+  Kit.textWrapped,Kit.button=wrap,button
+  return buttons,table.concat(lines,"\n")
+end
 local launched
 local imp = Importer.new(function(id) launched=id end,
   {launcher=true,initialTab="heartgold",reduceMotion=true})
@@ -53,12 +81,29 @@ imp:choose("black")
 while coroutine.status(imp.worker)~="dead" do assert(coroutine.resume(imp.worker)) end
 T.check(Importer.isReady("black"),"ready after complete cache publication")
 T.eq(launched,nil,"launcher import waits for Play")
+local blocked,help=panel(imp)
+T.check(not blocked["play-black"] and blocked["rom-black"],"missing runtime blocks Play but keeps ROM management")
+T.check(help:find(reason,1,true),"the game panel explains how to restore the missing runtime")
+imp:gamepadpressed(nil,"start")
+imp:keypressed("return")
+imp:play("black",true)
+T.check(not launched and not imp._handedOff and not imp._launchFade,"shortcuts cannot bypass disabled Play")
+T.check(not imp:playArena("black",nil,{}),"arena handoff rejects Black")
+imp:_importSave("black","slot.sav")
+T.eq(imp.saveNotice.black.text,reason,"save import explains the missing runtime")
+imp.saveNotice.black=nil
+runtime={core="black-core",lib="libblack.dylib"}
+local buttons,body=panel(imp)
+T.eq(buttons["play-black"],"Play Black","the game panel offers the full game")
+T.check(body:find("Unova",1,true) and not body:find("preview",1,true),"the panel describes full Black")
+imp:_importSave("black","slot.sav")
+T.check(imp.saveNotice.black.text:find("New Game or Continue",1,true),"drop a save at the Black title screen")
 imp:gamepadpressed(nil,"start")
 T.eq(launched,"black","Start launches Black")
-for _,path in ipairs({"a/0/7/3","a/0/7/5","a/1/2/9"}) do
+for _,path in ipairs({"a/0/0/2","a/0/2/3","a/0/2/7"}) do
   local cached=Version.cachePrefix("black")..Cart.fileFor(path)
   love.filesystem.remove(cached)
-  T.check(not Importer.isReady("black"),"re-import a cache missing animation data "..path)
+  T.check(not Importer.isReady("black"),"re-import a cache missing interface data "..path)
   love.filesystem.write(cached,"fixture")
 end
 love.filesystem.remove(Version.cachePrefix("black")..Cart.fileFor(Cart.sound))
@@ -96,8 +141,28 @@ T.eq(launched,"black","Play starts the verified game")
 local again = openLauncher()
 T.check(again.ready.black,"reopening uses the completed cache")
 T.eq(reads,1,"a ready game skips the ROM read")
+-- An explicit --game + --rom also uses the importer, with an automatic
+-- handoff after verification. Losing the runtime must keep the launcher up.
+runtime,launched=nil,nil
+again:startLaunchRom(request.rom,"black",function(id) launched=id end)
+while coroutine.status(again.worker)~="dead" do assert(coroutine.resume(again.worker)) end
+T.check(again.ready.black and not again._handedOff and not launched,
+  "an automatic launch without a runtime stops after successful import")
 Importer.startPath = startPath
 LaunchOptions.pendingTab = nil
+
+local getOS,updateShortcuts = love.system.getOS,love.system.updateShortcuts
+local shortcuts
+love.system.getOS=function() return "Android" end
+love.system.updateShortcuts=function(ids) shortcuts=ids end
+Importer.syncAndroidShortcuts("black",again.ready)
+T.eq(#shortcuts,0,"an imported ROM alone cannot create a Black app shortcut")
+runtime={android=true}
+Importer.syncAndroidShortcuts("black",again.ready)
+T.eq(shortcuts[1],"black","Android can launch Black with the runtime")
+local _,androidHelp=panel(again)
+T.check(androidHelp:find("Import .sav",1,true),"the Android panel explains in-game save import")
+love.system.getOS,love.system.updateShortcuts=getOS,updateShortcuts
 
 -- Exercise real discovery and writes against the test filesystem.
 love.filesystem.write("mods/ds/manifest.json", [[

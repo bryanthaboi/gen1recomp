@@ -2394,18 +2394,18 @@ local function buildCartCard(imp, x, y, w, m, version)
   return h
 end
 
--- Both DS games manage saves in-game. Black uses the Route 1 preview
--- when the native runtime is unavailable.
-local function buildPreviewPanel(imp, x, y, w, m, version)
+-- Cartridge import and the native runtime are independent. If the runtime
+-- is missing, keep the ROM controls available and explain why Play is off.
+local function buildDSPanel(imp, x, y, w, m, version)
   local info = GameVersion.info(version)
-  local fullHG = version == "heartgold"
-  local fullBlack = version == "black" and require("src.core.game5.native.Client").locate()
+  local black = version == "black"
+  local runtime, runtimeError
+  if black then runtime, runtimeError = require("src.core.game5.native.Client").locate() end
   local ready = imp.ready[version]
   local mdl = romModel(imp, version, info, ready, false)
   local gap, pad = m.gap, math.floor(14 * m.s)
   local titleH = Kit.textHeight("title")
-  local tag = fullHG and Strings("GEN 4") or fullBlack and Strings("GEN 5")
-    or Strings("GEN %d PREVIEW", info.generation)
+  local tag = black and Strings("GEN 5") or Strings("GEN 4")
   local tw = Kit.textWidth("micro", tag) + 18 * m.s
   local th = Kit.textHeight("micro") + 10 * m.s
   local title = Kit.ellipsize("title", info.label, w - tw - gap)
@@ -2417,9 +2417,10 @@ local function buildPreviewPanel(imp, x, y, w, m, version)
   local cw = m.twoCol and math.floor((w - m.colGap) / 2) or w
   local cy = top
   if ready then
-    local label = fullHG and Strings("Play HeartGold") or fullBlack and Strings("Play Black") or Strings("Play preview")
+    local label = black and Strings("Play Black") or Strings("Play HeartGold")
     btn(imp, x, cy, cw, m.btnH, "play-" .. version, label, {
-      kind = "primary", icon = "play", enabled = imp.workState ~= "working",
+      kind = "primary", icon = "play",
+      enabled = imp.workState ~= "working" and (not black or runtime ~= nil),
       action = function() imp:play(version, true) end,
     })
     cy = cy + m.btnH + gap
@@ -2433,39 +2434,40 @@ local function buildPreviewPanel(imp, x, y, w, m, version)
   cy = cy + buildRomCard(imp, x, cy, cw, m, version, mdl)
   local rx = m.twoCol and (x + cw + m.colGap) or x
   local ry = m.twoCol and top or (cy + gap)
-  local body = fullBlack and Strings("Explore Unova, collect eight Gym Badges and challenge the Pokémon League. Continue your adventure after the credits.")
-    or fullHG and Strings("Travel through Johto and Kanto, earn all 16 Gym Badges and challenge Red on Mt. Silver. Visit the Pokéathlon and Battle Frontier.")
-    or Strings("Meet Professor Juniper, choose your first Pokémon and battle Bianca and Cheren in Nuvema Town. Learn to catch Pokémon on Route 1.")
+  local body = black and Strings("Explore Unova, collect eight Gym Badges and challenge the Pokémon League. Continue your adventure after the credits.")
+    or Strings("Travel through Johto and Kanto, earn all 16 Gym Badges and challenge Red on Mt. Silver. Visit the Pokéathlon and Battle Frontier.")
   local note = imp.saveNotice and imp.saveNotice[version]
-  local help = note and note.text
-    or fullBlack and fullBlack.android and ready and
-    Strings("Tap Settings above New Game or Continue, or use Android Back for RECOMP. Tap Import .sav to add a Black save.")
-    or fullHG and imp.android and ready and
-    Strings("Tap Start in the field and choose Save. Select Continue at the title screen to resume or switch save slots.")
-    or fullBlack and ready and
-    Strings("Esc opens the field menu. F5 opens RECOMP settings. Save in the game and choose Continue to resume. Route 1 preview saves stay separate.")
-    or version == "black" and
-    (ready and Strings("Press Esc or Start in the field to save. Choose Continue on the title screen to resume.")
-    or Strings("Requires a clean 256 MiB English Black .nds file (USA, Europe)."))
-    or (ready and Strings("Press Esc or Start and choose Save. HeartGold uses its own save slots; switch slots on the title screen when multiple saves exist.")
-    or Strings("Requires a clean 128 MiB US HeartGold .nds file."))
+  local help
+  if runtimeError then
+    help = Strings(runtimeError)
+  elseif note then
+    help = note.text
+  elseif black then
+    help = not ready and Strings("Requires a clean 256 MiB English Black .nds file (USA, Europe).")
+      or runtime.android and Strings("Tap Settings above New Game or Continue, or use Android Back for RECOMP. Tap Import .sav to add a Black save.")
+      or Strings("Esc opens the field menu. F5 opens RECOMP settings. Save in the game and choose Continue to resume.")
+  else
+    help = not ready and Strings("Requires a clean 128 MiB US HeartGold .nds file.")
+      or imp.android and Strings("Tap Start in the field and choose Save. Select Continue at the title screen to resume or switch save slots.")
+      or Strings("Press Esc or Start and choose Save. HeartGold uses its own save slots; switch slots on the title screen when multiple saves exist.")
+  end
   local iw = cw - 2 * pad
   local h = 2 * pad + Kit.textHeight("button") + gap
     + Kit.wrapHeight("small", body, iw) + gap + Kit.wrapHeight("small", help, iw)
   Kit.card(rx, ry, cw, h)
   local tx, ty = rx + pad, ry + pad
-  local heading = fullHG and Strings("Pokémon HeartGold Version") or fullBlack and Strings("Pokémon Black Version") or Strings("Native preview")
+  local heading = black and Strings("Pokémon Black Version") or Strings("Pokémon HeartGold Version")
   Kit.text("button", heading, tx, ty, PAL.railGold)
   ty = ty + Kit.textHeight("button") + gap
   ty = ty + Kit.textWrapped("small", body, tx, ty, iw, PAL.detail) + gap
-  Kit.textWrapped("small", help, tx, ty, iw, note and PAL.red or PAL.muted)
+  Kit.textWrapped("small", help, tx, ty, iw, (runtimeError or note) and PAL.red or PAL.muted)
   return math.max(cy, ry + h) - y
 end
 
 local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
   imp.panelVersion = version
   local info = GameVersion.info(version)
-  if info and info.preview then return buildPreviewPanel(imp, x, y, w, m, version) end
+  if info and info.inGameSaves then return buildDSPanel(imp, x, y, w, m, version) end
   local locked = info == nil
   local skin = cartSkin(imp, version)
   local gameName = skin.name or (info and (info.launcherName or info.displayName))
