@@ -3,6 +3,7 @@
 local Inventory=require("src.core.game5.Inventory")
 local Clock=require("src.core.game5.Clock")
 local DSHooks=require("src.mods.DSHooks")
+local DSMechanics=require("src.mods.DSMechanics")
 local dice=require("src.core.game5.battle.Random").dice
 local Balls={}
 local order={4,3,2,6,7,8,9,10,11,12,13,14,15,1}
@@ -52,8 +53,37 @@ function Balls.cycle(b,key)
   return true
 end
 
+local function rest(b)
+  local out={17}
+  for _,id in ipairs(DSMechanics.battleItems(b.cart,function(id) return Inventory.count(b.p,id) end)) do
+    if id~=17 and not Balls.valid(id) then out[#out+1]=id end
+  end
+  return out
+end
+function Balls.item(b)
+  local list=rest(b)
+  for i,id in ipairs(list) do if id==b.itemId then return id,i,list end end
+  return 17,1,list
+end
+function Balls.itemCount(b)
+  local id=Balls.item(b)
+  return id==17 and (b.p.potions or 0) or Inventory.count(b.p,id)
+end
+function Balls.cycleItem(b,key)
+  local _,at,list=Balls.item(b)
+  if (key~="left" and key~="right") or #list<2 then return false end
+  b.itemId=list[(at-1+(key=="left" and -1 or 1))%#list+1]
+  return true
+end
+
+local function certain(b,id)
+  local own=DSMechanics.ball(b,id)
+  return id==1 or own and own.autoCatch==true
+end
+
 function Balls.bonus(b,id)
-  local foe=b.foe
+  local foe,own=b.foe,DSMechanics.ball(b,id)
+  if own and own.multiplier then return own.multiplier/10 end
   if id==2 then return 2 end
   if id==3 then return 1.5 end
   if id==6 then
@@ -79,7 +109,7 @@ local function threshold(b,ball,override)
 end
 
 function Balls.chance(b,ball)
-  return ball==1 and 100 or math.min(1,threshold(b,ball))^3*100
+  return certain(b,ball) and 100 or math.min(1,threshold(b,ball))^3*100
 end
 
 function Balls.throw(b)
@@ -88,7 +118,7 @@ function Balls.throw(b)
       or not Inventory.remove(b.p,id,1) then return 0 end
   if Balls.count(b)==0 then b.ballId=nextBall(b,1) end
   local caught,shakes=DSHooks.catchRate(b,id,foe,function(ball,override)
-    if ball==1 then return true,3 end
+    if certain(b,ball) then return true,3 end
     local limit=threshold(b,ball,override)
     for i=1,3 do if dice()>=limit then return false,i-1 end end
     return true,3

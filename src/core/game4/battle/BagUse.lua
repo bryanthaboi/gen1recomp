@@ -1,5 +1,6 @@
 -- Items the player uses in battle, and catching.
 -- These functions belong to every battle (see Encounter.lua).
+local DSMechanics = require("src.mods.DSMechanics")
 local DSMenus = require("src.mods.DSMenus")
 local Animation = require("src.core.game4.battle.Animation")
 local Carry = require("src.core.game4.battle.Carry")
@@ -184,6 +185,17 @@ local function strengthen(battle,id)
     move and {pictures=true,move=Rules.move(battle.cart,move,{})}
 end
 
+local function restored(battle,record,mon)
+  mon.hp,mon.status,mon.sleep,mon.friendship=record.hp,record.status,record.sleep,record.friendship
+  if not record.status then mon.volatile.nightmare,mon.volatile.toxic=nil,nil end
+  -- Its own moves get their PP, not those of Transform or Mimic.
+  local known,mimic=mon.volatile.original or mon,mon.volatile.mimic
+  for key,pp in pairs(record.pp or {}) do
+    if mimic and mimic.key==key and not mon.volatile.original then mimic.pp=pp
+    elseif known.pp and known.pp[key] then known.pp[key]=pp end
+  end
+end
+
 -- The steps for medicine. mon is nil if whoever got it isn't on the field, or
 -- if there is nothing to be seen there.
 local function nurse(battle,id,index,move)
@@ -191,16 +203,7 @@ local function nurse(battle,id,index,move)
   local hp=record.hp
   treat(battle,battle.player,id,record,mon,move)
   if not record.status then record.sleep=nil end
-  if mon then
-    mon.hp,mon.status,mon.sleep,mon.friendship=record.hp,record.status,record.sleep,record.friendship
-    if not record.status then mon.volatile.nightmare,mon.volatile.toxic=nil,nil end
-    -- Its own moves get their PP, not those of Transform or Mimic.
-    local known,mimic=mon.volatile.original or mon,mon.volatile.mimic
-    for key,pp in pairs(record.pp or {}) do
-      if mimic and mimic.key==key and not mon.volatile.original then mimic.pp=pp
-      elseif known.pp and known.pp[key] then known.pp[key]=pp end
-    end
-  end
+  if mon then restored(battle,record,mon) end
   battle:_sync()
   local name,healed=Roster.mon(battle.cart,record).name,record.hp-hp
   local heals,here,there=Medicine.heals(battle.cart,id)
@@ -269,8 +272,36 @@ function BagUse:useItem(id,index,move)
   return used or claimed
 end
 
+function BagUse:_ownItem(id,record,index,move)
+  local target=record.needsTarget and self.player.party[index or self.active] or nil
+  if target and target.egg then return false end
+  local result,texts=DSMechanics.useItem(id,{target=target,slot=target and (index or self.active),battle=self,move=move})
+  if not result then
+    if self.panel or #texts==0 then return false end
+    self:_messages(texts,function() self:_choose() end)
+    return true
+  end
+  if result=="consumed" then Inventory.remove(self.player,id,1) end
+  local mon=target and out(self,index or self.active)
+  if mon then restored(self,target,mon) end
+  self:_sync()
+  if not self.double then
+    self:_enemyTurn()
+    Lifecycle.turnStarted(self,"item",id,index)
+  end
+  self:_spent(id)
+  self.panel=nil
+  table.insert(texts,1,self:_text(1206,item(self,id),"Used the "..item(self,id).."!"))
+  self:_messages(texts,function()
+    if self.double then self:_queueDouble({kind="item",slot=self.commandSlot,item=id,targetIndex=index,used=true}) else self:_advance() end
+  end)
+  return true
+end
+
 function BagUse:_useItem(id,index,move)
   if Inventory.count(self.player,id)<1 then return false end
+  local effect=DSMechanics.itemEffect(id)
+  if effect and effect.battle~=false then return self:_ownItem(id,effect,index,move) end
   if Medicine.listed(self.cart,id,2) then return self:_throw(id,item(self,id)) end
   if id==63 or id==64 then
     if self.trainer then

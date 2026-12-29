@@ -144,7 +144,7 @@ Content.moves = { count = 467, lists = {},
     end } }
 
 local function member(id) return id - (id > 428 and 23 or id > 134 and 22 or 0) end
-Content.items = { count = 536, lists = {}, order = { "name", "description", "price", "tossable" },
+Content.items = { count = 536, lists = {}, order = { "name", "description", "price", "tossable", "effect" }, clear = { effect = false },
   required = { "name", "price" },
   read = function(ctx, number)
     if not Inventory.pocket(number) then return nil end
@@ -156,7 +156,7 @@ Content.items = { count = 536, lists = {}, order = { "name", "description", "pri
         number = number >= 420 and number - 419 or number - 327 } or nil,
       native = { pocket = bag, holdEffect = data:u8(2), holdEffectParam = data:u8(3) } }
   end,
-  write = { name = DSContent.text(222), description = DSContent.text(221),
+  write = { name = DSContent.text(222), description = DSContent.text(221), effect = DSContent.itemEffect,
     price = function(ctx, number, value)
       local data = ctx:edit(items, member(number))
       data:put16(0, whole(value, 0, 65535, "price"))
@@ -327,6 +327,7 @@ function Content.text.ids(ctx)
   return out
 end
 
+function Content.isBall(number) return number >= 1 and number <= 16 or number >= 492 and number <= 500 end
 function Content.refresh(game) game.cart.eggs = nil end
 
 return Content

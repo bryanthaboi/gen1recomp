@@ -6,6 +6,7 @@ local Roster = require("src.core.game4.battle.Roster")
 local Rules = require("src.core.game4.battle.Rules")
 local Seen = require("src.core.game4.dex.Seen")
 local DSHooks = require("src.mods.DSHooks")
+local DSMechanics = require("src.mods.DSMechanics")
 local Evolution = {}
 
 local function night()
@@ -44,25 +45,38 @@ local ready={
 }
 local stones={[7]=true,[16]=0,[17]=1}
 
+local function facts(cart,p,record)
+  return {p=p,record=record,mon=Roster.mon(cart,record),high=math.floor((record.pid or 0)/65536)}
+end
+local function fits(r,method,param,item)
+  if item then
+    local gender=stones[method]
+    return gender~=nil and param==item and (gender==true or gender==r.mon.gender)
+  end
+  r.param,r.old=param,param<=r.record.level
+  return ready[method]~=nil and ready[method](r)==true
+end
+local function swaps(record,method,param) return method==5 or method==6 and param==record.item end
+function Evolution.check(game,record,method,param,trigger)
+  if trigger.kind=="trade" then return swaps(record,method,param) end
+  local item=trigger.item
+  if type(item)=="string" then item=require("src.mods.gen4.Records").number(game,"item",item) end
+  return fits(facts(game.cart,game.player,record),method,param or 0,item)
+end
+
 -- The species it turns into and the method. item is a stone used on it.
 -- Everstones stop everyone but Kadabra, and never a stone.
 function Evolution.target(cart,p,record,item)
   if record.egg or record.species==172 and record.form==1 then return end -- the Pichu with the spiky ear
   if not item and record.item==229 and record.species~=64 then return end
   local data=Binary.reader(cart:member("a/0/3/4",record.species))
-  local r={p=p,record=record,mon=Roster.mon(cart,record),high=math.floor((record.pid or 0)/65536)}
+  local r=facts(cart,p,record)
   local game,trigger=DSHooks.owner(p),item and "item" or "level"
   for pos=0,math.min(data.size,42)-6,6 do
     local method,target=data.u16(pos),data.u16(pos+4)
-    r.param=data.u16(pos+2)
-    r.old=r.param<=record.level
-    if target~=0 and DSHooks.evolves(game,record,method,r.param,target,trigger,function()
-      if item then
-        local gender=stones[method]
-        return gender~=nil and r.param==item and (gender==true or gender==r.mon.gender)
-      end
-      return ready[method]~=nil and ready[method](r)==true
-    end) then return target,method end
+    local param=data.u16(pos+2)
+    if target~=0 and DSMechanics.evolves(game,record,method,param,target,trigger,item,
+      function() return fits(r,method,param,item) end) then return target,method end
   end
 end
 
@@ -77,7 +91,7 @@ function Evolution.change(cart,p,record,species)
 end
 
 function Evolution.trigger(method)
-  return stones[method]~=nil and "item" or (method==5 or method==6) and "trade" or "level"
+  return stones[method]~=nil and "item" or (method==5 or method==6) and "trade" or DSMechanics.via(method) or "level"
 end
 
 function Evolution.register(p,species,record)
@@ -129,9 +143,8 @@ function Evolution.traded(cart,p,record)
   local game=DSHooks.owner(p)
   for pos=0,math.min(data.size,42)-6,6 do
     local method,param,target=data.u16(pos),data.u16(pos+2),data.u16(pos+4)
-    if target~=0 and DSHooks.evolves(game,record,method,param,target,"trade",function()
-      return method==5 or method==6 and param==record.item
-    end) then
+    if target~=0 and DSMechanics.evolves(game,record,method,param,target,"trade",nil,
+      function() return swaps(record,method,param) end) then
       if method==6 then record.item=nil end
       quick(cart,p,record,target,method)
       return target
