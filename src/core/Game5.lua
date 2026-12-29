@@ -378,19 +378,22 @@ function Game5:say(text)
     -- leaving only the incoming line to animate.
     local pages=#lines>1 and #lines-1 or #lines
     for i=1,pages do
-      self.pageAt,self.scrollFrom=self.time,i>1 and lines[i-1] or nil
-      self.mode, self.page = "dialogue", {lines[i],lines[i+1]}
-      self.printRate = ({30,60,120})[self.player.speed]
       local balloon=self.speaker and self.speaker~="system"
+      -- After a talk the balloon grows on frame 8, its first letter prints on 16.
+      local held=balloon and i==1 and self.talkAt and math.max(0,self.talkAt+6/60-self.time) or 0
+      self.talkAt=nil
+      self.pageAt,self.scrollFrom=self.time+held,i>1 and lines[i-1] or nil
+      self.mode, self.page = "dialogue", {lines[i],lines[i+1]}
+      self.printRate = ({15,30,120})[self.player.speed]
       self.waited=0
-      self.printTime=i>1 and glyphCount(lines[i])/self.printRate or balloon and -8/60 or 0
+      self.printTime=i>1 and glyphCount(lines[i])/self.printRate or balloon and 1/self.printRate-9/60-held or 0
       self.pageLength = glyphCount(table.concat(self.page))
       coroutine.yield()
     end
   end
   if self.speaker and self.speaker~="system" then
     self.scrollFrom=nil
-    Scenes.timed(self,"closeText",4/60)
+    Scenes.timed(self,"closeText",8/60)
   end
 end
 
@@ -516,7 +519,10 @@ function Game5:interact()
   if object and object.onTalk then return object.onTalk() end
   if kind=="sign" and DSMapScripts.sign(self,x,y) then return end
   if not object and (kind=="floor" or kind=="grass" or kind=="wall") and DSMapScripts.interact(self,x,y) then return end
-  local function answer() self:event(Story.talk,kind,x,y) end
+  local function answer()
+    self.talkAt=self.time
+    self:event(Story.talk,kind,x,y)
+  end
   if object and object.kind~="sign" then DSWorld.talk(self,object,answer) else answer() end
 end
 
