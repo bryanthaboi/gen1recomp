@@ -5,6 +5,7 @@ local Nitro = require("src.core.game4.Nitro")
 local Animation = require("src.import.gen5.Animation")
 local Binary = require("src.import.gen5.Binary")
 local Text = require("src.core.game5.Text")
+local DSMenus = require("src.mods.DSMenus")
 local Naming = {}
 Naming.__index = Naming
 local UI = "a/1/1/8"
@@ -53,8 +54,28 @@ function Naming.new(cart,font,small)
   return setmetatable({cart=cart, font=font, small=small, text=Text.new(cart), pages={}},Naming)
 end
 
+local function custom(self,page,rows)
+  local base,keys = {},{}
+  for i,row in ipairs(rows) do
+    for _,key in ipairs(row) do
+      if key.action=="type" and i<#rows then
+        if not keys[i] then base[i],keys[i] = {},{} end
+        keys[i][#keys[i]+1],base[i][#base[i]+1] = key,key.ch
+      end
+    end
+  end
+  local grid = DSMenus.names(base,{lower=page==1 or page==3,title=self.prompt,maxLen=self.limit,page=page+1},
+    function(ch) return self.font.glyphs[ch]~=nil end)
+  if grid~=base then
+    for i,row in ipairs(keys) do
+      for j,key in ipairs(row) do key.ch = grid[i][j] end
+    end
+  end
+  return rows
+end
+
 local function changePage(self,page)
-  self.pages[page] = self.pages[page] or layout(self.cart,page)
+  self.pages[page] = self.pages[page] or custom(self,page,layout(self.cart,page))
   self.page,self.rows = page,self.pages[page]
   self.row,self.col,self.x = 1,1,nil
 end
@@ -62,7 +83,7 @@ end
 function Naming:begin(p,nickname)
   self.gender,self.species = p.gender,nickname
   self.limit = nickname and 10 or 7
-  self.chars,self.error = {},nil
+  self.chars,self.error,self.pages = {},nil,{}
   self.tick,self.change,self.flash,self.touch = nil,nil,nil,false
   self.base = nickname and self.text:get(70,nickname) or ""
   self.prompt = self.text:get(81,nickname and 1 or 0):gsub("{0101:0}",self.base)

@@ -61,9 +61,17 @@ local EXPECT = {
   { "hooks", "trainer.party", ALL },
   { "hooks", "evolution.check", ALL },
   { "events", "screen.pushed", ALL },
+  { "hooks", "pokemon.sprite", ALL },
   { "hooks", "screen.render_visible", ALL },
   { "hooks", "ui.start_menu.items", ALL },
   { "hooks", "ui.options.rows", ALL },
+  { "hooks", "ui.party.submenu", ALL },
+  { "hooks", "ui.party.grid_navigation", ALL },
+  { "hooks", "ui.list_menu", ALL },
+  { "hooks", "ui.naming.grid", ALL },
+  { "hooks", "item.use", ALL },
+  { "hooks", "pokemon.icon", ALL },
+  { "hooks", "pokemon.level_visible", ALL },
 }
 
 for _, row in ipairs(EXPECT) do

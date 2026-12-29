@@ -119,6 +119,8 @@ local list = {
 local byMove = {}
 for _, field in ipairs(list) do byMove[field.move] = field end
 
+function MenuMoves.field(move) return byMove[move] end
+
 -- The field moves of a party record, in the order it knows them.
 function MenuMoves.of(record)
   local found = {}

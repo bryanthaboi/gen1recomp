@@ -19,4 +19,9 @@ function ModScreens.message(game,text,more,time)
   if more then game.hud:arrow(time,frame) end
 end
 
+function ModScreens.icon(game,species,x,y,time)
+  game.modIcons=game.modIcons or require("src.core.game4.battle.Widgets").new(game.cart)
+  game.modIcons:icon({species=species},x,y,time)
+end
+
 return ModScreens
