@@ -14,27 +14,36 @@ function Art.new(cart)
   return setmetatable({cart=cart,atlases={},formInfo={}},Art)
 end
 
--- arm9/pokegra.c POKEGRA_GetTrainerArcID and ov094/btlv_mcss.c.
--- Back trainers (a/0/7/3): 0=boy, 1=girl, 2=juniper, 3=cheren, 4=bianca, 5=partner.
--- Front trainer classes (a/0/7/2): 0..94 (760 members). Classes 95..102 have no
--- dedicated entries in a/0/7/2 and are safely omitted without substitutes.
+-- Named actors already identify portrait blocks. Only front trainer
+-- classes use the IRBO lookup at 0x020a023c (ARM9 +0x295f8).
 local backTrainers={boy=0,girl=1,juniper=2,cheren_back=3,bianca_back=4,partner_back=5}
 local frontTrainers={cheren=37,bianca=38}
+local aliases={
+  [47]=40, [92]=71, [93]=4, [94]=70, [95]=74, [96]=75, [97]=69,
+  [98]=42, [99]=41, [100]=91, [101]=40, [102]=92, [103]=93, [104]=94,
+}
+
+local function trainerBlock(cart,kind)
+  if type(kind)~="string" then return end
+  local path=backTrainers[kind] and "a/0/7/3" or "a/0/7/2"
+  local index=backTrainers[kind] or frontTrainers[kind]
+  if not index then
+    local class=tonumber(kind:match("^class(%d+)$"))
+    if not class or class>104 then return end
+    -- Class 47 shares a portrait. The next 44 classes are offset by one.
+    index=aliases[class] or (class>=48 and class-1 or class)
+  end
+  local base=index*8
+  if base+7<cart:archive(path).count then return path,base end
+end
 
 function Art.hasTrainer(cart,kind)
-  if type(kind)~="string" then return false end
-  if backTrainers[kind]~=nil then
-    return backTrainers[kind]*8+7 < cart:archive("a/0/7/3").count
-  end
-  local idx=frontTrainers[kind] or tonumber(kind:match("^class(%d+)$"))
-  if not idx or idx<0 or idx%1~=0 then return false end
-  return idx*8+7 < cart:archive("a/0/7/2").count
+  return trainerBlock(cart,kind)~=nil
 end
 
 local function trainer(cart,kind)
-  local isBack=backTrainers[kind]~=nil
-  local base=(isBack and backTrainers[kind] or frontTrainers[kind] or assert(tonumber(kind:match("^class(%d+)$"))))*8
-  local path=isBack and "a/0/7/3" or "a/0/7/2"
+  local path,base=trainerBlock(cart,kind)
+  assert(path,"missing trainer portrait")
   local function read(offset)
     return Lz.decode(cart:member(path,base+offset))
   end

@@ -128,7 +128,8 @@ end
 local path = os.getenv("BLACK_ROM")
 if path then
   local file = assert(io.open(path, "rb"))
-  local cart = require("src.import.gen5.Cart").open(file:read("*a"))
+  local rom = file:read("*a")
+  local cart = require("src.import.gen5.Cart").open(rom)
   file:close()
 
   -- Form sprite index mapping against real a/0/1/6 + a/0/0/4
@@ -201,15 +202,37 @@ if path then
     T.same(Art.new(legacy):actor(mon).sprite.shiny, base.sprite.shiny, "bad palette keeps base shiny")
   end
 
-  -- Trainer portraits: all 0..94 front classes and 0..5 back actors supported; 95..102 safely reported unsupported
-  for cls = 0, 94 do
-    T.check(Art.hasTrainer(cart, "class" .. cls), "a/0/7/2 supports class " .. cls)
-  end
-  for cls = 95, 102 do
-    T.check(not Art.hasTrainer(cart, "class" .. cls), "class " .. cls .. " cleanly reported unsupported")
-  end
-  for _, back in ipairs({"boy", "girl", "juniper", "cheren_back", "bianca_back", "partner_back"}) do
-    T.check(Art.hasTrainer(cart, back), "a/0/7/3 supports back trainer " .. back)
+  -- Trainer portraits: compare the actual member reads with the front
+  -- lookup used by the cartridge. All six resources must share a block.
+  do
+    local reader = require("src.import.gen5.Binary").reader
+    local header = reader(rom)
+    local arm = reader(require("src.import.gen4.Overlay").unpack(header.sub(header.u32(0x20),header.u32(0x2c))))
+    local lookup = arm.u32(0x29618) - header.u32(0x28)
+    local function portrait(kind, archive, index)
+      T.check(Art.hasTrainer(cart,kind), "portrait available for "..kind)
+      local reads = {}
+      local probe = setmetatable({member=function(_,name,id)
+        assert(name==archive, "wrong portrait archive for "..kind)
+        reads[id-index*8]=true
+        return cart:member(name,id)
+      end}, {__index=cart})
+      local actor = Art.new(probe):actor(kind)
+      T.same(reads,{[1]=true,[2]=true,[3]=true,[4]=true,[5]=true,[7]=true},"portrait block for "..kind)
+      T.check(#actor.sprite.nmar.animations>0, "portrait animation for "..kind)
+    end
+    for cls=0,104 do portrait("class"..cls,"a/0/7/2",arm.u8(lookup+cls)) end
+    portrait("cheren","a/0/7/2",37)
+    portrait("bianca","a/0/7/2",38)
+    for i,back in ipairs({"boy","girl","juniper","cheren_back","bianca_back","partner_back"}) do
+      portrait(back,"a/0/7/3",i-1)
+    end
+    for _,bad in ipairs({"class105","class999","class-1","class1.5","class","",100}) do
+      T.check(not Art.hasTrainer(cart,bad),"reject invalid trainer "..bad)
+    end
+    local short = {archive=function() return {count=95*8-1} end}
+    T.check(not Art.hasTrainer(short,"class104"),"reject incomplete last block")
+    T.check(Art.hasTrainer(short,"class101"),"shared portrait still in bounds")
   end
 
   -- Every scene key in Lighting.SCENES loads valid BMD0 + BCA0 + stage from a/0/1/1

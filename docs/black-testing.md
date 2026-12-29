@@ -206,15 +206,25 @@ shortcut directly from source and packaged builds.
   passenger selection, timing and controls. A muted LÖVE check covered
   cruise visuals. These checks used prepared states.
 * **Battle presentation, formations and offline activities.** Targeted
-  LuaJIT and LÖVE checks verified form, gender and shiny Pokémon sprites
-  (`60` distinct form blocks in `a/0/0/4`), trainer portraits (`0..94`
-  plus paired trainers; classes `95..102` safely omitted without
-  substitutes), verified battle backgrounds and stages (`a/0/1/1`),
-  multi-combatant framing, shifts, reactions, the 5th Shift command,
-  ally targeting and multi-ball Bag/Capture display across single,
-  double, triple and rotation formats. Direct desk fixtures also
-  verified offline [Battle Subway](black-subway.md) Single/Double Train
-  level-50 challenges, Rest/Resume and BP exchange, and solo
+  LuaJIT and muted LÖVE checks verified form, gender and shiny Pokémon
+  sprites (`60` distinct form blocks in `a/0/0/4`), front trainer
+  portraits (`0..94` plus paired trainers in `a/0/7/2`), verified
+  battle backgrounds and stages (`a/0/1/1`), multi-combatant framing,
+  shifts, reactions, the 5th Shift command, ally targeting and
+  multi-ball Bag/Capture display across single, double, triple and
+  rotation formats. Separate LuaJIT checks
+  (`tests/gen5/test_black_presentation.lua`, `585/585` combined
+  without a new LÖVE render pass) verified Arceus's `16` alternate
+  normal/shiny palette reads (`a/0/0/4` `14253..14284` over base block
+  `493`, `111/111` checks including base-color fallback on invalid,
+  missing or malformed records) and front trainer class `0..104`
+  mapping to portrait blocks `0..94` in `a/0/7/2` (including classes
+  `95..102`, `348/348` asset/mapping checks with invalid class ID and
+  short-archive guards plus `40` trainer-only headless
+  entrance/speaking pose samples). Direct desk fixtures also verified
+  offline
+  [Battle Subway](black-subway.md) Single/Double Train level-50
+  challenges, Rest/Resume and BP exchange, and solo
   [Musical](black-musical.md) Pignite hand-Prop rehearsal/appeals using
   synthetic test profiles at Gear Station and Nimbasa Theater.
 * **Focused module and persistence checks.** Unit suites verify cache
@@ -249,10 +259,14 @@ shortcut directly from source and packaged builds.
   transfer receiving, Battle Subway Multi/Super Trains and Battle
   Videos, full Musical choreography, judging, photos and online
   services are not yet implemented.
-* **Residual unsupported battle art.** External form palettes (such as
-  Arceus alternate forms) render with the base sprite, and trainer
-  classes `95..102` (beyond `a/0/7/2`) are omitted rather than
-  substituted.
+* **Unrendered battle art checks.** Arceus's `16` alternate form
+  palettes (`a/0/0/4`) are verified by LuaJIT palette and asset-read
+  checks only (falling back to base colors on invalid, missing or
+  malformed records), and front trainer classes `95..102` (mapped into
+  `a/0/7/2` `0..94`) are verified by LuaJIT asset reads and
+  trainer-only headless pose samples (safely omitting invalid class IDs
+  and short archives); neither has a dedicated LÖVE GPU visual render
+  pass.
 * **Device verification.** Automated runs use a muted Linux guest with
   software OpenGL and null audio; macOS GPU/Metal, Windows, Linux
   desktop and physical Android device playtests remain separate checks.

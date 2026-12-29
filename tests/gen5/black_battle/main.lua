@@ -183,7 +183,7 @@ local function verify()
   battle.effect = {kind="shift", source=formParty[1], target=formParty[2], from=1, to=2}
   battle.elapsed = 0.2
   check("triples-shift-anim", 0.05, 1)
-  -- Verified seasonal plain & Elite Four scenes + unsupported class portrait safety (class 100)
+  -- Seasonal plain, Cynthia's class 100 portrait and the Elite Four scene.
   battle.environment = "plain"
   battle.season = 4
   battle.opponent = {id=567, class=100, quotes={}}
