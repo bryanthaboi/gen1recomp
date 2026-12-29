@@ -39,9 +39,10 @@ return function(game, stage)
   -- The route driver can check the same mixer in the running session.
   if stage=="title" then return music(1007) end
   assert(game.mode == "opening")
-  for _ = 1, 58 do game:update(0.1) end
+  for _ = 1, 62 do game:update(0.1) end
   music(1173)
   game:press("a")
+  waitFor(function() return audio.id == 1007 end, "opening did not reach the title")
   music(1007)
   game:press("a")
   local cry = assert(audio.lastCry, "missing Reshiram cry")

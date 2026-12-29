@@ -52,7 +52,7 @@ local function smooth(t)
 end
 
 function Flight.viewport(camera,dual)
-  if dual then return {128,96,focal} end
+  if dual then return {127.5,95.5,focal} end
   -- Restore the full lower-screen projection for the view up into the
   -- galaxy. Only the daytime framing makes room for the second screen.
   local tilt=-camera.back[2]

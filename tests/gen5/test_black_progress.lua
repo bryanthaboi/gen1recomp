@@ -178,9 +178,7 @@ local function save()
   assert(g.hint=="Game loaded" and g.player~=p and g.player.map==p.map and g.player.x==p.x and g.player.y==p.y)
 end
 local function continueGame()
-  press("z")
-  press("z")
-  for _=1,150 do tick() end
+  require("tests.support.black_title")(g)
   assert(g.mode=="titlesave" and g.continue and not g.recovered,state())
   press("z")
   wait()

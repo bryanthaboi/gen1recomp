@@ -8,17 +8,20 @@ Opening.__index = Opening
 -- FADE_Start(...,2) step after two ticks, then every third tick.
 local fade = 23
 local hold = 91+1
-local pause = 31+1
+local pause = 32+1
 local splash = (2*fade+hold+pause)/60
 Opening.duration = 2*splash + Movie.duration
-Opening.cryDuration = (109+fade)/60 -- species 643, 23476 samples at 13000 Hz
-Opening.titleFade = (fade+0x1248+1)/60
-Opening.titleDuration = Opening.titleFade+16/30
+Opening.again = splash
+local cryFade = 110 -- species 643, 23476 samples at 13000 Hz
+Opening.cryDuration = (cryFade+fade+18)/60
+Opening.titleReady = fade/60
+Opening.titleFade = (fade+0x1248+2)/60
+Opening.titleDuration = Opening.titleFade+31/60
 
 -- Use master-brightness steps for both LCDs. A positive offset blends
 -- towards white, a negative one towards black.
-local function brightness(tick,interval)
-  local initial = math.floor(interval/2)
+local function brightness(tick,interval,initial)
+  initial = initial or math.floor(interval/2)
   return math.max(0,8-math.floor((tick+interval-initial)/(interval+1)))/8
 end
 
@@ -40,6 +43,32 @@ function Opening.music(seconds)
   return clip and clip.music
 end
 
+-- asm/unk_0201FC1C.s:19453 _0202F9F4. A, B or Start ends one clip. The title
+-- follows the first and the last, and the last follows the second.
+function Opening:skip(seconds)
+  local tick = math.floor((seconds-2*splash)*60+1e-6)
+  if self.skipping or tick<0 then return false end
+  for i,clip in ipairs(Movie.clips) do
+    if tick<clip.stop then
+      local elapsed = tick-clip.start
+      local heard = elapsed>=0 and elapsed<clip.sound
+      self.skipping = {at=seconds,wait=heard and 11/60 or 0,
+        to=i==2 and 2*splash+(Movie.clips[3].start-21)/60}
+      return heard
+    end
+  end
+  return false
+end
+
+function Opening:skipped(seconds)
+  local skip = self.skipping
+  if not skip then return end
+  local elapsed = seconds-skip.at-skip.wait+1e-6
+  if elapsed<0 or not skip.to and elapsed<1 then return end
+  self.skipping = nil
+  return skip.to or Opening.duration
+end
+
 -- STARTMENU_TitleDemoCheckInput treats the first key during the
 -- full-screen tour as a return to the idle pose. Keep the score playing.
 function Opening:resumeTitle(seconds,key)
@@ -56,6 +85,11 @@ function Opening:draw(stage,seconds,gender,minccino,friend,releaseTime,drawMincc
   g.rectangle("fill",0,0,256,192)
   g.setColor(1,1,1)
   if stage == "opening" then
+    local skip = self.skipping
+    if skip then
+      if seconds-skip.at-skip.wait+1e-6>=0 then return end
+      seconds = skip.at
+    end
     if seconds < 2*splash then
       local bottom = screen==2
       self.cards = self.cards or {}
@@ -88,13 +122,13 @@ function Opening:draw(stage,seconds,gender,minccino,friend,releaseTime,drawMincc
     self.title = self.title or Title.new(self.cart)
     local tick = math.floor(seconds*60+1e-6)
     local cry = stage=="cry"
-    local tour = self.title:draw(tick,screen,cry,not cry and self.resumeAt)
+    self.title:draw(tick,screen,cry,not cry and self.resumeAt)
     if not cry and tick>=Opening.titleFade*60 then
       overlay(brightness(tick-Opening.titleFade*60,2)-1)
-    elseif cry and tick>=109 then
-      overlay(brightness(tick-109,2)-1)
-    elseif cry or tour then
-      overlay(brightness(cry and tick or tick-Title.swap,3))
+    elseif cry and tick>=cryFade then
+      overlay(brightness(tick-cryFade,2)-1)
+    elseif cry or tick>=Title.swap then
+      overlay(brightness(cry and tick or tick-Title.swap,3,0))
     else
       overlay(-brightness(tick,2))
     end

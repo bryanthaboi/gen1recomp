@@ -23,6 +23,7 @@ function Desk.valid(s,battle)
   end
   if not Records.valid(s) or not Institute.valid(s.institute) then return false end
   if s.met~=nil and s.met~=true or s.video~=nil and not Recording.valid(s.video,battle) then return false end
+  if s.others~=nil and not require("src.core.game5.Recorder").valid(s.others,battle) then return false end
   return Subway.valid(s,battle)
 end
 
