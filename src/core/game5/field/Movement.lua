@@ -9,6 +9,11 @@ local offsets = {up={0,-1},down={0,1},left={-1,0},right={1,0}}
 local waits = {1,2,4,8,15,16,32}
 -- Action 0x39 selects the first vertical curve at overlay 21 +0x55cd4.
 local jumpDown = {4,6,8,10,11,12,12,12,11,10,9,8,6,4,0,0}
+-- The short jump reads every second height. Hops in place use +0x4cd44.
+local jumpShort = {8,11,12,11,9,6,0}
+local hop,hopShort = {2,3,4,5,6,6,6,5,5,4,3,2,0,0,0},{3,5,6,5,4,2,0}
+-- Actions 0xa7 to 0xaa slide one tile, in sixteenths (+0x4cb9c).
+local slide = {1,1,2,1,1,2,1,1,2,1,1,2}
 -- Command 7b uses the separate 16-sample arc at 0x217140c.
 local jumpTo = {2,4,6,8,9,10,10,10,9,8,6,5,3,2,0,0}
 
@@ -57,6 +62,17 @@ function Movement.cryFrame(npc,time)
   return cryFrames[1+(i<6 and i or 4+i%2)]
 end
 
+-- Overlay 21 +0x51b6c and +0x33878: picture and sound of each emote.
+local emotes={[75]={50,0x678},[159]={51,0x730},[160]={52,0x731},[161]={53}}
+
+-- The commands that play() accepts. A few also need their own actor.
+local extra={}
+for _,cmd in ipairs({0x29,69,70,71,72,73,74,75,100,101,159,160,161,164,165,166,0xab,0xac,0xad,0xae,
+  0xb4,181,0xb6,0xb8,0xb9,0xbb,0xbc}) do extra[cmd]=true end
+function Movement.supports(cmd)
+  return cmd<40 or cmd>=44 and cmd<=59 or cmd>=167 and cmd<=170 or waits[cmd-59]~=nil or cmd>=76 and cmd<=79 or extra[cmd]==true
+end
+
 -- See ov021/scrcmd_fldmmdl.c and fldmmdl_acmd.c. The displacement is
 -- relative to the END of the instruction, and can point backwards.
 local function play(a,at)
@@ -81,11 +97,16 @@ local function play(a,at)
       elseif cmd>=28 and cmd<=35 then add(a,8,dir)
       elseif cmd>=36 and cmd<=39 then add(a,4,dir)
       elseif cmd==0x29 then add(a,2,"down")
-      elseif cmd>=48 and cmd<=51 then add(a,8,dir)
-      elseif cmd==0x39 then
-        local jump=add(a,#jumpDown,"down",true)
+      elseif cmd>=44 and cmd<=51 then
+        local jump=add(a,cmd<48 and 16 or 8,dir,true)
+        jump.distance,jump.arc=0,cmd<48 and hop or hopShort
+      elseif cmd>=52 and cmd<=55 then add(a,8,dir,true).arc=jumpShort
+      elseif cmd>=56 and cmd<=59 then
+        local jump=add(a,#jumpDown,dir,true)
         jump.distance,jump.arc=2,jumpDown
       elseif cmd<4 then add(a,1,dir)
+      elseif cmd>=167 and cmd<=170 then
+        for _,n in ipairs(slide) do add(a,1,directions[cmd-167],true).distance=n/16 end
       elseif waits[cmd-59] then add(a,waits[cmd-59])
       elseif cmd==69 then add(a,1,nil,false,true)
       elseif cmd==70 then add(a,1,nil,false,false)
@@ -95,14 +116,13 @@ local function play(a,at)
         -- Overlay 21 +0x10c24/+0x10c38 set/clear the actor's 0x10
         -- state bit. Keep this on the live track, never on a map record.
         add(a,1).flag16=cmd==73
-      elseif cmd==75 or cmd==159 then
+      elseif emotes[cmd] then
         -- FLDEFF_GYOE_StepAnimation hops for seven ticks and holds for 30.
         local mark = add(a,37)
-        mark.icon = cmd==75 and 50 or 51
-        a.markTime,a.markSound = mark.start,cmd==75 and 0x678 or 0x730
+        mark.icon = emotes[cmd][1]
+        if emotes[cmd][2] then a.markTime,a.markSound = mark.start,emotes[cmd][2] end
       elseif cmd==100 then gesture(a,bow)
       elseif cmd==101 then add(a,8,nil,false,false)
-      elseif cmd==161 then add(a,37)
       elseif cmd==0xab and a.texture==145 then gesture(a,tear)
       elseif cmd==0xac and a.castle and a.id==4 and a.model==163 and a.billboard==212 then
         add(a,1).cry=true
@@ -637,6 +657,9 @@ function Movement.new(field,p,name,old)
         actor.lift=command.fall
         add(actor,40).fall=command.fall
         a.fall=true
+      elseif command.path then
+        local flight=add(actor,#command.path*2)
+        flight.path,flight.fromX,flight.fromY=command.path,command.x,command.y
       elseif command.jump then
         local jump=add(actor,#jumpTo)
         jump.arc,jump.toX,jump.toY=jumpTo,command.x,command.y
@@ -658,6 +681,7 @@ function Movement.new(field,p,name,old)
   if scripted and name.shake then
     a.shake,a.target=name.shake,a.pan
   end
+  a.markTime,a.markSound = a.player.markTime,a.player.markSound
   a.duration = math.max(a.player.finish,panEnd,a.shake and a.shake.duration or 0)
   for _,actor in ipairs(a.list) do
     a.duration = math.max(a.duration,actor.finish)
@@ -681,6 +705,10 @@ local function advance(actor,time)
     if step.offset then actor.lift=step.offset
     elseif step.fall then
       actor.lift=step.fall*(1-t*t)
+    elseif step.path then
+      local frame=step.path[math.min(#step.path,math.floor((time-step.start)/2)+1)]
+      actor.x,actor.y,actor.lift=step.fromX+frame.x,step.fromY+frame.y,frame.lift
+      actor.dir=frame.dir or actor.dir
     elseif step.arc==jumpTo then
       local tick=math.min(15,math.floor(time-step.start))
       actor.x=step.x+(step.toX-step.x)*tick/15

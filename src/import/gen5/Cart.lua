@@ -63,9 +63,10 @@ local songLayers = "a/1/4/7"
 local ruins = "a/1/9/0"
 local railMap, testResult = "a/2/0/6", "a/2/0/1"
 local collectors = "a/2/0/8"
+local storms = "a/2/0/3"
 Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street, switches,
   cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue, musical, trades, terrain,
-  babies, eggMoves, residents, buildings, shops, boards, news, boardModel, forecast, songLayers, ruins, collectors, railMap,
+  babies, eggMoves, residents, buildings, shops, boards, news, boardModel, forecast, songLayers, ruins, collectors, storms, railMap,
   testResult}
 local eggError = "Missing or damaged egg data. Please re-import Black."
 local boardError = "Missing or damaged bulletin board data. Please re-import Black."
@@ -114,6 +115,8 @@ local layouts = {
   [boards] = {size=3220, message=boardError, members={}},
   [news] = {size=448, message=boardError, members={36,36,36,36,36,36,36,36,36}},
   [boardModel] = {size=113136, message=boardError, members={"BMD0","BTX0"}},
+  [storms] = {size=11276, message="Missing or damaged storm data. Please re-import Black.",
+    members={4328,1448,3608,1808}},
   [collectors] = {size=1228, message="Missing or damaged collector data. Please re-import Black.",
     members={664,8,96,376}},
   [ruins] = {size=69356, message="Missing or damaged underwater effect data. Please re-import Black.",

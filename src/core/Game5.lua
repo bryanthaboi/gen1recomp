@@ -429,6 +429,8 @@ function Game5:fight(kind,options)
   self.encounter={trainer=rival,kind=kind}
   Scenes.timed(self,"encounter",rival and Encounter.rivalDuration or Encounter.duration)
   self.encounter=nil
+  options=options or {}
+  if not options.player then options.weather=require("src.core.game5.field.Weather").battle(self) end
   -- No battle view exists when the table has no opponent or the party
   -- has no fit member. Let the calling event handle that result directly.
   if self.battle:begin(options and options.player or self.player,kind,options)==false then
@@ -440,6 +442,7 @@ function Game5:fight(kind,options)
   self.mode = "battle"
   if not (options and options.player) then Lifecycle.battleStarted(self) end
   local result = coroutine.yield()
+  if kind=="wild" and not options.player then require("src.core.game5.field.Roamers").finished(self,self.battle.foe,result) end
   -- The field is rebuilt under black after the 16-tick battle fade.
   Scenes.cover(self,"battle",16,false,118)
   self:scene("field")
@@ -863,6 +866,8 @@ local function landed(g,kind,from)
   else appears=rate and rate>0 and math.random(100)<=rate and Repel.allow(g,options) end
   if appears then
     g.steps=0
+    local roamer=require("src.core.game5.field.Roamers").encounter(g)
+    if roamer then options.mon,options.flees,options.paired,options.secondWild=roamer.mon,true,false,nil end
     g:event(Story.wild,options)
     return true
   end
