@@ -279,6 +279,7 @@ local function run(g, zone, entry, object,fn)
   if g.field and g.field.castleEffect then require("src.core.game5.field.CastleEffect").release(g) end
   if g.cruise then require("src.core.game5.field.Cruise").release(g) end
   if g.field then g.field.subwayTrain=nil end
+  g.battleTest,g.testResult=nil,nil
   if not self.limit.committed then
     Script.restore(player,before)
     g.motion=motion

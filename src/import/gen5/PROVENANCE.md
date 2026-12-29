@@ -154,6 +154,9 @@ without the boards.
 `a/2/0/6` is the subway map on the platform walls. Overlay 224 reads it.
 Older caches still launch without it.
 
+`a/2/0/1` is the Battle Institute result screen. Overlay 220 reads it.
+Older caches still launch without it.
+
 `a/1/4/7` lists the tracks that street musicians add to three songs.
 `a/1/9/0` has the water around the player in the Abyssal Ruins. Older
 caches still launch. The events that need them ask for a re-import.
