@@ -440,6 +440,13 @@ function M.mapOverview(N, game)
     markers = markers, x0 = view.left, y0 = view.top, block = N.block() }
 end
 
+function M.townMap(N, game) return N.townMap(game) end
+
+function M.isBusy(N, game)
+  local why = N.busy(game)
+  return why ~= nil, why
+end
+
 function M.liveMaps(N, game) return N.liveMaps(game) end
 
 function M.invalidateMap(N, game, _, id)

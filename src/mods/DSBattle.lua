@@ -9,7 +9,7 @@ local registry, word = DSMechanics.registry, DSMechanics.word
 
 local function playing(b)
   local game = b and (b.game or DSHost.game())
-  if game and not b.tutorialMode and b.kind ~= "tutorial" and DSHooks.live(game) then return game end
+  if game and not b.duel and not b.tutorialMode and b.kind ~= "tutorial" and DSHooks.live(game) then return game end
 end
 
 local nameOf, sideOf, native, texts = DSStatus.name, DSStatus.side, DSStatus.native, DSStatus.texts

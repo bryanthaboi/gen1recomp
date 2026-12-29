@@ -85,9 +85,12 @@ T.eq(p.potions,2,"and is used up")
 T.check(w:useItem("RARE_CANDY",{slot=2}) and settle(),"a Rare Candy")
 T.eq(mon.level,21,"raises the level")
 T.check(w:useItem("REPEL") and settle(),"a Repel needs nobody")
+local Arena=require("src.online.ArenaData")
+T.check(not Arena.modTouchesGameplay(g.mods,"walker"),"a mod that only reads can go online")
 local seen
 local off=out.hooks:wrap("item.use",function(_,_,_,item) seen=item return true end)
 T.check(w:useItem("POTION",{slot=2}) and settle() and seen=="POTION" and p.potions==2,"item.use can take it over")
+T.check(Arena.modTouchesGameplay(g.mods,"walker"),"one with a hook can't")
 if type(off)=="function" then off() end
 love=setmetatable(require("tests.gen4.support.screens").love(),{__index=love})
 local function pictured(reason,...)
@@ -108,4 +111,19 @@ for _,row in ipairs({{"pokemon","PIKACHU",{side="back",shiny=true,gender="female
   local art,why=w:picture(row[1],row[2],row[3])
   T.check(art and art.image and art.quad and art.width>0 and art.height>0,row[1].." "..tostring(row[2])..": "..tostring(why))
 end
+
+local map=w:townMap()
+T.check(map and map.width==256 and map.height==192 and map.x and map.y,"the player is on the town map")
+local here,flying
+for _,place in ipairs(map.places) do
+  if place.current then here=place end
+  if place.fly then flying=place end
+end
+T.check(here and here.x==map.x and here.region=="UNOVA" and #here.name>0,"with the place they are in")
+T.check(not flying,"nothing to fly to yet")
+T.same({w:isBusy()},{false},"nobody is busy")
+g:event(function(s) s:say("Hello") end)
+T.same({w:isBusy()},{true,"dialog"},"a dialog")
+T.check(settle(),"that ends")
+T.same({w:isBusy()},{false},"and then nobody is")
 T.finish("Black companion calls")

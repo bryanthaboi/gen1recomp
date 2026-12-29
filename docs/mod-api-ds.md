@@ -841,6 +841,36 @@ as it is. An Egg only has an icon. A person can come with `mirror = true`. Draw
 that one flipped from left to right. HeartGold's Pokémon are 80 x 80, Black's
 are as large as the picture is.
 
+### Town map
+
+`mod.world:townMap()` returns the map from the Town Map screen:
+
+- `draw(x, y, scale)` draws it. `width` and `height` are its size at scale 1.
+- `x` and `y` are where the player is, absent where Black's map has no place for them.
+- `places` has a row for each place the player may know of: `mapId`, `name`,
+  `region`, `x`, `y`, `visited`, `fly` and `current`. Pass `mapId` to `flyTo`
+  when `fly` is true. HeartGold only keeps track of visits to towns, so
+  `visited` is absent for its routes and caves.
+
+HeartGold's map ends where the player's does: Johto, then Indigo Plateau, then
+Kanto. `region` is `JOHTO`, `KANTO` or `INDIGO`, and `UNOVA` in Black. A Black
+import that lacks the Town Map returns `nil, reason`. Fly doesn't cross between
+Johto and Kanto, for `flyTo` either.
+
+### Busy
+
+`mod.world:isBusy()` returns `false`, or `true` and why: `battle`, `dialog`,
+`menu`, `moving` or `script`. Calls that change the world refuse until it is
+`false`.
+
+### Playing with others
+
+HeartGold and Black follow the older games' rule for online play. A mod with a
+hook, an event, a permission, an input or content other than pictures, sound,
+text and names stops battles and trades in the Union Room, and so does one
+whose manifest leaves `affects_link` on. Both players need a game without such mods.
+Black doesn't call battle hooks or a mod's move effects against another player.
+
 ### World calls
 
 Every call returns `nil, reason` when it can't run. Calls that change the
@@ -856,7 +886,7 @@ world need the player to be idle in the field.
 | `npc(map, ref)` | `scriptMove`, `marchInPlace`, `stepNow`, `face`, `placeAt`, `setPassable`, `setAppearance`, `position`, `isMoving`, `canStep` | Same |
 | `effectiveEncounters(map, terrain, opts)` | `opts.daytime` picks the time of day | `opts.season` is `SPRING`, `SUMMER`, `AUTUMN` or `WINTER` |
 | `availableFieldActions()`, `useFieldAction(id, opts)` | `bicycle`, `fish` and every field move of the party that works here, except Fly | Same |
-| `mapOverview()` | Rows of tiles plus `x0` and `y0`, where the map starts on the shared outdoor grid | Same |
+| `mapOverview()` | Rows of tiles plus `x0` and `y0`, where the map starts on the shared outdoor grid. `markers` also has `trainer`, with `defeated` | Same |
 | `liveMaps()`, `invalidateMap(map)` | The current map and its neighbours | Same |
 
 `replaceBlock` and `activeBlockAt` don't apply. DS maps are 3D models with

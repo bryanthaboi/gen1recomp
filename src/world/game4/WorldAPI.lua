@@ -106,6 +106,7 @@ function N.fly(game, slot, map)
   local Spawns = field("Spawns")
   local town = Spawns.town(map)
   if not town or not game.player.flags[tostring(Spawns[town].flag)] then return false end
+  if not require("src.core.game4.FlyMap").reaches(game, map) then return false end
   field("Fly").start(game, slot, map)
   return true
 end
@@ -304,6 +305,27 @@ function N.actions(game)
   return out
 end
 
+function N.townMap(game)
+  local FlyMap = require("src.core.game4.FlyMap")
+  local rows, map = FlyMap.rows(game)
+  local image, quad = FlyMap.picture(game)
+  function map.draw(x, y, scale) love.graphics.draw(image, quad, x or 0, y or 0, 0, scale or 1) end
+  map.places = {}
+  for i, row in ipairs(rows) do
+    map.places[i] = { mapId = Ids.map(row.map), name = N.words(game, 279, Maps.all[row.section].section), region = row.region:upper(),
+      x = row.x, y = row.y, visited = row.visited, fly = row.fly, current = row.current }
+  end
+  return map
+end
+
+function N.busy(game)
+  if game.battle then return "battle" end
+  if game.dialog or game.choice then return "dialog" end
+  if game.menu or game.pc or game.list or game.namingScreen or game.saving then return "menu" end
+  if game.motion then return "moving" end
+  return not N.idle(game) and "script" or nil
+end
+
 function N.overview(game)
   local p, world = game.player, game.world
   local left, top, right, bottom = world:bounds(p.map)
@@ -315,6 +337,10 @@ function N.overview(game)
   end
   for _, object in ipairs(world:objects(p.map)) do
     if object.item then markers[#markers + 1] = { kind = "item", x = object.x, y = object.z } end
+    if object.trainer then
+      markers[#markers + 1] = { kind = "trainer", x = object.x, y = object.z,
+        defeated = p.trainers[tostring(object.trainer)] and true or false }
+    end
   end
   for _, spot in ipairs(game.events:mapData(p.map).background) do
     if spot.kind == 2 and not p.flags[tostring(spot.id - 7200)] then

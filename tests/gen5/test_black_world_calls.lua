@@ -90,7 +90,7 @@ T.eq(#overview.rows,overview.height,"overview rows")
 T.eq(#overview.rows[p.y+1],overview.width,"overview columns")
 T.eq(overview.rows[p.y+1]:sub(p.x+1,p.x+1),".","the player's tile")
 for _,m in ipairs(overview.markers) do
-  T.check(m.kind=="warp" or m.kind=="item" or m.kind=="hidden","marker "..tostring(m.kind))
+  T.check(m.kind=="warp" or m.kind=="item" or m.kind=="hidden" or m.kind=="trainer" and m.defeated==false,"marker "..tostring(m.kind))
 end
 local maps=w:liveMaps()
 T.check(maps[1].mapId==here and maps[1].active,"liveMaps")
