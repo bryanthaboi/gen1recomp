@@ -489,8 +489,10 @@ return function(game,opts)
         -- The Frontier's rooms hold a whole set of battles.
         if P.stirred then waited,P.stirred=0,nil end
       elseif game.choice then
-        tap(opts.starter==152 and "z" or opts.starter==155 and "left" or "right")
-        tap("z");tap("z")
+        local view=game.starterView
+        if view.state=="ready" and not view.path then
+          tap(game.choice==({[152]=1,[155]=2,[158]=3})[opts.starter] and "z" or opts.starter==155 and "left" or "right")
+        else tick() end
       elseif game.dialog then
         if P.watch and not game:isPrinting() then P.watch(game.dialog) end
         if ev.id==2 and p.map==135 and game.dialog:find("Zephyr") and game:isPrinting() then

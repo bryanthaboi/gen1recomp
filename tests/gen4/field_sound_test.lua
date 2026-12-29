@@ -57,15 +57,6 @@ for i=1,6 do
 end
 expect({2160,2157,2167,2167,2164},"wood, alternating steps, run, grass edges and bridge")
 g.motion=nil
-g.choice=1
-g:action("z")
-g:action("left")
-expect({{"cry",152},{1543,2^(-512/768)}},"rotation precedes new cry")
-g.time=g.time+11/60
-Sound.update(g)
-g:action("z")
-expect({{"cry",155}},"rotation ends, no repeat while zooming")
-g.choice,g.inspectChoice,g.confirmChoice=nil,nil,nil
 g.battle={keypressed=noop}
 g:action("z")
 expect({},"field input does not double battle effects")

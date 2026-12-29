@@ -225,6 +225,7 @@ end
 -- fades to black and back on the same six ticks.
 function Hud:fade(game,lower)
   local shade=game.shade
+  if shade and shade.cover then return shade.cover:draw(g) end
   if shade then
     local f=math.floor(shade.time*30)/math.max(1,math.floor(shade.length*30))
     g.setColor(shade.white and 1 or 0,shade.white and 1 or 0,shade.white and 1 or 0,
