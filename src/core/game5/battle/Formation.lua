@@ -344,6 +344,7 @@ local function act(b,action,flinch)
   local friends,foes=own and b.allies or b.enemies,own and b.enemies or b.allies
   if own then b.hero=source else b.foe=source end
   if action.switch and not own then AI.withdraw(b,source) end
+  if action.switch and own and b.judge then b.judge.switches=b.judge.switches+1 end
   if action.switch then send(b,friends,lane,action.switch) return end
   if action.item then AI.use(b,action) return end
   if action.run then if b:escape() then return "run" end return end

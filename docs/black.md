@@ -212,8 +212,9 @@ choose **UNOVA** for offline tools backed by the imported cartridge:
   offline forest and berry matching practice.
 
 [Black City](black-city.md) changes with its residents and the calendar.
-Cartridge-backed offline interfaces for [Battle Subway](black-subway.md)
-and [Musicals](black-musical.md) use optional archives imported from your
+Cartridge-backed offline interfaces for [Battle Subway](black-subway.md),
+[Battle Institute](black-institute.md) tests and
+[Musicals](black-musical.md) use optional archives imported from your
 cartridge. External link play, second-console local wireless, Entralink
 missions, Pass Powers, live online services and live transfer receiving
 are currently unavailable; see [Entralink notes](black-entralink.md) and

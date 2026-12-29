@@ -61,11 +61,12 @@ local babies, eggMoves = "a/0/2/0", "a/1/2/3"
 local boards, news, boardModel, forecast = "a/1/7/4", "a/1/6/6", "a/1/3/0", "a/0/9/7"
 local songLayers = "a/1/4/7"
 local ruins = "a/1/9/0"
-local railMap = "a/2/0/6"
+local railMap, testResult = "a/2/0/6", "a/2/0/1"
 local collectors = "a/2/0/8"
 Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street, switches,
   cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue, musical, trades, terrain,
-  babies, eggMoves, residents, buildings, shops, boards, news, boardModel, forecast, songLayers, ruins, collectors, railMap}
+  babies, eggMoves, residents, buildings, shops, boards, news, boardModel, forecast, songLayers, ruins, collectors, railMap,
+  testResult}
 local eggError = "Missing or damaged egg data. Please re-import Black."
 local boardError = "Missing or damaged bulletin board data. Please re-import Black."
 local creditsError = "Missing or damaged credits data. Please re-import Black."
@@ -122,6 +123,8 @@ local layouts = {
   [forecast] = {size=25232, message=boardError, members={24888,274}},
   [railMap] = {size=20228, message="Missing or damaged subway map. Please re-import Black.",
     members={"RLCN","RGCN","RCSN","RCSN"}},
+  [testResult] = {size=39764, message="Missing or damaged Battle Institute data. Please re-import Black.",
+    members={"RLCN","RLCN","RGCN","RGCN","RCSN","RCSN","RECN","RNAN"}},
   [terrain] = {size=7298, message="Missing or damaged terrain data. Please re-import Black.",
     members={1974,5256}},
   [shops] = {size=1170, message="Missing or damaged shop data. Please re-import Black.",

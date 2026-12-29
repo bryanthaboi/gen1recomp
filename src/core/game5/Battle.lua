@@ -268,6 +268,7 @@ local function strike(b,source,target,slot,extra,spread)
   local species=b.data:personal(source.id,source.form)
   local same=slot and (species.kind==move.kind or species.secondary==move.kind)
   local effectiveness=slot and Rules.multiplier(b,move,target,source) or 1
+  if b.judge then b.judge:hit(b.used[source]==true,effectiveness) end
   if effectiveness==0 then
     say(b,action)
     b:notify(target,210)
@@ -653,6 +654,7 @@ local function turn(b)
     end
   elseif command==3 then
     if not switch(b,false) then return end
+    if b.judge then b.judge.switches=b.judge.switches+1 end
     respond(b,{source=b.hero,switch=b.hero})
   elseif command==4 then
     local escaped=b:escape()
@@ -765,7 +767,7 @@ end
 
 function Battle:begin(p,kind,options)
   options=options or {}
-  self.tape=options.tape
+  self.tape,self.judge=options.tape,options.judge
   self.mode,self.effect,self.cameraStart=nil,nil,nil
   self.age,self.appeared,self.panel=0,{},0
   if self.view then self.view.art.atlases={} end
