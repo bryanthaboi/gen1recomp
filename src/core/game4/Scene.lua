@@ -135,7 +135,7 @@ local function model(bytes, set, escalatorFrame, turbine, moving, turn)
     end
     parts.turbine=turbine
   else
-    Nitro.model(bytes,set,shape,{normals=true,material=readMaterial,untextured=true})
+    Nitro.model(bytes,set,shape,{normals=true,based=true,material=readMaterial,untextured=true})
   end
   return parts
 end
