@@ -25,6 +25,17 @@ get off.
 
 Read the wall map on any platform to see the Battle Subway lines.
 
+## Inside the car
+
+Your opponent waits in the car and greets you before the battle. In the
+Multi Train, your partner stands beside you and two opponents face you.
+After a win you walk past them to the machine at the end of the car,
+where you choose to continue, record, rest or retire. **Continue** takes
+you through to the next car.
+
+Every save during the ride is made on the platform. If you stop
+playing between cars, you start again beside the attendant.
+
 ## Anville Town
 
 Talk to the attendant on the brown line's platform and choose **Yes** to
@@ -93,7 +104,9 @@ boarding desk reports missing data, re-import Black.
 ## Current limits
 
 * Desk checks used prepared profiles and scripted battle outcomes.
-* Menus between cars appear over the platform, not inside a car.
+* Battle Points for seven wins are handed over in the car. The stop at
+  the end of the line, with its attendant and trophies, is not built.
+* Trainers greet you before a battle but say nothing after it.
 * Multi Train with a wireless partner and sharing Battle Videos online
   are not yet implemented.
 

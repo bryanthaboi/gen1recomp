@@ -5,6 +5,7 @@ local Binary=require("src.import.gen5.Binary")
 local Inventory=require("src.core.game5.Inventory")
 local Recording=require("src.core.game5.battle.Recording")
 local Platform=require("src.core.game5.activities.SubwayPlatform")
+local Car=require("src.core.game5.activities.SubwayCar")
 local Subway={}
 local sizes={[67]=3,[68]=3,[69]=4,[70]=4,[71]=2,[72]=2}
 local qualifying={[68]=67,[70]=69,[72]=71}
@@ -234,7 +235,7 @@ function Subway.car(g,state,trainer)
 end
 
 local function save(g,rollback)
-  if require("src.core.game5.Lifecycle").write(g) then return true end
+  if Car.outside(g,function() return require("src.core.game5.Lifecycle").write(g) end) then return true end
   rollback()
   g:say("Could not save your challenge.")
   return false
@@ -291,9 +292,10 @@ local function offerRecord(g,state)
   if g.lastBattle and Inventory.count(g.player,recorder)>0 and g:ask(line(g,80,14)) then record(g,state) end
 end
 
--- The menu between cars. Returns true to go on to the next one.
+-- The menu between cars (+0xd48). Returns true to go on to the next one.
 local function between(g,state)
   while true do
+    g:say(line(g,80,0,state.run.wins,state.run.wins+1))
     local rows,acts={line(g,80,1)},{"continue"}
     if g.lastBattle and Inventory.count(g.player,recorder)>0 then
       rows[2],acts[2]=line(g,80,2),"record"
@@ -317,7 +319,9 @@ end
 -- Fights car after car until the challenge ends or the player rests.
 local function ride(g,state,platform,trainer)
   local run=state.run
-  while trainer do
+  Car.enter(g,run,trainer)
+  while true do
+    Car.challenge(g,trainer)
     g.lastBattle=nil
     local wins,seed,best,bp=run.wins,run.seed,state.best[platform],state.points
     local result,points=Subway.car(g,state,trainer)
@@ -329,6 +333,7 @@ local function ride(g,state,platform,trainer)
       g:say("Your winning streak has ended.")
       return offerRecord(g,state)
     end
+    Car.pass(g)
     if points then g:say("You earned "..points.." BP.") end
     if not state.run then
       if run.partner and best~=21 and g.player.flags[0x960] then g:say(line(g,81,7)) end
@@ -338,6 +343,7 @@ local function ride(g,state,platform,trainer)
     local err
     trainer,err=Subway.next(g,run)
     if not trainer then return g:say(err) end
+    Car.proceed(g,run,trainer)
   end
 end
 
