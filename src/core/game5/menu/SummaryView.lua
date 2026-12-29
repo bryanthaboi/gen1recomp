@@ -177,19 +177,24 @@ local function status(mon)
   return kind and mon.hp==0 and 6 or kind
 end
 
--- Overlay 131 0x021d785c. The camera flattens the leaning shadow.
-View.x,View.y=201,120
+-- Overlay 131 0x021d785c. The shadow is the same picture leaning 60 degrees
+-- back, seen by a camera at (-camera, 0, 101).
 local lean
-local function portrait(g,mon,back)
-  local lg=love.graphics
+local function portrait(g,s)
+  local lg,mon,rub=love.graphics,s.mon,s.rub
   local id=mon.egg and (mon.id==490 and 651 or 650) or mon
-  lean=lean or love.math.newTransform():setMatrix(0.819,0.805,0,View.x-3,-0.192,1.11,0,View.y,0,0,1,0,0,0,0,1)
+  local look=rub.look
+  local turn=math.atan(look.camera/101)
+  local c,z=math.cos(turn),math.sin(turn)
+  local x,y=(216+rub.shift)*c+1,120
+  lean=lean or love.math.newTransform()
+  lean:setMatrix(look.wide*c,look.tall*z*0.866,0,x+(4.7-0.866*rub.lift)*c-28*z,0,look.tall/2,0,y-rub.lift/2,0,0,1,0,0,0,0,1)
   lg.push("all")
   lg.setShader(shadow())
   lg.applyTransform(lean)
-  g.battle:sprite(id,0,0,1,g.time,back,true)
+  g.battle:sprite(id,0,0,1,rub.time,rub.back,true)
   lg.pop()
-  g.battle:sprite(id,View.x,View.y,1,g.time,back,true)
+  g.battle:sprite(id,x,y-rub.lift,1,rub.time,rub.back,true)
 end
 
 local function header(g,a,mon)
@@ -465,7 +470,7 @@ function View.draw(g)
   love.graphics.setColor(1,1,1)
   a.grid(false,g.time)
   a.page(s.page==2 and 66 or s.page==0 and not mon.egg and 63 or 72)
-  portrait(g,mon,s.back and not mon.egg)
+  portrait(g,s)
   header(g,a,mon)
   if s.page==0 and not mon.egg then info(g,mon)
   elseif s.page==1 and not s.learn then moves(g,a,s)

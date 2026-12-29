@@ -302,6 +302,10 @@ or the cross closes the party too.
 The upper screen holds part of each page. With one screen, press **Select**
 or tap the Pokémon to see it, and again to go back.
 
+With both screens showing, touch the Pokémon to turn it around, and again
+to bring it back. Rub it sideways to make it hop from side to side, up and
+down to make it leap, or in circles to make it float.
+
 ## Ready button
 
 Press **Y** in the field to open your list of shortcuts, on the keyboard
