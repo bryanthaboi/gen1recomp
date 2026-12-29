@@ -13,9 +13,13 @@ local Notice=require("src.core.game4.field.Notice")
 local UnionRoom=require("src.core.game4.field.UnionRoom")
 local WifiClub=require("src.core.game4.field.WifiClub")
 local Gts=require("src.core.game4.gts.App")
+local Recorder=require("src.core.game4.recorder.App")
 
--- What the server must offer for a desk to connect, by map.
+-- What the server must offer for a desk to connect: the GTS by its map, the
+-- others by what they open.
 local desks={[207]="gts"}
+local terminals={[2]="videos",[3]="videos"}
+local entering,desk=40,0x8005
 
 -- open(done) puts up a screen of its own, and the script goes on when that
 -- calls done.
@@ -142,13 +146,18 @@ local ops={
     s:set(to,screen(s,function(done) Gts.open(s.game,done) end))
   end},
   [166]={"OpenWifiClubWithResult","h",run=function(s,to)
-    s:set(to,screen(s,function(done) WifiClub.open(s.game,done,desks[s.p.map]) end))
+    s:set(to,screen(s,function(done) WifiClub.open(s.game,done,s.bank==entering and terminals[s:get(desk)] or s.bank~=entering and desks[s.p.map]) end))
   end},
   [450]={"OpenGeonetGlobe","",run=function(s) screen(s,function(done) Geonet.open(s.game,done) end) end},
   [152]={"OpenWifiClub","",run=function(s) screen(s,function(done) WifiClub.open(s.game,done) end) end},
   [564]={"CheckHasWifiProfile","h",run=answer(0)},
   [565]={"CountWifiFriends","h",run=answer(0)},
-  [662]={"LaunchGlobalTerminal","hhh",run=function(s,_,_,to) s:set(to,0) end},
+  [662]={"LaunchGlobalTerminal","hhh",run=function(s,mode,connected,to)
+    mode=s:get(mode)
+    if s:get(connected)~=WifiClub.connected or not terminals[mode] then return s:set(to,0) end
+    screen(s,function(done) Recorder.open(s.game,done,mode) end)
+    s:set(to,1)
+  end},
   [663]={"LaunchWiFiPlaza","h",run=none},
   [691]={"CheckPlazaLoginTimeElapsed","h",run=answer(1)}, -- nobody has just left the Plaza
   [671]={"SetFavoriteMon","",run=function(s)
