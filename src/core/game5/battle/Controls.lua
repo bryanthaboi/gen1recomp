@@ -416,20 +416,21 @@ function Controls:bag(b,dual,page)
   self.potion=self.potion or UiArt.tiles(self.cart,"a/0/2/5",24,25,4,4)
   self.ballIcons=self.ballIcons or {}
   local ballId=b.ballId or 4
-  local ballIcon=self.ballIcons[ballId]
-  if not ballIcon then
+  local function icon(id,default)
+    if self.ballIcons[id] then return self.ballIcons[id] end
     local Inventory=loadInventory()
     local ok,tiles,palette=pcall(function()
-      if Inventory and Inventory.icon then return Inventory.icon(self.cart,ballId) end
+      if Inventory and Inventory.icon then return Inventory.icon(self.cart,id) end
     end)
-    if ok and tiles and palette then
-      ballIcon=UiArt.tiles(self.cart,"a/0/2/5",tiles,palette,4,4)
-    else
-      ballIcon=self.ball
-    end
-    self.ballIcons[ballId]=ballIcon
+    self.ballIcons[id]=ok and tiles and palette and UiArt.tiles(self.cart,"a/0/2/5",tiles,palette,4,4) or default
+    return self.ballIcons[id]
   end
+  local ballIcon=icon(ballId,self.ball)
   local Balls=loadBalls()
+  local itemId,_,others=17,1,{}
+  if Balls and Balls.item then itemId,_,others=Balls.item(b) end
+  local itemIcon=itemId==17 and self.potion or icon(itemId,self.potion)
+  local itemCount=itemId==17 and b.p.potions or Balls and Balls.itemCount(b) or 0
   local ballCount=(b.ballCount and b:ballCount())
     or (Balls and Balls.count and Balls.count(b))
     or (b.p.balls or 0)
@@ -474,17 +475,17 @@ function Controls:bag(b,dual,page)
     end
     self:drawPart(self.bagSlots,0,278,256,100,0,58)
     self:drawPart(self.bagSlots,216,152,40,40,216,152)
-    text(self.view.font,b:msg(53,b.cursor==1 and ballId or 17),16,86)
+    text(self.view.font,b:msg(53,b.cursor==1 and ballId or itemId),16,86)
   else
     self:drawPart(self.bagBg,0,126,256,64,0,128)
   end
   for i=1,2 do
     local x=(i-1)*128
     self:drawPart(self.bagSlots,256+x,8,128,48,x,y)
-    love.graphics.draw(i==1 and ballIcon or self.potion,x+8,y+8)
-    text(self.view.medium,b:msg(54,i==1 and ballId or 17),x+43,y+7)
-    text(self.view.medium,b:msg(17,10,i==1 and ballCount or b.p.potions or 0),x+107,y+22,"right")
-    if i==1 and multiBalls then
+    love.graphics.draw(i==1 and ballIcon or itemIcon,x+8,y+8)
+    text(self.view.medium,b:msg(54,i==1 and ballId or itemId),x+43,y+7)
+    text(self.view.medium,b:msg(17,10,i==1 and ballCount or itemCount or 0),x+107,y+22,"right")
+    if i==1 and multiBalls or i==2 and #others>1 then
       text(self.view.small,"< >",x+43,y+28)
     end
     if i==b.cursor then self:cursor(x,y,128,48) end

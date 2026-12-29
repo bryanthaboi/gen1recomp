@@ -4,15 +4,18 @@ local DSContent = {}
 DSContent.NAMES = { pokemon = "dsPokemon", moves = "dsMoves", items = "dsItems",
   trainers = "dsTrainers", encounters = "dsEncounters", type_chart = "dsTypeChart",
   growth_rates = "dsGrowthRates", text = "dsText", map_songs = "dsMapSongs", icons = "dsIcons" }
-DSContent.OWN = { music = true, sfx = true, cries = true }
+DSContent.OWN = { music = true, sfx = true, cries = true, item_effects = true, evolution_methods = true,
+  balls = function(ctx, id)
+    if not ctx:codec().isBall(ctx:number("item", id)) then DSContent.refuse(id .. " isn't a Ball") end
+  end }
 DSContent.KINDS = { pokemon = "species", moves = "move", items = "item", trainers = "trainer", encounters = "map",
   type_chart = "matchup", growth_rates = "growth rate", text = "message", map_songs = "map", icons = "species" }
 local FIELDS = {
   pokemon = "id name dex index types baseStats catchRate baseExp growthRate level1Moves learnset evolutions "
     .. "tmhm spriteFront spriteBack dexEntry eggMoves genderRatio eggCycles itemCommon itemRare native",
   moves = "id name index type power accuracy pp effect category priority secondaryChance description native",
-  items = { [4] = "id name index price machine tossable description native",
-    [5] = "id name index price machine description native" },
+  items = { [4] = "id name index price machine tossable description effect native",
+    [5] = "id name index price machine description effect native" },
   trainers = "id name index baseMoney parties partyNames native",
   encounters = { [4] = "id grass water rocks fishing native", [5] = "id grass native" },
   type_chart = "multiplier", growth_rates = "expForLevel", text = "", map_songs = "", icons = "",
@@ -100,10 +103,14 @@ end
 function Context:vanilla(path, index)
   return DSContent.bytes(self.game.cart:archive(path).member(index))
 end
+function Context:registered(name, id)
+  local rows = self.content and self.content[name]
+  return type(id) == "string" and rows ~= nil and rows:get(id) ~= nil
+end
 function Context:edit(path, index) return DSContent.bytes(self:member(path, index)) end
 
 function Context:draft()
-  return setmetatable({ game = self.game, generation = self.generation, rules = self.rules, codecs = self.codecs, shared = self, songs = self.songs, text = self.text, members = {}, words = {} }, Context)
+  return setmetatable({ game = self.game, generation = self.generation, rules = self.rules, codecs = self.codecs, shared = self, content = self.content, text = self.text, members = {}, words = {} }, Context)
 end
 function Context:put(path, index, bytes)
   self.members[path] = self.members[path] or {}
@@ -128,6 +135,11 @@ function DSContent.bind(data, game, generation)
 end
 
 local function context(base) return type(base) == "table" and base.context or nil end
+
+function DSContent.check(loader, name, id, value)
+  local rule, items = DSContent.OWN[name], loader.content.items
+  if type(rule) == "function" and value ~= Merge.DELETE then rule(context(items.base and items.base()), id) end
+end
 
 function DSContent.at(name)
   return function(base, id)
@@ -244,7 +256,7 @@ function DSContent.mutate(loader, name, mode, id, value, owner)
   local ctx = context(target)
   if not ctx then DSContent.refuse("no cartridge is open") end
   local base, codec = DSContent.at(name)(target, id), ctx:codec()[name]
-  ctx.songs = loader.content.music
+  ctx.content = loader.content
   if mode == "register" and not (codec.open and base ~= nil) then
     if base then error(name .. " already registered: " .. id, 0) end
     DSContent.refuse("the cartridge has no room for new " .. name)
@@ -297,6 +309,20 @@ local split = { FRIENDSHIP_DAY = { "FRIENDSHIP", "time", "MORNDAY" }, FRIENDSHIP
   LEVEL_ATK_GT_DEF = { "LEVEL", "comparison", "ATK_GT_DEF" }, LEVEL_ATK_LT_DEF = { "LEVEL", "comparison", "ATK_LT_DEF" },
   LEVEL_ATK_EQ_DEF = { "LEVEL", "comparison", "ATK_EQ_DEF" } }
 local plain = { TRADE_ITEM = "TRADE", STONE = "ITEM" }
+local function methods(ctx)
+  local root = ctx.shared or ctx
+  root.methods = root.methods or { count = 199 }
+  return root.methods
+end
+local function ownMethod(ctx, id, kind)
+  local list, key = methods(ctx), id .. "\0" .. kind
+  if not list[key] then
+    list.count = list.count + 1
+    list[key], list[list.count] = list.count, { id = id, kind = kind }
+  end
+  ctx:set("evolutionMethods", list[key], list[list[key]])
+  return list[key]
+end
 
 function DSContent.evolutions(ctx, data)
   local rules, out = ctx.rules, {}
@@ -311,6 +337,10 @@ function DSContent.evolutions(ctx, data)
       elseif name:find("^LEVEL") then row.level = param
       elseif param ~= 0 then row.param = param end
       out[#out + 1] = row
+    elseif target ~= 0 and methods(ctx)[method] then
+      local own = methods(ctx)[method]
+      out[#out + 1] = { species = ctx:id("species", target), method = own.id,
+        [own.kind] = own.kind == "item" and ctx:id("item", param) or param }
     end
   end
   return out
@@ -328,7 +358,12 @@ function DSContent.putEvolutions(ctx, path, number, rows)
     if row then
       for key in pairs(row) do expect(evolutionKeys[key], "unknown evolution field " .. tostring(key)) end
       local name = tostring(row.method):gsub("^EVO_", "")
-      if row.time and row.time ~= "ANYTIME" then
+      local own = not numbers[row.method] and ctx:registered("evolution_methods", row.method)
+      if own then
+        if row.time or row.comparison or (row.item and 1 or 0) + (row.level and 1 or 0) + (row.param and 1 or 0) > 1 then
+          DSContent.refuse("a method of a mod takes one of level, item and param")
+        end
+      elseif row.time and row.time ~= "ANYTIME" then
         if name ~= "FRIENDSHIP" then DSContent.refuse("time requires FRIENDSHIP") end
         name = row.time == "NITE" and "FRIENDSHIP_NIGHT" or "FRIENDSHIP_DAY"
       elseif row.comparison then
@@ -336,10 +371,13 @@ function DSContent.putEvolutions(ctx, path, number, rows)
         name = "LEVEL_" .. row.comparison
       elseif name == "TRADE" and row.item then name = "TRADE_ITEM"
       elseif name == "ITEM" then name = "STONE" end
-      method = numbers["EVO_" .. name]
+      method = own and ownMethod(ctx, row.method, row.item and "item" or row.level and "level" or "param")
+        or numbers["EVO_" .. name]
       if not method then DSContent.refuse("evolution method " .. tostring(row.method)) end
       target = ctx:number("species", row.species)
-      if rules.evolutionItems["EVO_" .. name] then
+      if own then
+        param = row.item and ctx:number("item", row.item) or DSContent.whole(row.level or row.param or 0, 0, 65535, "evolution parameter")
+      elseif rules.evolutionItems["EVO_" .. name] then
         expect(row.item ~= nil, "this evolution needs an item")
         param = ctx:number("item", row.item)
       elseif name:find("^LEVEL") then param = DSContent.whole(row.level, 1, 100, "evolution level")
@@ -376,6 +414,11 @@ function DSContent.effectNumber(ctx, id, donors)
   end
   if not donors[number] then DSContent.refuse("no move here has the effect " .. id) end
   return number, chance
+end
+
+function DSContent.itemEffect(ctx, number, value)
+  if value and not ctx:registered("item_effects", value) then DSContent.refuse("unknown item effect " .. tostring(value)) end
+  ctx:set("itemEffects", number, value)
 end
 
 function DSContent.level1(rows)
@@ -731,7 +774,7 @@ end
 function DSContent.song(first, last)
   return function(ctx, map, value)
     if type(value) == "string" then
-      if not (ctx.songs and ctx.songs:get(value)) then DSContent.refuse("unknown song " .. value) end
+      if not ctx:registered("music", value) then DSContent.refuse("unknown song " .. value) end
       return ctx:set("mapSongs", map, value)
     end
     ctx:set("mapSongs", map, DSContent.whole(value, first, last, "song"))

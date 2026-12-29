@@ -129,6 +129,9 @@ eq(Union.playerCount(), 3, "three other members")
 eq(Union.players[1].sourceGen, 1, "RED is Gen 1")
 eq(Union.players[2].sourceGen, 2, "KRIS is Gen 2")
 eq(Union.players[4].sourceGen, 3, "MAY is Gen 3")
+for gen = 1, 5 do
+  eq(Union.usesXg({ sourceGen = gen, game = gen == 3 and "emerald" or "x" }), gen ~= 3, "Gen " .. gen .. (gen == 3 and " keeps" or " leaves") .. " the room's own menu")
+end
 local v1 = Union.vobj(1)
 check(v1 and v1.foreign and v1.foreign.game == "red" and v1.gfx == nil and v1.foreign.host.version == "firered",
   "RED draws through Avatars with this game as the stand-in host")
