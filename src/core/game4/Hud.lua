@@ -235,12 +235,17 @@ function Hud:fade(game,lower)
   end
   local opacity=game.fade and game.fade/0.22 or game.motion and game.motion.opacity
   local shutter=not lower and game.motion and game.motion.shutter
+  local wipe=not lower and game.motion and game.motion.wipe
   if shutter and shutter>0 then
     g.setColor(0,0,0,1)
     g.rectangle("fill",0,0,256,shutter)
     g.rectangle("fill",0,192-shutter,256,shutter)
+  elseif wipe then
+    g.setColor(0,0,0,1)
+    require("src.core.game4.field.Passage").wipe(wipe,game.motion.wiped,function(x,y,w,h) g.rectangle("fill",x,y,w,h) end)
   elseif opacity and opacity>0 then
-    g.setColor(0,0,0,opacity)
+    local white=game.motion and game.motion.pale and 1 or 0
+    g.setColor(white,white,white,opacity)
     g.rectangle("fill",0,0,256,192)
   end
 end

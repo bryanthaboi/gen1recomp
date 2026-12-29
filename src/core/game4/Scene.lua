@@ -7,6 +7,7 @@ local Actors = require("src.core.game4.Actors")
 local Lighting = require("src.core.game4.field.Lighting")
 local Shading = require("src.core.game4.field.Shading")
 local Lens = require("src.core.game4.field.Lens")
+local Trail = require("src.core.game4.field.Trail")
 local FieldTextures = require("src.core.game4.field.FieldTextures")
 local Grass = require("src.core.game4.field.Grass")
 local Turbine = require("src.core.game4.field.Turbine")
@@ -158,7 +159,7 @@ function Scene.new(cart, world)
   program:send("farClip", far)
   return setmetatable({cart = cart, world = world, actors = Actors.new(cart),
     textures = FieldTextures.new(cart), grass = Grass.new(cart,world), ground = Ground.new(cart,world), weather = Weather.new(world), shadow = Shadow.new(),
-    areas = {}, lands = {}, frame = 0, objects = {}, bubbles = {}, emotes = setmetatable({}, {__mode="k"}),
+    trail = Trail.new(), areas = {}, lands = {}, frame = 0, objects = {}, bubbles = {}, emotes = setmetatable({}, {__mode="k"}),
     lighting=Lighting.new(cart), shader=program, targets=targets, foggy=foggy, edges=edges}, Scene)
 end
 
@@ -591,7 +592,8 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   local photo = self.photo
   local camera = base
   local riding = escalatorFrame and self:escalator(map,x,z)
-  if door then camera=door:camera(camera) end
+  local passage = not photo and self.passage
+  if passage then camera=passage:camera(camera) end
   -- The dance on the Bell Tower has a camera of its own, much wider than the
   -- field's.
   local legend = self.world.legend
@@ -601,13 +603,17 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   -- A scene can turn the camera away from the player.
   local focus = self.world.focus
   if focus then x,z = focus.x,focus.z end
+  local restX,restZ
+  if passage and not focus then restX,restZ = passage:rest() end
+  if restX then x,z = restX,restZ end
   local cell = self.world:renderCell(map,math.floor(x),math.floor(z))
   local active = cell and cell.area and self:area(cell.area)
   local kind = active and active.lightKind
   local tick, uv = self.textures:sample(time, active and active.uvAnimation)
   local entry = kind and self.lighting:at(kind, photo and photo.seconds)
   self.light = entry -- a film keeps the light of the map
-  local y = focus and focus.y or not focus and hero and hero.y or self:height(map,x,z,hero and hero.floor)
+  local y = focus and focus.y or not focus and not restX and hero and hero.y or self:height(map,x,z,hero and hero.floor)
+  if not photo then y = self.trail:height(time, x, y, z, self.lifting) end
   local ride = map == AzaleaGym.map and self.world.ride
   local quake = self.world.quake
   local cx = x * 16 + 8 + (camera.x or 0) + (quake and quake.x or 0)
@@ -637,7 +643,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   local reach = wide and 4 or math.max(1, 1 / zoom) * (base.reach or 1)
   -- The field preset's half-angle and distance set the number of pixels
   -- per unit at the look-at point. Even the standard camera isn't 1:1.
-  local focal,tall=Lens.scale(base)
+  local focal,tall=Lens.scale(camera == wide and base or camera)
   local lens=wide and 96*wide.inv/math.tan(wide.fov*math.pi/32768) or focal
   g.scale(2 * zoom * (camera.zoom or 1) * lens, 2 * zoom * (camera.zoom or 1) * lens * tall)
   g.setDepthMode("lequal", true)

@@ -1051,10 +1051,13 @@ function Game4:field()
     local cast=self:cast()
     local m=self.motion
     local escalator=m and m.escalator and m:escalatorFrame()
+    self.scene.passage=m and m.camera and m or nil
+    self.scene.lifting=m and m.ladder and m.entering
     DSPipelines.draw(self,self.scene,function()
       self.scene:draw(self.player.map,cast[1].x,cast[1].z,cast,self.time,escalator,
         m and m.door or self.scriptDoor)
     end,function() self.scene:overlay() end)
+    self.scene.passage,self.scene.lifting=nil,nil
     Poison.draw(self)
     Route.draw(self)
   end
