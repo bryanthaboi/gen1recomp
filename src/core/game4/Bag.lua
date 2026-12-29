@@ -146,18 +146,27 @@ local function trainer(cart, lyra)
   return meshes, selections, effects
 end
 
+-- src/application/bag/bag_app_display.c:127,407,448
+local function inks(cart)
+  local c=Widgets.colors(cart,path,8)
+  local function ink(color,shadow,align) return {color=c[48+color],shadow=c[48+shadow],align=align} end
+  return {item=ink(1,2),price=ink(1,2,"right"),white=ink(15,14),centered=ink(15,14,"center"),number=ink(15,14,"right"),
+    page=ink(15,1),right=ink(15,1,"right")}
+end
 function Bag.new(cart, player, onClose, recipient)
   local g, lyra = love.graphics, player.sprite == Actors.female
   local messages = Dialogue.new(cart)
   local self = setmetatable({
-    cart=cart, player=player, onClose=onClose, pocket=1, elapsed=0, font=Font.new(cart),
+    cart=cart, player=player, onClose=onClose, pocket=1, elapsed=0, font=Font.new(cart), inks=inks(cart),
     tabs={}, labels={}, footer={}, views=lyra and female or male,
     recipient=recipient, messages=messages, items=Inventory.list(player,1), selection=1,
     grid=g.newQuad(0,36,256,77,256,192),
-    slot=Art.screen(cart,path,46,43,41), hud=Hud.new(cart), places={}, ui=Widgets.new(cart),
+    slots={}, hud=Hud.new(cart), places={}, ui=Widgets.new(cart),
     words=setmetatable({cart=cart,player=player,hud={},art={},fonts={}},Screen),
     card=g.newQuad(0,36,128,40,256,192),
-    highlight=Art.cell(cart,path,51,49,10,47,9),
+    highlight=Art.cell(cart,path,51,49,10,47,9), target=Art.cell(cart,path,51,49,20,47,9),
+    vacant=Art.cell(cart,path,51,49,40,47,9), dropped=Art.cell(cart,path,51,49,41,47,9),
+    handle=Art.cell(cart,path,51,49,19,47,9),
     actionButton=Art.cell(cart,path,51,49,22,47,8), actionLit=Art.cell(cart,path,51,49,22,47,9),
     lastPage=Art.cell(cart,path,51,49,12,47,8), lastLit=Art.cell(cart,path,51,49,12,47,9),
     nextPage=Art.cell(cart,path,51,49,13,47,8), nextLit=Art.cell(cart,path,51,49,13,47,9),
@@ -327,9 +336,9 @@ end
 
 -- A touched or chosen button lights up for four frames, and two more pass.
 local lit,lasts=4,6
-function Bag:flashing(button,action)
+function Bag:flashing(button,action,length)
   if not self.running then return action() end
-  self.flash={button=button,ticks=0,action=action}
+  self.flash={button=button,ticks=0,action=action,lasts=length}
 end
 local flash=Bag.flashing
 function Bag:glows(button) return self.flash and self.flash.button==button and self.flash.ticks<lit end
@@ -377,7 +386,6 @@ local function toss(self,id)
   end
   self.actions=nil
   if have==1 then return throw(1) end
-  self.words:show()
   self.toss=Toss.new(self,have,function(count)
     if count then return throw(count) end
     leave(self)
@@ -698,7 +706,7 @@ end
 local function put(self)
   if not self.items[self.selection] then return Sound.effect(self,stuck) end
   Sound.effect(self,Sound.select)
-  drop(self)
+  flash(self,"drop",function() drop(self) end,12)
 end
 
 local function cancel(self,action)
@@ -844,7 +852,7 @@ function Bag:update(dt)
   if spark then
     spark.ticks=spark.ticks+dt*rate
     if spark.button=="answer" then self.words.prompt.lit=math.floor(spark.ticks)%2==0 end
-    if spark.ticks+1e-6>=(spark.button=="answer" and 4.5 or lasts) then
+    if spark.ticks+1e-6>=(spark.button=="answer" and 4.5 or spark.lasts or lasts) then
       self.flash=nil
       if spark.action() then return end
     end
@@ -857,11 +865,6 @@ function Bag:update(dt)
   if t==1 then self.from = nil end
 end
 
-local white = {color={1,1,1},shadow={0.29,0.29,0.29}}
-local centered = {color=white.color,shadow=white.shadow,align="center"}
-local right = {color=white.color,shadow=white.shadow,align="right"}
--- Palette 3 of member 8, inks 1 and 2.
-local itemInk = {color={2/31,3/31,4/31},shadow={21/31,23/31,23/31}}
 -- The sheet with "HM" and the marks for the two buttons of key items.
 local function marks(self)
   local g = love.graphics
@@ -874,7 +877,7 @@ function Bag:drawNumber(id,x,y)
   local machine=Inventory.move(id)
   if not machine then return end
   local digits=self.ui.digits
-  self.numbers=self.numbers or Art.tiles(self.cart,"a/0/1/6",5,8,23,1)
+  self.numbers=self.numbers or Art.tiles(self.cart,"a/0/1/6",5,Art.member(self.cart,path,8),23,1,{palette=3})
   local n=id-327
   if Inventory.hidden(id) then
     marks(self)
@@ -886,38 +889,76 @@ function Bag:drawNumber(id,x,y)
   g.draw(self.numbers,digits[math.floor(n/10)],x+16,y+5)
   g.draw(self.numbers,digits[n%10],x+24,y+5)
 end
--- Bag and Mart use a two-column touch grid. Prices align right but Bag
--- quantities begin 48 pixels into the item name window.
-function Bag.drawGrid(self,rows,y,caption)
+-- asm/bag_app_data.s:346
+local iconLeft,iconTop={[0]=6,8},{[0]=7,8,7}
+-- src/application/bag/bag_app.c:681
+local function label(self,id)
+  local move=Inventory.move(id)
+  return move and self.messages:message(750,move) or Inventory.name(self.cart,id)
+end
+-- src/application/bag/bag_app.c:2697
+function Bag:moveFrames(count,held)
+  local key=self.pocket*64+count*8+held
+  self.frames=self.frames or {}
+  self.frames[key]=self.frames[key] or Art.screen(self.cart,path,46,44,41,{bank=1-self.pocket,at=function(col,row)
+    local slot=math.floor(col/16)+2*math.floor((row-6)/5)
+    if held>=0 then
+      local left,top=16*(held%2),4+5*math.floor(held/2)
+      if col>=left and col<left+16 and row>=top and row<top+6 then
+        return (held<2 and 24 or 27)*32+(row-top)*16+col-left
+      end
+    end
+    return row>=6 and row<21 and slot>=count and 0 or nil
+  end})
+  return self.frames[key]
+end
+-- src/application/bag/bag_app_display.c:648
+local function drawCursor(self,id,x,y)
+  if not self.moving then return self.highlight(x,y) end
+  local cell=id==nil and self.vacant or id==self.moving and self.highlight or self.target
+  local spark=self.flash
+  if spark and spark.button=="drop" and math.floor(spark.ticks/3)%2==0 then cell=self.dropped end
+  cell(x,y)
+end
+function Bag:drawGrid(rows,y,caption)
   local g, font = love.graphics, self.font
   local first = math.floor((self.selection-1)/(2*rows))*2*rows+1
+  -- src/application/bag/bag_app.c:2672
+  self.slots[self.pocket]=self.slots[self.pocket] or Art.screen(self.cart,path,46,43,41,{bank=1-self.pocket})
+  if self.moving then
+    local held=-1
+    for i=0,2*rows-1 do if self.items[first+i]==self.moving then held=i end end
+    g.draw(self:moveFrames(math.min(2*rows,#self.items-first+1),held),g.newQuad(0,32,256,40*rows+8,256,192),0,y-4)
+    for i=0,math.min(2*rows,#self.items-first+1)-1 do
+      -- asm/bag_app_data.s:346
+      if i~=held then self.handle(16+128*(i%2),y+12+40*math.floor(i/2)) end
+    end
+  end
   for i=0,2*rows-1 do
     local id = self.items[first+i]
     if id then
       local x,top = 128*(i%2), y+40*math.floor(i/2)
-      g.draw(self.slot,self.card,x,top)
+      if not self.moving then g.draw(self.slots[self.pocket],self.card,x,top) end
       local icon = Inventory.icon(self.cart,id)
-      local bag=self.pocket~=nil
-      if bag and self.moving==id then g.setColor(1,1,1,0.5) end
-      if icon then g.draw(icon,x+6,top+(bag and 6 or 4)) end
-      local name=Inventory.name(self.cart,id)
-      if bag then
-        font:draw(name,x+math.min(32,119-font:width(name)),top+4,itemInk)
-        font:draw(caption(id),x+80,top+20,itemInk)
+      local column,row=i%2,math.floor(i/2)
+      local moved=self.moving==nil or self.moving==id
+      if icon and moved then g.draw(icon,x+iconLeft[column],top+iconTop[row]) end
+      -- src/application/bag/bag_app_display.c:367
+      font:draw(label(self,id),x+32,top+(moved and 4 or 20),self.inks.item)
+      if moved then
+        font:draw(caption(id),x+80,top+20,self.inks.item)
         g.setColor(1,1,1)
-        Bag.drawNumber(self,id,x+32,top+20)
+        self:drawNumber(id,x+32,top+20)
         local slot=self.pocket==8 and self.player and Registered.slot(self.player,id)
         if slot then
           marks(self)
           g.draw(self.marks,self.mark[slot],x+32,top+20)
         end
-      else
-        font:draw(name,x+math.min(38,119-font:width(name)),top+3)
-        font:draw(caption(id),x+116,top+20,{align="right"})
       end
-      if first+i==self.selection and not self.at then self.highlight(x+48,top+20) end
-    elseif self.pocket and first+i==self.selection and not self.at then
-      self.highlight(128*(i%2)+48,y+40*math.floor(i/2)+20)
+      g.setColor(1,1,1)
+      if first+i==self.selection and not self.at then drawCursor(self,id,x+48,top+20) end
+    elseif first+i==self.selection and not self.at then
+      drawCursor(self,nil,128*(i%2)+48,y+40*math.floor(i/2)+20)
     end
   end
 end
@@ -938,16 +979,16 @@ local function drawMove(self,down)
   local g = love.graphics
   local text,font,ui,cart=self.messages,self.font,self.ui,self.cart
   local move=Rules.move(cart,Inventory.move(self.chosen),{})
-  local function say(id,x,y,values) font:draw(text:message(10,id,values),x,band+y+down,white) end
+  local function say(id,x,y,values) font:draw(text:message(10,id,values),x,band+y+down,self.inks.white) end
   local function number(n,least,x,y)
-    if n<=least then say(25,x,y) else font:draw(tostring(n),x,band+y+down,white) end
+    if n<=least then say(25,x,y) else font:draw(tostring(n),x,band+y+down,self.inks.white) end
   end
   say(101,0,0)
   say(89,0,16)
   say(92,72,0)
   say(90,168,0)
   say(91,168,16)
-  font:draw(tostring(cart:member("a/0/1/1",Inventory.move(self.chosen)):byte(7)),48+2*font:width("0"),band+16+down,right)
+  font:draw(tostring(cart:member("a/0/1/1",Inventory.move(self.chosen)):byte(7)),48+2*font:width("0"),band+16+down,self.inks.number)
   number(move.power,1,232,0)
   number(move.accuracy,0,232,16)
   g.setColor(1,1,1)
@@ -965,14 +1006,14 @@ local function drawPanel(self,down)
     if down then return end
   end
   g.draw(self.panel,self.description,0,141+(down or 0))
-  self.font:draw(self:descriptionLines(),20,144+(down or 0),white)
+  self.font:draw(self:descriptionLines(),20,144+(down or 0),self.inks.white)
 end
 
 -- The sign stands in front of six places, whatever the number is.
 function Bag:amount(id,n,x,y)
   local font,sign=self.font,self.messages:message(10,id,"",true)
-  font:draw(sign,x,y)
-  font:draw(tostring(n),x+font:width(sign.."000000"),y,{align="right"})
+  font:draw(sign,x,y,self.inks.item)
+  font:draw(tostring(n),x+font:width(sign.."000000"),y,self.inks.price)
 end
 
 -- The one item that something is done with. Behind it are places for the menu,
@@ -985,17 +1026,17 @@ local function drawChosen(self)
   self.backs=self.backs or {}
   self.backs[key]=self.backs[key] or Art.screen(self.cart,path,46,member,41,{bank=1-p,opaque=true})
   g.draw(self.backs[key])
-  local icon,name=Inventory.icon(self.cart,id),Inventory.name(self.cart,id)
+  local icon=Inventory.icon(self.cart,id)
   if icon then g.draw(icon,70,60) end
-  self.font:draw(name,96,56,itemInk)
+  self.font:draw(label(self,id),96,56,self.inks.item)
   if not Inventory.hidden(id) and self.pocket~=8 then
-    self.font:draw(self.messages:message(10,87,tostring(Inventory.count(self.player,id))),144,72,itemInk)
+    self.font:draw(self.messages:message(10,87,tostring(Inventory.count(self.player,id))),144,72,self.inks.item)
   end
   g.setColor(1,1,1)
   self:drawNumber(id,96,72)
   if self.toss then self.toss:draw() end
   if self.selling and self.toss then
-    self.font:draw(self.messages:message(10,80),4,0)
+    self.font:draw(self.messages:message(10,80),4,0,self.inks.item)
     self:amount(81,self.player.money or 3000,60-self.font:width("$000000"),16)
   end
   if not self.actions then return end
@@ -1004,7 +1045,7 @@ local function drawChosen(self)
     local action=self.actions[i]
     if action then (glows(self,i) and self.actionLit or self.actionButton)(unpack(spot)) end
     if self.choice==i and not self.flash then self.actionCursor(unpack(spot)) end
-    if action then self.font:draw(self.messages:message(10,action),spot[1],spot[2]-8,centered) end
+    if action then self.font:draw(self.messages:message(10,action),spot[1],spot[2]-8,self.inks.centered) end
   end
 end
 
@@ -1013,7 +1054,7 @@ local function drawCancel(self,chosen)
   g.setColor(1,1,1);
   (glows(self,"cancel") and self.cancelLit or self.cancel)(224,176)
   if chosen and not self.flash then self.cancelCursor(224,176) end
-  self.font:draw(self.cancelText,224,168,centered)
+  self.font:draw(self.cancelText,224,168,self.inks.centered)
 end
 
 -- The messages are at the top, in the frame of the player, and hide the tabs.
@@ -1026,10 +1067,10 @@ local function drawWords(self)
   end
   local message=self.words.message
   if not message then return end
-  local tall=(self.notice or self.question or self.toss) and 4 or 2
+  local tall=(self.notice or self.question or self.selling) and 4 or 2
   g.push()
   g.translate(self.narrow and 72 or 0,8-(184-8*tall))
-  self.words:drawMessage(tall)
+  self.words:drawMessage(tall,self.inks.item)
   g.pop()
   if self.question and not typing(self) then self.words:drawPrompt() end
 end
@@ -1042,9 +1083,12 @@ function Bag:draw()
   local rows=dual and 3 or 2
   local view = self.camera
   local pitch,yaw = view[1]*math.pi/32768,view[2]*math.pi/32768
-  if not self.footer[p] then
-    self.footer[p] = Art.screen(self.cart,path,46,39,41,{bank=1-p,opaque=true})
+  -- src/application/bag/bag_app.c:2748
+  local place = self.moving and p+8 or p
+  if not self.footer[place] then
+    self.footer[place] = Art.screen(self.cart,path,46,self.moving and 42 or 39,41,{bank=1-p,opaque=true})
   end
+  local ground = self.footer[place]
   g.push("all")
   if dual then self.game:screen(1) end
   g.clear(0,0,0,1,0,1)
@@ -1079,16 +1123,16 @@ function Bag:draw()
     drawWords(self)
     return g.pop()
   end
-  if dual then g.draw(self.footer[p]) else g.draw(self.footer[p],self.top,0,0) end
+  if dual then g.draw(ground) else g.draw(ground,self.top,0,0) end
   if #self.items>0 or dual then
-    if not dual then g.draw(self.footer[p],self.grid,0,32) end
-    Bag.drawGrid(self,rows,dual and 36 or 32,function(id)
+    if not dual then g.draw(ground,self.grid,0,32) end
+    self:drawGrid(rows,dual and 36 or 32,function(id)
       return (self.pocket==8 or Inventory.hidden(id)) and "" or self.messages:message(10,87,Inventory.count(self.player,id))
     end)
   end
   if not dual then drawPanel(self,-32) end
   g.setColor(1,1,1)
-  g.draw(self.footer[p],self.bottom,0,160)
+  g.draw(ground,self.bottom,0,160)
   if not self.moving and not self.notice then
     for i=1,8 do
       if not hidden(self,i) then self.tabs[i][i==p and 1 or 2](i*32-16,16) end
@@ -1105,9 +1149,9 @@ function Bag:draw()
   local _,page=slotOf(self)
   local digits=self.font:width("000")
   local separator=self.messages:message(10,22,{"",""},true)
-  self.font:draw(tostring(page+1),80+digits,168,right)
-  self.font:draw(separator,80+digits,168,white)
-  self.font:draw(tostring(count),80+digits*2+self.font:width(separator),168,right)
+  self.font:draw(tostring(page+1),80+digits,168,self.inks.right)
+  self.font:draw(separator,80+digits,168,self.inks.page)
+  self.font:draw(tostring(count),80+digits*2+self.font:width(separator),168,self.inks.right)
   drawWords(self)
   g.pop()
 end

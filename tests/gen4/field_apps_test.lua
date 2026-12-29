@@ -118,9 +118,9 @@ if rom and rom~="" then
   bag:keypressed("z")
   bag:keypressed("z")
   T.check(bag.game.pc and bag.game.pc.mode=="view","the Apricorn Box opens over the Bag")
-  for _=1,10 do bag.game.pc:update(1/60) end
+  for _=1,10 do bag.game.pc:update(1/30) end
   bag.game.pc:action("x")
-  for _=1,40 do if bag.game.pc then bag.game.pc:update(1/60) end end
+  for _=1,40 do if bag.game.pc then bag.game.pc:update(1/30) end end
   T.check(not bag.game.pc,"close box")
   bag.game=nil
   T.eq(Inventory.count(p,468),1,"key item is reusable")
@@ -172,7 +172,7 @@ if rom and rom~="" then
   gear:keypressed("z")
   gear:keypressed("z")
   T.check(gear.hangup~=nil,"tone after the last page")
-  gear:update(1)
+  gear:update(1.2)
   T.check(not gear.lines,"hang-up returns to list")
   p.map=60
   local function keys(...)

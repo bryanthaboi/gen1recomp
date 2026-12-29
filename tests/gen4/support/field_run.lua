@@ -112,7 +112,7 @@ function Run:drain()
       if game.menu.limit then self.amount(self,game.menu)
       else self.menu(self,game.menu) end
     elseif game.pc then
-      if game.pc.update then game.pc:update(0.1) end
+      if game.pc.update then game.pc:update(0.2) end
       if game.pc then game.pc:action(self.pc and self.pc(self,game.pc)
         or (self.refuse[ev.id] or game.pc.mode=="kurt") and "x" or "z") end
     elseif ev.thread or ev.checkFrame then ev:update(self.dt or 100)

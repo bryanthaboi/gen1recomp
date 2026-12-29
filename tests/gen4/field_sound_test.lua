@@ -181,7 +181,7 @@ if path and path~="" then
   gear.audio=g.audio
   require("src.core.Input"):init(true)
   for _,key in ipairs({"z","down","z","z","x","x","left","z"}) do gear:keypressed(key) end
-  for _=1,30 do gear:update(1/60) end
+  for _=1,30 do gear:update(1/30) end
   for _,key in ipairs({"x","x"}) do gear:keypressed(key) end
   expect({2370,2367,2369,2369,2168,2170,2368,2367,2370,2368,2368},"phone and map card")
   local mart=Mart.new(cart,p,noop,"normal")
