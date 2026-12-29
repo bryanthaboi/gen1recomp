@@ -188,7 +188,7 @@ for _,item in ipairs(placements) do
   door=assert(g.motion.door)
   T.check(hero().hidden and p.map==map and g.motion.opacity==1,"hidden until exterior opens")
   ticks(49)
-  -- src/field_transition_effects.c:142: the tower counts as a cave.
+  -- src/field_transition_effects.c:123: the tower counts as a cave.
   T.check(g.motion.opacity==1 and g.motion.shutter==(id~=61 and 96 or nil) and g.motion.pale==(id==61 or nil),
     "99 display frames fully covered")
   ticks(2.5)

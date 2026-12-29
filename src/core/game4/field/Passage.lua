@@ -31,7 +31,7 @@ local function part(from, to, k, length)
   return from + (n < 0 and math.ceil(n) or floor(n))
 end
 
--- src/camera_translation.c:77
+-- src/camera_translation.c:65
 function Passage.along(base, path, k)
   k = max(0, min(24, k))
   local function fixed(from, to) return part(floor(from * 4096 + 0.5), floor(to * 4096 + 0.5), k, 24) / 4096 end
@@ -49,7 +49,7 @@ function Passage.narrow(base, by)
   return camera
 end
 
--- src/field_transition_effects.c:142: the mouth of a cave, seen from either
+-- src/field_transition_effects.c:123: the mouth of a cave, seen from either
 -- side, and a way out of a building that has no door.
 function Passage.leaving(from, to)
   local a, b = Maps[from].kind, Maps[to].kind
