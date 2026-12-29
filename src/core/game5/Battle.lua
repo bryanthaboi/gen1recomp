@@ -1058,6 +1058,7 @@ end
 
 function Battle:tap(x,y,dual) view(self).controls:tap(self,x,y,dual) end
 function Battle:drawParty(...) view(self).controls:party(...) end
+function Battle:drawEntry(p,cursor,time,entry) view(self).controls:party(p,cursor,time,nil,entry) end
 function Battle:drawPartyTop() view(self).controls:partyTop() end
 function Battle:partyTap(x,y) return view(self).controls.partyTap(x,y) end
 function Battle:sprite(...) return view(self):sprite(...) end
