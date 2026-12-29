@@ -7,6 +7,11 @@ local paths={
   [28]={index=5,nodes=8,lines=6},   -- lookup 0
   [30]={index=6,nodes=18,lines=17}, -- lookup 1, also has ordinary grid tiles
   [249]={index=11,nodes=21,lines=20}, -- lookup 11
+  -- Tower lookups 13..16. The roof (342) has only ordinary grid cells.
+  [338]={index=13,nodes=3,lines=2},
+  [339]={index=14,nodes=4,lines=3},
+  [340]={index=15,nodes=4,lines=3},
+  [341]={index=16,nodes=5,lines=3},
 }
 local missing="Missing or damaged rail data. Please re-import Black."
 local floor,sqrt=math.floor,math.sqrt

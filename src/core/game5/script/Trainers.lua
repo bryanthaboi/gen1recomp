@@ -96,12 +96,17 @@ function Trainers.install(C)
     s:write(s:word(),a.id)
   end
   C[0x83]=function(s)
-    assert(s.object.trainer==1 or s.object.trainer==2,"unsupported trainer sight type")
+    -- This command reads the encounter layout, distinct from the map's
+    -- sight type. Tower trainers use type 11 with single battle rosters.
+    local a=s.object
+    local single=a.trainer==11 and not a.partner and opponent(s,number(a)).format==0
+    assert(a.trainer==1 or a.trainer==2 or single,"unsupported trainer sight type")
     s:write(s:word(),s.object.partner and 1 or 0)
   end
   C[0x84]=function(s) s:write(s:word(),number(s.object)) end
   C[0x87]=function(s)
-    local id,kind,who=s:value(),s:value(),s:value()
+    local id,kind=s:value(),s:value()
+    s:value() -- speaker actor
     local quote=assert(opponent(s,id).quotes[kind],"missing trainer quote "..kind)
     local text=s.g.text:get(189,quote)
     s.g:say((text:gsub("{be01:0}","\f"):gsub("{be00:0}","\n")))

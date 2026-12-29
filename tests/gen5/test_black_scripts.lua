@@ -223,6 +223,36 @@ if path then
     T.eq(game.scriptError,nil,"defeated trainer talk")
     T.eq(count,1,"battle once")
   end
+  -- The second tower stair approach has sight type 11. Its four
+  -- trainers use individual rosters, including when approached directly.
+  for _,case in ipairs({{"left","win"},{"left","lose"},{"up","win"}}) do
+    local game=session()
+    local p=game.player
+    p.map,p.x,p.y,p.dir="zone:340",16,13,case[1]
+    p.party[1].hp=30
+    local count=0
+    function game:fight(kind,options)
+      count=count+1
+      T.check(kind=="trainer" and options.trainerId==118 and not options.secondTrainerId,
+        "tower single roster")
+      return case[2]
+    end
+    if p.dir=="left" then T.check(Story.step(game),"tower sight")
+    else
+      p.y,p.dir=14,"down"
+      game:event(Story.talk,"actor",16,15)
+    end
+    game:finish()
+    T.eq(game.scriptError,nil,"tower trainer")
+    if case[2]=="lose" then
+      T.check(p.map=="home" and not (p.defeatedTrainers and p.defeatedTrainers[118]),
+        "tower loss preserves opponent")
+    else
+      T.check(p.defeatedTrainers[118] and not Story.step(game),"tower win persists")
+    end
+    T.eq(count,1,"one tower battle")
+    field:clearAnimation()
+  end
   for _,x in ipairs({64,65}) do
     local game=session()
     local p=game.player
@@ -696,6 +726,38 @@ if path then
     step(107,103,302,"up")
     T.check(p.dexUpgrade and p.vars[0x4099]==1 and not p.postgame,"regional upgrade")
     T.check(table.concat(game.lines,","):find("112.1,112.2,112.4",1,true),"seen species branch")
+    T.check(p.flags[780],"second tower visitor initially absent")
+    local serializer=require("src.core.SaveSerializer")
+    for progress=0,2 do
+      for _,value in ipairs({true,false,"absent"}) do
+        local old={stage=5,map="zone:342",flags={},vars={[0x40d2]=progress}}
+        if value~="absent" then old.flags[780]=value end
+        local loaded=Opening.restore(serializer.decode(serializer.encode(old)))
+        local expected=value
+        if value=="absent" then expected=progress==0 and true or nil end
+        T.eq(loaded.flags[780],expected,"preserve later tower visitor")
+      end
+    end
+    -- Simulate an older save missing the initial hide flag. Staircase
+    -- traversal and cannon movement are covered by the field fixtures.
+    p.flags[780]=nil
+    enter(342,0)
+    step(342,16,17,"up")
+    T.eq(field:tile(p,16,11),"floor","bell interaction tile reachable")
+    p.x,p.y,p.dir=16,11,"up"
+    game:event(Story.talk,"sign",16,10)
+    game:finish(false)
+    T.check(not game.scriptError and not p.flags[686] and p.vars[0x40ba]==1,"bell declined")
+    game:event(Story.talk,"sign",16,10)
+    for _=1,20 do
+      if field.scriptProp or not game.script then break end
+      if Scenes.active(game.mode) then Scenes.update(game,1/60,true) else game:resume(true) end
+    end
+    T.check(field.scriptProp and field.scriptProp.id==290 and game.duration==246/30,
+      "tower bell animation")
+    game:finish(true)
+    T.check(not game.scriptError and not field.scriptProp and p.flags[686]
+      and p.vars[0x40ba]==2,"tower bell completed")
   end
   for i=1,6 do
     local game=session()

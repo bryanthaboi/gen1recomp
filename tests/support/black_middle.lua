@@ -573,8 +573,117 @@ local function throughDex(g,input)
   assert(g.player.vars[0x4099]==1 and g.player.dexUpgrade and not g.player.postgame)
 end
 
+local function throughTower(g,input)
+  local walk,check,save,talk=input.walk,input.check,input.save,input.talk
+  local press,wait=input.press,input.wait
+  local function ascend(dir,target)
+    local p=g.player
+    local map=p.map
+    for _=1,64 do
+      if p.map~=map then break end
+      local x,y,rail=p.x,p.y,p.rail
+      press(dir)
+      wait()
+      assert(p.map~=map or p.x~=x or p.y~=y or p.rail~=rail,"stalled on stairs")
+    end
+    check("Tower floor "..target)
+    assert(p.map=="zone:"..target and p.rail==nil)
+    save()
+  end
+  local function downStairs(dir,zone)
+    assert(g.player.map=="zone:"..zone and g.player.rail~=nil)
+    for _=1,64 do
+      if not g.player.rail then break end
+      press(dir)
+      wait()
+    end
+    check("Tower descent "..zone)
+    assert(g.player.rail==nil and g.player.map=="zone:"..zone)
+    save()
+  end
+  local function approach()
+    walk(116,287)
+    check("Route 7")
+    assert(g.player.map=="zone:337")
+    save()
+    walk(107,232)
+    check("Celestial Tower")
+    assert(g.player.map=="zone:338")
+    save()
+  end
+  local function leave()
+    downStairs("right",338)
+    walk(16,28)
+    assert(g.player.map=="zone:337")
+    walk(116,288)
+    check("Back to Mistralton")
+    assert(g.player.map=="zone:107")
+    save()
+  end
+
+  -- Check a stair save and the reverse transition before returning to heal.
+  approach()
+  walk(14,25)
+  assert(g.player.rail==nil and g.field:attribute(g.player,14,25)==163)
+  press("left")
+  assert(g.motion and g.motion.from and g.motion.from.x==14 and g.motion.from.rail==nil)
+  wait()
+  check("First staircase")
+  assert(g.player.rail==0 and g.player.x==0 and g.player.y==0)
+  save()
+  assert(g.player.rail==0)
+  ascend("left",339)
+  walk(17,22)
+  check("First stairs return")
+  assert(g.player.map=="zone:338" and g.player.rail==0)
+  save()
+  leave()
+  mistraltonCenter(g,input)
+
+  approach()
+  walk(14,25)
+  ascend("left",339)
+  walk(15,8)
+  check("Second staircase")
+  save()
+  ascend("right",340)
+  walk(16,22)
+  check("Third staircase")
+  save()
+  walk(17,22)
+  talk("up")
+  check("Tower nurse")
+  assert(g.battle.result=="win" and g.battle.opponent.id==152)
+  save()
+  assert(g.player.party[1].hp==g.player.party[1].maxHp)
+  walk(16,22)
+  ascend("left",341)
+  walk(14,10)
+  ascend("right",342)
+  assert(g.player.flags[780])
+  walk(16,17)
+  check("Tower roof")
+  assert(g.player.vars[0x40ba]==1)
+  walk(16,11)
+  talk("up")
+  check("Tower bell")
+  save()
+  assert(g.player.vars[0x40ba]==2 and g.player.flags[686])
+
+  walk(21,14)
+  downStairs("left",341)
+  walk(16,20)
+  downStairs("right",340)
+  walk(15,8)
+  downStairs("left",339)
+  walk(17,22)
+  leave()
+  assert(g.player.flags[686] and g.player.vars[0x40ba]==2)
+end
+
 return function(g,input)
   if g.player.map=="zone:31" then throughFifth(g,input) end
   if g.player.map=="zone:96" then throughCave(g,input) end
   throughDex(g,input)
+  throughTower(g,input)
 end

@@ -4,6 +4,14 @@ local direction={up=1,right=2,down=3,left=4}
 local floor=math.floor
 local delta={{0,-1},{1,0},{0,1},{-1,0}}
 
+-- A tower floor starts on its grid and ends on the spiral staircase.
+-- The roof is entirely on the grid.
+local mixed={["zone:30"]=true,["zone:338"]=true,["zone:339"]=true,
+  ["zone:340"]=true,["zone:341"]=true}
+function Rails.isMixed(map)
+  return mixed[map]==true
+end
+
 function Rails.adjacent(x,y,dir)
   local d=delta[direction[dir]]
   if d then return x+d[1],y+d[2] end
@@ -98,7 +106,7 @@ function Rails.tile(field,p,x,y,rail)
   return flags%2==1 and "wall" or "floor"
 end
 
--- The plaza and the curved street share a row of attribute 163 tiles.
+-- The plaza and tower grids meet their rails on attribute 163 tiles.
 -- Stay in the current coordinate system on that row. Only a blocked
 -- step off it can switch systems. Match the center of the current tile
 -- before advancing, so every move consumes exactly one step.
@@ -150,7 +158,7 @@ function Rails.step(field,p,dir)
   local rail,x,y=advance(data,p.rail,p.x,p.y,dir)
   if not rail then return "wall" end
   local kind=Rails.tile(field,p,x,y,rail)
-  if p.map==Rails.mixed and kind=="wall" and Data.tile(data,p.rail,p.x,p.y)==163 then
+  if Rails.isMixed(p.map) and kind=="wall" and Data.tile(data,p.rail,p.x,p.y)==163 then
     local _,flags=Data.tile(data,rail,x,y)
     if flags and flags%2==1 then return toGrid(field,p,data,dir) end
   end

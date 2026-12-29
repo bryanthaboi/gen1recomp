@@ -10,7 +10,8 @@ and won the Ferris wheel battle in Nimbasa City. The run continued
 through the fourth Gym badge, the Route 5 partner battle and the
 Driftveil Drawbridge. The player then cleared Cold Storage, earned
 the fifth badge and crossed Chargestone Cave. In Mistralton City,
-the player received the Pokédex upgrade and saved.
+the player received the Pokédex upgrade, then took Route 7 to Celestial
+Tower, rang the rooftop bell and returned to the city.
 See the [playtest notes](black-testing.md) for what each check covered.
 
 In Nimbasa Gym, stand at a platform and press **Up** to board. If a
@@ -33,6 +34,9 @@ to search by initial, type or color. Press **Left** or **Right** on
 a species with multiple forms to browse recorded forms. Older saves
 may lack a form history. The Pokédex can still show forms represented
 in your party, storage or Day Care.
+
+In Celestial Tower, follow the spiral stairs between floors. You can
+save on a stair once you stop moving.
 
 ## Launch from source
 
@@ -123,7 +127,7 @@ are currently unavailable; see [Entralink notes](black-entralink.md) and
 ## Missing or damaged data during play
 
 Older imports still launch. Fresh imports include the paths for Skyarrow
-Bridge and Castelia City, Musical props and their placement data, lift
+Bridge, Castelia City and Celestial Tower, Musical props, lift
 models, street records and Gym animations. Some of these scenes are
 still in development.
 

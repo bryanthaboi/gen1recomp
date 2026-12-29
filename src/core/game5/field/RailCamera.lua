@@ -1,13 +1,14 @@
 -- Rail positions are world coordinates in tiles. The matrix positions
 -- scenery only. Movement, projection and touch all use the same path.
 local Data=require("src.core.game5.field.RailData")
+local Rails=require("src.core.game5.field.Rails")
 local Camera={}
 local sqrt=math.sqrt
 
 -- The plaza has both grid actors and curved streets in one model.
 -- Grid coordinates denote tiles, while rail points denote tile centers.
 function Camera.uses(p)
-  return p.rail~=nil or p.map=="zone:30"
+  return p.rail~=nil or Rails.isMixed(p.map)
 end
 
 local function point(data,rail,x,y)

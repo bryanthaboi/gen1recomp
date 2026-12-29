@@ -117,13 +117,21 @@ return function(C)
   end
   C[0x127]=function(s)
     local dest,kind,x,y=s:word(),s:word(),s:value(),s:value()
-    assert(kind==1 or kind==8 and s.zone.id==17,"unsupported object animation")
+    local bell=s.zone.id==342 and kind==8 and x==16 and y==7
+    assert(kind==1 or kind==8 and s.zone.id==17 or bell,"unsupported object animation")
     s.door={x=x,y=y,kind=kind}
+    if bell then s.door.id,s.door.frames=290,246 end
     s:write(dest,1)
   end
   C[0x129]=function(s)
     local handle,mode=s:value(),s:word()
     assert(handle==1 and s.door and mode<=1,"unsupported door motion")
+    if s.door.frames then
+      assert(mode==0,"unsupported prop animation")
+      local g=s.g
+      g.field.scriptProp={map=g.player.map,id=s.door.id,frames=s.door.frames,started=g.time}
+      return
+    end
     if s.door.kind==8 then
       Scenes.timed(s.g,"wipe",8/60)
       return
@@ -134,9 +142,15 @@ return function(C)
   end
   C[0x12a]=function(s)
     assert(s:value()==1 and s.door,"unknown door")
+    if s.door.frames then
+      local prop=assert(s.g.field.scriptProp,"missing prop animation")
+      local left=prop.frames/30-(s.g.time-prop.started)
+      if left>0 then Scenes.timed(s.g,"wipe",left) end
+    end
   end
   C[0x128]=function(s)
     assert(s:value()==1 and s.door,"unknown door")
+    if s.door.frames then s.g.field.scriptProp=nil end
     s.door=nil
   end
   C[0x134]=require("src.core.game5.script.Streets").command

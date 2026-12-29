@@ -96,6 +96,11 @@ shortcut directly from source and packaged builds.
   the Pokédex upgrade and saved and reloaded. Separate checks covered
   search, recorded forms, touch controls in both screen layouts and
   seasonal sprites.
+* **Celestial Tower.** The player took Route 7, saved and reloaded on
+  the first staircase, fought the tower trainers, rang the rooftop bell
+  and descended all four staircases. A quick save and reload in
+  Mistralton City preserved the bell event. Prepared views checked the
+  spiral stairs, raised platform and bell animation.
 * **Battle presentation, formations and offline activities.** Targeted
   LuaJIT and LÖVE checks verified form, gender and shiny Pokémon sprites
   (`60` distinct form blocks in `a/0/0/4`), trainer portraits (`0..94`
@@ -125,7 +130,7 @@ shortcut directly from source and packaged builds.
 ## Known limits and remaining gaps
 
 * **Campaign frontier.** The verified route ends in Mistralton City
-  after the Pokédex upgrade. Later badges, the Pokémon League,
+  after returning from Celestial Tower. Later badges, the Pokémon League,
   both credits sequences and postgame remain unverified.
 * **Raw `.sav` files.** Existing 512 KiB cartridge `.sav` files are not
   imported, converted or exported; Black preserves existing files

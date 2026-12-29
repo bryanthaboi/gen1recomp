@@ -5,6 +5,8 @@ local Forest=require("src.core.game5.field.Forest")
 local RailCamera=require("src.core.game5.field.RailCamera")
 local RailRoute=require("src.core.game5.field.RailRoute")
 local StoneView=require("src.core.game5.field.StoneView")
+local Effects=require("src.core.game5.field.Effects")
+local Rails=require("src.core.game5.field.Rails")
 local steps = {{"up",0,-1},{"down",0,1},{"left",-1,0},{"right",1,0}}
 local floor = math.floor
 
@@ -20,7 +22,7 @@ end
 function Route.project(g,x,y,h,rail,upper)
   if RailCamera.uses(g.player) then
     local cam=RailCamera.frame(g.field,g.player,g.motion)
-    if rail==nil and g.player.map~="zone:30" then rail=g.player.rail end
+    if rail==nil and not Rails.isMixed(g.player.map) then rail=g.player.rail end
     if cam then return RailCamera.project(cam,rail,x,y,h) end
     return
   end
@@ -35,6 +37,8 @@ function Route.project(g,x,y,h,rail,upper)
   elseif StoneView.uses(g.player) then
     h=(h or 0)+StoneView.height(g.field,g.player,x,y)
       -StoneView.height(g.field,g.player,g.player.x,g.player.y)
+  elseif g.player.map=="zone:342" then
+    h=(h or 0)+Effects.roof(g.field,g.player,x,y)-Effects.roof(g.field,g.player,g.player.x,g.player.y)
   end
   h = h or 0
   local depth = 1-(h*s+z*c)*inv
@@ -80,6 +84,13 @@ function Route.unproject(g,x,y)
     local gx,gy=at(16-focus)
     if StoneView.height(g.field,g.player,gx,gy)==16 then return gx,gy end
     return at(-focus)
+  elseif g.player.map=="zone:342" then
+    local focus=Effects.roof(g.field,g.player,g.player.x,g.player.y)
+    for _,h in ipairs({112,99.2,86.4}) do
+      local gx,gy=at(h-focus)
+      if Effects.roof(g.field,g.player,gx,gy)==h then return gx,gy end
+    end
+    return at(80-focus)
   end
   return at(0)
 end

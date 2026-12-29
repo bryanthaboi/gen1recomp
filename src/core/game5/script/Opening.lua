@@ -4,6 +4,18 @@
 local Opening = {}
 local starter = {[495]=0,[498]=1,[501]=2}
 
+-- Only reconstruct initial hide flags with a known reveal point.
+-- Member 866 sets these before play. The destination scripts own all
+-- changes from the first reveal onward, including an absent flag.
+local visitors={
+  ["zone:342"]={flag=780,var=0x40d2,reveal=1}, -- 866 +0x475, then 684 e4
+}
+local function initialVisitor(p,v)
+  if v and (p.vars[v.var] or 0)<v.reveal and p.flags[v.flag]==nil then
+    p.flags[v.flag]=true
+  end
+end
+
 -- In member 388 the covered cave entrance moves two tiles north until
 -- the web is removed. Reconstruct the same warp on Continue without
 -- applying the setup script to the shared map records.
@@ -43,6 +55,7 @@ function Opening.restore(p)
       if p.flags[flag]==nil then p.flags[flag]=true end
     end
   end
+  if p.stage>=5 then initialVisitor(p,visitors[p.map]) end
   return p
 end
 
@@ -58,6 +71,7 @@ function Opening.sync(p)
     end
   end
   if p.stage>=1 then -- bedroom, member 782
+    for _,v in pairs(visitors) do initialVisitor(p,v) end
     init(0x4030,starter[p.starter])
     init(0x4081,2)
     set(0x961,0x1f4,0x1f5,0x2a8)

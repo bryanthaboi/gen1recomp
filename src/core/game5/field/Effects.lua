@@ -1,4 +1,4 @@
--- Animated prop clips and billboard effects for the six starting zones.
+-- Animated prop clips and billboard effects.
 local Joints = require("src.core.game4.title.Joints")
 local Materials = require("src.core.game4.title.Materials")
 local Effects = {}
@@ -13,6 +13,8 @@ function Effects.clips(r,at,index,indoor)
   end
   if indoor then
     if index==140 then return {motion=Joints.new(read(0)),color=Materials.colorAnimation(read(1))} end
+  elseif index==290 then
+    return {motion=Joints.new(read(0)),scripted=index}
   elseif index==164 or index==165 then
     local open=Joints.new(read(0))
     return {motion=open,door={open=open,close=Joints.new(read(1))}}
@@ -22,6 +24,27 @@ function Effects.clips(r,at,index,indoor)
     -- Sparkles on the water and the two halves of the seasonal foliage.
     return {motion=Materials.textureAnimation(read(index==193 and 1 or 0))}
   end
+end
+
+function Effects.propFrame(p,prop,id,frames,time)
+  if prop and prop.map==p.map and prop.id==id then
+    return math.max(0,math.min(frames-1,floor(30*(time-prop.started))))
+  end
+  return 0
+end
+
+-- The tower roof has a lower walkway and a raised bell platform.
+-- Sample the two sloped cells where their centers meet the mesh.
+function Effects.roof(field,p,x,y)
+  x,y=floor(x+0.5),floor(y+0.5)
+  local id=field:cell(p,floor(x/32),floor(y/32))
+  local b=id and field:block(id)
+  if b and b.grid then
+    local at=b.grid+(x%32+y%32*32)*8
+    if b.r.u16(at+2)==586 then return 112 end
+    if b.r.u16(at)==8 and b.r.u16(at+2)==68 then return y==18 and 99.2 or 86.4 end
+  end
+  return 80
 end
 
 -- FIELD_DOOR_ANIME_OpenTask holds the final open pose until CloseTask.

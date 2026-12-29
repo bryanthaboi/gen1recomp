@@ -8,6 +8,7 @@ local FixedStep = require("src.core.FixedStep")
 local DeferredWrite = require("src.core.DeferredWrite")
 local Zoom = require("src.render.Zoom")
 local Volume = require("src.core.ds.Volume")
+local Rails = require("src.core.game5.field.Rails")
 local Route = require("src.core.game5.field.Route")
 local SaveData = require("src.core.SaveData")
 local DSHost = require("src.mods.DSHost")
@@ -335,7 +336,7 @@ end
 -- The plaza joins ordinary tiles to curved paths. Resolve both sides
 -- of the crossing with the same step for walking and interaction.
 local function usesPaths(p)
-  return p.rail~=nil or p.map=="zone:30"
+  return p.rail~=nil or Rails.isMixed(p.map)
 end
 
 local function hasIce(p)

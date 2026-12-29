@@ -178,6 +178,7 @@ local function propBank(cart,indoor,id)
       local at = entry.address
       local clips=Effects.clips(r,entry.clips,index,indoor) or Wheel.clips(r,entry.clips,index,indoor)
       entry.doorClips=clips and clips.door
+      entry.scripted=clips and clips.scripted
       entry.parts = meshes(r.sub(at,r.u32(at+8)),set,nil,clips and clips.motion,clips and clips.color)
     end
     return entry
@@ -223,7 +224,7 @@ function Scene:block(index,zone)
     local def = prop(id)
     local x,y,z = r.s32(p)/4096,r.s32(p+4)/4096,-r.s32(p+8)/4096
     local angle = r.u16(p+12)*math.pi/32768
-    block[#block+1] = {parts=def.parts,x=x,y=y,z=z,angle=angle,smoke=indoor and id==140}
+    block[#block+1] = {parts=def.parts,x=x,y=y,z=z,angle=angle,smoke=indoor and id==140,scripted=def.scripted}
     if def.door~=65535 then
       local door=prop(def.door)
       block[#block+1] = {parts=door.parts,door=door.doorClips,
@@ -304,12 +305,15 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   local wheel=p.map=="zone:64" and self.field.wheelScene
   local lifts=(zone.id==97 or zone.id==98) and require("src.core.game5.field.Lifts")
   local stones=StoneView.uses(p)
+  local roof=zone.id==342
   local cam
   if lifts then
     elevation=self.field.liftMotion and lifts.level(self.field,p,time)
       or lifts.ground(self.field,p,playerX,playerY)
   elseif stones then
     elevation=StoneView.height(self.field,p,playerX,playerY)
+  elseif roof then
+    elevation=Effects.roof(self.field,p,playerX,playerY)
   elseif wheel then
     x,y,scale,s,c,inv,elevation=Wheel.camera(wheel,time)
   elseif RailCamera.uses(p) then
@@ -367,6 +371,9 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
           local doorY = cy*32+floor(16+model.z/16)
           local action,frame = Effects.door(pose,doorX,doorY)
           animate(model.parts,frame or 0,model.door[action or "open"])
+        elseif model.scripted then
+          local frame=Effects.propFrame(p,self.field.scriptProp,model.scripted,model.parts.anim.frames,time)
+          animate(model.parts,frame,model.parts.anim)
         elseif model.parts.anim then
           animate(model.parts,model.smoke and smokeFrame or floor(30*time))
         end
@@ -465,6 +472,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
         local level=lifts and lifts.actorLevel(self.field,p,npc,time)
           or coaster and coaster.height(self.field,p,npc.x,npc.y)
           or stones and StoneView.height(self.field,p,npc.x,npc.y)
+          or roof and Effects.roof(self.field,p,npc.x,npc.y)
         actor(tex,npc.dir,npc.frame or 0,npc.x,npc.y,npc.lift,npc.textureIndex,false,npc.rail,level)
         if npc.icon then icon=npc end
       end
@@ -500,7 +508,8 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       shader:send("raise",icon.iconHeight+1.5)
       local level=lifts and lifts.actorLevel(self.field,p,icon,time)
         or coaster and coaster.height(self.field,p,icon.x,icon.y)
-        or stones and StoneView.height(self.field,p,icon.x,icon.y) or Forest.height(self.field,p,icon.x,icon.y)
+        or stones and StoneView.height(self.field,p,icon.x,icon.y)
+        or roof and Effects.roof(self.field,p,icon.x,icon.y) or Forest.height(self.field,p,icon.x,icon.y)
       local dx,dy,dz=(icon.x-x)*16,level-elevation,(icon.y-y)*16
       if cam then dx,dy,dz=RailCamera.offset(cam,icon.rail,icon.x,icon.y) end
       if dx then

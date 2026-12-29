@@ -131,7 +131,7 @@ local function enter(self)
   end
   if not zone.init then return end
   local g=self.g
-  if self.entry=="init" and zone.id==155 then
+  if self.entry=="init" and (zone.id==155 or zone.id==342) then
     require("src.core.game5.script.Opening").restore(g.player)
   end
   local r=Binary.reader((g.cart or g.field.cart):member("a/0/5/7",zone.init))
@@ -198,7 +198,9 @@ local function run(g, zone, entry, object,fn)
   local self = setmetatable({g=g, zone=zone, member=zone.init, bank=zone.text,
     entry=entry, object=object, at=0,depth=0,limit={left=4096}}, Script)
   local player, before = g.player, copy(g.player)
+  local prop=g.field and g.field.scriptProp
   local ok, err = pcall(chain,self,fn,entry)
+  if g.field then g.field.scriptProp=prop end
   if ok then
     if self.street~=nil then Streets.open(g,self.street or nil) end
     return true

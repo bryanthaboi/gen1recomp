@@ -85,7 +85,7 @@ function Field:mapName(id)
 end
 
 function Field:isRailMap(map)
-  return map~=Rails.mixed and self:supportsRail(map)
+  return not Rails.isMixed(map) and self:supportsRail(map)
 end
 
 function Field:supportsRail(map)
@@ -173,7 +173,7 @@ end
 
 -- Match the actor projection in the scene shader for touch controls.
 function Field:playerPoint(p)
-  if p.rail or p.map==Rails.mixed then
+  if p.rail or Rails.isMixed(p.map) then
     return require("src.core.game5.field.RailCamera").playerPoint(self,p)
   end
   local x,y,scale,s,c,inv = self:camera(p,p.x,p.y)
@@ -368,7 +368,7 @@ function Field:step(p,dir)
   local x,y=Rails.adjacent(p.x,p.y,dir)
   if not x then return "wall" end
   local kind,err,upper=self:tile(p,x,y)
-  if p.map==Rails.mixed and kind=="wall" and not err and self:attribute(p,p.x,p.y)==163 then
+  if Rails.isMixed(p.map) and kind=="wall" and not err and self:attribute(p,p.x,p.y)==163 then
     local _,flags=gridAttributes(self,p,x,y)
     if flags and flags%2==1 then return Rails.fromGrid(self,p,dir) end
   end
