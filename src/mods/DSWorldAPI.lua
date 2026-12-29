@@ -425,9 +425,13 @@ function M.useItem(N, game, _, id, opts)
   return true
 end
 
-function M.mapOverview(N, game)
-  local view, markers = N.overview(game)
-  if not view then return nil, "no overworld" end
+function M.mapOverview(N, game, _, id, opts)
+  local map = game.player.map
+  if id ~= nil and id ~= N.name(game, map) then map = N.map(game, id) end
+  if not map then return nil, "unknown map: " .. tostring(id) end
+  if opts ~= nil and type(opts) ~= "table" then return nil, "invalid overview options" end
+  local view, markers = N.overview(game, map, opts and opts.taken == true)
+  if not view then return nil, "that map has no tiles" end
   local fromX, fromY = math.min(0, view.left), math.min(0, view.top)
   local width, height = view.left + view.width - fromX, view.top + view.height - fromY
   local margin, rows = (" "):rep(view.left - fromX), {}
@@ -440,7 +444,7 @@ function M.mapOverview(N, game)
       rows[y - fromY + 1] = margin .. table.concat(row)
     end
   end
-  return { mapId = N.name(game, game.player.map), width = width, height = height, rows = rows,
+  return { mapId = N.name(game, map), width = width, height = height, rows = rows,
     markers = markers, x0 = view.left, y0 = view.top, originX = fromX, originY = fromY, block = N.block() }
 end
 

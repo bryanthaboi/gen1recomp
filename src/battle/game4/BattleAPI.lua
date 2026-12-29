@@ -350,7 +350,7 @@ function BattleAPI.new(source)
     end
     local play, reason = intents[intent.kind](battle, intent, game)
     if not play then return nil, reason end
-    local done, why = play(function(key) game:action(key) end)
+    local _, why = play(function(key) game:action(key) end)
     if why then return nil, why end
     lastIntent = intent.id
     return true

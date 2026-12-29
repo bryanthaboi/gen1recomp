@@ -187,4 +187,45 @@ DSHost.game=opened
 T.eq(w:bag()[2].items[1].count,2,"then the Potion stays")
 
 Runtime.events,Runtime.hooks,Runtime.errors=oldEvents,oldHooks,oldErrors
+do
+  local Ids=require("src.mods.gen4.Ids")
+  local Maps=require("src.core.game4.Maps")
+  local here=w:current().mapId
+  local seen,count,bad={},{item=0,hidden=0},0
+  for number in pairs(Maps.all) do
+    local id=Ids.map(number)
+    local view,why=id and w:mapOverview(id)
+    if id and Maps[number] then
+      if not view or view.mapId~=id then bad=bad+1 print(id,why) end
+      for _,m in ipairs(view and view.markers or {}) do
+        if m.kind=="item" or m.kind=="hidden" then
+          count[m.kind]=count[m.kind]+1
+          if seen[m.id] or not m.item or m.count<1 or m.taken~=false then bad=bad+1 print(m.id,m.item,m.count,m.taken) end
+          seen[m.id]=m
+        end
+      end
+    end
+  end
+  T.eq(bad,0,"every open map has an overview")
+  T.check(count.item>150 and count.hidden>150,("with %d Item Balls and %d hidden items"):format(count.item,count.hidden))
+  T.eq(w:current().mapId,here,"and the player stays where they are")
+  T.same(w:mapOverview(here),w:mapOverview(),"the player's own map is the default")
+  local none,why=w:mapOverview("NOWHERE")
+  T.check(none==nil and why:find("unknown map",1,true),"an unknown map is refused")
+  local ball,spot
+  for number in pairs(Maps.all) do
+    for _,o in ipairs(Maps[number] and game.world:allObjects(number) or {}) do
+      if o.item and o.flag~=0 and not ball then ball={map=Ids.map(number),flag=o.flag,id=Ids.map(number).."_obj_"..o.id} end
+    end
+  end
+  local function find(map,id,opts)
+    for _,m in ipairs(w:mapOverview(map,opts).markers) do if m.id==id then return m end end
+  end
+  T.check(find(ball.map,ball.id),"an Item Ball is there")
+  r.p.flags[tostring(ball.flag)]=true
+  T.eq(find(ball.map,ball.id),nil,"and gone once it is taken")
+  spot=find(ball.map,ball.id,{taken=true})
+  T.check(spot and spot.taken==true and spot.item==seen[ball.id].item,"unless a mod asks for those too")
+  r.p.flags[tostring(ball.flag)]=nil
+end
 T.finish()

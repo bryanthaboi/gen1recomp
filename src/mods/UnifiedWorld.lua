@@ -707,6 +707,9 @@ function UnifiedWorld.new(gameProvider, generation, version, modId, engineRequir
         end
       end
       return handle
+    elseif name == "mapOverview" and generation < 4 and a ~= nil then
+      local here = api:current()
+      if not here or here.mapId ~= a then return nil, "only the map the player is on" end
     elseif name == "canReorderParty" then
       local ok = ready(game, api)
       return ok ~= nil and #partyOf(game) > 1

@@ -892,7 +892,7 @@ world need the player to be idle in the field.
 | `npc(map, ref)` | `scriptMove`, `marchInPlace`, `stepNow`, `face`, `placeAt`, `setPassable`, `setAppearance`, `position`, `isMoving`, `canStep` | Same |
 | `effectiveEncounters(map, terrain, opts)` | `opts.daytime` picks the time of day | `opts.season` is `SPRING`, `SUMMER`, `AUTUMN` or `WINTER` |
 | `availableFieldActions()`, `useFieldAction(id, opts)` | `bicycle`, `fish` and every field move of the party that works here, except Fly | Same |
-| `mapOverview()` | Rows of tiles plus `x0` and `y0`, where the map starts on the shared outdoor grid. `markers` also has `trainer`, with `defeated`, `trainerId`, `name`, `facing`, `sprite` for `picture("person", …)` and an `id` that `npc` takes and that stays the same | Same. A few people in the stadiums have no picture and no `sprite` |
+| `mapOverview(mapId, opts)` | Rows of tiles plus `x0` and `y0`, where the map starts on the shared outdoor grid. `markers` also has `trainer`, with `defeated`, `trainerId`, `name`, `facing`, `sprite` for `picture("person", …)` and an `id` that `npc` takes and that stays the same | Same. A few people in the stadiums have no picture and no `sprite` |
 | `liveMaps()`, `invalidateMap(map)` | The current map and its neighbours | Same |
 
 `rows[1]` of `mapOverview()` is the row `y = originY`, and its first letter is
@@ -905,6 +905,13 @@ paths and no grid. `x` and `y` are the tile of the map there too: in `current()`
 `markers`. `mapOverview()` shows every tile a path covers, and paths that cross
 over each other share tiles. `current().rail` has the place on the path as
 `line`, `distance` and `lane`, and is absent anywhere else. `warpTo` can't land on a path.
+
+`mapOverview(mapId)` works for every map, also one the player isn't on.
+Without an ID it is the player's own. The older games refuse any other map.
+Markers of the kinds `item` and `hidden` have a lasting `id`, the `item`, its
+`count` and `taken`. Those already picked up are left out, as in the older
+games, unless you ask with `mapOverview(mapId, {taken = true})`. Use `nil` for
+the map to ask for the player's own.
 
 `replaceBlock` and `activeBlockAt` don't apply. DS maps are 3D models with
 no set of blocks to pick from. Spawned people last until the adventure is
