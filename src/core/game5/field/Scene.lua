@@ -44,6 +44,7 @@ local shader = [[
   uniform float coverage;
   uniform vec3 light;
   uniform bool lit;
+  uniform vec3 tone;
   uniform vec4 lampColor[4];
   uniform vec4 lampDir[4];
   uniform vec3 diffuse;
@@ -60,6 +61,7 @@ local shader = [[
   attribute vec4 VertexNormal;
   // The geometry engine adds its lights in 32 levels per channel.
   vec3 relight() {
+    if (actor) return tone;
     if (!lit || VertexNormal.w < 0.5) return vec3(-1.0);
     vec3 n = VertexNormal.xyz;
     n = vec3(dot(n.xz, turn), n.y*length(turn), dot(n.xz, vec2(-turn.y,turn.x)))/length(turn);
@@ -530,6 +532,13 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   shader:send("lampDir",unpack(dirs))
   shader:send("lit",false)
   shader:send("light",plain)
+  local person,none=Light.person(lamps),{-1,-1,-1}
+  local tone,soft={},{}
+  for i,c in ipairs(person) do
+    tone[i]=c>0 and 2*c+1 or 0
+    soft[i]=(tone[i]+1)/64
+  end
+  shader:send("tone",none)
   shader:send("fogColor",weather and weather.color or plain)
   shader:send("fogRange",weather and {weather.offset,weather.step} or {0,0})
   shader:send("lamp",require("src.core.game5.field.Dark").radius(self.field,p,time))
@@ -752,7 +761,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
         width=art and art.width or img:getWidth(),height=art and art.height or img:getHeight(),
         x=self.view.x+offset[1],y=elevation+offset[2],z=self.view.z+offset[3],
         foot=art and art.height+1-(art.feet or art.height) or 3*img:getHeight()/32,
-        jump=0,scale=art and size or size*32/img:getHeight(),alpha=art and npc and npc.alpha or 1}
+        jump=0,scale=art and size or size*32/img:getHeight(),alpha=art and npc and npc.alpha or 1,light=soft}
     end
     self.quad:setTexture(img)
     shader:send("mirror",flip)
@@ -777,7 +786,9 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       quad:setTexture(img)
       g.setColor(1,1,1,npc and npc.alpha or 1)
     end
+    shader:send(art and "light" or "tone",art and soft or tone)
     put(quad)
+    shader:send(art and "light" or "tone",art and plain or none)
     g.setColor(1,1,1,1)
     if revealed then g.setDepthMode("lequal",true) end
   end
@@ -833,7 +844,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     local stride = math.abs(ox)+math.abs(oy)
     local frame = stride>0.5 and 1+(p.x+p.y)%2 or 0
     -- Walking and running each have their own four sets of three poses.
-    if stepDuration and stepDuration<=0.1 then frame=frame+12 end
+    if stepDuration and (motion and motion.running or stepDuration<=0.1) then frame=frame+12 end
     local hop=cam and cam.hop
     if not player.hidden and self.field.unseen~=p.map and not SubwayTrain.aboard(self.field,p) then
       local held=self.field.heldItem
@@ -858,12 +869,17 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       -- The actor quad puts feet near its lower edge. Use its center
       -- instead for FLDEFF_GRASS's 32x32 billboard, nine units high.
       shader:send("raise",-13)
+      -- short_grass_wi and long_grass_wi share the material of the ground.
+      local blade=Light.level(lamps,1,{25,25,25},{31,31,31},{0,0,0},{0,1,0})
+      for i,c in ipairs(blade) do blade[i]=c>0 and 2*c+1 or 0 end
+      shader:send("tone",blade)
       Effects.grass(self.grass,time,function(gx,gy,index)
         self.quad:setTexture(self:effect(season,index))
         local ground=cam and elevation or Forest.height(self.field,p,gx,gy)
         shader:send("offset",{(gx-x)*16,9+ground-elevation,(gy-y)*16-2})
         put(self.quad)
       end)
+      shader:send("tone",none)
     end
     if icon then
       shader:send("mirror",false)

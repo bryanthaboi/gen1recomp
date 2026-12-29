@@ -11,6 +11,10 @@ end
 local function number(a)
   return a.script%1000
 end
+local function battles(a)
+  return a.trainer and a.trainer>0 and a.script and (a.script>3000 and a.script<=3615 or a.script>5000 and a.script<=5615)
+end
+function Trainers.number(a) return battles(a) and number(a) or nil end
 local function pair(actors,a)
   local other=a.script>5000 and a.script-2000 or a.script+2000
   for _,b in ipairs(actors) do
@@ -29,8 +33,7 @@ function Trainers.spotted(g)
   if not field.actors then return end
   local actors=field:actors(p)
   for _,a in ipairs(actors) do
-    if a.trainer and a.trainer>0 and (a.script>3000 and a.script<=3615 or
-        a.script>5000 and a.script<=5615) and not defeated(p,number(a)) and delta[a.dir] then
+    if battles(a) and not defeated(p,number(a)) and delta[a.dir] then
       local d=delta[a.dir]
       for i=1,math.min(a.sight or 0,32) do
         local x,y=a.x+d[1]*i,a.y+d[2]*i

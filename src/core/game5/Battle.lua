@@ -869,7 +869,8 @@ end
 function Battle:begin(p,kind,options)
   options=options or {}
   DSStatus.reset()
-  self.tape,self.judge=options.tape,options.judge
+  self.tape,self.judge,self.duel=options.tape,options.judge,options.duel
+  self.choosing=nil
   self.mode,self.effect,self.cameraStart=nil,nil,nil
   self.age,self.appeared,self.panel=0,{},0
   if self.view then self.view.art.atlases={} end
@@ -955,6 +956,7 @@ function Battle:update(dt)
   self.age=self.age+dt
   local before=self.elapsed
   self.elapsed=self.elapsed+dt
+  if self.mode=="wait" then return self.duel:poll(self) end
   local playing=self.tape and self.tape.playing
   if self.mode~="message" then
     if playing then
@@ -980,7 +982,7 @@ local commands={
 }
 
 function Battle:press(key)
-  if not self.script then return end
+  if not self.script or self.mode=="wait" then return end
   if self.tape and self.tape.playing then
     if key=="b" or key=="start" then return self:halt("stop") end
     if self.mode~="message" or key~="a" then return end

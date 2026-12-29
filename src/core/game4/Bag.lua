@@ -463,7 +463,11 @@ local function toParty(self,action,id)
   party.audio,party.game,party.refuseEggs=self.audio,self.game,true
   if self.partySlot and p.party[self.partySlot] then party.cursor=self.partySlot end
   self.party=party
-  if action==USE and Treat.alone(id) then Treat.start(party,id,close,done) end
+  if action==USE and Treat.alone(id) then return Treat.start(party,id,close,done) end
+  if self.single and p.party[self.single.slot] then
+    party.cursor=self.single.slot
+    party.onTarget(party.cursor)
+  end
 end
 
 -- A machine says what is in it first.
@@ -543,6 +547,12 @@ local function run(self,id)
   end
   if (id==76 or id==77 or id==79) and (p.repel or 0)>0 then return tell(self,10,63) end
   tell(self,40,37,p.name)
+end
+
+function Bag.usable(cart,id)
+  local record=DSMechanics.itemEffect(id)
+  if record then return record.field~=false end
+  return Inventory.fieldUse(cart,id)~=0
 end
 
 local function use(self,id)
@@ -805,8 +815,21 @@ function Bag:mousepressed(x,y,button)
   end
 end
 
+function Bag.useOne(game,id,slot)
+  local bag
+  bag=Bag.new(game.cart,game.player,function()
+    if game.menu==bag then game.menu,game.fieldPanel=nil,nil end
+  end)
+  bag.game,bag.audio,bag.single,bag.partySlot=game,game.audio,{slot=slot},slot
+  enter(bag,Inventory.pocket(id))
+  for i,one in ipairs(bag.items) do if one==id then bag.selection=i end end
+  game.menu,game.fieldPanel=bag,true
+  use(bag,id)
+end
+
 function Bag:update(dt)
   if self.party then return self.party:update(dt) end
+  if self.single and not (self.actions or self.notice or self.question or self.game.battle) then return self.onClose() end
   self.running=true
   self.elapsed = self.elapsed + dt
   local message=self.words and self.words.message

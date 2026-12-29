@@ -4,7 +4,8 @@ local Outfit=require("src.core.game5.activities.Outfit")
 local Records=require("src.core.game5.activities.MusicalRecords")
 local Lifecycle=require("src.core.game5.Lifecycle")
 local Musical={}
-Musical.shows={"Stardom","Forest Stroll","A Sweet Soirée","Exciting Nimbasa"}
+
+function Musical.title(g,show) return g.text:get(286,28+show,true) end
 
 function Musical.eligible(cart,mon)
   local outfit,err=Outfit.new(cart,mon)
@@ -37,7 +38,7 @@ function Musical.select(g)
   if #indices==0 then return false end
   local names={}
   for i,index in ipairs(indices) do names[i]=g.battle:label(g.player.party[index]) end
-  local selected=require("src.core.game5.menu.Services").choose(g,"Choose a performer",names)
+  local selected=require("src.core.game5.menu.Services").choose(g,"",names)
   return indices[selected] or false
 end
 
@@ -96,32 +97,72 @@ function Musical.seat(g,state)
   Lifecycle.setFlag(g,0x146,false)
 end
 
+-- Bank 286, the texts of member 892.
+local function line(g,id)
+  return (g.text:get(286,id,true):gsub("{be01:0}\n?","\f"):gsub("{be00:0}",""):gsub("\f$",""))
+end
+local function choose(g,ids)
+  local rows={}
+  for i,id in ipairs(ids) do rows[i]=line(g,id) end
+  local index=require("src.core.game5.menu.Services").choose(g,"",rows)
+  return index and index<#rows and index or nil
+end
+
+-- +0x083d: Yes, No and Info, which explains one topic after another.
+local function join(g,welcome,again)
+  g:say(line(g,welcome))
+  while true do
+    local answer=require("src.core.game5.menu.Services").choose(g,"",{line(g,35),line(g,36),line(g,37)})
+    if answer~=3 then return answer==1 end
+    while true do
+      g:say(line(g,59))
+      local topic=choose(g,{60,62,64,66,68,34})
+      if not topic then break end
+      g:say(line(g,59+topic*2))
+    end
+    g:say(line(g,again))
+  end
+end
+
+-- +0x0a60
+local function performer(g)
+  local able,err=Musical.available(g.cart,g.player)
+  if err then return nil,err end
+  if not able then return nil,line(g,44) end
+  g:say(line(g,4))
+  local index
+  index,err=Musical.select(g)
+  return index or nil,err
+end
+
+-- +0x0802
+local function goodbye(g) g:say(line(g,2)) end
+
 -- Event 10441, the counter for Musicals with friends.
 function Musical.together(g)
-  local prompt=g.text:get(286,43,true):gsub("{be01:0}\n?","\f")
-  if g:ask(prompt) then g:say("Musicals with friends are not available yet.") end
+  if join(g,43,54) then g:say("Musicals with friends are not available yet.") end
+  goodbye(g)
 end
 
 function Musical.play(g,state,practice)
-  if require("src.core.game5.Inventory").count(g.player,578)==0 then
-    return g:say("You need the Prop Case.")
-  end
-  local choose=require("src.core.game5.menu.Services").choose
-  local index,err=Musical.select(g)
-  if err then return g:say(err) end
-  if not index then return end
+  if not join(g,practice and 56 or 0,practice and 58 or 54) then return goodbye(g) end
+  local index,err=performer(g)
+  if err then g:say(err) end
+  if not index then return goodbye(g) end
   local show
   if not practice then
-    show=choose(g,"Choose a Musical",Musical.shows)
-    if not show then return end
+    g:say(line(g,3))
+    show=choose(g,{29,30,31,32,34})
+    if not show then return goodbye(g) end
   end
+  g:say(line(g,practice and 57 or 1))
   local outfit,reason=dress(g,index)
   if not outfit then return g:say(reason) end
   if practice then
-    g:say(outfit.count.." Props equipped, including "..#outfit.hands.." hand Props.")
-  elseif g:ask("Begin "..Musical.shows[show].."?") then
+    goodbye(g)
+  else
     local performance=require("src.core.game5.activities.MusicalPerformance")
-    local result,stage=performance.play(g,state,show,Musical.shows[show],g.player.party[index],outfit)
+    local result,stage=performance.play(g,state,show,Musical.title(g,show),g.player.party[index],outfit)
     if not result then
       if stage then g:say(stage) end
       return
@@ -132,13 +173,6 @@ function Musical.play(g,state,practice)
     local taken=Records.photo(stage,result,require("src.core.game5.Clock").date(g.player))
     Photo.open(g,taken)
     if g:ask((g.text:get(78,3):gsub("\n"," "))) then state.photo=taken end
-    local lines={}
-    for rank,i in ipairs(result.order) do
-      local name=stage.names[i]..(i==result.player and " (you)" or "")
-      lines[rank]=rank..". "..name.."  "..result.scores[i]
-    end
-    g:say(lines[1].."\n"..lines[2].."\f"..lines[3].."\n"..lines[4]
-      .."\fAppeals used "..stage.appeals.."\nBest "..state.shows[show])
   end
 end
 

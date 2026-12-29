@@ -143,4 +143,30 @@ if real.black and real.heartgold then
   local out = Model.convert("black", "heartgold", Txn.newAdapter(game("black", MAKE.black(495)), "black"):pack(MAKE.black(495)))
   T.check(not out.ok, "a Snivy can't go to HeartGold")
 end
+local EVERY = {
+  heartgold = { pid = 0x92345679, otId = 9, otSecret = 65535, ot = "KAZ", otGender = 1, language = 3, nickname = "Smoky",
+    metTerrain = 24, metDate = "2010-03-14", metLocation = 2010, eggDate = "2010-03-13", eggLocation = 3001, metGame = 8,
+    fateful = true, pokerus = 18, markings = 63, shinyLeaves = 31, ribbons = { ["12"] = true }, cool = 1, beauty = 2,
+    cute = 3, smart = 4, tough = 5, sheen = 6, ball = 500, item = 234 },
+  black = { pid = 0xF2345679, otId = 9, otSecret = 65535, otName = "KAZ", otGender = 1, language = 3, nickname = "Smoky",
+    metOn = { 10, 9, 18 }, metLocation = 60001, metLevel = 1, eggOn = { 10, 9, 17 }, eggLocation = 30002, origin = 21,
+    fateful = true, pokerus = true, shiny = true, nature = 7, item = 234, form = 1, ability = 120, abilitySlot = 1,
+    evs = { 1, 2, 3, 4, 5, 6 }, ivs = { 31, 1, 2, 3, 4, 5 }, iv = 31, ball = 25 },
+}
+for version, extra in pairs(EVERY) do
+  if real[version] then
+    local mon = MAKE[version](version == "black" and 550 or 25, extra)
+    if version == "black" then
+      mon.maxHp = require("src.core.game5.battle.Data").new(cart.black):stat(mon, 1)
+      mon.hp = mon.maxHp
+    end
+    local sent = Project.copy(mon)
+    sent.friendship = 70
+    local _, got = trade(version, version, mon, version .. ", every field")
+    for key, value in pairs(got and sent or {}) do
+      T.eq(TradeConvert.canonical({ got[key] }), TradeConvert.canonical({ value }), version .. ": " .. key .. " survives a trade")
+    end
+  end
+end
+
 T.finish("union_trade_ds")

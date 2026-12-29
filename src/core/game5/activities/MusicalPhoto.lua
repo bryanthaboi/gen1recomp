@@ -36,7 +36,7 @@ function Photo.open(g,photo)
       raised=actor.top and not trait(g.cart,actor.id,actor.form).grounded}
   end
   return require("src.core.game5.menu.Services").open(g,Photo,{cast=cast,date=dated(g,photo),
-    title=require("src.core.game5.activities.Musical").shows[photo.show],scene=Scene.curtain(g.cart)})
+    title=require("src.core.game5.activities.Musical").title(g,photo.show),scene=Scene.curtain(g.cart)})
 end
 
 return Photo

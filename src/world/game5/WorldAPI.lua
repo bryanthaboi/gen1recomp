@@ -1,3 +1,5 @@
+local DSPictures = require("src.mods.DSPictures")
+local DSSprites = require("src.mods.DSSprites")
 local DSWorldAPI = require("src.mods.DSWorldAPI")
 local Lifecycle = require("src.core.game5.Lifecycle")
 local Gear = require("src.core.game5.battle.Gear")
@@ -32,6 +34,9 @@ function N.landing(game, map, x, y)
   return open((game.field:tile(at, x, y)))
 end
 function N.species(game, id) return Records.number(game, "species", id) end
+function N.item(game, number) return Records.name(game, "item", number) end
+function N.itemNumber(game, id) return Records.number(game, "item", id) end
+function N.speciesNumber(game, id) return Records.number(game, "species", id) end
 function N.speciesName(game, number) return Records.name(game, "species", number) end
 
 function N.overworld(game) return game.field end
@@ -231,6 +236,46 @@ local function share(game, list, opts)
   return nil, "softboiled target unavailable"
 end
 
+function N.pictured(_, mon)
+  return { species = mon.id, form = mon.form or 0, gender = mon.gender, shiny = mon.shiny == true, egg = mon.egg == true, native = mon }
+end
+function N.portrait(game, mon, back)
+  game.modArt = game.modArt or require("src.core.game5.battle.Art").new(game.cart)
+  local atlas, quad = game.modArt:pose({ id = mon.species, form = mon.form, gender = mon.gender, shiny = mon.shiny }, 0, back)
+  return { image = atlas.image, quad = quad, width = atlas.width, height = atlas.height }
+end
+function N.icon(game, mon)
+  local id = mon.egg and 650 or mon.species
+  return require("src.core.game4.UiArt").tiles(game.cart, "a/0/0/7", id * 2 + 7, 0, 4, 4, {
+    palette = mon.egg and 1 or game.cart:member("menu_tables", 0):byte(id + 1) % 16,
+    ramp = not mon.egg and DSSprites.monRamp(id) or nil })
+end
+function N.itemIcon(game, id)
+  local tile, palette = Inventory.icon(game.cart, id)
+  return require("src.core.game4.UiArt").tiles(game.cart, "a/0/2/5", tile, palette, 4, 4)
+end
+local function hero(game) return game.player.gender == "girl" and 9 or 6 end
+function N.playerSprite(game) return DSSprites.look(hero(game)) end
+function N.person(game, number, facing, player)
+  local texture = player and hero(game) or game.field.models[number]
+  local image, mirror = game.field:view():sprite(texture, facing, 0)
+  return DSPictures.whole(image, { mirror = mirror and true or false })
+end
+
+N.pockets = { "ITEMS", "MEDICINE", "TMS_HMS", "BERRIES", "KEY_ITEMS" }
+function N.pocketName(game, pocket) return game.text:get(55, pocket - 1) end
+function N.bag(game, pocket)
+  local out = {}
+  for _, id in ipairs(Inventory.list(game.cart, game.player)) do
+    if Inventory.info(game.cart, id).pocket == pocket - 1 then
+      out[#out + 1] = { number = id, name = game.text:get(54, id), count = Inventory.count(game.player, id) }
+    end
+  end
+  return out
+end
+function N.usable(game, id) return Inventory.usable(game.cart, id) and true or false end
+function N.use(game, id, slot) game:useItem(id, slot) end
+
 function N.actions(game)
   local p, out = game.player, {}
   local function add(id, label, use)
@@ -288,6 +333,29 @@ function N.actions(game)
   return out
 end
 
+function N.townMap(game)
+  local TownMap = require("src.core.game5.menu.TownMap")
+  local rows = TownMap.rows(game)
+  game.cart:archive(TownMap.art)
+  local map = { width = 256, height = 192, places = {},
+    draw = function(x, y, scale) TownMap.picture(game, x, y, scale) end }
+  for i, row in ipairs(rows) do
+    if row.current then map.x, map.y = row.x, row.y end
+    map.places[i] = { mapId = Lifecycle.mapId(game, row.map), name = row.name, region = "UNOVA",
+      x = row.x, y = row.y, visited = row.visited, fly = row.fly and true or false, current = row.current }
+  end
+  return map
+end
+
+function N.busy(game)
+  if game.adopted and game.adopted.battle then return "battle" end
+  if game.mode == "dialogue" then return "dialog" end
+  if game.mode ~= "field" then return "menu" end
+  if game.script or game.pending then return "script" end
+  if game.motion or game.route then return "moving" end
+  return not N.idle(game) and "script" or nil
+end
+
 function N.overview(game)
   local p, field = game.player, game.field
   local zone = field:zone(p.map)
@@ -324,6 +392,11 @@ function N.overview(game)
   for _, actor in ipairs(field:actors(p)) do
     if not actor.rail and actor.script and actor.script >= 7000 and actor.script <= 7305 then
       markers[#markers + 1] = { kind = "item", x = actor.x, y = actor.y }
+    end
+    local number = not actor.rail and require("src.core.game5.script.Trainers").number(actor)
+    if number then
+      markers[#markers + 1] = { kind = "trainer", x = actor.x, y = actor.y,
+        defeated = p.defeatedTrainers and p.defeatedTrainers[number] and true or false }
     end
   end
   for _, sign in ipairs(zone.signs) do

@@ -35,6 +35,8 @@ local function measure(sum,b)
   return sum
 end
 
+Recording.measure=measure
+
 local function tape(seed)
   return setmetatable({roll=Random.new(seed),seed=seed,sum=7,at=0,log={}},Tape)
 end

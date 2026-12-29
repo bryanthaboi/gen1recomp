@@ -20,7 +20,7 @@ local function browse(g,remote,query)
   local at
   while true do
     local names={}
-    for i,row in ipairs(rows) do names[i]=i..". "..row.name.."   "..Musical.shows[row.photo.show] end
+    for i,row in ipairs(rows) do names[i]=i..". "..row.name.."   "..Musical.title(g,row.photo.show) end
     at=choose(g,label(g,42),names,at)
     if not at then return end
     require("src.core.game5.activities.MusicalPhoto").open(g,rows[at].photo)
