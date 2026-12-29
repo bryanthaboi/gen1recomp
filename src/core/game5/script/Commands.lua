@@ -67,7 +67,8 @@ C[0x21] = function(s)
     s.afterEvent=entry
     return
   end
-  assert(not s.nextEntry and entry>0 and (nextOp==0xc4 or nextOp==0xbf or nextOp==0xc2 or pit),
+  local station=s.member==836 and s.entry==8 and entry==10342 and nextOp==0x1ae
+  assert(not s.nextEntry and entry>0 and (station or nextOp==0xc4 or nextOp==0xbf or nextOp==0xc2 or pit),
     "unsupported arrival script")
   s.nextEntry=entry
 end
@@ -122,6 +123,8 @@ local function message(s,id,system)
   -- to the repeat question's choice. Only inspect the instructions here.
   local jump=s.pc
   if nextOp==0x23 and jump+6<=s.r.size then jump=jump+4 end
+  -- Anville Town's traders record their introduction in a variable.
+  if nextOp==0x28 and jump+8<=s.r.size and s.r.u16(jump+6)==0x1e then jump=jump+6 end
   if jump+6<=s.r.size and s.r.u16(jump)==0x1e then
     local target=jump+6+s.r.s32(jump+2)
     prompt=target>=s.base and target+2<=s.r.size and s.r.u16(target)==0x47
@@ -129,7 +132,7 @@ local function message(s,id,system)
   -- Some questions initialize their result register before opening the
   -- choice. Leave that instruction to the normal bounded dispatch.
   if nextOp==0x28 and s.pc+10<=s.r.size then
-    prompt=s.r.u16(s.pc+6)==0x47 and s.r.u16(s.pc+2)==s.r.u16(s.pc+8)
+    prompt=prompt or s.r.u16(s.pc+6)==0x47 and s.r.u16(s.pc+2)==s.r.u16(s.pc+8)
   end
   text=fill(s,text)
   if system and not s.focus then s.g.speaker="system" end
@@ -479,6 +482,7 @@ C[0xc4] = function(s)
   local gates=require("src.core.game5.script.Gates")
   if gates.index(s) then return gates.transfer(s,id,x,height,y,dir) end
   if s.member==428 then return Road.transfer(s,id,x,height,y,dir) end
+  if require("src.core.game5.script.Trains").transfer(s,id,x,height,y,dir) then return end
   local summit=s.member==426 and s.entry==1 and s.nextEntry==4 and id==205 and x==179
       and height==3 and y==146 and dir==0 and s:read(0x40a7)==9
   local relic=s.member==330 and s.entry==1 and s.nextEntry==5 and id==158 and x==61
@@ -575,7 +579,9 @@ end
 C[0x1b1] = function(s)
   if s.fade=="reveal" or s.fade=="fastReveal" then s.g.blackHold=nil end
   if s.fade=="cover" then Scenes.cover(s.g,"field",8)
-  elseif s.fade=="reveal" then Scenes.reveal(s.g,8)
+  elseif s.fade=="reveal" then
+    s.g.blackHold=nil
+    Scenes.reveal(s.g,8)
   elseif s.fade=="fastCover" then Scenes.cover(s.g,"field",4)
   elseif s.fade=="fastReveal" then Scenes.reveal(s.g,4)
   else error("unknown fade") end
@@ -662,4 +668,5 @@ end
 require("src.core.game5.script.RoyalUnova").install(C)
 require("src.core.game5.script.City").install(C)
 require("src.core.game5.script.Shops").install(C)
+require("src.core.game5.script.Trains").install(C)
 return C
