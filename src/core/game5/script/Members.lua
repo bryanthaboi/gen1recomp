@@ -359,12 +359,15 @@ function Members.install(C)
     local p=s.g.player
     p.services=p.services or {visited={},claimed={},care={},objects={}}
     p.services.trades=p.services.trades or {}
-    p.services.trades[slot]=s.g.battle:label(assert(p.party[index+1],"missing party member"))
+    local mon=assert(p.party[index+1],"missing party member")
+    p.services.trades[slot]={name=s.g.battle:label(mon),level=mon.level,nature=mon.nature,
+      gender=mon.gender,abilitySlot=mon.abilitySlot}
   end
   C[0x242]=function(s)
     local slot,key=s:value(),s:value()
     local trades=s.g.player.services and s.g.player.services.trades
-    s.slots[key]=assert(trades and trades[slot],"missing traded Pokémon")
+    local record=assert(trades and trades[slot],"missing traded Pokémon")
+    s.slots[key]=type(record)=="table" and record.name or record
   end
   C[0x1bf]=function(s)
     local dest,id,index=s:word(),s:value(),s:value()

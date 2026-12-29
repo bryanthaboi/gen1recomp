@@ -790,7 +790,9 @@ function Battle:begin(p,kind,options)
     if self.facility then
       -- The activity owns both temporary teams and awards its own points.
       trainer=options.facilityTrainer
-    elseif kind=="trainer" then trainer=self.data:trainer(options.trainerId)
+    elseif kind=="trainer" then
+      trainer=self.data:trainer(options.trainerId)
+      if options.returned then trainer.party[1]=self.data:returned(trainer.party[1],options.returned) end
     else
       assert(kind=="bianca" or kind=="cheren","Unknown encounter kind")
       trainer=select(3,self.data:rival(kind,p.starter))

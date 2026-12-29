@@ -261,17 +261,22 @@ C[0x74] = function(s)
       {id=actor.id,dir=opposite[s.g.player.dir],turn=true}}},1/60)
   end
 end
-local function battle(s,ally)
-  local id,partner,mode=s:value(),s:value(),s:word()
+local function battle(s,ally,returned)
+  local id,partner,mode=s:value(),s:value(),returned and s:value() or s:word()
   assert(mode<=1,"unsupported trainer battle")
+  if returned then
+    local trades=s.g.player.services and s.g.player.services.trades
+    returned=trades and trades[s:value()] or nil
+  end
   -- The two actors of a shared doubles team resolve to one roster.
   s.result=s.g:fight("trainer",{trainerId=id,secondTrainerId=partner~=0 and partner~=id and partner or nil,
-    allyTrainerId=ally})
+    allyTrainerId=ally,returned=type(returned)=="table" and returned or nil})
   assert(s.result=="win" or s.result=="lose","missing battle result")
   s.trainer=id
 end
 C[0x85] = function(s) battle(s) end
 C[0x86] = function(s) battle(s,s:value()) end
+C[0x94] = function(s) battle(s,nil,true) end
 C[0x8c] = function(s)
   assert(s.result=="lose","blackout without defeat")
   assert(require("src.core.game5.Story").blackout(s.g))
