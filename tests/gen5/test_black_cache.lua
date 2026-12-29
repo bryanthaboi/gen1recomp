@@ -300,8 +300,8 @@ if rom then
     -- Preserve both the archive length and the declared member count.
     local index = ({[stadium]=0,[cruise]=20,[castle]=9,[statue]=25,["a/0/8/6"]=0,["a/1/4/9"]=0,["a/0/7/4"]=0})[path] or 1
     local entry = chunks.BTAF.offset + 12 + 8*index
-    local rawTable = path == street or path == "a/1/0/5" or path == credits or path == creditTables or path == stadium
-      or path == "a/1/6/5" or path == "a/0/2/0" or path == "a/1/2/3" or path == "a/1/7/4"
+    local rawTable = path == street or path == credits or path == creditTables or path == stadium
+      or path == "a/1/0/5" or path == "a/1/6/5" or path == "a/0/2/0" or path == "a/1/2/3" or path == "a/1/7/4"
       or path == "a/1/6/6" or path == "a/1/4/7" or path == "a/2/0/8" or path == "a/2/0/3" or path == "a/0/6/2" or path == "a/0/8/6" or path == "a/1/1/7" or path == "a/0/9/7" or path == "a/1/5/4" or path == "a/1/4/9" or path == "a/0/7/4"
       or path == "a/1/5/6" or path == "shop_tables" or path == "outbreak_tables" or path == "phrase_tables" or path == "terrain_tables"
     local offset = rawTable and entry + 4 or chunks.GMIF.dataOffset + reader.u32(entry)

@@ -215,8 +215,8 @@ for i, show in ipairs(shows) do
   Cart.optional[#Cart.optional+1] = path
   layouts[path] = {size=show.size, count=6, message=musicalError, show=i}
 end
-for i = 1, 24 do layouts[boards].members[i] = 124 end
 for i = 1, 29 do layouts[regulations].members[i] = 188 end
+for i = 1, 24 do layouts[boards].members[i] = 124 end
 for _, run in ipairs({{"RLCN",7},{"RGCN",55},{"RCSN",15},{"RECN",51},{"RNAN",51}}) do
   local list = layouts[summary].members
   for _ = 1, run[2] do list[#list+1] = run[1] end

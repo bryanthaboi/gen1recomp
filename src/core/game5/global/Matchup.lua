@@ -1,4 +1,5 @@
 -- Random Matchup, overlay 21 command 0x164 with bank 210.
+local Caps=require("src.online.union.Caps")
 local Duel=require("src.core.game5.battle.Duel")
 local Exchange=require("src.battle.duel.Exchange")
 local Link=require("src.core.game5.global.Link")
@@ -6,6 +7,7 @@ local Live=require("src.online.global.Live")
 local Phrases=require("src.core.game5.script.Phrases")
 local Regulation=require("src.core.game5.battle.Regulation")
 local Services=require("src.core.game5.menu.Services")
+local Strings=require("src.core.Strings")
 local Train=require("src.core.game5.activities.WifiTrain")
 local Wait=require("src.core.game5.global.Wait")
 local Matchup={}
@@ -23,6 +25,18 @@ local function copy(t)
   return out
 end
 
+-- Changed numbers of Pokémon, moves or items would set the two games apart,
+-- and an older import has no rules.
+local function closed(g)
+  if Caps.gameplayMods(g) then
+    g:say(Strings.get(Caps.MODS_TEXT))
+    return true
+  end
+  local ok,why=pcall(g.cart.archive,g.cart,Regulation.archive)
+  if not ok then g:say((tostring(why):gsub("^.-:%d+: ",""))) end
+  return not ok
+end
+
 -- ------- the team
 
 local function members(g,box)
@@ -33,6 +47,7 @@ end
 -- Command 0x1ba: 0 for the party, 1 for the Battle Box, 2 to go back and 3 for
 -- a team that the rules turn away.
 function Matchup.team(g,kind)
+  if closed(g) then return 2 end
   local rule=Regulation.read(g.cart,kind)
   local pick=1
   if #members(g,true)>0 then
@@ -59,7 +74,7 @@ local function entry(rule,mon)
   for _,key in ipairs(kept) do
     out[key]=type(mon[key])=="table" and {unpack(mon[key],1,6)} or mon[key]
   end
-  for i,move in ipairs(mon.moves) do out.moves[i]={id=move.id,ppUps=move.ppUps} end
+  for i,move in ipairs(mon.moves) do out.moves[i]={id=move.id,pp=move.pp,ppUps=move.ppUps} end
   return out
 end
 
@@ -226,6 +241,7 @@ local function launch(g,rule,box,mode)
     record(card)
   end
   repeat
+    if closed(g) then return end
     local wish={rule=place,mode=modes[mode],look=Train.look(p),line=Train.line(p,1),team={}}
     for i,mon in ipairs(members(g,box)) do wish.team[i]=entry(rule,mon) end
     local mine=assert(build(g,rule,wish.team),"a team that the counter let in")
@@ -244,6 +260,7 @@ local function launch(g,rule,box,mode)
 end
 
 function Matchup.open(g,kind,box)
+  if closed(g) then return end
   local rule=Regulation.read(g.cart,kind)
   if not rule:fits(members(g,box)) then return end
   while true do

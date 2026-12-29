@@ -1,7 +1,7 @@
 -- The rules of a battle between players, a/1/0/5. ARM9 0x0200ae54 reads their
 -- fields and 0x02013160 the times.
 local Binary=require("src.import.gen5.Binary")
-local Regulation={}
+local Regulation={archive="a/1/0/5"}
 Regulation.__index=Regulation
 
 local function mask(r,at,count)
@@ -13,7 +13,7 @@ local function mask(r,at,count)
 end
 
 function Regulation.read(cart,id)
-  local r=Binary.reader(cart:member("a/1/0/5",id))
+  local r=Binary.reader(cart:member(Regulation.archive,id))
   return setmetatable({id=id,least=r.u8(2),most=r.u8(3),level=r.u8(4),scale=r.u8(5),
     sameMon=r.u8(8)==1,sameItem=r.u8(9)==1,mons=mask(r,10,82),items=mask(r,92,76),
     battle=60*r.u8(179),turn=60*r.u8(180),pick=r.u8(185),format=r.u8(186)},Regulation)
