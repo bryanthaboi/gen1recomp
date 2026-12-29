@@ -44,8 +44,8 @@ T.check(catalog.events["mod.options_changed"] ~= nil, "mod.options_changed is re
 
 for _, version in ipairs(GameVersion.ORDER) do
   local generation = GameVersion.generation(version)
-  T.eq(UnifiedCallbacks.supports("hooks", "battle.style", generation, version), GameVersion.isStandard(version),
-    version .. " battle.style support follows standard engines")
+  T.eq(UnifiedCallbacks.supports("hooks", "battle.style", generation, version), generation < 5,
+    version .. " battle.style support")
   for _, name in ipairs({ "catch.nickname", "catch.party_full" }) do
     T.eq(UnifiedCallbacks.supports("hooks", name, generation, version), true, version .. " supports " .. name)
   end

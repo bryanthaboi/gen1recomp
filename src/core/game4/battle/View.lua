@@ -12,6 +12,7 @@ local Opening = require("src.core.game4.battle.Opening")
 local Printer = require("src.core.game4.battle.Printer")
 local Maps = require("src.core.game4.Maps")
 local MovePictures = require("src.core.game4.battle.anim.Draw")
+local DSHooks = require("src.mods.DSHooks")
 local View = {}
 local floor = math.floor
 local bg, obj = "a/0/0/7", "a/0/0/8"
@@ -135,7 +136,7 @@ local function health(b,ui,mon,box,x,y,showExp,leftPad)
   -- The icon is what it was until the message is out, even for one with no HP.
   if status then ui:status({status=status,hp=1},left+8,y+32) end
   -- A wild Pokémon of a kind that was caught before has a Ball beside it.
-  if b.familiar and mon==b.foe then ui:hpPiece(59,left,y+32) end
+  if b.familiar and mon==b.foe and DSHooks.markerVisible(b) then ui:hpPiece(59,left,y+32) end
   if experience then
     ui:number(hp,x+88,y+40,true)
     ui:number(mon.maxHp,x+96,y+40)
@@ -308,7 +309,7 @@ local function field(g,battle,ui)
   balls(g,battle,ui)
   if battle.gauges then Gauge.draw(g,battle,ui) end
   -- The box stays up through a catch, until the picture fades out.
-  local boxes=not (show and show.hideBoxes)
+  local boxes=ui.statusShown and not (show and show.hideBoxes)
   local visible=not battle.trainerPose and boxes
   -- Task_BattleHpBarSlide starts at +/-160 and travels 24 pixels a
   -- tick. The first step remains entirely outside the viewport.
@@ -390,7 +391,7 @@ local function field(g,battle,ui)
     end
   end
   whiten(g,battle,battle.white)
-  fieldMessage(g,battle,ui,text,focus)
+  if ui.bottomShown then fieldMessage(g,battle,ui,text,focus) end
   if battle.levelWindow then battle.levelWindow:draw(battle,ui) end
 end
 
@@ -593,7 +594,7 @@ local function lower(g,battle,ui)
     end
     g.draw(ui.back)
     if t then shade(g,1,(72-t)/8) end
-    if battle.phase~="choose" then return end
+    if battle.phase~="choose" or not ui.bottomShown then return end
     if battle.menu == "options" then options(g,battle,ui)
     elseif battle.menu == "target" then Targets.draw(g,battle,ui,button)
     else
@@ -611,6 +612,7 @@ function View.draw(battle)
   if not battle.ui then battle.ui = Widgets.new(battle.cart) end
   local ui = battle.ui
   if not battle.hud then battle.hud = require("src.core.game4.Hud").new(battle.cart,ui.normal) end
+  ui.statusShown,ui.bottomShown=DSHooks.statusVisible(battle),DSHooks.bottomVisible(battle)
   local game=battle.game
   if game and game.dualScreen then
     field(g,battle,ui)
@@ -620,10 +622,11 @@ function View.draw(battle)
     lower(g,battle,ui)
     whiten(g,battle,battle.whiteAll)
     game:screen(1)
-  elseif not battle.panel and (battle.phase ~= "choose" or battle.menu == "field") then
+  elseif not battle.panel and (battle.phase ~= "choose" or battle.menu == "field" or not ui.bottomShown) then
     field(g,battle,ui)
     whiten(g,battle,battle.whiteAll)
   else lower(g,battle,ui) end
+  DSHooks.overlay(battle)
   g.pop()
 end
 

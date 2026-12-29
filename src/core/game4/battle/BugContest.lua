@@ -82,9 +82,9 @@ local function throw(battle)
     if shakes == 4 then
       battle.caughtBall = id
       if battle.audio and battle.audio.play then battle.audio:play(1129, true) end
+      local spoils = battle:_catchSpoils()
       battle.captured = record(battle)
-      return battle:_finish("caught", battle:_rewardLine({fanfare=1187,
-        text=battle:_text(867, battle.foe.name, "Caught "..battle.foe.name.."!")}))
+      return battle:_gotcha(battle:_text(867, battle.foe.name, "Caught "..battle.foe.name.."!"), spoils)
     end
     local after
     if contest.balls > 0 then

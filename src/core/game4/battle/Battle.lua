@@ -1,4 +1,5 @@
 local Battle = require("src.core.game4.battle.Encounter")
+local DSHooks = require("src.mods.DSHooks")
 local View = require("src.core.game4.battle.View")
 local Panels = require("src.core.game4.battle.Panels")
 local Printer = require("src.core.game4.battle.Printer")
@@ -117,6 +118,8 @@ local function keypress(self,key)
   if self.emptyPP then self.emptyPP = nil; return end
   if self.blockedNotice then self.blockedNotice = nil; return end
   if confirm then return self:_select() end
+  if key == "escape" and (self.menu == "command" or self.menu == "field") and not self.asking
+      and not (self.double and self.commandSlot == 2) and DSHooks.auxiliary(self) then return end
   -- That is Start. It has the numbers of the HP in a double battle.
   if key == "escape" and self:_numbers() then return end
   if cancel then
@@ -139,6 +142,9 @@ local function keypress(self,key)
     elseif dir == "down" then self.cursor = i == 1 and 3 or i
     elseif dir == "left" then self.cursor = math.max(2, i - 1)
     else self.cursor = i == 1 and 4 or math.min(4, i + 1) end
+  elseif not DSHooks.moveGrid(self) then
+    if dir == "down" then self.cursor = i < #self.moves and i + 1 or 5
+    elseif dir == "up" then self.cursor = i == 5 and #self.moves or math.max(1, i - 1) end
   elseif dir == "down" then
     self.cursor = i + 2 <= #self.moves and i + 2 or 5
   elseif dir == "up" then

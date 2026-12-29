@@ -192,7 +192,7 @@ function Rewards:_mourn(place)
 end
 
 -- What one member gets for it. A level 100 Pokémon learns nothing any more.
-local function gain(battle,index,foe,share,after,count)
+local function gain(battle,index,foe,share,after,count,silent)
   local record=battle.player.party[index]
   if not Roster.eligible(record) or record.level>=100 then return after() end
   local before=Roster.mon(battle.cart,record)
@@ -216,6 +216,12 @@ local function gain(battle,index,foe,share,after,count)
   local mon=onField(battle,record)
   local previous=mon and held(mon)
   local function rise() climb(battle,index,after) end
+  if silent then
+    if not mon then return rise() end
+    mon.experience=min(record.experience,before.growth.u32(4*(record.level+1)))
+    if gauge(battle,index,previous) then return whenStill(battle,rise) end
+    return rise()
+  end
   battle:_display(text,rise)
   if mon then
     mon.experience=min(record.experience,before.growth.u32(4*(record.level+1)))
@@ -227,11 +233,11 @@ end
 -- Exp. Share, when anybody does. Who does both gets both.
 function Rewards:_spoils(foe,participants)
   local party=self.player.party
-  local fought,sharing=0,0
+  local fought,sharing,sent,holders=0,0,{},{}
   for i,record in ipairs(party) do
     if Roster.eligible(record) then
-      if participants[i] then fought=fought+1 end
-      if record.item==216 then sharing=sharing+1 end
+      if participants[i] then fought,sent[i]=fought+1,true end
+      if record.item==216 then sharing,holders[i]=sharing+1,true end
     end
   end
   local whole=floor(foe.yield*foe.level/7)
@@ -242,19 +248,37 @@ function Rewards:_spoils(foe,participants)
   end
   each=max(1,floor(each/max(1,fought)))
   local lines={}
-  for i,record in ipairs(party) do
-    local amount=(participants[i] and each or 0)+(record.item==216 and share or 0)
-    if amount>0 and Roster.eligible(record) then
-      lines[#lines+1]={run=function(_,done)
-        gain(self,i,foe,amount,function()
-          self:_syncActive()
-          self:_save()
-          done()
-        end,fought)
-      end}
-    end
+  local function give(i,amount,count,silent)
+    lines[#lines+1]={run=function(_,done)
+      gain(self,i,foe,amount,function()
+        self:_syncActive()
+        self:_save()
+        done()
+      end,count,silent)
+    end}
   end
+  DSHooks.award(self,foe,party,sent,holders,function()
+    for i,record in ipairs(party) do
+      local amount=(participants[i] and each or 0)+(record.item==216 and share or 0)
+      if amount>0 and Roster.eligible(record) then give(i,amount,fought) end
+    end
+  end,function(i,split,silent)
+    if Roster.eligible(party[i]) then give(i,max(1,floor((sharing>0 and floor(whole/2) or whole)/split)),split,silent) end
+  end)
   return lines
+end
+
+function Rewards:_catchSpoils()
+  if not DSHooks.catchExperience(self) then return {} end
+  local _,slot=self:position(self.foe)
+  return self:_spoils(self.foe,self.double and self.foeParticipants[slot] or self.participants)
+end
+
+function Rewards:_gotcha(text,spoils)
+  local line={text=text,fanfare=1187}
+  if #spoils==0 then return self:_finish("caught",self:_rewardLine(line)) end
+  table.insert(spoils,1,line)
+  self:_messages(spoils,function() self:_finish("caught",self.message,true) end)
 end
 
 -- BattleSystem_CheckEvolution comes after the battle: the scenes play when its

@@ -71,15 +71,19 @@ end
 
 -- BTLV_GAUGE_UpdateLowHpBgm checks the gauge once its HP animation
 -- finishes. Also check on advance if the player skips the animation.
+local function siren(b,on)
+  if on~=b.lowHp then
+    b.lowHp=on
+    b.audio:play(on and 1146 or b.trainer and 1133 or 1128)
+  end
+end
+
 local function gaugeMusic(b)
   local e=b.effect
   if not (b.audio and e) or b.kind=="tutorial" or b.foe.hp==0 then return end
   if e.kind~="hit" and e.kind~="heal" and not (e.kind=="enter" and e.target==b.hero) then return end
   local red=b.hero.hp>0 and b.hero.hp*5<=b.hero.maxHp
-  if red~=b.lowHp then
-    b.lowHp=red
-    b.audio:play(red and 1146 or b.trainer and 1133 or 1128)
-  end
+  DSHooks.alarm(b,red,function(on) siren(b,on) end)
 end
 
 -- The battle client prints the announcement before starting the effect
@@ -164,44 +168,57 @@ local function levelUp(b,mon)
   if b.audio then b.audio:effect(1351) end
 end
 
+local function grant(b,mon,amount,count,silent)
+  if mon.hp<=0 or mon.level>=100 then return end
+  local species=b.data:personal(mon.id,mon.form)
+  if Rules.held(b,mon)==66 then amount=math.floor(amount*1.5) end
+  amount=DSHooks.experience(b,mon,b.foe,count,amount)
+  local from,old=mon.level,b:progress(mon)
+  mon.exp=math.min(species.exp[100],mon.exp+amount)
+  if not silent then say(b,b:msg(15,42,b:label(mon),amount),{kind="exp",target=mon,old=old}) end
+  while mon.level<100 and mon.exp>=species.exp[mon.level+1] do
+    levelUp(b,mon)
+    local list={}
+    for _,entry in ipairs(species.learn) do
+      if entry.level==mon.level then list[#list+1]=entry.id end
+    end
+    DSHooks.leveled(b.game,mon,mon.level-1,list)
+    for _,id in ipairs(list) do learn(b,mon,id) end
+  end
+  DSHooks.gained(b,mon,amount,from)
+end
+
 local function reward(b)
   if b.facility then return end
-  local count,shares=0,0
-  for _,mon in ipairs(b.p.party) do
-    if mon.hp>0 then
-      if b.used[mon] then count=count+1 end
-      if Rules.held(b,mon)==51 then shares=shares+1 end
+  local party,count,shares,sent,holders=b.p.party,0,0,{},{}
+  for i,mon in ipairs(party) do
+    if mon.hp>0 and mon~=b.foe then
+      if b.used[mon] then count,sent[i]=count+1,true end
+      if Rules.held(b,mon)==51 then shares,holders[i]=shares+1,true end
     end
   end
   local foe=b.foe
   local base=b.data:personal(foe.id,foe.form).yield*foe.level*(b.trainer and 1.5 or 1)
-  for _,mon in ipairs(b.p.party) do
-    local held=Rules.held(b,mon)
-    local eligible=(b.used[mon] or held==51) and mon.hp>0
-    if eligible then Rewards.effort(b,mon,foe) end
-    if eligible and mon.level<100 then
-      local species=b.data:personal(mon.id,mon.form)
-      local scale=((2*foe.level+10)/(foe.level+mon.level+10))^2.5
-      local share=b.used[mon] and 1/count or 0
-      if shares>0 then share=(share+(held==51 and 1/shares or 0))/2 end
-      local award=math.floor(math.floor(base*share/5)*scale)+1
-      if held==66 then award=math.floor(award*1.5) end
-      award=DSHooks.experience(b,mon,foe,count,award)
-      local from=mon.level
-      local old=b:progress(mon)
-      mon.exp=math.min(species.exp[100],mon.exp+award)
-      say(b,b:msg(15,42,b:label(mon),award),{kind="exp",target=mon,old=old})
-      while mon.level<100 and mon.exp>=species.exp[mon.level+1] do
-        levelUp(b,mon)
-        local list={}
-        for _,entry in ipairs(species.learn) do
-          if entry.level==mon.level then list[#list+1]=entry.id end
-        end
-        DSHooks.leveled(b.game,mon,mon.level-1,list)
-        for _,id in ipairs(list) do learn(b,mon,id) end
+  local queue={}
+  local function give(i,share,among,silent)
+    local mon=party[i]
+    local scale=((2*foe.level+10)/(foe.level+mon.level+10))^2.5
+    queue[#queue+1]={mon=mon,amount=math.floor(math.floor(base*share/5)*scale)+1,count=among,silent=silent}
+  end
+  DSHooks.award(b,foe,party,sent,holders,function()
+    for i in ipairs(party) do
+      if sent[i] or holders[i] then
+        local share=sent[i] and 1/count or 0
+        if shares>0 then share=(share+(holders[i] and 1/shares or 0))/2 end
+        give(i,share,count)
       end
-      DSHooks.gained(b,mon,award,from)
     end
+  end,function(i,split,silent)
+    if party[i].hp>0 then give(i,(shares>0 and 0.5 or 1)/split,split,silent) end
+  end)
+  for _,row in ipairs(queue) do
+    Rewards.effort(b,row.mon,foe)
+    grant(b,row.mon,row.amount,row.count,row.silent)
   end
 end
 
@@ -340,7 +357,7 @@ end
 
 local function trainerItem(b)
   if Rules.forced(b,b.foe) then return end
-  return TrainerAI.item(b,b.opponent,b.foe)
+  return TrainerAI.act(b,b.opponent,b.foe,b.enemies or {b.foe})
 end
 
 local function decide(b)
@@ -466,6 +483,7 @@ function Battle:throwBall()
     if b.kind=="wild" and newEntry then
       say(b,b:msg(15,66,b:label(foe)))
     end
+    if DSHooks.catchExperience(b) then reward(b) end
   else
     say(b,b:msg(15,61+shakes),
       {kind="release",target=foe})
@@ -546,7 +564,7 @@ local function fight(b,slot)
   local item,other=decide(b)
   Events.turnStarted(b,{{source=hero,slot=slot,target=foe},item or {source=foe,slot=other,target=hero}})
   if item and TrainerAI.use(b,item) then
-    attack(b,hero,foe,slot)
+    attack(b,hero,b.foe,slot)
     return
   end
   local mine,theirs=b:move(slot and slot.id or 165),b:move(other and other.id or 165)
@@ -646,6 +664,7 @@ local function turn(b)
   if b.hero.hp>0 and b.foe.hp>0 then
     Rules.residual(b,b.hero)
     Rules.residual(b,b.foe)
+    Rules.fieldResidual(b,{b.hero,b.foe})
   end
   b.stages[b.hero].protect,b.stages[b.foe].protect=nil,nil
   Rules.tick(b)
@@ -673,7 +692,7 @@ local function turn(b)
 end
 
 Battle.attack,Battle.reward,Battle.victory=attack,reward,victory
-Battle.sendFoe,Battle.enemyMove=sendFoe,rivalMove
+Battle.sendFoe,Battle.enemyMove,Battle.replaceFoe=sendFoe,rivalMove,replaceFoe
 local function script(b)
   if b.trainer then
     local line=b:msg(15,7,b.class,b.trainer)
@@ -877,6 +896,8 @@ function Battle:press(key)
     if self.audio then self.audio:effect(1367) end
     return
   end
+  if key=="start" and self.mode=="commands" and (not self.allies or self.hero==self.allies[1])
+      and DSHooks.auxiliary(self) then return end
   if self.audio and self.mode~="message" then
     self.audio:effect(key=="a" and 0x54d or key=="b" and 0x548 or 0x552)
   end
@@ -908,6 +929,11 @@ function Battle:press(key)
       elseif self.cursor==5 then
         if key=="down" then self.cursor=1 end
       else self.cursor=commands[self.cursor][key] or self.cursor end
+      return
+    end
+    if self.mode=="moves" and not DSHooks.moveGrid(self) then
+      if key=="down" then self.cursor=self.cursor%self.count+1
+      elseif key=="up" then self.cursor=(self.cursor-2)%self.count+1 end
       return
     end
     local stride=self.count<=2 and 1 or (key=="up" or key=="down") and 2 or 1

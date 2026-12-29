@@ -12,6 +12,8 @@ local Panels = require("src.core.game4.battle.Panels")
 local Roster = require("src.core.game4.battle.Roster")
 local Rules = require("src.core.game4.battle.Rules")
 local Seen = require("src.core.game4.dex.Seen")
+local DSHooks = require("src.mods.DSHooks")
+local Runtime = require("src.mods.Runtime")
 local Switching = {}
 local floor = math.floor
 
@@ -317,6 +319,13 @@ function Switching:_sendPartner(old,reason,kept,index,after)
   Animation.send(self,sent)
 end
 
+local function stays(self)
+  local set=(self.player.settings and self.player.settings[3])==1
+  if not (DSHooks.host(self) and Runtime.wantsHook("battle.style")) then return set end
+  local style=Runtime.call("battle.style",function() return set and "set" or "shift" end,self)
+  return style=="set" or style~="shift" and set
+end
+
 -- Subscript 231. The new opponent is named before the free switch,
 -- but only registered in the Pokédex when actually sent out.
 function Switching:_nextOpponent(chosen)
@@ -325,7 +334,7 @@ function Switching:_nextOpponent(chosen)
     self.panel,self.between=nil,nil
     self:_sendEnemy(index)
   end
-  if self.player.settings and self.player.settings[3]==1 then return send() end
+  if stays(self) then return send() end
   if not Roster.first(self.player,self:activeSlotSet()) then return send() end
   local text=Rules.message(self.cart,197,835,{trainer.title,trainer.name,trainer.party[index].name},true)
   local pages={}
@@ -346,7 +355,7 @@ function Switching:_replacement(slot)
     self:_ask(self.double and slot or nil)
     self.panel=Panels.new(self.cart,self.player,"forced",nil,self)
   end
-  if self.trainer or (self.player.settings and self.player.settings[3]==1) then return party() end
+  if self.trainer or stays(self) then return party() end
   self:_display(self:_text(11),function()
     self:_options(1217,function(yes)
       if yes then return party() end

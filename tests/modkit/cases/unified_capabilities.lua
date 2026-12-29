@@ -29,7 +29,7 @@ local EXPECT = {
   { "events", "bug_contest.scored", GEN2 },
   { "events", "intro.boot.title", GEN2 },
   { "hooks", "phone.contact_list", GEN2 },
-  { "hooks", "battle.enemy_switch_or_item", set(GEN2, GEN3) },
+  { "hooks", "battle.enemy_switch_or_item", set(GEN2, GEN3, DS) },
   { "events", "breeding.egg_created", set(GEN2, GEN3, DS) },
   { "events", "egg.hatched", set(GEN2, GEN3, DS) },
   { "events", "happiness.changed", set(GEN2, GEN3, DS) },

@@ -81,12 +81,13 @@ function BagUse:_throw(id,name)
       self.caughtBall=id
       -- STATE_GET_POKEMON_GOTCHA switches to the wild victory music at the click.
       if self.audio and self.audio.play then self.audio:play(1129,true) end
+      local spoils=self:_catchSpoils()
       if not self.tutorialMode then
         if id==14 then self.foe.hp,self.foe.status,self.foe.sleep=self.foe.maxHp,nil,nil end
         self.captured=Roster.keep(self,id)
       end
       local caught=self:_text(867,self.foe.name,"Caught "..self.foe.name.."!")
-      self:_finish("caught",self:_rewardLine({text=caught,fanfare=1187}))
+      self:_gotcha(caught,spoils)
     else
       self:_enemyTurn()
       Lifecycle.turnStarted(self,"item",id)

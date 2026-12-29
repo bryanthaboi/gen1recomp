@@ -2,6 +2,7 @@
 -- are separate actors. The game replaces their character tiles from
 -- member 164 as the display changes.
 local UiArt = require("src.core.game4.UiArt")
+local DSHooks=require("src.mods.DSHooks")
 local Gauge = {}
 Gauge.__index = Gauge
 local path = "a/0/1/1"
@@ -54,7 +55,7 @@ function Gauge:draw(b,mon,back,compact,hp,time,age)
     self:tile(gender,label+64,y-16)
     self:tile(gender+1,label+64,y-8)
   end
-  if not back and b.kind=="wild" and b:owned(mon.id) then self:tile(27,x-56,y-8) end
+  if not back and b.kind=="wild" and b:owned(mon.id) and DSHooks.markerVisible(b) then self:tile(27,x-56,y-8) end
   local barX=x+(back and 8 or 0)
   local fraction=hp/mon.maxHp
   self.bar(barX,y+7)

@@ -468,10 +468,26 @@ function AI.item(battle,mon)
       elseif fresh then use=remedy.raises or remedy.guard and (battle.sides[2].state.mist or 0)==0 end
       if use then
         items[i]=0
-        return id
+        return id,i
       end
     end
   end
+end
+
+function AI.spend(battle,mon,id)
+  local side,slot=battle:position(mon)
+  if side~=2 or battle.partner or mon.volatile.embargo then return nil end
+  for i,held in ipairs(bag(battle,slot) or {}) do
+    if held==id and id~=0 then
+      bag(battle,slot)[i]=0
+      return id
+    end
+  end
+end
+
+function AI.keep(battle,mon,id,at)
+  local _,slot=battle:position(mon)
+  bag(battle,slot)[at]=id
 end
 
 return AI

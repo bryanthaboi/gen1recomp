@@ -293,6 +293,17 @@ function Rules.residual(b,mon)
   if mon.hp>0 and (item==100 or item==101) then afflict(b,mon,item==100 and 5 or 4,{minTurns=15}) end
 end
 
+function Rules.fieldResidual(b,members)
+  for _,row in ipairs(DSHooks.residuals(b,b.weather,b.turn,members)) do
+    local mon=row.mon
+    if mon.hp>0 then
+      mon.hp=max(0,mon.hp-row.amount)
+      if row.message and row.message~="" then b:say(row.message) end
+      Rules.berry(b,mon)
+    end
+  end
+end
+
 function Rules.tick(b)
   Moves.tick(b)
   if b.trickRoom then

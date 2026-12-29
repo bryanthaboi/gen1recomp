@@ -370,6 +370,129 @@ function DSHooks.compatibility(p, a, b, native, same, step)
   return (value == 0 or value == 255) and 0 or value < 70 and 20 or value < 230 and 50 or 70, value
 end
 
+local function shown() return true end
+
+function DSHooks.statusVisible(b)
+  if not (host(b) and Runtime.wantsHook("battle.status_hud_visible")) then return true end
+  return Runtime.call("battle.status_hud_visible", shown, b) ~= false
+end
+
+function DSHooks.bottomVisible(b)
+  if not (host(b) and Runtime.wantsHook("battle.bottom_ui_visible")) then return true end
+  return Runtime.call("battle.bottom_ui_visible", shown, b) ~= false
+end
+
+function DSHooks.markerVisible(b)
+  if not (host(b) and Runtime.wantsHook("battle.caught_marker_visible")) then return true end
+  return Runtime.call("battle.caught_marker_visible", shown, b) == true
+end
+
+function DSHooks.moveGrid(b)
+  if not (host(b) and Runtime.wantsHook("battle.move_grid_navigation")) then return true end
+  return Runtime.call("battle.move_grid_navigation", shown, b) == true
+end
+
+function DSHooks.overlay(b)
+  if not (host(b) and Runtime.wantsHook("battle.overlay")) then return end
+  love.graphics.push("all")
+  local ok, err = pcall(Runtime.call, "battle.overlay", function() end, b)
+  love.graphics.pop()
+  if not ok then error(err, 0) end
+end
+
+function DSHooks.alarm(b, on, apply)
+  if not (host(b) and Runtime.wantsHook("battle.low_health_alarm")) then return apply(on) end
+  Runtime.call("battle.low_health_alarm", function(ctx) apply(ctx.on == true) end, { on = on, battle = b })
+end
+
+function DSHooks.auxiliary(b)
+  local game = host(b)
+  if not (game and Runtime.wantsHook("battle.menu_auxiliary")) then return false end
+  return Runtime.call("battle.menu_auxiliary", function() return false end, game,
+    { kind = b.trainer and "trainer" or "wild" }) == true or game.battle ~= b
+end
+
+function DSHooks.charges(b, user, target, move, called)
+  if not (host(b) and Runtime.wantsHook("battle.charge_required")) then return true end
+  return Runtime.call("battle.charge_required", function(ctx) return ctx.charge end,
+    { battle = b, user = user, target = target, move = loan(move), charge = true, isCalled = called == true }) ~= false
+end
+
+function DSHooks.catchExperience(b)
+  if not (host(b) and Runtime.wantsHook("battle.catch_exp")) then return false end
+  return Runtime.call("battle.catch_exp", function() return false end, { battle = b }) == true
+end
+
+function DSHooks.award(b, foe, party, fought, holders, natural, give)
+  if not (host(b) and Runtime.wantsHook("battle.exp_award")) then return natural() end
+  local recipients, sharing, alive = {}, {}, {}
+  for i, mon in ipairs(party) do
+    if fought[i] then recipients[#recipients + 1], alive[#alive + 1] = i, mon end
+    if holders[i] then sharing[#sharing + 1] = i end
+  end
+  Runtime.call("battle.exp_award", natural, { battle = b, participants = #alive, alive = alive,
+    recipients = recipients, holders = sharing, halved = #sharing > 0, loser = foe,
+    applyShare = function(mon, split, ...)
+      local silent = select("#", ...) > 0 and not (...)
+      for i, member in ipairs(party) do
+        if member == mon then return give(i, whole(split, 1, 65535) or 1, silent) end
+      end
+    end })
+end
+
+function DSHooks.switchOrItem(b, natural)
+  local game = host(b)
+  if not (game and Runtime.wantsHook("battle.enemy_switch_or_item")) then return natural() end
+  local native, public
+  local wanted = Runtime.call("battle.enemy_switch_or_item", function()
+    native = natural()
+    public = native and { kind = native.kind, index = native.index, item = named(game, "item", native.item) }
+    return public or false
+  end, b)
+  if wanted == true then return native end
+  if type(wanted) == "table" then
+    local out = { kind = wanted.kind, index = whole(wanted.index or wanted.slot, 1, 6) }
+    out.item = wanted.item ~= nil and numbered(game, "item", wanted.item) or nil
+    if native and out.kind == native.kind and (out.kind == "item" and out.item == native.item
+        or out.kind == "switch" and out.index == native.index) then return native end
+    return out, native
+  end
+  return nil, native
+end
+
+function DSHooks.residuals(b, weather, turn, members)
+  local game = host(b)
+  if not (game and Runtime.wantsHook("battle.field_residual")) then return {} end
+  local views, places = {}, {}
+  for _, mon in ipairs(members) do
+    local id = DSRecords.place(mon, generation(game), game.data)
+    if id and mon.hp > 0 then
+      local side = id % 2 == 0 and "player" or "enemy"
+      local kind = species(game, mon)
+      local view = { side = side, name = b.label and b:label(mon) or mon.name, hp = mon.hp, maxHp = mon.maxHp,
+        types = kind and kind.types and { unpack(kind.types) } or {}, vanished = false, battlerId = id }
+      views[id], places[id] = view, mon
+      if id < 2 or not views[side] then views[side], places[side] = view, mon end
+    end
+  end
+  if not (views.player and views.enemy) then return {} end
+  local rows = Runtime.call("battle.field_residual", function() return {} end,
+    { field = { weather = weather, tokens = {} }, battlers = views, turn = turn })
+  local out = {}
+  for _, row in ipairs(type(rows) == "table" and getmetatable(rows) == nil and rows or {}) do
+    if type(row) == "table" and (row.side == "player" or row.side == "enemy") then
+      local id = row.battlerId or row.battler
+      local mon = places[id == nil and row.side or id]
+      if mon and views[id == nil and row.side or id].side == row.side
+          and type(row.amount) == "number" and row.amount > 0 and row.amount % 1 == 0 and row.amount < math.huge
+          and (row.message == nil or type(row.message) == "string") then
+        out[#out + 1] = { mon = mon, amount = row.amount, message = row.message }
+      end
+    end
+  end
+  return out
+end
+
 DSHooks.host = host
 DSHooks.live, DSHooks.numbered, DSHooks.sound, DSHooks.whole = live, numbered, sound, whole
 

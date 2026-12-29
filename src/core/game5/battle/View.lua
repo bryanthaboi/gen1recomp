@@ -1,3 +1,4 @@
+local DSHooks = require("src.mods.DSHooks")
 local Art = require("src.core.game5.battle.Art")
 local Camera = require("src.core.game5.battle.Camera")
 local Font = require("src.core.game5.Font")
@@ -329,14 +330,21 @@ local function drawScreen(self,b,time,screen)
       heroHp=creature(self,b,b.hero,true,compact,camera)
     end
     if b.caught or e and e.kind=="throw" and b.elapsed>=0 then self.effects:capture(b,camera) end
-    if enemyExtras then
+    local panels=DSHooks.statusVisible(b)
+    if panels and enemyExtras then
       for _,row in ipairs(enemyExtras) do miniGauge(self,b,row.mon,row.hp,row.pose,false) end
     end
-    if allyExtras then
+    if panels and allyExtras then
       for _,row in ipairs(allyExtras) do miniGauge(self,b,row.mon,row.hp,row.pose,true) end
     end
-    gauge(self,b,b.foe,false,foeHp,false,time)
-    gauge(self,b,b.hero,true,heroHp,compact,time)
+    if panels then
+      gauge(self,b,b.foe,false,foeHp,false,time)
+      gauge(self,b,b.hero,true,heroHp,compact,time)
+    end
+  end
+  if not DSHooks.bottomVisible(b) then
+    g.setColor(white)
+    return
   end
   if message then
     local age=messageAge(b,e)
@@ -366,6 +374,7 @@ end
 function View:draw(b,time,screen)
   drawScreen(self,b,time,screen)
   if screen~=1 and b.tape and b.tape.playing then self.controls:quit() end
+  if screen~=2 then DSHooks.overlay(b) end
 end
 
 return View
