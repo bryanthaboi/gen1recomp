@@ -1,6 +1,8 @@
 local bit=require("bit")
 local Rng=require("src.core.game5.Rng")
 local dice=require("src.core.game5.battle.Random").dice
+local DSHooks=require("src.mods.DSHooks")
+local Runtime=require("src.mods.Runtime")
 local Identity={}
 local bxor=bit.bxor
 local floor=math.floor
@@ -25,6 +27,17 @@ function Identity.sparkles(owner,pid)
   local a,b=halves(owner)
   local c,d=halves(pid)
   return bxor(bxor(a,b),bxor(c,d))<8
+end
+
+function Identity.shine(p,mon)
+  local owner=Identity.owner(p)
+  local shiny=Identity.sparkles(owner,mon.pid)
+  local game=DSHooks.owner(p)
+  if DSHooks.live(game) and Runtime.wantsHook("shiny.roll") then
+    shiny=Runtime.call("shiny.roll",function() return shiny end,{species=mon.id,def={id=mon.id},
+      level=mon.level,personality=mon.pid,ivs=mon.ivs and {unpack(mon.ivs)},otId=owner%65536,otSecretId=floor(owner/65536)})
+  end
+  mon.shiny=shiny and true or nil
 end
 
 local function flip(pid,at) return floor(pid/at)%2==1 and pid-at or pid+at end
@@ -122,7 +135,7 @@ function Identity.wild(b,p,id,level,form,o)
   if lead.nature then mon.nature=lead.nature end
   local item=o.bare and 0 or carried(species,lead.finds,o.dark)
   mon.item=item~=0 and item or nil
-  mon.shiny=Identity.sparkles(owner,pid) or nil
+  Identity.shine(p,mon)
   return mon
 end
 
@@ -147,7 +160,7 @@ function Identity.gift(b,p,id,level,form,o)
   end
   local mon=b.data:mon(id,level,nil,form,pid)
   Identity.formless(b.data,mon)
-  mon.shiny=Identity.sparkles(owner,pid) or nil
+  Identity.shine(p,mon)
   return mon
 end
 
