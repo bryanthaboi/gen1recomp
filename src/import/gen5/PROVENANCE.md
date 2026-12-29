@@ -91,10 +91,16 @@ Royal Unova uses `a/0/8/5` for the deck map. Overlay 203 loads members
 Check the map and both scenes in `a/1/6/0` before charging the fare.
 An older cache can still launch. Re-import Black to restore missing data.
 
-The castle effect in script 556 uses `a/2/1/9`. Members 6–9 contain the
-model, joint animation, material colors and texture pattern. Older caches
-can launch. Check the effect before playback and ask for a re-import
-of Black if it is missing or damaged.
+Script 556 uses `a/2/1/9` for two castle effects. In entry 3 at `+0x5df`,
+command `0x23f` plays the Light Stone awakening using members 0–4.
+Member 0 holds the model, 1 animates the joints, 2 controls material
+colors and opacity, and 3 scrolls the texture coordinates. Black uses
+the texture pattern in member 4. The reader checks the size of member 5
+but does not play its pattern. The Poké Ball toss and release burst
+(`0x255`–`0x258`) use members 6–9 for the model, joint animation,
+material colors and opacity, and texture pattern. Older caches can still
+launch. Check both effects before playback and ask the player to re-import
+Black if the data is missing or damaged.
 
 The League statue uses `a/1/5/7`. Members 0–7 are models, 8–22 animate
 textures and 23 animates material colors. Members 24 and 25 contain 61
