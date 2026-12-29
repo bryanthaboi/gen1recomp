@@ -27,7 +27,7 @@ DeltaSkin.DEFAULT_TARGET_WIDTH = 1080
 DeltaSkin.INPUTS = {
   a = "a", b = "b", start = "start", select = "select",
   up = "up", down = "down", left = "left", right = "right",
-  l = "l", r = "r",
+  l = "l", r = "r", x = "x", y = "y",
   triggerl = "l", triggerr = "r",
   shoulderl = "l", shoulderr = "r",
   menu = "menu_toggle",
