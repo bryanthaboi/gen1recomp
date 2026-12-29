@@ -1,0 +1,71 @@
+-- Two adjacent synthetic zones, one object, one trigger and paired doors.
+local T=require("tests.harness")
+local Field=require("src.core.game5.Field")
+local Route=require("src.core.game5.field.Route")
+local function words(...)
+  local out={}
+  for i,v in ipairs({...}) do out[i]=string.char(v%256,math.floor(v/256)) end
+  return table.concat(out)
+end
+local blank=string.rep
+local function header(event)
+  return words(0,2,0,6,7,9,10,11,12,13,65535,event)..blank("\0",24)
+end
+local function door(zone,anchor,x,y,dir)
+  return words(zone,anchor,dir,0,x*16,0,y*16,1,1,0)
+end
+local block="WB"..words(3,20,0,20,0,8216,0,8220,0,32,32)..
+  words(0,0,0,1,0,0,4,0)..blank("\0",8180)
+local actor=words(8,101,0,0,73,4,2)..blank("\0",14)..words(4,4,0,0)
+local trigger=words(42,1,201,0,0,5,6,4,1,0,0)
+local events=words(82,0,256,257)..actor..door(1,0,5,5,2)..trigger
+local data={
+  ["a/0/1/2"]={header(0)..header(1)},
+  ["a/0/4/8"]={words(1,0,101)..blank("\0",14)..words(24)..blank("\0",10)},
+  ["a/0/0/9"]={words(1,0,2,1,0,0,0,0,0,0,1,0)},
+  ["a/0/0/8"]={block},
+  ["a/1/2/5"]={events,words(24,0,0,1)..door(0,0,38,5,1)},
+  ["a/2/2/9"]={""},
+}
+local cart={}
+function cart:archive(path) return {count=#data[path]} end
+function cart:member(path,id) return assert(data[path][id+1]) end
+local f=Field.new(cart)
+local p={map="zone:0",x=30,y=3,dir="right",stage=6,flags={},vars={}}
+T.eq(f:mapName(0),p.map,"canonical zone zero")
+T.eq(f:mapName(2),nil,"invalid zone")
+T.eq(f:zone("zone:01"),nil,"reject noncanonical name")
+T.eq(f:tile(p,0,0),"wall","solid flag")
+T.eq(f:tile(p,1,0),"grass","terrain")
+T.eq(f:tile(p,-1,0),"wall","bounds")
+T.eq(f:tile(p,4.2,0),"wall","fractional tile")
+T.eq(f:tile(p,4,4),"actor","real object collision")
+T.eq(f:objectAt(p,4,4).texture,24,"model ID to sprite")
+T.eq(f:objectAt(p,4,4).script,4,"object script")
+p.flags[73]=true
+T.eq(f:tile(p,4,4),"floor","flag hides actor")
+T.eq(f:triggerAt(p,5,6),nil,"locked trigger")
+p.vars[201]=1
+T.eq(f:triggerAt(p,8,6).script,42,"trigger rectangle")
+T.eq(f:triggerAt(p,9,6),nil,"outside trigger")
+T.same(f:tile(p,5,5),{map="zone:1",x=38,y=4,dir="up"},"linked warp")
+local game={player=p,field=f}
+local goal=Route.pick(game,Route.project(game,34,3))
+T.check(goal.warp and goal.x==32,"tap beyond seam stops at first column")
+local route=Route.plan(game,goal)
+T.check(route.face=="right" and #route.nodes==2,"route stops before transition")
+T.same(f:tile(p,32,3),{map="zone:1",x=32,y=3,dir="right",seamless=true},"east seam")
+local warp=f:zone(p.map).warps[0]
+warp.anchor=7
+T.eq(f:tile(p,5,5),"wall","missing anchor")
+warp.zone=55
+T.eq(f:tile(p,5,5),"wall","missing destination")
+data["a/1/2/5"][2]=""
+T.eq(Field.new(cart):tile(p,5,5),"wall","truncated destination")
+data["a/0/0/8"][1]=block:sub(1,200)
+T.eq(Field.new(cart):tile(p,1,0),"wall","truncated grid")
+local calls=0
+game.field={tile=function() calls=calls+1 return "floor" end}
+local far=Route.plan(game,{x=10000,y=30000})
+T.check(far.short and calls<=4*4096,"bounded search on open map")
+T.finish("Black field matrices and events")

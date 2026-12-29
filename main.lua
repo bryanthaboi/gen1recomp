@@ -578,6 +578,8 @@ function closeSkinStudio()
   end
 end
 
+local blackCompat, blackRom
+
 local function makeLauncher(launcherOpts)
   require("src.import.LauncherWindow").activate()
   local RomImporter = require("src.import.RomImporter")
@@ -591,6 +593,7 @@ local function makeLauncher(launcherOpts)
     bootGame(version, cartId, opts)
   end, {
     launcher = true,
+    blackCompat = blackCompat,
     forceImport = forceImport,
     launchRequest = launcherOpts and launcherOpts.launchRequest,
     initialTab = launcherOpts and launcherOpts.initialTab or nil,
@@ -691,10 +694,34 @@ local function returnToLauncher(opts)
 end
 
 local pendingLauncherReturn
-local blackRom
 local driverHost = {
   returnToLauncher = function(o) pendingLauncherReturn = o or {} end,
 }
+
+local function blackLaunchFailed(reason, previousVersion)
+  require("src.core.Logger").error("Cannot start Black: %s", tostring(reason))
+  launchedIntoGame, pendingLauncherReturn = false, nil
+  local scripted = os.getenv("POKEPORT_DRIVER") or os.getenv("POKEPORT_AUTOPILOT")
+    or os.getenv("POKEPORT_IMPORT_ROM") or os.getenv("POKEPORT_IMPORT_ONLY") == "1"
+  if previousVersion then
+    -- A failed load can already own audio, graphics and mod state.
+    if scripted then
+      SessionLifecycle.endGameSession(Game)
+      SessionLifecycle.endMountedSession("black")
+      Game = nil
+    else
+      rebuildLauncherInProcess({ tab = "black" })
+    end
+    require("src.core.GameVersion").set(previousVersion)
+    require("src.import.CacheFs").prefix = ""
+  end
+  if scripted then return love.event.quit(1) end
+  if not previousVersion then Importer = makeLauncher({ initialTab = "black" }) end
+  if Importer.saveNotice then
+    Importer.saveNotice.black = { ok = false, text = require("src.core.Strings")(
+      "Black could not start. Check the game files and re-import your ROM. Your saves are separate.") }
+  end
+end
 
 function bootGame(version, cartId, opts)
   wrapPresent()
@@ -702,22 +729,17 @@ function bootGame(version, cartId, opts)
   if require("src.core.RequireGuard").repair() then
     print("boot: restored love.filesystem searcher (see #2001)")
   end
-  -- Shortcuts and scripted runs can bypass the launcher's Play button.
-  -- Resolve the worker before mounting the cache or changing save scope.
+  -- Recheck after launcher fades and prelaunch tasks, before changing save
+  -- scope. A missing or damaged cache never switches the session backend.
   version = version or os.getenv("POKEPORT_VERSION") or "red"
   local blackRuntime
   if version == "black" then
-    local reason
-    blackRuntime, reason = require("src.core.game5.native.Client").locate()
-    if not blackRuntime then
-      require("src.core.Logger").error("Cannot start Black: %s", reason)
-      launchedIntoGame = false
-      if os.getenv("POKEPORT_DRIVER") or os.getenv("POKEPORT_AUTOPILOT") then
-        love.event.quit(1)
-      else
-        Importer = makeLauncher({ initialTab = "black" })
-      end
-      return
+    local importer = require("src.import.RomImporter")
+    if not importer.isReady(version) then return blackLaunchFailed("Missing or incomplete Black cache") end
+    if blackCompat then
+      local reason
+      blackRuntime, reason = importer.blackRuntime()
+      if not blackRuntime then return blackLaunchFailed(reason) end
     end
   end
   local recovered, recoveryError, recoveryNotice = require("src.box.Transaction").recover(
@@ -738,6 +760,7 @@ function bootGame(version, cartId, opts)
   -- requires generated data, so data/generated + assets/generated resolve
   -- to that version's files.
   local GameVersion = require("src.core.GameVersion")
+  local previousVersion = GameVersion.get()
   GameVersion.set(version)
   local CacheFs = require("src.import.CacheFs")
   -- Keep CacheFs.prefix aligned for any CacheFs.read fallback during Data:load
@@ -773,8 +796,11 @@ function bootGame(version, cartId, opts)
   end)
   if love.window and love.window.setTitle then
     local Version = require("src.core.Version")
-    love.window.setTitle(Version.title(
-      GameVersion.info().displayName .. " (Gen 1 Recompilation Project)"))
+    local name = GameVersion.info().displayName
+    if version == "black" then
+      name = name .. " - " .. (blackCompat and "Compatibility mode" or GameVersion.info().developmentLabel)
+    end
+    love.window.setTitle(Version.title(name .. " (Gen 1 Recompilation Project)"))
   end
   -- Gen 2: Gen 1 Game:load cannot consume a Gen 2 cache -- different generated
   -- tables, save shape and screen registry -- so Gold and Silver boot their
@@ -785,9 +811,17 @@ function bootGame(version, cartId, opts)
   local loadOpts = { arena = arena, cartId = cartId, onExit = opts.onExit }
   if GameVersion.generation() == 5 then
     require("src.core.Strings").load({})
-    Game = require("src.core.game5.native.Game").new(blackRuntime, opts.rom or blackRom)
-    Game.returnToLauncher = function() pendingLauncherReturn = { tab = "black" } end
-    Game:load()
+    local ok, err = pcall(function()
+      if blackCompat then
+        Game = require("src.core.game5.native.Game").new(blackRuntime, opts.rom or blackRom)
+      else
+        Game = require("src.core.Game5").new()
+      end
+      Game.returnToLauncher = function() pendingLauncherReturn = { tab = "black" } end
+      local loaded, reason = Game:load()
+      if loaded == false or (loaded == nil and reason) then error(reason or "Black failed to load") end
+    end)
+    if not ok then return blackLaunchFailed(err, previousVersion) end
   elseif GameVersion.generation() == 4 then
     -- Drop the launcher catalog before the game loads its own translations.
     require("src.core.Strings").load({})
@@ -1028,6 +1062,7 @@ function love.load(args)
 
   local RomImporter = require("src.import.RomImporter")
   local resolvedLaunch = LaunchOptions.resolveRequest(arg, args)
+  blackCompat = resolvedLaunch.blackCompat
   blackRom = resolvedLaunch.game == "black" and resolvedLaunch.rom or nil
   local forceImport = os.getenv("POKEPORT_FORCE_IMPORT") == "1"
   local importPath = os.getenv("POKEPORT_IMPORT_ROM")
@@ -1065,6 +1100,10 @@ function love.load(args)
 
   if scripted then
     if forceImport or not ready then
+      if scriptedVersion == "black" then
+        importPath = importPath or blackRom
+        if not importPath then return blackLaunchFailed("Black needs a verified cache or ROM path") end
+      end
       -- The importer detects the dropped/loaded ROM's version by SHA-1 and
       -- passes it to onComplete; boot that version.
       Importer = RomImporter.new(function(version)
@@ -1074,9 +1113,16 @@ function love.load(args)
         end
         Importer = nil
         bootGame(version or scriptedVersion, nil, scriptedOpts)
-      end)
-      if importPath then Importer:startPath(importPath) end
+      end, { blackCompat = blackCompat })
+      if scriptedVersion == "black" then
+        Importer:startLaunchRom(importPath, scriptedVersion)
+      elseif importPath then
+        Importer:startPath(importPath)
+      end
       return
+    end
+    if scriptedVersion == "black" and os.getenv("POKEPORT_IMPORT_ONLY") == "1" then
+      return love.event.quit()
     end
     local scriptedCart = os.getenv("POKEPORT_CART")
     bootGame(scriptedVersion, scriptedCart ~= "" and scriptedCart or nil, scriptedOpts)
@@ -1313,7 +1359,7 @@ function love.keypressed(key, scancode, isrepeat)
   if not Game then return end
   -- The Black runtime owns F3 for save export and handles its own
   -- repeat filtering for actions that require two distinct presses.
-  if Game.native and Game.exportSave then return Game:keypressed(key, isrepeat, scancode) end
+  if Game.exportSave then return Game:keypressed(key, isrepeat, scancode) end
   if key == "f3" then
     return FrameProfiler.keypressed(key, Game, require("src.core.Input"))
   end
@@ -1850,7 +1896,10 @@ function love.quit()
   -- and the quit-to-launcher paths above return true and keep the run alive
   -- (scripted/bench runs never take those paths, so their summary and jit.p
   -- report still land exactly once, here).
-  if not Studio and Game and Game.native and Game.reset then Game:reset() end
+  if not Studio and Game and Game.reset
+      and (Game.native or require("src.core.GameVersion").get() == "black") then
+    Game:reset()
+  end
   FrameProfiler.finish()
   endProcessOnce()
 end

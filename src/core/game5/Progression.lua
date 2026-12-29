@@ -1,0 +1,103 @@
+-- Each evolution record holds up to seven (method, argument, target)
+-- triples. Only evaluate the methods triggered by the current action.
+local Binary=require("src.import.gen5.Binary")
+local Clock=require("src.core.game5.Clock")
+local Party=require("src.core.game5.Party")
+local Progression={}
+
+function Progression.learn(data,mon,id,slot)
+  if type(id)~="number" or id%1~=0 or id<1 or id>559 then return false,"Invalid move." end
+  for _,move in ipairs(mon.moves) do
+    if move.id==id then return false,"Already knows this move." end
+  end
+  if #mon.moves<4 then slot=#mon.moves+1
+  elseif not mon.moves[slot] then return false,"Choose a move to forget."
+  else
+    local machines=Binary.reader(data.cart:member("menu_tables",1))
+    for i=92,97 do
+      if mon.moves[slot].id==machines.u16(2*i) then return false,"HM moves can't be forgotten here." end
+    end
+  end
+  mon.moves[slot]={id=id,pp=data:move(id).pp}
+  return true,"Learned "..data:move(id).name.."!"
+end
+
+local function ready(data,p,m,c,method,arg)
+  if c.item then
+    return c.item==arg and (method==8 or method==17 and m.gender==0 or method==18 and m.gender==1)
+  end
+  if m.item==229 and m.id~=64 then return false end
+  if c.trade then
+    return method==5 or method==6 and m.item==arg or method==7 and
+      (m.id==588 and c.partner==616 or m.id==616 and c.partner==588)
+  end
+  if not c.level then return false end
+  local old=m.level>=arg
+  if method<=3 or method==19 or method==20 then
+    local hour=c.hour or Clock.date(p).hour
+    local night=hour<4 or hour>=20
+    if method>=19 then return arg==m.item and night==(method==20) end
+    return (m.friendship or 0)>=220 and (method==1 or night==(method==3))
+  elseif method==4 or method==14 then return old
+  elseif method>=9 and method<=11 then
+    local a,b=data:stat(m,2),data:stat(m,3)
+    return old and (method==9 and a>b or method==10 and a==b or method==11 and a<b)
+  elseif method==12 or method==13 then
+    return old and (math.floor((m.pid or m.iv)/65536)%10<5)==(method==12)
+  elseif method==16 then return (m.beauty or 0)>=arg
+  elseif method==21 or method==22 then
+    for _,entry in ipairs(method==21 and m.moves or p.party) do
+      if entry.id==arg then return true end
+    end
+  elseif method==23 or method==24 then return old and m.gender==method-23
+  elseif method>=25 and method<=27 then return c.locationMethod==method end
+end
+
+local function update(data,mon)
+  local max=data:stat(mon,1)
+  mon.hp=mon.hp==0 and 0 or math.max(1,mon.hp+max-mon.maxHp)
+  mon.maxHp=max
+end
+
+local function newMoves(data,mon)
+  for _,row in ipairs(data:personal(mon.id).learn) do
+    if row.level==mon.level and #mon.moves<4 then Progression.learn(data,mon,row.id) end
+  end
+end
+
+function Progression.evolve(data,p,mon,context)
+  local r=Binary.reader(data.cart:member("a/0/1/9",mon.id))
+  for at=0,36,6 do
+    local method,arg,target=r.u16(at),r.u16(at+2),r.u16(at+4)
+    if method~=0 and target>=1 and target<=649 and ready(data,p,mon,context,method,arg) then
+      local old=mon.id
+      mon.id,mon.form,mon.ability=target,nil,nil
+      if method==6 or method==19 or method==20 then mon.item=nil end
+      update(data,mon)
+      Party.register(p,mon)
+      newMoves(data,mon)
+      if method==14 and #p.party<6 and p.balls>0 then
+        local other=data:mon(292,mon.level,mon.iv)
+        other.exp=mon.exp
+        p.balls=p.balls-1
+        p.party[#p.party+1]=other
+        Party.register(p,other)
+      end
+      return true,old
+    end
+  end
+  return false,"It won't have any effect."
+end
+
+function Progression.level(data,p,mon)
+  if mon.level>=100 then return false,"Already at level 100." end
+  mon.level=mon.level+1
+  mon.exp=data:personal(mon.id).exp[mon.level]
+  update(data,mon)
+  newMoves(data,mon)
+  local changed=Progression.evolve(data,p,mon,{level=true})
+  local name=data:personal(mon.id).name
+  return true,changed and "Evolved into "..name.."!" or name.." grew to Lv. "..mon.level.."!"
+end
+
+return Progression

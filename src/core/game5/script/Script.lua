@@ -1,0 +1,191 @@
+-- Field scripts live in a/0/5/7. Only the player's completed events are
+-- persistent. An active command, including a prompt or battle, belongs to
+-- the host's event coroutine until that command actually returns.
+local Binary = require("src.import.gen5.Binary")
+local commands = require("src.core.game5.script.Commands")
+local Common = require("src.core.game5.script.Common")
+local Script = {}
+Script.__index = Script
+
+function Script:byte()
+  local n = self.r.u8(self.pc)
+  self.pc = self.pc + 1
+  return n
+end
+
+function Script:word()
+  local n = self.r.u16(self.pc)
+  self.pc = self.pc + 2
+  return n
+end
+
+function Script:relative()
+  local displacement = self.r.s32(self.pc)
+  self.pc = self.pc + 4
+  return self.pc + displacement
+end
+
+function Script:jump(target)
+  assert(target >= self.base and target <= self.r.size-2, "invalid script destination")
+  self.pc = target
+end
+
+function Script:call(target)
+  assert(#self.calls < 32, "call depth exceeded")
+  self.calls[#self.calls+1] = self.pc
+  self:jump(target)
+end
+
+function Script:push(n)
+  assert(#self.stack < 64, "value stack overflow")
+  self.stack[#self.stack+1] = n
+end
+
+function Script:pop()
+  return assert(table.remove(self.stack), "value stack underflow")
+end
+
+function Script:read(id)
+  if id >= 0x8000 then return self.temp[id] or 0 end
+  assert(id >= 0x4000, "invalid variable")
+  return self.g.player.vars[id] or 0
+end
+
+function Script:write(id,n)
+  assert(id >= 0x4000, "invalid variable")
+  local vars = id >= 0x8000 and self.temp or self.g.player.vars
+  vars[id] = n % 65536
+end
+
+function Script:value()
+  local id = self:word()
+  if id >= 0x4000 then return self:read(id) end
+  return id
+end
+
+local function execute(self,entry,member,bank)
+  self.entry,self.member,self.pc,self.at,self.op=entry,member or self.zone.script,0,0,nil
+  self.bank=bank or self.zone.text
+  self.temp,self.stack,self.slots,self.calls,self.moves=self.temp or {},{},{},{},{}
+  self.temp[0x8011]=self.object and self.object.id or 0
+  self.done,self.base,self.a,self.b,self.result=nil,nil,nil,nil,nil
+  local g, p = self.g, self.g.player
+  p.flags, p.vars = p.flags or {}, p.vars or {}
+  if not member and entry>=2000 then return Common.run(self,entry) end
+  self.r = Binary.reader((g.cart or g.field.cart):member("a/0/5/7", self.member))
+  local target
+  for i=1,4096 do
+    self.at = self.pc
+    if self.r.u16(self.pc) == 0xfd13 then
+      self.base = self.pc + 2
+      break
+    end
+    local offset = self:relative()
+    if i == self.entry then target = offset end
+  end
+  assert(self.base and target, "missing script entry")
+  self:jump(target)
+  while self.limit.left>0 do
+    self.limit.left=self.limit.left-1
+    self.at, self.op = self.pc, nil
+    self.op = self:word()
+    local command = assert(commands[self.op], "unsupported command")
+    command(self)
+    if self.done then return end
+  end
+  error("instruction limit exceeded")
+end
+
+function Script:common(member,entry,bank)
+  assert(self.depth<8,"common script depth exceeded")
+  local child=setmetatable({g=self.g,zone=self.zone,temp=self.temp,object=self.object,
+    depth=self.depth+1,limit=self.limit},Script)
+  self.child=child
+  execute(child,entry,member,bank)
+  self.child=nil
+end
+
+-- The companion archive member has six-byte event descriptors. Type 1
+-- points to (variable, expected value, entry) records, terminated by zero.
+-- Type 3 is a departure hook and must not run when arriving.
+local function enter(self)
+  local zone=self.zone
+  if not zone.init then return end
+  local g=self.g
+  local r=Binary.reader((g.cart or g.field.cart):member("a/0/5/7",zone.init))
+  local hooks={}
+  for at=0,6*16,6 do
+    self.at=at
+    local kind=r.u16(at)
+    if kind==0 then break end
+    assert(kind<=4 and not hooks[kind],"unsupported zone event "..kind)
+    hooks[kind]=kind==1 and at+6+r.s32(at+2) or r.u16(at+2)
+  end
+  if self.entry~="condition" then
+    if hooks[2] then execute(self,hooks[2]) end
+    if hooks[4] then execute(self,hooks[4]) end
+  end
+  if not hooks[1] then return end
+  self.member,self.op,self.entry=zone.init,nil,"init"
+  for at=hooks[1],hooks[1]+6*255,6 do
+    self.at=at
+    local var=r.u16(at)
+    if var==0 then return end
+    if (g.player.vars[var] or 0)==r.u16(at+2) then
+      return execute(self,r.u16(at+4))
+    end
+  end
+  error("unterminated zone events")
+end
+
+-- Some events grant items, move actors or set flags before the first
+-- unsupported instruction. Rewind to the interaction boundary so retrying
+-- cannot duplicate a reward or pass an unfinished objective.
+local function copy(t)
+  local out = {}
+  for k,v in pairs(t) do out[k] = type(v)=="table" and copy(v) or v end
+  return out
+end
+
+local function chain(self,fn,entry)
+  fn(self,entry)
+  for _=1,8 do
+    if not self.target then return end
+    self.zone,self.target,self.object=self.target,nil,nil
+    self.at,self.op,self.entry,self.member=0,nil,"init",self.zone.init
+    self.temp={}
+    enter(self)
+  end
+  assert(not self.target,"warp depth exceeded")
+end
+
+local function run(g, zone, entry, object,fn)
+  local self = setmetatable({g=g, zone=zone, member=zone.init, bank=zone.text,
+    entry=entry, object=object, at=0,depth=0,limit={left=4096}}, Script)
+  local player, before = g.player, copy(g.player)
+  local ok, err = pcall(chain,self,fn,entry)
+  if ok then return true end
+  while self.child do self=self.child end
+  for k in pairs(player) do player[k] = nil end
+  for k,v in pairs(before) do player[k] = v end
+  if g.field and g.field.clearAnimation then g.field:clearAnimation() end
+  g.speaker, g.textTop, g.walkScene, g.blackHold = nil, nil, nil, nil
+  local reason = tostring(err):gsub("^.-:%d+: ", "")
+  local op = self.op and (" cmd 0x%04X"):format(self.op) or ""
+  return nil, ("Zone %s, a/0/5/7 #%s entry %s +0x%X%s: %s"):format(
+    tostring(self.zone.id), tostring(self.member), tostring(self.entry), self.at, op, reason)
+end
+
+function Script.run(g,zone,entry,object)
+  return run(g,zone,entry,object,execute)
+end
+
+function Script.enter(g,zone)
+  return run(g,zone,"init",nil,enter)
+end
+
+function Script.arrive(g,zone)
+  return run(g,zone,"condition",nil,enter)
+end
+
+return Script

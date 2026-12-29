@@ -2410,11 +2410,23 @@ local function buildCartCard(imp, x, y, w, m, version)
   return h
 end
 
--- Black's native title screen handles importing and switching .sav slots.
--- Keep ROM management available even when the runtime is missing.
+-- Never inspect the compatibility host's cartridge slots for a Lua session.
 local function buildBlackSaveCard(imp, x, y, w, m, ready, black)
   local pad, gap = math.floor(14 * m.s), math.floor(8 * m.s)
   local px, iw = x + pad, w - 2 * pad
+  local notice = imp.saveNotice.black
+  if not imp.blackCompat then
+    local help = Strings("Black is still in development. Lua saves are stored in saves/black/. To use existing .sav files in saves/black/full/, start with --black-compat.")
+    local offset = Kit.textHeight("button") + gap
+    local h = 2 * pad + offset + Kit.wrapHeight("small", help, iw)
+    if notice then h = h + gap + Kit.wrapHeight("small", notice.text, iw) end
+    Kit.card(x, y, w, h)
+    Kit.textBold("button", Strings("Lua saves"), px, y + pad, PAL.heading)
+    local cy = y + pad + offset
+    cy = cy + Kit.textWrapped("small", help, px, cy, iw, PAL.muted) + gap
+    if notice then Kit.textWrapped("small", notice.text, px, cy, iw, PAL.red) end
+    return h
+  end
   if not black.runtime then
     local help = Strings(black.runtimeError)
     local offset = Kit.textHeight("button") + gap
@@ -2424,7 +2436,6 @@ local function buildBlackSaveCard(imp, x, y, w, m, ready, black)
     Kit.textWrapped("small", help, px, y + pad + offset, iw, PAL.red)
     return h
   end
-  local notice = imp.saveNotice.black
   local help = black.runtime.android and Strings("Tap Import .sav on the title screen to add a save. Use the arrows on Continue to switch slots.")
     or Strings("Drop a 512 KiB .sav on New Game or Continue to import it. Use Left or Right on Continue to switch slots.")
   local title = black.slot and Strings("Save slot %d", black.slot) or Strings("Cartridge saves")
@@ -2470,10 +2481,10 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
   imp.panelVersion = version
   local info = GameVersion.info(version)
   local ds = info and info.cartShape == "nds"
-  if version == "black" and not imp._blackLauncher then
-    local client = require("src.core.game5.native.Client")
-    local black = {}
-    black.runtime, black.runtimeError = client.locate()
+  local compat = version == "black" and imp.blackCompat
+  if compat and not imp._blackLauncher then
+    local black, client = {}
+    black.runtime, black.runtimeError, client = imp.blackRuntime()
     if black.runtime then black.slot, black.dir = client.selectedSave() end
     imp._blackLauncher = black
   end
@@ -2482,7 +2493,7 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
   local gameName = skin.name or (info and (info.launcherName or info.displayName))
     or tostring(version)
   local ready = (not locked) and imp.ready[version] or false
-  local playable = ready and (version ~= "black" or imp._blackLauncher.runtime ~= nil)
+  local playable = ready and (not compat or imp._blackLauncher.runtime ~= nil)
   local gap = math.floor(8 * m.s)
   local titleH = Kit.textHeight("title")
   local tagH = Kit.textHeight("micro") + math.floor(10 * m.s)
@@ -2492,6 +2503,9 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
   local statusColor = ready and PAL.green or locked and PAL.steel or PAL.yellow
   if ready and not playable then
     status, statusColor = Strings("Runtime required"), PAL.yellow
+  elseif ready and version == "black" then
+    status = compat and Strings("Compatibility mode") or Strings(info.developmentLabel)
+    if not compat then statusColor = PAL.yellow end
   end
   local statusW = Kit.textWidth("micro", status) + 18 * m.s
   local nameW = Kit.textWidth("title", gameName)
@@ -5579,8 +5593,7 @@ local function buildGameManageModal(imp, m)
   -- The folder link is desktop-only: Android and NX have no browsable path to
   -- open, and both already print their own transfer hint on the slot card.
   local canOpenFolder = saveDir and not imp.android and not LauncherView.inboxImport(imp)
-  local canWebClip = ready and webClipAvailable(imp)
-    and (version ~= "black" or (imp._blackLauncher and imp._blackLauncher.runtime))
+  local canWebClip = ready and webClipAvailable(imp) and not (version == "black" and imp.blackCompat)
   local webClipKey = tostring(version) .. ":" .. tostring(cartId or "")
   local webClipNotice = imp._webClipNotice
   if not webClipNotice or webClipNotice.key ~= webClipKey then webClipNotice = nil end

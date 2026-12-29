@@ -22,6 +22,20 @@ function Records.lookup(game,kind,number)
   return row.id,row.name
 end
 
+local function luaMember(game,m)
+  local species,name=Records.lookup(game,"species",m.id)
+  local moves={}
+  for i,move in ipairs(m.moves) do
+    moves[i]={id=Records.lookup(game,"move",move.id),pp=move.pp}
+  end
+  local data=game.battle.data
+  local special=data:stat(m,5)
+  return {species=species,name=name,item=Records.lookup(game,"item",m.item),level=m.level,
+    hp=m.hp,maxHp=m.maxHp,isEgg=m.isEgg==true,moves=moves,
+    stats={hp=m.maxHp,attack=data:stat(m,2),defense=data:stat(m,3),speed=data:stat(m,4),
+      special=special,specialAttack=special,specialDefense=data:stat(m,6)}}
+end
+
 local function member(game,m)
   local species,name=Records.lookup(game,"species",m.species)
   local moves={}
@@ -39,9 +53,17 @@ end
 function Records.party(game)
   local f=require("src.core.game5.Lifecycle").adventure(game)
   if not f then return nil,"no adventure is open" end
+  local result={}
+  if not game.native then
+    for i,mon in ipairs(f.party) do
+      local ok,row=pcall(luaMember,game,mon)
+      if not ok then return nil,"party unavailable" end
+      result[i]=row
+    end
+    return result
+  end
   local n=f.mod_party_count
   if n<0 or n>6 or n~=f.party then return nil,"party unavailable" end
-  local result={}
   for i=1,n do
     local m=f.mod_party[i-1]
     if m.species==0 then return nil,"party unavailable" end

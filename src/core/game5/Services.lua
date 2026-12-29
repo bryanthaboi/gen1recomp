@@ -1,0 +1,315 @@
+-- Durable overworld state belongs to this trainer. A loaded game may have
+-- crossed a midnight or month boundary while the application was closed.
+local Services = {}
+local function state(p)
+  if not p.services then
+    p.services={visited={},claimed={},care={},objects={}}
+  end
+  return p.services
+end
+
+local function clock(p,now)
+  local s=state(p)
+  local c=p.clock
+  if not c then c={offset=0,last=0} p.clock=c end
+  local timestamp=math.max(c.last,math.min(4294967295,(now or os.time())+c.offset))
+  local date=os.date("*t",timestamp)
+  local day=date.year*1000+date.yday
+  local month=date.year*12+date.month
+  if s.day~=day then s.day,s.claimed=day,{} end
+  if not p.season or s.month and s.month~=month then p.season=(date.month-1)%4+1 end
+  c.last,s.month=timestamp,month
+  return s
+end
+
+function Services.daily(g,id,now)
+  local s=clock(g.player,now)
+  if s.claimed[id] then return false end
+  s.claimed[id]=true
+  return true
+end
+
+-- Travel uses the outdoor zone's own start coordinate. A map becomes a
+-- destination on arrival if it has a Center exit or is the home town.
+local function destination(field,z)
+  if not z or z.indoor then return false end
+  if field:mapName(z.id)=="town" then return true end
+  for i=0,z.warpCount-1 do
+    local nextZone=field:zone(field:mapName(z.warps[i].zone))
+    if nextZone and nextZone.area==211 then return true end
+  end
+  return false
+end
+
+function Services.visit(g,now)
+  local p=g.player
+  local s=clock(p,now)
+  g.season=p.season
+  if s.surf and s.surf~=p.map then s.surf=nil end
+  if s.strength~=p.map then s.strength=nil end
+  local z=g.field.zone and g.field:zone(p.map)
+  if not z or not z.warps then return end
+  if destination(g.field,z) then s.visited[z.id]=true end
+  if z.matrix.owners or not z.encounter then
+    s.escape=nil
+  elseif not s.escape then
+    for i=0,z.warpCount-1 do
+      local w=z.warps[i]
+      local outside=g.field:zone(g.field:mapName(w.zone))
+      if outside and outside.matrix.owners then
+        s.escape={zone=w.zone,anchor=w.anchor}
+        break
+      end
+    end
+  end
+end
+
+function Services.canUse(p,moveId)
+  for _,mon in ipairs(p.party) do
+    if not mon.egg then
+      for _,move in ipairs(mon.moves) do
+        if move.id==moveId then return true end
+      end
+    end
+  end
+  return false
+end
+
+function Services.destinations(g)
+  local list={}
+  for id in pairs(state(g.player).visited) do
+    local z=g.field:zone(g.field:mapName(id))
+    if destination(g.field,z) then
+      list[#list+1]={zone=id,name=g.text:get(89,z.place)}
+    end
+  end
+  table.sort(list,function(a,b) return a.zone<b.zone end)
+  return list
+end
+
+function Services.fly(g,id)
+  local p=g.player
+  if not Services.canUse(p,19) or not state(p).visited[id] then return false end
+  local from=g.field:zone(p.map)
+  local map=g.field:mapName(id)
+  local z=g.field:zone(map)
+  if not from or not from.matrix.owners or not destination(g.field,z) then return false end
+  local landing={map=map,x=z.x,y=z.y,dir="down",stage=p.stage,flags=p.flags,vars=p.vars,townMap=p.townMap}
+  local tile=g.field:tile(landing,z.x,z.y)
+  if tile~="floor" and tile~="grass" then return false end
+  g:place(landing)
+  return true
+end
+
+-- Keep the entrance through deeper floors. Resolve the return anchor again
+-- at use time, since a script may have changed the landing tile.
+function Services.escape(g)
+  local p=g.player
+  local exit=state(p).escape
+  local inventory=require("src.core.game5.Inventory")
+  local target=exit and g.field:warp(p,exit.zone,exit.anchor)
+  if not target or inventory.count(p,78)==0 then
+    g:say("You can't use that here.")
+    return false
+  end
+  if not g:ask("Use the Escape Rope?") or not inventory.remove(p,78) then return false end
+  g:place(target)
+  return true
+end
+
+function Services.heal(g)
+  local p=g.player
+  g.battle:heal(p)
+  for _,mon in ipairs(p.party) do mon.status,mon.sleepTurns=nil,nil end
+  if p.map=="zone:398" and p.vars[0x407b]==1 then p.vars[0x407b]=2 end
+end
+
+-- Day Care uses a stored copy of the original level for the withdrawal
+-- price. Experience and replacement moves follow the species tables.
+function Services.deposit(g,slot)
+  local p=g.player
+  local care=state(p).care
+  local mon=p.party[slot]
+  if not mon or #care>=2 or mon.egg then return false end
+  for i,other in ipairs(p.party) do
+    if i~=slot and not other.egg and other.hp>0 then
+      care[#care+1]={mon=table.remove(p.party,slot),level=mon.level}
+      return true
+    end
+  end
+  return false
+end
+
+local function fee(entry)
+  return 100*(1+entry.mon.level-entry.level)
+end
+
+function Services.collect(g,slot)
+  local p=g.player
+  local care=state(p).care
+  local entry=care[slot]
+  if not entry or #p.party>=6 or p.money<fee(entry) then return false end
+  p.money=p.money-fee(entry)
+  p.party[#p.party+1]=table.remove(care,slot).mon
+  return true
+end
+
+local function learn(data,mon,id)
+  for _,move in ipairs(mon.moves) do if move.id==id then return end end
+  if #mon.moves==4 then table.remove(mon.moves,1) end
+  mon.moves[#mon.moves+1]={id=id,pp=data:move(id).pp}
+end
+
+function Services.step(g,now)
+  local p=g.player
+  local s=clock(p,now)
+  g.season=p.season
+  for _,entry in ipairs(s.care) do
+    local mon,data=entry.mon,g.battle.data
+    if mon.level<100 then
+      local species=data:personal(mon.id)
+      mon.exp=mon.exp+1
+      if mon.exp>=species.exp[mon.level+1] then
+        mon.level=mon.level+1
+        local hp=data:stat(mon,1)
+        if mon.hp>0 then mon.hp=mon.hp+hp-mon.maxHp end
+        mon.maxHp=hp
+        for _,move in ipairs(species.learn) do
+          if move.level==mon.level then learn(data,mon,move.id) end
+        end
+      end
+    end
+  end
+end
+
+local function care(g)
+  local p=g.player
+  local entries=state(p).care
+  for i,entry in ipairs(entries) do
+    if g:ask(("Pick up %s for %d?"):format(g.battle:label(entry.mon),fee(entry))) then
+      if not Services.collect(g,i) then g:say("Check your money and party space.") end
+      return
+    end
+  end
+  if #entries>=2 then return end
+  for i,mon in ipairs(p.party) do
+    if g:ask("Leave "..g.battle:label(mon).." at the Day Care?") then
+      if not Services.deposit(g,i) then g:say("Keep a healthy Pokémon in your party.") end
+      return
+    end
+  end
+end
+
+local function object(g,obj)
+  local s=state(g.player)
+  local map=g.player.map
+  s.objects[map]=s.objects[map] or {}
+  local record=s.objects[map]
+  record[obj.id]=record[obj.id] or {}
+  return record[obj.id]
+end
+
+local function move(g,id)
+  local name=g.battle:move(id).name
+  if not Services.canUse(g.player,id) then
+    g:say("A Pokémon could use "..name.." here.")
+    return false
+  end
+  return g:ask("Use "..name.."?")
+end
+
+local function push(g,obj,dx,dy)
+  local p=g.player
+  local x,y=obj.x+dx,obj.y+dy
+  local tile=g.field:tile(p,x,y)
+  local hole=g.field:attribute(p,x,y)==29
+  if tile~="floor" and not hole or not Services.canUse(p,70) then return end
+  local s=state(p)
+  if s.strength~=p.map and not move(g,70) then return end
+  s.strength=p.map
+  local change=object(g,obj)
+  change.x,change.y,change.sunk=x,y,hole
+end
+
+-- Called inside the same event coroutine as other conversations. A counter
+-- separates the player from the nurse, attendants and Day Care owner.
+function Services.interact(g,kind,x,y)
+  local p,field=g.player,g.field
+  if not field.attribute or not x or not y then return false end
+  local attr=field:attribute(p,x,y)
+  local dx,dy=x-p.x,y-p.y
+  if math.abs(dx)+math.abs(dy)~=1 then return false end
+  if attr==214 then
+    require("src.core.game5.Apps").pc(g)
+    return true
+  end
+  local obj=field:objectAt(p,x,y)
+  if not obj and attr==212 then obj=field:objectAt(p,x+dx,y+dy) end
+  if obj and obj.script==2100 then
+    local function line(id)
+      return g.text:get(346,id,true):gsub("{be01:0}\n?","\f"):gsub("\f$","")
+    end
+    local intro,prompt=line(0):match("^(.*)\f(.-)$")
+    g:say(intro)
+    if g:ask(prompt) then
+      g:say(line(6))
+      Services.heal(g)
+      g:say(line(7))
+    end
+    g:say(line(8))
+  elseif obj and obj.model==77 and field:zone(p.map).area==211 then
+    require("src.core.game5.Apps").shop(g)
+  elseif obj and obj.script==2201 then care(g)
+  elseif obj and obj.script==10000 and obj.model==8195 then
+    if move(g,15) then object(g,obj).cut=true end
+  elseif obj and obj.script==10000 and obj.model==8197 then
+    push(g,obj,dx,dy)
+  elseif not obj and (attr==68 or attr==63) then
+    local s=state(p)
+    local tx,ty=x,y
+    if attr==68 then tx,ty=x+dx,y+dy end
+    local target=field:attribute(p,tx,ty)
+    if field:objectAt(p,tx,ty) then return true end
+    if s.surf==p.map and field:tile(p,tx,ty)=="floor" and target~=63 then
+      p.x,p.y,s.surf=tx,ty,nil
+    elseif not s.surf and target==63 and move(g,57) then
+      p.x,p.y,s.surf=tx,ty,p.map
+    end
+  else return false end
+  return true
+end
+
+local function integer(x,lo,hi)
+  return type(x)=="number" and x%1==0 and x>=lo and x<=hi
+end
+local dirs={up=true,down=true,left=true,right=true}
+
+function Services.valid(p,battle)
+  local s=p.services
+  if type(s)~="table" or type(s.care)~="table" or #s.care>2 or type(s.objects)~="table"
+    or type(s.visited)~="table" or type(s.claimed)~="table"
+    or s.day~=nil and not integer(s.day,0,9999366)
+    or s.month~=nil and not integer(s.month,0,120000)
+    or s.surf~=nil and s.surf~=p.map
+    or s.strength~=nil and type(s.strength)~="string" then return false end
+  if s.escape~=nil and (type(s.escape)~="table" or not integer(s.escape.zone,0,4095)
+    or not integer(s.escape.anchor,0,255)) then return false end
+  for id,v in pairs(s.visited) do if not integer(id,0,4095) or v~=true then return false end end
+  for id,v in pairs(s.claimed) do if not integer(id,0,65535) or v~=true then return false end end
+  for i,entry in pairs(s.care) do
+    if not integer(i,1,#s.care) or type(entry)~="table" or not battle:valid(entry.mon)
+      or not integer(entry.level,1,entry.mon.level) then return false end
+  end
+  for map,objects in pairs(s.objects) do
+    if type(map)~="string" or type(objects)~="table" then return false end
+    for id,obj in pairs(objects) do
+      if not integer(id,0,65535) or type(obj)~="table"
+        or obj.dir~=nil and not dirs[obj.dir] or obj.cut~=nil and obj.cut~=true
+        or obj.sunk~=nil and type(obj.sunk)~="boolean"
+        or not obj.cut and not (integer(obj.x,0,65535) and integer(obj.y,0,65535)) then return false end
+    end
+  end
+  return true
+end
+
+return Services

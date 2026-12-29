@@ -1,0 +1,78 @@
+-- Capture the title's actual button bounds without a cartridge or GPU.
+love=require("tests.love_stub")
+local T=require("tests.harness").suite("Black Lua title")
+local View=require("src.core.game5.View")
+local Opening=require("src.core.game5.Opening")
+local Records=require("src.core.game5.menu.Records")
+local opening=Opening.new()
+T.check(not opening:resumeTitle(11,"a"),"A starts from the idle title")
+T.check(not opening:resumeTitle(12,"down"),"directions do not stop the demo")
+T.check(opening:resumeTitle(12,"start"),"Start exits the title tour")
+T.check(not opening:resumeTitle(13,"start"),"the next press can open the menu")
+local art={short={},selectedLong={},avatarGender="boy",avatar=function() end}
+local labels={}
+local g={mode="titlesave",background="titlesave",menu={},cursor=1,hasFile=true,
+  dualScreen=false,canvas={},startArt=art,continue={name="Test",map="route",stage=5,
+    gender="boy",playtime=0,party={{id=495}},seen={["495"]=true,["506"]=false},
+    caught={["495"]=true,["498"]=true},badges={true,false,true}},
+  text={get=function(_,bank,id)
+    if bank==89 and id==5 then return "Test location" end
+    if bank==179 and id==11 then return "Badges {0201:0}" end
+    if bank==179 and id==10 then return "Seen {0202:0}" end
+    return ""
+  end},
+  font={draw=function(_,s) labels[s]=true end},press=function(self,key) self.pressed=key end}
+local rows={}
+love.graphics.draw=function(image,_,y,_,_,scale)
+  if image==art.short or image==art.selectedLong then
+    local height=(image==art.short and 24 or 112)*(scale or 1)
+    rows[#rows+1]={top=y,bottom=y+height}
+  end
+end
+View.draw(g)
+T.check(labels["Badges 2"] and labels["Seen 1"],"Continue shows earned badges and seen entries")
+T.eq(Records.count(Records.caught(g.continue)),2,"count stored catches without duplicating the party")
+T.eq(#rows,5,"Continue and all four commands are drawn")
+local bottom=0
+for i,row in ipairs(rows) do
+  T.check(row.top>=bottom and row.bottom<=192,"complete, separate row "..i)
+  bottom=row.bottom
+  g.pressed=nil
+  View.tap(g,128,(row.top+row.bottom)/2)
+  if i<=2 then
+    T.check(g.pressed=="a" and g.cursor==i,"tap matches row "..i)
+  else
+    T.eq(g.pressed,nil,"unavailable command ignores taps")
+  end
+end
+g.dualScreen=true
+View.tap(g,128,127)
+T.eq(g.cursor,1,"stacked Continue unchanged")
+View.tap(g,128,128)
+T.eq(g.cursor,2,"stacked New Game unchanged")
+g.field={zone=function(_,map) if map=="zone:397" then return {place=5} end end}
+g.continue.map="zone:397"
+View.draw(g)
+T.check(labels["Test location"],"Continue uses the imported zone name")
+g.continue,g.hasFile=nil,false
+for _,dual in ipairs({true,false}) do
+  g.dualScreen,g.pressed,g.cursor=dual,nil,2
+  View.tap(g,128,28)
+  T.check(g.pressed=="a" and g.cursor==1,"New Game occupies the first row without a save")
+  g.pressed=nil
+  View.tap(g,128,52)
+  T.eq(g.pressed,nil,"disabled rows stay inert without a save")
+end
+g.hasFile=true
+g.refused="future"
+View.draw(g)
+T.check(labels["Save requires a newer version."],"unsupported saves have a visible warning")
+g.pressed=nil
+View.tap(g,128,28)
+T.eq(g.pressed,nil,"a damaged save cannot be continued")
+View.tap(g,128,105)
+T.eq(g.pressed,nil,"refused slots cannot start New Game")
+View.tap(g,128,88)
+T.eq(g.pressed,"b","tap the title return prompt")
+T.eq(package.loaded["src.core.game5.native.Client"],nil,"title uses Lua only")
+T.finish()

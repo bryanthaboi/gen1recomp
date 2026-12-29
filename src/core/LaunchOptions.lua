@@ -4,6 +4,8 @@
 --   love . --game=yellow --slot=2   -- boot Yellow on save slot 2
 --   love . --game=gold              -- boot Gold (src/core/Game2.lua)
 --   love . --game=firered           -- boot FireRed (src/core/game3.lua)
+--   love . --game=black             -- boot Black from the verified Lua cache
+--   love . --game=black --black-compat  -- use the compiled session and its saves
 --   love . --game=red --launcher    -- open the launcher anyway (a shortcut
 --                                      the player wants to edit)
 --   POKEPORT_GAME=blue love .       -- same, for launchers that only pass env
@@ -250,6 +252,9 @@ local function request(argv, rawArgv, uri)
   end
   return {
     game = game,
+    -- Local, process-only opt-in. Never infer this from an installed
+    -- runtime, a save file, an environment variable or an incoming URL.
+    blackCompat = argFlag(argv, "black-compat") or argFlag(rawArgv, "black-compat"),
     cart = cart,
     rom = rom,
     slot = slot,
@@ -380,7 +385,7 @@ end
 -- The shortcut command a player would use for this game, for the launcher to
 -- show and for docs to quote.
 function LaunchOptions.commandFor(version, slot, tasks)
-  local cmd = "--game " .. tostring(version)
+  local cmd = version == "black" and "--game=black" or "--game " .. tostring(version)
   if slot then cmd = cmd .. " --slot " .. tostring(slot) end
   if type(tasks) == "table" then
     if tasks.update then cmd = cmd .. " --update" end

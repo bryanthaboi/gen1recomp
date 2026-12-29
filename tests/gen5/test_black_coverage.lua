@@ -1,0 +1,59 @@
+local T=require("tests.harness").suite("Black reference validation")
+local Coverage=require("tools.black.Coverage")
+local function words(...)
+  local b={}
+  for i,n in ipairs({...}) do b[i]=string.char(n%256,math.floor(n/256)%256) end
+  return table.concat(b)
+end
+local function zeros(n) return string.rep("\0",n) end
+local function script(...) return words(2,0,0xfd13,...) end
+local function fixture()
+  local data={
+    ["a/0/1/2"]={words(0,0,0,0,1,0,0,0,0,0,0,0)..zeros(24)},
+    ["a/0/4/8"]={zeros(4)},
+    ["a/0/0/9"]={words(0,0,1,1,0,0)},
+    ["a/2/2/9"]={""}, ["a/0/0/3"]={""},
+    ["a/1/2/5"]={words(4,0,0,0)},
+    ["a/0/5/7"]={script(0x85,1,0,0,2),words(1,2,0,0,0x4000,1,1,0)},
+    ["a/0/9/2"]={"",words(0,256)..zeros(16)},
+    ["a/0/9/3"]={"",words(0,10,1,0)},
+    ["a/1/2/6"]={zeros(232)}, ["a/0/1/6"]={"",""},
+  }
+  local cart={maxSpecies=1}
+  function cart:archive(path) return {count=#assert(data[path],path)} end
+  function cart:member(path,id) return assert(data[path][id+1],"missing member") end
+  return cart,data
+end
+local cart,data=fixture()
+local out=Coverage.run(cart)
+T.same(out.issues,{},"valid script, conditional hook and trainer")
+T.eq(out.counts["trainer teams"],1,"referenced team")
+T.eq(out.counts["encounter tables"],1,"referenced area")
+data["a/0/5/7"][1]=script(0x85,2,0,0,0x04,2,0,0x02,0xf00d,0xc2,2,0,0,0)
+data["a/0/5/7"][2]=words(4,2,0,0)
+data["a/1/2/5"][1]=words(24,0,0,1,4,0,0,0,0,0,0,1,1,0)
+data["a/1/2/6"][1]=zeros(231)
+local issues=Coverage.run(cart).issues
+for _,reason in ipairs({"missing trainer","missing local event","unsupported opcode 0xF00D",
+    "Missing Black warp destination","unknown encounter format"}) do
+  T.check(issues[reason] and #issues[reason]==1,reason)
+end
+T.check(not issues["missing zone"],"unknown operands are never treated as another command")
+data["a/0/5/7"][1]=script(0x1e,0xfffa,0xffff)
+data["a/0/5/7"][2]=words(8,0,0,0)
+data["a/1/2/6"][1]=string.char(1)..zeros(231)
+issues=Coverage.run(cart).issues
+T.check(not issues["invalid script target"],"self-loop terminates safely")
+T.check(issues["unknown hook format"],"invalid hook")
+T.eq(#issues["invalid encounter species"],12,"all enabled encounter slots")
+data["a/0/5/7"][1]=script(0x04,0)
+T.check(Coverage.run(cart).issues["truncated operands"],"short relative target")
+data["a/0/5/7"][1]=script(0x1c,2000,0xbe,3,7,5,0,0x1d)
+data["a/1/2/5"][1]=words(24,0,0,1,65535,65535,0,0,0,0,0,1,1,0)
+issues=Coverage.run(cart).issues
+T.check(issues["Missing Black warp destination"][1]:find("sentinel"),"dynamic warp sentinel")
+T.check(issues["nonlocal call"],"defer common entry resolution")
+T.check(issues["missing zone"],"invalid script warp after common call")
+data["a/0/5/7"][1]=script(0x13f,0x143,0,0,0,0,0,0,0,0,0,0,0,0x6d,0,0,0,0,0,0x25f,0x1234)
+T.check(Coverage.run(cart).issues["unsupported opcode 0x1234"],"camera and actor operands are skipped")
+T.finish()

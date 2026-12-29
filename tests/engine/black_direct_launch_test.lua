@@ -8,7 +8,7 @@ os.getenv = function(key)
   if key:match("^POKEPORT_") then return env[key] end
   return getenv(key)
 end
-arg = { "--game=black", "--rom=Black.nds", "--no-sync" }
+arg = { "--game=black", "--black-compat", "--rom=Black.nds", "--no-sync" }
 dofile("main.lua")
 local Importer = require("src.import.RomImporter")
 local Client = require("src.core.game5.native.Client")

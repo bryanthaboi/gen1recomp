@@ -46,7 +46,7 @@ local function panel(imp)
 end
 local launched
 local imp = Importer.new(function(id) launched=id end,
-  {launcher=true,initialTab="heartgold",reduceMotion=true})
+  {launcher=true,initialTab="heartgold",reduceMotion=true,blackCompat=true})
 T.eq(imp.romName.black,"pokemon_black.nds","DS file extension")
 imp:startData(data:sub(1,16),"bad.nds")
 T.eq(imp.tab,"black","IRBO errors are shown on the Black tab")
@@ -133,7 +133,7 @@ T.check(not Importer.isReady("black"),"missing audio invalidates an otherwise re
 -- A desktop launcher shortcut can supply a ROM and still wait for Play.
 local LaunchOptions = require("src.core.LaunchOptions")
 local request = LaunchOptions.resolveRequest({
-  "--launcher", "--game=black", "--rom=Pokemon Black.nds",
+  "--launcher", "--game=black", "--black-compat", "--rom=Pokemon Black.nds",
 })
 T.check(request.launcher,"launcher flag is retained")
 LaunchOptions.pendingTab = request.game
@@ -182,7 +182,7 @@ local shortcuts
 love.system.getOS=function() return "Android" end
 love.system.updateShortcuts=function(ids) shortcuts=ids end
 Importer.syncAndroidShortcuts("black",again.ready)
-T.eq(#shortcuts,0,"an imported ROM alone cannot create a Black app shortcut")
+T.eq(shortcuts[1],"black","Android shortcuts target Lua even when the compatibility runtime is missing")
 runtime={android=true}
 Importer.syncAndroidShortcuts("black",again.ready)
 T.eq(shortcuts[1],"black","Android can launch Black with the runtime")

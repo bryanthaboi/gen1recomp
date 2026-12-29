@@ -1,0 +1,377 @@
+-- English Black. Outdoor coordinates are continuous across the 32-tile map
+-- blocks. Interiors each start at (0,0). One grid supplies both the scene
+-- and collision, including the trashed version of the player's room.
+local Maps = require("src.core.game5.field.Maps")
+local Field = {}
+Field.__index = Field
+local floor = math.floor
+
+-- Staged actor positions override the default zone coordinates during
+-- conversations. Keep the script and texture from the same actor record.
+local function actors(z, map, stage)
+  local list = {}
+  local function put(id, kind, dir, x, y)
+    local obj = z.actors[id]
+    list[#list+1] = {id=id,script=obj.script,kind=kind,texture=obj.texture,dir=dir,
+      x=x or obj.x, y=y or obj.y, lift=kind=="gift" and 8 or 0}
+  end
+  if map=="bedroom" and stage==0 then
+    put(2, "gift", "down")
+    put(0, "cheren", "down", 6, 6)
+    put(1, "bianca", "down", 4, 6)
+  elseif map=="home" then
+    if stage==2 then put(0, "mom", "left",4,2)
+    else put(0, "mom", stage==1 and "left" or "down") end
+    if stage==1 then
+      put(1, "bianca", "right")
+      put(2, "cheren", "right")
+    end
+  elseif map=="bianca" then
+    put(0, "dad", "left")
+    put(1, "local", "right")
+    if stage<3 then put(2, "bianca", "right") end
+  elseif map=="lab" then
+    if stage<4 then put(0, "juniper", "down") end
+    if stage==3 then
+      put(1, "bianca", "up")
+      put(2, "cheren", "up")
+    elseif stage==4 then
+      put(1, "bianca", "down",2,7)
+      put(2, "cheren", "down",5,7)
+    end
+  elseif map=="town" then
+    put(0, "local", "up")
+    put(1, "local", "right")
+    put(2, "local", "left")
+    if stage==2 or stage==3 then
+      put(4, "cheren", "down")
+      if stage==3 then put(3, "bianca", "down") end
+    elseif stage=="townMap" then
+      put(5, "mom", "up")
+      put(3, "bianca", "down", 777, 740)
+      list[#list].hidden = true
+      put(4, "cheren", "down", 777, 740)
+      list[#list].hidden = true
+    elseif stage==4 then
+      put(3, "bianca", "down", 789, 736)
+      put(4, "cheren", "down", 787, 736)
+    end
+  elseif map=="route" then
+    put(0, "local", "left")
+    put(1, "local", "right")
+    if stage==4 then
+      put(2, "juniper", "down")
+      put(3, "cheren", "right", 787, 732)
+      put(4, "bianca", "left", 789, 732)
+    end
+  end
+  return list
+end
+
+function Field.new(cart)
+  local self = setmetatable({cart=cart, blocks={}, zones={}}, Field)
+  Maps.init(self,cart)
+  return self
+end
+
+function Field:mapName(id)
+  return self.byZone[id]
+end
+
+-- Failed lookups are cached so a broken exit cannot repeatedly parse a
+-- corrupt member on every frame. Never create an entry for an unknown ID.
+function Field:zone(map)
+  local id = self.ids[map]
+  if not id then return end
+  if self.zones[map]==nil then
+    local ok,z = pcall(Maps.zone,self,id)
+    self.zones[map] = ok and z or false
+    if not ok then self.lastError=z end
+  end
+  return self.zones[map] or nil
+end
+
+function Field:block(id)
+  if not id or id<0 or id>=self.cart:archive("a/0/0/8").count then return end
+  if self.blocks[id]==nil then
+    local ok,b = pcall(Maps.block,self.cart,id)
+    self.blocks[id] = ok and b or false
+    if not ok then self.lastError=b end
+  end
+  return self.blocks[id] or nil
+end
+
+function Field.start()
+  return "bedroom",5,6,"down"
+end
+
+function Field:cell(p,cx,cy)
+  local z = self:zone(p.map)
+  if not z then return end
+  local index,owner = Maps.cell(z,cx,cy)
+  if not index then return end
+  if p.map=="bedroom" and ((p.stage or 0)>0 or self.messy) then index=633 end
+  return index,owner
+end
+
+function Field:room(p)
+  local z = self:zone(p.map)
+  if z and not z.matrix.owners and z.matrix.width==1 and z.matrix.height==1 then
+    return (self:cell(p,0,0))
+  end
+end
+
+-- Opening maps use camera 0 (a/0/6/0) with target boxes in a/1/0/8.
+-- Box limits refer to whole world units, with tile centers at 8 mod 16.
+local bounds = {
+  bedroom={72,120,45,105}, home={69,155,46,136},
+  bianca={69,155,46,136}, lab={70,210,48,152},
+}
+local function limit(t,lo,hi)
+  return (math.max(lo,math.min(hi,t*16+8))-8)/16
+end
+
+-- FIELD_CAMERA_ApplyToG3d moves the target four units upward, keeping
+-- the eye at its original height. Express the result as a camera aimed
+-- at the ground so taps and the mesh share a single projection.
+local pitch = floor(9688/16)*math.pi/2048
+local focal = 96/math.tan(floor(3640/16)*math.pi/2048)
+local rise,run = 237*math.sin(pitch)-4,237*math.cos(pitch)
+local distance = math.sqrt(rise^2+run^2)
+local sine,cosine = rise/distance,run/distance
+local ground = distance+4/sine
+function Field:camera(p,x,y)
+  local box = bounds[p.map]
+  local a = self:pose(p)
+  if a and a.pan then
+    x,y = a.pan.fromX or x,a.pan.fromY or y
+    x,y = x+(a.pan.x-x)*a.pan.t,y+(a.pan.y-y)*a.pan.t
+  end
+  if box then
+    x,y = limit(x,box[1],box[2]),limit(y,box[3],box[4])
+  end
+  return x,y-cosine/(4*sine),focal/ground*(self.zoom or 1),sine,cosine,1/ground
+end
+
+-- Match the actor projection in the scene shader for touch controls.
+function Field:playerPoint(p)
+  local x,y,scale,s,c,inv = self:camera(p,p.x,p.y)
+  local z = (p.y-y)*16
+  local size = scale/(1-(2*s+z*c)*inv)
+  return 128+size*(p.x-x)*16,96+size*(z*s-2*c-10)
+end
+
+local function visible(p,a)
+  return a.flag==0 or not (p.flags and p.flags[a.flag])
+end
+
+function Field:actors(p)
+  local z = self:zone(p.map)
+  if not z then return {} end
+  local stage = p.stage or 0
+  if p.map=="town" and stage==4 and not p.townMap then stage="townMap"
+  elseif p.map=="lab" and stage==4 and p.townMap then stage=5 end
+  if p.map:sub(1,5)~="zone:" and (stage=="townMap" or stage<5 or stage==5 and p.map~="route") then
+    if not z.stages[stage] then z.stages[stage] = actors(z,p.map,stage) end
+    return z.stages[stage]
+  end
+  local changes=p.services and p.services.objects[p.map]
+  local list = {}
+  for _,a in ipairs(z.list) do
+    local show = visible(p,a)
+    if p.map=="route" and stage==5 then
+      if a.id==2 then show=false end
+      if a.id==3 or a.id==4 then show=show and p.vars and p.vars[0x407c]==1 end
+      if a.id<2 then a.kind="local" end
+    end
+    local obj=changes and changes[a.id]
+    if show and obj and not obj.cut and not obj.sunk then
+      local copy={}
+      for k,v in pairs(a) do copy[k]=v end
+      copy.x,copy.y,copy.dir=obj.x,obj.y,obj.dir or a.dir
+      list[#list+1]=copy
+    elseif show and not obj then list[#list+1]=a end
+  end
+  return list
+end
+
+function Field:objectAt(p,x,y)
+  local z = self:zone(p.map)
+  if not z then return end
+  for _,a in ipairs(self:actors(p)) do
+    if not a.hidden and x==a.x and y==a.y then return a end
+  end
+  for _,sign in ipairs(z.signs) do
+    if x==sign.x and y==sign.y then return sign end
+  end
+end
+
+local function contains(rect,x,y)
+  return x>=rect.x and x<rect.x+rect.width and y>=rect.y and y<rect.y+rect.height
+end
+
+function Field:triggerAt(p,x,y)
+  local z = self:zone(p.map)
+  if not z then return end
+  for _,trigger in ipairs(z.triggers) do
+    if contains(trigger,x,y) and (p.vars and p.vars[trigger.var] or 0)==trigger.value then
+      return trigger
+    end
+  end
+end
+
+function Field:pose(p)
+  local a = self.animation
+  if a and (a.map~=p.map or a.stage~=p.stage or a.townMap~=p.townMap) then
+    self:clearAnimation()
+  end
+  return self.animation
+end
+
+function Field:clearAnimation()
+  self.animation = nil
+end
+
+function Field:animate(p,name,dt)
+  local a = self:pose(p)
+  if not a or a.name~=name then
+    a = require("src.core.game5.field.Movement").new(self,p,name,a)
+    self.animation = a
+  end
+  local done = a:update(p,dt)
+  if done and a.release then self:clearAnimation() end
+  return done
+end
+
+local function coordinate(n)
+  return type(n)=="number" and n>=0 and n<=65535 and n%1==0
+end
+
+local function terrain(block,x,y)
+  if not block or not block.grid then return "wall" end
+  local pos = block.grid+(x%32+y%32*32)*8
+  local attr,flags = block.r.u16(pos+4),block.r.u16(pos+6)
+  if flags%2==1 or attr>=61 and attr<=68 then return "wall" end
+  return attr==4 and "grass" or "floor"
+end
+
+function Field:attribute(p,x,y)
+  if not coordinate(x) or not coordinate(y) then return end
+  local index,owner=self:cell(p,floor(x/32),floor(y/32))
+  if self:mapName(owner)~=p.map then return end
+  local b=self:block(index)
+  if b and b.grid then return b.r.u16(b.grid+(x%32+y%32*32)*8+4) end
+end
+
+-- The destination's direction faces away from the door. Test the landing
+-- directly against the grid to avoid following circular pairs of warps.
+function Field:warp(p,zone,anchor)
+  local map = self:mapName(zone)
+  local z = map and self:zone(map)
+  local target = z and z.warps[anchor]
+  if not target then return nil,"Missing Black warp destination" end
+  local dir,w,h = target.dir,target.width,target.height
+  if not dir or w==0 or h==0 then return nil,"Invalid Black warp anchor" end
+  local x,y = target.x+floor(w/2),target.y+floor(h/2)
+  if dir=="up" then y=target.y-1
+  elseif dir=="down" then y=target.y+h
+  elseif dir=="left" then x=target.x-1
+  else x=target.x+w end
+  local landing = {map=map,stage=p.stage,flags=p.flags,vars=p.vars,townMap=p.townMap}
+  local index,owner = self:cell(landing,floor(x/32),floor(y/32))
+  if owner~=zone or terrain(self:block(index),x,y)=="wall" then return nil,"Blocked Black warp landing" end
+  local obj = self:objectAt(landing,x,y)
+  if obj and (obj.kind~="sign" or obj.type==1) then return nil,"Occupied Black warp landing" end
+  return {map=map,x=x,y=y,dir=dir}
+end
+
+function Field:tile(p,x,y)
+  if not coordinate(x) or not coordinate(y) then return "wall" end
+  local index,owner = self:cell(p,floor(x/32),floor(y/32))
+  local block = self:block(index)
+  if not block or not block.grid then return "wall" end
+  local map = self:mapName(owner)
+  local z = self:zone(map)
+  if not z then return "wall" end
+  local kind = terrain(block,x,y)
+  if map~=p.map then
+    if kind=="wall" or z.matrix~=self:zone(p.map).matrix then return "wall" end
+    local dest = {map=map,stage=p.stage,townMap=p.townMap,flags=p.flags,vars=p.vars}
+    if self:objectAt(dest,x,y) then return "wall" end
+    local dir = floor(p.x/32)~=floor(x/32) and (x>p.x and "right" or "left")
+      or (y>p.y and "down" or "up")
+    return {map=map,x=x,y=y,dir=dir,seamless=true}
+  end
+  -- Nuvema's group event begins three steps before the matrix seam.
+  if map=="town" and p.stage==4 and p.townMap and y==739 and x>=786 and x<=791 then
+    return {map="route",x=788,y=732,dir="right"}
+  end
+  local obj = self:objectAt(p,x,y)
+  if obj and obj.kind~="sign" then return obj.kind end
+  for i=0,z.warpCount-1 do
+    local warp = z.warps[i]
+    if contains(warp,x,y) then return self:warp(p,warp.zone,warp.anchor) or "wall" end
+  end
+  if obj and (obj.type==1 or kind=="wall") then return "sign" end
+  if kind=="wall" and p.services then
+    local attr=self:attribute(p,x,y)
+    if attr==63 and p.services.surf==map then return "floor" end
+    if attr==29 then
+      for _,change in pairs(p.services.objects[map] or {}) do
+        if change.sunk and change.x==x and change.y==y then return "floor" end
+      end
+    end
+  end
+  return kind
+end
+
+function Field:draw(p,time,offsetX,offsetY,stepDuration)
+  self.arrival = nil
+  if not self.scene then self.scene = require("src.core.game5.field.Scene").new(self) end
+  self.scene:draw(p,time,offsetX or 0,offsetY or 0,stepDuration)
+end
+
+function Field.drawArrival(g,elapsed)
+  local field = g.field
+  if not field.arrival then
+    local season = g.season or g.player.season or (os.date("*t").month-1)%4+1
+    field.arrival = require("src.core.game5.field.Arrival").new(field.cart,season)
+  end
+  field.arrival:draw(elapsed)
+end
+
+-- English ov021/field_place_name fills a 32x2 tile window with black.
+-- Letters start three frames apart at x=256, moving at -20 pixels/frame.
+-- The original constant acceleration brings each to rest at its target.
+function Field:banner(p,font,time)
+  if time<0 or time>=2.5 then return end
+  local z = self:zone(p.map)
+  if not z or z.indoor then return end
+  if not self.names then
+    self.text = require("src.core.game5.Text").new(self.cart)
+    self.names = {}
+  end
+  if not self.names[z.place] then self.names[z.place]=self.text:get(89,z.place) end
+  local name = self.names[z.place]
+  local frame = floor(time*60)-#name-3
+  local hold = 24+#name*3+30
+  if frame<0 or frame>=hold+20 then return end
+  local g = love.graphics
+  local alpha = math.min(1,(hold+20-frame)/20)
+  g.setColor(0,0,0,0.75*math.min(alpha,frame/10))
+  g.rectangle("fill",0,8,256,16)
+  g.setColor(1,1,1,1)
+  local style = {color={1,1,1,alpha},shadow={14/31,14/31,14/31,alpha}}
+  local target = 14
+  for i=1,#name do
+    local t = frame-24-i*3
+    if t<0 then break end
+    local ch = name:sub(i,i)
+    local distance = 256-target
+    local x = t>=floor(distance/10) and target or 256-20*t+100*t*t/distance
+    if ch~=" " then font:draw(ch,x,9,style) end
+    target = target+font:width(ch)+1
+  end
+end
+
+return Field

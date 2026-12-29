@@ -1,0 +1,248 @@
+-- English Black field commands. Each handler consumes its own operands.
+-- Unknown variants fail at the instruction instead of guessing its length.
+local Scenes = require("src.core.game5.Scenes")
+local Common = require("src.core.game5.script.Common")
+local C = {}
+local dirs = {[0]="up","down","left","right"}
+local opposite = {up="down",down="up",left="right",right="left"}
+
+local conditions = {
+  [0]=function(a,b) return a<b end,
+  function(a,b) return a==b end,
+  function(a,b) return a>b end,
+  function(a,b) return a<=b end,
+  function(a,b) return a>=b end,
+  function(a,b) return a~=b end,
+  function(a,b) return a~=0 and b~=0 end,
+  function(a,b) return a~=0 or b~=0 end,
+}
+local function test(op,a,b)
+  return assert(conditions[op],"unsupported comparison "..op)(a,b)
+end
+
+C[0x02] = function(s)
+  assert(#s.moves==0, "unfinished movement")
+  s.done=true
+end
+C[0x03] = function(s) Scenes.timed(s.g,"wipe",s:word()/60) end
+C[0x04] = function(s) s:call(s:relative()) end
+C[0x05] = function(s) s:jump(assert(table.remove(s.calls),"return without call")) end
+C[0x08] = function(s) s:push(s:word()) end
+C[0x09] = function(s) s:push(s:read(s:word())) end
+C[0x0a] = function(s) s:write(s:word(),s:pop()) end
+C[0x10] = function(s) s:push(s.g.player.flags[s:word()] and 1 or 0) end
+C[0x11] = function(s)
+  local b,a=s:pop(),s:pop()
+  s:push(test(s:word(),a,b) and 1 or 0)
+end
+C[0x19] = function(s) s.a,s.b=s:read(s:word()),s:word() end
+C[0x1c] = function(s) Common.run(s,s:word()) end
+C[0x1d] = C[0x02]
+C[0x1e] = function(s) s:jump(s:relative()) end
+C[0x1f] = function(s)
+  local op,target=s:byte(),s:relative()
+  if op==255 then
+    if s:pop()==0 then s:jump(target) end
+  elseif test(op,assert(s.a,"missing comparison"),s.b) then s:jump(target) end
+end
+C[0x23] = function(s) s.g.player.flags[s:value()]=true end
+C[0x24] = function(s) s.g.player.flags[s:value()]=nil end
+C[0x25] = function(s)
+  local flag=s:value()
+  s:write(s:word(),s.g.player.flags[flag] and 1 or 0)
+end
+C[0x28] = function(s) s:write(s:word(),s:word()) end
+C[0x29] = function(s) s:write(s:word(),s:read(s:word())) end
+C[0x2a] = function(s) s:write(s:word(),s:value()) end
+
+-- The host already owns input from event start through the final resume.
+C[0x2e] = function(s) s.locked=true end
+C[0x2f] = function(s) s.locked=false end
+C[0x30] = function(s) s.g.field:clearAnimation() end
+
+local function message(s,id,system)
+  local text=s.g.text:get(s.bank,id,true)
+  local prompt=s.pc+2<=s.r.size and s.r.u16(s.pc)==0x47
+  text=text:gsub("{(%x+):(%d+)}",function(kind,key)
+    if kind=="be01" then return "\f" end
+    if kind=="be00" then return "\n" end
+    if kind=="ff00" or kind=="be09" then return "" end
+    return assert(s.slots[tonumber(key)],"unsupported message token "..kind..":"..key)
+  end)
+  if system then s.g.speaker="system" end
+  if prompt then
+    local before,last=text:match("^(.*)\f(.-)%s*$")
+    if before and last~="" then s.g:say(before) else last=text:gsub("%s+$","") end
+    s.prompt=last
+  else s.g:say(text) end
+  s.g.speaker=nil
+end
+
+C[0x34] = function(s)
+  local id=s:value()
+  s:word() -- window
+  message(s,id,true)
+end
+C[0x38] = function(s)
+  local id=s:value()
+  s:byte()
+  message(s,id,true)
+end
+C[0x3c] = function(s)
+  local bank,id=s:word(),s:value()
+  assert(bank==0x400,"unsupported message bank selector")
+  local actor,position,style=s:word(),s:word(),s:word()
+  s.g.textTop=position==5 or position==6
+  message(s,id,false)
+  s.g.textTop=nil
+end
+C[0x3d] = function(s)
+  local bank,id=s:word(),s:value()
+  assert(bank==0x400,"unsupported message bank selector")
+  s:word()
+  s:word()
+  message(s,id,false)
+end
+C[0x43] = C[0x34] -- signs
+-- say() blocks for input and closes the panel before returning.
+local function close(s) s.g.speaker,s.g.textTop=nil,nil end
+C[0x32],C[0x36],C[0x39],C[0x3e],C[0x3f],C[0x44],C[0x4b]=close,close,close,close,close,close,close
+C[0x3a] = function(s)
+  local id=s:value()
+  s:word()
+  s:word()
+  s:word()
+  message(s,id,false)
+end
+C[0x3b] = function(s) s:word() close(s) end
+C[0x47] = function(s)
+  local dest=s:word()
+  s:write(dest,s.g:ask(assert(s.prompt,"choice without prompt")) and 0 or 1)
+  s.prompt=nil
+end
+C[0x4c] = function(s) s.slots[s:byte()]=s.g.player.name end
+C[0x57] = function(s) s.slots[s:byte()]=s.g.battle:name(s:value()) end
+C[0x5c] = function(s)
+  local key,n,width=s:byte(),s:value(),s:word()
+  s.slots[key]=tostring(n)
+end
+
+-- Queue simultaneous tracks until WaitAnimeTasks, including signed
+-- backwards displacements into previously used tracks.
+C[0x64] = function(s)
+  assert(#s.moves<32,"too many movement tracks")
+  local id,target=s:value(),s:relative()
+  assert(target>=s.base and target<=s.r.size-4,"invalid movement destination")
+  s.moves[#s.moves+1]={id=id,at=s.at}
+end
+C[0x68] = function(s)
+  s:write(s:word(),s.g.player.x)
+  s:write(s:word(),s.g.player.y)
+end
+C[0x6c] = function(s)
+  local id=s:value()
+  local pose=s.g.field:pose(s.g.player)
+  for _,actor in ipairs(pose and pose.list or {}) do
+    if actor.id==id then actor.hidden=true return end
+  end
+  error("missing animated actor "..id)
+end
+C[0x74] = function(s)
+  local actor=s.object
+  if actor and actor.dir then actor.dir=opposite[s.g.player.dir] end
+end
+C[0x85] = function(s)
+  local id,partner,mode=s:value(),s:value(),s:word()
+  assert(mode<=1,"unsupported trainer battle")
+  s.result=s.g:fight("trainer",{trainerId=id,secondTrainerId=partner~=0 and partner or nil})
+  assert(s.result=="win" or s.result=="lose","missing battle result")
+end
+C[0x8c] = function(s)
+  assert(s.result=="lose","blackout without defeat")
+  require("src.core.game5.Story").blackout(s.g)
+  s.done=true
+end
+C[0x8d] = function(s)
+  assert(s.result,"missing battle")
+  s:write(s:word(),s.result=="win" and 1 or 0)
+end
+C[0x8e] = function(s)
+  assert(s.result,"missing completed battle")
+  -- Restore the field under the battle fade without dropping event actors.
+  Scenes.reveal(s.g,4)
+end
+C[0x98] = function(s) s.g:music(s:value()) end
+C[0x9e] = function(s) s.g:music(s.zone.music) end
+C[0xa6] = function(s)
+  s.effect=s:value()
+  s.g.audio:effect(s.effect)
+end
+C[0xa8] = function(s)
+  for _=1,600 do
+    if not s.effect or not s.g.audio:effectPlaying(s.effect) then return end
+    Scenes.timed(s.g,"wipe",1/60)
+  end
+  error("sound wait timed out")
+end
+C[0xa9] = function(s) s.g.audio:fanfare(s:value()) end
+C[0xaa] = function(s) Scenes.waitFanfare(s.g) end
+C[0xb3] = function(s)
+  local screens,from,to,speed=s:word(),s:word(),s:word(),s:word()
+  assert(screens==3 and from<=16 and to<=16 and speed>0,"unsupported brightness")
+  s.fadeTicks=math.max(1,math.ceil(math.abs(to-from)/speed))
+  s.darken=to>from
+end
+C[0xb4] = function(s)
+  assert(s.fadeTicks,"wait without brightness")
+  if s.darken then
+    Scenes.cover(s.g,"field",s.fadeTicks)
+    s.g.blackHold=true
+  else
+    s.g.blackHold=nil
+    Scenes.reveal(s.g,s.fadeTicks)
+    Scenes.timed(s.g,"wipe",s.fadeTicks/60)
+  end
+  s.fadeTicks=nil
+end
+C[0xc2] = function(s)
+  local zone,x,y,dir=s:value(),s:value(),s:value(),s:word()
+  local g=s.g
+  local map=g.field:mapName(zone)
+  s.target=g.field:zone(map)
+  assert(s.target and dirs[dir],"missing warp destination")
+  Scenes.cover(g,"field",8)
+  g:place({map=map,x=x,y=y,dir=dirs[dir]})
+  Scenes.reveal(g,8)
+end
+C[0xbe] = C[0xc2]
+C[0x103] = function(s)
+  local dest,mode=s:word(),s:word()
+  assert(mode==0,"unsupported party count")
+  s:write(dest,#s.g.player.party)
+end
+
+-- The six field calls live in interface banks 192..197. Dialogue uses the
+-- host's ordinary text panel until the dedicated call screen is available.
+C[0x14b] = function(s) s.app=true end
+C[0x14a] = function(s) s.app=nil end
+C[0x155] = function(s)
+  local id=s:value()
+  local count=({5,1,1,4,1,1})[id]
+  assert(s.app and count,"unsupported Xtransceiver call "..id)
+  for line=0,count-1 do
+    local text=s.g.text:get(191+id,line,false)
+    text=text:gsub("{0100:0}",function() return s.g.player.name end)
+    s.g:say((text:gsub("{be01:0}","\f"):gsub("{be00:0}","\n")))
+  end
+end
+C[0x1ae] = function(s) s.fade="cover" end
+C[0x1ad] = function(s) s.fade="reveal" end
+C[0x1b1] = function(s)
+  if s.fade=="cover" then Scenes.cover(s.g,"field",8)
+  elseif s.fade=="reveal" then Scenes.reveal(s.g,8)
+  else error("unknown fade") end
+  s.fade=nil
+end
+
+require("src.core.game5.script.FieldCommands")(C)
+return C

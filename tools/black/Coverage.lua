@@ -1,0 +1,250 @@
+-- Read-only inspection. No command handler, game session or save is run.
+local Binary = require("src.import.gen5.Binary")
+local Field = require("src.core.game5.Field")
+local Commands = require("src.core.game5.script.Commands")
+local Opening = require("src.core.game5.script.Opening")
+local Coverage = {}
+
+-- Operand bytes from script/Commands.lua. A command needs both a runtime
+-- handler and a known width before it is safe to follow its fall-through.
+local width = {}
+for size, ids in pairs({
+  [0]={0x02,0x05,0x1d,0x2e,0x2f,0x30,0x32,0x36,0x39,0x3e,0x3f,0x44,0x4b,0x65,0x74,
+       0x9e,0xa8,0xaa,0x13f,0x140,0x141,0x142,0x145,0x14a,0x14b,0x1ad,0x1ae,0x1b1,0x25f},
+  [1]={0x4c},
+  [2]={0x03,0x08,0x09,0x0a,0x10,0x11,0x1c,0x23,0x24,0x3b,0x47,0x6c,0x6e,0x8d,0x98,0xa6,0xa9,
+       0x12a,0x144,0x155},
+  [3]={0x38,0x57},
+  [4]={0x04,0x19,0x1e,0x25,0x28,0x29,0x2a,0x34,0x43,0x68,0x103,0x129,0x1ee,0x248},
+  [5]={0x1f,0x5c}, [6]={0x64,0x85}, [8]={0x3a,0x3d,0xbe,0xc2,0x127}, [10]={0x3c,0x6d},
+  [22]={0x143},
+}) do
+  for _, op in ipairs(ids) do width[op]=size end
+end
+
+local function entries(r)
+  local offsets = {}
+  for at=0,4095*4,4 do
+    if r.u16(at)==0xfd13 then return offsets,at+2 end
+    offsets[#offsets+1]=at+4+r.s32(at)
+  end
+  error("unterminated script directory")
+end
+
+-- Visit both sides of branches, plus subroutines and their continuations.
+-- Never treat embedded motion data or bytes after an unknown opcode as code.
+local function walk(r,base,offsets,report,where,ref)
+  local queue,seen = {},{}
+  for i,pc in ipairs(offsets) do queue[i]={pc=pc,entry=i} end
+  while #queue>0 do
+    local nextPath = table.remove(queue)
+    local pc = nextPath.pc
+    while not seen[pc] do
+      seen[pc]=true
+      local at = ("%s entry=%d +0x%X"):format(where,nextPath.entry,pc)
+      if pc<base or pc>r.size-2 then report("invalid script target",at); break end
+      local op = r.u16(pc)
+      if not Commands[op] or not width[op] then
+        local reason = Commands[op] and "unknown operand width" or "unsupported opcode"
+        report(("%s 0x%04X"):format(reason,op),at)
+        break
+      end
+      local after = pc+2+width[op]
+      if after>r.size then report("truncated operands",at); break end
+      if op==0x02 or op==0x05 or op==0x1d then break end
+      if op==0x04 or op==0x1e or op==0x1f then
+        local target = after+r.s32(after-4)
+        queue[#queue+1]={pc=target,entry=nextPath.entry}
+        if op==0x1e then break end
+      elseif op==0x1c then
+        ref("common",r.u16(pc+2),at)
+      elseif op==0x64 then
+        local target = after+r.s32(after-4)
+        if target<base or target>r.size-4 then report("invalid movement target",at) end
+      elseif op==0x85 then
+        ref("trainer",r.u16(pc+2),at)
+        local partner = r.u16(pc+4)
+        if partner~=0 then ref("trainer",partner,at) end
+      elseif op==0xc2 or op==0xbe then
+        ref("zone",r.u16(pc+2),at)
+      end
+      pc=after
+    end
+  end
+end
+
+-- Describe a rejected static arrival. Some are scripted, on another layer
+-- or conditional on flags. A rejection alone does not establish a softlock.
+local function explain(field,p,w)
+  if w.zone==65535 and w.anchor==65535 then return "sentinel" end
+  local map=field:mapName(w.zone)
+  local z=map and field:zone(map)
+  local a=z and z.warps[w.anchor]
+  if not a then return z and "missing anchor" or "missing zone" end
+  if not a.dir then return "no direction" end
+  if a.width==0 or a.height==0 then return "empty rectangle" end
+  local x,y=a.x+math.floor(a.width/2),a.y+math.floor(a.height/2)
+  if a.dir=="up" then y=a.y-1
+  elseif a.dir=="down" then y=a.y+a.height
+  elseif a.dir=="left" then x=a.x-1
+  else x=a.x+a.width end
+  local target={map=map,stage=p.stage,flags=p.flags,vars=p.vars,townMap=p.townMap}
+  local index,owner=field:cell(target,math.floor(x/32),math.floor(y/32))
+  if not index then return "no cell" end
+  if owner~=w.zone then return "other zone" end
+  local block=field:block(index)
+  if not block or not block.grid then return "no grid" end
+  local object=field:objectAt(target,x,y)
+  if object then return ("object %d flag 0x%X"):format(object.id,object.flag or 0) end
+  return "terrain"
+end
+
+local function hooks(r,check)
+  local seen={}
+  for at=0,6*16,6 do
+    local kind=r.u16(at)
+    if kind==0 then return end
+    assert(kind<=4 and not seen[kind],"unknown or duplicate hook "..kind)
+    seen[kind]=true
+    if kind==1 then
+      local start=at+6+r.s32(at+2)
+      for i=0,255 do
+        local pos=start+6*i
+        if r.u16(pos)==0 then break end
+        check(r.u16(pos+4),"conditional hook "..i)
+        assert(i<255,"unterminated conditional hooks")
+      end
+    else
+      check(r.u16(at+2),"hook "..kind)
+    end
+  end
+  error("unterminated zone hooks")
+end
+
+local function encounter(r,cart,report,where)
+  assert(r.size==232 or r.size==928,"unknown encounter table length "..r.size)
+  for start=0,r.size-1,232 do
+    local pos=start+8
+    for method=1,7 do
+      for slot=1,(method<=3 and 12 or 5) do
+        if r.u8(start+method-1)>0 then
+          local species,low,high=r.u16(pos)%1024,r.u8(pos+2),r.u8(pos+3)
+          local context=("%s season=%d method=%d slot=%d"):format(where,start/232+1,method,slot)
+          if species<1 or species>cart.maxSpecies or species>=cart:archive("a/0/1/6").count then
+            report("invalid encounter species",context.." species="..species)
+          end
+          if low<1 or high<low or high>100 then report("invalid level range",context) end
+        end
+        pos=pos+4
+      end
+    end
+  end
+end
+
+function Coverage.run(cart)
+  local out={counts={},issues={}}
+  local function add(name,n) out.counts[name]=(out.counts[name] or 0)+(n or 1) end
+  local function issue(reason,where)
+    local list=out.issues[reason] or {}
+    list[#list+1]=where
+    out.issues[reason]=list
+  end
+  local function guard(reason,where,fn)
+    local ok,err=pcall(fn)
+    if not ok then issue(reason,where.." "..tostring(err)) end
+  end
+  local field=Field.new(cart)
+  local p=Opening.sync({stage=5,flags={},vars={},townMap=true})
+  local checked,areas={},{}
+  local function ref(kind,id,where)
+    add(kind.." references")
+    local context=where.." "..kind.."="..id
+    if kind=="common" then issue("nonlocal call",context); return end
+    if id>=0x4000 then issue("dynamic "..kind,context); return end
+    if kind=="zone" then
+      if not field:zone(field:mapName(id)) then issue("missing zone",context) end
+      return
+    end
+    if id<1 or id>=cart:archive("a/0/9/2").count then issue("missing trainer",context); return end
+    if checked[id] then return end
+    checked[id]=true
+    guard("unknown trainer format",context,function()
+      local meta=Binary.reader(cart:member("a/0/9/2",id))
+      local flags,count=meta.u8(0),meta.u8(3)
+      local party=Binary.reader(cart:member("a/0/9/3",id))
+      local stride=8+8*(flags%2)+2*math.floor(flags/2)
+      assert(flags<4 and count>0 and count<=6 and count*stride==party.size,"invalid team layout")
+      for i=0,count-1 do
+        local at=i*stride
+        local species,level=party.u16(at+4),party.u16(at+2)
+        assert(species>=1 and species<=cart.maxSpecies and level>=1 and level<=100,"invalid party row "..i)
+        if flags%2==1 then
+          for slot=at+stride-8,at+stride-2,2 do
+            assert(party.u16(slot)<cart:archive("a/0/2/1").count,"invalid move in party row "..i)
+          end
+        end
+      end
+      add("trainer teams")
+    end)
+  end
+  local function zone(z)
+    local where="zone="..z.id
+    if z.text>=cart:archive("a/0/0/3").count then issue("missing text bank",where.." text="..z.text) end
+    if z.encounter then
+      local context=where.." area="..z.encounter
+      add("encounter references")
+      if z.encounter>=cart:archive("a/1/2/6").count then issue("missing encounter",context)
+      elseif not areas[z.encounter] then
+        areas[z.encounter]=true
+        guard("unknown encounter format",context,function()
+          encounter(Binary.reader(cart:member("a/1/2/6",z.encounter)),cart,issue,context)
+          add("encounter tables")
+        end)
+      end
+    end
+    for i=0,z.warpCount-1 do
+      local w=z.warps[i]
+      local context=("%s warp=%d (%d,%d) -> %d:%d"):format(where,i,w.x,w.y,w.zone,w.anchor)
+      add("warp references")
+      guard("unknown warp format",context,function()
+        local landing,err=field:warp(p,w.zone,w.anchor)
+        if not landing then issue(err,context.." ["..explain(field,p,w).."]")
+        else add("static landings") end
+      end)
+    end
+    local script=where.." script="..z.script
+    local count
+    guard("unknown script format",script,function()
+      local r=Binary.reader(cart:member("a/0/5/7",z.script))
+      local offsets,base=entries(r)
+      count=#offsets
+      add("local entries",count)
+      walk(r,base,offsets,issue,script,ref)
+    end)
+    local function check(id,source)
+      local context=script.." "..source.." entry="..id
+      add("event references")
+      if id>=3000 and id<4000 or id>=5000 and id<6000 then
+        ref("trainer",id%1000,context)
+      elseif id>=2000 then
+        issue("nonlocal event "..math.floor(id/1000).."xxx",context)
+      elseif not count or id<1 or id>count then
+        issue("missing local event",context)
+      end
+    end
+    for _,objects in ipairs({z.signs,z.list,z.triggers}) do
+      for _,obj in ipairs(objects) do check(obj.script,(obj.kind or "trigger").." "..obj.id) end
+    end
+    guard("unknown hook format",where.." init="..z.init,function()
+      hooks(Binary.reader(cart:member("a/0/5/7",z.init)),check)
+    end)
+  end
+  for id=0,field.zoneCount-1 do
+    local z=field:zone(field:mapName(id))
+    if z then add("zones"); zone(z)
+    else issue("unknown zone format","zone="..id.." "..tostring(field.lastError)) end
+  end
+  return out
+end
+
+return Coverage

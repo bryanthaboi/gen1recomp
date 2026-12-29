@@ -1,9 +1,8 @@
 -- Observe complete replies from the active console. The worker reuses its
 -- BlackFrame buffer, so keep only scalar values between replies.
 local bit=require("bit")
-local C=require("src.core.game5.native.Client").bind()
+local C
 local DSHost=require("src.mods.DSHost")
-local ModSave=require("src.core.game5.ModSave")
 local Runtime=require("src.mods.Runtime")
 local Lifecycle={}
 local facing={[0]="up","down","left","right"}
@@ -16,7 +15,9 @@ local function mapId(zone)
 end
 
 function Lifecycle.adventure(game)
-  local f=game.native and game.native.frame
+  if not game.native then return require("src.core.game5.LuaLifecycle").adventure(game) end
+  C=C or require("src.core.game5.native.Client").bind()
+  local f=game.native.frame
   if f and not (game.done or game.problem or game.loading) and bit.band(f.flags,C.BLACK_IN_GAME)~=0 then
     return f
   end
@@ -27,6 +28,7 @@ local function inField(f)
 end
 
 function Lifecycle.current(game)
+  if not game.native then return require("src.core.game5.LuaLifecycle").current(game) end
   local f=Lifecycle.adventure(game)
   if not f then return nil,"no adventure is open" end
   if not inField(f) then return nil,"no overworld" end
@@ -67,10 +69,11 @@ local function battle(game,loader,f)
 end
 
 function Lifecycle.received(game)
+  if not game.native then return end
   local loader=DSHost.active(game)
   if not loader then return end
   local f=Lifecycle.adventure(game)
-  ModSave.received(game,loader,f)
+  require("src.core.game5.ModSave").received(game,loader,f)
   if not f then positions[game]=nil return end
   if DSHost.active(game)~=loader then return end
   battle(game,loader,f)

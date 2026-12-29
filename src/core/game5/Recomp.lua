@@ -6,9 +6,13 @@ local Recomp = {generation=5}
 
 function Recomp.new(game)
   local menu=Controller.new(game,game.host,Recomp)
-  game:configureDSBindings(menu:top().rows,menu)
-  require("src.core.game5.native.Unova").attach(game,menu)
-  if game.pendingSkin then require("src.core.game5.native.Skins").preview(game,menu) end
+  if game.configureDSBindings then game:configureDSBindings(menu:top().rows,menu) end
+  if game.native then
+    require("src.core.game5.native.Unova").attach(game,menu)
+    if game.pendingSkin then require("src.core.game5.native.Skins").preview(game,menu) end
+  elseif game.player then
+    require("src.core.game5.Accessories").attach(game,menu)
+  end
   return menu
 end
 

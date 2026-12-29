@@ -1,0 +1,155 @@
+-- Only durable player state belongs here. The field and battle readers check
+-- map geometry and party data against the cartridge used for this session.
+local Field = require("src.core.game5.Field")
+local TextClip = require("src.core.TextClip")
+local Version = require("src.core.Version")
+local Profile = {schema=2}
+
+local function world(p)
+  p.schema = Profile.schema
+  p.flags, p.vars, p.badges = {}, {}, {}
+  p.inventory, p.boxes, p.caught = {}, {}, {}
+  p.clock = {offset=0, last=0}
+  p.postgame, p.credits = false, 0
+  return p
+end
+
+function Profile.new()
+  local map,x,y,dir = Field.start()
+  return world{engine="game5", version="black", map=map, x=x, y=y, dir=dir,
+    money=3000, trainerId=math.random(0,65535), speed=2, mono=false,
+    stage=0, gender="boy", name="", party={}, balls=0, potions=0, seen={}, playtime=0}
+end
+
+local function integer(x,low,high)
+  return type(x)=="number" and x%1==0 and x>=low and x<=high
+end
+
+local function boolean(x) return type(x)=="boolean" end
+local function word(x) return integer(x,0,65535) end
+
+local function name(s,limit)
+  if type(s)~="string" or #s<1 or #s>4*limit or s:find("%c") or TextClip.scrub(s)~=s then return false end
+  return select(2,s:gsub("[^\128-\191]",""))<=limit
+end
+
+local function indexed(t,first,last,check)
+  if type(t)~="table" then return false end
+  for k,v in pairs(t) do
+    if not integer(k,first,last) or not check(v) then return false end
+  end
+  return true
+end
+
+local function list(t,limit)
+  if type(t)~="table" or #t>limit then return false end
+  local count=0
+  for k in pairs(t) do
+    if not integer(k,1,#t) then return false end
+    count=count+1
+  end
+  return count==#t
+end
+
+local function dex(t)
+  if type(t)~="table" then return false end
+  for k,v in pairs(t) do
+    local id=type(k)=="string" and tonumber(k)
+    if not integer(id,1,649) or tostring(id)~=k or not boolean(v) then return false end
+  end
+  return true
+end
+
+local function member(mon,battle)
+  return type(mon)=="table" and integer(mon.id,1,649)
+    and (mon.nickname==nil or name(mon.nickname,10))
+    and list(mon.moves,4) and (mon.ivs==nil or list(mon.ivs,6))
+    and battle:valid(mon)
+end
+
+local aliases = {bedroom=true,home=true,bianca=true,lab=true,town=true,route=true}
+local directions = {up=true,down=true,left=true,right=true}
+local switches = {"potionGift","townMap","noScene","setStyle","noIrSave","cgear","relocator"}
+
+local function location(p,field,legacy)
+  if not word(p.x) or not word(p.y) or not directions[p.dir] then return false end
+  if legacy and (p.x>=800 or p.y>=768 or not aliases[p.map]) then return false end
+  if not aliases[p.map] then
+    local id=type(p.map)=="string" and tonumber(p.map:match("^zone:(%d+)$"))
+    if not word(id) or p.map~="zone:"..id or field:mapName(id)~=p.map then return false end
+  end
+  local tile=field:tile(p,p.x,p.y)
+  return tile=="floor" or tile=="grass"
+end
+
+local function valid(p,field,battle,legacy)
+  if type(p)~="table" or p.version~="black" or p.engine~="game5"
+      or p.schema~=(legacy and 1 or Profile.schema)
+      or not integer(p.speed,1,3) or not boolean(p.mono) or not integer(p.money,0,9999999)
+      or not word(p.trainerId) or not integer(p.stage,0,legacy and 5 or 65535) or not name(p.name,7)
+      or (p.gender~="boy" and p.gender~="girl") or not list(p.party,6)
+      or not dex(p.seen) or not integer(p.balls,0,legacy and 5 or 999)
+      or not integer(p.potions,0,legacy and 1 or 999)
+      or type(p.playtime)~="number" or not (p.playtime>=0 and p.playtime<math.huge)
+      or p.season~=nil and not integer(p.season,1,4) then return false end
+  for _,key in ipairs(switches) do
+    if p[key]~=nil and not boolean(p[key]) then return false end
+  end
+  if p.meta~=nil then
+    if type(p.meta)~="table" or not integer(p.meta.format,1,Version.saveFormat)
+        or p.meta.mods~=nil and not list(p.meta.mods,65535) then return false end
+    for _,mod in ipairs(p.meta.mods or {}) do
+      if type(mod)~="table" or type(mod.id)~="string" or type(mod.version)~="string" then return false end
+    end
+  end
+  if p.stage==0 and (p.starter~=nil or #p.party~=0 or p.map~="bedroom") then return false end
+  if p.stage>0 and p.starter~=495 and p.starter~=498 and p.starter~=501 then return false end
+  if p.stage<5 and (p.balls>0 or p.map=="route") then return false end
+  local partner,alive=false,false
+  for _,mon in ipairs(p.party) do
+    if not member(mon,battle) then return false end
+    if mon.id==p.starter or not legacy and integer(mon.id,p.starter,p.starter+2) then partner=true end
+    if mon.hp>0 then alive=true end
+  end
+  -- The starter can evolve, then leave the party once the tutorial is over.
+  if p.stage>0 and (not alive or (legacy or p.stage<5) and not partner) then return false end
+  if not legacy then
+    if p.services~=nil and not require("src.core.game5.Services").valid(p,battle) then return false end
+    local function box(t) return indexed(t,1,30,function(mon) return member(mon,battle) end) end
+    if not indexed(p.flags,0,65535,boolean) or not indexed(p.vars,0,65535,word)
+        or not indexed(p.badges,1,8,boolean) or not dex(p.caught)
+        or p.defeatedTrainers~=nil and not indexed(p.defeatedTrainers,1,615,boolean)
+        or not indexed(p.inventory,1,626,function(n) return integer(n,1,999) end)
+        or not indexed(p.boxes,1,24,box) or not boolean(p.postgame) or not word(p.credits)
+        or type(p.clock)~="table" or not integer(p.clock.offset,-2147483648,2147483647)
+        or not integer(p.clock.last,0,4294967295) then return false end
+  end
+  return location(p,field,legacy)
+end
+
+-- A bad member or out-of-range zone may also be rejected by the cart reader.
+function Profile.valid(p,field,battle)
+  local ok,result=pcall(valid,p,field,battle,false)
+  return ok and result==true
+end
+
+-- Operate only on a decoded copy. Never repair an invalid save by filling in
+-- missing current fields or writing defaults over its original bytes.
+function Profile.restore(p,field,battle)
+  if type(p)~="table" then return nil,"damaged" end
+  local format=type(p.meta)=="table" and p.meta.format
+  if type(p.schema)=="number" and p.schema>Profile.schema
+      or type(format)=="number" and format>Version.saveFormat then return nil,"future" end
+  p.options=nil
+  if p.schema==1 then
+    local ok,result=pcall(valid,p,field,battle,true)
+    if not ok or not result then return nil,"damaged" end
+    world(p)
+    for _,mon in ipairs(p.party) do p.caught[tostring(mon.id)]=true end
+    require("src.core.game5.script.Opening").sync(p)
+  end
+  if not Profile.valid(p,field,battle) then return nil,"damaged" end
+  return p
+end
+
+return Profile

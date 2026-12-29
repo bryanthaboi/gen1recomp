@@ -1,0 +1,200 @@
+-- Compact lists share the Options panel, cursor and touch geometry.
+local Inventory=require("src.core.game5.Inventory")
+local Storage=require("src.core.game5.Storage")
+local Records=require("src.core.game5.menu.Records")
+local Services={}
+
+local function choose(g,title,rows,selected)
+  if #rows==0 then g:say("There is nothing here.") return end
+  g.service={title=title,rows=rows,index=selected or 1}
+  g.mode="services"
+  local index=coroutine.yield()
+  g.service=nil
+  return index
+end
+
+function Services.press(g,key)
+  local s=g.service
+  if key=="b" or key=="start" then return g:resume() end
+  if key=="a" then return g:resume(s.index) end
+  if key=="up" or key=="down" then s.index=(s.index+(key=="up" and -2 or 0))%#s.rows+1
+  elseif key=="left" then s.index=math.max(1,s.index-6)
+  elseif key=="right" then s.index=math.min(#s.rows,s.index+6) end
+end
+
+local function first(s) return math.floor((s.index-1)/6)*6+1 end
+
+function Services.tap(g,x,y)
+  local s=g.service
+  if y>=168 then
+    if x>=184 then return g:press("b") end
+    return g:press(x<92 and "left" or "right")
+  elseif y>=24 then
+    local i=first(s)+math.floor(y/24)-1
+    if s.rows[i] then s.index=i return g:press("a") end
+  end
+end
+
+function Services.draw(g)
+  local ui,s=g.options,g.service
+  ui:drawHeader(s.title)
+  local start=first(s)
+  g.small:draw(s.index.." / "..#s.rows,190,6,ui.ink[8])
+  for i=start,math.min(#s.rows,start+5) do
+    local y,active=(i-start+1)*24,s.index==i
+    ui:drawBar(y,active,1,math.floor(g.time*60))
+    local font=g.font:width(s.rows[i])<=240 and g.font or g.small
+    font:draw(s.rows[i],8,y+(font==g.font and 4 or 6),ui.ink[active and 7 or 0])
+  end
+  if #s.rows>6 then
+    ui.buttons:draw("Prev",0,168,88,false)
+    ui.buttons:draw("Next",96,168,88,false)
+  end
+  ui.buttons:draw(g.text:get(9,66),184,168,72,false,true)
+end
+
+function Services.move(g,mon,info)
+  local rows={}
+  for i,move in ipairs(mon.moves) do
+    local spec=g.battle:move(move.id)
+    rows[i]=spec.name.."   "..move.pp.." / "..spec.pp
+  end
+  return choose(g,info.machine and "Forget which?" or "Restore PP",rows)
+end
+
+function Services.fly(g)
+  local field=require("src.core.game5.Services")
+  local destinations=field.destinations(g)
+  local rows={}
+  for i,d in ipairs(destinations) do rows[i]=d.name end
+  local index=choose(g,"Fly to",rows)
+  if index and not field.fly(g,destinations[index].zone) then g:say("You can't fly from here.") end
+end
+
+local function pickBox(g)
+  local rows={}
+  for box=1,Storage.boxes do
+    rows[box]=("Box %02d    %d / %d"):format(box,Records.count(g.player.boxes[box]),Storage.slots)
+  end
+  return choose(g,"Choose box",rows)
+end
+
+local function pickMon(g,box,empty)
+  local rows={}
+  local group=box==0 and g.player.party or g.player.boxes[box] or {}
+  for i=1,box==0 and #group or Storage.slots do
+    local mon=group[i]
+    rows[i]=("%02d   %s"):format(i,mon and g.battle:label(mon).."    Lv. "..mon.level or "-----")
+  end
+  local i=choose(g,box==0 and "Party" or "Box "..box,rows)
+  if i and not empty and not group[i] then g:say("That slot is empty.") return end
+  return i
+end
+
+function Services.party(g,index)
+  local p=g.player
+  local mon=p.party[index]
+  if not mon then return end
+  local rows={"Switch","Give item","Take item"}
+  if mon.item and mon.item>0 then rows[3]="Take "..g.text:get(54,mon.item) end
+  if require("src.core.game5.Services").canUse(p,19) then rows[4]="Fly" end
+  local action=choose(g,g.battle:label(mon),rows)
+  if not action then return end
+  if action==4 then return Services.fly(g) end
+  if action==1 then
+    local other=pickMon(g,0)
+    if other then
+      local ok,reason=require("src.core.game5.Party").swap(p,index,other)
+      if not ok then g:say(reason) end
+    end
+    return
+  end
+  local item
+  if action==2 then
+    local ids,names={},{}
+    for _,id in ipairs(Inventory.list(g.cart,p)) do
+      local info=Inventory.info(g.cart,id)
+      if not info.machine and info.pocket~=4 then
+        ids[#ids+1]=id
+        names[#names+1]=g.text:get(54,id).."   ×"..Inventory.count(p,id)
+      end
+    end
+    item=ids[choose(g,"Give item",names)]
+    if not item then return end
+  end
+  local _,message=Inventory.hold(g.cart,p,index,item)
+  g:say(message)
+end
+
+function Services.pc(g)
+  local p=g.player
+  while true do
+    local option=choose(g,"Storage",{"Deposit","Withdraw","Exchange","Move between boxes"})
+    if not option then return end
+    local from=option==1 and 0 or pickBox(g)
+    local i=from and pickMon(g,from)
+    if i then
+      local to,j
+      if option==2 then to,j=0,#p.party+1
+      elseif option==3 then to,j=0,pickMon(g,0)
+      else
+        to=pickBox(g)
+        if to then
+          if option==1 then j=Storage.firstFree(p,to)
+          else j=pickMon(g,to,true) end
+        end
+      end
+      if option==2 and j>6 then g:say("Your party is full.")
+      elseif option==1 and to and not j then g:say("That box is full.")
+      elseif j then
+        local ok,reason=Storage.move(p,from,i,to,j)
+        g:say(ok and "Transfer complete." or reason)
+      end
+    end
+  end
+end
+
+-- Scripts may supply their own specialty stock. Prices always come from
+-- the cartridge. Ordinary shops expand as the player earns badges.
+local function ordinary(p)
+  local stock={4,17,18,22}
+  local tiers={{3,26,19,20,21,78,79},{28},{76},{2,25,27},{77},{24},{}, {23}}
+  for i=1,Records.count(p.badges) do
+    for _,id in ipairs(tiers[i]) do stock[#stock+1]=id end
+  end
+  return stock
+end
+
+function Services.shop(g,stock)
+  local p,cart=g.player,g.cart
+  while true do
+    local action=choose(g,"Shop",{"Buy","Sell"})
+    if not action then return end
+    local buy=action==1
+    local list=buy and (stock or ordinary(p)) or Inventory.list(cart,p)
+    local rows,ids={},{}
+    for _,id in ipairs(list) do
+      local info=Inventory.info(cart,id)
+      if info and info.price>0 and info.pocket~=4 and (buy or not info.machine) then
+        ids[#ids+1]=id
+        rows[#rows+1]=g.text:get(54,id).."   "..(buy and info.price or info.price/2)
+      end
+    end
+    local selected=choose(g,"Money "..p.money,rows)
+    if selected then
+      local id=ids[selected]
+      local price=Inventory.info(cart,id).price/(buy and 1 or 2)
+      local amounts={}
+      for n=1,99 do amounts[n]=n.."    "..price*n end
+      local count=choose(g,"Quantity",amounts)
+      if count then
+        if g:ask((buy and "Buy " or "Sell ")..count.." "..g.text:get(54,id).." for "..price*count.."?",true) then
+          local _,message=(buy and Inventory.buy or Inventory.sell)(cart,p,id,count)
+          g:say(message)
+        end
+      end
+    end
+  end
+end
+
+return Services

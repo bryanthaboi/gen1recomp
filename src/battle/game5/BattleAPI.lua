@@ -1,5 +1,4 @@
--- The worker owns the battle. Copy each visible position before the next
--- frame reuses the buffer. No native handles escape through this facade.
+-- Only copy visible battlers and the player's moves into a snapshot.
 local bit=require("bit")
 local Records=require("src.world.game5.Records")
 local BattleAPI={}
@@ -58,9 +57,45 @@ local function read(game,f)
       end
     end
   end
-  -- The frame number changes every tick. Only a change to the visible
-  -- battle context warrants rebuilding a mod's view.
-  local signature=table.concat(key,"|")
+  return out,table.concat(key,"|")
+end
+
+local luaPrompts={commands="menu",moves="moves",party="party",target="target"}
+local function readLua(game,b)
+  local rule=b.format or 0
+  local out={kind=b.trainer and "trainer" or "wild",format=formats[rule],double=rule==1,
+    prompt=luaPrompts[b.mode] or "locked",battlers={}}
+  local key={out.kind,out.format,out.prompt,b.cursor or 0,b.turn}
+  local function add(mon,id)
+    local species,name=Records.lookup(game,"species",mon.id)
+    local own=id%2==0
+    local row={id=id,side=own and "player" or "enemy",species=species,speciesId=mon.id,
+      name=name,level=mon.level,hp=mon.hp,maxHp=mon.maxHp,active=mon.hp>0}
+    out.battlers[#out.battlers+1]=row
+    key[#key+1]=table.concat({id,mon.id,mon.level,mon.hp,mon.maxHp},",")
+    if own then
+      row.moves={}
+      for i,m in ipairs(mon.moves) do
+        local move,label=Records.lookup(game,"move",m.id)
+        local pp=b:move(m.id).pp
+        row.moves[i]={slot=i,id=move,name=label,pp=m.pp,maxPp=pp}
+        key[#key+1]=table.concat({m.id,m.pp,pp},",")
+      end
+      if mon==b.hero then out.active,out.player,out.moves=id,row,row.moves end
+    elseif mon==b.foe then out.enemy=row end
+  end
+  local allies=b.allies and #b.allies>0 and b.allies or {b.hero}
+  local enemies=b.enemies and #b.enemies>0 and b.enemies or {b.foe}
+  for i=1,math.max(#allies,#enemies) do
+    if allies[i] then add(allies[i],2*i-2) end
+    if enemies[i] then add(enemies[i],2*i-1) end
+  end
+  key[#key+1]=out.active or -1
+  key[#key+1]=out.enemy and out.enemy.id or -1
+  return out,table.concat(key,"|")
+end
+
+local function revision(game,out,signature)
   local seen=revisions[game]
   if not seen or seen.key~=signature then
     seen={key=signature,revision=seen and seen.revision+1 or 1}
@@ -71,14 +106,20 @@ local function read(game,f)
 end
 
 function BattleAPI.snapshot(game)
-  local f=game and game.native and require("src.core.game5.Lifecycle").adventure(game)
-  if f and not battleFlag then battleFlag=require("src.core.game5.native.Client").bind().BLACK_BATTLE end
-  if not f or bit.band(f.flags,battleFlag)==0 then
+  local f=game and require("src.core.game5.Lifecycle").adventure(game)
+  local reader=read
+  if f and game.native then
+    battleFlag=battleFlag or require("src.core.game5.native.Client").bind().BLACK_BATTLE
+    if bit.band(f.flags,battleFlag)==0 then f=nil end
+  elseif f then
+    f,reader=game.adopted.battle,readLua
+  end
+  if not f then
     if revisions[game] then revisions[game].key=nil end
     return nil,"no battle"
   end
-  local ok,result=pcall(read,game,f)
-  if ok and result then return result end
+  local ok,result,key=pcall(reader,game,f)
+  if ok and result then return revision(game,result,key) end
   return nil,"battle snapshot unavailable"
 end
 

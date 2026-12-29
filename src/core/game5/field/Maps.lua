@@ -1,0 +1,110 @@
+-- Black's zone table links to matrices, event files and area texture sets.
+-- Cell coordinates are shared by rendering and collision. A matrix with a
+-- second plane assigns ownership per cell, including scenery-only cells.
+local Binary = require("src.import.gen5.Binary")
+local Maps = {}
+local floor = math.floor
+local directions = {"up","down","left","right"}
+local aliases = {[391]="bedroom",[390]="home",[392]="bianca",[396]="lab",[389]="town",[317]="route"}
+
+function Maps.init(field,cart)
+  local headers = Binary.reader(cart:member("a/0/1/2",0))
+  assert(headers.size%48==0 and headers.size>0 and headers.size<=48*4096,"Invalid Black zone table")
+  field.headers,field.zoneCount = headers,headers.size/48
+  field.byZone,field.ids,field.matrices,field.models = {},{},{},{}
+  for id=0,field.zoneCount-1 do
+    local name = aliases[id] or "zone:"..id
+    field.byZone[id],field.ids[name] = name,id
+  end
+  local models = Binary.reader(cart:member("a/0/4/8",0))
+  local count = models.u32(0)
+  assert(count<=4096 and 4+count*28<=models.size,"Invalid Black actor table")
+  for i=0,count-1 do
+    local at = 4+i*28
+    field.models[models.u16(at)] = models.u16(at+16)
+  end
+  field.indoorBase = 2+4*cart:archive("a/2/2/9").count
+end
+
+local function matrix(field,id)
+  if field.matrices[id] then return field.matrices[id] end
+  local r = Binary.reader(field.cart:member("a/0/0/9",id))
+  local mode,w,h = r.u32(0),r.u16(4),r.u16(6)
+  assert(mode<=1 and w>0 and h>0 and w<=256 and h<=256,"Invalid Black map matrix")
+  r.bounds(8,w*h*4*(mode+1))
+  local m = {width=w,height=h,r=r,owners=mode==1 and 8+w*h*4 or nil}
+  field.matrices[id] = m
+  return m
+end
+
+function Maps.cell(z,cx,cy)
+  local m = z.matrix
+  if cx<0 or cy<0 or cx>=m.width or cy>=m.height then return end
+  local offset = (cx+cy*m.width)*4
+  local id = m.r.u32(8+offset)
+  if id==0xffffffff then return end
+  return id,m.owners and m.r.u32(m.owners+offset) or z.id
+end
+
+function Maps.block(cart,index)
+  local r = Binary.reader(cart:member("a/0/0/8",index))
+  local kind,count = r.sub(0,2),r.u16(2)
+  assert(kind=="WB" and count==3 or kind=="GC" and count==4 or kind=="NG" and count==2,
+    "Invalid Black map block")
+  local grid
+  if count>2 then
+    local at = r.u32(8)
+    assert(r.u16(at)==32 and r.u16(at+2)==32 and at+8196<=r.u32(12),"Invalid Black tile grid")
+    grid = at+4
+  end
+  local props = r.u32(4*count)
+  r.bounds(props+4,r.u32(props)*16)
+  return {r=r, index=index, grid=grid, props=props}
+end
+
+-- Event IDs and warp anchors are zero-based. Retain the record order for
+-- overlapping interaction targets. The trailing object data is optional.
+function Maps.zone(field,id)
+  local h,base = field.headers,id*48
+  local area = h.u16(base+2)
+  local encounter = h.u16(base+20)
+  local z = {id=id,area=area,indoor=area>=field.indoorBase,
+    matrix=matrix(field,h.u16(base+4)),script=h.u16(base+6),init=h.u16(base+8),
+    text=h.u16(base+10),music=h.u16(base+12),songs={},place=h.u8(base+26),
+    encounter=encounter~=65535 and encounter or nil,events=h.u16(base+22),
+    x=h.u32(base+36),y=h.u32(base+44),
+    actors={},list={},warps={},signs={},triggers={},stages={}}
+  for season=1,4 do z.songs[season]=h.u16(base+10+2*season) end
+  local r = Binary.reader(field.cart:member("a/1/2/5",z.events))
+  local length = 4+r.u8(4)*20+r.u8(5)*36+r.u8(6)*20+r.u8(7)*22
+  assert(r.u32(0)==length and length+4<=r.size,"Invalid Black event table")
+  local at = 8
+  for i=1,r.u8(4) do
+    z.signs[i] = {id=i-1,kind="sign",script=r.u16(at),type=r.u16(at+2),
+      facing=r.u16(at+4),x=r.u32(at+8),y=r.u32(at+12)}
+    at = at+20
+  end
+  for i=1,r.u8(5) do
+    local key,model = r.u16(at),r.u16(at+2)
+    local obj = {id=key,kind="actor",model=model,texture=field.models[model],lift=0,
+      movement=r.u16(at+4),sight=r.u16(at+14),trainer=r.u16(at+6),flag=r.u16(at+8),script=r.u16(at+10),
+      dir=directions[r.u16(at+12)+1] or "down",x=r.u16(at+28),y=r.u16(at+30)}
+    z.actors[key],z.list[i] = obj,obj
+    at = at+36
+  end
+  z.warpCount = r.u8(6)
+  for i=0,z.warpCount-1 do
+    z.warps[i] = {zone=r.u16(at),anchor=r.u16(at+2),dir=directions[r.u8(at+4)],
+      type=r.u8(at+5),x=floor(r.u16(at+8)/16),y=floor(r.u16(at+12)/16),
+      width=r.u16(at+14),height=r.u16(at+16)}
+    at = at+20
+  end
+  for i=1,r.u8(7) do
+    z.triggers[i] = {id=i-1,script=r.u16(at),value=r.u16(at+2),var=r.u16(at+4),
+      x=r.u16(at+10),y=r.u16(at+12),width=r.u16(at+14),height=r.u16(at+16)}
+    at = at+22
+  end
+  return z
+end
+
+return Maps

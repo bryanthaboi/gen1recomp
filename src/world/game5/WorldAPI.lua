@@ -1,5 +1,4 @@
--- Black's worker owns the adventure. Mods get a detached view of the
--- active console and never receive the native frame through this API.
+-- Both Black hosts expose detached snapshots of the active adventure.
 local UnifiedWorld=require("src.mods.UnifiedWorld")
 local WorldAPI={}
 
@@ -17,7 +16,6 @@ function WorldAPI.new(source)
       local game=source
       if type(source)=="function" then game=source() end
       if not game then return nil,"no game" end
-      if not game.native then return nil,"no adventure is open" end
       if name=="party" then return require("src.world.game5.Records").party(game) end
       return require("src.core.game5.Lifecycle").current(game)
     end

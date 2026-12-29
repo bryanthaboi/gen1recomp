@@ -1,0 +1,89 @@
+-- Field applications run in the current event. A selection resumes the
+-- same coroutine, so scene changes cannot drop a pending transaction.
+local Party = require("src.core.game5.Party")
+local Apps = {}
+
+local function choose(g,mode)
+  g.mode,g.cursor=mode,1
+  return coroutine.yield()
+end
+
+local function useItem(g,id,switchPage)
+  local Inventory=require("src.core.game5.Inventory")
+  local p,data=g.player,g.battle.data
+  if id==78 then return require("src.core.game5.Services").escape(g) end
+  if #p.party==0 or not Inventory.usable(g.cart,id) then return end
+  g.usingPotion=true
+  local index=choose(g,"party")
+  switchPage(g)
+  g.usingPotion=nil
+  if not index then return end
+  local mon=p.party[index]
+  local slot
+  local info=Inventory.info(g.cart,id)
+  if info.singlePP or info.machine and #mon.moves==4 then
+    slot=require("src.core.game5.menu.Services").move(g,mon,info)
+    if not slot then return end
+  end
+  local ok,reason=Inventory.use(data,p,id,index,slot)
+  if not ok then return g:say(reason or g.text:get(18,91)) end
+  g:say(reason or g.battle:msg(14,387,g.battle:label(mon)))
+end
+
+function Apps.open(g,choice,switchPage)
+  local p=g.player
+  if choice==1 then
+    local slot=choose(g,"party")
+    local index=g.cursor
+    switchPage(g)
+    if slot=="more" then return require("src.core.game5.menu.Services").party(g,index) end
+    if slot and slot>1 then
+      local ok,reason=Party.swap(p,1,slot)
+      if not ok then g:say(reason) end
+    end
+  elseif choice==2 then
+    g.items,g.bagDetail=require("src.core.game5.Inventory").list(g.cart,p),nil
+    local item=choose(g,"bag")
+    switchPage(g)
+    g.items,g.bagDetail=nil,nil
+    if item then useItem(g,item,switchPage) end
+  elseif choice==3 then
+    local last=501
+    g.national=p.postgame
+    for id,known in pairs(p.seen) do
+      if known then
+        if tonumber(id)<495 then g.national=true end
+        last=math.max(last,tonumber(id))
+      end
+    end
+    g.regional={}
+    for id=g.national and 1 or 495,last do g.regional[#g.regional+1]=id end
+    choose(g,"dex")
+    switchPage(g)
+  end
+end
+
+function Apps.press(g,key)
+  local m=g.mode
+  if m=="party" and key=="select" and not g.usingPotion then return g:resume("more") end
+  if m=="services" then return require("src.core.game5.menu.Services").press(g,key) end
+  if m=="bag" and g.dualScreen then return require("src.core.game5.Bag").press(g,key) end
+  local rows=m=="party" and g.player.party or m=="bag" and g.items or g.regional
+  local delta=(key=="left" or key=="up") and -1 or (key=="right" or key=="down") and 1
+  if delta and #rows>0 then g.cursor=(g.cursor-1+delta)%#rows+1
+  elseif key=="a" and rows[g.cursor] then
+    if m=="dex" then
+      if g.player.seen[tostring(rows[g.cursor])] then g.audio:cry(rows[g.cursor]) end
+    else return g:resume(m=="party" and g.cursor or rows[g.cursor]) end
+  elseif key=="b" or key=="start" then return g:resume() end
+end
+
+function Apps.pc(g)
+  return require("src.core.game5.menu.Services").pc(g)
+end
+
+function Apps.shop(g,stock)
+  return require("src.core.game5.menu.Services").shop(g,stock)
+end
+
+return Apps

@@ -220,6 +220,7 @@ GameVersion.VERSIONS = {
     manifest = "tools/rom_manifest_black.json",
     cachePrefix = "black/", saveSuffix = "_black",
     generation = 5, engine = "game5", cartShape = "nds", inGameSaves = true,
+    developmentLabel = "Lua (incomplete)",
     cartShell = "#455366", cartLabel = "assets/labels/silver.png",
   },
 }
