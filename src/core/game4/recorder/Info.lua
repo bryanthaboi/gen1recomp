@@ -65,6 +65,13 @@ end
 -- Regards, until the player writes something else at the Global Terminal.
 function Info.greeting(p) return p.greeting or {bank=4,number=0,words={Mail.greetings+99}} end
 
+-- What goes with everything that is sent.
+function Info.card(p)
+  local mon,card=p.favourite,{greeting=Info.greeting(p)}
+  if mon and mon.species>0 and not mon.egg then card.favourite={species=mon.species,form=mon.form or 0} end
+  return card
+end
+
 function Info.profile(self,subject)
   local main,p,text=self.main,self.p,self.game.dialogue
   if not subject.mine then
