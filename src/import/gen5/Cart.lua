@@ -14,6 +14,7 @@ Cart.soundProfile = {
 Cart.linearPan = true
 Cart.sound = "wb_sound_data.sdat"
 Cart.menuTables = "menu_tables"
+Cart.areaTables = "area_tables"
 Cart.paths = {
   "a/0/0/2", "a/0/0/3", "a/0/2/3", -- interface, field messages, fonts
   "a/0/2/6", "a/1/3/4", "a/2/2/5", "a/2/2/6", "a/1/6/0", "a/1/6/4", "a/1/7/0", -- opening and introduction
@@ -39,6 +40,7 @@ Cart.paths = {
   "a/0/0/9", "a/0/1/2", "a/0/4/8", -- map matrices, zone headers, actor model table
   "a/1/7/6", "a/1/7/7", "a/2/2/9", "a/2/3/0", -- buildings
   Cart.menuTables, -- machine moves and menu graphics indices from the program
+  Cart.areaTables, -- season textures and light table of every area
   Cart.sound,
 }
 -- Required on fresh imports. Earlier caches can still play unaffected areas.
@@ -339,6 +341,7 @@ function Cart.open(data)
     end
     if path == terrain then return require("src.import.gen5.TerrainTables").extract(data) end
     if path == phrases then return require("src.import.gen5.PhraseTables").extract(data) end
+    if path == Cart.areaTables then return require("src.import.gen5.AreaTables").extract(data) end
     if path == shops then return require("src.import.gen5.ShopTables").extract(data) end
     if path == outbreaks then return require("src.import.gen5.OutbreakTables").extract(data) end
     if path ~= Cart.menuTables then return file(path) end
