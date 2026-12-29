@@ -17,10 +17,8 @@ end
 local function selectMember(s)
   local accepted,dest=s:word(),s:word()
   s:value()
-  local rows={}
   local party=s.g.player.party
-  for i,mon in ipairs(party) do rows[i]=s.g.battle:label(mon).."  Lv. "..mon.level end
-  local index=require("src.core.game5.menu.Services").choose(s.g,"Pokémon",rows)
+  local index=require("src.core.game5.menu.Member").pick(s.g)
   if index then
     assert(party[index],"missing party member")
     s:write(dest,index-1)
@@ -72,10 +70,10 @@ function Encounters.install(C)
   C[0x40]=function(s)
     s:value()
     s:value()
-    s.balance=s.g.player.money
+    s.g.moneyBox=true
   end
-  C[0x41]=function(s) s.balance=nil end
-  C[0x42]=function(s) s.balance=s.g.player.money end
+  C[0x41]=function(s) s.g.moneyBox=nil end
+  C[0x42]=function() end
   C[0xfa]=function(s)
     local p,n=s.g.player,s:value()
     assert(p.money>=n,"unaffordable price")

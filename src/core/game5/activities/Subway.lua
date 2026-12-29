@@ -258,8 +258,8 @@ local function save(g,rollback)
   return false
 end
 
-local function choose(g,title,options)
-  return require("src.core.game5.menu.Services").choose(g,title,options)
+local function choose(g,question,options)
+  return require("src.core.game5.menu.Services").ask(g,question,options)
 end
 
 -- The banks print a name in slot 0100 and numbers in slots 02xx.
@@ -274,8 +274,7 @@ local function line(g,bank,id,...) return fill(g,g.text:get(bank,id,true),...) e
 -- Hilda or Hilbert asks what to focus on.
 function Subway.ask(g,team,question)
   local other=g.player.gender=="girl" and 0 or 1
-  if question then g:say(line(g,9,question+other)) end
-  local style=choose(g,g.text:get(11,302+other*3-1),{line(g,9,71),line(g,9,72),line(g,9,73)})
+  local style=choose(g,line(g,9,question+other),{line(g,9,71),line(g,9,72),line(g,9,73)})
   if not style then return g:say(line(g,9,80+other)) end
   local partner,err=Subway.partner(g,team,style)
   if not partner then return g:say(err) end
@@ -287,9 +286,10 @@ end
 local function meet(g,state,team)
   local other=g.player.gender=="girl" and 0 or 1
   Platform.approach(g)
-  g:say(line(g,9,(state.met and 67 or 65)+other))
-  g:say(line(g,9,69+other))
-  local partner=Subway.ask(g,team)
+  local partner=require("src.core.game5.menu.Services").converse(g,"partner",function()
+    g:say(line(g,9,(state.met and 67 or 65)+other))
+    return Subway.ask(g,team,69)
+  end)
   if not partner then return Platform.clear(g) end
   Platform.turnBack(g)
   return partner
@@ -321,14 +321,13 @@ end
 -- The menu between cars (+0xd48). Returns true to go on to the next one.
 local function between(g,state)
   while true do
-    g:say(line(g,80,0,state.run.wins,state.run.wins+1))
     local rows,acts={line(g,80,1)},{"continue"}
     if g.lastBattle and Inventory.count(g.player,recorder)>0 then
       rows[2],acts[2]=line(g,80,2),"record"
     end
     rows[#rows+1],acts[#acts+1]=line(g,80,3),"rest"
     rows[#rows+1],acts[#acts+1]=line(g,80,4),"retire"
-    local act=acts[choose(g,"Streak  "..state.run.wins,rows)]
+    local act=acts[choose(g,line(g,80,0,state.run.wins,state.run.wins+1),rows)]
     if act=="continue" then return true end
     if act=="record" then record(g,state)
     elseif act=="retire" then
@@ -457,8 +456,7 @@ local function welcome(g,state,platform)
   if required and state.best[required]~=21 then return g:say(line(g,9,own.locked)) end
   g:say(line(g,9,own.welcome))
   while true do
-    g:say(line(g,9,own.ask))
-    local act=choose(g,"",{line(g,9,47),line(g,9,48),line(g,9,49)})
+    local act=choose(g,line(g,9,own.ask),{line(g,9,47),line(g,9,48),line(g,9,49)})
     if act~=2 then return act==1 end
     g:say(line(g,9,own.info))
     g:say(line(g,9,own.info+1))

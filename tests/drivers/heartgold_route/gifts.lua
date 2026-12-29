@@ -109,6 +109,7 @@ return function(game,P)
     -- The gifts go into a slot of their own.
     P.save()
     P.loaded=SaveData.activeSlot(game.version)
+    require("src.online.GiftFeed").fetch=function() return {status="ok",gifts=MysteryGift.list} end
     restart()
     receive(2,62)
     receive(3,54)

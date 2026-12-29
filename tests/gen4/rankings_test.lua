@@ -1,12 +1,10 @@
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/rankings_test.lua
+-- HEARTGOLD_ROM or SOULSILVER_ROM=/path/to/your.nds luajit tests/gen4/rankings_test.lua
 -- The weekly rankings at the Global Terminal: the player's team, what a client
 -- sends and takes, and answers that are none.
-local T=require("tests.harness").suite("Trainer rankings")
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom or rom=="" then T.finish();return end
-local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
+local Johto=require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label.." Trainer rankings")
+local cart=Johto.open()
+if not cart then T.finish();return end
 love=require("tests.love_stub")
 local Avatar=require("src.core.game4.field.Avatar")
 local Rankings=require("src.online.global.Rankings")

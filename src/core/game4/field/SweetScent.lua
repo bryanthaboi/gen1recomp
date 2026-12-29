@@ -13,8 +13,7 @@ local nothing, faded = 2018, 2019
 local bad = {[1]=true,[5]=true,[9]=true}
 local pink = {31/31, 10/31, 23/31}
 
--- What the scent brings: the same Pokémon as a step, without its chances to
--- stay away. A roaming Pokémon that is here always comes first.
+-- src/field/encounter_check.c:410
 function SweetScent.encounter(game)
   local p, world = game.player, game.world
   game.wild = {steps=99, turns=0, dir=p.dir}
@@ -25,12 +24,8 @@ function SweetScent.encounter(game)
   local table = bank and Wild.table(game.cart, bank)
   if not table or table.u8(context.surf and 1 or 0) == 0 then return end
   table = Swarm.table(game.cart, p, p.map, table)
-  local roamers = context.roamers
-  if roamers and roamers[1] and not p.flags["2401"] then
-    local picked = roamers[world.random(#roamers)]
-    return picked.record.species, picked.record.level, picked.record, picked.id
-  end
-  context.roamers, context.repel = nil, nil
+  if p.flags["2401"] then context.roamers = nil end
+  context.repel = nil
   -- Keen Eye and Intimidate scare nothing off either.
   if context.lead then context.lead.level = 0 end
   -- The first two rolls are whether anything comes.

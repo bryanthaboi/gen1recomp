@@ -5,7 +5,7 @@ Those Awesome Guys), public domain under CC0:
 https://thoseawesomeguys.com/prompts/
 
 256px Nintendo Switch set, renamed for src/core/TouchControls.lua:
-d-pad (neutral + per-direction highlight), A, B, plus (START) and
+d-pad (neutral + per-direction highlight), A, B, X, Y, plus (START) and
 minus (SELECT).
 
 

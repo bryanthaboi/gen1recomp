@@ -1,5 +1,6 @@
 -- Event IDs are shared across platforms, so verify the zone as well.
 local Subway=require("src.core.game5.activities.Subway")
+local Menu=require("src.core.game5.menu.Services")
 local Musical=require("src.core.game5.activities.Musical")
 local Recording=require("src.core.game5.battle.Recording")
 local Records=require("src.core.game5.activities.MusicalRecords")
@@ -28,13 +29,14 @@ function Desk.valid(s,battle)
 end
 
 function Desk.interact(g,_,zone,obj)
+  local function talk(fn) return Menu.converse(g,obj.id and "#"..obj.id,fn) end
   if zone==77 and (obj.script==10440 or obj.script==10442) then
-    Musical.play(g,Records.state(g.player),obj.script==10442)
+    talk(function() Musical.play(g,Records.state(g.player),obj.script==10442) end)
   elseif zone==77 and obj.script==10441 then
     Musical.together(g)
   elseif zone>=67 and zone<=73 then
     if obj.script==10333 then
-      Subway.board(g,Records.state(g.player),zone)
+      talk(function() Subway.board(g,Records.state(g.player),zone) end)
     else return false end
   else return false end
   return true

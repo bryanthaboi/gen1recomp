@@ -37,6 +37,7 @@ return function(game,P)
   -- or the words that refused it.
   local function receive(row)
     menu()
+    require("src.online.GiftFeed").fetch=function() return {status="ok",gifts=MysteryGift.list} end
     local before=game.title
     tap("down");tap("down");tap("z")
     local app=assert(game.pc,"The Mystery Gift menu")

@@ -223,8 +223,12 @@ function Stop.install(C)
   C[0x157]=function(s)
     local g,id=s.g,s.zone.id
     assert(platforms[id],"unsupported Subway desk")
+    local object=s.object
     g.afterScript=function()
-      require("src.core.game5.activities.Subway").board(g,require("src.core.game5.activities.MusicalRecords").state(g.player),id)
+      local function board()
+        require("src.core.game5.activities.Subway").board(g,require("src.core.game5.activities.MusicalRecords").state(g.player),id)
+      end
+      require("src.core.game5.menu.Services").converse(g,object and "#"..object.id,board)
     end
     C[0x02](s)
   end

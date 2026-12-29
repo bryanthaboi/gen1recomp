@@ -38,7 +38,7 @@ to change button bindings.
 | **F3** | Toggle the frame profiler |
 | **F6** | Switch between one screen and two |
 | **Y** / **U** or controller **Y** / **R + Y** | Use the first / second registered item |
-| **C** or controller **X** | DS X on screens such as the Pokédex |
+| **C** or controller **X** | DS X: the field menu, and screens such as the Pokédex |
 | Hold Select + Down on the title | Microphone test |
 | Hold Select + X (controller B) + Up on the title | Open the save deletion prompts |
 

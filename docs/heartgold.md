@@ -207,7 +207,7 @@ them for both Johto games.
 | Esc, keypad Enter or Start | Open or close the field menu, jump to OK on the keyboard |
 | Q and E or left and right Ctrl | L and R |
 | Y and U (controller: Y, and R with Y) | Use the first and the second registered key item |
-| C (controller: X) | The X button of the DS in the screens that use it, such as the Pokédex |
+| C (controller: X) | The X button of the DS: open or close the field menu, and in the screens that use it, such as the Pokédex |
 | Tab or Select in a screen | Other DS screen, or what the screen's own text says: memo in Voltorb Flip, large map on the Map Card |
 | Tab or Select in the field | Ask to save and return to the launcher |
 | 1 and 0 or the right and left triggers | Raise and lower game speed, including during the opening and intro |
