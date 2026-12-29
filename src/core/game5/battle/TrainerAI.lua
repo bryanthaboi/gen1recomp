@@ -3,6 +3,7 @@
 local Rules=require("src.core.game5.battle.Rules")
 local dice=require("src.core.game5.battle.Random").dice
 local DSHooks=require("src.mods.DSHooks")
+local ModBattle=require("src.mods.gen5.Battle")
 local AI={}
 local healing={[17]=20,[23]=math.huge,[25]=200,[26]=50}
 local boosts={[56]="focus",[57]=2,[58]=3,[59]=4,[61]=5,[62]=6}
@@ -34,23 +35,39 @@ end
 function AI.act(b,owner,mon,active,reserved)
   if not owner or b.facility or mon.hp<=0 then return end
   local spent=reserved and reserved[owner]
+  local function stocked(item)
+    for index,id in ipairs(not spent and owner.items or {}) do
+      if id==item and id~=0 then
+        return {source=mon,owner=owner,item=id,index=index,priority=6,speed=0,tie=index}
+      end
+    end
+  end
+  local function reserve(index)
+    local other=owner.party[index]
+    if not other or other.hp<=0 or reserved and reserved[other] then return end
+    for _,member in ipairs(active) do if member==other then return end end
+    return {source=mon,switch=other,priority=7,speed=0,tie=index}
+  end
+  local own={
+    item=function(id)
+      local action=stocked(id)
+      return action and {kind="item",item=id,action=action}
+    end,
+    switch=function()
+      for index in ipairs(owner.party) do
+        local action=reserve(index)
+        if action then return {kind="switch",index=index,action=action} end
+      end
+    end}
   local act=DSHooks.switchOrItem(b,function()
+    local class=ModBattle.class(b,owner,mon,own)
+    if class then return class end
     local action=not spent and AI.item(b,owner,mon) or nil
     return action and {kind="item",item=action.item,action=action}
   end)
   if not act or act.action then return act and act.action end
-  if act.kind=="item" and not spent then
-    for index,id in ipairs(owner.items or {}) do
-      if id==act.item and id~=0 then
-        return {source=mon,owner=owner,item=id,index=index,priority=6,speed=0,tie=index}
-      end
-    end
-  elseif act.kind=="switch" then
-    local other=owner.party[act.index]
-    if not other or other.hp<=0 or reserved and reserved[other] then return end
-    for _,member in ipairs(active) do if member==other then return end end
-    return {source=mon,switch=other,priority=7,speed=0,tie=act.index}
-  end
+  if act.kind=="item" then return stocked(act.item)
+  elseif act.kind=="switch" then return reserve(act.index) end
 end
 
 function AI.withdraw(b,mon)
@@ -91,6 +108,7 @@ end
 -- damaging a teammate with a spread move when an alternative is better.
 function AI.move(b,source,targets,owner)
   local best,target,score,fallback
+  local values,aims={},{}
   local species=b.data:personal(source.id,source.form)
   for _,slot in ipairs(source.moves) do
     if b:canUse(source,slot) then
@@ -122,11 +140,20 @@ function AI.move(b,source,targets,owner)
           choice=move.heal>0 and (source.hp*2<=source.maxHp and 110 or -1) or 25
         end
         if choice and not owner then choice=dice(65536) end
+        if choice and choice>(values[slot] or -math.huge) then values[slot],aims[slot]=choice,mon end
         if choice and (not score or choice>score) then
           best,target,score=slot,mon,choice
         end
       end
     end
+  end
+  if best and owner and b.used[source]~=true then
+    local rival=target
+    if b.used[rival]==b.used[source] then
+      for _,mon in ipairs(targets(b:move(33))) do if b.used[mon]~=b.used[source] then rival=mon break end end
+    end
+    local picked=ModBattle.pick(b,owner,source,rival,best,values)
+    if picked~=best then best,target=picked,aims[picked] or targets(b:move(picked.id))[1] end
   end
   if best then return best,target end
   if fallback then return fallback end
