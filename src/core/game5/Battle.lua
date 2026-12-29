@@ -121,7 +121,11 @@ local function playback(b,e)
   if kind=="learn" or kind=="stats" or kind=="caught" then return 0 end
   if kind=="level" then return b.printed+Message.panel/60 end
   local rest=b.printed+Message.next/60
-  if kind=="exp" and b.format~=0 then return b.printed+Message.earn/60 end
+  if kind=="exp" and b.format~=0 then
+    if not Gauge.fielded(b,e.target) then return b.printed+(Message.earn-Message.opening)/60 end
+    e.lead=b.printed+Message.exp/60
+    return (math.ceil((b:progress(e.target)-e.old)*80)+Message.earn-Message.exp-Message.opening)/60
+  end
   if kind=="exp" and e.target==b.hero then
     e.lead=not e.again and b.printed+Message.exp/60 or nil
     return Gauge.earn(b,e)/60

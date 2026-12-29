@@ -251,4 +251,17 @@ begin(p,{trainerId=18})
 advance("a","a")
 T.eq(lead.moves[1].pp,b:move(270).pp-1,"no target still costs one PP")
 T.check(not b:canUse(lead,lead.moves[2]),"no target still locks Choice Band")
+
+-- Everyone on the field has the original's HP box.
+local Gauge=require("src.core.game5.battle.Gauge")
+local function spots(id,n)
+  begin(player(n),{trainerId=id})
+  local out={}
+  for _,side in ipairs({b.enemies,b.allies}) do
+    for _,one in ipairs(side) do out[#out+1]=table.concat({Gauge.place(b,one,side==b.allies)},",") end
+  end
+  return out
+end
+T.same(spots(18,2),{"64,28","60,54","200,98","204,128"},"the boxes of a double battle")
+T.same(spots(506,3),{"64,19","60,40","56,61","200,95","204,116","208,137"},"and of a triple battle")
 T.finish("Black formation")
