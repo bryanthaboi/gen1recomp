@@ -27,7 +27,7 @@ local refusals = {
 }
 
 -- MYSTERY GIFT makes five of them: the last two share a row.
-local fiveRows = {slotRows[1], slotRows[2], slotRows[3], {16,168,80,16}, {120,168,120,16}}
+local fiveRows = {slotRows[1], slotRows[2], slotRows[3], {24,168,64,16}, {104,168,104,16}}
 -- What the lines of the menu do, by their label.
 local CONTINUE, NEW, LAUNCHER, SLOT, GIFT = 1, 2, 3, 4, 5
 
@@ -52,7 +52,7 @@ function Title.new(game, save)
     logo = Art.logo(game.cart), sky = Art.background(game.cart), credits = Art.credits(game.cart),
     start = msg(719, 0),
     labels = {msg(442, 0), msg(442, 1), "LAUNCHER", "CHANGE SAVE SLOT", msg(442, 2)},
-    fields = {msg(442, 13), msg(442, 14), msg(442, 15), msg(442, 16)},
+    fields = {msg(442, 13), msg(442, 14), msg(442, 16), msg(442, 15)},
     replace = {msg(17, 6), msg(17, 7)},
     question = msg(219, 37):gsub("%? ([^?]+%?)$", "?\n%1"),
     news = game.dialogue:message(17, 3, nil, true),
@@ -346,6 +346,11 @@ local function drawMenu(self, game, frame)
     self.menu.window(32, 32, 192, 128, false, frame)
     return font:draw(self.news, 32, 32)
   end
+  if not replacing then
+    g.setColor(white)
+    self.menu.arrows[1](236,20)
+    self.menu.arrows[2](236,172)
+  end
   local labels = replacing and self.replace or self.labels
   for i,id in ipairs(ids) do
     local row = rows[i]
@@ -373,11 +378,11 @@ local function drawMenu(self, game, frame)
   local owned=0
   for _,caught in pairs(save.caught or {}) do if caught then owned=owned+1 end end
   local values = {save.name, ("%d:%02d"):format(math.floor(minutes / 60), minutes % 60),
-    save.dex and tostring(owned) or "--",tostring(save.badges or 0)}
-  for i, label in ipairs(self.fields) do
+    tostring(save.badges or 0),save.dex and tostring(owned)}
+  for i, value in ipairs(values) do -- src/application/main_menu/main_menu.c:894
     local y = 8 + i * 16
-    font:draw(label, 56, y, ink)
-    font:draw(values[i], 176 - font:width(values[i]), y, ink)
+    font:draw(self.fields[i], 56, y, ink)
+    font:draw(value, 176 - font:width(value), y, ink)
   end
   if game.recovered then font:draw("Recovered backup save", 56, 120) end
 end
@@ -438,9 +443,8 @@ function Title:draw(game)
   elseif self.mode == "service" then -- it draws itself
   elseif self.mode == "menu" or self.mode == "replace" or self.mode == "refused" then
     if game.dualScreen then
-      g.draw(self.sky)
-      g.draw(self.logo,15,26)
-      g.draw(self.credits)
+      g.setColor(0,0,0)
+      g.rectangle("fill",0,0,256,192)
       game:screen(2)
     end
     drawMenu(self, game, frame)

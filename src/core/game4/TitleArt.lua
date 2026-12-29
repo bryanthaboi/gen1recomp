@@ -1,11 +1,12 @@
 -- HeartGold title, main-menu window frames and Oak's trainer selection.
 -- Member numbers follow title_screen.c, main_menu.c and oaks_speech.c.
+local Animation = require("src.import.gen5.Animation")
 local Binary = require("src.import.gen5.Binary")
 local Graphics = require("src.import.gen5.Graphics")
 local Art = require("src.core.game4.UiArt")
 local TitleArt = {}
 local ARCHIVE = "a/0/4/6"
-local FRAMES, INTRO = "a/0/3/8", "a/1/2/0"
+local FRAMES, INTRO, MENU = "a/0/3/8", "a/1/2/0", "a/1/1/3"
 
 -- Only the logo needs a tight crop. Its map has 64 extra off-screen rows.
 function TitleArt.logo(cart)
@@ -112,7 +113,13 @@ function TitleArt.menu(cart)
   local function ink(i)
     return {color = rgb(cart, "a/0/1/6", 7, i), shadow = rgb(cart, "a/0/1/6", 7, i + 1)}
   end
-  return {window = window, male = ink(7), female = ink(3)}
+  -- src/application/main_menu/main_menu.c:803
+  local arrows = {}
+  local anim = Animation.nanr(Art.member(cart, MENU, 45))
+  for i = 1, 2 do
+    arrows[i] = Art.cell(cart, MENU, 47, 46, Animation.frame(anim, i - 1, 0).cell_id, 44)
+  end
+  return {window = window, arrows = arrows, male = ink(7), female = ink(3)}
 end
 
 function TitleArt.trainers(cart)
