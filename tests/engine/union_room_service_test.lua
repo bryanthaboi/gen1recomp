@@ -87,6 +87,11 @@ do
   T.eq(p.caps.gens["2"][1].fp, "abcdef0123456789", "caps fingerprints are lowercased")
   T.eq(Participant.badgeDigit(p), 2, "the badge digit is the source gen")
 
+  for version, gen in pairs({ heartgold = 4, black = 5 }) do
+    local ds = Participant.fromMember(Wire.member({ id = pid(12), slot = 2, name = "LYRA", online = true,
+      avatar = { name = "LYRA", trainerId = 7, gender = 1, version = version, style = "player", gen = gen } }))
+    T.eq(ds and ds.gen, gen, "a player from " .. version .. " is in the room")
+  end
   local legacy = Participant.fromMember(Wire.member({ id = pid(8), slot = 4,
     avatar = { name = "LEAF", trainerId = 5, gender = 1, version = "leafgreen" } }))
   T.eq(legacy.legacy, true, "a row without avatar.gen is legacy")
