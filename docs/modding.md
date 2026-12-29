@@ -1,7 +1,7 @@
 # Native modding
 
-Use [Portable API 3](#portable-api-3) across generations. For HeartGold
-and Black, start with the [DS capability matrix](mod-api-ds.md) and
+Use [Portable API 3](#portable-api-3) across generations. For HeartGold,
+SoulSilver and Black, start with the [DS capability matrix](mod-api-ds.md) and
 the [combined build guide](johto-unova.md). The API 1 and 2 reference
 below applies to Gen 1–3.
 
@@ -100,9 +100,10 @@ Every mod contains a root `manifest.json` defining its metadata, supported games
 
 ### Declaring Dependencies & Scoping
 
-For HeartGold use `heartgold` or `gen4`. For Black use `black` or `gen5`.
+Use `heartgold` or `soulsilver` for one Johto game and `gen4` for both.
+For Black use `black` or `gen5`.
 Use the same names in dependency scopes. Omitting `games` defaults to
-Gen 1, with Gen 2 added if `gen2compat` is true. Both DS games require
+Gen 1, with Gen 2 added if `gen2compat` is true. All DS games require
 explicit targets and ignore compatibility overrides.
 
 Dependencies in `dependencies` and `optional_dependencies` can be declared in several formats:
@@ -956,7 +957,7 @@ menus and the map behind a shop's lists are unchanged.
 
 ### Gen 4 and 5 field
 
-HeartGold and Black take the same records. `drawWorld` needs `gen4 = true`
+HeartGold, SoulSilver and Black take the same records. `drawWorld` needs `gen4 = true`
 or `gen5 = true` there, and its `ctx` describes a 3D camera. See
 [render pipelines](mod-api-ds.md#render-pipelines) in the DS guide.
 
@@ -1948,12 +1949,12 @@ The examples below cover Gen 1–3. See [Gen 2 compatibility](mod-api-gen2-compa
 [Gen 3 compatibility](mod-api-gen3-compat.md) and the [DS capability matrix](mod-api-ds.md)
 for the features each game provides.
 
-To target both DS games, use `"games": ["heartgold", "black"]` or generate
+To target every DS game, use `"games": ["gen4", "black"]` or generate
 a starter with the command below. The [DS Step Journal](../mods/examples/example_ds_journal/)
 shows how to read a location, count steps and draw on the primary screen.
 
 ```sh
-python3 tools/modkit.py scaffold my_journal --api 3 --games heartgold,black
+python3 tools/modkit.py scaffold my_journal --api 3 --games heartgold,soulsilver,black
 ```
 
 ### One entry file
