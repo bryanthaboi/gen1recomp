@@ -85,9 +85,12 @@ T.eq(p.potions,2,"and is used up")
 T.check(w:useItem("RARE_CANDY",{slot=2}) and settle(),"a Rare Candy")
 T.eq(mon.level,21,"raises the level")
 T.check(w:useItem("REPEL") and settle(),"a Repel needs nobody")
+local Arena=require("src.online.ArenaData")
+T.check(not Arena.modTouchesGameplay(g.mods,"walker"),"a mod that only reads can go online")
 local seen
 local off=out.hooks:wrap("item.use",function(_,_,_,item) seen=item return true end)
 T.check(w:useItem("POTION",{slot=2}) and settle() and seen=="POTION" and p.potions==2,"item.use can take it over")
+T.check(Arena.modTouchesGameplay(g.mods,"walker"),"one with a hook can't")
 if type(off)=="function" then off() end
 love=setmetatable(require("tests.gen4.support.screens").love(),{__index=love})
 local function pictured(reason,...)
