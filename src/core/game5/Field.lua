@@ -12,6 +12,11 @@ local function lifts()
   return require("src.core.game5.field.Lifts")
 end
 
+local function warpResources(zone)
+  if zone==97 or zone==98 then return lifts() end
+  if zone==108 then return require("src.core.game5.field.CannonView") end
+end
+
 -- Staged actor positions override the default zone coordinates during
 -- conversations. Keep the script and texture from the same actor record.
 local function actors(z, map, stage)
@@ -378,8 +383,9 @@ end
 -- The destination's direction faces away from the door. Test the landing
 -- directly against the grid to avoid following circular pairs of warps.
 function Field:warp(p,zone,anchor)
-  if zone==97 or zone==98 then
-    local ok,err=lifts().available(self)
+  local resources=warpResources(zone)
+  if resources then
+    local ok,err=resources.available(self)
     if not ok then return nil,err end
   end
   local map = self:mapName(zone)
@@ -451,8 +457,9 @@ function Field:tile(p,x,y,rail)
       -- The staircase can also be approached from behind the shelf.
       if z.id==18 and warp.zone==19 and (p.vars and p.vars[0x408a] or 0)<7 then return "wall" end
       local target,err=self:warp(p,warp.zone,warp.anchor)
-      if err==Rails.missing or err and (warp.zone==97 or warp.zone==98) and err==lifts().missing then
-        return "wall",err
+      if err then
+        local resources=warpResources(warp.zone)
+        if err==Rails.missing or resources and err==resources.missing then return "wall",err end
       end
       return target or "wall"
     end

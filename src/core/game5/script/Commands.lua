@@ -350,6 +350,24 @@ C[0xdf]=function(s)
   s:write(s:word(),(entries[tostring(id)] or entries[id]) and 1 or 0)
 end
 C[0x1d2]=function(s) s.g.player.dexUpgrade=true end
+-- Party queries return a zero-based slot. The end of the party is
+-- the sentinel when no eligible member remains (ARM9 0x0201ad58).
+C[0x10d]=function(s)
+  local dest,mode=s:word(),s:value()
+  assert(mode==1 or mode==2,"unsupported party selection")
+  local party=s.g.player.party
+  for i,mon in ipairs(party) do
+    if not mon.egg and (mode==1 or mon.hp>0) then
+      return s:write(dest,i-1)
+    end
+  end
+  s:write(dest,#party)
+end
+C[0xfe]=function(s)
+  local dest,index=s:word(),s:value()
+  local mon=assert(s.g.player.party[index+1],"missing party member")
+  s:write(dest,mon.egg and 650 or mon.id)
+end
 -- The transfer records specify x, height in tiles, y, then direction.
 -- Limit floor changes to the paired Gym transfers verified in 194/196.
 C[0xc4] = function(s)

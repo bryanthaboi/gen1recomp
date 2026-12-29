@@ -155,10 +155,10 @@ function Game5:writeOptions()
   return saved
 end
 
-local reimport = {
-  rail="Missing or damaged rail data. Please re-import Black.",
-  lift="Missing or damaged lift data. Please re-import Black.",
-}
+local reimport = {}
+for code,name in pairs(Persistence.missingData) do
+  reimport[code]="Missing or damaged "..name.." data. Please re-import Black."
+end
 function Game5:notice(text)
   self.hint,self.hintTime=text,text and text:find("Please re-import Black.",1,true) and 4 or 1.3
 end
@@ -381,6 +381,13 @@ function Game5:walk(dir)
   end
   local ledge
   if kind=="wall" and not usesPaths(p) then
+    if p.map=="zone:108" then
+      local cannons=require("src.core.game5.field.Cannons")
+      if cannons.at(p,dir) then
+        self.blocked=dir
+        return self:event(cannons.travel,dir)
+      end
+    end
     local landing,lx,ly = self.field:ledge(p,x,y)
     if landing then kind,x,y,upper,ledge = landing,lx,ly,nil,true end
   end
@@ -551,7 +558,7 @@ function Game5:leave()
 end
 
 function Game5:press(key)
-  if self.done or self.leaving then return end
+  if self.done or self.leaving or self.cannonFlight then return end
   local m, p = self.mode, self.player
   if self.menu.recomp then
     return self.menu.recomp:action(({a="z",b="x",start="escape"})[key] or key)
@@ -701,6 +708,15 @@ function Game5:step(dt)
     Story.tickStreet(self,dt)
   end
   if self.blocked and not Input:isDown(self.blocked) then self.blocked=nil end
+  if self.cannonFlight then
+    -- Finish the flight coroutine before a landing can start a trainer event.
+    local shot=self.cannonFlight
+    Scenes.update(self,dt)
+    if not self.cannonFlight then
+      landed(self,"floor",{x=shot.fromX,y=shot.fromY})
+    end
+    return
+  end
   local key
   for _,button in ipairs(keys) do
     if Input:wasPressed(button) then key=button break end

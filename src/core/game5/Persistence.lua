@@ -4,6 +4,9 @@ local SaveData = require("src.core.SaveData")
 local Serializer = require("src.core.SaveSerializer")
 local Profile = require("src.core.game5.Profile")
 local Persistence = {}
+-- Missing map resources can make a valid save temporarily unreadable.
+-- Use the same codes for copy protection, Continue and trainer cards.
+Persistence.missingData = {rail="rail",lift="lift",cannon="cannon"}
 local directory,legacy = "saves/black","save_black.lua"
 local limits = {maxBytes=8*1024*1024, maxNodes=500000}
 local copies = {"",".tmp",".bak"}
@@ -42,7 +45,7 @@ local function inspect(g,fs,main,writing)
       local p,reason=Profile.restore(data,g.field,g.battle)
       -- Missing map resources cannot justify rollback or replacement.
       -- An unavailable older backup still permits reading a good main.
-      local unavailable=reason=="rail" or reason=="lift"
+      local unavailable=Persistence.missingData[reason]
       if reason=="future" or unavailable and (writing or not best) then return nil,reason end
       if p and not best then best={player=p,bytes=bytes,suffix=suffix} end
     end

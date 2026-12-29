@@ -32,6 +32,8 @@ local appear = {{14,2},{13,2},{12,2}}
 local vanish = {{12,2},{13,2},{14,2}}
 -- Model 148, billboard table 19 action 1 at overlay 21 +0x4ee54.
 local tear = {{0,4},{1,6},{2,6},{3,6}}
+-- Model 103, billboard table 25 action 41.
+local speak = {{3,4},{16,4},{17,4},{16,4},{18,4},{16,4},{17,4},{16,4},{3,4}}
 local function gesture(a,frames)
   for _,pair in ipairs(frames) do
     add(a,pair[2]).textureIndex = pair[1]
@@ -79,6 +81,7 @@ local function play(a,at)
       elseif cmd==161 then add(a,37)
       elseif cmd==0xab and a.texture==145 then gesture(a,tear)
       elseif cmd==181 then gesture(a,glasses)
+      elseif cmd==0xb6 and a.texture==108 then gesture(a,speak)
       elseif (cmd==0xb8 or cmd==0xb9) and a.texture==162 then
         a.markTime,a.markSound=a.finish,0x7b7
         gesture(a,cmd==0xb8 and appear or vanish)

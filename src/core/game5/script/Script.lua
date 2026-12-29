@@ -131,7 +131,7 @@ local function enter(self)
   end
   if not zone.init then return end
   local g=self.g
-  if self.entry=="init" and (zone.id==155 or zone.id==342) then
+  if self.entry=="init" then
     require("src.core.game5.script.Opening").restore(g.player)
   end
   local r=Binary.reader((g.cart or g.field.cart):member("a/0/5/7",zone.init))

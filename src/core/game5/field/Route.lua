@@ -34,6 +34,9 @@ function Route.project(g,x,y,h,rail,upper)
   elseif g.player.map=="zone:97" then
     local lifts=require("src.core.game5.field.Lifts")
     h=(h or 0)+lifts.ground(g.field,g.player,x,y)-lifts.level(g.field,g.player,g.time)
+  elseif g.player.map=="zone:108" then
+    local height=require("src.core.game5.field.CannonView").height
+    h=(h or 0)+height(g.field,g.player,x,y)-height(g.field,g.player,g.player.x,g.player.y)
   elseif StoneView.uses(g.player) then
     h=(h or 0)+StoneView.height(g.field,g.player,x,y)
       -StoneView.height(g.field,g.player,g.player.x,g.player.y)
@@ -79,6 +82,8 @@ function Route.unproject(g,x,y)
       local gx,gy=at(lifts.ground(g.field,g.player,15,row)-level)
       if floor(gy+0.5)==row or row==11 and gy<11 or row==18 and gy>18 then return gx,gy end
     end
+  elseif g.player.map=="zone:108" then
+    return require("src.core.game5.field.CannonView").pickFloor(g,at)
   elseif StoneView.uses(g.player) then
     local focus=StoneView.height(g.field,g.player,g.player.x,g.player.y)
     local gx,gy=at(16-focus)
@@ -168,6 +173,10 @@ function Route.pick(g,x,y)
     end
     return goal(g,hit.x,hit.y,hit.kind)
   end
+  if p.map=="zone:108" then
+    local cannon,dir=require("src.core.game5.field.CannonView").pick(g,x,y,Route.project)
+    if cannon then return {map=p.map,x=cannon.x,y=cannon.y,cannon=cannon.id,preferred=dir} end
+  end
   local gx,gy = Route.unproject(g,x,y)
   if not gx then return end
   local tx,ty = floor(gx+0.5),floor(gy+0.5)
@@ -188,6 +197,7 @@ end
 function Route.plan(g,target)
   local p,field = g.player,g.field
   if RailCamera.uses(p) then return RailRoute.plan(g,target) end
+  local cannons=target.cannon and require("src.core.game5.field.Cannons")
   local ice=p.map=="zone:192" and require("src.core.game5.field.IceGym")
   local start = {x=p.x,y=p.y,dir=p.dir,dist=0,cost=0,upper=p.upper}
   local function index(x,y,upper) return y*65536+x+(upper and 4294967296 or 0) end
@@ -197,12 +207,23 @@ function Route.plan(g,target)
   while queue[head] and head<=4096 do
     local node = queue[head]
     head = head+1
+    if face and node.dist>best.dist then break end
     local dx,dy = target.x-node.x,target.y-node.y
     local away = dx*dx+dy*dy
-    if away<nearest or away==nearest and node.dist==best.dist and node.cost<best.cost then
+    if not face and (away<nearest or away==nearest and node.dist==best.dist and node.cost<best.cost) then
       nearest,best = away,node
     end
     if away==0 then break end
+    -- Reach the actual loading tile, even for a two-way cannon. Launch
+    -- through the normal directional walk so landing checks still apply.
+    if cannons and away==4 then
+      local dir=dx==0 and (dy<0 and "up" or "down") or (dx<0 and "left" or "right")
+      local shot=cannons.entry(p,node.x,node.y,dir)
+      if shot and shot.cannon==target.cannon and (not face or dir==target.preferred) then
+        best,face=node,dir
+        if dir==target.preferred then break end
+      end
+    end
     -- Switches face the front of the lift. Approach from that deck,
     -- never through the rail or from a neighboring platform.
     if away==1 and (target.use or target.warp) and (not target.panel or dy==-1) then
@@ -255,14 +276,14 @@ function Route.tap(g,x,y)
   local target = Route.pick(g,x,y)
   if not target then return end
   local p = g.player
-  if not g.motion and not target.use and not target.warp and not target.slide then
+  if not g.motion and not target.use and not target.warp and not target.cannon and not target.slide then
     local sx,sy,size = Route.project(g,p.x,p.y,2,p.rail)
     if sx and math.abs(x-sx)<=8*size and y>=sy-14*size and y<=sy+8*size then
       return g:interact()
     end
   end
   local route = Route.plan(g,target)
-  if target.stone and not route.face then return end
+  if (target.cannon or target.stone) and not route.face then return end
   local last = route.nodes[#route.nodes]
   if route.short and #route.nodes==1 and not g.motion then
     local dx,dy = target.x-p.x,target.y-p.y
@@ -308,7 +329,7 @@ function Route.update(g,dt)
     g.route = nil
     if route.face then
       p.dir = route.face
-      if route.goal.warp or route.goal.stone then g:walk(route.face) else g:interact() end
+      if route.goal.warp or route.goal.cannon or route.goal.stone then g:walk(route.face) else g:interact() end
     end
   end
 end

@@ -8,6 +8,7 @@ local starter = {[495]=0,[498]=1,[501]=2}
 -- Member 866 sets these before play. The destination scripts own all
 -- changes from the first reveal onward, including an absent flag.
 local visitors={
+  ["zone:107"]={flag=804,var=0x4099,reveal=2}, -- 216 e5, then 214 e13
   ["zone:342"]={flag=780,var=0x40d2,reveal=1}, -- 866 +0x475, then 684 e4
 }
 local function initialVisitor(p,v)

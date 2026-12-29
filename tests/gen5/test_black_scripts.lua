@@ -758,6 +758,24 @@ if path then
     game:finish(true)
     T.check(not game.scriptError and not field.scriptProp and p.flags[686]
       and p.vars[0x40ba]==2,"tower bell completed")
+    p.map,p.x,p.y,p.dir="zone:107",78,269,"up"
+    game:event(Story.warp,assert(field:tile(p,78,268)))
+    game:finish()
+    T.eq(p.map,"zone:108","sixth Gym door")
+    p.x,p.y,p.dir=15,6,"up"
+    game:event(Story.talk,"actor",15,5)
+    game:finish()
+    T.eq(opponents[#opponents],25,"sixth leader roster")
+    T.check(p.badges[6] and p.vars[0x4099]==2,"sixth badge")
+    p.party={{id=495,hp=0},{id=504,hp=10}}
+    local named
+    function game.battle:name(id) named=id return text:get(70,id,false) end
+    p.x,p.y,p.dir=14,39,"down"
+    game:event(Story.warp,assert(field:tile(p,14,40)))
+    game:finish()
+    T.eq(game.scriptError,nil,"sixth Gym exit")
+    T.check(p.map=="zone:107" and p.vars[0x4099]==3 and p.flags[804],"rival departure")
+    T.eq(named,504,"first able member")
   end
   for i=1,6 do
     local game=session()

@@ -67,11 +67,11 @@ g.hasFile=true
 g.refused="future"
 View.draw(g)
 T.check(labels["Save requires a newer version."],"unsupported saves have a visible warning")
-for _,kind in ipairs({"rail","lift"}) do
+for kind,name in pairs({rail="rail",lift="lift",cannon="cannon"}) do
   g.refused=kind
   labels={}
   View.draw(g)
-  T.check(labels["Missing or damaged "..kind.." data."] and labels["Please re-import Black."]
+  T.check(labels["Missing or damaged "..name.." data."] and labels["Please re-import Black."]
     and not labels["Save data is damaged."],kind.." data is separate from the save")
   g.pressed=nil
   View.tap(g,128,65)
@@ -90,4 +90,19 @@ View.tap(g,128,105)
 T.eq(g.pressed,nil,"refused slots cannot start New Game")
 View.tap(g,128,88)
 T.eq(g.pressed,"b","tap the title return prompt")
+
+-- A re-import notice can exceed the width of the field overlay.
+local box,notice
+love.graphics.rectangle=function(_,x,y,w,h) box={x=x,y=y,w=w,h=h} end
+g.small={h=12,wrap=require("src.core.game5.Font").wrap,
+  width=function(_,s) return #s*5 end,
+  draw=function(_,s,x,y) notice={text=s,x=x,y=y} end}
+g.hint="Missing or damaged cannon data. Please re-import Black."
+View.draw(g)
+T.eq(notice.text,"Missing or damaged cannon data.\nPlease re-import Black.","wrap at sentence boundary")
+T.check(box.x>=0 and box.x+box.w==256 and box.h==30,"both lines fit the notice box")
+T.check(notice.x==247 and notice.y==box.y+3,"notice alignment")
+g.hint="Game saved"
+View.draw(g)
+T.check(notice.text==g.hint and box.h==18,"short notice remains one line")
 T.finish()

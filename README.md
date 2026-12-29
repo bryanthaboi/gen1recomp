@@ -13,7 +13,7 @@ Press **F6** to switch between one screen and two stacked screens.
   slots. **The campaign is still in progress.** Current
   [playtest checks](docs/black-testing.md) cover all three starters through
   both rivals, Route 1, catching, saving and Continue, plus a Snivy run
-  through the fifth Gym badge and Chargestone Cave to Mistralton City.
+  through the sixth Gym badge in Mistralton City.
   Later badges, credits and postgame remain unverified.
 
 HeartGold and Black support [API 3 mods](docs/mod-api-ds.md)

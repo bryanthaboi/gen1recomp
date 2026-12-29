@@ -179,7 +179,7 @@ local function middle()
     press=press,wait=wait,tick=tick,walk=walk,check=check,save=save,talk=talk,useOnLead=useOnLead,
   })
   g:reset()
-  print("PASS Black through the Celestial Tower return")
+  print("PASS Black through the sixth Gym exit")
 end
 if checkpoint and (g.player.map=="zone:31" and g.player.badges[3] or
     g.player.map=="zone:96" and g.player.x==212 and g.player.y==401 and g.player.badges[5] or

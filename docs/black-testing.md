@@ -101,6 +101,11 @@ shortcut directly from source and packaged builds.
   and descended all four staircases. A quick save and reload in
   Mistralton City preserved the bell event. Prepared views checked the
   spiral stairs, raised platform and bell animation.
+* **Mistralton Gym.** The player rode the cannons, left to heal and
+  came back to beat the Gym Leader. A quick save and reload after
+  the exit scene preserved the sixth badge and story progress.
+  Prepared checks covered flight timing, a single landing while
+  holding a direction and save protection if cannon data is unavailable.
 * **Battle presentation, formations and offline activities.** Targeted
   LuaJIT and LÖVE checks verified form, gender and shiny Pokémon sprites
   (`60` distinct form blocks in `a/0/0/4`), trainer portraits (`0..94`
@@ -130,7 +135,7 @@ shortcut directly from source and packaged builds.
 ## Known limits and remaining gaps
 
 * **Campaign frontier.** The verified route ends in Mistralton City
-  after returning from Celestial Tower. Later badges, the Pokémon League,
+  after leaving the sixth Gym. Later badges, the Pokémon League,
   both credits sequences and postgame remain unverified.
 * **Raw `.sav` files.** Existing 512 KiB cartridge `.sav` files are not
   imported, converted or exported; Black preserves existing files

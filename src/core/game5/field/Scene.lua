@@ -105,15 +105,15 @@ local function meshes(bytes,set,room,anim,color)
     local joint = anim and anim.count and (mat.node~=0 or anim.count==1)
     -- Only the animated planes of prop 140 are smoke. Its last material
     -- is a static backdrop and must keep normal depth testing.
-    local smoke = color and color.tracks[mat.material] and mat.material
+    local alphaTrack = color and color.tracks[mat.material] and mat.material
     local mesh = g.newMesh(format,vertices,"triangles",(joint or mat.environment) and "dynamic" or "static")
     if tex then mesh:setTexture(image(set,tex,palette,mat.wrap)) end
     parts[#parts+1] = {
       mesh=mesh, alpha=mat.alpha, window=mat.texture=="h_mado",
       environment=mat.environment and vertices, effect=mat.effect,
       cull=mat.faces==2 and "back" or mat.faces==1 and "front" or "none",
-      blended=smoke or mat.alpha<1 or tex and (tex.format==1 or tex.format==6),
-      smoke=smoke,
+      blended=alphaTrack or mat.alpha<1 or tex and (tex.format==1 or tex.format==6),
+      alphaTrack=alphaTrack, smoke=room=="smoke" and alphaTrack,
       joint=joint, uv=anim and not anim.count and anim.tracks[mat.material] and mat.material,
     }
   end
@@ -143,8 +143,8 @@ local function animate(parts,tick,clip)
     local posed = model:skin()
     for i,part in ipairs(parts) do
       if part.joint then part.mesh:setVertices(posed[i].vertices) end
-      if part.smoke then
-        part.alpha=parts.color:sample(frame,part.smoke).alpha
+      if part.alphaTrack then
+        part.alpha=parts.color:sample(frame,part.alphaTrack).alpha
       end
     end
   else
@@ -179,7 +179,8 @@ local function propBank(cart,indoor,id)
       local clips=Effects.clips(r,entry.clips,index,indoor) or Wheel.clips(r,entry.clips,index,indoor)
       entry.doorClips=clips and clips.door
       entry.scripted=clips and clips.scripted
-      entry.parts = meshes(r.sub(at,r.u32(at+8)),set,nil,clips and clips.motion,clips and clips.color)
+      local tag=indoor and index==140 and "smoke" or nil
+      entry.parts = meshes(r.sub(at,r.u32(at+8)),set,tag,clips and clips.motion,clips and clips.color)
     end
     return entry
   end
@@ -289,17 +290,19 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     self.season,self.map = season,p.map
     self.blocks,self.textures,self.banks,self.sprites = {},{},{},{}
     self.liftMeshes,self.stoneMeshes=nil,nil
-    self.coasterMeshes=nil
+    self.coasterMeshes,self.cannonMeshes=nil,nil
   end
   local shader = self.shader
   local pose = self.field:pose(p)
   local player = pose and not (type(pose.name)=="table" and pose.time>=pose.duration) and pose.player or p
   local playerX,playerY = player.x+ox,player.y+oy
   local elevation=Forest.cameraHeight(self.field,p,motion)
+  local cannons=zone.id==108 and require("src.core.game5.field.CannonView")
   local coaster=zone.id==63 and require("src.core.game5.field.CoasterView")
   local heroLift=0
-  if coaster then
-    playerX,playerY,elevation,heroLift=coaster.frame(self.field,p,playerX,playerY,time)
+  local ride=cannons or coaster
+  if ride then
+    playerX,playerY,elevation,heroLift=ride.frame(self.field,p,playerX,playerY,time)
   end
   local x,y,scale,s,c,inv = self.field:camera(p,playerX,playerY)
   local wheel=p.map=="zone:64" and self.field.wheelScene
@@ -330,7 +333,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   g.setShader(shader)
   shader:send("camera",{s,c,inv})
   shader:send("rightAxis",{rx,rz})
-  shader:send("cutaway",cam~=nil or p.map=="zone:155" or zone.id==97)
+  shader:send("cutaway",cam~=nil or p.map=="zone:155" or zone.id==97 or zone.id==108)
   shader:send("actor",false)
   shader:send("shadow",false)
   local still = {0,0}
@@ -399,11 +402,12 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       end
     end
   end
-  local view=coaster or stones and not self.field.hideActors and StoneView
+  local view=ride or stones and not self.field.hideActors and StoneView
     or lifts and require("src.core.game5.field.LiftView")
   if view then
-    view.draw(self,p,time,meshes,animate,function(parts,tx,h,ty)
-      local offset,turn={(tx-x)*16,h-elevation,(ty-y)*16},{1,0}
+    view.draw(self,p,time,meshes,animate,function(parts,tx,h,ty,angle)
+      local offset={(tx-x)*16,h-elevation,(ty-y)*16}
+      local turn=angle and {math.cos(angle),math.sin(angle)} or {1,0}
       shader:send("offset",offset)
       shader:send("turn",turn)
       for _,part in ipairs(parts) do
@@ -470,7 +474,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       if tex and not (lifts and tex==0) and not npc.hidden and (zone.id~=97 or lifts.visible(self.field,p,npc))
           and (npc.kind~="gift" or not self.field.messy) then
         local level=lifts and lifts.actorLevel(self.field,p,npc,time)
-          or coaster and coaster.height(self.field,p,npc.x,npc.y)
+          or ride and ride.height(self.field,p,npc.x,npc.y)
           or stones and StoneView.height(self.field,p,npc.x,npc.y)
           or roof and Effects.roof(self.field,p,npc.x,npc.y)
         actor(tex,npc.dir,npc.frame or 0,npc.x,npc.y,npc.lift,npc.textureIndex,false,npc.rail,level)
@@ -507,7 +511,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       shader:send("size",0.5)
       shader:send("raise",icon.iconHeight+1.5)
       local level=lifts and lifts.actorLevel(self.field,p,icon,time)
-        or coaster and coaster.height(self.field,p,icon.x,icon.y)
+        or ride and ride.height(self.field,p,icon.x,icon.y)
         or stones and StoneView.height(self.field,p,icon.x,icon.y)
         or roof and Effects.roof(self.field,p,icon.x,icon.y) or Forest.height(self.field,p,icon.x,icon.y)
       local dx,dy,dz=(icon.x-x)*16,level-elevation,(icon.y-y)*16

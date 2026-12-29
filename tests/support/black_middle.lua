@@ -681,9 +681,66 @@ local function throughTower(g,input)
   assert(g.player.flags[686] and g.player.vars[0x40ba]==2)
 end
 
+local function throughSixth(g,input)
+  local walk,check,save,talk=input.walk,input.check,input.save,input.talk
+  local press,wait=input.press,input.wait
+  local function shoot(x,y,dir,tx,ty)
+    walk(x,y)
+    check("Cannon entry")
+    press(dir)
+    assert(g.cannonFlight and not g:quickSaveAllowed())
+    wait()
+    check("Cannon landing")
+    assert(not g.cannonFlight and g.player.x==tx and g.player.y==ty)
+  end
+  local function climb()
+    mistraltonCenter(g,input)
+    walk(78,268)
+    check("Mistralton Gym")
+    assert(g.player.map=="zone:108" and g.player.flags[686])
+    save()
+    shoot(15,30,"up",15,19)
+    shoot(12,19,"left",3,19)
+    shoot(8,19,"right",21,19)
+    save()
+    shoot(22,29,"left",10,29)
+    shoot(10,27,"up",10,13)
+    shoot(13,13,"right",25,13)
+    shoot(17,13,"left",5,13)
+    save()
+    shoot(5,6,"down",5,34)
+    shoot(5,36,"right",26,36)
+    save()
+    shoot(26,36,"up",26,4)
+    shoot(26,6,"left",15,6)
+    save()
+  end
+  local function leave()
+    shoot(15,1,"down",15,32)
+    walk(14,40)
+    check("Mistralton Gym exit")
+    assert(g.player.map=="zone:107")
+    save()
+  end
+
+  -- Heal after the first circuit and use the cleared route for the leader.
+  climb()
+  leave()
+  climb()
+  math.randomseed(624)
+  talk("up")
+  check("Sixth badge")
+  assert(g.battle.result=="win" and g.battle.opponent.id==25)
+  save()
+  assert(g.player.badges[6] and g.player.vars[0x4099]==2 and not g.player.flags[804])
+  leave()
+  assert(g.player.vars[0x4099]==3 and g.player.flags[804])
+end
+
 return function(g,input)
   if g.player.map=="zone:31" then throughFifth(g,input) end
   if g.player.map=="zone:96" then throughCave(g,input) end
   throughDex(g,input)
   throughTower(g,input)
+  throughSixth(g,input)
 end

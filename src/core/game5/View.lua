@@ -157,8 +157,6 @@ local titleCommands={1,2,3,7}
 local unavailable={
   future="Save requires a newer version.",
   damaged="Save data is damaged.",
-  rail="Please re-import Black.",
-  lift="Please re-import Black.",
   slot="Save slot unavailable.",
   io="Could not read the save.",
 }
@@ -208,10 +206,13 @@ local function titleSave(g,index)
       label(g.font,g.text:get(179,10):gsub("{0202:0}",seen),120,statsY)
     end
   elseif g.hasFile then
-    if g.refused=="rail" or g.refused=="lift" then
-      label(g.font,"Missing or damaged "..g.refused.." data.",128,48,"center")
+    local missing=g.refused and require("src.core.game5.Persistence").missingData[g.refused]
+    if missing then
+      label(g.font,"Missing or damaged "..missing.." data.",128,48,"center")
+      label(g.font,"Please re-import Black.",128,65,"center")
+    else
+      label(g.font,unavailable[g.refused] or "Save unavailable.",128,65,"center")
     end
-    label(g.font,unavailable[g.refused] or "Save unavailable.",128,65,"center")
     if g.refused then
       label(g.font,"B to return to the title",128,84,"center")
       return
@@ -503,12 +504,21 @@ local function render(g,target,index)
     lg.setColor(white)
   end
   if g.hint and index~=2 then
-    local w=g.small:width(g.hint)+18
+    local text=g.hint
+    local w,h=g.small:width(text),18
+    if w>238 then
+      local lines=g.small:wrap(text:gsub("%. ",".\n"),238)
+      w=0
+      for _,line in ipairs(lines) do w=math.max(w,g.small:width(line)) end
+      text=table.concat(lines,"\n")
+      h=h+(#lines-1)*g.small.h
+    end
+    w=w+18
     local y=g.mode=="field" and g.banner and g.time-g.banner<2.5 and 26 or 0
     lg.setColor(0,0,0,0.82)
-    lg.rectangle("fill",256-w,y,w,18)
+    lg.rectangle("fill",256-w,y,w,h)
     lg.setColor(white)
-    label(g.small,g.hint,247,y+3,"right")
+    label(g.small,text,247,y+3,"right")
   end
   lg.pop()
 end

@@ -11,7 +11,8 @@ through the fourth Gym badge, the Route 5 partner battle and the
 Driftveil Drawbridge. The player then cleared Cold Storage, earned
 the fifth badge and crossed Chargestone Cave. In Mistralton City,
 the player received the Pokédex upgrade, then took Route 7 to Celestial
-Tower, rang the rooftop bell and returned to the city.
+Tower, rang the rooftop bell and returned to the city. The player
+earned the sixth badge and saved outside Mistralton Gym.
 See the [playtest notes](black-testing.md) for what each check covered.
 
 In Nimbasa Gym, stand at a platform and press **Up** to board. If a
@@ -37,6 +38,10 @@ in your party, storage or Day Care.
 
 In Celestial Tower, follow the spiral stairs between floors. You can
 save on a stair once you stop moving.
+
+In Mistralton Gym, walk into a cannon to launch. Wait until you land
+and regain control before saving. If the cannon data is missing,
+re-import the same supported cartridge from **Games → Black**.
 
 ## Launch from source
 
