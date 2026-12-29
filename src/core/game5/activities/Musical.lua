@@ -2,7 +2,6 @@
 -- and placement. Only the show counter updates the Appeal record.
 local Outfit=require("src.core.game5.activities.Outfit")
 local Records=require("src.core.game5.activities.MusicalRecords")
-local Lifecycle=require("src.core.game5.Lifecycle")
 local Scenes=require("src.core.game5.Scenes")
 local Binary=require("src.import.gen5.Binary")
 local Musical={}
