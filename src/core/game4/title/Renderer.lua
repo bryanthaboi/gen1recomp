@@ -89,6 +89,43 @@ local function illuminate(part,v)
 end
 
 local white={1,1,1}
+local sides={{0,0,1,-1},{1,0,128,0},{-1,0,128,0},{0,1,96,0},{0,-1,96,0}}
+local function clip(poly,side)
+  local out,count={},#poly
+  for i=1,count do
+    local p,q=poly[i],poly[i%count+1]
+    local a=p[1]*side[1]+p[2]*side[2]+p[3]*side[3]+side[4]
+    local b=q[1]*side[1]+q[2]*side[2]+q[3]*side[3]+side[4]
+    if a>=0 then out[#out+1]=p end
+    if (a>=0)~=(b>=0) then
+      local t=a/(a-b)
+      out[#out+1]={p[1]+(q[1]-p[1])*t,p[2]+(q[2]-p[2])*t,p[3]+(q[3]-p[3])*t}
+    end
+  end
+  return out
+end
+
+-- see-through polygons go by their lowest line on the screen, then their highest
+local function reach(vertices,first,camera)
+  local eye,right,up,back=camera.eye,camera.right,camera.up,camera.back
+  local top,bottom=192,0
+  for corner=first,first+3,3 do
+    local poly={}
+    for i=corner,corner+2 do
+      local v=vertices[i]
+      local x,y,z=v[1]+30-eye[1],v[2]+95-eye[2],v[3]-eye[3]
+      poly[#poly+1]={(x*right[1]+y*right[2]+z*right[3])*Flight.focal,
+        (x*up[1]+y*up[2]+z*up[3])*Flight.focal,-(x*back[1]+y*back[2]+z*back[3])}
+    end
+    for _,side in ipairs(sides) do poly=clip(poly,side) end
+    for _,p in ipairs(poly) do
+      local line=96-p[2]/p[3]
+      top,bottom=math.min(top,line),math.max(bottom,line)
+    end
+  end
+  return math.floor(bottom),math.floor(top)
+end
+
 local function queue(self,obj,part,index,tick,camera)
   local vertices=part.vertices
   if #vertices==0 then return end
@@ -106,12 +143,7 @@ local function queue(self,obj,part,index,tick,camera)
     batch.mesh:setTexture(image)
     batch.image=image
   end
-  local depth,back=0,camera.back
-  for _,v in ipairs(vertices) do
-    illuminate(part,v)
-    depth=depth+v[1]*back[1]+v[2]*back[2]+v[3]*back[3]
-  end
-  batch.depth=depth/#vertices
+  for _,v in ipairs(vertices) do illuminate(part,v) end
   batch.mesh:setVertices(vertices)
   local uv=batch.uv
   uv[1],uv[2],uv[3],uv[4]=anim.scaleU or 1,anim.scaleV or 1,anim.offsetU or 0,anim.offsetV or 0
@@ -121,11 +153,21 @@ local function queue(self,obj,part,index,tick,camera)
   -- The 3D sky and its translucent clouds keep their own colors.
   tint[1],tint[2],tint[3]=color[1],color[2],color[3]
   tint[4]=alpha
-  local list=(blended or alpha<1) and self.blended or self.opaque
-  list[#list+1]=batch
+  if not blended and alpha==1 then
+    self.opaque[#self.opaque+1]={batch=batch,first=1,count=#vertices}
+    return
+  end
+  for first=1,#vertices,6 do
+    local bottom,top=reach(vertices,first,camera)
+    self.blended[#self.blended+1]={batch=batch,first=first,count=6,bottom=bottom,top=top,order=#self.blended}
+  end
 end
 
-local function farFirst(a,b) return a.depth<b.depth end
+local function upperFirst(a,b)
+  if a.bottom~=b.bottom then return a.bottom<b.bottom end
+  if a.top~=b.top then return a.top<b.top end
+  return a.order<b.order
+end
 
 function Renderer:prepare(tick,cameraTick)
   if self.tick==tick and self.cameraTick==cameraTick then return end
@@ -138,7 +180,7 @@ function Renderer:prepare(tick,cameraTick)
       queue(self,obj,part,index,tick,camera)
     end
   end
-  table.sort(self.blended,farFirst)
+  table.sort(self.blended,upperFirst)
   self.tick,self.cameraTick=tick,cameraTick
 end
 
@@ -156,7 +198,9 @@ function Renderer:draw(tick,cameraTick,dual)
   local function pass(parts,writes)
     if #parts==0 then return end
     g.setDepthMode("lequal",writes)
-    for _,batch in ipairs(parts) do
+    for _,piece in ipairs(parts) do
+      local batch=piece.batch
+      batch.mesh:setDrawRange(piece.first,piece.count)
       g.setMeshCullMode(batch.cull)
       g.setColor(batch.tint)
       program:send("uvTransform",batch.uv)
