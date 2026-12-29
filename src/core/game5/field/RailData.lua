@@ -8,6 +8,7 @@ local paths={
   [30]={index=6,nodes=18,lines=17}, -- lookup 1, also has ordinary grid tiles
   [209]={index=7,nodes=28,lines=30}, -- lookup 7
   [211]={index=8,nodes=52,lines=59}, -- lookup 8
+  [214]={index=9,nodes=76,lines=65,arcs={[9]=true}}, -- lookup 9
   [249]={index=11,nodes=21,lines=20}, -- lookup 11
   -- Tower lookups 13..16. The roof (342) has only ordinary grid cells.
   [338]={index=13,nodes=3,lines=2},
@@ -74,7 +75,7 @@ local function decode(cart,spec)
     assert(transform<m)
     local at=transforms+transform*36
     line.kind=r.u32(at)
-    if spec==ice and ice.arcs[i] then assert(line.kind==2)
+    if spec.arcs and spec.arcs[i] then assert(line.kind==2)
     else assert(line.kind==0 or line.kind==1 or line.kind==2 and spec.index==6 and i==6) end
     local a,b=data.nodes[line.start],data.nodes[line.finish]
     assert(a.x~=b.x or a.z~=b.z)
@@ -82,7 +83,7 @@ local function decode(cart,spec)
       line.cx,line.cy,line.cz=vector(r,at+4)
       assert(a.x~=line.cx or a.z~=line.cz)
       assert(b.x~=line.cx or b.z~=line.cz)
-      if line.kind==2 and spec==ice then
+      if spec.arcs and spec.arcs[i] then
         local ax,ay,az=a.x-line.cx,a.y-line.cy,a.z-line.cz
         local bx,by,bz=b.x-line.cx,b.y-line.cy,b.z-line.cz
         local crossX,crossY,crossZ=ay*bz-az*by,az*bx-ax*bz,ax*by-ay*bx

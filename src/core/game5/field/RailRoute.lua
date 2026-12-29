@@ -34,6 +34,17 @@ end
 function RailRoute.pick(g,sx,sy)
   local cam=Camera.frame(g.field,g.player,g.motion,nil,g.time)
   if not cam then return end
+  -- The foot of a cliff can project below the display. Aim at the
+  -- first visible step, using the same validated drop as Down.
+  if g.player.map=="zone:214" and not g.motion then
+    local kind,x,y,rail,_,_,m=g.field:step(g.player,"down")
+    if kind=="floor" and m and m.victory=="slide" then
+      local u,v,k=Camera.lip(cam,m)
+      if u and math.abs(sx-u)<=8*k and math.abs(sy-v)<=8*k then
+        return {map=g.player.map,x=x,y=y,rail=rail,lip=m}
+      end
+    end
+  end
   local best,score,actorHit,aligned
   local hidden=cam.gym and require("src.core.game5.field.DragonView").foregroundHidden(g.field,g.player)
   search(g,function(node,kind)

@@ -2,6 +2,7 @@
 -- Unknown variants fail at the instruction instead of guessing its length.
 local Scenes = require("src.core.game5.Scenes")
 local Common = require("src.core.game5.script.Common")
+local Road = require("src.core.game5.script.Road")
 local C = {}
 local dirs = {[0]="up","down","left","right"}
 local opposite = {up="down",down="up",left="right",right="left"}
@@ -25,7 +26,9 @@ C[0x02] = function(s)
   assert(not s.pendingRemoval or s.g.player.flags[s.pendingRemoval],"unfinished actor removal")
   s.done=true
 end
-C[0x03] = function(s) Scenes.timed(s.g,"wipe",s:word()/60) end
+C[0x03] = function(s) Road.wait(s,s:word()) end
+C[0x7a] = Road.drop
+C[0x252] = Road.banner
 C[0x04] = function(s) s:call(s:relative()) end
 C[0x05] = function(s) s:jump(assert(table.remove(s.calls),"return without call")) end
 C[0x08] = function(s) s:push(s:word()) end
@@ -321,10 +324,35 @@ C[0xb3] = function(s)
   s.white=screens==12
   s.fadeTicks=math.max(1,math.ceil(math.abs(to-from)/speed))
   s.darken=to>from
+  if s.roadArrival then
+    -- Both brightness ramps begin during a pan. B4 polls completion.
+    if s.darken then
+      s.g.reveal=nil
+      s.g.cover={view="field",white=s.white,fade=s.fadeTicks/60}
+    else
+      s.g.blackHold=nil
+      Scenes.reveal(s.g,s.fadeTicks,s.white)
+    end
+    s.fadeEnd=s.g.time+s.fadeTicks/60
+  end
 end
 C[0xb4] = function(s)
+  if s.member==428 and s.entry==1 and s.fade=="fastCover" then
+    C[0x1b1](s)
+    s.g.blackHold=true
+    return
+  end
+  if s.member==272 and s.entry==6 and s.fade=="fastReveal" then
+    s.fade=nil
+    return
+  end
   assert(s.fadeTicks,"wait without brightness")
-  if s.darken then
+  if s.fadeEnd then
+    local left=s.fadeEnd-s.g.time
+    if left>0 then Scenes.timed(s.g,"wipe",left) end
+    if s.darken then s.g.cover,s.g.blackHold=nil,true end
+    s.fadeEnd=nil
+  elseif s.darken then
     Scenes.cover(s.g,"field",s.fadeTicks,s.white)
     s.g.blackHold=s.white and "white" or true
   else
@@ -401,6 +429,9 @@ end
 -- Limit floor changes to supplied transfers with a verified arrival.
 C[0xc4] = function(s)
   local id,x,height,y,dir=s:value(),s:value(),s:value(),s:value(),s:value()
+  local gates=require("src.core.game5.script.Gates")
+  if gates.index(s) then return gates.transfer(s,id,x,height,y,dir) end
+  if s.member==428 then return Road.transfer(s,id,x,height,y,dir) end
   local summit=s.member==426 and s.entry==1 and s.nextEntry==4 and id==205 and x==179
       and height==3 and y==146 and dir==0 and s:read(0x40a7)==9
   local relic=s.member==330 and s.entry==1 and s.nextEntry==5 and id==158 and x==61
@@ -451,7 +482,13 @@ end
 C[0x1ae] = function(s) s.fade="cover" end
 C[0x1ad] = function(s) s.fade="reveal" end
 C[0x1af] = C[0x1ad]
-C[0x1b5] = function(s) s.fade="fastReveal" end
+C[0x1b5] = function(s)
+  s.fade="fastReveal"
+  if s.member==272 and s.entry==6 then
+    s.g.blackHold=nil
+    Scenes.reveal(s.g,4)
+  end
+end
 C[0x1b6] = function(s) s.fade="fastCover" end
 C[0x1d3] = function(s)
   local id,x,y=s:word(),s:word(),s:word()

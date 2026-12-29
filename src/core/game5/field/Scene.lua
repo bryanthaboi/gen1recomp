@@ -381,9 +381,13 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   -- The room remains damaged in saved games. The smoke clip belongs
   -- only to the initial reveal immediately after the Bianca battle.
   local smokeFrame = pose and pose.name=="smoke" and floor(pose.time/2)
+  local room=not cam and self.field:room(p)
+  local single=room and self.field:block(room)
   local function land(index,cx,cy,area)
     local dx,dz = (cx*32+15.5-x)*16,(cy*32+15.5-y)*16
-    if cam then
+    if single and single.width then
+      dx,dz=((single.width-1)/2-x)*16,((single.height-1)/2-y)*16
+    elseif cam then
       -- The bridge meshes meet on 128-tile seams. The city street
       -- occupies a 32-tile matrix centered on the circular path.
       local span=zone.id==249 and 128 or 32
@@ -415,8 +419,9 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     end
   end
   local reach = math.min(3,math.max(1,1/(self.field.zoom or 1)))
-  for cy=cam and 0 or floor((y-14*reach)/32),cam and zone.matrix.height-1 or floor((y+13*reach)/32) do
-    for cx=cam and 0 or floor((x-12*reach)/32),cam and zone.matrix.width-1 or floor((x+12*reach)/32) do
+  local whole=cam or single
+  for cy=whole and 0 or floor((y-14*reach)/32),whole and zone.matrix.height-1 or floor((y+13*reach)/32) do
+    for cx=whole and 0 or floor((x-12*reach)/32),whole and zone.matrix.width-1 or floor((x+12*reach)/32) do
       local index,owner = self.field:cell(p,cx,cy)
       if index then
         local neighbor = self.field:zone(self.field:mapName(owner))
@@ -459,6 +464,12 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     self.grass,self.grassStage,self.grassMap=zone.encounter and Effects.new(),p.stage,p.map
   end
   local function actorOffset(rail,ax,ay,npc)
+    if zone.id==214 and npc and npc.id==5 and npc.drop then
+      -- The demonstrator crosses rails while the camera stays with the player.
+      local wx,h,wz=require("src.core.game5.field.VictoryRoad").position(self.field,npc.drop)
+      if not wx then return end
+      return (wx-cam.x)*16,(h-cam.y)*16,(wz-cam.z)*16
+    end
     local plane=dragon and require("src.core.game5.field.Dragons").actorPlane(self.field,npc.id)
     return RailCamera.offset(cam,rail,ax,ay,plane and plane.upper)
   end

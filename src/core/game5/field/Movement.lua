@@ -70,6 +70,7 @@ local function play(a,at)
       elseif cmd>=24 and cmd<=27 then add(a,32,dir)
       elseif cmd>=28 and cmd<=35 then add(a,8,dir)
       elseif cmd>=36 and cmd<=39 then add(a,4,dir)
+      elseif cmd==0x29 then add(a,2,"down")
       elseif cmd>=48 and cmd<=51 then add(a,8,dir)
       elseif cmd==0x39 then
         local jump=add(a,#jumpDown,"down",true)
@@ -581,7 +582,14 @@ function Movement.new(field,p,name,old)
         play(actor,command.at)
         -- Member 242 e11 walks the trainer along the curved path.
         -- The two steps change rail distance, leaving the lane fixed.
-        if p.map=="zone:121" and actor.id==9 and actor.rail==40 then
+        if name.roadExit and actor==a.player then
+          -- The last stride starts under cover, beyond the last
+          -- projectable lane. Keep its eight ticks on the edge.
+          local last=actor.track[8]
+          assert(#actor.track==8 and last.move and last.dir=="up" and last.start==56,
+            "unexpected exit track")
+          last.delta={0,0}
+        elseif p.map=="zone:121" and actor.id==9 and actor.rail==40 then
           local cursor={map=p.map,services=p.services,rail=actor.rail,x=actor.x,y=actor.y}
           for i=first,#actor.track do
             local step=actor.track[i]

@@ -374,6 +374,7 @@ function Game5:walk(dir)
     return self:notice(err)
   end
   if type(travel)=="table" then
+    if travel.victory=="slide" then self.audio:effect(0x6ed) end
     self.motion=travel
     return
   end
@@ -744,6 +745,9 @@ function Game5:step(dt)
     motion.elapsed=motion.elapsed+dt
     if motion.elapsed>=motion.duration then
       self.motion=nil
+      if motion.victory and require("src.core.game5.field.VictoryRoad").finish(self,motion) then
+        return
+      end
       if IceGym.uses(self.player) and IceGym.advance(self,motion) then
         self.pending,self.pendingTap=nil,nil
         return

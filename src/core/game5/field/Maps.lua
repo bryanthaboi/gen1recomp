@@ -117,15 +117,17 @@ function Maps.block(cart,index)
   local kind,count = r.sub(0,2),r.u16(2)
   assert(kind=="WB" and count==3 or kind=="GC" and count==4 or kind=="NG" and count==2,
     "Invalid Black map block")
-  local grid
+  local grid,width,height
   if count>2 then
     local at = r.u32(8)
-    assert(r.u16(at)==32 and r.u16(at+2)==32 and at+8196<=r.u32(12),"Invalid Black tile grid")
+    width,height=r.u16(at),r.u16(at+2)
+    assert(width==height and (width==32 or kind=="WB" and width==64)
+      and at+4+width*height*8<=r.u32(12),"Invalid Black tile grid")
     grid = at+4
   end
   local props = r.u32(4*count)
   r.bounds(props+4,r.u32(props)*16)
-  local block={r=r,index=index,grid=grid,props=props}
+  local block={r=r,index=index,grid=grid,props=props,width=width,height=height}
   if kind=="GC" then
     local at=r.u32(12)
     if at+8196<=props and r.u16(at)==32 and r.u16(at+2)==32 then

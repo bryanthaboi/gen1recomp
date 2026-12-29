@@ -5,7 +5,7 @@
 -- exits, the cave exit and the Icirrus Center exit before the seventh Gym.
 -- The mountain crossing uses the winter map. After the summit, the
 -- tower exit, Fly landing in Nimbasa, castle return and Route 9
--- arrival and Opelucid Center exit are also accepted.
+-- arrival, Opelucid Center exit and eighth Gym exit are also accepted.
 local checkpoint,rom=os.getenv("BLACK_CHECKPOINT"),os.getenv("BLACK_ROM")
 if not rom then return end
 love=require("tests.love_stub")
@@ -62,7 +62,13 @@ local function wait(catchId)
         press(b.cursor==2 and "z" or "left")
       elseif b.mode=="bag" and b.kind=="wild" and b.foe.id==catchId then
         press(b.ballId~=2 and (g.player.inventory[2] or 0)>0 and "right" or "z")
-      elseif b.mode=="commands" and not training and b.kind=="wild" and b.cursor~=4 then press("down")
+      elseif b.mode=="commands" and b.kind=="wild" and b.cursor~=4
+          and (not training or g.player.map=="zone:355" and
+            (b.foe.id==629 or b.foe.id==590 or b.foe.id==539 or b.foe.id==626)) then press("down")
+      elseif b.mode=="learn" and b.candidate.id==437 and g.player.map=="zone:355" then
+        -- Replace Vine Whip with Leaf Storm, keeping Leaf Blade and Cut.
+        assert(b.learning.moves[3].id==22)
+        press(b.cursor==3 and "z" or "right")
       elseif b.mode=="learn" then press(b.candidate.id==348 and "z" or "x")
       elseif b.mode=="moves" then
         local slot=1
@@ -73,12 +79,19 @@ local function wait(catchId)
         local guard=b.opponent and (b.opponent.id==224 or b.opponent.id==227)
         local cut=castelia and b.foe.id~=557 or guard and (b.foe.id==568 or b.foe.id==510)
         local gym=g.player.map=="zone:121"
-        if (cut or gym and b.hero.moves[1].pp==0) and b.hero.moves[4]
+        if (cut or gym and b.hero.moves[1].pp==0 or g.player.map=="zone:221" and b.foe.id==545)
+            and b.hero.moves[4]
             and b.hero.moves[4].id==15 and b.hero.moves[4].pp>0 then slot=4 end
         -- Use Leer once against Druddigon before attacking.
         local leer=b.hero.moves[2]
         if gym and b.opponent and b.opponent.id==133 and b.foe.id==621
             and b.hero.id==497 and leer and leer.id==43 and leer.pp==30 then slot=2 end
+        if b.opponent and b.opponent.id==588 and b.foe.id==500 then
+          local storm=b.hero.moves[3]
+          if b.hero.id==497 and b.hero.hp<b.hero.maxHp*0.65
+              and storm and storm.id==437 and storm.pp==5 then slot=3 end
+          if b.hero.id==527 then slot=2 end
+        end
         press(b.cursor==slot and "z" or "right")
       else press("z") end
     else tick() end
@@ -202,14 +215,23 @@ local function reopen()
 end
 local input={
   press=press,wait=wait,tick=tick,walk=walk,check=check,save=save,talk=talk,useOnLead=useOnLead,
-  fought=fought,awaitMode=awaitMode,reopen=reopen,
+  fought=fought,awaitMode=awaitMode,reopen=reopen,setTraining=function(active) training=active end,
 }
+local function afterEighth()
+  require("tests.support.black_late")(g,input)
+  reopen()
+  local p=g.player
+  assert(p.map=="zone:136" and p.x==32 and p.y==57 and p.rail==nil)
+  for i=1,8 do assert(p.badges[i] and p.flags[135+i]) end
+  assert(p.vars[0x40b8]==4 and p.flags[594] and p.vars[0x40cf]==1)
+  g:reset()
+  print("PASS Black through Victory Road and Continue at the League entrance")
+end
 local function afterCastle()
   require("tests.support.black_late")(g,input)
   reopen()
   assert(g.player.badges[8] and g.player.map=="zone:120" and g.player.x==430 and g.player.y==139)
-  g:reset()
-  print("PASS Black through the eighth badge, Gym exit and Continue")
+  return afterEighth()
 end
 local function afterTower()
   require("tests.support.black_late")(g,input)
@@ -231,6 +253,8 @@ local function middle()
   g:reset()
   print("PASS Black through the sixth Gym exit")
 end
+if checkpoint and g.player.badges[8] and g.player.map=="zone:120"
+    and g.player.x==430 and g.player.y==139 then return afterEighth() end
 if checkpoint and g.player.badges[7] and (
     g.player.map=="zone:158" and g.player.x==61 and g.player.y==32 and g.player.vars[0x409f]==1 or
     g.player.map=="zone:348" and g.player.x==337 and g.player.y==175 or

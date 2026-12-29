@@ -158,6 +158,16 @@ shortcut directly from source and packaged builds.
   and earned the eighth badge. Quick save, reload and a fresh Continue
   restored the player outside the Gym at (430, 139). Prepared checks
   covered trainer movement, saved actor positions and missing Gym data.
+* **Route 10 and Victory Road.** The player beat the rival, passed all
+  eight badge gates and followed the slide demonstration through the
+  mountain. After the arrival scene, quick save, reload and a fresh
+  Continue restored the player at the League entrance (32, 57) with
+  all eight badges and gate flags intact. The integrated run resumed
+  from saves after losses at Relic Castle and on Route 10. It used
+  two Fresh Waters before the final castle ambush and an additional
+  step toward trainer 275 in Opelucid Gym. The automated route now
+  includes those inputs and allows two retries against the rival.
+  Battle outcomes can vary.
 * **Battle presentation, formations and offline activities.** Targeted
   LuaJIT and LÖVE checks verified form, gender and shiny Pokémon sprites
   (`60` distinct form blocks in `a/0/0/4`), trainer portraits (`0..94`
@@ -191,9 +201,8 @@ shortcut directly from source and packaged builds.
 
 ## Known limits and remaining gaps
 
-* **Campaign frontier.** The verified route ends outside the
-  Opelucid Gym. Other seasons on Twist
-  Mountain, the Pokémon League, both credits
+* **Campaign frontier.** The verified route ends at the Pokémon
+  League entrance. Other seasons on Twist Mountain, League battles, both credits
   sequences and postgame remain unverified.
 * **Raw `.sav` files.** Existing 512 KiB cartridge `.sav` files are not
   imported, converted or exported; Black preserves existing files

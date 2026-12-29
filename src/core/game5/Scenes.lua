@@ -77,14 +77,16 @@ function Scenes.active(mode)
   return mode=="release" or mode=="gift" or mode=="letter" or mode=="walkscene"
     or mode=="wipe" or mode=="season" or mode=="aerial" or mode=="receive" or mode=="saving"
     or mode=="fanfare" or mode=="fade" or mode=="startrow" or mode=="encounter"
-    or mode=="takeball" or mode=="closeText" or mode=="drawbridge" or mode=="coaster" or mode=="stone" or mode=="summit" or mode=="departure"
+    or mode=="takeball" or mode=="closeText" or mode=="drawbridge" or mode=="coaster" or mode=="stone" or mode=="summit" or mode=="departure" or mode=="gate"
 end
 
 function Scenes.update(g,dt,skip)
   if g.duration then
     local elapsed=g.time-g.since
+    if g.roadTrack then require("src.core.game5.script.Road").update(g) end
     if g.mode=="aerial" and elapsed>=16 and elapsed-dt<16 then g.audio:fadeMusic(0,30) end
-    local skippable=g.mode~="drawbridge" and g.mode~="coaster" and g.mode~="stone" and g.mode~="summit" and g.mode~="departure"
+    local skippable=g.mode~="drawbridge" and g.mode~="coaster" and g.mode~="stone" and g.mode~="summit"
+      and g.mode~="departure" and g.mode~="gate" and not g.roadTrack and not g.scriptBanner
     if elapsed+1e-8>=g.duration or (skip and skippable) then g:resume() end
   elseif g.mode=="coaster" then
     -- Input can request a skip with dt=0. Only poll the paired switch

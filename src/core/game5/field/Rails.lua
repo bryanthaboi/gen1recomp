@@ -115,13 +115,21 @@ local function atWarp(z,rail,x,y)
   end
 end
 
+-- Door 12 sits one lane beyond the edge of path 30. Only the matching
+-- door rectangle may be approached there, never an ordinary move or save.
+local function outsideDoor(z,w)
+  return z.id==214 and w==z.warps[12] and w.rail==30 and w.y==-6 and w.dir=="down"
+end
+
 -- Warp rectangles lie on the blocked edge of the rail grid. Walk one
 -- directed step inward from their center and validate the actual landing.
 function Rails.landing(field,p,map,w)
   local data,err=Rails.data(field,map)
   if not data then return nil,err end
   local x,y=w.x+floor(w.width/2),w.y+floor(w.height/2)
-  if not Data.tile(data,w.rail,x,y) then return nil,"Invalid Black warp anchor" end
+  if not Data.tile(data,w.rail,x,y) and not outsideDoor(field:zone(map),w) then
+    return nil,"Invalid Black warp anchor"
+  end
   local rail
   rail,x,y=advance(data,w.rail,x,y,w.dir)
   local _,flags=Data.tile(data,rail,x,y)
@@ -139,10 +147,22 @@ function Rails.tile(field,p,x,y,rail)
   local data,err=Rails.data(field,p.map)
   if not data then return nil,err end
   local _,flags=Data.tile(data,rail,x,y)
-  if not flags then return "wall" end
+  local z=field:zone(p.map)
+  local w=atWarp(z,rail,x,y)
+  if not flags then
+    if w and outsideDoor(z,w) and rail==p.rail and x==p.x and y==p.y-1 then
+      return field:warp(p,w.zone,w.anchor) or "wall"
+    end
+    return "wall"
+  end
   local obj=field:objectAt(p,x,y,rail)
   if obj and obj.kind~="sign" then return obj.kind end
-  local w=atWarp(field:zone(p.map),rail,x,y)
+  -- The summit exit has no warp target. Enter the clear trigger square
+  -- normally so the movement script runs after landing.
+  if w and z.id==214 and w==z.warps[10] and w.zone==65535 and w.anchor==65535 then
+    local trigger=field:triggerAt(p,x,y)
+    if trigger and trigger.script==1 and trigger.rail==rail then w=nil end
+  end
   if w then
     if p.rail==rail and p.x==x and p.y==y then return "wall" end
     return field:warp(p,w.zone,w.anchor) or "wall"

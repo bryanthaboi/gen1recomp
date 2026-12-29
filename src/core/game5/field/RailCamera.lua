@@ -70,20 +70,30 @@ function Camera.frame(field,p,motion,player,time)
   if not x then return end
   local rx,rz,slope=basis(data,p.rail,player.x)
   local from=motion and motion.from
-  if from then
-    local t=math.max(0,1-motion.elapsed/motion.duration)
+  local other,t
+  if motion and motion.victory then
+    -- The player stays at the launch point until the final tick.
+    -- The cliff path can cross a junction and an elevation change.
+    x,y,z=require("src.core.game5.field.VictoryRoad").position(field,motion)
+    if not x then return end
+    other,t=motion.target,math.min(1,motion.elapsed/motion.duration)
+  elseif from then
+    t=math.max(0,1-motion.elapsed/motion.duration)
     local ax,ay,az=point(data,from.rail,from.x,from.y)
     if ax then
+      other=from
       if p.rail and from.rail==p.rail then
         x,y,z=Data.point(data,p.rail,p.x+t*(from.x-p.x),p.y+t*(from.y-p.y))
       else
         x,y,z=x+t*(ax-x),y+t*(ay-y),z+t*(az-z)
       end
-      local a,b,h=basis(data,from.rail,from.x)
-      rx,rz,slope=rx+t*(a-rx),rz+t*(b-rz),slope+t*(h-slope)
-      local length=sqrt(rx*rx+rz*rz)
-      if length>0.001 then rx,rz=rx/length,rz/length end
     end
+  end
+  if other then
+    local a,b,h=basis(data,other.rail,other.x)
+    rx,rz,slope=rx+t*(a-rx),rz+t*(b-rz),slope+t*(h-slope)
+    local length=sqrt(rx*rx+rz*rz)
+    if length>0.001 then rx,rz=rx/length,rz/length end
   end
   local _,_,k,s,c,inv=field:camera(p,x,z)
   local pitch=math.min(1.34,math.atan2(s,c)+slope)
@@ -98,15 +108,22 @@ function Camera.offset(cam,rail,distance,lane,upper)
   return (x-cam.x)*16,(y-cam.y)*16,(z-cam.z)*16
 end
 
-function Camera.project(cam,rail,distance,lane,h,upper)
-  local x,y,z=Camera.offset(cam,rail,distance,lane,upper)
-  if not x then return end
+local function projectOffset(cam,x,y,z,h)
   x,z=x*cam.rx+z*cam.rz,z*cam.rx-x*cam.rz
   y=y+(h or 0)
   local q=1-(y*cam.s+z*cam.c)*cam.inv
   if q<=0 then return end
   local k=cam.k/q
   return 128+x*k,96+(z*cam.s-y*cam.c)*k,k
+end
+
+function Camera.project(cam,rail,distance,lane,h,upper)
+  local x,y,z=Camera.offset(cam,rail,distance,lane,upper)
+  if x then return projectOffset(cam,x,y,z,h) end
+end
+
+function Camera.lip(cam,m)
+  return projectOffset(cam,(m.startX-cam.x)*16,0,(m.startZ-cam.z)*16)
 end
 
 function Camera.playerPoint(field,p)

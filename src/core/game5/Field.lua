@@ -149,14 +149,23 @@ function Field:cell(p,cx,cy)
   return index,owner
 end
 
-function Field:gridCell(p,x,y)
-  return self:cell(p,floor(x/32),floor(y/32))
-end
-
 function Field:room(p)
   local z = self:zone(p.map)
   if z and not z.matrix.owners and z.matrix.width==1 and z.matrix.height==1 then
     return (self:cell(p,0,0))
+  end
+end
+
+-- A single room may have a 64-tile collision grid (block 120).
+-- Its mesh still occupies just one matrix cell, even past tile 31.
+function Field:gridCell(p,x,y)
+  local index,owner=self:cell(p,floor(x/32),floor(y/32))
+  if index then return index,owner end
+  if x<0 or y<0 or x>=64 or y>=64 then return end
+  local room=self:room(p)
+  local block=room and self:block(room)
+  if block and block.grid and x<block.width and y<block.height then
+    return room,self.ids[p.map]
   end
 end
 
@@ -180,6 +189,9 @@ local distance = math.sqrt(rise^2+run^2)
 local sine,cosine = rise/distance,run/distance
 local ground = distance+4/sine
 function Field:camera(p,x,y)
+  if self.gateCamera and self.gateCamera.map==p.map then
+    return self.gateCamera:project(x,y,self.zoom)
+  end
   local box = bounds[p.map]
   local a = self:pose(p)
   if a and a.pan then
@@ -368,9 +380,13 @@ local function layer(block,p,x,y)
   end
 end
 
+local function tileOffset(block,x,y,upper)
+  return (upper and block.upper or block.grid)+(x%block.width+y%block.height*block.width)*8
+end
+
 local function terrain(block,x,y,upper)
   if not block or not block.grid then return "wall" end
-  local pos = (upper and block.upper or block.grid)+(x%32+y%32*32)*8
+  local pos = tileOffset(block,x,y,upper)
   local attr,flags = block.r.u16(pos+4),block.r.u16(pos+6)
   if flags%2==1 or attr>=61 and attr<=68 then return "wall" end
   return (attr==4 or attr==6) and "grass" or "floor"
@@ -378,13 +394,13 @@ end
 
 local function gridAttributes(self,p,x,y)
   if not coordinate(x) or not coordinate(y) then return end
-  local index,owner=self:cell(p,floor(x/32),floor(y/32))
+  local index,owner=self:gridCell(p,x,y)
   if self:mapName(owner)~=p.map then return end
   local b=self:block(index)
   if b and b.grid then
     local upper=layer(b,p,x,y)
     if upper~=false then
-      local at=(upper and b.upper or b.grid)+(x%32+y%32*32)*8
+      local at=tileOffset(b,x,y,upper)
       return b.r.u16(at+4),b.r.u16(at+6)
     end
   end
@@ -408,6 +424,7 @@ end
 
 function Field:step(p,dir)
   if p.map=="zone:121" then return dragons().step(self,p,dir) end
+  if p.map=="zone:214" then return require("src.core.game5.field.VictoryRoad").step(self,p,dir) end
   if p.rail~=nil then return Rails.step(self,p,dir) end
   local x,y=Rails.adjacent(p.x,p.y,dir)
   if not x then return "wall" end
@@ -443,7 +460,7 @@ function Field:warp(p,zone,anchor)
   elseif dir=="left" then x=target.x-1
   else x=target.x+w end
   local landing = setmetatable({map=map,x=x,y=y,rail=false},{__index=p})
-  local index,owner = self:cell(landing,floor(x/32),floor(y/32))
+  local index,owner = self:gridCell(landing,x,y)
   if owner~=zone or terrain(self:block(index),x,y)=="wall" then return nil,"Blocked Black warp landing" end
   landing=require("src.core.game5.script.Opening").landing(self,landing,z)
   local obj = self:objectAt(landing,x,y)
@@ -458,7 +475,7 @@ function Field:tile(p,x,y,rail)
   end
   if p.rail~=nil then return Rails.tile(self,p,x,y,rail or p.rail) end
   if not coordinate(x) or not coordinate(y) then return "wall" end
-  local index,owner = self:cell(p,floor(x/32),floor(y/32))
+  local index,owner = self:gridCell(p,x,y)
   local block = self:block(index)
   if not block or not block.grid then return "wall" end
   local map = self:mapName(owner)
@@ -529,7 +546,7 @@ function Field:ledge(p,x,y)
   if p.upper or p.rail then return end
   local dx,dy=x-p.x,y-p.y
   if math.abs(dx)+math.abs(dy)~=1 then return end
-  local down=p.map=="zone:160" or p.map=="zone:161"
+  local down=p.map=="zone:160" or p.map=="zone:161" or p.map=="zone:223"
   local attr=dx==1 and 114 or dx==-1 and 115 or dy==1 and down and 117
   if not attr or self:attribute(p,x,y)~=attr then return end
   if self:tile(p,x,y)~="wall" or self:objectAt(p,x,y) then return end
@@ -566,8 +583,15 @@ function Field:banner(p,font,time)
     self.text = require("src.core.game5.Text").new(self.cart)
     self.names = {}
   end
-  if not self.names[z.place] then self.names[z.place]=self.text:get(89,z.place) end
   local name = self.names[z.place]
+  if not name then
+    -- Both timing and glyph placement count characters, including é.
+    name = {}
+    for ch in self.text:get(89,z.place):gmatch("[^\128-\191][\128-\191]*") do
+      name[#name+1] = ch
+    end
+    self.names[z.place] = name
+  end
   local frame = floor(time*60)-#name-3
   local hold = 24+#name*3+30
   if frame<0 or frame>=hold+20 then return end
@@ -578,10 +602,9 @@ function Field:banner(p,font,time)
   g.setColor(1,1,1,1)
   local style = {color={1,1,1,alpha},shadow={14/31,14/31,14/31,alpha}}
   local target = 14
-  for i=1,#name do
+  for i,ch in ipairs(name) do
     local t = frame-24-i*3
     if t<0 then break end
-    local ch = name:sub(i,i)
     local distance = 256-target
     local x = t>=floor(distance/10) and target or 256-20*t+100*t*t/distance
     if ch~=" " then font:draw(ch,x,9,style) end

@@ -217,6 +217,7 @@ local function chain(self,fn,entry)
     self.temp={}
     enter(self)
     if arrival then execute(self,arrival) end
+    if self.roadArrival then require("src.core.game5.script.Road").landed(self) end
   end
   assert(not self.target,"warp depth exceeded")
 end
@@ -226,13 +227,18 @@ local function run(g, zone, entry, object,fn)
     entry=entry, object=object, at=0,depth=0,limit={left=4096}}, Script)
   local player, before = g.player, Script.snapshot(g.player)
   local motion,prop=g.motion,g.field and g.field.scriptProp
+  local camera=g.field and g.field.gateCamera
+  local banner,cover,reveal=g.banner,g.cover,g.reveal
   local ok, err = pcall(chain,self,fn,entry)
+  g.roadTrack,g.scriptBanner=nil,nil
   if g.field then g.field.scriptProp=prop end
   if ok then
     if self.street~=nil then Streets.open(g,self.street or nil) end
     return true
   end
   while self.child do self=self.child end
+  g.banner,g.cover,g.reveal=banner,cover,reveal
+  if g.field then g.field.gateCamera=camera end
   Script.restore(player,before)
   g.motion=motion
   if g.field and g.field.clearAnimation then g.field:clearAnimation() end

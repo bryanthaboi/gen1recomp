@@ -13,7 +13,7 @@ function Effects.clips(r,at,index,indoor)
   end
   if indoor then
     if index==140 then return {motion=Joints.new(read(0)),color=Materials.colorAnimation(read(1))} end
-  elseif index==290 then
+  elseif index==290 or index==162 or index>=168 and index<=174 then
     return {motion=Joints.new(read(0)),scripted=index}
   elseif index==164 or index==165 then
     local open=Joints.new(read(0))
@@ -29,6 +29,12 @@ end
 function Effects.propFrame(p,prop,id,frames,time)
   if prop and prop.map==p.map and prop.id==id then
     return math.max(0,math.min(frames-1,floor(30*(time-prop.started))))
+  end
+  -- The gate script records completion before starting the clip.
+  -- The live animation takes precedence until its handle is released.
+  if id~=290 then
+    local gate=id==162 and 0 or id-167
+    if p.map=="zone:"..(356+gate) and p.flags and p.flags[136+gate] then return frames-1 end
   end
   return 0
 end

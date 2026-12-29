@@ -586,6 +586,13 @@ local function throughCastle(g,input)
     useOnLead(155)
     wait()
   end
+  -- Earlier fights may have used up the berries.
+  for _=1,2 do
+    local p=g.player
+    if p.party[1].hp>=p.party[1].maxHp or (p.inventory[30] or 0)<1 then break end
+    useOnLead(30)
+    wait()
+  end
   check("Castle recovery")
   save()
 
@@ -742,10 +749,42 @@ local function throughCity(g,input)
   save()
 end
 
+local function restock(g,input)
+  local walk,press,wait=input.walk,input.press,input.wait
+  local awaitMode,tick=input.awaitMode,input.tick
+  walk(9,16)
+  press("right")
+  press("z")
+  awaitMode("services")
+  press("z")
+  local name=g.text:get(54,25)
+  for _=1,#g.service.rows do
+    if g.service.rows[g.service.index]:sub(1,#name)==name then break end
+    press("down")
+  end
+  assert(g.service.rows[g.service.index]:sub(1,#name)==name)
+  press("z")
+  local n=g.player.inventory[25] or 0
+  for _=1,11 do press("down") end
+  press("z")
+  awaitMode("confirm")
+  if g.cursor==2 then press("up") end
+  press("z")
+  for _=1,300 do
+    if g.mode=="services" then break end
+    if g.mode=="dialogue" then press("z") else tick() end
+  end
+  press("x")
+  wait()
+  input.check("Restock")
+  assert(g.player.inventory[25]==n+12)
+  input.save()
+end
+
 local function throughEighth(g,input)
   local walk,talk,press,wait=input.walk,input.talk,input.press,input.wait
-  local check,save,tick=input.check,input.save,input.tick
-  local useOnLead,awaitMode=input.useOnLead,input.awaitMode
+  local check,save=input.check,input.save
+  local useOnLead=input.useOnLead
   local move=directions(g,input)
   local function gym()
     walk(405,144)
@@ -802,33 +841,7 @@ local function throughEighth(g,input)
   assert(g.player.party[1].hp==g.player.party[1].maxHp)
   save()
 
-  walk(9,16)
-  press("right")
-  press("z")
-  awaitMode("services")
-  press("z")
-  local name=g.text:get(54,25)
-  for _=1,#g.service.rows do
-    if g.service.rows[g.service.index]:sub(1,#name)==name then break end
-    press("down")
-  end
-  assert(g.service.rows[g.service.index]:sub(1,#name)==name)
-  press("z")
-  local n=g.player.inventory[25] or 0
-  for _=1,11 do press("down") end
-  press("z")
-  awaitMode("confirm")
-  if g.cursor==2 then press("up") end
-  press("z")
-  for _=1,300 do
-    if g.mode=="services" then break end
-    if g.mode=="dialogue" then press("z") else tick() end
-  end
-  press("x")
-  wait()
-  check("Restock")
-  assert(g.player.inventory[25]==n+12)
-  save()
+  restock(g,input)
   walk(7,19)
   check("Return from supplies")
   assert(g.player.map=="zone:120")
@@ -855,8 +868,8 @@ local function throughEighth(g,input)
     for _=1,16 do
       press("right")
       wait()
-      local p=g.player
-      if p.map~="zone:121" or p.x==38 and p.y==41 and not p.rail then break end
+      -- At (38,41) one more Right can start the encounter.
+      if g.player.map~="zone:121" then break end
     end
     assert(g.battle.opponent and g.battle.opponent.id==275)
     check("East trainer")
@@ -916,7 +929,163 @@ local function throughEighth(g,input)
   leave()
 end
 
+local function throughRoad(g,input)
+  local walk,talk,press,wait=input.walk,input.talk,input.press,input.wait
+  local check,save,awaitMode=input.check,input.save,input.awaitMode
+  local move=directions(g,input)
+  local function recover()
+    walk(425,172)
+    assert(g.player.map=="zone:122")
+    walk(7,12)
+    talk("up")
+    for _,mon in ipairs(g.player.party) do assert(mon.hp==mon.maxHp) end
+    save()
+  end
+  local function approach()
+    walk(7,19)
+    walk(430,134)
+    assert(g.player.map=="zone:132")
+    if g.player.vars[0x40b8]==2 then walk(5,11) end
+    walk(5,1)
+    assert(g.player.map=="zone:355" and g.player.vars[0x40b8]==3)
+  end
+
+  recover()
+  approach()
+  walk(446,120)
+  walk(460,120)
+  walk(467,120)
+  assert(input.fought[158] and input.fought[179])
+  local function potion()
+    local lead=g.player.party[1]
+    if lead.hp<lead.maxHp then
+      input.useOnLead(25)
+      wait()
+      assert(lead.hp==lead.maxHp)
+    end
+  end
+  potion()
+  walk(476,118)
+  save()
+
+  -- Give the Lucky Egg through the party menu and train west of the rival.
+  if g.player.party[1].item~=231 then
+    press("escape")
+    awaitMode("menu")
+    assert(g.menu.choice==1)
+    press("z")
+    awaitMode("party")
+    press("tab")
+    awaitMode("services")
+    press("down")
+    press("z")
+    local name=g.text:get(54,231)
+    for _=1,#g.service.rows do
+      if g.service.rows[g.service.index]:sub(1,#name)==name then break end
+      press("down")
+    end
+    assert(g.service.rows[g.service.index]:sub(1,#name)==name)
+    press("z")
+    wait()
+  end
+  assert(g.player.party[1].item==231)
+  walk(438,119)
+  walk(438,118)
+  local function refresh(shop)
+    walk(431,127)
+    assert(g.player.map=="zone:132")
+    walk(5,14)
+    assert(g.player.map=="zone:120")
+    recover()
+    if shop then restock(g,input) end
+    approach()
+    walk(438,119)
+    walk(438,118)
+    save()
+  end
+  refresh(true)
+  for _=1,16 do
+    if g.player.party[1].level>=63 then break end
+    input.setTraining(true)
+    for _=1,2400 do
+      local m=g.player.party[1]
+      if m.level>=63 or m.hp<110 or m.moves[1].pp<=2 or m.status and m.status~=0 then break end
+      press(g.player.x==438 and "left" or "right")
+      wait()
+      assert(m.hp>0 and g.player.map=="zone:355" and g.player.y==118)
+    end
+    input.setTraining(false)
+    refresh(false)
+  end
+  assert(g.player.party[1].level>=63 and g.player.party[1].moves[3].id==437)
+  walk(438,119)
+  walk(446,120)
+  walk(460,120)
+  walk(467,120)
+  walk(476,118)
+  save()
+  for attempt=1,3 do
+    walk(477,118)
+    check("Route 10 rival")
+    assert(g.battle.opponent and g.battle.opponent.id==588)
+    if g.battle.result~="lose" or attempt==3 then break end
+    assert(g.player.map=="zone:122")
+    press("f2")
+    wait()
+    assert(g.hint=="Game loaded" and g.player.map=="zone:355"
+      and g.player.x==476 and g.player.y==118)
+  end
+  assert(g.player.map=="zone:355" and g.battle.result=="win" and g.battle.opponent.id==588)
+  save()
+  assert(g.player.vars[0x40b8]==4 and g.player.flags[594])
+  walk(498,107)
+  assert(g.player.map=="zone:356" and input.fought[99])
+  save()
+  for i=1,8 do
+    assert(g.player.map=="zone:"..(355+i) and g.player.badges[i])
+    walk(15,8)
+    check("Gate "..i)
+    assert(g.player.flags[135+i] and g.player.map=="zone:"..(356+i))
+  end
+  walk(15,3)
+  assert(g.player.map=="zone:214" and g.player.rail==0)
+  save()
+
+  local function leg(keys,zone)
+    move(keys)
+    check("Victory Road "..zone)
+    assert(g.player.map=="zone:"..zone)
+    save()
+  end
+  leg("U4",215)
+  leg("U8 R1 U7 R3",216)
+  leg("D2 L5 D1 L3 D5",214)
+  assert(g.player.rail==13 and g.player.x==5 and g.player.y==-1)
+  move("R1")
+  assert(g.player.vars[0x40cf]==1)
+  -- Walk around the demonstration landing and slide down the next slope.
+  leg("R2 D1 R5 D3 R16 U1",220)
+  leg("U2 R5 U3 R2 U1 R1 U1 R2 U6 L11 D5 L1",219)
+  leg("U2 L1 U8 L2",221)
+  potion()
+  leg("D3 R2 D3",214)
+  assert(input.fought[246])
+  potion()
+  leg("L18 U1",223)
+  leg("U2 L4 U1 L1 U1 L2 U2 L1 U3 R4 D2 R1",224)
+  leg("U1 R1 U4 L2 U1 L1 U1 L5 U5 R2 U4 R7 D2 R1 D2 R1",225)
+  leg("U1 R2 U7 L1",226)
+  leg("D2 R6 D4",214)
+  assert(g.player.rail==54)
+  leg("R6 D4 R6 U1",227)
+  leg("U8 R6 U1 R1 U6 L3 U11 L1 U2 L2",228)
+  leg("L3 D6",214)
+  assert(g.player.rail==61 and g.player.x==3 and g.player.y==-1)
+  leg("L5 U2",136)
+end
+
 return function(g,input)
+  if g.player.map=="zone:120" and g.player.badges[8] then return throughRoad(g,input) end
   if g.player.map=="zone:158" then throughBridge(g,input) end
   if g.player.map=="zone:348" then throughCity(g,input) end
   if g.player.map=="zone:120" then return throughEighth(g,input) end

@@ -1444,6 +1444,125 @@ if path then
       end
     end
   end
+  do
+    local g=session()
+    local p=g.player
+    p.map,p.x,p.y,p.dir="zone:132",5,11,"up"
+    p.vars[0x40b8]=2
+    assert(Story.step(g))
+    g:finish()
+    T.check(p.vars[0x40b8]==3 and p.vars[0x40c0]==1 and p.flags[594],"Route 10 approach")
+    p.map,p.x,p.y,p.dir="zone:355",477,118,"right"
+    p.flags[594]=false
+    Opening.restore(p)
+    T.eq(p.flags[594],false,"explicit visibility retained")
+    p.flags[594]=nil
+    Opening.restore(p)
+    T.check(p.flags[594],"missing approach flag recovered")
+    function g:fight(_,opts)
+      T.eq(opts.trainerId,588,"Route 10 rival")
+      return "win"
+    end
+    assert(Story.step(g))
+    g:finish(true)
+    T.check(not g.scriptError and p.flags[594] and p.vars[0x40b8]==4 and p.inventory[29]==2,
+      g.scriptError or "Route 10 reward")
+    p.flags[594]=nil
+    Opening.restore(p)
+    T.eq(p.flags[594],nil,"later missing state retained")
+  end
+  -- The gate camera and model are presentation only. The badge check,
+  -- refusal step, persistent open flag and transfer all come from e2.
+  do
+    local function run(game,observe)
+      for _=1,720 do
+        if not game.script then return end
+        if observe then observe(game) end
+        game.time=game.time+1/60
+        if Scenes.active(game.mode) then Scenes.update(game,1/60) else game:resume(true) end
+      end
+      error("unfinished gate event")
+    end
+    for i=0,7 do
+      local game=session()
+      local p=game.player
+      p.map,p.x,p.y,p.dir="zone:"..(356+i),15,8,"up"
+      assert(Story.step(game))
+      run(game)
+      T.check(not game.scriptError and not p.flags[136+i] and p.y==9,"gate refusal "..i)
+      p.badges[i+1],p.y=true,8
+      assert(Story.step(game))
+      local camera,prop
+      run(game,function()
+        camera=camera or field.gateCamera
+        prop=prop or field.scriptProp
+      end)
+      T.check(camera and prop and prop.frames==54 and not field.gateCamera and not field.scriptProp,
+        game.scriptError or "gate scene "..i)
+      T.check(p.flags[136+i] and p.map=="zone:"..(357+i) and p.x==15 and p.y==20,
+        game.scriptError or "gate landing "..i)
+      game:event(Story.warp,assert(field:warp(p,356+i,0)))
+      run(game)
+      T.check(not game.scriptError and p.vars[0x4000]==1 and not field:triggerAt(p,15,8),
+        game.scriptError or "open gate re-entry "..i)
+      field:clearAnimation()
+    end
+    local g=session()
+    local p=g.player
+    p.map,p.rail,p.x,p.y="zone:214",13,6,-1
+    assert(Story.step(g))
+    local ticks=0
+    run(g,function()
+      local drop=g.roadTrack and g.roadTrack.drop
+      if drop then
+        ticks=ticks+1
+        assert(drop.target.rail==13 and drop.target.x==7 and drop.target.y==-1)
+      end
+    end)
+    T.check(not g.scriptError and ticks==16 and p.flags[758] and not p.flags[759]
+      and p.vars[0x40cf]==1 and not field:triggerAt(p,6,-1),g.scriptError or "cliff demonstration")
+    local saved=p.services.objects[p.map][5]
+    T.check(not saved or saved.rail==21,"temporary slide does not replace the source rail")
+    field:clearAnimation()
+    for x=0,5 do
+      local game=session()
+      local hero=game.player
+      hero.map,hero.rail,hero.x,hero.y,hero.dir="zone:214",60,x%5,-3,"up"
+      game.banner=-1
+      if x==5 then
+        function field:tile(player,tx,ty,...)
+          if player.map=="zone:136" and tx==32 and ty==57 then return "wall" end
+          return getmetatable(self).tile(self,player,tx,ty,...)
+        end
+      end
+      assert(Story.step(game))
+      local edge,covered,visible
+      run(game,function()
+        local _,amount=Scenes.brightness(game)
+        local pose=field:pose(hero)
+        if hero.rail and pose then
+          assert(pose.player.y>=-10)
+          if pose.time>=56 then edge=amount==1 end
+        elseif game.scriptBanner then
+          local t=math.floor((game.time-game.banner)*60+0.5)
+          if t==105 then covered=amount==1 end
+          if t==137 then visible=amount==0 end
+        end
+      end)
+      field.tile=nil
+      T.check(edge and covered and visible and not game.scriptBanner and not game.roadTrack,
+        game.scriptError or "road walk and banner timing")
+      if x==5 then
+        T.check(game.scriptError and game.scriptError:find("blocked League arrival",1,true)
+          and hero.map=="zone:214" and hero.rail==60 and hero.x==0 and hero.y==-2
+          and game.banner==-1 and not game.cover and not game.reveal,"blocked arrival rolls back")
+      else
+        T.check(not game.scriptError and hero.map=="zone:136" and hero.x==32 and hero.y==57
+          and not hero.rail and hero.dir=="up",game.scriptError or "plaza landing")
+      end
+      field:clearAnimation()
+    end
+  end
   local n,total,missing=0,0,{}
   for op,fn in pairs(original) do
     Commands[op]=fn

@@ -154,6 +154,11 @@ local function floorTile(kind)
   return kind=="floor" or kind=="grass"
 end
 
+local function gridCell(field,p,x,y)
+  if field.gridCell then return field:gridCell(p,x,y) end
+  return field:cell(p,floor(x/32),floor(y/32))
+end
+
 local function goal(g,x,y,kind)
   local p = g.player
   -- Aim at the first cell of a visible neighboring zone. A path must
@@ -161,13 +166,13 @@ local function goal(g,x,y,kind)
   if p.map=="town" and p.stage==4 and p.townMap and x>=786 and x<=791 and y<739 then
     y,kind = 739,nil
   elseif g.field.cell and g.field.ids then
-    local _,owner = g.field:cell(p,floor(x/32),floor(y/32))
+    local _,owner = gridCell(g.field,p,x,y)
     if owner and g.field:mapName(owner)~=p.map then
       local dx,dy = x-p.x,y-p.y
       local n = math.max(math.abs(dx),math.abs(dy))
       for step=1,math.min(64,n) do
         local sx,sy = floor(p.x+step*dx/n+0.5),floor(p.y+step*dy/n+0.5)
-        local _,nextOwner = g.field:cell(p,floor(sx/32),floor(sy/32))
+        local _,nextOwner = gridCell(g.field,p,sx,sy)
         if nextOwner~=g.field.ids[p.map] then x,y,kind = sx,sy,nil break end
       end
     end
@@ -435,7 +440,12 @@ function Route.draw(g)
   local r = (9-3*math.max(0,1-age/0.2))/16
   local points = {}
   local sx,sy,size
-  if target.rail or g.player.map=="zone:121" or TowerView.uses(g.player) then
+  if target.lip then
+    local cam=RailCamera.frame(g.field,g.player,g.motion)
+    if not cam or g.motion then return end
+    sx,sy,size=RailCamera.lip(cam,target.lip)
+    if not sx then return end
+  elseif target.rail or g.player.map=="zone:121" or TowerView.uses(g.player) then
     sx,sy,size=Route.project(g,target.x,target.y,0,target.rail,target.upper)
     if not sx then return end
   end

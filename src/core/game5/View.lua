@@ -362,7 +362,8 @@ local function world(g)
   if g.mode=="field" then
     Route.draw(g)
   end
-  if g.banner and (g.mode=="field" or (g.player.map=="route" and g.player.stage==4)) then
+  local scripted = g.scriptBanner and (g.mode=="walkscene" or g.mode=="wipe")
+  if g.banner and (g.mode=="field" or scripted or (g.player.map=="route" and g.player.stage==4)) then
     g.field:banner(g.player,g.font,g.time-g.banner)
   end
 end

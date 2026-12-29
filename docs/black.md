@@ -24,6 +24,9 @@ Route 8 and crossed Tubeline Bridge to Route 9. In Opelucid City,
 the player followed the escort to the house, unlocked Gym access
 and healed at the Pokémon Center. The player then cleared the dragon
 switch puzzle, earned the eighth badge and resumed outside the Gym.
+After the Route 10 rival battle, the player passed all eight badge
+checks and crossed Victory Road. Continue restored the player at the
+Pokémon League entrance.
 See the [playtest notes](black-testing.md) for what each check covered.
 
 Enter a Pokémon Center to set where you recover after a loss. Continue
@@ -94,6 +97,9 @@ In Opelucid Gym, step on the switches to move the dragons. Wait for
 the movement to finish before saving. Leaving and re-entering the Gym
 resets the puzzle. If the dragon models are missing, re-import your
 cartridge from **Games → Black**.
+
+On Victory Road, wait for a slide or jump to finish before saving.
+When you reach the League, wait for the camera to return to the player.
 
 ## Launch from source
 

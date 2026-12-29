@@ -1,4 +1,5 @@
 local Scenes=require("src.core.game5.Scenes")
+local Gates=require("src.core.game5.script.Gates")
 local dirs={up=0,down=1,left=2,right=3}
 local facing={[0]="up","down","left","right"}
 
@@ -14,7 +15,7 @@ local function commit(s,placed)
   local zone=maps[p.map]
   for _,a in ipairs(pose.list) do
     local original=s.zone.actors[a.id]
-    if original and (a.index>1 or a.id==placed) and not a.hidden then
+    if original and a.id~=s.transientActor and (a.index>1 or a.id==placed) and not a.hidden then
       local record=zone[a.id] or {}
       -- Turning in place can finish at the unmodified rail position.
       -- Do not copy the signed lane into a redundant grid-only record.
@@ -30,6 +31,7 @@ local function commit(s,placed)
 end
 
 local function animate(s)
+  if (s.g.roadTrack or s.walkDelay) and require("src.core.game5.script.Road").finish(s) then return end
   if #s.moves==0 and not s.camera and not s.reverse and not s.shake then return end
   Scenes.field(s.g,{script=s.r,commands=s.moves,pan=s.camera,reverse=s.reverse,shake=s.shake})
   commit(s)
@@ -140,11 +142,16 @@ return function(C)
       "unsupported dock model")
     s.g.field.dock={map=s.g.player.map,x=x,y=y,kind=kind,state=state}
   end
+  C[0x12b]=function(s)
+    local kind,x,y=s:word(),s:value(),s:value()
+    return Gates.prop(s,kind,x,y)
+  end
   C[0x127]=function(s)
     local dest,kind,x,y=s:word(),s:word(),s:value(),s:value()
     local bell=s.zone.id==342 and kind==8 and x==16 and y==7
     assert(kind==1 or kind==8 and s.zone.id==17 or bell,"unsupported object animation")
     s.door={x=x,y=y,kind=kind}
+    if Gates.index(s) then s.door.id,s.door.frames=Gates.prop(s,kind,x,y),54 end
     if bell then s.door.id,s.door.frames=290,246 end
     s:write(dest,1)
   end
@@ -202,6 +209,7 @@ return function(C)
   C[0x144]=function(s) s.reverse=s:word() end
   C[0x147]=C[0x144]
   C[0x145]=animate
+  C[0x146]=Gates.camera
   C[0x148]=function(s)
     -- Member 388 shakes the camera while the last actor track finishes.
     -- Overlay 21 +0x4ae7c uses a periodic offset, then restores the target.
@@ -250,6 +258,7 @@ return function(C)
     if state==1 then s.g.player.cgear=true end
   end
   C[0x140]=function(s)
+    if Gates.index(s) then s.g.field.gateCamera=nil end
     local pose=s.g.field:pose(s.g.player)
     if pose then pose.pan=nil end
     s.cameraSaved=nil
