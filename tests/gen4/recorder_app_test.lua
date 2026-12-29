@@ -1,14 +1,12 @@
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/recorder_app_test.lua
+-- HEARTGOLD_ROM or SOULSILVER_ROM=/path/to/your.nds luajit tests/gen4/recorder_app_test.lua
 -- The Vs. Recorder itself: from the Bag and from its button, its menu by keys
 -- and by touch on one screen and on two, My Video to its end, stopped, too
 -- long and of another version, its owner's profile, deleting it, the prints.
-local T=require("tests.harness").suite("HeartGold Vs. Recorder")
+local Johto=require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label.." Vs. Recorder")
 local Screens=require("tests.gen4.support.screens")
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom or rom=="" then T.finish();return end
-local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
+local cart=Johto.open()
+if not cart then T.finish();return end
 love=Screens.love()
 local nothing=setmetatable({},{__index=function() return function(self) return self end end})
 love.math={newTransform=function() return nothing end}
@@ -39,7 +37,7 @@ local function copy(value) return Encoder.decode(Encoder.encode({v=value})).v en
 
 local heard,songs,levels={},{},{}
 local function player(video)
-  local p=Profile.new(0,"Ethan") Profile.prepare(p)
+  local p=Profile.new(0,"Ethan",cart.version) Profile.prepare(p)
   p.map,p.x,p.z,p.starter,p.level,p.bag=60,1,1,155,5,true
   p.party={{species=155,level=5}}
   Roster.prepare(cart,p)
