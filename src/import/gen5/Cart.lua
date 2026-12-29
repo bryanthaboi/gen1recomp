@@ -28,7 +28,7 @@ Cart.paths = {
   "a/0/0/5", "a/0/5/0", "a/0/7/1", "a/0/8/3", "a/0/3/0", -- windows, clock, field menu, pre-C-Gear
   "a/0/0/7", "a/0/2/5", "a/0/7/6", "a/0/4/0", -- party icons, item art, battle menus
   "a/1/5/2", -- battlefields of every background type
-  "a/1/8/2", -- the evolution scene
+  "a/1/8/2", "a/1/8/9", -- the evolution scene and the hatching of Eggs
   "a/0/0/4", "a/0/1/1", "a/0/7/2", -- Pokémon, battle stages, trainers
   "a/0/7/3", "a/0/7/5", -- throwing poses and animated field effects
   "a/0/9/5", -- capture ball cells, frames and palette

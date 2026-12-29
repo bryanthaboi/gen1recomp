@@ -240,7 +240,7 @@ function Art:pose(id,time,back,speaking,shut)
   -- Effect 63 asks for sequence 2 while speaking. Cheren has only
   -- the first two sequences, so he rests in pose 0 during his line.
   local sequences=#actor.sprite.nmar.animations
-  local seq=isTrainer and (speaking and (sequences>=3 and 2 or 0) or math.min(1,sequences-1)) or 0
+  local seq=isTrainer and (speaking and (sequences>=3 and 2 or 0) or math.min(1,sequences-1)) or tonumber(speaking) or 0
   actor.tracks[seq]=actor.tracks[seq] or Art.track(actor.sprite.nmar,seq)
   local track=actor.tracks[seq]
   local tick=math.max(0,math.floor((time or 0)*60+1e-6))
@@ -260,6 +260,13 @@ function Art:pose(id,time,back,speaking,shut)
   end
   local age=isTrainer and math.min(step.age,map.ticks-1) or step.age%map.ticks
   return map,map.frames[age+1],frame,age
+end
+
+-- Frames of a Pokémon's movement before it repeats. An Egg has a second
+-- sequence, in which it opens.
+function Art:length(id,sequence)
+  self:pose(id,0,false,sequence)
+  return #self:actor(id).tracks[sequence or 0]
 end
 
 function Art:shadow(id,x,y,scale,time,back,speaking,sx,sy,slotSize)

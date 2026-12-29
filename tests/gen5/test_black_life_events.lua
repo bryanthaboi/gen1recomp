@@ -114,7 +114,11 @@ T.same({#list,list[1].egg.species,list[1].mother.species,list[1].father.species,
   {1,"PATRAT","PATRAT","LILLIPUP",51},"an Egg from the Day Care")
 p.party[2].friendship=0
 g.ask=function() return false end
+local Hatch=require("src.core.game5.Hatch")
+local hatch=Hatch.run
+Hatch.run=function(_,mon) Breeding.hatch(b.data,p,mon,g) end
 C[0x106](run)
+Hatch.run=hatch
 list=take("egg.hatched")
 T.same({#list,list[1].slot,list[1].species,list[1].mon.species},{1,2,"PATRAT","PATRAT"},"it hatches")
 T.eq(p.party[2].egg,nil,"for good")
