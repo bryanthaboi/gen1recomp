@@ -136,6 +136,12 @@ T.check(not named(map,"Pallet Town"),"Kanto is a secret")
 r.p.flags[violet]=true
 town=named(w:townMap(),"Violet City")
 T.check(town.visited and town.fly,"and once it was")
+local long
+for _,place in ipairs(w:townMap().places) do
+  T.check(place.width>=8 and place.height>=8 and place.x-place.width/2>=0 and place.y-place.height/2>=0,place.name.." has a size")
+  long=long or place.width>16 or place.height>16
+end
+T.check(long,"and some are long")
 r.p.mapUnlock=2
 local pallet=named(w:townMap(),"Pallet Town")
 T.check(pallet and pallet.region=="KANTO" and not pallet.fly,"Kanto later")
@@ -144,6 +150,22 @@ pallet=named(w:townMap(),"Pallet Town")
 T.check(pallet.visited and not pallet.fly,"nobody flies there from Johto")
 map.draw(0,0,1)
 
+do
+  local map,x,z=r.p.map,r.p.x,r.p.z
+  r.p.map=Ids.mapNumber("ROUTE_30")
+  local seen=0
+  for _,m in ipairs(w:mapOverview().markers) do
+    if m.kind=="trainer" then
+      seen=seen+1
+      T.eq(m.name,require("src.core.game4.battle.Rules").message(cart,729,m.trainerId),"a trainer's name")
+      T.check(#m.name>0 and ({up=1,down=1,left=1,right=1})[m.facing],"and where they look")
+      T.check(m.id:match("^ROUTE_30_obj_%d+$") and w:npc("ROUTE_30",m.id),"an id for npc: "..tostring(m.id))
+      T.check(w:picture("person",m.sprite,{facing=m.facing}),"and a picture")
+    end
+  end
+  T.check(seen>0,"trainers on Route 30")
+  r.p.map,r.p.x,r.p.z=map,x,z
+end
 T.same({w:isBusy()},{false},"nobody is busy")
 game.dialog="Hello"
 T.same({w:isBusy()},{true,"dialog"},"a dialog")

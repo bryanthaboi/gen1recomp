@@ -342,7 +342,7 @@ function N.townMap(game)
   for i, row in ipairs(rows) do
     if row.current then map.x, map.y = row.x, row.y end
     map.places[i] = { mapId = Lifecycle.mapId(game, row.map), name = row.name, region = "UNOVA",
-      x = row.x, y = row.y, visited = row.visited, fly = row.fly and true or false, current = row.current }
+      x = row.x, y = row.y, width = row.width, height = row.height, visited = row.visited, fly = row.fly and true or false, current = row.current }
   end
   return map
 end
@@ -395,7 +395,9 @@ function N.overview(game)
     end
     local number = not actor.rail and require("src.core.game5.script.Trainers").number(actor)
     if number then
-      markers[#markers + 1] = { kind = "trainer", x = actor.x, y = actor.y,
+      markers[#markers + 1] = { kind = "trainer", x = actor.x, y = actor.y, facing = actor.dir,
+        id = Lifecycle.mapId(game) .. "_obj_" .. tostring(actor.id), trainerId = number, name = N.words(game, 190, number),
+        sprite = actor.look or N.sprite(game, actor.model) and actor.model or nil,
         defeated = p.defeatedTrainers and p.defeatedTrainers[number] and true or false }
     end
   end
