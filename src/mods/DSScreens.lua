@@ -107,7 +107,7 @@ local Public = {}
 
 function Public.new(game, text, onDone, opts)
   if opts and (opts.choice or opts.stay) then
-    error("mod.ui.TextBox on HeartGold and Black does not support the choice or stay options", 2)
+    error("mod.ui.TextBox on DS games does not support the choice or stay options", 2)
   end
   return setmetatable({ game = game, text = tostring(text), onDone = onDone, dsCanvas = true }, TextBox)
 end
@@ -315,7 +315,7 @@ function DSScreens.push(game, id, ...)
   local screens = game.data and game.data.screens
   if not (screens and screens[id]) then
     error("mod.ui.push: no registered screen '" .. tostring(id)
-      .. "' (HeartGold and Black have no builtin screen of that id; register it in content.screens)", 2)
+      .. "' (DS games have no builtin screen of that id; register it in content.screens)", 2)
   end
   return require("src.ui.Screens").push(game, id, ...)
 end

@@ -1,7 +1,10 @@
 -- A saved game that this version can't continue must stay as it was, whatever
 -- the player does next. Everything here is in memory. The last part needs
--- HEARTGOLD_ROM for the real maps, records and title font.
-local T=require("tests.harness").suite("HeartGold save guard")
+-- HEARTGOLD_ROM or SOULSILVER_ROM for the real maps, records and title font.
+local Johto=require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label.." save guard")
+local cartridge=Johto.open()
+local version=cartridge and cartridge.version or "heartgold"
 local Encoder=require("src.core.SaveSerializer")
 local original=love
 love=setmetatable({},{__index=require("tests.love_stub")})
@@ -50,7 +53,8 @@ assert(not SaveData.isPortable())
 local Intro=require("src.core.game4.field.Intro")
 local newIntro=Intro.new
 Intro.new=function(game,title) return setmetatable({game=game,title=title,update=noop},Intro) end
-local folder="saves/heartgold/"
+local folder="saves/"..version.."/"
+local flat="save_"..version..".lua"
 
 -- Home is the only map here, and map 600 has lost its data.
 local stub={setPlayer=noop,resetObjects=noop,restore=noop,snapshot=function() return {} end,
@@ -61,7 +65,7 @@ local stub={setPlayer=noop,resetObjects=noop,restore=noop,snapshot=function() re
 local world,cart=stub,nil
 
 local function player(name,changes)
-  local p=Profile.new(Actors.male,name)
+  local p=Profile.new(Actors.male,name,version)
   p.party,p.box={},{}
   for key,value in pairs(changes or {}) do p[key]=value end
   return p
@@ -74,7 +78,7 @@ local function reset(slots,active)
   SaveData.resetSlotState()
   if slots then
     local options=SaveData.defaultOptions()
-    options.saveSlots={heartgold={list=slots,active=active or slots[1]}}
+    options.saveSlots={[version]={list=slots,active=active or slots[1]}}
     SaveData.saveOptions(options)
   end
 end
@@ -82,7 +86,7 @@ end
 -- Starting the game again forgets everything that isn't in a file.
 local function boot()
   SaveData.resetSlotState()
-  local game=Game.new()
+  local game=Game.new(version)
   game.cart,game.world,game.options=cart,world,SaveData.loadOptions()
   game.audio={play=noop,cry=noop,titleFade=noop}
   game.effect,game.place=noop,noop
@@ -139,6 +143,7 @@ local refusals={
   {"later field flags","content",bytes("KEEP",{fieldVersion=3})},
   {"a later schema","content",bytes("KEEP",{schema=2})},
   {"another game's save","content",bytes("KEEP",{version="red",engine="gen1"})},
+  {"the paired cartridge's save","content",bytes("KEEP",{version=version=="soulsilver" and "heartgold" or "soulsilver"})},
   {"a cut-off file","unreadable",good:sub(1,60)},
   {"an empty file","unreadable",""},
   {"something else entirely","unreadable","\0\1\2 not a save"},
@@ -163,7 +168,7 @@ for _,case in ipairs(refusals) do
   begin(game,"NEW")
   for _=1,3 do T.check(game:save(),label..": the new game saves") end
   untouched(before,label.." after three saves")
-  T.eq(SaveData.activeSlot("heartgold"),"slot3",label..": the new game has its own slot")
+  T.eq(SaveData.activeSlot(version),"slot3",label..": the new game has its own slot")
   T.check(files[folder.."slot3.lua"]:find('name = "NEW"',1,true) and files[folder.."slot3.lua.bak"],
     label..": where saves rotate as usual")
   game=boot()
@@ -196,7 +201,7 @@ for _,case in ipairs({
   T.eq(count,kept,case[1]..": no file is added beside it")
   if case[3] then
     broken={}
-    SaveData.setActiveSlot("heartgold","slot1")
+    SaveData.setActiveSlot(version,"slot1")
     T.eq(boot().title.save.name,"KEEP",case[1]..": it opens once it can be read")
   end
 end
@@ -217,7 +222,7 @@ end
 -- ------- flat saves from before slots
 for _,data in ipairs({bytes("KEEP",{map=39}),"damaged"}) do
   reset()
-  files["save_heartgold.lua"]=data
+  files[flat]=data
   local game=boot()
   T.eq(game.title.mode,"refused","a flat save is refused too")
   begin(game,"NEW")
@@ -231,12 +236,12 @@ end
 -- ------- failed saves
 do
   reset()
-  files["save_heartgold.lua"]="damaged"
+  files[flat]="damaged"
   local game=boot()
   begin(game,"NEW")
   broken.write="options.lua.tmp"
   T.check(game:save()==false and game.refused,"a refused flat save survives failed first registration")
-  T.eq(files["save_heartgold.lua"],"damaged","the original is untouched")
+  T.eq(files[flat],"damaged","the original is untouched")
   broken={}
   T.check(game:save(),"the first registration can be retried")
   T.eq(boot().title.save.name,"NEW","the retry is available on restart")
@@ -254,7 +259,7 @@ do
   broken.write="slot2"
   for _=1,3 do T.check(game:save()==false,"a full disk is reported") end
   T.check(game.refused=="place" and not game.hasSave,"the refused save is still protected")
-  T.eq(SaveData.activeSlot("heartgold"),"slot1","the unused slot is given back")
+  T.eq(SaveData.activeSlot(version),"slot1","the unused slot is given back")
   T.check(not files[folder.."slot2.lua.tmp"],"with nothing left in it")
   untouched(before,"after failed saves")
   T.eq(boot().title.mode,"refused","so the next launch shows the refused save")
@@ -266,10 +271,10 @@ do
   broken.throw="slot2"
   for _=1,2 do T.check(not pcall(game.save,game),"an error is not hidden") end
   T.check(game.refused=="place" and game.player.actors==nil,"the refused save is protected after an error")
-  T.eq(SaveData.activeSlot("heartgold"),"slot1","and the unused slot is given back")
+  T.eq(SaveData.activeSlot(version),"slot1","and the unused slot is given back")
   untouched(before,"after errors")
   broken={}
-  T.check(game:save() and SaveData.activeSlot("heartgold")=="slot2","then saving works")
+  T.check(game:save() and SaveData.activeSlot(version)=="slot2","then saving works")
   untouched(before,"after the errors and a save")
 
   -- A slot nobody can find again is no place for a save.
@@ -297,7 +302,7 @@ do
     broken={}
     T.check(game:save() and game:save(),"with space again the new game saves")
     untouched(before,"after "..file.." can be written again")
-    T.eq(#SaveData.loadOptions().saveSlots.heartgold.list,2,"no other slot is used")
+    T.eq(#SaveData.loadOptions().saveSlots[version].list,2,"no other slot is used")
     game=boot()
     T.eq(game.title.save and game.title.save.name,"NEW","and the next launch opens it")
     T.eq(game.nextSlot,"slot1","with the refused save one row away")
@@ -336,7 +341,7 @@ do
   files[folder.."slot3.lua.bak"]=bytes("LOST")
   before=snapshot()
   T.check(game:save() and game:save(),"the new game saves")
-  T.eq(SaveData.activeSlot("heartgold"),"slot4","files without a registered slot are skipped")
+  T.eq(SaveData.activeSlot(version),"slot4","files without a registered slot are skipped")
   untouched(before,"after skipping them")
 
   local list={}
@@ -348,7 +353,7 @@ do
   T.eq(game.title.mode,"refused","slot 60 of 120 is refused")
   begin(game,"NEW")
   T.check(game:save() and game:save(),"with 120 slots the new game saves")
-  T.eq(SaveData.activeSlot("heartgold"),"slot121","in slot 121")
+  T.eq(SaveData.activeSlot(version),"slot121","in slot 121")
   untouched(before,"with 120 slots")
 end
 
@@ -381,15 +386,15 @@ do
   game=boot()
   broken.write="options.lua"
   game:changeSlot()
-  T.eq(SaveData.activeSlot("heartgold"),"slot4","the choice counts for this session")
+  T.eq(SaveData.activeSlot(version),"slot4","the choice counts for this session")
   game.player=player("FOURTH")
   T.check(game:save(),"and slot 4 saves")
-  T.eq(SaveData.loadOptions().saveSlots.heartgold.active,"slot3","while the options still name slot 3")
+  T.eq(SaveData.loadOptions().saveSlots[version].active,"slot3","while the options still name slot 3")
   broken={}
   T.check(game:save(),"slot 4 saves again")
-  T.eq(SaveData.activeSlot("heartgold"),"slot4","in the same place")
+  T.eq(SaveData.activeSlot(version),"slot4","in the same place")
   T.eq(boot().title.save.name,"FOURTH","and now the next launch opens it")
-  T.eq(#SaveData.loadOptions().saveSlots.heartgold.list,4,"with no slot added")
+  T.eq(#SaveData.loadOptions().saveSlots[version].list,4,"with no slot added")
   T.check(files[folder.."slot1.lua"]==before[folder.."slot1.lua"]
     and files[folder.."slot3.lua.bak"]==before[folder.."slot3.lua.bak"],"the other slots are unchanged")
 
@@ -478,7 +483,7 @@ do
   T.check(game.title.mode=="tutorial" and not game.refused,"without a save the introduction starts")
   game.player=player("NEW")
   T.check(game:save() and game:save(),"a first game saves")
-  T.check(files["save_heartgold.lua"] and files["save_heartgold.lua.bak"],"where it always did")
+  T.check(files[flat] and files[flat..".bak"],"where it always did")
   T.eq(boot().title.save.name,"NEW","and continues")
 
   reset({"slot1","slot2"},"slot2")
@@ -486,7 +491,7 @@ do
   game=boot()
   T.eq(game.title.mode,"tutorial","an empty slot starts the introduction")
   game.player=player("NEW")
-  T.check(game:save() and SaveData.activeSlot("heartgold")=="slot2","and is used for the save")
+  T.check(game:save() and SaveData.activeSlot(version)=="slot2","and is used for the save")
   T.eq(files[folder.."slot1.lua"],good,"beside an untouched slot 1")
 
   for _,case in ipairs({{"tmp",{[".tmp"]=good,[".bak"]=bytes("OLDER")}},{"bak",{[".bak"]=good}},
@@ -516,7 +521,7 @@ do
   T.eq(files[folder.."slot1.lua.damaged2"],later,"the later file is kept beside a cut-off copy")
   T.eq(files[folder.."slot1.lua.damaged3"],"damaged","another one doesn't replace it")
   T.check(not files[folder.."slot1.lua.damaged4"],"and the same one is kept once")
-  T.check(game.nextSlot==nil and SaveData.activeSlot("heartgold")=="slot1","neither counts as a slot")
+  T.check(game.nextSlot==nil and SaveData.activeSlot(version)=="slot1","neither counts as a slot")
 
   -- Replacing a game that can be continued still needs the title's warning.
   reset({"slot1"})
@@ -526,7 +531,7 @@ do
   T.eq(game.title.mode,"replace","New Game warns first")
   game.press("up");game.press("z")
   game.player=player("NEW")
-  T.check(game:save() and SaveData.activeSlot("heartgold")=="slot1","then uses the same slot")
+  T.check(game:save() and SaveData.activeSlot(version)=="slot1","then uses the same slot")
   T.eq(files[folder.."slot1.lua.bak"],good,"with the old game as its backup")
 
   -- Mods that are gone don't make a save unusable, and their data stays.
@@ -545,15 +550,16 @@ do
 end
 
 -- ------- the real game
-local rom=os.getenv("HEARTGOLD_ROM")
-if rom then
-  local file=assert(io.open(rom,"rb"))
-  cart=require("src.import.gen4.Cart").open(file:read("*a"))
-  file:close()
+if cartridge then
+  cart=cartridge
   local World=require("src.core.game4.World")
   local Font=require("src.core.game4.Font")
   local Run=require("tests.gen4.support.field_run")
-  local route33=require("tests.gen4.support.route33_save")
+  local function route33(sprite)
+    local p=require("tests.gen4.support.route33_save")(sprite,155)
+    p.version=version
+    return p
+  end
   local Follower=require("src.core.game4.field.Follower")
   local Roster=require("src.core.game4.battle.Roster")
   local function starter(key,value)
@@ -563,7 +569,7 @@ if rom then
   end
   for _,sprite in ipairs({Actors.male,Actors.female}) do
     local function saved(changes)
-      local p=Run.new(cart,route33(sprite,155)).p
+      local p=Run.new(cart,route33(sprite)).p
       for key,value in pairs(changes) do p[key]=value end
       return Encoder.encode(p)
     end
@@ -627,7 +633,7 @@ if rom then
   for _,level in ipairs({1,3,5,30}) do
     local young=with("level",level)
     reset({"slot1"})
-    local p=Run.new(cart,route33(Actors.male,155)).p
+    local p=Run.new(cart,route33(Actors.male)).p
     p.party,p.level={with("species",16),young},18
     files[folder.."slot1.lua"]=Encoder.encode(p)
     world=World.new(cart)
@@ -644,7 +650,7 @@ if rom then
   end
   -- The first versions saved the starter without a party.
   for _,empty in ipairs({false,{}}) do
-    local p=Run.new(cart,route33(Actors.male,155)).p
+    local p=Run.new(cart,route33(Actors.male)).p
     p.party=empty or nil
     Roster.prepare(cart,p)
     T.eq(#p.party,1,"a save without a party gets its starter")

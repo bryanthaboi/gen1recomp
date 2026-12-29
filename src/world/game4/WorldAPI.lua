@@ -1,6 +1,7 @@
 local DSPictures = require("src.mods.DSPictures")
 local DSSprites = require("src.mods.DSSprites")
 local DSWorldAPI = require("src.mods.DSWorldAPI")
+local Cart = require("src.import.gen4.Cart")
 local State = require("src.core.game4.State")
 local Ids = require("src.mods.gen4.Ids")
 local Records = require("src.mods.gen4.Records")
@@ -382,6 +383,7 @@ end
 local unsupported = { activeBlockAt = true, replaceBlock = true }
 return DSWorldAPI.new(N, function(name)
   if DSWorldAPI.methods[name] then return true end
-  return false, unsupported[name] and "not on HeartGold: its maps are 3D models, not blocks"
-    or "not available on HeartGold"
+  local label = Cart.labelFor()
+  return false, unsupported[name] and "not on " .. label .. ": its maps are 3D models, not blocks"
+    or "not available on " .. label
 end)

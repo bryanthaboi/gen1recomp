@@ -363,7 +363,8 @@ function Events:update(dt)
     local ok,kind,a,b,gear,marks=coroutine.resume(self.thread,self.value)
     self.value=nil
     if not ok then
-      error(("HeartGold field map %d, event %d: %s"):format(game.player.map,self.id,debug.traceback(self.thread,kind)))
+      error(("%s field map %d, event %d: %s"):format(game.label or "Johto",
+        game.player.map,self.id,debug.traceback(self.thread,kind)))
     end
     if coroutine.status(self.thread)~="dead" then return dispatch(self,kind,a,b,gear,marks) end
     local finished=clear(self)

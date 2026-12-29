@@ -1,16 +1,17 @@
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/gts_test.lua
+-- HEARTGOLD_ROM or SOULSILVER_ROM points to the player's cartridge.
 -- The GTS of the Global Terminal: its counter on both sides of a connection,
 -- and every way a Pokémon can go there and come back.
-local T=require("tests.harness").suite("HeartGold GTS")
+local Johto=require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label.." GTS")
 love=require("tests.gen4.support.screens").love()
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom or rom=="" then T.finish();return end
+local cart=Johto.open()
+if not cart then T.finish();return end
 local check,eq=T.check,T.eq
-local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
+local own=cart.version=="soulsilver" and 8 or 7
+local other=own==8 and 7 or 8
 local App=require("src.core.game4.gts.App")
 local Cargo=require("src.online.global.Cargo")
+local GameVersion=require("src.core.GameVersion")
 local Identity=require("src.core.game4.Identity")
 local Link=require("src.core.game4.global.Link")
 local Profile=require("src.core.game4.Profile")
@@ -24,14 +25,14 @@ local function mon(species,more)
   for k,v in pairs(more or {}) do out[k]=v end
   return out
 end
-local onix=mon(95,{level=27,item=233,ot="KAZ",otId=4,otGender=0,nickname="ROCKY"})
+local onix=mon(95,{level=27,item=233,ot="KAZ",otId=4,otGender=0,nickname="ROCKY",metGame=other})
 local server=require("tests.gen4.support.gts").new({{id="one",record=onix,
   mon={species=95,level=27,gender=1,form=0,nickname="ROCKY",ot="KAZ",item=233,shiny=false,pid=5},
-  wanted={species=25,gender=0,min=10,max=100},trainer={name="KAZ",gender=0,version="heartgold"}}})
+  wanted={species=25,gender=0,min=10,max=100},trainer={name="KAZ",gender=0,version=other==7 and "heartgold" or "soulsilver"}}})
 Link.transport=server.transport
 
 local r=Run.new(cart,(function()
-  local p=Profile.new(0,"Ethan")
+  local p=Profile.new(0,"Ethan",cart.version)
   p.starter,p.spawn,p.seen,p.caught=155,7,{},{}
   p.party={mon(155,{isStarter=true,nickname="EMBER"}),mon(64),mon(175,{egg=true,eggCycles=5}),mon(25,{item=17})}
   p.box={mon(11,{pcSlot=2}),mon(22,{pcSlot=40})}
@@ -55,6 +56,9 @@ end
 -- 1. What may go, and that it arrives as it left.
 do
   local cargo=Cargo.new(4,game)
+  eq(cargo:pack(p.party[2]).metGame,own,"a deposit carries the original edition")
+  eq(p.party[2].metGame,nil,"the local party is unchanged")
+  eq(cargo:pack(onix).metGame,other,"a second trade keeps the first trainer's edition")
   local function no(index,why) eq(cargo:refusal({where="party",index=index}),why,"refused: "..tostring(why)) end
   no(3,"egg");no(9,"missing");no(2,nil)
   p.party[2].form,p.party[2].species=1,172;no(2,"pichu")
@@ -113,6 +117,8 @@ local function deposit(species)
   press("z","z","down","z","z","z","z","z","z","z")
 end
 do
+  local saved=GameVersion.get()
+  GameVersion.set(other==7 and "heartgold" or "soulsilver")
   open();settle()
   check(says(4),"it asks what to do")
   press("z")
@@ -120,6 +126,8 @@ do
   check(says(27),"an Egg can't be offered")
   press("z","x")
   deposit(64)
+  GameVersion.set(saved)
+  eq(server.joined,game.version,"the GTS joins with the game in play even if another edition is selected")
   eq(#p.party,3,"Kadabra left the party")
   eq(require("src.core.game4.Records").get(p,45),1,"which is counted")
   eq(require("src.core.game4.Records").get(p,25),0,"but is no trade yet")
@@ -151,6 +159,7 @@ do
   server.held[op]={op=op,status="traded",with={name="KAZ"},record=onix}
   open();settle()
   eq(p.party[5].species,208,"Steelix came")
+  eq(p.party[5].metGame,other,"Steelix keeps its original edition after evolving")
   eq(p.party[5].item,nil,"without its Metal Coat")
   check(not p.globalTerminal.gts,"nothing is there anymore")
   press("z","x","z")

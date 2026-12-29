@@ -16,7 +16,7 @@ function Run.new(cart,player,opts)
   local self=setmetatable({cart=cart,messages={},battles={},names={},sounds={},refuse={},
     lose={},blackouts=0,-- the highest roll of a range, as math.random(a,b) would
     random=opts.random or function(a,b) return b or a or 100 end,onMessage=opts.onMessage},Run)
-  local game=Game.new()
+  local game=Game.new(cart.version)
   game.input:init(true)
   game.cart,game.strict=cart,true
   game.dialogue=require("src.core.game4.Dialogue").new(cart)

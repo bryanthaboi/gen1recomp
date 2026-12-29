@@ -25,6 +25,7 @@ local CODECS = {
     end,
   },
 }
+CODECS.soulsilver = CODECS.heartgold
 
 local MESSAGES = {
   unknown = "That is not a %s cartridge save.",
@@ -43,7 +44,12 @@ DSSave.VIDEO = "The saved Battle Video is not in the exported file."
 function DSSave.supported(version) return CODECS[version] ~= nil end
 
 function DSSave.recognized(bytes, version)
-  return CODECS[version] ~= nil and require(CODECS[version].image).recognized(bytes)
+  local codec = CODECS[version]
+  if not codec then return false end
+  local Image = require(codec.image)
+  if not Image.recognized(bytes) then return false end
+  local image = Image.open(bytes)
+  return image ~= nil and image:version() == version
 end
 
 local function message(key, version) return MESSAGES[key]:format(GameVersion.info(version).label) end
@@ -59,11 +65,11 @@ local override
 function DSSave.setCart(cart) override = cart end
 
 local function open(version)
-  if override then return override end
+  if override and override.version == version then return override end
   local CacheFs, prefix = require("src.import.CacheFs"), GameVersion.cachePrefix(version)
   local ok, cart = pcall(function()
     local found = require("src.online.xgen.DSData").cart(GameVersion.generation(version),
-      function(file) return CacheFs.readAt(prefix .. file) end)
+      function(file) return CacheFs.readAt(prefix .. file) end, version)
     found:member("a/0/0/2", 1)
     return found
   end)
@@ -71,10 +77,12 @@ local function open(version)
 end
 
 function DSSave.import(bytes, version)
-  local codec, cart = CODECS[version], open(version)
-  if not cart then return nil, message("missing", version) end
+  local codec = CODECS[version]
   local image, damage = require(codec.image).open(bytes)
   if not image then return nil, message(damage, version) end
+  if image:version() ~= version then return nil, message("unknown", version) end
+  local cart = open(version)
+  if not cart then return nil, message("missing", version) end
   local p, why = require(codec.save).read(cart, bytes)
   if not p then return nil, explain(why, version) end
   local ok, bad = pcall(codec.prepare, cart, p)
@@ -95,10 +103,11 @@ end
 
 function DSSave.intact(p, version)
   local bytes = ImagePack.unpack(p.rawImport)
-  return type(bytes) == "string" and require(CODECS[version].image).open(bytes) ~= nil
+  return DSSave.recognized(bytes, version)
 end
 
 function DSSave.export(p, version)
+  if p.version and p.version ~= version then return nil, message("unknown", version) end
   local codec, cart = CODECS[version], open(version)
   if not cart then return nil, message("missing", version) end
   local ok, bad = pcall(codec.prepare, cart, p)

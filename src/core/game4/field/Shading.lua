@@ -167,11 +167,12 @@ end
 -- AreaDataManager_Load and the special edge color table in Violet Gym.
 local gray, black = {4,4,4}, {0,0,0}
 local gym = {black, {9,9,9}, {16,11,4}, {20,28,31}}
-function Shading.finish(g, edges, colors, kind, map, dark, smooth)
+function Shading.finish(g, edges, colors, kind, map, dark, smooth, ink)
   edges:send("smoothed", smooth or false)
   edges:send("quantize", kind~=nil)
   edges:send("dark", dark or false)
-  if map==135 then edges:send("ink", unpack(gym))
+  if ink then edges:send("ink", unpack(ink))
+  elseif map==135 then edges:send("ink", unpack(gym))
   else edges:send("ink", kind==0 and black or gray, gray, gray, gray) end
   g.push("all")
   g.setColor(1,1,1,1)

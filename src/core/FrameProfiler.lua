@@ -154,8 +154,8 @@ end
 -- stack owns raw keys (onKeyPressed) and F3 is not bound to an action.
 -- `input` is the Input module (keyBindings); both lookups are pcall-guarded so
 -- a Gen 1/2/3 game without the field simply counts as "free".
-function FrameProfiler.keypressed(key, game, input) -- key is "f3"
-  local free = true
+function FrameProfiler.keypressed(key, game, input, isrepeat) -- key is "f3"
+  local free = not isrepeat
   local okTop, top = pcall(function()
     local stack = game and game.stack
     return stack and stack:top() or nil
@@ -163,10 +163,10 @@ function FrameProfiler.keypressed(key, game, input) -- key is "f3"
   if okTop and top and top.onKeyPressed then free = false end
   local okBind, bound = pcall(function()
     local kb = input and input.keyBindings
-    return kb and kb.f3 ~= nil
+    return input and input.captureArmed or kb and kb.f3 ~= nil
   end)
   if okBind and bound then free = false end
-  if game then game:keypressed(key) end
+  if game then game:keypressed(key, isrepeat) end
   if free then FrameProfiler.toggle() end
   return free
 end

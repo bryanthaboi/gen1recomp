@@ -56,6 +56,9 @@ do
   eq(table.concat(ModTargets.expand("all"), ","),
     table.concat(GameVersion.standardOrder(), ","), "all keeps launcher order and excludes previews")
   eq(ModTargets.expand("heartgold", 2), nil, "API 2 cannot target HeartGold")
+  eq(ModTargets.expand("soulsilver", 2), nil, "API 2 cannot target SoulSilver")
+  eq(ModTargets.supports(mf({ api = 3, games = { "heartgold" } }), "soulsilver"), false,
+    "HeartGold-only mods cannot run on SoulSilver")
   eq(ModTargets.expand("gen5", 2), nil, "API 2 cannot target Gen 5")
   eq(ModTargets.runsHere({ games = { "heartgold" } }, "heartgold", nil, true), false,
     "forcing a mod cannot add preview support")
@@ -68,7 +71,7 @@ do
   local ds = mf({ api = 3, games = { "gen5", "HeartGold", "gen 4", "black" },
     dependencies = { { id = "unova", games = "gen5" } },
     optional_dependencies = { { id = "johto", game = "heartgold" } } })
-  eq(list(ds), "heartgold,black", "DS aliases deduplicate in launcher order")
+  eq(list(ds), "heartgold,soulsilver,black", "DS aliases deduplicate in launcher order")
   eq(ModTargets.label(ds), "Gen 4+5", "the label includes both DS generations")
   eq(ModTargets.chip(mf({ api = 3, games = { "all" } })), "GEN 1+2+3",
     "all retains the standard generation list for API 3")

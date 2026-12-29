@@ -6,19 +6,21 @@ local CacheFs = require("src.import.CacheFs")
 local Extractor = {}
 Extractor.__index = Extractor
 
-function Extractor.new(data, manifest, progress, sha1)
-  local info = GameVersion.info("heartgold")
-  assert(#data == info.romSize and sha1 == info.sha1 and manifest.romSha1 == sha1
-    and manifest.gameCode == "IPKE", "Expected a verified US HeartGold ROM")
-  return setmetatable({cart = Cart.open(data), progress = progress}, Extractor)
+function Extractor.new(data, manifest, progress, sha1, version)
+  version = Cart.normalizeVersion(version)
+  local info = GameVersion.info(version)
+  assert(#data == info.romSize and GameVersion.acceptsSha1(version, sha1) and manifest.romSha1 == sha1
+    and manifest.gameCode == Cart.VERSION_CODES[version], "Expected a verified " .. info.label .. " ROM")
+  return setmetatable({cart = Cart.open(data, version), progress = progress, label = info.label}, Extractor)
 end
 
 function Extractor:run()
+  local label = self.label
   local count, pending = 0, 0
   local function write(bytes)
     count = count + 1
     assert(CacheFs.write(Cart.files[count], bytes))
-    self.progress(count, #Cart.files, "Importing HeartGold", count, #Cart.files)
+    self.progress(count, #Cart.files, "Importing " .. label, count, #Cart.files)
     -- LuaJIT frees the archives late, and phones do this import.
     pending = pending + #bytes
     if pending > 8*1024*1024 then collectgarbage(); pending = 0 end
@@ -36,17 +38,17 @@ function Extractor:run()
     write(bytes)
   end
   local sound = self.cart:readSound()
-  assert(sound:sub(1, 4) == "SDAT", "Missing HeartGold sound archive")
+  assert(sound:sub(1, 4) == "SDAT", "Missing " .. label .. " sound archive")
   write(sound)
   write(self.cart:readPhoneBook())
   local tutors = self.cart.read(Cart.tutors)
-  assert(#tutors % 8 == 0 and #tutors >= 493*8, "Missing HeartGold tutor moves")
+  assert(#tutors % 8 == 0 and #tutors >= 493*8, "Missing " .. label .. " tutor moves")
   write(tutors)
   local babies = self.cart.read(Cart.babies)
-  assert(#babies % 2 == 0 and #babies >= 494*2, "Missing HeartGold Egg species")
+  assert(#babies % 2 == 0 and #babies >= 494*2, "Missing " .. label .. " Egg species")
   write(babies)
   write(self.cart.read(Cart.azalea))
-  assert(count == #Cart.files, "Incomplete HeartGold import")
+  assert(count == #Cart.files, "Incomplete " .. label .. " import")
   self.cart = nil
 end
 

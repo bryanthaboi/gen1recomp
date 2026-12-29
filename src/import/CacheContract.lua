@@ -16,6 +16,7 @@ CacheContract.VERSION_FORMAT = {
   -- that stand beside the program's code (src/import/gen4/Tables.lua), so that
   -- later features need no further import.
   heartgold = "rom-cache-v5-heartgold:",
+  soulsilver = "rom-cache-v1-soulsilver:",
   -- Keep full v4 imports. A smaller host-only v4 is missing required files.
   black = "rom-cache-v4-black:",
   -- v11: Gen 2 maps carry their object list's ROM address, which a .sav
@@ -150,6 +151,7 @@ CacheContract.VERSION_REQUIRED_FILES = {
 
 CacheContract.VERSION_REQUIRED_FILES_OVERRIDE = {
   heartgold = require("src.import.gen4.Cart").files,
+  soulsilver = require("src.import.gen4.Cart").files,
   black = require("src.import.gen5.Cart").files,
   gold = {
     "data/generated/constants.lua",
@@ -1003,9 +1005,9 @@ local function gen2RomTextReady(fs)
   return true
 end
 
--- The small files added since v3 are checked in full, so a damaged one asks
--- for a re-import in the launcher instead of failing during play.
-local function heartgoldTablesReady(fs)
+-- Check the small tables in full, so a damaged one asks for a re-import
+-- in the launcher instead of failing during play.
+local function johtoTablesReady(fs)
   local Cart = require("src.import.gen4.Cart")
   local Narc = require("src.import.gen5.Narc")
   local routes, tutors = Cart.fileFor(Cart.azalea), Cart.fileFor(Cart.tutors)
@@ -1059,7 +1061,7 @@ end
 
 local function generatedDataReady(version, fs, sha1)
   if version == "black" then return blackArchivesReady(fs) end
-  if version == "heartgold" then return heartgoldTablesReady(fs) end
+  if GameVersion.engine(version) == "game4" then return johtoTablesReady(fs) end
   if GameVersion.generation(version) == 2 then return gen2RomTextReady(fs) end
   if version == "firered" or version == "leafgreen" then return frlgAnimReady(fs) end
   if not nativeRs(version) then return true end
@@ -1206,7 +1208,7 @@ function CacheContract.sourceTreeHasData(version)
       end
     end
   end
-  if nativeRs(version) or GameVersion.generation(version) == 2 or version == "black" then
+  if nativeRs(version) or GameVersion.generation(version) == 2 or GameVersion.cartShape(version) == "nds" then
     local exact = {
       readHeader = headerReader(love.filesystem, prefix),
       read = function(path)
@@ -1256,7 +1258,7 @@ local function sourceReady(version, fs, semantic)
   if not complete then return nil end
   local first = prefix .. CacheContract.requiredFiles(version, semantic)[1]
   if fs.getRealDirectory(first) ~= fs.getSource() then return nil end
-  if nativeRs(version) or GameVersion.generation(version) == 2 or version == "black" then
+  if nativeRs(version) or GameVersion.generation(version) == 2 or GameVersion.cartShape(version) == "nds" then
     local source = fs.getSource()
     for _, path in ipairs(CacheContract.requiredFiles(version, semantic)) do
       if fs.getRealDirectory(prefix .. path) ~= source then return nil end
@@ -1295,7 +1297,7 @@ function CacheContract.inspect(version, fs, opts)
   if not complete then
     return nil, "not_imported", "required cache file is missing: " .. tostring(missing)
   end
-  if nativeRs(version) or version == "heartgold" or version == "black" then
+  if nativeRs(version) or GameVersion.cartShape(version) == "nds" then
     local relative = {
       readHeader = headerReader(fs, prefix),
       read = function(path) return readAt(fs, prefix .. path) end,

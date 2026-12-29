@@ -1,5 +1,6 @@
--- Native Rock Smash encounter and item rolls from a/0/3/7 and a/2/5/3
+-- Native Rock Smash rolls from the version’s encounter archive and a/2/5/3
 -- (src/field/rock_smash_item.c, src/field/encounter_check.c).
+local Cart = require("src.import.gen4.Cart")
 local Binary = require("src.import.gen5.Binary")
 local Maps = require("src.core.game4.Maps")
 local RockSmash = {}
@@ -16,11 +17,24 @@ local itemThresholds = {25, 45, 55, 65, 75, 85, 95, 100}
 
 -- HeartGold item tables from src/field/rock_smash_item.c (#ifdef HEARTGOLD),
 -- indexed by ROCK_SMASH_TYPE_* (0 Default, 1 Ruins of Alph, 2 Cliff Cave).
+-- Verified at OV1 0x23D04..0x23D34 in US HeartGold (IPKE).
 RockSmash.items = {
   [0] = {39, 28, 93, 72, 73, 75, 74, 91},
   [1] = {72, 74, 101, 39, 73, 75, 103, 29},
   [2] = {39, 88, 89, 72, 74, 100, 100, 106},
 }
+
+-- SoulSilver item tables verified at OV1 0x23D04..0x23D34 in Europe v10
+-- SoulSilver (IPGE): Dome Fossil (102) and Root Fossil (99) replace Helix/Claw.
+RockSmash.ssItems = {
+  [0] = {39, 28, 93, 72, 73, 75, 74, 91},
+  [1] = {73, 75, 102, 39, 72, 74, 103, 29},
+  [2] = {39, 88, 89, 73, 75, 99, 99, 106},
+}
+
+function RockSmash.itemsFor(cart)
+  return (cart and cart.version == "soulsilver") and RockSmash.ssItems or RockSmash.items
+end
 
 local itemCache = setmetatable({}, {__mode="k"})
 local encCache = setmetatable({}, {__mode="k"})
@@ -45,7 +59,8 @@ function RockSmash.encounterTable(cart, bank)
   if not byCart then byCart = {}; encCache[cart] = byCart end
   local cached = byCart[bank]
   if cached ~= nil then return cached or nil end
-  local ok, raw = pcall(cart.member, cart, "a/0/3/7", bank)
+  local archive = Cart.encounterArchive(cart)
+  local ok, raw = pcall(cart.member, cart, archive, bank)
   if not ok or not raw or #raw < 0x80 then byCart[bank] = false; return nil end
   local r = Binary.reader(raw)
   local parsed = {
@@ -119,9 +134,9 @@ function RockSmash.rollEncounter(cart, tbl, lead, weather, random)
 end
 
 -- CheckRockSmashItemDrop & Task_GetRockSmashItem (src/field/rock_smash_item.c).
-function RockSmash.rollItem(params, followMonUsingHm, lead, random)
+function RockSmash.rollItem(params, followMonUsingHm, lead, random, itemsTable)
   if not params or (params.odds or 0) <= 0 then return nil end
-  local list = RockSmash.items[params.kind]
+  local list = (itemsTable or RockSmash.items)[params.kind]
   if not list then return nil end
   random = random or math.random
   local ability = lead and lead.ability or 0
@@ -155,7 +170,7 @@ function RockSmash.check(game, followMonUsingHm, random)
     if species then return false, 0, species, level end
   end
   local params = RockSmash.itemParams(cart, mapId)
-  local item = RockSmash.rollItem(params, followMonUsingHm, lead, rng)
+  local item = RockSmash.rollItem(params, followMonUsingHm, lead, rng, RockSmash.itemsFor(cart))
   if item then return true, item end
   return false, 0
 end

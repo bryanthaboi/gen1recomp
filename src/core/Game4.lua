@@ -1,4 +1,4 @@
--- US HeartGold native preview. Keep the saved field state separate from
+-- US HeartGold and SoulSilver. Keep the saved field state separate from
 -- transient animation, menu, battle, GPU and cartridge resources.
 local Records = require("src.core.game4.Records")
 local Runtime=require("src.mods.Runtime")
@@ -90,8 +90,10 @@ local starters = {152, 155, 158}
 local shared={init=true, update=true, endFrame=true, discardCatchup=true, STEP=true, refreshPeriod=true}
 local Clock={__index=function(_,key) if shared[key] then return FixedStep[key] end end}
 
-function Game4.new()
-  local self=setmetatable({time = 0, stride = 0, toastTimer = 0, input = Input,
+function Game4.new(version)
+  version = Cart.normalizeVersion(version)
+  local self=setmetatable({version = version, label = Cart.labelFor(version),
+    time = 0, stride = 0, toastTimer = 0, input = Input,
     options=SaveData.defaultOptions(), clock=setmetatable({}, Clock)}, Game4)
   self.clock:init(function(dt)
     self:step(dt)
@@ -116,12 +118,12 @@ function Game4:load()
   Game4.seed()
   -- Finding the slot can migrate a flat save and register slot1. Keep that
   -- registry in the options snapshot used by F6 and speed changes.
-  SaveData.saveFilename("heartgold")
+  SaveData.saveFilename(self.version)
   TouchControls:init()
   TouchControls:setHotkeyHandler(function(action,pressed) self:skinAction(action,pressed) end)
   self.touchControls = TouchControls
   self:applyOptions(SaveData.loadOptions())
-  self.cart = Cart.cached()
+  self.cart = Cart.cached(self.version)
   ModHost.start(self)
   self.world = World.new(self.cart)
   self.dialogue = Dialogue.new(self.cart)
@@ -140,17 +142,20 @@ function Game4:load()
   DSHost.ready(self)
 end
 
--- OS_ResetSystem after the credits: the opening movie again, and the save read
+-- OS_ResetSystem after the credits or Frontier: the opening movie and the save read
 -- back from disk. Nothing of the old session may be left.
 local session={"pc","events","motion","follower","battle","runNext","deferred","buffer","slide","dialog","pages","after",
   "prompt","no","choice","inspectChoice","confirmChoice","previewCry","list","menu","fieldPanel","namingScreen",
   "fade","shade","route","tapMark","lowerTap","unlock","menuAway","pressing","scriptDoor","fishing","stepUntil","bumpUntil","matTime",
   "blockedDir","wild","avatarBits","poisonAt","toast","ice","bike","turnGrace","skipStep","showMoney",
-  "showSavings","release","mayRelease","comeOut","tucked","floorBox","alarm","phone","lastSelection","hooked","more","marks","followingMon","boxes","player"}
+  "showSavings","release","mayRelease","comeOut","tucked","floorBox","alarm","phone","lastSelection","hooked","more","marks","followingMon","boxes",
+  "bikeLocked","bagPlace","lowerMenu","dowsing","frontier","union","scratched","entered","judged","saveDesk","keepSong","asks",
+  "extraKey","itemKey","shortcutHint","player"}
 function Game4:restart()
+  Plaza.close(self)
   for _,key in ipairs(session) do self[key]=nil end
   self.toastTimer,self.areaTimer=0,0
-  self.audio.theme=nil
+  if self.audio.restart then self.audio:restart() else self.audio.theme=nil end
   self.world=World.new(self.cart)
   self.scene=Scene.new(self.cart,self.world)
   self.title=require("src.core.game4.Title").new(self,self:openSlot())
@@ -164,15 +169,15 @@ function Game4:openSlot()
   local save,note=Profile.open(self.world,function(p)
     SaveCheck.prepare(self.cart,p)
     Roamer.prepare(self.cart,p)
-  end)
+  end,self.version)
   self.hasSave=save~=nil
   self.recovered,self.refused=save and note,not save and note or nil
-  self.nextSlot=Profile.nextSlot()
+  self.nextSlot=Profile.nextSlot(self.version)
   return save
 end
 
 function Game4:changeSlot()
-  SaveData.setActiveSlot("heartgold",self.nextSlot)
+  SaveData.setActiveSlot(self.version,self.nextSlot)
   return self:openSlot()
 end
 
@@ -195,6 +200,10 @@ function Game4:skinAction(action,pressed)
     end
   elseif action=="fast_forward_toggle" then
     if pressed then self:_cycleSpeed(1) end
+  elseif action=="cycle_zoom" and pressed then self:zoomStep()
+  elseif action=="toggle_screens" and pressed then self:toggleScreens()
+  elseif action=="item_1" and pressed then self.extraKey="y"
+  elseif action=="item_2" and pressed then self.extraKey="u"
   elseif action=="menu" and pressed and self:roaming() then
     self.route=nil
     self:action("escape")
@@ -242,22 +251,41 @@ function Game4:speedCategory()
   return "overworld"
 end
 
+local function selectedSpeed(self)
+  -- Start each opening at normal speed until the player changes it.
+  if self.title then return self.title.speed or 1 end
+  return GameSpeed.clamp(self.options[GameSpeed.optionKey(self:speedCategory())])
+end
+
 local function nativeSpeed(self)
   if self.speedOverride then return GameSpeed.clamp(self.speedOverride) end
-  -- So do the scenes after a League win, whose music has a fixed length.
-  if self.title or self.pc and self.pc.realtime then return 1 end
-  return GameSpeed.clamp(self.options[GameSpeed.optionKey(self:speedCategory())])
+  if self.pc and self.pc.realtime then return 1 end
+  return selectedSpeed(self)
 end
 
 function Game4:logicSpeed()
   return DSHost.speed(self,nativeSpeed)
 end
 
+local function shortcut(self,text)
+  self.shortcutHint={text=text,remaining=1.3}
+end
+
+function Game4:toggleScreens()
+  self.options.dualScreen=not self.dualScreen
+  self:applyOptions()
+  shortcut(self,self.dualScreen and "Dual screens" or "Single screen")
+  return self:writeOptions()
+end
+
 function Game4:_cycleSpeed(dir)
-  local speed=GameSpeed.step(self.options[GameSpeed.optionKey(self:speedCategory())],dir)
+  if self.pc and self.pc.realtime then return end
+  local speed=GameSpeed.step(selectedSpeed(self),dir)
+  if self.title then self.title.speed=speed end
   for _,category in ipairs(GameSpeed.CATEGORIES) do
     self.options[GameSpeed.optionKey(category)]=speed
   end
+  shortcut(self,"Speed  "..speed.."×")
   self:writeOptions()
 end
 
@@ -265,6 +293,7 @@ function Game4:zoomStep(dir)
   if self.title or self.battle or self.menu or self.dialog or self.choice or self.list
       or self.namingScreen or self.pc or not self.player or (self.events and self.events.thread) then return end
   Preferences.zoom(self.options,dir)
+  shortcut(self,"Zoom  "..require("src.render.Zoom").offsetLabel(self.options.zoom))
   DeferredWrite.schedule("options",function() self:writeOptions() end)
 end
 
@@ -278,7 +307,7 @@ function Game4:naming(kind,mon,after)
 end
 
 function Game4:newGame(sprite,name)
-  self.player=Profile.new(sprite,name)
+  self.player=Profile.new(sprite,name,self.version)
   State.adopt(self,true)
   self:place(true)
   self.fade=0.22
@@ -340,13 +369,13 @@ function Game4:write()
   if not ran then error(ok,0) end
   if ok then
     self.hasSave,self.refused = true,nil
-    pcall(Profile.keepSlot) -- the save itself is safe either way
+    pcall(Profile.keepSlot,self.version) -- the save itself is safe either way
   end
   return ok
 end
 
 function Game4:unsaved(why,wait)
-  Logger.warn("HeartGold was not saved: %s",why)
+  Logger.warn("%s was not saved: %s",self.label or "HeartGold",why)
   if wait then self:notice("The game can't be saved now.")
   else self:say("The game was not saved. Your last save is safe.\r"..why) end
 end
@@ -853,6 +882,11 @@ end
 
 function Game4:update(dt)
   if self.paused then return end
+  -- Keep the shortcut visible for the same duration even at 200×.
+  if self.shortcutHint then
+    self.shortcutHint.remaining=self.shortcutHint.remaining-dt
+    if self.shortcutHint.remaining<=0 then self.shortcutHint=nil end
+  end
   DeferredWrite.tick()
   dt = math.min(dt, 0.1)
   self.frameSpeed=self:logicSpeed()
@@ -1106,6 +1140,10 @@ function Game4:draw()
     self:screen(1)
     g.push("all");g.scale(2);DSScreens.draw(self);g.pop()
   end
+  if self.shortcutHint then
+    self:screen(1)
+    g.push("all");g.origin();g.scale(2);self.hud:shortcut(self.shortcutHint.text);g.pop()
+  end
   DSRender.begin(self)
   g.setColor(1, 1, 1, 1)
   Preferences.present(self.canvas,self.dualScreen and self.bottom or nil)
@@ -1208,15 +1246,13 @@ end
 local function usingPad(game)
   if game.touchControls then game.touchControls:noteGamepad() end
 end
-function Game4:keypressed(key)
+function Game4:keypressed(key,isrepeat,scancode)
+  -- Input tracks holds. A repeated press would also cancel an armed binding.
+  if isrepeat then return end
   if not Input.captureArmed and not (Input.keyBindings and Input.keyBindings[key]) then
-    if key=="f6" then
-      self.options.dualScreen=not self.dualScreen
-      self:applyOptions()
-      return self:writeOptions()
-    end
+    if key=="f6" then return self:toggleScreens() end
     if key=="y" or key=="u" or key=="c" then self.extraKey=key; return end
-    local hot=Input.hotkeyKey(key)
+    local hot=Input.hotkeyKey(key,scancode)
     if hot=="1" or hot=="0" then return self:_cycleSpeed(hot=="1" and 1 or -1) end
     if hot=="4" then return self:zoomStep() end
     if key=="-" or key=="kp-" then return self:zoomStep(-1) end
@@ -1265,13 +1301,19 @@ function Game4:gamepadaxis(joystick,axis,value)
 end
 
 function Game4:joystickpressed(joystick,button)
-  local map=require("src.core.GamepadMap")
-  if map.ignoreRawForJoystick(joystick) or map.isAccelerometer(joystick) then return end
+  if GamepadMap.ignoreRawForJoystick(joystick) or GamepadMap.isAccelerometer(joystick) then return end
   usingPad(self)
-  local action=not Input.captureArmed and Input:joyAction(button)
-  if action then return self:_cycleSpeed(action=="speedUp" and 1 or -1) end
-  if not Input.captureArmed and not (Input.joyBindings and Input.joyBindings[button]) then
-    self:face(map.RAW_TO_GAMEPAD_BUTTON[button])
+  if not Input.captureArmed then
+    local action=Input:joyAction(button)
+    if action then return self:_cycleSpeed(action=="speedUp" and 1 or -1) end
+    local pad=GamepadMap.mapRawToGamepadButton(button)
+    if pad and not Input.joyBindings[button] then
+      action=Input:padAction(pad,true)
+      if action then return self:_cycleSpeed(action=="speedUp" and 1 or -1) end
+      local binding=Input.padBindings[pad]
+      if binding then return Input:sourcePress(binding,"joy:"..button) end
+      self:face(GamepadMap.mapLauncherButton(pad))
+    end
   end
   Input:joystickpressed(joystick,button)
 end
@@ -1280,11 +1322,12 @@ for _, name in ipairs({"keyreleased","gamepadreleased","joystickreleased"}) do
   Game4[name] = function(_, ...) Input[name](Input, ...) end
 end
 function Game4:joystickaxis(joystick,axis,value)
-  -- A phone's motion sensor can be listed as a joystick.
-  if math.abs(value)>0.5 and not require("src.core.GamepadMap").isAccelerometer(joystick) then usingPad(self) end
-  Input:joystickaxis(joystick,axis,value)
+  if GamepadMap.ignoreRawForJoystick(joystick) or GamepadMap.isAccelerometer(joystick) then return end
+  -- The bindings menu records these directions as leftstick_* buttons.
+  if axis==1 or axis==2 then self:gamepadaxis(joystick,axis==1 and "leftx" or "lefty",value) end
 end
 function Game4:joystickhat(joystick,hat,direction)
+  if GamepadMap.ignoreRawForJoystick(joystick) or GamepadMap.isAccelerometer(joystick) then return end
   if direction~="c" then usingPad(self) end
   Input:joystickhat(joystick,hat,direction)
 end

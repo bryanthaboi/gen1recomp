@@ -34,7 +34,7 @@ function Entry.text(self,kit,species,caught,language)
     kit:print(text:message(Language.category(language),known,nil,true) or "",244,104,18,1,2,1,"right")
   else Entry.measures(self,kit,known) end
   if not caught then return end
-  local lines,wide=text:message(Language.words(language),species,nil,true) or "",0
+  local lines,wide=text:message(Language.words(language,self.cart),species,nil,true) or "",0
   for line in (lines.."\n"):gmatch("(.-)\n") do wide=math.max(wide,kit.ui.normal:width(line)) end
   kit:print(lines,16+math.floor((224-wide)/2),136,18,1,2,1)
 end

@@ -14,7 +14,7 @@ local function game(registry, value, manifest)
   return { mods = loader, player = {} }
 end
 
-for _, version in ipairs({ "heartgold", "black" }) do
+for _, version in ipairs({ "heartgold", "soulsilver", "black" }) do
   local function caps(g) return Caps.compute({ version = version, game = g, vanillaFingerprint = "abcd" }) end
   T.check(not Caps.empty(caps({})), version .. " joins with its data when there are no mods")
   T.check(not Caps.empty(caps(game("sprites", { png = "a" }))), version .. " still does with a picture mod")

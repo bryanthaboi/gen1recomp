@@ -1,7 +1,7 @@
--- Persistent roaming Pokémon: Raikou and Entei in Johto, Latias in Kanto. From
+-- Persistent roaming Pokémon: Raikou and Entei in Johto, a twin in Kanto.
 -- src/roamer.c, src/field_roamer.c, field/encounter_check.c and
 -- field/field_move_cut_in_effects.c. Suicune stays on its own story scripts.
--- Latios (3) roams in SoulSilver. Here he only ever stands in Pewter City.
+-- Latias (2) roams in HeartGold and Latios (3) in SoulSilver.
 local DSHooks=require("src.mods.DSHooks")
 local Runtime=require("src.mods.Runtime")
 local Ids=require("src.mods.gen4.Ids")

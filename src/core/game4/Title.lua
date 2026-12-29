@@ -3,7 +3,7 @@ local Art = require("src.core.game4.TitleArt")
 local Actors = require("src.core.game4.Actors")
 local Font = require("src.core.game4.Font")
 local Intro = require("src.core.game4.field.Intro")
-local HallOfFame = require("src.core.game4.HallOfFame")
+local UnionRoom = require("src.core.game4.field.UnionRoom")
 local State = require("src.core.game4.State")
 local Delete = require("src.core.game4.title.Delete")
 local Flight = require("src.core.game4.title.Flight")
@@ -14,7 +14,7 @@ Title.__index = Title
 
 local white = {1,1,1}
 local whiteText = {color = white, shadow = {10/31, 11/31, 10/31}, align = "center"}
-local startInk = {27/31, 8/31, 0}
+local goldInk, silverInk = {27/31, 8/31, 0}, {0, 28/31, 1}
 local mainRows = {{24,8,184,80}, {24,104,184,32}, {24,152,184,32}}
 local replaceRows = {{32,112,192,24}, {32,152,192,24}}
 -- With a save in another slot, the menu has a fourth row to change slots.
@@ -42,8 +42,9 @@ local function layout(self,game)
 end
 
 function Title.new(game, save)
+  local label = game.label or "HeartGold"
   local function msg(bank, id)
-    local text = assert(game.dialogue:message(bank, id), "Missing HeartGold menu text")
+    local text = assert(game.dialogue:message(bank, id), "Missing " .. label .. " menu text")
     return text
   end
   local logo, logoX, logoY = Art.logo(game.cart)
@@ -203,7 +204,8 @@ function Title:action(game, key)
     local tick=titleTick(self,game)
     if self.exitAt or self.service or self.wipeAt or tick<Flight.delay then return end
     self.exitAt=tick
-    game.audio:cry(250,nil,48)
+    local mascot = game.version == "soulsilver" and 249 or 250
+    game.audio:cry(mascot,nil,48)
     return
   end
   if key == "x" or key == "escape" then
@@ -249,7 +251,7 @@ function Title:action(game, key)
       end)
     end
     game.title, game.player = nil, self.save
-    HallOfFame.wake(self.save)
+    UnionRoom.resume(self.save)
     game:place()
   elseif mode == "replace" then
     if i == 2 then return enter(self, game, "menu", 2) end
@@ -303,7 +305,7 @@ local function drawTitle(self,game)
   local tick=titleTick(self,game)
   local elapsed=self.exitAt and tick-self.exitAt
   local dual=game.dualScreen
-  local opacity,offset,prompt=Flight.overlay(tick,self.exitAt,dual)
+  local opacity,offset,prompt=Flight.overlay(tick,self.exitAt,dual,game.version)
   self.flight=self.flight or require("src.core.game4.title.Renderer").new(game.cart)
   g.draw(self.sky, 0, 0)
   g.setColor(12/31,12/31,12/31,Flight.glow(tick)/160) -- src/title_screen.c:683
@@ -314,7 +316,7 @@ local function drawTitle(self,game)
   if dual then Opening:blend(self.logo,opacity,self.logoX,self.logoY-15+offset) -- src/title_screen.c:853
   else
     g.setColor(1,1,1,opacity/31)
-    g.draw(self.logo,128,3+offset,0,0.5,0.5,113,0)
+    g.draw(self.logo,128,3+offset,0,0.5,0.5,self.logo:getWidth()/2,0)
   end
   if not dual then
     g.setColor(0.14,0.08,0.20,0.68)
@@ -328,7 +330,8 @@ local function drawTitle(self,game)
     else self.flight:draw(tick,self.exitAt or tick,true) end
   end
   if prompt and not elapsed then
-    -- A light edge makes the original orange prompt readable over the sky.
+    local startInk = game.version == "soulsilver" and silverInk or goldInk
+    -- A light edge makes the prompt readable over the single-screen backdrop.
     local x = math.floor((256 - self.font:width(self.start) - #self.start + 1) / 2)
     for ch in self.start:gmatch(".") do
       if not dual then self.font:draw(ch, x, 160, {color = white, shadow = white}) end

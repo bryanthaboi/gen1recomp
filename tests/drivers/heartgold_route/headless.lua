@@ -56,6 +56,9 @@ function files.getSourceBaseDirectory() return "." end
 function files.isFused() return false end
 function files.load(path) return loadfile(profile.."/"..path) end
 
+local version=os.getenv("HGSS_GAME") or "heartgold"
+assert(version=="heartgold" or version=="soulsilver","HGSS_GAME must be heartgold or soulsilver")
+require("src.core.GameVersion").set(version)
 local checkpoints=require("tests.drivers.heartgold_route.checkpoints")
 if not phase then
   assert(#arg>0,"Name the phases to play")
@@ -100,9 +103,15 @@ love={graphics=graphics,filesystem=files,image={newImageData=function() return t
   timer={getTime=os.clock,getDelta=function() return 1/60 end},math={random=math.random,newTransform=function() return thing end},data=quiet(),
   getVersion=function() return 11,5,0 end}
 
-local rom=assert(read(assert(os.getenv("HEARTGOLD_ROM"),"Set HEARTGOLD_ROM")),"No ROM")
+local name=version:upper().."_ROM"
+local rom=assert(read(assert(os.getenv(name),"Set "..name)),"No ROM")
 local Cart=require("src.import.gen4.Cart")
-Cart.cached=function() return Cart.open(rom) end
+Cart.cached=function(id) assert(id==version);return Cart.open(rom,id) end
+-- Exercise the gift menus offline with the same event catalog as the menu
+-- tests. Live offers depend on the date and may not include a given event.
+local feed=require("src.online.GiftFeed")
+feed.fetch=function(id) assert(id==version);return {status="ok"} end
+feed.poll=function() return "ok",require("src.core.game4.MysteryGift").list end
 -- Silence that still knows whether the radio plays.
 package.loaded["src.core.game4.Audio"]={new=function()
   local function off(self) self.radio=nil;return false end
@@ -113,7 +122,7 @@ end}
 local real=os.getenv
 os.getenv=function(name) return name=="POKEPORT_IDENTITY" and "heartgold-test-headless" or name~="HEARTGOLD_CAPTURES" and real(name) or nil end
 
-local Game=require("src.core.Game4").new()
+local Game=require("src.core.Game4").new(version)
 Game:load()
 local every,frame=tonumber(real("HEARTGOLD_DRAW") or 0),0
 if real("HEARTGOLD_DUAL")=="1" then Game.options.dualScreen=true Game:applyOptions() end

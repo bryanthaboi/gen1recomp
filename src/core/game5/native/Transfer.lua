@@ -319,7 +319,7 @@ function Transfer:draw(screen)
   end
   local start=page(self)
   if #self.rows==0 then
-    block(font,self.lab and "Drop a HeartGold RECOMP save or a decoded .pk4 box file here."
+    block(font,self.lab and "Drop an HG/SS RECOMP save or a decoded .pk4 box file here."
       or "Drop a decoded event .pk4 box file here.",38)
     block(small,self.lab and "Choose six Pokémon. Eggs and Pokémon with HM moves cannot transfer."
       or "Only eligible event Celebi, Raikou, Entei and Suicune can use the Relocator.",93)

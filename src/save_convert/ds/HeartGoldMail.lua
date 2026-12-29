@@ -1,6 +1,7 @@
 local ffi = require("ffi")
 local bit = require("bit")
 local Binary = require("src.import.gen5.Binary")
+local Cart = require("src.import.gen4.Cart")
 local Forms = require("src.core.game4.Forms")
 local Inventory = require("src.core.game4.Inventory")
 local Text = require("src.save_convert.ds.Text")
@@ -34,7 +35,7 @@ local function species(icon)
   if shapes[icon] then return shapes[icon][1], shapes[icon][2] end
 end
 
-function HeartGoldMail.read(data)
+function HeartGoldMail.read(data, cart)
   local kind = HeartGoldMail.kind(data)
   if not kind then return end
   local r = Binary.reader(data)
@@ -48,6 +49,7 @@ function HeartGoldMail.read(data)
   if not author then stop("author", bad) end
   local letter = { kind = kind, author = author, gender = math.min(2, r.u8(4)), otId = r.u32(0) % 65536,
     icons = {}, messages = {} }
+  if r.u8(6) ~= Cart.gameVersionId(cart) then letter.authorGame = r.u8(6) end
   for i = 0, 2 do
     local id, form, egg = species(r.u16(0x18 + i * 2) % 4096)
     if id and r.u16(0x18 + i * 2) ~= NONE then
@@ -71,10 +73,10 @@ function HeartGoldMail.read(data)
 end
 
 -- src/mail.c:43
-function HeartGoldMail.blank()
+function HeartGoldMail.blank(cart)
   local out = ffi.new("uint8_t[56]")
   ffi.fill(out + 7, 23, 0xFF)
-  out[5], out[6] = 2, 7
+  out[5], out[6] = 2, Cart.gameVersionId(cart)
   for i = 0, 2 do
     ffi.fill(out + 0x20 + i * 8, 2, 0xFF)
     ffi.fill(out + 0x24 + i * 8, 4, 0xFF)
@@ -83,13 +85,13 @@ function HeartGoldMail.blank()
 end
 
 function HeartGoldMail.write(cart, letter)
-  if not letter then return HeartGoldMail.blank() end
-  local out = ffi.new("uint8_t[56]", HeartGoldMail.blank())
+  if not letter then return HeartGoldMail.blank(cart) end
+  local out = ffi.new("uint8_t[56]", HeartGoldMail.blank(cart))
   local function put(at, value) out[at], out[at + 1] = value % 256, math.floor(value / 256) end
   local units, bad = Text.write(letter.author, 4, 7)
   if not units then stop("author", bad) end
   put(0, letter.otId or 0)
-  out[4], out[7] = letter.gender or 0, letter.kind
+  out[4], out[6], out[7] = letter.gender or 0, letter.authorGame or Cart.gameVersionId(cart), letter.kind
   for i, unit in ipairs(units) do put(6 + i * 2, unit) end
   local flags = 0
   for i = 0, 2 do

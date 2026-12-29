@@ -1,11 +1,9 @@
 -- Every way between maps, with all regions open at once: doors, lifts, warp
 -- panels, escalators, and water that is not simply water.
-local T=require("tests.harness").suite("HeartGold warps")
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom then T.finish();return end
-local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
+local Johto = require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label .. " warps")
+local cart = Johto.open()
+if not cart then T.finish(); return end
 local Maps=require("src.core.game4.Maps")
 local today=require("tests.gen4.support.regions").first
 for id,row in pairs(Maps.all) do Maps[id]=row end
@@ -151,7 +149,7 @@ end
 
 -- Now through Game4, without the maps' own scripts.
 local function player(map,x,z,dir)
-  local p=Profile.new(0,"Ethan")
+  local p=Profile.new(0,"Ethan",cart.version)
   p.party={{species=155,level=20,moves={33,43},isStarter=true}}
   p.box,p.starter={},155
   p.map,p.x,p.z,p.dir=map,x,z,dir
@@ -159,7 +157,7 @@ local function player(map,x,z,dir)
 end
 local heard
 local function open(p)
-  local game=Game.new()
+  local game=Game.new(cart.version)
   game.input:init(true)
   heard={}
   game.audio={update=noop,cry=noop,play=noop,stopEffect=noop,effect=function(_,id) heard[id]=(heard[id] or 0)+1 end}

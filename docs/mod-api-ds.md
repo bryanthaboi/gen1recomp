@@ -1,7 +1,9 @@
-# Gen1Recomp mod API 3 for HeartGold and Black
+# Gen1Recomp mod API 3 for HeartGold, SoulSilver and Black
 
-[HeartGold](heartgold.md) and [Black](black.md) both support API 3 mods
+[HeartGold](heartgold.md), [SoulSilver](soulsilver.md) and [Black](black.md) support API 3 mods
 and can run the same mod in the [combined launcher](johto-unova.md).
+The HeartGold capability tables also apply to SoulSilver. Each edition
+has its own saves, mod storage and option schemas.
 
 ## Try a mod
 
@@ -23,7 +25,7 @@ logs each map entry without changing a save or requesting permissions.
   "name": "Map Log",
   "version": "1.0.0",
   "api": 3,
-  "games": ["heartgold", "black"],
+  "games": ["heartgold", "soulsilver", "black"],
   "entry": "main.lua"
 }
 ```
@@ -40,9 +42,10 @@ end
 
 ### Targeting and startup
 
-- Use `heartgold` or `gen4` for generation 4, `black` or `gen5` for generation 5.
+- Use `heartgold` or `soulsilver` for a single edition, or `gen4` for both.
+  Use `black` or `gen5` for generation 5.
   The same tokens work in [dependency scopes](modding.md#declaring-dependencies--scoping).
-  To include earlier games too, use `["all", "heartgold", "black"]`.
+  To include earlier games too, use `["all", "gen4", "black"]`.
   `all` alone covers Gen 1–3. Omitting `games`, setting `gen2compat` or
   forcing compatibility cannot enable a DS target. API 1 and 2 cannot run here.
 - The launcher stores enablement per game. Eligible mods default to enabled
@@ -90,7 +93,7 @@ The launcher reads `options_schema` before first boot, without running
 `main.lua`. That file takes precedence. If you only use `mod.options:define`,
 launch the game once with the mod enabled. After a successful load, the
 launcher reads the matching mod ID and version from
-`mod_option_schemas_heartgold.json` or `mod_option_schemas_black.json`.
+`mod_option_schemas_heartgold.json`, `mod_option_schemas_soulsilver.json` or `mod_option_schemas_black.json`.
 These files describe rows. The [shared schema export](mod-option-schema.md)
 remains separate.
 
@@ -998,7 +1001,8 @@ serializable values that follow normal saves. Entry-time values seed a
 missing mod bucket. Read through the API again after Continue or a console
 switch. A cached table can still point to the previous adventure.
 
-- **HeartGold** embeds `modData[mod.id]` in `saves/heartgold/slot*.lua`.
+- **HeartGold and SoulSilver** embed `modData[mod.id]` in
+  `saves/heartgold/slot*.lua` and `saves/soulsilver/slot*.lua` respectively.
   New Game gets a fresh playthrough identity. Continue applies
   `save.loading` and migrations to a draft before opening it. Invalid edits
   are discarded. Keep metadata, options and the mod data container intact.

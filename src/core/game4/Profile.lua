@@ -1,4 +1,5 @@
 local Actors = require("src.core.game4.Actors")
+local Cart = require("src.import.gen4.Cart")
 local Maps = require("src.core.game4.Maps")
 local Rng = require("src.core.game4.Rng")
 local SaveData = require("src.core.SaveData")
@@ -6,8 +7,8 @@ local SaveSerializer = require("src.core.SaveSerializer")
 local Travel = require("src.core.game4.field.Travel")
 local Profile = {}
 
-function Profile.new(sprite, name)
-  return {engine="game4", version="heartgold", schema=1, map=64, x=6, z=6,
+function Profile.new(sprite, name, version)
+  return {engine="game4", version=Cart.normalizeVersion(version), schema=1, map=64, x=6, z=6,
     dir="down", wins=0, sprite=sprite, name=name, trainerId=math.random(0,65535), secretId=Rng.random(0,65535),
     friendName=sprite == Actors.male and "Lyra" or "Ethan", started=os.date("%b %d, %Y")}
 end
@@ -349,9 +350,10 @@ end
 
 -- Why a save can't be continued, or nil when it can. A map without its data
 -- counts as a missing place.
-function Profile.refusal(world, p)
+function Profile.refusal(world, p, expectedVersion)
   if type(p)~="table" then return "unreadable" end
-  if p.engine~="game4" or p.version~="heartgold" or p.schema~=1 then return "content" end
+  local version=Cart.normalizeVersion(expectedVersion or world.cart and world.cart.version)
+  if p.engine~="game4" or p.version~=version or p.schema~=1 then return "content" end
   -- prepare drops a height that isn't a number, like other small values.
   -- Someone who saved on the water stands on it again.
   -- That can be the bed of a lake that has drained.
@@ -365,11 +367,9 @@ function Profile.refusal(world, p)
   if not readable(p) then return "content" end
 end
 
-function Profile.valid(world, p)
-  return Profile.refusal(world,p)==nil
+function Profile.valid(world, p, expectedVersion)
+  return Profile.refusal(world,p,expectedVersion)==nil
 end
-
-local folder="saves/heartgold/"
 
 -- Finds the save that SaveData.load would pick, without its repairs: those
 -- write to the slot. Returns whether the slot has any files, then the save and
@@ -412,13 +412,14 @@ end
 -- Opens the active slot. Returns the save and where it was recovered from, or
 -- nil and why an occupied slot was refused. Nothing is written until the save
 -- has passed every check, including a trial run of rehearse on a spare copy.
-function Profile.open(world, rehearse)
-  local main=SaveData.saveFilename("heartgold")
+function Profile.open(world, rehearse, version)
+  local ver = Cart.normalizeVersion(version or world.cart and world.cart.version)
+  local main=SaveData.saveFilename(ver)
   local occupied,spare,damaged=peek(main)
   local refused
   if occupied then
     local ran=type(spare)=="table" and pcall(settle,world,spare)
-    refused=Profile.refusal(world,spare)
+    refused=Profile.refusal(world,spare,ver)
     -- Continuing brings the starter's own record up to date, so look again.
     -- Otherwise the next save could be one that can't be opened.
     if not refused and not (ran and pcall(rehearse,spare) and readable(spare)) then refused="content" end
@@ -427,7 +428,7 @@ function Profile.open(world, rehearse)
       if not (ran and kept) then refused="unreadable" end
     end
     if not refused then
-      local ok,save,recovered=pcall(SaveData.load,"heartgold")
+      local ok,save,recovered=pcall(SaveData.load,ver)
       if ok and type(save)=="table" then
         save.options=nil
         aside(save)
@@ -443,20 +444,21 @@ function Profile.open(world, rehearse)
 end
 
 -- The registered slots, and the one the next launch will open.
-local function slots()
+local function slots(version)
   local all=SaveData.loadOptions().saveSlots
-  local own=type(all)=="table" and all.heartgold
+  local own=type(all)=="table" and all[version]
   if type(own)~="table" or type(own.list)~="table" then return {} end
   return own.list,own.active
 end
 
 -- Options that couldn't be written still name the slot used before. Correct
 -- them after a save that worked, or the next launch won't open that save.
-function Profile.keepSlot()
-  local id,list,active=SaveData.activeSlot("heartgold"),slots()
+function Profile.keepSlot(version)
+  local ver=Cart.normalizeVersion(version)
+  local id,list,active=SaveData.activeSlot(ver),slots(ver)
   if active==id then return end
   for _,listed in ipairs(list) do
-    if listed==id then return SaveData.setActiveSlot("heartgold",id) end
+    if listed==id then return SaveData.setActiveSlot(ver,id) end
   end
 end
 
@@ -464,24 +466,26 @@ end
 -- refused save. The slot becomes the active one only once it holds the save:
 -- whatever stops the game before that, the next launch opens the old slot.
 function Profile.saveApart(p)
+  local ver=Cart.normalizeVersion(p.version)
+  local folder="saves/"..ver.."/"
   -- A slot's files can outlive its registration, so look before using it.
   for _=1,100 do
-    local id=SaveData.createSlot("heartgold")
+    local id=SaveData.createSlot(ver)
     if not id then return false end
     SaveData.invalidateOptionsCache()
-    local listed=slots()
+    local listed=slots(ver)
     -- Without its registration nobody would find the save again.
     if listed[#listed]~=id then return false end
     if not peek(folder..id..".lua") then
       p.meta=p.meta or SaveData.buildMeta()
-      local ran,ok=pcall(SaveData.writeSlot,"heartgold",id,p)
+      local ran,ok=pcall(SaveData.writeSlot,ver,id,p)
       if ran and ok then
-        SaveData.setActiveSlot("heartgold",id)
+        SaveData.setActiveSlot(ver,id)
         -- Mods look their stored data up by slot.
-        if p.meta.playthroughId then pcall(SaveData.slotPlaythroughId,"heartgold",id,p) end
+        if p.meta.playthroughId then pcall(SaveData.slotPlaythroughId,ver,id,p) end
         return true
       end
-      SaveData.deleteSlot("heartgold",id)
+      SaveData.deleteSlot(ver,id)
       if not ran then error(ok,0) end
       return false
     end
@@ -490,8 +494,10 @@ function Profile.saveApart(p)
 end
 
 -- The next slot after the active one that has files, or nil.
-function Profile.nextSlot()
-  local active,list,at=SaveData.activeSlot("heartgold"),slots(),0
+function Profile.nextSlot(version)
+  local ver=Cart.normalizeVersion(version)
+  local folder="saves/"..ver.."/"
+  local active,list,at=SaveData.activeSlot(ver),slots(ver),0
   for i,id in ipairs(list) do if id==active then at=i end end
   for i=1,#list do
     local id=list[(at+i-1)%#list+1]

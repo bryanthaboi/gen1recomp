@@ -1,6 +1,7 @@
 -- Field services used by the US event programs. Script variables are
 -- referenced by address in output parameters and resolved only for inputs.
 local Avatar = require("src.core.game4.field.Avatar")
+local Cart = require("src.import.gen4.Cart")
 local Inventory = require("src.core.game4.Inventory")
 local Phone = require("src.core.game4.field.Phone")
 local Roster = require("src.core.game4.battle.Roster")
@@ -17,7 +18,6 @@ local Egg = require("src.core.game4.field.Egg")
 local Heal = require("src.core.game4.field.Heal")
 local Rope = require("src.core.game4.field.Rope")
 local DayCare = require("src.core.game4.field.DayCare")
-local Identity = require("src.core.game4.Identity")
 local Checks = require("src.core.game4.field.Checks")
 local Choices = require("src.core.game4.field.Choices")
 local Loan = require("src.core.game4.field.Loan")
@@ -423,7 +423,7 @@ function Commands.run(s,op,bank,...)
     -- HealParty command runs.
     s:flush()
     pause("task",Heal.new(game,x))
-  elseif op==495 then s:set(a,7)
+  elseif op==495 then s:set(a, Cart.gameVersionId(s.cart))
   elseif op==529 or op==727 then s:set(a,(Roster.first(p) or 1)-1)
   elseif op==561 then
     s:flush()

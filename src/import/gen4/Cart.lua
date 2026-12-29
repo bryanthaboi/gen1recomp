@@ -1,12 +1,40 @@
--- US HeartGold. The same reader can be backed by the verified cartridge at
+-- HeartGold and SoulSilver. The reader can be backed by the verified cartridge at
 -- import or by its individual Nitro archives in the private cache at runtime.
 local Nds = require("src.import.gen5.Nds")
 local Narc = require("src.import.gen5.Narc")
 local AzaleaRoutes = require("src.import.gen4.AzaleaRoutes")
 local Tables = require("src.import.gen4.Tables")
 local TrainerAI = require("src.import.gen4.TrainerAI")
+local GameVersion = require("src.core.GameVersion")
 local Cart = {}
 Cart.__index = Cart
+Cart.VERSION_CODES = {heartgold = "IPKE", soulsilver = "IPGE"}
+
+function Cart.defaultVersion()
+  local version = GameVersion.get()
+  return Cart.VERSION_CODES[version] and version or "heartgold"
+end
+
+function Cart.normalizeVersion(version)
+  if version == nil then return Cart.defaultVersion() end
+  assert(Cart.VERSION_CODES[version], "Unsupported Gen 4 version: " .. tostring(version))
+  return version
+end
+
+function Cart.labelFor(version)
+  return GameVersion.info(Cart.normalizeVersion(version)).label
+end
+
+-- Both cartridges carry both encounter tables. The field script version
+-- number also identifies the origin of a Pokémon traded between editions.
+function Cart.encounterArchive(cart)
+  return cart and cart.version == "soulsilver" and "a/1/3/6" or "a/0/3/7"
+end
+
+function Cart.gameVersionId(cart)
+  return cart and cart.version == "soulsilver" and 8 or 7
+end
+
 -- Not a cartridge path: small loose files and tables of the program, packed
 -- as one archive.
 Cart.tables = "tables"
@@ -86,8 +114,8 @@ Cart.paths = {
   Cart.tables,
 }
 
--- Small archives added since cache v3, validated in full for readiness.
-Cart.checked = {"a/1/0/8", "a/1/1/5", "a/1/1/6", "a/2/3/7",
+-- Check both encounter tables and the small archives added since cache v3.
+Cart.checked = {"a/0/3/7", "a/1/3/6", "a/1/0/8", "a/1/1/5", "a/1/1/6", "a/2/3/7",
   "a/2/2/9", "a/2/5/2", "a/1/3/4", "a/0/9/3", "a/1/4/7", "a/2/5/3", Cart.tables}
 
 local files = {}
@@ -169,7 +197,7 @@ end
 function Cart:azaleaRoutes()
   if not self.routes then
     local ok, routes = pcall(function() return AzaleaRoutes.decode(self.read(Cart.azalea)) end)
-    if not ok then error("Missing HeartGold data. Please re-import.", 0) end
+    if not ok then error("Missing " .. Cart.labelFor(self.version) .. " data. Please re-import.", 0) end
     self.routes = routes
   end
   return self.routes
@@ -183,7 +211,7 @@ end
 -- Bytes of a program table. The overlay is a number or "arm9", and the offset
 -- counts from its start.
 function Cart:tableAt(overlay, offset, size)
-  local member, from = Tables.locate(overlay, offset, size)
+  local member, from = Tables.locate(overlay, offset, size, self.version)
   return self:member(Cart.tables, member):sub(from+1, from+size)
 end
 
@@ -200,24 +228,32 @@ function Cart:trainerAI()
   return self.ai
 end
 
-function Cart.cached()
+function Cart.cached(version)
   local fs = require("src.import.CacheFs")
+  -- Keep this cart on its own files across a change of active game.
+  version = Cart.normalizeVersion(version)
+  local prefix = GameVersion.cachePrefix(version)
+  local message = "Missing " .. Cart.labelFor(version) .. " data. Please re-import."
   return Cart.new(function(path)
-    return assert(fs.readActive(assert(files[path])), "Missing HeartGold data. Please re-import.")
-  end)
+    return assert(fs.readAt(prefix .. assert(files[path])), message)
+  end, version)
 end
 
-function Cart.new(read)
-  return setmetatable({read = read, archives = {}}, Cart)
+function Cart.new(read, version)
+  version = Cart.normalizeVersion(version)
+  return setmetatable({
+    read = read, version = version, label = Cart.labelFor(version), gameCode = Cart.VERSION_CODES[version], archives = {},
+  }, Cart)
 end
 
-function Cart.open(data)
-  local file = Nds.open(data, "IPKE").file
+function Cart.open(data, version)
+  version = Cart.normalizeVersion(version)
+  local file = Nds.open(data, Cart.VERSION_CODES[version]).file
   return Cart.new(function(path)
     if path == Cart.azalea then return AzaleaRoutes.extract(data) end
-    if path == Cart.tables then return Tables.extract(data, file) end
+    if path == Cart.tables then return Tables.extract(data, file, version) end
     return file(path)
-  end)
+  end, version)
 end
 
 function Cart:archive(path)

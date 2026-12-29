@@ -1,18 +1,17 @@
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/cianwood_story_test.lua
+-- Set SOULSILVER_ROM or HEARTGOLD_ROM before running this test.
 -- Routes 40 and 41, Cianwood City and its Gym with the real maps, scripts and
 -- messages. Battles return the result a test asks for. The maps are opened
 -- for this test even while the region files keep them shut.
 -- TRACE=1 lists every message by bank and number.
-local T=require("tests.harness").suite("HeartGold Cianwood story")
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom then T.finish();return end
+local Johto=require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label.." Cianwood story")
+local cart=Johto.open()
+if not cart then return T.finish() end
+local silver=cart.version=="soulsilver"
 local Maps=require("src.core.game4.Maps")
 for id,row in pairs(Maps.all) do
   if Maps.region[id]=="olivine" or Maps.region[id]=="cianwood" then Maps[id]=row end
 end
-local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
 local Run=require("tests.gen4.support.field_run")
 local goldenrod=require("tests.gen4.support.goldenrod_save")
 local Profile=require("src.core.game4.Profile")
@@ -38,6 +37,7 @@ local CITYVAR,WIFE,SCENE42,BADGES,TAKEOVER,JASMINE=0x4076,0x4116,0x4092,0x4134,0
 -- messages answered with No.
 local function start(sprite,starter,change)
   local p=goldenrod(sprite,starter)
+  p.version=cart.version
   Profile.giveBadge(p,2)
   Profile.giveBadge(p,3)
   p.vars[tostring(CITYVAR)],p.vars[tostring(BADGES)],p.vars[tostring(0x4090)]=1,1,1
@@ -286,6 +286,23 @@ do
   end
   check(not r:reaches(342,40,21),"the cliffs wait for another day")
   check(Script.missing(cart,CITY,7) and not Script.missing(cart,CITY,7)[1],"Cameron has a script that runs")
+end
+
+-- The retired trainer in the north house recognizes this edition's wing
+-- and bell, even with both sets in the Bag.
+do
+  local r=start(0,155)
+  local wing,bell=silver and 482 or 483,silver and 503 or 474
+  r.p.inventory[tostring(silver and 483 or 482)]=1
+  r.p.inventory[tostring(silver and 474 or 503)]=1
+  meet(r,385,0)
+  check(r.messages["580/0"],"the other edition's wing and bell")
+  r.p.inventory[tostring(wing)]=1
+  r:talk()
+  check(r.messages[silver and "580/2" or "580/1"],"the wing points to the right bell")
+  r.p.inventory[tostring(bell)]=1
+  r:talk()
+  check(r.messages[silver and "580/4" or "580/3"],"the bell takes precedence")
 end
 
 -- 8. Monica sits on Route 40 on Mondays.

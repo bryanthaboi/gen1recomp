@@ -67,7 +67,7 @@ end
 local function readTables(version, reader)
   local generation = versionInfo(version)
   if generation > 3 then
-    return { cart = DSData.cart(generation, function(rel) return reader(version, rel) end) }
+    return { cart = DSData.cart(generation, function(rel) return reader(version, rel) end, version) }
   end
   local files = generation == 3 and GBA_FILES or GB_FILES
   local out = {}

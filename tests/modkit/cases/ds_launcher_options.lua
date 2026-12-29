@@ -11,7 +11,7 @@ local manifest = "mods/probe/manifest.json"
 local entry = "mods/probe/main.lua"
 local files, disk = {}, {}
 files[manifest] = [[{"id":"probe","name":"Settings Probe","version":"1.0","entry":"main.lua",
-  "api":3,"games":["heartgold","black","red"]}]]
+  "api":3,"games":["heartgold","soulsilver","black","red"]}]]
 files[entry] = [[
   local m = ...
   local key = m.generation == 4 and "johto" or "unova"
@@ -52,6 +52,9 @@ T.eq(boot("heartgold").flag, false, "entry uses default")
 local native = Json.decode(disk["mod_option_schemas.json"])
 T.eq(native.schema_version, 1, "existing native contract")
 T.eq(native.mods.probe[1].key, "johto", "native rows remain a flat list")
+T.eq(settings("soulsilver"), nil, "SoulSilver never reads HeartGold's runtime schema")
+T.eq(boot("soulsilver").flag, false, "SoulSilver entry uses default")
+T.eq(settings("soulsilver")[1].label, "johto", "SoulSilver schema")
 T.eq(settings("black"), nil, "no unscoped fallback on Black")
 T.eq(settings("red"), nil, "standard launcher behavior unchanged")
 local rows, model = settings("heartgold")

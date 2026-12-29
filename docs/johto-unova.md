@@ -1,15 +1,15 @@
-# HeartGold and Black
+# HeartGold, SoulSilver and Black
 
-[HeartGold](heartgold.md) and [Black](black.md) share the launcher,
-display settings and controls. Each has its own save slots, screen
-layout and imported cartridge archives. Black's campaign is still in
+[HeartGold](heartgold.md), [SoulSilver](soulsilver.md) and [Black](black.md)
+share the launcher, display settings and controls. Each has its own save
+slots and imported cartridge archives. Black's campaign is still in
 progress; see the [playtest notes](black-testing.md) for verified
 progression before starting an adventure.
 
-In **Mods**, select **HeartGold** or **Black** to choose which mods run
-in each game. Both support [API 3](mod-api-ds.md) with different battle
+In **Mods**, select **HeartGold**, **SoulSilver** or **Black** to choose which mods run
+in each game. All three support [API 3](mod-api-ds.md) with different battle
 and save capabilities. The [DS Step Journal](../mods/examples/example_ds_journal/)
-works in both games.
+works in all three games.
 
 ## Portable desktop builds
 
@@ -26,13 +26,13 @@ python3 scripts/build_johto_unova.py
   `dist/Black-Unova/Black-Unova.love` and desktop launcher scripts.
 * `build_johto_unova.py [--output DIR]` writes
   `dist/Johto-Unova/Johto-Unova.love` and desktop launcher scripts with
-  both DS games ready in the launcher.
+  all three DS games ready in the launcher.
 * For a standalone `.love` archive with a listing file, run
   `bash scripts/pack_love.sh --output FILE --listing FILE`.
 
 Install LÖVE 11.5, then open `Open Launcher.command` or open
 `dist/Johto-Unova/Johto-Unova.love` / `dist/Black-Unova/Black-Unova.love`
-with LÖVE 11.5. Choose **Games → HeartGold** or **Games → Black** and
+with LÖVE 11.5. Choose the game under **Games** and
 import each untrimmed `.nds` cartridge as prompted. Keep the archive
 closed when rebuilding, or pass `--output` with a fresh directory.
 Desktop packages use the usual desktop profile; back up your saves

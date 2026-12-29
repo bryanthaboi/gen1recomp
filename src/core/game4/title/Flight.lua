@@ -1,22 +1,29 @@
--- HeartGold title_screen.c, TitleScreenAnim_SetCameraInitialPos and
--- sCameraScript_HG. All tracks advance on the same 30 Hz application clock.
+-- TitleScreenAnim_SetCameraInitialPos, sCameraScript_HG and sCameraScript_SS.
+-- Both camera tracks advance on the same 30 Hz application clock.
 local Flight = {rate=30,delay=30,duration=2340,fade=60,black=6,idle=75,press=68}
 local sqrt,abs,floor=math.sqrt,math.abs,math.floor
-local shots={
-  {180,177,301,10}, {335,-293,296,5}, {180,177,301,5}, {625,152,256,10},
-}
-local cycle=0
-for i,to in ipairs(shots) do
-  local from=shots[i==1 and #shots or i-1]
-  local distance=math.max(abs(to[1]-from[1]),abs(to[2]-from[2]),abs(to[3]-from[3]))
-  -- The camera steps each unfinished axis by five, then spends an update
-  -- at the target before the next hold begins.
-  to.length=to[4]*30+distance/5+1
-  cycle=cycle+to.length
+local function track(shots)
+  shots.cycle=0
+  for i,to in ipairs(shots) do
+    local from=shots[i==1 and #shots or i-1]
+    local distance=math.max(abs(to[1]-from[1]),abs(to[2]-from[2]),abs(to[3]-from[3]))
+    -- The camera steps each unfinished axis by five, then spends an update
+    -- at the target before the next hold begins.
+    to.length=to[4]*30+distance/5+1
+    shots.cycle=shots.cycle+to.length
+  end
+  return shots
 end
+local gold=track({
+  {180,177,301,10}, {335,-293,296,5}, {180,177,301,5}, {625,152,256,10},
+})
+local silver=track({
+  {105,162,291,10}, {395,432,191,5}, {105,162,291,5}, {420,87,331,10},
+})
 
-function Flight.position(tick)
-  local time=math.max(0,floor(tick)-Flight.delay)%cycle
+function Flight.position(tick,version)
+  local shots=version=="soulsilver" and silver or gold
+  local time=math.max(0,floor(tick)-Flight.delay)%shots.cycle
   local from=shots[#shots]
   for _,to in ipairs(shots) do
     if time<to.length then
@@ -34,8 +41,8 @@ end
 
 -- Right, up and back are world-space unit vectors. The target stays
 -- fixed while the camera crosses above and below the moving model.
-function Flight.camera(tick)
-  local x,y,z=Flight.position(tick)
+function Flight.camera(tick,version)
+  local x,y,z=Flight.position(tick,version)
   local dx,dy,dz=x+2,y-124,z+38
   local horiz=sqrt(dx*dx+dz*dz)
   local dist=sqrt(horiz*horiz+dy*dy)
@@ -89,12 +96,12 @@ function Flight.closing(elapsed,idle,level)
 end
 
 -- src/title_screen.c:853
-function Flight.overlay(tick,cameraTick,dual)
+function Flight.overlay(tick,cameraTick,dual,version)
   local logo=math.min(31,math.max(0,tick-Flight.delay-2))
   -- Only the upper-screen logo yields to the low pass. Freeze its
   -- placement along with the camera when Start is pressed.
-  local _,y=Flight.position(cameraTick or tick)
-  local hide=dual and 0 or smooth((150-y)/110)
+  local _,y=Flight.position(cameraTick or tick,version)
+  local hide=(dual or version=="soulsilver") and 0 or smooth((150-y)/110)
   return logo*(1-hide),15-floor(logo/2),tick>=45 and tick%45<30
 end
 

@@ -6,14 +6,20 @@ local Model = require("src.online.union.TradePrepModel")
 local Txn = require("src.online.union.TradeTxn")
 local TradeConvert = require("src.online.xgen.TradeConvert")
 local Project = require("src.online.xgen.Project")
+local GameVersion = require("src.core.GameVersion")
 
+local ds = { "heartgold", "soulsilver", "black" }
 local real, cart = {}, {}
-for _, v in ipairs({ "heartgold", "black", "firered", "crystal", "red" }) do real[v] = F.real(v) end
-if not (real.heartgold or real.black) then
-  print("[skip] union_trade_ds: no HeartGold or Black import")
+for _, v in ipairs(ds) do
+  real[v] = F.real(v)
+  cart[v] = real[v] and real[v].raw.cart
+  if cart[v] and GameVersion.generation(v) == 4 then T.eq(cart[v].version, v, v .. ": the dataset uses its own cartridge") end
+end
+if not next(cart) then
+  print("[skip] union_trade_ds: no HeartGold, SoulSilver or Black import")
   os.exit(0)
 end
-for _, v in ipairs({ "heartgold", "black" }) do cart[v] = real[v] and real[v].raw.cart end
+for _, v in ipairs({ "firered", "crystal", "red" }) do real[v] = F.real(v) end
 if real.firered then
   local Dataset = require("src.core.game3.dataset")
   Dataset.cacheRootOverride = F.cacheRoot("firered") .. "/firered/data/generated/gba"
@@ -32,17 +38,19 @@ local function movesOf(data, national)
   return out
 end
 
-local MAKE = {}
-function MAKE.heartgold(national, extra)
-  local d = real.heartgold
+local function johto(version, national, extra)
+  local d = real[version]
   local rec = { species = national, level = 30, experience = d.species[national].exp[30] + 5, pid = 0x12345678,
     ivs = { 31, 20, 11, 5, 30, 2 }, evs = { 4, 100, 3, 0, 50, 6 }, moves = movesOf(d, national), pp = {},
     ball = 4, metLocation = 12, metLevel = 5, metDate = "2026-01-02", friendship = 99 }
-  rec.gender = require("src.core.game4.Identity").gender(cart.heartgold, national, rec.pid)
+  rec.gender = require("src.core.game4.Identity").gender(cart[version], national, rec.pid)
   for k, v in pairs(extra or {}) do rec[k] = v end
-  require("src.core.game4.battle.Roster").recount(cart.heartgold, rec)
+  require("src.core.game4.battle.Roster").recount(cart[version], rec)
   return rec
 end
+local MAKE = {}
+function MAKE.heartgold(...) return johto("heartgold", ...) end
+function MAKE.soulsilver(...) return johto("soulsilver", ...) end
 function MAKE.black(national, extra)
   local Data = require("src.core.game5.battle.Data")
   local rec = Data.new(cart.black):mon(national, 30, 31)
@@ -55,11 +63,11 @@ function MAKE.black(national, extra)
 end
 
 local function game(version, mon)
-  if version == "heartgold" then
-    local p = require("src.core.game4.Profile").new(0, "ETHAN")
-    p.trainerId, p.party = 4242, { MAKE.heartgold(155, { isStarter = true }), mon }
+  if GameVersion.generation(version) == 4 then
+    local p = require("src.core.game4.Profile").new(0, "ETHAN", version)
+    p.trainerId, p.party = 4242, { MAKE[version](155, { isStarter = true }), mon }
     p.starter = 155
-    local g = { cart = cart.heartgold, player = p }
+    local g = { version = version, cart = cart[version], player = p }
     require("src.core.game4.SaveCheck").prepare(g.cart, p)
     return g
   end
@@ -70,7 +78,7 @@ local function game(version, mon)
 end
 
 local function saveOk(version, g)
-  if version == "heartgold" then return require("src.core.game4.SaveCheck").check(g.cart, g.player) end
+  if GameVersion.generation(version) == 4 then return require("src.core.game4.SaveCheck").check(g.cart, g.player) end
   for i, mon in ipairs(g.player.party) do
     if not require("src.core.game5.Profile").member(mon, g.battle) then return false, "member " .. i end
   end
@@ -109,15 +117,20 @@ local function trade(sv, dv, offered, label)
   return Project.read(to:pack(got), real[dv]).national, got, dst.player
 end
 
-for _, sv in ipairs({ "heartgold", "black" }) do
-  for _, dv in ipairs({ "heartgold", "black" }) do
+for _, sv in ipairs(ds) do
+  for _, dv in ipairs(ds) do
     if real[sv] and real[dv] then
       local label = sv .. " to " .. dv
-      T.eq((trade(sv, dv, MAKE[sv](25), label)), 25, label .. ": stays a Pikachu")
+      local species, received = trade(sv, dv, MAKE[sv](25), label)
+      T.eq(species, 25, label .. ": stays a Pikachu")
+      if GameVersion.generation(dv) == 4 and sv ~= dv then
+        local origin = ({ heartgold = 7, soulsilver = 8, black = 0 })[sv]
+        T.eq(received and received.metGame, origin, label .. ": preserves the original game")
+      end
       local n, _, p = trade(sv, dv, MAKE[sv](64), label .. ", Kadabra")
       T.eq(n, 65, label .. ": Kadabra evolves")
       T.check(p and p.caught["65"], label .. ": the new species is registered")
-      if dv == "heartgold" then
+      if GameVersion.generation(dv) == 4 then
         T.eq((trade(sv, dv, MAKE[sv](67, { item = 229 }), label .. ", Everstone")), 67, label .. ": an Everstone stops Machoke")
         local id, mon = trade(sv, dv, MAKE[sv](95, { item = 233 }), label .. ", Onix")
         T.check(id == 208 and mon.item == nil, label .. ": Onix evolves and uses up its Metal Coat")
@@ -139,9 +152,11 @@ for _, sv in ipairs({ "heartgold", "black" }) do
   end
 end
 
-if real.black and real.heartgold then
-  local out = Model.convert("black", "heartgold", Txn.newAdapter(game("black", MAKE.black(495)), "black"):pack(MAKE.black(495)))
-  T.check(not out.ok, "a Snivy can't go to HeartGold")
+for _, v in ipairs({ "heartgold", "soulsilver" }) do
+  if real.black and real[v] then
+    local out = Model.convert("black", v, Txn.newAdapter(game("black", MAKE.black(495)), "black"):pack(MAKE.black(495)))
+    T.check(not out.ok, "a Snivy can't go to " .. v)
+  end
 end
 local EVERY = {
   heartgold = { pid = 0x92345679, otId = 9, otSecret = 65535, ot = "KAZ", otGender = 1, language = 3, nickname = "Smoky",

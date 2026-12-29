@@ -287,7 +287,7 @@ local function edit(game,loader,fresh,upgrade)
   local ok,why=SaveCheck.check(game.cart,draft,game.world)
   if failure or not ok or (p.modData and not draft.modData) or draft.options~=nil
       or SaveSerializer.encode(draft.meta or {})~=SaveSerializer.encode(p.meta or {}) then
-    Logger.warn("Ignored HeartGold save edit: %s",failure or why or "changed metadata, options or missing mod data")
+    Logger.warn("Ignored %s save edit: %s",game.label or "HeartGold",failure or why or "changed metadata, options or missing mod data")
     return false
   end
   if draft==p then return end

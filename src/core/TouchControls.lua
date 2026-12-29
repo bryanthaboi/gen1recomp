@@ -70,18 +70,17 @@ local HOTBAR = {
   { spec = "key:3", label = "TILT" },
   { spec = "key:4", label = "ZOOM" },
 }
--- HeartGold has no quick save, palettes or tilt, but it has two screens and
--- two items that work from the field.
+-- Johto's labeled actions stay independent of keyboard rebindings.
 local HOTBAR_DS = {
-  { spec = "key:y", label = "ITEM 1" },
-  { spec = "key:u", label = "ITEM 2" },
-  { spec = "key:1", label = "SPEED" },
-  { spec = "key:4", label = "ZOOM" },
-  { spec = "key:f6", label = "SCREENS" },
+  { action = "item_1", label = "ITEM 1" },
+  { action = "item_2", label = "ITEM 2" },
+  { action = "fast_forward_toggle", label = "SPEED" },
+  { action = "cycle_zoom", label = "ZOOM" },
+  { action = "toggle_screens", label = "SCREENS" },
 }
 
 -- Black uses the first two slots for its cartridge save shortcuts.
-local HOTBAR_BLACK = {HOTBAR[1], HOTBAR[2], HOTBAR_DS[3], HOTBAR_DS[4], HOTBAR_DS[5]}
+local HOTBAR_BLACK = {HOTBAR[1], HOTBAR[2], HOTBAR[3], HOTBAR[6], {spec = "key:f6", label = "SCREENS"}}
 
 -- Per-orientation layout buckets (#633).  Orientation comes from the safe
 -- rect, not the device: sw > sh is landscape, so a resized desktop window
@@ -632,7 +631,8 @@ function TouchControls:hotbarItems()
   local out = {}
   local items = self.generation == 5 and HOTBAR_BLACK or self.generation == 4 and HOTBAR_DS or HOTBAR
   for i, entry in ipairs(items) do
-    local ctl = TouchSkin.newControl(entry.spec, 0, 0, 0, 0, "rect")
+    local ctl = entry.action and {buttons = {}, keys = {}, hotkeys = {entry.action}}
+      or TouchSkin.newControl(entry.spec, 0, 0, 0, 0, "rect")
     ctl.label = entry.label
     out[i] = ctl
   end

@@ -1,4 +1,4 @@
--- Plays the HeartGold story by key presses, one checkpoint per process:
+-- Plays the HeartGold or SoulSilver story by key presses, one checkpoint per process:
 --   gym, south, return       New Bark Town to Route 33 and back to Violet City
 --   azalea ... goldenrod     Azalea Town to Goldenrod City
 --   radio ... bottle        Goldenrod quiz, Gym, Plain Badge and Flower Shop
@@ -56,7 +56,7 @@ return function(game)
   local P=require("tests.drivers.heartgold_route.pilot")(game,opts)
   local tap,shot=P.tap,P.shot
   game.strict=true
-  assert(game.title, "Expected HeartGold title")
+  assert(game.title, "Expected title screen")
   local restored
   for _=1,1500 do
     if game.namingScreen then P.naming()
@@ -75,7 +75,7 @@ return function(game)
   if phase~="gym" then
     assert(#restored==0,"Continue changed the save:\n  "..table.concat(restored,"\n  "))
     assert(p.starter==starter and p.sprite==(lyra and 97 or 0),"Not this run's save")
-    print("HeartGold: Continue restored everything on map "..p.map)
+    print(game.label..": Continue restored everything on map "..p.map)
   end
   P.settle()
   local part=assert(Legs.find(phase,game,P,opts),"Unknown phase "..phase)
@@ -83,6 +83,6 @@ return function(game)
   part.run()
   part.after()
   if not part.unsaved then P.save() end
-  print("HeartGold: phase "..phase.." passed; fights "..table.concat(P.log," ")
+  print(game.label..": phase "..phase.." passed; fights "..table.concat(P.log," ")
     .."; medicine used "..P.potions..(P.hatched and "; the Egg hatched" or ""))
 end

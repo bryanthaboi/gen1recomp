@@ -1,32 +1,31 @@
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/legends_return_test.lua
+-- Set SOULSILVER_ROM or HEARTGOLD_ROM before running this test.
 -- Every legendary Pokémon that waits in one place, with its own script and a
 -- real battle on its own map: whoever beats it or flees finds it gone, and
 -- back after the next win at the League. Whoever caught it doesn't, and after
 -- a defeat it is still there. The scripts of the Hall of Fame decide that
--- alone. Raikou, Entei and Latias are in kanto_roamer_test.lua.
+-- alone. Raikou, Entei and the roaming twin are in kanto_roamer_test.lua.
 -- All maps are opened for this test. TRACE=1 lists every message.
-local T=require("tests.harness").suite("HeartGold legendary Pokémon after the League")
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom then T.finish();return end
+local Johto=require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label.." legendary Pokémon after the League")
+local cart=Johto.open()
+if not cart then return T.finish() end
+local silver=cart.version=="soulsilver"
 local Maps=require("src.core.game4.Maps")
 for id,row in pairs(Maps.all) do Maps[id]=row end
-local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
 local Index=require("src.core.game4.field.ops.Index")
 local Explore=require("tests.gen4.support.explore")
 local Legend=require("tests.gen4.support.legend")
 local check,eq,same=T.check,T.eq,T.same
 
 local HALL,EARTH=306,16
-local ORB,BOTTLE=535,477
+local ORB,BOTTLE=silver and 534 or 535,477
 
 -- hide is the flag that keeps it away, caught the one that keeps it away for
 -- good. needs are the commands its script can't do without, and more what the
 -- player has done before.
 local legends={
-  {name="Ho-Oh",map=340,object=5,species=250,level=45,hide=578,caught=0x116,needs={774}},
-  {name="Lugia",map=244,object=5,species=249,level=70,hide=579,caught=0x117,needs={774,814}},
+  {name="Ho-Oh",map=340,object=5,species=250,level=silver and 70 or 45,hide=578,caught=0x116,needs={774}},
+  {name="Lugia",map=244,object=5,species=249,level=silver and 45 or 70,hide=579,caught=0x117,needs={774,814}},
   {name="Sudowoodo",map=40,object=4,species=185,level=20,hide=450,caught=0x169,more=function(p) p.inventory[tostring(BOTTLE)]=1 end},
   {name="the red Gyarados",map=88,object=3,species=130,level=30,hide=483,caught=0x16A},
   {name="Mewtwo",map=451,object=14,species=150,level=70,hide=773,caught=0x16B},
@@ -37,7 +36,8 @@ local legends={
     more=function(p) p.flags[tostring(0xF9)]=true end},
   {name="Suicune",map=217,object=12,species=245,level=40,hide=782,caught=0x175,
     more=function(p) p.vars[tostring(0x4089)]=3 end},
-  {name="Kyogre",map=525,object=0,species=382,level=50,hide=721,caught=0x17A,
+  {name=silver and "Groudon" or "Kyogre",map=silver and 524 or 525,object=0,
+    species=silver and 383 or 382,level=50,hide=silver and 720 or 721,caught=silver and 0x179 or 0x17A,
     more=function(p) p.inventory[tostring(ORB)]=1 end},
   {name="Rayquaza",map=526,object=0,species=384,level=50,hide=722,caught=0x17B},
 }
@@ -59,7 +59,10 @@ end
 -- Beside it, by land or by water.
 local function start(what,change)
   local r=Legend.start(cart,what.map,1,1,"up",function(p)
+    p.version=cart.version
     p.flags[tostring(what.hide)]=false
+    -- Use Surf first as Groudon is immune to Thunderbolt.
+    if what.species==383 then p.party[1].moves={57,85,249,431} end
     if what.more then what.more(p) end
     if change then change(p) end
   end)
@@ -115,6 +118,7 @@ Index.ops[779]=flute
 -- What the player must have done first.
 local function returns(what,change)
   local r=Legend.start(cart,64,6,6,"down",function(p)
+    p.version=cart.version
     p.flags[tostring(what.hide)]=true
     change(p)
   end)

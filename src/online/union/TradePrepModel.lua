@@ -178,7 +178,8 @@ function Model.convert(srcVersion, dstVersion, rec, adjustments)
   if type(rec) ~= "table" then return refusal("bad_record") end
   if rec.rental == true then return refusal("rental") end
   if rec.projected == true or rec.projection ~= nil or rec.sourceGen ~= nil then return refusal("projection") end
-  local report = TradeConvert.convert({ source = { data = src }, target = { data = dst }, mon = rec,
+  local report = TradeConvert.convert({ source = { data = src, version = srcVersion },
+    target = { data = dst, version = dstVersion }, mon = rec,
     adjustments = adjustments, versions = { policy = Policy.VERSION } })
   report.datasets = { source = srcUsed, target = dstUsed }
   local destGen = dst.generation

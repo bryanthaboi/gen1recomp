@@ -1,9 +1,10 @@
 #!/bin/bash
-# Plays phases of the HeartGold route with every starter at three times of day,
+# Plays phases of the HeartGold or SoulSilver route with every starter at three times of day,
 # without LÖVE or a guest (tests/drivers/heartgold_route/headless.lua). A route
 # that wins once may still lose with another starter or by night.
 #
 #   HEARTGOLD_ROM=... route_matrix.sh <new folder> [phase...]
+#   HGSS_GAME=soulsilver SOULSILVER_ROM=... route_matrix.sh <new folder> [phase...]
 #
 # Without phases it plays every leg there is, from New Game on. The folder gets one
 # <starter>-<clock> folder each, with a log and the saves in p/. Settings:
@@ -12,7 +13,11 @@
 #   HEARTGOLD_SEED=folder  saves to begin with, copied for each run
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-[ -n "${HEARTGOLD_ROM:-}" ] || { echo "route_matrix.sh: set HEARTGOLD_ROM" >&2; exit 64; }
+case "${HGSS_GAME:-heartgold}" in
+  heartgold) : "${HEARTGOLD_ROM:?set HEARTGOLD_ROM}" ;;
+  soulsilver) : "${SOULSILVER_ROM:?set SOULSILVER_ROM}" ;;
+  *) echo "HGSS_GAME must be heartgold or soulsilver" >&2; exit 64 ;;
+esac
 [ $# -gt 0 ] || { sed -n '6,12s/^# \{0,1\}//p' "scripts/heartgold-orb/route_matrix.sh" >&2; exit 64; }
 out=$1; shift
 [ ! -e "$out" ] || { echo "route_matrix.sh: $out exists" >&2; exit 64; }
@@ -25,7 +30,11 @@ if [ $# = 0 ]; then
     # A leg may go on from a phase before the end of the last one.
     from=$(sed -n "s/^  {\"$leg\".*from=\"\([a-z0-9]*\)\".*/\1/p" $legs/legs.lua)
     while [ -n "$from" ] && [ "${!#}" != "$from" ]; do set -- "${@:1:$#-1}"; done
-    read -ra phases <<<"$(sed -n 's/^-- Phases: //p' "$legs/$leg.lua")"
+    line=
+    if [ "${HGSS_GAME:-}" = soulsilver ]; then
+      line=$(sed -n 's/^-- SoulSilver: //p' "$legs/$leg.lua")
+    fi
+    read -ra phases <<<"${line:-$(sed -n 's/^-- Phases: //p' "$legs/$leg.lua")}"
     set -- "$@" "${phases[@]}"
   done
 fi

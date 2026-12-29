@@ -1,7 +1,8 @@
 -- luajit tests/gen4/wipes_test.lua
 -- The ways into a battle on the water and against legendary Pokémon: who gets
 -- which, and what stands where at which update.
-local T=require("tests.harness").suite("HeartGold wipes")
+local Johto=require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label.." wipes")
 local Wipes=require("src.core.game4.battle.Wipes")
 local base=require("src.core.game4.maps.Cameras")[0]
 local function near(a,b,name) T.check(math.abs(a-b)<1e-6,name..": "..a) end
@@ -74,18 +75,17 @@ T.eq(n,89,"three updates after it is white")
 T.eq(Wipes.new({battle={foe={species=16},terrain=2}}),nil,"a Pidgey has the ordinary one")
 
 -- A battle takes the one it needs, and starts when that is over.
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom or rom=="" then return T.finish() end
-local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
+local cart=Johto.open()
+if not cart then return T.finish() end
 local Run=require("tests.gen4.support.field_run")
-local r=Run.new(cart,require("tests.gen4.support.route33_save")(0,155))
-for species,kind in pairs({[381]="legend",[16]="none"}) do
+local player=require("tests.gen4.support.route33_save")(0,155)
+player.version=cart.version
+local r=Run.new(cart,player)
+for species,kind in pairs({[381]="legend",[16]="none",[249]="lugia",[250]="hooh"}) do
   r.game:startBattle(species,20,function() end)
   local b=r.game.battle
   T.eq(b.transition.kind or "none",kind,"battle with "..species)
-  for _=1,120 do if b.transition then b:update(1/30) end end
+  for _=1,150 do if b.transition then b:update(1/30) end end
   T.check(not b.transition and b.phase~="transition","the battle begins")
   r.game.battle=nil
 end

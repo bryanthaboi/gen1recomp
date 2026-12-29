@@ -177,12 +177,12 @@ end
 local CARTS = { [4] = "src.import.gen4.Cart", [5] = "src.import.gen5.Cart" }
 local BUILD = { [4] = heartgold, [5] = black }
 
-function DSData.cart(generation, read)
+function DSData.cart(generation, read, version)
   local Cart = require(CARTS[generation])
   return Cart.new(function(path)
     local file = assert(Cart.fileFor(path), "not an imported file")
     return assert(read(file), "missing import")
-  end)
+  end, version)
 end
 
 function DSData.build(data, cart)

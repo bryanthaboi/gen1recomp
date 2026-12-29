@@ -1,7 +1,8 @@
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/lighting_test.lua
+-- Set HEARTGOLD_ROM or SOULSILVER_ROM to check the imported tables.
 local Cart = require("src.import.gen4.Cart")
 local Lighting = require("src.core.game4.field.Lighting")
-local T = require("tests.harness").suite("HeartGold field lighting")
+local Johto = require("tests.gen4.support.johto")
+local T = require("tests.harness").suite(Johto.label .. " field lighting")
 
 local function slot(stop, r)
   return table.concat({
@@ -59,12 +60,8 @@ T.check(required["data/generated/nds/a107.narc"], "cache requires exterior door 
 T.check(required["data/generated/nds/a139.narc"], "cache requires animated field textures")
 T.check(required["data/generated/nds/a140.narc"], "cache requires terrain texture transforms")
 
-local path = os.getenv("HEARTGOLD_ROM")
-if path and path ~= "" then
-  local file = assert(io.open(path, "rb"))
-  local data = file:read("*a")
-  file:close()
-  local cart = Cart.open(data)
+local cart, data = Johto.open()
+if cart then
   local field = Lighting.new(cart)
   local all = {[2]=1,[3]=1,[25]=0,[26]=0,[27]=0,[28]=0,[61]=0,[63]=0,[77]=0}
   for area,kind in pairs(all) do
@@ -95,8 +92,8 @@ if path and path ~= "" then
   -- few small tables. Never touch the active save directory.
   local fs = require("src.import.CacheFs")
   local extract = require("src.import.RomExtractorGen4")
-  local info = require("src.core.GameVersion").info("heartgold")
-  local write, read = fs.write, fs.readActive
+  local info = require("src.core.GameVersion").info(cart.version)
+  local write, read = fs.write, fs.readAt
   local cache, progress = {}, 0
   fs.write = function(name, bytes)
     if name:match("light%.txt$") then cache[name] = bytes end
@@ -104,20 +101,20 @@ if path and path ~= "" then
     if name:match("sound%.sdat$") then assert(bytes:sub(1,4) == "SDAT") end
     return true
   end
-  fs.readActive = function(name) return cache[name] end
+  fs.readAt = function(name) return cache[name:match("^" .. info.cachePrefix .. "(.+)$")] end
   local ok, err = pcall(function()
-    extract.new(data, {romSha1=info.sha1,gameCode="IPKE"}, function(i,n)
+    extract.new(data, {romSha1=info.sha1,gameCode=cart.gameCode}, function(i,n)
       assert(n == #Cart.files and i == progress+1)
       progress = i
-    end, info.sha1):run()
+    end, info.sha1, cart.version):run()
     T.eq(progress, #Cart.files, "all files imported")
-    local imported = Cart.cached()
+    local imported = Cart.cached(cart.version)
     T.eq(imported:member("a/1/0/6",5):sub(1,4), "BCA0", "cached turbine animation")
     local cached = Lighting.new(imported)
     T.same(cached:at(1,12*3600), day, "cached outdoor colors")
     T.same(cached:at(0,0), field:at(0,0), "cached indoor colors")
   end)
-  fs.write, fs.readActive = write, read
+  fs.write, fs.readAt = write, read
   assert(ok,err)
 end
 T.finish()
