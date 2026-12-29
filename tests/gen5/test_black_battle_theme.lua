@@ -51,4 +51,21 @@ g.player.starter=495
 g.player.party={g.battle.data:mon(495,50)}
 T.check(g.battle:begin(g.player,"trainer",{trainerId=1})~=false,"battle starts")
 T.eq(g.battle.theme.song,Theme.trainer(g.battle.opponent.class).song,"a battle without a field keeps the class's song")
+local Encounter=require("src.core.game5.Encounter")
+local seen={}
+for class=0,102 do for _,ground in ipairs({{},{water=true},{indoor=true},{attr=11}}) do
+  seen[Theme.trainer(class,ground).opening]=true
+end end
+for id=494,649 do for _,ground in ipairs({{},{water=true},{attr=4},{attr=11}}) do
+  seen[Theme.wild(id,ground).opening],seen[Theme.wild(id,ground,2,true).opening]=true,true
+end end
+seen[Theme.facility().opening]=true
+local ticks={[0]=176,176,240,348,268,176,196,266,206,312,[23]=408,[28]=486,[30]=346,[32]=208,[33]=258,[34]=268,[35]=226}
+for opening in pairs(seen) do
+  local scene=Encounter.new(g,opening)
+  local want=ticks[opening] or opening<28 and (opening>22 and 408 or 388) or opening==29 and 486 or 186
+  T.eq(math.floor(scene.duration*60+0.5),want,"length of opening "..opening)
+end
+local cheren=Encounter.new(g,10)
+T.same({cheren.cues[1][1],math.floor(cheren.cues[1][2]*60+0.5)},{1402,98},"Cheren's first sound")
 T.finish()

@@ -442,12 +442,8 @@ function Game5:fight(kind,options)
     options.paired=require("src.core.game5.battle.Formation").wildPair(self.player,options)
   end
   options.theme=options.theme or require("src.core.game5.battle.Theme").at(self,kind,options)
-  local rival=kind=="bianca" or kind=="cheren"
   self:music(options.theme.song)
-  local Encounter=require("src.core.game5.Encounter")
-  self.encounter={trainer=rival,kind=kind}
-  Scenes.timed(self,"encounter",rival and Encounter.rivalDuration or Encounter.duration)
-  self.encounter=nil
+  local white=require("src.core.game5.Encounter").play(self,options.theme.opening)
   if not options.player then options.weather=require("src.core.game5.field.Weather").battle(self) end
   options.place=options.place or require("src.core.game5.battle.Arena").at(self,kind)
   -- No battle view exists when the table has no opponent or the party
@@ -457,7 +453,7 @@ function Game5:fight(kind,options)
     Scenes.reveal(self,4)
     return self.battle.result
   end
-  Scenes.reveal(self,rival and 24 or 20,not rival)
+  Scenes.reveal(self,white and 20 or 24,white)
   self.mode = "battle"
   if not (options and options.player) then Lifecycle.battleStarted(self) end
   local result = coroutine.yield()
