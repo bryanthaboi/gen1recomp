@@ -341,7 +341,7 @@ function Story.warp(g, target)
   local p = g.player
   if p.stage==0 then return say(g,430,8) end
   if p.stage>=5 and (p.map:match("^zone:") or target.map:match("^zone:")) then
-    local before={map=p.map,x=p.x,y=p.y,dir=p.dir,rail=p.rail,upper=p.upper}
+    local before={map=p.map,x=p.x,y=p.y,dir=p.dir,rail=p.rail,upper=p.upper,liftHeight=p.liftHeight}
     if target.seamless then g:place(target) else changeRoom(g,target) end
     local ok,err=Script.enter(g,g.field:zone(p.map),before.map~=p.map)
     g.scriptError=err
@@ -468,7 +468,7 @@ local function dispatch(g,zone,event,previous)
   if not ok then
     if previous then
       g.player.map,g.player.x,g.player.y,g.player.dir=previous.map,previous.x,previous.y,previous.dir
-      g.player.rail,g.player.upper=previous.rail,previous.upper
+      g.player.rail,g.player.upper,g.player.liftHeight=previous.rail,previous.upper,previous.liftHeight
     end
     g:say(err)
   end
@@ -482,7 +482,7 @@ function Story.step(g,from)
   local trigger=field:triggerAt(p,p.x,p.y) or require("src.core.game5.script.Trainers").spotted(g)
   if not trigger then return false end
   local d=backward[p.dir]
-  local before={map=p.map,x=p.x+d[1],y=p.y+d[2],dir=p.dir,rail=p.rail,upper=p.upper}
+  local before={map=p.map,x=p.x+d[1],y=p.y+d[2],dir=p.dir,rail=p.rail,upper=p.upper,liftHeight=p.liftHeight}
   if from then before.x,before.y,before.rail,before.upper=from.x,from.y,from.rail,from.upper end
   g:event(dispatch,field:zone(p.map),trigger,before)
   return true

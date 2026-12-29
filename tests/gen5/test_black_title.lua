@@ -67,16 +67,18 @@ g.hasFile=true
 g.refused="future"
 View.draw(g)
 T.check(labels["Save requires a newer version."],"unsupported saves have a visible warning")
-g.refused="rail"
-labels={}
-View.draw(g)
-T.check(labels["Missing or damaged rail data."] and labels["Please re-import Black."]
-  and not labels["Save data is damaged."],"rail data is separate from the save")
-g.pressed=nil
-View.tap(g,128,65)
-T.eq(g.pressed,nil,"re-import instructions cannot launch a game")
-View.tap(g,128,88)
-T.eq(g.pressed,"b","re-import warning keeps the return prompt active")
+for _,kind in ipairs({"rail","lift"}) do
+  g.refused=kind
+  labels={}
+  View.draw(g)
+  T.check(labels["Missing or damaged "..kind.." data."] and labels["Please re-import Black."]
+    and not labels["Save data is damaged."],kind.." data is separate from the save")
+  g.pressed=nil
+  View.tap(g,128,65)
+  T.eq(g.pressed,nil,"re-import instructions cannot launch a game")
+  View.tap(g,128,88)
+  T.eq(g.pressed,"b","re-import warning keeps the return prompt active")
+end
 g.refused="damaged"
 labels={}
 View.draw(g)

@@ -75,6 +75,11 @@ local function location(p,field,legacy)
   if not word(p.x) or not directions[p.dir] then return false end
   -- The field validates that this tile actually has a walkable upper plane.
   if p.upper~=nil and (legacy or p.upper~=true) then return false end
+  -- The gym has several decks at the same XY. Keep the signed field
+  -- height explicit so the tile check below uses the saved deck.
+  if p.map=="zone:97" then
+    if p.upper or p.rail~=nil or not integer(p.liftHeight,-32768,32767) then return false end
+  elseif p.liftHeight~=nil then return false end
   if not aliases[p.map] then
     local id=type(p.map)=="string" and tonumber(p.map:match("^zone:(%d+)$"))
     if not word(id) or p.map~="zone:"..id or field:mapName(id)~=p.map then return false end
@@ -87,6 +92,9 @@ local function location(p,field,legacy)
     if not required and not (field.supportsRail and field:supportsRail(p.map)) then return false end
   elseif required or not word(p.y) then return false end
   if legacy and (p.x>=800 or p.y>=768 or not aliases[p.map]) then return false end
+  if p.map=="zone:97" or p.map=="zone:98" then
+    if not require("src.core.game5.field.Lifts").available(field) then return false,"lift" end
+  end
   local tile,err=field:tile(p,p.x,p.y)
   if p.rail~=nil and (not tile or tile=="wall") and err=="Missing or damaged rail data. Please re-import Black." then
     return false,"rail"

@@ -40,9 +40,10 @@ local function inspect(g,fs,main,writing)
       if type(bytes)~="string" or info.size and #bytes~=info.size then return nil,"io" end
       local data=Serializer.decode(bytes,limits)
       local p,reason=Profile.restore(data,g.field,g.battle)
-      -- A missing map cannot justify rollback or replacement. An older
-      -- backup on an unavailable map need not prevent reading a good main.
-      if reason=="future" or reason=="rail" and (writing or not best) then return nil,reason end
+      -- Missing map resources cannot justify rollback or replacement.
+      -- An unavailable older backup still permits reading a good main.
+      local unavailable=reason=="rail" or reason=="lift"
+      if reason=="future" or unavailable and (writing or not best) then return nil,reason end
       if p and not best then best={player=p,bytes=bytes,suffix=suffix} end
     end
   end

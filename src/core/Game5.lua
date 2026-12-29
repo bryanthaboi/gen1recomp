@@ -154,9 +154,12 @@ function Game5:writeOptions()
   return saved
 end
 
-local reimport = "Missing or damaged rail data. Please re-import Black."
+local reimport = {
+  rail="Missing or damaged rail data. Please re-import Black.",
+  lift="Missing or damaged lift data. Please re-import Black.",
+}
 function Game5:notice(text)
-  self.hint,self.hintTime=text,text==reimport and 4 or 1.3
+  self.hint,self.hintTime=text,text and text:find("Please re-import Black.",1,true) and 4 or 1.3
 end
 
 local menus={menu=true,options=true,party=true,bag=true,dex=true,services=true,name=true,starter=true,
@@ -216,6 +219,9 @@ function Game5:place(target)
   if target.map=="bedroom" or p.map=="bedroom" then self.audio:effect(1369) end
   p.map,p.x,p.y,p.dir = target.map,target.x,target.y,target.dir
   p.upper,p.rail = target.upper,target.rail
+  -- Overlapping lift platforms share coordinates. Keep the scripted
+  -- height on this map only, including a return after a failed warp.
+  p.liftHeight = p.map=="zone:97" and (target.liftHeight or p.liftHeight) or nil
   self.banner, self.steps = self.time, 0
   self:scene("field")
 end
@@ -332,6 +338,10 @@ local function usesPaths(p)
   return p.rail~=nil or p.map=="zone:30"
 end
 
+local function hasIce(p)
+  return p.map=="zone:192"
+end
+
 local function ahead(field,p)
   if usesPaths(p) then return field:step(p,p.dir) end
   local d = dirs[p.dir]
@@ -370,7 +380,7 @@ function Game5:walk(dir)
   end
   if kind=="floor" or kind=="grass" then
     if kind=="grass" then self.audio:effect(1657) end
-    local from = (ledge or p.map=="zone:155" or usesPaths(p))
+    local from = (ledge or p.map=="zone:155" or hasIce(p) or usesPaths(p))
       and {x=p.x,y=p.y,upper=p.upper,rail=p.rail} or nil
     -- One input and one landing. Interpolate over both tiles at walking speed.
     local distance = ledge and 2 or 1
@@ -388,7 +398,7 @@ function Game5:walk(dir)
 end
 
 local function saveError(code)
-  if code=="rail" then return reimport end
+  if reimport[code] then return reimport[code] end
   if code=="future" then return "Save needs a newer version." end
   if code=="damaged" then return "Damaged save kept intact." end
   if code=="slot" then return "Save slot unavailable." end
@@ -423,7 +433,7 @@ end
 function Game5:quickLoad()
   if not self:quickSaveAllowed() then return end
   local p,_,recovered,code=Persistence.read(self)
-  if not p then return self:notice(code=="rail" and reimport or "No usable save") end
+  if not p then return self:notice(reimport[code] or "No usable save") end
   self.player,self.steps,self.blocked=p,0,nil
   self.audio.mono=p.mono
   self.field:clearAnimation()
@@ -441,7 +451,7 @@ local function saveGame(g)
   local p = g.player
   local valid,reason=Profile.valid(p,g.field,g.battle)
   if not valid then
-    if reason=="rail" then return g:say(reimport) end
+    if reimport[reason] then return g:say(reimport[reason]) end
     return g:say("You can't save here. Move to a clear space first.")
   end
   g.saveWindow=true
@@ -694,6 +704,10 @@ function Game5:step(dt)
     motion.elapsed=motion.elapsed+dt
     if motion.elapsed>=motion.duration then
       self.motion=nil
+      if hasIce(self.player) and require("src.core.game5.field.IceGym").advance(self,motion) then
+        self.pending,self.pendingTap=nil,nil
+        return
+      end
       if landed(self,motion.kind,motion.from) then self.pending=nil return end
     end
   end

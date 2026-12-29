@@ -158,6 +158,7 @@ local unavailable={
   future="Save requires a newer version.",
   damaged="Save data is damaged.",
   rail="Please re-import Black.",
+  lift="Please re-import Black.",
   slot="Save slot unavailable.",
   io="Could not read the save.",
 }
@@ -207,7 +208,9 @@ local function titleSave(g,index)
       label(g.font,g.text:get(179,10):gsub("{0202:0}",seen),120,statsY)
     end
   elseif g.hasFile then
-    if g.refused=="rail" then label(g.font,"Missing or damaged rail data.",128,48,"center") end
+    if g.refused=="rail" or g.refused=="lift" then
+      label(g.font,"Missing or damaged "..g.refused.." data.",128,48,"center")
+    end
     label(g.font,unavailable[g.refused] or "Save unavailable.",128,65,"center")
     if g.refused then
       label(g.font,"B to return to the title",128,84,"center")

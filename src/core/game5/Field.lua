@@ -8,6 +8,10 @@ local Field = {}
 Field.__index = Field
 local floor = math.floor
 
+local function lifts()
+  return require("src.core.game5.field.Lifts")
+end
+
 -- Staged actor positions override the default zone coordinates during
 -- conversations. Keep the script and texture from the same actor record.
 local function actors(z, map, stage)
@@ -209,9 +213,10 @@ function Field:actors(p)
     return z.stages[stage]
   end
   local changes=p.services and p.services.objects[p.map]
+  local mine=p.map=="zone:97" and lifts()
   local list = {}
   for _,a in ipairs(z.list) do
-    local show = visible(p,a)
+    local show = visible(p,a) and (not mine or mine.visible(self,p,a))
     if p.map=="route" and stage==5 then
       if a.id==2 then show=false end
       if a.id==3 or a.id==4 then show=show and p.vars and p.vars[0x407c]==1 end
@@ -231,6 +236,10 @@ end
 function Field:objectAt(p,x,y,rail)
   local z = self:zone(p.map)
   if not z then return end
+  if z.id==97 or z.id==98 then
+    local sign=lifts().sign(self,p,x,y)
+    if sign then return sign end
+  end
   rail=rail or p.rail or nil
   local moved=p.services and p.services.signs and p.services.signs[p.map]
   for _,a in ipairs(self:actors(p)) do
@@ -238,6 +247,8 @@ function Field:objectAt(p,x,y,rail)
     if not a.hidden and rail==a.rail and x==a.x and y==a.y
       and not (z.id==18 and a.id==3 and a.model==185) then return a end
   end
+  -- The mine reuses the same panel coordinates on different floors.
+  if z.id==97 then return end
   for _,sign in ipairs(z.signs) do
     local pos=moved and moved[sign.id] or sign
     if sign.rail==rail and pos.x==x and pos.y==y then
@@ -364,6 +375,10 @@ end
 -- The destination's direction faces away from the door. Test the landing
 -- directly against the grid to avoid following circular pairs of warps.
 function Field:warp(p,zone,anchor)
+  if zone==97 or zone==98 then
+    local ok,err=lifts().available(self)
+    if not ok then return nil,err end
+  end
   local map = self:mapName(zone)
   local z = map and self:zone(map)
   local target = z and z.warps[anchor]
@@ -397,6 +412,7 @@ function Field:tile(p,x,y,rail)
   local upper=layer(block,p,x,y)
   if upper==false then return "wall" end
   local kind = terrain(block,x,y,upper)
+  if z.id==97 then kind=lifts().tile(self,p,x,y) end
   if map~=p.map then
     if kind=="wall" or z.matrix~=self:zone(p.map).matrix then return "wall" end
     local dest = setmetatable({map=map,x=x,y=y},{__index=p})
@@ -431,7 +447,9 @@ function Field:tile(p,x,y,rail)
       -- The staircase can also be approached from behind the shelf.
       if z.id==18 and warp.zone==19 and (p.vars and p.vars[0x408a] or 0)<7 then return "wall" end
       local target,err=self:warp(p,warp.zone,warp.anchor)
-      if err==Rails.missing then return "wall",err end
+      if err==Rails.missing or err and (warp.zone==97 or warp.zone==98) and err==lifts().missing then
+        return "wall",err
+      end
       return target or "wall"
     end
   end

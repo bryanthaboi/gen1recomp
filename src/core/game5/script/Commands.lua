@@ -22,6 +22,7 @@ end
 
 C[0x02] = function(s)
   assert(#s.moves==0, "unfinished movement")
+  assert(not s.pendingRemoval or s.g.player.flags[s.pendingRemoval],"unfinished actor removal")
   s.done=true
 end
 C[0x03] = function(s) Scenes.timed(s.g,"wipe",s:word()/60) end
@@ -44,6 +45,11 @@ C[0x1f] = function(s)
   if op==255 then
     if s:pop()==0 then s:jump(target) end
   elseif test(op,assert(s.a,"missing comparison"),s.b) then s:jump(target) end
+end
+C[0x21] = function(s)
+  local entry=s:word()
+  assert(not s.nextEntry and entry>0 and s.r.u16(s.pc)==0xc4,"unsupported arrival script")
+  s.nextEntry=entry
 end
 C[0x23] = function(s) s.g.player.flags[s:value()]=true end
 C[0x24] = function(s) s.g.player.flags[s:value()]=nil end
@@ -183,6 +189,15 @@ C[0x6c] = function(s)
   for _,actor in ipairs(pose and pose.list or {}) do
     if actor.id==id then actor.hidden=true return end
   end
+  -- The leader removes the upstairs attendant from the bottom deck.
+  -- There is no actor in this pose. Require the scripted hide flag
+  -- before committing the event, just as on the visible floor.
+  if s.zone.id==97 and id==16 and s.g.player.liftHeight==-944 then
+    local actor=assert(s.zone.actors[id],"missing lift attendant")
+    assert(actor.flag==598,"unexpected lift attendant")
+    s.pendingRemoval=actor.flag
+    return
+  end
   error("missing animated actor "..id)
 end
 C[0x74] = function(s)
@@ -308,6 +323,21 @@ C[0xc2] = function(s)
   Scenes.reveal(g,8)
 end
 C[0xbe] = C[0xc2]
+-- The transfer records specify x, height in tiles, y, then direction.
+-- Limit floor changes to the paired Gym transfers verified in 194/196.
+C[0xc4] = function(s)
+  local id,x,height,y,dir=s:value(),s:value(),s:value(),s:value(),s:value()
+  local down=s.zone.id==98 and s.entry==1 and id==97 and s.nextEntry==15
+    and x==17 and height==50 and y==25
+  local up=s.zone.id==97 and s.entry==16 and id==98 and s.nextEntry==2
+    and x==5 and height==0 and y==4 and s.g.player.liftHeight==800
+  assert((down or up) and dir==0,"unsupported lift destination")
+  local field=s.g.field
+  assert(require("src.core.game5.field.Lifts").available(field))
+  local map=field:mapName(id)
+  s.target=assert(field:zone(map),"missing lift destination")
+  s.g:place({map=map,x=x,y=y,dir=dirs[dir],liftHeight=down and height*16 or nil})
+end
 C[0x103] = function(s)
   local dest,mode=s:word(),s:word()
   assert(mode<=2,"unsupported party count")
@@ -336,6 +366,8 @@ end
 C[0x1ae] = function(s) s.fade="cover" end
 C[0x1ad] = function(s) s.fade="reveal" end
 C[0x1af] = C[0x1ad]
+C[0x1b5] = function(s) s.fade="fastReveal" end
+C[0x1b6] = function(s) s.fade="fastCover" end
 C[0x1d3] = function(s)
   local id,x,y=s:word(),s:word(),s:word()
   assert(s.zone.id==64 and id==0 and x==0 and y==0,"unsupported dialogue presentation")
@@ -349,6 +381,8 @@ end
 C[0x1b1] = function(s)
   if s.fade=="cover" then Scenes.cover(s.g,"field",8)
   elseif s.fade=="reveal" then Scenes.reveal(s.g,8)
+  elseif s.fade=="fastCover" then Scenes.cover(s.g,"field",4)
+  elseif s.fade=="fastReveal" then Scenes.reveal(s.g,4)
   else error("unknown fade") end
   s.fade=nil
 end
@@ -357,6 +391,7 @@ require("src.core.game5.script.FieldCommands")(C)
 require("src.core.game5.script.Trainers").install(C)
 require("src.core.game5.script.Gym")(C)
 require("src.core.game5.field.Coaster").install(C)
+require("src.core.game5.field.Lifts").install(C)
 require("src.core.game5.script.Musical").install(C)
 require("src.core.game5.field.Wheel").install(C,function(s,id,param)
   assert(id==15 and param==0,"unsupported field scene "..id.."/"..param)

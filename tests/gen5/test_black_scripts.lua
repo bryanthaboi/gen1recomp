@@ -46,6 +46,7 @@ local function host()
     local p=self.player
     p.map,p.x,p.y,p.dir=target.map,target.x,target.y,target.dir
     p.rail,p.upper=target.rail,target.upper
+    p.liftHeight=target.liftHeight
   end
   function g:finish(answer)
     for _=1,320 do
@@ -586,6 +587,58 @@ if path then
     T.check(not game.script and not game.drawbridge,"bridge returns to field")
     T.eq(p.vars[0x4093],3,"Route 5 bridge open")
     T.check(p.flags[566] and p.flags[567] and not p.flags[565],"bridge departures")
+    step(96,204,432,"left")
+    T.check(p.vars[0x408f]==1 and p.flags[554],"Driftveil welcome")
+    local function enter(id,anchor)
+      game:event(Story.warp,assert(field:warp(p,id,anchor)))
+      game:finish()
+      T.eq(game.scriptError,nil,"arrival in "..id)
+    end
+    game:event(Story.warp,{map="zone:191",x=185,y=448,dir="down",seamless=true})
+    game:finish()
+    step(191,167,474,"down")
+    enter(192,0)
+    T.eq(p.vars[0x408b],1,"cold storage entrance")
+    step(192,6,8,"left",true)
+    T.eq(p.vars[0x408b],2,"enter container")
+    enter(193,0)
+    T.eq(p.vars[0x408b],3,"container confrontation")
+    for i,id in ipairs({5,7,9,10}) do
+      local a=p.services.objects[p.map][id]
+      p.x,p.y,p.dir=a.x,a.y+1,"up"
+      game:event(Story.talk,"actor",a.x,a.y)
+      game:finish()
+      T.eq(game.scriptError,nil,"container battle "..i)
+      T.eq(opponents[#opponents],({81,278,276,610})[i],"container opponent")
+      T.eq(p.vars[0x408b],i==4 and 8 or 3+i,"container progress")
+    end
+    T.eq(p.vars[0x408f],2,"return to Gym")
+    enter(192,1)
+    enter(191,0)
+    game:event(Story.warp,{map="zone:96",x=185,y=447,dir="up",seamless=true})
+    game:finish()
+    step(96,206,405,"right")
+    T.eq(p.vars[0x408f],3,"Gym forecourt")
+    -- Check the leader separately from lift routing. Damage only the
+    -- script reader on the way down to exercise arrival rollback.
+    enter(98,0)
+    p.x,p.y,p.dir=9,4,"up"
+    game.cart={member=function(_,path,id)
+      if id==194 then return words(0xfd13) end
+      return cart:member(path,id)
+    end}
+    game:event(Story.talk,"actor",9,3)
+    game:finish()
+    T.check(game.scriptError and game.scriptError:find("#194 entry 15",1,true)
+      and p.map=="zone:98" and not p.liftHeight and p.x==9 and p.y==4,"lift rollback")
+    game.cart=cart
+    p.map,p.x,p.y,p.dir,p.liftHeight="zone:97",15,6,"up",-944
+    game:event(Story.talk,"actor",15,5)
+    game:finish()
+    T.eq(game.scriptError,nil,"fifth leader")
+    T.eq(opponents[#opponents],24,"fifth leader roster")
+    T.check(p.badges[5] and p.vars[0x408f]==4 and p.vars[0x409a]==1 and p.flags[598],
+      "fifth badge and upstairs actor departure")
   end
   for i=1,6 do
     local game=session()

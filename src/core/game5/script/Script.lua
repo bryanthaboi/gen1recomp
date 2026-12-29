@@ -181,11 +181,14 @@ local function chain(self,fn,entry)
   fn(self,entry)
   for _=1,8 do
     if not self.target then return end
+    local arrival=self.nextEntry
+    self.nextEntry=nil
     self.fresh=self.zone.id~=self.target.id
     self.zone,self.target,self.object=self.target,nil,nil
     self.at,self.op,self.entry,self.member=0,nil,"init",self.zone.init
     self.temp={}
     enter(self)
+    if arrival then execute(self,arrival) end
   end
   assert(not self.target,"warp depth exceeded")
 end

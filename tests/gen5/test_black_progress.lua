@@ -149,10 +149,10 @@ wait()
 check("Continue")
 local function middle()
   require("tests.support.black_middle")(g,{
-    press=press,wait=wait,walk=walk,check=check,save=save,talk=talk,fought=fought,
+    press=press,wait=wait,tick=tick,walk=walk,check=check,save=save,talk=talk,fought=fought,
   })
   g:reset()
-  print("PASS Black through the drawbridge to Driftveil")
+  print("PASS Black through the fifth Gym exit")
 end
 if checkpoint and g.player.map=="zone:31" and g.player.badges[3] then return middle() end
 assert(g.player.starter==495 and g.player.map=="route" and #g.player.party==2 and g.player.vars[0x407c]==1)

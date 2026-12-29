@@ -283,6 +283,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   if season~=self.season or self.map~=p.map then
     self.season,self.map = season,p.map
     self.blocks,self.textures,self.banks,self.sprites = {},{},{},{}
+    self.liftMeshes=nil
   end
   local shader = self.shader
   local pose = self.field:pose(p)
@@ -291,8 +292,12 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   local x,y,scale,s,c,inv = self.field:camera(p,playerX,playerY)
   local elevation=Forest.cameraHeight(self.field,p,motion)
   local wheel=p.map=="zone:64" and self.field.wheelScene
+  local lifts=(zone.id==97 or zone.id==98) and require("src.core.game5.field.Lifts")
   local cam
-  if wheel then
+  if lifts then
+    elevation=self.field.liftMotion and lifts.level(self.field,p,time)
+      or lifts.ground(self.field,p,playerX,playerY)
+  elseif wheel then
     x,y,scale,s,c,inv,elevation=Wheel.camera(wheel,time)
   elseif RailCamera.uses(p) then
     cam=RailCamera.frame(self.field,p,motion,player)
@@ -308,7 +313,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   g.setShader(shader)
   shader:send("camera",{s,c,inv})
   shader:send("rightAxis",{rx,rz})
-  shader:send("cutaway",cam~=nil or p.map=="zone:155")
+  shader:send("cutaway",cam~=nil or p.map=="zone:155" or zone.id==97)
   shader:send("actor",false)
   shader:send("shadow",false)
   local still = {0,0}
@@ -374,6 +379,17 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       end
     end
   end
+  if lifts then
+    require("src.core.game5.field.LiftView").draw(self,p,time,meshes,animate,function(parts,tx,h,ty)
+      local offset,turn={(tx-x)*16,h-elevation,(ty-y)*16},{1,0}
+      shader:send("offset",offset)
+      shader:send("turn",turn)
+      for _,part in ipairs(parts) do
+        if part.blended then translucent[#translucent+1]={offset,turn,part}
+        else draw(part) end
+      end
+    end)
+  end
   g.setColor(1,1,1,1)
   g.setMeshCullMode("none")
   local gates=self.field:curtains(p)
@@ -390,8 +406,8 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   if p.map~=self.grassMap or p.stage~=self.grassStage then
     self.grass,self.grassStage,self.grassMap=zone.encounter and Effects.new(),p.stage,p.map
   end
-  local function actor(id,dir,frame,ax,ay,lift,absolute,hero,rail)
-    local height=hero and elevation or Forest.height(self.field,p,ax,ay)
+  local function actor(id,dir,frame,ax,ay,lift,absolute,hero,rail,level)
+    local height=hero and elevation or level or Forest.height(self.field,p,ax,ay)
     local offset={(ax-x)*16,2+lift+height-elevation,(ay-y)*16}
     if cam then
       local dx,dy,dz=0,0,0
@@ -429,8 +445,10 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     local icon
     for _,npc in ipairs(pose and pose.list or self.field:actors(p)) do
       local tex = Wheel.actorTexture(self.field,p,npc)
-      if tex and not npc.hidden and (npc.kind~="gift" or not self.field.messy) then
-        actor(tex,npc.dir,npc.frame or 0,npc.x,npc.y,npc.lift,npc.textureIndex,false,npc.rail)
+      if tex and not (lifts and tex==0) and not npc.hidden and (zone.id~=97 or lifts.visible(self.field,p,npc))
+          and (npc.kind~="gift" or not self.field.messy) then
+        local level=lifts and lifts.actorLevel(self.field,p,npc,time)
+        actor(tex,npc.dir,npc.frame or 0,npc.x,npc.y,npc.lift,npc.textureIndex,false,npc.rail,level)
         if npc.icon then icon=npc end
       end
       if self.grass and pose and npc.kind~="local" then
@@ -463,7 +481,8 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       shader:send("mirror",false)
       shader:send("size",0.5)
       shader:send("raise",icon.iconHeight+1.5)
-      local dx,dy,dz=(icon.x-x)*16,Forest.height(self.field,p,icon.x,icon.y)-elevation,(icon.y-y)*16
+      local level=lifts and lifts.actorLevel(self.field,p,icon,time) or Forest.height(self.field,p,icon.x,icon.y)
+      local dx,dy,dz=(icon.x-x)*16,level-elevation,(icon.y-y)*16
       if cam then dx,dy,dz=RailCamera.offset(cam,icon.rail,icon.x,icon.y) end
       if dx then
         shader:send("offset",{dx,dy+2,dz})

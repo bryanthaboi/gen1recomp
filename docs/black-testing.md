@@ -73,6 +73,17 @@ shortcut directly from source and packaged builds.
   partner battle on Route 5. The drawbridge lowered before the player
   crossed it. A quick save and reload at the Driftveil City entrance
   preserved the fourth badge and the open bridge.
+* **Cold Storage.** Starting from that save, the player entered the
+  city, crossed the ice, beat the four trainers in the container and
+  returned to the city. Pressing F1 during a slide left the previous
+  save intact. Separate tap tests checked the stopping point when a
+  path was clear or blocked.
+* **Driftveil Gym.** The player used the lifts, beat the Gym Leader,
+  earned the fifth badge and returned to Driftveil City. Quick saves
+  and reloads preserved the platform height at each stop. Prepared
+  saves also checked two floors at the same coordinates and recovery
+  after a missing lift archive. Exact lift animation timing remains
+  unverified.
 * **Battle presentation, formations and offline activities.** Targeted
   LuaJIT and LÖVE checks verified form, gender and shiny Pokémon sprites
   (`60` distinct form blocks in `a/0/0/4`), trainer portraits (`0..94`
@@ -101,9 +112,9 @@ shortcut directly from source and packaged builds.
 
 ## Known limits and remaining gaps
 
-* **Campaign frontier.** The verified route ends at the entrance to
-  Driftveil City. The welcome event, fifth Gym, later badges, Pokémon
-  League, both credits sequences and postgame remain unverified.
+* **Campaign frontier.** The verified route ends outside Driftveil Gym
+  after the fifth badge. Later badges, the Pokémon League, both credits
+  sequences and postgame remain unverified.
 * **Raw `.sav` files.** Existing 512 KiB cartridge `.sav` files are not
   imported, converted or exported; Black preserves existing files
   untouched.

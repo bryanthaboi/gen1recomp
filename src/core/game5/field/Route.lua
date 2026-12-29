@@ -28,6 +28,9 @@ function Route.project(g,x,y,h,rail,upper)
   if g.player.map=="zone:155" then
     if upper==nil and x==g.player.x and y==g.player.y then upper=g.player.upper end
     h=(h or 0)+Forest.height(g.field,g.player,x,y,upper)-Forest.cameraHeight(g.field,g.player,g.motion)
+  elseif g.player.map=="zone:97" then
+    local lifts=require("src.core.game5.field.Lifts")
+    h=(h or 0)+lifts.ground(g.field,g.player,x,y)-lifts.level(g.field,g.player,g.time)
   end
   h = h or 0
   local depth = 1-(h*s+z*c)*inv
@@ -59,6 +62,15 @@ function Route.unproject(g,x,y)
       if Forest.height(g.field,g.player,gx,gy,true)==height then return gx,gy end
     end
     return at(-focus)
+  elseif g.player.map=="zone:97" and g.player.liftHeight==-944 then
+    -- Project each row of the ramp on the chamber floor. Higher
+    -- decks in the same column cannot be selected from here.
+    local lifts=require("src.core.game5.field.Lifts")
+    local level=lifts.level(g.field,g.player,g.time)
+    for row=11,18 do
+      local gx,gy=at(lifts.ground(g.field,g.player,15,row)-level)
+      if floor(gy+0.5)==row or row==11 and gy<11 or row==18 and gy>18 then return gx,gy end
+    end
   end
   return at(0)
 end
@@ -86,6 +98,18 @@ local function goal(g,x,y,kind)
     end
   end
   kind = kind or g.field:tile(p,x,y)
+  -- A tap on the ice directly ahead aims at the stopping point,
+  -- including when the first ice tile overlaps the player's sprite.
+  if p.map=="zone:192" and kind=="floor" and g.field:attribute(p,x,y)==24 then
+    local dx,dy=x-p.x,y-p.y
+    if (dx==0)~=(dy==0) then
+      local dir=dx==0 and (dy<0 and "up" or "down") or (dx<0 and "left" or "right")
+      local tx,ty=require("src.core.game5.field.IceGym").preview(g.field,p,dir)
+      if tx and math.abs(tx-p.x)+math.abs(ty-p.y)>=math.abs(dx)+math.abs(dy) then
+        return {map=p.map,x=tx,y=ty,slide=true}
+      end
+    end
+  end
   local warp = type(kind)=="table"
   return {map=p.map,x=x,y=y,warp=warp,use=not warp and not floorTile(kind) and kind~="wall"}
 end
@@ -93,6 +117,14 @@ end
 function Route.pick(g,x,y)
   local p,field = g.player,g.field
   if RailCamera.uses(p) then return RailRoute.pick(g,x,y) end
+  if p.map=="zone:97" or p.map=="zone:98" then
+    local tx,ty=require("src.core.game5.field.LiftView").pick(g,x,y,Route.project)
+    if tx then
+      local panel=goal(g,tx,ty,"sign")
+      panel.panel=true
+      return panel
+    end
+  end
   local hit
   for _,actor in ipairs(field:actors(p)) do
     local gift = actor.kind=="gift"
@@ -131,6 +163,7 @@ end
 function Route.plan(g,target)
   local p,field = g.player,g.field
   if RailCamera.uses(p) then return RailRoute.plan(g,target) end
+  local ice=p.map=="zone:192" and require("src.core.game5.field.IceGym")
   local start = {x=p.x,y=p.y,dir=p.dir,dist=0,cost=0,upper=p.upper}
   local function index(x,y,upper) return y*65536+x+(upper and 4294967296 or 0) end
   local queue,known = {start},{[index(p.x,p.y,p.upper)]=start}
@@ -145,7 +178,9 @@ function Route.plan(g,target)
       nearest,best = away,node
     end
     if away==0 then break end
-    if away==1 and (target.use or target.warp) then
+    -- Switches face the front of the lift. Approach from that deck,
+    -- never through the rail or from a neighboring platform.
+    if away==1 and (target.use or target.warp) and (not target.panel or dy==-1) then
       for _,d in ipairs(steps) do
         if d[2]==dx and d[3]==dy then face=d[1] break end
       end
@@ -155,8 +190,15 @@ function Route.plan(g,target)
     probe.x,probe.y,probe.upper=node.x,node.y,node.upper
     for _,d in ipairs(steps) do
       local x,y = node.x+d[2],node.y+d[3]
-      local kind,_,upper=field:tile(probe,x,y)
-      if kind=="wall" and field.ledge then kind,x,y=field:ledge(probe,x,y) end
+      local kind,upper
+      if ice then
+        x,y=ice.preview(field,probe,d[1])
+        if x then kind="floor" end
+      else
+        local tile,_,deck=field:tile(probe,x,y)
+        kind,upper=tile,deck
+        if kind=="wall" and field.ledge then kind,x,y=field:ledge(probe,x,y) end
+      end
       if floorTile(kind) then
         local key = index(x,y,upper)
         local prev = known[key]
@@ -174,7 +216,7 @@ function Route.plan(g,target)
   local path = {}
   local node = best
   while node do path[node.dist+1],node = node,node.from end
-  return {nodes=path,index=1,goal=target,face=face,short=nearest~=0 and not face}
+  return {nodes=path,index=1,goal=target,face=face,short=nearest~=0 and not face,liftHeight=p.liftHeight}
 end
 
 function Route.cancel(g)
@@ -188,7 +230,7 @@ function Route.tap(g,x,y)
   local target = Route.pick(g,x,y)
   if not target then return end
   local p = g.player
-  if not g.motion and not target.use and not target.warp then
+  if not g.motion and not target.use and not target.warp and not target.slide then
     local sx,sy,size = Route.project(g,p.x,p.y,2,p.rail)
     if sx and math.abs(x-sx)<=8*size and y>=sy-14*size and y<=sy+8*size then
       return g:interact()
@@ -210,7 +252,7 @@ end
 function Route.update(g,dt)
   local route,p = g.route,g.player
   if not route or g.motion then return end
-  if g.mode~="field" or p.map~=route.goal.map then return Route.cancel(g) end
+  if g.mode~="field" or p.map~=route.goal.map or route.liftHeight~=p.liftHeight then return Route.cancel(g) end
   local current,nextNode = route.nodes[route.index],route.nodes[route.index+1]
   if current.x~=p.x or current.y~=p.y or current.upper~=p.upper or current.rail~=p.rail then
     return Route.cancel(g)
@@ -220,6 +262,9 @@ function Route.update(g,dt)
     if RailCamera.uses(p) then
       local kind,x,y,rail=g.field:step(p,nextNode.dir)
       if kind~="floor" or x~=nextNode.x or y~=nextNode.y or rail~=nextNode.rail then return Route.cancel(g) end
+    elseif p.map=="zone:192" then
+      local x,y=require("src.core.game5.field.IceGym").preview(g.field,p,nextNode.dir)
+      if x~=nextNode.x or y~=nextNode.y then return Route.cancel(g) end
     elseif math.abs(dx)==2 then
       local kind,lx,ly=g.field:ledge(p,p.x+dx/2,p.y)
       if not kind or lx~=nextNode.x or ly~=nextNode.y then return Route.cancel(g) end
