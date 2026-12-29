@@ -1,6 +1,7 @@
--- The number of a Battle Video: 12 digits, 2, 5 and 5 of them together.
+-- A number of so many digits. The 12 of a Battle Video stand 2, 5 and 5
+-- together.
 local Pad={}
-local total=12
+local long=12
 local EXIT,OK=11,12
 
 local function place(i)
@@ -12,10 +13,10 @@ local function push(g,i)
   local s=g.service
   if i==EXIT then return g:resume() end
   if i==OK then
-    if #s.digits==total then return g:resume(s.digits) end
-  elseif #s.digits<total then
+    if #s.digits==s.total then return g:resume(s.digits) end
+  elseif #s.digits<s.total then
     s.digits=s.digits..(i-1)
-    if #s.digits==total then s.at=OK end
+    if #s.digits==s.total then s.at=OK end
   end
 end
 
@@ -50,11 +51,11 @@ end
 function Pad.draw(g)
   local ui,s=g.options,g.service
   ui:drawHeader(s.title)
-  local x=36
-  for i=1,total do
+  local x=s.total==long and 36 or 128-math.floor(13*s.total/2)
+  for i=1,s.total do
     g.font:draw(s.digits:sub(i,i)~="" and s.digits:sub(i,i) or "_",x,36,ui.ink[i==#s.digits+1 and 7 or 0])
     x=x+13
-    if i==2 or i==7 then
+    if s.total==long and (i==2 or i==7) then
       g.font:draw("-",x,36,ui.ink[0])
       x=x+13
     end
@@ -68,8 +69,8 @@ end
 function Pad.release() end
 
 -- Answers the digits, or nothing.
-function Pad.open(g,title,exit,ok)
-  return require("src.core.game5.menu.Services").open(g,Pad,{title=title,exit=exit,ok=ok,digits="",at=1})
+function Pad.open(g,title,exit,ok,total)
+  return require("src.core.game5.menu.Services").open(g,Pad,{title=title,exit=exit,ok=ok,total=total or long,digits="",at=1})
 end
 
 return Pad
