@@ -884,7 +884,22 @@ function Map.load(mod, game, mapId, opts)
         id = Audio._savedSong or (Audio.specialMapSong(def and def.regionMapSectionId) == Audio.MUS_SURF
           and Audio.MUS_SURF) or music
       end
-      if id then Audio.playMapSong(id, { mapSong = music, exact = modSong ~= nil or nil }) end
+      if opts.seamless and modSong == nil then
+        Audio.setMapSong(music)
+        local Space = package.loaded["src.core.game3.scripting.space"]
+        -- pokefirered/src/overworld.c:1071
+        local hold = Space and Space.store
+          and require("src.core.game3.scripting.flags").getFlag(Space.store, nil, "FLAG_DONT_TRANSITION_MUSIC")
+        if id and not hold and id ~= Audio.currentMapMusic() then
+          if Player.biking then
+            Audio.fadeOutAndPlay(id, 4, 4)
+          else
+            Audio.fadeOutAndPlay(id, 8)
+          end
+        end
+      elseif id then
+        Audio.playMapSong(id, { mapSong = music, exact = modSong ~= nil or nil })
+      end
     end
   end
 

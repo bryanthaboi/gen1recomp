@@ -7,7 +7,8 @@ local function live(game) return game and game.data and DSHost.active(game) end
 
 local function host(b)
   local game = b and b.game
-  if game and not b.tutorialMode and b.kind ~= "tutorial" and live(game) then return game end
+  if game and not b.tutorialMode and b.kind ~= "tutorial" and not (b.tape and b.tape.playing)
+      and live(game) then return game end
 end
 
 function DSHooks.owner(p)
@@ -36,7 +37,7 @@ local function whole(value, low, high)
 end
 
 local function dice(b)
-  local random = b.random or math.random
+  local random = b.random or require("src.core.game5.battle.Random").dice
   return function(low, high)
     if high then return low + random(high - low + 1) - 1 end
     return random(low)

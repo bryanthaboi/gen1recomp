@@ -3,6 +3,7 @@
 local Inventory=require("src.core.game5.Inventory")
 local Clock=require("src.core.game5.Clock")
 local DSHooks=require("src.mods.DSHooks")
+local dice=require("src.core.game5.battle.Random").dice
 local Balls={}
 local order={4,3,2,6,7,8,9,10,11,12,13,14,15,1}
 local function count(p,id)
@@ -72,7 +73,7 @@ function Balls.throw(b)
         *(3*foe.maxHp-2*foe.hp)/(3*foe.maxHp)
     if foe.status then rate=rate*((foe.status==2 or foe.status==3) and 2.5 or 1.5) end
     local threshold=(rate/255)^0.25
-    for i=1,3 do if math.random()>=threshold then return false,i-1 end end
+    for i=1,3 do if dice()>=threshold then return false,i-1 end end
     return true,3
   end)
   if not caught then return math.min(2,shakes) end

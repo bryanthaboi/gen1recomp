@@ -241,6 +241,7 @@ local formats={[0]="single","double","triple","rotation","multi"}
 function Lifecycle.battleStarted(game)
   if not Lifecycle.adventure(game) then return end
   local token,b=game.adopted,game.battle
+  if b.tape and b.tape.playing then return end
   token.battle=b
   Events.begin(b,token)
   if Runtime.wants("battle.started") then

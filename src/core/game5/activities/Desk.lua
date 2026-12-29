@@ -1,6 +1,7 @@
 -- Event IDs are shared across platforms, so verify the zone as well.
 local Subway=require("src.core.game5.activities.Subway")
 local Musical=require("src.core.game5.activities.Musical")
+local Recording=require("src.core.game5.battle.Recording")
 local Results=require("src.core.game5.activities.MusicalResults")
 local Desk={}
 
@@ -18,6 +19,7 @@ function Desk.valid(s,battle)
   for id,n in pairs(s.shows) do
     if not counter(id,4) or id==0 or not counter(n,2) then return false end
   end
+  if s.met~=nil and s.met~=true or s.video~=nil and not Recording.valid(s.video,battle) then return false end
   return Subway.valid(s,battle)
 end
 

@@ -86,7 +86,7 @@ function UI.draw(playback,session)
   local title=UI.text('PreviouslyOnYourQuest',{},session)
   if not playback:isFinal() then title=title..' '..playback:number() end
   Font.draw(title,2,2,{colors=Font.COLOR.WHITE})
-  local e=playback:event()
+  local e=not (playback.skipped and playback:isFinal()) and playback:event()
   if e then
     local text=Font.wrap(UI.text(e.key,e.args,session):gsub('\n',' '),232,{})
     local lines=1;for _ in text:gmatch('\n') do lines=lines+1 end
@@ -97,5 +97,10 @@ function UI.draw(playback,session)
   end
   local PokedexChrome = pokedexChrome()
   PokedexChrome.drawControlInfoLeft(Strings('{A_BUTTON}NEXT   {B_BUTTON}SKIP'), 4, 146)
+  if playback.fade>0 then
+    love.graphics.setColor(0,0,0,playback.fade/16)
+    love.graphics.rectangle('fill',0,0,240,160)
+    love.graphics.setColor(1,1,1,1)
+  end
 end
 return UI

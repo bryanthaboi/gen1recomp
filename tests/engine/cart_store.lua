@@ -220,6 +220,28 @@ fs.files["carts/readme.txt"] = "hello"
 fs.files["carts/half written.g1rcart"] = "return { }"
 T.eq(#CartStore.list(fs), 2, "junk in carts/ is ignored")
 
+local dropped = memfs()
+local _, night = bytesOf({ id = "night-run", title = "Night Run" })
+local nightBytes = CartManifest.encode(night)
+dropped.files["carts/night-run-1.0.0.g1rcart"] = nightBytes
+T.eq(#CartStore.listFor(night.base, dropped), 1,
+  "a cart keeps its release file name when dropped in by hand (#3222)")
+T.check(dropped.files["carts/night-run.g1rcart"] ~= nil, "it is stored under its id")
+T.eq(dropped.files["carts/night-run-1.0.0.g1rcart"], nil, "and the dropped copy is retired")
+T.check(CartStore.uninstall("night-run", dropped), "it uninstalls")
+T.eq(#CartStore.list(dropped), 0, "and does not come back")
+
+local shouty = memfs()
+shouty.files["carts/NIGHT-RUN (1).G1RCART"] = nightBytes
+T.eq(#CartStore.list(shouty), 1, "an upper-case extension is still a cart (#3222)")
+
+local _, newer = bytesOf({ id = "night-run", title = "Night Run", version = "9.0.0" })
+local kept = memfs()
+CartStore.install(CartManifest.encode(newer), kept)
+kept.files["carts/old copy.g1rcart"] = nightBytes
+T.eq(CartStore.list(kept)[1].version, "9.0.0", "an older dropped copy never downgrades")
+T.check(kept.files["carts/old copy.g1rcart"] ~= nil, "and is left where it was")
+
 local empty = memfs()
 T.eq(#CartStore.list(empty), 0, "a fresh install lists no carts")
 T.eq(#CartStore.listFor("red", empty), 0, "listFor is empty on a fresh install")

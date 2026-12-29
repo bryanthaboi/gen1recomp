@@ -1,13 +1,14 @@
 # Battle Subway
 
-At Gear Station you can play Single and Double Train challenges offline.
-To unlock **Super Single** or **Super Double**, enter the Hall of Fame
-and beat the boss of the matching ordinary train on the same save.
+At Gear Station you can play Single, Double and Multi Train challenges
+offline. To unlock **Super Single**, **Super Double** or **Super Multi**,
+enter the Hall of Fame and beat the boss of the matching ordinary train
+on the same save.
 Each format unlocks independently.
 
 ## Choosing a team
 
-Choose three Pokémon for Singles or four for Doubles. Each must be a
+Choose three Pokémon for Singles, four for Doubles or two for Multi. Each must be a
 different species, and no two can hold the same item. Both ordinary
 and Super trains refuse Eggs, restricted species in any form and
 Pokémon holding Soul Dew. You can still resume or retire an ordinary
@@ -15,6 +16,32 @@ challenge saved before these entry checks were added.
 
 Each battle uses healed level-50 copies. Changes to HP, PP, status or
 items during the fight leave your original party untouched.
+
+## Multi Train partner
+
+Hilda joins a boy and Hilbert joins a girl. Pick whether they focus on
+attack, defense or balance. They bring two Pokémon from that roster,
+avoiding your species and held items, and keep the same two until the
+challenge ends. They choose their own moves.
+
+Two trainers face you in every car, and both bosses wait together in
+the last one. The battle goes on while either of you has a Pokémon
+left.
+
+## Battle Videos
+
+With the **Vs. Recorder** from the story, **RECORD** appears between
+cars and keeps the battle you just finished. You are also asked after a
+loss or a finished line. The save holds one video, so a new one asks
+before replacing it.
+
+Use the Vs. Recorder from the Bag's Key Items to watch your video, view
+its profile or delete it. Playback runs by itself. Press **B** or tap
+**QUIT** to stop. Watching never changes your party, records or save.
+
+A video stores the teams, a random seed and your choices, then fights
+the battle again. If the rules or a mod changed since, the recorder
+refuses to play it.
 
 ## Streaks and Battle Points
 
@@ -32,8 +59,9 @@ for Protein at the platform attendant.
 ## Cartridge data
 
 Black reads opponent sets and trainer rosters from `a/2/1/4` and
-`a/2/1/5` on your verified English cartridge. Super trains use a local
-random draw and save its seed so you face the same opponent on resume.
+`a/2/1/5` on your verified English cartridge. Multi and Super trains use
+a local random draw and save its seed so you face the same opponents on
+resume.
 The order can differ from cartridge play.
 
 An older import without those optional archives still boots. If the
@@ -42,9 +70,10 @@ boarding desk reports missing data, re-import Black.
 ## Current limits
 
 * Desk checks used prepared profiles and scripted battle outcomes.
-* Multi Train with an AI or wireless partner, Battle Video recording
-  and playback, Battle Institute tests, and Anville Town train travel
-  and rewards are not yet implemented.
+* Multi Train with a wireless partner, sharing Battle Videos online,
+  Battle Institute tests, and Anville Town train travel and rewards are
+  not yet implemented.
+* The partner speaks at the platform but does not walk up to you.
 
 See the [Black guide](black.md) for controls and saves, and
 [playtest notes](black-testing.md) for verified checks.

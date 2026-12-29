@@ -3,6 +3,7 @@
 local Binary = require("src.import.gen5.Binary")
 local Text = require("src.core.game5.Text")
 local Balls = require("src.core.game5.battle.Balls")
+local dice=require("src.core.game5.battle.Random").dice
 local Data = {}
 Data.__index = Data
 
@@ -120,12 +121,12 @@ function Data:mon(id,level,iv,form)
   if not iv then
     -- POKE_TOOL_SetupPartyParam rolls in HP, Atk, Def, SpA, SpD, Spe
     -- order. Keep the old scalar HP IV for existing profile readers.
-    local roll=math.random(0,255)
+    local roll=dice(0,255)
     local ratio=species.genderRatio or 0
     if ratio~=255 then mon.gender=(ratio==254 or roll<ratio) and 1 or 0 end
     mon.ivs={}
-    for _,i in ipairs({1,2,3,5,6,4}) do mon.ivs[i]=math.random(0,31) end
-    mon.iv,mon.nature=mon.ivs[1],math.random(0,24)
+    for _,i in ipairs({1,2,3,5,6,4}) do mon.ivs[i]=dice(0,31) end
+    mon.iv,mon.nature=mon.ivs[1],dice(0,24)
   end
   mon.hp=self:stat(mon,1)
   mon.maxHp=mon.hp
@@ -238,7 +239,7 @@ function Data:wildSlot(roll,area,method,season)
     roll,at=roll-weight,at+4
   end
   local slot=r.u16(at)
-  return slot%2048,math.random(r.u8(at+2),r.u8(at+3)),math.floor(slot/2048)
+  return slot%2048,dice(r.u8(at+2),r.u8(at+3)),math.floor(slot/2048)
 end
 
 function Data:wild(roll,area,method,season)

@@ -3,12 +3,13 @@
 local Types=require("src.core.game4.battle.Types")
 local Gear=require("src.core.game5.battle.Gear")
 local DSHooks=require("src.mods.DSHooks")
+local dice=require("src.core.game5.battle.Random").dice
 local Rules={}
 local Moves
 local floor,max,min=math.floor,math.max,math.min
 
 local function part(n,d) return max(1,floor(n/d)) end
-local function chance(p) return p==0 or p>=100 or math.random(100)<=p end
+local function chance(p) return p==0 or p>=100 or dice(100)<=p end
 local function is(b,mon,kind)
   local species=b.data:personal(mon.id,mon.form)
   return species.kind==kind or species.secondary==kind
@@ -152,14 +153,14 @@ local function afflict(b,mon,kind,move,source)
   local ability=Rules.ability(b,mon)
   if kind==6 then
     if stages.confused or ability==20 then return false end
-    stages.confused=math.random(1,4)
+    stages.confused=dice(1,4)
     b:notify(mon,345)
   elseif kind>=1 and kind<=5 then
     if mon.status or ability==prevent[kind] or kind==2 and ability==72
       or kind==3 and is(b,mon,14) or kind==4 and is(b,mon,9)
       or kind==5 and (is(b,mon,3) or is(b,mon,8)) then return false end
     mon.status=kind==5 and move.minTurns==15 and 6 or kind
-    if kind==2 then mon.sleepTurns=math.random(1,3) end
+    if kind==2 then mon.sleepTurns=dice(1,3) end
     if mon.status==6 then stages.toxic=0 end
     b:notify(mon,onset[mon.status])
     DSHooks.statusInflicted(b,mon,mon.status,source)

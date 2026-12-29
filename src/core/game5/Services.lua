@@ -267,6 +267,9 @@ local function push(g,obj,dx,dy)
   change.x,change.y,change.sunk=x,y,hole
 end
 
+local desks={["zone:67"]=true,["zone:68"]=true,["zone:69"]=true,["zone:70"]=true,
+  ["zone:71"]=true,["zone:72"]=true,["zone:77"]=true}
+
 -- Called inside the same event coroutine as other conversations. A counter
 -- separates the player from the nurse, attendants and Day Care owner.
 function Services.interact(g,kind,x,y)
@@ -281,7 +284,7 @@ function Services.interact(g,kind,x,y)
   end
   local obj=field:objectAt(p,x,y)
   if not obj and attr==212 then obj=field:objectAt(p,x+dx,y+dy) end
-  if obj and (p.map=="zone:67" or p.map=="zone:68" or p.map=="zone:69" or p.map=="zone:70" or p.map=="zone:77") then
+  if obj and desks[p.map] then
     local desk=require("src.core.game5.activities.Desk")
     if desk.interact(g,state(p),field:zone(p.map).id,obj) then return true end
   end

@@ -75,6 +75,10 @@ function HostPicker.poll(id)
   return "pending"
 end
 
+function HostPicker.abandon(id)
+  jobs[id] = nil
+end
+
 function HostPicker.pending()
   for _ in pairs(jobs) do return true end
   return false
