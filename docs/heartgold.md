@@ -95,7 +95,15 @@ use [independent storage](mod-api-ds.md#persistence).
   time. No other slot is overwritten. If that fails, the old file stays and the
   next launch tries again.
 
-DS save files can't be imported or exported.
+- **Cartridge saves:** **Import** on the launcher's save card takes a 512 KB `.sav` from a
+  cartridge or an emulator and puts it in a new slot. **Export** on a slot writes one that the
+  original can continue. If the newest copy in a `.sav` is damaged, the one before it is used, and
+  the launcher says so.
+- An export is refused while you are surfing, in a lift, a gym puzzle, the Safari Zone, the
+  Bug-Catching Contest or a Frontier challenge. Walk outside, save again and then export.
+- Not in an exported file: presents still waiting with the deliveryman, a saved Battle Video and
+  the Battle Hall's records for each species. If the slot came from a `.sav`, what the port does
+  not use, such as friend lists, stays as it was in that file.
 
 ### Save Sync
 
@@ -468,17 +476,16 @@ with no connection:
 
 Not available:
 
-- DS save import and export, a save editor, custom carts and the launcher's BOX.
+- A save editor, custom carts and the launcher's BOX.
 - Searching Battle Videos by location. It would publish where players live, so videos carry no
   place and the button is hidden.
 - The two courses that only a Pokéwalker can use, Yellow Forest and Winner's Path.
 
 Numbers and rules:
 
-- The port stores only the visible half of a Trainer ID. The other half counts as zero. The odds
-  of a shiny Pokémon stay at 8 in 65,536.
-- Your first Pokémon, and Pokémon from older saves, count as 15 IVs in every stat. Their Eggs do
-  too.
+- In saves from before the port kept the hidden half of a Trainer ID, that half counts as zero.
+  The odds of a shiny Pokémon stay at 8 in 65,536.
+- Pokémon from older saves count as 15 IVs in every stat. Their Eggs do too.
 - Random numbers are the port's own, so tricks that rely on the DS's numbers don't work.
 - Changing the clock of your device has no penalty, as in this port's Gen 2 and 3 games. After such
   a change, the original stops Aprijuice, new Safari Zone Pokémon, faster Eggs on special days and

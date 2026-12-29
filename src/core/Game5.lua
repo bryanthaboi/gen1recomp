@@ -499,6 +499,7 @@ local function startGame(g)
     end
   end
   g.player,g.continue,g.fresh = Profile.new(),nil,true
+  require("src.core.game5.Mail").welcome(g)
   Story.clearStreet(g)
   Story.intro(g)
 end

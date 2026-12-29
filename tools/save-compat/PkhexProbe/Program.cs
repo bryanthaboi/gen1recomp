@@ -109,6 +109,36 @@ static void Entity(string path)
     Console.WriteLine($"{Path.GetFileName(path)}\t{(la.Valid ? "LEGAL" : "ILLEGAL")}\tchk={pk.ChecksumValid}\t{pk.Nickname}\t{pk.OriginalTrainerName}\t{text}");
 }
 
+static void Summary(string path)
+{
+    var original = File.ReadAllBytes(path);
+    if (!Open(original, out var s, out var opened, out _) || s is null)
+    {
+        Console.WriteLine($"{Path.GetFileName(path)}\tNOT RECOGNIZED");
+        return;
+    }
+    int seen = 0, caught = 0, legal = 0, count = 0;
+    for (ushort i = 1; i <= s.MaxSpeciesID; i++) { if (s.GetSeen(i)) seen++; if (s.GetCaught(i)) caught++; }
+    var bad = new List<string>();
+    foreach (var (where, pk) in AllMons(s))
+    {
+        count++;
+        var la = new LegalityAnalysis(pk);
+        if (la.Valid) legal++;
+        else bad.Add($"{where} {pk.Species}: {la.Report().Replace("\r", "").Replace("\n", " / ")}");
+    }
+    var items = s.Inventory.Pouches.Sum(p => p.Items.Count(i => i.Index != 0 && i.Count > 0));
+    var place = s is SAV4 a4 ? $"{a4.M}/{a4.X}/{a4.Y}" : s is SAV5 a5 ? $"{a5.PlayerPosition.M}/{a5.PlayerPosition.X}/{a5.PlayerPosition.Y}" : "";
+    var badges = s is SAV4HGSS h ? $"{h.Badges}+{h.Badges16}" : s is SAV5 b5 ? $"{b5.Misc.Badges}" : "";
+    Console.WriteLine($"{Path.GetFileName(path)}\t{s.GetType().Name}\tsums={s.ChecksumsValid}\tchangedOnOpen={Diffs(original, opened)}\t{s.OT}\t{s.TID16}/{s.SID16}\tgender={s.Gender}\tmoney={s.Money}\ttime={s.PlayTimeString}\tbadges={badges}\tat={place}\tparty={s.PartyCount}\titems={items}\tseen={seen}\tcaught={caught}\tlegal={legal}/{count}\t{string.Join(" | ", bad)}");
+}
+
+if (args.Length > 1 && args[0] == "--summary")
+{
+    foreach (var path in args.Skip(1)) Summary(path);
+    return 0;
+}
+
 if (args.Length > 0 && args.All(a => a.EndsWith(".pk4") || a.EndsWith(".pk5")))
 {
     foreach (var path in args) Entity(path);

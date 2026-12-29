@@ -2164,7 +2164,7 @@ local function buildSlotCard(imp, x, y, w, availH, m, version, ready)
   for _, entry in ipairs(slots) do if entry.id == active then slot = entry break end end
   local pad, gap = math.floor(14 * m.s), math.floor(8 * m.s)
   local iw, bh = w - 2 * pad, m.btnH
-  local canImport = GameVersion.isStandard(version)
+  local canImport = GameVersion.isStandard(version) or require("src.save_convert.ds.DSSave").supported(version)
   local importLabel = LauncherView.inboxImport(imp) and Strings("Scan again") or Strings("Import")
   local browseLabel = Strings("Other saves (%d)", #slots)
   local iconExtra = math.floor(bh * 0.42) + math.floor(7 * Kit.scale)
@@ -2509,7 +2509,7 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
     elseif skin.shape == "nds" then
       -- Leave space for the save card below the cartridge on phones.
       cartH = math.floor(math.min(cartAreaW / CartShape.NDS_ASPECT,
-        m.twoCol and playH * 0.86 or m.h * 0.15))
+        m.twoCol and playH * 0.86 or m.h * (m.h < 700 and 0.12 or 0.15)))
       cartW = cartH * CartShape.NDS_ASPECT
     else
       cartW = math.min(cartAreaW, math.floor(playH * 0.88))

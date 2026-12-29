@@ -1,0 +1,117 @@
+local GameVersion = require("src.core.GameVersion")
+local ImagePack = require("src.save_convert.gen3_port.imagepack")
+local DSSave = {}
+
+local CODECS = {
+  heartgold = {
+    image = "src.save_convert.ds.HeartGoldImage",
+    save = "src.save_convert.ds.HeartGoldSave",
+    prepare = function(cart, p) require("src.core.game4.SaveCheck").prepare(cart, p) end,
+    check = function(cart, p) return require("src.core.game4.SaveCheck").check(cart, p) end,
+    left = function(p)
+      local out = {}
+      if p.mysteryGift and next(p.mysteryGift.gifts or {}) then out[#out + 1] = DSSave.WAITING end
+      if p.frontier and next(p.frontier.species or {}) then out[#out + 1] = DSSave.HALL end
+      if p.recorder and p.recorder.video then out[#out + 1] = DSSave.VIDEO end
+      return out
+    end,
+    settle = function(cart, p)
+      local world = require("src.core.game4.World").new(cart)
+      if require("src.core.game4.Profile").refusal(world, p) ~= "place" then return end
+      local Spawns = require("src.core.game4.field.Spawns")
+      local land = (Spawns[p.spawn] or Spawns[1]).land
+      p.map, p.x, p.z, p.dir, p.travel, p.y = land.map, land.x, land.z, "down", nil, nil
+      return true
+    end,
+  },
+}
+
+local MESSAGES = {
+  unknown = "That is not a %s cartridge save.",
+  size = "That is not a %s cartridge save. The original's save file is 512 KB.",
+  damaged = "Both copies in that %s cartridge save are damaged.",
+  place = "%s can't be continued from this spot in the original game. Walk outside, or leave the puzzle or the "
+    .. "Safari Zone, save again and then export.",
+  missing = "Import the %s ROM before converting its cartridge saves.",
+}
+DSSave.OLDER = "The newest copy in that file was damaged, so the one saved before it was used."
+DSSave.MOVED = "That place isn't open yet, so the adventure continues outside the last Pokémon Center."
+DSSave.WAITING = "Presents still waiting with the deliveryman are not in the exported file. Pick them up first."
+DSSave.HALL = "The Battle Hall's records for each species are not in the exported file."
+DSSave.VIDEO = "The saved Battle Video is not in the exported file."
+
+function DSSave.supported(version) return CODECS[version] ~= nil end
+
+function DSSave.recognized(bytes, version)
+  return CODECS[version] ~= nil and require(CODECS[version].image).recognized(bytes)
+end
+
+local function message(key, version) return MESSAGES[key]:format(GameVersion.info(version).label) end
+
+local function explain(why, version)
+  if why.section == "file" then return message(why.field, version) end
+  if why.section == "FIELD" and why.field == "place" then return message("place", version) end
+  return ("This save can't be converted: %s %s%s."):format(tostring(why.section), tostring(why.field),
+    why.detail ~= nil and " (" .. tostring(why.detail) .. ")" or "")
+end
+
+local override
+function DSSave.setCart(cart) override = cart end
+
+local function open(version)
+  if override then return override end
+  local CacheFs, prefix = require("src.import.CacheFs"), GameVersion.cachePrefix(version)
+  local ok, cart = pcall(function()
+    local found = require("src.online.xgen.DSData").cart(GameVersion.generation(version),
+      function(file) return CacheFs.readAt(prefix .. file) end)
+    found:member("a/0/0/2", 1)
+    return found
+  end)
+  return ok and cart or nil
+end
+
+function DSSave.import(bytes, version)
+  local codec, cart = CODECS[version], open(version)
+  if not cart then return nil, message("missing", version) end
+  local image, damage = require(codec.image).open(bytes)
+  if not image then return nil, message(damage, version) end
+  local p, why = require(codec.save).read(cart, bytes)
+  if not p then return nil, explain(why, version) end
+  local ok, bad = pcall(codec.prepare, cart, p)
+  if ok then ok, bad = codec.check(cart, p) end
+  if not ok then return nil, ("This save can't be converted: %s."):format(tostring(bad)) end
+  local notes = {}
+  if image.damaged then notes[#notes + 1] = DSSave.OLDER end
+  if codec.settle(cart, p) then notes[#notes + 1] = DSSave.MOVED end
+  p.rawImport = ImagePack.pack(bytes:sub(1, require(codec.image).size))
+  return p, nil, notes[1] and table.concat(notes, " ") or nil
+end
+
+local function original(codec, p)
+  local bytes = type(p.rawImport) == "string" and ImagePack.unpack(p.rawImport) or nil
+  local image = bytes and require(codec.image).open(bytes)
+  return image and require(codec.save).belongs(image, p) and bytes or nil
+end
+
+function DSSave.intact(p, version)
+  local bytes = ImagePack.unpack(p.rawImport)
+  return type(bytes) == "string" and require(CODECS[version].image).open(bytes) ~= nil
+end
+
+function DSSave.export(p, version)
+  local codec, cart = CODECS[version], open(version)
+  if not cart then return nil, message("missing", version) end
+  local ok, bad = pcall(codec.prepare, cart, p)
+  if not ok then return nil, "encode failed: " .. tostring(bad) end
+  local template = original(codec, p)
+  local save = require(codec.save)
+  local bytes, why = save.write(cart, p, template)
+  if not bytes then return nil, explain(why, version) end
+  local back
+  back, why = save.read(cart, bytes)
+  if not back then return nil, explain(why, version) end
+  local notes = codec.left(p)
+  return bytes, notes[1] and table.concat(notes, " ") or nil
+end
+
+return DSSave

@@ -25,6 +25,13 @@ function Mail.new(p,item)
   return letter
 end
 
+-- Overlay 20 0x02185f80 and its table at 0x02187da4: Bianca's letter waits
+-- in the Mailbox of every new game.
+function Mail.welcome(g)
+  g.player.mailbox={{kind=3,author=g.text:get(190,59),gender="girl",trainer=0,word=0x58f,
+    lines={{PRINTED,9,0x582,blank},{PRINTED,10,0x675,blank},{PRINTED,20,0x582,0x80a}}}}
+end
+
 -- A letter counts once a sentence or the last word is chosen.
 function Mail.written(letter)
   for _,line in ipairs(letter.lines) do
