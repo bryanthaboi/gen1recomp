@@ -4,6 +4,7 @@ local DSHooks=require("src.mods.DSHooks")
 local Binary = require("src.import.gen5.Binary")
 local Text = require("src.core.game5.Text")
 local dice=require("src.core.game5.battle.Random").dice
+local Rng=require("src.core.game5.Rng")
 local Data = {}
 Data.__index = Data
 
@@ -38,7 +39,7 @@ function Data:personal(id,form)
     local species = {name=self.text:get(70,id), base={}, kind=r.u8(6), secondary=r.u8(7),
       effort={},firstForm=r.u16(28),forms=r.u8(32),friendship=r.u8(20),weight=r.u16(38),
       abilities={r.u8(24),r.u8(25),r.u8(26)}, catch=r.u8(8),
-      yield=r.u16(34), genderRatio=r.u8(18), hatch=r.u8(19), groups={r.u8(22),r.u8(23)}, exp={}, learn={}}
+      items={r.u16(12),r.u16(14),r.u16(16)},yield=r.u16(34), genderRatio=r.u8(18), hatch=r.u8(19), groups={r.u8(22),r.u8(23)}, exp={}, learn={}}
     local yields=r.u16(10)
     for i=1,6 do
       species.base[i]=r.u8(i-1)
@@ -121,7 +122,7 @@ local function addMove(data,mon,id)
   table.insert(mon.moves,{id=id,pp=data:move(id).pp})
 end
 
-function Data:mon(id,level,iv,form)
+function Data:mon(id,level,iv,form,pid)
   assert(integer(id,1,649) and integer(level,1,100),"Invalid battle species or level")
   local species = self:personal(id,form)
   local mon={id=id,form=form,level=level,exp=species.exp[level],iv=iv,moves={},friendship=species.friendship,
@@ -129,11 +130,13 @@ function Data:mon(id,level,iv,form)
   if not iv then
     -- POKE_TOOL_SetupPartyParam rolls in HP, Atk, Def, SpA, SpD, Spe
     -- order. Keep the old scalar HP IV for existing profile readers.
-    local roll=dice(0,255)
+    local roll=pid and pid%256 or dice(0,255)
+    pid=pid or math.floor(Rng.random(0)/256)*256+roll
     local ratio=species.genderRatio or 0
     if ratio~=255 then mon.gender=(ratio==254 or roll<ratio) and 1 or 0 end
     local gender=DSHooks.gender(id,level,ratio,roll,mon.gender or 2)
     mon.gender=gender<2 and gender or nil
+    mon.pid,mon.abilitySlot=pid,require("src.core.game5.Identity").slot(species,pid)
     mon.ivs={}
     for _,i in ipairs({1,2,3,5,6,4}) do mon.ivs[i]=dice(0,31) end
     mon.iv,mon.nature=mon.ivs[1],dice(0,24)
@@ -318,7 +321,12 @@ function Data:valid(mon)
     or mon.shiny~=nil and type(mon.shiny)~="boolean"
     or mon.metOn~=nil and (type(mon.metOn)~="table" or #mon.metOn~=3 or not integer(mon.metOn[1],0,99)
       or not integer(mon.metOn[2],1,12) or not integer(mon.metOn[3],1,31))
+    or mon.eggOn~=nil and (type(mon.eggOn)~="table" or #mon.eggOn~=3 or not integer(mon.eggOn[1],0,99)
+      or not integer(mon.eggOn[2],1,12) or not integer(mon.eggOn[3],1,31))
     or mon.otId~=nil and not integer(mon.otId,0,4294967295)
+    or mon.otSecret~=nil and not integer(mon.otSecret,0,65535)
+    or mon.pid~=nil and not integer(mon.pid,0,4294967295)
+    or mon.eggLocation~=nil and not integer(mon.eggLocation,0,65535)
     or mon.otName~=nil and type(mon.otName)~="string"
     or type(mon.moves)~="table" or #mon.moves<1 or #mon.moves>4 then return false end
   if mon.ivs~=nil then

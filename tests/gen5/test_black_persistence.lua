@@ -25,7 +25,7 @@ g.field={
 local xp={}
 for i=1,100 do xp[i]=i^3 end
 for _,id in ipairs({495,496,497,504}) do
-  g.battle.data.species[id]={base={50,50,50,50,50,50},exp=xp,learn={{level=1,id=33}}}
+  g.battle.data.species[id]={base={50,50,50,50,50,50},abilities={65,0,0},exp=xp,learn={{level=1,id=33}}}
 end
 g.battle.data.moves[33]={id=33,pp=12}
 local function load(slot) return assert(Persistence.read(g,slot)) end

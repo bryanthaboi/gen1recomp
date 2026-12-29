@@ -10,7 +10,7 @@ local POKERUS_CURED = 16
 
 local KEEP = {
   [4] = { "metDate", "metTerrain", "eggLocation", "eggDate", "metGame", "ribbons", "shinyLeaves", "markings" },
-  [5] = {},
+  [5] = { "metLocation", "metOn", "origin", "eggLocation", "eggOn" },
 }
 
 -- src/wireless_trade_select_mon.c:2125
@@ -169,7 +169,7 @@ CLOSE[4] = function(neutral, data, source)
   return out, form
 end
 
-CLOSE[5] = function(neutral, data)
+CLOSE[5] = function(neutral, data, source)
   local out = { id = neutral.species, exp = neutral.exp, otName = neutral.otName, pid = neutral.personality,
     moves = {}, nature = neutral.nature }
   local form = tonumber(neutral.form) or 0
@@ -184,6 +184,10 @@ CLOSE[5] = function(neutral, data)
   out.abilitySlot = (neutral.abilityNum or 0) + 1
   out.shiny = neutral.shiny or nil
   out.pokerus = neutral.pokerus > 0 or nil
+  if source then
+    for _, key in ipairs(KEEP[5]) do out[key] = copy(source[key]) end
+    out.pid, out.abilitySlot, out.gender, out.shiny = source.pid, source.abilitySlot, source.gender, source.shiny
+  end
   return out, form
 end
 

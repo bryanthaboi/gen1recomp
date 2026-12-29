@@ -37,6 +37,7 @@ T.eq(b.data:wild(1,5,1).id,535,"regular grass table")
 T.eq(b.data:wild(1,5,1).level,12,"level from slot")
 T.eq(b.data:wild(21,5,1).id,519,"weighted slot boundary")
 T.check(b:begin(p,"wild",{area=5}),"ordinary encounter starts")
+b.foe.abilitySlot=1
 T.eq(b.hero,lead,"first healthy party member leads")
 T.check(p.seen[tostring(b.foe.id)] and not p.caught[tostring(b.foe.id)],"wild sighting")
 advance()

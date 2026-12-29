@@ -62,6 +62,7 @@ hero.moves={{id=33,pp=35}}
 player.party={hero}
 
 start("wild",{species=504,level=20})
+b.foe.moves={{id=33,pp=35}}
 T.eq(probe["battle.started"].species,"PATRAT","battle.started names the wild one")
 force["battle.damage"]=function(nextLink,ctx)
   local _,info=nextLink(ctx)

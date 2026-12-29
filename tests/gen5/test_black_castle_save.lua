@@ -17,6 +17,7 @@ p.party[1]=g.battle:mon(497,55,20)
 p.map,p.x,p.y,p.dir="zone:278",14,8,"up"
 p.vars[0x40b6]=5 -- 556 e15 has already placed the castle's visitors
 local fs,path=love.filesystem,"saves/black/slot1.lua"
+require("src.core.game5.Identity").restore(g.battle.data,p)
 assert(Persistence.write(g,"slot1"))
 local base=assert(fs.read(path))
 local before=assert(Persistence.read(g,"slot1"))

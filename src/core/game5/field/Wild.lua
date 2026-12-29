@@ -56,7 +56,7 @@ local function roaming(g,o)
   local Roamers=require("src.core.game5.field.Roamers")
   local roamer=Roamers.encounter(g)
   if not roamer then return end
-  o.mon,o.flees,o.paired,o.secondWild=roamer.mon,true,false,nil
+  o.mon,o.flees,o.paired,o.second=roamer.mon,true,false,nil
   Roamers.met(g,roamer)
 end
 
