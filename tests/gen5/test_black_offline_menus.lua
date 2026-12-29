@@ -59,7 +59,7 @@ T.check(mon.moves[2]==first and mon.moves[1]==second and mon.moves[2].pp==2,"swa
 press("b")
 T.check(not g.script and g.mode=="field","summary returns to field")
 
-g:event(Apps.pc)
+g:event(require("src.core.game5.menu.Services").pc)
 choose("Deposit")
 press("a","a")
 T.check(p.boxes[1][1]==mon and p.party[1]==other,"deposit the selected Pokémon")
@@ -273,7 +273,7 @@ T.eq(g.mode,"field","Back tap closes Summary")
 -- Fainted status displays FNT in Summary, and boxed Egg is safe in PC Summary.
 other.hp=0
 p.boxes[1]={[2]={id=495,level=1,exp=0,iv=0,hp=0,maxHp=12,moves={{id=33,pp=35}},egg=true}}
-g:event(Apps.pc)
+g:event(require("src.core.game5.menu.Services").pc)
 choose("Summary")
 press("a","down","a")
 T.check(g.message:find("Egg"),"boxed Egg summary prints hatch message safely")
@@ -350,7 +350,7 @@ T.check(mon.moves[1].id==348 and mon.moves[1].pp==21 and mon.moves[1].ppUps==3,"
 T.check(mon.moves[2].id==21 and mon.moves[2].pp==6 and mon.moves[2].ppUps==1,"party reorder preserves PP Up slot")
 p.boxes[1]={}
 assert(Storage.move(p,0,2,1,1))
-g:event(Apps.pc)
+g:event(require("src.core.game5.menu.Services").pc)
 choose("Summary")
 press("a","a")
 T.check(g.service.rows[7]:find("21/24 PP") and g.service.rows[8]:find("6/24 PP"),"boxed Summary shows PP-Up boosted max PP")
