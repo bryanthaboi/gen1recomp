@@ -213,6 +213,8 @@ else
 fi
 
 run_tier "T0 Android importer copy lifecycle" python3 tests/android_importer_copy_test.py
+run_tier "T0 DS portable package policy" python3 tests/ds_lua_package_test.py
+run_tier "T0 DS offline runner" python3 tests/ds_orb_test.py
 run_tier "T0 ROM builder version routing" python3 tests/build_rom_data_cli_test.py
 run_tier "T0 ROM manifest generator pin/overrides" python3 tests/rom_manifest_generator_test.py
 run_tier "T0 save conversion CLI" python3 tests/save_convert_cli_test.py
