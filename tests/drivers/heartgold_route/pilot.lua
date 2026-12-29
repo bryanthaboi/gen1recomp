@@ -18,6 +18,7 @@ local keys={"up","down","left","right"}
 
 return function(game,opts)
   local P={potions=0,log={},saving=opts.phase=="gym"}
+  Fighter.game=game
   local p
   function P.tick() coroutine.yield() end
   -- The Bag, the party, the Pokégear and saving take no keys while they write a
