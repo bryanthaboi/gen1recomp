@@ -54,7 +54,9 @@ local function facility(g)
   return facilities[choose(g,label(g,36),rows)]
 end
 
-local function species(g)
+-- One the player has seen, by its first letter.
+local function species(g,title)
+  title=label(g,title or 37)
   local groups,rows={},{}
   for i=1,9 do groups[i],rows[i]={},label(g,57+i) end
   for id=1,649 do
@@ -67,17 +69,19 @@ local function species(g)
   end
   local at
   while true do
-    at=choose(g,label(g,37),rows,at)
+    at=choose(g,title,rows,at)
     if not at then return end
     local group,names=groups[at],{}
     table.sort(group,function(a,b) return a.name<b.name end)
     for i,one in ipairs(group) do names[i]=one.name end
     if #names>0 then
-      local pick=choose(g,label(g,37),names)
+      local pick=choose(g,title,names)
       if pick then return group[pick].id end
     end
   end
 end
+
+Videos.species=species
 
 local function search(g,remote)
   local where,which,at

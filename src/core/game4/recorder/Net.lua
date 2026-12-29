@@ -1,6 +1,7 @@
 -- src/application/vs_recorder/vs_recorder_net.c
 local Link = require("src.core.game4.global.Link")
 local Videos = require("src.online.global.Videos")
+local Photos = require("src.online.global.Photos")
 local Net = {}
 local yield=coroutine.yield
 local busy,arrived,nothing=1405,1399,1404
@@ -10,6 +11,12 @@ local troubles={rate_limited=239,gone=238,corrupted=227,same=127,offline=266}
 function Net.videos(self)
   self.net=self.net or Videos.new(Link.terminal(self.game),4,self.game)
   return self.net
+end
+
+function Net.photos(self,board)
+  self.boards=self.boards or {}
+  self.boards[board]=self.boards[board] or Photos.new(Link.terminal(self.game),4,self.game,board)
+  return self.boards[board]
 end
 
 function Net.quiet(self) if self.audio and self.audio.stopEffect then self.audio:stopEffect(busy) end end
@@ -38,7 +45,7 @@ function Net.tell(self,engine,text)
   engine.notice=nil
 end
 
-function Net.trouble(self,engine,why) Net.tell(self,engine,troubles[why] or 239) end
+function Net.trouble(self,engine,why,same) Net.tell(self,engine,why=="same" and same or troubles[why] or 239) end
 
 -- Lets frames go by while a battle is looked through.
 function Net.breath()
