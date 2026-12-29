@@ -390,7 +390,7 @@ local function fight(b)
   local result,quit
   repeat result,quit=turn(b) until result
   if quit then b:say(b:msg(15,198)) end
-  if result=="win" and b.audio then b.audio:play(1149,true) end
+  if result=="win" and b.audio then b.audio:play(b.theme.win,true) end
   b:say(b:msg(15,({win=44,lose=46,draw=47})[result],b.class,b.trainer),{kind="victory"})
   local quote=result=="win" and b.opponent.lost or result=="lose" and b.opponent.won
   if quote then b:say(quote,{kind="victory"}) end

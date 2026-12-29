@@ -437,13 +437,17 @@ end
 
 function Game5:fight(kind,options)
   challenged(self,kind,options)
+  options=options or {}
+  if kind=="wild" and not options.player then
+    options.paired=require("src.core.game5.battle.Formation").wildPair(self.player,options)
+  end
+  options.theme=options.theme or require("src.core.game5.battle.Theme").at(self,kind,options)
   local rival=kind=="bianca" or kind=="cheren"
-  self:music((rival or kind=="trainer") and 1133 or 1128)
+  self:music(options.theme.song)
   local Encounter=require("src.core.game5.Encounter")
   self.encounter={trainer=rival,kind=kind}
   Scenes.timed(self,"encounter",rival and Encounter.rivalDuration or Encounter.duration)
   self.encounter=nil
-  options=options or {}
   if not options.player then options.weather=require("src.core.game5.field.Weather").battle(self) end
   options.place=options.place or require("src.core.game5.battle.Arena").at(self,kind)
   -- No battle view exists when the table has no opponent or the party

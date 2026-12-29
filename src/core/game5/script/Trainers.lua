@@ -134,8 +134,7 @@ function Trainers.install(C)
     s:write(s:word(),opponent(s,id).format)
   end
   C[0x8b]=function(s)
-    opponent(s,s:value())
-    s.g:music(1133)
+    s.g:music(require("src.core.game5.battle.Theme").meeting(opponent(s,s:value()).class))
   end
   C[0x92]=function(s)
     local q=opponent(s,s:value()).quotes

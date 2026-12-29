@@ -69,7 +69,8 @@ local function finish(g,name)
     if g.cruise then seen.cruise=true end
     if g.field.release then seen.release=true end
     if g.field.cutin then seen.cutin=true end
-    if i%12==0 then press(g,g.mode=="name" and "return" or "z") else g:update(1/60) end
+    local ask=g.mode=="services" and g.service.learn and not g.service.asking and g.service.select
+    if i%12==0 then press(g,g.mode=="name" and "return" or ask and ask.index==5 and "up" or "z") else g:update(1/60) end
   end
   T.check(false,name.." never ended in mode "..g.mode)
   return seen
