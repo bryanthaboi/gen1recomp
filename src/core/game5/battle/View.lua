@@ -374,6 +374,7 @@ end
 function View:draw(b,time,screen)
   drawScreen(self,b,time,screen)
   if screen~=1 and b.tape and b.tape.playing then self.controls:quit() end
+  if screen~=2 and b.duel then self.controls:clock(b) end
   if screen~=2 then DSHooks.overlay(b) end
 end
 

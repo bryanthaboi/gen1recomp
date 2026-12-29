@@ -8,6 +8,7 @@ local Formation=require("src.core.game5.battle.Formation")
 local Duel={}
 Duel.__index=Duel
 Duel.turns=200
+Duel.message=1.2
 local at,bench,send,order=Formation.at,Formation.bench,Formation.send,Formation.order
 
 local function whole(n,low,high) return type(n)=="number" and n%1==0 and n>=low and n<=high end
@@ -25,9 +26,9 @@ local function numbers(seed)
 end
 
 -- format: 0 single, 1 double, 2 triple, 3 rotation.
-function Duel.options(exchange,seed,rival,format)
+function Duel.options(exchange,seed,rival,format,limit)
   return {facilityTrainer=rival,format=format,tape=numbers(seed),script=Duel.play,
-    duel=setmetatable({exchange=exchange,seat=exchange.seat},Duel)}
+    duel=setmetatable({exchange=exchange,seat=exchange.seat,limit=limit,clock=0,late=0},Duel)}
 end
 
 -- The seats in order: {mine,theirs} or {theirs,mine}.
@@ -42,16 +43,33 @@ local function swap(b,choice)
   local sum=Recording.measure(b.tape.drawn%65536*8191+math.floor(b.tape.last*1000)%8191,
     {turn=b.turn,weather=b.weather,stages=b.stages,p={party=teams[1]},foes=teams[2]})
   d.exchange:put(sum,choice)
+  d.clock,d.late=0,0
   b.mode,b.message,b.duration,b.elapsed="wait",b:msg(210,43),0,0
   local answer=coroutine.yield()
   b.message=nil
   if not answer then error({over=d.exchange.over}) end
+  if d.exchange.late then error({late=true}) end
   return answer
 end
 
 function Duel:poll(b)
   local answer,why=self.exchange:take()
   if answer or why~="waiting" then b:advance(answer) end
+end
+
+-- One who takes too long has everything chosen.
+function Duel:tick(b,dt)
+  if self.exchange.link.beat then self.exchange.link:beat() end
+  if b.mode=="wait" then return self:poll(b) end
+  if b.mode=="message" then return end
+  self.clock=self.clock+dt
+  if not self.limit or self.clock<self.limit then return end
+  self.late=self.late+1
+  b:advance(b.mode=="commands" and 1 or b.mode=="ask" and 2 or b.mode~="bag" and (self.late-1)%b.count+1 or nil)
+end
+
+function Duel:left()
+  return self.limit and math.max(0,math.ceil(self.limit-self.clock))
 end
 
 local function bad(b)
@@ -387,6 +405,7 @@ function Duel.play(b)
     local ok,result=coroutine.resume(runner,answer)
     if not ok then
       if type(result)=="table" and result.over then return result.over end
+      if type(result)=="table" and result.late then return count(b) end
       error(debug.traceback(runner,tostring(result)),0)
     end
     if coroutine.status(runner)=="dead" then return result end

@@ -114,13 +114,12 @@ local kept={"id","form","item","pid","otId","otSecret","friendship","ability","a
   "nickname","language"}
 
 -- One that somebody sent as this game can fight it, or nil.
-function Train.clean(data,entry)
-  local Subway=require("src.core.game5.activities.Subway")
+function Train.build(data,entry,level)
   if type(entry)~="table" or not whole(entry.id,1,649) or type(entry.moves)~="table" then return end
   local species=data:personal(entry.id)
   if entry.form~=nil and not whole(entry.form,0,(species.forms or 1)-1) then return end
   species=data:personal(entry.id,entry.form)
-  local mon={level=50,exp=species.exp[50],shiny=entry.shiny==true or nil,moves={}}
+  local mon={level=level,exp=species.exp[level],shiny=entry.shiny==true or nil,moves={}}
   for _,key in ipairs(kept) do mon[key]=entry[key] end
   mon.ivs=type(entry.ivs)=="table" and copy(entry.ivs) or nil
   mon.evs=type(entry.evs)=="table" and copy(entry.evs) or nil
@@ -140,7 +139,12 @@ function Train.clean(data,entry)
   end
   mon.maxHp=data:stat(mon,1)
   mon.hp=mon.maxHp
-  if data:valid(mon) and not Subway.restricted(mon) then return mon end
+  if data:valid(mon) then return mon end
+end
+
+function Train.clean(data,entry)
+  local mon=Train.build(data,entry,50)
+  if mon and not require("src.core.game5.activities.Subway").restricted(mon) then return mon end
 end
 
 function Train.says(g,entry,slot)

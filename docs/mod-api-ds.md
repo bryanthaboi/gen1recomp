@@ -623,7 +623,7 @@ chain. Registration returns a function that removes the wrapper.
 | `item.use` | `game, battle, itemId, target` | Skip `next` to claim the use and spend nothing, or pass it another item. `target` is absent where the player has yet to pick one | Same |
 | `pokemon.sprite` | `path, {species, side, kind, mon, shiny, trueColor, data}` | Return the path of a PNG. Up to 80 × 80 pixels, or two frames side by side | Same, with one frame of any size |
 | `pokemon.icon` | `path, {species, mon, name, data, kind}` | Return the path of a PNG, square or with two frames one above the other. It is drawn at 32 × 32 pixels. `false` draws none | Same |
-| `pokemon.level_visible` | `mon, {where, game}` with `battle.enemy`, `battle.player`, `party` or `summary` | Return `false` to hide the level | Same, without a summary |
+| `pokemon.level_visible` | `mon, {where, game}` with `battle.enemy`, `battle.player`, `party` or `summary` | Return `false` to hide the level | Same |
 | `encounter.roll` | `encDef, {mapId, terrain, rng}` | Return `{species, level}` or `nil` | Same |
 | `encounter.species` | `enc, {mapId, terrain, rng}` | Return `{species, level}` | Same |
 | `encounter.table` | `dist, {mapId, terrain, preview, opts}` | Return the `species = percent` table that `effectiveEncounters` reports | Same |
@@ -862,6 +862,14 @@ Johto and Kanto, for `flyTo` either.
 `mod.world:isBusy()` returns `false`, or `true` and why: `battle`, `dialog`,
 `menu`, `moving` or `script`. Calls that change the world refuse until it is
 `false`.
+
+### Playing with others
+
+HeartGold and Black follow the older games' rule for online play. A mod with a
+hook, an event, a permission, an input or content other than pictures, sound,
+text and names stops battles and trades in the Union Room, and so does one
+whose manifest leaves `affects_link` on. Both players need a game without such mods.
+Black doesn't call battle hooks or a mod's move effects against another player.
 
 ### World calls
 

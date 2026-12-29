@@ -241,6 +241,18 @@ function Rentals.build(rulesetId, data, opts)
           code = entry and "no_legal_moves" or "no_set" }
       end
     end
+    if source == "default" then
+      local moves = {}
+      for _, move in ipairs(def.moves) do
+        local code = Rentals.moveCode(def.species, move, ruleset, data, unsupported)
+        if code == "move_not_legal" then
+          out.dropped[#out.dropped + 1] = { index = index, type = def.type, species = def.species, id = move, code = code }
+        else
+          moves[#moves + 1] = move
+        end
+      end
+      def = { type = def.type, species = def.species, moves = moves, ivs = def.ivs }
+    end
     local code, detail = Rentals.validate(def, ruleset, data, unsupported)
     if code then
       out.excluded[#out.excluded + 1] = { index = index, type = def.type, species = def.species, code = code, detail = detail }
