@@ -172,8 +172,7 @@ function Bag.new(cart, player, onClose, recipient)
     cursor=Art.cell(cart,path,51,49,8,47,9), cancelCursor=Art.cell(cart,path,51,49,17,47,9),
   },Bag)
   for i=1,8 do
-    local title, description = messages:message(10,119+i):match("^(.-Pocket) (.+)$")
-    self.labels[i] = title.."\n"..table.concat(self.font:wrap(description,216),"\n")
+    self.labels[i] = messages:message(10,119+i,nil,true)
     self.tabs[i] = {
       Art.cell(cart,path,51,49,i-1,48,i-1),
       Art.cell(cart,path,51,49,i-1,48,i+7),

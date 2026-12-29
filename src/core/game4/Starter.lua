@@ -30,10 +30,7 @@ local function load(self, game)
   self.colors = {}
   for i = 0, 3 do self.colors[i] = {color=color(1+i*2), shadow=color(2+i*2)} end
   for id = 0, 8 do
-    local text = assert(game.dialogue:message(190, id))
-    -- The field reader normalizes whitespace. These widths reproduce
-    -- bank 190's original line breaks for the US dialogue and touch strip.
-    self.messages[id] = table.concat(game.hud.font:wrap(text, id < 7 and 210 or 232), "\n")
+    self.messages[id] = assert(game.dialogue:message(190, id, nil, true))
   end
 end
 
