@@ -20,8 +20,8 @@ local enigmaVar, enigmaKey = 0x4043, 0x06F2
 local arceusVar = 0x404C
 MysteryGift.slots, MysteryGift.cards = GIFTS, CARDS
 
--- THIS LIST IS NOT ON THE CARTRIDGE. The gifts came from shops, from a server
--- and from Pokémon Ranger games, so this list stands in for them. Each row is
+-- WHAT CAN BE RECEIVED COMES FROM THE SERVER, see offers. This list is for saves
+-- that hold only the number of a gift. It is not on the cartridge. Each row is
 -- one American distribution, checked against the public records: Serebii's
 -- event pages and the first line of the original cards in Project Pokémon's
 -- EventsGallery. The two agreed wherever both had a fact.
@@ -30,7 +30,7 @@ MysteryGift.slots, MysteryGift.cards = GIFTS, CARDS
 -- and number with the hidden half, its personality where that is fixed, its
 -- friendship and how it was given out. Without a pid the personality is random
 -- and never shiny, as on the card. Not known, and the same for all rows:
---   * the Trainer's gender, which counts as male here,
+--   * the Trainer's gender, which counts as male here. The server knows it,
 --   * whether a card with a fixed personality also fixes the six values it is
 --     born with. They are random here,
 --   * the words and the icons of the cards, which are our own.
@@ -136,18 +136,46 @@ local byId = {}
 for _, gift in ipairs(list) do byId[gift.id] = gift end
 function MysteryGift.of(id) return byId[id] end
 
+local function whole(v, low, high)
+  return type(v) == "number" and v % 1 == 0 and v >= low and v <= high
+end
+local function words(v) return type(v) == "string" and v ~= "" end
+local routes = {wireless=true, friend=true, wfc=true}
+
+-- Whether a gift of the server or of a save can be shown and handed over.
+function MysteryGift.sound(gift)
+  if type(gift) ~= "table" or not whole(gift.id, 0, 2047) or not routes[gift.route]
+    or not words(gift.title) or not words(gift.about) then return false end
+  if gift.kind == EGG then return whole(gift.species, 1, ARCEUS) end
+  if not words(gift.text) then return false end
+  if gift.icons ~= nil then
+    if type(gift.icons) ~= "table" then return false end
+    for _, icon in ipairs(gift.icons) do if not whole(icon, 1, ARCEUS) then return false end end
+  end
+  if gift.kind == ITEM then return whole(gift.item, 1, ENIGMA_STONE) end
+  if gift.kind ~= MON or not whole(gift.species, 1, ARCEUS) or not whole(gift.level, 1, 100) or not words(gift.ot)
+    or not whole(gift.otId, 0, 65535) or not whole(gift.otSecret, 0, 65535) or not whole(gift.friendship, 0, 255)
+    or type(gift.moves) ~= "table" or not whole(#gift.moves, 1, 4) then return false end
+  for _, move in ipairs(gift.moves) do if not whole(move, 1, 467) then return false end end
+  return (gift.pid == nil or whole(gift.pid, 1, 4294967295)) and (gift.item == nil or whole(gift.item, 1, ENIGMA_STONE))
+    and (gift.ball == nil or whole(gift.ball, 1, 24)) and (gift.place == nil or whole(gift.place, 0, 111))
+    and (gift.otGender == nil or whole(gift.otGender, 0, 1))
+    and (gift.ribbon == nil or gift.ribbon == false or gift.ribbon == CLASSIC or gift.ribbon == PREMIER)
+end
+
 -- ------- what the save keeps
 
 -- received has the ids of all cards that came, cards the slots 1 to 3 with the
 -- card's id and its date, and gifts the slots 1 to 8 with what the deliveryman
--- still has, and the slot of the card it came with.
+-- still has, and the slot of the card it came with. Both hold the gift itself,
+-- so that it stays when the server no longer has it.
 local function store(p) return require("src.core.game4.Profile").get(p, "mysteryGift") end
 
 -- A gift that this version doesn't know (from a later one) stays in the save,
 -- keeps its slot and is passed over.
 local function entry(row, slot)
   local kept = row[tostring(slot)]
-  return kept, kept and byId[kept.id]
+  return kept, kept and (MysteryGift.sound(kept.gift) and kept.gift or byId[kept.id])
 end
 
 local function free(row, count)
@@ -187,12 +215,13 @@ function MysteryGift.restore(p, kept) p.mysteryGift = kept end
 
 -- ------- receiving
 
--- Those of a route that were never received, or thrown away before the
--- deliveryman was seen.
-function MysteryGift.offers(p, route)
+-- Those of the server's list that were never received, or thrown away before
+-- the deliveryman was seen. Nintendo WFC finds all of them, the other two ways
+-- only what was given out that way.
+function MysteryGift.offers(p, route, gifts)
   local received, out = store(p).received, {}
-  for _, gift in ipairs(list) do
-    if gift.route == route and not received[tostring(gift.id)] then out[#out+1] = gift end
+  for _, gift in ipairs(gifts) do
+    if MysteryGift.sound(gift) and (route == "wfc" or gift.route == route) and not received[tostring(gift.id)] then out[#out+1] = gift end
   end
   return out
 end
@@ -211,8 +240,8 @@ function MysteryGift.receive(p, gift)
   local mine = store(p)
   local card = gift.kind ~= EGG and free(mine.cards, CARDS) or nil
   mine.received[tostring(gift.id)] = true
-  if card then mine.cards[tostring(card)] = {id=gift.id, date=os.date("%Y-%m-%d")} end
-  mine.gifts[tostring(free(mine.gifts, GIFTS))] = {id=gift.id, card=card}
+  if card then mine.cards[tostring(card)] = {id=gift.id, date=os.date("%Y-%m-%d"), gift=copy(gift)} end
+  mine.gifts[tostring(free(mine.gifts, GIFTS))] = {id=gift.id, card=card, gift=copy(gift)}
   return card or 0
 end
 
@@ -249,7 +278,7 @@ function MysteryGift.mon(cart, p, gift, random)
   random = random or math.random
   local mon = Identity.new(cart, gift.species, random)
   mon.species, mon.level, mon.item, mon.ball = gift.species, gift.level, gift.item, gift.ball or CHERISH_BALL
-  mon.ot, mon.otId, mon.otSecret, mon.otGender, mon.fateful = gift.ot, gift.otId, gift.otSecret, 0, true
+  mon.ot, mon.otId, mon.otSecret, mon.otGender, mon.fateful = gift.ot, gift.otId, gift.otSecret, gift.otGender or 0, true
   mon.pid = gift.pid or mon.pid
   while not gift.pid and Shiny.native(p, mon) do mon.pid = random(0,65535)*65536 + random(0,65535) end
   mon.gender = Identity.decide(cart, gift.species, mon.pid, gift.level)

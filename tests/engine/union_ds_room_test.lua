@@ -25,6 +25,7 @@ check(snap.gens[1] == 4 and snap.gens[2] == 5, "a room keeps both generations")
 local HOSTS = {
   { module = "src.ui.union.ds.Host4", entry = { 8, 14 }, x0 = 1, x1 = 15, y0 = 3, y1 = 14,
     fixed = { { 3, 3 }, { 1, 3 }, { 15, 3 }, { 1, 14 }, { 15, 14 } } },
+  { module = "src.ui.union.ds.Host5", entry = { 11, 15 }, x0 = 1, x1 = 21, y0 = 2, y1 = 15, fixed = { { 4, 2 } } },
 }
 
 for _, h in ipairs(HOSTS) do
@@ -77,6 +78,27 @@ check(wrote == true, "a trade save reports back")
 check(seen[1] == 81 and seen[2] == 9 and seen[3] == 4 and seen[4] == nil, "a trade saves at the door the player came from")
 check(player.map == 2 and player.x == 5 and player.z == 6 and player.dynamicWarp.map == 81,
   "the player is still in the room after the save")
+
+local UnionRoom = require("src.core.game5.field.UnionRoom")
+local back = { map = "zone:41", x = 4, y = 5, dir = "down" }
+player = { map = "zone:422", x = 9, y = 7, dir = "left", unionReturn = back }
+wrote = UnionRoom.atOrigin({ player = player }, function()
+  seen = { player.map, player.x, player.y, player.dir, player.unionReturn }
+  return true
+end)
+check(wrote == true, "a save in Black's room reports back")
+check(seen[1] == "zone:41" and seen[2] == 4 and seen[3] == 5 and seen[4] == "down" and seen[5] == nil,
+  "Black saves at the counter the player came from")
+check(player.map == "zone:422" and player.x == 9 and player.y == 7 and player.dir == "left" and player.unionReturn == back,
+  "Black's player is still in the room after the save")
+local left
+local visit = { player = player, event = function() left = true end }
+player.x, player.y = UnionRoom.x, UnionRoom.y
+check(not UnionRoom.pad(visit) and not left, "arriving on the pad doesn't lead out")
+player.x = UnionRoom.x + 1
+UnionRoom.pad(visit)
+player.x = UnionRoom.x
+check(UnionRoom.pad(visit) and left, "stepping back onto the pad leads out")
 
 print(("%d checks, %d failures"):format(count, fails))
 os.exit(fails == 0 and 0 or 1)

@@ -4,6 +4,7 @@ local Musical=require("src.core.game5.activities.Musical")
 local Recording=require("src.core.game5.battle.Recording")
 local Records=require("src.core.game5.activities.MusicalRecords")
 local Results=require("src.core.game5.activities.MusicalResults")
+local Institute=require("src.core.game5.script.Institute")
 local Desk={}
 
 local function counter(n,limit)
@@ -20,7 +21,7 @@ function Desk.valid(s,battle)
   for id,n in pairs(s.shows) do
     if not counter(id,4) or id==0 or not counter(n,2) then return false end
   end
-  if not Records.valid(s) then return false end
+  if not Records.valid(s) or not Institute.valid(s.institute) then return false end
   if s.met~=nil and s.met~=true or s.video~=nil and not Recording.valid(s.video,battle) then return false end
   return Subway.valid(s,battle)
 end

@@ -422,11 +422,13 @@ you one of the three from Hoenn.
 
 ### Event Pokémon
 
-Nintendo gave some Pokémon away at events and over Wi-Fi. That is over. This port has the
-gifts built in: choose **MYSTERY GIFT** on the title menu and search. The search ends in a
-list of the gifts this save has not had yet. The delivery man in a Poké Mart hands them
-over. The gifts are 21 that were given out in America. The search GET FROM A FRIEND has the ones
-that came from the Pokémon Ranger games.
+Nintendo gave some Pokémon away at events and over Wi-Fi. That is over. This port
+asks our own server instead: choose **MYSTERY GIFT** on the title menu and search. The search
+ends in a list of the gifts that are switched on there and that this save has not had yet. With
+none on, or without a connection, it finds nothing. The delivery man in a Poké Mart hands them
+over. The server knows 21 that were given out in America. GET VIA NINTENDO WFC finds every gift
+that is on. GET FROM A FRIEND has the ones that came from the Pokémon Ranger games, and GET VIA
+WIRELESS those from shops.
 
 | Gift | What it starts |
 | --- | --- |
@@ -436,7 +438,7 @@ that came from the Pokémon Ranger games.
 | Enigma Stone | The museum in Pewter City: Latios. The Soul Dew comes from Steven |
 | Ash's Pikachu, Eevee, Crobat, Raikou, Entei, Suicune, Pikachu, Electivire and Magmortar of Poketopia, Darkrai, Riolu, Deoxys, Heatran, Shaymin, Jirachi, Mew, a Manaphy Egg | Nothing more |
 
-The list is not on the cartridge. It was written for this port, and compared with what Serebii and
+The list is not on the cartridge. It was written for this server, and compared with what Serebii and
 Project Pokémon say of the original cards. The words on the cards and some titles are our own.
 
 ## How this port differs

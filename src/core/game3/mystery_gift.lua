@@ -1322,7 +1322,7 @@ function MysteryGift.uiTextKey(key, session)
   return map and map[key] or key
 end
 
-MysteryGift.GIFT_PUBKEY = "2cecc61cc4d4ea70fc6802a66643e659a0f2c344eec6391ccf20b434ab280ffd"
+MysteryGift.GIFT_PUBKEY = require("src.online.GiftFeed").PUBKEY
 MysteryGift.FEED_PATH = "/gifts/gen3"
 MysteryGift.FEED_VERSION = 1
 MysteryGift.FETCH_SECONDS = 10
