@@ -821,15 +821,6 @@ local function script(b)
   if b.format~=0 then result=Formation.play(b)
   else repeat result=turn(b) until result end
   if result=="lose" and b.facility then remarks(b,"won") end
-  if result~="lose" and next(b.leveled) then
-    local Progression=require("src.core.game5.Progression")
-    for _,mon in ipairs(b.p.party) do
-      if b.leveled[mon] and mon.hp>0 then
-        local evolved,original=Progression.evolve(b.data,b.p,mon,{level=true})
-        if evolved then say(b,b:msg(172,2,mon.nickname or b:name(original),b:name(mon.id,mon.form))) end
-      end
-    end
-  end
   return result
 end
 

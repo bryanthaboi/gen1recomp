@@ -259,7 +259,8 @@ function Inventory.learns(cart,species,id)
   return bit.band(bits,2^(info.bit%8))~=0
 end
 
-function Inventory.use(data,p,id,index,slot)
+-- With later the caller plays the evolution, the third result.
+function Inventory.use(data,p,id,index,slot,later)
   local mon=p.party[index]
   if fieldItems[id] or Repel.isItem(id) or not mon or mon.egg or not Inventory.usable(data.cart,id)
       or Inventory.count(p,id)<1 then return false end
@@ -276,7 +277,7 @@ function Inventory.use(data,p,id,index,slot)
     if not ok then return ok,reason end
     return true,(old and Inventory.say(data,40,name,data:move(old.id).name).."\f" or "")..Inventory.say(data,41,name,move)
   end
-  local ok,reason
+  local ok,reason,found
   if info.reviveAll then
     local lines={}
     for _,other in ipairs(p.party) do
@@ -289,18 +290,21 @@ function Inventory.use(data,p,id,index,slot)
     Inventory.remove(p,id)
     return true,table.concat(lines,"\f")
   end
-  if info.stone then
+  if info.stone and later then
+    found=Progression.target(data,p,mon,{item=id})
+    ok=found~=nil
+  elseif info.stone then
     ok,reason=Progression.evolve(data,p,mon,{item=id})
     if ok then reason="Evolved into "..data:personal(mon.id).name.."!" end
   elseif info.candy then
     local _,at=tier(data,mon)
-    ok,reason=Progression.level(data,p,mon)
+    ok,reason=Progression.level(data,p,mon,later)
     if ok and info.friendship[at] then
       require("src.core.game5.Friendship").change(data.game,mon,"item",info.friendship[at])
     end
   else ok,reason=medicine(data,mon,info,slot) end
   if ok then Inventory.remove(p,id) end
-  return ok,reason
+  return ok,reason,found
 end
 
 return Inventory
