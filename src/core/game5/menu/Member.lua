@@ -193,14 +193,8 @@ function Member.rows(g,mon)
   return list
 end
 
-local function give(g,s,mon)
-  local p=g.player
-  leave(g,s)
-  Scenes.reveal(g,6)
-  local id=require("src.core.game5.script.Collectors").pick(g)
-  Scenes.reveal(g,6)
-  local info=id and Inventory.info(g.cart,id)
-  if not id then return end
+local function hold(g,s,mon,id)
+  local p,info=g.player,Inventory.info(g.cart,id)
   if Letters.is(id) then return require("src.core.game5.menu.Mail").give(g,mon,id) end
   if info.pocket==4 or info.machine then return tell(g,s,80) end
   local name,label=g.battle:label(mon),g.text:get(54,id)
@@ -211,11 +205,29 @@ local function give(g,s,mon)
   else tell(g,s,86,name,label) end
 end
 
+local function give(g,s,mon)
+  leave(g,s)
+  Scenes.reveal(g,6)
+  local id=require("src.core.game5.script.Collectors").pick(g)
+  Scenes.reveal(g,6)
+  if id then return hold(g,s,mon,id) end
+end
+
 local function take(g,s,mon)
   local name,old=g.battle:label(mon),mon.item~=0 and mon.item or nil
   if not old then return tell(g,s,61,name) end
   if not Inventory.hold(g.cart,g.player,s.index) then return tell(g,s,63) end
   tell(g,s,62,name,g.text:get(54,old))
+end
+
+-- GIVE in the Bag asks who takes the item.
+function Member.hand(g,id)
+  if #g.player.party==0 then return end
+  local s={prompt=12,index=1}
+  local slot=show(g,s)
+  if slot then hold(g,s,g.player.party[slot],id) end
+  leave(g,s)
+  return Scenes.reveal(g,6)
 end
 
 -- The party of the field menu.

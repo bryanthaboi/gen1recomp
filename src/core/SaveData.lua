@@ -1726,7 +1726,7 @@ end
 
 -- HeartGold counts its badges and Pokédex as its own Continue screen does.
 -- dexSeen is for the sync question, which shows the species seen.
-local function gen4Summary(save)
+local function dsSummary(save)
   local caught, seen, known = 0, 0, {}
   for _, key in ipairs({ "caught", "seen" }) do
     for id, has in pairs(type(save[key]) == "table" and save[key] or {}) do
@@ -1742,6 +1742,9 @@ local function gen4Summary(save)
     for id = 0, 15 do
       if set[tostring(id)] == true then badges = badges + 1 end
     end
+  elseif type(count) == "table" then
+    badges = 0
+    for id = 1, 8 do if count[id] == true then badges = badges + 1 end end
   elseif type(count) == "number" and count > 0 and count <= 16 and count % 1 == 0 then
     -- Saves from before Azalea only counted the first Johto Badge.
     badges = 1
@@ -1764,7 +1767,7 @@ end
 -- flat launcher meta line needs.
 function SaveData.slotSummary(save)
   if type(save) ~= "table" then return nil, nil end
-  if save.engine == "game4" then return gen4Summary(save) end
+  if save.engine == "game4" or save.engine == "game5" then return dsSummary(save) end
   local name = (save.player and save.player.name) or save.name or save.playerName or nil
   -- A Gen 2 slot carries no badge items and fills pokedex.caught, so both
   -- counts come off wJohtoBadges/wPokedexCaught (engine/menus/intro_menu.asm:461).

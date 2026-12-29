@@ -118,15 +118,15 @@ function Persistence.write(g,slot)
   return saved,err
 end
 
--- Leave cartridge saves unopened. File size alone cannot validate a save.
 function Persistence.importSave(g,file)
-  g:notice("Black cannot import .sav files.")
+  g:notice("Import .sav files from the launcher.")
   return false,"unsupported"
 end
 
 function Persistence.exportSave(g)
-  g:notice("Black cannot export .sav files.")
-  return false,"unsupported"
+  local ok,path=require("src.import.SaveFileIO").exportActiveSlot("black")
+  g:notice(ok and "Exported "..(path:match("[^/\\]+$") or path) or path)
+  return ok,not ok and path or nil
 end
 
 return Persistence

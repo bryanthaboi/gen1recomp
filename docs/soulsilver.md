@@ -1,8 +1,8 @@
 # SoulSilver
 
 Choose **Games → SoulSilver** in the launcher and select your untrimmed
-128 MiB `.nds` file. It has to be the European English version (Rev 10). The US
-version is not accepted yet. Press the cartridge when import finishes.
+128 MiB `.nds` file. It can be the US or the European English version (Rev 10).
+Importing a US copy has not been tested yet. Press the cartridge when import finishes.
 HeartGold is optional. From a checkout with LÖVE 11.5 you can also run
 
 ```sh
@@ -13,9 +13,10 @@ love . --game=ss --slot=2
 
 The first command imports the cartridge. The second launches the imported
 game. The third selects SoulSilver slot 2 without changing HeartGold's slot.
-The accepted cartridge has game code `IPGE` and SHA-1
-`27a25c23aa1c0ecabe48a30a004b96c9dbc97730`. A successful import writes 277
-files under `soulsilver/data/generated/nds` in your LÖVE profile.
+Two cartridges are accepted, both with game code `IPGE`: the US release
+(SHA-1 `f8dc38ea20c17541a43b58c5e6d18c1732c7e582`) and the European English
+one (`27a25c23aa1c0ecabe48a30a004b96c9dbc97730`). A successful import writes
+277 files under `soulsilver/data/generated/nds` in your LÖVE profile.
 If the launcher reports an incomplete cache, import the same cartridge
 again. Your save slots live separately under `saves/soulsilver/slot*.lua`.
 

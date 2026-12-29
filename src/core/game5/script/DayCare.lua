@@ -77,15 +77,7 @@ function DayCare.install(C)
     local mon=g.player.party[index]
     local egg={}
     for key,value in pairs(mon) do egg[key]=value end
-    local Scenes=require("src.core.game5.Scenes")
-    Scenes.cover(g,"field",12)
-    Breeding.hatch(g.battle.data,g.player,mon,g)
-    Scenes.reveal(g,12)
-    g.audio:cry(mon.id)
-    local name=g.battle:name(mon.id,mon.form)
-    local function line(id) return (g.text:get(260,id,true):gsub("{0101:0}",name):gsub("{.-}","")) end
-    g:say(line(1))
-    if g:ask(line(2)) then mon.nickname=require("src.core.game5.Story").nickname(g,mon) end
+    require("src.core.game5.Hatch").run(g,mon)
     DSHooks.hatched(g,mon,egg,mon.id)
   end
   C[0x10f]=function(s)

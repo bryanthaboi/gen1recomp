@@ -156,35 +156,8 @@ end
 
 -- An offer lists its items and may hold prices and a Battle Points record.
 function Services.trade(g,offer)
-  local p,cart=g.player,g.cart
-  local prices,points=offer and offer.prices or {},offer and offer.points
-  local function price(id)
-    local info=Inventory.info(cart,id)
-    return prices[id] or info.price/(offer and 1 or 2)
-  end
-  while true do
-    local rows,ids={},{}
-    for _,id in ipairs(offer and offer.items or Inventory.list(cart,p)) do
-      local info=Inventory.info(cart,id)
-      if info and price(id)>0 and info.pocket~=4 and (offer or not info.machine) then
-        ids[#ids+1]=id
-        rows[#rows+1]=g.text:get(54,id).."   "..price(id)
-      end
-    end
-    local selected=choose(g,points and "BP "..points.points or "Money "..p.money,rows)
-    if not selected then return end
-    local id=ids[selected]
-    local each,amounts=price(id),{}
-    for n=1,Inventory.info(cart,id).machine and 1 or 99 do amounts[n]=n.."    "..each*n end
-    local count=choose(g,"Quantity",amounts)
-    if count and g:ask((offer and "Buy " or "Sell ")..count.." "..g.text:get(54,id).." for "
-      ..each*count..(points and " BP?" or "?"),true) then
-      local _,message
-      if offer then _,message=Inventory.buy(cart,p,id,count,prices[id],points)
-      else _,message=Inventory.sell(cart,p,id,count) end
-      g:say(message)
-    end
-  end
+  if offer then return require("src.core.game5.menu.Shop").run(g,offer) end
+  return require("src.core.game5.Bag").sell(g)
 end
 
 function Services.shop(g)

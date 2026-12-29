@@ -38,11 +38,15 @@ function Clock.date(p)
   return os.date("*t",os.time()+offset)
 end
 
+function Clock.season(g)
+  return g.season or g.player.season or (Clock.date(g.player).month-1)%4+1
+end
+
 -- ARM9 0x020113f0 selects a 24-byte row by season. Zero is morning.
+Clock.limits={{5,10,17,20},{4,9,19,21},{6,10,17,20},{7,11,17,19}}
 function Clock.period(g)
   local d=Clock.date(g.player)
-  local season=g.season or g.player.season or (d.month-1)%4+1
-  local limits=({{5,10,17,20},{4,9,19,21},{6,10,17,20},{7,11,17,19}})[season]
+  local limits=Clock.limits[Clock.season(g)]
   local period=0
   for _,hour in ipairs(limits) do if d.hour>=hour then period=period+1 end end
   return (period+4)%5

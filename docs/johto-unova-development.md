@@ -63,7 +63,7 @@ HG_ORB_GAME=black bash scripts/heartgold-orb/orb.sh run bw-mod -- luajit tests/m
 # Black end-to-end fresh import, play, save, Continue & launcher return
 BLACK_ROM="$BLACK_ROM" python3 scripts/heartgold-orb/black_test.py love:smoke
 
-# Combined HeartGold + Black package switch check
+# Combined DS package, switching between HeartGold and Black
 HEARTGOLD_ROM="$HEARTGOLD_ROM" BLACK_ROM="$BLACK_ROM" \
   bash scripts/heartgold-orb/johto-unova-test.sh dist/Johto-Unova "$HG_SLOT" "$BW_SLOT"
 ```

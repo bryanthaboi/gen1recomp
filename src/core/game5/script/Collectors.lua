@@ -16,7 +16,7 @@ end
 -- Overlay 10 +0x5482c opens the Bag in mode 5 to choose one item.
 function Collectors.pick(g)
   g.items,g.bagDetail,g.bagPick=Inventory.list(g.cart,g.player),nil,true
-  g.mode,g.cursor="bag",1
+  g.mode,g.cursor="bag",require("src.core.game5.Bag").first(g)
   local id=coroutine.yield()
   g.items,g.bagDetail,g.bagPick=nil,nil,nil
   return id

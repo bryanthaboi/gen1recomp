@@ -176,6 +176,42 @@ function N.step(game, object, dir)
   field.strides[map][object.id] = { dir = dir, since = game.time }
 end
 function N.moving(object, game) return game.field:striding(game.player, object.id, game.time) ~= nil end
+function N.step(game, map, x, y, dir, from)
+  local p, field = game.player, game.field
+  local at = probe(game, map, x, y)
+  local px, py = Rails.spot(field, p, p.x, p.y, p.rail)
+  if from.rail then
+    at.rail, at.x, at.y = from.rail.line, from.rail.distance, from.rail.lane
+  elseif from.upper == nil and map == p.map and x == px and y == py then
+    at.rail, at.x, at.y, at.upper = p.rail, p.x, p.y, p.upper
+  else
+    at.upper = from.upper or nil
+    if not field:walkable(at, x, y) and not field:water(at, x, y) then
+      local plan = field:supportsRail(map) and Rails.plan(field, at)
+      local spot = plan and plan.spots[x .. ":" .. y]
+      if not spot then return nil, "blocked" end
+      at.rail, at.x, at.y = spot.rail, spot.x, spot.y
+    end
+  end
+  at.dir = dir
+  local kind, tx, ty, rail, _, upper, travel = field:step(at, dir)
+  local jump = travel == true
+  if kind == "wall" and not at.rail and map ~= "zone:121" and not Rails.isMixed(map) and tx then
+    local landing, lx, ly = field:ledge(at, tx, ty)
+    if landing then kind, tx, ty, upper, jump = landing, lx, ly, nil, true end
+  end
+  local warp = type(kind) == "table" and kind or nil
+  if not warp and not open(kind) then
+    return nil, (kind == "wall" or kind == "sign" or kind == "stone" or kind == "end") and "blocked" or "person"
+  end
+  local target = map
+  if warp then target, tx, ty, rail, upper = warp.map, warp.x, warp.y, warp.rail, warp.upper end
+  local spotX, spotY = Rails.spot(field, probe(game, target, tx, ty), tx, ty, rail)
+  if not spotX then return nil, "blocked" end
+  return { map = target, x = spotX, y = spotY, facing = warp and warp.dir or dir,
+    rail = rail and { line = rail, distance = tx, lane = ty } or nil, upper = upper or false,
+    jump = jump or type(travel) == "table" and travel.victory == "ledge", warp = warp ~= nil and not warp.seamless }
+end
 function N.canStep(game, object, dir)
   local d, p = offsets[dir], game.player
   local x, y = object.x + d[1], object.y + d[2]
@@ -358,6 +394,8 @@ function N.busy(game)
   return not N.idle(game) and "script" or nil
 end
 
+local drops = { ["zone:223"] = true, ["zone:160"] = true, ["zone:161"] = true }
+local letters = { [4] = "g", [6] = "g", [114] = ">", [115] = "<", [117] = "v", [212] = "C" }
 function N.overview(game, map, all)
   local field = game.field
   local p = map == game.player.map and game.player or probe(game, map, 0, 0)
@@ -444,13 +482,16 @@ function N.overview(game, map, all)
     end
   end
   local at = probe(game, p.map, p.x, p.y)
-  return { left = left, top = top, width = right - left, height = bottom - top, at = function(x, y)
+  return { left = left, top = top, width = right - left, height = bottom - top, at = function(x, y, detail)
     if warps[x .. ":" .. y] then return "+" end
     if plan and plan.cells[x .. ":" .. y] then return "." end
     local _, owner = field:gridCell(at, x, y)
     if field:mapName(owner) ~= p.map then return " " end
-    if field:attribute(at, x, y) == 63 then return "~" end
-    return field:walkable(at, x, y) and "." or " "
+    local attr, open = field:attribute(at, x, y), field:walkable(at, x, y)
+    if attr == 63 then return "~" end
+    local letter = detail and letters[attr]
+    if letter and (letter ~= "v" or drops[p.map]) and (letter ~= "g" or open) then return letter end
+    return open and "." or " "
   end }, markers
 end
 
@@ -478,6 +519,58 @@ end
 function N.invalidate(game, map)
   game.field.zones[map] = nil
   game.battle.data.areas = {}
+end
+
+function N.clock(game)
+  local Clock = require("src.core.game5.Clock")
+  local date = Clock.date(game.player)
+  return { weekday = date.wday - 1, hour = date.hour, minute = date.min, period = Clock.period(game), season = Clock.season(game) }
+end
+
+function N.weekly(game)
+  local p, out = game.player, {}
+  local limits = require("src.core.game5.Clock").limits[N.clock(game).season]
+  local function add(row)
+    row.map = game.field:mapName(row.map)
+    if row.map then out[#out + 1] = row end
+  end
+  local clear = p.flags[0x960] == true
+  local function done(id) return p.flags[id] == true end
+  -- a/0/5/7 52 +0x53
+  add({ id = "CAFE_WAREHOUSE", kind = "gift", map = 26, days = { 3 }, item = 31, done = done(0xAB0) })
+  -- a/0/5/7 66 +0x46
+  add({ id = "CASTELIACONE", kind = "shop", map = 33, days = { 2 }, seasons = { 1, 2, 3 }, item = 591 })
+  -- a/0/5/7 78 +0x25a
+  add({ id = "ROYAL_UNOVA", kind = "cruise", map = 39, from = limits[3], to = limits[4], done = done(0xAC2), locked = not clear })
+  -- a/0/5/7 306 +0x10
+  add({ id = "MUSHARNA", kind = "pokemon", map = 153, days = { 5 }, species = 518, done = done(0xABC), locked = not clear })
+  -- a/0/5/7 508 +0x87
+  add({ id = "BLACK_EMPIRE", kind = "battle", map = 254, days = { 5 }, from = limits[3], to = 24,
+    locked = (p.vars and p.vars[0x40a4] or 0) == 0 })
+  -- a/0/5/7 836 +0x6d
+  add({ id = "ANVILLE_TRADERS", kind = "trade", map = 418, days = { 0, 6 } })
+  local today = require("src.core.game5.field.Outbreak").current(game.cart, p)
+  if today then add({ id = "OUTBREAK", kind = "outbreak", map = today.zone, species = today.species }) end
+  return out
+end
+function N.place(game, map) return game.text:get(89, game.field:zone(map).place) end
+
+function N.egg(game, mon)
+  return mon.friendship, require("src.core.game5.Breeding").left(game, mon)
+end
+
+function N.dayCare(game)
+  local p = game.player
+  local s = p.services or {}
+  local care, boarders = s.care or {}, {}
+  for i, entry in ipairs(care) do
+    boarders[i] = { mon = entry.mon, row = Records.read(game, entry.mon), level = entry.level, now = entry.mon.level,
+      fee = 100 * (1 + entry.mon.level - entry.level) }
+  end
+  local two = care[2] and care[2].mon
+  local chance = two and require("src.core.game5.Breeding").native(game.battle.data, p, care[1].mon, two) or 0
+  return { boarders = boarders, compatibility = chance, egg = s.eggWaiting == true,
+    steps = two and not s.eggWaiting and 17 - (s.eggSteps or 0) or nil, chance = chance / 1600 }
 end
 
 local unsupported = { activeBlockAt = true, replaceBlock = true }

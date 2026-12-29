@@ -74,7 +74,7 @@ function Scenes.gift(g,letter)
 end
 
 local locked={credits=true,creditWait=true,summit=true,castleRise=true,departure=true,cutin=true,waterfall=true,evolution=true,
-  cruise=true,leagueStatue=true,gate=true,castleDemo=true,musical=true,board=true,railMap=true,testResult=true}
+  cruise=true,leagueStatue=true,gate=true,castleDemo=true,musical=true,board=true,railMap=true,testResult=true,stage=true}
 function Scenes.active(mode)
   return mode=="release" or mode=="gift" or mode=="letter" or mode=="walkscene"
     or mode=="wipe" or mode=="season" or mode=="aerial" or mode=="receive" or mode=="saving"

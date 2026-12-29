@@ -73,7 +73,7 @@ local function name(cart,record)
 end
 
 -- Each step is a point of experience. Returns the level and the experience.
-local function grown(cart,record)
+function DayCare.grown(cart,record)
   local personal=cart:member("a/0/0/2",record.species)
   local growth=Binary.reader(cart:member("a/0/0/3",personal:byte(20)))
   local level,limit=record.level,growth.u32(400)
@@ -86,7 +86,7 @@ end
 
 function DayCare.growth(cart,p,index)
   local record=p.daycare.mons[index]
-  return record and (grown(cart,record))-record.level or 0
+  return record and (DayCare.grown(cart,record))-record.level or 0
 end
 
 function DayCare.price(cart,p,index)
@@ -134,7 +134,7 @@ function DayCare.take(cart,p,index)
   local care=p.daycare
   local record=care.mons[index]
   if not record or #p.party>=6 then return end
-  local level,experience=grown(cart,record)
+  local level,experience=DayCare.grown(cart,record)
   for at=record.level+1,level do
     for _,id in ipairs(Rules.learnset(cart,Forms.index(record.species,record.form),at,at-1)) do learn(record,id) end
   end
@@ -151,7 +151,7 @@ local function groups(cart,record)
 end
 
 -- The chance in 100 of an Egg every 256 steps.
-local function chance(cart,p)
+function DayCare.chance(cart,p)
   local a,b=p.daycare.mons[1],p.daycare.mons[2]
   if not a or not b then return 0 end
   local a1,a2=groups(cart,a)
@@ -167,7 +167,7 @@ end
 
 function DayCare.compatibility(cart,p,step)
   local a,b=p.daycare.mons[1],p.daycare.mons[2]
-  return DSHooks.compatibility(p,a,b,chance(cart,p),a and b and a.species==b.species,step)
+  return DSHooks.compatibility(p,a,b,DayCare.chance(cart,p),a and b and a.species==b.species,step)
 end
 
 -- An Everstone passes on its holder's nature about half of the time.
@@ -393,7 +393,7 @@ function DayCare.command(s,op,a,b,c,d)
     if not record then return end
     local nidoran=(record.species==29 or record.species==32) and not record.nickname
     s.buffers[s:get(a)+1]=name(cart,record)
-    s.buffers[s:get(b)+1]=tostring((grown(cart,record)))
+    s.buffers[s:get(b)+1]=tostring((DayCare.grown(cart,record)))
     s.buffers[s:get(c)+1]=(nidoran or record.gender==2) and "" or s.game.dialogue:message(40,55+record.gender)
   elseif op==387 then
     s:set(a,attraction[DayCare.compatibility(cart,p)])

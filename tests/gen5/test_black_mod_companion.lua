@@ -14,7 +14,7 @@ love.filesystem.write("mods/walker/manifest.json",[[{"id":"walker","name":"World
   "api":3,"games":["black"],"entry":"main.lua"}]])
 love.filesystem.write("mods/walker/main.lua",[[
   local mod=...
-  mod.exports.events=mod.events
+  mod.exports.events,mod.exports.input=mod.events,mod.input
   mod.exports.world,mod.exports.hooks,mod.exports.supports=mod.world,mod.hooks,function(...) return mod:supports(...) end
 ]])
 local g=require("src.core.Game5").new()
@@ -229,6 +229,17 @@ do
   T.check(maps>400 and count.item>150 and count.hidden>100,("%d maps with %d Item Balls and %d hidden items"):format(maps,count.item,count.hidden))
   T.eq(w:current().mapId,here,"the player stays where they are")
   T.same(w:mapOverview(here),w:mapOverview(),"the player's own map is the default")
+  local totals={}
+  for zone=0,426 do
+    local view=w:mapOverview("ZONE_"..zone,{detail=true})
+    for y,row in ipairs(view and view.detailRows or {}) do
+      for x=1,#row do
+        local a,b=view.rows[y]:sub(x,x),row:sub(x,x)
+        if a~=b then totals[b]=totals[b] or {} totals[b][zone]=(totals[b][zone] or 0)+1 end
+      end
+    end
+  end
+  for _,letter in ipairs({"g",">","<","v","C"}) do T.check(totals[letter],"a tile with "..letter) end
   local ball,flag
   for _,row in pairs(seen) do
     if row.m.kind=="item" and not row.m.taken and not ball then
@@ -246,5 +257,124 @@ do
   local m=find({taken=true})
   T.check(m and m.taken==true and m.item==ball.m.item,"unless a mod asks for those too")
   p.flags[flag]=nil
+end
+do
+  local Clock=require("src.core.game5.Clock")
+  local date,season,flags,vars=Clock.date,g.season,p.flags,p.vars
+  local function at(wday,hour,s) g.season=s Clock.date=function() return {month=s,wday=wday+1,hour=hour,min=5} end end
+  local function event(id) for _,row in ipairs(w:weeklyEvents()) do if row.id==id then return row end end end
+  p.flags,p.vars={},setmetatable({},{__index=vars})
+  p.vars[0x40a4]=0
+  at(2,18,3)
+  T.same(w:clock(),{weekday=2,hour=18,minute=5,period="EVENING",season="AUTUMN"},"the clock")
+  local cone=event("CASTELIACONE")
+  T.same({cone.state,cone.item,cone.mapId,cone.seasons},{"open","CASTELIACONE","ZONE_33",{"SPRING","SUMMER","AUTUMN"}},"Casteliacones on a Tuesday")
+  T.same({event("ROYAL_UNOVA").state,event("BLACK_EMPIRE").state},{"locked","locked"},"what the story holds back")
+  at(2,18,4)
+  T.eq(event("CASTELIACONE").state,"later","not in winter")
+  p.flags[0x960],p.vars[0x40a4]=true,1
+  T.eq(event("ROYAL_UNOVA").state,"open","the cruise in the evening")
+  p.flags[0xac2]=true
+  T.eq(event("ROYAL_UNOVA").state,"done","once a day")
+  at(5,18,1)
+  T.same({event("MUSHARNA").state,event("MUSHARNA").species,event("BLACK_EMPIRE").state,event("ANVILLE_TRADERS").state},
+    {"open","MUSHARNA","open","later"},"Friday")
+  T.check(event("CAFE_WAREHOUSE").item=="SODA_POP" and #event("CAFE_WAREHOUSE").place>0,"Wednesday's drink")
+  Clock.date,g.season,p.flags,p.vars=date,season,flags,vars
+  local none,why=w:gear()
+  T.check(none==nil and why:find("Black",1,true),tostring(why))
+end
+do
+  local Breeding=require("src.core.game5.Breeding")
+  local services,party,data=p.services,p.party,g.battle.data
+  local function mon(gender) local m=data:mon(25,10) m.gender=gender return m end
+  local a,b=mon(0),mon(1)
+  a.level=12
+  p.services={visited={},claimed={},objects={},care={{mon=a,level=10},{mon=b,level=10}},eggSteps=3,hatchSteps=40}
+  local view=w:dayCare()
+  T.same({#view.boarders,view.compatibility,view.chance,view.eggWaiting,view.stepsToCheck},{2,50,50/1600,false,14},"a couple")
+  T.same({view.boarders[1].species,view.boarders[1].level,view.boarders[1].levelNow,view.boarders[1].fee},{"PIKACHU",10,12,300},"a boarder")
+  local egg=Breeding.wrap(data,data:mon(172,1))
+  egg.friendship=2
+  p.party={party[1],egg}
+  p.services.care={}
+  local row=w:party()[2]
+  T.eq(row.eggCycles,2,"cycles left")
+  local count=0
+  repeat count=count+1 Breeding.step(g,p.services) until egg.friendship==0 or count>5000
+  T.eq(row.eggSteps,count,"and the steps until it hatches")
+  p.services,p.party=services,party
+end
+do
+  local home={map=p.map,x=p.x,y=p.y,dir=p.dir}
+  local Rails=require("src.core.game5.field.Rails")
+  local event,effect=g.event,g.audio.effect
+  g.event=function(self,fn,arg) self.sent=type(arg)=="table" and arg or true end
+  g.audio.effect=function() end
+  local tries,moved,jumps,wrong=0,0,0,0
+  local function try(map,x,y,rail,dir)
+    p.map,p.x,p.y,p.rail,p.upper,p.dir=map,x,y,rail,nil,dir
+    g.motion,g.sent=nil,nil
+    local at=w:current()
+    local to=w:canStep(at.x,at.y,dir)
+    local other=w:canStep(at.x,at.y,dir,at)
+    tries=tries+1
+    g:walk(dir)
+    local now=w:current()
+    if g.motion and g.motion.victory then
+      local t=g.motion.target
+      p.rail,p.x,p.y=t.rail,t.x,t.y
+      now=w:current()
+    end
+    if g.sent then
+      if type(g.sent)=="table" and g.sent.map and not (to and to.mapId) then wrong=wrong+1 print("warp",map,rail,x,y,dir) end
+    elseif g.motion then
+      moved=moved+1
+      if to and to.jump then jumps=jumps+1 end
+      for _,row in ipairs({to or false,other or false}) do
+        if not row or row.x~=now.x or row.y~=now.y or (row.rail and row.rail.line)~=(now.rail and now.rail.line) then
+          wrong=wrong+1 if wrong<12 then print(map,rail,x,y,dir,row and row.x,row and row.y,now.x,now.y) end end
+      end
+    elseif to or other then wrong=wrong+1 if wrong<12 then print("blocked",map,rail,x,y,dir) end end
+  end
+  for _,id in ipairs({28,30,36,66,121,209,211,214,241,249,338}) do
+    local map="zone:"..id
+    p.map,p.x,p.y,p.rail,p.upper=map,0,0,nil,nil
+    for rail,line in pairs(g.field:railData(map).lines) do
+      for d=0,line.length-1,3 do
+        local lane=id==121 and 0 or d%(math.floor(line.width/2)+1)
+        p.map,p.x,p.y,p.rail=map,d,lane,rail
+        if g.field:tile(p,d,lane,rail)=="floor" then
+          for _,dir in ipairs({"up","down","left","right"}) do try(map,d,lane,rail,dir) end
+        end
+      end
+    end
+  end
+  T.check(wrong==0 and moved>300,("%d tries on paths, %d moves, %d jumps, %d wrong"):format(tries,moved,jumps,wrong))
+  tries,moved,jumps,wrong=0,0,0,0
+  for _,map in ipairs({"zone:319","zone:160","zone:195","zone:223"}) do
+    p.map,p.x,p.y,p.rail,p.upper=map,0,0,nil,nil
+    local view=w:mapOverview()
+    for y=1,view.height,2 do
+      for x=1,view.width do
+        if view.rows[y]:sub(x,x)=="." then
+          for _,dir in ipairs({"up","down","left","right"}) do try(map,x-1+view.originX,y-1+view.originY,nil,dir) end
+        end
+      end
+    end
+  end
+  T.check(wrong==0 and moved>300 and jumps>0,("%d tries on tiles, %d moves, %d jumps, %d wrong"):format(tries,moved,jumps,wrong))
+  g.event,g.audio.effect,g.motion,g.sent=event,effect,nil,nil
+  p.rail,p.upper=nil,nil
+  g:place(home)
+end
+do
+  local Input=require("src.core.Input")
+  for _,button in ipairs({"x","y","l","r"}) do
+    local token=out.input:press(g,button)
+    T.eq(Input:isDown(button),true,button.." is held")
+    out.input:release(token)
+    T.eq(Input:isDown(button),false,"and let go")
+  end
 end
 T.finish("Black companion calls")

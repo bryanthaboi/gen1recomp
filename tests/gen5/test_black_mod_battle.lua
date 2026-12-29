@@ -53,6 +53,10 @@ local function submit(kind,fields)
 end
 local view=assert(api:snapshot())
 T.eq(view.prompt,"menu","the command menu is up")
+T.eq(view.enemy.shiny,false,"the enemy tells its colors")
+b.foe.shiny=true
+T.eq(api:snapshot().enemy.shiny,true,"also when it is shiny")
+b.foe.shiny=nil
 T.eq(view.party[2].species,"SNIVY","the party is listed")
 T.eq(view.items[1].id,"POKE_BALL","with the Balls")
 T.eq(view.items[1].count,3,"and how many there are")
