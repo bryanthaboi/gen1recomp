@@ -5,6 +5,7 @@ local Nitro = require("src.core.game4.Nitro")
 local Model = require("src.core.game4.title.Model")
 local Effects = require("src.core.game5.field.Effects")
 local Forest = require("src.core.game5.field.Forest")
+local RailCamera = require("src.core.game5.field.RailCamera")
 local Scene = {}
 Scene.__index = Scene
 local g = love.graphics
@@ -13,6 +14,7 @@ local floor = math.floor
 local shader = [[
   uniform vec3 offset;
   uniform vec2 turn;
+  uniform vec2 rightAxis;
   uniform vec3 camera;
   uniform bool actor;
   uniform bool mirror;
@@ -20,15 +22,19 @@ local shader = [[
   uniform float raise;
   uniform vec2 scroll;
   uniform bool shadow;
+  uniform bool cutaway;
+  varying vec4 foreground;
   #ifdef VERTEX
   vec4 position(mat4 transform_projection, vec4 p) {
     vec3 w = offset;
     if (!actor) {
       w += vec3(dot(p.xz, turn), p.y, dot(p.xz, vec2(-turn.y,turn.x)));
     }
+    w.xz = vec2(dot(w.xz,rightAxis),dot(w.xz,vec2(-rightAxis.y,rightAxis.x)));
     float d = dot(w.yz, camera.xy);
     float q = 1.0 - d * camera.z;
     vec2 screen = vec2(w.x, w.z*camera.x - w.y*camera.y);
+    foreground = vec4(screen,w.z,w.y);
     // Keep sprites facing the viewer while testing each scanline against
     // the space above their feet. Grass and walls can hide their lower half.
     if (actor) {
@@ -43,6 +49,12 @@ local shader = [[
   #endif
   #ifdef PIXEL
   vec4 effect(vec4 tint, Image tex, vec2 uv, vec2 pixel) {
+    // Cut back a roof between the camera and the player's head. Keep
+    // the floor, horizon, sprites and geometry behind the player intact.
+    if (cutaway && !actor && foreground.z > 3.0 && foreground.w > 4.0) {
+      float r = length((foreground.xy-vec2(0.0,-11.0))/vec2(25.0,30.0));
+      if (r < 0.78 || (r < 1.0 && mod(floor(pixel.x)+floor(pixel.y),2.0)<1.0)) discard;
+    }
     if (shadow) {
       vec2 xy = (uv - vec2(0.5, 0.91)) * vec2(4.0, 12.0);
       if (dot(xy,xy)>1.0) discard;
@@ -92,10 +104,11 @@ local function meshes(bytes,set,room,anim,color)
     -- Only the animated planes of prop 140 are smoke. Its last material
     -- is a static backdrop and must keep normal depth testing.
     local smoke = color and color.tracks[mat.material] and mat.material
-    local mesh = g.newMesh(format,vertices,"triangles",joint and "dynamic" or "static")
+    local mesh = g.newMesh(format,vertices,"triangles",(joint or mat.environment) and "dynamic" or "static")
     if tex then mesh:setTexture(image(set,tex,palette,mat.wrap)) end
     parts[#parts+1] = {
       mesh=mesh, alpha=mat.alpha, window=mat.texture=="h_mado",
+      environment=mat.environment and vertices, effect=mat.effect,
       cull=mat.faces==2 and "back" or mat.faces==1 and "front" or "none",
       blended=smoke or mat.alpha<1 or tex and (tex.format==1 or tex.format==6),
       smoke=smoke,
@@ -276,18 +289,38 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   local playerX,playerY = player.x+ox,player.y+oy
   local x,y,scale,s,c,inv = self.field:camera(p,playerX,playerY)
   local elevation=Forest.cameraHeight(self.field,p,motion)
+  local cam
+  if p.rail then
+    cam=RailCamera.frame(self.field,p,motion)
+    if not cam then return end
+    x,y,scale,s,c,inv=cam.x,cam.z,cam.k,cam.s,cam.c,cam.inv
+    elevation=cam.y*16
+  end
+  local rx,rz=cam and cam.rx or 1,cam and cam.rz or 0
   g.push("all")
   g.translate(128,96)
   g.scale(scale,scale)
   g.setDepthMode("lequal",true)
   g.setShader(shader)
   shader:send("camera",{s,c,inv})
+  shader:send("rightAxis",{rx,rz})
+  shader:send("cutaway",cam~=nil or p.map=="zone:155")
   shader:send("actor",false)
   shader:send("shadow",false)
   local still = {0,0}
   shader:send("scroll",still)
   local translucent = {}
   local function draw(part)
+    if part.environment and (part.rx~=rx or part.rz~=rz or part.pitch~=s) then
+      part.rx,part.rz,part.pitch=rx,rz,s
+      part.mapped=part.mapped or {}
+      for i,v in ipairs(part.environment) do
+        local out=part.mapped[i] or {unpack(v,1,9)}
+        out[4],out[5]=Model.environmentUV(part.effect,v,s,c,rx,rz)
+        part.mapped[i]=out
+      end
+      part.mesh:setVertices(part.mapped)
+    end
     g.setMeshCullMode(part.cull)
     Scene.tint(part.window,part.alpha)
     if part.scroll then shader:send("scroll",part.scroll) end
@@ -299,6 +332,12 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   local smokeFrame = pose and pose.name=="smoke" and floor(pose.time/2)
   local function land(index,cx,cy,area)
     local dx,dz = (cx*32+15.5-x)*16,(cy*32+15.5-y)*16
+    if cam then
+      -- The bridge meshes meet on 128-tile seams. The city street
+      -- occupies a 32-tile matrix centered on the circular path.
+      local span=zone.id==249 and 128 or 32
+      dx,dz=((cx+0.5)*span-x)*16,((cy+0.5)*span-y)*16
+    end
     for _,model in ipairs(self:block(index,area)) do
       if not model.smoke or smokeFrame and smokeFrame<model.parts.anim.frames then
         if model.door then
@@ -322,8 +361,8 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     end
   end
   local reach = math.min(3,math.max(1,1/(self.field.zoom or 1)))
-  for cy=floor((y-14*reach)/32),floor((y+13*reach)/32) do
-    for cx=floor((x-12*reach)/32),floor((x+12*reach)/32) do
+  for cy=cam and 0 or floor((y-14*reach)/32),cam and zone.matrix.height-1 or floor((y+13*reach)/32) do
+    for cx=cam and 0 or floor((x-12*reach)/32),cam and zone.matrix.width-1 or floor((x+12*reach)/32) do
       local index,owner = self.field:cell(p,cx,cy)
       if index then
         local neighbor = self.field:zone(self.field:mapName(owner))
@@ -347,13 +386,19 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   if p.map~=self.grassMap or p.stage~=self.grassStage then
     self.grass,self.grassStage,self.grassMap=zone.encounter and Effects.new(),p.stage,p.map
   end
-  local function actor(id,dir,frame,ax,ay,lift,absolute,hero)
+  local function actor(id,dir,frame,ax,ay,lift,absolute,hero,rail)
+    local height=hero and elevation or Forest.height(self.field,p,ax,ay)
+    local offset={(ax-x)*16,2+lift+height-elevation,(ay-y)*16}
+    if cam then
+      local dx,dy,dz=0,0,0
+      if not hero then dx,dy,dz=RailCamera.offset(cam,rail,ax,ay) end
+      if not dx then return end
+      offset={dx,dy+2+lift,dz}
+    end
     local img,flip = self:sprite(id,dir,frame,absolute)
     self.quad:setTexture(img)
     shader:send("mirror",flip)
     shader:send("size",lift>0 and 0.83 or 0.9)
-    local height=hero and elevation or Forest.height(self.field,p,ax,ay)
-    local offset={(ax-x)*16,2+lift+height-elevation,(ay-y)*16}
     shader:send("offset",offset)
     if lift==0 then
       shader:send("shadow",true)
@@ -373,7 +418,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     local icon
     for _,npc in ipairs(pose and pose.list or self.field:actors(p)) do
       if npc.texture and not npc.hidden and (npc.kind~="gift" or not self.field.messy) then
-        actor(npc.texture,npc.dir,npc.frame or 0,npc.x,npc.y,npc.lift,npc.textureIndex)
+        actor(npc.texture,npc.dir,npc.frame or 0,npc.x,npc.y,npc.lift,npc.textureIndex,false,npc.rail)
         if npc.icon then icon=npc end
       end
       if self.grass and pose and npc.kind~="local" then
@@ -406,9 +451,13 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       shader:send("mirror",false)
       shader:send("size",0.5)
       shader:send("raise",icon.iconHeight+1.5)
-      shader:send("offset",{(icon.x-x)*16,2+Forest.height(self.field,p,icon.x,icon.y)-elevation,(icon.y-y)*16})
-      self.quad:setTexture(self:effect(icon.icon,0))
-      g.draw(self.quad)
+      local dx,dy,dz=(icon.x-x)*16,Forest.height(self.field,p,icon.x,icon.y)-elevation,(icon.y-y)*16
+      if cam then dx,dy,dz=RailCamera.offset(cam,icon.rail,icon.x,icon.y) end
+      if dx then
+        shader:send("offset",{dx,dy+2,dz})
+        self.quad:setTexture(self:effect(icon.icon,0))
+        g.draw(self.quad)
+      end
     end
   end
   shader:send("actor",false)

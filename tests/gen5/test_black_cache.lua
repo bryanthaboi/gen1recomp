@@ -58,6 +58,11 @@ for _, path in ipairs(extra) do
   fs.write(key, Fixture.bytes(path))
 end
 T.check(Contract.isReady("black"), "complete v4 remains usable")
+local railFile = prefix .. Cart.fileFor("a/0/7/9")
+local railError = "Missing or damaged rail data. Please re-import Black."
+T.eq(Cart.rails, "a/0/7/9", "curved map archive")
+T.raises(function() Cart.cached():member(Cart.rails, 11) end, railError, "old cache asks for rail data")
+T.eq(fs.read(marker), v4, "rail lookup leaves the old marker intact")
 for _,path in ipairs(Cart.optional) do
   local file=Cart.fileFor(path)
   T.check(file and not seen[file],"unique optional file "..path)
@@ -139,6 +144,27 @@ if rom then
   end
   T.eq(#cached:member("a/2/1/4",1),16,"Subway team member")
   T.eq(#cached:member("a/2/1/5",307),10,"Subway boss roster")
+  local rails = cached:archive(Cart.rails)
+  T.eq(rails.count, 34, "17 path and collision pairs")
+  local bytes = fs.read(railFile)
+  local sections, r = require("src.import.gen5.Binary").sections(bytes, "NARC")
+  local function at(i)
+    return sections.GMIF.dataOffset + r.u32(sections.BTAF.offset + 12 + i * 8)
+  end
+  local function corrupt(offset)
+    return bytes:sub(1, offset) .. string.char((bytes:byte(offset + 1) + 1) % 256) .. bytes:sub(offset + 2)
+  end
+  local repaired = Cart.cached()
+  for _, bad in ipairs({bytes:sub(1, -2), bytes .. "x", corrupt(at(11)), corrupt(at(5) + 24),
+      corrupt(at(28)), corrupt(at(22) + 6), corrupt(sections.BTAF.offset + 8)}) do
+    fs.write(railFile, bad)
+    T.raises(function() repaired:archive(Cart.rails) end, railError, "corrupt rail cache rejected")
+    T.check(Contract.isReady("black"), "unaffected areas remain playable")
+    T.eq(fs.read(marker), v4, "rail damage does not rewrite the marker")
+  end
+  fs.write(railFile, bytes)
+  T.eq(repaired:member(Cart.rails, 11), rails.member(11), "retry after rail repair")
+  T.eq(repaired:member(Cart.rails, 28), rails.member(28), "collision member restored")
   T.eq(cached:archive("a/0/1/9").count, 668, "evolution records")
   T.eq(#cached:member("a/0/1/9", 1), 42, "evolution record size")
   T.eq(cached:archive("a/0/2/4").count, 627, "item records")

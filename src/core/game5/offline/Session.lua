@@ -49,6 +49,7 @@ function Session:connect(slot)
   end
   if not allowed then return nil,"Select another adventure." end
   local other,_,_,err=Persistence.read(self.game,slot)
+  if err=="rail" then return nil,"Please re-import Black." end
   if not other then return nil,err=="future" and "Newer save version." or "No usable adventure." end
   if not other.cgear then return nil,"Partner needs the C-Gear." end
   local p=self.owner

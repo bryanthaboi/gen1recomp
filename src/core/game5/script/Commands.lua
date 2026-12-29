@@ -165,6 +165,9 @@ C[0x68] = function(s)
 end
 C[0x6c] = function(s)
   local id=s:value()
+  for _,track in ipairs(s.moves) do
+    if track.id==id then C[0x65](s) break end
+  end
   local pose=s.g.field:pose(s.g.player)
   for _,actor in ipairs(pose and pose.list or {}) do
     if actor.id==id then actor.hidden=true return end

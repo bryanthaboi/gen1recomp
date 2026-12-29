@@ -28,7 +28,7 @@ end
 -- Prefer a valid committed save. If interrupted after truncation, the staged
 -- copy is newer than the backup. Inspect every copy before replacing any:
 -- an unreadable or newer-version file may hold progress we cannot reproduce.
-local function inspect(g,fs,main)
+local function inspect(g,fs,main,writing)
   local best,exists
   for _,suffix in ipairs(copies) do
     local path=main..suffix
@@ -40,7 +40,9 @@ local function inspect(g,fs,main)
       if type(bytes)~="string" or info.size and #bytes~=info.size then return nil,"io" end
       local data=Serializer.decode(bytes,limits)
       local p,reason=Profile.restore(data,g.field,g.battle)
-      if reason=="future" then return nil,reason end
+      -- A missing map cannot justify rollback or replacement. An older
+      -- backup on an unavailable map need not prevent reading a good main.
+      if reason=="future" or reason=="rail" and (writing or not best) then return nil,reason end
       if p and not best then best={player=p,bytes=bytes,suffix=suffix} end
     end
   end
@@ -70,11 +72,12 @@ end
 
 local function write(g,slot)
   local p=g.player
-  if not Profile.valid(p,g.field,g.battle) then return false,"invalid" end
+  local accepted,reason=Profile.valid(p,g.field,g.battle)
+  if not accepted then return false,reason or "invalid" end
   local fs=SaveData.persistenceFs()
   local main=filename(fs,slot)
   if not main then return false,"slot" end
-  local best,err=inspect(g,fs,main)
+  local best,err=inspect(g,fs,main,true)
   if err then return false,err end
 
   -- Check the exact serialized form before writing. Update the session
@@ -83,9 +86,9 @@ local function write(g,slot)
   for k,v in pairs(p) do if k~="options" then body[k]=v end end
   body.meta=SaveData.buildMeta(nil,p.meta)
   local ok,bytes=pcall(Serializer.encode,body)
-  if not ok or not Profile.valid(Serializer.decode(bytes,limits),g.field,g.battle) then
-    return false,"invalid"
-  end
+  if not ok then return false,"invalid" end
+  accepted,reason=Profile.valid(Serializer.decode(bytes,limits),g.field,g.battle)
+  if not accepted then return false,reason or "invalid" end
 
   if main~=legacy and fs.createDirectory and not fs.createDirectory(directory) then return false,"io" end
   local tmp,bak=main..".tmp",main..".bak"

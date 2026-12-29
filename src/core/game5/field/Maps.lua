@@ -101,6 +101,11 @@ end
 
 -- Event IDs and warp anchors are zero-based. Retain the record order for
 -- overlapping interaction targets. The trailing object data is optional.
+-- Coordinate type 1 packs a rail index, distance and signed lateral lane.
+local function railPosition(obj,r,at)
+  obj.rail,obj.x,obj.y=r.u16(at),r.u16(at+2),r.s16(at+4)
+end
+
 function Maps.zone(field,id)
   local h,base = field.headers,id*48
   local area = h.u16(base+2)
@@ -119,6 +124,7 @@ function Maps.zone(field,id)
   for i=1,r.u8(4) do
     z.signs[i] = {id=i-1,kind="sign",script=r.u16(at),type=r.u16(at+2),
       facing=r.u16(at+4),x=r.u32(at+8),y=r.u32(at+12)}
+    if r.u16(at+6)==1 then railPosition(z.signs[i],r,at+8) end
     at = at+20
   end
   for i=1,r.u8(5) do
@@ -126,6 +132,7 @@ function Maps.zone(field,id)
     local obj = {id=key,kind="actor",model=model,texture=field.models[model],lift=0,
       movement=r.u16(at+4),sight=r.u16(at+14),trainer=r.u16(at+6),flag=r.u16(at+8),script=r.u16(at+10),
       dir=directions[r.u16(at+12)+1] or "down",x=r.u16(at+28),y=r.u16(at+30)}
+    if r.u16(at+24)==1 then railPosition(obj,r,at+28) end
     z.actors[key],z.list[i] = obj,obj
     at = at+36
   end
@@ -134,11 +141,16 @@ function Maps.zone(field,id)
     z.warps[i] = {zone=r.u16(at),anchor=r.u16(at+2),dir=directions[r.u8(at+4)],
       type=r.u8(at+5),x=floor(r.u16(at+8)/16),y=floor(r.u16(at+12)/16),
       width=r.u16(at+14),height=r.u16(at+16)}
+    if r.u16(at+6)==1 then railPosition(z.warps[i],r,at+8) end
     at = at+20
   end
   for i=1,r.u8(7) do
     z.triggers[i] = {id=i-1,script=r.u16(at),value=r.u16(at+2),var=r.u16(at+4),
       x=r.u16(at+10),y=r.u16(at+12),width=r.u16(at+14),height=r.u16(at+16)}
+    if r.u16(at+8)==1 then
+      railPosition(z.triggers[i],r,at+10)
+      z.triggers[i].width,z.triggers[i].height=r.u16(at+16),r.u16(at+18)
+    end
     at = at+22
   end
   return z

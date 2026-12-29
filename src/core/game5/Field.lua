@@ -2,6 +2,7 @@
 -- blocks. Interiors each start at (0,0). One grid supplies both the scene
 -- and collision, including the trashed version of the player's room.
 local Maps = require("src.core.game5.field.Maps")
+local Rails = require("src.core.game5.field.Rails")
 local Field = {}
 Field.__index = Field
 local floor = math.floor
@@ -76,6 +77,18 @@ end
 
 function Field:mapName(id)
   return self.byZone[id]
+end
+
+function Field:isRailMap(map)
+  return Rails.supports(self.ids[map])
+end
+
+function Field:railData(map)
+  return Rails.data(self,map)
+end
+
+function Field:step(p,dir)
+  return Rails.step(self,p,dir)
 end
 
 -- Failed lookups are cached so a broken exit cannot repeatedly parse a
@@ -155,6 +168,7 @@ end
 
 -- Match the actor projection in the scene shader for touch controls.
 function Field:playerPoint(p)
+  if p.rail then return require("src.core.game5.field.RailCamera").playerPoint(self,p) end
   local x,y,scale,s,c,inv = self:camera(p,p.x,p.y)
   local z = (p.y-y)*16
   local size = scale/(1-(2*s+z*c)*inv)
@@ -210,18 +224,19 @@ function Field:actors(p)
   return list
 end
 
-function Field:objectAt(p,x,y)
+function Field:objectAt(p,x,y,rail)
   local z = self:zone(p.map)
   if not z then return end
+  rail=rail or p.rail or nil
   local moved=p.services and p.services.signs and p.services.signs[p.map]
   for _,a in ipairs(self:actors(p)) do
     -- The library shelf is the moving model for the four book signs.
-    if not a.hidden and x==a.x and y==a.y
+    if not a.hidden and rail==a.rail and x==a.x and y==a.y
       and not (z.id==18 and a.id==3 and a.model==185) then return a end
   end
   for _,sign in ipairs(z.signs) do
     local pos=moved and moved[sign.id] or sign
-    if pos.x==x and pos.y==y then
+    if sign.rail==rail and pos.x==x and pos.y==y then
       if pos==sign then return sign end
       return {id=sign.id,kind=sign.kind,type=sign.type,script=sign.script,
         facing=sign.facing,x=x,y=y,height=pos.height}
@@ -237,7 +252,7 @@ function Field:triggerAt(p,x,y)
   local z = self:zone(p.map)
   if not z then return end
   for _,trigger in ipairs(z.triggers) do
-    if contains(trigger,x,y) and (p.vars and p.vars[trigger.var] or 0)==trigger.value then
+    if trigger.rail==p.rail and contains(trigger,x,y) and (p.vars and p.vars[trigger.var] or 0)==trigger.value then
       return trigger
     end
   end
@@ -304,6 +319,7 @@ local function terrain(block,x,y,upper)
 end
 
 function Field:attribute(p,x,y)
+  if p.rail then return Rails.attribute(self,p,x,y) end
   if not coordinate(x) or not coordinate(y) then return end
   local index,owner=self:cell(p,floor(x/32),floor(y/32))
   if self:mapName(owner)~=p.map then return end
@@ -323,12 +339,13 @@ function Field:warp(p,zone,anchor)
   if not target then return nil,"Missing Black warp destination" end
   local dir,w,h = target.dir,target.width,target.height
   if not dir or w==0 or h==0 then return nil,"Invalid Black warp anchor" end
+  if target.rail then return Rails.landing(self,p,map,target) end
   local x,y = target.x+floor(w/2),target.y+floor(h/2)
   if dir=="up" then y=target.y-1
   elseif dir=="down" then y=target.y+h
   elseif dir=="left" then x=target.x-1
   else x=target.x+w end
-  local landing = setmetatable({map=map,x=x,y=y},{__index=p})
+  local landing = setmetatable({map=map,x=x,y=y,rail=false},{__index=p})
   local index,owner = self:cell(landing,floor(x/32),floor(y/32))
   if owner~=zone or terrain(self:block(index),x,y)=="wall" then return nil,"Blocked Black warp landing" end
   local obj = self:objectAt(landing,x,y)
@@ -336,7 +353,8 @@ function Field:warp(p,zone,anchor)
   return {map=map,x=x,y=y,dir=dir}
 end
 
-function Field:tile(p,x,y)
+function Field:tile(p,x,y,rail)
+  if p.rail~=nil then return Rails.tile(self,p,x,y,rail or p.rail) end
   if not coordinate(x) or not coordinate(y) then return "wall" end
   local index,owner = self:cell(p,floor(x/32),floor(y/32))
   local block = self:block(index)
@@ -369,10 +387,12 @@ function Field:tile(p,x,y)
   if obj and obj.kind~="sign" then return obj.kind end
   for i=0,z.warpCount-1 do
     local warp = z.warps[i]
-    if contains(warp,x,y) then
+    if not warp.rail and contains(warp,x,y) then
       -- The staircase can also be approached from behind the shelf.
       if z.id==18 and warp.zone==19 and (p.vars and p.vars[0x408a] or 0)<7 then return "wall" end
-      return self:warp(p,warp.zone,warp.anchor) or "wall"
+      local target,err=self:warp(p,warp.zone,warp.anchor)
+      if err==Rails.missing then return "wall",err end
+      return target or "wall"
     end
   end
   if obj and (obj.type==1 or kind=="wall") then return "sign" end

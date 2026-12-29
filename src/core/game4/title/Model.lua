@@ -166,12 +166,34 @@ local function scene(self, r, m)
       end
       self.mixes[#self.mixes+1] = mix
       state.stack[dst],state.slot = mix,mix
+    elseif op == 12 then
+      -- ENVMAP supplies the active material number and a reserved byte.
+      -- Only this binding uses camera-space normals for its coordinates.
+      local index,reserved=byte(),byte()
+      assert(active and materials[index]==active and reserved==0,"Invalid environment map command")
+      active = copy(active)
+      active.environment = true
     elseif op == 13 then
       active.projected = true
       pc = pc+2
     elseif op ~= 0 and op ~= 11 then error("Unsupported title scene command "..code) end
   end
   error("Unterminated title scene")
+end
+
+-- Normal texture generation adds a camera-dependent displacement to
+-- each vertex's original UV. Convert the effect matrix's upward V axis
+-- to the image's downward axis. rightX/rightZ describe the camera yaw.
+function Model.environmentUV(effect,v,s,c,rightX,rightZ)
+  local x,y,z=v[10],v[11],v[12]
+  x,z=x*rightX+z*rightZ,z*rightX-x*rightZ
+  y,z=y*c-z*s,y*s+z*c
+  local u,t=x,y
+  if effect then
+    u=x*effect[1]+y*effect[5]+z*effect[9]+effect[13]
+    t=x*effect[2]+y*effect[6]+z*effect[10]+effect[14]
+  end
+  return v[4]+u/2,v[5]-t/2
 end
 
 -- The title bundles its textures. Field props share an area texture bank.

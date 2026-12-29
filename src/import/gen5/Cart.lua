@@ -40,9 +40,12 @@ Cart.paths = {
   Cart.menuTables, -- machine moves and menu graphics indices from the program
   Cart.sound,
 }
--- Keep the existing Lua cache playable. Only the Battle Subway needs
--- the two extra archives, which are populated on the next ROM import.
-Cart.optional = {"a/2/1/4", "a/2/1/5"}
+-- Required on fresh imports. Earlier caches can still start and play
+-- outside the Battle Subway and curved maps until the player re-imports.
+Cart.rails = "a/0/7/9"
+Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails}
+local railSize = 164308
+local railError = "Missing or damaged rail data. Please re-import Black."
 local files = {}
 Cart.files = {}
 for _, paths in ipairs({Cart.paths, Cart.optional}) do
@@ -59,11 +62,45 @@ function Cart.fileFor(path) return files[path] end
 Cart.headerBytes = 16
 function Cart.validHeader(path, header, size)
   if type(header) ~= "string" or #header < Cart.headerBytes then return false end
+  if path == Cart.rails and size ~= railSize then return false end
   local r = Binary.reader(header)
   local sound = path == Cart.sound
   return r.sub(0, 4) == (sound and "SDAT" or "NARC")
     and r.u32(8) == size and size >= (sound and 64 or 52)
     and r.u16(12) == (sound and 64 or 16) and r.u16(14) >= 3
+end
+
+-- IRBO pairs each RL member with a variable-length collision array 17
+-- entries later. Validate the section boundaries before using any counts.
+local function railArchive(bytes)
+  assert(Cart.validHeader(Cart.rails, bytes, #bytes))
+  local archive = Narc.open(bytes)
+  assert(archive.count == 34)
+  for index = 0, 16 do
+    local path = Binary.reader(archive.member(index))
+    local cells = Binary.reader(archive.member(index + 17))
+    assert(path.u32(0) == 0x54c52 and path.u32(4) == 28 and path.u32(8) == 32 and path.u32(28) == 4096)
+    local first, count = path.u32(12), cells.u32(0)
+    local nodes = (first - 32) / 112
+    assert(nodes >= 0 and nodes % 1 == 0 and path.u32(16) == first + 72 * count)
+    assert(path.u32(20) == path.u32(16) + 36 * (nodes + count))
+    assert(path.u32(24) == path.u32(20) + 36 * count and path.u32(24) == path.size)
+    local pos = 4
+    for line = 0, count - 1 do
+      local width, length = cells.u16(pos), cells.u16(pos + 2)
+      assert(length == path.u32(first + line * 72 + 20))
+      pos = pos + 4 + 4 * width * length
+    end
+    assert(pos == cells.size)
+  end
+  return archive
+end
+
+function Cart.openArchive(path, bytes)
+  if path ~= Cart.rails then return Narc.open(bytes) end
+  local ok, archive = pcall(railArchive, bytes)
+  assert(ok, railError)
+  return archive
 end
 
 function Cart.new(read)
@@ -84,6 +121,14 @@ function Cart.cached()
   local fs = require("src.import.CacheFs")
   return Cart.new(function(path)
     local file = assert(files[path], "Unknown Black archive: " .. tostring(path))
+    if path == Cart.rails then
+      -- Read at most one complete rail archive even for a damaged file.
+      local prefix = require("src.core.GameVersion").cachePrefix("black")
+      local bytes, size = fs.readHeaderAt(prefix .. file, railSize)
+      if not bytes and fs.prefix and fs.prefix ~= "" then bytes, size = fs.readHeader(file, railSize) end
+      assert(type(bytes) == "string" and #bytes == size and Cart.validHeader(path, bytes, size), railError)
+      return bytes
+    end
     local bytes = fs.readActive(file)
     assert(Cart.validHeader(path, bytes, bytes and #bytes),
       "Missing or damaged Black data (" .. file .. "). Please re-import.")
@@ -92,7 +137,7 @@ function Cart.cached()
 end
 
 function Cart:archive(path)
-  if not self.archives[path] then self.archives[path] = Narc.open(self.read(path)) end
+  if not self.archives[path] then self.archives[path] = Cart.openArchive(path, self.read(path)) end
   return self.archives[path]
 end
 

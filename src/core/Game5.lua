@@ -154,8 +154,9 @@ function Game5:writeOptions()
   return saved
 end
 
+local reimport = "Missing or damaged rail data. Please re-import Black."
 function Game5:notice(text)
-  self.hint,self.hintTime=text,1.3
+  self.hint,self.hintTime=text,text==reimport and 4 or 1.3
 end
 
 local menus={menu=true,options=true,party=true,bag=true,dex=true,services=true,name=true,starter=true,
@@ -214,7 +215,7 @@ function Game5:place(target)
   local p = self.player
   if target.map=="bedroom" or p.map=="bedroom" then self.audio:effect(1369) end
   p.map,p.x,p.y,p.dir = target.map,target.x,target.y,target.dir
-  p.upper = target.upper
+  p.upper,p.rail = target.upper,target.rail
   self.banner, self.steps = self.time, 0
   self:scene("field")
 end
@@ -324,11 +325,19 @@ local function startGame(g)
   Story.intro(g)
 end
 
-function Game5:interact()
-  local p = self.player
+-- Bridges use distance along a rail and a signed lane. Walking and
+-- interaction must agree on which position is in front of the player.
+local function ahead(field,p)
+  if p.rail~=nil then return field:step(p,p.dir) end
   local d = dirs[p.dir]
   local x,y = p.x+d[1],p.y+d[2]
-  local kind = self.field:tile(p,x,y)
+  local kind,err,upper = field:tile(p,x,y)
+  return kind,x,y,nil,err,upper
+end
+
+function Game5:interact()
+  local kind,x,y,_,err = ahead(self.field,self.player)
+  if err then return self:notice(err) end
   if type(kind)=="table" then self:event(Story.warp,kind)
   else self:event(Story.talk,kind,x,y) end
 end
@@ -337,25 +346,25 @@ function Game5:walk(dir)
   local p = self.player
   p.dir = dir
   local d = dirs[dir]
-  local x,y = p.x+d[1],p.y+d[2]
-  local kind,err,upper = self.field:tile(p,x,y)
+  local kind,x,y,rail,err,upper = ahead(self.field,p)
   if err then
     self.blocked=dir
     return self:notice(err)
   end
   local ledge
-  if kind=="wall" then
+  if kind=="wall" and p.rail==nil then
     local landing,lx,ly = self.field:ledge(p,x,y)
     if landing then kind,x,y,upper,ledge = landing,lx,ly,nil,true end
   end
   if kind=="floor" or kind=="grass" then
     if kind=="grass" then self.audio:effect(1657) end
-    local from = (ledge or p.map=="zone:155") and {x=p.x,y=p.y,upper=p.upper} or nil
+    local from = (ledge or p.map=="zone:155" or p.rail~=nil)
+      and {x=p.x,y=p.y,upper=p.upper,rail=p.rail} or nil
     -- One input and one landing. Interpolate over both tiles at walking speed.
     local distance = ledge and 2 or 1
     self.motion = {x=-d[1]*distance,y=-d[2]*distance,from=from,elapsed=0,
       duration=distance*(Input:isDown("b") and 0.095 or 0.16),kind=kind,ledge=ledge}
-    p.x,p.y,p.upper = x,y,upper
+    p.x,p.y,p.upper,p.rail = x,y,upper,rail
   elseif type(kind)=="table" or kind=="end" then
     self.blocked = dir
     if kind=="end" then self:event(Story.talk,kind,x,y)
@@ -367,6 +376,7 @@ function Game5:walk(dir)
 end
 
 local function saveError(code)
+  if code=="rail" then return reimport end
   if code=="future" then return "Save needs a newer version." end
   if code=="damaged" then return "Damaged save kept intact." end
   if code=="slot" then return "Save slot unavailable." end
@@ -393,8 +403,8 @@ end
 
 function Game5:quickLoad()
   if not self:quickSaveAllowed() then return end
-  local p,_,recovered=Persistence.read(self)
-  if not p then return self:notice("No usable save") end
+  local p,_,recovered,code=Persistence.read(self)
+  if not p then return self:notice(code=="rail" and reimport or "No usable save") end
   self.player,self.steps,self.blocked=p,0,nil
   self.audio.mono=p.mono
   self.field:clearAnimation()
@@ -409,7 +419,9 @@ end
 
 local function saveGame(g)
   local p = g.player
-  if not Profile.valid(p,g.field,g.battle) then
+  local valid,reason=Profile.valid(p,g.field,g.battle)
+  if not valid then
+    if reason=="rail" then return g:say(reimport) end
     return g:say("You can't save here. Move to a clear space first.")
   end
   g.saveWindow=true

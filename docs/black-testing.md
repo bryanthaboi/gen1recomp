@@ -35,6 +35,11 @@ shortcut directly from source and packaged builds.
   two visits and earned the second badge. The player saved and reloaded
   on a raised log, finished the forest pursuit, jumped a one-way ledge
   and reached the entrance to Skyarrow Bridge.
+* **Skyarrow Bridge and Castelia City.** The same run crossed the bridge
+  in both directions, entered Castelia City, visited the pier, beat the
+  guard and collected the building reward. Quick saves and reloads
+  preserved the route. Separate save fixtures checked recovery when
+  bridge data was missing or damaged and preserved existing backup files.
 * **Battle presentation, formations and offline activities.** Targeted
   LuaJIT and LÖVE checks verified form, gender and shiny Pokémon sprites
   (`60` distinct form blocks in `a/0/0/4`), trainer portraits (`0..94`
@@ -63,9 +68,9 @@ shortcut directly from source and packaged builds.
 
 ## Known limits and remaining gaps
 
-* **Campaign frontier.** The verified route stops before crossing
-  Skyarrow Bridge. Later badges, the Pokémon League, both credits
-  sequences and postgame progression remain unverified.
+* **Campaign frontier.** The verified route ends back on the street
+  after the Castelia building reward. Later badges, the Pokémon League,
+  both credits sequences and postgame progression remain unverified.
 * **Raw `.sav` files.** Existing 512 KiB cartridge `.sav` files are not
   imported, converted or exported; Black preserves existing files
   untouched.

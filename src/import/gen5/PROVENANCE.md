@@ -33,6 +33,15 @@ absent from an older v4 import, require re-import. If a file's encoding or
 meaning changes in place, bump only the Black format in `CacheContract.lua`.
 Keep generated data under `black/data/generated/nds/` and leave saves alone.
 
+`Cart.optional` lists archives that every fresh import must extract but an
+older cache can lack at startup. The Battle Subway needs `a/2/1/4` and
+`a/2/1/5`. Curved maps need `a/0/7/9` (IRBO archive 0x4f). Its path members
+0–16 pair with collision members 17–33. The importer and first archive
+lookup verify the section boundaries and matching line lengths. Consumers
+must stop before entering an affected area when its data is unavailable
+and ask the player to re-import Black. Re-importing updates the cache
+without changing save slots or settings.
+
 Run `luajit tests/gen5/test_black_cache.lua` for the synthetic cache checks.
 Set `BLACK_ROM` to a verified player dump to also run the extraction worker
 entry point with in-memory channels and compare every output to its source.

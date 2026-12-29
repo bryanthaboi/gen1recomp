@@ -646,5 +646,112 @@ save()
 walk(12,1)
 check("Bridge approach")
 save()
+
+walk(12,0)
+check("Bridge")
+assert(g.player.map=="zone:249" and g.player.rail==13 and g.player.x==1 and g.player.y==0)
+save()
+assert(g.player.rail==13)
+local function along(dir,target)
+  for i=1,512 do
+    press(dir)
+    wait()
+    if g.player.map==target then
+      check("Bridge exit "..i)
+      assert(g.player.rail==nil)
+      return
+    end
+  end
+  error("bridge exit missing "..state())
+end
+along("up","zone:252")
+walk(9,11)
+assert(g.player.map=="zone:249")
+along("down","zone:251")
+walk(12,0)
+along("up","zone:252")
+walk(1,4)
+check("Castelia")
+assert(g.player.map=="zone:28" and g.player.rail==1 and g.player.x==3 and g.player.y==1)
+save()
+
+-- Rail positions use signed lanes. Ask the same collision resolver as walk.
+local function railRoute(target)
+  local p=g.player
+  local origin={}
+  for k,v in pairs(p) do origin[k]=v end
+  local q,seen={{p.rail,p.x,p.y}},{}
+  for i=1,16384 do
+    local at=q[i]
+    if not at then break end
+    origin.rail,origin.x,origin.y=at[1],at[2],at[3]
+    for _,dir in ipairs(dirs) do
+      local kind,x,y,rail,err=g.field:step(origin,dir[1])
+      assert(not err,err)
+      if type(kind)=="table" and kind.map==target then
+        local keys={dir[1]}
+        while at[4] do
+          keys[#keys+1]=at[5]
+          at=at[4]
+        end
+        return keys
+      end
+      if kind=="floor" or kind=="grass" then
+        local key=rail.."/"..x.."/"..y
+        if not seen[key] then
+          q[#q+1]={rail,x,y,at,dir[1]}
+          seen[key]=true
+        end
+      end
+    end
+  end
+  error("no crossing from "..state().." to "..target)
+end
+local function cross(target)
+  local keys=railRoute(target)
+  for i=#keys,1,-1 do
+    press(keys[i])
+    wait()
+  end
+  check("Crossing")
+  assert(g.player.map==target)
+end
+cross("zone:252")
+walk(1,4)
+assert(g.player.map=="zone:28")
+cross("zone:31")
+walk(24,48)
+check("Gym search")
+assert(g.player.vars[0x40af]==1)
+save()
+walk(10,63)
+assert(g.player.map=="zone:28")
+cross("zone:38")
+check("Pier")
+assert(g.player.vars[0x40d3]==2)
+save()
+walk(16,1)
+check("Pier exit")
+assert(g.player.map=="zone:28")
+save()
+assert(g.player.rail==3 and g.player.y==-4)
+cross("zone:31")
+assert(g.player.vars[0x40af]==2)
+walk(10,35)
+check("Guard")
+assert(g.battle.result=="win" and g.battle.opponent.id==552)
+assert(g.player.vars[0x40d9]==1)
+save()
+local actor=g.field:zone("zone:28").actors[10]
+local position=(g.player.services.objects["zone:28"] or {})[10] or actor
+assert(position.x==28 and position.y==-1 and (position.rail or actor.rail)==4 and position.dir=="up")
+walk(6,32)
+assert(g.player.map=="zone:56")
+walk(7,10)
+check("Building")
+assert(g.player.vars[0x40d9]==2 and g.player.inventory[188]==1)
+walk(7,12)
+assert(g.player.map=="zone:31")
+save()
 g:reset()
 print("PASS Black early progression")

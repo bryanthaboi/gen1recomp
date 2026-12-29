@@ -2,6 +2,8 @@
 -- as the directional buttons. All coordinates here are 256x192 DS pixels.
 local Route = {}
 local Forest=require("src.core.game5.field.Forest")
+local RailCamera=require("src.core.game5.field.RailCamera")
+local RailRoute=require("src.core.game5.field.RailRoute")
 local steps = {{"up",0,-1},{"down",0,1},{"left",-1,0},{"right",1,0}}
 local floor = math.floor
 
@@ -15,6 +17,11 @@ end
 -- Keep the perspective divide identical to field/Scene's vertex shader,
 -- including the offset of actors above the ground.
 function Route.project(g,x,y,h,rail,upper)
+  if g.player.rail then
+    local cam=RailCamera.frame(g.field,g.player,g.motion)
+    if cam then return RailCamera.project(cam,rail or g.player.rail,x,y,h) end
+    return
+  end
   local cx,cy,k,s,c,inv = camera(g)
   local z = (y-cy)*16
   if g.player.map=="zone:155" then
@@ -29,6 +36,11 @@ function Route.project(g,x,y,h,rail,upper)
 end
 
 function Route.unproject(g,x,y)
+  if g.player.rail then
+    local hit=RailRoute.pick(g,x,y)
+    if hit then return hit.x,hit.y,hit.rail end
+    return
+  end
   local cx,cy,k,s,c,inv = camera(g)
   local h = (y-96)/k
   local d = s+h*c*inv
@@ -79,6 +91,7 @@ end
 
 function Route.pick(g,x,y)
   local p,field = g.player,g.field
+  if p.rail then return RailRoute.pick(g,x,y) end
   local hit
   for _,actor in ipairs(field:actors(p)) do
     local gift = actor.kind=="gift"
@@ -116,6 +129,7 @@ end
 -- Never treat a door or plot trigger as a shortcut to another destination.
 function Route.plan(g,target)
   local p,field = g.player,g.field
+  if p.rail then return RailRoute.plan(g,target) end
   local start = {x=p.x,y=p.y,dir=p.dir,dist=0,cost=0,upper=p.upper}
   local function index(x,y,upper) return y*65536+x+(upper and 4294967296 or 0) end
   local queue,known = {start},{[index(p.x,p.y,p.upper)]=start}
@@ -197,10 +211,15 @@ function Route.update(g,dt)
   if not route or g.motion then return end
   if g.mode~="field" or p.map~=route.goal.map then return Route.cancel(g) end
   local current,nextNode = route.nodes[route.index],route.nodes[route.index+1]
-  if current.x~=p.x or current.y~=p.y or current.upper~=p.upper then return Route.cancel(g) end
+  if current.x~=p.x or current.y~=p.y or current.upper~=p.upper or current.rail~=p.rail then
+    return Route.cancel(g)
+  end
   if nextNode then
     local dx=nextNode.x-p.x
-    if math.abs(dx)==2 then
+    if p.rail then
+      local kind,x,y,rail=g.field:step(p,nextNode.dir)
+      if kind~="floor" or x~=nextNode.x or y~=nextNode.y or rail~=nextNode.rail then return Route.cancel(g) end
+    elseif math.abs(dx)==2 then
       local kind,lx,ly=g.field:ledge(p,p.x+dx/2,p.y)
       if not kind or lx~=nextNode.x or ly~=nextNode.y then return Route.cancel(g) end
     else
@@ -225,8 +244,15 @@ function Route.draw(g)
   if (not g.route and age>0.4) or g.mode~="field" then g.tapMark=nil return end
   local r = (9-3*math.max(0,1-age/0.2))/16
   local points = {}
+  local sx,sy,size
+  if target.rail then
+    sx,sy,size=Route.project(g,target.x,target.y,0,target.rail)
+    if not sx then return end
+  end
   for _,c in ipairs({{-r,-r},{r,-r},{r,r},{-r,r}}) do
-    local x,y = Route.project(g,target.x+c[1],target.y+c[2])
+    local x,y
+    if sx then x,y=sx+16*size*c[1],sy+16*size*c[2]
+    else x,y=Route.project(g,target.x+c[1],target.y+c[2],0,nil,target.upper) end
     if not x then return end
     points[#points+1],points[#points+2] = x,y
   end

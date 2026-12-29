@@ -1,5 +1,4 @@
 local Cart = require("src.import.gen5.Cart")
-local Narc = require("src.import.gen5.Narc")
 local GameVersion = require("src.core.GameVersion")
 local CacheFs = require("src.import.CacheFs")
 local Extractor = {}
@@ -14,7 +13,7 @@ end
 
 function Extractor:run()
   -- Existing caches only require Cart.paths. A fresh import always includes
-  -- the optional activities before the launcher publishes its marker.
+  -- the Battle Subway and rail archives before publication.
   local optional = Cart.optional or {}
   local total = #Cart.paths + #optional
   for i = 1, total do
@@ -22,7 +21,7 @@ function Extractor:run()
     local bytes = self.cart.read(path)
     assert(Cart.validHeader(path, bytes, #bytes), "Invalid Black archive: " .. path)
     if path ~= Cart.sound then
-      local archive = Narc.open(bytes)
+      local archive = Cart.openArchive(path, bytes)
       archive.member(0)
       archive.member(archive.count - 1)
     end

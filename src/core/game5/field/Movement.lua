@@ -484,7 +484,7 @@ function Movement.new(field,p,name,old)
   local scripted = type(name)=="table"
   local script = scripted and name.script or Binary.reader(field.cart:member("a/0/5/7",id))
   local function clone(actor)
-    return {id=actor.id,x=actor.x,y=actor.y,dir=actor.dir,kind=actor.kind,texture=actor.texture,
+    return {id=actor.id,x=actor.x,y=actor.y,rail=actor.rail,dir=actor.dir,kind=actor.kind,texture=actor.texture,
       lift=actor.lift,hidden=actor.hidden,script=script,track={},finish=0,index=1}
   end
   for _,npc in ipairs(old and old.list or field:actors(p)) do
@@ -506,6 +506,7 @@ function Movement.new(field,p,name,old)
       if oldActor and oldActor.hidden then
         place(oldActor,name.spawn.x,name.spawn.y,name.spawn.dir)
         oldActor.texture,oldActor.lift=name.spawn.texture,name.spawn.lift
+        oldActor.rail=name.spawn.rail
       elseif not oldActor then
         local actor=clone(name.spawn)
         byId[actor.id],a.list[#a.list+1]=actor,actor

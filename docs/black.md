@@ -3,8 +3,9 @@
 Black is in active development. All three starters have passed automated
 checks through both rival battles, the Route 1 catching lesson, a catch,
 a field save and Continue. A Snivy run earned the Striaton and Nacrene
-Gym badges, crossed Pinwheel Forest and reached the entrance to Skyarrow
-Bridge. The bridge crossing and later story remain unverified.
+Gym badges, crossed Pinwheel Forest and Skyarrow Bridge, and continued
+through the pier and guard battle in Castelia City. The third Gym badge
+and later story remain unverified.
 See the [playtest notes](black-testing.md) for what each check covered.
 
 ## Launch from source
@@ -92,6 +93,17 @@ cartridge. External link play, second-console local wireless, Entralink
 missions, Pass Powers, live online services and live transfer receiving
 are currently unavailable; see [Entralink notes](black-entralink.md) and
 [display notes](black-rendering.md).
+
+## Missing or damaged rail data
+
+Older imports still launch, but Skyarrow Bridge and Castelia City need
+extra map data. If Black reports missing or damaged rail data while you
+play, save on the last valid tile and return to the launcher. If the
+message appears on Continue, leave your slot in place.
+
+Choose **Games → Black** and re-import the same supported cartridge
+once. Your saves and settings stay separate from the imported map data.
+Then use Continue to resume.
 
 ## If Black won't start
 

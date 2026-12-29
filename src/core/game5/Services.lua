@@ -289,7 +289,7 @@ local function integer(x,lo,hi)
 end
 local dirs={up=true,down=true,left=true,right=true}
 
-function Services.valid(p,battle)
+function Services.valid(p,battle,field)
   local s=p.services
   if type(s)~="table" or type(s.care)~="table" or #s.care>2 or type(s.objects)~="table"
     or type(s.visited)~="table" or type(s.claimed)~="table"
@@ -320,11 +320,26 @@ function Services.valid(p,battle)
   end
   for map,objects in pairs(s.objects) do
     if type(map)~="string" or type(objects)~="table" then return false end
+    local railMap=field and field.isRailMap and field:isRailMap(map)
     for id,obj in pairs(objects) do
       if not integer(id,0,65535) or type(obj)~="table"
         or obj.dir~=nil and not dirs[obj.dir] or obj.cut~=nil and obj.cut~=true
-        or obj.sunk~=nil and type(obj.sunk)~="boolean"
-        or not obj.cut and not (integer(obj.x,0,65535) and integer(obj.y,0,65535)) then return false end
+        or obj.sunk~=nil and type(obj.sunk)~="boolean" then return false end
+      if railMap then
+        -- A saved pose without an explicit rail inherits the actor's
+        -- original line, exactly as it does when the field is rebuilt.
+        local zone=field:zone(map)
+        local actor=zone and zone.actors[id]
+        if not actor or not actor.rail or obj.rail~=nil and obj.rail~=actor.rail
+          or obj.cut or obj.sunk or not integer(obj.x,0,65535) or not integer(obj.y,-32768,32767) then
+          return false
+        end
+        local data=field:railData(map)
+        if not data then return false,"rail" end
+        if not require("src.core.game5.field.RailData").tile(data,actor.rail,obj.x,obj.y) then return false end
+      elseif obj.rail~=nil or not obj.cut and not (integer(obj.x,0,65535) and integer(obj.y,0,65535)) then
+        return false
+      end
     end
   end
   return true

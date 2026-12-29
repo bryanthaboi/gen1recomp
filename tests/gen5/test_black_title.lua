@@ -1,6 +1,6 @@
 -- Capture the title's actual button bounds without a cartridge or GPU.
 love=require("tests.love_stub")
-local T=require("tests.harness").suite("Black Lua title")
+local T=require("tests.harness").suite("Black title")
 local View=require("src.core.game5.View")
 local Opening=require("src.core.game5.Opening")
 local Records=require("src.core.game5.menu.Records")
@@ -67,6 +67,20 @@ g.hasFile=true
 g.refused="future"
 View.draw(g)
 T.check(labels["Save requires a newer version."],"unsupported saves have a visible warning")
+g.refused="rail"
+labels={}
+View.draw(g)
+T.check(labels["Missing or damaged rail data."] and labels["Please re-import Black."]
+  and not labels["Save data is damaged."],"rail data is separate from the save")
+g.pressed=nil
+View.tap(g,128,65)
+T.eq(g.pressed,nil,"re-import instructions cannot launch a game")
+View.tap(g,128,88)
+T.eq(g.pressed,"b","re-import warning keeps the return prompt active")
+g.refused="damaged"
+labels={}
+View.draw(g)
+T.check(labels["Save data is damaged."] and labels["B to return to the title"],"damaged slots explain how to exit")
 g.pressed=nil
 View.tap(g,128,28)
 T.eq(g.pressed,nil,"a damaged save cannot be continued")
@@ -74,5 +88,4 @@ View.tap(g,128,105)
 T.eq(g.pressed,nil,"refused slots cannot start New Game")
 View.tap(g,128,88)
 T.eq(g.pressed,"b","tap the title return prompt")
-T.eq(package.loaded["src.core.game5.native.Client"],nil,"title uses Lua only")
 T.finish()

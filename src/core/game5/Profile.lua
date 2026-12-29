@@ -72,15 +72,24 @@ local directions = {up=true,down=true,left=true,right=true}
 local switches = {"potionGift","townMap","noScene","setStyle","noIrSave","cgear","relocator"}
 
 local function location(p,field,legacy)
-  if not word(p.x) or not word(p.y) or not directions[p.dir] then return false end
+  if not word(p.x) or not directions[p.dir] then return false end
   -- The field validates that this tile actually has a walkable upper plane.
   if p.upper~=nil and (legacy or p.upper~=true) then return false end
-  if legacy and (p.x>=800 or p.y>=768 or not aliases[p.map]) then return false end
   if not aliases[p.map] then
     local id=type(p.map)=="string" and tonumber(p.map:match("^zone:(%d+)$"))
     if not word(id) or p.map~="zone:"..id or field:mapName(id)~=p.map then return false end
   end
-  local tile=field:tile(p,p.x,p.y)
+  -- The rail ID is zero based. Only these maps use signed lanes instead
+  -- of ordinary Y coordinates. Field owns the path and collision bounds.
+  local rail=field.isRailMap and field:isRailMap(p.map)
+  if rail then
+    if legacy or p.upper or not word(p.rail) or not integer(p.y,-32768,32767) then return false end
+  elseif p.rail~=nil or not word(p.y) then return false end
+  if legacy and (p.x>=800 or p.y>=768 or not aliases[p.map]) then return false end
+  local tile,err=field:tile(p,p.x,p.y)
+  if rail and (not tile or tile=="wall") and err=="Missing or damaged rail data. Please re-import Black." then
+    return false,"rail"
+  end
   return tile=="floor" or tile=="grass"
 end
 
@@ -116,7 +125,10 @@ local function valid(p,field,battle,legacy)
   -- The starter can evolve, then leave the party once the tutorial is over.
   if p.stage>0 and (not alive or (legacy or p.stage<5) and not partner) then return false end
   if not legacy then
-    if p.services~=nil and not require("src.core.game5.Services").valid(p,battle) then return false end
+    if p.services~=nil then
+      local accepted,reason=require("src.core.game5.Services").valid(p,battle,field)
+      if not accepted then return false,reason end
+    end
     local function box(t) return indexed(t,1,30,function(mon) return member(mon,battle) end) end
     if not indexed(p.flags,0,65535,boolean) or not indexed(p.vars,0,65535,word)
         or not indexed(p.badges,1,8,boolean) or not dex(p.caught)
@@ -131,8 +143,9 @@ end
 
 -- A bad member or out-of-range zone may also be rejected by the cart reader.
 function Profile.valid(p,field,battle)
-  local ok,result=pcall(valid,p,field,battle,false)
-  return ok and result==true
+  local ok,result,reason=pcall(valid,p,field,battle,false)
+  if not ok then return false end
+  return result==true,reason
 end
 
 -- Operate only on a decoded copy. Never repair an invalid save by filling in
@@ -150,7 +163,8 @@ function Profile.restore(p,field,battle)
     for _,mon in ipairs(p.party) do p.caught[tostring(mon.id)]=true end
     require("src.core.game5.script.Opening").sync(p)
   end
-  if not Profile.valid(p,field,battle) then return nil,"damaged" end
+  local accepted,reason=Profile.valid(p,field,battle)
+  if not accepted then return nil,reason or "damaged" end
   return require("src.core.game5.script.Opening").restore(p)
 end
 

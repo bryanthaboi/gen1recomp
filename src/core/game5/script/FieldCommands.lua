@@ -13,10 +13,18 @@ local function commit(s,placed)
   maps[p.map]=maps[p.map] or {}
   local zone=maps[p.map]
   for _,a in ipairs(pose.list) do
-    if a.id and s.zone.actors[a.id] and (a.index>1 or a.id==placed) and not a.hidden then
+    local original=s.zone.actors[a.id]
+    if original and (a.index>1 or a.id==placed) and not a.hidden then
       local record=zone[a.id] or {}
-      record.x,record.y,record.dir=a.x,a.y,a.dir
-      zone[a.id]=record
+      -- Turning in place can finish at the unmodified rail position.
+      -- Do not copy the signed lane into a redundant grid-only record.
+      if original.rail and original.rail==a.rail and original.x==a.x
+          and original.y==a.y and original.dir==a.dir then
+        zone[a.id]=nil
+      else
+        record.x,record.y,record.dir,record.rail=a.x,a.y,a.dir,a.rail
+        zone[a.id]=record
+      end
     end
   end
 end
@@ -71,6 +79,17 @@ return function(C)
     error("missing spawn actor "..id)
   end
   C[0x6e]=function(s) s:write(s:word(),dirs[s.g.player.dir]) end
+  C[0xd0]=function(s)
+    local date=require("src.core.game5.Clock").date(s.g.player)
+    s:write(s:word(),date.month)
+    s:write(s:word(),date.day)
+  end
+  C[0x12d]=function(s)
+    local kind,x,y,state=s:word(),s:value(),s:value(),s:word()
+    assert(kind==8 and state==0 and (s.zone.id==38 or s.zone.id==40),
+      "unsupported dock model")
+    s.g.field.dock={map=s.g.player.map,x=x,y=y,kind=kind,state=state}
+  end
   C[0x127]=function(s)
     local dest,kind,x,y=s:word(),s:word(),s:value(),s:value()
     assert(kind==1 or kind==8 and s.zone.id==17,"unsupported object animation")
@@ -147,6 +166,10 @@ return function(C)
     elseif kind==5 then s:write(dest,assert(id,"missing delivery actor"))
     elseif kind==6 then s:write(dest,id and not p.flags[0x291] and 1 or 0)
     else error("unsupported delivery command "..kind) end
+  end
+  C[0x246]=function(s)
+    -- Center 41 asks whether the player has used the globe.
+    s:write(s:word(),s.g.player.geonet and 1 or 0)
   end
   C[0x248]=function(s)
     local song,ticks=s:value(),s:word()
