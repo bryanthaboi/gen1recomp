@@ -936,11 +936,11 @@ return function(game,opts)
   -- when the lead is weak.
   function P.train(level,map,x,z,slot,rest)
     local mon=p.party[1]
-    -- Sudowoodo has over 30 levels to gain before the League. Without Rock
-    -- Head, Double-Edge recoil can force several nurse visits per level.
-    local trips=math.max(40,2*(level-mon.level))
-    for _=1,trips do
-      if mon.level>=level then return end
+    -- Double-Edge recoil can force several nurse visits per level. Limit
+    -- trips without a level gain so long climbs still complete on both carts.
+    local stalled=0
+    while mon.level<level and stalled<40 do
+      local before=mon.level
       P.walk(map,x,z)
       local rolls,wins=0,p.wins
       game.world.random=function()
@@ -955,6 +955,7 @@ return function(game,opts)
       end
       game.world.random=P.quiet
       rest()
+      stalled=mon.level>before and 0 or stalled+1
     end
     assert(mon.level>=level,"Training ended at level "..mon.level)
   end
