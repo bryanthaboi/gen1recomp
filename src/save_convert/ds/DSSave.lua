@@ -60,9 +60,8 @@ CODECS.black = {
   end,
   left = function(p)
     local out, services = {}, p.services or {}
-    local activities, after = services.activities or {}, services.postgame or {}
+    local activities = services.activities or {}
     if activities.run or activities.wifi and activities.wifi.run then out[#out + 1] = DSSave.RUN end
-    if after.hallOfFame then out[#out + 1] = DSSave.FAME end
     return out
   end,
   settle = function(cart, p)
@@ -89,7 +88,6 @@ DSSave.MOVED = "That place isn't open yet, so the adventure continues outside th
 DSSave.WAITING = "Presents still waiting with the deliveryman are not in the exported file. Pick them up first."
 DSSave.HALL = "The Battle Hall's records for each species are not in the exported file."
 DSSave.RUN = "The Battle Subway run in progress is not in the exported file."
-DSSave.FAME = "The Hall of Fame is not in the exported file."
 DSSave.VIDEO = "The saved Battle Video is not in the exported file."
 
 function DSSave.supported(version) return CODECS[version] ~= nil end
