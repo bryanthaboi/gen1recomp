@@ -40,6 +40,10 @@ function Apps.useItem(g,id,switchPage)
     if not require("src.core.game5.field.Fishing").use(g) then g:say(g.battle:msg(3,56,p.name)) end
     return
   end
+  if id==471 then
+    if not require("src.core.game5.field.Dowsing").toggle(g) then g:say(g.battle:msg(3,56,p.name)) end
+    return
+  end
   if id==442 then return require("src.core.game5.menu.TownMap").open(g) end
   if id==465 then return require("src.core.game5.Recorder").open(g) end
   if id==94 then

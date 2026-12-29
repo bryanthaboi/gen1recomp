@@ -433,7 +433,8 @@ end
 
 local function lower(g)
   if application(g) then return end
-  if g.background=="field" then g.menu:idle(g.player)
+  if g.background=="field" and g.dowsing then require("src.core.game5.field.Dowsing").draw(g)
+  elseif g.background=="field" then g.menu:idle(g.player)
   elseif g.background=="starter" then gift(g,Gift.duration,2)
   else opening(g,2) end
 end
@@ -505,6 +506,7 @@ local function screen(g,index)
   if not index and application(g) then return end
   if g.background=="field" then
     world(g)
+    if not index and g.dowsing and m=="field" then require("src.core.game5.field.Dowsing").inset(g) end
     if m=="portrait" then
       frame(g,80,24,96,104)
       g.battle:sprite(g.portrait,128,76,1,0)
@@ -592,6 +594,7 @@ function View.tap(g,x,y)
   elseif m=="battle" then
     g.battle:tap(x,y,g.dualScreen)
     return g:checkBattle()
+  elseif m=="field" and g.dowsing then return require("src.core.game5.field.Dowsing").tap(g,x,y)
   elseif m=="field" then return g:press("start")
   elseif m=="menu" then return g:menuAction(g.menu:tap(x,y))
   elseif m=="options" then return g:optionsAction(g.options:tap(x,y))

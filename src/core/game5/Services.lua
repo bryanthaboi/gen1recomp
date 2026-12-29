@@ -82,6 +82,7 @@ function Services.visit(g,now)
   g.roamZone=z.id
   if g.weather and g.weather.map~=p.map then g.weather=nil end
   BlackCity.visit(g,z.id,os.date("*t",p.clock.last))
+  require("src.core.game5.field.Dark").arrive(g)
   if destination(g.field,z) then s.visited[z.id]=true end
   if z.matrix.owners or not (z.encounter or z.escape) then
     s.escape=nil
@@ -415,6 +416,7 @@ function Services.valid(p,battle,field)
     or s.day~=nil and not integer(s.day,0,9999366)
     or s.month~=nil and not integer(s.month,0,120000)
     or s.surf~=nil and s.surf~=p.map
+    or s.flash~=nil and s.flash~=true
     or s.strength~=nil and type(s.strength)~="string" then return false end
   if not require("src.core.game5.field.Dive").valid(s) then return false end
   if s.fame~=nil then

@@ -149,6 +149,11 @@ function Moves.use(g,id,mon,switchPage)
     if not target then return no() end
     Moves.show(g,id,mon)
     return depart(g,target)
+  elseif id==148 then
+    local Dark=require("src.core.game5.field.Dark")
+    if not Dark.uses(g.field,p) or Dark.lit(p) then return no() end
+    Moves.show(g,id,mon)
+    return Dark.light(g)
   elseif id==57 and p.services.surf==p.map then return g:say(Inventory.say(g.battle.data,79)) end
   if Services.faces(g)~=id then return no() end
   Services.apply(g,id,mon)

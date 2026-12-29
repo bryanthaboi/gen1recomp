@@ -11,6 +11,7 @@ local Volume = require("src.core.ds.Volume")
 local Route = require("src.core.game5.field.Route")
 local Rails = require("src.core.game5.field.Rails")
 local IceGym = require("src.core.game5.field.IceGym")
+local Dowsing = require("src.core.game5.field.Dowsing")
 local FieldMoves = require("src.core.game5.field.Moves")
 local RelicCastle = require("src.core.game5.field.RelicCastle")
 local SaveData = require("src.core.SaveData")
@@ -846,6 +847,7 @@ function Game5:press(key)
     elseif key=="a" then self:interact()
     elseif key=="y" then
       if p.ready then self:event(Ready.open,useMenu,switchPage) end
+    elseif key=="start" and self.dowsing then Dowsing.close(self)
     elseif key=="start" then
       self.mode="menu"
       self.menu:begin(p,nil,self)
@@ -919,6 +921,7 @@ function Game5:step(dt)
   if self.background=="field" then
     Ride.update(self,dt)
     require("src.core.game5.field.Phenomena").update(self)
+    Dowsing.update(self)
   end
   if self.mode=="services" then
     local held={}
@@ -1079,6 +1082,7 @@ function Game5:pointer(x,y)
   if self.unionUi and self.mode=="field" then return UnionPlaza.pointer(self,sx,sy,upper) end
   if self.mode=="field" and (upper or not self.dualScreen) then
     if self.touchControls and self.touchControls:near(x,y) then return end
+    if not self.dualScreen and self.dowsing and Dowsing.touch(self,sx,sy) then return end
     if not self.dualScreen and sx>216 and sy<28 then
       Route.cancel(self)
       return self:press("start")
@@ -1182,7 +1186,13 @@ for name,handler in pairs(require("src.core.ds.Controls")) do Game5[name]=handle
 local gamepad=Game5.gamepadpressed
 function Game5:gamepadpressed(joystick,button)
   if not Input.captureArmed and not (Input.padBindings and Input.padBindings[button])
-    and require("src.core.GamepadMap").mapLauncherButton(button)=="y" then self.extraKey="y" end
+    then
+    local place=require("src.core.GamepadMap").mapLauncherButton(button)
+    if place=="y" then self.extraKey="y"
+    elseif place=="x" and not Input:isDown("select") and (self.mode=="field" or self.mode=="menu") then
+      self.extraKey="start"
+    end
+  end
   return gamepad(self,joystick,button)
 end
 function Game5:mousemoved(x,y)

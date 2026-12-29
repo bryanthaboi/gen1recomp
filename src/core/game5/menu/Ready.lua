@@ -4,7 +4,7 @@ local Art=require("src.core.game4.UiArt")
 local Services=require("src.core.game5.menu.Services")
 local Inventory=require("src.core.game5.Inventory")
 local DSMenus=require("src.mods.DSMenus")
-local Ready={limit=25,over=true,quiet=true,items={[450]=0,[442]=1,[465]=2,[447]=4,[466]=6},bag=10,dex=15,card=21,options=24}
+local Ready={limit=25,over=true,quiet=true,items={[450]=0,[442]=1,[465]=2,[447]=4,[471]=5,[466]=6},bag=10,dex=15,card=21,options=24}
 local floor,min,max=math.floor,math.min,math.max
 local path="a/1/2/8"
 local missing="Missing or damaged Ready button data. Please re-import Black."
