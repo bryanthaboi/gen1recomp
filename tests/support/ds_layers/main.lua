@@ -14,8 +14,9 @@ end
 local function blocks(ctx, k)
   local g, cam = love.graphics, ctx.cam
   local tx, tz = math.floor(cam.x / 16), math.floor(cam.z / 16)
-  for z = tz - 12, tz + 10 do
-    for x = tx - 14, tx + 14 do
+  for top = 0, 1 do
+    for at = 0, 29 * 23 - 1 do
+      local x, z = tx - 14 + at % 29, tz - 12 + math.floor(at / 29)
       local odd = (x + z) % 2 == 0
       local function face(r, gr, b, ...)
         local points, corners = {}, { ... }
@@ -29,10 +30,24 @@ local function blocks(ctx, k)
       end
       local l, r, n, f = x * 16, x * 16 + 16, z * 16, z * 16 + 16
       local low, y = cam.y - 8, cam.y
-      face(odd and 0.35 or 0.25, odd and 0.7 or 0.55, 0.35, l, y, n, r, y, n, r, y, f, l, y, f)
-      face(0.35, 0.25, 0.2, l, y, f, r, y, f, r, low, f, l, low, f)
+      if top == 0 then face(0.35, 0.25, 0.2, l, y, f, r, y, f, r, low, f, l, low, f)
+      else face(odd and 0.35 or 0.25, odd and 0.7 or 0.55, 0.35, l, y, n, r, y, n, r, y, f, l, y, f) end
     end
   end
+end
+
+function out.people(ctx, k)
+  for _, a in ipairs(ctx.actors) do
+    local x, y, s = ctx.project(a.x, a.y, a.z)
+    if x then
+      s = s * k * (a.scale or 1)
+      love.graphics.draw(a.image, x * k, y * k - a.jump * s, 0, a.mirror and -s or s, s, a.width / 2, a.height - a.foot)
+    end
+  end
+  ctx.drawFx(function(x, y, z)
+    local sx, sy, near = ctx.project(x, y, z)
+    if sx then return sx * k, sy * k, near * k end
+  end, ctx.scale * k)
 end
 
 mod.content.render_pipelines:register("ds_layers:world", {
@@ -56,19 +71,7 @@ mod.content.render_pipelines:register("ds_layers:world", {
     g.clear(0.45, 0.7, 0.95, 1)
     blocks(ctx, k)
     g.setColor(1, 1, 1, 1)
-    if ctx.actorMode == "mod" then
-      for _, a in ipairs(ctx.actors) do
-        local x, y, s = ctx.project(a.x, a.y, a.z)
-        if x then
-          s = s * k * (a.scale or 1)
-          g.draw(a.image, x * k, y * k - a.jump * s, 0, a.mirror and -s or s, s, a.width / 2, a.height - a.foot)
-        end
-      end
-      ctx.drawFx(function(x, y, z)
-        local sx, sy, near = ctx.project(x, y, z)
-        if sx then return sx * k, sy * k, near * k end
-      end, ctx.scale * k)
-    end
+    if ctx.actorMode == "mod" then out.people(ctx, k) end
     g.setBlendMode("alpha", "premultiplied")
     if ctx.actorMode == "engine" then g.draw(ctx.renderer.uprightCanvas, 0, 0, 0, k, k) end
     g.draw(ctx.worldCanvas, 0, 0, 0, k, k)

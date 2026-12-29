@@ -374,6 +374,7 @@ Some parts of the Gen 1 to 3 contract have no counterpart here:
 - `drawFx` covers emotes only. Other effects are models of the map, or are in `worldCanvas`.
 - The field is never larger than 512 × 384. Everything the game draws over it shares that canvas.
 - Photos in HeartGold's album keep the game's own picture.
+- Black's weather also tints the map. A mod's own world has to add that itself.
 
 ## Mod screens
 

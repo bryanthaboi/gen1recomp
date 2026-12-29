@@ -1,5 +1,3 @@
--- Every render pipeline stage on HeartGold's or Black's real field. With
--- LAYERS_PLAIN=1 it only takes the pictures without a mod, for comparing builds.
 return function(game)
   local fs = love.filesystem
   local gen = require("src.core.GameVersion").generation()
@@ -40,7 +38,25 @@ return function(game)
     game.world.random = function() return 100 end
     game.options.zoom = 0
     places = { town = { 60, 694, 398 }, lab = { 61, 7, 10 }, rain = { 60, 694, 398, weather = 2 },
-      wipe = { 60, 694, 398, battle = 380 } }
+      wipe = { 60, 694, 398, battle = 380 }, trainer = { 60, 694, 398, trainer = 2 } }
+    local Trainer = require("src.core.game4.battle.Trainer")
+    local function challenge(class)
+      for id = 1, 736 do
+        local ok, trainer = pcall(Trainer.load, game.cart, game.player, id)
+        if ok and trainer.class == class and not trainer.double then
+          game:challenge("trainer", id, function() end)
+          break
+        end
+      end
+      local intro = require("src.core.game4.battle.Intro").new(game, game.battle)
+      game.battle.transition = intro
+      for _ = 1, 120 do
+        game:update(1 / 30)
+        game:draw()
+        if (intro.closer or 0) < -100 then return end
+      end
+      error("the camera never closed in")
+    end
     local weather = game.world.weather
     local sky
     function game.world:weather(map) return sky or weather(self, map) end
@@ -66,6 +82,7 @@ return function(game)
         end
         assert(game.battle.transition, "the wipe is over")
       end
+      if at.trainer then challenge(at.trainer) end
       game.time, game.paused = 100, true
     end
   else
@@ -79,6 +96,8 @@ return function(game)
       if list[1] then list[1].icon, list[1].iconHeight = 0, 22 end
       return list
     end
+    game.field.extras = { ["zone:249"] = { { id = 90, x = 4, y = 0, rail = 13, dir = "down", texture = 9, lift = 0 },
+      { id = 91, x = 5, y = 2, rail = 13, dir = "left", texture = 9, lift = 0 } } }
     local standIn
     function place(name)
       local at = places[name]
@@ -151,6 +170,36 @@ return function(game)
   local function level(id, n)
     Pipelines.setLevel("ds_layers:" .. id, n)
   end
+  local function agree()
+    local g, ctx = love.graphics, out.ctx
+    local canvas = g.newCanvas(512, 384, { dpiscale = 1 })
+    g.push("all")
+    g.reset()
+    g.setCanvas(canvas)
+    out.people(ctx, 1)
+    g.pop()
+    local ours, theirs = canvas:newImageData(), ctx.renderer.uprightCanvas:newImageData()
+    local all, hit, wide = 0, 0, 0
+    for y = 2, 381 do
+      for x = 2, 509 do
+        local _, _, _, alpha = theirs:getPixel(x, y)
+        if alpha > 0.9 then
+          all = all + 1
+          if math.abs(x - 256) > 48 then wide = wide + 1 end
+          local found
+          for oy = -2, 2, 2 do
+            for ox = -2, 2, 2 do
+              local _, _, _, a = ours:getPixel(x + ox, y + oy)
+              found = found or a > 0.9
+            end
+          end
+          if found then hit = hit + 1 end
+        end
+      end
+    end
+    print("PEOPLE", gen, all, hit, wide)
+    return all > 0 and hit / all > 0.97
+  end
   place(town)
   check(shot("mod_off") == plain[town], "every layer off is pixel identical")
   check(not out.calls.old and not out.calls.drawWorld, "a drawWorld without the flag stays inert")
@@ -179,6 +228,10 @@ return function(game)
   end
   press("f8")
   check(shot("mod_actors") ~= first and out.ctx.actorMode == "mod", "the mod can draw the people")
+  press("f6")
+  check(game.dualScreen and shot("dual") ~= plain[town .. "2"] and out.ctx.bottomCanvas == game.bottom,
+    "both screens on, the mod still draws the field")
+  press("f6")
   out.size = 0.5
   shot("half_size")
   out.size, out.tint = nil, true
@@ -208,9 +261,11 @@ return function(game)
     if name ~= town then
       place(name)
       check(shot("engine_" .. name) ~= plain[name], name .. " is claimed")
-      check(out.ctx.transition == (name == "wipe"), name .. " knows whether a battle is starting")
+      check(out.ctx.transition == (name == "wipe" or name == "trainer"), name .. " knows whether a battle is starting")
+      check(agree(), name .. " projects people where the game draws them")
       level("world", 2)
-      shot("mod_" .. name)
+      place(name)
+      check(shot("mod_" .. name) ~= plain[name] and out.ctx.actorMode == "mod", name .. " lets the mod draw them")
       level("world", 1)
     end
   end
