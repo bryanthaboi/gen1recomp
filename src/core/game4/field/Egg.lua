@@ -112,10 +112,21 @@ end
 -- One completed step. True when an Egg hatches. An Egg hatches at the end of
 -- the cycle after its count reaches zero and stays at zero until it does, so
 -- one that couldn't hatch comes due again a cycle later.
-function Egg.step(cart,p,date)
+local function limit(date)
   date=date or os.date("*t")
+  return holidays[date.month*100+date.day] and 230 or 255
+end
+
+function Egg.left(cart,p,record,date)
+  local cycle=limit(date)
+  local now=p.eggSteps or 0
+  local first=now<cycle and cycle-now or 256+cycle-now
+  return first+math.ceil(record.eggCycles/warmth(cart,p))*cycle
+end
+
+function Egg.step(cart,p,date)
   p.eggSteps=((p.eggSteps or 0)+1)%256
-  if p.eggSteps~=(holidays[date.month*100+date.day] and 230 or 255) then return false end
+  if p.eggSteps~=limit(date) then return false end
   p.eggSteps=0
   local cycles=warmth(cart,p)
   for _,record in ipairs(p.party) do

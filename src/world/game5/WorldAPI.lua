@@ -519,6 +519,24 @@ function N.weekly(game)
 end
 function N.place(game, map) return game.text:get(89, game.field:zone(map).place) end
 
+function N.egg(game, mon)
+  return mon.friendship, require("src.core.game5.Breeding").left(game, mon)
+end
+
+function N.dayCare(game)
+  local p = game.player
+  local s = p.services or {}
+  local care, boarders = s.care or {}, {}
+  for i, entry in ipairs(care) do
+    boarders[i] = { mon = entry.mon, row = Records.read(game, entry.mon), level = entry.level, now = entry.mon.level,
+      fee = 100 * (1 + entry.mon.level - entry.level) }
+  end
+  local two = care[2] and care[2].mon
+  local chance = two and require("src.core.game5.Breeding").native(game.battle.data, p, care[1].mon, two) or 0
+  return { boarders = boarders, compatibility = chance, egg = s.eggWaiting == true,
+    steps = two and not s.eggWaiting and 17 - (s.eggSteps or 0) or nil, chance = chance / 1600 }
+end
+
 local unsupported = { activeBlockAt = true, replaceBlock = true }
 return DSWorldAPI.new(N, function(name)
   if name == "gear" or name == "openGear" or name == "tuneRadio" then return false, "not on Black: it has no Pokégear" end

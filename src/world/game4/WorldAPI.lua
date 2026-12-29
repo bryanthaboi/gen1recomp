@@ -494,6 +494,26 @@ function N.weekly(game)
 end
 function N.place(game, map) return N.words(game, 279, Maps.all[map].section) end
 
+function N.egg(game, record)
+  if not record.eggCycles then return end
+  return record.eggCycles, field("Egg").left(game.cart, game.player, record)
+end
+
+function N.dayCare(game)
+  local DayCare, p = field("DayCare"), game.player
+  local care = p.daycare or { mons = {} }
+  local boarders, last = {}, care.mons[2]
+  for i, record in ipairs(care.mons) do
+    local level = DayCare.grown(game.cart, record)
+    boarders[i] = { mon = record, row = Records.mon(game.cart, record, p), level = record.level, now = level,
+      fee = DayCare.price(game.cart, p, i) }
+  end
+  local chance = last and DayCare.chance(game.cart, p) or 0
+  local steps = last and 255 - last.boarded % 256
+  return { boarders = boarders, compatibility = chance, egg = care.egg ~= nil,
+    steps = last and not care.egg and (steps == 0 and 256 or steps) or nil, chance = chance / 100 }
+end
+
 local unsupported = { activeBlockAt = true, replaceBlock = true }
 return DSWorldAPI.new(N, function(name)
   if DSWorldAPI.methods[name] then return true end
