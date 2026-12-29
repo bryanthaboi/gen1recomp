@@ -1,6 +1,7 @@
 -- HGSS pokegra stores two 80x80 frames side by side in a linear 4bpp
 -- NCGR. The member order is documented in pokegra.mk. These frames don't
 -- use the tile addressing of the overworld sprites.
+local DSArt = require("src.mods.DSArt")
 local Binary = require("src.import.gen5.Binary")
 local Graphics = require("src.import.gen5.Graphics")
 local Forms = require("src.core.game4.Forms")
@@ -237,8 +238,11 @@ function Portrait.blocks(pixels, size)
   return table.concat(rows)
 end
 
-function Portrait.get(cart, species, back, frame, female, shiny)
+function Portrait.get(cart, species, back, frame, female, shiny, kind, mon)
   local pose = type(frame)=="table" and frame or nil
+  local path, game = DSArt.sprite(species%1000, back, kind, mon, shiny)
+  local own = path and DSArt.portrait(path, game)
+  if own then return own[pose and pose.frame or frame or 1] end
   local fade = pose and pose.fade or 0
   local color = fade>0 and pose.color or 0
   local id = species * 8 + (shiny and 4 or 0) + (back and 2 or 0) + (female and 1 or 0)

@@ -129,7 +129,7 @@ function Body:draw(id,time,back,angle,flip,worn,moves,shut)
     end
   end
   wear(0,8,true)
-  self.art:sprite(id,0,0,1,time,back,true,nil,nil,shut)
+  self.art:sprite(id,0,0,1,time,back,true,nil,nil,shut,"musical")
   wear(0,6,false)
   wear(7,8,false)
   lg.pop()

@@ -125,7 +125,7 @@ function V.battler(g,b,mon)
   end
   local look,grain=Animation.look(b,mon)
   p.mosaic=grain
-  local image=Portrait.get(b.cart,look,back,p,body.female,Shiny.of(b.player,mon))
+  local image=Portrait.get(b.cart,look,back,p,body.female,Shiny.of(b.player,mon),"battle",mon)
   if p.height then
     -- Crop the bottom of the 80x80 picture as it sinks, without scaling.
     b.sinkQuad=b.sinkQuad or g.newQuad(0,0,80,80,80,80)

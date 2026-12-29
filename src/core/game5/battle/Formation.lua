@@ -261,14 +261,16 @@ local function command(b,index,reserved)
     end
   elseif choice==2 then
     local item=b:choose("bag",2)
-    if item==1 then
-      if b.trainer then b:say(b:msg(15,67))
-      elseif #b.enemies>1 then b:say(b:msg(17,44))
-      elseif b:ballCount()>0 then return {source=source,ball=true,priority=6,speed=0,tie=index} end
-    elseif item==2 and source.hp<source.maxHp and (b.p.potions or 0)>(reserved.potions or 0) then
-      reserved.potions=(reserved.potions or 0)+1
-      return {source=source,potion=true,priority=6,speed=0,tie=index}
-    end
+    return item and b:useItem(item,source,function(potion)
+      if not potion then
+        if b.trainer then b:say(b:msg(15,67))
+        elseif #b.enemies>1 then b:say(b:msg(17,44))
+        elseif b:ballCount()>0 then return {source=source,ball=true,priority=6,speed=0,tie=index} end
+      elseif source.hp<source.maxHp and (b.p.potions or 0)>(reserved.potions or 0) then
+        reserved.potions=(reserved.potions or 0)+1
+        return {source=source,potion=true,priority=6,speed=0,tie=index}
+      end
+    end)
   elseif choice==4 then
     if b.trainer then b:say(b:msg(15,76))
     elseif Rules.trapped(b,source) and Rules.held(b,source)~=63 and Rules.ability(b,source)~=50 then
@@ -344,6 +346,7 @@ local function act(b,action,flinch)
   local friends,foes=own and b.allies or b.enemies,own and b.enemies or b.allies
   if own then b.hero=source else b.foe=source end
   if action.switch and not own then AI.withdraw(b,source) end
+  if action.switch and own and b.judge then b.judge.switches=b.judge.switches+1 end
   if action.switch then send(b,friends,lane,action.switch) return end
   if action.item then AI.use(b,action) return end
   if action.run then if b:escape() then return "run" end return end

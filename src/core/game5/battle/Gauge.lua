@@ -1,6 +1,7 @@
 -- ov094/btlv_gauge.c. The frame, HP bar, numbers and EXP meter
 -- are separate actors. The game replaces their character tiles from
 -- member 164 as the display changes.
+local DSArt = require("src.mods.DSArt")
 local UiArt = require("src.core.game4.UiArt")
 local DSHooks=require("src.mods.DSHooks")
 local Gauge = {}
@@ -49,7 +50,9 @@ function Gauge:draw(b,mon,back,compact,hp,time,age)
   local label=x-(back and 56 or 48)
   local ink={color=white,shadow=shadow}
   self.font:draw(name,label+(self.font:width(name)>48 and 2 or 8),y-11,ink)
-  self.font:draw(tostring(mon.level),label+80,y-11,ink)
+  if DSArt.level(mon,back and "battle.player" or "battle.enemy") then
+    self.font:draw(tostring(mon.level),label+80,y-11,ink)
+  end
   if b.data:personal(mon.id).genderRatio~=255 then
     local gender=28+2*(mon.gender or 0)
     self:tile(gender,label+64,y-16)

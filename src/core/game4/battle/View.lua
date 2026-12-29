@@ -129,7 +129,7 @@ local function health(b,ui,mon,box,x,y,showExp,leftPad)
   g.draw(box[2],x+64,y)
   local left = x+(leftPad or (experience and 24 or 8))
   ui.normal:draw(ui:species(mon),left,y+16,{color=ui.hp[14],shadow=ui.hp[2]})
-  ui:level(mon,left+64,y+20)
+  ui:level(mon,left+64,y+20,b:isAlly(mon) and "battle.player" or "battle.enemy")
   if b.showNumbers and b.double and b:isAlly(mon) then numbers(ui,mon,hp,x,y+32)
   else ui:hpBar(left+48,y+34,mon,fill or hp) end
   local status=Animation.status(b,mon)
@@ -262,7 +262,7 @@ local function field(g,battle,ui)
   else g.draw(data.scene) end
   if battle.nicknaming then
     local mon=battle.foe
-    g.draw(Portrait.get(battle.cart,Portrait.of(mon),false,1,mon.female,Shiny.of(battle.player,mon)),88,32)
+    g.draw(Portrait.get(battle.cart,Portrait.of(mon),false,1,mon.female,Shiny.of(battle.player,mon),"battle",mon),88,32)
     fieldMessage(g,battle,ui,Printer.visible(battle),battle.phase=="choose")
     return
   end

@@ -22,4 +22,8 @@ function ModScreens.message(game,text,more,time)
   end
 end
 
+function ModScreens.icon(game,species,x,y,time)
+  game.battle:icon({id=species},x,y,math.floor(time*3)%2)
+end
+
 return ModScreens

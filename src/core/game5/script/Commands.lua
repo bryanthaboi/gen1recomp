@@ -675,6 +675,7 @@ require("src.core.game5.script.RoyalUnova").install(C)
 require("src.core.game5.script.City").install(C)
 require("src.core.game5.script.Shops").install(C)
 require("src.core.game5.script.Trains").install(C)
+require("src.core.game5.script.Institute").install(C)
 require("src.core.game5.script.Collectors").install(C)
 require("src.core.game5.script.Townsfolk").install(C)
 return C

@@ -1,6 +1,7 @@
 -- Field applications run in the current event. A selection resumes the
 -- same coroutine, so scene changes cannot drop a pending transaction.
 local Party = require("src.core.game5.Party")
+local DSMenus = require("src.mods.DSMenus")
 local Apps = {}
 
 local function choose(g,mode)
@@ -49,7 +50,9 @@ function Apps.open(g,choice,switchPage)
     local item=choose(g,"bag")
     switchPage(g)
     g.items,g.bagDetail=nil,nil
-    if item then useItem(g,item,switchPage) end
+    if item then
+      DSMenus.useItem(g,nil,item,nil,function(id) return useItem(g,id,switchPage) end)
+    end
   elseif choice==3 then
     local last=501
     g.national=p.nationalDex==true

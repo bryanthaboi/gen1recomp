@@ -1,5 +1,6 @@
 -- English Black, ov094/btlv_input.c. The touch display shows full screen
 -- maps. A single display crops the same maps at the seams of the buttons.
+local DSArt = require("src.mods.DSArt")
 local DSHooks = require("src.mods.DSHooks")
 local UiArt = require("src.core.game4.UiArt")
 local Clock = require("src.core.game5.Clock")
@@ -131,6 +132,18 @@ end
 local hpColors={{{1,0.27,0.38},{0.82,0.13,0.22}},{{1,0.83,0.2},{1,0.58,0.12}},
   {{12/31,1,12/31},{3/31,24/31,4/31}}}
 
+function Controls:icon(mon,x,y,step)
+  if DSArt.icon(mon.id,mon,step,x,y) then return end
+  local id=mon.egg and 650 or mon.id
+  local img=self.icons[id]
+  if not img then
+    self.iconBank=self.iconBank or self.cart:member("menu_tables",0)
+    img=UiArt.tiles(self.cart,"a/0/0/7",id*2+7,0,4,8,{palette=mon.egg and 1 or self.iconBank:byte(id+1)%16})
+    self.icons[id]=img
+  end
+  self:drawPart(img,0,32*step,32,32,x,y)
+end
+
 -- PLIST_PLATE_DrawMonInfo positions all labels relative to each 128x48
 -- plate. The small digits use a dedicated font, including the Lv. glyph.
 function Controls:party(p,cursor,time,prompt)
@@ -151,15 +164,8 @@ function Controls:party(p,cursor,time,prompt)
       if i==cursor then self:drawPart(a.selected,0,8,128,48,x,y)
       elseif mon.hp==0 and not mon.egg then self:drawPart(a.slots,128,64,128,48,x,y)
       else self:drawPart(a.slots,0,104,128,48,x,y) end
-      local id=mon.egg and 650 or mon.id
-      local img=self.icons[id]
-      if not img then
-        self.iconBank=self.iconBank or self.cart:member("menu_tables",0)
-        img=UiArt.tiles(self.cart,"a/0/0/7",id*2+7,0,4,8,{palette=mon.egg and 1 or self.iconBank:byte(id+1)%16})
-        self.icons[id]=img
-      end
       local step=(mon.egg or mon.hp>0) and math.floor(time*3)%2 or 0
-      self:drawPart(img,0,32*step,32,32,x+8,y-(i==cursor and 6*step or 0))
+      self:icon(mon,x+8,y-(i==cursor and 6*step or 0),step)
       text(self.view.font,b:label(mon),x+41,y+9)
       if not mon.egg then
         a.bar(x+84,y+28)
@@ -173,7 +179,7 @@ function Controls:party(p,cursor,time,prompt)
           text(self.view.font,b:msg(157,7+(mon.gender or 0)),x+105,y+9,nil,
             mon.gender==1 and {1,0.3,0.4} or {0,0.9,1})
         end
-        text(a.digits,b:msg(157,2,mon.level),x+9,y+35)
+        if DSArt.level(mon,"party") then text(a.digits,b:msg(157,2,mon.level),x+9,y+35) end
         text(a.digits,tostring(mon.hp),x+81,y+35,"right")
         text(a.digits,b:msg(157,6),x+82,y+35)
         text(a.digits,tostring(mon.maxHp),x+91,y+35)

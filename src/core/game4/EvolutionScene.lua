@@ -372,7 +372,7 @@ local function picture(self,g,which,species,size)
     or {frame=1,x=0,y=0,sx=1,sy=1,rotation=0}
   if pale>0 then pose={frame=1,x=0,y=0,sx=1,sy=1,rotation=0,fade=pale,color=white} end
   local scale=size/256
-  g.draw(Portrait.get(cart,Forms.look(species,self.record.form),false,pose,female,self.shiny),floor(128+pose.x*scale+.5),floor(80+pose.y*scale+.5),
+  g.draw(Portrait.get(cart,Forms.look(species,self.record.form),false,pose,female,self.shiny,"evolution",self.record),floor(128+pose.x*scale+.5),floor(80+pose.y*scale+.5),
     pose.rotation,pose.sx*scale,pose.sy*scale,40,40)
 end
 

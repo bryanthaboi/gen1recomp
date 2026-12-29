@@ -74,7 +74,7 @@ function Scenes.gift(g,letter)
 end
 
 local locked={credits=true,creditWait=true,summit=true,castleRise=true,departure=true,
-  cruise=true,leagueStatue=true,gate=true,castleDemo=true,musical=true,board=true,railMap=true}
+  cruise=true,leagueStatue=true,gate=true,castleDemo=true,musical=true,board=true,railMap=true,testResult=true}
 function Scenes.active(mode)
   return mode=="release" or mode=="gift" or mode=="letter" or mode=="walkscene"
     or mode=="wipe" or mode=="season" or mode=="aerial" or mode=="receive" or mode=="saving"
@@ -141,6 +141,8 @@ function Scenes.update(g,dt,skip)
     if skip then g:resume() end
   elseif g.mode=="railMap" then
     if skip and require("src.core.game5.script.Trains").ready(g) then g:resume() end
+  elseif g.mode=="testResult" then
+    if skip and require("src.core.game5.script.Institute").ready(g) then g:resume() end
   elseif g.mode=="letter" then
     if skip then g:resume() end
   elseif g.mode=="gift" then

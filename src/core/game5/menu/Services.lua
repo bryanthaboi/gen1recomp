@@ -2,11 +2,13 @@
 local Inventory=require("src.core.game5.Inventory")
 local Storage=require("src.core.game5.Storage")
 local Records=require("src.core.game5.menu.Records")
+local DSMenus=require("src.mods.DSMenus")
 local Services={}
 
 local function choose(g,title,rows,selected)
   if #rows==0 then g:say("There is nothing here.") return end
-  g.service={title=title,rows=rows,index=selected or 1}
+  local opts=DSMenus.list(g,title,#rows)
+  g.service={title=title,rows=rows,index=selected or 1,wrap=opts.wrap,pageJump=opts.pageJump}
   g.mode="services"
   local index=coroutine.yield()
   g.service=nil
@@ -28,7 +30,10 @@ function Services.press(g,key)
   if s.screen then return s.screen.press(g,key) end
   if key=="b" or key=="start" then return g:resume() end
   if key=="a" then return g:resume(s.index) end
-  if key=="up" or key=="down" then s.index=(s.index+(key=="up" and -2 or 0))%#s.rows+1
+  if (key=="up" or key=="down") and s.wrap==false then
+    s.index=math.max(1,math.min(#s.rows,s.index+(key=="up" and -1 or 1)))
+  elseif key=="up" or key=="down" then s.index=(s.index+(key=="up" and -2 or 0))%#s.rows+1
+  elseif s.pageJump==false then return
   elseif key=="left" then s.index=math.max(1,s.index-6)
   elseif key=="right" then s.index=math.min(#s.rows,s.index+6) end
 end
@@ -111,8 +116,18 @@ function Services.party(g,index)
   local rows=mon.egg and {"Switch"} or {"Switch","Give item","Take item"}
   if mon.item and mon.item>0 then rows[3]="Take "..g.text:get(54,mon.item) end
   if not mon.egg and require("src.core.game5.Services").canUse(p,19) then rows[4]="Fly" end
+  local names,native={"SWITCH","GIVE","TAKE"},{}
+  for i,label in ipairs(rows) do native[i]={action=names[i],move=i==4 and 19 or nil,label=label,place=i} end
+  local custom=DSMenus.party(g,native,mon,function(move) return move==19 end)
+  for i,row in ipairs(custom or {}) do rows[i]=row.label end
+  for i=custom and #custom+1 or #rows+1,#rows do rows[i]=nil end
   local action=choose(g,g.battle:label(mon),rows)
   if not action then return end
+  local picked=custom and custom[action]
+  if picked then
+    if picked.onSelect then return picked.onSelect(mon,g) end
+    action=picked.move and 4 or picked.native.place
+  end
   if action==4 then return Services.fly(g) end
   if action==1 then
     local other=pickMon(g,0)

@@ -157,6 +157,23 @@ DSScreens.TextBox = setmetatable(Public, { __index = function(_, key)
   return require("src.render.TextBox")[key]
 end })
 
+DSScreens.PokemonIcon = {}
+function DSScreens.PokemonIcon.draw(game, summary, x, y, opts)
+  opts = type(opts) == "table" and opts or {}
+  local number, why = nil, "Pokemon icon presentation needs a species."
+  if type(summary) == "table" and type(summary.species) == "string" then
+    number, why = require("src.mods.UnifiedRecords").nativeId(summary.species, "species",
+      game.mods.generation, game.data)
+  end
+  if not number or type(x) ~= "number" or type(y) ~= "number" then
+    return false, "invalid_pokemon_preview", why
+  end
+  local time = opts.selected and (tonumber(opts.counter) or 0) / 60 or 0
+  local ok, message = pcall(skin(game).icon, game, number, x, y, time)
+  if not ok then return false, "pokemon_icon_failed", tostring(message) end
+  return true
+end
+
 local BASE = 0x110000
 local pattern = "[%z\1-\127\194-\244][\128-\191]*"
 
