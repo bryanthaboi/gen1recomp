@@ -500,7 +500,7 @@ function Events:ahead(p)
   if tile==128 then tx,tz=x+d[1],z+d[2] end
   for _,o in ipairs(world:objects(p.map)) do
     if o.x==tx and o.z==tz and world:level(p.map,o,p.y) then
-      if self:answers(o.script) then return "npc",o.script,o end
+      if o.onTalk or self:answers(o.script) then return "npc",o.script,o end
       return
     end
   end
@@ -539,6 +539,7 @@ function Events:talk()
   else
     started,claimed=DSWorld.talk(game,npc,function()
       if self.thread then return end
+      if npc.onTalk then return npc.onTalk(game,npc) end
       if npc.trainer and not p.trainers[tostring(npc.trainer)] then
         DSWorld.engaged(game,npc,Trainer.class(game.cart,npc.trainer),npc.trainer)
       end
