@@ -76,6 +76,7 @@ local function member(mon,battle)
   return type(mon)=="table" and integer(mon.id,1,649)
     and (mon.nickname==nil or name(mon.nickname,10))
     and list(mon.moves,4) and (mon.ivs==nil or list(mon.ivs,6))
+    and (mon.mail==nil or require("src.core.game5.Mail").valid(mon.mail))
     and battle:valid(mon)
 end
 
@@ -171,6 +172,7 @@ local function valid(p,field,battle,legacy)
   if p.ready~=nil and (legacy or not require("src.core.game5.menu.Ready").valid(p.ready) or #p.ready==0) then
     return false
   end
+  if not require("src.core.game5.Mail").validBox(p.mailbox) then return false end
   if p.repelSteps~=nil and (legacy or not integer(p.repelSteps,1,250)) then return false end
   for _,key in ipairs(switches) do
     if p[key]~=nil and not boolean(p[key]) then return false end

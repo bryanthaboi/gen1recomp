@@ -1,3 +1,4 @@
+local Pokerus=require("src.core.game5.Pokerus")
 local Gear=require("src.core.game5.battle.Gear")
 local DSHooks=require("src.mods.DSHooks")
 local Rewards={}
@@ -22,7 +23,7 @@ function Rewards.effort(b,mon,foe)
   local item=Gear.item(b,mon)
   local effect=item and item.effect
   local multiplier=effect==50 and 2 or 1
-  if mon.pokerus then multiplier=multiplier*2 end
+  if Pokerus.of(mon)>0 then multiplier=multiplier*2 end
   local evs=mon.evs or {0,0,0,0,0,0}
   local remaining,gained=510,0
   for i=1,6 do remaining=remaining-evs[i] end

@@ -1,5 +1,6 @@
 local DSWorldAPI = require("src.mods.DSWorldAPI")
 local Lifecycle = require("src.core.game5.Lifecycle")
+local Gear = require("src.core.game5.battle.Gear")
 local Records = require("src.world.game5.Records")
 local Services = require("src.core.game5.Services")
 local Inventory = require("src.core.game5.Inventory")
@@ -35,6 +36,15 @@ function N.speciesName(game, number) return Records.name(game, "species", number
 
 function N.overworld(game) return game.field end
 N.current, N.party = Lifecycle.current, Records.party
+N.wording = { nature = { names = 24, first = 0, last = 24 },
+  ability = { names = 182, text = 183, first = 1, last = 164 } }
+function N.words(game, bank, id) return game.text:get(bank, id) end
+function N.detail(game, mon)
+  local species = game.battle.data:personal(mon.id, mon.form)
+  return { gender = mon.gender, form = mon.form, nature = mon.nature or 0, ability = Gear.ability(game.battle, mon),
+    friendship = mon.friendship or species.friendship, ivs = mon.ivs or mon.iv, evs = mon.evs,
+    experience = mon.exp or species.exp[mon.level], curve = function(level) return species.exp[level] end }
+end
 function N.open(game)
   local p = Lifecycle.adventure(game)
   if not p then return nil, "no adventure is open" end

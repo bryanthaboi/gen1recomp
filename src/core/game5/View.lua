@@ -141,6 +141,8 @@ local function message(g,lines,limit)
   end
 end
 
+View.frame=frame
+
 local function confirmation(g)
   message(g,g.page)
   local field=g.background=="field"

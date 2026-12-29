@@ -161,7 +161,7 @@ function Inventory.hold(cart,p,index,id)
     if not ok then return false,reason end
   end
   if id then set(p,id,Inventory.count(p,id)-1) end
-  mon.item=id
+  mon.item,mon.mail=id,nil
   return true,id and "Item given." or "Returned to the Bag."
 end
 

@@ -1,5 +1,6 @@
 -- The party is box zero. Boxes are sparse, the party stays packed.
 local Party = require("src.core.game5.Party")
+local Mail = require("src.core.game5.Mail")
 local Storage = {boxes=24, slots=30}
 
 local function valid(n,max)
@@ -62,6 +63,9 @@ function Storage.move(p,from,i,to,j)
   local dest=to==0 and p.party or p.boxes[to]
   local a,b=src and src[i],dest and dest[j]
   if not a then return false,"Empty slot." end
+  if to>0 and from==0 and Mail.is(a.item) or from>0 and to==0 and b and Mail.is(b.item) then
+    return false,"Please remove the Mail."
+  end
   if from==0 or to==0 and b then
     local leaving,replacement=i,b
     if to==0 then leaving,replacement=j,a end

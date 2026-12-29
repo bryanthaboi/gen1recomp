@@ -1,4 +1,5 @@
 local activeSave = require("src.mods.ActiveSave")
+local DSDetails = require("src.mods.DSDetails")
 local DSHost = require("src.mods.DSHost")
 local DSSprites = require("src.mods.DSSprites")
 local DSWorld = require("src.mods.DSWorld")
@@ -90,7 +91,13 @@ local M = {}
 
 function M.overworld(N, game) return N.overworld(game) end
 function M.current(N, game) return N.current(game) end
-function M.party(N, game) return N.party(game) end
+function M.party(N, game)
+  local rows, why = N.party(game)
+  if not rows then return nil, why end
+  for slot, row in ipairs(rows) do DSDetails.add(N, game, row, game.player.party[slot]) end
+  return rows
+end
+function M.describe(N, game, _, kind, id) return DSDetails.describe(N, game, kind, id) end
 function M.canReorderParty(N, game) return #game.player.party > 1 and N.idle(game) and true or false end
 
 function M.reorderParty(N, game, _, from, to)
@@ -421,7 +428,7 @@ function DSWorldAPI.new(N, supports)
   local API = { supports = supports, world = N }
   function API.new(source, modId)
     local facade = {}
-    for _, name in ipairs(UnifiedWorld.METHODS) do
+    for _, name in ipairs(UnifiedWorld.ALL) do
       facade[name] = function(_, ...)
         local supported, reason = supports(name)
         if not supported then return nil, name .. " is " .. reason end

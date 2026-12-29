@@ -21,6 +21,12 @@ local snowRoute={
   ["zone:203"]=true,["zone:204"]=true,["zone:113"]=true,
 }
 
+local function noon(date) return os.time{year=date.year,month=date.month,day=date.day,hour=12} end
+
+local function daysBetween(last,date)
+  return math.max(1,math.floor((noon(date)-noon(os.date("*t",last)))/86400+0.5))
+end
+
 local function clock(p,now)
   local s=state(p)
   local c=p.clock
@@ -31,7 +37,10 @@ local function clock(p,now)
   local month=date.year*12+date.month
   if s.day~=day then
     if s.day~=nil then require("src.core.game5.script.Postgame").resetDaily(p) end
-    if s.day~=nil then require("src.core.game5.field.Outbreak").daily(s) end
+    if s.day~=nil then
+      require("src.core.game5.field.Outbreak").daily(s)
+      require("src.core.game5.Pokerus").passed(p.party,daysBetween(c.last,date))
+    end
     s.day,s.claimed=day,{}
   end
   if not p.season or s.month and s.month~=month then
@@ -391,6 +400,12 @@ function Services.interact(g,kind,x,y)
     if g:ask(prompt) then
       g:say(line(6))
       Services.heal(g)
+      -- Script member 855 +0x0166
+      if not p.flags[0x65] and require("src.core.game5.Pokerus").inParty(p.party) then
+        p.flags[0x65]=true
+        g:say(line(12))
+        return true
+      end
       g:say(line(7))
     end
     g:say(line(8))

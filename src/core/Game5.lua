@@ -456,6 +456,7 @@ function Game5:fight(kind,options)
   local result = coroutine.yield()
   if kind=="wild" and not options.player then require("src.core.game5.field.Roamers").finished(self,self.battle.foe,result) end
   if not options or not options.player then
+    if kind~="tutorial" and not self.battle.facility then require("src.core.game5.Pokerus").fought(self) end
     local opponent=self.battle.opponent
     if result=="caught" then
       local zone=self.field.zone and self.field:zone(self.player.map)
@@ -1063,7 +1064,7 @@ function Game5:step(dt)
     return require("src.core.game5.View").tap(self,pos[1],pos[2])
   end
   if self.mode=="fishing" then require("src.core.game5.field.Fishing").update(self)
-  elseif Scenes.active(self.mode) then Scenes.update(self,dt)
+  elseif Scenes.active(self.mode) or self.mode=="words" and self.duration then Scenes.update(self,dt)
   elseif self.mode=="field" and not self.motion then
     for i=5,#keys do
       local dir=keys[i]
