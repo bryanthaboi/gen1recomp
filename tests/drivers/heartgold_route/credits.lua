@@ -19,9 +19,9 @@ return function(game,P)
     assert(P.champion,"The league's leg")()
     assert(p.map==HALL,"In the Hall of Fame")
     -- The game saves by itself. That becomes a slot of its own.
-    assert(SaveData.activeSlot("heartgold")==P.loaded,"Selected save changed")
-    local slot=assert(SaveData.createSlot("heartgold"))
-    assert(SaveData.setActiveSlot("heartgold",slot)==slot)
+    assert(SaveData.activeSlot(game.version)==P.loaded,"Selected save changed")
+    local slot=assert(SaveData.createSlot(game.version))
+    assert(SaveData.setActiveSlot(game.version,slot)==slot)
     P.loaded=slot
     local seen={}
     local function once(name,when) if when and not seen[name] then seen[name]=true;shot(name) end end
@@ -59,10 +59,10 @@ return function(game,P)
     assert(game.menu.saving)
     tap("z")
     if game.menu and game.menu.saving.overwrite then tap("z") end
-    assert(not game.menu and assert(SaveData.load("heartgold")).map==BEDROOM,"The game did not finish saving")
+    assert(not game.menu and assert(SaveData.load(game.version)).map==BEDROOM,"The game did not finish saving")
     -- The second save of this slot keeps the first as a backup. A checkpoint
     -- has none.
-    love.filesystem.remove("saves/heartgold/"..slot..".lua.bak")
+    love.filesystem.remove("saves/"..game.version.."/"..slot..".lua.bak")
   end,after=function()
     local p=P.player
     assert(p.flags["2404"] and not p.flags["2406"],"The game is cleared")

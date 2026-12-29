@@ -9,7 +9,7 @@ local SaveData=require("src.core.SaveData")
 local Shiny=require("src.core.game4.battle.Shiny")
 local CENTER,MART,FOREST,MUSEUM=236,227,117,471
 local PEWTER,LATI=51,0x4083
-local CELEBI,MANAPHY,LATIOS,ENIGMA=251,490,381,536
+local CELEBI,MANAPHY,ENIGMA=251,490,536
 
 return function(game,P)
   local tap,tick,walk=P.tap,P.tick,P.walk
@@ -73,7 +73,7 @@ return function(game,P)
     tap("z")
     if game.menu and game.menu.saving.overwrite then tap("z") end
     assert(not game.menu,"The game did not finish saving")
-    love.filesystem.remove("saves/heartgold/"..P.loaded..".lua.bak") -- a checkpoint has none
+    love.filesystem.remove("saves/"..game.version.."/"..P.loaded..".lua.bak") -- a checkpoint has none
   end
 
   -- Those who know the least of use go into the Box, down to so many.
@@ -108,7 +108,7 @@ return function(game,P)
   end,run=function()
     -- The gifts go into a slot of their own.
     P.save()
-    P.loaded=SaveData.activeSlot("heartgold")
+    P.loaded=SaveData.activeSlot(game.version)
     restart()
     receive(2,62)
     receive(3,54)
@@ -163,11 +163,12 @@ return function(game,P)
     P.shot("latios")
     local fights=#P.log
     P.meet(PEWTER,9)
-    assert(#P.log==fights+1 and P.pictured.foe.species==LATIOS and P.pictured.foe.level==40,"Latios at level 40")
+    assert(#P.log==fights+1 and P.pictured.foe.species==(game.version=="soulsilver" and 380 or 381)
+      and P.pictured.foe.level==40,"Enigma Stone encounter at level 40")
     P.shot("after")
   end,after=function()
     local p=P.player
-    assert(p.map==PEWTER and p.vars[tostring(LATI)]>=4,"Latios was met")
+    assert(p.map==PEWTER and p.vars[tostring(LATI)]>=4,"Enigma Stone encounter resolved")
   end}
   -- The Egg, once there is room for it, and what comes out of it.
   phases.ranger={needs=phases.stone.after,run=function()

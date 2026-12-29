@@ -1,9 +1,10 @@
 -- mod.world on real US maps. The game's own field runs under it.
 local T=require("tests.harness").suite("HeartGold world calls")
-local rom=os.getenv("HEARTGOLD_ROM")
+local version=require("tests.gen4.support.johto").version
+local rom=os.getenv(version:upper().."_ROM")
 if not rom then T.finish();return end
 local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
+local cart=require("src.import.gen4.Cart").open(file:read("*a"),version)
 file:close()
 local Run=require("tests.gen4.support.field_run")
 local goldenrod=require("tests.gen4.support.goldenrod_save")
@@ -11,7 +12,7 @@ local Runtime=require("src.mods.Runtime")
 local Loader=require("src.mods.Loader")
 local WorldAPI=require("src.world.game4.WorldAPI")
 local oldEvents,oldHooks,oldErrors=Runtime.events,Runtime.hooks,Runtime.errors
-local bus=Loader.new({fs={},generation=4,version="heartgold"})
+local bus=Loader.new({fs={},generation=4,version=version})
 Runtime.install(bus.events,bus.hooks,bus.errors)
 local seen={}
 for _,name in ipairs({"world.npc_spawned","world.object_toggled","map.reloaded","map.entered"}) do

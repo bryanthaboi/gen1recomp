@@ -1,5 +1,6 @@
 -- The map table: every header once, and opening every region at once.
-local T=require("tests.harness").suite("HeartGold map rows")
+local Johto = require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label .. " map rows")
 local Maps=require("src.core.game4.Maps")
 local count,open=0,0
 for id,row in pairs(Maps.all) do
@@ -11,13 +12,10 @@ for id,row in pairs(Maps.all) do
   T.eq(Maps[id],Maps.regions[Maps.region[id]].open and row or nil,"open with its region "..id)
 end
 T.eq(count,518,"every map with land")
-T.check(open>=80,"open maps")
+T.check(open>=496,"all released maps are open")
 T.eq(Maps.regions.unused.open,false,"maps without a way in stay closed")
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom then T.finish();return end
-local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
+local cart = Johto.open()
+if not cart then T.finish(); return end
 for id,row in pairs(Maps.all) do Maps[id]=row end
 local world=require("src.core.game4.World").new(cart)
 for id in pairs(Maps.all) do

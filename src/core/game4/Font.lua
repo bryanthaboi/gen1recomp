@@ -10,6 +10,14 @@ local pattern = "[%z\1-\127\194-\244][\128-\191]*"
 local function register(id, text)
   for ch in text:gmatch(pattern) do chars[ch], id = id, id + 1 end
 end
+-- Japanese Pokédex pages use the kana and full-width glyphs of the US font.
+register(0x001, "　ぁあぃいぅうぇえぉおかがきぎくぐけげこごさざしじすずせぜそぞただちぢっつづてでとど")
+register(0x02b, "なにぬねのはばぱひびぴふぶぷへべぺほぼぽまみむめもゃやゅゆょよらりるれろわをん")
+register(0x052, "ァアィイゥウェエォオカガキギクグケゲコゴサザシジスズセゼソゾタダチヂッツヅテデトド")
+register(0x07b, "ナニヌネノハバパヒビピフブプヘベペホボポマミムメモャヤュユョヨラリルレロワヲン")
+register(0x0a2, "０１２３４５６７８９ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺ")
+register(0x0e3, "、。")
+register(0x0f1, "ー")
 register(0x121, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
 -- Letters of the other languages, for the entries of foreign Pokémon.
 register(0x15f, "ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿŒœŞşªº¹²³")
@@ -38,7 +46,7 @@ function Font.new(cart, member)
   local data, widths, n = r.u32(0), r.u32(4), r.u32(8)
   local cols, rows = r.u8(14), r.u8(15)
   assert(n >= 0x1de and n <= 1024 and cols >= 1 and cols <= 2 and rows >= 1 and rows <= 2,
-    "Invalid HeartGold font")
+    "Invalid "..(cart.label or "Johto").." font")
   r.bounds(data, n * cols * rows * 16)
   r.bounds(widths, n)
   return setmetatable({r=r, data=data, widths=widths, cols=cols, rows=rows}, Font)

@@ -1,10 +1,8 @@
 -- queueScript on real US maps. The game's own field runs under it.
-local T=require("tests.harness").suite("HeartGold mod scripts")
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom then print("[skip] HeartGold mod scripts (set HEARTGOLD_ROM)") T.finish() return end
-local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
+local Johto = require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label .. " mod scripts")
+local cart = Johto.open()
+if not cart then T.finish(); return end
 local Run=require("tests.gen4.support.field_run")
 local Inventory=require("src.core.game4.Inventory")
 local goldenrod=require("tests.gen4.support.goldenrod_save")
@@ -12,7 +10,7 @@ local Runtime=require("src.mods.Runtime")
 local Loader=require("src.mods.Loader")
 local WorldAPI=require("src.world.game4.WorldAPI")
 local oldEvents,oldHooks,oldErrors=Runtime.events,Runtime.hooks,Runtime.errors
-local bus=Loader.new({fs={},generation=4,version="heartgold"})
+local bus=Loader.new({fs={},generation=4,version=cart.version})
 Runtime.install(bus.events,bus.hooks,bus.errors)
 local seen,rows,payload,edit,verb={}, {}, {}, nil, nil
 for _,name in ipairs({"script.started","script.ended","pokemon.before_give"}) do
@@ -29,6 +27,7 @@ end,0,"other")
 
 local center="GOLDENROD_POKECENTER_1F"
 local p=goldenrod(0,155)
+p.version=cart.version
 p.map,p.x,p.z,p.dir=185,8,13,"up"
 local r=Run.new(cart,p)
 local game,audio=r.game,r.game.audio

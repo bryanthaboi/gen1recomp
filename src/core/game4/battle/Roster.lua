@@ -172,7 +172,7 @@ end
 -- Saves are dense. Preserve assigned cells, then place new records in
 -- the first vacant cell starting in the active Box and wrapping at 18.
 function Roster.boxSlots(p)
-  assert(#p.box<=540,"HeartGold storage capacity exceeded")
+  assert(#p.box<=540,"Johto storage capacity exceeded")
   local box=p.activeBox
   if type(box)~="number" or box%1~=0 or box<1 or box>18 then box=1 end
   local slots={}

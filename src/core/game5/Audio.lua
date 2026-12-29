@@ -135,6 +135,7 @@ function Audio:roadMovement(dt, moving)
 end
 
 function Audio:stopMusic()
+  self.held = nil
   DSAudio.stopped(self, self.song and self.id)
   self.titleLevel = nil
   if self.source then self.source:stop() end
@@ -158,6 +159,12 @@ function Audio:fadeMusic(target, ticks, fromZero)
     self.ramp = {from=self.level, goal=goal, elapsed=0, duration=ticks/30}
   end
   return true
+end
+
+-- Pauses the music player at its position while everything else goes on.
+function Audio:hold(on)
+  self.held = on and self.song ~= nil or nil
+  if self.held and self.source then self.source:pause() end
 end
 
 -- TitleScreen_Main keeps the model and the separate cry playing while
@@ -550,7 +557,7 @@ function Audio:update(dt, stepped)
     self.jingle:stop()
     self.jingle,self.wait,self.jingleLeft=nil,nil,nil
   end
-  if not self.song then return end
+  if not self.song or self.held then return end
   if DSAudio.wrapped(self) then self.source:setVolume(DSAudio.volume(self, self.musicGain * (self.titleLevel or self.level or 1) * self.duck)) end
   local ok, err = pcall(pump, self)
   if not ok then

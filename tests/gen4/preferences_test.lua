@@ -163,4 +163,54 @@ T.eq(Save.loadOptions()[Shader.OPTION_KEY.main],"Test.slangp","selected preset p
 tap("x")
 tap("x")
 T.check(not game.menu.recomp,"return to field menu")
+
+-- A saved fast field must not accelerate the opening on its own. An explicit
+-- press should act on the speed the player sees, even during Oak's intro.
+for _,version in ipairs({"heartgold","soulsilver"}) do
+  local host=Game.new(version)
+  host.input:init(true)
+  host.options.speedOverworld=200
+  host.title={mode="title"}
+  host.audio={update=noop}
+  local steps=0
+  host.step=function() steps=steps+1 end
+  T.eq(host:logicSpeed(),1,version.." opening starts at normal speed")
+  host:keypressed("1")
+  host:update(1/60)
+  T.eq(steps,2,"1 immediately advances the opening at 2×")
+  T.eq(host.shortcutHint.text,"Speed  2×","visible speed feedback")
+  host:keypressed("1",true,"1")
+  T.eq(host:logicSpeed(),2,"key repeat does not cycle again")
+  host.title.mode="oak"
+  host:keypressed("&",false,"1")
+  T.eq(host:logicSpeed(),3,"physical number row during intro")
+  host:keypressed("kp0")
+  T.eq(host:logicSpeed(),2,"keypad speed down")
+  host.title=nil
+  T.eq(host:logicSpeed(),2,"selected speed carries into the field")
+  host:keypressed("kp1")
+  T.eq(host:logicSpeed(),3,"keypad speed up in the field")
+  host.battle={}
+  host:keypressed("0")
+  T.eq(host:logicSpeed(),2,"battle speed down")
+  host.battle=nil
+  host.menu={}
+  host:keypressed("1")
+  T.eq(host:logicSpeed(),3,"menu speed up")
+  local saved=Save.loadOptions()
+  for _,key in ipairs({"speedOverworld","speedBattle","speedMenu"}) do
+    T.eq(saved[key],3,"speed hotkey saves "..key)
+  end
+  host.menu=nil
+  host.pc={realtime=true}
+  host:keypressed("1")
+  T.eq(host:logicSpeed(),1,"Hall of Fame remains timed to its music")
+  host.pc=nil
+  T.eq(host:logicSpeed(),3,"music-timed scene did not change saved speed")
+  host.speedOverride=200
+  host:update(0.1)
+  T.check(host.shortcutHint,"feedback stays visible during fast-forward")
+  for _=1,14 do host:update(0.1) end
+  T.eq(host.shortcutHint,nil,"feedback expires in real time")
+end
 T.finish()

@@ -1,4 +1,4 @@
--- The tables HeartGold keeps beside its code instead of in an archive: Safari
+-- The tables HeartGold and SoulSilver keep beside their code instead of in an archive: Safari
 -- objects, Voltorb Flip boards, Frontier rules, phone calls, credit timing and
 -- so on. Every import costs the player a wait, so one import copies the whole
 -- data section of the main program and of each overlay a later feature needs.
@@ -50,6 +50,23 @@ Tables.blocks = {
   {116,0x225F020,0x35C,0x104}, {117,0x225F020,0xA9C,0x104}, {118,0x225F020,0x244,0x5C},
   {120,0x225F020,0x1168,0x1D8}, {121,0x21E5900,0x170C,0x194}, {122,0x21E5900,0x3968,0x958},
 }
+
+-- SoulSilver's data starts four bytes earlier in overlay 18 and eight
+-- earlier in overlay 60. The latter also ends 32 bytes earlier. Keep
+-- the same archive member indices for both versions.
+local ssBlockOverrides = {
+  [18] = {18, 0x21E5900, 0x13DF0, 0x2770},
+  [60] = {60, 0x21E5900, 0x5514, 0xA4C},
+}
+
+local ssBlocks = {}
+for i, row in ipairs(Tables.blocks) do
+  ssBlocks[i] = ssBlockOverrides[row[1]] or row
+end
+
+function Tables.blocksFor(version)
+  return version == "soulsilver" and ssBlocks or Tables.blocks
+end
 
 -- Overlay, start and size. The offset counts from the start of the overlay.
 Tables.names = {
@@ -139,22 +156,22 @@ Tables.count = #Tables.files+#Tables.blocks
 -- Which member holds a loose file, or nil.
 function Tables.file(path) return loose[path] end
 
-local function block(overlay)
+local function block(overlay, version)
   local member = assert(members[overlay], "Not an imported overlay")
-  return member, Tables.blocks[member-#Tables.files+1]
+  return member, Tables.blocksFor(version)[member-#Tables.files+1]
 end
 
 -- Which member holds these bytes of an overlay, and where in it they start.
-function Tables.locate(overlay, offset, size)
-  local member, row = block(overlay)
+function Tables.locate(overlay, offset, size, version)
+  local member, row = block(overlay, version)
   local from = offset-row[3]
   assert(from >= 0 and size >= 0 and from+size <= row[4], "Outside the imported tables")
   return member, from
 end
 
 -- The offset a pointer in a table stands for, for Cart:tableAt.
-function Tables.offset(overlay, pointer)
-  local _, row = block(overlay)
+function Tables.offset(overlay, pointer, version)
+  local _, row = block(overlay, version)
   local offset = pointer-row[2]
   assert(offset >= row[3] and offset < row[3]+row[4], "Pointer outside the imported tables")
   return offset
@@ -239,10 +256,10 @@ local function archive(list)
 end
 
 -- Everything above as one archive. `file` reads a cartridge file by its path.
-function Tables.extract(rom, file)
+function Tables.extract(rom, file, version)
   local r, list = Binary.reader(rom), {}
   for i, path in ipairs(Tables.files) do list[i] = (file(path)) end
-  for _, block in ipairs(Tables.blocks) do
+  for _, block in ipairs(Tables.blocksFor(version)) do
     local bytes = read(r, block)
     assert(#bytes == block[4], "Invalid tables of "..block[1])
     list[#list+1] = bytes

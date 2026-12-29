@@ -147,16 +147,16 @@ local Choice={}
 local function choose(g,rule,team,exchange,title,rival)
   local clock=exchange.link.live.clock
   local till=clock()+rule.pick
+  local picked,taken={},{}
   local function ask(heading,rows)
-    return Services.open(g,Choice,{title=heading,rows=rows,index=1,till=till,clock=clock,link=exchange.link})
+    return Services.open(g,Choice,{title=heading,rows=rows,index=1,taken=#picked,till=till,clock=clock,link=exchange.link})
   end
   ask(title,rival)
   local count=math.min(rule.most,#team)
-  local picked,taken={},{}
   while #picked<count do
     local rows=names(g,team)
     for order,i in ipairs(picked) do rows[i]=order..". "..rows[i] end
-    local i=ask(("%s  %d/%d"):format(row(g,36),#picked+1,count),rows)
+    local i=ask(row(g,36),rows)
     if i=="late" then
       for n=1,#team do if not taken[n] and #picked<count then picked[#picked+1],taken[n]=n,true end end
     elseif not i then
@@ -176,7 +176,7 @@ function Choice.press(g,key) plain(g,function() Services.press(g,key) end) end
 function Choice.tap(g,x,y) plain(g,function() Services.tap(g,x,y) end) end
 function Choice.draw(g)
   plain(g,function() Services.draw(g) end)
-  g.small:draw(tostring(math.max(0,g.service.till-g.service.clock())),150,6,g.options.ink[8])
+  g.small:draw(tostring(math.max(0,g.service.till-g.service.clock())),168,6,g.options.ink[8])
 end
 function Choice.release() end
 function Choice.update(g)

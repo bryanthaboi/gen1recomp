@@ -31,7 +31,9 @@ local function art(cart, rider)
   local a = sets[rider]
   if not a then
     local first, palette = riders[rider][1], riders[rider][2]
-    a = {banner=Art.screen(cart, path, 0, 1, 2), flyer=Art.cell(cart, path, 11, 12, 0, 6), trainer={},
+    -- OV2 selects a different set of tiles, map and palette per edition.
+    local banner = cart.version == "soulsilver" and 3 or 0
+    a = {banner=Art.screen(cart, path, banner, banner+1, banner+2), flyer=Art.cell(cart, path, 11, 12, 0, 6), trainer={},
       streaks={[16]=Art.cell(cart, path, 14, 15, 0, 6), [24]=Art.cell(cart, path, 14, 15, 1, 6)},
       moves=assert(Animation.nanr(Art.member(cart, path, first + 2)))}
     for i = 0, 9 do a.trainer[i] = Art.cell(cart, path, first, first + 1, i, palette) end

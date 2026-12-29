@@ -7,7 +7,10 @@ function Server.new(offers)
   local self={offers=offers or {},held={},asked={},away=false,wait=0}
   local answers={
     status=function() return {v=1,features={gts=1}} end,
-    join=function() return {player=("a"):rep(16),token=("b"):rep(32)} end,
+    join=function(body)
+      self.joined=body.version
+      return {player=("a"):rep(16),token=("b"):rep(32)}
+    end,
     ["gts/deposit"]=function(body)
       self.held[body.op]={op=body.op,status="listed"}
       return self.held[body.op]

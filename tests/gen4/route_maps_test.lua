@@ -1,12 +1,10 @@
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/route_maps_test.lua
+-- Set HEARTGOLD_ROM or SOULSILVER_ROM before running.
 -- Tap to walk on the real maps, through the real camera and field scripts.
-local T=require("tests.harness").suite("HeartGold taps on real maps")
+local Johto = require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label .. " taps on real maps")
 love=require("tests.love_stub")
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom then T.finish();return end
-local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
+local cart = Johto.open()
+if not cart then T.finish(); return end
 local Game=require("src.core.Game4")
 local Maps=require("src.core.game4.Maps")
 local Profile=require("src.core.game4.Profile")
@@ -20,12 +18,12 @@ local font=require("src.core.game4.Font").new(cart)
 local hud=require("src.core.game4.Hud").new(cart,font)
 
 local function start(map,x,z,setup)
-  local p=Profile.new(0,"Ethan")
+  local p=Profile.new(0,"Ethan",cart.version)
   p.starter,p.dex,p.delivered,p.eggReturned,p.towerCleared,p.shoes=155,true,true,true,true,true
   p.trainers=setmetatable({},{__index=function() return true end})
   p.party,p.fieldVersion={},2
   p.map,p.x,p.z=map,x,z
-  local game=Game.new()
+  local game=Game.new(cart.version)
   game.input:init(true)
   game.audio=setmetatable({},{__index=function() return noop end})
   game.cart,game.world,game.dialogue,game.font,game.hud,game.player=cart,world,dialogue,font,hud,p

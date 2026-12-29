@@ -8,11 +8,15 @@ local ModTargets = {}
 
 -- DS games host explicitly targeted API 3 mods. They remain outside the
 -- historical "all" set and never accept a compatibility override.
-local dsHosts = { heartgold = true, black = true }
+local dsHosts = { heartgold = true, soulsilver = true, black = true }
+
+function ModTargets.isDsHost(id)
+  return dsHosts[id] == true
+end
 
 local function targetable(id, api)
   return GameVersion.isStandard(id)
-    or (dsHosts[id] == true and (api == nil or api >= 3))
+    or (ModTargets.isDsHost(id) and (api == nil or api >= 3))
 end
 
 -- every version of one generation, in launcher order (GameVersion.ORDER)

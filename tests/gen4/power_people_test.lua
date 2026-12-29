@@ -1,12 +1,14 @@
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/power_people_test.lua
+-- Set SOULSILVER_ROM or HEARTGOLD_ROM before running this test.
 -- Everybody and everything else of Lavender, the Rock Tunnel, Cerulean and the
 -- Routes around them, with the real maps, scripts and messages: every script
 -- is played in several states of the story, and the shops, gifts, the trade
 -- and Bill's grandfather in full. The story itself is in power_story_test.
 -- TRACE=1 lists every message by bank and number.
-local T=require("tests.harness").suite("HeartGold people from Cerulean to Lavender")
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom then T.finish();return end
+local Johto=require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label.." people from Cerulean to Lavender")
+local cart=Johto.open()
+if not cart then return T.finish() end
+local silver=cart.version=="soulsilver"
 local Maps=require("src.core.game4.Maps")
 local shut={}
 for id,row in pairs(Maps.all) do if not Maps[id] then shut[id]=true end end
@@ -15,9 +17,6 @@ for id,row in pairs(Maps.all) do
   if Maps.region[id]=="lavender" or Maps.region[id]=="cerulean" then Maps[id]=row;mine[#mine+1]=id end
 end
 table.sort(mine)
-local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
 local Index=require("src.core.game4.field.ops.Index")
 local HiddenItems=require("src.core.game4.field.HiddenItems")
 local Mart=require("src.core.game4.Mart")
@@ -50,6 +49,7 @@ end
 
 local function start(map,x,z,change)
   local p=goldenrod(0,155)
+  p.version=cart.version
   for i=2,7 do Profile.giveBadge(p,i) end
   p.flags["2404"]=true
   p.map,p.x,p.z,p.dir=map,x,z,"up"
@@ -182,7 +182,7 @@ print(people.." conversations, "..heard.." messages, "..signs.." signs and hidde
 -- 4. Bill's grandfather wants to see five kinds, one after the other. He takes
 -- none of them and gives a stone for each.
 do
-  local wants={{43,85},{58,82},{39,229},{172,83},{183,84}}
+  local wants=silver and {{108,229},{43,85},{120,84},{37,82},{172,83}} or {{43,85},{58,82},{39,229},{172,83},{183,84}}
   local r=start(440,7,9,function(p) p.party[2]={species=16,level=5} end)
   local function visit(species)
     forget(r)
@@ -193,10 +193,11 @@ do
     return said(r)
   end
   for i,row in ipairs(wants) do
-    local hello=(i==1 and "364/0 " or "")..("364/%d 364/11 364/12"):format(i)
+    local line=silver and i+5 or i
+    local hello=(i==1 and "364/0 " or "")..("364/%d 364/11 364/12"):format(line)
     -- The wrong one, and then one that isn't there.
     eq(visit(16),hello.." 364/14","somebody he doesn't want, "..i)
-    hello=("364/%d 364/11 364/12"):format(i)
+    hello=("364/%d 364/11 364/12"):format(line)
     r.p.inventory[tostring(row[2])]=999
     eq(visit(row[1]):find(hello.." 364/15",1,true),1,"the right one, "..i)
     check(r:var(0x412D)==i-1 and not said(r):find("364/16"),"but no room for the stone, "..i)
@@ -211,11 +212,12 @@ do
   local r=start(440,7,9)
   r.no["364/11"]=true
   r:go(440,7,8,"up")
-  eq(said(r),"364/0 364/1 364/11 364/13","No to him")
+  local first=silver and "364/6" or "364/1"
+  eq(said(r),"364/0 "..first.." 364/11 364/13","No to him")
   r.no={}
   forget(r)
   r:talk("up")
-  eq(said(r),"364/1 364/11 364/12 364/13","and nobody chosen")
+  eq(said(r),first.." 364/11 364/12 364/13","and nobody chosen")
 end
 
 -- 5. The Dugtrio for a Magneton in the Power Plant.

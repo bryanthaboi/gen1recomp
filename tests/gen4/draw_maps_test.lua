@@ -1,7 +1,8 @@
 -- Draws all 518 maps with every region open, and checks what only the closed
 -- ones need. props_test.lua covers the open maps.
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/draw_maps_test.lua
-local T = require("tests.harness").suite("HeartGold every map drawn")
+-- Set HEARTGOLD_ROM or SOULSILVER_ROM before running.
+local Johto = require("tests.gen4.support.johto")
+local T = require("tests.harness").suite(Johto.label .. " every map drawn")
 local Nitro = require("src.core.game4.Nitro")
 local Weather = require("src.core.game4.field.Weather")
 
@@ -34,11 +35,8 @@ local still, moved = flakes(1000), flakes(1000,10)
 T.check(#still==#moved and near(still[1][1]-10,moved[1][1]),"flakes stay behind when the camera moves")
 T.check(Weather.dark(11) and Weather.dark(12) and not Weather.dark(1) and not Weather.dark(0),"caves that need Flash")
 
-local rom = os.getenv("HEARTGOLD_ROM")
-if not rom or rom == "" then T.finish(); return end
-local f = assert(io.open(rom,"rb"))
-local cart = require("src.import.gen4.Cart").open(f:read("*a"))
-f:close()
+local cart = Johto.open()
+if not cart then T.finish(); return end
 
 local original, date = love, os.date
 local function noop() end

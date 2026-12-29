@@ -95,6 +95,17 @@ end
 
 local Session = require("src.ui.union.ds.Session")
 local Host4 = require("src.ui.union.ds.Host4")
+do
+  local GameVersion = require("src.core.GameVersion")
+  local saved = GameVersion.get()
+  GameVersion.set("heartgold")
+  local p = { name = "LYRA", trainerId = 42, sprite = Host4.FEMALE }
+  check(Host4.new({ version = "soulsilver", player = p }):ctx().version == "soulsilver",
+    "the room advertises the host game's edition")
+  check(Host4.new({ cart = { version = "soulsilver" }, player = p }):ctx().version == "soulsilver",
+    "the room can also take its edition from the cartridge")
+  GameVersion.set(saved)
+end
 local player = { map = 2, x = 5, z = 6, y = 0, dir = "up", actors = { 1 }, dynamicWarp = { map = 81, x = 9, z = 4 } }
 local host = setmetatable({ game = { player = player } }, { __index = Host4 })
 local seen
@@ -106,6 +117,109 @@ check(wrote == true, "a trade save reports back")
 check(seen[1] == 81 and seen[2] == 9 and seen[3] == 4 and seen[4] == nil, "a trade saves at the door the player came from")
 check(player.map == 2 and player.x == 5 and player.z == 6 and player.dynamicWarp.map == 81,
   "the player is still in the room after the save")
+
+do
+  local DSTradeAdapter = require("src.online.union.DSTradeAdapter")
+
+  local function makeSession(p)
+    local game = { player = p }
+    local h = Host4.new(game)
+    local session = Session.new(game, h, { client = {}, room = {} })
+    game.unionRoom = session
+    return session, game
+  end
+
+  local function checkRestored(p, want, label)
+    check(p.map == want.map and p.x == want.x and p.z == want.z and p.y == want.y and p.dir == want.dir
+      and p.actors == want.actors and p.travel == want.travel and p.dynamicWarp == want.dynamicWarp, label)
+  end
+
+  local function dirty(p)
+    p.map, p.x, p.z, p.y, p.dir = 999, 1, 2, 32, "right"
+    p.actors, p.travel, p.dynamicWarp = { 99 }, "surf", { map = 1, x = 1, z = 1 }
+  end
+
+  local function sessionAt(map, warp, populated)
+    local p = { map = map, x = 5, z = 6, dir = "left", dynamicWarp = warp }
+    if populated then p.y, p.actors, p.travel = 16, { 1 }, { mode = "bike" } end
+    local expected = {}
+    for key, value in pairs(p) do expected[key] = value end
+    local session, game = makeSession(p)
+    return session, game, function(label) checkRestored(p, expected, label) end
+  end
+
+  -- A warp number alone is valid in a profile, but it does not describe
+  -- a location that can be copied into the player's saved coordinates.
+  local door = { map = 81, warp = 0, x = 9, z = 4 }
+  local function passthrough(map, back, label)
+    local session, game, restored = sessionAt(map, back, true)
+    local ok, why, wait = session:atOrigin(function()
+      restored(label .. " during save")
+      return false, "busy", true
+    end)
+    check(ok == false and why == "busy" and wait == true, label .. " preserves return values")
+    game.write = function()
+      restored(label .. " during trade")
+      return true
+    end
+    check(DSTradeAdapter.write({ gen = 4, game = game }), label .. " passes through the trade adapter")
+    restored(label .. " after trade")
+  end
+  passthrough(81, door, "outside the room")
+  passthrough(Host4.map, nil, "missing origin")
+  for i, back in ipairs({
+    {}, { map = 81, warp = 0 }, { map = 81, warp = 0, x = 9 }, { map = 81, warp = 0, z = 4 },
+    { map = 81, x = 9, z = "4" }, { map = 81, x = -1, z = 4 }, true,
+    { map = 128, x = 9, z = 4 }, { map = 65535, x = 9, z = 4 },
+  }) do
+    passthrough(Host4.map, back, "incomplete origin " .. i)
+  end
+
+  -- Exercise the same restoration contract across successful writes,
+  -- refused writes, retryable failures and exceptions. Keep table identity.
+  local failure = { code = "io" }
+  for _, case in ipairs({
+    { "success", true, "ok", 3 }, { "busy", false, "already saving", true },
+    { "refused", nil, "disk" }, { "exception", throws = true },
+  }) do
+    for _, populated in ipairs({ true, false }) do
+      local session, game, restored = sessionAt(Host4.map, door, populated)
+      local label = case[1] .. (populated and " with room state" or " with nil fields")
+      local function save()
+        checkRestored(game.player, { map = 81, x = 9, z = 4, dir = "down" }, label .. " sees only the door")
+        dirty(game.player)
+        if case.throws then error(failure, 0) end
+        return case[2], case[3], case[4]
+      end
+      local ok, result, why, wait = pcall(session.atOrigin, session, save)
+      if case.throws then
+        check(not ok and result == failure, label .. " rethrows the original exception")
+      else
+        check(ok and result == case[2] and why == case[3] and wait == case[4], label .. " keeps the result")
+      end
+      restored(label .. " restores the room")
+      game.write = save
+      check(DSTradeAdapter.write({ gen = 4, game = game }) == (case[2] == true), label .. " trade result")
+      restored(label .. " restores the room after trade")
+    end
+  end
+
+  -- The outer save already cleared the warp, even if it led to the same map.
+  for _, back in ipairs({ door, { map = Host4.map, x = 8, z = 14 } }) do
+    local session, game, restored = sessionAt(Host4.map, back, true)
+    local ok, result, why, wait = pcall(session.atOrigin, session, function()
+      return session:atOrigin(function()
+        checkRestored(game.player, { map = back.map, x = back.x, z = back.z, dir = "down" }, "nested origin")
+        dirty(game.player)
+        if back.map == Host4.map then error(failure, 0) end
+        return false, "nested", true
+      end)
+    end)
+    if back.map == Host4.map then check(not ok and result == failure, "nested exception")
+    else check(ok and result == false and why == "nested" and wait == true, "nested refusal") end
+    restored("nested save restores the room")
+  end
+end
 
 local UnionRoom = require("src.core.game5.field.UnionRoom")
 local back = { map = "zone:41", x = 4, y = 5, dir = "down" }

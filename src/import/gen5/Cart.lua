@@ -28,6 +28,7 @@ Cart.paths = {
   "a/0/0/5", "a/0/5/0", "a/0/7/1", "a/0/8/3", "a/0/3/0", -- windows, clock, field menu, pre-C-Gear
   "a/0/0/7", "a/0/2/5", "a/0/7/6", "a/0/4/0", -- party icons, item art, battle menus
   "a/1/5/2", -- battlefields of every background type
+  "a/1/8/2", -- the evolution scene
   "a/0/0/4", "a/0/1/1", "a/0/7/2", -- Pokémon, battle stages, trainers
   "a/0/7/3", "a/0/7/5", -- throwing poses and animated field effects
   "a/0/9/5", -- capture ball cells, frames and palette
@@ -72,14 +73,14 @@ local release, transform, ship, cutins = "a/2/0/4", "a/2/1/8", "a/2/1/7", "a/1/1
 local weather, weatherLight = "a/0/5/6", "a/0/6/2"
 local townMap, readyList = "a/0/8/6", "a/1/2/8"
 local dowsing, dark, darkShape = "a/1/9/5", "a/1/4/9", "a/0/7/4"
-local mail, summary, regulations = "a/1/5/5", "a/0/7/8", "a/1/0/5"
+local mail, summary, regulations, pcBoxes = "a/1/5/5", "a/0/7/8", "a/1/0/5", "a/1/1/6"
 local phrases, wordEntry = "phrase_tables", "a/0/4/3"
 local terminal = "a/0/9/6"
 Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street, switches,
   cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue, musical, trades, terrain,
   babies, eggMoves, residents, buildings, shops, outbreaks, boards, news, boardModel, forecast, songLayers, ruins, collectors, storms, release, transform, ship, cutins, railMap,
   testResult, phrases, wordEntry, weather, weatherLight, terminal, townMap, readyList,
-  dowsing, dark, darkShape, mail, regulations, summary}
+  dowsing, dark, darkShape, mail, regulations, summary, pcBoxes}
 local eggError = "Missing or damaged egg data. Please re-import Black."
 local boardError = "Missing or damaged bulletin board data. Please re-import Black."
 local creditsError = "Missing or damaged credits data. Please re-import Black."
@@ -170,6 +171,14 @@ local layouts = {
       783,624,488,622,670,404,638,791,690,492,263,360,896,"RLCN",90,472,857,
       "RLCN",814,"RECN","RNAN","RLCN"}},
   [summary] = {size=170496, message="Missing or damaged Summary data. Please re-import Black.", members={}},
+  [pcBoxes] = {size=92312, message="Missing or damaged PC Box data. Please re-import Black.",
+    members={528,67,402,1245,"RLCN",585,4384,"RLCN",139,139,163,141,1313,
+      979,2387,2025,2338,1983,2596,2372,2067,2373,2095,2348,2485,2423,
+      2024,2135,1955,1911,3777,3326,2355,2724,3206,2994,2903,3280,"RLCN",
+      "RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN",
+      "RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN",160,"RLCN",220,
+      "RECN","RNAN",1370,"RECN","RNAN","RLCN",216,"RLCN","RECN","RNAN",111,186,"RECN",
+      "RNAN"}},
   [regulations] = {size=5736, message="Missing or damaged battle rule data. Please re-import Black.", members={}},
   [readyList] = {size=56992, message="Missing or damaged Ready button data. Please re-import Black.",
     members={"RLCN","RNAN","RECN","RGCN","RLCN","RGCN","RLCN","RCSN"}},

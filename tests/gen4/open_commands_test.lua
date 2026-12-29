@@ -1,9 +1,10 @@
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/open_commands_test.lua
+-- Set HEARTGOLD_ROM or SOULSILVER_ROM before running.
 -- No open map may ask for a command the port doesn't have: every script of
 -- its people, signs, tiles and arrival is read in all its branches. To see
 -- what a region still needs, before opening it:
 --   HEARTGOLD_OPEN=olivine luajit tests/gen4/open_commands_test.lua
-local T=require("tests.harness").suite("HeartGold commands on open maps")
+local Johto = require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label .. " commands on open maps")
 require("tests.gen4.support.regions")
 local Events=require("src.core.game4.field.Events")
 local Scripts=require("tests.gen4.support.scripts")
@@ -25,11 +26,8 @@ end
 local found,Index=pcall(require,"src.core.game4.field.ops.Index")
 local waiting=found and Index.waiting or {}
 
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom or rom=="" then T.finish();return end
-local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
+local cart = Johto.open()
+if not cart then T.finish(); return end
 local world=World.new(cart)
 
 -- Whether A gets an answer from someone, through the game's own code.

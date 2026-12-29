@@ -1,7 +1,9 @@
-# Gen1Recomp mod API 3 for HeartGold and Black
+# Gen1Recomp mod API 3 for HeartGold, SoulSilver and Black
 
-[HeartGold](heartgold.md) and [Black](black.md) both support API 3 mods
+[HeartGold](heartgold.md), [SoulSilver](soulsilver.md) and [Black](black.md) support API 3 mods
 and can run the same mod in the [combined launcher](johto-unova.md).
+The HeartGold capability tables also apply to SoulSilver. Each edition
+has its own saves, mod storage and option schemas.
 
 ## Try a mod
 
@@ -23,7 +25,7 @@ logs each map entry without changing a save or requesting permissions.
   "name": "Map Log",
   "version": "1.0.0",
   "api": 3,
-  "games": ["heartgold", "black"],
+  "games": ["heartgold", "soulsilver", "black"],
   "entry": "main.lua"
 }
 ```
@@ -40,9 +42,10 @@ end
 
 ### Targeting and startup
 
-- Use `heartgold` or `gen4` for generation 4, `black` or `gen5` for generation 5.
+- Use `heartgold` or `soulsilver` for a single edition, or `gen4` for both.
+  Use `black` or `gen5` for generation 5.
   The same tokens work in [dependency scopes](modding.md#declaring-dependencies--scoping).
-  To include earlier games too, use `["all", "heartgold", "black"]`.
+  To include earlier games too, use `["all", "gen4", "black"]`.
   `all` alone covers Gen 1–3. Omitting `games`, setting `gen2compat` or
   forcing compatibility cannot enable a DS target. API 1 and 2 cannot run here.
 - The launcher stores enablement per game. Eligible mods default to enabled
@@ -90,7 +93,7 @@ The launcher reads `options_schema` before first boot, without running
 `main.lua`. That file takes precedence. If you only use `mod.options:define`,
 launch the game once with the mod enabled. After a successful load, the
 launcher reads the matching mod ID and version from
-`mod_option_schemas_heartgold.json` or `mod_option_schemas_black.json`.
+`mod_option_schemas_heartgold.json`, `mod_option_schemas_soulsilver.json` or `mod_option_schemas_black.json`.
 These files describe rows. The [shared schema export](mod-option-schema.md)
 remains separate.
 
@@ -128,8 +131,8 @@ end
 | `battle` | `snapshot`, limited `submit` | Same |
 | `mod.save` | Embedded in the save slot | Embedded in the save slot |
 | `mod.storage` | Active adventure and title selection | Active adventure only |
-| [Engine events](#events) | 53 | 50 |
-| [Hooks](#hooks) | 73 | 69 |
+| [Engine events](#events) | 53 | 53 |
+| [Hooks](#hooks) | 73 | 71 |
 
 `mod.content.strings:override("BACK", "EXIT")` changes controls that use that
 string. Cartridge dialogue goes through `text`.
@@ -749,7 +752,7 @@ game still checks the badge and the place, and Black's menu only has `FLY`.
 HeartGold shows up to 16 rows beside `CANCEL`.
 
 `path` is a name such as `heartgold/pokemon/front/PIKACHU` or
-`black/icons/PIKACHU`, because the picture comes from the cartridge. There
+`black/icons/PIKACHU`, starting with the running game, because the picture comes from the cartridge. There
 is no file at that path, so return it unchanged to keep the picture.
 `mod.ui.PokemonIcon.draw(game, summary, x, y, opts)` draws a cartridge icon.
 
@@ -868,7 +871,7 @@ Johto and Kanto, for `flyTo` either.
 
 ### Playing with others
 
-HeartGold and Black follow the older games' rule for online play. A mod with a
+The DS games follow the older games' rule for online play. A mod with a
 hook, an event, a permission, an input or content other than pictures, sound,
 text and names stops battles and trades in the Union Room, and so does one
 whose manifest leaves `affects_link` on. Both players need a game without such mods.
@@ -891,6 +894,17 @@ world need the player to be idle in the field.
 | `availableFieldActions()`, `useFieldAction(id, opts)` | `bicycle`, `fish` and every field move of the party that works here, except Fly | Same |
 | `mapOverview()` | Rows of tiles plus `x0` and `y0`, where the map starts on the shared outdoor grid. `markers` also has `trainer`, with `defeated`, `trainerId`, `name`, `facing`, `sprite` for `picture("person", …)` and an `id` that `npc` takes and that stays the same | Same. A few people in the stadiums have no picture and no `sprite` |
 | `liveMaps()`, `invalidateMap(map)` | The current map and its neighbours | Same |
+
+`rows[1]` of `mapOverview()` is the row `y = originY`, and its first letter is
+`x = originX`. Both are 0 but for a few maps of Black whose paths go below 0,
+such as Victory Road.
+
+Some of Black's maps, such as Victory Road and Skyarrow Bridge, have curved
+paths and no grid. `x` and `y` are the tile of the map there too: in `current()`,
+`position()`, `world.stepped`, `world.interacted`, `player.warped` and the
+`markers`. `mapOverview()` shows every tile a path covers, and paths that cross
+over each other share tiles. `current().rail` has the place on the path as
+`line`, `distance` and `lane`, and is absent anywhere else. `warpTo` can't land on a path.
 
 `replaceBlock` and `activeBlockAt` don't apply. DS maps are 3D models with
 no set of blocks to pick from. Spawned people last until the adventure is
@@ -987,7 +1001,8 @@ serializable values that follow normal saves. Entry-time values seed a
 missing mod bucket. Read through the API again after Continue or a console
 switch. A cached table can still point to the previous adventure.
 
-- **HeartGold** embeds `modData[mod.id]` in `saves/heartgold/slot*.lua`.
+- **HeartGold and SoulSilver** embed `modData[mod.id]` in
+  `saves/heartgold/slot*.lua` and `saves/soulsilver/slot*.lua` respectively.
   New Game gets a fresh playthrough identity. Continue applies
   `save.loading` and migrations to a draft before opening it. Invalid edits
   are discarded. Keep metadata, options and the mod data container intact.

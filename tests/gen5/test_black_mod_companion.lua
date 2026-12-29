@@ -14,6 +14,7 @@ love.filesystem.write("mods/walker/manifest.json",[[{"id":"walker","name":"World
   "api":3,"games":["black"],"entry":"main.lua"}]])
 love.filesystem.write("mods/walker/main.lua",[[
   local mod=...
+  mod.exports.events=mod.events
   mod.exports.world,mod.exports.hooks,mod.exports.supports=mod.world,mod.hooks,function(...) return mod:supports(...) end
 ]])
 local g=require("src.core.Game5").new()
@@ -71,6 +72,10 @@ refused("invalid party slot","POTION",{slot=9})
 local function settle()
   for _=1,6000 do
     if g.mode=="dialogue" then g:keypressed("z") g:keyreleased("z") end
+    if g.mode=="confirm" then
+      local key=g.page[1]:find("^Give up") and "z" or "x"
+      g:keypressed(key) g:keyreleased(key)
+    end
     g:step(1/60)
     if not g.script and not g.motion and g.mode=="field" then return true end
   end
@@ -152,4 +157,53 @@ g:event(function(s) s:say("Hello") end)
 T.same({w:isBusy()},{true,"dialog"},"a dialog")
 T.check(settle(),"that ends")
 T.same({w:isBusy()},{false},"and then nobody is")
+do
+  local home={map=p.map,x=p.x,y=p.y,dir=p.dir}
+  local Rails=require("src.core.game5.field.Rails")
+  local paths=0
+  for _,id in ipairs({28,30,36,66,121,137,209,211,214,241,249,255,338,339,340,341}) do
+    p.map,p.x,p.y,p.rail,p.upper="zone:"..id,0,0,nil,nil
+    local data=g.field:railData(p.map)
+    local view=w:mapOverview()
+    T.eq(#view.rows,view.height,"rows of zone "..id)
+    T.eq(#view.rows[1],view.width,"columns of zone "..id)
+    local width=id==121 and 1
+    local open,shown=0,0
+    for rail,line in pairs(data.lines) do
+      for d=0,line.length-1 do
+        local n=width or line.width
+        if data.cells.u16(line.offset+4*(d*n+math.floor(n/2))+2)%2==0 then
+          p.rail,p.x,p.y=rail,d,0
+          local at=w:current()
+          local cell=view.rows[at.y-view.originY+1]
+          cell=cell and cell:sub(at.x-view.originX+1,at.x-view.originX+1)
+          open=open+1
+          if cell=="." or cell=="+" then shown=shown+1 end
+          if at.rail.line~=rail or at.rail.distance~=d then shown=-1e6 end
+        end
+      end
+    end
+    T.check(open>0 and shown==open,"every path of zone "..id.." is on its overview: "..shown.." of "..open)
+    paths=paths+open
+    for _,m in ipairs(view.markers) do
+      if m.x<math.min(0,view.x0) or m.x>=view.originX+view.width or m.y<view.originY or m.y>=view.originY+view.height then
+        T.check(false,"a marker of zone "..id.." is off the map: "..m.kind.." "..m.x.." "..m.y)
+      end
+    end
+  end
+  T.check(paths>1000,"all curved paths: "..paths)
+  p.rail=nil
+  g:place(home)
+  T.check(w:current().rail==nil,"no path on ordinary ground")
+end
+do
+  local events={}
+  for _,name in ipairs({"world.stepped","player.warped"}) do out.events:on(name,function(e) events[name]=e end) end
+  g:place({map="zone:214",rail=0,x=5,y=0,dir="up"})
+  local at=w:current()
+  T.same({at.rail.line,at.rail.distance,at.rail.lane},{0,5,0},"where on the path")
+  T.same({events["player.warped"].x,events["player.warped"].y},{at.x,at.y},"player.warped has the tile")
+  Lifecycle.stepped(g)
+  T.same({events["world.stepped"].x,events["world.stepped"].y},{at.x,at.y},"world.stepped too")
+end
 T.finish("Black companion calls")

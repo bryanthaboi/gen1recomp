@@ -254,7 +254,7 @@ local DS_SIZE = 32
 local function dsCart(version, gen)
   local hit = dsArt[version]
   if hit == nil then
-    local ok, cart = pcall(require("src.online.xgen.DSData").cart, gen, function(rel) return read(version, rel) end)
+    local ok, cart = pcall(require("src.online.xgen.DSData").cart, gen, function(rel) return read(version, rel) end, version)
     hit = ok and { cart = cart } or false
     dsArt[version] = hit
   end

@@ -83,8 +83,8 @@ return function(game,P)
     for _,mon in ipairs(p.party) do
       assert((mon.ribbons~=nil and mon.ribbons[LEGEND]==true)==not mon.egg,"A ribbon for everyone but Eggs")
     end
-    local slot=assert(SaveData.createSlot("heartgold"))
-    assert(SaveData.setActiveSlot("heartgold",slot)==slot)
+    local slot=assert(SaveData.createSlot(game.version))
+    assert(SaveData.setActiveSlot(game.version,slot)==slot)
     P.loaded=slot
     local seen
     for _=1,60000 do
@@ -109,10 +109,10 @@ return function(game,P)
     assert(game.menu.saving)
     tap("z")
     if game.menu and game.menu.saving.overwrite then tap("z") end
-    assert(not game.menu and assert(SaveData.load("heartgold")).map==BEDROOM,"The game did not finish saving")
+    assert(not game.menu and assert(SaveData.load(game.version)).map==BEDROOM,"The game did not finish saving")
     -- The slot was written twice, by the credits and now. Checkpoints are kept
     -- without the backup of the first time.
-    love.filesystem.remove("saves/heartgold/"..slot..".lua.bak")
+    love.filesystem.remove("saves/"..game.version.."/"..slot..".lua.bak")
   end,after=function()
     local q=P.player
     assert(q.flags["607"] and q.flags["2404"] and not q.flags["2406"],"A win over Red")

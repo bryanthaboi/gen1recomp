@@ -239,7 +239,7 @@ end
 function Game5:place(target)
   local p = self.player
   if target.map=="bedroom" or p.map=="bedroom" then self.audio:effect(1369) end
-  local from = not target.seamless and {map=p.map,x=p.x,y=p.y} or nil
+  local from = not target.seamless and {map=p.map,x=p.x,y=p.y,rail=p.rail} or nil
   p.map,p.x,p.y,p.dir = target.map,target.x,target.y,target.dir
   p.upper,p.rail = target.upper,target.rail
   if target.surf and p.services then p.services.surf=p.map end
@@ -451,13 +451,13 @@ end
 
 function Game5:fight(kind,options)
   challenged(self,kind,options)
-  local rival=kind=="bianca" or kind=="cheren"
-  self:music((rival or kind=="trainer") and 1133 or 1128)
-  local Encounter=require("src.core.game5.Encounter")
-  self.encounter={trainer=rival,kind=kind}
-  Scenes.timed(self,"encounter",rival and Encounter.rivalDuration or Encounter.duration)
-  self.encounter=nil
   options=options or {}
+  if kind=="wild" and not options.player then
+    options.paired=require("src.core.game5.battle.Formation").wildPair(self.player,options)
+  end
+  options.theme=options.theme or require("src.core.game5.battle.Theme").at(self,kind,options)
+  self:music(options.theme.song)
+  local white=require("src.core.game5.Encounter").play(self,options.theme.opening)
   if not options.player then options.weather=require("src.core.game5.field.Weather").battle(self) end
   options.place=options.place or require("src.core.game5.battle.Arena").at(self,kind)
   -- No battle view exists when the table has no opponent or the party
@@ -467,7 +467,7 @@ function Game5:fight(kind,options)
     Scenes.reveal(self,4)
     return self.battle.result
   end
-  Scenes.reveal(self,rival and 24 or 20,not rival)
+  Scenes.reveal(self,white and 20 or 24,white)
   self.mode = "battle"
   if not (options and options.player) then Lifecycle.battleStarted(self) end
   local result = coroutine.yield()
@@ -483,7 +483,14 @@ function Game5:fight(kind,options)
     end
   end
   -- The field is rebuilt under black after the 16-tick battle fade.
-  Scenes.cover(self,"battle",16,false,118)
+  local grown=result~="lose" and not options.player and next(self.battle.leveled or {})
+  Scenes.cover(self,"battle",16,false,grown and 0 or 118)
+  if grown then
+    require("src.core.game5.Evolution").after(self)
+    self.blackHold="black"
+    Scenes.timed(self,"fade",118/60)
+    self.blackHold=nil
+  end
   self:scene("field")
   Scenes.reveal(self,4)
   return result
@@ -529,10 +536,10 @@ local function ahead(field,p)
 end
 
 function Game5:interact()
-  local kind,x,y,_,err = ahead(self.field,self.player)
+  local kind,x,y,rail,err = ahead(self.field,self.player)
   if err then return self:notice(err) end
   if kind=="stone" then return end
-  Lifecycle.interacted(self,kind,x,y)
+  Lifecycle.interacted(self,kind,x,y,rail)
   if type(kind)=="table" then return self:event(Story.warp,kind) end
   local object=kind~="sign" and self.field.objectAt and self.field:objectAt(self.player,x,y)
   if object and object.onTalk then return object.onTalk() end
@@ -828,6 +835,7 @@ function Game5:press(key)
     if key=="a" or key=="start" or key=="y" then self.pending = key end
     return
   end
+  if m=="evolution" then return self.evolution:press(key) end
   if Scenes.active(m) then
     if (m=="encounter" or self.cover and self.cover.view=="battle") and key~="start" then return end
     if key=="a" or key=="b" or key=="start" then Scenes.update(self,0,true) end
@@ -861,7 +869,7 @@ function Game5:press(key)
   elseif m=="dialogue" then
     if key=="a" or key=="b" or key=="start" then
       if self:printing() then self:printAll()
-      else
+      elseif not (self.evolution and self.audio:fanfarePlaying()) then
         self.audio:effect(1351)
         self:resume()
       end
@@ -1100,7 +1108,7 @@ function Game5:step(dt)
       end
     end
     Route.update(self,dt)
-  elseif self.mode=="dialogue" and Input:isDown("b") then
+  elseif self.mode=="dialogue" and Input:isDown("b") and not self.evolution then
     self.waited=self.waited+dt
     if self.waited>=0.28 then self:resume() end
   elseif self.mode=="battle" then

@@ -1,22 +1,21 @@
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/pewter_test.lua
+-- Set SOULSILVER_ROM or HEARTGOLD_ROM before running this test.
 -- From Diglett's Cave to Pewter City and Mt. Moon with the real maps, scripts
 -- and messages: every person, sign and item, then the scenes one by one.
 -- Battles return the result a test asks for. The maps are opened for this
 -- test even while the region file keeps them shut. TRACE=1 lists messages.
-local T=require("tests.harness").suite("HeartGold Pewter and Mt. Moon")
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom then T.finish();return end
+local Johto=require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label.." Pewter and Mt. Moon")
+local cart=Johto.open()
+if not cart then return T.finish() end
+local silver=cart.version=="soulsilver"
 local Maps=require("src.core.game4.Maps")
 local mine={}
 for id,row in pairs(Maps.all) do if Maps.region[id]=="pewter" then Maps[id]=row;mine[#mine+1]=id end end
 table.sort(mine)
 local Index=require("src.core.game4.field.ops.Index")
--- Whether Latios was caught, 588, comes with the roaming Pokémon. Until then
+-- Whether the twin was caught, 588, comes with the roaming Pokémon. Until then
 -- the battle with it can't be tested.
 local waiting=not Index.ops[588]
-local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
 local Run=require("tests.gen4.support.field_run")
 local Scripts=require("tests.gen4.support.scripts")
 local Script=require("src.core.game4.field.Script")
@@ -41,12 +40,13 @@ end
 local R2EAST,R2,R2HOUSE,GATE,FOREST=414,10,417,418,147
 local CITY,MUSEUM,GYM,MART,CENTER,R3,MOON,CAVE,SQUARE,DANCE,SHOP=51,471,473,474,475,11,107,448,449,513,518
 local CARBOS,ELIXIR,DIREHIT,BLUEFLUTE,LEAFSTONE,TM77,GLASSES,BIGROOT=48,40,56,65,85,404,267,296
-local BROCKPHONE,DENRIVAL,LUGIA,SISTERS="33",0x2E0,0x243,0x245
+local BROCKPHONE,DENRIVAL,BIRD,SISTERS="33",0x2E0,silver and 578 or 579,silver and 580 or 581
 local CRIES=6
-local BROCK,SILVER,SACREDASH,NUGGET,MOONSTONE,TM80=253,482,44,92,81,407
+local BROCK,WING,SACREDASH,NUGGET,MOONSTONE,TM80=253,silver and 483 or 482,44,92,81,407
 
 local function start(change,starter,sprite)
   local p=goldenrod(sprite or 0,starter or 155)
+  p.version=cart.version
   for i=2,7 do Profile.giveBadge(p,i) end
   p.flags["2404"]=true -- champion
   p.map,p.x,p.z,p.dir=R2EAST,1048,138,"down"
@@ -203,10 +203,10 @@ do
   eq(seen,#balls,"every ball")
 end
 
--- 4. Gifts of Route 2 and the Silver Wing in Pewter City. Without room the
+-- 4. Gifts of Route 2 and the wing in Pewter City. Without room the
 -- giver keeps it.
 do
-  local gifts={{R2HOUSE,0,NUGGET,"322/0","322/2"},{GATE,0,SACREDASH,"323/0","323/2"},{CITY,0,SILVER,"460/2","460/5"}}
+  local gifts={{R2HOUSE,0,NUGGET,"322/0","322/2"},{GATE,0,SACREDASH,"323/0","323/2"},{CITY,0,WING,"460/2","460/5"}}
   for _,g in ipairs(gifts) do
     local r=start()
     meet(r,g[1],g[2])
@@ -219,12 +219,13 @@ do
   local r=start(nil,152,97)
   meet(r,GATE,0)
   check(r.messages["323/1"] and not r.messages["323/0"],"the aide has other words for a girl")
-  -- The wing brings Lugia to its island and sends the sisters away.
-  local rainbow=r:flag(0x93)
-  r.p.flags[tostring(LUGIA)]=true
+  -- The wing brings the other bird to its perch and sends the sisters away.
+  local wing,other=silver and 0x93 or 0x94,silver and 0x94 or 0x93
+  local had=r:flag(other)
+  r.p.flags[tostring(BIRD)]=true
   meet(r,CITY,0)
-  check(r:flag(0x94) and r:flag(0x93)==rainbow,"the flag of the Silver Wing, not the Rainbow Wing's")
-  check(not r:flag(LUGIA) and r:flag(SISTERS),"Lugia and the sisters")
+  check(r:flag(wing) and r:flag(other)==had,"only the gift wing flag changes")
+  check(not r:flag(BIRD) and r:flag(SISTERS),"the bird and the sisters")
 end
 
 -- 5. Fossils: the seven of them, one Pokémon at a time.
@@ -554,14 +555,16 @@ do
 end
 
 -- 11. Steven and the Enigma Stone, which only an event of Nintendo's gave.
-local STONE,SOULDEW,LATIOS=536,225,381
+local STONE,SOULDEW,TWIN=536,225,silver and 380 or 381
+local twin,other=silver and 10 or 9,silver and 9 or 10
 local function steven(p) p.vars[tostring(0x4043)]=0x06F2;Inventory.add(p,STONE,1) end
 do
   local r=start(function(p) Inventory.add(p,STONE,1) end)
   r:go(MUSEUM,10,18)
   check(not r:shown(6) and r:var(0x4083)==0,"the stone alone is not enough")
 end
-for _,row in ipairs({{"won",4,{"460/16","460/15"}},{"caught",5,{"460/14","460/15"}},{"fled",4,{"460/12","460/18","460/15"}},{"lost",3,{}}}) do
+for _,row in ipairs({{"won",4,{silver and "460/17" or "460/16","460/15"}},{"caught",5,{"460/14","460/15"}},
+    {"fled",4,{silver and "460/13" or "460/12","460/18","460/15"}},{"lost",3,{}}}) do
   local how,after,words=unpack(row)
   local r=start(steven)
   r:go(MUSEUM,10,18)
@@ -577,28 +580,28 @@ for _,row in ipairs({{"won",4,{"460/16","460/15"}},{"caught",5,{"460/14","460/15
   r.said=""
   r:press("down")
   if r.p.map==MUSEUM then r:press("down") end
-  check(r.p.map==CITY and r:var(0x4083)==3 and r:shown(8) and r:shown(9) and not r:shown(10),"Latios outside, with Steven")
-  check(r.said:find("460/6 460/8",1,true),"his words")
-  saved(r,"Latios")
+  check(r.p.map==CITY and r:var(0x4083)==3 and r:shown(8) and r:shown(twin) and not r:shown(other),"the twin outside, with Steven")
+  check(r.said:find(silver and "460/7 460/9" or "460/6 460/8",1,true),"his words")
+  saved(r,"the twin")
   meet(r,CITY,8)
   check(r.messages["460/19"],"Steven waits")
   if not waiting then
     local met
     r.game.startBattle=function(_,species,level,done) met=species..":"..level;done(how) end
     r.texts,r.messages={},{}
-    meet(r,CITY,9)
-    eq(met,LATIOS..":40","the battle")
+    meet(r,CITY,twin)
+    eq(met,TWIN..":40","the battle")
     eq(r:var(0x4083),after,"after "..how)
     for _,id in ipairs(words) do check(r.messages[id],how..": message "..id) end
     if how~="lost" then
-      check(not r:shown(8) and not r:shown(9) and not r:flag(0xA4),"both are gone")
-      saved(r,"after Latios, "..how)
+      check(not r:shown(8) and not r:shown(twin) and not r:flag(0xA4),"both are gone")
+      saved(r,"after the twin, "..how)
       r:go(CITY,1048,79)
-      check(r:shown(9)==(how~="caught") and not r:shown(8),"Latios comes back unless it was caught")
+      check(r:shown(twin)==(how~="caught") and not r:shown(8),"the twin comes back unless it was caught")
     end
   end
 end
-if waiting then print("the battle with Latios waits for command 588") end
+if waiting then print("the battle with the twin waits for command 588") end
 
 -- 12. Four meteorites of Route 3 for Deoxys.
 do

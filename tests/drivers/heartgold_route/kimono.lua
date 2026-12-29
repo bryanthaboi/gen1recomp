@@ -1,9 +1,10 @@
 -- Phases: masterball sisters belltower
+-- SoulSilver: masterball sisters islands
 -- After the Rising Badge: the Master Ball from Elm, the rival in Ecruteak City,
 -- the five Kimono Girls in a row and the Clear Bell, then past both monks and
 -- up the Bell Tower to its roof, where the Kimono Girls wait. Starts anywhere
 -- the walker can reach New Bark Town from. Ends in Ecruteak's Center, before
--- the scene on the roof.
+-- the scene on the roof. In SoulSilver the tower is a return trip after Pewter.
 local Inventory=require("src.core.game4.Inventory")
 local Profile=require("src.core.game4.Profile")
 local Fighter=require("tests.drivers.heartgold_route.fighter")
@@ -15,6 +16,7 @@ local sisters={162,160,164,161,163}
 
 return function(game,P)
   local p,walk,tap=P.player,P.walk,P.tap
+  local silver=game.version=="soulsilver"
   local function flag(id) return p.flags[tostring(id)]==true end
   local function var(id) return p.vars[tostring(id)] or 0 end
   local function shown(id)
@@ -62,7 +64,7 @@ return function(game,P)
   local function rest() walk(CENTER,8,13,"up") end
   local phases={}
   phases.masterball={needs=function()
-    assert(Profile.hasBadge(p,7) and var(0x4108)==8 and flag(0x93),"With the Rising Badge and the Rainbow Wing")
+    assert(Profile.hasBadge(p,7) and var(0x4108)==8 and flag(silver and 0x94 or 0x93),"With the Rising Badge and the Director’s Wing")
   end,run=function()
     if not P.reachable(TOWN,684,395) then
       -- Out of the Center first.
@@ -102,19 +104,23 @@ return function(game,P)
       for i=n+1,#P.log do assert(P.log[i]==sisters[i-n],"Kimono Girl "..i-n) end
       if not P.lost then assert(#P.log==n+5,"All five");break end
       print("lost to the Kimono Girls",try,#P.log-n)
-      assert(try<4 and p.map==CENTER and var(0x410C)==5 and not flag(0x103),"Back in the Center")
+      assert(try<4 and p.map==CENTER and var(0x410C)==5 and not flag(silver and 0x104 or 0x103),"Back in the Center")
       P.stock(MART,4,6,"left",{drinks=12,cures={"paralyze","burn"},revive=true})
       rest()
     end
-    assert(p.map==THEATER and not shown(10) and not shown(7),"They have left for the Bell Tower")
+    assert(p.map==THEATER and not shown(10) and not shown(7),"They have left the theater")
     P.shot("alone")
     rest()
   end,after=function()
-    assert(Inventory.count(p,CLEAR_BELL)==1 and flag(0x103),"The Clear Bell")
-    assert(var(0x410C)==6 and var(0x40FA)==1 and flag(576) and not flag(580),"They wait on the roof")
+    assert(Inventory.count(p,silver and 503 or CLEAR_BELL)==1 and flag(silver and 0x104 or 0x103),"The Kimono Girls’ Bell")
+    assert(var(0x410C)==6 and var(0x40FA)==1 and flag(576) and not flag(silver and 581 or 580),"The Kimono Girls await the ceremony")
     assert(p.map==CENTER and p.hp==p.maxHp,"Rested in Ecruteak City")
   end}
-  phases.belltower={needs=phases.sisters.after,run=function()
+  phases.belltower={needs=function()
+    if silver then
+      assert(flag(0x93) and Inventory.count(p,RAINBOW_WING)==1 and not flag(0x108),"Rainbow Wing from Pewter")
+    else phases.sisters.after() end
+  end,run=function()
     walk(STATION,15,8,"up")
     P.shot("monk")
     walk(HALL,3,18)
@@ -130,12 +136,13 @@ return function(game,P)
     end
     walk(ROOF,15,22)
     P.shot("roof")
-    assert(flag(0x105) and shown(0) and shown(4) and not shown(5),"Five Kimono Girls and no Ho-Oh yet")
+    assert(flag(0x105) and shown(0)~=silver and shown(4)~=silver and shown(5)==silver,
+      silver and "Ho-Oh alone" or "Five Kimono Girls and no Ho-Oh yet")
     -- The monk of the station is back in his place, and must move once more.
     walk(STATION,15,6,"down")
     rest()
   end,after=function()
-    assert(var(0x40F3)==1 and var(0x40FA)==1 and flag(0x105) and not flag(0x108),"Before Ho-Oh")
+    assert(var(0x40F3)==1 and var(0x40FA)==(silver and 2 or 1) and flag(0x105) and not flag(0x108),"Before Ho-Oh")
     assert(Inventory.count(p,RAINBOW_WING)==1 and p.map==CENTER and p.hp==p.maxHp,"Rested in Ecruteak City")
   end}
   return phases

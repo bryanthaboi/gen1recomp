@@ -40,7 +40,7 @@ end
 
 -- Three of level 60 and one that may not enter.
 function Frontier.player(cart)
-  local p=Profile.new(0,"Ethan")
+  local p=Profile.new(0,"Ethan",cart.version)
   Profile.prepare(p)
   p.map,p.x,p.z,p.dir,p.starter=265,11,10,"up",155
   p.level,p.experience,p.maxHp,p.hp,p.pp=60,200000,200,200,{}
@@ -116,6 +116,7 @@ function Frontier.run(cart,p,opts)
   function run.menu(_,menu) menu:keypressed("x") end
   -- The title draws as soon as it is there.
   function run.game.openSlot() end
+  require("src.core.game4.Scene").new=function() return run.game.scene end
   require("src.core.game4.Title").new=function() return {startOpening=function() end} end
   -- Continue from what was saved last.
   function run.resume()

@@ -23,7 +23,16 @@ local hg={schema=1,engine="game4",version="heartgold",name="LYRA",sprite=97,trai
 local function source(mode)
   return Donor.read(cart,Serializer.encode(hg),"lua",mode or 1)
 end
+hg.version="soulsilver"
+hg.box[6].metGame=7
+hg.box[5].metGame=0
+local silver=assert(source())
+T.eq(silver[1].record.version,8,"SoulSilver donor origin")
+T.eq(silver[5].record.version,8,"unknown cross-generation origin uses the donor edition")
+T.eq(silver[6].record.version,7,"original HeartGold origin survives a trade")
+hg.version="heartgold"
 local box=assert(source())
+T.eq(box[1].record.version,7,"HeartGold donor origin")
 T.eq(#box,6,"only boxed entries")
 T.eq(box[1].record.pid,0xfeeeeeee,"personality")
 T.eq(box[1].record.ball,20,"Heavy Ball item to capture ball")

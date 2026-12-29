@@ -5,7 +5,13 @@
 #
 # usage: route_guest.sh [--after PHASE] PHASE...
 set -euo pipefail
-if [ "$(uname -s)" != Linux ] || [ ! -r "${HEARTGOLD_ROM:-}" ] || [ ! -d /out ]; then
+game=${HGSS_GAME:-heartgold}
+case "$game" in
+  heartgold) rom=${HEARTGOLD_ROM:-} ;;
+  soulsilver) rom=${SOULSILVER_ROM:-} ;;
+  *) exit 64 ;;
+esac
+if [ "$(uname -s)" != Linux ] || [ ! -r "$rom" ] || [ ! -d /out ]; then
   echo "route_guest.sh: only runs inside the OrbStack guest; use route.sh" >&2
   exit 64
 fi
@@ -17,7 +23,7 @@ cd /project
 export POKEPORT_IDENTITY=heartgold-test-orb-route
 profile="$HOME/.local/share/love/$POKEPORT_IDENTITY"
 echo "== import"
-POKEPORT_IMPORT_ONLY=1 POKEPORT_IMPORT_ROM="$HEARTGOLD_ROM" timeout -k 10 300 love . --game=heartgold
+POKEPORT_IMPORT_ONLY=1 POKEPORT_IMPORT_ROM="$rom" timeout -k 10 300 love . --game="$game"
 if [ -n "$after" ]; then
   export HEARTGOLD_OLDER_SAVE=1
   [ -d "/in/saves/$after" ] || { echo "route_guest.sh: no saves after phase $after in the earlier run" >&2; exit 64; }
@@ -44,10 +50,10 @@ for phase in "$@"; do
   mkdir "/out/saves/$phase"
   before=$(saves)
   if [ "$phase" = south ]; then
-    before=$(printf '%s\n' "$before" | sed 's|  \./save_heartgold\.lua$|  ./saves/heartgold/slot1.lua|' | sort)
+    before=$(printf '%s\n' "$before" | sed "s|  \./save_${game}\.lua$|  ./saves/$game/slot1.lua|" | sort)
   fi
   began=$SECONDS
-  HEARTGOLD_PHASE="$phase" timeout -k 10 "${HG_PHASE_LIMIT:-900}" love . --game=heartgold || { echo "FAIL $phase (exit $?)"; exit 1; }
+  HEARTGOLD_PHASE="$phase" timeout -k 10 "${HG_PHASE_LIMIT:-900}" love . --game="$game" || { echo "FAIL $phase (exit $?)"; exit 1; }
   after_saves=$(saves)
   lost=$(comm -23 <(printf '%s\n' "$before") <(printf '%s\n' "$after_saves"))
   [ -z "$lost" ] || { echo "FAIL $phase changed an earlier save: $lost"; exit 1; }

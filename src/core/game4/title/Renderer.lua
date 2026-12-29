@@ -1,4 +1,4 @@
--- Two original title models share a depth buffer and camera. Each 3D
+-- Original title models share a depth buffer and camera. Each 3D
 -- animation follows its own loop, independent of the logo and prompt.
 local Flight=require("src.core.game4.title.Flight")
 local Joints=require("src.core.game4.title.Joints")
@@ -68,7 +68,10 @@ local function object(cart,id)
 end
 
 function Renderer.new(cart)
-  return setmetatable({objects={object(cart,25),object(cart,38)},
+  local ss = cart and cart.version == "soulsilver"
+  -- SoulSilver's lugia_efct (41) is an empty 0-shape placeholder without TEX0.
+  local objects = ss and {object(cart,20)} or {object(cart,25),object(cart,38)}
+  return setmetatable({objects=objects,version=cart.version,
     shader=love.graphics.newShader(shader),opaque={},blended={}},Renderer)
 end
 
@@ -171,7 +174,7 @@ end
 
 function Renderer:prepare(tick,cameraTick)
   if self.tick==tick and self.cameraTick==cameraTick then return end
-  local camera=Flight.camera(cameraTick)
+  local camera=Flight.camera(cameraTick,self.version)
   self.camera=camera
   self.opaque,self.blended={},{}
   for _,obj in ipairs(self.objects) do

@@ -42,7 +42,11 @@ local function tape(seed)
 end
 
 local function side(trainer)
-  return trainer and {id=trainer.id,party=copy(trainer.party)}
+  if not trainer then return end
+  local out={id=trainer.id,party=copy(trainer.party)}
+  -- Another player on the Wi-Fi Train.
+  if trainer.id==0 then out.name,out.look,out.lines=trainer.name,trainer.look,trainer.lines and copy(trainer.lines) end
+  return out
 end
 
 -- Copy both sides before the first message can change them.
@@ -78,10 +82,10 @@ end
 
 -- Names, classes and the format belong to the cartridge.
 function Recording.options(data,video)
-  local Subway=require("src.core.game5.activities.Subway")
+  local Subway,Wifi=require("src.core.game5.activities.Subway"),require("src.core.game5.activities.WifiTrain")
   local function trainer(entry)
     if not entry then return end
-    local out=Subway.trainer(data,entry.id,video.platform)
+    local out=entry.id==0 and Wifi.visitor(data,entry) or Subway.trainer(data,entry.id,video.platform)
     out.party=copy(entry.party)
     return out
   end
@@ -117,7 +121,7 @@ end
 -- Another version's video stays in the save but will not play.
 function Recording.valid(video,battle)
   if type(video)~="table" or not whole(video.version,1,65535) or not whole(video.seed,1,2147483646)
-    or not whole(video.platform,67,72) or not whole(video.car,1,65535)
+    or not whole(video.platform,67,73) or not whole(video.car,1,65535)
     or not whole(video.sum,0,4294967290) or type(video.name)~="string" or #video.name>28
     or video.gender~="boy" and video.gender~="girl"
     or video.result~="win" and video.result~="lose"
@@ -130,11 +134,14 @@ function Recording.valid(video,battle)
     end
     return true
   end
-  local multi=video.platform>=71
+  local wifi=video.platform==73
+  local multi=video.platform==71 or video.platform==72
   if not team(video.party) or multi~=(video.second~=nil) or multi~=(video.partner~=nil) then return false end
   for _,key in ipairs({"foe","second","partner"}) do
     local entry=video[key]
-    if entry~=nil and (type(entry)~="table" or not whole(entry.id,1,314) or not team(entry.party)) then return false end
+    if entry~=nil and (type(entry)~="table" or not whole(entry.id,wifi and 0 or 1,wifi and 300 or 314)
+      or not team(entry.party)
+      or entry.id==0 and not require("src.core.game5.activities.WifiTrain").met(entry)) then return false end
   end
   return video.foe~=nil
 end

@@ -5,6 +5,7 @@ local Data = require("src.core.game5.battle.Data")
 local Sound = require("src.core.game5.battle.Sound")
 local Motion = require("src.core.game5.battle.Motion")
 local Arena = require("src.core.game5.battle.Arena")
+local Theme = require("src.core.game5.battle.Theme")
 local Timing = require("src.core.game5.battle.Timing")
 local Capture = require("src.core.game5.battle.Capture")
 local Tutorial = require("src.core.game5.battle.Tutorial")
@@ -80,7 +81,7 @@ end
 local function siren(b,on)
   if on~=b.lowHp then
     b.lowHp=on
-    b.audio:play(on and 1146 or b.trainer and 1133 or 1128)
+    b.audio:play(on and Theme.lowHp or b.theme.song)
   end
 end
 
@@ -541,7 +542,7 @@ function Battle:throwBall()
     end
     say(b,b:msg(15,65,b:label(foe)),{kind="caught"})
     -- BTL_CLIENT_StepThrowBall starts WIN1 even for an existing dex entry.
-    if b.kind=="wild" and b.audio then b.audio:play(1148,true) end
+    if b.kind=="wild" and b.audio then b.audio:play(b.theme.win,true) end
     if b.kind=="wild" and newEntry then
       say(b,b:msg(15,66,b:label(foe)))
     end
@@ -782,7 +783,7 @@ local function turn(b)
   while b.foe.hp==0 do
     say(b,phrase(b,0,b.foe),{kind="faint",target=b.foe})
     local nextIndex=reserve(b.foes,b.foe)
-    if b.audio and not nextIndex then b.audio:play(b.trainer and 1149 or 1148,true) end
+    if b.audio and not nextIndex then b.audio:play(b.theme.win,true) end
     reward(b)
     if nextIndex then
       replaceFoe(b,nextIndex)
@@ -820,15 +821,6 @@ local function script(b)
   if b.format~=0 then result=Formation.play(b)
   else repeat result=turn(b) until result end
   if result=="lose" and b.facility then remarks(b,"won") end
-  if result~="lose" and next(b.leveled) then
-    local Progression=require("src.core.game5.Progression")
-    for _,mon in ipairs(b.p.party) do
-      if b.leveled[mon] and mon.hp>0 then
-        local evolved,original=Progression.evolve(b.data,b.p,mon,{level=true})
-        if evolved then say(b,b:msg(172,2,mon.nickname or b:name(original),b:name(mon.id,mon.form))) end
-      end
-    end
-  end
   return result
 end
 
@@ -938,6 +930,8 @@ function Battle:begin(p,kind,options)
     self.foes=Formation.combine(self.opponent.party,self.partner.party)
   end
   Formation.configure(self,options)
+  self.theme=options.theme or self.facility and Theme.facility()
+    or Theme.of(kind,self.opponent and self.opponent.class,self.foe.id)
   if self.opponent then self.place=Arena.classTerrain(self.place,self.opponent.class) end
   self.participants={}
   self.used={[self.hero]=true}

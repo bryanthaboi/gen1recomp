@@ -1,11 +1,9 @@
 -- What held buttons open from the title screen: the microphone test (erasing
--- the save: delete_save_test.lua). Needs HEARTGOLD_ROM.
-local T=require("tests.harness").suite("HeartGold title services")
-local path=os.getenv("HEARTGOLD_ROM")
-if not path then return T.finish() end
-local f=assert(io.open(path,"rb"))
-local cart=require("src.import.gen4.Cart").open(f:read("*a"))
-f:close()
+-- the save: delete_save_test.lua). Needs HEARTGOLD_ROM or SOULSILVER_ROM.
+local Johto=require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label.." title services")
+local cart=Johto.open()
+if not cart then return T.finish() end
 local Screens=require("tests.gen4.support.screens")
 love=Screens.love()
 local Input=require("src.core.Input")
@@ -17,7 +15,7 @@ local check,eq=T.check,T.eq
 local font=require("src.core.game4.Font").new(cart)
 
 local function start()
-  local game={cart=cart,font=font,time=0,sounds={},played={},screen=function() end}
+  local game={cart=cart,version=cart.version,font=font,time=0,sounds={},played={},screen=function() end}
   game.audio={effect=function(_,id) game.sounds[#game.sounds+1]=id;return true end,
     stopMusic=function() game.silent=true end,play=function(_,id) game.played[#game.played+1]=id end,
     cry=function(_,species,pattern,level) game.cry={species,pattern,level} end,titleFade=function() end}
@@ -79,6 +77,6 @@ do
   local game=start()
   run(game,62)
   game.title:action(game,"z")
-  T.same(game.cry,{250,nil,48},"Ho-Oh cries softly")
+  T.same(game.cry,{cart.version=="soulsilver" and 249 or 250,nil,48},"the mascot cries softly")
 end
 T.finish()

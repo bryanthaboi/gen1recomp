@@ -14,7 +14,8 @@ end
 
 function Link.terminal(game)
   local p=game.player
-  return Terminal.new({version=GameVersion.get(),transport=Link.transport,
+  local version=game.version or (game.cart and game.cart.version) or GameVersion.get()
+  return Terminal.new({version=version,transport=Link.transport,
     save=function() return game.player end,write=function() return Link.write(game) end,
     name=function() return p.name end,gender=function() return p.sprite==FEMALE_SPRITE and 1 or 0 end})
 end

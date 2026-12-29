@@ -6,7 +6,7 @@
 local MysteryGift=require("src.core.game4.MysteryGift")
 local MART,FOREST,ALPH,STAGE,SINJOH,CABIN=227,117,113,522,521,523
 local OLIVINE,VIOLET=77,73
-local ARCEUS,PICHU,DEOXYS,SHAYMIN,CELEBI,LATIOS=493,172,386,492,251,381
+local ARCEUS,PICHU,DEOXYS,SHAYMIN,CELEBI=493,172,386,492,251
 local ENIGMA=536
 local GRACIDEA=466
 -- What Continue may do otherwise than a save from the menu.
@@ -365,7 +365,8 @@ return function(game,P)
     between()
     local seen=#P.log
     P.meet(51,9)
-    assert(#P.log==seen+1,"The battle")
+    assert(#P.log==seen+1 and P.pictured.foe.species==(game.version=="soulsilver" and 380 or 381)
+      and P.pictured.foe.level==40,"Enigma Stone encounter at level 40")
     print("  met "..P.pictured.foe.species.." at level "..P.pictured.foe.level)
     between()
   end,after=function() assert(var(0x4083)>=4,"It was met") end}

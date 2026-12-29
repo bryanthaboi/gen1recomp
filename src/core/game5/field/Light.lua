@@ -41,11 +41,17 @@ function Light.pick(list,season,now)
   return 1
 end
 
-function Light.member(field,zone,season)
+local function area(field,zone,season,byte)
   if not field.lightAreas then field.lightAreas=field.cart:member(Light.areas,0) end
-  local area=zone.area+(zone.indoor and 0 or season-1)
-  return assert(field.lightAreas:byte(area*10+8),"Missing area light")
+  return field.lightAreas:byte((zone.area+(zone.indoor and 0 or season-1))*10+byte+1)
 end
+
+function Light.member(field,zone,season)
+  return assert(area(field,zone,season,7),"Missing area light")
+end
+
+-- ARM9 0x020140d8.
+function Light.outdoors(field,zone,season) return area(field,zone,season,6)~=0 end
 
 local function step(a,b,t)
   local v=(b-a)*t

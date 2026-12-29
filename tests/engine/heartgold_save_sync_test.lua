@@ -31,6 +31,7 @@
 --       state check across in-process play + Game4:save preserves local progress
 --       and raises a conflict instead of silently clobbering, while an unchanged
 --       delayed download applies rev 2 cleanly.
+--   S9: Separate Johto editions, mismatched files and legacy save metadata.
 
 package.path = "./?.lua;./?/init.lua;" .. package.path
 _G.love = require("tests.love_stub")
@@ -71,7 +72,7 @@ local function makeStubWorld()
     restore = nop,
   }
 end
-stub("src.import.gen4.Cart", { cached = obj })
+require("src.import.gen4.Cart").cached = function(version) return {version = version} end
 stub("src.core.game4.Preferences", { apply = nop, reset = nop, scale = function() return 1 end, zoom = nop })
 stub("src.core.game4.World", { new = makeStubWorld })
 stub("src.core.game4.Scene", { new = function() return { lifting = no, update = nop, draw = nop } end })
@@ -276,7 +277,7 @@ end
 
 local function makeGame4Instance(player)
   local g = Game4.new()
-  g.cart = {}
+  g.cart = {version = g.version}
   g.world = makeStubWorld()
   g.player = player
   return g
@@ -972,6 +973,91 @@ do
     local reopened = continueGame4()
     eq(reopened.player.money, 2222, "S8C Continue opens downloaded money=2222")
   end
+end
+
+-- A shared account can hold slot1 in both editions. Download each into its
+-- own scope even when the other edition is mounted.
+do
+  local a, b, server = makeDevice("A"), makeDevice("B"), newServer()
+  local trainers = { heartgold = "ETHAN", soulsilver = "LYRA" }
+  for _, version in ipairs({"heartgold", "soulsilver"}) do
+    useDevice(a, version)
+    local slot = assert(SaveData.createSlot(version))
+    assert(SaveData.setActiveSlot(version, slot))
+    local game = makeGame4Instance(freshHgPlayer(trainers[version]))
+    assert(game:save())
+  end
+  eq(runSync(server, a).phase, "idle", "both Johto games upload")
+  eq(server.puts, 2, "one upload per version")
+  useDevice(b, "heartgold")
+  eq(runSync(server, b).phase, "idle", "Johto saves download")
+  for version, trainer in pairs(trainers) do
+    useDevice(b, version)
+    local game = continueGame4()
+    eq(game.player.version, version, "downloaded version matches its cartridge")
+    eq(game.player.name, trainer, "Continue opens " .. trainer .. "'s slot")
+  end
+end
+
+-- Neither a misplaced local file nor a mismatched server response may
+-- replace a good save, even when both editions have the same slot number.
+for version, other in pairs({ heartgold = "soulsilver", soulsilver = "heartgold" }) do
+  local dev, server = makeDevice("A"), newServer()
+  useDevice(dev, version)
+  local slot = assert(SaveData.createSlot(version, true))
+  assert(makeGame4Instance(freshHgPlayer("LOCAL")):save())
+  runSync(server, dev)
+  local path = "saves/" .. version .. "/" .. slot .. ".lua"
+  local correct = assert(dev.files[path])
+  local copy, _, meta, key = cloudFor(server, version)
+  copy.version = other
+  local wrong = SaveSerializer.encode(copy)
+  server.saves[key].blob, server.saves[key].rev = wrong, 2
+  local downloaded = runSync(server, dev)
+  eq(#(downloaded.skipped or {}), 1, version .. " rejects the other edition's download")
+  eq(dev.files[path], correct, version .. " original file intact")
+  eq(SyncState.rev(dev.state, key), 1, version .. " refused revision not acknowledged")
+  local provider = SyncEngine.defaultSaves()
+  eq(provider.write(version, meta.playthroughId, wrong, "new"), false, "refuse mismatched keep-both copy")
+  copy.version, copy.engine = version, "game5"
+  eq(provider.write(version, meta.playthroughId, SaveSerializer.encode(copy), "new"), false,
+    "refuse wrong engine even under matching version")
+  eq(#SaveData.listSlots(version), 1, "refusal leaves no empty slot")
+
+  dev.files[path] = wrong
+  eq(provider.keyForSlot(version, slot), nil, "misplaced file cannot delete a remote save")
+  eq(#provider.list(), 0, "misplaced file never offered for upload")
+  server.saves[key].blob = correct
+  runSync(server, dev)
+  eq(dev.files[path], wrong, "download leaves the misplaced file alone")
+  eq(server.puts, 1, "only the original file was uploaded")
+end
+
+do
+  local dev = makeDevice("A")
+  useDevice(dev, "heartgold")
+  local id = ("ab"):rep(16)
+  local old = freshHgPlayer("OLD")
+  old.version, old.meta = nil, { playthroughId = id, cartId = "legacy" }
+  local slot = assert(SaveData.createCartSlot("legacy"))
+  local cart = { version = "red", meta = { playthroughId = id } }
+  assert(SaveData.writeCartSlot("legacy", slot, cart))
+  assert(SaveData.cartSlotPlaythroughId("legacy", slot, cart))
+  local path = "saves/cart_legacy/" .. slot .. ".lua"
+  local before = assert(dev.files[path])
+  local provider = SyncEngine.defaultSaves()
+  eq(provider.write("heartgold", id, SaveSerializer.encode(old), "replace"), false,
+    "cart metadata cannot redirect a Gen 4 download")
+  old.meta.cartId = nil
+  local landed, created, target = provider.write("heartgold", id, SaveSerializer.encode(old), "replace")
+  check(landed and created and not target, "legacy file gets a game slot")
+  eq(dev.files[path], before, "matching playthrough ID leaves the unrelated cart untouched")
+  old.meta.cartId = "legacy"
+  eq(provider.write("heartgold", id, SaveSerializer.encode(old), "replace"), landed,
+    "older metadata is accepted when updating the correct game slot")
+  local restored = SaveSerializer.decode(assert(dev.files["saves/heartgold/slot1.lua"]))
+  eq(restored.version, "heartgold", "legacy save inherits the game from its sync key")
+  eq(restored.meta.cartId, "legacy", "original metadata survives")
 end
 
 -- Restore globals cleanly

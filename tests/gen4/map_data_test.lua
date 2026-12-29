@@ -1,9 +1,10 @@
 -- The tables written down in the port against the same tables in the player's
 -- own cartridge: map headers, sprites, hidden items and Fly spots. Then what
 -- the Pokégear makes of them on every map.
-local T=require("tests.harness").suite("HeartGold map data")
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom then T.finish();return end
+local Johto = require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label .. " map data")
+local cart,data=Johto.open()
+if not cart then T.finish();return end
 local Binary=require("src.import.gen5.Binary")
 local Overlay=require("src.import.gen4.Overlay")
 local Maps=require("src.core.game4.Maps")
@@ -11,10 +12,6 @@ local Actors=require("src.core.game4.Actors")
 local Hidden=require("src.core.game4.field.HiddenItems")
 local Spawns=require("src.core.game4.field.Spawns")
 local Gear=require("src.core.game4.Gear")
-local file=assert(io.open(rom,"rb"))
-local data=file:read("*a")
-file:close()
-local cart=require("src.import.gen4.Cart").open(data)
 local floor=math.floor
 
 -- The main program is packed like an overlay, but is larger than any.

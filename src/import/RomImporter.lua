@@ -539,9 +539,12 @@ local GB_TITLES = {
   { "POKEMON_GLD", "Gold" }, { "POKEMON_SLV", "Silver" }, { "PM_CRYSTAL", "Crystal" },
 }
 
+local NDS_HEADERS = { IPKE = "heartgold", IPGE = "soulsilver", IRBO = "black" }
+
 local function romHeaderGuess(data)
   if type(data) ~= "string" then return nil end
   if data:sub(13, 16) == "IRBO" then return "Black (USA, Europe)" end
+  if data:sub(13, 16) == "IPGE" then return "SoulSilver (English)" end
   if data:sub(13, 16) == "IPKE" then return "HeartGold (USA)" end
   if #data >= 0xC0 and data:byte(0xB3) == 0x96 then
     local code = data:sub(0xAD, 0xB0)
@@ -2305,10 +2308,10 @@ function RomImporter.new(onComplete, opts)
     results[version] = not not RomImporter.isReady(version)
     local ready = results[version] and not self.forceImport
     self.ready[version] = ready
-    -- A Black cache can have a matching marker but missing archives.
+    -- A DS cache can have a matching marker but missing archives.
     local marker = CacheContract.readMarker(version, CacheFs)
     self.returning[version] =
-      (not results[version]) and marker ~= nil and (version == "black" or not CacheContract.markerMatches(version, marker))
+      (not results[version]) and marker ~= nil and (info.cartShape == "nds" or not CacheContract.markerMatches(version, marker))
     local gen = GameVersion.generation(version)
     local ext = ".gb"
     if gen == 4 or gen == 5 then
@@ -2331,7 +2334,6 @@ function RomImporter.new(onComplete, opts)
       detail = portableErr,
     }
   end
-  RomImporter.syncAndroidShortcuts(nil, results)
   Transition.reset()
   Transition.armed = false
   local okMotion, motionOpts = pcall(function()
@@ -2345,6 +2347,10 @@ function RomImporter.new(onComplete, opts)
   if type(opts.initialTab) == "string" and opts.initialTab ~= "" then
     self:_switchTab(opts.initialTab)
   end
+  -- The four Android shortcuts otherwise drop both Johto DS games on
+  -- restart whenever four earlier cartridges are already installed.
+  local selected = self.launcher and GameVersion.VERSIONS[self.tab]
+  RomImporter.syncAndroidShortcuts(selected and selected.generation == 4 and self.tab or nil, results)
   if type(opts.invite) == "string" and opts.invite ~= "" then
     self:_switchTab("online")
     local okOnline, OnlinePanel = pcall(require, "src.import.OnlinePanel")
@@ -2737,7 +2743,7 @@ function RomImporter:setError(message, version)
   -- like a hang.  Log what broke and exit non-zero instead.  Logger, not a
   -- literal write: this is a diagnostic for whoever ran the import, never text
   -- a player sees, so it is deliberately not a translated string.
-  if os.getenv("POKEPORT_IMPORT_ONLY") == "1" or (not self.launcher and self.errorVersion == "black"
+  if os.getenv("POKEPORT_IMPORT_ONLY") == "1" or (not self.launcher and GameVersion.cartShape(self.errorVersion) == "nds"
       and (os.getenv("POKEPORT_DRIVER") or os.getenv("POKEPORT_AUTOPILOT") or os.getenv("POKEPORT_IMPORT_ROM"))) then
     Logger.error("import failed: %s", tostring(message))
     love.event.quit(1)
@@ -2765,14 +2771,6 @@ end
 -- right one.
 function RomImporter:startData(data, displayName, sourcePath)
   if self.workState == "working" then return end
-  -- Keep errors visible on the DS panel even on a drop from another tab.
-  -- A filename selects the error destination only. The SHA-1 decides the game.
-  local ds = type(displayName) == "string" and displayName:lower():match("%.nds$")
-  local black = type(data) == "string" and (data:sub(13, 16) == "IRBO" or #data == ROM_BYTES_GEN5)
-  if self.launcher and not self._launchRom and ds then
-    self.chooseVersion = black and "black" or "heartgold"
-    if self.tab ~= self.chooseVersion then self:_switchTab(self.chooseVersion) end
-  end
   self._importSource = sourcePath
   if type(data) ~= "string" then
     self:setError("The selected file could not be read.")
@@ -2801,15 +2799,32 @@ function RomImporter:startData(data, displayName, sourcePath)
     data = bytes
     displayName = displayName and (displayName .. " / " .. entry) or entry
   end
+  -- The header selects the panel for an error. Only the digest can start
+  -- an import. Look inside an archive before guessing the cartridge.
+  local header = NDS_HEADERS[data:sub(13, 16)]
+  -- The mobile picker saves every cartridge as picked_rom.gb. Keep even a
+  -- truncated Johto cartridge's error on its own panel after a restart.
+  local ds = (header and GameVersion.generation(header) == 4)
+    or (type(displayName) == "string" and displayName:lower():match("%.nds$"))
+  local requested = self._launchRom and self._launchRom.version
+    or (self.tab and GameVersion.cartShape(self.tab) == "nds" and self.tab)
+    or self.chooseVersion
+  local target = header or (#data == ROM_BYTES_GEN5 and "black")
+    or (requested and GameVersion.cartShape(requested) == "nds" and requested)
+    or "heartgold"
+  if self.launcher and not self._launchRom and ds then
+    self.chooseVersion = target
+    if self.tab ~= target then self:_switchTab(target) end
+  end
   if not isAcceptedRomSize(#data) then
     if ds then
-      local label = black and "Black needs a 256 MiB" or "HeartGold needs a 128 MiB"
+      local label = target == "black" and "Black needs a 256 MiB" or GameVersion.info(target).label .. " needs a 128 MiB"
       self:setError(("%s .nds file. This file is %.2f MiB."):format(label, #data / 1024 / 1024))
       return
     end
     self:setError(("Expected a 1 MiB Game Boy ROM (%s), a "
       .. "2 MiB Game Boy Color ROM (%s), a 16 MiB Game Boy Advance ROM (%s), "
-      .. "or a Nintendo DS ROM (128 MiB HeartGold or 256 MiB Black). "
+      .. "or a Nintendo DS ROM (128 MiB HeartGold/SoulSilver or 256 MiB Black). "
       .. "This file is %.2f MiB.")
       :format(cartsSlashed(1, self), cartsSlashed(2, self), cartsSlashed(3, self),
         #data / 1024 / 1024))
@@ -2818,10 +2833,10 @@ function RomImporter:startData(data, displayName, sourcePath)
   local actualHash = sha1(data)
   local version = self:_versionForSha1(actualHash)
   if not version or GameVersion.info(version).romSize ~= #data then
-    if black then
-      self:setError("Expected a clean English Black dump. This file's SHA-1 is " .. actualHash)
-    elseif ds or #data == ROM_BYTES_GEN4 then
-      self:setError("Expected a clean US HeartGold dump. This file's SHA-1 is " .. actualHash)
+    if ds or #data == ROM_BYTES_GEN4 or #data == ROM_BYTES_GEN5 or header then
+      local region = target == "heartgold" and "US" or "English"
+      self:setError(("Expected a clean %s %s dump. This file's SHA-1 is %s")
+        :format(region, GameVersion.info(target).label, actualHash))
     else
       self:setError(unsupportedRomText(self, actualHash))
     end
@@ -2928,7 +2943,7 @@ function RomImporter:_startExtractCoroutine(version, info, prefix, displayName)
         self.stageCurrent = current
         self.stageTotal = stageTotal
         coroutine.yield()
-      end, self.romSha1)
+      end, self.romSha1, version)
     extractor:run()
     CacheFs.prefix = ""   -- restore the default so later writes stay at the root
     self.romData = nil
@@ -2960,7 +2975,7 @@ function RomImporter:_completeImport(version, prefix, displayName)
   self.romName[version] = (displayName
     and (displayName:match("[^/\\]+$") or displayName)) or self.romName[version]
   pcall(self._rememberRomSource, self, version, displayName)
-  if version == "black" then self.saveNotice.black = nil end
+  if info.cartShape == "nds" then self.saveNotice[version] = nil end
   -- Android: drop the consumed save-dir .gb/.gbc/.gba (picked_rom.gb or a USB copy)
   -- so the next Choose / focus cannot treat it as a fresh pending ROM.
   if self.mobileFileBridge and type(displayName) == "string"
@@ -3224,11 +3239,11 @@ local function reimportFailReason(detail)
   return stripped
 end
 
--- An import that stopped halfway. HeartGold's files take about 100 MiB, so
+-- An import that stopped halfway. The Gen 4 files take about 100 MiB, so
 -- what was written goes again: on a full device it would leave no room for
 -- saves, and nothing can use it.
 function RomImporter:_importFailed(err, version)
-  if version ~= "heartgold" then return self:setError(tostring(err), version) end
+  if not GameVersion.VERSIONS[version] or GameVersion.generation(version) ~= 4 then return self:setError(tostring(err), version) end
   Logger.error("import of %s failed: %s", version, tostring(err))
   local CacheFs = require("src.import.CacheFs")
   local prefix, savedPrefix = GameVersion.info(version).cachePrefix, CacheFs.prefix
@@ -5461,6 +5476,9 @@ function RomImporter:play(version, fade)
   -- with the rest of the launcher's persisted state.  A failed write only
   -- costs the memory of the choice, so it must never block the boot.
   local cartId = self.activeCart and self.activeCart[version] or nil
+  if self.android and GameVersion.generation(version) == 4 then
+    RomImporter.syncAndroidShortcuts(version, self.ready)
+  end
   pcall(function()
     local SaveData = require("src.core.SaveData")
     local opts = SaveData.loadOptions()

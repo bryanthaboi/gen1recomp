@@ -1,12 +1,11 @@
 -- B, Select and Up on the title: both questions, and what is gone afterwards.
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/delete_save_test.lua
+-- Set HEARTGOLD_ROM or SOULSILVER_ROM before running.
 package.path="./?.lua;./?/init.lua;"..package.path
-local T=require("tests.harness").suite("HeartGold deleting the save")
-local path=os.getenv("HEARTGOLD_ROM")
-if not path or path=="" then return T.finish() end
-local file=assert(io.open(path,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
+local Johto=require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label.." deleting the save")
+local cart=Johto.open()
+if not cart then return T.finish() end
+local version=cart.version
 love=require("tests.gen4.support.screens").love()
 local files,changed={},0
 love.filesystem={
@@ -24,19 +23,22 @@ local SaveData=require("src.core.SaveData")
 local Title=require("src.core.game4.Title")
 local text=require("src.core.game4.Dialogue").new(cart)
 local eq,check=T.eq,T.check
-local folder="saves/heartgold/"
+local folder="saves/"..version.."/"
+local other=version=="soulsilver" and "heartgold" or "soulsilver"
+local protected="saves/"..other.."/slot1.lua"
 
 local function setup(slots,active)
   files={}
   SaveData.invalidateOptionsCache()
   SaveData.resetSlotState()
   local options=SaveData.defaultOptions()
-  options.saveSlots={heartgold={list=slots,active=active or slots[1]}}
+  options.saveSlots={[version]={list=slots,active=active or slots[1]},[other]={list={"slot1"},active="slot1"}}
+  files[protected]="keep"
   SaveData.saveOptions(options)
   for _,id in ipairs(slots) do files[folder..id..".lua"],files[folder..id..".lua.bak"]="save "..id,"spare "..id end
 end
 local function title(tick)
-  local game={cart=cart,time=(tick or 100)/30,sounds={},screen=function() end,font=require("src.core.game4.Font").new(cart)}
+  local game={cart=cart,version=version,time=(tick or 100)/30,sounds={},screen=function() end,font=require("src.core.game4.Font").new(cart)}
   game.audio={play=function() end,cry=function() end,titleFade=function() end,stopMusic=function() game.quiet=true end,
     effect=function(_,id) game.sounds[#game.sounds+1]=id end}
   function game:restart() self.restarted=true end
@@ -67,6 +69,7 @@ local function play(game,answers)
     if _%30==0 and not game.restarted then screen:draw(game) end
   end
   check(game.restarted,"the console starts anew")
+  eq(files[protected],"keep","the other cartridge's save is untouched")
   return said
 end
 local function start()
@@ -123,7 +126,7 @@ do
   -- A new adventure right after the only one was deleted.
   setup({"slot1"})
   play(start(),{{"up","z"},{"up","z"}})
-  check(SaveData.save({name="Lyra",version="heartgold",meta={}}),"the new one is saved")
+  check(SaveData.save({name="Lyra",version=version,meta={}}),"the new one is saved")
   local function kept()
     for name,data in pairs(files) do if name:match("^save") and data:find("Lyra",1,true) then return name end end
   end

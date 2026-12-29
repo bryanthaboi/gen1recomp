@@ -8,6 +8,7 @@ local Serializer = require("src.core.SaveSerializer")
 local Persistence = require("src.core.game5.Persistence")
 local copy = require("src.mods.Merge").deepCopy
 local Events = require("src.core.game5.BattleEvents")
+local Rails = require("src.core.game5.field.Rails")
 local Lifecycle = {}
 
 function Lifecycle.adventure(game)
@@ -169,6 +170,11 @@ end
 
 function Lifecycle.saveView(game) return view(game.player) end
 
+local function spot(game,p,x,y,rail)
+  local at,line=Rails.spot(game.field,p,x,y,rail)
+  return at or x,line or y
+end
+
 function Lifecycle.current(game)
   local p=Lifecycle.adventure(game)
   if not p then return nil,"no adventure is open" end
@@ -176,9 +182,11 @@ function Lifecycle.current(game)
   if game.background~="field" or token.battle then return nil,"no overworld" end
   local zone=game.field:zone(p.map)
   if not zone then return nil,"no overworld" end
+  local x,y=spot(game,p,p.x,p.y,p.rail)
   local badges=0
   for _,earned in pairs(p.badges) do if earned then badges=badges+1 end end
-  return {mapId=mapId(zone.id),zone=zone.id,x=p.x,y=p.y,facing=p.dir,
+  return {mapId=mapId(zone.id),zone=zone.id,x=x,y=y,facing=p.dir,
+    rail=p.rail and {line=p.rail,distance=p.x,lane=p.y} or nil,
     block={kind="tile",tileSize=16,cellSize=16,coordinateBase=0},
     partyCount=#p.party,badges=badges,money=p.money,slot=token.slot,player=1}
 end
@@ -224,8 +232,10 @@ function Lifecycle.warped(game,from)
   if not old or not new then return end
   local to=mapId(new.id)
   if Runtime.wants("player.warped") then
-    Runtime.emit("player.warped",{fromMap=mapId(old.id),toMap=to,x=p.x,y=p.y,
-      warp={x=from.x,y=from.y,destMap=to}})
+    local x,y=spot(game,p,p.x,p.y,p.rail)
+    local fromX,fromY=spot(game,from,from.x,from.y,from.rail)
+    Runtime.emit("player.warped",{fromMap=mapId(old.id),toMap=to,x=x,y=y,
+      warp={x=fromX,y=fromY,destMap=to}})
   end
   if old.id~=new.id or not Runtime.wants("map.reloaded") then return end
   return function()
@@ -236,12 +246,14 @@ function Lifecycle.warped(game,from)
 end
 
 local ground={floor=true,grass=true,wall=true}
-function Lifecycle.interacted(game,kind,x,y)
+function Lifecycle.interacted(game,kind,x,y,rail)
   local p=Lifecycle.adventure(game)
   if not p or not Runtime.wants("world.interacted") then return end
-  local object=game.field.objectAt and game.field:objectAt(p,x,y)
+  local object=game.field.objectAt and game.field:objectAt(p,x,y,rail)
   if not object and (type(kind)~="string" or ground[kind]) then return end
   local target=object and {id=object.id,script=object.script,sprite=object.sprite,x=x,y=y,dir=object.dir}
+  x,y=spot(game,p,x,y,rail)
+  if target then target.x,target.y=x,y end
   Runtime.emit("world.interacted",{mapId=mapId(game.adopted.zone),x=x,y=y,
     kind=kind=="sign" and "sign" or "npc",target=target})
 end
@@ -256,7 +268,8 @@ end
 function Lifecycle.stepped(game)
   local p=Lifecycle.adventure(game)
   if p and Runtime.wants("world.stepped") then
-    Runtime.emit("world.stepped",{mapId=mapId(game.adopted.zone),x=p.x,y=p.y,facing=p.dir})
+    local x,y=spot(game,p,p.x,p.y,p.rail)
+    Runtime.emit("world.stepped",{mapId=mapId(game.adopted.zone),x=x,y=y,facing=p.dir})
   end
 end
 

@@ -1,14 +1,12 @@
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/mystery_gift_test.lua
+-- Needs HEARTGOLD_ROM or SOULSILVER_ROM.
 -- Mystery Gifts: the list that stands in for the shops and the closed server,
 -- the Wonder Cards and presents in a save, and the deliveryman in a Poké Mart
 -- with the original scripts.
-local T=require("tests.harness").suite("HeartGold Mystery Gifts")
+local Johto=require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label.." Mystery Gifts")
 local check,eq,same=T.check,T.eq,T.same
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom then T.finish();return end
-local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
+local cart=Johto.open()
+if not cart then return T.finish() end
 local Event=require("tests.gen4.support.event_run")
 local EventMons=require("src.core.game4.EventMons")
 local MysteryGift=require("src.core.game4.MysteryGift")

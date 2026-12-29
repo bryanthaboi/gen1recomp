@@ -83,7 +83,7 @@ local function message(g,lines,limit)
   local system=voice(g)=="system"
   local top=high(g) and 0 or 144
   local field=g.background=="field"
-  local x=field and 16 or 12
+  local x=g.evolution and 8 or field and 16 or 12
   local age=limit and g.pageAt and floor((g.time-g.pageAt)*60+1e-6) or 8
   if g.mode=="closeText" then age=math.max(0,7-floor((g.time-g.since)*60+1e-6)) end
   -- ov021 TALKMSGWIN_UpdateBalloon opens in quarters from the speaker's
@@ -473,6 +473,9 @@ local function screen(g,index)
   if m=="testResult" then return require("src.core.game5.script.Institute").draw(g,index) end
   if m=="cruise" then return require("src.core.game5.field.Cruise").draw(g,index) end
   if m=="drawbridge" then return require("src.core.game5.field.Drawbridge").draw(g,index) end
+  if g.evolution and m~="services" then
+    return require("src.core.game5.Evolution").draw(g,index,{message=message,confirmation=confirmation})
+  end
   if m=="encounter" then return require("src.core.game5.Encounter").draw(g,index,world) end
   if g.saveWindow then
     if index==1 then world(g) end

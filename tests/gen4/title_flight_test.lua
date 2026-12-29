@@ -1,4 +1,4 @@
-local T=require("tests.harness").suite("HeartGold title camera")
+local T=require("tests.harness").suite("HeartGold and SoulSilver title camera")
 require("src.core.Input"):init(true)
 local Flight=require("src.core.game4.title.Flight")
 local Title=require("src.core.game4.Title")
@@ -16,6 +16,17 @@ position(664,335,-293,296)
 position(909,180,177,301)
 position(1299,625,152,256)
 position(1300+301,620,157,261)
+local function silver(frame,x,y,z)
+  T.same({Flight.position(frame,"soulsilver")},{x,y,z},"SoulSilver camera on tick "..frame)
+end
+silver(330,420,87,331)
+silver(331,415,92,326)
+silver(393,105,162,291)
+silver(602,395,432,191)
+silver(811,105,162,291)
+silver(1175,420,87,331)
+silver(1176+301,415,92,326)
+T.eq(Flight.overlay(100,nil,false,"soulsilver"),31,"the logo stays visible as Lugia swims")
 local function dot(a,b) return a[1]*b[1]+a[2]*b[2]+a[3]*b[3] end
 for i=0,2370 do
   local c=Flight.camera(i)

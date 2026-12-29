@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-DS_CODES = {"black": "IRBO", "heartgold": "IPKE"}
+DS_CODES = {"black": "IRBO", "heartgold": "IPKE", "soulsilver": "IPGE"}
 REQUIRED = {
     "main.lua", "conf.lua", "LICENSE.MD", "src/import/gen5/ANIMAENGINE_LICENSE",
     "src/core/Game4.lua", "src/core/Game5.lua", "src/import/ExtractThread.lua",
@@ -135,13 +135,15 @@ def bundle(output, name, default, zipped):
         commands = {"Open Launcher": f"--launcher --game={default}", "Play Black": "--game=black"}
         if default == "heartgold":
             commands["Play HeartGold"] = "--game=heartgold"
+            commands["Play SoulSilver"] = "--game=soulsilver"
         for title, flags in commands.items():
             entry = stage / (title + ".command")
+            rom_var = flags.split("=", 1)[1].upper() + "_ROM" if title.startswith("Play ") else None
             entry.write_text('#!/bin/zsh\nset -eu\ncd "${0:A:h}"\n'
                              'player="${LOVE_BIN:-/Applications/love.app/Contents/MacOS/love}"\n'
-                             'args=()\n' +
-                             ('if [[ -n "${BLACK_ROM:-}" ]]; then args+=("--rom=$BLACK_ROM"); fi\n'
-                              if flags.endswith("=black") else '') +
+                             'args=("$@")\n' +
+                             (f'if [[ -n "${{{rom_var}:-}}" ]]; then args+=("--rom=${rom_var}"); fi\n'
+                              if rom_var else '') +
                              f'exec "$player" "$PWD/{archive.name}" {flags} "${{args[@]}}"\n')
             entry.chmod(0o755)
         files = sorted(stage.iterdir())

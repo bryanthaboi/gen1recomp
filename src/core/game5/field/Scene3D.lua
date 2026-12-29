@@ -103,12 +103,14 @@ local function render(scene,elapsed,index)
         else
           mesh:setVertices(part.vertices)
         end
-        mesh:setTexture(scene.image(set,tex,pal,part.wrap))
+        if tex then mesh:setTexture(scene.image(set,tex,pal,part.wrap)) end
         local uv = obj.uv and obj.uv:sample(t,mat) or {}
-        local item = {mesh=mesh,color=tint.color,alpha=alpha,faces=part.faces,
+        -- A display list with its own colors replaces the unlit material's.
+        local own = scene.painted and model.parts[i].vertices.painted
+        local item = {mesh=mesh,color=not own and tint.color or nil,alpha=alpha,faces=part.faces,
           skew=uv.skewU and {uv.skewU,uv.skewV},
           uv={uv.scaleU or 1,uv.scaleV or 1,uv.offsetU or 0,uv.offsetV or 0}}
-        if alpha<1 or tex.format==1 or tex.format==6 then blended[#blended+1]=item
+        if alpha<1 or tex and (tex.format==1 or tex.format==6) then blended[#blended+1]=item
         else drawPart(scene,item) end
       end
     end

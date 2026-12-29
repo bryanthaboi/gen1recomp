@@ -300,6 +300,58 @@ T.check(g.hurt>0 and run.tally.damage==g.hurt,"the damage taken counts: "..tostr
 T.check(run.tally.turns>0,"and the turns")
 T.check(p.party[1].hp==p.party[1].maxHp,"the party itself is untouched")
 
+-- ------- Battle Videos
+
+local Recording=require("src.core.game5.battle.Recording")
+local Remote=require("src.online.global.Videos")
+local function ride(trainers)
+  local taped
+  g.real=function(options)
+    g.real,taped=nil,options.tape
+    local b=battle
+    assert(b:begin(p,"trainer",options))
+    for n=1,60000 do
+      if b.result then break end
+      if b.mode=="message" then b:press("start") else b.cursor=b.mode=="commands" and 1 or n%b.count+1 b:press("a") end
+    end
+    return b.result
+  end
+  state.run={platform=73,team=run.team,wins=6,seed=5,tally={turns=0,fainted=0,damage=0}}
+  state.wifi.room.trainers=trainers
+  state.stop,g.no=nil,{"send these"}
+  visit(g,1,1)
+  return assert(taped.done,"the battle was recorded")
+end
+local mine=ride(Train.fill(1,{}))
+T.check(mine.platform==73 and mine.car==7 and mine.foe.id>0 and not mine.foe.name,"one of the Subway's own keeps its number")
+T.check(Recording.valid(mine,battle) and Recording.check(battle.data,mine),"and the battle runs the same again")
+local met={name="Kris",gender=1,look=9,team={Cast.mon(501,{33}),Cast.mon(498,{33}),Cast.mon(495,{33})},
+  lines={{bank=1,number=0,words={499}},{bank=1,number=0,words={499}},{bank=1,number=0,words={499}}}}
+for i,mon in ipairs(met.team) do met.team[i]=assert(Train.clean(battle.data,mon)) end
+local film=ride(Train.fill(1,{met}))
+T.check(film.foe.id==0 and film.foe.name=="Kris" and film.foe.look==9,"a player keeps the name and the look")
+T.check(Recording.valid(film,battle) and Recording.check(battle.data,film),"and that battle runs again too")
+local _,shown=Recording.options(battle.data,film)
+T.check(shown.facilityTrainer.class==Train.class(9) and shown.facilityTrainer.won==Train.says(g,met,2),"with the same class and words")
+T.eq(Train.says(g,{lines={{bank=1,number=0,words={}}}},1),Train.says(g,{},1),"a sentence without its word is replaced")
+local remote=Remote.new(nil,5,{battle=battle})
+T.check(remote.kind.sound(remote.game,film) and remote.kind.head(remote.game,{type=73,streak=7,gender="boy"}),"others may watch it")
+local function altered(change)
+  local out={}
+  for k,v in pairs(film) do out[k]=v end
+  out.foe={}
+  for k,v in pairs(film.foe) do out.foe[k]=v end
+  change(out)
+  return Recording.valid(out,battle)
+end
+T.check(not altered(function(v) v.foe.look=16 end),"no unknown look in a video")
+T.check(not altered(function(v) v.foe.name=nil end),"nor a player without a name")
+T.check(not altered(function(v) v.foe.lines={{bank=9,number=0,words={}}} end),"nor unknown words")
+T.check(not altered(function(v) v.platform=67 end),"nor players on the other trains")
+T.check(not altered(function(v) v.second=v.foe end),"nor a second one")
+T.check(require("src.core.game5.Recorder").line(g,film):find("Wi-Fi",1,true)~=nil,"the Vs. Recorder names the train")
+state.run=nil
+
 -- ------- what a save may hold
 
 local function refused(change,what)

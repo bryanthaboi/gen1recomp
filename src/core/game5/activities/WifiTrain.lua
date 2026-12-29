@@ -6,6 +6,7 @@
 --   result         what the last scored ride came to, until it is sent
 --   leaders        {rank=,room=,list=}
 local Phrases=require("src.core.game5.script.Phrases")
+local Recording=require("src.core.game5.battle.Recording")
 local Standing=require("src.online.global.Standing")
 local Train={platform=73,ranks=Standing.ranks,cars=Standing.trainers}
 
@@ -44,9 +45,9 @@ local function line(v)
   return type(v)=="table" and whole(v.bank,0,6) and whole(v.number,0,20)
     and each(v.words,0,2,function(word) return whole(word,0,65535) end)
 end
-local function person(v)
-  return type(v)=="table" and type(v.name)=="string" and #v.name<=48 and whole(v.gender,0,1) and whole(v.look,0,15)
-end
+local function named(v) return type(v)=="table" and type(v.name)=="string" and #v.name<=48 and whole(v.look,0,15) end
+local function person(v) return named(v) and whole(v.gender,0,1) end
+local function spoken(v) return v.lines==nil or each(v.lines,3,3,line) end
 local function place(v) return type(v)=="table" and whole(v.rank,1,Train.ranks) and whole(v.room,1,Standing.rooms) end
 
 local function fighter(battle)
@@ -59,7 +60,7 @@ local checks={
   room=function(v,battle)
     return place(v) and each(v.trainers,Train.cars,Train.cars,function(one)
       if type(one)=="table" and one.id then return whole(one.id,1,300) and whole(one.seed,1,2147483646) end
-      return person(one) and each(one.team,3,3,fighter(battle)) and (one.lines==nil or each(one.lines,3,3,line))
+      return person(one) and spoken(one) and each(one.team,3,3,fighter(battle))
     end)
   end,
   marks=function(v) return type(v)=="table" and whole(v.day,0,1e7) and type(v.rooms)=="table" end,
@@ -73,6 +74,8 @@ local checks={
     end)
   end,
 }
+
+function Train.met(v) return named(v) and spoken(v) end
 
 function Train.valid(state,battle)
   local own=state.wifi
@@ -149,7 +152,8 @@ end
 
 function Train.says(g,entry,slot)
   local own=entry.lines and entry.lines[slot]
-  return Phrases.text(g.text,own and {kind=own.bank,id=own.number,own.words[1],own.words[2]} or Phrases.saved({},slot))
+  local ran,said=pcall(Phrases.text,g.text,own and {kind=own.bank,id=own.number,own.words[1],own.words[2]})
+  return ran and said or Phrases.text(g.text,Phrases.saved({},slot))
 end
 
 -- What a player says before a battle, after winning and after losing, and at
@@ -191,6 +195,12 @@ function Train.fill(rank,visitors)
   return out
 end
 
+-- One of the players, without the team.
+function Train.visitor(g,entry)
+  return {id=0,name=entry.name,look=entry.look,lines=entry.lines,class=Train.class(entry.look),quotes={},party={},format=0,
+    greeting=Train.says(g,entry,1),won=Train.says(g,entry,2),lost=Train.says(g,entry,3)}
+end
+
 function Train.next(g,state,run)
   local Subway=require("src.core.game5.activities.Subway")
   local entry=state.wifi.room.trainers[run.wins+1]
@@ -202,8 +212,8 @@ function Train.next(g,state,run)
       return seed%count+1
     end)
   else
-    trainer={id=0,name=entry.name,class=Train.class(entry.look),quotes={},party=copy(entry.team),format=0,
-      greeting=Train.says(g,entry,1),won=Train.says(g,entry,2),lost=Train.says(g,entry,3)}
+    trainer=Train.visitor(g,entry)
+    trainer.party=copy(entry.team)
   end
   trainer.car=run.wins+1
   return trainer
@@ -251,10 +261,13 @@ function Train.car(g,state,trainer)
   local run=state.run
   local party,judge=g.player.party,Train.judge()
   g.player.party=copy(run.team)
-  local ok,result=pcall(g.fight,g,"trainer",{facilityTrainer=trainer,judge=judge})
+  local options={facilityTrainer=trainer,judge=judge}
+  options.tape=Recording.start(g.player,run.platform,run.wins+1,options)
+  local ok,result=pcall(g.fight,g,"trainer",options)
   local fought=g.player.party
   g.player.party=party
   if not ok then error(result,0) end
+  g.lastBattle=options.tape.done
   if result~="win" and result~="lose" then return "stop" end
   count(g,run,judge,fought)
   if result=="lose" then

@@ -572,7 +572,7 @@ function Loader:_writeOptionSchemas()
   local fs = SaveData.persistenceFs(self.fs)
   if not (fs and fs.write) then return end
 
-  local ds = self.version == "heartgold" or self.version == "black"
+  local ds = ModTargets.isDsHost(self.version)
   local mods, runtime = {}, {}
   for id, mod in pairs(self.mods) do
     if mod.enabled and not mod.failed then
