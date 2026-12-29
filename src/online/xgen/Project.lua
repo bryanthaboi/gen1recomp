@@ -57,6 +57,13 @@ function Project.gender3(ratio, personality)
   return ratio > (int(personality, 0, nil, 0) % 256) and "female" or "male"
 end
 
+function Project.letterOf(view)
+  if view.national ~= 201 then return nil end
+  if view.gen > 3 then return tonumber(view.form) or 0 end
+  if view.gen == 3 then return Project.unownLetter3(view.personality) end
+  return Project.unownLetterDv(view.dvs) - 1
+end
+
 function Project.unownLetter3(personality)
   return require("src.core.game3.pokemon").unownLetter(personality)
 end
@@ -104,6 +111,8 @@ function Project.read(rec, data)
   if type(rec) ~= "table" then return nil, "bad_record" end
   if type(data) ~= "table" then return nil, "missing_import" end
   local gen = data.generation
+  if gen > 3 then rec = require("src.online.xgen.DSRecord").open(rec, data) end
+  local modern = gen >= 3
   local localSpecies = rec.species
   if gen == 3 then localSpecies = tonumber(rec.speciesId or rec.species) end
   local national = Identity.speciesOf(data, localSpecies)
@@ -111,7 +120,7 @@ function Project.read(rec, data)
   local sp = data.species[national]
   local view = { gen = gen, version = data.version, national = national, localSpecies = localSpecies,
     speciesName = sp.name, isEgg = rec.isEgg == true or rec.isBadEgg == true }
-  local rows = gen == 3 and gen3MoveRows(rec) or gbMoveRows(rec, data)
+  local rows = modern and gen3MoveRows(rec) or gbMoveRows(rec, data)
   view.moves = {}
   for _, row in ipairs(rows) do
     if row.localKey ~= nil and row.localKey ~= 0 then
@@ -128,12 +137,13 @@ function Project.read(rec, data)
   view.nickname = type(rec.nickname) == "string" and rec.nickname ~= "" and rec.nickname or nil
   view.otName = rec.otName or rec.ot
   view.otId = tonumber(rec.otId)
-  view.otSecretId = gen == 3 and int(rec.otSecretId, 0, 65535, nil) or nil
-  if gen == 3 and view.otId and view.otId > 65535 then
+  view.otSecretId = modern and int(rec.otSecretId, 0, 65535, nil) or nil
+  if modern and view.otId and view.otId > 65535 then
     view.otSecretId = view.otSecretId or math.floor(view.otId / 65536)
     view.otId = view.otId % 65536
   end
-  if gen == 3 then
+  if modern then
+    view.form = gen > 3 and (rec.form or 0) or nil
     local iv, ev = type(rec.ivs) == "table" and rec.ivs or {}, type(rec.evs) == "table" and rec.evs or {}
     view.ivs, view.evs = {}, {}
     for _, k in ipairs(Policy.STAT_ORDER) do
@@ -141,8 +151,8 @@ function Project.read(rec, data)
       view.evs[k] = int(ev[k], 0, 255, 0)
     end
     view.personality = int(rec.personality, 0, 4294967295, 0)
-    view.nature = view.personality % 25
-    view.abilityNum = int(rec.abilityNum, 0, 1, nil)
+    view.nature = gen == 5 and rec.nature or view.personality % 25
+    view.abilityNum = int(rec.abilityNum, 0, gen == 5 and 2 or 1, nil)
     if view.abilityNum == nil then
       local pair = sp.abilities or {}
       view.abilityNum = (pair[2] or 0) ~= 0 and view.personality % 2 or 0
@@ -178,14 +188,14 @@ function Project.read(rec, data)
 end
 
 function Project.ivs(view)
-  if view.gen == 3 then return copy(view.ivs) end
+  if view.gen >= 3 then return copy(view.ivs) end
   local d = view.dvs
   return { hp = Policy.ivFromDv(d.hp), atk = Policy.ivFromDv(d.attack), def = Policy.ivFromDv(d.defense),
     spe = Policy.ivFromDv(d.speed), spa = Policy.ivFromDv(d.special), spd = Policy.ivFromDv(d.special) }
 end
 
 function Project.evs(view)
-  if view.gen == 3 then return copy(view.evs) end
+  if view.gen >= 3 then return copy(view.evs) end
   local s = view.statExp
   local raw = { hp = s.hp, atk = s.attack, def = s.defense, spe = s.speed, spa = s.special, spd = s.special }
   local out, total = {}, 0
@@ -236,8 +246,8 @@ end
 
 function Project.traits(view, data)
   local sp = data.species[view.national]
-  if view.gen == 3 then
-    local letter = view.national == 201 and Project.unownLetter3(view.personality) or nil
+  if view.gen >= 3 then
+    local letter = Project.letterOf(view)
     return { gender = Project.gender3(sp.genderRatio, view.personality),
       shiny = Project.shiny3(view.personality, view.otId, view.otSecretId), unownLetter = letter }
   end
@@ -251,7 +261,7 @@ function Project.battleMon(view, data, opts)
   local sp = data.species[view.national]
   local legacy = opts.legacyPresent ~= false
   local ivs, evs = Project.ivs(view), Project.evs(view)
-  local nature = (not legacy and view.gen == 3) and view.nature or Policy.NATURE_NEUTRAL
+  local nature = (not legacy and view.gen >= 3) and view.nature or Policy.NATURE_NEUTRAL
   local level = view.level
   local stats = Project.stats3(sp.base, level, ivs, evs, nature, view.national)
   local moves = {}
@@ -272,7 +282,7 @@ function Project.battleMon(view, data, opts)
     gender = traits.gender, shiny = traits.shiny, unownLetter = traits.unownLetter,
     sourceGen = view.gen, rental = opts.rental or nil,
   }
-  if not legacy and view.gen == 3 then
+  if not legacy and view.gen >= 3 then
     out.ability, out.abilityNum, out.personality = view.ability or 0, view.abilityNum, view.personality
     out.item = tonumber(view.item) or 0
   end

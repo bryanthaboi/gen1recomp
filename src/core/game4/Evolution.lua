@@ -122,6 +122,23 @@ local function quick(cart,p,record,species,method)
   Evolution.after(cart,p,record,method)
 end
 
+-- src/pokemon.c:2847
+function Evolution.traded(cart,p,record)
+  if record.egg or record.item==229 and record.species~=64 then return end
+  local data=Binary.reader(cart:member("a/0/3/4",record.species))
+  local game=DSHooks.owner(p)
+  for pos=0,math.min(data.size,42)-6,6 do
+    local method,param,target=data.u16(pos),data.u16(pos+2),data.u16(pos+4)
+    if target~=0 and DSHooks.evolves(game,record,method,param,target,"trade",function()
+      return method==5 or method==6 and param==record.item
+    end) then
+      if method==6 then record.item=nil end
+      quick(cart,p,record,target,method)
+      return target
+    end
+  end
+end
+
 -- opts.cancel: B stops it. opts.battle: it comes after a battle. done gets
 -- whether it evolved. Without a game there is nothing to show it on.
 function Evolution.play(game,cart,p,record,species,method,opts,done)

@@ -237,8 +237,9 @@ function F.cacheRoot(version)
   local home = os.getenv("HOME")
   if not home or home == "" then return nil end
   local prefix = require("src.core.GameVersion").cachePrefix(version)
-  local probe = require("src.core.GameVersion").generation(version) == 3 and "data/generated/gba/pokemon/names.lua"
-    or "data/generated/pokemon.lua"
+  local gen = require("src.core.GameVersion").generation(version)
+  local probe = gen == 3 and "data/generated/gba/pokemon/names.lua" or "data/generated/pokemon.lua"
+  if gen > 3 then probe = require("src.import.gen" .. gen .. ".Cart").fileFor(gen == 5 and "a/1/2/3" or "a/0/0/2") end
   local ids = {}
   local env = os.getenv("POKEPORT_IDENTITY")
   if env and env ~= "" then ids[#ids + 1] = env end

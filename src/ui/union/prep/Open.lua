@@ -6,9 +6,11 @@ Open.RENDERERS = {
   [1] = "src.ui.union.prep.Gen1BattlePrep",
   [2] = "src.ui.union.prep.Gen2BattlePrep",
   [3] = "src.ui.union.prep.Gen3BattlePrep",
+  [4] = "src.ui.union.ds.BattlePrep",
+  [5] = "src.ui.union.ds.BattlePrep",
 }
 
-function Open.source(game, gen)
+function Open.source(game, gen, version)
   if gen == 3 then
     local session = game and game.session
     if not session then
@@ -19,6 +21,18 @@ function Open.source(game, gen)
     local PartyView = require("src.core.game3.battle.party_view")
     local party = PartyView.fromSession(session.party, session.move_overlay)
     return { party = party, save = { storage = session.storage }, generation = 3 }
+  end
+  if gen > 3 then
+    local source = { party = {}, boxes = {}, generation = gen }
+    for _, entry in ipairs(require("src.online.union.TradeTxn").newAdapter(game, version):owned()) do
+      if entry.ref.where == "party" then
+        source.party[entry.ref.index] = entry.rec
+      else
+        source.boxes[entry.ref.box] = source.boxes[entry.ref.box] or {}
+        table.insert(source.boxes[entry.ref.box], entry.rec)
+      end
+    end
+    return source
   end
   local save = game and game.save or {}
   return { party = save.party or {}, save = save, generation = gen }
@@ -50,7 +64,7 @@ function Open.model(game, room, prep, opts)
   return Model.new({
     version = version, gen = gen, data = opts.data, prep = prep,
     opponent = opts.opponent or Open.opponent(room, prep),
-    gameplayMods = mods, owned = opts.owned or Open.source(game, gen), rules = opts.rules,
+    gameplayMods = mods, owned = opts.owned or Open.source(game, gen, version), rules = opts.rules,
   })
 end
 
