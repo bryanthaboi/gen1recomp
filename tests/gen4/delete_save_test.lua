@@ -74,7 +74,7 @@ local function start()
   hold(combo)
   run(game,2)
   check(game.title.wipeAt and game.title.mode=="title","it fades to black")
-  run(game,12)
+  run(game,18)
   release()
   check(game.title.delete and game.title.mode=="delete" and game.quiet,"and the music stops")
   return game

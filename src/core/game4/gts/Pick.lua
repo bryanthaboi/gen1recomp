@@ -14,7 +14,8 @@ local function spot(i)
   return 19+(i-1)%6*26,36+floor((i-1)/6)*23
 end
 
-local function slots(self,box)
+Pick.boxCount=18
+function Pick:slots(box)
   local out={}
   for i=1,perBox do
     if box==0 then out[i]=self.player.party[i] else out[i]=self.store:inBox(box-1,i-1) end
@@ -22,7 +23,7 @@ local function slots(self,box)
   return out
 end
 
-local function reference(self,box,slot)
+function Pick:reference(box,slot)
   if box==0 then return {where="party",index=slot} end
   local mon=self.store:inBox(box-1,slot-1)
   for i,other in ipairs(self.player.box) do if other==mon then return {where="box",index=i} end end
@@ -30,10 +31,8 @@ end
 
 function Pick:grid(page)
   local g,kit=love.graphics,self.kit
-  kit:back(2)
-  g.draw(kit:layer(13,38,2))
-  g.draw(kit:layer(13,27,2))
-  self:put(page.box==0 and self:text(92) or self.store:name(page.box-1,self.game.dialogue),84,5,false,"center")
+  self:backdrop("grid")
+  self:put(page.box==0 and self:text(92) or self:boxName(page.box),84,5,false,"center")
   kit:print(self:text(238),216,129,2,0,1,3,"center")
   kit:sprite("main",39,14,12)
   kit:sprite("main",38,154,12)
@@ -44,7 +43,7 @@ function Pick:grid(page)
     if mon then
       x,y=spot(i)
       g.setColor(1,1,1)
-      if mon.egg then kit.ui:icon(mon,x-16,y-16,0) else kit:icon(mon.species,Forms.of(mon),x-16,y-16) end
+      self:small(mon,x-16,y-16)
       if (mon.item or 0)>0 then kit:sprite("main",Mail.is(mon.item) and 41 or 40,x,y+6) end
     end
   end
@@ -54,6 +53,11 @@ function Pick:grid(page)
     if page.at==cancel then g.rectangle("line",190.5,125.5,53,21) else g.rectangle("line",31.5,1.5,105,22) end
     g.setColor(1,1,1)
   end
+end
+
+function Pick:boxName(box) return self.store:name(box-1,self.game.dialogue) end
+function Pick:small(mon,x,y)
+  if mon.egg then self.kit.ui:icon(mon,x,y,0) else self.kit:icon(mon.species,Forms.of(mon),x,y) end
 end
 
 local function touched(x,y)
@@ -77,7 +81,7 @@ local function move(at,key)
   else return row==4 and col==5 and cancel or col==5 and at-5 or at+1 end
 end
 
-local function look(self,page)
+function Pick:look(page)
   local list,at,places={},1,{}
   for i=1,perBox do
     if page.slots[i] then
@@ -99,7 +103,7 @@ end
 function Pick:pick(trading)
   local before=self.picked or {box=0,at=1}
   local page={lower=self.grid,caption=trading and 234 or 236,box=before.box,at=before.at}
-  page.slots=slots(self,page.box)
+  page.slots=self:slots(page.box)
   self:turn(page)
   self:say(trading and 17 or 21)
   while true do
@@ -108,8 +112,8 @@ function Pick:pick(trading)
     local way=hit=="next" and 1 or hit=="before" and -1 or key=="r" and 1 or key=="l" and -1
       or page.at==title and (key=="right" and 1 or key=="left" and -1)
     if way then
-      page.box=(page.box+way)%19
-      page.slots=slots(self,page.box)
+      page.box=(page.box+way)%(self.boxCount+1)
+      page.slots=self:slots(page.box)
       self:effect("page")
       hit=nil
     elseif key=="up" or key=="down" or key=="left" or key=="right" then
@@ -131,10 +135,10 @@ function Pick:pick(trading)
           self:say(18,{self:called(mon)})
           local what=self:choice(trading and {87,88,89} or {98,99,100})
           if what==1 then
-            look(self,page)
+            self:look(page)
             self.picked.at=page.at
           elseif what==2 then
-            local ref=reference(self,page.box,page.at)
+            local ref=self:reference(page.box,page.at)
             local why=self.cargo:refusal(ref)
             if why then
               self:effect("refuse")

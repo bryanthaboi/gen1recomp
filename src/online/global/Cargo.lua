@@ -137,7 +137,8 @@ function Cargo:give(mon)
   end, ref
 end
 
-function Cargo:trade(sent, mon)
+function Cargo:trade(sent, mon, partner)
+  self.adapter.peerName = partner
   local _, ref = self:give(sent)
   local came = Project.copy(mon)
   local _, evolved = self.adapter:put(ref, mon)

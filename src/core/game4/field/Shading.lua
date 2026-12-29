@@ -10,9 +10,27 @@ local vertex = [[
   uniform vec3 material[4]; // diffuse, ambient, specular, emission (RGB5)
   uniform float lightMask;
   uniform float lightOn[4];
+  uniform bool exactLight;
   varying vec3 illumination;
 
+  vec3 shadeExact(vec3 n, vec3 eye) {
+    vec3 rgb = material[3];
+    for (int i=0; i<4; i++) {
+      if (lightOn[i] > 0.5) {
+        float diffuse = -dot(n, lightDir[i]);
+        float shine = 0.0;
+        if (diffuse > 0.0) {
+          float facing = diffuse + dot(n, eye);
+          shine = clamp(facing*facing / (1.0 - dot(lightDir[i], eye)) - 1.0, 0.0, 1.0);
+        }
+        rgb += lightRGB[i] * (material[0]*max(diffuse, 0.0) + material[1] + material[2]*shine) / 32.0;
+      }
+    }
+    return min(floor(rgb + 0.001), vec3(31.0)) + 1.0;
+  }
+
   vec3 shade(vec3 n, vec3 eye) {
+    if (exactLight) return shadeExact(n, eye);
     vec3 rgb = material[3];
     for (int i=0; i<4; i++) {
       if (lightOn[i] > 0.5) {
@@ -91,6 +109,7 @@ local outline = [[
   uniform vec3 ink[4];
   uniform bool quantize;
   uniform bool dark;
+  uniform bool smoothed;
   uniform Image fog;
 
   bool edge(vec3 p, vec2 uv) {
@@ -106,7 +125,12 @@ local outline = [[
       float id = floor(p.r * 255.0 + 0.5) - 1.0;
       vec3 rgb = id < 8.0 ? ink[0] : id < 16.0 ? ink[1] : id < 24.0 ? ink[2] :
                  id < 32.0 ? ink[3] : vec3(4.0);
-      return vec4(rgb * (8.0 / 255.0), 1.0);
+      rgb *= 8.0 / 255.0;
+      if (smoothed) {
+        vec2 from = edge(p, uv-dx) ? uv-dx : edge(p, uv+dx) ? uv+dx : edge(p, uv-dy) ? uv-dy : uv+dy;
+        rgb = (rgb + Texel(tex, from).rgb) * 0.5;
+      }
+      return vec4(rgb, 1.0);
     }
     vec4 result = Texel(tex, uv);
     // Ground polygons that share an edge but not its corners can leave one
@@ -143,7 +167,8 @@ end
 -- AreaDataManager_Load and the special edge color table in Violet Gym.
 local gray, black = {4,4,4}, {0,0,0}
 local gym = {black, {9,9,9}, {16,11,4}, {20,28,31}}
-function Shading.finish(g, edges, colors, kind, map, dark)
+function Shading.finish(g, edges, colors, kind, map, dark, smooth)
+  edges:send("smoothed", smooth or false)
   edges:send("quantize", kind~=nil)
   edges:send("dark", dark or false)
   if map==135 then edges:send("ink", unpack(gym))
@@ -172,6 +197,7 @@ local identityUV, straight = {1,1,0,0}, {0,0}
 function Shading.bind(program, entry, kind, edges)
   program:send("fieldColors", entry ~= nil)
   program:send("fieldSkew", straight)
+  program:send("exactLight", entry~=nil and entry.exact or false)
   local lastMaterial, lastMask, lastId, lastPass, lastUV, lastFog
   local lastSkew = straight
   if entry then

@@ -30,7 +30,7 @@ T.raises(function() Scripts.decode(words(999)) end, "instruction", "unknown opco
 local emitter = zeros(16) .. words(4096) .. zeros(14) .. word(0x7fff) .. zeros(8)
   .. words(4096) .. word(4096) .. word(2) .. zeros(8) .. word(1) .. word(4)
   .. zeros(4) .. string.char(1,31) .. zeros(5) .. string.char(1) .. zeros(12)
-local texture = " TPS" .. words(0x14003,32,64,32,0,0,96) .. string.char(0x21)
+local texture = " TPS" .. words(0x17003,32,64,32,0,0,96) .. string.char(0x21)
   .. zeros(31) .. word(0) .. word(31) .. word(992) .. zeros(26)
 local spa = " APS" .. words(0) .. word(1) .. word(1) .. zeros(12) .. words(120,0) .. emitter .. texture
 T.raises(function() Particles.decode(spa:sub(1, -2)) end, "texture", "truncated SPA texture")

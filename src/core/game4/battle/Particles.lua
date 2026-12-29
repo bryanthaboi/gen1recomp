@@ -80,7 +80,8 @@ function Particles.decode(data)
       and (f==1 or f==2 or f==3 or f==6),"invalid SPA texture")
     local shared=band(flags,0x20000)~=0 and set.textures[floor(flags/262144)%256]
     set.textures[i]={offset=shared and shared.offset or p+32,format=f,clear=band(flags,65536)~=0,
-      mirrorX=band(flags,16384)~=0,mirrorY=band(flags,32768)~=0,quads={},
+      wrapX=band(flags,4096)~=0 and (band(flags,16384)~=0 and "mirroredrepeat" or "repeat") or "clamp",
+      wrapY=band(flags,8192)~=0 and (band(flags,32768)~=0 and "mirroredrepeat" or "repeat") or "clamp",quads={},
       width=w,height=h,palette=p+r.u32(p+12)}
     p=p+size
   end
@@ -105,7 +106,7 @@ function Particles.texture(g,set,i)
     local data=love.image.newImageData(tex.width,tex.height,"rgba8",bytes)
     tex.image=g.newImage(data)
     tex.image:setFilter("nearest","nearest")
-    tex.image:setWrap(tex.mirrorX and "mirroredrepeat" or "repeat",tex.mirrorY and "mirroredrepeat" or "repeat")
+    tex.image:setWrap(tex.wrapX,tex.wrapY)
     data:release()
   end
   return tex
@@ -257,7 +258,7 @@ function Particles.draw(g,anim)
   g.setColor(1,1,1)
 end
 -- One tick of a particle system, from the rows of anim/Spl's list.
-function Particles.show(g,set,list,transform)
+function Particles.show(g,set,list,transform,before)
   for i=1,#list,14 do
     local tex=Particles.texture(g,set,list[i])
     if tex and list[i+9]>0 then
@@ -270,6 +271,7 @@ function Particles.show(g,set,list,transform)
       if s<0 then x,y,ax,ay=x+2*ax,y+2*ay,-ax,-ay end
       if t<0 then x,y,bx,by=x-2*bx,y-2*by,-bx,-by end
       transform:setMatrix(2*ax/w,-2*bx/h,0,x, 2*ay/w,-2*by/h,0,y, 0,0,1,0, 0,0,0,1)
+      if before then before(i) end
       g.setColor(list[i+10]/31,list[i+11]/31,list[i+12]/31,list[i+9]/31)
       g.draw(tex.image,tex.quads[key],transform)
     end

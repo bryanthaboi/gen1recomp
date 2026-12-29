@@ -437,6 +437,7 @@ end
 
 local function screen(g,index)
   local m=g.cover and g.cover.view or g.mode
+  if g.global then return g.global:paint(index) end
   if m=="credits" then return require("src.core.game5.CreditsView").draw(g,index) end
   if m=="musical" then return require("src.core.game5.activities.MusicalView").draw(g,index) end
   if m=="summit" then return require("src.core.game5.field.Summit").draw(g,index) end

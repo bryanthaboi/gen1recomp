@@ -210,9 +210,7 @@ return function(game)
   -- 1) Title screen: skip opening movie, then wait until logo is opaque and
   -- "Touch to Start" is visible (Flight.overlay: tick ~100 at 30 Hz).
   assert(game.title, "Expected HeartGold title at boot")
-  if game.title.opening then
-    tap("z")
-  end
+  while game.title.opening do tap("z") end
   assert(not game.title.opening and game.title.mode == "title", "Expected title flight after skip")
   tick(200)
   capture("title", "Title Screen (Ho-Oh / Touch to Start)",

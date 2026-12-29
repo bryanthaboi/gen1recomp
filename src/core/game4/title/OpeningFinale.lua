@@ -2,8 +2,11 @@
 -- sequences and VBlank scroll tasks advance twice per scene tick.
 local Animation = require("src.import.gen5.Animation")
 local Art = require("src.core.game4.UiArt")
-local Finale = {duration=382}
-local floor, sin, cos = math.floor, math.sin, math.cos
+local Particles = require("src.core.game4.battle.Particles")
+local Spl = require("src.core.game4.battle.anim.Spl")
+local Finale = {}
+local floor = math.floor
+local function truncate(v) return (math.modf(v)) end
 
 local function clamp(v) return math.min(1,math.max(0,v)) end
 
@@ -18,129 +21,103 @@ local function animate(movie,pal,seq,t)
   movie:sprite(pal+1,pal+3,pal,f.index,128+f.translate_x,96+f.translate_y)
 end
 
--- Approximate the three SPL emitters behind each starter with reusable
--- pixel textures. Keep them deterministic, independent of the game's RNG.
-local function texture(size,pixel)
-  local pixels={}
-  for y=0,size-1 do
-    for x=0,size-1 do
-      local u,v=(2*x+1)/size-1,(2*y+1)/size-1
-      local a=pixel(u,v,math.sqrt(u*u+v*v))
-      pixels[#pixels+1]=string.char(255,255,255,math.floor(255*clamp(a)))
-    end
-  end
-  local data=love.image.newImageData(size,size,"rgba8",table.concat(pixels))
-  local image=love.graphics.newImage(data)
-  image:setFilter("nearest","nearest")
-  data:release()
-  return image
-end
+-- src/intro_movie_scene_4.c:60
+local starters={{85,51,2,{6,7,8}},{93,106,1,{3,4,5}},{89,152,2,{0,1,2}}}
+local bank,member="a/0/5/9",4
 
-local function particleArt(movie)
-  if movie.finaleArt then return movie.finaleArt end
-  local art={
-    wind=texture(64,function(x,y,r)
-      local angle=math.atan2(y,x)
-      local streak=cos(4*angle+19*r)+cos(8*angle+36*r)
-      return (0.62+0.22*streak)*clamp((1-r)*3)*clamp(4*r)
-    end),
-    spray=texture(96,function(x,y,r)
-      local grain=(sin(x*1357+y*847)*457)%1
-      local foam=cos(math.atan2(y,x)*7+12*r+sin(x*21)*sin(y*14))
-      return (0.5+0.44*foam+0.33*grain)*clamp((1-r)*5)*clamp((r-0.18)*3)
-    end),
-    ember=texture(20,function(x,y,r)
-      return clamp(1.3-r*1.6)+0.25*sin(x*17)*cos(y*29)*clamp((1-r)*3)
-    end),
+local blend=[[
+  uniform int pass;
+  #ifdef VERTEX
+  uniform float layer;
+  vec4 position(mat4 tp, vec4 v) {
+    vec4 clip=tp*v;
+    clip.z=layer;
+    return clip;
   }
-  movie.finaleArt=art
-  return art
+  #endif
+  #ifdef PIXEL
+  uniform Image strength;
+  vec4 effect(vec4 color, Image tex, vec2 uv, vec2 px) {
+    vec4 texel=Texel(tex,uv);
+    if (pass==3) return vec4(texel.rgb,Texel(strength,uv).r);
+    float a=floor(((floor(texel.a*31.0+0.5)+1.0)*(floor(color.a*31.0+0.5)+1.0)-1.0)/32.0);
+    if (a<0.5) discard;
+    vec3 rgb=texel.rgb*color.rgb;
+    if (pass==0) return vec4(rgb,1.0);
+    if (pass==1) return vec4(rgb,(a+1.0)/32.0);
+    return vec4(vec3((a+1.0)/32.0),1.0);
+  }
+  #endif
+]]
+
+local function simulate(movie,which,calcs)
+  local p=movie.particles
+  if not p or which<p.which or which==p.which and calcs<p.calcs then
+    p={spl=Spl.new(movie.cart,bank,member,Spl.random(0)),which=0,calcs=0}
+    movie.particles=p
+  end
+  while p.which<which do
+    while #p.spl.emitters>0 do p.spl:update() end
+    p.which,p.calcs=p.which+1,0
+    for _,id in ipairs(starters[p.which][4]) do
+      local m=p.spl:emit(id)
+      m.x,m.y,m.z=m.res.x,m.res.y,m.res.z+64 -- src/intro_movie_scene_4.c:484
+    end
+  end
+  while p.calcs<calcs do
+    p.spl:update()
+    p.calcs=p.calcs+1
+  end
+  return p.spl:list()
 end
 
-local function spiral(art,t,water)
+local function drawParticles(movie,list)
+  if not list then return end
   local g=love.graphics
-  local a=clamp(t/9)*clamp((30-t)/14)
-  local radius=(water and 100 or 140)*clamp(t/10)
-  local img=water and art.spray or art.wind
-  local half=water and 48 or 32
-  for i=0,2 do
-    if water then g.setColor(0.17,0.68,1,a*0.53)
-    else g.setColor(0.54,1,0.52,a*0.41) end
-    local s=radius*(1+0.08*i)/half
-    g.draw(img,128,96,t*(0.14+0.018*i)+i*1.7,s,s,half,half)
+  local art=movie.particleArt
+  if not art then
+    art={set=Particles.decode(movie.cart:member(bank,member)),transform=love.math.newTransform(),
+      shader=g.newShader(blend),colors=g.newCanvas(512,384,{dpiscale=1}),
+      strength=g.newCanvas(512,384,{dpiscale=1})}
+    art.colors:setFilter("nearest","nearest")
+    art.strength:setFilter("nearest","nearest")
+    movie.particleArt=art
   end
-  for i=1,28 do
-    local age=t-i*0.54
-    local opacity=clamp(age/5)*clamp((32-age)/8)
-    local angle=2.4*i+age*0.11
-    local r=age*(3+i%3)
-    local x,y=floor(128+r*cos(angle)),floor(96+r*sin(angle)*0.82)
-    if opacity>0 and water then
-      if i%2==0 then
-        local b=3+i%6
-        g.setColor(0.55,0.94,1,opacity*0.3)
-        g.circle("fill",x,y,b,12)
-        g.setColor(1,1,1,0.8*opacity)
-        g.rectangle("fill",x-2,y-b+1,3,2)
-      end
-      for j=1,18 do
-        local q=r*2.7+j*3
-        g.setColor(0.8,0.95,1,opacity*0.43)
-        g.rectangle("fill",floor(128+q*cos(angle+j*0.17)),floor(96+q*sin(angle+j*0.17)),2,2)
-      end
-    elseif opacity>0 and i%2==0 then
-      g.push()
-      g.translate(x,y)
-      g.rotate(angle+age*0.16)
-      g.setColor(0.1,0.25,0.01,opacity)
-      g.polygon("fill",-11,0,0,-5,10,0,1,5)
-      g.setColor(0.3,0.62,0.05,opacity)
-      g.polygon("fill",-9,0,0,-4,8,0,1,3)
-      g.pop()
-    elseif opacity>0 then
-      g.setColor(0.2,1,0.1,opacity*0.8)
-      g.draw(art.ember,x,y,0,1.3,1.3,10,10)
-    end
-  end
+  local shader,count=art.shader,#list/Spl.FIELDS
+  local function layers(i) shader:send("layer",(i-1)/Spl.FIELDS/(count+1)) end
+  g.push("all")
+  g.setShader(shader)
+  g.setCanvas({art.colors,depth=true})
+  g.clear(0,0,0,0,0,1)
+  shader:send("pass",0)
+  g.setBlendMode("replace","premultiplied")
+  g.setDepthMode("less",true)
+  Particles.show(g,art.set,list,art.transform,layers)
+  shader:send("pass",1)
+  g.setBlendMode("alpha","alphamultiply")
+  g.setDepthMode("greater",false)
+  Particles.show(g,art.set,list,art.transform,layers)
+  g.setCanvas(art.strength)
+  g.clear(0,0,0,1)
+  shader:send("pass",2)
+  g.setBlendMode("lighten","premultiplied")
+  g.setDepthMode()
+  Particles.show(g,art.set,list,art.transform)
+  g.pop()
+  g.push("all")
+  g.setShader(shader)
+  shader:send("pass",3)
+  shader:send("layer",0)
+  shader:send("strength",art.strength)
+  g.draw(art.colors,0,0,0,0.5,0.5)
+  g.pop()
 end
 
-local function fire(art,t)
-  local g=love.graphics
-  for i=1,32 do
-    local age=t-i%7
-    local a=clamp(age/5)*clamp((36-age)/9)
-    local angle=i*2.4
-    local r=age*(2+i%4)
-    g.setColor(1,0.42+i%3*0.16,0.12,a*0.73)
-    if i%2==0 then
-      g.draw(art.ember,128+cos(angle)*r,96+sin(angle)*r,0,0.65,0.65,10,10)
-    else
-      g.push()
-      g.translate(128,96)
-      g.rotate(angle)
-      g.polygon("fill",r-14,0,r+16,-3,r*2+36,0,r+16,3)
-      g.pop()
-    end
-  end
-  for i=1,72 do
-    local age=t-i*0.32
-    local a=clamp(age)*clamp((14-age)/7)
-    if a>0 then
-      local x=128+sin(i*4.3)*34+sin(age*0.4+i)*6
-      local y=120-8*age+cos(i*7)*16
-      local scale=2.8-age*0.14
-      g.setColor(1,0.38,0,0.68*a)
-      g.draw(art.ember,x,y,0,scale,scale,10,10)
-      g.setColor(1,0.82,0.05,0.72*a)
-      g.draw(art.ember,x,y,0,scale*0.56,scale*0.7,10,10)
-    end
-  end
-end
-
+local function slide(t,far) return floor(math.max(0,math.min(10,2*t))*far/10) end
 local function band(movie,n,t)
   local g=love.graphics
-  local shifting=t>=16 and t<53
-  local dx=(192-floor(192*clamp((t-16)/5))-floor(192*clamp((t-48)/5)))*(n==1 and 1 or -1)
+  local shifting=t>=13 and t<50
+  local dx=(192-slide(t-13,192)-slide(t-45,192))*(n==1 and 1 or -1)
   local function strip(image,x)
     movie.bandQuad=movie.bandQuad or g.newQuad(0,52,256,88,256,192)
     g.draw(image,movie.bandQuad,x,52)
@@ -148,8 +125,15 @@ local function band(movie,n,t)
   g.setColor(1,1,1,1)
   strip(movie:image(54,54+n,53,true),0)
   if shifting then
+    -- src/intro_movie_scene_4.c:141
+    local from,to=slide(t-45,255),slide(t-13,255)
+    if n==1 then from,to=255-to,255-from end
+    g.push("all")
+    g.setScissor(from*2,0,(to-from)*2,384)
     strip(movie:image(54,56+n,53,false),dx)
-    animate(movie,81,n-1,math.max(0,t-17))
+    if dx~=0 then strip(movie:image(54,56+n,53,false),dx-(dx>0 and 256 or -256)) end
+    g.pop()
+    if t>=14 then animate(movie,81,n-1,floor(t)-14) end
   end
 end
 
@@ -161,15 +145,15 @@ local function wipe(top,bottom)
   g.setColor(1,1,1,1)
 end
 
-local function starters(movie,game,t)
-  local n=t>=110 and t<156 and 1 or 2
-  local pal=n==1 and 93 or t<110 and 85 or 89
-  local age=t-(n==1 and 110 or t<110 and 55 or 156)
-  movie.single=t<55 and 1 or n
+local function battle(movie,game,t)
+  local tick=floor(t)
+  local which=tick<106 and 1 or tick<152 and 2 or 3
+  local pal,start,n=starters[which][1],starters[which][2],starters[which][3]
+  movie.single=t<50 and 1 or n
   for screen=1,2 do
     if movie:screen(game,screen) then
       local g=love.graphics
-      if not game.dualScreen and t<55 then
+      if not game.dualScreen and t<50 then
         -- Both trainer portraits fit one LCD at native resolution.
         g.push()
         g.translate(0,-48)
@@ -180,25 +164,23 @@ local function starters(movie,game,t)
       else
         band(movie,screen,t)
       end
-      if screen==n and age>=0 and age<48 then
-        local art=particleArt(movie)
-        if age>=2 then
-          if pal==93 then fire(art,age+1) else spiral(art,age-1,pal==89) end
-        end
+      if screen==n and tick>start then
+        drawParticles(movie,simulate(movie,which,math.max(0,tick-start-2)))
         g.setColor(1,1,1,1)
-        if age<38 then animate(movie,pal,0,age) end
+        if tick-start-1<38 then animate(movie,pal,0,tick-start-1) end
       end
-      local black=96-floor(96*clamp((t-3)/10)*clamp((230-t)/26))
+      local black=tick<201 and 96-floor(96*clamp(tick/10)) or floor(96*clamp((tick-201)/26))
       wipe(black,black)
     end
   end
 end
 
-local function sky(movie,game,t)
+-- src/intro_movie_scene_5.c:84
+local function sky(movie,game,field)
   local g=love.graphics
   movie.single=2
-  -- The VBlank task commits the first scroll one field after setup.
-  local scroll=floor(64*clamp((2*(t-290)-1)/73))
+  local t=floor(field/2)
+  local scroll=truncate(64*clamp((field-80)/73))
   for n=1,2 do
     if movie:screen(game,n) then
       g.setColor(1,1,1,1)
@@ -209,28 +191,29 @@ local function sky(movie,game,t)
         -- Overlay the shooting star above Suicune on the same sky.
         g.draw(movie:image(59,63,39,false,256,256),0,scroll)
       end
-      if n==1 then wipe(192-floor(192*clamp((t-270)/18)),0)
+      if n==1 then wipe(192-floor(192*clamp((t-19)/18)),0)
       else
-        local black=96-floor(96*clamp((t-250)/18))
+        local black=96-floor(96*clamp((t+1)/18))
         wipe(black,black)
       end
-      movie:fade(1,floor(16*clamp((t-311.5)/50))/16)
+      movie:fade(1,movie.level(t-60,50,0,16))
     end
   end
 end
 
-function Finale.draw(movie,game,tick)
-  local t=floor(tick)
-  if t<230 then starters(movie,game,t)
-  elseif t<250 then
+local skyStart=495
+function Finale.draw(movie,game,field)
+  local t=field/2
+  if t<229 then battle(movie,game,t)
+  elseif field<skyStart then
     movie.single=2
     for n=1,2 do
       if movie:screen(game,n) then
-        wipe(192,0)
-        if n==2 and t>=233 and t<245 then animate(movie,81,2,t-233) end
+        love.graphics.clear(0,0,0,1,0,1)
+        if n==2 and t>=231 and t<244 then animate(movie,81,2,floor(t)-231) end
       end
     end
-  else sky(movie,game,t) end
+  else sky(movie,game,field-skyStart) end
 end
 
 return Finale

@@ -16,7 +16,7 @@ local function busy(self,id,run)
   return unpack(out,1,4)
 end
 
-local function watch(self,out)
+function Desk:watch(out)
   local with=out.with or {name=self:text(233)}
   self:both(16)
   self.detail=Film.show(self.game,out.sent,out.came or out.mon,with.name,out.kind=="deposit",function() self.detail=nil end)
@@ -27,14 +27,23 @@ local function watch(self,out)
   self:fade(0,3)
 end
 
+function Desk:evolvedText(out)
+  local text=self.game.dialogue:message(197,918,{self:called(out.came),self:species(out.evolved)},true) or ""
+  return (text:gsub("[\r\f]",""))
+end
+function Desk:returnedText(out)
+  local text=self.game.dialogue:message(179,5,{"",self:called(out.mon)},true) or ""
+  return (text:gsub("[\r\n\f]+$",""))
+end
+
 -- What became of the Pokémon that was at the GTS.
 local function report(self,out,quiet)
   self.waiting=out.what=="waiting" and out or nil
   self.stuck=out.what=="offline" or out.what=="full" or out.what=="not_saved"
   if out.what=="received" then
-    watch(self,out)
+    self:watch(out)
     if out.evolved then
-      self:write((self.game.dialogue:message(197,918,{self:called(out.came),self:species(out.evolved)},true) or ""):gsub("[\r\f]",""))
+      self:write(self:evolvedText(out))
       self:pause()
     end
     if out.unsaved then self:tell(38) end
@@ -42,7 +51,7 @@ local function report(self,out,quiet)
     if out.refusal=="gone" then self:tell(147)
     elseif out.refusal then self:tell(troubles[out.refusal] or 26) end
     if not quiet or out.refusal or out.why~="void" then
-      self:write((self.game.dialogue:message(179,5,{"",self:called(out.mon)},true) or ""):gsub("[\r\n\f]+$",""))
+      self:write(self:returnedText(out))
       self:pause()
     end
   elseif out.what=="refused" then
@@ -75,9 +84,10 @@ local function deposit(self)
   end
 end
 
+function Desk:ratio(species) return self.cart:member("a/0/0/2",Forms.index(species,0)):byte(17) end
 -- src/gts/gts_wanted.c:340. A species of only one kind has no choice of it.
 function Desk:decide(want,depositing)
-  local ratio=self.cart:member("a/0/0/2",Forms.index(want.species,0)):byte(17)
+  local ratio=self:ratio(want.species)
   want.gender=ratio==255 and 3 or ratio==254 and 2 or ratio==0 and 1 or nil
   if not want.gender then
     self:say(10)
@@ -183,14 +193,14 @@ local function search(self)
       local species=self:chooseSpecies()
       if species then
         want.species,found,page.found=species,nil,nil
-        local ratio=self.cart:member("a/0/0/2",Forms.index(species,0)):byte(17)
+        local ratio=self:ratio(species)
         want.gender=ratio==255 and 3 or ratio==254 and 2 or ratio==0 and 1 or 0
       end
       self:say(8)
     elseif hit==2 then
       if not want.species then self:say(12)
       else
-        local ratio=self.cart:member("a/0/0/2",Forms.index(want.species,0)):byte(17)
+        local ratio=self:ratio(want.species)
         if ratio>0 and ratio<254 then
           self:say(10)
           local gender=self:chooseGender()

@@ -331,7 +331,7 @@ C[0xa6] = function(s)
   s.g.audio:effect(s.effect)
 end
 C[0xa7] = function(s)
-  assert(s.effect,"stop without effect")
+  if not s.effect then return end
   s.g.audio:stopEffect(s.effect)
   s.effect=nil
 end
@@ -369,6 +369,7 @@ C[0xb0] = function(s)
   s.prompt,s.menu=nil,nil
   if prompt and not s.balance and #m==2 and m[1].label=="Yes" and m[2].label=="No" then
     local answer=s.g:ask(prompt,m.cursor==1)
+    s.limit.left=4096
     return s:write(m.dest,m[answer and 1 or 2].value)
   end
   if prompt then s.g:say(prompt) end
@@ -379,6 +380,7 @@ C[0xb0] = function(s)
   repeat
     index=require("src.core.game5.menu.Services").choose(s.g,title,rows,math.min(m.cursor+1,#rows))
   until index or m.cancel
+  s.limit.left=4096
   -- Overlay 10 +0x57f4 returns 0xfffe for B.
   s:write(m.dest,index and m[index].value or 0xfffe)
 end
@@ -541,6 +543,8 @@ end
 C[0x103] = function(s)
   local dest,mode=s:word(),s:word()
   if mode==5 then return s:write(dest,6-#s.g.player.party) end
+  -- Bad Eggs, which a save here cannot hold.
+  if mode==4 then return s:write(dest,0) end
   assert(mode<=2,"unsupported party count")
   local count=0
   for _,mon in ipairs(s.g.player.party) do
@@ -719,4 +723,5 @@ require("src.core.game5.script.Institute").install(C)
 require("src.core.game5.script.Phrases").install(C)
 require("src.core.game5.script.Collectors").install(C)
 require("src.core.game5.script.Townsfolk").install(C)
+require("src.core.game5.script.Terminal").install(C)
 return C
