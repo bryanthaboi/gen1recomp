@@ -329,6 +329,9 @@ local function inventory(g)
       back(g)
       g.buttons:draw(g.bagPick and g.text:get(3,5) or g.text:get(17,31),0,168,80,true)
     end
+    if not g.bagPick and require("src.core.game5.menu.Trash").allowed(g,id) then
+      g.buttons:draw(g.text:get(3,1),112,168,64,false)
+    end
     local row=not g.bagPick and Ready.bagRow(g)
     if row then Ready.box(g,row,88,172) end
   end
@@ -613,6 +616,7 @@ function View.tap(g,x,y)
     if g.dualScreen then return require("src.core.game5.Bag").tap(g,x,y) end
     if y>=168 and x>=176 then return g:press("b") end
     if y>=168 and x>=80 and x<112 then return g:press("y") end
+    if y>=168 and x>=112 then return g:press("select") end
     if y<168 then return g:press(x<128 and "left" or "right") end
     if x>=80 or not g.bagPick and not Inventory.usable(g.cart,g.items[g.cursor]) then return end
   elseif m=="dex" then

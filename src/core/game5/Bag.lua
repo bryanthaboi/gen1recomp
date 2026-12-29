@@ -3,14 +3,26 @@
 local Art = require("src.core.game4.UiArt")
 local Inventory = require("src.core.game5.Inventory")
 local Buttons = require("src.core.game5.menu.Buttons")
+local Mail = require("src.core.game5.Mail")
 local Ready = require("src.core.game5.menu.Ready")
+local Trash = require("src.core.game5.menu.Trash")
 local Bag = {}
 local path,common = "a/0/8/8","a/0/8/3"
 local white = {1,1,1}
 local label = {color=white,shadow={0.28,0.28,0.28}}
 local center = {color=white,shadow=label.shadow,align="center"}
 local ink = {color={11/31,10/31,10/31},shadow={20/31,20/31,21/31}}
-local function usable(g,id) return g.bagPick or Inventory.usable(g.cart,id) end
+local names={use=0,trash=1,give=3,cancel=8,check=16}
+
+local function choices(g,id)
+  local rows={}
+  if g.bagPick then rows[1]="use"
+  elseif Mail.is(id) then rows={"check","give"}
+  elseif Inventory.usable(g.cart,id) then rows[1]="use" end
+  if not g.bagPick and Trash.allowed(g,id) then rows[#rows+1]="trash" end
+  rows[#rows+1]="cancel"
+  return rows
+end
 
 local function window(g)
   local id=g.items[g.cursor]
@@ -75,8 +87,11 @@ local function actions(g,a,id)
       0,col==1 and 30 or 1,row==1 and 4 or 1)
   end
   g.font:draw(g.battle:msg(3,43,g.text:get(54,id)),8,8,ink)
-  if usable(g,id) then a.buttons:draw(g.text:get(3,g.bagPick and 5 or 0),152,144,104,g.bagDetail=="use") end
-  a.buttons:draw(g.text:get(3,8),152,168,104,g.bagDetail=="cancel",true)
+  local rows=choices(g,id)
+  for i,row in ipairs(rows) do
+    a.buttons:draw(g.text:get(3,g.bagPick and row=="use" and 5 or names[row]),152,168-24*(#rows-i),104,
+      g.bagDetail==row,row=="cancel")
+  end
 end
 
 local function lower(g,a,id)
@@ -106,7 +121,7 @@ local function lower(g,a,id)
   a.keys[0](192,168)
   a.keys[1](224,168)
   g.font:draw(g.text:get(55,page),72,172,center)
-  if id and g.bagDetail then actions(g,a,id) end
+  if id and g.bagDetail and g.mode=="bag" then actions(g,a,id) end
 end
 
 function Bag.draw(g,index)
@@ -114,6 +129,12 @@ function Bag.draw(g,index)
   love.graphics.setColor(white)
   if index==1 then upper(g,g.bagList,g.items[g.cursor])
   else lower(g,g.bagList,g.items[g.cursor]) end
+end
+
+-- Apps.open carries out "use", "give", "check" and "trash".
+function Bag.act(g,action)
+  g.bagAction=action
+  return g:resume(g.items[g.cursor])
 end
 
 function Bag.press(g,key)
@@ -125,25 +146,31 @@ function Bag.press(g,key)
   end
   if not id then return end
   if g.bagDetail then
-    if dir and usable(g,id) then
-      g.bagDetail=g.bagDetail=="use" and "cancel" or "use"
+    local rows=choices(g,id)
+    if dir then
+      for i,row in ipairs(rows) do
+        if row==g.bagDetail then
+          g.bagDetail=rows[(i-1+dir)%#rows+1]
+          return
+        end
+      end
     elseif key=="a" or key=="b" then
-      local use=key=="a" and g.bagDetail=="use"
+      local row=key=="a" and g.bagDetail
       g.bagDetail=nil
-      if use then return g:resume(id) end
+      if row and row~="cancel" then return Bag.act(g,row) end
     end
   elseif dir then g.cursor=(g.cursor-1+dir)%#g.items+1
-  elseif key=="a" then g.bagDetail=usable(g,id) and "use" or "cancel" end
+  elseif key=="a" then g.bagDetail=choices(g,id)[1] end
 end
 
 function Bag.tap(g,x,y)
   local id=g.items[g.cursor]
   if g.bagDetail then
-    if x>=152 and y>=144 and y<168 and usable(g,id) then
-      g.bagDetail="use"
-      return g:press("a")
-    end
-    return g:press("b")
+    local rows=choices(g,id)
+    local row=rows[#rows-math.floor((191-y)/24)]
+    if x<152 or not row then return g:press("b") end
+    g.bagDetail=row
+    return g:press("a")
   end
   if y>=168 then
     if x>=192 then return g:press("b") end
