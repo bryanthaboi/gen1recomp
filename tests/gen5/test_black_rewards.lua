@@ -187,7 +187,7 @@ T.same(Persistence.read(g,"slot1"),p,"party, inventory, effort and boxed form ro
 p.boxes[1][1].evs={255,255,1,0,0,0}
 T.check(not Persistence.write(g,"slot1"),"reject invalid boxed effort")
 p.boxes[1][1].evs=nil
-p.party[4].ball=17
+p.party[4].ball=26
 T.check(not Persistence.write(g,"slot1"),"reject non-ball ID")
 p.party[4].ball=14
 T.same(Persistence.read(g,"slot1"),p,"failed writes leave saved party intact")
