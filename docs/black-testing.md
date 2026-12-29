@@ -252,8 +252,7 @@ shortcut directly from source and packaged builds.
   establish an exact match to cartridge randomness.
 * **Focused module and persistence checks.** Unit suites verify cache
   validation, damaged and future save refusal, schema-1 migration, short
-  write recovery, safe refusal of raw 512 KiB `.sav` drops/F3 export
-  (preserving any existing `saves/black/full/` bytes untouched), offline
+  write recovery, cartridge `.sav` import and export, offline
   `RECOMP → UNOVA` tools (Mic Test, read-only Donor Check, local C-Gear
   cards, Dream Match practice), API 3 mod lifecycle hooks, field
   geometry, scripts, trainer records and battle rules.

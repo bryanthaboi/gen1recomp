@@ -4081,8 +4081,7 @@ function RomImporter:_importSave(version, source, force)
   local game = GameVersion.VERSIONS[version]
   if game and game.inGameSaves and not require("src.save_convert.ds.DSSave").supported(version) then
     self.saveNotice[version] = { ok = false,
-      text = version == "black" and Strings("Black cannot import cartridge saves. Your file was left unchanged.")
-        or Strings("%s manages save slots in the game. Launcher save import is unavailable.", game.label) }
+      text = Strings("%s manages save slots in the game. Launcher save import is unavailable.", game.label) }
     return
   end
   if GameVersion.VERSIONS[self.tab] or self.tab == "mods" then
