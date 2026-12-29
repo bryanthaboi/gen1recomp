@@ -51,7 +51,7 @@ local function speech(g)
     end
   end
   if not actor or actor.hidden then return end
-  local x,y=Route.project(g,actor.x,actor.y,2)
+  local x,y=Route.project(g,actor.x,actor.y,2,actor.rail)
   if x and x>0 and x<256 then return floor(x),floor(y)-10 end
 end
 
@@ -351,7 +351,7 @@ local function world(g)
   if g.host.zoom~=nil then g.field.zoom=Preferences.scale() end
   local motion=g.motion
   local t=motion and (1-motion.elapsed/motion.duration) or 0
-  g.field:draw(g.player,g.time,motion and t*motion.x or 0,motion and t*motion.y or 0,motion and motion.duration)
+  g.field:draw(g.player,g.time,motion and t*motion.x or 0,motion and t*motion.y or 0,motion and motion.duration,motion)
   if g.mode=="field" then
     Route.draw(g)
   end

@@ -4,6 +4,18 @@
 local Opening = {}
 local starter = {[495]=0,[498]=1,[501]=2}
 
+-- Member 310 entry 21 clears these two flags after the battle and sets
+-- them again before leaving. Neither actor occupies the approach while
+-- the pursuit is pending. Old saves can lack their initial hide flags.
+function Opening.restore(p)
+  if p.stage>=5 and p.map=="zone:155" and (p.vars[0x40aa] or 0)<4 then
+    for _,flag in ipairs({0x227,0x27c}) do
+      if p.flags[flag]==nil then p.flags[flag]=true end
+    end
+  end
+  return p
+end
+
 function Opening.sync(p)
   p.vars,p.flags=p.vars or {},p.flags or {}
   local function init(id,value)
@@ -39,10 +51,11 @@ function Opening.sync(p)
   if p.stage>=5 then -- Route 1, member 634
     init(0x407c,1)
     set(0x1fc)
+    if (p.vars[0x40aa] or 0)<4 then set(0x227,0x27c) end
     if not p.flags[0x21a] then set(0x21b) end
     if (p.vars[0x4082] or 0)<5 then set(0x212) end
     if (p.vars[0x4088] or 0)==0 then set(0x21c) end
   end
-  return p
+  return Opening.restore(p)
 end
 return Opening

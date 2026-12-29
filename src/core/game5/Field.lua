@@ -213,11 +213,19 @@ end
 function Field:objectAt(p,x,y)
   local z = self:zone(p.map)
   if not z then return end
+  local moved=p.services and p.services.signs and p.services.signs[p.map]
   for _,a in ipairs(self:actors(p)) do
-    if not a.hidden and x==a.x and y==a.y then return a end
+    -- The library shelf is the moving model for the four book signs.
+    if not a.hidden and x==a.x and y==a.y
+      and not (z.id==18 and a.id==3 and a.model==185) then return a end
   end
   for _,sign in ipairs(z.signs) do
-    if x==sign.x and y==sign.y then return sign end
+    local pos=moved and moved[sign.id] or sign
+    if pos.x==x and pos.y==y then
+      if pos==sign then return sign end
+      return {id=sign.id,kind=sign.kind,type=sign.type,script=sign.script,
+        facing=sign.facing,x=x,y=y,height=pos.height}
+    end
   end
 end
 
@@ -262,9 +270,34 @@ local function coordinate(n)
   return type(n)=="number" and n>=0 and n<=65535 and n%1==0
 end
 
-local function terrain(block,x,y)
+-- nil selects the ground, true the log, false an invalid transition.
+-- A player underneath can cross the log but cannot climb its side.
+local function layer(block,p,x,y)
+  local pos=x%32+y%32*32
+  local log=block.logs and block.logs[pos]
+  local dx,dy=x-(p.x or x),y-(p.y or y)
+  if dx==0 and dy==0 then
+    if p.upper~=nil then return p.upper==true and log~=nil end
+    return
+  end
+  if math.abs(dx)+math.abs(dy)~=1 then return end
+  local d=dx+dy*32
+  local from=pos-d
+  local prev=block.logs and block.logs[from]
+  if p.upper or prev and block.r.u32(block.grid+from*8)==prev.height then
+    if not prev or math.abs(d)~=prev.stride then return false end
+    if log==prev then return true end
+    if from~=prev.first and from~=prev.last then return false end
+  end
+  if log then
+    if pos==log.first and d==log.stride or pos==log.last and d==-log.stride then return true end
+    if block.r.u32(block.grid+pos*8)==log.height then return false end
+  end
+end
+
+local function terrain(block,x,y,upper)
   if not block or not block.grid then return "wall" end
-  local pos = block.grid+(x%32+y%32*32)*8
+  local pos = (upper and block.upper or block.grid)+(x%32+y%32*32)*8
   local attr,flags = block.r.u16(pos+4),block.r.u16(pos+6)
   if flags%2==1 or attr>=61 and attr<=68 then return "wall" end
   return (attr==4 or attr==6) and "grass" or "floor"
@@ -275,7 +308,10 @@ function Field:attribute(p,x,y)
   local index,owner=self:cell(p,floor(x/32),floor(y/32))
   if self:mapName(owner)~=p.map then return end
   local b=self:block(index)
-  if b and b.grid then return b.r.u16(b.grid+(x%32+y%32*32)*8+4) end
+  if b and b.grid then
+    local upper=layer(b,p,x,y)
+    if upper~=false then return b.r.u16((upper and b.upper or b.grid)+(x%32+y%32*32)*8+4) end
+  end
 end
 
 -- The destination's direction faces away from the door. Test the landing
@@ -308,7 +344,9 @@ function Field:tile(p,x,y)
   local map = self:mapName(owner)
   local z = self:zone(map)
   if not z then return "wall" end
-  local kind = terrain(block,x,y)
+  local upper=layer(block,p,x,y)
+  if upper==false then return "wall" end
+  local kind = terrain(block,x,y,upper)
   if map~=p.map then
     if kind=="wall" or z.matrix~=self:zone(p.map).matrix then return "wall" end
     local dest = setmetatable({map=map,x=x,y=y},{__index=p})
@@ -331,7 +369,11 @@ function Field:tile(p,x,y)
   if obj and obj.kind~="sign" then return obj.kind end
   for i=0,z.warpCount-1 do
     local warp = z.warps[i]
-    if contains(warp,x,y) then return self:warp(p,warp.zone,warp.anchor) or "wall" end
+    if contains(warp,x,y) then
+      -- The staircase can also be approached from behind the shelf.
+      if z.id==18 and warp.zone==19 and (p.vars and p.vars[0x408a] or 0)<7 then return "wall" end
+      return self:warp(p,warp.zone,warp.anchor) or "wall"
+    end
   end
   if obj and (obj.type==1 or kind=="wall") then return "sign" end
   if kind=="wall" and p.services then
@@ -343,13 +385,27 @@ function Field:tile(p,x,y)
       end
     end
   end
-  return kind
+  return kind,nil,upper
 end
 
-function Field:draw(p,time,offsetX,offsetY,stepDuration)
+-- A ledge is still a wall for interactions, scripts and save validation.
+-- Only a walking step from its high side can reach the lower tile.
+function Field:ledge(p,x,y)
+  if p.upper or p.rail or p.y~=y or math.abs(x-p.x)~=1 then return end
+  local dx=x-p.x
+  if self:attribute(p,x,y)~=(dx==1 and 114 or 115) then return end
+  if self:tile(p,x,y)~="wall" or self:objectAt(p,x,y) then return end
+  local landing=x+dx
+  local kind=self:tile(p,landing,y)
+  if (kind=="floor" or kind=="grass") and not self:objectAt(p,landing,y) then
+    return kind,landing,y
+  end
+end
+
+function Field:draw(p,time,offsetX,offsetY,stepDuration,motion)
   self.arrival = nil
   if not self.scene then self.scene = require("src.core.game5.field.Scene").new(self) end
-  self.scene:draw(p,time,offsetX or 0,offsetY or 0,stepDuration)
+  self.scene:draw(p,time,offsetX or 0,offsetY or 0,stepDuration,motion)
 end
 
 function Field.drawArrival(g,elapsed)

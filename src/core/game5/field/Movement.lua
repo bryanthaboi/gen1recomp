@@ -41,8 +41,14 @@ local function play(a,at)
     for _=1,math.max(1,n) do
       local dir = directions[cmd%4]
       if cmd>=8 and cmd<20 then add(a,cmd<12 and 16 or cmd<16 and 8 or 4,dir,true)
+      elseif cmd>=20 and cmd<=23 then add(a,4,dir,true)
       elseif cmd>=76 and cmd<=79 then add(a,6,dir,true)
+      elseif cmd>=164 and cmd<=166 then
+        local step=add(a,8,({"down","left","right"})[cmd-163],true)
+        step.fixed=true
+      elseif cmd>=4 and cmd<=7 then add(a,32,dir,true)
       elseif cmd>=28 and cmd<=35 then add(a,8,dir)
+      elseif cmd>=36 and cmd<=39 then add(a,4,dir)
       elseif cmd>=48 and cmd<=51 then add(a,8,dir)
       elseif cmd<4 then add(a,1,dir)
       elseif cmd>=61 and cmd<=65 then add(a,2^(cmd-60))
@@ -55,6 +61,7 @@ local function play(a,at)
         mark.icon = cmd==75 and 50 or 51
         a.markTime,a.markSound = mark.start,cmd==75 and 0x678 or 0x730
       elseif cmd==100 then gesture(a,bow)
+      elseif cmd==101 then add(a,8,nil,false,false)
       elseif cmd==181 then gesture(a,glasses)
       else error("Unimplemented Black movement "..cmd) end
     end
@@ -485,15 +492,24 @@ function Movement.new(field,p,name,old)
     a.list[#a.list+1] = actor
     a[npc.kind] = actor
   end
-  a.player = clone(old and old.player or p)
+  -- Scripted tracks commit every completed step. A map initializer can
+  -- leave an actor pose alive while the player walks to another event.
+  a.player = clone(not scripted and old and old.player or p)
   if old and old.pan and old.pan.t>0 then
     a.pan = {x=old.pan.x,y=old.pan.y,t=old.pan.t}
   end
   if scripted then
     local byId={[255]=a.player}
     for _,actor in ipairs(a.list) do byId[actor.id]=actor end
-    if name.spawn and not byId[name.spawn.id] then
-      a.list[#a.list+1]=clone(name.spawn)
+    if name.spawn then
+      local oldActor=byId[name.spawn.id]
+      if oldActor and oldActor.hidden then
+        place(oldActor,name.spawn.x,name.spawn.y,name.spawn.dir)
+        oldActor.texture,oldActor.lift=name.spawn.texture,name.spawn.lift
+      elseif not oldActor then
+        local actor=clone(name.spawn)
+        byId[actor.id],a.list[#a.list+1]=actor,actor
+      end
     end
     if name.pan then pan(a,name.pan,script) end
     if name.reverse then
@@ -518,6 +534,7 @@ function Movement.new(field,p,name,old)
       end
       local actor=assert(byId[command.id],"missing actor "..command.id)
       if command.at then play(actor,command.at)
+      elseif command.turn then add(actor,1,command.dir)
       elseif command.walk then walk(actor,command.dir,command.walk)
       else place(actor,command.x,command.y,command.dir) end
     end

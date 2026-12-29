@@ -214,6 +214,7 @@ function Game5:place(target)
   local p = self.player
   if target.map=="bedroom" or p.map=="bedroom" then self.audio:effect(1369) end
   p.map,p.x,p.y,p.dir = target.map,target.x,target.y,target.dir
+  p.upper = target.upper
   self.banner, self.steps = self.time, 0
   self:scene("field")
 end
@@ -337,11 +338,24 @@ function Game5:walk(dir)
   p.dir = dir
   local d = dirs[dir]
   local x,y = p.x+d[1],p.y+d[2]
-  local kind = self.field:tile(p,x,y)
+  local kind,err,upper = self.field:tile(p,x,y)
+  if err then
+    self.blocked=dir
+    return self:notice(err)
+  end
+  local ledge
+  if kind=="wall" then
+    local landing,lx,ly = self.field:ledge(p,x,y)
+    if landing then kind,x,y,upper,ledge = landing,lx,ly,nil,true end
+  end
   if kind=="floor" or kind=="grass" then
     if kind=="grass" then self.audio:effect(1657) end
-    p.x,p.y = x,y
-    self.motion = {x=-d[1], y=-d[2], elapsed=0, duration=Input:isDown("b") and 0.095 or 0.16, kind=kind}
+    local from = (ledge or p.map=="zone:155") and {x=p.x,y=p.y,upper=p.upper} or nil
+    -- One input and one landing. Interpolate over both tiles at walking speed.
+    local distance = ledge and 2 or 1
+    self.motion = {x=-d[1]*distance,y=-d[2]*distance,from=from,elapsed=0,
+      duration=distance*(Input:isDown("b") and 0.095 or 0.16),kind=kind,ledge=ledge}
+    p.x,p.y,p.upper = x,y,upper
   elseif type(kind)=="table" or kind=="end" then
     self.blocked = dir
     if kind=="end" then self:event(Story.talk,kind,x,y)
@@ -583,11 +597,11 @@ function Game5:update(dt)
   if not self.done then self.audio:update(dt,true) end
 end
 
-local function landed(g,kind)
+local function landed(g,kind,from)
   g.steps=(g.steps or 0)+1
   Services.step(g)
   Lifecycle.stepped(g)
-  if Story.step(g) then return true end
+  if Story.step(g,from) then return true end
   if kind~="grass" or g.steps<3 then return end
   local zone=g.field:zone(g.player.map)
   if not zone or not zone.encounter then return end
@@ -643,7 +657,7 @@ function Game5:step(dt)
     motion.elapsed=motion.elapsed+dt
     if motion.elapsed>=motion.duration then
       self.motion=nil
-      if landed(self,motion.kind) then self.pending=nil return end
+      if landed(self,motion.kind,motion.from) then self.pending=nil return end
     end
   end
   if not self.motion and self.pending then key,self.pending=self.pending,nil end

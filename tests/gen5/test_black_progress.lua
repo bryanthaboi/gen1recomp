@@ -53,7 +53,7 @@ local function wait()
       if b.opponent then fought[b.opponent.id]=true end
       if b.mode=="message" and b.duration>0 then tick()
       elseif b.mode=="commands" and not training and b.kind=="wild" and b.cursor~=4 then press("down")
-      elseif b.mode=="learn" then press("x")
+      elseif b.mode=="learn" then press(b.candidate.id==348 and "z" or "x")
       elseif b.mode=="moves" then
         local slot=1
         for i,m in ipairs(b.hero.moves) do
@@ -75,17 +75,26 @@ local dirs={{"up",0,-1},{"right",1,0},{"left",-1,0},{"down",0,1}}
 -- Search only the active map. Choose the destination from the cartridge's event data.
 local function path(tx,ty)
   local p=g.player
-  local q,seen={{p.x,p.y}},{[65536*p.y+p.x]=true}
+  -- The same coordinates can lie on the log or the path underneath it.
+  -- Ask about each edge from its own origin without moving the player.
+  local origin={}
+  for k,v in pairs(p) do origin[k]=v end
+  local q={{p.x,p.y,upper=p.upper}}
+  local seen={{},{}}
+  seen[p.upper and 2 or 1][65536*p.y+p.x]=true
   for i=1,16384 do
     local current=q[i]
     if not current then break end
+    origin.x,origin.y,origin.upper=current[1],current[2],current.upper
     for _,d in ipairs(dirs) do
       local x,y=current[1]+d[2],current[2]+d[3]
       local key=y*65536+x
-      if not seen[key] then
-        seen[key]=true
-        local tile=g.field:tile(p,x,y)
-        local entry={x,y,current,d[1]}
+      local tile,err,upper=g.field:tile(origin,x,y)
+      local plane=seen[upper and 2 or 1]
+      local open=tile=="floor" or tile=="grass"
+      if not plane[key] and (open or type(tile)=="table") then
+        plane[key]=true
+        local entry={x,y,current,d[1],upper=upper}
         if x==tx and y==ty then
           local steps={}
           while entry[3] do
@@ -94,7 +103,9 @@ local function path(tx,ty)
           end
           return steps
         end
-        if tile=="floor" or tile=="grass" then q[#q+1]=entry end
+        if open then q[#q+1]=entry end
+      elseif err and x==tx and y==ty then
+        error(err)
       end
     end
   end
@@ -236,7 +247,7 @@ walk(754,637)
 trainer(1)
 walk(769,633)
 trainer(2)
-walk(780,620)
+walk(781,620)
 trainer(85)
 walk(786,613)
 check("Rival")
@@ -388,6 +399,252 @@ save()
 assert(g.player.cgear and g.player.vars[0x4094]==5)
 leaveLab()
 walk(750,584)
+save()
+
+-- The second party member comes from the Route 1 catch.
+math.randomseed(624)
+walk(750,575)
+check("Route 3")
+assert(g.player.map=="zone:321")
+save()
+walk(741,564)
+check("Twins")
+assert(g.battle.result=="win" and g.battle.opponent.id==18 and g.battle.format==1)
+assert(g.player.vars[0x407e]==1)
+save()
+walk(717,564)
+check("Route 3 rival")
+assert(g.battle.opponent.id==56 and g.battle.result=="win")
+save()
+assert(g.player.vars[0x4095]==1)
+walk(680,555)
+check("Wellspring entrance")
+assert(g.player.vars[0x4095]==3)
+walk(679,554)
+assert(g.player.map=="zone:324")
+save()
+walk(25,5)
+check("Wellspring")
+assert(fought[294] and fought[62] and g.battle.result=="win")
+assert(g.battle.allyTrainer.id==56 and g.battle.partner.id==63)
+save()
+assert(g.player.vars[0x4095]==4)
+walk(30,5)
+assert(g.player.map=="zone:321")
+if g.player.vars[0x4095]==4 then walk(716,565) end
+check("Reunion")
+save()
+assert(g.player.vars[0x4095]==5 and g.player.inventory[14]==3)
+walk(716,580)
+trainer(3)
+walk(719,582)
+assert(g.player.vars[0x407e]==2)
+walk(750,576)
+assert(g.player.map=="zone:6")
+striatonCenter()
+walk(750,575)
+assert(g.player.map=="zone:321")
+walk(685,593)
+trainer(84)
+walk(678,599)
+check("Nacrene gate")
+assert(g.player.map=="zone:27")
+save()
+
+-- After reaching Nacrene, use its Center between trips back to Route 3.
+local function nacreneCenter()
+  walk(637,597)
+  assert(g.player.map=="zone:20")
+  walk(7,12)
+  talk("up")
+  for _,mon in ipairs(g.player.party) do assert(mon.hp==mon.maxHp) end
+  walk(7,19)
+  assert(g.player.map=="zone:16")
+end
+walk(1,5)
+assert(g.player.map=="zone:16")
+walk(665,600)
+check("Nacrene")
+assert(g.player.vars[0x4092]==1)
+nacreneCenter()
+save()
+walk(671,599)
+assert(g.player.map=="zone:27")
+walk(15,5)
+assert(g.player.map=="zone:321")
+local function trainingBreak()
+  walk(678,599)
+  assert(g.player.map=="zone:27")
+  walk(1,5)
+  assert(g.player.map=="zone:16")
+  nacreneCenter()
+  walk(671,599)
+  assert(g.player.map=="zone:27")
+  walk(15,5)
+  assert(g.player.map=="zone:321")
+end
+training=true
+for i=1,24000 do
+  local lead=g.player.party[1]
+  if lead.level>=33 then break end
+  if lead.hp<35 or lead.moves[1].pp<=3 or lead.status and lead.status~=0 then trainingBreak() end
+  walk(i%2==1 and 686 or 687,599)
+  assert(g.player.map=="zone:321" and lead.hp>0,state())
+end
+training=false
+assert(g.player.party[1].level>=33)
+check("Route 3 training")
+save()
+walk(678,599)
+assert(g.player.map=="zone:27")
+walk(1,5)
+assert(g.player.map=="zone:16")
+nacreneCenter()
+walk(644,582)
+check("Museum battle")
+assert(g.battle.result=="win" and g.battle.opponent.id==65)
+save()
+assert(g.player.vars[0x4092]==2)
+nacreneCenter()
+walk(644,581)
+assert(g.player.map=="zone:17")
+walk(12,23)
+check("Museum tour")
+assert(g.player.vars[0x4084]==1)
+walk(12,2)
+check("Nacrene Gym")
+assert(g.player.map=="zone:18")
+save()
+walk(9,24)
+trainer(86)
+
+-- Leave the library partway through and verify the clues survive a second visit.
+local function shelf(x,y,stage)
+  walk(x,y+1)
+  talk("up")
+  check("Library "..x..","..y)
+  assert(g.player.vars[0x408a]==stage)
+end
+shelf(6,18,2)
+shelf(4,10,3)
+shelf(6,3,4)
+shelf(6,2,5)
+shelf(13,18,6)
+save()
+local function libraryHeal()
+  walk(9,30)
+  assert(g.player.map=="zone:17")
+  walk(12,28)
+  assert(g.player.map=="zone:16")
+  nacreneCenter()
+  walk(644,581)
+  walk(12,2)
+  assert(g.player.map=="zone:18")
+end
+libraryHeal()
+assert(g.player.vars[0x408a]==6)
+shelf(13,11,6)
+assert(g.player.x==12 and g.player.y==12 and not g.field:objectAt(g.player,13,11))
+shelf(13,10,7)
+assert(g.player.flags[0x80] and g.player.flags[0x81])
+save()
+libraryHeal()
+assert(g.player.vars[0x408a]==7)
+walk(12,9)
+check("Leader room")
+assert(g.player.map=="zone:19")
+save()
+walk(5,11)
+talk("up")
+check("Second badge")
+assert(g.battle.result=="win" and g.battle.opponent.id==21,state())
+save()
+assert(g.player.badges[2] and g.player.inventory[394]==1)
+walk(4,19)
+assert(g.player.map=="zone:18")
+walk(9,30)
+assert(g.player.map=="zone:17")
+walk(12,9)
+check("Museum incident")
+assert(g.player.vars[0x4084]==3)
+walk(12,28)
+check("Outside museum")
+assert(g.player.map=="zone:16")
+save()
+assert(g.player.vars[0x4092]==4 and g.player.badges[2])
+walk(607,590)
+check("Pinwheel approach")
+assert(g.player.map=="zone:154")
+save()
+walk(592,584)
+assert(g.player.vars[0x408d]==1)
+walk(584,588)
+check("Pinwheel Forest")
+assert(g.player.map=="zone:155")
+walk(73,71)
+check("Pursuit")
+save()
+
+local function chase(x,y,stage)
+  walk(x,y)
+  check("Pursuit "..stage)
+  assert(g.player.vars[0x40aa]==stage)
+  save()
+end
+chase(60,73,1)
+assert(g.player.defeatedTrainers[32])
+chase(46,74,2)
+chase(22,53,3)
+assert(g.player.flags[551] and g.player.flags[636])
+assert(g.player.vars[0x40aa]==3)
+walk(25,50)
+assert(not g.player.upper)
+walk(25,48)
+check("Log crossing")
+assert(g.player.upper)
+save()
+assert(g.player.upper and g.player.x==25 and g.player.y==48)
+walk(25,43)
+assert(not g.player.upper)
+walk(37,43)
+walk(37,41)
+save()
+chase(43,33,4)
+assert(g.player.vars[0x408d]==3 and g.player.vars[0x4092]==5)
+assert(g.player.inventory[81]==1)
+assert(g.player.flags[551] and g.player.flags[636])
+
+-- A talks to the object ahead. Only a directional step can jump a ledge.
+walk(62,35)
+walk(63,35)
+assert(g.player.dir=="right")
+press("z")
+wait()
+assert(g.player.x==63 and not g.motion)
+local before=g.steps
+press("right")
+assert(g.motion and g.motion.ledge and g.motion.x==-2 and not g:quickSaveAllowed())
+wait()
+assert(g.steps==before+1 and g.player.x==65 and g.player.y==35)
+press("left")
+assert(not g.motion and g.player.x==65 and g.steps==before+1)
+check("One-way ledge")
+save()
+walk(66,35)
+walk(66,37)
+walk(69,37)
+walk(69,38)
+walk(72,38)
+walk(72,24)
+walk(72,23)
+check("Forest exit")
+assert(g.player.map=="zone:250")
+walk(20,25)
+check("Bridge gate")
+assert(g.player.map=="zone:251")
+save()
+walk(12,1)
+check("Bridge approach")
 save()
 g:reset()
 print("PASS Black early progression")

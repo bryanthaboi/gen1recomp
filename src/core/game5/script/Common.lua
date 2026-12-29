@@ -3,7 +3,9 @@ local Common={}
 local Rewards=require("src.core.game5.script.Rewards")
 function Common.run(s,id)
   if Rewards.run(s,id) then return end
-  if id>3000 and id<=3615 then return require("src.core.game5.script.Trainers").run(s,id) end
+  if id>3000 and id<=3615 or id>5000 and id<=5615 then
+    return require("src.core.game5.script.Trainers").run(s,id)
+  end
   if id==10395 or id==10396 then return s:common(886,id-10394,348) end
   if id==2108 then return s:common(855,9,346) end
   error("unsupported common event "..id)

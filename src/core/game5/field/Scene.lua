@@ -4,6 +4,7 @@ local Binary = require("src.import.gen5.Binary")
 local Nitro = require("src.core.game4.Nitro")
 local Model = require("src.core.game4.title.Model")
 local Effects = require("src.core.game5.field.Effects")
+local Forest = require("src.core.game5.field.Forest")
 local Scene = {}
 Scene.__index = Scene
 local g = love.graphics
@@ -260,7 +261,7 @@ local function curtain()
   return g.newMesh(format,vertices,"strip","static")
 end
 
-function Scene:draw(p,time,ox,oy,stepDuration)
+function Scene:draw(p,time,ox,oy,stepDuration,motion)
   local season = p.season or self.season or (os.date("*t").month-1)%4+1
   local zone = self.field:zone(p.map)
   if not zone then return end
@@ -271,9 +272,10 @@ function Scene:draw(p,time,ox,oy,stepDuration)
   end
   local shader = self.shader
   local pose = self.field:pose(p)
-  local player = pose and pose.player or p
+  local player = pose and not (type(pose.name)=="table" and pose.time>=pose.duration) and pose.player or p
   local playerX,playerY = player.x+ox,player.y+oy
   local x,y,scale,s,c,inv = self.field:camera(p,playerX,playerY)
+  local elevation=Forest.cameraHeight(self.field,p,motion)
   g.push("all")
   g.translate(128,96)
   g.scale(scale,scale)
@@ -307,7 +309,7 @@ function Scene:draw(p,time,ox,oy,stepDuration)
         elseif model.parts.anim then
           animate(model.parts,model.smoke and smokeFrame or floor(30*time))
         end
-        local offset = {dx+model.x,model.y,dz+model.z}
+        local offset = {dx+model.x,model.y-elevation,dz+model.z}
         local turn = {math.cos(model.angle),math.sin(model.angle)}
         shader:send("offset",offset)
         shader:send("turn",turn)
@@ -345,18 +347,25 @@ function Scene:draw(p,time,ox,oy,stepDuration)
   if p.map~=self.grassMap or p.stage~=self.grassStage then
     self.grass,self.grassStage,self.grassMap=zone.encounter and Effects.new(),p.stage,p.map
   end
-  local function actor(id,dir,frame,ax,ay,lift,absolute)
+  local function actor(id,dir,frame,ax,ay,lift,absolute,hero)
     local img,flip = self:sprite(id,dir,frame,absolute)
     self.quad:setTexture(img)
     shader:send("mirror",flip)
     shader:send("size",lift>0 and 0.83 or 0.9)
-    shader:send("offset",{(ax-x)*16,2+lift,(ay-y)*16})
+    local height=hero and elevation or Forest.height(self.field,p,ax,ay)
+    local offset={(ax-x)*16,2+lift+height-elevation,(ay-y)*16}
+    shader:send("offset",offset)
     if lift==0 then
       shader:send("shadow",true)
       g.setDepthMode("lequal",false)
       g.draw(self.quad)
       g.setDepthMode("lequal",true)
       shader:send("shadow",false)
+      if hero and motion and motion.ledge then
+        local t=motion.elapsed/motion.duration
+        offset[2]=offset[2]+48*t*(1-t)
+        shader:send("offset",offset)
+      end
     end
     g.draw(self.quad)
   end
@@ -377,7 +386,7 @@ function Scene:draw(p,time,ox,oy,stepDuration)
     local frame = stride>0.5 and 1+(p.x+p.y)%2 or 0
     -- Walking and running each have their own four sets of three poses.
     if stepDuration and stepDuration<=0.1 then frame=frame+12 end
-    actor(p.gender=="girl" and 9 or 6,player.dir,player.frame or frame,playerX,playerY,0)
+    actor(p.gender=="girl" and 9 or 6,player.dir,player.frame or frame,playerX,playerY,0,nil,true)
     if self.grass then
       local step=player.step
       Effects.step(self.grass,self.field,p,"player",step and step.toX or player.x,step and step.toY or player.y,
@@ -397,7 +406,7 @@ function Scene:draw(p,time,ox,oy,stepDuration)
       shader:send("mirror",false)
       shader:send("size",0.5)
       shader:send("raise",icon.iconHeight+1.5)
-      shader:send("offset",{(icon.x-x)*16,2,(icon.y-y)*16})
+      shader:send("offset",{(icon.x-x)*16,2+Forest.height(self.field,p,icon.x,icon.y)-elevation,(icon.y-y)*16})
       self.quad:setTexture(self:effect(icon.icon,0))
       g.draw(self.quad)
     end

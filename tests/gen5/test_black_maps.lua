@@ -79,6 +79,24 @@ if rom then
   T.same(field:tile(stairs,10,2),{map="zone:9",x=7,y=2,dir="left"},"stair uses saved actor placement")
   stairs.flags[541]=nil
   T.eq(field:tile(stairs,10,2),"wall","visible second occupant blocks stairs")
+  local library={map="zone:18",stage=5,vars={[0x408a]=6},flags={}}
+  local Services=require("src.core.game5.Services")
+  Services.visit({player=library,field=field})
+  T.eq(field:tile(library,12,9),"wall","no entry from behind the shelf")
+  T.eq(field:objectAt(library,13,10).script,31,"last book")
+  T.eq(field:tile(library,12,10),"sign","shelf blocks stairs")
+  local moved={}
+  for i=22,25 do moved[i]={x=i-8,y=10,height=0} end
+  library.services.signs={[library.map]=moved}
+  library.services.objects[library.map]={[3]={x=14,y=10}}
+  library.vars[0x408a]=7
+  T.check(Services.valid(library),"persist relocated signs")
+  T.eq(field:tile(library,12,10),"floor","shelf moved")
+  T.eq(field:tile(library,12,9).map,"zone:19","open stair")
+  T.eq(field:objectAt(library,14,10).script,29,"moved shelf sign")
+  T.eq(field:objectAt(library,16,10).id,24,"book retains its ID")
+  moved[24].x=-1
+  T.check(not Services.valid(library),"reject malformed sign coordinates")
   local player={map="zone:7",stage=5,vars={}}
   for row=1,3 do
     local y=44-10*row

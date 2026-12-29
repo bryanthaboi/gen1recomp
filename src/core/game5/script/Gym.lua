@@ -8,6 +8,24 @@ local function badge(s)
   return id+1
 end
 return function(C)
+  C[0x1ea]=function(s)
+    local id,x,height,y=s:value(),s:value(),s:value(),s:value()
+    assert(s.zone.signs[id+1] and s.zone.signs[id+1].id==id,"missing sign "..id)
+    local p=s.g.player
+    p.services=p.services or {visited={},claimed={},care={},objects={}}
+    local services=p.services
+    services.signs=services.signs or {}
+    services.signs[p.map]=services.signs[p.map] or {}
+    services.signs[p.map][id]={x=x,y=y,height=height}
+  end
+  C[0x182]=function(s)
+    assert(s.zone.id==18 and s:value()==1 and s:read(0x408a)==7,"unsupported Gym model")
+    s.g.field.shelfOpen=true
+  end
+  C[0x185]=function(s)
+    assert(s.zone.id==18 and s:value()==0 and s:read(0x408a)==6,"unsupported Gym animation")
+    s.g.field.shelfOpen=true
+  end
   C[0xd5]=function(s)
     local dest=s:word()
     s:write(dest,s.g.player.badges[badge(s)] and 1 or 0)
@@ -31,7 +49,8 @@ return function(C)
   end
   C[0x19f]=function(s)
     local scene=s:value()
-    assert(s.badge and (scene==s.badge+1 or scene==s.badge+41),"unsupported presentation "..scene)
+    local presentation=({2,4,5})[s.badge]
+    assert(s.badge and (scene==presentation or scene==s.badge+41),"unsupported presentation "..scene)
     Scenes.reveal(s.g,16,true)
     Scenes.timed(s.g,"wipe",16/60)
   end

@@ -64,6 +64,15 @@ local function message(s,id,system)
   local text=s.g.text:get(s.bank,id,true)
   local nextOp=s.pc+2<=s.r.size and s.r.u16(s.pc)
   local prompt=nextOp==0x47 or nextOp==0xb2
+  if nextOp==0x1e and s.pc+6<=s.r.size then
+    local target=s.pc+6+s.r.s32(s.pc+2)
+    prompt=target>=s.base and target+2<=s.r.size and s.r.u16(target)==0x47
+  end
+  -- Some questions initialize their result register before opening the
+  -- choice. Leave that instruction to the normal bounded dispatch.
+  if nextOp==0x28 and s.pc+10<=s.r.size then
+    prompt=s.r.u16(s.pc+6)==0x47 and s.r.u16(s.pc+2)==s.r.u16(s.pc+8)
+  end
   text=text:gsub("{(%x+):(%d+)}",function(kind,key)
     if kind=="be01" then return "\f" end
     if kind=="be00" then return "\n" end
@@ -89,14 +98,21 @@ C[0x38] = function(s)
   s:byte()
   message(s,id,true)
 end
-C[0x3c] = function(s)
+local function actorMessage(s,variant)
   local bank,id=s:word(),s:value()
   assert(bank==0x400,"unsupported message bank selector")
+  if variant then
+    local other=s:value()
+    if variant=="gender" and s.g.player.gender=="girl" then id=other end
+  end
   local actor,position,style=s:word(),s:word(),s:word()
   s.g.textTop=position==5 or position==6
   message(s,id,false)
   s.g.textTop=nil
 end
+C[0x3c] = function(s) actorMessage(s) end
+C[0x48] = function(s) actorMessage(s,"gender") end
+C[0x49] = function(s) actorMessage(s,"edition") end
 C[0x3d] = function(s)
   local bank,id=s:word(),s:value()
   assert(bank==0x400,"unsupported message bank selector")
@@ -157,14 +173,21 @@ C[0x6c] = function(s)
 end
 C[0x74] = function(s)
   local actor=s.object
-  if actor and actor.dir then actor.dir=opposite[s.g.player.dir] end
+  if actor and actor.dir then
+    s.g.field:animate(s.g.player,{script=s.r,commands={
+      {id=actor.id,dir=opposite[s.g.player.dir],turn=true}}},1/60)
+  end
 end
-C[0x85] = function(s)
+local function battle(s,ally)
   local id,partner,mode=s:value(),s:value(),s:word()
   assert(mode<=1,"unsupported trainer battle")
-  s.result=s.g:fight("trainer",{trainerId=id,secondTrainerId=partner~=0 and partner or nil})
+  -- The two actors of a shared doubles team resolve to one roster.
+  s.result=s.g:fight("trainer",{trainerId=id,secondTrainerId=partner~=0 and partner~=id and partner or nil,
+    allyTrainerId=ally})
   assert(s.result=="win" or s.result=="lose","missing battle result")
 end
+C[0x85] = function(s) battle(s) end
+C[0x86] = function(s) battle(s,s:value()) end
 C[0x8c] = function(s)
   assert(s.result=="lose","blackout without defeat")
   require("src.core.game5.Story").blackout(s.g)
@@ -181,9 +204,15 @@ C[0x8e] = function(s)
 end
 C[0x98] = function(s) s.g:music(s:value()) end
 C[0x9e] = function(s) s.g:music(s.zone.music) end
+C[0x9f] = function(s) s.g:music(s:value()) end
 C[0xa6] = function(s)
   s.effect=s:value()
   s.g.audio:effect(s.effect)
+end
+C[0xa7] = function(s)
+  assert(s.effect,"stop without effect")
+  s.g.audio:stopEffect(s.effect)
+  s.effect=nil
 end
 C[0xa8] = function(s)
   for _=1,600 do
@@ -239,6 +268,11 @@ C[0xb4] = function(s)
   end
   s.fadeTicks=nil
 end
+C[0xb6] = function(s)
+  local id,n,dest=s:value(),s:value(),s:word()
+  local removed=require("src.core.game5.Inventory").remove(s.g.player,id,n)
+  s:write(dest,removed and 1 or 0)
+end
 C[0xc2] = function(s)
   local zone,x,y,dir=s:value(),s:value(),s:value(),s:word()
   local g=s.g
@@ -259,6 +293,7 @@ C[0x103] = function(s)
   end
   s:write(dest,count)
 end
+C[0x104] = function(s) s.g.battle:heal(s.g.player) end
 
 -- The six field calls live in interface banks 192..197. Dialogue uses the
 -- host's ordinary text panel until the dedicated call screen is available.

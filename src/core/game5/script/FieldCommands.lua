@@ -33,13 +33,12 @@ return function(C)
   C[0x69]=function(s)
     local x,y,dir,id,model,height=s:value(),s:value(),s:word(),s:value(),s:value(),s:word()
     local texture=s.g.field.models[model]
-    assert(texture and height==0 and facing[dir],"unsupported temporary actor")
+    assert(texture and height<=15 and facing[dir],"unsupported temporary actor")
     Scenes.field(s.g,{script=s.r,commands={},spawn={id=id,x=x,y=y,dir=facing[dir],
-      texture=texture,lift=0,kind="actor"}})
+      texture=texture,lift=height,kind="actor"}})
   end
-  C[0x6d]=function(s)
-    local id,x,height,y,dir=s:value(),s:value(),s:value(),s:value(),s:word()
-    assert(facing[dir] and height<=1,"unsupported actor placement")
+  local function place(s,id,x,height,y,dir)
+    assert(facing[dir] and height<=15,"unsupported actor placement")
     if id~=255 then
       local actor=assert(s.zone.actors[id],"unknown actor")
       local p=s.g.player
@@ -54,6 +53,13 @@ return function(C)
     Scenes.field(s.g,{script=s.r,commands={{id=id,x=x,y=y,dir=facing[dir]}}})
     commit(s,id)
   end
+  C[0x6d]=function(s)
+    place(s,s:value(),s:value(),s:value(),s:value(),s:word())
+  end
+  C[0x1ec]=function(s)
+    local id,dir=s:value(),s:word()
+    place(s,id,s:value(),s:value(),s:value(),dir)
+  end
   C[0x6b]=function(s)
     local id=s:value()
     for _,a in ipairs(s.g.field:actors(s.g.player)) do
@@ -67,13 +73,17 @@ return function(C)
   C[0x6e]=function(s) s:write(s:word(),dirs[s.g.player.dir]) end
   C[0x127]=function(s)
     local dest,kind,x,y=s:word(),s:word(),s:value(),s:value()
-    assert(kind==1,"unsupported door kind")
-    s.door={x=x,y=y}
+    assert(kind==1 or kind==8 and s.zone.id==17,"unsupported object animation")
+    s.door={x=x,y=y,kind=kind}
     s:write(dest,1)
   end
   C[0x129]=function(s)
     local handle,mode=s:value(),s:word()
     assert(handle==1 and s.door and mode<=1,"unsupported door motion")
+    if s.door.kind==8 then
+      Scenes.timed(s.g,"wipe",8/60)
+      return
+    end
     s.g.audio:effect(mode==0 and 1669 or 1670)
     s.door.close=mode==1
     Scenes.field(s.g,{script=s.r,commands={},door=s.door})
@@ -102,6 +112,8 @@ return function(C)
     p.fieldSettings=p.fieldSettings or {}
     p.fieldSettings[option]={value=value,scope=scope}
   end
+  -- The IRBO scripts compare the edition code against 21 on map load.
+  C[0xe0]=function(s) s:write(s:word(),0x15) end
   C[0xe1]=function(s) s:write(s:word(),s.g.player.gender=="girl" and 1 or 0) end
   C[0xe3]=function(s) s.g.player.runningShoes=true end
   C[0xe7]=function(s)

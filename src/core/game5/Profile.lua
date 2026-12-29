@@ -73,6 +73,8 @@ local switches = {"potionGift","townMap","noScene","setStyle","noIrSave","cgear"
 
 local function location(p,field,legacy)
   if not word(p.x) or not word(p.y) or not directions[p.dir] then return false end
+  -- The field validates that this tile actually has a walkable upper plane.
+  if p.upper~=nil and (legacy or p.upper~=true) then return false end
   if legacy and (p.x>=800 or p.y>=768 or not aliases[p.map]) then return false end
   if not aliases[p.map] then
     local id=type(p.map)=="string" and tonumber(p.map:match("^zone:(%d+)$"))
@@ -149,7 +151,7 @@ function Profile.restore(p,field,battle)
     require("src.core.game5.script.Opening").sync(p)
   end
   if not Profile.valid(p,field,battle) then return nil,"damaged" end
-  return p
+  return require("src.core.game5.script.Opening").restore(p)
 end
 
 return Profile

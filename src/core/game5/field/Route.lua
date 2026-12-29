@@ -1,6 +1,7 @@
 -- Black's touch-to-walk uses the same step, warp and interaction handlers
 -- as the directional buttons. All coordinates here are 256x192 DS pixels.
 local Route = {}
+local Forest=require("src.core.game5.field.Forest")
 local steps = {{"up",0,-1},{"down",0,1},{"left",-1,0},{"right",1,0}}
 local floor = math.floor
 
@@ -13,9 +14,13 @@ end
 
 -- Keep the perspective divide identical to field/Scene's vertex shader,
 -- including the offset of actors above the ground.
-function Route.project(g,x,y,h)
+function Route.project(g,x,y,h,rail,upper)
   local cx,cy,k,s,c,inv = camera(g)
   local z = (y-cy)*16
+  if g.player.map=="zone:155" then
+    if upper==nil and x==g.player.x and y==g.player.y then upper=g.player.upper end
+    h=(h or 0)+Forest.height(g.field,g.player,x,y,upper)-Forest.cameraHeight(g.field,g.player,g.motion)
+  end
   h = h or 0
   local depth = 1-(h*s+z*c)*inv
   if depth<=0 then return end
@@ -28,8 +33,21 @@ function Route.unproject(g,x,y)
   local h = (y-96)/k
   local d = s+h*c*inv
   if d<=0 then return end
-  local z = h/d
-  return cx+(x-128)*(1-z*c*inv)/(16*k),cy+z/16
+  local function at(height)
+    local z = (h+height*(c-h*s*inv))/d
+    return cx+(x-128)*(1-(z*c+height*s)*inv)/(16*k),cy+z/16
+  end
+  if g.player.map=="zone:155" then
+    local focus=Forest.cameraHeight(g.field,g.player,g.motion)
+    -- Test the upper surface first, including its six sloped cells.
+    for i=5,1,-1 do
+      local height=48*i/5
+      local gx,gy=at(height-focus)
+      if Forest.height(g.field,g.player,gx,gy,true)==height then return gx,gy end
+    end
+    return at(-focus)
+  end
+  return at(0)
 end
 
 local function floorTile(kind)
@@ -98,8 +116,10 @@ end
 -- Never treat a door or plot trigger as a shortcut to another destination.
 function Route.plan(g,target)
   local p,field = g.player,g.field
-  local start = {x=p.x,y=p.y,dir=p.dir,dist=0,cost=0}
-  local queue,known = {start},{[p.y*65536+p.x]=start}
+  local start = {x=p.x,y=p.y,dir=p.dir,dist=0,cost=0,upper=p.upper}
+  local function index(x,y,upper) return y*65536+x+(upper and 4294967296 or 0) end
+  local queue,known = {start},{[index(p.x,p.y,p.upper)]=start}
+  local probe=setmetatable({},{__index=function(_,key) if key~="upper" then return p[key] end end})
   local head,best,nearest,face = 1,start,math.huge
   while queue[head] and head<=4096 do
     local node = queue[head]
@@ -117,16 +137,18 @@ function Route.plan(g,target)
       best = node
       break
     end
+    probe.x,probe.y,probe.upper=node.x,node.y,node.upper
     for _,d in ipairs(steps) do
       local x,y = node.x+d[2],node.y+d[3]
-      local key = y*65536+x
-      local prev = known[key]
-      if not prev or prev.dist==node.dist+1 then
-        local kind = field:tile(p,x,y)
-        if floorTile(kind) then
+      local kind,_,upper=field:tile(probe,x,y)
+      if kind=="wall" and field.ledge then kind,x,y=field:ledge(probe,x,y) end
+      if floorTile(kind) then
+        local key = index(x,y,upper)
+        local prev = known[key]
+        if not prev or prev.dist==node.dist+1 then
           local cost = node.cost+(node.dir==d[1] and 0 or 1)+(kind=="grass" and 3 or 0)
           if not prev then
-            prev = {x=x,y=y,dist=node.dist+1,cost=math.huge}
+            prev = {x=x,y=y,dist=node.dist+1,cost=math.huge,upper=upper}
             known[key],queue[#queue+1] = prev,prev
           end
           if cost<prev.cost then prev.cost,prev.dir,prev.from = cost,d[1],node end
@@ -175,9 +197,16 @@ function Route.update(g,dt)
   if not route or g.motion then return end
   if g.mode~="field" or p.map~=route.goal.map then return Route.cancel(g) end
   local current,nextNode = route.nodes[route.index],route.nodes[route.index+1]
-  if current.x~=p.x or current.y~=p.y then return Route.cancel(g) end
+  if current.x~=p.x or current.y~=p.y or current.upper~=p.upper then return Route.cancel(g) end
   if nextNode then
-    if not floorTile(g.field:tile(p,nextNode.x,nextNode.y)) then return Route.cancel(g) end
+    local dx=nextNode.x-p.x
+    if math.abs(dx)==2 then
+      local kind,lx,ly=g.field:ledge(p,p.x+dx/2,p.y)
+      if not kind or lx~=nextNode.x or ly~=nextNode.y then return Route.cancel(g) end
+    else
+      local kind,_,upper=g.field:tile(p,nextNode.x,nextNode.y)
+      if not floorTile(kind) or upper~=nextNode.upper then return Route.cancel(g) end
+    end
     route.index = route.index+1
     g:walk(nextNode.dir)
   else

@@ -300,6 +300,16 @@ function Services.valid(p,battle)
   if s.activities~=nil and not require("src.core.game5.activities.Desk").valid(s.activities,battle) then
     return false
   end
+  if s.signs~=nil then
+    if type(s.signs)~="table" then return false end
+    for map,signs in pairs(s.signs) do
+      if type(map)~="string" or type(signs)~="table" then return false end
+      for id,pos in pairs(signs) do
+        if not integer(id,0,254) or type(pos)~="table" or not integer(pos.x,0,65535)
+          or not integer(pos.y,0,65535) or not integer(pos.height,0,65535) then return false end
+      end
+    end
+  end
   if s.escape~=nil and (type(s.escape)~="table" or not integer(s.escape.zone,0,4095)
     or not integer(s.escape.anchor,0,255)) then return false end
   for id,v in pairs(s.visited) do if not integer(id,0,4095) or v~=true then return false end end

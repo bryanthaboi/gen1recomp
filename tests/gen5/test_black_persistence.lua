@@ -226,6 +226,18 @@ if rom then
   Services.daily(g,42,1700000000)
   T.check(Persistence.write(g,"slot3"),"save beyond Route 1")
   T.same(load("slot3"),q,"canonical cartridge zone Continue")
+  local forest=copy(q)
+  forest.map,forest.x,forest.y,forest.dir="zone:155",22,53,"right"
+  forest.vars[0x40aa]=3
+  local bytes=Serializer.encode(forest)
+  fs.write("saves/black/slot5.lua",bytes)
+  local restored=load("slot5")
+  T.check(restored.flags[551] and restored.flags[636],"older forest checkpoint restores hidden actors")
+  T.eq(restored.vars[0x40aa],3,"restore cannot advance the pursuit")
+  T.eq(fs.read("saves/black/slot5.lua"),bytes,"restore leaves original untouched")
+  forest.x=-1
+  T.check(not Profile.restore(forest,g.field,g.battle) and not forest.flags[551],
+    "invalid locations refused before restoring actor flags")
   q.services.care[1].mon.hp=-1
   T.check(not Persistence.write(g,"slot3"),"invalid Day Care data refused")
 end

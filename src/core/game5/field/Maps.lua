@@ -46,6 +46,35 @@ function Maps.cell(z,cx,cy)
   return id,m.owners and m.r.u32(m.owners+offset) or z.id
 end
 
+-- The log model spans six tiles on the second collision plane. Derive
+-- its endpoints from the same local transform used to place the model.
+local function logs(r,props,grid,upper)
+  local tiles={}
+  for i=1,r.u32(props) do
+    local at=props+4+(i-1)*16
+    local angle=r.u16(at+12)
+    if r.u8(at+14)*256+r.u8(at+15)==23 and angle%16384==0 then
+      local stride=angle%32768==0 and 1 or 32
+      local x=15.5+r.s32(at)/65536
+      local y=15.5-r.s32(at+8)/65536
+      local first=x+y*32-2.5*stride
+      local last=first+5*stride
+      if first%1==0 and first>=0 and last<1024 and (stride==32 or first%32<=26) then
+        local height=r.u32(upper+first*8)
+        local valid=height~=0 and r.u32(grid+first*8)==height and r.u32(grid+last*8)==height
+        for pos=first,last,stride do
+          if r.u32(upper+pos*8)~=height then valid=false end
+        end
+        if valid then
+          local log={first=first,last=last,stride=stride,height=height}
+          for pos=first,last,stride do tiles[pos]=log end
+        end
+      end
+    end
+  end
+  return tiles
+end
+
 function Maps.block(cart,index)
   local r = Binary.reader(cart:member("a/0/0/8",index))
   local kind,count = r.sub(0,2),r.u16(2)
@@ -59,7 +88,15 @@ function Maps.block(cart,index)
   end
   local props = r.u32(4*count)
   r.bounds(props+4,r.u32(props)*16)
-  return {r=r, index=index, grid=grid, props=props}
+  local block={r=r,index=index,grid=grid,props=props}
+  if kind=="GC" then
+    local at=r.u32(12)
+    if at+8196<=props and r.u16(at)==32 and r.u16(at+2)==32 then
+      block.upper=at+4
+      block.logs=logs(r,props,grid,block.upper)
+    end
+  end
+  return block
 end
 
 -- Event IDs and warp anchors are zero-based. Retain the record order for

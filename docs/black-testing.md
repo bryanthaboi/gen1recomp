@@ -30,6 +30,11 @@ shortcut directly from source and packaged builds.
   for the C-Gear. Quick saves and reloads preserved the badge and story
   progress, and a separate Continue check confirmed the downstairs exit
   stayed open after loading the lab save.
+* **Route 3 through Pinwheel Forest.** The Snivy run completed the
+  Wellspring Cave battles, solved the Nacrene Gym library puzzle across
+  two visits and earned the second badge. The player saved and reloaded
+  on a raised log, finished the forest pursuit, jumped a one-way ledge
+  and reached the entrance to Skyarrow Bridge.
 * **Battle presentation, formations and offline activities.** Targeted
   LuaJIT and LÖVE checks verified form, gender and shiny Pokémon sprites
   (`60` distinct form blocks in `a/0/0/4`), trainer portraits (`0..94`
@@ -58,10 +63,9 @@ shortcut directly from source and packaged builds.
 
 ## Known limits and remaining gaps
 
-* **Campaign frontier.** Progression past the C-Gear into Route 3 and
-  beyond (later badges, Pokémon League, both credits sequences and
-  postgame) is still in progress and unverified. A reachable map tile or
-  decodable event alone does not establish end-to-end progression.
+* **Campaign frontier.** The verified route stops before crossing
+  Skyarrow Bridge. Later badges, the Pokémon League, both credits
+  sequences and postgame progression remain unverified.
 * **Raw `.sav` files.** Existing 512 KiB cartridge `.sav` files are not
   imported, converted or exported; Black preserves existing files
   untouched.

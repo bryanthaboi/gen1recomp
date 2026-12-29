@@ -113,6 +113,9 @@ local function enter(self)
   local zone=self.zone
   if not zone.init then return end
   local g=self.g
+  if self.entry=="init" and zone.id==155 then
+    require("src.core.game5.script.Opening").restore(g.player)
+  end
   local r=Binary.reader((g.cart or g.field.cart):member("a/0/5/7",zone.init))
   local hooks={}
   for at=0,6*16,6 do

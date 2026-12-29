@@ -2,11 +2,10 @@
 
 Black is in active development. All three starters have passed automated
 checks through both rival battles, the Route 1 catching lesson, a catch,
-a field save and Continue. A Snivy run also earned the first Gym badge,
-used Cut in the Dreamyard and saved and reloaded after receiving the
-C-Gear. Later badges, both credits sequences and postgame progression
-remain in progress. See the [playtest notes](black-testing.md) for what
-each check verified.
+a field save and Continue. A Snivy run earned the Striaton and Nacrene
+Gym badges, crossed Pinwheel Forest and reached the entrance to Skyarrow
+Bridge. The bridge crossing and later story remain unverified.
+See the [playtest notes](black-testing.md) for what each check covered.
 
 ## Launch from source
 

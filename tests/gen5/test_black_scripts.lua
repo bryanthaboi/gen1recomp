@@ -17,6 +17,7 @@ local function host()
     map="route",name="A",x=788,y=678,dir="up",townMap=true,inventory={},badges={},potions=0,balls=5},events={},field={},audio={}}
   function g.field:clearAnimation() end
   function g.audio:effect() end
+  function g.audio:stopEffect() end
   function g.audio:effectPlaying() return false end
   function g.audio:cry(id) self.lastCry=id end
   function g.audio:cryPlaying() return false end
@@ -172,6 +173,59 @@ if path then
     T.eq(game.scriptError,nil,"defeated trainer talk")
     T.eq(count,1,"battle once")
   end
+  for _,x in ipairs({64,65}) do
+    local game=session()
+    local p=game.player
+    p.map,p.x,p.y,p.dir="zone:155",x,70,"up"
+    p.party[1].hp=8
+    local count=0
+    function game:fight(kind,options)
+      count=count+1
+      T.eq(options.trainerId,32,"paired trainer roster")
+      T.eq(options.secondTrainerId,nil,"shared roster loaded once")
+      return "win"
+    end
+    T.check(not Story.step(game),"one healthy member outside paired sight")
+    p.y=68
+    game:event(Story.talk,"actor",x,67)
+    game:finish()
+    T.eq(game.scriptError,nil,"paired refusal")
+    T.eq(game.lines[#game.lines],x==64 and "189.206" or "189.202","paired refusal text")
+    T.eq(count,0,"no singles substitute")
+    p.party[2]={id=504,hp=8}
+    p.y=70
+    T.check(Story.step(game),"paired sight")
+    game:finish()
+    T.eq(game.scriptError,nil,"paired trainer encounter")
+    T.check(table.concat(game.lines,","):find("189.199,189.203",1,true),"both introductions")
+    T.check(p.defeatedTrainers and p.defeatedTrainers[32],"paired trainer flag")
+    T.check(not Story.step(game),"paired sight cleared")
+    game:event(Story.talk,"actor",x,69)
+    game:finish()
+    T.eq(game.scriptError,nil,"paired rematch text")
+    T.eq(game.lines[#game.lines],x==64 and "189.205" or "189.201","individual followup")
+    T.eq(count,1,"paired battle once")
+  end
+  for _,sight in ipairs({true,false}) do
+    local game=session()
+    local p=game.player
+    p.map,p.x,p.y,p.dir="zone:155",42,sight and 71 or 41,sight and "up" or "right"
+    p.party[1].hp=8
+    local trainer,item=sight and 26 or 28,sight and 150 or 151
+    function game:fight(kind,options)
+      T.eq(options.trainerId,trainer,"ranger encounter")
+      return "win"
+    end
+    if sight then T.check(Story.step(game),"ranger sight")
+    else game:event(Story.talk,"actor",43,41) end
+    game:finish()
+    T.eq(game.scriptError,nil,"ranger battle")
+    T.eq(p.inventory[item],1,"berry from trainer data")
+    game:event(Story.talk,"actor",sight and 42 or 43,sight and 70 or 41)
+    game:finish()
+    T.eq(game.scriptError,nil,"ranger after battle")
+    T.eq(p.inventory[item],1,"berry once")
+  end
   for i=1,6 do
     local game=session()
     local p=game.player
@@ -313,6 +367,184 @@ if path then
           game:finish(true)
           T.eq(game.scriptError,nil,"lab handoff")
           T.check(p.cgear and p.vars[0x4094]==5,"offline gear")
+          local route3={map="zone:321",x=750,y=575,dir="up",seamless=true}
+          game:event(Story.warp,route3)
+          game:finish()
+          T.eq(game.scriptError,nil,"Route 3 entry")
+          T.eq(p.vars[0x4020],0xd1,"Black edition branch")
+          p.party[1].hp=8
+          for n=1,2 do
+            if n==2 then p.party[2]={id=504,hp=8} end
+            p.x,p.y,p.dir=741,564,"left"
+            T.check(Story.step(game),"Route 3 twins")
+            game:finish()
+            T.eq(game.scriptError,nil,"party size gate")
+            T.eq(p.vars[0x407e] or 0,n-1,"twins require two healthy party members")
+          end
+          p.x,p.y,p.dir=717,564,"left"
+          T.check(Story.step(game),"Route 3 rival")
+          game:finish()
+          T.eq(game.scriptError,nil,"rival and pursuit")
+          T.same(foes,{293,308,18,56},"opponents in story order")
+          T.eq(p.vars[0x4095],1,"pursuit starts after battle")
+          game:event(Story.warp,route3)
+          game:finish()
+          T.eq(game.scriptError,nil,"Route 3 re-entry")
+          local actors=p.services.objects["zone:321"]
+          T.check(actors and actors[6] and actors[6].x==720 and actors[6].y==563
+            and actors[4].x==720 and actors[4].y==564,"actors await pursuit")
+          for _,accept in ipairs({false,true}) do
+            p.x,p.y,p.dir=680,555,"up"
+            T.check(Story.step(game),"cave invitation")
+            game:finish(accept)
+            T.eq(game.scriptError,nil,"cave invitation response")
+            T.eq(p.vars[0x4095],accept and 3 or 2,"pursuit choice")
+          end
+          game:event(Story.warp,assert(field:warp(p,324,0)))
+          game:finish()
+          T.eq(game.scriptError,nil,"cave arrival")
+          function game:fight(kind,options)
+            foes[#foes+1]=options.trainerId
+            if options.trainerId==62 then
+              T.eq(options.allyTrainerId,56,"partner from starter branch")
+              T.eq(options.secondTrainerId,63,"second opponent")
+            end
+            return "win"
+          end
+          p.x,p.y,p.dir=25,5,"left"
+          T.check(Story.step(game),"cave encounter")
+          game:finish()
+          T.eq(game.scriptError,nil,"paired cave battle")
+          T.same(foes,{293,308,18,56,294,62},"single before multi")
+          T.eq(p.vars[0x4095],4,"cave victory")
+          game:event(Story.warp,assert(field:warp(p,321,3)))
+          game:finish()
+          T.eq(game.scriptError,nil,"cave exit")
+          p.x,p.y,p.dir=716,565,"down"
+          T.check(Story.step(game),"reunion")
+          game:finish()
+          T.eq(game.scriptError,nil,"reunion gift")
+          T.eq(p.vars[0x4095],5,"reunion complete")
+          T.eq(p.inventory[14],3,"reunion reward")
+          p.x,p.y,p.dir=719,582,"right"
+          T.check(Story.step(game),"Route 3 south")
+          game:finish()
+          T.eq(game.scriptError,nil,"Route 3 south encounter")
+          T.eq(p.vars[0x407e],2,"Route 3 complete")
+          for _,dest in ipairs({{27,0},{16,10}}) do
+            game:event(Story.warp,assert(field:warp(p,unpack(dest))))
+            game:finish()
+            T.eq(game.scriptError,nil,"gate to city")
+          end
+          for _,step in ipairs({{665,600,"left",1},{644,582,"up",2}}) do
+            p.x,p.y,p.dir=step[1],step[2],step[3]
+            T.check(Story.step(game),"city encounter")
+            game:finish(true)
+            T.eq(game.scriptError,nil,"city script")
+            T.eq(p.vars[0x4092],step[4],"city objective order")
+          end
+          T.eq(foes[#foes],65,"museum opponent")
+          for _,dest in ipairs({{17,0},{18,0}}) do
+            game:event(Story.warp,assert(field:warp(p,unpack(dest))))
+            game:finish()
+            T.eq(game.scriptError,nil,"museum and Gym entry")
+            if dest[1]==17 then
+              p.x,p.y,p.dir=12,23,"up"
+              T.check(Story.step(game),"museum tour")
+              game:finish()
+              T.eq(game.scriptError,nil,"tour")
+              T.eq(p.vars[0x4084],1,"tour completed")
+            end
+          end
+          T.eq(p.vars[0x408a],1,"library guide")
+          for _,step in ipairs({{4,10,1},{6,18,2},{4,10,3},{6,3,4,"actor"},
+              {6,2,5},{13,18,6},{13,11,6,"actor"},{13,10,7}}) do
+            p.x,p.y,p.dir=step[1],step[2]+1,"up"
+            game:event(Story.talk,step[4] or "sign",step[1],step[2])
+            game:finish(true)
+            T.eq(game.scriptError,nil,"library script")
+            T.eq(p.vars[0x408a],step[3],"library stage "..step[3])
+            if step[1]==13 and step[2]==18 then
+              for _,exit in ipairs({{17,1},{18,0}}) do
+                game:event(Story.warp,assert(field:warp(p,unpack(exit))))
+                game:finish()
+                T.eq(game.scriptError,nil,"leaving and resuming shelf puzzle")
+                T.eq(p.vars[0x408a],6,"puzzle progress on re-entry")
+              end
+            end
+          end
+          T.check(p.flags[0x80] and p.flags[0x81],"both puzzle trainers defeated")
+          local signs=p.services.signs and p.services.signs["zone:18"]
+          T.check(signs and signs[22].x==14 and signs[25].x==17,"shelf moved")
+          game:event(Story.warp,assert(field:warp(p,19,0)))
+          game:finish()
+          T.eq(game.scriptError,nil,"leader room")
+          p.x,p.y,p.dir=5,11,"up"
+          game:event(Story.talk,"actor",5,10)
+          game:finish()
+          T.eq(game.scriptError,nil,"second leader")
+          T.eq(foes[#foes],21,"leader opponent")
+          T.check(p.badges[2] and p.inventory[394]==1,"second badge and machine")
+          for _,dest in ipairs({{18,1},{17,1}}) do
+            game:event(Story.warp,assert(field:warp(p,unpack(dest))))
+            game:finish()
+            T.eq(game.scriptError,nil,"leave Gym")
+          end
+          p.x,p.y,p.dir=12,9,"down"
+          T.check(Story.step(game),"museum incident")
+          game:finish()
+          T.eq(game.scriptError,nil,"museum incident script")
+          T.eq(p.vars[0x4084],3,"museum incident complete")
+          game:event(Story.warp,assert(field:warp(p,16,11)))
+          game:finish()
+          T.eq(game.scriptError,nil,"outside museum")
+          T.eq(p.vars[0x4092],4,"pursuit objective")
+          game:event(Story.warp,{map="zone:154",x=607,y=598,dir="left",seamless=true})
+          game:finish()
+          p.x,p.y,p.dir=592,584,"left"
+          T.check(Story.step(game),"forest approach")
+          game:finish()
+          T.eq(game.scriptError,nil,"forest approach script")
+          T.eq(p.vars[0x408d],1,"pursuit enters forest")
+          game:event(Story.warp,assert(field:warp(p,155,0)))
+          game:finish()
+          T.eq(game.scriptError,nil,"forest entrance")
+          for _,step in ipairs({{73,71,"up",0},{60,73,"up",1},{46,74,"left",2},
+              {22,53,"right",3},{43,33,"up",4}}) do
+            if step[4]==4 then
+              T.check(not field:objectAt(p,43,37),"forest approach starts clear")
+              local old={stage=5,map=p.map,flags={},vars=p.vars}
+              Opening.restore(old)
+              Opening.restore(old)
+              T.check(old.flags[551] and old.flags[636] and old.vars[0x40aa]==3,
+                "older checkpoint restores only the pending actors")
+              old.flags[551]=false
+              Opening.restore(old)
+              T.eq(old.flags[551],false,"explicit visibility preserved")
+            end
+            p.x,p.y,p.dir=step[1],step[2],step[3]
+            T.check(Story.step(game),"forest trigger")
+            if step[4]==4 then
+              for _=1,160 do
+                if not game.script or not p.flags[551] and not p.flags[636] then break end
+                if Scenes.active(game.mode) then Scenes.update(game,1/60,true) else game:resume() end
+              end
+              T.check(not p.flags[551] and not p.flags[636],"script reveals both actors")
+            end
+            game:finish()
+            T.eq(game.scriptError,nil,"forest pursuit")
+            T.eq(p.vars[0x40aa] or 0,step[4],"pursuit stage")
+          end
+          T.eq(p.vars[0x408d],3,"forest path opens")
+          Opening.restore(p)
+          local completed={stage=5,map=p.map,flags={},vars=p.vars}
+          Opening.restore(completed)
+          T.eq(next(completed.flags),nil,"completed pursuit is not reinitialized")
+          T.check(p.flags[551] and p.flags[636] and not field:objectAt(p,43,37),
+            "forest approach clear after event")
+          T.eq(p.vars[0x4092],5,"museum recovery")
+          T.eq(require("src.core.game5.Inventory").count(p,0x243),0,"stolen item returned")
+          T.eq(p.inventory[81],1,"forest reward")
         end
       end
     end
