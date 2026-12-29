@@ -4,6 +4,10 @@ local Ids = require("src.mods.gen4.Ids")
 local Records = require("src.mods.gen4.Records")
 local Actors = require("src.core.game4.Actors")
 local Maps = require("src.core.game4.Maps")
+local Identity = require("src.core.game4.Identity")
+local Roster = require("src.core.game4.battle.Roster")
+local Rules = require("src.core.game4.battle.Rules")
+local Merge = require("src.mods.Merge")
 local N = {}
 
 local function field(name) return require("src.core.game4.field." .. name) end
@@ -34,6 +38,15 @@ function N.party(game)
   local out = {}
   for slot, record in ipairs(game.player.party) do out[slot] = Records.mon(game.cart, record, game.player) end
   return out
+end
+N.wording = { nature = { names = 34, first = 0, last = 24 },
+  ability = { names = 720, text = 722, first = 1, last = 123 } }
+function N.words(game, bank, id) return Rules.message(game.cart, bank, id) end
+function N.detail(game, record)
+  local mon = Roster.mon(game.cart, Merge.deepCopy(record))
+  return { gender = mon.gender, form = mon.form, nature = Identity.nature(record), ability = mon.ability,
+    friendship = mon.friendship, ivs = record.ivs or record.iv, evs = record.evs, experience = mon.experience,
+    curve = function(level) return mon.growth.u32(level * 4) end }
 end
 
 function N.idle(game)
