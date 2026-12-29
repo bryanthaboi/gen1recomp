@@ -183,6 +183,9 @@ without it.
 `a/1/1/6` is the PC Boxes: the frames, wallpapers, trays, marks and pointers
 of both screens. Overlay 170 reads it. Older caches still launch without it.
 
+`a/1/2/4` is the list of moves that a Pokémon can remember. Older caches still
+launch without it.
+
 `a/2/0/1` is the Battle Institute result screen. Overlay 220 reads it.
 Older caches still launch without it.
 

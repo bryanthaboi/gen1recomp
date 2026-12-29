@@ -19,13 +19,14 @@ local function pages(g,bank,id,...)
   return out
 end
 
-local function say(g,bank,id,...) g:say(table.concat(pages(g,bank,id,...),"\f")) end
-local function ask(g,bank,id,...)
+function Evolution.say(g,bank,id,...) g:say(table.concat(pages(g,bank,id,...),"\f")) end
+function Evolution.ask(g,bank,id,...)
   local list=pages(g,bank,id,...)
   local question=table.remove(list)
   if #list>0 then g:say(table.concat(list,"\f")) end
   return g:ask(question)
 end
+local say,ask=Evolution.say,Evolution.ask
 
 -- Asks for a move to forget when all four places are full.
 local scene={bank=204,learned=3,full=4,forgot=5,after=6,give=7,kept=8}

@@ -81,7 +81,7 @@ local function plays(own, look, agreed)
   local index = step("pick", { pick = 2 }, 2)
   own.heard = step("agree", { agree = agreed })
   own.got = got
-  own.out = agreed and own.gts:talk({ where = "party", index = index }, got.match)
+  own.out = agreed and own.heard and own.gts:talk({ where = "party", index = index }, got.match)
 end
 
 local function both(a, b)

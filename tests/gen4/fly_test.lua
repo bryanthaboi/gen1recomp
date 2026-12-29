@@ -391,6 +391,15 @@ do
   local kinds=0
   for _ in pairs(seen) do kinds=kinds+1 end
   T.check(kinds>=2,"the usual ones, "..kinds)
+  local Roamer=require("src.core.game4.field.Roamer")
+  local atMap=Roamer.atMap
+  Roamer.atMap=function() return {{id=0,record={species=243,level=40}}} end
+  for coin,raikou in ipairs({false,true}) do
+    game.world.random=function(n) return n==2 and coin or 1 end
+    p.repel=100
+    T.eq(SweetScent.encounter(game)==243,raikou,"a roaming Pokémon comes half of the time, coin "..coin)
+  end
+  Roamer.atMap=atMap
 end
 
 -- Softboiled and Milk Drink.

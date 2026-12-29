@@ -265,7 +265,7 @@ local function run(g, zone, entry, object,fn)
   local props=g.field and g.field.leagueProps
   if props then props=copy(props) end
   local ok, err = pcall(chain,self,fn,entry)
-  g.roadTrack,g.scriptBanner=nil,nil
+  g.roadTrack,g.scriptBanner,g.moneyBox,g.balloon=nil,nil,nil,nil
   if g.field then
     g.field.release=nil
     if g.field.cutin then require("src.core.game5.field.Cutin").release(g) end

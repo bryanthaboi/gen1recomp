@@ -54,13 +54,14 @@ local DPAD_DEAD = 0.16
 -- hit slop: how far past the visible edge a press still counts, as a
 -- multiplier on the control's half-width.  START/SELECT get more because
 -- the glyphs are small.
-local SLOP = { a = 1.3, b = 1.3, start = 1.4, select = 1.4, l = 1.25, r = 1.25 }
+local SLOP = { a = 1.3, b = 1.3, x = 1.3, y = 1.3, start = 1.4, select = 1.4, l = 1.25, r = 1.25 }
 local HOTBAR_SLOP = 1.4
 
 local BUTTONS_GB = { "a", "b", "start", "select" }
 local BUTTONS_GBA = { "a", "b", "start", "select", "l", "r" }
-local BUTTONS = BUTTONS_GB
-local CONTROLS = { "dpad", "a", "b", "start", "select", "hotbar", "l", "r" }
+local BUTTONS_DS = { "a", "b", "x", "y", "start", "select", "l", "r" }
+local CONTROLS_GBA = { "dpad", "a", "b", "start", "select", "hotbar", "l", "r" }
+local CONTROLS = { "dpad", "a", "b", "start", "select", "hotbar", "l", "r", "x", "y" }
 
 local HOTBAR = {
   { spec = "key:f1", label = "SAVE" },
@@ -99,6 +100,8 @@ local IMAGES = {
   dpad_right = "assets/touch/dpad_right.png",
   a = "assets/touch/a.png",
   b = "assets/touch/b.png",
+  x = "assets/touch/x.png",
+  y = "assets/touch/y.png",
   l = "assets/touch/l.png",
   r = "assets/touch/r.png",
   start = "assets/touch/start.png",
@@ -229,14 +232,34 @@ local function hasShoulders(generation)
   return generation == 3 or generation == 4 or generation == 5
 end
 
+local function hasFace(generation)
+  return generation == 4 or generation == 5
+end
+
 function TouchControls:buttons()
+  if self and hasFace(self.generation) then return BUTTONS_DS end
   if self and (self.shoulders or hasShoulders(self.generation)) then return BUTTONS_GBA end
   return BUTTONS_GB
 end
 
 function TouchControls:controls()
-  if self and (self.shoulders or hasShoulders(self.generation)) then return CONTROLS end
+  if self and hasFace(self.generation) then return CONTROLS end
+  if self and (self.shoulders or hasShoulders(self.generation)) then return CONTROLS_GBA end
   return { "dpad", "a", "b", "start", "select", "hotbar" }
+end
+
+local function placeFace(out)
+  local a, b = out.a, out.b
+  local dx, dy = a.cx - b.cx, b.cy - a.cy
+  local near = a.w * 0.7
+  if dx < near or dy < near then
+    out.x = { cx = a.cx, cy = math.min(a.cy, b.cy) - a.w * 1.35, w = a.w }
+    out.y = { cx = b.cx, cy = out.x.cy, w = a.w }
+    if math.abs(dx) < near then out.y.cx = b.cx - a.w * 1.35 end
+    return
+  end
+  out.x = { cx = b.cx, cy = a.cy - dy, w = a.w }
+  out.y = { cx = b.cx - dx, cy = a.cy, w = a.w }
 end
 
 -- Pure default layout in LOVE units for a usable rect of size ww x wh at
@@ -246,7 +269,7 @@ end
 -- the orientation's size multiplier: every width and the margin derive
 -- from dpadW, so scaling it moves the default centers with the art
 -- instead of letting bigger buttons hang off the edge.
-function TouchControls.defaultLayout(ww, wh, ox, oy, scale, shoulders)
+function TouchControls.defaultLayout(ww, wh, ox, oy, scale, shoulders, face)
   ox, oy = ox or 0, oy or 0
   local short = math.min(ww, wh)
   local dpadW = math.min(180, short * 0.34) * clampScale(scale)
@@ -264,6 +287,14 @@ function TouchControls.defaultLayout(ww, wh, ox, oy, scale, shoulders)
     select = { cx = ox + ww / 2 - ssW * 0.60, cy = oy + wh - margin - ssW * 0.95, w = ssW },
     hotbar = { cx = ox + ww - margin - ssW * 0.70, cy = oy + margin + ssW * 0.70, w = ssW },
   }
+  if face then
+    local faceW, reach = dpadW * 0.36, dpadW * 0.34
+    local cx = ox + ww - margin - reach - faceW / 2
+    local cy = oy + wh - margin - reach - faceW / 2
+    out.a = { cx = cx + reach, cy = cy, w = faceW }
+    out.b = { cx = cx, cy = cy + reach, w = faceW }
+  end
+  placeFace(out)
   if isLandscape then
     -- Landscape: Float L and R comfortably above the D-pad and A/B cluster (+ 9% height clearance)
     local shoulderY = oy + wh - margin - dpadW - lrH * 0.65 - wh * 0.09
@@ -544,8 +575,16 @@ function TouchControls:layout()
   -- orientation picks which saved layout applies; rotating swaps buckets
   -- because sw/sh swapped, which is already the cache key above (#633)
   local bucket = self:currentBucket()
-  self.L = TouchControls.defaultLayout(sw, sh, ox, oy, bucket.scale, self.shoulders)
+  self.L = TouchControls.defaultLayout(sw, sh, ox, oy, bucket.scale, self.shoulders, hasFace(self.generation))
   if bucket.positions then
+    if hasFace(self.generation) then
+      for _, name in ipairs({ "a", "b" }) do
+        local p = bucket.positions[name]
+        if p then self.L[name].cx, self.L[name].cy = ox + p.x * sw, oy + p.y * sh end
+      end
+      placeFace(self.L)
+      for _, name in ipairs({ "x", "y" }) do clampZone(self.L[name], ox, oy, ox + sw, oy + sh) end
+    end
     for _, name in ipairs(self:controls()) do
       local p = bucket.positions[name]
       local zone = self.L[name]

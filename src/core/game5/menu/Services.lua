@@ -10,12 +10,34 @@ local Box=require("src.core.game5.menu.Box")
 -- box shows the rows over the field with the title as the message below.
 local function choose(g,title,rows,selected,box)
   if #rows==0 then g:say("There is nothing here.") return end
-  local opts=DSMenus.list(g,title,#rows)
+  local opts=DSMenus.list(g,title,#rows,box and {wrap=false,pageJump=true})
   g.service={title=title,rows=rows,index=selected or 1,wrap=opts.wrap,pageJump=opts.pageJump,box=box}
+  if box then Box.open(g.service) end
   g.mode="services"
   local index=coroutine.yield()
   g.service=nil
   return index
+end
+
+-- The question stays in its window beside the rows.
+function Services.ask(g,question,rows,selected)
+  g:say(question,true)
+  local index=Services.choose(g,question,rows,selected,{prompt=true,speech=g.speaker~="system"})
+  g.balloon,g.balloonTop=g.speaker,g.textTop
+  return index
+end
+
+-- The balloon of a speaker stays open until fn is done.
+function Services.converse(g,speaker,fn)
+  local outer=g.talker
+  g.talker=speaker
+  local result=fn()
+  if speaker and g.balloon==speaker then
+    g.speaker,g.scrollFrom=speaker,nil
+    require("src.core.game5.Scenes").timed(g,"closeText",8/60)
+  end
+  g.talker,g.speaker,g.balloon,g.page=outer,nil,nil,nil
+  return result
 end
 
 -- A screen handles its own keys, touches and drawing until it resumes.
@@ -31,7 +53,16 @@ end
 function Services.press(g,key)
   local s=g.service
   if s.screen then return s.screen.press(g,key) end
-  if s.box and key=="start" then return g:resume(false) end
+  if s.box then
+    if s.box.prompt and Box.printing(g) then
+      if key=="a" or key=="b" then Box.printAll(g) end
+      return
+    end
+    if key=="start" then return end
+    if key=="b" then return s.box.cancel~=false and g:resume() end
+    if key=="a" then return g:resume(s.index) end
+    return Box.press(g,s,key)
+  end
   if key=="b" or key=="start" then return g:resume() end
   if key=="a" then return g:resume(s.index) end
   if (key=="up" or key=="down") and s.wrap==false then
@@ -48,6 +79,7 @@ function Services.tap(g,x,y)
   local s=g.service
   if s.screen then return s.screen.tap(g,x,y) end
   if s.box then
+    if s.box.prompt and Box.printing(g) then return Box.printAll(g) end
     s.index=Box.at(g,s,x,y) or s.index
     return Box.at(g,s,x,y) and g:press("a")
   end

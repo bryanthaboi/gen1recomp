@@ -55,7 +55,7 @@ T.eq(landed.color[4],0,"palette restored by landing")
 T.eq(sample(send,land+2).heroY,132,"light landing shifts the platform three pixels")
 T.eq(sample(send,land+6).heroY,129,"camera returns after landing")
 T.eq(sample(send,Motion.duration(send)*60,hero).scale,2,"action size restored")
-local rival={kind="enter",target=foe,lead=Motion.foeLead}
+local rival={kind="enter",target=foe,lead=152/60}
 local enemy=sample(rival,Motion.landing(rival)*60,foe)
 T.eq(enemy.y,enemy.ground,"trainer and player releases use separate landing times")
 
@@ -94,7 +94,7 @@ battle.caught=true
 T.eq(sample(nil,0).foeY,133,"capture stays framed through the Pokédex message")
 battle.caught=false
 local faint={kind="faint",target=foe}
-local sink=Motion.faint(faint)*60
+local sink=Motion.sink*60
 T.eq(sample(faint,sink-1,foe).sink,0,"hold pose through faint cry")
 T.eq(sample(faint,sink+10,foe).sink,1,"sprite disappears below the stage")
 

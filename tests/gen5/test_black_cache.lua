@@ -116,6 +116,7 @@ local fieldErrors = {
   ["a/0/8/6"] = "Missing or damaged Town Map data. Please re-import Black.",
   ["a/1/0/5"] = "Missing or damaged battle rule data. Please re-import Black.",
   ["a/1/5/5"] = "Missing or damaged Mail data. Please re-import Black.",
+  ["a/1/2/4"] = "Missing or damaged move reminder data. Please re-import Black.",
   ["a/1/1/6"] = "Missing or damaged PC Box data. Please re-import Black.",
   ["a/0/7/8"] = "Missing or damaged Summary data. Please re-import Black.",
   ["a/1/9/5"] = "Missing or damaged Dowsing Machine data. Please re-import Black.",
