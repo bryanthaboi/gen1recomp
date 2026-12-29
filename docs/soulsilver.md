@@ -1,7 +1,8 @@
 # SoulSilver
 
 Choose **Games → SoulSilver** in the launcher and select your untrimmed
-English 128 MiB `.nds` file. Press the cartridge when import finishes.
+128 MiB `.nds` file. It has to be the European English version (Rev 10). The US
+version is not accepted yet. Press the cartridge when import finishes.
 HeartGold is optional. From a checkout with LÖVE 11.5 you can also run
 
 ```sh

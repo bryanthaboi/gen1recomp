@@ -752,7 +752,7 @@ game still checks the badge and the place, and Black's menu only has `FLY`.
 HeartGold shows up to 16 rows beside `CANCEL`.
 
 `path` is a name such as `heartgold/pokemon/front/PIKACHU` or
-`black/icons/PIKACHU`, because the picture comes from the cartridge. There
+`black/icons/PIKACHU`, starting with the running game, because the picture comes from the cartridge. There
 is no file at that path, so return it unchanged to keep the picture.
 `mod.ui.PokemonIcon.draw(game, summary, x, y, opts)` draws a cartridge icon.
 
@@ -871,7 +871,7 @@ Johto and Kanto, for `flyTo` either.
 
 ### Playing with others
 
-HeartGold and Black follow the older games' rule for online play. A mod with a
+The DS games follow the older games' rule for online play. A mod with a
 hook, an event, a permission, an input or content other than pictures, sound,
 text and names stops battles and trades in the Union Room, and so does one
 whose manifest leaves `affects_link` on. Both players need a game without such mods.
