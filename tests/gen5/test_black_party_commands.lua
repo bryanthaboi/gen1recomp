@@ -225,6 +225,39 @@ do
   T.eq(p.services.trades[1],"Bud","traded Pokémon is remembered")
 end
 
+-- Rotom's appliances and Deoxys's meteorites.
+do
+  local function moves(m)
+    local ids={}
+    for i,move in ipairs(m.moves) do ids[i]=move.id end
+    return table.concat(ids,",")
+  end
+  species[479]={name="Motor",kind=13,secondary=7,friendship=70,learn={}}
+  species[386]={name="Meteor",kind=14,secondary=14,friendship=0,learn={}}
+  local rotom=mon(479,30,{moves={{id=10,pp=1},{id=11,pp=1},{id=12,pp=1},{id=13,pp=1}}})
+  local _,p=run(words(0x11c,0,2,1,2),{party={rotom}})
+  T.eq(rotom.form,1,"appliance form")
+  T.eq(moves(rotom),"10,11,315,13","appliance move takes the chosen place")
+  T.eq(rotom.maxHp,25,"form stats")
+  T.check(p.caught["479"],"form is registered")
+  run(words(0x11c,0,0,2,2),{party={rotom}})
+  T.eq(moves(rotom),"10,11,56,13","appliance moves replace each other")
+  run(words(0x11c,0,0,0,2),{party={rotom}})
+  T.eq(rotom.form,nil,"plain form")
+  T.eq(moves(rotom),"10,11,13","appliance move is forgotten")
+  local lone=mon(479,30,{form=3,moves={{id=59,pp=1}}})
+  run(words(0x11c,0,0,0,2),{party={lone}})
+  T.eq(moves(lone),"84","the last move becomes Thunder Shock")
+  local other=mon(1,30)
+  run(words(0x11c,0,0,1,2),{party={other}})
+  T.eq(other.form,nil,"only Rotom uses appliances")
+  local deoxys=mon(386,30)
+  run(words(0x117,0,3,2),{party={deoxys}})
+  T.eq(deoxys.form,3,"meteorite form")
+  run(words(0x117,0,0,2),{party={deoxys}})
+  T.eq(deoxys.form,nil,"meteorite returns the plain form")
+end
+
 -- Gear Station's stairs join the platform ring at column 1 of path 2.
 do
   local _,p=run(words(0x7c,2,0,1,2))
@@ -303,5 +336,12 @@ if path then
   local count=#leaf.moves
   _,p=event(6,2260,{leaf},{keys={"a","down","a","b"}})
   T.eq(#p.party[1].moves,count-1,"move deleter")
+
+  -- The Nacrene meteorite.
+  local deoxys=d:mon(386,50)
+  _,p=event(20,10270,{deoxys},{keys={"a","a","a"}})
+  T.eq(p.party[1].form,1,"meteorite event")
+  T.eq(p.party[1].maxHp,d:stat(p.party[1],1),"meteorite event stats")
+  T.check(d:valid(p.party[1]),"changed form is valid")
 end
 T.finish()

@@ -101,6 +101,30 @@ local function remember(s,mon)
   end
 end
 
+-- ARM9 0x02017a20 with the table at 0x0209e298 in the order of common member 880.
+local appliances={315,56,59,403,437}
+local thunderShock=84
+
+local function appliance(data,mon,form,slot)
+  local function put(at,id) mon.moves[at]={id=id,pp=data:move(id).pp} end
+  local new=appliances[form]
+  local i=1
+  while i<=#mon.moves do
+    local old=false
+    for _,id in ipairs(appliances) do old=old or mon.moves[i].id==id end
+    if old and new then
+      put(i,new)
+      new=nil
+    elseif old then
+      table.remove(mon.moves,i)
+      i=i-1
+    end
+    i=i+1
+  end
+  if new then put(#mon.moves<4 and #mon.moves+1 or slot+1,new) end
+  if #mon.moves==0 then put(1,thunderShock) end
+end
+
 -- a/1/6/5 records, overlay 21 +0x19f18.
 local function offer(s,id)
   local r=Binary.reader(s.g.battle.data.cart:member("a/1/6/5",id))
@@ -374,6 +398,20 @@ function Members.install(C)
   C[0x229]=function(s)
     s:value()
     s:write(s:word(),0)
+  end
+  C[0x117]=function(s)
+    local index,form=s:value(),s:value()
+    local p=s.g.player
+    Progression.reform(s.g.battle.data,p,assert(p.party[index+1],"missing party member"),form)
+  end
+  C[0x11c]=function(s)
+    local index,slot,form=s:value(),s:value(),s:value()
+    local p,data=s.g.player,s.g.battle.data
+    local mon=assert(p.party[index+1],"missing party member")
+    if mon.id~=479 then return end
+    assert(form<=#appliances,"unknown appliance")
+    appliance(data,mon,form,slot)
+    Progression.reform(data,p,mon,form)
   end
   C[0x1db]=function(s)
     local p,n=s.g.player,s:value()

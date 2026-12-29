@@ -64,6 +64,14 @@ local function update(data,mon)
   mon.maxHp=max
 end
 
+-- ARM9 0x02017988.
+function Progression.reform(data,p,mon,form)
+  if (mon.form or 0)==form then return end
+  mon.form,mon.ability=form~=0 and form or nil,nil
+  update(data,mon)
+  Party.register(p,mon)
+end
+
 local function newMoves(data,mon)
   for _,row in ipairs(data:personal(mon.id).learn) do
     if row.level==mon.level and #mon.moves<4 then Progression.learn(data,mon,row.id) end
