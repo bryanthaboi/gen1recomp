@@ -128,8 +128,8 @@ end
 | `battle` | `snapshot`, limited `submit` | `snapshot` |
 | `mod.save` | Embedded in the save slot | Embedded in the save slot |
 | `mod.storage` | Active adventure and title selection | Active adventure only |
-| [Engine events](#events) | 22 | 13 |
-| [Hooks](#hooks) | 7 | 5 |
+| [Engine events](#events) | 33 | 33 |
+| [Hooks](#hooks) | 34 | 33 |
 
 Only the shared UI string catalog is writable through `mod.content`.
 For example, `mod.content.strings:override("BACK", "EXIT")` changes
@@ -157,16 +157,19 @@ when there is no corresponding object, such as a trainer in a wild battle.
 | `mods.loaded` | `loader.exports, data` after merge | Same |
 | `game.ready`, `session.ending` | `game` | Same |
 | `save.created` | `save` on New Game | Same, with a mod data view |
-| `save.loading` | `raw` draft before Continue | — |
+| `save.loading` | `raw` draft before Continue | Same |
 | `save.loaded` | `save, meta, modsDiff` after map entry on Continue | Same fields when the profile opens, before map events |
 | `save.writing` | `save, meta` before final validation | Same fields before writing the save slot |
 | `map.exited` | `mapId, toMapId` | Same on zone change |
 | `map.entered` | `mapId, map, fromMapId, via` with a copied header | Same keys with `map = {id, zone}` and `via` of `boot` or `zone` |
-| `map.reloaded` | `mapId, reason` on a same-map restart | — |
-| `player.warped` | `fromMap, toMap, x, y, warp` with source coordinates when known and `warp.destMap` | — |
+| `map.reloaded` | `mapId, reason` on a same-map restart | Same |
+| `player.warped` | `fromMap, toMap, x, y, warp` with source coordinates when known and `warp.destMap` | Same |
 | `world.stepped` | `mapId, x, y, facing, tile` on a committed step | `mapId, x, y, facing` on a completed step |
-| `world.interacted` | `mapId, x, y, kind, target` for an NPC, follower, sign, hidden item or script | — |
-| `flag.changed` | `name, value` on a mod flag change | — |
+| `world.interacted` | `mapId, x, y, kind, target` for an NPC, follower, sign, hidden item or script | Same keys for an NPC, sign or object |
+| `flag.changed` | `name, id, value` on a change of a mod or cartridge flag | Same for cartridge flags |
+| `music.started` | `song, previous, chip, reason` with sequence numbers and a `reason` of `map`, `battle` or `direct` | Same |
+| `music.stopped` | `song` | Same |
+| `sound.played` | `kind, name, species` with `kind` of `sfx` (sequence number) or `cry` (species ID) | Same |
 
 HeartGold emits a door warp before exit and entry. Walking across a map
 connection emits exit, entry and then the step. Black reports zone changes in `Lifecycle.enter` and completed steps
@@ -174,15 +177,23 @@ in `Lifecycle.stepped`. A battle can hide the field without changing the zone.
 
 | Battle event | HeartGold | Black |
 | --- | --- | --- |
-| `battle.started` | `kind, double, trainerId, trainerClass, level, species, speciesId` | `kind, double, trainerId, format` |
-| `battle.turn_started` | `turn, playerAction, enemyAction` and `actions` in doubles | `turn, weather` |
-| `battle.move_used` | `turn, user, userId, side, target, targetId, move, moveId, moveNum, isCalled` | — |
-| `battle.fainted` | `turn, battler, battlerId, side, sideName, species, speciesId, partyIndex` | — |
-| `battle.battler_switched` | Same as fainted plus `previous, reason` | — |
-| `battle.turn_ended` | `turn` | — |
+| `battle.started` | `kind, double, trainerId, trainerClass, level, species, speciesId` | Same plus `format` |
+| `battle.turn_started` | `turn, playerAction, enemyAction` and `actions` in doubles | Same plus `weather` (`rain`, `sun`, `sand`, `hail` or absent) |
+| `battle.move_used` | `turn, user, userId, side, target, targetId, move, moveId, moveNum, isCalled` | Same |
+| `battle.fainted` | `turn, battler, battlerId, side, sideName, species, speciesId, partyIndex` | Same |
+| `battle.battler_switched` | Same as fainted plus `previous, reason` | Same |
+| `battle.turn_ended` | `turn` | Same |
+| `battle.damage_dealt` | `user, target, move, damage, crit, typeMult` with 10 as neutral | Same |
+| `battle.status_inflicted` | `target, status, source` | Same |
+| `battle.ball_thrown` | `ball, mon, species, caught, shakes` | Same |
+| `battle.exp_gained` | `mon, gained, levels` | Same |
+| `pokemon.caught` | `mon, species, isNew, ball, destination, box, slot, game` | Same |
+| `pokemon.level_up` | `mon, level, prevLevel, learnable` | Same |
+| `pokemon.move_learned` | `mon, moveId` | Same |
+| `pokemon.evolved` | `mon, fromSpecies, toSpecies, via` | Same |
 | `battle.ended` | `result` | `result, turn` |
 
-HeartGold also passes a live `battle` reference. Prefer a snapshot for data
+Both games also pass a live `battle` reference. Prefer a snapshot for data
 you keep. Double-battle `actions` use zero-based battler IDs as keys.
 Each action has a `kind` and `battler` with command-specific fields such as
 `slot`, `move`, `target`, `item` or `index`. Results are `win`, `lose`, `run`
@@ -200,9 +211,36 @@ chain. Registration returns a function that removes the wrapper.
 | `core.quit_to_launcher` | None | Return the launcher decision from `next()` | Same |
 | `core.logic_speed` | `game` | Return a multiplier, rounded to a supported speed | Same |
 | `input.step` | `game, dt` | Before input sampling | Before a DS input sample |
+| `input.key` | `game, {phase, key}` | Skip `next` to keep the key from the game | Same |
+| `input.gamepad` | `game, {phase, joystick, button, axis, value}` | Same as for keys | Same |
+| `input.wheel` | `game, dy` | Skip `next` to stop the zoom step | Same |
+| `input.pointer` | `game, {phase, source, id, x, y, gameX, gameY, insideGame, dx, dy, pressure, button}` | Skip `next` on `pressed` to keep the stylus from the game | Same |
 | `render.hud` | `game, view` | Draw over the primary LCD | Same |
-| `save.new_game` | `draft` | Return the player draft for validation | — |
-| `save.write` | `game` | Return `false` to cancel before `save.writing` | — |
+| `render.viewport` | `{width, height, pixelWidth, pixelHeight, dpiX, dpiY, generation}` | Return the window rectangle for the game | Same |
+| `render.window` | `game, {canvas, x, y, width, height, windowWidth, windowHeight}` | Draw around the game while a viewport is active | Same |
+| `render.letterbox` | `ctx` | Draw behind the screens | Same |
+| `render.compose` | `renderer, ctx` | Return `true` to own the whole window | Same |
+| `render.output_enabled` | None | Return `true` while `render.output` is needed | Same |
+| `render.output` | `{canvas, width, height, gameX, gameY, gameWidth, gameHeight, scale}` | Return `true` to present the finished frame yourself | Same |
+| `render.zones` | `game, zones` | Return palette zones for the primary LCD | Same |
+| `zoom.range` | `lo, hi, scale` | Return the zoom limits | Same |
+| `music.select` | `song, {reason, mapId, mapSong, onBike, surfing, kind, battleKind}` | Return the sequence number to play | Same |
+| `music.volume` | `volume, {song, mapId, x, y, onBike, surfing, fading, optionScale}` | Return the volume, asked again every frame | Same |
+| `save.new_game` | `draft` | Return the player draft for validation | Same |
+| `save.write` | `game` | Return `false` to cancel before `save.writing` | Same |
+| `battle.accuracy` | `{battle, user, target, move, rng}` | Return whether the move hits | Same |
+| `battle.crit` | `{battle, attacker, moveId, highCrit, rng}` | Return whether the hit is critical | Same |
+| `battle.damage` | `{battle, user, target, move, opts, rng}` | Return `damage, {crit, typeMult}` | Same |
+| `battle.turn_order` | `player, playerMove, enemy, enemyMove, {battle, rng}` | Return `true` when the player moves first | Same |
+| `battle.enemy_action` | `battle` | Return `{kind="move", slot=n}` to change its move | Same |
+| `battle.run` | `{battle, pSpd, eSpd, attempts, rng}` | Return whether a wild battle is left | Same |
+| `catch.rate` | `ball, mon, species, {battle, rateOverride, rng}` | Return `caught, shakes` | Same |
+| `exp.gain` | `{battle, mon, defeatedDef, level, isTrainer, participants}` | Return the experience | Same |
+| `evolution.check` | `game, mon, evo, trigger` | Return whether the row applies | Same |
+| `trainer.party` | `class, id, party` | Return the list to fight | Same |
+| `encounter.roll` | `encDef, {mapId, terrain, rng}` | Return `{species, level}` or `nil` | Same |
+| `encounter.species` | `enc, {mapId, terrain, rng}` | Return `{species, level}` | Same |
+| `encounter.fishing` | `rod, mapId, candidates` | Return `{species, level}` or `nil` | No fishing in the port yet |
 
 `mod.input:tap(game, button)` queues a press. Hold with
 `local token = mod.input:press(game, button)` and release with
@@ -214,6 +252,11 @@ For the HUD, `view.width` and `view.height` describe the window. Use `gameX`, `g
 in window coordinates. `scale` converts LCD pixels to window units.
 `dpiX` and `dpiY` describe pixel density. The rectangle already accounts
 for dual screens, letterboxing and the Black Android viewport.
+
+The render context carries both displays: `sceneCanvas` is the primary LCD
+and `bottomCanvas` the lower one in dual-screen mode. Both canvases are
+512 × 384 and `Sx` and `Sy` map them to the window. `ox` and `oy` give
+the top left corner of the primary LCD.
 
 ## World and party
 
@@ -251,7 +294,7 @@ are refused. Unset flags read as `false`. Reserve `worldFlags` in your
 Native flags take integer IDs from 1 through 2911. IDs 1360 through 2097
 track defeated trainers. Native writes require a boolean and can fail
 while the world is busy or if the resulting player fails validation.
-Native changes do not emit `flag.changed`. Check for `nil, reason` and
+Check for `nil, reason` and
 use a disposable save when changing progression flags.
 
 ## Battle snapshots and commands

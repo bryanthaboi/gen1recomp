@@ -32,6 +32,7 @@ local Services = require("src.core.game5.Services")
 local Profile = require("src.core.game5.Profile")
 local Persistence = require("src.core.game5.Persistence")
 local Lifecycle = require("src.core.game5.Lifecycle")
+local DSHooks = require("src.mods.DSHooks")
 local unpack = table.unpack or unpack
 local Game5 = {}
 Game5.__index = Game5
@@ -107,6 +108,7 @@ function Game5:init(cart, options)
   self.dualScreen=display.dualScreen~=false
   self.player = Profile.new()
   self.opening, self.field, self.battle = Opening.new(Cart.new(cart.read)), Field.new(cart), Battle.new(cart)
+  self.battle.game, self.battle.data.game = self, self
   self.font, self.small = Font.new(cart), Font.new(cart,1)
   self.text = Text.new(cart)
   self.audio = Audio.new(cart,audioOptions(options))
@@ -222,13 +224,16 @@ end
 function Game5:place(target)
   local p = self.player
   if target.map=="bedroom" or p.map=="bedroom" then self.audio:effect(1369) end
+  local from = not target.seamless and {map=p.map,x=p.x,y=p.y} or nil
   p.map,p.x,p.y,p.dir = target.map,target.x,target.y,target.dir
   p.upper,p.rail = target.upper,target.rail
   -- Overlapping lift platforms share coordinates. Keep the scripted
   -- height on this map only, including a return after a failed warp.
   p.liftHeight = p.map=="zone:97" and (target.liftHeight or p.liftHeight) or nil
   self.banner, self.steps = self.time, 0
+  local reloaded = Lifecycle.warped(self,from)
   self:scene("field")
+  if reloaded then reloaded() end
 end
 
 -- Scripts may yield at prompts, timed scenes and battles. Their locals, including
@@ -448,6 +453,7 @@ function Game5:interact()
   local kind,x,y,_,err = ahead(self.field,self.player)
   if err then return self:notice(err) end
   if kind=="stone" then return end
+  Lifecycle.interacted(self,kind,x,y)
   if type(kind)=="table" then self:event(Story.warp,kind)
   else self:event(Story.talk,kind,x,y) end
 end
@@ -522,6 +528,7 @@ local function saveError(code)
   if code=="future" then return "Save needs a newer version." end
   if code=="damaged" then return "Damaged save kept intact." end
   if code=="slot" then return "Save slot unavailable." end
+  if code=="cancelled" then return "Save cancelled." end
   return "Could not save"
 end
 
@@ -784,10 +791,19 @@ local function landed(g,kind,from)
   local method,cave=g.field:encounterMethod(g.player)
   if not method then return end
   local area,current=zone.encounter,g.season or season(g.player)
+  local options={area=area,method=method,season=current,cave=cave}
   local rate=g.battle:rate(area,method,current)
-  if rate and rate>0 and math.random(100)<=rate then
-    local options={area=area,method=method,season=current,cave=cave}
-    if not Repel.allow(g,options) then return end
+  local appears
+  if DSHooks.hunting(g) then
+    local id,level,form=DSHooks.encounter(g,"ZONE_"..zone.id,"land",function()
+      if not rate or rate<=0 or math.random(100)>rate or not Repel.allow(g,options) then return end
+      if options.species then return options.species,options.level,options.form end
+      return g.battle.data:wildSlot(math.random(100),area,method,current)
+    end)
+    options.species,options.level,options.form=id,level,form
+    appears=id~=nil
+  else appears=rate and rate>0 and math.random(100)<=rate and Repel.allow(g,options) end
+  if appears then
     g.steps=0
     g:event(Story.wild,options)
     return true
@@ -1083,5 +1099,6 @@ function Game5:reset()
   end
   self.time=0
 end
+require("src.mods.DSInput").install(Game5)
 
 return Game5

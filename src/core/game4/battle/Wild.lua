@@ -149,16 +149,34 @@ function Wild.roll(cart,table,random,hour,context)
   return sp,lv
 end
 
+function Wild.pool(table,hour,rod)
+  local row,out,before=rods[rod],{},0
+  if table.u8(row.rate)==0 then return out end
+  local night=(hour<4 or hour>=20) and row.night
+  for slot=0,4 do
+    local at=row.slots+4*slot
+    local a,b=table.u8(at),table.u8(at+1)
+    out[slot+1]={species=slot==night and table.u16(0xC0) or table.u16(at+2),minLevel=min(a,b),
+      maxLevel=math.max(a,b),chance=rodThresholds[slot+1]-before}
+    before=rodThresholds[slot+1]
+  end
+  return out
+end
+
+function Wild.bites(table,random,rod,context)
+  local chance=table.u8(rods[rod].rate)
+  if chance==0 then return false end
+  chance=chance+(context and context.bonus or 0)
+  if bites[(context and context.lead or {ability=0}).ability] then chance=chance*2 end
+  return random(100)<=chance
+end
+
 -- One cast with rod 1 to 3 (Old, Good, Super). context: lead as above, and the
 -- bonus that the partner's friendship adds to the rod's rate. Repel and items
 -- make no difference to what bites.
 function Wild.fish(cart,table,random,hour,rod,context)
   local lead,row=context and context.lead or {ability=0},rods[rod]
-  local chance=table.u8(row.rate)
-  if chance==0 then return nil end
-  chance=chance+(context and context.bonus or 0)
-  if bites[lead.ability] then chance=chance*2 end
-  if random(100)>chance then return nil end
+  if not Wild.bites(table,random,rod,context) then return nil end
   if context and context.safari then return safari(cart,random,hour,1+rod,context) end
   local sp,lv=swimmer(cart,table,row.slots,rodThresholds,lead.ability,random,
     (hour<4 or hour>=20) and row.night)

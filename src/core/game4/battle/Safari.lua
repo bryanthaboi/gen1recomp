@@ -12,6 +12,7 @@ local Phone = require("src.core.game4.field.Phone")
 local Roster = require("src.core.game4.battle.Roster")
 local Rules = require("src.core.game4.battle.Rules")
 local MovePictures = require("src.core.game4.battle.anim.Show")
+local DSHooks = require("src.mods.DSHooks")
 local Show = require("src.core.game4.field.Show")
 local Sound = require("src.core.game4.field.Sound")
 local Theme = require("src.core.game4.battle.Theme")
@@ -149,7 +150,7 @@ local function throwBall(battle, away)
     if shakes == 4 then
       battle.caughtBall = id
       if battle.audio and battle.audio.play then battle.audio:play(1129, true) end
-      battle.captured = Roster.catch(p, battle.foe, id)
+      battle.captured = Roster.keep(battle, id)
       return battle:_finish("caught", battle:_rewardLine({fanfare=1187,
         text=battle:_text(867, battle.foe.name, "Caught "..battle.foe.name.."!")}))
     end
@@ -170,7 +171,10 @@ end
 local function run(battle, away)
   local speed, other = Rules.stat(battle.ally, "speed"), Rules.stat(battle.foe, "speed")
   battle.escapes = battle.escapes+1
-  if speed >= other or battle.random(256) <= floor(128*speed/other)+30*battle.escapes then
+  local away = DSHooks.run(battle, speed, other, battle.escapes, function()
+    return speed >= other or battle.random(256) <= floor(128*speed/other)+30*battle.escapes
+  end)
+  if away then
     return battle:_finish("fled", battle:_text(781, nil, "You slipped away safely."))
   end
   battle:_display(battle:_text(794, nil, "Can't escape!"), function() foeTurn(battle, away) end, 1)

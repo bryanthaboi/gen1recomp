@@ -182,10 +182,13 @@ end
 function State.setFlag(game,id,on)
   if not flagNumber(id) then return nil,"unknown flag" end
   if type(on)~="boolean" then return nil,"a flag is true or false" end
-  return State.change(game,function(p)
+  local before=State.flag(game.player,id)
+  local ok,why=State.change(game,function(p)
     if trainer(id) then p.trainers[trainer(id)]=on or nil
     else Script.flag({p=p},id,on) end -- some flags also unlock the Gear, the Pokédex and so on
   end)
+  if ok then require("src.mods.DSHooks").flagChanged(game.player,id,before,on) end
+  return ok,why
 end
 
 function State.swapParty(game,from,to)

@@ -20,6 +20,7 @@ local Report = require("src.core.game4.battle.Report")
 local Rules = require("src.core.game4.battle.Rules")
 local Types = require("src.core.game4.battle.Types")
 local Words = require("src.core.game4.battle.Words")
+local DSHooks = require("src.mods.DSHooks")
 local Turn = {}
 local floor = math.floor
 
@@ -70,7 +71,7 @@ function Turn:_reorder()
       places[#places+1],moves[#moves+1]=i,action
     end
   end
-  table.sort(moves,sooner)
+  DSHooks.sort(self,moves,sooner,function(action) return self:isAlly(action.user) end)
   for i,place in ipairs(places) do self.actions[place]=moves[i] end
 end
 
@@ -79,7 +80,24 @@ end
 -- What one of the Pokémon does that the player has no say in. A trainer may
 -- call it back or use an item instead, but not in the middle of a move. taken
 -- has the reserves that were picked for others this turn.
+local kinds={call="switch",trainerItem="item",roamerFlee="run"}
 function Turn:_decide(mon,taken)
+  if mon.volatile.rolling or self:position(mon)~=2 then return self:_choice(mon,taken) end
+  local choices,native={},nil
+  for i,move in ipairs(mon.moves) do
+    if mon.pp[move.key]>0 and not Rules.moveBlocked(mon,move) then choices[i]=move end
+  end
+  local action=DSHooks.enemyAction(self,mon,choices,function()
+    native=self:_choice(mon,taken)
+    local index
+    for i,move in pairs(choices) do if move==native.move then index=i end end
+    return {kind=kinds[native.kind] or "move",slot=index}
+  end)
+  if action.changed then return {user=mon,move=choices[action.slot]} end
+  return native
+end
+
+function Turn:_choice(mon,taken)
   local side,slot=self:position(mon)
   if self:trainerAt(side,slot) and not mon.volatile.rolling then
     local index=AI.switch(self,mon,taken)
@@ -154,7 +172,7 @@ function Turn:_resolveDoubleTurn()
   local users={}
   for i,action in ipairs(moves) do users[i]=action.user end
   Order.hurry(self,users)
-  table.sort(moves,sooner)
+  DSHooks.sort(self,moves,sooner,function(action) return self:isAlly(action.user) end)
   local actions=self:_early(early)
   for _,action in ipairs(moves) do actions[#actions+1]=action end
   actions[#actions+1]={kind="residual"}
@@ -188,7 +206,9 @@ function Turn:_escape()
   -- easier. The chance is a byte.
   local speed,other,tries=mon.speed,self.foe.speed,self.escapes
   self.escapes=tries+1
-  return speed>=other or self.random(256)<=(floor(speed*128/other)+30*tries)%256
+  return DSHooks.run(self,speed,other,self.escapes,function()
+    return speed>=other or self.random(256)<=(floor(speed*128/other)+30*tries)%256
+  end)
 end
 
 -- The player's choice. Without a move it is Run.
@@ -223,7 +243,9 @@ function Turn:_act(move,target)
   local first=other.kind=="roamerFlee"
   if not other.kind then
     Order.hurry(self,{self.ally,self.foe})
-    first=move.priority>other.move.priority or move.priority==other.move.priority and self:_faster(self.ally,self.foe)
+    first=DSHooks.first(self,self.ally,move,self.foe,other.move,function()
+      return move.priority>other.move.priority or move.priority==other.move.priority and self:_faster(self.ally,self.foe)
+    end)
   end
   table.insert(self.actions,first and 1 or 2,{user=self.ally,move=move})
   Lifecycle.turnStarted(self)

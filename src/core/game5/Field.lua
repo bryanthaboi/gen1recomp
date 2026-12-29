@@ -530,9 +530,12 @@ function Field:tile(p,x,y,rail)
   end
   local obj = self:objectAt(p,x,y)
   if obj and obj.kind~="sign" then return obj.kind end
+  local placed=p.services and p.services.warps and p.services.warps[map]
   for i=0,z.warpCount-1 do
     local warp = z.warps[i]
     if z.id==194 then warp=require("src.core.game5.script.Opening").warp(p,z,i) end
+    local pos=placed and placed[i]
+    if pos then warp=setmetatable({x=pos.x,y=pos.y},{__index=z.warps[i]}) end
     -- The stadium lobbies reuse a field return anchor as the square
     -- for a transfer script. Other sentinel destinations stay blocked.
     local arrivalOnly=warp.zone==65535 and (z.id==79 and i==1 or z.id==84 and i==2)

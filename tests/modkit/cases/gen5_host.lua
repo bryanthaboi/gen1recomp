@@ -13,6 +13,7 @@ local Field=require("src.core.game5.Field")
 local Font=require("src.core.game5.Font")
 local Session=require("src.core.SessionLifecycle")
 local Loader=require("src.mods.Loader")
+local Lifecycle=require("src.core.game5.Lifecycle")
 local Serializer=require("src.core.SaveSerializer")
 local field,font=Field.new,Font.new
 Field.new=function()
@@ -53,6 +54,9 @@ fs.write("mods/probe/main.lua",[[
   out.set=function(n) mod.save:set("counter",n) end
   out.get=function() return mod.save:get("counter") end
   out.set(3)
+  mod.events:on("flag.changed",function(ev) out.flag=ev end)
+  mod.events:on("save.loading",function(ev) out.loading=(out.loading or 0)+1 end)
+  mod.hooks:wrap("save.write",function(next,game) if out.veto then return false end return next(game) end)
   mod.hooks:wrap("input.step",function(next,game,dt)
     out.dt=dt
     if out.tap then mod.input:tap(game,"a") out.tap=nil end
@@ -177,7 +181,7 @@ party[1].moves[1].pp=1
 T.eq(probe.party()[1].moves[1].pp,5,"party moves copied")
 T.eq(party[1].stats.specialDefense,6,"party stats")
 b.begin=function(self)
-  self.hero,self.foe=mon,{id=504,level=3,hp=12,maxHp=13}
+  self.hero,self.foe=mon,{id=504,level=3,hp=12,maxHp=13,moves={}}
   self.turn,self.mode=1,"commands"
   return true
 end
@@ -187,6 +191,10 @@ g:press("start")
 T.eq(probe.foe,504,"snapshot visible at battle start")
 T.eq(probe.world(),nil,"no stale field in battle")
 g:checkBattle()
+local order={{source=mon,slot=mon.moves[1],target=b.foe},{source=b.foe,target=mon}}
+b.stages={[mon]={},[b.foe]={}}
+require("src.core.game5.BattleEvents").turnStarted(b,order)
+require("src.core.game5.BattleEvents").turnStarted(b,order)
 g:checkBattle()
 local snap=assert(probe.read())
 T.eq(snap.prompt,"menu","command selector")
@@ -209,6 +217,16 @@ g:checkBattle()
 g:press("start")
 T.eq(probe.read(),nil,"no snapshot after battle")
 T.eq(probe.result,"win","public outcome")
+Lifecycle.setFlag(g,300,true)
+T.check(probe.flag and probe.flag.id==300 and probe.flag.value==true,"flag.changed on a new flag")
+probe.flag=nil
+Lifecycle.setFlag(g,300,true)
+T.eq(probe.flag,nil,"flag.changed only on a change")
+T.check((probe.loading or 0)>0,"save.loading before a stored profile opens")
+probe.veto=true
+local written,refusal=Lifecycle.write(g)
+T.check(written==false and refusal=="cancelled","save.write can refuse")
+probe.veto=nil
 T.same(probe.log,{"battle.started","battle.turn_started","battle.ended"},"no duplicate turns or map entry")
 close(g)
 T.eq(g.mods,nil,"closed session detaches loader")

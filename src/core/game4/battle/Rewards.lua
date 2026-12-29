@@ -12,6 +12,7 @@ local pickup = require("src.core.game4.battle.Pickup")
 local Roster = require("src.core.game4.battle.Roster")
 local Rules = require("src.core.game4.battle.Rules")
 local Trainer = require("src.core.game4.battle.Trainer")
+local DSHooks = require("src.mods.DSHooks")
 local Rewards = {}
 local floor, max, min = math.floor, math.max, math.min
 
@@ -142,6 +143,7 @@ local function climb(battle,index,after)
   local old,new=Roster.levelUp(battle.cart,battle.player,record)
   if not old then return after() end
   battle.leveled[index]=true
+  DSHooks.leveled(battle.game,record,record.level-1,Roster.newMoves(battle.cart,record))
   battle:_evolveLater()
   local mon=onField(battle,record)
   local total=record.experience
@@ -158,6 +160,7 @@ local function climb(battle,index,after)
     lines[#lines+1]={run=function(_,done)
       if #record.moves>=4 then return battle:_learn({record=record,move=id},done) end
       Rules.learn(record.moves,id)
+      DSHooks.learned(battle.game,record,id)
       Roster.store(record,Roster.mon(battle.cart,record))
       if mon then
         local shown=mon.experience
@@ -189,7 +192,7 @@ function Rewards:_mourn(place)
 end
 
 -- What one member gets for it. A level 100 Pokémon learns nothing any more.
-local function gain(battle,index,foe,share,after)
+local function gain(battle,index,foe,share,after,count)
   local record=battle.player.party[index]
   if not Roster.eligible(record) or record.level>=100 then return after() end
   local before=Roster.mon(battle.cart,record)
@@ -199,7 +202,13 @@ local function gain(battle,index,foe,share,after)
   local own=Rules.isPlayerOT(battle.player,record)
   -- One from abroad is worth even more than another Trainer's.
   if not own then amount=floor(amount*(Language.foreign(record) and 170 or 150)/100) end
+  amount=DSHooks.experience(battle,record,foe,count,amount)
   if amount<=0 then return after() end
+  local from,finish=record.level,after
+  after=function()
+    DSHooks.gained(battle,record,amount,from)
+    return finish()
+  end
   record.experience=min(before.growth.u32(400),record.experience+amount)
   Roster.train(battle.cart,record,Forms.index(foe.species,foe.form))
   Roster.sync(battle.player)
@@ -241,7 +250,7 @@ function Rewards:_spoils(foe,participants)
           self:_syncActive()
           self:_save()
           done()
-        end)
+        end,fought)
       end}
     end
   end

@@ -1,3 +1,4 @@
+local DSRecords = require("src.mods.DSRecords")
 local Records = require("src.mods.UnifiedRecords")
 local GameVersion = require("src.core.GameVersion")
 local Runtime = require("src.mods.Runtime")
@@ -177,21 +178,25 @@ sites("hooks", "1", "partner.species")
 -- DS adapters publish just the callbacks their hosts actually dispatch.
 -- Keep this additive so opting a mod into DS cannot drop a Gen 1–3 site.
 sites("events", "45", [[
-  assets.transformed mods.loaded game.ready session.ending
-  map.entered map.exited world.stepped
-  save.created save.loaded save.writing
-  battle.started battle.ended battle.turn_started
+  assets.transformed battle.ball_thrown battle.battler_switched battle.damage_dealt
+  battle.ended battle.exp_gained battle.fainted battle.move_used battle.started
+  battle.status_inflicted battle.turn_ended battle.turn_started flag.changed
+  game.ready map.entered map.exited map.reloaded mods.loaded music.started
+  music.stopped player.warped pokemon.caught pokemon.evolved pokemon.level_up
+  pokemon.move_learned save.created save.loaded save.loading save.writing
+  session.ending sound.played world.interacted world.stepped
 ]])
 sites("hooks", "45", [[
-  core.update core.quit_to_launcher core.logic_speed input.step render.hud
+  battle.accuracy battle.crit battle.damage battle.enemy_action battle.run
+  battle.turn_order catch.rate core.logic_speed core.quit_to_launcher core.update
+  encounter.roll encounter.species evolution.check exp.gain input.gamepad input.key
+  input.pointer input.step input.wheel music.select music.volume render.compose
+  render.hud render.letterbox render.output render.output_enabled render.viewport
+  render.window render.zones save.new_game save.write trainer.party zoom.range
 ]])
-sites("events", "4", [[
-  save.loading flag.changed
-  map.reloaded player.warped world.interacted
-  battle.turn_ended
-  battle.move_used battle.fainted battle.battler_switched
+sites("hooks", "4", [[
+  encounter.fishing
 ]])
-sites("hooks", "4", "save.new_game save.write")
 
 function UnifiedCallbacks.catalog()
   return { events = shallow(catalogs.events), hooks = shallow(catalogs.hooks) }
@@ -264,7 +269,8 @@ end
 local MON_FIELDS = [[species speciesId speciesNumbering item heldItem nickname name
   level hp maxHp maxhp status isEgg egg stats moves pp maxPp ppBonusesPacked
   attack atk defense def speed spe special specialAttack specialDefense spAtk spDef spa spd]]
-local function safeMon(raw)
+local function safeMon(raw, generation)
+  if DSRecords.handles(raw, generation) then return raw end
   local out = {}
   for key, value in pairs(raw) do
     local kind = type(value)
@@ -377,7 +383,7 @@ local function boundary(loader, name, fishing)
   end
   local function monView(raw)
     if mons[raw] then return mons[raw] end
-    local out = bind(Records.mon(safeMon(raw), generation, data, version), raw, "mon")
+    local out = bind(Records.mon(safeMon(raw, generation), generation, data, version), raw, "mon")
     mons[raw] = out
     return out
   end
@@ -385,10 +391,12 @@ local function boundary(loader, name, fishing)
     if type(raw) ~= "table" then return raw end
     depth = depth or 0
     if kind == "battler" then
-      if not (raw.mon or raw.species or raw.speciesId) then return raw end
+      if not (raw.mon or raw.species or raw.speciesId or DSRecords.handles(raw, generation)) then return raw end
       local out = { mon = monView(raw.mon or raw), id = raw.id,
         side = raw.side or (raw.isPlayer == true and "player" or raw.isPlayer == false and "enemy" or nil) }
-      if generation == 4 then out.partyIndex = raw.partyIndex end
+      if DSRecords.handles(raw, generation) then
+        out.id, out.side, out.partyIndex = DSRecords.place(raw, generation, data)
+      elseif generation == 4 then out.partyIndex = raw.partyIndex end
       for k, v in pairs(out.mon) do if k ~= "native" then out[k] = v end end
       return bind(out, raw, "battler")
     elseif kind == "mon" then return monView(raw)
@@ -402,6 +410,8 @@ local function boundary(loader, name, fishing)
       local role = kind == "party" and "mon" or "encounter"
       for i, record in ipairs(raw) do out[i] = view(record, role) end
       return bind(out, raw, kind)
+    elseif kind == "move" and generation >= 4 and type(raw.id) ~= "string" then
+      return bind(DSRecords.move(raw, generation, data), raw, kind)
     elseif kind == "move" or kind == "species" or kind == "item" then
       local out = {}
       for k, v in pairs(raw) do if type(v) ~= "table" and type(v) ~= "function" then out[k] = v end end
@@ -438,7 +448,7 @@ local function boundary(loader, name, fishing)
           end)
           local results = pack(pcall(operation, native, ...))
           for original, public in pairs(mons) do
-            local current = Records.mon(safeMon(original), generation, data, version)
+            local current = Records.mon(safeMon(original, generation), generation, data, version)
             for field in pairs(public) do public[field] = nil end
             for field, fieldValue in pairs(current) do public[field] = fieldValue end
             bindings[public].before = recordData(public, 5)
@@ -483,6 +493,16 @@ local function boundary(loader, name, fishing)
         for k, v in pairs(value) do if k ~= "native" then changes[k] = v end end
       end
       if next(changes) == nil then return raw end
+      if generation >= 4 and (DSRecords.handles(original, generation) or next(original) == nil) then
+        if next(original) == nil then
+          for k, v in pairs(DSRecords.create(changes, generation, data)) do original[k] = v end
+        else
+          local ok, reason = DSRecords.applyMon(original, changes, generation, data)
+          if not ok then error(reason, 0) end
+        end
+        remember(entry, recordData(value, 5))
+        return raw
+      end
       local safe = safeMon(original)
       if not entry and next(original) == nil then
         if changes.species == nil then error("a new Pokemon needs species", 0) end
@@ -549,6 +569,11 @@ local function boundary(loader, name, fishing)
       end
       if unchanged then return raw end
       return out
+    end
+    if kind == "move" and generation >= 4 and type(raw.id) ~= "string" then
+      DSRecords.applyMove(original, value, before, generation, data)
+      remember(entry, recordData(value, 5))
+      return raw
     end
     local keys = shallow(before)
     for k in pairs(value) do keys[k] = true end

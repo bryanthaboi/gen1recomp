@@ -12,6 +12,8 @@
 -- finds screens that end the game, not wrong pictures. HEARTGOLD_DUAL=1 plays
 -- with two screens.
 package.path="./?.lua;./?/init.lua;"..package.path
+-- love2d 11.5 src/modules/love/jitsetup.lua:68
+if jit and (jit.arch=="arm64" or jit.arch=="arm") then jit.off() end
 -- HEARTGOLD_OPEN plays on into regions that are still closed.
 if os.getenv("HEARTGOLD_OPEN") then require("tests.gen4.support.regions") end
 local profile=assert(os.getenv("HEARTGOLD_PROFILE"),"Set HEARTGOLD_PROFILE to a folder for the saves")

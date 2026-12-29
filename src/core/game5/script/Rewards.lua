@@ -3,6 +3,7 @@
 local Binary=require("src.import.gen5.Binary")
 local Inventory=require("src.core.game5.Inventory")
 local Scenes=require("src.core.game5.Scenes")
+local Lifecycle=require("src.core.game5.Lifecycle")
 local Rewards={}
 
 local function item(g,id)
@@ -96,7 +97,7 @@ local function gift(s)
   s:common(862,6,283)
   if Inventory.count(p,id)~=before+n then return end
   giftLine(s,0x8004)
-  p.flags[flag]=true
+  Lifecycle.setFlag(g,flag,true)
   if potion then p.potionGift=true end
 end
 
@@ -134,7 +135,7 @@ local function pickup(s,id,n,flag,visible)
   end
   Scenes.waitFanfare(g)
   system(g,11,{[0]=p.name,amount(g,id,n,false),g.text:get(55,info.pocket)})
-  p.flags[flag]=true
+  Lifecycle.setFlag(g,flag,true)
   s:write(0x8010,1)
 end
 
@@ -148,11 +149,13 @@ local function record(s,member,index,base,stride)
   return r,at
 end
 
+function Rewards.owns(id)
+  return id==0xaf0 or id==0xafb or id>=7000 and id<=7305 or id>=8000 and id<=8176
+end
+
 function Rewards.run(s,id)
   if id==0xaf0 then
     gift(s)
-  elseif id==0xaf5 or id==0xaf8 or id==0xafa then
-    s:common(862,id-0xaf0+1,283)
   elseif id==0xafb then
     pickup(s,s:read(0x8000),s:read(0x8001),s:read(0x8002),false)
   elseif id>=7000 and id<=7305 then

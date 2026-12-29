@@ -8,6 +8,7 @@ local Pokerus = require("src.core.game4.field.Pokerus")
 local Rules = require("src.core.game4.battle.Rules")
 local Stats = require("src.core.game4.battle.Stats")
 local Unown = require("src.core.game4.Unown")
+local DSHooks = require("src.mods.DSHooks")
 local Roster = {}
 local floor, max, min = math.floor, math.max, math.min
 local legacy = setmetatable({}, {__mode="k"})
@@ -223,6 +224,18 @@ function Roster.catch(p,mon,ball)
   return record,target==p.box
 end
 
+function Roster.keep(battle,ball)
+  local p,foe=battle.player,battle.foe
+  local original=foe.volatile.original
+  local first=not p.caught[tostring(original and original.species or foe.species)]
+  local record,boxed=Roster.catch(p,foe,ball)
+  if record then
+    local box=boxed and math.ceil(record.pcSlot/30) or nil
+    DSHooks.caught(battle,record,ball,first,box,box and (record.pcSlot-1)%30+1 or #p.party)
+  end
+  return record,boxed
+end
+
 -- CalcMonStats for what is kept: everything learned counts from now on, and
 -- HP grows by as much as its highest value. A fainted Pokémon stays fainted.
 function Roster.recount(cart,record)
@@ -318,6 +331,7 @@ function Roster.replace(cart,record,index,id)
   if record.ppUps then record.ppUps[key]=nil end
   record.moves[index]=id
   Rules.move(cart,id,record.pp)
+  DSHooks.learned(nil,record,id)
   return true
 end
 

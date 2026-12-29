@@ -29,7 +29,11 @@ local SaveCheck = require("src.core.game4.SaveCheck")
 local State = require("src.core.game4.State")
 local ModHost = require("src.core.game4.ModHost")
 local DSHost = require("src.mods.DSHost")
+local DSRender = require("src.mods.DSRender")
+local GameViewport = require("src.render.GameViewport")
+local DSHooks = require("src.mods.DSHooks")
 local Lifecycle = require("src.core.game4.Lifecycle")
+local Ids = require("src.mods.gen4.Ids")
 local Font = require("src.core.game4.Font")
 local Starter = require("src.core.game4.Starter")
 
@@ -648,7 +652,8 @@ function Game4:arrive()
     end
     local context=Wild.step(self,running)
     if not context then return end
-    local species, level, roamer, roamerId = self.world:encounter(p.map, p.x, p.z, nil, context)
+    local species, level, roamer, roamerId = DSHooks.encounter(self, Ids.map(p.map), context.surf and "water" or "land",
+      function() return self.world:encounter(p.map, p.x, p.z, nil, context) end)
     if species and ((p.repel or 0)==0 or level>=p.party[Roster.first(p) or 1].level) then
       self.buffer = nil
       self:startBattle(species, level, nil, roamer, roamerId)
@@ -1001,11 +1006,13 @@ function Game4:draw()
   elseif self.namingScreen then g.push("all");g.scale(2);self.namingScreen:draw();g.pop()
   elseif self.title then self.title:draw(self)
   elseif self.battle then self.battle:draw() else self:field() end
-  g.setCanvas()
+  DSRender.begin(self)
   g.setColor(1, 1, 1, 1)
   Preferences.present(self.canvas,self.dualScreen and self.bottom or nil)
   g.pop()
+  if GameViewport.active() then GameViewport.setTarget() end
   DSHost.hud(self,Preferences.hudViewport)
+  DSRender.finish(self)
   if self.touchControls then self:fitPad(); self.touchControls:draw() end
 end
 
@@ -1212,5 +1219,6 @@ end
 for _, name in ipairs({"mousemoved","mousereleased"}) do
   Game4[name] = function() end
 end
+require("src.mods.DSInput").install(Game4)
 
 return Game4

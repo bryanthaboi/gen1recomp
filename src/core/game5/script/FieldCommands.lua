@@ -85,9 +85,13 @@ return function(C)
   end
   C[0x1eb]=function(s)
     local id,x,height,y=s:value(),s:value(),s:value(),s:value()
-    local warp=require("src.core.game5.script.Opening").warp(s.g.player,s.zone,id)
-    assert(s.zone.id==194 and id==0 and height==1 and warp and warp.x==x and warp.y==y,
-      "unsupported warp placement")
+    assert(s.zone.warps[id],"missing warp "..id)
+    local p=s.g.player
+    p.services=p.services or {visited={},claimed={},care={},objects={}}
+    p.services.warps=p.services.warps or {}
+    local warps=p.services.warps
+    warps[p.map]=warps[p.map] or {}
+    warps[p.map][id]={x=x,y=y,height=height}
   end
   C[0x1ec]=function(s)
     local id,dir=s:value(),s:word()

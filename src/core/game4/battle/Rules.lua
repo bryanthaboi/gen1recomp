@@ -20,6 +20,7 @@ local Stats = require("src.core.game4.battle.Stats")
 local Types = require("src.core.game4.battle.Types")
 local Wards = require("src.core.game4.battle.Wards")
 local Words = require("src.core.game4.battle.Words")
+local DSHooks = require("src.mods.DSHooks")
 local floor, max, min = math.floor, math.max, math.min
 
 local Rules = {
@@ -150,7 +151,11 @@ local function misses(a)
     accuracy,words,id,mon,value=a.effect.accuracy(a,accuracy)
     if not accuracy then a.say(words,id,mon,value) return true,true end
   end
-  return accuracy>0 and not Abilities.certain(a) and a.random(100)>HeldItems.aim(a,Abilities.chance(a,accuracy))
+  local own=a.move.accuracy
+  return not DSHooks.accuracy(a.battle,a.user,a.target,a.move,function(move)
+    local value=move.accuracy~=own and move.accuracy or accuracy
+    return value<=0 or Abilities.certain(a) or a.random(100)<=HeldItems.aim(a,Abilities.chance(a,value))
+  end)
 end
 
 -- Shown once, after the first message about a single hit and after the last
@@ -188,6 +193,22 @@ local function follow(a,words,id,mon,value)
   end
 end
 
+local function lent(a,move)
+  local own=a.move
+  if move==own then return Damage.roll(a),a.critical,a.multiple end
+  if move.power~=own.power then a.power=max(0,floor(a.power*move.power/max(1,own.power))) end
+  if move.category~=own.category then
+    a.special=move.category==1
+    a.attack=a.user[a.special and "specialAttack" or "attack"]
+    a.defense=a.target[a.special and "specialDefense" or "defense"]
+  end
+  if move.type~=own.type then a.kind,a.multiple=move.type,Types.multiplier(move.type,a.target,a.user) end
+  a.move=move
+  local damage=Damage.roll(a)
+  a.move=own
+  return damage,a.critical,a.multiple
+end
+
 -- One hit and everything that follows from it, in the order the messages
 -- come (battle_controller_player.c: AfterDamage). several is whether the move
 -- has more hits than one. Returns false if it could not hit after all.
@@ -195,8 +216,11 @@ local function hit(a,several,last)
   local user,target,move,effect=a.user,a.target,a.move,a.effect
   local ready,words,id,mon,value=Damage.ready(a)
   if not ready then a.say(words,id,mon,value) return false end
-  local lost=Wards.take(a,Damage.roll(a))
+  local damage
+  damage,a.critical,a.multiple=DSHooks.damage(a.battle,user,target,move,function(m) return lent(a,m) end)
+  local lost=Wards.take(a,damage)
   target.hp=target.hp-lost
+  DSHooks.damageDealt(a.battle,user,target,move,lost,a.critical,a.multiple)
   a.dealt[#a.dealt+1]=lost
   if lost>0 then target.volatile.hurt=true end
   local tally=user.volatile.tally

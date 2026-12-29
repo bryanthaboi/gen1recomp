@@ -343,9 +343,9 @@ function Services.valid(p,battle,field)
   if s.activities~=nil and not require("src.core.game5.activities.Desk").valid(s.activities,battle) then
     return false
   end
-  if s.signs~=nil then
-    if type(s.signs)~="table" then return false end
-    for map,signs in pairs(s.signs) do
+  for _,key in ipairs({"signs","warps"}) do
+    if s[key]~=nil and type(s[key])~="table" then return false end
+    for map,signs in pairs(s[key] or {}) do
       if type(map)~="string" or type(signs)~="table" then return false end
       for id,pos in pairs(signs) do
         if not integer(id,0,254) or type(pos)~="table" or not integer(pos.x,0,65535)
