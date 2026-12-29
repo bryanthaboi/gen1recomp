@@ -1,5 +1,6 @@
 local DSContent = require("src.mods.DSContent")
 local DSMaps = require("src.mods.DSMaps")
+local MoveScript = require("src.core.game4.battle.MoveScript")
 local Dialogue = require("src.core.game4.Dialogue")
 local Inventory = require("src.core.game4.Inventory")
 local Machines = require("src.core.game4.Machines")
@@ -293,6 +294,48 @@ for name, area in pairs(areas) do
   end
 end
 
+local scripts = "a/0/1/0"
+local function signed(data, at)
+  local value = data:u16(at) + data:u16(at + 2) * 65536
+  return value >= 2147483648 and value - 4294967296 or value
+end
+Content.battle_anims = { count = 467, open = true, lists = { seq = true }, required = {}, order = { "base", "seq" },
+  read = function(ctx, number)
+    local data, seq, at = ctx:edit(scripts, number), {}, 0
+    while at < #data do
+      local row, op = { args = {} }, signed(data, at)
+      local size = MoveScript.width(op, function(n) return signed(data, at + n * 4) end)
+      row.op = op
+      for i = 1, size do row.args[i] = signed(data, at + i * 4) end
+      seq[#seq + 1], at = row, at + (size + 1) * 4
+    end
+    return { seq = seq }
+  end,
+  write = {
+    base = function(ctx, number, value)
+      ctx:put(scripts, number, ctx:vanilla(scripts, ctx:number("move", value)))
+    end,
+    seq = function(ctx, number, value)
+      local out, ends = DSContent.bytes(""), false
+      DSContent.expect(type(value) == "table", "seq must be a list")
+      for i, row in ipairs(value) do
+        local at, args = "seq[" .. i .. "]", type(row) == "table" and row.args or {}
+        DSContent.expect(type(row) == "table" and type(args) == "table", at .. " must have op and args")
+        local op = DSContent.whole(row.op, 0, 87, at .. ".op")
+        for n = 1, #args do DSContent.whole(args[n], -2147483648, 4294967295, at .. ".args") end
+        local size, least = MoveScript.width(op, function(n) return args[n] or 0 end)
+        DSContent.expect(#args >= least and #args == size, at .. " needs " .. size .. " args")
+        for n = 0, size do
+          local word = (n == 0 and op or args[n]) % 4294967296
+          local place = #out
+          out:put16(place, word % 65536)
+          out:put16(place + 2, math.floor(word / 65536))
+        end
+        ends = ends or op == 4
+      end
+      DSContent.expect(ends, "seq needs a row with op 4 to end")
+      ctx:put(scripts, number, out)
+    end } }
 Content.type_chart = DSContent.typeChart(function(number) return number end)
 Content.growth_rates = DSContent.growthRates("a/0/0/3")
 Content.map_songs = { value = true, lists = {}, open = true, number = function(_, id)

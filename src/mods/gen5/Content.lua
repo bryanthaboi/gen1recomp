@@ -261,6 +261,9 @@ Content.encounters = { lists = {}, required = {}, order = { "grass" },
     ctx:put(wild, number, data)
   end } }
 
+Content.battle_anims = { count = 559, open = true, lists = {}, required = { "base" }, order = { "base" },
+  read = function(ctx, number) return { base = ctx:id("move", number) } end,
+  write = { base = function(ctx, number, value) ctx:set("moveAnims", number, ctx:number("move", value)) end } }
 Content.type_chart = DSContent.typeChart(function(number) return number >= 9 and number + 1 or number end)
 Content.growth_rates = DSContent.growthRates("a/0/1/7")
 Content.map_songs = { value = true, lists = {}, open = true,
