@@ -220,6 +220,7 @@ local function valid(p,field,battle,legacy)
         or not indexed(p.badges,1,8,boolean) or not dex(p.caught)
         or p.defeatedTrainers~=nil and not indexed(p.defeatedTrainers,1,615,boolean)
         or not indexed(p.inventory,1,626,function(n) return integer(n,1,999) end)
+        or p.bagOrder~=nil and not indexed(p.bagOrder,1,626,function(id) return integer(id,1,626) end)
         or not indexed(p.boxes,1,24,box) or not boolean(p.postgame) or not word(p.credits)
         or type(p.clock)~="table" or not integer(p.clock.offset,-2147483648,2147483647)
         or not integer(p.clock.last,0,4294967295) then return false end
