@@ -197,7 +197,6 @@ function Menu:choose(game,place)
   end
 end
 
--- The Pokégear from the field, on a card or in a call. Closing it leads back there.
 function Menu.openGear(game,card,contact)
   local menu=Menu.new(game)
   if menu.places or menu.contest then return false end
