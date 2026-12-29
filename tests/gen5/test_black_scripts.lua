@@ -111,6 +111,7 @@ do
   local bad=fixture(words(0xeeee))
   local p=bad.player
   p.map,p.x,p.y,p.dir,p.rail="zone:249",11,2,"right",4
+  p.flags[99],p.vars[0x401e]=true,9
   function bad.field:triggerAt() return {script=1} end
   T.check(Story.step(bad,{x=3,y=1,rail=2}),"rail step event")
   bad:finish()
@@ -120,6 +121,7 @@ do
   bad:finish()
   T.check(bad.scriptError and p.map=="zone:249" and p.x==3 and p.y==1 and p.rail==2,
     "rail exit rollback")
+  T.check(p.flags[99] and p.vars[0x401e]==9,"failed entry restores map locals")
   p.map,p.x,p.y,p.rail="zone:155",25,43,nil
   T.check(Story.step(bad,{x=25,y=44,upper=true}),"upper exit event")
   bad:finish()
@@ -372,6 +374,25 @@ if path then
     game:finish()
     T.same(state.trainers,{true,true},"zero preserves previously completed cars")
   end
+  do
+    local game=session()
+    local p=game.player
+    p.map,p.x,p.y,p.dir="zone:64",39,11,"up"
+    p.flags[0],p.flags[99],p.flags[100]=true,true,true
+    p.vars[0x4000],p.vars[0x401e],p.vars[0x401f]=1,2,3
+    p.flags[0x74],p.flags[0x75]=true,true
+    game:event(Story.warp,assert(field:tile(p,39,10)))
+    game:finish()
+    T.eq(game.scriptError,nil,"coaster entrance")
+    T.check(not p.flags[0] and not p.flags[99] and p.flags[100],"local flag boundaries")
+    T.check(not p.vars[0x4000] and not p.vars[0x401e] and p.vars[0x401f]==3,
+      "local variable boundaries")
+    T.check(p.flags[116] and p.flags[117] and p.services.coaster.trainers[1]
+      and p.services.coaster.trainers[2],"trainer-car flags survive entry")
+    p.vars[0x4001],p.flags[99]=1,true
+    T.check(Script.arrive(game,field:zone(p.map)) and p.vars[0x4001]==1 and p.flags[99],
+      "condition check keeps local state")
+  end
   -- This fixture exercises city events directly, independently of the
   -- bridge geometry. Only scripts advance the local objective variables.
   for _,answer in ipairs({false,true}) do
@@ -527,6 +548,44 @@ if path then
     T.eq(opponents[#opponents],23,"fourth leader roster")
     T.check(p.badges[4] and p.inventory[399]==1,"fourth badge and machine")
     T.eq(p.vars[0x4093],1,"Route 5 objective")
+    game:event(Story.warp,assert(field:warp(p,329,0)))
+    game:finish()
+    T.eq(game.scriptError,nil,"Route 5 entry")
+    function game:fight(kind,options)
+      opponents[#opponents+1]=options.trainerId
+      if options.trainerId==401 then
+        T.eq(options.allyTrainerId,90,"Route 5 ally")
+        T.eq(options.secondTrainerId,402,"Route 5 second opponent")
+      end
+      return "win"
+    end
+    p.party[1].hp=8
+    step(329,372,439,"left")
+    T.eq(p.vars[0x4093],2,"Route 5 battle objective")
+    T.eq(opponents[#opponents],401,"Route 5 paired battle")
+    p.x,p.y,p.dir=339,433,"left"
+    T.check(Story.step(game),"Route 5 bridge meeting")
+    local cues={}
+    for _=1,160 do
+      if not game.script then break end
+      if game.mode=="drawbridge" then
+        T.check(Scenes.active(game.mode) and not game.cover and not game.blackHold,
+          "bridge scene visible")
+        T.eq(p.vars[0x4093],2,"bridge locked during scene")
+        local deadline=game.since+game.duration
+        Scenes.update(game,1/60,true)
+        T.eq(game.mode,"drawbridge","scene cannot be skipped")
+        cues[#cues+1]=math.floor((deadline-game.drawbridge.started)*30+0.5)
+        game.time=deadline
+        Scenes.update(game,1/60,false)
+      elseif Scenes.active(game.mode) then Scenes.update(game,1/60,true)
+      else game:resume() end
+    end
+    T.eq(game.scriptError,nil,"bridge lowering")
+    T.same(cues,{39,340,451},"drawbridge cue boundaries")
+    T.check(not game.script and not game.drawbridge,"bridge returns to field")
+    T.eq(p.vars[0x4093],3,"Route 5 bridge open")
+    T.check(p.flags[566] and p.flags[567] and not p.flags[565],"bridge departures")
   end
   for i=1,6 do
     local game=session()

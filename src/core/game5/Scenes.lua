@@ -77,14 +77,14 @@ function Scenes.active(mode)
   return mode=="release" or mode=="gift" or mode=="letter" or mode=="walkscene"
     or mode=="wipe" or mode=="season" or mode=="aerial" or mode=="receive" or mode=="saving"
     or mode=="fanfare" or mode=="fade" or mode=="startrow" or mode=="encounter"
-    or mode=="takeball" or mode=="closeText" or mode=="coaster"
+    or mode=="takeball" or mode=="closeText" or mode=="drawbridge" or mode=="coaster"
 end
 
 function Scenes.update(g,dt,skip)
   if g.duration then
     local elapsed=g.time-g.since
     if g.mode=="aerial" and elapsed>=16 and elapsed-dt<16 then g.audio:fadeMusic(0,30) end
-    local skippable=g.mode~="coaster"
+    local skippable=g.mode~="drawbridge" and g.mode~="coaster"
     if elapsed+1e-8>=g.duration or (skip and skippable) then g:resume() end
   elseif g.mode=="coaster" then
     -- Input can request a skip with dt=0. Only poll the paired switch

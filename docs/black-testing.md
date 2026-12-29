@@ -68,6 +68,11 @@ shortcut directly from source and packaged builds.
   (item 399). The player then rode back and exited into Nimbasa City.
   These checks covered routing and controls. The ride and switch
   animations are incomplete.
+* **Route 5 and Driftveil Drawbridge.** From the fourth-badge save,
+  the player healed in Nimbasa City, took the west gate and won the
+  partner battle on Route 5. The drawbridge lowered before the player
+  crossed it. A quick save and reload at the Driftveil City entrance
+  preserved the fourth badge and the open bridge.
 * **Battle presentation, formations and offline activities.** Targeted
   LuaJIT and LÖVE checks verified form, gender and shiny Pokémon sprites
   (`60` distinct form blocks in `a/0/0/4`), trainer portraits (`0..94`
@@ -96,9 +101,9 @@ shortcut directly from source and packaged builds.
 
 ## Known limits and remaining gaps
 
-* **Campaign frontier.** The verified route ends back in Nimbasa City
-  after the fourth Gym. Later badges, the Pokémon League, both credits
-  sequences and postgame remain unverified.
+* **Campaign frontier.** The verified route ends at the entrance to
+  Driftveil City. The welcome event, fifth Gym, later badges, Pokémon
+  League, both credits sequences and postgame remain unverified.
 * **Raw `.sav` files.** Existing 512 KiB cartridge `.sav` files are not
   imported, converted or exported; Black preserves existing files
   untouched.

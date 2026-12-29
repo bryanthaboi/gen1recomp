@@ -343,7 +343,7 @@ function Story.warp(g, target)
   if p.stage>=5 and (p.map:match("^zone:") or target.map:match("^zone:")) then
     local before={map=p.map,x=p.x,y=p.y,dir=p.dir,rail=p.rail,upper=p.upper}
     if target.seamless then g:place(target) else changeRoom(g,target) end
-    local ok,err=Script.enter(g,g.field:zone(p.map))
+    local ok,err=Script.enter(g,g.field:zone(p.map),before.map~=p.map)
     g.scriptError=err
     if not ok then
       g:place(before)

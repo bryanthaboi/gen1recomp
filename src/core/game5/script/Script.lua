@@ -114,9 +114,20 @@ end
 -- The companion archive member has six-byte event descriptors. Type 1
 -- points to (variable, expected value, entry) records, terminated by zero.
 -- Type 3 is separate from fresh entry. Street managers use it on reload.
+local function resetLocal(p)
+  -- Overlay 10 +0x3894 clears flags through decimal 99 and zeroes
+  -- (0x401f - 0x4000) words before looking up the type 2 event.
+  p.flags,p.vars=p.flags or {},p.vars or {}
+  for i=0,99 do p.flags[i]=nil end
+  for i=0x4000,0x401e do p.vars[i]=nil end
+end
+
 local function enter(self)
   local zone=self.zone
-  if self.entry=="init" then self.street=false end
+  if self.entry=="init" then
+    self.street=false
+    if self.fresh~=false then resetLocal(self.g.player) end
+  end
   if not zone.init then return end
   local g=self.g
   if self.entry=="init" and zone.id==155 then
@@ -170,6 +181,7 @@ local function chain(self,fn,entry)
   fn(self,entry)
   for _=1,8 do
     if not self.target then return end
+    self.fresh=self.zone.id~=self.target.id
     self.zone,self.target,self.object=self.target,nil,nil
     self.at,self.op,self.entry,self.member=0,nil,"init",self.zone.init
     self.temp={}
@@ -202,8 +214,11 @@ function Script.run(g,zone,entry,object)
   return run(g,zone,entry,object,execute)
 end
 
-function Script.enter(g,zone)
-  return run(g,zone,"init",nil,enter)
+function Script.enter(g,zone,fresh)
+  return run(g,zone,"init",nil,function(s)
+    s.fresh=fresh
+    enter(s)
+  end)
 end
 
 function Script.arrive(g,zone)

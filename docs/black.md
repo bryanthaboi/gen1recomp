@@ -7,8 +7,9 @@ Castelia Gym badges. Continue restored the player outside Castelia Gym
 with the third badge and its reward. The player then crossed Route 4,
 received the Bicycle, completed the [Musical lesson](black-musical.md)
 and won the Ferris wheel battle in Nimbasa City. The run continued
-through the fourth Gym badge and back into the city. Later story
-progress remains unverified in this build.
+through the fourth Gym badge, the Route 5 partner battle and the
+Driftveil Drawbridge. The last verified save is at the entrance to
+Driftveil City, before the welcome event.
 See the [playtest notes](black-testing.md) for what each check covered.
 
 In Nimbasa Gym, stand at a platform and press **Up** to board. If a
