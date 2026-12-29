@@ -189,10 +189,79 @@ Content.items = { count = 626, lists = {}, order = { "name", "description", "pri
       ctx:put(items, number, data)
     end } }
 
+local info = "a/0/9/2"
+Content.trainers = DSContent.trainers({ path = info, teams = "a/0/9/3", names = 190, header = 8,
+  name = function(ctx, number) return words(ctx, 190, number) end,
+  class = function(ctx, class) return words(ctx, 191, class) end,
+  double = function(data) return data:u8(2) ~= 0 end,
+  money = function(_, _, data) return data:u8(17) end,
+  pay = function(ctx, number, value)
+    local data = ctx:edit(info, number)
+    data:put8(17, whole(value, 0, 255, "baseMoney"))
+    ctx:put(info, number, data)
+  end })
+
+local wild = "a/1/2/6"
+local land, water = { 20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1 }, { 60, 30, 5, 4, 1 }
+local areas = { grass = { 0, 8, land }, water = { 3, 152, water }, fishing = { 5, 192, water } }
+
+local function bank(ctx, zone)
+  local number = ctx:edit("a/0/1/2", 0):u16(zone * 48 + 20)
+  return number ~= 65535 and number or nil
+end
+
+Content.encounters = { lists = {}, required = {}, order = { "grass" },
+  number = function(ctx, id)
+    local zone = type(id) == "string" and tonumber(id:match("^ZONE_(%d+)$"))
+    if not zone or "ZONE_" .. zone ~= id or (zone + 1) * 48 > #ctx:member("a/0/1/2", 0) then return nil end
+    return bank(ctx, zone) and zone or nil
+  end,
+  ids = function(ctx)
+    local out, headers = {}, ctx:edit("a/0/1/2", 0)
+    for zone = 0, #headers / 48 - 1 do
+      if headers:u16(zone * 48 + 20) ~= 65535 then out[#out + 1] = "ZONE_" .. zone end
+    end
+    return out
+  end,
+  read = function(ctx, zone)
+    local number = bank(ctx, zone)
+    local data = ctx:edit(wild, number)
+    local out = { id = "ZONE_" .. zone, native = { bank = number, seasons = #data / 232 } }
+    for name, area in pairs(areas) do
+      local slots = {}
+      for i, chance in ipairs(area[3]) do
+        local place = area[2] + (i - 1) * 4
+        slots[i] = { species = ctx:id("species", data:u16(place) % 2048), minLevel = data:u8(place + 2),
+          maxLevel = data:u8(place + 3), chance = chance }
+      end
+      out[name] = { rate = data:u8(area[1]), slots = slots }
+    end
+    return out
+  end,
+  merge = function(out) DSContent.levels(out.grass) end,
+  write = { grass = function(ctx, zone, value, _, old)
+    local number = bank(ctx, zone)
+    local data, rate = ctx:edit(wild, number), DSContent.area(value, old.grass, "grass")
+    if value.times ~= nil then refuse("times of day") end
+    local slots = DSContent.slots(ctx, value.slots, old.grass.slots, "grass")
+    for base = 0, #data - 232, 232 do
+      if rate ~= old.grass.rate then data:put8(base, rate) end
+      for i, slot in ipairs(slots) do
+        local place = base + 8 + (i - 1) * 4
+        if slot.species then data:put16(place, slot.species) end
+        if slot.changed then
+          data:put8(place + 2, slot.low)
+          data:put8(place + 3, slot.high)
+        end
+      end
+    end
+    ctx:put(wild, number, data)
+  end } }
+
 function Content.refresh(game)
   game.cart.items = nil
   local data = game.battle.data
-  for _, name in ipairs({ "species", "moves", "items" }) do
+  for _, name in ipairs({ "species", "moves", "items", "areas" }) do
     for id in pairs(data[name]) do data[name][id] = nil end
   end
 end

@@ -16,7 +16,7 @@ Support.unsorted="BANETTE.level1Moves BANETTE.learnset"
 Support.roundtrip(T,vanilla,{cart=vanilla},4)
 T.eq(vanilla.edits,nil,"reading changes nothing")
 
-Support.write("heartgold")
+Support.write("heartgold","BELL_TOWER_2F","20")
 local save=require("tests.gen4.support.goldenrod_save")
 local r=require("tests.gen4.support.field_run").new(cart,save(0,155))
 local game=r.game
@@ -33,6 +33,26 @@ T.eq(Rules.message(vanilla,750,33)~="Nudge",true,"another cartridge keeps its ow
 T.eq(Records.name(game,"move",33),"TACKLE","the ID stays")
 T.eq(Inventory.price(cart,17),50,"the price")
 T.eq(Inventory.name(cart,17),"Juice","and name of an item")
+local Trainer=require("src.core.game4.battle.Trainer")
+local before,after=Trainer.load(vanilla,game.player,20),Trainer.load(cart,game.player,20)
+T.eq(after.name,"Probe","a trainer's new name")
+T.eq(#after.party,2,"and party")
+T.eq(after.party[2].item,17,"with an item")
+T.eq(after.party[2].moves[1].id,57,"and a move")
+T.eq(#after.party[2].moves,1,"alone")
+T.check(#after.party[1].moves>0,"the other keeps the moves of its level")
+T.eq(after.prize,12*4*99,"the money")
+T.eq(after.class,before.class,"the class stays")
+T.eq(Trainer.load(cart,game.player,1).name,Trainer.load(vanilla,game.player,1).name,"other trainers stay")
+local Wild=require("src.core.game4.battle.Wild")
+local bank=require("src.core.game4.Maps").all[require("src.mods.gen4.Ids").mapNumber("BELL_TOWER_2F")].land
+for hour,name in pairs({[6]="morning",[12]="day",[22]="night"}) do
+  local out={}
+  T.eq(Wild.slots(Wild.table(cart,bank),false,hour,out),77,"the wild rate in the "..name)
+  T.check((out[25] or 0)>=20,"and the new species")
+end
+T.eq(Wild.table(cart,bank).u8(8),9,"at its level")
+T.eq(cart:member("a/0/3/7",bank+1),vanilla:member("a/0/3/7",bank+1),"other places stay")
 local p=game.player
 local record={species=155,level=20,moves={33,52},ivs={0,0,0,0,0,0}}
 local new,old=Roster.mon(cart,record),Roster.mon(vanilla,record)

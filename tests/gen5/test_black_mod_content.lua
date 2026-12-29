@@ -14,7 +14,7 @@ local vanilla,cart=Cart.open(bytes),Cart.open(bytes)
 Support.roundtrip(T,vanilla,{cart=vanilla,text=require("src.core.game5.Text").new(vanilla)},5)
 T.eq(vanilla.edits,nil,"reading changes nothing")
 
-Support.write("black")
+Support.write("black","ZONE_170","53")
 local game=require("src.core.Game5").new()
 game:init(cart,{blackMusicVol=0,blackSfxVol=0})
 local data=game.battle.data
@@ -38,6 +38,20 @@ T.eq(game.text:get(54,17),"Juice","and name of an item")
 T.eq(data:personal(155).base[1],200,"the new base")
 T.eq(data:personal(155).kind,10,"and type")
 T.eq(old:personal(155).base[1],39,"another cartridge keeps its own")
+local before,after=old:trainer(53),data:trainer(53)
+T.eq(game.text:get(190,53),"Probe","a trainer's new name")
+T.eq(#after.party,2,"and party")
+T.eq(after.party[2].item,17,"with an item")
+T.eq(after.party[2].moves[1].id,57,"and a move")
+T.eq(after.prize,99,"the money")
+T.eq(after.class,before.class,"the class stays")
+T.eq(#data:trainer(1).party,#old:trainer(1).party,"other trainers stay")
+local area=game.field:zone(game.field:mapName(170)).encounter
+for season=1,4 do T.eq(data:rate(area,1,season),77,"the wild rate in season "..season) end
+local id,level=data:wildSlot(1,area,1,1)
+T.eq(id,25,"the new species")
+T.eq(level,9,"at its level")
+T.eq(cart:member("a/1/2/6",area+1),vanilla:member("a/1/2/6",area+1),"other places stay")
 local p=game.player
 local mon=game.battle:mon(155,7,0)
 p.party={mon}

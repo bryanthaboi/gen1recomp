@@ -122,7 +122,7 @@ end
 
 | Surface or feature | HeartGold · Gen 4 | Black · Gen 5 |
 | --- | --- | --- |
-| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items` | Same |
+| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters` | Same |
 | [`mod.ui`](#mod-screens) | Every widget, `push` and the list helpers | Same |
 | [`world`](#world-calls) | Every call except `replaceBlock` and `activeBlockAt` | Same |
 | `battle` | `snapshot`, limited `submit` | Same |
@@ -165,6 +165,35 @@ mod.content.items:patch("POTION", { price = 100 })
 - Changes to a species apply to its first form.
 - A save keeps working when such a mod is added or removed. HP, PP and
   experience are brought into the range of the species and moves as they are now.
+
+### Trainers and wild encounters
+
+`mod.content.trainers` and `encounters` work the same way.
+
+```lua
+mod.content.trainers:patch("20", {
+  name = "Kite",
+  parties = { { { species = "PIDGEOTTO", level = 14, item = "ORAN_BERRY" } } },
+})
+mod.content.encounters:patch("BELL_TOWER_2F", { grass = { rate = 30 } })
+```
+
+- A trainer's ID is its number as text, as in Gen 3, with one party of 1 to 6
+  Pokemon. `name`, `partyNames`, `baseMoney` and `parties` can change. `native`
+  has the class, items and whether it is a double battle.
+- A Pokemon without `moves` knows the last four its level gives it. One that
+  keeps its place and species also keeps its form, ability and gender.
+- Encounters go by map ID, such as `ZONE_170` in Black. Maps that share a table
+  on the cartridge change together. `native.bank` tells which do.
+- The number of slots and the chance of each are fixed.
+- HeartGold has `grass`, `water`, `rocks` and `fishing`. `grass.times` has
+  `MORN`, `DAY` and `NITE`, which share one rate and one level per slot. `fishing`
+  has five slots for each of the three rods in a row. Its rate reads as the Old
+  Rod's, and a new one counts for all three.
+- Black has `grass`, for the whole year. The game doesn't use the cartridge's
+  tables for water and fishing yet, so they aren't listed.
+- Swarms, the Safari Zone, the Bug-Catching Contest and Black's dark grass keep
+  their own tables.
 
 ## Events
 

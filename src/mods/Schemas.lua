@@ -695,7 +695,8 @@ local NO_ROUTING = {}
 -- The DS hosts only consume the shared string catalog and mod screens. Gate every other
 -- registry, including future additions, before it can inherit a Gen 1 path.
 local DS_ROUTING = setmetatable({ strings = "strings", screens = "screens",
-  pokemon = "dsPokemon", moves = "dsMoves", items = "dsItems" }, {
+  pokemon = "dsPokemon", moves = "dsMoves", items = "dsItems",
+  trainers = "dsTrainers", encounters = "dsEncounters" }, {
   __index = function() return false end,
 })
 
@@ -2569,6 +2570,8 @@ local gen3Area = f.partial{
 
 R.encounters = {
   semantics = "record", target = "encounters",
+  dsFields = false, dsWrite = DSContent.write("encounters"),
+  dsBaseAt = DSContent.at("encounters"), dsBaseIds = DSContent.ids("encounters"),
   fields = {
     id = f.opt(f.str),
     grass = f.opt(f.rec{ rate = f.int(0, 255),
@@ -2664,6 +2667,8 @@ kind, and that call is refused rather than silently dropped.]],
 
 R.trainers = {
   semantics = "record", target = "trainers",
+  dsFields = false, dsWrite = DSContent.write("trainers"),
+  dsBaseAt = DSContent.at("trainers"), dsBaseIds = DSContent.ids("trainers"),
   fields = {
     id = f.str, name = f.str,
     index = f.opt(f.int(0, 255)),

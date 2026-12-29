@@ -2,6 +2,10 @@ local DSContent = require("src.mods.DSContent")
 local Dialogue = require("src.core.game4.Dialogue")
 local Inventory = require("src.core.game4.Inventory")
 local Machines = require("src.core.game4.Machines")
+local Maps = require("src.core.game4.Maps")
+local Trainer = require("src.core.game4.battle.Trainer")
+local Ids = require("src.mods.gen4.Ids")
+local Merge = require("src.mods.Merge")
 local DexData = require("src.core.game4.dex.Data")
 local Content = {}
 local refuse, whole = DSContent.refuse, DSContent.whole
@@ -165,6 +169,125 @@ Content.items = { count = 536, lists = {}, order = { "name", "description", "pri
       if stays == value then data:put8(8, data:u8(8) + (value and -32 or 32)) end
       ctx:put(items, member(number), data)
     end } }
+
+local info, teams = "a/0/5/5", "a/0/5/6"
+Content.trainers = DSContent.trainers({ path = info, teams = teams, names = 729, header = 6, packed = true,
+  name = function(ctx, number) return words(ctx, 729, number) or "" end,
+  class = function(ctx, class) return words(ctx, 730, class) end,
+  double = function(data) return data:u16(16) == 2 end,
+  money = function(ctx, number, data) return Trainer.baseMoney(ctx.game.cart, number, data:u8(1)) end,
+  pay = function(ctx, number, value) ctx:set("baseMoney", number, whole(value, 0, 255, "baseMoney")) end })
+
+local wild = "a/0/3/7"
+local grassChances = { 20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1 }
+local waterChances = { 60, 30, 5, 4, 1 }
+local rodChances = { 40, 30, 15, 10, 5 }
+local times = { "MORN", "DAY", "NITE" }
+local areas = { water = { rates = { 1 }, tables = { { 100, waterChances } } },
+  rocks = { rates = { 2 }, tables = { { 0x78, { 90, 10 } } } },
+  fishing = { rates = { 3, 4, 5 }, tables = { { 0x80, rodChances }, { 0x94, rodChances }, { 0xA8, rodChances } } } }
+
+local function each(area, visit)
+  local i = 0
+  for _, row in ipairs(area.tables) do
+    for slot, chance in ipairs(row[2]) do
+      i = i + 1
+      visit(i, row[1] + (slot - 1) * 4, chance)
+    end
+  end
+end
+
+Content.encounters = { lists = {}, required = {}, order = { "grass", "water", "rocks", "fishing" },
+  number = function(_, id)
+    local map = Ids.mapNumber(id)
+    return map and Maps.all[map] and Maps.all[map].land and map or nil
+  end,
+  ids = function()
+    local out = {}
+    for map, row in pairs(Maps.all) do if row.land and Ids.map(map) then out[#out + 1] = Ids.map(map) end end
+    table.sort(out)
+    return out
+  end,
+  read = function(ctx, map)
+    local data = ctx:edit(wild, Maps.all[map].land)
+    local grass = { rate = data:u8(0), times = {} }
+    for period, time in ipairs(times) do
+      local slots = {}
+      for i, chance in ipairs(grassChances) do
+        local level = data:u8(7 + i)
+        slots[i] = { species = ctx:id("species", data:u16(20 + (period - 1) * 24 + (i - 1) * 2)),
+          level = level, minLevel = level, maxLevel = level, chance = chance }
+      end
+      grass.times[time] = { rate = grass.rate, slots = slots }
+    end
+    grass.slots = grass.times.DAY.slots
+    local out = { id = Ids.map(map), grass = grass, native = { bank = Maps.all[map].land,
+      swarm = { grass = ctx:id("species", data:u16(0xBC)), water = ctx:id("species", data:u16(0xBE)),
+        fishing = ctx:id("species", data:u16(0xC2)) }, nightFishing = ctx:id("species", data:u16(0xC0)) } }
+    for name, area in pairs(areas) do
+      local slots = {}
+      each(area, function(i, place, chance)
+        local a, b = data:u8(place), data:u8(place + 1)
+        slots[i] = { species = ctx:id("species", data:u16(place + 2)), minLevel = math.min(a, b),
+          maxLevel = math.max(a, b), chance = chance }
+      end)
+      out[name] = { rate = data:u8(area.rates[1]), slots = slots }
+    end
+    return out
+  end,
+  merge = function(out, change)
+    local grass, own = out.grass, change.grass
+    DSContent.levels(grass, true)
+    for name in pairs(areas) do DSContent.levels(out[name]) end
+    if type(grass) ~= "table" or type(own) ~= "table" or type(grass.times) ~= "table" then return end
+    for _, time in ipairs(times) do
+      local row, wanted = grass.times[time], own.times and own.times[time] or {}
+      if type(row) == "table" then
+        if own.slots ~= nil and wanted.slots == nil then row.slots = Merge.deepCopy(grass.slots) end
+        if own.rate ~= nil and wanted.rate == nil then row.rate = grass.rate end
+      end
+    end
+    local day = grass.times.DAY
+    if type(day) == "table" then grass.rate, grass.slots = day.rate, Merge.deepCopy(day.slots) end
+  end,
+  write = {
+    grass = function(ctx, map, value, _, old)
+      local bank = Maps.all[map].land
+      local data, levels = ctx:edit(wild, bank), {}
+      data:put8(0, DSContent.area(value, old.grass, "grass"))
+      for period, time in ipairs(times) do
+        local row = type(value.times) == "table" and value.times[time]
+        DSContent.expect(type(row) == "table", "grass needs MORN, DAY and NITE")
+        if row.rate ~= value.rate then refuse("one rate for grass at every time of day") end
+        for i, slot in ipairs(DSContent.slots(ctx, row.slots, old.grass.times[time].slots, "grass")) do
+          if slot.low ~= slot.high then refuse("a level range in grass") end
+          if slot.changed then
+            if levels[i] and levels[i] ~= slot.low then refuse("one level per grass slot at every time of day") end
+            levels[i] = slot.low
+          end
+          if slot.species then data:put16(20 + (period - 1) * 24 + (i - 1) * 2, slot.species) end
+        end
+      end
+      for i, level in pairs(levels) do data:put8(7 + i, level) end
+      ctx:put(wild, bank, data)
+    end } }
+for name, area in pairs(areas) do
+  Content.encounters.write[name] = function(ctx, map, value, _, old)
+    local bank = Maps.all[map].land
+    local data, rate = ctx:edit(wild, bank), DSContent.area(value, old[name], name)
+    if value.times ~= nil then refuse("times of day outside grass") end
+    if rate ~= old[name].rate then for _, place in ipairs(area.rates) do data:put8(place, rate) end end
+    local slots = DSContent.slots(ctx, value.slots, old[name].slots, name)
+    each(area, function(i, place)
+      if slots[i].species then data:put16(place + 2, slots[i].species) end
+      if slots[i].changed then
+        data:put8(place, slots[i].high)
+        data:put8(place + 1, slots[i].low)
+      end
+    end)
+    ctx:put(wild, bank, data)
+  end
+end
 
 function Content.refresh(game) game.cart.eggs = nil end
 

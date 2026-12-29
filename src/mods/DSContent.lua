@@ -1,14 +1,17 @@
 local Merge = require("src.mods.Merge")
 local DSContent = {}
 
-DSContent.NAMES = { pokemon = "dsPokemon", moves = "dsMoves", items = "dsItems" }
-DSContent.KINDS = { pokemon = "species", moves = "move", items = "item" }
+DSContent.NAMES = { pokemon = "dsPokemon", moves = "dsMoves", items = "dsItems",
+  trainers = "dsTrainers", encounters = "dsEncounters" }
+DSContent.KINDS = { pokemon = "species", moves = "move", items = "item", trainers = "trainer", encounters = "map" }
 local FIELDS = {
   pokemon = "id name dex index types baseStats catchRate baseExp growthRate level1Moves learnset evolutions "
     .. "tmhm spriteFront spriteBack dexEntry eggMoves genderRatio eggCycles itemCommon itemRare native",
   moves = "id name index type power accuracy pp effect category priority secondaryChance description native",
   items = { [4] = "id name index price machine tossable description native",
     [5] = "id name index price machine description native" },
+  trainers = "id name index baseMoney parties partyNames native",
+  encounters = { [4] = "id grass water rocks fishing native", [5] = "id grass native" },
 }
 function DSContent.fields(name, generation)
   local out, names = {}, FIELDS[name]
@@ -81,6 +84,11 @@ function Context:id(kind, number)
   if number == nil or number == 0 then return nil end
   return self.rules.name(self.game, kind, number)
 end
+function Context:find(name, id)
+  local codec = self:codec()[name]
+  if codec.number then return codec.number(self, id) end
+  return self.rules.number(self.game, DSContent.KINDS[name], id)
+end
 function Context:member(path, index)
   local own = self.members and self.members[path] and self.members[path][index]
   return own or self.game.cart:member(path, index)
@@ -99,6 +107,9 @@ function Context:put(path, index, bytes)
 end
 function Context:word(bank, index, text)
   expect(type(text) == "string" and text ~= "", "text must not be empty")
+  self:set(bank, index, text)
+end
+function Context:set(bank, index, text)
   self.words[bank] = self.words[bank] or {}
   self.words[bank][index] = text
 end
@@ -120,7 +131,7 @@ function DSContent.at(name)
     local list = ctx.records[name] or {}
     ctx.records[name] = list
     if list[id] == nil then
-      local number = ctx.rules.number(ctx.game, DSContent.KINDS[name], id)
+      local number = ctx:find(name, id)
       list[id] = number and ctx:codec()[name].read(ctx, number) or false
     end
     return list[id] and Merge.deepCopy(list[id]) or nil
@@ -131,6 +142,7 @@ function DSContent.ids(name)
   return function(base)
     local ctx, out = context(base), {}
     local kind = DSContent.KINDS[name]
+    if ctx and ctx:codec()[name].ids then return ctx:codec()[name].ids(ctx) end
     for number = 1, ctx and ctx:codec()[name].count or 0 do
       local id = ctx:id(kind, number)
       if id and ctx:number(kind, id) == number then out[#out + 1] = id end
@@ -141,7 +153,7 @@ end
 
 local function encode(draft, name, id, old, new)
   local codec = draft:codec()[name]
-  local number, changed = draft:number(DSContent.KINDS[name], id), {}
+  local number, changed = draft:find(name, id), {}
   for key, value in pairs(new) do
     if not equal(value, old[key]) then
       if not codec.write[key] then DSContent.refuse(name .. "." .. tostring(key)) end
@@ -478,6 +490,172 @@ function DSContent.readSpecies(ctx, number, path, machines, at)
     end
   end
   return out, data
+end
+
+local function trainerNumber(ctx, id)
+  local number = tonumber(id)
+  if number and tostring(number) == id and number % 1 == 0 and number >= 1
+      and number < ctx.game.cart:archive(ctx:codec().trainers.path).count then return number end
+end
+
+local function levelMoves(ctx, species, level)
+  local record, out = ctx:codec().pokemon.read(ctx, species), {}
+  local function add(move)
+    for _, known in ipairs(out) do if known == move then return end end
+    if #out == 4 then table.remove(out, 1) end
+    out[#out + 1] = move
+  end
+  for _, move in ipairs(record.level1Moves) do add(move) end
+  for _, row in ipairs(record.learnset) do if row.level <= level then add(row.move) end end
+  return out
+end
+
+local monFields = { level = true, species = true, item = true, moves = true, native = true }
+function DSContent.trainers(o)
+  local function rows(ctx, number)
+    local info, data = ctx:edit(o.path, number), ctx:edit(o.teams, number)
+    local flags, out, at = info:u8(0), {}, 0
+    for i = 1, info:u8(3) do
+      local word = data:u16(at + 4)
+      local mon = { species = ctx:id("species", o.packed and word % 1024 or word), level = data:u16(at + 2),
+        native = { difficulty = data:u8(at), override = data:u8(at + 1),
+          form = o.packed and math.floor(word / 1024) or data:u16(at + 6) } }
+      at = at + o.header
+      if flags >= 2 then
+        mon.item = ctx:id("item", data:u16(at))
+        at = at + 2
+      end
+      if flags % 2 == 1 then
+        mon.moves = {}
+        for slot = 0, 3 do mon.moves[#mon.moves + 1] = ctx:id("move", data:u16(at + slot * 2)) end
+        at = at + 8
+      end
+      if o.packed then
+        mon.native.capsule = data:u16(at)
+        at = at + 2
+      end
+      out[i] = mon
+    end
+    return out, info
+  end
+  local function name(ctx, number, value)
+    expect(type(value) == "string" and #value <= 12, "a trainer's name has up to 12 characters")
+    if value ~= o.name(ctx, number) then ctx:word(o.names, number, value) end
+  end
+  local codec = { path = o.path, number = trainerNumber, required = { "name", "parties" },
+    lists = { parties = true }, order = { "name", "partyNames", "baseMoney", "parties" } }
+  function codec.ids(ctx)
+    local out = {}
+    for number = 1, ctx.game.cart:archive(o.path).count - 1 do
+      if ctx:edit(o.path, number):u8(3) > 0 then out[#out + 1] = tostring(number) end
+    end
+    return out
+  end
+  function codec.read(ctx, number)
+    local party, info = rows(ctx, number)
+    if #party == 0 then return nil end
+    local items = {}
+    for at = 4, 10, 2 do items[#items + 1] = ctx:id("item", info:u16(at)) end
+    local label = o.name(ctx, number)
+    return { id = tostring(number), index = number, name = label, partyNames = { label }, parties = { party },
+      baseMoney = o.money(ctx, number, info),
+      native = { class = info:u8(1), className = o.class(ctx, info:u8(1)), items = items, doubleBattle = o.double(info) } }
+  end
+  function codec.merge(out, change, current)
+    if change.name ~= nil then out.partyNames = { out.name }
+    elseif change.partyNames ~= nil and out.partyNames then out.name = out.partyNames[1] or current.name end
+  end
+  codec.write = { name = name, baseMoney = o.pay,
+    partyNames = function(ctx, number, value)
+      if #value ~= 1 then DSContent.refuse("a trainer has one party") end
+      name(ctx, number, value[1])
+    end,
+    parties = function(ctx, number, value, _, old)
+      if not Merge.isArray(value) or #value ~= 1 then DSContent.refuse("a trainer has one party") end
+      local party, before = value[1], old.parties[1]
+      expect(type(party) == "table" and #party >= 1 and #party <= 6, "a party has 1 to 6 Pokemon")
+      local info, data = ctx:edit(o.path, number), DSContent.bytes("")
+      if o.double(info) and #party < math.min(2, #before) then DSContent.refuse("a double battle needs two Pokemon") end
+      local moves, items = info:u8(0) % 2 == 1, info:u8(0) >= 2
+      for _, mon in ipairs(party) do
+        expect(type(mon) == "table", "invalid trainer Pokemon")
+        for key in pairs(mon) do expect(monFields[key], "unknown trainer Pokemon field " .. tostring(key)) end
+        moves, items = moves or mon.moves ~= nil, items or mon.item ~= nil
+      end
+      info:put8(0, (moves and 1 or 0) + (items and 2 or 0))
+      info:put8(3, #party)
+      for i, mon in ipairs(party) do
+        local prior = before[i] or before[#before]
+        if mon.native and not equal(mon.native, prior.native) then DSContent.refuse("native extensions are read-only") end
+        local species, level = ctx:number("species", mon.species), DSContent.whole(mon.level, 1, 100, "level")
+        local same = before[i] and before[i].species == mon.species
+        local form, at = same and prior.native.form or 0, #data
+        data:put8(at, prior.native.difficulty)
+        data:put8(at + 1, same and prior.native.override or 0)
+        data:put16(at + 2, level)
+        data:put16(at + 4, species + (o.packed and form * 1024 or 0))
+        if not o.packed then data:put16(at + 6, form) end
+        if items then data:put16(#data, mon.item and ctx:number("item", mon.item) or 0) end
+        if moves then
+          local list = mon.moves or levelMoves(ctx, species, level)
+          expect(#list <= 4, "a Pokemon has up to 4 moves")
+          for slot = 1, 4 do data:put16(#data, list[slot] and ctx:number("move", list[slot]) or 0) end
+        end
+        if o.packed then data:put16(#data, same and prior.native.capsule or 0) end
+      end
+      if o.packed and #data % 4 ~= 0 then data:put16(#data, 0) end
+      ctx:put(o.path, number, info)
+      ctx:put(o.teams, number, data)
+    end }
+  return codec
+end
+
+function DSContent.levels(area, single)
+  local function fill(rows)
+    for _, row in ipairs(type(rows) == "table" and rows or {}) do
+      if type(row) == "table" and row.level ~= nil and (row.minLevel == nil or row.maxLevel == nil or single) then
+        row.minLevel, row.maxLevel = row.level, row.level
+      end
+      if type(row) == "table" and not single then row.level = nil end
+    end
+  end
+  if type(area) ~= "table" then return end
+  fill(area.slots)
+  for _, time in pairs(type(area.times) == "table" and area.times or {}) do
+    if type(time) == "table" then fill(time.slots) end
+  end
+end
+
+local slotFields = { species = true, level = true, minLevel = true, maxLevel = true, chance = true }
+function DSContent.slots(ctx, rows, old, name)
+  expect(Merge.isArray(rows), name .. " slots must be a list")
+  if #rows ~= #old then DSContent.refuse(("%s has %d slots"):format(name, #old)) end
+  local out = {}
+  for i, row in ipairs(rows) do
+    expect(type(row) == "table", "invalid encounter slot")
+    for key in pairs(row) do expect(slotFields[key], "unknown encounter field " .. tostring(key)) end
+    if row.chance ~= nil and row.chance ~= old[i].chance then DSContent.refuse("the chance of an encounter slot") end
+    local low, high = row.minLevel or row.level, row.maxLevel or row.level
+    if row.level and old[i].level ~= row.level then low, high = row.level, row.level end
+    local changed = low ~= old[i].minLevel or high ~= old[i].maxLevel
+    if changed then
+      DSContent.whole(low, 1, 100, "minLevel")
+      DSContent.whole(high, low, 100, "maxLevel")
+    end
+    out[i] = { species = row.species ~= old[i].species and ctx:number("species", row.species) or nil,
+      low = low, high = high, changed = changed }
+  end
+  return out
+end
+
+function DSContent.area(value, old, name)
+  if type(value) ~= "table" or not old then DSContent.refuse("this map has no table for " .. name) end
+  for key, part in pairs(value) do
+    if key ~= "rate" and key ~= "slots" and key ~= "times" and not equal(part, old[key]) then
+      DSContent.refuse("encounters." .. name .. "." .. tostring(key))
+    end
+  end
+  return DSContent.whole(value.rate, 0, 255, "rate")
 end
 
 return DSContent

@@ -218,7 +218,7 @@ function Profile.restore(p,field,battle)
     for _,mon in ipairs(p.party) do p.caught[tostring(mon.id)]=true end
     require("src.core.game5.script.Opening").sync(p)
   end
-  local cart=battle.data and battle.data.cart
+  local cart=battle and battle.data and battle.data.cart
   if p.contentEdited or cart and cart.edits then pcall(refit,p,battle.data,{}) end
   p.contentEdited=nil
   local accepted,reason=Profile.valid(p,field,battle)
