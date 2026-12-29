@@ -121,8 +121,9 @@ return function(C)
   C[0x78]=function(s) s:write(s:word(),s.g.player.cycling and 1 or 0) end
   C[0x75]=function(s)
     local mode=s:word()
-    assert(mode==1,"unsupported movement mode "..mode)
-    if s.g.player.cycling then
+    assert(mode==1 or mode==8 or mode==16,"unsupported movement mode "..mode)
+    s.g.field.heldItem=mode==16 or nil
+    if mode==1 and s.g.player.cycling then
       s.g.player.cycling=nil
       require("src.core.game5.field.Ride").tune(s.g)
     end

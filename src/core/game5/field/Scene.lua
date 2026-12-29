@@ -711,10 +711,16 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     if stepDuration and stepDuration<=0.1 then frame=frame+12 end
     local hop=cam and cam.hop
     if not player.hidden and self.field.unseen~=p.map and not SubwayTrain.aboard(self.field,p) then
-      local sheet,texture,rise,near
-      if not player.frame then sheet,texture,rise,near=Ride.sprite(self.field,p,player.dir,time,stride>0,frame%12) end
+      local held=self.field.heldItem
+      -- Overlay 21 +0x50a0c: the player's own model for holding up an item.
+      local sheet=held and self.field.models[p.gender=="girl" and 137 or 136]
+      local texture,rise,near=held and 1 or nil,nil,nil
+      if not held and not player.frame then
+        sheet,texture,rise,near=Ride.sprite(self.field,p,player.dir,time,stride>0,frame%12)
+      end
       actor(sheet or p.gender=="girl" and 9 or 6,hop and hop.dir or player.dir,player.frame or frame,
-        playerX,playerY,hop and hop.heightOffset or heroLift,texture,true,nil,nil,nil,near and near>0 and {rise,near})
+        playerX,playerY,hop and hop.heightOffset or heroLift+(player~=p and player.lift or 0),texture,true,
+        nil,nil,nil,near and near>0 and {rise,near})
     end
     if self.grass then
       local step=player.step
