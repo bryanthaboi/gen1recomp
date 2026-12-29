@@ -12,11 +12,11 @@ name: ci
 #
 on:
   push:
-    branches: [dev, main]
-  # PRs into dev only: a dev -> main ship PR reuses the required checks the
+    branches: [dev, main, aurum-cor]
+  # No PRs into main: a dev -> main ship PR reuses the required checks the
   # dev push already put on the same head SHA, so it needs no second run.
   pull_request:
-    branches: [dev]
+    branches: [dev, aurum-cor]
 
 # a force-push while CI is mid-run should cancel the stale run, not queue
 concurrency:
@@ -652,6 +652,10 @@ jobs:
             name: mod tools
           - group: game3
             name: Gen 3 runtime
+          - group: gen4
+            name: Gen 4
+          - group: gen5
+            name: Gen 5
     steps:
       - uses: actions/checkout@v7
 

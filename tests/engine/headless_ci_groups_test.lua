@@ -18,7 +18,7 @@ local names = {}
 for name in capture("bash scripts/test.sh --list-groups"):gmatch("[^\r\n]+") do
   names[#names + 1] = name
 end
-T.eq(#names, 8, "eight named ROM-free groups")
+T.eq(#names, 10, "ten named ROM-free groups")
 local workflow = assert(io.open(".github/workflows/ci.yml", "rb"))
 local text = workflow:read("*a")
 workflow:close()

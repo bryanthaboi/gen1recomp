@@ -42,7 +42,7 @@ GROUP=all
 LIST=0
 ACTIVE_GROUP=engine
 SELECTED_TIERS=0
-ROM_FREE_GROUPS=(engine gen2 save-codecs save-records save-world save-editor mods game3)
+ROM_FREE_GROUPS=(engine gen2 save-codecs save-records save-world save-editor mods game3 gen4 gen5)
 
 while [ $# -gt 0 ]; do
   arg="$1"
@@ -61,7 +61,7 @@ while [ $# -gt 0 ]; do
 done
 
 case "$GROUP" in
-  all|engine|gen2|save-codecs|save-records|save-world|save-editor|mods|game3) ;;
+  all|engine|gen2|save-codecs|save-records|save-world|save-editor|mods|game3|gen4|gen5) ;;
   *) echo "unknown test group: $GROUP (use --list-groups)" >&2; exit 2 ;;
 esac
 if [ "$GROUP" != all ] && { [ "$BLESS" = 1 ] || [ "$SHOTS" = 1 ]; }; then
@@ -246,8 +246,11 @@ run_tier "T2 save editor: inspector layout" \
 run_tier "T2 save editor: wheel scrolling" "$LUA" tests/save_editor_wheel_bug595_test.lua
 run_tier "T2 save editor: pad / NX input" "$LUA" tests/save_editor_pad_input_test.lua
 run_tier "T2 save editor: gold / gen2 (fixtures)" "$LUA" tests/save_editor_gen2_tests.lua
+ACTIVE_GROUP=gen4
+run_tier "T2 Gen 4 suites" "$LUA" tests/run_gen4.lua
+ACTIVE_GROUP=gen5
+run_tier "T2 Gen 5 suites" "$LUA" tests/run_gen5.lua
 ACTIVE_GROUP=mods
-run_tier "T2 Gen 5 importer + provider suites" "$LUA" tests/run_gen5.lua
 run_tier "T4 mod-SDK" "$LUA" tests/run_modkit.lua
 run_tier "T4 modkit dev tooling (fixture)" "$LUA" tests/modkit_tests.lua
 
