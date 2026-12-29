@@ -80,13 +80,15 @@ local function changePage(self,page)
   self.row,self.col,self.x = 1,1,nil
 end
 
-function Naming:begin(p,nickname)
-  self.gender,self.species = p.gender,nickname
-  self.limit = nickname and 10 or 7
+-- box is the present name of a PC Box.
+function Naming:begin(p,nickname,box)
+  self.gender,self.species,self.box = p.gender,nickname,box
+  self.limit = box and 8 or nickname and 10 or 7
   self.chars,self.error,self.pages = {},nil,{}
   self.tick,self.change,self.flash,self.touch = nil,nil,nil,false
-  self.base = nickname and self.text:get(70,nickname) or ""
-  self.prompt = self.text:get(81,nickname and 1 or 0):gsub("{0101:0}",self.base)
+  self.base = nickname and self.text:get(70,nickname) or box or ""
+  if box then for ch in box:gmatch("[^\128-\191][\128-\191]*") do self.chars[#self.chars+1] = ch end end
+  self.prompt = self.text:get(81,box and 2 or nickname and 1 or 0):gsub("{0101:0}",self.base)
   changePage(self,0)
 end
 
@@ -97,14 +99,14 @@ end
 local function accept(self,start)
   local name = table.concat(self.chars):match("^%s*(.-)%s*$")
   local _,digits = name:gsub("%d","")
-  if digits>4 or (name=="" and not self.species and not start) then
+  if digits>4 or (name=="" and not self.species and not self.box and not start) then
     self.error = self.text:get(81,digits>4 and 9 or 8):gsub("\n"," ")
     effect(self,1367)
     return
   end
   effect(self,1357)
   if name=="" then
-    if self.species then return true,nil end
+    if self.species or self.box then return true,nil end
     name = self.gender=="girl" and "Hilda" or "Hilbert"
   end
   return true,name
@@ -196,6 +198,7 @@ local function build(cart)
   local art = {background=Art.screen(cart,UI,1,0,2,{opaque=true}),icons={},cells={},
     anim=assert(Animation.nanr(Art.member(cart,UI,6)))}
   for id=0,10 do art.cells[id] = Art.cell(cart,UI,8,7,id,9,0,4) end
+  art.monitor = Art.cell(cart,UI,8,7,4,9,1,4)
   -- ov194 replaces the screen entries' palette bits at runtime. Repeat
   -- the selected bank for all map entries to build both button states.
   local raw = Art.member(cart,UI,2)
@@ -227,7 +230,8 @@ local function icons(self)
   return {image}
 end
 
-local style = {align="center",color={1,1,1},shadow=false}
+local lit,shade = {247/255,247/255,247/255},{123/255,123/255,123/255}
+local style = {align="center",color=lit,shadow=shade}
 
 -- NAMEIN_GRAPHIC_AnimateGrid slides the keys down 48 px, swaps maps
 -- while hidden, then brings the new map up. A new input finishes the swap.
@@ -243,7 +247,7 @@ local function drawGrid(self)
   end
   local panel = page>=3 and "qwerty" or "tabs"
   local fixedTabs = self.change and self.change.from<3 and self.page<3
-  local keys = {align="center",color={1,1,1,fade},shadow=false}
+  local keys = {align="center",color={lit[1],lit[2],lit[3],fade},shadow={shade[1],shade[2],shade[3],fade}}
   if fixedTabs then
     g.draw(art[1].tabs)
     g.push("all")
@@ -251,7 +255,7 @@ local function drawGrid(self)
     local x2,y2 = g.transformPoint(256,160)
     g.intersectScissor(x,y,x2-x,y2-y)
   end
-  g.setColor(keys.color)
+  g.setColor(1,1,1,fade)
   if page<3 then g.draw(art[1].pad,0,offset) end
   if not fixedTabs then g.draw(art[1][panel],0,offset) end
   for _,row in ipairs(self.pages[page]) do
@@ -267,7 +271,7 @@ local function drawGrid(self)
         k.quad = k.quad or g.newQuad(k.x,k.y,k.w,24,256,192)
         g.draw(art[2][layer],k.quad,k.x,k.y+offset)
       end
-      if k.ch and k.ch~=" " then self.font:draw(k.ch,k.x+k.w/2-1,k.y+4+offset,keys) end
+      if k.ch and k.ch~=" " then self.font:draw(k.ch,k.x+(k.w-1)/2,k.y+5+offset,keys) end
     end
   end
   g.setColor(1,1,1)
@@ -288,17 +292,20 @@ function Naming:draw(time,dual)
   end
   g.setColor(1,1,1)
   g.draw(art.background)
-  local id = self.species or self.gender
-  art.icons[id] = art.icons[id] or icons(self)
-  local frames = art.icons[id]
-  g.draw(frames[floor(tick/18)%#frames+1],self.species and 14 or 18,4)
+  if self.box then art.monitor(34,20)
+  else
+    local id = self.species or self.gender
+    art.icons[id] = art.icons[id] or icons(self)
+    local frames = art.icons[id]
+    g.draw(frames[floor(tick/18)%#frames+1],self.species and 14 or 18,4)
+  end
   -- Fit the original top-screen question into the unused strip above
   -- the entry field in the single-screen presentation.
   if not dual then self.small:draw(self.error or self.prompt,154,1,style) end
   local base = 64+math.max(0,64-self.limit*7)
   for i=1,self.limit do
     local x = base+(i-1)*14
-    if self.chars[i] then self.font:draw(self.chars[i],x+7,16,style) end
+    if self.chars[i] then self.font:draw(self.chars[i],x+7.5,16,style) end
     sprite(i==#self.chars+1 and 0 or 1,x,37)
   end
   drawGrid(self)

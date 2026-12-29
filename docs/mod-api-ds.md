@@ -863,6 +863,32 @@ Kanto. `region` is `JOHTO`, `KANTO` or `INDIGO`, and `UNOVA` in Black. A Black
 import that lacks the Town Map returns `nil, reason`. Fly doesn't cross between
 Johto and Kanto, for `flyTo` either.
 
+### Pokégear
+
+HeartGold and SoulSilver only. Black refuses these calls.
+
+`mod.world:gear()` returns what the Pokégear knows, or `nil` before the player has it:
+
+- `cards` lists the cards by name: `settings`, `radio`, `map` and `phone`.
+- `contacts` has a row for each number, in the player's own order: `id`, `name`,
+  `trainerClass`, `mapId`, `canCall`, `wantsRematch` and `hasGift`. `canCall` is
+  false for all of them where the phone has no signal.
+- `ringing` is the `id` of whoever is calling right now.
+- `stations` has a row for each station received here: `id`, `name`, `show` and
+  `playing`. The name is that of the show, which some stations change by the
+  hour. The `id` stays the same. Without the Radio Card the list is empty.
+- `radioOn` tells whether the radio plays. It keeps playing where its station
+  can't be tuned in, and then no row is `playing`.
+
+`mod.world:openGear(card, contactId)` opens the game's own Pokégear on a card,
+or `phone` without one. With a contact it calls them right away. While the phone
+is ringing it answers that call instead. Closing the Pokégear leads back to the field.
+It can't be opened where the Start menu lacks it, such as in the Bug-Catching
+Contest.
+
+`mod.world:tuneRadio(id)` plays a station from `stations`, as if the player had
+tuned it in and closed the Pokégear. Without an `id` it turns the radio off.
+
 ### Busy
 
 `mod.world:isBusy()` returns `false`, or `true` and why: `battle`, `dialog`,

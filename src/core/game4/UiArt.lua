@@ -77,7 +77,7 @@ function Art.screen(cart, path, tilesId, mapId, palId, opts)
   r.bounds(start + 12, w*h*2)
   local cols, rows = math.min(w, (opts.width or 256)/8), math.min(h, (opts.height or 192)/8)
   return raster(cart, path, tilesId, palId, cols, rows, function(col, row)
-    local offset=row*w+col
+    local offset=opts.at and opts.at(col,row) or row*w+col
     -- Large text backgrounds consist of 32x32 screen blocks in VRAM.
     if opts.blocks and w>32 then
       offset=(floor(row/32)*(w/32)+floor(col/32))*1024+row%32*32+col%32

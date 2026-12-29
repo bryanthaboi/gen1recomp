@@ -14,8 +14,9 @@ end
 
 -- How much of the screen the colour covers, 0 to 1 in the DS's 16 levels.
 function Fade:cover()
-  local part = math.floor(self.step*16/self.steps)/16
-  return self.out and part or 1-part
+  if self.step >= self.steps then return self.out and 1 or 0 end
+  local move = math.floor(65536/self.steps)*self.step/4096
+  return math.floor(self.out and move or 16-move)/16
 end
 
 function Fade:draw(g)

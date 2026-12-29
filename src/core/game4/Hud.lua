@@ -91,13 +91,13 @@ function Hud:line(text, frame)
 end
 
 -- render_window_icons.c composites the three 2x2 arrow cells over the
--- right edge of the current text frame. Each pose lasts nine updates.
+-- right edge of the current text frame. Each pose lasts nine frames.
 function Hud:arrow(time,frame)
   local id=frame or self.frameId or 0
   self.arrows=self.arrows or {}
   self.arrows[id]=self.arrows[id] or {}
   local frames=self.arrows[id]
-  local index=math.floor(time*30/9)%4
+  local index=math.floor(time*60/9+0.001)%4
   if index==3 then index=1 end
   if not frames[index] then
     frames[index]=Art.tiles(self.cart,"a/0/3/8",22,26+id,2,2,{first=index*4})
@@ -210,7 +210,9 @@ function Hud:draw(game)
     if not game:isPrinting() then
       if game.prompt and not game.pages[1] then
         if not game.dualScreen then self:yesNo(game.no) end
-      elseif game.pages[1] or game.more then self:arrow(game.time)
+      elseif game.pages[1] or game.more then
+        if self.waits~=game.dialog then self.waits,self.since=game.dialog,game.time end
+        self:arrow(game.time-self.since)
       end
       if game.marks and game.dualScreen and not game.pages[1] then self:focusIndicator() end
     end
@@ -223,6 +225,7 @@ end
 -- fades to black and back on the same six ticks.
 function Hud:fade(game,lower)
   local shade=game.shade
+  if shade and shade.cover then return shade.cover:draw(g) end
   if shade then
     local f=math.floor(shade.time*30)/math.max(1,math.floor(shade.length*30))
     g.setColor(shade.white and 1 or 0,shade.white and 1 or 0,shade.white and 1 or 0,

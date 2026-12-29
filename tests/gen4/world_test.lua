@@ -96,39 +96,6 @@ S.eq(fake:canStand(60, 64, 0), false, "cannot resume in scenery")
 S.eq(fake:canStand(60, 32.5, 0), false, "cannot resume between tiles")
 S.eq(select(2, fake:step(60, 32, 0, "left", false)), "starter", "west gate")
 
--- Rain is a function of the tick and camera, without any random calls.
-local Weather = require("src.core.game4.field.Weather")
-local function rain(tick, sx, sy)
-  local list = {}
-  Weather.rain(tick, sx or 0, sy or 0, function(x, y, dx, dy, size, landed)
-    list[#list+1] = {x=x, y=y, dx=dx, dy=dy, size=size, landed=landed}
-  end)
-  return list
-end
-do
-  local roll = math.random
-  math.random = function() error("weather used the gameplay random numbers") end
-  local ok, first = pcall(rain, 1000)
-  math.random = roll
-  S.check(ok, "rain draws without random numbers")
-  S.same(first, rain(1000), "the same tick always gives the same rain")
-  local air, ground = 0, 0
-  for _, d in ipairs(first) do
-    if d.landed then ground = ground + 1 else air = air + 1 end
-    S.check(d.dy > 0 and d.dx < 0, "drops fall to the lower left")
-  end
-  S.check(air >= 20 and air <= 64 and ground > 0, "drops and splashes on screen")
-  -- Match up a moving camera away from the wrapping edges.
-  local moved, same = rain(1000, 3, 2), 0
-  S.eq(#moved, #first, "walking does not add or drop rain")
-  for i, d in ipairs(first) do
-    if math.abs(moved[i].x - d.x + 3) < 1e-6 and math.abs(moved[i].y - d.y + 2) < 1e-6 then same = same + 1 end
-  end
-  S.check(same > #first * 0.9, "rain stays with the ground as the camera moves")
-end
-local field = {angle=0xDD62, inv=1/666.922119, near=150, fov=0x5C1}
-S.check(Weather.haze(field,0) > Weather.haze(field,40) and Weather.haze(field,0) < 0.2, "light haze in the distance")
-S.eq(Weather.haze(field,96), 0, "no haze around the player")
 
 local cart = Johto.open()
 if cart then

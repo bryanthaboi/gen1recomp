@@ -32,7 +32,7 @@ function page.lower(self,kit)
     local index=rows.at+i
     if index>=0 and index<rows.count then
       local y=56+24*i+rows.shift
-      kit:print(nameOf(self,index),64,y+4,2,1,15,12,nil,4)
+      kit:print(nameOf(self,index),64,y,2,1,15,12,nil,4)
       icon(self,kit,index,48,y+6)
     end
   end

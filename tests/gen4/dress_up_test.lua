@@ -33,7 +33,7 @@ local function game(p,stylus)
   self.audio={effect=function(_,id) self.sounds[#self.sounds+1]=id end}
   return self
 end
-local function run(g,n) for _=1,n or 1 do if g.pc then g.pc:update(1/60) end end end
+local function run(g,n) for _=1,n or 1 do if g.pc then g.pc:update(1/30) end end end
 local function key(g,k,n) g.pc:action(k); run(g,n or 1) end
 local function ask(g,no,n) key(g,no and "x" or "z",n or 12) end
 

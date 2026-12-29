@@ -6,7 +6,7 @@ local Options = {}
 Options.__index = Options
 local path = "a/0/7/2"
 local counts = {3,2,2,2,2,20,2}
-local fade = 6 -- frames of 60 a second
+local fade = 12 -- src/options_app.c:424
 local start = {9,12,14,16,18,20,7}
 local positions = {{132,180,228},{132,180},{140,220},{140,220},{140,220},{180}}
 local white = {color={1,1,1}}
@@ -41,11 +41,17 @@ local function leave(self,game,confirmed)
   game:effect(confirmed and 1562 or Sound.cancel)
 end
 
+local function darkness(self)
+  local left,step=self.leaving,nil
+  if left then step=left<10 and 0 or math.floor((left-10)/2)+1 else step=6-math.floor(self.tick/2) end
+  return math.floor(math.max(0,math.min(6,step))*16/6)/16
+end
+
 function Options:update(dt)
   self.tick = (self.tick or 0)+dt*60
   if not self.leaving then return end
   self.leaving = self.leaving+dt*60
-  if self.leaving >= 12+fade then
+  if self.leaving >= 10+fade then
     self.leaving = nil
     if self.game.menu then self.game.menu.options = nil end
   end
@@ -155,7 +161,7 @@ function Options:draw(game)
     g.pop()
   end
   -- It comes out of the dark and goes back into it.
-  local dark = self.leaving and math.max(0,(self.leaving-12)/fade) or 1-self.tick/fade
+  local dark = darkness(self)
   if dark > 0 then
     g.setColor(0,0,0,math.min(1,dark))
     g.rectangle("fill",0,0,256,192)

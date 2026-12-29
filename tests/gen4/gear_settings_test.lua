@@ -25,7 +25,7 @@ local function open(p,cards)
   gear.audio,gear.game=game.audio,game
   return gear,game,closed
 end
-local function run(gear,n) for _=1,n or 1 do gear:update(1/60) end end
+local function run(gear,n) for _=1,n or 1 do gear:update(1/30) end end
 local function key(gear,k,n) gear:keypressed(k); run(gear,n or 1) end
 local function touch(gear,x,y,n) gear:mousepressed(x*2,y*2,1); run(gear,n or 1) end
 
@@ -104,6 +104,40 @@ do
   check(closed[1],"and out")
 end
 
+-- ------- the corners around a contact stay, but still, under a menu
+do
+  local before=love
+  local drawn=require("tests.gen4.support.screens").love()
+  love=setmetatable({graphics=drawn.graphics,image=drawn.image},{__index=before})
+  local p=Profile.new(0,"Ethan")
+  p.gear,p.gearCard,p.phoneOrder,p.contacts=true,3,{0,1},{["0"]=true,["1"]=true}
+  local gear=open(p,true)
+  gear:update(0)
+  gear:draw()
+  local corner
+  gear.parts[4]=function(x) corner=x end
+  local function places(count)
+    local seen={}
+    for _=1,count do
+      corner=nil
+      run(gear)
+      gear:draw()
+      seen[tostring(corner)]=true
+    end
+    local list={}
+    for at in pairs(seen) do list[#list+1]=at end
+    table.sort(list)
+    return table.concat(list," ")
+  end
+  key(gear,"z")
+  eq(places(30),"14 16","they beat")
+  key(gear,"z")
+  check(gear.submenu,"the menu of a contact")
+  check(#places(30)==2,"the corners rest")
+  key(gear,"x")
+  eq(places(30),"14 16","and go on")
+  love=before
+end
 -- ------- every background has all of its pictures
 local parts={{"a/1/4/3",{0,6,24,30,36,42,48,54}},{"a/1/4/4",{20}},{"a/1/4/5",{4,10,16,22}},
   {"a/1/4/6",{4,10,16,22,28,34}},{"a/1/4/7",{4,10,16,22,28,34,40}}}

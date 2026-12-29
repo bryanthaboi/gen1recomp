@@ -111,6 +111,26 @@ local outline = [[
   uniform bool dark;
   uniform bool smoothed;
   uniform Image fog;
+  uniform bool mist;
+  uniform float mistTable[34]; // the first and last entries stand twice
+  uniform vec3 mistColor;
+  uniform highp vec2 mistRange; // offset and step of the 15-bit depth
+
+  // The fog unit works on six-bit channels.
+  vec4 fogged(vec4 rgba, vec2 uv) {
+    if (!mist || Texel(fog, uv).r < 0.5) return rgba;
+    highp vec2 z = floor(Texel(ids, uv).gb * 255.0 + 0.5);
+    highp float at = clamp((floor((z.x*256.0 + z.y) / 2.0) - mistRange.x) / mistRange.y, 0.0, 32.0);
+    float density = mistTable[33];
+    for (int i = 0; i < 32; i++)
+      if (int(at) == i) density = mix(mistTable[i], mistTable[i+1], at - float(i));
+    density = floor(density);
+    if (density >= 127.0) density = 128.0;
+    vec3 five = floor(rgba.rgb * (255.0/8.0) + 0.02);
+    vec3 six = five * 2.0 + step(vec3(0.5), five);
+    six = floor((mistColor * density + six * (128.0 - density)) / 128.0);
+    return vec4(floor(six * 0.5) * (8.0/255.0), rgba.a);
+  }
 
   bool edge(vec3 p, vec2 uv) {
     vec3 q = Texel(ids, uv).rgb;
@@ -130,7 +150,7 @@ local outline = [[
         vec2 from = edge(p, uv-dx) ? uv-dx : edge(p, uv+dx) ? uv+dx : edge(p, uv-dy) ? uv-dy : uv+dy;
         rgb = (rgb + Texel(tex, from).rgb) * 0.5;
       }
-      return vec4(rgb, 1.0);
+      return fogged(vec4(rgb, 1.0), uv);
     }
     vec4 result = Texel(tex, uv);
     // Ground polygons that share an edge but not its corners can leave one
@@ -141,7 +161,7 @@ local outline = [[
       else if (above.a > 0.0 && Texel(tex, uv+dy*0.5).a > 0.0) result = above;
     }
     if (quantize) result.rgb = floor(result.rgb * (255.0/8.0) + 0.02) * (8.0/255.0);
-    return result;
+    return fogged(result, uv);
   }
 ]]
 
@@ -164,13 +184,28 @@ function Shading.new(g, projection)
   return program, {colors, ids, depth=true}, edges, {colors, ids, fog, depth=true}
 end
 
+-- src/field/weather_manager.c:1545. mist has the table, or is nil.
+local function send(edges, mist)
+  edges:send("mist", mist ~= nil)
+  if not mist then return end
+  local values = {mist[0]}
+  for i = 0, 31 do values[i + 2] = mist[i] end
+  values[34] = mist[31]
+  edges:send("mistTable", unpack(values))
+  local color = {}
+  for i, c in ipairs(mist.color) do color[i] = c > 0 and c * 2 + 1 or 0 end
+  edges:send("mistColor", color)
+  edges:send("mistRange", {mist.offset, mist.step})
+end
+
 -- AreaDataManager_Load and the special edge color table in Violet Gym.
 local gray, black = {4,4,4}, {0,0,0}
 local gym = {black, {9,9,9}, {16,11,4}, {20,28,31}}
-function Shading.finish(g, edges, colors, kind, map, dark, smooth, ink)
+function Shading.finish(g, edges, colors, kind, map, dark, smooth, ink, mist)
   edges:send("smoothed", smooth or false)
   edges:send("quantize", kind~=nil)
   edges:send("dark", dark or false)
+  send(edges, mist)
   if ink then edges:send("ink", unpack(ink))
   elseif map==135 then edges:send("ink", unpack(gym))
   else edges:send("ink", kind==0 and black or gray, gray, gray, gray) end

@@ -56,7 +56,7 @@ local function tune(gear,x,y)
   radio:pointer(x,y)
   radio.drag=nil
 end
-local function run(gear,ticks) for _=1,ticks do gear:update(1/60) end end
+local function run(gear,ticks) for _=1,ticks do gear:update(1/30) end end
 
 -- 1. Which stations answer.
 local dial={{112,76},{152,76},{96,108},{136,116},{128,48}}
@@ -129,7 +129,7 @@ do
     tune(gear,112,76)
     local last,all=nil,{}
     for _=1,900 do
-      gear:update(1/60)
+      gear:update(1/30)
       local line=radio.lines[2] or radio.lines[1]
       if line~=last then all[#all+1]=line;last=line end
     end
@@ -179,7 +179,7 @@ do
       end
       tune(gear,dial[station][1],dial[station][2])
       for _=1,20000 do
-        gear:update(1/60)
+        gear:update(1/30)
         if gear.audio.id==1098 then gear.audio.song=nil end
         if radio.show=="commercials" and radio.lines[1] then break end
       end
@@ -210,7 +210,7 @@ do
     tune(gear,152,76)
     local out,last={},nil
     for _=1,60000 do
-      gear:update(1/60)
+      gear:update(1/30)
       if gear.audio.id==1098 then gear.audio.song=nil end
       if radio.show=="talk" and radio.lines[2]~=last then
         last=radio.lines[2]
@@ -247,7 +247,7 @@ do
   tune(gear,112,76) tune(gear,136,116)
   local at,tick,last={},0,radio.lines[2]
   while #at<4 and tick<2000 do
-    gear:update(1/60)
+    gear:update(1/30)
     tick=tick+1
     if radio.lines[2] and radio.lines[2]~=last then at[#at+1]=tick end
     last=radio.lines[2]
@@ -257,11 +257,11 @@ do
   gear.audio.song=nil
   local from,to
   for i=1,20000 do
-    gear:update(1/60)
+    gear:update(1/30)
     if radio.idle and not from then from=i end
     if radio.show=="commercials" then to=i;break end
   end
-  check(from and to and to-from>=455 and to-from<=520,"a muted jingle takes its time: "..tostring(to and to-from))
+  check(from and to and to-from>=228 and to-from<=280,"a muted jingle takes its time: "..tostring(to and to-from))
 end
 
 -- 8. The card starts over each time, but for the needle.

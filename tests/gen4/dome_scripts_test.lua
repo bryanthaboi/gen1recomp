@@ -3,6 +3,7 @@
 -- everything, with all kinds of answers. Needs HEARTGOLD_ROM.
 package.path="./?.lua;"..package.path
 local T=require("tests.harness").suite("HeartGold Dome scripts")
+local Screens=require("tests.gen4.support.screens")
 local Maps=require("src.core.game4.Maps")
 for id=280,287 do Maps[id]=Maps.all[id] end
 local Support=require("tests.gen4.support.pokeathlon")
@@ -54,8 +55,8 @@ local function visit(p,map)
   run.game.save=function() return random(3)>1 end
   run.menu=function(_,panel)
     if panel.kind=="prizes" or panel.kind=="cards" then
-      for _=1,60 do if run.game.menu==panel then panel:keypressed(({"z","z","z","down","right","x"})[random(6)]) end end
-      for _=1,10 do if run.game.menu==panel then panel:keypressed("x") end end
+      for _=1,60 do if run.game.menu==panel then Screens.press(panel,({"z","z","z","down","right","x"})[random(6)],random(200)) end end
+      for _=1,10 do if run.game.menu==panel then Screens.press(panel,"x",400) end end
     else
       for _=1,400 do if run.game.menu==panel then panel:update(1/30);if _%20==0 then panel:keypressed("x") end end end
     end

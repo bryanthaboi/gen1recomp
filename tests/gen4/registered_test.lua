@@ -98,9 +98,9 @@ game.pc=nil
 r.registered={468}
 require("src.core.Input"):init(true)
 T.check(Registered.use(game,1) and game.pc and game.pc.mode=="view","the Apricorn Box opens")
-for _=1,10 do game.pc:update(1/60) end
+for _=1,10 do game.pc:update(1/30) end
 game.pc:action("x")
-for _=1,40 do if game.pc then game.pc:update(1/60) end end
+for _=1,40 do if game.pc then game.pc:update(1/30) end end
 T.check(not game.pc and not game.menu,"and closes to the field, not the Bag")
 
 local Profile=require("src.core.game4.Profile")

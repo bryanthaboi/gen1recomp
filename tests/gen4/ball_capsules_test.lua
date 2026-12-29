@@ -2,6 +2,7 @@
 -- The Ball Capsule editor played with its keys and the stylus, the seal shop
 -- and the seals that come out of a Ball.
 local T=require("tests.harness").suite("HeartGold Ball Capsules")
+local Screens=require("tests.gen4.support.screens")
 local rom=os.getenv("HEARTGOLD_ROM")
 if not rom then T.finish();return end
 local file=assert(io.open(rom,"rb"))
@@ -347,24 +348,24 @@ for n=0,6 do
   eq(#shop.items,7,"seven kinds")
 end
 open(0)
-shop:keypressed("right");shop:keypressed("z")
-shop:keypressed("down")
+local function press(...) for _,k in ipairs({...}) do Screens.press(shop,k,400) end end
+press("right","z","down")
 eq(shop.quantity,12,"as many as the money buys")
-shop:keypressed("up");shop:keypressed("up")
+press("up","up")
 heard={}
-shop:keypressed("z");shop:keypressed("z")
-eq(shop.notice,text:message(435,23,{text:message(16,8)}) ,"into the case")
-heardOnly(1500,1603)
+press("z","z")
+eq(shop.notice,23,"into the case")
+heardOnly(1500,1508,1603)
 check(p.money==1050 and Capsules.owned(p,8)==2,"paid")
-shop:keypressed("z")
+press("z")
 Capsules.change(p,8,96)
-shop:keypressed("z");shop:keypressed("up");shop:keypressed("z")
-eq(shop.notice,text:message(435,24),"no room for two")
-shop:keypressed("z")
+press("z","up","z")
+eq(shop.notice,24,"no room for two")
+press("z")
 p.money=99
-shop:keypressed("z")
-eq(shop.notice,text:message(435,11),"too poor")
-shop:keypressed("z");shop:keypressed("x")
+press("z")
+eq(shop.notice,11,"too poor")
+press("z","x")
 check(closed,"left")
 
 -- In battle. Letters come together, others from the middle outwards.

@@ -108,25 +108,22 @@ T.eq(mon.moves[1].pp,data:move(mon.moves[1].id).pp,"recover PP")
 assert(Storage.move(p,0,2,24,30))
 T.check(Persistence.write(g,"slot1"),"save evolved team and sparse storage")
 T.same(Persistence.read(g,"slot1"),p,"reload party, inventory and boxes")
-function g:resume(answer) assert(coroutine.resume(self.script,answer)) end
+function g:resume(...) assert(coroutine.resume(self.script,...)) end
 function g:press(key) Apps.press(self,key) end
 function g:say(text) self.message=text end
 function g:ask() return self.buy end
+g.audio={effect=function() end}
 local function run(fn,...)
   g.script=coroutine.create(fn)
   assert(coroutine.resume(g.script,g,...))
 end
 T.check(Inventory.buy(cart,p,17,1) and p.money==2250 and p.potions==1,"buy one Potion")
-run(require("src.core.game5.menu.Services").pc)
-g:press("down")
-g:press("a")
-g:press("up")
-g:press("a")
-g:press("up")
-g:press("a")
+run(function(self) require("src.core.game5.menu.Boxes").open(self,"withdraw") end)
+for _,key in ipairs({"up","left","up","left","a","a"}) do g:press(key) end
 T.eq(p.party[2],other,"withdraw through the PC interface")
 g:press("b")
-g.audio={effect=function() end}
+g:press("down")
+g:press("a")
 p.party[1].moves={}
 run(Apps.open,1,function() end)
 for _,key in ipairs({"a","down","a","right","a"}) do g:press(key) end

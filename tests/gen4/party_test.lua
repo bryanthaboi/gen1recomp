@@ -37,6 +37,23 @@ S.eq(party.cursor, 2, "select Cancel")
 party:mousepressed(456, 352, 1)
 S.eq(exits, 2, "tap Cancel closes roster")
 
+-- src/party_menu.c:158
+do
+  local p = Party.new({}, {}, close)
+  for i = 1, 6 do p.mons[i] = {hp=1} end
+  p.cursor, p.first = 1, 1
+  local function path(keys)
+    local out = {}
+    for key in keys:gmatch("%a+") do p:keypressed(key); out[#out+1] = p.cursor end
+    return table.concat(out, " ")
+  end
+  S.eq(path("right right right right right right right"), "2 3 4 5 6 7 1", "Right goes through everyone")
+  S.eq(path("left left left left left left left"), "7 6 5 4 3 2 1", "Left goes back the same way")
+  S.eq(path("right down down down up"), "2 4 6 7 5", "Up from Cancel returns to the column of the first")
+  p.mons[5], p.mons[6], p.cursor = nil, nil, 3
+  S.eq(path("down up down down"), "5 3 5 2", "empty places are passed over")
+end
+
 local rom = os.getenv("HEARTGOLD_ROM")
 if rom and rom ~= "" then
   local file = assert(io.open(rom, "rb"))
@@ -64,6 +81,14 @@ if rom and rom ~= "" then
     p:draw()
     S.check(p.panels[1].bytes ~= p.panels[2].bytes, "selected palette for " .. species)
     p:update(0.3)
+    local said
+    p.ui.prompt.draw = function(_, text, _, _, ink) said = {text, ink} end
+    p.buttons, p.choice = {}, 1
+    p:draw()
+    S.check(said[1]:match("^Do what with\n.+%?$"), "the line breaks of the cartridge")
+    local ink = require("src.core.game4.battle.Widgets").colors(cart, "a/0/1/6", 8)
+    S.eq(said[2].color[3], ink[1][3], "the colors of LoadFontPal1")
+    p.buttons, p.ui.prompt.draw = nil, nil
     p:keypressed("down")
     p:draw()
     p:keypressed("up")

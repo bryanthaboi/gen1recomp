@@ -72,7 +72,7 @@ local function edges(font,text)
   return image
 end
 
-local function line(self,id) return type(id)=="number" and self.art.text:message(11,id) or id or "" end
+local function line(self,id) return type(id)=="number" and self.art.text:message(11,id,nil,true) or id or "" end
 
 local function black(alpha)
   if alpha<=0 then return end
