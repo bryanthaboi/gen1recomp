@@ -144,6 +144,7 @@ local Warp = require("src.core.game3.warp")
 for _ = 1, 900 do
   if not Warp.isBusy() then break end
   Task.update(1 / 60)
+  require("src.core.game3.audio").update(1 / 60)
   Fade.tick(1 / 60)
   CaveTransition.update(1 / 60)
 end

@@ -35,7 +35,7 @@ function Q.restore(value)
     local scene=value.scenes[i]
     if type(scene)=='table' and type(scene.map)=='string' and type(scene.frames)=='table'
         and #scene.frames>0 and type(scene.events)=='table' and #scene.events>0 then
-      local row={map=scene.map,frames={},events={},tiles=copy(scene.tiles or {}),song=scene.song}
+      local row={map=scene.map,frames={},events={},tiles=copy(scene.tiles or {})}
       for j=1,math.min(#scene.frames,Q.MAX_FRAMES) do
         local f=scene.frames[j]
         if type(f)=='table' and type(f.x)=='number' and type(f.y)=='number'
@@ -134,7 +134,7 @@ local Playback={}; Playback.__index=Playback
 function Q.playback(log,finalScene)
   log=Q.restore(log)
   if #log.scenes==0 then return nil end
-  return setmetatable({scenes=log.scenes,index=1,ticks=0,final=copy(finalScene or log.final)},Playback)
+  return setmetatable({scenes=log.scenes,index=1,ticks=0,final=copy(finalScene or log.final),fade=16,fadeStep=-1},Playback)
 end
 function Playback:current() return self.scenes[self.index] or self.final end
 function Playback:number() return math.max(0,#self.scenes-self.index+1) end
@@ -147,12 +147,34 @@ function Playback:next()
 end
 function Playback:update(input)
   if self.done then return end
-  input=input or {}; self.ticks=self.ticks+1
-  if input.b then self.done=true; return end
-  if input.a then self:next(); return end
+  input=input or {}
+  if self.fadeStep then
+    self.fade=math.max(0,math.min(16,self.fade+self.fadeStep))
+    if self.fade==0 then
+      self.fadeStep=nil
+      -- pokefirered/src/quest_log.c:1169
+      if self.skipped then self.done=true end
+    elseif self.fade==16 then
+      if self.skipped then self.index=#self.scenes end
+      self:next()
+      self.fadeStep=-1
+    end
+    return
+  end
+  self.ticks=self.ticks+1
+  if self:isFinal() then
+    if input.a or input.b or self.ticks>=127 then self.done=true end
+    return
+  end
+  -- pokefirered/src/quest_log.c:991
+  if input.a or input.b then
+    self.skipped=not input.a or nil
+    self.fadeStep=2.5
+    return
+  end
   local scene=self:current()
-  local duration=self:isFinal() and 127 or math.max(180,#scene.frames*6,#scene.events*180)
-  if self.ticks>=duration then self:next() end
+  -- pokefirered/src/quest_log.c:286
+  if self.ticks>=math.max(180,#scene.frames*6,#scene.events*180) then self.fadeStep=1 end
 end
 function Playback:frame()
   local scene=self:current()

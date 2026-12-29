@@ -4,7 +4,8 @@ local GameVersion = require("src.core.GameVersion")
 
 local MB_WARP_DOOR = 0x69
 
-package.loaded["src.core.game3.audio"] = { playSe = function() end, fadeOutBgm = function() end }
+package.loaded["src.core.game3.audio"] = { playSe = function() end, fadeOutBgm = function() end,
+  fadeOutMapMusic = function(speed) return 16 * speed end }
 
 local Player = { facing = "down", cellX = 6, cellY = 6, visible = true, spriteYOffset = 0, steps = {} }
 function Player.setVisible(v) Player.visible = v and true or false end

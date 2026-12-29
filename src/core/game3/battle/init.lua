@@ -3794,6 +3794,16 @@ local function catch_nickname_verdict(mon, ename, sp)
   return apply_caught_nick(mon, nick, ename) and nick or ename
 end
 
+local function fade_to_dex(mode, open)
+  local st = Battle._st
+  Battle._phase = "pokedex_reg"
+  if not Battle._fade then return open() end
+  Fade.begin(mode, 1, function()
+    Fade.clear()
+    if Battle._active and Battle._st == st and Battle._phase == "pokedex_reg" then open() end
+  end)
+end
+
 local function start_post_catch_flow(catchRes)
   if award_catch_exp(catchRes, function() start_post_catch_flow(catchRes) end) then return end
   Ui.clearCaughtDexScene()
@@ -3868,50 +3878,53 @@ local function start_post_catch_flow(catchRes)
   if catchRes and catchRes.firstTimeCaught and sp and BattleProfile.of(Battle._st).family == "rse" then
     -- pokeemerald/src/battle_script_commands.c:10115
     local Runtime = package.loaded["src.core.game3.runtime"]
-    Battle._phase = "pokedex_reg"
-    Battle._rseDex = true
-    -- pokeemerald/src/battle_script_commands.c:10115
     local dexMon = (enemy and enemy.mon) or mon
-    require("src.ui.game3.rse.pokedex").showCaughtMon(sp, {
-      session = Runtime and Runtime.getSession and Runtime.getSession(),
-      personality = dexMon and dexMon.personality or personality,
-      otId = dexMon and dexMon.otId,
-      otSecretId = dexMon and dexMon.otSecretId,
-      shiny = Pokemon.isShiny(dexMon),
-      onDone = function(caught)
-        if not Battle._active or Battle._st ~= caughtState or Battle._phase ~= "pokedex_reg" then return end
-        Battle._rseDex = nil
-        Ui.beginCaughtDexScene(caught)
-        Battle._phase = "catch_dex_return"
-        Battle._catchDexReturn = prompt_nickname
-      end,
-    })
+    -- pokeemerald/src/battle_script_commands.c:10108
+    fade_to_dex(Fade.MODE.TO_BLACK, function()
+      Battle._rseDex = true
+      require("src.ui.game3.rse.pokedex").showCaughtMon(sp, {
+        session = Runtime and Runtime.getSession and Runtime.getSession(),
+        personality = dexMon and dexMon.personality or personality,
+        otId = dexMon and dexMon.otId,
+        otSecretId = dexMon and dexMon.otSecretId,
+        shiny = Pokemon.isShiny(dexMon),
+        onDone = function(caught)
+          if not Battle._active or Battle._st ~= caughtState or Battle._phase ~= "pokedex_reg" then return end
+          Battle._rseDex = nil
+          Ui.beginCaughtDexScene(caught)
+          Battle._phase = "catch_dex_return"
+          Battle._catchDexReturn = prompt_nickname
+        end,
+      })
+    end)
     return
   end
   if catchRes and catchRes.firstTimeCaught and sp then
     local okP, Pokedex = pcall(require, "src.ui.game3.pokedex")
     if okP and Pokedex and Pokedex.showRegistration then
-      Battle._phase = "pokedex_reg"
       local Runtime = package.loaded["src.core.game3.runtime"]
       local session = Runtime and Runtime.getSession and Runtime.getSession()
-      Pokedex.showRegistration(sp, {
-        session = session,
-        onDone = function()
-          if not Battle._active or Battle._st ~= caughtState or Battle._phase ~= "pokedex_reg" then return end
-          -- pokefirered/src/battle_script_commands.c:9699
-          local target = (enemy and enemy.mon) or mon
-          local pid = target and target.personality or personality
-          local shiny = Pokemon.isShiny(target)
-          local pic = Pokemon.frontPic(Pokemon.picSpecies(sp, pid), nil, shiny, pid, "dex", target)
-          Ui.beginCaughtDexScene({
-            family = "frlg", personality = pid,
-            otId = target and target.otId, otSecretId = target and target.otSecretId,
-            shiny = shiny, sprite = { img = pic.image, x = 120, y = 64 },
-          })
-          Battle._phase = "catch_dex_return"
-          Battle._catchDexReturn = prompt_nickname
-        end,
-      })
+      -- pokefirered/src/battle_script_commands.c:9669
+      fade_to_dex(Fade.MODE.TO_WHITE, function()
+        Pokedex.showRegistration(sp, {
+          session = session,
+          onDone = function()
+            if not Battle._active or Battle._st ~= caughtState or Battle._phase ~= "pokedex_reg" then return end
+            -- pokefirered/src/battle_script_commands.c:9699
+            local target = (enemy and enemy.mon) or mon
+            local pid = target and target.personality or personality
+            local shiny = Pokemon.isShiny(target)
+            local pic = Pokemon.frontPic(Pokemon.picSpecies(sp, pid), nil, shiny, pid, "dex", target)
+            Ui.beginCaughtDexScene({
+              family = "frlg", personality = pid,
+              otId = target and target.otId, otSecretId = target and target.otSecretId,
+              shiny = shiny, sprite = { img = pic.image, x = 120, y = 64 },
+            })
+            Battle._phase = "catch_dex_return"
+            Battle._catchDexReturn = prompt_nickname
+          end,
+        })
+      end)
       return
     end
   end

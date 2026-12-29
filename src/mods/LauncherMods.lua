@@ -1190,8 +1190,8 @@ local function findStrays(fs, adopt, installed)
         local savedPrefix = CacheFs.prefix
         CacheFs.prefix = ""
         local dest = "mods/" .. row.id
-        local copied, copyErr = installPackage(row.path, dest,
-          fs.read(row.path .. "/manifest.json"))
+        local manifestRaw = fs.read(row.path .. "/manifest.json")
+        local copied, copyErr = installPackage(row.path, dest, manifestRaw)
         if copied then
           copied, copyErr = drainBaseroms(row.path .. "/baseroms", dest .. "/baseroms")
         end

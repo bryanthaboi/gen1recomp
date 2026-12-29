@@ -254,8 +254,10 @@ check(type(Pokedex._onClose) == "function", "_onClose holds the callback")
 
 local pressed = {}
 local fakeInput = { wasPressed = function(_, b) return pressed[b] == true end }
+for _ = 1, 25 do Pokedex.update(1 / 60) end
 pressed.a = true
 Pokedex.handleInput(fakeInput)
+for _ = 1, 25 do Pokedex.update(1 / 60) end
 eq(calls, 1, "A on the registration card fires the callback once")
 eq(Pokedex.open, false, "registration card closed")
 pressed.a = false

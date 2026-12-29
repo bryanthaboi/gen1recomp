@@ -20,6 +20,7 @@ local sounds, musicFades, loads = {}, {}, {}
 local Audio = {
   playSe = function(id) sounds[#sounds + 1] = id end,
   fadeOutBgm = function(speed) musicFades[#musicFades + 1] = speed end,
+  fadeOutMapMusic = function(speed) musicFades[#musicFades + 1] = speed; return 16 * speed end,
 }
 package.loaded["src.core.game3.audio"] = Audio
 
@@ -280,6 +281,34 @@ check(exitOpenedAt ~= nil and exitOpenedAt >= 15 + 25, "the destination door ope
   .. tostring(exitOpenedAt) .. ")")
 check(exitClosed and Player.facing == "down" and Player.visible, "stepped out facing down and the door closed")
 check(exitDone and not Field.locked, "the exit finishes and releases the field")
+
+print("[test] 13. walking warps fade the old map's music and wait for it")
+Audio.fadeOutMapMusic = function(speed)
+  musicFades[#musicFades + 1] = speed
+  Audio._fadeOut = {}
+  return 16 * speed
+end
+for _, name in ipairs({ "startDoorEntrance", "startDoorExit", "startTeleport", "startFall", "startStairWarp" }) do
+  for _, stops in ipairs({ 40, false }) do
+    reset()
+    local args = name == "startStairWarp" and { 0x6C } or { 3, 7 }
+    Warp[name](nil, game, "B", 6, 6, unpack(args))
+    local fadedAt, loadedAt
+    for n = 1, 600 do
+      frame()
+      if #musicFades > 0 and not fadedAt then fadedAt = n end
+      if fadedAt and stops and n == fadedAt + stops then Audio._fadeOut = nil end
+      if #loads > 0 then loadedAt = n break end
+    end
+    check(#musicFades == 1, name .. " fades the old map's music")
+    if stops then
+      check(loadedAt and fadedAt and loadedAt >= fadedAt + stops, name .. " waits for the music to stop")
+    else
+      check(loadedAt ~= nil and loadedAt - fadedAt < 120, name .. " still loads if the music clock lags")
+    end
+  end
+end
+Audio._fadeOut = nil
 
 print("[test] 9. the warp opcode hands its kind to the adapter")
 local Vm = require("src.core.game3.scripting.vm")
