@@ -110,7 +110,7 @@ local function location(p,field,legacy)
   if p.rail~=nil and (not tile or tile=="wall") and err=="Missing or damaged rail data. Please re-import Black." then
     return false,"rail"
   end
-  if tile~="floor" and tile~="grass" then return false end
+  if tile~="floor" and tile~="grass" and not (type(tile)=="table" and field:onAnchor(p)) then return false end
   -- A walking player can stop on the rim, but the center must resolve
   -- its fall before it can become a Continue position.
   return not RelicCastle.falls(field,p,p.x,p.y,false)

@@ -50,6 +50,7 @@ local function run(body,options)
       actors=function() return {{id=2,x=8,y=9}} end,
       railData=function() return {lines={[2]={startWidth=4,endWidth=4},[6]={startWidth=0,endWidth=1}}} end},
     cart={member=function() return words(2,0,0xfd13)..body end}}
+  function g:fight(kind,o) self.fought={kind,o} return "win" end
   function g:say(text) self.said[#self.said+1]=text end
   function g.naming:begin(_,id) self.id=id end
   local zone={id=7,script=14,init=15,text=22,warps={},actors={}}
@@ -222,7 +223,7 @@ do
   T.eq(v[V+4],0,"no distribution Pokémon")
   T.eq(p.services.personality,4,"quiz answer")
   _,p=run(words(0x120,0,1,0x242,1,0,2),{party={mon(1,5,{nickname="Bud"})}})
-  T.eq(p.services.trades[1],"Bud","traded Pokémon is remembered")
+  T.eq(p.services.trades[1].name,"Bud","traded Pokémon is remembered")
 end
 
 -- Rotom's appliances and Deoxys's meteorites.
@@ -256,6 +257,16 @@ do
   T.eq(deoxys.form,3,"meteorite form")
   run(words(0x117,0,0,2),{party={deoxys}})
   T.eq(deoxys.form,nil,"meteorite returns the plain form")
+end
+
+-- A trader's rematch hands over the record kept at the trade.
+do
+  local _,_,g=run(words(0x120,0,1,0x94,203,0,0,1,2),{party={mon(1,40,{nickname="Bud",nature=3})}})
+  T.eq(g.fought[2].trainerId,203,"rematch trainer")
+  T.eq(g.fought[2].returned.name,"Bud","rematch Pokémon")
+  T.eq(g.fought[2].returned.level,40,"rematch record level")
+  _,_,g=run(words(0x94,203,0,0,1,2),{})
+  T.eq(g.fought[2].returned,nil,"rematch without a trade record")
 end
 
 -- Gear Station's stairs join the platform ring at column 1 of path 2.
@@ -336,6 +347,23 @@ if path then
   local count=#leaf.moves
   _,p=event(6,2260,{leaf},{keys={"a","down","a","b"}})
   T.eq(#p.party[1].moves,count-1,"move deleter")
+
+  local base=d:trainer(203).party[1]
+  local back=d:returned(base,{name="Bud",level=40,nature=3})
+  T.eq(back.id,base.id,"rematch species")
+  T.eq(back.level,65,"rematch level floor")
+  T.eq(d:returned(base,{name="Bud",level=98}).level,100,"rematch level cap")
+  T.eq(d:returned(base,{name="Bud",level=70}).level,75,"rematch level gain")
+
+  -- Nacrene's side doors open onto alleys one tile wide.
+  for anchor,want in pairs({[7]={629,594},[8]={651,594},[9]={660,582}}) do
+    local at={map="zone:22",x=10,y=3,dir="right",stage=5,flags={},vars={},services={objects={}}}
+    local land=field:warp(at,16,anchor)
+    T.check(land and land.x==want[1] and land.y==want[2],"side door "..anchor)
+    at.map,at.x,at.y=land.map,land.x,land.y
+    T.check(field:onAnchor(at),"side door is a resting place "..anchor)
+  end
+  T.check(not field:onAnchor({map="zone:16",x=657,y=585}),"a front door is not")
 
   -- The Nacrene meteorite.
   local deoxys=d:mon(386,50)

@@ -513,21 +513,45 @@ function Field:warp(p,zone,anchor)
   local target = z and z.warps[anchor]
   if not target then return nil,"Missing Black warp destination" end
   local dir,w,h = target.dir,target.width,target.height
-  if not dir or w==0 or h==0 then return nil,"Invalid Black warp anchor" end
+  if w==0 or h==0 or not dir and target.rail then return nil,"Invalid Black warp anchor" end
   if zone==137 and target.rail then return league().landing(self,p,target) end
   if target.rail then return Rails.landing(self,p,map,target) end
-  local x,y = target.x+floor(w/2),target.y+floor(h/2)
+  local ax,ay = target.x+floor(w/2),target.y+floor(h/2)
+  local x,y = ax,ay
   if dir=="up" then y=target.y-1
   elseif dir=="down" then y=target.y+h
   elseif dir=="left" then x=target.x-1
-  else x=target.x+w end
+  elseif dir=="right" then x=target.x+w end
   local landing = setmetatable({map=map,x=x,y=y,rail=false},{__index=p})
   local index,owner = self:gridCell(landing,x,y)
+  -- The side doors of zone 16 open onto alleys one tile wide.
+  if owner==zone and terrain(self:block(index),x,y)=="wall" then
+    x,y=ax,ay
+    landing.x,landing.y=x,y
+    index,owner=self:gridCell(landing,x,y)
+  end
   if owner~=zone or terrain(self:block(index),x,y)=="wall" then return nil,"Blocked Black warp landing" end
   landing=require("src.core.game5.script.Opening").landing(self,landing,z)
   local obj = self:objectAt(landing,x,y)
   if obj and (obj.kind~="sign" or obj.type==1) then return nil,"Occupied Black warp landing" end
-  return {map=map,x=x,y=y,dir=dir}
+  return {map=map,x=x,y=y,dir=dir or p.dir}
+end
+
+-- A one-tile alley leaves the player on the door square itself.
+function Field:onAnchor(p)
+  local z=self:zone(p.map)
+  for i=0,z.warpCount-1 do
+    local w=z.warps[i]
+    if not w.rail and contains(w,p.x,p.y) then
+      local x,y=w.x-1,w.y
+      if w.dir=="right" then x=w.x+w.width
+      elseif w.dir=="up" then x,y=w.x,w.y-1
+      elseif w.dir=="down" then x,y=w.x,w.y+w.height end
+      local index=self:gridCell(p,x,y)
+      return not w.dir or not index or terrain(self:block(index),x,y)=="wall"
+    end
+  end
+  return false
 end
 
 function Field:tile(p,x,y,rail)
