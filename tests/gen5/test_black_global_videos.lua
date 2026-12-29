@@ -24,6 +24,7 @@ local g={player=p,cart=cart,field=require("src.core.game5.Field").new(cart),batt
   text=require("src.core.game5.Text").new(cart)}
 require("tests.gen5._black_scenes")(g)
 p.party={g.battle:mon(495,20),g.battle:mon(16,20)}
+p.party[2].pid,p.party[2].shiny,p.party[2].metLocation,p.party[2].metLevel=4294967295,true,60001,20
 for id=1,649 do p.seen[tostring(id)]=true end
 local writes,broken=0,false
 Lifecycle.write=function()
