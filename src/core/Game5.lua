@@ -216,6 +216,7 @@ function Game5:scene(name)
   elseif name=="field" then
     self.opening=nil
     Services.visit(self)
+    require("src.core.game5.field.GateBoard").enter(self)
     Lifecycle.enter(self,self.fresh)
     self.fresh=nil
     self:music(Story.fieldMusic(self))

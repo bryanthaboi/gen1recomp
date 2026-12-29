@@ -49,7 +49,7 @@ function Font.new(cart, member)
   add(Text.character(0xff65),0xff65)
   for ch, code in pairs({["é"]=233, ["É"]=201, ["’"]=8217, ["‘"]=8216,
     ["“"]=8220, ["”"]=8221, ["…"]=8230, ["♂"]=9794, ["♀"]=9792,
-    ["×"]=215, ["♪"]=9834}) do add(ch,code) end
+    ["×"]=215, ["♪"]=9834, ["◇"]=0x25c7, ["◆"]=0x25c6}) do add(ch,code) end
   return self
 end
 

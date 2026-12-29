@@ -74,7 +74,7 @@ function Scenes.gift(g,letter)
 end
 
 local locked={credits=true,creditWait=true,summit=true,castleRise=true,departure=true,
-  cruise=true,leagueStatue=true,gate=true,castleDemo=true,musical=true}
+  cruise=true,leagueStatue=true,gate=true,castleDemo=true,musical=true,board=true}
 function Scenes.active(mode)
   return mode=="release" or mode=="gift" or mode=="letter" or mode=="walkscene"
     or mode=="wipe" or mode=="season" or mode=="aerial" or mode=="receive" or mode=="saving"
@@ -134,6 +134,11 @@ function Scenes.update(g,dt,skip)
     end
     if prev<224/60 and t>=224/60 then g.audio:cry(572) end
     if t>=277/60 then g:resume() end
+  elseif g.mode=="board" then
+    -- Overlay 48 +0x1660 closes the view on Left, Right, Down or B.
+    local Input=require("src.core.Input")
+    for _,button in ipairs({"left","right","down","b"}) do skip=skip or Input:isDown(button) end
+    if skip then g:resume() end
   elseif g.mode=="letter" then
     if skip then g:resume() end
   elseif g.mode=="gift" then

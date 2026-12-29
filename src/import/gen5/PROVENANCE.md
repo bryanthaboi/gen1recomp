@@ -145,6 +145,12 @@ Day Care eggs use `a/0/2/0`, the species that hatches for each parent, and
 personal data row. Older caches still launch and need a re-import before an
 egg can be found.
 
+The gate bulletin boards use four archives. `a/1/7/4` has 24 board records
+of 31 words, `a/1/6/6` has nine news records, `a/1/3/0` has the prop, its
+textures and its picture clips, and `a/0/9/7` has the weather of each day.
+Overlay 48 reads the first three. Older caches still launch
+without the boards.
+
 Run `luajit tests/gen5/test_black_cache.lua` for the synthetic cache checks.
 Set `BLACK_ROM` to a verified player dump to also run the extraction worker
 entry point with in-memory channels and compare every output to its source.

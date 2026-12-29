@@ -321,6 +321,11 @@ function Services.valid(p,battle,field)
     or s.month~=nil and not integer(s.month,0,120000)
     or s.surf~=nil and s.surf~=p.map
     or s.strength~=nil and type(s.strength)~="string" then return false end
+  if s.fame~=nil then
+    if type(s.fame)~="table" or not integer(s.fame.at,0,4294967295) or type(s.fame.party)~="table"
+      or #s.fame.party<1 or #s.fame.party>6 then return false end
+    for _,id in ipairs(s.fame.party) do if not integer(id,1,649) then return false end end
+  end
   if s.coaster~=nil and not require("src.core.game5.field.Coaster").valid(s.coaster) then return false end
   if s.stones~=nil and not require("src.core.game5.field.Stones").valid(p,field) then return false end
   if s.dragons~=nil and not require("src.core.game5.field.Dragons").valid(s.dragons) then return false end
