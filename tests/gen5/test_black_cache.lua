@@ -118,6 +118,7 @@ local fieldErrors = {
   phrase_tables = "Missing or damaged word data. Please re-import Black.",
   ["a/0/4/3"] = "Missing or damaged word data. Please re-import Black.",
   ["a/0/9/6"] = "Missing or damaged Global Terminal data. Please re-import Black.",
+  outbreak_tables = "Missing or damaged outbreak data. Please re-import Black.",
   shop_tables = "Missing or damaged shop data. Please re-import Black.",
   ["a/1/5/4"] = "Missing or damaged Black City data. Please re-import Black.",
   ["a/1/5/6"] = "Missing or damaged Black City data. Please re-import Black.",
@@ -126,6 +127,16 @@ local fieldErrors = {
 for path, message in pairs(fieldErrors) do
   T.raises(function() Cart.cached():archive(path) end, message, "old cache missing "..path)
   T.check(Contract.isReady("black") and fs.read(marker)==v4, "missing "..path.." keeps v4 usable")
+end
+do
+  local pack = require("src.import.gen5.ShopTables").pack
+  for path, shape in pairs({["a/1/1/7"]={53,36}, outbreak_tables={17,8}}) do
+    local members = {}
+    for i = 1, shape[1] do members[i] = ("x"):rep(shape[2]) end
+    T.eq(Cart.openArchive(path, pack(members)).count, shape[1], "intact records "..path)
+    members[1], members[2] = members[1].."x", members[2]:sub(2)
+    T.raises(function() Cart.openArchive(path, pack(members)) end, fieldErrors[path], "shifted record "..path)
+  end
 end
 for _,path in ipairs(Cart.optional) do
   local file=Cart.fileFor(path)
@@ -286,7 +297,7 @@ if rom then
     local rawTable = path == street or path == credits or path == creditTables or path == stadium
       or path == "a/1/6/5" or path == "a/0/2/0" or path == "a/1/2/3" or path == "a/1/7/4"
       or path == "a/1/6/6" or path == "a/1/4/7" or path == "a/2/0/8" or path == "a/2/0/3" or path == "a/0/6/2" or path == "a/0/8/6" or path == "a/1/1/7" or path == "a/0/9/7" or path == "a/1/5/4"
-      or path == "a/1/5/6" or path == "shop_tables" or path == "phrase_tables" or path == "terrain_tables"
+      or path == "a/1/5/6" or path == "shop_tables" or path == "outbreak_tables" or path == "phrase_tables" or path == "terrain_tables"
     local offset = rawTable and entry + 4 or chunks.GMIF.dataOffset + reader.u32(entry)
     fs.write(file, original:sub(1, offset) .. string.char((reader.u8(offset)-1)%256) .. original:sub(offset+2))
     local retry = Cart.cached()

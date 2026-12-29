@@ -290,7 +290,7 @@ function Union.foreignEntry(p)
 end
 
 function Union.isForeign(p)
-  return type(p) == "table" and (p.sourceGen == 1 or p.sourceGen == 2)
+  return type(p) == "table" and p.sourceGen ~= nil and p.sourceGen ~= 3
 end
 
 function Union.foreignAvatar(p)

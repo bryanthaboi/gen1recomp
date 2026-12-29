@@ -1,6 +1,6 @@
 # Cross-generation Union Room
 
-Gen 1, 2 and 3 players meet in one Union Room over the relay, battle and
+Gen 1 to 5 players meet in one Union Room over the relay, battle and
 trade. Cross-generation battles and trades are a feature of this app, not of
 the original games.
 
@@ -9,7 +9,7 @@ the original games.
 Launcher Options -> Union Room (default ON; a missing preference counts as
 ON, an explicit OFF is kept). OFF restores the original Gen 1 and Gen 2
 Pokemon Centers: no stairs, no 2F additions, the Gen 1 cable club desk back on
-1F. Gen 3 Union Rooms always work. Map changes are applied to a fresh copy of
+1F. Gen 3 Union Rooms, HeartGold's and Black's always work. Map changes are applied to a fresh copy of
 the map data at load, so toggling never accumulates edits.
 
 ## Saves
@@ -19,7 +19,15 @@ added Union Room, Gen 2 2F added columns, the Ruby/Sapphire added door and
 room, the FireRed/LeafGreen/Emerald 40-player room) records the player in
 front of the origin Pokemon Center's 1F nurse desk, facing up. Loading such a
 save from an older build moves the player there too, with the setting ON or
-OFF. Cart-format exports never contain an added map or cell.
+OFF. HeartGold and Black save the player at the door they came in by. Cart-format exports never contain an added map or cell.
+
+## Content mods
+
+A mod that changes gameplay data keeps a player's Pokemon data out of the
+room's profile, and battle preparation asks for the mod to be turned off.
+Picture, sound and text mods are fine. HeartGold and Black read their numbers
+from the unmodified cartridge, and a received Pokemon must pass the game's own
+save check before it is written.
 
 ## Imports
 
@@ -27,7 +35,7 @@ OFF. Cart-format exports never contain an added map or cell.
 - Another player's real sprite needs their game family imported (Gen 1: Red,
   Blue or Yellow; Gen 2 male: Gold, Silver or Crystal; Gen 2 female: Crystal;
   FireRed/LeafGreen classes: FireRed or LeafGreen; Emerald classes: Emerald;
-  Ruby/Sapphire player: Ruby, Sapphire or Emerald). Otherwise they appear as an
+  Ruby/Sapphire player: Ruby, Sapphire or Emerald; HeartGold; Black). Otherwise they appear as an
   ordinary trainer from your own game, chosen the same way every time, with
   their generation badge; talking to them names the import that shows their
   real look.
@@ -36,13 +44,13 @@ OFF. Cart-format exports never contain an added map or cell.
 
 - Same generation (Gen 1 vs Gen 1, Gen 2 vs Gen 2, Gen 3 vs Gen 3): the
   existing link battle for that generation.
-- Cross-generation: ruleset `g3u`. Gen 3 battle mechanics, run on every
+- Cross-generation, and any pair of Gen 4 or 5 players: ruleset `g3u`. Gen 3 battle mechanics, run on every
   client from one move and species-type table taken from the lower-generation
   player's own game (Gen 1 table against any Gen 2/3 player, Gen 2 table
   against a Gen 3 player) and sent once at battle start (numbers only).
   Species and moves are limited to that table (151/165 with a Gen 1 player,
-  251/251 with Gen 2). With a Gen 1/2 player present: abilities and held items
-  off, natures neutral. Both clients run the same lockstep core
+  251/251 with Gen 2, 386/354 with Gen 3 and up). Abilities and held items are
+  off; natures are neutral with a Gen 1/2 player present. Both clients run the same lockstep core
   (`src/battle/g3u/`) and compare a state hash every turn.
 - Preparation (temporary, never written to the save): rules, team problems,
   substitutes from your party and PC, rentals, move fixes, team size,
@@ -188,6 +196,13 @@ battle table, digest equality for trades, the commit barrier and the outcome
 ledger. It holds no game data: a matching digest proves both players agreed
 on the same exchange, not that a Pokemon is legally owned or legal. Battle
 tables and parties are bounds-checked by the receiving client.
+
+## Relay levels
+
+`Protocol2.XGEN` is the level a client asks for. Level 1 is Gen 1 to 3, level 2
+adds Gen 4 and 5 and has its own rooms, so a level 1 client never meets a
+player it cannot show. A new game of a known generation needs its name in the
+relay's `XG_FAMILIES` and in `GameVersion.ORDER`.
 
 ## Deployment order
 

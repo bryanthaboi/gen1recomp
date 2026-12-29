@@ -449,6 +449,15 @@ function Game5:fight(kind,options)
   if not (options and options.player) then Lifecycle.battleStarted(self) end
   local result = coroutine.yield()
   if kind=="wild" and not options.player then require("src.core.game5.field.Roamers").finished(self,self.battle.foe,result) end
+  if not options or not options.player then
+    local opponent=self.battle.opponent
+    if result=="caught" then
+      local zone=self.field.zone and self.field:zone(self.player.map)
+      self.battle.foe.metLocation=self.battle.foe.metLocation or zone and zone.place
+    elseif kind~="wild" and opponent and not self.battle.facility then
+      require("src.core.game5.Friendship").fought(self,opponent.class)
+    end
+  end
   -- The field is rebuilt under black after the 16-tick battle fade.
   Scenes.cover(self,"battle",16,false,118)
   self:scene("field")

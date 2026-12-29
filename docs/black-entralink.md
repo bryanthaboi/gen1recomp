@@ -14,7 +14,7 @@ you obtain the C-Gear in the story:
 
 The following wireless and Entralink features are not yet implemented:
 
-* Two-player local wireless sessions, Union Room, IR Trade, Feeling
+* Two-player local wireless sessions, IR Trade, Feeling
   Check and Xtransceiver calls
 * Entralink bridge crossings, Pass Power registration/activation and
   cooperative missions

@@ -324,6 +324,8 @@ return function(C)
     s.g:music(s.zone.music)
     s.g.audio:fadeMusic(127,ticks,true)
   end
+  -- 0x021f3d74 starts the roller coaster loop again at volume 0.
+  C[0x260]=function() end
   C[0x25f]=function(s)
     if s.target then s.g.field:clearAnimation() end
   end
