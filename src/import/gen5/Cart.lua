@@ -55,7 +55,7 @@ local statue = "a/1/5/7"
 local musical = "a/0/4/7"
 local trades = "a/1/6/5"
 local terrain = "terrain_tables"
-local shops = "shop_tables"
+local shops, outbreaks = "shop_tables", "outbreak_tables"
 local residents, buildings = "a/1/5/4", "a/1/5/6"
 local babies, eggMoves = "a/0/2/0", "a/1/2/3"
 local boards, news, boardModel, forecast = "a/1/7/4", "a/1/6/6", "a/1/3/0", "a/0/9/7"
@@ -70,7 +70,7 @@ local phrases, wordEntry = "phrase_tables", "a/0/4/3"
 local terminal = "a/0/9/6"
 Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street, switches,
   cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue, musical, trades, terrain,
-  babies, eggMoves, residents, buildings, shops, boards, news, boardModel, forecast, songLayers, ruins, collectors, storms, release, transform, ship, cutins, railMap,
+  babies, eggMoves, residents, buildings, shops, outbreaks, boards, news, boardModel, forecast, songLayers, ruins, collectors, storms, release, transform, ship, cutins, railMap,
   testResult, phrases, wordEntry, weather, weatherLight, terminal}
 local eggError = "Missing or damaged egg data. Please re-import Black."
 local boardError = "Missing or damaged bulletin board data. Please re-import Black."
@@ -162,6 +162,8 @@ local layouts = {
     members={1974,5256}},
   [shops] = {size=1170, message="Missing or damaged shop data. Please re-import Black.",
     members={10,4,22,28,34,36,38,14,16,18,22,14,22,8,6,22,16,16,18,16,16,8,18,32,4,32,12,304,80}},
+  [outbreaks] = {size=324, message="Missing or damaged outbreak data. Please re-import Black.",
+    members={8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8}},
   [residents] = {size=3996, count=37, message=cityError},
   [buildings] = {size=149164, count=46, message=cityError},
   [statue] = {size=51428, message="Missing or damaged League statue data. Please re-import Black.",
@@ -288,6 +290,8 @@ local function checkedArchive(path, bytes)
     assert(#archive.member(32) == 56 and #archive.member(34) == 40)
   elseif path == buildings then
     for i = 0, 45 do assert(#archive.member(i) == ((i == 14 or i == 23) and 6172 or 3100)) end
+  elseif path == cutins then
+    for i = 0, layout.count-1 do assert(#archive.member(i) == 36) end
   elseif path == props then assert(#archive.member(101) == 3000)
   elseif path == street then
     for i = 0, 4 do assert(#archive.member(i) == 50) end
@@ -319,6 +323,7 @@ function Cart.open(data)
     if path == terrain then return require("src.import.gen5.TerrainTables").extract(data) end
     if path == phrases then return require("src.import.gen5.PhraseTables").extract(data) end
     if path == shops then return require("src.import.gen5.ShopTables").extract(data) end
+    if path == outbreaks then return require("src.import.gen5.OutbreakTables").extract(data) end
     if path ~= Cart.menuTables then return file(path) end
     if not tables then tables = require("src.import.gen5.MenuTables").extract(data) end
     return tables

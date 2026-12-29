@@ -100,6 +100,10 @@ badge table from 0x5156c and the Battle Points lists from 0x56264 in IRBO
 overlay 21. Older caches can launch with an empty city and ordinary goods
 at every Poké Mart counter until the player re-imports Black.
 
+The derived `outbreak_tables` archive stores the 17 daily outbreaks from
+offset 0x50ee8 in IRBO overlay 21. Older caches can launch without
+outbreaks until the player re-imports Black.
+
 Word entry uses the art in `a/0/4/3`. The derived `phrase_tables` archive
 stores the word lists of the 12 groups and 27 letters from overlay 110
 (0x88e0 and 0x86e8), the quiz answers from overlay 21 (0x557d0) and the
