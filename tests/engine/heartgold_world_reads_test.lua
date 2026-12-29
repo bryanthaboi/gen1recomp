@@ -138,9 +138,6 @@ local function makeSyntheticCart()
       [249] = "Charcoal",
     }),
     [812] = encodeMatBank(495, {}),
-    [34] = encodeMatBank(25, { [0] = "Hardy" }),
-    [720] = encodeMatBank(124, {}),
-    [722] = encodeMatBank(124, {}),
   }
   local speciesData = {
     [152] = personalRecord(45, 49, 65, 45, 49, 65, 12, 12, 31, 0),
