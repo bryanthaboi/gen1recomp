@@ -904,6 +904,7 @@ function Game5:press(key)
     elseif key=="start" then
       self.mode="menu"
       self.menu:begin(p,nil,self)
+      self.menu:rest()
       self.menu.openAt,self.menu.closeAt=self.time,nil
     end
   elseif m=="menu" then self:menuAction(self.menu:press(key))

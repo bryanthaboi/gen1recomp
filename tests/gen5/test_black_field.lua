@@ -47,6 +47,17 @@ T.eq(menu:press("a"),5,"up returns to the previous slot")
 T.eq(menu:tap(52,180),8,"RECOMP button")
 T.eq(menu:tap(239,180),6,"Back button")
 
+menu:rest()
+menu:press("right")
+T.eq(menu.choice,1,"the first press only shows the cursor")
+menu:press("right")
+T.eq(menu.choice,3,"the next one moves it")
+menu:rest()
+T.eq(menu:press("a"),nil,"A shows the cursor too")
+T.eq(menu:press("a"),1,"and then opens the entry")
+menu:rest()
+T.eq(menu:press("b"),6,"B still closes the menu")
+
 local options = require("src.core.game5.Options").new()
 p.speed,p.mono = 2,false
 options:begin(p)
@@ -90,6 +101,8 @@ local function touchTest()
   function f:tile(_,x,y) return tile[(grid[y] or ""):sub(x,x)] or "wall" end
   -- The planner checks walls for ledges. This grid has only ordinary walls.
   function f:attribute(player,x,y) return self:tile(player,x,y)=="wall" and 1 or 0 end
+  function f:confine(_,x,y) return x,y end
+  function f:preset() return {shift=-0.2,scale=1.1,sine=0.8,cosine=0.6,ground=240} end
   local hero = {x=2,y=2,map="town",dir="down"}
   local game = {mode="field",time=0,player=hero,field=f}
   local directions = {up={0,-1},down={0,1},left={-1,0},right={1,0}}
