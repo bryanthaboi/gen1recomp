@@ -8,6 +8,8 @@ local function verify()
 
   local Outfit = require("src.core.game5.activities.Outfit")
   local Judging = require("src.core.game5.activities.MusicalJudging")
+  local Moving = require("src.core.game5.activities.MusicalStage")
+  local Scene = require("src.core.game5.activities.MusicalScene")
   local MusicalView = require("src.core.game5.activities.MusicalView")
   local Font = require("src.core.game5.Font")
   local Text = require("src.core.game5.Text")
@@ -30,6 +32,14 @@ local function verify()
   stage.outfit = outfit
   stage.appeals = 0
   stage.actors[stage.player].species = mon.id
+  stage.moving = Moving.new(stage.timeline, function(i) return cart:member(Moving.archive, i) end,
+    stage.actors, stage.player)
+  stage.scene = Scene.new(cart, showArc.member(0):byte(1))
+  local function step(hand)
+    local accepted = stage:step(hand)
+    stage.moving:step(stage.window and stage.player)
+    return accepted
+  end
 
   local text = Text.new(cart)
   local font = Font.new(cart)
@@ -50,10 +60,11 @@ local function verify()
 
   local topCanvas = love.graphics.newCanvas(256, 192)
   local botCanvas = love.graphics.newCanvas(256, 192)
+  local depth = love.graphics.newCanvas(256, 192, {format = "depth24stencil8", readable = false})
 
   local function render(target, index, label)
-    love.graphics.setCanvas(target)
-    love.graphics.clear(0, 0, 0, 1)
+    love.graphics.setCanvas({target, depthstencil = depth})
+    love.graphics.clear(0, 0, 0, 1, 0, 1)
     MusicalView.draw(g, index)
     love.graphics.setCanvas()
     assert(not stage.error, "render error in " .. label .. ": " .. tostring(stage.error))
@@ -90,20 +101,20 @@ local function verify()
   end
 
   -- 1. Opening phase (single-screen + dual-screen top/bottom).
-  for _ = 1, 10 do stage:step() end
+  for _ = 1, 400 do step() end
   g.time = stage.tick / 60
   local openSingle = render(topCanvas, nil, "opening_single")
   local openTop = render(topCanvas, 1, "opening_top")
   local openBot = render(botCanvas, 2, "opening_bottom")
 
   -- 2. Advance into Appeal Open window.
-  while stage.tick <= stage.timeline.openTick + 5 do stage:step() end
+  while stage.tick <= stage.timeline.openTick + 5 do step() end
   g.time = stage.tick / 60
   local readySingle = render(topCanvas, nil, "ready_single")
   local readyBot = render(botCanvas, 2, "ready_bottom")
 
   -- 3. Trigger Left hand Appeal (slot 7 / marker 14) and render active/spent state.
-  assert(stage:step(7), "slot 7 appeal accepted when open")
+  assert(step(7), "slot 7 appeal accepted when open")
   stage.appeals = 1
   g.time = stage.tick / 60
   local activeSingle = render(topCanvas, nil, "active_single")

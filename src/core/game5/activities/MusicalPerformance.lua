@@ -3,11 +3,27 @@
 local Judging=require("src.core.game5.activities.MusicalJudging")
 local Results=require("src.core.game5.activities.MusicalResults")
 local View=require("src.core.game5.activities.MusicalView")
+local Scene=require("src.core.game5.activities.MusicalScene")
+local Stage=require("src.core.game5.activities.MusicalStage")
+local Binary=require("src.import.gen5.Binary")
+local Data=require("src.core.game5.battle.Data")
+local bit=require("bit")
 local Performance={}
 local missing="Missing or damaged Musical data. Please re-import Black."
 local effects={[0]=0x631,0x632,0x633,0x5e6,0x634}
 
 local function roll(n) return math.random(n)-1 end
+
+-- Personal data keeps Diglett and Dugtrio on the ground and stops
+-- species with one-way sprites from turning over (+0x0a and +0x21).
+local function trait(cart,id,form)
+  local row=Binary.reader(cart:member("a/0/1/6",id))
+  form=Data.formIndex(id,form)
+  if form>0 and form<row.u8(32) and row.u16(28)>0 then
+    row=Binary.reader(cart:member("a/0/1/6",row.u16(28)+form-1))
+  end
+  return {grounded=bit.band(row.u16(10),0x1000)~=0,oneWay=bit.band(row.u8(33),0x40)~=0}
+end
 
 local function prepare(g,show,mon,outfit,total)
   local archive=g.cart:archive("a/1/1/"..show)
@@ -17,12 +33,17 @@ local function prepare(g,show,mon,outfit,total)
   local stage=assert(Judging.new(program,stream,rows,outfit,total,roll))
   stage.actors[stage.player].species=mon.id
   stage.names={}
+  local traits={}
   for i=0,3 do
+    traits[i]=trait(g.cart,stage.actors[i].species,i==stage.player and mon.form or 0)
     stage.names[i]=i==stage.player and g.battle:label(mon) or g.battle:name(stage.actors[i].species)
   end
   stage.show,stage.mon,stage.outfit=show,mon,outfit
   stage.appeals,stage.fraction,stage.sounds=0,0,{}
   stage.track=g.track
+  stage.moving=Stage.new(stage.timeline,function(i) return g.cart:member(Stage.archive,i) end,
+    stage.actors,stage.player,traits)
+  stage.scene=Scene.new(g.cart,program:byte(1))
   stage.onUse=function(index,_,prop)
     if index==stage.player then stage.appeals=stage.appeals+1 end
     local id=effects[prop.kind]
@@ -38,6 +59,15 @@ local function hand(edges,tap)
   if slot then return slot end
   if edges.left then return 7 end
   if edges.right then return 8 end
+end
+
+local function appealing(stage)
+  local prop=stage.window and stage.window.prop
+  for i=0,3 do
+    for _,worn in pairs(stage.actors[i].props) do
+      if worn==prop then return i end
+    end
+  end
 end
 
 local function busy(g,stage)
@@ -63,6 +93,7 @@ function Performance.update(g,dt,edges,tap)
     local tick=stage.tick
     stage:step(slot,stage.onUse,busy(g,stage))
     slot=nil
+    stage.moving:step(appealing(stage))
     -- A false cue stops playback, while an absent cue leaves it alone.
     local track=stage.timeline.music[tick]
     if track~=nil then g:music(track or nil) end
@@ -73,6 +104,7 @@ end
 local function restore(g,stage)
   if stage.restored then return end
   stage.restored=true
+  stage.scene:release()
   for id in pairs(stage.sounds) do g.audio:stopEffect(id) end
   g:music(stage.track)
 end
