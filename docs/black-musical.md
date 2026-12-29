@@ -87,14 +87,12 @@ performers fill the free places.
 Everyone dresses up on their own. The show begins when the last one is
 done. You see the Props and Appeals of your friends, and every game
 arrives at the same places. Press **B** during the show to leave the
-group.
+group. Talk to the theater owner afterwards to get a Prop.
 
 ## Current limits
 
 * The story playtest covered the lesson. Separate checks used prepared
   profiles for the theater counters. Some forms remain unverified.
-* The Prop that the owner gives for playing a Musical with friends remains
-  unavailable.
 * The birthday Prop needs the birthday stored in the DS itself, which a
   save here does not have.
 * Downloadable Musical shows and external background installers are

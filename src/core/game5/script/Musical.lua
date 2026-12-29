@@ -45,9 +45,13 @@ local staged={
 }
 
 -- Overlay 10 +0x89d8. Modes 14 and 15 wait for other players, 17 opens the
--- show, 19 and 20 ask whether the wireless link was lost.
+-- show, 19 asks whether the link was lost and 20 whether others take part.
 local function backstage(s,mode,dest)
-  if mode==19 or mode==20 then return s:write(dest,0) end
+  if mode==20 then
+    local company=s.g.company
+    return s:write(dest,company and not company.lost and company.group.stage~="closed" and 1 or 0)
+  end
+  if mode==19 then return s:write(dest,0) end
   assert(mode==14 or mode==15 or mode==17,"unsupported Musical mode "..mode)
 end
 
