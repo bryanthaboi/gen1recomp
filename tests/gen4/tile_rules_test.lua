@@ -209,7 +209,7 @@ T.check(not way.short,"and lead round it")
 for _,n in ipairs(way.nodes) do T.check(game.world:tile(room,n.x,n.z)%256~=32,"dry at "..n.x..","..n.z) end
 game=session(2,4,"up")
 game.scene=setmetatable({world=game.world,lifting=noop,
-  view={x=40,y=0,z=72,ground=0,near=1,sin=1,cos=0,inv=0,scale=2}},require("src.core.game4.Scene"))
+  view={x=40,y=0,z=72,ground=0,near=1,sin=1,cos=0,inv=0,scale=2,tall=1}},require("src.core.game4.Scene"))
 local pick=Route.pick
 Route.pick=function() return {map=room,x=3,z=4} end
 Route.tap(game,0,0)

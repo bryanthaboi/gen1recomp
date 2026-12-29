@@ -100,9 +100,9 @@ local function describe(b,game,action)
   if action.switch then
     out.kind="switch"
     for i,mon in ipairs(b.p.party) do if mon==action.switch then out.index=i end end
-  elseif action.item or action.used or action.potion or action.ball then
+  elseif action.item or action.used or action.ball then
     out.kind="item"
-    out.itemId=action.item or action.used or action.potion and 17 or action.ballId or b.ballId
+    out.itemId=action.item or action.used or action.ballId or b.ballId
     out.item=DSRecords.id(out.itemId,"item",5,game.data)
   elseif action.run then out.kind="run"
   elseif action.shift then out.kind="shift"

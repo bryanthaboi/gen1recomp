@@ -66,7 +66,7 @@ local function wild(action)
 end
 local function capture()
   if b.mode=="commands" then g:press("left")
-  else assert(b.mode=="bag" and b.ballId==1) end
+  else require("src.core.game5.battle.BattleBag").show(b,1) end
   g:press("a")
 end
 local function count(mon)
@@ -124,7 +124,7 @@ p.boxes[1]={[1]=older}
 third.nickname="Scout"
 wild(capture)
 dragon=b.foe
-decide({"yes","down","a","no","yes","down","down","a","yes"})
+decide({"yes","down","a","no","yes","down","a","yes"})
 T.eq(s.slots[2],"Scout","confirmation names the selected party member")
 T.check(p.party[1]==dragon and p.party[3]==first and p.boxes[1][2]==third,"confirmed exchange")
 T.check(p.boxes[1][1]==older and count(dragon)==1 and count(third)==1 and count(first)==1,
@@ -184,8 +184,8 @@ local attempted=false
 wild(function()
   if not attempted then
     capture()
-    attempted=b.mode=="bag"
-    if attempted then g:press("a") end
+    attempted=b.mode=="bag" and not b.sack.line
+  elseif b.mode=="bag" then for _=1,4 do if b.mode=="bag" then g:press("b") end end
   else g:press("down") g:press("a") end
 end)
 T.check(attempted and s.result=="run" and p.inventory[1]==1 and not p.caught["643"] and p.flags[661],

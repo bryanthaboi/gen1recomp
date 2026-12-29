@@ -337,7 +337,7 @@ function Rules.enter(b,mon)
   Rules.berry(b,mon)
 end
 
-local screens={[35]="light",[65]="reflect",[124]="safeguard",[225]="tailwind"}
+local screens={[35]="light",[46]="mist",[65]="reflect",[124]="safeguard",[225]="tailwind"}
 local hazard={[112]="spikes",[249]="toxic",[266]="rocks"}
 local layers={spikes=3,toxic=2,rocks=1}
 local function clearStages(s)

@@ -301,8 +301,8 @@ local function drawScreen(self,b,time,screen)
   if screen==2 then return self.controls:lower(b,time) end
   local message=b.mode=="message" or b.mode=="done" or b.mode=="wait"
   local compact=not screen and not message
-  if compact and b.mode=="party" then return self.controls:party(b.p,b.cursor,time,b:msg(18,9)) end
-  if compact and b.mode=="bag" then return self.controls:bag(b,true) end
+  if compact and b.mode=="party" then return self.controls:party(b.p,b.cursor,time,b.asking or b:msg(18,9)) end
+  if compact and b.mode=="bag" then return self.controls:bag(b) end
   local camera=Motion.camera(b,compact)
   self.art:background(b,b.age,camera)
   if e and e.kind=="challenge" then

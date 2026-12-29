@@ -1,5 +1,6 @@
 local UnifiedBattle=require("src.mods.UnifiedBattle")
 local Balls=require("src.core.game5.battle.Balls")
+local Items=require("src.core.game5.battle.Items")
 local Rules=require("src.core.game5.battle.Rules")
 local Records=require("src.world.game5.Records")
 local Runtime=require("src.mods.Runtime")
@@ -117,14 +118,11 @@ local function read(game,b)
       catchChance=out.catchable and not Runtime.wantsHook("catch.rate") and Balls.chance(b,ball.id) or nil}
     key[#key+1]=ball.id..","..ball.count
   end
-  local _,_,others=Balls.item(b)
-  for _,id in ipairs(others) do
-    local count=Balls.countItem(b,id)
-    if count>0 then
-      local item,name=Records.lookup(game,"item",id)
-      out.items[#out.items+1]={id=item,name=name,count=count,ball=false,needsTarget=false,needsMove=false,catchable=false}
-      key[#key+1]=id..","..count
-    end
+  for _,id in ipairs(b.facility and {} or Items.list(b)) do
+    local item,name=Records.lookup(game,"item",id)
+    local count,target,move=Items.left(b,id),Items.kind(b,id)==2,Items.needsMove(b,id)
+    out.items[#out.items+1]={id=item,name=name,count=count,ball=false,needsTarget=target,needsMove=move,catchable=false}
+    key[#key+1]=id..","..count
   end
   if b.facility or b.duel then out.items={} end
   out.canSwitch=out.canSwitch==true and (b.mode=="party" or b.mode=="commands") and waiting(b)
@@ -211,20 +209,27 @@ function intents.item(b,intent,out,game)
   local item
   for _,row in ipairs(out.items) do if row.id==intent.item then item=row end end
   if not item then return nil,"that item can't be used now" end
-  if intent.slot and b.p.party[intent.slot]~=b.hero then return nil,"only the Pokemon that is out can get it" end
   local number=Records.number(game,"item",intent.item)
+  local slot,mon
   if item.ball then
     if b.trainer then return nil,"a trainer's Pokemon can't be caught" end
     if b.enemies and #b.enemies>1 then return nil,"there is more than one wild Pokemon" end
-  elseif number==17 then
-    if b.hero.hp>=b.hero.maxHp then return nil,"it won't have any effect" end
-    if item.count<=(b.reserved and b.reserved.potions or 0) then return nil,"that item can't be used now" end
+  elseif item.needsTarget then
+    for i,member in ipairs(b.p.party) do if i==intent.slot or not intent.slot and member==b.hero then slot,mon=i,member end end
+    if not mon then return nil,"no Pokemon in that slot" end
+    if item.needsMove and not mon.moves[intent.move] then return nil,"that item needs a move slot" end
+    if mon.egg or not Items.useful(b,number,mon,item.needsMove and intent.move or nil) then
+      return nil,"it won't have any effect"
+    end
   end
+  if item.count<1 or Items.refused(b,number) then return nil,"that item can't be used now" end
   return function(press)
     if b.mode=="commands" then press("a",commands.item) end
     if b.mode~="bag" then return nil,"that item can't be used now" end
-    if item.ball then b.ballId=number else b.itemId=number end
-    press("a",item.ball and 1 or 2)
+    require("src.core.game5.battle.BattleBag").show(b,number)
+    press("a",1)
+    if slot and b.mode=="party" then press("a",slot) end
+    if item.needsMove and b.mode=="restore" then press("a",intent.move) end
     return true
   end
 end

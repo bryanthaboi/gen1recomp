@@ -48,9 +48,14 @@ function Inventory.info(cart,id)
   if not cart.items[id] then
     local r=Binary.reader(cart:member("a/0/2/4",id))
     local pocket=bit.band(bit.rshift(r.u16(8),7),7)
-    local item={price=r.u16(0)*10,pocket=pocket,kind=r.u8(13)}
+    local item={price=r.u16(0)*10,pocket=pocket,kind=r.u8(13),battle=bit.rshift(r.u16(8),11),use=r.u8(11)}
     if r.u8(12)==1 then
-      item.cure=r.u8(16)
+      item.cure=bit.band(r.u8(16),127)
+      item.mist=r.u8(16)>127
+      item.focus=bit.band(r.u8(20),48)>0
+      -- Attack, Defense, Sp. Atk, Sp. Def, Speed and accuracy.
+      item.boosts={bit.rshift(r.u8(17),4),bit.band(r.u8(18),15),bit.rshift(r.u8(18),4),
+        bit.band(r.u8(19),15),bit.rshift(r.u8(19),4),bit.band(r.u8(20),15)}
       item.revive=bit.band(r.u8(17),3)==1
       item.reviveAll=bit.band(r.u8(17),2)>0
       item.candy=bit.band(r.u8(17),4)>0

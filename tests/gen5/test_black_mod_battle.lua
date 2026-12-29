@@ -130,7 +130,7 @@ T.same({view.party[1].canSwitch,view.party[1].switchReason,view.party[2].canSwit
   {false,"it is already in battle",true},"who can come in")
 local potion
 for _,row in ipairs(view.items) do if row.id=="POTION" then potion=row end end
-T.same({potion and potion.count,potion and potion.ball,potion and potion.needsTarget},{2,false,false},"the Potion is listed")
+T.same({potion and potion.count,potion and potion.ball,potion and potion.needsTarget},{2,false,true},"the Potion is listed")
 local function refused2(label,want,kind,fields)
   local ok,why=submit(kind,fields)
   T.check(ok==nil and why==want,label..": "..tostring(why))
@@ -139,15 +139,17 @@ end
 refused2("the one that is out","it is already in battle","switch",{slot=1})
 refused2("an empty slot","no Pokemon in that slot","switch",{slot=5})
 refused2("an item that isn't there","that item can't be used now","item",{item="MASTER_BALL"})
-refused2("a Potion for the bench","only the Pokemon that is out can get it","item",{item="POTION",slot=2})
+refused2("a Potion for a healthy one","it won't have any effect","item",{item="POTION",slot=2})
+refused2("a Potion for nobody","no Pokemon in that slot","item",{item="POTION",slot=5})
 local stage=b.stages[b.hero]
 stage.rooted=true
 T.eq(api:snapshot().party[2].switchReason,"the Pokemon in battle can't leave","a rooted one stays")
 refused2("switching it","the Pokemon in battle can't leave","switch",{slot=2})
 stage.rooted=nil
 T.eq(submit("item",{item="POTION"}),true,"a Potion")
-T.check(p.potions==1 and b.mode=="message","is used, for the turn")
+T.eq(b.mode,"message","is used")
 settle()
+T.eq(p.potions,1,"for the turn")
 b.hero.hp=b.hero.maxHp
 refused2("a Potion at full HP","it won't have any effect","item",{item="POTION"})
 T.eq(submit("switch",{slot=2}),true,"a switch")
