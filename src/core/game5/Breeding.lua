@@ -3,8 +3,8 @@
 local Binary=require("src.import.gen5.Binary")
 local Inventory=require("src.core.game5.Inventory")
 local Party=require("src.core.game5.Party")
+local DSHooks=require("src.mods.DSHooks")
 local dice=require("src.core.game5.battle.Random").dice
-local bit=require("bit")
 local Breeding={ditto=132,name=650}
 
 -- Overlay 21 +0x52a30 lists the held items in personal data order.
@@ -24,7 +24,7 @@ local function pair(p,a,b)
   return other and 50 or 20
 end
 
-function Breeding.compatibility(data,p,a,b)
+local function native(data,p,a,b)
   if not a or not b then return 0 end
   local x,y=data:personal(a.id,a.form).groups,data:personal(b.id,b.form).groups
   for i=1,2 do if x[i]==15 or y[i]==15 then return 0 end end
@@ -38,6 +38,10 @@ function Breeding.compatibility(data,p,a,b)
     end
   end
   return 0
+end
+
+function Breeding.compatibility(data,p,a,b,step)
+  return DSHooks.compatibility(p,a,b,native(data,p,a,b),a and b and a.id==b.id,step)
 end
 
 -- The second parent decides the species unless it is a Ditto.
@@ -72,7 +76,7 @@ local function ability(data,a,b,egg)
   local slots=data:personal(b.id,b.form).abilities
   local current=b.ability and b.ability~=0 and b.ability or slots[b.abilitySlot or 1]
   for i=1,3 do if slots[i]==current then slot=i break end end
-  local roll,out=chance(100),nil
+  local roll,out=chance(100)
   if slot==1 then out=roll<80 and 1 or 2
   elseif slot==2 then out=roll<20 and 1 or 2
   else out=roll<20 and 1 or roll<40 and 2 or 3 end
@@ -150,7 +154,7 @@ function Breeding.create(data,a,b)
   inherit(a,b,egg)
   egg.maxHp=data:stat(egg,1)
   moves(data,a,b,egg)
-  return Breeding.wrap(data,egg)
+  return Breeding.wrap(data,egg),b,a
 end
 
 function Breeding.hatch(data,p,egg)
@@ -183,7 +187,7 @@ function Breeding.step(g,s)
   s.eggSteps=(s.eggSteps or 0)+1
   if s.eggSteps>16 then
     s.eggSteps=0
-    if #s.care==2 and chance(1600)<Breeding.compatibility(g.battle.data,g.player,s.care[1].mon,s.care[2].mon) then
+    if #s.care==2 and chance(1600)<Breeding.compatibility(g.battle.data,g.player,s.care[1].mon,s.care[2].mon,true) then
       s.eggWaiting=true
       if #g.player.party<6 then
         g.player.vars=g.player.vars or {}

@@ -344,6 +344,32 @@ function DSHooks.gender(kind, level, ratio, personality, gender)
   return type(out) == "string" and genders[out] or gender
 end
 
+function DSHooks.eggCreated(p, egg, mother, father, compatibility)
+  if not egg or not live(DSHooks.owner(p)) or not Runtime.wants("breeding.egg_created") then return end
+  Runtime.emit("breeding.egg_created", { egg = egg, mother = mother, father = father,
+    compatibility = compatibility, stepsToEgg = 0 })
+end
+
+function DSHooks.hatched(game, mon, egg, species)
+  if not (live(game) and Runtime.wants("egg.hatched")) then return end
+  local slot
+  for i, member in ipairs(game.player.party) do if member == mon then slot = i end end
+  if not slot then return end
+  Runtime.emit("egg.hatched", { mon = mon, egg = egg, slot = slot, species = species,
+    nickname = mon.nickname ~= "" and mon.nickname or nil })
+end
+
+local shares = { [0] = 0, [20] = 51, [70] = 254 }
+function DSHooks.compatibility(p, a, b, native, same, step)
+  local shared = shares[native] or same and 177 or 128
+  local game = DSHooks.owner(p)
+  if not (a and b and live(game) and Runtime.wantsHook("breeding.compatibility")) then return native, shared end
+  local value = whole(Runtime.call("breeding.compatibility", function() return shared end,
+    { data = game.data, mon1 = a, mon2 = b, dayCare = step == true }), 0, 255)
+  if not value or value == shared then return native, shared end
+  return (value == 0 or value == 255) and 0 or value < 70 and 20 or value < 230 and 50 or 70, value
+end
+
 DSHooks.host = host
 DSHooks.live, DSHooks.numbered, DSHooks.sound, DSHooks.whole = live, numbered, sound, whole
 

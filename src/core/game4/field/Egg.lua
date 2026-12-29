@@ -2,7 +2,6 @@
 -- hatch_egg_task.c. An Egg is an ordinary party or Box record with egg=true
 -- and eggCycles, the cycles it still needs. p.eggSteps counts the steps of
 -- the cycle in progress and is shared by every Egg in the party.
-local Runtime=require("src.mods.Runtime")
 local DSHooks = require("src.mods.DSHooks")
 local Roster = require("src.core.game4.battle.Roster")
 local Rules = require("src.core.game4.battle.Rules")
@@ -89,14 +88,9 @@ function Egg.make(cart,p,species,gift,place)
   return Egg.receive(cart,p,record)
 end
 
-function Egg.created(p,egg,mother,father,compatibility)
-  if not egg or not DSHooks.live(DSHooks.owner(p)) or not Runtime.wants("breeding.egg_created") then return end
-  Runtime.emit("breeding.egg_created",{egg=egg,mother=mother,father=father,compatibility=compatibility,stepsToEgg=0})
-end
-
 function Egg.give(cart,p,species,gift,place)
   local egg=Egg.make(cart,p,species,gift,place)
-  Egg.created(p,egg)
+  DSHooks.eggCreated(p,egg)
   return egg
 end
 

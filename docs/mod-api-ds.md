@@ -127,8 +127,8 @@ end
 | `battle` | `snapshot`, limited `submit` | `snapshot` |
 | `mod.save` | Embedded in the save slot | Embedded in the save slot |
 | `mod.storage` | Active adventure and title selection | Active adventure only |
-| [Engine events](#events) | 51 | 46 |
-| [Hooks](#hooks) | 49 | 45 |
+| [Engine events](#events) | 51 | 48 |
+| [Hooks](#hooks) | 49 | 46 |
 
 Only the shared UI string catalog is writable through `mod.content`.
 For example, `mod.content.strings:override("BACK", "EXIT")` changes
@@ -180,8 +180,8 @@ when there is no corresponding object, such as a trainer in a wild battle.
 | `intro.oak_speech.answered` | `speech, step, index, label, value, saveKey` with a `label` of `gender` or `name` | Same |
 | `intro.oak_speech.finished` | `speech, answers`. Set `answers.name` (up to 7 characters) or `answers.gender` (0 or 1) to change the player | Same |
 | `happiness.changed` | `mon, event, reason, delta, from, to` with a `reason` of `step` or `event` | Same |
-| `breeding.egg_created` | `egg, mother, father, compatibility, stepsToEgg`. An Egg that is a gift has no parents | No event yet |
-| `egg.hatched` | `mon, egg, slot, species, nickname` | No event yet |
+| `breeding.egg_created` | `egg, mother, father, compatibility, stepsToEgg`. An Egg that is a gift has no parents | Same |
+| `egg.hatched` | `mon, egg, slot, species, nickname` | Same |
 | `pokerus.infected` | `party, slot, mon, strain, days, source` with a `source` of `contracted` or `spread` | Pokérus doesn't spread in the port yet |
 | `roamer.moved` | `index, slot, species, from, to, reason` with a `reason` of `connection` or `jump` | No roaming Pokémon in the port yet |
 | `roamer.encountered` | `index, slot, species, level, mapId` | Same as above |
@@ -203,7 +203,7 @@ in `Lifecycle.stepped`. A battle can hide the field without changing the zone.
 | `battle.ball_thrown` | `ball, mon, species, caught, shakes` | Same |
 | `battle.exp_gained` | `mon, gained, levels` | Same |
 | `pokemon.caught` | `mon, species, isNew, ball, destination, box, slot, game` | Same |
-| `pokemon.before_give` | `ctx, species, level, isEgg`. Set `species`, `level` or `nickname` to change the gift. An Egg keeps its level and name. `cancel` works for `queueScript` gifts only | Same. Black gives no Eggs |
+| `pokemon.before_give` | `ctx, species, level, isEgg`. Set `species`, `level` or `nickname` to change the gift. An Egg keeps its level and name. `cancel` works for `queueScript` gifts only | Same |
 | `pokemon.level_up` | `mon, level, prevLevel, learnable` | Same |
 | `pokemon.move_learned` | `mon, moveId` | Same |
 | `pokemon.evolved` | `mon, fromSpecies, toSpecies, via` | Same |
@@ -270,7 +270,7 @@ chain. Registration returns a function that removes the wrapper.
 | `held_item.trigger` | `{battle, mon, item, effect, parameter, def, trigger}`, asked only for a Pokémon that holds something | Return `effect, parameter`. Return `nil` to keep the item from acting | Same |
 | `gender.roll` | `{species, level, ratio, personality, def}` | Return `male`, `female` or `genderless`. A gender the game sets itself stays | Same |
 | `shiny.roll` | `{species, level, def, personality, ivs, otId, otSecretId}` | Return whether the Pokémon is shiny. One the game makes shiny itself stays | The port makes no shiny Pokémon yet |
-| `breeding.compatibility` | `{data, mon1, mon2, dayCare}` | Return 0 to 255 | No hook yet |
+| `breeding.compatibility` | `{data, mon1, mon2, dayCare}` | Return 0 to 255. The cartridge knows 4 rates, so the nearest one counts | Same |
 | `world.follower.spawn` | `game, {player, map}` | Return `false` to hide the partner, asked once per tile | Black has no partner on the field |
 
 `mod.input:tap(game, button)` queues a press. Hold with

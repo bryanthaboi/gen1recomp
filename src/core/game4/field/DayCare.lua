@@ -163,17 +163,9 @@ local function chance(cart,p)
   return strangers and 50 or 20
 end
 
-local public={[0]=0,[20]=51,[70]=254}
 function DayCare.compatibility(cart,p,step)
-  local native=chance(cart,p)
   local a,b=p.daycare.mons[1],p.daycare.mons[2]
-  local shared=public[native] or a.species==b.species and 177 or 128
-  local game=DSHooks.owner(p)
-  if not (a and b and DSHooks.live(game) and Runtime.wantsHook("breeding.compatibility")) then return native,shared end
-  local value=DSHooks.whole(Runtime.call("breeding.compatibility",function() return shared end,
-    {data=game.data,mon1=a,mon2=b,dayCare=step==true}),0,255)
-  if not value or value==shared then return native,shared end
-  return (value==0 or value==255) and 0 or value<70 and 20 or value<230 and 50 or 70,value
+  return DSHooks.compatibility(p,a,b,chance(cart,p),a and b and a.species==b.species,step)
 end
 
 -- An Everstone passes on its holder's nature about half of the time.
@@ -316,7 +308,7 @@ function DayCare.give(cart,p,random)
   egg.hp,egg.maxHp=nil,nil
   Roster.prepare(cart,p)
   DayCare.forget(p)
-  Egg.created(p,egg,mother,father,compatibility or nil)
+  DSHooks.eggCreated(p,egg,mother,father,compatibility or nil)
   return egg
 end
 

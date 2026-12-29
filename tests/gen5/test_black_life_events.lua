@@ -13,7 +13,7 @@ love.filesystem.write("mods/life/main.lua",[[
   local mod=...
   local out=mod.exports
   out.seen,out.hook={},{}
-  for _,name in ipairs({"happiness.changed","intro.oak_speech.started","intro.oak_speech.step",
+  for _,name in ipairs({"happiness.changed","breeding.egg_created","egg.hatched","intro.oak_speech.started","intro.oak_speech.step",
       "intro.oak_speech.answered","intro.oak_speech.finished"}) do
     mod.events:on(name,function(ev)
       out.seen[name]=out.seen[name] or {}
@@ -21,7 +21,7 @@ love.filesystem.write("mods/life/main.lua",[[
       if out.edit then out.edit(name,ev) end
     end)
   end
-  for _,name in ipairs({"gender.roll","held_item.trigger"}) do
+  for _,name in ipairs({"gender.roll","held_item.trigger","breeding.compatibility"}) do
     mod.hooks:wrap(name,function(nextLink,ctx)
       out.last=ctx
       if out.hook[name] then return out.hook[name](nextLink,ctx) end
@@ -91,4 +91,31 @@ list=take("intro.oak_speech.answered")
 T.same({list[1].label,list[1].value,list[2].label,list[2].value,list[2].saveKey},{"gender",1,"name","White","name"},"two answers")
 T.eq(#take("intro.oak_speech.finished"),1,"it ends")
 T.same({p.name,p.gender},{"Hilda","girl"},"with the answers a mod leaves")
+
+local C=require("src.core.game5.script.Commands")
+local Services=require("src.core.game5.Services")
+local Breeding=require("src.core.game5.Breeding")
+local mother,father=b:mon(504,20),b:mon(506,20)
+mother.gender,father.gender=1,0
+T.eq(Breeding.compatibility(b.data,p,mother,father),20,"these two rarely get an Egg")
+T.same({out.last.mon1.species,out.last.mon2.species},{"PATRAT","LILLIPUP"},"a mod sees both parents")
+out.hook["breeding.compatibility"]=function(nextLink,ctx) out.vanilla=nextLink(ctx) return 254 end
+T.eq(Breeding.compatibility(b.data,p,mother,father),70,"and makes it likely")
+T.eq(out.vanilla,51,"on the scale of the other games")
+out.hook["breeding.compatibility"]=nil
+local written={}
+local run={g=g,write=function(_,at,value) written[at]=value end,word=function() return 1 end}
+p.party={b:mon(495,8)}
+Services.care(p).care={{mon=mother,level=20},{mon=father,level=20}}
+Services.care(p).eggWaiting=true
+C[0xec](run)
+list=take("breeding.egg_created")
+T.same({#list,list[1].egg.species,list[1].mother.species,list[1].father.species,list[1].compatibility},
+  {1,"PATRAT","PATRAT","LILLIPUP",51},"an Egg from the Day Care")
+p.party[2].friendship=0
+g.ask=function() return false end
+C[0x106](run)
+list=take("egg.hatched")
+T.same({#list,list[1].slot,list[1].species,list[1].mon.species},{1,2,"PATRAT","PATRAT"},"it hatches")
+T.eq(p.party[2].egg,nil,"for good")
 T.finish("Black life events")
