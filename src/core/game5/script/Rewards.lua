@@ -111,6 +111,12 @@ local function system(g,index,slots)
   g.speaker=nil
 end
 
+-- Overlay 21 +0x1be3c.
+function Rewards.onFoot(p)
+  local services=p.services or {}
+  return not (p.cycling or services.surf==p.map or services.dive)
+end
+
 local function pickup(s,id,n,flag,visible)
   local g=s.g
   local p=g.player
@@ -122,6 +128,9 @@ local function pickup(s,id,n,flag,visible)
   s:write(0x8009,n)
   local ok=Inventory.add(p,id,n)
   if ok or visible then s:common(862,9,283) end
+  -- Common events 2809 and 2810 raise the item and put it away.
+  local pose=ok and visible and Rewards.onFoot(p)
+  if pose then s:common(862,10,283) end
   if not ok then
     Scenes.waitFanfare(g)
     system(g,8,{[0]=amount(g,id,2,false)})
@@ -134,6 +143,7 @@ local function pickup(s,id,n,flag,visible)
     system(g,5,{[0]=p.name,amount(g,id,n,true)})
   end
   Scenes.waitFanfare(g)
+  if pose then s:common(862,11,283) end
   system(g,11,{[0]=p.name,amount(g,id,n,false),g.text:get(55,info.pocket)})
   Lifecycle.setFlag(g,flag,true)
   s:write(0x8010,1)

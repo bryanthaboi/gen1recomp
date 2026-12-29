@@ -189,12 +189,7 @@ function Story.intro(g)
   say(g,430,7)
 end
 
-local function gift(g)
-  local p = g.player
-  say(g,430,11)
-  Scenes.cover(g,"field",12)
-  Scenes.reveal(g,16)
-  Scenes.gift(g,message(g,430,12))
+function Story.pickStarter(g)
   g:scene("starter")
   g.choice,g.choiceAt = nil,nil
   repeat
@@ -208,6 +203,16 @@ local function gift(g)
   g.audio:effect(1976)
   Scenes.timed(g,"takeball",82/60)
   g.gift,g.gifts,g.zoomAt,g.choiceAt,g.unzoomAt=nil,nil,nil,nil,nil
+  return g.choice
+end
+
+local function gift(g)
+  local p = g.player
+  say(g,430,11)
+  Scenes.cover(g,"field",12)
+  Scenes.reveal(g,16)
+  Scenes.gift(g,message(g,430,12))
+  Story.pickStarter(g)
   p.starter = starters[g.choice]
   local given=DSHooks.gift(g,{species=p.starter,level=5})
   p.party[1] = g.battle:mon(given.species,given.level)
