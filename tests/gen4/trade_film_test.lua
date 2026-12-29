@@ -3,15 +3,21 @@
 -- HEARTGOLD_ROM="/path/to/HeartGold.nds" luajit tests/gen4/trade_film_test.lua
 local T=require("tests.harness").suite("HeartGold trade film")
 local Film=require("src.core.game4.field.TradeFilm")
-local Loan=require("src.core.game4.field.Loan")
-local f=assert(io.open(assert(os.getenv("HEARTGOLD_ROM"),"set HEARTGOLD_ROM"),"rb"))
-local cart=require("src.import.gen4.Cart").open(f:read("*a"));f:close()
-local dialogue=require("src.core.game4.Dialogue").new(cart)
 local check,same=T.check,T.eq
 
 -- MT19937, against the published numbers of its first seed.
 local first=Film.random(5489)
 for i,n in ipairs({3499211612,581869302,3890346734,3586334585,545404204}) do same(first(),n,"random "..i) end
+
+local rom=os.getenv("HEARTGOLD_ROM")
+if not rom then
+  print("SKIP trade_film_test cartridge checks (set HEARTGOLD_ROM)")
+  return T.finish()
+end
+local Loan=require("src.core.game4.field.Loan")
+local f=assert(io.open(rom,"rb"))
+local cart=require("src.import.gen4.Cart").open(f:read("*a"));f:close()
+local dialogue=require("src.core.game4.Dialogue").new(cart)
 
 local function play(trade,dt,jingle)
   local seen={list={}}

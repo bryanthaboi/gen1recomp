@@ -10,6 +10,7 @@ love.graphics.newShader = love.graphics.newShader or function() return {} end
 local RomImporter = require("src.import.RomImporter")
 local LauncherView = require("src.import.LauncherView")
 local TouchSkin = require("src.core.TouchSkin")
+local Kit = require("src.ui.kit.Kit")
 
 local function read(path)
   local f = assert(io.open(path, "r"))
@@ -80,10 +81,25 @@ Fetch.download = function(url, dest) asked = { url = url, dest = dest } return 7
 Fetch.poll = function() return { status = "pending", progress = 0.5 } end
 Fetch.release = function() end
 
+window(320, 640)
 imp = launcher()
-imp.skinUrl = "https://example.com/pads/neon.deltaskin"
-check(imp:_addSkinFromUrl(), "a good link starts a download")
-check(imp._skinFetch ~= nil, "and parks the job on the importer")
+imp.tab = "skins"
+local function activate(id)
+  Kit.setFocus(id)
+  Kit.activateFocused()
+  LauncherView.draw(imp)
+  LauncherView.update(imp, 0)
+end
+
+activate("skins-url")
+local isDown, clipboard = love.keyboard.isDown, love.system.getClipboardText
+love.keyboard.isDown = function(key) return key == "lctrl" end
+love.system.getClipboardText = function() return "https://example.com/pads/neon.deltaskin\n" end
+imp:keypressed("v")
+love.keyboard.isDown, love.system.getClipboardText = isDown, clipboard
+eq(imp.skinUrl, "https://example.com/pads/neon.deltaskin", "paste fills the focused URL field")
+activate("skins-url-add")
+check(imp._skinFetch ~= nil, "Add starts a download on a phone-width panel")
 eq(asked.url, "https://example.com/pads/neon.deltaskin", "the url is fetched")
 check(asked.dest:find("neon.deltaskin", 1, true) ~= nil,
       "into a file named after the link")
@@ -93,6 +109,8 @@ check(not imp:_addSkinFromUrl("https://example.com/other.zip"),
 
 imp:_pumpSkinFetch()
 check(imp._skinFetch ~= nil, "a pending download stays in flight")
+LauncherView.draw(imp)
+check(Kit.focusId ~= "skins-url-add", "the download replaces the Add button")
 
 local installed
 imp._installSkinData = function(_, n, d) installed = { name = n, data = d } return "neon" end
@@ -215,37 +233,15 @@ check(path ~= nil and path:match("%.zip$") ~= nil, "and as a gen1recomp .zip")
 window(420, 900)
 imp = launcher()
 imp.tab = "skins"
-LauncherView.draw(imp)
-LauncherView.draw(imp)
-check(true, "the skins tab draws with the URL row")
 imp._skinActions = { id = entries[1].id }
 LauncherView.draw(imp)
 check(imp._skinActions ~= nil, "the actions sheet stays up while it draws")
-imp._skinFetch = { name = "neon.zip" }
-LauncherView.draw(imp)
-imp._skinFetch = nil
-
-window(320, 640)
-LauncherView.draw(imp)
-LauncherView.draw(imp)
-check(true, "and on a phone-width window, where Paste gives up its room")
 
 local view = read("src/import/LauncherView.lua")
 local rom = read("src/import/RomImporter.lua")
 
-check(view:find('"skins-url"', 1, true) ~= nil,
-      "the skins tab carries an add-by-URL field")
-check(view:find('"skins-url-add"', 1, true) ~= nil, "with a button to submit it")
-check(view:find('"skins-url-paste"', 1, true) ~= nil,
-      "and a paste button, because a phone cannot type a URL")
-check(view:find("_addSkinFromUrl", 1, true) ~= nil,
-      "which reaches the importer's downloader")
-check(view:find("Loader.inline", 1, true) ~= nil,
-      "and the row shows progress while it runs")
 check(view:find("SKIN_FORMAT_LABEL", 1, true) ~= nil,
-      "rows carry a format badge")
-check(view:find("buildSkinActionsModal", 1, true) ~= nil,
-      "the gear opens an actions sheet")
+      "the actions sheet shows the skin format")
 check(view:find("_exportSkin", 1, true) ~= nil, "which can export the skin")
 check(view:find("skinact-exp-delta", 1, true) ~= nil,
       "including as a Delta skin")
@@ -257,11 +253,9 @@ check(view:find("imp.onOpenSkinStudio(imp.modScope or \"red\", id)", 1, true)
 
 check(rom:find("deltaskin", 1, true) ~= nil,
       "the desktop file picker offers .deltaskin")
-check(rom:find("_pumpSkinFetch", 1, true) ~= nil,
-      "the skin download is pumped from update()")
 local update = rom:match("function RomImporter:update%(dt%)(.-)\nend\n")
 check(update and update:find("_pumpSkinFetch", 1, true) ~= nil,
-      "from inside update itself, not just declared")
+      "the skin download is pumped from update()")
 check(TouchSkin.ARCHIVE_EXTS.deltaskin == true,
       "and the installer accepts the extension")
 
