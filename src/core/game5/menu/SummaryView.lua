@@ -346,8 +346,9 @@ end
 
 local function detail(g,a,s)
   local text,mon=g.text,s.mon
-  local slot=mon.moves[s.select.index]
-  local move=g.battle.data:move(s.asking and s.learn or slot and slot.id or s.learn)
+  local select=s.select
+  local slot=mon.moves[select.index]
+  local move=g.battle.data:move(slot and slot.id or s.learn==0 and mon.moves[select.picked].id or s.learn)
   put(g,text:get(158,149),81,49,white)
   put(g,text:get(158,147),81,65,white)
   put(g,text:get(158,148),81,81,white)
@@ -394,7 +395,7 @@ end
 local function moves(g,a,s)
   local text,data,mon=g.text,g.battle.data,s.mon
   local select=s.select or {}
-  for i=1,s.learn and 5 or 4 do
+  for i=1,s.learn and (s.learn~=0 or s.asking) and 5 or 4 do
     local slot=mon.moves[i]
     local y=i==5 and 160 or 32*i-16
     local state=i==select.picked and 10 or i==select.index and 5 or 0
