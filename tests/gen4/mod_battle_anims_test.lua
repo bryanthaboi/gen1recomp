@@ -1,20 +1,21 @@
 -- Move animations of a mod in the real HeartGold game.
 package.path="./?.lua;./?/init.lua;"..package.path
-local path=os.getenv("HEARTGOLD_ROM")
-if not path then print("HeartGold mod animations skipped (set HEARTGOLD_ROM)") return end
+local version=require("tests.gen4.support.johto").version
+local path=os.getenv(version:upper().."_ROM")
+if not path then print("HeartGold mod animations skipped (set HEARTGOLD_ROM or SOULSILVER_ROM)") return end
 local T=require("tests.modkit")
 love.audio=nil
-require("src.core.GameVersion").set("heartgold")
+require("src.core.GameVersion").set(version)
 local f=assert(io.open(path,"rb"))
 local bytes=f:read("*a")
 f:close()
 local Cart=require("src.import.gen4.Cart")
-local vanilla,cart=Cart.open(bytes),Cart.open(bytes)
+local vanilla,cart=Cart.open(bytes,version),Cart.open(bytes,version)
 local Support=require("tests.support.ds_battle_anims")
 Support.roundtrip(T,vanilla)
-Support.write("heartgold",true)
+Support.write(version,true)
 local game=require("tests.gen4.support.field_run").new(cart,require("tests.gen4.support.goldenrod_save")(0,155)).game
-require("src.mods.DSHost").start(game,"heartgold")
+require("src.mods.DSHost").start(game,version)
 local probe=Support.check(T,game,{base="unknown move NOTHING",move="unknown move NOTHING",seq="seq[1].op",
   args="needs 1 args",ends="op 4"})
 T.check(#probe.pound>5,"the rows of the cartridge: "..#probe.pound)
