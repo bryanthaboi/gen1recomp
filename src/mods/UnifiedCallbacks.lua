@@ -356,6 +356,7 @@ local function boundary(loader, name, fishing)
       if name == "catch.rate" or name == "shiny.roll" or name == "gender.roll" then return "species" end
       return nil
     end
+    if key == "target" and name == "world.interacted" then return nil end
     return RECORD_KEYS[key]
   end
 

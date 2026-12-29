@@ -35,7 +35,7 @@ love={
     setShader=noop,setDepthMode=noop,setMeshCullMode=noop,setColor=noop,setBlendMode=noop,
     getColor=function() return 1,1,1,1 end,rectangle=noop,ellipse=noop,line=noop,
     setLineStyle=noop,setLineWidth=noop,
-    draw=function(v) if v.mesh and v.vertices then drawn[#drawn+1]={v=v.vertices,at=offset} end end},
+    draw=function(v) if v.mesh and v.vertices then drawn[#drawn+1]={v=v.vertices,at=offset,mesh=v} end end},
   image={newImageData=resource},
 }
 local Scene=require("src.core.game4.Scene")
@@ -49,8 +49,9 @@ local function look()
   drawn={}
   scene:update(0)
   scene:draw(p.map,p.x,p.z,{{x=p.x,z=p.z,dir="up",sprite=97,frame=0}},0)
-  local list,by={},{}
-  for _,d in ipairs(drawn) do
+  local list,by,shade={},{},{}
+  for _,part in ipairs(scene.objects.shadow) do shade[part.mesh]=true end
+  for _,d in ipairs(drawn) do if not shade[d.mesh] then
     local key=table.concat(d.at,",")
     local b=by[key]
     if not b then
@@ -62,7 +63,7 @@ local function look()
       local x,z=(v[1]+d.at[1])/16,(v[3]+d.at[3])/16
       b[1],b[2],b[3],b[4]=math.min(b[1],x),math.max(b[2],x),math.min(b[3],z),math.max(b[4],z)
     end
-  end
+  end end
   return list
 end
 local function near(b,x1,x2,z1,z2,label)

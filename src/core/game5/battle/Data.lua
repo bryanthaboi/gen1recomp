@@ -3,7 +3,6 @@
 local DSHooks=require("src.mods.DSHooks")
 local Binary = require("src.import.gen5.Binary")
 local Text = require("src.core.game5.Text")
-local Balls = require("src.core.game5.battle.Balls")
 local dice=require("src.core.game5.battle.Random").dice
 local Data = {}
 Data.__index = Data
@@ -274,7 +273,7 @@ end
 function Data:valid(mon)
   if type(mon)~="table" or not integer(mon.id,1,649)
     or mon.form~=nil and not integer(mon.form,0,63)
-    or mon.ball~=nil and not Balls.valid(mon.ball)
+    or mon.ball~=nil and not integer(mon.ball,1,25)
     or mon.pokerus~=nil and type(mon.pokerus)~="boolean"
     or mon.friendship~=nil and not integer(mon.friendship,0,255)
     or mon.egg~=nil and mon.egg~=true

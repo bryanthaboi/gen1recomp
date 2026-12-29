@@ -179,6 +179,7 @@ end
 
 function Title:action(game, key)
   local mode, i = self.mode, self.index
+  if self.intro and self.intro.turning then return end
   if inIntro(mode) then return self.intro:action(key) end
   if mode == "service" then return end
   if noticed(self, game, key) then return end
@@ -255,7 +256,7 @@ end
 
 function Title:pointer(game, x, y)
   x, y = x / 2, y / 2
-  if self.mode == "service" then return end
+  if self.mode == "service" or self.intro and self.intro.turning then return end
   if inIntro(self.mode) then return self.intro:pointer(x,y) end
   if noticed(self, game, "z") then return end
   if self.delete then return self.delete:pointer(x,y) end
@@ -462,6 +463,7 @@ function Title:draw(game)
     end
     drawMenu(self, game, frame)
   else drawTrainers(self, game, frame) end
+  if self.intro then self.intro:drawTurning() end
   g.pop()
 end
 

@@ -65,10 +65,11 @@ local railMap, testResult = "a/2/0/6", "a/2/0/1"
 local collectors = "a/2/0/8"
 local storms = "a/2/0/3"
 local weather, weatherLight = "a/0/5/6", "a/0/6/2"
+local phrases, wordEntry = "phrase_tables", "a/0/4/3"
 Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street, switches,
   cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue, musical, trades, terrain,
   babies, eggMoves, residents, buildings, shops, boards, news, boardModel, forecast, songLayers, ruins, collectors, storms, railMap,
-  testResult, weather, weatherLight}
+  testResult, phrases, wordEntry, weather, weatherLight}
 local eggError = "Missing or damaged egg data. Please re-import Black."
 local boardError = "Missing or damaged bulletin board data. Please re-import Black."
 local creditsError = "Missing or damaged credits data. Please re-import Black."
@@ -125,6 +126,14 @@ local layouts = {
     members={780,780,780,780,780,780,780,780,780,780}},
   [storms] = {size=11276, message="Missing or damaged storm data. Please re-import Black.",
     members={4328,1448,3608,1808}},
+  [phrases] = {size=7818, message="Missing or damaged word data. Please re-import Black.",
+    members={1298,362,1104,88,52,92,138,88,206,94,64,20,170,188,242,188,110,170,174,218,96,24,66,142,264,86,58,226,18,
+      156,536,200,36,72,152,6,36,26,28,62,82}},
+  [wordEntry] = {size=175336, message="Missing or damaged word data. Please re-import Black.",
+    members={"RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN",
+      "RGCN","RGCN","RGCN","RGCN","RGCN","RGCN","RGCN","RGCN","RGCN","RGCN","RGCN",
+      "RCSN","RCSN","RCSN","RCSN","RCSN","RCSN","RCSN","RCSN","RCSN","RCSN","RCSN",
+      "RECN","RECN","RECN","RECN","RECN","RECN","RNAN","RNAN","RNAN","RNAN","RNAN","RNAN","RGCN","RGCN","RGCN"}},
   [collectors] = {size=1228, message="Missing or damaged collector data. Please re-import Black.",
     members={664,8,96,376}},
   [ruins] = {size=69356, message="Missing or damaged underwater effect data. Please re-import Black.",
@@ -295,6 +304,7 @@ function Cart.open(data)
       return roll
     end
     if path == terrain then return require("src.import.gen5.TerrainTables").extract(data) end
+    if path == phrases then return require("src.import.gen5.PhraseTables").extract(data) end
     if path == shops then return require("src.import.gen5.ShopTables").extract(data) end
     if path ~= Cart.menuTables then return file(path) end
     if not tables then tables = require("src.import.gen5.MenuTables").extract(data) end

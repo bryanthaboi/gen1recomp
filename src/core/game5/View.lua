@@ -227,10 +227,10 @@ local function titleSave(g,index)
     end
   end
   local y=top+height
-  -- The network and microphone rows are visible but unavailable here.
+  -- The last two rows are visible but unavailable here.
   for _,id in ipairs(titleCommands) do
     if y>=192 then break end
-    local active=id==1 and (not p or g.cursor==2)
+    local active=id==1 and (not p or g.cursor==2) or id==2 and p and g.cursor==3
     lg.draw(active and (flash and a.flash or a.selected) or a.short,24,y,0,1,row/24)
     label(g.font,g.text:get(179,id),40,y+floor((row-16)/2))
     y=y+row
@@ -436,6 +436,7 @@ local function screen(g,index)
   if m=="castleRise" then return require("src.core.game5.field.CastleRise").draw(g,index) end
   if m=="castleDemo" then return require("src.core.game5.field.CastleDemo").draw(g,index) end
   if m=="railMap" and index~=2 then return require("src.core.game5.script.Trains").draw(g) end
+  if m=="words" then return g.words:draw(index) end
   if m=="testResult" then return require("src.core.game5.script.Institute").draw(g,index) end
   if m=="cruise" then return require("src.core.game5.field.Cruise").draw(g,index) end
   if m=="drawbridge" then return require("src.core.game5.field.Drawbridge").draw(g,index) end
@@ -472,6 +473,9 @@ local function screen(g,index)
     return
   end
   if m=="gift" or m=="letter" then return gift(g,g.giftTime,index) end
+  if g.background=="mysterygift" then
+    return require("src.core.game5.menu.MysteryGift").draw(g,index,{message=message,confirmation=confirmation})
+  end
   if g.background=="titlesave" then
     titleSave(g,index)
     if m=="confirm" and index~=2 then confirmation(g) end
@@ -572,6 +576,7 @@ function View.tap(g,x,y)
   elseif m=="field" then return g:press("start")
   elseif m=="menu" then return g:menuAction(g.menu:tap(x,y))
   elseif m=="options" then return g:optionsAction(g.options:tap(x,y))
+  elseif m=="words" then return g:acceptWords(g.words:tap(x,y))
   elseif m=="services" then return require("src.core.game5.menu.Services").tap(g,x,y)
   elseif m=="party" then
     if not g.usingPotion and x<184 and y>=160 then return g:press("select") end
@@ -625,6 +630,7 @@ function View.tap(g,x,y)
     local top,height,row=titleLayout(g)
     local y0=top+height
     if y>=y0 and y<y0+row then g.cursor=g.continue and 2 or 1
+    elseif g.continue and y>=y0+row and y<y0+2*row then g.cursor=3
     elseif g.continue and y>=top and y<y0 then g.cursor=1
     else return end
   elseif m=="confirm" then
