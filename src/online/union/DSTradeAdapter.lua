@@ -141,6 +141,7 @@ end
 
 PUT[5] = function(self, p, ref, index, mon, sent)
   self:listFor(ref)[index] = mon
+  if self.peerName then require("src.core.game5.script.Records").traded(p, self.peerName) end
   require("src.core.game5.Party").register(p, mon)
   local done = require("src.core.game5.Progression").evolve(cartOf(self), p, mon, { trade = true, partner = sent.id })
   return done and mon.id or nil

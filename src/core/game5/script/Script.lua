@@ -302,6 +302,7 @@ function Script.run(g,zone,entry,object)
   g.scriptObject=object
   local ok,err,committed=run(g,zone,entry,object,execute)
   g.scriptObject=nil
+  if g.field then g.field.heldItem=nil end
   DSWorld.scriptEnded(g,context,ok)
   return ok,err,committed
 end
