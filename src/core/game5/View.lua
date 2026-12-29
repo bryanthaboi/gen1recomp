@@ -73,17 +73,18 @@ local function message(g,lines,limit)
   local field=g.background=="field"
   local x=field and 16 or 12
   local age=limit and g.pageAt and floor((g.time-g.pageAt)*60+1e-6) or 8
-  if g.mode=="closeText" then age=math.max(0,3-floor((g.time-g.since)*60+1e-6)) end
-  -- ov021 TALKMSGWIN_UpdateBalloon opens in eighths from the speaker's
-  -- position. Only spoken messages have this motion.
+  if g.mode=="closeText" then age=math.max(0,7-floor((g.time-g.since)*60+1e-6)) end
+  -- ov021 TALKMSGWIN_UpdateBalloon opens in quarters from the speaker's
+  -- position, two frames each. Only spoken messages have this motion.
   if g.mode=="closeText" and not sx then return end
+  local growing
   if sx and not g.scrollFrom and age<8 then
-    if age==0 then return end
+    if age<=0 then return end
     lg.push()
     lg.translate(sx,sy)
-    lg.scale(age/8)
+    lg.scale(math.ceil(age/2)/4)
     lg.translate(-sx,-sy)
-    limit=0
+    limit,growing=0,true
   end
   if system then
     lg.setColor(0,0,0,0.74)
@@ -100,7 +101,7 @@ local function message(g,lines,limit)
       lg.setColor(251/255,251/255,251/255)
       lg.polygon("fill",sx,sy,base-10,y,base+10,y)
     end
-    frame(g,0,top,256,48,g.mode~="name")
+    frame(g,0,top,256,48,g.mode~="name" and not growing)
   end
   if sx and not g.scrollFrom and age<8 then lg.pop() return end
   if g.scrollFrom and age<4 then
@@ -425,7 +426,7 @@ local function application(g)
     g.battle:drawParty(p,g.cursor,g.time,g.partyPrompt or g.usingPotion and g.text:get(157,13) or "A Lead   Select More")
   elseif m=="services" then require("src.core.game5.menu.Services").draw(g)
   elseif m=="bag" then inventory(g)
-  elseif m=="dex" and g.dex then require("src.core.game5.Dex").draw(g)
+  elseif m=="dex" and (g.dex or g.dexDetail) then require("src.core.game5.Dex").draw(g)
   elseif m=="dex" then dex(g)
   else return false end
   return true
@@ -433,7 +434,8 @@ end
 
 local function lower(g)
   if application(g) then return end
-  if g.background=="field" then g.menu:idle(g.player)
+  if g.background=="field" and g.dowsing then require("src.core.game5.field.Dowsing").draw(g)
+  elseif g.background=="field" then g.menu:idle(g.player)
   elseif g.background=="starter" then gift(g,Gift.duration,2)
   else opening(g,2) end
 end
@@ -505,6 +507,7 @@ local function screen(g,index)
   if not index and application(g) then return end
   if g.background=="field" then
     world(g)
+    if not index and g.dowsing and m=="field" then require("src.core.game5.field.Dowsing").inset(g) end
     if m=="portrait" then
       frame(g,80,24,96,104)
       g.battle:sprite(g.portrait,128,76,1,0)
@@ -592,6 +595,7 @@ function View.tap(g,x,y)
   elseif m=="battle" then
     g.battle:tap(x,y,g.dualScreen)
     return g:checkBattle()
+  elseif m=="field" and g.dowsing then return require("src.core.game5.field.Dowsing").tap(g,x,y)
   elseif m=="field" then return g:press("start")
   elseif m=="menu" then return g:menuAction(g.menu:tap(x,y))
   elseif m=="options" then return g:optionsAction(g.options:tap(x,y))
@@ -610,6 +614,7 @@ function View.tap(g,x,y)
     if y<168 then return g:press(x<128 and "left" or "right") end
     if x>=80 or not g.bagPick and not Inventory.usable(g.cart,g.items[g.cursor]) then return end
   elseif m=="dex" then
+    if g.dexDetail and not g.dualScreen then return g:press("b") end
     if g.dex then return require("src.core.game5.Dex").tap(g,x,y) end
     if g.dualScreen then
       if y>=168 then
@@ -623,6 +628,7 @@ function View.tap(g,x,y)
       g.cursor=math.min(dexView.last(g),dexView.first(g)+floor(y/24))
     else
       if y>=168 and x>=148 then return g:press(x>=176 and "b" or "y") end
+      if x<103 and y>=80 and y<168 then return g:press("a") end
       if x<103 or y<29 or y>=159 then return end
       g.cursor=math.max(1,math.min(g.cursor-2,#g.regional-4))+floor((y-29)/26)
     end

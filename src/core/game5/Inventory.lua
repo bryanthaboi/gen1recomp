@@ -26,7 +26,7 @@ function Inventory.add(p,id,n)
   if n==nil then n=1 end
   if not valid(id,626) or not valid(n,999) then return false,"Invalid item or amount." end
   local nextCount=Inventory.count(p,id)+n
-  local unique=id==442 or id==621 or id==626 or id>=328 and id<=425 or id>=618 and id<=620
+  local unique=id==447 or id==442 or id==621 or id==626 or id>=328 and id<=425 or id>=618 and id<=620
   if nextCount>(unique and 1 or 999) then return false,"No room in the Bag." end
   set(p,id,nextCount)
   return true
@@ -84,7 +84,7 @@ function Inventory.info(cart,id)
 end
 
 -- These act on the field and never on a Pokémon.
-local fieldItems={[78]=true,[94]=true,[466]=true,[442]=true,[447]=true,[450]=true,[465]=true}
+local fieldItems={[78]=true,[94]=true,[466]=true,[442]=true,[447]=true,[450]=true,[465]=true,[471]=true}
 
 function Inventory.usable(cart,id)
   local own=require("src.mods.DSMechanics").itemEffect(id)

@@ -60,8 +60,8 @@ end
 g:keypressed("up")
 g:step(1/60)
 local phases={}
-local keys={[1]="f1",[2]="f2",[3]="z",[4]="right",[50]="z",[117]="f1"}
-for tick=1,129 do
+local keys={[1]="f1",[2]="f2",[3]="z",[4]="right",[58]="z",[125]="f1"}
+for tick=1,137 do
   frame=tick
   phases[assert(g.cannonFlight).phase]=true
   if keys[frame] then key(keys[frame]) else g:step(1/60) end
@@ -70,16 +70,16 @@ for tick=1,129 do
 end
 T.check(phases.load and phases.flight and phases.land,"all flight phases")
 T.check(not love.filesystem.getInfo("saves/black/slot1.lua"),"no in-flight save")
-frame=130
+frame=138
 g:step(1/60)
 g:step(1/60)
-T.check(g.hint=="Landed" and not g.field.cannonFlight,"landing event at tick 130")
+T.check(g.hint=="Landed" and not g.field.cannonFlight,"landing event at tick 138")
 T.check(p.x==15 and p.y==19 and g.steps==1,"one completed step")
 g:step(1/60)
 T.check(not g.motion and not g.cannonFlight and p.x==15 and p.y==19,"held input stays at landing")
 g:keyreleased("up")
 g.audio.effect=effect
-T.same(cues,{{1,1688},{35,1689},{50,1696},{89,1686},{117,1687}},"each shot cue occurs once")
+T.same(cues,{{9,1688},{43,1689},{58,1696},{97,1686},{125,1687}},"each shot cue occurs once")
 Story.step=step
 T.eq(arrivals,1,"no duplicate landing")
 g:reset()

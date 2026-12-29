@@ -68,12 +68,14 @@ local storms = "a/2/0/3"
 local release, transform, ship, cutins = "a/2/0/4", "a/2/1/8", "a/2/1/7", "a/1/1/7"
 local weather, weatherLight = "a/0/5/6", "a/0/6/2"
 local townMap, readyList = "a/0/8/6", "a/1/2/8"
+local dowsing, dark, darkShape = "a/1/9/5", "a/1/4/9", "a/0/7/4"
 local phrases, wordEntry = "phrase_tables", "a/0/4/3"
 local terminal = "a/0/9/6"
 Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street, switches,
   cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue, musical, trades, terrain,
   babies, eggMoves, residents, buildings, shops, outbreaks, boards, news, boardModel, forecast, songLayers, ruins, collectors, storms, release, transform, ship, cutins, railMap,
-  testResult, phrases, wordEntry, weather, weatherLight, terminal, townMap, readyList}
+  testResult, phrases, wordEntry, weather, weatherLight, terminal, townMap, readyList,
+  dowsing, dark, darkShape}
 local eggError = "Missing or damaged egg data. Please re-import Black."
 local boardError = "Missing or damaged bulletin board data. Please re-import Black."
 local creditsError = "Missing or damaged credits data. Please re-import Black."
@@ -154,6 +156,10 @@ local layouts = {
   [forecast] = {size=25232, message=boardError, members={24888,274}},
   [townMap] = {size=3356, message="Missing or damaged Town Map data. Please re-import Black.",
     members={3294}},
+  [dowsing] = {size=14408, message="Missing or damaged Dowsing Machine data. Please re-import Black.",
+    members={"RLCN","RLCN","RGCN","RGCN","RECN","RECN","RECN","RCSN","RNAN","RNAN","RNAN","RGCN","RGCN",768}},
+  [dark] = {size=92, message="Missing or damaged cave light data. Please re-import Black.", members={32}},
+  [darkShape] = {size=956, message="Missing or damaged cave light data. Please re-import Black.", members={"BMD0"}},
   [readyList] = {size=56992, message="Missing or damaged Ready button data. Please re-import Black.",
     members={"RLCN","RNAN","RECN","RGCN","RLCN","RGCN","RLCN","RCSN"}},
   [terminal] = {size=52720, message="Missing or damaged Global Terminal data. Please re-import Black.",

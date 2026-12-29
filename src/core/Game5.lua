@@ -11,6 +11,7 @@ local Volume = require("src.core.ds.Volume")
 local Route = require("src.core.game5.field.Route")
 local Rails = require("src.core.game5.field.Rails")
 local IceGym = require("src.core.game5.field.IceGym")
+local Dowsing = require("src.core.game5.field.Dowsing")
 local FieldMoves = require("src.core.game5.field.Moves")
 local RelicCastle = require("src.core.game5.field.RelicCastle")
 local SaveData = require("src.core.SaveData")
@@ -238,6 +239,7 @@ function Game5:place(target)
   local from = not target.seamless and {map=p.map,x=p.x,y=p.y} or nil
   p.map,p.x,p.y,p.dir = target.map,target.x,target.y,target.dir
   p.upper,p.rail = target.upper,target.rail
+  if target.surf and p.services then p.services.surf=p.map end
   -- Overlapping lift platforms share coordinates. Keep the scripted
   -- height on this map only, including a return after a failed warp.
   p.liftHeight = p.map=="zone:97" and (target.liftHeight or p.liftHeight) or nil
@@ -377,19 +379,22 @@ function Game5:say(text)
     -- leaving only the incoming line to animate.
     local pages=#lines>1 and #lines-1 or #lines
     for i=1,pages do
-      self.pageAt,self.scrollFrom=self.time,i>1 and lines[i-1] or nil
-      self.mode, self.page = "dialogue", {lines[i],lines[i+1]}
-      self.printRate = ({30,60,120})[self.player.speed]
       local balloon=self.speaker and self.speaker~="system"
+      -- After a talk the balloon grows on frame 8, its first letter prints on 16.
+      local held=balloon and i==1 and self.talkAt and math.max(0,self.talkAt+6/60-self.time) or 0
+      self.talkAt=nil
+      self.pageAt,self.scrollFrom=self.time+held,i>1 and lines[i-1] or nil
+      self.mode, self.page = "dialogue", {lines[i],lines[i+1]}
+      self.printRate = ({15,30,120})[self.player.speed]
       self.waited=0
-      self.printTime=i>1 and glyphCount(lines[i])/self.printRate or balloon and -8/60 or 0
+      self.printTime=i>1 and glyphCount(lines[i])/self.printRate or balloon and 1/self.printRate-9/60-held or 0
       self.pageLength = glyphCount(table.concat(self.page))
       coroutine.yield()
     end
   end
   if self.speaker and self.speaker~="system" then
     self.scrollFrom=nil
-    Scenes.timed(self,"closeText",4/60)
+    Scenes.timed(self,"closeText",8/60)
   end
 end
 
@@ -514,7 +519,10 @@ function Game5:interact()
   if object and object.onTalk then return object.onTalk() end
   if kind=="sign" and DSMapScripts.sign(self,x,y) then return end
   if not object and (kind=="floor" or kind=="grass" or kind=="wall") and DSMapScripts.interact(self,x,y) then return end
-  local function answer() self:event(Story.talk,kind,x,y) end
+  local function answer()
+    self.talkAt=self.time
+    self:event(Story.talk,kind,x,y)
+  end
   if object and object.kind~="sign" then DSWorld.talk(self,object,answer) else answer() end
 end
 
@@ -595,6 +603,12 @@ function Game5:walk(dir)
     self.motion = {x=-d[1]*distance,y=-d[2]*distance,from=from,elapsed=0,
       duration=duration,kind=kind,ledge=ledge}
     p.x,p.y,p.upper,p.rail = x,y,upper,rail
+    if p.services and p.services.surf==p.map and p.rail==nil and self.field.water then
+      if not self.field:water(p,x,y) then
+        p.services.surf=nil
+        Ride.tune(self)
+      end
+    end
   elseif type(kind)=="table" or kind=="end" then
     self.blocked = dir
     if kind=="end" then self:event(Story.talk,kind,x,y)
@@ -854,6 +868,7 @@ function Game5:press(key)
     elseif key=="a" then self:interact()
     elseif key=="y" then
       if p.ready then self:event(Ready.open,useMenu,switchPage) end
+    elseif key=="start" and self.dowsing then Dowsing.close(self)
     elseif key=="start" then
       self.mode="menu"
       self.menu:begin(p,nil,self)
@@ -927,6 +942,7 @@ function Game5:step(dt)
   if self.background=="field" then
     Ride.update(self,dt)
     require("src.core.game5.field.Phenomena").update(self)
+    Dowsing.update(self)
   end
   if self.mode=="services" then
     local held={}
@@ -1088,6 +1104,7 @@ function Game5:pointer(x,y)
   if self.unionUi and self.mode=="field" then return UnionPlaza.pointer(self,sx,sy,upper) end
   if self.mode=="field" and (upper or not self.dualScreen) then
     if self.touchControls and self.touchControls:near(x,y) then return end
+    if not self.dualScreen and self.dowsing and Dowsing.touch(self,sx,sy) then return end
     if not self.dualScreen and sx>216 and sy<28 then
       Route.cancel(self)
       return self:press("start")
@@ -1191,7 +1208,13 @@ for name,handler in pairs(require("src.core.ds.Controls")) do Game5[name]=handle
 local gamepad=Game5.gamepadpressed
 function Game5:gamepadpressed(joystick,button)
   if not Input.captureArmed and not (Input.padBindings and Input.padBindings[button])
-    and require("src.core.GamepadMap").mapLauncherButton(button)=="y" then self.extraKey="y" end
+    then
+    local place=require("src.core.GamepadMap").mapLauncherButton(button)
+    if place=="y" then self.extraKey="y"
+    elseif place=="x" and not Input:isDown("select") and (self.mode=="field" or self.mode=="menu") then
+      self.extraKey="start"
+    end
+  end
   return gamepad(self,joystick,button)
 end
 function Game5:mousemoved(x,y)

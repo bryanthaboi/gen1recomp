@@ -53,12 +53,13 @@ local function verify()
   assert(Storage.receive(p,g.battle:mon(495,12)))
   assert(Storage.receive(p,g.battle:mon(585,22,10,1)))
   require("src.core.game5.Party").sight(p,{id=585,form=3})
+  require("src.core.game5.Party").sight(p,{id=550,form=1})
   require("src.core.game5.script.Commands")[0x1d2]({g=g})
   g:scene("field")
-  local function render(label)
+  local function render(label,top)
     assert(g.mode=="dex")
     g:draw()
-    local panel=g.dualScreen and g.bottom or g.canvas
+    local panel=top and g.canvas or g.dualScreen and g.bottom or g.canvas
     local pixels=panel:newImageData()
     local digest=love.data.hash("sha256",pixels:getString())
     if os.getenv("BLACK_FRAMES") and label then
@@ -79,11 +80,39 @@ local function verify()
     g:press("up")
     assert(g.regional[g.cursor]==585)
     local list=render(dual and "lower" or "single")
+    local detailSummer
+    if not dual then
+      View.tap(g,180,178)
+      assert(g.dexDetail)
+      detailSummer=render("detail_summer")
+      assert(detailSummer~=list)
+      View.tap(g,128,96)
+      assert(not g.dexDetail and render()==list)
+    else
+      detailSummer=render("upper_summer",true)
+      local prev=g.cursor
+      g.cursor=550-494
+      local uncaught=render("upper_uncaught",true)
+      assert(uncaught~=detailSummer)
+      g.cursor=prev
+    end
     View.tap(g,120,178)
     assert(g.dex.page=="forms")
     local summer=render(not dual and "summer")
     View.tap(g,100,178)
-    assert(g.dex.form==2 and summer~=render(dual and "winter"))
+    local winter=render(dual and "winter")
+    assert(g.dex.form==2 and summer~=winter)
+    View.tap(g,128,96)
+    if not dual then
+      assert(g.dexDetail)
+      local detailWinter=render("detail_winter")
+      assert(detailWinter~=detailSummer and detailWinter~=winter)
+      g:press("b")
+      assert(not g.dexDetail and g.dex.page=="forms" and g.dex.form==2)
+    else
+      assert(not g.dexDetail and g.dex.page=="forms" and g.dex.form==2)
+      assert(render("upper_winter",true)~=detailSummer)
+    end
     View.tap(g,203,178)
     assert(render()==list)
     View.tap(g,44,178)
