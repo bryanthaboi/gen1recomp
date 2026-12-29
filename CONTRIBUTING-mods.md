@@ -25,15 +25,15 @@ python3 tools/modkit.py scaffold my_mod --profile content
 scaffold refuses to overwrite an existing directory, and prints the next
 commands.
 
-For HeartGold and Black, start with the API 3 event example.
+For HeartGold, SoulSilver and Black, start with the API 3 event example.
 
 ```sh
-python3 tools/modkit.py scaffold my_journal --api 3 --games heartgold,black
+python3 tools/modkit.py scaffold my_journal --api 3 --games heartgold,soulsilver,black
 python3 tools/modkit.py validate mods/my_journal --base fixture --strict
 ```
 
 Check the [DS capability matrix](docs/mod-api-ds.md) before choosing hooks.
-Test their effects in both games using the [combined build](docs/johto-unova.md).
+Test their effects in each game using the [combined build](docs/johto-unova.md).
 
 You can also copy a gallery example.
 
@@ -170,9 +170,10 @@ Red through Crystal can use the first two generation names.
 ```
 
 Each entry can name a version such as `"red"`, a generation such as
-`"gen2"`, or a Gen 3 family. `"all"` covers Gen 1–3 only. HeartGold and
-Black require `"api": 3` and explicit targets. Use `"heartgold"` or
-`"gen4"` for HeartGold and `"black"` or `"gen5"` for Black. All games
+`"gen2"`, or a Gen 3 family. `"all"` covers Gen 1–3 only. HeartGold,
+SoulSilver and Black require `"api": 3` and explicit targets. Use `"heartgold"`
+or `"soulsilver"` for one of them, `"gen4"` for both, and `"black"` or `"gen5"`
+for Black. All games
 share the same installation directory, `mods/<id>/`.
 
 Absent means Gen 1 only, which is what every mod written before the key existed

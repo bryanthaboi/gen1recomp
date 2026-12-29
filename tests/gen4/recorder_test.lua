@@ -1,13 +1,11 @@
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/recorder_test.lua
+-- HEARTGOLD_ROM or SOULSILVER_ROM=/path/to/your.nds luajit tests/gen4/recorder_test.lua
 -- Battle Videos: battles of every kind the Frontier has are recorded and
 -- fought again to the same end, and what doesn't fit any more is refused.
 -- recorder_desk_test has the Frontier's scripts, recorder_app_test the item.
-local T=require("tests.harness").suite("HeartGold Battle Videos")
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom or rom=="" then T.finish();return end
-local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
+local Johto=require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label.." Battle Videos")
+local cart=Johto.open()
+if not cart then T.finish();return end
 local Encoder=require("src.core.SaveData")
 local Fight=require("src.core.game4.frontier.Fight")
 local Profile=require("src.core.game4.Profile")
@@ -154,7 +152,7 @@ eq(again.field.trickRoom,math.huge,"and never ends")
 eq(again.trainer.party[1].status,"poison","as is what the opponent suffers from")
 
 -- ------- in the save
-local p=Profile.new(0,"Ethan")
+local p=Profile.new(0,"Ethan",cart.version)
 eq(Save.video(p),nil,"nothing at first")
 eq(Save.scheme(p),0,"in the first colours")
 check(not Save.keep(p,nil,1,0,3,function() error("written") end),"no battle, no video")

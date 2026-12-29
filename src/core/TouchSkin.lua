@@ -7,7 +7,7 @@ TouchSkin.EXPORT_ROOT = "skins/_export"
 TouchSkin.GB_BUTTONS = {
   a = "a", b = "b", start = "start", select = "select",
   up = "up", down = "down", left = "left", right = "right",
-  l = "l", r = "r",
+  l = "l", r = "r", x = "x", y = "y",
   l1 = "l", r1 = "r",
   l2 = "l", r2 = "r",
   trigger_l = "l", trigger_r = "r",
@@ -1024,7 +1024,7 @@ function TouchSkin.describeBind(spec)
   local buttons, hotkeys, keys, decorative = parseBinds(spec)
   if decorative then return "decoration" end
   local parts = {}
-  for _, b in ipairs(buttons) do parts[#parts + 1] = "GB " .. b:upper() end
+  for _, b in ipairs(buttons) do parts[#parts + 1] = ((b == "x" or b == "y") and "DS " or "GB ") .. b:upper() end
   for _, h in ipairs(hotkeys) do parts[#parts + 1] = h end
   for _, k in ipairs(keys) do parts[#parts + 1] = "key " .. k end
   return table.concat(parts, " + ")

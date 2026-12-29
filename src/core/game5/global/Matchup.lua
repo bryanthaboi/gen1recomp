@@ -19,12 +19,6 @@ end
 local function flat(s) return (s:gsub("%s*\n%s*"," ")) end
 local function row(g,id,name,from) return flat(words(g,id,name,from)) end
 
-local function copy(t)
-  local out={}
-  for k,v in pairs(t) do out[k]=type(v)=="table" and copy(v) or v end
-  return out
-end
-
 -- Changed numbers of Pokémon, moves or items would set the two games apart,
 -- and an older import has no rules.
 local function closed(g)
@@ -127,13 +121,13 @@ local function names(g,team)
   return out
 end
 
-local function greeting(g,line)
+function Matchup.greeting(g,line)
   if type(line)~="table" or type(line.words)~="table" then return end
   local ran,said=pcall(function()
     assert(line.number<Phrases.sentences(g.text,line.bank))
     return Phrases.text(g.text,{kind=line.bank,id=line.number,line.words[1],line.words[2]})
   end)
-  return ran and flat(said) or nil
+  return ran and said or nil
 end
 
 local function numbers(g,card)
@@ -201,8 +195,8 @@ local function meet(g,rule,live,got,mine)
   if not theirs then return "void" end
   local rival=got.rival
   local lines=numbers(g,rival.card)
-  local said=greeting(g,rival.line)
-  if said then lines[#lines+1]=said end
+  local said=Matchup.greeting(g,rival.line)
+  if said then lines[#lines+1]=flat(said) end
   for _,line in ipairs(names(g,theirs)) do lines[#lines+1]=line end
   local exchange=Exchange.new(live:link(got.match),got.seat)
   local picked=choose(g,rule,mine,exchange,row(g,7,rival.name),lines)

@@ -39,23 +39,34 @@ function Live:card(rule)
   return card(data.card), "offline"
 end
 
+local function met(data)
+  local rival = data.rival
+  local record = type(rival) == "table" and card(rival.card)
+  if not Live.matched(data) or not whole(data.seat, 0, 1) or not whole(data.seed, 1, 2147483646) or not record
+      or not whole(rival.gender, 0, 1) or type(rival.team) ~= "table" or #rival.team < 1 or #rival.team > 6 then
+    return nil
+  end
+  return { match = data.match, seat = data.seat, seed = data.seed, rival = { name = rival.name, gender = rival.gender,
+    look = rival.look, line = rival.line, team = rival.team, card = record } }
+end
+
+function Live.matched(data)
+  local rival = data.rival
+  return type(data.match) == "string" and #data.match == 24 and not data.match:find("[^0-9a-f]")
+    and type(rival) == "table" and Videos.named(rival.name) and whole(rival.look, 0, LOOKS - 1)
+end
+
+function Live:seek(wish) return self:meet("live/seek", wish, met) end
+
 -- Goes on until somebody comes.
-function Live:seek(wish)
+function Live:meet(route, wish, read)
   local tries = 0
   while true do
-    local data, why = self:ask("live/seek", wish)
+    local data, why = self:ask(route, wish)
     wish.again = true
     if data and data.match then
-      local rival = data.rival
-      local record = type(rival) == "table" and card(rival.card)
-      if type(data.match) ~= "string" or #data.match ~= 24 or data.match:find("[^0-9a-f]")
-          or not whole(data.seat, 0, 1) or not whole(data.seed, 1, 2147483646) or not record
-          or not Videos.named(rival.name) or not whole(rival.gender, 0, 1) or not whole(rival.look, 0, LOOKS - 1)
-          or type(rival.team) ~= "table" or #rival.team < 1 or #rival.team > 6 then
-        return nil, "offline"
-      end
-      return { match = data.match, seat = data.seat, seed = data.seed, rival = { name = rival.name, gender = rival.gender,
-        look = rival.look, line = rival.line, team = rival.team, card = record } }
+      local found = read(data)
+      return found, not found and "offline" or nil
     end
     if data then
       tries = 0
@@ -87,26 +98,35 @@ end
 
 -- ------- a stream for Exchange
 
-local Link = {}
+local Link = { swap = "live/swap", here = "live/here" }
 Link.__index = Link
+
+function Link.read(data)
+  if type(data.text) == "string" and #data.text <= TEXT then return data.text end
+end
 
 function Live:link(match)
   return setmetatable({ live = self, match = match, n = 0, last = self.clock(), come = {} }, Link)
 end
 
-function Link:send(text)
+function Link:send(text) self:post({ text = text }) end
+
+function Link:post(body)
   self.n = self.n + 1
-  self.out = { match = self.match, n = self.n, text = text }
+  body.match, body.n = self.match, self.n
+  self.out = body
 end
 
 local function swap(self, out)
   local tries = 0
   while true do
-    local data, why = self.live:ask("live/swap", out)
+    local data, why = self.live:ask(self.swap, out)
     if data and data.left then return "gone" end
-    if data and type(data.text) == "string" and #data.text <= TEXT then
+    local value
+    if data then value = self.read(data) end
+    if value ~= nil then
       self.late = data.over == true
-      self.come[#self.come + 1] = data.text
+      self.come[#self.come + 1] = value
       return
     end
     if data then
@@ -121,7 +141,7 @@ local function swap(self, out)
 end
 
 local function here(self)
-  local data, why = self.live:ask("live/here", { match = self.match })
+  local data, why = self.live:ask(self.here, { match = self.match })
   if data and data.left or why == "no_match" then return "gone" end
 end
 
@@ -147,7 +167,7 @@ end
 
 function Link:take()
   self:beat()
-  if self.come[1] then return table.remove(self.come, 1) end
+  if self.come[1] ~= nil then return table.remove(self.come, 1) end
   return nil, self.closed
 end
 

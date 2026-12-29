@@ -5,9 +5,10 @@ Open the launcher
 1. Install LÖVE 11.5. Extract the Johto-Unova package and open the
    launcher (or open Johto-Unova.love with LÖVE 11.5).
 2. In Games, choose HeartGold, SoulSilver or Black. Drop your .nds file
-   on the launcher or use the file picker. Use the untrimmed English
-   release of HeartGold (IPKE, 128 MiB), SoulSilver (IPGE, 128 MiB) or
-   Black (IRBO, 256 MiB). Supply each cartridge separately.
+   on the launcher or use the file picker. Use the untrimmed
+   US HeartGold (128 MiB), European English SoulSilver (Rev 10,
+   128 MiB) or English Black (256 MiB). The US SoulSilver does not
+   work yet. Supply each cartridge separately.
 3. Click the cartridge to play once the import finishes. If you have
    an older incomplete cache, import the ROM once more.
 
@@ -24,13 +25,15 @@ offers Save & Quit. Use Continue at the title to load your save. Slots live
 under saves/heartgold/ and saves/soulsilver/.
 
 Y and U use registered items 1 and 2. On a controller use Y and R + Y.
-C is DS X, Q and E are L and R, and Tab or Shift is Select. F3 toggles
-the frame profiler. The right trigger raises speed and the left lowers it.
+C is DS X and opens the field menu. Q and E are L and R, and Tab or
+Shift is Select. F3 toggles the frame profiler. The right trigger raises
+speed and the left lowers it.
 Open Esc → RECOMP → Controls to rebind buttons.
 
 Black • Press Tab in the field menu or Options to open RECOMP settings.
-F1 saves and F2 reloads while standing still in the field. Save before
-leaving through Options → Launcher, or press Cancel at the title.
+C opens the field menu and Y the Ready list. F1 saves and F2 reloads
+while standing still in the field. Save before leaving through
+Options → Launcher, or press Cancel at the title.
 Black keeps its own slots under saves/black/slot*.lua. Raw 512 KiB
 .sav files are not modified or converted; any existing saves/black/full/
 files remain untouched.

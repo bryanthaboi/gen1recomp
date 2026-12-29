@@ -4,7 +4,7 @@ local Cursor=require("src.core.game5.menu.BoxCursor")
 local Inventory=require("src.core.game5.Inventory")
 local Mail=require("src.core.game5.Mail")
 local Progression=require("src.core.game5.Progression")
-local Services=require("src.core.game5.menu.Services")
+local Scenes=require("src.core.game5.Scenes")
 local Storage=require("src.core.game5.Storage")
 local View=require("src.core.game5.menu.BoxView")
 local Boxes={}
@@ -304,12 +304,16 @@ end
 
 local function give(g,s,mon)
   if mon.egg then return refuse(g,s,31) end
-  local item=Services.pickItem(g)
+  Scenes.cover(g,"services",6)
+  g.service=nil
+  Scenes.reveal(g,6)
+  local item=require("src.core.game5.script.Collectors").pick(g)
+  Scenes.reveal(g,6)
   if not item then return end
   if Mail.is(item) then return refuse(g,s,48) end
-  local ok,message=Inventory.hold(g.cart,g.player,mon,item)
-  if not ok then return refuse(g,s,message) end
-  tell(g,s,15,g.text:get(54,item))
+  local name=g.text:get(54,item)
+  if not Inventory.hold(g.cart,g.player,mon,item) then return refuse(g,s,44,name) end
+  tell(g,s,15,name)
   return true
 end
 

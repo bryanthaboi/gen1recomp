@@ -3,7 +3,7 @@
 Manage mods per game in the launcher's **Mods** tab. Gen 1–3 also have an
 in-game manager (F10).
 
-HeartGold and Black use API 3. See the [DS capability
+HeartGold, SoulSilver and Black use API 3. See the [DS capability
 matrix](mod-api-ds.md) for supported features, the [DS Step Journal](../mods/examples/example_ds_journal/)
 for a working example and the [combined build guide](johto-unova.md) for
 Apple silicon and Android ARM64.

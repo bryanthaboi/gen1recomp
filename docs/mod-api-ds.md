@@ -128,7 +128,7 @@ end
 | [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters`, `type_chart`, `growth_rates`, `text`, `map_songs`, `music`, `sfx`, `cries`, `icons`, `commands`, `tokens`, `balls`, `item_effects`, `evolution_methods`, `move_effects`, `statuses`, `ai_classes`, [`sprites`, `palettes`, `font`](#sprites-colors-and-letters), [`map_scripts`](#map-scripts), [`maps`, `landmarks`](#maps-and-landmarks), [`battle_anims`](#battle-animations), [`render_pipelines`](#render-pipelines) | Same |
 | [`mod.ui`](#mod-screens) | Every widget, `push` and the list helpers | Same |
 | [`world`](#world-calls) | Every call except `replaceBlock` and `activeBlockAt` | Same |
-| `battle` | `snapshot`, limited `submit` | Same |
+| `battle` | `snapshot`, `submit` | Same |
 | `mod.save` | Embedded in the save slot | Embedded in the save slot |
 | `mod.storage` | Active adventure and title selection | Active adventure only |
 | [Engine events](#events) | 53 | 53 |
@@ -619,7 +619,7 @@ chain. Registration returns a function that removes the wrapper.
 | `screen.render_visible` | `state` | Return `false` to leave a mod screen out of the picture while it keeps its input | Same |
 | `ui.start_menu.items` | `game, items` | Return the menu's rows, asked each time it opens. See [mod screens](#mod-screens) | Same |
 | `ui.options.rows` | `game, rows` | Return the rows of the RECOMP page | Same |
-| `ui.party.submenu` | `game, items, mon, {overworld}` | Return the rows of the party menu outside battle. See [mod screens](#mod-screens) | Same, for the menu behind SELECT |
+| `ui.party.submenu` | `game, items, mon, {overworld}` | Return the rows of the party menu outside battle. See [mod screens](#mod-screens) | Same |
 | `ui.party.grid_navigation` | `partyMenu` | Return `false` to step through the battle party as a list with up and down | Same |
 | `ui.list_menu` | `opts, {game, title, kind, itemCount}` | Options of a `mod.ui.ListMenu` | Same. The port's own lists have the kind `services` and use `wrap` and `pageJump` |
 | `ui.naming.grid` | `grid, {lower, title, maxLen, page, game}` | Return rows of the same shape with other letters of the cartridge's font. Asked once per page. `page` is absent for a `mod.ui.NamingScreen` | Same |
@@ -744,15 +744,15 @@ the RECOMP page. The IDs are `dex`, `party`, `bag`, `gear` on HeartGold,
 `trainerCard`, `save`, `options` and `recomp`.
 
 Rows for `ui.party.submenu` are `{label, action}`. HeartGold has `SUMMARY`,
-`SWITCH`, `ITEM` or `MAIL`, and `CANCEL`. Black has `SWITCH`, `GIVE` and
-`TAKE`. A field move has its ID in `action` and `move`. Rows can be moved,
+`SWITCH`, `ITEM` or `MAIL`, and `CANCEL`. Black has `SUMMARY`,
+`SWITCH`, and `ITEM` or `MAIL`, with QUIT always last. A field move has its ID in `action` and `move`. Rows can be moved,
 renamed or removed. Add `{label, onSelect=function(mon, game) ... end}`, or
 `{label, move="FLASH"}` to use a field move the Pokémon doesn't know. The
-game still checks the badge and the place, and Black's menu only has `FLY`.
+game still checks the badge and the place.
 HeartGold shows up to 16 rows beside `CANCEL`.
 
 `path` is a name such as `heartgold/pokemon/front/PIKACHU` or
-`black/icons/PIKACHU`, because the picture comes from the cartridge. There
+`black/icons/PIKACHU`, starting with the running game, because the picture comes from the cartridge. There
 is no file at that path, so return it unchanged to keep the picture.
 `mod.ui.PokemonIcon.draw(game, summary, x, y, opts)` draws a cartridge icon.
 
@@ -871,7 +871,7 @@ Johto and Kanto, for `flyTo` either.
 
 ### Playing with others
 
-HeartGold and Black follow the older games' rule for online play. A mod with a
+The DS games follow the older games' rule for online play. A mod with a
 hook, an event, a permission, an input or content other than pictures, sound,
 text and names stops battles and trades in the Union Room, and so does one
 whose manifest leaves `affects_link` on. Both players need a game without such mods.
@@ -892,7 +892,7 @@ world need the player to be idle in the field.
 | `npc(map, ref)` | `scriptMove`, `marchInPlace`, `stepNow`, `face`, `placeAt`, `setPassable`, `setAppearance`, `position`, `isMoving`, `canStep` | Same |
 | `effectiveEncounters(map, terrain, opts)` | `opts.daytime` picks the time of day | `opts.season` is `SPRING`, `SUMMER`, `AUTUMN` or `WINTER` |
 | `availableFieldActions()`, `useFieldAction(id, opts)` | `bicycle`, `fish` and every field move of the party that works here, except Fly | Same |
-| `mapOverview()` | Rows of tiles plus `x0` and `y0`, where the map starts on the shared outdoor grid. `markers` also has `trainer`, with `defeated`, `trainerId`, `name`, `facing`, `sprite` for `picture("person", …)` and an `id` that `npc` takes and that stays the same | Same. A few people in the stadiums have no picture and no `sprite` |
+| `mapOverview(mapId, opts)` | Rows of tiles plus `x0` and `y0`, where the map starts on the shared outdoor grid. `markers` also has `trainer`, with `defeated`, `trainerId`, `name`, `facing`, `sprite` for `picture("person", …)` and an `id` that `npc` takes and that stays the same | Same. A few people in the stadiums have no picture and no `sprite` |
 | `liveMaps()`, `invalidateMap(map)` | The current map and its neighbours | Same |
 
 `rows[1]` of `mapOverview()` is the row `y = originY`, and its first letter is
@@ -905,6 +905,13 @@ paths and no grid. `x` and `y` are the tile of the map there too: in `current()`
 `markers`. `mapOverview()` shows every tile a path covers, and paths that cross
 over each other share tiles. `current().rail` has the place on the path as
 `line`, `distance` and `lane`, and is absent anywhere else. `warpTo` can't land on a path.
+
+`mapOverview(mapId)` works for every map, also one the player isn't on.
+Without an ID it is the player's own. The older games refuse any other map.
+Markers of the kinds `item` and `hidden` have a lasting `id`, the `item`, its
+`count` and `taken`. Those already picked up are left out, as in the older
+games, unless you ask with `mapOverview(mapId, {taken = true})`. Use `nil` for
+the map to ask for the player's own.
 
 `replaceBlock` and `activeBlockAt` don't apply. DS maps are 3D models with
 no set of blocks to pick from. Spawned people last until the adventure is
@@ -968,11 +975,13 @@ across many frames.
   Rows include `side, species, name, level, hp, maxHp, active`. Command
   moves include `slot, id, name, pp, maxPp`.
 - Both add `turn, catchable, party, items, targets` and optional
-  `message` lines. Items list balls, with `catchChance` as a percentage
-  unless a mod wraps `catch.rate`. Battlers include `stages, status,
+  `message` lines. Items have `id, name, count, ball, needsTarget, needsMove`,
+  and balls a `catchChance` as a percentage unless a mod wraps `catch.rate`. Battlers include `stages, status,
   absent`, and HeartGold a `partyIndex` where known. Moves add `type, power,
   accuracy, disabled`. A catching tutorial has `kind = "oldman"` and rejects
   commands.
+- `canSwitch` and `canUseItem` tell whether `switch` and `item` are possible
+  now. Each party row has its own `canSwitch`, and a `switchReason` when false.
 - Black adds `format` (`single`, `double`, `triple` or `rotation`) and
   numeric `speciesId` on battlers. Only player battlers expose moves.
   Triple battles use the IDs 0 to 5. Both games report `menu`, `moves`,
@@ -989,10 +998,18 @@ latest snapshot's `revision`. Send one command, then read a fresh snapshot.
 | `moves` | `kind="move"`, `slot=1` through `4` |
 | `target` | `kind="target"`, `target` set to an ID from `targets` |
 | `moves` or `target` | `kind="back"` |
+| `menu`, `party`, or an open Bag | `kind="switch"`, `slot` set to a party slot |
+| `menu`, or an open Bag or Party | `kind="item"`, `item` set to an ID from `items`, `slot` when it has `needsTarget`, `move` (1 to 4) when it has `needsMove` |
 
 Success returns `true`. Stale revisions, replayed IDs, covered menus and
-invalid choices return `nil, reason`. Opening Bag or Party leaves the
-selection inside that screen to the player.
+invalid choices return `nil, reason`. `switch` and `item` make the whole
+choice and leave no Bag or Party screen open. `menu` with `item` or `party`
+only opens the screen for the player.
+
+`switch` also replaces a fainted Pokémon. When HeartGold first asks whether to
+use the next one, or to switch before a trainer's next one, `canSwitch` is true
+and `switch` answers yes. Black's battles only know Balls, the Potion and items
+with a mod's effect, and give them to the Pokémon that is out.
 
 ## Persistence
 

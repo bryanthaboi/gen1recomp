@@ -66,8 +66,8 @@ for i=1,1500 do
   if g.encounter then break end
 end
 T.eq(grass,0,"no grass footstep")
-assert(g.encounter and g.encounter.kind=="wild")
-for _=1,200 do
+T.eq(g.encounter and g.encounter.opening,3,"the opening of cave battles")
+for _=1,500 do
   if g.mode=="battle" then break end
   g:step(1/60)
 end

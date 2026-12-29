@@ -92,7 +92,7 @@ function SaveWindow.draw(g,index,frame,location)
   if g.mode=="confirm" then
     g.buttons = g.buttons or Buttons.new(g.cart,g.font)
     for i=1,2 do
-      g.buttons:draw(a.labels[7+i],192,48+(i-1)*24,64,g.cursor==i,i==2)
+      g.buttons:draw(a.labels[7+i],192,48+(i-1)*24,64,g.cursor==i)
     end
   end
 end

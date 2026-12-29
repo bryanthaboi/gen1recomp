@@ -84,8 +84,9 @@ local HAT_DIRECTIONS = {
   ld = { "left", "down" }, rd = { "right", "down" },
 }
 
-function Input:init(shoulderGameplay)
+function Input:init(shoulderGameplay, faceButtons)
   self.shoulderGameplay = shoulderGameplay ~= false
+  self.faceButtons = faceButtons == true
   self:applyBindings(nil)
   self:reset()
 end
@@ -104,8 +105,14 @@ function Input:applyBindings(overlay)
   pads.leftshoulder, pads.rightshoulder = "l", "r"
   for index, action in pairs(GamepadMap.rawBindings()) do joys[index] = action end
   for button, action in pairs(GamepadMap.DEFAULT_PAD_ACTIONS) do acts[button] = action end
+  if self.faceButtons then
+    keys.c, keys.y = "x", "y"
+    pads.x, pads.y = GamepadMap.mapLauncherButton("x"), GamepadMap.mapLauncherButton("y")
+  end
   local ids = {}
-  for id in pairs(overlay or {}) do ids[#ids + 1] = id end
+  for id in pairs(overlay or {}) do
+    if self.faceButtons or id ~= "x" and id ~= "y" then ids[#ids + 1] = id end
+  end
   table.sort(ids)
   for _, id in ipairs(ids) do
     local binding = overlay[id]
@@ -131,6 +138,11 @@ function Input:applyBindings(overlay)
     if Input.PAD_ACTIONS[id] and type(binding) == "table" and binding.pad then
       local button = GamepadMap.normalizePad and GamepadMap.normalizePad(binding.pad) or GamepadMap.TRIGGER_AXES[binding.pad] or binding.pad
       acts[button], explicit[button], pads[button] = id, true, nil
+    end
+  end
+  if self.faceButtons then
+    for index, button in ipairs(GamepadMap.RAW_TO_GAMEPAD_BUTTON) do
+      if button == "x" or button == "y" then joys[index] = pads[button] end
     end
   end
   for button, action in pairs(pads) do

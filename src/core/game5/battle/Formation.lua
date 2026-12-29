@@ -295,6 +295,7 @@ end
 
 local function collect(b)
   local queue,reserved={},{}
+  b.reserved=reserved
   local rotate=b.format==3
   local own=rotate and 1 or #b.allies
   if b.allyTrainer then own=at(b,b.allies,1) and 1 or 0 end
@@ -345,6 +346,7 @@ local function collect(b)
     if a.speed~=c.speed then return a.speed>c.speed end
     return a.tie>c.tie
   end,function(action) return b.used[action.source]==true end)
+  b.reserved=nil
   return queue
 end
 
@@ -468,7 +470,7 @@ function Formation.play(b)
     local result=fill(b,false)
     if result=="lose" then return result end
     if result=="win" then
-      if b.audio then b.audio:play(b.trainer and 1149 or 1148,true) end
+      if b.audio then b.audio:play(b.theme.win,true) end
       b:victory()
       return "win"
     end

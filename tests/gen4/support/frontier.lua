@@ -40,7 +40,7 @@ end
 
 -- Three of level 60 and one that may not enter.
 function Frontier.player(cart)
-  local p=Profile.new(0,"Ethan")
+  local p=Profile.new(0,"Ethan",cart.version)
   Profile.prepare(p)
   p.map,p.x,p.z,p.dir,p.starter=265,11,10,"up",155
   p.level,p.experience,p.maxHp,p.hp,p.pp=60,200000,200,200,{}

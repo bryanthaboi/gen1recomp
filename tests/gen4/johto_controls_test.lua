@@ -33,7 +33,7 @@ local function exercise(version)
   local profiler=dofile("src/core/FrameProfiler.lua")
   profiler.init(function() return nil end)
   Input:reset()
-  Input:init(true)
+  Input:init(true,true)
   game:applyOptions()
   local function eq(got,want,label) T.eq(got,want,version.." "..label) end
   local function keyboard(k,down,isrepeat)

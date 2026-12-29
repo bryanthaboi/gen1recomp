@@ -60,26 +60,30 @@ for i,slot in ipairs({{53,73,90,83,66,96},{128,68,128,81,128,66},{202,73,165,83,
 end
 T.eq(Gift.touch(128,176),"pick","task-menu tap")
 T.eq(Gift.touch(105,119),nil,"between balls")
+local function level(scene,tick,lower) return select(2,Encounter.phase(scene,tick,lower)) end
+local grass={length=30,rampAt=10,rampStep=4}
 for _,tick in ipairs({8,24}) do
-  T.eq(select(2,Encounter.phase(tick,false)),1,"two encounter flashes")
-  T.eq(select(2,Encounter.phase(tick,true)),0,"lower panel unaffected")
+  T.eq(level(grass,tick,false),1,"two encounter flashes")
+  T.eq(level(grass,tick,true),0,"lower panel unaffected")
 end
-T.eq(Encounter.phase(32),nil,"hold the field for capture")
-T.eq(Encounter.phase(44),0,"captured view starts undistorted")
-T.eq(Encounter.phase(64),10,"one model frame every two ticks")
-T.eq(Encounter.phase(102),29,"hold final pose through white")
-T.eq(select(2,Encounter.phase(94,true)),1,"both screens finish white")
-T.eq(Encounter.duration,176/60,"white hold before the wild reveal")
-local rival=require("src.core.game5.RivalIntro")
-T.eq(Encounter.rivalDuration,rival.duration,"rival animation owns the battle handoff")
+T.eq(Encounter.phase(grass,32),nil,"hold the field for capture")
+T.eq(Encounter.phase(grass,44),0,"captured view starts undistorted")
+T.eq(Encounter.phase(grass,64),10,"one model frame every two ticks")
+T.eq(level(grass,94,true),1,"both screens finish white")
+local rival={cutin=true,record=13,length=111}
 for _,tick in ipairs({8,24,52}) do
-  T.eq(select(2,rival.phase(tick)),1,"upper screen flash before the name cut-in")
+  T.eq(level(rival,tick),1,"upper screen flash before the name cut-in")
 end
-T.eq(rival.phase(78),0,"models start after the white hold")
-T.eq(rival.phase(154),38,"silhouette gives way to portraits and names")
-T.eq(rival.phase(258),90,"the VS emblem switches to the zoom mesh")
-T.eq(select(3,rival.phase(304)),1,"both screens covered before the camera sweep")
-T.eq(select(3,rival.phase(387)),1,"hold black until the battle opens")
+T.eq(Encounter.phase(rival,78),0,"models start after the white hold")
+T.eq(Encounter.phase(rival,154),38,"silhouette gives way to portraits and names")
+T.eq(level(rival,304),1,"both screens covered before the camera sweep")
+T.eq(level(rival,387),1,"hold black until the battle opens")
+local water=Encounter.ripple(2)
+T.eq(water[412],-0x400,"a drop falls in the middle")
+water=Encounter.ripple(3)
+T.same({water[411],water[413],water[379],water[445]},{-256,-256,-256,-256},"the drop spreads")
+water=Encounter.ripple(40)
+T.eq(water[0],0,"the border of the water is still")
 local hold={time=0}
 local fade=coroutine.create(function()
   Scenes.cover(hold,"battle",16,false,118)

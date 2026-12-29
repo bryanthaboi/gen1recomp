@@ -40,6 +40,15 @@ BindingsMenu.GEN3_BUTTONS = {
   { id = "speedUp", label = "SPEED +", key = "1", pad = "triggerright", action = true },
 }
 
+BindingsMenu.DS_BUTTONS = {}
+for _, row in ipairs(BindingsMenu.GEN3_BUTTONS) do
+  table.insert(BindingsMenu.DS_BUTTONS, row)
+  if row.id == "b" then
+    table.insert(BindingsMenu.DS_BUTTONS, { id = "x", label = "X", key = "c", pad = "x" })
+    table.insert(BindingsMenu.DS_BUTTONS, { id = "y", label = "Y", key = "y", pad = "y" })
+  end
+end
+
 -- a binding is a plain key string or { key, pad }; absent = the fixed
 -- map, so a vanilla save renders today's keys byte-identically
 local function boundKey(overlay, def)

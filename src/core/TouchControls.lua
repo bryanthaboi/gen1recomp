@@ -54,13 +54,14 @@ local DPAD_DEAD = 0.16
 -- hit slop: how far past the visible edge a press still counts, as a
 -- multiplier on the control's half-width.  START/SELECT get more because
 -- the glyphs are small.
-local SLOP = { a = 1.3, b = 1.3, start = 1.4, select = 1.4, l = 1.25, r = 1.25 }
+local SLOP = { a = 1.3, b = 1.3, x = 1.3, y = 1.3, start = 1.4, select = 1.4, l = 1.25, r = 1.25 }
 local HOTBAR_SLOP = 1.4
 
 local BUTTONS_GB = { "a", "b", "start", "select" }
 local BUTTONS_GBA = { "a", "b", "start", "select", "l", "r" }
-local BUTTONS = BUTTONS_GB
-local CONTROLS = { "dpad", "a", "b", "start", "select", "hotbar", "l", "r" }
+local BUTTONS_DS = { "a", "b", "x", "y", "start", "select", "l", "r" }
+local CONTROLS_GBA = { "dpad", "a", "b", "start", "select", "hotbar", "l", "r" }
+local CONTROLS = { "dpad", "a", "b", "start", "select", "hotbar", "l", "r", "x", "y" }
 
 local HOTBAR = {
   { spec = "key:f1", label = "SAVE" },
@@ -99,6 +100,8 @@ local IMAGES = {
   dpad_right = "assets/touch/dpad_right.png",
   a = "assets/touch/a.png",
   b = "assets/touch/b.png",
+  x = "assets/touch/x.png",
+  y = "assets/touch/y.png",
   l = "assets/touch/l.png",
   r = "assets/touch/r.png",
   start = "assets/touch/start.png",
@@ -229,14 +232,34 @@ local function hasShoulders(generation)
   return generation == 3 or generation == 4 or generation == 5
 end
 
+local function hasFace(generation)
+  return generation == 4 or generation == 5
+end
+
 function TouchControls:buttons()
+  if self and hasFace(self.generation) then return BUTTONS_DS end
   if self and (self.shoulders or hasShoulders(self.generation)) then return BUTTONS_GBA end
   return BUTTONS_GB
 end
 
 function TouchControls:controls()
-  if self and (self.shoulders or hasShoulders(self.generation)) then return CONTROLS end
+  if self and hasFace(self.generation) then return CONTROLS end
+  if self and (self.shoulders or hasShoulders(self.generation)) then return CONTROLS_GBA end
   return { "dpad", "a", "b", "start", "select", "hotbar" }
+end
+
+local function placeFace(out)
+  local a, b = out.a, out.b
+  local dx, dy = a.cx - b.cx, b.cy - a.cy
+  local near = a.w * 0.7
+  if dx < near or dy < near then
+    out.x = { cx = a.cx, cy = math.min(a.cy, b.cy) - a.w * 1.35, w = a.w }
+    out.y = { cx = b.cx, cy = out.x.cy, w = a.w }
+    if math.abs(dx) < near then out.y.cx = b.cx - a.w * 1.35 end
+    return
+  end
+  out.x = { cx = b.cx, cy = a.cy - dy, w = a.w }
+  out.y = { cx = b.cx - dx, cy = a.cy, w = a.w }
 end
 
 -- Pure default layout in LOVE units for a usable rect of size ww x wh at
@@ -246,7 +269,7 @@ end
 -- the orientation's size multiplier: every width and the margin derive
 -- from dpadW, so scaling it moves the default centers with the art
 -- instead of letting bigger buttons hang off the edge.
-function TouchControls.defaultLayout(ww, wh, ox, oy, scale, shoulders)
+function TouchControls.defaultLayout(ww, wh, ox, oy, scale, shoulders, face)
   ox, oy = ox or 0, oy or 0
   local short = math.min(ww, wh)
   local dpadW = math.min(180, short * 0.34) * clampScale(scale)
@@ -264,6 +287,14 @@ function TouchControls.defaultLayout(ww, wh, ox, oy, scale, shoulders)
     select = { cx = ox + ww / 2 - ssW * 0.60, cy = oy + wh - margin - ssW * 0.95, w = ssW },
     hotbar = { cx = ox + ww - margin - ssW * 0.70, cy = oy + margin + ssW * 0.70, w = ssW },
   }
+  if face then
+    local faceW, reach = dpadW * 0.36, dpadW * 0.34
+    local cx = ox + ww - margin - reach - faceW / 2
+    local cy = oy + wh - margin - reach - faceW / 2
+    out.a = { cx = cx + reach, cy = cy, w = faceW }
+    out.b = { cx = cx, cy = cy + reach, w = faceW }
+  end
+  placeFace(out)
   if isLandscape then
     -- Landscape: Float L and R comfortably above the D-pad and A/B cluster (+ 9% height clearance)
     local shoulderY = oy + wh - margin - dpadW - lrH * 0.65 - wh * 0.09
@@ -544,8 +575,16 @@ function TouchControls:layout()
   -- orientation picks which saved layout applies; rotating swaps buckets
   -- because sw/sh swapped, which is already the cache key above (#633)
   local bucket = self:currentBucket()
-  self.L = TouchControls.defaultLayout(sw, sh, ox, oy, bucket.scale, self.shoulders)
+  self.L = TouchControls.defaultLayout(sw, sh, ox, oy, bucket.scale, self.shoulders, hasFace(self.generation))
   if bucket.positions then
+    if hasFace(self.generation) then
+      for _, name in ipairs({ "a", "b" }) do
+        local p = bucket.positions[name]
+        if p then self.L[name].cx, self.L[name].cy = ox + p.x * sw, oy + p.y * sh end
+      end
+      placeFace(self.L)
+      for _, name in ipairs({ "x", "y" }) do clampZone(self.L[name], ox, oy, ox + sw, oy + sh) end
+    end
     for _, name in ipairs(self:controls()) do
       local p = bucket.positions[name]
       local zone = self.L[name]
@@ -624,6 +663,143 @@ local function inSquircle(zone, x, y, slop)
   local halfW = zone.w * 0.54 * slop
   local halfH = (zone.h or (zone.w * 0.50)) * 0.54 * slop
   return math.abs(x - zone.cx) <= halfW and math.abs(y - zone.cy) <= halfH
+end
+
+local function binds(ctl, btn)
+  if ctl.decorative then return false end
+  for _, name in ipairs(ctl.buttons) do if name == btn then return true end end
+  return false
+end
+
+local function skinButton(page, btn)
+  local any
+  for _, ctl in ipairs(page.controls) do
+    if binds(ctl, btn) then
+      if #ctl.buttons == 1 then return ctl end
+      any = any or ctl
+    end
+  end
+  return any
+end
+
+local FACE_PAIRS = {
+  { x = { 0.55, -0.55 }, y = { -0.55, 0.55 } },
+  { x = { 0.6, 0 }, y = { -0.6, 0 } },
+  { x = { 0, -0.6 }, y = { 0, 0.6 } },
+}
+local FACE_ALONE = { { x = { 0, 0 }, y = { 0, 0 } } }
+
+local function clearOf(zone, boxes, x0, y0, x1, y1)
+  local r = zone.w * 0.58
+  if zone.cx - r < x0 or zone.cx + r > x1 or zone.cy - r < y0 or zone.cy + r > y1 then
+    return false
+  end
+  for _, box in ipairs(boxes) do
+    if zone.cx + r > box[1] and zone.cx - r < box[3]
+       and zone.cy + r > box[2] and zone.cy - r < box[4] then return false end
+  end
+  return true
+end
+
+local function nearestFace(names, a, b, w, boxes, x0, y0, x1, y1)
+  local midX, midY = (a.cx + b.cx) / 2, (a.cy + b.cy) / 2
+  local shapes = #names == 2 and FACE_PAIRS or FACE_ALONE
+  local best, bestAt
+  local step = math.max(4, w / 5)
+  for cy = y0, y1, step do
+    for cx = x0, x1, step do
+      local at = (cx - midX) ^ 2 + (cy - midY) ^ 2
+      if not bestAt or at < bestAt then
+        for _, shape in ipairs(shapes) do
+          local out, free = {}, true
+          for _, name in ipairs(names) do
+            local zone = { cx = cx + shape[name][1] * w, cy = cy + shape[name][2] * w, w = w }
+            out[name] = zone
+            free = free and clearOf(zone, boxes, x0, y0, x1, y1)
+          end
+          if free then best, bestAt = out, at; break end
+        end
+      end
+    end
+  end
+  return best
+end
+
+local function findFace(self, page, ww, wh, ox, oy)
+  local a, b = skinButton(page, "a"), skinButton(page, "b")
+  if not (a or b) then return nil end
+  local names = {}
+  for _, name in ipairs({ "x", "y" }) do
+    if not skinButton(page, name) then names[#names + 1] = name end
+  end
+  if not names[1] then return nil end
+
+  local sx, sy, sw, sh = SafeArea.windowRect()
+  local x0, y0 = math.max(ox, sx), math.max(oy, sy)
+  local x1, y1 = math.min(ox + ww, sx + sw), math.min(oy + wh, sy + sh)
+  local dpadW = math.min(180, math.min(ww, wh) * 0.34)
+  local function zoneOf(ctl)
+    local cx, cy, halfW, halfH = TouchSkin.controlGeometry(page, ctl, ww, wh, ox, oy)
+    return { cx = cx, cy = cy,
+             w = math.max(dpadW * 0.3, math.min(dpadW * 0.46, halfW * 2, halfH * 2)) }
+  end
+  local za, zb = zoneOf(a or b), zoneOf(b or a)
+
+  local controls = {}
+  for _, ctl in ipairs(page.controls) do
+    if not ctl.decorative then
+      local cx, cy, halfW, halfH = TouchSkin.controlGeometry(page, ctl, ww, wh, ox, oy)
+      controls[#controls + 1] = { cx - halfW * ctl.reachLeft, cy - halfH * ctl.reachUp,
+                                  cx + halfW * ctl.reachRight, cy + halfH * ctl.reachDown }
+    end
+  end
+  local touch = { unpack(controls) }
+  if self.clearX then
+    touch[#touch + 1] = { self.clearX, self.clearY, self.clearX + self.clearW, self.clearY + self.clearH }
+  end
+  local all = { unpack(touch) }
+  local vx, vy, vw, vh = TouchSkin.viewport(ww, wh, ox, oy)
+  if vx then all[#all + 1] = { vx, vy, vx + vw, vy + vh } end
+
+  local diamond = { a = za, b = zb }
+  placeFace(diamond)
+  local out, free = {}, true
+  for _, name in ipairs(names) do
+    out[name] = diamond[name]
+    free = free and clearOf(out[name], all, x0, y0, x1, y1)
+  end
+  if free then return out end
+  for _, boxes in ipairs({ all, touch, controls }) do
+    for _, size in ipairs({ 1, 0.8, 0.65 }) do
+      local found = nearestFace(names, za, zb, za.w * size, boxes, x0, y0, x1, y1)
+      if found then return found end
+    end
+  end
+  for _, name in ipairs(names) do clampZone(out[name], x0, y0, x1, y1) end
+  return out
+end
+
+function TouchControls:skinFace()
+  if not hasFace(self.generation) or not self.active and not self.preview then return nil end
+  local page = TouchSkin.page()
+  if not page then return nil end
+  local ww, wh, ox, oy = surfaceRect()
+  local sx, sy, sw, sh = SafeArea.windowRect()
+  local key = table.concat({ ww, wh, ox, oy, sx, sy, sw, sh, self.clearX or "", self.clearY or "",
+                             self.clearW or "", self.clearH or "" }, ",")
+  if self.facePage ~= page or self.faceKey ~= key then
+    self.facePage, self.faceKey = page, key
+    self.faceZones = findFace(self, page, ww, wh, ox, oy)
+  end
+  return self.faceZones
+end
+
+local function skinFaceAt(self, x, y, wide)
+  local zones = self:skinFace()
+  for _, name in ipairs({ "x", "y" }) do
+    local zone = zones and zones[name]
+    if zone and inCircle(zone, x, y, wide and SLOP[name] or 1) then return name end
+  end
 end
 
 function TouchControls:hotbarItems()
@@ -785,8 +961,10 @@ end
 local function enterControl(self, ctl)
   local buzzed = false
   for _, btn in ipairs(ctl.buttons) do
-    if not self.held[btn] then buzzed = true end
-    pressBtn(self, btn)
+    if hasFace(self.generation) or btn ~= "x" and btn ~= "y" then
+      if not self.held[btn] then buzzed = true end
+      pressBtn(self, btn)
+    end
   end
   for _, key in ipairs(ctl.keys) do pressKey(key, true) end
   local switched = false
@@ -805,6 +983,15 @@ local function exitControl(self, ctl)
   for _, action in ipairs(ctl.hotkeys) do fireHotkey(self, action, false, ctl) end
 end
 
+local function inert(self, ctl)
+  if ctl.decorative then return true end
+  if hasFace(self.generation) or ctl.keys[1] or ctl.hotkeys[1] then return false end
+  for _, btn in ipairs(ctl.buttons) do
+    if btn ~= "x" and btn ~= "y" then return false end
+  end
+  return true
+end
+
 function skinHitSet(self, x, y, prev)
   local page = TouchSkin.page()
   if not page then return nil end
@@ -812,7 +999,7 @@ function skinHitSet(self, x, y, prev)
   local set = nil
   for _, ctl in ipairs(page.controls) do
     local held = (prev and prev[ctl]) == true
-    if not ctl.decorative
+    if not inert(self, ctl)
        and TouchSkin.hits(page, ctl, ww, wh, x, y, ox, oy, held) then
       set = set or {}
       set[ctl] = true
@@ -856,8 +1043,15 @@ function TouchControls:touchpressed(id, x, y)
     return
   end
   if TouchSkin.active then
-    local set = skinHitSet(self, x, y, nil)
-    if not set then return end
+    local face = skinFaceAt(self, x, y)
+    local set = not face and skinHitSet(self, x, y, nil)
+    if not set then
+      face = face or skinFaceAt(self, x, y, true)
+      if not face then return end
+      self.touches[id] = { control = face }
+      pressBtn(self, face)
+      return true
+    end
     local touch = { control = "skin" }
     self.touches[id] = touch
     applySkinSet(self, touch, set)
@@ -1045,7 +1239,18 @@ function TouchControls:draw()
   if not self:visible() then return end
   if TouchSkin.active then
     local mul = (self.preview and self.enabled == false) and 0.45 or 1
-    if self:drawSkin(mul) then return end
+    if self:drawSkin(mul) then
+      local zones = self.img and not self.controllerHidden and self:skinFace()
+      if zones then
+        love.graphics.push("all")
+        love.graphics.origin()
+        for _, name in ipairs({ "x", "y" }) do
+          if zones[name] then drawIcon(self.img[name], zones[name], self.held[name] ~= nil, mul) end
+        end
+        love.graphics.pop()
+      end
+      return
+    end
   end
   local L = self:layout()
   -- when the player disabled the overlay but the editor is previewing,

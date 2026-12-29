@@ -99,6 +99,8 @@ advance("a","a")
 while b.mode=="learn" do advance("b") end
 T.eq(b.result,"win","experience battle")
 T.check(reserve.exp>old,"Exp. Share grants reserve experience")
+T.check(hero.id==495 and b.leveled[hero],"the evolution waits for the end of the battle")
+require("src.core.game5.Progression").evolve(b.data,p,hero,{level=true})
 T.eq(hero.id,496,"evolution after battle")
 T.check(p.caught["496"] and b:valid(hero),"evolved member registers and validates")
 

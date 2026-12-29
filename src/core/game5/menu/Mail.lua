@@ -373,8 +373,8 @@ function Mailbox.pc(g)
       g.audio:effect(0x55c)
       tell(g,26)
       while true do
-        local choice,index=menu(g,40,{{27,29},{28,30}})
-        if index==false or choice==27 and Mailbox.open(g)=="leave" then return end
+        local choice=menu(g,40,{{27,29},{28,30}})
+        if choice==27 and Mailbox.open(g)=="leave" then return end
         if choice~=27 then break end
       end
     elseif own==5 then

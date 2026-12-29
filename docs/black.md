@@ -226,7 +226,8 @@ touch, audio and graphics still need testing on each target platform.
 | Walk | Arrows, WASD or tap the field |
 | Confirm or interact | Z, Enter or Space |
 | Cancel | X or Backspace |
-| Open the field menu | Esc |
+| Open the field menu | Esc, C or controller X |
+| Open the Ready list | Y or controller Y |
 | Open RECOMP from the menu or Options | Tab |
 | Switch between single and stacked screens | F6 |
 | Adjust speed | 0 and 1 |
@@ -244,7 +245,7 @@ temporary and backup copies before changing builds. Keep them private.
 The default [save root](heartgold.md#save-sync) is shared with HeartGold.
 The two games keep separate slots.
 
-* Black stores adventures in `saves/black/slotN.lua`. The DS games ignore
+* Black stores adventures in `saves/black/slotN.lua`. Black ignores
   the `--slot` shortcut flag. An older single-file `save_black.lua` may
   still be active before slot registration. A valid schema 1 adventure
   upgrades in memory, and new saves use schema 2.
@@ -304,8 +305,8 @@ or tap the Pokémon to see it, and again to go back.
 ## Ready button
 
 Press **Y** in the field to open your list of shortcuts, on the keyboard
-or a controller. With one shortcut it is used at once. On a touch screen,
-open the field menu and tap **Y** in its footer.
+or a controller. With one shortcut it is used at once. The touch pad
+has a **Y** button, and so does the footer of the field menu.
 
 To add or remove a shortcut, press **Y** or tap the box on the pages of
 the Bag, the Summary, the Pokédex list, the Trainer Card and the

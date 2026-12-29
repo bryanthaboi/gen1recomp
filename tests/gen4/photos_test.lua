@@ -1,12 +1,10 @@
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/photos_test.lua
+-- HEARTGOLD_ROM or SOULSILVER_ROM=/path/to/your.nds luajit tests/gen4/photos_test.lua
 -- Cameron, the studio and Jasmine take a photo with the real scripts, and the
 -- album shows, moves and deletes them by key and by touch.
-local T=require("tests.harness").suite("HeartGold photos")
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom then T.finish();return end
-local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
+local Johto=require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label.." photos")
+local cart=Johto.open()
+if not cart then T.finish();return end
 local Run=require("tests.gen4.support.field_run")
 local goldenrod=require("tests.gen4.support.goldenrod_save")
 local Actors=require("src.core.game4.Actors")
@@ -31,6 +29,7 @@ end
 
 local function start(map,x,z,dir,change)
   local p=goldenrod(0,155)
+  p.version=cart.version
   p.map,p.x,p.z,p.dir,p.name=map,x,z,dir,"Ethan"
   if change then change(p) end
   local r

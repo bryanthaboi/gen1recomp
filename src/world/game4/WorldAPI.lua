@@ -327,33 +327,44 @@ function N.busy(game)
   return not N.idle(game) and "script" or nil
 end
 
-function N.overview(game)
+function N.overview(game, map, all)
   local p, world = game.player, game.world
-  local left, top, right, bottom = world:bounds(p.map)
+  local left, top, right, bottom = world:bounds(map)
   if not left then return end
   local warps, markers = {}, {}
-  for _, warp in ipairs(world:warps(p.map)) do
+  for _, warp in ipairs(world:warps(map)) do
     warps[warp.x .. ":" .. warp.z] = true
     markers[#markers + 1] = { kind = "warp", x = warp.x, y = warp.z }
   end
-  for _, object in ipairs(world:objects(p.map)) do
-    if object.item then markers[#markers + 1] = { kind = "item", x = object.x, y = object.z } end
+  for _, object in ipairs(world:objects(map)) do
     if object.trainer then
       markers[#markers + 1] = { kind = "trainer", x = object.x, y = object.z, facing = object.dir,
-        id = Ids.map(p.map) .. "_obj_" .. tostring(object.id), trainerId = object.trainer, name = N.words(game, 729, object.trainer),
+        id = Ids.map(map) .. "_obj_" .. tostring(object.id), trainerId = object.trainer, name = N.words(game, 729, object.trainer),
         sprite = object.look or Actors.sprite(p, object.sprite),
         defeated = p.trainers[tostring(object.trainer)] and true or false }
     end
   end
-  for _, spot in ipairs(game.events:mapData(p.map).background) do
-    if spot.kind == 2 and not p.flags[tostring(spot.id - 7200)] then
-      markers[#markers + 1] = { kind = "hidden", x = spot.x, y = spot.z }
+  local shown = {}
+  for _, object in ipairs(world:objects(map)) do shown[object] = true end
+  for _, object in ipairs(world:allObjects(map)) do
+    local taken = object.item and (type(p.taken) == "table" and p.taken[map .. ":" .. object.id]
+      or object.flag ~= 0 and p.flags[tostring(object.flag)]) and true or false
+    if object.item and (shown[object] or taken and all) then
+      markers[#markers + 1] = { kind = "item", x = object.x, y = object.z, taken = taken,
+        id = Ids.map(map) .. "_obj_" .. tostring(object.id), item = N.item(game, object.item), count = object.quantity }
+    end
+  end
+  for _, spot in ipairs(game.events:mapData(map).background) do
+    local taken = spot.kind == 2 and p.flags[tostring(spot.id - 7200)] and true or false
+    if spot.kind == 2 and (all or not taken) then
+      markers[#markers + 1] = { kind = "hidden", x = spot.x, y = spot.z, taken = taken,
+        id = Ids.map(map) .. "_hidden_" .. spot.id, item = N.item(game, field("HiddenItems")[spot.id]), count = 1 }
     end
   end
   return { left = left, top = top, width = right - left, height = bottom - top, at = function(x, z)
     if warps[x .. ":" .. z] then return "+" end
-    local cell, tile = world:cell(p.map, x, z), world:tile(p.map, x, z)
-    if not cell or cell.map ~= p.map or not tile then return " " end
+    local cell, tile = world:cell(map, x, z), world:tile(map, x, z)
+    if not cell or cell.map ~= map or not tile then return " " end
     if world.water[tile % 256] then return "~" end
     return tile < 0x8000 and "." or " "
   end }, markers

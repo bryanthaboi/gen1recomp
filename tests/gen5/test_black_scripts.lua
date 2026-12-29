@@ -54,6 +54,7 @@ local function host()
       if Scenes.active(self.mode) then
         if self.mode=="cutin" then self.time=self.time+1/60 end
         Scenes.update(self,1/60,true)
+      elseif self.mode=="services" then self:resume(answer and 1)
       else self:resume(answer) end
     end
     error("event did not complete")

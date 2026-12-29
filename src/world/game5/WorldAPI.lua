@@ -358,8 +358,9 @@ function N.busy(game)
   return not N.idle(game) and "script" or nil
 end
 
-function N.overview(game)
-  local p, field = game.player, game.field
+function N.overview(game, map, all)
+  local field = game.field
+  local p = map == game.player.map and game.player or probe(game, map, 0, 0)
   local zone = field:zone(p.map)
   local left, top, right, bottom = 0, 0, 0, 0
   if zone.matrix.owners then
@@ -407,25 +408,39 @@ function N.overview(game)
       end
     end
   end
+  local name = Lifecycle.mapId(game, map)
   local Rewards = require("src.core.game5.script.Rewards")
   for _, actor in ipairs(field:actors(p)) do
     local x, y = spot(actor)
-    if x and actor.script and actor.script >= 7000 and actor.script <= 7305 then
-      markers[#markers + 1] = { kind = "item", x = x, y = y }
-    end
     local number = x and require("src.core.game5.script.Trainers").number(actor)
     if number then
       markers[#markers + 1] = { kind = "trainer", x = x, y = y, facing = actor.dir,
-        id = Lifecycle.mapId(game) .. "_obj_" .. tostring(actor.id), trainerId = number, name = N.words(game, 190, number),
+        id = name .. "_obj_" .. tostring(actor.id), trainerId = number, name = N.words(game, 190, number),
         sprite = actor.look or N.sprite(game, actor.model) and actor.model or nil,
         defeated = p.defeatedTrainers and p.defeatedTrainers[number] and true or false }
     end
   end
+  local function pickup(kind, row, script, id, taken)
+    local x, y = spot(row)
+    if not x or taken and not all then return end
+    local item, count = Rewards.holds(game.cart, script)
+    markers[#markers + 1] = { kind = kind, x = x, y = y, id = name .. id, taken = taken,
+      item = Records.name(game, "item", item), count = count }
+  end
+  local shown = {}
+  for _, actor in ipairs(field:actors(p)) do shown[actor.id] = actor end
+  for _, actor in ipairs(zone.list) do
+    if actor.script and actor.script >= 7000 and actor.script <= 7305 then
+      local taken = actor.flag ~= 0 and p.flags[actor.flag] and true or false
+      if shown[actor.id] or taken then
+        pickup("item", shown[actor.id] or actor, actor.script, "_obj_" .. tostring(actor.id), taken)
+      end
+    end
+  end
   for _, sign in ipairs(zone.signs) do
-    local x, y = spot(sign)
-    if x and sign.script >= 8000 and sign.script <= 8176
-        and not p.flags[Rewards.hiddenFlag(game.cart, sign.script)] then
-      markers[#markers + 1] = { kind = "hidden", x = x, y = y }
+    if sign.script >= 8000 and sign.script <= 8176 then
+      pickup("hidden", sign, sign.script, "_hidden_" .. sign.id,
+        p.flags[Rewards.hiddenFlag(game.cart, sign.script)] and true or false)
     end
   end
   local at = probe(game, p.map, p.x, p.y)

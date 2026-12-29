@@ -26,7 +26,7 @@ for _,t in ipairs({0,10,20,35,45,60,70,80,95,105,120}) do
   table.insert(moves[35],{t,1441,-300,115})
 end
 
-local immediate = {exp=1389,heal=1391,run=1386,stats=1351,release=1383}
+local immediate = {heal=1391,run=1386,stats=1351,release=1383}
 
 function Sound.update(b,from,to)
   local a,e=b.audio,b.effect
@@ -70,26 +70,29 @@ function Sound.update(b,from,to)
       if at(Capture.shakes[i]/60) then a:effect(1384) end
     end
     if e.shakes==3 and at(Capture.stars/60) then a:effect(1396) end
+  elseif e.kind=="status" then
+    if e.changed and not b.p.noScene and at(0) then a:effect(e.up and 1557 or 1558) end
   elseif e.kind=="faint" then
-    if at(Motion.faint(e)) then a:effect(1388) end
+    if at(0) then a:cry(e.target.id,"faint") end
+    if at(Motion.sink) then a:effect(1388) end
   elseif e.kind=="exp" then
-    if at(34/60) then a:stopEffect(1389) end
+    if e.target==b.hero then
+      if at(0) then a:effect(1389) end
+      if at(b.duration) then a:stopEffect(1389) end
+    end
   end
 end
 
 function Sound.start(b)
   local a,e=b.audio,b.effect
   if not (a and e) then return end
-  if e.kind=="faint" then a:cry(e.target.id,"faint")
-  elseif e.kind=="caught" then a:fanfare(1304)
+  if e.kind=="caught" then a:fanfare(1304)
   elseif e.kind=="level" or e.kind=="learn" then
     if e.kind=="level" then
       a:effect(1390)
       if not b.p.noScene then a:effect(1553) end
     end
     a:fanfare(1301)
-  elseif e.kind=="status" and e.changed and not b.p.noScene then
-    a:effect(e.up and 1557 or 1558)
   elseif immediate[e.kind] then a:effect(immediate[e.kind]) end
   if b.elapsed==0 then Sound.update(b,-1,0) end
 end
@@ -102,7 +105,7 @@ function Sound.finish(b)
   local t=b.elapsed+1e-8
   if e.kind=="hit" and t<Timing.impact(e,b.p.noScene) then a:effect(1380)
   elseif e.kind=="enter" and t<Motion.release(e) then a:cry(e.target.id)
-  elseif e.kind=="exp" and t<34/60 then a:stopEffect(1389) end
+  elseif e.kind=="exp" and t>0 and t<b.duration then a:stopEffect(1389) end
 end
 
 return Sound

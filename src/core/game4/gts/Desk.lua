@@ -61,6 +61,8 @@ local function report(self,out,quiet)
   elseif out.what=="not_saved" then self:tell(38) end
 end
 
+Desk.during,Desk.report=busy,report
+
 local function lines(page,n,key)
   if key=="up" then return math.max(1,page.at-1) elseif key=="down" then return math.min(n,page.at+1) end
   return page.at

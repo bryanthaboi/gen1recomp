@@ -1,13 +1,14 @@
 -- Mod screens, start menu rows and options rows in the real HeartGold game.
 package.path="./?.lua;./?/init.lua;"..package.path
-local path=os.getenv("HEARTGOLD_ROM")
-if not path then print("HeartGold mod screens skipped (set HEARTGOLD_ROM)") return end
+local version=require("tests.gen4.support.johto").version
+local path=os.getenv(version:upper().."_ROM")
+if not path then print("HeartGold mod screens skipped (set HEARTGOLD_ROM or SOULSILVER_ROM)") return end
 local T=require("tests.modkit")
 love.audio=nil
 local DSHost=require("src.mods.DSHost")
-require("src.core.GameVersion").set("heartgold")
+require("src.core.GameVersion").set(version)
 local f=assert(io.open(path,"rb"))
-local cart=require("src.import.gen4.Cart").open(f:read("*a"))
+local cart=require("src.import.gen4.Cart").open(f:read("*a"),version)
 f:close()
 local MOD=[[
   local mod=...
@@ -32,11 +33,11 @@ local MOD=[[
 ]]
 
 love.filesystem.write("mods/probe/manifest.json",[[{"id":"probe","name":"Screens","version":"1.0",
-  "api":3,"games":["heartgold"],"entry":"main.lua"}]])
+  "api":3,"games":["gen4"],"entry":"main.lua"}]])
 love.filesystem.write("mods/probe/main.lua",MOD)
 local r=require("tests.gen4.support.field_run").new(cart,require("tests.gen4.support.goldenrod_save")(0,155))
 local game=r.game
-DSHost.start(game,"heartgold")
+DSHost.start(game,version)
 local DSScreens=require("src.mods.DSScreens")
 local probe=assert(game.mods and game.mods.exports.probe)
 
