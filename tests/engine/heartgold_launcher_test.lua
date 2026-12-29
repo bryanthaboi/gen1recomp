@@ -142,8 +142,6 @@ T.eq(require("src.online.TeamPick").readSlot("heartgold", "slot1"), nil,
   "online team selection cannot use a preview save")
 T.eq(require("src.online.ArenaBoot").profile({version="heartgold", engine=1}), nil,
   "a legacy arena cannot load a preview")
-T.eq(require("src.box.Service"):read({version="heartgold"}), nil,
-  "BOX cannot load a preview save")
 imp:_importSave("heartgold", "unrelated.sav")
 T.check(imp.saveNotice.heartgold and not imp.saveNotice.heartgold.ok,
   "external saves cannot be routed to a different engine")

@@ -5,6 +5,7 @@ local Store = require("src.box.Store")
 local Transaction = require("src.box.Transaction")
 local Records = require("src.box.Records")
 local Catalog = require("src.box.Catalog")
+local DS = require("src.box.DS")
 
 local Service = {}
 Service.__index = Service
@@ -33,7 +34,7 @@ end
 
 function Service.sources()
   local out = {}
-  for _, version in ipairs(GameVersion.standardOrder()) do
+  for _, version in ipairs(GameVersion.ORDER) do
     for _, slot in ipairs(SaveData.listSlots(version)) do
       if slot.exists then
         out[#out + 1] = { version = version, slotId = slot.id,
@@ -59,7 +60,7 @@ function Service.sources()
 end
 
 function Service:read(source)
-  if type(source) ~= "table" or not GameVersion.isStandard(source.version) then return nil, "Choose a save." end
+  if type(source) ~= "table" or not GameVersion.VERSIONS[source.version] then return nil, "Choose a save." end
   if source.cartId and SaveData.slotSealBroken(source.cartId, source.slotId) then
     return nil, "This save's seal is broken."
   end
@@ -75,6 +76,10 @@ function Service:read(source)
     return nil, "The save's generation does not match."
   end
   if GameVersion.generation(source.version) == 3 then pcall(require("src.save_convert.Gen3Save").repairJapaneseNames, save) end
+  if DS.is(GameVersion.generation(source.version)) then
+    save, why = DS.open(source.version, save)
+    if not save then return nil, why end
+  end
   return save, nil, body
 end
 
@@ -92,6 +97,10 @@ function Service:commit(nextState, source, before, nextSave)
     nextState.syncMembers = nextState.syncMembers or {}
     nextState.syncMembers[source.version .. "/" .. id] = { version = source.version,
       playthroughId = id, path = source.path, cartId = cart, slotId = source.slotId }
+  end
+  if source and DS.is(GameVersion.generation(source.version)) then
+    local fine, refused = DS.check(source.version, nextSave)
+    if not fine then return nil, refused end
   end
   nextState.savedAt = os.time()
   local valid, why = Store.validate(nextState)
@@ -121,6 +130,7 @@ function Service:audit(source, refs, kind)
       local entry = Store.at(self.state, ref.box, ref.slot)
       if entry and entry.generation == generation then mon, version = entry.mon, source.version end
     end
+    if mon and kind == "pc" and DS.is(generation) then mon = DS.pack(version, save, mon) end
     if mon then
       local fatal, fixes = Catalog.check(version, mon)
       if fatal then return {} end
@@ -144,12 +154,18 @@ function Service:deposit(source, refs, box, expectedBody, repair)
     if not slot then return nil, "That Box does not have enough room." end
     local mon = Records.at(save, generation, ref)
     if not mon then return nil, "A selected Pokémon is missing." end
+    local starter = DS.is(generation) and mon.isStarter and save.meta and save.meta.playthroughId or nil
+    if DS.is(generation) then
+      local packed, packWhy = DS.pack(source.version, save, mon)
+      if not packed then return nil, packWhy end
+      mon = packed
+    end
     if repair then
       local fixed, fixWhy = Catalog.repair(source.version, mon)
       if not fixed then return nil, fixWhy end
       mon = fixed
     end
-    if ref.where == "party" then mon = Records.enterBox(source.version, generation, Store.copy(mon)) end
+    if ref.where == "party" and not DS.is(generation) then mon = Records.enterBox(source.version, generation, Store.copy(mon)) end
     local legal, why = Catalog.compatible({ generation = generation, mon = mon }, source.version)
     if not legal then return nil, why end
     local identity, returned = Records.identity(generation, mon), nil
@@ -170,6 +186,7 @@ function Service:deposit(source, refs, box, expectedBody, repair)
     entry.version, entry.generation, entry.slotId, entry.cartId = source.version, generation, source.slotId, sourceCart(source)
     entry.mon, entry.display = Store.copy(mon), Catalog.describe(source.version, mon)
     if returned then nextState.departures[returned] = nil else nextState.nextId = nextState.nextId + 1 end
+    if starter then entry.starterOf = starter end
     if generation == 3 then entry.depositorId = require("src.box.Gifts").trainerId(save) end
     nextState.boxes[box].mons[slot] = entry
   end
@@ -183,6 +200,7 @@ function Service:withdraw(source, refs, pcBox, repair)
   local save, why, body = self:read(source)
   if not save then return nil, why end
   local nextState, entries, ids = Store.copy(self.state), {}, {}
+  local arriving = GameVersion.generation(source.version)
   for _, ref in ipairs(refs) do
     local entry = Store.at(nextState, ref.box, ref.slot)
     if not entry or ids[entry.id] then return nil, "A selected Box Pokémon is missing." end
@@ -204,6 +222,14 @@ function Service:withdraw(source, refs, pcBox, repair)
     if not ok then return nil, err end
     ids[entry.id] = true
     entries[#entries + 1] = entry
+    if DS.is(arriving) then
+      local native, nativeWhy = DS.unpack(source.version, entry.mon)
+      if not native then return nil, nativeWhy end
+      if entry.starterOf and save.meta and entry.starterOf == save.meta.playthroughId and not DS.hasStarter(save) then
+        native.isStarter = true
+      end
+      entries[#entries] = { mon = native }
+    end
     nextState.departures = nextState.departures or {}
     nextState.departures[entry.id] = { entry = Store.copy(entry), identity = Records.identity(entry.generation, entry.mon), path = source.path }
     nextState.boxes[ref.box].mons[ref.slot] = nil
@@ -220,11 +246,26 @@ function Service:movePC(source, refs, target, expectedBody)
   if not save then return nil, why end
   if expectedBody and body ~= expectedBody then return nil, "That save changed. Reload before moving." end
   local generation = GameVersion.generation(source.version)
-  local count, capacity = generation == 1 and 12 or 14, generation == 3 and 30 or 20
+  local count, capacity = Records.layout(generation, save)
   local function whole(n, hi) return type(n) == "number" and n == math.floor(n) and n >= 1 and n <= hi end
   if type(target) ~= "table" or target.where ~= "party"
       and not (whole(target.box, count) and whole(target.index, capacity)) then
     return nil, "Choose a valid destination PC box."
+  end
+  if DS.is(generation) then
+    local nextSave = Store.copy(save)
+    local mons, moveWhy = DS.take(nextSave, generation, refs)
+    if not mons then return nil, moveWhy end
+    local ok
+    if target.where == "party" then ok, moveWhy = DS.join(nextSave, generation, mons)
+    else
+      for i, ref in ipairs(refs) do if ref.where == "party" then DS.rest(source.version, mons[i]) end end
+      ok, moveWhy = DS.put(nextSave, generation, target.box, target.index, mons)
+    end
+    if not ok then return nil, moveWhy end
+    moveWhy = DS.kept(nextSave, generation)
+    if moveWhy then return nil, moveWhy end
+    return self:commit(Store.copy(self.state), source, body, DS.sync(nextSave, generation))
   end
   local mons = {}
   for i, ref in ipairs(refs) do
@@ -486,10 +527,19 @@ function Service:deployPreset(source, index)
     if not row then return nil, "A preset member is currently outside Box storage." end
     local ok, err = Catalog.compatible(row.entry, source.version)
     if not ok then return nil, err end
-    if row.entry.mon.isEgg then return nil, "Hatch eggs before deploying a team." end
+    if row.entry.mon.isEgg or row.entry.mon.egg then return nil, "Hatch eggs before deploying a team." end
     local mon = Store.copy(row.entry.mon)
     local d = Catalog.describe(source.version, mon)
-    if row.entry.generation == 3 then
+    if DS.is(row.entry.generation) then
+      local packed = mon
+      mon, err = DS.unpack(source.version, packed)
+      if not mon then return nil, err end
+      if row.entry.starterOf and save.meta and row.entry.starterOf == save.meta.playthroughId and not DS.hasStarter(nextSave) then
+        mon.isStarter = true
+      end
+      ok, err = DS.join(nextSave, row.entry.generation, { mon })
+      if not ok then return nil, err end
+    elseif row.entry.generation == 3 then
       if not d.hp then return nil, "Import complete species data before deploying this team." end
       mon.level, mon.maxHp, mon.hp = d.level, d.hp, d.hp
       for _, key in ipairs({ "attack", "defense", "speed", "spAtk", "spDef" }) do mon[key] = d[key] end
@@ -498,13 +548,15 @@ function Service:deployPreset(source, index)
       mon.hp = math.min(tonumber(mon.hp) or d.hp, d.hp)
       if row.entry.generation == 2 then Records.leaveBox(source.version, 2, mon) end
     else return nil, "Import complete species data before deploying this team." end
-    nextSave.party[#nextSave.party + 1] = mon
+    if not DS.is(row.entry.generation) then nextSave.party[#nextSave.party + 1] = mon end
     Records.registerReceived(nextSave, row.entry.generation, mon)
     nextState.departures = nextState.departures or {}
     nextState.departures[row.entry.id] = { entry = Store.copy(row.entry),
-      identity = Records.identity(row.entry.generation, mon), path = source.path }
+      identity = Records.identity(row.entry.generation, row.entry.mon), path = source.path }
     nextState.boxes[row.box].mons[row.slot] = nil
   end
+  local generation = GameVersion.generation(source.version)
+  if DS.is(generation) then DS.sync(nextSave, generation) end
   nextState.revision = nextState.revision + 1
   return self:commit(nextState, source, body, nextSave)
 end

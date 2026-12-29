@@ -490,7 +490,7 @@ with no connection:
 
 Not available:
 
-- A save editor, custom carts and the launcher's BOX.
+- A save editor and custom carts.
 - Searching Battle Videos by location. It would publish where players live, so videos carry no
   place and the button is hidden.
 - The two courses that only a Pokéwalker can use, Yellow Forest and Winner's Path.

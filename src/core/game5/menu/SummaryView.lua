@@ -237,6 +237,7 @@ for _,v in ipairs({4,5}) do origins[v]={0x7534,true} end
 for _,v in ipairs({7,8}) do origins[v]={0x7535} end
 for _,v in ipairs({10,11,12}) do origins[v]={0x7537} end
 origins[15]={0x7538,true}
+View.origins=origins
 
 local function story(g,mon)
   local own=Identity.own(g.player,mon)
