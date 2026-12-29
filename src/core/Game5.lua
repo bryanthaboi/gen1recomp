@@ -36,6 +36,7 @@ local Services = require("src.core.game5.Services")
 local Profile = require("src.core.game5.Profile")
 local Persistence = require("src.core.game5.Persistence")
 local Lifecycle = require("src.core.game5.Lifecycle")
+local WeatherView = require("src.core.game5.field.WeatherView")
 local DSHooks = require("src.mods.DSHooks")
 local unpack = table.unpack or unpack
 local Game5 = {}
@@ -237,6 +238,7 @@ function Game5:place(target)
   -- height on this map only, including a return after a failed warp.
   p.liftHeight = p.map=="zone:97" and (target.liftHeight or p.liftHeight) or nil
   self.banner, self.steps = self.time, 0
+  self.crossed=target.seamless
   local reloaded = Lifecycle.warped(self,from)
   self:scene("field")
   if reloaded then reloaded() end
@@ -884,6 +886,7 @@ function Game5:step(dt)
   self.audio:advance(dt)
   if self.audio.roadMovement then self.audio:roadMovement(dt,self.motion~=nil) end
   require("src.core.game5.audio.Layers").update(self.audio,dt)
+  WeatherView.update(self,dt)
   if self.background=="opening" then
     if self.time>=Opening.duration then openTitle(self)
     else self:music(Opening.music(self.time)) end

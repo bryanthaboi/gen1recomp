@@ -14,6 +14,7 @@ local GameViewport = require("src.render.GameViewport")
 local Scenes = require("src.core.game5.Scenes")
 local Arrival = require("src.core.game5.Arrival")
 local Gift = require("src.core.game5.Gift")
+local WeatherView = require("src.core.game5.field.WeatherView")
 local UnionPlaza = require("src.core.game5.field.UnionPlaza")
 local View = {}
 local floor, sin = math.floor, math.sin
@@ -365,6 +366,7 @@ local function world(g)
   local motion=g.motion
   local t=motion and (1-motion.elapsed/motion.duration) or 0
   g.field:draw(g.player,g.time,motion and t*motion.x or 0,motion and t*motion.y or 0,motion and motion.duration,motion)
+  WeatherView.draw(g.field,g.player.map)
   if g.mode=="field" then
     Route.draw(g)
   end

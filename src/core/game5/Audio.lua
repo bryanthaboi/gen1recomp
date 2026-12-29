@@ -461,11 +461,15 @@ local function advance(f, dt)
   return f.from + (f.goal - f.from) * t, f
 end
 
+-- Overlay 21 0x021a25bc loops these for the weather in Black.
+local weatherLoops = {[0x690]=true, [0x691]=true, [0x6e3]=true, [0x6e4]=true, [0x720]=true}
+
 -- FieldSystem_ProcessSoundplateAtCoords runs a looping SE separately
 -- from the map song. Changing distance adjusts gain without restarting it.
 function Audio:ambient(id, volumeLevel, musicLevel)
   if not self.archive or self.sfxGain == 0 then return end
-  if id and (type(id) ~= "number" or id % 1 ~= 0 or id < 2132 or id > 2135) then return end
+  if id and (type(id) ~= "number" or id % 1 ~= 0
+    or (id < 2132 or id > 2135) and not (self.profile ~= heartgold and weatherLoops[id])) then return end
   local env = self.environment
   if id and (not env or env.id ~= id) then
     local ok, nextEnv = pcall(newAmbient, self, id)
