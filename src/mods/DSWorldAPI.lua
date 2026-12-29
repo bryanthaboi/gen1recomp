@@ -104,6 +104,23 @@ function M.party(N, game)
   return rows
 end
 
+function M.canStep(N, game, _, x, y, dir, from)
+  if not integer(x) or not integer(y) then return nil, "invalid position" end
+  if not dirs[dir] then return nil, "invalid direction" end
+  if from ~= nil and type(from) ~= "table" then return nil, "invalid starting place" end
+  from = from or {}
+  local rail = from.rail
+  if rail ~= nil and not (type(rail) == "table" and integer(rail.line, 0) and integer(rail.distance) and integer(rail.lane))
+    or from.elevation ~= nil and type(from.elevation) ~= "number" then return nil, "invalid starting place" end
+  local map = game.player.map
+  if from.mapId ~= nil and from.mapId ~= N.name(game, map) then map = N.map(game, from.mapId) end
+  if not map then return nil, "unknown map: " .. tostring(from.mapId) end
+  local to, why = N.step(game, map, x, y, dir, from)
+  if not to then return nil, why end
+  to.mapId, to.map = N.name(game, to.map), nil
+  return to
+end
+
 function M.dayCare(N, game)
   local care = N.dayCare(game)
   local out = { boarders = {}, compatibility = care.compatibility, eggWaiting = care.egg,

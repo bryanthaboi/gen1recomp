@@ -168,7 +168,6 @@ function Rewards.hiddenFlag(cart,id)
   return r.u16(at+2+2*6+4)
 end
 
--- What an Item Ball or a hidden spot has, by its script.
 function Rewards.holds(cart,id)
   local s={g={cart=cart}}
   if id<8000 then

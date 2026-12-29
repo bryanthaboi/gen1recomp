@@ -55,8 +55,6 @@ local function stations(p)
   return johto
 end
 
--- What can be heard here, as {id, name, show}. A station with several shows
--- keeps the name of its first as its ID.
 function Radio.heard(p,text,playing)
   local list,found = {},false
   for i,s in ipairs(stations(p)) do
@@ -398,7 +396,6 @@ function Radio:leave()
   self.active,self.station,self.thread,self.drag = false,nil,nil,nil
 end
 
--- The needle straight to a station, or the radio off without one.
 function Radio:tune(id)
   self:enter()
   for _,s in ipairs(id and self.stations or {}) do

@@ -649,7 +649,8 @@ chain. Registration returns a function that removes the wrapper.
 `mod.input:tap(game, button)` queues a press. Hold with
 `local token = mod.input:press(game, button)` and release with
 `mod.input:release(token)`. Accepted names are `up`, `down`, `left`,
-`right`, `a`, `b`, `start` and `select`.
+`right`, `a`, `b`, `start`, `select`, and in the DS games also `x`, `y`, `l` and
+`r`. The GBA games take `l` and `r`. A button the game doesn't have raises an error.
 
 For the HUD, `view.width` and `view.height` describe the window. Use `gameX`, `gameY`,
 `gameWidth` and `gameHeight` on `view` for the primary 256 × 192 display
@@ -916,6 +917,28 @@ times:
 `OUTBREAK` is there once the outbreaks have started, with today's place and
 species. The week siblings give their item once. After all seven, each gives a Ribbon on
 their day, and `item` is absent.
+
+### Steps
+
+`mod.world:canStep(x, y, dir)` tells where one step from any tile of the
+player's map leads. It counts ledges, height, railings, people and the way the
+player travels now. It changes nothing, and doesn't ask the `movement.collision`
+hook. It returns `nil` and a reason, `blocked`, `person` or `boundary` for a map that isn't
+open, or a row:
+
+- `mapId`, `x`, `y` and `facing` after the step
+- `jump` over a ledge, which lands two tiles away
+- `warp` through a door or stairs
+- `elevation` in HeartGold, and `rail` on a curved path in Black, like that of
+  `current()`
+
+To go on from there, pass the row as the fourth argument:
+`mod.world:canStep(to.x, to.y, "up", to)`. That keeps the floor of a bridge, the path
+where two cross, and the map. Without it the player's own tile counts
+as where they stand, and any other tile as its ground or its first path.
+
+On a curved path a direction follows the path as the buttons do. Two steps can end on
+the same tile there, since a path has more places than the map has tiles.
 
 ### Day Care and Eggs
 
