@@ -1,7 +1,7 @@
 -- Earn a fresh Route 1 catch or reuse an isolated Black smoke checkpoint.
 -- A copy is used in memory. All travel uses clock ticks and key presses.
 -- BLACK_ROM=<IRBO> luajit tests/gen5/test_black_progress.lua
--- BLACK_CHECKPOINT also accepts the third, fifth, and sixth Gym
+-- BLACK_CHECKPOINT also accepts the third, fifth, sixth and seventh Gym
 -- exits, the cave exit and the Icirrus Center exit before the seventh Gym.
 -- The mountain crossing uses the winter map.
 local checkpoint,rom=os.getenv("BLACK_CHECKPOINT"),os.getenv("BLACK_ROM")
@@ -142,13 +142,16 @@ local function save()
   press("f2")
   assert(g.hint=="Game loaded" and g.player~=p and g.player.map==p.map and g.player.x==p.x and g.player.y==p.y)
 end
-press("z")
-press("z")
-for _=1,150 do tick() end
-assert(g.mode=="titlesave" and g.continue and not g.recovered,state())
-press("z")
-wait()
-check("Continue")
+local function continueGame()
+  press("z")
+  press("z")
+  for _=1,150 do tick() end
+  assert(g.mode=="titlesave" and g.continue and not g.recovered,state())
+  press("z")
+  wait()
+  check("Continue")
+end
+continueGame()
 local function awaitMode(mode)
   for _=1,240 do
     if g.mode==mode then return end
@@ -178,11 +181,18 @@ local function useOnLead(item)
 end
 local input={
   press=press,wait=wait,tick=tick,walk=walk,check=check,save=save,talk=talk,useOnLead=useOnLead,
+  fought=fought,
 }
 local function late()
   require("tests.support.black_late")(g,input)
   g:reset()
-  print("PASS Black through the seventh Gym exit")
+  g=Game5.new()
+  g:init(cart,{})
+  continueGame()
+  assert(g.player.map=="zone:205" and g.player.x==179 and g.player.y==146)
+  assert(g.player.badges[7] and g.player.vars[0x40a7]==9 and g.player.vars[0x4035]==790)
+  g:reset()
+  print("PASS Black through the tower summit and Continue")
 end
 local function middle()
   require("tests.support.black_middle")(g,input)
@@ -192,7 +202,8 @@ local function middle()
 end
 if checkpoint and g.player.badges[6] and (
     g.player.map=="zone:107" and g.player.x==78 and g.player.y==269 or
-    g.player.map=="zone:113" and g.player.x==184 and g.player.y==196 and not g.player.badges[7]) then
+    g.player.map=="zone:113" and g.player.x==184 and g.player.y==196 and not g.player.badges[7] or
+    g.player.map=="zone:113" and g.player.x==171 and g.player.y==169 and g.player.badges[7]) then
   return late()
 end
 if checkpoint and (g.player.map=="zone:31" and g.player.badges[3] or

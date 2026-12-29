@@ -367,20 +367,20 @@ function Game5:walk(dir)
     end
   end
   local d = dirs[dir]
-  local kind,x,y,rail,err,upper,iceMotion = ahead(self.field,p)
+  local kind,x,y,rail,err,upper,travel = ahead(self.field,p)
   if err then
     self.blocked=dir
     return self:notice(err)
   end
-  if iceMotion then
-    self.motion=iceMotion
+  if type(travel)=="table" then
+    self.motion=travel
     return
   end
   if kind=="stone" then
     self.blocked=dir
     return self:event(require("src.core.game5.field.Stones").push,dir)
   end
-  local ledge
+  local ledge=travel==true or nil
   if kind=="wall" and not usesPaths(p) then
     if p.map=="zone:108" then
       local cannons=require("src.core.game5.field.Cannons")
@@ -394,7 +394,7 @@ function Game5:walk(dir)
   end
   if kind=="floor" or kind=="grass" then
     if kind=="grass" then self.audio:effect(1657) end
-    local from = (ledge or p.map=="zone:155" or IceGym.uses(p) or usesPaths(p))
+    local from = (ledge or p.map=="zone:155" or p.map=="zone:208" or IceGym.uses(p) or usesPaths(p))
       and {x=p.x,y=p.y,upper=p.upper,rail=p.rail} or nil
     -- One input and one landing. Interpolate over both tiles at walking speed.
     local distance = ledge and 2 or 1

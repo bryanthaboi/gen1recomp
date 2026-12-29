@@ -6,6 +6,8 @@ local RailData={}
 local paths={
   [28]={index=5,nodes=8,lines=6},   -- lookup 0
   [30]={index=6,nodes=18,lines=17}, -- lookup 1, also has ordinary grid tiles
+  [209]={index=7,nodes=28,lines=30}, -- lookup 7
+  [211]={index=8,nodes=52,lines=59}, -- lookup 8
   [249]={index=11,nodes=21,lines=20}, -- lookup 11
   -- Tower lookups 13..16. The roof (342) has only ordinary grid cells.
   [338]={index=13,nodes=3,lines=2},

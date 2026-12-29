@@ -7,6 +7,7 @@ local Effects = require("src.core.game5.field.Effects")
 local Forest = require("src.core.game5.field.Forest")
 local RailCamera = require("src.core.game5.field.RailCamera")
 local Wheel = require("src.core.game5.field.Wheel")
+local TowerView = require("src.core.game5.field.TowerView")
 local Winter = require("src.core.game5.field.Winter")
 local StoneView = require("src.core.game5.field.StoneView")
 local Scene = {}
@@ -315,6 +316,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   local stones=StoneView.uses(p)
   local roof=zone.id==342
   local winter=Winter.uses(p)
+  local tower=TowerView.uses(p)
   local cam
   if lifts then
     elevation=self.field.liftMotion and lifts.level(self.field,p,time)
@@ -325,6 +327,8 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     elevation=Effects.roof(self.field,p,playerX,playerY)
   elseif winter then
     elevation=Winter.focus(self.field,p,playerX,playerY)
+  elseif tower then
+    elevation=TowerView.cameraHeight(self.field,p,motion)
   elseif wheel then
     x,y,scale,s,c,inv,elevation=Wheel.camera(wheel,time)
   elseif RailCamera.uses(p) then
@@ -341,7 +345,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   g.setShader(shader)
   shader:send("camera",{s,c,inv})
   shader:send("rightAxis",{rx,rz})
-  shader:send("cutaway",cam~=nil or p.map=="zone:155" or zone.id==97 or zone.id==108)
+  shader:send("cutaway",cam~=nil or p.map=="zone:155" or zone.id==97 or zone.id==108 or TowerView.cutaway(p))
   shader:send("actor",false)
   shader:send("shadow",false)
   local still = {0,0}
@@ -488,6 +492,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
           or stones and StoneView.height(self.field,p,npc.x,npc.y)
           or roof and Effects.roof(self.field,p,npc.x,npc.y)
           or winter and Winter.height(self.field,p,npc.x,npc.y)
+          or tower and TowerView.height(self.field,p,npc.x,npc.y)
         actor(tex,npc.dir,npc.frame or 0,npc.x,npc.y,npc.lift,npc.textureIndex,false,npc.rail,level)
         if npc.icon then icon=npc end
       end
@@ -526,6 +531,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
         or ice and ice.height(self.field,icon.x,icon.y)
         or stones and StoneView.height(self.field,p,icon.x,icon.y)
         or winter and Winter.height(self.field,p,icon.x,icon.y)
+        or tower and TowerView.height(self.field,p,icon.x,icon.y)
         or roof and Effects.roof(self.field,p,icon.x,icon.y) or Forest.height(self.field,p,icon.x,icon.y)
       local dx,dy,dz=(icon.x-x)*16,level-elevation,(icon.y-y)*16
       if cam then dx,dy,dz=RailCamera.offset(cam,icon.rail,icon.x,icon.y) end

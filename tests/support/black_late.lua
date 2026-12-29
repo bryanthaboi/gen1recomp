@@ -178,7 +178,221 @@ local function throughSeventh(g,input)
   assert(g.player.x==171 and g.player.y==169 and g.player.vars[0x4035]==790)
 end
 
+local function enterTower(g,input)
+  local walk,check,save=input.walk,input.check,input.save
+  assert(g.player.map=="zone:113" and g.player.badges[7] and g.player.vars[0x4097]==4)
+  heal(g,input)
+  walk(171,169)
+  walk(173,169)
+  walk(173,170)
+  walk(174,170)
+  walk(174,171)
+  walk(176,171)
+  walk(176,168)
+  walk(177,168)
+  walk(177,160)
+  walk(177,159)
+  check("Tower approach")
+  assert(g.player.map=="zone:205")
+  save()
+
+  walk(179,159)
+  walk(179,146)
+  check("Tower entrance event")
+  assert(g.player.vars[0x40a7]==2)
+  save()
+
+  walk(179,142)
+  check("Tower door")
+  save()
+
+  assert(g.player.vars[0x4035]==790)
+  walk(179,141)
+  check("Tower floor 1")
+  assert(g.player.map=="zone:206" and g.player.vars[0x40a7]==2)
+  walk(22,35)
+  check("Tower stairs")
+  save()
+  assert(g.player.vars[0x4035]==790)
+
+  assert(g.player.flags[624])
+  walk(22,34)
+  check("Tower floor 2")
+  assert(g.player.map=="zone:207")
+  walk(14,25)
+  walk(18,25)
+  walk(18,21)
+  walk(24,21)
+  walk(24,20)
+  walk(25,20)
+  walk(25,2)
+  check("Tower floor 2 event")
+  save()
+
+  assert(g.player.vars[0x40a7]==3)
+  walk(25,0)
+  check("Tower floor 3")
+  assert(g.player.map=="zone:208")
+  save()
+end
+
+local function crossColumns(g,input)
+  local walk,check,save=input.walk,input.check,input.save
+  local press,wait=input.press,input.wait
+  walk(15,24)
+  check("Tower columns")
+  save()
+
+  assert(g.player.vars[0x40a7]==4)
+  walk(13,9)
+  check("Under the arch")
+  save()
+  assert(g.player.upper==nil)
+  walk(25,9)
+  check("East landing")
+  save()
+
+  local function cross(x,upper)
+    press("left")
+    local from=assert(g.motion and g.motion.from)
+    assert(from.x==x and from.y==9 and from.upper==upper and not g:quickSaveAllowed())
+    wait()
+  end
+  cross(25,nil)
+  assert(g.player.upper==true)
+  walk(13,9)
+  check("On the arch")
+  save()
+  assert(g.player.upper==true)
+  walk(6,9)
+  cross(6,true)
+  assert(g.player.upper==nil)
+  walk(1,13)
+  check("West stairs")
+  save()
+  walk(0,13)
+  check("Tower floor 4")
+  assert(g.player.map=="zone:209" and g.player.rail==0 and g.player.x==2 and g.player.y==0)
+  save()
+  assert(g.player.rail==0 and not g.player.upper)
+end
+
+local function summit(g,input)
+  local walk,check,save=input.walk,input.check,input.save
+  local press,wait=input.press,input.wait
+  local function move(keys)
+    local directions={U="up",L="left",R="right",D="down"}
+    for key,count in keys:gmatch("([ULRD])(%d+)") do
+      for _=1,tonumber(count) do
+        local p=g.player
+        local map,x,y,rail=p.map,p.x,p.y,p.rail
+        press(directions[key])
+        wait()
+        assert(p.map~=map or p.rail~=rail or p.x~=x or p.y~=y,
+          ("stopped at %s %d,%d rail %s heading %s"):format(p.map,p.x,p.y,tostring(p.rail),key))
+      end
+    end
+  end
+
+  move("U1 L3 U18 L4 D1 L1 D4 L9")
+  check("Tower stepping stones")
+  save()
+
+  assert(g.player.rail==22 and g.player.x==0 and g.player.y==0)
+  move("U2 L3 U20 L5")
+  check("Tower floor 5")
+  assert(g.player.map=="zone:210" and g.player.rail==nil)
+  save()
+
+  walk(22,15)
+  check("Tower confrontation")
+  assert(g.player.vars[0x40a7]==5)
+  save()
+
+  walk(21,15)
+  check("Tower passage")
+  assert(g.player.vars[0x40a7]==6)
+  save()
+
+  walk(20,15)
+  walk(20,25)
+  walk(18,25)
+  walk(18,24)
+  -- The trainer moves into the old path. Plan the remaining walk after the battle.
+  walk(14,24)
+  check("Guard position")
+  save()
+
+  walk(11,24)
+  walk(11,19)
+  walk(6,19)
+  walk(6,9)
+  walk(14,9)
+  walk(14,2)
+  walk(15,2)
+  check("Tower guards")
+  save()
+
+  for _,id in ipairs({303,612,304,312,302}) do assert(g.player.defeatedTrainers[id]) end
+  walk(15,1)
+  check("Tower floor 6")
+  assert(g.player.map=="zone:211" and g.player.rail==26)
+  save()
+
+  move("R22 U3 R14 U3 L10 U3 R16 D3 L14 D3 L1 R6 D3 L10")
+  check("Tower floor 7")
+  assert(g.player.map=="zone:212" and g.player.x==16 and g.player.y==28 and not g.player.rail)
+  save()
+
+  walk(16,25)
+  check("Tower landing")
+  save()
+
+  assert(g.player.vars[0x40a7]==7)
+  walk(16,23)
+  walk(22,23)
+  walk(22,11)
+  walk(13,11)
+  check("Tower ambush")
+  save()
+
+  assert(g.player.vars[0x40a7]==8)
+  for _,id in ipairs({305,306,307,313}) do assert(input.fought[id]) end
+  walk(9,11)
+  walk(9,17)
+  walk(8,17)
+  walk(8,24)
+  walk(9,24)
+  check("Tower summit")
+  assert(g.player.map=="zone:213")
+  save()
+
+  walk(12,23)
+  walk(15,23)
+  walk(15,21)
+  walk(16,21)
+  check("Tower return")
+  assert(g.player.map=="zone:205" and g.player.vars[0x40a7]==9)
+  save()
+
+  local slot="saves/black/slot1.lua"
+  local old=assert(love.filesystem.read(slot))
+  press("escape")
+  assert(g.mode=="menu")
+  press("down")
+  press("down")
+  assert(g.menu.choice==4)
+  press("z")
+  assert(g.saveWindow)
+  wait()
+  assert(not g.saveWindow and old~=love.filesystem.read(slot))
+  check("Summit menu save")
+end
+
 return function(g,input)
   if g.player.map=="zone:107" then throughMountain(g,input) end
-  throughSeventh(g,input)
+  if not g.player.badges[7] then throughSeventh(g,input) end
+  enterTower(g,input)
+  crossColumns(g,input)
+  summit(g,input)
 end

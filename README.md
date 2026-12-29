@@ -13,9 +13,10 @@ Press **F6** to switch between one screen and two stacked screens.
   slots. **The campaign is still in progress.** Current
   [playtest checks](docs/black-testing.md) cover all three starters through
   both rivals, Route 1, catching, saving and Continue, plus a Snivy run
-  across Twist Mountain in winter and through the seventh Gym badge
-  in Icirrus City. The eighth badge, Pokémon League, credits and
-  postgame remain unverified.
+  across Twist Mountain in winter. The player earned the seventh
+  badge in Icirrus City and returned from the summit of Dragonspiral
+  Tower. The eighth badge, Pokémon League, credits and postgame
+  remain unverified.
 
 HeartGold and Black support [API 3 mods](docs/mod-api-ds.md)
 that explicitly target them. Select a game in the launcher and open **Mods**

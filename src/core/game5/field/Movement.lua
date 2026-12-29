@@ -36,6 +36,11 @@ local vanish = {{12,2},{13,2},{14,2}}
 local tear = {{0,4},{1,6},{2,6},{3,6}}
 -- Model 103, billboard table 25 action 41.
 local speak = {{3,4},{16,4},{17,4},{16,4},{18,4},{16,4},{17,4},{16,4},{3,4}}
+-- Model 213, billboard table 18 action 2, overlay 21 +0x4f860.
+local ascent={{0,7},{1,7},{2,7},{3,7},{1,7},{0,5},{13,5}}
+for _=1,2 do
+  for _,frame in ipairs({8,9,10,11,7}) do ascent[#ascent+1]={frame,5} end
+end
 local function gesture(a,frames)
   for _,pair in ipairs(frames) do
     add(a,pair[2]).textureIndex = pair[1]
@@ -82,6 +87,17 @@ local function play(a,at)
       elseif cmd==101 then add(a,8,nil,false,false)
       elseif cmd==161 then add(a,37)
       elseif cmd==0xab and a.texture==145 then gesture(a,tear)
+      elseif cmd==0xae and a.texture==188 then
+        -- After 95 ticks the actor rises two field units per tick.
+        gesture(a,ascent)
+        for i=1,8 do
+          local step=add(a,1)
+          step.lift,step.textureIndex=i*2,i<=5 and 8 or 9
+        end
+      elseif cmd==0xb4 and a.texture==188 then add(a,1).lift=0
+      elseif cmd==0xad and a.texture==188 then
+        local step=add(a,2,"left",true)
+        step.textureIndex=12
       elseif cmd==181 then gesture(a,glasses)
       elseif cmd==0xb6 and a.texture==108 then gesture(a,speak)
       elseif (cmd==0xb8 or cmd==0xb9) and a.texture==162 then
@@ -629,6 +645,7 @@ local function advance(actor,time)
       return
     end
     if step.hide~=nil then actor.hidden=step.hide end
+    if step.lift~=nil then actor.lift=step.lift end
     actor.index = actor.index+1
   end
 end
@@ -640,7 +657,12 @@ function Movement:update(p,dt)
     local phase=math.floor(self.time)*2*math.pi/self.shake.period
     self.pan=self.target
     if self.time<self.shake.duration then
-      self.pan={x=target.x,y=target.y+self.shake.y*math.sin(phase),t=1}
+      local height=self.shake.y
+      if self.shake.decay then
+        local count=math.floor(math.max(0,self.time-self.shake.delay)/self.shake.interval)
+        height=math.max(1/16,height-count*self.shake.decay)
+      end
+      self.pan={x=target.x,y=target.y+height*math.sin(phase),t=1}
     end
   end
   if self.pan and self.pan.duration then

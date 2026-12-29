@@ -854,6 +854,35 @@ if path then
     T.check(table.concat(game.lines,","):find("118.0,118.1,118.3,118.4,118.7",1,true),
       "first able member friendship threshold and edition")
   end
+  for _,abort in ipairs({true,false}) do
+    local game=session()
+    local p=game.player
+    p.map,p.x,p.y,p.dir="zone:213",16,21,"right"
+    p.vars[0x40a7]=8
+    T.check(Story.step(game),"summit trigger")
+    local cues=0
+    for _=1,320 do
+      if not game.script then break end
+      if game.mode=="summit" then
+        cues=cues+1
+        if abort then game.summit.error="test interruption" end
+        Scenes.update(game,0,true)
+        T.eq(game.mode,"summit","summit input lock")
+        game.time=game.since+game.duration
+        Scenes.update(game,game.duration)
+      elseif Scenes.active(game.mode) then Scenes.update(game,1/60,true)
+      else game:resume(true) end
+    end
+    T.check(not game.script and not game.summit,"summit scene released")
+    if abort then
+      T.check(game.scriptError and game.scriptError:find("0x0154",1,true)
+        and p.map=="zone:213" and p.x==15 and p.vars[0x40a7]==8,"summit abort rollback")
+    else
+      T.check(not game.scriptError and cues==4 and p.map=="zone:205" and p.x==179
+        and p.y==146 and p.vars[0x40a7]==9 and p.vars[0x409d]==1,
+        game.scriptError or "summit return and next objective")
+    end
+  end
   for i=1,6 do
     local game=session()
     local p=game.player

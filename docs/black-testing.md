@@ -118,6 +118,13 @@ shortcut directly from source and packaged builds.
   reloads preserved the switches and the story state after the exit
   slide. Separate checks covered winter ice outside the Gym, ramp
   views and save recovery when switch data is missing.
+* **Dragonspiral Tower.** The player climbed from the winter entrance
+  through the columns and stepping stones, won the tower battles and
+  returned from the summit. Quick save and reload, a menu save and
+  Continue restored the player outside with seven badges and the
+  summit event complete. Separate checks covered touch movement on
+  both levels of the arch, one-way jumps and summit playback in a
+  muted guest. Sound output and exact hardware timing remain unverified.
 * **Battle presentation, formations and offline activities.** Targeted
   LuaJIT and LÖVE checks verified form, gender and shiny Pokémon sprites
   (`60` distinct form blocks in `a/0/0/4`), trainer portraits (`0..94`
@@ -151,10 +158,10 @@ shortcut directly from source and packaged builds.
 
 ## Known limits and remaining gaps
 
-* **Campaign frontier.** The verified route ends outside Icirrus Gym
-  after the seventh badge. Other seasons on Twist Mountain, the
-  eighth badge, the Pokémon League, both credits sequences
-  and postgame remain unverified.
+* **Campaign frontier.** The verified route ends outside Dragonspiral
+  Tower after the return from the summit. Other seasons on Twist
+  Mountain, the eighth badge, the Pokémon League, both credits
+  sequences and postgame remain unverified.
 * **Raw `.sav` files.** Existing 512 KiB cartridge `.sav` files are not
   imported, converted or exported; Black preserves existing files
   untouched.

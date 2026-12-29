@@ -121,6 +121,13 @@ C[0x38] = function(s)
   s:byte()
   message(s,id,true)
 end
+C[0x4a]=function(s)
+  local id,position=s:value(),s:byte()
+  assert(position==0 or position==1,"unsupported dialogue position")
+  s.g.textTop=position==1
+  message(s,id,true)
+  s.g.textTop=nil
+end
 local function actorMessage(s,variant)
   local bank,id=s:word(),s:value()
   assert(bank==0x400,"unsupported message bank selector")
@@ -384,9 +391,18 @@ C[0xfe]=function(s)
   s:write(dest,mon.egg and 650 or mon.id)
 end
 -- The transfer records specify x, height in tiles, y, then direction.
--- Limit floor changes to the paired Gym transfers verified in 194/196.
+-- Limit floor changes to supplied transfers with a verified arrival.
 C[0xc4] = function(s)
   local id,x,height,y,dir=s:value(),s:value(),s:value(),s:value(),s:value()
+  local summit=s.member==426 and s.entry==1 and s.nextEntry==4 and id==205 and x==179
+      and height==3 and y==146 and dir==0 and s:read(0x40a7)==9
+  if summit then
+    local field=s.g.field
+    local map=field:mapName(id)
+    s.target=assert(field:zone(map),"missing exterior")
+    s.g:place({map=map,x=x,y=y,dir=dirs[dir]})
+    return
+  end
   local down=s.zone.id==98 and s.entry==1 and id==97 and s.nextEntry==15
     and x==17 and height==50 and y==25
   local up=s.zone.id==97 and s.entry==16 and id==98 and s.nextEntry==2
@@ -473,6 +489,15 @@ C[0x195]=function(s)
 end
 require("src.core.game5.script.Musical").install(C)
 require("src.core.game5.field.Wheel").install(C,function(s,id,param)
+  if s.member==426 and s.entry==1 and id==13 and param==0 then
+    local summit=require("src.core.game5.field.Summit")
+    local ok,played,reason=pcall(summit.play,s.g,id,param)
+    if not ok or not played then
+      summit.release(s.g)
+      error(ok and (reason or "summit scene failed") or played)
+    end
+    return
+  end
   assert(id==15 and param==0,"unsupported field scene "..id.."/"..param)
   assert(require("src.core.game5.field.Drawbridge").play(s.g,id,param))
 end)

@@ -37,18 +37,24 @@ local function matrix(field,id)
   return m
 end
 
--- Icirrus shares the outdoor matrix. The winter05_06, winter06_06 and
--- winter05_05 models replace just the matching city cells. Twist Mountain
--- instead has a complete second matrix of winter0701 blocks.
-local winterCity = {[64]=194,[65]=195,[66]=196}
-function Maps.cell(z,cx,cy,season)
+-- The winter variants of outdoor blocks keep their matrix coordinates
+-- and ownership. Twist Mountain has a separate winter0701 matrix.
+local winterBlocks = {
+  [113]={[64]=194,[65]=195,[66]=196}, -- Icirrus
+  [205]={[67]=197},                   -- tower approach
+}
+function Maps.cell(z,cx,cy,season,selector)
   local m = season==4 and z.winter or z.matrix
+  -- Matrix substitution row 688, selector 7. Both layouts can be
+  -- visited in one session, so leave the cached base matrix intact.
+  if z.approach and selector==0x316 then m=z.approach end
   if cx<0 or cy<0 or cx>=m.width or cy>=m.height then return end
   local offset = (cx+cy*m.width)*4
   local id = m.r.u32(8+offset)
   if id==0xffffffff then return end
   local owner=m.owners and m.r.u32(m.owners+offset) or z.id
-  if season==4 and owner==113 then id=winterCity[id] or id end
+  local winter=season==4 and winterBlocks[owner]
+  if winter then id=winter[id] or id end
   return id,owner
 end
 
@@ -148,6 +154,7 @@ function Maps.zone(field,id)
     x=h.u32(base+36),y=h.u32(base+44),
     actors={},list={},warps={},signs={},triggers={},stages={}}
   if id==199 then z.winter=matrix(field,193) end
+  if id==206 then z.approach=matrix(field,208) end
   for season=1,4 do z.songs[season]=h.u16(base+10+2*season) end
   local r = Binary.reader(field.cart:member("a/1/2/5",z.events))
   local length = 4+r.u8(4)*20+r.u8(5)*36+r.u8(6)*20+r.u8(7)*22

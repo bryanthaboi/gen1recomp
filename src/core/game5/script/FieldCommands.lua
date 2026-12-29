@@ -51,10 +51,12 @@ return function(C)
     assert(texture and height<=15 and facing[dir],"unsupported temporary actor")
     Scenes.field(s.g,{script=s.r,commands={},spawn={id=id,x=x,y=y,dir=facing[dir],
       texture=texture,lift=height,kind="actor"}})
+    s.spawned=s.spawned or {}
+    s.spawned[id]=true
   end
   local function place(s,id,x,height,y,dir)
     assert(facing[dir] and height<=15,"unsupported actor placement")
-    if id~=255 then
+    if id~=255 and not (s.spawned and s.spawned[id]) then
       local actor=assert(s.zone.actors[id],"unknown actor")
       local p=s.g.player
       if actor.flag~=0 and p.flags[actor.flag] then
@@ -189,6 +191,12 @@ return function(C)
     -- Overlay 21 +0x4ae7c uses a periodic offset, then restores the target.
     local x,y,period,cycles=s:value(),s:value(),s:value(),s:value()
     local dx,dy,delay,interval=s:value(),s:value(),s:value(),s:value()
+    if (s.member==414 and y==3 or s.member==424 and y==4) and x==0
+        and period==4 and cycles==12 and dx==0 and dy==1 and delay==1 and interval==3 then
+      s.shake={period=period,duration=cycles*period,y=y/16,decay=dy/16,
+        delay=delay*period,interval=interval}
+      return animate(s)
+    end
     assert(s.member==388 and s.entry==1 and x==0 and y==1 and period==3 and cycles==6
       and dx==0 and dy==0 and delay==0 and interval==0 and s.r.u16(s.pc)==0x65,
       "unsupported camera shake")

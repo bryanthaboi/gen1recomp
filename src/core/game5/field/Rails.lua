@@ -61,6 +61,51 @@ local function advance(data,rail,x,y,dir)
   end
 end
 
+-- Turn the proposed step about a shared node into the linked line's
+-- distance and lane. Nodes are at 0 and length, not length-1. Several
+-- links may face the same direction, so retain the record order.
+local function connected(data,line,node,heading,x,y)
+  local a=x-(line.finish==node and line.length or 0)
+  for _,link in ipairs(data.nodes[node].links) do
+    if link.dir==heading then
+      local nextLine=data.lines[link.rail]
+      local turn=(nextLine.dir-line.dir)%4
+      local d,lane=a,y
+      if turn==1 then d,lane=y,-a
+      elseif turn==2 then d,lane=-a,-y
+      elseif turn==3 then d,lane=-y,a end
+      if math.abs(lane)>link.width then return end
+      if nextLine.finish==node then d=d+nextLine.length end
+      if Data.tile(data,link.rail,d,lane) then return link.rail,d,lane end
+    end
+  end
+end
+
+local function towerAdvance(data,rail,x,y,dir)
+  local line=data.lines[rail]
+  local travel=direction[dir]
+  if not line or not travel then return end
+  local turn=(travel-line.dir)%4
+  if turn==1 or turn==3 then
+    y=y+(turn==1 and 1 or -1)
+    if y==0 or (y>0)~=(turn==1) then return rail,x,y end
+    local r,d,lane=connected(data,line,line.start,travel,x,y)
+    if not r then r,d,lane=connected(data,line,line.finish,travel,x,y) end
+    if r then return r,d,lane end
+    return rail,x,y
+  end
+  x=x+(turn==0 and 1 or -1)
+  if x>=0 and x<line.length then return rail,x,y end
+  local node=turn==0 and line.finish or line.start
+  local r,d,lane=connected(data,line,node,travel,x,y)
+  if r then return r,d,lane end
+  if turn==0 then
+    if y<=0 then r,d,lane=connected(data,line,node,(travel+2)%4+1,x,y) end
+    if r then return r,d,lane end
+    if y>=0 then return connected(data,line,node,travel%4+1,x,y) end
+  end
+end
+
 local function atWarp(z,rail,x,y)
   for i=0,z.warpCount-1 do
     local w=z.warps[i]
@@ -151,10 +196,26 @@ local function toGrid(field,p,data,dir)
   return kind,x,y,nil
 end
 
+local ledge={right=114,left=115,up=116,down=117}
+
+local function towerStep(field,p,data,dir)
+  local r,x,y=towerAdvance(data,p.rail,p.x,p.y,dir)
+  if not r then return "wall" end
+  local kind=Rails.tile(field,p,x,y,r)
+  if kind=="wall" and Data.tile(data,r,x,y)==ledge[dir] and not field:objectAt(p,x,y,r) then
+    local dest,tx,ty=towerAdvance(data,r,x,y,dir)
+    if dest and Rails.tile(field,p,tx,ty,dest)=="floor" and not field:objectAt(p,tx,ty,dest) then
+      return "floor",tx,ty,dest,nil,nil,true
+    end
+  end
+  return kind,x,y,r
+end
+
 function Rails.step(field,p,dir)
   local data,err=Rails.data(field,p.map)
   if not data then return "wall",nil,nil,nil,err end
   if Rails.tile(field,p,p.x,p.y,p.rail)~="floor" then return "wall" end
+  if p.map=="zone:209" or p.map=="zone:211" then return towerStep(field,p,data,dir) end
   local rail,x,y=advance(data,p.rail,p.x,p.y,dir)
   if not rail then return "wall" end
   local kind=Rails.tile(field,p,x,y,rail)

@@ -7,6 +7,7 @@ local RailRoute=require("src.core.game5.field.RailRoute")
 local StoneView=require("src.core.game5.field.StoneView")
 local Effects=require("src.core.game5.field.Effects")
 local IceGym=require("src.core.game5.field.IceGym")
+local TowerView=require("src.core.game5.field.TowerView")
 local Winter=require("src.core.game5.field.Winter")
 local Rails=require("src.core.game5.field.Rails")
 local steps = {{"up",0,-1},{"down",0,1},{"left",-1,0},{"right",1,0}}
@@ -50,6 +51,9 @@ function Route.project(g,x,y,h,rail,upper)
     h=(h or 0)+height(g.field,g.player,x,y)-height(g.field,g.player,g.player.x,g.player.y)
   elseif Winter.uses(g.player) then
     h=(h or 0)+Winter.height(g.field,g.player,x,y)-level
+  elseif TowerView.uses(g.player) then
+    if upper==nil and x==g.player.x and y==g.player.y then upper=g.player.upper end
+    h=(h or 0)+TowerView.height(g.field,g.player,x,y,upper)-TowerView.cameraHeight(g.field,g.player,g.motion)
   elseif level then
     h=(h or 0)+require("src.core.game5.field.IceGym").height(g.field,x,y)-level
   elseif StoneView.uses(g.player) then
@@ -113,6 +117,8 @@ function Route.unproject(g,x,y)
     return at(80-focus)
   elseif Winter.uses(g.player) then
     return Winter.pick(g.field,g.player,level,at)
+  elseif TowerView.uses(g.player) then
+    return TowerView.pick(g.field,g.player,TowerView.cameraHeight(g.field,g.player,g.motion),at)
   elseif level then
     local ice=require("src.core.game5.field.IceGym")
     for _,height in ipairs({112,108,100,96,88,72,56,48,40,24,8,0}) do
@@ -202,9 +208,19 @@ function Route.pick(g,x,y)
     local cannon,dir=require("src.core.game5.field.CannonView").pick(g,x,y,Route.project)
     if cannon then return {map=p.map,x=cannon.x,y=cannon.y,cannon=cannon.id,preferred=dir} end
   end
-  local gx,gy = Route.unproject(g,x,y)
+  local gx,gy,upper = Route.unproject(g,x,y)
   if not gx then return end
   local tx,ty = floor(gx+0.5),floor(gy+0.5)
+  if TowerView.uses(p) then
+    -- Probe the selected plane at the destination. An approach from
+    -- elsewhere on the map cannot tell which surface was tapped.
+    local probe=setmetatable({x=tx,y=ty,upper=upper or nil},{__index=function(_,key)
+      if key~="upper" then return p[key] end
+    end})
+    local target=goal(g,tx,ty,field:tile(probe,tx,ty))
+    target.upper=upper
+    return target
+  end
   local kind = field:tile(p,tx,ty)
   if kind=="wall" then
     local attr=field.ids and field:attribute(p,tx,ty)
@@ -235,10 +251,11 @@ function Route.plan(g,target)
     if face and node.dist>best.dist then break end
     local dx,dy = target.x-node.x,target.y-node.y
     local away = dx*dx+dy*dy
-    if not face and (away<nearest or away==nearest and node.dist==best.dist and node.cost<best.cost) then
+    local samePlane=TowerView.matchesPlane(target,node)
+    if samePlane and not face and (away<nearest or away==nearest and node.dist==best.dist and node.cost<best.cost) then
       nearest,best = away,node
     end
-    if away==0 then break end
+    if away==0 and samePlane then break end
     -- Reach the actual loading tile, even for a two-way cannon. Launch
     -- through the normal directional walk so landing checks still apply.
     if cannons and away==4 then
@@ -251,7 +268,7 @@ function Route.plan(g,target)
     end
     -- Switches face the front of the lift. Approach from that deck,
     -- never through the rail or from a neighboring platform.
-    if away==1 and (target.use or target.warp) and (not target.panel or dy==-1) then
+    if away==1 and samePlane and (target.use or target.warp) and (not target.panel or dy==-1) then
       for _,d in ipairs(steps) do
         if d[2]==dx and d[3]==dy then face=d[1] break end
       end
@@ -312,6 +329,7 @@ function Route.tap(g,x,y)
     end
   end
   local route = Route.plan(g,target)
+  if TowerView.uses(p) and route.short then return end
   if (target.cannon or target.stone) and not route.face then return end
   local last = route.nodes[#route.nodes]
   if route.short and #route.nodes==1 and not g.motion then
@@ -371,8 +389,8 @@ function Route.draw(g)
   local r = (9-3*math.max(0,1-age/0.2))/16
   local points = {}
   local sx,sy,size
-  if target.rail then
-    sx,sy,size=Route.project(g,target.x,target.y,0,target.rail)
+  if target.rail or TowerView.uses(g.player) then
+    sx,sy,size=Route.project(g,target.x,target.y,0,target.rail,target.upper)
     if not sx then return end
   end
   for _,c in ipairs({{-r,-r},{r,-r},{r,r},{-r,r}}) do

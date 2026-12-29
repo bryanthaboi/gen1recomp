@@ -136,7 +136,8 @@ end
 function Field:cell(p,cx,cy)
   local z = self:zone(p.map)
   if not z then return end
-  local index,owner = Maps.cell(z,cx,cy,p.season)
+  local selector=z.id==206 and require("src.core.game5.script.Opening").towerSelector(p)
+  local index,owner = Maps.cell(z,cx,cy,p.season,selector)
   if not index then return end
   if p.map=="bedroom" and ((p.stage or 0)>0 or self.messy) then index=633 end
   return index,owner
@@ -320,6 +321,7 @@ end
 -- nil selects the ground, true the upper grid, false an invalid transition.
 -- A player underneath can cross the log but cannot climb its side.
 local function layer(block,p,x,y)
+  if p.map=="zone:208" then return require("src.core.game5.field.Dragonspiral").layer(block,p,x,y) end
   local pos=x%32+y%32*32
   local log=block.logs and block.logs[pos]
   local deck=block.decks

@@ -68,6 +68,7 @@ local function execute(self,entry,member,bank)
   self.entry,self.member,self.pc,self.at,self.op=entry,member or self.zone.script,0,0,nil
   self.bank=bank or self.zone.text
   self.temp,self.stack,self.slots,self.calls,self.moves=self.temp or {},{},{},{},{}
+  self.spawned=nil
   self.temp[0x8011]=self.object and self.object.id or 0
   self.done,self.base,self.a,self.b,self.result=nil,nil,nil,nil,nil
   local g, p = self.g, self.g.player

@@ -420,6 +420,7 @@ end
 
 local function screen(g,index)
   local m=g.cover and g.cover.view or g.mode
+  if m=="summit" then return require("src.core.game5.field.Summit").draw(g,index) end
   if m=="drawbridge" then return require("src.core.game5.field.Drawbridge").draw(g,index) end
   if m=="encounter" then return require("src.core.game5.Encounter").draw(g,index,world) end
   if g.saveWindow then

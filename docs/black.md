@@ -13,8 +13,8 @@ the fifth badge and crossed Chargestone Cave. In Mistralton City,
 the player received the Pokédex upgrade, then took Route 7 to Celestial
 Tower, rang the rooftop bell and returned to the city. The player
 earned the sixth badge, crossed Twist Mountain in winter and beat the
-Icirrus Gym Leader. A quick save and reload outside the Gym preserved
-the seventh badge.
+Icirrus Gym Leader. With seven badges, the player climbed Dragonspiral
+Tower, returned to the entrance and resumed there with Continue.
 See the [playtest notes](black-testing.md) for what each check covered.
 
 In Nimbasa Gym, stand at a platform and press **Up** to board. If a
@@ -53,6 +53,10 @@ Entering the Icirrus Pokémon Center applies the pending change.
 In Icirrus Gym, step on the switches to turn the ramps. Wait until
 you stop sliding before saving. If Black reports missing or damaged
 Gym switch data, re-import your cartridge from **Games → Black**.
+
+On the third floor of Dragonspiral Tower, you can walk under the
+arch or cross its top. Tap the level you want to reach. On the
+stepping stones, wait until you land before saving.
 
 ## Launch from source
 
