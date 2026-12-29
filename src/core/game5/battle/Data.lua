@@ -287,6 +287,10 @@ function Data:valid(mon)
     or mon.nature~=nil and not integer(mon.nature,0,24)
     or mon.gender~=nil and not integer(mon.gender,0,1)
     or mon.metLevel~=nil and not integer(mon.metLevel,1,100)
+    or mon.metLocation~=nil and not integer(mon.metLocation,0,65535)
+    or mon.origin~=nil and not integer(mon.origin,0,255)
+    or mon.fateful~=nil and type(mon.fateful)~="boolean"
+    or mon.shiny~=nil and type(mon.shiny)~="boolean"
     or mon.metOn~=nil and (type(mon.metOn)~="table" or #mon.metOn~=3 or not integer(mon.metOn[1],0,99)
       or not integer(mon.metOn[2],1,12) or not integer(mon.metOn[3],1,31))
     or mon.otId~=nil and not integer(mon.otId,0,4294967295)
