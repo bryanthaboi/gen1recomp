@@ -180,10 +180,6 @@ without it.
 pictures of the Ribbons. Overlay 131 reads it. Older caches still launch
 without it.
 
-`a/1/0/5` has the rules of 29 kinds of battles between players: who may come
-along, the level and the time limits. ARM9 reads it. Older caches still launch
-without it.
-
 `a/2/0/1` is the Battle Institute result screen. Overlay 220 reads it.
 Older caches still launch without it.
 

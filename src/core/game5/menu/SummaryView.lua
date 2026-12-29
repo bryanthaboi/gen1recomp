@@ -3,6 +3,7 @@
 local Art=require("src.core.game4.UiArt")
 local Animation=require("src.import.gen5.Animation")
 local Binary=require("src.import.gen5.Binary")
+local DSArt=require("src.mods.DSArt")
 local Gear=require("src.core.game5.battle.Gear")
 local Graphics=require("src.import.gen5.Graphics")
 local Identity=require("src.core.game5.Identity")
@@ -198,7 +199,7 @@ local function header(g,a,mon)
   if not mon.egg then
     if mon.gender==0 then put(g,text:get(158,1),241,1,blue)
     elseif mon.gender==1 then put(g,text:get(158,2),241,1,red) end
-    put(g,fill(text:get(158,3),{["0"]=mon.level}),161,17,ink)
+    if DSArt.level(mon,"summary") then put(g,fill(text:get(158,3),{["0"]=mon.level}),161,17,ink) end
     local state=status(mon)
     if state then a.cell(common,12,13,state,11,241,31)
     elseif Pokerus.contagious(mon) then a.cell(common,154,157,0,153,236,26) end
@@ -346,8 +347,9 @@ end
 
 local function detail(g,a,s)
   local text,mon=g.text,s.mon
-  local slot=mon.moves[s.select.index]
-  local move=g.battle.data:move(s.asking and s.learn or slot and slot.id or s.learn)
+  local select=s.select
+  local slot=mon.moves[select.index]
+  local move=g.battle.data:move(slot and slot.id or s.learn==0 and mon.moves[select.picked].id or s.learn)
   put(g,text:get(158,149),81,49,white)
   put(g,text:get(158,147),81,65,white)
   put(g,text:get(158,148),81,81,white)
@@ -394,7 +396,7 @@ end
 local function moves(g,a,s)
   local text,data,mon=g.text,g.battle.data,s.mon
   local select=s.select or {}
-  for i=1,s.learn and 5 or 4 do
+  for i=1,s.learn and (s.learn~=0 or s.asking) and 5 or 4 do
     local slot=mon.moves[i]
     local y=i==5 and 160 or 32*i-16
     local state=i==select.picked and 10 or i==select.index and 5 or 0

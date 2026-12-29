@@ -623,7 +623,7 @@ chain. Registration returns a function that removes the wrapper.
 | `item.use` | `game, battle, itemId, target` | Skip `next` to claim the use and spend nothing, or pass it another item. `target` is absent where the player has yet to pick one | Same |
 | `pokemon.sprite` | `path, {species, side, kind, mon, shiny, trueColor, data}` | Return the path of a PNG. Up to 80 × 80 pixels, or two frames side by side | Same, with one frame of any size |
 | `pokemon.icon` | `path, {species, mon, name, data, kind}` | Return the path of a PNG, square or with two frames one above the other. It is drawn at 32 × 32 pixels. `false` draws none | Same |
-| `pokemon.level_visible` | `mon, {where, game}` with `battle.enemy`, `battle.player`, `party` or `summary` | Return `false` to hide the level | Same, without a summary |
+| `pokemon.level_visible` | `mon, {where, game}` with `battle.enemy`, `battle.player`, `party` or `summary` | Return `false` to hide the level | Same |
 | `encounter.roll` | `encDef, {mapId, terrain, rng}` | Return `{species, level}` or `nil` | Same |
 | `encounter.species` | `enc, {mapId, terrain, rng}` | Return `{species, level}` | Same |
 | `encounter.table` | `dist, {mapId, terrain, preview, opts}` | Return the `species = percent` table that `effectiveEncounters` reports | Same |
@@ -848,7 +848,10 @@ are as large as the picture is.
 - `draw(x, y, scale)` draws it. `width` and `height` are its size at scale 1.
 - `x` and `y` are where the player is, absent where Black's map has no place for them.
 - `places` has a row for each place the player may know of: `mapId`, `name`,
-  `region`, `x`, `y`, `visited`, `fly` and `current`. Pass `mapId` to `flyTo`
+  `region`, `x`, `y`, `width`, `height`, `visited`, `fly` and `current`. `x` and
+  `y` are the middle of a box of that size, which covers a long route from end
+  to end in HeartGold. In Black each box is 16 × 8, the size its Town Map
+  reacts to. The first row whose box has a point is the one there. Pass `mapId` to `flyTo`
   when `fly` is true. HeartGold only keeps track of visits to towns, so
   `visited` is absent for its routes and caves.
 
@@ -886,7 +889,7 @@ world need the player to be idle in the field.
 | `npc(map, ref)` | `scriptMove`, `marchInPlace`, `stepNow`, `face`, `placeAt`, `setPassable`, `setAppearance`, `position`, `isMoving`, `canStep` | Same |
 | `effectiveEncounters(map, terrain, opts)` | `opts.daytime` picks the time of day | `opts.season` is `SPRING`, `SUMMER`, `AUTUMN` or `WINTER` |
 | `availableFieldActions()`, `useFieldAction(id, opts)` | `bicycle`, `fish` and every field move of the party that works here, except Fly | Same |
-| `mapOverview()` | Rows of tiles plus `x0` and `y0`, where the map starts on the shared outdoor grid. `markers` also has `trainer`, with `defeated` | Same |
+| `mapOverview()` | Rows of tiles plus `x0` and `y0`, where the map starts on the shared outdoor grid. `markers` also has `trainer`, with `defeated`, `trainerId`, `name`, `facing`, `sprite` for `picture("person", …)` and an `id` that `npc` takes and that stays the same | Same. A few people in the stadiums have no picture and no `sprite` |
 | `liveMaps()`, `invalidateMap(map)` | The current map and its neighbours | Same |
 
 `replaceBlock` and `activeBlockAt` don't apply. DS maps are 3D models with

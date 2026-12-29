@@ -27,6 +27,7 @@ Cart.paths = {
   "a/2/0/5", "a/1/1/8", "a/1/1/9", -- starter selection, keyboard
   "a/0/0/5", "a/0/5/0", "a/0/7/1", "a/0/8/3", "a/0/3/0", -- windows, clock, field menu, pre-C-Gear
   "a/0/0/7", "a/0/2/5", "a/0/7/6", "a/0/4/0", -- party icons, item art, battle menus
+  "a/1/5/2", -- battlefields of every background type
   "a/0/0/4", "a/0/1/1", "a/0/7/2", -- Pokémon, battle stages, trainers
   "a/0/7/3", "a/0/7/5", -- throwing poses and animated field effects
   "a/0/9/5", -- capture ball cells, frames and palette
@@ -71,14 +72,14 @@ local release, transform, ship, cutins = "a/2/0/4", "a/2/1/8", "a/2/1/7", "a/1/1
 local weather, weatherLight = "a/0/5/6", "a/0/6/2"
 local townMap, readyList = "a/0/8/6", "a/1/2/8"
 local dowsing, dark, darkShape = "a/1/9/5", "a/1/4/9", "a/0/7/4"
-local mail, summary, battleRules = "a/1/5/5", "a/0/7/8", "a/1/0/5"
+local mail, summary, regulations = "a/1/5/5", "a/0/7/8", "a/1/0/5"
 local phrases, wordEntry = "phrase_tables", "a/0/4/3"
 local terminal = "a/0/9/6"
 Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street, switches,
   cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue, musical, trades, terrain,
   babies, eggMoves, residents, buildings, shops, outbreaks, boards, news, boardModel, forecast, songLayers, ruins, collectors, storms, release, transform, ship, cutins, railMap,
   testResult, phrases, wordEntry, weather, weatherLight, terminal, townMap, readyList,
-  dowsing, dark, darkShape, mail, summary, battleRules}
+  dowsing, dark, darkShape, mail, regulations, summary}
 local eggError = "Missing or damaged egg data. Please re-import Black."
 local boardError = "Missing or damaged bulletin board data. Please re-import Black."
 local creditsError = "Missing or damaged credits data. Please re-import Black."
@@ -168,8 +169,8 @@ local layouts = {
       "RLCN",3008,4530,3492,1579,1800,1883,1811,816,1419,2346,1574,1111,738,961,
       783,624,488,622,670,404,638,791,690,492,263,360,896,"RLCN",90,472,857,
       "RLCN",814,"RECN","RNAN","RLCN"}},
-  [battleRules] = {size=5736, message="Missing or damaged battle rules. Please re-import Black.", members={}},
   [summary] = {size=170496, message="Missing or damaged Summary data. Please re-import Black.", members={}},
+  [regulations] = {size=5736, message="Missing or damaged battle rule data. Please re-import Black.", members={}},
   [readyList] = {size=56992, message="Missing or damaged Ready button data. Please re-import Black.",
     members={"RLCN","RNAN","RECN","RGCN","RLCN","RGCN","RLCN","RCSN"}},
   [terminal] = {size=52720, message="Missing or damaged Global Terminal data. Please re-import Black.",
@@ -214,7 +215,7 @@ for i, show in ipairs(shows) do
   Cart.optional[#Cart.optional+1] = path
   layouts[path] = {size=show.size, count=6, message=musicalError, show=i}
 end
-for i = 1, 29 do layouts[battleRules].members[i] = 188 end
+for i = 1, 29 do layouts[regulations].members[i] = 188 end
 for i = 1, 24 do layouts[boards].members[i] = 124 end
 for _, run in ipairs({{"RLCN",7},{"RGCN",55},{"RCSN",15},{"RECN",51},{"RNAN",51}}) do
   local list = layouts[summary].members

@@ -4,6 +4,7 @@ local DSMenus = require("src.mods.DSMenus")
 local Data = require("src.core.game5.battle.Data")
 local Sound = require("src.core.game5.battle.Sound")
 local Motion = require("src.core.game5.battle.Motion")
+local Arena = require("src.core.game5.battle.Arena")
 local Timing = require("src.core.game5.battle.Timing")
 local Capture = require("src.core.game5.battle.Capture")
 local Tutorial = require("src.core.game5.battle.Tutorial")
@@ -880,9 +881,8 @@ function Battle:begin(p,kind,options)
   self.foe,self.foes,self.foeIndex,self.opponent=nil,nil,nil,nil
   self.class,self.prize,self.script,self.message=nil,nil,nil,nil
   self.captureBox,self.captureSlot=nil,nil
-  self.environment=options.environment
-  self.inside=options.inside or kind=="cheren" or kind=="bianca"
   self.season=options.season or p.season
+  self.place=options.place or Arena.route
   self.spoken,self.quote,self.lowHp=false,nil,false
   self.showCursor=false
   self.learning,self.candidate=nil,nil
@@ -938,6 +938,7 @@ function Battle:begin(p,kind,options)
     self.foes=Formation.combine(self.opponent.party,self.partner.party)
   end
   Formation.configure(self,options)
+  if self.opponent then self.place=Arena.classTerrain(self.place,self.opponent.class) end
   self.participants={}
   self.used={[self.hero]=true}
   self.stages={[self.hero]={},[self.foe]={}}
@@ -1062,6 +1063,7 @@ end
 
 function Battle:tap(x,y,dual) view(self).controls:tap(self,x,y,dual) end
 function Battle:drawParty(...) view(self).controls:party(...) end
+function Battle:drawEntry(p,cursor,time,entry) view(self).controls:party(p,cursor,time,nil,entry) end
 function Battle:drawPartyTop() view(self).controls:partyTop() end
 function Battle:partyTap(x,y) return view(self).controls.partyTap(x,y) end
 function Battle:sprite(...) return view(self):sprite(...) end

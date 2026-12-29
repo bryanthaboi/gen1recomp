@@ -70,9 +70,9 @@ T.eq(field:tile(p,x+1,y),"floor","and open while surfing")
 T.eq((field:encounterMethod(p)),4,"surfing uses the water table")
 local o=nil
 for _=1,2000 do o=o or Wild.step(g) end
-T.check(o and o.method==4 and o.environment=="surf","a surfing battle on water")
+T.check(o and o.method==4,"a surfing battle on water")
 T.check(g.battle:begin(p,"wild",o) and g.battle.waterEncounter,"Net and Dive Balls see the water")
-T.eq(require("src.core.game5.battle.Lighting").sceneKey(false,g.battle),"surf","the battle takes place on water")
+T.eq(require("src.core.game5.battle.Arena").terrain((field:surface(p,x+1,y))),6,"the battle takes place on water")
 g.mode="field"
 
 -- The lead's ability and item change the rate.

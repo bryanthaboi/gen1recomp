@@ -165,11 +165,11 @@ do
     for _,route in ipairs(server.asked) do sought=sought or route=="live/seek" end
     T.check(not sought and not g.fought and said(g,"Mods that change link play"),"and no search either")
   end
-  local old=setmetatable({archive=function(_,path) assert(path~="a/1/0/5","Missing or damaged battle rules. Please re-import Black.") end},{__index=cart})
+  local old=setmetatable({archive=function(_,path) assert(path~="a/1/0/5","Missing or damaged battle rule data. Please re-import Black.") end},{__index=cart})
   local g=Cast.game(cart,"Hilbert",{495,498,501},function() return true end)
   g.cart,g.pick=old,function() return 1 end
   T.eq(slots(g,0x1ba,15,1)[1],2,"no team without the rules")
-  T.check(said(g,"Missing or damaged battle rules"),"an older import is named")
+  T.check(said(g,"Missing or damaged battle rule data"),"an older import is named")
   a,b=meet(15,1,function(games) games[1].mods=mods("sprites",{png="a"}) end)
   T.check(a.fought and b.fought,"a mod of pictures may stay on")
 end
