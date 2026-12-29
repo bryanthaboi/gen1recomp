@@ -256,6 +256,15 @@ if checkpoint and g.player.postgame then
     assert(m.hp==m.maxHp and log[1].party[i].id==m.id and log[1].party[i].level==m.level)
   end
   check("Second credits and Hall of Fame Continue")
+  assert(not p.flags[0x331])
+  walk(9,2)
+  walk(5,10)
+  walk(777,740)
+  walk(6,7)
+  talk("up")
+  assert(g.player.map=="lab" and g.player.flags[0x15f] and g.player.flags[0xac5])
+  talk("up")
+  check("Bianca in the lab")
   g:reset()
   return
 end

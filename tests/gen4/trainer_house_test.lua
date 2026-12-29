@@ -61,6 +61,9 @@ local function fight(p,choose)
   local game={player=p,cart=cart,world={},audio={effect=noop,cry=noop,ambient=noop,stopEffect=noop,
     play=function(_,id) out.songs[#out.songs+1]=id end}}
   local before=SaveData.encode(p)
+  local Records=require("src.core.game4.Records")
+  local function fell() return Records.get(p,42)+Records.get(p,97) end
+  local fallen=fell()
   local seen,over
   local b=House.fight(game,function(result) out.result=result;over=true end)
   eq(b.backdrop.." "..b.terrain,"6 9","indoors")
@@ -74,7 +77,13 @@ local function fight(p,choose)
     end
   end
   check(over and not game.battle,"it ends, and the field is back")
-  eq(SaveData.encode(p),before,"nothing of it reaches the save")
+  if over then
+    local down=0
+    for _,line in ipairs(out.said) do if line:find("fainted!",1,true) then down=down+1 end end
+    eq(fell()-fallen,down,"who fainted is counted")
+    p.records=SaveData.decode(before).records
+  end
+  eq(SaveData.encode(p),before,"nothing else of it reaches the save")
   out.battle,out.all=b,table.concat(out.said,"|")
   return out
 end

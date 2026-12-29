@@ -286,6 +286,7 @@ T.same({n,said(game),game.player.emote},{107+16,52},"landed at the last moment")
 T.eq(game.fought,nil,"the battle waits for the message")
 dismiss(game)
 T.same(game.fought,{129,10,hooked=true},"a level 10 Magikarp is fought, and it was fished")
+T.eq(require("src.core.game4.Records").get(game.player,11),1,"a landed one is counted")
 
 -- Friendship is worth up to 50% more bites, on the Bicycle and the water too.
 for _,case in ipairs({{99,25},{100,45},{149,45},{150,55},{199,55},{200,65},{249,65},{250,75},{255,75}}) do

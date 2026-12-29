@@ -68,7 +68,9 @@ if rom then
   local game,p,api,old=open(1)
   refused("the field","no battle",api:snapshot())
   local over
+  local met=require("src.core.game4.Records").get(p,8)
   game:startBattle(19,20,function(result) over=result end)
+  T.eq(require("src.core.game4.Records").get(p,8),met+1,"a wild battle is counted")
   local b=game.battle
   local locked=api:snapshot()
   T.eq(locked.prompt,"locked","while the battle opens nobody can choose")

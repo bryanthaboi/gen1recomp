@@ -2,6 +2,7 @@
 -- hatch_egg_task.c. An Egg is an ordinary party or Box record with egg=true
 -- and eggCycles, the cycles it still needs. p.eggSteps counts the steps of
 -- the cycle in progress and is shared by every Egg in the party.
+local Records = require("src.core.game4.Records")
 local DSHooks = require("src.mods.DSHooks")
 local Roster = require("src.core.game4.battle.Roster")
 local Rules = require("src.core.game4.battle.Rules")
@@ -150,6 +151,8 @@ end
 function Egg.hatch(game,done)
   local record=Egg.due(game.player)
   if not record then return end
+  Records.add(game.player,12) -- src/field/field_control.c:754
+  Records.score(game.player,15)
   return require("src.core.game4.field.Hatch").new(game,record,done)
 end
 
