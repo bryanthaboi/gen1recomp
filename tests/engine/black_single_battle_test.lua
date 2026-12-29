@@ -1,72 +1,112 @@
--- Use live frame geometry without a worker, cartridge or graphics context.
-local ok,ffi=pcall(require,"ffi")
-if not ok then print("Black battle controls need LuaJIT") return end
-local C=require("src.core.game5.native.Client").bind()
-local Single=require("src.core.game5.native.Single")
+-- Real viewport, battle controls and command coroutine. The choice receiver
+-- records inputs without needing a cartridge, battle art or graphics device.
+love=require("tests.love_stub")
 local T=require("tests.harness").suite("Black single-screen battle")
-local f=ffi.new("BlackFrame")
-f.flags,f.overlay=C.BLACK_IN_GAME+C.BLACK_BATTLE,93
-local bottom=ffi.new("uint8_t[?]",C.BLACK_SCREEN)
-local game={native={frame=f,top=ffi.new("uint8_t[?]",C.BLACK_SCREEN),bottom=bottom}}
-local function layout(screen,rule,busy)
-  f.frame,f.battle_screen,f.battle_rule,f.battle_busy=f.frame+1,screen,rule or 0,busy or 0
-  return Single.get(game).layout
+local Game=require("src.core.Game5")
+local Battle=require("src.core.game5.Battle")
+local Controls=require("src.core.game5.battle.Controls")
+local view=require("src.core.game4.Preferences")
+local game=Game.new()
+local b=Battle.new({})
+game.mode,game.menu,game.battle,game.dualScreen="battle",{},b,false
+b.view={controls=Controls.new({}, {})}
+b.p={balls=2,potions=1}
+local answers={}
+local function layout(mode,count,format)
+  b.format,b.canShift,b.picks=format or 0,count==5,nil
+  b.script=coroutine.create(function()
+    while true do
+      local selected=b:choose(mode,count)
+      answers[#answers+1]=selected or "back"
+    end
+  end)
+  assert(coroutine.resume(b.script))
+end
+love.graphics.getDimensions=function() return 873,711 end
+local function point(x,y)
+  local left,top,s=view.viewport(game.dualScreen)
+  return left+2*s*(x+.25),top+2*s*(y+.25)
+end
+local function tap(x,y,expected)
+  local n=#answers
+  local u,v=point(x,y)
+  game:touchpressed(1,u,v)
+  game:touchreleased(1,u,v)
+  local label=("%s at %d,%d"):format(b.mode,x,y)
+  T.eq(answers[n+1],expected,label)
+  T.eq(#answers,n+(expected and 1 or 0),label.." command count")
 end
 
--- Check the actual touch LCD destinations, independently of the visible keys.
-local keys={Fight={0,24,256,120},Bag={0,144,80,48},Run={88,152,80,40},Party={176,144,80,48}}
-local function key(row,x,y,name,stroke)
-  local lcd,u,v,action,contact=Single.map(row,x,y,stroke)
-  local a,b,w,h=unpack(keys[name])
-  T.check(lcd==2 and not action and u>=a and u<a+w and v>=b and v<b+h,
-    ("%d,%d reaches %s"):format(x,y,name))
-  return contact
-end
-local solo=layout(1)
-T.eq(select(4,Single.map(solo,128,127)),"none","field tap cannot confirm a command")
-key(solo,0,128,"Fight")
-key(solo,255,159,"Fight")
-local drag=key(solo,84,160,"Bag")
-key(solo,85,160,"Run")
-key(solo,170,191,"Run")
-key(solo,171,160,"Party")
-key(solo,255,191,"Party")
+layout("commands",4)
+tap(128,127,nil)
+tap(0,128,1)
+tap(255,159,1)
+tap(84,160,2)
+tap(85,160,4)
+tap(170,191,4)
+tap(171,160,3)
+tap(255,191,3)
+b:press("right")
+T.check(b.showCursor and b.cursor==3,"keyboard cursor highlights the Pokémon command")
+tap(170,160,4)
+T.check(not b.showCursor,"touch clears the keyboard bracket")
+tap(171,160,3)
 
--- A pink bracket on the native Pokémon button must leave both hitboxes intact.
-local i=(144*256+180)*4
-bottom[i],bottom[i+2]=251,146
-local selected=layout(1)
-local cursor
-for _,layer in ipairs(selected) do
-  if layer.draw then cursor=layer.cursor end
-end
-T.eq(cursor,3,"keyboard cursor highlights the Pokémon command")
-key(selected,170,160,"Run")
-key(selected,171,160,"Party")
-bottom[i],bottom[i+2]=0,0
+-- Dragging across a seam after the first command cannot press the next one.
+local n=#answers
+game:touchpressed(2,point(84,160))
+layout("moves",4)
+game:touchmoved(2,point(255,191))
+game:touchreleased(2,point(255,191))
+T.check(#answers==n+1 and answers[n+1]==2,"one command per stroke")
+tap(128,127,"back")
+tap(214,4,"back")
+tap(255,35,"back")
+tap(127,159,1)
+tap(128,159,2)
+tap(127,160,3)
+tap(128,160,4)
+layout("moves",2)
+tap(128,160,nil)
 
-local moves=layout(2)
-key(moves,255,191,"Bag",drag) -- A held stroke stays on the original button.
-local function touch(x,y,sx,sy)
-  local lcd,u,v,action=Single.map(moves,x,y)
-  T.same({lcd,u,v,action},{2,sx,sy},("move screen at %d,%d"):format(x,y))
-end
-touch(128,127,215,178) -- Field and arrow both reach the native Back key.
-touch(214,4,225,151)
-touch(255,35,229,158)
-touch(127,159,127,71)
-touch(128,160,128,88)
+layout("commands",4,1)
+tap(69,159,nil)
+tap(69,176,1)
+tap(70,176,2)
+tap(137,176,2)
+tap(138,176,4)
+tap(181,176,4)
+tap(182,176,3)
+layout("commands",5,2)
+tap(181,140,nil)
+tap(182,140,5)
+tap(255,155,5)
+tap(255,160,3)
+layout("target",3,2)
+b.picks={{},{},{}}
+tap(84,150,1)
+tap(85,150,2)
+tap(170,150,3)
 
-local multi=layout(1,1)
-key(multi,69,176,"Fight")
-key(multi,70,176,"Bag")
-key(multi,137,176,"Bag")
-key(multi,138,176,"Run")
-key(multi,181,176,"Run")
-key(multi,182,176,"Party")
-for _,screen in ipairs({197,198,3}) do
-  T.same(layout(screen),{base=2},"full touch LCD for screen "..screen)
-end
-T.same(layout(1,0,0x2000),{base=2},"tutorial hand keeps the full touch LCD")
-T.same(layout(0),{base=1},"effects keep the full upper LCD")
+layout("bag",2)
+tap(0,8,1)
+tap(128,55,2)
+tap(220,170,"back")
+layout("party",6)
+tap(64,20,1)
+tap(192,127,6)
+tap(200,175,"back")
+
+game.dualScreen=true
+layout("commands",5,2)
+tap(128,96,nil)
+tap(128,192+10,5)
+tap(128,192+96,1)
+tap(79,192+144,2)
+tap(80,192+144,nil)
+tap(128,192+152,4)
+tap(176,192+144,3)
+layout("moves",4)
+tap(128,192+80,4)
+tap(218,192+160,"back")
 T.finish()

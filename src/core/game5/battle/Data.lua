@@ -2,6 +2,7 @@
 -- Only changing party data is saved. The rest always comes from the cartridge.
 local Binary = require("src.import.gen5.Binary")
 local Text = require("src.core.game5.Text")
+local Balls = require("src.core.game5.battle.Balls")
 local Data = {}
 Data.__index = Data
 
@@ -13,23 +14,51 @@ function Data.new(cart)
   return setmetatable({cart=cart, text=Text.new(cart), species={}, moves={}, areas={}, items={}}, Data)
 end
 
-function Data:personal(id)
-  if not self.species[id] then
-    local r = Binary.reader(self.cart:member("a/0/1/6",id))
+-- Older encounter records used bit 10 instead of 11. Keep those
+-- out-of-range values readable without rewriting a player's save.
+local function formIndex(id,form)
+  if id==550 and form==2 or (id==585 or id==586) and (form==4 or form==6) then return form/2 end
+  return form or 0
+end
+
+function Data:personal(id,form)
+  local index=id
+  form=formIndex(id,form)
+  if form~=0 then
+    local base=self:personal(id)
+    if form>=(base.forms or 1) or base.firstForm==0 then return base end
+    index=base.firstForm+form-1
+  end
+  if not self.species[index] then
+    local r = Binary.reader(self.cart:member("a/0/1/6",index))
     local growth = Binary.reader(self.cart:member("a/0/1/7",r.u8(21)))
-    local learn = Binary.reader(self.cart:member("a/0/1/8",id))
+    local learn = Binary.reader(self.cart:member("a/0/1/8",index))
     local species = {name=self.text:get(70,id), base={}, kind=r.u8(6), secondary=r.u8(7),
+      effort={},firstForm=r.u16(28),forms=r.u8(32),friendship=r.u8(20),weight=r.u16(38),
       abilities={r.u8(24),r.u8(25),r.u8(26)}, catch=r.u8(8),
       yield=r.u16(34), genderRatio=r.u8(18), exp={}, learn={}}
-    for i=1,6 do species.base[i]=r.u8(i-1) end
+    local yields=r.u16(10)
+    for i=1,6 do
+      species.base[i]=r.u8(i-1)
+      species.effort[i]=math.floor(yields/4^(i-1))%4
+    end
     for level=1,100 do species.exp[level]=growth.u32(level*4) end
     for at=0,learn.size-4,4 do
       if learn.u16(at)==65535 then break end
       table.insert(species.learn, {id=learn.u16(at), level=learn.u16(at+2)})
     end
-    self.species[id]=species
+    self.species[index]=species
   end
-  return self.species[id]
+  return self.species[index]
+end
+
+function Data:canEvolve(id)
+  local species=self:personal(id)
+  if species.canEvolve==nil then
+    local row=Binary.reader(self.cart:member("a/0/1/9",id))
+    species.canEvolve=row.u16(0)~=0 and row.u16(4)~=0
+  end
+  return species.canEvolve
 end
 
 function Data:move(id)
@@ -63,10 +92,11 @@ function Data:item(id)
 end
 
 function Data:stat(mon,index)
-  local base = self:personal(mon.id).base[index]
+  local base = self:personal(mon.id,mon.form).base[index]
   if index==1 and base==1 then return 1 end
   local iv = mon.ivs and mon.ivs[index] or mon.iv
-  local value = math.floor((base*2+iv)*mon.level/100)
+  local effort=mon.evs and math.floor(mon.evs[index]/4) or 0
+  local value = math.floor((base*2+iv+effort)*mon.level/100)
   if index==1 then return value+mon.level+10 end
   -- The nature rows raise and lower, respectively, Attack, Defense,
   -- Speed, Sp. Attack and Sp. Defense in personal data order.
@@ -82,10 +112,10 @@ local function addMove(data,mon,id)
   table.insert(mon.moves,{id=id,pp=data:move(id).pp})
 end
 
-function Data:mon(id,level,iv)
+function Data:mon(id,level,iv,form)
   assert(integer(id,1,649) and integer(level,1,100),"Invalid battle species or level")
-  local species = self:personal(id)
-  local mon={id=id,level=level,exp=species.exp[level],iv=iv,moves={}}
+  local species = self:personal(id,form)
+  local mon={id=id,form=form,level=level,exp=species.exp[level],iv=iv,moves={},friendship=species.friendship}
   if not iv then
     -- POKE_TOOL_SetupPartyParam rolls in HP, Atk, Def, SpA, SpD, Spe
     -- order. Keep the old scalar HP IV for existing profile readers.
@@ -105,9 +135,20 @@ function Data:mon(id,level,iv)
   return mon
 end
 
--- TR_TOOL_FinalizePartyMember uses (personality >> 8) % 25. These six
--- parties have fixed personalities seeded by DV + level + species + ID.
-local rivalNature = {[53]=8,[54]=17,[55]=12,[59]=9,[60]=5,[61]=4}
+-- The trainer's class counts advances from DV + level + species + ID.
+-- Compute the four 16-bit limbs of the cartridge's 64-bit generator
+-- with ordinary Lua numbers. The high word supplies personality >> 8.
+local function trainerNature(seed,class)
+  local a,b,c,d=seed,0,0,0
+  for _=1,class do
+    local x=a*0x8965+0x9ec3
+    local y=b*0x8965+a*0x6c07+0x26+math.floor(x/65536)
+    local z=c*0x8965+b*0x6c07+a*0x8b65+math.floor(y/65536)
+    local w=d*0x8965+c*0x6c07+b*0x8b65+a*0x5d58+math.floor(z/65536)
+    a,b,c,d=x%65536,y%65536,z%65536,w%65536
+  end
+  return d%25
+end
 function Data:trainer(index)
   local r=Binary.reader(self.cart:member("a/0/9/2",index))
   local rows=Binary.reader(self.cart:member("a/0/9/3",index))
@@ -119,15 +160,14 @@ function Data:trainer(index)
   for i=1,4 do trainer.items[i]=r.u16(2+2*i) end
   for i=1,count do
     local at=(i-1)*stride
-    local mon=self:mon(rows.u16(at+4),rows.u16(at+2),math.floor(rows.u8(at)*31/255))
+    local mon=self:mon(rows.u16(at+4),rows.u16(at+2),math.floor(rows.u8(at)*31/255),rows.u16(at+6))
     local params=rows.u8(at+1)
-    mon.form=rows.u16(at+6)
     mon.abilitySlot=math.floor(params/16)
-    local ratio=self:personal(mon.id).genderRatio
+    local ratio=self:personal(mon.id,mon.form).genderRatio
     if ratio~=255 then
       mon.gender=(ratio==254 or params%16==2) and 1 or 0
     end
-    mon.nature=rivalNature[index]
+    mon.nature=trainerNature(rows.u8(at)+mon.level+mon.id+index,trainer.class)
     at=at+8
     if items then mon.item=rows.u16(at) at=at+2 end
     if moves then
@@ -195,14 +235,15 @@ function Data:wild(roll,area,method,season)
     roll,at=roll-weight,at+4
   end
   local slot=r.u16(at)
-  local mon=self:mon(slot%1024, math.random(r.u8(at+2),r.u8(at+3)))
-  mon.form=math.floor(slot/1024)
-  return mon
+  return self:mon(slot%2048,math.random(r.u8(at+2),r.u8(at+3)),nil,math.floor(slot/2048))
 end
 
 function Data:valid(mon)
   if type(mon)~="table" or not integer(mon.id,1,649)
     or mon.form~=nil and not integer(mon.form,0,63)
+    or mon.ball~=nil and not Balls.valid(mon.ball)
+    or mon.pokerus~=nil and type(mon.pokerus)~="boolean"
+    or mon.friendship~=nil and not integer(mon.friendship,0,255)
     or mon.item~=nil and not integer(mon.item,0,626)
     or mon.ability~=nil and not integer(mon.ability,0,164)
     or mon.abilitySlot~=nil and not integer(mon.abilitySlot,0,3)
@@ -216,8 +257,19 @@ function Data:valid(mon)
     if type(mon.ivs)~="table" or #mon.ivs~=6 or mon.ivs[1]~=mon.iv then return false end
     for i=1,6 do if not integer(mon.ivs[i],0,31) then return false end end
   end
+  if mon.evs~=nil then
+    if type(mon.evs)~="table" then return false end
+    local sum=0
+    for i in pairs(mon.evs) do if not integer(i,1,6) then return false end end
+    for i=1,6 do
+      if not integer(mon.evs[i],0,255) then return false end
+      sum=sum+mon.evs[i]
+    end
+    if sum>510 then return false end
+  end
+  if formIndex(mon.id,mon.form)>=(self:personal(mon.id).forms or 1) then return false end
   if mon.maxHp~=self:stat(mon,1) or not integer(mon.hp,0,mon.maxHp) then return false end
-  local species = self:personal(mon.id)
+  local species = self:personal(mon.id,mon.form)
   local max = species.exp[mon.level+1] and species.exp[mon.level+1]-1 or species.exp[100]
   if not integer(mon.exp,species.exp[mon.level],max) then return false end
   -- Learned moves can come from an earlier evolution, a gift or a TM.

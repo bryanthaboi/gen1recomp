@@ -1,20 +1,19 @@
 -- Shared action and residual rules. Only persistent conditions and consumed
 -- held items update party records. Turn counters live on battle stages.
 local Types=require("src.core.game4.battle.Types")
+local Gear=require("src.core.game5.battle.Gear")
 local Rules={}
+local Moves
 local floor,max,min=math.floor,math.max,math.min
 
 local function part(n,d) return max(1,floor(n/d)) end
 local function chance(p) return p==0 or p>=100 or math.random(100)<=p end
 local function is(b,mon,kind)
-  local species=b.data:personal(mon.id)
+  local species=b.data:personal(mon.id,mon.form)
   return species.kind==kind or species.secondary==kind
 end
 
-function Rules.ability(b,mon)
-  local slots=b.data:personal(mon.id).abilities
-  return mon.ability or slots and slots[max(1,mon.abilitySlot or 1)] or 0
-end
+Rules.ability=Gear.ability
 
 function Rules.held(b,mon)
   if Rules.ability(b,mon)==103 then return 0,0 end -- Klutz
@@ -29,11 +28,11 @@ local function typeIndex(kind)
 end
 
 function Rules.multiplier(b,move,target,source)
-  local species=b.data:personal(target.id)
+  local species=b.data:personal(target.id,target.form)
   local ability=Rules.ability(b,target)
   local user=source and Rules.ability(b,source)
   if user==104 or user==163 or user==164 then ability=0 end
-  if move.kind==4 and (ability==26 or target.item==541) or move.kind==9 and ability==18
+  if move.kind==4 and (ability==26 or target.item==541 or b.stages[target].magnet) or move.kind==9 and ability==18
     or move.kind==10 and (ability==11 or ability==114)
     or move.kind==12 and (ability==10 or ability==31 or ability==78)
     or move.kind==11 and ability==157 then return 0 end
@@ -51,6 +50,9 @@ function Rules.stat(b,mon,i)
   local value=floor(raw*(2+max(0,stage))/(2+max(0,-stage)))
   local ability,item=Rules.ability(b,mon),Rules.held(b,mon)
   if i==4 then
+    if Moves.side(b,mon).tailwind then value=value*2 end
+    if ability==33 and b.weather=="rain" or ability==34 and b.weather=="sun"
+      or ability==146 and b.weather=="sand" then value=value*2 end
     if item==115 then value=floor(value*1.5) elseif item==106 then value=floor(value/2) end
     if mon.status and ability==95 then value=floor(value*1.5)
     elseif mon.status==1 then value=floor(value/4) end
@@ -61,7 +63,7 @@ function Rules.stat(b,mon,i)
     elseif mon.status==4 then value=floor(value/2) end
   elseif i==5 and item==125 then value=floor(value*1.5)
   elseif i==3 and ability==63 and mon.status then value=floor(value*1.5) end
-  return max(1,value)
+  return max(1,Gear.stat(b,mon,i,value))
 end
 
 function Rules.priority(b,mon,move)
@@ -73,12 +75,17 @@ function Rules.priority(b,mon,move)
 end
 
 function Rules.accurate(b,source,target,move)
-  if move.accuracy==0 or move.accuracy>100 or Rules.ability(b,source)==99 or Rules.ability(b,target)==99 then return true end
+  if Rules.ability(b,source)==99 or Rules.ability(b,target)==99 then return true end
+  if move.target~=7 and source~=target and not Moves.reach(b,target,move) then return false end
+  local storm=move.effect==152 or move.effect==337
+  if move.accuracy==0 or move.accuracy>100 or storm and b.weather=="rain"
+    or move.effect==260 and b.weather=="hail" then return true end
   local acc=b.stages[source][7] or 0
   local eva=b.stages[target].identified and 0 or b.stages[target][8] or 0
   local stage=max(-6,min(6,acc-eva))
-  local pct=move.accuracy*(3+max(0,stage))/(3+max(0,-stage))
+  local pct=(storm and b.weather=="sun" and 50 or move.accuracy)*(3+max(0,stage))/(3+max(0,-stage))
   if Rules.ability(b,source)==14 then pct=pct*1.3 end
+  if Rules.ability(b,source)==55 and move.category==1 then pct=pct*0.8 end
   return chance(pct)
 end
 
@@ -86,14 +93,19 @@ local boost={[57]=6,[68]=8,[72]=4,[73]=5,[74]=11,[75]=16,[76]=1,[77]=12,[78]=10,
   [79]=2,[80]=3,[81]=14,[82]=7,[83]=13,[84]=9,[85]=15,[86]=0}
 local pinch={[65]=11,[66]=9,[67]=10,[68]=6}
 function Rules.power(b,source,target,move,factor)
-  local power=move.power
+  local power=Moves.power(b,source,target,move)
   local ability=Rules.ability(b,source)
   local item,amount=Rules.held(b,source)
   if pinch[ability]==move.kind and source.hp*3<=source.maxHp or ability==101 and power<=60 then power=power*1.5 end
   if b.waterSport and move.kind==9 then power=power/3 end
+  if b.weather=="sun" or b.weather=="rain" then
+    if move.kind==9 then power=power*(b.weather=="sun" and 1.5 or 0.5)
+    elseif move.kind==10 then power=power*(b.weather=="rain" and 1.5 or 0.5) end
+  end
   if boost[item]==move.kind or item==94 and move.category==1 or item==95 and move.category==2
       or item==96 and factor>1 or item==98 then power=power*(100+amount)/100 end
   if Rules.ability(b,target)==47 and (move.kind==9 or move.kind==14) then power=power/2 end
+  power=Gear.power(b,source,target,move,power,factor)
   return max(1,floor(power))
 end
 
@@ -107,7 +119,7 @@ function Rules.limitDamage(b,mon,amount)
 end
 
 function Rules.heal(b,mon,amount)
-  if mon.hp<=0 or mon.hp>=mon.maxHp then return false end
+  if mon.hp<=0 or mon.hp>=mon.maxHp or b.stages[mon] and b.stages[mon].healBlock then return false end
   local old=mon.hp
   mon.hp=min(mon.maxHp,old+max(1,floor(amount)))
   b:notify(mon,387,{kind="heal",target=mon,old=old})
@@ -154,6 +166,8 @@ local function afflict(b,mon,kind,move)
   return true
 end
 
+Moves=require("src.core.game5.battle.MoveEffects")(Rules,afflict,is)
+
 function Rules.canAct(b,mon)
   local s=b.stages[mon]
   if mon.status==2 then
@@ -198,8 +212,10 @@ function Rules.effects(b,source,target,move)
     if b.trickRoom then b.trickRoom=nil else b.trickRoom=5 end
     return true
   end
+  local handled=Moves.status(b,source,target,move)
+  if handled~=nil then return handled end
   if (move.heal or 0)>0 then changed=Rules.heal(b,source,source.maxHp*move.heal/100) end
-  if (move.ailment or 0)>0 and target.hp>0 and chance(move.chance) then
+  if (move.ailment or 0)>0 and target.hp>0 and not Moves.side(b,target).safeguard and chance(move.chance or 0) then
     if afflict(b,target,move.ailment,move) then changed=true end
   end
   local mon=(move.target==7 or move.class==7) and source or target
@@ -224,12 +240,19 @@ function Rules.effects(b,source,target,move)
 end
 
 function Rules.afterHit(b,source,target,move,damage)
-  if target.item==541 then target.item=nil end
-  if move.kind==9 and target.status==3 then clear(target) b:notify(target,294) end
+  local blocked=b.stages[target].subHit
+  Moves.afterHit(b,source,target,move,blocked,damage)
+  damage=blocked or damage
   if (move.drain or 0)>0 then Rules.heal(b,source,damage*move.drain/100)
   elseif (move.drain or 0)<0 and Rules.ability(b,source)~=69 then
     source.hp=max(0,source.hp-max(1,floor(damage*-move.drain/100+0.5)))
   end
+  if blocked then
+    b:notify(target,b.stages[target].substitute and 791 or 794)
+    return
+  end
+  if target.item==541 then target.item=nil end
+  if move.kind==9 and target.status==3 then clear(target) b:notify(target,294) end
   Rules.effects(b,source,target,move)
   Rules.berry(b,target)
 end
@@ -245,6 +268,8 @@ end
 function Rules.residual(b,mon)
   local s=b.stages[mon]
   s.protect=nil
+  if mon.hp==0 then return end
+  Moves.residual(b,mon)
   if mon.hp==0 then return end
   local item=Rules.held(b,mon)
   if item==69 then Rules.heal(b,mon,part(mon.maxHp,16)) end
@@ -266,6 +291,7 @@ function Rules.residual(b,mon)
 end
 
 function Rules.tick(b)
+  Moves.tick(b)
   if b.trickRoom then
     b.trickRoom=b.trickRoom-1
     if b.trickRoom<=0 then b.trickRoom=nil end

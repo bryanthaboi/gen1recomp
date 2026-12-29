@@ -245,6 +245,10 @@ function Services.interact(g,kind,x,y)
   end
   local obj=field:objectAt(p,x,y)
   if not obj and attr==212 then obj=field:objectAt(p,x+dx,y+dy) end
+  if obj and (p.map=="zone:67" or p.map=="zone:69" or p.map=="zone:77") then
+    local desk=require("src.core.game5.activities.Desk")
+    if desk.interact(g,state(p),field:zone(p.map).id,obj) then return true end
+  end
   if obj and obj.script==2100 then
     local function line(id)
       return g.text:get(346,id,true):gsub("{be01:0}\n?","\f"):gsub("\f$","")
@@ -293,6 +297,9 @@ function Services.valid(p,battle)
     or s.month~=nil and not integer(s.month,0,120000)
     or s.surf~=nil and s.surf~=p.map
     or s.strength~=nil and type(s.strength)~="string" then return false end
+  if s.activities~=nil and not require("src.core.game5.activities.Desk").valid(s.activities,battle) then
+    return false
+  end
   if s.escape~=nil and (type(s.escape)~="table" or not integer(s.escape.zone,0,4095)
     or not integer(s.escape.anchor,0,255)) then return false end
   for id,v in pairs(s.visited) do if not integer(id,0,4095) or v~=true then return false end end

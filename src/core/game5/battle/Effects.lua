@@ -14,7 +14,7 @@ local animations={
 }
 
 function Effects.new(cart)
-  return setmetatable({cart=cart,banks={}},Effects)
+  return setmetatable({cart=cart,banks={},balls={}},Effects)
 end
 
 local function ticks(age)
@@ -189,11 +189,29 @@ function Effects:sendOut(e,t,x,y,back)
   end
 end
 
+function Effects:reaction(e,t,x,y,scale)
+  if not e or t<0 then return end
+  if e.kind=="status" and e.changed then
+    self:draw(e.up and 153 or 154,t,x,y+(e.up and 24 or -24),scale)
+  elseif e.kind=="level" or e.kind=="heal" then
+    self:draw(149,t,x,y,scale)
+  elseif e.kind=="critical" then
+    self:draw(195,t,x,y,scale*1.2)
+  elseif e.kind=="shift" or e.kind=="rotate" then
+    self:draw(6,t,x,y,scale*0.45)
+  end
+end
+
 function Effects:capture(b,camera)
   local tick=b.caught and Capture.stars+32 or ticks(b.elapsed)
   if tick<Capture.launch then return end
-  local x,ground=camera.foeX,camera.foeY
-  local scale=camera.foeW/18.6
+  local x,ground,width=camera.foeX,camera.foeY,camera.foeW
+  if Motion.isMulti(b) then
+    local target=(b.effect and b.effect.target) or b.foe
+    local slot=Motion.slotCamera(b,target,camera)
+    if slot and slot.w>0 then x,ground,width=slot.x,slot.y,slot.w end
+  end
+  local scale=width/18.6
   local y=ground-46*scale
   if tick<Capture.open then
     local age=tick-Capture.launch
@@ -208,9 +226,16 @@ function Effects:capture(b,camera)
     local age=tick-Capture.close
     self:draw(58,math.min(29,math.floor(age/2))/60,x,y,0.9*scale)
   else
-    self.ball=self.ball or Capture.actor(self.cart)
+    local ballId=(b.effect and b.effect.ballId) or b.ballId or 4
+    self.balls=self.balls or {}
+    local actor=self.balls[ballId]
+    if not actor then
+      actor=Capture.actor(self.cart,ballId)
+      self.balls[ballId]=actor
+    end
+    self.ball=actor
     local shakes=b.caught and 3 or b.effect.shakes
-    self.ball(tick,shakes,x,ground)
+    actor(tick,shakes,x,ground)
     local age=tick-Capture.stars
     if age>=0 and age<32 and shakes==3 then
       local rise=age*(1.55-age*0.03)

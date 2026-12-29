@@ -121,7 +121,8 @@ for _,row in ipairs({{18,1,2},{506,2,3},{513,3,3}}) do
   else
     advance("a","right","a")
     T.eq(b.mode,"target","choose an opponent")
-    T.eq(#b.picks,2,"only adjacent targets from left")
+    T.eq(#b.picks,3,"two adjacent opponents and one ally from left")
+    T.eq(b.picks[3],b.allies[2],"Water Gun can target the adjacent ally")
     advance("right","a")
     T.eq(b.hero,p.party[2],"partner gets its own order")
     T.eq(p.party[1].moves[2].pp,b:move(55).pp,"no action until all orders entered")

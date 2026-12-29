@@ -592,10 +592,11 @@ local function landed(g,kind)
   local zone=g.field:zone(g.player.map)
   if not zone or not zone.encounter then return end
   local area,current=zone.encounter,g.season or season(g.player)
-  local rate=g.battle:rate(area,1,current)
+  local method=g.field:attribute(g.player,g.player.x,g.player.y)==6 and 2 or 1
+  local rate=g.battle:rate(area,method,current)
   if rate and rate>0 and math.random(100)<=rate then
     g.steps=0
-    g:event(Story.wild,{area=area,method=1,season=current})
+    g:event(Story.wild,{area=area,method=method,season=current})
     return true
   end
 end

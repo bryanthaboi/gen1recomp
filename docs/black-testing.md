@@ -30,6 +30,18 @@ shortcut directly from source and packaged builds.
   for the C-Gear. Quick saves and reloads preserved the badge and story
   progress, and a separate Continue check confirmed the downstairs exit
   stayed open after loading the lab save.
+* **Battle presentation, formations and offline activities.** Targeted
+  LuaJIT and LÖVE checks verified form, gender and shiny Pokémon sprites
+  (`60` distinct form blocks in `a/0/0/4`), trainer portraits (`0..94`
+  plus paired trainers; classes `95..102` safely omitted without
+  substitutes), verified battle backgrounds and stages (`a/0/1/1`),
+  multi-combatant framing, shifts, reactions, the 5th Shift command,
+  ally targeting and multi-ball Bag/Capture display across single,
+  double, triple and rotation formats. Direct desk fixtures also
+  verified offline [Battle Subway](black-subway.md) Single/Double Train
+  level-50 challenges, Rest/Resume and BP exchange, and solo
+  [Musical](black-musical.md) Pignite hand-Prop rehearsal/appeals using
+  synthetic test profiles at Gear Station and Nimbasa Theater.
 * **Focused module and persistence checks.** Unit suites verify cache
   validation, damaged and future save refusal, schema-1 migration, short
   write recovery, safe refusal of raw 512 KiB `.sav` drops/F3 export
@@ -55,12 +67,13 @@ shortcut directly from source and packaged builds.
   untouched.
 * **Offline vs linked features.** Second-console local wireless, Union
   Room, IR Trade, Xtransceiver, Entralink missions, Pass Powers, live
-  transfer receiving, full Musical choreography/scoring, Battle Subway
-  streaks/videos and online services are not yet implemented.
-* **Battle art and formatting limits.** Alternate species forms currently
-  use base sprites, some special trainer classes have no portrait in
-  `a/0/7/2`, and battle backgrounds and multi-combatant presentation
-  remain limited.
+  transfer receiving, Battle Subway Multi/Super Trains and Battle
+  Videos, full Musical choreography/judging/photos and non-Pignite
+  outfits, and online services are not yet implemented.
+* **Residual unsupported battle art.** External form palettes (such as
+  Arceus alternate forms) render with the base sprite, and trainer
+  classes `95..102` (beyond `a/0/7/2`) are omitted rather than
+  substituted.
 * **Device verification.** Automated runs use a muted Linux guest with
   software OpenGL and null audio; macOS GPU/Metal, Windows, Linux
   desktop and physical Android device playtests remain separate checks.
@@ -97,8 +110,9 @@ HG_ORB_GAME=black bash scripts/heartgold-orb/orb.sh run bw-suite -- \
 ```
 
 Substitute `test_black_cache.lua`, `test_black_persistence.lua`,
-`test_black_scripts.lua` or `test_black_progress.lua` for targeted
-module checks. For focused rendering checks see
+`test_black_scripts.lua`, `test_black_progress.lua`,
+`test_black_presentation.lua` or `test_black_activities.lua` for
+targeted module checks. For focused rendering checks see
 [Black display and rendering checks](black-rendering.md).
 For a combined HeartGold + Black build check, run:
 

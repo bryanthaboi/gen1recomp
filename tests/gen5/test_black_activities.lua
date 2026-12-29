@@ -1,0 +1,176 @@
+-- Player cartridge, memory-only saves. Exercise the real menus and battle
+-- entry point. Script battle outcomes here, combat has its own turn tests.
+love=require("tests.love_stub")
+local T=require("tests.harness")
+local path=os.getenv("BLACK_ROM")
+if not path then print("Black activities skipped (set BLACK_ROM)") return end
+local file=assert(io.open(path,"rb"))
+local Cart=require("src.import.gen5.Cart")
+local cart=Cart.open(file:read("*a"))
+file:close()
+local p=require("src.core.game5.Profile").new()
+local Services=require("src.core.game5.Services")
+local Subway=require("src.core.game5.activities.Subway")
+local Persistence=require("src.core.game5.Persistence")
+local g={player=p,cart=cart,answer=true,outcome="win",musicLog={},
+  battle=require("src.core.game5.Battle").new(cart),
+  text=require("src.core.game5.Text").new(cart),
+  field=require("src.core.game5.Field").new(cart)}
+function g:ask(text) assert(#text>0) return self.answer end
+function g:say(text) assert(#text>0) self.line=text end
+function g:music(track) self.track=track table.insert(self.musicLog,track) end
+function g:fight(kind,options)
+  local trainer=options.facilityTrainer
+  local first=self.player.party[1]
+  assert(first.level==50 and first.hp==first.maxHp and not first.status)
+  assert(#trainer.party==#self.player.party and #trainer.name>0)
+  assert(self.battle:begin(self.player,kind,options))
+  assert(self.battle.facility and self.battle.format==trainer.format)
+  first.hp,first.status,first.item,first.moves[1].pp=1,2,nil,0
+  self.last=trainer
+  if self.outcome=="error" then error("interrupted") end
+  return self.outcome
+end
+
+p.name,p.stage,p.starter="Metro",5,498
+for _,id in ipairs({499,495,506,501}) do table.insert(p.party,g.battle:mon(id,18)) end
+local first=p.party[1]
+first.hp,first.status,first.item,first.moves[1].pp=7,1,17,1
+local function visit(zone,x,y,choices)
+  p.map,p.x,p.y,p.dir="zone:"..zone,x,y+1,"up"
+  Services.visit(g)
+  assert(g.field:tile(p,x,y+1)=="floor","counter requires walkable approach")
+  g.line=nil
+  local co=coroutine.create(function() return Services.interact(g,g.field:tile(p,x,y),x,y) end)
+  local ok,handled=coroutine.resume(co)
+  for _,choice in ipairs(choices) do
+    assert(ok,handled)
+    assert(g.service and g.service.rows[choice],g.line or "unexpected menu")
+    ok,handled=coroutine.resume(co,choice)
+  end
+  assert(ok,handled)
+  if coroutine.status(co)~="dead" then ok,handled=coroutine.resume(co) end
+  assert(ok,handled)
+  assert(handled and coroutine.status(co)=="dead","unhandled counter")
+end
+local function board(choices,zone) visit(zone or 67,12,15,choices) end
+local function reload()
+  p=assert(Persistence.read(g))
+  g.player=p
+  return p.services.activities
+end
+board({1})
+local state=p.services.activities
+T.check(not state.run and not g.last,"cancel team selection")
+board({1,1,3})
+T.check(not state.run and g.line:find("different"),"duplicate species")
+p.party[2].item=17
+board({1,2,3})
+T.check(not state.run and g.line:find("different"),"duplicate items")
+p.party[2].item=nil
+p.party[2].egg=true
+board({1,2,3})
+T.check(not state.run and not g.last,"egg refused")
+p.party[2].egg=nil
+g.cart=Cart.new(function() return nil end)
+board({1,2,3})
+T.check(not state.run and g.line:find("re%-import"),"older cache prompts for re-import")
+g.cart=cart
+g.answer=false
+board({1,2,3})
+T.check(not state.run and not g.last,"decline boarding")
+g.answer=true
+board({1,2,3,2})
+T.check(state.run and state.run.wins==1 and g.last.format==0,"single win and rest")
+T.check(p.party[1]==first and first.hp==7 and first.status==1 and first.item==17
+  and first.moves[1].pp==1 and first.level==18,"original entrant unchanged")
+state=reload()
+T.check(state.run.wins==1 and state.run.team[1].item==17 and p.party[1].hp==7,"reload rested run")
+state.run.team[7]=state.run.team[1]
+T.check(not Services.valid(p,g.battle),"reject extra slot")
+state.run.team[7]=nil
+local second=state.run.team[2]
+state.run.team[2]=state.run.team[1]
+T.check(not Services.valid(p,g.battle),"reject duplicate saved participant")
+state.run.team[2]=second
+board({},69)
+T.check(g.line:find("other platform") and state.run.wins==1,"wrong platform")
+g.outcome="error"
+local original=p.party
+local ok,err=pcall(Subway.car,g,state,g.last)
+T.check(not ok and err:find("interrupted") and p.party==original,"restore after exception")
+g.outcome="win"
+board({1,1,1,1,1,1,2})
+T.check(state.run.wins==7 and state.points==3 and state.best[67]==7,"seven wins")
+state=reload()
+T.eq(state.points,3,"points survive reload")
+for _,wins in ipairs({7,14}) do
+  local trainer=assert(Subway.next(g,{platform=69,wins=wins}))
+  T.check(#trainer.party==4 and trainer.id>=(wins==7 and 51 or 71)
+    and trainer.id<=(wins==7 and 70 or 90),"later double roster")
+end
+g.answer=false
+board({2})
+T.check(state.run.wins==7,"decline retirement")
+g.answer=true
+board({2})
+state=reload()
+T.check(not state.run and state.best[67]==7,"retire preserves best")
+g.answer=false
+visit(67,8,9,{})
+T.check(not p.inventory[46] and state.points==3,"cancel exchange")
+g.answer=true
+p.inventory[46]=999
+visit(67,8,9,{})
+T.eq(state.points,3,"full bag")
+p.inventory[46]=nil
+visit(67,8,9,{})
+T.check(p.inventory[46]==1 and state.points==2,"buy Protein")
+g.outcome="lose"
+board({1,2,3,4},69)
+T.check(not state.run and g.last.format==1 and p.party[1].hp==7,"double loss restores party")
+state=reload()
+T.check(not state.run and state.points==2,"loss clears saved run")
+g.outcome="win"
+for platform,boss in pairs({[67]=307,[69]=309}) do
+  local slots=platform==67 and {1,2,3} or {1,2,3,4}
+  state.run={platform=platform,wins=20,team=assert(Subway.team(g.battle.data,p,platform,slots))}
+  local trainer=assert(Subway.next(g,state.run))
+  T.eq(trainer.id,boss,"boss roster")
+  local mon=trainer.party[1]
+  T.check(mon.evs and mon.hp==mon.maxHp and g.battle:valid(mon),"trained boss entrant")
+  local result,points=Subway.car(g,state,trainer)
+  T.check(result=="set" and points==10 and not state.run and state.best[platform]==21,"finish train")
+end
+state.points=-1
+T.check(not Services.valid(p,g.battle),"invalid points refused")
+state.points=0
+visit(67,8,9,{})
+T.check(state.points==0 and p.inventory[46]==1,"insufficient points")
+g.track=1007
+visit(77,14,11,{})
+T.check(g.line:find("Prop Case"),"require Prop Case")
+p.inventory[578]=1
+visit(77,14,11,{2})
+T.check(g.line:find("Pignite"),"unsupported outfit")
+visit(77,18,11,{1})
+T.check(g.track==1007 and not next(state.shows) and g.line:find("2 hand"),"practice")
+visit(77,14,11,{1})
+T.check(not next(state.shows),"cancel show selection")
+g.answer=false
+visit(77,14,11,{1,1})
+T.check(g.track==1007 and not next(state.shows),"decline show")
+g.answer=true
+for show=1,4 do
+  visit(77,14,11,{1,show,1,1})
+  T.eq(state.shows[show],2,"two unique Appeals")
+  T.check(g.track==1007 and g.musicLog[#g.musicLog-1]==1109+show,"restore music")
+end
+visit(77,14,11,{1,1,1})
+T.eq(state.shows[1],2,"shorter repeat keeps best")
+state.shows[1]=3
+T.check(not Services.valid(p,g.battle),"invalid record")
+state.shows[1]=2
+board({})
+T.check(Persistence.write(g) and reload().shows[4]==2,"save Musical record")
+T.finish("Black activities")

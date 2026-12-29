@@ -1,6 +1,7 @@
 -- Reuse the BW multicell compositor, caching a small atlas per pose map.
 -- The NMAR track selects maps and transforms the entire MCSS actor.
 local Bw = require("src.import.gen5.BwImport")
+local Binary = require("src.import.gen5.Binary")
 local Lz = require("src.import.gen5.Lz")
 local Graphics = require("src.import.gen5.Graphics")
 local Animation = require("src.import.gen5.Animation")
@@ -10,20 +11,81 @@ local Art = {}
 Art.__index = Art
 
 function Art.new(cart)
-  return setmetatable({cart=cart,atlases={}},Art)
+  return setmetatable({cart=cart,atlases={},formInfo={}},Art)
 end
 
 -- arm9/pokegra.c POKEGRA_GetTrainerArcID and ov094/btlv_mcss.c.
-local trainers={boy=0,girl=1,juniper=2,cheren=37,bianca=38}
+-- Back trainers (a/0/7/3): 0=boy, 1=girl, 2=juniper, 3=cheren, 4=bianca, 5=partner.
+-- Front trainer classes (a/0/7/2): 0..94 (760 members). Classes 95..102 have no
+-- dedicated entries in a/0/7/2 and are safely omitted without substitutes.
+local backTrainers={boy=0,girl=1,juniper=2,cheren_back=3,bianca_back=4,partner_back=5}
+local frontTrainers={cheren=37,bianca=38}
+
+function Art.hasTrainer(cart,kind)
+  if type(kind)~="string" then return false end
+  if backTrainers[kind]~=nil then
+    return backTrainers[kind]*8+7 < cart:archive("a/0/7/3").count
+  end
+  local idx=frontTrainers[kind] or tonumber(kind:match("^class(%d+)$"))
+  if not idx or idx<0 or idx%1~=0 then return false end
+  return idx*8+7 < cart:archive("a/0/7/2").count
+end
+
 local function trainer(cart,kind)
-  local base = (trainers[kind] or assert(tonumber(kind:match("^class(%d+)$"))))*8
-  local path = trainers[kind] and trainers[kind]<3 and "a/0/7/3" or "a/0/7/2"
+  local isBack=backTrainers[kind]~=nil
+  local base=(isBack and backTrainers[kind] or frontTrainers[kind] or assert(tonumber(kind:match("^class(%d+)$"))))*8
+  local path=isBack and "a/0/7/3" or "a/0/7/2"
   local function read(offset)
     return Lz.decode(cart:member(path,base+offset))
   end
   return {graphics=Graphics.ncgr(read(1)),normal=Graphics.nclr(read(7)),
     cells=Cells.parse(read(2)),nanr=assert(Animation.nanr(read(3))),
     nmcr=assert(Animation.nmcr(read(4))),nmar=assert(Animation.nmar(read(5)))}
+end
+
+-- Resolve species + form to its verified 20-member block in a/0/0/4 using
+-- personal table (a/0/1/6) bytes 30..32 (formSprite, formCount).
+-- Blocks 650..709 store forms for the 17 species with distinct form sprites
+-- (Unown, Castform, Deoxys, Burmy, Wormadam, Cherrim, Shellos, Gastrodon,
+-- Rotom, Giratina, Shaymin, Basculin, Darmanitan, Deerling, Sawsbuck,
+-- Meloetta, Genesect). Species whose forms only swap external palettes
+-- (e.g. Arceus, formSprite==0) remain on their verified base block.
+function Art.spriteIndex(cart,id,form,cache)
+  local species,f=id,form or 0
+  if type(id)=="table" then species,f=id.id,id.form or 0 end
+  if type(species)~="number" or species<1 or species>649 then return species,false end
+  if type(f)~="number" or f<1 or f%1~=0 then return species,false end
+  local info=cache and cache[species]
+  if not info then
+    local r=Binary.reader(cart:member("a/0/1/6",species))
+    info={sprite=r.u16(30),count=r.u8(32)}
+    if cache then cache[species]=info end
+  end
+  if f>=info.count or (info.sprite==0 and species~=201) then return species,false end
+  local block=650+info.sprite+f-1
+  local archive=cart:archive("a/0/0/4")
+  if (block+1)*20<=archive.count and #archive.member(block*20+2)>0 and #archive.member(block*20+11)>0 then
+    return block,true
+  end
+  return species,false
+end
+
+local function readPokemonBlock(archive,block,side,female)
+  if block<=Bw.COUNT then return Bw.readPokemon(archive,block,side,female) end
+  local base=block*20
+  local graphicsOffset=side=="front" and 2 or 11
+  if female and #archive.member(base+graphicsOffset+1)>0 then
+    graphicsOffset=graphicsOffset+1
+  end
+  local function member(offset) return Lz.decode(archive.member(base+offset)) end
+  local first=side=="front" and 4 or 13
+  local sprite={graphics=Graphics.parseGraphics(member(graphicsOffset)),
+    cells=Cells.parse(member(first)),nanr=assert(Animation.nanr(member(first+1))),
+    nmcr=assert(Animation.nmcr(member(first+2))),nmar=assert(Animation.nmar(member(first+3))),
+    normal=Graphics.parsePalette(member(18)),shiny=Graphics.parsePalette(member(19))}
+  sprite.map,sprite.animation=Animation.idle(sprite.nmar)
+  assert(sprite.animation~=nil,"missing idle animation")
+  return sprite
 end
 
 local function image(data,filter)
@@ -33,10 +95,10 @@ local function image(data,filter)
   return texture
 end
 
-local function poseMap(sprite,index)
+local function poseMap(sprite,index,shiny)
   sprite.map=index
   local poses=Bw.poses(sprite)
-  local data,meta=Bw.image(poses,sprite.normal)
+  local data,meta=Bw.image(poses,shiny and sprite.shiny or sprite.normal)
   local width,height=data:getDimensions()
   local atlas={image=image(data,"nearest"),frames={},ticks=poses.ticks,
     origin=-poses.min_x,baseline=-poses.min_y,height=poses.height,width=poses.width}
@@ -66,12 +128,17 @@ end
 
 function Art:pose(id,time,back,speaking)
   local isTrainer=type(id)=="string"
-  local key=isTrainer and id or back and -id or id
+  local species,form,female,shiny=id,0,false,false
+  if type(id)=="table" then
+    species,form,female,shiny=id.id,id.form or 0,id.gender==1,id.shiny==true
+  end
+  local block=isTrainer and id or Art.spriteIndex(self.cart,species,form,self.formInfo)
+  local key=isTrainer and id or (tostring(block)..":"..(back and "b" or "f")..(female and "F" or "M")..(shiny and "S" or ""))
   local actor=self.atlases[key]
   if not actor then
     local sprite=isTrainer and trainer(self.cart,id)
-      or Bw.readPokemon(self.cart:archive("a/0/0/4"),id,back and "back" or "front",false)
-    actor={sprite=sprite,maps={},tracks={}}
+      or readPokemonBlock(self.cart:archive("a/0/0/4"),block,back and "back" or "front",female)
+    actor={sprite=sprite,maps={},tracks={},shiny=shiny}
     self.atlases[key]=actor
   end
   -- Effect 63 asks for sequence 2 while speaking. Cheren has only
@@ -86,16 +153,16 @@ function Art:pose(id,time,back,speaking)
   local index=frame.map_index
   local map=actor.maps[index]
   if not map then
-    map=poseMap(actor.sprite,index)
+    map=poseMap(actor.sprite,index,actor.shiny)
     actor.maps[index]=map
   end
   local age=isTrainer and math.min(step.age,map.ticks-1) or step.age%map.ticks
   return map,map.frames[age+1],frame
 end
 
-function Art:shadow(id,x,y,scale,time,back,speaking,sx,sy)
+function Art:shadow(id,x,y,scale,time,back,speaking,sx,sy,slotSize)
   local atlas,quad,frame=self:pose(id,time,back,speaking)
-  self.lighting:shadow(atlas,quad,frame,type(id)=="string",back,x,y,scale,sx,sy)
+  self.lighting:shadow(atlas,quad,frame,type(id)=="string",back,x,y,scale,sx,sy,slotSize)
 end
 
 function Art:sprite(id,x,y,scale,time,back,bottom,speaking,sink)
@@ -118,10 +185,13 @@ end
 function Art:background(inside,time,camera,season,battle)
   -- The view survives between encounters. Sample the area's light at
   -- battle start, keeping it fixed through the rest of the fight.
-  if self.inside~=inside or not self.lighting or (not inside and time<self.time) then
-    local clock=os.date("*t")
-    self.inside=inside
-    self.lighting=Lighting.new(self.cart,inside,season or (clock.month-1)%4+1,clock)
+  local scene=Lighting.sceneKey(inside,battle)
+  local clock=os.date("*t")
+  local activeSeason=season or (clock.month-1)%4+1
+  if self.inside~=inside or self.scene~=scene or self.season~=activeSeason
+      or not self.lighting or (not inside and time<self.time) then
+    self.inside,self.scene,self.season=inside,scene,activeSeason
+    self.lighting=Lighting.new(self.cart,inside,activeSeason,clock,scene)
   end
   self.time=time
   self.lighting:draw(time,camera,battle)

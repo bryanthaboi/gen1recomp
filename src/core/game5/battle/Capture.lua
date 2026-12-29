@@ -57,14 +57,15 @@ function Capture.sequence(tick,shakes)
   return 0,0
 end
 
--- BTLV_EFFVM_CmdLoadClactFromPoke. Item 4 uses 0x81+2*4 and 0x82+2*4
+-- BTLV_EFFVM_CmdLoadClactFromPoke. Each Ball uses its own tiles and palette
 -- with a shared set of cells and tracks. Each shake is its own sequence.
-function Capture.actor(cart)
+function Capture.actor(cart,ballId)
   local path="a/0/9/5"
   local bank=assert(Animation.nanr(UiArt.member(cart,path,130)))
   local cells={}
+  local tiles=129+2*(ballId or 4)
   local function cell(id)
-    if not cells[id] then cells[id]=UiArt.cell(cart,path,137,129,id,138,0,2) end
+    if not cells[id] then cells[id]=UiArt.cell(cart,path,tiles,129,id,tiles+1,0,2) end
     return cells[id]
   end
   return function(tick,shakes,x,ground)

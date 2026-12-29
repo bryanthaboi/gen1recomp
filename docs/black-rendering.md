@@ -13,19 +13,26 @@ cartridge.
   `a/2/3/0`) with seasonal texture selection and shared upright/full
   billboard model support.
 * **Battle scenes** (`src/core/game5/battle/{Art,View,Camera,Motion,Effects,Lighting,Controls}.lua`):
-  renders multicell Pokémon sprites (`a/0/0/4`), trainer portraits
-  (`a/0/7/2`, `a/0/7/3`), animated battle backgrounds and stages
-  (`a/0/1/1`), time-of-day lighting (`a/0/6/1`) and particle effects
-  (`a/0/0/6`).
+  renders form, gender and shiny multicell Pokémon sprites (`a/0/0/4`
+  with `a/0/1/6` form tables covering 60 distinct form blocks
+  `650..709`), front trainer portraits `0..94` (`a/0/7/2`, including
+  paired trainers) and back trainers `0..5` (`a/0/7/3`), verified
+  animated battle backgrounds and stages (`a/0/1/1`), time-of-day
+  lighting (`a/0/6/1`) and particle effects (`a/0/0/6`) across single,
+  double, triple and rotation formats with active 3D slot framing,
+  shift/rotation animation, reaction effects, Shift command and ally
+  target selection.
 * **Screen layout**: press **F6** to switch between stacked dual screens
   and single-screen play. Display and touch preferences are shared with
   HeartGold while keeping Black's screen mode independent (`game5.dualScreen`).
 
 ## Known display limitations
 
-* Alternate species forms currently render with their base sprite, some
-  special trainer classes have no portrait in `a/0/7/2`, and battle
-  backgrounds and multi-combatant camera framing remain limited.
+* Species whose alternate forms swap external palettes rather than
+  dedicated sprite blocks (such as Arceus) render with their base
+  sprite.
+* Special trainer classes `95..102` (beyond the 95 front portraits in
+  `a/0/7/2`) are safely omitted rather than substituted.
 * Automated display checks run under headless software OpenGL in a muted
   Linux guest; GPU driver, HiDPI scaling and physical mobile screen
   checks require testing on target devices.

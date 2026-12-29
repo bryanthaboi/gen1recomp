@@ -147,6 +147,53 @@ local function verify()
     battle:tap(24,159)
     assert(not battle.picks)
   end
+  -- #480 targeted checks: form art, shiny/gender, verified alternate backgrounds,
+  -- paired trainers, out-of-range portrait safety, Shift command, ally targeting,
+  -- and multi-combatant message/shift/reaction frames.
+  local formParty = {
+    battle:mon(585, 14), battle:mon(550, 14), battle:mon(555, 14),
+  }
+  formParty[1].form, formParty[1].shiny = 3, true       -- Winter shiny Deerling
+  formParty[2].form, formParty[2].gender = 1, 1         -- Blue-Striped female Basculin
+  formParty[3].form = 1                                 -- Zen Mode Darmanitan
+  local fp = {name="Test", starter=495, party=formParty, balls=5, potions=2}
+  battle:begin(fp, "trainer", {trainerId=506, secondTrainerId=18})
+  battle.environment = "cave"
+  check("paired-challenge", 0.9, 1)
+  while battle.mode=="message" do finish() end
+  dual("forms-doubles-cave")
+  -- Multi-combatant message + shift + ally-targeting selection
+  battle.format = 2
+  battle.allies = {formParty[1], formParty[2], formParty[3]}
+  battle.enemies = {battle.foes[1], battle.foes[2] or battle:mon(506, 12), battle.foes[3] or battle:mon(509, 12)}
+  battle.lanes = {
+    [formParty[1]]=1, [formParty[2]]=2, [formParty[3]]=3,
+    [battle.enemies[1]]=1, [battle.enemies[2]]=2, [battle.enemies[3]]=3,
+  }
+  battle.hero, battle.foe = formParty[1], battle.enemies[1]
+  battle.canShift, battle.count, battle.cursor = true, 5, 5
+  battle.mode = "commands"
+  dual("triples-shift-cmd")
+  battle.picks = {battle.enemies[1], battle.enemies[2], formParty[2]}
+  battle.mode, battle.cursor = "target", 3
+  dual("triples-ally-target")
+  battle.picks = nil
+  battle.mode, battle.message = "message", "Deerling shifted!"
+  battle.lanes[formParty[1]], battle.lanes[formParty[2]] = 2, 1
+  battle.effect = {kind="shift", source=formParty[1], target=formParty[2], from=1, to=2}
+  battle.elapsed = 0.2
+  check("triples-shift-anim", 0.05, 1)
+  -- Verified seasonal plain & Elite Four scenes + unsupported class portrait safety (class 100)
+  battle.environment = "plain"
+  battle.season = 4
+  battle.opponent = {id=567, class=100, quotes={}}
+  battle.partner = nil
+  battle.format, battle.allies, battle.enemies = 0, nil, nil
+  battle.effect, battle.elapsed = {kind="challenge"}, 0.9
+  check("class100-winter-plain", 0.05, 1)
+  battle.environment = nil
+  battle.opponent = {id=560, class=78, quotes={}}
+  check("elite-shauntal-bg", 0.05, 1)
 end
 
 function love.load()

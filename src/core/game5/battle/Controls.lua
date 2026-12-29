@@ -5,6 +5,7 @@ local Clock = require("src.core.game5.Clock")
 local Motion = require("src.core.game5.battle.Motion")
 local Animation = require("src.import.gen5.Animation")
 local Tutorial = require("src.core.game5.battle.Tutorial")
+local Panel = require("src.core.game5.battle.BattlePanel")
 local Controls = {}
 Controls.__index = Controls
 local battle = "a/0/1/1"
@@ -195,8 +196,22 @@ function Controls:party(p,cursor,time,prompt)
 end
 
 -- Top-left corners and sizes in ov095's gBtlvScdActionRegionsA.
-local actions={{0,24,256,120},{0,144,80,48},{176,144,80,48},{88,152,80,40}}
-local selection={{66,128,124,30},{0,157,79,35},{177,157,79,35},{88,157,80,35}}
+-- Index 5 is the Triple-battle Shift action shown when b.canShift is true.
+local actions={{0,24,256,120},{0,144,80,48},{176,144,80,48},{88,152,80,40},{88,2,80,22}}
+local shift={182,128,74,28}
+local function commandRegions(b,dual)
+  if dual then return actions end
+  return Motion.isMulti(b) and Panel.row or Panel.regions
+end
+
+local function loadBalls()
+  local ok,Balls=pcall(require,"src.core.game5.battle.Balls")
+  return ok and Balls or nil
+end
+local function loadInventory()
+  local ok,Inventory=pcall(require,"src.core.game5.Inventory")
+  return ok and Inventory or nil
+end
 function Controls:loadActions()
   -- The affine Poké Ball on BG7 stores rows linearly. BG4 and BG5 are
   -- regular text backgrounds composed of 256 x 256 screen blocks.
@@ -238,24 +253,37 @@ function Controls:partyBalls(b)
   end
 end
 
+local function drawShiftButton(self,r,active)
+  local g=love.graphics
+  local x,y,w,h=r[1],r[2],r[3],r[4]
+  g.setColor(0.10,0.34,0.44,0.96)
+  g.rectangle("fill",x+1,y+1,w-2,h-2)
+  g.setColor(0.65,0.88,0.96,0.95)
+  g.rectangle("line",x+1,y+1,w-2,h-2)
+  text(self.view.medium,"SHIFT",x+w/2,y+math.floor((h-12)/2),"center")
+  if active then self:cursor(x,y,w,h) end
+  g.setColor(white)
+end
+
 function Controls:commands(b,dual)
   self:loadActions()
   if dual then
     self:drawPart(self.main,0,0,256,192,0,0)
     self:drawPart(self.actions,0,0,256,192,0,0)
     self:partyBalls(b)
-    if b.showCursor then self:cursor(unpack(actions[b.cursor])) end
+    if b.canShift then drawShiftButton(self,actions[5],b.showCursor and b.cursor==5) end
+    if b.showCursor and actions[b.cursor] and b.cursor~=5 then self:cursor(unpack(actions[b.cursor])) end
     return
   end
-  -- Preserve the baked labels at native resolution. Crop only the space
-  -- between FIGHT and the lower row, including its Poké Ball background.
-  self.underlay=self.underlay or UiArt.screen(self.cart,battle,113,114,92,{width=512,height=512})
-  self:drawPart(self.underlay,128,240,256,16,0,128)
-  self:drawPart(self.underlay,128,243,256,13,0,157,256,-13)
-  self:drawPart(self.main,0,72,256,29,0,128)
-  self:drawPart(self.main,0,157,256,35,0,157)
-  self:drawPart(self.actions,0,152,256,35,0,157)
-  self:cursor(unpack(selection[b.cursor]))
+  local regions=commandRegions(b,false)
+  Panel.commands(self,regions,b.showCursor and b.cursor,b.facility)
+  if regions==Panel.row then
+    local right=b.canShift and shift[1] or 256
+    love.graphics.setColor(0.05,0.07,0.12,0.85)
+    love.graphics.rectangle("fill",0,142,right,18)
+    text(self.view.medium,b:msg(15,69,b:label(b.hero)),right/2,144,"center")
+  end
+  if b.canShift then drawShiftButton(self,shift,b.showCursor and b.cursor==5) end
 end
 
 -- The four NSCR panels reference palette banks 9..12. The game replaces
@@ -283,7 +311,7 @@ function Controls:moves(b,dual)
     self:drawPart(self.actions,256,0,256,192,0,0)
     self:partyBalls(b)
   else
-    self:drawPart(self.main,0,124,256,64,0,128)
+    Panel.back(self)
   end
   local h=dual and 48 or 32
   for i=1,4 do
@@ -291,7 +319,8 @@ function Controls:moves(b,dual)
     y=dual and 32+y or 128+y*2/3
     local move=(b.learning or b.hero).moves[i]
     local entry=move and b:move(move.id)
-    self:drawPart(self:movePanel(entry and entry.kind),256,224,128,48,x,y,128,h)
+    if dual then self:drawPart(self:movePanel(entry and entry.kind),256,224,128,48,x,y)
+    else Panel.move(self,x,y,entry and typePal[entry.kind] or 193) end
     if entry then
       self.types[entry.kind]=self.types[entry.kind] or
         UiArt.tiles(self.cart,icons,34+entry.kind,33,4,2,{palette=typeBank[entry.kind]})
@@ -306,7 +335,7 @@ function Controls:moves(b,dual)
         text(self.view.small,b:msg(12,1).." "..pp,x+58,y+15)
       end
     end
-    if i==b.cursor and (not dual or b.showCursor) then self:cursor(x,y,128,h) end
+    if i==b.cursor and b.showCursor then self:cursor(x,y,128,h) end
   end
 end
 
@@ -315,17 +344,56 @@ local function pickBounds(i,count,dual)
   return x,dual and 58 or 129,math.floor(256*i/count)-x,60
 end
 
+local function isAllyPick(b,mon)
+  if not b or not mon then return false end
+  if mon==b.hero then return true end
+  if b.allies then
+    for _,candidate in ipairs(b.allies) do if candidate==mon then return true end end
+  end
+  return false
+end
+
+local laneLabels={"L","C","R"}
+local function pickTag(b,entry,ally)
+  if b.mode=="rotate" then return entry==b.allies[1] and "FRONT" or "BACK" end
+  if b.mode=="shift" then
+    local lane=type(entry)=="table" and (entry.slot or (b.lanes and b.lanes[entry])) or nil
+    return lane and ("LANE "..(laneLabels[lane] or lane)) or "SHIFT"
+  end
+  local lane=b.lanes and b.lanes[entry]
+  local prefix=ally and "ALLY" or "FOE"
+  if b.format==2 and lane then return prefix.." "..(laneLabels[lane] or lane) end
+  return prefix
+end
+
 -- Use the same positions and hit regions for one- and two-screen layouts.
 function Controls:targets(b,dual)
   local g=love.graphics
-  for i,mon in ipairs(b.picks) do
+  local header=b.mode=="rotate" and "ROTATE" or b.mode=="shift" and "SHIFT" or "TARGET"
+  if dual then
+    g.setColor(0.08,0.12,0.16,0.92)
+    g.rectangle("fill",0,36,256,18)
+    text(self.view.small,header,128,40,"center")
+  end
+  for i,entry in ipairs(b.picks) do
     local x,y,w,h=pickBounds(i,#b.picks,dual)
-    if b.mode=="rotate" then g.setColor(0.08,0.28,0.35) else g.setColor(0.39,0.13,0.16) end
+    local mon=entry.hp and entry or entry.mon
+    local ally=entry.side=="ally" or (mon and isAllyPick(b,mon))
+    if b.mode=="rotate" or b.mode=="shift" then g.setColor(0.08,0.28,0.35)
+    elseif ally then g.setColor(0.11,0.24,0.44)
+    else g.setColor(0.39,0.13,0.16) end
     g.rectangle("fill",x+1,y+1,w-2,h-2)
-    text(self.view.medium,b:label(mon),x+w/2,y+7,"center")
-    text(self.view.small,mon.hp.."/"..mon.maxHp,x+w/2,y+27,"center")
-    g.setColor(0.2,0.8,0.5)
-    g.rectangle("fill",x+10,y+46,math.floor((w-20)*mon.hp/mon.maxHp),4)
+    local label=entry.label or (mon and b:label(mon)) or ("Slot "..i)
+    local nameFont=#b.picks>=4 and self.view.small or self.view.medium
+    if #b.picks>=4 and #label>7 then label=label:sub(1,7) end
+    text(self.view.small,pickTag(b,entry,ally),x+w/2,y+3,"center",{0.82,0.9,1})
+    text(nameFont,label,x+w/2,y+16,"center")
+    if mon and mon.maxHp and mon.maxHp>0 then
+      text(self.view.small,mon.hp.."/"..mon.maxHp,x+w/2,y+33,"center")
+      local frac=math.max(0,math.min(1,mon.hp/mon.maxHp))
+      g.setColor(frac<=0.2 and {0.95,0.25,0.35} or frac<=0.5 and {0.95,0.8,0.2} or {0.2,0.8,0.5})
+      g.rectangle("fill",x+10,y+48,math.floor((w-20)*frac),4)
+    end
     if i==b.cursor then self:cursor(x,y,w,h) end
   end
   g.setColor(white)
@@ -336,6 +404,26 @@ function Controls:bag(b,dual,page)
   self.bagSlots=self.bagSlots or UiArt.screen(self.cart,bag,0,3,1,{blocks=true,width=512,height=448})
   self.ball=self.ball or UiArt.tiles(self.cart,"a/0/2/5",8,9,4,4)
   self.potion=self.potion or UiArt.tiles(self.cart,"a/0/2/5",24,25,4,4)
+  self.ballIcons=self.ballIcons or {}
+  local ballId=b.ballId or 4
+  local ballIcon=self.ballIcons[ballId]
+  if not ballIcon then
+    local Inventory=loadInventory()
+    local ok,tiles,palette=pcall(function()
+      if Inventory and Inventory.icon then return Inventory.icon(self.cart,ballId) end
+    end)
+    if ok and tiles and palette then
+      ballIcon=UiArt.tiles(self.cart,"a/0/2/5",tiles,palette,4,4)
+    else
+      ballIcon=self.ball
+    end
+    self.ballIcons[ballId]=ballIcon
+  end
+  local Balls=loadBalls()
+  local ballCount=(b.ballCount and b:ballCount())
+    or (Balls and Balls.count and Balls.count(b))
+    or (b.p.balls or 0)
+  local multiBalls=(Balls and Balls.multiple and Balls.multiple(b)) or b.multipleBalls==true
   local y=dual and 8 or 133
   if dual then
     self:drawPart(self.bagBg,0,0,256,192,0,0)
@@ -376,16 +464,19 @@ function Controls:bag(b,dual,page)
     end
     self:drawPart(self.bagSlots,0,278,256,100,0,58)
     self:drawPart(self.bagSlots,216,152,40,40,216,152)
-    text(self.view.font,b:msg(53,b.cursor==1 and 4 or 17),16,86)
+    text(self.view.font,b:msg(53,b.cursor==1 and ballId or 17),16,86)
   else
     self:drawPart(self.bagBg,0,126,256,64,0,128)
   end
   for i=1,2 do
     local x=(i-1)*128
     self:drawPart(self.bagSlots,256+x,8,128,48,x,y)
-    love.graphics.draw(i==1 and self.ball or self.potion,x+8,y+8)
-    text(self.view.medium,b:msg(54,i==1 and 4 or 17),x+43,y+7)
-    text(self.view.medium,b:msg(17,10,i==1 and b.p.balls or b.p.potions or 0),x+107,y+22,"right")
+    love.graphics.draw(i==1 and ballIcon or self.potion,x+8,y+8)
+    text(self.view.medium,b:msg(54,i==1 and ballId or 17),x+43,y+7)
+    text(self.view.medium,b:msg(17,10,i==1 and ballCount or b.p.potions or 0),x+107,y+22,"right")
+    if i==1 and multiBalls then
+      text(self.view.small,"< >",x+43,y+28)
+    end
     if i==b.cursor then self:cursor(x,y,128,48) end
   end
 end
@@ -465,23 +556,28 @@ function Controls:tap(b,x,y,dual)
       if x>=left and x<left+w and y>=top and y<top+h then i=index break end
     end
   elseif b.mode=="party" then i=Controls.partyTap(x,y)
-  elseif dual then
-    if b.mode=="commands" then
-      for index,r in ipairs(actions) do
+  elseif b.mode=="commands" then
+    local regions=commandRegions(b,dual)
+    local extra=dual and actions[5] or shift
+    if b.canShift and x>=extra[1] and x<extra[1]+extra[3] and y>=extra[2] and y<extra[2]+extra[4] then
+      i=5
+    else
+      for index=1,4 do
+        local r=regions[index]
         if x>=r[1] and x<r[1]+r[3] and y>=r[2] and y<r[2]+r[4] then i=index break end
       end
-    elseif b.mode=="bag" then
-      if x>=216 and y>=152 then return b:press("b") end
-      if y>=8 and y<56 then i=x<128 and 1 or 2 end
-    else
-      if x>=176 and y>=144 then return b:press("b") end
-      if y>=32 and y<128 then i=(x<128 and 1 or 2)+(y>=80 and 2 or 0) end
     end
     if not i then return end
+  elseif b.mode=="bag" then
+    if x>=216 and y>=152 then return b:press("b") end
+    if y>=8 and y<56 then i=x<128 and 1 or 2 end
+    if dual and not i then return end
+  elseif dual then
+    if x>=176 and y>=144 then return b:press("b") end
+    if y>=32 and y<128 then i=(x<128 and 1 or 2)+(y>=80 and 2 or 0) end
+    if not i then return end
   elseif y>=128 then
-    if b.mode=="commands" then i=y<157 and 1 or x<85 and 2 or x>=171 and 3 or 4
-    elseif b.mode=="bag" then i=x<128 and 1 or 2
-    else i=(x<128 and 1 or 2)+(y>=160 and 2 or 0) end
+    i=(x<128 and 1 or 2)+(y>=160 and 2 or 0)
   end
   if not i then b:press("b")
   elseif i<=b.count then b.cursor=i b:press("a") b.showCursor=false end

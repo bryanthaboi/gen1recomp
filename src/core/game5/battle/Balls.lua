@@ -1,0 +1,80 @@
+-- Only balls usable from the ordinary field Bag. Keep ID 4 first for
+-- legacy profiles and the tutorial. Other counts live in p.inventory.
+local Inventory=require("src.core.game5.Inventory")
+local Clock=require("src.core.game5.Clock")
+local Balls={}
+local order={4,3,2,6,7,8,9,10,11,12,13,14,15,1}
+local function count(p,id)
+  if id==4 then return p.balls or 0 end
+  return p.inventory and Inventory.count(p,id) or 0
+end
+
+function Balls.count(b) return count(b.p,b.ballId or 4) end
+function Balls.valid(id)
+  for _,ball in ipairs(order) do if ball==id then return true end end
+  return false
+end
+
+local function nextBall(b,step)
+  local at=1
+  for i,id in ipairs(order) do if id==b.ballId then at=i break end end
+  for i=1,#order do
+    local id=order[(at-1+i*step)%#order+1]
+    if count(b.p,id)>0 then return id end
+  end
+  return 4
+end
+
+function Balls.reset(b,options)
+  b.ballId=4
+  b.waterEncounter=(options.method or 1)>=4
+  b.cave=options.cave==true
+  if b.kind=="wild" and Balls.count(b)==0 then b.ballId=nextBall(b,1) end
+end
+
+function Balls.multiple(b)
+  return not b.trainer and nextBall(b,1)~=b.ballId
+end
+
+function Balls.cycle(b,key)
+  if (key~="left" and key~="right") or not Balls.multiple(b) then return false end
+  b.ballId=nextBall(b,key=="left" and -1 or 1)
+  return true
+end
+
+function Balls.bonus(b,id)
+  local foe=b.foe
+  if id==2 then return 2 end
+  if id==3 then return 1.5 end
+  if id==6 then
+    local row=b.data:personal(foe.id,foe.form)
+    if row.kind==6 or row.secondary==6 or row.kind==10 or row.secondary==10 then return 3 end
+  elseif id==7 and b.waterEncounter then return 3.5
+  elseif id==8 then return math.max(1,(41-foe.level)/10)
+  elseif id==9 and b:owned(foe.id) then return 3
+  elseif id==10 then return math.min(4,1+(b.turn-1)*1229/4096)
+  elseif id==13 then
+    local hour=Clock.date(b.p).hour
+    if b.cave or hour<4 or hour>=20 then return 3.5 end
+  elseif id==15 and b.turn==1 then return 5 end
+  return 1
+end
+
+function Balls.throw(b)
+  local id,foe=b.ballId,b.foe
+  if b.kind~="wild" or b.trainer or b.facility or not Balls.valid(id) or Balls.count(b)==0
+      or not Inventory.remove(b.p,id,1) then return 0 end
+  if Balls.count(b)==0 then b.ballId=nextBall(b,1) end
+  if id~=1 then
+    local rate=b.data:personal(foe.id,foe.form).catch*Balls.bonus(b,id)
+        *(3*foe.maxHp-2*foe.hp)/(3*foe.maxHp)
+    if foe.status then rate=rate*((foe.status==2 or foe.status==3) and 2.5 or 1.5) end
+    local threshold=(rate/255)^0.25
+    for i=1,3 do if math.random()>=threshold then return i-1 end end
+  end
+  foe.ball=id
+  if id==14 then foe.hp,foe.status,foe.sleepTurns=foe.maxHp,nil,nil end
+  return 3
+end
+
+return Balls

@@ -112,22 +112,86 @@ local function mesh(set,part,light,moving)
   return result
 end
 
+-- Verified a/0/1/1 field/joint/stage triples from IRBO. Outdoor seasonal
+-- backgrounds (batt_bg02a..d and batt_bg04a..d) pair with BCA0 40..43 and
+-- 50..53 respectively. Unmatched environments fall back to indoor or grass.
+local function seasonOffset(season)
+  return math.max(0,math.min(3,(season or 1)-1))
+end
+
+local scenes={
+  grass=function() return 34,35,32 end,
+  plain=function(s) local o=seasonOffset(s) return 36+o,40+o,1+o end,
+  road=function(s) local o=seasonOffset(s) return 36+o,40+o,1+o end,
+  water=function() return 44,45,5 end,
+  surf=function() return 44,45,5 end,
+  forest=function(s) local o=seasonOffset(s) return 46+o,50+o,9+o end,
+  snow=function(s) local o=seasonOffset(s) return 46+o,50+o,9+o end,
+  cave=function() return 54,55,7 end,
+  rock=function() return 54,55,7 end,
+  sand=function() return 56,57,8 end,
+  desert=function() return 56,57,8 end,
+  bridge=function() return 58,59,13 end,
+  city=function() return 58,59,13 end,
+  indoor=function() return 64,65,6 end,
+  gym=function() return 66,67,14 end,
+  facility=function() return 66,67,14 end,
+  ruins=function() return 68,69,15 end,
+  tower=function() return 68,69,15 end,
+  elite_shauntal=function() return 70,71,16 end,
+  elite_grimsley=function() return 72,73,17 end,
+  elite_caitlin=function() return 74,75,18 end,
+  elite_marshal=function() return 76,77,19 end,
+  champion=function() return 78,79,20 end,
+  league=function() return 78,79,20 end,
+  castle=function() return 80,81,21 end,
+  plasma=function() return 80,81,21 end,
+  dragon=function() return 82,83,22 end,
+}
+Lighting.SCENES=scenes
+
+local classScene={
+  [78]="elite_shauntal",[79]="elite_grimsley",[80]="elite_caitlin",[81]="elite_marshal",
+  [89]="champion",[101]="castle",
+}
+
+function Lighting.sceneKey(inside,battle)
+  local env=battle and (battle.environment or battle.background)
+  if type(env)=="string" and scenes[env] then return env end
+  if battle and battle.facility then return "facility" end
+  local cls=battle and battle.opponent and battle.opponent.class
+  if cls and classScene[cls] then return classScene[cls] end
+  return inside and "indoor" or "grass"
+end
+
+function Lighting.sceneIds(inside,season,env)
+  local key=(type(env)=="string" and scenes[env]) and env or (inside and "indoor" or "grass")
+  return scenes[key](season)
+end
+
 -- a/1/5/2 groups 9 (bedroom) and 0, index 5 (Route 1 grass).
--- This field uses batt_bg01 and batt_stage24 in every season.
-function Lighting.models(cart,inside)
+-- Defaults keep batt_bg01/batt_stage24 outdoors and batt_bg10/batt_stage04
+-- indoors while allowing verified IRBO scenes across zones and facilities.
+function Lighting.models(cart,inside,season,env)
   local function member(i) return cart:member("a/0/1/1",i) end
-  local field=Model.new(member(inside and 64 or 34))
-  local joints=Joints.new(member(inside and 65 or 35))
-  local stage=Model.new(member(inside and 6 or 32))
-  assert(field.count==joints.count,"Battle field joints do not match model")
+  local fieldId,jointId,stageId=Lighting.sceneIds(inside,season,env)
+  local field=Model.new(member(fieldId))
+  local joints=jointId and Joints.new(member(jointId)) or nil
+  local stage=Model.new(member(stageId))
+  assert(not joints or field.count==joints.count,"Battle field joints do not match model")
   return field,joints,stage
 end
 
-function Lighting.new(cart,inside,season,clock)
-  local field,joints,stage=Lighting.models(cart,inside)
+function Lighting.new(cart,inside,season,clock,env)
+  local field,joints,stage=Lighting.models(cart,inside,season,env)
+  local unlit=inside or env=="indoor" or env=="gym" or env=="facility"
+    or env=="elite_shauntal" or env=="elite_grimsley" or env=="elite_caitlin"
+    or env=="elite_marshal" or env=="champion" or env=="league" or env=="castle"
+    or env=="plasma" or env=="dragon" or env=="cave" or env=="rock"
   local light
-  if not inside then light=Lighting.color(cart,season,clock) end
-  local self=setmetatable({field=field,joints=joints,meshes={},shader=love.graphics.newShader(shader)},Lighting)
+  if not unlit then light=Lighting.color(cart,season,clock) end
+  local self=setmetatable({field=field,joints=joints,meshes={},shader=love.graphics.newShader(shader),
+    scene=env or (inside and "indoor" or "grass")},Lighting)
   self.stage=mesh(stage.set,stage:skin()[1],light)
   for i,part in ipairs(field:skin()) do self.meshes[i]=mesh(field.set,part,light,i>2) end
   return self
@@ -141,17 +205,21 @@ function Lighting:draw(time,camera,battle)
   local g,s=love.graphics,self.shader
   -- The field runs under the incoming transition. The first green
   -- brush in the bedroom is already 12 ticks into its clip at reveal.
-  local tick=(floor(time*60+1e-6)+12)%self.joints.frames
-  if self.tick~=tick then
-    self.tick=tick
-    local field=self.field
-    for i=0,field.count-1 do
-      field:pose(i,self.joints:sample(tick,i,field.nodes[i].bind))
+  if self.joints then
+    local tick=(floor(time*60+1e-6)+12)%self.joints.frames
+    if self.tick~=tick then
+      self.tick=tick
+      local field=self.field
+      for i=0,field.count-1 do
+        field:pose(i,self.joints:sample(tick,i,field.nodes[i].bind))
+      end
+      -- Only the brushes move. Their normals stay horizontal throughout
+      -- the orbit, so their vertex colors remain the ambient light.
+      local parts=field:skin()
+      for i=3,#parts do
+        if self.meshes[i] then self.meshes[i]:setVertices(parts[i].vertices) end
+      end
     end
-    -- Only the brushes move. Their normals stay horizontal throughout
-    -- the orbit, so their vertex colors remain the ambient light.
-    local parts=field:skin()
-    for i=3,#parts do self.meshes[i]:setVertices(parts[i].vertices) end
   end
   self.camera=camera
   local eye=camera.eye
@@ -171,10 +239,28 @@ function Lighting:draw(time,camera,battle)
   for i=2,#self.meshes do g.draw(self.meshes[i]) end
   g.draw(self.meshes[1])
   s:send("stage",true)
-  s:send("offset",{-eye.x,-eye.y,-eye.z-0xcb7d/4096})
-  g.draw(self.stage)
-  s:send("offset",{-eye.x,-eye.y,-eye.z+0x572f/4096})
-  g.draw(self.stage)
+  local multi=battle and ((battle.format and battle.format~=0)
+    or (battle.allies and #battle.allies>1) or (battle.enemies and #battle.enemies>1))
+  if multi then
+    local fmt=battle.format or 0
+    local eCount=fmt==2 and 3 or math.max(1,battle.enemies and #battle.enemies or 1)
+    local aCount=fmt==2 and 3 or math.max(1,battle.allies and #battle.allies or 1)
+    for i=1,eCount do
+      local w=Camera.slotWorld(false,i,eCount,fmt)
+      s:send("offset",{-eye.x+w.x,-eye.y,-eye.z+w.z-2.7})
+      g.draw(self.stage)
+    end
+    for i=1,aCount do
+      local w=Camera.slotWorld(true,i,aCount,fmt)
+      s:send("offset",{-eye.x+w.x,-eye.y,-eye.z+w.z-1.5})
+      g.draw(self.stage)
+    end
+  else
+    s:send("offset",{-eye.x,-eye.y,-eye.z-0xcb7d/4096})
+    g.draw(self.stage)
+    s:send("offset",{-eye.x,-eye.y,-eye.z+0x572f/4096})
+    g.draw(self.stage)
+  end
   s:send("stage",false)
   g.pop()
   g.setColor(1,1,1)
@@ -185,9 +271,9 @@ end
 -- feet so the shadow follows the camera and any scripted movement.
 local tilt=0xc400*math.pi/32768
 local cosX,sinX=math.cos(tilt),math.sin(tilt)
-function Lighting:shadow(atlas,quad,frame,trainer,back,x,y,scale,sx,sy)
+function Lighting:shadow(atlas,quad,frame,trainer,back,x,y,scale,sx,sy,slotSize)
   local camera=self.camera
-  local size=trainer and camera.trainerScale*16/1.1875 or back and camera.heroW or camera.foeW
+  local size=slotSize or (trainer and camera.trainerScale*16/1.1875 or back and camera.heroW or camera.foeW)
   if size<=0 then return end
   local depth,unit=Camera.fy/size,scale/size
   local angle=((trainer and 0 or 0x800)-frame.rotation)*math.pi/32768

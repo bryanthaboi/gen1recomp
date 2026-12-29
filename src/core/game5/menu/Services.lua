@@ -197,4 +197,5 @@ function Services.shop(g,stock)
   end
 end
 
+Services.choose=choose
 return Services

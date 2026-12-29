@@ -1,4 +1,5 @@
 local Art = require("src.core.game5.battle.Art")
+local Camera = require("src.core.game5.battle.Camera")
 local Font = require("src.core.game5.Font")
 local Controls = require("src.core.game5.battle.Controls")
 local Gauge = require("src.core.game5.battle.Gauge")
@@ -24,9 +25,35 @@ function View:sprite(...)
   self.art:sprite(...)
 end
 
-local function anchor(camera,back)
+local function slotAnchor(b,mon,camera,back)
+  if Motion.isMulti(b) and mon then
+    local s=Motion.slotCamera(b,mon,camera)
+    if s then
+      if s.back then return {x=s.x-4,y=s.y-55*s.w/28} end
+      return {x=s.x-4,y=s.y-42*s.w/21.86}
+    end
+  end
   if back then return {x=camera.heroX-4,y=camera.heroY-55*camera.heroW/28} end
   return {x=camera.foeX-4,y=camera.foeY-42*camera.foeW/21.86}
+end
+
+local function isTargeted(e,mon)
+  if not e or not mon then return false end
+  if e.target==mon then return true end
+  if e.targets then
+    for _,t in ipairs(e.targets) do if t==mon then return true end end
+  end
+  return false
+end
+
+local function targetHighlight(x,y,unit,time)
+  local g=love.graphics
+  local pulse=0.65+0.35*math.sin((time or 0)*10)
+  local half=math.max(14,math.floor(unit*1.2))
+  local top=y-math.max(24,math.floor(unit*2.2))
+  g.setColor(1,0.88,0.22,pulse)
+  g.rectangle("line",x-half,top,half*2,math.max(18,y-top+2))
+  g.setColor(1,1,1,1)
 end
 
 -- Palette blends operate on the sprite's nontransparent texels only.
@@ -56,37 +83,59 @@ local function sendTrainer(view,b)
   view.art:sprite(id,x,200,1,math.max(0,t-52)/60,true,true)
 end
 
-local function trainer(view,b,camera,speaking)
-  local id=b.kind
-  if id=="trainer" then
-    -- Some special classes have no matching front actor in the archive.
-    if b.opponent.class*8+7>=b.cart:archive("a/0/7/2").count then return end
-    id="class"..b.opponent.class
+local function trainerId(b,who)
+  if not who then
+    local id=b.kind
+    if id=="trainer" then
+      local cls=b.opponent and b.opponent.class
+      if not cls then return nil end
+      id="class"..cls
+    end
+    return Art.hasTrainer(b.cart,id) and id or nil
   end
-  local t=b.elapsed*60
-  local x,y,scale=camera.trainerX,camera.trainerY,camera.trainerScale
-  if scale<=0 then return end
-  local age
-  local alpha,light=1,1
-  if speaking then
-    local f=b.trainerOnStage and 1 or clamp(Motion.trainerTick(b)/16)
-    x,y,scale=226+105*(1-f),104,1
-    alpha=0.25+0.75*f
-    age=b.elapsed
-  elseif b.effect.kind=="enter" then
-    local f=clamp((t-6)/20)
-    x,y=x+15*f,y-14*f
-    scale,alpha=scale*(1-0.2*f),1-f
-    age=b.age
-  else
-    light=clamp((t-38)/22)
-    age=math.max(0,t-64)/60
-  end
-  if alpha<=0 then return end
+  local id="class"..tostring(who.class)
+  return Art.hasTrainer(b.cart,id) and id or nil
+end
+
+local function drawTrainerActor(view,id,x,y,scale,age,alpha,light,speaking)
+  if not id or scale<=0 or alpha<=0 then return end
   love.graphics.setColor(0,0,0,0.5*alpha)
-  view.art:shadow(id,x,y,scale,age,false,speaking)
+  view.art:shadow(id,x,y,scale,age,false,speaking,nil,nil,scale*16/1.1875)
   love.graphics.setColor(light,light,light,alpha)
   view.art:sprite(id,x,y,scale,age,false,true,speaking)
+end
+
+local function trainer(view,b,camera,speaking)
+  local paired=not speaking and b.partner~=nil and b.opponent~=nil
+  local t=b.elapsed*60
+  if speaking then
+    local who=b.opponent
+    if b.partner and b.trainer==b:msg(190,b.partner.id) then who=b.partner end
+    local id=b.kind=="trainer" and trainerId(b,who) or trainerId(b)
+    if not id then return end
+    local f=b.trainerOnStage and 1 or clamp(Motion.trainerTick(b)/16)
+    drawTrainerActor(view,id,226+105*(1-f),104,1,b.elapsed,0.25+0.75*f,1,true)
+    return
+  end
+  local spots=Camera.trainers(camera,paired)
+  local ids=paired and {trainerId(b,b.opponent),trainerId(b,b.partner)} or {trainerId(b)}
+  for i,spot in ipairs(spots) do
+    local id=ids[i]
+    if id and spot.scale>0 then
+      local x,y,scale=spot.x,spot.y,spot.scale
+      local age,alpha,light
+      if b.effect and b.effect.kind=="enter" then
+        local f=clamp((t-6)/20)
+        x,y=x+15*f,y-14*f
+        scale,alpha,light=scale*(1-0.2*f),1-f,1
+        age=b.age
+      else
+        alpha,light=1,clamp((t-38)/22)
+        age=math.max(0,t-64)/60
+      end
+      drawTrainerActor(view,id,x,y,scale,age,alpha,light,false)
+    end
+  end
 end
 
 local function drawActor(view,mon,p,back)
@@ -94,7 +143,7 @@ local function drawActor(view,mon,p,back)
   local g=love.graphics
   if not p.noShadow then
     g.setColor(0,0,0,0.5*p.alpha)
-    view.art:shadow(mon.id,p.x,p.ground,p.scale,p.clock,back,nil,p.sx,p.sy)
+    view.art:shadow(mon,p.x,p.ground,p.scale,p.clock,back,nil,p.sx,p.sy,p.unit)
   end
   g.push("all")
   if p.sx~=1 or p.sy~=1 then
@@ -104,45 +153,53 @@ local function drawActor(view,mon,p,back)
   end
   palette(view,p.color)
   g.setColor(p.light,p.light,p.light,p.alpha)
-  view.art:sprite(mon.id,p.x,p.y,p.scale,p.clock,back,true,nil,p.sink)
+  view.art:sprite(mon,p.x,p.y,p.scale,p.clock,back,true,nil,p.sink)
   g.pop()
   g.setColor(white)
 end
 
-local function creature(view,b,mon,back,compact,camera)
+local function creature(view,b,mon,back,compact,camera,slotIndex,slotCount)
   local e,t=b.effect,b.elapsed
   if back and e and e.kind=="enter" and e.target==b.foe and not e.replacement then return end
-  if mon.hp==0 and not (e and e.target==mon) then return end
-  if not back and b.caught then return mon.hp end
-  local p=Motion.actor(b,mon,back,camera,compact)
+  if mon.hp==0 and not (e and isTargeted(e,mon)) then return end
+  if not back and b.caught and mon==b.foe then return mon.hp end
+  local p=Motion.actor(b,mon,back,camera,compact,slotIndex,slotCount)
   drawActor(view,mon,p,back)
+  local targeted=e and isTargeted(e,mon)
   if e and (e.kind=="enter" or e.kind=="release") and e.target==mon and not e.wild then
     local x,y=p.x,p.ground-p.unit*4
     if e.firstThrow then x,y=125,77
-    elseif not back and b.trainer then x,y=185,39 end
+    elseif not back and b.trainer and not Motion.isMulti(b) then x,y=185,39 end
     view.effects:sendOut(e,t,x,y,back)
   elseif e and not b.p.noScene and t>=0 then
     local size=back and 1 or 0.75
-    local center=anchor(camera,back)
-    if e.move and (e.kind=="hit" and e.target==mon or e.kind=="move" and e.source==mon) then
+    local center=slotAnchor(b,mon,camera,back)
+    if e.move and (e.kind=="hit" and targeted or e.kind=="move" and e.source==mon) then
+      local srcBack=Motion.slotOf(b,e.source)
+      local dstBack=Motion.slotOf(b,mon)
       view.effects:move(e,t,center.x,center.y,size,
-        anchor(camera,e.source==b.hero),anchor(camera,e.target==b.hero))
-    elseif e.kind=="status" and e.target==mon and e.changed then
-      view.effects:draw(e.up and 153 or 154,t,center.x,center.y+(e.up and 24 or -24),size)
-    elseif e.kind=="level" and back then
-      view.effects:draw(149,t,center.x,center.y,size)
+        slotAnchor(b,e.source,camera,srcBack~=nil and srcBack or e.source==b.hero),
+        slotAnchor(b,mon,camera,dstBack~=nil and dstBack or mon==b.hero))
+    elseif (e.kind=="status" and targeted and e.changed)
+        or (e.kind=="heal" and targeted)
+        or (e.kind=="critical" and targeted)
+        or (e.kind=="level" and back and (not e.target or e.target==mon))
+        or ((e.kind=="shift" or e.kind=="rotate") and (e.source==mon or e.target==mon)) then
+      view.effects:reaction(e,t,center.x,center.y,size)
     end
   end
   if p.sink and p.sink>=1 then return end
-  if e and e.target==mon then
+  if e and targeted then
     if e.kind=="hit" then
+      local old=(e.olds and e.olds[mon]) or e.old or mon.hp
       local damage=math.max(0,floor((t-Timing.impact(e,b.p.noScene))*30+1e-6))
-      return math.max(mon.hp,e.old-damage)
+      return math.max(mon.hp,old-damage),p
     elseif e.kind=="heal" then
-      return math.ceil(e.old+(mon.hp-e.old)*clamp((t-0.18)/0.38))
+      local old=(e.olds and e.olds[mon]) or e.old or mon.hp
+      return math.ceil(old+(mon.hp-old)*clamp((t-0.18)/0.38)),p
     end
   end
-  return mon.hp
+  return mon.hp,p
 end
 
 -- The gauges are OBJ layers over the 3D field. Hide both during a move
@@ -189,22 +246,55 @@ local function messageAge(b,e)
   return t
 end
 
--- Keep the camera focused on the current pair during attacks. In a team
--- command phase show the other active positions around that same pair.
-local function teammates(view,b,team,focus,back)
-  local slot=0
-  for _,mon in ipairs(team) do
-    if mon~=focus and mon.hp>0 then
-      local x=back and 101+slot*38 or 152-slot*38
-      local y=back and 123 or 66
-      view:sprite(mon.id,x,y,0.54,b.age,back,true)
-      love.graphics.setColor(0.05,0.09,0.12,0.95)
-      love.graphics.rectangle("fill",x-16,y,32,5)
-      love.graphics.setColor(0.17,0.88,0.45)
-      love.graphics.rectangle("fill",x-15,y+1,math.max(1,math.floor(30*mon.hp/mon.maxHp)),3)
-      slot=slot+1
-    end
+-- Compact HP strip for additional active combatants in doubles, triples and
+-- rotation so every live ally and opponent remains readable during both
+-- commands and attack/reaction animations without colliding with primary gauges.
+local function miniGauge(view,b,mon,hp,p,back)
+  if not hp or not p or p.scale<=0 or p.alpha<=0 then return end
+  local g=love.graphics
+  local x=math.max(22,math.min(234,floor(p.x+0.5)))
+  local limit=back and 136 or 92
+  if back and b.mode=="commands" then limit=b.canShift and 115 or 129 end
+  local y=math.max(6,math.min(limit,floor(p.ground+(back and -2 or 2))))
+  local frac=mon.maxHp>0 and math.max(0,math.min(1,hp/mon.maxHp)) or 0
+  g.setColor(0.05,0.09,0.12,0.92)
+  g.rectangle("fill",x-20,y,40,12)
+  g.setColor(back and {0.2,0.55,0.85,0.9} or {0.75,0.22,0.25,0.9})
+  g.rectangle("line",x-20,y,40,12)
+  view.small:draw(b:label(mon):sub(1,7),x-18,y+1,{color=white,shadow={0,0,0}})
+  g.setColor(0.15,0.18,0.22,0.95)
+  g.rectangle("fill",x-18,y+8,36,3)
+  g.setColor(frac<=0.2 and {0.95,0.25,0.35} or frac<=0.5 and {0.95,0.8,0.2} or {0.17,0.88,0.45})
+  g.rectangle("fill",x-18,y+8,math.max(hp>0 and 1 or 0,floor(36*frac)),3)
+  g.setColor(white)
+end
+
+local function drawTeam(view,b,team,back,compact,camera,time)
+  local list,fmt={},b.format or 0
+  local count=fmt==2 and 3 or #team
+  for i,mon in ipairs(team) do
+    local lane=(b.lanes and b.lanes[mon]) or i
+    local slot=Camera.slot(camera,back,lane,count,fmt)
+    list[#list+1]={mon=mon,lane=lane,count=count,depth=slot.w}
   end
+  -- Farther combatants (smaller projected unit) draw behind closer ones.
+  table.sort(list,function(a,c)
+    if a.depth~=c.depth then return a.depth<c.depth end
+    return a.lane<c.lane
+  end)
+  local selected=b.picks and b.picks[b.cursor]
+  local selectedMon=type(selected)=="table" and (selected.hp and selected or selected.mon) or nil
+  local focusHp,extras=nil,{}
+  local focus=back and b.hero or b.foe
+  for _,item in ipairs(list) do
+    local hp,pose=creature(view,b,item.mon,back,compact,camera,item.lane,item.count)
+    if selectedMon==item.mon and pose and pose.scale>0 then
+      targetHighlight(pose.x,pose.ground,pose.unit,time)
+    end
+    if item.mon==focus then focusHp=hp
+    elseif hp then extras[#extras+1]={mon=item.mon,hp=hp,pose=pose} end
+  end
+  return focusHp,extras
 end
 
 function View:draw(b,time,screen)
@@ -214,6 +304,7 @@ function View:draw(b,time,screen)
   local message=b.mode=="message" or b.mode=="done"
   local compact=not screen and not message
   if compact and b.mode=="party" then return self.controls:party(b.p,b.cursor,time,b:msg(18,9)) end
+  if compact and b.mode=="bag" then return self.controls:bag(b,true) end
   local camera=Motion.camera(b,compact)
   self.art:background(b.inside,b.age,camera,b.season,b)
   if e and e.kind=="challenge" then
@@ -224,15 +315,26 @@ function View:draw(b,time,screen)
       trainer(self,b,camera,false)
       if b.elapsed<0 then self.controls:trainerBalls(b,false) end
     end
-    local foeHp=creature(self,b,b.foe,false,compact,camera)
-    if Motion.speaking(e) then trainer(self,b,camera,true) end
-    if e and e.firstThrow then sendTrainer(self,b) end
-    local heroHp=creature(self,b,b.hero,true,compact,camera)
-    if b.allies and not message then
-      teammates(self,b,b.enemies,b.foe,false)
-      teammates(self,b,b.allies,b.hero,true)
+    local multi=Motion.isMulti(b) and b.allies and b.enemies
+    local foeHp,heroHp,enemyExtras,allyExtras
+    if multi then
+      foeHp,enemyExtras=drawTeam(self,b,b.enemies,false,compact,camera,time)
+      if Motion.speaking(e) then trainer(self,b,camera,true) end
+      if e and e.firstThrow then sendTrainer(self,b) end
+      heroHp,allyExtras=drawTeam(self,b,b.allies,true,compact,camera,time)
+    else
+      foeHp=creature(self,b,b.foe,false,compact,camera)
+      if Motion.speaking(e) then trainer(self,b,camera,true) end
+      if e and e.firstThrow then sendTrainer(self,b) end
+      heroHp=creature(self,b,b.hero,true,compact,camera)
     end
     if b.caught or e and e.kind=="throw" and b.elapsed>=0 then self.effects:capture(b,camera) end
+    if enemyExtras then
+      for _,row in ipairs(enemyExtras) do miniGauge(self,b,row.mon,row.hp,row.pose,false) end
+    end
+    if allyExtras then
+      for _,row in ipairs(allyExtras) do miniGauge(self,b,row.mon,row.hp,row.pose,true) end
+    end
     gauge(self,b,b.foe,false,foeHp,false,time)
     gauge(self,b,b.hero,true,heroHp,compact,time)
   end
@@ -255,8 +357,6 @@ function View:draw(b,time,screen)
     self.controls:targets(b,false)
   elseif b.mode=="commands" then
     self.controls:commands(b)
-  elseif b.mode=="bag" then
-    self.controls:bag(b)
   elseif b.script then
     self.controls:moves(b)
   end

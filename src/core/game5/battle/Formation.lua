@@ -1,7 +1,31 @@
--- Active positions are separate from save order. Collect orders from every
--- controlled battler before resolving the queue, then replace fainted slots.
+-- Active lists stay dense for the renderer. Lanes belong to the field, so
+-- removing a fainted middle battler never brings the two edges closer.
 local Rules=require("src.core.game5.battle.Rules")
+local Gear=require("src.core.game5.battle.Gear")
+local AI=require("src.core.game5.battle.TrainerAI")
 local Formation={}
+
+local function position(list,mon)
+  for i,candidate in ipairs(list) do if candidate==mon then return i end end
+end
+
+function Formation.configure(b,options)
+  b.lanes,b.canShift={},false
+  b.allyTrainer=options.allyTrainer
+    or (options.allyTrainerId and b.data:trainer(options.allyTrainerId))
+  if b.allyTrainer then b.format=1 end
+  if b.kind~="wild" then return end
+  local fit=0
+  for _,mon in ipairs(b.p.party) do if mon.hp>0 then fit=fit+1 end end
+  if fit<2 and not b.allyTrainer then return end
+  -- The second land table supplies the species and levels. The chance of
+  -- finding a pair in that grass is an estimate, separate from its rate.
+  local pair=options.paired
+  if pair==nil and options.method==2 then pair=math.random(100)<=40 end
+  local other=options.secondWild
+  if not other and pair then other=b.data:wild(math.random(100),options.area,options.method,b.season) end
+  if other then b.foes[2],b.format=other,1 end
+end
 
 function Formation.combine(left,right)
   local team={}
@@ -12,22 +36,23 @@ function Formation.combine(left,right)
   return team
 end
 
-local function position(list,mon)
-  for i,candidate in ipairs(list) do if candidate==mon then return i end end
+local function at(b,side,lane)
+  for i,mon in ipairs(side) do if b.lanes[mon]==lane then return mon,i end end
+end
+
+local function roster(b,side,lane)
+  if side==b.allies then
+    if lane==2 and b.allyTrainer then return b.allyTrainer.party,b.allyTrainer end
+    return b.p.party
+  end
+  if b.partner and lane==2 then return b.partner.party,b.partner end
+  return b.opponent and b.opponent.party or b.foes,b.opponent
 end
 
 local function bench(team,active,reserved)
   for i,mon in ipairs(team) do
-    if mon.hp>0 and not position(active,mon) and not (reserved and reserved[mon]) then return i end
+    if mon.hp>0 and not (active and position(active,mon)) and not (reserved and reserved[mon]) then return i end
   end
-end
-
-local function send(b,slot,mon)
-  b.hero=mon
-  b.allies[slot]=mon
-  b.stages[mon]={}
-  b.used[mon]=true
-  b:say(b:msg(15,11,b:label(mon)),{kind="enter",target=mon})
 end
 
 local function replacement(b,reserved,forced)
@@ -45,41 +70,82 @@ local function replacement(b,reserved,forced)
   until false
 end
 
-local function removeFainted(active)
-  for i=#active,1,-1 do if active[i].hp==0 then table.remove(active,i) end end
+local function send(b,side,lane,mon)
+  local old,i=at(b,side,lane)
+  if old then b.stages[old],b.lanes[old]={},nil end
+  side[i or #side+1],b.lanes[mon]=mon,lane
+  if side==b.allies then
+    b.hero,b.stages[mon],b.used[mon]=mon,{},true
+    b:say(b:msg(15,11,b:label(mon)),{kind="enter",target=mon})
+    Rules.enter(b,mon)
+  else
+    b:sendFoe(assert(position(b.foes,mon)))
+  end
 end
 
 local function fill(b,opening)
-  local n=b.format==1 and 2 or 3
-  removeFainted(b.allies)
-  removeFainted(b.enemies)
-  while #b.enemies<n do
-    local i=bench(b.foes,b.enemies)
-    if not i then break end
-    b.enemies[#b.enemies+1]=b.foes[i]
-    b:sendFoe(i)
+  for _,side in ipairs({b.enemies,b.allies}) do
+    for i=#side,1,-1 do
+      if side[i].hp==0 then b.lanes[table.remove(side,i)]=nil end
+    end
+    for lane=1,b.format==1 and 2 or 3 do
+      while not at(b,side,lane) do
+        local team,owner=roster(b,side,lane)
+        local mon
+        if not opening and side==b.allies and not owner then mon=replacement(b,nil,true)
+        else mon=team[bench(team,side)] end
+        if not mon then break end
+        send(b,side,lane,mon)
+        if mon.hp==0 then
+          b:notify(mon,0,{kind="faint",target=mon})
+          if side==b.enemies then b:reward() end
+          b.lanes[mon]=nil
+          table.remove(side,position(side,mon))
+        end
+      end
+    end
+    if b.format~=3 then table.sort(side,function(a,c) return b.lanes[a]<b.lanes[c] end) end
+    if #side==0 then return side==b.allies and "lose" or "win" end
+    if side==b.allies and not bench(b.p.party) then return "lose" end
   end
-  if #b.enemies==0 then return "win" end
-  b.foe=b.enemies[1]
-  while #b.allies<n do
-    local mon
-    if opening then mon=b.p.party[bench(b.p.party,b.allies)]
-    else mon=replacement(b,nil,true) end
-    if not mon then break end
-    send(b,#b.allies+1,mon)
+  b.hero,b.foe=b.allies[1],b.enemies[1]
+  if b.format==2 and #b.allies==1 and #b.enemies==1 then
+    b.lanes[b.hero],b.lanes[b.foe]=2,2
   end
-  if #b.allies==0 then return "lose" end
-  b.hero=b.allies[1]
 end
 
--- Triple battles only reach adjacent lanes, except for Flying attacks.
-local function targets(b,side,index,move)
-  local result={}
-  for i,target in ipairs(side) do
-    local near=b.format~=2 or #side<3 or index==2 or i==2 or index==i or move.kind==2
-    if near and target.hp>0 and (b.format~=3 or i==1) then result[#result+1]=target end
+-- Bit 11 of the move flags marks distant targets (including pulses).
+local function distant(b,move)
+  if move.distant==nil then
+    local data=b.data.cart:member("a/0/2/1",move.id)
+    move.distant=data:byte(34)%16>=8
   end
-  return result
+  return move.distant
+end
+
+function Formation.targets(b,source,move)
+  local friends,foes=b.allies,b.enemies
+  if not position(friends,source) then friends,foes=foes,friends end
+  local mode,out=move.target,{}
+  if mode==7 or mode==10 or mode==12 then return {source} end
+  if b.format==3 then
+    if mode==1 or mode==6 then return {source} end
+    if mode==2 then return {} end
+    return {foes[1]}
+  end
+  local function add(side,self)
+    for _,mon in ipairs(side) do
+      if mon.hp>0 and (self or mon~=source)
+        and (b.format~=2 or math.abs(b.lanes[source]-b.lanes[mon])<=1 or distant(b,move)) then
+        out[#out+1]=mon
+      end
+    end
+  end
+  if mode~=1 and mode~=2 and mode~=6 then add(foes) end
+  if mode==0 or mode==1 or mode==2 or mode==4 or mode==6 or mode==8 then
+    add(friends,mode==1 or mode==6 or mode==8)
+  end
+  return out
 end
 
 local function pick(b,mode,choices)
@@ -93,13 +159,32 @@ local function order(b,source,target,slot)
   local move=b:move(slot and slot.id or 165)
   local speed=Rules.stat(b,source,4)
   return {source=source,target=target,slot=slot,move=move,priority=Rules.priority(b,source,move),
+    lane=b.lanes[target],same=target and b.used[source]==b.used[target],
     speed=b.trickRoom and -speed or speed,tie=math.random(65536)}
+end
+
+local function forced(b,source)
+  local slot=Rules.forced(b,source)
+  if not slot then return end
+  local charge=b.stages[source].charge
+  local action=order(b,source,nil,slot)
+  if charge then action.lane,action.same=charge.lane,charge.same end
+  return action
+end
+
+local function shift(b,source)
+  local speed=Rules.stat(b,source,4)
+  return {source=source,shift=true,priority=0,speed=b.trickRoom and -speed or speed,tie=math.random(65536)}
 end
 
 local function command(b,index,reserved)
   local source=b.allies[index]
   b.hero=source
-  local choice=b:choose("commands",4)
+  local action=forced(b,source)
+  if action then return action end
+  b.canShift=b.format==2 and b.lanes[source]~=2
+  local choice=b:choose("commands",b.canShift and 5 or 4)
+  b.canShift=false
   if not choice and index>1 then return false end
   if choice==1 then
     if b.format==3 and #b.allies>1 then
@@ -108,25 +193,28 @@ local function command(b,index,reserved)
       b.hero=source
     end
     local usable=false
-    for _,slot in ipairs(source.moves) do if slot.pp>0 then usable=true end end
+    for _,slot in ipairs(source.moves) do if b:canUse(source,slot) then usable=true end end
     local slot
     if usable then
       local i=b:choose("moves",#source.moves)
       if not i then return end
       slot=source.moves[i]
-      if slot.pp<=0 then b:say(b:msg(15,82)) return end
+      if not b:canUse(source,slot) then b:say(b:msg(15,82)) return end
     end
     local move=b:move(slot and slot.id or 165)
-    local choices=targets(b,b.enemies,index,move)
+    local choices=Formation.targets(b,source,move)
     local target=choices[1]
-    if move.target==0 and #choices>1 then target=pick(b,"target",choices) end
-    if not target then return end
+    if move.target<=3 and #choices>1 then
+      target=pick(b,"target",choices)
+      if not target then return end
+    end
     if b.format==3 then
       local i=position(b.allies,source)
       b.allies[1],b.allies[i]=source,b.allies[1]
     end
     return order(b,source,target,slot)
   elseif choice==3 then
+    if Rules.trapped(b,source) then b:say(b:msg(15,71)) return end
     local mon=replacement(b,reserved,false)
     if mon then
       reserved[mon]=true
@@ -134,18 +222,30 @@ local function command(b,index,reserved)
     end
   elseif choice==2 then
     local item=b:choose("bag",2)
-    if item==1 then b:say(b:msg(15,67))
+    if item==1 then
+      if b.trainer then b:say(b:msg(15,67))
+      elseif #b.enemies>1 then b:say(b:msg(17,44))
+      elseif b:ballCount()>0 then return {source=source,ball=true,priority=6,speed=0,tie=index} end
     elseif item==2 and source.hp<source.maxHp and (b.p.potions or 0)>(reserved.potions or 0) then
       reserved.potions=(reserved.potions or 0)+1
       return {source=source,potion=true,priority=6,speed=0,tie=index}
     end
-  elseif choice==4 then b:say(b:msg(15,76)) end
+  elseif choice==4 then
+    if b.trainer then b:say(b:msg(15,76))
+    elseif Rules.trapped(b,source) and Rules.held(b,source)~=63 and Rules.ability(b,source)~=50 then
+      b:say(b:msg(15,73))
+    else
+      return {source=source,run=true,priority=8,speed=0,tie=index}
+    end
+  elseif choice==5 then
+    return shift(b,source)
+  end
 end
 
 local function collect(b)
   local queue,reserved={},{}
   local rotate=b.format==3
-  while #queue<(rotate and 1 or #b.allies) do
+  while #queue<((rotate or b.allyTrainer) and 1 or #b.allies) do
     local action=command(b,#queue+1,reserved)
     if action==false then
       local old=table.remove(queue)
@@ -153,21 +253,29 @@ local function collect(b)
       if old.potion then reserved.potions=reserved.potions-1 end
     elseif action then
       queue[#queue+1]=action
+      if action.run or action.ball then break end
     end
   end
   if rotate then
     local i=math.random(#b.enemies)
     b.enemies[1],b.enemies[i]=b.enemies[i],b.enemies[1]
   end
-  for i=1,rotate and 1 or #b.enemies do
-    b.foe=b.enemies[i]
-    b.hero=b.allies[math.min(i,#b.allies)]
-    local slot=b:enemyMove()
-    local move=b:move(slot and slot.id or 165)
-    local choices=targets(b,b.allies,i,move)
-    local target=choices[math.random(#choices)]
-    queue[#queue+1]=order(b,b.foe,target,slot)
+  local function automatic(side,source)
+    local _,owner=roster(b,side,b.lanes[source])
+    local action=forced(b,source)
+    if not action and not reserved[owner] then
+      action=AI.item(b,owner,source)
+      if action then reserved[owner]=true end
+    end
+    if not action then
+      local slot,target=AI.move(b,source,function(move) return Formation.targets(b,source,move) end,owner)
+      if not target and b.format==2 and b.lanes[source]~=2 then action=shift(b,source)
+      else action=order(b,source,target,slot) end
+    end
+    queue[#queue+1]=action
   end
+  if b.allyTrainer and b.allies[2] then automatic(b.allies,b.allies[2]) end
+  for i=1,rotate and 1 or #b.enemies do automatic(b.enemies,b.enemies[i]) end
   table.sort(queue,function(a,c)
     if a.priority~=c.priority then return a.priority>c.priority end
     if a.speed~=c.speed then return a.speed>c.speed end
@@ -178,54 +286,110 @@ end
 
 local function act(b,action,flinch)
   local source=action.source
-  local ally=position(b.allies,source)
-  local index=ally or position(b.enemies,source)
-  if not index or source.hp==0 then return end
-  if action.switch then send(b,index,action.switch) return end
+  local lane=b.lanes[source]
+  if not lane or source.hp==0 then return end
+  local own=b.used[source]
+  local friends,foes=own and b.allies or b.enemies,own and b.enemies or b.allies
+  if own then b.hero=source else b.foe=source end
+  if action.switch then send(b,friends,lane,action.switch) return end
+  if action.item then AI.use(b,action) return end
+  if action.run then if b:escape() then return "run" end return end
+  if action.ball then if b:throwBall() then return "caught" end return end
   if action.potion then
-    b.hero=source
     b.p.potions=b.p.potions-1
     Rules.heal(b,source,20)
     return
   end
+  if flinch[source] then b:notify(source,363) return end
+  if action.shift then
+    local other=at(b,friends,2)
+    if other then b.lanes[other]=lane end
+    b.lanes[source]=2
+    table.sort(friends,function(a,c) return b.lanes[a]<b.lanes[c] end)
+    return
+  end
   local move=action.move
-  local choices=targets(b,ally and b.enemies or b.allies,index,move)
-  if #choices==0 then return end
-  local spread=move.target==4 or move.target==5
-  if not spread then choices={position(choices,action.target) and action.target or choices[1]} end
+  local choices=Formation.targets(b,source,move)
+  local spread=move.target==4 or move.target==5 or move.target==6 or move.target==8
+  if not spread then
+    local chosen=at(b,action.same and friends or foes,action.lane)
+    if move.target==9 and #choices>0 then chosen=choices[math.random(#choices)] end
+    if b.format==3 or choices[1]==source and #choices==1 then chosen=choices[1] end
+    if not chosen or not position(choices,chosen) then
+      chosen=nil
+      if not action.same then
+        for _,mon in ipairs(choices) do if position(foes,mon) then chosen=mon break end end
+      end
+    end
+    choices={chosen}
+  end
+  local stages=b.stages[source]
+  if #choices==0 and (stages.recharge or stages.charge) then
+    Rules.prepare(b,source,source,action.slot)
+    if stages.action then b:say(b:msg(15,71)) end
+    return
+  elseif #choices==0 then
+    if action.slot then
+      Gear.lock(b,source,action.slot)
+      action.slot.pp=math.max(0,action.slot.pp-1)
+    end
+    b:say(b:msg(15,71))
+    return
+  end
   local landed=false
   for i,target in ipairs(choices) do
-    b.hero,b.foe=ally and source or target,ally and target or source
-    if flinch[source] then b:notify(source,363) return end
-    local before=action.slot and action.slot.pp
+    if own and not b.used[target] then b.foe=target
+    elseif not own and b.used[target] then b.hero=target end
     local stagger,hit=b:attack(source,target,action.slot,i>1,#choices>1)
     if stagger then flinch[target]=true end
     if hit then landed=true end
-    if source.hp==0 or before and before==action.slot.pp and i==1 then break end
+    if stages.charge then stages.charge.lane,stages.charge.same=action.lane,action.same end
+    if source.hp==0 or not stages.action then break end
   end
   if #choices>1 and landed then Rules.finishMove(b,source,move) end
 end
 
 function Formation.play(b)
   b.allies,b.enemies={b.hero},{b.foe}
+  b.lanes[b.hero],b.lanes[b.foe]=1,1
   fill(b,true)
   while true do
     local queue=collect(b)
     local flinch={}
-    for _,action in ipairs(queue) do act(b,action,flinch) end
+    for _,action in ipairs(queue) do
+      local result=act(b,action,flinch)
+      if result then return result end
+      local mon,forcedOut=Rules.switchRequest(b)
+      if mon and b.lanes[mon] and mon.hp>0 then
+        local side=b.used[mon] and b.allies or b.enemies
+        local team,owner=roster(b,side,b.lanes[mon])
+        local i=bench(team,side)
+        if i then
+          local nextMon=team[i]
+          if side==b.allies and not owner and not forcedOut then nextMon=replacement(b,nil,true) end
+          send(b,side,b.lanes[mon],nextMon)
+        else
+          b.sides[side==b.allies and 1 or 2].pass=nil
+        end
+      end
+      if not bench(b.foes) or not bench(b.p.party) then break end
+    end
     for _,team in ipairs({b.allies,b.enemies}) do
       for i,mon in ipairs(team) do
         if team==b.allies then b.hero=mon else b.foe=mon end
         if i==1 or b.format~=3 then Rules.residual(b,mon) end
+        b.stages[mon].protect=nil
         if mon.hp==0 then
           b:notify(mon,0,{kind="faint",target=mon})
           if team==b.enemies then b:reward() end
         end
       end
     end
-    if not bench(b.p.party,{}) then return "lose" end
-    if fill(b,false)=="win" then
-      if b.audio then b.audio:play(1149,true) end
+    if not bench(b.p.party) then return "lose" end
+    local result=fill(b,false)
+    if result=="lose" then return result end
+    if result=="win" then
+      if b.audio then b.audio:play(b.trainer and 1149 or 1148,true) end
       b:victory()
       return "win"
     end

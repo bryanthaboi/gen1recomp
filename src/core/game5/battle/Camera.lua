@@ -26,6 +26,63 @@ local function offset(c,x,y,z,u,v,w)
 end
 Camera.distant=offset(Camera.action,10,1,16,6,2,16)
 Camera.quote=offset(Camera.action,1,0,0,1,0,0)
+-- Wider framing for doubles, triples and rotation so every active lane
+-- stays inside the 256x192 viewport without clipping flanking actors.
+Camera.teamAction=offset(Camera.action,1.8,0.8,4.6,0,0.35,0)
+Camera.teamCommand=offset(Camera.command,1.6,0.7,4.2,0,0.25,0)
+
+local slotGround=1638/4096
+local function slotTable(back,index,count,format)
+  if (format or 0)==0 and (count or 1)<=1 then
+    return back and vec(0.5,slotGround,7) or vec(1229/4096,slotGround,-10)
+  end
+  if format==3 then
+    if index==1 then
+      return back and vec(0.5,slotGround,7) or vec(1229/4096,slotGround,-10)
+    end
+    local right=index==3
+    if back then return vec(right and 4.4 or -3.6,slotGround,right and 9.4 or 9.8) end
+    return vec(right and -3.8 or 4.4,slotGround,right and -12.6 or -13.0)
+  end
+  if format==2 or (count or 1)>=3 then
+    local lane=math.max(1,math.min(3,index or 1))
+    local dx=(lane-2)*3.8
+    if back then return vec(0.4+dx,slotGround,7.0-(lane-2)*0.45) end
+    return vec(0.3-dx,slotGround,-10.0+(lane-2)*0.45)
+  end
+  local lane=index==2 and 1 or -1
+  if back then return vec(0.4+lane*2.4,slotGround,7.0-lane*0.35) end
+  return vec(0.3-lane*2.4,slotGround,-10.0+lane*0.35)
+end
+
+function Camera.slotWorld(back,index,count,format)
+  return slotTable(back,index,count,format)
+end
+
+function Camera.slot(camera,back,index,count,format)
+  local world=slotTable(back,index,count,format)
+  local x,y,w=camera.at(world.x,world.y,world.z)
+  return {x=x,y=y,w=w,world=world}
+end
+
+function Camera.focusSlot(world,back)
+  local base=back and Camera.hero or Camera.foe
+  local ref=back and vec(0.5,slotGround,7) or vec(1229/4096,slotGround,-10)
+  local dx,dz=world.x-ref.x,world.z-ref.z
+  return offset(base,dx*0.65,0,dz*0.35,dx,0,dz*0.5)
+end
+
+function Camera.trainers(camera,paired)
+  if not paired then
+    return {{x=camera.trainerX,y=camera.trainerY,scale=camera.trainerScale}}
+  end
+  local lX,lY,lS=camera.at(-1.8,slotGround,-12.2)
+  local rX,rY,rS=camera.at(2.0,slotGround,-11.8)
+  return {
+    {x=lX,y=lY,scale=lS*1.1875/16},
+    {x=rX,y=rY,scale=rS*1.1875/16},
+  }
+end
 
 -- The light landing branch of scripts 3 and 8 translates both vectors
 -- by 0x400, holds through the VM wait, then reverses the two-step tween.
