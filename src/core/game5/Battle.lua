@@ -106,8 +106,9 @@ local function playback(b,e)
     local blink=e.kind=="hit" and Timing.impact(e,b.p.noScene) or 0
     return math.max(Timing.duration(e,b.p.noScene),blink+Gauge.drain(e)/60)
   end
-  if kind=="enter" and not e.firstThrow and not e.wild then e.lead=b.printed+Message.ball/60 end
-  if kind=="menu" then return Message.menu/60 end
+  if kind=="enter" and not e.firstThrow and not e.wild then e.lead=b.printed+(Message.ball+(e.back and Message.own or 0))/60 end
+  if kind=="faint" then e.lead=b.printed+Message.faint/60 end
+  if kind=="menu" then return e.wait/60 end
   if Tutorial[kind] then return Tutorial[kind].duration/60 end
   if kind=="throw" then
     e.lead=b.printed+Message.action/60
@@ -120,13 +121,23 @@ local function playback(b,e)
     e.lead=not e.again and b.printed+Message.exp/60 or nil
     return Gauge.earn(b,e)/60
   end
-  if kind=="status" then return math.max(rest,b.p.noScene and 0 or 88/60) end
+  if kind=="status" and e.changed and not b.p.noScene then
+    e.lead=Message.settle/60
+    return (e.back and 86 or 59)/60
+  end
   if kind=="heal" or kind=="drain" then return math.max(rest,Gauge.drain(e)/60) end
   return math.max(rest,Motion.duration(e) or 0)
 end
 
 local hides={enter=true,release=true,challenge=true,menu=true,tutorialFight=true,tutorialBag=true}
-local function say(b,text,effect)
+local say
+function say(b,text,effect)
+  -- The change shows first, then its message.
+  if effect and effect.kind=="status" and effect.changed and not b.p.noScene and text~="" then
+    b.boxed=nil
+    say(b,"",effect)
+    return say(b,text)
+  end
   b.mode,b.message,b.effect="message",text,effect
   b.opened=b.boxed and 0 or Message.opening
   b.printed=(effect and (effect.again or effect.kind=="stats") and 0
@@ -135,6 +146,7 @@ local function say(b,text,effect)
   b.elapsed=-(effect and effect.lead or 0)
   b.closing=effect and (effect.kind=="hit" or effect.kind=="move" or effect.kind=="throw")
     and Message.next+Message.fade-Message.action or Message.fade
+  b.struck=effect and effect.kind=="hit"
   b.boxed=not effect or not (effect.lead or effect.again or hides[effect.kind])
   if effect and (effect.kind=="enter" or effect.kind=="release") then
     b.appeared[effect.target]=b.age-b.elapsed+Motion.release(effect)
@@ -147,8 +159,9 @@ local function say(b,text,effect)
 end
 
 local function choose(b,mode,count,cursor)
-  if mode=="commands" and b.boxed then say(b,"",{kind="menu"}) end
-  b.boxed=nil
+  local wait=b.boxed and Message.menu or b.struck and Message.struck
+  if mode=="commands" and wait then say(b,"",{kind="menu",wait=wait}) end
+  b.boxed,b.struck=nil,nil
   b.mode,b.count,b.cursor,b.elapsed=mode,count,cursor or 1,0
   return coroutine.yield()
 end
@@ -897,7 +910,7 @@ function Battle:begin(p,kind,options)
   self.season=options.season or p.season
   self.place=options.place or Arena.route
   self.spoken,self.quote,self.lowHp=false,nil,false
-  self.showCursor,self.boxed=false,nil
+  self.showCursor,self.boxed,self.struck=false,nil,nil
   self.learning,self.candidate=nil,nil
   self.result,self.caught,self.waterSport=nil,false,false
   self.turn,self.attempts,self.hero=1,0,nil

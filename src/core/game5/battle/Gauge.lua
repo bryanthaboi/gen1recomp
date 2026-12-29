@@ -14,7 +14,8 @@ local function part(cart,id)
 end
 
 -- The HP bar is 48 pixels wide, the EXP bar 80. Both move one pixel a
--- frame, and an EXP bar that starts over three pixels every four.
+-- frame, and an EXP bar that starts over three pixels every four. A full
+-- one rests longer.
 function Gauge.drained(mon,old,frames)
   local step=math.max(0,frames)*mon.maxHp/48
   if old>mon.hp then return math.max(mon.hp,math.ceil(old-step)) end
@@ -31,7 +32,8 @@ function Gauge.drain(e)
 end
 
 function Gauge.earn(b,e)
-  return math.ceil((b:progress(e.target)-e.old)*80*(e.again and 4/3 or 1))
+  local goal=b:progress(e.target)
+  return math.ceil((goal-e.old)*80*(e.again and 4/3 or 1))+(goal>=1 and 85 or 43)
 end
 
 function Gauge.new(cart,controls,font)

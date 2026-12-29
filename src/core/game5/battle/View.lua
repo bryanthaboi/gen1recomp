@@ -209,11 +209,11 @@ local function gauge(view,b,mon,back,hp,compact,time)
   if not hp then return end
   local e,t,age=b.effect,b.elapsed
   if e and e.move and t>=0 and t<Timing.impact(e,b.p.noScene) then return end
-  if e and e.kind=="faint" and e.target==mon and t>=34/60 then return end
+  if e and e.kind=="faint" and e.target==mon and t>=0 then return end
   if back and (b.caught or e and e.kind=="throw" and t>=0) then return end
   if e and e.kind=="enter" and e.target==mon then
     if e.wild then return end
-    age=t-(e.firstThrow and 272/60 or 150/60)
+    age=t-(e.firstThrow and 272/60 or 144/60)
     if e.firstThrow and b.trainer and age<0 then
       if t>=0 and t<166/60 then view.controls:trainerBalls(b,true,t) end
       return

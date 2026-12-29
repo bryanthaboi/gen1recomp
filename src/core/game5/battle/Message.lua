@@ -1,6 +1,6 @@
 -- The battle's message box, in frames. A line prints at the text speed,
 -- then every wait after its last letter is the same at any speed.
-local Message={opening=8,next=85,action=95,ball=86,exp=87,panel=181,menu=17,fade=5}
+local Message={opening=8,next=85,action=95,ball=86,exp=87,panel=181,menu=17,struck=10,faint=86,own=30,settle=15,fade=5}
 local pace={4,2,0.5}
 
 function Message.rate(speed) return 60/pace[speed or 2] end

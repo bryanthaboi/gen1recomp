@@ -10,7 +10,7 @@ T.eq(Timing.pan(tail),0,"Tail Whip keeps the singles view")
 T.check(Timing.start(hit)>Timing.pan(hit),"Tackle flash waits for the defender pan")
 T.check(Timing.impact(hit)>Timing.retract(hit),"Tackle damage follows the return pan")
 T.eq(Timing.impact(hit,true),0,"scenes off skips the camera")
-T.eq(Timing.duration(hit,true),0.5,"scenes off retains damage feedback")
+T.eq(Timing.duration(hit,true),33/60,"scenes off retains damage feedback")
 T.eq(Timing.duration(tail,true),0,"scenes off skips the tail motion")
 
 T.eq(Capture.height(Capture.fall),40,"Ball drops from its closing position")

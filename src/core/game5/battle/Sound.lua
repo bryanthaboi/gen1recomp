@@ -70,8 +70,11 @@ function Sound.update(b,from,to)
       if at(Capture.shakes[i]/60) then a:effect(1384) end
     end
     if e.shakes==3 and at(Capture.stars/60) then a:effect(1396) end
+  elseif e.kind=="status" then
+    if e.changed and not b.p.noScene and at(0) then a:effect(e.up and 1557 or 1558) end
   elseif e.kind=="faint" then
-    if at(Motion.faint(e)) then a:effect(1388) end
+    if at(0) then a:cry(e.target.id,"faint") end
+    if at(Motion.sink) then a:effect(1388) end
   elseif e.kind=="exp" then
     if e.target==b.hero then
       if at(0) then a:effect(1389) end
@@ -83,16 +86,13 @@ end
 function Sound.start(b)
   local a,e=b.audio,b.effect
   if not (a and e) then return end
-  if e.kind=="faint" then a:cry(e.target.id,"faint")
-  elseif e.kind=="caught" then a:fanfare(1304)
+  if e.kind=="caught" then a:fanfare(1304)
   elseif e.kind=="level" or e.kind=="learn" then
     if e.kind=="level" then
       a:effect(1390)
       if not b.p.noScene then a:effect(1553) end
     end
     a:fanfare(1301)
-  elseif e.kind=="status" and e.changed and not b.p.noScene then
-    a:effect(e.up and 1557 or 1558)
   elseif immediate[e.kind] then a:effect(immediate[e.kind]) end
   if b.elapsed==0 then Sound.update(b,-1,0) end
 end
