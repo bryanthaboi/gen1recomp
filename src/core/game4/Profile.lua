@@ -7,7 +7,7 @@ local Profile = {}
 
 function Profile.new(sprite, name)
   return {engine="game4", version="heartgold", schema=1, map=64, x=6, z=6,
-    dir="down", wins=0, sprite=sprite, name=name, trainerId=math.random(0,65535),
+    dir="down", wins=0, sprite=sprite, name=name, trainerId=math.random(0,65535), secretId=math.random(0,65535),
     friendName=sprite == Actors.male and "Lyra" or "Ethan", started=os.date("%b %d, %Y")}
 end
 
@@ -131,6 +131,7 @@ local fields={
   savings={default=0,valid=whole(0,999999)},
   badges={always=true,default=0,valid=whole(0,16)},
   trainerId={always=true,default=0,valid=whole(0,65535)},
+  secretId={valid=whole(0,65535)},
   started={always=true,default="--",valid=text},
   playtime={always=true,default=0,valid=function(v) return type(v)=="number" and v>=0 end},
   settings={always=true,default={},valid=typed("table")},

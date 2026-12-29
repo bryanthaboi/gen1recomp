@@ -107,6 +107,7 @@ end
 function Game4.seed()
   if love.math and love.math.getRandomSeed and not os.getenv("POKEPORT_DRIVER") then
     math.randomseed(love.math.random(0,0x7fffffff))
+    require("src.core.game4.Rng").seed(love.math.random(0,0xffff)*65536+love.math.random(0,0xffff))
   end
 end
 

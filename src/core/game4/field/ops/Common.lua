@@ -44,6 +44,7 @@ local function giveMon(s,species,level,item,form,ability,to)
   mon.form=form>0 and form or nil
   mon.ability=ability>0 and ability or nil
   Memo.met(p,mon)
+  mon.metTerrain=24 -- src/scrcmd_party.c:32
   p.party[#p.party+1]=mon
   Roster.prepare(s.cart,p)
   Seen.catch(p,mon)

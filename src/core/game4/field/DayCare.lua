@@ -282,7 +282,7 @@ local function worldwide(p)
   local pid,mons=p.daycare.egg,p.daycare.mons
   if (mons[1].language or 2)==(mons[2].language or 2) then return pid end
   for _=1,4 do
-    if Shiny.check(p.trainerId or 0,pid) then break end
+    if Shiny.check((p.secretId or 0)*65536+(p.trainerId or 0),pid) then break end
     pid=another(pid)
   end
   return pid

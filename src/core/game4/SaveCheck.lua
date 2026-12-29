@@ -131,7 +131,7 @@ end
 local statuses={sleep=true,poison=true,toxic=true,burn=true,freeze=true,paralyze=true}
 local ranges={friendship=255,otId=65535,otSecret=65535,otGender=2,ball=536,ability=123,metLevel=100,
   eggLocation=65535,metLocation=65535,sleep=7,nature=24,
-  cool=255,beauty=255,cute=255,smart=255,tough=255,sheen=255,language=8,capsule=12,shinyLeaves=63,pokerus=255,markings=63}
+  cool=255,beauty=255,cute=255,smart=255,tough=255,sheen=255,language=8,capsule=12,metTerrain=24,shinyLeaves=63,pokerus=255,markings=63}
 
 -- One Pokémon in the party, a Box or the Day Care. Continue only looks at how
 -- the party would fight. A bad record elsewhere stops the game when it is

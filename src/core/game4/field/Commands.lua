@@ -310,8 +310,10 @@ function Commands.run(s,op,bank,...)
   elseif op==130 then s:set(b,(Inventory.pocket(x) or 1)-1)
   elseif op==131 then
     p.starter=x
+    if #p.party==0 then
+      p.party[1]=require("src.core.game4.EventMons").starter(s.cart,p,x)
+    end
     Roster.prepare(s.cart,p)
-    if p.party[1] then Identity.prepare(s.cart,p.party[1]) end
   elseif op==143 then
     s:flush()
     p.rivalName=pause("name","rival")

@@ -149,6 +149,7 @@ function Run.play(cart,kind,seed,prepare)
   local roll=generator(seed)
   local real=math.random
   math.random=generator(seed+7919)
+  require("src.core.game4.Rng").seed(seed+7919)
   local lines={}
   local ok,why=pcall(function()
     local level=5+roll(50)

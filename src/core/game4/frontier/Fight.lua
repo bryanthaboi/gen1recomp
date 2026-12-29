@@ -44,7 +44,7 @@ end
 function Fight.loan(p,party)
   local settings=copy(p.settings or {})
   settings[3]=1
-  return {name=p.name,sprite=p.sprite,trainerId=p.trainerId,settings=settings,map=p.map,party=party,box={},
+  return {name=p.name,sprite=p.sprite,trainerId=p.trainerId,secretId=p.secretId,settings=settings,map=p.map,party=party,box={},
     seen={},caught={},inventory={},flags={},vars={},badges=16,money=0,friendName=p.friendName,rivalName=p.rivalName}
 end
 

@@ -2,10 +2,24 @@
 -- remainder by 25 and gender comes from the low byte (pokemon.c). Records from
 -- older saves have none and are given one once, keeping what they do have.
 local DSHooks = require("src.mods.DSHooks")
+local Rng = require("src.core.game4.Rng")
 local Identity = {}
 
-local function word(random)
-  return random(0,65535)*65536+random(0,65535)
+-- src/pokemon.c:188
+function Identity.word(random)
+  local low=random(0,65535)
+  return low+random(0,65535)*65536
+end
+local word=Identity.word
+
+-- src/pokemon.c:229
+function Identity.ivs(random)
+  local ivs={}
+  for word=0,1 do
+    local roll=random(0,65535)
+    for i=1,3 do ivs[word*3+i]=math.floor(roll/32^(i-1))%32 end
+  end
+  return ivs
 end
 
 -- 0 male, 1 female, 2 neither. The ratio is byte 16 of the personal data.
@@ -20,11 +34,10 @@ function Identity.decide(cart,species,pid,level)
 end
 
 -- ivs are HP, Attack, Defense, Speed, Special Attack and Special Defense.
-function Identity.new(cart,species,random)
-  random=random or math.random
-  local pid,ivs=word(random),{}
-  for i=1,6 do ivs[i]=random(0,31) end
-  return {pid=pid,gender=Identity.decide(cart,species,pid),ivs=ivs}
+function Identity.new(cart,species,random,pid)
+  random=random or Rng.random
+  pid=pid or word(random)
+  return {pid=pid,gender=Identity.decide(cart,species,pid),ivs=Identity.ivs(random)}
 end
 
 local function valid(pid)

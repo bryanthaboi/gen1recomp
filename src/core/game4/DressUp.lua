@@ -518,6 +518,7 @@ end
 local function design(self)
   local mon,record,p=self.mon,self.record,self.player
   local out={species=record.species,form=record.form,pid=record.pid,otId=record.otId or p.trainerId,
+    otSecret=record.otSecret or not record.otId and p.secretId or nil,
     gender=record.gender,shiny=Shiny.of(p,record) or nil,nickname=record.nickname,
     trainer=p.name,x=mon.x+40,y=mon.y+40,backdrop=self.backdrop,word=Mail.none,items={},rank=0}
   for _,list in ipairs({self.front,self.back}) do

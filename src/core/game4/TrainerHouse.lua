@@ -96,7 +96,7 @@ end
 -- the Pokédex of the save doesn't notice.
 function House.guest(cart,p)
   local out={party={},box={},seen={},caught={},inventory={},flags={},vars={},badges=16,money=0,settings=copy(p.settings or {})}
-  for _,key in ipairs({"name","sprite","trainerId","map","friendName","rivalName"}) do out[key]=p[key] end
+  for _,key in ipairs({"name","sprite","trainerId","secretId","map","friendName","rivalName"}) do out[key]=p[key] end
   out.settings[3]=1
   for i,record in ipairs(p.party) do out.party[i]=lent(cart,record) end
   return out

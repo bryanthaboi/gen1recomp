@@ -28,6 +28,7 @@ for ch,id in pairs(chars) do byId[id] = ch end
 byId[0x1b3], byId[0x1b5], byId[0x1be] = "’","”","-"
 function Font.character(id) return byId[id] end
 function Font.knows(ch) return chars[ch] ~= nil end
+function Font.id(ch) return chars[ch] end
 local defaultInk = {90 / 255, 90 / 255, 82 / 255}
 local defaultShadow = {173 / 255, 189 / 255, 189 / 255}
 

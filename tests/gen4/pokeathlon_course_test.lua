@@ -39,6 +39,7 @@ end
 -- From here on a course is three Hurdle Dashes. The party's natures are drawn
 -- anew, or they would depend on how many courses were refused above.
 math.randomseed(2)
+require("src.core.game4.Rng").seed(2)
 Data.course=function() return {0,0,0} end
 do
   local game,result=Support.game(cart),nil
@@ -71,6 +72,7 @@ eq(wins>0,true,"good jumping wins")
 local function race(seed)
   -- The natures of the party come from here, and so how fast it is.
   math.randomseed(seed+2)
+  require("src.core.game4.Rng").seed(seed+2)
   local game=Support.game(cart,seed)
   local mons={}
   for i=1,3 do mons[i]=Teams.mon(game,game.player.party[i]) end
