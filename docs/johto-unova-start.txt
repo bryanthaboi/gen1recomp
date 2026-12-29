@@ -34,9 +34,9 @@ Black • Press Tab in the field menu or Options to open RECOMP settings.
 C opens the field menu and Y the Ready list. F1 saves and F2 reloads
 while standing still in the field. Save before leaving through
 Options → Launcher, or press Cancel at the title.
-Black keeps its own slots under saves/black/slot*.lua. Raw 512 KiB
-.sav files are not modified or converted; any existing saves/black/full/
-files remain untouched.
+Black keeps its own slots under saves/black/slot*.lua. F3 exports your
+last save as a cartridge .sav to exports/black/. To bring in a 512 KB .sav,
+use Import on the launcher's save card.
 
 All three games use the usual Gen1Recomp profile. Back up your saves before
 testing a new release.
