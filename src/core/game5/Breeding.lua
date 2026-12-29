@@ -24,7 +24,7 @@ local function pair(p,a,b)
   return other and 50 or 20
 end
 
-local function native(data,p,a,b)
+function Breeding.native(data,p,a,b)
   if not a or not b then return 0 end
   local x,y=data:personal(a.id,a.form).groups,data:personal(b.id,b.form).groups
   for i=1,2 do if x[i]==15 or y[i]==15 then return 0 end end
@@ -41,7 +41,7 @@ local function native(data,p,a,b)
 end
 
 function Breeding.compatibility(data,p,a,b,step)
-  return DSHooks.compatibility(p,a,b,native(data,p,a,b),a and b and a.id==b.id,step)
+  return DSHooks.compatibility(p,a,b,Breeding.native(data,p,a,b),a and b and a.id==b.id,step)
 end
 
 -- The second parent decides the species unless it is a Ditto.
@@ -187,18 +187,28 @@ end
 
 -- Overlay 21 +0x2b2c and +0x2bd0: 257 steps make one cycle, two cycles
 -- at a time with Magma Armor or Flame Body in the party.
-local function cycle(g,s)
-  s.hatchSteps=(s.hatchSteps or 0)+1
-  if s.hatchSteps<=256 then return end
-  s.hatchSteps=0
-  local down=1
+local function warmth(g)
   local Rules=require("src.core.game5.battle.Gear")
   for _,mon in ipairs(g.player.party) do
     if not mon.egg then
       local id=Rules.ability(g.battle,mon)
-      if id==40 or id==49 then down=2 break end
+      if id==40 or id==49 then return 2 end
     end
   end
+  return 1
+end
+
+function Breeding.left(g,egg)
+  if egg.friendship==0 then return 0 end
+  local s=g.player.services
+  return math.ceil(egg.friendship/warmth(g))*257-(s and s.hatchSteps or 0)
+end
+
+local function cycle(g,s)
+  s.hatchSteps=(s.hatchSteps or 0)+1
+  if s.hatchSteps<=256 then return end
+  s.hatchSteps=0
+  local down=warmth(g)
   for _,mon in ipairs(g.player.party) do
     if mon.egg then mon.friendship=math.max(0,mon.friendship-down) end
   end

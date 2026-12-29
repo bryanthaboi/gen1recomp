@@ -264,6 +264,39 @@ do
   os.date,p.flags,p.vars,p.swarm=date,flags,vars,swarm
 end
 do
+  local DayCare,Egg=require("src.core.game4.field.DayCare"),require("src.core.game4.field.Egg")
+  local p=r.p
+  local care,party,steps=p.daycare,p.party,p.eggSteps
+  local function mon(species,gender,boarded) return {species=species,level=10,moves={33},pp={},gender=gender,pid=gender==1 and 1 or 255,boarded=boarded} end
+  p.daycare={mons={mon(25,0,5000),mon(25,1,250)}}
+  local asked=0
+  local hook=DayCare.compatibility
+  DayCare.compatibility=function(...) asked=asked+1 return hook(...) end
+  local view=w:dayCare()
+  DayCare.compatibility=hook
+  T.eq(asked,0,"reading asks no hook")
+  T.same({#view.boarders,view.compatibility,view.chance,view.eggWaiting,view.stepsToCheck},{2,50,0.5,false,5},"a couple")
+  local first=view.boarders[1]
+  T.check(first.species=="PIKACHU" and first.level==10 and first.levelNow>10 and first.fee==100*(first.levelNow-9)
+    and first.moves[1].id=="TACKLE",first.species.." grows to "..first.levelNow)
+  local found
+  for step=1,5 do found=DayCare.step(cart,p,function() return 1 end) if found then T.eq(step,view.stepsToCheck,"the check comes then") end end
+  T.check(found and w:dayCare().eggWaiting and w:dayCare().stepsToCheck==nil,"an Egg waits")
+  p.party,p.eggSteps={party[1]},100
+  local egg=Egg.make(cart,p,172)
+  egg.eggCycles=3
+  local date={month=6,day=2}
+  local real=os.date
+  os.date=function(f,t) if f=="*t" then return {year=2010,month=6,day=2,wday=4,hour=12,min=0,sec=0,yday=153} end return real(f,t) end
+  local row=w:party()[2]
+  os.date=real
+  T.eq(row.eggCycles,3,"cycles left")
+  local count=0
+  repeat count=count+1 until Egg.step(cart,p,date) or count>5000
+  T.eq(row.eggSteps,count,"and the steps until it hatches")
+  p.daycare,p.party,p.eggSteps=care,party,steps
+end
+do
   local Ids=require("src.mods.gen4.Ids")
   local Maps=require("src.core.game4.Maps")
   local here=w:current().mapId

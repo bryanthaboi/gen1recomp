@@ -96,8 +96,25 @@ function M.current(N, game) return N.current(game) end
 function M.party(N, game)
   local rows, why = N.party(game)
   if not rows then return nil, why end
-  for slot, row in ipairs(rows) do DSDetails.add(N, game, row, game.player.party[slot]) end
+  for slot, row in ipairs(rows) do
+    local native = game.player.party[slot]
+    DSDetails.add(N, game, row, native)
+    if row.isEgg then row.eggCycles, row.eggSteps = N.egg(game, native) end
+  end
   return rows
+end
+
+function M.dayCare(N, game)
+  local care = N.dayCare(game)
+  local out = { boarders = {}, compatibility = care.compatibility, eggWaiting = care.egg,
+    stepsToCheck = care.steps, chance = care.chance }
+  for i, boarder in ipairs(care.boarders) do
+    local row = boarder.row
+    DSDetails.add(N, game, row, boarder.mon)
+    out.boarders[i] = { species = row.species, form = row.form, nickname = row.nickname, gender = row.gender,
+      shiny = row.shiny, item = row.item, level = boarder.level, levelNow = boarder.now, fee = boarder.fee, moves = row.moves }
+  end
+  return out
 end
 function M.describe(N, game, _, kind, id) return DSDetails.describe(N, game, kind, id) end
 function M.picture(N, game, _, kind, id, opts) return DSPictures.get(N, game, kind, id, opts) end
