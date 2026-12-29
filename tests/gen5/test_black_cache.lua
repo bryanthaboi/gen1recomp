@@ -114,6 +114,7 @@ local fieldErrors = {
   ["a/2/0/1"] = "Missing or damaged Battle Institute data. Please re-import Black.",
   ["a/2/0/6"] = "Missing or damaged subway map. Please re-import Black.",
   ["a/0/8/6"] = "Missing or damaged Town Map data. Please re-import Black.",
+  ["a/1/5/5"] = "Missing or damaged Mail data. Please re-import Black.",
   ["a/1/9/5"] = "Missing or damaged Dowsing Machine data. Please re-import Black.",
   ["a/1/4/9"] = "Missing or damaged cave light data. Please re-import Black.",
   ["a/0/7/4"] = "Missing or damaged cave light data. Please re-import Black.",

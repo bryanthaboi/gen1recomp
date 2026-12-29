@@ -172,6 +172,10 @@ button opens. Overlay 21 reads it. Older caches still launch without them.
 `a/1/4/9` lists the dark caves and `a/0/7/4` is the shape of the light in
 them. Overlay 21 reads both. Older caches still launch without them.
 
+`a/1/5/5` is Mail: the paper of 12 kinds, the frames of the letter being
+written and the Mailbox. Overlay 136 reads it. Older caches still launch
+without it.
+
 `a/2/0/1` is the Battle Institute result screen. Overlay 220 reads it.
 Older caches still launch without it.
 

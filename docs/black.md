@@ -98,6 +98,11 @@ walk. It stays on the lower screen, or in the corner on one screen. The
 rods and the arrow point to the nearest item, and the machine pings when
 you stand on it. Press **Start** or the cross to turn it off.
 
+Choose Mail in the Bag to look at it or to write a letter for a Pokémon to
+hold. Fill in the sentences, add one last word if you like, and confirm.
+Press **Select** on that Pokémon in **Party** to read the letter or take
+it. A letter you take can go to the Mailbox on your own PC, which keeps 20.
+
 The Town Map in the Key Items opens the same map. A marker shows where you
 are. Press **Select** or the plus sign to zoom in. On one screen, press
 **A** on a place to read about it.

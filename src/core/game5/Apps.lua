@@ -65,6 +65,9 @@ function Apps.useItem(g,id,switchPage)
     g.audio:cry(mon.id)
     return g:say(Inventory.say(data,166,g.battle:label(mon)))
   end
+  if require("src.core.game5.Mail").is(id) then
+    return require("src.core.game5.menu.Mail").use(g,id,switchPage)
+  end
   if id==78 then return require("src.core.game5.Services").escape(g) end
   local Repel=require("src.core.game5.Repel")
   if Repel.isItem(id) then return Repel.use(g,id) end
@@ -159,7 +162,7 @@ function Apps.press(g,key)
 end
 
 function Apps.pc(g)
-  return require("src.core.game5.menu.Services").pc(g)
+  return require("src.core.game5.menu.Mail").pc(g)
 end
 
 function Apps.shop(g)
