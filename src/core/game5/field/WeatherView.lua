@@ -1,34 +1,23 @@
 -- Overlay 21 draws the weather of the current zone in front of the map.
 -- a/0/5/6 holds its sprites and layers, a/0/6/2 the light and the fog.
-local Binary=require("src.import.gen5.Binary")
 local Clock=require("src.core.game5.Clock")
+local Light=require("src.core.game5.field.Light")
 local Kinds=require("src.core.game5.field.WeatherKinds")
 local Weather=require("src.core.game5.field.Weather")
 local View={archive="a/0/5/6",lights="a/0/6/2"}
 View.__index=View
-local floor,min,max=math.floor,math.min,math.max
+local floor,min=math.floor,math.min
 local rate=1/30
 -- Overlay 21 0x021a2454 allocates this many sprites.
 local limit=32
 
 -- ARM9 0x0209e054.
 local members={[0]=65535,8,7,9,8,8,6,0,8,1,4,2,9}
-local seasons={{5,10,17,20,0},{4,9,19,21,0},{6,10,17,20,0},{7,11,17,19,0}}
-local function rgb(c) return {c%32,floor(c/32)%32,floor(c/1024)%32} end
 
--- ARM9 TIMEZONE_GetLight, on 15 records of 52 bytes.
-function View.light(cart,path,member,season,date)
-  local r=Binary.reader(cart:member(path,member))
-  local now,at=date.hour*60+date.min,0
-  for i=0,r.size-1,52 do
-    if seasons[season][1+r.u16(i)]*60+r.s16(i+2)>now then at=i break end
-  end
-  return {light=rgb(r.u16(at+8)),diffuse=rgb(r.u16(at+40)),ambient=rgb(r.u16(at+42)),
-    emission=rgb(r.u16(at+46)),fog=rgb(r.u16(at+48))}
-end
-
-local function shade(record,light,i)
-  return min(1,(record.emission[i]+light[i]*(record.ambient[i]+record.diffuse[i])/31)/31)
+-- The record of the weather for the time of day.
+local function record(cart,member,season,date)
+  local list=Light.table(cart,View.lights,member)
+  return list[Light.pick(list,season,date.hour*60+date.min)]
 end
 
 -- Keep the rolls of the weather apart from the ones of encounters.
@@ -50,9 +39,9 @@ end
 function View:setLight(ticks,goal,back,out)
   self.lamp={from=self.glow,to=goal,at=0,ticks=ticks,back=back,out=out}
 end
-function View:weatherLight(ticks) self:setLight(ticks,self.record.light) end
-function View:fadeLight(color,ticks) self:setLight(ticks,color) end
-function View:flash(color,ticks,out) self:setLight(ticks,color,self.record.light,out) end
+function View:weatherLight(ticks) self:setLight(ticks,self.record.lamps) end
+function View:fadeLight(color,ticks) self:setLight(ticks,Light.paint(self.glow,color)) end
+function View:flash(color,ticks,out) self:setLight(ticks,Light.paint(self.glow,color),self.record.lamps,out) end
 function View:lit() return not self.lamp end
 
 local function stepLight(self)
@@ -60,8 +49,7 @@ local function stepLight(self)
   if not lamp then return end
   lamp.at=lamp.at+1
   local t=min(1,lamp.at/lamp.ticks)
-  local out={}
-  for i=1,3 do out[i]=lamp.from[i]+(lamp.to[i]-lamp.from[i])*t end
+  local out=Light.mix(lamp.from,lamp.to,t)
   self.glow=out
   if t==1 then
     self.lamp=lamp.back and {from=out,to=lamp.back,at=0,ticks=lamp.out} or nil
@@ -137,7 +125,7 @@ local function warm(self)
   local kind=self.kind
   settle(self)
   self.settled=true
-  self.fog.offset,self.glow=kind.fog[3],self.record.light
+  self.fog.offset,self.glow=kind.fog[3],self.record.lamps
   if not kind.quiet then self:loop() end
   if kind.tick then kind.tick(self) end
   if not kind.warm then return end
@@ -162,10 +150,9 @@ function View.start(g,id,instant)
   local cart,season=g.field.cart,g.season or g.player.season or (date.month-1)%4+1
   local self=setmetatable({id=id,kind=kind,audio=g.audio,map=g.player.map,cart=cart,
     seed=floor(g.time*1000)%65536+1,list={},ticks=0,phase="in",season=season,layers={}},View)
-  self.record=View.light(cart,View.lights,members[id],season,date)
-  -- Area 2 of a/0/1/3 and the later outdoor areas use these members.
-  self.clear=View.light(cart,"a/0/6/1",31+season,season,date)
-  self.glow=self.clear.light
+  self.record=record(cart,members[id],season,date)
+  self.field,self.player=g.field,g.player
+  self.glow=Light.current(g.field,g.player,season,g.time)
   self.fog={offset=kind.fog[2],slope=kind.fog[1]}
   for i in ipairs(kind.layers or {}) do self.layers[i]={x=0,y=0,sx=1,sy=1} end
   local q=kind.spawn
@@ -188,7 +175,7 @@ end
 function View:clearUp()
   self.wait=nil
   self:fogTo(self.kind.fog[2],self.kind.fog[5])
-  self:setLight(60,self.clear.light)
+  self:setLight(60,Light.current(self.field,self.player,self.season,self.field.dayLight.time))
 end
 
 -- One 30 Hz tick. Returns true once the weather has gone.
@@ -279,12 +266,9 @@ end
 function View.shader(field,map)
   local now=field.weather
   if not now or field.weatherMap~=map then return end
-  local tint,color={},{}
-  for i=1,3 do
-    tint[i]=shade(now.record,now.glow,i)/max(1/31,shade(now.clear,now.clear.light,i))
-    color[i]=now.record.fog[i]/31
-  end
-  return {light=tint,color=color,offset=now.fog.offset,step=0x400/2^now.fog.slope}
+  local color={}
+  for i=1,3 do color[i]=now.record.fog[i]/31 end
+  return {lamps=now.glow,color=color,offset=now.fog.offset,step=0x400/2^now.fog.slope}
 end
 
 local function art(self,field)

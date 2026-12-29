@@ -36,7 +36,7 @@ for i, path in ipairs(Cart.paths) do
   T.check(file == Cart.files[i] and not seen[file], path .. " has a unique cache key")
   seen[file] = true
 end
-local extra = {"a/0/0/9","a/0/1/2","a/0/4/8","a/0/9/0","a/0/9/1","a/0/1/9","a/0/2/4",Cart.menuTables}
+local extra = {"a/0/0/9","a/0/1/2","a/0/4/8","a/0/9/0","a/0/9/1","a/0/1/9","a/0/2/4",Cart.menuTables,Cart.areaTables}
 for _, path in ipairs({"a/0/0/4","a/0/5/7","a/1/2/5","a/1/2/6","a/2/0/5","a/2/3/0",Cart.sound}) do
   T.check(seen[Cart.fileFor(path)], "includes " .. path)
 end
@@ -378,6 +378,7 @@ if rom then
   T.eq(#cached:member("a/0/1/9", 1), 42, "evolution record size")
   T.eq(cached:archive("a/0/2/4").count, 627, "item records")
   T.eq(#cached:member("a/0/2/4", 1), 36, "item record size")
+  T.eq(#cached:member(Cart.areaTables, 0), 2820, "ten bytes for every area")
   T.eq(cached:archive(Cart.menuTables).count, 3, "derived menu tables")
   for i, size in ipairs({650,202,2508}) do
     T.eq(#cached:member(Cart.menuTables, i-1), size, "menu table size " .. i)
