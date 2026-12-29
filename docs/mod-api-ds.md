@@ -128,7 +128,7 @@ end
 | [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters`, `type_chart`, `growth_rates`, `text`, `map_songs`, `music`, `sfx`, `cries`, `icons`, `commands`, `tokens`, `balls`, `item_effects`, `evolution_methods`, `move_effects`, `statuses`, `ai_classes`, [`sprites`, `palettes`, `font`](#sprites-colors-and-letters), [`map_scripts`](#map-scripts), [`maps`, `landmarks`](#maps-and-landmarks), [`battle_anims`](#battle-animations), [`render_pipelines`](#render-pipelines) | Same |
 | [`mod.ui`](#mod-screens) | Every widget, `push` and the list helpers | Same |
 | [`world`](#world-calls) | Every call except `replaceBlock` and `activeBlockAt` | Same |
-| `battle` | `snapshot`, limited `submit` | Same |
+| `battle` | `snapshot`, `submit` | Same |
 | `mod.save` | Embedded in the save slot | Embedded in the save slot |
 | `mod.storage` | Active adventure and title selection | Active adventure only |
 | [Engine events](#events) | 53 | 53 |
@@ -968,11 +968,13 @@ across many frames.
   Rows include `side, species, name, level, hp, maxHp, active`. Command
   moves include `slot, id, name, pp, maxPp`.
 - Both add `turn, catchable, party, items, targets` and optional
-  `message` lines. Items list balls, with `catchChance` as a percentage
-  unless a mod wraps `catch.rate`. Battlers include `stages, status,
+  `message` lines. Items have `id, name, count, ball, needsTarget, needsMove`,
+  and balls a `catchChance` as a percentage unless a mod wraps `catch.rate`. Battlers include `stages, status,
   absent`, and HeartGold a `partyIndex` where known. Moves add `type, power,
   accuracy, disabled`. A catching tutorial has `kind = "oldman"` and rejects
   commands.
+- `canSwitch` and `canUseItem` tell whether `switch` and `item` are possible
+  now. Each party row has its own `canSwitch`, and a `switchReason` when false.
 - Black adds `format` (`single`, `double`, `triple` or `rotation`) and
   numeric `speciesId` on battlers. Only player battlers expose moves.
   Triple battles use the IDs 0 to 5. Both games report `menu`, `moves`,
@@ -989,10 +991,18 @@ latest snapshot's `revision`. Send one command, then read a fresh snapshot.
 | `moves` | `kind="move"`, `slot=1` through `4` |
 | `target` | `kind="target"`, `target` set to an ID from `targets` |
 | `moves` or `target` | `kind="back"` |
+| `menu`, `party`, or an open Bag | `kind="switch"`, `slot` set to a party slot |
+| `menu`, or an open Bag or Party | `kind="item"`, `item` set to an ID from `items`, `slot` when it has `needsTarget`, `move` (1 to 4) when it has `needsMove` |
 
 Success returns `true`. Stale revisions, replayed IDs, covered menus and
-invalid choices return `nil, reason`. Opening Bag or Party leaves the
-selection inside that screen to the player.
+invalid choices return `nil, reason`. `switch` and `item` make the whole
+choice and leave no Bag or Party screen open. `menu` with `item` or `party`
+only opens the screen for the player.
+
+`switch` also replaces a fainted Pokémon. When HeartGold first asks whether to
+use the next one, or to switch before a trainer's next one, `canSwitch` is true
+and `switch` answers yes. Black's battles only know Balls, the Potion and items
+with a mod's effect, and give them to the Pokémon that is out.
 
 ## Persistence
 

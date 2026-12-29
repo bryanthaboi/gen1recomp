@@ -1,11 +1,14 @@
 -- mod.battle on HeartGold and SoulSilver. snapshot
 -- copies the battle that is going on. submit picks one of its commands with
 -- the keys a player would press, so the battle itself decides what follows.
--- The menu, moves, targets and going back work so far; the rest is refused.
--- Party and Bag only open: what happens inside them is the player's.
+-- A switch or an item goes past the Party and Bag screens.
 local UnifiedBattle = require("src.mods.UnifiedBattle")
 local Inventory = require("src.core.game4.Inventory")
 local Capture = require("src.core.game4.battle.Capture")
+local Carry = require("src.core.game4.battle.Carry")
+local DSMechanics = require("src.mods.DSMechanics")
+local Medicine = require("src.core.game4.battle.Medicine")
+local Roster = require("src.core.game4.battle.Roster")
 local Rules = require("src.core.game4.battle.Rules")
 local Runtime = require("src.mods.Runtime")
 local State = require("src.core.game4.State")
@@ -59,22 +62,63 @@ local function battlers(battle)
   return out
 end
 
-local function balls(battle)
+-- Ether, Max Ether and Leppa Berry are for one move.
+local ONE_MOVE = { [38] = true, [39] = true, [154] = true }
+
+-- What the Bag offers in a battle, Balls first.
+local function usable(battle)
   local out = {}
+  if battle.safari or battle.contest or battle.tutorialMode then return out end
   for key, count in pairs(battle.player.inventory or {}) do
     local id = tonumber(key)
-    if id and count > 0 and Inventory.battlePocket(id) == 2 then
-      out[#out + 1] = { number = id, count = count }
+    if id and count > 0 then
+      local listed = {}
+      for list = 1, 4 do listed[list] = Medicine.listed(battle.cart, id, list) end
+      local ball = listed[2] == true
+      -- A Poke Doll or a Fluffy Tail is no use against a trainer.
+      if ball or listed[1] or listed[3] or listed[4] and not (battle.trainer and (id == 63 or id == 64)) then
+        local own = DSMechanics.itemEffect(id)
+        out[#out + 1] = { number = id, count = count, ball = ball,
+          needsTarget = not ball and (listed[1] or listed[3]) == true,
+          needsMove = not own and ONE_MOVE[id] == true }
+      end
     end
   end
-  table.sort(out, function(a, b) return a.number < b.number end)
+  table.sort(out, function(a, b)
+    if a.ball ~= b.ball then return a.ball end
+    return a.number < b.number
+  end)
   return out
+end
+
+-- The questions that lead to the party: the free switch before a trainer's
+-- next Pokemon, and whether to go on after one has fainted.
+local ASKS = { [1215] = true, [1217] = true }
+local function asks(battle)
+  return battle.phase == "choose" and battle.menu == "options" and battle.options
+    and ASKS[battle.options.first] == true
+end
+
+-- Why the party member can't come in, nil if it can.
+local function kept(battle, slot)
+  local record, panel = battle.player.party[slot], battle.panel
+  if not record then return "no Pokemon in that slot" end
+  if battle.safari then return "can't switch in this battle" end
+  if record.egg then return "it is an Egg" end
+  if record.hp <= 0 then return "it has fainted" end
+  if battle.double and battle.pendingSwitchSlot == slot then return "it was already chosen" end
+  if battle:isActiveSlot(slot) then return "it is already in battle" end
+  if not (panel and panel.forced) and not battle.between and not battle.pivotSlot and not asks(battle)
+      and Rules.trappedBy(battle.ally, battle.double and battle.foes or battle.foe, false) then
+    return "the Pokemon in battle can't leave"
+  end
 end
 
 -- Everything a decision could rest on. A different one is a new revision.
 local function signature(game, battle)
   local parts = { prompt(game, battle), battle.phase, battle.menu, battle.cursor,
-    battle.turns, battle.message or "", battle.commandSlot or 1 }
+    battle.turns, battle.message or "", battle.commandSlot or 1, tostring(asks(battle)),
+    battle.panel and battle.panel.page or "", battle.pendingSwitchSlot or 0 }
   local function add(value) parts[#parts + 1] = tostring(value) end
   local rows = battlers(battle)
   for id = 0, 3 do
@@ -86,8 +130,10 @@ local function signature(game, battle)
     end
     add("/")
   end
-  for _, record in ipairs(battle.player.party) do add(record.species) add(record.hp) add(record.status) end
-  for _, ball in ipairs(balls(battle)) do add(ball.number) add(ball.count) end
+  for _, record in ipairs(battle.player.party) do add(record.species) add(record.hp) add(record.status)
+    for _, move in ipairs(record.moves or {}) do add(record.pp and record.pp[tostring(move)]) end
+  end
+  for _, item in ipairs(usable(battle)) do add(item.number) add(item.count) end
   return table.concat(parts, "|")
 end
 
@@ -101,6 +147,14 @@ local function moves(cart, battle)
       disabled = Rules.moveBlocked(mon, move) ~= nil }
   end
   return out
+end
+
+-- The menu, or a Party or Bag screen that can be left.
+local function open(game, battle)
+  local panel = battle.panel
+  if covered(game, battle) or battle.phase ~= "choose" or panel and (panel.notice or panel.rise) then return false end
+  if panel then return PARTY[panel.page] or panel.page == "bag" or panel.page == "pocket" or panel.page == "item" end
+  return MENUS[battle.menu] == "menu" and not (battle.menu == "field" and battle.ally.volatile.rolling)
 end
 
 local function snapshot(game, battle, revision)
@@ -130,16 +184,23 @@ local function snapshot(game, battle, revision)
   for slot, record in ipairs(player.party) do
     local row = Records.mon(cart, record, player)
     row.slot, row.active = slot, fighting[slot] == true
+    row.switchReason = kept(battle, slot)
+    row.canSwitch = row.switchReason == nil
+    out.canSwitch = out.canSwitch or row.canSwitch
     out.party[slot] = row
   end
   if out.prompt == "target" then
     for _, place in ipairs(Targets.choices(battle)) do out.targets[#out.targets + 1] = place - 1 end
   end
-  for i, ball in ipairs(balls(battle)) do
-    out.items[i] = { id = Ids.of(cart):name("item", ball.number), name = Inventory.name(cart, ball.number),
-      count = ball.count, ball = true, needsTarget = false, catchable = out.catchable,
-      catchChance = out.catchable and not Runtime.wantsHook("catch.rate") and Capture.chance(battle, ball.number) or nil }
+  out.canSwitch = out.canSwitch == true and (asks(battle) and not covered(game, battle) or open(game, battle)) or false
+  for i, item in ipairs(usable(battle)) do
+    out.items[i] = { id = Ids.of(cart):name("item", item.number), name = Inventory.name(cart, item.number),
+      count = item.count, ball = item.ball, needsTarget = item.needsTarget, needsMove = item.needsMove,
+      catchable = item.ball and out.catchable,
+      catchChance = item.ball and out.catchable and not Runtime.wantsHook("catch.rate") and Capture.chance(battle, item.number) or nil }
   end
+  out.canUseItem = #out.items > 0 and open(game, battle)
+    and not (battle.panel and (battle.panel.forced or battle.between)) or false
   if battle.message and battle.message ~= "" then
     out.message = {}
     for line in battle.message:gmatch("[^\r\n\f]+") do out.message[#out.message + 1] = line end
@@ -200,6 +261,57 @@ function intents.back(battle)
   return function(press) press("x") end
 end
 
+function intents.switch(battle, intent, game)
+  local asked = asks(battle) and not covered(game, battle)
+  if not asked and not open(game, battle) then return nil, "battle menu is covered" end
+  local why = kept(battle, intent.slot)
+  if why then return nil, why end
+  return function(press)
+    if asked then
+      battle.cursor = 1
+      press("z")
+    elseif battle.menu == "field" then press("z") end
+    local forced = battle.panel and battle.panel.forced or false
+    if battle:switch(intent.slot, forced) == false then return nil, "that Pokemon can't come in" end
+    return true
+  end
+end
+
+function intents.item(battle, intent, game)
+  local panel = battle.panel
+  if not open(game, battle) then return nil, "battle menu is covered" end
+  if panel and (panel.forced or battle.between) then return nil, "a Pokemon has to be chosen first" end
+  local number = Ids.of(battle.cart):id("item", intent.item)
+  if not number then return nil, "unknown item" end
+  local item
+  for _, row in ipairs(usable(battle)) do if row.number == number then item = row end end
+  if not item then return nil, "that item can't be used now" end
+  local record, move = nil, nil
+  if item.ball then
+    if battle.trainer then return nil, "a trainer's Pokemon can't be caught" end
+    if Carry.away(battle.foe) then return nil, "the wild Pokemon is out of sight" end
+    if battle.foe.volatile.substitute then return nil, "the wild Pokemon is behind a substitute" end
+    if not Roster.hasSpace(battle.player) then return nil, "there is no room for another Pokemon" end
+  elseif item.needsTarget then
+    record = intent.slot and battle.player.party[intent.slot]
+    if not record then return nil, "that item needs a party slot" end
+    if record.egg then return nil, "it is an Egg" end
+    if item.needsMove then
+      move = intent.move and Roster.mon(battle.cart, record).moves[intent.move]
+      if not move then return nil, "that item needs a move slot" end
+    end
+  end
+  return function(press)
+    if battle.menu == "field" then press("z") end
+    battle.panel = nil
+    if battle:barred(number, record and intent.slot or nil) then return nil, "Embargo keeps it from being used" end
+    if battle:useItem(number, record and intent.slot or nil, move and move.id) == false then
+      return nil, "it won't have any effect"
+    end
+    return true
+  end
+end
+
 -- source is the game or a function that returns it.
 function BattleAPI.new(source)
   local facade = {}
@@ -222,7 +334,7 @@ function BattleAPI.new(source)
   end
 
   function facade:submit(wanted)
-    local intent, problem = UnifiedBattle.intent(wanted)
+    local intent, problem = UnifiedBattle.intent(wanted, 3, true)
     if not intent then return nil, problem end
     if lastIntent and intent.id <= lastIntent then return nil, "replayed intent" end
     local game, battle = current(source)
@@ -232,13 +344,15 @@ function BattleAPI.new(source)
     if not intents[intent.kind] then
       return nil, intent.kind .. " is not available on " .. (game.label or "HeartGold") .. " yet"
     end
-    if covered(game, battle) or battle.phase ~= "choose" or battle.panel or battle.menu == "options" then
+    if intent.kind ~= "switch" and intent.kind ~= "item"
+        and (covered(game, battle) or battle.phase ~= "choose" or battle.panel or battle.menu == "options") then
       return nil, "battle menu is covered"
     end
-    local play, reason = intents[intent.kind](battle, intent)
+    local play, reason = intents[intent.kind](battle, intent, game)
     if not play then return nil, reason end
+    local done, why = play(function(key) game:action(key) end)
+    if why then return nil, why end
     lastIntent = intent.id
-    play(function(key) game:action(key) end)
     return true
   end
 
