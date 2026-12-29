@@ -1,7 +1,9 @@
 -- The Summary, overlay 131. Never rebuild a move from its ID when switching
 -- slots: its remaining PP travels with it.
+local Friendship=require("src.core.game5.Friendship")
 local Ready=require("src.core.game5.menu.Ready")
 local Ribbons=require("src.core.game5.Ribbons")
+local Rub=require("src.core.game5.menu.Rub")
 local Services=require("src.core.game5.menu.Services")
 local View=require("src.core.game5.menu.SummaryView")
 local Progression=require("src.core.game5.Progression")
@@ -10,6 +12,12 @@ local floor,max,min,abs=math.floor,math.max,math.min,math.abs
 local missing="Missing or damaged Summary data. Please re-import Black."
 
 function Summary.release() end
+
+function Summary.update(g,dt)
+  local s=g.service
+  local at=s.finger
+  s.rub:update(dt,at and at[1],at and at[2])
+end
 
 -- Overlay 131 0x021d5bac
 local function neighbor(s,step)
@@ -21,17 +29,18 @@ local function neighbor(s,step)
   end
 end
 
-local function show(s,index)
+local function show(g,s,index)
   s.index,s.mon=index,s.list[index]
   s.ribbons=not s.mon.egg and Ribbons.held(s.mon) or {}
-  s.select,s.ribbon,s.scroll,s.back=nil,nil,0,nil
+  s.select,s.ribbon,s.scroll,s.finger=nil,nil,0,nil
+  s.rub=Rub.new(Friendship.of(g,s.mon),g.battle.data:personal(s.mon.id,s.mon.form).grounded)
 end
 
 local function switch(g,step)
   local s=g.service
   local index=neighbor(s,step)
   if not index then return end
-  show(s,index)
+  show(g,s,index)
   s.pressed=step<0 and "up" or "down"
   s.pressedAt=g.time
   g.audio:effect(0x664)
@@ -221,14 +230,14 @@ function Summary.tap(g,x,y)
     end
     return
   end
-  if g.dualScreen and not s.select and x>=160 and y<152 then s.rub=true return end
+  if g.dualScreen and not s.select and x>=160 and y<152 then s.finger=not s.mon.egg and {x,y} or nil return end
   if not g.dualScreen and not s.learn and x>=152 and y>=32 and y<128 then return Summary.press(g,"select") end
 end
 
 function Summary.drag(g,x,y)
   local s=g.service
-  if s.rub then
-    if x<160 or y>=152 then s.rub,s.back=nil,not s.back end
+  if s.finger then
+    s.finger[1],s.finger[2]=x,y
     return
   end
   if s.rolling then
@@ -242,7 +251,9 @@ end
 
 function Summary.lift(g)
   local s=g.service
-  s.rolling,s.rub=nil,nil
+  local at=s.finger
+  if at and not s.rub.held then s.rub:update(1/60,at[1],at[2]) end
+  s.rolling,s.finger=nil,nil
   if not s.held then return end
   s.held=nil
   if s.select and s.select.picked then return choose(g) end
@@ -254,7 +265,7 @@ local function begin(g,s)
     return
   end
   function s.more(by) return neighbor(s,by)~=nil end
-  show(s,s.index)
+  show(g,s,s.index)
   if s.learn then s.select={index=s.learn>0 and 5 or 1} end
   return Services.open(g,Summary,s)
 end

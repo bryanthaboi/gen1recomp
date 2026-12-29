@@ -2040,7 +2040,7 @@ local function romModel(imp, version, info, ready, locked)
       label = Strings("Re-import ROM"), enabled = true }
   end
   if gen == 4 or gen == 5 then
-    local required = version == "soulsilver" and Strings("Use a clean 128 MiB English SoulSilver .nds file.")
+    local required = version == "soulsilver" and Strings("Use a clean 128 MiB English SoulSilver .nds file (USA or Europe).")
       or gen == 4 and Strings("Use a clean 128 MiB US HeartGold .nds file.")
       or Strings("Use a clean 256 MiB English Black .nds file (USA or Europe).")
     if imp.baseRomDiscovery and not LauncherView.inboxImport(imp) then
@@ -2414,19 +2414,12 @@ local function buildCartCard(imp, x, y, w, m, version)
   return h
 end
 
-local function buildBlackSaveCard(imp, x, y, w, m)
-  local pad, gap = math.floor(14 * m.s), math.floor(8 * m.s)
-  local px, iw = x + pad, w - 2 * pad
-  local notice = imp.saveNotice.black
+local function buildBlackNote(x, y, w, m)
+  local pad = math.floor(14 * m.s)
   local help = Strings("Black is still in development. Some story events and features are unfinished. Save in the game and choose Continue on the title screen to resume.")
-  local offset = Kit.textHeight("button") + gap
-  local h = 2 * pad + offset + Kit.wrapHeight("small", help, iw)
-  if notice then h = h + gap + Kit.wrapHeight("small", notice.text, iw) end
+  local h = 2 * pad + Kit.wrapHeight("small", help, w - 2 * pad)
   Kit.card(x, y, w, h)
-  Kit.textBold("button", Strings("Save files"), px, y + pad, PAL.heading)
-  local cy = y + pad + offset
-  cy = cy + Kit.textWrapped("small", help, px, cy, iw, PAL.muted) + gap
-  if notice then Kit.textWrapped("small", notice.text, px, cy, iw, PAL.red) end
+  Kit.textWrapped("small", help, x + pad, y + pad, w - 2 * pad, PAL.muted)
   return h
 end
 
@@ -2562,8 +2555,8 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
   if not locked then
     local slotY = m.twoCol and cy or ly
     local slotAvail = m.twoCol and budgetLeft or (cy + budgetLeft - ly)
-    local slotH = version == "black" and buildBlackSaveCard(imp, rx2, slotY, rw, m)
-      or buildSlotCard(imp, rx2, slotY, rw, slotAvail, m, version, ready)
+    local slotH = buildSlotCard(imp, rx2, slotY, rw, slotAvail, m, version, ready)
+    if version == "black" then slotH = slotH + gap + buildBlackNote(rx2, slotY + slotH + gap, rw, m) end
     bottom = math.max(bottom, slotY + (slotH or 0))
   end
   return bottom - y

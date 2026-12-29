@@ -63,5 +63,24 @@ return function(game)
   Pad.controllerHidden=false
   check(tap("y") and (black and game.mode~="field" or not black and game.dialog~=nil),"Y asks for a registered item")
   if out then U.shot(game,out.."/"..version.."_y.png"); U.wait(2) end
+  local Skin=require("src.core.TouchSkin")
+  for _,v in ipairs({{"gb_anim",390,844},{"gba_purple",844,390}}) do
+    assert(love.window.updateMode(v[2],v[3],{resizable=true}))
+    for _,dual in ipairs({false,true}) do
+      screens(dual)
+      assert(Pad:selectSkin(v[1]))
+      U.wait(10)
+      local zones,clear=Pad:skinFace(),true
+      local page=Skin.page()
+      for _,name in ipairs({"x","y"}) do
+        local z=zones and zones[name]
+        for _,ctl in ipairs(page.controls) do
+          clear=clear and z~=nil and (ctl.decorative or not Skin.hits(page,ctl,v[2],v[3],z.cx,z.cy))
+        end
+      end
+      check(clear,"X and Y beside the "..v[1].." skin"..(dual and " with two screens" or ""))
+      if out then U.shot(game,out.."/"..version.."_skin_"..v[1]..(dual and "_dual" or "")..".png"); U.wait(2) end
+    end
+  end
   love.event.quit(failed and 1 or 0)
 end

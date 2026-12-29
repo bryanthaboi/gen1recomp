@@ -121,7 +121,8 @@ local function partyArt(cart)
   return {
     grid=UiArt.screen(cart,party,15,20,6),
     slots=UiArt.screen(cart,party,12,18,6,{height=200}),
-    selected=UiArt.screen(cart,party,12,18,6,{bank=4,width=128,height=56}),
+    selected=UiArt.screen(cart,party,12,18,6,{bank=1,width=128,height=56}),
+    both=UiArt.screen(cart,party,12,18,6,{bank=-3,width=128,height=104}),
     bar=UiArt.cell(cart,icons,4,7,0,0,0,4),
     close=UiArt.cell(cart,icons,20,23,0,19,nil,4),
     back=UiArt.cell(cart,icons,20,23,1,19,nil,4),
@@ -148,7 +149,7 @@ end
 
 -- PLIST_PLATE_DrawMonInfo positions all labels relative to each 128x48
 -- plate. The small digits use a dedicated font, including the Lv. glyph.
-function Controls:party(p,cursor,time,prompt,entry)
+function Controls:party(p,cursor,time,prompt,entry,from)
   local g,b=love.graphics,self.view.battle
   self.partyArt=self.partyArt or partyArt(self.cart)
   local a=self.partyArt
@@ -163,8 +164,10 @@ function Controls:party(p,cursor,time,prompt,entry)
     if not mon then
       self:drawPart(a.slots,0,152,128,48,x,y)
     else
-      if i==cursor then self:drawPart(a.selected,0,8,128,48,x,y)
-      elseif mon.hp==0 and not mon.egg then self:drawPart(a.slots,128,64,128,48,x,y)
+      local down=mon.hp==0 and not mon.egg
+      if i==from then self:drawPart(i==cursor and a.both or a.slots,0,56,128,48,x,y)
+      elseif i==cursor then self:drawPart(down and a.slots or a.selected,0,8,128,48,x,y)
+      elseif down then self:drawPart(a.slots,128,64,128,48,x,y)
       else self:drawPart(a.slots,0,104,128,48,x,y) end
       local note
       if entry then

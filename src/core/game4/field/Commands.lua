@@ -226,8 +226,9 @@ function Commands.run(s,op,bank,...)
   elseif op==132 then s:message(bank,p.sprite==97 and b or a)
   elseif op==438 then s:set(b,standard[x])
   elseif op==440 then s:message(x,y)
+  elseif op==54 then return -- src/scrcmd_c.c:710
   elseif op==748 then s:set(a,s:flush(true) and 0 or 1)
-  elseif op==53 or op==54 or op==49 or op==50 or op==51 then s:flush()
+  elseif op==53 or op==49 or op==50 or op==51 then s:flush()
   elseif op==3 then s:flush();pause("wait",a/Movement.rate);s:set(b,0)
   elseif (op==73 or op==74) and x==2133 and game.audio and game.audio.ambient then
     -- The Guide Gent explicitly starts and stops the seashore loop

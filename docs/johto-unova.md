@@ -50,7 +50,7 @@ ANDROID_HOME=/path/to/android-sdk python3 scripts/build_johto_unova_android.py
 ```
 
 The signed debug APK defaults to
-`dist/android/johto-unova/Gen1Recomp-HeartGold-Black-arm64.apk`. Pass
+`dist/android/johto-unova/Gen1Recomp-Johto-Unova-arm64.apk`. Pass
 `--build DIR` to choose a different combined build directory or
 `--output FILE` to write to another APK path. Use `--stage-only` to
 prepare the Android project without assembling an APK. The combined app

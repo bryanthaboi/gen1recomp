@@ -1,6 +1,5 @@
 -- Field applications run in the current event. A selection resumes the
 -- same coroutine, so scene changes cannot drop a pending transaction.
-local Party = require("src.core.game5.Party")
 local DSMenus = require("src.mods.DSMenus")
 local DSMechanics = require("src.mods.DSMechanics")
 local Ready = require("src.core.game5.menu.Ready")
@@ -106,41 +105,27 @@ end
 function Apps.open(g,choice,switchPage)
   local p=g.player
   if choice==1 then
-    local slot=choose(g,"party")
-    local index=g.cursor
-    switchPage(g)
-    if slot=="more" then return require("src.core.game5.menu.Services").party(g,index,switchPage) end
-    if slot and slot>1 then
-      local ok,reason=Party.swap(p,1,slot)
-      if not ok then g:say(reason) end
-    end
+    if #p.party>0 then return require("src.core.game5.menu.Member").open(g,switchPage) end
   elseif choice==2 then
     local Bag=require("src.core.game5.Bag")
     local Trash=require("src.core.game5.menu.Trash")
     g.items,g.bagDetail=require("src.core.game5.Inventory").list(g.cart,p),nil
-    local first=1
-    for i=#g.items,1,-1 do
-      if g.bagPage==require("src.core.game5.Inventory").info(g.cart,g.items[i]).pocket then first=i end
-    end
-    g.bagPage=nil
+    local first=Bag.first(g)
     local item=choose(g,"bag",first)
     while item and (g.bagAction=="trash" or g.bagAction=="check") do
       local at,action=g.cursor,g.bagAction
       g.bagAction,g.bagDetail=nil,action
       if action=="check" then require("src.core.game5.menu.Mail").check(g,item)
       else Trash.run(g,item,function(index) Bag.draw(g,index) end) end
-      g.items,g.bagDetail=require("src.core.game5.Inventory").list(g.cart,p),nil
-      local info=require("src.core.game5.Inventory").info
-      local pocket=info(g.cart,item).pocket
-      -- The next one in the pocket, or the one before it.
-      if at>1 and (not g.items[at] or info(g.cart,g.items[at]).pocket~=pocket)
-        and info(g.cart,g.items[at-1]).pocket==pocket then at=at-1 end
-      item=choose(g,"bag",math.max(1,math.min(at,#g.items)))
+      item=choose(g,"bag",Bag.after(g,item,at))
     end
     switchPage(g)
     local action=g.bagAction
     g.items,g.bagDetail,g.bagAction=nil,nil,nil
-    if action=="give" then return require("src.core.game5.menu.Mail").hand(g,item,switchPage) end
+    if action=="give" then
+      if require("src.core.game5.Mail").is(item) then return require("src.core.game5.menu.Mail").hand(g,item,switchPage) end
+      return require("src.core.game5.menu.Member").hand(g,item)
+    end
     if item then
       DSMenus.useItem(g,nil,item,nil,function(id) return Apps.useItem(g,id,switchPage) end)
     end
@@ -166,7 +151,6 @@ end
 
 function Apps.press(g,key)
   local m=g.mode
-  if m=="party" and key=="select" and not g.usingPotion then return g:resume("more") end
   if m=="services" then return require("src.core.game5.menu.Services").press(g,key) end
   if m=="dex" and g.dexDetail then
     if key=="start" or key=="b" or key=="a" then g.dexDetail=nil end

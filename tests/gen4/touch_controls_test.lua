@@ -265,6 +265,50 @@ T.check(scale==400/512 and left==20 and top==30,"a skin places the picture")
 T.eq(Prefs.touch(20+256*scale,30+192*scale),256,"and the stylus with it")
 Skin.viewport=shown
 
+-- X and Y with a skin.
+local function wear(body)
+  local count=select(2,body:gsub("desc%d+ =",""))
+  Skin.setActive(assert(Skin.parse('overlays = 1\noverlay0_full_screen = true\noverlay0_normalized = true\noverlay0_viewport = "0,0,1,0.5"\noverlay0_descs = '..count..'\n'..body)))
+end
+local AB='overlay0_desc0 = "a,0.88,0.72,radial,0.09,0.05"\noverlay0_desc1 = "b,0.68,0.77,radial,0.09,0.05"\n'
+local own='overlay0_desc2 = "x,0.3,0.7,rect,0.05,0.05"\noverlay0_desc3 = "y,0.1,0.7,rect,0.05,0.05"\n'
+local function touched(x,y)
+  local got=Pad:touchpressed("skin",x,y)
+  local out=(Input:isDown("x") and "x" or "")..(Input:isDown("y") and "y" or "")
+  Pad:touchreleased("skin",x,y)
+  return out,got
+end
+for _,gen in ipairs({4,5}) do
+  Pad.generation=gen
+  wear(AB..own)
+  T.check(not Pad:skinFace(),"a skin with X and Y gets no second pair")
+  T.eq(touched(w*0.3,h*0.7),"x","a skin's X"); T.eq(touched(w*0.1,h*0.7),"y","a skin's Y")
+  wear(AB)
+  local zones=Pad:skinFace()
+  T.check(zones and zones.x and zones.y,"a skin without them gets X and Y")
+  for _,name in ipairs({"x","y"}) do
+    local z=zones[name]
+    T.eq(touched(z.cx,z.cy),name,"the added "..name)
+    T.check(z.cy-z.w/2>=h*0.5 and z.cy+z.w/2<=h and z.cx-z.w/2>=0 and z.cx+z.w/2<=w,name.." keeps off the picture")
+    for _,ctl in ipairs(Skin.page().controls) do
+      T.check(not Skin.hits(Skin.page(),ctl,w,h,z.cx,z.cy),name.." keeps off the skin's buttons")
+    end
+  end
+  wear(AB..'overlay0_desc2 = "x,0.3,0.7,rect,0.05,0.05"\n')
+  T.check(not Pad:skinFace().x and Pad:skinFace().y,"only the missing one is added")
+  wear('overlay0_desc0 = "nul,0.5,0.5,rect,0.1,0.1"\n')
+  T.check(not Pad:skinFace(),"a plain frame stays plain")
+end
+wear(AB..own)
+for _,gen in ipairs({1,2,3}) do
+  Pad.generation=gen
+  local held,got=touched(w*0.3,h*0.7)
+  T.check(held=="" and not got,"X of a skin does nothing in generation "..gen)
+  wear(AB); T.check(not Pad:skinFace(),"and none is added"); wear(AB..own)
+end
+Skin.setActive(nil)
+game:applyOptions()
+
 -- The launcher's layout editor. Each game keeps its own layout.
 local function edit(version,dx)
   Editor.load({version=version})

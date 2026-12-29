@@ -78,13 +78,9 @@ local function visit(zone,x,y,choices)
 end
 local function board(choices,zone) visit(zone or 67,12,15,choices) end
 local function exchange()
-  local co=coroutine.create(function()
-    require("src.core.game5.menu.Services").trade(g,require("src.core.game5.script.Shops").offer(g,0xfe))
-  end)
-  assert(coroutine.resume(co))
-  assert(g.service.rows[1]==g.text:get(54,46).."   1",g.service.rows[1])
-  for _,choice in ipairs({1,1,false}) do assert(coroutine.resume(co,choice)) end
-  assert(coroutine.status(co)=="dead")
+  local offer=require("src.core.game5.script.Shops").offer(g,0xfe)
+  assert(offer.items[1]==46 and offer.prices[46]==1)
+  assert(require("src.core.game5.Inventory").buy(cart,p,46,1,offer.prices[46],offer.points))
 end
 local function reload()
   p=assert(Persistence.read(g))

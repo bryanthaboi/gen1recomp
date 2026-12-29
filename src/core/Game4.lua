@@ -83,8 +83,6 @@ Game4.__index = Game4
 local steps = {up={0,-1}, down={0,1}, left={-1,0}, right={1,0}}
 local directions = {"up","down","left","right"}
 
-local starters = {152, 155, 158}
-
 -- The other games run on FixedStep itself, so it can still hold the frame
 -- times and phase of one played earlier. Share only its rules and settings.
 local shared={init=true, update=true, endFrame=true, discardCatchup=true, STEP=true, refreshPeriod=true}
@@ -145,7 +143,7 @@ end
 -- OS_ResetSystem after the credits or Frontier: the opening movie and the save read
 -- back from disk. Nothing of the old session may be left.
 local session={"pc","events","motion","follower","battle","runNext","deferred","buffer","slide","dialog","pages","after",
-  "prompt","no","choice","inspectChoice","confirmChoice","previewCry","list","menu","fieldPanel","namingScreen",
+  "prompt","no","choice","list","menu","fieldPanel","namingScreen",
   "fade","shade","route","tapMark","lowerTap","unlock","menuAway","pressing","scriptDoor","fishing","stepUntil","bumpUntil","matTime",
   "blockedDir","wild","avatarBits","poisonAt","toast","ice","bike","turnGrace","skipStep","showMoney",
   "showSavings","release","mayRelease","comeOut","tucked","floorBox","alarm","phone","lastSelection","hooked","more","marks","followingMon","boxes",
@@ -343,6 +341,7 @@ function Game4:place(fresh,via)
   if self.scene and self.scene.grass then self.scene.grass.tiles,self.scene.ground.list={},{} end
   Movement.follow(p,nil)
   self.scriptDoor=nil
+  if self.scene and self.scene.weather then self.scene.weather:reset() end
   self.areaTimer = 2.4
   self.events=self.events or Events.new(self)
   self.events:enter(via,warp)
@@ -774,17 +773,6 @@ function Game4:slideOn()
   self:walk(slide.dir,nil,slide.how)
 end
 
--- choose_starter_app.c plays the lowered machine sound on rotation,
--- then cries when the selected Pokémon is visible.
-local function inspectStarter(game,choice)
-  local rotation=choice~=game.choice
-  game.choice,game.inspectChoice=choice,true
-  if rotation then
-    game:effect(1543,2^(-512/768))
-    game.previewCry={at=game.time+11/60,species=starters[choice]}
-  else Sound.cry(game,starters[choice]) end
-end
-
 function Game4:action(key)
   if self.motion and self.motion.update then return end
   if self.pc then return self.pc:action(key) end
@@ -807,28 +795,7 @@ function Game4:action(key)
   if self.title then return self.title:action(self, key) end
   if self.battle then return self.battle:keypressed(key) end
   if self.dialog then return self:advance(key)
-  elseif self.choice then
-    if key == "x" or key == "escape" then
-      if not self.inspectChoice and not self.events.thread then self.choice = nil end
-      self.confirmChoice,self.inspectChoice,self.previewCry=nil,nil,nil
-    elseif not self.confirmChoice and (key == "left" or key == "right") then
-      inspectStarter(self,(self.choice - 1 + (key == "left" and 1 or -1)) % 3 + 1)
-    elseif key == "z" then
-      if not self.inspectChoice then inspectStarter(self,self.choice)
-      elseif not self.confirmChoice then
-        self.confirmChoice = true
-        -- Button input can advance the preview before the turn finishes.
-        if self.previewCry then Sound.cry(self,self.previewCry.species);self.previewCry=nil end
-      else
-        self:effect(1514)
-        self:effect(1528)
-        local p = self.player
-        p.starter = starters[self.choice]
-        self.choice, self.inspectChoice, self.confirmChoice = nil, nil, nil
-        p.party[1] = require("src.core.game4.EventMons").starter(self.cart,p,p.starter)
-        Roster.heal(self.cart,p)
-      end
-    end
+  elseif self.choice then return self.starterView:action(key)
   elseif self.menu and self.fieldPanel then return self.menu:keypressed(key)
   elseif self.menu then return self.menu:action(self,key)
   elseif self.events and (self.events.thread or self.events.checkFrame or self.scene:lifting()) then return
@@ -940,6 +907,7 @@ function Game4:step(dt)
   end
   if self.menu then self.menu:update(dt) else self.fieldPanel=nil end
   Choices.update(self,dt)
+  if self.choice then self.starterView:update(dt) end
   if self.dowsing then self.dowsing:update(dt) end
   PartnerBall.update(self)
   if self.pc then self.pc:update(dt) end
@@ -1141,6 +1109,11 @@ function Game4:draw()
   elseif self.namingScreen then g.push("all");g.scale(2);self.namingScreen:draw();g.pop()
   elseif self.title then self.title:draw(self)
   elseif self.battle then self.battle:draw() else self:field() end
+  if self.scene and self.scene.weather then
+    if self.menu and Menu.isRoot(self.menu) and not self.battle then self.scene.weather:stay(self.time) end
+    local rain=self.scene.weather:sound()
+    if self.audio and self.audio.loop then self.audio:loop(rain) end
+  end
   if DSScreens.isOpen(self) then
     self:screen(1)
     g.push("all");g.scale(2);DSScreens.draw(self);g.pop()
@@ -1188,11 +1161,7 @@ function Game4:pointer(x, y)
   if self.title then return self.title:pointer(self, x, y) end
   if self.battle then return self.battle:mousepressed(x, y, 1) end
   if self.choice then
-    local hit = self.starterView:hit(x/2,y/2,self)
-    if type(hit) == "number" then
-      inspectStarter(self,hit)
-    elseif hit then self:action(hit) end
-    return
+    return self.starterView:touch(x/2,y/2)
   elseif self.menu then return self.menu:pointer(self,x/2,y/2)
   elseif self.prompt and not self.pages[1] and not self:isPrinting() then
     if x < 416 or y < 160 or y >= 288 then return end

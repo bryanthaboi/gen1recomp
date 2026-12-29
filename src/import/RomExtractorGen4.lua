@@ -9,7 +9,8 @@ Extractor.__index = Extractor
 function Extractor.new(data, manifest, progress, sha1, version)
   version = Cart.normalizeVersion(version)
   local info = GameVersion.info(version)
-  assert(#data == info.romSize and GameVersion.acceptsSha1(version, sha1) and manifest.romSha1 == sha1
+  assert(#data == info.romSize and GameVersion.acceptsSha1(version, sha1)
+    and GameVersion.acceptsSha1(version, manifest.romSha1)
     and manifest.gameCode == Cart.VERSION_CODES[version], "Expected a verified " .. info.label .. " ROM")
   return setmetatable({cart = Cart.open(data, version), progress = progress, label = info.label}, Extractor)
 end

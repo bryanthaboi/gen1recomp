@@ -48,7 +48,7 @@ function Inventory.info(cart,id)
   if not cart.items[id] then
     local r=Binary.reader(cart:member("a/0/2/4",id))
     local pocket=bit.band(bit.rshift(r.u16(8),7),7)
-    local item={price=r.u16(0)*10,pocket=pocket}
+    local item={price=r.u16(0)*10,pocket=pocket,kind=r.u8(13)}
     if r.u8(12)==1 then
       item.cure=r.u8(16)
       item.revive=bit.band(r.u8(17),3)==1
@@ -136,17 +136,17 @@ function Inventory.sell(cart,p,id,n)
     return false,"Cannot sell that."
   end
   local amount=info.price*n/2
-  if amount+p.money>9999999 then return false,"Wallet is full." end
   local ok,reason=Inventory.remove(p,id,n)
   if not ok then return false,reason end
-  p.money=p.money+amount
+  p.money=math.min(9999999,p.money+amount)
   return true,"Sold."
 end
 
 -- A swap may fail if the old item would overflow its stack. Reserve
 -- that space before taking anything out of the selected stack.
+-- index is a party slot, or the Pokémon itself.
 function Inventory.hold(cart,p,index,id)
-  local mon=p.party[index]
+  local mon=type(index)=="table" and index or p.party[index]
   if not mon or mon.egg then return false,"Invalid slot." end
   local old=mon.item~=0 and mon.item or nil
   if old==id then return false,"No change." end

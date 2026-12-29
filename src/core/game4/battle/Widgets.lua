@@ -358,6 +358,11 @@ function Widgets:partyMessage(text,id,width,height,ink,dim)
   end
   if text then
     self.prompt=self.prompt or Font.new(self.cart,1)
+    if not ink then
+      -- src/font.c:178
+      self.promptInk=self.promptInk or Widgets.colors(self.cart,fonts,8)
+      ink={color=self.promptInk[1],shadow=self.promptInk[2]}
+    end
     self.prompt:draw(table.concat(self.prompt:wrap(text,width*8),"\n"),16,y,ink)
   end
 end

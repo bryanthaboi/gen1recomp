@@ -168,6 +168,16 @@ function Rewards.hiddenFlag(cart,id)
   return r.u16(at+2+2*6+4)
 end
 
+function Rewards.holds(cart,id)
+  local s={g={cart=cart}}
+  if id<8000 then
+    local r,a=record(s,864,id-7000,0x4ce,26)
+    return r.u16(a+6),r.u16(a+12)
+  end
+  local r,a=record(s,865,id-8000,0x2c4,30)
+  return r.u16(a+6),r.u16(a+12)
+end
+
 function Rewards.run(s,id)
   if id==0xaf0 then
     gift(s)

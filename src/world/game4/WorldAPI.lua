@@ -175,6 +175,23 @@ end
 function N.passable(_, object, passable) object.passable = passable or nil end
 N.PERSON = 1
 function N.appearance(_, object, sprite, look) object.sprite, object.look = sprite, look end
+function N.step(game, map, x, z, dir, from)
+  local p, world = game.player, game.world
+  local here = map == p.map and x == p.x and z == p.z
+  local tile = world:tile(map, x, z)
+  if not tile or tile >= 0x8000 then return nil, "blocked" end
+  local travel, lift = p.travel, p.liftUp
+  if from.travel ~= nil then travel = from.travel or nil end
+  if from.lift ~= nil then lift = from.lift end
+  local dest, why = world:step(map, x, z, dir, p.starter, lift,
+    { y = from.elevation or here and p.y or world:height(map, x, z), travel = travel })
+  if not dest or not dest.x or not dest.z then
+    return nil, why == "object" and "person" or why == "boundary" and "boundary" or "blocked"
+  end
+  if dest.land then travel = nil end
+  return { map = dest.map, x = dest.x, y = dest.z, facing = dest.dir, elevation = dest.y,
+    jump = dest.jump == true, warp = dest.warp == true, travel = travel or false, lift = dest.liftUp }
+end
 function N.canStep(game, object, dir) return field("Wander").free(game, object, dir) end
 
 function N.scripts() return require("src.world.game4.Scripts") end
@@ -327,33 +344,50 @@ function N.busy(game)
   return not N.idle(game) and "script" or nil
 end
 
-function N.overview(game)
+-- src/metatile_behavior.c:8
+local letters = { [2] = "g", [3] = "G", [56] = ">", [57] = "<", [58] = "^", [59] = "v",
+  [60] = "S", [61] = "S", [62] = "S", [94] = "S", [95] = "S", [105] = "D", [106] = "S", [107] = "S", [128] = "C" }
+function N.overview(game, map, all)
   local p, world = game.player, game.world
-  local left, top, right, bottom = world:bounds(p.map)
+  local left, top, right, bottom = world:bounds(map)
   if not left then return end
   local warps, markers = {}, {}
-  for _, warp in ipairs(world:warps(p.map)) do
+  for _, warp in ipairs(world:warps(map)) do
     warps[warp.x .. ":" .. warp.z] = true
     markers[#markers + 1] = { kind = "warp", x = warp.x, y = warp.z }
   end
-  for _, object in ipairs(world:objects(p.map)) do
-    if object.item then markers[#markers + 1] = { kind = "item", x = object.x, y = object.z } end
+  for _, object in ipairs(world:objects(map)) do
     if object.trainer then
       markers[#markers + 1] = { kind = "trainer", x = object.x, y = object.z, facing = object.dir,
-        id = Ids.map(p.map) .. "_obj_" .. tostring(object.id), trainerId = object.trainer, name = N.words(game, 729, object.trainer),
+        id = Ids.map(map) .. "_obj_" .. tostring(object.id), trainerId = object.trainer, name = N.words(game, 729, object.trainer),
         sprite = object.look or Actors.sprite(p, object.sprite),
         defeated = p.trainers[tostring(object.trainer)] and true or false }
     end
   end
-  for _, spot in ipairs(game.events:mapData(p.map).background) do
-    if spot.kind == 2 and not p.flags[tostring(spot.id - 7200)] then
-      markers[#markers + 1] = { kind = "hidden", x = spot.x, y = spot.z }
+  local shown = {}
+  for _, object in ipairs(world:objects(map)) do shown[object] = true end
+  for _, object in ipairs(world:allObjects(map)) do
+    local taken = object.item and (type(p.taken) == "table" and p.taken[map .. ":" .. object.id]
+      or object.flag ~= 0 and p.flags[tostring(object.flag)]) and true or false
+    if object.item and (shown[object] or taken and all) then
+      markers[#markers + 1] = { kind = "item", x = object.x, y = object.z, taken = taken,
+        id = Ids.map(map) .. "_obj_" .. tostring(object.id), item = N.item(game, object.item), count = object.quantity }
     end
   end
-  return { left = left, top = top, width = right - left, height = bottom - top, at = function(x, z)
-    if warps[x .. ":" .. z] then return "+" end
-    local cell, tile = world:cell(p.map, x, z), world:tile(p.map, x, z)
-    if not cell or cell.map ~= p.map or not tile then return " " end
+  for _, spot in ipairs(game.events:mapData(map).background) do
+    local taken = spot.kind == 2 and p.flags[tostring(spot.id - 7200)] and true or false
+    if spot.kind == 2 and (all or not taken) then
+      markers[#markers + 1] = { kind = "hidden", x = spot.x, y = spot.z, taken = taken,
+        id = Ids.map(map) .. "_hidden_" .. spot.id, item = N.item(game, field("HiddenItems")[spot.id]), count = 1 }
+    end
+  end
+  return { left = left, top = top, width = right - left, height = bottom - top, at = function(x, z, detail)
+    local cell, tile = world:cell(map, x, z), world:tile(map, x, z)
+    local inside = cell and cell.map == map and tile
+    local letter = detail and inside and letters[tile % 256]
+    if warps[x .. ":" .. z] then return (letter == "D" or letter == "S") and letter or "+" end
+    if not inside then return " " end
+    if letter and (letter ~= "g" and letter ~= "G" or tile < 0x8000) then return letter end
     if world.water[tile % 256] then return "~" end
     return tile < 0x8000 and "." or " "
   end }, markers
@@ -378,6 +412,123 @@ end
 function N.invalidate(game, map)
   game.world.encounters = {}
   N.rebuild(game, map)
+end
+
+local function pokegear(game)
+  if not game.player.gear or game.events and game.events.pendingGear then return nil, "no Pokégear yet" end
+  return require("src.core.game4.Gear")
+end
+function N.gear(game)
+  local Gear, why = pokegear(game)
+  if not Gear then return nil, why end
+  local Calls, p = require("src.core.game4.Calls"), game.player
+  local ring = field("Phone").ringing(game)
+  local signal = Maps.all[p.map].callOut and true or false
+  local out = { cards = { "settings" }, contacts = {}, stations = {}, ringing = ring and ring.contact,
+    radioOn = game.audio ~= nil and game.audio.radio ~= nil }
+  if p.radioCard then
+    out.cards[#out.cards + 1] = "radio"
+    out.stations = require("src.core.game4.Radio").heard(p, game.dialogue, out.radioOn)
+  end
+  if p.mapCard then out.cards[#out.cards + 1] = "map" end
+  out.cards[#out.cards + 1] = "phone"
+  for i, id in ipairs(Gear.listed(game.cart, p)) do
+    local entry = Calls.entry(game.cart, id)
+    out.contacts[i] = { id = id, name = Gear.callerName(game, id), trainerClass = Gear.role(game.dialogue, entry.class),
+      mapId = Ids.map(entry.map), canCall = signal, wantsRematch = Calls.seeking(p, id), hasGift = Calls.gift(p, id) > 0 }
+  end
+  return out
+end
+local function has(rows, id)
+  for _, row in ipairs(rows) do if row == id or type(row) == "table" and row.id == id then return true end end
+end
+function N.openGear(game, card, contact)
+  local gear, why = N.gear(game)
+  if not gear then return nil, why end
+  card = card or "phone"
+  if not has(gear.cards, card) then return nil, "no such card: " .. tostring(card) end
+  if contact ~= nil and (card ~= "phone" or not has(gear.contacts, contact)) then return nil, "no such contact" end
+  if not require("src.core.game4.FieldMenu").openGear(game, card, contact) then return nil, "no Pokégear in here" end
+  return true
+end
+function N.tuneRadio(game, id)
+  local gear, why = N.gear(game)
+  if not gear then return nil, why end
+  if not game.player.radioCard then return nil, "no Radio Card" end
+  if id ~= nil and not has(gear.stations, id) then return nil, "no such station here" end
+  local device = require("src.core.game4.Gear").new(game.cart, game.player)
+  if not device.radio then return nil, "the radio needs a new import" end
+  device.audio, device.game = game.audio, game
+  device.radio:tune(id)
+  return true
+end
+
+function N.clock()
+  local date = os.date("*t")
+  local h = date.hour
+  return { weekday = date.wday - 1, hour = h, minute = date.min,
+    period = h < 4 and 4 or h < 10 and 0 or h < 17 and 1 or h < 20 and 2 or 3 }
+end
+
+-- files/fielddata/script/scr_seq: 0962_W40, 0225_R29, 0938_T29, 0243_R36, 0232_R32, 0941_T30, 0246_R37
+local siblings = {
+  { "MONICA", 94, 1, 244, 0xD7 }, { "TUSCANY", 33, 2, 248, 0xD8 }, { "WESLEY", 88, 3, 241, 0xD5 },
+  { "ARTHUR", 40, 4, 238, 0xB1 }, { "FRIEDA", 36, 5, 245, 0xD9 }, { "SANTOS", 89, 6, 237, 0xD4 },
+  { "SUNNY", 41, 0, 242, 0xA5 },
+}
+function N.weekly(game)
+  local p, out = game.player, {}
+  local function flag(id) return p.flags[tostring(id)] == true end
+  local function var(id) return p.vars and p.vars[tostring(id)] or 0 end
+  local function add(row) out[#out + 1] = row end
+  local met = var(0x4094) == 7
+  for _, row in ipairs(siblings) do
+    add({ id = row[1], kind = "sibling", map = row[2], days = { row[3] }, item = not met and row[4] or nil,
+      done = flag(met and 0xABC or row[5]) })
+  end
+  -- files/fielddata/script/scr_seq/scr_seq_0151.s:99
+  for i, map in ipairs({ 102, 104 }) do
+    add({ id = "BUG_CONTEST_" .. i, kind = "contest", map = map, days = { 2, 4, 6 }, done = flag(0xAA7) })
+  end
+  -- files/fielddata/script/scr_seq/scr_seq_0094_D37R0102.s:34
+  local tunnel, takeover = 199, var(0x4077) == 3
+  add({ id = "HAIRCUT_OLDER", kind = "haircut", map = tunnel, days = { 2, 4, 6 }, done = flag(0xAA0), locked = takeover })
+  add({ id = "HAIRCUT_YOUNGER", kind = "haircut", map = tunnel, days = { 0, 3, 5 }, done = flag(0xAA0), locked = takeover })
+  add({ id = "HERB_SHOP", kind = "shop", map = tunnel, days = { 0, 6 }, locked = takeover })
+  add({ id = "BARGAIN_SHOP", kind = "shop", map = tunnel, days = { 1 }, from = 4, to = 10, done = flag(0xAB7), locked = takeover })
+  -- files/fielddata/script/scr_seq/scr_seq_0903_T25R1005.s:17
+  add({ id = "RETURN_FRUSTRATION", kind = "gift", map = 195, days = { 0 } })
+  -- files/fielddata/script/scr_seq/scr_seq_0058_D25R0103.s:13
+  add({ id = "LAPRAS", kind = "pokemon", map = 154, days = { 5 }, species = 131, done = flag(0xAB8) })
+  -- files/fielddata/script/scr_seq/scr_seq_0008_D02R0102.s:11
+  add({ id = "CLEFAIRY_DANCE", kind = "scene", map = 513, days = { 1 }, from = 20, to = 4, species = 35, done = flag(0xAB5) })
+  local Swarm = field("Swarm")
+  if Swarm.active(p) then
+    local map, _, species = Swarm.today(game.cart, p)
+    add({ id = "OUTBREAK", kind = "outbreak", map = map, species = species })
+  end
+  return out
+end
+function N.place(game, map) return N.words(game, 279, Maps.all[map].section) end
+
+function N.egg(game, record)
+  if not record.eggCycles then return end
+  return record.eggCycles, field("Egg").left(game.cart, game.player, record)
+end
+
+function N.dayCare(game)
+  local DayCare, p = field("DayCare"), game.player
+  local care = p.daycare or { mons = {} }
+  local boarders, last = {}, care.mons[2]
+  for i, record in ipairs(care.mons) do
+    local level = DayCare.grown(game.cart, record)
+    boarders[i] = { mon = record, row = Records.mon(game.cart, record, p), level = record.level, now = level,
+      fee = DayCare.price(game.cart, p, i) }
+  end
+  local chance = last and DayCare.chance(game.cart, p) or 0
+  local steps = last and 255 - last.boarded % 256
+  return { boarders = boarders, compatibility = chance, egg = care.egg ~= nil,
+    steps = last and not care.egg and (steps == 0 and 256 or steps) or nil, chance = chance / 100 }
 end
 
 local unsupported = { activeBlockAt = true, replaceBlock = true }

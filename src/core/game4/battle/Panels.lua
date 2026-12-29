@@ -88,7 +88,7 @@ local function drawBag(self,ui)
     if icon then love.graphics.draw(icon,24,23) end
     ui.bold:draw(Inventory.name(self.cart,item) or "",64,32)
     ui.normal:draw("x"..Inventory.count(self.player,item),228,32,{align="right"})
-    local lines=ui.normal:wrap(Inventory.description(self.cart,item) or "",208)
+    local lines=ui.normal:wrap(Inventory.description(self.cart,item) or "",228)
     ui.normal:draw(table.concat(lines,"\n",1,math.min(4,#lines)),24,65)
     ui.bold:draw(ui.text:message(5,31),104,164,centered)
   end
@@ -156,7 +156,7 @@ end
 -- What is asked, in the window below.
 local function ask(self,ui,id)
   local frame=self.player.settings and self.player.settings[6] or 0
-  ui:partyMessage(ui.text:message(6,id),frame,22,2,self.promptInk)
+  ui:partyMessage(ui.text:message(6,id,nil,true),frame,22,2,self.promptInk)
 end
 
 local function drawParty(self,ui)
@@ -207,7 +207,7 @@ local function summary(self,ui,mon)
   end
   local ability = mon.bornAbility or mon.ability
   ui.normal:draw(ui.text:message(720,ability) or "",8,72,white)
-  local lines = ui.normal:wrap(ui.text:message(722,ability) or "",140)
+  local lines = ui.normal:wrap(ui.text:message(722,ability,nil,true) or "",140)
   ui.normal:draw(table.concat(lines,"\n",1,math.min(2,#lines)),8,88)
   local held=self.records[self.selected].item
   if self.battle then BallCapsules.held(self.cart,self.records[self.selected],20,132) end
@@ -260,7 +260,7 @@ local function details(self,ui)
     ui.normal:draw(p,103,105,{align="right"})
     ui.normal:draw(ui.text:message(6,51),10,129,white)
     ui.normal:draw(accuracy,103,129,{align="right"})
-    local lines=ui.normal:wrap(ui.text:message(749,move.id) or "",117)
+    local lines=ui.normal:wrap(ui.text:message(749,move.id,nil,true) or "",120)
     ui.normal:draw(table.concat(lines,"\n",1,math.min(5,#lines)),128,63)
     if self.page=="detail" then return pointer(self,ui,tabCursors[self.cursor]) end
     ui.bold:draw(ui.text:message(6,58),104,164,centered)

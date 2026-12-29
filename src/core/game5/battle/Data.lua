@@ -37,11 +37,12 @@ function Data:personal(id,form)
     local r = Binary.reader(self.cart:member("a/0/1/6",index))
     local growth = Binary.reader(self.cart:member("a/0/1/7",r.u8(21)))
     local learn = Binary.reader(self.cart:member("a/0/1/8",index))
-    local species = {name=self.text:get(70,id), base={}, kind=r.u8(6), secondary=r.u8(7),
+    local species = {name=self.text:get(70,id), base={}, kind=r.u8(6), secondary=r.u8(7),tint=r.size>33 and r.u8(33)%64 or 0,
       effort={},firstForm=r.u16(28),forms=r.u8(32),friendship=r.u8(20),weight=r.u16(38),
       abilities={r.u8(24),r.u8(25),r.u8(26)}, catch=r.u8(8),
       items={r.u16(12),r.u16(14),r.u16(16)},yield=r.u16(34), genderRatio=r.u8(18), hatch=r.u8(19), groups={r.u8(22),r.u8(23)}, exp={}, learn={}}
     local yields=r.u16(10)
+    species.grounded=math.floor(yields/4096)%2==1
     for i=1,6 do
       species.base[i]=r.u8(i-1)
       species.effort[i]=math.floor(yields/4^(i-1))%4

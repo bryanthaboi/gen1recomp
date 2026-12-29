@@ -42,29 +42,36 @@ function Gear.location(p)
   return math.floor((x or 0)/32),math.floor((z or 0)/32),row.section
 end
 
+function Gear.listed(cart,p)
+  local list,known={},{}
+  local function add(id)
+    if known[id] or not (p.contacts or {})[tostring(id)] then return end
+    known[id],list[#list+1]=true,id
+  end
+  for _,id in ipairs(p.phoneOrder or {}) do add(id) end
+  for id=0,Calls.count(cart)-1 do add(id) end
+  return list
+end
+
 function Gear.new(cart,p,onClose)
   local self=setmetatable({cart=cart,player=p,onClose=onClose,cursor=1,first=1,time=0,
     contacts={},book={},text=Dialogue.new(cart),font=Font.new(cart),bold=Font.new(cart,4)},Gear)
-  local function add(id)
-    if self.book[id] or not (p.contacts or {})[tostring(id)] then return end
-    self:entry(id)
-    self.contacts[#self.contacts+1]=id
-  end
-  -- Preserve manual ordering on reopen. Registrations since the last
-  -- visit append without discarding earlier moves or sort choices.
-  for _,id in ipairs(p.phoneOrder or {}) do add(id) end
-  for id=0,Calls.count(cart)-1 do add(id) end
+  self.contacts=Gear.listed(cart,p)
+  for _,id in ipairs(self.contacts) do self:entry(id) end
   self.radio=Radio.new(self)
   return self
+end
+
+function Gear.role(text,class)
+  if class<200 then return text:message(730,class)
+  elseif class>200 then return text:message(271,class-201+38) end
 end
 
 function Gear:entry(id)
   if self.book[id] then return self.book[id] end
   local r=Calls.entry(self.cart,id)
   if not r then return end
-  local role
-  if r.class<200 then role=self.text:message(730,r.class)
-  elseif r.class>200 then role=self.text:message(271,r.class-201+38) end
+  local role=Gear.role(self.text,r.class)
   self.book[id]={name=self.text:message(r.bank,0),role=role,map=r.map,trainer=r.trainer,
     greeting=r.greeting,unpack(r.order)}
   return self.book[id]
@@ -117,7 +124,7 @@ function Gear:receive(ring)
   self.first=math.min(self.cursor,math.max(self.first,self.cursor-5))
   self.map,self.submenu,self.moving=nil,nil,nil
   self.started,self.tuning=true,true
-  self.caller=ring.contact
+  self.caller,self.rung=ring.contact,true
   connect(self,Phone.incoming(ring))
 end
 
@@ -139,7 +146,7 @@ end
 
 local function finish(self)
   self.lines,self.jingles,self.talk,self.asking,self.caller=nil,nil,nil,nil,nil
-  self.dial,self.hangup,self.nowhere=nil,nil,nil
+  self.dial,self.hangup,self.nowhere,self.rung=nil,nil,nil,nil
 end
 
 local function advance(self)
@@ -225,7 +232,7 @@ end
 local function switch(self,dt)
   local change=self.change
   local before=change.at
-  change.at=before+dt*60
+  change.at=before+dt*30
   if before<gone and change.at>=gone then
     place(self,change.card)
     self.tuning=not self.setting or nil
@@ -262,6 +269,20 @@ local function start(self)
     place(self,card)
     if card=="radio" then self.radio:start() end
   end
+  self.picked=card
+end
+
+function Gear:open(card,contact)
+  self.started=true
+  if contact then
+    for i,id in ipairs(self.contacts) do if id==contact then self.cursor=i end end
+    self.first=math.max(1,self.cursor-5)
+    self.picked,self.tuning="phone",true
+    return call(self)
+  end
+  if card=="settings" then settings(self) end
+  if card~="phone" then place(self,card) end
+  if card=="radio" then self.radio:start() end
   self.picked=card
 end
 
@@ -391,17 +412,19 @@ end
 
 function Gear:update(dt)
   self.time=self.time+dt
+  -- src/application/pokegear/phone/phone_contact_list_ui.c:181
+  if not (self.submenu or self.lines or self.moving) then self.beat=(self.beat or 0)+dt end
   start(self)
   if self.change then switch(self,dt) end
   if listening(self) then self.radio:update(dt) end
   if self.setting then self.settings:update(dt) end
   if self.map and not self.change then self.map:update(dt) end
   if self.hangup then
-    self.hangup=self.hangup+dt*60
+    self.hangup=self.hangup+dt*30
     if self.hangup>=33 then finish(self) end
   elseif self.nowhere and self.nowhere<66 then
     local before=self.nowhere
-    self.nowhere=before+dt*60
+    self.nowhere=before+dt*30
     if before<33 and self.nowhere>=33 then Sound.effect(self,2170) end
   elseif self.dial then
     local audio=self.audio
@@ -545,9 +568,9 @@ local function drawContacts(self)
   end
   g.setColor(1,1,1,1)
   local phase=math.floor(self.time*4)%2
-  if self.tuning and not self.moving and not self.submenu and not self.lines and #self.contacts>0 then
+  if self.tuning and not self.moving and not self.rung and #self.contacts>0 then
     -- Its corners beat outwards.
-    local y,out=(self.cursor-self.first)*24+8,2*phase
+    local y,out=(self.cursor-self.first)*24+8,2*(math.floor((self.beat or 0)*4)%2)
     self.parts[4](16-out,y-out)
     self.parts[5](16-out,y+22+out)
     self.parts[6](224+out,y-out)

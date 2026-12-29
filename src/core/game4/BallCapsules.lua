@@ -118,12 +118,11 @@ function Capsules.trainer(cart,number)
   return list
 end
 
--- ------- a seal: its picture, its name and its particles (sSealData)
+-- ------- a seal: its picture, its name, its particles and its description (sSealData)
 
 function Capsules.seal(cart,id)
   local at=id*4+1
-  local picture,name,particles=cart:table("seal.data"):byte(at,at+2)
-  return picture,name,particles
+  return cart:table("seal.data"):byte(at,at+3)
 end
 
 -- ------- in battle

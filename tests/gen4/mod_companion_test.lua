@@ -187,4 +187,204 @@ DSHost.game=opened
 T.eq(w:bag()[2].items[1].count,2,"then the Potion stays")
 
 Runtime.events,Runtime.hooks,Runtime.errors=oldEvents,oldHooks,oldErrors
+do
+  local p,game=r.p,r.game
+  local keep={}
+  for _,k in ipairs({"gear","radioCard","mapCard","contacts","phoneOrder","phone","map","x","z","radioX","radioY"}) do keep[k]=p[k] end
+  p.gear=nil
+  local none,why=w:gear()
+  T.check(none==nil and why=="no Pokégear yet",tostring(why))
+  p.gear,p.radioCard,p.mapCard,p.phone=true,nil,nil,nil
+  p.contacts={["0"]=true,["2"]=true,["16"]=true}
+  p.phoneOrder={2}
+  local gear=w:gear()
+  T.same(gear.cards,{"settings","phone"},"the cards")
+  T.same({gear.contacts[1].id,gear.contacts[2].id,gear.contacts[3].id},{2,0,16},"contacts in the player's order")
+  T.check(#gear.contacts[2].name>0 and gear.contacts[2].mapId and gear.contacts[2].canCall and not gear.contacts[2].hasGift,"a contact")
+  T.eq(#gear.stations,0,"no radio yet")
+  require("src.core.game4.Calls").seek(p,16,true)
+  require("src.core.game4.Calls").setGift(p,16,4)
+  local row=w:gear().contacts[3]
+  T.check(row.wantsRematch and row.hasGift,"who waits with a rematch and a gift")
+  none,why=w:tuneRadio("music")
+  T.check(none==nil and why=="no Radio Card",tostring(why))
+  p.radioCard,p.mapCard=true,true
+  gear=w:gear()
+  T.same(gear.cards,{"settings","radio","map","phone"},"all cards")
+  T.eq(#gear.stations,4,"the stations of Johto")
+  T.check(not gear.radioOn and not gear.stations[1].playing and #gear.stations[1].name>0,"the radio is off")
+  local audio=game.audio
+  game.audio=setmetatable({play=function(self,id) self.song,self.radio=id,nil end,stopMusic=function(self) self.song,self.radio=nil,nil end},
+    {__index=function(_,k) return k~="radio" and k~="song" and function() end or nil end})
+  T.check(w:tuneRadio("talk"),"a station")
+  gear=w:gear()
+  T.check(gear.radioOn and gear.stations[2].playing and not gear.stations[1].playing and game.audio.radio==1103,"plays")
+  none,why=w:tuneRadio("flute")
+  T.check(none==nil and why=="no such station here",tostring(why))
+  T.check(w:tuneRadio(),"and off")
+  T.check(not game.audio.radio and game.audio.song==p.map,"the map's own music returns")
+  game.audio=audio
+  none,why=w:openGear("radar")
+  T.check(none==nil and why=="no such card: radar",tostring(why))
+  none,why=w:openGear("phone",7)
+  T.check(none==nil and why=="no such contact",tostring(why))
+  for _,k in ipairs({"gear","radioCard","mapCard","contacts","phoneOrder","phone","map","x","z","radioX","radioY"}) do p[k]=keep[k] end
+end
+do
+  local date=os.date
+  local function at(wday,hour)
+    os.date=function(format,time)
+      if format~="*t" then return date(format,time) end
+      return {year=2010,month=3,day=13+wday,wday=wday+1,hour=hour,min=5,sec=0,yday=80}
+    end
+  end
+  local function event(id) for _,row in ipairs(w:weeklyEvents()) do if row.id==id then return row end end end
+  local p=r.p
+  local flags,vars,swarm=p.flags,p.vars,p.swarm
+  p.flags,p.vars,p.swarm={},{},nil
+  at(5,12)
+  T.same(w:clock(),{weekday=5,hour=12,minute=5,period="DAY"},"the clock")
+  local lapras=event("LAPRAS")
+  T.same({lapras.species,lapras.mapId,lapras.state,lapras.days},{"LAPRAS","UNION_CAVE_B2F","open",{5}},"Friday's Lapras")
+  p.flags[tostring(0xAB8)]=true
+  T.eq(event("LAPRAS").state,"done","caught")
+  T.same({event("FRIEDA").state,event("FRIEDA").item,event("MONICA").state},{"open","POISON_BARB","later"},"the siblings")
+  p.flags[tostring(0xD9)]=true
+  T.eq(event("FRIEDA").state,"done","her item is taken")
+  p.vars[tostring(0x4094)]=7
+  T.check(event("FRIEDA").state=="open" and event("FRIEDA").item==nil,"then she has a Ribbon")
+  T.eq(event("HAIRCUT_YOUNGER").state,"open","a haircut")
+  p.vars[tostring(0x4077)]=3
+  T.eq(event("HAIRCUT_YOUNGER").state,"locked","not with Team Rocket around")
+  local function dance(day,hour) at(day,hour) return event("CLEFAIRY_DANCE").state end
+  T.same({dance(1,19),dance(1,20),dance(2,3),dance(2,4),dance(1,3)},{"later","open","open","later","later"},"a night goes past midnight")
+  T.eq(event("OUTBREAK"),nil,"no outbreaks yet")
+  require("src.core.game4.field.Swarm").start(p)
+  T.check(event("OUTBREAK").species and event("OUTBREAK").state=="open" and #event("OUTBREAK").place>0,"an outbreak")
+  os.date,p.flags,p.vars,p.swarm=date,flags,vars,swarm
+end
+do
+  local DayCare,Egg=require("src.core.game4.field.DayCare"),require("src.core.game4.field.Egg")
+  local p=r.p
+  local care,party,steps=p.daycare,p.party,p.eggSteps
+  local function mon(species,gender,boarded) return {species=species,level=10,moves={33},pp={},gender=gender,pid=gender==1 and 1 or 255,boarded=boarded} end
+  p.daycare={mons={mon(25,0,5000),mon(25,1,250)}}
+  local asked=0
+  local hook=DayCare.compatibility
+  DayCare.compatibility=function(...) asked=asked+1 return hook(...) end
+  local view=w:dayCare()
+  DayCare.compatibility=hook
+  T.eq(asked,0,"reading asks no hook")
+  T.same({#view.boarders,view.compatibility,view.chance,view.eggWaiting,view.stepsToCheck},{2,50,0.5,false,5},"a couple")
+  local first=view.boarders[1]
+  T.check(first.species=="PIKACHU" and first.level==10 and first.levelNow>10 and first.fee==100*(first.levelNow-9)
+    and first.moves[1].id=="TACKLE",first.species.." grows to "..first.levelNow)
+  local found
+  for step=1,5 do found=DayCare.step(cart,p,function() return 1 end) if found then T.eq(step,view.stepsToCheck,"the check comes then") end end
+  T.check(found and w:dayCare().eggWaiting and w:dayCare().stepsToCheck==nil,"an Egg waits")
+  p.party,p.eggSteps={party[1]},100
+  local egg=Egg.make(cart,p,172)
+  egg.eggCycles=3
+  local date={month=6,day=2}
+  local real=os.date
+  os.date=function(f,t) if f=="*t" then return {year=2010,month=6,day=2,wday=4,hour=12,min=0,sec=0,yday=153} end return real(f,t) end
+  local row=w:party()[2]
+  os.date=real
+  T.eq(row.eggCycles,3,"cycles left")
+  local count=0
+  repeat count=count+1 until Egg.step(cart,p,date) or count>5000
+  T.eq(row.eggSteps,count,"and the steps until it hatches")
+  p.daycare,p.party,p.eggSteps=care,party,steps
+end
+do
+  local p,world=r.p,game.world
+  local home={p.map,p.x,p.z,p.y}
+  local delta={up={0,-1},down={0,1},left={-1,0},right={1,0}}
+  local seen,wrong={walk=0,jump=0,warp=0,blocked=0},0
+  p.map=34
+  local view=w:mapOverview(nil,{detail=true})
+  for y,row in ipairs(view.detailRows) do
+    for x=1,#row do
+      if row:sub(x,x)=="." or row:sub(x,x)=="g" then
+        local tx,ty=x-1+view.originX,y-1+view.originY
+        for dir,d in pairs(delta) do
+          local to,why=w:canStep(tx,ty,dir)
+          if to then
+            local far=math.abs(to.x-tx)+math.abs(to.y-ty)
+            local kind=to.warp and "warp" or to.jump and "jump" or "walk"
+            seen[kind]=seen[kind]+1
+            if not to.warp and far~=(to.jump and 2 or 1) then wrong=wrong+1 end
+            if to.jump and view.detailRows[ty+d[2]-view.originY+1]:sub(tx+d[1]-view.originX+1,tx+d[1]-view.originX+1)
+              ~=({up="^",down="v",left="<",right=">"})[dir] then wrong=wrong+1 end
+          else
+            seen.blocked=seen.blocked+1
+            if not why then wrong=wrong+1 end
+          end
+        end
+      end
+    end
+  end
+  T.check(wrong==0 and seen.walk>500 and seen.jump>5 and seen.warp>0,
+    ("%d steps, %d jumps, %d warps, %d blocked, %d wrong"):format(seen.walk,seen.jump,seen.warp,seen.blocked,wrong))
+  p.map,p.x,p.z,p.y=home[1],home[2],home[3],home[4]
+  local none,why=w:canStep(1,1,"north")
+  T.check(none==nil and why=="invalid direction",why)
+  T.check(w:canStep(-5,-5,"up")==nil,"nowhere to start")
+end
+do
+  local Ids=require("src.mods.gen4.Ids")
+  local Maps=require("src.core.game4.Maps")
+  local here=w:current().mapId
+  local seen,count,bad={},{item=0,hidden=0},0
+  for number in pairs(Maps.all) do
+    local id=Ids.map(number)
+    local view,why=id and w:mapOverview(id)
+    if id and Maps[number] then
+      if not view or view.mapId~=id then bad=bad+1 print(id,why) end
+      for _,m in ipairs(view and view.markers or {}) do
+        if m.kind=="item" or m.kind=="hidden" then
+          count[m.kind]=count[m.kind]+1
+          if seen[m.id] or not m.item or m.count<1 or m.taken~=false then bad=bad+1 print(m.id,m.item,m.count,m.taken) end
+          seen[m.id]=m
+        end
+      end
+    end
+  end
+  T.eq(bad,0,"every open map has an overview")
+  T.check(count.item>150 and count.hidden>150,("with %d Item Balls and %d hidden items"):format(count.item,count.hidden))
+  T.eq(w:current().mapId,here,"and the player stays where they are")
+  T.same(w:mapOverview(here),w:mapOverview(),"the player's own map is the default")
+  local function letters(id)
+    local view,seen=w:mapOverview(id,{detail=true}),{}
+    for y,row in ipairs(view.detailRows) do
+      for x=1,#row do
+        local a,b=view.rows[y]:sub(x,x),row:sub(x,x)
+        if a~=b then seen[b]=(seen[b] or 0)+1 end
+      end
+      if #row~=view.width then T.check(false,"a detailed row") end
+    end
+    return seen
+  end
+  local route,mart=letters("ROUTE_30"),letters("GOLDENROD_DEPARTMENT_STORE_5F")
+  T.check(route.g and route.v and route.D and not route.C,"grass, ledges and doors")
+  T.check(mart.C and mart.S and not mart.g,"a counter and stairs")
+  T.eq(w:mapOverview().detailRows,nil,"only when asked")
+  local none,why=w:mapOverview("NOWHERE")
+  T.check(none==nil and why:find("unknown map",1,true),"an unknown map is refused")
+  local ball,spot
+  for number in pairs(Maps.all) do
+    for _,o in ipairs(Maps[number] and game.world:allObjects(number) or {}) do
+      if o.item and o.flag~=0 and not ball then ball={map=Ids.map(number),flag=o.flag,id=Ids.map(number).."_obj_"..o.id} end
+    end
+  end
+  local function find(map,id,opts)
+    for _,m in ipairs(w:mapOverview(map,opts).markers) do if m.id==id then return m end end
+  end
+  T.check(find(ball.map,ball.id),"an Item Ball is there")
+  r.p.flags[tostring(ball.flag)]=true
+  T.eq(find(ball.map,ball.id),nil,"and gone once it is taken")
+  spot=find(ball.map,ball.id,{taken=true})
+  T.check(spot and spot.taken==true and spot.item==seen[ball.id].item,"unless a mod asks for those too")
+  r.p.flags[tostring(ball.flag)]=nil
+end
 T.finish()

@@ -101,7 +101,7 @@ do
   eq(gear.lines[1],gear.text:message(271,37),"nobody can be reached")
   gear:keypressed("z")
   check(gear.lines,"A waits for the clicks")
-  for _=1,8 do gear:update(0.2) end
+  for _=1,12 do gear:update(0.2) end
   gear:keypressed("z")
   check(not gear.lines,"then it is over")
 end

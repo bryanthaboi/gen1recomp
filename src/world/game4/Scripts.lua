@@ -83,7 +83,17 @@ function S.choose(_, labels, default)
 end
 
 function S.mart(game, id) return id == 0 or type(id) == "number" and (pcall(Mart.stock, game.player, id)) end
-function S.openMart(_, id) yield("mart", id ~= 0 and id or nil) end
+function S.openMart(game, id)
+  local function word(i) return game.dialogue:message(191, i) end
+  while true do
+    local value = yield("list", { { text = word(321), value = 0 }, { text = word(322), value = 1 }, { text = word(323), value = 2 } })
+    if value == 0 then yield("mart", id ~= 0 and id or nil)
+    elseif value == 1 then
+      game.menu, game.fieldPanel = Mart.sell(game, function() game.menu = nil end), true
+      yield("wait", 0)
+    else return end
+  end
+end
 
 function S.escape(_, map, x, z) return { map = map, x = x, z = z } end
 function S.remember(game, at) field("Rope").set(game.player, at.map, at.x, at.z) end

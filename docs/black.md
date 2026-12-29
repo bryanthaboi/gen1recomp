@@ -104,6 +104,16 @@ Press **Select** on that Pokémon in **Party** to read the letter or take
 it. A letter you take can go to the Mailbox on your own PC, which keeps 20.
 Bianca's letter waits there when a new game starts.
 
+Someone's PC opens the Boxes as the original does: Deposit, Withdraw,
+Move Pokémon, Battle Box and Move items. Press **A** or tap a Pokémon for
+its menu, with Summary, held items, marks and Release. Press **A** on the
+name of the Box to switch Boxes, change the wallpaper or give it a new
+name. In the last three modes, press **Select** or tap the small line at
+the top of the Box to pick up and drop Pokémon or items directly, or drag
+them with a finger. On a single screen, **Select** shows the page with the
+Pokémon's details instead, so tap the line. A Pokémon that holds Mail can't
+go in a Box.
+
 **Trash** in the Bag throws an item away. Up and Down change the amount by
 one, Left and Right by ten. TMs, HMs and Key Items have no Trash. On a
 single screen, press **Select** on the item instead.
@@ -247,11 +257,21 @@ The two games keep separate slots.
   format, an unreadable copy or a slot with no valid copy prevents
   loading and saving. If the title refuses a slot, press Cancel to go
   back. Keep every copy until you have a verified backup.
-* **Raw `.sav` handling:** Raw 512 KiB cartridge `.sav` files are a
-  separate format. Black refuses `.sav` drops and F3 export rather than
-  modifying or partially converting them, and leaves any existing
-  `saves/black/full/` or `saves/black/partner/` folders intact.
-  Re-importing the ROM never modifies or converts a save.
+* **Cartridge saves:** **Import** on the launcher's save card takes an
+  English 512 KB Black `.sav` from a cartridge or an emulator and puts it
+  in a new slot. **Export** on a slot, or **F3** in the game, writes one
+  to `exports/black/` that the original can continue. F3 exports your last
+  save, so save first.
+  A damaged part of a `.sav` is read from the file's second copy.
+* An export is refused in the moving rooms of the Driftveil, Mistralton,
+  Icirrus and Opelucid Gyms and while diving. Walk outside, save again
+  and then export.
+* Not in an exported file: a Battle Subway run in progress, the Hall of
+  Fame, Musical photos, Global Terminal records and the Wi-Fi Train's
+  downloaded teams. If the slot came from a `.sav`, what the port does not
+  use, such as friend lists and the Entree Forest, stays as it was in
+  that file.
+* Re-importing the ROM never modifies or converts a save.
 
 ## Weather
 
@@ -291,6 +311,10 @@ or the cross closes the party too.
 
 The upper screen holds part of each page. With one screen, press **Select**
 or tap the Pokémon to see it, and again to go back.
+
+With both screens showing, touch the Pokémon to turn it around, and again
+to bring it back. Rub it sideways to make it hop from side to side, up and
+down to make it leap, or in circles to make it float.
 
 ## Ready button
 

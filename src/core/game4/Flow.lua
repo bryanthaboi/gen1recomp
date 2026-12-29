@@ -5,7 +5,7 @@
 local Stylus = require("src.core.game4.Stylus")
 local Input = require("src.core.Input")
 local Flow = {}
-local rate = 60
+local rate = 30 -- src/main.c:95
 
 -- A screen gets these with its other methods.
 function Flow.into(screen)

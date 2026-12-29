@@ -79,7 +79,7 @@ local function use(party,id,at,press,count)
       if not (press and press(errand,log,bag.party)) and not bag.party.buttons then
         if message and message.shown and message.shown>=#message.text or errand.stats then bag:keypressed("z") end
       end
-      bag:update(1/60)
+      bag:update(1/30)
       if bag.party and frame%20==0 then bag:draw() end
     end
   end

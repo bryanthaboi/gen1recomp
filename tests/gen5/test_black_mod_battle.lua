@@ -53,6 +53,10 @@ local function submit(kind,fields)
 end
 local view=assert(api:snapshot())
 T.eq(view.prompt,"menu","the command menu is up")
+T.eq(view.enemy.shiny,false,"the enemy tells its colors")
+b.foe.shiny=true
+T.eq(api:snapshot().enemy.shiny,true,"also when it is shiny")
+b.foe.shiny=nil
 T.eq(view.party[2].species,"SNIVY","the party is listed")
 T.eq(view.items[1].id,"POKE_BALL","with the Balls")
 T.eq(view.items[1].count,3,"and how many there are")
@@ -111,5 +115,59 @@ probe.talked=function(ev) seen.event=ev end
 game.field.objectAt=function() return {id=7,script=12,sprite=30,dir="up"} end
 Lifecycle.interacted(game,"npc",4,5)
 T.same(seen.event and seen.event.target,{id=7,script=12,sprite=30,x=4,y=5,dir="up"},"a person is not read as a Pokemon")
+
+assert(b:begin(p,"wild",{species=504,level=5}))
+b.game,game.mode=game,"battle"
+Lifecycle.battleStarted(game)
+b.hero.hp=10
+b.foe.maxHp,b.foe.hp=500,500
+p.balls,p.potions,b.ballId=3,2,4
+settle()
+view=api:snapshot()
+T.eq(view.prompt,"menu","back at the menu")
+T.check(view.canSwitch and view.canUseItem,"a switch and an item are possible")
+T.same({view.party[1].canSwitch,view.party[1].switchReason,view.party[2].canSwitch,view.party[2].switchReason},
+  {false,"it is already in battle",true},"who can come in")
+local potion
+for _,row in ipairs(view.items) do if row.id=="POTION" then potion=row end end
+T.same({potion and potion.count,potion and potion.ball,potion and potion.needsTarget},{2,false,false},"the Potion is listed")
+local function refused2(label,want,kind,fields)
+  local ok,why=submit(kind,fields)
+  T.check(ok==nil and why==want,label..": "..tostring(why))
+  T.eq(b.mode,"commands",label.." leaves the menu alone")
+end
+refused2("the one that is out","it is already in battle","switch",{slot=1})
+refused2("an empty slot","no Pokemon in that slot","switch",{slot=5})
+refused2("an item that isn't there","that item can't be used now","item",{item="MASTER_BALL"})
+refused2("a Potion for the bench","only the Pokemon that is out can get it","item",{item="POTION",slot=2})
+local stage=b.stages[b.hero]
+stage.rooted=true
+T.eq(api:snapshot().party[2].switchReason,"the Pokemon in battle can't leave","a rooted one stays")
+refused2("switching it","the Pokemon in battle can't leave","switch",{slot=2})
+stage.rooted=nil
+T.eq(submit("item",{item="POTION"}),true,"a Potion")
+T.check(p.potions==1 and b.mode=="message","is used, for the turn")
+settle()
+b.hero.hp=b.hero.maxHp
+refused2("a Potion at full HP","it won't have any effect","item",{item="POTION"})
+T.eq(submit("switch",{slot=2}),true,"a switch")
+T.check(b.hero==p.party[2] and b.mode=="message","sends the other one out")
+settle()
+b.hero.hp=1
+b.foe.moves={{id=33,pp=35}}
+p.party[1].hp=p.party[1].maxHp
+b.hero.hp,b.stages[b.hero].protect=0,nil
+submit("menu",{choice="fight"})
+for i,move in ipairs(b.hero.moves) do if b:canUse(b.hero,move) then submit("move",{slot=i}) break end end
+settle()
+if b.mode=="party" then
+  T.eq(api:snapshot().party[2].switchReason,"it has fainted","the fainted one can't")
+  T.eq(submit("switch",{slot=1}),true,"a fainted one is replaced")
+  T.check(b.hero==p.party[1],"by the one that was chosen")
+  settle()
+else T.check(false,"a replacement is asked for, not "..tostring(b.mode)) end
+local balls=p.balls
+T.eq(submit("item",{item="POKE_BALL"}),true,"a Ball")
+T.eq(p.balls,balls-1,"is thrown")
 DSHost.close(game)
 T.finish()

@@ -35,8 +35,8 @@ local function fresh()
 end
 local function run(count)
   for _=1,count do
-    if g.menu then g.menu:update(1/60) end
-    if g.pc then g.pc:update(1/60) end
+    if g.menu then g.menu:update(1/30) end
+    if g.pc then g.pc:update(1/30) end
   end
 end
 local function key(k,count)

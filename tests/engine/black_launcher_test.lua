@@ -82,14 +82,13 @@ local buttons,body=panel(imp)
 T.check(imp._cartridgeLabels.black and buttons["play-black"] and buttons["manage-black"],
   "Black gets a labelled play cart and ROM management")
 T.check(buttons["mods-black"] and buttons["settings-black"],"Black offers DS shortcuts")
-T.check(not buttons["sav-folder-black"] and not buttons["sav-title-black"] and not buttons["slot-new-black"]
-  and not buttons["sav-import-black"] and not buttons["idsync-black"],
-  "no launcher save slots or second play path")
+T.check(buttons["slot-new-black"] and buttons["sav-import-black"] and not buttons["idsync-black"],
+  "Black uses the launcher's save slots")
 T.check(body:find("still in development",1,true) and body:find("Continue",1,true),
   "the panel describes unfinished features and in-game saves")
 T.check(not imp:playArena("black",nil,{}),"arena handoff rejects Black")
 imp:_importSave("black","slot.sav")
-T.check(imp.saveNotice.black.text:find("cannot import cartridge saves",1,true),"drop leaves the source alone")
+T.check(imp.saveNotice.black.ok==false,"a missing file is reported")
 T.eq(love.filesystem.read(folder.."slot.txt"),"2\n","previous slot marker untouched")
 T.eq(love.filesystem.read(folder.."slots/save2.sav"),("x"):rep(524288),"previous cartridge file untouched")
 do

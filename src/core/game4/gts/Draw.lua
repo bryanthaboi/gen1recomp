@@ -45,7 +45,7 @@ function Draw:speech()
     local scene=self.scene
     local short=scene and not scene.swap and #self.game.hud.font:wrap(words.text,216)==1
     if short then self.game.hud:line(text,frame) else self.game.hud:message(text,frame) end
-    if words.waits then self.game.hud:arrow(self.tick/60,frame) end
+    if words.waits then self.game.hud:arrow(self.tick/30,frame) end
     if self.busy then
       self.icons=self.icons or {}
       local i=floor(self.tick/16)%8

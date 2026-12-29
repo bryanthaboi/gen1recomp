@@ -106,9 +106,10 @@ T.eq(loaded.party[1].mail.lines[1][3],mon.mail.lines[1][3],"and keeps its words"
 T.check(not Storage.move(p,0,1,1,1),"a letter keeps its Pokémon out of a Box")
 
 -- Read and taken.
-start(function() Services.party(g,1,switch) end)
-T.eq(g.service.rows[2],"MAIL","MAIL in the party list")
-press("down","a","a")
+local rows=require("src.core.game5.menu.Member").rows(g,mon)
+T.eq(rows[3].label,"MAIL","MAIL in the party list")
+start(function() Menu.held(g,mon) end)
+press("a")
 T.check(g.service.letter==mon.mail,"reads the letter")
 g.yes=true
 press("a","down","a")

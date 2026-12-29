@@ -183,6 +183,8 @@ without it.
 `a/1/1/6` is the PC Boxes: the frames, wallpapers, trays, marks and pointers
 of both screens. Overlay 170 reads it. Older caches still launch without it.
 
+`a/1/8/9` is the scene of a hatching Egg. Overlay 215 reads it.
+
 `a/1/2/4` is the list of moves that a Pokémon can remember. Older caches still
 launch without it.
 

@@ -457,7 +457,7 @@ end
 
 local function prompt(self,g)
   self.ui:partyMessage(nil,self.p.settings and self.p.settings[6] or 0,27,4)
-  local text=self.text:message(432,12,{tostring(self.card+1)})
+  local text=self.text:message(432,12,{tostring(self.card+1)},true)
   self.fonts.font:draw(table.concat(self.fonts.font:wrap(text,216),"\n"),17,153,{color=self.ink[1],shadow=self.ink[2]})
   g.setColor(1,1,1)
 end
@@ -520,7 +520,7 @@ function Card:main(g)
     hud:window(16,8,216,32)
     g.setColor(self.ink[15])
     g.rectangle("fill",16,8,216,32)
-    self.fonts.regular:draw(table.concat(self.fonts.regular:wrap(self.text:message(432,6),216),"\n"),17,9,
+    self.fonts.regular:draw(table.concat(self.fonts.regular:wrap(self.text:message(432,6,nil,true),216),"\n"),17,9,
       {color=self.ink[1],shadow=self.ink[2]})
     g.setColor(1,1,1)
     g.push()

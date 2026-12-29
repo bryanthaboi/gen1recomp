@@ -247,6 +247,108 @@ if rom then
   refused("a battle without its adventure","no battle",api:snapshot())
   game.adopted=token
 
+  -- ------- switching and items, past the game's own screens
+  local function turnOver(turn)
+    for _=1,40 do
+      local at=wait(game)
+      if at~=b or at.turns>=turn then return end
+      game:action("x")
+    end
+  end
+  game,p,api=open(4)
+  p.party[3]={species=175,level=1,egg=true,pid=1,hp=1}
+  p.party[4]={species=152,level=18}
+  Identity.prepare(cart,p.party[4])
+  p.inventory["17"],p.inventory["38"],p.inventory["57"],p.inventory["63"]=2,1,1,1
+  game:startBattle(19,3,function(result) over=result end)
+  b,id=wait(game),0
+  b.foe.maxHp,b.foe.hp,b.foe.speed=500,500,1
+  snap=api:snapshot()
+  local rows={}
+  for _,row in ipairs(snap.items) do
+    rows[row.id]=("%d %s %s %s"):format(row.count,tostring(row.ball),tostring(row.needsTarget),tostring(row.needsMove))
+  end
+  T.same({rows.POKE_BALL,rows.POTION,rows.ETHER,rows.X_ATTACK,rows.POKE_DOLL},
+    {"5 true false false","2 false true false","1 false true true","1 false false false","1 false false false"},"the items of a battle")
+  local why={}
+  for i,row in ipairs(snap.party) do why[i]=row.switchReason or row.canSwitch end
+  T.same(why,{"it is already in battle",true,"it is an Egg",true},"who can come in")
+  T.check(snap.canSwitch and snap.canUseItem,"both can be done")
+  nothing("the one that is out","it is already in battle","switch",{slot=1})
+  nothing("an Egg","it is an Egg","switch",{slot=3})
+  nothing("an empty slot","no Pokemon in that slot","switch",{slot=6})
+  nothing("a Potion for nobody","that item needs a party slot","item",{item="POTION"})
+  nothing("an Ether for no move","that item needs a move slot","item",{item="ETHER",slot=1})
+  nothing("an item that isn't there","that item can't be used now","item",{item="MASTER_BALL"})
+  nothing("one that doesn't exist","unknown item","item",{item="NOPE"})
+  b.ally.volatile.rooted=true
+  T.eq(api:snapshot().party[2].switchReason,"the Pokemon in battle can't leave","a rooted one stays")
+  nothing("switching it","the Pokemon in battle can't leave","switch",{slot=2})
+  b.ally.volatile.rooted=nil
+  refused("a Potion at full HP","it won't have any effect",submit("item",{item="POTION",slot=1}))
+  T.eq(p.inventory["17"],2,"which is kept")
+  local turn=b.turns
+  T.check(submit("item",{item="X_ATTACK"}) and not b.panel,"an X Attack")
+  turnOver(turn+1)
+  T.same({b.turns,b.ally.stages.attack,p.inventory["57"]},{turn+1,1,nil},"works and costs the turn")
+  p.party[2].hp=1
+  turn=b.turns
+  T.check(submit("item",{item="POTION",slot=2}),"a Potion for the bench")
+  turnOver(turn+1)
+  T.same({b.turns,p.party[2].hp,p.inventory["17"]},{turn+1,21,1},"works too")
+  b.ally.pp["52"],p.party[1].pp["52"]=3,3
+  turn=b.turns
+  T.check(submit("item",{item="ETHER",slot=1,move=3}),"an Ether")
+  turnOver(turn+1)
+  T.same({b.turns,b.ally.pp["52"],p.inventory["38"]},{turn+1,13,nil},"fills up that move")
+  turn=b.turns
+  submit("menu",{choice="party"})
+  T.check(submit("switch",{slot=2}) and not b.panel,"a switch from the open party")
+  turnOver(turn+1)
+  T.same({b.turns,b.active,b.ally.species},{turn+1,2,158},"sends it out for a turn")
+  b.ally.hp,p.party[2].hp,b.foe.speed=1,1,999
+  submit("menu",{choice="fight"})
+  submit("move",{slot=1})
+  for _=1,60 do
+    wait(game)
+    if b.menu=="options" or b.panel then break end
+    if b.phase=="choose" and b.menu~="options" then
+      b.ally.hp,p.party[2].hp=1,1
+      submit("menu",{choice="fight"}) submit("move",{slot=1})
+    else game:action("x") end
+  end
+  T.eq(b.options and b.options.first,1217,"after one faints it asks")
+  snap=api:snapshot()
+  T.same({snap.prompt,snap.canSwitch,snap.canUseItem,snap.party[2].switchReason},{"locked",true,false,"it has fainted"},"and a switch is the answer")
+  T.check(submit("switch",{slot=4}),"which goes through")
+  T.same({b.active,b.panel},{4},"with that one, and no screen left open")
+
+  game:startBattle(19,3,function(result) over=result end)
+  b=wait(game)
+  local count=p.inventory["4"]
+  T.check(submit("item",{item="POKE_BALL"}),"a Ball")
+  T.eq(p.inventory["4"],count-1,"is thrown")
+  game:startBattle(19,3,function(result) over=result end)
+  b=wait(game)
+  T.check(submit("item",{item="POKE_DOLL"}) and b.result=="fled","a Poke Doll gets away")
+
+  game,p,api=open(5)
+  p.party[3]={species=152,level=18}
+  Identity.prepare(cart,p.party[3])
+  p.inventory["17"],p.inventory["63"],id=2,1,0
+  game:challenge("trainer",TWINS,function() end)
+  b=wait(game)
+  snap=api:snapshot()
+  for _,row in ipairs(snap.items) do T.check(row.id~="POKE_DOLL","no Poke Doll against a trainer") end
+  nothing("a Ball at a trainer","a trainer's Pokemon can't be caught","item",{item="POKE_BALL"})
+  T.check(submit("switch",{slot=3}) and b.commandSlot==2,"in a double battle the second one is next")
+  T.eq(api:snapshot().party[3].switchReason,"it was already chosen","and that slot is taken")
+  nothing("the same one twice","it was already chosen","switch",{slot=3})
+  p.party[1].hp=5
+  T.check(submit("item",{item="POTION",slot=1}),"while the other gets a Potion")
+  turnOver(1)
+  T.eq(b.activeSlots[1],3,"and both happen")
+
   -- ------- a mod plays exactly what the player would
   local function goTo(at,slot)
     for _=1,8 do
