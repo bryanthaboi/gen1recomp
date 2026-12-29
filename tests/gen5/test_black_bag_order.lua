@@ -44,4 +44,18 @@ g:press("a")
 T.check(not g.bagSorted,"A closes the message")
 T.check(Inventory.remove(p,26) and Inventory.add(p,26),"one more")
 T.eq(order(1),"23,18,26","an item that was gone goes to the end")
+
+-- The key flashes, then both screens darken before the field is back.
+local lit={}
+g.time=5
+g.dualScreen=true
+local co=coroutine.wrap(function() Bag.leave(g) return "left" end)
+T.eq(co(),nil,"the Bag waits for its fade")
+local Scenes=require("src.core.game5.Scenes")
+for _,tick in ipairs({0,19,22,26}) do
+  g.time=5+tick/60
+  lit[#lit+1]=select(2,Scenes.brightness(g))
+end
+T.check(lit[1]==0 and lit[2]==0 and lit[3]>0 and lit[3]<1 and lit[4]==1,"dark from the 20th tick to the 26th")
+T.eq(co(),"left","and closes")
 T.finish("Black Bag order")
