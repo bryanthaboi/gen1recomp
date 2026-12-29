@@ -4,6 +4,7 @@ local Art = require("src.core.game4.UiArt")
 local Preferences = require("src.core.game4.Preferences")
 local Route = require("src.core.game5.field.Route")
 local Buttons = require("src.core.game5.menu.Buttons")
+local Title = require("src.core.game5.menu.Title")
 local Scenes = require("src.core.game5.Scenes")
 local Arrival = require("src.core.game5.Arrival")
 local Gift = require("src.core.game5.Gift")
@@ -155,17 +156,22 @@ local function location(g,p)
   return (g.text:get(428,id,true):gsub("{0100:0}",function() return p.name end))
 end
 
--- ov088/startmenu. The two tables are separate backgrounds for a long
--- Continue entry and the shorter commands that scroll underneath it.
+local titleCommands={1,2,3,7}
+local function titleLayout(g)
+  if g.hasFile and not g.dualScreen then return Title.layout(#titleCommands) end
+  return 16,g.hasFile and 112 or 0,24
+end
+
 local function titleSave(g,index)
   local lg,p=love.graphics,g.continue
   if not g.startArt then
     local path="a/0/3/5"
-    g.startArt={bg=Art.screen(g.cart,path,3,2,4,{opaque=true}),
-      lower=Art.screen(g.cart,path,1,0,4,{opaque=true}),
-      long=Art.screen(g.cart,path,3,6,4),selectedLong=Art.screen(g.cart,path,3,6,4,{bank=-1}),
-      short=Art.screen(g.cart,path,3,7,4),selected=Art.screen(g.cart,path,3,7,4,{bank=-1}),
-      flashLong=Art.screen(g.cart,path,3,6,4,{bank=-3}),flash=Art.screen(g.cart,path,3,7,4,{bank=-3})}
+    g.startArt=Title.art(g.cart)
+    g.startArt.lower=Art.screen(g.cart,path,1,0,4,{opaque=true})
+    g.startArt.long=Art.screen(g.cart,path,3,6,4)
+    g.startArt.selectedLong=Art.screen(g.cart,path,3,6,4,{bank=-1})
+    g.startArt.flashLong=Art.screen(g.cart,path,3,6,4,{bank=-3})
+    g.startArt.flash=Art.screen(g.cart,path,3,7,4,{bank=-3})
     if p then
       local n=p.gender=="girl" and 2 or 0
       g.startArt.avatar=Art.cell(g.cart,"a/0/3/1",5+n,n,0,4+n,0)
@@ -176,31 +182,36 @@ local function titleSave(g,index)
   if index==2 then return lg.draw(a.lower) end
   lg.draw(a.bg)
   local flash=g.mode=="startrow" and floor((g.time-g.since)*12+1e-6)%2==0
+  local top,height,row=titleLayout(g)
   if p then
-    lg.draw(g.cursor==1 and (flash and a.flashLong or a.selectedLong) or a.long,24,16)
-    label(g.font,g.text:get(179,0),40,20)
-    a.avatar(56,64)
-    g.font:draw(p.name,80,48,{color=p.gender=="girl" and {1,0.1,0.2} or {0.15,0.65,1},shadow=black})
-    label(g.font,location(g,p),80,64)
+    -- Only resize the frame. The portrait and all five lines of save
+    -- information keep their original pixels.
+    local nameY=top+(height==112 and 32 or 24)
+    local statsY=top+(height==112 and 72 or 56)
+    lg.draw(g.cursor==1 and (flash and a.flashLong or a.selectedLong) or a.long,24,top,0,1,height/112)
+    label(g.font,g.text:get(179,0),40,top+(height==112 and 4 or 2))
+    a.avatar(56,nameY+16)
+    g.font:draw(p.name,80,nameY,{color=p.gender=="girl" and {1,0.1,0.2} or {0.15,0.65,1},shadow=black})
+    label(g.font,location(g,p),80,nameY+16)
     local time=g.text:get(179,9):gsub("{0202:0}",floor(p.playtime/3600))
       :gsub("{0201:1}",("%02d"):format(floor(p.playtime/60)%60))
-    label(g.font,time,40,104)
-    label(g.font,g.text:get(179,11):gsub("{0201:0}","0"),40,88)
+    label(g.font,time,40,statsY+16)
+    label(g.font,g.text:get(179,11):gsub("{0201:0}","0"),40,statsY)
     if p.stage>=4 then
       local seen=dexCounts(p)
-      label(g.font,g.text:get(179,10):gsub("{0202:0}",seen),120,88)
+      label(g.font,g.text:get(179,10):gsub("{0202:0}",seen),120,statsY)
     end
   elseif g.hasFile then
     label(g.font,"Save unavailable in this version.",128,65,"center")
   end
-  local y=g.hasFile and 128 or 16
+  local y=top+height
   -- The network and microphone rows are visible but unavailable here.
-  for _,id in ipairs({1,2,3,7}) do
+  for _,id in ipairs(titleCommands) do
     if y>=192 then break end
     local active=id==1 and (not p or g.cursor==2)
-    lg.draw(active and (flash and a.flash or a.selected) or a.short,24,y)
-    label(g.font,g.text:get(179,id),40,y+4)
-    y=y+24
+    lg.draw(active and (flash and a.flash or a.selected) or a.short,24,y,0,1,row/24)
+    label(g.font,g.text:get(179,id),40,y+floor((row-16)/2))
+    y=y+row
   end
 end
 
@@ -552,9 +563,10 @@ function View.tap(g,x,y)
     g.choiceAt,g.unzoomAt=g.time,nil
   elseif m=="titlesave" then
     if x<32 or x>=224 then return end
-    local y0=g.hasFile and 128 or 16
-    if y>=y0 and y<y0+24 then g.cursor=g.continue and 2 or 1
-    elseif g.continue and y>=16 and y<128 then g.cursor=1
+    local top,height,row=titleLayout(g)
+    local y0=top+height
+    if y>=y0 and y<y0+row then g.cursor=g.continue and 2 or 1
+    elseif g.continue and y>=top and y<y0 then g.cursor=1
     else return end
   elseif m=="confirm" then
     if g.saveWindow then
