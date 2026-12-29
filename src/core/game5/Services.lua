@@ -271,7 +271,7 @@ local function push(g,obj,dx,dy)
 end
 
 local desks={["zone:67"]=true,["zone:68"]=true,["zone:69"]=true,["zone:70"]=true,
-  ["zone:71"]=true,["zone:72"]=true,["zone:77"]=true}
+  ["zone:71"]=true,["zone:72"]=true,["zone:73"]=true,["zone:77"]=true}
 
 -- Called inside the same event coroutine as other conversations. A counter
 -- separates the player from the nurse, attendants and Day Care owner.

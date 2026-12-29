@@ -6,6 +6,8 @@ local Forest={}
 local floor=math.floor
 
 function Forest.height(field,p,x,y,upper)
+  -- Overlay 21 +0x42dfc holds passengers at the platform's height, zero.
+  if p.map=="zone:76" then return 0 end
   if p.map~="zone:155" then return Elevation.height(field,p,x,y,upper) end
   x,y=floor(x+0.5),floor(y+0.5)
   local index=field:cell(p,floor(x/32),floor(y/32))

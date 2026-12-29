@@ -517,6 +517,7 @@ C[0xc4] = function(s)
   if gates.index(s) then return gates.transfer(s,id,x,height,y,dir) end
   if s.member==428 then return Road.transfer(s,id,x,height,y,dir) end
   if require("src.core.game5.script.Trains").transfer(s,id,x,height,y,dir) then return end
+  if require("src.core.game5.script.SubwayStop").transfer(s,id,x,height,y,dir) then return end
   local summit=s.member==426 and s.entry==1 and s.nextEntry==4 and id==205 and x==179
       and height==3 and y==146 and dir==0 and s:read(0x40a7)==9
   local relic=s.member==330 and s.entry==1 and s.nextEntry==5 and id==158 and x==61
@@ -721,6 +722,7 @@ require("src.core.game5.script.City").install(C)
 require("src.core.game5.script.Shops").install(C)
 require("src.core.game5.script.Trains").install(C)
 require("src.core.game5.script.Institute").install(C)
+require("src.core.game5.script.SubwayStop").install(C)
 require("src.core.game5.script.Phrases").install(C)
 require("src.core.game5.script.Collectors").install(C)
 require("src.core.game5.script.Townsfolk").install(C)

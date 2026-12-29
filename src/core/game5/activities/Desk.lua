@@ -24,13 +24,15 @@ function Desk.valid(s,battle)
   if not Records.valid(s) or not Institute.valid(s.institute) then return false end
   if s.met~=nil and s.met~=true or s.video~=nil and not Recording.valid(s.video,battle) then return false end
   if s.others~=nil and not require("src.core.game5.Recorder").valid(s.others,battle) then return false end
-  return Subway.valid(s,battle)
+  return Subway.valid(s,battle) and require("src.core.game5.script.SubwayStop").valid(s)
 end
 
 function Desk.interact(g,_,zone,obj)
   if zone==77 and (obj.script==10440 or obj.script==10442) then
     Musical.play(g,Records.state(g.player),obj.script==10442)
-  elseif Subway.limit(zone) then
+  elseif zone==77 and obj.script==10441 then
+    Musical.together(g)
+  elseif zone>=67 and zone<=73 then
     if obj.script==10333 then
       Subway.board(g,Records.state(g.player),zone)
     else return false end
