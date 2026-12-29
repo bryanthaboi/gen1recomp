@@ -195,7 +195,10 @@ function Title:action(game, key)
   end
   if key == "x" or key == "escape" then
     game:effect("confirm")
-    if mode == "confirm" or mode == "confirmName" then return enter(self, game, "trainer", self.trainer) end
+    if mode == "confirm" or mode == "confirmName" then
+      if self.intro:isPrinting() then return end
+      return self.intro:askAgain()
+    end
     if mode == "trainer" then State.close(game) end
     if mode == "menu" or not self.save then return enter(self, game, "title") end
     return enter(self, game, "menu", 2)
@@ -241,8 +244,10 @@ function Title:action(game, key)
   elseif mode == "trainer" then
     self.trainer = i
     enter(self, game, "confirm")
+    self.intro:ask(i == 1 and 38 or 39)
   elseif mode == "confirm" or mode == "confirmName" then
-    if i == 2 then return enter(self, game, "trainer", self.trainer) end
+    if self.intro:isPrinting() then self.intro.shown = math.huge return end
+    if i == 2 then return self.intro:askAgain() end
     if mode == "confirmName" then return self.intro:confirmName() end
     self.intro:askName(self.trainer == 1 and Actors.male or Actors.female)
   end
@@ -288,6 +293,9 @@ local function drawTitle(self,game)
   local opacity,offset,prompt=Flight.overlay(tick,self.exitAt,dual)
   self.flight=self.flight or require("src.core.game4.title.Renderer").new(game.cart)
   g.draw(self.sky, 0, 0)
+  g.setColor(12/31,12/31,12/31,Flight.glow(tick)/160) -- src/title_screen.c:683
+  g.rectangle("fill",0,0,256,192)
+  g.setColor(white)
   -- The camera stops moving on confirmation, but the flight continues.
   if not dual then self.flight:draw(tick,self.exitAt or tick) end
   g.setColor(1,1,1,opacity)
@@ -391,11 +399,12 @@ end
 local function drawTrainers(self, game, frame)
   local g = love.graphics
   self.art = self.art or Art.trainers(game.cart)
-  local art, confirming = self.art, self.mode == "confirm" or self.mode == "confirmName"
+  local asked = self.mode == "oak"
+  local art, confirming = self.art, asked or self.mode == "confirm" or self.mode == "confirmName"
   local choice = confirming and self.trainer or self.index
   local question=confirming and (self.mode=="confirmName" and self.nameQuestion or self.check[choice]) or self.question
   if game.dualScreen then
-    self.intro:drawQuestion(confirming and question or self.intro:lastPage(37))
+    if not asked then self.intro:drawQuestion() end
     game:screen(2)
     g.setColor(white)
   end
@@ -420,10 +429,12 @@ local function drawTrainers(self, game, frame)
     g.setColor(art.fill)
     g.rectangle("fill", choice == 1 and 128 or 0, 0, 128, 184)
     g.setColor(white)
-    g.draw(art.buttons, offset, 0)
-    g.draw(art.cursor, offset, self.index == 1 and 0 or 81)
-    self.intro:drawLabel(self.answers[1], offset + 16, 104, 52)
-    self.intro:drawLabel(self.answers[2], offset + 16, 104, 132)
+    if asked or not self.intro:isPrinting() then
+      g.draw(art.buttons, offset, 0)
+      if not asked then g.draw(art.cursor, offset, self.index == 1 and 0 or 81) end
+      self.intro:drawLabel(self.answers[1], offset + 16, 104, 52)
+      self.intro:drawLabel(self.answers[2], offset + 16, 104, 132)
+    end
     if not game.dualScreen then self.font:draw(question,128,8,whiteText) end
   elseif not game.dualScreen then
     self.font:draw(question, 128, 0, whiteText)
@@ -437,7 +448,9 @@ function Title:draw(game)
   g.scale(2)
   g.setColor(white)
   if self.opening then self.opening:draw(game,titleTick(self,game))
-  elseif inIntro(self.mode) then self.intro:draw()
+  elseif inIntro(self.mode) then
+    self.intro:draw()
+    if self.mode == "oak" and self.intro.id == 40 and game.dualScreen then drawTrainers(self,game,frame) end
   elseif self.delete then self.delete:draw(game)
   elseif self.mode == "title" then drawTitle(self,game)
   elseif self.mode == "service" then -- it draws itself

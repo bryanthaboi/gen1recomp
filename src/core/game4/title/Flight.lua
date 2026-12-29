@@ -89,4 +89,10 @@ function Flight.overlay(tick,cameraTick,dual)
   return logo/31*(1-hide),15-floor(math.max(0,logo-1)/2),tick>=46 and (tick-1)%45<30
 end
 
+-- src/title_screen.c:654
+function Flight.glow(tick)
+  local step=tick%144
+  return step<=61 and step or math.max(0,122-step)
+end
+
 return Flight

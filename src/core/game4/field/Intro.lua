@@ -6,6 +6,8 @@ local Art = require("src.core.game4.UiArt")
 local Font = require("src.core.game4.Font")
 local Animation = require("src.import.gen5.Animation")
 local Graphics = require("src.import.gen5.Graphics")
+local Input = require("src.core.Input")
+local TextSpeed = require("src.core.game4.TextSpeed")
 local Movement = require("src.core.game4.field.Movement")
 local State = require("src.core.game4.State")
 local DSSpeech = require("src.mods.DSSpeech")
@@ -70,14 +72,44 @@ local function paginate(self,id)
   return pages,whole~=raw
 end
 
+local function print(self,text)
+  self.line,self.shown,self.idle=text,0,nil
+end
+
+function Intro:isPrinting()
+  return self.line~=nil and self.shown<#self.line
+end
+
+local function printed(self)
+  local count=math.min(#self.line,floor(self.shown))
+  while count>0 and (self.line:byte(count+1) or 0)>=128 and self.line:byte(count+1)<192 do count=count-1 end
+  return self.line:sub(1,count)
+end
+
 local function speak(self,id)
   setMode(self,"oak")
   self.pages,self.waits = paginate(self,id)
   self.page,self.id = 1,id
   if id<=5 then self.speech=DSSpeech.start(self.game) end
   if self.speech then self.speech:step(id,table.concat(self.pages,"\f")) end
+  print(self,self.pages[1])
   self.ballSound,self.cry = nil,nil
   if id==6 then self.game.audio:play(1010) end
+end
+
+function Intro:lastPage(id)
+  local pages=paginate(self,id)
+  return pages[#pages]
+end
+
+function Intro:ask(id)
+  print(self,self:lastPage(id))
+  if not self.game.dualScreen then self.shown=math.huge end
+end
+
+-- src/oaks_speech.c:1991
+function Intro:askAgain()
+  speak(self,37)
 end
 
 function Intro:askName(sprite)
@@ -105,19 +137,27 @@ end
 
 -- src/oaks_speech.c:1897 and 2004
 local function unattended(self,tick)
-  if self.waits or self.page<#self.pages then return end
-  if self.id==37 then setMode(self,"trainer")
-  elseif self.id==40 and tick>=40 then
+  if self:isPrinting() or self.waits or self.page<#self.pages then return end
+  self.idle=self.idle or tick
+  if self.id==37 then setMode(self,"trainer",self.title.trainer)
+  elseif self.id==40 and tick-self.idle>=40 then
     self.game:naming("player",{sprite=self.sprite},function(name)
       self.name,self.named = name,true
       setMode(self,"confirmName")
-      self.title.nameQuestion = message(self,self.title.trainer==1 and 41 or 42)
+      local id = self.title.trainer==1 and 41 or 42
+      self.title.nameQuestion = message(self,id)
+      self:ask(id)
     end)
   end
 end
 
 function Intro:update()
-  local tick = frames(self)
+  local tick,now = frames(self),self.game.time
+  local dt = now-(self.clock or now)
+  self.clock = now
+  if self:isPrinting() and (self.title.mode~="oak" or tick>=(speechStart[self.id] or 0)) then
+    self.shown=self.shown+dt*(Input:isDown("b") and 180 or TextSpeed())
+  end
   if self.title.mode=="shrink" then
     if tick>=shrinkStart and not self.shrinkSound then
       self.shrinkSound=true
@@ -141,6 +181,7 @@ local function advance(self)
   local id = self.id
   if self.page<#self.pages then
     self.page=self.page+1
+    print(self,self.pages[self.page])
   elseif id<=5 then speak(self,6)
   elseif id==6 then speak(self,34)
   elseif id==34 then speak(self,35)
@@ -181,6 +222,7 @@ function Intro:action(key)
     end
   elseif mode=="oak" and (ok or back) then
     if frames(self)<(speechStart[self.id] or 0) then return end
+    if self:isPrinting() then self.shown=math.huge return end
     if self.page==#self.pages and not self.waits then return end
     advance(self)
   else return end
@@ -219,16 +261,11 @@ local function backdrop(self)
   love.graphics.draw(screen(self,0,self.named and 4 or 3,1),0,0)
 end
 
-function Intro:lastPage(id)
-  local pages=paginate(self,id)
-  return pages[#pages]
-end
-
-function Intro:drawQuestion(question)
+function Intro:drawQuestion()
   backdrop(self)
   love.graphics.draw(screen(self,10,9,11))
-  self.game.hud:message(question,0)
-  self.game.hud:focusIndicator()
+  self.game.hud:message(printed(self),0)
+  if not self:isPrinting() then self.game.hud:focusIndicator() end
 end
 
 -- src/oaks_speech.c:1021
@@ -357,8 +394,8 @@ local function drawSpeech(self,tick)
     end
     if tick<(speechStart[id] or 0) then return end
   end
-  self.game.hud:message(self.pages[self.page],0)
-  if self.waits or self.page<#self.pages then self.game.hud:arrow(tick/30,0) end
+  self.game.hud:message(printed(self),0)
+  if not self:isPrinting() and (self.waits or self.page<#self.pages) then self.game.hud:arrow(tick/30,0) end
 end
 
 local function drawShrink(self,tick)
@@ -383,7 +420,7 @@ function Intro:draw()
   elseif mode=="guide" or mode=="understood" then drawGuide(self)
   elseif mode=="oak" then
     drawSpeech(self,frames(self))
-    if self.game.dualScreen then
+    if self.game.dualScreen and self.id~=40 then
       touchScreen(self)
       if frames(self)>=(speechStart[self.id] or 0) then nextButton(self) end
     end

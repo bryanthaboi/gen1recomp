@@ -113,7 +113,7 @@ function Options:draw(game)
     self.upper=self.upper or Art.screen(game.cart,path,8,19,3,{opaque=true})
     game:screen(1)
     g.draw(self.upper)
-    game.hud:message(sample,self.values[6])
+    game.hud:message(sample,self.values[6],4) -- src/options_app.c:719
     game:screen(2)
   end
   g.draw(self.bg)
@@ -140,10 +140,10 @@ function Options:draw(game)
     local shape = self.row==7 and on and 2 or 1
     if self.leaving and i==self.button and self.leaving < 8 then shape = self.plain and 4 or 3 end
     self.buttons[shape](116+i*72,170)
-    font:draw(s[7+i],120+i*72,174,white)
+    font:draw(s[7+i],148+i*72,174,centered) -- src/options_app.c:670
   end
   self.buttons[1](6,170)
-  font:draw("RECOMP",12,174,white)
+  font:draw("RECOMP",38,174,centered)
   if self.row < 7 then g.draw(self.cursor,0,self.row*24-16) end
   if not game.dualScreen and ((self.preview and now<self.preview)
       or (self.testStart and self.row==1 and now<self.testStart+1.4)) then
@@ -151,7 +151,7 @@ function Options:draw(game)
     -- keep the Frame arrows and the RECOMP shortcut visible during edits.
     g.push()
     g.translate(0,self.row==6 and -144 or -50)
-    game.hud:message(sample,self.values[6])
+    game.hud:message(sample,self.values[6],4)
     g.pop()
   end
   -- It comes out of the dark and goes back into it.

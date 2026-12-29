@@ -1,6 +1,7 @@
 -- DialogBox_AddWindowToLayer3, DrawFrame2Tilemap and draw_map_name.c.
 -- Work in DS pixels, with the original 27 by 4 tile message area.
 local Art = require("src.core.game4.UiArt")
+local Graphics = require("src.import.gen5.Graphics")
 local Choices = require("src.core.game4.field.Choices")
 local Font = require("src.core.game4.Font")
 local Maps = require("src.core.game4.Maps")
@@ -43,13 +44,19 @@ function Hud:frame(id)
   return self.frames[id]
 end
 
-function Hud:message(text, frame)
+-- src/battle/battle_main.c:527
+function Hud:corner(frame)
+  local c=Graphics.nclr(self.cart:member("a/0/3/8",26+(frame or self.frameId or 0))).colors[11]
+  return c.r/255,c.g/255,c.b/255
+end
+
+function Hud:message(text, frame, left)
   g.setColor(1,1,1)
   g.rectangle("fill", 16,152,216,32)
   self:frame(frame or self.frameId or 0)()
   local lines = self.font:wrap(text,216)
   for i = 1, math.min(2,#lines) do
-    self.font:draw(lines[i],16,136+i*16,fieldInk)
+    self.font:draw(lines[i],16+(left or 0),136+i*16,fieldInk)
   end
 end
 

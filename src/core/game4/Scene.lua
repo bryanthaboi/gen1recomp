@@ -725,13 +725,6 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
         draw(land.parts, dx, dy, dz)
         for _, prop in ipairs(land.props) do
           if photo and (prop.wind or photo.hide[prop.id]) then -- not in the picture
-          elseif prop.wind then
-            -- The wind prop is a transient gust, never a fixed obstruction.
-            local t = time % 6
-            if t < 2 then
-              draw(prop.parts, dx + prop.x + (t - 1) * 100, dy + prop.y,
-                dz + prop.z - (t - 1) * 100, math.sin(t * math.pi / 2) * 0.6)
-            end
           else
             local parts=prop.parts
             if door and door:matches(cell,prop.offset) then
