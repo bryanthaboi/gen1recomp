@@ -281,7 +281,7 @@ function Services.interact(g,kind,x,y)
   end
   local obj=field:objectAt(p,x,y)
   if not obj and attr==212 then obj=field:objectAt(p,x+dx,y+dy) end
-  if obj and (p.map=="zone:67" or p.map=="zone:69" or p.map=="zone:77") then
+  if obj and (p.map=="zone:67" or p.map=="zone:68" or p.map=="zone:69" or p.map=="zone:70" or p.map=="zone:77") then
     local desk=require("src.core.game5.activities.Desk")
     if desk.interact(g,state(p),field:zone(p.map).id,obj) then return true end
   end

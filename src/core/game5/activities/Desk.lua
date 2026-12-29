@@ -11,7 +11,8 @@ function Desk.valid(s,battle)
   if type(s)~="table" or not counter(s.points,9999)
     or type(s.best)~="table" or type(s.shows)~="table" then return false end
   for id,n in pairs(s.best) do
-    if (id~=67 and id~=69) or not counter(n,21) then return false end
+    local limit=Subway.limit(id)
+    if not limit or not counter(n,limit) then return false end
   end
   for id,n in pairs(s.shows) do
     if not counter(id,4) or id==0 or not counter(n,2) then return false end
@@ -29,7 +30,7 @@ end
 function Desk.interact(g,services,zone,obj)
   if zone==77 and (obj.script==10440 or obj.script==10442) then
     Musical.play(g,records(services),obj.script==10442)
-  elseif zone==67 or zone==69 then
+  elseif Subway.limit(zone) then
     if obj.script==10333 then
       Subway.board(g,records(services),zone)
     elseif obj.model==76 and obj.script==6 then
