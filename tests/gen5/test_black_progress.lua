@@ -52,7 +52,7 @@ local battleKey,creditsTick
 local defend,training,castelia=false,false,false
 local function wait(catchId)
   -- Long scripted walks and battles must complete through the game clock.
-  for _=1,creditsTick and 90000 or 24000 do
+  for _=1,creditsTick and 90000 or 48000 do
     local mode=g.mode
     -- A wild battle on the same walk replaces the trainer's.
     if g.battle.opponent and g.battle.result then won[g.battle.opponent.id]=g.battle.result=="win" end

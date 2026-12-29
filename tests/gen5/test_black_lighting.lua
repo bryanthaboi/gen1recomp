@@ -1,5 +1,6 @@
 local T=require("tests.harness")
 local Lighting=require("src.core.game5.battle.Lighting")
+local Arena=require("src.core.game5.battle.Arena")
 
 -- A small light bank with a negative minute offset before sunset.
 local function entry(key,minute,red,green,blue)
@@ -10,7 +11,7 @@ end
 local bank=entry(4,0,1,2,3)..entry(0,0,4,5,6)..entry(2,-90,24,22,20)
 local fixture={member=function() return bank end}
 local function color(season,hour,minute)
-  return Lighting.color(fixture,season,{hour=hour,min=minute})
+  return Arena.color(fixture,{light=0},season,{hour=hour,min=minute})
 end
 T.same(color(1,4,59),{4,5,6},"spring dawn")
 T.same(color(2,4,59),{24,22,20},"earlier summer dawn")
@@ -84,12 +85,13 @@ if path then
   local cart=require("src.import.gen5.Cart").open(file:read("*a"))
   file:close()
   for season=1,4 do
-    T.same(Lighting.color(cart,season,{hour=13,min=10}),noon,"Route 1 daylight "..season)
+    T.same(Arena.color(cart,{light=31+season},season,{hour=13,min=10}),noon,"Route 1 daylight "..season)
     local night=season==4 and {9,10,20} or {11,11,16}
-    T.same(Lighting.color(cart,season,{hour=1,min=0}),night,"Route 1 night "..season)
+    T.same(Arena.color(cart,{light=31+season},season,{hour=1,min=0}),night,"Route 1 night "..season)
   end
   for _,inside in ipairs({true,false}) do
-    local field,joints,stage=Lighting.models(cart,inside)
+    local place=inside and {background=9,terrain=1} or Arena.route
+    local field,joints,stage=Lighting.models(cart,place,1)
     T.eq(stage.parts[1].texture,inside and "batt_stage04" or "batt_stage24","platform")
     T.eq(field.parts[1].texture,inside and "batt_field10" or "batt_field01","ground")
     T.eq(field.parts[2].texture,inside and "batt_sky10" or "batt_sky01","sky")
