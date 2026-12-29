@@ -33,8 +33,27 @@ After a win you walk past them to the machine at the end of the car,
 where you choose to continue, record, rest or retire. **Continue** takes
 you through to the next car.
 
+Trainers have one more line for you after the battle, whether you win
+or lose.
+
 Every save during the ride is made on the platform. If you stop
 playing between cars, you start again beside the attendant.
+
+## The stop after seven wins
+
+The train stops at another platform after every seventh win. The
+attendant there hands over your Battle Points and saves your record,
+and for a Subway Boss on a Super train gives you a trophy for your home.
+
+Walk around, talk to your partner and the other passengers, and save as
+usual. Who is there depends on how many sets you have won, and some of
+them have a present. When you load a save from this platform, you are
+still on it.
+
+Talk to the attendant to choose **Continue Challenge**, which lets you
+pick your Pokémon and your partner's style again, or **Return to Nimbasa
+City**, which keeps your streak. At the end of an ordinary line, the
+train waits to take you back.
 
 ## Anville Town
 
@@ -104,9 +123,8 @@ boarding desk reports missing data, re-import Black.
 ## Current limits
 
 * Desk checks used prepared profiles and scripted battle outcomes.
-* Battle Points for seven wins are handed over in the car. The stop at
-  the end of the line, with its attendant and trophies, is not built.
-* Trainers greet you before a battle but say nothing after it.
+* Saves begun before the start-up flags were added already show all
+  three trophies in the bedroom.
 * Multi Train with a wireless partner and sharing Battle Videos online
   are not yet implemented.
 

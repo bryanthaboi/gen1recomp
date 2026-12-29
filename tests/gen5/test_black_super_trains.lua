@@ -163,7 +163,8 @@ for _,platform in ipairs({68,70}) do
       T.check(state.points==before and state.run.wins==6 and state.best[platform]==6,"retain last saved streak")
     end
     if car%7==0 then
-      board(platform,{1,2})
+      board(platform,{1})
+      assert(p.map=="zone:76" and state.stop.points==rewards[group])
       assert(g.last.id==id)
       reload()
       local result=Subway.car(g,state,trainer)

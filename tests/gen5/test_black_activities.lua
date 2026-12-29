@@ -122,7 +122,7 @@ local original=p.party
 local ok,err=pcall(Subway.car,g,state,assert(Subway.next(g,state.run)))
 T.check(not ok and err:find("interrupted") and p.party==original,"restore after exception")
 g.outcome="win"
-board({1,1,1,1,1,1,2})
+board({1,1,1,1,1,1})
 T.check(state.run.wins==7 and state.points==3 and state.best[67]==7,"seven wins")
 state=reload()
 T.eq(state.points,3,"points survive reload")
