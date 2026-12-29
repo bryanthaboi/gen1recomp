@@ -11,6 +11,8 @@ local Movement = require("src.core.game4.field.Movement")
 local Phone = require("src.core.game4.field.Phone")
 local Roster = require("src.core.game4.battle.Roster")
 local Sound = require("src.core.game4.field.Sound")
+local DSHooks = require("src.mods.DSHooks")
+local DSWorld = require("src.mods.DSWorld")
 local Cycling = require("src.core.game4.field.tiles.Cycling")
 local Travel = {item=450, song=1013}
 
@@ -181,12 +183,12 @@ end
 -- the water has nothing to say.
 function Travel.boards(world,p)
   if p.travel=="surf" or not (p.badgeSet and p.badgeSet[fog]) then return false end
-  for _,mon in ipairs(p.party) do
-    for _,move in ipairs(not mon.egg and mon.moves or {}) do
-      if move==surf then return world:canSurf(p.map,p.x,p.z,p.dir,p.y)~=nil end
+  if not world:canSurf(p.map,p.x,p.z,p.dir,p.y) then return false end
+  return DSWorld.moveUser(DSHooks.owner(p),surf,function()
+    for _,mon in ipairs(p.party) do
+      for _,move in ipairs(not mon.egg and mon.moves or {}) do if move==surf then return mon end end
     end
-  end
-  return false
+  end)~=nil
 end
 
 local function hasType(cart,species,kind)

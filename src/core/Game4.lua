@@ -32,6 +32,7 @@ local DSHost = require("src.mods.DSHost")
 local DSRender = require("src.mods.DSRender")
 local GameViewport = require("src.render.GameViewport")
 local DSHooks = require("src.mods.DSHooks")
+local DSWorld = require("src.mods.DSWorld")
 local Lifecycle = require("src.core.game4.Lifecycle")
 local Ids = require("src.mods.gen4.Ids")
 local Font = require("src.core.game4.Font")
@@ -41,6 +42,7 @@ local Roster = require("src.core.game4.battle.Roster")
 local Rules = require("src.core.game4.battle.Rules")
 local Shiny = require("src.core.game4.battle.Shiny")
 local Theme = require("src.core.game4.battle.Theme")
+local Trainer = require("src.core.game4.battle.Trainer")
 local Inventory = require("src.core.game4.Inventory")
 local Events = require("src.core.game4.field.Events")
 local Follower = require("src.core.game4.field.Follower")
@@ -133,7 +135,7 @@ end
 
 -- OS_ResetSystem after the credits: the opening movie again, and the save read
 -- back from disk. Nothing of the old session may be left.
-local session={"pc","events","motion","follower","battle","runNext","buffer","slide","dialog","pages","after",
+local session={"pc","events","motion","follower","battle","runNext","deferred","buffer","slide","dialog","pages","after",
   "prompt","no","choice","inspectChoice","confirmChoice","previewCry","list","menu","fieldPanel","namingScreen",
   "fade","shade","route","tapMark","lowerTap","unlock","menuAway","pressing","scriptDoor","fishing","stepUntil","bumpUntil","matTime",
   "blockedDir","wild","avatarBits","poisonAt","toast","ice","bike","turnGrace","skipStep","showMoney",
@@ -406,6 +408,7 @@ function Game4:whiteOut()
   p.money=p.money-Rules.fine(p)
   p.flags["2401"]=nil -- whoever travelled with the player is left behind
   self.shade=nil
+  DSWorld.blackedOut(self,map,x,z)
   Blackout.open(self,map,function()
     p.map,p.x,p.z,p.y=map,x,z,nil
     p.dir=p.map==63 and "right" or "up"
@@ -425,6 +428,18 @@ end
 -- second is the other trainer when two of them spot the player at once.
 -- losable is for one after which the story goes on in any case.
 function Game4:challenge(kind,id,after,second,losable)
+  local events=self.events
+  if kind~="trainer" or not events then return self:contest(kind,id,after,second,losable) end
+  local thread,actor=events.thread,events.actor
+  self.deferred=true
+  DSWorld.beforeBattle(self,{trainerClass=Trainer.class(self.cart,id),partyIndex=id,trainerId=id,
+    npcId=actor and actor.id},
+    function() return events.thread==thread and not self.battle end,
+    function() self.deferred=nil;self:contest(kind,id,after,second,losable) end,
+    function() self.deferred=nil;events:abort() end)
+end
+
+function Game4:contest(kind,id,after,second,losable)
   local p=self.player
   if self.audio.ambient then self.audio:ambient(nil) end
   local savings=p.savings
@@ -450,6 +465,7 @@ end
 
 function Game4:capture(record,first,previousBox,after)
   local p,battle=self.player,self.battle
+  if battle.claimed then previousBox=nil end
   local function finish()
     self.battle,self.fade=nil,0.22
     self.audio:play(p.map)
@@ -458,6 +474,13 @@ function Game4:capture(record,first,previousBox,after)
   end
   local function nickname()
     self.battle=battle
+    if battle.claimed then return finish() end
+    local verdict=DSHooks.nickname(battle,record,battle.foe.name)
+    if verdict~=true then
+      if verdict then record.nickname,battle.foe.name=verdict,verdict end
+      if previousBox then return battle:boxNotice(previousBox,finish) end
+      return finish()
+    end
     battle:nickname(function(yes)
       if yes then
         self.battle=nil
@@ -523,6 +546,29 @@ function Game4:startBattle(species, level, after, roamer, roamerId, how)
   self.battle:start(self)
 end
 
+local obstacles={object="entity",boundary="bounds"}
+local function clearing(self,dir)
+  local p,d=self.player,steps[dir]
+  local x,z=p.x+d[1],p.z+d[2]
+  local cell=self.world:cell(p.map,x,z)
+  if not cell or not self.world:tile(p.map,x,z) then return nil,"boundary" end
+  return {map=cell.map,x=x,z=z,y=p.y and self.world:height(cell.map,x,z,p.y),dir=dir,jump=false,warp=false,
+    liftUp=p.liftUp}
+end
+
+local function redirect(self,dest)
+  local map,x,z=DSWorld.warp(self,dest.map,dest.x,dest.z,{x=dest.fromX,y=dest.fromZ})
+  if not map then return dest end
+  if not self.world:canStand(map,x,z,nil,nil,true) then
+    Logger.warn("warp.destination answered a blocked tile: %s,%s",x,z)
+    return dest
+  end
+  dest.map,dest.x,dest.z,dest.toX,dest.toZ=map,x,z,x,z
+  dest.y=dest.y and map~=135 and self.world:height(map,x,z) or nil
+  dest.stairs,dest.panel=nil,nil
+  return dest
+end
+
 -- coasting is a tile that the Bicycle rolls on without any input. how is set
 -- when the ground moves the player, by a tile rule's arrive or its destination:
 -- ticks is the time for the step and pose(hero,ticks) changes how the player
@@ -535,6 +581,9 @@ function Game4:walk(dir,coasting,how)
   if turning then self.stride,self.runNext,self.bumpUntil=0,nil,nil end
   p.dir = dir
   local dest,reason,other = self.world:step(p.map,p.x,p.z,dir,p.starter,p.liftUp,{y=p.y,travel=p.travel})
+  local allowed=DSWorld.collision(self,dest~=nil,dir,obstacles[reason] or reason)
+  if dest and not allowed then dest,reason,other=nil,nil,nil
+  elseif allowed and not dest then dest,reason=clearing(self,dir) end
   if not dest then
     if reason=="object" and Tiles.bump(self,other,dir,how and "slide" or turning and "turn") or how then return end
     if riding then Travel.bump(self) end
@@ -558,6 +607,7 @@ function Game4:walk(dir,coasting,how)
   local runStart=not how and not p.travel and ticks==4 and not dest.jump and (self.runNext or 0) or nil
   self.runNext=runStart and (runStart+ticks)%16 or nil
   if dest.warp then
+    dest=redirect(self,dest)
     Phone.stop(self)
     Rope.mark(self,dest)
     p.dynamicWarp=dest.back or p.dynamicWarp
@@ -572,7 +622,12 @@ function Game4:walk(dir,coasting,how)
     return
   end
   PartnerBall.step(self)
-  self.motion = {dest=dest, elapsed=0, duration=(dest.jump and 16 or ticks)/Movement.rate,
+  local duration=(dest.jump and 16 or ticks)/Movement.rate
+  if not how then
+    duration=DSWorld.speed(self,duration,{onBike=riding==true,surfing=p.travel=="surf",
+      running=not p.travel and ticks==4,dir=dir})
+  end
+  self.motion = {dest=dest, elapsed=0, duration=duration,
     ticks=ticks,runStart=runStart,bike=bike,how=how}
   -- What counts as a step, on land and over a ledge only on the Bicycle.
   if p.travel~="surf" and not how and (riding or not dest.jump) then Aprijuice.walked(p,riding) end
@@ -794,7 +849,7 @@ end
 local function fieldReady(self)
   local events=self.events
   return self.player and events and not (events.thread or events.checkFrame or self.title or self.battle
-    or self.dialog or self.list or self.pc or self.namingScreen or self.choice or self.fade
+    or self.dialog or self.list or self.pc or self.namingScreen or self.choice or self.fade or self.deferred
     or self.scene:lifting())
 end
 

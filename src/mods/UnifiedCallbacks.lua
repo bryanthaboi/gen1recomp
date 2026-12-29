@@ -184,18 +184,22 @@ sites("events", "45", [[
   game.ready map.entered map.exited map.reloaded mods.loaded music.started
   music.stopped player.warped pokemon.caught pokemon.evolved pokemon.level_up
   pokemon.move_learned save.created save.loaded save.loading save.writing
-  session.ending sound.played world.interacted world.stepped
+  script.ended script.started session.ending sound.played world.blacked_out
+  world.boulder_moved world.interacted world.npc_spawned world.stepped
+  world.trainer_engaged
 ]])
 sites("hooks", "45", [[
   battle.accuracy battle.crit battle.damage battle.enemy_action battle.run
-  battle.turn_order catch.rate core.logic_speed core.quit_to_launcher core.update
-  encounter.roll encounter.species evolution.check exp.gain input.gamepad input.key
-  input.pointer input.step input.wheel music.select music.volume render.compose
-  render.hud render.letterbox render.output render.output_enabled render.viewport
-  render.window render.zones save.new_game save.write trainer.party zoom.range
+  battle.turn_order catch.nickname catch.party_full catch.rate core.logic_speed
+  core.quit_to_launcher core.update encounter.roll encounter.species evolution.check
+  exp.gain fieldmove.eligibility input.gamepad input.key input.pointer input.step
+  input.wheel movement.collision movement.speed music.select music.volume
+  render.compose render.hud render.letterbox render.output render.output_enabled
+  render.viewport render.window render.zones save.new_game save.write
+  trainer.before_battle trainer.party warp.destination world.talk zoom.range
 ]])
 sites("hooks", "4", [[
-  encounter.fishing
+  encounter.fishing script.command world.follower.spawn
 ]])
 
 function UnifiedCallbacks.catalog()
@@ -625,6 +629,7 @@ local function boundary(loader, name, fishing)
     if name == "pokemon.level_visible" or name == "catch.nickname" then return { "mon", "context" } end
     if name == "evolution.check" then return { false, "mon", "context", "context" } end
     if name == "item.use" then return { false, false, "itemId", "mon" } end
+    if name == "script.command" and generation >= 4 then return { "context", false, false } end
     if name == "ui.party.submenu" then return { false, false, "mon", "context" } end
     if name == "battle.enemy_action" or name == "battle.enemy_switch_or_item"
         or name == "battle.overlay" or name == "battle.status_hud_visible"
@@ -711,8 +716,8 @@ local function fishingArguments(loader, name, originals)
       native[3] = nil
       return native
     end
-    local rows, unchanged, valid, previous = {}, true, true, 0
-    unchanged = #candidates == #(selected or {})
+    local rows, valid, previous = {}, true, 0
+    local unchanged = #candidates == #(selected or {})
     for i, row in ipairs(candidates) do
       rows[i] = shallow(row)
       local chance = row.chance

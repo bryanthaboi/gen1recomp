@@ -150,6 +150,19 @@ local function mapId(id)
   if id then return "ZONE_"..id end
 end
 
+function Lifecycle.mapId(game,map)
+  local zone=game.field.zone and game.field:zone(map or game.player.map)
+  return zone and mapId(zone.id)
+end
+
+function Lifecycle.mapNumber(game,id)
+  local number=type(id)=="string" and tonumber(id:match("^ZONE_(%d+)$"))
+  local map=number and game.field:mapName(number)
+  return map and game.field:zone(map) and map or nil
+end
+
+function Lifecycle.saveView(game) return view(game.player) end
+
 function Lifecycle.current(game)
   local p=Lifecycle.adventure(game)
   if not p then return nil,"no adventure is open" end
@@ -190,7 +203,9 @@ function Lifecycle.enter(game,fresh)
   if Runtime.wants("map.entered") then
     Runtime.emit("map.entered",{mapId=to,map={id=to,zone=zone.id},fromMapId=from,
       via=from and "zone" or "boot"})
+    if token~=game.adopted or p~=Lifecycle.adventure(game) then return end
   end
+  if game.field.actors then require("src.mods.DSWorld").spawned(game,game.field:actors(p)) end
 end
 
 function Lifecycle.warped(game,from)

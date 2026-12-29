@@ -128,8 +128,8 @@ end
 | `battle` | `snapshot`, limited `submit` | `snapshot` |
 | `mod.save` | Embedded in the save slot | Embedded in the save slot |
 | `mod.storage` | Active adventure and title selection | Active adventure only |
-| [Engine events](#events) | 33 | 33 |
-| [Hooks](#hooks) | 34 | 33 |
+| [Engine events](#events) | 39 | 39 |
+| [Hooks](#hooks) | 44 | 41 |
 
 Only the shared UI string catalog is writable through `mod.content`.
 For example, `mod.content.strings:override("BACK", "EXIT")` changes
@@ -170,6 +170,12 @@ when there is no corresponding object, such as a trainer in a wild battle.
 | `music.started` | `song, previous, chip, reason` with sequence numbers and a `reason` of `map`, `battle` or `direct` | Same |
 | `music.stopped` | `song` | Same |
 | `sound.played` | `kind, name, species` with `kind` of `sfx` (sequence number) or `cry` (species ID) | Same |
+| `world.npc_spawned` | `mapId, npcId, runtime` for each person once a map is entered | Same on zone change |
+| `world.trainer_engaged` | `npc, trainerClass, partyIndex, trainerId, mapId, sight` when spotted or spoken to. `sight` is `{distance, facing}` | Same |
+| `world.boulder_moved` | `mapId, npcId, x, y` after the push ends | Same, for cave stones too |
+| `world.blacked_out` | `save, healTarget` with `{map, x, y}`, before the party is healed | Same |
+| `script.started` | `ctx, key` with `ctx` of `{game, save, mapId, scriptId, npcId, npc, overworld}` | Same |
+| `script.ended` | `ctx, completed, key`. `completed` is `false` when a mod calls the script's battle off | Same, and after a script error |
 
 HeartGold emits a door warp before exit and entry. Walking across a map
 connection emits exit, entry and then the step. Black reports zone changes in `Lifecycle.enter` and completed steps
@@ -241,6 +247,16 @@ chain. Registration returns a function that removes the wrapper.
 | `encounter.roll` | `encDef, {mapId, terrain, rng}` | Return `{species, level}` or `nil` | Same |
 | `encounter.species` | `enc, {mapId, terrain, rng}` | Return `{species, level}` | Same |
 | `encounter.fishing` | `rod, mapId, candidates` | Return `{species, level}` or `nil` | No fishing in the port yet |
+| `trainer.before_battle` | `game, {trainerClass, partyIndex, trainerId, mapId, npcId}, continue` | Return `true` to hold the battle, then call `continue()` or `continue({cancel=true})` once | Same |
+| `catch.nickname` | `mon, {battle, name, game, species}` | Return a name of up to 10 characters, `false` to keep the species name or `true` for the usual question | A name is used. There is no question to skip after a catch |
+| `catch.party_full` | `{battle, mon, name, game, species}` | Return `true` to take the catch instead of the box | Same |
+| `fieldmove.eligibility` | `moveId, {save, data, party}` | Return the member that uses the move, or `nil` | Same |
+| `movement.collision` | `allowed, {map, mover, dir, fromX, fromY, toX, toY, reason}` | Return whether the player may step there | Same |
+| `movement.speed` | `frames, {onBike, surfing, running, dir, player, input, save}` | Return the length of the step in frames at 60 Hz | Same |
+| `warp.destination` | `mapId, x, y, {warp, lastMap, data}` | Return the three values. A blocked tile or unknown map keeps the door's own | Same |
+| `world.talk` | `game, target` | Skip `next` to claim the press | Same |
+| `script.command` | `ctx, name, args` | Pass another name or arguments to `next`, or skip it. `args.op` is the number | The port's commands read their own operands, so there is nothing to pass |
+| `world.follower.spawn` | `game, {player, map}` | Return `false` to hide the partner, asked once per tile | Black has no partner on the field |
 
 `mod.input:tap(game, button)` queues a press. Hold with
 `local token = mod.input:press(game, button)` and release with

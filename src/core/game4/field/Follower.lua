@@ -11,6 +11,8 @@ local Stats = require("src.core.game4.pokeathlon.Stats")
 local Roster = require("src.core.game4.battle.Roster")
 local bit = require("bit")
 local Sound = require("src.core.game4.field.Sound")
+local Runtime=require("src.mods.Runtime")
+local DSWorld=require("src.mods.DSWorld")
 local Follower = {}
 local floor, min, max = math.floor, math.min, math.max
 local dirs = {"up","down","left","right"}
@@ -59,13 +61,29 @@ function Follower.large(game)
   return mon~=nil and size(game,mon,2,mon.form)~=0
 end
 
-function Follower.allowed(game,map)
+local function fits(game,map)
   local p,row=game.player,Maps.all[map]
   local mon=p.party and p.party[Roster.first(p) or 1]
   if not row or row.noPartner then return false end
   if not mon then return true end
   if (mon.species==50 or mon.species==51) and row.section==BELL_TOWER then return false end
   return row.tallPartner or size(game,mon,2)==0
+end
+
+local answers=setmetatable({},{__mode="k"})
+function Follower.allowed(game,map)
+  local allowed=fits(game,map)
+  if not (allowed and Runtime.wantsHook("world.follower.spawn") and DSWorld.live(game)) then return allowed end
+  local p=game.player
+  local key=table.concat({map,p.map,p.x,p.z},"/")
+  local known=answers[game]
+  if not known or known.key~=key then
+    known={key=key}
+    answers[game]=known
+    known.result=Runtime.call("world.follower.spawn",function() return true end,game,
+      {player=p,map={id=DSWorld.mapId(game,map)}})
+  end
+  return known.result and true or false
 end
 
 -- FollowMon_GetHopHeight: down a ledge it takes two quick hops during the
