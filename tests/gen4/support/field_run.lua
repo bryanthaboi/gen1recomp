@@ -103,7 +103,7 @@ function Run:drain()
       local no=game.prompt and not game.pages[1] and (self.refuse[ev.id] or self.refuse[self.p.map..":"..ev.id])
       game:advance(no and "x" or "z")
     elseif game.list then
-      local at=self.choose and self.choose(self,game.list)
+      local at=self.choose and self.choose(self,game.list) or self.menu and self:serve(game.list)
       if at then
         game.list.cursor=at
         game:action("z")
@@ -119,6 +119,13 @@ function Run:drain()
     else return self end
   end
   error("Event did not finish on map "..self.p.map..", script "..tostring(ev.id))
+end
+
+-- At a counter: BUY, and SEE YA! once back from the goods.
+function Run:serve(list)
+  if list.items[1].text~=self.game.dialogue:message(191,321) then return end
+  self.served=not self.served
+  return self.served and 1 or 3
 end
 
 -- One input. Returns false if nothing moved.

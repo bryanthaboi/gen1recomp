@@ -186,8 +186,8 @@ if path and path~="" then
   expect({2370,2367,2369,2369,2168,2170,2368,2367,2370,2368,2368},"phone and map card")
   local mart=Mart.new(cart,p,noop,"normal")
   mart.audio=g.audio
-  for _,key in ipairs({"z","z","up","z","z"}) do mart:keypressed(key) end
-  expect({1500,1500,1591,1500,1603},"shop register after successful purchase")
+  require("tests.gen4.support.screens").keys(mart,"z up z z z")
+  expect({1500,1591,1500,1508,1603,1500},"shop register after successful purchase")
 
   -- Follow the handoff far enough to catch an accidental second entry cry.
   local function arrivals(expectedCries,label)

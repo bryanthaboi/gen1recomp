@@ -229,9 +229,10 @@ if rom and rom~="" then
   gear:draw()
 
   local mart=Mart.new(cart,p,noop)
-  for _,key in ipairs({"z","z","z","z","z","x","down","z"}) do
+  mart.game={hud={arrow=noop}}
+  for _,key in ipairs({"z","z","z","z","z","down","z"}) do
     mart:draw()
-    mart:keypressed(key)
+    require("tests.gen4.support.screens").press(mart,key,90)
   end
   game={cart=cart,player=p,hud={message=noop,yesNo=noop},effect=noop,
     dialogue=require("src.core.game4.Dialogue").new(cart),font=require("src.core.game4.Font").new(cart)}

@@ -250,6 +250,7 @@ do
   r:talk("up")
   check(stock and r:count(POTION)==1,"and a shop again")
   eq(table.concat(stock," "),"17 26 25 27 28","what it sells")
+  check(r.messages["435/7"] and r.messages["435/2"] and not r.messages["435/6"],"and its own words after that")
 end
 
 -- 6. Kirk lends his Shuckle.

@@ -20,6 +20,7 @@ local Buena=require("src.core.game4.field.ops.Buena")
 local Inventory=require("src.core.game4.Inventory")
 local Mart=require("src.core.game4.Mart")
 local Records=require("src.core.game4.Records")
+local Screens=require("tests.gen4.support.screens")
 local trace=os.getenv("TRACE")
 local check,eq,same=T.check,T.eq,T.same
 
@@ -63,7 +64,7 @@ local function said(r,...)
   for _,id in ipairs({...}) do if not r.messages[id] then return false,id end end
   return true
 end
-local function keys(m,text) for key in text:gmatch("%S+") do m:keypressed(key) end end
+local keys=Screens.keys
 
 -- Buying on each floor, from the escalators of the ground floor up.
 do
@@ -77,11 +78,11 @@ do
       local spot=#counters[floor]==1 and spots[2] or spots[i]
       local bought
       r.menu=function(run,m)
-        check(getmetatable(m)==Mart,floor.."F has a counter")
+        check(m.clerk and m.items,floor.."F has a counter")
         same(Mart.stock(run.p,m.clerk),Mart.stock(run.p,bought and bought.clerk or m.clerk),floor.."F keeps its goods")
         bought={clerk=m.clerk,id=Mart.stock(run.p,m.clerk)[1]}
         bought.had,bought.money=run:count(bought.id),run.p.money
-        keys(m,"z z up z z z x x")
+        keys(m,"z up z z z z x")
       end
       r:walk(FLOOR[floor],21,spot[2],"right")
       check(bought,floor.."F sells something")
@@ -116,9 +117,6 @@ do
   local closed=0
   local function open(clerk) return Mart.new(cart,p,function() closed=closed+1 end,clerk) end
   local m=open(4)
-  local function text(id,values) return m.text:message(435,id,values) end
-  eq(m.greeting,m.text:message(40,38),"what the clerk says first")
-  keys(m,"z")
   eq(m.items[1],4,"Poké Balls first")
   keys(m,"z right")
   eq(m.quantity,11,"ten more")
@@ -132,46 +130,62 @@ do
   eq(m.quantity,1,"ten fewer stops at one")
   keys(m,"down")
   eq(m.quantity,12,"one fewer comes round")
+  Screens.tap(m,130,100)
+  eq(m.quantity,1,"by touch ten more comes round, too")
+  Screens.tap(m,130,150)
+  eq(m.quantity,12,"and ten fewer")
   keys(m,"z x")
   eq(m.page,"list","No goes back to the goods")
   eq(p.money,2500,"for nothing")
-  keys(m,"z right z z")
+  keys(m,"z right z z z")
   eq(p.money,300,"eleven Poké Balls")
-  check(m.notice and m.notice~=text(20),"thanks first")
+  eq(m.notice,15,"thanks first")
   eq(Inventory.count(p,12),0,"no Premier Ball yet")
   keys(m,"z")
-  eq(m.notice,text(20),"then the Premier Ball")
+  eq(m.notice,20,"then the Premier Ball")
   eq(Inventory.count(p,12),1,"one, however many were bought")
   eq(Records.get(p,51),1,"it is counted")
   keys(m,"z")
   eq(m.page,"list","and back to the goods")
   p.money=100
   keys(m,"z")
-  eq(m.notice,text(11),"too little money")
-  keys(m,"z x")
-  eq(m.greeting,text(6),"anything else?")
+  eq(m.notice,11,"too little money")
+  keys(m,"z")
   p.money,p.inventory["4"]=5000,998
-  keys(m,"z z up")
+  keys(m,"z up")
   eq(m.quantity,2,"the Bag does not limit the number")
   keys(m,"z")
-  eq(m.notice,text(16),"no room for two")
+  eq(m.notice,16,"no room for two")
   eq(p.money,5000,"nothing paid")
-  keys(m,"z z z z")
+  keys(m,"z z z z z z")
   eq(Inventory.count(p,4),999,"but room for one")
-  keys(m,"z x x")
-  eq(closed,1,"See ya!")
+  keys(m,"x")
+  eq(closed,1,"back to the clerk")
   p.inventory["4"],p.inventory["12"]=0,999
   m=open(4)
-  keys(m,"z z right z z z")
+  keys(m,"z right z z z z")
   check(m.page=="list" and not m.notice,"no room, no Premier Ball")
   eq(Records.get(p,51),1,"nor a count")
-  for flag,n in pairs({[0x16F]=1,[0x170]=2,[0x171]=3,[0x18A]=4}) do
-    p.flags={[tostring(flag)]=true}
-    m=open(4)
-    check(not m.greeting,"this shop greets in its own words")
-    keys(m,"z x")
-    eq(m.greeting,text(6+n),"and asks so too")
+end
+
+-- The cursor of the list: shop_menu.c's table, and CANCEL below the right side.
+do
+  local p={map=191,money=2500,badges=16,flags={},vars={},records={},inventory={}}
+  local m=Mart.new(cart,p,function() end)
+  m.game={dualScreen=true}
+  local count=#m.items
+  check(count>6 and m:size()==6,"more than a page")
+  local function go(text,cursor,first,what)
+    keys(m,text)
+    eq(m.cursor.."/"..m.first,cursor.."/"..first,what)
   end
+  go("right",2,0,"to the right")
+  go("up",9,0,"above is CANCEL")
+  go("up",6,0,"and above that the last place")
+  go("right",6,6,"the next page, at the same place")
+  go("left left",5,0,"and the page before")
+  go("down",1,0,"below the left side is its top")
+  go("left",1,0,"no page before the first")
 end
 
 -- The lift, to every floor and back.
