@@ -105,7 +105,7 @@ local function playback(b,e)
     return Capture.duration(e.shakes)/60
   end
   if kind=="status" then return b.p.noScene and 0 or 88/60 end
-  if kind=="heal" or kind=="exp" then return 34/60 end
+  if kind=="heal" or kind=="drain" or kind=="exp" then return 34/60 end
   if kind=="trainer" then return 180/60 end
   return Motion.duration(e) or 0
 end
@@ -774,6 +774,8 @@ local function resume(b,answer)
   b.cameraStart=camera
 end
 
+Battle.advance=resume
+
 -- One step of a Battle Video. The recorded answer takes the place of
 -- the player's, and a video that no longer fits its battle ends there.
 function Battle:follow()
@@ -870,7 +872,7 @@ function Battle:begin(p,kind,options)
   Rules.reset(self)
   self.weather,self.fieldWeather=options.weather,options.weather
   self.flees,self.fled=options.flees,nil
-  self.script=coroutine.create(script)
+  self.script=coroutine.create(options.script or script)
   resume(self,self)
   return true
 end

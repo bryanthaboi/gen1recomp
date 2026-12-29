@@ -13,6 +13,7 @@ function Plaza.close(g)
     session.host:close()
   end
   g.unionRoom, g.unionUi = nil, nil
+  if g.battle and g.battle.union then g.battle.union:restore() end
 end
 
 local function ready(g)
