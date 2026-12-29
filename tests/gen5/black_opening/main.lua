@@ -221,7 +221,7 @@ local function verify()
   ok,name = naming:press("start")
   assert(ok and name=="0000")
   for _,id in ipairs{495,498,501} do
-    naming:begin({starter=id},true)
+    naming:begin({},id)
     ok,name = naming:press("start")
     assert(ok and name==nil)
     naming:tap(28,16)

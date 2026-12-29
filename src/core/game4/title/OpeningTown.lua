@@ -241,8 +241,7 @@ function Town.draw(movie,game,field)
           elseif tick<start+2 and at>1 then
             fly(movie,game.scene,towns[at-1][1],towns[at-1][3]+7-towns[at-1][2])
           else
-            local late=at>1 and (tick<start+8 or tick>=stop)
-            fly(movie,game.scene,map,(late and math.floor(t-0.5) or tick)-(at==1 and 0 or start+1))
+            fly(movie,game.scene,map,tick-(at==1 and 0 or start+1))
           end
           movie:wipe(tick-start,true,at==1)
           movie:wipe(tick-stop,false)

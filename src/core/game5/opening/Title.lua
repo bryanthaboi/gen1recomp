@@ -195,7 +195,7 @@ function Title:draw(elapsed,screen,cry,resumeAt)
   local tour = not cry and not resumeAt and elapsed>=Title.swap
   if cry then
     if not self.cry then self.scrollOrigin=self.scroll or 0 end
-    self.scroll = self.scrollOrigin+still.upper+elapsed
+    self.scroll = self.scrollOrigin+elapsed
   else
     self.scroll = elapsed-still.upper
   end
