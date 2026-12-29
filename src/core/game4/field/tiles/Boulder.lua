@@ -71,6 +71,7 @@ function Push:update(game, dt)
   end
   local boulder, p = self.boulder, game.player
   boulder.from, boulder.walk, game.motion = nil, nil, nil
+  require("src.mods.DSWorld").boulder(game, boulder.id, boulder.x, boulder.z)
   local hole = holes[p.map] and holes[p.map][boulder.id]
   if not hole or boulder.x ~= hole.x or boulder.z ~= hole.z then return end
   p.flags[tostring(boulder.flag)], p.flags[tostring(hole.below)] = true, false

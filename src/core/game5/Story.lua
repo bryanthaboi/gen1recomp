@@ -6,6 +6,7 @@ local Opening = require("src.core.game5.script.Opening")
 local Script = require("src.core.game5.script.Script")
 local Services = require("src.core.game5.Services")
 local ReturnPoints = require("src.core.game5.field.ReturnPoints")
+local DSWorld = require("src.mods.DSWorld")
 local Story = {}
 local Streets = require("src.core.game5.script.Streets")
 Story.restoreStreet,Story.clearStreet,Story.tickStreet=Streets.restore,Streets.clear,Streets.update
@@ -338,12 +339,29 @@ local function route(g)
   Opening.sync(p)
 end
 
+local function redirect(g,target)
+  if target.seamless then return target end
+  local p=g.player
+  local map,x,y=DSWorld.warp(g,target.map,target.x,target.y,{x=p.x,y=p.y})
+  if not map then return target end
+  local at={}
+  for key,value in pairs(p) do at[key]=value end
+  at.map,at.x,at.y,at.rail,at.upper=map,x,y,nil,nil
+  local tile=g.field:tile(at,x,y)
+  if tile~="floor" and tile~="grass" then
+    require("src.core.Logger").warn("warp.destination answered a blocked tile: %s,%s",x,y)
+    return target
+  end
+  return {map=map,x=x,y=y,dir=target.dir}
+end
+
 function Story.warp(g, target)
   local p = g.player
   if p.stage==0 then return say(g,430,8) end
   if p.stage>=5 and (p.postgame or p.map:match("^zone:") or target.map:match("^zone:")) then
     local before={map=p.map,x=p.x,y=p.y,dir=p.dir,rail=p.rail,upper=p.upper,liftHeight=p.liftHeight}
     local season,display,month=p.season,g.season,p.services and p.services.month
+    target=redirect(g,target)
     if target.seamless then g:place(target) else changeRoom(g,target) end
     local ok,err,committed=Script.enter(g,g.field:zone(p.map),before.map~=p.map)
     g.scriptError=err
@@ -376,6 +394,7 @@ function Story.warp(g, target)
     return meetProfessor(g)
   end
   local from = p.map
+  target=redirect(g,target)
   -- ov021 FIELD_BUILDMODEL_GetNodeKindTableEntry. The Nuvema houses
   -- and lab have door models 164 and 165, both kind 1. Scripted lab
   -- movements run the corresponding sounds alongside the animation.
@@ -463,6 +482,7 @@ function Story.blackout(g)
   local p=g.player
   local target,err=ReturnPoints.blackout(g.field,p)
   if not target then return nil,err end
+  DSWorld.blackedOut(g,target.map,target.x,target.y)
   g.field:clearAnimation()
   Streets.clear(g)
   g:say((g.text:get(37,3):gsub("{0100:1}",function() return g.player.name end)))
@@ -498,7 +518,7 @@ local function dispatch(g,zone,event,previous)
       g.player.map,g.player.x,g.player.y,g.player.dir=previous.map,previous.x,previous.y,previous.dir
       g.player.rail,g.player.upper,g.player.liftHeight=previous.rail,previous.upper,previous.liftHeight
     end
-    g:say(err)
+    if err then g:say(err) end
   end
   return ok
 end

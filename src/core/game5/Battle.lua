@@ -445,7 +445,9 @@ function Battle:throwBall()
     local newEntry=true
     if b.kind=="wild" then
       newEntry=not b:owned(foe.id)
-      if box==0 then
+      local claimed=box>0 and DSHooks.partyFull(b,foe,b:label(foe))
+      if claimed then box,slot=0,nil
+      elseif box==0 then
         b.p.party[slot]=foe
       else
         b.p.boxes[box]=b.p.boxes[box] or {}
@@ -453,7 +455,9 @@ function Battle:throwBall()
         b.captureBox,b.captureSlot=box,slot
       end
       if b.p.caught then b.p.caught[tostring(foe.id)]=true end
-      DSHooks.caught(b,foe,ballId,newEntry,box>0 and box or nil,slot)
+      DSHooks.caught(b,foe,ballId,newEntry,box>0 and box or nil,slot,claimed and "mod" or nil)
+      local nickname=not claimed and DSHooks.nickname(b,foe,b:label(foe))
+      if type(nickname)=="string" then foe.nickname=nickname end
     end
     say(b,b:msg(15,65,b:label(foe)),{kind="caught"})
     -- BTL_CLIENT_StepThrowBall starts WIN1 even for an existing dex entry.

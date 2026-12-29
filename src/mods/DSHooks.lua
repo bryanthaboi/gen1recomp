@@ -172,12 +172,33 @@ function DSHooks.ballThrown(b, ball, foe, caught, shakes)
     shakes = shakes, species = kindOf(foe) })
 end
 
-function DSHooks.caught(b, mon, ball, isNew, box, slot)
+function DSHooks.caught(b, mon, ball, isNew, box, slot, destination)
   local game = host(b)
   if not (game and Runtime.wants("pokemon.caught")) then return end
   Runtime.emit("pokemon.caught", { battle = b, game = game, mon = mon, species = kindOf(mon),
-    speciesId = kindOf(mon), ball = ball, isNew = isNew, destination = box and "box" or "party",
+    speciesId = kindOf(mon), ball = ball, isNew = isNew, destination = destination or box and "box" or "party",
     box = box, slot = slot })
+end
+
+local function yes() return true end
+local function no() return false end
+
+function DSHooks.nickname(b, mon, name)
+  local game = host(b)
+  if not (game and Runtime.wantsHook("catch.nickname")) then return true end
+  local verdict = Runtime.call("catch.nickname", yes, mon, { battle = b, name = name, game = game,
+    species = named(game, "species", kindOf(mon)), speciesId = kindOf(mon) })
+  if verdict == false then return false end
+  if type(verdict) ~= "string" then return true end
+  verdict = require("src.core.TextClip").clip(verdict, 10)
+  return verdict ~= "" and verdict
+end
+
+function DSHooks.partyFull(b, mon, name)
+  local game = host(b)
+  if not (game and Runtime.wantsHook("catch.party_full")) then return false end
+  return Runtime.call("catch.party_full", no, { battle = b, mon = mon, name = name, game = game,
+    species = named(game, "species", kindOf(mon)), speciesId = kindOf(mon) }) and true or false
 end
 
 function DSHooks.experience(b, mon, foe, participants, amount)

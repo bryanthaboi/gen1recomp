@@ -52,6 +52,8 @@ local leaderVictory = {
 -- These are the classes with their own victory music.
 function Trainer.league(class) return leaderVictory[class]==true end
 
+function Trainer.class(cart,id) return Binary.reader(cart:member("a/0/5/5",id)).u8(1) end
+
 function Trainer.isDouble(cart,id)
   if not cart or not id or id<=0 then return false end
   local info=Binary.reader(cart:member("a/0/5/5",id))

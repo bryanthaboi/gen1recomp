@@ -5,6 +5,7 @@ local Binary = require("src.import.gen5.Binary")
 local commands = require("src.core.game5.script.Commands")
 local Common = require("src.core.game5.script.Common")
 local Streets = require("src.core.game5.script.Streets")
+local DSWorld = require("src.mods.DSWorld")
 local Script = {}
 Script.__index = Script
 
@@ -271,6 +272,7 @@ local function run(g, zone, entry, object,fn)
     return true
   end
   while self.child do self=self.child end
+  local cancelled=type(err)=="table" and err.cancelled
   g.banner,g.cover,g.reveal=banner,cover,reveal
   if g.field then g.field.gateCamera=camera end
   if g.field then g.field.leagueProps=props end
@@ -282,6 +284,7 @@ local function run(g, zone, entry, object,fn)
   end
   if g.field and g.field.clearAnimation then g.field:clearAnimation() end
   g.speaker, g.textTop, g.walkScene, g.blackHold = nil, nil, nil, nil
+  if cancelled then return nil,nil,self.limit.committed end
   local reason = tostring(err):gsub("^.-:%d+: ", "")
   local op = self.op and (" cmd 0x%04X"):format(self.op) or ""
   return nil, ("Zone %s, a/0/5/7 #%s entry %s +0x%X%s: %s"):format(
@@ -293,7 +296,12 @@ function Script.clearEvent(g)
 end
 
 function Script.run(g,zone,entry,object)
-  return run(g,zone,entry,object,execute)
+  local context=DSWorld.scriptStarted(g,entry,object and object.dir and object or nil)
+  g.scriptObject=object
+  local ok,err,committed=run(g,zone,entry,object,execute)
+  g.scriptObject=nil
+  DSWorld.scriptEnded(g,context,ok)
+  return ok,err,committed
 end
 
 function Script.enter(g,zone,fresh,landing)

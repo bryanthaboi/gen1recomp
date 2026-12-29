@@ -6,6 +6,7 @@ local Roster = require("src.core.game4.battle.Roster")
 local Trainer = require("src.core.game4.battle.Trainer")
 local Movement = require("src.core.game4.field.Movement")
 local Sound = require("src.core.game4.field.Sound")
+local DSWorld = require("src.mods.DSWorld")
 local TradeFilm = require("src.core.game4.field.TradeFilm")
 local Door = require("src.core.game4.field.Door")
 local Binary = require("src.import.gen5.Binary")
@@ -169,10 +170,13 @@ end
 local function fieldMove(s,op,a,b)
   local p=s.p
   if op==141 then
+    local user=DSWorld.moveUser(s.game,s:get(b),function()
+      for i,mon in ipairs(s.p.party) do
+        if member(s,i-1) and moveSlot(mon,s:get(b)) then return mon end
+      end
+    end)
     local slot=6
-    for i=#s.p.party,1,-1 do
-      if member(s,i-1) and moveSlot(s.p.party[i],s:get(b)) then slot=i-1 end
-    end
+    for i,mon in ipairs(s.p.party) do if mon==user then slot=i-1 end end
     s:set(a,slot)
   elseif op==560 then
     local kind=s:get(a)

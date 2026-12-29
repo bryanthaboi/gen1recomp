@@ -112,6 +112,7 @@ function Stones.push(g,dir)
   local saved=p.services.stones or {map=p.map}
   saved[a.stone]={x=a.x+n*dx,y=a.y+n*dy}
   p.services.stones=saved
+  require("src.mods.DSWorld").boulder(g,a.id,a.x+n*dx,a.y+n*dy)
   g.audio:effect(0x6a3)
   return true
 end
