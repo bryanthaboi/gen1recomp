@@ -7953,11 +7953,13 @@ function RomImporter:_commitRename()
   self:_disarmTextInput()
   local SaveData = require("src.core.SaveData")
   local cart = cartOfScope(r.version)
+  local ok, err
   if cart then
-    SaveData.renameCartSlot(cart, r.id, r.text)
+    ok, err = SaveData.renameCartSlot(cart, r.id, r.text)
   else
-    SaveData.renameSlot(r.version, r.id, r.text)
+    ok, err = SaveData.renameSlot(r.version, r.id, r.text)
   end
+  if ok == false then self.saveNotice[r.version] = { ok = false, text = tostring(err) } end
   self:_refreshSlots(r.version)
 end
 
@@ -8046,16 +8048,17 @@ end
 function RomImporter:_newSlot(scope)
   local SaveData = require("src.core.SaveData")
   local cart = cartOfScope(scope)
-  local id
+  local id, err
   if cart then
-    id = SaveData.createCartSlot(cart)
-    if id then SaveData.setActiveCartSlot(cart, id) end
+    id, err = SaveData.createCartSlot(cart, true)
   else
-    id = SaveData.createSlot(scope)
-    SaveData.setActiveSlot(scope, id)
+    id, err = SaveData.createSlot(scope, true)
+  end
+  if not id then
+    self.saveNotice[scope] = { ok = false, text = err or Strings("Could not create the save slot.") }
+    return
   end
   self:_refreshSlots(scope)
-  self.activeSlot[scope] = id
   self.slotScroll[scope] = math.huge
 end
 
@@ -8072,17 +8075,15 @@ function RomImporter:_duplicateSlot(scope, id)
     MAX_SLOT_LABEL)
   local newId, err
   if cart then
-    newId, err = SaveData.duplicateCartSlot(cart, id, label)
+    newId, err = SaveData.duplicateCartSlot(cart, id, label, true)
   else
-    newId, err = SaveData.duplicateSlot(scope, id, label)
+    newId, err = SaveData.duplicateSlot(scope, id, label, true)
   end
   if not newId then
     self.saveNotice[scope] = { ok = false, text = tostring(err) }
     return
   end
-  self:_selectSlot(scope, newId)
   self:_refreshSlots(scope)
-  self.activeSlot[scope] = newId
   local eng = self:_syncEngine()
   if eng then pcall(eng.noteSaveWritten, eng) end
   self.saveNotice[scope] = { ok = true, text = Strings("Copied to %s.", label) }
