@@ -88,9 +88,9 @@ function Services.move(g,mon,info)
   local rows={}
   for i,move in ipairs(mon.moves) do
     local spec=g.battle:move(move.id)
-    rows[i]=spec.name.."   "..move.pp.." / "..spec.pp
+    rows[i]=spec.name.."   "..move.pp.." / "..g.battle.data:pp(move)
   end
-  return choose(g,info.machine and "Forget which?" or "Restore PP",rows)
+  return choose(g,(Inventory.say(g,info.machine and 39 or info.ppUps and 22 or 21):gsub("\n"," ")),rows)
 end
 
 function Services.fly(g)

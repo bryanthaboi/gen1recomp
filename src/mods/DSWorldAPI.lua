@@ -1,5 +1,6 @@
 local activeSave = require("src.mods.ActiveSave")
 local DSHost = require("src.mods.DSHost")
+local DSSprites = require("src.mods.DSSprites")
 local DSWorld = require("src.mods.DSWorld")
 local Runtime = require("src.mods.Runtime")
 local UnifiedWorld = require("src.mods.UnifiedWorld")
@@ -173,8 +174,14 @@ function M.toggleObject(N, game, _, id, ref, visible)
   return true
 end
 
-local plain = { sprite = "number", facing = "string", movement = "string", range = "string",
+local plain = { facing = "string", movement = "string", range = "string",
   radius = "table", x = "number", y = "number" }
+local function appearance(N, game, sprite, least)
+  local number = tonumber(sprite)
+  if number then return integer(number, least, 65535) and N.sprite(game, number) and number or nil end
+  if type(sprite) == "string" and DSSprites.record(game, sprite) then return N.PERSON, sprite end
+end
+
 function M.spawnNpc(N, game, modId, id, def)
   if not N.idle(game) then return nil, "world is busy" end
   if not identifier(id) or type(def) ~= "table" then return nil, "invalid NPC definition" end
@@ -191,11 +198,12 @@ function M.spawnNpc(N, game, modId, id, def)
   if def.range and not ranges[def.range] then return nil, "invalid NPC range" end
   local radius = def.radius
   if radius and not (integer(radius.x, 0, 255) and integer(radius.y, 0, 255)) then return nil, "invalid NPC radius" end
-  if not integer(def.sprite, 0, 65535) or not N.sprite(game, def.sprite) then return nil, "invalid NPC sprite" end
+  local sprite, look = appearance(N, game, def.sprite, 0)
+  if not sprite then return nil, "invalid NPC sprite" end
   local extras = N.npcs(game)
   extras.next = (extras.next or 1000) + 1
   local npc = N.spawn(game, map, { id = id .. "_obj_" .. extras.next, x = def.x, y = def.y, dir = facing,
-    sprite = def.sprite, walks = def.movement == "WALK" and (ranges[def.range] or "any") or nil, radius = radius })
+    sprite = sprite, look = look, walks = def.movement == "WALK" and (ranges[def.range] or "any") or nil, radius = radius })
   npc.runtime, npc.owner = true, modId
   extras[map] = extras[map] or {}
   table.insert(extras[map], npc)
@@ -257,9 +265,9 @@ function operations.setPassable(N, game, object, _, passable)
   return true
 end
 function operations.setAppearance(N, game, object, _, sprite)
-  sprite = tonumber(sprite)
-  if not integer(sprite, 1, 65535) or not N.sprite(game, sprite) then return nil, "invalid sprite id" end
-  N.appearance(game, object, sprite)
+  local number, look = appearance(N, game, sprite, 1)
+  if not number then return nil, "invalid sprite id" end
+  N.appearance(game, object, number, look)
   return true
 end
 local reads = {}

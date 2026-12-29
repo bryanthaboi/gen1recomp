@@ -138,7 +138,8 @@ function Controls:icon(mon,x,y,step)
   local img=self.icons[id]
   if not img then
     self.iconBank=self.iconBank or self.cart:member("menu_tables",0)
-    img=UiArt.tiles(self.cart,"a/0/0/7",id*2+7,0,4,8,{palette=mon.egg and 1 or self.iconBank:byte(id+1)%16})
+    img=UiArt.tiles(self.cart,"a/0/0/7",id*2+7,0,4,8,{palette=mon.egg and 1 or self.iconBank:byte(id+1)%16,
+      ramp=not mon.egg and require("src.mods.DSSprites").monRamp(id) or nil})
     self.icons[id]=img
   end
   self:drawPart(img,0,32*step,32,32,x,y)
@@ -337,7 +338,7 @@ function Controls:moves(b,dual)
       text(dual and self.view.font or self.view.medium,entry.name,x+64,y+(dual and 10 or 1),"center")
       love.graphics.setColor(white)
       love.graphics.draw(self.types[entry.kind],x+(dual and 16 or 20),y+(dual and 24 or 13))
-      local pp=b:msg(12,2,move.pp,entry.pp)
+      local pp=b:msg(12,2,move.pp,b.data:pp(move))
       if dual then
         text(self.view.font,b:msg(12,1),x+51,y+26)
         text(self.view.font,pp,x+90,y+26,"center")

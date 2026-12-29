@@ -58,11 +58,14 @@ local function east(g,input)
     assert(g.service.index==4)
     press("z")
     local stops=field.destinations(g)
-    for _=1,#stops do
-      if stops[g.service.index].zone==id then break end
-      press("down")
+    local listed=false
+    for _,stop in ipairs(stops) do listed=listed or stop.zone==id end
+    assert(listed)
+    for _,place in ipairs(g.service.places) do
+      if place.zone==id then g.service.cx,g.service.cy=place.snapX,place.snapY end
     end
-    assert(stops[g.service.index].zone==id)
+    for _=1,8 do g:update(1/60) end
+    assert(g.service.place.zone==id)
     press("z")
     wait()
     input.check("Fly")
@@ -313,7 +316,7 @@ return function(g,input)
     press("z")
     wait()
     check("League trainer "..trainer)
-    assert(g.battle.result=="win" and g.battle.opponent.id==trainer,tostring(g.battle.opponent.id).." "..g.battle.result)
+    assert(input.won[trainer],tostring(g.battle.opponent.id).." "..g.battle.result)
     save()
     assert(g.player.flags[flag] and g.player.vars[0x400a]==555)
     move(pad)
@@ -355,5 +358,5 @@ return function(g,input)
   wait()
   input.battleKeys(nil)
   check("Champion rematch")
-  assert(g.battle.result=="win" and g.battle.opponent.id==407)
+  assert(input.won[407])
 end

@@ -178,7 +178,8 @@ function Institute.draw(g,index)
       r.star=Art.cell(g.cart,art,3,6,0,1)
       r.icons={}
       for i,id in ipairs(r.last.party) do
-        r.icons[i]=Art.cell(g.cart,"a/0/0/7",id*2+7,2,0,0,g.cart:member("menu_tables",0):byte(id+1)%16)
+        r.icons[i]=Art.cell(g.cart,"a/0/0/7",id*2+7,2,0,0,g.cart:member("menu_tables",0):byte(id+1)%16,nil,
+          require("src.mods.DSSprites").monRamp(id))
       end
     end
     lg.setColor(1,1,1,1)

@@ -15,7 +15,7 @@ end
 function Party.heal(data,p)
   for _,mon in ipairs(p.party) do
     mon.hp,mon.status,mon.sleepTurns=mon.egg and 0 or mon.maxHp,nil,nil
-    for _,move in ipairs(mon.moves) do move.pp=data:move(move.id).pp end
+    for _,move in ipairs(mon.moves) do move.pp=data:pp(move) end
   end
 end
 

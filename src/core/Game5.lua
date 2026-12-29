@@ -14,6 +14,7 @@ local IceGym = require("src.core.game5.field.IceGym")
 local RelicCastle = require("src.core.game5.field.RelicCastle")
 local SaveData = require("src.core.SaveData")
 local DSHost = require("src.mods.DSHost")
+local DSMapScripts = require("src.mods.DSMapScripts")
 local DSPipelines = require("src.mods.DSPipelines")
 local DSScreens = require("src.mods.DSScreens")
 local DSWorld = require("src.mods.DSWorld")
@@ -510,6 +511,8 @@ function Game5:interact()
   if type(kind)=="table" then return self:event(Story.warp,kind) end
   local object=kind~="sign" and self.field.objectAt and self.field:objectAt(self.player,x,y)
   if object and object.onTalk then return object.onTalk() end
+  if kind=="sign" and DSMapScripts.sign(self,x,y) then return end
+  if not object and (kind=="floor" or kind=="grass" or kind=="wall") and DSMapScripts.interact(self,x,y) then return end
   local function answer() self:event(Story.talk,kind,x,y) end
   if object and object.kind~="sign" then DSWorld.talk(self,object,answer) else answer() end
 end
@@ -876,6 +879,7 @@ local function landed(g,kind,from)
   g.steps=(g.steps or 0)+1
   Services.step(g)
   Lifecycle.stepped(g)
+  if DSMapScripts.stepped(g) then return true end
   local ruins=require("src.core.game5.field.Dive").step(g)
   if Story.step(g,from) or Story.hatch(g) then return true end
   if ruins then return Story.common(g,ruins) end

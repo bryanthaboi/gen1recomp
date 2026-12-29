@@ -1,4 +1,5 @@
 local DSContent = require("src.mods.DSContent")
+local DSMaps = require("src.mods.DSMaps")
 local Dialogue = require("src.core.game4.Dialogue")
 local Inventory = require("src.core.game4.Inventory")
 local Machines = require("src.core.game4.Machines")
@@ -305,6 +306,9 @@ Content.map_songs = { value = true, lists = {}, open = true, number = function(_
     return out
   end,
   read = function(_, map) return Maps.all[map].music end, write = DSContent.song(1000, 1360) }
+function Content.mapName(_, map) return Ids.map(map) end
+Content.maps = DSMaps.codec(DSMaps.gen4(function(_, map) return Maps.all[map].events end,
+  function(_, map) return Maps.all[map].weather or 0 end), Content.map_songs)
 Content.icons = { value = true, lists = {}, open = true, count = 493, write = DSContent.icons,
   read = function(ctx, number) return "heartgold/icons/" .. ctx:id("species", number) end }
 
@@ -330,7 +334,12 @@ function Content.text.ids(ctx)
   return out
 end
 
+Content.landmarks = DSContent.landmarks(279, function(ctx) return messages(ctx, 279) end)
+
 function Content.isBall(number) return number >= 1 and number <= 16 or number >= 492 and number <= 500 end
-function Content.refresh(game) game.cart.eggs = nil end
+function Content.refresh(game)
+  game.cart.eggs = nil
+  if game.world and game.world.events then game.world.events = {} end
+end
 
 return Content

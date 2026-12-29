@@ -98,7 +98,7 @@ OPEN[5] = function(rec, data)
     abilityNum = (tonumber(rec.abilitySlot) or 1) - 1, pokerus = rec.pokerus and POKERUS_CURED or 0 }
   for i, move in ipairs(type(rec.moves) == "table" and rec.moves or {}) do
     if type(move) ~= "table" then move = {} end
-    out.moves[i] = { id = move.id, pp = move.pp, ppUps = 0 }
+    out.moves[i] = { id = move.id, pp = move.pp, ppUps = tonumber(move.ppUps) or 0 }
   end
   local owner = tonumber(rec.otId) or 0
   out.otId = owner % 65536
@@ -175,7 +175,10 @@ CLOSE[5] = function(neutral, data)
   local form = tonumber(neutral.form) or 0
   if data.formsOf and form >= data.formsOf(neutral.species) or neutral.species == SHAYMIN then form = 0 end
   out.form = form > 0 and form or nil
-  for i, move in ipairs(neutral.moves) do out.moves[i] = { id = move.id, pp = data.moves[move.id].pp } end
+  for i, move in ipairs(neutral.moves) do
+    local base, ups = data.moves[move.id].pp, move.ppUps or 0
+    out.moves[i] = { id = move.id, pp = base + math.floor(base * ups / 5), ppUps = ups > 0 and ups or nil }
+  end
   local ratio = data.species[neutral.species].genderRatio
   if ratio ~= 255 then out.gender = (ratio == 254 or neutral.personality % 256 < ratio) and 1 or 0 end
   out.abilitySlot = (neutral.abilityNum or 0) + 1

@@ -121,7 +121,7 @@ end
 local strolls = { any = 3, vertical = 4, horizontal = 5 }
 function N.spawn(game, map, def)
   local radius = def.radius
-  return { id = def.id, sprite = def.sprite, movement = strolls[def.walks] or 0, type = 0, flag = 0, script = 0,
+  return { id = def.id, look = def.look, sprite = def.sprite, movement = strolls[def.walks] or 0, type = 0, flag = 0, script = 0,
     dir = def.dir, range = 0, param0 = 0, param1 = 0, param2 = 0, x = def.x, z = def.y, hidden = false,
     floor = game.world:height(map, def.x, def.y),
     home = { x = def.x, z = def.y, dir = def.dir, rangeX = radius and radius.x or -1, rangeZ = radius and radius.y or -1 } }
@@ -153,7 +153,8 @@ function N.place(game, object, x, z, dir)
   object.floor = game.world:height(game.player.map, x, z, object.floor)
 end
 function N.passable(_, object, passable) object.passable = passable or nil end
-function N.appearance(_, object, sprite) object.sprite = sprite end
+N.PERSON = 1
+function N.appearance(_, object, sprite, look) object.sprite, object.look = sprite, look end
 function N.canStep(game, object, dir) return field("Wander").free(game, object, dir) end
 
 function N.scripts() return require("src.world.game4.Scripts") end

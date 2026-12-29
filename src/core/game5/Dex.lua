@@ -124,7 +124,8 @@ local function icon(g,a,id,x,y,selected)
     local images = {}
     for frame=0,1 do
       images[frame] = Art.tiles(g.cart,"a/0/0/7",id*2+7,0,4,4,
-        {palette=g.cart:member("menu_tables",0):byte(id+1)%16,first=frame*16})
+        {palette=g.cart:member("menu_tables",0):byte(id+1)%16,first=frame*16,
+          ramp=require("src.mods.DSSprites").monRamp(id)})
     end
     a.icons[id]=images
   end

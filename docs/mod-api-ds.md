@@ -122,7 +122,7 @@ end
 
 | Surface or feature | HeartGold · Gen 4 | Black · Gen 5 |
 | --- | --- | --- |
-| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters`, `type_chart`, `growth_rates`, `text`, `map_songs`, `music`, `sfx`, `cries`, `icons`, `commands`, `tokens`, `balls`, `item_effects`, `evolution_methods`, `move_effects`, `statuses`, `ai_classes`, [`render_pipelines`](#render-pipelines) | Same |
+| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters`, `type_chart`, `growth_rates`, `text`, `map_songs`, `music`, `sfx`, `cries`, `icons`, `commands`, `tokens`, `balls`, `item_effects`, `evolution_methods`, `move_effects`, `statuses`, `ai_classes`, [`sprites`, `palettes`, `font`](#sprites-colors-and-letters), [`map_scripts`](#map-scripts), [`maps`, `landmarks`](#maps-and-landmarks), [`render_pipelines`](#render-pipelines) | Same |
 | [`mod.ui`](#mod-screens) | Every widget, `push` and the list helpers | Same |
 | [`world`](#world-calls) | Every call except `replaceBlock` and `activeBlockAt` | Same |
 | `battle` | `snapshot`, limited `submit` | Same |
@@ -132,8 +132,7 @@ end
 | [Hooks](#hooks) | 73 | 69 |
 
 `mod.content.strings:override("BACK", "EXIT")` changes controls that use that
-string. Cartridge dialogue goes through `text`. The cartridge's own scripts
-have no DS content registry yet.
+string. Cartridge dialogue goes through `text`.
 The Gen 1 checkpoint API does not capture DS games.
 
 ### Species, moves and items
@@ -345,6 +344,105 @@ mod.content.trainers:patch("20", { aiClass = "BULLY" })
   In Black both see the one it was about to attack.
 - They only think for the opponent in a trainer battle, not in the Battle
   Frontier, the Battle Subway or a link battle. `choose` does nothing.
+
+### Sprites, colors and letters
+
+```lua
+mod.content.sprites:register("SPRITE_HERO", {
+  image = mod.assets:path("hero.png"), frames = 6, walker = true,
+  frameWidth = 24, frameHeight = 32,
+})
+mod.world:spawnNpc("GOLDENROD", { x = 352, y = 372, sprite = "SPRITE_HERO", facing = "down" })
+
+mod.content.palettes:register("PIKACHUMON", {
+  { 255, 255, 255 }, { 120, 200, 255 }, { 40, 90, 200 }, { 0, 0, 40 },
+})
+mod.content.font:register("letters", { image = mod.assets:path("letters.png"), base = 0x3F0 })
+mod.content.font:register("charmap:heart", { seq = "\226\157\164", code = 0x3F0 })
+```
+
+- `sprites` has the Gen 1 fields and frame order: down, up and left standing,
+  then the same three with `walker`. Right mirrors left. `frameWidth`,
+  `frameHeight`, `frameOffset`, `frameColumns`, `anchorX`, `anchorY` and `cells`
+  all work. Colors are used as they are, so `trueColor` and `paletteSource` do
+  nothing.
+- Give the name to `spawnNpc` or `setAppearance`. A name that is one of the
+  cartridge's sprite numbers as text, such as `"2"`, replaces that sprite
+  everywhere in the field, the player's included. In Black that is the model
+  number, and models that share a picture change together. The cartridge's
+  sprites are not records to patch.
+- `palettes` takes four colors from light to dark, as in Gen 3.
+  `<SPECIES>MON` recolors the pictures and icons of a species,
+  `<SPECIES>MON_SHINY` its shiny pictures and `OBJ_EVENT_GFX_<number>` a sprite
+  of the field. Art of a mod keeps its own colors. Any other name is logged and
+  left out.
+- `font` takes pages of 8 by 8 letters, `charmap:` rows and `ttf`, as in Gen 3,
+  with codes below 0x400. A page that starts at a code of the cartridge replaces
+  its letters: HeartGold has its own table, where `A` is 0x12B, and Black uses
+  Unicode. Every font of the game shows them.
+
+### Map scripts
+
+```lua
+mod.content.map_scripts:register("GOLDENROD_POKECENTER_1F", {
+  talk = {
+    ["0"] = { { "text", "Hello {PLAYER}!" }, { "set_flag", "mod:met" } },
+    ["4"] = function(game, world, npc, done) done() end,
+  },
+  onEnter = function(game, world, fromMapId) end,
+  onStep = function(game, world, x, y) return false end,
+})
+```
+
+- The fields, their arguments and the way mods combine are those of Gen 1. The
+  map is the ID that `mod.world:current()` gives.
+- `talk` takes the ID of a person, alone or as `<MAP>_obj_<id>`, or
+  `sign:<x>,<y>` for a sign. The value is a list of
+  [script rows](#queued-scripts), a function, or `false` to leave it to the
+  cartridge over a mod with a lower priority. A list that is refused and a
+  function that fails are logged, and the cartridge's own script runs.
+- The person turns to the player before a list of rows runs, not before a
+  function.
+- `onEnter` runs on every arrival, a reload of the same map in HeartGold too.
+  `onVictory` runs in the field after a trainer battle is won.
+  `onBoulderMoved` gets the boulder that Strength moved.
+- `onStep` and `onInteract` return `true` to stop the cartridge from using that
+  step or press. `onInteract` runs when nobody and no sign is ahead.
+- The cartridge's scripts are not records to patch. `scripts` and `snorlaxWake`
+  are refused, because nothing in a DS game runs them.
+
+### Maps and landmarks
+
+```lua
+mod.content.maps:patch("GOLDENROD_POKECENTER_1F", {
+  objects = { __append = { { id = 90, x = 8, y = 14, sprite = 5, facing = "down" } } },
+  weather = 0,
+})
+mod.content.landmarks:patch("LANDMARK_GOLDENROD_CITY", { name = "Golden City" })
+```
+
+A map has these fields, and `maps:get(id)` gives the cartridge's own:
+
+- `objects`: `id` from 0 to 200, `sprite`, `x`, `y`, `facing`, `movement`,
+  `script`, `flag`, `sight` and `trainerType`. All but `x`, `y` and `facing` are
+  the cartridge's numbers. A flag hides the person while it is set. A new one
+  needs `id`, `sprite`, `x` and `y`, and says something once
+  [`map_scripts`](#map-scripts) has its ID.
+- `signs`: `x`, `y`, `script` and `kind`, and `facing` in HeartGold, the way the
+  player has to look or `"any"`.
+- `warps`: `x`, `y`, `destMap` and `destWarp`, and `facing`, `width` and `height`
+  in Black. `destWarp` counts from 0. The tile decides if a warp is used, so a
+  new one belongs on a door, stairs or an exit.
+- `weather`: the number in the map's header.
+
+A list replaces the whole list, and `__append` adds to it. `id` of a sign or a
+warp is its place in the list from 0, because other maps lead to that number.
+Rows on Black's curved paths have `rail` in place of `x` and `y` and can't be
+changed. Music goes through `map_songs`. Maps are 3D models, so there are no
+`blocks` and no new maps.
+
+`landmarks` has the `name` of each place and its `index`. The spots on the town
+map are part of its picture and can't move.
 
 ## Events
 
@@ -664,7 +762,7 @@ world need the player to be idle in the field.
 | `canFly()`, `flyTo(map)` | Visited towns only, with a party member that can use Fly | Same |
 | `startWildBattle(species, level, onDone)` | A loss blacks out | Same |
 | `toggleObject(map, ref, visible)` | Sets the object's own flag, so the change is saved | Same. Actors on a curved path can't be hidden |
-| `spawnNpc(map, def)`, `removeNpc(id)` | `def.sprite` is the cartridge's sprite number | Same, with Black's model number |
+| `spawnNpc(map, def)`, `removeNpc(id)` | `def.sprite` is the cartridge's sprite number, or the name of a [sprite of a mod](#sprites-colors-and-letters) | Same, with Black's model number |
 | `npc(map, ref)` | `scriptMove`, `marchInPlace`, `stepNow`, `face`, `placeAt`, `setPassable`, `setAppearance`, `position`, `isMoving`, `canStep` | Same |
 | `effectiveEncounters(map, terrain, opts)` | `opts.daytime` picks the time of day | `opts.season` is `SPRING`, `SUMMER`, `AUTUMN` or `WINTER` |
 | `availableFieldActions()`, `useFieldAction(id, opts)` | What the player could do with the tile ahead | `cut`, `surf` and `strength` |

@@ -2079,7 +2079,8 @@ function Loader:_validateScripts()
   local MapScripts = engineRequire("src.script.MapScripts")
   if not MapScripts then return end
   local commands = self.content.commands
-  local function lookup(verb) return commands:get(verb) ~= nil end
+  local native = self.generation >= 4 and engineRequire("src.mods.DSScripts")
+  local function lookup(verb) return native and native.knows(verb) or commands:get(verb) ~= nil end
   local failed = false
   for mapId in pairs(registry.ops) do
     local chain = registry:chain(mapId)

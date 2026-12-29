@@ -70,6 +70,7 @@ function DSHost.start(game, version)
     opened = game
     require("src.mods.DSScreens").start(game)
     require("src.mods.DSPipelines").start(game)
+    require("src.mods.DSFont").install(data.font)
   end)
   if ok and game.mods then return end
   if loader then
@@ -91,6 +92,7 @@ end
 local function noop() end
 
 function DSHost.step(game, dt)
+  if game.data and game.data.map_scripts then require("src.mods.DSMapScripts").update(game) end
   if DSHost.active(game) and Runtime.wantsHook("input.step") then
     Runtime.call("input.step", noop, game, dt)
   end
@@ -114,6 +116,7 @@ end
 function DSHost.close(game)
   local loader = game.mods
   if not loader or loader.game ~= game then return end
+  require("src.mods.DSFont").install()
   require("src.mods.DSPipelines").stop(game)
   require("src.mods.DSScreens").stop(game)
   game.mods, game.modStatus, game.data = nil, nil, nil

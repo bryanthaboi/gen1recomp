@@ -93,7 +93,8 @@ function TransferArt:icon(row,x,y,tick,flip,scale)
     local frames={}
     for i=0,1 do
       frames[i]=Art.tiles(self.game.cart,"a/0/0/7",id*2+7,0,4,4,
-        {palette=self.palettes:byte(id+1)%16,first=i*16})
+        {palette=self.palettes:byte(id+1)%16,first=i*16,
+          ramp=require("src.mods.DSSprites").monRamp(id)})
     end
     self.icons[id]=frames
   end
