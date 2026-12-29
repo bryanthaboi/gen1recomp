@@ -142,9 +142,10 @@ local function black(data, cart)
   for i = 0, BLACK_MACHINES - 1 do machines[i + 1] = machineRow.u16(i * 2) end
   for id = 1, data.moveMax do
     local m = battle:move(id)
-    addMove(data, id, { name = m.name, type = m.kind, power = m.power, accuracy = m.accuracy, pp = m.pp,
+    addMove(data, id, { name = m.name, type = m.kind, power = m.power, accuracy = m.accuracy <= 100 and m.accuracy or 0,
+      pp = m.pp,
       effect = m.effect, effectChance = m.chance, flinch = m.flinch, change = m.changes[1] and m.changes[1].chance or 0,
-      target = m.target, priority = m.priority })
+      target = m.target, priority = m.priority, flags = Binary.reader(cart:member("a/0/2/1", id)).u32(32) })
   end
   for n = 1, data.dexMax do
     local p = battle:personal(n)

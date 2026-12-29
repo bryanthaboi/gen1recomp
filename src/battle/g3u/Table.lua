@@ -2,6 +2,7 @@ local E = require("src.core.game3.battle.effect_ids")
 local Identity = require("src.online.xgen.Identity")
 local Map1 = require("src.battle.g3u.EffectMap1")
 local Map2 = require("src.battle.g3u.EffectMap2")
+local Map3 = require("src.battle.g3u.EffectMap3")
 
 local Table = {}
 
@@ -13,6 +14,7 @@ Table.SPECIES_COLS = { "type1", "type2", "hp", "atk", "def", "spe", "spa", "spd"
 Table.LIMITS = {
   [1] = { moveMax = 165, dexMax = 151 },
   [2] = { moveMax = 251, dexMax = 251 },
+  [3] = { moveMax = 354, dexMax = 386 },
 }
 
 local MAPS = { [1] = Map1, [2] = Map2 }
@@ -62,12 +64,29 @@ for _, map in pairs(MAPS) do
   for _, row in pairs(map.MOVES) do SUPPORTED[row.effect] = true end
 end
 Table.SUPPORTED_EFFECTS = SUPPORTED
+Table.SUPPORTED_EFFECTS3 = Map3.SUPPORTED
 
 local function gen3Type(name)
   return name and Identity.GEN3_TYPE_ID[name] or nil
 end
 
+local function mapModern(gen, mv)
+  if type(mv) ~= "table" then return nil, "missing_move" end
+  local effect = Map3.effect(gen, mv.effect)
+  if not effect then return nil, "unsupported_effect", mv.effect end
+  local typeId = gen3Type(mv.type)
+  if not typeId then return nil, "unknown_type", mv.type end
+  local target = Map3.target(gen, mv.target, effect)
+  if not target then return nil, "unknown_target", mv.target end
+  return {
+    Map3.power(effect, mv.power), typeId, math.floor(tonumber(mv.accuracy) or 0),
+    math.floor(tonumber(mv.pp) or 0), effect, Map3.chance(gen, mv, effect), target,
+    math.floor(tonumber(mv.priority) or 0), Map3.flags(gen, mv.flags),
+  }
+end
+
 function Table.mapMove(gen, id, mv)
+  if gen >= 3 then return mapModern(gen, mv) end
   local map = MAPS[gen]
   if not map then return nil, "bad_gen" end
   if type(mv) ~= "table" then return nil, "missing_move" end
@@ -103,9 +122,13 @@ function Table.mapMove(gen, id, mv)
   }
 end
 
+function Table.genFor(low)
+  return math.min(3, tonumber(low) or 3)
+end
+
 function Table.unsupportedMoves(data)
   local gen = data and data.generation
-  local lim = Table.LIMITS[gen]
+  local lim = Table.LIMITS[Table.genFor(gen)]
   local out = {}
   if not lim then return out end
   for id = 1, lim.moveMax do
@@ -134,15 +157,15 @@ end
 
 function Table.build(data, gen)
   if type(data) ~= "table" then return nil, "no_data" end
-  gen = gen or data.generation
+  gen = gen or Table.genFor(data.generation)
   local lim = Table.LIMITS[gen]
-  if not lim or data.generation ~= gen then return nil, "bad_gen" end
+  if not lim or Table.genFor(data.generation) ~= gen then return nil, "bad_gen" end
   local t = { v = Table.VERSION, gen = gen, moveMax = lim.moveMax, dexMax = lim.dexMax,
     moves = {}, species = {}, illegal = {} }
   for id = 1, lim.moveMax do
     local mv = data.moves[id]
     if not mv then return nil, "missing_move", id end
-    local row, why, detail = Table.mapMove(gen, id, mv)
+    local row, why, detail = Table.mapMove(data.generation, id, mv)
     if not row then
       if why ~= "unsupported_effect" then return nil, why, { id = id, detail = detail } end
       row = { math.floor(tonumber(mv.power) or 0), gen3Type(mv.type) or 0, 0, 1, E.HIT, 0, TARGET_SELECTED, 0, 0 }
@@ -164,7 +187,7 @@ local GEN1_TYPES, GEN2_TYPES = {}, {}
 for _, name in ipairs(Identity.GEN1_TYPES) do GEN1_TYPES[Identity.GEN3_TYPE_ID[name]] = true end
 for _, name in ipairs(Identity.TYPES) do GEN2_TYPES[Identity.GEN3_TYPE_ID[name]] = true end
 GEN2_TYPES[Identity.GEN3_TYPE_ID.MYSTERY] = true
-local TYPE_SETS = { [1] = GEN1_TYPES, [2] = GEN2_TYPES }
+local TYPE_SETS = { [1] = GEN1_TYPES, [2] = GEN2_TYPES, [3] = GEN2_TYPES }
 
 local VALID_TARGETS = { [TARGET_SELECTED] = true, [TARGET_DEPENDS] = true, [TARGET_USER] = true,
   [TARGET_OPPONENTS_FIELD] = true }
@@ -193,6 +216,7 @@ function Table.validate(t, gen)
   if not lim then return nil, "bad_gen" end
   if t.moveMax ~= lim.moveMax or t.dexMax ~= lim.dexMax then return nil, "bad_limits" end
   local types = TYPE_SETS[t.gen]
+  local effects = t.gen == 3 and Table.SUPPORTED_EFFECTS3 or SUPPORTED
   if not exact(t.moves, lim.moveMax) then return nil, "bad_move_count" end
   for id = 1, lim.moveMax do
     local r = t.moves[id]
@@ -201,7 +225,7 @@ function Table.validate(t, gen)
     if not int(r[2], 0, 17) or not types[r[2]] then return nil, "bad_type", id end
     if not int(r[3], 0, 100) then return nil, "bad_accuracy", id end
     if not int(r[4], 1, 64) then return nil, "bad_pp", id end
-    if not int(r[5], 0, 255) or not SUPPORTED[r[5]] then return nil, "bad_effect", id end
+    if not int(r[5], 0, 255) or not effects[r[5]] then return nil, "bad_effect", id end
     if not int(r[6], 0, 100) then return nil, "bad_chance", id end
     if not int(r[7], 0, 255) or not VALID_TARGETS[r[7]] then return nil, "bad_target", id end
     if not int(r[8], -6, 6) then return nil, "bad_priority", id end
