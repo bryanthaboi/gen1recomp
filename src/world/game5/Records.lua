@@ -22,7 +22,8 @@ function Records.lookup(game,kind,number)
     row={name=name,id=Ids.spell(name)}
     cache[kind][number]=row
   end
-  return row.id,row.name
+  local words=text.cart and text.cart.words and text.cart.words[banks[kind]]
+  return row.id,words and words[number] or row.name
 end
 
 local statuses={"PAR","SLP","FRZ","BRN","PSN","TOX"}

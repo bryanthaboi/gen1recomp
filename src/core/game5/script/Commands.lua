@@ -46,7 +46,11 @@ C[0x13] = function(s)
 end
 C[0x19] = function(s) s.a,s.b=s:read(s:word()),s:word() end
 C[0x1c] = function(s) Common.run(s,s:word()) end
-C[0x1d] = C[0x02]
+C[0x1d] = function(s)
+  -- Common event 2809 returns while the player still lifts the item.
+  if s.member==862 and s.entry==10 then C[0x65](s) end
+  C[0x02](s)
+end
 C[0x1e] = function(s) s:jump(s:relative()) end
 C[0x1f] = function(s)
   local op,target=s:byte(),s:relative()
@@ -597,6 +601,7 @@ require("src.core.game5.script.Encounters").install(C)
 require("src.core.game5.script.Members").install(C)
 require("src.core.game5.script.Giveaways").install(C)
 require("src.core.game5.script.Delivery").install(C)
+require("src.core.game5.script.Records").install(C)
 require("src.core.game5.field.Roamers").install(C)
 require("src.core.game5.field.Weather").install(C)
 require("src.core.game5.script.Storm").install(C)

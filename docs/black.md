@@ -222,6 +222,14 @@ see depends on the zone, the date and the story. It fades when you walk
 into the next zone and is there at once when you come through a door.
 Older imports need one re-import for it.
 
+## Bicycle and water
+
+Use the Bicycle from the Bag to get on and off. It works outdoors and in
+caves, and is put away when you go indoors. Riding has its own speed,
+song and sprites, and the state is saved. While you surf or dive the
+player sits on a Pokémon, which leaves a wake as it moves. The Bicycle
+can't be registered to a button yet.
+
 ## Offline tools and activities
 
 From the field menu or Options, press **Tab** (or select **RECOMP**) and

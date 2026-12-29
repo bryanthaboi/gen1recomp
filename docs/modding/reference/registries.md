@@ -1525,6 +1525,8 @@ A write here is dropped and reported on a Gen 3 boot.
 | `drawWorld` | function | no |
 | `gate` | function | no |
 | `gen3` | boolean | no |
+| `gen4` | boolean | no |
+| `gen5` | boolean | no |
 | `hotkey` | string | no |
 | `invalidate` | function | no |
 | `keepTilt` | boolean | no |

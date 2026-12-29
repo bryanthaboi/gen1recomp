@@ -38,6 +38,7 @@ if path then
   g.cart,g.field,g.battle=cart,Field.new(cart),Battle.new(cart)
   g.text=require("src.core.game5.Text").new(cart)
   function g:ask(text) assert(text and #text>0) return self.answer end
+  function g:music(id) self.song=id end
   function g:say(text) assert(text and #text>0) self.line=text end
   function g:place(target)
     p.map,p.x,p.y,p.dir=target.map,target.x,target.y,target.dir

@@ -310,8 +310,10 @@ function Services.interact(g,kind,x,y)
     local tile=field:tile(p,tx,ty)
     if s.surf==p.map and (tile=="floor" or tile=="grass") and target~=63 then
       p.x,p.y,s.surf=tx,ty,nil
+      require("src.core.game5.field.Ride").tune(g)
     elseif not s.surf and target==63 and move(g,57) then
-      p.x,p.y,s.surf=tx,ty,p.map
+      p.x,p.y,s.surf,p.cycling=tx,ty,p.map,nil
+      require("src.core.game5.field.Ride").tune(g)
     end
   else return false end
   return true
@@ -346,6 +348,8 @@ function Services.valid(p,battle,field)
   if s.tickets~=nil and not require("src.core.game5.script.Giveaways").valid(s.tickets) then return false end
   if s.roamers~=nil and not require("src.core.game5.field.Roamers").valid(s.roamers,battle) then return false end
   if not require("src.core.game5.script.Phrases").valid(s.phrases) then return false end
+  if not require("src.core.game5.script.Records").valid(s.partners) then return false end
+  if not require("src.core.game5.script.Records").answers(s.answers) then return false end
   if s.city~=nil and not BlackCity.valid(s.city) then return false end
   for _,key in ipairs({"signs","warps"}) do
     if s[key]~=nil and type(s[key])~="table" then return false end

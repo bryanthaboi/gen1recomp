@@ -91,6 +91,8 @@ T.same(state,{shows={[1]=1}},"no record change on any failure")
 
 function g:playMusical(controller,stage)
   self.musical=stage
+  -- Overlay 132 +0x1658: no other performer answers the last press.
+  stage.roll=function(n) return n-1 end
   local tl=stage.timeline
   advance(stage,tl.closeTick)
   controller.update(self,1/60,{right=true})

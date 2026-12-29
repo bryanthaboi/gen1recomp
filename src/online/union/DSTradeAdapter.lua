@@ -96,7 +96,12 @@ function DSTradeAdapter.identity(gen, rec)
   if tonumber(rec.pid) then
     return ("%s:%s:%s"):format(tostring(rec.pid), tostring(rec.otId), tostring(rec.otSecret or 0))
   end
-  local ivs = type(rec.ivs) == "table" and table.concat(rec.ivs, ",") or tostring(rec.iv)
+  local ivs = tostring(rec.iv)
+  if type(rec.ivs) == "table" then
+    local parts = {}
+    for i, value in ipairs(rec.ivs) do parts[i] = tostring(value) end
+    ivs = table.concat(parts, ",")
+  end
   return ("%d:%s:%s:%s:%s:%s"):format(gen, tostring(rec.ot or rec.otName), tostring(rec.otId), ivs,
     tostring(rec.nature), tostring(rec.gender))
 end
@@ -141,6 +146,7 @@ end
 
 PUT[5] = function(self, p, ref, index, mon, sent)
   self:listFor(ref)[index] = mon
+  if self.peerName then require("src.core.game5.script.Records").traded(p, self.peerName) end
   require("src.core.game5.Party").register(p, mon)
   local done = require("src.core.game5.Progression").evolve(cartOf(self), p, mon, { trade = true, partner = sent.id })
   return done and mon.id or nil

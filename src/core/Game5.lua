@@ -14,6 +14,7 @@ local IceGym = require("src.core.game5.field.IceGym")
 local RelicCastle = require("src.core.game5.field.RelicCastle")
 local SaveData = require("src.core.SaveData")
 local DSHost = require("src.mods.DSHost")
+local DSPipelines = require("src.mods.DSPipelines")
 local DSScreens = require("src.mods.DSScreens")
 local DSWorld = require("src.mods.DSWorld")
 local Logger = require("src.core.Logger")
@@ -36,6 +37,7 @@ local Services = require("src.core.game5.Services")
 local Profile = require("src.core.game5.Profile")
 local Persistence = require("src.core.game5.Persistence")
 local Lifecycle = require("src.core.game5.Lifecycle")
+local Ride = require("src.core.game5.field.Ride")
 local WeatherView = require("src.core.game5.field.WeatherView")
 local DSHooks = require("src.mods.DSHooks")
 local unpack = table.unpack or unpack
@@ -239,6 +241,7 @@ function Game5:place(target)
   p.liftHeight = p.map=="zone:97" and (target.liftHeight or p.liftHeight) or nil
   self.banner, self.steps = self.time, 0
   self.crossed=target.seamless
+  Ride.arrive(self)
   local reloaded = Lifecycle.warped(self,from)
   self:scene("field")
   if reloaded then reloaded() end
@@ -553,7 +556,7 @@ function Game5:walk(dir)
   end
   if kind=="floor" or kind=="grass" then
     if kind=="grass" then self.audio:effect(1657) end
-    local running=Input:isDown("b")
+    local running=not p.cycling and Input:isDown("b")
     local sand=RelicCastle.uses(p)
     local from = (sand or ledge or p.map=="zone:155" or p.map=="zone:208" or IceGym.uses(p) or usesPaths(p))
       and {x=p.x,y=p.y,upper=p.upper,rail=p.rail} or nil
@@ -564,7 +567,7 @@ function Game5:walk(dir)
     end
     -- One input and one landing. Interpolate over both tiles at walking speed.
     local distance = ledge and 2 or 1
-    local duration=DSWorld.speed(self,distance*(running and 0.095 or 0.16),{onBike=false,
+    local duration=DSWorld.speed(self,distance*(p.cycling and 2/30 or running and 0.095 or 0.16),{onBike=p.cycling==true,
       surfing=p.services~=nil and p.services.surf==p.map,running=running,dir=dir})
     self.motion = {x=-d[1]*distance,y=-d[2]*distance,from=from,elapsed=0,
       duration=duration,kind=kind,ledge=ledge}
@@ -844,7 +847,10 @@ function Game5:update(dt)
   self.frameSpeed=self:logicSpeed()
   self.clock.maxAccum=math.max(dt,FixedStep.catchupLimit(self.frameSpeed,dt))
   self.clock:update(dt,self.frameSpeed)
-  if not self.done then self.audio:update(dt,true) end
+  if not self.done then
+    self.audio:update(dt,true)
+    DSPipelines.update(self,dt)
+  end
 end
 
 local function landed(g,kind,from)
@@ -897,6 +903,7 @@ function Game5:step(dt)
   if self.audio.roadMovement then self.audio:roadMovement(dt,self.motion~=nil) end
   require("src.core.game5.audio.Layers").update(self.audio,dt)
   WeatherView.update(self,dt)
+  if self.background=="field" then Ride.update(self,dt) end
   if self.background=="opening" then
     if self.time>=Opening.duration then openTitle(self)
     else self:music(Opening.music(self.time)) end
@@ -1118,6 +1125,7 @@ function Game5:keypressed(key,isrepeat)
     if hot=="4" then return self:zoomStep() end
     if key=="-" or key=="kp-" then return self:zoomStep(-1) end
     if key=="=" or key=="+" or key=="kp+" then return self:zoomStep(1) end
+    if DSPipelines.hotkey(self,key,self.mode=="field" and not self.script,self.host) then return end
   end
   Input:keypressed(key)
 end

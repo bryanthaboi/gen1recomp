@@ -1,13 +1,15 @@
 -- The Wi-Fi Club's connection screen (wifi_club_app.c), on a system that has
 -- never been online: it asks whether to save the user information, looks for an
 -- access point, finds none, and asks whether to try again. The game puts it on
--- the touch screen. Nothing is really looked for.
+-- the touch screen. Nothing is really looked for, unless a desk names what the
+-- server has to offer: then it connects when the server does.
 local Art=require("src.core.game4.UiArt")
 local Binary=require("src.import.gen5.Binary")
 local Input=require("src.core.Input")
 local TextSpeed = require("src.core.game4.TextSpeed")
 local Sound=require("src.core.game4.field.Sound")
-local WifiClub={}
+local Link=require("src.core.game4.global.Link")
+local WifiClub={connected=2}
 WifiClub.__index=WifiClub
 local path,music="a/0/8/8",1149
 local frame=1/60
@@ -17,13 +19,13 @@ local fading=6*frame
 local searching=6
 local noAccessPoint="50099"
 local white={color={1,1,1},shadow={0.6,0.6,0.6}}
-local names={title=21,again=88,save=18,connecting=23,failed=5}
+local names={title=21,connect=17,again=88,save=18,connecting=23,failed=5}
 
-function WifiClub.open(game,done)
-  local self=setmetatable({game=game,done=done,time=0,shade=1,shading=-1},WifiClub)
+function WifiClub.open(game,done,needs)
+  local self=setmetatable({game=game,done=done,needs=needs,time=0,shade=1,shading=-1},WifiClub)
   game.audio:play(music,true)
-  self:notice(names.save)
-  self:ask(16,function(yes) if yes then self:connect() else self:leave(1) end end)
+  if needs then self:say(800,names.connect) else self:notice(names.save) end
+  self:ask(needs and 10 or 16,function(yes) if yes then self:connect() else self:leave(1) end end)
   game.fieldPanel=true
   game.menu=self
   return self
@@ -47,6 +49,12 @@ function WifiClub:ask(row,answer) self.question={row=row,no=false,answer=answer}
 function WifiClub:connect()
   self:say(800,names.connecting,true)
   self.searching=0
+  if not self.needs then return end
+  local terminal=Link.terminal(self.game)
+  self.link=Link.job(function()
+    local features=terminal:features()
+    return features and features[self.needs]
+  end)
 end
 
 -- The search is over: the notice can be put away after 30 updates.
@@ -126,7 +134,14 @@ function WifiClub:update(dt)
   end
   if self.searching then
     self.searching=self.searching+dt
-    if self.searching>=searching then self:fail() end
+    if not self.link then
+      if self.searching>=searching then self:fail() end
+    elseif self.shown>=#self.message then
+      local over,found=self.link()
+      if not over then return end
+      self.link=nil
+      if found then self:leave(WifiClub.connected) else self:fail() end
+    end
   end
 end
 

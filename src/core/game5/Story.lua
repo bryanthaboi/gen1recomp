@@ -5,6 +5,7 @@ local Scenes = require("src.core.game5.Scenes")
 local Opening = require("src.core.game5.script.Opening")
 local Script = require("src.core.game5.script.Script")
 local Services = require("src.core.game5.Services")
+local Ride = require("src.core.game5.field.Ride")
 local ReturnPoints = require("src.core.game5.field.ReturnPoints")
 local DSHooks = require("src.mods.DSHooks")
 local DSSpeech = require("src.mods.DSSpeech")
@@ -25,7 +26,10 @@ function Story.fieldMusic(g)
   if g.keptMusic and g.keptMusic.map==p.map then return g.keptMusic.track end
   g.keptMusic=nil
   local zone = g.field and g.field.zone and g.field:zone(p.map)
-  return mapMusic[p.map] or zone and (zone.songs and zone.songs[p.season or 1] or zone.music)
+  local ride=Ride.music(p,zone)
+  if ride then return ride end
+  local own = zone and require("src.mods.DSAudio").song(g,zone.id)
+  return own or mapMusic[p.map] or zone and (zone.songs and zone.songs[p.season or 1] or zone.music)
 end
 
 local function message(g, bank, id, species)
@@ -189,12 +193,7 @@ function Story.intro(g)
   say(g,430,7)
 end
 
-local function gift(g)
-  local p = g.player
-  say(g,430,11)
-  Scenes.cover(g,"field",12)
-  Scenes.reveal(g,16)
-  Scenes.gift(g,message(g,430,12))
+function Story.pickStarter(g)
   g:scene("starter")
   g.choice,g.choiceAt = nil,nil
   repeat
@@ -208,6 +207,16 @@ local function gift(g)
   g.audio:effect(1976)
   Scenes.timed(g,"takeball",82/60)
   g.gift,g.gifts,g.zoomAt,g.choiceAt,g.unzoomAt=nil,nil,nil,nil,nil
+  return g.choice
+end
+
+local function gift(g)
+  local p = g.player
+  say(g,430,11)
+  Scenes.cover(g,"field",12)
+  Scenes.reveal(g,16)
+  Scenes.gift(g,message(g,430,12))
+  Story.pickStarter(g)
   p.starter = starters[g.choice]
   local given=DSHooks.gift(g,{species=p.starter,level=5})
   p.party[1] = g.battle:mon(given.species,given.level)

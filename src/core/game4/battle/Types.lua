@@ -1,5 +1,6 @@
 -- Which types are good against which, and who stands on the ground.
 local Abilities = require("src.core.game4.battle.Abilities")
+local DSHooks = require("src.mods.DSHooks")
 local Types = {}
 
 function Types.is(mon,t)
@@ -37,6 +38,8 @@ local typeChart = {
   [17]={[1]=0.5,[7]=2,[8]=0.5,[14]=2,[17]=0.5},
 }
 
+function Types.matchup(kind,t) return (typeChart[kind] or {})[t] or 1 end
+
 -- The order in which the cartridge's table has the types an attack is strong
 -- or weak against. It only matters for how the damage is rounded.
 local sequence={[1]={0,15,3,2,14,6,5,17,8},[2]={13,12,1,6,5,8},[3]={12,3,4,5,7},[4]={10,13,12,3,6,5,8},
@@ -58,7 +61,7 @@ local function chart(kind,target,user)
   return function(t)
     if t==2 and (volatile.roost or low and kind==4) or t==17 and kind==14 and volatile.eyed then return 1 end
     if t==7 and seen and (kind==0 or kind==1) then return 1 end
-    return row[t] or 1
+    return DSHooks.matchup(kind,t) or row[t] or 1
   end
 end
 
@@ -71,8 +74,12 @@ end
 function Types.weigh(damage,kind,target,user)
   local against=chart(kind,target,user)
   if not against then return 0 end
+  local done={}
   for _,t in ipairs(sequence[kind] or {0,5,7,8,14,16}) do
-    if Types.is(target,t) then damage=math.max(1,math.floor(damage*against(t))) end
+    if Types.is(target,t) then done[t],damage=true,math.max(1,math.floor(damage*against(t))) end
+  end
+  for _,t in ipairs({target.primary,target.secondary}) do
+    if not done[t] and DSHooks.matchup(kind,t) then done[t],damage=true,math.max(1,math.floor(damage*against(t))) end
   end
   return damage
 end

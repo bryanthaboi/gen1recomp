@@ -130,6 +130,7 @@ local function rest(self,record)
   Forms.fold(self.cart,record)
   Roster.store(record,Roster.mon(self.cart,record))
 end
+Storage.rest=rest
 local function put(self,box,slot,record)
   local at=box*capacity+slot+1
   self.slots[at]=record
