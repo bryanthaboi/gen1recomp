@@ -347,7 +347,7 @@ if path then
   T.check(said:find("Vine",1,true),"new name is spoken")
   local leaf=d:mon(495,20)
   local count=#leaf.moves
-  _,p=event(6,2260,{leaf},{keys={"a","down","a","b"}})
+  _,p=event(6,2260,{leaf},{keys={"a","down","a","a"}})
   T.eq(#p.party[1].moves,count-1,"move deleter")
 
   local base=d:trainer(203).party[1]

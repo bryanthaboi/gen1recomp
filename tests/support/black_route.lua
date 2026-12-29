@@ -45,12 +45,12 @@ return function(g, choice, shot)
   local function settle()
     for _=1,420 do
       if g.mode=="encounter" then
-        local t=math.floor((g.time-g.since)*60+0.5)
+        local t=math.floor((g.time-g.encounter.started)*60+0.5)
         if t==8 or t==32 or t==40 or t==56 or t==64 or t==80 then
-          capture((g.encounter.trainer and "trainer-" or "grass-")..t)
+          capture((g.encounter.cutin and "trainer-" or "grass-")..t)
         end
-        if g.encounter.trainer and (t==90 or t==130 or t==190 or t==278 or t==340) then
-          capture(g.encounter.kind.."-vs-"..t)
+        if g.encounter.cutin and (t==90 or t==130 or t==190 or t==278 or t==340) then
+          capture("vs-"..g.encounter.opening.."-"..t)
         end
       elseif g.mode=="fade" then
         if math.abs(g.time-g.since-g.cover.fade/2)<0.001 then capture("fade-"..g.cover.view) end

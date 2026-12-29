@@ -895,6 +895,17 @@ world need the player to be idle in the field.
 | `mapOverview()` | Rows of tiles plus `x0` and `y0`, where the map starts on the shared outdoor grid. `markers` also has `trainer`, with `defeated`, `trainerId`, `name`, `facing`, `sprite` for `picture("person", …)` and an `id` that `npc` takes and that stays the same | Same. A few people in the stadiums have no picture and no `sprite` |
 | `liveMaps()`, `invalidateMap(map)` | The current map and its neighbours | Same |
 
+`rows[1]` of `mapOverview()` is the row `y = originY`, and its first letter is
+`x = originX`. Both are 0 but for a few maps of Black whose paths go below 0,
+such as Victory Road.
+
+Some of Black's maps, such as Victory Road and Skyarrow Bridge, have curved
+paths and no grid. `x` and `y` are the tile of the map there too: in `current()`,
+`position()`, `world.stepped`, `world.interacted`, `player.warped` and the
+`markers`. `mapOverview()` shows every tile a path covers, and paths that cross
+over each other share tiles. `current().rail` has the place on the path as
+`line`, `distance` and `lane`, and is absent anywhere else. `warpTo` can't land on a path.
+
 `replaceBlock` and `activeBlockAt` don't apply. DS maps are 3D models with
 no set of blocks to pick from. Spawned people last until the adventure is
 closed and are not saved.

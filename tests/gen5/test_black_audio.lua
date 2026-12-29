@@ -46,8 +46,10 @@ for _,id in ipairs({495,498,501,504,506,572,643}) do
   assert(#data>1024 and rate>=8000 and data:find("[^%z]"),"bad cry "..id)
 end
 local l,r={},{}
-local ids={1173,1003,1004,1007,1008,1009,1018,1037,1064,1085,1102,1128,1133,1146,1148,1149,1161,
+local ids={1173,1003,1004,1007,1008,1009,1018,1037,1064,1085,1102,1161,
   1300,1301,1302,1303,1304,1351,1352,1356,1357,1361,1368,1369,1382,1387,1383,1391,1923,1956,1957,1976,2037}
+for id=1114,1152 do ids[#ids+1]=id end
+ids[#ids+1]=1169
 for _,id in ipairs(ids) do
   local song=Sequence.new(archive,id,Cart.linearPan)
   local peak=0

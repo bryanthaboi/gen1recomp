@@ -468,7 +468,7 @@ function Formation.play(b)
     local result=fill(b,false)
     if result=="lose" then return result end
     if result=="win" then
-      if b.audio then b.audio:play(b.trainer and 1149 or 1148,true) end
+      if b.audio then b.audio:play(b.theme.win,true) end
       b:victory()
       return "win"
     end
