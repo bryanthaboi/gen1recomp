@@ -135,7 +135,7 @@ local layouts = {
     members={"BMD0","BCA0","BMA0","BTP0"}},
   [ship] = {size=9564, message="Missing or damaged event effect data. Please re-import Black.",
     members={"BMD0","BTA0"}},
-  [cutins] = {size=2384, count=53, message="Missing or damaged event effect data. Please re-import Black."},
+  [cutins] = {size=2384, count=53, message="Missing or damaged event effect data. Please re-import Black.", members={}},
   [phrases] = {size=7818, message="Missing or damaged word data. Please re-import Black.",
     members={1298,362,1104,88,52,92,138,88,206,94,64,20,170,188,242,188,110,170,174,218,96,24,66,142,264,86,58,226,18,
       156,536,200,36,72,152,6,36,26,28,62,82}},
@@ -196,6 +196,7 @@ for i, show in ipairs(shows) do
   layouts[path] = {size=show.size, count=6, message=musicalError, show=i}
 end
 for i = 1, 24 do layouts[boards].members[i] = 124 end
+for i = 1, 53 do layouts[cutins].members[i] = 36 end
 for i = 3, 36 do layouts[boardModel].members[i] = i < 17 and "BTA0" or "BTP0" end
 local files = {}
 Cart.files = {}
