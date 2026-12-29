@@ -934,6 +934,7 @@ function Game5:press(key)
   elseif m=="party" or m=="bag" or m=="services" then
     return require("src.core.game5.Apps").press(self,key)
   elseif m=="battle" then
+    if self.dualScreen and require("src.core.game5.battle.Press").busy(self.battle) then return end
     self.battle:press(key)
     self:checkBattle()
   end

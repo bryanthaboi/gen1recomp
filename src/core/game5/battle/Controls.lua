@@ -531,6 +531,7 @@ function Controls:lower(b,time)
     end
   end
   local shown=DSHooks.bottomVisible(b)
+  local dark=Press.shade(b)
   b=Press.screen(b) or b
   if BattleParty.owns(b.mode) then BattleParty.draw(self,b,time)
   elseif b.mode=="bag" then self:bag(b)
@@ -553,6 +554,10 @@ function Controls:lower(b,time)
     end
   end
   if not BattleParty.owns(b.mode) and b.mode~="bag" then Clock.draw(self.cart) end
+  if dark>0 then
+    g.setColor(0,0,0,dark)
+    g.rectangle("fill",0,0,256,192)
+  end
   g.setColor(white)
 end
 
