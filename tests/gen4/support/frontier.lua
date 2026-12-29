@@ -162,7 +162,7 @@ function Frontier.run(cart,p,opts)
           elseif not menu then screen.pressed={a=true} end
           if game.pc then screen:frame() end
           if not game.pc and not game.player then return self end
-        elseif self.screen then self.screen(self,screen)
+        elseif self.screen and self.screen(self,screen)~=false then idle=idle
         elseif screen.chosen then Frontier.scratch(screen)
         elseif screen.order then
           for _,slot in ipairs(self.team or {1,2,3}) do
