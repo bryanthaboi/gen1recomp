@@ -204,7 +204,7 @@ C[0x47] = function(s)
   s.prompt=nil
 end
 C[0x4c] = function(s) s.slots[s:byte()]=s.g.player.name end
-C[0x4d] = function(s) s.slots[s:byte()]=s.g.text:get(279,s:value()):gsub("{.-}","") end
+C[0x4d] = function(s) s.slots[s:byte()]=s.g.text:get(54,s:value()) end
 C[0x50] = function(s)
   local key,id=s:byte(),s:value()
   local machine=require("src.core.game5.Inventory").info(s.g.cart,id).machine
@@ -573,11 +573,15 @@ C[0x1d4] = function(s)
   s.g.textTop,s.focus=nil,nil
 end
 C[0x1b1] = function(s)
-  if s.fade=="reveal" or s.fade=="fastReveal" then s.g.blackHold=nil end
+  if s.fade=="reveal" or s.fade=="fastReveal" or s.fade=="whiteReveal" then s.g.blackHold=nil end
   if s.fade=="cover" then Scenes.cover(s.g,"field",8)
   elseif s.fade=="reveal" then Scenes.reveal(s.g,8)
   elseif s.fade=="fastCover" then Scenes.cover(s.g,"field",4)
   elseif s.fade=="fastReveal" then Scenes.reveal(s.g,4)
+  elseif s.fade=="whiteReveal" then Scenes.reveal(s.g,4,true)
+  elseif s.fade=="whiteCover" then
+    Scenes.cover(s.g,"field",4,true)
+    s.g.blackHold="white"
   else error("unknown fade") end
   s.fade=nil
 end
@@ -662,4 +666,6 @@ end
 require("src.core.game5.script.RoyalUnova").install(C)
 require("src.core.game5.script.City").install(C)
 require("src.core.game5.script.Shops").install(C)
+require("src.core.game5.script.Collectors").install(C)
+require("src.core.game5.script.Townsfolk").install(C)
 return C

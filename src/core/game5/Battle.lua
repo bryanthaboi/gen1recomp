@@ -462,6 +462,8 @@ function Battle:throwBall()
     b.caught=true
     local newEntry=true
     if b.kind=="wild" then
+      local date=require("src.core.game5.Clock").date(b.p)
+      foe.metOn={date.year%100,date.month,date.day}
       newEntry=not b:owned(foe.id)
       local claimed=box>0 and DSHooks.partyFull(b,foe,b:label(foe))
       if claimed then box,slot=0,nil
