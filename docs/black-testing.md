@@ -131,6 +131,14 @@ shortcut directly from source and packaged builds.
   preserved the move. The player then flew from Icirrus to Nimbasa
   and saved and reloaded there. Separate checks covered cave battle
   backgrounds, encounter timing and scripted steps.
+* **Relic Castle.** From Nimbasa, the player crossed Route 4 and
+  entered the castle from Desert Resort. The route used the west
+  stairs and four sand pits. After a loss, the player reloaded
+  before the last pit, healed with Oran Berries and won both
+  ambush battles. Quick save, reload and a fresh Continue restored
+  the player at Desert Resort (61, 32) with the return event complete.
+  Prepared checks covered walking and running on pit rims, taps,
+  ledges, blocked landings, save recovery and an interrupted exit.
 * **Battle presentation, formations and offline activities.** Targeted
   LuaJIT and LÖVE checks verified form, gender and shiny Pokémon sprites
   (`60` distinct form blocks in `a/0/0/4`), trainer portraits (`0..94`
@@ -164,8 +172,8 @@ shortcut directly from source and packaged builds.
 
 ## Known limits and remaining gaps
 
-* **Campaign frontier.** The verified route ends in Nimbasa City
-  after flying back from Icirrus. Other seasons on Twist
+* **Campaign frontier.** The verified route ends at Desert Resort
+  after leaving Relic Castle. Other seasons on Twist
   Mountain, the eighth badge, the Pokémon League, both credits
   sequences and postgame remain unverified.
 * **Raw `.sav` files.** Existing 512 KiB cartridge `.sav` files are not

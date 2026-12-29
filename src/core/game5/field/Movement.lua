@@ -575,6 +575,11 @@ function Movement.new(field,p,name,old)
       end
       local actor=assert(byId[command.id],"missing actor "..command.id)
       if command.at then play(actor,command.at)
+      elseif command.fall then
+        place(actor,command.x,command.y,command.dir)
+        actor.lift=command.fall
+        add(actor,40).fall=command.fall
+        a.fall=true
       elseif command.jump then
         local jump=add(actor,#jumpTo)
         jump.arc,jump.toX,jump.toY=jumpTo,command.x,command.y
@@ -610,7 +615,9 @@ local function advance(actor,time)
     if time<step.start then return end
     step.x,step.y = step.x or actor.x,step.y or actor.y
     local t = math.min(1,(time-step.start)/(step.stop-step.start))
-    if step.arc==jumpTo then
+    if step.fall then
+      actor.lift=step.fall*(1-t*t)
+    elseif step.arc==jumpTo then
       local tick=math.min(15,math.floor(time-step.start))
       actor.x=step.x+(step.toX-step.x)*tick/15
       actor.y=step.y+(step.toY-step.y)*tick/15

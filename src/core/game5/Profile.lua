@@ -1,6 +1,7 @@
 -- Only durable player state belongs here. The field and battle readers check
 -- map geometry and party data against the cartridge used for this session.
 local Field = require("src.core.game5.Field")
+local RelicCastle = require("src.core.game5.field.RelicCastle")
 local TextClip = require("src.core.TextClip")
 local Version = require("src.core.Version")
 local Profile = {schema=2}
@@ -103,7 +104,10 @@ local function location(p,field,legacy)
   if p.rail~=nil and (not tile or tile=="wall") and err=="Missing or damaged rail data. Please re-import Black." then
     return false,"rail"
   end
-  return tile=="floor" or tile=="grass"
+  if tile~="floor" and tile~="grass" then return false end
+  -- A walking player can stop on the rim, but the center must resolve
+  -- its fall before it can become a Continue position.
+  return not RelicCastle.falls(field,p,p.x,p.y,false)
 end
 
 local function valid(p,field,battle,legacy)

@@ -15,8 +15,9 @@ Press **F6** to switch between one screen and two stacked screens.
   both rivals, Route 1, catching, saving and Continue, plus a Snivy run
   across Twist Mountain in winter. The player earned the seventh
   badge in Icirrus City, climbed Dragonspiral Tower and flew back
-  to Nimbasa City after catching a Woobat. The eighth badge, Pokémon
-  League, credits and postgame remain unverified.
+  to Nimbasa City after catching a Woobat. The run continued through
+  Relic Castle and back to Desert Resort. The eighth badge, Pokémon
+  League, credits and postgame remain unverified in the campaign.
 
 HeartGold and Black support [API 3 mods](docs/mod-api-ds.md)
 that explicitly target them. Select a game in the launcher and open **Mods**

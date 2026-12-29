@@ -7,6 +7,7 @@ local RailRoute=require("src.core.game5.field.RailRoute")
 local StoneView=require("src.core.game5.field.StoneView")
 local Effects=require("src.core.game5.field.Effects")
 local IceGym=require("src.core.game5.field.IceGym")
+local RelicCastle=require("src.core.game5.field.RelicCastle")
 local TowerView=require("src.core.game5.field.TowerView")
 local Winter=require("src.core.game5.field.Winter")
 local Rails=require("src.core.game5.field.Rails")
@@ -22,6 +23,11 @@ local function camera(g)
   end
   local t = m and 1-m.elapsed/m.duration or 0
   local x,y = p.x+(m and t*m.x or 0),p.y+(m and t*m.y or 0)
+  if g.field.sand or RelicCastle.uses(p) then
+    if g.field.sand then x,y=RelicCastle.position(g.field) end
+    local cx,cy,k,s,c,inv=g.field:camera(p,x,y)
+    return cx,cy,k,s,c,inv,RelicCastle.height(g.field,p,x,y)
+  end
   if Winter.uses(p) then
     local cx,cy,k,s,c,inv=g.field:camera(p,x,y)
     return cx,cy,k,s,c,inv,Winter.focus(g.field,p,x,y)
@@ -54,6 +60,8 @@ function Route.project(g,x,y,h,rail,upper)
   elseif TowerView.uses(g.player) then
     if upper==nil and x==g.player.x and y==g.player.y then upper=g.player.upper end
     h=(h or 0)+TowerView.height(g.field,g.player,x,y,upper)-TowerView.cameraHeight(g.field,g.player,g.motion)
+  elseif g.field.sand or RelicCastle.uses(g.player) then
+    h=(h or 0)+RelicCastle.height(g.field,g.player,x,y)-level
   elseif level then
     h=(h or 0)+require("src.core.game5.field.IceGym").height(g.field,x,y)-level
   elseif StoneView.uses(g.player) then
@@ -119,6 +127,18 @@ function Route.unproject(g,x,y)
     return Winter.pick(g.field,g.player,level,at)
   elseif TowerView.uses(g.player) then
     return TowerView.pick(g.field,g.player,TowerView.cameraHeight(g.field,g.player,g.motion),at)
+  elseif g.field.sand or RelicCastle.uses(g.player) then
+    -- Intersect the touch ray with the continuous slope between
+    -- the flat floor and the center one tile below it.
+    local lo,hi=-16,0
+    for _=1,16 do
+      local mid=(lo+hi)/2
+      local gx,gy=at(mid-level)
+      local surface=RelicCastle.height(g.field,g.player,gx,gy)
+      if surface==mid then return gx,gy end
+      if surface<mid then hi=mid else lo=mid end
+    end
+    return at((lo+hi)/2-level)
   elseif level then
     local ice=require("src.core.game5.field.IceGym")
     for _,height in ipairs({112,108,100,96,88,72,56,48,40,24,8,0}) do
@@ -235,11 +255,16 @@ end
 -- Bound a tap to a local search even on large shared maps. Search one
 -- ring at a time, breaking equal-length ties by grass exposure and turns.
 -- Never treat a door or plot trigger as a shortcut to another destination.
-function Route.plan(g,target)
+function Route.plan(g,target,running)
   local p,field = g.player,g.field
   if RailCamera.uses(p) then return RailRoute.plan(g,target) end
   local cannons=target.cannon and require("src.core.game5.field.Cannons")
   local ice=IceGym.uses(p)
+  local sand=RelicCastle.uses(p)
+  local pit=sand and not target.use and not target.warp
+    and RelicCastle.falls(field,p,target.x,target.y,running)
+    and RelicCastle.pitAt(field,p,target.x,target.y)
+  local stop,length,remaining
   local start = {x=p.x,y=p.y,dir=p.dir,dist=0,cost=0,upper=p.upper}
   local function index(x,y,upper) return y*65536+x+(upper and 4294967296 or 0) end
   local queue,known = {start},{[index(p.x,p.y,p.upper)]=start}
@@ -249,6 +274,7 @@ function Route.plan(g,target)
     local node = queue[head]
     head = head+1
     if face and node.dist>best.dist then break end
+    if stop and node.dist>=length then break end
     local dx,dy = target.x-node.x,target.y-node.y
     local away = dx*dx+dy*dy
     local samePlane=TowerView.matchesPlane(target,node)
@@ -287,7 +313,18 @@ function Route.plan(g,target)
         kind,upper=tile,deck
         if kind=="wall" and field.ledge then kind,x,y=field:ledge(probe,x,y) end
       end
-      if floorTile(kind) then
+      if sand and floorTile(kind) and RelicCastle.falls(field,probe,x,y,running) then
+        -- A fall is a terminal step. Aim at the closest approach to
+        -- the requested pit, never through it or into a touching pit.
+        if pit and RelicCastle.pitAt(field,probe,x,y)==pit then
+          local left=math.abs(target.x-x)+math.abs(target.y-y)
+          local total=node.dist+1+left
+          if not stop or total<length or total==length and left<remaining then
+            stop={x=x,y=y,dist=node.dist+1,dir=d[1],from=node}
+            length,remaining=total,left
+          end
+        end
+      elseif floorTile(kind) then
         local key = index(x,y,upper)
         local prev = known[key]
         if not prev or prev.dist==node.dist+1 then
@@ -302,16 +339,19 @@ function Route.plan(g,target)
     end
   end
   local path = {}
+  if stop then best,nearest=stop,remaining end
   local node = best
   while node do path[node.dist+1],node = node,node.from end
-  return {nodes=path,index=1,goal=target,face=face,short=nearest~=0 and not face,liftHeight=p.liftHeight}
+  local route={nodes=path,index=1,goal=target,face=face,short=nearest~=0 and not face,liftHeight=p.liftHeight}
+  if sand then route.running,route.fall=running==true,stop end
+  return route
 end
 
 function Route.cancel(g)
   g.route,g.tapMark = nil,nil
 end
 
-function Route.tap(g,x,y)
+function Route.tap(g,x,y,running)
   if g.mode~="field" then return end
   Route.cancel(g)
   g.pending = nil
@@ -322,13 +362,16 @@ function Route.tap(g,x,y)
   -- Stepping onto it is the only way to activate its floor trigger.
   local trigger=p.map=="zone:114" and (target.x~=p.x or target.y~=p.y)
     and g.field:triggerAt(p,target.x,target.y)
+  if RelicCastle.uses(p) and (target.x~=p.x or target.y~=p.y) then
+    trigger=RelicCastle.pitAt(g.field,p,target.x,target.y)
+  end
   if not g.motion and not target.use and not target.warp and not target.cannon and not trigger and not target.slide then
     local sx,sy,size = Route.project(g,p.x,p.y,2,p.rail)
     if sx and math.abs(x-sx)<=8*size and y>=sy-14*size and y<=sy+8*size then
       return g:interact()
     end
   end
-  local route = Route.plan(g,target)
+  local route = Route.plan(g,target,running)
   if TowerView.uses(p) and route.short then return end
   if (target.cannon or target.stone) and not route.face then return end
   local last = route.nodes[#route.nodes]
@@ -356,15 +399,17 @@ function Route.update(g,dt)
     return Route.cancel(g)
   end
   if nextNode then
-    local dx=nextNode.x-p.x
+    local dx,dy=nextNode.x-p.x,nextNode.y-p.y
+    if RelicCastle.uses(p) and RelicCastle.falls(g.field,p,nextNode.x,nextNode.y,route.running)
+        ~=(route.fall==nextNode) then return Route.cancel(g) end
     if RailCamera.uses(p) then
       local kind,x,y,rail=g.field:step(p,nextNode.dir)
       if kind~="floor" or x~=nextNode.x or y~=nextNode.y or rail~=nextNode.rail then return Route.cancel(g) end
     elseif IceGym.uses(p) then
       local x,y=IceGym.preview(g.field,p,nextNode.dir)
       if x~=nextNode.x or y~=nextNode.y then return Route.cancel(g) end
-    elseif math.abs(dx)==2 then
-      local kind,lx,ly=g.field:ledge(p,p.x+dx/2,p.y)
+    elseif math.abs(dx)==2 or math.abs(dy)==2 then
+      local kind,lx,ly=g.field:ledge(p,p.x+dx/2,p.y+dy/2)
       if not kind or lx~=nextNode.x or ly~=nextNode.y then return Route.cancel(g) end
     else
       local kind,_,upper=g.field:tile(p,nextNode.x,nextNode.y)

@@ -38,6 +38,13 @@ end
 
 return function(C)
   C[0x65]=animate
+  C[0x247]=function(s)
+    local id,x,y,dir=s:value(),s:value(),s:value(),s:value()
+    assert(s.member==330 and s.entry==1 and id==2 and x==14 and y==24 and dir==0,
+      "unsupported falling actor")
+    Scenes.field(s.g,{script=s.r,commands={{id=id,fall=250,x=x,y=y,dir=facing[dir]}}})
+    commit(s,id)
+  end
   C[0x7b]=function(s)
     local id,x,height,y=s:value(),s:value(),s:value(),s:value()
     assert(s.zone.id==198 and s.entry==2 and id==1 and x==142 and height==0 and y==206,
@@ -209,7 +216,8 @@ return function(C)
     -- Option 4 selects the tower matrix (overlay 10 +0x1be68).
     -- Both scopes write the variable. The only supplied writer runs
     -- inside the Gym, before the tower matrix is loaded.
-    if option==4 then s:write(0x4035,value~=0 and 0x316 or 0) end
+    if option==4 then s:write(0x4035,value~=0 and 0x316 or 0)
+    elseif option==5 then s:write(0x4036,value~=0 and 0x1227 or 0) end
     p.fieldSettings=p.fieldSettings or {}
     p.fieldSettings[option]={value=value,scope=scope}
   end

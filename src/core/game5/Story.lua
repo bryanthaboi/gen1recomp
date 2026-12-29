@@ -487,7 +487,8 @@ local backward={up={0,1},down={0,-1},left={1,0},right={-1,0}}
 function Story.step(g,from)
   local p,field=g.player,g.field
   if p.stage<5 or not field.triggerAt then return false end
-  local trigger=field:triggerAt(p,p.x,p.y) or require("src.core.game5.script.Trainers").spotted(g)
+  local trigger=field:triggerAt(p,p.x,p.y,from and from.running)
+    or require("src.core.game5.script.Trainers").spotted(g)
   if not trigger then return false end
   local d=backward[p.dir]
   local before={map=p.map,x=p.x+d[1],y=p.y+d[2],dir=p.dir,rail=p.rail,upper=p.upper,liftHeight=p.liftHeight}

@@ -494,8 +494,107 @@ local function returnToNimbasa(g,input)
   assert(g.player.x==406 and g.player.y==469 and field.canUse(g.player,19))
 end
 
+local function throughCastle(g,input)
+  local walk,check,save=input.walk,input.check,input.save
+  local useOnLead,wait=input.useOnLead,input.wait
+  assert(g.player.map=="zone:62" and g.player.vars[0x40a7]==9)
+  walk(429,479)
+  check("South gate")
+  assert(g.player.map=="zone:90")
+  walk(4,14)
+  check("Route 4 return")
+  assert(g.player.map=="zone:326")
+  save()
+
+  walk(403,511)
+  check("Desert approach")
+  assert(g.player.map=="zone:157")
+  save()
+
+  walk(370,488)
+  check("Desert gate")
+  assert(g.player.map=="zone:159")
+  walk(4,1)
+  check("Desert Resort")
+  assert(g.player.map=="zone:158")
+  save()
+
+  walk(61,31)
+  check("Castle stairs")
+  save()
+
+  walk(61,30)
+  check("Castle arrival")
+  save()
+
+  assert(g.player.vars[0x409d]==2 and g.player.vars[0x409e]==1)
+  walk(61,29)
+  check("Relic Castle")
+  assert(g.player.map=="zone:160")
+  save()
+
+  walk(24,18)
+  walk(12,18)
+  walk(12,15)
+  walk(12,13)
+  walk(6,13)
+  walk(6,18)
+  check("Castle west stairs")
+  save()
+
+  assert(g.player.vars[0x409e]==1)
+  walk(7,20)
+  check("Castle lower stairs")
+  assert(g.player.map=="zone:161")
+  save()
+
+  walk(20,19)
+  check("Castle passage")
+  save()
+
+  assert(g.player.vars[0x40bd]==1)
+  walk(20,20)
+  walk(26,20)
+  walk(26,16)
+  check("First sand pit")
+  assert(g.player.map=="zone:162")
+  save()
+
+  walk(22,15)
+  walk(9,15)
+  walk(9,22)
+  walk(11,22)
+  check("Second sand pit")
+  assert(g.player.map=="zone:163")
+  save()
+
+  walk(11,19)
+  walk(10,21)
+  walk(10,23)
+  walk(8,23)
+  check("Third sand pit")
+  assert(g.player.map=="zone:164")
+  save()
+
+  for _=1,3 do
+    local p=g.player
+    if p.party[1].hp>=p.party[1].maxHp or (p.inventory[155] or 0)<1 then break end
+    useOnLead(155)
+    wait()
+  end
+  check("Castle recovery")
+  save()
+
+  walk(9,21)
+  check("Castle return")
+  assert(input.fought[224] and input.fought[227])
+  assert(g.player.map=="zone:158" and g.player.vars[0x409f]==1)
+  save()
+end
+
 return function(g,input)
-  if g.player.map=="zone:205" then return returnToNimbasa(g,input) end
+  if g.player.map=="zone:205" then returnToNimbasa(g,input) end
+  if g.player.map=="zone:62" then return throughCastle(g,input) end
   if g.player.map=="zone:107" then throughMountain(g,input) end
   if not g.player.badges[7] then throughSeventh(g,input) end
   enterTower(g,input)

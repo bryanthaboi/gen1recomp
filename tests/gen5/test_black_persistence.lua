@@ -209,6 +209,24 @@ if rom then
   g.player=Profile.new()
   g.player.name,g.player.stage,g.player.starter="Trainer",1,495
   g.player.party[1]=g.battle:mon(495,5)
+  -- The sand beside the pit is safe at rest. The center must finish its
+  -- fall before a save can be made or resumed there.
+  do
+    local traveler=copy(g.player)
+    traveler.stage,traveler.map,traveler.x,traveler.y=5,"zone:160",16,14
+    local castle={player=traveler,field=g.field,battle=g.battle}
+    local filePath="saves/black/slot6.lua"
+    T.check(Persistence.write(castle,"slot6"),"save beside the pit")
+    local safe=assert(fs.read(filePath))
+    T.same(Persistence.read(castle,"slot6"),traveler,"Continue beside the pit")
+    traveler.y=15
+    local ok,reason=Persistence.write(castle,"slot6")
+    T.check(not ok and reason=="invalid" and fs.read(filePath)==safe,"fall cannot replace safe slot")
+    fs.write(filePath..".bak",safe)
+    fs.write(filePath,Serializer.encode(traveler))
+    local rescue,hasSlot,usedBackup=Persistence.read(castle,"slot6")
+    T.check(hasSlot and usedBackup and rescue and rescue.y==14,"recover before the fall")
+  end
   local Services=require("src.core.game5.Services")
   Services.visit(g,1700000000)
   T.check(Services.valid(g.player,g.battle),"service state on field arrival")

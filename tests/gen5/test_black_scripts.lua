@@ -883,6 +883,39 @@ if path then
         game.scriptError or "summit return and next objective")
     end
   end
+  for _,abort in ipairs({true,false}) do
+    local game=session()
+    local p=game.player
+    p.map,p.x,p.y,p.dir="zone:165",14,24,"down"
+    p.vars[0x409d],p.vars[0x409e],p.vars[0x40bd]=2,1,1
+    game:event(function(self)
+      local _,err=Script.run(self,field:zone(p.map),1)
+      self.scriptError=err
+    end)
+    local played=false
+    for _=1,320 do
+      if not game.script then break end
+      if game.mode=="departure" then
+        if not played then
+          Scenes.update(game,0,true)
+          T.eq(game.mode,"departure","departure input lock")
+          played=true
+        end
+        if abort then field.departure.error="interrupted" end
+        game.time=game.since+game.duration
+        Scenes.update(game,game.duration)
+      elseif Scenes.active(game.mode) then Scenes.update(game,1/60,true)
+      else game:resume(true) end
+    end
+    T.check(played and not game.script and not field.departure,game.scriptError or "departure released")
+    if abort then
+      T.check(game.scriptError and game.scriptError:find("0x01A1",1,true)
+        and p.map=="zone:165" and p.x==14 and p.y==24 and not p.vars[0x409f],"departure rollback")
+    else
+      T.check(not game.scriptError and p.map=="zone:158" and p.x==61 and p.y==32
+        and p.vars[0x409f]==1,game.scriptError or "return from castle")
+    end
+  end
   for i=1,6 do
     local game=session()
     local p=game.player

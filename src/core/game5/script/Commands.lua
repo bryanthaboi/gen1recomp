@@ -48,7 +48,9 @@ C[0x1f] = function(s)
 end
 C[0x21] = function(s)
   local entry=s:word()
-  assert(not s.nextEntry and entry>0 and s.r.u16(s.pc)==0xc4,"unsupported arrival script")
+  local nextOp=s.r.u16(s.pc)
+  local pit=s.member==328 and entry==1 and nextOp==0xd8
+  assert(not s.nextEntry and entry>0 and (nextOp==0xc4 or pit),"unsupported arrival script")
   s.nextEntry=entry
 end
 C[0x23] = function(s) s.g.player.flags[s:value()]=true end
@@ -360,6 +362,11 @@ C[0xdd]=function(s)
   local entries=dex(s)
   s:write(s:word(),require("src.core.game5.menu.Records").count(entries))
 end
+C[0xd8]=function(s)
+  -- The mode 5 record at 0x2170fb0 selects variable 4036 and value 1227.
+  assert(s:value()==5,"unsupported map condition")
+  s:write(s:word(),s:read(0x4036)==0x1227 and 1 or 0)
+end
 C[0xdf]=function(s)
   local entries,id=dex(s),s:value()
   assert(id>=1 and id<=649,"invalid Pokédex species")
@@ -396,7 +403,9 @@ C[0xc4] = function(s)
   local id,x,height,y,dir=s:value(),s:value(),s:value(),s:value(),s:value()
   local summit=s.member==426 and s.entry==1 and s.nextEntry==4 and id==205 and x==179
       and height==3 and y==146 and dir==0 and s:read(0x40a7)==9
-  if summit then
+  local relic=s.member==330 and s.entry==1 and s.nextEntry==5 and id==158 and x==61
+      and height==0 and y==32 and dir==1 and s:read(0x409f)==1
+  if summit or relic then
     local field=s.g.field
     local map=field:mapName(id)
     s.target=assert(field:zone(map),"missing exterior")
@@ -468,6 +477,7 @@ require("src.core.game5.script.Trainers").install(C)
 require("src.core.game5.script.Gym")(C)
 require("src.core.game5.field.Coaster").install(C)
 require("src.core.game5.field.Lifts").install(C)
+require("src.core.game5.field.RelicCastle").install(C)
 local IceGym=require("src.core.game5.field.IceGym")
 IceGym.install(C)
 -- The trigger stores cardinal directions as 1..4. Action 32..35
@@ -488,15 +498,25 @@ C[0x195]=function(s)
   IceGym.activate(s.g,index)
 end
 require("src.core.game5.script.Musical").install(C)
+local function play(s,scene,id,param)
+  local ok,played,reason=pcall(scene.play,s.g,id,param)
+  if not ok or not played then
+    scene.release(s.g)
+    error(ok and (reason or "field scene failed") or played)
+  end
+end
+C[0x1a1]=function(s)
+  local id=s:value()
+  assert(s.member==316 and s.entry==5 and id==4,"unsupported departure")
+  play(s,require("src.core.game5.field.RelicExit"),id)
+  for _,actor in ipairs(s.g.field:pose(s.g.player).list) do
+    if actor.id==id then actor.hidden=true return end
+  end
+  error("missing departing actor")
+end
 require("src.core.game5.field.Wheel").install(C,function(s,id,param)
   if s.member==426 and s.entry==1 and id==13 and param==0 then
-    local summit=require("src.core.game5.field.Summit")
-    local ok,played,reason=pcall(summit.play,s.g,id,param)
-    if not ok or not played then
-      summit.release(s.g)
-      error(ok and (reason or "summit scene failed") or played)
-    end
-    return
+    return play(s,require("src.core.game5.field.Summit"),id,param)
   end
   assert(id==15 and param==0,"unsupported field scene "..id.."/"..param)
   assert(require("src.core.game5.field.Drawbridge").play(s.g,id,param))

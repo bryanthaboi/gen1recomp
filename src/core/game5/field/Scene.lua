@@ -7,6 +7,7 @@ local Effects = require("src.core.game5.field.Effects")
 local Forest = require("src.core.game5.field.Forest")
 local RailCamera = require("src.core.game5.field.RailCamera")
 local Wheel = require("src.core.game5.field.Wheel")
+local RelicCastle = require("src.core.game5.field.RelicCastle")
 local TowerView = require("src.core.game5.field.TowerView")
 local Winter = require("src.core.game5.field.Winter")
 local StoneView = require("src.core.game5.field.StoneView")
@@ -301,6 +302,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   local elevation=Forest.cameraHeight(self.field,p,motion)
   local cannons=zone.id==108 and require("src.core.game5.field.CannonView")
   local coaster=zone.id==63 and require("src.core.game5.field.CoasterView")
+  local sand=self.field.sand or RelicCastle.uses(p)
   local heroLift=0
   local ice=zone.id==114 and require("src.core.game5.field.IceGym")
   local ride=cannons or coaster
@@ -309,6 +311,13 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   elseif ice then
     if motion then playerX,playerY,elevation=ice.position(self.field,p,motion)
     else elevation=ice.height(self.field,playerX,playerY) end
+  elseif sand then
+    local tx,ty,h=RelicCastle.position(self.field)
+    if tx then playerX,playerY=tx,ty end
+    elevation=RelicCastle.height(self.field,p,playerX,playerY)
+    -- Keep the camera on the surface as the player sinks or drops
+    -- into the room below. Only the sprite follows the fall.
+    if h then heroLift=h-elevation end
   end
   local x,y,scale,s,c,inv = self.field:camera(p,playerX,playerY)
   local wheel=p.map=="zone:64" and self.field.wheelScene
@@ -485,6 +494,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     for _,npc in ipairs(pose and pose.list or self.field:actors(p)) do
       local tex = Wheel.actorTexture(self.field,p,npc)
       if tex and not ((lifts or ice) and tex==0) and not npc.hidden and (zone.id~=97 or lifts.visible(self.field,p,npc))
+          and not (self.field.departure and npc.id==self.field.departure.id)
           and (npc.kind~="gift" or not self.field.messy) then
         local level=lifts and lifts.actorLevel(self.field,p,npc,time)
           or ride and ride.height(self.field,p,npc.x,npc.y)
@@ -493,6 +503,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
           or roof and Effects.roof(self.field,p,npc.x,npc.y)
           or winter and Winter.height(self.field,p,npc.x,npc.y)
           or tower and TowerView.height(self.field,p,npc.x,npc.y)
+          or sand and RelicCastle.height(self.field,p,npc.x,npc.y)
         actor(tex,npc.dir,npc.frame or 0,npc.x,npc.y,npc.lift,npc.textureIndex,false,npc.rail,level)
         if npc.icon then icon=npc end
       end
@@ -532,6 +543,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
         or stones and StoneView.height(self.field,p,icon.x,icon.y)
         or winter and Winter.height(self.field,p,icon.x,icon.y)
         or tower and TowerView.height(self.field,p,icon.x,icon.y)
+        or sand and RelicCastle.height(self.field,p,icon.x,icon.y)
         or roof and Effects.roof(self.field,p,icon.x,icon.y) or Forest.height(self.field,p,icon.x,icon.y)
       local dx,dy,dz=(icon.x-x)*16,level-elevation,(icon.y-y)*16
       if cam then dx,dy,dz=RailCamera.offset(cam,icon.rail,icon.x,icon.y) end
@@ -554,6 +566,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     if part[3].smoke then g.setDepthMode("lequal",false) end
   end
   g.pop()
+  if self.field.departure then require("src.core.game5.field.RelicExit").draw(self.field,time) end
   if self.field.street and not self.field.hideActors then
     require("src.core.game5.field.StreetCrowd").bubbles(self.field,p)
   end

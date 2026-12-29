@@ -3,7 +3,8 @@
 -- BLACK_ROM=<IRBO> luajit tests/gen5/test_black_progress.lua
 -- BLACK_CHECKPOINT also accepts the third, fifth, sixth and seventh Gym
 -- exits, the cave exit and the Icirrus Center exit before the seventh Gym.
--- The mountain crossing uses the winter map.
+-- The mountain crossing uses the winter map. After the summit, the
+-- tower exit and the Fly landing in Nimbasa are also accepted.
 local checkpoint,rom=os.getenv("BLACK_CHECKPOINT"),os.getenv("BLACK_ROM")
 if not rom then return end
 love=require("tests.love_stub")
@@ -67,8 +68,10 @@ local function wait(catchId)
         for i,m in ipairs(b.hero.moves) do
           if m.pp>0 and (b:move(m.id).power==0)==defend then slot=i break end
         end
-        -- Use Cut against the bugs, but Leaf Blade against the rock type.
-        if castelia and b.foe.id~=557 and b.hero.moves[4]
+        -- Conserve Leaf Blade for the second half of the castle fights.
+        local guard=b.opponent and (b.opponent.id==224 or b.opponent.id==227)
+        local cut=castelia and b.foe.id~=557 or guard and (b.foe.id==568 or b.foe.id==510)
+        if cut and b.hero.moves[4]
             and b.hero.moves[4].id==15 and b.hero.moves[4].pp>0 then slot=4 end
         press(b.cursor==slot and "z" or "right")
       else press("z") end
@@ -191,7 +194,13 @@ local input={
 local function afterTower()
   require("tests.support.black_late")(g,input)
   g:reset()
-  print("PASS Black through the mountain catch and Fly to Nimbasa")
+  g=Game5.new()
+  g:init(cart,{})
+  continueGame()
+  assert(g.player.map=="zone:158" and g.player.x==61 and g.player.y==32)
+  assert(g.player.vars[0x409f]==1)
+  g:reset()
+  print("PASS Black through the castle return and Continue")
 end
 local function late()
   require("tests.support.black_late")(g,input)
@@ -209,7 +218,8 @@ local function middle()
   g:reset()
   print("PASS Black through the sixth Gym exit")
 end
-if checkpoint and g.player.map=="zone:205" and g.player.badges[7] and g.player.vars[0x40a7]==9 then
+if checkpoint and g.player.badges[7] and g.player.vars[0x40a7]==9 and (
+    g.player.map=="zone:205" or g.player.map=="zone:62" and g.player.x==406 and g.player.y==469) then
   return afterTower()
 end
 if checkpoint and g.player.badges[6] and (

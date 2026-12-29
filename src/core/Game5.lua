@@ -8,6 +8,7 @@ local FixedStep = require("src.core.FixedStep")
 local DeferredWrite = require("src.core.DeferredWrite")
 local Zoom = require("src.render.Zoom")
 local Volume = require("src.core.ds.Volume")
+local RelicCastle = require("src.core.game5.field.RelicCastle")
 local Rails = require("src.core.game5.field.Rails")
 local Route = require("src.core.game5.field.Route")
 local IceGym = require("src.core.game5.field.IceGym")
@@ -394,12 +395,19 @@ function Game5:walk(dir)
   end
   if kind=="floor" or kind=="grass" then
     if kind=="grass" then self.audio:effect(1657) end
-    local from = (ledge or p.map=="zone:155" or p.map=="zone:208" or IceGym.uses(p) or usesPaths(p))
+    local running=Input:isDown("b")
+    local sand=RelicCastle.uses(p)
+    local from = (sand or ledge or p.map=="zone:155" or p.map=="zone:208" or IceGym.uses(p) or usesPaths(p))
       and {x=p.x,y=p.y,upper=p.upper,rail=p.rail} or nil
+    if sand then
+      -- A planned route depends on whether the first pit rim is safe.
+      if self.route and self.route.running~=nil then running=self.route.running end
+      from.dir,from.running=dir,running
+    end
     -- One input and one landing. Interpolate over both tiles at walking speed.
     local distance = ledge and 2 or 1
     self.motion = {x=-d[1]*distance,y=-d[2]*distance,from=from,elapsed=0,
-      duration=distance*(Input:isDown("b") and 0.095 or 0.16),kind=kind,ledge=ledge}
+      duration=distance*(running and 0.095 or 0.16),kind=kind,ledge=ledge}
     p.x,p.y,p.upper,p.rail = x,y,upper,rail
   elseif type(kind)=="table" or kind=="end" then
     self.blocked = dir
@@ -725,6 +733,8 @@ function Game5:step(dt)
   for _,button in ipairs(keys) do
     if Input:wasPressed(button) then key=button break end
   end
+  -- The B press can arrive in the same frame as the tap it modifies.
+  if key=="b" and self.route and self.route.running and self.route.index==1 then key=nil end
   if self.motion then
     local motion=self.motion
     motion.elapsed=motion.elapsed+dt
@@ -797,7 +807,7 @@ function Game5:pointer(x,y)
       Route.cancel(self)
       return self:press("start")
     end
-    return Route.tap(self,sx,sy)
+    return Route.tap(self,sx,sy,Input:isDown("b"))
   end
   if self.dualScreen then
     local m=self.mode
@@ -904,6 +914,9 @@ function Game5:reset()
   if self.done then return end
   self.done=true
   self.clock:endFrame()
+  if self.field and self.field.departure then
+    cleanup(require("src.core.game5.field.RelicExit").release,self)
+  end
   if self.field then cleanup(Story.clearStreet,self) end
   cleanup(Lifecycle.close,self)
   DeferredWrite.flush("options")

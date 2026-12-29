@@ -16,7 +16,9 @@ earned the sixth badge, crossed Twist Mountain in winter and beat the
 Icirrus Gym Leader. With seven badges, the player climbed Dragonspiral
 Tower, returned to the entrance and resumed there with Continue.
 Back inside Twist Mountain, the player caught a Woobat, taught it
-Fly with HM02 and flew to Nimbasa City.
+Fly with HM02 and flew to Nimbasa City. From there, the player
+crossed Route 4, descended through Relic Castle and resumed at
+Desert Resort with Continue.
 See the [playtest notes](black-testing.md) for what each check covered.
 
 In Nimbasa Gym, stand at a platform and press **Up** to board. If a
@@ -64,6 +66,11 @@ Wild Pokémon can appear as you walk across cave floors. To use Fly,
 teach it to a compatible party member from the Bag. Go outdoors,
 open **Party**, press **Select** and choose **Fly** to see destinations
 you've visited.
+
+In Relic Castle, walk around the edge of a sand pit to stay on the
+same floor. Stepping on the center or running onto the sand pulls
+you down. If you use touch controls, release the run button before
+tapping to walk. Wait until you land and regain control to save.
 
 ## Launch from source
 

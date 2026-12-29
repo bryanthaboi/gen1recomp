@@ -281,12 +281,15 @@ local function contains(rect,x,y)
   return x>=rect.x and x<rect.x+rect.width and y>=rect.y and y<rect.y+rect.height
 end
 
-function Field:triggerAt(p,x,y)
+function Field:triggerAt(p,x,y,running)
   local z = self:zone(p.map)
   if not z then return end
   for _,trigger in ipairs(z.triggers) do
     if trigger.rail==p.rail and contains(trigger,x,y) and (p.vars and p.vars[trigger.var] or 0)==trigger.value then
-      return trigger
+      if z.id<160 or z.id>164 or self:attribute(p,x,y)~=124
+        or require("src.core.game5.field.RelicCastle").active(p,trigger,x,y,running) then
+        return trigger
+      end
     end
   end
 end
@@ -504,14 +507,17 @@ end
 -- A ledge is still a wall for interactions, scripts and save validation.
 -- Only a walking step from its high side can reach the lower tile.
 function Field:ledge(p,x,y)
-  if p.upper or p.rail or p.y~=y or math.abs(x-p.x)~=1 then return end
-  local dx=x-p.x
-  if self:attribute(p,x,y)~=(dx==1 and 114 or 115) then return end
+  if p.upper or p.rail then return end
+  local dx,dy=x-p.x,y-p.y
+  if math.abs(dx)+math.abs(dy)~=1 then return end
+  local down=p.map=="zone:160" or p.map=="zone:161"
+  local attr=dx==1 and 114 or dx==-1 and 115 or dy==1 and down and 117
+  if not attr or self:attribute(p,x,y)~=attr then return end
   if self:tile(p,x,y)~="wall" or self:objectAt(p,x,y) then return end
-  local landing=x+dx
-  local kind=self:tile(p,landing,y)
-  if (kind=="floor" or kind=="grass") and not self:objectAt(p,landing,y) then
-    return kind,landing,y
+  local lx,ly=x+dx,y+dy
+  local kind=self:tile(p,lx,ly)
+  if (kind=="floor" or kind=="grass") and not self:objectAt(p,lx,ly) then
+    return kind,lx,ly
   end
 end
 
