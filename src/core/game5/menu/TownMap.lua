@@ -7,7 +7,7 @@ local Buttons=require("src.core.game5.menu.Buttons")
 local TownMap={art="a/0/8/5",data="a/0/8/6",quiet=true}
 local floor,min,max=math.floor,math.min,math.max
 local common="a/0/8/3"
-local missing="Missing or damaged Town Map data. Please re-import Black."
+local missing="Missing or damaged Town Map data. Please re-import the game."
 local none,cx,cy=65535,128,96
 local cache=setmetatable({},{__mode="k"})
 

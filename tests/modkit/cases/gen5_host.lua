@@ -15,6 +15,12 @@ local Session=require("src.core.SessionLifecycle")
 local Loader=require("src.mods.Loader")
 local Lifecycle=require("src.core.game5.Lifecycle")
 local Serializer=require("src.core.SaveSerializer")
+local Cart=require("src.import.gen5.Cart")
+local icons=require("src.mods.gen5.Content").icons
+for _,edition in ipairs({"black","white"}) do
+  local ctx={game={cart=Cart.new(nil,edition)},id=function() return "PIKACHU" end}
+  T.eq(icons.read(ctx,25),edition.."/icons/PIKACHU","icon path follows the imported "..edition.." cartridge")
+end
 local field,font=Field.new,Font.new
 Field.new=function()
   return {boardData={days={}},mapName=function(_,id) return id end,
@@ -171,7 +177,7 @@ T.check(probe.world().x==3 and probe.world().block.tileSize==16,"detached field 
 local b=g.battle
 local mon={id=495,level=5,hp=17,maxHp=20,item=1,moves={{id=33,pp=5}}}
 g.player.party[1]=mon
-g.player.party[2]={id=83,egg=true,level=1,hp=10,maxHp=10,moves={}}
+g.player.party[2]={id=83,egg=true,friendship=20,level=1,hp=10,maxHp=10,moves={}}
 g.player.badges[1],g.player.badges[3]=true,true
 T.check(probe.world().badges==2 and probe.world().partyCount==2,"field counters")
 local banks={[70]={[495]="Snivy",[83]="Farfetch'd"},[54]={[1]="Master Ball"},[203]={[33]="Tackle"}}
@@ -186,6 +192,7 @@ T.check(party[1].species=="SNIVY" and party[1].name=="Snivy","party identifiers"
 T.eq(party[1].item,"MASTER_BALL","held item")
 T.eq(party[1].moves[1].id,"TACKLE","move identifier")
 T.check(party[2].isEgg and not party[2].item,"egg and absent item")
+T.eq(party[2].eggCycles,20,"egg cycles come from the egg's friendship counter")
 g.player.party[2]=nil
 party[1].moves[1].pp=1
 T.eq(probe.party()[1].moves[1].pp,5,"party moves copied")
@@ -193,6 +200,7 @@ T.eq(party[1].stats.specialDefense,6,"party stats")
 T.eq(party[1].experience.next,216,"party experience")
 b.data.personal=personal
 b.begin=function(self)
+  self.p=g.player
   self.hero,self.foe=mon,{id=504,level=3,hp=12,maxHp=13,moves={}}
   self.turn,self.mode=1,"commands"
   self.panel,self.age,self.elapsed=0,0,0

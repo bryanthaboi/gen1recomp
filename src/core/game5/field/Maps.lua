@@ -1,4 +1,4 @@
--- Black's zone table links to matrices, event files and area texture sets.
+-- The zone table links to matrices, event files and area texture sets.
 -- Cell coordinates are shared by rendering and collision. A matrix with a
 -- second plane assigns ownership per cell, including scenery-only cells.
 local Binary = require("src.import.gen5.Binary")
@@ -198,6 +198,15 @@ function Maps.zone(field,id)
       width=r.u16(at+14),height=r.u16(at+16)}
     if r.u16(at+6)==1 then railPosition(z.warps[i],r,at+8) end
     at = at+20
+  end
+  -- Both cartridges store the Black City destination in the Route 14
+  -- and Route 15 gates. White Forest has matching north and west anchors.
+  if field.cart.version=="white" and (id==375 or id==379) then
+    z.place=113 -- White Gate
+    for i=0,z.warpCount-1 do
+      local w=z.warps[i]
+      if w.zone==0 then w.zone=424 end
+    end
   end
   for i=1,r.u8(7) do
     z.triggers[i] = {id=i-1,script=r.u16(at),value=r.u16(at+2),var=r.u16(at+4),facing=r.u16(at+6),

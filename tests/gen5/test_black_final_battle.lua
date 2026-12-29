@@ -1,13 +1,17 @@
 -- Prepared castle encounters only. Run the battle and party sections
 -- of the player's script without running the cinematics or granting flags.
-local path=os.getenv("BLACK_ROM")
-if not path then print("Black castle battles skipped (set BLACK_ROM)") return end
+-- Use WHITE_ROM and pass "white" to exercise the other trainer and catch.
+local version=...=="white" and "white" or "black"
+local path=os.getenv(version:upper().."_ROM")
+if not path or path=="" then return end
 love=require("tests.love_stub")
 love.audio=nil
 local T=require("tests.harness")
-require("src.core.GameVersion").set("black")
+local species=version=="white" and 644 or 643
+local caughtKey=tostring(species)
+require("src.core.GameVersion").set(version)
 local file=assert(io.open(path,"rb"))
-local cart=require("src.import.gen5.Cart").open(file:read("*a"))
+local cart=require("src.import.gen5.Cart").open(file:read("*a"),version)
 file:close()
 local g=require("src.core.Game5").new()
 g:init(cart,{blackMusicVol=0,blackSfxVol=0})
@@ -19,7 +23,7 @@ local zone=g.field:zone("zone:278")
 local r=require("src.import.gen5.Binary").reader(cart:member("a/0/5/7",zone.script))
 local p,s
 local function prepare(count)
-  p=Profile.new()
+  p=Profile.new(version)
   p.name,p.stage,p.starter="Test",5,495
   for i,id in ipairs({445,497,506,504,510,513}) do
     if i<=count then p.party[i]=b:mon(id,100,31) end
@@ -101,16 +105,16 @@ wild(function() g:press("down") g:press("a") end)
 T.check(s.result=="run" and s:read(0x8010)==1 and #p.party==1 and not p.flags[661],
   "leave the dragon available")
 wild(function() g:press("a") end)
-T.check(s.result=="win" and s:read(0x8010)==2 and not p.caught["643"],"defeat is not a capture")
+T.check(s.result=="win" and s:read(0x8010)==2 and not p.caught[caughtKey],"defeat is not a capture")
 wild(capture)
 local dragon=b.foe
-T.check(s.result=="caught" and s:read(0x8010)==0 and dragon.id==643 and dragon.level==50,"retry capture")
-T.check(p.flags[661] and p.caught["643"] and p.party[2]==dragon and dragon.ball==1,"record the actual catch")
+T.check(s.result=="caught" and s:read(0x8010)==0 and dragon.id==species and dragon.level==50,"retry capture")
+T.check(p.flags[661] and p.caught[caughtKey] and p.party[2]==dragon and dragon.ball==1,"record the actual catch")
 decide({})
 T.check(p.party[1]==dragon and count(dragon)==1,"open slot leads without a second copy")
 
 prepare(6)
-local older=b:mon(643,50,31)
+local older=b:mon(species,50,31)
 p.boxes[1]={[1]=older}
 wild(capture)
 dragon=b.foe
@@ -154,7 +158,7 @@ local function trainer(heal,start,stop,id,lead)
   T.check(s.result=="win" and s:read(0x8010)==1,"trainer result "..id)
   T.check(#p.party==6 and count(dragon)==1 and count(third)==1,"roster after "..id)
 end
-trainer(0xbd4,0x95c,0x98d,587,644)
+trainer(0xbd4,0x95c,0x98d,version=="white" and 586 or 587,version=="white" and 643 or 644)
 trainer(0x1035,0x1186,0x1192,232,563)
 
 prepare(6)
@@ -188,7 +192,7 @@ wild(function()
   elseif b.mode=="bag" then for _=1,4 do if b.mode=="bag" then g:press("b") end end
   else g:press("down") g:press("a") end
 end)
-T.check(attempted and s.result=="run" and p.inventory[1]==1 and not p.caught["643"] and p.flags[661],
+T.check(attempted and s.result=="run" and p.inventory[1]==1 and not p.caught[caughtKey] and p.flags[661],
   "full storage removes the actor without spending a ball or inventing a capture")
 local last=table.remove(p.party)
 run(0x1a77)
@@ -201,7 +205,7 @@ T.eq(s:read(0x8010),0,"last box space alone permits capture")
 prepare(1)
 p.party[1]=b:mon(495,5,0)
 wild(attack)
-T.check(s.result=="lose" and s.done and p.map=="home" and not p.caught["643"],"blackout on defeat")
+T.check(s.result=="lose" and s.done and p.map=="home" and not p.caught[caughtKey],"blackout on defeat")
 T.check(#p.party==1 and p.party[1].hp==p.party[1].maxHp and not next(p.boxes),"loss leaves no copy")
 g:reset()
-T.finish("Black castle battles")
+T.finish(cart.soundProfile.name.." castle battles")

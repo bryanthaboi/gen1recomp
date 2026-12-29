@@ -1,10 +1,10 @@
 # G1R Deluxe aka Gen1Recomp
 
-A native LÖVE2D recreation of Poke Red, Blue, Yellow, Gold, Silver, Crystal, FireRed, LeafGreen, Ruby, Sapphire, Emerald, HeartGold, SoulSilver, and Black.
+A native LÖVE2D recreation of Poke Red, Blue, Yellow, Gold, Silver, Crystal, FireRed, LeafGreen, Ruby, Sapphire, Emerald, HeartGold, SoulSilver, Black, and White.
 The engine and map behavior are hand-written Lua; game data and graphics are 
 decoded from a ROM supplied by the player.
 
-The launcher includes three DS games. Each has its own save slots.
+The launcher includes four DS games. Each has its own save slots.
 Press **F6** to switch between one screen and two stacked screens.
 
 - [HeartGold](docs/heartgold.md) runs from New Bark Town through the
@@ -17,12 +17,19 @@ Press **F6** to switch between one screen and two stacked screens.
   run from the automatic save earned the National Pokédex, won the
   League rematches and verified the Hall of Fame record after the
   second credits sequence.
+- [White](docs/white.md) uses the same Gen 5 engine as Black. Import your
+  English White cartridge to play with White Forest, Thundurus and Zekrom.
+  All three starters passed the first catch, save and Continue checks.
+  A winter run with Snivy earned all eight badges, caught Zekrom and
+  reached both endings. Continue restored the Hall of Fame record.
+  Each edition keeps its own cartridge data and saves. Both Unova games
+  are in development.
 
 The DS games have an online [Union Room](docs/union-room.md) for battles and trades,
 and a Wi-Fi Club for players who have each other's Friend Code.
 The launcher's **ONLINE** tab does not support them.
 
-All three DS games support [API 3 mods](docs/mod-api-ds.md)
+All four DS games support [API 3 mods](docs/mod-api-ds.md)
 that explicitly target them. Select a game in the launcher and open **Mods**
 to manage it. Try the [DS Step Journal](mods/examples/example_ds_journal/).
 
@@ -93,7 +100,7 @@ And before you say, "that's not a recomp", you're wrong. Recomp is an acronym. *
 ## What this is
 
 G1R Deluxe aka Gen1Recomp is a native LÖVE2D recreation of Pokemon Red, Blue, Yellow, Gold,
-Silver, Crystal, FireRed, LeafGreen, Ruby, Sapphire, Emerald, HeartGold, SoulSilver, and Black. The engine and
+Silver, Crystal, FireRed, LeafGreen, Ruby, Sapphire, Emerald, HeartGold, SoulSilver, Black, and White. The engine and
 map behavior are hand-written Lua, ported from the [pret](https://github.com/pret)
 disassemblies & C. Game data, graphics, and audio programs are decoded on first
 launch from a ROM you supply.
@@ -117,8 +124,8 @@ imported side by side. Gen 2 support is still under construction.
    game starts automatically.
 4. Repeat for any other game you own. Each one gets its own tab in the launcher.
 
-For the DS games, choose **HeartGold**, **SoulSilver** or **Black** under **Games** and
-select the matching untrimmed `.nds` file. Press the cartridge to play
+For the DS games, open **Games**, choose **HeartGold**, **SoulSilver**, **Black** or **White**
+and select the matching untrimmed `.nds` file. Press the cartridge to play
 once the import finishes. Re-import older incomplete Black caches once.
 Read [Black saves and upgrades](docs/black.md#saves-and-upgrades) before changing builds.
 
@@ -126,7 +133,7 @@ Only the English revisions listed below are accepted. The importer checks the
 SHA-1 before creating any game data. FireRed, LeafGreen, Ruby, Sapphire, and Emerald support is in beta.
 HeartGold has to be the US version. SoulSilver can be the US or the European
 English one, but importing a US copy has not been tested yet.
-Black is still in development. White is not supported.
+Black and White each require their own English USA/Europe release.
 
 | Game | Revision | ROM size | SHA-1 |
 | --- | --- | --- | --- |
@@ -152,6 +159,7 @@ Black is still in development. White is not supported.
 | SoulSilver | US (IPGE) | 128 MiB | `f8dc38ea20c17541a43b58c5e6d18c1732c7e582` |
 | SoulSilver | European English, Rev 10 (IPGE) | 128 MiB | `27a25c23aa1c0ecabe48a30a004b96c9dbc97730` |
 | Black | English USA/Europe (IRBO) | 256 MiB | `26ad0b9967aa279c4a266ee69f52b9b2332399a5` |
+| White | English USA/Europe (IRAO) | 256 MiB | `bc696a0dfb448c7b3a8a206f0f8214411a039208` |
 
 **Platform notes:** [Linux](docs/platforms/linux.md),
 [iOS](docs/platforms/ios.md), [Xbox Dev Mode](docs/platforms/xbox.md),
@@ -181,7 +189,7 @@ a flagged file on [VirusTotal](https://www.virustotal.com).
 
 L and R work in Gen 3, HeartGold and SoulSilver. X and Y are for the DS games.
 X opens the field menu. Y uses registered item 1 in HeartGold and SoulSilver,
-where `U` or R + Y uses item 2. In Black, Y opens the Ready list.
+where `U` or R + Y uses item 2. In Black and White, Y opens the Ready list.
 
 Rebind any of these in-game under **OPTIONS > CONTROLS**. In
 [HeartGold](docs/heartgold.md#keys-and-buttons) and
@@ -194,10 +202,10 @@ Rebind any of these in-game under **OPTIONS > CONTROLS**. In
 | `2`       | Cycle COLORS in Gen 1–3                                |
 | `3`       | Cycle TILT in the Gen 1–3 overworld                     |
 | `4`       | Cycle ZOOM through every level (free-roam overworld)   |
-| `F1` / `F2` | Save / load in Gen 1–3 and Black. In HeartGold and SoulSilver, save from the field menu and choose Continue at the title. |
+| `F1` / `F2` | Save / load in Gen 1–3, Black and White. In HeartGold and SoulSilver, save from the field menu and choose Continue at the title. |
 | `F3` | Toggle the frame profiler. In Black, export the last save as a cartridge `.sav` to `exports/black/`. |
 | `F6` | Toggle one or two screens in the DS games |
-| `F10`     | Toggle the mod manager in Gen 1–3. In Black, use Options to return to the launcher. |
+| `F10`     | Toggle the mod manager in Gen 1–3. In Black and White, use Options to return to the launcher. |
 
 COLORS, TILT, ZOOM, SHADER FX, GAME SPEED, and VOID FILL are also in the
 Options menu and persist in `options.lua`.

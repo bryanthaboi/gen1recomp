@@ -1,9 +1,10 @@
 # What Gen 4 and Gen 5 add
 
-HeartGold, SoulSilver and Black reuse the hook, event and registry names of
+HeartGold, SoulSilver, Black and White reuse the hook, event and registry names of
 Gen 1 to 3. This page lists the calls and data a mod sees there for the first
 time. For what each game serves, read the [capability matrix](mod-api-ds.md#capability-matrix).
-Everything said about HeartGold also holds for SoulSilver.
+The HeartGold examples also apply to SoulSilver, and the Black examples
+also apply to White.
 
 ## Manifest
 
@@ -12,12 +13,14 @@ Everything said about HeartGold also holds for SoulSilver.
 | `heartgold` | HeartGold |
 | `soulsilver` | SoulSilver |
 | `gen4` | HeartGold and SoulSilver |
-| `black`, `gen5` | Black |
+| `black` | Black |
+| `white` | White |
+| `gen5` | Black and White |
 
 All of them need `"api": 3`. `all` covers Gen 1 to 3 only, so name the DS games too.
 A mod that lists only `heartgold` does not run on SoulSilver.
 `mod.generation` is `4` or `5`. In an open adventure,
-`mod.storage:context(mod.game).gameVersion` tells the two Johto games apart.
+`mod.storage:context(mod.game).gameVersion` identifies the edition.
 
 ## World calls
 

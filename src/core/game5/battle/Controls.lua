@@ -10,6 +10,7 @@ local Animation = require("src.import.gen5.Animation")
 local Tutorial = require("src.core.game5.battle.Tutorial")
 local Panel = require("src.core.game5.battle.BattlePanel")
 local BattleParty = require("src.core.game5.battle.BattleParty")
+local Press = require("src.core.game5.battle.Press")
 local Formation = require("src.core.game5.battle.Formation")
 local PartyIcon = require("src.core.game5.battle.PartyIcon")
 local Controls = {}
@@ -530,6 +531,7 @@ function Controls:lower(b,time)
     end
   end
   local shown=DSHooks.bottomVisible(b)
+  b=Press.screen(b) or b
   if BattleParty.owns(b.mode) then BattleParty.draw(self,b,time)
   elseif b.mode=="bag" then self:bag(b)
   elseif shown and b.panel==8 and b.mode=="commands" then self:commands(b,true)

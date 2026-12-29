@@ -105,10 +105,18 @@ end
 
 function Script:common(member,entry,bank)
   assert(self.depth<8,"common script depth exceeded")
-  local child=setmetatable({g=self.g,zone=self.zone,temp=self.temp,object=self.object,
+  -- The save prompt has its own scratch variables. Its result (0x8000)
+  -- is shared, but 0x8029 may still hold the caller's battle rule.
+  local temp=self.temp
+  if member==854 and entry==4 then
+    temp={}
+    for id,n in pairs(self.temp) do if id<0x8020 then temp[id]=n end end
+  end
+  local child=setmetatable({g=self.g,zone=self.zone,temp=temp,object=self.object,
     depth=self.depth+1,limit=self.limit},Script)
   self.child=child
   execute(child,entry,member,bank)
+  if temp~=self.temp then self.temp[0x8000]=temp[0x8000] end
   if child.done and child.result=="lose" then self.done=true end
   self.child=nil
 end
@@ -264,13 +272,14 @@ local function run(g, zone, entry, object,fn)
   local banner,cover,reveal=g.banner,g.cover,g.reveal
   local props=g.field and g.field.leagueProps
   if props then props=copy(props) end
+  local suspended=g.gearSuspended
   local ok, err = pcall(chain,self,fn,entry)
+  g.gearSuspended=suspended
   g.roadTrack,g.scriptBanner,g.moneyBox,g.balloon=nil,nil,nil,nil
   if g.field then
-    g.field.release=nil
+    g.field.scriptProp,g.field.release=prop,nil
     if g.field.cutin then require("src.core.game5.field.Cutin").release(g) end
   end
-  if g.field then g.field.scriptProp=prop end
   if ok then
     if self.street~=nil then Streets.open(g,self.street or nil) end
     return true

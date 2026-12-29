@@ -1,16 +1,18 @@
 -- Player cartridge, memory-only saves. Exercise the real menus and battle
 -- entry point. Script battle outcomes here, combat has its own turn tests.
+local version=...=="white" and "white" or "black"
+local path=os.getenv(version:upper().."_ROM")
+if not path or path=="" then print("SKIP "..version.." activities (no ROM)") return end
 love=require("tests.love_stub")
 require("tests.gen5._images")
 require("tests.gen5._black_entry")
 local T=require("tests.harness")
-local path=os.getenv("BLACK_ROM")
-if not path then print("Black activities skipped (set BLACK_ROM)") return end
+require("src.core.GameVersion").set(version)
 local file=assert(io.open(path,"rb"))
 local Cart=require("src.import.gen5.Cart")
-local cart=Cart.open(file:read("*a"))
+local cart=Cart.open(file:read("*a"),version)
 file:close()
-local p=require("src.core.game5.Profile").new()
+local p=require("src.core.game5.Profile").new(version)
 local Services=require("src.core.game5.Services")
 local Subway=require("src.core.game5.activities.Subway")
 local Persistence=require("src.core.game5.Persistence")
@@ -81,7 +83,23 @@ local function board(choices,zone) visit(zone or 67,12,15,choices) end
 local function exchange()
   local offer=require("src.core.game5.script.Shops").offer(g,0xfe)
   assert(offer.items[1]==46 and offer.prices[46]==1)
-  assert(require("src.core.game5.Inventory").buy(cart,p,46,1,offer.prices[46],offer.points))
+  -- Use the BP shop's actual confirmation, quantity and refusal paths.
+  local menu=require("src.core.game5.menu.Services")
+  local co=coroutine.create(function() menu.trade(g,offer) end)
+  g.font={wrap=function(_,text) return {text} end}
+  local ok,err=coroutine.resume(co)
+  assert(ok,err)
+  local s=g.service
+  menu.press(g,"a")
+  for _=1,16 do
+    menu.update(g,10)
+    if s.stage=="list" then break end
+    if s.stage=="tell" or s.stage=="amount" then menu.press(g,"a")
+    elseif s.asked then menu.press(g,g.answer and "a" or "b") end
+  end
+  assert(s.stage=="list","the BP shop did not finish")
+  ok,err=coroutine.resume(co)
+  assert(ok and coroutine.status(co)=="dead",err)
 end
 local function reload()
   p=assert(Persistence.read(g))
@@ -106,7 +124,7 @@ p.party[2].egg=true
 board({1,2,3})
 T.check(not state.run and not g.last,"egg refused")
 p.party[2].egg=nil
-g.cart=Cart.new(function() return nil end)
+g.cart=Cart.new(function() return nil end,version)
 board({1,2,3})
 T.check(not state.run and g.line:find("re%-import"),"older cache prompts for re-import")
 g.cart=cart
@@ -218,7 +236,9 @@ T.check(state.points==0 and p.inventory[46]==1,"insufficient points")
 g.track=1007
 visit(77,14,11,{})
 T.eq(g.line,g.text:get(286,2,true),"leave the counter")
-p.inventory[578]=1
+-- Member 154:11 leaves these values after the introductory lesson.
+-- Returning from a show enters the lobby through its real map script.
+p.inventory[578],p.vars[0x40b3],p.vars[0x4089],p.flags[0x27f]=1,1,2,true
 g.said={}
 visit(77,14,11,{3,2,6,2})
 local said=table.concat(g.said,"|")
@@ -271,4 +291,4 @@ T.check(not Services.valid(p,g.battle),"invalid record")
 state.shows[1]=2
 board({})
 T.check(Persistence.write(g) and reload().shows[4]==2,"save Musical record")
-T.finish("Black activities")
+T.finish(version.." activities")

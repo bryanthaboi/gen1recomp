@@ -1,7 +1,8 @@
 # Battle Subway
 
-At Gear Station you can play Single, Double and Multi Train challenges
-offline. To unlock **Super Single**, **Super Double** or **Super Multi**,
+At Gear Station in [Black](black.md) and [White](white.md) you can play
+Single, Double and Multi Train challenges offline. To unlock **Super Single**,
+**Super Double** or **Super Multi**,
 enter the Hall of Fame and beat the boss of the matching ordinary train
 on the same save.
 Each format unlocks independently.
@@ -36,7 +37,8 @@ Read the wall map on any platform to see the Battle Subway lines.
 
 Your opponent waits in the car and greets you before the battle. In the
 Multi Train, your partner stands beside you and two opponents face you.
-After a win you walk past them to the machine at the end of the car,
+Trainers have a final line after you win or lose. Between wins in a
+set you walk past them to the machine at the end of the car,
 where you choose to continue, record, rest or retire. **Continue** takes
 you through to the next car.
 
@@ -74,15 +76,14 @@ at Gear Station, so flying in shows the train of your last ride. Three
 people on the bridge trade items with you on weekends when a train is
 there.
 
-If a wall map reports missing data, re-import Black.
+If a wall map reports missing data, re-import the matching cartridge.
 
 ## Multi Train partner
 
 Hilda joins a boy and Hilbert joins a girl. They walk up to you on the
 platform, board with you and see you off afterwards. Pick whether they focus on
 attack, defense or balance. They bring two Pokémon from that roster,
-avoiding your species and held items, and keep the same two until the
-challenge ends. They choose their own moves.
+avoiding your species and held items. They choose their own moves.
 
 Two trainers face you in every car, and both bosses wait together in
 the last one. The battle goes on while either of you has a Pokémon
@@ -118,22 +119,24 @@ at the Exchange Service Corner sell the original held items and machines.
 
 ## Cartridge data
 
-Black reads opponent sets and trainer rosters from `a/2/1/4` and
+Both games read opponent sets and trainer rosters from `a/2/1/4` and
 `a/2/1/5` on your verified English cartridge. Every train draws from the
 cartridge's own opponent ranges for each set, and no trainer appears
 twice in a set. The save keeps the seed of the draw, so you face the
 same opponents on resume. The order can differ from cartridge play.
 
-An older import without those optional archives still boots. If the
-boarding desk reports missing data, re-import Black.
+Some older Black imports still boot without these archives. If the
+boarding desk reports missing data, re-import Black. White requires
+the complete import before launch.
 
 ## Current limits
 
-* Desk checks used prepared profiles and scripted battle outcomes.
-* Saves begun before the start-up flags were added already show all
-  three trophies in the bedroom.
-* Multi Train with a wireless partner and sharing Battle Videos online
-  are not yet implemented.
+* The platform and stop tests use prepared profiles and scripted battle
+  outcomes. Separate battle checks play out a win and a loss.
+* Older saves created before the initial hide flags were applied may
+  already show the three trophies.
+* Multi Train with a wireless partner is unavailable. The Wi-Fi Train
+  and Battle Video gallery use the port's own service.
 
-See the [Black guide](black.md) for controls and saves, and
-[playtest notes](black-testing.md) for verified checks.
+See the [Black playtest notes](black-testing.md) and [White guide](white.md)
+for the checks specific to each game.

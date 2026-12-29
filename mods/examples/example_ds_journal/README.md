@@ -1,14 +1,14 @@
 # DS Step Journal
 
 This API 3 example adds a session step counter to the upper right of the
-primary screen in HeartGold, SoulSilver and Black. Walk a few tiles to see the count
+primary screen in HeartGold, SoulSilver, Black and White. Walk a few tiles to see the count
 increase. Entering a different map keeps the count. Restarting the game
 resets it. The mod uses no permissions, assets, save fields or settings.
 
 ## Try it
 
 Copy this folder to `mods/example_ds_journal/` in the game folder, or
-import the package from the launcher. Select HeartGold, SoulSilver or Black, open
+import the package from the launcher. Select HeartGold, SoulSilver, Black or White, open
 **Mods** and enable **DS Step Journal** for the game you want. Launch the
 game and enter the field. The title screen has no counter.
 

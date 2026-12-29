@@ -30,14 +30,19 @@ local function tap(rail,x,y)
   T.check(not g.route and p.rail==rail and p.x==x and p.y==y,"tap reaches exact surface")
 end
 
+-- The approach looks ahead of the player. Its curved rail is almost
+-- vertical and the player stands below the center of the LCD.
+local px,py=Route.project(g,p.x,p.y,0,p.rail)
 local x,y=Route.project(g,p.x-1,p.y,0,p.rail)
-T.check(math.abs(x-128)<0.001 and y<96,"up faces the plaza")
-T.check(Route.project(g,p.x,p.y+1,0,p.rail)<128,"positive lane is left on the approach")
+T.check(math.abs(px-128.214)<0.001 and math.abs(py-143.669)<0.001,"plaza approach framing")
+T.check(math.abs(x-px)<0.1 and y<py-12,"up faces the plaza")
+T.check(Route.project(g,p.x,p.y+1,0,p.rail)<px,"positive lane is left on the approach")
 for _=1,12 do g:walk("up") end
 T.check(p.rail==11 and p.x==1 and p.y==1,"arrive at west seam")
 local cam=Camera.frame(field,p)
 local dx,dy,dz=Camera.offset(cam,nil,3,19)
-T.check(dx==0 and dy==0 and dz==0,"grid and street share tile center")
+T.eq(dy,-4,"the camera target is four units above the street")
+T.same({dx,dy,dz},{cam.heroX,cam.heroY,cam.heroZ},"grid and street share tile center")
 local from={map=p.map,rail=p.rail,x=p.x,y=p.y}
 tap(nil,3,17)
 local grid={x=3,y=18,map=p.map}

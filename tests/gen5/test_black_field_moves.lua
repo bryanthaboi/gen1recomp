@@ -29,7 +29,7 @@ local function knows(...)
 end
 
 -- Runs an event to its end. Each answer goes to a question or a list.
-local said,sounds
+local said,sounds={},{}
 g.audio.effect=function(_,id) sounds[#sounds+1]=id end
 g.audio.cry=function(_,id) sounds[#sounds+1]="cry"..id end
 local function run(fn,...)
@@ -56,17 +56,10 @@ end
 
 -- Every move the Pokémon knows is a row.
 knows(148,33,91)
-local rows
-run(function()
-  local List=require("src.core.game5.menu.Services")
-  local co=coroutine.create(function() List.party(g,1,switch) end)
-  coroutine.resume(co)
-  rows=g.service.rows
-  g.service=nil
-end)
-T.eq(rows[4],"Summary","Summary is a row")
-T.eq(rows[5],g.battle:move(148).name,"Flash is a row")
-T.eq(rows[6],g.battle:move(91).name,"Dig is the next one")
+local rows=require("src.core.game5.menu.Member").rows(g,mon)
+T.eq(rows[1].label,g.battle:move(148).name,"Flash is a row")
+T.eq(rows[2].label,g.battle:move(91).name,"Dig is the next one")
+T.eq(rows[3].action,"SUMMARY","Summary follows field moves")
 T.eq(#rows,6,"other moves are not")
 
 -- Dig needs a way out.

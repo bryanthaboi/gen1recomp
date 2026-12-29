@@ -195,6 +195,7 @@ return function(game)
   check(tilted,"it has the angle of this one's Prop")
   check(ended.stage=="done","the friend's game knows that it is over")
   check(#ended.members[2-ended.seat].appeals==#stage.made,"and how often this one appealed: "..#stage.made)
+  local Records=require("src.core.game5.activities.MusicalRecords")
   check(state.stagings==1 and state.score,"the show counts: "..tostring(state.score))
   game:press("a")
   for _=1,20000 do
@@ -204,5 +205,17 @@ return function(game)
     if _==600 then shot("results") end
   end
   check(done and not game.company and p.map=="zone:77","the player is back in the lobby")
+  check(p.flags[0x147] and not Records.owns(state,67),"the owner has heard of it")
+  local talked
+  game:event(function()
+    assert(require("src.core.game5.script.Script").run(game,game.field:zone("zone:77"),1))
+    talked=true
+  end)
+  for i=1,6000 do
+    if talked then break end
+    run()
+    if game.mode~="field" and i%20==0 then game:press("a") end
+  end
+  check(talked and Records.owns(state,67),"and gives a Prop for it")
   over()
 end

@@ -1,12 +1,14 @@
 -- The platform between two sets of seven Battle Subway cars, zone 76 and
 -- member 152 of a/0/5/7, and what trainers say after a battle.
-local path=os.getenv("BLACK_ROM")
-if not path then print("Black Subway stop skipped (set BLACK_ROM)") return end
+local version=...=="white" and "white" or "black"
+local path=os.getenv(version:upper().."_ROM")
+if not path or path=="" then print("SKIP "..version.." Subway stop (no ROM)") return end
 love=require("tests.love_stub")
 require("tests.gen5._black_entry")
 local T=require("tests.harness")
+require("src.core.GameVersion").set(version)
 local file=assert(io.open(path,"rb"))
-local cart=require("src.import.gen5.Cart").open(file:read("*a"))
+local cart=require("src.import.gen5.Cart").open(file:read("*a"),version)
 file:close()
 local Scenes=require("src.core.game5.Scenes")
 local Lifecycle=require("src.core.game5.Lifecycle")
@@ -34,13 +36,13 @@ local function person(g,id)
 end
 
 local function journey(platform,wins,gender)
-  local p=Profile.new()
+  local p=Profile.new(version)
   p.name,p.gender,p.stage,p.starter,p.flags,p.vars="Metro",gender or "boy",5,498,{[0x960]=true,[0x2ab]=true},{}
   p.party={}
   for i,id in ipairs({498,501,495,504}) do p.party[i]=battle.data:mon(id,60) end
   p.map,p.x,p.y,p.dir="zone:"..platform,12,16,"up"
   local log={lines={},saves={},fights=0,menus={}}
-  local g={player=p,cart=cart,text=text,time=0,battle=battle,field=require("src.core.game5.Field").new(cart),log=log,
+  local g={version=version,player=p,cart=cart,text=text,time=0,battle=battle,field=require("src.core.game5.Field").new(cart),log=log,
     font={wrap=function(_,s) return {s} end}}
   g.audio={effect=function() end,fanfare=function(_,id) log.fanfare=id end,fanfarePlaying=function() return false end}
   function g:place(at) p.map,p.x,p.y,p.dir,p.rail,p.upper=at.map,at.x,at.y,at.dir,nil,nil end
@@ -87,6 +89,10 @@ T.eq(p.vars[0x4133],2,"the challenge can go on")
 T.check(said(log,"received 3 BP"),"the Battle Points are handed over")
 T.eq(state.points,3,"Battle Points")
 T.eq(log.saves[#log.saves],"zone:76","the record is saved on the stop")
+local restored=assert(Profile.restore(require("src.core.game5.script.Script").snapshot(p),g.field,battle))
+T.eq(restored.version,version,"Continue keeps the edition")
+T.eq(restored.services.activities.stop.wins,7,"Continue keeps the seven-win stop")
+T.check(not Train.present(g.field,restored),"the train has left after Continue")
 T.check(not Train.present(g.field,p),"the train has left")
 T.check(person(g,1).x==76 and person(g,1).y==14,"the attendant waits")
 T.check(not person(g,2),"nobody rides along on a Single Train")
@@ -129,6 +135,17 @@ g,p,state,log=journey(68,48)
 T.check(said(log,"trophy") and not p.flags[0x2ab],"the trophy is sent home")
 T.check(state.trophies[68] and state.run.wins==49,"the Super Train goes on")
 
+-- Three ordinary stops precede the Super line in the passenger table.
+g,p,state,log=journey(68,20)
+local gift=g.field:objectAt(p,21,14)
+T.check(gift and gift.passenger and gift.passenger[5]==51,"the gift passenger is present")
+local Inventory=require("src.core.game5.Inventory")
+local before=Inventory.count(p,51)
+talk(g,21,14,"up")
+T.eq(Inventory.count(p,51),before+1,"the passenger gives item 51")
+talk(g,21,14,"up")
+T.eq(Inventory.count(p,51),before+1,"the gift cannot be collected twice")
+
 g,p,state,log=journey(71,6,"girl")
 T.eq(p.vars[0x4020],1,"Hilbert steps off too")
 T.eq(person(g,2).x..","..person(g,2).y,"74,14","the partner's place")
@@ -140,7 +157,7 @@ T.check(said(log,(text:get(9,103,true):match("^[^{\n]+"))),"the partner asks wha
 T.eq(log.fights,2,"the pair rides on")
 T.eq(p.map,"zone:71","back at Gear Station")
 
-local activities=Records.state(Profile.new())
+local activities=Records.state(Profile.new(version))
 activities.stop={platform=67,wins=8,points=3}
 T.check(not Desk.valid(activities,battle),"a stop needs seven wins")
 activities.stop={platform=74,wins=7,points=3}
@@ -150,7 +167,7 @@ local opponent=Subway.trainer({cart=cart,text=text},1,67)
 T.eq(opponent.won,text:get(184,1),"the line of a winner")
 T.eq(opponent.lost,text:get(184,2),"the line of a loser")
 local function ending(own,foe)
-  local q=Profile.new()
+  local q=Profile.new(version)
   q.name,q.stage,q.starter,q.party="Metro",5,498,{battle.data:mon(own[1],own[2])}
   local b=require("src.core.game5.Battle").new(cart)
   local trainer=Subway.trainer({cart=cart,text=text},307,67)
@@ -170,4 +187,4 @@ T.check(lines:find("Bravo!!|Your talent has brought you",1,true),"the boss speak
 result,lines=ending({504,2},{500,100})
 T.eq(result,"lose","a lost battle")
 T.check(lines:find("Ah. Your battle was not bad at all.|However",1,true),"the boss speaks after winning")
-T.finish("Black Subway stop")
+T.finish(version.." Subway stop")

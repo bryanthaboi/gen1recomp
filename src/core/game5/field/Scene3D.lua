@@ -117,12 +117,25 @@ local function render(scene,elapsed,index)
   end
   lg.setDepthMode("lequal",false)
   for _,item in ipairs(blended) do drawPart(scene,item) end
+  -- Type 10 cues hold the previous level until the next ramp. Apply this
+  -- inside each viewport, including the stacked views in single-screen mode.
+  local level = 0
+  if scene.brightness then
+    for _,cue in ipairs(scene.brightness) do
+      if elapsed<cue[1] then break end
+      level=cue[3]+(cue[4]-cue[3])*math.min(1,(elapsed-cue[1])/cue[2])
+    end
+  end
   local fade = scene.fade
   if fade and elapsed>fade[1] then
+    level=-math.min(16,(elapsed-fade[1])*16/fade[2])
+  end
+  if level~=0 then
     lg.setShader()
     lg.setDepthMode()
     lg.setMeshCullMode("none")
-    lg.setColor(0,0,0,math.min(16,math.floor((elapsed-fade[1])*16/fade[2]+1e-6))/16)
+    local c=level>0 and 1 or 0
+    lg.setColor(c,c,c,math.floor(math.abs(level)+1e-6)/16)
     lg.rectangle("fill",0,0,256,192)
   end
 end

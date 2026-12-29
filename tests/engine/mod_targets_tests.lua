@@ -60,6 +60,12 @@ do
   eq(ModTargets.supports(mf({ api = 3, games = { "heartgold" } }), "soulsilver"), false,
     "HeartGold-only mods cannot run on SoulSilver")
   eq(ModTargets.expand("gen5", 2), nil, "API 2 cannot target Gen 5")
+  eq(ModTargets.expand("white", 2), nil, "API 2 cannot target White")
+  eq(table.concat(ModTargets.expand("gen5", 3), ","), "black,white", "both API 3 Unova hosts")
+  check(not ModTargets.supports(mf({ api = 3, games = { "black" } }), "white"),
+    "Black-only mods stay off White")
+  check(not ModTargets.supports(mf({ api = 3, games = { "white" } }), "black"),
+    "White-only mods stay off Black")
   eq(ModTargets.runsHere({ games = { "heartgold" } }, "heartgold", nil, true), false,
     "forcing a mod cannot add preview support")
   eq(ModTargets.expand(NO_SUCH_GAME), nil, "a game this engine has no cache for")
@@ -71,7 +77,7 @@ do
   local ds = mf({ api = 3, games = { "gen5", "HeartGold", "gen 4", "black" },
     dependencies = { { id = "unova", games = "gen5" } },
     optional_dependencies = { { id = "johto", game = "heartgold" } } })
-  eq(list(ds), "heartgold,soulsilver,black", "DS aliases deduplicate in launcher order")
+  eq(list(ds), "heartgold,soulsilver,black,white", "DS aliases deduplicate in launcher order")
   eq(ModTargets.label(ds), "Gen 4+5", "the label includes both DS generations")
   eq(ModTargets.chip(mf({ api = 3, games = { "all" } })), "GEN 1+2+3",
     "all retains the standard generation list for API 3")
@@ -86,8 +92,8 @@ do
     check(ModTargets.defaultEnabled(ds, version), version .. " defaults on when targeted")
     check(not ModTargets.defaultEnabled(mf({ api = 3, games = { "all" } }), version, true),
       version .. " rejects forced wildcard mods")
-    eq(ModTargets.specApplies(ds.dependencySpecs[1], version), version == "black",
-      "Black-only dependency follows the active host")
+    eq(ModTargets.specApplies(ds.dependencySpecs[1], version), gen == 5,
+      "Gen 5 dependency follows both Unova hosts")
     eq(ModTargets.specApplies(ds.optionalSpecs[1], version), version == "heartgold",
       "HeartGold-only optional dependency follows the active host")
   end

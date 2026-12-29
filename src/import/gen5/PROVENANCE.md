@@ -10,7 +10,7 @@ timing and explicit capped cycles. Coordinates use symmetric nearest-neighbor
 rounding. Source indices remain zero-based; Lua arrays are one-based. No ROM
 data, extracted assets or native decoder binaries are included.
 
-## Extending the Black cartridge cache
+## Extending the Black and White cartridge caches
 
 The Lua inventory starts with the paths from revision `27352331`. It also
 includes the map matrices, zone headers and actor model table read by
@@ -18,7 +18,10 @@ includes the map matrices, zone headers and actor model table read by
 `game5/battle/Data.lua`, plus the evolution and item records for the party
 and inventory screens. `Cart.menuTables` is the derived NARC built by
 `MenuTables.extract` with icon palettes, machine moves and item art indices.
-All files come from the player's verified IRBO dump.
+All files come from the player's verified IRBO (Black) or IRAO (White) dump.
+`BwOffsets.lua` lists the table locations for each cartridge. The menu,
+phrase, shop, terrain and credits readers select them by game code and
+check the program or overlay base before copying any records.
 
 For a new NARC, confirm its path and member indices against that dump. Add
 the path once to `Cart.paths` beside its consumers' other archives and give
@@ -28,13 +31,16 @@ consumer's tests. The extractor and cache contract both use the same list.
 An additional file type needs its own naming and validation rules before
 it can join this list.
 
-The v4 marker identifies the archive cache. Missing files, including those
-absent from an older v4 import, require re-import. If a file's encoding or
-meaning changes in place, bump only the Black format in `CacheContract.lua`.
-Keep generated data under `black/data/generated/nds/` and leave saves alone.
+Black uses the v4 marker and `black/data/generated/nds/`. White uses the
+v1 marker and `white/data/generated/nds/`. The shared file names resolve
+under the cartridge's own prefix, even if the launcher changes the active
+game. If a file's encoding or meaning changes in place, bump the format
+for each affected game in `CacheContract.lua`. Leave saves alone.
 
-`Cart.optional` lists archives that every fresh import must extract but an
-older cache can lack at startup. The Battle Subway needs `a/2/1/4` and
+`Cart.importPaths` combines `Cart.paths` and `Cart.optional` for fresh
+imports. White requires both lists for startup. Only older Black caches
+can lack the activity archives listed in `Cart.optional`.
+The Battle Subway needs `a/2/1/4` and
 `a/2/1/5`. Curved maps need `a/0/7/9` (IRBO archive 0x4f). Its path members
 0–16 pair with collision members 17–33. The importer and first archive
 lookup verify the section boundaries and matching line lengths. Consumers
@@ -91,30 +97,31 @@ offset 0x53aa0 and the plane distances from 0x54258 in IRBO overlay 21.
 Tiles in `a/0/0/8` name entries in both. Older caches can launch and draw
 raised ground at sea level until the player re-imports Black.
 
-Black City comes from `a/1/5/4` and `a/1/5/6`. The first holds a 48-byte
+Black City and White Forest come from `a/1/5/4` and `a/1/5/6`. The first holds a 48-byte
 record for each of 30 residents, the layouts of both editions, the
-buildings each door needs and the places where residents stand. The second
-holds 46 buildings with their collision tiles and models. The derived
+buildings each door needs and the places where residents stand. White uses
+member 35 for placement and member 36 for encounter rates by resident count.
+The second archive holds 46 buildings with their collision tiles and models. The derived
 `shop_tables` archive stores the item lists from offset 0x562a8, their
 badge table from 0x5156c and the Battle Points lists from 0x56264 in IRBO
 overlay 21. Older caches can launch with an empty city and ordinary goods
 at every Poké Mart counter until the player re-imports Black.
 
 The derived `outbreak_tables` archive stores the 17 daily outbreaks from
-offset 0x50ee8 in IRBO overlay 21. Older caches can launch without
-outbreaks until the player re-imports Black.
+overlay 21 at offset 0x50ee8 in Black (IRBO) or 0x50ee0 in White (IRAO).
+Older caches can launch without outbreaks until the player re-imports the game.
 
 Word entry uses the art in `a/0/4/3`. The derived `phrase_tables` archive
 stores the word lists of the 12 groups and 27 letters from overlay 110
-(0x88e0 and 0x86e8), the quiz answers from overlay 21 (0x557d0) and the
-words that count as the same from the program (0x9b7c8). Older caches
+(0x88e4 and 0x86e8), the quiz answers from overlay 21 and the
+words that count as the same from the program. Older caches
 still launch and ask for a re-import when a word is needed.
 
-The first credits use `a/2/2/0`. IRBO overlay 181 reads the timeline from
-member 1, the animated model from 6–8 and the text palette from 12.
-The derived `credits_tables` archive stores only seven camera poses from
-offset 0x1744 and two text colors from 0x15a0 in that overlay. Messages
-come from bank 177 of `a/0/0/2`. The interlude uses scene 7 in `a/1/6/0`
+The first credits use `a/2/2/0`. Overlay 181 reads the timeline from
+member 1, the animated model from 6–8 (Black) or 9–11 (White) and the text
+palette from 12. The derived `credits_tables` archive stores seven camera
+poses and two text colors from that overlay. Messages come from bank 177
+of `a/0/0/2`. The interlude uses scene 7 (Black) or 8 (White) in `a/1/6/0`
 and the final screen uses members 2, 3 and 5 of `a/2/2/0`. Older caches
 can launch. Check all three parts before playback and ask the player to
 re-import Black if these resources are missing or damaged.
@@ -130,11 +137,10 @@ Check the map and both scenes in `a/1/6/0` before charging the fare.
 An older cache can still launch. Re-import Black to restore missing data.
 
 Script 556 uses `a/2/1/9` for two castle effects. In entry 3 at `+0x5df`,
-command `0x23f` plays the Light Stone awakening using members 0–4.
+command `0x23f` plays the stone awakening using members 0–5.
 Member 0 holds the model, 1 animates the joints, 2 controls material
 colors and opacity, and 3 scrolls the texture coordinates. Black uses
-the texture pattern in member 4. The reader checks the size of member 5
-but does not play its pattern. The Poké Ball toss and release burst
+the texture pattern in member 4 and White uses member 5. The Poké Ball toss and release burst
 (`0x255`–`0x258`) use members 6–9 for the model, joint animation,
 material colors and opacity, and texture pattern. Older caches can still
 launch. Check both effects before playback and ask the player to re-import
@@ -213,7 +219,8 @@ those of the Pal Pad. Older caches still launch without them.
 that the storm Pokémon fly. Older
 caches still launch. The events that need them ask for a re-import.
 
-Run `luajit tests/gen5/test_black_cache.lua` for the synthetic cache checks.
-Set `BLACK_ROM` to a verified player dump to also run the extraction worker
-entry point with in-memory channels and compare every output to its source.
-Both modes write only to an in-memory filesystem.
+Run `luajit tests/gen5/test_black_cache.lua` and
+`luajit tests/gen5/test_white_import.lua` for the synthetic cache checks.
+Set `BLACK_ROM` or `WHITE_ROM` to the corresponding verified player dump to
+also run the extraction worker with in-memory channels and compare every
+output to its source. Both modes write only to an in-memory filesystem.

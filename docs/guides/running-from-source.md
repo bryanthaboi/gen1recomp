@@ -16,10 +16,16 @@ with `love . --game=heartgold --rom="/path/to/HeartGold.nds"`. Once imported,
 works the same way with `--game=soulsilver` and a US or European English
 SoulSilver dump.
 
-For [Black](../black.md), run `love . --game=black --rom="/path/to/Black.nds"`
-with the English USA/Europe cartridge. Later launches need only
-`love . --game=black`. Campaign progression is still in progress; see the
-[playtest notes](../black-testing.md). All three games support [DS mods](../mod-api-ds.md).
+For [Black](../black.md) or [White](../white.md), use the matching 256 MiB
+English USA/Europe cartridge. Omit `--rom` on later launches.
+
+```sh
+love . --game=black --rom="/path/to/Black.nds"
+love . --game=white --rom="/path/to/White.nds"
+```
+
+Black and White are in development. See the [Black playtest notes](../black-testing.md)
+and [White guide](../white.md). All four games support [DS mods](../mod-api-ds.md).
 
 ## The `baseroms/` drop folder
 

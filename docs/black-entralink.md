@@ -1,25 +1,36 @@
-# Entralink, C-Gear Cards and Passerby Services
+# Entralink and local cards in Black and White
 
-Black includes offline C-Gear status tools under **RECOMP → UNOVA** once
-you obtain the C-Gear in the story:
+After Fennel gives you the C-Gear, open **RECOMP → UNOVA → C-Gear**
+from the field menu. Use **Local cards** to choose another adventure
+in the same edition. Both trainers need the C-Gear. The game reads a
+snapshot of the other save. All changes go to the active adventure.
 
-* **Local C-Gear cards** — inspect detached trainer summaries from
-  another registered Black save slot on the same profile. Selecting the
-  active slot or opening without the C-Gear is refused, and closing the
-  panel drops the peer reference without modifying either save.
-* **Dream Match** — offline forest and berry card-matching practice; see
-  [Dream Match](black-dream.md).
+## Visits and surveys
+
+* Stand outdoors on foot and choose **Entralink → Visit**. Walk north
+  through the arch to explore Entree Forest. Select **Entralink → Return**
+  in the C-Gear menu to go back, including after saving and continuing.
+* To invite a resident, choose a local card before talking to the tree.
+  The visitor list comes from that adventure. Black City and White Forest
+  each have room for ten residents.
+* At Passerby Analytics HQ, accept a timed or head-count survey. View
+  local cards to collect responses. A trainer can contribute once per
+  question. **Say thanks** records a message on your card when you save.
+* Register a location with the Pokémon Center globe. Unity Tower uses
+  recorded Union Room trades and local cards with a matching trainer name
+  and a different registered country. Visit the card after completing a
+  trade. The globe shows registered visitors and the ferry leaves from
+  Castelia. Locations stay on this device.
+* **Forest match** and **Berry match** are [offline practice](black-dream.md).
 
 ## Current limits
 
-The following wireless and Entralink features are not yet implemented:
+Local cards work offline. For online battles and trades, visit the
+[Union Room](union-room.md). The Global Terminal uses the port's own
+service for the GTS, Random Matchup and galleries.
 
-* Two-player local wireless sessions, IR Trade, Feeling
-  Check and Xtransceiver calls
-* Entralink bridge crossings, Pass Power registration/activation and
-  cooperative missions
-* Passerby Analytics HQ head-count and timed surveys
-* Online Game Sync
+Second-console local wireless, IR Trade, Feeling Check, Xtransceiver calls,
+wireless bridge crossings, cooperative missions, Pass Powers, live Game
+Sync, Nintendo WFC and DS Download Play remain unavailable.
 
-Return to the [Black guide](black.md) for controls, saves and current
-verified progression.
+[Black guide](black.md) · [White guide](white.md)

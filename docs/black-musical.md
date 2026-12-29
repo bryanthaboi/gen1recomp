@@ -56,7 +56,8 @@ A last-second Appeal can still score during the finale.
 ## Results and saves
 
 The owner comments on every performer, from last place to first. Then
-you see the photo of the show and can hang it in the lobby. Look at the
+you see the photo of the show, with your Props at the angle you gave them,
+and can hang it in the lobby. Look at the
 frame on the lobby's back wall to see it again.
 
 All four performers are ranked. Each show's style weights and
@@ -87,14 +88,12 @@ performers fill the free places.
 Everyone dresses up on their own. The show begins when the last one is
 done. You see the Props and Appeals of your friends, and every game
 arrives at the same places. Press **B** during the show to leave the
-group.
+group. Talk to the theater owner afterwards to get a Prop.
 
 ## Current limits
 
 * The story playtest covered the lesson. Separate checks used prepared
   profiles for the theater counters. Some forms remain unverified.
-* The Prop that the owner gives for playing a Musical with friends remains
-  unavailable.
 * The birthday Prop needs the birthday stored in the DS itself, which a
   save here does not have.
 * Downloadable Musical shows and external background installers are

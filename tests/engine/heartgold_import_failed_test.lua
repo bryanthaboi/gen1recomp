@@ -1,4 +1,4 @@
--- A HeartGold import that stops halfway leaves nothing behind and says why.
+-- A DS import that stops halfway leaves nothing behind and says why.
 package.path = "./?.lua;./?/init.lua;" .. package.path
 local T = require("tests.harness")
 local files = {}
@@ -35,7 +35,8 @@ SaveData.removeNative = function(real) files[inside(real)] = nil; return true en
 local function failed(version, err)
   files = {
     [prefix .. "data/generated/nds/a"] = "half", [prefix .. "data/generated/nds/b/c"] = "half",
-    ["saves/heartgold/slot1.lua"] = "save", ["red/data/generated/x"] = "red",
+    ["saves/" .. version .. "/slot1.lua"] = "save", ["red/data/generated/x"] = "red",
+    ["black/data/generated/nds/a"] = "Black",
   }
   CacheFs.prefix = prefix
   local importer = setmetatable({ importing = version, romName = {} }, { __index = Importer })
@@ -51,7 +52,14 @@ T.check(not files[prefix .. "data/generated/nds/a"] and not files[prefix .. "dat
 T.check(files["saves/heartgold/slot1.lua"] and files["red/data/generated/x"], "saves and other games stay")
 T.eq(CacheFs.prefix, "", "the prefix is reset")
 T.eq(failed("heartgold", "Expected 128 MiB").detail, "Expected 128 MiB", "other reasons are shown as they are")
+prefix = require("src.core.GameVersion").cachePrefix("white")
+local white = failed("white", "Could not write White data")
+T.eq(white.errorVersion, "white", "White failure stays on its own tab")
+T.check(not files[prefix .. "data/generated/nds/a"] and not files[prefix .. "data/generated/nds/b/c"],
+  "White's partial import is removed")
+T.check(files["saves/white/slot1.lua"] and files["black/data/generated/nds/a"] == "Black",
+  "White's save and Black's cache stay untouched")
 local red = failed("red", "a.lua:1: plain")
 T.eq(red.detail, "a.lua:1: plain", "other games are left as they were")
 T.check(files["red/data/generated/x"], "and so are their files")
-T.finish("HeartGold failed import")
+T.finish("DS failed import")

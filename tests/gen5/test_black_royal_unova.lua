@@ -34,7 +34,7 @@ local g={field=field,text=text,cart=a,time=0,mode="field",say=noop,ask=function(
 local function fresh()
   field:clearAnimation()
   g.player={name="Test",gender="boy",stage=5,flags={[0x960]=true},vars={},money=1000,
-    inventory={},map="zone:39",x=18,y=17,dir="up",townMap=true}
+    inventory={},balls=0,potions=0,map="zone:39",x=18,y=17,dir="up",townMap=true}
   return g.player
 end
 local function run(fn,...)

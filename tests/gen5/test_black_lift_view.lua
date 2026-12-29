@@ -56,8 +56,11 @@ p.liftHeight,p.flags[10]=800,nil
 Route.update(g,1/60)
 T.check(not g.route and p.x==18,"deck change invalidates pending route")
 p.x,p.y,p.liftHeight,p.flags[15]=15,15,-944,true
-for y=11,18 do
-  local gx,gy=Route.unproject(g,Route.project(g,15,y))
-  T.check(math.abs(gx-15)<0.001 and math.abs(gy-y)<0.001,"stair row "..y)
+-- Include hits between tile centers and across the flat ends of the ramp.
+for y=11,18,0.25 do
+  for _,x in ipairs({14.75,15,15.25}) do
+    local gx,gy=Route.unproject(g,Route.project(g,x,y))
+    T.check(math.abs(gx-x)<0.001 and math.abs(gy-y)<0.001,"stair at "..x..","..y)
+  end
 end
 T.finish("Black lift view")

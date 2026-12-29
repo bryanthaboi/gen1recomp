@@ -482,9 +482,15 @@ function Services.valid(p,battle,field)
   if s.tickets~=nil and not require("src.core.game5.script.Giveaways").valid(s.tickets) then return false end
   if s.roamers~=nil and not require("src.core.game5.field.Roamers").valid(s.roamers,battle) then return false end
   if not require("src.core.game5.script.Phrases").valid(s.phrases) then return false end
-  if not require("src.core.game5.script.Records").valid(s.partners) then return false end
-  if not require("src.core.game5.script.Records").answers(s.answers) then return false end
-  if s.city~=nil and not BlackCity.valid(s.city) then return false end
+  local records=require("src.core.game5.script.Records")
+  if not records.valid(s.partners,s.exchanges) or not records.answers(s.answers) then return false end
+  if s.survey~=nil and not require("src.core.game5.script.CityActivities").valid(s.survey) then return false end
+  if s.linkReturn~=nil and not require("src.core.game5.script.Entralink").valid(field,s.linkReturn) then return false end
+  if s.tower~=nil then
+    local text=require("src.core.game5.Text").new(field.cart)
+    if not require("src.core.game5.script.UnityTower").valid(text,s.tower) then return false end
+  end
+  if s.city~=nil and not BlackCity.valid(s.city,p.version) then return false end
   for _,key in ipairs({"signs","warps"}) do
     if s[key]~=nil and type(s[key])~="table" then return false end
     for map,signs in pairs(s[key] or {}) do

@@ -3,6 +3,7 @@ local UiArt=require("src.core.game4.UiArt")
 local Balls=require("src.core.game5.battle.Balls")
 local Inventory=require("src.core.game5.Inventory")
 local Items=require("src.core.game5.battle.Items")
+local Press=require("src.core.game5.battle.Press")
 local BattleBag={}
 local art="a/0/9/9"
 local white={1,1,1}
@@ -54,6 +55,7 @@ end
 
 local function back(b)
   local s=b.sack
+  Press.start(b,"sack",s.page=="pockets" and 6 or s.page=="items" and 9 or 2)
   sound(b,0x552)
   if s.page=="pockets" then return b:advance(nil) end
   if s.page=="items" then
@@ -66,6 +68,7 @@ end
 local function turn(b,step)
   local s=b.sack
   if pages(s)<2 then return end
+  Press.start(b,"sack",step<0 and 7 or 8)
   sound(b,0x54d)
   s.sheet=(s.sheet-1+step)%pages(s)+1
   while s.cursor<=6 and s.cursor>1 and not at(s,s.cursor) do s.cursor=s.cursor-1 end
@@ -78,20 +81,24 @@ local function choose(b)
     if s.cursor==5 then
       local id=last(b)
       if not id then return end
+      Press.start(b,"sack",5)
       sound(b,0x54d)
       return details(b,id,true)
     end
     if #s.lists[s.cursor]==0 then return end
+    Press.start(b,"sack",s.cursor)
     sound(b,0x54d)
     return enter(s,s.cursor)
   elseif s.page=="items" then
     if s.cursor==9 then return back(b) end
     if s.cursor>6 then return turn(b,s.cursor==7 and -1 or 1) end
     if not at(s,s.cursor) then return end
+    Press.start(b,"sack",s.cursor)
     sound(b,0x54d)
     return details(b,at(s,s.cursor))
   end
   if s.cursor==2 then return back(b) end
+  Press.start(b,"sack",1)
   sound(b,0x54d)
   local line=Items.refused(b,s.item)
   if line then s.line=b:msg(17,line) return end
@@ -152,7 +159,7 @@ function BattleBag.tap(b,x,y)
 end
 
 -- Buttons without a use show the third palette after their own.
-local dim={[4]={128,64},[5]={128,64},[6]={128,64},[7]={128,64},[8]={128,48},[9]={40,40},[10]={40,40},[12]={200,40}}
+local dim={[4]={128,64},[5]={128,64},[6]={128,64},[7]={128,64},[8]={128,48},[9]={40,40},[10]={40,40},[11]={40,40},[12]={200,40}}
 
 function BattleBag.draw(controls,b)
   local s,g=b.sack,love.graphics
@@ -161,9 +168,20 @@ function BattleBag.draw(controls,b)
   controls.bagSlots=controls.bagSlots or UiArt.screen(cart,art,0,3,1,{blocks=true,width=512,height=448})
   controls.bagDim,controls.itemIcons=controls.bagDim or {},controls.itemIcons or {}
   local function text(line,x,y,align) font:draw(line,x,y,{align=align,color=white,shadow={0.3,0.3,0.3},spacing=16}) end
-  local function off(map,x,y)
-    controls.bagDim[map]=controls.bagDim[map] or UiArt.screen(cart,art,0,map,1,{bank=-2,width=dim[map][1],height=dim[map][2]})
-    g.draw(controls.bagDim[map],x,y)
+  local function off(map,x,y,step)
+    local key=map+(step and 100 or 0)
+    controls.bagDim[key]=controls.bagDim[key] or UiArt.screen(cart,art,0,map,1,{bank=step or -2,width=dim[map][1],height=dim[map][2]})
+    g.draw(controls.bagDim[key],x,y)
+  end
+  local pressed=s.pressed
+  local function push()
+    if not pressed then return end
+    local map
+    if s.page=="pockets" then map=pressed<5 and pressed+3 or pressed==5 and 12 or 11
+    elseif s.page=="items" then map=pressed<7 and 8 or pressed<9 and pressed+2 or 11
+    else map=pressed==1 and 12 or 11 end
+    local r=buttons(s)[pressed]
+    off(map,r[1],r[2],-1)
   end
   local function icon(id,x,y)
     if not controls.itemIcons[id] then
@@ -177,6 +195,7 @@ function BattleBag.draw(controls,b)
   controls:drawPart(controls.bagBg,0,0,256,192,0,0)
   if s.page=="pockets" then
     controls:drawPart(controls.bagSlots,0,0,256,192,0,0)
+    push()
     for i=1,4 do if #s.lists[i]==0 then off(i+3,pocketButtons[i][1],pocketButtons[i][2]) end end
     local recent=last(b)
     if not recent then off(12,8,152) end
@@ -190,6 +209,7 @@ function BattleBag.draw(controls,b)
     if recent then icon(recent,36,180) end
   elseif s.page=="items" then
     controls:drawPart(controls.bagSlots,256,0,256,192,0,0)
+    push()
     for i=1,6 do
       local id,r=at(s,i),listButtons[i]
       if id then
@@ -204,6 +224,7 @@ function BattleBag.draw(controls,b)
     text(s.sheet.."/"..pages(s),188,164,"center")
   else
     controls:drawPart(controls.bagSlots,0,256,256,192,0,0)
+    push()
     icon(s.item,40,44)
     text(b:msg(54,s.item),56,32)
     text(count(s.item),160,32)

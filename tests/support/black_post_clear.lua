@@ -43,36 +43,7 @@ end
 
 local function east(g,input)
   local walk,talk,save=input.walk,input.talk,input.save
-  local press,wait,awaitMode=input.press,input.wait,input.awaitMode
-  local function fly(id)
-    local field=require("src.core.game5.Services")
-    assert(field.canUse(g.player,19))
-    press("escape")
-    awaitMode("menu")
-    assert(g.menu.choice==1)
-    press("z")
-    awaitMode("party")
-    press("tab")
-    awaitMode("services")
-    for _=1,3 do press("down") end
-    assert(g.service.index==4 and g.service.rows[g.service.index]=="Fly")
-    press("z")
-    local stops=field.destinations(g)
-    local listed=false
-    for _,stop in ipairs(stops) do listed=listed or stop.zone==id end
-    assert(listed)
-    for _,place in ipairs(g.service.places) do
-      if place.zone==id then g.service.cx,g.service.cy=place.snapX,place.snapY end
-    end
-    for _=1,8 do g:update(1/60) end
-    assert(g.service.place.zone==id)
-    press("z")
-    wait()
-    input.check("Fly")
-    assert(g.player.map==g.field:mapName(id))
-    save()
-  end
-  fly(120)
+  input.fly(120)
   walk(447,174)
   assert(g.player.map=="zone:133")
   walk(15,5)
@@ -99,7 +70,7 @@ local function east(g,input)
   talk("up")
   walk(7,19)
   save()
-  fly(136)
+  input.fly(136)
   for flag=0x969,0x96c do assert(not g.player.flags[flag],"previous League win after Fly") end
   walk(19,47)
   assert(g.player.map=="zone:146")
@@ -126,11 +97,13 @@ local function directions(g,input)
 end
 
 return function(g,input)
+  local dragon=g.version=="white" and 644 or 643
+  local dragonMove=dragon==644 and 337 or 406
   hometown(g,input)
   east(g,input)
   local move=directions(g,input)
   local walk,press,wait,talk=input.walk,input.press,input.wait,input.talk
-  local check,save,awaitMode=input.check,input.save,input.awaitMode
+  local check,save,lead=input.check,input.save,input.lead
   local function center()
     walk(32,51)
     walk(21,51)
@@ -164,27 +137,6 @@ return function(g,input)
   local function party(id)
     for i,m in ipairs(g.player.party) do if m.id==id then return i end end
   end
-  local function selectMon(i)
-    press("escape")
-    awaitMode("menu")
-    for _=1,6 do
-      if g.menu.choice==1 then break end
-      press("up")
-    end
-    assert(g.menu.choice==1)
-    press("z")
-    awaitMode("party")
-    for _=2,i do press("down") end
-    assert(g.cursor==i)
-  end
-  local function lead(id)
-    local i=assert(party(id))
-    if i==1 then return end
-    selectMon(i)
-    press("z")
-    wait()
-    assert(g.player.party[1].id==id)
-  end
   local function pace()
     press(g.player.x==9 and "left" or "right")
     wait()
@@ -196,38 +148,25 @@ return function(g,input)
   local function egg(from,to)
     lead(from)
     assert(g.player.party[1].item==231)
-    selectMon(1)
-    press("tab")
-    awaitMode("services")
-    press("down")
-    press("down")
-    press("z")
-    wait()
+    input.egg(false)
+    assert(not g.player.party[1].item)
     lead(to)
-    selectMon(1)
-    press("tab")
-    awaitMode("services")
-    press("down")
-    press("z")
-    local name=g.text:get(54,231)
-    for _=1,#g.service.rows do
-      if g.service.rows[g.service.index]:sub(1,#name)==name then break end
-      press("down")
-    end
-    assert(g.service.rows[g.service.index]:sub(1,#name)==name)
-    press("z")
-    wait()
+    input.egg(true)
     assert(g.player.party[1].item==231)
   end
   local function train(level)
     local bug=g.player.party[1].id==632
     input.battleKeys(function(b)
+      -- Start advances wild battle messages during repeated training.
+      if b.kind=="wild" and b.mode=="message" then return "escape" end
       if b.mode=="learn" then
-        local slot=({[406]=1,[242]=2,[126]=3,[551]=3})[b.candidate.id]
-        if slot and not bug then return b.cursor==slot and "z" or "right" end
+        local slot=({[dragonMove]=1,[242]=2,[126]=3,[551]=3,[87]=3,[550]=3})[b.candidate.id]
+        -- The move-learning grid starts on the top-left move. Confirm
+        -- the chosen slot again on the forget screen.
+        if slot and not bug then return b.cursor==slot and "z" or slot==3 and "down" or "right" end
       elseif b.kind=="wild" then
         if bug and b.foe.id~=525 and b.foe.id~=527 and b.foe.id~=632 then return end
-        if b.mode=="commands" then return b.cursor==1 and "z" or "right" end
+        if b.mode=="commands" then return b.cursor==1 and "z" or "up" end
         if b.mode=="moves" then
           local order=bug and {b.foe.id==525 and 4 or 3,1,2,3,4}
               or b.foe.hp==1 and {2,3,1,4} or b.foe.id==632 and {4,3,1,2}
@@ -255,13 +194,13 @@ return function(g,input)
     input.battleKeys(nil)
     assert(g.player.party[1].level>=level)
   end
-  egg(632,643)
+  egg(632,dragon)
   train(100)
-  assert(g.player.party[1].moves[1].id==406 and g.player.party[1].moves[2].id==242)
-  egg(643,632)
+  assert(g.player.party[1].moves[1].id==dragonMove and g.player.party[1].moves[2].id==242)
+  egg(dragon,632)
   train(92)
   check("League training")
-  lead(643)
+  lead(dragon)
   approach(49)
   move("U1")
   assert(g.player.vars[0x40a1]==1)
@@ -278,7 +217,7 @@ return function(g,input)
 
   input.battleKeys(function(b)
     if b.mode=="party" then
-      for _,id in ipairs({643,632,497,525,527,506}) do
+      for _,id in ipairs({dragon,632,497,525,527,506}) do
         local i=party(id)
         local m=g.player.party[i]
         if m.hp>0 and m~=b.hero then return b.cursor==i and "z" or "right" end
@@ -286,9 +225,11 @@ return function(g,input)
     elseif b.mode=="moves" then
       local foe=b.foe.id
       local slot
-      if b.hero.id==643 then
-        local fire=foe==286 or foe==625 or foe==584 or foe==589 or foe==617 or foe==376 or foe==437
-        slot=fire and 4 or (g.player.map=="zone:140" or g.player.map=="zone:143") and 2 or 1
+      if b.hero.id==dragon then
+        local fusion=foe==286 or foe==625 or foe==584 or foe==589 or foe==617 or foe==376 or foe==437
+        slot=fusion and 4 or (g.player.map=="zone:140" or g.player.map=="zone:143") and 2 or 1
+        -- Conserve Dragon Pulse against Sawk's Sturdy and Marshal's heals.
+        if dragon==643 and foe==539 and b.foe.hp==1 then slot=2 end
       elseif b.hero.id==632 then
         slot=(foe==452 or foe==560 or foe==625 or foe==561 or foe==376) and 4 or 1
       elseif b.hero.id==497 then slot=1
@@ -338,12 +279,14 @@ return function(g,input)
   healLead()
   room(142,"R8 U9",564,"R2 U3")
   healLead()
-  lead(632)
+  -- Keep Crunch for Caitlin. A castle rematch can leave the party
+  -- without the Max Revive needed if Durant meets a Fire-type move.
   room(143,"U3 R2 U6 R4 U7",566,"R3")
   healLead()
+  lead(632)
   room(141,"U3 L2 U6 L4 U7",565,"R3 U1")
-  healLead()
-  lead(643)
+  if g.player.party[1].hp>0 or g.player.inventory[29] then healLead() end
+  lead(dragon)
   for flag=0x969,0x96c do assert(g.player.flags[flag]) end
   move("U3")
   press("z")

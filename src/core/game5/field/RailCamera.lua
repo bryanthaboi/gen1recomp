@@ -227,7 +227,9 @@ function Camera.project(cam,rail,distance,lane,h,upper)
 end
 
 function Camera.lip(cam,m)
-  return projectOffset(cam,(m.startX-cam.x)*16,0,(m.startZ-cam.z)*16)
+  -- The first step is level with the player. Victory Road's camera
+  -- targets a point three tiles above this part of the path.
+  return projectOffset(cam,(m.startX-cam.x)*16,cam.heroY,(m.startZ-cam.z)*16)
 end
 
 function Camera.playerPoint(field,p)

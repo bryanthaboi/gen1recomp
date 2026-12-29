@@ -95,6 +95,8 @@ local function fight(seed)
         resumed = true
         assert(coroutine.resume(event, b.result))
         game.afterEvent()
+      elseif b.mode == "party" and b.roster.page == "menu" then
+        b:press("a") -- Confirm SHIFT for both voluntary and forced switches.
       elseif b.mode == "commands" and me.phase == "choose" then
         menus = menus + 1
         for seat = 0, 1 do

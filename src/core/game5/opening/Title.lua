@@ -1,4 +1,4 @@
--- Black's Reshiram, its reflection and the surrounding stage. The cartridge
+-- Reshiram (Black) or Zekrom (White), its reflection and the surrounding stage. The cartridge
 -- holds the same BMD/BCA joint data as Johto and a separate ICA camera stream.
 local Art = require("src.core.game4.UiArt")
 local Nitro = require("src.core.game4.Nitro")
@@ -13,7 +13,7 @@ Title.__index = Title
 Title.swap = 23+668
 -- Ticks before the checkerboard and the model start to move.
 local still = {upper=2,model=3}
-local idleStart, idleEnd = 0x14b5, 0x15f3
+local idleStart = 0x14b5
 local floor, sin, cos = math.floor, math.sin, math.cos
 local DEMO, LOGO = "a/1/6/0", "a/0/2/6"
 local format = {
@@ -94,14 +94,19 @@ local function texture(set,part,animation)
   return set.images[name]
 end
 
-local function object(cart,id)
+local editions = {
+  black = {dragon=227, pattern=228, reflection=230, stage=232, camera=233, checker="check_b"},
+  white = {dragon=235, pattern=236, reflection=238, stage=240, camera=241, checker="check_w.1"},
+}
+
+local function object(cart,id,checkerTex)
   local model = Model.new(Art.member(cart,DEMO,id))
   local joints = Joints.new(Art.member(cart,DEMO,id-1))
   assert(model.count == joints.count, "Missing title joints")
   -- The only non-identity texture matrix in the three title models
   -- belongs to the stage's checkerboard (BMD material "white", S=4).
   for _,part in ipairs(model.parts) do
-    if part.texture=="check_b" then
+    if part.texture==checkerTex then
       for _,v in ipairs(part.vertices) do v.output[4]=v[4]*4 end
     end
   end
@@ -130,10 +135,11 @@ local function drawObject(obj,tick)
   end
 end
 
-local function shade()
-  -- Soft shadow under the logo and credits as the camera passes the wings.
+local function shade(white)
+  -- Keep the logo legible as the camera passes the wings.
+  local c=white and 1 or 0
   local function corner(x,y,alpha)
-    return {x,y,0,0,0,0,0,alpha}
+    return {x,y,0,0,c,c,c,alpha}
   end
   return love.graphics.newMesh({
     corner(0,0,1),corner(0,192,1),corner(90,0,0.82),corner(90,192,0.82),
@@ -141,20 +147,22 @@ local function shade()
   },"strip","static")
 end
 
-function Title.new(cart)
+function Title.new(cart, version)
+  local ed = editions[version or (cart and cart.version) or "black"] or editions.black
   local self = setmetatable({
-    camera=Binary.reader(cart:member(DEMO,233)),
-    dragon=object(cart,227), reflection=object(cart,230), stage=object(cart,232),
+    camera=Binary.reader(cart:member(DEMO,ed.camera)),
+    dragon=object(cart,ed.dragon,ed.checker), reflection=object(cart,ed.reflection,ed.checker),
+    stage=object(cart,ed.stage,ed.checker),
     shader=love.graphics.newShader(shader),
     canvas=love.graphics.newCanvas(512,384,{dpiscale=1}),
     capture=love.graphics.newCanvas(512,384,{dpiscale=1}),
     logo=Art.screen(cart,LOGO,0,1,2), checker=Art.screen(cart,LOGO,0,3,2),
-    shade=shade(),
+    shade=shade(ed==editions.white), white=ed==editions.white,
     credit=Art.screen(cart,LOGO,9,10,8),
     prompt=Art.cell(cart,LOGO,5,6,1,4),
     blink=assert(Animation.nanr(Art.member(cart,LOGO,7))),
   },Title)
-  self.dragon.pattern = Materials.texturePattern(Art.member(cart,DEMO,228))
+  self.dragon.pattern = Materials.texturePattern(Art.member(cart,DEMO,ed.pattern))
   self.capture:setFilter("linear","nearest")
   return self
 end
@@ -166,7 +174,7 @@ local function drawChecker(self,tick)
 end
 
 -- ov088 STARTMENU_CaptureVblankTask blends each new frame with the last
--- capture at 12:4, switching to 8:8 as Reshiram cries. Accumulate only
+-- capture at 12:4, switching to 8:8 during the cry. Accumulate only
 -- once per animation tick, even on a high-refresh display.
 local function capture(self,tick,cry)
   local g = love.graphics
@@ -191,7 +199,7 @@ function Title:draw(elapsed,screen,cry,resumeAt)
   -- The title key jumps straight to the close-up in the same camera
   -- and joint tracks. The checker keeps scrolling as the prompt hides.
   local tick = ((cry and 0x1389 or 0)+math.max(0,elapsed-still.model))%count
-  if resumeAt then tick=idleStart+math.max(0,elapsed-resumeAt-still.upper)%(idleEnd-idleStart) end
+  if resumeAt then tick=idleStart+math.max(0,elapsed-resumeAt-still.upper)%(count-1-idleStart) end
   local tour = not cry and not resumeAt and elapsed>=Title.swap
   if cry then
     if not self.cry then self.scrollOrigin=self.scroll or 0 end
@@ -232,10 +240,14 @@ function Title:draw(elapsed,screen,cry,resumeAt)
     return tour
   end
   g.draw(self.shade)
-  g.setBlendMode("add")
-  g.setColor(1,1,1,0.65)
-  drawChecker(self,self.scroll)
-  g.setBlendMode("alpha")
+  -- White's checker is opaque white across the middle. Adding it to
+  -- the stage here would wash out Zekrom, which is already over checks.
+  if not self.white then
+    g.setBlendMode("add")
+    g.setColor(1,1,1,0.65)
+    drawChecker(self,self.scroll)
+    g.setBlendMode("alpha")
+  end
   for i=0,31 do
     g.setColor(0,0,0,0.95*(1-i/32))
     g.rectangle("fill",0,191-i,256,1)

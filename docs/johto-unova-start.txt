@@ -1,14 +1,15 @@
-HeartGold, SoulSilver and Black
+HeartGold, SoulSilver, Black and White
 
 Open the launcher
 
 1. Install LÖVE 11.5. Extract the Johto-Unova package and open the
    launcher (or open Johto-Unova.love with LÖVE 11.5).
-2. In Games, choose HeartGold, SoulSilver or Black. Drop your .nds file
+2. In Games, choose HeartGold, SoulSilver, Black or White. Drop your .nds file
    on the launcher or use the file picker. Use the untrimmed
    US HeartGold (128 MiB), US or European English SoulSilver
-   (128 MiB) or English Black (256 MiB). Importing a US SoulSilver has
-   not been tested yet. Supply each cartridge separately.
+   (128 MiB) or English Black or White (USA/Europe, 256 MiB).
+   Importing a US SoulSilver has not been tested yet. Supply each
+   cartridge separately.
 3. Click the cartridge to play once the import finishes. If you have
    an older incomplete cache, import the ROM once more.
 
@@ -18,7 +19,7 @@ Walk with the arrows, WASD or tap the field. Z confirms, X cancels and
 Esc opens the field menu. F6 changes between one screen and two. You
 may need fn with the function keys. Press 1 to increase speed and 0
 to slow down. Use 4 to cycle field zoom, or adjust it with − and +.
-All three games offer RECOMP settings.
+All four games offer RECOMP settings.
 
 HeartGold and SoulSilver • Save in the field menu. Tab or Shift in the field
 offers Save & Quit. Use Continue at the title to load your save. Slots live
@@ -30,22 +31,24 @@ Shift is Select. F3 toggles the frame profiler. The right trigger raises
 speed and the left lowers it.
 Open Esc → RECOMP → Controls to rebind buttons.
 
-Black • Press Tab in the field menu or Options to open RECOMP settings.
+Black and White • Press Tab in the field menu or Options to open RECOMP settings.
 C opens the field menu and Y the Ready list. F1 saves and F2 reloads
 while standing still in the field. Save before leaving through
 Options → Launcher, or press Cancel at the title.
 Black keeps its own slots under saves/black/slot*.lua. F3 exports your
 last save as a cartridge .sav to exports/black/. To bring in a 512 KB .sav,
 use Import on the launcher's save card.
+White uses saves/white/slot*.lua and has no cartridge save import or
+export. Both games share screen layout and audio settings.
 
-All three games use the usual Gen1Recomp profile. Back up your saves before
+All four games use the usual Gen1Recomp profile. Back up your saves before
 testing a new release.
 
 Mods
 
 Import a mod ZIP from the launcher and choose Mods for each game you
-want to use it with. Look for an API 3 mod that lists the game or
-its generation explicitly. DS Step Journal is an optional example. It shows a
-step counter in the field and starts fresh each time you launch.
-All three games embed mod save data in their save slots alongside independent
-mod_storage/.
+want to use it with. Look for an API 3 mod that lists your game or its
+generation. The gen5 target covers both Black and White. The optional
+DS Step Journal example shows a step counter in the field and starts
+fresh each time you launch.
+Mods can keep data in your save slot or write separately to mod_storage/.

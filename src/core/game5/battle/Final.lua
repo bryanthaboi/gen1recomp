@@ -8,15 +8,21 @@ local function castle(s)
   return s.g.player
 end
 
--- Overlay 21 +2ea34 checks species, original trainer and egg status.
--- Ordinary local captures do not need a separate original trainer field.
-local function eligible(p,mon)
-  return mon and mon.id==643 and not mon.egg and require("src.core.game5.Identity").own(p,mon)
+-- Overlay 21 +2ea34 checks species (Reshiram 643 in Black, Zekrom 644 in
+-- White), original trainer and egg status. Ordinary local captures do not
+-- need a separate original trainer field.
+local function dragonSpecies(g)
+  local v=g and (g.version or g.cart and g.cart.version) or "black"
+  return v=="white" and 644 or 643
 end
 
-local function partySlot(p)
+local function eligible(p,mon,species)
+  return mon and mon.id==species and not mon.egg and require("src.core.game5.Identity").own(p,mon)
+end
+
+local function partySlot(p,species)
   for i,mon in ipairs(p.party) do
-    if eligible(p,mon) then return i end
+    if eligible(p,mon,species) then return i end
   end
 end
 
@@ -25,14 +31,15 @@ end
 -- the actual capture slot, so an older boxed Pokémon cannot be taken.
 local function arrange(s)
   local p=castle(s)
+  local species=dragonSpecies(s.g)
   local mode,key=s:value(),s:word()
-  local slot=partySlot(p)
+  local slot=partySlot(p,species)
   if mode==0 then return s:write(key,slot and 1 or 0) end
   if mode==2 then
     local battle=s.g.battle
     local box,index=battle.captureBox,battle.captureSlot
     local caught=box and p.boxes[box] and p.boxes[box][index]
-    assert(not slot and s.result=="caught" and caught==battle.foe and eligible(p,caught),
+    assert(not slot and s.result=="caught" and caught==battle.foe and eligible(p,caught,species),
       "missing boxed encounter")
     slot=s:read(key)+1
     assert(p.party[slot],"invalid replacement")

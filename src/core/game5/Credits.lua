@@ -40,6 +40,8 @@ local function timeline(cart,bytes)
     rows[i]=row
   end
   assert(nextId==345 and rows[424].op==10 and rows[430].id==343 and rows[431].id==344)
+  -- The indirect row selects the edition's name immediately before the developer credit.
+  if cart.version=="white" then rows[424].param=rows[424].param+1 end
   return rows
 end
 
@@ -77,18 +79,38 @@ local function object(archive,modelId,jointId,frames,patternId,colorId,uvId)
     color=clip(colorId,Materials.colorAnimation),uv=clip(uvId,Materials.textureAnimation)}
 end
 
--- Overlay 203 scene 7. The object list is at +0x29f4 and the camera
--- member is selected by +0x3428. All tracks advance on the same clock.
+-- Overlay 203 scene 7 (Black, Zekrom) and scene 8 (White, Reshiram).
+-- The object list is at +0x29f4/+0x2a0c and camera at +0x3428/+0x34d0.
 local function demo(cart)
+  local white=cart.version=="white"
   local archive=cart:archive("a/1/6/0")
-  local camera=Binary.reader(archive.member(45))
-  assert(camera.size==8+361*24 and camera.u32(0)==361 and camera.u32(4)==0x10100)
+  local frames=white and 421 or 361
+  local camera=Binary.reader(archive.member(white and 58 or 45))
+  assert(camera.size==8+frames*24 and camera.u32(0)==frames and camera.u32(4)==0x10100)
   for k=8,camera.size-4,4 do assert(math.floor(camera.u32(k)/8388608)%256~=255) end
-  return {camera=camera,objects={
-    object(archive,38,36,361,nil,37,39),
-    object(archive,42,40,361,44,41,43),
-    object(archive,48,46,361,nil,47,49),
-  }}
+  -- +0x3f98 (Black) / +0x4128 (White), type 1 rows in sample order.
+  if white then
+    return {camera=camera,frames=frames,music=1172,fadeWhite=true,fadeEnd=390,fadeMusic=25,
+      effects={
+        {5,2053,30,-100}, {31,2052,30,-100}, {65,2053,30,-100},
+        {103,2052,30,-100}, {139,2053,30,-100}, {185,2042,127,0},
+        {220,2055,127,0}, {223,2043,100,-200}, {295,2056,30,200},
+      },
+      objects={
+        object(archive,52,50,frames,nil,51,nil),
+        object(archive,55,53,frames,57,54,56),
+        object(archive,61,59,frames,nil,60,62),
+      }}
+  end
+  return {camera=camera,frames=frames,music=1171,fadeWhite=false,fadeEnd=330,fadeMusic=30,
+    effects={
+      {1,1818,10,0}, {205,2021,127,0}, {210,2023,127,0}, {215,2021,127,0}, {250,2038,127,0},
+    },
+    objects={
+      object(archive,38,36,frames,nil,37,39),
+      object(archive,42,40,frames,44,41,43),
+      object(archive,48,46,frames,nil,47,49),
+    }}
 end
 
 -- Validate both screens before playback without allocating GPU objects.
@@ -102,9 +124,12 @@ local function screen(cart,path,tiles,map,palette)
 end
 
 local function decode(cart)
+  local white=cart.version=="white"
   local archive=cart:archive("a/2/2/0")
   assert(archive.count==13)
-  local resources=object(archive,6,7,240,8)
+  -- a/2/2/0[6..8] is staffroll_b (Black, Zekrom); [9..11] is staffroll_w (White, Reshiram).
+  local first=white and 9 or 6
+  local resources=object(archive,first,first+1,240,first+2)
   resources.music=1016
   resources.rows=timeline(cart,archive.member(1))
   resources.fonts={[0]=Font.new(cart,0),[2]=Font.new(cart,2)}
@@ -119,7 +144,10 @@ end
 
 function Credits.load(cart)
   local ok,resources=pcall(decode,cart)
-  if not ok then return nil,Credits.missing end
+  if not ok then
+    return nil,cart and cart.version=="white"
+      and "Missing or damaged credits data. Please re-import White." or Credits.missing
+  end
   return resources
 end
 
