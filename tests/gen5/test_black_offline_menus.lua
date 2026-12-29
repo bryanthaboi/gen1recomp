@@ -282,6 +282,15 @@ local function shown()
 end
 shown()
 T.check(words:find("Adamant",1,true) and words:find("nature",1,true),"nature on the info page")
+do
+  local DSArt=require("src.mods.DSArt")
+  local level,full,where=DSArt.level,#words,nil
+  DSArt.level=function(_,place) where=place return false end
+  shown()
+  DSArt.level=level
+  T.eq(where,"summary","a mod is asked about the level")
+  T.check(#words<full,"and can hide it")
+end
 View.tap(g,60,178)
 T.eq(g.service.page,1,"the second tab opens the moves page")
 shown()
