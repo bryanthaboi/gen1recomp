@@ -116,6 +116,9 @@ them with a finger. On a single screen, **Select** shows the page with the
 Pokémon's details instead, so tap the line. A Pokémon that holds Mail can't
 go in a Box.
 
+**Help** on the PC opens the Help System. Topics you haven't read yet are
+marked NEW!, and the save remembers which ones you opened.
+
 **Trash** in the Bag throws an item away. Up and Down change the amount by
 one, Left and Right by ten. TMs, HMs and Key Items have no Trash. On a
 single screen, press **Select** on the item instead.

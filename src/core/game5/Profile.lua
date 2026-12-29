@@ -174,6 +174,7 @@ local function valid(p,field,battle,legacy)
     return false
   end
   if not require("src.core.game5.Mail").validBox(p.mailbox) then return false end
+  if not require("src.core.game5.menu.Help").valid(p.help) then return false end
   if p.cgearShape~=nil and (legacy or not integer(p.cgearShape,0,4)) then return false end
   if p.repelSteps~=nil and (legacy or not integer(p.repelSteps,1,250)) then return false end
   for _,key in ipairs(switches) do

@@ -12,6 +12,11 @@ function Effects.clips(r,at,index,indoor)
     return r.sub(pos,r.u32(pos+8))
   end
   if indoor then
+    if index==0 then
+      local screens={}
+      for slot=0,2 do screens[slot+1]=Materials.textureAnimation(read(slot)) end
+      return {motion=screens[1],screens=screens}
+    end
     if index==140 then return {motion=Joints.new(read(0)),color=Materials.colorAnimation(read(1))} end
     if index==114 then return {motion=Materials.textureAnimation(read(0)),scripted=index} end
   elseif index==294 then
