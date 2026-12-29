@@ -148,32 +148,35 @@ function Controls:party(p,cursor,time,prompt)
       self:drawPart(a.slots,0,152,128,48,x,y)
     else
       if i==cursor then self:drawPart(a.selected,0,8,128,48,x,y)
-      elseif mon.hp==0 then self:drawPart(a.slots,128,64,128,48,x,y)
+      elseif mon.hp==0 and not mon.egg then self:drawPart(a.slots,128,64,128,48,x,y)
       else self:drawPart(a.slots,0,104,128,48,x,y) end
-      local img=self.icons[mon.id]
+      local id=mon.egg and 650 or mon.id
+      local img=self.icons[id]
       if not img then
         self.iconBank=self.iconBank or self.cart:member("menu_tables",0)
-        img=UiArt.tiles(self.cart,"a/0/0/7",mon.id*2+7,0,4,8,{palette=self.iconBank:byte(mon.id+1)%16})
-        self.icons[mon.id]=img
+        img=UiArt.tiles(self.cart,"a/0/0/7",id*2+7,0,4,8,{palette=mon.egg and 1 or self.iconBank:byte(id+1)%16})
+        self.icons[id]=img
       end
-      local step=mon.hp>0 and math.floor(time*3)%2 or 0
+      local step=(mon.egg or mon.hp>0) and math.floor(time*3)%2 or 0
       self:drawPart(img,0,32*step,32,32,x+8,y-(i==cursor and 6*step or 0))
-      a.bar(x+84,y+28)
-      local frac=mon.hp/mon.maxHp
-      local pair=hpColors[frac<=0.2 and 1 or frac<=0.5 and 2 or 3]
-      for row,color in ipairs(pair) do
-        g.setColor(color)
-        g.rectangle("fill",x+61,y+26+row,math.max(mon.hp>0 and 1 or 0,math.floor(frac*48)),1)
-      end
       text(self.view.font,b:label(mon),x+41,y+9)
-      if b.data:personal(mon.id).genderRatio~=255 then
-        text(self.view.font,b:msg(157,7+(mon.gender or 0)),x+105,y+9,nil,
-          mon.gender==1 and {1,0.3,0.4} or {0,0.9,1})
+      if not mon.egg then
+        a.bar(x+84,y+28)
+        local frac=mon.hp/mon.maxHp
+        local pair=hpColors[frac<=0.2 and 1 or frac<=0.5 and 2 or 3]
+        for row,color in ipairs(pair) do
+          g.setColor(color)
+          g.rectangle("fill",x+61,y+26+row,math.max(mon.hp>0 and 1 or 0,math.floor(frac*48)),1)
+        end
+        if b.data:personal(mon.id).genderRatio~=255 then
+          text(self.view.font,b:msg(157,7+(mon.gender or 0)),x+105,y+9,nil,
+            mon.gender==1 and {1,0.3,0.4} or {0,0.9,1})
+        end
+        text(a.digits,b:msg(157,2,mon.level),x+9,y+35)
+        text(a.digits,tostring(mon.hp),x+81,y+35,"right")
+        text(a.digits,b:msg(157,6),x+82,y+35)
+        text(a.digits,tostring(mon.maxHp),x+91,y+35)
       end
-      text(a.digits,b:msg(157,2,mon.level),x+9,y+35)
-      text(a.digits,tostring(mon.hp),x+81,y+35,"right")
-      text(a.digits,b:msg(157,6),x+82,y+35)
-      text(a.digits,tostring(mon.maxHp),x+91,y+35)
     end
   end
   g.setColor(black)

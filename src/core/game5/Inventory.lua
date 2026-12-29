@@ -124,7 +124,7 @@ end
 -- that space before taking anything out of the selected stack.
 function Inventory.hold(cart,p,index,id)
   local mon=p.party[index]
-  if not mon then return false,"Invalid slot." end
+  if not mon or mon.egg then return false,"Invalid slot." end
   local old=mon.item~=0 and mon.item or nil
   if old==id then return false,"No change." end
   if id then
@@ -183,7 +183,7 @@ end
 
 function Inventory.use(data,p,id,index,slot)
   local mon=p.party[index]
-  if id==78 or id==465 or Repel.isItem(id) or not mon or not Inventory.usable(data.cart,id)
+  if id==78 or id==465 or Repel.isItem(id) or not mon or mon.egg or not Inventory.usable(data.cart,id)
       or Inventory.count(p,id)<1 then return false end
   local info=Inventory.info(data.cart,id)
   local Progression=require("src.core.game5.Progression")

@@ -289,13 +289,14 @@ function DayCare.give(cart,p,random)
   local species,mother,father=parents(cart,p)
   local egg=Egg.give(cart,p,species)
   egg.pid=worldwide(p)
-  egg.gender=Identity.gender(cart,species,egg.pid)
-  egg.form=mother.form
+  local bred=egg.species==species
+  egg.gender=Identity.gender(cart,egg.species,egg.pid)
+  egg.form=bred and mother.form or nil
   egg.ivs={}
   for i=1,6 do egg.ivs[i]=random(0,31) end
   inheritStats(p,egg.ivs,random)
-  inheritMoves(cart,egg,mother,father)
-  if species==pichu and (mother.item==lightBall or father.item==lightBall) then learn(egg,voltTackle) end
+  if bred then inheritMoves(cart,egg,mother,father) end
+  if bred and species==pichu and (mother.item==lightBall or father.item==lightBall) then learn(egg,voltTackle) end
   egg.hp,egg.maxHp=nil,nil
   Roster.prepare(cart,p)
   DayCare.forget(p)

@@ -148,6 +148,29 @@ local function traded(s,id)
   return mon
 end
 
+local function exchange(s,index,id)
+  local p,mon=s.g.player,traded(s,id)
+  Scenes.cover(s.g,"field",16)
+  p.party[index+1]=mon
+  Party.register(p,mon)
+  Scenes.reveal(s.g,16)
+  Scenes.timed(s.g,"wipe",16/60)
+end
+
+function Members.offers(g,id)
+  return (pcall(function() return offer({g=g},id)(0x5c) end))
+end
+
+function Members.exchange(g,id)
+  local s={g=g}
+  local at,index=offer(s,id),pick(s,"Pokémon")
+  local mon=index and g.player.party[index]
+  local gender=at(0x60)
+  if not mon or mon.egg or mon.id~=at(0x5c) or gender~=2 and (mon.gender or 2)~=gender then return false end
+  exchange(s,index-1,id)
+  return true
+end
+
 local function setIv(s,index,field,value)
   local mon=party(s)[index+1]
   if not mon or field<0x46 or field>0x4b or value>31 then return end
@@ -251,7 +274,10 @@ function Members.install(C)
   C[0x10c]=function(s)
     local dest,id,form,level=s:word(),s:value(),s:value(),s:value()
     if #party(s)>=6 then return s:write(dest,0) end
-    local mon=s.g.battle.data:mon(id,level,nil,form~=0 and form or nil)
+    local given=DSHooks.gift(s.g,{species=id,level=level})
+    if given.species~=id then form=0 end
+    local mon=s.g.battle.data:mon(given.species,given.level,nil,form~=0 and form or nil)
+    mon.nickname=given.nickname
     local ok=require("src.core.game5.Storage").receive(s.g.player,mon)
     s:write(dest,ok and 1 or 0)
   end
@@ -379,14 +405,8 @@ function Members.install(C)
   end
   C[0x1be]=function(s)
     local id,index=s:value(),s:value()
-    local p=s.g.player
-    assert(p.party[index+1],"missing party member")
-    local mon=traded(s,id)
-    Scenes.cover(s.g,"field",16)
-    p.party[index+1]=mon
-    Party.register(p,mon)
-    Scenes.reveal(s.g,16)
-    Scenes.timed(s.g,"wipe",16/60)
+    assert(s.g.player.party[index+1],"missing party member")
+    exchange(s,index,id)
   end
 
   -- The records of ARM9 0x0202f498 all name a distribution event as the

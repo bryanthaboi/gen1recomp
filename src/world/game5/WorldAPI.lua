@@ -174,6 +174,8 @@ function N.appearance(game, object, model)
   row.model, row.texture = model, game.field.models[model]
 end
 
+function N.scripts() return require("src.world.game5.Scripts") end
+
 local seasons = { SPRING = 1, SUMMER = 2, AUTUMN = 3, WINTER = 4 }
 function N.encounterOption(key, value) return key == "season" and seasons[value] ~= nil end
 function N.encounters(game, map, water, opts)
@@ -292,7 +294,6 @@ end
 
 local unsupported = { activeBlockAt = true, replaceBlock = true }
 return DSWorldAPI.new(N, function(name)
-  if name == "queueScript" then return false, "not available on Black yet" end
   if DSWorldAPI.methods[name] then return true end
   return false, unsupported[name] and "not on Black: its maps are 3D models, not blocks" or "not available on Black"
 end)

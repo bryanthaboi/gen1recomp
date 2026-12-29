@@ -639,6 +639,9 @@ function Movement.new(field,p,name,old)
       elseif command.jump then
         local jump=add(actor,#jumpTo)
         jump.arc,jump.toX,jump.toY=jumpTo,command.x,command.y
+      elseif command.emote then
+        add(actor,command.frames).icon=command.emote
+        actor.markTime,actor.markSound=0,command.emote==50 and 0x678 or 0x730
       elseif command.turn then add(actor,command.frames or 1,command.dir)
       elseif command.walk then walk(actor,command.dir,command.walk)
       else

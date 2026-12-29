@@ -824,7 +824,7 @@ local function landed(g,kind,from)
   g.steps=(g.steps or 0)+1
   Services.step(g)
   Lifecycle.stepped(g)
-  if Story.step(g,from) then return true end
+  if Story.step(g,from) or Story.hatch(g) then return true end
   local Repel=require("src.core.game5.Repel")
   if Repel.step(g) then return true end
   if g.steps<3 or (kind~="grass" and kind~="floor") then return end
@@ -885,6 +885,7 @@ function Game5:step(dt)
   if self.mode=="dialogue" then self.printTime=self.printTime+dt end
   DSHost.step(self,dt)
   Input:step()
+  if self.beside and self.beside(dt) then return end
   if self.castleDemo then return Scenes.update(self,dt) end
   if self.cruise then
     for _,button in ipairs(keys) do

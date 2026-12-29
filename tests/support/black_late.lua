@@ -755,8 +755,16 @@ local function restock(g,input)
   walk(9,16)
   press("right")
   press("z")
-  awaitMode("services")
+  local function advance(mode)
+    for _=1,2000 do
+      if g.mode==mode and not (mode=="field" and g.script) then return end
+      if g.mode=="dialogue" then press("z") elseif g.mode=="services" then press("x") else tick() end
+    end
+    error("expected "..mode.." at the counter")
+  end
+  advance("services")
   press("z")
+  awaitMode("services")
   local name=g.text:get(54,25)
   for _=1,#g.service.rows do
     if g.service.rows[g.service.index]:sub(1,#name)==name then break end
@@ -770,11 +778,8 @@ local function restock(g,input)
   awaitMode("confirm")
   if g.cursor==2 then press("up") end
   press("z")
-  for _=1,300 do
-    if g.mode=="services" then break end
-    if g.mode=="dialogue" then press("z") else tick() end
-  end
-  press("x")
+  advance("services")
+  advance("field")
   wait()
   input.check("Restock")
   assert(g.player.inventory[25]==n+12)

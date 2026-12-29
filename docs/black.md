@@ -211,6 +211,7 @@ choose **UNOVA** for offline tools backed by the imported cartridge:
   registered Black save slot, and [Dream Match](black-dream.md) provides
   offline forest and berry matching practice.
 
+[Black City](black-city.md) changes with its residents and the calendar.
 Cartridge-backed offline interfaces for [Battle Subway](black-subway.md)
 and [Musicals](black-musical.md) use optional archives imported from your
 cartridge. External link play, second-console local wireless, Entralink

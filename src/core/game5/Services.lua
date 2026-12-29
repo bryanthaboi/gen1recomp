@@ -11,6 +11,8 @@ local function state(p)
   return p.services
 end
 
+Services.care=state
+
 -- Snow changes the routes through the mountain and the city. Keep their
 -- connecting rooms together so a detour cannot close the return path.
 local snowRoute={
@@ -181,16 +183,10 @@ function Services.deposit(g,slot)
   return false
 end
 
-local function fee(entry)
-  return 100*(1+entry.mon.level-entry.level)
-end
-
-function Services.collect(g,slot)
+function Services.withdraw(g,slot)
   local p=g.player
   local care=state(p).care
-  local entry=care[slot]
-  if not entry or #p.party>=6 or p.money<fee(entry) then return false end
-  p.money=p.money-fee(entry)
+  if not care[slot] or #p.party>=6 then return false end
   p.party[#p.party+1]=table.remove(care,slot).mon
   return true
 end
@@ -221,24 +217,7 @@ function Services.step(g,now)
       end
     end
   end
-end
-
-local function care(g)
-  local p=g.player
-  local entries=state(p).care
-  for i,entry in ipairs(entries) do
-    if g:ask(("Pick up %s for %d?"):format(g.battle:label(entry.mon),fee(entry))) then
-      if not Services.collect(g,i) then g:say("Check your money and party space.") end
-      return
-    end
-  end
-  if #entries>=2 then return end
-  for i,mon in ipairs(p.party) do
-    if g:ask("Leave "..g.battle:label(mon).." at the Day Care?") then
-      if not Services.deposit(g,i) then g:say("Keep a healthy Pokémon in your party.") end
-      return
-    end
-  end
+  require("src.core.game5.Breeding").step(g,s)
 end
 
 local function object(g,obj)
@@ -309,7 +288,6 @@ function Services.interact(g,kind,x,y)
   elseif obj and obj.model==77 and field:zone(p.map).area==211
     and not require("src.core.game5.script.Shops").available(g.cart) then
     require("src.core.game5.Apps").shop(g)
-  elseif obj and obj.script==2201 then care(g)
   elseif obj and obj.script==10004 and obj.model==108 then
     if move(g,15) then object(g,obj).cut=true end
   elseif obj and obj.script==10000 and (obj.model==8195 or obj.model==8197) then
@@ -361,6 +339,8 @@ function Services.valid(p,battle,field)
       end
     end
   end
+  if s.eggWaiting~=nil and s.eggWaiting~=true or s.eggSteps~=nil and not integer(s.eggSteps,0,16)
+    or s.hatchSteps~=nil and not integer(s.hatchSteps,0,256) then return false end
   if s.personality~=nil and not integer(s.personality,0,4) then return false end
   if s.trades~=nil then
     if type(s.trades)~="table" then return false end
