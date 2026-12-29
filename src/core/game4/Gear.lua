@@ -42,29 +42,38 @@ function Gear.location(p)
   return math.floor((x or 0)/32),math.floor((z or 0)/32),row.section
 end
 
+-- The player's contacts in their order. Registrations since the last visit
+-- append without discarding earlier moves or sort choices.
+function Gear.listed(cart,p)
+  local list,known={},{}
+  local function add(id)
+    if known[id] or not (p.contacts or {})[tostring(id)] then return end
+    known[id],list[#list+1]=true,id
+  end
+  for _,id in ipairs(p.phoneOrder or {}) do add(id) end
+  for id=0,Calls.count(cart)-1 do add(id) end
+  return list
+end
+
 function Gear.new(cart,p,onClose)
   local self=setmetatable({cart=cart,player=p,onClose=onClose,cursor=1,first=1,time=0,
     contacts={},book={},text=Dialogue.new(cart),font=Font.new(cart),bold=Font.new(cart,4)},Gear)
-  local function add(id)
-    if self.book[id] or not (p.contacts or {})[tostring(id)] then return end
-    self:entry(id)
-    self.contacts[#self.contacts+1]=id
-  end
-  -- Preserve manual ordering on reopen. Registrations since the last
-  -- visit append without discarding earlier moves or sort choices.
-  for _,id in ipairs(p.phoneOrder or {}) do add(id) end
-  for id=0,Calls.count(cart)-1 do add(id) end
+  self.contacts=Gear.listed(cart,p)
+  for _,id in ipairs(self.contacts) do self:entry(id) end
   self.radio=Radio.new(self)
   return self
+end
+
+function Gear.role(text,class)
+  if class<200 then return text:message(730,class)
+  elseif class>200 then return text:message(271,class-201+38) end
 end
 
 function Gear:entry(id)
   if self.book[id] then return self.book[id] end
   local r=Calls.entry(self.cart,id)
   if not r then return end
-  local role
-  if r.class<200 then role=self.text:message(730,r.class)
-  elseif r.class>200 then role=self.text:message(271,r.class-201+38) end
+  local role=Gear.role(self.text,r.class)
   self.book[id]={name=self.text:message(r.bank,0),role=role,map=r.map,trainer=r.trainer,
     greeting=r.greeting,unpack(r.order)}
   return self.book[id]
@@ -262,6 +271,21 @@ local function start(self)
     place(self,card)
     if card=="radio" then self.radio:start() end
   end
+  self.picked=card
+end
+
+-- Straight to a card, or to a call.
+function Gear:open(card,contact)
+  self.started=true
+  if contact then
+    for i,id in ipairs(self.contacts) do if id==contact then self.cursor=i end end
+    self.first=math.max(1,self.cursor-5)
+    self.picked,self.tuning="phone",true
+    return call(self)
+  end
+  if card=="settings" then settings(self) end
+  if card~="phone" then place(self,card) end
+  if card=="radio" then self.radio:start() end
   self.picked=card
 end
 

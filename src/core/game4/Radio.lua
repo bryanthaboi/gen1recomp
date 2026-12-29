@@ -56,6 +56,20 @@ local function stations(p)
   return johto
 end
 
+-- What can be heard here, as {id, name, show}. A station with several shows
+-- keeps the name of its first as its ID.
+function Radio.heard(p,text,playing)
+  local list,found = {},false
+  for i,s in ipairs(stations(p)) do
+    local show = s[4][os.date("*t").hour%#s[4]+1]
+    local x,y = p.radioX or -1,p.radioY or -1
+    local on = playing and not found and (x-s[1])^2+(y-s[2])^2 <= s[3]*s[3]
+    found = found or on
+    list[i] = {id=s[4][1],name=text:message(Radio.shows[show].bank,0),show=show,playing=on and true or false}
+  end
+  return list
+end
+
 local function within(x,y,spot,r)
   return (x-spot[1])^2 + (y-spot[2])^2 <= r*r
 end
@@ -254,6 +268,8 @@ local shows = {
   signal={bank=409,song=1093,bare=true,forever=function() while true do wait(1) end end},
 }
 
+Radio.shows = shows
+
 -- What the commercials wait for (COMM_UNLOCK_*). The Pokédex comes long before
 -- the radio.
 local waits = {[2]=ecruteak,[3]=cianwood,[4]=olivine,[5]=clear,[6]=vermilion,[7]=power}
@@ -381,6 +397,19 @@ function Radio:leave()
     if game.world then Sound.ambient(game) end
   end
   self.active,self.station,self.thread,self.drag = false,nil,nil,nil
+end
+
+-- The needle straight to a station, or the radio off without one.
+function Radio:tune(id)
+  self:enter()
+  for _,s in ipairs(id and self.stations or {}) do
+    if s[4][1] == id then
+      self.x,self.y = s[1],s[2]
+      listen(self)
+      break
+    end
+  end
+  self:leave()
 end
 
 local function snap(self,button)

@@ -197,6 +197,18 @@ function Menu:choose(game,place)
   end
 end
 
+-- The Pokégear from the field, on a card or in a call. Closing it leads back there.
+function Menu.openGear(game,card,contact)
+  local menu=Menu.new(game)
+  if menu.places or menu.contest then return false end
+  game.menu=menu
+  local ringing=Phone.ringing(game)
+  menu:choose(game,4)
+  menu.panel.onClose=function() game.menu=nil end
+  if not ringing then menu.panel:open(card,contact) end
+  return true
+end
+
 function Menu:pointer(game,x,y)
   if self.recomp then return self.recomp:pointer(x,y) end
   if self.panel then return self.panel:mousepressed(x*2,y*2,1) end
