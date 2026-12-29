@@ -93,9 +93,9 @@ do
   T.eq(g.said[1],"Which one?","list question")
   local yes=words(0x34,9,2,0xb2)..byte(31,1)..words(0)..byte(1)..words(0x4001)
     ..words(0xaf,1,0xffff,0,0xaf,2,0xffff,1,0xb0,2)
-  g,p,ok,err=run(yes,{answer=true})
+  g,p,ok,err=run(yes,{keys={"a"}})
   T.check(ok,err)
-  T.check(g.asked[1] and g.asked[1].text=="Which one?" and not g.asked[1].negative,"question starts on yes")
+  T.eq(g.said[1],"Which one?","question beside yes and no")
   T.eq(p.vars[0x4001],0,"yes value")
 end
 

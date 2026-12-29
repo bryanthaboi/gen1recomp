@@ -72,10 +72,10 @@ function Encounters.install(C)
   C[0x40]=function(s)
     s:value()
     s:value()
-    s.balance=s.g.player.money
+    s.g.moneyBox=true
   end
-  C[0x41]=function(s) s.balance=nil end
-  C[0x42]=function(s) s.balance=s.g.player.money end
+  C[0x41]=function(s) s.g.moneyBox=nil end
+  C[0x42]=function() end
   C[0xfa]=function(s)
     local p,n=s.g.player,s:value()
     assert(p.money>=n,"unaffordable price")

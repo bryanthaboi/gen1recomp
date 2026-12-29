@@ -103,26 +103,25 @@ end
 local function line(g,id)
   return (g.text:get(286,id,true):gsub("{be01:0}\n?","\f"):gsub("{be00:0}",""):gsub("\f$",""))
 end
-local function choose(g,ids)
+local function choose(g,question,ids)
   local rows={}
   for i,id in ipairs(ids) do rows[i]=line(g,id) end
-  local index=require("src.core.game5.menu.Services").choose(g,"",rows)
+  local index=require("src.core.game5.menu.Services").ask(g,line(g,question),rows)
   return index and index<#rows and index or nil
 end
 
 -- +0x083d: Yes, No and Info, which explains one topic after another.
 local function join(g,welcome,again)
-  g:say(line(g,welcome))
+  local question=welcome
   while true do
-    local answer=require("src.core.game5.menu.Services").choose(g,"",{line(g,35),line(g,36),line(g,37)})
+    local answer=require("src.core.game5.menu.Services").ask(g,line(g,question),{line(g,35),line(g,36),line(g,37)})
     if answer~=3 then return answer==1 end
     while true do
-      g:say(line(g,59))
-      local topic=choose(g,{60,62,64,66,68,34})
+      local topic=choose(g,59,{60,62,64,66,68,34})
       if not topic then break end
       g:say(line(g,59+topic*2))
     end
-    g:say(line(g,again))
+    question=again
   end
 end
 
@@ -167,8 +166,7 @@ function Musical.play(g,state,practice)
   if not index then return goodbye(g) end
   local show
   if not practice then
-    g:say(line(g,3))
-    show=choose(g,{29,30,31,32,34})
+    show=choose(g,3,{29,30,31,32,34})
     if not show then return goodbye(g) end
   end
   g:say(line(g,practice and 57 or 1))

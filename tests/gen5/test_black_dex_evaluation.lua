@@ -74,6 +74,7 @@ local function event(id,answer)
       pages[g.page[1]]=true
       g:press("a")
     elseif g.mode=="confirm" then
+      if g:printing() then g:press("a") end
       confirmed=confirmed+1
       g:press(answer or "a")
     else g:step(1/60) end

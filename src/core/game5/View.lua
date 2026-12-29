@@ -50,26 +50,38 @@ end
 
 View.frame=frame
 
+-- The balloon of a choice stays until the event closes it.
+local function voice(g) return g.speaker or g.mode=="wipe" and g.balloon or nil end
+
+local function high(g) return g.textTop or g.mode=="wipe" and not g.speaker and g.balloonTop end
+
 local function speech(g)
-  if not g.speaker or g.speaker=="system" then return end
+  local who=voice(g)
+  if not who or who=="system" then return end
+  local id=tonumber(who:match("^#(%d+)"))
   local pose=g.field:pose(g.player)
-  local actor=pose and pose[g.speaker]
+  local actor=pose and pose[who] or id==255 and g.player
   if not actor then
     for _,a in ipairs(g.field:actors(g.player)) do
-      if a.kind==g.speaker then actor=a break end
+      if a.kind==who or id and a.id==id then actor=a break end
     end
   end
   if not actor or actor.hidden then return end
   local plane=g.player.map=="zone:121" and require("src.core.game5.field.Dragons").actorPlane(g.field,actor.id)
   local x,y=Route.project(g,actor.x,actor.y,2,actor.rail,plane and plane.upper)
-  if x and x>0 and x<256 then return floor(x),floor(y)-10 end
+  if not (x and x>0 and x<256) then return end
+  -- Overlay 21 0x021b0960 and its offsets at 0x021d939c.
+  local side=who:match("[LR]$")
+  local right=side and side=="R" or not side and x>=128
+  if side or x>=80 and x<176 then x=x+(right and 6 or -6) end
+  return floor(x),floor(y)-(high(g) and 22 or 14),right and 184 or 72
 end
 
 local function message(g,lines,limit)
   local lg=love.graphics
-  local sx,sy=speech(g)
-  local system=g.speaker=="system"
-  local top=g.textTop and 0 or 144
+  local sx,sy,base=speech(g)
+  local system=voice(g)=="system"
+  local top=high(g) and 0 or 144
   local field=g.background=="field"
   local x=field and 16 or 12
   local age=limit and g.pageAt and floor((g.time-g.pageAt)*60+1e-6) or 8
@@ -87,19 +99,12 @@ local function message(g,lines,limit)
     limit,growing=0,true
   end
   if system then
-    lg.setColor(0,0,0,0.74)
-    lg.rectangle("fill",2,top+2,252,44)
-    lg.setColor(white)
-    lg.rectangle("fill",2,top+2,252,2)
-    lg.rectangle("fill",2,top+44,252,2)
-    lg.rectangle("fill",2,top+4,2,40)
-    lg.rectangle("fill",252,top+4,2,40)
+    require("src.core.game5.menu.Box").dark(2,top+2,252,44)
   else
     if sx then
-      local base=math.max(18,math.min(238,sx+(sx<128 and -35 or 35)))
-      local y=top==0 and 41 or 151
+      local y=top==0 and 45 or 147
       lg.setColor(251/255,251/255,251/255)
-      lg.polygon("fill",sx,sy,base-10,y,base+10,y)
+      lg.polygon("fill",sx,sy,base-8,y,base+8,y)
     end
     frame(g,0,top,256,48,g.mode~="name" and not growing)
   end
@@ -150,17 +155,20 @@ function View.system(g,lines)
   g.speaker=speaker
 end
 
+-- The question of a choice, true while it still prints.
+function View.prompt(g)
+  local printing=g:printing()
+  message(g,g.page,printing and floor(g.printTime*g.printRate) or nil)
+  return printing
+end
+
 local function confirmation(g)
-  message(g,g.page)
+  if View.prompt(g) then return end
   local field=g.background=="field"
-  local x,y0=field and 184 or 168,field and 72 or 96
-  frame(g,x,y0,256-x,48)
-  for i=1,2 do
-    local y=y0+8+(i-1)*16
-    if i==g.cursor then love.graphics.draw(g.arrow,x+10,y+12,-math.pi/2) end
-    local s=(field or g.background=="starter") and g.text:get(430,21+i,true) or g.text:get(44,18+i)
-    g.font:draw(s,x+(field and 20 or 24),y,{color=ink,shadow=shadow})
-  end
+  local story=field or g.background=="starter"
+  local rows={}
+  for i=1,2 do rows[i]=story and g.text:get(430,21+i,true) or g.text:get(44,18+i) end
+  require("src.core.game5.menu.Box").yesNo(g,field and 184 or 168,field and 72 or 96,rows,g.cursor,g.speaker=="system")
 end
 
 local function location(g,p)
@@ -478,7 +486,11 @@ local function screen(g,index)
     return
   end
   if m=="services" and g.service and g.service.box then
-    if index==2 then g.menu:idle(g.player) else world(g) require("src.core.game5.menu.Services").draw(g) end
+    if index==2 then g.menu:idle(g.player) else
+      world(g)
+      if g.moneyBox then require("src.core.game5.menu.Box").money(g) end
+      require("src.core.game5.menu.Services").draw(g)
+    end
     return
   end
   if m=="services" and index==1 and require("src.core.game5.menu.Services").upper(g) then return end
@@ -523,6 +535,7 @@ local function screen(g,index)
   if not index and application(g) then return end
   if g.background=="field" then
     world(g)
+    if g.moneyBox then require("src.core.game5.menu.Box").money(g) end
     if not index and g.dowsing and m=="field" then require("src.core.game5.field.Dowsing").inset(g) end
     if m=="portrait" then
       frame(g,80,24,96,104)

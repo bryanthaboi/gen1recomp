@@ -26,6 +26,7 @@ for choice=1,3 do
   continued:press("a")
   for _=1,27 do continued:update(1/60) end
   assert(continued.mode=="confirm")
+  if continued:printing() then continued:press("a") end
   continued:press("b")
   assert(continued.mode=="title")
   for _=1,5 do continued:update(0.1) end
