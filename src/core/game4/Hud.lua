@@ -146,6 +146,7 @@ function Hud:draw(game)
     self:money(game)
     local hint=l.items[l.cursor].hint or l.question
     if hint then self:message(hint) end
+    if game.marks and game.dualScreen and hint==l.question then self:focusIndicator() end
     return
   end
   require("src.core.game4.field.Threshold").drawArrow(self,game)
@@ -174,8 +175,9 @@ function Hud:draw(game)
     if not game:isPrinting() then
       if game.prompt and not game.pages[1] then
         if not game.dualScreen then self:yesNo(game.no) end
-      elseif game.pages[1] then self:arrow(game.time)
+      elseif game.pages[1] or game.more then self:arrow(game.time)
       end
+      if game.marks and game.dualScreen and not game.pages[1] then self:focusIndicator() end
     end
   elseif game.toastTimer > 0 then self:message(game.toast) end
   if not game.dualScreen then require("src.core.game4.FieldMenu").drawCaller(game,nil,1) end

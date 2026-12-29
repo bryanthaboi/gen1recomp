@@ -42,6 +42,7 @@ end
 
 function Font:width(text)
   local w = 0
+  text = text:gsub("\4%d", "")
   for ch in text:gmatch(pattern) do w = w + self.r.u8(self.widths + glyph(ch) - 1) end
   return w
 end
@@ -102,6 +103,7 @@ function Font:draw(text, x, y, opts)
   local g = love.graphics
   opts = opts or {}
   local cr, cg, cb, ca = g.getColor()
+  local carried = " "
   for line in (text .. "\n"):gmatch("(.-)\n") do
     local left = x
     if opts.align == "center" then left = x - self:width(line) / 2
@@ -110,13 +112,17 @@ function Font:draw(text, x, y, opts)
       if ink == 1 or opts.shadow ~= false then
         local at = floor(left)
         g.setColor(ink == 1 and (opts.color or defaultInk) or (opts.shadow or defaultShadow))
-        for ch in line:gmatch(pattern) do
-          local id = glyph(ch)
-          g.draw(self.atlas, self.quads[id][ink], at, floor(y))
-          at = at + self.r.u8(self.widths + id - 1)
+        for code, part in ("\4" .. carried .. line):gmatch("\4(.)([^\4]*)") do
+          if opts.inks and code ~= " " then g.setColor(opts.inks[code * 2 + ink]) end
+          for ch in part:gmatch(pattern) do
+            local id = glyph(ch)
+            g.draw(self.atlas, self.quads[id][ink], at, floor(y))
+            at = at + self.r.u8(self.widths + id - 1)
+          end
         end
       end
     end
+    carried = line:match(".*\4(.)") or carried
     y = y + (opts.spacing or 16)
   end
   g.setColor(cr, cg, cb, ca)

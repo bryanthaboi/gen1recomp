@@ -409,8 +409,7 @@ function Gear:update(dt)
     if self.dial==1 then self.dial=2; Sound.effect(self,2168)
     else self.dial=nil end
   elseif self.lines then
-    local speed=self.player.settings and self.player.settings[1] or 1
-    self.printed=self.printed+dt*({20,30,60})[speed+1]
+    self.printed=self.printed+dt*require("src.core.game4.TextSpeed")(self.player.settings)
   end
 end
 

@@ -228,6 +228,9 @@ shortcut directly from source and packaged builds.
   rewards. Battle results were scripted. A separate roster check tried
   every listed first pick across the 190 Super Train opponents and
   both bosses. The ordinary train checks also covered BP exchange.
+  In [Black City](black-city.md), a LÖVE run entered from the Center,
+  beat three residents, collected the boss's reward, bought from the
+  market, saved, reloaded and returned 15 days later.
   Multi Train checks covered both partners, all 21 cars, the boss
   pairs, reloads and a full battle after the player's own team fell.
   Battle Video checks recorded nine full battles across the three

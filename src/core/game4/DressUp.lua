@@ -4,6 +4,7 @@
 -- upper one shows names, and how many of the ten Accessories are on it.
 local Art=require("src.core.game4.UiArt")
 local Input=require("src.core.Input")
+local TextSpeed = require("src.core.game4.TextSpeed")
 local Mail=require("src.core.game4.Mail")
 local Pictures=require("src.core.game4.dressup.Pictures")
 local Profile=require("src.core.game4.Profile")
@@ -449,7 +450,7 @@ local function explain(self)
   for part,mark in (text.."\r"):gmatch("([^\r\f]*)([\r\f])") do
     local whole=top..part
     self.message={text=whole,shown=#top}
-    local speed=({20,40,60})[(self.player.settings and self.player.settings[1] or 1)+1]/60
+    local speed=TextSpeed(self.player.settings)/60
     repeat
       yield()
       local quick=self.key=="z" or self.key=="x" or self.touch or Input:isDown("a") or Input:isDown("b")

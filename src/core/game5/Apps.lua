@@ -88,8 +88,8 @@ function Apps.pc(g)
   return require("src.core.game5.menu.Services").pc(g)
 end
 
-function Apps.shop(g,stock)
-  return require("src.core.game5.menu.Services").shop(g,stock)
+function Apps.shop(g)
+  return require("src.core.game5.menu.Services").shop(g)
 end
 
 return Apps

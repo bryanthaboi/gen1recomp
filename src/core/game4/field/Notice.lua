@@ -5,6 +5,7 @@
 local Art=require("src.core.game4.UiArt")
 local Boxes=require("src.core.game4.field.Boxes")
 local Input=require("src.core.Input")
+local TextSpeed = require("src.core.game4.TextSpeed")
 local Movement=require("src.core.game4.field.Movement")
 local Notice={}
 Notice.__index=Notice
@@ -20,7 +21,7 @@ end
 
 -- Letters each second, as Game4:step prints them.
 local function speed(game)
-  return Input:isDown("b") and 180 or ({20,40,60})[(game.player.settings[1] or 1)+1] or 40
+  return Input:isDown("b") and 180 or TextSpeed(game.player.settings)
 end
 
 -- Prints a text at the player's speed and leaves it there. after(dt) goes on

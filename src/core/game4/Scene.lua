@@ -531,6 +531,24 @@ local function effectModel(self, what)
   return parts
 end
 
+-- src/gf_rtc.c:165, src/field/field_shadow.c:104 and 110
+local shadows = {{14,1,1},{18,1.25,1.25},{18,1.25,1},{8,1.125,1},{4,0.875,0.875}}
+local function shadowModel(self, hour)
+  local phase = hour < 4 and 5 or Props.phase(hour)
+  local key = "shadow/"..phase
+  local parts = self.objects[key]
+  if not parts then
+    local alpha, east, south = unpack(shadows[phase])
+    local bytes = self.cart:member("a/1/0/3", 31)
+    parts = model(bytes, Nitro.textures(bytes), nil, nil, nil, function(v)
+      v[1], v[3] = v[1]*east, v[3]*south
+    end)
+    for _, part in ipairs(parts) do part.alpha = alpha/31 end
+    self.objects[key] = parts
+  end
+  return parts
+end
+
 local function covered(o) return o.movement ~= nil and o.movement >= 51 and o.movement <= 54 end
 
 function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
@@ -911,11 +929,9 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     local spot=a~=owner and type(owner)=="table" and owner or a
     if not a.y and not a.surf and not self.grass:cover(map,a) and Ground.shade(sprite)
         and not self.ground:dark(map,spot) then
-      self.shader:send("offset",{dx,dy+3,dz+4})
-      g.setDepthMode("lequal",false)
-      g.setColor(0,0,0,0.2)
-      g.ellipse("fill",sx,sy+sin*scale,6*scale,2.5*scale)
-      g.setDepthMode("lequal",true)
+      -- src/field/field_shadow.c:326
+      draw(shadowModel(self, photo and photo.hour or os.date("*t").hour),
+        a.x*16+8-cx-0.5+liftX, dy-4+liftY, a.z*16+8-cz+1+liftZ)
     end
     -- A fishing rod takes the picture off the middle of the tile.
     billboard(pose,dx+(a.shiftX or 0),dy-(a.drop or 0),bz+(a.shiftZ or 0),a.jump or 0,a.scale)

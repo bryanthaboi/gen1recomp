@@ -241,7 +241,7 @@ function Events:abort()
   if finished then finished("battle cancelled") end
 end
 
-local function dispatch(self,kind,a,b,gear)
+local function dispatch(self,kind,a,b,gear,marks)
   local game=self.game
   local function done(result) self.value=result end
   if kind=="text" then
@@ -253,6 +253,7 @@ local function dispatch(self,kind,a,b,gear)
         done(result)
       end,b)
     else self.lastPage=game:say(a,done,b) end
+    game.marks=marks
   elseif kind=="reveal" then
     -- Keep the last message visible through the bottom-screen animation.
     -- Sequence 4 settles on frame 56, including when sound is disabled.
@@ -358,12 +359,12 @@ function Events:update(dt)
   end
   if Wander.holding(game,dt) then return end
   if self.thread then
-    local ok,kind,a,b,gear=coroutine.resume(self.thread,self.value)
+    local ok,kind,a,b,gear,marks=coroutine.resume(self.thread,self.value)
     self.value=nil
     if not ok then
       error(("HeartGold field map %d, event %d: %s"):format(game.player.map,self.id,debug.traceback(self.thread,kind)))
     end
-    if coroutine.status(self.thread)~="dead" then return dispatch(self,kind,a,b,gear) end
+    if coroutine.status(self.thread)~="dead" then return dispatch(self,kind,a,b,gear,marks) end
     local finished=clear(self)
     ended(self,true)
     self.pendingGear,self.menuGranted=nil,nil

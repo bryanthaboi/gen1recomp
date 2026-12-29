@@ -6,6 +6,7 @@ local Evolution = require("src.core.game4.Evolution")
 local Font = require("src.core.game4.Font")
 local Forms = require("src.core.game4.Forms")
 local Input = require("src.core.Input")
+local TextSpeed = require("src.core.game4.TextSpeed")
 local Panels = require("src.core.game4.battle.Panels")
 local Particles = require("src.core.game4.battle.Particles")
 local Portrait = require("src.core.game4.battle.Portrait")
@@ -57,7 +58,7 @@ local function say(self,id,values,how)
   while self.shown<#self.text do
     yield()
     local settings=self.p.settings
-    local speed=({[0]=7.5,15,60})[settings and settings[1] or 1] or 15
+    local speed=TextSpeed(settings)
     if self.fast or Input.state and (Input:isDown("a") or Input:isDown("b")) then speed=60 end
     self.shown=self.shown+speed/rate
     local stop=stops[at]

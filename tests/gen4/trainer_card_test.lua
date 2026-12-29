@@ -23,7 +23,7 @@ local text=Dialogue.new(cart)
 local function player()
   local p=Profile.new(0,"Ethan")
   p.trainerId,p.flags,p.vars,p.money,p.started,p.playtime,p.dex=42,{},{},12345,"Sep 07, 2026",3*3600+65,true
-  p.caught={}
+  p.caught,p.settings={},{2}
   return p
 end
 local function row(rows,word) for _,r in ipairs(rows) do if r[1]==word then return r end end end

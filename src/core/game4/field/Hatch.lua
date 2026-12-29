@@ -3,6 +3,7 @@
 -- state machine. The save changes only after the Egg has opened.
 local DSHooks=require("src.mods.DSHooks")
 local Input = require("src.core.Input")
+local TextSpeed = require("src.core.game4.TextSpeed")
 local Art = require("src.core.game4.UiArt")
 local Particles = require("src.core.game4.battle.Particles")
 local Portrait = require("src.core.game4.battle.Portrait")
@@ -173,7 +174,7 @@ function Hatch:update(dt)
   if not self.thread then return end
   if printing(self) then
     local settings=self.game.player.settings
-    local speed=({20,40,60})[(settings and settings[1] or 1)+1]
+    local speed=TextSpeed(settings)
     self.shown=self.shown+dt*(Input.state and Input:isDown("b") and 180 or speed)
   end
   self.time=self.time+dt

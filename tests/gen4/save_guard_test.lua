@@ -644,7 +644,7 @@ if rom then
   local page=setmetatable({mode="refused",index=2,since=0,labels={"CONTINUE","NEW GAME","LAUNCHER","CHANGE SAVE SLOT"},
     font={width=function(_,text) return font:width(text) end,
       draw=function(_,text,x,y) drawn[#drawn+1]={text,x,y} end},
-    menu={window=noop}},Title)
+    menu={window=noop,arrows={noop,noop}}},Title)
   for _,reason in ipairs({"unreadable","place","content"}) do
     drawn={}
     page:draw({time=1,refused=reason,nextSlot="slot2"})

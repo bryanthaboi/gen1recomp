@@ -175,11 +175,13 @@ T.eq(#take("intro.oak_speech.started"),1,"the speech starts")
 list=take("intro.oak_speech.step")
 T.check(#list==1 and list[1].index==1 and #list[1].step.text>0,"with a greeting")
 game.time=game.time+1000
+game.naming=function(_,_,_,done) done("Ethan") end
 intro:askName(Actors.male)
 for _=1,20 do
   if game.title.mode~="oak" then break end
   game.time=game.time+1000
   intro:action("z")
+  intro:update()
 end
 T.eq(game.title.mode,"confirmName","asks for the name")
 intro:confirmName()

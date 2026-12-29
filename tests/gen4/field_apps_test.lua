@@ -34,7 +34,7 @@ if rom and rom~="" then
   end
   love={image={newImageData=dummy},graphics={newImage=dummy,newMesh=dummy,
     newShader=dummy,newQuad=function(...) return {...} end,getColor=function() return 1,1,1,1 end,
-    setColor=noop,draw=function(img) assert(img) end,push=noop,pop=noop,rectangle=noop,translate=noop,
+    setColor=noop,setBlendMode=noop,draw=function(img) assert(img) end,push=noop,pop=noop,rectangle=noop,translate=noop,
     clear=noop,setShader=noop,setDepthMode=noop,translate=noop,scale=noop,
     getScissor=noop,setScissor=noop,transformPoint=function(x,y) return x,y end}}
   local p={map=67,sprite=0,name="Ethan",starter=155,bag=true,gear=true,trainerCard=true,

@@ -5,6 +5,7 @@
 local Art = require("src.core.game4.UiArt")
 local Graphics = require("src.import.gen5.Graphics")
 local Input = require("src.core.Input")
+local TextSpeed = require("src.core.game4.TextSpeed")
 local Sound = require("src.core.game4.field.Sound")
 local Widgets = require("src.core.game4.battle.Widgets")
 local Swap = {}
@@ -100,7 +101,7 @@ function Swap:update(dt)
     local settings = self.game.player.settings
     local held = Input.state and (Input:isDown("a") or Input:isDown("b"))
     local speed = (self.fast or held) and 180
-      or ({20,40,60})[(settings and settings[1] or 1) + 1]
+      or TextSpeed(settings)
     self.shown = self.shown + dt * speed
     if self.shown >= #self.text then
       self.phase, self.no, self.count = self.after, false, 0

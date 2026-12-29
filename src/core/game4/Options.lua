@@ -106,7 +106,7 @@ function Options:draw(game)
   local now=game.time or 0
   local sample=s[40+self.values[6]]
   if self.testStart then
-    local rate=({20,30,60})[self.values[1]+1]
+    local rate=require("src.core.game4.TextSpeed")(self.values)
     sample=sample:sub(1,math.floor((now-self.testStart)*rate))
   end
   if game.dualScreen then
