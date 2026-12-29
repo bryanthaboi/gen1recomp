@@ -183,13 +183,19 @@ return function(g, choice, shot)
   capture("splash")
   if g.canvas then
     -- Sample all three opening archives on the same display ticks as
-    -- the matched movie images. The normal input path skips to title.
-    for _,tick in ipairs({469,1407,4347}) do
+    -- the matched movie images.
+    for _,tick in ipairs({490,1454,4419}) do
       while g.time<tick/60-1e-6 do g:update(math.min(0.1,tick/60-g.time)) end
       capture("movie-"..tick)
     end
+  else
+    for _=1,60 do g:update(0.1) end
   end
   key("a")
+  for _=1,20 do
+    if g.mode=="title" then break end
+    g:update(0.1)
+  end
   assert(g.mode=="title")
   for _=1,24 do g:update(0.1) end
   capture("title")
@@ -197,7 +203,7 @@ return function(g, choice, shot)
   assert(g.mode=="cry")
   for _=1,10 do g:update(0.1) end
   capture("cry")
-  for _=1,14 do g:update(0.1) end
+  for _=1,16 do g:update(0.1) end
   assert(g.mode=="titlesave" and not g.continue)
   capture("newgame")
   if g.canvas then

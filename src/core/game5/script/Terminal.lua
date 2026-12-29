@@ -1,6 +1,7 @@
 -- The counters of the Global Terminal, script member 870.
 local Terminal = {}
 local DESK, ART, WAIT, BACK, INSIDE = 870, "a/0/9/6", 6, 2, 0x966
+local VIDEOS = 0 -- the other kind is Musical Photos
 
 local function later(s) s.g:say((s.g.text:get(471, WAIT, true):gsub("{b%x%x%x:%d+}", ""))) end
 local function closed(count)
@@ -37,7 +38,9 @@ function Terminal.install(C)
     s:write(s:word(), BACK)
   end
   C[0x164] = closed(2)
-  C[0x165] = closed(1)
+  C[0x165] = function(s)
+    if s:value() ~= VIDEOS or require("src.core.game5.global.Videos").open(s.g) == false then later(s) end
+  end
   C[0x166] = closed(0)
 end
 

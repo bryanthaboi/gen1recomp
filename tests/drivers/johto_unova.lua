@@ -155,9 +155,7 @@ return function(game)
   else
     assert(getmetatable(game)==require("src.core.Game5") and game.mode=="opening")
     assert(require("src.import.RomImporter").isReady("black"))
-    game:press("a")
-    game:press("a")
-    for _=1,23 do game:update(0.1) end
+    require("tests.support.black_title")(game)
     assert(game.mode=="titlesave" and game.continue and not game.recovered,"invalid Black slot")
     local continued=game.continue
     game:press("a")

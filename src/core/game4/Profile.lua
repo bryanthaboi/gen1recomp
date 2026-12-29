@@ -464,6 +464,7 @@ function Profile.saveApart(p)
   -- A slot's files can outlive its registration, so look before using it.
   for _=1,100 do
     local id=SaveData.createSlot("heartgold")
+    if not id then return false end
     SaveData.invalidateOptionsCache()
     local listed=slots()
     -- Without its registration nobody would find the save again.
