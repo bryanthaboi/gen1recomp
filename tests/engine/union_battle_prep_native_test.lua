@@ -22,6 +22,7 @@ local function sampleMon(data, national, level)
   end
   local rows = {}
   for i, id in ipairs(moves) do rows[i] = { id = data.moveToLocal[id], pp = data.moves[id].pp } end
+  if data.generation == 5 then return { id = sp.localKey, level = level, iv = 31, moves = rows, maxHp = 40 } end
   return { species = sp.localKey, level = level, dvs = { attack = 1, defense = 2, speed = 3, special = 4 },
     statExp = {}, moves = rows, maxHp = 40 }
 end

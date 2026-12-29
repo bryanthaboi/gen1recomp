@@ -294,7 +294,7 @@ function TradeConvert.convert(args)
   if view.isEgg then block("egg", "isEgg") end
   local srcItem = g1 ~= 1 and itemInfo(src, view.item) or nil
   if (g1 ~= 1 and view.item ~= nil and view.item ~= 0 and not srcItem) then block("item_unknown", "item", { item = view.item }) end
-  if rec.mail ~= nil and rec.mail ~= 255 and rec.mail ~= false or (srcItem and srcItem.mail) then
+  if not (sameGen and g1 > 3) and (rec.mail ~= nil and rec.mail ~= 255 and rec.mail ~= false or (srcItem and srcItem.mail)) then
     block("mail", "item", { item = srcItem and srcItem.key })
   end
   local dsp = dst.species[national]

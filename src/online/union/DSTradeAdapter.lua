@@ -1,5 +1,6 @@
 local Project = require("src.online.xgen.Project")
 local Fingerprint = require("src.link.Fingerprint")
+local DSLetter = require("src.online.xgen.DSLetter")
 
 local DSTradeAdapter = {}
 
@@ -71,6 +72,7 @@ function DSTradeAdapter:pack(mon)
   for key, value in pairs(mon) do
     if not LEFT_BEHIND[key] then rec[key] = Project.copy(value) end
   end
+  rec.mail = DSLetter.held(self.gen, cartOf(self), mon)
   if rec.otId == nil then
     local id, name, gender = owner(self, p)
     rec.otId, rec.otGender, rec.otSecret = id, gender, p.secretId
@@ -86,7 +88,6 @@ end
 
 function DSTradeAdapter:lockOf(_, mon, pending)
   if type(mon) == "table" and (mon.rental == true or mon.projected == true) then return "rental" end
-  if type(mon) == "table" and mon.mail then return "mail" end
   local id = pending and next(pending) ~= nil and DSTradeAdapter.identity(self.gen, self:pack(mon)) or nil
   if id and pending[id] then return "pending" end
   return nil
@@ -120,12 +121,26 @@ end
 function DSTradeAdapter:native(final)
   if type(final) ~= "table" or not cartOf(self) then return nil, "bad_record" end
   local mon = Project.copy(final)
+  if mon.mail ~= nil then
+    mon.mail = DSLetter.clean(self.gen, mon.mail, mon.item)
+    if not mon.mail then return nil, "not_valid_here", { field = "mail" } end
+  end
   local ok, good, why = pcall(CHECK[self.gen], self, mon)
   if not ok or not good then return nil, "not_valid_here", { error = tostring(ok and why or good) } end
   if self.gen == 4 and mon.metLocation == METLOC_LINK_TRADE and mon.metDate == nil then
     mon.metDate = os.date("%Y-%m-%d")
   end
   return mon
+end
+
+-- Whether what comes can be put in the place of what goes.
+function DSTradeAdapter:validate(final, ref)
+  local mon, code, detail = self:native(final)
+  if not mon then return false, code, detail end
+  if ref and ref.where == "box" and DSLetter.is(self.gen, mon.item) and not DSLetter.fits(self.gen, cartOf(self), self:save()) then
+    return false, "mailbox_full"
+  end
+  return true
 end
 
 local PUT = {}
@@ -156,7 +171,9 @@ function DSTradeAdapter:put(ref, mon)
   local list, index = self:listFor(ref), tonumber(ref.index)
   local sent = list and index and list[index]
   if not sent then return nil, "missing" end
-  return true, PUT[self.gen](self, self:save(), ref, index, mon, sent)
+  local evolved = PUT[self.gen](self, self:save(), ref, index, mon, sent)
+  if ref.where == "box" and DSLetter.is(self.gen, mon.item) then DSLetter.file(self.gen, cartOf(self), self:save(), mon) end
+  return true, evolved
 end
 
 function DSTradeAdapter:write()

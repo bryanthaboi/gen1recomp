@@ -421,6 +421,12 @@ function Controls:targets(b,dual)
   g.setColor(white)
 end
 
+function Controls:clock(b)
+  local left=b.duel:left()
+  if not left or b.mode=="message" or b.mode=="wait" or b.mode=="done" then return end
+  text(self.view.small,("%d:%02d"):format(math.floor(left/60),left%60),128,4,"center")
+end
+
 function Controls:bag(b,dual,page)
   self.bagBg=self.bagBg or UiArt.screen(self.cart,bag,0,2,1)
   self.bagSlots=self.bagSlots or UiArt.screen(self.cart,bag,0,3,1,{blocks=true,width=512,height=448})
