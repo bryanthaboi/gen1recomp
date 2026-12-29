@@ -158,7 +158,7 @@ function Maps.zone(field,id)
     matrix=matrix(field,h.u16(base+4)),script=h.u16(base+6),init=h.u16(base+8),
     text=h.u16(base+10),music=h.u16(base+12),songs={},place=h.u8(base+26),weather=h.u16(base+28)%64,
     encounter=encounter~=65535 and encounter or nil,events=h.u16(base+22),
-    x=h.u32(base+36),y=h.u32(base+44),
+    x=h.u32(base+36),startHeight=h.u32(base+40),y=h.u32(base+44),
     actors={},list={},warps={},signs={},triggers={},stages={}}
   if id==199 then z.winter=matrix(field,193) end
   -- Full matrix substitutions in a/0/1/0, rows at offsets 592, 672 and 688.

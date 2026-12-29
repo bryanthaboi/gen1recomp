@@ -630,7 +630,7 @@ function Field:tile(p,x,y,rail)
   if obj and (obj.type==1 or kind=="wall") then return "sign" end
   if kind=="wall" and p.services then
     local attr=self:attribute(p,x,y)
-    if attr==63 and p.services.surf==map then return "floor" end
+    if (attr==63 or attr==67) and p.services.surf==map then return "floor" end
     if attr==29 then
       for _,change in pairs(p.services.objects[map] or {}) do
         if change.sunk and change.x==x and change.y==y then return "floor" end

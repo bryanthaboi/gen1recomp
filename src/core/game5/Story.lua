@@ -545,6 +545,11 @@ function Story.step(g,from)
 end
 
 -- Shared event 2250 announces the first egg whose cycles have run out.
+function Story.common(g,id)
+  g:event(dispatch,g.field:zone(g.player.map),{script=id})
+  return true
+end
+
 function Story.hatch(g)
   if not require("src.core.game5.Breeding").ready(g.player) then return false end
   g:event(dispatch,g.field:zone(g.player.map),{script=2250})

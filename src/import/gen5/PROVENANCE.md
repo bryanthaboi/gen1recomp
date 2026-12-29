@@ -151,6 +151,10 @@ textures and its picture clips, and `a/0/9/7` has the weather of each day.
 Overlay 48 reads the first three. Older caches still launch
 without the boards.
 
+`a/1/4/7` lists the tracks that street musicians add to three songs.
+`a/1/9/0` has the water around the player in the Abyssal Ruins. Older
+caches still launch. The events that need them ask for a re-import.
+
 Run `luajit tests/gen5/test_black_cache.lua` for the synthetic cache checks.
 Set `BLACK_ROM` to a verified player dump to also run the extraction worker
 entry point with in-memory channels and compare every output to its source.
