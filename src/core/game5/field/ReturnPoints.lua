@@ -19,7 +19,10 @@ end
 
 -- The zone at +8, where Teleport arrives.
 local exteriors={389,397,6,16,28,62,96,107,113,120,406,136,412,147,0,424,214}
-function ReturnPoints.exterior(p) return exteriors[p.returnPoint or 1] end
+function ReturnPoints.exterior(p)
+  local point=p.returnPoint
+  return exteriors[point==nil and 1 or point]
+end
 
 function ReturnPoints.blackout(field,p)
   local point=p.returnPoint
