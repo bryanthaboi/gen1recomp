@@ -52,4 +52,75 @@ local blaze=w:describe("ability","BLAZE")
 T.check(blaze.name=="Blaze" and #blaze.description>10 and not blaze.description:find("\n"),"one ability")
 local none,why=w:describe("ability","NOTHING")
 T.check(none==nil and why=="unknown ability: NOTHING",tostring(why))
+
+p.inventory,p.balls,p.potions={[76]=nil,[79]=2,[50]=1,[149]=1},5,3
+local bag=w:bag()
+local ids={}
+for i,pocket in ipairs(bag) do ids[i]=pocket.id end
+T.eq(table.concat(ids," "),"ITEMS MEDICINE TMS_HMS BERRIES KEY_ITEMS","pockets")
+T.same({bag[2].name,bag[2].items[1].id,bag[2].items[1].count,bag[2].items[1].usable},{"MEDICINE","POTION",3,true},"one pocket")
+T.same({bag[1].items[1].id,bag[1].items[1].usable},{"POKE_BALL",false},"Balls are for battles")
+local function refused(reason,...)
+  local ok,said=w:useItem(...)
+  T.check(ok==nil and said==reason,reason..": "..tostring(said))
+end
+refused("unknown item: NOTHING","NOTHING")
+refused("not in the Bag","SUPER_POTION")
+refused("that item does nothing in the field","POKE_BALL")
+refused("invalid party slot","POTION",{slot=9})
+local function settle()
+  for _=1,6000 do
+    if g.mode=="dialogue" then g:keypressed("z") g:keyreleased("z") end
+    g:step(1/60)
+    if not g.script and not g.motion and g.mode=="field" then return true end
+  end
+end
+mon.maxHp=g.battle.data:stat(mon,1)
+mon.hp=5
+T.check(w:useItem("POTION",{slot=2}),"a Potion goes to one of the party")
+refused("world is busy","POTION",{slot=2})
+T.check(settle(),"and the field comes back")
+T.eq(mon.hp,25,"it healed")
+T.eq(p.potions,2,"and is used up")
+T.check(w:useItem("RARE_CANDY",{slot=2}) and settle(),"a Rare Candy")
+T.eq(mon.level,21,"raises the level")
+T.check(w:useItem("REPEL") and settle(),"a Repel needs nobody")
+local seen
+local off=out.hooks:wrap("item.use",function(_,_,_,item) seen=item return true end)
+T.check(w:useItem("POTION",{slot=2}) and settle() and seen=="POTION" and p.potions==2,"item.use can take it over")
+if type(off)=="function" then off() end
+love=setmetatable(require("tests.gen4.support.screens").love(),{__index=love})
+local function pictured(reason,...)
+  local art,said=w:picture(...)
+  T.check(art==nil and said==reason,reason..": "..tostring(said))
+end
+pictured("unknown kind","map")
+pictured("unknown species: NOPE","pokemon","NOPE")
+pictured("unknown item: NOPE","item","NOPE")
+pictured("unknown sprite: NOPE","person","NOPE")
+pictured("unknown sprite: 60000","person",60000)
+pictured("invalid party slot","icon",nil,{slot=9})
+pictured("invalid side","pokemon","PIKACHU",{side="top"})
+pictured("invalid facing","person",nil,{facing="north"})
+pictured("unknown picture option: size","item","POTION",{size=2})
+for _,row in ipairs({{"pokemon","PIKACHU",{side="back",shiny=true,gender="female"}},{"pokemon",nil,{slot=1}},
+  {"icon","PIKACHU"},{"icon",nil,{slot=1}},{"icon","PIKACHU",{egg=true}},{"item","POTION"}}) do
+  local art,why=w:picture(row[1],row[2],row[3])
+  T.check(art and art.image and art.quad and art.width>0 and art.height>0,row[1].." "..tostring(row[2])..": "..tostring(why))
+end
+
+local map=w:townMap()
+T.check(map and map.width==256 and map.height==192 and map.x and map.y,"the player is on the town map")
+local here,flying
+for _,place in ipairs(map.places) do
+  if place.current then here=place end
+  if place.fly then flying=place end
+end
+T.check(here and here.x==map.x and here.region=="UNOVA" and #here.name>0,"with the place they are in")
+T.check(not flying,"nothing to fly to yet")
+T.same({w:isBusy()},{false},"nobody is busy")
+g:event(function(s) s:say("Hello") end)
+T.same({w:isBusy()},{true,"dialog"},"a dialog")
+T.check(settle(),"that ends")
+T.same({w:isBusy()},{false},"and then nobody is")
 T.finish("Black companion calls")

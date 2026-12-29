@@ -87,6 +87,12 @@ function FlyMap:destination()
   return town and reachable(self, town.map, self.x, self.y - 2) and town or nil
 end
 
+-- Kanto stays a secret, but for Mt. Silver.
+local function named(self, place, x, y)
+  if self.level == 0 and x >= 22 and not (x == 25 and y == 10) then return false end
+  return place.map ~= 521 and place.map ~= 307
+end
+
 -- What the upper screen describes.
 function FlyMap:place()
   local town = not self.wall and townAt(self, self.x, self.y)
@@ -94,9 +100,7 @@ function FlyMap:place()
     if town and place.map == town.name then return place end
     if not town and self.x >= place.x and self.x < place.x + place.w
         and self.y >= place.y and self.y < place.y + place.h then
-      -- Kanto stays a secret, but for Mt. Silver.
-      if self.level == 0 and self.x >= 22 and not (self.x == 25 and self.y == 10) then return end
-      return place.map ~= 521 and place.map ~= 307 and place or nil
+      return named(self, place, self.x, self.y) and place or nil
     end
   end
 end
@@ -310,6 +314,62 @@ local function drawMap(self)
     end
   end
   return b:render(10, 63, true)
+end
+
+local function overview(game)
+  local tables, x, y = data(game.cart), Gear.location(game.player)
+  return {cart=game.cart, player=game.player, towns=tables.towns, places=tables.places,
+    level=game.player.mapUnlock or 0, x=x, y=y, region=region(x, y)}
+end
+
+function FlyMap.reaches(game, map)
+  local self = overview(game)
+  for _, town in ipairs(self.towns) do
+    if town.map == map then return visited(self, town) and reachable(self, town.map, town.x, town.y) and true or false end
+  end
+  return false
+end
+
+local pictures = setmetatable({}, {__mode="k"})
+function FlyMap.picture(game)
+  local self = overview(game)
+  local key = {self.level}
+  for _, town in ipairs(self.towns) do key[#key+1] = visited(self, town) and "1" or "0" end
+  key = table.concat(key)
+  local kept = pictures[game]
+  if not kept or kept.key ~= key then
+    kept = {key=key, image=drawMap(self)}
+    pictures[game] = kept
+  end
+  local width, height = limits[self.level] * 8, lowest * 8
+  return kept.image, love.graphics.newQuad(8, 8, width, height, kept.image:getDimensions())
+end
+
+function FlyMap.rows(game)
+  local self, list, towns = overview(game), {}, {}
+  local width, height = limits[self.level] * 8, lowest * 8
+  local function row(map, square, y)
+    local out = {map=map, x=(square.x - 1) * 8 + square.w * 4, y=(y - 1) * 8 + square.h * 4,
+      region=region(square.x, y - 2), current=self.x >= square.x and self.x < square.x + square.w
+        and self.y + 2 >= y and self.y + 2 < y + square.h}
+    if out.x < width and out.y < height then list[#list+1] = out end
+    return out
+  end
+  for _, town in ipairs(self.towns) do
+    towns[town.name] = true
+    if named(self, {map=town.name}, town.x, town.y + 2) then
+      local out = row(town.map, town, town.y + 2)
+      out.section, out.visited = town.name, visited(self, town)
+      out.fly = out.visited and reachable(self, town.map, town.x, town.y) and true or false
+    end
+  end
+  for _, place in ipairs(self.places) do
+    if Maps.all[place.map] and not towns[place.map] and named(self, place, place.x, place.y) then
+      local out = row(place.map, place, place.y)
+      out.section, out.fly = place.map, false
+    end
+  end
+  return list, {width=width, height=height, x=(self.x - 1) * 8 + 4, y=(self.y + 1) * 8 + 4}
 end
 
 local function load(self)

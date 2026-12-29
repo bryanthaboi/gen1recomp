@@ -13,10 +13,12 @@ local Rails = require("src.core.game5.field.Rails")
 local IceGym = require("src.core.game5.field.IceGym")
 local Dowsing = require("src.core.game5.field.Dowsing")
 local FieldMoves = require("src.core.game5.field.Moves")
+local Elevation = require("src.core.game5.field.Elevation")
 local RelicCastle = require("src.core.game5.field.RelicCastle")
 local SaveData = require("src.core.SaveData")
 local DSHost = require("src.mods.DSHost")
 local DSMapScripts = require("src.mods.DSMapScripts")
+local DSMenus = require("src.mods.DSMenus")
 local DSPipelines = require("src.mods.DSPipelines")
 local DSScreens = require("src.mods.DSScreens")
 local DSWorld = require("src.mods.DSWorld")
@@ -599,10 +601,12 @@ function Game5:walk(dir)
     end
     -- One input and one landing. Interpolate over both tiles at walking speed.
     local distance = ledge and 2 or 1
-    local duration=DSWorld.speed(self,distance*(p.cycling and 2/30 or running and 8/60 or 16/60),{onBike=p.cycling==true,
+    local pace=p.cycling and 4 or running and 8 or 16
+    if Elevation.rises(self.field,p,x,y,upper,rail) then pace=pace+math.max(4,pace/2) end
+    local duration=DSWorld.speed(self,distance*pace/60,{onBike=p.cycling==true,
       surfing=p.services~=nil and p.services.surf==p.map,running=running,dir=dir})
     self.motion = {x=-d[1]*distance,y=-d[2]*distance,from=from,elapsed=0,
-      duration=duration,kind=kind,ledge=ledge}
+      duration=duration,running=running,kind=kind,ledge=ledge}
     p.x,p.y,p.upper,p.rail = x,y,upper,rail
     if p.services and p.services.surf==p.map and p.rail==nil and self.field.water then
       if not self.field:water(p,x,y) then
@@ -716,6 +720,14 @@ local function useMenu(g, choice)
       g:leave()
     end
   end
+end
+
+function Game5:useItem(id,slot)
+  self:event(function(g)
+    DSMenus.useItem(g,nil,id,slot and g.player.party[slot],function(item)
+      return require("src.core.game5.Apps").useItem(g,item,switchPage,slot)
+    end)
+  end)
 end
 
 function Game5:acceptName(done,name)
@@ -1152,12 +1164,18 @@ local function drag(self,x,y)
   if sx then screen.drag(self,sx/2,sy/2) end
 end
 
+local function lift(self)
+  local screen=self.mode=="services" and self.service and self.service.screen
+  if screen and screen.lift then screen.lift(self) end
+end
+
 function Game5:touchmoved(id,x,y)
   if self.touchControls and self.touchControls:touchmoved(id,x,y) then return end
   drag(self,x,y)
 end
 function Game5:touchreleased(id,x,y)
   if self.touchControls then self.touchControls:touchreleased(id,x,y) end
+  lift(self)
 end
 function Game5:mousepressed(x,y,button,istouch)
   if button==1 and not istouch then self:pointer(x,y) end
@@ -1221,7 +1239,9 @@ end
 function Game5:mousemoved(x,y)
   if love.mouse.isDown(1) then drag(self,x,y) end
 end
-function Game5:mousereleased() end
+function Game5:mousereleased(_,_,button)
+  if button==1 then lift(self) end
+end
 
 function Game5:focus(f)
   if self.done then return end

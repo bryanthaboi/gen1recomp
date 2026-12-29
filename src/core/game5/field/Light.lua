@@ -106,6 +106,18 @@ function Light.current(field,p,season,time)
   return s.shown
 end
 
+-- ARM9 0x0204fbc4 draws people with one material: diffuse 31, ambient and
+-- specular 16, emission 9, light 0 and a normal 50 degrees up.
+function Light.person(lamps)
+  local lamp,out=lamps[1],{}
+  local dot=lamp.on and math.max(0,-(0.7656*lamp.dir[2]+0.6426*lamp.dir[3])) or 0
+  for k=1,3 do
+    local c=lamp.on and lamp.color[k] or 0
+    out[k]=min(31,9+floor(c*31*dot/32)+floor(c*16/32)+floor(c*16*0.71/32))
+  end
+  return out
+end
+
 -- The geometry engine's vertex color, one of 32 levels per channel.
 function Light.level(lamps,mask,diffuse,ambient,emission,n)
   local out={}

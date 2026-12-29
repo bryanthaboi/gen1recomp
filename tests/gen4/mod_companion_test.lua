@@ -54,5 +54,114 @@ T.check(none==nil and why=="unknown ability: NOTHING",tostring(why))
 none,why=w:describe("color")
 T.check(none==nil and why=="unknown kind",tostring(why))
 
+-- ------- the Bag
+r.p.inventory={["17"]=3,["4"]=5,["149"]=2,["450"]=1,["79"]=2,["84"]=1,["50"]=1}
+r.p.bagOrder={}
+local bag=w:bag()
+local ids={}
+for i,pocket in ipairs(bag) do ids[i]=pocket.id end
+T.eq(table.concat(ids," "),"ITEMS MEDICINE BALLS TMS_HMS BERRIES MAIL BATTLE_ITEMS KEY_ITEMS","pockets")
+T.same(bag[2],{id="MEDICINE",name="Medicine",items={{id="POTION",name="Potion",count=3,usable=true},
+  {id="RARE_CANDY",name="Rare Candy",count=1,usable=true}}},"one pocket")
+T.same(bag[3].items,{{id="POKE_BALL",name="Poké Ball",count=5,usable=false}},"Balls are for battles")
+
+local function refused(reason,...)
+  local ok,said=w:useItem(...)
+  T.check(ok==nil and said==reason,reason..": "..tostring(said))
+end
+refused("unknown item: NOTHING","NOTHING")
+refused("not in the Bag","SUPER_POTION")
+refused("that item does nothing in the field","POKE_BALL")
+refused("invalid party slot","POTION",{slot=9})
+refused("unknown item option","POTION",{target=1})
+r.p.party[2]={species=175,level=1,egg=true,pid=1}
+refused("an Egg can't use items","POTION",{slot=2})
+r.p.party[2]=nil
+
+love=require("tests.gen4.support.screens").love()
+require("src.core.Input"):init()
+r.p.settings=r.p.settings or {2,1,0}
+r.p.party[1]={species=155,level=10,pid=1,friendship=100,ot="Ethan",otId=1,moves={33},pp={}}
+Roster.store(r.p.party[1],Roster.mon(cart,r.p.party[1]))
+r.p.party[1].hp=5
+game.audio.effect,game.audio.fanfare=function() end,function() end
+local function finish()
+  for i=1,3000 do
+    if not game.menu and not game.battle then return true end
+    if game.battle then game.battle:update(1/30) else game.menu:update(1/30) end
+    if i%10==0 and game.menu and not game.battle then game.menu:keypressed("z") end
+  end
+end
+T.check(w:useItem("POTION",{slot=1}),"a Potion goes to one of the party")
+refused("world is busy","POTION",{slot=1})
+T.check(finish(),"and the Bag closes on its own")
+T.eq(r.p.party[1].hp,25,"it healed")
+T.eq(w:bag()[2].items[1].count,2,"and is used up")
+T.check(w:useItem("REPEL") and finish(),"a Repel needs nobody")
+T.eq(r.p.repel,100,"and works")
+T.check(w:useItem("RARE_CANDY",{slot=1}) and finish(),"a Rare Candy")
+T.eq(r.p.party[1].level,11,"raises the level")
+
+game.scene.actors=require("src.core.game4.Actors").new(cart)
+local function pictured(reason,...)
+  local art,said=w:picture(...)
+  T.check(art==nil and said==reason,reason..": "..tostring(said))
+end
+pictured("unknown kind","map")
+pictured("unknown species: NOPE","pokemon","NOPE")
+pictured("unknown item: NOPE","item","NOPE")
+pictured("unknown sprite: NOPE","person","NOPE")
+pictured("unknown sprite: 60000","person",60000)
+pictured("invalid party slot","icon",nil,{slot=9})
+pictured("invalid side","pokemon","PIKACHU",{side="top"})
+pictured("invalid facing","person",nil,{facing="north"})
+pictured("unknown picture option: size","item","POTION",{size=2})
+for _,row in ipairs({{"pokemon","PIKACHU",{side="back",shiny=true,gender="female"}},{"pokemon",nil,{slot=1}},
+  {"icon","PIKACHU"},{"icon",nil,{slot=1}},{"icon","PIKACHU",{egg=true}},{"item","POTION"},{"person",nil,{facing="left"}},{"person",5}}) do
+  local art,why=w:picture(row[1],row[2],row[3])
+  T.check(art and art.image and art.quad and art.width>0 and art.height>0,row[1].." "..tostring(row[2])..": "..tostring(why))
+end
+
+r.p.mapUnlock=0
+local function named(map,name) for _,place in ipairs(map.places) do if place.name==name then return place end end end
+local Spawns=require("src.core.game4.field.Spawns")
+local Ids=require("src.mods.gen4.Ids")
+local violet=tostring(Spawns[Spawns.town(Ids.mapNumber("VIOLET"))].flag)
+r.p.flags[violet]=nil
+local map=w:townMap()
+T.check(map and map.x>0 and map.x<map.width and map.y>0 and map.y<map.height,"the player is on the town map")
+local town=named(map,"Violet City")
+T.check(town and town.region=="JOHTO" and town.visited==false and town.fly==false,"a town nobody visited")
+T.check(not named(map,"Pallet Town"),"Kanto is a secret")
+r.p.flags[violet]=true
+town=named(w:townMap(),"Violet City")
+T.check(town.visited and town.fly,"and once it was")
+r.p.mapUnlock=2
+local pallet=named(w:townMap(),"Pallet Town")
+T.check(pallet and pallet.region=="KANTO" and not pallet.fly,"Kanto later")
+r.p.flags[tostring(Spawns[Spawns.town(Ids.mapNumber(pallet.mapId))].flag)]=true
+pallet=named(w:townMap(),"Pallet Town")
+T.check(pallet.visited and not pallet.fly,"nobody flies there from Johto")
+map.draw(0,0,1)
+
+T.same({w:isBusy()},{false},"nobody is busy")
+game.dialog="Hello"
+T.same({w:isBusy()},{true,"dialog"},"a dialog")
+game.dialog=nil
+game.battle={}
+T.same({w:isBusy()},{true,"battle"},"a battle")
+game.battle=nil
+
+local seen,whom
+local DSHost=require("src.mods.DSHost")
+local opened=DSHost.game
+DSHost.game=function() return game end
+require("src.mods.DSRecords").bind(game.data,game)
+local off=bus.hooks:wrap("item.use",function(_,_,_,item,target) seen,whom=item,target.species return true end)
+T.check(w:useItem("POTION",{slot=1}) and finish() and seen==17 and whom==155,"item.use can take it over")
+off()
+DSHost.game=opened
+T.eq(w:bag()[2].items[1].count,2,"then the Potion stays")
+
 Runtime.events,Runtime.hooks,Runtime.errors=oldEvents,oldHooks,oldErrors
 T.finish()

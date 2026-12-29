@@ -108,7 +108,7 @@ refuses to play it.
   set of seven pays one more BP up to 10. Beating the boss at win 49
   pays 30 BP. The challenge continues, with 10 BP per set after that.
 
-Choose **Rest** between battles and return to the same platform to
+Choose **Rest** between battles and return to any platform to
 resume, even after reloading. Choose **Retire** in the car to end the run and keep
 your best streak and BP. You can hold up to 9,999 BP. The two clerks
 at the Exchange Service Corner sell the original held items and machines.

@@ -47,6 +47,12 @@ function Elevation.height(field,p,x,y,upper)
   return Elevation.sample(t,block,x,y,upper)
 end
 
+-- A step onto higher ground takes 24, 12 or 8 frames instead of 16, 8 or 4.
+function Elevation.rises(field,p,x,y,upper,rail)
+  if p.rail~=nil or rail~=nil then return false end
+  return Elevation.height(field,p,x,y,upper)-Elevation.height(field,p,p.x,p.y,p.upper)>0.5
+end
+
 -- Touch the highest open surface in view that the ray reaches. The rail
 -- of a stairwell is a wall in front of the lower steps.
 function Elevation.pick(field,p,focus,at)

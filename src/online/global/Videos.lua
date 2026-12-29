@@ -19,8 +19,8 @@ local function strip(party, keys)
   end
 end
 
-local HG_PERSONAL = { "mail", "capsule", "ribbons", "ot", "otName", "metDate", "eggDate", "pcSlot" }
-local BW_PERSONAL = { "mail", "otName", "metOn", "metLocation" }
+local HG_PERSONAL = { "mail", "capsule", "ribbons", "ot", "otName", "metDate", "eggDate", "metLocation", "eggLocation", "pcSlot" }
+local BW_PERSONAL = { "mail", "otName", "metOn", "metLocation", "eggOn", "eggLocation" }
 
 -- What a change to a fighter may touch, and how.
 local FIGHTER = { ability = 123, attack = 9999, defense = 9999, speed = 9999, specialAttack = 9999,
