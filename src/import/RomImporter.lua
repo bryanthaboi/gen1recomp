@@ -4004,6 +4004,7 @@ function RomImporter:_importSave(version, source, force)
         and Strings("Launch Black and tap Import .sav above New Game or Continue to add a save slot.")
         or black
         and Strings("Launch Black, then drop your .sav on New Game or Continue to copy it to a new slot.")
+        or version == "heartgold" and Strings("HeartGold cannot import cartridge saves. Choose Other saves to load a launcher save.")
         or Strings("%s manages save slots in the game. Launcher save import is unavailable.", game.label) }
     return
   end
@@ -5754,6 +5755,7 @@ function RomImporter:_switchTab(id)
   -- the skins list is cheap and can change behind the launcher's back
   -- (an export, a hand-dropped folder), so re-read it on every visit
   if id == "skins" then self:_ensureSkins(true) end
+  if id == "black" then self._blackLauncher = nil end
   if id == "importers" then self._importerRows = nil end
   if GameVersion.VERSIONS[id] then
     self:_setModScope(id)
