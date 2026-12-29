@@ -7,6 +7,7 @@ local Effects = require("src.core.game5.field.Effects")
 local Forest = require("src.core.game5.field.Forest")
 local RailCamera = require("src.core.game5.field.RailCamera")
 local Wheel = require("src.core.game5.field.Wheel")
+local Trains=require("src.core.game5.script.Trains")
 local SubwayTrain=require("src.core.game5.field.SubwayTrain")
 local StoneView = require("src.core.game5.field.StoneView")
 local Winter = require("src.core.game5.field.Winter")
@@ -244,12 +245,13 @@ function Scene.new(field)
     blocks={}, textures={}, banks={}, sprites={},effects={},quad=quad},Scene)
 end
 
-function Scene:block(index,zone)
+function Scene:block(index,zone,p)
   -- Outdoor areas have four texture sets per building bank. Indoor
   -- areas follow the last seasonal group and have one set per bank.
   local indoor = zone.indoor
   local area = zone.area+(indoor and 0 or self.season-1)
   local key = area.."/"..index
+  if zone.id==418 then key=key.."/"..tostring(Trains.parked(p,117)) end
   if self.blocks[key] then return self.blocks[key] end
   local source = self.field:block(index)
   if not source then return {} end
@@ -267,16 +269,19 @@ function Scene:block(index,zone)
   local prop = self.banks[area]
   local at = source.props
   for i=1,r.u32(at) do
-    local p = at+4+(i-1)*16
-    local id = r.u8(p+14)*256+r.u8(p+15)
+    local q = at+4+(i-1)*16
+    local id = r.u8(q+14)*256+r.u8(q+15)
     -- Route 1 stores the spring pair in the map. The other seasons
     -- follow in pairs in the same bank, each with its own BTA track.
     if not indoor and (id==295 or id==296) then id=id+2*(self.season-1) end
-    local def = prop(id)
-    local x,y,z = r.s32(p)/4096,r.s32(p+4)/4096,-r.s32(p+8)/4096
-    local angle = r.u16(p+12)*math.pi/32768
-    block[#block+1] = {parts=def.parts,x=x,y=y,z=z,angle=angle,smoke=indoor and id==140,scripted=def.scripted}
-    if def.door~=65535 then
+    if zone.id==418 then id=Trains.parked(p,id) end
+    local def = id and prop(id)
+    local x,y,z = r.s32(q)/4096,r.s32(q+4)/4096,-r.s32(q+8)/4096
+    local angle = r.u16(q+12)*math.pi/32768
+    if def then
+      block[#block+1] = {parts=def.parts,x=x,y=y,z=z,angle=angle,smoke=indoor and id==140,scripted=def.scripted}
+    end
+    if def and def.door~=65535 then
       local door=prop(def.door)
       block[#block+1] = {parts=door.parts,door=door.doorClips,
         x=x+def.dx,y=y+def.dy,z=z+def.dz,angle=angle}
@@ -461,7 +466,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       local span=zone.id==249 and 128 or 32
       dx,dz=((cx+0.5)*span-x)*16,((cy+0.5)*span-y)*16
     end
-    for _,model in ipairs(self:block(index,area)) do
+    for _,model in ipairs(self:block(index,area,p)) do
       local scripted
       if model.scripted then
         scripted=Effects.propFrame(p,self.field.scriptProp,model.scripted,model.parts.anim.frames,time)
@@ -647,7 +652,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     -- Walking and running each have their own four sets of three poses.
     if stepDuration and stepDuration<=0.1 then frame=frame+12 end
     local hop=cam and cam.hop
-    if not player.hidden and not self.field.subwayTrain then
+    if not player.hidden and not SubwayTrain.aboard(self.field,p) then
       actor(p.gender=="girl" and 9 or 6,hop and hop.dir or player.dir,player.frame or frame,
         playerX,playerY,hop and hop.heightOffset or heroLift,nil,true)
     end

@@ -6,7 +6,7 @@ M.NATIVE_WAIT = 60
 
 local S = function(text, ...) return require("src.core.Strings")(text, ...) end
 
-local END_TEXT = {
+M.END_TEXT = {
   desync = "The battle fell out of sync.\nIt ended in a draw.",
   disconnect = "The link with the other player\nwas lost.",
   illegal = "The other player sent something\nthat can't be used. It's a draw.",
@@ -669,7 +669,7 @@ function Run:endText(over)
       Adapter.fill(self.pst, { outcome = word, linkRan = why == "forfeit" or nil }))
     return ok and text or nil
   end
-  return S(END_TEXT[why] or END_TEXT.error)
+  return S(M.END_TEXT[why] or M.END_TEXT.error)
 end
 
 function Run:handleInput(input)
@@ -782,7 +782,7 @@ function Run:connectFailed()
   if self.task then lazy("src.core.game3.task").cancel(self.task.id) end
   local Field = package.loaded["src.core.game3.field"]
   local r = self.bs.result or {}
-  Message.show(S(END_TEXT[r.why] or END_TEXT.error), { done = function()
+  Message.show(S(M.END_TEXT[r.why] or M.END_TEXT.error), { done = function()
     if Field and Field.unlock then Field.unlock() end
     self.onDone(self.bs.result)
   end })

@@ -78,6 +78,7 @@ local function startG3u(game, gen, session)
   local handle, err = mod.start(game, bs, {
     names = Launch.names(session, bs.seat),
     foeClass = session.foeClass,
+    foeGender = session.foeGender,
     onDone = function(result) done(result) end,
   })
   if not handle then

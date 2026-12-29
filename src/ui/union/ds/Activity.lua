@@ -12,7 +12,8 @@ local function peerOf(room)
   for _, row in ipairs(xr and xr.players or {}) do
     if row.seat ~= seat then
       local av = type(row.avatar) == "table" and row.avatar or {}
-      return { id = row.id, name = av.name or row.name or "?", gen = row.gen, game = av.version, seat = row.seat }
+      return { id = row.id, name = av.name or row.name or "?", gen = row.gen, game = av.version, seat = row.seat,
+        gender = av.gender }
     end
   end
   return { name = "?" }

@@ -504,7 +504,8 @@ end
 --              the first}
 --   bars       who else gains or loses HP: {mon=,hp=}
 --   fades      the target's substitute breaks
---   effect     {number,mon}: a sleeping, burning, stronger Pokemon
+--   effect     {number,mon,from}: a sleeping, burning, stronger Pokemon, and
+--              who does it if that is another one
 --   item       the same for a held item, which is seen before the HP moves
 --   also       and another one after it
 --   opening    it goes with the message that is being printed
@@ -552,7 +553,7 @@ function Animation.part(b,p)
   local struck=p.pictures or #p.blows>0
   local function effect(row)
     if row and enabled and row[2].hp>0 then
-      play(b,a,a.length,row[2],row[2],nil,0,row[1],own(row[2]))
+      play(b,a,a.length,row[3] or row[2],row[2],nil,0,row[1],own(row[2]))
     end
   end
   effect(p.item)
