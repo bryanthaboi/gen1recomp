@@ -17,7 +17,11 @@ local g={player=p,cart=cart,answer=true,outcome="win",musicLog={},
   text=require("src.core.game5.Text").new(cart),
   field=require("src.core.game5.Field").new(cart)}
 require("tests.gen5._black_scenes")(g)
-function g:ask(text) assert(#text>0) return self.answer end
+function g:ask(text)
+  assert(#text>0)
+  if type(self.answer)=="table" then return table.remove(self.answer,1) end
+  return self.answer
+end
 function g:say(text) assert(#text>0) self.line=text end
 function g:music(track) self.track=track table.insert(self.musicLog,track) end
 function g:fight(kind,options)
@@ -56,6 +60,7 @@ local function visit(zone,x,y,choices)
     return ok,handled
   end
   local ok,handled=step()
+  if ok and g.service and g.service.rows and g.service.rows[1]==g.text:get(9,47,true) then ok,handled=step(1) end
   for _,choice in ipairs(choices) do
     assert(ok,handled)
     assert(g.service and g.service.rows[choice],g.line or "unexpected menu")
@@ -122,7 +127,7 @@ local original=p.party
 local ok,err=pcall(Subway.car,g,state,assert(Subway.next(g,state.run)))
 T.check(not ok and err:find("interrupted") and p.party==original,"restore after exception")
 g.outcome="win"
-board({1,1,1,1,1,1})
+board({1,1,1,1,1})
 T.check(state.run.wins==7 and state.points==3 and state.best[67]==7,"seven wins")
 state=reload()
 T.eq(state.points,3,"points survive reload")
@@ -161,11 +166,12 @@ do
   T.check(not Services.valid(p,g.battle),"a damaged seed is refused")
   run.seed=seed
 end
-g.answer=false
-board({2})
+g.answer={false,false}
+board({})
 T.check(state.run.wins==7,"decline retirement")
+g.answer={false,true}
+board({})
 g.answer=true
-board({2})
 state=reload()
 T.check(not state.run and state.best[67]==7,"retire preserves best")
 g.answer=false

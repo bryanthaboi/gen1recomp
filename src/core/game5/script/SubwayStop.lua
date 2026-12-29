@@ -205,7 +205,20 @@ function Stop.arrive(g,stop)
   release(g)
 end
 
+-- +0x43dc4 numbers the platforms.
+local station=66
+local platforms={[67]=0,[69]=1,[71]=2,[73]=4,[68]=5,[70]=6,[72]=7}
+
 function Stop.install(C)
+  -- Events 10332 and 10333 of member 882 open the attendant's desk here.
+  C[0x157]=function(s)
+    local g,id=s.g,s.zone.id
+    assert(platforms[id],"unsupported Subway desk")
+    g.afterScript=function()
+      require("src.core.game5.activities.Subway").board(g,require("src.core.game5.activities.MusicalRecords").state(g.player),id)
+    end
+    C[0x02](s)
+  end
   local move=C[0x6d]
   C[0x6d]=function(s)
     local id=s.r.u16(s.pc)
@@ -223,8 +236,20 @@ function Stop.install(C)
   end
   local other=C[0x15a]
   C[0x15a]=function(s)
-    if s.zone.id~=zone then return other(s) end
+    local platform=platforms[s.zone.id]
+    if not platform and s.zone.id~=zone and s.zone.id~=station then return other(s) end
     local kind,a,b,dest=s:word(),s:value(),s:value(),s:word()
+    if s.zone.id==station then
+      -- +0x43016 counts the Wi-Fi Train records downloaded for the monitor.
+      assert(kind==0x2b,("unsupported facility command 0x%X"):format(kind))
+      return s:write(dest,0)
+    end
+    if platform then
+      if kind==0 then return s:write(dest,platform) end
+      -- +0x42d96 sets the waiting train, which SubwayTrain draws.
+      assert(kind==0x12 and a==platform,("unsupported facility command 0x%X"):format(kind))
+      return
+    end
     local command=assert(commands[kind],("unsupported facility command 0x%X"):format(kind))
     local result=command(s,assert(Stop.state(s.g.player),"missing Subway stop"),a,b)
     if result then s:write(dest,result) end

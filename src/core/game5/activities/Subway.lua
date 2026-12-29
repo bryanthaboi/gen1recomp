@@ -321,8 +321,16 @@ local function between(g,state)
   end
 end
 
+-- +0x2860.
+local function farewell(g)
+  g:say(line(g,9,46))
+  Platform.aside(g)
+end
+
 local function home(g,run,back)
   Platform.leave(g,run.partner,function() g:say(line(g,9,g.player.gender=="girl" and 95 or 96)) end,back)
+  if require("src.core.game5.activities.MusicalRecords").state(g.player).run then g:say(line(g,9,43)) end
+  farewell(g)
 end
 
 -- Fights car after car until the train stops after seven wins, the
@@ -340,7 +348,6 @@ local function ride(g,state,platform,trainer,back)
       state.run,run.wins,run.seed,state.best[platform],state.points=run,wins,seed,best,bp
     end) then return home(g,run) end
     if result=="lose" then
-      g:say("Your winning streak has ended.")
       offerRecord(g,state)
       return home(g,run)
     end
@@ -387,43 +394,59 @@ function Subway.pick(g,n)
   return slots
 end
 
+-- Member 882 +0x18d3 picks the welcome in bank 9, +0x1b1e the question,
+-- +0x1c09 the two pages about the train and +0x1d6c the call to board.
+local lines={
+  [67]={welcome=1,info=13,ask=21,go=32},[69]={welcome=2,info=15,ask=22,go=33},
+  [71]={welcome=3,info=17,ask=23,go=34},[73]={early=100},
+  [68]={welcome=5,info=13,ask=25,go=36,locked=92,early=97},
+  [70]={welcome=7,info=15,ask=26,go=37,locked=93,early=98},
+  [72]={welcome=9,info=17,ask=27,go=38,locked=94,early=99},
+}
+
+-- +0x18d3 and +0x069b.
+local function welcome(g,state,platform)
+  local own=lines[platform]
+  if own.early and not g.player.flags[0x960] then return g:say(line(g,9,own.early)) end
+  local required=qualifying[platform]
+  if required and state.best[required]~=21 then return g:say(line(g,9,own.locked)) end
+  g:say(line(g,9,own.welcome))
+  while true do
+    g:say(line(g,9,own.ask))
+    local act=choose(g,"",{line(g,9,47),line(g,9,48),line(g,9,49)})
+    if act~=2 then return act==1 end
+    g:say(line(g,9,own.info))
+    g:say(line(g,9,own.info+1))
+  end
+end
+
 function Subway.board(g,state,platform)
+  -- The Wi-Fi Train has no local opponents.
+  if not sizes[platform] then return g:say(line(g,9,lines[platform].early)) end
   state.stop=nil
   local run=state.run
-  local required=qualifying[platform]
-  if required then
-    -- Member 882 checks the story clear flag and this save's matching
-    -- normal challenge independently for Single and Double.
-    local multi=platform==72
-    if not g.player.flags[0x960] then return g:say(multi and line(g,9,99) or "Enter the Hall of Fame first.") end
-    if state.best[required]~=21 then
-      if multi then return g:say(line(g,9,10)) end
-      return g:say(required==67 and "Beat the Single Train boss first." or "Beat the Double Train boss first.")
-    end
-  end
   if run then
     if run.platform~=platform then return g:say("Return to your challenge at the other platform.") end
-    local action=choose(g,"Streak  "..run.wins,{"Resume","Retire"})
-    if not action then return end
-    if action==2 then
-      if g:ask("End this challenge?") then
+    if not g:ask(line(g,9,40)) then
+      if g:ask(line(g,80,5)) then
         state.run=nil
         save(g,function() state.run=run end)
       end
-      return
+      return farewell(g)
     end
   else
+    if not welcome(g,state,platform) then return farewell(g) end
     local n=sizes[platform]
     if #g.player.party<n then return g:say("Bring "..n.." Pokémon to this platform.") end
     local slots=Subway.pick(g,n)
-    if not slots then return end
+    if not slots then return farewell(g) end
     local team,err=Subway.team(g.battle.data,g.player,platform,slots)
     if not team then return g:say(err) end
     run={platform=platform,team=team,wins=0}
     run.seed=math.random(1,2147483646)
     if pairsOfBosses[platform] then
       run.partner=meet(g,state,team)
-      if not run.partner then return end
+      if not run.partner then return farewell(g) end
     end
   end
   local trainer,err=Subway.next(g,run)
@@ -432,14 +455,21 @@ function Subway.board(g,state,platform)
     return g:say(err)
   end
   if not state.run then
-    if not g:ask("Save and board the train?") then return Platform.clear(g) end
+    if not g:ask("Save and board the train?") then
+      Platform.clear(g)
+      return farewell(g)
+    end
     state.run=run
     local met=state.met
     state.met=run.partner and true or met
     if not save(g,function() state.run,state.met=nil,met end) then return Platform.clear(g) end
-  elseif run.partner then
-    Platform.approach(g)
-    Platform.turnBack(g)
+    g:say(line(g,9,lines[platform].go))
+  else
+    if run.partner then
+      Platform.approach(g)
+      Platform.turnBack(g)
+    end
+    g:say(line(g,9,42))
   end
   Platform.board(g,run.partner)
   ride(g,state,platform,trainer)

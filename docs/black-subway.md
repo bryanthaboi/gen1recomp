@@ -23,6 +23,10 @@ Each platform has its own train waiting with the door open. When you
 board, the doors close and the train pulls away. It is back when you
 get off.
 
+Walk up to the attendant or press A beside them. **Info** explains the
+rules and **Board** starts the challenge. If you rested, the attendant
+offers to resume it. Say no and you can end it instead.
+
 Read the wall map on any platform to see the Battle Subway lines.
 
 ## Inside the car
@@ -105,7 +109,7 @@ refuses to play it.
   pays 30 BP. The challenge continues, with 10 BP per set after that.
 
 Choose **Rest** between battles and return to the same platform to
-resume, even after reloading. Choose **Retire** to end the run and keep
+resume, even after reloading. Choose **Retire** in the car to end the run and keep
 your best streak and BP. You can hold up to 9,999 BP. The two clerks
 at the Exchange Service Corner sell the original held items and machines.
 
@@ -125,6 +129,7 @@ boarding desk reports missing data, re-import Black.
 * Desk checks used prepared profiles and scripted battle outcomes.
 * Saves begun before the start-up flags were added already show all
   three trophies in the bedroom.
+* The Wi-Fi Train's platform is open, but its attendant turns you away.
 * Multi Train with a wireless partner and sharing Battle Videos online
   are not yet implemented.
 

@@ -45,6 +45,12 @@ function Platform.clear(g)
   g.field:clearAnimation()
 end
 
+-- +0x1fb8: off the tiles that call the attendant again.
+function Platform.aside(g)
+  local p=g.player
+  if p.x==12 and (p.y==14 or p.y==16) then play(g,{{id=255,at=0x1fef},{id=0,at=0x1ff7}}) end
+end
+
 -- The profile keeps the tile beside the attendant during the ride, so
 -- every save between cars loads back onto the platform. +0x2505.
 function Platform.board(g,partner)

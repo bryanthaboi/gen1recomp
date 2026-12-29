@@ -30,7 +30,9 @@ end
 function Desk.interact(g,_,zone,obj)
   if zone==77 and (obj.script==10440 or obj.script==10442) then
     Musical.play(g,Records.state(g.player),obj.script==10442)
-  elseif Subway.limit(zone) then
+  elseif zone==77 and obj.script==10441 then
+    Musical.together(g)
+  elseif zone>=67 and zone<=73 then
     if obj.script==10333 then
       Subway.board(g,Records.state(g.player),zone)
     else return false end
