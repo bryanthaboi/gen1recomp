@@ -17,7 +17,8 @@ local Lifecycle=require("src.core.game5.Lifecycle")
 local Serializer=require("src.core.SaveSerializer")
 local field,font=Field.new,Font.new
 Field.new=function()
-  return {zone=function(_,map) return {id=map=="bedroom" and 391 or 392} end,
+  return {boardData={days={}},mapName=function(_,id) return id end,
+    zone=function(_,map) return {id=map=="bedroom" and 391 or 392} end,
     tile=function() return "floor" end,clearAnimation=function() end}
 end
 Font.new=function() return {} end
