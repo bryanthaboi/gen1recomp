@@ -41,6 +41,7 @@ local shader = [[
   uniform vec2 scroll;
   uniform bool shadow;
   uniform bool cutaway;
+  uniform vec3 hero;
   uniform float coverage;
   uniform vec3 light;
   uniform bool lit;
@@ -95,7 +96,8 @@ local shader = [[
     }
     view = vec2(screen.x, screen.y/camera.x);
     vec4 clip = transform_projection * vec4(screen, 0.0, q);
-    clip.z = -d/1024.0;
+    clip.z = q-32.0*camera.z;
+    if (actor) clip.z = q-32.0*camera.z*q/max(0.0001,1.0-d*camera.z);
     return clip;
   }
   #endif
@@ -103,8 +105,11 @@ local shader = [[
   vec4 effect(vec4 tint, Image tex, vec2 uv, vec2 pixel) {
     // Cut back a roof between the camera and the player's head. Keep
     // the floor, horizon, sprites and geometry behind the player intact.
-    if (cutaway && !actor && foreground.z > 3.0 && foreground.w > 4.0) {
-      float r = length((foreground.xy-vec2(0.0,-11.0))/vec2(25.0,30.0));
+    if (cutaway && !actor && foreground.z > hero.z+3.0 && foreground.w > hero.y+4.0) {
+      float near = 1.0 - (hero.y*camera.x+hero.z*camera.y)*camera.z;
+      vec2 center = vec2(hero.x, hero.z*camera.x-hero.y*camera.y);
+      vec2 away = foreground.xy*near/(reach*camera.z)-center;
+      float r = length((away-vec2(0.0,-11.0))/vec2(25.0,30.0));
       if (r < 0.78 || (r < 1.0 && mod(floor(pixel.x)+floor(pixel.y),2.0)<1.0)) discard;
     }
     if (shadow) {
@@ -521,6 +526,8 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   shader:send("camera",{s,c,inv})
   shader:send("rightAxis",{rx,rz})
   shader:send("cutaway",cam~=nil or p.map=="zone:155" or zone.id==97 or zone.id==108 or TowerView.cutaway(p))
+  local hx,hz=cam and cam.heroX or 0,cam and cam.heroZ or 0
+  shader:send("hero",{hx*rx+hz*rz,cam and cam.heroY or 0,hz*rx-hx*rz})
   shader:send("actor",false)
   shader:send("shadow",false)
   shader:send("coverage",0)
@@ -639,7 +646,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     end
   end
   local reach = math.min(3,math.max(1,1/(self.field.zoom or 1)))
-  local whole=cam or single
+  local whole=cam or single or c>0.75 and zone.matrix.width*zone.matrix.height<=12
   for cy=whole and 0 or floor((y-14*reach)/32),whole and zone.matrix.height-1 or floor((y+13*reach)/32) do
     for cx=whole and 0 or floor((x-12*reach)/32),whole and zone.matrix.width-1 or floor((x+12*reach)/32) do
       local index,owner = self.field:cell(p,cx,cy)
@@ -692,7 +699,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   Fishing.draw(self,p,time,meshes,float)
   Ride.draw(self,p,time,meshes,animate,function(parts,dx,dy,dz,angle,size)
     local offset={(playerX-x)*16+dx,dy+heroLift-behind,(playerY-y)*16+dz}
-    if cam then offset[1],offset[3]=(cam.heroX or 0)+dx,(cam.heroZ or 0)+dz end
+    if cam then offset={(cam.heroX or 0)+dx,offset[2]+(cam.heroY or 0),(cam.heroZ or 0)+dz} end
     local turn={size*math.cos(angle),size*math.sin(angle)}
     shader:send("offset",offset)
     shader:send("turn",turn)
@@ -742,7 +749,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     local height=hero and ground or level or Forest.height(self.field,p,ax,ay)
     local offset={(ax-x)*16,2+lift+height-elevation,(ay-y)*16}
     if cam then
-      local dx,dy,dz=cam.heroX or 0,0,cam.heroZ or 0
+      local dx,dy,dz=cam.heroX or 0,cam.heroY or 0,cam.heroZ or 0
       if not hero then dx,dy,dz=actorOffset(rail,ax,ay,npc) end
       if not dx then return end
       offset={dx,dy+2+lift,dz}
@@ -875,7 +882,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       shader:send("tone",blade)
       Effects.grass(self.grass,time,function(gx,gy,index)
         self.quad:setTexture(self:effect(season,index))
-        local ground=cam and elevation or Forest.height(self.field,p,gx,gy)
+        local ground=cam and elevation+(cam.heroY or 0) or Forest.height(self.field,p,gx,gy)
         shader:send("offset",{(gx-x)*16,9+ground-elevation,(gy-y)*16-2})
         put(self.quad)
       end)

@@ -71,6 +71,7 @@ function Menu:upper(time)
 end
 
 function Menu:focus(choice)
+  self.unlit=nil
   if choice==8 then
     if self.hidden and self.layout[1] then return false end
     self.slot,self.choice,self.since=#self.layout+1,8,nil
@@ -85,7 +86,15 @@ function Menu:focus(choice)
   return false
 end
 
+-- Opening the menu shows no cursor. The first direction or A brings it
+-- up on the first entry without doing anything else.
+function Menu:rest()
+  if self.layout[1] then self:focus(action[self.layout[1]]) end
+  self.unlit=true
+end
+
 function Menu:begin(p,silent,game)
+  self.unlit=nil
   self.extra,self.captions,self.selects,self.hidden=nil,nil,nil,nil
   self.layout = layouts[p.stage>=4 and 6 or p.stage>0 and 5 or 4]
   if self.lastSlot and not self.layout[self.lastSlot] then self.lastSlot=nil end
@@ -144,6 +153,9 @@ function Menu:press(key)
       sound(self,0x548)
     end
   elseif key=="y" then return self.game.player.ready and 9 or nil
+  elseif self.unlit and key~="b" and key~="start" and key~="x" then
+    self.unlit,self.since=nil,nil
+    sound(self,0x548)
   elseif key=="b" or key=="start" or key=="x" then
     sound(self,0x556)
     return 6
@@ -265,6 +277,7 @@ function Menu:draw(p,time,passive)
   g.setColor(1,1,1,1)
   g.push()
   local offset=self:scroll(time)
+  local bare=passive or self.unlit
   if offset>0 then
     if not passive then self:idle(p) end
     g.translate(0,offset)
@@ -285,8 +298,8 @@ function Menu:draw(p,time,passive)
       local index = iconNumbers[id]
       if p.gender=="girl" and (id==2 or id==3) then index=index+1 end
       if not self.icons[index] then self.icons[index] = icon(self.cart,index) end
-      if not passive and i==self.slot then self.cursor(x,y,floor(time*60)) end
-      self.icons[index](x-32,y,not passive and i==self.slot,tick)
+      if not bare and i==self.slot then self.cursor(x,y,floor(time*60)) end
+      self.icons[index](x-32,y,not bare and i==self.slot,tick)
       self.font:draw(self.captions and self.captions[id] or id==4 and p.name or self.labels[id],x-14,y-6,white)
     end
   end
@@ -295,7 +308,7 @@ function Menu:draw(p,time,passive)
     if not self.card then
       self.buttons=self.buttons or require("src.core.game5.menu.Buttons").new(self.cart,self.font)
       if not self.hidden then
-        self.buttons:draw(self.captions and self.captions[8] or "RECOMP",0,168,88,self.choice==8)
+        self.buttons:draw(self.captions and self.captions[8] or "RECOMP",0,168,88,not bare and self.choice==8)
         self.small:draw("Select",95,174,white)
       end
       if p.ready then self.buttons:draw("Y",136,168,48,false) end
