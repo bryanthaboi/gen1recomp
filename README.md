@@ -1,21 +1,23 @@
 # G1R Deluxe aka Gen1Recomp
 
-A native LÖVE2D recreation of Poke Red, Blue, Yellow, Gold, Silver, Crystal, FireRed, LeafGreen, Ruby, Sapphire, and Emerald.
+A native LÖVE2D recreation of Poke Red, Blue, Yellow, Gold, Silver, Crystal, FireRed, LeafGreen, Ruby, Sapphire, Emerald, HeartGold, and Black.
 The engine and map behavior are hand-written Lua; game data and graphics are 
 decoded from a ROM supplied by the player.
 
-This branch adds two DS games to the launcher. Each has its own save slots.
+HeartGold and Black are the two DS games. Each has its own save slots.
 Press **F6** to switch between one screen and two stacked screens.
 
 - [HeartGold](docs/heartgold.md) runs from New Bark Town through the
-  Pokémon League, Kanto and Red on Mt. Silver. External link play is unavailable.
-- [Black](docs/black.md) runs in the same LÖVE launcher with its own save
-  slots. [Playtests](docs/black-testing.md) covered all three starters
+  Pokémon League, Kanto and Red on Mt. Silver.
+- [Black](docs/black.md) is still in development. [Playtests](docs/black-testing.md) covered all three starters
   through the first catch, save and Continue. A winter run with Snivy
   earned all eight badges and reached the first credits. A separate
   run from the automatic save earned the National Pokédex, won the
   League rematches and verified the Hall of Fame record after the
   second credits sequence.
+
+Both have an online [Union Room](docs/union-room.md) for battles and trades.
+The launcher's **ONLINE** tab does not support them.
 
 HeartGold and Black support [API 3 mods](docs/mod-api-ds.md)
 that explicitly target them. Select a game in the launcher and open **Mods**
@@ -88,8 +90,8 @@ And before you say, "that's not a recomp", you're wrong. Recomp is an acronym. *
 ## What this is
 
 G1R Deluxe aka Gen1Recomp is a native LÖVE2D recreation of Pokemon Red, Blue, Yellow, Gold,
-Silver, Crystal, FireRed, LeafGreen, Ruby, Sapphire, and Emerald. The engine and map behavior are
-hand-written Lua, ported from the [pret](https://github.com/pret)
+Silver, Crystal, FireRed, LeafGreen, Ruby, Sapphire, Emerald, HeartGold, and Black. The engine and
+map behavior are hand-written Lua, ported from the [pret](https://github.com/pret)
 disassemblies & C. Game data, graphics, and audio programs are decoded on first
 launch from a ROM you supply.
 
@@ -119,6 +121,7 @@ Read [Black saves and upgrades](docs/black.md#saves-and-upgrades) before changin
 
 Only the English revisions listed below are accepted. The importer checks the
 SHA-1 before creating any game data. FireRed, LeafGreen, Ruby, Sapphire, and Emerald support is in beta.
+Black is still in development. White and SoulSilver are not supported.
 
 | Game | Revision | ROM size | SHA-1 |
 | --- | --- | --- | --- |
@@ -140,8 +143,8 @@ SHA-1 before creating any game data. FireRed, LeafGreen, Ruby, Sapphire, and Eme
 | Sapphire | 1.0 | 16 MiB | `3ccbbd45f8553c36463f13b938e833f652b793e4` |
 | Sapphire | 1.1 | 16 MiB | `4722efb8cd45772ca32555b98fd3b9719f8e60a9` |
 | Sapphire | 1.2 | 16 MiB | `89b45fb172e6b55d51fc0e61989775187f6fe63c` |
-| HeartGold | US IPKE | 128 MiB | `4fcded0e2713dc03929845de631d0932ea2b5a37` |
-| Black | USA/Europe IRBO | 256 MiB | `26ad0b9967aa279c4a266ee69f52b9b2332399a5` |
+| HeartGold | US (IPKE) | 128 MiB | `4fcded0e2713dc03929845de631d0932ea2b5a37` |
+| Black | English USA/Europe (IRBO) | 256 MiB | `26ad0b9967aa279c4a266ee69f52b9b2332399a5` |
 
 **Platform notes:** [Linux](docs/platforms/linux.md),
 [iOS](docs/platforms/ios.md), [Xbox Dev Mode](docs/platforms/xbox.md),
