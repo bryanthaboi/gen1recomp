@@ -195,7 +195,11 @@ b.begin=function(self)
 end
 probe.log={}
 g:event(function(s) s:fight("wild") end)
-g:press("start")
+for _=1,300 do
+  if probe.foe then break end
+  g:press("start")
+  g:update(1/60)
+end
 T.eq(probe.foe,504,"snapshot visible at battle start")
 T.eq(probe.world(),nil,"no stale field in battle")
 g:checkBattle()
