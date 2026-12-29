@@ -5,10 +5,13 @@ local Records=require("src.core.game5.menu.Records")
 local DSMenus=require("src.mods.DSMenus")
 local Services={}
 
-local function choose(g,title,rows,selected)
+local Box=require("src.core.game5.menu.Box")
+
+-- box shows the rows over the field with the title as the message below.
+local function choose(g,title,rows,selected,box)
   if #rows==0 then g:say("There is nothing here.") return end
   local opts=DSMenus.list(g,title,#rows)
-  g.service={title=title,rows=rows,index=selected or 1,wrap=opts.wrap,pageJump=opts.pageJump}
+  g.service={title=title,rows=rows,index=selected or 1,wrap=opts.wrap,pageJump=opts.pageJump,box=box}
   g.mode="services"
   local index=coroutine.yield()
   g.service=nil
@@ -28,6 +31,7 @@ end
 function Services.press(g,key)
   local s=g.service
   if s.screen then return s.screen.press(g,key) end
+  if s.box and key=="start" then return g:resume(false) end
   if key=="b" or key=="start" then return g:resume() end
   if key=="a" then return g:resume(s.index) end
   if (key=="up" or key=="down") and s.wrap==false then
@@ -43,6 +47,10 @@ local function first(s) return math.floor((s.index-1)/6)*6+1 end
 function Services.tap(g,x,y)
   local s=g.service
   if s.screen then return s.screen.tap(g,x,y) end
+  if s.box then
+    s.index=Box.at(g,s,x,y) or s.index
+    return Box.at(g,s,x,y) and g:press("a")
+  end
   if y>=168 then
     if x>=184 then return g:press("b") end
     if #s.rows>6 then return g:press(x<92 and "left" or "right") end
@@ -69,6 +77,7 @@ end
 function Services.draw(g)
   local ui,s=g.options,g.service
   if s.screen then return s.screen.draw(g) end
+  if s.box then return Box.draw(g,s) end
   ui:drawHeader(s.title)
   local start=first(s)
   g.small:draw(s.index.." / "..#s.rows,190,6,ui.ink[8])

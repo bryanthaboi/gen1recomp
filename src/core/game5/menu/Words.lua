@@ -16,7 +16,7 @@ local rows,columns=7,2
 function Words.new(g,mode,start)
   local self=setmetatable({g=g,mode=mode,at=g.time,groups={},letters={}},Words)
   if mode=="sentence" then self.kind,self.id=start.kind,start.id end
-  self.fixed,self.kinds=start.fixed,start.kinds or 7
+  self.fixed,self.kinds,self.pictures=start.fixed,start.kinds or 7,start.pictures
   self[1],self[2]=start[1],start[2]
   self:edit()
   return self
@@ -50,7 +50,7 @@ function Words:layout()
       for from,slot,to in line:gmatch("(){011c:(%d)}()") do
         plain(line:sub(at,from-1))
         local i=tonumber(slot)+1
-        local w=self[i]==Phrases.blank and 96 or math.max(96,g.font:width(Phrases.word(g.text,self[i]))+4)
+        local w=self[i]==Phrases.blank and 96 or math.max(96,Phrases.width(g,self[i])+4)
         slots[i]={x=x,y=y,w=w,h=16}
         x,at=x+w,to
       end
@@ -135,7 +135,7 @@ function Words:matches()
 end
 
 function Words:group(index)
-  self.groups[index]=self.groups[index] or Phrases.group(self.g,index)
+  self.groups[index]=self.groups[index] or Phrases.group(self.g,index,self.pictures)
   return self.groups[index]
 end
 
@@ -328,7 +328,7 @@ function Words:draw(index)
     if self.stage=="list" then
       lg.draw(a.list)
       for _,t in ipairs(targets) do
-        g.font:draw(Phrases.word(g.text,self.list[t.index]),t.x+10,t.y+4)
+        Phrases.draw(g,self.list[t.index],t.x+10,t.y+4)
       end
       local last=math.max(1,math.ceil(#self.list/columns)-rows)
       lg.setColor(0.2,0.85,0.85,1)
@@ -342,7 +342,7 @@ function Words:draw(index)
         lg.setColor(23/31,23/31,23/31)
         lg.rectangle("fill",slot.x,slot.y,slot.w,16)
         lg.setColor(1,1,1,1)
-        if self[i]~=Phrases.blank then g.font:draw(Phrases.word(g.text,self[i]),slot.x+2,slot.y) end
+        if self[i]~=Phrases.blank then Phrases.draw(g,self[i],slot.x+2,slot.y) end
       end
       if self.stage=="edit" then
         if self.mode=="sentence" and not self.fixed then g.font:draw("<   "..label(16).."   >",84,172,middle) end

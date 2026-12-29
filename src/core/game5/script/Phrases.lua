@@ -9,8 +9,14 @@ local sentences={94,96,99,93,98,95,97}
 
 local function count(text,bank) return text:bank(bank).u16(2) end
 
+-- Animated words are saved as 0x801 to 0x80a and named in bank 148.
+local animated,shown,wide=0x800,148,84
+
+function Phrases.picture(id) return id>animated and id<=animated+10 and id-animated or nil end
+
 function Phrases.word(text,id)
   if id==Phrases.blank then return "" end
+  if Phrases.picture(id) then return (text:get(shown,Phrases.picture(id)-1):gsub("^絵_","")) end
   id=id%2048
   for _,bank in ipairs(banks) do
     local n=count(text,bank)
@@ -19,6 +25,30 @@ function Phrases.word(text,id)
   end
   error("Missing Black word")
 end
+
+-- Draws a word and returns its width. Pictures are all the same size.
+function Phrases.draw(g,id,x,y,style)
+  local n=Phrases.picture(id)
+  if not n then
+    local word=Phrases.word(g.text,id)
+    g.font:draw(word,x,y,style)
+    return g.font:width(word)
+  end
+  local pictures=g.wordPictures
+  if not pictures then
+    local Animation=require("src.import.gen5.Animation")
+    pictures={bank=assert(Animation.nanr(require("src.core.game4.UiArt").member(g.cart,Phrases.art,39)))}
+    g.wordPictures=pictures
+  end
+  local frame=require("src.import.gen5.Animation").frame(pictures.bank,n-1,g.time*60)
+  local cell=frame.cell_id
+  pictures[cell]=pictures[cell] or require("src.core.game4.UiArt").cell(g.cart,Phrases.art,45,33,cell,1)
+  love.graphics.setColor(1,1,1)
+  pictures[cell](x,y)
+  return wide
+end
+
+function Phrases.width(g,id) return Phrases.picture(id) and wide or g.font:width(Phrases.word(g.text,id)) end
 
 function Phrases.first(text,bank)
   local at=0
@@ -78,11 +108,15 @@ function Phrases.available(g,id)
   return id<pictures or id>=pictures+count(text,148)
 end
 
-function Phrases.group(g,index)
+function Phrases.group(g,index,pictures)
   local out={}
+  local first=pictures and Phrases.first(g.text,shown)
   each(g.cart:member(Phrases.archive,index),function(id,same)
-    if Phrases.available(g,same[1]) then out[#out+1]=id end
+    if first and id>=first and id<first+10 then out[#out+1]=animated+id-first+1
+    elseif Phrases.available(g,same[1]) then out[#out+1]=id end
   end)
+  -- The animated words come in their own order.
+  if out[1] and Phrases.picture(out[1]) then table.sort(out) end
   return out
 end
 
