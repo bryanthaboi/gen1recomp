@@ -43,6 +43,8 @@ local function weather(field,data,id,date)
   return data.weather.member(0):byte(first+day+1)
 end
 
+function GateBoard.weather(field,id,date) return weather(field,load(field),id,date) end
+
 -- +0x1a54
 local conditions={[0]=181,182,183,184,186,187,190,191,189,188,188,188,185,188,188}
 

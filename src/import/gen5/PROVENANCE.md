@@ -155,7 +155,9 @@ without the boards.
 Older caches still launch without it.
 
 `a/1/4/7` lists the tracks that street musicians add to three songs.
-`a/1/9/0` has the water around the player in the Abyssal Ruins. Older
+`a/1/9/0` has the water around the player in the Abyssal Ruins.
+`a/2/0/8` has what the item collectors pay, and `a/2/0/3` has the paths
+that the storm Pokémon fly. Older
 caches still launch. The events that need them ask for a re-import.
 
 Run `luajit tests/gen5/test_black_cache.lua` for the synthetic cache checks.
