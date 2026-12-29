@@ -128,8 +128,8 @@ end
 | `battle` | `snapshot`, limited `submit` | `snapshot` |
 | `mod.save` | Embedded in the save slot | Embedded in the save slot |
 | `mod.storage` | Active adventure and title selection | Active adventure only |
-| [Engine events](#events) | 30 | 30 |
-| [Hooks](#hooks) | 20 | 19 |
+| [Engine events](#events) | 33 | 33 |
+| [Hooks](#hooks) | 34 | 33 |
 
 Only the shared UI string catalog is writable through `mod.content`.
 For example, `mod.content.strings:override("BACK", "EXIT")` changes
@@ -167,6 +167,9 @@ when there is no corresponding object, such as a trainer in a wild battle.
 | `world.stepped` | `mapId, x, y, facing, tile` on a committed step | `mapId, x, y, facing` on a completed step |
 | `world.interacted` | `mapId, x, y, kind, target` for an NPC, follower, sign, hidden item or script | Same keys for an NPC, sign or object |
 | `flag.changed` | `name, id, value` on a change of a mod or cartridge flag | Same for cartridge flags |
+| `music.started` | `song, previous, chip, reason` with sequence numbers and a `reason` of `map`, `battle` or `direct` | Same |
+| `music.stopped` | `song` | Same |
+| `sound.played` | `kind, name, species` with `kind` of `sfx` (sequence number) or `cry` (species ID) | Same |
 
 HeartGold emits a door warp before exit and entry. Walking across a map
 connection emits exit, entry and then the step. Black reports zone changes in `Lifecycle.enter` and completed steps
@@ -208,7 +211,21 @@ chain. Registration returns a function that removes the wrapper.
 | `core.quit_to_launcher` | None | Return the launcher decision from `next()` | Same |
 | `core.logic_speed` | `game` | Return a multiplier, rounded to a supported speed | Same |
 | `input.step` | `game, dt` | Before input sampling | Before a DS input sample |
+| `input.key` | `game, {phase, key}` | Skip `next` to keep the key from the game | Same |
+| `input.gamepad` | `game, {phase, joystick, button, axis, value}` | Same as for keys | Same |
+| `input.wheel` | `game, dy` | Skip `next` to stop the zoom step | Same |
+| `input.pointer` | `game, {phase, source, id, x, y, gameX, gameY, insideGame, dx, dy, pressure, button}` | Skip `next` on `pressed` to keep the stylus from the game | Same |
 | `render.hud` | `game, view` | Draw over the primary LCD | Same |
+| `render.viewport` | `{width, height, pixelWidth, pixelHeight, dpiX, dpiY, generation}` | Return the window rectangle for the game | Same |
+| `render.window` | `game, {canvas, x, y, width, height, windowWidth, windowHeight}` | Draw around the game while a viewport is active | Same |
+| `render.letterbox` | `ctx` | Draw behind the screens | Same |
+| `render.compose` | `renderer, ctx` | Return `true` to own the whole window | Same |
+| `render.output_enabled` | None | Return `true` while `render.output` is needed | Same |
+| `render.output` | `{canvas, width, height, gameX, gameY, gameWidth, gameHeight, scale}` | Return `true` to present the finished frame yourself | Same |
+| `render.zones` | `game, zones` | Return palette zones for the primary LCD | Same |
+| `zoom.range` | `lo, hi, scale` | Return the zoom limits | Same |
+| `music.select` | `song, {reason, mapId, mapSong, onBike, surfing, kind, battleKind}` | Return the sequence number to play | Same |
+| `music.volume` | `volume, {song, mapId, x, y, onBike, surfing, fading, optionScale}` | Return the volume, asked again every frame | Same |
 | `save.new_game` | `draft` | Return the player draft for validation | Same |
 | `save.write` | `game` | Return `false` to cancel before `save.writing` | Same |
 | `battle.accuracy` | `{battle, user, target, move, rng}` | Return whether the move hits | Same |
@@ -235,6 +252,11 @@ For the HUD, `view.width` and `view.height` describe the window. Use `gameX`, `g
 in window coordinates. `scale` converts LCD pixels to window units.
 `dpiX` and `dpiY` describe pixel density. The rectangle already accounts
 for dual screens, letterboxing and the Black Android viewport.
+
+The render context carries both displays: `sceneCanvas` is the primary LCD
+and `bottomCanvas` the lower one in dual-screen mode. Both canvases are
+512 × 384 and `Sx` and `Sy` map them to the window. `ox` and `oy` give
+the top left corner of the primary LCD.
 
 ## World and party
 
