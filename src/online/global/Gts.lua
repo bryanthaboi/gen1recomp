@@ -59,8 +59,8 @@ local function receive(self, status)
   state.gts = nil
   state.owed = state.owed or {}
   state.owed[#state.owed + 1] = gts.op
-  local kept, evolved, came = self.cargo:trade(gts.mon, mon)
   local with = type(status.with) == "table" and type(status.with.name) == "string" and status.with or nil
+  local kept, evolved, came = self.cargo:trade(gts.mon, mon, with and with.name)
   local out = { what = "received", sent = gts.mon, mon = kept, came = came, evolved = evolved, with = with, kind = gts.kind }
   if self.terminal.write() then pay(self) else out.unsaved = true end
   return out
