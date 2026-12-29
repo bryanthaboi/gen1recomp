@@ -35,7 +35,6 @@ local Inventory=require("src.core.game5.Inventory")
 local Services=require("src.core.game5.Services")
 local Profile=require("src.core.game5.Profile")
 local Persistence=require("src.core.game5.Persistence")
-local Lighting=require("src.core.game5.battle.Lighting")
 local Ride=require("src.core.game5.field.Ride")
 local Fishing=require("src.core.game5.field.Fishing")
 
@@ -298,9 +297,8 @@ for _=1,40 do
 end
 advance("battle")
 local _,r6List=g.battle.data:wildSpecies(84,6,1)
-local r6Key=Lighting.sceneKey(false,g.battle)
 T.check(g.battle.foe and r6List[g.battle.foe.id] and g.battle.waterEncounter
-  and (r6Key=="water" or r6Key=="surf") and Inventory.count(p,447)==1,
+  and g.battle.place.background==0 and Inventory.count(p,447)==1,
   "single-screen Bag fishes live water battle and retains rod")
 
 start()
@@ -344,9 +342,8 @@ for _=1,40 do
 end
 advance("battle")
 local _,uList=g.battle.data:wildSpecies(73,6,1)
-local uKey=Lighting.sceneKey(false,g.battle)
 T.check(g.battle.foe and uList[g.battle.foe.id] and g.battle.waterEncounter
-  and (uKey=="water" or uKey=="surf") and Inventory.count(p,447)==1,
+  and g.battle.place.terrain==6 and Inventory.count(p,447)==1,
   "fishing while surfing into deep water (attr 67) starts valid water battle")
 T.eq(Fishing.spot({player={map="zone:241",x=3,y=0,dir="left",rail=1,services={dive={x=801,y=276}}},field=g.field}),
   nil,"Fishing.spot refuses underwater rail")

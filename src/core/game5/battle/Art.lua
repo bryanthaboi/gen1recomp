@@ -9,6 +9,7 @@ local Lz = require("src.import.gen5.Lz")
 local Graphics = require("src.import.gen5.Graphics")
 local Animation = require("src.import.gen5.Animation")
 local Cells = require("src.import.gen5.Cells")
+local Clock = require("src.core.game5.Clock")
 local Lighting = require("src.core.game5.battle.Lighting")
 local Art = {}
 Art.__index = Art
@@ -300,18 +301,14 @@ function Art:sprite(id,x,y,scale,time,back,bottom,speaking,sink,shut,kind)
     frame.rotation*math.pi/32768,scale*frame.scale_x/4096,scale*frame.scale_y/4096,ox,oy)
 end
 
-function Art:background(inside,time,camera,season,battle)
-  -- The view survives between encounters. Sample the area's light at
-  -- battle start, keeping it fixed through the rest of the fight.
-  local scene=Lighting.sceneKey(inside,battle)
-  local clock=os.date("*t")
-  local activeSeason=season or (clock.month-1)%4+1
-  if self.inside~=inside or self.scene~=scene or self.season~=activeSeason
-      or not self.lighting or (not inside and time<self.time) then
-    self.inside,self.scene,self.season=inside,scene,activeSeason
-    self.lighting=Lighting.new(self.cart,inside,activeSeason,clock,scene)
+function Art:background(battle,time,camera)
+  -- Sample the area's light at battle start, keeping it fixed through the
+  -- rest of the fight.
+  if self.place~=battle.place or not self.lighting then
+    if self.lighting then self.lighting:release() end
+    self.place=battle.place
+    self.lighting=Lighting.new(self.cart,battle.place,battle.place.season or battle.season or 1,Clock.date(battle.p),battle.fieldWeather)
   end
-  self.time=time
   self.lighting:draw(time,camera,battle)
 end
 

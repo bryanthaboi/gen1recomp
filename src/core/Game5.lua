@@ -445,6 +445,7 @@ function Game5:fight(kind,options)
   self.encounter=nil
   options=options or {}
   if not options.player then options.weather=require("src.core.game5.field.Weather").battle(self) end
+  options.place=options.place or require("src.core.game5.battle.Arena").at(self,kind)
   -- No battle view exists when the table has no opponent or the party
   -- has no fit member. Let the calling event handle that result directly.
   if self.battle:begin(options and options.player or self.player,kind,options)==false then

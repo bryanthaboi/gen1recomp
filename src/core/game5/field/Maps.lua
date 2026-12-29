@@ -157,6 +157,7 @@ function Maps.zone(field,id)
   local z = {id=id,area=area,indoor=area>=field.indoorBase,
     matrix=matrix(field,h.u16(base+4)),script=h.u16(base+6),init=h.u16(base+8),
     text=h.u16(base+10),music=h.u16(base+12),songs={},place=h.u8(base+26),parent=h.u16(base+24),weather=h.u16(base+28)%64,
+    background=floor(h.u16(base+30)/32)%32,
     cycling=floor(h.u16(base+30)/1024)%2==1,
     escape=floor(h.u16(base+30)/4096)%2==1,fly=floor(h.u16(base+30)/8192)%2==1,
     rideMusic=floor(h.u16(base+30)/16384)%2==1,

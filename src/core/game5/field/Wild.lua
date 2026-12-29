@@ -32,8 +32,7 @@ local function options(g,method,cave)
   local zone=g.field:zone(g.player.map)
   if not zone or not zone.encounter then return end
   return {area=zone.encounter,method=method,cave=cave,
-    season=g.season or g.player.season or (os.date("*t").month-1)%4+1,
-    environment=require("src.core.game5.field.Ride").floating(g.player) and "surf" or nil}
+    season=g.season or g.player.season or (os.date("*t").month-1)%4+1}
 end
 
 -- The slot and level are drawn once, before anything else is generated.
