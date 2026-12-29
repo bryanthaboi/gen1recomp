@@ -3,6 +3,7 @@
 local Inventory=require("src.core.game5.Inventory")
 local Mail=require("src.core.game5.Mail")
 local Letter=require("src.core.game5.menu.Letter")
+local Computer=require("src.core.game5.field.Computer")
 local Mailbox={}
 local floor=math.floor
 local READ,ERASE,GIVE,CANCEL=1,2,3,4
@@ -358,6 +359,21 @@ local function boxes(g)
   end
 end
 
+local function help(g)
+  tell(g,39)
+  local Scenes=require("src.core.game5.Scenes")
+  local Help=require("src.core.game5.menu.Help")
+  Scenes.cover(g,"field",8)
+  Scenes.reveal(g,8)
+  local result,screen=Help.open(g)
+  g.service=screen
+  Scenes.cover(g,"services",8)
+  g.service=nil
+  Help.release(screen)
+  Scenes.reveal(g,8)
+  return result=="leave"
+end
+
 -- Returns true when the player leaves the PC.
 local function records(g)
   local saved=(g.player.services or {}).postgame or {}
@@ -383,24 +399,25 @@ local function records(g)
   end
 end
 
-function Mailbox.pc(g)
+local function front(g)
   local flags=g.player.flags or {}
   local options={{flags[0x96d] and 3 or 2},{4}}
   if flags[0x962] then options[#options+1]={5} end
   if flags[0x960] then options[#options+1]={6} end
+  options[#options+1]={7}
   options[#options+1]={8}
   tell(g,0)
   while true do
     local own=menu(g,1,options)
     if own==2 or own==3 then
       g.audio:effect(0x55c)
-      if boxes(g) then return end
+      if boxes(g) then return true end
     elseif own==4 then
       g.audio:effect(0x55c)
       tell(g,26)
       while true do
         local choice=menu(g,40,{{27,29},{28,30}})
-        if choice==27 and Mailbox.open(g)=="leave" then return end
+        if choice==27 and Mailbox.open(g)=="leave" then return true end
         if choice~=27 then break end
       end
     elseif own==5 then
@@ -409,9 +426,17 @@ function Mailbox.pc(g)
       require("src.core.game5.Story").common(g,10382)
     elseif own==6 then
       g.audio:effect(0x55c)
-      if records(g) then return end
-    else return end
+      if records(g) then return true end
+    elseif own==7 then
+      g.audio:effect(0x55c)
+      if help(g) then return true end
+    else return false end
   end
+end
+
+function Mailbox.pc(g)
+  Computer.on(g)
+  Computer.off(g,front(g))
 end
 
 return Mailbox

@@ -33,6 +33,7 @@ Cart.paths = {
   "a/2/1/3", -- the teams of the Record System
   "a/1/3/1", "a/1/7/2", -- the Xtransceiver
   "a/0/4/6", -- the Dress Up screen
+  "a/2/2/3", "a/2/3/1", -- the Help System
   "a/0/5/4", -- the shop's buying screen
   "a/0/0/4", "a/0/1/1", "a/0/7/2", -- Pokémon, battle stages, trainers
   "a/0/7/3", "a/0/7/5", -- throwing poses and animated field effects
@@ -85,13 +86,15 @@ local phrases, wordEntry = "phrase_tables", "a/0/4/3"
 local terminal, talks = "a/0/9/6", "a/1/4/4"
 local club, palPad = "a/0/8/9", "a/0/6/3"
 local reminder = "a/1/2/4"
+local dexAreas, dexForms, footprints, formPrints = "a/1/7/8", "a/0/9/8", "a/1/6/7", "a/2/3/3"
 Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street, switches,
   cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue, musical, trades, terrain,
   babies, eggMoves, residents, buildings, shops, outbreaks, boards, news, boardModel, forecast, songLayers, ruins, collectors, storms, release, transform, ship, cutins, railMap,
   testResult, phrases, wordEntry, weather, weatherLight, terminal, townMap, readyList,
-  dowsing, dark, darkShape, mail, regulations, summary, pcBoxes, reminder, talks, club, palPad}
+  dowsing, dark, darkShape, mail, regulations, summary, pcBoxes, reminder, talks, club, palPad, dexAreas, dexForms, footprints, formPrints}
 local eggError = "Missing or damaged egg data. Please re-import Black."
 local boardError = "Missing or damaged bulletin board data. Please re-import Black."
+local dexError = "Missing or damaged Pokédex data. Please re-import Black."
 local creditsError = "Missing or damaged credits data. Please re-import Black."
 local musicalError = "Missing or damaged Musical data. Please re-import Black."
 local cityError = "Missing or damaged Black City data. Please re-import Black."
@@ -192,6 +195,10 @@ local layouts = {
     members={"RLCN","RGCN","RCSN","RCSN","RCSN","RLCN","RGCN","RECN","RNAN","RNAN","RECN","RGCN",
       "RNAN","RECN","RGCN","RNAN","RECN","RGCN","RLCN","RGCN","RCSN","RLCN","RLCN","RGCN",
       "RECN","RNAN","RGCN","RECN","RNAN"}},
+  [dexAreas] = {size=168792, message=dexError, members={}},
+  [dexForms] = {size=12676, message=dexError, members={1454,650,727,1298,1298,1298,1450,1450,1450,1450}},
+  [footprints] = {size=76604, count=655, message=dexError},
+  [formPrints] = {size=256, message=dexError, members={86,99}},
   [regulations] = {size=5736, message="Missing or damaged battle rule data. Please re-import Black.", members={}},
   [readyList] = {size=56992, message="Missing or damaged Ready button data. Please re-import Black.",
     members={"RLCN","RNAN","RECN","RGCN","RLCN","RGCN","RLCN","RCSN"}},
@@ -247,6 +254,7 @@ for i, show in ipairs(shows) do
   layouts[path] = {size=show.size, count=6, message=musicalError, show=i}
 end
 for i = 1, 29 do layouts[regulations].members[i] = 188 end
+for i = 1, 649 do layouts[dexAreas].members[i] = 249 end
 for i = 1, 24 do layouts[boards].members[i] = 124 end
 for _, run in ipairs({{"RLCN",7},{"RGCN",55},{"RCSN",15},{"RECN",51},{"RNAN",51}}) do
   local list = layouts[summary].members

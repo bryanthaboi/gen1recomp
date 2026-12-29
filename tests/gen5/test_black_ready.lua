@@ -71,7 +71,7 @@ Bag.tap(g,126,24*row)
 T.eq(table.concat(p.ready,","),"0,1","tapping an item's box sets it")
 Bag.tap(g,180,180)
 T.eq(table.concat(p.ready,","),"0,1,14","the footer's box sets the Key Items page")
-g:press("start")
+g:press("b")
 
 local options=Options.new(cart)
 options:begin(p)

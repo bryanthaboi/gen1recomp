@@ -52,7 +52,8 @@ changing floors resets the puzzle. The doctor on the lower floor can
 heal your party after you beat him.
 
 In the Pokédex, press **A** on a Pokémon you have seen to open its pages,
-then **Left** or **Right** to change the page. After the Mistralton
+then **Left** or **Right** to change the page. On the Area page,
+**A** looks at the map and **L** or **R** changes the season. After the Mistralton
 upgrade, press **Start** on the list to search by initial, type or color,
 and use the Forms page to compare the forms you have seen. With the
 National Pokédex, **Select** switches to the Unova list. Older saves
@@ -115,6 +116,9 @@ the top of the Box to pick up and drop Pokémon or items directly, or drag
 them with a finger. On a single screen, **Select** shows the page with the
 Pokémon's details instead, so tap the line. A Pokémon that holds Mail can't
 go in a Box.
+
+**Help** on the PC opens the Help System. Topics you haven't read yet are
+marked NEW!, and the save remembers which ones you opened.
 
 **Trash** in the Bag throws an item away. Up and Down change the amount by
 one, Left and Right by ten. TMs, HMs and Key Items have no Trash. On a

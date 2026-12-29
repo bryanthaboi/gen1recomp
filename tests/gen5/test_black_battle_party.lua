@@ -35,4 +35,18 @@ press("a","a")
 T.eq(b.mode,"party","a fainted Pokémon is not sent out")
 T.eq(b.hero,hero,"the battler stays")
 b.roster=nil
+
+-- A partner's team stands in the right column.
+b:heal(p)
+local mate={name="Mate",class=1,party={b:mon(495,9),b:mon(498,9)}}
+assert(b:begin(p,"trainer",{trainerId=1,secondTrainerId=2,allyTrainer=mate}))
+for _=1,100 do if b.mode=="message" then b:press("start") end end
+b.cursor=3
+press("a")
+b.cursor=1
+press("right","a")
+T.eq(b.roster.index,7,"the partner's first Pokémon is beside the first")
+press("a")
+T.eq(b.roster.line,b:msg(18,90),"it takes no orders")
+T.eq(b.mode,"party","and nobody is sent out")
 T.finish("Black battle party")

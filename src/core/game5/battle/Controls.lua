@@ -11,6 +11,7 @@ local Tutorial = require("src.core.game5.battle.Tutorial")
 local Panel = require("src.core.game5.battle.BattlePanel")
 local BattleParty = require("src.core.game5.battle.BattleParty")
 local Formation = require("src.core.game5.battle.Formation")
+local PartyIcon = require("src.core.game5.battle.PartyIcon")
 local Controls = {}
 Controls.__index = Controls
 local battle = "a/0/1/1"
@@ -165,7 +166,7 @@ end
 -- plate. The small digits use a dedicated font, including the Lv. glyph.
 function Controls:party(p,cursor,time,prompt,entry,from)
   local g,b=love.graphics,self.view.battle
-  self.partyArt=self.partyArt or partyArt(self.cart)
+  self.partyArt=self.partyArt or PartyIcon.load(self.cart,partyArt(self.cart))
   local a=self.partyArt
   g.setColor(black)
   g.rectangle("fill",0,0,256,192)
@@ -189,8 +190,7 @@ function Controls:party(p,cursor,time,prompt,entry,from)
         if img then self:drawPart(img,sx,sy,128,48,x,y) end
         note=line
       end
-      local step=(mon.egg or mon.hp>0) and math.floor(time*3)%2 or 0
-      self:icon(mon,x+8,y-(i==cursor and 6*step or 0),step)
+      PartyIcon.draw(self,a,mon,x+26,y+19,time,i==cursor,x+32,y+24)
       text(self.view.font,b:label(mon),x+41,y+9)
       -- A line under the bar, or on a plate without one.
       if note then text(self.view.font,note,x+(prompt and 28 or 45),y+31) end
@@ -206,7 +206,9 @@ function Controls:party(p,cursor,time,prompt,entry,from)
           text(self.view.font,b:msg(157,7+(mon.gender or 0)),x+105,y+9,nil,
             mon.gender==1 and {1,0.3,0.4} or {0,0.9,1})
         end
-        if not (note and prompt) and DSArt.level(mon,"party") then text(a.digits,b:msg(157,2,mon.level),x+9,y+35) end
+        local sick=not note and PartyIcon.condition(mon)
+        if sick then a.cell(12,11,13,sick,x+32,y+42)
+        elseif not (note and prompt) and DSArt.level(mon,"party") then text(a.digits,b:msg(157,2,mon.level),x+9,y+35) end
         if not note then
           text(a.digits,tostring(mon.hp),x+81,y+35,"right")
           text(a.digits,b:msg(157,6),x+82,y+35)

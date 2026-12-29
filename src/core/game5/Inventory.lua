@@ -22,12 +22,25 @@ local function set(p,id,n)
   else p.inventory[id]=n>0 and n or nil end
 end
 
+-- New items go behind the others, 0x02007e50.
+local function append(p,id)
+  local order,seen={},{[id]=true}
+  local function keep(other)
+    if not seen[other] and Inventory.count(p,other)>0 then order[#order+1],seen[other]=other,true end
+  end
+  for _,other in ipairs(p.bagOrder or {}) do keep(other) end
+  for other=1,626 do keep(other) end
+  order[#order+1]=id
+  p.bagOrder=order
+end
+
 function Inventory.add(p,id,n)
   if n==nil then n=1 end
   if not valid(id,626) or not valid(n,999) then return false,"Invalid item or amount." end
   local nextCount=Inventory.count(p,id)+n
   local unique=id==447 or id==442 or id==621 or id==626 or id>=328 and id<=425 or id>=618 and id<=620
   if nextCount>(unique and 1 or 999) then return false,"No room in the Bag." end
+  if nextCount==n then append(p,id) end
   set(p,id,nextCount)
   return true
 end
@@ -48,7 +61,7 @@ function Inventory.info(cart,id)
   if not cart.items[id] then
     local r=Binary.reader(cart:member("a/0/2/4",id))
     local pocket=bit.band(bit.rshift(r.u16(8),7),7)
-    local item={price=r.u16(0)*10,pocket=pocket,kind=r.u8(13),battle=bit.rshift(r.u16(8),11),use=r.u8(11)}
+    local item={price=r.u16(0)*10,pocket=pocket,kind=r.u8(13),battle=bit.rshift(r.u16(8),11),use=r.u8(11),sort=r.u8(15)}
     if r.u8(12)==1 then
       item.cure=bit.band(r.u8(16),127)
       item.mist=r.u8(16)>127
@@ -105,12 +118,28 @@ function Inventory.list(cart,p)
   for id=1,626 do
     if Inventory.count(p,id)>0 then ids[#ids+1]=id end
   end
-  local order={[0]=2,1,3,4,5}
+  local order,at={[0]=2,1,3,4,5},{}
+  for i,id in ipairs(p.bagOrder or {}) do at[id]=i end
   table.sort(ids,function(a,b)
-    local x,y=order[Inventory.info(cart,a).pocket],order[Inventory.info(cart,b).pocket]
+    local one,two=Inventory.info(cart,a),Inventory.info(cart,b)
+    local x,y=order[one.pocket],order[two.pocket]
+    if x==y and one.pocket==2 then x,y=one.sort,two.sort
+    elseif x==y and one.pocket~=3 then x,y=at[a] or 627,at[b] or 627 end
     return x<y or x==y and a<b
   end)
   return ids
+end
+
+-- 0x021b7f54, by kind, place in the kind and number.
+function Inventory.sort(cart,ids,first,last)
+  local part={}
+  for i=first,last do part[#part+1]=ids[i] end
+  table.sort(part,function(a,b)
+    local x,y=Inventory.info(cart,a),Inventory.info(cart,b)
+    if x.kind~=y.kind then return x.kind<y.kind end
+    return x.sort<y.sort or x.sort==y.sort and a<b
+  end)
+  for i,id in ipairs(part) do ids[first+i-1]=id end
 end
 
 function Inventory.icon(cart,id)
