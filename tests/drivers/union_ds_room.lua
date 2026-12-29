@@ -34,6 +34,25 @@ HOST.heartgold = {
   end,
 }
 
+HOST.black = {
+  start = function(game)
+    local p = require("src.core.game5.Profile").new()
+    p.name, p.stage, p.starter, p.gender = "Hilbert", 65, 495, "boy"
+    p.townMap, p.postgame, p.credits, p.season = true, true, 1, 1
+    p.map, p.x, p.y, p.dir = "zone:41", 4, 5, "up"
+    for _, id in ipairs({ 495, 506, 504 }) do
+      p.party[#p.party + 1] = game.battle.data:mon(id, 20)
+      p.seen[tostring(id)], p.caught[tostring(id)] = true, true
+    end
+    game.player = p
+    game:scene("field")
+  end,
+  put = function(game, x, y, dir)
+    local p = game.player
+    p.x, p.y, p.dir = x, y, dir
+  end,
+}
+
 return function(game)
   local fails = 0
   local function ok(cond, line)
@@ -129,6 +148,16 @@ return function(game)
   fake(6, "emerald", "WALLY", 0, "g3:5")
 
   host.start(game)
+  if v == "black" then
+    step(20)
+    tap("a")
+    mash("a", function() return game.mode == "services" end, 60)
+    ok(game.mode == "services", "the receptionist offers the room")
+    shot("00_reception")
+    mash("a", function() return game.player.map == "zone:422" end, 60)
+    ok(game.player.map == "zone:422", "she lets the player in")
+    ok(waitFor(function() return game.mode == "field" and not game.script and not game.reveal end, 200), "the player stands in the room")
+  end
   ok(waitFor(function()
     local s = game.unionRoom
     return s and s.state == "joined" and next(s.bySlot) ~= nil
@@ -308,7 +337,23 @@ return function(game)
   step(60)
   shot("12_full")
 
-  host.leave(game)
+  if v == "black" then
+    host.put(game, 4, 3, "up")
+    step(5)
+    tap("a")
+    step(60)
+    ok(game.mode == "dialogue" and not game.scriptError, "the room's own attendant answers")
+    shot("19_native")
+    mash("b", function() return game.mode == "field" and not game.script end, 60)
+    host.put(game, 10, 15, "right")
+    step(4)
+    U.hold(game, "right", 8)
+    ok(waitFor(function() return game.player.map == "zone:41" and not game.script end, 300), "the warp pad leads back to the Pokémon Center")
+    ok(game.player.x == 4 and game.player.y == 5, "the player is back at the counter")
+    shot("18_back")
+  else
+    host.leave(game)
+  end
   ok(waitFor(function() return game.unionRoom == nil end, 240), "leaving the map ends the visit")
   ok(waitFor(function()
     for _, inst in ipairs(relay.plazas.union) do if inst.slots["00000001"] then return false end end
