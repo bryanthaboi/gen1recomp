@@ -5,6 +5,8 @@ Movement.__index = Movement
 local scripts = {bedroom=782,home=780,bianca=784,lab=792,town=778,route=634}
 local directions = {[0]="up","down","left","right"}
 local offsets = {up={0,-1},down={0,1},left={-1,0},right={1,0}}
+-- Overlay 21, action table +0x4e058, wait durations in frames.
+local waits = {1,2,4,8,15,16,32}
 
 -- A track may run alongside others until the next WaitAnimeTasks.
 local function add(a,frames,dir,move,hide)
@@ -37,7 +39,8 @@ local function play(a,at)
   for _=1,32 do
     local cmd,n = r.u16(pos),r.u16(pos+2)
     if cmd==254 then return end
-    assert(n<=32,"Invalid Black movement count")
+    -- The escort to the Musical includes a 42-tile straight run.
+    assert(n<=64,"Invalid Black movement count")
     for _=1,math.max(1,n) do
       local dir = directions[cmd%4]
       if cmd>=8 and cmd<20 then add(a,cmd<12 and 16 or cmd<16 and 8 or 4,dir,true)
@@ -51,7 +54,7 @@ local function play(a,at)
       elseif cmd>=36 and cmd<=39 then add(a,4,dir)
       elseif cmd>=48 and cmd<=51 then add(a,8,dir)
       elseif cmd<4 then add(a,1,dir)
-      elseif cmd>=61 and cmd<=65 then add(a,2^(cmd-60))
+      elseif waits[cmd-59] then add(a,waits[cmd-59])
       elseif cmd==69 then add(a,1,nil,false,true)
       elseif cmd==71 then a.fixed = true
       elseif cmd==72 then a.fixed = false
@@ -62,8 +65,9 @@ local function play(a,at)
         a.markTime,a.markSound = mark.start,cmd==75 and 0x678 or 0x730
       elseif cmd==100 then gesture(a,bow)
       elseif cmd==101 then add(a,8,nil,false,false)
+      elseif cmd==161 then add(a,37)
       elseif cmd==181 then gesture(a,glasses)
-      else error("Unimplemented Black movement "..cmd) end
+      else error(("Unimplemented Black movement 0x%04X at +0x%X"):format(cmd,pos)) end
     end
     pos = pos+4
   end

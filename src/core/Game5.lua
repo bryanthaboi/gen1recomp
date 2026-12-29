@@ -322,6 +322,7 @@ local function startGame(g)
     end
   end
   g.player,g.continue,g.fresh = Profile.new(),nil,true
+  Story.clearStreet(g)
   Story.intro(g)
 end
 
@@ -405,6 +406,13 @@ local function season(p)
   return p.season or (Clock.date(p).month-1)%4+1
 end
 
+local function restoreStreet(g)
+  local ok,err=Story.restoreStreet(g)
+  if ok then return end
+  Logger.warn("%s",err)
+  return "Street data damaged. Please re-import Black."
+end
+
 function Game5:quickLoad()
   if not self:quickSaveAllowed() then return end
   local p,_,recovered,code=Persistence.read(self)
@@ -412,13 +420,14 @@ function Game5:quickLoad()
   self.player,self.steps,self.blocked=p,0,nil
   self.audio.mono=p.mono
   self.field:clearAnimation()
+  local streetError=restoreStreet(self)
   self.menu.choice=nil
   self.banner,self.season=self.time,season(p)
   Route.cancel(self)
   Input:reset()
   self:scene("field")
   self.audio:effect(1356)
-  self:notice(recovered and "Recovered save" or "Game loaded")
+  self:notice(streetError or recovered and "Recovered save" or "Game loaded")
 end
 
 local function saveGame(g)
@@ -489,9 +498,12 @@ end
 
 local function restore(g)
   g.season=season(g.player)
+  local streetError=restoreStreet(g)
   Scenes.timed(g,"season",4)
   g.banner=g.time
   Scenes.reveal(g,16)
+  if streetError then g:notice(streetError)
+  elseif g.recovered then g:notice("Recovered save") end
 end
 
 local function chooseStartRow(g)
@@ -503,7 +515,6 @@ local function chooseStartRow(g)
     g.player,g.continue=g.continue,nil
     g.audio.mono=g.player.mono
     restore(g)
-    if g.recovered then g:notice("Recovered save") end
   else
     if g.hasFile then Scenes.reveal(g,6) end
     startGame(g)
@@ -663,6 +674,9 @@ function Game5:step(dt)
   DSHost.step(self,dt)
   Input:step()
   if self.menu.recomp and self.menu.recomp:captureInput() then return end
+  if self.mode=="field" and not self.script and self.field.activeStreet then
+    Story.tickStreet(self,dt)
+  end
   if self.blocked and not Input:isDown(self.blocked) then self.blocked=nil end
   local key
   for _,button in ipairs(keys) do
@@ -843,6 +857,7 @@ function Game5:reset()
   if self.done then return end
   self.done=true
   self.clock:endFrame()
+  if self.field then cleanup(Story.clearStreet,self) end
   cleanup(Lifecycle.close,self)
   DeferredWrite.flush("options")
   if self.audio then cleanup(self.audio.stop,self.audio) end

@@ -51,9 +51,17 @@ C[0x25] = function(s)
   local flag=s:value()
   s:write(s:word(),s.g.player.flags[flag] and 1 or 0)
 end
+C[0x26] = function(s)
+  local id=s:word()
+  s:write(id,s:read(id)+s:value())
+end
 C[0x28] = function(s) s:write(s:word(),s:word()) end
 C[0x29] = function(s) s:write(s:word(),s:read(s:word())) end
 C[0x2a] = function(s) s:write(s:word(),s:value()) end
+C[0x2b] = function(s)
+  local id=s:word()
+  s:write(id,s:read(id)*s:value())
+end
 
 -- The host already owns input from event start through the final resume.
 C[0x2e] = function(s) s.locked=true end
@@ -79,7 +87,7 @@ local function message(s,id,system)
     if kind=="ff00" or kind=="be09" then return "" end
     return assert(s.slots[tonumber(key)],"unsupported message token "..kind..":"..key)
   end)
-  if system then s.g.speaker="system" end
+  if system and not s.focus then s.g.speaker="system" end
   if prompt then
     local before,last=text:match("^(.*)\f(.-)%s*$")
     if before and last~="" then s.g:say(before) else last=text:gsub("%s+$","") end
@@ -105,7 +113,9 @@ local function actorMessage(s,variant)
     local other=s:value()
     if variant=="gender" and s.g.player.gender=="girl" then id=other end
   end
-  local actor,position,style=s:word(),s:word(),s:word()
+  s:word() -- speaker actor
+  local position=s:word()
+  s:word() -- window style
   s.g.textTop=position==5 or position==6
   message(s,id,false)
   s.g.textTop=nil
@@ -147,7 +157,8 @@ end
 C[0x56] = function(s) s.slots[s:byte()]=s.g.text:get(199,s:value()) end
 C[0x57] = function(s) s.slots[s:byte()]=s.g.battle:name(s:value()) end
 C[0x5c] = function(s)
-  local key,n,width=s:byte(),s:value(),s:word()
+  local key,n=s:byte(),s:value()
+  s:word() -- display width
   s.slots[key]=tostring(n)
 end
 
@@ -176,6 +187,10 @@ C[0x6c] = function(s)
 end
 C[0x74] = function(s)
   local actor=s.object
+  if s.member==883 then
+    assert(actor and actor.active and actor.dir==opposite[s.g.player.dir],"street actor moved")
+    return
+  end
   if actor and actor.dir then
     s.g.field:animate(s.g.player,{script=s.r,commands={
       {id=actor.id,dir=opposite[s.g.player.dir],turn=true}}},1/60)
@@ -208,6 +223,12 @@ end
 C[0x98] = function(s) s.g:music(s:value()) end
 C[0x9e] = function(s) s.g:music(s.zone.music) end
 C[0x9f] = function(s) s.g:music(s:value()) end
+C[0xa1] = function(s) s.g.audio:fadeMusic(0,s:word()) end
+C[0xa2] = function(s)
+  local volume,ticks=s:word(),s:word()
+  assert(volume<=127,"invalid music volume")
+  s.g.audio:fadeMusic(volume==0 and 127 or volume,ticks,true)
+end
 C[0xa6] = function(s)
   s.effect=s:value()
   s.g.audio:effect(s.effect)
@@ -241,7 +262,7 @@ C[0xb2] = function(s)
   s.menu={default=initial,dest=dest}
 end
 C[0xaf] = function(s)
-  local id,hint,value=s:word(),s:word(),s:word()
+  local id,_,value=s:word(),s:word(),s:word()
   assert(s.menu and #s.menu<32,"unexpected menu option")
   s.menu[#s.menu+1]={label=s.g.text:get(s.bank,id,true),value=value}
 end
@@ -314,6 +335,17 @@ C[0x155] = function(s)
 end
 C[0x1ae] = function(s) s.fade="cover" end
 C[0x1ad] = function(s) s.fade="reveal" end
+C[0x1af] = C[0x1ad]
+C[0x1d3] = function(s)
+  local id,x,y=s:word(),s:word(),s:word()
+  assert(s.zone.id==64 and id==0 and x==0 and y==0,"unsupported dialogue presentation")
+  s.focus=true
+  s.g.textTop=true
+end
+C[0x1d4] = function(s)
+  assert(s.focus,"unmatched dialogue presentation")
+  s.g.textTop,s.focus=nil,nil
+end
 C[0x1b1] = function(s)
   if s.fade=="cover" then Scenes.cover(s.g,"field",8)
   elseif s.fade=="reveal" then Scenes.reveal(s.g,8)
@@ -324,5 +356,7 @@ end
 require("src.core.game5.script.FieldCommands")(C)
 require("src.core.game5.script.Trainers").install(C)
 require("src.core.game5.script.Gym")(C)
+require("src.core.game5.script.Musical").install(C)
+require("src.core.game5.field.Wheel").install(C)
 require("src.core.game5.script.Rewards").install(C)
 return C

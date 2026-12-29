@@ -7,6 +7,8 @@ function Common.run(s,id)
     return require("src.core.game5.script.Trainers").run(s,id)
   end
   if id==10395 or id==10396 then return s:common(886,id-10394,348) end
+  -- Overlay 10 +0x1b0de maps the special pedestrians to this bank.
+  if id>=10350 and id<=10377 then return s:common(883,id-10349,159) end
   if id==2108 then return s:common(855,9,346) end
   error("unsupported common event "..id)
 end

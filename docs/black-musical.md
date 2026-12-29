@@ -1,14 +1,14 @@
 # Pokémon Musicals
 
-Black includes an offline solo rehearsal and appeal activity at the
-Musical Theater counters in Nimbasa City (zone 77) once you have the
-**Prop Case** in your Bag.
+In Nimbasa City, complete the Musical Theater lesson to receive the
+**Prop Case**. You can then rehearse or perform solo at the theater
+counters.
 
 ## Supported offline features
 
-* **Verified performer and hand Props:** Supports **Pignite** with its
-  two verified hand Props (`a/0/0/2` bank 79 entries 31 and 66) in both
-  practice mode and show mode.
+* **Dress Up.** Choose an eligible Pokémon from your party. The game
+  checks which of the four starter Props fit that performer and asks
+  which to equip. Only hand Props count toward Appeals.
 * **Four built-in shows and BGM:** Choose from **Stardom**, **Forest
   Stroll**, **A Sweet Soirée** and **Exciting Nimbasa**, playing the
   cartridge rehearsal and show music (`1108`, `1110..1113`).
@@ -17,10 +17,9 @@ Musical Theater counters in Nimbasa City (zone 77) once you have the
 
 ## Current limits
 
-* Story progression to reach Nimbasa City and earn the Prop Case is
-  still in progress; automated checks exercise the theater desks
-  directly with test profiles.
-* Other Pokémon species, full multi-part Dress Up placement, animated
+* The story playtest covered the lesson. Separate checks used prepared
+  profiles for the theater counters. Some forms remain unverified.
+* Free placement of Props, animated
   stage choreography, judging and audience reviews, saved theater
   photographs, fan Prop gifts and two-player wireless Musicals are not
   yet implemented.

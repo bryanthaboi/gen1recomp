@@ -4,6 +4,7 @@
 local Binary = require("src.import.gen5.Binary")
 local commands = require("src.core.game5.script.Commands")
 local Common = require("src.core.game5.script.Common")
+local Streets = require("src.core.game5.script.Streets")
 local Script = {}
 Script.__index = Script
 
@@ -85,6 +86,10 @@ local function execute(self,entry,member,bank)
   end
   assert(self.base and target, "missing script entry")
   self:jump(target)
+  if self.member==154 and entry==11 then
+    self.at=target
+    require("src.core.game5.script.Musical").prepare(self)
+  end
   while self.limit.left>0 do
     self.limit.left=self.limit.left-1
     self.at, self.op = self.pc, nil
@@ -108,9 +113,10 @@ end
 
 -- The companion archive member has six-byte event descriptors. Type 1
 -- points to (variable, expected value, entry) records, terminated by zero.
--- Type 3 is a departure hook and must not run when arriving.
+-- Type 3 is separate from fresh entry. Street managers use it on reload.
 local function enter(self)
   local zone=self.zone
+  if self.entry=="init" then self.street=false end
   if not zone.init then return end
   local g=self.g
   if self.entry=="init" and zone.id==155 then
@@ -127,7 +133,11 @@ local function enter(self)
   end
   if self.entry~="condition" then
     if hooks[2] then execute(self,hooks[2]) end
-    if hooks[4] then execute(self,hooks[4]) end
+    if hooks[4] then
+      self.hook=4
+      execute(self,hooks[4])
+      self.hook=nil
+    end
     -- A warp may land directly on an event rectangle, before the next
     -- player-controlled step. Resolve it after the map's object setup.
     local p=g.player
@@ -173,7 +183,10 @@ local function run(g, zone, entry, object,fn)
     entry=entry, object=object, at=0,depth=0,limit={left=4096}}, Script)
   local player, before = g.player, copy(g.player)
   local ok, err = pcall(chain,self,fn,entry)
-  if ok then return true end
+  if ok then
+    if self.street~=nil then Streets.open(g,self.street or nil) end
+    return true
+  end
   while self.child do self=self.child end
   for k in pairs(player) do player[k] = nil end
   for k,v in pairs(before) do player[k] = v end

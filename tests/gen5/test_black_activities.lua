@@ -151,8 +151,8 @@ g.track=1007
 visit(77,14,11,{})
 T.check(g.line:find("Prop Case"),"require Prop Case")
 p.inventory[578]=1
-visit(77,14,11,{2})
-T.check(g.line:find("Pignite"),"unsupported outfit")
+visit(77,18,11,{2})
+T.check(g.track==1007 and not next(state.shows) and g.line:find("2 hand"),"Snivy practice")
 visit(77,18,11,{1})
 T.check(g.track==1007 and not next(state.shows) and g.line:find("2 hand"),"practice")
 visit(77,14,11,{1})

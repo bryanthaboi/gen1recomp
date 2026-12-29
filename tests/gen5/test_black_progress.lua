@@ -47,7 +47,7 @@ local function wait()
   for _=1,24000 do
     local mode=g.mode
     if mode=="field" and not g.motion and not g.script then return end
-    if mode=="dialogue" then press("z")
+    if mode=="dialogue" or mode=="services" then press("z")
     elseif mode=="confirm" then press(g.cursor==1 and "z" or "up")
     elseif mode=="battle" then
       local b=g.battle
@@ -152,7 +152,7 @@ local function middle()
     press=press,wait=wait,walk=walk,check=check,save=save,talk=talk,fought=fought,
   })
   g:reset()
-  print("PASS Black third Gym to north plaza exit")
+  print("PASS Black third Gym to Nimbasa amusement park")
 end
 if checkpoint and g.player.map=="zone:31" and g.player.badges[3] then return middle() end
 assert(g.player.starter==495 and g.player.map=="route" and #g.player.party==2 and g.player.vars[0x407c]==1)

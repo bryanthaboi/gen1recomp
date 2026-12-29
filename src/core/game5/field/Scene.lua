@@ -6,6 +6,7 @@ local Model = require("src.core.game4.title.Model")
 local Effects = require("src.core.game5.field.Effects")
 local Forest = require("src.core.game5.field.Forest")
 local RailCamera = require("src.core.game5.field.RailCamera")
+local Wheel = require("src.core.game5.field.Wheel")
 local Scene = {}
 Scene.__index = Scene
 local g = love.graphics
@@ -174,7 +175,7 @@ local function propBank(cart,indoor,id)
     local entry = assert(entries[index],"Unknown Black building")
     if not entry.parts then
       local at = entry.address
-      local clips=Effects.clips(r,entry.clips,index,indoor)
+      local clips=Effects.clips(r,entry.clips,index,indoor) or Wheel.clips(r,entry.clips,index,indoor)
       entry.doorClips=clips and clips.door
       entry.parts = meshes(r.sub(at,r.u32(at+8)),set,nil,clips and clips.motion,clips and clips.color)
     end
@@ -289,8 +290,11 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   local playerX,playerY = player.x+ox,player.y+oy
   local x,y,scale,s,c,inv = self.field:camera(p,playerX,playerY)
   local elevation=Forest.cameraHeight(self.field,p,motion)
+  local wheel=p.map=="zone:64" and self.field.wheelScene
   local cam
-  if RailCamera.uses(p) then
+  if wheel then
+    x,y,scale,s,c,inv,elevation=Wheel.camera(wheel,time)
+  elseif RailCamera.uses(p) then
     cam=RailCamera.frame(self.field,p,motion,player)
     if not cam then return end
     x,y,scale,s,c,inv=cam.x,cam.z,cam.k,cam.s,cam.c,cam.inv
@@ -414,11 +418,19 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     end
     g.draw(self.quad)
   end
-  if not self.field.hideActors then
+  if wheel then
+    for _,rider in ipairs(Wheel.actors(self.field,p,wheel,time)) do
+      actor(rider.texture,rider.dir,rider.frame,rider.x,rider.y,rider.lift,nil,false)
+    end
+  elseif not self.field.hideActors then
+    if self.field.street then
+      require("src.core.game5.field.StreetCrowd").draw(self.field,p,time,actor)
+    end
     local icon
     for _,npc in ipairs(pose and pose.list or self.field:actors(p)) do
-      if npc.texture and not npc.hidden and (npc.kind~="gift" or not self.field.messy) then
-        actor(npc.texture,npc.dir,npc.frame or 0,npc.x,npc.y,npc.lift,npc.textureIndex,false,npc.rail)
+      local tex = Wheel.actorTexture(self.field,p,npc)
+      if tex and not npc.hidden and (npc.kind~="gift" or not self.field.messy) then
+        actor(tex,npc.dir,npc.frame or 0,npc.x,npc.y,npc.lift,npc.textureIndex,false,npc.rail)
         if npc.icon then icon=npc end
       end
       if self.grass and pose and npc.kind~="local" then
@@ -472,6 +484,9 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     if part[3].smoke then g.setDepthMode("lequal",false) end
   end
   g.pop()
+  if self.field.street and not self.field.hideActors then
+    require("src.core.game5.field.StreetCrowd").bubbles(self.field,p)
+  end
 end
 
 Scene.image = image

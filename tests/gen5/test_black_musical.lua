@@ -1,0 +1,115 @@
+-- Fresh in-memory theater visit with player-supplied records.
+local T=require("tests.harness")
+local path=os.getenv("BLACK_ROM")
+if not path then print("Black Musical skipped (set BLACK_ROM)") return end
+love=require("tests.love_stub")
+love.audio=nil
+require("src.core.GameVersion").set("black")
+local file=assert(io.open(path,"rb"))
+local Cart=require("src.import.gen5.Cart")
+local cart=Cart.open(file:read("*a"))
+file:close()
+local Musical=require("src.core.game5.activities.Musical")
+local Outfit=require("src.core.game5.activities.Outfit")
+local Story=require("src.core.game5.Story")
+local game=require("src.core.Game5").new()
+game:init(cart,{blackMusicVol=0,blackSfxVol=0})
+local p=game.player
+local egg=game.battle:mon(501,1)
+egg.egg=true
+p.party={egg}
+T.eq(Musical.available(cart,p),false,"egg-only party")
+T.eq(Musical.available(cart,{party={}}),false,"empty party")
+T.eq(Musical.eligible(cart,{id=-1}),nil,"malformed party member")
+T.eq(Musical.eligible(cart,{id=495,form=25}),nil,"invalid form")
+p.party[2]=game.battle:mon(495,21)
+p.party[3]=game.battle:mon(506,19)
+T.eq(Musical.available(cart,p),true,"mixed party")
+local outfit=assert(Outfit.new(cart,p.party[2]))
+T.check(Outfit.equip(outfit,28) and Outfit.equip(outfit,63),"two hands")
+T.eq(#outfit.hands,2,"two Appeals")
+T.check(not Outfit.equip(outfit,28) and not Outfit.equip(outfit,999),"duplicate and unknown Prop")
+T.eq(outfit.count,2,"invalid Props do not change the outfit")
+outfit=assert(Outfit.new(cart,p.party[3]))
+T.check(not Outfit.equip(outfit,63),"no hand position")
+T.check(Outfit.equip(outfit,8) and #outfit.hands==0,"glasses fit without granting an Appeal")
+T.check(Musical.eligible(cart,{id=201,form=1}),"extra sprite block")
+T.check(Musical.eligible(cart,{id=555,form=1}),"temporary form uses ordinary sprite")
+
+local missing="Missing or damaged Musical data. Please re-import Black."
+local function rejected(bad)
+  local ok,err=Musical.available(bad,p)
+  T.eq(ok,nil,"unavailable data is not an ineligible party")
+  T.eq(err,missing,"request a fresh import")
+end
+rejected(Cart.new(function() return nil end))
+local function corrupt(name,member,change)
+  return {archive=function(_,key)
+    local original=cart:archive(key)
+    if key~=name then return original end
+    return {count=original.count,member=function(index)
+      local bytes=original.member(index)
+      if member==index then return change(bytes) end
+      return bytes
+    end}
+  end}
+end
+rejected(corrupt("a/0/5/2",506*20+8,function(s) return s:sub(1,-2) end))
+rejected(corrupt("a/0/5/2",495*20+8,function(s)
+  return s:sub(1,-17)..string.rep(string.char(255),4)..s:sub(-12)
+end))
+rejected(corrupt("a/0/4/5",101,function(s)
+  local pos=12*28+6
+  return s:sub(1,pos).."\0\0"..s:sub(pos+3)
+end))
+
+-- Real Game5 prompts, including refusing every compatible Prop.
+p.stage,p.starter,p.name=5,495,"Test"
+p.map,p.x,p.y,p.dir="zone:62",391,437,"left"
+p.vars[0x4089]=1
+game:scene("field")
+local function press(key)
+  game:keypressed(key)
+  game:keyreleased(key)
+  game:update(1/60)
+end
+local result
+local track=game.track
+game:event(function(g) result=Musical.dress(g,3) end)
+T.eq(game.mode,"confirm","eligible accessory prompt")
+T.eq(game.track,1108,"dress music")
+for _=1,5 do if game.script then press("x") end end
+T.eq(result,0,"undecorated result")
+T.eq(game.track,track,"restore music")
+
+-- Zone 62 invitation → zone 77 member 154 entry 11. Cancel the first
+-- choice, then choose the second eligible member (third party slot).
+T.check(Story.step(game),"theater invitation")
+local attempts,placed,praised=0,false,false
+for _=1,6000 do
+  if not game.script then break end
+  assert(not game.scriptError,game.scriptError)
+  if game.mode=="services" then
+    T.eq(#game.service.rows,2,"egg omitted")
+    attempts=attempts+1
+    if attempts==1 then press("x")
+    else press("down") press("z") end
+  elseif game.mode=="confirm" then
+    if game.track==1108 then
+      T.check(table.concat(game.page):find("Square Glasses",1,true),"correct performer and position")
+      placed=true
+    end
+    press("z")
+  elseif game.mode=="dialogue" then
+    if table.concat(game.page," "):find("fantastic job",1,true) then praised=true end
+    press("z")
+  else game:update(1/60) end
+end
+T.check(not game.script and not game.service and game.mode=="field","return to field")
+T.eq(attempts,2,"cancel returns to story and prompts again")
+T.check(placed and praised,"decorated branch")
+T.eq(p.map,"zone:77","lobby arrival")
+T.eq(p.inventory[578],1,"single Prop Case from script")
+T.eq(p.vars[0x4089],2,"lesson completed by the script")
+T.check(p.party[1]==egg and p.party[3].id==506,"party unchanged")
+T.finish("Black Musical")

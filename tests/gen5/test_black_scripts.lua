@@ -99,6 +99,7 @@ for _,case in ipairs({
   {words(4,-6,-1),"call depth"},
   {words(0x1e,-9,-1),"invalid script destination"},
   {words(0x0a,0x8000),"stack underflow"},
+  {words(0x134,2),"#14 entry 1 +0x6 cmd 0x0134"},
 }) do
   local bad=fixture(case[1])
   start(bad)
@@ -249,6 +250,76 @@ if path then
     T.eq(game.scriptError,nil,"ranger after battle")
     T.eq(p.inventory[item],1,"berry once")
   end
+  -- The street hooks create transient managers. A reload must not
+  -- replay the story assignments preceding the setup instruction.
+  do
+    local serializer=require("src.core.SaveSerializer")
+    local game=session()
+    game.player.map="zone:30"
+    local function warp(zone,anchor)
+      game:event(Story.warp,assert(field:warp(game.player,zone,anchor)))
+      game:finish()
+      T.eq(game.scriptError,nil,"street warp "..zone)
+    end
+    for _,pair in ipairs({{32,4,0},{33,2,3},{34,3,4}}) do
+      local id=pair[1]
+      warp(id,pair[2])
+      local street=field.street
+      T.eq(field.activeStreet,id,"street ID")
+      T.eq(#street.slots,32,"transient slots")
+      game:event(function(g)
+        local ok,err=Script.enter(g,field:zone(g.player.map))
+        T.check(ok and field.street==street,err or "idempotent setup")
+      end)
+      game:finish()
+      local before=serializer.encode(game.player)
+      game.player=assert(serializer.decode(before))
+      T.check(Story.restoreStreet(game) and field.activeStreet==id,"restore street")
+      T.eq(serializer.encode(game.player),before,"no street data in save")
+      T.check(field.street~=street and next(street.slots)==nil,"old slots released")
+      street=field.street
+      if id==32 then
+        T.eq(game.player.vars[0x40b2],0,"street entry assignment")
+        Story.tickStreet(game,1/60)
+        T.eq(street.ticks,1,"active street tick")
+        local slot=street.slots[1]
+        -- Prepare the two script boundaries on a decoded street actor.
+        for _,script in ipairs({10350,10377}) do
+          slot.x,slot.y,slot.dir=game.player.x,game.player.y-1,"down"
+          slot.active,slot.special,slot.script=true,true,script
+          game.player.dir="up"
+          game:event(Story.talk,"floor",slot.x,slot.y)
+          T.eq(slot.script,script,"still waiting for speech")
+          game:finish()
+          T.eq(game.scriptError,nil,"street dialogue")
+          T.check(not slot.script and not slot.special and game.lines[#game.lines]:match("^159%."),
+            "pedestrian resumes walking after dialogue")
+        end
+        local cart=game.cart
+        game.cart={member=function(_,path,member)
+          if member==67 then return words(4,2,0,3,1,0,0) end
+          return cart:member(path,member)
+        end}
+        game:event(Story.warp,assert(field:warp(game.player,33,2)))
+        game:finish()
+        T.check(game.scriptError and game.scriptError:find("#66 entry 2 +0xFC cmd 0x0134",1,true),
+          "unmatched setup rejected at command")
+        T.check(game.player.map=="zone:32" and field.street==street and #street.slots==32,
+          "failed transition retains manager")
+        game.cart=cart
+      end
+      warp(30,pair[3])
+      T.check(not field.street and not field.activeStreet and next(street.slots)==nil,
+        "teardown on exit")
+    end
+    warp(32,4)
+    local street=field.street
+    game:event(Story.warp,assert(field:warp(game.player,30,0)))
+    T.check(game.mode=="fade" and field.street==street,"pre-transition cancellation boundary")
+    game.script=nil
+    Story.clearStreet(game)
+    T.check(not field.street and next(street.slots)==nil,"session reset")
+  end
   -- This fixture exercises city events directly, independently of the
   -- bridge geometry. Only scripts advance the local objective variables.
   for _,answer in ipairs({false,true}) do
@@ -322,6 +393,80 @@ if path then
     game:finish()
     T.eq(game.scriptError,nil,"Gym exit")
     T.eq(p.vars[0x40af],5,"post-badge call")
+    game:event(Story.warp,assert(field:warp(p,32,4)))
+    game:finish()
+    T.eq(field.activeStreet,32,"north street before gate")
+    game:event(Story.warp,assert(field:warp(p,51,0)))
+    game:finish()
+    T.eq(field.activeStreet,nil,"north gate releases actors")
+    step(51,5,9,"up")
+    T.eq(p.vars[0x40ac],2,"north gate rival")
+    game:event(Story.warp,assert(field:warp(p,326,1)))
+    game:finish()
+    T.eq(game.scriptError,nil,"Route 4 entrance")
+    step(326,430,585,"up")
+    T.eq(p.vars[0x409c],2,"Route 4 call")
+    T.same(opponents,{552,199,200,22,507,403},"northbound opponents")
+    game:event(Story.warp,assert(field:warp(p,90,1)))
+    game:finish()
+    step(90,5,10,"up")
+    T.eq(p.vars[0x40c2],1,"Route 4 gate")
+    game:event(Story.warp,assert(field:warp(p,62,0)))
+    game:finish()
+    T.eq(game.scriptError,nil,"Nimbasa initial state")
+    step(62,429,471,"up")
+    T.eq(opponents[7],279,"Day Care rescue")
+    T.eq(p.vars[0x4089],1,"rescue complete")
+    T.eq(p.inventory[450],1,"bicycle obtained")
+    step(62,422,460,"up")
+    T.eq(p.vars[0x40d6],1,"station visitor")
+    T.eq(p.inventory[465],1,"visitor reward")
+    -- Exercise the command boundary separately from the activity UI.
+    local api=require("src.core.game5.activities.Musical")
+    local available,selectMon,dress=api.available,api.select,api.dress
+    api.available=function() return nil,"missing outfit data" end
+    api.select,api.dress=function() error("unexpected selection") end,function() error("unexpected dress") end
+    p.x,p.y,p.dir=391,437,"left"
+    T.check(Story.step(game),"Musical invitation")
+    game:finish()
+    T.check(game.scriptError and game.scriptError:find("missing outfit data",1,true),
+      game.scriptError or "Musical requires data")
+    T.check(p.map=="zone:62" and p.vars[0x4089]==1 and not p.inventory[578],
+      "missing data restores scene and reward")
+    local attempts=0
+    api.available=function() return true end
+    api.select=function()
+      attempts=attempts+1
+      if attempts==1 then return false end
+      return 1
+    end
+    api.dress=function(_,index)
+      T.eq(index,1,"performer index conversion")
+      return 1
+    end
+    step(62,391,437,"left")
+    api.available,api.select,api.dress=available,selectMon,dress
+    T.eq(attempts,2,"performer cancellation loops")
+    T.eq(p.map,"zone:77","escort enters lobby")
+    T.eq(p.inventory[578],1,"Prop Case granted once")
+    T.eq(p.vars[0x4089],2,"Musical lesson")
+    local original=p.services.objects["zone:62"][11]
+    local exit=assert(field:warp(p,62,6))
+    T.eq(p.services.objects["zone:62"][11],original,"landing preview leaves actors untouched")
+    game:event(Story.warp,exit)
+    game:finish()
+    T.eq(game.scriptError,nil,"Musical exit")
+    T.eq(p.vars[0x4089],3,"family scene")
+    game.season=1
+    game:event(Story.warp,assert(field:warp(p,64,0)))
+    game:finish()
+    T.eq(game.scriptError,nil,"amusement park arrival")
+    T.eq(p.vars[0x4020],15,"seasonal rider")
+    step(64,22,14,"right",false)
+    T.check(table.concat(game.lines,","):find("205.0,205.1,205.2",1,true),"ride dialogue order")
+    T.eq(opponents[#opponents],89,"Ferris wheel opponent")
+    T.eq(p.vars[0x408e],1,"ride objective complete")
+    T.check(p.flags[553] and p.flags[699],"wheel actors depart")
   end
   for i=1,6 do
     local game=session()
@@ -652,12 +797,14 @@ if path then
       end
     end
   end
-  local n,total=0,0
+  local n,total,missing=0,0,{}
   for op,fn in pairs(original) do
     Commands[op]=fn
     total=total+1
-    if visited[op] then n=n+1 end
+    if visited[op] then n=n+1 else missing[#missing+1]=("%04X"):format(op) end
   end
+  table.sort(missing)
   print(("Player event command IDs exercised: %d / %d handlers"):format(n,total))
+  if #missing>0 then print("Unexercised handler IDs: "..table.concat(missing,", ")) end
 end
 T.finish()

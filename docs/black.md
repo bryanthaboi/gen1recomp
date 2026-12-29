@@ -4,9 +4,10 @@ Black is in active development. All three starters have passed automated
 checks through both rival battles, the Route 1 catching lesson, a catch,
 a field save and Continue. A Snivy run earned the Striaton, Nacrene and
 Castelia Gym badges. Continue restored the player outside Castelia Gym
-with the third badge and its reward. The player then crossed the plaza
-and saved just inside its north exit. The route beyond that exit
-remains unverified in this build.
+with the third badge and its reward. The player then crossed Route 4,
+received the Bicycle, completed the [Musical lesson](black-musical.md)
+and won the Ferris wheel battle in Nimbasa City. The fourth Gym and
+later story remain unverified in this build.
 See the [playtest notes](black-testing.md) for what each check covered.
 
 ## Launch from source
@@ -95,7 +96,7 @@ missions, Pass Powers, live online services and live transfer receiving
 are currently unavailable; see [Entralink notes](black-entralink.md) and
 [display notes](black-rendering.md).
 
-## Missing or damaged rail data
+## Missing or damaged data during play
 
 Older imports still launch. Fresh imports include the paths for Skyarrow
 Bridge and Castelia City, Musical props and their placement data, lift

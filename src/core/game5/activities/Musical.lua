@@ -1,36 +1,86 @@
--- Solo rehearsal and appeal records. The supplied control trace establishes
--- the two hand props on Pignite, the four shows and their BGM order. The
--- appeal count is independent of the full stage's judging/photo system.
+-- The story lesson and the two solo counters share performer selection
+-- and placement. Only the show counter updates the Appeal record.
+local Outfit=require("src.core.game5.activities.Outfit")
 local Musical={}
 local shows={"Stardom","Forest Stroll","A Sweet Soirée","Exciting Nimbasa"}
-local props={31,66}
+
+function Musical.eligible(cart,mon)
+  local outfit,err=Outfit.new(cart,mon)
+  if err then return nil,err end
+  return not not outfit
+end
+
+local function candidates(cart,p)
+  if type(p)~="table" or type(p.party)~="table" or #p.party>6 then return nil,"Invalid party." end
+  local indices={}
+  for i=1,#p.party do
+    local eligible,err=Musical.eligible(cart,p.party[i])
+    if err then return nil,err end
+    if eligible then indices[#indices+1]=i end
+  end
+  return indices
+end
+
+-- A missing archive must stop the invitation before any rewards or
+-- flags change. An egg-only party takes the script's normal refusal.
+function Musical.available(cart,p)
+  local indices,err=candidates(cart,p)
+  if err then return nil,err end
+  return #indices>0
+end
+
+function Musical.select(g)
+  local indices,err=candidates(g.cart,g.player)
+  if err then return nil,err end
+  if #indices==0 then return false end
+  local names={}
+  for i,index in ipairs(indices) do names[i]=g.battle:label(g.player.party[index]) end
+  local selected=require("src.core.game5.menu.Services").choose(g,"Choose a performer",names)
+  return indices[selected] or false
+end
+
+local function dress(g,index)
+  local outfit,err=Outfit.new(g.cart,g.player.party[index])
+  if not outfit then return nil,err or "This Pokémon can't play Dress Up." end
+  local track=g.track
+  g:music(1108)
+  for _,prop in ipairs(outfit.props) do
+    if Outfit.position(outfit,prop.id) and g:ask("Equip "..g.text:get(79,prop.id+3).."?") then
+      Outfit.equip(outfit,prop.id)
+    end
+  end
+  g:music(track)
+  return outfit
+end
+
+function Musical.dress(g,index)
+  local outfit,err=dress(g,index)
+  if not outfit then return nil,err end
+  -- Bank 82 messages 5 and 8 distinguish an undecorated performer.
+  return outfit.count>0 and 1 or 0
+end
 
 function Musical.play(g,state,practice)
   if require("src.core.game5.Inventory").count(g.player,578)==0 then
     return g:say("You need the Prop Case.")
   end
   local choose=require("src.core.game5.menu.Services").choose
-  local names={}
-  for i,mon in ipairs(g.player.party) do names[i]=g.battle:label(mon) end
-  local index=choose(g,"Choose a performer",names)
+  local index,err=Musical.select(g)
+  if err then return g:say(err) end
   if not index then return end
-  local mon=g.player.party[index]
-  if mon.egg or mon.id~=499 then return g:say("Only Pignite has a verified outfit here.") end
   local show
   if not practice then
     show=choose(g,"Choose a Musical",shows)
     if not show then return end
   end
-  local track=g.track
-  g:music(1108)
+  local outfit,reason=dress(g,index)
+  if not outfit then return g:say(reason) end
   local hands={}
-  for _,id in ipairs(props) do
-    local name=g.text:get(79,id)
-    if g:ask("Equip "..name.."?") then hands[#hands+1]=name end
-  end
+  for i,id in ipairs(outfit.hands) do hands[i]=g.text:get(79,id+3) end
   if practice then
-    g:say(#hands.." hand Props equipped.")
+    g:say(outfit.count.." Props equipped, including "..#hands.." hand Props.")
   elseif g:ask("Begin "..shows[show].."?") then
+    local track=g.track
     g:music(1109+show)
     local appeals=0
     while #hands>0 do
@@ -41,8 +91,8 @@ function Musical.play(g,state,practice)
     end
     state.shows[show]=math.max(state.shows[show] or 0,appeals)
     g:say("Appeals used "..appeals.."\nBest "..state.shows[show])
+    g:music(track)
   end
-  g:music(track)
 end
 
 return Musical

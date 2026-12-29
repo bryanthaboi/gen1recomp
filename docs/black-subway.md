@@ -24,9 +24,8 @@ re-import if you try to board a train.
 
 ## Current limits
 
-* Story progression to reach Nimbasa City and Gear Station is still in
-  progress; automated checks exercise the Gear Station desks directly
-  with test profiles.
+* The story playtest reached Nimbasa City. Separate checks used
+  prepared profiles at the Gear Station desks.
 * Multi Train (with an AI partner or a wireless friend), Super Train
   lines, Battle Video recording and playback, Battle Institute tests,
   and Anville Town train travel and rewards are not yet implemented.

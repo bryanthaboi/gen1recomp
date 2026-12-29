@@ -6,6 +6,8 @@ local Opening = require("src.core.game5.script.Opening")
 local Script = require("src.core.game5.script.Script")
 local Services = require("src.core.game5.Services")
 local Story = {}
+local Streets = require("src.core.game5.script.Streets")
+Story.restoreStreet,Story.clearStreet,Story.tickStreet=Streets.restore,Streets.clear,Streets.update
 local starters = {495,498,501}
 Story.starters = starters
 
@@ -449,6 +451,7 @@ end
 
 function Story.blackout(g)
   g.field:clearAnimation()
+  Streets.clear(g)
   g:say((g.text:get(37,3):gsub("{0100:1}",function() return g.player.name end)))
   changeRoom(g,{map="home",x=6,y=6,dir="up"})
   g.battle:heal(g.player)
@@ -488,6 +491,14 @@ end
 local signs = {[775]=35,[785]=31,[780]=32,[774]=34}
 function Story.talk(g, kind, x, y)
   local p = g.player
+  if g.field.activeStreet and p.map==g.field:mapName(g.field.activeStreet) then
+    local crowd=require("src.core.game5.field.StreetCrowd")
+    local slot=crowd.at(g.field,x,y)
+    if slot then
+      if dispatch(g,g.field:zone(p.map),slot) then crowd.spoken(slot) end
+      return
+    end
+  end
   local healing=p.map=="zone:398" and p.vars[0x407b]==1
   if Services.interact(g,kind,x,y) then
     if healing and p.vars[0x407b]==2 then

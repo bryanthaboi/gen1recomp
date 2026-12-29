@@ -79,10 +79,29 @@ return function(C)
     error("missing spawn actor "..id)
   end
   C[0x6e]=function(s) s:write(s:word(),dirs[s.g.player.dir]) end
+  C[0x78]=function(s) s:write(s:word(),s.g.player.cycling and 1 or 0) end
+  C[0x75]=function(s)
+    local mode=s:word()
+    assert(mode==1,"unsupported movement mode "..mode)
+    s.g.player.cycling=nil
+  end
   C[0xd0]=function(s)
     local date=require("src.core.game5.Clock").date(s.g.player)
     s:write(s:word(),date.month)
     s:write(s:word(),date.day)
+  end
+  C[0xcf]=function(s)
+    s:write(s:word(),require("src.core.game5.Clock").date(s.g.player).wday-1)
+  end
+  C[0xd1]=function(s)
+    local date=require("src.core.game5.Clock").date(s.g.player)
+    s:write(s:word(),date.hour)
+    s:write(s:word(),date.min)
+  end
+  C[0xd2]=function(s)
+    local p=s.g.player
+    local season=s.g.season or p.season or (require("src.core.game5.Clock").date(p).month-1)%4+1
+    s:write(s:word(),season-1)
   end
   C[0x12d]=function(s)
     local kind,x,y,state=s:word(),s:value(),s:value(),s:word()
@@ -113,6 +132,20 @@ return function(C)
   C[0x128]=function(s)
     assert(s:value()==1 and s.door,"unknown door")
     s.door=nil
+  end
+  C[0x134]=require("src.core.game5.script.Streets").command
+  -- The complete street scenes bracket several cuts with 13d/13e.
+  -- Keep the camera and actors together for that scope. Input remains
+  -- with the host event until the script unlocks it.
+  C[0x13d]=function(s)
+    assert(s.locked and not s.scene,"unexpected field scene")
+    s.scene=true
+  end
+  C[0x13e]=function(s)
+    assert(s.scene,"unmatched field scene")
+    animate(s)
+    s.g.field:clearAnimation()
+    s.scene=nil
   end
   C[0x13f]=function(s) s.cameraSaved=true end
   C[0x141]=function(s) s.cameraAttached=false end
@@ -174,6 +207,11 @@ return function(C)
   C[0x248]=function(s)
     local song,ticks=s:value(),s:word()
     s.g:music(song)
+    s.g.audio:fadeMusic(127,ticks,true)
+  end
+  C[0x24b]=function(s)
+    local ticks=s:word()
+    s.g:music(s.zone.music)
     s.g.audio:fadeMusic(127,ticks,true)
   end
   C[0x25f]=function(s)

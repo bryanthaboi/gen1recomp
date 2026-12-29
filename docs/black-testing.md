@@ -10,8 +10,7 @@ These checks exercised both the launcher and the `--game=black`
 shortcut directly from source and packaged builds.
 
 * **Fresh LÖVE 11.5 session in a muted Linux guest.** Starting from an
-  empty profile, Black imported all 67 required cache archives (fresh
-  imports also add optional Battle Subway archives when present). The
+  empty profile, Black imported all 67 required cache archives. The
   smoke driver chose Snivy, fought both rivals, reached Route 1, caught
   a Lillipup, changed options and saved to `saves/black/slot1.lua`. It
   returned to the launcher via Options, launched Black again and
@@ -50,6 +49,17 @@ shortcut directly from source and packaged builds.
   Quick saves and reloads preserved the player's position on both
   surfaces and at the north exit. Separate tests with prepared saves
   checked that missing path data left the save and backup intact.
+* **North street and Route 4.** Starting from the third-badge save,
+  the player entered the street, returned to the plaza and reloaded
+  the street save. The crowd returned. The player then won both
+  battles on the way to Nimbasa City. Separate checks used prepared
+  positions to test pedestrian movement, dialogue and speech bubbles.
+  Crowd timing and bubble placement are approximate.
+* **Nimbasa City.** The player rescued the Day Care worker, received
+  the Bicycle, completed the Musical lesson and obtained the Prop Case.
+  After the Ferris wheel battle, a quick save and reload preserved the
+  win. The ride uses the park's wheel model, rider sprites and dialogue.
+  The camera and staging are approximate.
 * **Battle presentation, formations and offline activities.** Targeted
   LuaJIT and LÖVE checks verified form, gender and shiny Pokémon sprites
   (`60` distinct form blocks in `a/0/0/4`), trainer portraits (`0..94`
@@ -78,17 +88,17 @@ shortcut directly from source and packaged builds.
 
 ## Known limits and remaining gaps
 
-* **Campaign frontier.** The verified route in this build stops inside
-  the plaza at its north exit. The next street, later badges, the Pokémon League,
-  both credits sequences and postgame progression remain unverified.
+* **Campaign frontier.** The verified route in this build ends after
+  the Ferris wheel battle. The fourth Gym, later badges, the Pokémon
+  League, both credits sequences and postgame remain unverified.
 * **Raw `.sav` files.** Existing 512 KiB cartridge `.sav` files are not
   imported, converted or exported; Black preserves existing files
   untouched.
 * **Offline vs linked features.** Second-console local wireless, Union
   Room, IR Trade, Xtransceiver, Entralink missions, Pass Powers, live
   transfer receiving, Battle Subway Multi/Super Trains and Battle
-  Videos, full Musical choreography/judging/photos and non-Pignite
-  outfits, and online services are not yet implemented.
+  Videos, full Musical choreography, judging, photos and online
+  services are not yet implemented.
 * **Residual unsupported battle art.** External form palettes (such as
   Arceus alternate forms) render with the base sprite, and trainer
   classes `95..102` (beyond `a/0/7/2`) are omitted rather than
