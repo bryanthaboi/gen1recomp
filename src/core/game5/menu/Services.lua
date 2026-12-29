@@ -97,7 +97,7 @@ local function pickMon(g,box,empty)
   local group=box==0 and g.player.party or g.player.boxes[box] or {}
   for i=1,box==0 and #group or Storage.slots do
     local mon=group[i]
-    rows[i]=("%02d   %s"):format(i,mon and g.battle:label(mon).."    Lv. "..mon.level or "-----")
+    rows[i]=("%02d   %s"):format(i,mon and g.battle:label(mon)..(mon.egg and "" or "    Lv. "..mon.level) or "-----")
   end
   local i=choose(g,box==0 and "Party" or "Box "..box,rows)
   if i and not empty and not group[i] then g:say("That slot is empty.") return end
@@ -108,9 +108,9 @@ function Services.party(g,index)
   local p=g.player
   local mon=p.party[index]
   if not mon then return end
-  local rows={"Switch","Give item","Take item"}
+  local rows=mon.egg and {"Switch"} or {"Switch","Give item","Take item"}
   if mon.item and mon.item>0 then rows[3]="Take "..g.text:get(54,mon.item) end
-  if require("src.core.game5.Services").canUse(p,19) then rows[4]="Fly" end
+  if not mon.egg and require("src.core.game5.Services").canUse(p,19) then rows[4]="Fly" end
   local action=choose(g,g.battle:label(mon),rows)
   if not action then return end
   if action==4 then return Services.fly(g) end

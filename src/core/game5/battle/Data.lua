@@ -38,7 +38,7 @@ function Data:personal(id,form)
     local species = {name=self.text:get(70,id), base={}, kind=r.u8(6), secondary=r.u8(7),
       effort={},firstForm=r.u16(28),forms=r.u8(32),friendship=r.u8(20),weight=r.u16(38),
       abilities={r.u8(24),r.u8(25),r.u8(26)}, catch=r.u8(8),
-      yield=r.u16(34), genderRatio=r.u8(18), exp={}, learn={}}
+      yield=r.u16(34), genderRatio=r.u8(18), hatch=r.u8(19), groups={r.u8(22),r.u8(23)}, exp={}, learn={}}
     local yields=r.u16(10)
     for i=1,6 do
       species.base[i]=r.u8(i-1)
@@ -274,6 +274,7 @@ function Data:valid(mon)
     or mon.ball~=nil and not Balls.valid(mon.ball)
     or mon.pokerus~=nil and type(mon.pokerus)~="boolean"
     or mon.friendship~=nil and not integer(mon.friendship,0,255)
+    or mon.egg~=nil and mon.egg~=true
     or mon.item~=nil and not integer(mon.item,0,626)
     or mon.ability~=nil and not integer(mon.ability,0,164)
     or mon.abilitySlot~=nil and not integer(mon.abilitySlot,0,3)

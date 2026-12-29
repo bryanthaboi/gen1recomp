@@ -36,13 +36,14 @@ end
 
 function Battle:heal(p)
   for _,mon in ipairs(p.party) do
-    mon.hp=mon.maxHp
+    if not mon.egg then mon.hp=mon.maxHp end
     mon.status,mon.sleepTurns=nil,nil
     for _,move in ipairs(mon.moves) do move.pp=self:move(move.id).pp end
   end
 end
 
 function Battle:label(mon)
+  if mon.egg then return self.data.text:get(70,650) end
   return mon.nickname or self:name(mon.id,mon.form)
 end
 

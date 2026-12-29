@@ -55,8 +55,11 @@ local statue = "a/1/5/7"
 local musical = "a/0/4/7"
 local trades = "a/1/6/5"
 local terrain = "terrain_tables"
+local babies, eggMoves = "a/0/2/0", "a/1/2/3"
 Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street, switches,
-  cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue, musical, trades, terrain}
+  cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue, musical, trades, terrain,
+  babies, eggMoves}
+local eggError = "Missing or damaged egg data. Please re-import Black."
 local creditsError = "Missing or damaged credits data. Please re-import Black."
 local musicalError = "Missing or damaged Musical data. Please re-import Black."
 -- Members with Nitro headers declare their own size. Raw tables use byte lengths.
@@ -96,6 +99,8 @@ local layouts = {
     members={"BMD0","BCA0","BMA0","BTA0","BTP0","BTP0","BMD0","BCA0","BMA0","BTP0"}},
   [trades] = {size=1560, message="Missing or damaged trade data. Please re-import Black.",
     members={108,108,108,108,108,108,108,108,108,108,108,108,108}},
+  [babies] = {size=7852, count=650, message=eggError},
+  [eggMoves] = {size=13140, count=650, message=eggError},
   [terrain] = {size=7298, message="Missing or damaged terrain data. Please re-import Black.",
     members={1974,5256}},
   [statue] = {size=51428, message="Missing or damaged League statue data. Please re-import Black.",
@@ -184,6 +189,15 @@ local function checkedArchive(path, bytes)
   local archive = Narc.open(bytes)
   local layout = layouts[path]
   assert(archive.count == (layout.count or #layout.members))
+  if path == babies then
+    for i = 0, 649 do assert(#archive.member(i) == 2) end
+  elseif path == eggMoves then
+    -- An empty member or a count followed by that many moves.
+    for i = 0, 649 do
+      local list = Binary.reader(archive.member(i))
+      assert(list.size == 0 or list.size == 2 + 2*list.u16(0))
+    end
+  end
   if layout.members then
     for i, expected in ipairs(layout.members) do
       local member = Binary.reader(archive.member(i-1))
