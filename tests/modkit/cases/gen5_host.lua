@@ -174,6 +174,7 @@ local banks={[70]={[495]="Snivy",[83]="Farfetch'd"},[54]={[1]="Master Ball"},[20
 g.text={get=function(_,bank,index) return banks[bank][index] or "Test"..index end}
 b.data.stat=function(_,_,index) return index end
 b.move=function() return {pp=35} end
+b.canUse=function() return true end
 local party=assert(probe.party())
 T.check(party[1].species=="SNIVY" and party[1].name=="Snivy","party identifiers")
 T.eq(party[1].item,"MASTER_BALL","held item")

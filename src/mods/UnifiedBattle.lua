@@ -15,7 +15,6 @@ function UnifiedBattle.supports(name, generation)
   if not MODULES[generation] then return false, "unsupported generation" end
   if name == "snapshot" then return true end
   if name == "submit" then
-    if generation == 5 then return false, "Black battle snapshots are read-only" end
     return true
   end
   return false, "unknown battle method"
@@ -71,7 +70,8 @@ local FIELDS = {
 }
 local MENU = { fight = true, party = true, item = true, run = true }
 
-local function intentCopy(intent)
+local function intentCopy(intent, last)
+  last = last or 3
   if type(intent) ~= "table" or getmetatable(intent) ~= nil then
     return nil, "intent must be a plain table"
   end
@@ -93,8 +93,8 @@ local function intentCopy(intent)
     return nil, "unknown battle menu choice"
   elseif kind == "move" and not integer(intent.slot, 1, 4) then
     return nil, "invalid move slot"
-  elseif kind == "target" and not integer(intent.target, 0, 3) then
-    return nil, "target must be a battler id 0-3"
+  elseif kind == "target" and not integer(intent.target, 0, last) then
+    return nil, "target must be a battler id 0-" .. last
   elseif kind == "mimic" and not integer(intent.index, 1, 4) then
     return nil, "invalid mimic index"
   elseif kind == "safari" and type(intent.action) ~= "string" then

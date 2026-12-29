@@ -13,7 +13,7 @@ love.filesystem.write("mods/probe/main.lua",[[
   local mod=...
   local api=mod.battle
   mod.exports.read=function() return api:snapshot() end
-  mod.exports.submit=function() return api:submit({kind="move",id=1,revision=1,slot=1}) end
+  mod.exports.submit=function(intent) return api:submit(intent) end
   mod.exports.supports=function(method) return mod:supports("battle",method) end
 ]])
 local banks={[70]={[495]="Snivy",[501]="Oshawott",[506]="Lillipup"},[203]={[33]="Tackle",[45]="Growl"}}
@@ -23,11 +23,12 @@ DSHost.start(game,"black")
 DSHost.ready(game)
 local probe=assert(game.mods.exports.probe)
 T.eq(probe.supports("snapshot"),true,"snapshot capability")
-local supported,reason=probe.supports("submit")
-T.eq(supported,false,"no automated battle input")
+T.eq(probe.supports("submit"),true,"command capability")
 T.eq(probe.read(),nil,"no battle at title")
 Lifecycle.enter(game,true)
-local b={turn=1,mode="commands",move=function() return {pp=35} end}
+local usable=true
+local b={turn=1,mode="commands",cursor=1,move=function() return {pp=35,kind=9,power=50,accuracy=100} end,
+  canUse=function() return usable end}
 game.battle=b
 Lifecycle.battleStarted(game)
 T.eq(probe.read(),nil,"no snapshot before the battlers are available")
@@ -41,9 +42,42 @@ T.check(initial.kind=="wild" and initial.format=="single" and initial.prompt=="m
 T.eq(initial.player.species,"SNIVY","player species")
 T.eq(initial.enemy.id,1,"enemy position")
 T.eq(initial.enemy.moves,nil,"foe moves stay private")
-T.same(initial.moves[1],{id="TACKLE",name="Tackle",pp=17,maxPp=35,slot=1},"displayed move")
-local accepted,why=probe.submit()
-T.check(not accepted and why==reason,"submit explains the read-only capability")
+T.same(initial.moves[1],{id="TACKLE",name="Tackle",pp=17,maxPp=35,slot=1,type="FIRE",power=50,
+  accuracy=100,disabled=false},"displayed move")
+local pressed={}
+game.mode,game.menu="battle",{}
+function game:press(key) pressed[#pressed+1]={key,b.cursor} end
+local serial=0
+local function submit(kind,fields)
+  serial=serial+1
+  local intent={kind=kind,id=serial,revision=probe.read().revision}
+  for key,value in pairs(fields or {}) do intent[key]=value end
+  return probe.submit(intent)
+end
+T.eq(submit("menu",{choice="party"}),true,"a command is chosen")
+T.same(pressed[1],{"a",3},"with the key a player would press")
+b.cursor=1
+local _,why=submit("menu",{choice="run",id=1})
+T.eq(why,"replayed intent","an ID counts once")
+_,why=submit("move",{slot=1})
+T.eq(why,"move menu is not active","the menu has to be open")
+_,why=submit("menu",{choice="run",revision=99})
+T.eq(why,"stale battle context","an old revision is refused")
+b.mode="moves"
+_,why=submit("move",{slot=2})
+T.eq(why,"invalid move slot","an empty slot")
+usable=false
+_,why=submit("move",{slot=1})
+T.eq(why,"move is disabled","a move that can't be used")
+usable=true
+T.eq(submit("move",{slot=1}),true,"a move is chosen")
+T.eq(submit("back"),true,"or the menu is left")
+T.eq(pressed[3][1],"b","with its own key")
+game.motion=true
+_,why=submit("back")
+T.eq(why,"battle menu is covered","nothing is pressed behind a fade")
+game.motion,b.mode,b.cursor=nil,"commands",1
+initial=assert(probe.read())
 initial.moves[1].pp,initial.player.hp=0,1
 local same=assert(probe.read())
 T.eq(same.revision,initial.revision,"identical visible context keeps its revision")
@@ -61,7 +95,13 @@ T.eq(double.moves[1].id,"GROWL","move list follows the chooser")
 b.mode="message"
 T.eq(probe.read().prompt,"locked","an animation covers the menu")
 b.mode="target"
+b.picks={other,foe}
 T.eq(probe.read().prompt,"target","target selection")
+T.same(probe.read().targets,{3,1},"the battlers it can reach")
+T.eq(submit("target",{target=1}),true,"a target is chosen")
+T.eq(pressed[4][2],2,"by its place in the list")
+_,why=submit("target",{target=0})
+T.eq(why,"that move cannot target that battler","an ally out of reach")
 b.format,b.lanes=2,{[first]=1,[second]=2,[foe]=1,[other]=3}
 T.eq(probe.read().battlers[4].id,5,"an empty lane does not renumber other battlers")
 b.lanes[other]=1

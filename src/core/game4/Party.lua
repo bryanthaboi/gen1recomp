@@ -207,7 +207,7 @@ local function arrange(rows, egg)
 end
 
 local function customized(self, record, list)
-  if not (self.game and record) then return list end
+  if not (record and DSMenus.wantsParty(self.game)) then return list end
   local rows, text = {}, self.game.dialogue
   local order = {}
   for _, button in ipairs(list) do if button ~= quit then order[#order+1] = button end end

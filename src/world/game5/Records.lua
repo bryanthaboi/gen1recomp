@@ -158,6 +158,9 @@ function Records.create(game,species,level)
   return game.battle.data:mon(species,level,15)
 end
 
+function Records.status(mon) return statuses[mon.status] end
+Records.member=member
+
 function Records.party(game)
   local p=require("src.core.game5.Lifecycle").adventure(game)
   if not p then return nil,"no adventure is open" end
