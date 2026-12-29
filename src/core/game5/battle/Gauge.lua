@@ -38,7 +38,7 @@ end
 
 function Gauge.new(cart,controls,font)
   return setmetatable({controls=controls,font=font,tiles=UiArt.tiles(cart,path,164,162,8,7),
-    player=part(cart,168),enemy=part(cart,165),bar=part(cart,177),
+    player=part(cart,168),enemy=part(cart,165),plain=part(cart,174),bar=part(cart,177),
     numbers=part(cart,186),exp=part(cart,183)},Gauge)
 end
 
@@ -53,22 +53,40 @@ function Gauge:fill(tile,count,fraction,x,y)
   end
 end
 
+-- Doubles and triples stack a side's displays, four pixels further out each.
+-- Measured from the original; triples have no numbers and no EXP bar.
+local stacks={[1]={own=98,foe=28,step={30,26}},[2]={own=95,foe=19,step={21,21}}}
+function Gauge.place(b,mon,back)
+  local stack=stacks[b.format]
+  if not stack then return back and 200 or 60,back and 120 or 40 end
+  local row=(b.lanes and b.lanes[mon] or 1)-1
+  if back then return 200+4*row,stack.own+stack.step[1]*row end
+  return 64-4*row,stack.foe+stack.step[2]*row
+end
+
+function Gauge.fielded(b,mon)
+  if (b.format or 0)==0 then return mon==b.hero end
+  return b.format==1 and b.used[mon] and b.lanes[mon]~=nil
+end
+
 function Gauge:draw(b,mon,back,compact,hp,time,age)
-  -- Singles settle two eight-pixel steps in from the initial positions.
-  local x,y=back and 200 or 60,back and 120 or 40
+  -- Singles settle two eight-pixel steps in from the initial positions,
+  -- the others one.
+  local x,y=Gauge.place(b,mon,back)
+  local full=back and b.format~=2
   if age then
     if age<0 then return end
-    x=x+(back and 8 or -8)*math.max(0,2-math.floor(age*60))
+    x=x+(back and 8 or -8)*math.max(0,(stacks[b.format] and 1 or 2)-math.floor(age*60))
   end
   if back then
     if compact then y=y-15 end
-    if b.mode=="commands" or b.mode=="moves" then
+    if mon==b.hero and (b.mode=="commands" or b.mode=="moves" or b.mode=="target") then
       local bob=2*math.sin(math.floor(time*60)*math.pi/32)
       y=y+(bob<0 and math.ceil(bob) or math.floor(bob))
     end
   end
   love.graphics.setColor(white)
-  local frame=back and self.player or self.enemy
+  local frame=full and self.player or back and self.plain or self.enemy
   frame(x,y)
   local name=b:label(mon)
   local label=x-(back and 56 or 48)
@@ -89,7 +107,7 @@ function Gauge:draw(b,mon,back,compact,hp,time,age)
   local own=DSStatus.of(mon)
   if own then self.font:draw(DSStatus.label(own),barX-56,y+1,ink) end
   self:fill(fraction<=0.2 and 18 or fraction<=0.5 and 9 or 0,6,fraction,barX-16,y-1)
-  if back then
+  if full then
     self.numbers(x+16,y+13)
     local numbers=("%3d %-3d"):format(hp,mon.maxHp)
     for i=1,7 do
@@ -99,7 +117,7 @@ function Gauge:draw(b,mon,back,compact,hp,time,age)
     self.exp(x+8,y+21)
     local progress=mon.level<100 and b:progress(mon) or 0
     local e=b.effect
-    if e and e.kind=="exp" and e.target==mon and b.format==0 then
+    if e and e.kind=="exp" and e.target==mon and Gauge.fielded(b,mon) then
       progress=math.min(progress,e.old+math.max(0,b.elapsed)*60*(e.again and 0.75 or 1)/80)
     elseif e and e.mon==mon then progress=0 end
     self:fill(32,10,progress,x-32,y+13)
