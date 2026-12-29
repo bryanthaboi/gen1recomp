@@ -1,6 +1,7 @@
 -- FieldSystem_FollowMonInteract. Pick an interaction from the cartridge's
 -- rule tables, then run its movements, dialogue and optional yes/no branch
 -- on the same event coroutine as regular map scripts.
+local DSHooks=require("src.mods.DSHooks")
 local Binary = require("src.import.gen5.Binary")
 local Inventory = require("src.core.game4.Inventory")
 local Aprijuice = require("src.core.game4.Aprijuice")
@@ -115,7 +116,7 @@ function Follower.step(game)
   if p.friendshipSteps ~= 0 then return end
   for _, r in ipairs(p.party) do
     if not r.egg and math.random(2)==1 then
-      Roster.befriend(game.cart,p,r,1)
+      Roster.befriend(game.cart,p,r,1,nil,"walk")
     end
   end
 end
@@ -295,7 +296,9 @@ local function execute(game,mon,s,id)
       end
       if wait>0 then coroutine.yield("wait",wait/60) end
     end
-    mon.friendship=max(0,min(255,Roster.friendship(game.cart,mon)+signed(r.u8(48))))
+    local friendship=Roster.friendship(game.cart,mon)
+    mon.friendship=max(0,min(255,friendship+signed(r.u8(48))))
+    DSHooks.befriended(game,mon,"talk",friendship,mon.friendship)
     mon.mood=max(-127,min(127,mon.mood+signed(r.u8(49))))
     if not choice then return gift(game,mon,r.u8(50),r.u8(51)) end
     id=r.u16(answer and 44 or 46)

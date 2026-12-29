@@ -8,6 +8,7 @@
 -- it in mon.volatile.stray, and only until it leaves.
 local Abilities = require("src.core.game4.battle.Abilities")
 local Inventory = require("src.core.game4.Inventory")
+local DSHooks = require("src.mods.DSHooks")
 local Holding = {}
 local GRISEOUS_ORB = 112
 
@@ -66,10 +67,10 @@ function Holding.works(cart,battle,mon)
 end
 -- What mon holds and can use (GetBattlerHeldItemEffect), and how strong that
 -- is if it has the effect of that number.
-function Holding.held(mon) return mon.holds and Holding.able(mon) and mon.holds or nil end
+function Holding.held(mon) return mon.holds and Holding.able(mon) and DSHooks.held(mon,mon.holds) or nil end
 function Holding.has(mon,effect)
-  local held=mon.holds
-  return held and held.effect==effect and Holding.able(mon) and held.amount or nil
+  local held=mon.holds and Holding.able(mon) and DSHooks.held(mon,mon.holds,effect)
+  return held and held.effect==effect and held.amount or nil
 end
 
 -- The three Choice items hold their owner to the first move it uses. Returns

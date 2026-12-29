@@ -7,6 +7,7 @@ local Script = require("src.core.game5.script.Script")
 local Services = require("src.core.game5.Services")
 local ReturnPoints = require("src.core.game5.field.ReturnPoints")
 local DSHooks = require("src.mods.DSHooks")
+local DSSpeech = require("src.mods.DSSpeech")
 local DSWorld = require("src.mods.DSWorld")
 local Story = {}
 local Streets = require("src.core.game5.script.Streets")
@@ -74,11 +75,14 @@ local topWindow={
   [435]={[2]=true,[4]=true,[7]=true,[8]=true,[9]=true,[12]=true,[13]=true,[15]=true,[18]=true,[19]=true,[20]=true},
 }
 
+local speech
 local function say(g, bank, first, last, species)
   for id=first,last or first do
     g.speaker=speakers[bank] and speakers[bank][id]
     g.textTop=topWindow[bank] and topWindow[bank][id]
-    g:say(message(g,bank,id,species))
+    local text=message(g,bank,id,species)
+    if speech and bank==44 then speech:step(id,text) end
+    g:say(text)
     g.speaker,g.textTop=nil,nil
   end
 end
@@ -106,6 +110,7 @@ function Story.intro(g)
   local p = g.player
   g:scene("intro")
   Scenes.reveal(g,23)
+  speech=DSSpeech.start(g)
   say(g,44,6,7)
   g.presenting=true
   Scenes.timed(g,"wipe",41/60)
@@ -128,11 +133,13 @@ function Story.intro(g)
     g:scene("name")
     Scenes.timed(g,"wipe",50/60)
   until confirmIntro(g,p.gender=="boy" and 12 or 13)
+  speech:answer("gender",p.gender=="girl" and 1 or 0)
   say(g,44,16)
   repeat
     p.name = nameEntry(g,false)
     g:scene("intro")
   until confirmIntro(g,17)
+  speech:answer("name",p.name)
   say(g,44,21,22)
   g.friend,g.since = "cheren",g.time
   Scenes.timed(g,"wipe",37/60)
@@ -148,6 +155,9 @@ function Story.intro(g)
   g.friend = nil
   Scenes.timed(g,"wipe",16/60)
   say(g,44,26)
+  local name,gender=speech:finish()
+  speech=nil
+  p.name,p.gender=name,gender==1 and "girl" or "boy"
   g.audio:fadeMusic(0,27)
   Scenes.cover(g,"intro",55)
   g:music(nil)

@@ -19,7 +19,7 @@ Rules.ability=Gear.ability
 
 function Rules.held(b,mon)
   if Rules.ability(b,mon)==103 then return 0,0 end -- Klutz
-  local held=b.data:item(mon.item)
+  local held=DSHooks.held(mon,b.data:item(mon.item))
   if held then return held.effect,held.amount end
   return 0,0
 end

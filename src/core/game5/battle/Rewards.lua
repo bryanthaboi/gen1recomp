@@ -1,4 +1,5 @@
 local Gear=require("src.core.game5.battle.Gear")
+local DSHooks=require("src.mods.DSHooks")
 local Rewards={}
 local powerStat={[117]=2,[118]=3,[119]=5,[120]=6,[121]=4,[122]=1}
 
@@ -9,6 +10,7 @@ function Rewards.level(b,mon)
   if mon.item==218 then gain=math.floor(gain*1.5) end
   if mon.ball==11 then gain=gain+1 end
   mon.friendship=math.min(255,value+gain)
+  DSHooks.befriended(DSHooks.host(b),mon,"level",value,mon.friendship)
 end
 
 -- Each eligible member receives the full effort yield, independent of

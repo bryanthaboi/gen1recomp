@@ -366,8 +366,14 @@ local function isGen2Site(path)
     or path:match("Game2") ~= nil
 end
 
+local function isDsSite(path)
+  return path:match("game[45]") ~= nil or path:match("Game[45]") ~= nil
+    or path:match("gen[45]/") ~= nil or path:match("/mods/DS") ~= nil
+    or path:match("/ds/") ~= nil
+end
+
 local function isGen1Site(path)
-  return not isGen2Site(path) and not isGen3Site(path)
+  return not isGen2Site(path) and not isGen3Site(path) and not isDsSite(path)
 end
 
 local GEN2_EVENTS = {

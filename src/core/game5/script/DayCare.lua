@@ -1,6 +1,7 @@
 -- Day Care counter, the egg handover and hatching.
 -- Overlay 10 command table 0x0217062c.
 local Breeding=require("src.core.game5.Breeding")
+local DSHooks=require("src.mods.DSHooks")
 local DayCare={}
 
 local function care(s) return require("src.core.game5.Services").care(s.g.player) end
@@ -21,9 +22,12 @@ function DayCare.install(C)
   C[0xec]=function(s)
     local state,p=care(s),s.g.player
     assert(state.eggWaiting and #state.care==2 and #p.party<6,"no egg to receive")
-    p.party[#p.party+1]=Breeding.create(s.g.battle.data,state.care[1].mon,state.care[2].mon)
+    local data,one,two=s.g.battle.data,state.care[1].mon,state.care[2].mon
+    local egg,mother,father=Breeding.create(data,one,two)
+    p.party[#p.party+1]=egg
     state.eggWaiting=nil
     s:write(0x4139,0)
+    DSHooks.eggCreated(p,egg,mother,father,(select(2,Breeding.compatibility(data,p,one,two))))
   end
   C[0xed]=function(s)
     care(s).eggWaiting=nil
@@ -73,6 +77,8 @@ function DayCare.install(C)
     local index=assert(Breeding.ready(g.player),"no egg is ready")
     s:write(dest,index-1)
     local mon=g.player.party[index]
+    local egg={}
+    for key,value in pairs(mon) do egg[key]=value end
     local Scenes=require("src.core.game5.Scenes")
     Scenes.cover(g,"field",12)
     Breeding.hatch(g.battle.data,g.player,mon)
@@ -82,13 +88,18 @@ function DayCare.install(C)
     local function line(id) return (g.text:get(260,id,true):gsub("{0101:0}",name):gsub("{.-}","")) end
     g:say(line(1))
     if g:ask(line(2)) then mon.nickname=require("src.core.game5.Story").nickname(g,mon) end
+    DSHooks.hatched(g,mon,egg,mon.id)
   end
   C[0x10f]=function(s)
     local dest,id,form=s:word(),s:value(),s:value()
     local p,data=s.g.player,s.g.battle.data
     if #p.party>=6 then return s:write(dest,0) end
-    p.party[#p.party+1]=Breeding.wrap(data,data:mon(id,1,nil,form~=0 and form or nil))
+    local given=DSHooks.gift(s.g,{species=id,level=1,isEgg=true}).species
+    if given~=id then form=0 end
+    local egg=Breeding.wrap(data,data:mon(given,1,nil,form~=0 and form or nil))
+    p.party[#p.party+1]=egg
     s:write(dest,1)
+    DSHooks.eggCreated(p,egg)
   end
 end
 

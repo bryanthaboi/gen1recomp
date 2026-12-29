@@ -2,6 +2,9 @@
 -- src/roamer.c, src/field_roamer.c, field/encounter_check.c and
 -- field/field_move_cut_in_effects.c. Suicune stays on its own story scripts.
 -- Latios (3) roams in SoulSilver. Here he only ever stands in Pewter City.
+local DSHooks=require("src.mods.DSHooks")
+local Runtime=require("src.mods.Runtime")
+local Ids=require("src.mods.gen4.Ids")
 local Identity = require("src.core.game4.Identity")
 local Rules = require("src.core.game4.battle.Rules")
 local Roamer = {}
@@ -66,6 +69,12 @@ local function pushHistory(p, mapId)
   end
 end
 
+local function moved(p, id, rec, from, reason)
+  if rec.map == from or not (DSHooks.live(DSHooks.owner(p)) and Runtime.wants("roamer.moved")) then return end
+  Runtime.emit("roamer.moved", { index = id + 1, slot = rec, species = rec.species,
+    from = from and Ids.map(from), to = Ids.map(rec.map), reason = reason })
+end
+
 -- Neither where it is nor where the player was last.
 local function setRandom(spec, rec, lastMap, random)
   local curMap = rec.map
@@ -98,6 +107,7 @@ local function relocateFromMap(p, mapId, random)
     local rec = p.roamers[tostring(id)]
     if type(rec) == "table" and rec.active and rec.map == mapId then
       setRandom(spec, rec, lastMap, random)
+      moved(p, id, rec, mapId, "jump")
     end
   end
 end
@@ -208,8 +218,10 @@ function Roamer.move(p, mapId, kind, random)
       local spec = SPECS[id]
       local rec = p.roamers[tostring(id)]
       if type(rec) == "table" and rec.active then
+        local from = rec.map
         if random(16) == 1 then setRandom(spec, rec, lastMap, random)
         else stepNext(spec, rec, lastMap, random) end
+        moved(p, id, rec, from, "connection")
       end
     end
   elseif kind == "fly" then
@@ -217,7 +229,9 @@ function Roamer.move(p, mapId, kind, random)
       local spec = SPECS[id]
       local rec = p.roamers[tostring(id)]
       if type(rec) == "table" and rec.active then
+        local from = rec.map
         setRandom(spec, rec, lastMap, random)
+        moved(p, id, rec, from, "jump")
       end
     end
   end
