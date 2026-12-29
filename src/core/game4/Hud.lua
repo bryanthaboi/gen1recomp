@@ -76,7 +76,9 @@ function Hud:arrow(time,frame)
   g.draw(frames[index],237,168)
 end
 
-function Hud:focusIndicator()
+-- src/palette_blink.c:118
+function Hud:focusIndicator(tick)
+  if tick and tick%32>=24 then return end
   self.focus=self.focus or Art.tiles(self.cart,"a/0/1/6",6,8,3,4)
   g.setColor(1,1,1)
   g.draw(self.focus,208,152)

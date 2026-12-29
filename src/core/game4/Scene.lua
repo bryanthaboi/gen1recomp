@@ -10,6 +10,7 @@ local FieldTextures = require("src.core.game4.field.FieldTextures")
 local Grass = require("src.core.game4.field.Grass")
 local Turbine = require("src.core.game4.field.Turbine")
 local Weather = require("src.core.game4.field.Weather")
+local Shadow = require("src.core.game4.field.Shadow")
 local Maps = require("src.core.game4.Maps")
 local Props = require("src.core.game4.Props")
 local PartnerBall = require("src.core.game4.field.PartnerBall")
@@ -123,7 +124,7 @@ local function model(bytes, set, escalatorFrame, turbine, moving, turn)
     local mesh = g.newMesh(meshFormat, vertices, "triangles", (turbine or moving) and "dynamic" or "static")
     if image then mesh:setTexture(image) end
     local frames = tex and set.animations and set.animations:images(set,mat,key,createImage)
-    parts[#parts + 1] = {mesh=mesh,alpha=mat.alpha,material=mat,frames=frames,image=image,
+    parts[#parts + 1] = {mesh=mesh,vertices=moving and turn and vertices,alpha=mat.alpha,material=mat,frames=frames,image=image,
       blended=tex and (tex.format==1 or tex.format==6)}
   end
   if turbine then
@@ -144,7 +145,7 @@ function Scene.new(cart, world)
   local program,targets,edges,foggy = Shading.new(g,shader)
   program:send("farClip", far)
   return setmetatable({cart = cart, world = world, actors = Actors.new(cart),
-    textures = FieldTextures.new(cart), grass = Grass.new(cart,world), ground = Ground.new(cart,world), weather = Weather.new(world),
+    textures = FieldTextures.new(cart), grass = Grass.new(cart,world), ground = Ground.new(cart,world), weather = Weather.new(world), shadow = Shadow.new(),
     areas = {}, lands = {}, frame = 0, objects = {}, bubbles = {}, emotes = setmetatable({}, {__mode="k"}),
     lighting=Lighting.new(cart), shader=program, targets=targets, foggy=foggy, edges=edges}, Scene)
 end
@@ -531,21 +532,22 @@ local function effectModel(self, what)
   return parts
 end
 
--- src/gf_rtc.c:165, src/field/field_shadow.c:104 and 110
-local shadows = {{14,1,1},{18,1.25,1.25},{18,1.25,1},{8,1.125,1},{4,0.875,0.875}}
-local function shadowModel(self, hour)
-  local phase = hour < 4 and 5 or Props.phase(hour)
-  local key = "shadow/"..phase
-  local parts = self.objects[key]
+-- src/field/field_shadow.c:78
+local function shadowModel(self, alpha, east, south)
+  local parts = self.objects.shadow
   if not parts then
-    local alpha, east, south = unpack(shadows[phase])
     local bytes = self.cart:member("a/1/0/3", 31)
-    parts = model(bytes, Nitro.textures(bytes), nil, nil, nil, function(v)
-      v[1], v[3] = v[1]*east, v[3]*south
-    end)
-    for _, part in ipairs(parts) do part.alpha = alpha/31 end
-    self.objects[key] = parts
+    parts = model(bytes, Nitro.textures(bytes), nil, nil, true, function(v) v.east, v.south = v[1], v[3] end)
+    self.objects.shadow = parts
   end
+  if parts.east ~= east or parts.south ~= south then
+    parts.east, parts.south = east, south
+    for _, part in ipairs(parts) do
+      for _, v in ipairs(part.vertices) do v[1], v[3] = v.east*east, v.south*south end
+      part.mesh:setVertices(part.vertices)
+    end
+  end
+  for _, part in ipairs(parts) do part.alpha = alpha/31 end
   return parts
 end
 
@@ -884,6 +886,9 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     if not pose.image then pose.image=createImage(pose,0,pose.rgba) end
     billboard(pose,dx,dy,bz,0)
   end
+  local shade
+  if photo then shade = shadowModel(self, Shadow.rest(photo.hour))
+  else shade = shadowModel(self, self.shadow:at(time, os.date("*t").hour)) end
   local function actor(a, owner, home)
     if a.hidden or a.unseen or covered(a) then return end
     owner = owner or a
@@ -914,20 +919,22 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     local pose=a.picture and a:picture() or self.actors:image(sprite,a.dir,a.frame or 0,ticks,a.shiny)
     if not pose then return end
     if a.white then pose=PartnerBall.blank(pose) end
+    local leanX,leanZ=Shadow.lean(sprite,a.dir)
+    leanX,leanZ=leanX+(a.shiftX or 0),leanZ+(a.shiftZ or 0)
     local mirror=Ground.mirrored(sprite) and Reflections.seen(self.world,map,a)
     if mirror then
-      reflect(pose,dx+(a.shiftX or 0),still-(a.jump or 0)/6-(a.large~=nil and 0.32 or 0),
-        dz+(a.large~=nil and -0.5 or 0.5)+(a.shiftZ or 0),a.scale or 1,mirror)
+      reflect(pose,dx+leanX,still-(a.jump or 0)/6-(a.large~=nil and 0.32 or 0),
+        dz+(a.large~=nil and -0.5 or 0.5)+leanZ,a.scale or 1,mirror)
     end
     local spot=a~=owner and type(owner)=="table" and owner or a
     if not a.y and not a.surf and not self.grass:cover(map,a) and Ground.shade(sprite)
         and not self.ground:dark(map,spot) then
-      -- src/field/field_shadow.c:326
-      draw(shadowModel(self, photo and photo.hour or os.date("*t").hour),
-        a.x*16+8-cx-0.5+liftX, dy-4+liftY, a.z*16+8-cz+1+liftZ)
+      -- src/field/field_shadow.c:325 and 351
+      local offX,offZ=Shadow.offset(sprite,a.dir)
+      draw(shade, a.x*16+8-cx-0.5+offX+liftX, dy-4+liftY, a.z*16+8-cz+1+offZ+liftZ)
     end
     -- A fishing rod takes the picture off the middle of the tile.
-    billboard(pose,dx+(a.shiftX or 0),dy-(a.drop or 0),bz+(a.shiftZ or 0),a.jump or 0,a.scale,a.alpha)
+    billboard(pose,dx+leanX,dy-(a.drop or 0),bz+leanZ,a.jump or 0,a.scale,a.alpha)
     if self.ground:foam(map,spot) then sheet("foam",math.floor(time*30)%12,dx,dy,dz+8) end
     if a.emote and a.emote >= 1 and a.emote <= 14 then
       local state = self.emotes[owner]
