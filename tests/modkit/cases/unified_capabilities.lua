@@ -33,7 +33,7 @@ local EXPECT = {
   { "events", "breeding.egg_created", set(GEN2, GEN3, DS) },
   { "events", "egg.hatched", set(GEN2, GEN3, DS) },
   { "events", "happiness.changed", set(GEN2, GEN3, DS) },
-  { "events", "pokerus.infected", set(GEN2, GEN3, HG) },
+  { "events", "pokerus.infected", set(GEN2, GEN3, DS) },
   { "events", "roamer.moved", set(GEN2, GEN3, DS) },
   { "events", "roamer.encountered", set(GEN2, GEN3, DS) },
   { "hooks", "breeding.compatibility", set(GEN2, GEN3, DS) },

@@ -18,6 +18,7 @@ local RelicCastle = require("src.core.game5.field.RelicCastle")
 local SaveData = require("src.core.SaveData")
 local DSHost = require("src.mods.DSHost")
 local DSMapScripts = require("src.mods.DSMapScripts")
+local DSMenus = require("src.mods.DSMenus")
 local DSPipelines = require("src.mods.DSPipelines")
 local DSScreens = require("src.mods.DSScreens")
 local DSWorld = require("src.mods.DSWorld")
@@ -457,6 +458,7 @@ function Game5:fight(kind,options)
   local result = coroutine.yield()
   if kind=="wild" and not options.player then require("src.core.game5.field.Roamers").finished(self,self.battle.foe,result) end
   if not options or not options.player then
+    if kind~="tutorial" and not self.battle.facility then require("src.core.game5.Pokerus").fought(self) end
     local opponent=self.battle.opponent
     if result=="caught" then
       local zone=self.field.zone and self.field:zone(self.player.map)
@@ -718,6 +720,14 @@ local function useMenu(g, choice)
       g:leave()
     end
   end
+end
+
+function Game5:useItem(id,slot)
+  self:event(function(g)
+    DSMenus.useItem(g,nil,id,slot and g.player.party[slot],function(item)
+      return require("src.core.game5.Apps").useItem(g,item,switchPage,slot)
+    end)
+  end)
 end
 
 function Game5:acceptName(done,name)
@@ -1066,7 +1076,7 @@ function Game5:step(dt)
     return require("src.core.game5.View").tap(self,pos[1],pos[2])
   end
   if self.mode=="fishing" then require("src.core.game5.field.Fishing").update(self)
-  elseif Scenes.active(self.mode) then Scenes.update(self,dt)
+  elseif Scenes.active(self.mode) or self.mode=="words" and self.duration then Scenes.update(self,dt)
   elseif self.mode=="field" and not self.motion then
     for i=5,#keys do
       local dir=keys[i]

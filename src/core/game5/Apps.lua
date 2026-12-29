@@ -11,7 +11,15 @@ local function choose(g,mode,cursor)
   return coroutine.yield()
 end
 
-function Apps.useItem(g,id,switchPage)
+function Apps.useItem(g,id,switchPage,slot)
+  local function whom()
+    if slot then return slot end
+    g.usingPotion=true
+    local index=choose(g,"party")
+    switchPage(g)
+    g.usingPotion=nil
+    return index
+  end
   local Inventory=require("src.core.game5.Inventory")
   local p,data=g.player,g.battle.data
   local own=DSMechanics.itemEffect(id)
@@ -20,10 +28,7 @@ function Apps.useItem(g,id,switchPage)
     local index
     if own.needsTarget then
       if #p.party==0 then return end
-      g.usingPotion=true
-      index=choose(g,"party")
-      switchPage(g)
-      g.usingPotion=nil
+      index=whom()
       if not index or p.party[index].egg then return end
     end
     local result,texts=DSMechanics.useItem(id,{target=index and p.party[index],slot=index})
@@ -55,15 +60,15 @@ function Apps.useItem(g,id,switchPage)
   end
   if id==466 then
     if #p.party==0 then return end
-    g.usingPotion=true
-    local index=choose(g,"party")
-    switchPage(g)
-    g.usingPotion=nil
+    local index=whom()
     local mon=index and p.party[index]
     if not mon then return end
     if not require("src.core.game5.Progression").bloom(g,mon) then return g:say(Inventory.say(data,81)) end
     g.audio:cry(mon.id)
     return g:say(Inventory.say(data,166,g.battle:label(mon)))
+  end
+  if require("src.core.game5.Mail").is(id) then
+    return require("src.core.game5.menu.Mail").use(g,id,switchPage)
   end
   if id==78 then return require("src.core.game5.Services").escape(g) end
   local Repel=require("src.core.game5.Repel")
@@ -71,20 +76,15 @@ function Apps.useItem(g,id,switchPage)
   if #p.party==0 or not Inventory.usable(g.cart,id) then return end
   local info=Inventory.info(g.cart,id)
   local index=1
-  if not info.reviveAll then
-    g.usingPotion=true
-    index=choose(g,"party")
-    switchPage(g)
-    g.usingPotion=nil
-  end
+  if not info.reviveAll then index=whom() end
   if not index then return end
   local mon=p.party[index]
-  local slot
+  local place
   if info.singlePP or info.ppUps or info.machine and #mon.moves==4 then
-    slot=require("src.core.game5.menu.Services").move(g,mon,info)
-    if not slot then return end
+    place=require("src.core.game5.menu.Services").move(g,mon,info)
+    if not place then return end
   end
-  local ok,reason=Inventory.use(data,p,id,index,slot)
+  local ok,reason=Inventory.use(data,p,id,index,place)
   if not ok then return g:say(reason or Inventory.say(data,81)) end
   g:say(reason)
 end
@@ -159,7 +159,7 @@ function Apps.press(g,key)
 end
 
 function Apps.pc(g)
-  return require("src.core.game5.menu.Services").pc(g)
+  return require("src.core.game5.menu.Mail").pc(g)
 end
 
 function Apps.shop(g)

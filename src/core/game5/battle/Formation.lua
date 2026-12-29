@@ -196,6 +196,7 @@ local function pick(b,mode,choices)
 end
 
 local function order(b,source,target,slot)
+  if b.choosing then return {source=source,target=target,slot=slot} end
   local move=b:move(slot and slot.id or 165)
   local speed=Rules.stat(b,source,4)
   return {source=source,target=target,slot=slot,move=move,priority=Rules.priority(b,source,move),
@@ -209,10 +210,12 @@ local function forced(b,source)
   local charge=b.stages[source].charge
   local action=order(b,source,nil,slot)
   if charge then action.lane,action.same=charge.lane,charge.same end
+  action.forced=true
   return action
 end
 
 local function shift(b,source)
+  if b.choosing then return {source=source,shift=true} end
   local speed=Rules.stat(b,source,4)
   return {source=source,shift=true,priority=0,speed=b.trickRoom and -speed or speed,tie=dice(65536)}
 end
@@ -251,6 +254,9 @@ local function command(b,index,reserved)
     if b.format==3 then
       local i=position(b.allies,source)
       b.allies[1],b.allies[i]=source,b.allies[1]
+      local action=order(b,source,target,slot)
+      action.turned=i
+      return action
     end
     return order(b,source,target,slot)
   elseif choice==3 then
@@ -275,7 +281,8 @@ local function command(b,index,reserved)
     if action and action.used then action.priority,action.speed,action.tie=6,0,index end
     return action
   elseif choice==4 then
-    if b.trainer then b:say(b:msg(15,76))
+    if b.duel then return b.duel.forfeit(b)
+    elseif b.trainer then b:say(b:msg(15,76))
     elseif Rules.trapped(b,source) and Rules.held(b,source)~=63 and Rules.ability(b,source)~=50 then
       b:say(b:msg(15,73))
     else
@@ -408,6 +415,9 @@ local function act(b,action,flinch)
   end
   if #choices>1 and landed then Rules.finishMove(b,source,move) end
 end
+
+Formation.at,Formation.bench,Formation.send,Formation.order,Formation.forced=at,bench,send,order,forced
+Formation.replacement,Formation.shift,Formation.command,Formation.act=replacement,shift,command,act
 
 function Formation.play(b)
   b.allies,b.enemies={b.hero},{b.foe}

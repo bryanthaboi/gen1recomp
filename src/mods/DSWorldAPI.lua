@@ -389,6 +389,37 @@ function M.useFieldAction(N, game, _, id, opts)
   return nil, "field action unavailable"
 end
 
+function M.bag(N, game)
+  local out = {}
+  for pocket, id in ipairs(N.pockets) do
+    local items = {}
+    for i, row in ipairs(N.bag(game, pocket)) do
+      items[i] = { id = N.item(game, row.number), name = row.name, count = row.count, usable = N.usable(game, row.number) }
+    end
+    out[pocket] = { id = id, name = N.pocketName(game, pocket), items = items }
+  end
+  return out
+end
+
+function M.useItem(N, game, _, id, opts)
+  if not N.idle(game) then return nil, "world is busy" end
+  if not identifier(id) or opts ~= nil and type(opts) ~= "table" then return nil, "invalid item" end
+  for key in pairs(opts or {}) do if key ~= "slot" then return nil, "unknown item option" end end
+  local slot, party = opts and opts.slot, game.player.party
+  if slot ~= nil and not integer(slot, 1, #party) then return nil, "invalid party slot" end
+  if slot and (party[slot].egg or party[slot].isEgg) then return nil, "an Egg can't use items" end
+  local number = N.itemNumber(game, id)
+  if not number then return nil, "unknown item: " .. id end
+  local owned = false
+  for pocket in ipairs(N.pockets) do
+    for _, row in ipairs(N.bag(game, pocket)) do owned = owned or row.number == number end
+  end
+  if not owned then return nil, "not in the Bag" end
+  if not N.usable(game, number) then return nil, "that item does nothing in the field" end
+  N.use(game, number, slot)
+  return true
+end
+
 function M.mapOverview(N, game)
   local view, markers = N.overview(game)
   if not view then return nil, "no overworld" end

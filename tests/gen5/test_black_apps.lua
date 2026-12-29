@@ -125,7 +125,7 @@ g.buy=true
 for _=1,2 do g:press("a") end
 T.check(p.money==2250 and p.potions==1,"shop confirms one purchase")
 g:press("b")
-run(Apps.pc)
+run(require("src.core.game5.menu.Services").pc)
 g:press("down")
 g:press("a")
 g:press("up")

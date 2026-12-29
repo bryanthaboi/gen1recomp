@@ -528,7 +528,7 @@ when there is no corresponding object, such as a trainer in a wild battle.
 | `happiness.changed` | `mon, event, reason, delta, from, to` with a `reason` of `step` or `event` | Same |
 | `breeding.egg_created` | `egg, mother, father, compatibility, stepsToEgg`. An Egg that is a gift has no parents | Same |
 | `egg.hatched` | `mon, egg, slot, species, nickname` | Same |
-| `pokerus.infected` | `party, slot, mon, strain, days, source` with a `source` of `contracted` or `spread` | Pokérus doesn't spread in the port yet |
+| `pokerus.infected` | `party, slot, mon, strain, days, source` with a `source` of `contracted` or `spread` | Same |
 | `roamer.moved` | `index, slot, species, from, to, reason` with a `reason` of `connection` or `jump` | Same. `reason` is always `jump`, and `from` or `to` is absent while it is away from every route |
 | `roamer.encountered` | `index, slot, species, level, mapId` | Same |
 
@@ -804,6 +804,23 @@ two are stat names, and absent for a nature that changes nothing.
 `mod.world:describe("ability", id)` returns `id, name, description`. Without an
 ID, either one returns the whole list. Check `mod:supports("world", "describe")`
 in a mod that also runs on older games, which don't have the call.
+
+### Bag
+
+`mod.world:bag()` lists the pockets in the game's own order, each with
+`id, name, items`. An item has `id, name, count, usable`. `usable` says
+whether it does anything in the field.
+
+- HeartGold: `ITEMS`, `MEDICINE`, `BALLS`, `TMS_HMS`, `BERRIES`, `MAIL`,
+  `BATTLE_ITEMS`, `KEY_ITEMS`.
+- Black: `ITEMS` (Poké Balls too), `MEDICINE`, `TMS_HMS`, `BERRIES`, `KEY_ITEMS`.
+
+`mod.world:useItem(id, {slot = n})` uses one the way the Bag does, with its
+messages, evolutions and the `item.use` hook. `slot` is the party member it
+is for. Leave it out and the player picks. The player also picks a move to
+forget or to restore. It returns `true` once the use has started. An unknown
+item, one the player doesn't have, one without a use in the field, an Egg and a
+busy world return `nil, reason`. The field comes back on its own afterwards.
 
 ### World calls
 
