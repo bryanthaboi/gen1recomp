@@ -10,7 +10,7 @@ UnifiedWorld.METHODS = {
 }
 
 -- HeartGold and Black only.
-UnifiedWorld.DS_METHODS = { "describe", "bag", "useItem", "picture" }
+UnifiedWorld.DS_METHODS = { "describe", "bag", "useItem", "picture", "townMap", "isBusy" }
 UnifiedWorld.ALL = {}
 
 local METHOD_SET, DS_ONLY = {}, {}

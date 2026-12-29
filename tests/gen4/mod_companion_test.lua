@@ -121,6 +121,37 @@ for _,row in ipairs({{"pokemon","PIKACHU",{side="back",shiny=true,gender="female
   local art,why=w:picture(row[1],row[2],row[3])
   T.check(art and art.image and art.quad and art.width>0 and art.height>0,row[1].." "..tostring(row[2])..": "..tostring(why))
 end
+
+r.p.mapUnlock=0
+local function named(map,name) for _,place in ipairs(map.places) do if place.name==name then return place end end end
+local Spawns=require("src.core.game4.field.Spawns")
+local Ids=require("src.mods.gen4.Ids")
+local violet=tostring(Spawns[Spawns.town(Ids.mapNumber("VIOLET"))].flag)
+r.p.flags[violet]=nil
+local map=w:townMap()
+T.check(map and map.x>0 and map.x<map.width and map.y>0 and map.y<map.height,"the player is on the town map")
+local town=named(map,"Violet City")
+T.check(town and town.region=="JOHTO" and town.visited==false and town.fly==false,"a town nobody visited")
+T.check(not named(map,"Pallet Town"),"Kanto is a secret")
+r.p.flags[violet]=true
+town=named(w:townMap(),"Violet City")
+T.check(town.visited and town.fly,"and once it was")
+r.p.mapUnlock=2
+local pallet=named(w:townMap(),"Pallet Town")
+T.check(pallet and pallet.region=="KANTO" and not pallet.fly,"Kanto later")
+r.p.flags[tostring(Spawns[Spawns.town(Ids.mapNumber(pallet.mapId))].flag)]=true
+pallet=named(w:townMap(),"Pallet Town")
+T.check(pallet.visited and not pallet.fly,"nobody flies there from Johto")
+map.draw(0,0,1)
+
+T.same({w:isBusy()},{false},"nobody is busy")
+game.dialog="Hello"
+T.same({w:isBusy()},{true,"dialog"},"a dialog")
+game.dialog=nil
+game.battle={}
+T.same({w:isBusy()},{true,"battle"},"a battle")
+game.battle=nil
+
 local seen,whom
 local DSHost=require("src.mods.DSHost")
 local opened=DSHost.game

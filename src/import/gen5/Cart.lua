@@ -72,14 +72,14 @@ local release, transform, ship, cutins = "a/2/0/4", "a/2/1/8", "a/2/1/7", "a/1/1
 local weather, weatherLight = "a/0/5/6", "a/0/6/2"
 local townMap, readyList = "a/0/8/6", "a/1/2/8"
 local dowsing, dark, darkShape = "a/1/9/5", "a/1/4/9", "a/0/7/4"
-local mail = "a/1/5/5"
+local mail, summary = "a/1/5/5", "a/0/7/8"
 local phrases, wordEntry = "phrase_tables", "a/0/4/3"
 local terminal = "a/0/9/6"
 Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street, switches,
   cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue, musical, trades, terrain,
   babies, eggMoves, residents, buildings, shops, outbreaks, boards, news, boardModel, forecast, songLayers, ruins, collectors, storms, release, transform, ship, cutins, railMap,
   testResult, phrases, wordEntry, weather, weatherLight, terminal, townMap, readyList,
-  dowsing, dark, darkShape, mail}
+  dowsing, dark, darkShape, mail, summary}
 local eggError = "Missing or damaged egg data. Please re-import Black."
 local boardError = "Missing or damaged bulletin board data. Please re-import Black."
 local creditsError = "Missing or damaged credits data. Please re-import Black."
@@ -169,6 +169,7 @@ local layouts = {
       "RLCN",3008,4530,3492,1579,1800,1883,1811,816,1419,2346,1574,1111,738,961,
       783,624,488,622,670,404,638,791,690,492,263,360,896,"RLCN",90,472,857,
       "RLCN",814,"RECN","RNAN","RLCN"}},
+  [summary] = {size=170496, message="Missing or damaged Summary data. Please re-import Black.", members={}},
   [readyList] = {size=56992, message="Missing or damaged Ready button data. Please re-import Black.",
     members={"RLCN","RNAN","RECN","RGCN","RLCN","RGCN","RLCN","RCSN"}},
   [terminal] = {size=52720, message="Missing or damaged Global Terminal data. Please re-import Black.",
@@ -214,6 +215,10 @@ for i, show in ipairs(shows) do
   layouts[path] = {size=show.size, count=6, message=musicalError, show=i}
 end
 for i = 1, 24 do layouts[boards].members[i] = 124 end
+for _, run in ipairs({{"RLCN",7},{"RGCN",55},{"RCSN",15},{"RECN",51},{"RNAN",51}}) do
+  local list = layouts[summary].members
+  for _ = 1, run[2] do list[#list+1] = run[1] end
+end
 for i = 1, 53 do layouts[cutins].members[i] = 36 end
 for i = 3, 36 do layouts[boardModel].members[i] = i < 17 and "BTA0" or "BTP0" end
 local files = {}
