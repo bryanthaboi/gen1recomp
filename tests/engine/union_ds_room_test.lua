@@ -1,0 +1,68 @@
+package.path = "./?.lua;./?/init.lua;" .. package.path
+love = love or require("tests.love_stub")
+
+local fails, count = 0, 0
+local function check(cond, line)
+  count = count + 1
+  if not cond then
+    fails = fails + 1
+    print("FAIL " .. line)
+  end
+end
+
+local Protocol2 = require("src.online.Protocol2")
+local Wire = require("src.link.Wire")
+
+local profile = { engine = 5, version = "black", fingerprint = "00", rulesetId = "union", kind = "vanilla" }
+local join = Protocol2.plazaJoin("union", profile, { name = "A", version = "black" }, 40, { xgen = 2, caps = { gens = {} } })
+check(join.xgen == 2, "a join keeps level 2")
+check(join.profile.engine == 5, "a join keeps a Gen 5 profile")
+check(Protocol2.lobbyHello({ profiles = {}, xgen = 2 }).xgen == 2, "a hello keeps level 2")
+check(Wire.avatar({ name = "A", version = "black", gen = 5 }).gen == 5, "an avatar keeps Gen 5")
+local snap = Wire.xgSnapshot({ mode = "battle", rev = 1, gens = { 4, 5 } })
+check(snap.gens[1] == 4 and snap.gens[2] == 5, "a room keeps both generations")
+
+local HOSTS = {
+  { module = "src.ui.union.ds.Host4", entry = { 8, 14 }, x0 = 1, x1 = 15, y0 = 3, y1 = 14,
+    fixed = { { 3, 3 }, { 1, 3 }, { 15, 3 }, { 1, 14 }, { 15, 14 } } },
+}
+
+for _, h in ipairs(HOSTS) do
+  local Host = require(h.module)
+  local solid = {}
+  local function put(x, y, what)
+    check(not solid[x .. "," .. y], ("%s stands alone at %d,%d"):format(what, x, y))
+    solid[x .. "," .. y] = true
+  end
+  put(Host.ATTENDANT.x, Host.ATTENDANT.y, "the attendant")
+  put(Host.BOARD.x, Host.BOARD.y, "the board")
+  for _, at in ipairs(h.fixed) do put(at[1], at[2], "a taken cell") end
+  local spots = { Host.ATTENDANT, Host.BOARD }
+  for slot = 1, 40 do
+    local x, y, dir = Host.cell(nil, slot)
+    check(x and dir, "slot " .. slot .. " has a place")
+    put(x, y, "slot " .. slot)
+    spots[#spots + 1] = { x = x, y = y }
+  end
+  check(Host.cell(nil, 41) == nil, "there is no slot 41")
+  check(not solid[h.entry[1] .. "," .. h.entry[2]], "the way in stays free")
+  local seen, queue = { [h.entry[1] .. "," .. h.entry[2]] = true }, { h.entry }
+  while queue[1] do
+    local at = table.remove(queue, 1)
+    for _, d in ipairs({ { 0, 1 }, { 0, -1 }, { 1, 0 }, { -1, 0 } }) do
+      local x, y = at[1] + d[1], at[2] + d[2]
+      local key = x .. "," .. y
+      if x >= h.x0 and x <= h.x1 and y >= h.y0 and y <= h.y1 and not solid[key] and not seen[key] then
+        seen[key] = true
+        queue[#queue + 1] = { x, y }
+      end
+    end
+  end
+  for i, at in ipairs(spots) do
+    check(seen[at.x .. "," .. at.y + 1] or seen[at.x .. "," .. at.y - 1] or seen[at.x + 1 .. "," .. at.y]
+      or seen[at.x - 1 .. "," .. at.y], ("a full room leaves a way to spot %d at %d,%d"):format(i, at.x, at.y))
+  end
+end
+
+print(("%d checks, %d failures"):format(count, fails))
+os.exit(fails == 0 and 0 or 1)
