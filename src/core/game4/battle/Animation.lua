@@ -71,7 +71,7 @@ local function emit(b,a)
         -- Somebody else's Chatot, or a copy of one, was taught nothing.
         local id=e.id
         if e.mon.species==441 and Chatot.speaks(id) and not Chatot.own(b,e.mon) then id="plain" end
-        audio:cry(Forms.voice(e.mon),id)
+        audio:cry(Forms.voice(e.mon),id,127)
       elseif e.kind=="stop" then audio:stopEffect(e.id)
       elseif e.kind~="pan" then audio:effect(e.id) end
     end
@@ -243,7 +243,7 @@ end
 function Animation.send(b,mon,how)
   if not b.animated then
     if b.audio and b.audio.cry then
-      b.audio:cry(Forms.voice(mon),mon.species==441 and not Chatot.own(b,mon) and "plain" or nil)
+      b.audio:cry(Forms.voice(mon),mon.species==441 and not Chatot.own(b,mon) and "plain" or nil,127)
     end
     return
   end

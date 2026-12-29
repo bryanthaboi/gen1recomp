@@ -5,9 +5,9 @@ local S = require("tests.harness").suite("HeartGold sound driver")
 local kinds
 local function player(code, channels)
   local archive = {}
-  function archive.sequence() return code, 0, 1, 64, channels end
+  function archive.sequence() return code, 0, 127, 64, channels end
   function archive.instrument(_, _, program, key)
-    return {kind = kinds and kinds[program], wave = {[0]=1, 1, 1, 1, 1, size=4, loop=0, rate=4000},
+    return {kind = kinds and kinds[program], wave = {[0]=1, 1, 1, 1, 1, size=4, loop=0, timer=4096},
       root = 60, pan = 0, attack = 127, decay = 127, sustain = 1, release = 127, key = key}
   end
   return Sequence.new(archive, 0)
@@ -30,7 +30,7 @@ local function run(seq, steps, each)
 end
 local function start(...) at = 0; return player(string.char(...)) end
 -- The pitch of a voice in 64ths of a semitone above its instrument's own.
-local function pitch(v) return math.floor(768 * math.log(v.increment * Sequence.rate / 4000) / math.log(2) + 0.5) end
+local function pitch(v) return math.floor(768 * math.log(v.increment * 8) / math.log(2) + 0.5) end
 local function keys(code, ticks, channels)
   local out, last = {}, nil
   at = 0
@@ -146,6 +146,21 @@ if path and path ~= "" then
   end
   local safari = play(1353, 75)
   S.check(safari.looped and #safari.voices > 0, "the Safari Zone's other song goes round")
+  -- What the original writes to the sound chip in Cherrygrove City after five
+  -- seconds: channel, volume, divider, place and timer of the notes that begin.
+  local city = Sequence.new(archive, 1019)
+  at = 0
+  run(city, 978)
+  local notes = {}
+  for _, v in ipairs(city.voices) do
+    if v.age == 1 then
+      local place = v.right / (v.left + v.right) * 128
+      notes[#notes + 1] = table.concat({v.channel, v.loud, math.floor(place + 0.5), 65536 - 512 / v.increment}, " ")
+    end
+  end
+  table.sort(notes)
+  S.same(notes, {"13 432 103 64969", "15 840 56 64821", "4 404 40 64968", "5 512 64 64829", "7 656 13 64968",
+    "9 95 82 41548"}, "the notes of a chord")
   local bad = {}
   for id = 1000, 2377 do
     if pcall(archive.sequence, archive, id) and not pcall(play, id, id < 1361 and 4 or 1) then bad[#bad + 1] = id end

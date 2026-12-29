@@ -6,11 +6,11 @@ local fixture = {}
 function fixture.sequence(_, target)
   local selection = target == nil and "" or string.char(0xcc, target)
   local depth = target == 2 and 15 or 20
-  return selection .. string.char(0xca, depth, 0xcb, 16, 0xe0, 4, 0, 60, 127, 96, 0xff), 0, 0.5
+  return selection .. string.char(0xca, depth, 0xcb, 16, 0xe0, 4, 0, 60, 127, 96, 0xff), 0, 64
 end
 function fixture.instrument()
   return {
-    wave = {[0]=1, 1, 1, 1, 1, size=4, loop=0, rate=4000},
+    wave = {[0]=1, 1, 1, 1, 1, size=4, loop=0, timer=4096},
     root = 60, pan = 0, attack = 127, decay = 100, sustain = 1, release = 127,
   }
 end
@@ -30,10 +30,8 @@ end
 local function near(a, b, label) S.check(math.abs(a - b) < 1e-10, label) end
 -- The first sample of a control step, counted from the first one.
 local function frame(step) return math.ceil(step * Sequence.rate / Sequence.control) + 1 end
-local function level(l, r) return math.sqrt(l*l + r*r) end
+local function level(l, r) return l + r end
 local function pan(l, r) return 128 * r / (l + r) end
--- How loud a voice at a hardware position is: a straight line between speakers.
-local function place(p) return 0.5 * math.sqrt(2) / 128 * math.sqrt((128 - p) ^ 2 + p ^ 2) end
 local function test(target, atPeak, atTrough)
   local l, r, position = render(target, 5000)
   local baseline, peak, trough = frame(3), frame(12), frame(28)
@@ -41,15 +39,16 @@ local function test(target, atPeak, atTrough)
   near(pan(l[baseline], r[baseline]), 64, "LFO delay preserves pan")
   for _, point in ipairs({{peak, atPeak}, {trough, atTrough}}) do
     local i, value = point[1], point[2]
-    near(level(l[i], r[i]), target == 1 and value or place(value), "only volume LFO changes gain")
+    near(level(l[i], r[i]), target == 1 and value or 0.5, "only volume LFO changes gain")
     near(pan(l[i], r[i]), target == 2 and value or 64, "only pan LFO changes stereo position")
   end
   near(position, 5000 / 8 % 4, "amplitude modulation leaves sample pitch unchanged")
   local lc, rc = render(target, 137)
   S.same({lc, rc}, {l, r}, "modulation independent of buffer boundaries")
 end
--- The gain of one half is 60.2 tenths of a decibel. The volume LFO adds whole ones.
-test(1, 0.5 * 10 ^ (9 / 200), 0.5 * 10 ^ (-10 / 200))
+-- A volume of 64 is 60 tenths of a decibel down, and its register is 64. The
+-- LFO makes that 51 and 70, where the register counts halves.
+test(1, 71 / 128, 114 / 256)
 test(2, 71, 56)
 local _, _, pitch = render(0, 5000)
 local _, _, default = render(nil, 5000)
@@ -67,21 +66,21 @@ end
 -- Count whole cycles in equal amounts of device time at each game speed.
 local tones={}
 function tones.sequence()
-  return string.char(60,127,24,0x80,24,72,127,24,0xff),0,1
+  return string.char(60,127,24,0x80,24,72,127,24,0xff),0,127
 end
 function tones.instrument()
   local v=fixture.instrument()
-  v.wave={[0]=0,1,0,-1,0,size=4,loop=0,rate=1024}
+  v.wave={[0]=0,1,0,-1,0,size=4,loop=0,timer=16384}
   return v
 end
 local function cycles(wave,offset)
   local n=0
-  for i=offset+1,offset+1500 do if wave[i]>0 and wave[i+1]<=0 then n=n+1 end end
+  for i=offset+1,offset+1536 do if wave[i]>0 and wave[i+1]<=0 then n=n+1 end end
   return n
 end
 for _,speed in ipairs({1,2,3,4}) do
-  local start=math.ceil(16000/speed)
-  local l=block(Sequence.new(tones,0),start+1501,speed)
+  local start=math.ceil(16368/speed)
+  local l=block(Sequence.new(tones,0),start+1537,speed)
   S.eq(cycles(l,0),12,"original pitch at "..speed.."x")
   S.eq(l[start-1],0,"rest follows the faster beat at "..speed.."x")
   S.eq(cycles(l,start),24,"second note starts on the faster beat at "..speed.."x")
@@ -107,7 +106,7 @@ end
 
 local envelope={}
 function envelope.sequence()
-  return string.char(0xe1,120,0,60,127,25,0xff),0,1
+  return string.char(0xe1,120,0,60,127,25,0xff),0,127
 end
 function envelope.instrument()
   local v=fixture.instrument()
@@ -123,7 +122,7 @@ end
 -- At the highest legal tempo a sample can span several complete ticks.
 local rapid={}
 function rapid.sequence()
-  return string.char(0xe1,0,4,0x80,1,0x94,3,0,0),0,1
+  return string.char(0xe1,0,4,0x80,1,0x94,3,0,0),0,127
 end
 local fast=Sequence.new(rapid,0)
 local elapsed=0
