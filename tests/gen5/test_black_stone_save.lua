@@ -4,6 +4,10 @@ love.audio=nil
 local T=require("tests.harness").suite("Black cave stone saves")
 local Services=require("src.core.game5.Services")
 
+local TownMap=require("src.core.game5.menu.TownMap")
+TownMap.places=function() return {{zone=389,fly=true,flag=2480}} end
+TownMap.name=function() return "Nuvema Town" end
+
 -- Escape Rope and Fly place the player directly, outside Script.enter.
 do
   local stones={map="zone:195",[0]={x=12,y=39}}
@@ -12,7 +16,7 @@ do
     services={stones=stones,escape={zone=194,anchor=0},visited={[389]=true}}}
   local g={player=p,field={}}
   function g.field.warp() return {map="zone:194"} end
-  function g.field.zone() return {id=389,matrix={owners=true}} end
+  function g.field.zone() return {id=389,matrix={owners=true},fly=true} end
   function g.field.mapName() return "town" end
   function g.field.tile() return g.blocked and "wall" or "floor" end
   function g:place(target) self.player.map=target.map end
