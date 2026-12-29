@@ -42,6 +42,7 @@ Cart.paths = {
   "a/0/9/3", "a/1/2/6", -- trainer teams, wild encounters
   "a/0/9/0", "a/0/9/1", -- trainer quote pairs and offsets
   "a/0/0/8", "a/0/1/4", "a/0/4/9", "a/1/2/5", -- maps, textures, actors, zone events
+  "a/0/6/0", "a/1/0/8", -- field cameras and their limits
   "a/0/0/9", "a/0/1/2", "a/0/4/8", -- map matrices, zone headers, actor model table
   "a/1/7/6", "a/1/7/7", "a/2/2/9", "a/2/3/0", -- buildings
   Cart.menuTables, -- machine moves and menu graphics indices from the program
