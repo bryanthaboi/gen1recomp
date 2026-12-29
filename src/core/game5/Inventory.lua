@@ -48,7 +48,7 @@ function Inventory.info(cart,id)
   if not cart.items[id] then
     local r=Binary.reader(cart:member("a/0/2/4",id))
     local pocket=bit.band(bit.rshift(r.u16(8),7),7)
-    local item={price=r.u16(0)*10,pocket=pocket}
+    local item={price=r.u16(0)*10,pocket=pocket,kind=r.u8(13)}
     if r.u8(12)==1 then
       item.cure=r.u8(16)
       item.revive=bit.band(r.u8(17),3)==1

@@ -1,6 +1,7 @@
--- Black's stacked field Bag. Both rendering and touch use the same
--- six-row scroll window in the current pocket.
+-- Black's Bag, overlay 70 (itemmenu.c). The upper screen describes the item
+-- under the cursor, the lower one lists a pocket. Graphics are a/0/8/8.
 local Art = require("src.core.game4.UiArt")
+local Animation = require("src.import.gen5.Animation")
 local Inventory = require("src.core.game5.Inventory")
 local Buttons = require("src.core.game5.menu.Buttons")
 local Mail = require("src.core.game5.Mail")
@@ -8,72 +9,152 @@ local Ready = require("src.core.game5.menu.Ready")
 local Trash = require("src.core.game5.menu.Trash")
 local Bag = {}
 local path,common = "a/0/8/8","a/0/8/3"
+local shown,pockets = 6,5
 local white = {1,1,1}
 local label = {color=white,shadow={0.28,0.28,0.28}}
 local center = {color=white,shadow=label.shadow,align="center"}
 local ink = {color={11/31,10/31,10/31},shadow={20/31,20/31,21/31}}
-local names={use=0,trash=1,give=3,cancel=8,check=16}
+local names={use=0,trash=1,register=2,give=3,walk=6,cancel=8,check=16,deselect=18}
+-- 0x021bba80 and the frames of a/0/8/8 member 13.
+local parts={[0]=4,2,3,1,0}
+local depth={4,0,3,1,2}
+
+local function grey(v) return {v/31,v/31,v/31} end
+-- The rows' palette, a/0/8/8 member 21.
+local plain={color=grey(31),shadow=grey(19)}
+local bright={color=grey(31),shadow=grey(21)}
+local faint={color=grey(21),shadow=grey(16)}
+local hidden={[plain]={color={25/31,15/31,1},shadow={15/31,10/31,18/31}},
+  [bright]={color={29/31,26/31,1},shadow={23/31,18/31,25/31}},
+  [faint]={color={18/31,13/31,21/31},shadow={11/31,8/31,12/31}}}
 
 local function choices(g,id)
   local rows={}
+  local info=Inventory.info(g.cart,id)
   if g.bagPick then rows[1]="use"
   elseif Mail.is(id) then rows={"check","give"}
-  elseif Inventory.usable(g.cart,id) then rows[1]="use" end
+  else
+    if Inventory.usable(g.cart,id) then
+      rows[1]=id==450 and g.player.cycling and "walk" or "use"
+    end
+    if Ready.items[id] then rows[#rows+1]=Ready.has(g.player,Ready.items[id]) and "deselect" or "register" end
+    if info.pocket~=4 and not info.machine then rows[#rows+1]="give" end
+  end
   if not g.bagPick and Trash.allowed(g,id) then rows[#rows+1]="trash" end
   rows[#rows+1]="cancel"
   return rows
 end
 
+local function pocket(g,i)
+  local id=g.items[i]
+  return id and Inventory.info(g.cart,id).pocket
+end
+
+-- The pocket on show, its first and last item, and the first row in view.
 local function window(g)
-  local id=g.items[g.cursor]
-  if not id then return 0,1,0 end
-  local page=Inventory.info(g.cart,id).pocket
-  local first,last=g.cursor,g.cursor
-  while first>1 and Inventory.info(g.cart,g.items[first-1]).pocket==page do first=first-1 end
-  while last<#g.items and Inventory.info(g.cart,g.items[last+1]).pocket==page do last=last+1 end
-  first=math.max(first,math.min(g.cursor-2,last-5))
-  return page,first,math.min(first+5,last)
+  local page=pocket(g,g.cursor) or g.bagPocket or 0
+  local first,last
+  for i=1,#g.items do
+    if pocket(g,i)==page then first,last=first or i,i end
+  end
+  if not first then return page,1,0,1 end
+  local tops=g.bagTops or {}
+  g.bagTops=tops
+  local top=first+(tops[page] or 0)
+  top=math.max(first,math.min(top,last-shown+1))
+  if g.cursor<top then top=g.cursor elseif g.cursor>top+shown-1 then top=g.cursor-shown+1 end
+  tops[page]=top-first
+  return page,first,last,top
+end
+
+-- Shows a pocket at the row it was left on.
+local function turn(g,page)
+  local old,first=window(g)
+  g.bagRows=g.bagRows or {}
+  g.bagRows[old]=g.cursor-first
+  g.bagPocket,g.cursor,g.bagTurned=page,0,g.time
+  local _,from,to=window(g)
+  if to>=from then g.cursor=math.min(to,from+(g.bagRows[page] or 0)) end
+end
+
+-- The item the Bag opens at, 0 for an empty pocket.
+function Bag.first(g)
+  local page=g.bagPage or g.bagPocket or 0
+  g.bagPage,g.bagPocket,g.cursor=nil,page,0
+  local _,first,last=window(g)
+  if last>=first then return math.min(last,first+(g.bagRows and g.bagRows[page] or 0)) end
+  return g.dualScreen and 0 or 1
 end
 
 local function load(g)
   local cart,blue=g.cart,g.player.gender=="boy"
+  local side=blue and -1 or 0
   local a={
-    upper=Art.screen(cart,path,6,7,8,{opaque=true,bank=blue and -1 or 0}),
-    detail=Art.screen(cart,path,17,23,8,{bank=blue and -1 or 0}),
-    shadow=blue and {0.06,0.22,0.5} or {0.62,0.1,0.19},
+    upper=Art.screen(cart,path,6,7,8,{opaque=true,bank=side}),
+    panels={[false]=Art.screen(cart,path,17,23,8,{bank=side}),[true]=Art.screen(cart,path,17,24,8,{bank=side})},
+    shadow=blue and {15/31,18/31,21/31} or {28/31,15/31,18/31},
     lower=Art.screen(cart,path,blue and 3 or 0,blue and 5 or 2,blue and 4 or 1,{opaque=true}),
-    footer=Art.screen(cart,common,28,29,27),
-    row=Art.cell(cart,path,20,19,0,blue and 22 or 21,nil,4),
-    sort=Art.cell(cart,path,38,37,4,39,nil,4),
-    checks={[true]=Art.cell(cart,path,31,30,0,32,nil,4),[false]=Art.cell(cart,path,31,30,1,32,nil,4)},
-    window=Art.tiles(cart,"a/0/0/5",9,3,3,3),
-    buttons=Buttons.new(cart,g.font),parts={},tabs={},items={},frame={},keys={}
+    footer=Art.screen(cart,common,28,29,27),rows={},sort={},marks={},thumbs={},parts={},items={},frame={},keys={},kinds={},
+    window=Art.tiles(cart,"a/0/0/5",9,3,3,3),pulse=assert(Animation.nanr(Art.member(cart,path,25))),
+    buttons=Buttons.new(cart,g.font)
   }
-  for i=0,9 do
+  for i=0,2 do a.rows[i]=Art.cell(cart,path,20,19,0,21,i,4) end
+  for i=0,14 do
     a.parts[i]=Art.cell(cart,path,blue and 15 or 11,blue and 14 or 10,i,blue and 16 or 12,nil,4)
   end
+  for i=0,7 do a.marks[i]=Art.cell(cart,path,31,30,i,32,nil,4) end
+  for i=2,5 do a.thumbs[i]=Art.cell(cart,path,27,26,i,28,nil,4) end
+  for _,i in ipairs({0,4}) do a.sort[i]=Art.cell(cart,path,38,37,i,39,nil,4) end
   for _,i in ipairs({0,1,4,5}) do a.keys[i]=Art.cell(cart,common,20,21,i,19) end
-  for page,cell in pairs({[0]=3,[1]=4}) do a.tabs[page]=Art.cell(cart,path,31,30,cell,32,nil,4) end
   for i=0,8 do a.frame[i]=love.graphics.newQuad(i%3*8,math.floor(i/3)*8,8,8,24,24) end
   return a
+end
+
+-- Bank 3 lines 69 and 71 center the number and the move.
+local function title(g,id)
+  local info=Inventory.info(g.cart,id)
+  if not info.machine then return g.text:get(54,id) end
+  local index=id>=618 and id-525 or id-327
+  local hm=index>92 and id<618
+  local values={hm and tostring(index-92) or ("%02d"):format(index),g.battle:move(info.machine).name}
+  return (g.text:get(3,hm and 71 or 69):gsub("{bd02:0}",""):gsub("　","  ")
+    :gsub("{%x+:(%d)}",function(n) return values[tonumber(n)+1] end))
+end
+
+local function machine(g,a,id)
+  local move=g.battle:move(id)
+  local style={color=white,shadow=a.shadow}
+  local function put(text,x,y) g.font:draw(text,x,y,style) end
+  local none=g.text:get(3,23)
+  put(g.text:get(3,102),8,156)
+  put(g.text:get(3,93),8,176)
+  put(g.text:get(3,91),112,156)
+  put(g.text:get(3,92),112,176)
+  put(g.text:get(3,90),208,156)
+  put(move.power>1 and tostring(move.power) or none,176,156)
+  put(move.accuracy>0 and move.accuracy<=100 and tostring(move.accuracy) or none,176,176)
+  put(tostring(move.pp),232,156)
+  love.graphics.setColor(white)
+  require("src.core.game5.menu.SummaryView").kinds(g,move,82,165,80,184)
 end
 
 local function upper(g,a,id)
   local lg=love.graphics
   lg.draw(a.upper,0,0)
-  if not id or not g.bagDetail then return end
-  lg.draw(a.detail,0,0)
+  lg.draw(a.panels[window(g)==2],0,0)
+  if not id then return end
   if not a.items[id] then
     local tile,pal=Inventory.icon(g.cart,id)
     a.items[id]=Art.tiles(g.cart,"a/0/2/5",tile,pal,4,4)
   end
   lg.draw(a.items[id],116,64)
-  g.font:draw(g.text:get(54,id),128,44,{color=white,align="center",shadow=a.shadow})
-  if Inventory.info(g.cart,id).pocket~=4 then
-    local count=Inventory.count(g.player,id)
-    g.font:draw(g.battle:msg(17,10,count),160,68,{color=white,shadow=a.shadow})
+  local info=Inventory.info(g.cart,id)
+  g.font:draw(title(g,id),128,44,{color=white,align="center",shadow=a.shadow})
+  if info.pocket~=4 and not info.machine then
+    g.font:draw(g.battle:msg(3,131,Inventory.count(g.player,id)),160,68,{color=white,shadow=a.shadow})
   end
   g.font:draw(g.text:get(53,id),16,100,{color=white,spacing=16,shadow=a.shadow})
+  if info.machine then machine(g,a,info.machine) end
 end
 
 local function actions(g,a,id)
@@ -94,30 +175,50 @@ local function actions(g,a,id)
   end
 end
 
+-- 0x021ba4a4. Items show what they are for, TMs a disc, Key Items a box.
+local function mark(g,page,id)
+  if page==0 then
+    local kind=Inventory.info(g.cart,id).kind
+    return kind==4 and 3 or kind==5 and 4 or kind==1 and 5
+  elseif page==2 then return id>=420 and id<618 and 7 or 6
+  elseif page==4 and Ready.items[id] then return Ready.has(g.player,Ready.items[id]) and 0 or 1 end
+end
+
 local function lower(g,a,id)
   local lg=love.graphics
-  local page,first,last=window(g)
+  local page,first,last,top=window(g)
   lg.draw(a.lower,0,0)
-  for _,part in ipairs({4,0,3,2,1}) do
-    local selected=part==(page+4)%5
-    a.parts[part+(selected and 5 or 0)](0,selected and 87 or 80)
+  local opened=g.time-(g.bagTurned or -1)>=5/60
+  for _,i in ipairs(depth) do
+    a.parts[parts[i]+(i==page and (opened and 10 or 5) or 0)](0,80)
   end
-  local y=24
-  for i=first,last do
-    local item=g.items[i]
-    lg.setColor(white)
-    a.row(140,y)
-    if a.tabs[page] then a.tabs[page](116,y) end
-    if page==4 and Ready.items[item] then a.checks[Ready.has(g.player,Ready.items[item])](117,y) end
-    g.font:draw(g.text:get(54,item),140,y-8,item==id and label or {color={0.7,0.7,0.7}})
-    y=y+24
+  for row=0,shown+1 do
+    local i=top+row-1
+    local item=i>=first and i<=last and g.items[i]
+    if item then
+      local y=24*row
+      lg.setColor(white)
+      a.rows[i==g.cursor and 1 or 0](140,y)
+      local cell=mark(g,page,item)
+      if cell then a.marks[cell](116,y) end
+      local info=Inventory.info(g.cart,item)
+      local style=(row<1 or row>shown) and faint or i==g.cursor and bright or plain
+      if info.machine and item>=420 and item<618 then style=hidden[style] end
+      g.font:draw(info.machine and g.battle:move(info.machine).name or g.text:get(54,item),140,y-8,style)
+    end
   end
+  lg.setColor(white)
+  local n=last-first+1
+  if n>shown then
+    a.thumbs[Animation.frame(a.pulse,0,g.time*60).index](248,26+math.floor(116*(top-first)/(n-shown)))
+  end
+  if n<1 then g.font:draw(g.text:get(3,135),144,76,label) end
   lg.setColor(white)
   lg.draw(a.footer,0,0)
   a.keys[4](0,168)
   a.keys[5](120,168)
-  a.sort(146,176)
-  a.checks[Ready.has(g.player,Ready.bag+page)](170,180)
+  a.sort[page~=2 and page~=3 and n>1 and 0 or 4](146,176)
+  if not g.bagPick then Ready.box(g,Ready.bag+page,173,172) end
   a.keys[0](192,168)
   a.keys[1](224,168)
   g.font:draw(g.text:get(55,page),72,172,center)
@@ -137,30 +238,50 @@ function Bag.act(g,action)
   return g:resume(g.items[g.cursor])
 end
 
+local function move(g,down)
+  local _,first,last=window(g)
+  if last<=first then return end
+  g.cursor=g.cursor+(down and 1 or -1)
+  if g.cursor<first then g.cursor=last elseif g.cursor>last then g.cursor=first end
+  g.audio:effect(0x548)
+end
+
 function Bag.press(g,key)
   local id=g.items[g.cursor]
-  local dir=(key=="left" or key=="up") and -1 or (key=="right" or key=="down") and 1
   if key=="start" or key=="b" and not g.bagDetail then
     g.bagDetail=nil
+    g.audio:effect(key=="b" and 0x551 or 0x556)
+    local page,first=window(g)
+    g.bagPocket,g.bagRows=page,g.bagRows or {}
+    g.bagRows[page]=math.max(0,g.cursor-first)
     return g:resume()
   end
-  if not id then return end
   if g.bagDetail then
     local rows=choices(g,id)
-    if dir then
+    if key=="up" or key=="down" then
       for i,row in ipairs(rows) do
         if row==g.bagDetail then
-          g.bagDetail=rows[(i-1+dir)%#rows+1]
-          return
+          g.bagDetail=rows[(i-1+(key=="up" and -1 or 1))%#rows+1]
+          return g.audio:effect(0x548)
         end
       end
     elseif key=="a" or key=="b" then
       local row=key=="a" and g.bagDetail
       g.bagDetail=nil
+      g.audio:effect((not row or row=="cancel") and 0x551 or 0x54d)
+      if row=="register" or row=="deselect" then return Ready.toggle(g.player,Ready.items[id]) end
+      if row=="walk" then row="use" end
       if row and row~="cancel" then return Bag.act(g,row) end
     end
-  elseif dir then g.cursor=(g.cursor-1+dir)%#g.items+1
-  elseif key=="a" then g.bagDetail=choices(g,id)[1] end
+  elseif key=="left" or key=="right" then
+    g.audio:effect(0x7d9)
+    return turn(g,(window(g)+(key=="right" and 1 or -1))%pockets)
+  elseif not id then return
+  elseif key=="up" or key=="down" then return move(g,key=="down")
+  elseif key=="a" then
+    g.audio:effect(0x54c)
+    g.bagDetail=choices(g,id)[1]
+  end
 end
 
 function Bag.tap(g,x,y)
@@ -175,16 +296,29 @@ function Bag.tap(g,x,y)
   if y>=168 then
     if x>=192 then return g:press("b") end
     if x<144 then return g:press(x<72 and "left" or "right") end
-    if x>=168 and not g.bagPick then Ready.toggle(g.player,Ready.bag+window(g)) end
+    if x>=168 and not g.bagPick then Ready.toggle(g.player,Ready.bag+(window(g))) end
     return
   end
-  if x<116 then return g:press(x<58 and "left" or "right") end
+  if x<116 then return Bag.touch(g,x,y) end
   if y<12 then return end
   local row=math.floor((y-12)/24)
-  local _,first,last=window(g)
-  if first+row<=last then
-    g.cursor=first+row
+  local _,first,last,top=window(g)
+  if first<=last and row<shown and top+row<=last then
+    g.cursor=top+row
     return g:press(x<136 and not g.bagPick and Ready.items[g.items[g.cursor]] and "y" or "a")
+  end
+end
+
+-- 0x021bba04, the pockets by top, bottom, left and right.
+local spots={{100,147,0,36},{105,144,37,73},{94,128,74,111},{56,93,64,115},{40,104,0,63}}
+
+function Bag.touch(g,x,y)
+  for i,spot in ipairs(spots) do
+    if y>=spot[1] and y<=spot[2] and x>=spot[3] and x<=spot[4] then
+      if window(g)==i-1 then return end
+      g.audio:effect(0x7d9)
+      return turn(g,i-1)
+    end
   end
 end
 

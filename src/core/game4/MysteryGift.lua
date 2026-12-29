@@ -2,6 +2,7 @@
 -- save keeps, and what the deliveryman hands over.
 -- Reference: pokeheartgold's mystery_gift.c, scrcmd_mystery_gift.c and
 -- lock_capsule_card.c (MysteryGift_CheckCanReceive).
+local Cart = require("src.import.gen4.Cart")
 local Egg = require("src.core.game4.field.Egg")
 local EventMons = require("src.core.game4.EventMons")
 local Identity = require("src.core.game4.Identity")
@@ -15,6 +16,7 @@ local MON, ITEM, EGG = 1, 3, 7
 local CLASSIC, PREMIER = "78", "79" -- ribbons
 local bank = 209
 local ENIGMA_STONE, ARCEUS, CHERISH_BALL = 536, 493, 16
+local HEARTGOLD = 7
 -- Var 0x4043 with this number in it opens the scene of the Enigma Stone.
 local enigmaVar, enigmaKey = 0x4043, 0x06F2
 local arceusVar = 0x404C
@@ -286,7 +288,8 @@ function MysteryGift.mon(cart, p, gift, random)
   mon.ribbons = gift.ribbon ~= false and {[gift.ribbon or CLASSIC]=true} or nil
   Memo.met(p, mon)
   mon.metLocation = 3000 + (gift.place or EVENT)
-  mon.metGame = gift.metGame or gift.older and 10 or nil
+  local origin = gift.metGame or gift.older and 10 or HEARTGOLD
+  mon.metGame = origin ~= Cart.gameVersionId(cart) and origin or nil
   return mon
 end
 

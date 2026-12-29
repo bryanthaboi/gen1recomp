@@ -869,7 +869,7 @@ function Game5:press(key)
   elseif m=="dialogue" then
     if key=="a" or key=="b" or key=="start" then
       if self:printing() then self:printAll()
-      elseif not (self.evolution and self.audio:fanfarePlaying()) then
+      elseif not ((self.evolution or self.stage) and self.audio:fanfarePlaying()) then
         self.audio:effect(1351)
         self:resume()
       end
@@ -1122,7 +1122,7 @@ function Game5:step(dt)
       end
     end
     Route.update(self,dt)
-  elseif self.mode=="dialogue" and Input:isDown("b") and not self.evolution then
+  elseif self.mode=="dialogue" and Input:isDown("b") and not self.evolution and not self.stage then
     self.waited=self.waited+dt
     if self.waited>=0.28 then self:resume() end
   elseif self.mode=="battle" then

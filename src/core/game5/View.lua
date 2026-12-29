@@ -83,7 +83,7 @@ local function message(g,lines,limit)
   local system=voice(g)=="system"
   local top=high(g) and 0 or 144
   local field=g.background=="field"
-  local x=(g.evolution or field and g.mode=="name") and 8 or field and 16 or 12
+  local x=(g.evolution or g.stage or field and g.mode=="name") and 8 or field and 16 or 12
   local age=limit and g.pageAt and floor((g.time-g.pageAt)*60+1e-6) or 8
   if g.mode=="closeText" then age=math.max(0,7-floor((g.time-g.since)*60+1e-6)) end
   -- ov021 TALKMSGWIN_UpdateBalloon opens in quarters from the speaker's
@@ -106,7 +106,7 @@ local function message(g,lines,limit)
       lg.setColor(251/255,251/255,251/255)
       lg.polygon("fill",sx,sy,base-8,y,base+8,y)
     end
-    frame(g,0,top,256,48,g.mode~="name" and not growing)
+    frame(g,0,top,256,48,g.mode~="name" and not growing and not g.stage)
   end
   if sx and not g.scrollFrom and age<8 then lg.pop() return end
   if g.scrollFrom and age<4 then
@@ -140,7 +140,7 @@ local function message(g,lines,limit)
       else label(g.font,s,x,y) end
     else g.font:draw(s,x,top+8+(i-1)*16,{color=ink,shadow=shadow}) end
   end
-  if limit and limit>=0 then
+  if limit and limit>=0 and not g.stage then
     if system then lg.polygon("fill",240,top+33,248,top+33,244,top+38)
     else lg.draw(g.arrow,field and 240 or 237,top+32+floor(1.5*sin(6*g.time))) end
   end
@@ -180,7 +180,7 @@ local function confirmation(g)
   local story=field or g.background=="starter"
   local rows={}
   for i=1,2 do rows[i]=story and g.text:get(430,21+i,true) or g.text:get(44,18+i) end
-  require("src.core.game5.menu.Box").yesNo(g,field and 184 or 168,field and 72 or 96,rows,g.cursor,g.speaker=="system")
+  require("src.core.game5.menu.Box").yesNo(g,(field or g.stage) and 184 or 168,(field or g.stage) and 72 or 96,rows,g.cursor,g.speaker=="system")
 end
 
 local function location(g,p)
@@ -485,7 +485,7 @@ local function screen(g,index)
   if m=="testResult" then return require("src.core.game5.script.Institute").draw(g,index) end
   if m=="cruise" then return require("src.core.game5.field.Cruise").draw(g,index) end
   if m=="drawbridge" then return require("src.core.game5.field.Drawbridge").draw(g,index) end
-  if g.stage and m~="services" then return g.stage.screen.stage(g,index) end
+  if g.stage and m~="services" then return g.stage.screen.stage(g,index,{message=message,confirmation=confirmation}) end
   if g.evolution and m~="services" then
     return require("src.core.game5.Evolution").draw(g,index,{message=message,confirmation=confirmation})
   end
