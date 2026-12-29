@@ -106,7 +106,7 @@ end
 
 -- worn holds Props by slot 0..8. Kinds 2 and 3 leave the hand once used.
 -- moves holds the running effect of a used Prop.
-function Body:draw(id,time,back,angle,flip,worn,moves)
+function Body:draw(id,time,back,angle,flip,worn,moves,shut)
   local lg,marks=love.graphics,self:markers(id,time,back)
   local feet,center=assert(marks[4],missing),assert(marks[5],missing)
   lg.push()
@@ -129,7 +129,7 @@ function Body:draw(id,time,back,angle,flip,worn,moves)
     end
   end
   wear(0,8,true)
-  self.art:sprite(id,0,0,1,time,back,true)
+  self.art:sprite(id,0,0,1,time,back,true,nil,nil,shut)
   wear(0,6,false)
   wear(7,8,false)
   lg.pop()

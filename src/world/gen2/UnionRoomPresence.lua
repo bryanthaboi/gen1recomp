@@ -84,32 +84,7 @@ function Entity:fade()
   end
 end
 
-local heights = setmetatable({}, { __mode = "k" })
-
-function P.artHeight(entry)
-  if not entry or entry.standin then return Avatars.STANDIN_H end
-  local hit = heights[entry]
-  if hit then return hit end
-  local h = entry.h
-  local id = Avatars.imageData(entry)
-  local rect = entry.rects and entry.rects[0]
-  if id and id.getPixel and rect then
-    local gb = entry.layout ~= "gba"
-    for y = 0, rect.h - 1 do
-      local opaque = false
-      for x = 0, rect.w - 1 do
-        local r, _, _, a = id:getPixel(rect.x + x, rect.y + y)
-        if (gb and r <= 0.83) or (not gb and a > 0) then opaque = true break end
-      end
-      if opaque then
-        h = rect.h - y
-        break
-      end
-    end
-  end
-  heights[entry] = h
-  return h
-end
+P.artHeight = Avatars.artHeight
 
 function Entity:height()
   return P.artHeight(self.avatar)

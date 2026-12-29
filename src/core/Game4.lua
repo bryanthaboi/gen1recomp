@@ -67,6 +67,7 @@ local Identity = require("src.core.game4.Identity")
 local Days = require("src.core.game4.field.Days")
 local Phone = require("src.core.game4.field.Phone")
 local UnionRoom = require("src.core.game4.field.UnionRoom")
+local Plaza = require("src.core.game4.field.UnionPlaza")
 local Sound = require("src.core.game4.field.Sound")
 local MapMusic = require("src.core.game4.field.MapMusic")
 local Poison = require("src.core.game4.field.Poison")
@@ -745,6 +746,7 @@ function Game4:action(key)
   if self.motion and self.motion.update then return end
   if self.pc then return self.pc:action(key) end
   if self.namingScreen then return self.namingScreen:action(key=="escape" and "start" or key) end
+  if self.unionUi and not self.menu then return Plaza.key(self,key) end
   if Choices.action(self,key) then return end
   if self.list then
     local l=self.list
@@ -857,6 +859,7 @@ local function fieldReady(self)
   local events=self.events
   return self.player and events and not (events.thread or events.checkFrame or self.title or self.battle
     or self.dialog or self.list or self.pc or self.namingScreen or self.choice or self.fade or self.deferred
+    or self.unionRoom and self.unionRoom.open
     or self.scene:lifting())
 end
 
@@ -899,6 +902,7 @@ function Game4:step(dt)
     if not (self.motion and self.motion.update) then Wander.update(self,dt) end
   end
   Phone.sound(self,dt)
+  Plaza.step(self,dt)
   DSHost.step(self,dt)
   Input:step()
   if self.menu and self.menu.recomp and self.menu.recomp:captureInput() then return end
@@ -1023,6 +1027,7 @@ function Game4:field()
   love.graphics.push("all")
   love.graphics.scale(2)
   if self.motion and self.motion.card then self.motion:draw() end
+  if self.unionRoom and (self.dualScreen or not self.menu) then self.unionRoom:drawTags() end
   local chooses=Choices.list(self)
   if self.dualScreen and (self.menu or self.list and not chooses) then
     Menu.drawStrip(self)
@@ -1036,6 +1041,7 @@ function Game4:field()
     Menu.drawLower(self)
     self.hud:fade(self,true)
   end
+  if not self.menu then Plaza.draw(self) end
   love.graphics.pop()
 end
 
@@ -1081,6 +1087,7 @@ end
 
 function Game4:pointer(x, y)
   local ux,uy=x,y
+  if self.unionUi and not self.menu and not self.pc then return Plaza.pointer(self,x,y) end
   if self.dualScreen then
     x,y=Preferences.touch(ux,uy,true,true)
     if x then

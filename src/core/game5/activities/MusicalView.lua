@@ -202,11 +202,27 @@ local function drawInner(g, stage, index)
   if index == nil then drawControls(g, stage, false) end
 end
 
+-- Overlay 132 +0x356 fades in over six ticks. State 4 at +0x3c4 then
+-- counts to 60 before the show. The fade at +0x39a ends it.
+MusicalView.lead = 67
+
+function MusicalView.shade(stage)
+  local shown = MusicalView.lead - (stage.lead or 0)
+  if shown < 6 then return 1 - shown / 6 end
+  return stage.fade and math.min(1, (7 - stage.fade) / 6) or 0
+end
+
 function MusicalView.draw(g, index)
   local stage = g and g.musical
   if not stage or stage.error then return end
   local ok, err = pcall(drawInner, g, stage, index)
-  if not ok then stage.error = tostring(err) end
+  if not ok then stage.error = tostring(err) return end
+  local shade = MusicalView.shade(stage)
+  if shade > 0 then
+    love.graphics.setColor(0, 0, 0, shade)
+    love.graphics.rectangle("fill", 0, 0, 256, 192)
+    love.graphics.setColor(1, 1, 1, 1)
+  end
 end
 
 return MusicalView

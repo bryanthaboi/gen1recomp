@@ -856,12 +856,12 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   side()
   local flat={0,0}
   self.shader:send("sprite",flat)
-  local function billboard(pose,dx,dy,bz,jump,size)
+  local function billboard(pose,dx,dy,bz,jump,size,alpha)
     local q=1-inv*(bz*cos+dy*sin)
     if q<=camera.near*inv or cos<=inv*bz then return end
     local scale=1/q
     size=size or 1
-    g.setColor(1,1,1,1)
+    g.setColor(1,1,1,alpha or 1)
     self.shader:send("offset", {dx,dy,bz})
     self.shader:send("sprite",{pose.height*size,jump})
     g.draw(pose.image,dx*scale,(bz*sin-dy*cos-jump)*scale,
@@ -918,7 +918,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     if a.surf then dy,bz=dy+swim+4,bz+4 end
     -- Ho-Oh and Lugia never stop gliding.
     local ticks=a.runTick or (sprite==425 or sprite==426) and time*30 or nil
-    local pose=self.actors:image(sprite,a.dir,a.frame or 0,ticks,a.shiny)
+    local pose=a.picture and a:picture() or self.actors:image(sprite,a.dir,a.frame or 0,ticks,a.shiny)
     if not pose then return end
     if a.white then pose=PartnerBall.blank(pose) end
     local mirror=Ground.mirrored(sprite) and Reflections.seen(self.world,map,a)
@@ -934,7 +934,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
         a.x*16+8-cx-0.5+liftX, dy-4+liftY, a.z*16+8-cz+1+liftZ)
     end
     -- A fishing rod takes the picture off the middle of the tile.
-    billboard(pose,dx+(a.shiftX or 0),dy-(a.drop or 0),bz+(a.shiftZ or 0),a.jump or 0,a.scale)
+    billboard(pose,dx+(a.shiftX or 0),dy-(a.drop or 0),bz+(a.shiftZ or 0),a.jump or 0,a.scale,a.alpha)
     if self.ground:foam(map,spot) then sheet("foam",math.floor(time*30)%12,dx,dy,dz+8) end
     if a.emote and a.emote >= 1 and a.emote <= 14 then
       local state = self.emotes[owner]

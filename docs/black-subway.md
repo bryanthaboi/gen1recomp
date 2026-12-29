@@ -17,6 +17,12 @@ challenge saved before these entry checks were added.
 Each battle uses healed level-50 copies. Changes to HP, PP, status or
 items during the fight leave your original party untouched.
 
+## The platform
+
+Each platform has its own train waiting with the door open. When you
+board, the doors close and the train pulls away. It is back when you
+get off.
+
 ## Multi Train partner
 
 Hilda joins a boy and Hilbert joins a girl. They walk up to you on the
@@ -71,12 +77,10 @@ boarding desk reports missing data, re-import Black.
 ## Current limits
 
 * Desk checks used prepared profiles and scripted battle outcomes.
-* The platform does not show the train itself. Menus between cars appear
-  over the platform.
+* Menus between cars appear over the platform, not inside a car.
 * Multi Train with a wireless partner, sharing Battle Videos online,
   Battle Institute tests, and Anville Town train travel and rewards are
   not yet implemented.
-* The partner speaks at the platform but does not walk up to you.
 
 See the [Black guide](black.md) for controls and saves, and
 [playtest notes](black-testing.md) for verified checks.
