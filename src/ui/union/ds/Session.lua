@@ -274,6 +274,7 @@ function Session:board(kind)
 end
 
 function Session:uiOpen(kind) self.open = kind end
+function Session:atOrigin(save) return self.host:atOrigin(save) end
 
 function Session:uiDone()
   self.open = nil

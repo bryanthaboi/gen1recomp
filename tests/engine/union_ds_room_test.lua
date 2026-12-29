@@ -64,5 +64,19 @@ for _, h in ipairs(HOSTS) do
   end
 end
 
+local Session = require("src.ui.union.ds.Session")
+local Host4 = require("src.ui.union.ds.Host4")
+local player = { map = 2, x = 5, z = 6, y = 0, dir = "up", actors = { 1 }, dynamicWarp = { map = 81, x = 9, z = 4 } }
+local host = setmetatable({ game = { player = player } }, { __index = Host4 })
+local seen
+local wrote = Session.atOrigin({ host = host }, function()
+  seen = { player.map, player.x, player.z, player.dynamicWarp }
+  return true
+end)
+check(wrote == true, "a trade save reports back")
+check(seen[1] == 81 and seen[2] == 9 and seen[3] == 4 and seen[4] == nil, "a trade saves at the door the player came from")
+check(player.map == 2 and player.x == 5 and player.z == 6 and player.dynamicWarp.map == 81,
+  "the player is still in the room after the save")
+
 print(("%d checks, %d failures"):format(count, fails))
 os.exit(fails == 0 and 0 or 1)
