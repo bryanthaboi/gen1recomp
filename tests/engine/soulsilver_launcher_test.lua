@@ -1,5 +1,5 @@
--- Only the digest and the extractor are doubled. Exercise the real launcher,
--- cache publication, scoped settings and main.lua's handoff to Game4.
+-- Exercise the launcher, cache publication, scoped settings and main.lua's
+-- handoff to Game4 with a synthetic ROM and cartridge save.
 love = require("tests.love_stub")
 local T = require("tests.harness").suite("SoulSilver launcher")
 local Version = require("src.core.GameVersion")

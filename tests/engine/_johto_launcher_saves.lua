@@ -1,7 +1,7 @@
 -- Launcher routing without cartridge data. The real codecs and cartridge
 -- checks are exercised separately in tests/gen4/cartridge_save_test.lua.
 local Save = require("src.core.SaveData")
-local Encode = require("src.core.SaveSerializer")
+local Serializer = require("src.core.SaveSerializer")
 local DS = require("src.save_convert.ds.DSSave")
 local View = require("src.import.LauncherView")
 local Kit = require("src.ui.kit.Kit")
@@ -39,7 +39,7 @@ return function(T, imp, version)
   local backup = love.filesystem.read(prefix .. id .. ".lua")
   T.eq(backup, original, "launcher export preserves the original slot")
 
-  drop(imp, "other.lua", Encode.encode({version = other, engine = "game4", party = {}}))
+  drop(imp, "other.lua", Serializer.encode({version = other, engine = "game4", party = {}}))
   T.check(not imp.saveNotice[version].ok, "a launcher save from the other edition is refused")
   DS.setCart({version = version})
   drop(imp, "short.SAV", "short")

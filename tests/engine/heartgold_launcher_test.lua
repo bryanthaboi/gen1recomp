@@ -1,5 +1,5 @@
--- No cartridge data. Only the digest and extractor are doubled: the scanner,
--- manifest, import coroutine, cache publication and launcher are real.
+-- Exercise the scanner, manifest, import coroutine, cache publication and
+-- launcher with a synthetic ROM and cartridge save.
 package.path = "./?.lua;./?/init.lua;" .. package.path
 love = require("tests.love_stub")
 local T = require("tests.harness")
