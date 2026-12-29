@@ -2,8 +2,11 @@ local Merge = require("src.mods.Merge")
 local DSContent = {}
 
 DSContent.NAMES = { pokemon = "dsPokemon", moves = "dsMoves", items = "dsItems",
-  trainers = "dsTrainers", encounters = "dsEncounters" }
-DSContent.KINDS = { pokemon = "species", moves = "move", items = "item", trainers = "trainer", encounters = "map" }
+  trainers = "dsTrainers", encounters = "dsEncounters", type_chart = "dsTypeChart",
+  growth_rates = "dsGrowthRates", text = "dsText", map_songs = "dsMapSongs", icons = "dsIcons" }
+DSContent.OWN = { music = true, sfx = true, cries = true }
+DSContent.KINDS = { pokemon = "species", moves = "move", items = "item", trainers = "trainer", encounters = "map",
+  type_chart = "matchup", growth_rates = "growth rate", text = "message", map_songs = "map", icons = "species" }
 local FIELDS = {
   pokemon = "id name dex index types baseStats catchRate baseExp growthRate level1Moves learnset evolutions "
     .. "tmhm spriteFront spriteBack dexEntry eggMoves genderRatio eggCycles itemCommon itemRare native",
@@ -12,6 +15,7 @@ local FIELDS = {
     [5] = "id name index price machine description native" },
   trainers = "id name index baseMoney parties partyNames native",
   encounters = { [4] = "id grass water rocks fishing native", [5] = "id grass native" },
+  type_chart = "multiplier", growth_rates = "expForLevel", text = "", map_songs = "", icons = "",
 }
 function DSContent.fields(name, generation)
   local out, names = {}, FIELDS[name]
@@ -99,7 +103,7 @@ end
 function Context:edit(path, index) return DSContent.bytes(self:member(path, index)) end
 
 function Context:draft()
-  return setmetatable({ game = self.game, generation = self.generation, rules = self.rules, codecs = self.codecs, shared = self, text = self.text, members = {}, words = {} }, Context)
+  return setmetatable({ game = self.game, generation = self.generation, rules = self.rules, codecs = self.codecs, shared = self, songs = self.songs, text = self.text, members = {}, words = {} }, Context)
 end
 function Context:put(path, index, bytes)
   self.members[path] = self.members[path] or {}
@@ -116,6 +120,7 @@ end
 
 function DSContent.bind(data, game, generation)
   engine.schemas, engine.effects = require("src.mods.Schemas"), require("src.mods.UnifiedEffects")
+  engine.chart = require("src.core.game4.battle.Types").matchup
   local context = setmetatable({ game = game, generation = generation, records = {},
     rules = require("src.mods.DSRecords").rules(generation), codecs = require(CODECS[generation]) }, Context)
   for _, target in pairs(DSContent.NAMES) do data[target] = setmetatable({}, { __index = { context = context } }) end
@@ -154,6 +159,7 @@ end
 local function encode(draft, name, id, old, new)
   local codec = draft:codec()[name]
   local number, changed = draft:find(name, id), {}
+  if codec.value then return codec.write(draft, number, new, old) end
   for key, value in pairs(new) do
     if not equal(value, old[key]) then
       if not codec.write[key] then DSContent.refuse(name .. "." .. tostring(key)) end
@@ -238,12 +244,18 @@ function DSContent.mutate(loader, name, mode, id, value, owner)
   local ctx = context(target)
   if not ctx then DSContent.refuse("no cartridge is open") end
   local base, codec = DSContent.at(name)(target, id), ctx:codec()[name]
-  if mode == "register" then
+  ctx.songs = loader.content.music
+  if mode == "register" and not (codec.open and base ~= nil) then
     if base then error(name .. " already registered: " .. id, 0) end
     DSContent.refuse("the cartridge has no room for new " .. name)
   end
   if mode == "remove" or value == Merge.DELETE then DSContent.refuse("cartridge " .. name .. " can't be removed") end
   if not base then DSContent.refuse("unknown " .. DSContent.KINDS[name] .. " " .. tostring(id)) end
+  if codec.value then
+    loader:_journal(name)
+    registry:patchTransformed(id, value, owner, function(_, change) return checked(ctx, name, id, base, change) end)
+    return registry:get(id)
+  end
   expect(type(value) == "table", "expected record")
   local source = normalize(codec, value)
   if value.native ~= nil then
@@ -255,7 +267,7 @@ function DSContent.mutate(loader, name, mode, id, value, owner)
   end
   loader:_journal(name)
   registry:patchTransformed(id, source, owner, function(current, change)
-    if mode == "override" then current = base end
+    if mode ~= "patch" then current = base end
     return checked(ctx, name, id, base, merged(codec, current, change))
   end)
   return registry:get(id)
@@ -656,6 +668,85 @@ function DSContent.area(value, old, name)
     end
   end
   return DSContent.whole(value.rate, 0, 255, "rate")
+end
+
+function DSContent.typeChart(index)
+  local codec = { lists = {}, required = { "multiplier" }, order = { "multiplier" }, open = true }
+  function codec.number(ctx, id)
+    local attacker, defender = id:match("^([^>]+)>([^>]+)$")
+    if not attacker then return nil end
+    return index(DSContent.typeNumber(ctx, attacker)) * 32 + index(DSContent.typeNumber(ctx, defender))
+  end
+  function codec.ids(ctx)
+    local out = {}
+    for _, attacker in pairs(ctx.rules.types) do
+      for _, defender in pairs(ctx.rules.types) do out[#out + 1] = attacker .. ">" .. defender end
+    end
+    table.sort(out)
+    return out
+  end
+  function codec.read(_, number) return { multiplier = engine.chart(math.floor(number / 32), number % 32) * 10 } end
+  codec.write = { multiplier = function(ctx, number, value)
+    ctx:set("matchups", number, DSContent.whole(value, 0, 80, "multiplier") / 10)
+  end }
+  return codec
+end
+
+function DSContent.growthRates(path)
+  return { lists = {}, required = { "expForLevel" }, order = { "expForLevel" },
+    number = function(_, id) return reverse(engine.schemas.gen3View.GROWTH)[id] end,
+    ids = function()
+      local out = {}
+      for number = 0, 5 do out[number + 1] = DSContent.growthName(number) end
+      return out
+    end,
+    read = function(ctx, number)
+      local data = ctx:edit(path, number)
+      return { expForLevel = function(level)
+        level = math.max(1, math.min(100, math.floor(level)))
+        return data:u16(level * 4) + data:u16(level * 4 + 2) * 65536
+      end }
+    end,
+    write = { expForLevel = function(ctx, number, curve)
+      expect(type(curve) == "function", "expForLevel must be a function")
+      local data, before = ctx:edit(path, number), -1
+      for level = 1, 100 do
+        local value = DSContent.whole(curve(level), 0, 16777215, "expForLevel")
+        expect(value > before, "expForLevel must increase with level")
+        before = value
+        data:put16(level * 4, value % 65536)
+        data:put16(level * 4 + 2, math.floor(value / 65536))
+      end
+      ctx:put(path, number, data)
+    end } }
+end
+
+function DSContent.icons(ctx, number, value)
+  local path = type(value) == "table" and value.image or value
+  expect(type(path) == "string" and path ~= "", "an icon needs an image")
+  if not path:find("[/.]") then DSContent.refuse("icon sheets by name") end
+  ctx:set("icons", number, path)
+end
+
+function DSContent.song(first, last)
+  return function(ctx, map, value)
+    if type(value) == "string" then
+      if not (ctx.songs and ctx.songs:get(value)) then DSContent.refuse("unknown song " .. value) end
+      return ctx:set("mapSongs", map, value)
+    end
+    ctx:set("mapSongs", map, DSContent.whole(value, first, last, "song"))
+  end
+end
+
+function DSContent.messages(place)
+  return { value = true, lists = {}, open = true, number = function(ctx, id)
+      local bank, index = place(ctx, id)
+      return bank and { bank = bank, index = index } or nil
+    end,
+    write = function(ctx, at, value)
+      expect(type(value) == "string", "a message is text")
+      ctx:set(at.bank, at.index, value)
+    end }
 end
 
 return DSContent

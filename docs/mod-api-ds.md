@@ -122,7 +122,7 @@ end
 
 | Surface or feature | HeartGold · Gen 4 | Black · Gen 5 |
 | --- | --- | --- |
-| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters` | Same |
+| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters`, `type_chart`, `growth_rates`, `text`, `map_songs`, `music`, `sfx`, `cries`, `icons`, `commands`, `tokens` | Same |
 | [`mod.ui`](#mod-screens) | Every widget, `push` and the list helpers | Same |
 | [`world`](#world-calls) | Every call except `replaceBlock` and `activeBlockAt` | Same |
 | `battle` | `snapshot`, limited `submit` | Same |
@@ -194,6 +194,24 @@ mod.content.encounters:patch("BELL_TOWER_2F", { grass = { rate = 30 } })
   tables for water and fishing yet, so they aren't listed.
 - Swarms, the Safari Zone, the Bug-Catching Contest and Black's dark grass keep
   their own tables.
+
+### Text, sound and rules
+
+| Registry | IDs and values |
+| --- | --- |
+| `text` | A message of the cartridge by bank and number, such as `"750:10"`. Black's story text is `"story:44:0"`. HeartGold writes names and numbers as `{0}`, `{1}` and so on, Black as `{0100:0}`. Read a message first and keep the marks you need |
+| `tokens` | A word of your own for text that a mod wrote. `tokens:register("CLOCK", fn)` fills in `{CLOCK}` with `fn(game)` |
+| `commands` | A row of your own for `queueScript`. The function gets the script's `ctx` and the values of the row, and may return a label to jump to |
+| `type_chart` | `"FIRE>WATER"` with a `multiplier` in tenths, 0 to 80. New types aren't possible |
+| `growth_rates` | The six curves of the cartridge under their IDs from Gen 3. `expForLevel(level)` has to grow for levels 1 to 100 |
+| `music`, `sfx` | `{file = path}`, under a name of your own or the cartridge's sequence number as text, such as `"1117"`. `music` also takes a `loopFile` to play after the first time through |
+| `cries` | By species: `{file = path}`, or `{base = "RATTATA"}` for the cry of another one |
+| `map_songs` | By map ID: a sequence number or the name of a song from `music`. Black plays it in every season. A song the story puts on comes first in HeartGold |
+| `icons` | By species: a picture, or a table with `image`. Two frames stand one above the other |
+
+Names from `music` and `sfx` work in script rows and in the `music.select` hook,
+and events use them too. Game Boy `chip` and `program` songs don't play on these
+two games.
 
 ## Events
 

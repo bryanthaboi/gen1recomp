@@ -258,6 +258,49 @@ Content.encounters = { lists = {}, required = {}, order = { "grass" },
     ctx:put(wild, number, data)
   end } }
 
+Content.type_chart = DSContent.typeChart(function(number) return number >= 9 and number + 1 or number end)
+Content.growth_rates = DSContent.growthRates("a/0/1/7")
+Content.map_songs = { value = true, lists = {}, open = true,
+  number = function(ctx, id)
+    local zone = tonumber(id:match("^ZONE_(%d+)$"))
+    return zone and "ZONE_" .. zone == id and (zone + 1) * 48 <= #ctx:member("a/0/1/2", 0) and zone or nil
+  end,
+  ids = function(ctx)
+    local out = {}
+    for zone = 0, #ctx:member("a/0/1/2", 0) / 48 - 1 do out[#out + 1] = "ZONE_" .. zone end
+    return out
+  end,
+  read = function(ctx, zone) return ctx:edit("a/0/1/2", 0):u16(zone * 48 + 12) end,
+  write = function(ctx, zone, value) return DSContent.song(1000, ctx.game.cart.soundProfile.lastSong)(ctx, zone, value) end }
+Content.icons = { value = true, lists = {}, open = true, count = 649, write = DSContent.icons,
+  read = function(ctx, number) return "black/icons/" .. ctx:id("species", number) end }
+
+local archives = { [""] = "a/0/0/2", ["story:"] = "a/0/0/3" }
+local function messages(ctx, story, bank)
+  if bank >= ctx.game.cart:archive(archives[story]).count then return 0 end
+  return ctx:edit(archives[story], bank):u16(2)
+end
+Content.text = DSContent.messages(function(ctx, id)
+  local story, bank, index = id:match("^(s?t?o?r?y?:?)(%d+):(%d+)$")
+  bank, index = tonumber(bank), tonumber(index)
+  if archives[story] and story .. bank .. ":" .. index == id and index < messages(ctx, story, bank) then
+    return story == "" and bank or story .. bank, index
+  end
+end)
+function Content.text.read(ctx, at)
+  local bank = tonumber(at.bank)
+  return ctx.game.text:get(bank or tonumber(at.bank:match("%d+")), at.index, not bank)
+end
+function Content.text.ids(ctx)
+  local out = {}
+  for _, story in ipairs({ "", "story:" }) do
+    for bank = 0, ctx.game.cart:archive(archives[story]).count - 1 do
+      for index = 0, messages(ctx, story, bank) - 1 do out[#out + 1] = story .. bank .. ":" .. index end
+    end
+  end
+  return out
+end
+
 function Content.refresh(game)
   game.cart.items = nil
   local data = game.battle.data

@@ -129,7 +129,7 @@ function UnifiedContent.supports(name, generation, version)
     return false, UNSUPPORTED .. name .. " has no native target"
   end
   if not CORE[name] and Schemas.hasShape(spec, generation) then
-    if not PASSTHROUGH[name] then
+    if not PASSTHROUGH[name] and not (generation >= 4 and (DSContent.NAMES[name] or DSContent.OWN[name])) then
       return false, UNSUPPORTED .. name .. " has no canonical record adapter"
     end
   end

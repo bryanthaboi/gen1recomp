@@ -696,7 +696,10 @@ local NO_ROUTING = {}
 -- registry, including future additions, before it can inherit a Gen 1 path.
 local DS_ROUTING = setmetatable({ strings = "strings", screens = "screens",
   pokemon = "dsPokemon", moves = "dsMoves", items = "dsItems",
-  trainers = "dsTrainers", encounters = "dsEncounters" }, {
+  trainers = "dsTrainers", encounters = "dsEncounters",
+  type_chart = "dsTypeChart", growth_rates = "dsGrowthRates", text = "dsText",
+  map_songs = "dsMapSongs", icons = "dsIcons",
+  music = "music", sfx = "sfx", cries = "cries", commands = "commands", tokens = "tokens" }, {
   __index = function() return false end,
 })
 
@@ -2852,6 +2855,8 @@ R.sprites = {
 
 R.text = {
   semantics = "record", target = "text",
+  dsWrite = DSContent.write("text"),
+  dsBaseAt = DSContent.at("text"), dsBaseIds = DSContent.ids("text"),
   value = f.str,
   example = 'mod.content.text:override("_PalletTownText1", "HELLO!")',
   gen2BaseAt = textGen2BaseAt, gen2BaseIds = textGen2BaseIds,
@@ -2894,6 +2899,7 @@ local chipProgram = f.rec{
 -- an authored chip program (ChipAsm)
 R.music = {
   semantics = "record", target = "audio.songs",
+  dsValue = f.rec{ file = f.path, loopFile = f.opt(f.path) },
   value = f.union{
     f.rec{ address = f.int(0), bank = f.int(0), engine = f.opt(f.num) },
     f.rec{ file = f.path, loopFile = f.opt(f.path), seconds = f.opt(f.num),
@@ -3000,6 +3006,8 @@ R.screens = {
 -- matchups and types from the op order.
 R.type_chart = {
   semantics = "record", target = "type_chart",
+  dsFields = { multiplier = f.int(0) }, dsValue = false, dsWrite = DSContent.write("type_chart"),
+  dsBaseAt = DSContent.at("type_chart"), dsBaseIds = DSContent.ids("type_chart"),
   value = f.union{
     f.rec{ multiplier = f.int(0) },
     f.rec{ name = f.opt(f.str), category = f.enum{ "physical", "special" },
@@ -3376,6 +3384,8 @@ R.evolution_methods = {
 
 R.growth_rates = {
   semantics = "record", target = "growth_rates",
+  dsFields = false, dsWrite = DSContent.write("growth_rates"),
+  dsBaseAt = DSContent.at("growth_rates"), dsBaseIds = DSContent.ids("growth_rates"),
   fields = { expForLevel = f.fn },
   -- a curve that does not grow makes levelForExp loop forever
   extra = function(_, value)
@@ -3396,6 +3406,7 @@ R.growth_rates = {
 
 R.sfx = {
   semantics = "record", target = "audio.sfx",
+  dsValue = f.rec{ file = f.path },
   value = f.union{
     f.str,
     f.rec{ address = f.int(0), bank = f.int(0), engine = f.opt(f.num) },
@@ -3420,6 +3431,7 @@ end
 
 R.cries = {
   semantics = "record", target = "audio.cries",
+  dsValue = f.union{ f.rec{ file = f.path }, f.rec{ base = f.id("pokemon") } },
   value = cryValue(255),
   -- pokegold/data/pokemon/cries.asm:3
   gen2Value = cryValue(65535),
@@ -3428,6 +3440,8 @@ R.cries = {
 
 R.map_songs = {
   semantics = "record", target = "audio.mapSongs",
+  dsValue = f.union{ f.int(1000), f.id("music") }, dsWrite = DSContent.write("map_songs"),
+  dsBaseAt = DSContent.at("map_songs"), dsBaseIds = DSContent.ids("map_songs"),
   value = f.id("music"),
   example = 'mod.content.map_songs:override("PALLET_TOWN", "Music_Routes1")',
 }
@@ -3510,6 +3524,8 @@ end
 
 R.icons = {
   semantics = "record", target = "icons.bySpecies",
+  dsWrite = DSContent.write("icons"),
+  dsBaseAt = DSContent.at("icons"), dsBaseIds = DSContent.ids("icons"),
   -- trueColor is the same 4-shade opt-out the pokemon and trainers records
   -- carry: flagged art skips the OBP bake and reports its rect so the SGB
   -- pass re-blits it unshaded, instead of being bucketed by red channel.

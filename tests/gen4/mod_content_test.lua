@@ -16,7 +16,7 @@ Support.unsorted="BANETTE.level1Moves BANETTE.learnset"
 Support.roundtrip(T,vanilla,{cart=vanilla},4)
 T.eq(vanilla.edits,nil,"reading changes nothing")
 
-Support.write("heartgold","BELL_TOWER_2F","20")
+Support.write("heartgold","BELL_TOWER_2F","20","750:10","373:9","{0}","BELL_TOWER_10F")
 local save=require("tests.gen4.support.goldenrod_save")
 local r=require("tests.gen4.support.field_run").new(cart,save(0,155))
 local game=r.game
@@ -97,4 +97,26 @@ T.check(modded.box[1].maxHp>plain.box[1].maxHp,"with more HP")
 T.eq(back.box[1].maxHp,plain.box[1].maxHp,"and without it")
 T.eq(back.contentEdited,nil,"the mark goes")
 T.eq(select(2,SaveCheck.check(vanilla,back)),nil,"and that save is good too")
+-- Type matchups, growth, text and songs.
+local Types=require("src.core.game4.battle.Types")
+local function wet(primary,secondary) return {primary=primary,secondary=secondary or primary,volatile={},ability=0} end
+T.eq(Types.multiplier(10,wet(11)),2,"Fire is good against Water")
+T.eq(Types.multiplier(0,wet(10)),0,"Normal can't touch Fire")
+T.eq(Types.multiplier(11,wet(10)),2,"other matchups stay")
+T.eq(Types.weigh(100,10,wet(11)),200,"the damage follows")
+T.eq(Types.weigh(100,0,wet(10,11)),1,"also for a new matchup")
+T.eq(Rules.message(cart,750,10),"Zap 12","text with a word of the mod's own")
+T.eq(game.dialogue and game.dialogue:message(373,9,"Ann") or require("src.core.game4.Dialogue").new(cart):message(373,9,"Ann"),"Ann says 12","and with a name")
+T.eq(cart:member("a/0/0/3",3):byte(4*50+1)+cart:member("a/0/0/3",3):byte(4*50+2)*256,50000,"experience by the mod's curve")
+local Audio=require("src.core.game4.Audio")
+local audio=setmetatable({musicGain=0},Audio)
+local before=game.audio
+game.audio=audio
+local map=require("src.mods.gen4.Ids").mapNumber("BELL_TOWER_2F")
+audio:play(map)
+T.eq(audio.id,1100,"a place has the mod's song")
+audio:play(60)
+T.eq(audio.id,require("src.core.game4.Maps").all[60].music,"another keeps its own")
+game.audio=before
+Support.sound(T,game,Audio,require("src.mods.gen4.Ids").mapNumber("BELL_TOWER_10F"),require("src.core.game4.audio.Sequence"))
 T.finish("gen4_mod_content")

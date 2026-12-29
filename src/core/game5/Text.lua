@@ -2,6 +2,7 @@
 -- arm9/msgdata.c (MSGDATA_ReadString). Keep variable slots until display.
 local Binary = require("src.import.gen5.Binary")
 local bxor = require("bit").bxor
+local DSHooks = require("src.mods.DSHooks")
 local Text = {}
 Text.__index = Text
 
@@ -42,8 +43,8 @@ function Text:bank(id, story)
 end
 
 function Text:get(bank, index, story)
-  local words = not story and self.cart.words and self.cart.words[bank]
-  if words and words[index] then return words[index] end
+  local words = self.cart.words and self.cart.words[story and "story:"..bank or bank]
+  if words and words[index] then return DSHooks.tokens(words[index]) end
   local r = self:bank(bank, story)
   assert(index >= 0 and index < r.u16(2), "Missing Black message")
   local base = r.u32(12)

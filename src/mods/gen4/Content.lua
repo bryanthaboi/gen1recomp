@@ -289,6 +289,44 @@ for name, area in pairs(areas) do
   end
 end
 
+Content.type_chart = DSContent.typeChart(function(number) return number end)
+Content.growth_rates = DSContent.growthRates("a/0/0/3")
+Content.map_songs = { value = true, lists = {}, open = true, number = function(_, id)
+    local map = Ids.mapNumber(id)
+    return map and Maps.all[map] and map or nil
+  end,
+  ids = function()
+    local out = {}
+    for map in pairs(Maps.all) do out[#out + 1] = Ids.map(map) end
+    table.sort(out)
+    return out
+  end,
+  read = function(_, map) return Maps.all[map].music end, write = DSContent.song(1000, 1360) }
+Content.icons = { value = true, lists = {}, open = true, count = 493, write = DSContent.icons,
+  read = function(ctx, number) return "heartgold/icons/" .. ctx:id("species", number) end }
+
+local slots = setmetatable({}, { __index = function(_, slot) return "{" .. slot - 1 .. "}" end })
+local function messages(ctx, bank)
+  if bank >= ctx.game.cart:archive("a/0/2/7").count then return 0 end
+  return ctx:edit("a/0/2/7", bank):u16(0)
+end
+Content.text = DSContent.messages(function(ctx, id)
+  local bank, index = id:match("^(%d+):(%d+)$")
+  bank, index = tonumber(bank), tonumber(index)
+  if bank and bank .. ":" .. index == id and index < messages(ctx, bank) then return bank, index end
+end)
+function Content.text.read(ctx, at)
+  ctx.text = ctx.text or Dialogue.new(ctx.game.cart)
+  return ctx.text:message(at.bank, at.index, slots, true) or ""
+end
+function Content.text.ids(ctx)
+  local out = {}
+  for bank = 0, ctx.game.cart:archive("a/0/2/7").count - 1 do
+    for index = 0, messages(ctx, bank) - 1 do out[#out + 1] = bank .. ":" .. index end
+  end
+  return out
+end
+
 function Content.refresh(game) game.cart.eggs = nil end
 
 return Content

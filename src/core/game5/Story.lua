@@ -25,7 +25,8 @@ function Story.fieldMusic(g)
   if g.keptMusic and g.keptMusic.map==p.map then return g.keptMusic.track end
   g.keptMusic=nil
   local zone = g.field and g.field.zone and g.field:zone(p.map)
-  return mapMusic[p.map] or zone and (zone.songs and zone.songs[p.season or 1] or zone.music)
+  local own = zone and require("src.mods.DSAudio").song(g,zone.id)
+  return own or mapMusic[p.map] or zone and (zone.songs and zone.songs[p.season or 1] or zone.music)
 end
 
 local function message(g, bank, id, species)

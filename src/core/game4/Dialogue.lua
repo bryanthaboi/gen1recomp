@@ -3,6 +3,7 @@
 local Binary = require("src.import.gen5.Binary")
 local bit = require("bit")
 local Font = require("src.core.game4.Font")
+local DSHooks = require("src.mods.DSHooks")
 local Dialogue = {}
 Dialogue.__index = Dialogue
 
@@ -132,7 +133,13 @@ end
 
 local function message(self, bank, index, name, layout)
   local words = self.cart.words and self.cart.words[bank]
-  if words and words[index] then return words[index] end
+  if words and words[index] then
+    local text = DSHooks.tokens(words[index]):gsub("{(%d+)}", function(slot)
+      local value = type(name) == "table" and name[slot+1] or slot == "0" and type(name) ~= "table" and name
+      return value and tostring(value) or nil
+    end)
+    return layout and text or tidy({text})
+  end
   if not self.banks[bank] then
     self.banks[bank] = Binary.reader(self.cart:member("a/0/2/7", bank))
   end

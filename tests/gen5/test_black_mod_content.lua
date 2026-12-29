@@ -14,7 +14,7 @@ local vanilla,cart=Cart.open(bytes),Cart.open(bytes)
 Support.roundtrip(T,vanilla,{cart=vanilla,text=require("src.core.game5.Text").new(vanilla)},5)
 T.eq(vanilla.edits,nil,"reading changes nothing")
 
-Support.write("black","ZONE_170","53")
+Support.write("black","ZONE_170","53","203:10","story:44:0","{0100:0}","ZONE_96")
 local game=require("src.core.Game5").new()
 game:init(cart,{blackMusicVol=0,blackSfxVol=0})
 local data=game.battle.data
@@ -90,4 +90,18 @@ T.eq(back and back.boxes[1][4].maxHp,first.boxes[1][4].maxHp,"as it was")
 T.eq(back and back.contentEdited,nil,"without a mark")
 modded.contentEdited=nil
 T.eq(open(modded,plainBattle),nil,"a save nobody changed is still checked")
+-- Type matchups, growth, text and songs.
+local Rules=require("src.core.game5.battle.Rules")
+local squirtle=game.battle:mon(7,20,0)
+local charmander=game.battle:mon(4,20,0)
+local b={data=data,stages={[squirtle]={},[charmander]={}}}
+T.eq(Rules.multiplier(b,{kind=9},squirtle),2,"Fire is good against Water")
+T.eq(Rules.multiplier(b,{kind=11},squirtle),2,"other matchups stay")
+T.eq(Rules.multiplier(b,{kind=0},charmander),0,"Normal can't touch Fire")
+T.eq(game.text:get(203,10),"Zap 12","text with a word of the mod's own")
+T.eq(game.text:get(44,0,true),"{0100:0} says 12","and in the story")
+T.eq(data:personal(1).exp[50],50000,"experience by the mod's curve")
+p.map=game.field:mapName(170)
+T.eq(require("src.core.game5.Story").fieldMusic(game),1100,"a place has the mod's song")
+Support.sound(T,game,require("src.core.game5.Audio"),96,require("src.core.game4.audio.Sequence"))
 T.finish("gen5_mod_content")

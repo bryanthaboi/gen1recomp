@@ -1,5 +1,6 @@
 local DSHost = require("src.mods.DSHost")
 local DSHooks = require("src.mods.DSHooks")
+local DSAudio = require("src.mods.DSAudio")
 local DSWorld = require("src.mods.DSWorld")
 local DSWorldAPI = require("src.mods.DSWorldAPI")
 local Commands = require("src.script.Commands")
@@ -68,16 +69,18 @@ local function preflight(N, S, game, modId, submitted, extra)
     local verb = ALIASES[row[1]] or row[1]
     row[1] = verb
     local refused = S.refused and S.refused[verb]
-    expect(not refused, refused)
-    expect(ARITY[verb], (verb == "replace_block" or verb == "push_screen"
+    local custom = game.data and game.data.commands and game.data.commands[verb]
+    expect(custom or not refused, refused)
+    expect(custom or ARITY[verb], (verb == "replace_block" or verb == "push_screen"
       or Commands[verb]) and "native content adapter unavailable: " .. verb
       or "unsupported script command: " .. verb)
     for key in pairs(row) do
-      expect(integer(key, 1, ARITY[verb]), "invalid script row option: " .. verb)
+      expect(integer(key, 1, custom and 64 or ARITY[verb]), "invalid script row option: " .. verb)
     end
     local plan = { index = i }
     plans[i] = plan
-    if check[verb] then check[verb](env, plan, row[2], row[3], row[4], row[5], row) end
+    if custom then plan.custom = type(custom) == "table" and custom.fn or custom
+    elseif check[verb] then check[verb](env, plan, row[2], row[3], row[4], row[5], row) end
   end
   for _, row in ipairs(rows) do
     if row[1] == "jump" or row[1] == "jump_if_true" or row[1] == "jump_if_false" then
@@ -122,7 +125,9 @@ local function audio(kind)
   return function(env, _, a, b)
     expect(name(a) or integer(a, 0), "invalid audio id")
     expect(b == nil or type(b) == "table", "invalid music options")
-    expect(env.S.sound(env.game, a, kind), "native audio unavailable: " .. tostring(a))
+    local list = kind == "music" and "music" or "sfx"
+    local number = DSAudio.number(env.game, list, a)
+    expect(DSAudio.own(number) or env.S.sound(env.game, number, kind), "native audio unavailable: " .. tostring(a))
   end
 end
 
@@ -341,6 +346,7 @@ local function say(t, text, subs, ask)
     if value == nil and token == "PLAYER" then value = t.game.player.name end
     return value ~= nil and tostring(value) or nil
   end)
+  text = DSHooks.tokens(text, t.game)
   local opts = t.pending
   t.pending = {}
   opts.ask = ask
@@ -542,8 +548,8 @@ function run.show_object(t, plan, a, b, shown)
   DSWorld.toggled(t.game, a, b, visible)
 end
 function run.hide_object(t, plan, a, b) run.show_object(t, plan, a, b, false) end
-function run.play_sound(t, _, a) t.S.playSound(t.game, a) end
-function run.play_once(t, _, a) t.S.playJingle(t.game, a) end
+function run.play_sound(t, _, a) t.S.playSound(t.game, DSAudio.number(t.game, "sfx", a)) end
+function run.play_once(t, _, a) t.S.playJingle(t.game, DSAudio.number(t.game, "sfx", a)) end
 function run.wait_sound(t)
   local left = 600
   while left > 0 and t.S.sounding(t.game) do
@@ -551,13 +557,13 @@ function run.wait_sound(t)
     t.S.wait(t.game, 1)
   end
 end
-function run.play_music(t, _, a) t.S.playMusic(t.game, a) end
+function run.play_music(t, _, a) t.S.playMusic(t.game, DSAudio.number(t.game, "music", a)) end
 function run.stop_music(t) t.S.stopMusic(t.game) end
 function run.fade_music(t, _, a) t.game.audio:fadeMusic(0, (a or 10) / 2) end
 function run.play_default_music(t) t.S.mapMusic(t.game) end
 function run.play_cry(t, plan, _, b) t.pending.cry, t.pending.cryWait = plan.species, b end
-function run.text_sound(t, _, a) t.pending.sound = a end
-function run.engage_music(t, _, a) t.pending.engage = a end
+function run.text_sound(t, _, a) t.pending.sound = DSAudio.number(t.game, "sfx", a) end
+function run.engage_music(t, _, a) t.pending.engage = DSAudio.number(t.game, "music", a) end
 function run.text_opts(t) t.pending.auto = true end
 function run.emote(t, _, a, b, c)
   t.S.join(t.game)
@@ -594,6 +600,7 @@ function DSScripts.queue(N, game, modId, submitted, extra)
   local function invoke(plan)
     return function(hctx, verb, args)
       expect(hctx == ctx, "script context cannot change ownership")
+      if plan.custom then return plan.custom(ctx, unpack(args, 1, args.n or #args)) end
       return run[verb](t, plan, unpack(args, 1, args.n or #args))
     end
   end
