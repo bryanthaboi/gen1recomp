@@ -76,11 +76,12 @@ local dowsing, dark, darkShape = "a/1/9/5", "a/1/4/9", "a/0/7/4"
 local mail, summary, regulations, pcBoxes = "a/1/5/5", "a/0/7/8", "a/1/0/5", "a/1/1/6"
 local phrases, wordEntry = "phrase_tables", "a/0/4/3"
 local terminal = "a/0/9/6"
+local reminder = "a/1/2/4"
 Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street, switches,
   cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue, musical, trades, terrain,
   babies, eggMoves, residents, buildings, shops, outbreaks, boards, news, boardModel, forecast, songLayers, ruins, collectors, storms, release, transform, ship, cutins, railMap,
   testResult, phrases, wordEntry, weather, weatherLight, terminal, townMap, readyList,
-  dowsing, dark, darkShape, mail, regulations, summary, pcBoxes}
+  dowsing, dark, darkShape, mail, regulations, summary, pcBoxes, reminder}
 local eggError = "Missing or damaged egg data. Please re-import Black."
 local boardError = "Missing or damaged bulletin board data. Please re-import Black."
 local creditsError = "Missing or damaged credits data. Please re-import Black."
@@ -179,6 +180,10 @@ local layouts = {
       "RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN",160,"RLCN",220,
       "RECN","RNAN",1370,"RECN","RNAN","RLCN",216,"RLCN","RECN","RNAN",111,186,"RECN",
       "RNAN"}},
+  [reminder] = {size=56196, message="Missing or damaged move reminder data. Please re-import Black.",
+    members={"RLCN","RGCN","RCSN","RCSN","RCSN","RLCN","RGCN","RECN","RNAN","RNAN","RECN","RGCN",
+      "RNAN","RECN","RGCN","RNAN","RECN","RGCN","RLCN","RGCN","RCSN","RLCN","RLCN","RGCN",
+      "RECN","RNAN","RGCN","RECN","RNAN"}},
   [regulations] = {size=5736, message="Missing or damaged battle rule data. Please re-import Black.", members={}},
   [readyList] = {size=56992, message="Missing or damaged Ready button data. Please re-import Black.",
     members={"RLCN","RNAN","RECN","RGCN","RLCN","RGCN","RLCN","RCSN"}},

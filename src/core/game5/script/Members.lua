@@ -76,21 +76,6 @@ local function forgotten(s,mon)
   return out
 end
 
-local function remember(s,mon)
-  local data=s.g.battle.data
-  local ids,rows=forgotten(s,mon),{}
-  for i,id in ipairs(ids) do rows[i]=data:move(id).name end
-  while true do
-    local index=Menu.choose(s.g,"Remember which?",rows)
-    if not index then return false end
-    local slot=#mon.moves<4 and #mon.moves+1 or Summary.pick(s.g,mon,ids[index])
-    if slot then
-      assert(Progression.learn(data,mon,ids[index],slot))
-      return true
-    end
-  end
-end
-
 -- ARM9 0x02017a20 with the table at 0x0209e298 in the order of common member 880.
 local appliances={315,56,59,403,437}
 local thunderShock=84
@@ -373,7 +358,7 @@ function Members.install(C)
   C[0x1e9]=function(s)
     local dest,index=s:word(),s:value()
     local mon=assert(party(s)[index+1],"missing party member")
-    s:write(dest,remember(s,mon) and 0 or 1)
+    s:write(dest,require("src.core.game5.menu.Reminder").run(s.g,mon,forgotten(s,mon)) and 0 or 1)
   end
 
   C[0x120]=function(s)

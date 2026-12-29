@@ -53,6 +53,8 @@ local function run(body,options)
     cart={archive=function() end,member=function() return words(2,0,0xfd13)..body end}}
   function g:fight(kind,o) self.fought={kind,o} return "win" end
   function g:say(text) self.said[#self.said+1]=text end
+  function g:ask(text) self.asked=text return table.remove(options.answers,1) end
+  g.audio.fanfare=function() end
   function g.naming:begin(_,id) self.id=id end
   local zone={id=7,script=14,init=15,text=22,warps={},actors={}}
   local ok,err
@@ -203,11 +205,24 @@ do
   v=run(words(0x1e4,0,V,2),{party={mon(2,5)}})
   T.eq(v[V],1,"nobody is compatible")
   local p
-  v,p=run(words(0x1e8,V,0,0x1e8,V+1,1,0x1e9,V+2,1,2),{party=team,keys={"a"}})
+  v,p=run(words(0x1e8,V,0,0x1e8,V+1,1,0x1e9,V+2,1,2),{party=team,keys={"a","b","a"},answers={false,false,true}})
   T.eq(v[V],0,"nothing to remember")
   T.eq(v[V+1],1,"a forgotten move")
   T.eq(v[V+2],0,"move remembered")
   T.eq(p.party[2].moves[2] and p.party[2].moves[2].id,11,"remembered move")
+  local Reminder=require("src.core.game5.menu.Reminder")
+  local full=mon(1,60,{moves={{id=20},{id=21},{id=22},{id=23}}})
+  local _,_,g=run(words(0x1e8,V,0,0x1e9,V+1,0,2),{party={full},keys={"down","down","down","up","a"},
+    answers={true,false,false,false,true}})
+  T.eq(g.player.vars[V+1],1,"gave up on the move")
+  T.eq(#full.moves,4,"moves are kept")
+  T.eq(g.stage,nil,"the list closes")
+  local s={ids={1,2,3,4,5},top=1,at=3}
+  local list={service=s,audio={effect=function() end}}
+  Reminder.press(list,"down")
+  T.eq(s.top*10+s.at,23,"the list scrolls below the fourth row")
+  Reminder.press(list,"down")
+  T.eq(s.top*10+s.at,23,"the list ends")
 end
 
 -- Actor positions, text and saved answers.
