@@ -1,6 +1,8 @@
 -- The hatching screen (hatch_egg_app.c, hatch_egg_gfx.c). The scene runs as a
 -- coroutine that yields once per 30 Hz update, in the order of the original
 -- state machine. The save changes only after the Egg has opened.
+local DSHooks=require("src.mods.DSHooks")
+local Runtime=require("src.mods.Runtime")
 local Input = require("src.core.Input")
 local Art = require("src.core.game4.UiArt")
 local Particles = require("src.core.game4.battle.Particles")
@@ -133,9 +135,23 @@ local function scene(self)
   return named
 end
 
+local function copy(value)
+  if type(value)~="table" then return value end
+  local out={}
+  for key,item in pairs(value) do out[key]=copy(item) end
+  return out
+end
+
 local function finish(self,named)
   local game,record=self.game,self.record
+  local egg=copy(record)
   local function leave()
+    local slot
+    for i,member in ipairs(game.player.party) do if member==record then slot=i end end
+    if slot and DSHooks.live(game) and Runtime.wants("egg.hatched") then
+      Runtime.emit("egg.hatched",{mon=record,egg=egg,slot=slot,species=egg.species,
+        nickname=record.nickname~="" and record.nickname or nil})
+    end
     game.audio:play(game.player.map)
     Sound.ambient(game)
     game.fade=0.22

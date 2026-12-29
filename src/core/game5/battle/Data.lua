@@ -1,5 +1,6 @@
 -- Read Black's personal, growth, learnset, move, trainer and encounter tables.
 -- Only changing party data is saved. The rest always comes from the cartridge.
+local DSHooks=require("src.mods.DSHooks")
 local Binary = require("src.import.gen5.Binary")
 local Text = require("src.core.game5.Text")
 local Balls = require("src.core.game5.battle.Balls")
@@ -125,6 +126,8 @@ function Data:mon(id,level,iv,form)
     local roll=dice(0,255)
     local ratio=species.genderRatio or 0
     if ratio~=255 then mon.gender=(ratio==254 or roll<ratio) and 1 or 0 end
+    local gender=DSHooks.gender(id,level,ratio,roll,mon.gender or 2)
+    mon.gender=gender<2 and gender or nil
     mon.ivs={}
     for _,i in ipairs({1,2,3,5,6,4}) do mon.ivs[i]=dice(0,31) end
     mon.iv,mon.nature=mon.ivs[1],dice(0,24)

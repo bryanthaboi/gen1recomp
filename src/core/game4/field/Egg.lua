@@ -2,6 +2,7 @@
 -- hatch_egg_task.c. An Egg is an ordinary party or Box record with egg=true
 -- and eggCycles, the cycles it still needs. p.eggSteps counts the steps of
 -- the cycle in progress and is shared by every Egg in the party.
+local Runtime=require("src.mods.Runtime")
 local DSHooks = require("src.mods.DSHooks")
 local Roster = require("src.core.game4.battle.Roster")
 local Rules = require("src.core.game4.battle.Rules")
@@ -80,12 +81,23 @@ function Egg.receive(cart,p,record)
 end
 
 -- place is the script's index into the gift locations.
-function Egg.give(cart,p,species,gift,place)
+function Egg.make(cart,p,species,gift,place)
   if #p.party>=6 then return end
   species=DSHooks.gift(DSHooks.owner(p),{species=species,level=1,isEgg=true}).species
   local record={species=species,eggLocation=gifts+(place or 0)}
   if gift=="togepi" then fromMrPokemon(cart,record) end
   return Egg.receive(cart,p,record)
+end
+
+function Egg.created(p,egg,mother,father,compatibility)
+  if not egg or not DSHooks.live(DSHooks.owner(p)) or not Runtime.wants("breeding.egg_created") then return end
+  Runtime.emit("breeding.egg_created",{egg=egg,mother=mother,father=father,compatibility=compatibility,stepsToEgg=0})
+end
+
+function Egg.give(cart,p,species,gift,place)
+  local egg=Egg.make(cart,p,species,gift,place)
+  Egg.created(p,egg)
+  return egg
 end
 
 local function warmth(cart,p)
@@ -126,7 +138,7 @@ end
 -- the Egg's personality and moves. The species joins the Pokédex. A Manaphy
 -- from a Pokémon Ranger game is never shiny: its personality rolls on.
 function Egg.open(cart,p,record)
-  while record.species==manaphy and record.eggLocation==ranger and Shiny.of(p,record) do
+  while record.species==manaphy and record.eggLocation==ranger and Shiny.native(p,record) do
     local high,low=math.floor(record.pid/65536),record.pid%65536
     record.pid=(high*1812433253%65536*65536+low*1812433253+1)%4294967296
   end

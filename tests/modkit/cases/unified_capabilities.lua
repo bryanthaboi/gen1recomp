@@ -15,7 +15,7 @@ local function set(...)
 end
 
 local STANDARD = set(GEN1, GEN2, GEN3)
-local THROUGH_HG = set(STANDARD, { heartgold = true })
+local HG, DS = { heartgold = true }, { heartgold = true, black = true } local THROUGH_HG = set(STANDARD, HG)
 local ALL = set(THROUGH_HG, { black = true })
 
 local EXPECT = {
@@ -30,16 +30,16 @@ local EXPECT = {
   { "events", "intro.boot.title", GEN2 },
   { "hooks", "phone.contact_list", GEN2 },
   { "hooks", "battle.enemy_switch_or_item", set(GEN2, GEN3) },
-  { "events", "breeding.egg_created", set(GEN2, GEN3) },
-  { "events", "egg.hatched", set(GEN2, GEN3) },
-  { "events", "happiness.changed", set(GEN2, GEN3) },
-  { "events", "pokerus.infected", set(GEN2, GEN3) },
-  { "events", "roamer.moved", set(GEN2, GEN3) },
-  { "events", "roamer.encountered", set(GEN2, GEN3) },
-  { "hooks", "breeding.compatibility", set(GEN2, GEN3) },
-  { "hooks", "shiny.roll", set(GEN2, GEN3) },
-  { "hooks", "gender.roll", set(GEN2, GEN3) },
-  { "hooks", "held_item.trigger", set(GEN2, GEN3) },
+  { "events", "breeding.egg_created", set(GEN2, GEN3, HG) },
+  { "events", "egg.hatched", set(GEN2, GEN3, HG) },
+  { "events", "happiness.changed", set(GEN2, GEN3, DS) },
+  { "events", "pokerus.infected", set(GEN2, GEN3, HG) },
+  { "events", "roamer.moved", set(GEN2, GEN3, HG) },
+  { "events", "roamer.encountered", set(GEN2, GEN3, HG) },
+  { "hooks", "breeding.compatibility", set(GEN2, GEN3, HG) },
+  { "hooks", "shiny.roll", set(GEN2, GEN3, HG) },
+  { "hooks", "gender.roll", set(GEN2, GEN3, DS) },
+  { "hooks", "held_item.trigger", set(GEN2, GEN3, DS) },
   { "events", "battle.started", ALL },
   { "events", "battle.turn_started", ALL },
   { "events", "battle.turn_ended", ALL },

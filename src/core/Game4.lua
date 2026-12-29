@@ -1,5 +1,6 @@
 -- US HeartGold native preview. Keep the saved field state separate from
 -- transient animation, menu, battle, GPU and cartridge resources.
+local Runtime=require("src.mods.Runtime")
 local Cart = require("src.import.gen4.Cart")
 local SaveData = require("src.core.SaveData")
 local Input = require("src.core.Input")
@@ -544,6 +545,9 @@ function Game4:startBattle(species, level, after, roamer, roamerId, how)
   self.battle = roamer and Battle.roamer(self.cart,p,roamer,roamerId,done)
     or Battle.new(self.cart,p,species,level,done,how)
   self.audio:play(Theme.wild(p,species))
+  if roamer and DSHooks.live(self) and Runtime.wants("roamer.encountered") then
+    Runtime.emit("roamer.encountered",{index=roamerId+1,slot=roamer,species=species,level=level,mapId=Ids.map(p.map)})
+  end
   self.battle:start(self)
 end
 

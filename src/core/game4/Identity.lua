@@ -1,6 +1,7 @@
 -- Each Pokémon's personality number, and what follows from it. Nature is its
 -- remainder by 25 and gender comes from the low byte (pokemon.c). Records from
 -- older saves have none and are given one once, keeping what they do have.
+local DSHooks = require("src.mods.DSHooks")
 local Identity = {}
 
 local function word(random)
@@ -14,12 +15,16 @@ function Identity.gender(cart,species,pid)
   return (ratio==254 or pid%256<ratio) and 1 or 0
 end
 
+function Identity.decide(cart,species,pid,level)
+  return DSHooks.gender(species,level,cart:member("a/0/0/2",species):byte(17),pid,Identity.gender(cart,species,pid))
+end
+
 -- ivs are HP, Attack, Defense, Speed, Special Attack and Special Defense.
 function Identity.new(cart,species,random)
   random=random or math.random
   local pid,ivs=word(random),{}
   for i=1,6 do ivs[i]=random(0,31) end
-  return {pid=pid,gender=Identity.gender(cart,species,pid),ivs=ivs}
+  return {pid=pid,gender=Identity.decide(cart,species,pid),ivs=ivs}
 end
 
 local function valid(pid)
@@ -76,7 +81,7 @@ function Identity.prepare(cart,record,random)
     record.pid=pid%4294967296
     gender=nil
   end
-  if gender~=0 and gender~=1 and gender~=2 then gender=Identity.gender(cart,record.species,record.pid) end
+  if gender~=0 and gender~=1 and gender~=2 then gender=Identity.decide(cart,record.species,record.pid,record.level) end
   record.gender=gender
 end
 

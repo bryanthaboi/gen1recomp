@@ -75,7 +75,6 @@ names("hooks", 2, [[
 ]])
 
 local GEN2_VERSIONS = "gold silver crystal"
-local GEN3_VERSIONS = "firered leafgreen ruby sapphire emerald"
 local native = { events = {}, hooks = {} }
 local function nativeTo(surface, versions, list)
   for name in list:gmatch("%S+") do
@@ -89,15 +88,8 @@ nativeTo("events", GEN2_VERSIONS, [[
   intro.boot.movie_ended clock.day_changed phone.call_received radio.channel
   mail.written mail.read unown.unlocked apricorn.converted bug_contest.scored
 ]])
-nativeTo("events", GEN2_VERSIONS .. " " .. GEN3_VERSIONS, [[
-  breeding.egg_created egg.hatched happiness.changed pokerus.infected
-  roamer.moved roamer.encountered
-]])
 nativeTo("hooks", GEN2_VERSIONS, "phone.contact_list")
 nativeTo("hooks", "yellow", "partner.species")
-nativeTo("hooks", GEN2_VERSIONS .. " " .. GEN3_VERSIONS, [[
-  shiny.roll gender.roll held_item.trigger breeding.compatibility battle.enemy_switch_or_item
-]])
 
 local sitesByGeneration = { events = {}, hooks = {} }
 local function sites(surface, generations, list)
@@ -181,26 +173,30 @@ sites("events", "45", [[
   assets.transformed battle.ball_thrown battle.battler_switched battle.damage_dealt
   battle.ended battle.exp_gained battle.fainted battle.move_used battle.started
   battle.status_inflicted battle.turn_ended battle.turn_started flag.changed
-  game.ready map.entered map.exited map.reloaded mods.loaded music.started
-  music.stopped player.warped pokemon.before_give pokemon.caught pokemon.evolved
-  pokemon.level_up pokemon.move_learned save.created save.loaded save.loading
-  save.writing script.ended script.started session.ending sound.played
-  world.blacked_out world.boulder_moved world.interacted world.npc_spawned
-  world.object_toggled world.stepped world.trainer_engaged
+  game.ready happiness.changed intro.oak_speech.answered intro.oak_speech.finished
+  intro.oak_speech.started intro.oak_speech.step map.entered map.exited map.reloaded
+  mods.loaded music.started music.stopped player.warped pokemon.before_give
+  pokemon.caught pokemon.evolved pokemon.level_up pokemon.move_learned save.created
+  save.loaded save.loading save.writing script.ended script.started session.ending
+  sound.played world.blacked_out world.boulder_moved world.interacted
+  world.npc_spawned world.object_toggled world.stepped world.trainer_engaged
+]])
+sites("events", "4", [[
+  breeding.egg_created egg.hatched pokerus.infected roamer.encountered roamer.moved
 ]])
 sites("hooks", "45", [[
   battle.accuracy battle.crit battle.damage battle.enemy_action battle.run
   battle.turn_order catch.nickname catch.party_full catch.rate core.logic_speed
   core.quit_to_launcher core.update encounter.roll encounter.species encounter.table
-  evolution.check exp.gain fieldmove.eligibility input.gamepad input.key
-  input.pointer input.step input.wheel movement.collision movement.speed
-  music.select music.volume render.compose render.hud render.letterbox render.output
-  render.output_enabled render.viewport render.window render.zones save.new_game
-  save.write script.command trainer.before_battle trainer.party warp.destination
-  world.talk zoom.range
+  evolution.check exp.gain fieldmove.eligibility gender.roll held_item.trigger
+  input.gamepad input.key input.pointer input.step input.wheel movement.collision
+  movement.speed music.select music.volume render.compose render.hud
+  render.letterbox render.output render.output_enabled render.viewport render.window
+  render.zones save.new_game save.write script.command trainer.before_battle
+  trainer.party warp.destination world.talk zoom.range
 ]])
 sites("hooks", "4", [[
-  encounter.fishing world.follower.spawn
+  breeding.compatibility encounter.fishing shiny.roll world.follower.spawn
 ]])
 
 function UnifiedCallbacks.catalog()

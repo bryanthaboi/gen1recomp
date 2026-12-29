@@ -7,6 +7,7 @@ local Font = require("src.core.game4.Font")
 local Animation = require("src.import.gen5.Animation")
 local Movement = require("src.core.game4.field.Movement")
 local State = require("src.core.game4.State")
+local DSSpeech = require("src.mods.DSSpeech")
 local Intro = {}
 Intro.__index = Intro
 local path = "a/1/2/0"
@@ -67,22 +68,29 @@ local function speak(self,id)
     end
   end
   self.pages,self.page,self.id = pages,1,id
+  if id<=5 then self.speech=DSSpeech.start(self.game) end
+  if self.speech then self.speech:step(id,table.concat(pages,"\f")) end
   self.ballSound,self.cry = nil,nil
   if id==6 then self.game.audio:play(1010) end
 end
 
 function Intro:askName(sprite)
   self.sprite=sprite
+  if self.speech then self.speech:answer("gender",sprite==Actors.female and 1 or 0) end
   speak(self,40)
 end
 
 function Intro:confirmName()
+  if self.speech then self.speech:answer("name",self.name) end
   speak(self,43)
 end
 
 local function finish(self)
+  local name,gender=self.name,nil
+  if self.speech then name,gender=self.speech:finish() end
+  local sprite=gender and (gender==1 and Actors.female or Actors.male) or self.sprite
   self.game.title=nil
-  self.game:newGame(self.sprite,self.name)
+  self.game:newGame(sprite,name)
 end
 
 local function frames(self)

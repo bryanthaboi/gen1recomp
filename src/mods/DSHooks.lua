@@ -302,6 +302,49 @@ function DSHooks.encounter(game, mapId, terrain, roll)
   return number, enc.level
 end
 
+local percent = { [48] = true, [52] = true, [56] = true, [65] = true }
+local effects, effectIds = require("src.mods.DSHeldEffects"), {}
+for id, row in pairs(effects) do effectIds[row[1]] = id end
+local function parameterOf(effect, amount) return percent[effect] and math.floor(amount * 256 / 100) or amount end
+
+function DSHooks.held(mon, held, asked)
+  if not held or not Runtime.wantsHook("held_item.trigger") then return held end
+  local game = DSHost.game()
+  local b = game and game.battle
+  if not host(b) then return held end
+  local row = effects[held.effect]
+  local effect, parameter = row and row[1] or "HELD_NONE", parameterOf(held.effect, held.amount)
+  local when = effects[asked or held.effect]
+  local newEffect, newParameter = Runtime.call("held_item.trigger",
+    function(ctx) return ctx.effect, ctx.parameter end,
+    { battle = b, mon = mon, item = held.id, effect = effect, parameter = parameter,
+      def = { id = held.id, heldEffect = effect, heldParameter = parameter }, trigger = when and when[2] or "check" })
+  if type(newEffect) ~= "string" then return nil end
+  newParameter = whole(newParameter, 0, 256) or parameter
+  if newEffect == effect and newParameter == parameter then return held end
+  local id = effectIds[newEffect]
+  if not id then return nil end
+  return setmetatable({ effect = id, amount = percent[id] and newParameter * 100 / 256 or newParameter },
+    { __index = held })
+end
+
+function DSHooks.befriended(game, mon, event, from, to)
+  if from == to or not (live(game) and Runtime.wants("happiness.changed")) then return end
+  Runtime.emit("happiness.changed", { mon = mon, event = event, reason = event == "walk" and "step" or "event",
+    delta = to - from, from = from, to = to })
+end
+
+local genders = { [0] = "male", [1] = "female", [2] = "genderless", male = 0, female = 1, genderless = 2 }
+function DSHooks.gender(kind, level, ratio, personality, gender)
+  local game = DSHost.game()
+  if not (live(game) and Runtime.wantsHook("gender.roll")) then return gender end
+  local out = Runtime.call("gender.roll", function() return genders[gender] end,
+    { species = kind, level = level, ratio = ratio, personality = personality,
+      def = { id = kind, genderRatio = ratio } })
+  return type(out) == "string" and genders[out] or gender
+end
+
+DSHooks.host = host
 DSHooks.live, DSHooks.numbered, DSHooks.sound, DSHooks.whole = live, numbered, sound, whole
 
 return DSHooks
