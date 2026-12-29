@@ -2,7 +2,7 @@
 -- talk to the server of POKEPORT_SYNC_URL, where a competition must be open.
 -- COMPETITION_ONE=1 shows one screen.
 return function(game)
-  assert((os.getenv("POKEPORT_IDENTITY") or ""):match("^black%-test%-"),"black_competition must run in a black-test-* profile")
+  assert((os.getenv("POKEPORT_IDENTITY") or ""):match("^%a+%-test%-"),"black_competition must run in a test profile")
   assert((os.getenv("POKEPORT_SYNC_URL") or ""):match("^http://127%.0%.0%.1"),"black_competition needs a server on this computer")
   local Cast=require("tests.gen5._black_matchup")
   local Competition=require("src.core.game5.global.Competition")
@@ -17,7 +17,7 @@ return function(game)
     while true do coroutine.yield() end
   end
   if (game.dualScreen or false)~=not one then game:keypressed("f6") game:keyreleased("f6") end
-  local p=require("src.core.game5.Profile").new()
+  local p=require("src.core.game5.Profile").new(game.version)
   p.name,p.stage,p.starter,p.postgame="Hilbert",65,495,true
   p.map,p.x,p.y,p.dir="zone:41",10,5,"up"
   p.flags[0x73]=true
@@ -70,7 +70,7 @@ return function(game)
   Scenes.cover=function(who,...) if who~=other then return cover(who,...) end end
   Scenes.reveal=function(who,...) if who~=other then return reveal(who,...) end end
   function other:scene(to) self.background=to end
-  other.version,other.continue="black",other.player
+  other.version,other.continue=game.version,other.player
   other.font.width=function(_,text) return #text*6 end
   other.player.battleBox={mons=other.player.party}
   local function text(bank,id) return (game.text:get(bank,id):gsub("{.-}",""):gsub("%s*\n%s*"," ")) end
