@@ -297,6 +297,41 @@ do
   p.daycare,p.party,p.eggSteps=care,party,steps
 end
 do
+  local p,world=r.p,game.world
+  local home={p.map,p.x,p.z,p.y}
+  local delta={up={0,-1},down={0,1},left={-1,0},right={1,0}}
+  local seen,wrong={walk=0,jump=0,warp=0,blocked=0},0
+  p.map=34
+  local view=w:mapOverview(nil,{detail=true})
+  for y,row in ipairs(view.detailRows) do
+    for x=1,#row do
+      if row:sub(x,x)=="." or row:sub(x,x)=="g" then
+        local tx,ty=x-1+view.originX,y-1+view.originY
+        for dir,d in pairs(delta) do
+          local to,why=w:canStep(tx,ty,dir)
+          if to then
+            local far=math.abs(to.x-tx)+math.abs(to.y-ty)
+            local kind=to.warp and "warp" or to.jump and "jump" or "walk"
+            seen[kind]=seen[kind]+1
+            if not to.warp and far~=(to.jump and 2 or 1) then wrong=wrong+1 end
+            if to.jump and view.detailRows[ty+d[2]-view.originY+1]:sub(tx+d[1]-view.originX+1,tx+d[1]-view.originX+1)
+              ~=({up="^",down="v",left="<",right=">"})[dir] then wrong=wrong+1 end
+          else
+            seen.blocked=seen.blocked+1
+            if not why then wrong=wrong+1 end
+          end
+        end
+      end
+    end
+  end
+  T.check(wrong==0 and seen.walk>500 and seen.jump>5 and seen.warp>0,
+    ("%d steps, %d jumps, %d warps, %d blocked, %d wrong"):format(seen.walk,seen.jump,seen.warp,seen.blocked,wrong))
+  p.map,p.x,p.z,p.y=home[1],home[2],home[3],home[4]
+  local none,why=w:canStep(1,1,"north")
+  T.check(none==nil and why=="invalid direction",why)
+  T.check(w:canStep(-5,-5,"up")==nil,"nowhere to start")
+end
+do
   local Ids=require("src.mods.gen4.Ids")
   local Maps=require("src.core.game4.Maps")
   local here=w:current().mapId

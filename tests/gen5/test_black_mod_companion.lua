@@ -305,4 +305,67 @@ do
   T.eq(row.eggSteps,count,"and the steps until it hatches")
   p.services,p.party=services,party
 end
+do
+  local home={map=p.map,x=p.x,y=p.y,dir=p.dir}
+  local Rails=require("src.core.game5.field.Rails")
+  local event,effect=g.event,g.audio.effect
+  g.event=function(self,fn,arg) self.sent=type(arg)=="table" and arg or true end
+  g.audio.effect=function() end
+  local tries,moved,jumps,wrong=0,0,0,0
+  local function try(map,x,y,rail,dir)
+    p.map,p.x,p.y,p.rail,p.upper,p.dir=map,x,y,rail,nil,dir
+    g.motion,g.sent=nil,nil
+    local at=w:current()
+    local to=w:canStep(at.x,at.y,dir)
+    local other=w:canStep(at.x,at.y,dir,at)
+    tries=tries+1
+    g:walk(dir)
+    local now=w:current()
+    if g.motion and g.motion.victory then
+      local t=g.motion.target
+      p.rail,p.x,p.y=t.rail,t.x,t.y
+      now=w:current()
+    end
+    if g.sent then
+      if type(g.sent)=="table" and g.sent.map and not (to and to.mapId) then wrong=wrong+1 print("warp",map,rail,x,y,dir) end
+    elseif g.motion then
+      moved=moved+1
+      if to and to.jump then jumps=jumps+1 end
+      for _,row in ipairs({to or false,other or false}) do
+        if not row or row.x~=now.x or row.y~=now.y or (row.rail and row.rail.line)~=(now.rail and now.rail.line) then
+          wrong=wrong+1 if wrong<12 then print(map,rail,x,y,dir,row and row.x,row and row.y,now.x,now.y) end end
+      end
+    elseif to or other then wrong=wrong+1 if wrong<12 then print("blocked",map,rail,x,y,dir) end end
+  end
+  for _,id in ipairs({28,30,36,66,121,209,211,214,241,249,338}) do
+    local map="zone:"..id
+    p.map,p.x,p.y,p.rail,p.upper=map,0,0,nil,nil
+    for rail,line in pairs(g.field:railData(map).lines) do
+      for d=0,line.length-1,3 do
+        local lane=id==121 and 0 or d%(math.floor(line.width/2)+1)
+        p.map,p.x,p.y,p.rail=map,d,lane,rail
+        if g.field:tile(p,d,lane,rail)=="floor" then
+          for _,dir in ipairs({"up","down","left","right"}) do try(map,d,lane,rail,dir) end
+        end
+      end
+    end
+  end
+  T.check(wrong==0 and moved>300,("%d tries on paths, %d moves, %d jumps, %d wrong"):format(tries,moved,jumps,wrong))
+  tries,moved,jumps,wrong=0,0,0,0
+  for _,map in ipairs({"zone:319","zone:160","zone:195","zone:223"}) do
+    p.map,p.x,p.y,p.rail,p.upper=map,0,0,nil,nil
+    local view=w:mapOverview()
+    for y=1,view.height,2 do
+      for x=1,view.width do
+        if view.rows[y]:sub(x,x)=="." then
+          for _,dir in ipairs({"up","down","left","right"}) do try(map,x-1+view.originX,y-1+view.originY,nil,dir) end
+        end
+      end
+    end
+  end
+  T.check(wrong==0 and moved>300 and jumps>0,("%d tries on tiles, %d moves, %d jumps, %d wrong"):format(tries,moved,jumps,wrong))
+  g.event,g.audio.effect,g.motion,g.sent=event,effect,nil,nil
+  p.rail,p.upper=nil,nil
+  g:place(home)
+end
 T.finish("Black companion calls")

@@ -176,6 +176,42 @@ function N.step(game, object, dir)
   field.strides[map][object.id] = { dir = dir, since = game.time }
 end
 function N.moving(object, game) return game.field:striding(game.player, object.id, game.time) ~= nil end
+function N.step(game, map, x, y, dir, from)
+  local p, field = game.player, game.field
+  local at = probe(game, map, x, y)
+  local px, py = Rails.spot(field, p, p.x, p.y, p.rail)
+  if from.rail then
+    at.rail, at.x, at.y = from.rail.line, from.rail.distance, from.rail.lane
+  elseif from.upper == nil and map == p.map and x == px and y == py then
+    at.rail, at.x, at.y, at.upper = p.rail, p.x, p.y, p.upper
+  else
+    at.upper = from.upper or nil
+    if not field:walkable(at, x, y) and not field:water(at, x, y) then
+      local plan = field:supportsRail(map) and Rails.plan(field, at)
+      local spot = plan and plan.spots[x .. ":" .. y]
+      if not spot then return nil, "blocked" end
+      at.rail, at.x, at.y = spot.rail, spot.x, spot.y
+    end
+  end
+  at.dir = dir
+  local kind, tx, ty, rail, _, upper, travel = field:step(at, dir)
+  local jump = travel == true
+  if kind == "wall" and not at.rail and map ~= "zone:121" and not Rails.isMixed(map) and tx then
+    local landing, lx, ly = field:ledge(at, tx, ty)
+    if landing then kind, tx, ty, upper, jump = landing, lx, ly, nil, true end
+  end
+  local warp = type(kind) == "table" and kind or nil
+  if not warp and not open(kind) then
+    return nil, (kind == "wall" or kind == "sign" or kind == "stone" or kind == "end") and "blocked" or "person"
+  end
+  local target = map
+  if warp then target, tx, ty, rail, upper = warp.map, warp.x, warp.y, warp.rail, warp.upper end
+  local spotX, spotY = Rails.spot(field, probe(game, target, tx, ty), tx, ty, rail)
+  if not spotX then return nil, "blocked" end
+  return { map = target, x = spotX, y = spotY, facing = warp and warp.dir or dir,
+    rail = rail and { line = rail, distance = tx, lane = ty } or nil, upper = upper or false,
+    jump = jump or type(travel) == "table" and travel.victory == "ledge", warp = warp ~= nil and not warp.seamless }
+end
 function N.canStep(game, object, dir)
   local d, p = offsets[dir], game.player
   local x, y = object.x + d[1], object.y + d[2]
