@@ -18,6 +18,7 @@ local SHA = {
   emerald = "f3ae088181bf583e55daf962a92bb46f4f1d07b7",
   black = "26ad0b9967aa279c4a266ee69f52b9b2332399a5",
   soulsilver = "27a25c23aa1c0ecabe48a30a004b96c9dbc97730",
+  soulsilverUS = "f8dc38ea20c17541a43b58c5e6d18c1732c7e582",
   heartgold = "4fcded0e2713dc03929845de631d0932ea2b5a37",
 }
 local UNKNOWN = "0000000000000000000000000000000000000000"
@@ -50,7 +51,7 @@ for _, version in ipairs(GameVersion.ORDER) do
   T.check(found, version .. " is reachable through its own size")
   rows = rows + #GameVersion.revisions(version)
 end
-T.eq(rows, 21, "the README table has 21 accepted revisions")
+T.eq(rows, 22, "the README table has 22 accepted revisions")
 
 
 local function identify(hash, size, extra)
@@ -80,6 +81,10 @@ T.eq(hit.version, "heartgold", "the clean US HeartGold hash resolves to HeartGol
 
 hit = RomDetect.identify({ size = 128 * MIB, sha1 = SHA.soulsilver, name = "HeartGold.nds" })
 T.eq(hit.version, "soulsilver", "digest distinguishes the two Johto cartridges irrespective of filename")
+T.eq(hit.revision, "Europe", "the European SoulSilver release is named")
+hit = RomDetect.identify({ size = 128 * MIB, sha1 = SHA.soulsilverUS })
+T.eq(hit.version, "soulsilver", "the US hash resolves to SoulSilver")
+T.eq(hit.revision, "US", "the US SoulSilver release is named")
 
 hit = identify(SHA.blue, MIB, { name = "totally unrelated name.gb" })
 T.eq(hit.version, "blue", "the name has no say in the result")

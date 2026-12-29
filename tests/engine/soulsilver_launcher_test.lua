@@ -45,7 +45,7 @@ imp:startData(silver:sub(1,16), "mislabeled.nds")
 T.eq(imp.errorVersion, "soulsilver", "a truncated IPGE header selects the right error panel")
 T.check(imp.detail:find("SoulSilver needs a 128 MiB", 1, true), "right file size hint")
 imp:startData(bytes("IPGE"):sub(1,-2) .. "!", "cart.nds")
-T.check(imp.detail:find("English SoulSilver", 1, true), "reject incorrect digest")
+T.check(imp.detail:find("US or European English copy of SoulSilver", 1, true), "reject incorrect digest")
 imp.chooseVersion = "black"
 imp:startData("truncated", "no-header.nds")
 T.eq(imp.errorVersion, "soulsilver", "unknown header uses the current DS tab over a stale picker")
