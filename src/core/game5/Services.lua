@@ -345,6 +345,7 @@ function Services.valid(p,battle,field)
   end
   if s.tickets~=nil and not require("src.core.game5.script.Giveaways").valid(s.tickets) then return false end
   if s.roamers~=nil and not require("src.core.game5.field.Roamers").valid(s.roamers,battle) then return false end
+  if not require("src.core.game5.script.Phrases").valid(s.phrases) then return false end
   if s.city~=nil and not BlackCity.valid(s.city) then return false end
   for _,key in ipairs({"signs","warps"}) do
     if s[key]~=nil and type(s[key])~="table" then return false end

@@ -1,6 +1,6 @@
 local M = {}
 
-M.SCREENS = { [4] = "src.ui.g3u.ds.HeartGold" }
+M.SCREENS = { [4] = "src.ui.g3u.ds.HeartGold", [5] = "src.ui.g3u.ds.Black" }
 
 function M.start(game, bs, opts)
   if type(bs) ~= "table" then return nil, "no_session" end

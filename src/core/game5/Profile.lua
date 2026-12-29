@@ -163,6 +163,7 @@ local function valid(p,field,battle,legacy)
         if not integer(mask,1,2^count-1) then return false end
       end
     end
+    if p.mysteryGift~=nil and not require("src.core.game5.MysteryGift").valid(p.mysteryGift) then return false end
     if p.services~=nil then
       local accepted,reason=require("src.core.game5.Services").valid(p,battle,field)
       if not accepted then return false,reason end

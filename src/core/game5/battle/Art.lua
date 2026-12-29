@@ -45,6 +45,18 @@ function Art.hasTrainer(cart,kind)
   return trainerBlock(cart,kind)~=nil
 end
 
+-- NCER mapping 4 numbers pieces on the sheet, the rest for the packed member.
+local SHEET=4
+local function onSheet(cells)
+  if cells.mapping==SHEET then return cells end
+  for _,cell in ipairs(cells.cells) do
+    local left,top=math.huge,math.huge
+    for _,oam in ipairs(cell.oams) do left,top=math.min(left,oam.draw_x),math.min(top,oam.draw_y) end
+    for _,oam in ipairs(cell.oams) do oam.tile_index=(oam.draw_x-left)/8+(oam.draw_y-top)*4 end
+  end
+  return cells
+end
+
 local function trainer(cart,kind)
   local path,base=trainerBlock(cart,kind)
   assert(path,"missing trainer portrait")
@@ -52,7 +64,7 @@ local function trainer(cart,kind)
     return Lz.decode(cart:member(path,base+offset))
   end
   return {graphics=Graphics.ncgr(read(1)),normal=Graphics.nclr(read(7)),
-    cells=Cells.parse(read(2)),nanr=assert(Animation.nanr(read(3))),
+    cells=onSheet(Cells.parse(read(2))),nanr=assert(Animation.nanr(read(3))),
     nmcr=assert(Animation.nmcr(read(4))),nmar=assert(Animation.nmar(read(5)))}
 end
 

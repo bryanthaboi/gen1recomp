@@ -195,7 +195,7 @@ local function creature(view,b,mon,back,compact,camera,slotIndex,slotCount)
       local old=(e.olds and e.olds[mon]) or e.old or mon.hp
       local damage=math.max(0,floor((t-Timing.impact(e,b.p.noScene))*30+1e-6))
       return math.max(mon.hp,old-damage),p
-    elseif e.kind=="heal" then
+    elseif e.kind=="heal" or e.kind=="drain" then
       local old=(e.olds and e.olds[mon]) or e.old or mon.hp
       return math.ceil(old+(mon.hp-old)*clamp((t-0.18)/0.38)),p
     end

@@ -181,7 +181,7 @@ function Naming:draw()
   g.setColor(1,1,1)
   if self.game.dualScreen then
     self.game.hud:message(self.prompt)
-    self.game.hud:focusIndicator()
+    self.game.hud:focusIndicator(floor(ticks(self)/2)) -- src/naming_screen.c:523
     self.game:screen(2)
     g.setColor(1,1,1)
   end

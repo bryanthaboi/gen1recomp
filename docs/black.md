@@ -132,6 +132,26 @@ and your progress. In Castelia, a Royal Unova ticket costs 1,000.
 You can board once a day during the season's evening hours. Save before
 boarding because saving and loading are disabled during the trip.
 
+## Mystery Gift
+
+Nintendo gave Pokémon and items away at events, in shops and over Wi-Fi, and all
+of that is over. **MYSTERY GIFT** on the title menu asks our own server instead.
+It appears once there is a save.
+
+1. Choose **RECEIVE GIFT** and any of the three ways. Each one asks the same
+   server. The list has the gifts that are switched on there and that this
+   save has not had yet. With none on, or without a connection, it finds
+   nothing.
+2. The Wonder Card goes into the album and the game saves. The album holds
+   12 cards. A card can be thrown away once its gift was picked up, and the
+   gift does not come back.
+3. Talk to the deliveryman in any Pokémon Center. He is only there while a
+   gift waits, and hands over one gift each time. A Pokémon needs a free
+   place in the party.
+
+The server switches each gift on or off for everybody. A red dot in the album
+marks a gift that still waits.
+
 ## Launch from source
 
 Run LÖVE 11.5 in the checkout. Choose **Games → Black**, select your

@@ -5,7 +5,9 @@
 -- Party and Bag only open: what happens inside them is the player's.
 local UnifiedBattle = require("src.mods.UnifiedBattle")
 local Inventory = require("src.core.game4.Inventory")
+local Capture = require("src.core.game4.battle.Capture")
 local Rules = require("src.core.game4.battle.Rules")
+local Runtime = require("src.mods.Runtime")
 local State = require("src.core.game4.State")
 local Targets = require("src.core.game4.battle.Targets")
 local Ids = require("src.mods.gen4.Ids")
@@ -137,7 +139,8 @@ local function snapshot(game, battle, revision)
   end
   for i, ball in ipairs(balls(battle)) do
     out.items[i] = { id = Ids.of(cart):name("item", ball.number), name = Inventory.name(cart, ball.number),
-      count = ball.count, ball = true, needsTarget = false, catchable = out.catchable }
+      count = ball.count, ball = true, needsTarget = false, catchable = out.catchable,
+      catchChance = out.catchable and not Runtime.wantsHook("catch.rate") and Capture.chance(battle, ball.number) or nil }
   end
   if battle.message and battle.message ~= "" then
     out.message = {}
