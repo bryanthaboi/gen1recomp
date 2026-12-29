@@ -4,6 +4,7 @@
 local Art=require("src.core.game4.UiArt")
 local Binary=require("src.import.gen5.Binary")
 local Graphics=require("src.import.gen5.Graphics")
+local Portrait=require("src.core.game4.battle.Portrait")
 local Pictures={}
 local bxor=require("bit").bxor
 local floor=math.floor
@@ -98,10 +99,18 @@ function Pictures.files(species,gender,form,shiny)
   end
   return "pbr/pokegra.narc",species*6+2+(gender==1 and 0 or 1),species*6+4+shiny
 end
-function Pictures.mon(cart,species,gender,form,shiny)
+-- src/pokemon.c:2461
+function Pictures.mon(cart,species,gender,form,shiny,pid)
   local from,id,colors=Pictures.files(species,gender,form,shiny)
-  return kept(cart,from..id.."/"..colors,function()
+  local spinda=species==327 and (pid or 0)
+  return kept(cart,from..id.."/"..colors..(spinda and "/"..spinda or ""),function()
     local picture=bitmap(cart,from,id,{from,colors,0},from=="a/1/1/4" and 1 or -1,80)
+    if spinda then
+      local marks=Portrait.spots(cart,spinda)
+      for i,v in ipairs(picture.pixels) do
+        picture.pixels[i]=Portrait.spotted(marks,floor((i-1)/80)*160+(i-1)%80,v)
+      end
+    end
     -- DressUpMon_CalcPicMargins: what is empty around it, at most 40. The
     -- right and the lower one are one more than that.
     local edge={left=40,right=40,top=40,bottom=40}

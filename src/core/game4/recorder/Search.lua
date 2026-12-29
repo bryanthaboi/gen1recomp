@@ -26,7 +26,7 @@ local upper={first=1,
   lower[3],lower[4],
 }
 
--- Searching by location is left out, and so is its part of both panels.
+-- Without the search by location and its part of both panels (docs/heartgold.md).
 local function without(self,g,engine,from,to,plain)
   local quads=self.quads or {}
   self.quads=quads

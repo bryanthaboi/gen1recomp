@@ -508,7 +508,7 @@ function Commands.run(s,op,bank,...)
       or op==669 or op==688 then Checks.command(s,op,a,b,c,d)
   elseif op==102 or op==103 or op==314 or op==317 or op==374 or op==375 or op==464 or op==523 then
     Stage.command(s,op,a,b,c,d,e)
-  elseif op>=362 and op<=364 or op==426 or op==428 or op==781 then Loan.command(s,op,a,b,c)
+  elseif op>=362 and op<=364 then Loan.command(s,op,a,b,c)
   elseif op==754 then
     s:flush()
     local ok,Headbutt=pcall(require,"src.core.game4.field.Headbutt")
