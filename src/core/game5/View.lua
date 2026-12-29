@@ -365,39 +365,6 @@ local function inventory(g)
   back(g)
 end
 
-local function dex(g)
-  local lg,p=love.graphics,g.player
-  if not g.dexArt then
-    local path="a/1/5/9"
-    g.dexArt={bg=Art.screen(g.cart,path,56,62,48,{opaque=true})}
-    for i=66,68 do g.dexArt[i]=Art.screen(g.cart,path,58,i,48) end
-  end
-  local caught=Records.caught(p)
-  local seen,owned=Records.count(p.seen),Records.count(caught)
-  lg.setColor(white)
-  lg.draw(g.dexArt.bg)
-  label(g.font,g.text:get(276,0),128,1,"center")
-  label(g.font,g.text:get(276,2),12,33)
-  label(g.font,tostring(seen),96,33,"right")
-  label(g.font,g.text:get(276,3),12,54)
-  label(g.font,tostring(owned),96,54,"right")
-  local current=g.regional[g.cursor]
-  if p.seen[tostring(current)] then g.battle:sprite(current,51,133,1,g.time) end
-  local first=math.max(1,math.min(g.cursor-2,#g.regional-4))
-  for i=1,5 do
-    local id=g.regional[first+i-1]
-    local y=29+(i-1)*26
-    local known=p.seen[tostring(id)]
-    lg.setColor(1,1,1,first+i-1==g.cursor and 1 or 0.55)
-    lg.draw(g.dexArt[caught[id] and 66 or known and 67 or 68],103,y)
-    label(g.small,("%03d"):format(g.national and id or id-494),120,y+5,"center")
-    label(g.font,known and g.battle:name(id) or g.text:get(276,7),163,y+3)
-  end
-  lg.setColor(white)
-  back(g)
-  Ready.box(g,Ready.dex,152,172)
-end
-
 local function world(g)
   if g.host.zoom~=nil then g.field.zoom=Preferences.scale() end
   local motion=g.motion
@@ -458,8 +425,6 @@ local function application(g)
     g.battle:drawParty(p,g.cursor,g.time,g.partyPrompt or g.text:get(157,g.usingPotion and 13 or 9))
   elseif m=="services" then require("src.core.game5.menu.Services").draw(g)
   elseif m=="bag" then inventory(g)
-  elseif m=="dex" and (g.dex or g.dexDetail) then require("src.core.game5.Dex").draw(g)
-  elseif m=="dex" then dex(g)
   else return false end
   return true
 end
@@ -496,7 +461,6 @@ local function screen(g,index)
   end
   if m=="party" and index==1 then return g.battle:drawPartyTop() end
   if m=="bag" and index then return require("src.core.game5.Bag").draw(g,index) end
-  if m=="dex" and index then return require("src.core.game5.Dex").draw(g,index) end
   if m=="services" and g.service and g.service.screen and g.service.screen.over then
     if index==2 then g.menu:idle(g.player) else world(g) g.service.screen.draw(g) end
     return
@@ -658,25 +622,6 @@ function View.tap(g,x,y)
     if y>=168 and x>=112 then return g:press("select") end
     if y<168 then return g:press(x<128 and "left" or "right") end
     if x>=80 or not g.bagPick and not Inventory.usable(g.cart,g.items[g.cursor]) then return end
-  elseif m=="dex" then
-    if g.dexDetail and not g.dualScreen then return g:press("b") end
-    if g.dex then return require("src.core.game5.Dex").tap(g,x,y) end
-    if g.dualScreen then
-      if y>=168 then
-        if x>=208 then return g:press("b") end
-        if x>=184 then return g:press("y") end
-        if x>=136 then return g:press(x<160 and "up" or "down") end
-        return
-      end
-      if x<96 then return g:press("a") end
-      local dexView=require("src.core.game5.Dex")
-      g.cursor=math.min(dexView.last(g),dexView.first(g)+floor(y/24))
-    else
-      if y>=168 and x>=148 then return g:press(x>=176 and "b" or "y") end
-      if x<103 and y>=80 and y<168 then return g:press("a") end
-      if x<103 or y<29 or y>=159 then return end
-      g.cursor=math.max(1,math.min(g.cursor-2,#g.regional-4))+floor((y-29)/26)
-    end
   elseif m=="name" then return g:acceptName(g.naming:tap(x,y))
   elseif m=="starter" then
     if g.dualScreen then

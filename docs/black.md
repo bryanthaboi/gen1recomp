@@ -51,9 +51,11 @@ the stone to stop before saving. Reloading restores its position, but
 changing floors resets the puzzle. The doctor on the lower floor can
 heal your party after you beat him.
 
-After the Mistralton upgrade, open the Pokédex and press **Select**
-to search by initial, type or color. Press **Left** or **Right** on
-a species with multiple forms to browse recorded forms. Older saves
+In the Pokédex, press **A** on a Pokémon you have seen to open its pages,
+then **Left** or **Right** to change the page. After the Mistralton
+upgrade, press **Start** on the list to search by initial, type or color,
+and use the Forms page to compare the forms you have seen. With the
+National Pokédex, **Select** switches to the Unova list. Older saves
 may lack a form history. The Pokédex can still show forms represented
 in your party, storage or Day Care.
 

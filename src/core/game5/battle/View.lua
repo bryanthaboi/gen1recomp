@@ -27,6 +27,13 @@ function View:sprite(...)
   self.art:sprite(...)
 end
 
+function View:lean(...) return self.art:lean(...) end
+
+function View:still(...)
+  love.graphics.setColor(1,1,1)
+  self.art:still(...)
+end
+
 local function slotAnchor(b,mon,camera,back)
   if Motion.isMulti(b) and mon then
     local s=Motion.slotCamera(b,mon,camera)

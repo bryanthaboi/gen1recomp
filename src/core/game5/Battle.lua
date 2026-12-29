@@ -572,7 +572,7 @@ function Battle:throwBall()
         b.p.boxes[box][slot]=foe
         b.captureBox,b.captureSlot=box,slot
       end
-      if b.p.caught then b.p.caught[tostring(foe.id)]=true end
+      if b.p.caught then require("src.core.game5.Party").register(b.p,foe) end
       DSHooks.caught(b,foe,ballId,newEntry,box>0 and box or nil,slot,claimed and "mod" or nil)
       local nickname=not claimed and DSHooks.nickname(b,foe,b:label(foe))
       if type(nickname)=="string" then foe.nickname=nickname end
@@ -1096,6 +1096,10 @@ function Battle:drawEntry(p,cursor,time,entry) view(self).controls:party(p,curso
 function Battle:drawPartyTop() view(self).controls:partyTop() end
 function Battle:partyTap(x,y) return view(self).controls.partyTap(x,y) end
 function Battle:sprite(...) return view(self):sprite(...) end
+
+function Battle:lean(...) return view(self):lean(...) end
+
+function Battle:still(...) return view(self):still(...) end
 function Battle:icon(...) view(self).controls:icon(...) end
 function Battle:draw(time,screen) view(self):draw(self,time,screen) end
 

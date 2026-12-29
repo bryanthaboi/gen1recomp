@@ -907,7 +907,7 @@ function Game5:press(key)
     end
   elseif m=="menu" then self:menuAction(self.menu:press(key))
   elseif m=="options" then self:optionsAction(self.options:press(key))
-  elseif m=="party" or m=="bag" or m=="dex" or m=="services" then
+  elseif m=="party" or m=="bag" or m=="services" then
     return require("src.core.game5.Apps").press(self,key)
   elseif m=="battle" then
     self.battle:press(key)

@@ -511,7 +511,10 @@ end
 C[0xde]=function(s)
   local kind,id=s:value(),s:value()
   assert(id>=1 and id<=649,"invalid Pokédex species")
-  if kind==0 then require("src.core.game5.Party").sight(s.g.player,{id=id}) end
+  if kind==0 then
+    local female=s.g.battle.data:personal(id).genderRatio==254
+    require("src.core.game5.Party").sight(s.g.player,{id=id,gender=female and 1 or nil})
+  end
 end
 C[0xdf]=function(s)
   local entries,id=dex(s),s:value()
