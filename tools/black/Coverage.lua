@@ -12,7 +12,7 @@ local Coverage = {}
 -- handler and a known width before it is safe to follow its fall-through.
 local width = {}
 for size, ids in pairs({
-  [0]={0xdb,0x162,0x166,0x02,0x05,0x1d,0x2e,0x2f,0x30,0x32,0x36,0x39,0x3e,0x3f,0x41,0x42,0x44,0x4b,0x65,0x74,0x77,
+  [0]={0x157,0xdb,0x162,0x166,0x02,0x05,0x1d,0x2e,0x2f,0x30,0x32,0x36,0x39,0x3e,0x3f,0x41,0x42,0x44,0x4b,0x65,0x74,0x77,
     0x81,0x8c,0x8e,0x9e,0xa7,0xa8,0xaa,0xac,0xb0,0xb1,0xb4,0xe3,0x104,0x125,0x134,0x13d,0x13e,0x13f,
     0x140,0x141,0x142,0x145,0x14a,0x14b,0x179,0x17a,0x18a,0x18b,0x196,0x1a5,0x1a6,0x1ac,0x1ad,0x1ae,
     0x1af,0x1b1,0x1b5,0x1b6,0x1bb,0x1d0,0x1d2,0x1d4,0x1d5,0x1f4,0x1f5,0x1f8,0x23f,0x252,0x257,0x258,
@@ -65,7 +65,7 @@ for op, ids in pairs({
   [0x1a5]={-104},[0x1a6]={-104},[0x1a7]={-104},[0x1a8]={-104},[0x1a9]={-104},[0x1aa]={-104},
   [0x1ab]={-104},[0x1ac]={-104},[0x23f]={-556},[0x245]={-556},[0x259]={-556},[0x1d5]={-556},
   [0x1d3]={-556,64},[0x7a]={-428},[0x247]={-330},[0x1a1]={-316,-32},
-  [0x12d]={-274,38,40,418},[0x126]={418},[0x234]={418},[0x15a]={74},[0x12e]={140,141,142,143},
+  [0x12d]={-274,38,40,418},[0x126]={418},[0x234]={418},[0x15a]={-882,66,67,68,69,70,71,72,73,74,76},[0x157]={-882},[0x12e]={140,141,142,143},
   [0x146]={356,357,358,359,360,361,362,363},[0x7b]={198},[0x7e]={144},[0x125]={145},
   [0x182]={18},[0x185]={18},[0x18c]={29},[0x18d]={29},[0x18e]={29},[0x18f]={29},
   [0x77]={114},[0x193]={114},[0x194]={114},[0x195]={114},[0x17f]={63},[0x180]={63},[0x181]={63},
@@ -84,8 +84,17 @@ end
 local function native(z,obj)
   local id=obj.script
   return id==2100 or id==10000 and (obj.model==8195 or obj.model==8197) or id==10004 and obj.model==108
-    or z.id==77 and (id==10440 or id==10442) or z.id>=67 and z.id<=70 and id==10333
+    or z.id==77 and id>=10440 and id<=10442 or z.id>=67 and z.id<=73 and id==10333
 end
+
+-- Entries that Lua plays out in full: SubwayCar and Subway for the train
+-- cars and the attendant's desk, SubwayStop for the stop and Musical for
+-- the stage and the waiting line.
+local replaced = {
+  [150]={[1]=true,[2]=true,[3]=true},[152]={[2]=true},
+  [156]={[1]=true,[3]=true,[4]=true,[5]=true},
+  [882]={[2]=true,[5]=true,[6]=true,[7]=true,[8]=true,[15]=true,[16]=true,[17]=true,[18]=true,[19]=true},
+}
 
 local function entries(r)
   local offsets = {}
@@ -100,7 +109,8 @@ end
 -- Never treat embedded motion data or bytes after an unknown opcode as code.
 local function walk(r,base,offsets,report,where,ref,zone,member)
   local queue,seen = {},{}
-  for i,pc in pairs(offsets) do queue[#queue+1]={pc=pc,entry=i} end
+  local own=replaced[member] or {}
+  for i,pc in pairs(offsets) do if not own[i] then queue[#queue+1]={pc=pc,entry=i} end end
   while #queue>0 do
     local nextPath = table.remove(queue)
     local pc = nextPath.pc
@@ -114,16 +124,13 @@ local function walk(r,base,offsets,report,where,ref,zone,member)
         report(("%s 0x%04X"):format(reason,op),at)
         break
       end
-      -- Member 882 entries 10 to 13 belong to the Anville Town train.
-      local anville=op==0x15a and member==882 and pc>=0x3421 and pc<0x3646
-      if owners[op] and not owners[op][zone] and not owners[op][-member] and not anville then
+      if owners[op] and not owners[op][zone] and not owners[op][-member] then
         report(("unsupported owner of 0x%04X"):format(op),at)
-        -- The Subway desks run the rest of member 882 themselves.
-        if op==0x15a then break end
       end
       local after = pc+2+width[op]
       if after>r.size then report("truncated operands",at); break end
-      if op==0x02 or op==0x05 or op==0x1d then break end
+      -- 0x157 hands over to the Subway desk.
+      if op==0x02 or op==0x05 or op==0x1d or op==0x157 then break end
       if op==0x04 or op==0x1e or op==0x1f then
         local target = after+r.s32(after-4)
         queue[#queue+1]={pc=target,entry=nextPath.entry}

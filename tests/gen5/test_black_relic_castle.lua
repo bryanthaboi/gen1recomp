@@ -110,7 +110,7 @@ local function settle(id,x,y,frames)
     elseif i==frames-19 then
       assert(h==187.5)
     end
-    g:step(1/60)
+    g:step(1/30)
   end
   assert(not g.scriptError,g.scriptError)
   T.check(landing and p.x==x and p.y==y and p.dir=="down","landing "..id.." "..x..","..y)
@@ -120,7 +120,7 @@ end
 local function drop(id,x,y,tx,ty,drift)
   place(id,x,y)
   assert(Story.step(g,{x=x,y=y-1,running=drift~=nil}))
-  settle(id+1,tx,ty,74+(drift or 0))
+  settle(id+1,tx,ty,73+(drift or 0))
 end
 -- The same initial approach walks safely over both rims, or starts
 -- sinking on the first step if B was held when movement began.
@@ -129,7 +129,7 @@ local function left(running)
   g:walk("left")
   assert(g.motion and g.motion.from.running==running)
   if running then g:keyreleased("x") end
-  for _=1,12 do
+  for _=1,18 do
     g:step(1/60)
     if not g.motion then return end
   end
@@ -138,13 +138,13 @@ end
 place(160,19,15)
 left(true)
 T.check(p.x==18 and field.sand,"running fall on first contact")
-settle(161,15,11,194)
+settle(161,15,11,193)
 place(160,19,15)
 left(false)
 left(false)
 T.check(p.x==17 and g:quickSaveAllowed(),"walkable inner rim")
 left(false)
-settle(161,15,11,74)
+settle(161,15,11,73)
 drop(160,17,16,15,11,60)
 drop(160,7,14,10,10)
 drop(161,26,16,22,17)
@@ -165,7 +165,7 @@ for _,row in ipairs({{0x38,26},{0x46,24}}) do
     entry=1,member=328,r=r,pc=row[1]+2},Script)
   assert(r.u16(row[1])==0xc1)
   g:event(function() commands[0xc1](s) end)
-  settle(165,14,row[2],74)
+  settle(165,14,row[2],73)
   T.check(s.target.id==165 and not Sand.uses(p),"script owns arrival")
 end
 

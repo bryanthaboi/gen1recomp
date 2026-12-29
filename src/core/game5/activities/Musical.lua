@@ -96,6 +96,12 @@ function Musical.seat(g,state)
   Lifecycle.setFlag(g,0x146,false)
 end
 
+-- Event 10441, the counter for Musicals with friends.
+function Musical.together(g)
+  local prompt=g.text:get(286,43,true):gsub("{be01:0}\n?","\f")
+  if g:ask(prompt) then g:say("Musicals with friends are not available yet.") end
+end
+
 function Musical.play(g,state,practice)
   if require("src.core.game5.Inventory").count(g.player,578)==0 then
     return g:say("You need the Prop Case.")

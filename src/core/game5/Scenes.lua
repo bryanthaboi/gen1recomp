@@ -25,7 +25,7 @@ end
 function Scenes.brightness(g)
   if g.blackHold then return g.blackHold=="white",1 end
   if g.cover then
-    return g.cover.white,math.min(16,math.floor((g.time-g.since)*16/g.cover.fade+1e-6))/16
+    return g.cover.white,math.min(16,math.floor((g.time-(g.cover.start or g.since))*16/g.cover.fade+1e-6))/16
   end
   local r=g.reveal
   if r then
@@ -116,7 +116,7 @@ function Scenes.update(g,dt,skip)
       if before<=pose.jumpStart and pose.time>pose.jumpStart then g.audio:effect(0x55e) end
       if before<pose.jumpEnd and pose.time>=pose.jumpEnd then g.audio:effect(0x67b) end
     end
-    -- Use the same 60 Hz door boundaries as the field renderer. A
+    -- Use the same door boundaries as the field renderer. A
     -- skipped scene should not play several movement sounds together.
     if not skip and pose.doorTime then
       if before<pose.doorTime and pose.time>=pose.doorTime then g.audio:effect(1669) end

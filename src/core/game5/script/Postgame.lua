@@ -259,7 +259,7 @@ function Postgame.install(C)
       if not mon.egg then count = count + 1 end
     end
     assert(count > 0, "empty Hall of Fame party")
-    Scenes.timed(s.g, "wipe", count * 20 / 60)
+    Scenes.timed(s.g, "wipe", count * 20 / 30)
     s.hallOfFameReady = true
   end
 

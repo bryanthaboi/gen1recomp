@@ -53,11 +53,11 @@ end
 -- A button may resume a generic wipe. Only advance a sand frame after
 -- its field tick, keeping the whole transfer under the script lock.
 local function tick(g)
-  local untilTime=g.time+1/60
+  local untilTime=g.time+1/30
   repeat Scenes.timed(g,"wipe",untilTime-g.time) until g.time+1e-8>=untilTime
 end
 
--- Overlay 21, 021bfe2c. Drift one tile per second, sink at the center,
+-- Overlay 21, 021bfe2c. Drift one tile in 60 ticks, sink at the center,
 -- then fall from above the arrival tile. No intermediate save position.
 local function descend(g,t,target)
   local p=g.player

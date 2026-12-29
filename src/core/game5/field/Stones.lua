@@ -78,7 +78,7 @@ end
 function Stones.position(field,a,time)
   local m=field.stoneMotion
   if not m or m.index~=a.stone or m.failed then return a.x,a.y,a.level end
-  local elapsed=math.max(0,(time-m.started)*60)
+  local elapsed=math.max(0,(time-m.started)*30)
   local travel=0
   for left=m.count,1,-1 do
     local ticks=frames(left)
@@ -99,9 +99,9 @@ function Stones.push(g,dir)
   if not a or a.kind~="stone" or a.still then return false end
   local n=distance(field,p,a.x,a.y,dx,dy) or 0
   -- The failed attempt waits for all 45 frames of the 30 Hz shake.
-  local ticks=n==0 and 90 or 0
+  local ticks=n==0 and 45 or 0
   for left=n,1,-1 do ticks=ticks+frames(left) end
-  local motion={map=p.map,index=a.stone,started=g.time,duration=ticks/60,
+  local motion={map=p.map,index=a.stone,started=g.time,duration=ticks/30,
     failed=n==0,x=a.x,y=a.y,dx=dx,dy=dy,count=n}
   field.stoneMotion=motion
   g.audio:effect(n==0 and 0x55a or 0x6ce)

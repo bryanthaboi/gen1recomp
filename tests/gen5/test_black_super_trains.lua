@@ -23,8 +23,11 @@ Services.visit(g)
 p.services.activities=state
 
 require("tests.gen5._black_scenes")(g)
-function g:ask() return true end
-function g:say(line) self.line=line end
+function g:ask()
+  if self.answers and #self.answers>0 then return table.remove(self.answers,1) end
+  return true
+end
+function g:say(line) self.line=(self.line or "").."\n"..line end
 function g:fight(kind,options)
   self.last=options.facilityTrainer
   assert(self.battle:begin(self.player,kind,options))
@@ -42,6 +45,7 @@ local function board(id,choices)
     return Services.interact(g,g.field:tile(p,12,15),12,15)
   end)
   local ok,handled=coroutine.resume(co)
+  if ok and g.service and g.service.rows[1]==g.text:get(9,47,true) then ok,handled=coroutine.resume(co,1) end
   for _,choice in ipairs(choices) do
     assert(ok,handled)
     assert(g.service and g.service.rows[choice],g.line or "missing desk choice")
@@ -88,9 +92,10 @@ state.best[67]=3
 p.map,p.x,p.y,p.dir="zone:67",12,16,"up"
 assert(Persistence.write(g))
 reload()
-board(67,{1,2})
-T.check(state.run.wins==4 and state.run.team[1].id==150,"existing ordinary run resumes")
 board(67,{2})
+T.check(state.run.wins==4 and state.run.team[1].id==150,"existing ordinary run resumes")
+g.answers={false,true}
+board(67,{})
 reload()
 T.check(not state.run and state.best[67]==4,"retire ordinary run")
 p.party[5]=g.battle:mon(150,50)
@@ -105,11 +110,11 @@ for _,platform in ipairs({68,70}) do
   state.best[ordinary]=21
   p.flags[0x960],p.postgame,p.credits=nil,false,0
   board(platform,{})
-  T.check(not state.run and g.line:find("Hall"),"requires story clear")
+  T.check(not state.run and g.line:find("isn't ready yet"),"requires story clear")
   p.flags[0x960],p.postgame,p.credits=true,true,1
   state.best[ordinary]=20
   board(platform,{})
-  T.check(not state.run and g.line:find("boss"),"requires corresponding victory")
+  T.check(not state.run and g.line:find("only for those who beat"),"requires corresponding victory")
   state.best[ordinary]=21
   g.cart=Cart.new(function() return nil end)
   board(platform,choices)
@@ -121,7 +126,7 @@ for _,platform in ipairs({68,70}) do
   local first=g.last
   reload()
   g.outcome="win"
-  board(platform,{1,2})
+  board(platform,{2})
   T.check(g.last.id==first.id and first.id>=111 and first.id<=160
     and g.last.format==(single and 0 or 1),"same trainer on resume")
   T.same(g.last.party,first.party,"same opponent set on resume")
@@ -156,14 +161,15 @@ for _,platform in ipairs({68,70}) do
       assert(Persistence.write(g))
       local write=love.filesystem.write
       love.filesystem.write=function() return false end
-      board(platform,{1})
+      board(platform,{})
       love.filesystem.write=write
       T.check(state.points==before and state.run.wins==6 and g.line:find("Could not save"),"rollback BP")
       reload()
       T.check(state.points==before and state.run.wins==6 and state.best[platform]==6,"retain last saved streak")
     end
     if car%7==0 then
-      board(platform,{1,2})
+      board(platform,{})
+      assert(p.map=="zone:76" and state.stop.points==rewards[group])
       assert(g.last.id==id)
       reload()
       local result=Subway.car(g,state,trainer)
@@ -175,7 +181,7 @@ for _,platform in ipairs({68,70}) do
     end
   end
   g.outcome="lose"
-  board(platform,{1})
+  board(platform,{})
   reload()
   T.check(not state.run and state.best[platform]==56,"loss clears only current challenge")
 end

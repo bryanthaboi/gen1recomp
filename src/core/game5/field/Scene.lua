@@ -518,7 +518,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   end
   -- The room remains damaged in saved games. The smoke clip belongs
   -- only to the initial reveal immediately after the Bianca battle.
-  local smokeFrame = pose and pose.name=="smoke" and floor(pose.time/2)
+  local smokeFrame = pose and pose.name=="smoke" and floor(pose.time)
   local room=not cam and self.field:room(p)
   local single=room and self.field:block(room)
   local function land(index,cx,cy,area)
@@ -577,7 +577,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   local view=castle or self.field.release and require("src.core.game5.field.Release") or statue or ride or dragon or ice and require("src.core.game5.field.IceGymView")
     or stones and not self.field.hideActors and StoneView or lifts and require("src.core.game5.field.LiftView")
     or self.field.board and self.field.boardMap==p.map and GateBoard
-    or SubwayTrain.model(p) and SubwayTrain
+    or SubwayTrain.present(self.field,p) and SubwayTrain
     or Harbor.uses(p) and Harbor
   if view then
     paint(view==StoneView)
@@ -710,7 +710,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     local icon
     for _,npc in ipairs(pose and pose.list or self.field:cast(p,time)) do
       local tex = Wheel.actorTexture(self.field,p,npc)
-      if zone.id==278 and (npc.model==162 or npc.model==163) then
+      if (zone.id==278 or zone.id==76) and (npc.model==162 or npc.model==163) then
         tex=self.field.models[p.vars and p.vars[0x4020+npc.model-162]] or tex
       elseif zone.id==52 and npc.model and npc.model>=162 and npc.model<=176 then
         local slot=npc.model-162

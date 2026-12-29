@@ -85,6 +85,7 @@ return function(C)
   C[0x6d]=function(s)
     place(s,s:value(),s:value(),s:value(),s:value(),s:word())
   end
+  require("src.core.game5.script.SubwayStop").place=place
   -- Overlay 21 +0x38484 counts columns from the edge of the path.
   C[0x7c]=function(s)
     local rail,x,column=s:value(),s:value(),s:value()
@@ -209,7 +210,7 @@ return function(C)
       return
     end
     if s.door.kind==8 then
-      Scenes.timed(s.g,"wipe",8/60)
+      Scenes.timed(s.g,"wipe",8/30)
       return
     end
     s.g.audio:effect(mode==0 and 1669 or 1670)

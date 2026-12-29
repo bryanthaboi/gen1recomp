@@ -82,7 +82,7 @@ local function ride(field,p,dir,scripted)
   local target=path[run.reverse and 1 or #path]
   if field:tile(p,target.x,target.y)~="floor" then return end
   return {kind="floor",from={x=p.x,y=p.y},x=0,y=0,elapsed=0,
-    duration=(#path-1)*4/60,ice=run,target=target}
+    duration=(#path-1)*4/30,ice=run,target=target}
 end
 
 function IceGym.step(field,p,dir,x,y)
@@ -161,7 +161,7 @@ function IceGym.advance(g,motion)
   if field:attribute(p,p.x,p.y)~=24 then return false end
   local x,y=nextFloor(field,p,p.x,p.y,p.dir)
   if not x then return false end
-  g.motion={x=p.x-x,y=p.y-y,elapsed=0,duration=4/60,kind="floor",from=motion.from}
+  g.motion={x=p.x-x,y=p.y-y,elapsed=0,duration=4/30,kind="floor",from=motion.from}
   p.x,p.y=x,y
   return true
 end

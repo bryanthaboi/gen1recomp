@@ -70,7 +70,7 @@ end
 T.same({open,occupied},{66,3},"all cliff approaches")
 local demo=assert(Road.drop(field,field:zone(map).actors[5]))
 T.same(demo.target,{rail=13,x=7,y=-1},"demonstration lands beside the trigger")
-T.eq(demo.duration,16/60,"demonstration ticks")
+T.eq(demo.duration,16/30,"demonstration ticks")
 local near=probe(21,5,2)
 local slide=assert(Road.drop(field,near))
 T.same(slide.target,{rail=13,x=6,y=-1},"adjacent slide")

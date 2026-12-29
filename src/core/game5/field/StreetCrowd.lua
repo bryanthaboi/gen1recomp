@@ -224,7 +224,7 @@ end
 function Crowd.update(g,s,dt)
   if not s.lanes or g.player.map~=g.field:mapName(s.id) then return end
   s.elapsed=s.elapsed+dt
-  local target=floor(s.elapsed*60+1e-7)
+  local target=floor(s.elapsed*30+1e-7)
   if target<=s.ticks then return end
   local rate,actors=interval(s,g.player),g.field:actors(g.player)
   while s.ticks<target do

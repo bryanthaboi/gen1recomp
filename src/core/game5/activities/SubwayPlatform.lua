@@ -45,6 +45,12 @@ function Platform.clear(g)
   g.field:clearAnimation()
 end
 
+-- +0x1fb8: off the tiles that call the attendant again.
+function Platform.aside(g)
+  local p=g.player
+  if p.x==12 and (p.y==14 or p.y==16) then play(g,{{id=255,at=0x1fef},{id=0,at=0x1ff7}}) end
+end
+
 -- The profile keeps the tile beside the attendant during the ride, so
 -- every save between cars loads back onto the platform. +0x2505.
 function Platform.board(g,partner)
@@ -56,9 +62,9 @@ function Platform.board(g,partner)
   play(g,commands)
   Train.depart(g)
   g.audio:effect(0x7b3)
-  Scenes.timed(g,"wipe",20/60)
+  Scenes.timed(g,"wipe",20/30)
   g.audio:effect(0x7b4)
-  Scenes.timed(g,"wipe",30/60)
+  Scenes.timed(g,"wipe",30/30)
   Scenes.cover(g,"field",8)
   Train.park(g)
   p.x,p.y,p.dir=s.x,s.y,dir
@@ -66,9 +72,12 @@ function Platform.board(g,partner)
 end
 
 -- +0x268c.
-function Platform.leave(g,partner,farewell)
-  Scenes.cover(g,"field",8)
-  require("src.core.game5.activities.SubwayCar").exit(g)
+function Platform.leave(g,partner,farewell,home)
+  if home then g:place({map="zone:"..home,x=11,y=15,dir="right"})
+  else
+    Scenes.cover(g,"field",8)
+    require("src.core.game5.activities.SubwayCar").exit(g)
+  end
   Platform.clear(g)
   Scenes.reveal(g,8)
   local door={{id=255,x=16,y=13,dir="down",hidden=true},{id=255,at=0x275c}}

@@ -15,6 +15,7 @@ Opening.again = splash
 local cryFade = 110 -- species 643, 23476 samples at 13000 Hz
 Opening.cryDuration = (cryFade+fade+18)/60
 Opening.titleReady = fade/60
+Opening.titleStart = 2/60
 Opening.titleFade = (fade+0x1248+2)/60
 Opening.titleDuration = Opening.titleFade+31/60
 

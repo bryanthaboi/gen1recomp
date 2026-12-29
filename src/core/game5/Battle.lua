@@ -365,22 +365,19 @@ local function available(b,mon)
   return list
 end
 
-local function rivalMove(b)
-  local forced=Rules.forced(b,b.foe)
-  if forced then return forced end
-  local moves=available(b,b.foe)
-  if #moves==0 then return nil end
+local function preferred(b,moves)
   if b.opponent and b.opponent.ai==16 and #moves==2 then
     -- Both rivals use script mask 0x10 (a/1/7/1 member 4). Tackle
     -- gets +1 on turn zero. The stat move gets two independent chances
     -- for +1 as player HP falls. Ties are uniform.
-    if b.turn==1 then return moves[1] end
+    if b.turn==1 then return moves[1],{[moves[1]]=100,[moves[2]]=99} end
     local percent=math.floor(100*b.hero.hp/b.hero.maxHp)
-    if percent<=50 and dice(0,255)>=128 then return moves[2] end
-    if percent<=25 and dice(0,255)>=128 then return moves[2] end
+    if percent<=50 and dice(0,255)>=128 or percent<=25 and dice(0,255)>=128 then
+      return moves[2],{[moves[1]]=99,[moves[2]]=100}
+    end
   end
   if b.opponent and (b.opponent.ai or 0)>0 and b.opponent.ai~=16 then
-    local best,score={},-math.huge
+    local best,score,values={},-math.huge,{}
     for _,slot in ipairs(moves) do
       local move=b:move(slot.id)
       local power=move.power*Rules.multiplier(b,move,b.hero,b.foe)
@@ -391,12 +388,21 @@ local function rivalMove(b)
         if move.heal>0 then value=b.foe.hp*2<=b.foe.maxHp and 110 or -1 end
       elseif power==0 then value=-1
       elseif b.data:personal(b.foe.id,b.foe.form).kind==move.kind then value=value*1.5 end
+      values[slot]=value
       if value>score then best,score={},value end
       if value==score then best[#best+1]=slot end
     end
-    return best[dice(#best)]
+    return best[dice(#best)],values
   end
   return moves[dice(#moves)]
+end
+
+local function rivalMove(b)
+  local forced=Rules.forced(b,b.foe)
+  if forced then return forced end
+  local moves=available(b,b.foe)
+  if #moves==0 then return nil end
+  return ModBattle.pick(b,b.opponent,b.foe,b.hero,preferred(b,moves))
 end
 
 local function trainerItem(b)
@@ -645,6 +651,20 @@ local function fight(b,slot)
   else attack(b,foe,foe==b.hero and b.foe or b.hero,other) end
 end
 
+-- {be00} and {be01} wait for a button between two parts of a line.
+local function remark(b,text)
+  for page in (text:gsub("{be0[01]:0}\n?","\f").."\f"):gmatch("([^\f]*)\f") do
+    if page~="" then say(b,page,{kind="victory"}) end
+  end
+end
+
+local function remarks(b,key)
+  for _,trainer in ipairs({b.opponent,b.partner}) do
+    b.trainer,b.class=b:owner(trainer)
+    if trainer[key] then remark(b,trainer[key]) end
+  end
+end
+
 local function victory(b)
   if b.trainer then
     if b.partner then b.trainer,b.class=b:owner(b.opponent) end
@@ -654,7 +674,7 @@ local function victory(b)
     else say(b,b:msg(15,44,b.class,b.trainer),{kind="victory"}) end
     local defeat=b.opponent.quotes[1]
     if defeat then say(b,b:msg(189,defeat),{kind="victory"}) end
-    if b.facility then return end
+    if b.facility then return remarks(b,"lost") end
     local prize=b.prize*4*b.opponent.party[#b.opponent.party].level
     if b.partner then
       say(b,b:msg(15,44,b:msg(191,b.partner.class),b:msg(190,b.partner.id)),{kind="victory"})
@@ -798,6 +818,7 @@ local function script(b)
   local result
   if b.format~=0 then result=Formation.play(b)
   else repeat result=turn(b) until result end
+  if result=="lose" and b.facility then remarks(b,"won") end
   if result~="lose" and next(b.leveled) then
     local Progression=require("src.core.game5.Progression")
     for _,mon in ipairs(b.p.party) do
