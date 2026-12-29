@@ -69,16 +69,16 @@ local OPEN = {}
 
 OPEN[4] = function(rec, data)
   local moves = {}
+  local left, ups = type(rec.pp) == "table" and rec.pp or {}, type(rec.ppUps) == "table" and rec.ppUps or {}
   for i, id in ipairs(type(rec.moves) == "table" and rec.moves or {}) do
     local key = tostring(id)
-    moves[i] = { id = id, pp = rec.pp and tonumber(rec.pp[key]) or nil,
-      ppUps = rec.ppUps and tonumber(rec.ppUps[key]) or 0 }
+    moves[i] = { id = id, pp = tonumber(left[key]), ppUps = tonumber(ups[key]) or 0 }
   end
   local sp = data.species[tonumber(rec.species) or -1]
   local out = { species = tonumber(rec.species), level = rec.level, exp = rec.experience or rec.exp,
     otName = rec.ot, moves = moves, ivs = named(rec.ivs, tonumber(rec.iv) or 0), evs = named(rec.evs, 0),
     personality = tonumber(rec.pid), metLocation = rec.metLocation, pokerus = tonumber(rec.pokerus) or 0 }
-  local pair = data.abilitiesOf and sp and data.abilitiesOf(out.species, rec.form) or sp and sp.abilities or {}
+  local pair = data.abilitiesOf and sp and data.abilitiesOf(out.species, tonumber(rec.form)) or sp and sp.abilities or {}
   out.abilityNum = (pair[2] or 0) ~= 0 and (out.personality or 0) % 2 or 0
   for i = 1, 2 do
     if rec.ability and rec.ability ~= 0 and pair[i] == rec.ability then out.abilityNum = i - 1 break end
@@ -97,6 +97,7 @@ OPEN[5] = function(rec, data)
     ivs = named(rec.ivs, tonumber(rec.iv) or 0), evs = named(rec.evs, 0),
     abilityNum = (tonumber(rec.abilitySlot) or 1) - 1, pokerus = rec.pokerus and POKERUS_CURED or 0 }
   for i, move in ipairs(type(rec.moves) == "table" and rec.moves or {}) do
+    if type(move) ~= "table" then move = {} end
     out.moves[i] = { id = move.id, pp = move.pp, ppUps = 0 }
   end
   local owner = tonumber(rec.otId) or 0
