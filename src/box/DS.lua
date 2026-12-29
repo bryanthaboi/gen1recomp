@@ -26,7 +26,7 @@ local function build(version)
   local game = { version = version, generation = GameVersion.generation(version), cart = cart }
   if game.generation == 5 then
     local world = require("src.save_convert.ds.BlackSave").games(cart)
-    game.battle, game.data = world.battle, world.data
+    game.battle, game.data, game.field = world.battle, world.data, world.field
   end
   return game
 end
@@ -92,15 +92,16 @@ end
 
 function DS.identity(generation, rec) return generation .. "|" .. Adapter.identity(generation, rec) end
 
-function DS.open(version, save)
+function DS.open(version, save, purpose)
+  purpose = purpose or "using Box"
   local game = DS.game(version)
   if not game then return nil, "Import this game's ROM first." end
   local pending = require("src.online.union.TradeTxn").readJournal(version)
-  if #pending > 0 then return nil, "Open this game and finish its pending online trade before using Box." end
+  if #pending > 0 then return nil, "Open this game and finish its pending online trade before " .. purpose .. "." end
   local p, why = DSSave.ready(game.cart, save, version)
   if not p then return nil, "This save could not be opened: " .. tostring(why) .. "." end
   if game.generation == 4 then
-    if p.contest and p.contest.held then return nil, "Finish the Bug-Catching Contest before using Box." end
+    if p.contest and p.contest.held then return nil, "Finish the Bug-Catching Contest before " .. purpose .. "." end
     local ok = pcall(require("src.core.game4.battle.Roster").boxSlots, p)
     if not ok then return nil, "This save's PC could not be read." end
   end
