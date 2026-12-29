@@ -128,9 +128,42 @@ function Renderer:releaseCanvases()
   self.uprightActive = false
   self.uprightOccluded = false
   self.worldOverride = nil
+  self.uiCanvasDpi = nil
 end
 
 Renderer.release = Renderer.releaseCanvases
+
+function Renderer:uiCanvasScale(transparent)
+  local Font = package.loaded["src.render.Font"]
+  if not (Font and Font.hdActive and Font.hdActive()) then return 1 end
+  local S = self:fitScale()
+  local s = S
+  local off = Zoom.offset or 0
+  if not self.uiCentered and off < 0
+     and (transparent or self.worldActive or self.uiWorldHold) then
+    local floorS = math.ceil(S / 2)
+    s = math.max(1, math.max(floorS, S + off))
+  end
+  s = math.floor(s or 1)
+  if s < 2 then return 1 end
+  return math.min(s, 8)
+end
+
+function Renderer:ensureUICanvas(transparent)
+  local scale = self:uiCanvasScale(transparent)
+  if not self.canvas or (self.uiCanvasDpi or 1) ~= scale then
+    local w, h = self:uiSize()
+    if self.canvas and self.canvas.release then self.canvas:release() end
+    if self.battleHUDCanvas and self.battleHUDCanvas.release then
+      self.battleHUDCanvas:release()
+    end
+    self.battleHUDCanvas = nil
+    self.uiCanvasDpi = scale
+    self.canvas = PixelCanvas.new(w, h, "nearest", scale)
+  end
+  local Font = package.loaded["src.render.Font"]
+  if Font and Font.setRenderScale then Font.setRenderScale(scale) end
+end
 
 function Renderer:init()
   -- 160x144 real pixels, never DPI-scaled: see src/render/PixelCanvas.lua
@@ -140,7 +173,8 @@ function Renderer:init()
   -- return-to-launcher reuses this Renderer singleton).
   self:releaseCanvases()
   self.uiWidth, self.uiHeight = self.WIDTH, self.HEIGHT
-  self.canvas = PixelCanvas.new(self.uiWidth, self.uiHeight, "nearest")
+  self.uiCanvasDpi = self:uiCanvasScale(false)
+  self.canvas = PixelCanvas.new(self.uiWidth, self.uiHeight, "nearest", self.uiCanvasDpi)
   self.battleHUDCanvas = nil
   self.worldCanvas = nil
   self.worldActive = false
@@ -267,14 +301,19 @@ function Renderer:setUISize(w, h)
     w, h = self.WIDTH, self.HEIGHT
   end
   w, h = math.floor(w), math.floor(h)
-  if w == self.uiWidth and h == self.uiHeight and self.canvas then return end
+  local scale = self:uiCanvasScale(false)
+  if w == self.uiWidth and h == self.uiHeight and self.canvas
+     and (self.uiCanvasDpi or 1) == scale then
+    return
+  end
   if self.canvas and self.canvas.release then self.canvas:release() end
   if self.battleHUDCanvas and self.battleHUDCanvas.release then
     self.battleHUDCanvas:release()
   end
   self.battleHUDCanvas = nil
   self.uiWidth, self.uiHeight = w, h
-  self.canvas = PixelCanvas.new(w, h, "nearest")
+  self.uiCanvasDpi = scale
+  self.canvas = PixelCanvas.new(w, h, "nearest", scale)
 end
 
 -- Transparent native-pixel surface for an extended WIDE battle HUD. The
@@ -282,13 +321,16 @@ end
 -- afterward in physical-window space.
 function Renderer:beginBattleHUDPass()
   local w, h = self:uiSize()
+  local scale = self.uiCanvasDpi or self:uiCanvasScale(false)
   if not self.battleHUDCanvas
      or self.battleHUDCanvas:getWidth() ~= w
-     or self.battleHUDCanvas:getHeight() ~= h then
+     or self.battleHUDCanvas:getHeight() ~= h
+     or (self.battleHUDCanvas.getDPIScale
+         and self.battleHUDCanvas:getDPIScale() ~= scale) then
     if self.battleHUDCanvas and self.battleHUDCanvas.release then
       self.battleHUDCanvas:release()
     end
-    self.battleHUDCanvas = PixelCanvas.new(w, h, "nearest")
+    self.battleHUDCanvas = PixelCanvas.new(w, h, "nearest", scale)
   end
   local previous = love.graphics.getCanvas and love.graphics.getCanvas()
                    or self.canvas
@@ -396,6 +438,7 @@ function Renderer:beginFrame(transparent)
   PaletteFX.setShadeMap(nil)
   PaletteFX.setFadeObp(nil)
   PaletteFX.setPass("ui")
+  self:ensureUICanvas(transparent)
   love.graphics.setCanvas(self.canvas)
   if transparent then
     love.graphics.clear(0, 0, 0, 0)

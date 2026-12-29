@@ -632,7 +632,7 @@ A write here is dropped and reported on a Gen 3 boot.
 
 - semantics: `record`
 - target: `Data.font`
-- value: {advance?, base, charmap?, glyphsPerRow?, image} | {code, seq} | {bold?, file?, size?, spacing?, tiles?, yOffset?}
+- value: {advance?, base, charmap?, glyphsPerRow?, image} | {code, seq} | {bold?, file?, hd?, size?, spacing?, tiles?, yOffset?}
 
 <!-- snippet: illustrative -->
 ```lua

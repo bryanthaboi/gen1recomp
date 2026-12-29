@@ -254,8 +254,10 @@ do
     { file = "mods/x/f.ttf", size = 11, spacing = 1, yOffset = -3 })) == true,
     "so is a fully tuned entry")
   T.check(select(1, Schemas.check(spec, "font", "ttf",
-    { size = 10, tiles = "0123456789/:" })) == true,
-    "tiles takes a string of characters")
+    { size = 10, hd = true, tiles = "0123456789/:" })) == true,
+    "hd and tiles are accepted")
+  T.check(Schemas.check(spec, "font", "ttf", { hd = "yes" }) == nil,
+    "hd must be a boolean")
   T.check(select(1, Schemas.check(spec, "font", "ttf",
     { tiles = { "0", "<PK>" } })) == true, "or a list of charmap sequences")
   T.check(Schemas.check(spec, "font", "ttf", { tiles = 10 }) == nil,

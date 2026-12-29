@@ -55,9 +55,12 @@ stub.graphics = {
     return setmetatable({ w = w, h = h, path = path }, Image)
   end,
   newQuad = function(x, y, w, h) return { x = x, y = y, w = w, h = h } end,
-  newCanvas = function(w, h)
-    local canvas = setmetatable({ w = w, h = h, setFilter = noop, released = false }, Image)
+  newCanvas = function(w, h, settings)
+    local dpi = (type(settings) == "table" and settings.dpiscale) or 1
+    local canvas = setmetatable({ w = w, h = h, dpiscale = dpi, setFilter = noop, released = false }, Image)
     function canvas:release() self.released = true end
+    function canvas:getDPIScale() return self.dpiscale end
+    function canvas:getPixelDimensions() return self.w * self.dpiscale, self.h * self.dpiscale end
     function canvas:newImageData()
       return love.image.newImageData(self.w or 8, self.h or 8)
     end
@@ -84,7 +87,7 @@ stub.graphics = {
   -- (src/render/Font.lua).  Width counts codepoints, not bytes, and CJK /
   -- kana measure double, so tests can assert the wide-glyph metrics a real
   -- pixel font (5px base, 11px double-width) exhibits without rasterizing.
-  newFont = function(a, b)
+  newFont = function(a, b, hinting, dpiscale)
     if type(a) == "string" then
       -- real LÖVE raises on a missing file; callers pcall and fall back
       local handle = io.open(a, "rb")
@@ -94,6 +97,8 @@ stub.graphics = {
     local px = (type(a) == "number" and a) or b or 12
     local unit = math.max(1, px * 0.5)
     return {
+      dpiscale = dpiscale or 1,
+      hinting = hinting,
       getWidth = function(_, text)
         text = tostring(text)
         local w, i, n = 0, 1, #text

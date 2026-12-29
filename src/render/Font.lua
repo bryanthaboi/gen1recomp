@@ -190,20 +190,27 @@ function Font.load(data)
     if ok and obj then
       -- nearest keeps the pixel font crisp under the integer UI scale
       if obj.setFilter then pcall(obj.setFilter, obj, "nearest", "nearest") end
+      local yOffset = def.ttf.yOffset or (obj.getBaseline
+        and (GLYPH - 1 - obj:getBaseline()) or (GLYPH - obj:getHeight()))
       state.ttf = {
-        font = obj, file = file,
+        font = obj, file = file, size = size,
         -- the font's own advances already carry a 1px gap at its design
         -- size; spacing adds to (or, negative, takes from) every advance
         spacing = def.ttf.spacing or 0,
         -- bold double-prints each glyph at a 1px offset, for fonts whose
         -- single-pixel strokes read too light against the tile art
         bold = def.ttf.bold == true,
+        hd = def.ttf.hd == true,
         -- glyphs are taller than the 8px cell (11px base, and the em box
         -- reserves even more for vertical extension); anchor the font's
         -- baseline to the tile font's, which sits on row 7 of the cell, so
         -- caps line up and descenders hang below as the GB font's own do
-        yOffset = def.ttf.yOffset or (obj.getBaseline
-          and (GLYPH - 1 - obj:getBaseline()) or (GLYPH - obj:getHeight())),
+        yOffset = yOffset,
+        customYOffset = def.ttf.yOffset,
+        hdFonts = {},
+        renderScale = 1,
+        activeFont = obj,
+        activeYOffset = yOffset,
         -- Single characters that keep their ROM tile instead of coming from
         -- the TTF.  A CJK translation sizes the font so a kana fills the 8px
         -- cell, which leaves Latin narrower than the tile font it replaces:
@@ -224,6 +231,47 @@ end
 
 function Font.ttfActive()
   return state ~= nil and state.ttf ~= nil
+end
+
+function Font.hdActive()
+  return state ~= nil and state.ttf ~= nil and state.ttf.hd == true
+end
+
+local function hdEntryFor(ttf, scale)
+  local hit = ttf.hdFonts[scale]
+  if hit ~= nil then return hit or nil end
+  local ok, obj = pcall(love.graphics.newFont, ttf.file, ttf.size, "mono", scale)
+  if ok and obj then
+    if obj.setFilter then pcall(obj.setFilter, obj, "nearest", "nearest") end
+    local yOff = ttf.customYOffset
+    if yOff == nil then
+      yOff = obj.getBaseline and (GLYPH - 1 - obj:getBaseline())
+        or (GLYPH - obj:getHeight())
+    end
+    hit = { font = obj, yOffset = yOff }
+    ttf.hdFonts[scale] = hit
+    return hit
+  end
+  ttf.hdFonts[scale] = false
+  return nil
+end
+
+function Font.setRenderScale(scale)
+  local ttf = state and state.ttf
+  if not (ttf and ttf.hd) then return end
+  scale = math.max(1, math.floor(tonumber(scale) or 1))
+  if ttf.renderScale == scale then return end
+  ttf.renderScale = scale
+  if scale > 1 then
+    local entry = hdEntryFor(ttf, scale)
+    ttf.activeFont = entry and entry.font or ttf.font
+    ttf.activeYOffset = entry and entry.yOffset or ttf.yOffset
+  else
+    ttf.activeFont = ttf.font
+    ttf.activeYOffset = ttf.yOffset
+  end
+  ttf.widths = {}
+  if resetWidthCache then resetWidthCache() end
 end
 
 -- re-run load against the data it last saw, so hot reload picks up an
@@ -515,11 +563,20 @@ end
 function Font.drawCode(code, x, y)
   local ttf = state and state.ttf
   if ttf and code >= TTF_BASE then
+    local drawFont, yOff = ttf.font, ttf.yOffset
+    if ttf.hd then
+      local cur = love.graphics.getCanvas and love.graphics.getCanvas()
+      local curDpi = cur and cur.getDPIScale and cur:getDPIScale() or 1
+      if curDpi > 1 then
+        local entry = hdEntryFor(ttf, curDpi)
+        if entry then drawFont, yOff = entry.font, entry.yOffset end
+      end
+    end
     local prev = love.graphics.getFont()
-    love.graphics.setFont(ttf.font)
+    love.graphics.setFont(drawFont)
     local ch = ttfChar(ttf, code)
-    love.graphics.print(ch, x, y + ttf.yOffset)
-    if ttf.bold then love.graphics.print(ch, x + 1, y + ttf.yOffset) end
+    love.graphics.print(ch, x, y + yOff)
+    if ttf.bold then love.graphics.print(ch, x + 1, y + yOff) end
     if prev then love.graphics.setFont(prev) end
     return
   end
@@ -538,7 +595,8 @@ function Font.advanceOf(code)
   if ttf and code >= TTF_BASE then
     local w = ttf.widths[code]
     if not w then
-      w = ttf.font:getWidth(ttfChar(ttf, code)) + ttf.spacing
+      local font = ttf.activeFont or ttf.font
+      w = font:getWidth(ttfChar(ttf, code)) + ttf.spacing
         + (ttf.bold and 1 or 0)
       ttf.widths[code] = w
     end
