@@ -1,5 +1,6 @@
 -- US HeartGold native preview. Keep the saved field state separate from
 -- transient animation, menu, battle, GPU and cartridge resources.
+local Records = require("src.core.game4.Records")
 local Runtime=require("src.mods.Runtime")
 local Cart = require("src.import.gen4.Cart")
 local SaveData = require("src.core.SaveData")
@@ -467,7 +468,10 @@ function Game4:contest(kind,id,after,second,losable)
     after(result)
   end
   if kind=="tutorial" then self.battle=Battle.tutorial(self.cart,p,done)
-  else self.battle=Battle.trainer(self.cart,p,id,done,second) end
+  else
+    Records.add(p,9) -- src/encounter.c:725
+    self.battle=Battle.trainer(self.cart,p,id,done,second)
+  end
   self.battle.losable=losable or nil
   self.audio:play(kind=="tutorial" and "wild" or Theme.here(p,BattleIntro.song(self.battle)))
   self.battle:start(self)
@@ -496,6 +500,7 @@ function Game4:capture(record,first,previousBox,after)
         self.battle=nil
         self:naming("pokemon",record,function(nick)
           record.nickname=nick
+          if nick and nick~="" then Records.add(p,50) end -- src/battle/battle_command.c:6972
           if not previousBox then return finish() end
           self.battle=battle
           if nick and nick~="" then battle.foe.name=nick end
@@ -529,6 +534,7 @@ function Game4:startBattle(species, level, after, roamer, roamerId, how)
   elseif not after and Safari.active(p) then
     return require("src.core.game4.battle.Safari").start(self,species,level)
   end
+  Records.add(p,8) -- src/encounter.c:356
   if self.audio.ambient then self.audio:ambient(nil) end
   Phone.stop(self)
   local first=not p.caught[tostring(species)]

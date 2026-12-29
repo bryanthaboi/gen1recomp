@@ -1,6 +1,7 @@
 -- What happens between the actions and after the last one: Pokémon fainting
 -- and being replaced, what waits for a newcomer, the end of the turn.
 -- These functions belong to every battle (see Encounter.lua).
+local Records = require("src.core.game4.Records")
 local Abilities = require("src.core.game4.battle.Abilities")
 local Ailments = require("src.core.game4.battle.Ailments")
 local Animation = require("src.core.game4.battle.Animation")
@@ -275,6 +276,8 @@ function Upkeep:_countOut(place,after)
     return
   end
   mon.fainted=true
+  -- files/battledata/script/subscript/subscript_0006_FaintMon.s:6
+  Records.add(self.tally or self.player,side==1 and self:controls(side,slot)=="player" and 97 or 42)
   local aim=mon.volatile.aim
   if aim and aim.turns>1 then self.aims[2*side+slot]={at=aim.at,turns=aim.turns-1} end
   self:_forget(mon)

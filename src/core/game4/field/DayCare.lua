@@ -1,6 +1,7 @@
 -- The Route 34 Day Care, after get_egg.c and scrcmd_daycare.c. p.daycare.mons
 -- holds up to two ordinary records, oldest first, each counting its steps.
 -- p.daycare.egg is the personality of an Egg waiting to be collected.
+local Records = require("src.core.game4.Records")
 local DSHooks=require("src.mods.DSHooks")
 local Runtime=require("src.mods.Runtime")
 local Actors = require("src.core.game4.Actors")
@@ -99,6 +100,7 @@ function DayCare.put(cart,p,slot)
   local record=p.party[slot]
   if #care.mons>=2 or not sound(record) then return end
   Identity.prepare(cart,record)
+  Records.add(p,41) -- src/get_egg.c:102
   table.remove(p.party,slot)
   record.boarded,record.mood,record.juice=0,nil,nil
   record.status,record.sleep=nil,nil

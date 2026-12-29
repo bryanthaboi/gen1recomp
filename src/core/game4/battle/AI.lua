@@ -12,6 +12,7 @@ local Holding = require("src.core.game4.battle.Holding")
 local Script = require("src.core.game4.battle.AIScript")
 local Types = require("src.core.game4.battle.Types")
 local Words = require("src.core.game4.battle.Words")
+local ModBattle = require("src.mods.gen4.Battle")
 local AI = {}
 local floor, max = math.floor, math.max
 local STRUGGLE,CURSE=165,109
@@ -66,6 +67,11 @@ end
 
 -- ------- choosing a move
 
+local function opposite(place) return bit.bxor(place,1) end
+local function across(battle,place)
+  return battle.double and {opposite(place),bit.bxor(opposite(place),2)} or {opposite(place)}
+end
+
 local flagged=setmetatable({},{__mode="k"})
 -- The script's parts a trainer goes by, one bit for each.
 function AI.flags(cart,trainer)
@@ -103,6 +109,7 @@ local function weigh(battle,flags,attacker,target,usable)
       end
     end
   end
+  if user~=Script.nobody and attacker%2~=target%2 then ModBattle.score(battle,user,Script.at(battle,target),usable,c.scores) end
   return c.scores
 end
 
@@ -166,6 +173,11 @@ function AI.move(battle,mon,usable)
   for i,move in ipairs(mon.moves) do
     for _,other in ipairs(usable) do free[i]=free[i] or other==move end
   end
+  local foes=across(battle,place)
+  local foe=Script.at(battle,foes[1])
+  if foe.hp<=0 and foes[2] then foe=Script.at(battle,foes[2]) end
+  local chosen=ModBattle.brain(battle,mon,foe,free)
+  if chosen then return mon.moves[chosen],foe end
   -- The script can favor a move that is refused. Then it thinks again.
   for _=1,20 do
     local index,target,flee=(battle.double and double or single)(battle,flags,place,free)
@@ -177,10 +189,6 @@ end
 
 -- ------- who could come in
 
-local function opposite(place) return bit.bxor(place,1) end
-local function across(battle,place)
-  return battle.double and {opposite(place),bit.bxor(opposite(place),2)} or {opposite(place)}
-end
 
 -- The ones waiting, in the order the trainer has them. taken are numbers that
 -- were chosen already. Places in the party change in battle; nth stays.
@@ -480,7 +488,7 @@ function AI.spend(battle,mon,id)
   for i,held in ipairs(bag(battle,slot) or {}) do
     if held==id and id~=0 then
       bag(battle,slot)[i]=0
-      return id
+      return id,i
     end
   end
 end

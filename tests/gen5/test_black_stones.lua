@@ -41,10 +41,10 @@ local function push(p,tx,ty)
   T.check(g.mode=="stone" and a.kind=="stone" and not a.still,name.." holds origin")
   T.check(not Stones.push(g,p.dir),name.." ignores repeat")
   if not tx then
-    T.check(m.failed and g.duration==90/60,name.." shake")
+    T.check(m.failed and g.duration==45/30,name.." shake")
   elseif m.count==3 then
-    local px,py=Stones.position(field,a,8/60)
-    T.check(px==m.x+m.dx and py==m.y+m.dy and g.duration==16/60,name.." first step")
+    local px,py=Stones.position(field,a,8/30)
+    T.check(px==m.x+m.dx and py==m.y+m.dy and g.duration==16/30,name.." first step")
   end
   local ok,moved=coroutine.resume(co)
   assert(ok,moved)

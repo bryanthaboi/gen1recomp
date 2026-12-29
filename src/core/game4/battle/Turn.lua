@@ -21,6 +21,7 @@ local Rules = require("src.core.game4.battle.Rules")
 local Types = require("src.core.game4.battle.Types")
 local Words = require("src.core.game4.battle.Words")
 local DSHooks = require("src.mods.DSHooks")
+local ModBattle = require("src.mods.gen4.Battle")
 local Turn = {}
 local floor = math.floor
 
@@ -104,6 +105,16 @@ function Turn:_choice(mon,taken)
   local side,slot=self:position(mon)
   if self:trainerAt(side,slot) and not mon.volatile.rolling then
     local function natural()
+      local own=ModBattle.class(self,mon,{
+        switch=function()
+          local entry=AI.reserves(self,AI.place(self,mon),taken)[1]
+          return entry and {kind="switch",index=entry.index}
+        end,
+        item=function(id)
+          local item,at=AI.spend(self,mon,id)
+          return item and {kind="item",item=item,at=at}
+        end})
+      if own then return own end
       local index=AI.switch(self,mon,taken)
       if index then return {kind="switch",index=index} end
       local item,at=AI.item(self,mon)

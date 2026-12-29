@@ -26,6 +26,15 @@ T.eq(Elevation.sample(tables,block,3,0),0,"tile with no surface")
 T.eq(Elevation.height({ids={},gridCell=function() return 1 end,block=function() return block end,
   cart={archive=function() error("absent") end}},{},0,0),0,"import without the tables")
 
+-- A stairwell: the ray meets the rail first and the lower step behind it.
+local height=Elevation.height
+Elevation.height=function(_,_,x,y) return x==9 and y==2 and -8 or 0 end
+local stairs={tile=function(_,_,x,y) return y==3 and "wall" or x==9 and y==2 and {} or "floor" end}
+local function pick(at) return table.concat({Elevation.pick(stairs,{x=4,y=6},0,at)},",") end
+T.eq(pick(function(h) return 9,h==0 and 3 or 2 end),"9,2","a tap on the stairs reaches the steps")
+T.eq(pick(function() return 7,3 end),"7,3","a tap on a plain wall stays on it")
+Elevation.height=height
+
 local path=os.getenv("BLACK_ROM")
 if path then
   local file=assert(io.open(path,"rb"))

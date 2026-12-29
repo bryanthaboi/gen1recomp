@@ -8,7 +8,7 @@ local function checkMenus(cart,canvas,naming)
   local g = {canvas=canvas,cart=cart,player=p,font=font,small=small,text=naming.text,
     menu=require("src.core.game5.Menu").new(cart,font,small),
     options=require("src.core.game5.Options").new(cart,font,small),
-    host=require("src.core.SaveData").defaultOptions(),field={draw=function() end},
+    host=require("src.core.SaveData").defaultOptions(),field={view=function() return {} end,draw=function() end},
     time=1,cursor=1,background="titlesave"}
   local function render(mode)
     g.mode=mode
@@ -25,7 +25,7 @@ local function checkMenus(cart,canvas,naming)
   assert(single~=fresh,"Continue must add a trainer card")
   g.dualScreen=true
   assert(render("titlesave")~=single,"Continue expands on the upper LCD")
-  g.background="field"
+  g.background,g.menu.game="field",g
   g.menu:begin(p,true)
   local menu=render("menu")
   g.menu:focus(7)

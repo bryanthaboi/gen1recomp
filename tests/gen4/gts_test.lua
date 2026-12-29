@@ -110,6 +110,8 @@ do
   press("z","x")
   deposit(64)
   eq(#p.party,3,"Kadabra left the party")
+  eq(require("src.core.game4.Records").get(p,45),1,"which is counted")
+  eq(require("src.core.game4.Records").get(p,25),0,"but is no trade yet")
   eq(p.globalTerminal.gts.mon.species,64,"and is at the GTS")
   local wanted=p.globalTerminal.gts.wanted
   check(wanted.species==63 and wanted.min==1 and wanted.max==100,"for an Abra of any level")
