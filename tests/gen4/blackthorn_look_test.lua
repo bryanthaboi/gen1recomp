@@ -92,6 +92,18 @@ for _=1,3 do ride:update(1/30) end
 eq(select(1,Gym.place(world,3)),13,"a tile to the left")
 near(look()[3],1-43/16,1+43/16,0,118/16,"and the camera goes along with the player")
 world.ride=nil
+look()
+do
+  local own,shadow,buttons={},nil,nil
+  for _,part in ipairs(scene.objects.shadow) do own[part.mesh]=true end
+  for _,d in ipairs(drawn) do
+    local low,high=1e9,-1e9
+    for _,v in ipairs(d.v) do low,high=math.min(low,v[2]),math.max(high,v[2]) end
+    if own[d.mesh] then shadow=low+d.at[2]
+    elseif low==1 and high==1 then buttons=math.max(buttons or -1e9,1+d.at[2]) end
+  end
+  check(shadow and buttons and shadow>buttons,"the shadow falls on a button too")
+end
 love=original
 
 -- The step onto a button doesn't count for the partner's friendship.

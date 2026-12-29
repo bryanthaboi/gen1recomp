@@ -50,13 +50,25 @@ function Hud:corner(frame)
   return c.r/255,c.g/255,c.b/255
 end
 
+-- src/render_text.c:149
+local function inked(self)
+  if not self.inks then
+    self.inks={}
+    for i,c in ipairs(Graphics.nclr(self.cart:member("a/0/1/6",8)).colors) do
+      self.inks[i-1]={c.r/255,c.g/255,c.b/255}
+    end
+  end
+  return {color=fieldInk.color,shadow=fieldInk.shadow,inks=self.inks}
+end
+
 function Hud:message(text, frame, left)
   g.setColor(1,1,1)
   g.rectangle("fill", 16,152,216,32)
   self:frame(frame or self.frameId or 0)()
   local lines = self.font:wrap(text,216)
+  local ink = text:find("\4",1,true) and inked(self) or fieldInk
   for i = 1, math.min(2,#lines) do
-    self.font:draw(lines[i],16+(left or 0),136+i*16,fieldInk)
+    self.font:draw(lines[i],16+(left or 0),136+i*16,ink)
   end
 end
 
@@ -176,11 +188,7 @@ function Hud:draw(game)
     if not game.dualScreen then require("src.core.game4.FieldMenu").drawUnlock(game) end
     self:message(game.unlock.message)
   elseif game.dialog then
-    local count = math.min(#game.dialog, math.floor(game.textTime))
-    -- Cut only at a UTF-8 character boundary.
-    while count > 0 and (game.dialog:byte(count+1) or 0) >= 128
-        and game.dialog:byte(count+1) < 192 do count = count-1 end
-    self:message(game.dialog:sub(1,count))
+    self:message(Font.cut(game.dialog,math.floor(game.textTime)))
     if not game:isPrinting() then
       if game.prompt and not game.pages[1] then
         if not game.dualScreen then self:yesNo(game.no) end

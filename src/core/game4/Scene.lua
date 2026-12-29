@@ -931,7 +931,9 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
         and not self.ground:dark(map,spot) then
       -- src/field/field_shadow.c:325 and 351
       local offX,offZ=Shadow.offset(sprite,a.dir)
-      draw(shade, a.x*16+8-cx-0.5+offX+liftX, dy-4+liftY, a.z*16+8-cz+1+offZ+liftZ)
+      -- src/field/fieldmap.c:597
+      local above=1+0.25/lift
+      draw(shade, a.x*16+8-cx-0.5+offX+liftX*above, dy-4+liftY*above, a.z*16+8-cz+1+offZ+liftZ*above)
     end
     -- A fishing rod takes the picture off the middle of the tile.
     billboard(pose,dx+leanX,dy-(a.drop or 0),bz+leanZ,a.jump or 0,a.scale,a.alpha)
