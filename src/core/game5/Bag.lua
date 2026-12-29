@@ -172,7 +172,7 @@ local function load(g)
   for i=0,7 do a.marks[i]=Art.cell(cart,path,31,30,i,32,nil,4) end
   for i=2,5 do a.thumbs[i]=Art.cell(cart,path,27,26,i,28,nil,4) end
   for _,i in ipairs({0,4}) do a.sort[i]=Art.cell(cart,path,38,37,i,39,nil,4) end
-  for _,i in ipairs({0,1,4,5}) do a.keys[i]=Art.cell(cart,common,20,21,i,19) end
+  for _,i in ipairs({0,1,4,5,8,9}) do a.keys[i]=Art.cell(cart,common,20,21,i,19) end
   for i=0,8 do a.frame[i]=love.graphics.newQuad(i%3*8,math.floor(i/3)*8,8,8,24,24) end
   return a
 end
@@ -251,6 +251,23 @@ local function mark(g,page,id)
   elseif page==4 and Ready.items[id] then return Ready.has(g.player,Ready.items[id]) and 0 or 1 end
 end
 
+-- a/0/8/3 member 24, sequences 8 and 9. The key that closes the Bag changes
+-- its look every fourth tick, and the screens darken from the 20th.
+local function flash(g,key)
+  if not g.bagLeft or (g.bagKey or 1)~=key then return false end
+  local tick=math.floor((g.time-g.bagLeft)*60+1e-6)
+  return tick>=3 and tick<15 and math.floor((tick-3)/4)%2==0
+end
+
+function Bag.leave(g)
+  local Scenes=require("src.core.game5.Scenes")
+  g.bagLeft,g.reveal=g.time,nil
+  g.cover={view="bag",fade=6/60,start=g.time+20/60}
+  Scenes.timed(g,"fade",26/60)
+  g.cover,g.bagLeft,g.bagKey=nil,nil,nil
+  Scenes.reveal(g,4)
+end
+
 local function lower(g,a,id)
   local lg=love.graphics
   local page,first,last,top=window(g)
@@ -292,8 +309,7 @@ local function lower(g,a,id)
   end
   a.sort[sortable(g) and 0 or 4](146,176)
   if not g.bagPick then Ready.box(g,Ready.bag+page,173,172) end
-  a.keys[0](192,168)
-  a.keys[1](224,168)
+  for i=0,1 do a.keys[flash(g,i) and i+8 or i](192+32*i,168) end
   if id and g.bagDetail and g.mode=="bag" then actions(g,a,id) end
   if g.bagSorted then
     lg.setColor(white)
@@ -381,7 +397,10 @@ function Bag.tap(g,x,y)
     return g:press("a")
   end
   if y>=168 then
-    if x>=192 then return g:press("b") end
+    if x>=192 then
+      g.bagKey=x<224 and 0 or 1
+      return g:press("b")
+    end
     if x<144 then return g:press(x<72 and "left" or "right") end
     if x<168 then return sort(g) end
     if x>=168 and not g.bagPick then Ready.toggle(g.player,Ready.bag+(window(g))) end

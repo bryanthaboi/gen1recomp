@@ -73,20 +73,34 @@ T.eq(p.party[1],left,"save order unchanged")
 p=player(2)
 p.party[1]=mon(503,57)
 begin(p,{trainerId=18})
-local hit,attack={},b.attack
 local pp=p.party[1].moves[1].pp
-function b:attack(source,target,slot,extra,spread)
-  if source==p.party[1] then hit[#hit+1]={target,extra,spread} end
-  return attack(self,source,target,slot,extra,spread)
-end
 local ally=p.party[2]
 advance("a","a","a")
 advance("a","a","a")
-T.eq(#hit,3,"Surf reaches two enemies and one ally")
-T.check(hit[3][1]==ally and hit[3][2] and hit[3][3],"ally suffers the spread hit")
 T.check(ally.hp<ally.maxHp,"ally took damage")
 T.eq(p.party[1].moves[1].pp,pp-1,"one PP per spread move")
-b.attack=attack
+
+-- Pairs come out together, a spread move lowers both foes' HP at once, and
+-- both are said to have fainted before any Exp. Points.
+p=player(2)
+p.party[1]=mon(503,57)
+p.party[2].moves={{id=150,pp=5}}
+p.party[1].level=60
+b:begin(p,"trainer",{trainerId=18})
+local seen,effect={},nil
+for _=1,9000 do
+  if b.mode=="done" then break end
+  if b.effect~=effect then
+    effect=b.effect
+    if effect and effect.kind~="critical" and effect.kind~="move" then seen[#seen+1]=effect.kind..(effect.targets and #effect.targets or "") end
+    if effect and effect.kind=="hit" and effect.targets and #effect.targets==1 then
+      T.eq(effect.target,p.party[2],"the ally is hit first")
+    end
+  end
+  if b.mode=="message" and b.duration>0 then b:update(1/60) else b:press("a") end
+end
+T.same({unpack(seen,1,8)},{"challenge","enter2","enter2","hit1","hit2","faint","faint","exp"},
+  "the order of a double battle")
 
 -- Selecting the neighboring ally must not redirect to an enemy.
 p=player(2)

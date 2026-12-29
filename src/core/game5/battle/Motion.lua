@@ -61,18 +61,34 @@ end
 -- a/0/6/7 members 3 and 8. Wait for the trainer's NMAR track, then
 -- the flight and the trainer's alpha tween, before opening the Ball.
 function Motion.throw(e)
-  return (e.firstThrow and 90 or 6)/60
+  return (e.firstThrow and 90 or e.targets and 20 or 6)/60
+end
+
+function Motion.members(e) return e.targets or {e.target} end
+
+-- Pokémon sent out together: the second Ball opens one tick later for a
+-- foe and four for the player.
+function Motion.lag(e,mon)
+  if e.targets and not e.wild then
+    for i,one in ipairs(e.targets) do if one==mon then return (i-1)*(e.firstThrow and 4 or 1)/60 end end
+  end
+  return 0
+end
+
+function Motion.panel(e)
+  if e.firstThrow then return (e.targets and 280 or 272)/60 end
+  return (e.targets and 165 or 144)/60
 end
 
 function Motion.release(e)
   if e.kind=="release" then return 0 end
   if e.wild then return 31/60 end
-  return (e.firstThrow and 156 or 36)/60
+  return (e.firstThrow and 156 or e.targets and 50 or 36)/60
 end
 
 function Motion.landing(e)
   if e.kind=="release" then return 58/60 end
-  return (e.firstThrow and 230 or 128)/60
+  return (e.firstThrow and 230 or e.targets and 140 or 128)/60
 end
 
 -- The cry comes first, then the sprite sinks.
@@ -86,6 +102,7 @@ function Motion.duration(e)
   if e.kind=="enter" or e.kind=="release" then
     if e.wild then return 230/60 end
     if e.kind=="release" then return 76/60 end
+    if e.targets then return (e.firstThrow and 302 or 176)/60 end
     return (e.firstThrow and 288 or 154)/60
   end
 end
@@ -163,7 +180,7 @@ local function view(b,e,t)
       return Camera.pan(Camera.distant,baseAction,t-250,10,8)
     end
     if e.move then
-      if b.p.noScene then return baseAction end
+      if b.p.noScene or e.follow then return baseAction end
       return moveView(b,baseAction,e,t)
     end
   end
@@ -207,6 +224,7 @@ local function movePose(p,e,mon,back,t)
   local id=Timing.shown(e)
   local dt=t-floor(Timing.start(e)*60+0.5)
   local dir=back and 1 or -1
+  if e.follow then dt=-1 end
   if e.source==mon then
     if id==33 or id==165 then
       local a=id==33 and dt+8 or dt-30
@@ -216,7 +234,7 @@ local function movePose(p,e,mon,back,t)
       p.x=p.x+dir*0.5*p.unit*math.sin(math.pi*(dt-60)/8)
     elseif id==39 and dt>=0 and dt<64 then
       p.x=p.x+dir*p.unit*math.sin(math.pi*dt/8)
-    elseif id==22 and t<20 then
+    elseif id==22 and t<20 and not e.follow then
       p.y=p.y-p.unit*math.sin(math.pi*t/20)
     end
   elseif hitTarget(e,mon) then
@@ -298,7 +316,8 @@ function Motion.actor(b,mon,back,camera,compact,slotIndex,slotCount)
   end
   if e.wild and not back and (not e.target or e.target==mon) then
     p.light=0.25+0.75*Motion.ramp((t-31)/12)
-  elseif (e.kind=="enter" or e.kind=="release") and e.target==mon then
+  elseif (e.kind=="enter" or e.kind=="release") and hitTarget(e,mon) then
+    t=t-floor(Motion.lag(e,mon)*60+0.5)
     local age=t-floor(Motion.release(e)*60+0.5)
     -- Script 3/8: grow in a white palette, resolve the colours over 16
     -- ticks, drop one unit, then the remaining three units on landing.

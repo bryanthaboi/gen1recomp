@@ -33,7 +33,7 @@ function Sound.update(b,from,to)
   if not (a and e) then return end
   -- Snap floating point boundaries consistently even when accelerated.
   local function at(t) return from+1e-8<t and t<=to+1e-8 end
-  if e.move and not b.p.noScene then
+  if e.move and not b.p.noScene and not e.follow then
     local start=Timing.start(e)
     local cues=moves[Timing.shown(e)]
     if cues then
@@ -45,12 +45,15 @@ function Sound.update(b,from,to)
   if e.kind=="hit" then
     if at(Timing.impact(e,b.p.noScene)) then a:effect(1380) end
   elseif e.kind=="enter" then
-    if not e.wild and at(Motion.throw(e)) then a:effect(1382) end
-    if at(Motion.release(e)) then
-      if not e.wild then a:effect(1383) end
-      a:cry(e.target.id)
+    for _,mon in ipairs(Motion.members(e)) do
+      local lag=Motion.lag(e,mon)
+      if not e.wild and at(Motion.throw(e)+lag) then a:effect(1382) end
+      if at(Motion.release(e)+lag) then
+        if not e.wild then a:effect(1383) end
+        a:cry(mon.id)
+      end
+      if not e.wild and at(Motion.landing(e)+lag) then a:effect(1400) end
     end
-    if not e.wild and at(Motion.landing(e)) then a:effect(1400) end
   elseif e.kind=="challenge" then
     if at(Motion.challenge) then a:effect(1392) end
     if at(Motion.challenge+17/60) then a:effect(1393) end
@@ -76,7 +79,7 @@ function Sound.update(b,from,to)
     if at(0) then a:cry(e.target.id,"faint") end
     if at(Motion.sink) then a:effect(1388) end
   elseif e.kind=="exp" then
-    if e.target==b.hero then
+    if e.target==b.hero and b.format==0 then
       if at(0) then a:effect(1389) end
       if at(b.duration) then a:stopEffect(1389) end
     end
