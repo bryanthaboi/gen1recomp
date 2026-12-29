@@ -231,6 +231,72 @@ do
   for _,k in ipairs({"gear","radioCard","mapCard","contacts","phoneOrder","phone","map","x","z","radioX","radioY"}) do p[k]=keep[k] end
 end
 do
+  local date=os.date
+  local function at(wday,hour)
+    os.date=function(format,time)
+      if format~="*t" then return date(format,time) end
+      return {year=2010,month=3,day=13+wday,wday=wday+1,hour=hour,min=5,sec=0,yday=80}
+    end
+  end
+  local function event(id) for _,row in ipairs(w:weeklyEvents()) do if row.id==id then return row end end end
+  local p=r.p
+  local flags,vars,swarm=p.flags,p.vars,p.swarm
+  p.flags,p.vars,p.swarm={},{},nil
+  at(5,12)
+  T.same(w:clock(),{weekday=5,hour=12,minute=5,period="DAY"},"the clock")
+  local lapras=event("LAPRAS")
+  T.same({lapras.species,lapras.mapId,lapras.state,lapras.days},{"LAPRAS","UNION_CAVE_B2F","open",{5}},"Friday's Lapras")
+  p.flags[tostring(0xAB8)]=true
+  T.eq(event("LAPRAS").state,"done","caught")
+  T.same({event("FRIEDA").state,event("FRIEDA").item,event("MONICA").state},{"open","POISON_BARB","later"},"the siblings")
+  p.flags[tostring(0xD9)]=true
+  T.eq(event("FRIEDA").state,"done","her item is taken")
+  p.vars[tostring(0x4094)]=7
+  T.check(event("FRIEDA").state=="open" and event("FRIEDA").item==nil,"then she has a Ribbon")
+  T.eq(event("HAIRCUT_YOUNGER").state,"open","a haircut")
+  p.vars[tostring(0x4077)]=3
+  T.eq(event("HAIRCUT_YOUNGER").state,"locked","not with Team Rocket around")
+  local function dance(day,hour) at(day,hour) return event("CLEFAIRY_DANCE").state end
+  T.same({dance(1,19),dance(1,20),dance(2,3),dance(2,4),dance(1,3)},{"later","open","open","later","later"},"a night goes past midnight")
+  T.eq(event("OUTBREAK"),nil,"no outbreaks yet")
+  require("src.core.game4.field.Swarm").start(p)
+  T.check(event("OUTBREAK").species and event("OUTBREAK").state=="open" and #event("OUTBREAK").place>0,"an outbreak")
+  os.date,p.flags,p.vars,p.swarm=date,flags,vars,swarm
+end
+do
+  local DayCare,Egg=require("src.core.game4.field.DayCare"),require("src.core.game4.field.Egg")
+  local p=r.p
+  local care,party,steps=p.daycare,p.party,p.eggSteps
+  local function mon(species,gender,boarded) return {species=species,level=10,moves={33},pp={},gender=gender,pid=gender==1 and 1 or 255,boarded=boarded} end
+  p.daycare={mons={mon(25,0,5000),mon(25,1,250)}}
+  local asked=0
+  local hook=DayCare.compatibility
+  DayCare.compatibility=function(...) asked=asked+1 return hook(...) end
+  local view=w:dayCare()
+  DayCare.compatibility=hook
+  T.eq(asked,0,"reading asks no hook")
+  T.same({#view.boarders,view.compatibility,view.chance,view.eggWaiting,view.stepsToCheck},{2,50,0.5,false,5},"a couple")
+  local first=view.boarders[1]
+  T.check(first.species=="PIKACHU" and first.level==10 and first.levelNow>10 and first.fee==100*(first.levelNow-9)
+    and first.moves[1].id=="TACKLE",first.species.." grows to "..first.levelNow)
+  local found
+  for step=1,5 do found=DayCare.step(cart,p,function() return 1 end) if found then T.eq(step,view.stepsToCheck,"the check comes then") end end
+  T.check(found and w:dayCare().eggWaiting and w:dayCare().stepsToCheck==nil,"an Egg waits")
+  p.party,p.eggSteps={party[1]},100
+  local egg=Egg.make(cart,p,172)
+  egg.eggCycles=3
+  local date={month=6,day=2}
+  local real=os.date
+  os.date=function(f,t) if f=="*t" then return {year=2010,month=6,day=2,wday=4,hour=12,min=0,sec=0,yday=153} end return real(f,t) end
+  local row=w:party()[2]
+  os.date=real
+  T.eq(row.eggCycles,3,"cycles left")
+  local count=0
+  repeat count=count+1 until Egg.step(cart,p,date) or count>5000
+  T.eq(row.eggSteps,count,"and the steps until it hatches")
+  p.daycare,p.party,p.eggSteps=care,party,steps
+end
+do
   local Ids=require("src.mods.gen4.Ids")
   local Maps=require("src.core.game4.Maps")
   local here=w:current().mapId
@@ -253,6 +319,21 @@ do
   T.check(count.item>150 and count.hidden>150,("with %d Item Balls and %d hidden items"):format(count.item,count.hidden))
   T.eq(w:current().mapId,here,"and the player stays where they are")
   T.same(w:mapOverview(here),w:mapOverview(),"the player's own map is the default")
+  local function letters(id)
+    local view,seen=w:mapOverview(id,{detail=true}),{}
+    for y,row in ipairs(view.detailRows) do
+      for x=1,#row do
+        local a,b=view.rows[y]:sub(x,x),row:sub(x,x)
+        if a~=b then seen[b]=(seen[b] or 0)+1 end
+      end
+      if #row~=view.width then T.check(false,"a detailed row") end
+    end
+    return seen
+  end
+  local route,mart=letters("ROUTE_30"),letters("GOLDENROD_DEPARTMENT_STORE_5F")
+  T.check(route.g and route.v and route.D and not route.C,"grass, ledges and doors")
+  T.check(mart.C and mart.S and not mart.g,"a counter and stairs")
+  T.eq(w:mapOverview().detailRows,nil,"only when asked")
   local none,why=w:mapOverview("NOWHERE")
   T.check(none==nil and why:find("unknown map",1,true),"an unknown map is refused")
   local ball,spot

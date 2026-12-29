@@ -27,18 +27,69 @@ local CODECS = {
 }
 CODECS.soulsilver = CODECS.heartgold
 
+local function recover(cart, p)
+  local ReturnPoints = require("src.core.game5.field.ReturnPoints")
+  local games = require("src.save_convert.ds.BlackSave").games(cart)
+  local land = p.stage > 0 and ReturnPoints.blackout(games.field, p) or { map = "bedroom", x = 5, y = 6, dir = "down" }
+  local safe, services = {}, {}
+  for key, value in pairs(p) do safe[key] = value end
+  for key, value in pairs(p.services) do services[key] = value end
+  services.surf, services.dive, services.escape = nil, nil, nil
+  safe.map, safe.x, safe.y, safe.dir, safe.services = land.map, land.x, land.y, land.dir, services
+  safe.rail, safe.upper, safe.liftHeight, safe.cycling = nil, nil, nil, nil
+  return safe, games
+end
+
+CODECS.black = {
+  image = "src.save_convert.ds.BlackImage",
+  save = "src.save_convert.ds.BlackSave",
+  prepare = function(cart, p)
+    local games = require("src.save_convert.ds.BlackSave").games(cart)
+    require("src.core.game5.Identity").restore(games.data, p)
+  end,
+  upgrade = function(cart, p)
+    local games = require("src.save_convert.ds.BlackSave").games(cart)
+    local ready, why = require("src.core.game5.Profile").restore(p, games.field, games.battle)
+    assert(ready, why)
+    return ready
+  end,
+  check = function(cart, p)
+    local safe, games = recover(cart, p)
+    local ok, why = require("src.core.game5.Profile").valid(safe, games.field, games.battle)
+    return ok, why or "the adventure does not add up"
+  end,
+  left = function(p)
+    local out, services = {}, p.services or {}
+    local activities, after = services.activities or {}, services.postgame or {}
+    if activities.run or activities.wifi and activities.wifi.run then out[#out + 1] = DSSave.RUN end
+    if after.hallOfFame then out[#out + 1] = DSSave.FAME end
+    return out
+  end,
+  settle = function(cart, p)
+    local safe, games = recover(cart, p)
+    if require("src.core.game5.Profile").valid(p, games.field, games.battle) then return end
+    for key in pairs(p) do if safe[key] == nil then p[key] = nil end end
+    for key, value in pairs(safe) do p[key] = value end
+    return true
+  end,
+}
+
 local MESSAGES = {
   unknown = "That is not a %s cartridge save.",
   size = "That is not a %s cartridge save. The original's save file is 512 KB.",
   damaged = "Both copies in that %s cartridge save are damaged.",
   place = "%s can't be continued from this spot in the original game. Walk outside, or leave the puzzle or the "
     .. "Safari Zone, save again and then export.",
+  black = "%s can't be continued from this spot in the original game. Walk outside or into a Pokémon Center, save again "
+    .. "and then export.",
   missing = "Import the %s ROM before converting its cartridge saves.",
 }
 DSSave.OLDER = "The newest copy in that file was damaged, so the one saved before it was used."
 DSSave.MOVED = "That place isn't open yet, so the adventure continues outside the last Pokémon Center."
 DSSave.WAITING = "Presents still waiting with the deliveryman are not in the exported file. Pick them up first."
 DSSave.HALL = "The Battle Hall's records for each species are not in the exported file."
+DSSave.RUN = "The Battle Subway run in progress is not in the exported file."
+DSSave.FAME = "The Hall of Fame is not in the exported file."
 DSSave.VIDEO = "The saved Battle Video is not in the exported file."
 
 function DSSave.supported(version) return CODECS[version] ~= nil end
@@ -56,7 +107,7 @@ local function message(key, version) return MESSAGES[key]:format(GameVersion.inf
 
 local function explain(why, version)
   if why.section == "file" then return message(why.field, version) end
-  if why.section == "FIELD" and why.field == "place" then return message("place", version) end
+  if why.section == "FIELD" and why.field == "place" then return message(version == "black" and "black" or "place", version) end
   return ("This save can't be converted: %s %s%s."):format(tostring(why.section), tostring(why.field),
     why.detail ~= nil and " (" .. tostring(why.detail) .. ")" or "")
 end
@@ -110,8 +161,9 @@ function DSSave.export(p, version)
   if p.version and p.version ~= version then return nil, message("unknown", version) end
   local codec, cart = CODECS[version], open(version)
   if not cart then return nil, message("missing", version) end
-  local ok, bad = pcall(codec.prepare, cart, p)
+  local ok, bad = pcall(codec.upgrade or codec.prepare, cart, p)
   if not ok then return nil, "encode failed: " .. tostring(bad) end
+  if codec.upgrade then p = bad end
   local template = original(codec, p)
   local save = require(codec.save)
   local bytes, why = save.write(cart, p, template)

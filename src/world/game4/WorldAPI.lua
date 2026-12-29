@@ -327,6 +327,9 @@ function N.busy(game)
   return not N.idle(game) and "script" or nil
 end
 
+-- src/metatile_behavior.c:8
+local letters = { [2] = "g", [3] = "G", [56] = ">", [57] = "<", [58] = "^", [59] = "v",
+  [60] = "S", [61] = "S", [62] = "S", [94] = "S", [95] = "S", [105] = "D", [106] = "S", [107] = "S", [128] = "C" }
 function N.overview(game, map, all)
   local p, world = game.player, game.world
   local left, top, right, bottom = world:bounds(map)
@@ -361,10 +364,13 @@ function N.overview(game, map, all)
         id = Ids.map(map) .. "_hidden_" .. spot.id, item = N.item(game, field("HiddenItems")[spot.id]), count = 1 }
     end
   end
-  return { left = left, top = top, width = right - left, height = bottom - top, at = function(x, z)
-    if warps[x .. ":" .. z] then return "+" end
+  return { left = left, top = top, width = right - left, height = bottom - top, at = function(x, z, detail)
     local cell, tile = world:cell(map, x, z), world:tile(map, x, z)
-    if not cell or cell.map ~= map or not tile then return " " end
+    local inside = cell and cell.map == map and tile
+    local letter = detail and inside and letters[tile % 256]
+    if warps[x .. ":" .. z] then return (letter == "D" or letter == "S") and letter or "+" end
+    if not inside then return " " end
+    if letter and (letter ~= "g" and letter ~= "G" or tile < 0x8000) then return letter end
     if world.water[tile % 256] then return "~" end
     return tile < 0x8000 and "." or " "
   end }, markers
@@ -438,6 +444,74 @@ function N.tuneRadio(game, id)
   device.audio, device.game = game.audio, game
   device.radio:tune(id)
   return true
+end
+
+function N.clock()
+  local date = os.date("*t")
+  local h = date.hour
+  return { weekday = date.wday - 1, hour = h, minute = date.min,
+    period = h < 4 and 4 or h < 10 and 0 or h < 17 and 1 or h < 20 and 2 or 3 }
+end
+
+-- files/fielddata/script/scr_seq: 0962_W40, 0225_R29, 0938_T29, 0243_R36, 0232_R32, 0941_T30, 0246_R37
+local siblings = {
+  { "MONICA", 94, 1, 244, 0xD7 }, { "TUSCANY", 33, 2, 248, 0xD8 }, { "WESLEY", 88, 3, 241, 0xD5 },
+  { "ARTHUR", 40, 4, 238, 0xB1 }, { "FRIEDA", 36, 5, 245, 0xD9 }, { "SANTOS", 89, 6, 237, 0xD4 },
+  { "SUNNY", 41, 0, 242, 0xA5 },
+}
+function N.weekly(game)
+  local p, out = game.player, {}
+  local function flag(id) return p.flags[tostring(id)] == true end
+  local function var(id) return p.vars and p.vars[tostring(id)] or 0 end
+  local function add(row) out[#out + 1] = row end
+  local met = var(0x4094) == 7
+  for _, row in ipairs(siblings) do
+    add({ id = row[1], kind = "sibling", map = row[2], days = { row[3] }, item = not met and row[4] or nil,
+      done = flag(met and 0xABC or row[5]) })
+  end
+  -- files/fielddata/script/scr_seq/scr_seq_0151.s:99
+  for i, map in ipairs({ 102, 104 }) do
+    add({ id = "BUG_CONTEST_" .. i, kind = "contest", map = map, days = { 2, 4, 6 }, done = flag(0xAA7) })
+  end
+  -- files/fielddata/script/scr_seq/scr_seq_0094_D37R0102.s:34
+  local tunnel, takeover = 199, var(0x4077) == 3
+  add({ id = "HAIRCUT_OLDER", kind = "haircut", map = tunnel, days = { 2, 4, 6 }, done = flag(0xAA0), locked = takeover })
+  add({ id = "HAIRCUT_YOUNGER", kind = "haircut", map = tunnel, days = { 0, 3, 5 }, done = flag(0xAA0), locked = takeover })
+  add({ id = "HERB_SHOP", kind = "shop", map = tunnel, days = { 0, 6 }, locked = takeover })
+  add({ id = "BARGAIN_SHOP", kind = "shop", map = tunnel, days = { 1 }, from = 4, to = 10, done = flag(0xAB7), locked = takeover })
+  -- files/fielddata/script/scr_seq/scr_seq_0903_T25R1005.s:17
+  add({ id = "RETURN_FRUSTRATION", kind = "gift", map = 195, days = { 0 } })
+  -- files/fielddata/script/scr_seq/scr_seq_0058_D25R0103.s:13
+  add({ id = "LAPRAS", kind = "pokemon", map = 154, days = { 5 }, species = 131, done = flag(0xAB8) })
+  -- files/fielddata/script/scr_seq/scr_seq_0008_D02R0102.s:11
+  add({ id = "CLEFAIRY_DANCE", kind = "scene", map = 513, days = { 1 }, from = 20, to = 4, species = 35, done = flag(0xAB5) })
+  local Swarm = field("Swarm")
+  if Swarm.active(p) then
+    local map, _, species = Swarm.today(game.cart, p)
+    add({ id = "OUTBREAK", kind = "outbreak", map = map, species = species })
+  end
+  return out
+end
+function N.place(game, map) return N.words(game, 279, Maps.all[map].section) end
+
+function N.egg(game, record)
+  if not record.eggCycles then return end
+  return record.eggCycles, field("Egg").left(game.cart, game.player, record)
+end
+
+function N.dayCare(game)
+  local DayCare, p = field("DayCare"), game.player
+  local care = p.daycare or { mons = {} }
+  local boarders, last = {}, care.mons[2]
+  for i, record in ipairs(care.mons) do
+    local level = DayCare.grown(game.cart, record)
+    boarders[i] = { mon = record, row = Records.mon(game.cart, record, p), level = record.level, now = level,
+      fee = DayCare.price(game.cart, p, i) }
+  end
+  local chance = last and DayCare.chance(game.cart, p) or 0
+  local steps = last and 255 - last.boarded % 256
+  return { boarders = boarders, compatibility = chance, egg = care.egg ~= nil,
+    steps = last and not care.egg and (steps == 0 and 256 or steps) or nil, chance = chance / 100 }
 end
 
 local unsupported = { activeBlockAt = true, replaceBlock = true }

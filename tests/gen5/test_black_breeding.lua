@@ -100,8 +100,13 @@ T.eq(Breeding.create(D,snorlax,ditto,profile).id,446,"Munchlax with Full Incense
 local function at(map,x,y,dir)
   profile.map,profile.x,profile.y,profile.dir=map,x,y,dir
 end
-local rows,choices={},{}
+local rows,choices,hatched={},{}
 Menu.choose=function(_,_,list) rows[#rows+1]=list return table.remove(choices,1) end
+require("src.core.game5.menu.Member").pick=function() return table.remove(choices,1) end
+require("src.core.game5.Hatch").run=function(_,mon)
+  Breeding.hatch(D,profile,mon,g)
+  hatched=mon
+end
 Scenes.cover,Scenes.reveal=function() end,function() end
 local function talk(...)
   g.said,rows={},{}
@@ -144,7 +149,25 @@ Story.hatch(g)
 T.eq(g.scriptError,nil,"hatching completed")
 T.check(not baby.egg and baby.hp==baby.maxHp and baby.hp>0,"hatched")
 T.check(D:valid(baby),"hatched Pokémon can be saved")
-T.check(g.said[2] and g.said[2]:find(g.battle:name(baby.id),1,true),"hatching message")
+T.eq(hatched,baby,"the scene shows the Egg")
+do
+  local View=require("src.core.game5.HatchView")
+  for _,case in ipairs({{false,380},{true,300}}) do
+    local view=View.new(cart,case[1])
+    for _=1,130 do view:step() end
+    T.check(view:opened(),"the bands open")
+    view:start()
+    local n=0
+    while not view:burst() do view:step() n=n+1 end
+    T.eq(n,case[2],"frames until the Egg bursts")
+    while not view:lit() do view:step() n=n+1 end
+    T.check(n-case[2]<40,"the light fills the stage")
+    view:show(baby)
+    view:reveal()
+    for _=1,48 do view:step() end
+    T.eq(view.white,0,"the Pokémon has its colors")
+  end
+end
 at("zone:323",6,9,"up")
 local before=profile.money
 answers,choices={true},{1,1,2}

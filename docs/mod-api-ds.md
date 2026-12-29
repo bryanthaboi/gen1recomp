@@ -889,6 +889,51 @@ Contest.
 `mod.world:tuneRadio(id)` plays a station from `stations`, as if the player had
 tuned it in and closed the Pokégear. Without an `id` it turns the radio off.
 
+### Clock and weekly events
+
+`mod.world:clock()` returns the game's own time: `weekday` counted from Sunday,
+0, then `hour`, `minute` and `period`, which is `MORNING`, `DAY`, `EVENING`, `NIGHT` or
+`LATE_NIGHT`. Black also has `season`: `SPRING`, `SUMMER`, `AUTUMN` or `WINTER`.
+There the hours of each period change with the season.
+
+`mod.world:weeklyEvents()` returns a row for each thing that only happens at
+times:
+
+- `id` and `kind` name it. `mapId` and `place` tell where.
+- `days` lists the weekdays, counted from 0 like `weekday`.
+- `hours` has `from` and `to` where the time of day matters. When `to` isn't
+  after `from`, it goes on past midnight.
+- `seasons` lists the seasons where they matter.
+- `item` or `species` is what waits there, if it is one thing.
+- `state` is `open`, `later`, `done` for today or for good, or `locked` while the
+  story isn't that far.
+
+| Game | `id` |
+| --- | --- |
+| HeartGold and SoulSilver | `MONICA`, `TUSCANY`, `WESLEY`, `ARTHUR`, `FRIEDA`, `SANTOS`, `SUNNY`, `BUG_CONTEST_1` and `BUG_CONTEST_2` for its two gates, `HAIRCUT_OLDER`, `HAIRCUT_YOUNGER`, `HERB_SHOP`, `BARGAIN_SHOP`, `RETURN_FRUSTRATION`, `LAPRAS`, `CLEFAIRY_DANCE`, `OUTBREAK` |
+| Black | `CAFE_WAREHOUSE`, `CASTELIACONE`, `ROYAL_UNOVA`, `MUSHARNA`, `BLACK_EMPIRE`, `ANVILLE_TRADERS`, `OUTBREAK` |
+
+`OUTBREAK` is there once the outbreaks have started, with today's place and
+species. The week siblings give their item once. After all seven, each gives a Ribbon on
+their day, and `item` is absent.
+
+### Day Care and Eggs
+
+`mod.world:dayCare()` returns what the Day Care holds. Reading it doesn't ask
+the `breeding.compatibility` hook, so the numbers are the cartridge's own:
+
+- `boarders` has up to two rows with `species`, `form`, `nickname`, `gender`,
+  `shiny`, `item`, `level` on arrival, `levelNow`, the `fee` and `moves`. In
+  HeartGold a Pokémon learns its new moves when you pick it up.
+- `compatibility` is 0, 20, 50 or 70.
+- `eggWaiting` tells that an Egg is there to collect.
+- `stepsToCheck` is how many steps until the game next rolls for an Egg. It is
+  absent with fewer than two boarders or an Egg waiting.
+- `chance` is how likely that roll is to give one, from 0 to 1.
+
+In `mod.world:party()` an Egg has `eggCycles`, the cycles left, and `eggSteps`, the
+steps left. Both count with what the party's abilities do now.
+
 ### Busy
 
 `mod.world:isBusy()` returns `false`, or `true` and why: `battle`, `dialog`,
@@ -938,6 +983,16 @@ Markers of the kinds `item` and `hidden` have a lasting `id`, the `item`, its
 `count` and `taken`. Those already picked up are left out, as in the older
 games, unless you ask with `mapOverview(mapId, {taken = true})`. Use `nil` for
 the map to ask for the player's own.
+
+`mapOverview(mapId, {detail = true})` adds `detailRows`. It has the size and the
+letters of `rows`, and these besides:
+
+| Letter | Tile |
+| --- | --- |
+| `g`, `G` | Tall grass, and the very tall grass of HeartGold |
+| `>`, `<`, `^`, `v` | A ledge, and the way you jump over it |
+| `C` | A counter you talk across |
+| `D`, `S` | A door, and stairs, ladders or escalators, in HeartGold. In Black they are `+` like any other warp |
 
 `replaceBlock` and `activeBlockAt` don't apply. DS maps are 3D models with
 no set of blocks to pick from. Spawned people last until the adventure is

@@ -123,8 +123,8 @@ Read [Black saves and upgrades](docs/black.md#saves-and-upgrades) before changin
 
 Only the English revisions listed below are accepted. The importer checks the
 SHA-1 before creating any game data. FireRed, LeafGreen, Ruby, Sapphire, and Emerald support is in beta.
-HeartGold has to be the US version and SoulSilver the European English one. The
-US SoulSilver is not accepted yet.
+HeartGold has to be the US version. SoulSilver can be the US or the European
+English one, but importing a US copy has not been tested yet.
 Black is still in development. White is not supported.
 
 | Game | Revision | ROM size | SHA-1 |
@@ -194,7 +194,7 @@ Rebind any of these in-game under **OPTIONS > CONTROLS**. In
 | `3`       | Cycle TILT in the Gen 1–3 overworld                     |
 | `4`       | Cycle ZOOM through every level (free-roam overworld)   |
 | `F1` / `F2` | Save / load in Gen 1–3 and Black. In HeartGold and SoulSilver, save from the field menu and choose Continue at the title. |
-| `F3` | Toggle the frame profiler, in every game but Black |
+| `F3` | Toggle the frame profiler. In Black, export the last save as a cartridge `.sav` to `exports/black/`. |
 | `F6` | Toggle one or two screens in the DS games |
 | `F10`     | Toggle the mod manager in Gen 1–3. In Black, use Options to return to the launcher. |
 

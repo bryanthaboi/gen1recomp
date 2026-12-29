@@ -252,8 +252,7 @@ shortcut directly from source and packaged builds.
   establish an exact match to cartridge randomness.
 * **Focused module and persistence checks.** Unit suites verify cache
   validation, damaged and future save refusal, schema-1 migration, short
-  write recovery, safe refusal of raw 512 KiB `.sav` drops/F3 export
-  (preserving any existing `saves/black/full/` bytes untouched), offline
+  write recovery, cartridge `.sav` import and export, offline
   `RECOMP → UNOVA` tools (Mic Test, read-only Donor Check, local C-Gear
   cards, Dream Match practice), API 3 mod lifecycle hooks, field
   geometry, scripts, trainer records and battle rules.
@@ -274,9 +273,6 @@ shortcut directly from source and packaged builds.
   and complete postgame exploration remain unverified. The castle
   effect can look dark at its peak. Exact display timing and audio on
   hardware remain unverified.
-* **Raw `.sav` files.** Existing 512 KiB cartridge `.sav` files are not
-  imported, converted or exported; Black preserves existing files
-  untouched.
 * **Offline vs linked features.** Second-console local wireless,
   IR Trade, Xtransceiver, Entralink missions, Pass Powers, live
   transfer receiving, wireless Multi Train partners, two-player Musicals and online
@@ -333,7 +329,8 @@ Substitute `test_black_cache.lua`, `test_black_persistence.lua`,
 targeted module checks.
 For focused rendering checks see
 [Black display and rendering checks](black-rendering.md).
-For a combined HeartGold + Black build check, run:
+To check the combined build of the DS games by switching between HeartGold and
+Black, run:
 
 ```sh
 HEARTGOLD_ROM="/absolute/path/to/HeartGold.nds" \
