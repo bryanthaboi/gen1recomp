@@ -1,16 +1,17 @@
 -- Sprites, colors and letters of a mod in the real HeartGold game.
 package.path="./?.lua;./?/init.lua;"..package.path
-local path=os.getenv("HEARTGOLD_ROM")
-if not path then print("HeartGold mod graphics skipped (set HEARTGOLD_ROM)") return end
+local version=require("tests.gen4.support.johto").version
+local path=os.getenv(version:upper().."_ROM")
+if not path then print("HeartGold mod graphics skipped (set HEARTGOLD_ROM or SOULSILVER_ROM)") return end
 local T=require("tests.modkit")
 love.audio=nil
-require("src.core.GameVersion").set("heartgold")
+require("src.core.GameVersion").set(version)
 local f=assert(io.open(path,"rb"))
-local cart=require("src.import.gen4.Cart").open(f:read("*a"))
+local cart=require("src.import.gen4.Cart").open(f:read("*a"),version)
 f:close()
 local Support=require("tests.support.ds_graphics")
 Support.install()
-Support.write("heartgold","2","3",tostring(0x1c3))
+Support.write(version,"2","3",tostring(0x1c3))
 local Font=require("src.core.game4.Font")
 local font=Font.new(cart)
 local tilde,letter=font:width("~"),font:width("A")
@@ -28,7 +29,7 @@ for _,species in ipairs({25,26}) do
 end
 local native=Actors.new(cart):frame(3,"down",0).rgba
 game.adopted={player=game.player}
-require("src.mods.DSHost").start(game,"heartgold")
+require("src.mods.DSHost").start(game,version)
 game.mods.modSave=game.player.modData
 Support.run(T,game,{map="GOLDENROD_POKECENTER_1F",x=9,y=13,sprite=5,font=font,widthA=letter,widthTilde=tilde,
   object=function(id)

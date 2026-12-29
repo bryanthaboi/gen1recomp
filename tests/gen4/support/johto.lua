@@ -3,7 +3,7 @@
 local Cart = require("src.import.gen4.Cart")
 local silver = os.getenv("SOULSILVER_ROM")
 local version = silver and silver ~= "" and "soulsilver" or "heartgold"
-local Johto = {label = Cart.labelFor(version)}
+local Johto = {label = Cart.labelFor(version), version = version}
 
 function Johto.open()
   local path = os.getenv(version:upper() .. "_ROM")

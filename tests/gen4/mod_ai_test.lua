@@ -1,19 +1,20 @@
 -- Trainers a mod thinks for in HeartGold.
 package.path="./?.lua;./?/init.lua;"..package.path
-local path=os.getenv("HEARTGOLD_ROM")
-if not path then print("HeartGold mod trainer AI skipped (set HEARTGOLD_ROM)") return end
+local version=require("tests.gen4.support.johto").version
+local path=os.getenv(version:upper().."_ROM")
+if not path then print("HeartGold mod trainer AI skipped (set HEARTGOLD_ROM or SOULSILVER_ROM)") return end
 local T=require("tests.modkit")
 love.audio=nil
 local Support=require("tests.support.ds_ai")
-require("src.core.GameVersion").set("heartgold")
+require("src.core.GameVersion").set(version)
 local f=assert(io.open(path,"rb"))
-local cart=require("src.import.gen4.Cart").open(f:read("*a"))
+local cart=require("src.import.gen4.Cart").open(f:read("*a"),version)
 f:close()
 local stock=require("tests.support.ds_ai_stock").heartgold(cart)
-Support.write("heartgold",stock,"FULL_RESTORE")
+Support.write(version,stock,"FULL_RESTORE")
 local r=require("tests.gen4.support.field_run").new(cart,require("tests.gen4.support.goldenrod_save")(0,155))
 local game=r.game
-require("src.mods.DSHost").start(game,"heartgold")
+require("src.mods.DSHost").start(game,version)
 local p=game.player
 local Battle=require("src.core.game4.battle.Battle")
 local Rules=require("src.core.game4.battle.Rules")

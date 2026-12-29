@@ -1,16 +1,17 @@
 -- Scripts of a mod for the people and tiles of a real HeartGold map.
 package.path="./?.lua;./?/init.lua;"..package.path
-local path=os.getenv("HEARTGOLD_ROM")
-if not path then print("HeartGold map scripts skipped (set HEARTGOLD_ROM)") return end
+local version=require("tests.gen4.support.johto").version
+local path=os.getenv(version:upper().."_ROM")
+if not path then print("HeartGold map scripts skipped (set HEARTGOLD_ROM or SOULSILVER_ROM)") return end
 local T=require("tests.modkit")
 love.audio=nil
-require("src.core.GameVersion").set("heartgold")
+require("src.core.GameVersion").set(version)
 local f=assert(io.open(path,"rb"))
-local cart=require("src.import.gen4.Cart").open(f:read("*a"))
+local cart=require("src.import.gen4.Cart").open(f:read("*a"),version)
 f:close()
 local Support=require("tests.support.ds_map_scripts")
 local Lifecycle=require("src.core.game4.Lifecycle")
-Support.write("heartgold","GOLDENROD_POKECENTER_1F",{PERSON="0",FULL="4",BROKEN="5",REFUSED="6",SIGN="362,356",STREET="GOLDENROD"})
+Support.write(version,"GOLDENROD_POKECENTER_1F",{PERSON="0",FULL="4",BROKEN="5",REFUSED="6",SIGN="362,356",STREET="GOLDENROD"})
 local p=require("tests.gen4.support.goldenrod_save")(0,155)
 p.map,p.x,p.z,p.dir=185,8,13,"up"
 local r=require("tests.gen4.support.field_run").new(cart,p)
@@ -18,7 +19,7 @@ local game=r.game
 game.scene.height=function(_,...) return game.world:height(...) end
 for _,name in ipairs({"fanfarePlaying","effectPlaying","cryPlaying"}) do game.audio[name]=function() return false end end
 game.adopted=nil
-require("src.mods.DSHost").start(game,"heartgold")
+require("src.mods.DSHost").start(game,version)
 local function object(id)
   for _,o in ipairs(game.world:objects(185)) do if o.id==id then return o end end
 end
