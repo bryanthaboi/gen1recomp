@@ -54,6 +54,47 @@ g:keyreleased("left")
 for _=1,20 do g:step(1/60) end
 T.check(p.x==8 and not g.motion,"release finishes only the current tile")
 
+local Passage=require("src.core.game4.field.Passage")
+local Trail=require("src.core.game4.field.Trail")
+local Maps=require("src.core.game4.Maps")
+local field={inv=1/666.922119,near=150,angle=0xDD62,fov=0x5C1}
+-- Goldenrod's gates lead outside without a door.
+local out={map=35,fromX=10,fromZ=4,toX=518,toZ=269,dir="right",x=519,z=269,warp=true}
+p.map,p.x,p.z,p.dir=97,10,4,"right"
+g.motion=Threshold.new(g,out,1,8)
+ticks(9)
+T.check(g.motion:camera(field)==field and not g.motion.wipe,"a gate goes dark without the camera")
+ticks(1)
+T.check(p.map==35 and g.motion:camera(field).fov==0x5C1-80,"outside the camera starts close")
+T.check(g.motion.wipe=="right" and g.motion.wiped==0,"the picture opens against the way of the player")
+ticks(3)
+T.eq(g.motion:camera(field).fov,0x5C1-80,"the camera waits for the wipe")
+ticks(5)
+T.check(g.motion:camera(field).fov==0x5C1-48,"then draws back")
+ticks(4)
+T.check(not g.motion and p.x==519,"and lets the player go")
+g.motion=nil
+local function area(kind,k)
+  local n=0
+  Passage.wipe(kind,k,function(_,_,w,h) n=n+w*h end)
+  return n
+end
+T.same({area("up",0),area("up",3),area("down",5),area("left",3),area("right",3),area("left",6)},
+  {256*192,256*96,256*32,(256-127)*192,127*192,0},"straight wipes")
+T.check(area("circle",0)==192 and area("circle",3)>256*192-math.pi*128*128 and area("circle",6)==256*192,"round wipe")
+local cave,road
+for id,row in pairs(Maps) do
+  if type(id)=="number" and row.kind==3 then cave=id elseif type(id)=="number" and row.kind==2 then road=id end
+end
+T.same({Passage.leaving(cave,road),Passage.leaving(road,cave),Passage.arriving(cave,road,"down")},{"light","circle","light"},"cave mouths")
+T.check(not Passage.leaving(cave,cave) and not Passage.arriving(road,cave,"up"),"no wipe between caves")
+T.same({Passage.closer(0),Passage.closer(8),Passage.closer(20),Passage.wider(-1),Passage.wider(0),Passage.wider(5),Passage.wider(6,6),Passage.wider(11,6)},{12,108,108,96,80,0,80,0},"steps of the lens")
+local trail,high=Trail.new(),{}
+for i=0,30 do high[i]=trail:height(i/30,0,math.min(8,i),i/8) end
+T.check(high[6]==0 and math.abs(high[10]-4)<1e-6 and math.abs(high[14]-8)<1e-6,"the camera climbs six ticks late")
+T.eq(trail:height(31/30,40,50,0),50,"another place starts level")
+T.eq(trail:height(32/30,40,60,0,true),60,"a ladder takes the camera along")
+
 local path=os.getenv("HEARTGOLD_ROM")
 if not path or path=="" then T.finish();return end
 local file=assert(io.open(path,"rb"))
@@ -84,6 +125,7 @@ end
 
 -- Each exterior placement in this milestone, including multiple copies
 -- of a model within one cell and the gym's prop across a cell boundary.
+local outside={inv=1/666.922119,near=150,angle=0xDD62,fov=0x5C1}
 local placements={{60,695,396,24},{60,684,393,26},{60,690,407,25},{60,679,405,25},
 {67,547,399,50},{67,558,401,50},{67,567,405,50},{67,555,391,15},{67,564,391,15},
 {34,568,294,50},{34,555,355,50},{73,459,254,57},{73,484,277,57},
@@ -100,13 +142,19 @@ for _,item in ipairs(placements) do
   T.check(not door:matches(door.cell,door.offset+48),"exclude adjacent placements")
   if id==61 then
     ticks(12)
-    local camera=door:camera({inv=1/667,near=150,angle=0xDD62})
-    T.check(not door.clip and camera.angle>0xDD62 and camera.y>0,"tower pan before opening")
+    local camera=motion:camera(outside)
+    T.check(not door.clip and camera.angle==0xDD62+1424 and camera.fov==0x5C1 and camera.far==1110
+      and math.abs(camera.y-93.2976/2)<0.001 and math.abs(camera.z+35.9836/2)<0.001 and not motion:rest(),
+      "tower pan before opening")
     ticks(12)
   else
     ticks(9.5)
   end
   local closed=pose(door)
+  local rx,rz=motion:rest()
+  T.check(rx==x and rz==z+1,"the camera stays outside "..label)
+  if id==61 then T.eq(motion:camera(outside).angle,0xE882,"the tower camera stays up")
+  else T.eq(motion:camera(outside).fov,0x5C1-12,"closer from the first tick "..label) end
   ticks(door.open.frames)
   local open=pose(door)
   T.check(not matches(closed,open),"geometry or texture changed "..label)
@@ -115,6 +163,7 @@ for _,item in ipairs(placements) do
   T.check(hero().z==z+0.5 and hero().frame>0 and not hero().hidden,"step in "..label)
   ticks(9)
   T.check(hero().hidden and p.map==map and g.motion.opacity==0.5,"hide before switching maps")
+  if id~=61 then T.eq(motion:camera(outside).fov,0x5C1-108,"nine steps closer "..label) end
   ticks(3)
   T.check(g.motion.opacity==1 and p.map~=map and hero().z==p.z and p.z==motion.dest.toZ,"transfer at black")
   if g.motion.card then ticks(109) -- the picture of Sprout Tower comes first
@@ -139,9 +188,13 @@ for _,item in ipairs(placements) do
   door=assert(g.motion.door)
   T.check(hero().hidden and p.map==map and g.motion.opacity==1,"hidden until exterior opens")
   ticks(49)
-  T.check(g.motion.opacity==1 and g.motion.shutter==96,"99 display frames fully black")
+  -- src/field_transition_effects.c:123: the tower counts as a cave.
+  T.check(g.motion.opacity==1 and g.motion.shutter==(id~=61 and 96 or nil) and g.motion.pale==(id==61 or nil),
+    "99 display frames fully covered")
   ticks(2.5)
-  T.eq(g.motion.shutter,48,"center-out shutter at half time")
+  if id==61 then T.eq(g.motion.opacity,0.5,"white fade at half time")
+  else T.eq(g.motion.shutter,48,"center-out shutter at half time") end
+  T.eq(g.motion:camera(outside).fov,0x5C1-(id==61 and 32 or 80),"the camera waits for the shutter "..label)
   ticks(door.open.frames+2)
   T.check(not hero().hidden and hero().z==z+0.5 and hero().dir=="down","step out "..label)
   ticks(4)

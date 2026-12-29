@@ -138,16 +138,12 @@ function Persistence.write(g,slot)
 end
 
 function Persistence.importSave(g,file)
-  g:notice(version(g)=="white" and "White cannot import .sav files." or "Import .sav files from the launcher.")
+  g:notice("Import .sav files from the launcher.")
   return false,"unsupported"
 end
 
 function Persistence.exportSave(g)
-  if version(g)~="black" then
-    g:notice("White cannot export .sav files.")
-    return false,"unsupported"
-  end
-  local ok,path=require("src.import.SaveFileIO").exportActiveSlot("black")
+  local ok,path=require("src.import.SaveFileIO").exportActiveSlot(version(g))
   g:notice(ok and "Exported "..(path:match("[^/\\]+$") or path) or path)
   return ok,not ok and path or nil
 end

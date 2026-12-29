@@ -87,23 +87,6 @@ function Door:sample(set)
   return self.poses
 end
 
--- A regular entrance narrows the perspective by 12 angle units each
--- tick. Sprout Tower (KK_DOOR3) has its own 24-tick camera path.
-function Door:camera(base)
-  if not self.transition then return base end
-  local t=self.transition
-  if t.pan>0 and not t.entering then
-    local f=math.min(1,t.tick/t.pan)
-    return {inv=base.inv,near=base.near,far=base.far,angle=base.angle+(0xE882-base.angle)*f,
-      y=93.297607421875*f,z=-35.983642578125*f}
-  end
-  local tick=math.max(0,t.tick)
-  local delta=t.entering and math.max(0,96-tick*16) or math.min(96,tick*12)
-  local angle=math.pi/32768
-  return {inv=base.inv,near=base.near,far=base.far,angle=base.angle,view=0x5C1-delta,
-    zoom=math.tan(0x5C1*angle)/math.tan((0x5C1-delta)*angle)}
-end
-
 -- One-shot field scripts load by chunk and local tile. Wait for the
 -- current animation, then keep the final pose during the NPC movement.
 function Door.command(s,op,a,b,c,d,e)

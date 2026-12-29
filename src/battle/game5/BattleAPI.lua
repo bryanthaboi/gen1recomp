@@ -260,7 +260,7 @@ function BattleAPI.new(source)
     if b.kind=="tutorial" or replaying(b) then return nil,"battle kind is not controllable" end
     if not waiting(b) then return nil,"battle menu is not active" end
     local run=intents[intent.kind]
-    if not run then return nil,intent.kind.." is not available on Black" end
+    if not run then return nil,intent.kind.." is not available on Black or White" end
     if game.mode~="battle" or game.motion or game.encounter or game.cover or game.menu.recomp or game.stack and game.stack:top() then
       return nil,"battle menu is covered"
     end

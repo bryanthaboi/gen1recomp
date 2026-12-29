@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a signed Android test APK for HeartGold, SoulSilver and Black.
+"""Build a signed Android test APK for HeartGold, SoulSilver, Black and White.
 
 Run build_johto_unova.py first. Set ANDROID_HOME to an SDK with platform
 36, Build Tools 36.0.0 and NDK 28.2.13676358. Use JDK 17.
@@ -95,7 +95,7 @@ def stage(project, sdk, ndk, build):
 
 def assemble(project, jobs):
     args = ["./gradlew", "--no-daemon", f"--max-workers={jobs}",
-            "-Papp.application_id=" + ID, "-Papp.name=Gen1Recomp HG + Black",
+            "-Papp.application_id=" + ID, "-Papp.name=Gen1Recomp Johto + Unova",
             f"-Papp.version_name={VERSION_NAME}", f"-Papp.version_code={VERSION_CODE}",
             ":app:assembleEmbedNoRecordDebug"]
     subprocess.run(args, cwd=project, check=True)

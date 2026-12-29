@@ -1,13 +1,11 @@
 package.path="./?.lua;./?/init.lua;"..package.path
 love=setmetatable({},{__index=require("tests.love_stub")})
-require("src.core.GameVersion").set("black")
+local Unova=require("tests.gen5._unova")
+local version=Unova.version
+require("src.core.GameVersion").set(version)
 local T=require("tests.modkit")
-local path=os.getenv("BLACK_ROM")
-if not path then print("[skip] set BLACK_ROM") T.finish("Black in BOX") return end
-local f=assert(io.open(path,"rb"))
-local cart=require("src.import.gen5.Cart").open(f:read("*a"))
-f:close()
-cart.version="black"
+local cart=Unova.cart()
+if not cart then print("[skip] set BLACK_ROM") T.finish(Unova.label.." in BOX") return end
 local DSSave=require("src.save_convert.ds.DSSave")
 local Serializer=require("src.core.SaveSerializer")
 local Records=require("src.box.Records")
@@ -28,7 +26,7 @@ local fs={
   remove=function(name) files[name]=nil return true end,
   write=function(name,body) files[name]=body return true end,
 }
-local source={version="black",slotId="slot1",path="saves/black/slot1.lua"}
+local source={version=version,slotId="slot1",path="saves/"..version.."/slot1.lua"}
 local function caught(id,level,more)
   local mon=games.data:mon(id,level)
   mon.ball,mon.evs=4,{0,4,0,252,0,0}
@@ -37,7 +35,7 @@ local function caught(id,level,more)
   mon.hp=mon.egg and 0 or mon.maxHp
   return mon
 end
-local p=Profile.new()
+local p=Profile.new(version)
 p.name,p.gender,p.trainerId,p.secretId="Hilda","girl",12345,54321
 p.stage,p.starter,p.returnPoint,p.season,p.playtime,p.money=5,495,3,2,123456,777777
 p.vars={[0x4081]=2,[0x4085]=1,[0x4078]=1,[0x4079]=1,[0x407c]=1}
@@ -152,6 +150,23 @@ do
   T.eq(table.concat(got,","),table.concat(wanted,","),"sorting keeps every Pokémon")
 end
 T.check(Profile.valid(now(),games.field,games.battle),"the game accepts the save")
+do
+  local DS=require("src.box.DS")
+  local other=version=="black" and "white" or "black"
+  local own=now()
+  local rec=assert(DS.pack(version,own,Store.copy(own.party[1])))
+  T.eq(rec.origin,Unova.number,"BOX notes the game it is from")
+  T.eq(DS.unpack(version,rec).origin,nil,"which goes away at home")
+  cart.version=other
+  DSSave.setCart(cart)
+  DS.reset()
+  T.eq(assert(DS.unpack(other,rec)).origin,Unova.number,"and stays in the other game")
+  local old=Records.stampOrigin(5,{id=495},version)
+  T.eq(old.origin,Unova.number,"an older BOX entry gets it from its save")
+  cart.version=version
+  DSSave.setCart(cart)
+  DS.reset()
+end
 DSSave.setCart(nil)
 Catalog.reset()
-T.finish("Black in BOX")
+T.finish(Unova.label.." in BOX")

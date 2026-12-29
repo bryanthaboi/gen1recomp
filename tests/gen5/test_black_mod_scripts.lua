@@ -104,7 +104,7 @@ T.eq(out["script.ended"].completed,true,"completed")
 T.eq(#out.rows,12,"every row passes the hook")
 
 refused("unsupported script command: dance",{{"give_money",5},{"dance"}})
-refused("Black keeps no coins",{{"give_money",5},{"take_coins",1}})
+refused("Black and White keep no coins",{{"give_money",5},{"take_coins",1}})
 refused("missing or invalid script jump target",{{"jump","nowhere"}})
 refused("unknown item: NOTHING",{{"give_item","NOTHING"}})
 refused("native gift text unavailable",{{"give_pokemon","PATRAT",5,true,true}})

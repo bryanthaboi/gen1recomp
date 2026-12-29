@@ -15,7 +15,7 @@ function MenuTables.extract(data)
   assert(r.u32(0x28)==0x02004000,"Unexpected ARM9 base")
   local arm = Binary.reader(Overlay.unpack(r.sub(r.u32(0x20),r.u32(0x2c))))
   local tables = {
-    arm.sub(layout.palettes,650),   -- default party icon palette, species 0..649
+    arm.sub(layout.palettes,712),   -- icon palettes: species, two eggs, then forms
     arm.sub(layout.machines,101*2), -- machine to move, TM01..92, HM01..06, TM93..95
     arm.sub(layout.itemArt,627*4),  -- tile and palette indices, item 0..626
   }

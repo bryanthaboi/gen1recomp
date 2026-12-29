@@ -203,7 +203,7 @@ Rebind any of these in-game under **OPTIONS > CONTROLS**. In
 | `3`       | Cycle TILT in the Gen 1–3 overworld                     |
 | `4`       | Cycle ZOOM through every level (free-roam overworld)   |
 | `F1` / `F2` | Save / load in Gen 1–3, Black and White. In HeartGold and SoulSilver, save from the field menu and choose Continue at the title. |
-| `F3` | Toggle the frame profiler. In Black, export the last save as a cartridge `.sav` to `exports/black/`. |
+| `F3` | Toggle the frame profiler. In Black and White, export the last save as a cartridge `.sav` to `exports/black/` or `exports/white/`. |
 | `F6` | Toggle one or two screens in the DS games |
 | `F10`     | Toggle the mod manager in Gen 1–3. In Black and White, use Options to return to the launcher. |
 
