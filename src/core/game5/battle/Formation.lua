@@ -101,6 +101,36 @@ local function replacement(b,reserved,forced,stuck)
   until false
 end
 
+-- Both sides' fainted Pokémon are named before any Exp. Points are given.
+local function fall(b)
+  b.owed=b.owed or {}
+  for _,side in ipairs({b.allies,b.enemies}) do
+    for _,mon in ipairs(side) do
+      if mon.hp>0 then b.fallen[mon]=nil
+      elseif not b.fallen[mon] then
+        b:notify(mon,0,{kind="faint",target=mon})
+        b.fallen[mon]=true
+        if side==b.enemies then table.insert(b.owed,mon) end
+      end
+    end
+  end
+end
+
+local function share(b)
+  local owed,front=b.owed or {},b.foe
+  b.owed=nil
+  if b.duel or #owed==0 then return end
+  if b.audio and not b.won and not bench(b.foes) and standing(b) then
+    b.won=true
+    b.audio:play(b.theme.win,true)
+  end
+  for _,mon in ipairs(owed) do
+    b.foe=mon
+    b:reward()
+  end
+  b.foe=front
+end
+
 local function send(b,side,lane,mon,left,reason)
   local old,i=at(b,side,lane)
   local previous=left or old and Events.leaving(b,old)
@@ -138,13 +168,74 @@ local function settle(b)
   end
 end
 
-local function fill(b,opening)
+-- Everyone who stands beside each other comes out at once, with one line
+-- for each trainer.
+local function open(b)
+  for _,side in ipairs({b.enemies,b.allies}) do
+    for i=#side,1,-1 do table.remove(side,i) end
+    local groups={}
+    for lane=1,b.format==0 and 1 or b.format==1 and 2 or 3 do
+      local team,owner=roster(b,side,lane)
+      local mon=team[bench(team,side)]
+      if mon then
+        b.lanes[mon],b.stages[mon]=lane,{}
+        side[#side+1]=mon
+        local group=groups[#groups]
+        if not group or group.owner~=owner then
+          group={owner=owner}
+          groups[#groups+1]=group
+        end
+        group[#group+1]=mon
+        DSStatus.returned(mon)
+        Events.switched(b,mon)
+      end
+    end
+    local ready={unpack(side)}
+    for i=#side,1,-1 do side[i]=nil end
+    for n,group in ipairs(groups) do
+      for _,mon in ipairs(group) do side[#side+1]=mon end
+      local names={}
+      for i,mon in ipairs(group) do names[i]=b:label(mon) end
+      local effect={kind="enter",target=group[1],targets=#group>1 and group or nil}
+      local line
+      if side==b.allies then
+        b.hero=group[1]
+        for _,mon in ipairs(group) do b.used[mon]=true end
+        effect.firstThrow=n==1 or nil
+        if group.owner and b.facility then
+          local name,class=b:owner(group.owner)
+          line=b:msg(15,14,class,name,names[1])
+        else line=b:msg(15,10+#names,unpack(names)) end
+      else
+        b.foe=group[1]
+        effect.replacement=n>1
+        for _,mon in ipairs(group) do
+          b.foeIndex=position(b.foes,mon)
+          if b.kind~="tutorial" and not b.facility and b.p.seen then require("src.core.game5.Party").sight(b.p,mon) end
+        end
+        if b.trainer then
+          if b.partner then b.trainer,b.class=b:owner(group.owner) end
+          line=b:msg(15,13+#names,b.class,b.trainer,unpack(names))
+        else
+          line,effect.wild=b:msg(15,#names>1 and 2 or 1,unpack(names)),true
+        end
+      end
+      b:say(line,effect)
+    end
+    for _,mon in ipairs(ready) do Rules.enter(b,mon) end
+  end
+  settle(b)
+  b.hero,b.foe=b.allies[1],b.enemies[1]
+end
+
+local function fill(b)
   Events.faints(b)
   for _,side in ipairs({b.enemies,b.allies}) do
     local left={}
     for i=#side,1,-1 do
       if side[i].hp==0 then
         left[b.lanes[side[i]]]=Events.leaving(b,side[i])
+        b.fallen[side[i]]=nil
         b.lanes[table.remove(side,i)]=nil
       end
     end
@@ -152,14 +243,14 @@ local function fill(b,opening)
       while not at(b,side,lane) do
         local team,owner=roster(b,side,lane)
         local mon
-        if not opening and side==b.allies and not owner then mon=replacement(b,nil,true)
+        if side==b.allies and not owner then mon=replacement(b,nil,true)
         else mon=team[bench(team,side)] end
         if not mon then break end
         send(b,side,lane,mon,left[lane])
         Events.faints(b)
         if mon.hp==0 then
-          b:notify(mon,0,{kind="faint",target=mon})
-          if side==b.enemies then b:reward() end
+          fall(b)
+          share(b)
           b.lanes[mon]=nil
           table.remove(side,position(side,mon))
         end
@@ -514,6 +605,13 @@ local function act(b,action,flinch)
     b:say(b:msg(15,71))
     return
   end
+  if #choices>1 and move.category~=0 then
+    local struck,landed=b:sweep(source,choices,action.slot)
+    for target in pairs(struck) do flinch[target]=true end
+    if stages.charge then stages.charge.lane,stages.charge.same=action.lane,action.same end
+    if landed then Rules.finishMove(b,source,move) end
+    return
+  end
   local landed=false
   for i,target in ipairs(choices) do
     if own and not b.used[target] then b.foe=target
@@ -529,6 +627,7 @@ end
 
 Formation.at,Formation.bench,Formation.send,Formation.order,Formation.forced=at,bench,send,order,forced
 Formation.replacement,Formation.shift,Formation.command,Formation.act=replacement,shift,command,act
+Formation.fall,Formation.open=fall,open
 Formation.turn,Formation.settle,Formation.places=turn,settle,places
 
 -- What both sides did before the first move of a rotation battle.
@@ -539,8 +638,8 @@ end
 
 function Formation.play(b)
   b.allies,b.enemies={b.hero},{b.foe}
-  b.lanes[b.hero],b.lanes[b.foe]=1,1
-  fill(b,true)
+  b.owed,b.won=nil,nil
+  open(b)
   while true do
     local queue=collect(b)
     if b.format==3 then
@@ -553,6 +652,9 @@ function Formation.play(b)
     for _,action in ipairs(queue) do
       local result=act(b,action,flinch)
       if result then return result end
+      Events.faints(b)
+      fall(b)
+      share(b)
       local mon,forcedOut=Rules.switchRequest(b)
       if mon and b.lanes[mon] and mon.hp>0 then
         local side=b.used[mon] and b.allies or b.enemies
@@ -580,18 +682,16 @@ function Formation.play(b)
         if i==1 or b.format~=3 then Rules.residual(b,mon) end
         b.stages[mon].protect=nil
         Events.faints(b)
-        if mon.hp==0 then
-          b:notify(mon,0,{kind="faint",target=mon})
-          if team==b.enemies then b:reward() end
-        end
       end
     end
+    fall(b)
+    share(b)
     Events.turnEnded(b)
     if not standing(b) then return "lose" end
-    local result=fill(b,false)
+    local result=fill(b)
     if result=="lose" then return result end
     if result=="win" then
-      if b.audio then b.audio:play(b.theme.win,true) end
+      if b.audio and not b.won then b.audio:play(b.theme.win,true) end
       b:victory()
       return "win"
     end

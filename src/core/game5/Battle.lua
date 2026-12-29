@@ -120,6 +120,7 @@ local function playback(b,e)
   if kind=="learn" or kind=="stats" or kind=="caught" then return 0 end
   if kind=="level" then return b.printed+Message.panel/60 end
   local rest=b.printed+Message.next/60
+  if kind=="exp" and b.format~=0 then return b.printed+Message.earn/60 end
   if kind=="exp" and e.target==b.hero then
     e.lead=not e.again and b.printed+Message.exp/60 or nil
     return Gauge.earn(b,e)/60
@@ -129,6 +130,7 @@ local function playback(b,e)
     return (e.back and 86 or 59)/60
   end
   if kind=="heal" or kind=="drain" then return math.max(rest,Gauge.drain(e)/60) end
+  if e.lead and (kind=="faint" or e.targets) then return Motion.duration(e) end
   return math.max(rest,Motion.duration(e) or 0)
 end
 
@@ -152,12 +154,15 @@ function say(b,text,effect)
   b.struck=effect and effect.kind=="hit"
   b.boxed=not effect or not (effect.lead or effect.again or hides[effect.kind])
   if effect and (effect.kind=="enter" or effect.kind=="release") then
-    b.appeared[effect.target]=b.age-b.elapsed+Motion.release(effect)
+    for _,mon in ipairs(Motion.members(effect)) do
+      b.appeared[mon],b.fallen[mon]=b.age-b.elapsed+Motion.release(effect)+Motion.lag(effect,mon),nil
+    end
   end
   Sound.start(b)
   coroutine.yield()
   Sound.finish(b)
   gaugeMusic(b)
+  if effect and effect.kind=="faint" and effect.target then b.fallen[effect.target]=true end
   b.effect,b.message=nil,nil
 end
 
@@ -251,7 +256,7 @@ local function levelUp(b,mon)
   say(b,line,{kind="stats",page=16,values=gains,mon=mon})
   say(b,line,{kind="stats",page=17,values=totals,mon=mon})
   if b.audio then b.audio:effect(1351) end
-  if mon==b.hero and mon.level<100 and b:progress(mon)>0 then
+  if b.format==0 and mon==b.hero and mon.level<100 and b:progress(mon)>0 then
     say(b,"",{kind="exp",target=mon,old=0,again=true})
   end
 end
@@ -355,8 +360,11 @@ local function strike(b,source,target,slot,extra,spread,called)
   if not move then return end
   if not extra then Events.moveUsed(b,source,target,move,slot) end
   local action=b:msg(13,3*move.id+wording(b,source),b:label(source))
+  local shown=extra and b.stages[source].shown
+  b.stages[source].shown=shown
+  local function tell() if not extra then say(b,action) end end
   if move.target~=7 and b.stages[target].protect then
-    say(b,action)
+    tell()
     b:notify(target,216)
     return
   end
@@ -364,13 +372,16 @@ local function strike(b,source,target,slot,extra,spread,called)
     return ModBattle.sure(b,move) or Rules.accurate(b,source,target,m)
   end)
   if not hits then
-    say(b,action)
+    tell()
     if not ModBattle.missed(b,target,move) then say(b,phrase(b,213,target)) end
     return
   end
   if move.category==0 then
     if ModBattle.status(b,source,target,slot,move,action) then return end
-    say(b,action,{kind="move",source=source,target=target,move=move})
+    if not shown then
+      say(b,extra and "" or action,{kind="move",source=source,target=target,move=move,again=extra or nil})
+    end
+    b.stages[source].shown=true
     if move.effect==67 and Rules.multiplier(b,move,target,source)==0 then b:notify(target,210)
     else status(b,source,target,move) end
     return
@@ -381,7 +392,7 @@ local function strike(b,source,target,slot,extra,spread,called)
   local effectiveness=o.effectiveness
   if b.judge then b.judge:hit(b.used[source]==true,effectiveness) end
   if effectiveness==0 then
-    say(b,action)
+    tell()
     b:notify(target,210)
     return
   end
@@ -413,6 +424,105 @@ local function strike(b,source,target,slot,extra,spread,called)
   return flinch and not b.stages[target].subHit,true
 end
 
+-- A damaging move on several targets. Allies are hit before foes, and the
+-- HP of each side falls together.
+local function sweep(b,source,targets,slot,called)
+  local flinch,groups,landed={},{{},{}},false
+  local move,action
+  local function face(target)
+    for _,mon in ipairs({source,target}) do
+      if b.used[mon] then b.hero=mon else b.foe=mon end
+    end
+  end
+  local function tell() if action then say(b,action) action=nil end end
+  for i,target in ipairs(targets) do
+    face(target)
+    move=Rules.prepare(b,source,target,slot,i>1,called)
+    if not move then return flinch,false end
+    if i==1 then
+      Events.moveUsed(b,source,target,move,slot)
+      action=b:msg(13,3*move.id+wording(b,source),b:label(source))
+    end
+    if b.stages[target].protect then
+      tell()
+      b:notify(target,216)
+    elseif not DSHooks.accuracy(b,source,target,move,function(m) return Rules.accurate(b,source,target,m) end) then
+      tell()
+      if not ModBattle.missed(b,target,move) then say(b,phrase(b,213,target)) end
+    else
+      local o=measure(b,source,target,move)
+      o.spread=true
+      if b.judge then b.judge:hit(b.used[source]==true,o.effectiveness) end
+      if o.effectiveness==0 then
+        tell()
+        b:notify(target,210)
+      else
+        table.insert(groups[b.used[source]==b.used[target] and 1 or 2],{target=target,o=o})
+      end
+    end
+  end
+  local line=b:msg(13,3*move.id+wording(b,source),b:label(source))
+  local played=false
+  local function round(group,again)
+    local list,olds={},{}
+    for _,row in ipairs(group) do
+      local target=row.target
+      face(target)
+      row.ability=Rules.ability(b,target)
+      local damage,crit,factor=DSHooks.damage(b,source,target,move,function(m)
+        return blow(b,source,target,m,row.o,function()
+          return DSHooks.crit(b,source,m,b.stages[source].focus,function()
+            return row.ability~=4 and row.ability~=75 and dice(b.stages[source].focus and 4 or 16)==1
+          end)
+        end)
+      end)
+      damage=Rules.absorb(b,source,target,move,damage)
+      row.old,row.crit,row.factor=target.hp,crit,factor
+      list[#list+1],olds[target]=target,target.hp
+      target.hp=math.max(0,target.hp-damage)
+      DSHooks.damageDealt(b,source,target,move,row.old-target.hp,crit,factor)
+    end
+    face(list[1])
+    say(b,action or "",{kind="hit",source=source,target=list[1],targets=list,olds=olds,old=olds[list[1]],
+      move=move,again=again or not action or nil,follow=played or nil})
+    action,played,landed=nil,true,true
+    local said={}
+    for _,row in ipairs(group) do
+      if row.crit then say(b,b:msg(15,81),{kind="critical",target=row.target}) end
+    end
+    for _,row in ipairs(group) do
+      local id=row.factor>1 and 78 or row.factor<1 and 79
+      if id and not said[id] then
+        said[id]=true
+        say(b,b:msg(15,id))
+      end
+    end
+    for _,row in ipairs(group) do
+      local target=row.target
+      face(target)
+      local dealt=row.old-target.hp
+      Rules.afterHit(b,source,target,move,dealt)
+      if dealt>0 and target.hp>0 then ModBattle.landed(b,source,target,slot,move,line) end
+      if dealt>0 and move.flinch>0 and row.ability~=39 and dice(100)<=move.flinch then row.flinch=true end
+      if row.flinch and not b.stages[target].subHit then flinch[target]=true end
+    end
+  end
+  for _,group in ipairs(groups) do
+    if source.hp==0 or not b.stages[source].action then break end
+    if #group>0 then
+      for hit=1,Rules.hits(b,source,move) do
+        round(group,hit>1)
+        for i=#group,1,-1 do if group[i].target.hp==0 then table.remove(group,i) end end
+        if #group==0 or source.hp==0 then break end
+      end
+      Events.faints(b)
+      Formation.fall(b)
+    end
+  end
+  return flinch,landed
+end
+Battle.sweep=sweep
+
 local spreads={[4]=true,[5]=true,[6]=true,[8]=true}
 function Battle:call(source,target,id,slot)
   local move,stages=self:move(id),self.stages[source]
@@ -423,6 +533,11 @@ function Battle:call(source,target,id,slot)
   if not spreads[move.target] then
     for _,mon in ipairs(choices) do if mon==target then choices={mon} break end end
     choices={choices[1]}
+  end
+  if #choices>1 and move.category~=0 then
+    sweep(self,source,choices,slot or {id=id,pp=1},move)
+    stages.action=outer
+    return
   end
   for i,mon in ipairs(choices) do
     if source.hp==0 then break end
@@ -898,9 +1013,11 @@ local function script(b)
     end
     say(b,line,{kind="challenge"})
   end
-  sendFoe(b,1)
-  say(b,b:msg(15,11,b:label(b.hero)),{kind="enter",target=b.hero,firstThrow=true})
-  Rules.enter(b,b.hero)
+  if b.format==0 then
+    sendFoe(b,1)
+    say(b,b:msg(15,11,b:label(b.hero)),{kind="enter",target=b.hero,firstThrow=true})
+    Rules.enter(b,b.hero)
+  end
   if b.kind=="tutorial" then
     say(b,b:msg(15,69,b:label(b.hero)),{kind="tutorialFight"})
     attack(b,b.hero,b.foe,b.hero.moves[1])
@@ -958,7 +1075,7 @@ function Battle:begin(p,kind,options)
   self.tape,self.judge,self.duel=options.tape,options.judge,options.duel
   self.choosing=nil
   self.mode,self.effect,self.cameraStart=nil,nil,nil
-  self.age,self.appeared,self.panel=0,{},0
+  self.age,self.appeared,self.fallen,self.panel=0,{},{},0
   if self.view then self.view.art.atlases={} end
   self.p,self.kind,self.trainer=p,kind,nil
   self.facility=kind=="trainer" and options.facilityTrainer~=nil
@@ -1112,7 +1229,11 @@ function Battle:press(key)
       if self.duration==0 or not e then resume(self)
       elseif self.elapsed<0 then
         self.elapsed=math.max(self.elapsed,(self.closing-Message.fade-4)/60)
-        if e.target and e.kind=="enter" then self.appeared[e.target]=self.age-self.elapsed+Motion.release(e) end
+        if e.target and e.kind=="enter" then
+          for _,mon in ipairs(Motion.members(e)) do
+            self.appeared[mon]=self.age-self.elapsed+Motion.release(e)+Motion.lag(e,mon)
+          end
+        end
       elseif e and (e.kind=="challenge" and self.elapsed>=Motion.challenge+50/60
           or e.kind=="trainer" and self.elapsed>=0.5) then
         resume(self)
