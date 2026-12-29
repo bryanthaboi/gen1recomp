@@ -7,7 +7,7 @@ local function live(game) return game and game.data and DSHost.active(game) end
 
 local function host(b)
   local game = b and b.game
-  if game and not b.tutorialMode and b.kind ~= "tutorial" and not (b.tape and b.tape.playing)
+  if game and not b.duel and not b.tutorialMode and b.kind ~= "tutorial" and not (b.tape and b.tape.playing)
       and live(game) then return game end
 end
 
