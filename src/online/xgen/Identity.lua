@@ -14,6 +14,16 @@ Identity.TYPES = { "NORMAL", "FIGHTING", "FLYING", "POISON", "GROUND", "ROCK", "
 Identity.GEN1_TYPES = { "NORMAL", "FIGHTING", "FLYING", "POISON", "GROUND", "ROCK", "BUG", "GHOST",
   "FIRE", "WATER", "GRASS", "ELECTRIC", "PSYCHIC", "ICE", "DRAGON" }
 
+Identity.GEN5_TYPES = {
+  [0] = "NORMAL", [1] = "FIGHTING", [2] = "FLYING", [3] = "POISON", [4] = "GROUND",
+  [5] = "ROCK", [6] = "BUG", [7] = "GHOST", [8] = "STEEL", [9] = "FIRE", [10] = "WATER",
+  [11] = "GRASS", [12] = "ELECTRIC", [13] = "PSYCHIC", [14] = "ICE", [15] = "DRAGON", [16] = "DARK",
+}
+
+function Identity.typesFor(generation)
+  return generation == 5 and Identity.GEN5_TYPES or Identity.GEN3_TYPES
+end
+
 local GEN3_TYPE_ID = {}
 for id, name in pairs(Identity.GEN3_TYPES) do GEN3_TYPE_ID[name] = id end
 Identity.GEN3_TYPE_ID = GEN3_TYPE_ID
@@ -35,8 +45,8 @@ function Identity.normalize(name)
 end
 
 function Identity.canonType(value, generation)
-  if generation == 3 or type(value) == "number" then
-    return Identity.GEN3_TYPES[tonumber(value) or -1]
+  if (generation or 0) >= 3 or type(value) == "number" then
+    return Identity.typesFor(generation)[tonumber(value) or -1]
   end
   if type(value) ~= "string" then return nil end
   local s = value:upper():gsub("_TYPE$", "")
@@ -64,7 +74,7 @@ end
 function Identity.speciesOf(data, localKey)
   if type(data) ~= "table" or localKey == nil then return nil end
   local n = data.localToNational[localKey]
-  if n == nil and data.generation == 3 then n = data.localToNational[tonumber(localKey)] end
+  if n == nil and data.generation >= 3 then n = data.localToNational[tonumber(localKey)] end
   return n
 end
 
@@ -75,7 +85,7 @@ end
 function Identity.moveOf(data, localKey)
   if type(data) ~= "table" or localKey == nil then return nil end
   local n = data.localToMove[localKey]
-  if n == nil and data.generation == 3 then n = data.localToMove[tonumber(localKey)] end
+  if n == nil and data.generation >= 3 then n = data.localToMove[tonumber(localKey)] end
   return n
 end
 
@@ -86,7 +96,7 @@ end
 function Identity.itemKey(data, localItem)
   if type(data) ~= "table" or localItem == nil or localItem == 0 then return nil end
   local row = data.items.byLocal[localItem]
-  if row == nil and data.generation == 3 then row = data.items.byLocal[tonumber(localItem)] end
+  if row == nil and data.generation >= 3 then row = data.items.byLocal[tonumber(localItem)] end
   return row and row.key or nil
 end
 

@@ -256,6 +256,12 @@ local function inspect(cart,p,world)
   counters(saved)
 end
 
+function SaveCheck.record(cart,record)
+  local ok,problem=pcall(pokemon,cart,record,{})
+  if ok then return true end
+  return nil,type(problem)=="table" and problem.why or tostring(problem)
+end
+
 -- true, or nil, the reason and the mod whose own data is at fault. Without a
 -- world the place isn't checked.
 function SaveCheck.check(cart,p,world)

@@ -27,7 +27,7 @@ package.loaded["src.ui.g3u.Gen1Screen"] = {
 
 local Launch = require("src.ui.g3u.Launch")
 
-T.eq(select(2, Launch.start({}, 4, { net = {} })), "bad_gen", "unknown gen is refused")
+T.eq(select(2, Launch.start({}, 6, { net = {} })), "bad_gen", "unknown gen is refused")
 T.eq(select(2, Launch.start({}, 1, {})), "no_session", "missing net is refused")
 T.eq(select(2, Launch.start({}, 1, { net = {}, ruleset = "x" })), "bad_ruleset", "unknown ruleset is refused")
 

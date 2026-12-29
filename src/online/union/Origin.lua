@@ -9,7 +9,7 @@ local function valid(o)
   for k, t in pairs(FIELDS) do
     if type(o[k]) ~= t then return false end
   end
-  return o.gen == 1 or o.gen == 2 or o.gen == 3
+  return type(o.gen) == "number" and o.gen >= 1 and o.gen <= 5
 end
 
 function Origin.record(save, o)

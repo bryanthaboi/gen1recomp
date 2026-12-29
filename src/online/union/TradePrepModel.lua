@@ -19,6 +19,8 @@ Model.TRADE_EVOLUTION = {
   [1] = { TRADE = true },
   [2] = { EVOLVE_TRADE = true },
   -- include/constants/pokemon.h:270
+  [4] = { [5] = true, [6] = true },
+  [5] = { [5] = true, [6] = true, [7] = true },
   [3] = { [5] = true, [6] = true, EVO_TRADE = true, EVO_TRADE_ITEM = true },
 }
 
@@ -142,7 +144,7 @@ end
 function Model.receiveRules(destGen, result)
   local final = copy(result)
   local changes = {}
-  if destGen == 3 and not final.isEgg then
+  if destGen >= 3 and not final.isEgg then
     local was = final.friendship
     final.friendship = Model.GEN3_TRADED_FRIENDSHIP
     if was ~= final.friendship then
