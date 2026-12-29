@@ -24,9 +24,9 @@ local function start()
 end
 local function run(game,frames)
   for _=1,frames or 1 do
-    game.time=game.time+1/60
-    game.title:update(game,1/60)
-    if game.pc then game.pc:update(1/60) end
+    game.time=game.time+1/30
+    game.title:update(game,1/30)
+    if game.pc then game.pc:update(1/30) end
     if game.pc then game.pc:draw() end
   end
 end

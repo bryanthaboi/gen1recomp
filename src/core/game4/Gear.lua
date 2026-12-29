@@ -117,7 +117,7 @@ function Gear:receive(ring)
   self.first=math.min(self.cursor,math.max(self.first,self.cursor-5))
   self.map,self.submenu,self.moving=nil,nil,nil
   self.started,self.tuning=true,true
-  self.caller=ring.contact
+  self.caller,self.rung=ring.contact,true
   connect(self,Phone.incoming(ring))
 end
 
@@ -139,7 +139,7 @@ end
 
 local function finish(self)
   self.lines,self.jingles,self.talk,self.asking,self.caller=nil,nil,nil,nil,nil
-  self.dial,self.hangup,self.nowhere=nil,nil,nil
+  self.dial,self.hangup,self.nowhere,self.rung=nil,nil,nil,nil
 end
 
 local function advance(self)
@@ -225,7 +225,7 @@ end
 local function switch(self,dt)
   local change=self.change
   local before=change.at
-  change.at=before+dt*60
+  change.at=before+dt*30
   if before<gone and change.at>=gone then
     place(self,change.card)
     self.tuning=not self.setting or nil
@@ -391,17 +391,19 @@ end
 
 function Gear:update(dt)
   self.time=self.time+dt
+  -- src/application/pokegear/phone/phone_contact_list_ui.c:181
+  if not (self.submenu or self.lines or self.moving) then self.beat=(self.beat or 0)+dt end
   start(self)
   if self.change then switch(self,dt) end
   if listening(self) then self.radio:update(dt) end
   if self.setting then self.settings:update(dt) end
   if self.map and not self.change then self.map:update(dt) end
   if self.hangup then
-    self.hangup=self.hangup+dt*60
+    self.hangup=self.hangup+dt*30
     if self.hangup>=33 then finish(self) end
   elseif self.nowhere and self.nowhere<66 then
     local before=self.nowhere
-    self.nowhere=before+dt*60
+    self.nowhere=before+dt*30
     if before<33 and self.nowhere>=33 then Sound.effect(self,2170) end
   elseif self.dial then
     local audio=self.audio
@@ -545,9 +547,9 @@ local function drawContacts(self)
   end
   g.setColor(1,1,1,1)
   local phase=math.floor(self.time*4)%2
-  if self.tuning and not self.moving and not self.submenu and not self.lines and #self.contacts>0 then
+  if self.tuning and not self.moving and not self.rung and #self.contacts>0 then
     -- Its corners beat outwards.
-    local y,out=(self.cursor-self.first)*24+8,2*phase
+    local y,out=(self.cursor-self.first)*24+8,2*(math.floor((self.beat or 0)*4)%2)
     self.parts[4](16-out,y-out)
     self.parts[5](16-out,y+22+out)
     self.parts[6](224+out,y-out)

@@ -23,9 +23,6 @@ local quit = {200,152,56,40,135}
 local rows = {"maxHp","attack","defense","specialAttack","specialDefense","speed"}
 local cured = {poison=66, paralyze=67, burn=68, freeze=69, sleep=92}
 
--- Menus go on once for every other frame of the screen.
-local function ticks(count) Screen.frames(2*(count or 1)) end
-
 local function named(self, record)
   record = record or self.record
   return record.nickname or self.text:message(237, record.species)
@@ -43,7 +40,7 @@ local function say(self, id, values, jingle)
       if part:find("^%d, $") or part:find("and$") or part:find("%.%.%. $") then
         self:type(part, nil, last)
         last = at
-        Screen.frames(20)
+        Screen.frames(10)
       end
     end
     self:type(page, nil, last)
@@ -66,12 +63,12 @@ end
 
 -- Both screens go dark, and the summary takes over to pick what to forget.
 local function pick(self, id)
-  self:fade(true, 12)
+  self:fade(true, 6)
   local slot, over
   self.cover = ForgetMove.new(self.game, self.record, id, function(i) slot, over = i, true end)
   repeat coroutine.yield() until over
   self.cover, self.message = nil, nil
-  self:fade(false, 12)
+  self:fade(false, 6)
   return slot and slot <= 4 and slot or nil
 end
 
@@ -119,7 +116,7 @@ local function fill(self, hp, index)
   local mon, full = show(self, hp, index)
   self:effect(heals)
   while mon.hp < full do
-    ticks()
+    coroutine.yield()
     if mon.hp == 0 then self.party.panels = {} end
     mon.hp = mon.hp + 1
   end

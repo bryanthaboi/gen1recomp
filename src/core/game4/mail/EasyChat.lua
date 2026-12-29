@@ -7,6 +7,7 @@ local Font = require("src.core.game4.Font")
 local Mail = require("src.core.game4.Mail")
 local Screen = require("src.core.game4.mail.Screen")
 local EasyChat = Screen.class()
+EasyChat.pace = 1 -- src/application/easy_chat_app_view.c:902
 local g = love and love.graphics
 local floor, min, max = math.floor, math.min, math.max
 local inside = Screen.inside

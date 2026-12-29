@@ -234,7 +234,7 @@ local function case(cart,kanto,badges)
 end
 
 local function ground(self,image)
-  local at=self.tick%128
+  local at=floor(self.tick/2)%128
   for x=at-256,at,256 do for y=at-256,at,256 do g.draw(image,x,y) end end
 end
 

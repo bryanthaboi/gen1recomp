@@ -27,7 +27,7 @@ local function open(p,stylus)
   marks.touching=function(self) if self.finger then return self.finger[1],self.finger[2] end end
   return marks,game,closed
 end
-local function run(marks,n) for _=1,n or 1 do marks:update(1/60) end end
+local function run(marks,n) for _=1,n or 1 do marks:update(1/30) end end
 local function keys(marks,...) for _,key in ipairs({...}) do marks:action(key); run(marks) end end
 local function ready(marks)
   local n=0

@@ -3,6 +3,7 @@
 local Art = require("src.core.game4.UiArt")
 local Screen = require("src.core.game4.mail.Screen")
 local Saving = Screen.class()
+Saving.inkFile = 7 -- src/touch_save_app.c:277
 local g = love and love.graphics
 local bank = 40
 -- What there is to say, and SEQ_SE_DP_SAVE.
@@ -28,7 +29,7 @@ function Saving:run()
   say(self, ok and SAVED or FAILED)
   if ok then
     self:effect(chime)
-    Screen.frames(60)
+    Screen.frames(30)
   else self:wait() end
   return {ok=ok, why=why, wait=wait}
 end

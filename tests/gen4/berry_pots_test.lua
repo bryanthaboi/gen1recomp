@@ -151,7 +151,7 @@ local function open(p)
   function g.audio:fanfarePlaying() self.left=self.left-1; return self.left>0 end
   Pots.open(g,function() g.done=true end)
 end
-local function run(count) for _=1,count or 1 do if g.pc then g.pc:update(1/60) end end end
+local function run(count) for _=1,count or 1 do if g.pc then g.pc:update(1/30) end end end
 local function key(k,count) g.pc:action(k); run(count or 20) end
 local function touch(x,y,count) g.pc:pointer(x,y); run(count or 20) end
 local Dialogue=require("src.core.game4.Dialogue").new(cart)
