@@ -7,6 +7,7 @@ local cart = Johto.open()
 if not cart then T.finish(); return end
 local Game=require("src.core.Game4")
 local Maps=require("src.core.game4.Maps")
+local Lens=require("src.core.game4.field.Lens")
 local Profile=require("src.core.game4.Profile")
 local Route=require("src.core.game4.field.Route")
 local Scene=require("src.core.game4.Scene")
@@ -40,11 +41,11 @@ local function start(map,x,z,setup)
   local function look()
     local hero=game:cast()[1]
     local base=Maps.cameras[world:camera(p.map)]
-    local pitch=(65536-base.angle)*math.pi/32768
-    local focal=base.fov and 96*base.inv/math.tan(base.fov*math.pi/32768) or 1
+    local sin,cos,inv=Lens.placed(base)
+    local focal,tall=Lens.scale(base)
     local y=hero.y or scene:height(p.map,hero.x,hero.z,hero.floor)
-    scene.view={x=hero.x*16+8,y=y+(base.y or 0),z=hero.z*16+8+(base.z or 0),sin=math.sin(pitch),
-      cos=math.cos(pitch),inv=base.inv,near=base.near,ground=y,scale=2*focal}
+    scene.view={x=hero.x*16+8,y=y+(base.y or 0),z=hero.z*16+8+(base.z or 0),sin=sin,
+      cos=cos,inv=inv,near=base.near,ground=y,scale=2*focal,tall=tall}
   end
   look()
   function game.settle()

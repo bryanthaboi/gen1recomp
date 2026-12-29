@@ -6,6 +6,7 @@ local Nitro = require("src.core.game4.Nitro")
 local Actors = require("src.core.game4.Actors")
 local Lighting = require("src.core.game4.field.Lighting")
 local Shading = require("src.core.game4.field.Shading")
+local Lens = require("src.core.game4.field.Lens")
 local FieldTextures = require("src.core.game4.field.FieldTextures")
 local Grass = require("src.core.game4.field.Grass")
 local Turbine = require("src.core.game4.field.Turbine")
@@ -44,10 +45,14 @@ local shader = [[
   uniform vec2 turn; // sin and cos of how far it stands to the east
   uniform float nearClip;
   uniform float farClip;
+  uniform bool raster;
   vec4 position(mat4 transform_projection, vec4 p) {
     vec3 eye = vec3(turn.x * camera.y, camera.x, turn.y * camera.y);
-    vec3 n = billboard ? (sprite.x > 0.0 ? eye * (511.0/512.0) : vec3(0.0)) : SurfaceNormal;
-    illumination = lightMask > 0.0 && dot(n,n) > 0.0 ? shade(n,eye) : vec3(32.0);
+    illumination = vec3(32.0);
+    if (lightMask > 0.0) {
+      if (billboard) { if (sprite.x > 0.0) illumination = shadeSprite(eye); }
+      else if (dot(SurfaceNormal,SurfaceNormal) > 0.0) illumination = shade(SurfaceNormal,eye);
+    }
     vec3 w = p.xyz + offset;
     w.xz = vec2(w.x * turn.y - w.z * turn.x, w.x * turn.x + w.z * turn.y);
     vec2 screen = vec2(w.x, w.z * camera.x - w.y * camera.y);
@@ -63,10 +68,15 @@ local shader = [[
       float rise = (1.0 - VertexTexCoord.y) * sprite.x + sprite.y;
       delta = rise * camera.x / max(0.001, camera.y - camera.z * offset.z);
     }
-    // Map vertices land on the DS raster's integer pixel corners. LÖVE
-    // samples at half-pixel centers. Sprites already have their own origin.
-    vec2 bias = camera.z == 0.0 ? vec2(0.0,0.5) : vec2(0.35);
+    // The DS cuts the place of a vertex down to a whole pixel and samples at
+    // the corner of each pixel. Sprites already have their own origin. A view
+    // of another size has no such raster.
+    vec2 bias = raster || billboard ? vec2(0.0) : camera.z == 0.0 ? vec2(0.0,0.5) : vec2(0.35);
     vec4 clip = transform_projection * (billboard ? p*q : vec4(screen - bias*q, 0.0, q));
+    if (raster && !billboard && clip.w > 0.0) {
+      vec2 at = floor((clip.xy / clip.w * 0.5 + 0.5) * vec2(256.0,192.0) + 0.001) + 0.24;
+      clip.xy = (at / vec2(128.0,96.0) - 1.0) * clip.w;
+    }
     // At this height the perspective divisor is q/(1 + invDistance*delta).
     // Change only clip.z so perspective interpolation cannot warp the art.
     clip.z = camera.z == 0.0 ? -(depth + delta) / 1024.0
@@ -446,13 +456,13 @@ function Scene:project(x, y, z)
   x, y, z = x - v.x, y - v.y, z - v.z
   local q = 1 - (z * v.cos + y * v.sin) * v.inv
   if q <= v.near * v.inv then return end
-  return 256 + v.scale * x / q, 192 + v.scale * (z * v.sin - y * v.cos) / q, v.scale / q
+  return 256 + v.scale * x / q, 192 + v.scale * v.tall * (z * v.sin - y * v.cos) / q, v.scale / q
 end
 
 -- The other way round: the x and z drawn at a pixel, on ground of height y.
 function Scene:unproject(px, py, y)
   local v = self.view
-  local sx, sy = (px - 256) / v.scale, (py - 192) / v.scale
+  local sx, sy = (px - 256) / v.scale, (py - 192) / (v.scale * v.tall)
   y = y - v.y
   local over = v.sin + sy * v.inv * v.cos
   if over <= 0 then return end -- above the horizon
@@ -627,13 +637,14 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   local reach = wide and 4 or math.max(1, 1 / zoom) * (base.reach or 1)
   -- The field preset's half-angle and distance set the number of pixels
   -- per unit at the look-at point. Even the standard camera isn't 1:1.
-  local focal=base.fov and 96*base.inv/math.tan(base.fov*math.pi/32768) or 1
+  local focal,tall=Lens.scale(base)
   local lens=wide and 96*wide.inv/math.tan(wide.fov*math.pi/32768) or focal
-  g.scale(2 * zoom * (camera.zoom or 1) * lens)
+  g.scale(2 * zoom * (camera.zoom or 1) * lens, 2 * zoom * (camera.zoom or 1) * lens * tall)
   g.setDepthMode("lequal", true)
   g.setShader(self.shader)
   local pitch = (65536 - camera.angle) * math.pi / 32768
-  local sin, cos, inv = math.sin(pitch), math.cos(pitch), camera.inv
+  local sin, cos, inv = Lens.placed(camera)
+  self.shader:send("raster", zoom == 1 and roll == 0)
   self.shader:send("camera", {sin, cos, inv})
   local yaw = (camera.yaw or 0) * math.pi / 32768
   local east, south = math.sin(yaw), math.cos(yaw)
@@ -642,7 +653,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   local function turned(dx, dz) return dx * south - dz * east, dx * east + dz * south end
   self.view = {x=cx,y=cy,z=cz,sin=sin,cos=cos,inv=inv,near=camera.near,ground=y,
     rx=south,rz=-east,dark=unlit,
-    scale=2 * zoom * (camera.zoom or 1) * lens}
+    scale=2 * zoom * (camera.zoom or 1) * lens, tall=tall}
   self.shader:send("nearClip", camera.near)
   if camera.far then self.shader:send("farClip", camera.far) end
   self.shader:send("billboard", false)
@@ -1054,9 +1065,10 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     end
   end
   if camera.far then self.shader:send("farClip", far) end
+  self.shader:send("raster", false)
   g.pop()
   self:forget()
-  if self.edges and pass~="none" then Shading.finish(g,self.edges,self.targets[1],kind,map,dark,nil,nil,mist) end
+  if self.edges and pass~="none" then Shading.finish(g,self.edges,self.targets[1],kind,map,dark,nil,mist,zoom==1 and roll==0) end
   self.over = {map=map,time=time}
   if not pass then self:overlay() end
 end
