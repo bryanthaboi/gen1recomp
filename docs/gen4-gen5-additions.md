@@ -31,6 +31,7 @@ A mod that lists only `heartgold` does not run on SoulSilver.
 | --- | --- | --- |
 | `mod.world:current()` | `elevation`, 16 to a tile | `zone`, `partyCount`, `badges`, `money`, `slot`, `player` |
 | `current().block.kind` | `tile`, 16 px | `tile`, 16 px |
+| `current().rail` | absent | `line`, `distance` and `lane` on a curved path |
 | Map IDs | names from `src/mods/gen4/MapNames.lua` | `ZONE_<number>` |
 | `battle.started` | nothing new | `format`: `single`, `double`, `triple`, `rotation` or `multi` |
 | `battle.turn_started` | nothing new | `weather`: `rain`, `sun`, `sand`, `hail` or absent |

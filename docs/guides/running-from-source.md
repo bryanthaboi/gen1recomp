@@ -13,7 +13,8 @@ then `love .` for later launches.
 For [HeartGold](../heartgold.md), use a raw US Nintendo DS dump
 with `love . --game=heartgold --rom="/path/to/HeartGold.nds"`. Once imported,
 `love . --game=heartgold` opens the title directly. [SoulSilver](../soulsilver.md)
-works the same way with `--game=soulsilver` and your English SoulSilver dump.
+works the same way with `--game=soulsilver` and a European English SoulSilver
+dump.
 
 For [Black](../black.md), run `love . --game=black --rom="/path/to/Black.nds"`
 with the English USA/Europe cartridge. Later launches need only
