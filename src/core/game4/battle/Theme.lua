@@ -20,4 +20,6 @@ function Theme.wild(player,species)
   return Theme.here(player,wild[species] or "wild")
 end
 
+function Theme.start(audio,song) return (audio.fight or audio.play)(audio,song) end
+
 return Theme

@@ -75,6 +75,7 @@ function N.warp(game, map, x, z, facing, opts, done)
   else
     field("Show").start(game, function(show)
       if opts.fade ~= false then
+        show:leave(map)
         show:fadeOut(false)
         repeat show:wait(1) until show:faded()
       end

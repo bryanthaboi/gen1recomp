@@ -103,6 +103,7 @@ function S.warp(game, map, x, z, dir)
   local arrived
   yield("task", field("Show").start(game, function(show)
     if not dark then
+      show:leave(map)
       show:fadeOut(false)
       repeat show:wait(1) until show:faded()
     end
