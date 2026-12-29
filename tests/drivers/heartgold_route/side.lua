@@ -125,7 +125,7 @@ return function(game,P)
           P.walk(map,x,z)
           o=game.world:object(map,id)
           if P.at(map,x,z) and o.x==x+d[1]*far and o.z==z+d[2]*far then
-            if p.dir~=dir then P.press(dir) end
+            if p.dir~=dir then P.tap(dir);P.settle() end
             if P.at(map,x,z) then
               P.tap("z")
               for _=1,4 do if not game.events.thread then P.tick() end end

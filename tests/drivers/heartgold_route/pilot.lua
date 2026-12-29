@@ -565,6 +565,7 @@ return function(game,opts)
   -- one used last.
   function P.openMenu(icon)
     tap("escape")
+    if not game.menu and game.events.thread then P.settle();tap("escape") end
     assert(game.menu,"Field menu")
     if (game.menu.cursor<5)~=(icon<5) then tap(icon<5 and "left" or "right") end
     for _=1,4 do if game.menu.cursor==icon then break end;tap("down") end
@@ -681,16 +682,18 @@ return function(game,opts)
       print(game.label..": field date changed from "..saved.day.." to "..today)
       saved.day=today
     end
-    -- Continue relocates active Johto roamers. Check each destination
-    -- before comparing everything else, including HP, IVs and history.
+    -- src/field_roamer.c:123
     if saved.roamers then
-      local maps=require("src.core.game4.field.Roamer").JOHTO_MAPS
-      for _,id in ipairs({"0","1"}) do
+      local Roamer=require("src.core.game4.field.Roamer")
+      local maps=Roamer.ROUTES
+      for index,spec in pairs(Roamer.SPECS) do
+        local id=tostring(index)
         local old=saved.roamers[id]
         if old and old.active then
           local new=assert(player.roamers[id],"Missing roamer "..id)
           assert(old.map and maps[old.loc]==old.map,"Invalid saved roamer "..id)
           assert(new.map and maps[new.loc]==new.map and new.map~=old.map
+            and new.loc>=spec.first and new.loc<=spec.last
             and new.map~=saved.roamers.history[2],"Wrong destination for roamer "..id)
           old.loc,old.map=new.loc,new.map
         end
@@ -786,7 +789,7 @@ return function(game,opts)
     error("The party screen does not finish")
   end
   local function closeMenu()
-    for _=1,8 do if not game.menu then return end;tap("x") end
+    for _=1,90 do if not game.menu then return end;tap("x") end
     error("The menu did not close")
   end
   P.openBag,P.closeMenu=openBag,closeMenu
@@ -947,11 +950,9 @@ return function(game,opts)
         rolls=rolls+1
         return rolls%3==0 and slot or 1
       end
-      -- Allow for the follower turn and the encounter grace period. Rest
-      -- after the same number of victories regardless of steps between them.
       for _=1,144 do
         if mon.level>=level or p.wins-wins>=18 or mon.hp*3<mon.maxHp then break end
-        tap(p.z==z and "down" or "up");settle()
+        P.press(p.z==z and "down" or "up")
       end
       game.world.random=P.quiet
       rest()
