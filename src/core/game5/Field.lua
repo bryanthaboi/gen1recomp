@@ -26,10 +26,10 @@ end
 
 local function warpResources(zone)
   if zone==97 or zone==98 then return lifts() end
-  if zone==137 then return league() end
-  if zone==121 then return dragons() end
-  if zone==114 then return iceGym() end
   if zone==108 then return require("src.core.game5.field.CannonView") end
+  if zone==114 then return iceGym() end
+  if zone==121 then return dragons() end
+  if zone==137 then return league() end
 end
 
 -- Staged actor positions override the default zone coordinates during
@@ -255,14 +255,19 @@ function Field:actors(p)
   local stage = p.stage or 0
   if p.map=="town" and stage==4 and not p.townMap then stage="townMap"
   elseif p.map=="lab" and stage==4 and p.townMap then stage=5 end
-  if p.map:sub(1,5)~="zone:" and (stage=="townMap" or stage<5 or stage==5 and p.map~="route") then
+  -- After the first clear the homecoming scripts use the zone actors,
+  -- including their live hide flags and positions, even at stage 5.
+  if not p.postgame and p.map:sub(1,5)~="zone:"
+    and (stage=="townMap" or stage<5 or stage==5 and p.map~="route") then
     if not z.stages[stage] then z.stages[stage] = actors(z,p.map,stage) end
     return z.stages[stage]
   end
   local changes=p.services and p.services.objects[p.map]
   local mine=p.map=="zone:97" and lifts()
+  local stadium=z.id>=79 and z.id<=87 and require("src.core.game5.script.Stadium")
   local list = {}
   for _,a in ipairs(z.list) do
+    if stadium then a=stadium.applyActor(self,p,z,a) end
     local show = visible(p,a) and (not mine or mine.visible(self,p,a))
     if p.map=="route" and stage==5 then
       if a.id==2 then show=false end
@@ -528,7 +533,10 @@ function Field:tile(p,x,y,rail)
   for i=0,z.warpCount-1 do
     local warp = z.warps[i]
     if z.id==194 then warp=require("src.core.game5.script.Opening").warp(p,z,i) end
-    if not warp.rail and contains(warp,x,y) then
+    -- The stadium lobbies reuse a field return anchor as the square
+    -- for a transfer script. Other sentinel destinations stay blocked.
+    local arrivalOnly=warp.zone==65535 and (z.id==79 and i==1 or z.id==84 and i==2)
+    if not arrivalOnly and not warp.rail and contains(warp,x,y) then
       -- The staircase can also be approached from behind the shelf.
       if z.id==18 and warp.zone==19 and (p.vars and p.vars[0x408a] or 0)<7 then return "wall" end
       local target,err=self:warp(p,warp.zone,warp.anchor)
@@ -558,7 +566,7 @@ function Field:ledge(p,x,y)
   if p.upper or p.rail then return end
   local dx,dy=x-p.x,y-p.y
   if math.abs(dx)+math.abs(dy)~=1 then return end
-  local down=p.map=="zone:160" or p.map=="zone:161" or p.map=="zone:223"
+  local down=p.map=="zone:223" or p.map=="zone:160" or p.map=="zone:161"
   local attr=dx==1 and 114 or dx==-1 and 115 or dy==1 and down and 117
   if not attr or self:attribute(p,x,y)~=attr then return end
   if self:tile(p,x,y)~="wall" or self:objectAt(p,x,y) then return end

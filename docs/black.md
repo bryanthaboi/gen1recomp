@@ -114,6 +114,24 @@ victory, let the credits and demo finish. Black saves automatically
 before **The End**. Dismiss that screen and use Continue to resume
 at home with your party healed.
 
+## After the first clear
+
+Go downstairs to meet Looker and receive the Super Rod. Step outside
+for the National Pokédex upgrade, then visit the lab for an evaluation.
+Returning home lets you heal your party.
+
+Flying back to the League from another map starts a new challenge.
+Continue keeps the wins from your current visit. Win all four
+rematches to open the statue and face the Champion. The game records
+your team in the Hall of Fame and saves before the second credits
+sequence. Continue returns you to the bedroom.
+
+In Nimbasa, Big Stadium and Small Court open their playing areas
+during practice. The sport, visitors and opponents vary with the day
+and your progress. In Castelia, a Royal Unova ticket costs 1,000.
+You can board once a day during the season's evening hours. Save before
+boarding because saving and loading are disabled during the trip.
+
 ## Launch from source
 
 Run LÖVE 11.5 in the checkout. Choose **Games → Black**, select your

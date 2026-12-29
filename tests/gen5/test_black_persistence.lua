@@ -78,8 +78,16 @@ p.defeatedTrainers,p.cgear,p.relocator={[615]=true},true,false
 p.inventory[52],p.balls,p.potions=999,16,42
 p.clock.offset,p.clock.last,p.season=-3600,1700000000,4
 p.postgame,p.credits,p.playtime=true,2,32401.5
+p.nationalDex=true
+p.services={visited={},claimed={},care={},objects={},postgame={
+  records={[255]=999999999},
+  hallOfFame={{entry=1,year=2026,month=12,day=1,party={{id=504,level=8,nickname="Mon"}}}},
+}}
 T.check(Persistence.write(g),"save after depositing starter")
 T.same(load(),p,"world, party, box, clock and progression round trip")
+local early=copy(p)
+early.vars[0x407f]=1
+T.eq(assert(Profile.restore(early,g.field,g.battle)).vars[0x407f],2,"repair an explicit stale town visit")
 T.eq(fs.read(path..".bak"),first,"rolling backup")
 T.eq(fs.getInfo(path..".tmp"),nil,"staging cleaned")
 local original=fs.read(path)
@@ -110,6 +118,10 @@ for label,change in pairs({
   ["missing progression"]=function(q) q.postgame=nil end,
   ["invalid dex"]=function(q) q.seen["650"]=true end,
   ["invalid dex upgrade"]=function(q) q.dexUpgrade=1 end,
+  ["invalid national mode"]=function(q) q.nationalDex=1 end,
+  ["malformed records"]=function(q) q.services.postgame=false end,
+  ["record overflow"]=function(q) q.services.postgame.records[255]=1000000000 end,
+  ["bad historical party"]=function(q) q.services.postgame.hallOfFame[1].party[1].level=0 end,
   ["form of unseen species"]=function(q) q.seen["585"]=false end,
   ["invalid form history"]=function(q) q.seenForms=false end,
   ["empty form mask"]=function(q) q.seenForms["585"]=0 end,

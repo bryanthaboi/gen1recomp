@@ -70,7 +70,8 @@ end
 
 local aliases = {bedroom=true,home=true,bianca=true,lab=true,town=true,route=true}
 local directions = {up=true,down=true,left=true,right=true}
-local switches = {"potionGift","townMap","noScene","setStyle","noIrSave","cgear","relocator","dexUpgrade"}
+local switches = {"potionGift","townMap","noScene","setStyle","noIrSave","cgear","relocator",
+  "dexUpgrade","nationalDex"}
 
 local function location(p,field,legacy)
   if not word(p.x) or not directions[p.dir] then return false end
@@ -125,6 +126,8 @@ local function valid(p,field,battle,legacy)
       or not integer(p.potions,0,legacy and 1 or 999)
       or type(p.playtime)~="number" or not (p.playtime>=0 and p.playtime<math.huge)
       or p.season~=nil and not integer(p.season,1,4) then return false end
+  -- The cruise timer and passenger roster belong to the live event only.
+  if p.royal~=nil then return false end
   if p.returnPoint~=nil and not integer(p.returnPoint,1,17) then return false end
   if p.repelSteps~=nil and (legacy or not integer(p.repelSteps,1,250)) then return false end
   for _,key in ipairs(switches) do

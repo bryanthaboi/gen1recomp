@@ -57,6 +57,7 @@ C[0x21] = function(s)
   local entry=s:word()
   local nextOp=s.r.u16(s.pc)
   local pit=s.member==328 and entry==1 and nextOp==0xd8
+  local ship=s.member==78 and s.entry==2 and entry==29 and nextOp==0xc2 and s.r.u16(s.pc+2)==52
   if s.member==274 and s.entry==3 and s.hook==4 and entry==4 and nextOp==2 then
     s.afterInit=entry
     return
@@ -66,7 +67,8 @@ C[0x21] = function(s)
     s.afterEvent=entry
     return
   end
-  assert(not s.nextEntry and entry>0 and (nextOp==0xc4 or pit),"unsupported arrival script")
+  assert(not s.nextEntry and entry>0 and (nextOp==0xc4 or nextOp==0xbf or pit or ship),
+    "unsupported arrival script")
   s.nextEntry=entry
 end
 C[0x23] = function(s) s.g.player.flags[s:value()]=true end
@@ -386,15 +388,6 @@ C[0xb6] = function(s)
   local removed=require("src.core.game5.Inventory").remove(s.g.player,id,n)
   s:write(dest,removed and 1 or 0)
 end
--- The League room pads supply immediate coordinates and direction.
-C[0xbf] = function(s)
-  local zone,x,y,dir=s:word(),s:word(),s:word(),s:word()
-  local g=s.g
-  local map=g.field:mapName(zone)
-  s.target=g.field:zone(map)
-  assert(s.target and dirs[dir],"missing warp destination")
-  g:place({map=map,x=x,y=y,dir=dirs[dir]})
-end
 C[0xc2] = function(s)
   local zone,x,y,dir=s:value(),s:value(),s:value(),s:word()
   local g=s.g
@@ -567,6 +560,8 @@ require("src.core.game5.script.Trainers").install(C)
 require("src.core.game5.script.Gym")(C)
 require("src.core.game5.battle.Final").install(C)
 require("src.core.game5.script.Clear").install(C)
+require("src.core.game5.script.Postgame").install(C)
+require("src.core.game5.script.Stadium").install(C)
 require("src.core.game5.field.Coaster").install(C)
 require("src.core.game5.field.Lifts").install(C)
 require("src.core.game5.field.Dragons").install(C)
@@ -623,9 +618,11 @@ require("src.core.game5.field.Wheel").install(C,function(s,id,param)
   assert(require("src.core.game5.field.Drawbridge").play(s.g,id,param))
 end)
 require("src.core.game5.script.Rewards").install(C)
+require("src.core.game5.DexEvaluation").install(C)
 require("src.core.game5.field.CastleEffect").install(C)
 C[0x23f]=function(s)
   assert(s.member==556 and s.entry==3 and s.at==0x5df,"unsupported awakening")
   assert(require("src.core.game5.field.CastleEffect").awaken(s.g))
 end
+require("src.core.game5.script.RoyalUnova").install(C)
 return C

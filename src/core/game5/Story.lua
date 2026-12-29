@@ -341,7 +341,7 @@ end
 function Story.warp(g, target)
   local p = g.player
   if p.stage==0 then return say(g,430,8) end
-  if p.stage>=5 and (p.map:match("^zone:") or target.map:match("^zone:")) then
+  if p.stage>=5 and (p.postgame or p.map:match("^zone:") or target.map:match("^zone:")) then
     local before={map=p.map,x=p.x,y=p.y,dir=p.dir,rail=p.rail,upper=p.upper,liftHeight=p.liftHeight}
     local season,display,month=p.season,g.season,p.services and p.services.month
     if target.seamless then g:place(target) else changeRoom(g,target) end

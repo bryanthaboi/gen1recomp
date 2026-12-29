@@ -7,10 +7,10 @@ local Effects = require("src.core.game5.field.Effects")
 local Forest = require("src.core.game5.field.Forest")
 local RailCamera = require("src.core.game5.field.RailCamera")
 local Wheel = require("src.core.game5.field.Wheel")
+local StoneView = require("src.core.game5.field.StoneView")
+local Winter = require("src.core.game5.field.Winter")
 local RelicCastle = require("src.core.game5.field.RelicCastle")
 local TowerView = require("src.core.game5.field.TowerView")
-local Winter = require("src.core.game5.field.Winter")
-local StoneView = require("src.core.game5.field.StoneView")
 local LeagueFloor = require("src.core.game5.field.LeagueFloor")
 local Scene = {}
 Scene.__index = Scene
@@ -346,18 +346,30 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   local elevation=Forest.cameraHeight(self.field,p,motion)
   local cannons=zone.id==108 and require("src.core.game5.field.CannonView")
   local coaster=zone.id==63 and require("src.core.game5.field.CoasterView")
+  local ice=zone.id==114 and require("src.core.game5.field.IceGym")
+  local dragon=zone.id==121 and require("src.core.game5.field.DragonView")
+  local stones=StoneView.uses(p)
+  local roof=zone.id==342
+  local winter=Winter.uses(p)
+  local tower=TowerView.uses(p)
   local sand=self.field.sand or RelicCastle.uses(p)
   local chamber=LeagueFloor.uses(p)
   local statue=zone.id==137 and require("src.core.game5.field.LeagueStatueView")
   local heroLift=statue and statue.heroLift(self.field,time) or 0
-  local ice=zone.id==114 and require("src.core.game5.field.IceGym")
-  local dragon=zone.id==121 and require("src.core.game5.field.DragonView")
   local ride=cannons or coaster
   if ride then
     playerX,playerY,elevation,heroLift=ride.frame(self.field,p,playerX,playerY,time)
   elseif ice then
     if motion then playerX,playerY,elevation=ice.position(self.field,p,motion)
     else elevation=ice.height(self.field,playerX,playerY) end
+  elseif stones then
+    elevation=StoneView.height(self.field,p,playerX,playerY)
+  elseif roof then
+    elevation=Effects.roof(self.field,p,playerX,playerY)
+  elseif winter then
+    elevation=Winter.focus(self.field,p,playerX,playerY)
+  elseif tower then
+    elevation=TowerView.cameraHeight(self.field,p,motion)
   elseif chamber then
     elevation=LeagueFloor.height(p,playerY)
   elseif sand then
@@ -371,22 +383,10 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   local x,y,scale,s,c,inv = self.field:camera(p,playerX,playerY)
   local wheel=p.map=="zone:64" and self.field.wheelScene
   local lifts=(zone.id==97 or zone.id==98) and require("src.core.game5.field.Lifts")
-  local stones=StoneView.uses(p)
-  local roof=zone.id==342
-  local winter=Winter.uses(p)
-  local tower=TowerView.uses(p)
   local cam
   if lifts then
     elevation=self.field.liftMotion and lifts.level(self.field,p,time)
       or lifts.ground(self.field,p,playerX,playerY)
-  elseif stones then
-    elevation=StoneView.height(self.field,p,playerX,playerY)
-  elseif roof then
-    elevation=Effects.roof(self.field,p,playerX,playerY)
-  elseif winter then
-    elevation=Winter.focus(self.field,p,playerX,playerY)
-  elseif tower then
-    elevation=TowerView.cameraHeight(self.field,p,motion)
   elseif wheel then
     x,y,scale,s,c,inv,elevation=Wheel.camera(wheel,time)
   elseif RailCamera.uses(p) then
@@ -573,6 +573,11 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       local tex = Wheel.actorTexture(self.field,p,npc)
       if zone.id==278 and (npc.model==162 or npc.model==163) then
         tex=self.field.models[p.vars and p.vars[0x4020+npc.model-162]] or tex
+      elseif zone.id==52 and npc.model and npc.model>=162 and npc.model<=176 then
+        local slot=npc.model-162
+        local guest=p.royal and p.royal.slots[slot+1]
+        local model=guest and guest.model or p.vars and p.vars[0x4020+slot]
+        tex=self.field.models[model] or tex
       end
       if dragon and npc.id==4 then
         local model=p.vars and p.vars[0x4020]

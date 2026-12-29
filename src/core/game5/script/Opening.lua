@@ -106,6 +106,9 @@ end
 -- the pursuit is pending. Old saves can lack their initial hide flags.
 function Opening.restore(p)
   if p.vars[0x4035]==nil then p.vars[0x4035]=Opening.towerSelector(p) end
+  -- The visit to Bianca follows town entry 16, which advances 407f.
+  -- Earlier profiles retained the prior value and replayed that visit.
+  if p.stage>=3 and p.vars[0x407f]==1 then p.vars[0x407f]=2 end
   if p.stage>=5 and p.map=="zone:155" and (p.vars[0x40aa] or 0)<4 then
     for _,flag in ipairs({0x227,0x27c}) do
       if p.flags[flag]==nil then p.flags[flag]=true end

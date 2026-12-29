@@ -111,4 +111,21 @@ press("b")
 Party.sight(p,{id=586,form=6})
 Party.sight(p,{id=586,form=3})
 T.eq(p.seenForms["586"],8,"duplicate legacy sightings normalized")
+
+-- Returning to the bedroom precedes Cedric's National Mode upgrade.
+p.postgame=true
+open()
+T.check(not g.national and g.regional[1]==495,"first clear alone keeps regional numbering")
+press("b")
+p.nationalDex=true
+open()
+T.check(g.national and g.regional[1]==1,"National Mode uses full numbering")
+T.eq(g.dex.entries[1],nil,"National Mode grants no sightings")
+press("b")
+p.nationalDex=nil
+p.seen["25"]=true
+open()
+T.check(g.national and g.dex.entries[25],"older non-Unova sightings remain accessible")
+T.eq(p.nationalDex,nil,"showing an older sighting does not award the upgrade")
+press("b")
 T.finish()

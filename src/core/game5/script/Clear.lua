@@ -23,6 +23,7 @@ end
 
 local function ending(s)
   local mode=s:word()
+  if mode==1 then return require("src.core.game5.script.Postgame").ending(s) end
   local g=s.g
   assert(s.zone.id==278 and s.member==556 and s.at==0x15fc and mode==0
     and s.trainer==232 and s.result=="win" and not g.player.postgame,
@@ -52,6 +53,11 @@ function Clear.install(C)
   C[0x156]=ending
   C[0xe4]=function(s)
     returning(s)
+    if s.limit.clearMode==1 then
+      assert(not s.limit.hadSecondClear and s:value()==2,"unsupported clear milestone")
+      s.milestone=2
+      return
+    end
     assert(s:value()==1,"unsupported clear milestone")
     s.milestone=1
   end
@@ -64,7 +70,11 @@ function Clear.install(C)
       return
     end
     returning(s)
-    assert(s.milestone==1 and point==1,"unsupported return point")
+    if s.limit.clearMode==1 then
+      assert((s.limit.hadSecondClear or s.milestone==2) and point==1,"unsupported return point")
+    else
+      assert(s.milestone==1 and point==1,"unsupported return point")
+    end
     s.g.player.returnPoint=point
     s.returnPoint=point
   end

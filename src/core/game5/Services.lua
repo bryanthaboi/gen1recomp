@@ -23,7 +23,10 @@ local function clock(p,now)
   local date=os.date("*t",timestamp)
   local day=date.year*1000+date.yday
   local month=date.year*12+date.month
-  if s.day~=day then s.day,s.claimed=day,{} end
+  if s.day~=day then
+    if s.day~=nil then require("src.core.game5.script.Postgame").resetDaily(p) end
+    s.day,s.claimed=day,{}
+  end
   if not p.season or s.month and s.month~=month then
     local season=(date.month-1)%4+1
     if p.season and p.season~=season and (p.season==4 or season==4) and snowRoute[p.map] then
@@ -120,6 +123,18 @@ function Services.fly(g,id)
     townMap=p.townMap,services=p.services}
   local tile=g.field:tile(landing,z.x,z.y)
   if tile~="floor" and tile~="grass" then return false end
+  if z.id==136 and map~=p.map then
+    -- The League's fresh arrival runs member 272 e4 before e7. It
+    -- owns the challenge reset and guard setup, including after a loss.
+    local season,steps=g.season,g.steps
+    local ok,err=require("src.core.game5.script.Script").enter(g,z,true,landing)
+    g.scriptError=err
+    if not ok then
+      g.season,g.steps=season,steps
+      return false,err
+    end
+    return true
+  end
   return travel(g,landing)
 end
 
@@ -321,6 +336,7 @@ function Services.valid(p,battle,field)
   if s.coaster~=nil and not require("src.core.game5.field.Coaster").valid(s.coaster) then return false end
   if s.stones~=nil and not require("src.core.game5.field.Stones").valid(p,field) then return false end
   if s.dragons~=nil and not require("src.core.game5.field.Dragons").valid(s.dragons) then return false end
+  if s.postgame~=nil and not require("src.core.game5.script.Postgame").valid(s.postgame) then return false end
   if s.activities~=nil and not require("src.core.game5.activities.Desk").valid(s.activities,battle) then
     return false
   end

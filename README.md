@@ -10,20 +10,12 @@ Press **F6** to switch between one screen and two stacked screens.
 - [HeartGold](docs/heartgold.md) runs from New Bark Town through the
   Pokémon League, Kanto and Red on Mt. Silver. External link play is unavailable.
 - [Black](docs/black.md) runs in the same LÖVE launcher with its own save
-  slots. **A resumed playtest reached the first ending.** Current
-  [playtest checks](docs/black-testing.md) cover all three starters through
-  both rivals, Route 1, catching, saving and Continue, plus a Snivy run
-  across Twist Mountain in winter. The player earned the seventh
-  badge in Icirrus City, climbed Dragonspiral Tower and flew back
-  to Nimbasa City after catching a Woobat. The run continued through
-  Relic Castle, the Nacrene Museum meeting, winter Route 8 and
-  Tubeline Bridge. The player then crossed Route 9, earned the eighth
-  badge in Opelucid City and resumed outside the Gym with Continue.
-  The player then crossed Route 10 and Victory Road and saved at the
-  Pokémon League entrance. After defeating all four Elite Four members,
-  the player used the central statue and resumed at the stairs.
-  The player cleared the castle on a rematch and used Continue
-  after the credits to load the automatic save at home.
+  slots. [Playtests](docs/black-testing.md) covered all three starters
+  through the first catch, save and Continue. A winter run with Snivy
+  earned all eight badges and reached the first credits. A separate
+  run from the automatic save earned the National Pokédex, won the
+  League rematches and verified the Hall of Fame record after the
+  second credits sequence.
 
 HeartGold and Black support [API 3 mods](docs/mod-api-ds.md)
 that explicitly target them. Select a game in the launcher and open **Mods**

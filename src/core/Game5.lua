@@ -8,10 +8,10 @@ local FixedStep = require("src.core.FixedStep")
 local DeferredWrite = require("src.core.DeferredWrite")
 local Zoom = require("src.render.Zoom")
 local Volume = require("src.core.ds.Volume")
-local RelicCastle = require("src.core.game5.field.RelicCastle")
-local Rails = require("src.core.game5.field.Rails")
 local Route = require("src.core.game5.field.Route")
+local Rails = require("src.core.game5.field.Rails")
 local IceGym = require("src.core.game5.field.IceGym")
+local RelicCastle = require("src.core.game5.field.RelicCastle")
 local SaveData = require("src.core.SaveData")
 local DSHost = require("src.mods.DSHost")
 local Logger = require("src.core.Logger")
@@ -419,6 +419,8 @@ function Game5:walk(dir)
     self.blocked=dir
     return self:notice(err)
   end
+  -- A ledge marker uses the resolved destination and normal jump timing.
+  -- A motion record defers the position change until its final tick.
   if type(travel)=="table" then
     if travel.victory=="slide" then self.audio:effect(0x6ed) end
     self.motion=travel
@@ -477,7 +479,8 @@ end
 -- Quick save and load use the same validated profile as Save and Continue.
 -- Never serialize (or abandon) an active script, step or tap-to-move route.
 function Game5:quickSaveAllowed()
-  return self.mode=="field" and not (self.script or self.motion or self.route or self.pendingTap or self.pending)
+  return self.mode=="field" and self.player.royal==nil
+    and not (self.script or self.motion or self.route or self.pendingTap or self.pending)
 end
 
 function Game5:quickSave()
@@ -518,6 +521,7 @@ end
 
 local function saveGame(g)
   local p = g.player
+  if p.royal~=nil then return g:say("You can't save during the cruise.") end
   local valid,reason=Profile.valid(p,g.field,g.battle)
   if not valid then
     if reimport[reason] then return g:say(reimport[reason]) end
@@ -615,6 +619,7 @@ end
 
 function Game5:press(key)
   if self.done or self.leaving or self.cannonFlight or self.castleDemo then return end
+  if self.cruise then return require("src.core.game5.field.Cruise").press(self,key) end
   if self.credits then
     if self.credits.part=="end" and self.credits.phase=="wait"
       and (key=="a" or key=="b" or key=="start") then self.credits.dismiss=true end
@@ -772,6 +777,14 @@ function Game5:step(dt)
   DSHost.step(self,dt)
   Input:step()
   if self.castleDemo then return Scenes.update(self,dt) end
+  if self.cruise then
+    for _,button in ipairs(keys) do
+      if Input:wasPressed(button) then self:press(button) end
+    end
+    if Input:wasPressed("x") then self:press("x") end
+    if Input:wasPressed("y") then self:press("y") end
+    return Scenes.update(self,dt)
+  end
   if self.credits then
     for i=1,3 do
       if Input:wasPressed(keys[i]) then self:press(keys[i]) break end
@@ -779,8 +792,9 @@ function Game5:step(dt)
     return Scenes.update(self,dt)
   end
   if self.menu.recomp and self.menu.recomp:captureInput() then return end
-  if self.mode=="field" and not self.script and self.field.activeStreet then
-    Story.tickStreet(self,dt)
+  if self.mode=="field" and not self.script then
+    if self.player.royal and require("src.core.game5.script.RoyalUnova").update(self,dt) then return end
+    if self.field.activeStreet then Story.tickStreet(self,dt) end
   end
   if self.blocked and not Input:isDown(self.blocked) then self.blocked=nil end
   if self.cannonFlight then
@@ -929,7 +943,7 @@ function Game5:wheelmoved(_,y)
 end
 function Game5:keypressed(key,isrepeat)
   if self.done or self.leaving or self.paused or self.castleDemo then return end
-  if self.credits then
+  if self.credits or self.cruise then
     if not isrepeat then Input:keypressed(key) end
     return
   end
@@ -988,6 +1002,7 @@ function Game5:reset()
   self.clock:endFrame()
   if self.credits then releaseCredits(self) end
   if self.castleDemo then cleanup(require("src.core.game5.field.CastleDemo").release,self) end
+  if self.cruise then cleanup(require("src.core.game5.field.Cruise").release,self) end
   if self.field and self.field.departure then
     cleanup(require("src.core.game5.field.RelicExit").release,self)
   end

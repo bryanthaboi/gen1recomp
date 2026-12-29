@@ -191,6 +191,20 @@ shortcut directly from source and packaged builds.
   the rematch and healed. The League and ending checks then passed
   through the first bedroom Continue. The driver now includes this
   recovery. The revised driver has not run unattended from the start.
+* **Postgame from the first clear.** A separate LuaJIT run started
+  from the first automatic save. It verified the one-time Super Rod
+  gift, National Pokédex upgrade, lab visits, a Route 11 trainer and
+  pickup, and a fresh League challenge after Fly. The player trained
+  in the cave, defeated all four Elite Four members again and beat
+  the Champion. The game saved before the second credits sequence
+  and skipped the first ending's demo. Continue restored the healed
+  party and its Hall of Fame record with matching species and levels.
+* **Prepared postgame checks.** Separate fixtures verified League
+  arrival and failed-entry recovery, Marshal's position on a fresh
+  visit and after reload, repeat clear saves, Pokédex evaluations,
+  daily resets, stadium schedules and rewards, and Royal Unova fares,
+  passenger selection, timing and controls. A muted LÖVE check covered
+  cruise visuals. These checks used prepared states.
 * **Battle presentation, formations and offline activities.** Targeted
   LuaJIT and LÖVE checks verified form, gender and shiny Pokémon sprites
   (`60` distinct form blocks in `a/0/0/4`), trainer portraits (`0..94`
@@ -222,11 +236,11 @@ shortcut directly from source and packaged builds.
 
 ## Known limits and remaining gaps
 
-* **Campaign frontier.** The resumed winter route reached the first
-  bedroom Continue. Other seasons on Twist Mountain, postgame travel
-  and repeat clears remain unverified on this route. The castle effect
-  can look dark at its peak. Exact display timing and audio on hardware
-  remain unverified.
+* **Campaign coverage.** The winter campaign and the postgame were
+  checked separately. Other seasons on Twist Mountain, live day changes
+  and complete postgame exploration remain unverified. The castle
+  effect can look dark at its peak. Exact display timing and audio on
+  hardware remain unverified.
 * **Raw `.sav` files.** Existing 512 KiB cartridge `.sav` files are not
   imported, converted or exported; Black preserves existing files
   untouched.

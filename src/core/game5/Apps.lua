@@ -51,7 +51,7 @@ function Apps.open(g,choice,switchPage)
     if item then useItem(g,item,switchPage) end
   elseif choice==3 then
     local last=501
-    g.national=p.postgame
+    g.national=p.nationalDex==true
     for id,known in pairs(p.seen) do
       if known then
         if tonumber(id)<495 then g.national=true end

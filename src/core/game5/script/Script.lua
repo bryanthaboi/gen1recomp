@@ -141,6 +141,16 @@ function Script.resetLocal(p,zone)
       actors[0]=nil
     end
   end
+  if zone and zone.id==143 and p.services and p.services.objects then
+    -- Member 286 e2 moves actor 0 from (15,6) to (15,8) facing down.
+    -- Earlier visits could accumulate another two rows per transport.
+    local actors=p.services.objects[p.map]
+    local leader=actors and actors[0]
+    if leader and leader.x==15 and leader.dir=="down" and not leader.rail
+        and not leader.cut and not leader.sunk and leader.y>=8 and leader.y%2==0 then
+      actors[0]=nil
+    end
+  end
 end
 
 local function enter(self)
@@ -265,6 +275,7 @@ local function run(g, zone, entry, object,fn)
   if g.field then g.field.gateCamera=camera end
   if g.field then g.field.leagueProps=props end
   if g.field and g.field.castleEffect then require("src.core.game5.field.CastleEffect").release(g) end
+  if g.cruise then require("src.core.game5.field.Cruise").release(g) end
   if not self.limit.committed then
     Script.restore(player,before)
     g.motion=motion
@@ -285,8 +296,11 @@ function Script.run(g,zone,entry,object)
   return run(g,zone,entry,object,execute)
 end
 
-function Script.enter(g,zone,fresh)
+function Script.enter(g,zone,fresh,landing)
   return run(g,zone,"init",nil,function(s)
+    -- Fly can change the season and travel state during placement.
+    -- Include that visit in the snapshot, before resetting map locals.
+    if landing then g:place(landing) end
     s.fresh=fresh
     enter(s)
   end)
