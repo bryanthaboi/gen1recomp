@@ -270,6 +270,8 @@ local fields={
   favourite={valid=shape({species=whole(0,493)},{form=whole(0,255),egg=typed("boolean")})},
   greeting={valid=shape({bank=whole(0,4),number=whole(0,65535),words=list(2,whole(0,65535))})},
   geonet={valid=shape({country=whole(0,255),region=whole(0,255)})},
+  globalTerminal={strict=true,kind="table",
+    valid=function(v) return require("src.online.global.State").valid(v,caught) end},
   -- See MysteryGift.lua: what ever came, and the slots of the Wonder Cards and
   -- of what the deliveryman has.
   mysteryGift={default={received={},cards={},gifts={}},valid=shape({received=keyed(0,2047,typed("boolean")),

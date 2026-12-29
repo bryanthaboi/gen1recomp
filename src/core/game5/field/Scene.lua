@@ -16,6 +16,7 @@ local TowerView = require("src.core.game5.field.TowerView")
 local GateBoard = require("src.core.game5.field.GateBoard")
 local Dive = require("src.core.game5.field.Dive")
 local LeagueFloor = require("src.core.game5.field.LeagueFloor")
+local WeatherView = require("src.core.game5.field.WeatherView")
 local Scene = {}
 Scene.__index = Scene
 local g = love.graphics
@@ -34,6 +35,10 @@ local shader = [[
   uniform bool shadow;
   uniform bool cutaway;
   uniform float coverage;
+  uniform vec3 light;
+  uniform vec3 fogColor;
+  uniform vec2 fogRange;
+  varying float reach;
   varying vec4 foreground;
   #ifdef VERTEX
   vec4 position(mat4 transform_projection, vec4 p) {
@@ -45,6 +50,7 @@ local shader = [[
     float d = dot(w.yz, camera.xy);
     float q = 1.0 - d * camera.z;
     vec2 screen = vec2(w.x, w.z*camera.x - w.y*camera.y);
+    reach = q/camera.z;
     foreground = vec4(screen,w.z,w.y);
     // Keep sprites facing the viewer while testing each scanline against
     // the space above their feet. Grass and walls can hide their lower half.
@@ -75,6 +81,14 @@ local shader = [[
     if (c.a < 0.01) discard;
     // A translucent texture's solid texels still fill the depth buffer.
     if (coverage > 0.0 && (c.a > 0.99) != (coverage < 1.5)) discard;
+    c.rgb *= light;
+    // a/0/6/0 record 0 sets a near plane of 1 and a far plane of 1024.
+    // Overlay 21 0x021a01d8 fills the fog table in steps of four.
+    if (fogRange.y > 0.0) {
+      float depth = 32767.0*1024.0/1023.0*(1.0-1.0/max(1.0,reach));
+      float entry = clamp((depth-fogRange.x)/fogRange.y-1.0, 0.0, 31.0);
+      c.rgb = mix(c.rgb, fogColor, entry*4.0/128.0);
+    }
     return c;
   }
   #endif
@@ -107,8 +121,10 @@ local function meshes(bytes,set,room,anim,color,pattern)
   local parts = {}
   local function add(mat,tex,palette,vertices)
     if #vertices==0 then return end
+    local lit
     for _,v in ipairs(vertices) do
       if v[10] then
+        lit=true
         local light = math.min(1,0.75+0.25*v[11]+0.12*v[12]-0.10*v[10])
         v[6],v[7],v[8] = light,light,light
       end
@@ -120,7 +136,7 @@ local function meshes(bytes,set,room,anim,color,pattern)
     local mesh = g.newMesh(format,vertices,"triangles",(joint or mat.environment) and "dynamic" or "static")
     if tex then mesh:setTexture(image(set,tex,palette,mat.wrap)) end
     parts[#parts+1] = {
-      mesh=mesh, alpha=mat.alpha, window=mat.texture=="h_mado",
+      mesh=mesh, lit=lit, alpha=mat.alpha, window=mat.texture=="h_mado",
       material=mat.material,wrap=pattern and mat.wrap,palette=pattern and mat.palette,
       environment=mat.environment and vertices, effect=mat.effect,
       cull=mat.faces==2 and "back" or mat.faces==1 and "front" or "none",
@@ -435,6 +451,11 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   shader:send("actor",false)
   shader:send("shadow",false)
   shader:send("coverage",0)
+  local weather=WeatherView.shader(self.field,p.map)
+  local plain={1,1,1}
+  shader:send("light",plain)
+  shader:send("fogColor",weather and weather.color or plain)
+  shader:send("fogRange",weather and {weather.offset,weather.step} or {0,0})
   local still = {0,0}
   shader:send("scroll",still)
   local translucent = {}
@@ -452,8 +473,11 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     g.setMeshCullMode(part.cull)
     Scene.tint(part.window,part.alpha)
     if part.scroll then shader:send("scroll",part.scroll) end
+    local dim=weather and part.lit
+    if dim then shader:send("light",weather.light) end
     g.draw(part.mesh)
     if part.scroll then shader:send("scroll",still) end
+    if dim then shader:send("light",plain) end
   end
   local function drawSolid(part)
     if not part.mixed then return end
@@ -672,8 +696,11 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     if stepDuration and stepDuration<=0.1 then frame=frame+12 end
     local hop=cam and cam.hop
     if not player.hidden and self.field.unseen~=p.map and not SubwayTrain.aboard(self.field,p) then
-      actor(p.gender=="girl" and 9 or 6,hop and hop.dir or player.dir,player.frame or frame,
-        playerX,playerY,hop and hop.heightOffset or heroLift,nil,true)
+      local held=self.field.heldItem
+      -- Overlay 21 +0x50a0c: the player's own model for holding up an item.
+      local texture=held and self.field.models[p.gender=="girl" and 137 or 136] or p.gender=="girl" and 9 or 6
+      actor(texture,hop and hop.dir or player.dir,player.frame or frame,playerX,playerY,
+        hop and hop.heightOffset or heroLift+(player~=p and player.lift or 0),held and 1 or nil,true)
     end
     if self.grass then
       local step=player.step

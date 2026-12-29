@@ -313,7 +313,7 @@ local Frontier = {screen=screen,ops={
   [693]={"BattleHallCountUsedSpecies","h",run=function(s,var) s:set(var,total(s,true)) end},
   [694]={"BattleHallGetTotalStreak","h",run=function(s,var) s:set(var,math.min(10000,total(s))) end},
   [846]={"BufferSpeciesNameIndef","bhhb",run=function(s,slot,species)
-    s.buffers[slot+1] = s.game.dialogue:message(238,s:get(species))
+    s.buffers[slot+1] = s.game.dialogue:message(238,s:get(species),nil,{plain=true,inks="raw"})
   end},
   [702]={"BattleTowerSetUpMultiBattle","",run=function() end}, -- notes where a friend lives
 }}
