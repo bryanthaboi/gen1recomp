@@ -18,7 +18,8 @@ Press **F6** to switch between one screen and two stacked screens.
   League rematches and verified the Hall of Fame record after the
   second credits sequence.
 
-The DS games have an online [Union Room](docs/union-room.md) for battles and trades.
+The DS games have an online [Union Room](docs/union-room.md) for battles and trades,
+and a Wi-Fi Club for players who have each other's Friend Code.
 The launcher's **ONLINE** tab does not support them.
 
 All three DS games support [API 3 mods](docs/mod-api-ds.md)

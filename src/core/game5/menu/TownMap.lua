@@ -21,7 +21,8 @@ function TownMap.places(cart)
     for k=0,26 do v[k]=r.u16(54*i+2*k) end
     local place={zone=v[0],x=v[2],y=v[3],snapX=v[4],snapY=v[5],
       fromX=v[6],fromY=v[7],toX=v[8],toY=v[9],radius=v[10],type=v[11],fly=v[12]==1,
-      flag=v[15]~=none and v[15] or nil,secret=v[16]~=none and v[16] or nil,text=v[17],notes={}}
+      flag=v[15]~=none and v[15] or nil,secret=v[16]~=none and v[16] or nil,text=v[17],notes={},index=i+1,
+      mark={sequence=v[24],x=(v[25]+32768)%65536-32768,y=v[26]}}
     for k=18,23 do place.notes[k-17]=v[k]~=none and v[k] or nil end
     list[i+1]=place
   end
@@ -89,6 +90,8 @@ local function under(s,p)
   end
 end
 
+TownMap.under=under
+
 local function select(g,s,place)
   if s.place==place then return end
   s.place,s.since=place,g.time
@@ -148,6 +151,8 @@ local function step(g,s,held)
   s.cy=max(8,min(168,s.cy+whole(vy)))
   select(g,s,under(s,g.player))
 end
+
+TownMap.step=step
 
 function TownMap.update(g,dt,held)
   local s=g.service
@@ -232,6 +237,8 @@ local function load(g)
   g.townMapArt=a
   return a
 end
+
+function TownMap.sprite(g,...) return (g.townMapArt or load(g)).sprite(...) end
 
 -- Overlay 72 +0x139c: the picture of each kind of place, and the one
 -- while the cursor is over it.

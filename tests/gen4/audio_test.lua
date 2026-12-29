@@ -336,6 +336,63 @@ if cart then
   T.eq(audio.source.volume,4/7,"fade-in reaches the configured volume")
   audio:stopMusic()
   T.check(not audio.source.active and not audio.song and not audio:fadeMusic(0,30),"stop clears the player")
+  do
+    local tick = 1 / 30
+    local function pass(ticks) for _ = 1, ticks do audio:update(tick) end end
+    local here, there = 60, 67
+    audio:play(here)
+    local home, away = audio.id, nil
+    audio:change(here, 60)
+    T.check(not audio.queue and not audio.ramp, "the same song goes on into another place")
+    audio:change(there, 60)
+    away = audio.queue.id
+    pass(30)
+    T.check(audio.id == home and math.abs(audio.level - 0.5) < 0.01, "a song fades out for 60 ticks at the edge of a map")
+    audio:play(there)
+    T.check(audio.id == home and audio.ramp, "a script that ends does not cut the fade short")
+    pass(29)
+    T.eq(audio.id, home, "nothing new plays before the fade is over")
+    pass(2)
+    T.check(audio.id == away and audio.level == 1 and not audio.ramp, "then the next song begins at its full volume")
+    audio:change(here, 60)
+    audio:change(there, 60)
+    pass(61)
+    T.check(audio.id == away and audio.level == 1, "going back brings the old song back from its start")
+    audio:change(here, 60, true)
+    pass(61)
+    T.check(audio.id == home and audio.level < 0.1, "someone who rides hears the next one fade in")
+    pass(31)
+    T.eq(audio.level, 1, "for 30 ticks")
+    audio:leave(here)
+    T.check(not audio:fading(), "a warp to a place with the same song changes nothing")
+    audio:leave(there)
+    pass(10)
+    audio:play(there)
+    T.check(audio.id == home and audio:fading(), "a warp fades the song out")
+    pass(31)
+    T.check(audio.id == away and audio.level == 1, "for 40 ticks from its start")
+    pass(20)
+    local song = audio.song
+    local clock = song.clock
+    audio:fight(1108)
+    pass(10)
+    audio:fight("trainerBattle")
+    pass(10)
+    audio:play(1129, true)
+    T.check(audio.id == 1129 and song.clock == clock, "the song of the field waits during a battle")
+    audio:play(there)
+    T.check(audio.song == song and audio.level == 0 and audio.ramp, "and goes on from there")
+    pass(20)
+    audio:play(there)
+    T.check(audio.song == song and math.abs(audio.level - 0.5) < 0.01, "with a fade of 40 ticks")
+    audio:fight("wild")
+    audio:play(there)
+    T.check(audio.song ~= song and audio.level == 1, "a song that was fading starts again")
+    audio:fight("wild")
+    audio:play(here)
+    T.check(audio.id == home and audio.level == 1 and not audio.held, "so does one of another place")
+    audio:stopMusic()
+  end
   -- The device double leaves isPlaying true indefinitely. Accelerated
   -- movement scripts must still finish after the pitch-adjusted duration.
   audio:effect(1538, 2)
@@ -419,7 +476,7 @@ if cart then
   T.check(audio.source.active and audio.source.volume==4/7 and not audio.effects.confirm,
     Johto.label .. " music works independently of shared mute")
   audio:play(1129,true)
-  T.check(audio.id==1129 and not audio.previous,"victory starts without a tail from the previous theme")
+  T.check(audio.id==1129 and audio.level==1 and not audio.ramp,"victory starts without a tail from the previous theme")
   for _,id in ipairs({1183,1184,1185,1186,1187,1188,1189,1190,1200,1206}) do
     audio:fanfare(id)
     T.check(audio:fanfarePlaying() and audio.jingle.active and audio.jingle.volume==4/7,

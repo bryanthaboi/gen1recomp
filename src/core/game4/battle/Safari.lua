@@ -327,7 +327,7 @@ function Safari.start(game, species, level)
   game.battle = Safari.new(game.cart, p, species, level, function(result, mon)
     finished(game, first, box, savings, result, mon)
   end)
-  game.audio:play(Theme.wild(p, species))
+  Theme.start(game.audio, Theme.wild(p, species))
   game.battle:start(game)
 end
 

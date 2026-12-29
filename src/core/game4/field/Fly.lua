@@ -11,6 +11,7 @@ local flying = 2
 
 -- Away behind a white screen and down again on dest, facing south.
 local function arrive(show, dest)
+  show:leave(dest.map)
   show:fadeOut(true)
   repeat show:wait(1) until show:faded()
   if not show:warp({map=dest.map, x=dest.x, z=dest.z}) then return end

@@ -503,7 +503,7 @@ function Game4:contest(kind,id,after,second,losable)
     self.battle=Battle.trainer(self.cart,p,id,done,second)
   end
   self.battle.losable=losable or nil
-  self.audio:play(kind=="tutorial" and "wild" or Theme.here(p,BattleIntro.song(self.battle)))
+  Theme.start(self.audio,kind=="tutorial" and "wild" or Theme.here(p,BattleIntro.song(self.battle)))
   self.battle:start(self)
 end
 
@@ -588,7 +588,7 @@ function Game4:startBattle(species, level, after, roamer, roamerId, how)
   end
   self.battle = roamer and Battle.roamer(self.cart,p,roamer,roamerId,done)
     or Battle.new(self.cart,p,species,level,done,how)
-  self.audio:play(Theme.wild(p,species))
+  Theme.start(self.audio,Theme.wild(p,species))
   if roamer and DSHooks.live(self) and Runtime.wants("roamer.encountered") then
     Runtime.emit("roamer.encountered",{index=roamerId+1,slot=roamer,species=species,level=level,mapId=Ids.map(p.map)})
   end
@@ -726,7 +726,7 @@ function Game4:arrive()
     self.areaTimer=2.4
     Roamer.move(p,p.map,"step",self.world.random)
     Travel.enter(p)
-    Travel.music(self)
+    Travel.music(self,nil,60,Travel.riding(p))
     self.events:enter("connection")
   end
   Lifecycle.stepped(self)
