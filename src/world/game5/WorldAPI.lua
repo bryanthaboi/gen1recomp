@@ -4,6 +4,9 @@ local Records = require("src.world.game5.Records")
 local Services = require("src.core.game5.Services")
 local Inventory = require("src.core.game5.Inventory")
 local Fishing = require("src.core.game5.field.Fishing")
+local Ride = require("src.core.game5.field.Ride")
+local FieldMoves = require("src.core.game5.field.Moves")
+local DSRecords = require("src.mods.DSRecords")
 local N = {}
 
 local offsets = { up = { 0, -1 }, down = { 0, 1 }, left = { -1, 0 }, right = { 1, 0 } }
@@ -189,40 +192,88 @@ function N.encounters(game, map, water, opts)
   return math.min(100, rate) / 100, out
 end
 
-local moves = { cut = 15, surf = 57, strength = 70 }
-local function ahead(game)
+local moves = { [15] = "cut", [57] = "surf", [70] = "strength", [127] = "waterfall", [291] = "dive" }
+local healing = { [135] = "softboiled", [208] = "milk_drink" }
+local function ashore(game)
   local p, field = game.player, game.field
-  if p.rail then return end
+  if p.rail or p.services.surf ~= p.map then return false end
   local d = offsets[p.dir]
   local x, y = p.x + d[1], p.y + d[2]
-  local object, attr = field:objectAt(p, x, y), field:attribute(p, x, y)
-  if object and object.script == 10004 and object.model == 108 then return "cut" end
-  if object and object.script == 10000 and (object.model == 8195 or object.model == 8197) then return "strength" end
-  if object or attr ~= 68 and attr ~= 63 then return end
-  local tx, ty = x, y
-  if attr == 68 then tx, ty = x + d[1], y + d[2] end
-  if field:objectAt(p, tx, ty) then return end
-  local water = field:attribute(p, tx, ty) == 63
-  if p.services.surf == p.map then return not water and open((field:tile(p, tx, ty))) and "surf" or nil, true end
-  return water and "surf" or nil
+  if field:objectAt(p, x, y) then return false end
+  local attr = field:attribute(p, x, y)
+  if attr == 65 or attr == 68 then x, y = x + d[1], y + d[2] end
+  return not field:objectAt(p, x, y) and not field:water(p, x, y) and open((field:tile(p, x, y)))
 end
+
+local function share(game, list, opts)
+  for _, source in ipairs(list) do
+    for _, target in ipairs(source.slot == opts.sourceSlot and source.targets or {}) do
+      if target.slot == opts.targetSlot then
+        local party = game.player.party
+        local from, to = party[source.slot], party[target.slot]
+        local amount = math.min(source.cost, to.maxHp - to.hp)
+        from.hp, to.hp = from.hp - amount, to.hp + amount
+        game.audio:effect(0x56f)
+        return true
+      end
+    end
+  end
+  return nil, "softboiled target unavailable"
+end
+
 function N.actions(game)
-  local out, id, ashore = {}, ahead(game)
-  if id and (ashore or Services.canUse(game.player, moves[id])) then
-    out[1] = { id = id, label = ashore and "LEAVE WATER" or id:upper(), use = function()
+  local p, out = game.player, {}
+  local function add(id, label, use)
+    out[#out + 1] = { id = id, label = label, use = use }
+    return out[#out]
+  end
+  if Inventory.count(p, Ride.item) > 0 and Ride.usable(game) then
+    add("bicycle", p.cycling and "BIKE OFF" or "BICYCLE", function() return Ride.toggle(game) end)
+  end
+  if Inventory.count(p, Fishing.item) > 0 and Fishing.spot(game) then
+    local rod = Records.name(game, "item", Fishing.item)
+    add("fish", "FISH", function(opts)
+      if opts.rod and opts.rod ~= rod then return nil, "fishing rod unavailable" end
+      game:event(Fishing.use)
+      return true
+    end).rods = { { id = rod, label = game.text:get(54, Fishing.item) } }
+  end
+  local function move(number, id)
+    local mon = Services.user(p, number)
+    if not mon then return end
+    add(id, DSWorldAPI.moveLabel(id), function()
+      game:event(FieldMoves.use, number, mon)
+      return true
+    end)
+  end
+  local faced = Services.faces(game)
+  if moves[faced] then move(faced, moves[faced])
+  elseif ashore(game) then
+    add("surf", "LEAVE WATER", function()
       game:interact()
       return true
-    end }
+    end)
   end
-  if Inventory.count(game.player, Fishing.item) > 0 and Fishing.spot(game) then
-    local rod = Records.name(game, "item", Fishing.item)
-    out[#out + 1] = { id = "fish", label = "FISH",
-      rods = { { id = rod, label = game.text:get(54, Fishing.item) } },
-      use = function(opts)
-        if opts.rod and opts.rod ~= rod then return nil, "fishing rod unavailable" end
-        game:event(Fishing.use)
-        return true
-      end }
+  if Services.exit(game) then move(91, "dig") end
+  if game.field:zone(p.map).fly then move(100, "teleport") end
+  if FieldMoves.open(game) then move(230, "sweet_scent") end
+  local built, healers, seen = {}, nil, {}
+  for slot, mon in ipairs(p.party) do built[slot] = DSRecords.mon(mon, 5, game.data) end
+  for slot, mon in ipairs(p.party) do
+    for _, row in ipairs(mon.moves) do
+      local id = healing[row.id]
+      if id then
+        healers = healers or DSWorldAPI.healers(built)
+        if healers[slot] then
+          if not seen[id] then
+            local list = {}
+            seen[id] = list
+            add(id, DSWorldAPI.moveLabel(id), function(opts) return share(game, list, opts) end).sources = list
+          end
+          table.insert(seen[id], healers[slot])
+        end
+      end
+    end
   end
   return out
 end
