@@ -66,7 +66,7 @@ After importing the ROM, choose **Import** on SoulSilver’s save card to
 load an English 512 KB SoulSilver `.sav` into a new slot. Choose **Export**
 on a slot to write a cartridge save. If the newest copy is damaged, the
 launcher tries the previous copy and tells you when it uses it. HeartGold
-saves belong on the HeartGold tab. The [same export restrictions](heartgold.md#saves)
+saves belong on the HeartGold tab. The [same export restrictions and save editor](heartgold.md#saves)
 apply to both editions.
 
 The story takes you from New Bark Town through eight Johto badges, the

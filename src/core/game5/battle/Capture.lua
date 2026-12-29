@@ -11,9 +11,21 @@ local Capture={
   shakes={fall+99,fall+171,fall+248}, stars=fall+331,
 }
 
-function Capture.duration(shakes)
+-- When each shake starts and its sequence. A critical capture goes straight
+-- to the third. The last is followed by the stars or the breakout.
+local last=Capture.stars-Capture.shakes[3]
+local usual={{Capture.shakes[1],1},{Capture.shakes[2],2},{Capture.shakes[3],3}}
+local once={{Capture.shakes[1],3}}
+function Capture.track(critical) return critical and once or usual end
+
+function Capture.finish(critical)
+  return critical and Capture.shakes[1]+last or Capture.stars
+end
+
+function Capture.duration(shakes,critical)
   -- The breakout branches skip the following shake and all three stars.
-  return Capture.shakes[shakes+1] or Capture.stars+32
+  if shakes==3 then return Capture.finish(critical)+32 end
+  return critical and Capture.finish(critical) or Capture.shakes[shakes+1]
 end
 
 -- CmdStartParticleEffectConstOffset uses a 35-tick, five-unit arc from
@@ -49,10 +61,11 @@ function Capture.height(tick)
   return 0
 end
 
-function Capture.sequence(tick,shakes)
+function Capture.sequence(tick,shakes,critical)
   if tick<Capture.shakes[1] then return 4,math.max(0,tick-Capture.fall-1) end
-  for i=shakes,1,-1 do
-    if tick>=Capture.shakes[i] then return i,tick-Capture.shakes[i] end
+  local track=Capture.track(critical)
+  for i=critical and 1 or shakes,1,-1 do
+    if tick>=track[i][1] then return track[i][2],tick-track[i][1] end
   end
   return 0,0
 end
@@ -68,11 +81,11 @@ function Capture.actor(cart,ballId)
     if not cells[id] then cells[id]=UiArt.cell(cart,path,tiles,129,id,tiles+1,0,2) end
     return cells[id]
   end
-  return function(tick,shakes,x,ground)
+  return function(tick,shakes,x,ground,critical)
     local g=love.graphics
-    local seq,age=Capture.sequence(tick,shakes)
+    local seq,age=Capture.sequence(tick,shakes,critical)
     local frame=Animation.frame(bank,seq,age)
-    local light=1-math.min(1,math.max(0,(tick-Capture.stars)/16))*0.5
+    local light=1-math.min(1,math.max(0,(tick-Capture.finish(critical))/16))*0.5
     g.push()
     g.translate(x,ground)
     g.scale(0.69,0.30)
