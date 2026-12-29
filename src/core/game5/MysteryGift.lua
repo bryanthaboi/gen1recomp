@@ -3,6 +3,7 @@ local Base64=require("src.core.Base64")
 local Binary=require("src.import.gen5.Binary")
 local Identity=require("src.core.game5.Identity")
 local Inventory=require("src.core.game5.Inventory")
+local Ribbons=require("src.core.game5.Ribbons")
 local Rng=require("src.core.game5.Rng")
 local Text=require("src.core.game5.Text")
 local TextClip=require("src.core.TextClip")
@@ -11,6 +12,8 @@ local MysteryGift={slots=12}
 
 local size=0xcc
 local liberty,capsule=574,533
+-- overlay 10 +0x1af08
+local ribbons={[0]=105,106,107,108,51,52,44,47,48,49,50,102,103,104,46}
 local read={}
 
 local function integer(x,low,high)
@@ -49,6 +52,12 @@ local function parse(bytes)
   local badName,badOwner
   card.nickname,badName=string16(r,0x1e,11)
   card.otName,badOwner=string16(r,0x4a,8)
+  for i=0,14 do
+    if math.floor(r.u16(0x0c)/2^i)%2==1 then
+      card.ribbons=card.ribbons or {}
+      card.ribbons[Ribbons.key(ribbons[i])]=true
+    end
+  end
   card.moves,card.ivs={},{}
   for i=0,3 do
     local id=r.u16(0x12+2*i)
@@ -107,6 +116,10 @@ function MysteryGift.build(data,p,card)
   mon.otName=card.otName
   if card.otName and card.otGender<2 then mon.otGender=card.otGender end
   mon.origin=card.origin>0 and card.origin or nil
+  for number in pairs(card.ribbons or {}) do
+    mon.ribbons=mon.ribbons or {}
+    mon.ribbons[number]=true
+  end
   mon.fateful,mon.metLocation=true,card.metLocation
   if card.metLevel>0 then mon.metLevel=card.metLevel end
   local date=require("src.core.game5.Clock").date(p)

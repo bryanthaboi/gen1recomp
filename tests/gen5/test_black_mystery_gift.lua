@@ -19,6 +19,7 @@ local function encode(c)
   put(0,le(c.item or c.otId or 0,4))
   put(4,le(c.origin or 0,4))
   put(8,le(c.pid or 0,4))
+  put(0x0c,le(c.ribbons or 0,2))
   put(0x0e,le(c.ball or 4,2)..le(c.held or 0,2))
   for i,id in ipairs(c.moves or {}) do put(0x10+2*i,le(id,2)) end
   put(0x1a,le(c.species or 0,2))
@@ -52,6 +53,12 @@ T.eq(MysteryGift.card({}),nil,"refused type")
 T.check(not MysteryGift.valid({received={[0]=true},cards={}}),"refused saved number")
 T.check(not MysteryGift.valid({received={},cards={{card="AAAA",on={11,1,1}}}}),"refused saved card")
 T.eq(MysteryGift.card(encode({id=5,species=251,ot="GAME",otGender=1})).otGender,1,"card Trainer gender")
+T.eq(MysteryGift.card(encode({id=5,species=251})).ribbons,nil,"card without ribbons")
+for bit,number in pairs({[0]=28,[4]=78,[6]=71,[12]=26,[14]=73}) do
+  local ribbons=MysteryGift.card(encode({id=5,species=251,ribbons=2^bit})).ribbons
+  T.eq(next(ribbons),tostring(number),"card ribbon "..bit)
+  T.eq(next(ribbons,tostring(number)),nil,"only ribbon "..bit)
+end
 if not path then print("Black Mystery Gift screens skipped (set BLACK_ROM)") T.finish() return end
 
 love.audio=nil

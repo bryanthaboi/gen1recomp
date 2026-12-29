@@ -36,9 +36,13 @@ local own=Identity.gift(battle,p,495,5)
 Identity.met(game,p,own)
 own.nickname,own.item,own.evs="Leafy",1,{4,252,0,0,252,0}
 own.moves[1].ppUps=2
+own.ribbons={["0"]=true,["31"]=true,["32"]=true,["78"]=true}
 local back=trip(own,"own")
 T.eq(back.nickname,"Leafy","nickname")
 T.eq(back.moves[1].ppUps,2,"PP Ups")
+for number=0,79 do
+  T.eq(back.ribbons[tostring(number)],own.ribbons[tostring(number)],"ribbon "..number)
+end
 T.eq(back.otId,nil,"still the player's")
 for i=1,6 do T.eq(back.evs[i],own.evs[i],"EV "..i) end
 local other=Identity.gift(battle,p,550,20,1)
