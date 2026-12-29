@@ -73,8 +73,8 @@ function DSTradeAdapter:pack(mon)
   end
   if rec.otId == nil then
     local id, name, gender = owner(self, p)
-    rec.otId, rec.otGender = id, gender
-    if self.gen == 4 then rec.ot, rec.otSecret = name, p.secretId else rec.otName = name end
+    rec.otId, rec.otGender, rec.otSecret = id, gender, p.secretId
+    if self.gen == 4 then rec.ot = name else rec.otName = name end
   end
   if self.gen == 4 and rec.experience == nil then
     local cart = cartOf(self)

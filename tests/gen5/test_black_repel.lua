@@ -33,10 +33,7 @@ local function candidates(first,second)
     draws=draws+1
     return 500+draws,assert(({first,second})[draws]),draws
   end
-  g.battle={data={wildSlot=slot,mon=function(_,id,level,iv,form)
-    assert(iv==nil)
-    return {id=id,level=level,form=form}
-  end}}
+  g.battle={data={wildSlot=slot,mon=function() error("made a battler before the fight") end}}
   local options={method=second and 2 or 1,paired=second~=nil}
   local pass=Repel.allow(g,options)
   T.eq(draws,second and 2 or 1,"one draw per candidate")
@@ -49,12 +46,12 @@ T.check(candidates(20),"equal level allowed")
 T.check(candidates(21),"higher level allowed")
 T.check(not candidates(19,18),"both weak")
 local pass,options=candidates(19,20)
-T.check(pass and options.species==502 and options.form==2 and not options.secondWild and options.paired==false,
+T.check(pass and options.species==502 and options.form==2 and not options.second and options.paired==false,
   "second survivor becomes sole opponent")
 pass,options=candidates(20,19)
-T.check(pass and options.species==501 and not options.secondWild and options.paired==false,"first survivor only")
+T.check(pass and options.species==501 and not options.second and options.paired==false,"first survivor only")
 pass,options=candidates(20,21)
-T.check(pass and options.species==501 and options.secondWild.id==502 and options.secondWild.level==21,
+T.check(pass and options.species==501 and options.second.species==502 and options.second.level==21,
   "both survivors retained")
 p.party[3].hp=0
 T.check(candidates(5),"re-evaluate the lead for each encounter")

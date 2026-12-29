@@ -46,7 +46,7 @@ function Roamers.start(g,index)
   p.services=p.services or {visited={},claimed={},care={},objects={}}
   p.services.roamers=p.services.roamers or {{state=0},{state=0}}
   local entry=p.services.roamers[index+1]
-  entry.mon=g.battle:mon(kind.species,40)
+  entry.mon=require("src.core.game5.Identity").gift(g.battle,p,kind.species,40)
   entry.at=nowhere
   move(g,entry,5)
   entry.state=1

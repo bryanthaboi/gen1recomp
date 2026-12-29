@@ -53,7 +53,7 @@ end
 
 local function roaming(g,o)
   local roamer=require("src.core.game5.field.Roamers").encounter(g)
-  if roamer then o.mon,o.flees,o.paired,o.secondWild=roamer.mon,true,false,nil end
+  if roamer then o.mon,o.flees,o.paired,o.second=roamer.mon,true,false,nil end
 end
 
 -- One step in grass, in a cave or on the water.

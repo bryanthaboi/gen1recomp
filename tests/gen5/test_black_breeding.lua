@@ -79,7 +79,7 @@ mother.item,father.item=289,nil
 T.eq(Breeding.compatibility(D,profile,mother,father),20,"Patrat and Lillipup share a group")
 father.moves={{id=242,pp=1},{id=33,pp=1}}
 for _=1,20 do
-  local egg=Breeding.create(D,father,mother)
+  local egg=Breeding.create(D,father,mother,profile)
   T.check(egg.id==504 and egg.level==1 and egg.egg and egg.hp==0,"mother's species")
   T.eq(egg.ivs[2],mother.ivs[2],"Power Bracer passes Attack")
   T.eq(egg.friendship,D:personal(504).hatch,"egg cycles")
@@ -88,14 +88,14 @@ end
 local list=require("src.import.gen5.Binary").reader(cart:member("a/1/2/3",504))
 local bred=list.u16(2)
 father.moves={{id=bred,pp=1}}
-local egg=Breeding.create(D,mother,father)
+local egg=Breeding.create(D,mother,father,profile)
 local known
 for _,move in ipairs(egg.moves) do known=known or move.id==bred end
 T.check(known,"egg move from the father")
 local snorlax,ditto=D:mon(143,20),D:mon(132,20)
-T.eq(Breeding.create(D,snorlax,ditto).id,143,"Snorlax without incense")
+T.eq(Breeding.create(D,snorlax,ditto,profile).id,143,"Snorlax without incense")
 snorlax.item=316
-T.eq(Breeding.create(D,snorlax,ditto).id,446,"Munchlax with Full Incense")
+T.eq(Breeding.create(D,snorlax,ditto,profile).id,446,"Munchlax with Full Incense")
 
 local function at(map,x,y,dir)
   profile.map,profile.x,profile.y,profile.dir=map,x,y,dir

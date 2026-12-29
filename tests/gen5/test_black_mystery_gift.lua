@@ -51,6 +51,7 @@ T.eq(MysteryGift.card("AAAA"),nil,"refused length")
 T.eq(MysteryGift.card({}),nil,"refused type")
 T.check(not MysteryGift.valid({received={[0]=true},cards={}}),"refused saved number")
 T.check(not MysteryGift.valid({received={},cards={{card="AAAA",on={11,1,1}}}}),"refused saved card")
+T.eq(MysteryGift.card(encode({id=5,species=251,ot="GAME",otGender=1})).otGender,1,"card Trainer gender")
 if not path then print("Black Mystery Gift screens skipped (set BLACK_ROM)") T.finish() return end
 
 love.audio=nil
@@ -230,7 +231,7 @@ T.eq(mon.level,10,"level")
 T.eq(mon.fateful,true,"fateful encounter")
 T.eq(mon.metLocation,30010,"where it was met")
 T.eq(mon.otName,"GAME","its Trainer")
-T.eq(mon.otId,65536*3+1031,"its Trainer's number")
+T.check(mon.otId==1031 and mon.otSecret==3,"its Trainer's number")
 T.eq(mon.ball,16,"Cherish Ball")
 T.eq(mon.moves[#mon.moves].id,93,"its moves")
 T.check(require("src.core.game5.script.Giveaways").matches(mon,251),"the scene accepts Celebi")

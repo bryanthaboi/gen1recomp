@@ -11,7 +11,7 @@ end
 -- Overlay 21 +2ea34 checks species, original trainer and egg status.
 -- Ordinary local captures do not need a separate original trainer field.
 local function eligible(p,mon)
-  return mon and mon.id==643 and not mon.egg and (not mon.otId or mon.otId==p.trainerId)
+  return mon and mon.id==643 and not mon.egg and require("src.core.game5.Identity").own(p,mon)
 end
 
 local function partySlot(p)
