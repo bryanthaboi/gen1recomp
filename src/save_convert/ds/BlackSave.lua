@@ -295,7 +295,7 @@ sections.EVENTS = {
   end,
 }
 
--- Overlay 10 0x0216bf9c
+-- Overlay 10 0x02172508
 local TICKETS = { capsule = { 0xB8, 20100325 }, liberty = { 0xBC, 20100406 } }
 local function ticket(p, key)
   return bit.bxor(bit.tobit(key), bit.tobit(p.trainerId + (p.secretId or 0) * 65536)) % 4294967296

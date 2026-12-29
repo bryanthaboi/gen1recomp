@@ -3,7 +3,7 @@ local BlackRecords = {}
 
 local floor, min, max = math.floor, math.min, math.max
 
--- Overlay 10 0x02157d3c: received numbers, then 12 cards.
+-- Received numbers, then 12 cards.
 local CARD, FIRST = 0xCC, 0x100
 BlackRecords.GIFTS = {
   read = function(_, p, ctx)
