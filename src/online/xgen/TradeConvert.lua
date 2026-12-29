@@ -377,7 +377,15 @@ function TradeConvert.convert(args)
   for _, m in ipairs(view.moves) do listed[m.move] = true end
   local legalDest = Datasets.learnSources(dst, national, level)
   local moveOptions = nil
-  for j, m in ipairs(view.moves) do
+  for j, key in ipairs(adjustments.replace or {}) do
+    local move = Identity.moveOf(dst, key)
+    if move and dst.moves[move] and not legalFlag[move] then
+      destMoves[#destMoves + 1], legalFlag[move] = { move = move, ppUps = 0 }, true
+    else
+      block("replacement_not_legal", "moves", { index = j, move = key })
+    end
+  end
+  for j, m in ipairs(adjustments.replace and {} or view.moves) do
     local adj = adjustMoves[j]
     if adj ~= nil then
       if adj == 0 or adj == false then
@@ -397,7 +405,7 @@ function TradeConvert.convert(args)
         block("move_missing", "moves", { index = j, move = m.move, moveMax = dst.moveMax })
         moveOptions = moveOptions or {}
         moveOptions[j] = destLegalMoves(dst, national, level, listed)
-      elseif not (okDest or okSrc) then
+      elseif not (okDest or okSrc or adjustments.anyKnown) then
         block("move_not_legal", "moves", { index = j, move = m.move })
         moveOptions = moveOptions or {}
         moveOptions[j] = destLegalMoves(dst, national, level, listed)

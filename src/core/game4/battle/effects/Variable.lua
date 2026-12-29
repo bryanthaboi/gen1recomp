@@ -21,6 +21,7 @@ end
 -- Frustration. Others start out the way their species does.
 local function friendship(a)
   local user,own=a.user,record(a,a.user)
+  if a.battle and a.battle.duel then return user.friendship end
   if own and own.friendship then return own.friendship end
   if not own and a.battle and a.battle.trainer then
     for _,mv in ipairs(user.moves) do if mv.id==218 then return 0 end end

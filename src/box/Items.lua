@@ -1,9 +1,13 @@
 local Store = require("src.box.Store")
 local Catalog = require("src.box.Catalog")
 local GameVersion = require("src.core.GameVersion")
+local DS = require("src.box.DS")
 local Items = { MAX = 999 }
 
-function Items.family(generation) return generation == 3 and "gen3" or "gen12" end
+function Items.family(generation)
+  if DS.is(generation) then return "gen45" end
+  return generation == 3 and "gen3" or "gen12"
+end
 
 local function placeholder(name)
   return type(name) ~= "string" or name == "" or name:match("^%?+$") ~= nil or name == "TERU-SAMA"
@@ -19,7 +23,7 @@ local function technical(name) return tostring(name):upper():match("^[TH]M%s*%d"
 function Items.key(generation, def, id)
   local name = nameOf(def, id)
   local key = tostring(name):upper():gsub("[%s_%p]", "")
-  if generation < 3 and technical(name) then key = "G" .. generation .. ":" .. key end
+  if generation ~= 3 and technical(name) then key = "G" .. generation .. ":" .. key end
   return key
 end
 
@@ -28,6 +32,7 @@ function Items.isMail(def, id) return tostring(nameOf(def, id)):upper():find("MA
 function Items.depositable(generation, data, id)
   local def = data.items and data.items[id]
   if type(def) ~= "table" or placeholder(def.name) or id == 0 then return false end
+  if DS.is(generation) then return def.pocket ~= "KEY" and def.pocket ~= "MACHINE" end
   if generation == 1 then
     return not def.keyItem and not tostring(id):find("BADGE", 1, true)
   elseif generation == 2 then
@@ -43,7 +48,12 @@ end
 function Items.bag(save, version)
   local generation, data = GameVersion.generation(version), Catalog.get(version)
   local counts = {}
-  if generation == 3 then
+  if DS.is(generation) then
+    for id in pairs(data.items) do
+      local count = DS.itemCount(save, generation, id)
+      if count > 0 then counts[id] = count end
+    end
+  elseif generation == 3 then
     for _, slots in pairs(type(save.bag) == "table" and save.bag.pockets or {}) do
       for _, slot in ipairs(slots) do
         local id = tonumber(slot.id) or slot.id
@@ -101,6 +111,9 @@ local function take(state, family, key, count)
 end
 
 local function bagRemove(save, version, id, count)
+  if DS.is(GameVersion.generation(version)) then
+    return DS.removeItem(save, GameVersion.generation(version), id, count) or nil
+  end
   if GameVersion.generation(version) == 3 then
     return withGen3(version, function()
       local Bag = require("src.core.game3.bag")
@@ -114,6 +127,9 @@ local function bagRemove(save, version, id, count)
 end
 
 local function bagAdd(save, version, id, count)
+  if DS.is(GameVersion.generation(version)) then
+    return DS.addItem(save, GameVersion.generation(version), id, count) or nil
+  end
   if GameVersion.generation(version) == 3 then
     return withGen3(version, function()
       local Bag = require("src.core.game3.bag")
@@ -160,11 +176,12 @@ local function holder(state, ref)
   local entry = Store.at(state, ref and ref.box, ref and ref.slot)
   if not entry then return nil, "Choose a Pokémon in Box storage." end
   if entry.generation == 1 then return nil, "Gen 1 Pokémon cannot hold items." end
-  if entry.mon.isEgg then return nil, "Eggs cannot hold items." end
+  if entry.mon.isEgg or entry.mon.egg then return nil, "Eggs cannot hold items." end
   return entry
 end
 
 local function refresh(entry)
+  if entry.generation == 4 then DS.heldChanged(entry.version, entry.mon) end
   entry.display = Catalog.describe(entry.version, entry.mon)
   entry.gciRaw, entry.gciOriginal = nil, nil
 end
@@ -194,6 +211,7 @@ function Items.give(state, ref, key)
   if not entry then return nil, why end
   local id, def = Items.find(entry.version, key)
   if id == nil then return nil, "This Pokémon's game has no item by that name." end
+  if DS.is(entry.generation) and not DS.holdable(entry.version, id) then return nil, "This item cannot be held." end
   if Items.isMail(def, id) then return nil, "Mail needs a message. Give it in the game." end
   local ok, err = stash(nextState, entry)
   if not ok then return nil, err end
@@ -246,7 +264,7 @@ function Items.validate(items)
   if items == nil then return true end
   if type(items) ~= "table" then return false end
   for family, rows in pairs(items) do
-    if (family ~= "gen12" and family ~= "gen3") or type(rows) ~= "table" then return false end
+    if (family ~= "gen12" and family ~= "gen3" and family ~= "gen45") or type(rows) ~= "table" then return false end
     for key, row in pairs(rows) do
       if type(key) ~= "string" or #key == 0 or #key > 64 or type(row) ~= "table"
           or type(row.name) ~= "string" or #row.name == 0 or #row.name > 64

@@ -73,7 +73,7 @@ function Organizer.validate(config, count)
       elseif type(value) ~= "string" or #value == 0 or #value > 128 or value:find("%c") then
         return nil, "Choose a value for this condition."
       elseif field == "game" and not GameVersion.VERSIONS[value]
-          or field == "mark" and not contains({ "circle", "square", "triangle", "heart" }, value) then
+          or field == "mark" and not contains({ "circle", "square", "triangle", "heart", "star", "diamond" }, value) then
         return nil, "Choose a valid game or marking."
       end
     end
@@ -88,8 +88,10 @@ local function matches(entry, condition)
   if field == "levelMin" then return tonumber(d.level) ~= nil and tonumber(d.level) >= wanted end
   if field == "levelMax" then return tonumber(d.level) ~= nil and tonumber(d.level) <= wanted end
   if field == "mark" then
-    local mask = ({ circle = 1, square = 2, triangle = 4, heart = 8 })[wanted]
-    local value = tonumber(entry.generation == 3 and entry.mon.markings or entry.markings) or 0
+    local marks = require("src.box.Search").MARKS
+    local mask = (entry.generation > 3 and marks.ds or marks.gba)[wanted]
+    if not mask then return false end
+    local value = tonumber(entry.generation >= 3 and entry.mon.markings or entry.markings) or 0
     return math.floor(value / mask) % 2 == 1
   end
   if field == "tag" then return normalized(entry.tags):find(normalized(wanted), 1, true) ~= nil end
@@ -158,9 +160,12 @@ function Organizer.game(save, version)
   if not GameVersion.VERSIONS[version] then return nil, "Choose a supported game." end
   local generation = GameVersion.generation(version)
   if not Catalog.get(version).ready then return nil, "Import this game's ROM before organizing its PC." end
-  local layout = { count = generation == 1 and 12 or 14, capacity = generation == 3 and 30 or 20,
-    rows = {}, names = {}, compact = generation < 3 }
+  local count, capacity = Records.layout(generation, save)
+  local layout = { count = count, capacity = capacity, rows = {}, names = {}, compact = generation < 3 }
   local boxes = Records.boxes(save, generation)
+  if require("src.box.DS").is(generation) then
+    for b = count + 1, 24 do if boxes[b] and next(boxes[b]) == nil then boxes[b] = nil end end
+  end
   if type(boxes) ~= "table" then return nil, "This save's PC could not be read." end
   for b, box in pairs(boxes) do
     if not integer(b, 1, layout.count) or type(box) ~= "table" then
@@ -178,8 +183,7 @@ function Organizer.game(save, version)
       end
       seen[slot] = true
     end
-    local box = boxes[b]
-    layout.names[b] = generation == 3 and box and box.name or save.boxNames and save.boxNames[b] or "BOX " .. b
+    layout.names[b] = Records.boxName(save, generation, b)
     for slot = 1, layout.capacity do
       local mon = list[slot] or list[tostring(slot)]
       if mon then layout.rows[#layout.rows + 1] = { box = b, slot = slot,
@@ -309,7 +313,11 @@ function Organizer.applyGame(save, version, config)
   local report, boxes = Organizer.plan(layout, config)
   if not report then return nil, boxes end
   local nextSave, generation = Store.copy(save), GameVersion.generation(version)
-  if generation == 3 then
+  if require("src.box.DS").is(generation) then
+    require("src.box.DS").arrange(nextSave, generation, boxes, function(b)
+      return config.mode == "rules" or not config.box or config.box == b
+    end)
+  elseif generation == 3 then
     nextSave.storage = nextSave.storage or { currentBox = 1, boxes = {} }
     nextSave.storage.boxes = nextSave.storage.boxes or {}
     for b = 1, layout.count do
