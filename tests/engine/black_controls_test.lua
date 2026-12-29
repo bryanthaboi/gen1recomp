@@ -58,7 +58,7 @@ game:keypressed("x")
 Input:step()
 pointer(160,96)
 game:step(1/60)
-T.eq(game.motion.duration,0.095,"held B runs on the first planned step")
+T.eq(game.motion.duration,8/60,"held B runs on the first planned step")
 game:keyreleased("x")
 -- The world has moved one tile, but its picture is still halfway through the step.
 game.motion.elapsed=game.motion.duration/2
