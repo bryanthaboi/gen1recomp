@@ -560,7 +560,7 @@ end
 -- done gets whether a picture was saved.
 function DressUp.open(game,record,explains,done)
   local cart=game.cart
-  local picture=Pictures.mon(cart,record.species,record.gender,record.form,Shiny.of(game.player,record))
+  local picture=Pictures.mon(cart,record.species,record.gender,record.form,Shiny.of(game.player,record),record.pid)
   local mon={kind="mon",id=0,picture=picture,w=80,h=80,x=152,y=16}
   local self=Screen.open(DressUp,game,{record=record,explains=explains,mon=mon,front={mon},back={},flights={},
     looks={0,0,2,0,0},label={19,3},tab=0,backdrop=0,framed=0,veil=0,low=0,panX=0,panY=0,cover={1,1}},done)
@@ -725,7 +725,7 @@ local sign={path=path,tiles=0xE9,cells=0xE8,anims=0xE7,colors=0xEA}
 -- A picture at its place in the frame. It was kept as it stood 40 pixels lower.
 function DressUp.paint(self,picture)
   local cart=self.cart
-  local mon=Pictures.mon(cart,picture.species,picture.gender,picture.form,picture.shiny)
+  local mon=Pictures.mon(cart,picture.species,picture.gender,picture.form,picture.shiny,picture.pid)
   drawBackdrop(self,picture.backdrop,72,16)
   for i=#picture.items,0,-1 do
     if i==picture.rank then g.draw(mon:image(),picture.x-40,picture.y-80) end
