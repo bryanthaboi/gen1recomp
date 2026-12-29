@@ -1,7 +1,9 @@
 -- overlay 10 +0x2d3c
 local Base64=require("src.core.Base64")
 local Binary=require("src.import.gen5.Binary")
+local Identity=require("src.core.game5.Identity")
 local Inventory=require("src.core.game5.Inventory")
+local Rng=require("src.core.game5.Rng")
 local Text=require("src.core.game5.Text")
 local TextClip=require("src.core.TextClip")
 local dice=require("src.core.game5.battle.Random").dice
@@ -28,11 +30,6 @@ local function string16(r,at,limit)
   return s~="" and s or nil
 end
 
-local function sparkles(pid,owner)
-  local value=require("bit").bxor(owner%65536,math.floor(owner/65536),pid%65536,math.floor(pid/65536))
-  return value>=0 and value<8
-end
-
 local function parse(bytes)
   if type(bytes)~="string" or #bytes~=size then return end
   local r=Binary.reader(bytes)
@@ -47,8 +44,8 @@ local function parse(bytes)
   card.otId,card.origin,card.pid=r.u32(0),r.u8(4),r.u32(8)
   card.ball,card.held,card.species,card.form=r.u16(0x0e),r.u16(0x10),r.u16(0x1a),r.u8(0x1c)
   card.nature,card.gender,card.ability,card.shine=r.u8(0x34),r.u8(0x35),r.u8(0x36),r.u8(0x37)
-  card.metLocation,card.metLevel=r.u16(0x3a),r.u8(0x3c)
-  card.level,card.egg=r.u8(0x5b),r.u8(0x5c)~=0
+  card.eggLocation,card.metLocation,card.metLevel=r.u16(0x38),r.u16(0x3a),r.u8(0x3c)
+  card.otGender,card.level,card.egg=r.u8(0x5a),r.u8(0x5b),r.u8(0x5c)~=0
   local badName,badOwner
   card.nickname,badName=string16(r,0x1e,11)
   card.otName,badOwner=string16(r,0x4a,8)
@@ -66,7 +63,7 @@ local function parse(bytes)
   if badName or badOwner or card.species<1 or card.species>649 or card.level>100 or card.metLevel>100
     or card.held>626 or card.nature>24 and card.nature~=255 or card.gender>2 and card.gender~=255
     or card.ability>4 or card.shine>2 then return end
-  card.shiny=card.pid==0 and card.shine==2 or card.pid>0 and card.otId>0 and sparkles(card.pid,card.otId) or nil
+  card.shiny=card.pid==0 and card.shine==2 or card.pid>0 and card.otId>0 and Identity.sparkles(card.otId,card.pid) or nil
   return card
 end
 
@@ -82,34 +79,33 @@ local function learn(data,mon,id)
   mon.moves[#mon.moves+1]={id=id,pp=data:move(id).pp}
 end
 
-local function shiny(card,owner)
-  if card.pid==0 then return card.shine==2 or card.shine==1 and dice(1,8192)==1 end
-  return sparkles(card.pid,owner)
-end
-
 -- overlay 10 +0x2d3c
 function MysteryGift.build(data,p,card)
   local form=card.form>0 and card.form or nil
-  local mon=data:mon(card.species,card.level>0 and card.level or dice(1,100),nil,form)
   local species=data:personal(card.species,form)
+  local owner=card.otId>0 and card.otId or Identity.owner(p)
+  local slot=card.ability==4 and Rng.random(3) or card.ability
+  local pid=card.pid
+  if pid==0 then
+    pid=Identity.roll(owner,species.genderRatio or 0,card.gender<=1 and card.gender or 2,
+      slot==3 and 2 or slot==2 and 0 or slot,card.shine==2 and 1 or card.shine==1 and 2 or 0)
+  end
+  local mon=data:mon(card.species,card.level>0 and card.level or dice(1,100),nil,form,pid)
   for i=1,6 do if card.ivs[i]<=31 then mon.ivs[i]=card.ivs[i] end end
   mon.iv=mon.ivs[1]
-  if card.nature<=24 then mon.nature=card.nature end
-  local ratio=species.genderRatio or 0
-  if card.pid>0 and ratio>0 and ratio<254 then mon.gender=card.pid%256<ratio and 1 or 0
-  elseif card.gender<=1 and ratio<254 then mon.gender=card.gender end
-  local slot=card.ability+1
-  if card.ability==3 then slot=dice(1,2) elseif card.ability==4 then slot=dice(1,3) end
-  if card.ability>=3 and card.pid>0 then slot=math.floor(card.pid/65536)%2+1 end
-  if (species.abilities[slot] or 0)==0 then slot=1 end
-  mon.abilitySlot=slot
-  mon.shiny=shiny(card,card.otId>0 and card.otId or p.trainerId) or nil
+  if card.nature<=24 then mon.nature=card.nature
+  -- pokeheartgold src/pokemon.c:262
+  elseif card.origin>0 and card.origin<20 then mon.nature=pid%25 end
+  if slot==2 then mon.abilitySlot=Identity.slot(species,pid,true)
+  elseif slot<2 then mon.abilitySlot=slot==1 and species.abilities[2]~=0 and 2 or 1 end
+  mon.shiny=Identity.sparkles(owner,pid) or nil
   for _,id in ipairs(card.moves) do learn(data,mon,id) end
   mon.item=card.held>0 and card.held or nil
   mon.ball=card.ball>=1 and card.ball<=25 and card.ball or 4
   mon.nickname=card.nickname
-  mon.otId=card.otId>0 and card.otId or nil
+  if card.otId>0 then mon.otId,mon.otSecret=card.otId%65536,math.floor(card.otId/65536) end
   mon.otName=card.otName
+  if card.otName and card.otGender<2 then mon.otGender=card.otGender end
   mon.origin=card.origin>0 and card.origin or nil
   mon.fateful,mon.metLocation=true,card.metLocation
   if card.metLevel>0 then mon.metLevel=card.metLevel end
@@ -117,7 +113,10 @@ function MysteryGift.build(data,p,card)
   mon.metOn={date.year%100,date.month,date.day}
   mon.maxHp=data:stat(mon,1)
   mon.hp=mon.maxHp
-  if card.egg then mon.egg,mon.hp,mon.friendship=true,0,10 end
+  if card.egg then
+    mon.egg,mon.hp,mon.friendship=true,0,10
+    mon.eggLocation,mon.eggOn=card.eggLocation,{date.year%100,date.month,date.day}
+  end
   return mon
 end
 

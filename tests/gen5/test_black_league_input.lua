@@ -27,6 +27,7 @@ for _,entry in ipairs(b.data:personal(lead.id).learn) do
 end
 p.party[1],p.party[2]=lead,b:mon(497,100,31)
 local function key(button)
+  require("tests.support.black_turn")(g,button)
   g:keypressed(button)
   g:keyreleased(button)
   g:step(1/60)

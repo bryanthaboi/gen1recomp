@@ -518,6 +518,14 @@ function Game5:interact()
   if object and object.kind~="sign" then DSWorld.talk(self,object,answer) else answer() end
 end
 
+-- A standing player turns first and steps eight frames later while the
+-- direction is still held.
+function Game5:steer(dir)
+  local p=self.player
+  if p.dir==dir or self.strode==self.time then return self:walk(dir) end
+  p.dir,self.turned=dir,self.time+8/60
+end
+
 function Game5:walk(dir)
   local p = self.player
   p.dir = dir
@@ -842,7 +850,7 @@ function Game5:press(key)
     elseif key=="a" or key=="start" then self:resume() end
     if self.choice~=old then self.choiceAt,self.unzoomAt=self.time,nil end
   elseif m=="field" then
-    if dirs[key] then self:walk(key)
+    if dirs[key] then self:steer(key)
     elseif key=="a" then self:interact()
     elseif key=="y" then
       if p.ready then self:event(Ready.open,useMenu,switchPage) end
@@ -1004,7 +1012,7 @@ function Game5:step(dt)
     local motion=self.motion
     motion.elapsed=motion.elapsed+dt
     if motion.elapsed>=motion.duration then
-      self.motion=nil
+      self.motion,self.strode=nil,self.time
       if motion.victory and require("src.core.game5.field.VictoryRoad").finish(self,motion) then
         return
       end
@@ -1045,7 +1053,8 @@ function Game5:step(dt)
       local dir=keys[i]
       if dir~=self.blocked and Input:isDown(dir) then
         Route.cancel(self)
-        return self:walk(dir)
+        if self.turned and self.time+1e-6<self.turned then return end
+        return self:steer(dir)
       end
     end
     Route.update(self,dt)

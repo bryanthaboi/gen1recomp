@@ -44,8 +44,7 @@ function Formation.configure(b,options)
   if b.kind~="wild" then return end
   local pair=Formation.wildPair(b.p,options,b.allyTrainer)
   if pair==nil then return end
-  local other=options.secondWild
-  if not other and pair then other=b.data:wild(dice(100),options.area,options.method,b.season) end
+  local other=(options.second or pair) and require("src.core.game5.Identity").encounter(b,options,true)
   if other then b.foes[2],b.format=other,1 end
 end
 

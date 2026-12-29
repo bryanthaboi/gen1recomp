@@ -40,6 +40,7 @@ local function state()
   return table.concat({p.map,p.x,p.y,p.dir,g.mode,g.scriptError or ""}," ")
 end
 local function press(k)
+  require("tests.support.black_turn")(g,k)
   g:keypressed(k)
   g:keyreleased(k)
   g:step(1/60)

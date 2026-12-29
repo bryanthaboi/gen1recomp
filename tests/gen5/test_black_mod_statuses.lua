@@ -38,7 +38,7 @@ Support.run(T,game,{
     b:heal(p)
     assert(b:begin(p,"wild",{species=143,level=40}))
     settle()
-    b.foe.moves={{id=150,pp=40}}
+    b.foe.moves,b.foe.item={{id=150,pp=40}},nil
     return b.hero,b.foe
   end,
   use=function(user,target,id)

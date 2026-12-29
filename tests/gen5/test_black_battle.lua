@@ -37,10 +37,11 @@ b.data.text.get=function(_,bank,id) return bank.."/"..id end
 local xp={}
 for i=1,100 do xp[i]=i^3 end
 for _,id in ipairs({495,504}) do
-  b.data.species[id]={name="Test "..id,kind=0,base={50,50,50,50,50,50},exp=xp,
+  b.data.species[id]={name="Test "..id,kind=0,base={50,50,50,50,50,50},abilities={65,0,0},items={0,0,0},exp=xp,
     learn={{level=1,id=33}},yield=30,catch=255}
 end
 b.data.moves[33]={id=33,name="Test move",kind=0,power=40,category=1,accuracy=100,pp=12,priority=0,flinch=0}
+b.data.wildSlot=function() return 504,2 end
 b.data.wild=function(data) return data:mon(504,2) end
 b.data.trainer=function(data,index)
   return {id=index,class=38,party={data:wild()},quotes={[17]=109,[1]=111},ai=16,prize=25}

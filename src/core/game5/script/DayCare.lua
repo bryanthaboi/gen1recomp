@@ -23,7 +23,7 @@ function DayCare.install(C)
     local state,p=care(s),s.g.player
     assert(state.eggWaiting and #state.care==2 and #p.party<6,"no egg to receive")
     local data,one,two=s.g.battle.data,state.care[1].mon,state.care[2].mon
-    local egg,mother,father=Breeding.create(data,one,two)
+    local egg,mother,father=Breeding.create(data,one,two,p)
     p.party[#p.party+1]=egg
     state.eggWaiting=nil
     s:write(0x4139,0)
@@ -81,7 +81,7 @@ function DayCare.install(C)
     for key,value in pairs(mon) do egg[key]=value end
     local Scenes=require("src.core.game5.Scenes")
     Scenes.cover(g,"field",12)
-    Breeding.hatch(g.battle.data,g.player,mon)
+    Breeding.hatch(g.battle.data,g.player,mon,g)
     Scenes.reveal(g,12)
     g.audio:cry(mon.id)
     local name=g.battle:name(mon.id,mon.form)
@@ -96,7 +96,7 @@ function DayCare.install(C)
     if #p.party>=6 then return s:write(dest,0) end
     local given=DSHooks.gift(s.g,{species=id,level=1,isEgg=true}).species
     if given~=id then form=0 end
-    local egg=Breeding.wrap(data,data:mon(given,1,nil,form~=0 and form or nil))
+    local egg=Breeding.laid(p,Breeding.wrap(data,data:mon(given,1,nil,form~=0 and form or nil)),60003)
     p.party[#p.party+1]=egg
     s:write(dest,1)
     DSHooks.eggCreated(p,egg)
