@@ -80,6 +80,7 @@ function Cutin.release(g)
   local scene=g.field.cutin
   if not scene then return end
   g.field.cutin=nil
+  if scene.portrait then scene.portrait:release() end
   Scene3D.release(scene)
   local cloud=scene.particles and scene.particles.clouds[1]
   for _,tex in pairs(cloud and cloud.set.textures or {}) do
@@ -88,10 +89,44 @@ function Cutin.release(g)
   end
 end
 
+-- Overlay 21 0x021c2918 copies the front sprite into the model's texture.
+local function portrait(scene,mon,art)
+  local base=require("src.core.game5.field.Scene").image
+  scene.image=function(set,tex,...)
+    if tex~=set.textures.poke_ci then return base(set,tex,...) end
+    if not scene.portrait then
+      local lg=love.graphics
+      scene.portrait=lg.newCanvas(tex.width,tex.height,{dpiscale=1})
+      scene.portrait:setFilter("nearest","nearest")
+      lg.push("all")
+      lg.reset()
+      lg.setCanvas(scene.portrait)
+      lg.clear(0,0,0,0)
+      art:sprite(mon,tex.width/2,16+96,1,0,false,true)
+      lg.pop()
+    end
+    return scene.portrait
+  end
+end
+
+-- Record 3 slides a Pokémon across the field. Its cry starts after five
+-- ticks, overlay 21 0x021c2854.
+local function appear(g,scene,mon)
+  if not g.battle.view then g.battle.view=require("src.core.game5.battle.View").new(g.cart,g.battle) end
+  portrait(scene,mon,g.battle.view.art)
+  scene.started=g.time
+  g.field.cutin=scene
+  Scenes.timed(g,"cutin",5/rate)
+  g.audio:cry(mon.id)
+  Scenes.timed(g,"cutin",scene.started+scene.length/rate-g.time)
+  Cutin.release(g)
+end
+
 -- The screen turns white, the scene loads and comes out of the white.
-function Cutin.play(g,id)
+function Cutin.play(g,id,mon)
   local ok,scene=pcall(Cutin.load,g.cart,id)
   assert(ok,scene)
+  if mon then return appear(g,scene,mon) end
   Scenes.cover(g,"field",16,true)
   scene.started=g.time+16/60
   g.field.cutin=scene

@@ -11,6 +11,7 @@ local Volume = require("src.core.ds.Volume")
 local Route = require("src.core.game5.field.Route")
 local Rails = require("src.core.game5.field.Rails")
 local IceGym = require("src.core.game5.field.IceGym")
+local FieldMoves = require("src.core.game5.field.Moves")
 local RelicCastle = require("src.core.game5.field.RelicCastle")
 local SaveData = require("src.core.SaveData")
 local DSHost = require("src.mods.DSHost")
@@ -553,6 +554,8 @@ function Game5:walk(dir)
   end
   local ledge=travel==true or nil
   if kind=="wall" and not usesPaths(p) then
+    local fx,_,up=FieldMoves.fall(self,dir)
+    if fx and not up then return self:event(FieldMoves.cross) end
     if p.map=="zone:108" then
       local cannons=require("src.core.game5.field.Cannons")
       if cannons.at(p,dir) then

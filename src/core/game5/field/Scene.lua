@@ -376,6 +376,7 @@ function Scene:emote(person,x,y,scale)
 end
 
 function Scene:overlay(p,time)
+  if self.field.scent then require("src.core.game5.field.Moves").draw(self.field,time) end
   if self.field.cutin then require("src.core.game5.field.Cutin").draw(self.field,time) end
   if self.field.departure then require("src.core.game5.field.RelicExit").draw(self.field,time) end
   if self.field.street and not self.field.hideActors then
@@ -437,6 +438,9 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     -- Keep the camera on the surface as the player sinks or drops
     -- into the room below. Only the sprite follows the fall.
     if h then heroLift=h-elevation end
+  end
+  if self.field.fall then
+    playerX,playerY,elevation=require("src.core.game5.field.Moves").position(self.field.fall,time)
   end
   heroLift=heroLift+Dive.lift(self.field,time)
   local x,y,scale,s,c,inv = self.field:camera(p,playerX,playerY)
