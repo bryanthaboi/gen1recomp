@@ -112,20 +112,26 @@ do
   T.check(g.lines[#g.lines]:find("PIKACHU",1,true),"the interviewer repeats the word")
 end
 
--- The Musical counter for friends explains each topic, and cannot start
--- a linked show in an offline session.
+-- The Musical counter for friends explains each topic. Cancel at the
+-- performer screen before matchmaking and check that no rewards are granted.
 do
   local g,p=game()
   p.map,p.x,p.y,p.dir="zone:77",10,12,"up"
   answers={3,1,2,3,4,5,6,1}
   require("src.core.game5.Services").visit(g)
-  T.check(require("src.core.game5.Services").interact(g,field:tile(p,10,11),10,11),"the counter answers")
+  local visit=coroutine.create(function()
+    return require("src.core.game5.Services").interact(g,field:tile(p,10,11),10,11)
+  end)
+  assert(coroutine.resume(visit))
+  T.check(g.service and g.service.screen==require("src.core.game5.menu.Member"),"choose a performer")
+  local ok,handled=coroutine.resume(visit,nil)
+  T.check(ok and handled and coroutine.status(visit)=="dead","the counter answers")
   T.check(g.lines[1]:find("you and your friends can",1,true),"cartridge question")
   for i=1,5 do
     local title=text:get(286,59+i*2,true):match("^[^{\n]+")
     T.check(g.lines[1+2*i]:find(title,1,true),"Info topic "..i)
   end
-  T.check(g.lines[#g.lines-1]:find("wireless",1,true),"explains the wireless requirement")
+  T.check(not g.service and not g.company,"cancel leaves the performer screen")
   T.eq(g.lines[#g.lines],text:get(286,2,true),"farewell")
   T.eq(p.services.activities,nil,"no results granted")
   local Desk=require("src.core.game5.activities.Desk")

@@ -80,7 +80,12 @@ local stored=b:mon(519,5)
 p.boxes[1]={[1]=stored,[3]=stored}
 b:begin(p,"wild",{species=535,level=12})
 advance()
+-- Force successful shake rolls. The storage test needs a caught opponent
+-- even when the Pokédex is empty and the target has full HP.
+local high=math.random
+math.random=function(n,m) if n==65536 then return 1 end return high(n,m) end
 catch()
+math.random=high
 T.eq(b.result,"caught","capture with full party")
 T.eq(p.balls,4,"one ball spent")
 T.eq(#p.party,6,"party limit")
