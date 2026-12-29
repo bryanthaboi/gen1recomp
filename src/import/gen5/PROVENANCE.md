@@ -55,6 +55,12 @@ and Adler-32 checksums of those two members against the verified IRBO data.
 Older caches can still launch. If the selected show is missing or damaged,
 stop before starting it and ask the player to re-import Black.
 
+The moving stage reads `a/0/4/7`. Byte 0 of a show's member 0 picks its
+set from members 30-34, with texture, pattern and joint animations at
+36, 41 and 46. Solo commands start at member 55 and group commands at member 75.
+Members 9, 10 and 15 draw the curtain and spotlights. Performers use the
+marked sprites of `a/0/5/2` and the Prop textures of `a/0/4/5`.
+
 The fifth Gym uses `a/1/3/8` for three models, four material animations and
 one joint animation. Check availability before entering the lift rooms.
 Street crowds use `a/1/8/6` for five tables, the zone list and the model

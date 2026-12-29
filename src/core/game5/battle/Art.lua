@@ -10,8 +10,10 @@ local Lighting = require("src.core.game5.battle.Lighting")
 local Art = {}
 Art.__index = Art
 
-function Art.new(cart)
-  return setmetatable({cart=cart,atlases={},formInfo={}},Art)
+-- A Musical passes a/0/5/2, whose blocks match a/0/0/4 but also mark
+-- where Props attach. The marks use palettes other than the first.
+function Art.new(cart,path)
+  return setmetatable({cart=cart,atlases={},formInfo={},path=path},Art)
 end
 
 -- Named actors already identify portrait blocks. Only front trainer
@@ -108,6 +110,14 @@ local function readPokemonBlock(archive,block,side,female)
   return sprite
 end
 
+local function hideMarks(cells)
+  for _,cell in ipairs(cells.cells) do
+    for _,oam in ipairs(cell.oams) do
+      if oam.palette~=0 then oam.disabled=true end
+    end
+  end
+end
+
 local function image(data,filter)
   local texture=love.graphics.newImage(data)
   data:release()
@@ -166,9 +176,10 @@ function Art:actor(id,back)
   end
   local actor=self.atlases[key]
   if not actor then
-    local archive=not isTrainer and self.cart:archive("a/0/0/4")
+    local archive=not isTrainer and self.cart:archive(self.path or "a/0/0/4")
     local sprite=isTrainer and trainer(self.cart,id)
       or readPokemonBlock(archive,block,back and "back" or "front",female)
+    if self.path then hideMarks(sprite.cells) end
     -- Older imports can lack the palette tail. Keep the corresponding
     -- normal or shiny base palette when the requested member is unusable.
     if palette and palette<archive.count then
@@ -200,7 +211,7 @@ function Art:pose(id,time,back,speaking)
     actor.maps[index]=map
   end
   local age=isTrainer and math.min(step.age,map.ticks-1) or step.age%map.ticks
-  return map,map.frames[age+1],frame
+  return map,map.frames[age+1],frame,age
 end
 
 function Art:shadow(id,x,y,scale,time,back,speaking,sx,sy,slotSize)

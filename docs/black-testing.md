@@ -237,7 +237,9 @@ shortcut directly from source and packaged builds.
   At Nimbasa Theater, prepared profiles covered [Musical](black-musical.md)
   rehearsal and all four shows. Keyboard and touch checks with Pignite
   covered last-tick Appeals, interrupted bonuses, cancellation, and
-  saving and reloading scores alongside existing Subway records. Muted
+  saving and reloading scores alongside existing Subway records. Stage
+  checks ran the choreography of all four shows from curtain to curtain
+  and placed Prop markers on every species, front and back. Muted
   display checks covered single and dual screens. These checks do not
   establish audible playback or an exact match to cartridge randomness.
 * **Focused module and persistence checks.** Unit suites verify cache
@@ -269,7 +271,7 @@ shortcut directly from source and packaged builds.
   untouched.
 * **Offline vs linked features.** Second-console local wireless, Union
   Room, IR Trade, Xtransceiver, Entralink missions, Pass Powers, live
-  transfer receiving, wireless Multi Train partners, full Musical choreography, audience reviews, photos and online
+  transfer receiving, wireless Multi Train partners, Musical audience reviews, photos and online
   services are not yet implemented.
 * **Unrendered battle art checks.** Arceus's `16` alternate form
   palettes (`a/0/0/4`) are verified by LuaJIT palette and asset-read
@@ -317,8 +319,9 @@ HG_ORB_GAME=black bash scripts/heartgold-orb/orb.sh run bw-suite -- \
 Substitute `test_black_cache.lua`, `test_black_persistence.lua`,
 `test_black_scripts.lua`, `test_black_progress.lua`,
 `test_black_presentation.lua`, `test_black_activities.lua`,
-`test_black_super_trains.lua`, `test_black_musical_performance.lua` or
-`test_black_musical_view.lua` for targeted module checks.
+`test_black_super_trains.lua`, `test_black_musical_performance.lua`,
+`test_black_musical_view.lua` or `test_black_musical_stage.lua` for
+targeted module checks.
 For focused rendering checks see
 [Black display and rendering checks](black-rendering.md).
 For a combined HeartGold + Black build check, run:

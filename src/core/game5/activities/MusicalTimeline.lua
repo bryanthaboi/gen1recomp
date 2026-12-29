@@ -13,6 +13,36 @@ local widths = {
   [38]=5, [39]=2, [42]=1, [43]=0, [44]=0, [45]=0, [46]=2, [47]=1,
   [48]=1, [49]=0, [50]=2, [51]=2,
 }
+-- The solo scenes in a/0/4/7 add four more. +2ab8 waits until the scene
+-- reaches a tick. The rest are performer effects without a pose.
+local sceneWidths = setmetatable({[2]=1, [13]=1, [40]=2, [41]=1}, {__index=widths})
+-- Commands that move the stage. The others only pace the streams.
+local names = {
+  [4]="curtain", [5]="curtain", [9]="visible", [10]="flip", [11]="place", [12]="move",
+  [16]="jump", [28]="light", [29]="dark", [31]="aim", [38]="rotate", [39]="face",
+  [42]="focus", [43]="unfocus", [46]="gather", [50]="solo", [51]="finale",
+}
+-- Position of a command's performer operand. -1 selects the performers
+-- the stream last named with opcode 17 (+2d74 and +38f8).
+local performers = {[9]=1, [10]=1, [11]=1, [12]=1, [16]=1, [31]=2, [38]=1, [39]=1, [51]=1}
+
+local function record(moves, stream, tick, op, count, arg)
+  if op == 17 then
+    stream.mask = 0
+    for i=1,4 do if arg(i) == 1 then stream.mask = stream.mask+2^(i-1) end end
+  end
+  local name = names[op]
+  if not name then return end
+  local move = {tick=tick, name=name, op=op, stream=stream.index}
+  for i=1,count do move[i] = arg(i) end
+  local who = performers[op]
+  if who then
+    local actor = move[who]
+    assert(actor >= -1 and actor <= 3)
+    move.mask = actor == -1 and stream.mask or 2^actor
+  end
+  moves[#moves+1] = move
+end
 -- Verified member sizes, synchronization counts and the second operands
 -- of each performer's two mode-1 callbacks.
 local shows = {
@@ -37,6 +67,7 @@ local function advance(r, stream, tick, barrier, result, show)
     stream.pos = at + count * 4
     assert(stream.pos <= stream.limit)
     local function arg(i) return r.s32(at + 4*(i-1)) end
+    record(result.moves, stream, tick, op, count, arg)
     if op == 0 then
       assert(stream.pos == stream.limit)
       return tick, true
@@ -109,7 +140,7 @@ local function decode(bytes)
         assert(pos > previous.pos and pos < r.size and pos % 2 == 0)
         previous.limit = pos
       end
-      streams[#streams+1] = {pos=pos, index=#streams-1, cues=0, curtain=4, musicCount=0}
+      streams[#streams+1] = {pos=pos, index=#streams-1, cues=0, curtain=4, musicCount=0, mask=0}
     else
       assert(pos == 56)
     end
@@ -121,7 +152,7 @@ local function decode(bytes)
     streams[5].limit = r.size-show.padding
   end
 
-  local result = {events={}, music={}}
+  local result = {events={}, music={}, moves={}}
   local start = 0
   for barrier=0,show.barriers do
     local latest = start
@@ -149,6 +180,36 @@ function Timeline.decode(bytes)
   local ok, result = pcall(decode, bytes)
   if ok then return result end
   return nil, "Invalid Musical timeline."
+end
+
+-- A solo scene has one stream per result, best first. ov132 +cc0 picks
+-- it from the performer's points. All ticks count from the first update.
+local function scene(bytes, variant, mask)
+  local r = Binary.reader(bytes)
+  local stream = {pos=r.u32(4*variant), index=4, mask=mask}
+  assert(stream.pos >= 56 and stream.pos < r.size)
+  local moves, tick = {}, 0
+  while true do
+    local op = r.u16(stream.pos)
+    local count = assert(sceneWidths[op])
+    local at = stream.pos+2
+    stream.pos = at+count*4
+    assert(stream.pos <= r.size)
+    local function arg(i) return r.s32(at+4*(i-1)) end
+    record(moves, stream, tick, op, count, arg)
+    if op == 0 then return moves
+    elseif op == 1 then tick = tick+wait(arg(1))
+    elseif op == 2 then tick = math.max(tick, arg(1))
+    elseif (op == 11 or op == 12 or op == 16 or op == 38) and arg(count) == 1 then
+      tick = tick+wait(op == 16 and arg(2)*arg(3) or arg(2))
+    end
+  end
+end
+
+function Timeline.scene(bytes, variant, mask)
+  local ok, result = pcall(scene, bytes, variant, mask)
+  if ok then return result end
+  return nil, "Invalid Musical scene."
 end
 
 return Timeline
