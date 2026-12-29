@@ -12,6 +12,8 @@ local jumpDown = {4,6,8,10,11,12,12,12,11,10,9,8,6,4,0,0}
 -- The short jump reads every second height. Hops in place use +0x4cd44.
 local jumpShort = {8,11,12,11,9,6,0}
 local hop,hopShort = {2,3,4,5,6,6,6,5,5,4,3,2,0,0,0},{3,5,6,5,4,2,0}
+-- Action 0x9a lifts the player with a found item (+0x4cd1c).
+local lifted = {0,0,0,0,0,4,4,3,1,0}
 -- Actions 0xa7 to 0xaa slide one tile, in sixteenths (+0x4cb9c).
 local slide = {1,1,2,1,1,2,1,1,2,1,1,2}
 -- Command 7b uses the separate 16-sample arc at 0x217140c.
@@ -68,7 +70,7 @@ local emotes={[75]={50,0x678},[159]={51,0x730},[160]={52,0x731},[161]={53}}
 -- The commands that play() accepts. A few also need their own actor.
 local extra={}
 for _,cmd in ipairs({0x29,69,70,71,72,73,74,75,100,101,159,160,161,164,165,166,0xab,0xac,0xad,0xae,
-  0xb4,181,0xb6,0xb8,0xb9,0xbb,0xbc}) do extra[cmd]=true end
+  0x9a,0xb4,181,0xb6,0xb8,0xb9,0xbb,0xbc}) do extra[cmd]=true end
 function Movement.supports(cmd)
   return cmd<40 or cmd>=44 and cmd<=59 or cmd>=167 and cmd<=170 or waits[cmd-59]~=nil or cmd>=76 and cmd<=79 or extra[cmd]==true
 end
@@ -123,6 +125,11 @@ local function play(a,at)
         if emotes[cmd][2] then a.markTime,a.markSound = mark.start,emotes[cmd][2] end
       elseif cmd==100 then gesture(a,bow)
       elseif cmd==101 then add(a,8,nil,false,false)
+      elseif cmd==0x9a then
+        for i=1,20 do
+          local step=add(a,1)
+          step.lift,step.textureIndex=lifted[i] or 0,1
+        end
       elseif cmd==0xab and a.texture==145 then gesture(a,tear)
       elseif cmd==0xac and a.castle and a.id==4 and a.model==163 and a.billboard==212 then
         add(a,1).cry=true

@@ -6,6 +6,8 @@ local DSHooks = require("src.mods.DSHooks")
 local DSWorld = require("src.mods.DSWorld")
 local Runtime = require("src.mods.Runtime")
 local Banks = require("src.core.game4.field.Banks")
+local Dialogue = require("src.core.game4.Dialogue")
+local Font = require("src.core.game4.Font")
 local Ops = require("src.core.game4.field.Opcodes")
 local Movement = require("src.core.game4.field.Movement")
 local Commands = require("src.core.game4.field.Commands")
@@ -158,14 +160,15 @@ function Script:message(bank,index,slots)
   self:flush()
   slots=slots or self.buffers
   if not slots[1] and nameless[bank.."/"..index] then slots={""} end
-  local layout={plain=true}
+  local layout={plain=true,inks="raw"}
   local s=self.game.dialogue:message(bank,index,slots,layout)
   if not s then
     if self.game.strict then error(("Unknown message %s/%s"):format(bank,index)) end
     print(("HeartGold missing message %s/%s"):format(bank,index))
   end
+  s=s and Dialogue.settle(s)
   self.pending,self.marks=s,layout.focus
-  if self.game.onMessage then self.game:onMessage(bank,index,s) end
+  if self.game.onMessage then self.game:onMessage(bank,index,s and Font.plain(s)) end
 end
 
 local function branch(f,relative,call)

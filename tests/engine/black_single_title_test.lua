@@ -30,14 +30,16 @@ for _,dual in ipairs({false,true}) do
     end
     last=i
   end
-  T.same(order,{1,2},"Continue precedes New Game and unavailable rows stay inert")
-  T.same(heights,{dual and 112 or 92,24},"full hit areas")
+  T.same(order,{1,2,3},"Continue, New Game, Mystery Gift, and unavailable rows stay inert")
+  T.same(heights,{dual and 112 or 92,24,24},"full hit areas")
   local seam=dual and 128 or 94
   T.eq(tap(32,seam-1),1,"last Continue pixel")
   T.eq(tap(223,seam),2,"first New Game pixel")
   T.eq(tap(31,seam),nil,"left margin")
   T.eq(tap(224,seam-1),nil,"right margin")
-  T.eq(tap(128,seam+24),nil,"disabled command")
+  T.eq(tap(128,seam+24),3,"first Mystery Gift pixel")
+  T.eq(tap(128,seam+47),3,"last Mystery Gift pixel")
+  T.eq(tap(128,seam+48),nil,"disabled command")
   if dual then T.eq(tap(128,192+56),nil,"lower LCD cannot confirm Continue") end
   game.hasFile,game.continue=false,nil
   T.eq(tap(128,15),nil,"no save top margin")

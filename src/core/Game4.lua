@@ -368,10 +368,12 @@ function Game4:say(text, after, prompt)
   end
   self.more,self.marks=text:find("[\r\f]$")~=nil,nil -- src/render_text.c:252
   text=text:gsub("[\r\n\f]+$","")
+  local ink="0"
   for line,control in (text.."\r"):gmatch("([^\r\n\f]*)([\r\n\f])") do
     for _,part in ipairs(self.hud.font:wrap(line,216)) do
       if #lines==2 then push();lines={} end
-      lines[#lines+1]=part
+      lines[#lines+1]=(ink=="0" and "" or "\4"..ink)..part
+      ink=part:match(".*\4(%d)") or ink
     end
     if control=="\r" then push();lines={}
     elseif control=="\f" then push();lines={lines[#lines]} end
@@ -401,7 +403,7 @@ function Game4:advance(key)
 end
 
 function Game4:isPrinting()
-  return self.dialog and self.textTime < #self.dialog
+  return self.dialog and self.textTime < #Font.plain(self.dialog)
 end
 
 function Game4:talk()

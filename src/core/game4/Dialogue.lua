@@ -24,7 +24,8 @@ end
 -- Use the bank's own header and the standard per-entry message format.
 -- As a layout, true keeps the breaks. A table also keeps the pixel a line
 -- goes on at, as "\1" and a byte, unless it is plain, and gets the alignment
--- and the focus marks. With inks it keeps the colors, as "\4" and a digit.
+-- and the focus marks. With inks it keeps the colors, as "\4" and a digit,
+-- and with raw inks also the two that Dialogue.settle works out.
 local breaks = {[0xe000]="\n", [0x25bc]="\r", [0x25bd]="\f"}
 local function tidy(list, from, to)
   return (table.concat(list, "", from, to):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
@@ -80,7 +81,9 @@ local function read(r, index, name, layout)
         if type(name) == "table" then value = name[slot+1]
         elseif slot == 0 then value = name end
         if value == nil then return nil end
-        out[#out + 1] = tostring(value)
+        local inks = type(layout) == "table" and layout.inks
+        value = tostring(value)
+        out[#out + 1] = inks == "raw" and value or value:gsub(inks and "\4%D" or "\4.", "")
       elseif op == 0x203 and count >= 1 and not layout then
         -- The rest of a menu's line, a price for one, starts at this pixel.
         column = {after = #out, x = code(i+3)}
@@ -90,6 +93,9 @@ local function read(r, index, name, layout)
       elseif op == 0x200 and type(layout) == "table" then layout.focus = true -- src/render_text.c:159
       elseif op == 0xff00 and count >= 1 and type(layout) == "table" and layout.inks and code(i+3) < 10 then
         out[#out + 1] = "\4" .. code(i+3)
+      elseif op == 0xff00 and count >= 1 and type(layout) == "table" and layout.inks == "raw" then
+        local ink = code(i+3)
+        out[#out + 1] = "\4" .. (ink == 255 and "s" or string.char(97 + math.min(ink - 100, 7)))
       elseif group ~= 2 and group ~= 255 then
         return nil
       end
@@ -101,6 +107,26 @@ local function read(r, index, name, layout)
       i = i + 1
     end
   end
+end
+
+-- src/render_text.c:134
+function Dialogue.settle(text)
+  local ink, shown, saved = 0, 0, nil
+  text = text:gsub("(\4?)([^\4]*)", function(mark, part)
+    if mark == "" then return part end
+    local code = part:sub(1, 1)
+    part = part:sub(2)
+    if code == "s" then
+      local last = saved
+      saved = ink
+      ink = last or ink
+    elseif code:match("%d") then ink = tonumber(code)
+    else saved = code < "h" and code:byte() - 97 or nil end
+    if part == "" or ink == shown then return part end
+    shown = ink
+    return "\4" .. ink .. part
+  end)
+  return text
 end
 
 -- Map header message banks and zone_event banks, followed by the static
