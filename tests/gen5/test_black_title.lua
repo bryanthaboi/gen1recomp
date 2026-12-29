@@ -39,7 +39,7 @@ for i,row in ipairs(rows) do
   bottom=row.bottom
   g.pressed=nil
   View.tap(g,128,(row.top+row.bottom)/2)
-  if i<=2 then
+  if i<=3 then
     T.check(g.pressed=="a" and g.cursor==i,"tap matches row "..i)
   else
     T.eq(g.pressed,nil,"unavailable command ignores taps")

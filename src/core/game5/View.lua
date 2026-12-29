@@ -226,10 +226,10 @@ local function titleSave(g,index)
     end
   end
   local y=top+height
-  -- The network and microphone rows are visible but unavailable here.
+  -- The last two rows are visible but unavailable here.
   for _,id in ipairs(titleCommands) do
     if y>=192 then break end
-    local active=id==1 and (not p or g.cursor==2)
+    local active=id==1 and (not p or g.cursor==2) or id==2 and p and g.cursor==3
     lg.draw(active and (flash and a.flash or a.selected) or a.short,24,y,0,1,row/24)
     label(g.font,g.text:get(179,id),40,y+floor((row-16)/2))
     y=y+row
@@ -471,6 +471,9 @@ local function screen(g,index)
     return
   end
   if m=="gift" or m=="letter" then return gift(g,g.giftTime,index) end
+  if g.background=="mysterygift" then
+    return require("src.core.game5.menu.MysteryGift").draw(g,index,{message=message,confirmation=confirmation})
+  end
   if g.background=="titlesave" then
     titleSave(g,index)
     if m=="confirm" and index~=2 then confirmation(g) end
@@ -625,6 +628,7 @@ function View.tap(g,x,y)
     local top,height,row=titleLayout(g)
     local y0=top+height
     if y>=y0 and y<y0+row then g.cursor=g.continue and 2 or 1
+    elseif g.continue and y>=y0+row and y<y0+2*row then g.cursor=3
     elseif g.continue and y>=top and y<y0 then g.cursor=1
     else return end
   elseif m=="confirm" then

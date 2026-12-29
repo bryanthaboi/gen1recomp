@@ -308,18 +308,6 @@ return function(C)
     if pose then pose.pan=nil end
     s.cameraSaved=nil
   end
-  C[0x1ee]=function(s)
-    local kind,dest=s:word(),s:word()
-    local p=s.g.player
-    local id
-    for _,obj in ipairs(s.zone.list) do
-      if obj.script==10397 then id=obj.id break end
-    end
-    if kind==0 then s:write(dest,p.pendingGifts and #p.pendingGifts or 0)
-    elseif kind==5 then s:write(dest,assert(id,"missing delivery actor"))
-    elseif kind==6 then s:write(dest,id and not p.flags[0x291] and 1 or 0)
-    else error("unsupported delivery command "..kind) end
-  end
   C[0x246]=function(s)
     -- Center 41 asks whether the player has used the globe.
     s:write(s:word(),s.g.player.geonet and 1 or 0)

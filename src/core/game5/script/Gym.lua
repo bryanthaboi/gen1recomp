@@ -93,7 +93,8 @@ return function(C)
   C[0x19f]=function(s)
     local scene=s:value()
     local presentation=({2,4,5,6,7,8,9,10})[s.badge]
-    assert(s.badge and (scene==presentation or scene==s.badge+41),"unsupported presentation "..scene)
+    local pass=s.member==886 and scene==41
+    assert(pass or s.badge and (scene==presentation or scene==s.badge+41),"unsupported presentation "..scene)
     Scenes.reveal(s.g,16,true)
     Scenes.timed(s.g,"wipe",16/60)
   end
