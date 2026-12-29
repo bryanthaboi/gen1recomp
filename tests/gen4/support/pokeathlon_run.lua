@@ -12,6 +12,7 @@ function Run.start(cart,event,seed,opts)
   opts=opts or {}
   -- The party's natures come from here.
   math.randomseed(seed or 1)
+  require("src.core.game4.Rng").seed(seed or 1)
   local game=opts.game or Support.game(cart,seed)
   local mons={}
   for i=1,3 do

@@ -1,5 +1,6 @@
 local Actors = require("src.core.game4.Actors")
 local Maps = require("src.core.game4.Maps")
+local Rng = require("src.core.game4.Rng")
 local SaveData = require("src.core.SaveData")
 local SaveSerializer = require("src.core.SaveSerializer")
 local Travel = require("src.core.game4.field.Travel")
@@ -7,7 +8,7 @@ local Profile = {}
 
 function Profile.new(sprite, name)
   return {engine="game4", version="heartgold", schema=1, map=64, x=6, z=6,
-    dir="down", wins=0, sprite=sprite, name=name, trainerId=math.random(0,65535), secretId=math.random(0,65535),
+    dir="down", wins=0, sprite=sprite, name=name, trainerId=math.random(0,65535), secretId=Rng.random(0,65535),
     friendName=sprite == Actors.male and "Lyra" or "Ethan", started=os.date("%b %d, %Y")}
 end
 

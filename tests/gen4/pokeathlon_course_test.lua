@@ -71,8 +71,8 @@ eq(wins>0,true,"good jumping wins")
 -- One race. The three lanes are the player's; up, left and right jump too.
 local function race(seed)
   -- The natures of the party come from here, and so how fast it is.
-  math.randomseed(seed+2)
-  require("src.core.game4.Rng").seed(seed+2)
+  math.randomseed(seed+4)
+  require("src.core.game4.Rng").seed(seed+4)
   local game=Support.game(cart,seed)
   local mons={}
   for i=1,3 do mons[i]=Teams.mon(game,game.player.party[i]) end

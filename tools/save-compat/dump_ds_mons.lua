@@ -64,7 +64,7 @@ local function heartgold(rom)
   end
   local spots = {}
   for map, data in pairs(Maps) do
-    if type(map) == "number" and data.land and data.land < 255 then spots[#spots + 1] = map end
+    if type(map) == "number" and map ~= 357 and data.land and data.land < 255 then spots[#spots + 1] = map end
   end
   table.sort(spots)
   for i, map in ipairs(spots) do
@@ -77,7 +77,7 @@ local function heartgold(rom)
         if species and species ~= 201 then break end
       end
       if species and species ~= 201 then
-        wild(("wild_%s%03d"):format(way, map), species, level, map, 4, { ground = way ~= "land" and 7 or Maps[map].backdrop >= 6 and Maps[map].backdrop <= 11 and 5 or 2 })
+        wild(("wild_%s%03d"):format(way, map), species, level, map, 4, { ground = way ~= "land" and 7 or (map == 117 or Maps[map].backdrop >= 6 and Maps[map].backdrop <= 11) and 5 or 2 })
       end
     end
   end
@@ -87,7 +87,7 @@ local function heartgold(rom)
   dump("egg_togepi", p, p.party[2])
   Egg.open(cart, p, p.party[2])
   dump("hatched_togepi", p, p.party[2])
-  for index = 0, 12 do
+  for _, index in ipairs({ 0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12 }) do
     local loaned = index == 6 or index == 7
     local record = Loan.record(cart, dialogue, index, loaned and 20 or 35)
     p.party[2], p.map = record, index == 6 and 75 or index == 7 and 39 or 60
