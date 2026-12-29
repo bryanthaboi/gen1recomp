@@ -80,10 +80,10 @@ end
 -- Two moves change places in the record itself.
 local s=open(1,true)
 press(s,"right",10)
+press(s,"z",40)
 press(s,"z",20)
-press(s,"z",10)
-press(s,"down",10)
-press(s,"z",10)
+press(s,"down",20)
+press(s,"z",20)
 s:draw()
 T.same(p.party[1].moves,{43,33,52,98},"moves switched")
 for _=1,4 do if not s.closed then press(s,"x",30) end end

@@ -77,7 +77,7 @@ end
 local function picture(self,kit)
   local g,mon,record=love.graphics,self.mon,self.record
   local species,form=Forms.shown(record)
-  local pose=Portrait.pose(self.cart,mon.egg and 0 or species,false,(self.tick-(self.shownAt or self.tick))/60)
+  local pose=Portrait.pose(self.cart,mon.egg and 0 or species,false,(self.tick-(self.shownAt or self.tick))/30)
   local image=kit:picture(species,form,false,mon.gender==1,self.shiny and not mon.egg,pose,mon.pid,"summary",mon)
   g.draw(image,floor(208+pose.x+.5),floor(104+pose.y+.5),pose.rotation,pose.sx,pose.sy,40,40)
 end

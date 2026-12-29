@@ -138,7 +138,7 @@ function Font:draw(text, x, y, opts)
   local carried, own = " ", DSFont.active()
   for line in (text .. "\n"):gmatch("(.-)\n") do
     local left = x
-    if opts.align == "center" then left = x - self:width(line) / 2
+    if opts.align == "center" then left = math.floor(x - self:width(line) / 2)
     elseif opts.align == "right" then left = x - self:width(line) end
     for ink = 2, 1, -1 do
       if ink == 1 or opts.shadow ~= false then

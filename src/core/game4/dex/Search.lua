@@ -16,8 +16,8 @@ local function value(self,kind,which)
   elseif kind=="type" then return self:message(types[want["type"..which]])
   elseif kind=="area" then return self:message(65+want.area) end
   local whole,part=self.data:slider(kind,want[kind..which])
-  if kind=="height" then return self:message(175,{("%2d"):format(whole),("%02d"):format(part)}) end
-  return self:message(38,{("%4d"):format(whole),tostring(part)})
+  if kind=="height" then return self:message(175,{("%d"):format(whole),("%02d"):format(part)}) end
+  return self:message(38,{("%d"):format(whole),tostring(part)})
 end
 
 -- All wishes at once: on the menu, and beside the results on the upper screen.
@@ -28,14 +28,14 @@ local function sheet(self,kit,pal,dy)
       local box=self.lit[2]
       if col>=box[1] and row>=box[2] and col<box[1]+box[3] and row<box[2]+box[4] then return entry%4096+3*4096 end
     end}),0,dy)
-  local function label(id,x,y) kit:print(self:message(id),x,y+dy,pal,0,2,1,"center",4) end
-  label(26,68,8) label(27,24,32) label(28,24,56) label(29,24,80) label(30,24,104) label(31,28,128) label(32,224,32)
-  local function show(text,x,y) kit:print(text,x,y+dy,pal,0,2,1,"center",4) end
+  -- src/application/pokedex/pokedex_windows.c:642
+  local function label(id,x,y) kit:print(self:message(id),x,y+dy,pal,2,2,1,"center") end
+  label(26,68,8) label(27,28,32) label(28,28,56) label(29,28,80) label(30,28,104) label(31,28,128) label(32,224,32)
+  local function show(text,x,y) kit:print(text,x,y+dy,pal,2,2,1,"center",4) end
   show(value(self,"order"),172,8) show(value(self,"name"),92,32)
   show(value(self,"type",1),85,56) show(value(self,"type",2),149,56)
-  local function measure(kind,which,x,y) kit:print(value(self,kind,which),x,y+dy,pal,0,2,1,"right",4) end
-  measure("height","Min",100,80) measure("height","Max",164,80)
-  measure("weight","Min",124,104) measure("weight","Max",212,104)
+  show(value(self,"height","Min"),80,80) show(value(self,"height","Max"),144,80)
+  show(value(self,"weight","Min"),92,104) show(value(self,"weight","Max"),180,104)
   show(value(self,"area"),84,128)
   if self.want.body~=14 then kit:sprite("body",self.want.body,224,72+dy) end
 end
@@ -67,7 +67,6 @@ function menu.lower(self,kit)
   local rise=self.rise or 0
   if self.sorting then List.grid(self,kit) end
   if rise<24 then kit:clip(0,0,256,192-rise*8,function() sheet(self,kit,2,-rise*8) end) end
-  if self.at then Search.cursor(self,kit) end
 end
 function menu.upper(self,kit)
   local g=love.graphics
@@ -77,7 +76,10 @@ function menu.upper(self,kit)
   if self.seeking then kit:sprite("badge",2,128,80,{tick=self.tick-self.glassAt}) end
   message(self,kit)
 end
-function menu.buttons(self,kit) strip(self,kit,"menu",69,{[40]=35,[128]=36,[216]=37}) end
+function menu.buttons(self,kit)
+  strip(self,kit,"menu",69,{[40]=35,[128]=36,[216]=37})
+  if self.at then Search.cursor(self,kit) end
+end
 
 -- Where the cursor stands and which of its shapes it has there.
 function Search.cursor(self,kit)
@@ -283,12 +285,14 @@ local function pageOf(opts)
         end
         return entry
       end}))
-    kit:print(self:message(opts.title[1]),opts.title[2],opts.title[3],2,0,2,1,"center",4)
+    kit:print(self:message(opts.title[1]),opts.title[2],opts.title[3],2,2,2,1,"center")
     opts.draw(self,kit)
-    if self.at then Search.cursor(self,kit) end
   end
   page.upper=menu.upper
-  function page.buttons(self,kit) strip(self,kit,"page",70,{[36]=39,[220]=40}) end
+  function page.buttons(self,kit)
+    strip(self,kit,"page",70,{[40]=39,[216]=40})
+    if self.at then Search.cursor(self,kit) end
+  end
   return page
 end
 
@@ -375,7 +379,7 @@ local function choices(self,page,opts)
   end
 end
 
-local function text(self,kit,id,x,y,font) kit:print(type(id)=="number" and self:message(id) or id,x,y,2,0,2,1,"center",font) end
+local function text(self,kit,id,x,y,font) kit:print(type(id)=="number" and self:message(id) or id,x,y,2,2,2,1,"center",font) end
 
 local order=pageOf({map=62,title={26,68,8},
   lit=function(self) local i=self.want.order;return {{i%2==0 and 3 or 18,6+4*floor(i/2),11,2}} end,
@@ -412,7 +416,7 @@ local kinds=pageOf({map=64,title={28,52,8},
     return out
   end,
   draw=function(self,kit)
-    text(self,kit,value(self,"type",1),139,8,4)
+    text(self,kit,value(self,"type",1),133,8,4)
     text(self,kit,value(self,"type",2),203,8,4)
     for i=0,17 do text(self,kit,types[i],i%4*64+32,40+24*floor(i/4),4) end
   end})
@@ -472,17 +476,18 @@ local sliderBoxes={{49,70,230,245},{49,70,10,25},{121,142,230,245},{121,142,10,2
 local digitAt={height={-20,-12,4,12},weight={-20,-12,-4,4,20}}
 local function sliderPage(kind)
   return pageOf({map=kind=="height" and 65 or 66,title={kind=="height" and 29 or 30,kind=="height" and 44 or 32,8},draw=function(self,kit)
-    kit:print(value(self,kind,"Min"),132,8,2,0,2,1,"right",4)
-    kit:print(value(self,kind,"Max"),kind=="height" and 204 or 220,8,2,0,2,1,"right",4)
+    text(self,kit,value(self,kind,"Min"),kind=="height" and 108 or 100,8,4)
+    text(self,kit,value(self,kind,"Max"),kind=="height" and 180 or 188,8,4)
     for i,which in ipairs({"Max","Min"}) do
       local step,y=self.want[kind..which],i==1 and 68 or 132
       local x=step+52
       local pressed=self.arrow
-      kit:sprite("main",pressed and pressed[1]==2*i and 57 or step==0 and 58 or 56,18,y-8,
+      local arrowY=i==1 and 60 or 132
+      kit:sprite("main",pressed and pressed[1]==2*i and 57 or step==0 and 58 or 56,18,arrowY,
         {pal=1,tick=pressed and self.tick-pressed[2] or 0})
-      kit:sprite("main",pressed and pressed[1]==2*i-1 and 54 or step==152 and 55 or 53,238,y-8,
+      kit:sprite("main",pressed and pressed[1]==2*i-1 and 54 or step==152 and 55 or 53,238,arrowY,
         {pal=1,tick=pressed and self.tick-pressed[2] or 0})
-      kit:sprite("main",(kind=="height" and 67 or 41)+i-1,x,y)
+      kit:sprite("main",(kind=="height" and 67 or 41)+i-1,x,y,{pal=1})
       local whole,part=self.data:slider(kind,step)
       local digits=kind=="height" and ("%2d%02d"):format(whole,part) or ("%4d%d"):format(whole,part)
       for j=1,#digits do
