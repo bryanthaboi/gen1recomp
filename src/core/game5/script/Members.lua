@@ -411,19 +411,6 @@ function Members.install(C)
     exchange(s,index,id)
   end
 
-  -- The records of ARM9 0x0202f498 all name a distribution event as the
-  -- met location.
-  C[0x220]=function(s)
-    s:value()
-    s:value()
-    s:word()
-    s:write(s:word(),0)
-  end
-  -- Overlay 10 +0x1d85c compares a ticket that only a distribution writes.
-  C[0x229]=function(s)
-    s:value()
-    s:write(s:word(),0)
-  end
   C[0x117]=function(s)
     local index,form=s:value(),s:value()
     local p=s.g.player
