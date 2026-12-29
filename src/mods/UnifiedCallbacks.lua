@@ -196,13 +196,13 @@ sites("hooks", "45", [[
   input.wheel item.use movement.collision movement.speed music.select music.volume
   pokemon.icon pokemon.level_visible pokemon.sprite render.compose render.hud
   render.letterbox render.output render.output_enabled render.viewport render.window
-  render.zones save.new_game save.write screen.render_visible script.command
+  render.zones save.new_game save.write screen.render_visible script.command shiny.roll
   trainer.before_battle trainer.party ui.list_menu ui.naming.grid ui.options.rows
   ui.party.grid_navigation ui.party.submenu ui.start_menu.items warp.destination
   world.talk zoom.range
 ]])
 sites("hooks", "4", [[
-  battle.style shiny.roll world.follower.spawn
+  battle.style world.follower.spawn
 ]])
 
 function UnifiedCallbacks.catalog()
