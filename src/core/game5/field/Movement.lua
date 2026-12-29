@@ -2,6 +2,8 @@
 local Binary = require("src.import.gen5.Binary")
 local Movement = {}
 Movement.__index = Movement
+-- The field moves actors and the camera on every second frame.
+Movement.rate = 30
 local scripts = {bedroom=782,home=780,bianca=784,lab=792,town=778,route=634}
 local directions = {[0]="up","down","left","right"}
 local offsets = {up={0,-1},down={0,1},left={-1,0},right={1,0}}
@@ -269,7 +271,7 @@ end
 
 function cues.smoke(a)
   -- The bedroom script waits for prop 140's 81-frame smoke animation.
-  add(a.player,81*2)
+  add(a.player,81)
 end
 
 function cues.lookAround(a)
@@ -373,7 +375,7 @@ end
 
 -- Both Nuvema door models have two eight-frame joint clips at 30 Hz.
 -- Leave collision coordinates at the last walkable tile until the warp.
-local doorTicks = 16
+local doorTicks = 8
 function cues.enterDoor(a)
   local p = a.player
   a.doorTime,a.doorX,a.doorY = 0,p.x,p.y-1
@@ -640,7 +642,7 @@ function Movement.new(field,p,name,old)
         if actor.castle and actor.id==4 then actor.billboard=p.vars[0x4021] end
         play(actor,command.at)
         if actor.track[first] and actor.track[first].cry then
-          actor.cryStart=name.started+actor.track[first].start/60
+          actor.cryStart=name.started+actor.track[first].start/Movement.rate
         end
         -- Member 242 e11 walks the trainer along the curved path.
         -- The two steps change rail distance, leaving the lane fixed.
@@ -670,7 +672,7 @@ function Movement.new(field,p,name,old)
         add(actor,40).fall=command.fall
         a.fall=true
       elseif command.path then
-        local flight=add(actor,#command.path*2)
+        local flight=add(actor,#command.path)
         flight.path,flight.fromX,flight.fromY=command.path,command.x,command.y
       elseif command.jump then
         local jump=add(actor,#jumpTo)
@@ -749,7 +751,7 @@ local function advance(actor,time)
     elseif step.fall then
       actor.lift=step.fall*(1-t*t)
     elseif step.path then
-      local frame=step.path[math.min(#step.path,math.floor((time-step.start)/2)+1)]
+      local frame=step.path[math.min(#step.path,math.floor(time-step.start)+1)]
       actor.x,actor.y,actor.lift=step.fromX+frame.x,step.fromY+frame.y,frame.lift
       actor.dir=frame.dir or actor.dir
     elseif step.arc==jumpTo then
@@ -794,7 +796,7 @@ local function advance(actor,time)
 end
 
 function Movement:update(p,dt)
-  self.time = self.time+dt*60
+  self.time = self.time+dt*Movement.rate
   if self.shake then
     local target=self.target or self.player
     local phase=math.floor(self.time)*2*math.pi/self.shake.period

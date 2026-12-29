@@ -627,9 +627,9 @@ function Dragons.install(C)
     effect(g,Dragons.sfx.hop)
     g.field.dragonMotion={
       fromX=p.x,toX=toX,y=p.y,dir=rawDir==2 and "left" or "right",
-      start=g.time or 0,duration=8/60,
+      start=g.time or 0,duration=8/30,
     }
-    local ok,err=pcall(Scenes.timed,g,"wipe",8/60)
+    local ok,err=pcall(Scenes.timed,g,"wipe",8/30)
     g.field.dragonMotion=nil
     if not ok then error(err,0) end
     p.x=toX

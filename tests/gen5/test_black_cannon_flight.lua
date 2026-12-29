@@ -36,14 +36,14 @@ for i,shot in ipairs(Cannons.launches) do
   local g = host(shot,field)
   local cues = {}
   g.audio={effect=function(_,sound)
-    cues[#cues+1]={math.floor((g.time-10)*60+0.5),sound}
+    cues[#cues+1]={math.floor((g.time-10)*30+0.5),sound}
   end}
   g:resume()
   local state = assert(g.cannonFlight)
   local ok = true
   for tick=0,stop-1 do
-    g.time=10+tick/60
-    Scenes.update(g,1/60)
+    g.time=10+tick/30
+    Scenes.update(g,1/30)
     local x,y,h,lift,frame=Flight.frame(field,state,g.time)
     local sample=curve[tick-fire]
     local clip=math.min(bca[i]>=5 and 143 or 113,tick<=hold and tick or math.max(hold,tick-20))
@@ -57,14 +57,14 @@ for i,shot in ipairs(Cannons.launches) do
     end
   end
   T.check(ok and state.phase=="land","every tick and last sample "..id)
-  local x,y,h=Flight.frame(field,state,10+(fire+40)/60)
+  local x,y,h=Flight.frame(field,state,10+(fire+40)/30)
   local d = id==21 and 49 or 56
   T.check(math.abs(math.abs(x-shot.cx)+math.abs(y-shot.cy)-d/16)<1e-6
     and math.abs(h-shot.ch*16-(id==21 and 68 or 64))<1e-6,"sample 40 "..id)
-  local _,_,half=Flight.frame(field,state,10+(fire+40.5)/60)
+  local _,_,half=Flight.frame(field,state,10+(fire+40.5)/30)
   T.check(math.abs(half-(curve[40][3]+curve[41][3])/2)<1e-6,"interpolation "..id)
-  g.time=10+stop/60
-  Scenes.update(g,1/60)
+  g.time=10+stop/30
+  Scenes.update(g,1/30)
   x,y,h=Flight.frame(field,state,g.time)
   T.same(cues,{{fire==50 and 1 or 15,1688},{fire-15,1689},{fire,1696},
     {fire+39,1686},{fire+contact[i],id==20 and 1697 or 1687}},"exact cue ticks and order "..id)

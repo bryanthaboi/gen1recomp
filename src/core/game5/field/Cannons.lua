@@ -105,7 +105,7 @@ end
 local function waitTicks(g, ticks)
   if ticks <= 0 then return end
   if coroutine.running() then
-    Scenes.timed(g, "wipe", ticks / 60)
+    Scenes.timed(g, "wipe", ticks / 30)
   end
 end
 

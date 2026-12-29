@@ -283,7 +283,7 @@ C[0x74] = function(s)
   end
   if actor and actor.dir then
     s.g.field:animate(s.g.player,{script=s.r,commands={
-      {id=actor.id,dir=opposite[s.g.player.dir],turn=true}}},1/60)
+      {id=actor.id,dir=opposite[s.g.player.dir],turn=true}}},1/30)
   end
 end
 local function battle(s,ally,returned)
@@ -389,13 +389,14 @@ C[0xb3] = function(s)
   local screens,from,to,speed=s:word(),s:word(),s:word(),s:word()
   assert((screens==3 or screens==12) and from<=16 and to<=16 and speed>0,"unsupported brightness")
   s.white=screens==12
-  s.fadeTicks=math.max(1,math.ceil(math.abs(to-from)/speed))
+  -- ARM9 0x0204e720: two levels at a time, speed+1 frames apart.
+  s.fadeTicks=math.floor(speed/2)+1+math.max(0,math.ceil(math.abs(to-from)/2)-1)*(speed+1)
   s.darken=to>from
   if s.roadArrival then
     -- Both brightness ramps begin during a pan. B4 polls completion.
     if s.darken then
       s.g.reveal=nil
-      s.g.cover={view="field",white=s.white,fade=s.fadeTicks/60}
+      s.g.cover={view="field",white=s.white,fade=s.fadeTicks/60,start=s.g.time}
     else
       s.g.blackHold=nil
       Scenes.reveal(s.g,s.fadeTicks,s.white)

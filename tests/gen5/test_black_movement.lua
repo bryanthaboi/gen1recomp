@@ -13,7 +13,7 @@ local function play(...)
   local a=Movement.new({actors=function() return {} end},p,{script=Binary.reader(bytes),commands={{id=255,at=0}}})
   local highest,ticks,icons,sound=0,0,{},a.markSound
   repeat
-    local done=a:update(p,1/60)
+    local done=a:update(p,1/30)
     ticks=ticks+1
     highest=math.max(highest,a.player.lift or 0)
     if a.player.icon then icons[a.player.icon]=true end

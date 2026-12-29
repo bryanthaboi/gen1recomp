@@ -101,7 +101,7 @@ function Road.drop(field,p)
   local tx,th,tz=point(data,target)
   -- Eight world units per tick, sixteen units per tile.
   local ticks=2*sqrt((tx-x)^2+(th-h)^2+(tz-z)^2)
-  local m=motion(p,target,"slide",math.ceil(ticks)/60)
+  local m=motion(p,target,"slide",math.ceil(ticks)/30)
   m.ticks,m.startX,m.startZ=ticks,x,z
   return m
 end
@@ -120,7 +120,7 @@ function Road.step(field,p,dir)
     local attr=Data.tile(data,rail,x,y)
     if dir=="right" and attr==114 or dir=="left" and attr==115 then
       local t={rail=rail,x=x+(dir=="right" and 1 or -1),y=y}
-      if open(field,p,t) then m=motion(p,t,"ledge",0.32) end
+      if open(field,p,t) then m=motion(p,t,"ledge",32/60) end
     end
   end
   if m then
@@ -136,7 +136,7 @@ function Road.position(field,m)
   local x,h,z=point(data,m.from)
   local tx,th,tz=point(data,m.target)
   if m.ticks and m.elapsed>0 then x,z=m.startX,m.startZ end
-  local t=math.min(1,m.elapsed/(m.ticks and m.ticks/60 or m.duration))
+  local t=math.min(1,m.elapsed/(m.ticks and m.ticks/30 or m.duration))
   return x+(tx-x)*t,h+(th-h)*t,z+(tz-z)*t
 end
 

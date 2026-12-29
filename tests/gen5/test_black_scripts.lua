@@ -486,7 +486,7 @@ if path then
       street=field.street
       if id==32 then
         T.eq(game.player.vars[0x40b2],0,"street entry assignment")
-        Story.tickStreet(game,1/60)
+        Story.tickStreet(game,1/30)
         T.eq(street.ticks,1,"active street tick")
         local slot=street.slots[1]
         -- Prepare the two script boundaries on a decoded street actor.
@@ -545,7 +545,7 @@ if path then
     local pose=field:pose(p)
     T.check(pose.jumpStart==0 and pose.jumpEnd==16,"jump timing")
     for tick=1,16 do
-      Scenes.update(game,1/60,false)
+      Scenes.update(game,1/30,false)
       if tick==8 then
         for _,actor in ipairs(pose.list) do
           if actor.id==t[3] then
@@ -1531,7 +1531,7 @@ if path then
         assert(drop.target.rail==13 and drop.target.x==7 and drop.target.y==-1)
       end
     end)
-    T.check(not g.scriptError and ticks==16 and p.flags[758] and not p.flags[759]
+    T.check(not g.scriptError and ticks==32 and p.flags[758] and not p.flags[759]
       and p.vars[0x40cf]==1 and not field:triggerAt(p,6,-1),g.scriptError or "cliff demonstration")
     local saved=p.services.objects[p.map][5]
     T.check(not saved or saved.rail==21,"temporary slide does not replace the source rail")
@@ -1557,8 +1557,8 @@ if path then
           if pose.time>=56 then edge=amount==1 end
         elseif game.scriptBanner then
           local t=math.floor((game.time-game.banner)*60+0.5)
-          if t==105 then covered=amount==1 end
-          if t==137 then visible=amount==0 end
+          if t==234 then covered=amount==1 end
+          if t==272 then visible=amount==0 end
         end
       end)
       field.tile=nil

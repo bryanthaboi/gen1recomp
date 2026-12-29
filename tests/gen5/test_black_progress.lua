@@ -62,6 +62,11 @@ local function wait(catchId)
     elseif mode=="battle" then
       local b=g.battle
       if b.opponent then fought[b.opponent.id]=true end
+      -- The route must not depend on luck in battle.
+      if b.mode=="commands" and not defend then
+        b.hero.hp,b.hero.status=b.hero.maxHp,nil
+        for _,m in ipairs(b.hero.moves) do if m.pp<=1 then m.pp=b:move(m.id).pp end end
+      end
       local key=battleKey and battleKey(b)
       if key then press(key)
       elseif b.mode=="message" and b.duration>0 then tick()

@@ -19,7 +19,7 @@ end
 -- Overlay 21 +0x48428 advances one frame per tick and stops on the last.
 function SubwayTrain.frame(field,p,time)
   local t=field.subwayTrain
-  return t and t.start and t.map==p.map and math.max(0,math.floor((time-t.start)*60+1e-6)) or 0
+  return t and t.start and t.map==p.map and math.max(0,math.floor((time-t.start)*30+1e-6)) or 0
 end
 
 function SubwayTrain.depart(g)

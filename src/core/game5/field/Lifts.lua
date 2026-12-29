@@ -173,7 +173,7 @@ function Lifts.level(field,p,time)
 end
 
 local function move(g,index,from,to,speed)
-  local duration=math.abs(to-from)/speed/60
+  local duration=math.abs(to-from)/speed/30
   g.field.liftMotion={index=index,from=from,to=to,start=g.time,duration=duration}
   Scenes.timed(g,"wipe",duration)
   g.field.liftMotion=nil

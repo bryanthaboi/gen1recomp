@@ -24,7 +24,7 @@ function Flight.configure(shot)
   shot.loadTicks = fire + shot.clip.pause
   shot.flightTicks = shot.id == 20 and 70 or count - 1 - beforeEnd[shot.curve+1]
   shot.landTicks = count - shot.flightTicks
-  shot.duration = (shot.loadTicks + count) / 60
+  shot.duration = (shot.loadTicks + count) / 30
 end
 
 -- Little-endian IEEE single, in field units relative to the barrel base.
@@ -79,7 +79,7 @@ function Flight.frame(field, state, time)
   if not curves then return nil, reason end
   local curve = curves[state.id]
   local shot = curve.shot
-  local tick = math.max(0, (time - state.started)*60)
+  local tick = math.max(0, (time - state.started)*30)
   local whole = math.floor(tick + 1e-6)
   local frame = math.min(curve.last, math.max(math.min(whole, curve.hold), whole - curve.pause))
   local index = whole - shot.loadTicks

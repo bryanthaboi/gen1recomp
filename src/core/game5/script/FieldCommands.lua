@@ -209,7 +209,7 @@ return function(C)
       return
     end
     if s.door.kind==8 then
-      Scenes.timed(s.g,"wipe",8/60)
+      Scenes.timed(s.g,"wipe",8/30)
       return
     end
     s.g.audio:effect(mode==0 and 1669 or 1670)

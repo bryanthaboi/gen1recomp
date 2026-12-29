@@ -113,7 +113,7 @@ math.randomseed(12345)
 for i=1,100 do
   g:walk(i%2==1 and "left" or "right")
   assert(g.motion)
-  for _=1,15 do
+  for _=1,18 do
     g:step(1/60)
     if not g.motion then break end
   end

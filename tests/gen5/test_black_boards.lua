@@ -21,7 +21,7 @@ do
   camera=g.field.gateCamera
   local x,y,_,sine=camera:project(8,4,1)
   T.check(math.abs(x-8)<1e-6 and math.abs(y-4)<1e-6 and sine>0.7,"starts at the usual view")
-  g.time=36/60
+  g.time=36/30
   x,y,_,sine=camera:project(8,4,1)
   T.check(math.abs(x-8)<1e-6 and math.abs(y+2.75)<1e-6 and sine<0.1,"looks up at the board")
   camera.side=true

@@ -577,7 +577,7 @@ function Game5:walk(dir)
     end
     -- One input and one landing. Interpolate over both tiles at walking speed.
     local distance = ledge and 2 or 1
-    local duration=DSWorld.speed(self,distance*(p.cycling and 2/30 or running and 0.095 or 0.16),{onBike=p.cycling==true,
+    local duration=DSWorld.speed(self,distance*(p.cycling and 2/30 or running and 8/60 or 16/60),{onBike=p.cycling==true,
       surfing=p.services~=nil and p.services.surf==p.map,running=running,dir=dir})
     self.motion = {x=-d[1]*distance,y=-d[2]*distance,from=from,elapsed=0,
       duration=duration,kind=kind,ledge=ledge}

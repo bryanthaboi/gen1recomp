@@ -518,7 +518,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   end
   -- The room remains damaged in saved games. The smoke clip belongs
   -- only to the initial reveal immediately after the Bianca battle.
-  local smokeFrame = pose and pose.name=="smoke" and floor(pose.time/2)
+  local smokeFrame = pose and pose.name=="smoke" and floor(pose.time)
   local room=not cam and self.field:room(p)
   local single=room and self.field:block(room)
   local function land(index,cx,cy,area)
