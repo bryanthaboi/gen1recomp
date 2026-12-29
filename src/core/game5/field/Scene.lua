@@ -16,6 +16,7 @@ local TowerView = require("src.core.game5.field.TowerView")
 local GateBoard = require("src.core.game5.field.GateBoard")
 local Dive = require("src.core.game5.field.Dive")
 local LeagueFloor = require("src.core.game5.field.LeagueFloor")
+local Ride = require("src.core.game5.field.Ride")
 local WeatherView = require("src.core.game5.field.WeatherView")
 local Scene = {}
 Scene.__index = Scene
@@ -44,7 +45,7 @@ local shader = [[
   vec4 position(mat4 transform_projection, vec4 p) {
     vec3 w = offset;
     if (!actor) {
-      w += vec3(dot(p.xz, turn), p.y, dot(p.xz, vec2(-turn.y,turn.x)));
+      w += vec3(dot(p.xz, turn), p.y*length(turn), dot(p.xz, vec2(-turn.y,turn.x)));
     }
     w.xz = vec2(dot(w.xz,rightAxis),dot(w.xz,vec2(-rightAxis.y,rightAxis.x)));
     float d = dot(w.yz, camera.xy);
@@ -567,6 +568,19 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       end
     end)
   end
+  Ride.draw(self,p,time,meshes,animate,function(parts,dx,dy,dz,angle,size)
+    local offset={(playerX-x)*16+dx,dy+heroLift,(playerY-y)*16+dz}
+    if cam then offset[1],offset[3]=(cam.heroX or 0)+dx,(cam.heroZ or 0)+dz end
+    local turn={size*math.cos(angle),size*math.sin(angle)}
+    shader:send("offset",offset)
+    shader:send("turn",turn)
+    for _,part in ipairs(parts) do
+      if part.blended then
+        translucent[#translucent+1]={offset,turn,part}
+        drawSolid(part)
+      else draw(part) end
+    end
+  end)
   if Dive.uses(self.field,p) then
     Dive.draw(self,p,time,meshes,animate,function(parts)
       -- The last layers of water stay around the camera.
@@ -601,7 +615,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     return RailCamera.offset(cam,rail,ax,ay,plane and plane.upper)
   end
   local ground=elevation-raised
-  local function actor(id,dir,frame,ax,ay,lift,absolute,hero,rail,level,npc)
+  local function actor(id,dir,frame,ax,ay,lift,absolute,hero,rail,level,npc,mounted)
     local height=hero and ground or level or Forest.height(self.field,p,ax,ay)
     local offset={(ax-x)*16,2+lift+height-elevation,(ay-y)*16}
     if cam then
@@ -610,6 +624,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       if not dx then return end
       offset={dx,dy+2+lift,dz}
     end
+    if mounted then offset[2],offset[3]=offset[2]+mounted[1],offset[3]+mounted[2] end
     local art=npc and npc.picture and npc.picture(npc)
     if npc and npc.picture and not art then return end
     local img,flip,quad=nil,false,self.quad
@@ -619,7 +634,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     shader:send("mirror",flip)
     shader:send("size",lift>0 and 0.83 or 0.9)
     shader:send("offset",offset)
-    if lift==0 then
+    if lift==0 and not mounted then
       shader:send("shadow",true)
       g.setDepthMode("lequal",false)
       g.draw(self.quad)
@@ -698,9 +713,14 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     if not player.hidden and self.field.unseen~=p.map and not SubwayTrain.aboard(self.field,p) then
       local held=self.field.heldItem
       -- Overlay 21 +0x50a0c: the player's own model for holding up an item.
-      local texture=held and self.field.models[p.gender=="girl" and 137 or 136] or p.gender=="girl" and 9 or 6
-      actor(texture,hop and hop.dir or player.dir,player.frame or frame,playerX,playerY,
-        hop and hop.heightOffset or heroLift+(player~=p and player.lift or 0),held and 1 or nil,true)
+      local sheet=held and self.field.models[p.gender=="girl" and 137 or 136]
+      local texture,rise,near=held and 1 or nil,nil,nil
+      if not held and not player.frame then
+        sheet,texture,rise,near=Ride.sprite(self.field,p,player.dir,time,stride>0,frame%12)
+      end
+      actor(sheet or p.gender=="girl" and 9 or 6,hop and hop.dir or player.dir,player.frame or frame,
+        playerX,playerY,hop and hop.heightOffset or heroLift+(player~=p and player.lift or 0),texture,true,
+        nil,nil,nil,near and near>0 and {rise,near})
     end
     if self.grass then
       local step=player.step

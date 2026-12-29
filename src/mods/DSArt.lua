@@ -47,9 +47,11 @@ end
 
 function DSArt.icon(species, mon, frame, x, y, name)
   local game = DSHost.game()
-  if not (game and Runtime.wantsHook("pokemon.icon")) then return false end
+  local words = game and game.cart and game.cart.words
+  local own = words and words.icons and not (mon and mon.egg) and words.icons[species]
+  if not (game and (own or Runtime.wantsHook("pokemon.icon"))) then return false end
   local vanilla = game.mods.version .. "/icons/" .. tostring(mon and mon.egg and "EGG" or named(game, species))
-  local path = Runtime.call("pokemon.icon", same, vanilla, { species = species, name = name,
+  local path = Runtime.call("pokemon.icon", same, own or vanilla, { species = species, name = name,
     mon = mon and mon.level and mon or nil,
     data = game.data, kind = "icon" })
   if path == nil or path == false then return true end
@@ -61,10 +63,13 @@ end
 
 function DSArt.sprite(species, back, kind, mon, shiny)
   local game = DSHost.game()
-  if not (game and Runtime.wantsHook("pokemon.sprite")) then return end
+  if not game then return end
   local side = back and "back" or "front"
+  local words = game.cart.words and game.cart.words[back and "spriteBack" or "spriteFront"]
+  local own = words and words[species]
+  if not (own or Runtime.wantsHook("pokemon.sprite")) then return end
   local vanilla = game.mods.version .. "/pokemon/" .. side .. "/" .. tostring(named(game, species))
-  local path = Runtime.call("pokemon.sprite", same, vanilla, { species = species, side = side, kind = kind or "menu",
+  local path = Runtime.call("pokemon.sprite", same, own or vanilla, { species = species, side = side, kind = kind or "menu",
     mon = mon, shiny = shiny and true or false, trueColor = true, data = game.data })
   if replaced(path, vanilla) then return path, game end
 end
