@@ -12,6 +12,10 @@ local Movement=require("src.core.game4.field.Movement")
 local Notice=require("src.core.game4.field.Notice")
 local UnionRoom=require("src.core.game4.field.UnionRoom")
 local WifiClub=require("src.core.game4.field.WifiClub")
+local Gts=require("src.core.game4.gts.App")
+
+-- What the server must offer for a desk to connect, by map.
+local desks={[207]="gts"}
 
 -- open(done) puts up a screen of its own, and the script goes on when that
 -- calls done.
@@ -133,9 +137,12 @@ local ops={
   [642]={"CheckExtraSaveChunksExist","h",run=answer(1)},
 
   -- the Global Terminal and the Wi-Fi Club
-  [165]={"OpenGts","hh",run=function(s,_,to) s:set(to,0) end},
+  [165]={"OpenGts","hh",run=function(s,connected,to)
+    if s:get(connected)~=WifiClub.connected then return s:set(to,0) end
+    s:set(to,screen(s,function(done) Gts.open(s.game,done) end))
+  end},
   [166]={"OpenWifiClubWithResult","h",run=function(s,to)
-    s:set(to,screen(s,function(done) WifiClub.open(s.game,done) end))
+    s:set(to,screen(s,function(done) WifiClub.open(s.game,done,desks[s.p.map]) end))
   end},
   [450]={"OpenGeonetGlobe","",run=function(s) screen(s,function(done) Geonet.open(s.game,done) end) end},
   [152]={"OpenWifiClub","",run=function(s) screen(s,function(done) WifiClub.open(s.game,done) end) end},

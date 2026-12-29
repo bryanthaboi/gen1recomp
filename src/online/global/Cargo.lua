@@ -139,8 +139,9 @@ end
 
 function Cargo:trade(sent, mon)
   local _, ref = self:give(sent)
+  local came = Project.copy(mon)
   local _, evolved = self.adapter:put(ref, mon)
-  return self.adapter:listFor(ref)[ref.index], evolved
+  return self.adapter:listFor(ref)[ref.index], evolved, came
 end
 
 function Cargo:pack(mon)
@@ -174,7 +175,13 @@ function Cargo:open(raw)
   if not (clean(record.nickname) and clean(record.ot) and clean(record.otName)) then return nil, "bad_name" end
   if record.egg or record.mail then return nil, "bad_record" end
   if not OPEN[self.gen](self, record) then return nil, "bad_record" end
-  return self.adapter:native(record)
+  local mon = self.adapter:native(record)
+  if self.gen == 4 and mon then
+    local cart = self.game.cart
+    if not pcall(require("src.core.game4.Identity").prepare, cart, mon)
+      or not require("src.core.game4.SaveCheck").record(cart, mon) then return nil, "bad_record" end
+  end
+  return mon
 end
 
 local function whole(value, low, high)
