@@ -48,8 +48,12 @@ local switches = "a/1/5/3"
 local cannon, coaster = "a/1/2/1", "a/1/0/7"
 local dragons = "a/1/6/2"
 local credits, creditTables = "a/2/2/0", "credits_tables"
+local stadium = "a/2/0/9"
+local cruise = "a/0/8/5"
+local castle = "a/2/1/9"
+local statue = "a/1/5/7"
 Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street, switches,
-  cannon, coaster, dragons, credits, creditTables}
+  cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue}
 local creditsError = "Missing or damaged credits data. Please re-import Black."
 local musicalError = "Missing or damaged Musical data. Please re-import Black."
 -- Members with Nitro headers declare their own size. Raw tables use byte lengths.
@@ -79,6 +83,18 @@ local layouts = {
   [credits] = {size=531688, message=creditsError, members={5504,6912,"RLCN","RGCN","RCSN","RCSN",
     "BMD0","BCA0","BTP0","BMD0","BCA0","BTP0","RLCN"}},
   [creditTables] = {size=240, message=creditsError, members={168,4}},
+  [stadium] = {size=916, message="Missing or damaged stadium data. Please re-import Black.",
+    members={107*8}},
+  [cruise] = {size=177788, message="Missing or damaged cruise data. Please re-import Black.",
+    members={"RLCN","RLCN","RLCN","RLCN","RLCN",
+      "RGCN","RGCN","RGCN","RGCN","RGCN","RGCN","RGCN",
+      "RECN","RECN","RCSN","RCSN","RCSN","RCSN","RCSN","RNAN","RNAN"}},
+  [castle] = {size=66120, message="Missing or damaged castle effect data. Please re-import Black.",
+    members={"BMD0","BCA0","BMA0","BTA0","BTP0","BTP0","BMD0","BCA0","BMA0","BTP0"}},
+  [statue] = {size=51428, message="Missing or damaged League statue data. Please re-import Black.",
+    members={"BMD0","BMD0","BMD0","BMD0","BMD0","BMD0","BMD0","BMD0",
+      "BTA0","BTA0","BTA0","BTA0","BTA0","BTA0","BTA0",
+      "BTA0","BTA0","BTA0","BTA0","BTA0","BTA0","BTA0","BTA0","BMA0",740,2180}},
 }
 local files = {}
 Cart.files = {}
@@ -138,6 +154,12 @@ local function checkedArchive(path, bytes)
         assert(member.size == expected)
       else
         assert(member.sub(0, 4) == expected and member.u32(8) == member.size)
+      end
+    end
+    if path == statue then
+      for i=24,25 do
+        local motion = Binary.reader(archive.member(i))
+        assert(motion.u32(4) == 0x10000 and 8 + 12 * motion.u32(0) == motion.size)
       end
     end
   elseif path == Cart.rails then checkRails(archive)

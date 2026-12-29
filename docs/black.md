@@ -162,8 +162,9 @@ are currently unavailable; see [Entralink notes](black-entralink.md) and
 
 Older imports still launch. Fresh imports include the paths for Skyarrow
 Bridge, Castelia City and Celestial Tower, Musical props, lift
-models, street records and Gym animations. Some of these scenes are
-still in development.
+models, street records and Gym animations. They also include trainer
+data for Big Stadium and Small Court, Royal Unova graphics, castle
+effects and League statue animations. These scenes are still in development.
 
 If Black reports missing or damaged data while you play, save on the
 last valid tile and return to the launcher. If the message appears on

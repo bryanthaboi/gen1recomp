@@ -81,6 +81,27 @@ and the final screen uses members 2, 3 and 5 of `a/2/2/0`. Older caches
 can launch. Check all three parts before playback and ask the player to
 re-import Black if these resources are missing or damaged.
 
+Big Stadium and Small Court use member 0 of `a/2/0/9`. Its 107 eight-byte
+records contain the slot, tier, model and trainer IDs. Older caches still
+launch. Check this table when entering the activity and request a re-import
+of Black if it is missing or damaged.
+
+Royal Unova uses `a/0/8/5` for the deck map. Overlay 203 loads members
+9, 18 and 3 for the background and 10, 13, 4 and 20 for its marker.
+Check the map and both scenes in `a/1/6/0` before charging the fare.
+An older cache can still launch. Re-import Black to restore missing data.
+
+The castle effect in script 556 uses `a/2/1/9`. Members 6–9 contain the
+model, joint animation, material colors and texture pattern. Older caches
+can launch. Check the effect before playback and ask for a re-import
+of Black if it is missing or damaged.
+
+The League statue uses `a/1/5/7`. Members 0–7 are models, 8–22 animate
+textures and 23 animates material colors. Members 24 and 25 contain 61
+and 181 motion samples respectively. The importer checks both table headers
+and lengths. Older caches still launch and can add the statue by re-importing
+Black without changing saves.
+
 Run `luajit tests/gen5/test_black_cache.lua` for the synthetic cache checks.
 Set `BLACK_ROM` to a verified player dump to also run the extraction worker
 entry point with in-memory channels and compare every output to its source.

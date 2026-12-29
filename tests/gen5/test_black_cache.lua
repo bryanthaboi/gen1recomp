@@ -74,7 +74,15 @@ local switches = "a/1/5/3"
 local cannon, coaster = "a/1/2/1", "a/1/0/7"
 local dragons = "a/1/6/2"
 local credits, creditTables = "a/2/2/0", "credits_tables"
+local stadium = "a/2/0/9"
+local cruise = "a/0/8/5"
+local castle = "a/2/1/9"
+local statue = "a/1/5/7"
 local fieldErrors = {
+  [statue] = "Missing or damaged League statue data. Please re-import Black.",
+  [castle] = "Missing or damaged castle effect data. Please re-import Black.",
+  [cruise] = "Missing or damaged cruise data. Please re-import Black.",
+  [stadium] = "Missing or damaged stadium data. Please re-import Black.",
   [lifts] = "Missing or damaged lift data. Please re-import Black.",
   [street] = "Missing or damaged street data. Please re-import Black.",
   [switches] = "Missing or damaged Gym switch data. Please re-import Black.",
@@ -203,6 +211,25 @@ if rom then
   T.eq(#cached:member(credits,1), 432*16, "staff roll timeline")
   T.eq(#cached:member(creditTables,0), 7*24, "staff roll camera records")
   T.eq(#cached:member(creditTables,1), 4, "staff roll color records")
+  T.eq(cached:archive(stadium).count, 1, "stadium table count")
+  T.eq(#cached:member(stadium,0), 107*8, "stadium trainer records")
+  local deck = cached:archive(cruise)
+  T.eq(deck.count, 21, "Royal Unova deck map")
+  for index, size in pairs({[9]=49216,[18]=2084,[3]=552,[10]=176,[13]=117,[4]=552,[20]=113}) do
+    T.eq(#deck.member(index),size,"deck resource "..index)
+  end
+  local effect = cached:archive(castle)
+  T.eq(effect.count, 10, "castle effect archive")
+  for i,size in ipairs({3396,3612,264,196}) do
+    T.eq(#effect.member(5+i),size,"castle effect resource "..(5+i))
+  end
+  local league = cached:archive(statue)
+  T.eq(league.count, 26, "League statue archive")
+  for i,count in ipairs({61,181}) do
+    local motion = Binary.reader(league.member(23+i))
+    T.check(motion.u32(0)==count and motion.u32(4)==0x10000 and motion.size==8+12*count,
+      "League statue motion "..i)
+  end
   local crowd = cached:archive(street)
   T.eq(crowd.count, 7, "street table count")
   local zones = Binary.reader(crowd.member(5))
@@ -213,17 +240,18 @@ if rom then
     local file = prefix .. Cart.fileFor(path)
     local original = fs.read(file)
     local chunks, reader = Binary.sections(original, "NARC")
-    -- Break a Nitro signature or shorten a raw table in the FAT.
+    -- Break a Nitro signature, motion count or raw table length.
     -- Preserve both the archive length and the declared member count.
-    local entry = chunks.BTAF.offset + 12 + 8
-    local rawTable = path == street or path == credits or path == creditTables
+    local index = ({[stadium]=0,[cruise]=20,[castle]=9,[statue]=25})[path] or 1
+    local entry = chunks.BTAF.offset + 12 + 8*index
+    local rawTable = path == street or path == credits or path == creditTables or path == stadium
     local offset = rawTable and entry + 4 or chunks.GMIF.dataOffset + reader.u32(entry)
     fs.write(file, original:sub(1, offset) .. string.char((reader.u8(offset)-1)%256) .. original:sub(offset+2))
     local retry = Cart.cached()
     T.raises(function() retry:archive(path) end, message, "damaged member in "..path)
     T.check(Contract.isReady("black") and fs.read(marker)==v4, "damage to "..path.." preserves startup")
     fs.write(file, original)
-    T.eq(retry:member(path, 1), cached:member(path, 1), "repair "..path)
+    T.eq(retry:member(path, index), cached:member(path, index), "repair "..path)
   end
   T.eq(cached:archive(props).count, 102, "Musical prop archive")
   T.eq(#cached:member(props, 101), 3000, "Musical prop records")
