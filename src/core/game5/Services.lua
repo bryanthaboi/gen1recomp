@@ -2,6 +2,7 @@
 -- crossed a midnight or month boundary while the application was closed.
 local DSHooks = require("src.mods.DSHooks")
 local DSWorld = require("src.mods.DSWorld")
+local BlackCity = require("src.core.game5.field.BlackCity")
 local Services = {}
 local function state(p)
   if not p.services then
@@ -68,6 +69,7 @@ function Services.visit(g,now)
   if s.strength~=p.map then s.strength=nil end
   local z=g.field.zone and g.field:zone(p.map)
   if not z or not z.warps then return end
+  BlackCity.visit(g,z.id,os.date("*t",p.clock.last))
   if destination(g.field,z) then s.visited[z.id]=true end
   if z.matrix.owners or not z.encounter then
     s.escape=nil
@@ -304,7 +306,8 @@ function Services.interact(g,kind,x,y)
       g:say(line(7))
     end
     g:say(line(8))
-  elseif obj and obj.model==77 and field:zone(p.map).area==211 then
+  elseif obj and obj.model==77 and field:zone(p.map).area==211
+    and not require("src.core.game5.script.Shops").available(g.cart) then
     require("src.core.game5.Apps").shop(g)
   elseif obj and obj.script==2201 then care(g)
   elseif obj and obj.script==10004 and obj.model==108 then
@@ -347,6 +350,7 @@ function Services.valid(p,battle,field)
   if s.activities~=nil and not require("src.core.game5.activities.Desk").valid(s.activities,battle) then
     return false
   end
+  if s.city~=nil and not BlackCity.valid(s.city) then return false end
   for _,key in ipairs({"signs","warps"}) do
     if s[key]~=nil and type(s[key])~="table" then return false end
     for map,signs in pairs(s[key] or {}) do

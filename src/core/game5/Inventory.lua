@@ -91,14 +91,19 @@ function Inventory.icon(cart,id)
   return r.u16(at),r.u16(at+2)
 end
 
-function Inventory.buy(cart,p,id,n)
+-- A shop may set its own price or charge Battle Points.
+function Inventory.buy(cart,p,id,n,price,points)
   local info=Inventory.info(cart,id)
-  if not valid(n,999) or not info or info.price==0 or info.pocket==4 then return false,"Not for sale." end
-  local amount=info.price*n
-  if amount>p.money then return false,"Not enough money." end
+  price=price or info and info.price
+  if not valid(n,999) or not info or price==0 or info.pocket==4 then return false,"Not for sale." end
+  if info.machine and (n>1 or Inventory.count(p,id)>0) then return false,"You already have that." end
+  local wallet,key=p,"money"
+  if points then wallet,key=points,"points" end
+  local amount=price*n
+  if amount>wallet[key] then return false,points and "Not enough BP." or "Not enough money." end
   local ok,reason=Inventory.add(p,id,n)
   if not ok then return false,reason end
-  p.money=p.money-amount
+  wallet[key]=wallet[key]-amount
   return true,"Purchased."
 end
 

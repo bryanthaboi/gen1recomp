@@ -55,10 +55,14 @@ local statue = "a/1/5/7"
 local musical = "a/0/4/7"
 local trades = "a/1/6/5"
 local terrain = "terrain_tables"
+local shops = "shop_tables"
+local residents, buildings = "a/1/5/4", "a/1/5/6"
 Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street, switches,
-  cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue, musical, trades, terrain}
+  cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue, musical, trades, terrain,
+  residents, buildings, shops}
 local creditsError = "Missing or damaged credits data. Please re-import Black."
 local musicalError = "Missing or damaged Musical data. Please re-import Black."
+local cityError = "Missing or damaged Black City data. Please re-import Black."
 -- Members with Nitro headers declare their own size. Raw tables use byte lengths.
 local layouts = {
   [Cart.rails] = {size=164308, count=34, message="Missing or damaged rail data. Please re-import Black."},
@@ -98,6 +102,10 @@ local layouts = {
     members={108,108,108,108,108,108,108,108,108,108,108,108,108}},
   [terrain] = {size=7298, message="Missing or damaged terrain data. Please re-import Black.",
     members={1974,5256}},
+  [shops] = {size=1170, message="Missing or damaged shop data. Please re-import Black.",
+    members={10,4,22,28,34,36,38,14,16,18,22,14,22,8,6,22,16,16,18,16,16,8,18,32,4,32,12,304,80}},
+  [residents] = {size=3996, count=37, message=cityError},
+  [buildings] = {size=149164, count=46, message=cityError},
   [statue] = {size=51428, message="Missing or damaged League statue data. Please re-import Black.",
     members={"BMD0","BMD0","BMD0","BMD0","BMD0","BMD0","BMD0","BMD0",
       "BTA0","BTA0","BTA0","BTA0","BTA0","BTA0","BTA0",
@@ -205,6 +213,12 @@ local function checkedArchive(path, bytes)
     assert(#roster == 276 and roster:byte(7) == layout.show-1 and #timeline == show.timelineSize)
     assert(adler32(roster) == show.rosterSum and adler32(timeline) == show.timelineSum)
   elseif path == Cart.rails then checkRails(archive)
+  elseif path == residents then
+    for i = 0, 29 do assert(#archive.member(i) == 48) end
+    assert(#archive.member(30) == 1024 and #archive.member(31) == 1024)
+    assert(#archive.member(32) == 56 and #archive.member(34) == 40)
+  elseif path == buildings then
+    for i = 0, 45 do assert(#archive.member(i) == ((i == 14 or i == 23) and 6172 or 3100)) end
   elseif path == props then assert(#archive.member(101) == 3000)
   elseif path == street then
     for i = 0, 4 do assert(#archive.member(i) == 50) end
@@ -234,6 +248,7 @@ function Cart.open(data)
       return roll
     end
     if path == terrain then return require("src.import.gen5.TerrainTables").extract(data) end
+    if path == shops then return require("src.import.gen5.ShopTables").extract(data) end
     if path ~= Cart.menuTables then return file(path) end
     if not tables then tables = require("src.import.gen5.MenuTables").extract(data) end
     return tables

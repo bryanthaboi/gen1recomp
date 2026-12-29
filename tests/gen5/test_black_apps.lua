@@ -116,11 +116,12 @@ local function run(fn,...)
   g.script=coroutine.create(fn)
   assert(coroutine.resume(g.script,g,...))
 end
-run(Apps.shop,{17})
-for _=1,3 do g:press("a") end
+local trade=require("src.core.game5.menu.Services").trade
+run(trade,{items={17}})
+for _=1,2 do g:press("a") end
 T.eq(p.money,2550,"cancel before purchase")
 g.buy=true
-for _=1,3 do g:press("a") end
+for _=1,2 do g:press("a") end
 T.check(p.money==2250 and p.potions==1,"shop confirms one purchase")
 g:press("b")
 run(Apps.pc)
