@@ -84,19 +84,20 @@ function App.open(game, kind)
   if self.prepare then self:prepare() end
   self.room = { y = -20, anim = 0, people = {} }
   local Scenes = require("src.core.game5.Scenes")
-  Scenes.cover(game, "field", 16)
+  if not kind.nested then Scenes.cover(game, "field", 16) end
   game.global, game.mode = self, "global"
-  game:music(MUSIC)
+  if not kind.quiet then game:music(MUSIC) end
   self:run(function() self:main() end)
   coroutine.yield()
-  Scenes.reveal(game, 16)
+  if not kind.nested then Scenes.reveal(game, 16) end
+  return self.outcome
 end
 
 function App:close()
   local game = self.game
   self.closed, self.leaving = true, true
   game.global = nil
-  game:music(require("src.core.game5.Story").fieldMusic(game))
+  if not self.quiet then game:music(require("src.core.game5.Story").fieldMusic(game)) end
 end
 
 function App:step(dt)

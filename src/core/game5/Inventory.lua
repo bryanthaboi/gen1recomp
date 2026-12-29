@@ -84,7 +84,7 @@ function Inventory.info(cart,id)
 end
 
 -- These act on the field and never on a Pokémon.
-local fieldItems={[78]=true,[94]=true,[466]=true,[442]=true,[447]=true,[450]=true,[465]=true,[471]=true}
+local fieldItems={[78]=true,[94]=true,[466]=true,[437]=true,[442]=true,[447]=true,[450]=true,[465]=true,[471]=true}
 
 function Inventory.usable(cart,id)
   local own=require("src.mods.DSMechanics").itemEffect(id)

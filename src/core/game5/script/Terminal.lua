@@ -1,6 +1,8 @@
 -- The counters of the Global Terminal, script member 870.
+local State = require("src.online.global.State")
 local Terminal = {}
 local DESK, WAIT, INSIDE = 870, 6, 0x966
+local CLUB = 869
 local LAUNCHER = 19
 local KINDS = { [0] = "Videos", "Photos" }
 
@@ -15,7 +17,7 @@ end
 function Terminal.install(C)
   local wireless = C[0x13b]
   C[0x13b] = function(s)
-    if s.member ~= DESK then return wireless(s) end
+    if s.member ~= DESK and s.member ~= CLUB then return wireless(s) end
     s:write(s:word(), 1)
   end
   C[0xdb] = function() end
@@ -48,6 +50,16 @@ function Terminal.install(C)
     if not kind or require("src.core.game5.global." .. kind).open(s.g) == false then later(s) end
   end
   C[0x166] = desk("Talks")
+  -- Whether the player has a Friend Code, and how many friends.
+  C[0x15f] = function(s) s:write(s:word(), State.of(s.g.player).friends and State.of(s.g.player).friends.code and 1 or 0) end
+  C[0x160] = function(s)
+    local friends = State.of(s.g.player).friends
+    s:write(s:word(), friends and #friends.list or 0)
+  end
+  C[0x161] = function(s)
+    s.limit.committed = true
+    require("src.core.game5.club.Club").open(s.g)
+  end
 end
 
 return Terminal

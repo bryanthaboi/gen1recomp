@@ -76,12 +76,13 @@ local dowsing, dark, darkShape = "a/1/9/5", "a/1/4/9", "a/0/7/4"
 local mail, summary, regulations, pcBoxes = "a/1/5/5", "a/0/7/8", "a/1/0/5", "a/1/1/6"
 local phrases, wordEntry = "phrase_tables", "a/0/4/3"
 local terminal, talks = "a/0/9/6", "a/1/4/4"
+local club, palPad = "a/0/8/9", "a/0/6/3"
 local reminder = "a/1/2/4"
 Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street, switches,
   cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue, musical, trades, terrain,
   babies, eggMoves, residents, buildings, shops, outbreaks, boards, news, boardModel, forecast, songLayers, ruins, collectors, storms, release, transform, ship, cutins, railMap,
   testResult, phrases, wordEntry, weather, weatherLight, terminal, townMap, readyList,
-  dowsing, dark, darkShape, mail, regulations, summary, pcBoxes, reminder, talks}
+  dowsing, dark, darkShape, mail, regulations, summary, pcBoxes, reminder, talks, club, palPad}
 local eggError = "Missing or damaged egg data. Please re-import Black."
 local boardError = "Missing or damaged bulletin board data. Please re-import Black."
 local creditsError = "Missing or damaged credits data. Please re-import Black."
@@ -194,6 +195,12 @@ local layouts = {
   [talks] = {size=134516, message="Missing or damaged Global Terminal data. Please re-import Black.",
     members={"RLCN","RLCN","RLCN","RLCN","RLCN","RGCN","RGCN","RGCN","RGCN","RGCN","RECN","RECN",
       "RCSN","RCSN","RCSN","RCSN","RCSN","RCSN","RCSN","RCSN","RCSN","RCSN","RNAN","RNAN"}},
+  [club] = {size=42088, message="Missing or damaged Wi-Fi Club data. Please re-import Black.",
+    members={"RLCN","RLCN","RGCN","RCSN","RCSN","RGCN","RECN","RNAN","RGCN","RECN","RNAN","RCSN",
+      "RECN","RNAN","RGCN","RGCN","RLCN","RCSN","RCSN","RLCN",4748,572,2704,2704}},
+  [palPad] = {size=44504, message="Missing or damaged Pal Pad data. Please re-import Black.",
+    members={"RLCN","RLCN","RLCN","RGCN","RGCN","RCSN","RCSN","RCSN","RCSN","RCSN","RCSN","RCSN","RCSN",
+      "RCSN","RCSN","RECN","RNAN"}},
   [railMap] = {size=20228, message="Missing or damaged subway map. Please re-import Black.",
     members={"RLCN","RGCN","RCSN","RCSN"}},
   [testResult] = {size=39764, message="Missing or damaged Battle Institute data. Please re-import Black.",

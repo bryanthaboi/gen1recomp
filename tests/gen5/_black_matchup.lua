@@ -36,6 +36,10 @@ end
 
 Services.open=function(g,screen,s)
   if not g.pick then return open(g,screen,s) end
+  if s.order then
+    for i=1,s.count do s.order[i]=i end
+    return "enter"
+  end
   s.screen,g.service,g.answer=screen,s,nil
   g.lists[#g.lists+1]=s
   while not g.answer do
