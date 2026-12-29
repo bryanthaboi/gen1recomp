@@ -404,7 +404,7 @@ local function fly(g,input,id)
   awaitMode("party")
   press("tab")
   awaitMode("services")
-  press("up")
+  for _=1,3 do press("down") end
   assert(g.service.index==4)
   press("z")
   local stops=field.destinations(g)

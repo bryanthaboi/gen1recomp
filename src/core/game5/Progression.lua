@@ -70,7 +70,24 @@ function Progression.reform(data,p,mon,form)
   if (mon.form or 0)==form then return end
   mon.form,mon.ability=form~=0 and form or nil,nil
   Progression.refresh(data,mon)
-  Party.register(p,mon)
+  if p then Party.register(p,mon) end
+end
+
+-- Shaymin leaves Sky Forme when night begins, overlay 10 0x0216a298, when
+-- it is frozen, overlay 93 0x021c29c2, and in the Day Care or a Box,
+-- overlay 21 0x021b67ec and overlay 135 0x021f62ea.
+function Progression.land(data,mon)
+  if mon.id~=492 or mon.form~=1 then return false end
+  Progression.reform(data,nil,mon,0)
+  return true
+end
+
+-- Overlay 91 0x021bdcc0.
+function Progression.bloom(g,mon)
+  if mon.id~=492 or mon.egg or (mon.form or 0)~=0 or mon.fateful~=true or mon.status==3
+    or Clock.period(g)>=3 then return false end
+  Progression.reform(g.battle.data,g.player,mon,1)
+  return true
 end
 
 local function newMoves(data,mon)

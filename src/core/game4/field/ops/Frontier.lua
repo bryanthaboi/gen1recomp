@@ -15,6 +15,9 @@ local Select = require("src.core.game4.frontier.Select")
 local Tower = require("src.core.game4.frontier.Tower")
 local Trainers = require("src.core.game4.frontier.Trainers")
 local Tutors = require("src.core.game4.frontier.Tutors")
+local Wifi = require("src.core.game4.frontier.Wifi")
+local WifiClub = require("src.core.game4.field.WifiClub")
+local WifiDesk = require("src.core.game4.frontier.WifiDesk")
 local pause = coroutine.yield
 
 -- Something in front of the field: open gets what to call when it is over.
@@ -37,7 +40,8 @@ end
 
 local function number(value) return value==true and 1 or value or 0 end
 
--- What the desk asks of the challenge. It gets the argument and the script.
+-- What the desk asks of the challenge. It gets the argument, the script and
+-- what the variable for the answer held.
 local desk = {
   [1]=function(tower,count,s) return Tower.partyFits(s.cart,s.p,count==0 and tower.count or count) end,
   [2]=function(_,_,s) App.restart({game=s.game}) end,
@@ -46,13 +50,16 @@ local desk = {
   [5]=function(_,_,s) home(s) end,
   [6]=function(_,_,s) s:flag(0x966,nil) end,
   [8]=function(_,mode,s) return Save.stat(s.p,mode*2+1) end,
-  [9]=function() return 0 end, -- no rank without a connection
-  [10]=function() return 1 end,
+  [9]=function(_,_,s) return Wifi.lost(s.p) end,
+  [10]=function(_,_,s) return Wifi.rank(s.p) end,
   [11]=function(_,on,s) Save.setFlag(s.p,5,on~=0) end,
   [12]=function(_,_,s) return Save.flag(s.p,5) end,
   [14]=function(_,_,s) return Tower.forfeit(s.p) end,
-  [15]=function() return 0 end, -- nobody has come over Wi-Fi
-  [16]=function() return 1 end, -- and nothing connects to it
+  [15]=function(_,_,s) return Wifi.of(s.p).room~=nil end,
+  [16]=function(_,kind,s,connected)
+    if connected~=WifiClub.connected then return 1 end
+    return screen(s,function(done) WifiDesk.open(s.game,kind,done) end)
+  end,
   [30]=function(tower,_,s)
     tower.chosen = screen(s,function(done) Select.open(s.game,"tower",tower.count,done) end)
   end,
@@ -67,7 +74,7 @@ local desk = {
   [38]=function(tower) tower:record(true) end,
   [39]=function(tower) tower:keep() end,
   [41]=function(tower,which)
-    return Trainers.sprite(tower.cart,Trainers.record(tower.cart,tower.opponents[which+1].id).class)
+    return Trainers.sprite(tower.cart,tower:class(which))
   end,
   [43]=function(tower) return tower.mode end,
   [45]=function(tower) return tower.palmer end,
@@ -78,7 +85,11 @@ local desk = {
   [51]=function(tower) return tower.ally end,
   [52]=function(tower) tower:draw() end,
   [53]=function(tower,which) return tower.slots[which+1] end,
-  [54]=function() return 0 end,
+  [54]=function(tower,_,s)
+    local up,ribbon = Wifi.won(s.p)
+    tower.ribbon = ribbon or tower.ribbon
+    return up
+  end,
   [55]=function(tower,which) return tower:sprite(which) end,
   [56]=function(tower) tower:invite() end,
   [57]=function(tower) return tower:shuffle() end,
@@ -160,9 +171,9 @@ end
 
 local Frontier = {screen=screen,ops={
   [258]={"LinkSyncClearPackets","",run=function() end}, -- nobody has sent any
-  [408]={"OpenBattleRoomResults","hh",run=function(s)
-    -- The list of leaders comes over Wi-Fi, so it is never asked for (419).
-    screen(s,function(done) Board.results(s.game,done) end)
+  [408]={"OpenBattleRoomResults","hh",run=function(s,leaders)
+    leaders = s:get(leaders)==1
+    screen(s,function(done) Board[leaders and "leaders" or "results"](s.game,done) end)
   end},
   [409]={"FrontierAssertCleared","",run=function() end},
   [410]={"FrontierFieldSystemInit","hh",run=function(s,resume,mode)
@@ -170,7 +181,7 @@ local Frontier = {screen=screen,ops={
   end},
   [411]={"FrontierFieldSystemFree","",run=function(s) s.game.frontier = nil end},
   [412]={"BattleTowerAction","hhh",run=function(s,action,value,var)
-    local result = assert(desk[action],"unknown action of the Battle Tower")(s.game.frontier,s:get(value),s)
+    local result = assert(desk[action],"unknown action of the Battle Tower")(s.game.frontier,s:get(value),s,s:get(var))
     if result~=nil then s:set(var,number(result)) end
   end},
   [413]={"BattleTowerGetAllyMonSpeciesAndMove","hhhh",run=function(s,ally,which,species,move)
@@ -183,13 +194,20 @@ local Frontier = {screen=screen,ops={
   -- Two systems: no script gets as far as 416 and 417 alone.
   [416]={"BattleTowerSendLinkData","hhh",run=function(s,_,_,var) s:set(var,1) end},
   [417]={"BattleTowerCheckLinkPartner","hh",run=function(s,_,var) s:set(var,0) end},
-  [418]={"GetBattleRoomLeadersRoom","hh",run=function(s,rank,room) s:set(rank,0) s:set(room,0) end},
-  [419]={"BattleRoomHasLeaders","h",run=function(s,var) s:set(var,0) end},
+  [418]={"GetBattleRoomLeadersRoom","hh",run=function(s,rank,room)
+    local list = Wifi.of(s.p).leaders or {rank=0,room=0}
+    s:set(rank,list.rank)
+    s:set(room,list.room)
+  end},
+  [419]={"BattleRoomHasLeaders","h",run=function(s,var)
+    local list = Wifi.of(s.p).leaders
+    s:set(var,list~=nil and #list.list>0)
+  end},
   [443]={"MsgBoxFrontierOpponentIntro","b",run=function(s,which)
     local tower = s.game.frontier
     if not tower then return end
     s:flush()
-    s.pending = Trainers.says(s.cart,tower.opponents[which+1].id,0)
+    s.pending = tower:says(which)
     s:flush()
   end},
   [444]={"MsgBoxFrontierBannedSpecies","bhhb",run=banned},

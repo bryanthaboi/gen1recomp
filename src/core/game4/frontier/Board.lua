@@ -9,6 +9,7 @@ local Page = require("src.core.game4.frontier.Page")
 local Save = require("src.core.game4.frontier.Save")
 local Sound = require("src.core.game4.field.Sound")
 local Widgets = require("src.core.game4.battle.Widgets")
+local Wifi = require("src.core.game4.frontier.Wifi")
 local Board = {}
 Board.__index = Board
 local floor = math.floor
@@ -36,10 +37,18 @@ function Board.open(game,mode,place,species,done)
   return self
 end
 
--- What the Wi-Fi rooms remember of the player. Without a connection that is
--- the first room and no win.
+-- What the Wi-Fi rooms remember of the player.
 function Board.results(game,done)
   local self=Page.open(Board,game,{wifi=true,state="records",text=Dialogue.new(game.cart)},done)
+  self:fade(false,1)
+  return self
+end
+
+-- The ones who won all of a room's battles, as they were last looked up. Where
+-- they live isn't known, so every home is an unregistered one.
+function Board.leaders(game,done)
+  local self=Page.open(Board,game,{wifi=true,pair=true,state="leaders",at=0,page=0,list=Wifi.of(game.player).leaders,
+    text=Dialogue.new(game.cart)},done)
   self:fade(false,1)
   return self
 end
@@ -101,6 +110,50 @@ end
 local function turn(self,by) self.page=(self.page+by)%(last(self)+1) end
 
 local states={}
+local NAMES,SHEETS=12,3
+-- src/application/battle_room_results.c:551
+function states.leaders(self,keys)
+  local function sheet(by,sound)
+    self.page=(self.page+by)%SHEETS
+    effect(self,sound)
+    flash(self,by<0 and "back" or "ahead")
+  end
+  local function leave()
+    effect(self,decide)
+    flash(self,"return","exit")
+  end
+  if keys.touch then
+    for i=0,NAMES-1 do
+      local x,y=21+i%3*72,56+floor(i/3)*24
+      if Page.within(keys.touch,x,y,x+69,y+15) then
+        self.at=i
+        return effect(self,Sound.select)
+      end
+    end
+    if Page.within(keys.touch,193,164,254,187) then self.at=NAMES return leave() end
+    for i=0,1 do
+      if Page.within(keys.touch,18+i*32,162,45+i*32,189) then return sheet(i*2-1,flip) end
+    end
+    return
+  end
+  if keys.b or keys.a and self.at==NAMES then return leave() end
+  local at,to=self.at,nil
+  if at==NAMES then to=keys.up and (self.from or NAMES-1)
+  elseif keys.up then to=at>=3 and at-3
+  elseif keys.down then
+    to=at+3<NAMES and at+3 or NAMES
+    if to==NAMES then self.from=at end
+  elseif keys.left or keys.right then
+    local column=at%3+(keys.right and 1 or -1)
+    self.at=at-at%3+column%3
+    if column~=column%3 then return sheet(keys.right and 1 or -1,Sound.select) end
+    return effect(self,Sound.select)
+  end
+  if to then
+    self.at=to
+    effect(self,Sound.select)
+  end
+end
 function states.records(self,keys)
   if keys.a or keys.b or Page.within(keys.touch,193,164,254,187) then
     effect(self,decide)
@@ -237,11 +290,45 @@ local function wifi(self)
   write(self,5,1,6,0)
   write(self,8,1,13,0)
   write(self,12,11,7,0)
-  write(self,14,20,7,16,"right","1")
+  write(self,14,20,7,16,"right",tostring(Wifi.rank(self.p)))
   write(self,Save.flag(self.p,12) and 10 or 9,11,13,0)
   write(self,15,18,13,48,"center",digits(Save.stat(self.p,9)))
   write(self,11,11,16,0)
   write(self,15,18,16,48,"center",digits(Save.stat(self.p,8)))
+end
+
+local function leaders(self)
+  local list=self.list
+  local function put(text,x,y,color,align,shadow)
+    self.fonts.regular:draw(text,x,y,{align=align,color=self.ink[color],shadow=self.ink[shadow or 2]})
+  end
+  put(self.text:message(28,17,{tostring(list.rank)}),40,8,15)
+  put(self.text:message(28,18,{"",("%03d"):format(list.room)}),164,8,15,"center")
+  put(self.text:message(28,19),40,24,15)
+  put(tostring(self.page+1),128,168,1,"right")
+  put(self.text:message(28,21),136,168,1,"center")
+  put(tostring(SHEETS),144,168,1)
+  for i=0,NAMES-1 do
+    local one=list.list[self.page*NAMES+i+1]
+    if one then put(one.name,24+i%3*72,56+floor(i/3)*24,one.gender==0 and 7 or 3,nil,one.gender==0 and 8 or 4) end
+  end
+end
+
+-- src/application/battle_room_results.c:902
+local function about(self,g)
+  self.views.upper=self.views.upper or Art.screen(self.cart,entries,8,9,10,{opaque=true})
+  g.draw(self.views.upper,0,0)
+  local one=self.at<NAMES and self.list.list[self.page*NAMES+self.at+1]
+  if not one then return end
+  write(self,one.gender==0 and 22 or 23,2,7,0,nil,one.name)
+  write(self,28,2,10,0)
+  write(self,31,2,12,0)
+  write(self,32,2,17,0)
+  local y=152
+  for line in (Wifi.greeting(self.cart,one).."\n"):gmatch("(.-)\n") do
+    write(self,line,2,y/8,0)
+    y=y+16
+  end
 end
 
 local function load(self)
@@ -257,6 +344,10 @@ end
 
 -- The background with the palettes of what is lit up or can't be chosen.
 local function ground(self)
+  if self.state=="leaders" then
+    self.views.leaders=self.views.leaders or Art.screen(self.cart,entries,4,5,7,{opaque=true})
+    return self.views.leaders
+  end
   if self.wifi then
     self.views.wifi=self.views.wifi or Art.screen(self.cart,entries,4,6,7,{opaque=true})
     return self.views.wifi
@@ -298,6 +389,14 @@ function Board:main(g)
   local x,y,seq=224,176,self.wifi and 2 or 1
   if self.state=="records" then
     if self.wifi then wifi(self) else records(self) end
+  elseif self.state=="leaders" then
+    leaders(self)
+    g.setColor(1,1,1)
+    for i=0,1 do
+      local lit=self.flash and self.flash.time<5 and self.flash.what==(i==0 and "back" or "ahead")
+      self.button.draw(3+2*i,self.time,40+32*i,176,lit and 1 or nil)
+    end
+    if self.at<NAMES then x,y,seq=56+self.at%3*72,64+floor(self.at/3)*24,7 end
   elseif self.state=="letters" then
     for i=0,LETTERS-1 do bold(self,self.text:message(19,56+i),32+i%7*32,40+floor(i/7)*32) end
     if self.letter<LETTERS then x,y,seq=32+self.letter%7*32,48+floor(self.letter/7)*32,2 end
@@ -321,6 +420,8 @@ function Board:main(g)
 end
 
 function Board:upper(g)
+  if not self.fonts then load(self) end
+  if self.state=="leaders" then return about(self,g) end
   g.draw(self.back,0,0)
   if self.state=="letters" or self.state=="species" then
     self.ui:partyMessage(self.text:message(19,42),self.p.settings and self.p.settings[6] or 0,27,4)

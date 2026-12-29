@@ -21,6 +21,7 @@ local groups = {{237,496},{751,468},{735,18},{721,124},{285,38},{286,38},{287,10
 local starts, at = {}, 0
 for _, group in ipairs(groups) do starts[group[1]], at = at, at + group[2] end
 Mail.greetings, Mail.sayings = starts[287], starts[290]
+Mail.trainer, Mail.feelings = starts[285], starts[289]
 local lifestyle = starts[288]
 Mail.sayingCount = 32
 

@@ -40,6 +40,15 @@ for _,ref in ipairs({{where="party",index=2},{where="box",box=1,index=4}}) do
   T.check(again and again.id==mon.id and again.level==mon.level and again.nature==mon.nature,"it opens as it was")
   T.eq(again and again.otName,"Hilbert","with its Trainer")
 end
+for _,more in ipairs({{},{pid=4294967295,shiny=true,metLocation=60001,metLevel=20,metOn={10,9,18}}}) do
+  local mon=game.battle:mon(495,20)
+  mon.pid,mon.shiny,mon.metLocation,mon.metLevel,mon.metOn=nil,nil,nil,nil,nil
+  for key,value in pairs(more) do mon[key]=value end
+  local again=cargo:open(cargo:pack(mon))
+  T.check(again and again.pid==more.pid and again.shiny==more.shiny and again.metLocation==more.metLocation
+    and again.metLevel==more.metLevel and (again.metOn and again.metOn[3])==(more.metOn and more.metOn[3]),
+    "it keeps where it was met and how it looks, or that nothing is known of it")
+end
 T.eq(cargo:refusal({where="party",index=6}),"missing","an empty place has nothing to give")
 local bad=cargo:pack(p.party[2])
 bad.id=9999
