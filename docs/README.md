@@ -13,10 +13,11 @@ editor, and developer setup live on the
 - [Running from source](guides/running-from-source.md)
 - [New features](new-features.md): what this port adds over the originals
 - [HeartGold](heartgold.md)
+- [SoulSilver](soulsilver.md)
 - [Black](black.md) and [saves](black.md#saves-and-upgrades)
-- [Building and testing HeartGold and Black together](johto-unova.md)
+- [Building and testing the DS games](johto-unova.md)
 - [Black playtest results](black-testing.md)
-- [HeartGold and Black test guest](heartgold-orbstack.md): the Linux container for DS checks
+- [DS test guest](heartgold-orbstack.md): the Linux container for DS checks
 
 ## Platforms
 
@@ -30,12 +31,12 @@ editor, and developer setup live on the
 ## Modding
 
 - [Modding overview](modding-overview.md)
-- [HeartGold and Black mod capabilities](mod-api-ds.md)
+- [DS mod capabilities](mod-api-ds.md)
 - [What Gen 4 and Gen 5 add](gen4-gen5-additions.md)
 - [Manifest and API reference](modding.md)
 
 ## Internals
 
-- [Developing HeartGold and Black](johto-unova-development.md)
+- [Developing the DS games](johto-unova-development.md)
 - [Architecture](architecture.md)
 - [Link security](link-security.md)

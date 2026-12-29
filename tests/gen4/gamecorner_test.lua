@@ -1,13 +1,12 @@
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/gamecorner_test.lua
+-- Set SOULSILVER_ROM or HEARTGOLD_ROM before running this test.
 -- The Game Corners of Goldenrod and Celadon and the Prize Corner, with their
 -- real scripts: the Coin Case, a visit to the table, every prize, and the man
 -- who tells the type of Hidden Power. The region is opened here, in memory.
-local T=require("tests.harness").suite("HeartGold Game Corners")
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom or rom=="" then T.finish();return end
-local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
+local Johto=require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label.." Game Corners")
+local cart=Johto.open()
+if not cart then return T.finish() end
+local silver=cart.version=="soulsilver"
 local Maps=require("src.core.game4.Maps")
 for id,row in pairs(Maps.all) do if Maps.region[id]=="gamecorner" then Maps[id]=row end end
 local Run=require("tests.gen4.support.field_run")
@@ -31,6 +30,7 @@ end
 
 local function start(coins,hasCase)
   local p=goldenrod(0,155)
+  p.version=cart.version
   p.coins=coins or 0
   if hasCase~=false then p.inventory[tostring(case)]=1 end
   local r=Run.new(cart,p)
@@ -134,7 +134,7 @@ local machines={
   [382]={{385,2000},{359,4000},{337,6000},{356,10000},{401,10000},{395,15000}},
 }
 local held={{251,1000},{265,1000},{276,1000},{277,1000}}
-local mons={[536]={{63,200},{23,700},{147,2100}},[382]={{122,3333},{133,6666},{137,9999}}}
+local mons={[536]={{63,200},{silver and 27 or 23,700},{147,2100}},[382]={{122,3333},{133,6666},{137,9999}}}
 local places={[536]={bank=603,items=4,mons=5,poor=2,full=5,party=6,put=10},
   [382]={bank=509,items=4,mons=5,poor=11,full=14,party=15,put=19}}
 for map,place in pairs(places) do

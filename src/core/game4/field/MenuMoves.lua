@@ -4,6 +4,7 @@
 --   script        the shared script that uses it, or
 --   use(game,i)   what starts it for the Pokémon in place i of the party. The
 --                 menu closes first unless it stays
+local BugContest = require("src.core.game4.field.BugContest")
 local Maps = require("src.core.game4.Maps")
 local Rope = require("src.core.game4.field.Rope")
 local Script = require("src.core.game4.field.Script")
@@ -22,10 +23,10 @@ local function alone(game)
   local flags = game.player.flags
   return flags["2401"] and company or flags["2409"] and notNow or nil
 end
--- The Safari Zone and the Pal Park.
+-- The Safari Zone, the Pal Park and the Bug-Catching Contest.
 local function park(game, only)
   local flags = game.player.flags
-  if flags["2417"] or not only and flags["2407"] then return notHere end
+  if flags["2417"] or not only and (flags["2407"] or BugContest.active(game.player)) then return notHere end
 end
 
 local function front(game)

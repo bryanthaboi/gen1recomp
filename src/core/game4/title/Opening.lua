@@ -106,8 +106,13 @@ local function scroll(image,x,y)
   end
 end
 
+-- Each copyright card takes its palette from the scene it fades into.
+local gold={top=6, bottom=7, topPal=0, bottomPal=1, maps={15,18,17,16}, sprite=24}
+local silver={top=8, bottom=9, topPal=2, bottomPal=3, maps={19,22,21,20}, sprite=28}
+
 -- src/intro_movie_scene_1.c:94
 local function sunrise(self,game,field)
+  local art=self.cart.version=="soulsilver" and silver or gold
   local g=love.graphics
   local t=floor(field/2)
   local moved=math.max(0,math.min(240,field-444))
@@ -117,21 +122,21 @@ local function sunrise(self,game,field)
       if t<110 then
         g.clear(0,0,0,1,0,1)
         local ev=31-math.min(31,floor(math.max(0,t-29)*31/60))
-        if i==1 then self:blend(self:image(4,14,0,false),ev)
-        else self:blend(self:image(5,13,1,false,256,256),ev,0,-128) end
+        if i==1 then self:blend(self:image(4,14,art.topPal,false),ev)
+        else self:blend(self:image(5,13,art.bottomPal,false,256,256),ev,0,-128) end
       else
         if t>=221 then
-          if i==1 then g.draw(self:image(6,15,0,true))
+          if i==1 then g.draw(self:image(art.top,art.maps[1],art.topPal,true))
           else
-            g.draw(self:image(7,18,1,true))
-            scroll(self:image(7,17,1,false,256,256),0,-floor(moved*16/240))
-            if t>=222 then animate(self,24,0,math.max(0,2*(t-223)),128,96) end
-            scroll(self:image(7,16,1,false,256,256),0,-floor(moved*32/240))
-            if t>=471 then animate(self,24,1,2*(t-471),128,96) end
+            g.draw(self:image(art.bottom,art.maps[2],art.bottomPal,true))
+            scroll(self:image(art.bottom,art.maps[3],art.bottomPal,false,256,256),0,-floor(moved*16/240))
+            if t>=222 then animate(self,art.sprite,0,math.max(0,2*(t-223)),128,96) end
+            scroll(self:image(art.bottom,art.maps[4],art.bottomPal,false,256,256),0,-floor(moved*32/240))
+            if t>=471 then animate(self,art.sprite,1,2*(t-471),128,96) end
           end
         end
         if i==2 and t<301 then
-          self:blend(self:image(5,13,1),31-floor(math.max(0,t-221)*31/80))
+          self:blend(self:image(5,13,art.bottomPal),31-floor(math.max(0,t-221)*31/80))
         end
         self:fade(1,Opening.level(t-560,65,0,16))
       end
@@ -143,7 +148,6 @@ end
 local flowerTimes={1,8,16,24,28,32,34,38,42,48}
 local function meadow(self,game,field)
   self.single=1
-  local g=love.graphics
   local t=floor((field-1)/2)
   local function moved(now)
     return truncate(192*clamp((now-56)/5)),

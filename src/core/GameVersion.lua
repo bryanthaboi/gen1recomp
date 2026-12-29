@@ -212,6 +212,16 @@ GameVersion.VERSIONS = {
     generation = 4, engine = "game4", cartShape = "nds", inGameSaves = true,
     cartShell = "#efaa34", cartLabel = "assets/labels/gold.png",
   },
+  soulsilver = {
+    id = "soulsilver", label = "SoulSilver", displayName = "Pokemon SoulSilver",
+    launcherName = "SoulSilver",
+    sha1 = "27a25c23aa1c0ecabe48a30a004b96c9dbc97730",
+    romSize = 128 * 1024 * 1024,
+    manifest = "tools/rom_manifest_soulsilver.json",
+    cachePrefix = "soulsilver/", saveSuffix = "_soulsilver",
+    generation = 4, engine = "game4", cartShape = "nds", inGameSaves = true,
+    cartShell = "#c9d4e2", cartLabel = "assets/labels/silver.png",
+  },
   black = {
     id = "black", label = "Black", displayName = "Black",
     launcherName = "Black",
@@ -228,7 +238,7 @@ GameVersion.VERSIONS = {
 local NO_FIXES = {}
 
 -- Launcher column order.
-GameVersion.ORDER = { "red", "blue", "yellow", "gold", "silver", "crystal", "firered", "leafgreen", "ruby", "sapphire", "emerald", "heartgold", "black" }
+GameVersion.ORDER = { "red", "blue", "yellow", "gold", "silver", "crystal", "firered", "leafgreen", "ruby", "sapphire", "emerald", "heartgold", "soulsilver", "black" }
 
 -- The DS games manage saves in-game and do not support custom carts, BOX
 -- or online play. ModTargets separately controls explicit mod support.

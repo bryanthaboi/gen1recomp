@@ -52,6 +52,8 @@ do
   game:keypressed("z")
   game:keyreleased("z")
   game:step(1 / 60)
+  for _=1,4 do game:step(1 / 60) end
+  T.check(game.namingScreen == screen, "idle Oak prompt keeps the active keyboard open")
   T.eq(table.concat(screen.name), "A", "fresh z press inside naming screen types 'A'")
 end
 

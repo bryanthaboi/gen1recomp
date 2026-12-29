@@ -153,7 +153,7 @@ function Show.new(b,user,target,move,dealt,effect,dolls)
         shadowHeight=back and 0 or Portrait.timing(cart,who.species,false).shadowHeight}
     end})
   if not ok then
-    print("HeartGold move pictures unavailable: "..tostring(result))
+    print((cart.label or "Johto").." move pictures unavailable: "..tostring(result))
     return
   end
   show.record,show.length,show.hit,show.sounds,show.user=result,result.length,result.hit,result.sounds,user

@@ -107,7 +107,12 @@ local function convert(cart,p,m,mode)
   if m.egg then error("Eggs cannot be transferred.",0) end
   local hg=p~=nil
   local species=number(m.species,1,493)
-  local version=hg and 7 or m.version
+  local version=m.version
+  if hg then
+    -- Cross-generation trades mark an unknown DS origin with zero.
+    version=m.metGame
+    if not version or version==0 then version=p.version=="soulsilver" and 8 or 7 end
+  end
   assert(origins[version])
   if not hg and m.language~=2 then error("Use an English box export.",0) end
   local pid=number(m.pid,0,4294967295,"Missing personality data.")
@@ -182,12 +187,12 @@ function Donor.read(cart,data,extension,mode)
     if row.reason then return nil,row.reason end
     return {row}
   end
-  if extension~="lua" then return nil,"Drop an HG .lua save or a boxed .pk4." end
+  if extension~="lua" then return nil,"Drop an HG/SS .lua save or a boxed .pk4." end
   local p=Serializer.decode(data,{maxBytes=Donor.limit,maxNodes=220000,maxDepth=24,
     maxStringBytes=16384,maxTableEntries=50000})
-  if not p or p.engine~="game4" or p.version~="heartgold" or p.schema~=1 or
+  if not p or p.engine~="game4" or (p.version~="heartgold" and p.version~="soulsilver") or p.schema~=1 or
       type(p.box)~="table" or (p.sprite~=0 and p.sprite~=97) then
-    return nil,"Use a HeartGold RECOMP save."
+    return nil,"Use a HeartGold or SoulSilver RECOMP save."
   end
   local list={}
   for slot=1,540 do

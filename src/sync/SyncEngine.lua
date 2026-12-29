@@ -45,6 +45,19 @@ end
 
 SyncEngine.unixSeconds = unixSeconds
 
+local function gen4(version)
+  return version == "heartgold" or version == "soulsilver"
+end
+
+-- A misplaced file must never be published or installed as the other
+-- edition. An older blob can omit the version and inherit its sync key.
+local function matchesScope(key, save)
+  if gen4(key) then
+    return save.engine == "game4" and (save.version == nil or save.version == key)
+  end
+  return save.engine ~= "game4" and not gen4(save.version)
+end
+
 local function saveApi()
   return require("src.core.SaveData")
 end
@@ -125,6 +138,7 @@ local function slotForPlaythrough(options, version, playthroughId)
   for slotId, id in pairs(byVersion or {}) do
     if id == playthroughId and tostring(slotId):match("^slot%d+$") then return version, slotId end
   end
+  if gen4(version) then return nil end
   local bestKey, bestSlot
   for key, byScope in pairs(root) do
     if key ~= version and cartOfScope(key) and type(byScope) == "table" then
@@ -149,7 +163,7 @@ local function slotKey(scopeKey, slotId)
     source = SaveData.readSlotSource(scopeKey, slotId)
   end
   local save = source and SaveData.decode(source)
-  if type(save) ~= "table" then return nil end
+  if type(save) ~= "table" or not matchesScope(scopeKey, save) then return nil end
   local id
   local scope = { key = scopeKey, cart = cart, version = scopeKey }
   if cart then
@@ -231,7 +245,7 @@ function SyncEngine.defaultSaves()
               source = SaveData.readSlotSource(scope.version, slot.id)
             end
             local save = source and SaveData.decode(source)
-            if type(save) == "table" then
+            if type(save) == "table" and matchesScope(scope.key, save) then
               local meta = type(save.meta) == "table" and save.meta or {}
               local id
               if scope.cart then
@@ -246,7 +260,7 @@ function SyncEngine.defaultSaves()
                   slot = slot.id,
                   playthroughId = id,
                   blob = source,
-                  recovered = wireVersion(save, scope) == "heartgold"
+                  recovered = gen4(wireVersion(save, scope))
                     and recovered(scope.key, slot.id, source) or nil,
                   meta = {
                     savedAt = unixSeconds(meta.savedAt)
@@ -291,6 +305,9 @@ function SyncEngine.defaultSaves()
       local SaveData = saveApi()
       local save = SaveData.decode(blob)
       if type(save) ~= "table" then return nil, "the downloaded save is unreadable" end
+      if not matchesScope(version, save) then
+        return false, "A downloaded save belongs to a different game. It was skipped."
+      end
       save.version = save.version or version
       local options = SaveData.loadOptions()
       local scopeKey, slotId, created
@@ -303,6 +320,9 @@ function SyncEngine.defaultSaves()
       if not slotId then
         local cartId = blobCart(save)
         if cartId then
+          if gen4(version) then
+            return false, "A Gen 4 save cannot be downloaded into a custom cart."
+          end
           if not cartInstalled(options, cartId) then
             return false, ("install the \"%s\" cart to receive its save")
               :format(cartId)
@@ -973,14 +993,14 @@ function SyncEngine:_planFrom(remoteState)
       else
         localChanged = liveStamp ~= stamp
       end
-      -- A HeartGold save whose last synced time isn't known, see
+      -- A Gen 4 save whose last synced time isn't known, see
       -- SyncState.sanitize, or that was read from a backup. It may hold progress
       -- that no other device has, or be older than the cloud's copy, so compare
       -- and ask. Never remove it.
-      local unsure = entry.version == "heartgold" and (stamp == nil or entry.recovered)
+      local unsure = gen4(entry.version) and (stamp == nil or entry.recovered)
       if unsure then localChanged = true end
       -- One older than what was synced is a backup that became the slot's file.
-      local older = entry.version == "heartgold" and liveStamp and stamp and liveStamp < stamp
+      local older = gen4(entry.version) and liveStamp and stamp and liveStamp < stamp
       local remoteRev = row and tonumber(row.rev)
       local remoteChanged = row ~= nil and remoteRev ~= knownRev
       local tomb = not row and type(tombs[key]) == "table" and tombs[key] or nil
@@ -1393,7 +1413,7 @@ function SyncEngine:_queueDownload(key, version, playthroughId, mode, knownRev, 
         return
       end
       local rev = tonumber(data.rev) or knownRev
-      if shownRev or version == "heartgold" and mode ~= "new" then
+      if shownRev or gen4(version) and mode ~= "new" then
         -- The game may have been started, played and saved while this was on
         -- its way. Such a save isn't the one to replace. Nor may a newer copy
         -- in the cloud stand in for the one the player chose.

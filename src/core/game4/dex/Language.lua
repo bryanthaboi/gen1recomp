@@ -11,7 +11,12 @@ function Language.flag(code)
 end
 function Language.name(flag) return banks[flag][1] end
 function Language.category(flag) return banks[flag][2] end
-function Language.words(flag) return banks[flag][3] end
+-- Overlay 18 selects the native description bank by edition. The foreign
+-- descriptions, species names and categories are common to both.
+function Language.words(flag,cart)
+  if flag==Language.english and cart and cart.version=="soulsilver" then return 804 end
+  return banks[flag][3]
+end
 
 function Language.foreign(mon) return mon.language~=nil and mon.language~=2 end
 

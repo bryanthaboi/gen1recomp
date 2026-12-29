@@ -9,7 +9,7 @@ UnifiedWorld.METHODS = {
   "npc", "queueScript", "startWildBattle", "invalidateMap",
 }
 
--- HeartGold and Black only.
+-- DS games only.
 UnifiedWorld.DS_METHODS = { "describe", "bag", "useItem", "picture", "townMap", "isBusy" }
 UnifiedWorld.ALL = {}
 
@@ -19,7 +19,7 @@ for _, name in ipairs(UnifiedWorld.METHODS) do
   UnifiedWorld.ALL[#UnifiedWorld.ALL + 1] = name
 end
 for _, name in ipairs(UnifiedWorld.DS_METHODS) do
-  METHOD_SET[name], DS_ONLY[name] = true, "only on HeartGold and Black"
+  METHOD_SET[name], DS_ONLY[name] = true, "only on HeartGold, SoulSilver and Black"
   UnifiedWorld.ALL[#UnifiedWorld.ALL + 1] = name
 end
 local MODULES = {

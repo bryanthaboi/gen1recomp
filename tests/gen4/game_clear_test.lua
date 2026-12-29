@@ -1,12 +1,13 @@
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/game_clear_test.lua
+-- Set HEARTGOLD_ROM or SOULSILVER_ROM before running.
 -- After the Champion: the real script of the Hall of Fame, the registration,
 -- the save, the credits, the title and waking up in the bedroom. Then a second
 -- win, a win over Red, a disk that is full, the PC's list and the boards.
 -- The whole game runs with its own title and saves, on a disk in memory and
 -- with nothing drawn. The League's maps are opened here only.
-local T=require("tests.harness").suite("HeartGold Hall of Fame and credits")
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom or rom=="" then T.finish();return end
+local Johto=require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label.." Hall of Fame and credits")
+local cart,bytes=Johto.open()
+if not cart then T.finish();return end
 local check,eq=T.check,T.eq
 local Maps=require("src.core.game4.Maps")
 for id,row in pairs(Maps.all) do
@@ -42,7 +43,7 @@ love={graphics=graphics,image={newImageData=function() return thing end},filesys
       for name in pairs(files) do list[#list+1]=name:match("^"..dir.."/([^/]+)$") end
       return list
     end,
-    getIdentity=function() return "heartgold-test-clear" end,
+    getIdentity=function() return cart.version.."-test-clear" end,
     getSaveDirectory=function() return "/nowhere" end,getSource=function() return "." end,
     getSourceBaseDirectory=function() return "." end,isFused=function() return false end},
   window=setmetatable({getMode=function() return 1024,768,{} end,getDPIScale=function() return 1 end},
@@ -53,11 +54,8 @@ love={graphics=graphics,image={newImageData=function() return thing end},filesys
   timer={getTime=os.clock,getDelta=function() return 1/60 end},math={random=math.random},data=quiet(),
   getVersion=function() return 11,5,0 end}
 
-local file=assert(io.open(rom,"rb"))
-local bytes=file:read("*a")
-file:close()
 local Cart=require("src.import.gen4.Cart")
-Cart.cached=function() return Cart.open(bytes) end
+Cart.cached=function(version) return Cart.open(bytes,version) end
 local heard,gone={},{}
 package.loaded["src.core.game4.Audio"]={new=function()
   return setmetatable({play=function(_,id) heard[#heard+1]=id end,effect=function(_,id) heard[#heard+1]=id end,
@@ -80,7 +78,7 @@ end
 
 local function boot()
   SaveData.resetSlotState()
-  local game=require("src.core.Game4").new()
+  local game=require("src.core.Game4").new(cart.version)
   game.returnToLauncher=function() end
   game:load()
   return game
@@ -132,6 +130,7 @@ end
 local ROOM,BEDROOM=306,64
 local function champion(starter)
   local p=goldenrod(97,starter)
+  p.version=cart.version
   p.party={{species=152,level=50,moves={33},isStarter=true},{species=175,egg=true,eggCycles=3,moves={33}},
     {species=98,level=20,moves={11},otId=77,ot="KIM"}}
   p.map,p.x,p.z,p.y,p.dir,p.travel=ROOM,6,22,nil,"up",nil
@@ -162,7 +161,7 @@ eq(p.flags["2456"],true,"FLAG_UNK_998 on the first win")
 eq(p.flags["2430"],true,"FLAG_UNK_97E")
 check(not p.flags["607"],"FLAG_UNK_25F: the way to Red is free")
 for _,back in ipairs({{578,"Ho-Oh"},{716,"Pryce"},{722,"Rayquaza"},{773,"Mewtwo"},{774,"Articuno"},{775,"Moltres"},
-    {450,"Sudowoodo"},{483,"the red Gyarados"},{0x18B,"Kyogre"}}) do
+    {450,"Sudowoodo"},{483,"the red Gyarados"},{0x18B,cart.version=="soulsilver" and "Groudon" or "Kyogre"}}) do
   check(not p.flags[tostring(back[1])],"Back again: "..back[2])
 end
 for _,away in ipairs({{579,"Lugia, who was caught"},{663,"Zapdos, before the Earth Badge"},{782,"Suicune"},
@@ -197,6 +196,8 @@ for name in pairs(files) do if name:find("saves/",1,true) then before=before+1 e
 eq(before,0,"Not before the message is there")
 check(run(game,1200,function() return pc.scene end),"And the credits come up")
 check(getmetatable(pc.scene)==Credits,"The credits")
+local heading=game.dialogue:message(440,pc.scene.text[1].message,nil,true)
+check(heading:find(Johto.label,1,true),"the credits name the cartridge")
 check(said(heard,1562),"With the sound of a save")
 
 -- 3. Turning the game off here loses nothing.

@@ -17,21 +17,21 @@ local fade = 12
 function Delete.held() return Input.state and Input:isDown("b") and Input:isDown("select") and Input:isDown("up") end
 
 -- The syncing service must not bring the adventure back.
-local function erase()
-  local slot = SaveData.activeSlot("heartgold")
+local function erase(version)
+  local slot = SaveData.activeSlot(version)
   if not slot then
     -- With no slot left the last adventure was saved without one. It gets one
     -- now, as at the next launch.
     SaveData.refreshSlotResolution()
-    slot = SaveData.activeSlot("heartgold")
+    slot = SaveData.activeSlot(version)
     if not slot then return true end
   end
   local eng, key
   pcall(function()
     eng = require("src.sync.SyncEngine").shared()
-    key = eng and eng.saves and eng.saves.keyForSlot and eng.saves.keyForSlot("heartgold", slot)
+    key = eng and eng.saves and eng.saves.keyForSlot and eng.saves.keyForSlot(version, slot)
   end)
-  local ok, why = SaveData.deleteSlot("heartgold", slot)
+  local ok, why = SaveData.deleteSlot(version, slot)
   if ok and eng and key then pcall(eng.noteSaveDeleted, eng, key) end
   return ok, why
 end
@@ -77,8 +77,8 @@ function Delete:run()
       self:show(self.text:message(bank, 2))
       self.ball = self.tick
       Screen.frames(3)
-      local ok, why = erase()
-      if not ok then Logger.warn("HeartGold's saved data was not deleted: %s", tostring(why)) end
+      local ok, why = erase(self.game.version or self.game.cart.version)
+      if not ok then Logger.warn("%s's saved data was not deleted: %s", self.game.label or "HeartGold", tostring(why)) end
       self.ball = nil
     end
   end

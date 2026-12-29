@@ -162,6 +162,11 @@ function Materials.new(cart, model)
     add(self, cart:member("a/0/4/6", 29), "BTP0", "PAT0", "PT", 12, 8, pattern)
   elseif model == 38 then
     add(self, cart:member("a/0/4/6", 40), "BTP0", "PAT0", "PT", 12, 8, pattern)
+  elseif model == 20 then
+    -- SoulSilver Lugia title model: BTP0 (23) has 0 tracks (empty), and
+    -- BMA0 (24) follows it instead of preceding it like Ho-Oh (28/29).
+    self = Materials.textureAnimation(cart:member("a/0/4/6", 22))
+    add(self, cart:member("a/0/4/6", 24), "BMA0", "MAT0", "AM", 8, 20, materialColor)
   else
     error("Unknown title model")
   end

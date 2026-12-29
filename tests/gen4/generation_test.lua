@@ -1,5 +1,6 @@
 package.path="./?.lua;./?/init.lua;"..package.path
-local T=require("tests.harness").suite("HeartGold generation")
+local Johto=require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label.." generation")
 local Rng=require("src.core.game4.Rng")
 local Identity=require("src.core.game4.Identity")
 
@@ -17,12 +18,9 @@ T.eq(id.pid,0x22221111,"the low half comes first")
 T.same(id.ivs,{31,31,31,1,2,3},"then two words of IVs")
 T.eq(at,4,"four numbers in all")
 
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom or rom=="" then return T.finish() end
+local cart=Johto.open()
+if not cart then return T.finish() end
 love=setmetatable({},{__index=require("tests.love_stub")})
-local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
 local EventMons=require("src.core.game4.EventMons")
 local HeartGoldMon=require("src.save_convert.ds.HeartGoldMon")
 local Mon=require("src.save_convert.ds.Mon")
@@ -33,7 +31,7 @@ local SaveCheck=require("src.core.game4.SaveCheck")
 local Shiny=require("src.core.game4.battle.Shiny")
 
 local function player()
-  local p=Profile.new(0,"ETHAN")
+  local p=Profile.new(0,"ETHAN",cart.version)
   SaveCheck.prepare(cart,p)
   p.map=60
   return p
@@ -92,6 +90,13 @@ do
     T.check(again.pid==pid and again.otId==p.secretId*65536+p.trainerId and again.terrain==2,"its numbers are written")
     T.eq(Mon.pack(Mon.encode(again)),data,"and read back the same")
     local home=HeartGoldMon.fromRaw(cart,p,raw)
+    local origin=cart.version=="soulsilver" and 8 or 7
+    T.eq(again.origin,origin,"native catch uses its own cartridge")
+    T.eq(home.metGame,nil,"native origin stays implicit")
+    raw.origin=15-origin
+    local visitor=HeartGoldMon.fromRaw(cart,p,raw)
+    T.eq(visitor.metGame,raw.origin,"a traded catch retains its original edition")
+    T.eq(HeartGoldMon.toRaw(cart,p,visitor).origin,raw.origin,"origin survives another export")
     for _,key in ipairs({"species","pid","level","item","ball","metLocation","metLevel","metDate","metTerrain","otId","nature"}) do
       T.eq(home[key],kept[key],"after a cartridge: "..key)
     end

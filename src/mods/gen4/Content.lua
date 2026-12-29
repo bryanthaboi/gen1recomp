@@ -1,4 +1,6 @@
 local DSContent = require("src.mods.DSContent")
+local Cart = require("src.import.gen4.Cart")
+local Language = require("src.core.game4.dex.Language")
 local DSMaps = require("src.mods.DSMaps")
 local MoveScript = require("src.core.game4.battle.MoveScript")
 local Dialogue = require("src.core.game4.Dialogue")
@@ -46,7 +48,7 @@ function species.read(ctx, number)
   ctx.dex = ctx.dex or DexData.new(ctx.game.cart, {})
   local dex = ctx.dex
   local height, weight = dex:measure("height", number), dex:measure("weight", number)
-  out.dexEntry = { kind = words(ctx, 816, number), text = words(ctx, 803, number),
+  out.dexEntry = { kind = words(ctx, 816, number), text = words(ctx, Language.words(Language.english, ctx.game.cart), number),
     height = height, weight = weight, heightM = height / 10, weightKg = weight / 10 }
   return out
 end
@@ -87,7 +89,7 @@ function species.write.dexEntry(ctx, number, value, _, old)
   for key, part in pairs(value) do
     if part ~= old.dexEntry[key] then
       if key == "kind" then ctx:word(816, number, part)
-      elseif key == "text" then ctx:word(803, number, part)
+      elseif key == "text" then ctx:word(Language.words(Language.english, ctx.game.cart), number, part)
       else refuse("pokemon.dexEntry." .. tostring(key)) end
     end
   end
@@ -183,7 +185,6 @@ Content.trainers = DSContent.trainers({ path = info, teams = teams, names = 729,
   money = function(ctx, number, data) return Trainer.baseMoney(ctx.game.cart, number, data:u8(1)) end,
   pay = function(ctx, number, value) ctx:set("baseMoney", number, whole(value, 0, 255, "baseMoney")) end })
 
-local wild = "a/0/3/7"
 local grassChances = { 20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1 }
 local waterChances = { 60, 30, 5, 4, 1 }
 local rodChances = { 40, 30, 15, 10, 5 }
@@ -214,7 +215,7 @@ Content.encounters = { lists = {}, required = {}, order = { "grass", "water", "r
     return out
   end,
   read = function(ctx, map)
-    local data = ctx:edit(wild, Maps.all[map].land)
+    local data = ctx:edit(Cart.encounterArchive(ctx.game.cart), Maps.all[map].land)
     local grass = { rate = data:u8(0), times = {} }
     for period, time in ipairs(times) do
       local slots = {}
@@ -257,6 +258,7 @@ Content.encounters = { lists = {}, required = {}, order = { "grass", "water", "r
   end,
   write = {
     grass = function(ctx, map, value, _, old)
+      local wild = Cart.encounterArchive(ctx.game.cart)
       local bank = Maps.all[map].land
       local data, levels = ctx:edit(wild, bank), {}
       data:put8(0, DSContent.area(value, old.grass, "grass"))
@@ -278,6 +280,7 @@ Content.encounters = { lists = {}, required = {}, order = { "grass", "water", "r
     end } }
 for name, area in pairs(areas) do
   Content.encounters.write[name] = function(ctx, map, value, _, old)
+    local wild = Cart.encounterArchive(ctx.game.cart)
     local bank = Maps.all[map].land
     local data, rate = ctx:edit(wild, bank), DSContent.area(value, old[name], name)
     if value.times ~= nil then refuse("times of day outside grass") end
@@ -353,7 +356,7 @@ function Content.mapName(_, map) return Ids.map(map) end
 Content.maps = DSMaps.codec(DSMaps.gen4(function(_, map) return Maps.all[map].events end,
   function(_, map) return Maps.all[map].weather or 0 end), Content.map_songs)
 Content.icons = { value = true, lists = {}, open = true, count = 493, write = DSContent.icons,
-  read = function(ctx, number) return "heartgold/icons/" .. ctx:id("species", number) end }
+  read = function(ctx, number) return Cart.normalizeVersion(ctx.game.cart.version) .. "/icons/" .. ctx:id("species", number) end }
 
 local slots = setmetatable({}, { __index = function(_, slot) return "{" .. slot - 1 .. "}" end })
 local function messages(ctx, bank)

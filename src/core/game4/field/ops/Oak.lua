@@ -1,5 +1,6 @@
 -- Professor Oak: how full the Pokédex is (243 to 246), what he says to it
 -- (248), and whether the two Pokémon that he looks for are here (836).
+local Cart = require("src.import.gen4.Cart")
 local Actors=require("src.core.game4.Actors")
 local Binary=require("src.import.gen5.Binary")
 
@@ -45,11 +46,13 @@ return {ops={
   -- metGame is the number of the game one was met in, and only there if that
   -- was another one than this.
   [836]={"CheckKyogreGroudonInParty","h",run=function(s,to)
+    local own = Cart.gameVersionId(s.cart)
     local kyogre,groudon=false,false
     for _,mon in ipairs(s.p.party) do
       if not mon.egg and (mon.eggLocation or 0)==0 then
-        kyogre=kyogre or mon.species==382 and (mon.metGame or 7)==7
-        groudon=groudon or mon.species==383 and mon.metGame==8
+        local met = mon.metGame or own
+        kyogre=kyogre or mon.species==382 and met==7
+        groudon=groudon or mon.species==383 and met==8
       end
     end
     s:set(to,kyogre and groudon)

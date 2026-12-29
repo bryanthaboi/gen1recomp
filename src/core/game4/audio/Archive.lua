@@ -71,7 +71,7 @@ function Archive.new(data)
   local r = Binary.reader(data)
   local info, fat = r.u32(24), r.u32(32)
   assert(r.sub(0, 4) == "SDAT" and r.sub(info, 4) == "INFO" and r.sub(fat, 4) == "FAT ",
-    "invalid HeartGold sound archive")
+    "invalid Johto sound archive")
   return setmetatable({ r = r, info = info, fat = fat, banks = {}, waves = {}, instruments = {} }, Archive)
 end
 

@@ -2,6 +2,7 @@
 -- <name>.lua beside this one. It returns function(game,P,opts) with a table
 -- of phases, {needs,run,after} each, and names them in its first lines:
 --   -- Phases: olivine lighthouse       in order, letters and digits only
+--   -- SoulSilver: tidalbell lugia   replaces Phases for this edition
 --   -- Aside: refused                   can be played, but not on the way
 -- Legs not written yet are listed too and skipped until their file is there,
 -- so writing one takes no change here. from names the phase whose save a leg

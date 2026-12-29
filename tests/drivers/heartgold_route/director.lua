@@ -2,16 +2,18 @@
 -- The end of the takeover: the Card Key opens the Radio Tower's shutters, and
 -- Proton, Ariana and Archer are beaten on the way to the Director. Starts
 -- anywhere the walker can reach Goldenrod City from. Ends in Goldenrod's
--- Center with the Rainbow Wing.
+-- Center with the version’s Wing.
 local Inventory=require("src.core.game4.Inventory")
 local Fighter=require("tests.drivers.heartgold_route.fighter")
 local CENTER,MART,CITY=185,79,76
 local F1,F3,F4,F5,DECK,LIFT=112,187,188,189,190,447
-local CARD_KEY,RAINBOW_WING,TM11=475,483,338
+local CARD_KEY,TM11=475,338
 local WOMAN,PROTON,ARIANA,ARCHER=200,706,478,485
 
 return function(game,P)
   local p,walk=P.player,P.walk
+  local silver=game.version=="soulsilver"
+  local wing,received=silver and 482 or 483,silver and 0x94 or 0x93
   local function flag(id) return p.flags[tostring(id)]==true end
   local function var(id) return p.vars[tostring(id)] or 0 end
   local function shown(id)
@@ -57,7 +59,7 @@ return function(game,P)
     walk(DECK,8,4)
     P.shot("deck")
     P.talk("up")
-    assert(P.log[#P.log]==ARCHER and flag(0x93) and Inventory.count(p,RAINBOW_WING)==1,"The Rainbow Wing")
+    assert(P.log[#P.log]==ARCHER and flag(received) and Inventory.count(p,wing)==1,"The Director’s Wing")
     P.shot("wing")
     walk(DECK,8,13)
     lift(F5)
@@ -70,7 +72,7 @@ return function(game,P)
     walk(CENTER,8,13,"up")
   end,after=function()
     assert(P.at(CENTER,8,13) and p.hp==p.maxHp,"Rested in Goldenrod")
-    assert(var(0x4077)==5 and var(0x407A)==1 and flag(0x93) and not flag(0x99B) and flag(0x97D),"The takeover is over")
+    assert(var(0x4077)==5 and var(0x407A)==1 and flag(received) and not flag(0x99B) and flag(0x97D),"The takeover is over")
   end}
   return phases
 end

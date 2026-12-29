@@ -1,5 +1,6 @@
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/field_textures_test.lua
-local T = require("tests.harness").suite("HeartGold field textures")
+-- Set HEARTGOLD_ROM or SOULSILVER_ROM before running.
+local Johto = require("tests.gen4.support.johto")
+local T = require("tests.harness").suite(Johto.label .. " field textures")
 local FieldTextures = require("src.core.game4.field.FieldTextures")
 local Shading = require("src.core.game4.field.Shading")
 
@@ -38,11 +39,8 @@ local wall = {mesh={}, alpha=0.5}
 FieldTextures.apply({wall},nil,0,nil)
 T.eq(wall.material,nil,"untextured depth-test geometry remains untouched")
 
-local path = os.getenv("HEARTGOLD_ROM")
-if path and path ~= "" then
-  local f = assert(io.open(path,"rb"))
-  local cart = require("src.import.gen4.Cart").open(f:read("*a"))
-  f:close()
+local cart = Johto.open()
+if cart then
   local textures = FieldTextures.new(cart)
   local tick, offsets = textures:sample(1,0)
   T.eq(tick,30,"field updates run at half display rate")

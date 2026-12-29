@@ -267,7 +267,7 @@ return function(game,P)
     walk(CENTER,8,13,"up")
     -- A Box takes nobody with a capsule.
     local mon=p.party[1]
-    S.swap(1,250,CENTER,"Capsule")
+    S.swap(1,game.version=="soulsilver" and 249 or 250,CENTER,"Capsule")
     assert(p.party[1]==mon and mon.capsule==2)
     capsules(function(editor)
       key("right")

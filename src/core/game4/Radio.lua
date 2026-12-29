@@ -2,6 +2,7 @@
 -- shows (application/pokegear/radio). Everything heard or read comes from the
 -- player's own ROM. While a station is on, audio.radio holds the song it plays:
 -- it goes on in the field, and scripts ask for it (779 in ops/KantoRadio.lua).
+local Wild = require("src.core.game4.battle.Wild")
 local Art = require("src.core.game4.UiArt")
 local Binary = require("src.import.gen5.Binary")
 local Input = require("src.core.Input")
@@ -159,7 +160,7 @@ end
 local methods = {{20,2,36},{102,4,5},{122,4,2},{130,4,5},{150,4,5},{170,4,5}}
 
 local function wildSpecies(self,bank)
-  local r = Binary.reader(self.cart:member("a/0/3/7",bank))
+  local r = Wild.table(self.cart, bank)
   local all,fresh,known,caught = {},{},{},self.player.caught or {}
   local function add(at)
     local id = r.u16(at)

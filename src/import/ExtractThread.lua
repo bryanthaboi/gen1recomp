@@ -67,7 +67,7 @@ local ok, err = pcall(function()
           current = current, stageTotal = stageTotal,
         })
       end
-    end, romSha1)
+    end, romSha1, version)
   extractor:run()
 end)
 

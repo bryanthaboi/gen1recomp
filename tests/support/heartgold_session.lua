@@ -164,7 +164,7 @@ local function startScenario(opts)
   stubG4("field.Events", { new = function() return { enter = nop, update = nop } end })
   stubG4("field.Movement", { follow = nop, pose = function() return 0 end })
   stubG4("field.Phone", { stop = nop, ringing = no, update = nop, sound = nop, try = nop })
-  package.loaded["src.import.gen4.Cart"] = { cached = obj }
+  require("src.import.gen4.Cart").cached = function(version) return {version=version} end
 
   require("src.ui.Theme").load = nop
   require("src.render.Font").load = nop
@@ -304,10 +304,10 @@ local function startScenario(opts)
 
   -- Stub only RomImporter.new/isReady; keep real RomImporter:play & onComplete handoff
   local Rom = require("src.import.RomImporter")
-  Rom.isReady = function(v) return v == "red" or v == "blue" or v == "heartgold" end
+  Rom.isReady = function(v) return v == "red" or v == "blue" or v == "heartgold" or v == "soulsilver" end
   Rom.new = function(cb, rOpts)
     local self = setmetatable({
-      ready = { red = true, blue = true, heartgold = true },
+      ready = { red = true, blue = true, heartgold = true, soulsilver = true },
       onComplete = cb,
       tab = rOpts and rOpts.initialTab,
       activeCart = {},

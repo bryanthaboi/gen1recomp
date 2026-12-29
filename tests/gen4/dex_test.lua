@@ -1,5 +1,6 @@
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/dex_test.lua
-local T=require("tests.harness").suite("HeartGold Pokédex")
+-- Set HEARTGOLD_ROM or SOULSILVER_ROM before running.
+local Johto = require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label .. " Pokédex")
 local Screens=require("tests.gen4.support.screens")
 local Seen=require("src.core.game4.dex.Seen")
 local run,press,tap=Screens.run,Screens.press,Screens.tap
@@ -17,11 +18,8 @@ Seen.see(p,{species=172,gender=1})
 Seen.see(p,{species=172,gender=0,form=1})
 T.same(p.seenForms["172"],{1,2},"Pichu's sexes and the spiky ears count as forms")
 
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom or rom=="" then return T.finish() end
-local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
+local cart = Johto.open()
+if not cart then T.finish(); return end
 love=Screens.love()
 local Dex=require("src.core.game4.Dex")
 local Data=require("src.core.game4.dex.Data")
@@ -54,6 +52,14 @@ end
 -- before the National Pokédex.
 local q=player(false)
 local data=Data.new(cart,q)
+-- The region filter and the habitat map come from separate archives.
+-- Johto lists Caterpie in HeartGold and Weedle in SoulSilver.
+local localBug = cart.version == "soulsilver" and 13 or 10
+for _, bug in ipairs({10,13}) do
+  local habitats = data:areas(bug,1,0)
+  T.eq(data.regions:byte(bug+1)%2, bug == localBug and 1 or 0, "Johto filter for species " .. bug)
+  T.eq(#habitats, bug == localBug and 4 or 0, "Johto habitats for species " .. bug)
+end
 local function listed(national) return data:entries(national,data:search(national,Data.criteria())) end
 local johto=listed(false)
 T.eq(johto[4],155,"Cyndaquil is number 4 in Johto")
@@ -70,6 +76,39 @@ T.eq(closed(),1,"B leaves")
 
 dex,closed=open(player(true))
 T.check(dex.national,"the National Pokédex opens in its own order")
+do
+  local silver=cart.version=="soulsilver"
+  local Entry=require("src.core.game4.dex.Entry")
+  local kit=dex:kit()
+  local lines
+  local probe={text=kit.text,ui=kit.ui,print=function(_,value,_,y) if y==136 then lines=value end end}
+  -- The list passes an explicit language. Registration defaults to English.
+  local banks={[0]=810,silver and 804 or 803,806,807,808,809}
+  for language=0,5 do
+    lines=nil
+    Entry.text(dex,probe,249,true,language)
+    local expected=kit.text:message(banks[language],249,nil,true)
+    T.check(expected and expected~="" and lines==expected,"Lugia description, language "..language)
+  end
+  T.eq(dex:name(249,0),"ルギア","Japanese name from the cartridge font")
+  Entry.text(dex,probe,250,true)
+  T.eq(lines,kit.text:message(banks[1],250,nil,true),"newly registered Ho-Oh uses this edition")
+
+  local native,absent=silver and 37 or 58,silver and 58 or 37
+  local want=Data.criteria()
+  for region=0,1 do
+    want.area=region
+    local found={}
+    for _,id in ipairs(dex.data:search(true,want)) do found[id]=true end
+    T.check(found[native] and not found[absent],"Vulpix and Growlithe region filter "..region)
+    for time=0,2 do
+      local maps={}
+      for i,area in ipairs(dex.data:areas(native,time,region)) do maps[i]=area.map end
+      T.same(maps,region==0 and {40,41,152} or {15,16},"native locations, region "..region.." time "..time)
+      T.eq(#dex.data:areas(absent,time,region),0,"no locations from the other edition")
+    end
+  end
+end
 for _,dual in ipairs({true,false}) do
   -- Every button of the list and of each page, on one screen and on two.
   dex=open(player(true),dual)

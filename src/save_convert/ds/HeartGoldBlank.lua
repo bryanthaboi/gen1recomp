@@ -1,11 +1,12 @@
 local Crypt = require("src.save_convert.ds.Crypt")
+local Cart = require("src.import.gen4.Cart")
 local HeartGoldImage = require("src.save_convert.ds.HeartGoldImage")
 local Letters = require("src.save_convert.ds.HeartGoldMail")
 local Mon = require("src.save_convert.ds.Mon")
 local HeartGoldBlank = {}
 
 local EOS, NONE = 0xFFFF, 0xFFFFFFFF
-local HEARTGOLD, ENGLISH = 7, 2
+local ENGLISH = 2
 local EPOCH = 946684800
 
 local function names(v, at, count, stride)
@@ -18,7 +19,7 @@ function HeartGoldBlank.mon(size)
   return mons[size]
 end
 
-function HeartGoldBlank.mail(v, at) v:set(at, Letters.blank()) end
+function HeartGoldBlank.mail(v, at, cart) v:set(at, Letters.blank(cart)) end
 
 -- src/math_util.c:76
 local function scramble(seed)
@@ -38,11 +39,11 @@ function fill.SYSINFO(v, p, now)
 end
 
 -- src/player_data.c:9
-function fill.PLAYERDATA(v)
+function fill.PLAYERDATA(v, p, now, cart)
   v:put16(0, 1)
   names(v, 4, 1, 16)
   v:put8(0x1D, ENGLISH)
-  v:put8(0x20, HEARTGOLD)
+  v:put8(0x20, Cart.gameVersionId(cart))
 end
 
 -- src/party.c:29
@@ -94,7 +95,7 @@ function fill.DRESSUP(v)
 end
 
 -- src/mail.c:275
-function fill.MAILBOX(v) for i = 0, 19 do HeartGoldBlank.mail(v, i * 0x38) end end
+function fill.MAILBOX(v, p, now, cart) for i = 0, 19 do HeartGoldBlank.mail(v, i * 0x38, cart) end end
 
 -- src/friend_group.c:21
 function fill.FRIENDGROUP(v, p, now)
@@ -165,10 +166,10 @@ function fill.PALPAD(v) names(v, 0, 16, 0x88) end
 local areas = { [0] = { 0, 7, 1, 5, 3, 6 }, { 1, 8, 5, 6, 3, 7 }, { 5, 9, 6, 7, 3, 8 }, { 6, 10, 7, 8, 3, 9 },
   { 7, 2, 8, 9, 3, 10 }, { 8, 0, 9, 10, 3, 2 }, { 9, 1, 10, 2, 3, 0 }, { 10, 5, 2, 0, 3, 1 },
   { 2, 6, 0, 1, 3, 5 }, { 0, 2, 5, 7, 3, 9 } }
-function fill.SAFARI(v, p)
+function fill.SAFARI(v, p, now, cart)
   for i, area in ipairs(areas[(p.trainerId or 0) % 10]) do v:put8((i - 1) * 0x7A, area) end
   v:put8(0x5E2, 2)
-  v:put8(0x5E3, HEARTGOLD)
+  v:put8(0x5E3, Cart.gameVersionId(cart))
   v:fill(0x5E8, 16, 0xFF)
 end
 
@@ -206,9 +207,9 @@ function fill.PC(v)
   end
 end
 
-function HeartGoldBlank.new(p, now)
+function HeartGoldBlank.new(p, now, cart)
   local image = HeartGoldImage.new()
-  for name, run in pairs(fill) do run(image:chunk(name), p, now) end
+  for name, run in pairs(fill) do run(image:chunk(name), p, now, cart or p) end
   return image
 end
 

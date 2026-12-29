@@ -1,4 +1,4 @@
--- HeartGold title, main-menu window frames and Oak's trainer selection.
+-- HeartGold/SoulSilver title, main-menu window frames and Oak's trainer selection.
 -- Member numbers follow title_screen.c, main_menu.c and oaks_speech.c.
 local Animation = require("src.import.gen5.Animation")
 local Binary = require("src.import.gen5.Binary")
@@ -8,10 +8,15 @@ local TitleArt = {}
 local ARCHIVE = "a/0/4/6"
 local FRAMES, INTRO, MENU = "a/0/3/8", "a/1/2/0", "a/1/1/3"
 
+local function isSoulSilver(cart)
+  return cart and cart.version == "soulsilver"
+end
+
 -- Only the logo needs a tight crop. Its map has 64 extra off-screen rows.
 function TitleArt.logo(cart)
-  local tiles = Graphics.ncgr(cart:member(ARCHIVE, 3))
-  local palette = Graphics.nclr(cart:member(ARCHIVE, 4))
+  local ss = isSoulSilver(cart)
+  local tiles = Graphics.ncgr(cart:member(ARCHIVE, ss and 1 or 3))
+  local palette = Graphics.nclr(cart:member(ARCHIVE, ss and 2 or 4))
   local sections, r = Binary.sections(cart:member(ARCHIVE, 0), "RCSN")
   local map = assert(sections.NRCS, "Missing title screen map")
   local at = map.dataOffset
@@ -65,11 +70,14 @@ function TitleArt.logo(cart)
 end
 
 function TitleArt.background(cart)
+  if isSoulSilver(cart) then
+    return Art.screen(cart, ARCHIVE, 36, 37, 2, {opaque = true})
+  end
   return Art.screen(cart, ARCHIVE, 34, 35, 4, {opaque = true})
 end
 
 function TitleArt.credits(cart)
-  return Art.screen(cart, ARCHIVE, 15, 17, 4)
+  return Art.screen(cart, ARCHIVE, 15, 17, isSoulSilver(cart) and 2 or 4)
 end
 
 local function rgb(cart, path, id, index)

@@ -58,7 +58,7 @@ function Credits.new(game,how)
   local self = setmetatable({game=game,cleared=how.cleared,girl=how.girl,data=tables(game.cart),timer=0,ticks=0,
     page={number=0,line=2,state="shown",timer=0},backdrop=1,turn={count=0},flips=0,nameOnTop=true,
     scene=0,state="fadeIn",fade=Fade.new(30),keys={}},Credits)
-  self.text = {{message=0,x=0,y=70}}
+  self.text = {{message=game.cart.version=="soulsilver" and 1 or 0,heading=true,x=0,y=70}}
   self:nextScene()
   game.audio:play(theme,true)
   return self
@@ -218,10 +218,10 @@ local function panel(self,g,names)
   if names then
     for _,line in ipairs(self.text or {}) do
       local text = self.game.dialogue:message(bank,line.message,nil,true) or ""
-      if line.message == 0 then
+      if line.heading then
         -- The name of the game and its second line are centred.
         local first,rest = text:match("^([^\n]*)\n\n([^\n]*)")
-        local ink = art.color(0)
+        local ink = art.color(line.message)
         art.font:draw(first,120,line.y,{color=ink.color,shadow=ink.shadow,align="center"})
         art.font:draw(rest,120,line.y+32,{color=art.plain.color,shadow=art.plain.shadow,align="center"})
       else art.font:draw(text,24+line.x,line.y,art.color(line.message)) end

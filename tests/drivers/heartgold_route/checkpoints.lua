@@ -2,17 +2,19 @@
 -- the cached active slot. Recovery from damaged saves is a separate test.
 local Serializer=require("src.core.SaveSerializer")
 local M={}
-local dir="saves/heartgold"
-local flat="save_heartgold.lua"
+local GameVersion=require("src.core.GameVersion")
 
 function M.read(fs)
+  local version=GameVersion.get()=="soulsilver" and "soulsilver" or "heartgold"
+  local dir="saves/"..version
+  local flat="save_"..version..".lua"
   local function read(path)
     local bytes=assert(fs.read(path),"Cannot read "..path)
     return bytes,assert(Serializer.decode(bytes),"Invalid "..path)
   end
   local options={}
   if fs.getInfo("options.lua") then local _,o=read("options.lua");options=o end
-  local reg=options.saveSlots and options.saveSlots.heartgold or {list={}}
+  local reg=options.saveSlots and options.saveSlots[version] or {list={}}
   local slots={}
   for _,id in ipairs(reg.list) do
     assert(id:match("^slot%d+$") and not slots[id],"Invalid checkpoint id "..id)

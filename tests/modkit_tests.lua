@@ -511,10 +511,10 @@ end
 do
   local ds = root .. "/ds_probe"
   out, code = run(("%s tools/modkit.py scaffold ds_probe --dest %q " ..
-    "--games heartgold,gen5 --api 3 --experimental"):format(python, root))
+    "--games heartgold,soulsilver,gen5 --api 3 --experimental"):format(python, root))
   check(code == 0, "API 3 DS scaffold succeeds: " .. out)
   out, code = validate(ds, "--strict")
-  check(code == 0, "DS starter validates on both hosts: " .. out)
+  check(code == 0, "DS starter validates on all three hosts: " .. out)
   write(ds .. "/main.lua", [[
 return function(mod)
   if mod.generation == 4 then error("Johto probe") end
@@ -522,7 +522,8 @@ return function(mod)
 end
 ]])
   out, code = validate(ds)
-  check(code ~= 0 and out:find("Johto probe", 1, true) and out:find("Unova probe", 1, true),
+  check(code ~= 0 and out:find("Johto probe", 1, true) and out:find("Unova probe", 1, true)
+    and out:find("soulsilver: ", 1, true) and out:find("heartgold: ", 1, true),
     "validate runs experimental entry on each declared DS host: " .. out)
   out, code = run(("%s tools/modkit.py pack %q -o %q --base fixture")
     :format(python, ds, root .. "/ds_probe.modpkg"))

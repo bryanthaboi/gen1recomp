@@ -5,6 +5,7 @@ local Art = require("src.core.game4.UiArt")
 local Maps = require("src.core.game4.Maps")
 local Movement = require("src.core.game4.field.Movement")
 local DSPipelines = require("src.mods.DSPipelines")
+local MotionBlur = require("src.core.game4.field.MotionBlur")
 local Wipes = {}
 Wipes.__index = Wipes
 local floor, min, max = math.floor, math.min, math.max
@@ -132,7 +133,8 @@ end
 function Wipes:update(dt)
   self.tick=self.tick+dt*Movement.rate
   if self.tick+1e-6<Wipes.over(self.kind)+3 then return false end
-  for _,name in ipairs {"image","lower","live","before","mixed","depth","back","front"} do
+  if self.blur then self.blur:release(); self.blur=nil end
+  for _,name in ipairs {"image","lower","live","depth","back","front"} do
     if self[name] then self[name]:release(); self[name]=nil end
   end
   return true
@@ -168,25 +170,12 @@ local function drawWaves(self,g,tick)
   end
 end
 
--- field_motion_blur.c: the DS captures the picture together with the capture
--- before it, five bits a color, and shows that. The parts make more than a
--- whole, so whatever holds still gets brighter.
-local blur = [[
-  uniform Image before;
-  uniform vec2 parts;
-  vec4 effect(vec4 color, Image picture, vec2 uv, vec2 screen) {
-    vec3 a = floor(Texel(picture, uv).rgb * 31.0 + 0.5);
-    vec3 b = floor(Texel(before, uv).rgb * 31.0 + 0.5);
-    return vec4(min(vec3(31.0), floor((a * parts.x + b * parts.y + 8.0) / 16.0)) / 31.0, 1.0);
-  }
-]]
-
 local function capture(self,g,tick)
   local game,plan=self.game,plans[self.kind]
   local map=game.player.map
   if not self.live then
-    self.live,self.before,self.mixed,self.depth=canvas(),canvas(),canvas(),canvas("depth24")
-    self.shader=self.shader or g.newShader(blur)
+    self.live,self.depth=canvas(),canvas("depth24")
+    self.blur=MotionBlur.new(plan.blur)
     self.cast=game:cast()
   end
   g.push("all")
@@ -199,16 +188,8 @@ local function capture(self,g,tick)
     scene:draw(map,self.cast[1].x,self.cast[1].z,self.cast,game.time)
   end,function() scene:overlay() end,true)
   scene.shot=nil
-  g.reset()
-  self.before,self.mixed=self.mixed,self.before
-  g.setCanvas(self.mixed)
-  g.setBlendMode("replace","premultiplied")
-  g.setShader(self.shader)
-  self.shader:send("before",self.before)
-  -- The first one is a plain copy.
-  self.shader:send("parts",tick>blurAt and plan.blur or {16,0})
-  g.draw(self.live)
   g.pop()
+  self.blur:capture(self.live,tick)
 end
 
 function Wipes:draw()
@@ -236,7 +217,7 @@ function Wipes:draw()
       -- Every tick leaves its trace, even one that no frame showed.
       for at=max(self.seen or blurAt-1,tick-4)+1,tick do capture(self,g,at) end
       self.seen=tick
-      g.draw(self.mixed)
+      g.draw(self.blur.current)
     end
     cover(g,color,Wipes.brightness(self.kind,tick)/16)
   end

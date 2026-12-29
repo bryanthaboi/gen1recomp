@@ -58,8 +58,10 @@ end
 local function search(self, route)
   self:pause(3)
   self.waiting = true
-  local job, offers, stopped = GiftFeed.fetch("heartgold"), {}, false
-  local frames, answer, gifts = 0, "pending", nil
+  local ver = self.game.version or self.player.version or "heartgold"
+  local job, offers = GiftFeed.fetch(ver), {}
+  local frames, answer = 0, "pending"
+  local stopped, gifts
   repeat
     coroutine.yield()
     frames = frames + 1

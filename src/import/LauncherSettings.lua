@@ -202,11 +202,11 @@ end
 
 -- The DS in-game menus share these ladders with the launcher.
 -- Inherit each shared volume until a per-game value has been selected.
-function LauncherSettings.audioRows(opts, gen)
+function LauncherSettings.audioRows(opts, gen, version)
   local Volume = require("src.core.ds.Volume")
   local function volumeRow(shared)
-    local key = Volume.key(gen,shared)
-    local function level() return Volume.get(opts,gen,shared) end
+    local key = Volume.key(gen,shared,version)
+    local function level() return Volume.get(opts,gen,shared,version) end
     return {
       value = function() return volLabel(level()) end,
       step = function(dir) opts[key] = stepVolume(level(), dir); return true end,
@@ -221,7 +221,7 @@ function LauncherSettings.audioRows(opts, gen)
   }
 end
 
-local function coreRows(opts, hooks, gen)
+local function coreRows(opts, hooks, gen, version)
   local rows = {}
   local function add(label, value, step)
     rows[#rows + 1] = { label = label, value = value, step = step }
@@ -288,7 +288,7 @@ local function coreRows(opts, hooks, gen)
     ladder(opts, "uiLayout",
       { { "centered", "CENTERED" }, { "dynamic", "DYNAMIC" } }, "centered"))
 
-  local audio = LauncherSettings.audioRows(opts, gen)
+  local audio = LauncherSettings.audioRows(opts, gen, version)
   add(Strings("MUSIC VOL"), audio.musicVol.value, audio.musicVol.step)
   add(Strings("SFX VOL"), audio.sfxVol.value, audio.sfxVol.step)
   add(Strings("MUSIC FILTER"),
@@ -468,7 +468,7 @@ local function discoverModSchemas(opts, version)
   local okJson, Json = pcall(require, "src.link.Json")
   local okMan, Manifest = pcall(require, "src.mods.Manifest")
   if not (okJson and okMan) then return out end
-  local ds = version == "heartgold" or version == "black"
+  local ds = ModTargets.isDsHost(version)
   local runtime
   local function runtimeSchema(m)
     if not runtime then
@@ -887,7 +887,7 @@ function LauncherSettings.open(hooks, version)
     }
   else
     sections = {
-      { title = Strings("Game Options"), rows = coreRows(opts, hooks, gen) },
+      { title = Strings("Game Options"), rows = coreRows(opts, hooks, gen, version) },
     }
   end
   local launcher = {
