@@ -3,6 +3,7 @@
 local DSHooks = require("src.mods.DSHooks")
 local DSWorld = require("src.mods.DSWorld")
 local BlackCity = require("src.core.game5.field.BlackCity")
+local TownMap = require("src.core.game5.menu.TownMap")
 local Services = {}
 local function state(p)
   if not p.services then
@@ -54,7 +55,11 @@ end
 
 -- Travel uses the outdoor zone's own start coordinate. A map becomes a
 -- destination on arrival if it has a Center exit or is the home town.
+-- Unity Tower and Victory Road are the two arrivals without a town,
+-- overlay 10 0x02170fec.
+local lone={[147]=true,[214]=true}
 local function destination(field,z)
+  if z and lone[z.id] then return true end
   if not z or z.indoor then return false end
   if field:mapName(z.id)=="town" then return true end
   for i=0,z.warpCount-1 do
@@ -106,10 +111,11 @@ end
 
 function Services.destinations(g)
   local list={}
-  for id in pairs(state(g.player).visited) do
-    local z=g.field:zone(g.field:mapName(id))
-    if destination(g.field,z) then
-      list[#list+1]={zone=id,name=g.text:get(89,z.place)}
+  state(g.player)
+  local ok,places=pcall(TownMap.places,g.cart)
+  for _,place in ipairs(ok and places or {}) do
+    if TownMap.landing(g.player,place) then
+      list[#list+1]={zone=place.zone,name=TownMap.name(g,place)}
     end
   end
   table.sort(list,function(a,b) return a.zone<b.zone end)
@@ -126,14 +132,20 @@ end
 
 function Services.fly(g,id)
   local p=g.player
-  if not Services.canUse(p,19) or not state(p).visited[id] then return false end
+  if not Services.canUse(p,19) then return false end
+  local open=false
+  for _,place in ipairs(Services.destinations(g)) do open=open or place.zone==id end
+  if not open then return false end
   local from=g.field:zone(p.map)
   local map=g.field:mapName(id)
   local z=g.field:zone(map)
-  if not from or not from.matrix.owners or not destination(g.field,z) then return false end
-  local landing={map=map,x=z.x,y=z.y,dir="down",stage=p.stage,flags=p.flags,vars=p.vars,
+  -- Overlay 10 0x0215e908.
+  if not from or not from.fly then return false end
+  -- Header +0x24 is a rail in Castelia City and Victory Road.
+  local rail=g.field.isRailMap and g.field:isRailMap(map)
+  local landing={map=map,rail=rail and z.x or nil,x=rail and z.startHeight or z.x,y=z.y,dir="down",stage=p.stage,flags=p.flags,vars=p.vars,
     townMap=p.townMap,services=p.services}
-  local tile=g.field:tile(landing,z.x,z.y)
+  local tile=g.field:tile(landing,landing.x,landing.y)
   if tile~="floor" and tile~="grass" then return false end
   if z.id==136 and map~=p.map then
     -- The League's fresh arrival runs member 272 e4 before e7. It

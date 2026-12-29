@@ -66,12 +66,13 @@ local collectors = "a/2/0/8"
 local storms = "a/2/0/3"
 local release, transform, ship, cutins = "a/2/0/4", "a/2/1/8", "a/2/1/7", "a/1/1/7"
 local weather, weatherLight = "a/0/5/6", "a/0/6/2"
+local townMap, readyList = "a/0/8/6", "a/1/2/8"
 local phrases, wordEntry = "phrase_tables", "a/0/4/3"
 local terminal = "a/0/9/6"
 Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street, switches,
   cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue, musical, trades, terrain,
   babies, eggMoves, residents, buildings, shops, outbreaks, boards, news, boardModel, forecast, songLayers, ruins, collectors, storms, release, transform, ship, cutins, railMap,
-  testResult, phrases, wordEntry, weather, weatherLight, terminal}
+  testResult, phrases, wordEntry, weather, weatherLight, terminal, townMap, readyList}
 local eggError = "Missing or damaged egg data. Please re-import Black."
 local boardError = "Missing or damaged bulletin board data. Please re-import Black."
 local creditsError = "Missing or damaged credits data. Please re-import Black."
@@ -134,7 +135,7 @@ local layouts = {
     members={"BMD0","BCA0","BMA0","BTP0"}},
   [ship] = {size=9564, message="Missing or damaged event effect data. Please re-import Black.",
     members={"BMD0","BTA0"}},
-  [cutins] = {size=2384, count=53, message="Missing or damaged event effect data. Please re-import Black."},
+  [cutins] = {size=2384, count=53, message="Missing or damaged event effect data. Please re-import Black.", members={}},
   [phrases] = {size=7818, message="Missing or damaged word data. Please re-import Black.",
     members={1298,362,1104,88,52,92,138,88,206,94,64,20,170,188,242,188,110,170,174,218,96,24,66,142,264,86,58,226,18,
       156,536,200,36,72,152,6,36,26,28,62,82}},
@@ -150,6 +151,10 @@ local layouts = {
   [songLayers] = {size=192, message="Missing or damaged song layer data. Please re-import Black.",
     members={27,41,43}},
   [forecast] = {size=25232, message=boardError, members={24888,274}},
+  [townMap] = {size=3356, message="Missing or damaged Town Map data. Please re-import Black.",
+    members={3294}},
+  [readyList] = {size=56992, message="Missing or damaged Ready button data. Please re-import Black.",
+    members={"RLCN","RNAN","RECN","RGCN","RLCN","RGCN","RLCN","RCSN"}},
   [terminal] = {size=52720, message="Missing or damaged Global Terminal data. Please re-import Black.",
     members={"RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN",784,730,1015,560,857,"RGCN",
       "RGCN",1008,4168,"RECN","RNAN",480,454,501,632,253,245,276,271,261,251,592,334,441,"RCSN",
@@ -193,6 +198,7 @@ for i, show in ipairs(shows) do
   layouts[path] = {size=show.size, count=6, message=musicalError, show=i}
 end
 for i = 1, 24 do layouts[boards].members[i] = 124 end
+for i = 1, 53 do layouts[cutins].members[i] = 36 end
 for i = 3, 36 do layouts[boardModel].members[i] = i < 17 and "BTA0" or "BTP0" end
 local files = {}
 Cart.files = {}
@@ -290,8 +296,6 @@ local function checkedArchive(path, bytes)
     assert(#archive.member(32) == 56 and #archive.member(34) == 40)
   elseif path == buildings then
     for i = 0, 45 do assert(#archive.member(i) == ((i == 14 or i == 23) and 6172 or 3100)) end
-  elseif path == cutins then
-    for i = 0, layout.count-1 do assert(#archive.member(i) == 36) end
   elseif path == props then assert(#archive.member(101) == 3000)
   elseif path == street then
     for i = 0, 4 do assert(#archive.member(i) == 50) end

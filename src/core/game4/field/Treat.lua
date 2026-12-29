@@ -10,6 +10,7 @@ local Rules = require("src.core.game4.battle.Rules")
 local Screen = require("src.core.game4.mail.Screen")
 local Sound = require("src.core.game4.field.Sound")
 local DSHooks = require("src.mods.DSHooks")
+local DSMechanics = require("src.mods.DSMechanics")
 local Treat = Screen.class()
 local g = love and love.graphics
 local bank = 300
@@ -251,7 +252,24 @@ local function wake(self)
   end
 end
 
+local function own(self)
+  local result, texts = DSMechanics.useItem(self.id, {target=self.record, slot=self.index})
+  if result == "consumed" then Inventory.remove(self.player, self.id, 1) end
+  if result then
+    Roster.store(self.record, Roster.mon(self.cart, self.record))
+    Roster.sync(self.player)
+    show(self)
+    self:effect(heals)
+  end
+  if #texts == 0 and not result then return say(self, 102) end
+  for _, text in ipairs(texts) do
+    self:type(text)
+    self:wait()
+  end
+end
+
 function Treat:run()
+  if DSMechanics.itemEffect(self.id) then return own(self) end
   if self.id == ash then return wake(self) end
   if self.id == 38 or self.id == 39 or self.id == 154 or self.id == 51 or self.id == 53 then return points(self) end
   if Inventory.move(self.id) then return machine(self) end
@@ -270,7 +288,7 @@ local function evolve(game, scene, done)
 end
 
 -- Whether an item goes to work without a question who gets it.
-function Treat.alone(id) return id == ash end
+function Treat.alone(id) return id == ash and not DSMechanics.itemEffect(id) end
 
 -- Starts on the Pokémon under the cursor. close puts the party away, and done
 -- follows when all is over. Returns false for an Egg, which gets nothing.
