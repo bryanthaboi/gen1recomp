@@ -57,9 +57,10 @@ end
 function Plaza.draw(game)
   local ui = game.unionUi
   if not ui then return end
-  if not (game.dualScreen and ui:covers()) then return ui:draw(game.dualScreen and 1 or nil) end
+  if not game.dualScreen then return ui:draw() end
   game:screen(1)
   ui:draw(1)
+  if not ui:covers() then return end
   game:screen(2)
   ui:draw(2)
 end
