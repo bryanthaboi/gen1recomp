@@ -17,7 +17,7 @@ end
 
 function World.new(cart, random)
   return setmetatable({
-    cart = cart, random = random or math.random,
+    cart = cart, random = random or require("src.core.game4.Rng").random,
     matrices = {}, permissions = {}, events = {}, encounters = {}, terrain = {},
   }, World)
 end

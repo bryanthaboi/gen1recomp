@@ -124,7 +124,7 @@ function Arcade:foe(i)
   local mon=Trainers.fighter(self.cart,foe,foe.level or LEVEL)
   mon.hp,mon.status,mon.sleep=foe.hp or mon.maxHp,foe.status,foe.sleep
   -- They are made out to belong to the player.
-  mon.shiny=Shiny.check(self.p.trainerId or 0,mon.pid)
+  mon.shiny=Shiny.check((self.p.secretId or 0)*65536+(self.p.trainerId or 0),mon.pid)
   return mon
 end
 
@@ -184,7 +184,7 @@ function Arcade:fight(app)
   for i=1,TEAM do
     if swapped then
       local record=Trainers.record50(self.cart,self.foes[i])
-      record.ot,record.otId=self.p.name,self.p.trainerId
+      record.ot,record.otId,record.otSecret=self.p.name,self.p.trainerId,self.p.secretId
       own[i],theirs[i]=record,self:fighter(i)
     else own[i],theirs[i]=Fight.copy(self.party[i]),self:foe(i) end
   end

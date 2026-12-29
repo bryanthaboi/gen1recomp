@@ -23,6 +23,7 @@ end
 -- After Throw.finish out.result has the four scores.
 function Throw.start(name,seed,stats)
   math.randomseed(seed)
+  require("src.core.game4.Rng").seed(seed)
   local game,mons=Support.game(Throw.cart,seed),{}
   for i=1,3 do
     mons[i]=Teams.mon(game,game.player.party[i])

@@ -252,7 +252,7 @@ if romPath and romPath ~= "" then
   Roster.prepare(cart, p)
 
   local g = { cart = cart, world = world, player = p }
-  world.random = seqRng({1000, 2000, 15, 15, 15, 15, 15, 15, 8, 3000, 4000, 20, 20, 20, 20, 20, 20, 6}, 1)
+  world.random = seqRng({1000, 2000, 15855, 15855, 8, 3000, 4000, 21140, 21140, 6}, 1)
   Roamer.create(g, 0) -- Raikou -> loc 8 (Route 36 = 40)
   Roamer.create(g, 1) -- Entei  -> loc 6 (Route 34 = 38)
   T.eq(p.roamers["0"].species, 243, "ROM Burned Tower creates Raikou (243)")

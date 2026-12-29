@@ -55,6 +55,7 @@ local function visit(p,map)
   run.menu=function(_,panel)
     if panel.kind=="prizes" or panel.kind=="cards" then
       for _=1,60 do if run.game.menu==panel then panel:keypressed(({"z","z","z","down","right","x"})[random(6)]) end end
+      for _=1,10 do if run.game.menu==panel then panel:keypressed("x") end end
     else
       for _=1,400 do if run.game.menu==panel then panel:update(1/30);if _%20==0 then panel:keypressed("x") end end end
     end

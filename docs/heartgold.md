@@ -468,7 +468,9 @@ with no connection:
 
 Not available:
 
-- DS save import and export, a save editor, custom carts, BOX and online play.
+- DS save import and export, a save editor, custom carts and the launcher's BOX.
+- Searching Battle Videos by location. It would publish where players live, so videos carry no
+  place and the button is hidden.
 - The two courses that only a Pokéwalker can use, Yellow Forest and Winner's Path.
 
 Numbers and rules:
@@ -478,7 +480,9 @@ Numbers and rules:
 - Your first Pokémon, and Pokémon from older saves, count as 15 IVs in every stat. Their Eggs do
   too.
 - Random numbers are the port's own, so tricks that rely on the DS's numbers don't work.
-- Changing the clock of your device has no penalty.
+- Changing the clock of your device has no penalty, as in this port's Gen 2 and 3 games. After such
+  a change, the original stops Aprijuice, new Safari Zone Pokémon, faster Eggs on special days and
+  diamond dust for a day. In both, a clock set back only counts on from its new date.
 - Oddities of the original are kept. Kurt doesn't stop at 999 Balls, and moves learned in the
   Day Care push out old ones, HMs included.
 - Record boards show only your own numbers.
@@ -491,7 +495,8 @@ Picture and sound:
 - Lighting, outlines, Route 33's rain and some camera moves and timings are approximate. Dark
   specks can show round the torches of Blaine's Gym.
 - The mix and the envelopes of instruments approximate the sound hardware of the DS.
-- Spinda's spots are missing in dress-up photos.
+- A dress-up photo shared online doesn't carry a Spinda's spots, so others see the same ones on
+  all.
 - After a photo on the water you still swim.
 - Most screens and sounds were not compared side by side with a DS.
 

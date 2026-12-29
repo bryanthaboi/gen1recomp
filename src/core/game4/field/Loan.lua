@@ -3,13 +3,11 @@
 -- deliver the letter it holds to Route 31.
 local Binary = require("src.import.gen5.Binary")
 local Identity = require("src.core.game4.Identity")
-local Inventory = require("src.core.game4.Inventory")
 local Roster = require("src.core.game4.battle.Roster")
 local Memo = require("src.core.game4.summary.Memo")
 local Seen = require("src.core.game4.dex.Seen")
 local Language = require("src.core.game4.dex.Language")
 local Loan = {}
-local KENYA,MAIL = 7,6 -- its table entry, and the pocket for letters
 
 function Loan.record(cart,dialogue,index,level)
   local t=Binary.reader(cart:member("a/1/1/2",index))
@@ -49,12 +47,6 @@ function Loan.recognize(cart,p)
   end
 end
 
--- Letters can't be written here, so every letter of this kind is Kenya's. One
--- that was taken from it is in the Bag, where the original has a mailbox.
-local function letter(s)
-  return Binary.reader(s.cart:member("a/1/1/2",KENYA)).u32(60)
-end
-
 function Loan.command(s,op,a,b,c)
   local p=s.p
   if op==362 then
@@ -75,18 +67,6 @@ function Loan.command(s,op,a,b,c)
   elseif op==364 then
     table.remove(p.party,s:get(a)+1)
     Roster.prepare(s.cart,p)
-  elseif op==426 then
-    local mon=p.party[s:get(b)+1]
-    local item=mon and mon.item
-    s:set(a,item~=nil and Inventory.pocket(item)==MAIL and (c==0 or item==letter(s)))
-  elseif op==428 then
-    local mon=p.party[s:get(a)+1]
-    if mon and Inventory.pocket(mon.item)==MAIL then mon.item=nil end
-  elseif op==781 then
-    local item=letter(s)
-    local found=Inventory.count(p,item)>0
-    for _,mon in ipairs(p.party) do found=found or mon.item==item end
-    s:set(a,found)
   end
 end
 
