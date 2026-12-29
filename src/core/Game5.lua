@@ -732,6 +732,7 @@ local function useMenu(g, choice)
     g.options:begin(p)
     local action = coroutine.yield()
     switchPage(g)
+    if action=="field" then g:closeMenu() end
     g.audio.mono = p.mono
     if action=="launcher" and g:ask("Return to the launcher? Unsaved progress will be lost.",true) then
       g:leave()

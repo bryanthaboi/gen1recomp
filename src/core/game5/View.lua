@@ -453,7 +453,7 @@ local function application(g)
   local m,p=g.cover and g.cover.view or g.mode,g.player
   if g.menu.recomp then g.menu.recomp:draw()
   elseif m=="menu" or m=="field" and g.menu.closeAt then g.menu:draw(p,g.time)
-  elseif m=="options" then g.options:draw(p,g.time)
+  elseif m=="options" then g.options:draw(p,g.time,g.dualScreen)
   elseif m=="party" then
     g.battle:drawParty(p,g.cursor,g.time,g.partyPrompt or g.text:get(157,g.usingPotion and 13 or 9))
   elseif m=="services" then require("src.core.game5.menu.Services").draw(g)
@@ -494,6 +494,7 @@ local function screen(g,index)
     if index==1 then world(g) end
     return require("src.core.game5.SaveWindow").draw(g,index,frame,location)
   end
+  if m=="options" and index==1 then return g.options:drawTop(g.time) end
   if m=="party" and index==1 then return g.battle:drawPartyTop() end
   if m=="bag" and index then return require("src.core.game5.Bag").draw(g,index) end
   if m=="dex" and index then return require("src.core.game5.Dex").draw(g,index) end
