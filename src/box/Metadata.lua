@@ -119,10 +119,10 @@ function Metadata.summary(entry)
   end
   add("Original Trainer", d.trainer)
   add("Trainer ID", d.trainerId)
-  if gen == 3 then add("Secret ID", d.secretId) end
+  if gen >= 3 then add("Secret ID", d.secretId) end
   add("Experience", d.experience)
   if gen >= 2 then add("Gender", d.gender); add("Friendship / egg cycles", d.friendship) end
-  if gen == 3 then
+  if gen >= 3 then
     add("Nature", d.nature); add("Ability", d.ability); add("Poké Ball", d.ball)
     add("Met game", d.metGame); add("Markings", d.markings)
   end
@@ -130,8 +130,8 @@ function Metadata.summary(entry)
   for _, move in ipairs(d.moveDetails or {}) do
     add(move.name, tostring(move.pp or "?") .. " / " .. tostring(move.maxPP or "?") .. " PP · " .. move.ppUps .. " PP Ups")
   end
-  for _, field in ipairs({ { "Stats", d.stats }, { "IVs", mon.ivs }, { "DVs", mon.dvs },
-      { gen == 3 and "EVs" or "Stat experience", gen == 3 and mon.evs or mon.statExp }, { "Contest", d.contest } }) do
+  for _, field in ipairs({ { "Stats", d.stats }, { "IVs", gen > 3 and d.ivs or mon.ivs }, { "DVs", mon.dvs },
+      { gen >= 3 and "EVs" or "Stat experience", gen > 3 and d.evs or gen == 3 and mon.evs or mon.statExp }, { "Contest", d.contest } }) do
     if type(field[2]) == "table" then
       local values = {}
       for key, value in pairs(field[2]) do values[#values + 1] = key .. " " .. tostring(value) end

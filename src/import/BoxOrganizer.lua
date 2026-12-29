@@ -27,11 +27,11 @@ local function computeValues(field, layout, target, source)
     local out = {}; for level = 0, 255 do out[#out + 1] = level end; return out
   end
   if field == "game" then
-    local games, labels = GameVersion.standardOrder(), {}
+    local games, labels = GameVersion.ORDER, {}
     for _, version in ipairs(games) do labels[version] = GameVersion.info(version).label end
     return games, labels
   end
-  if field == "mark" then return { "circle", "square", "triangle", "heart" } end
+  if field == "mark" then return { "circle", "square", "triangle", "heart", "star", "diamond" } end
   if field == "gender" then return { "Male", "Female", "Genderless" } end
   local out, seen = {}, {}
   local function add(value)
@@ -49,7 +49,7 @@ local function computeValues(field, layout, target, source)
     else add(d[field]) end
   end
   if field == "species" then
-    for _, version in ipairs(target == "pc" and source and { source.version } or GameVersion.standardOrder()) do
+    for _, version in ipairs(target == "pc" and source and { source.version } or GameVersion.ORDER) do
       local data = Catalog.get(version)
       for _, value in pairs(data.names or {}) do add(value) end
       for key, def in pairs(data.pokemon or {}) do add(type(def) == "table" and (def.name or key) or key) end
