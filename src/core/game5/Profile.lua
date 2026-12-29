@@ -71,7 +71,7 @@ end
 local aliases = {bedroom=true,home=true,bianca=true,lab=true,town=true,route=true}
 local directions = {up=true,down=true,left=true,right=true}
 local switches = {"potionGift","townMap","noScene","setStyle","noIrSave","cgear","relocator",
-  "dexUpgrade","nationalDex"}
+  "dexUpgrade","nationalDex","cycling"}
 
 local function location(p,field,legacy)
   if not word(p.x) or not directions[p.dir] then return false end
