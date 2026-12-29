@@ -234,6 +234,15 @@ song and sprites, and the state is saved. While you surf or dive the
 player sits on a Pokémon, which leaves a wake as it moves. Set it to
 the Ready button to get on and off without the Bag.
 
+## Wild Pokémon off the grass
+
+Wild Pokémon also appear while you surf, and on the end of the Super Rod.
+Use the rod from the Bag or the Ready button while you face water, and
+press **A** when the mark appears. As you walk, a patch of grass may
+rustle, dust may rise in a cave, the water may ripple, or a shadow may
+pass over a bridge. Step in for a rarer Pokémon, or for an item in the
+dust and the shadows. The spot goes away if you fight elsewhere or leave.
+
 ## Ready button
 
 Press **Y** in the field to open your list of shortcuts, on the keyboard

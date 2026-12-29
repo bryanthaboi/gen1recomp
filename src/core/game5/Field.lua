@@ -469,6 +469,18 @@ local function gridAttributes(self,p,x,y)
   end
 end
 
+-- The terrain and flags of one tile: 1 blocks, 2 is water and 4 has
+-- wild Pokémon.
+function Field:surface(p,x,y)
+  return gridAttributes(self,p,x,y)
+end
+
+-- Overlay 21 0x021ab5ac surfs by the water flag. 64 is a waterfall.
+function Field:water(p,x,y)
+  local attr,flags=gridAttributes(self,p,x,y)
+  return flags~=nil and flags%4==2 and attr~=64
+end
+
 function Field:walkable(p,x,y)
   local attr,flags=gridAttributes(self,p,x,y)
   return flags~=nil and flags%2==0 and not (attr>=61 and attr<=68)
@@ -486,7 +498,8 @@ end
 function Field:encounterMethod(p)
   if p.rail~=nil then return end
   local attr,flags=gridAttributes(self,p,p.x,p.y)
-  if not flags or flags%8~=4 then return end -- encounter, dry, walkable
+  if not flags or floor(flags/4)%2==0 or flags%2==1 then return end
+  if flags%4==2 then return 4,false end
   local dark=attr==6 or attr==34 or attr==7 or attr==9
   return dark and 2 or 1,attr==10
 end
@@ -633,7 +646,7 @@ function Field:tile(p,x,y,rail)
   if obj and (obj.type==1 or kind=="wall") then return "sign" end
   if kind=="wall" and p.services then
     local attr=self:attribute(p,x,y)
-    if (attr==63 or attr==67) and p.services.surf==map then return "floor" end
+    if p.services.surf==map and self:water(p,x,y) then return "floor" end
     if attr==29 then
       for _,change in pairs(p.services.objects[map] or {}) do
         if change.sunk and change.x==x and change.y==y then return "floor" end
