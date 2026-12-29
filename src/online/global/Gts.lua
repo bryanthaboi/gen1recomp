@@ -2,9 +2,17 @@ local State = require("src.online.global.State")
 
 local Gts = {}
 Gts.__index = Gts
+Gts.TRIES, Gts.PAUSE = 5, 2
+Gts.clock = os.time
 
-function Gts.new(terminal, cargo)
-  return setmetatable({ terminal = terminal, cargo = cargo }, Gts)
+function Gts:pause(seconds)
+  local till = self.clock() + seconds
+  while self.clock() < till do coroutine.yield("pending") end
+end
+
+-- slot names where the save keeps a Pokemon that is on its way.
+function Gts.new(terminal, cargo, slot)
+  return setmetatable({ terminal = terminal, cargo = cargo, slot = slot or "gts" }, Gts)
 end
 
 local function mint()
@@ -16,7 +24,7 @@ function Gts:state()
 end
 
 function Gts:holding()
-  return self:state().gts
+  return self:state()[self.slot]
 end
 
 local function pay(self)
@@ -31,14 +39,14 @@ end
 
 local function giveBack(self, why)
   local state = self:state()
-  local gts = state.gts
+  local gts = state[self.slot]
   local space, whyNot = self.cargo:space(gts.mon.item)
   if not space then return { what = "full", why = whyNot } end
-  state.gts = nil
+  state[self.slot] = nil
   local undo = self.cargo:give(gts.mon)
   if not self.terminal.write() then
     undo()
-    state.gts = gts
+    state[self.slot] = gts
     return { what = "not_saved" }
   end
   return { what = "returned", mon = gts.mon, kind = gts.kind, why = why }
@@ -46,7 +54,7 @@ end
 
 local function receive(self, status)
   local state = self:state()
-  local gts = state.gts
+  local gts = state[self.slot]
   local mon = self.cargo:open(status.record)
   if not mon then
     local out = giveBack(self, "unreadable")
@@ -58,7 +66,7 @@ local function receive(self, status)
   end
   local space, whyNot = self.cargo:space(mon.item)
   if not space then return { what = "full", why = whyNot } end
-  state.gts = nil
+  state[self.slot] = nil
   state.owed = state.owed or {}
   state.owed[#state.owed + 1] = gts.op
   local with = type(status.with) == "table" and type(status.with.name) == "string" and status.with or nil
@@ -73,10 +81,10 @@ end
 function Gts:settle(takeBack)
   local state = self:state()
   if state.owed and state.owed[1] and self.terminal.write() then pay(self) end
-  local gts = state.gts
+  local gts = state[self.slot]
   if not gts then return { what = "none" } end
   local data, why
-  if takeBack or gts.kind == "exchange" or not gts.listed then
+  if takeBack or gts.kind ~= "deposit" or not gts.listed then
     data, why = self.terminal:call("gts/withdraw", { op = gts.op })
   else
     data, why = self.terminal:call("gts/mine", { op = gts.op })
@@ -98,7 +106,7 @@ end
 
 local function start(self, kind, ref, more)
   local state = self:state()
-  if state.gts then return nil, "busy" end
+  if state[self.slot] then return nil, "busy" end
   local joined, why = self.terminal:join()
   if not joined then return nil, why end
   local mon, undo = self.cargo:take(ref)
@@ -110,9 +118,9 @@ local function start(self, kind, ref, more)
   end
   local gts = { op = mint(), kind = kind, mon = mon }
   for key, value in pairs(more) do gts[key] = value end
-  state.gts = gts
+  state[self.slot] = gts
   if not self.terminal.write() then
-    state.gts = nil
+    state[self.slot] = nil
     undo()
     return nil, "not_saved"
   end
@@ -146,6 +154,28 @@ function Gts:exchange(ref, listing)
   local out = self:settle(true)
   out.refusal = why
   return out
+end
+
+-- Both players agreed on this in a talk, and both go through with it here.
+function Gts:talk(ref, match)
+  local gts, record = start(self, "talk", ref, {})
+  if not gts then return { what = "refused", why = record } end
+  local tries = 0
+  while true do
+    local data, why = self.terminal:call("talks/trade", { match = match, op = gts.op })
+    if data and data.op == gts.op and data.status == "traded" and type(data.record) == "table" then
+      return receive(self, data)
+    end
+    if data and data.waiting then coroutine.yield("pending")
+    elseif not data and (why == "offline" or why == "rate_limited") and tries < Gts.TRIES then
+      tries = tries + 1
+      self:pause(Gts.PAUSE)
+    else
+      local out = self:settle(true)
+      out.refusal = why
+      return out
+    end
+  end
 end
 
 function Gts:search(wanted)
