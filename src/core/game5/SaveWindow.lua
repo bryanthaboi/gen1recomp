@@ -57,9 +57,9 @@ local function actors(g,a)
   local lg = love.graphics
   lg.setColor(white,white,white)
   for i,mon in ipairs(g.player.party) do
-    local id = mon.id
+    local id = mon.egg and 650 or mon.id
     if not a.icons[id] then
-      local palette=g.cart:member("menu_tables",0):byte(id+1)%16
+      local palette=mon.egg and 1 or g.cart:member("menu_tables",0):byte(id+1)%16
       a.icons[id]=Art.cell(g.cart,"a/0/0/7",id*2+7,2,0,0,palette)
     end
     a.icons[id](40+(i-1)*32,104)

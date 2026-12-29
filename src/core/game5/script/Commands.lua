@@ -98,6 +98,15 @@ C[0x2e] = function(s) s.locked=true end
 C[0x2f] = function(s) s.locked=false end
 C[0x30] = function(s) s.g.field:clearAnimation() end
 
+local function fill(s,text)
+  return (text:gsub("{(%x+):(%d+)}",function(kind,key)
+    if kind=="be01" then return "\f" end
+    if kind=="be00" then return "\n" end
+    if kind=="ff00" or kind:find("^be0[2-9]$") then return "" end
+    return assert(s.slots[tonumber(key)],"unsupported message token "..kind..":"..key)
+  end))
+end
+
 local function message(s,id,system)
   local text=s.g.text:get(s.bank,id,true)
   local nextOp=s.pc+2<=s.r.size and s.r.u16(s.pc)
@@ -120,12 +129,7 @@ local function message(s,id,system)
   if nextOp==0x28 and s.pc+10<=s.r.size then
     prompt=s.r.u16(s.pc+6)==0x47 and s.r.u16(s.pc+2)==s.r.u16(s.pc+8)
   end
-  text=text:gsub("{(%x+):(%d+)}",function(kind,key)
-    if kind=="be01" then return "\f" end
-    if kind=="be00" then return "\n" end
-    if kind=="ff00" or kind:find("^be0[2-9]$") then return "" end
-    return assert(s.slots[tonumber(key)],"unsupported message token "..kind..":"..key)
-  end)
+  text=fill(s,text)
   if system and not s.focus then s.g.speaker="system" end
   if prompt then
     local before,last=text:match("^(.*)\f(.-)%s*$")
@@ -335,7 +339,7 @@ end
 C[0xaf] = function(s)
   local id,_,value=s:word(),s:word(),s:value()
   assert(s.menu and #s.menu<32,"unexpected menu option")
-  s.menu[#s.menu+1]={label=s.g.text:get(s.bank,id,true),value=value}
+  s.menu[#s.menu+1]={label=fill(s,s.g.text:get(s.bank,id,true)),value=value}
 end
 C[0xb0] = function(s)
   local m=s.menu
@@ -579,6 +583,7 @@ require("src.core.game5.script.Trainers").install(C)
 require("src.core.game5.script.Gym")(C)
 require("src.core.game5.script.Encounters").install(C)
 require("src.core.game5.script.Members").install(C)
+require("src.core.game5.script.DayCare").install(C)
 C[0x243]=C[0x34] -- stone tablets
 require("src.core.game5.battle.Final").install(C)
 require("src.core.game5.script.Clear").install(C)

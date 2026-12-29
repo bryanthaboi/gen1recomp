@@ -236,11 +236,9 @@ function Route.pick(g,x,y)
       return {map=p.map,x=hit.x,y=hit.y,use=true,stone=hit.stone}
     end
     -- Counter staff are reached by interacting with the intervening tile.
-    if hit.script==2100 or hit.model==77 or hit.script==2201 then
-      local tx,ty=hit.x,hit.y
-      if hit.model==77 then tx=tx-1 else ty=ty+1 end
-      if field:attribute(p,tx,ty)==212 then return goal(g,tx,ty,"counter") end
-    end
+    local tx,ty=hit.x,hit.y
+    if hit.model==77 then tx=tx-1 else ty=ty+1 end
+    if field.attribute and field:attribute(p,tx,ty)==212 then return goal(g,tx,ty,"counter") end
     return goal(g,hit.x,hit.y,hit.kind)
   end
   if p.map=="zone:108" then

@@ -541,6 +541,13 @@ function Story.step(g,from)
   return true
 end
 
+-- Shared event 2250 announces the first egg whose cycles have run out.
+function Story.hatch(g)
+  if not require("src.core.game5.Breeding").ready(g.player) then return false end
+  g:event(dispatch,g.field:zone(g.player.map),{script=2250})
+  return true
+end
+
 local signs = {[775]=35,[785]=31,[780]=32,[774]=34}
 function Story.talk(g, kind, x, y)
   local p = g.player
@@ -564,8 +571,10 @@ function Story.talk(g, kind, x, y)
     end
     return
   end
-  if g.field.objectAt and (kind=="actor" or kind=="sign" or kind=="local") then
+  local counter=kind=="wall" and x and g.field.attribute and g.field:attribute(p,x,y)==212
+  if g.field.objectAt and (kind=="actor" or kind=="sign" or kind=="local" or counter) then
     local obj=g.field:objectAt(p,x,y)
+    if counter and not obj then obj=g.field:objectAt(p,2*x-p.x,2*y-p.y) end
     if obj and obj.script and obj.script>0 then
       return dispatch(g,g.field:zone(p.map),obj)
     end

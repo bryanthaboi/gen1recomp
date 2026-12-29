@@ -14,7 +14,7 @@ end
 
 function Party.heal(data,p)
   for _,mon in ipairs(p.party) do
-    mon.hp,mon.status,mon.sleepTurns=mon.maxHp,nil,nil
+    mon.hp,mon.status,mon.sleepTurns=mon.egg and 0 or mon.maxHp,nil,nil
     for _,move in ipairs(mon.moves) do move.pp=data:move(move.id).pp end
   end
 end
@@ -30,6 +30,7 @@ function Party.sight(p,mon)
 end
 
 function Party.register(p,mon)
+  if mon.egg then return end
   Party.sight(p,mon)
   p.caught[tostring(mon.id)]=true
 end

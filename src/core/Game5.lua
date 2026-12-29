@@ -824,7 +824,7 @@ local function landed(g,kind,from)
   g.steps=(g.steps or 0)+1
   Services.step(g)
   Lifecycle.stepped(g)
-  if Story.step(g,from) then return true end
+  if Story.step(g,from) or Story.hatch(g) then return true end
   local Repel=require("src.core.game5.Repel")
   if Repel.step(g) then return true end
   if g.steps<3 or (kind~="grass" and kind~="floor") then return end

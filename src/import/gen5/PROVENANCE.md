@@ -131,6 +131,11 @@ In-game trades use the 13 records of 108 bytes in `a/1/6/5`. Older caches
 still launch. A trade asks the player to re-import Black before it takes
 a Pokémon.
 
+Day Care eggs use `a/0/2/0`, the species that hatches for each parent, and
+`a/1/2/3`, the egg moves of each species. Both have one member for every
+personal data row. Older caches still launch and need a re-import before an
+egg can be found.
+
 Run `luajit tests/gen5/test_black_cache.lua` for the synthetic cache checks.
 Set `BLACK_ROM` to a verified player dump to also run the extraction worker
 entry point with in-memory channels and compare every output to its source.
