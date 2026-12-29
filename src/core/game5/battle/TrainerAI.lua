@@ -77,7 +77,8 @@ function AI.use(b,action)
   b:say(b:msg(15,35,class,name,b:msg(54,id)))
   local stages=b.stages[mon]
   if id==23 or id==27 then
-    mon.status,mon.sleepTurns,stages.confused,stages.toxic=nil,nil,nil,nil
+    Rules.cure(b,mon)
+    stages.confused=nil
   end
   if healing[id] then Rules.heal(b,mon,healing[id]) end
   local boost=boosts[id]

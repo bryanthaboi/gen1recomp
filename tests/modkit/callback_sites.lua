@@ -29,6 +29,7 @@ local PATH_GENERATIONS = {
   ["src/mods/DSScripts.lua"] = { [4] = true, [5] = true },
   ["src/mods/DSSpeech.lua"] = { [4] = true, [5] = true },
   ["src/mods/DSHooks.lua"] = { [4] = true, [5] = true },
+  ["src/mods/DSBattle.lua"] = { [4] = true, [5] = true },
   ["src/mods/DSMechanics.lua"] = { [4] = true, [5] = true },
   ["src/ui/ListMenu.lua"] = { [1] = true, [4] = true, [5] = true },
   ["src/ui/NamingScreen.lua"] = { [1] = true, [4] = true, [5] = true },

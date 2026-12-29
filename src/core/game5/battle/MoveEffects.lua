@@ -106,18 +106,18 @@ local function announce(b,source,target,move)
   b:say(b:msg(13,3*move.id+variant,b:label(source)),{kind="move",source=source,target=target,move=move})
 end
 
-function Rules.prepare(b,source,target,slot,extra)
+function Rules.prepare(b,source,target,slot,extra,called)
   local s=b.stages[source]
   if extra then return s.action end
   s.gemMove=nil
-  local charging=s.charge
+  local charging=not called and s.charge
   s.action,s.charge,s.hidden,s.acted=nil,nil,nil,true
-  if s.recharge then
+  if s.recharge and not called then
     s.recharge=nil
     b:notify(source,848)
     return
   end
-  if not Rules.canAct(b,source) then return end
+  if not called and not Rules.canAct(b,source) then return end
   local move
   if charging then
     move=charging.move
@@ -132,9 +132,9 @@ function Rules.prepare(b,source,target,slot,extra)
       s.fixed=2*charging.stored
     end
   else
-    if slot and not Rules.canUse(b,source,slot) then return fail(b) end
-    move=b:move(slot and slot.id or 165)
-    if slot then
+    if slot and not called and not Rules.canUse(b,source,slot) then return fail(b) end
+    move=called or b:move(slot and slot.id or 165)
+    if slot and not called then
       Gear.lock(b,source,slot)
       if s.mimic and slot==s.mimic.slot then
         if s.mimic.pp==0 then return fail(b) end
@@ -364,6 +364,7 @@ function M.status(b,source,target,move)
   elseif e==37 then
     if source.status==2 or source.hp>=source.maxHp or s.healBlock
       or Rules.ability(b,source)==15 or Rules.ability(b,source)==72 then return false end
+    Rules.cure(b,source)
     source.status,source.sleepTurns=2,2
     Rules.heal(b,source,source.maxHp)
     Rules.berry(b,source)

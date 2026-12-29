@@ -75,6 +75,7 @@ end
 
 function Report.line(battle,id,r)
   if type(id)=="table" and id.lines then return (Report.pages(battle,(Report.lines(battle,id.lines,r)))) end
+  if type(id)=="table" and id.text then return id.text end
   if type(id)=="table" then
     local of=id.of
     local offset=of and (of.hp and battle:side(of) or pairing(battle,of[1],of[2])) or 0
@@ -91,6 +92,7 @@ end
 
 -- Why a Pokémon did not get to use its move.
 function Report.refusal(battle,user,words,id,name)
+  if type(id)=="table" then return id.text end
   if id==609 or id==613 or id==616 or id==1001 then return battle:_text(id+battle:side(user),{user.name,name},words) end
   if id==911 then
     local _,bound=Holding.locked(user)

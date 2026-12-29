@@ -142,8 +142,9 @@ Content.moves = { count = 559, lists = {},
       ctx:put(moves, number, data)
     end,
     effect = function(ctx, number, value, new, old)
-      local effect, chance = DSContent.effectNumber(ctx, value, donors(ctx))
-      local donor = donors(ctx)[effect][new.category == "status"]
+      local own, effect, chance = DSContent.moveEffect(ctx, number, value), 0, nil
+      if not own then effect, chance = DSContent.effectNumber(ctx, value, donors(ctx)) end
+      local donor = donors(ctx)[effect][not own and new.category == "status"]
       if not donor then refuse("no " .. (new.category == "status" and "status" or "damaging") .. " move here has the effect " .. value) end
       local data, source = ctx:edit(moves, number), ctx:vanilla(moves, donor)
       data:put8(1, source:u8(1))

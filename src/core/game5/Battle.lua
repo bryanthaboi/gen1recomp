@@ -15,6 +15,8 @@ local TrainerAI = require("src.core.game5.battle.TrainerAI")
 local Events = require("src.core.game5.BattleEvents")
 local DSHooks = require("src.mods.DSHooks")
 local DSMechanics = require("src.mods.DSMechanics")
+local ModBattle = require("src.mods.gen5.Battle")
+local DSStatus = require("src.mods.DSStatus")
 local Random = require("src.core.game5.battle.Random")
 local dice = Random.dice
 local Battle = {}
@@ -132,7 +134,7 @@ end
 
 Battle.say,Battle.choose=say,choose
 function Battle:notify(mon,id,effect)
-  say(self,phrase(self,id,mon),effect)
+  self:say(phrase(self,id,mon),effect)
 end
 
 local function learn(b,mon,id)
@@ -242,8 +244,30 @@ local function status(b,source,target,move)
   end
 end
 
-local function strike(b,source,target,slot,extra,spread)
-  local move=Rules.prepare(b,source,target,slot,extra)
+-- What a hit is worked out from.
+local function measure(b,source,target,move)
+  local special=move.category==2
+  local species=b.data:personal(source.id,source.form)
+  return {offense=stat(b,source,special and 5 or 2),defense=stat(b,target,special and 6 or 3),
+    same=species.kind==move.kind or species.secondary==move.kind,effectiveness=Rules.multiplier(b,move,target,source)}
+end
+
+local function blow(b,source,target,m,o,crit)
+  local power=Rules.power(b,source,target,m,o.effectiveness)
+  local amount=math.floor((math.floor(2*source.level/5)+2)*power*o.offense/o.defense/50)+2
+  local critical=crit()
+  amount=math.floor(amount*(critical and 2 or 1)*dice(85,100)/100)
+  if o.same then amount=math.floor(amount*(Rules.ability(b,source)==91 and 2 or 1.5)) end
+  amount=math.max(1,math.floor(amount*o.effectiveness*(o.spread and 0.75 or 1)))
+  return Rules.baseDamage(b,source,target,m,amount),critical,o.effectiveness
+end
+
+function Battle:blow(source,target,move,critical)
+  return (blow(self,source,target,move,measure(self,source,target,move),function() return critical end))
+end
+
+local function strike(b,source,target,slot,extra,spread,called)
+  local move=Rules.prepare(b,source,target,slot,extra,called)
   if not move then return end
   if not extra then Events.moveUsed(b,source,target,move,slot) end
   local action=b:msg(13,3*move.id+wording(b,source),b:label(source))
@@ -252,24 +276,25 @@ local function strike(b,source,target,slot,extra,spread)
     b:notify(target,216)
     return
   end
-  local hits=DSHooks.accuracy(b,source,target,move,function(m) return Rules.accurate(b,source,target,m) end)
+  local hits=DSHooks.accuracy(b,source,target,move,function(m)
+    return ModBattle.sure(b,move) or Rules.accurate(b,source,target,m)
+  end)
   if not hits then
     say(b,action)
-    say(b,phrase(b,213,target))
+    if not ModBattle.missed(b,target,move) then say(b,phrase(b,213,target)) end
     return
   end
   if move.category==0 then
+    if ModBattle.status(b,source,target,slot,move,action) then return end
     say(b,action,{kind="move",source=source,target=target,move=move})
     if move.effect==67 and Rules.multiplier(b,move,target,source)==0 then b:notify(target,210)
     else status(b,source,target,move) end
     return
   end
-  local special=move.category==2
-  local offense=stat(b,source,special and 5 or 2)
-  local defense=stat(b,target,special and 6 or 3)
-  local species=b.data:personal(source.id,source.form)
-  local same=slot and (species.kind==move.kind or species.secondary==move.kind)
-  local effectiveness=slot and Rules.multiplier(b,move,target,source) or 1
+  local o=measure(b,source,target,move)
+  o.spread=spread
+  if not slot then o.same,o.effectiveness=false,1 end
+  local effectiveness=o.effectiveness
   if b.judge then b.judge:hit(b.used[source]==true,effectiveness) end
   if effectiveness==0 then
     say(b,action)
@@ -280,15 +305,11 @@ local function strike(b,source,target,slot,extra,spread)
   local flinch=false
   for hit=1,Rules.hits(b,source,move) do
     local damage,crit,factor=DSHooks.damage(b,source,target,move,function(m)
-      local power=Rules.power(b,source,target,m,effectiveness)
-      local amount=math.floor((math.floor(2*source.level/5)+2)*power*offense/defense/50)+2
-      local critical=DSHooks.crit(b,source,m,b.stages[source].focus,function()
-        return ability~=4 and ability~=75 and b.kind~="tutorial" and dice(b.stages[source].focus and 4 or 16)==1
+      return blow(b,source,target,m,o,function()
+        return DSHooks.crit(b,source,m,b.stages[source].focus,function()
+          return ability~=4 and ability~=75 and b.kind~="tutorial" and dice(b.stages[source].focus and 4 or 16)==1
+        end)
       end)
-      amount=math.floor(amount*(critical and 2 or 1)*dice(85,100)/100)
-      if same then amount=math.floor(amount*(Rules.ability(b,source)==91 and 2 or 1.5)) end
-      amount=math.max(1,math.floor(amount*effectiveness*(spread and 0.75 or 1)))
-      return Rules.baseDamage(b,source,target,m,amount),critical,effectiveness
     end)
     damage=Rules.absorb(b,source,target,move,damage)
     local old=target.hp
@@ -298,12 +319,32 @@ local function strike(b,source,target,slot,extra,spread)
     say(b,action,{kind="hit",source=source,target=target,old=old,move=move})
     if crit then say(b,b:msg(15,81),{kind="critical",target=target}) end
     if factor~=1 then say(b,b:msg(15,factor>1 and 78 or 79)) end
-    Rules.afterHit(b,source,target,move,old-target.hp)
+    local dealt=old-target.hp
+    Rules.afterHit(b,source,target,move,dealt)
+    if dealt>0 and target.hp>0 then ModBattle.landed(b,source,target,slot,move,action) end
     if source.hp==0 or target.hp==0 then break end
     if old>target.hp and move.flinch>0 and ability~=39 and dice(100)<=move.flinch then flinch=true end
   end
   if not spread then Rules.finishMove(b,source,move) end
   return flinch and not b.stages[target].subHit,true
+end
+
+local spreads={[4]=true,[5]=true,[6]=true,[8]=true}
+function Battle:call(source,target,id,slot)
+  local move,stages=self:move(id),self.stages[source]
+  local outer,choices=stages.action,nil
+  if self.format~=0 then choices=Formation.targets(self,source,move)
+  elseif move.target==7 or move.target==10 or move.target==12 then choices={source}
+  else choices={source==self.hero and self.foe or self.hero} end
+  if not spreads[move.target] then
+    for _,mon in ipairs(choices) do if mon==target then choices={mon} break end end
+    choices={choices[1]}
+  end
+  for i,mon in ipairs(choices) do
+    if source.hp==0 then break end
+    if mon.hp>0 then strike(self,source,mon,slot or {id=id,pp=1},i>1,#choices>1,move) end
+  end
+  stages.action=outer
 end
 
 local function attack(b,...)
@@ -406,6 +447,7 @@ local function sendHero(b,mon,reason)
   local previous=Events.leaving(b,b.hero)
   b.hero=mon
   b.stages[mon]={}
+  DSStatus.returned(mon)
   Events.switched(b,mon,previous,reason)
   if b.foe.hp>0 then b.used[mon]=true end
   say(b,b:msg(15,11,b:label(mon)),{kind="enter",target=mon})
@@ -534,6 +576,7 @@ local function sendFoe(b,index,previous,reason)
     b.trainer,b.class=b:owner(owner)
   end
   b.stages[b.foe]={}
+  DSStatus.returned(b.foe)
   Events.switched(b,b.foe,previous,reason)
   if b.kind~="tutorial" and not b.facility and b.p.seen then require("src.core.game5.Party").sight(b.p,b.foe) end
   if b.trainer then
@@ -818,6 +861,7 @@ end
 
 function Battle:begin(p,kind,options)
   options=options or {}
+  DSStatus.reset()
   self.tape,self.judge=options.tape,options.judge
   self.mode,self.effect,self.cameraStart=nil,nil,nil
   self.age,self.appeared,self.panel=0,{},0

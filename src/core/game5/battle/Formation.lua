@@ -1,5 +1,6 @@
 -- Active lists stay dense for the renderer. Lanes belong to the field, so
 -- removing a fainted middle battler never brings the two edges closer.
+local DSStatus = require("src.mods.DSStatus")
 local Rules=require("src.core.game5.battle.Rules")
 local Gear=require("src.core.game5.battle.Gear")
 local AI=require("src.core.game5.battle.TrainerAI")
@@ -103,6 +104,7 @@ local function send(b,side,lane,mon,left,reason)
   side[i or #side+1],b.lanes[mon]=mon,lane
   if side==b.allies then
     b.hero,b.stages[mon],b.used[mon]=mon,{},true
+    DSStatus.returned(mon)
     Events.switched(b,mon,previous,reason)
     local line=b:msg(15,11,b:label(mon))
     if b.facility and b.allyTrainer and lane==2 then

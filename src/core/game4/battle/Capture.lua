@@ -1,6 +1,7 @@
 -- Integer divisions match battle_command.c's shake calculation.
 local DSHooks = require("src.mods.DSHooks")
 local DSMechanics = require("src.mods.DSMechanics")
+local DSStatus = require("src.mods.DSStatus")
 local Capture = {}
 local floor = math.floor
 
@@ -55,6 +56,7 @@ local function odds(battle,id,override)
   local chance=floor(floor(rate(battle,own and own.multiplier and 4 or id,override)*(own and own.multiplier or strength(battle,id))/10)*(max-2*mon.hp)/max)
   if mon.status=="sleep" or mon.status=="freeze" then chance=chance*2
   elseif mon.status then chance=floor(chance*15/10) end
+  chance=chance+DSStatus.catchBonus(mon)
   if chance>=255 then return end
   -- A console divides by nothing without an error and keeps the number.
   local share=chance>0 and floor(0xff0000/chance) or 0xff0000

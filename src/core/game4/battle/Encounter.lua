@@ -4,6 +4,7 @@
 -- are in Slots (who stands where), Turn (choices and actions), Upkeep (what
 -- comes between and after them), Switching, Rewards, BagUse and Visitor. Modes
 -- says what each kind of battle starts with, and Rules is what one move does.
+local DSStatus = require("src.mods.DSStatus")
 local AI = require("src.core.game4.battle.AI")
 local Animation = require("src.core.game4.battle.Animation")
 local Choice = require("src.core.game4.battle.Choice")
@@ -173,6 +174,7 @@ end
 -- BattleSetup stores the original party slot. Even after switching, the
 -- visible field partner enters on foot while a reserve comes from a Ball.
 function Battle:start(game)
+  DSStatus.reset()
   self.game=game
   self.audio,self.hud=game.audio,game.hud
   local p=game.player
