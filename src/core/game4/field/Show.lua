@@ -96,6 +96,11 @@ function Show:fadeIn(white)
 end
 function Show:faded() return not self.shade or self.shade.time >= self.shade.length end
 
+function Show:leave(map)
+  local audio = self.game.audio
+  if audio and audio.leave then audio:leave(map) end
+end
+
 function Show.hasType(cart, species, kind)
   local data = cart:member("a/0/0/2", species)
   return data:byte(7) == kind or data:byte(8) == kind
@@ -118,6 +123,9 @@ end
 -- show goes on there. Answers false if a mod has begun another adventure.
 function Show:warp(dest)
   local game, p = self.game, self.game.player
+  self:leave(dest.map)
+  -- src/field_warp_tasks.c:537
+  while self.shade and self.shade.out and game.audio.fading and game.audio:fading() do coroutine.yield() end
   p.travel, p.song, p.flags["2407"] = nil, nil, nil
   p.map, p.x, p.z, p.y, p.dir = dest.map, dest.x, dest.z, nil, dest.dir or "down"
   self.pictures, self.camera, self.zoom, self.hidden = {}, nil, 0, nil

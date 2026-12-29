@@ -77,7 +77,7 @@ local function effect(battle, number, after)
   if not show then return after() end
   show.at = 0
   local sounds = {}
-  for i, s in ipairs(show.sounds) do sounds[i] = {at=s.at-1, id=s.id, kind=s.kind, mon=show.user} end
+  for i, s in ipairs(show.sounds) do sounds[i] = {at=s.at-1, id=s.id, kind=s.kind, mon=show.user, pan=s.pan, volume=s.param} end
   play(battle, clip(show.length, {kind="move", mon=battle.foe, bars={}, dolls={}, shows={show}, sounds=sounds}), after)
 end
 
@@ -92,7 +92,7 @@ end
 
 local function foeTurn(battle, away)
   local name = battle.foe.name
-  if away then return battle:_finish("fled", battle:_text(784, name, "The wild "..name.." fled!")) end
+  if away then return battle:_finish("fled", battle:_text(784, name, "The wild "..name.." fled!"), nil, battle.foe) end
   battle:_display(battle:_text(849, name, name.." is watching carefully!"), function() battle:_choose() end, 1)
 end
 
@@ -157,7 +157,7 @@ local function throwBall(battle, away)
     end
     battle:_display(battle:_text(863+shakes, nil, "The Pokémon escaped."), function()
       if p.safari.balls > 0 then return foeTurn(battle, away) end
-      if battle.audio then battle.audio:effect(1521) end -- SEQ_SE_DP_PINPON
+      if battle.audio then battle.audio:effect(1521, nil, nil, {{at=0, side=-117}}) end -- SEQ_SE_DP_PINPON
       battle:_display(battle:_text(850, nil, "You're out of Safari Balls! Game over!"), function() over(battle) end, 1)
     end)
   end, 0.8+min(3, shakes)*0.45)
@@ -327,7 +327,7 @@ function Safari.start(game, species, level)
   game.battle = Safari.new(game.cart, p, species, level, function(result, mon)
     finished(game, first, box, savings, result, mon)
   end)
-  game.audio:play(Theme.wild(p, species))
+  Theme.start(game.audio, Theme.wild(p, species))
   game.battle:start(game)
 end
 

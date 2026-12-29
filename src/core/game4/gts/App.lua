@@ -22,16 +22,18 @@ local texts,names,items = 775,237,222
 App.answers={200,248,80,144}
 App.sounds={select=1500,page=1504,refuse=1523,login=1548,logoff=1549,arrive=1614,leave=1583}
 
-function App.open(game,done)
+-- kind is a screen with the steps of this one.
+function App.open(game,done,kind)
   local self=setmetatable({game=game,cart=game.cart,player=game.player,audio=game.audio,done=done,
-    time=0,tick=0,dark=16,high=16,view=2},App)
+    time=0,tick=0,dark=16,high=16,view=2},kind or App)
   self.kit=Kit.new(game.cart,Widgets.new(game.cart),"a/1/0/0",App.sets)
   self.cargo=Cargo.new(4,game)
   self.gts=Gts.new(Link.terminal(game),self.cargo)
   self.store=Storage.new(game.cart,game.player)
   self.room={y=-20,anim=0,people={}}
   game.pc=self
-  if game.audio then game.audio:play(music,true) end
+  if self.prepare then self:prepare() end
+  if game.audio then game.audio:play(self.music or music,true) end
   self:run(function() self:main() end)
   return self
 end

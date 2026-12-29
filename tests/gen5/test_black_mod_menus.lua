@@ -108,6 +108,7 @@ force("item.use",function() end)
 T.eq(b:useItem(17,b.hero,run),nil,"a mod can claim the use")
 T.eq(#ran,2,"and nothing runs")
 
+for i=2,4 do p.party[i]=b:mon(504,5) end
 b.script,b.mode,b.count,b.cursor=true,"party",4,1
 b:press("down")
 T.eq(b.cursor,3,"the battle party is a grid")

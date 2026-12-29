@@ -1,6 +1,7 @@
 -- Player cartridge, memory-only saves. Exercise the real menus and battle
 -- entry point. Script battle outcomes here, combat has its own turn tests.
 love=require("tests.love_stub")
+require("tests.gen5._images")
 require("tests.gen5._black_entry")
 local T=require("tests.harness")
 local path=os.getenv("BLACK_ROM")
@@ -56,9 +57,9 @@ local function visit(zone,x,y,choices)
     local ok,handled=coroutine.resume(co,choice)
     while ok and g.service and g.service.screen and not g.service.prompt and coroutine.status(co)~="dead" do
       local s=g.service
-      for i,prop in ipairs(s.outfit and s.outfit.props or {}) do
-        s.index=i
-        if prop.id==28 or prop.id==63 then s.screen.press(g,"a") end
+      if s.outfit then
+        local Outfit=require("src.core.game5.activities.Outfit")
+        for _,id in ipairs({28,63}) do Outfit.equip(s.outfit,id) end
       end
       ok,handled=coroutine.resume(co)
     end

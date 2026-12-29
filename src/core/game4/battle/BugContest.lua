@@ -62,7 +62,7 @@ end
 
 -- Subscript 11. The last Ball ends the battle before the foe has its turn.
 local function gameOver(battle, name)
-  if battle.audio then battle.audio:effect(1521) end -- SEQ_SE_DP_PINPON
+  if battle.audio then battle.audio:effect(1521, nil, nil, {{at=0, side=-117}}) end -- SEQ_SE_DP_PINPON
   battle:_messages(battle:_pages(1269, {name}, "You're out of "..name.."s!\fGame over!"), function()
     -- It counts as running away, but without the sound of it.
     local animated = battle.animated
@@ -187,7 +187,7 @@ function Contest.start(game, species, level)
   game.battle = Contest.new(game.cart, p, species, level, function(result, mon)
     finished(game, first, result, mon)
   end)
-  game.audio:play(Theme.wild(p, species))
+  Theme.start(game.audio, Theme.wild(p, species))
   game.battle:start(game)
 end
 

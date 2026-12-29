@@ -1,4 +1,5 @@
 local DSHooks = require("src.mods.DSHooks")
+local BattleParty=require("src.core.game5.battle.BattleParty")
 local Art = require("src.core.game5.battle.Art")
 local Camera = require("src.core.game5.battle.Camera")
 local Font = require("src.core.game5.Font")
@@ -25,6 +26,13 @@ end
 function View:sprite(...)
   love.graphics.setColor(1,1,1)
   self.art:sprite(...)
+end
+
+function View:lean(...) return self.art:lean(...) end
+
+function View:still(...)
+  love.graphics.setColor(1,1,1)
+  self.art:still(...)
 end
 
 local function slotAnchor(b,mon,camera,back)
@@ -252,7 +260,7 @@ local function miniGauge(view,b,mon,hp,p,back)
   local g=love.graphics
   local x=math.max(22,math.min(234,floor(p.x+0.5)))
   local limit=back and 136 or 92
-  if back and b.mode=="commands" then limit=b.canShift and 115 or 129 end
+  if back and b.mode=="commands" then limit=129 end
   local y=math.max(6,math.min(limit,floor(p.ground+(back and -2 or 2))))
   local frac=mon.maxHp>0 and math.max(0,math.min(1,hp/mon.maxHp)) or 0
   g.setColor(0.05,0.09,0.12,0.92)
@@ -265,6 +273,10 @@ local function miniGauge(view,b,mon,hp,p,back)
   g.setColor(frac<=0.2 and {0.95,0.25,0.35} or frac<=0.5 and {0.95,0.8,0.2} or {0.17,0.88,0.45})
   g.rectangle("fill",x-18,y+8,math.max(hp>0 and 1 or 0,floor(36*frac)),3)
   g.setColor(white)
+end
+
+local function aimed(b,mon)
+  for _,one in ipairs(b.picks) do if one==mon then return true end end
 end
 
 local function drawTeam(view,b,team,back,compact,camera,time)
@@ -286,7 +298,7 @@ local function drawTeam(view,b,team,back,compact,camera,time)
   local focus=back and b.hero or b.foe
   for _,item in ipairs(list) do
     local hp,pose=creature(view,b,item.mon,back,compact,camera,item.lane,item.count)
-    if selectedMon==item.mon and pose and pose.scale>0 then
+    if (selectedMon==item.mon or b.whole and aimed(b,item.mon)) and pose and pose.scale>0 then
       targetHighlight(pose.x,pose.ground,pose.unit,time)
     end
     if item.mon==focus then focusHp=hp
@@ -301,7 +313,7 @@ local function drawScreen(self,b,time,screen)
   if screen==2 then return self.controls:lower(b,time) end
   local message=b.mode=="message" or b.mode=="done" or b.mode=="wait"
   local compact=not screen and not message
-  if compact and b.mode=="party" then return self.controls:party(b.p,b.cursor,time,b.asking or b:msg(18,9)) end
+  if compact and BattleParty.owns(b.mode) then return BattleParty.draw(self.controls,b,time) end
   if compact and b.mode=="bag" then return self.controls:bag(b) end
   local camera=Motion.camera(b,compact)
   self.art:background(b,b.age,camera)
@@ -354,9 +366,12 @@ local function drawScreen(self,b,time,screen)
       self.controls:message(b.message,true,age,alpha)
     end
     if e and e.kind=="stats" then self.controls:stats(b,e) end
+  elseif b.mode=="ask" then
+    self.controls:message(b.question,true,b.elapsed)
+    if not screen then self.controls:answers(b,false) end
   elseif screen==1 then
     self.controls:message(b:msg(15,69,b:label(b.hero)),true)
-  elseif b.picks then
+  elseif b.mode=="target" then
     self.controls:targets(b,false)
   elseif b.mode=="commands" then
     self.controls:commands(b)

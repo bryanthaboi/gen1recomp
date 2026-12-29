@@ -372,9 +372,15 @@ if romPath and romPath ~= "" then
 
   math.randomseed(12345)
   local state = {points = 0, best = {}, shows = {}}
+  local function perform(title)
+    local stage, err = Performance.new(g, state, 1, title, mon, outfit)
+    if not stage then return nil, err end
+    local result, why = Performance.play(g, state, stage)
+    return result, result and stage or why
+  end
   local result, outStage
   g:event(function(self)
-    result, outStage = Performance.play(self, state, 1, "Stardom", mon, outfit)
+    result, outStage = perform("Stardom")
   end)
   T.eq(g.mode, "musical", "Performance.play enters musical mode")
   T.check(g.musical ~= nil and g.musical.timeline ~= nil, "live stage attached to g.musical")
@@ -445,7 +451,7 @@ if romPath and romPath ~= "" then
   local beforeMusical, beforeBest = state.musicalPoints, state.shows[1]
   local cancelRes, cancelErr = "unset", "unset"
   g:event(function(self)
-    cancelRes, cancelErr = Performance.play(self, state, 1, "Stardom", mon, outfit)
+    cancelRes, cancelErr = perform("Stardom")
   end)
   T.eq(g.mode, "musical", "second run enters musical mode")
   g:update(1 / 60)

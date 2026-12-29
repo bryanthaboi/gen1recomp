@@ -117,7 +117,9 @@ for _,row in ipairs({{18,1,2},{506,2,3},{513,3,3}}) do
   T.eq(#b.allies,row[3],"active allies")
   T.eq(#b.enemies,row[3],"active opponents")
   if b.format==3 then
-    advance("a","right","a")
+    advance("a")
+    b.cursor=5
+    advance("a")
     T.eq(b.hero,p.party[2],"rotation selects a new lead")
     advance("a")
   else
@@ -143,8 +145,10 @@ p=team(3)
 b:begin(p,"trainer",{trainerId=1,secondTrainerId=2})
 advance()
 T.eq(#b.enemies,2,"two trainers contribute leads")
-advance("right","a","a")
+advance("right","a")
+b.cursor=3
 advance("a","a")
+advance("a","a","a")
 T.check(b.used[p.party[3]],"voluntary switch into a reserved lane")
 for i=1,30 do
   if b.result then break end

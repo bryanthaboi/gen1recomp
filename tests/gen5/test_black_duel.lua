@@ -46,6 +46,7 @@ end
 local names={[0]="single","double","triple","rotation"}
 local opposite={win="lose",lose="win",draw="draw"}
 local seen={}
+local turns5=0
 for format=0,3 do
   local sizes=({[0]=3,4,6,4})[format]
   local broken,turns,ends=nil,0,{}
@@ -59,10 +60,14 @@ for format=0,3 do
       seen[b.mode]=true
       if b.mode=="commands" then
         local k=roll(100)
-        return k<=2 and n%5==0 and 4 or k<=15 and 3 or k<=20 and b.canShift and 5 or k==21 and nil or 1
+        return k<=2 and n%5==0 and 4 or k<=15 and 3 or k==21 and nil or 1
       end
       if b.mode=="ask" then return roll(2) end
       if roll(25)==1 then return nil end
+      if b.mode=="moves" and (b.canShift or b.canTurn) and roll(5)==1 then
+        turns5=turns5+1
+        return b.canTurn and not b.canTurn[2] and 6 or 5
+      end
       return roll(b.count)
     end)
     local a,c=pair[1],pair[2]
@@ -78,7 +83,8 @@ for format=0,3 do
   table.sort(list)
   print(names[format],turns,table.concat(list," "))
 end
-for _,mode in ipairs({"commands","moves","party","target","rotate","ask"}) do T.check(seen[mode],mode.." was asked") end
+for _,mode in ipairs({"commands","moves","party","target","ask"}) do T.check(seen[mode],mode.." was asked") end
+T.check(turns5>0,"battlers shift and turn")
 
 
 -- ------- what the other game may not send

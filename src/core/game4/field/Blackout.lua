@@ -11,6 +11,7 @@ function Blackout:run()
   if self.audio.fadeMusic then self.audio:fadeMusic(0, quiet) end
   self.frames(quiet)
   if self.audio.stopMusic then self.audio:stopMusic() end
+  self.audio.held = nil
   self:fade(false, steps)
   self:wait()
   for i = 1, steps do

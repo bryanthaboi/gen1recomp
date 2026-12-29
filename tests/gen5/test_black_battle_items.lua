@@ -50,6 +50,7 @@ local function use(id,slot,move)
   b:press("a")
   if slot then b.cursor=slot b:press("a") end
   if move then b.cursor=move b:press("a") end
+  if b.roster and b.roster.line then log[#log+1]=b.roster.line:gsub("\n"," ") end
   settle()
 end
 local function said(line) return table.concat(log,"|"):find(line,1,true)~=nil end

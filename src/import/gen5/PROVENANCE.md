@@ -187,6 +187,7 @@ of both screens. Overlay 170 reads it. Older caches still launch without it.
 `a/1/0/3` and `a/1/0/4` are the scenes of a trade. Overlay 119 reads them.
 `a/2/1/3` is the screen of the Hall of Fame teams. Overlay 171 reads it.
 `a/1/3/1` and `a/1/7/2` are the pictures and the device of a call on the Xtransceiver. Overlay 174 reads them.
+`a/0/4/6` holds the backgrounds, buttons and sparkles of the Dress Up screen. Overlay 133 reads it.
 
 `a/1/2/4` is the list of moves that a Pokémon can remember. Older caches still
 launch without it.

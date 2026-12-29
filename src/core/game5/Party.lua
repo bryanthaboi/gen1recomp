@@ -16,20 +16,45 @@ function Party.heal(data,p)
   end
 end
 
--- Form sightings predate the search upgrade. Keep them separate from
--- ownership so a trainer battle cannot add a capture to the Pokédex.
+-- 0x0200c7f4
+Party.forms={[201]=28,[351]=4,[386]=4,[412]=3,[413]=3,[421]=2,[422]=2,[423]=2,[479]=6,[487]=2,
+  [492]=2,[550]=2,[555]=2,[585]=4,[586]=4,[648]=2}
+local together={[351]=true,[421]=true,[555]=true,[648]=true}
+
+-- 0x0200c914, 0x0200ca98
 function Party.sight(p,mon)
   local id=tostring(mon.id)
-  p.seen[id]=true
-  p.seenForms=p.seenForms or {}
   local form=require("src.core.game5.battle.Data").formIndex(mon.id,mon.form)
-  p.seenForms[id]=bit.bor(p.seenForms[id] or 0,2^form)
+  local look=(mon.gender==1 and 2 or 1)*(mon.shiny and 4 or 1)
+  if not p.seen[id] then
+    p.dexShown=p.dexShown or {}
+    p.dexShown[id]={form=form,look=look}
+  end
+  p.seen[id]=true
+  p.seenLooks=p.seenLooks or {}
+  p.seenLooks[id]=bit.bor(p.seenLooks[id] or 0,look)
+  local count=Party.forms[mon.id]
+  local mask=together[mon.id] and 2^count-1 or 2^form
+  local function mark(key)
+    p[key]=p[key] or {}
+    p[key][id]=bit.bor(p[key][id] or 0,mask)
+  end
+  if mon.shiny then mark("seenShinyForms") end
+  if not (mon.shiny and count) then mark("seenForms") end
 end
+
+-- 0x0200c738
+local languages={1,2,4,8,16,[7]=32,[8]=64}
 
 function Party.register(p,mon)
   if mon.egg then return end
   Party.sight(p,mon)
-  p.caught[tostring(mon.id)]=true
+  local id=tostring(mon.id)
+  p.caught[id]=true
+  local language=languages[mon.language or 2]
+  if mon.id>493 or not language then return end
+  p.dexLanguages=p.dexLanguages or {}
+  p.dexLanguages[id]=bit.bor(p.dexLanguages[id] or 0,language)
 end
 
 return Party

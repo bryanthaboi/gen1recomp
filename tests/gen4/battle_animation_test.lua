@@ -4,11 +4,11 @@ local A=require("src.core.game4.battle.Animation")
 local Motion=require("src.core.game4.battle.MotionView")
 local Battle=require("src.core.game4.battle.Battle")
 local Rules=require("src.core.game4.battle.Rules")
-local cues={}
+local cues,places={},{}
 local audio={
-  effect=function(_,id) cues[#cues+1]=id end,
+  effect=function(_,id,_,_,moves) cues[#cues+1]=id; places[#places+1]=moves or false end,
   stopEffect=function(_,id) cues[#cues+1]=-id end,
-  cry=function(_,species,mode) cues[#cues+1]={species,mode} end,
+  cry=function(_,species,mode,level,side) cues[#cues+1]={species,mode}; places[#places+1]={level,side} end,
   cryPlaying=function(self) return self.hold end,
 }
 local function count(id)
@@ -26,6 +26,11 @@ T.eq(A.hp(demo,foe),15,"HP starts at the old value")
 A.advance(demo,a.flicker/30)
 T.eq(Motion.pose(demo,foe),nil,"first damage flicker")
 T.same(cues,{1789},"resisted hit without move effects")
+T.same(places,{{{at=0,side=117}}},"a foe is hit on the right")
+places={}
+A.advance({audio=audio,anim={frame=0,length=9,sounds={{at=1,id=1900,pan=-117},{at=3,id=1900,pan=0,kind="pan"},
+  {at=4,pan=90,kind="pan"},{at=5,id=1901},{at=6,kind="cry",mon={species=19},pan=-117,volume=90}}}},7/30)
+T.same(places,{{{at=0,side=-117},{at=2,side=0},{at=3,side=90}},false,{90,-117}},"sounds move as their script says")
 A.advance(demo,3/30)
 T.check(Motion.pose(demo,foe),"second flicker restores the picture")
 local bar=a.bars[foe]

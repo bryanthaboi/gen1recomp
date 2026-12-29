@@ -1,16 +1,38 @@
 -- Streaming SSEQ player. It follows the sound driver of the DS: a control
 -- step runs about 192 times a second, reads the score, and gives every voice
 -- its volume, pitch and place for the samples up to the next step.
-local Sequence = { rate = 32000, control = 33513982 / 64 / 2728 }
-Sequence.__index = Sequence
 local floor, min, max = math.floor, math.min, math.max
-local RATE = Sequence.rate
-local STEP = RATE / Sequence.control
+local STEP = 64 * 2728 / 1024
+local Sequence = { rate = floor(33513982 / 1024) }
+Sequence.control = Sequence.rate / STEP
+Sequence.__index = Sequence
 local SILENT = -32768
 
 -- Volumes from 0 to 127 become tenths of a decibel (SNDi_DecibelTable).
 local decibel = {[0] = SILENT}
 for i = 1, 127 do decibel[i] = max(-722, floor(400 * math.log10(i / 127) + 0.5)) end
+-- lib/NitroSDK/src/snd/SND_util.c:175
+local loudness = {[0] = SILENT}
+for i = 1, 127 do loudness[i] = floor(200 * math.log10(i / 127) + 0.5) end
+Sequence.loudness = loudness
+-- SVC_GetVolumeTable
+local registers = {}
+for v = -723, 0 do
+  local divider = v < -240 and 16 or v < -120 and 4 or v < -60 and 2 or 1
+  local top = (v == -1 or v == -61 or v == -121) and 126 or 127
+  registers[v] = {min(top, floor(128 * divider * 10 ^ (v / 200) + 0.5)), divider}
+end
+registers[-723][1] = 0
+-- SVC_GetPitchTable
+local pitches = {}
+for i = 0, 767 do pitches[i] = floor(65536 * 2 ^ (i / 768) + 0.5) end
+local function timerFor(wave, pitch)
+  local down = -pitch
+  local octave = floor(down / 768)
+  local timer = floor(pitches[down - octave * 768] * wave.timer * 2 ^ (octave - 16))
+  timer = max(16, min(65535, timer))
+  return wave.square and timer - timer % 4 or timer
+end
 local sine = {}
 for i = 0, 127 do sine[i] = floor(127 * math.sin(i * math.pi / 64) + 0.5) end
 local attacks = {[0]=0,1,5,14,26,38,51,63,73,84,92,100,109,116,123,127,132,137,143}
@@ -29,10 +51,9 @@ local function track(pos)
 end
 
 function Sequence.new(archive, id)
-  local code, bank, gain, priority, channels = archive:sequence(id)
+  local code, bank, volume, priority, channels = archive:sequence(id)
   return setmetatable({
-    archive = archive, code = code, bank = bank, gain = gain,
-    level = gain > 0 and 200 * math.log10(gain) or SILENT, volume = 127,
+    archive = archive, code = code, bank = bank, level = loudness[volume], volume = 127,
     priority = priority or 64, allowed = channels or 65535,
     tracks = {track(1)}, voices = {}, variables = {}, tempo = 120, counter = 240, remaining = 0, clock = 0,
   }, Sequence)
@@ -98,7 +119,7 @@ end
 -- The track's settings reach its voices until they are released.
 local function follow(self, t, finish)
   local volume = decibel[min(127, t.volume)] + decibel[min(127, t.expression)] + decibel[min(127, self.volume)]
-  local pitch = floor(t.bend * t.range / 2)
+  local pitch = floor(t.bend * t.range / 2) + (self.tune or 0)
   for _, v in ipairs(self.voices) do
     if v.track == t and v.stage ~= "release" then
       v.volume, v.bend, v.pan = volume, pitch, t.pan
@@ -123,7 +144,7 @@ local function allocate(self, inst, priority)
   for _, channel in ipairs(order) do
     if channel >= range[1] and channel <= range[2] and floor(self.allowed / 2 ^ channel) % 2 == 1 then
       local v = self.voices["c" .. channel]
-      local rank, level = v and v.priority or 0, v and floor((v.level or 1) * 2032) or 0
+      local rank, level = v and v.priority or 0, v and floor(v.loud or 2032) or 0
       if not best or rank < best.rank or rank == best.rank and level < quiet then
         best, quiet = {channel = channel, rank = rank, voice = v}, level
       end
@@ -155,7 +176,7 @@ local function play(self, t, key, velocity, ticks)
     local endless = t.tie or ticks <= 0 or inst.release == 255
     v = {
       track = t, inst = inst, channel = channel, priority = self.priority + t.priority,
-      position = 0, age = 0, phase = 0, waited = 0, stage = "attack", attenuation = -92544,
+      position = -(inst.wave.lead or 0), age = 0, phase = 0, waited = 0, stage = "attack", attenuation = -92544,
       key = key, velocity = decibel[min(127, velocity)], length = endless and -1 or ticks,
     }
     setEnvelope(v, inst.attack, inst.decay, floor(inst.sustain * 127 + 0.5), inst.release == 255 and 0 or inst.release)
@@ -335,19 +356,24 @@ local function shape(self, v)
   elseif v.modTarget == 2 then pan = pan + floor(wave / 256) end
   volume = min(0, volume + self.level)
   if v.stage == "release" and volume <= -723 then return false end
-  v.level = volume > -723 and 10 ^ (volume / 200) or 0
-  -- The hardware pans in a straight line. A voice in the middle is as loud
-  -- as before on both speakers together.
-  pan = min(127, max(0, pan))
+  local register, divider = unpack(registers[max(-723, volume)])
+  v.loud = floor(register * 16 / divider)
+  v.level = (register == 127 and 128 or register) / 128 / divider
+  pan = min(127, max(0, pan + (self.side or 0)))
   if pan == 127 then pan = 128 end
-  v.left, v.right = v.level * (128 - pan) / 128 * 1.4142135623731, v.level * pan / 128 * 1.4142135623731
-  v.increment = v.inst.wave.rate / RATE * 2 ^ (pitch / 768)
+  v.left, v.right = v.level * (128 - pan) / 128, v.level * pan / 128
+  v.increment = 512 / timerFor(v.inst.wave, pitch)
   v.age = v.age + 1
   return true
 end
 
 -- Returns false when the score has ended and its last notes have died away.
 local function step(self)
+  local moves = self.moves
+  if moves then
+    while moves[1] and self.steps >= moves[1].at * Sequence.control / 30 do self.side = table.remove(moves, 1).side end
+    self.steps = self.steps + 1
+  end
   while self.counter >= 240 do
     self.counter = self.counter - 240
     if not self.done then
@@ -368,7 +394,7 @@ local function step(self)
     if self.tracks[i] then follow(self, self.tracks[i], true) end
   end
   for i = #self.voices, 1, -1 do
-    if not shape(self, self.voices[i]) then drop(self, self.voices[i]) end
+    if self.voices[i].over or not shape(self, self.voices[i]) then drop(self, self.voices[i]) end
   end
   return not self.done or #self.voices > 0
 end
@@ -377,16 +403,14 @@ local function mix(v, left, right, first, last)
   local wave, pos, increment, l, r = v.inst.wave, v.position, v.increment, v.left, v.right
   for i = first, last do
     if pos >= wave.size then
-      if not wave.loop then return false end
+      if not wave.loop then v.over = true; return end
       pos = wave.loop + (pos - wave.size) % (wave.size - wave.loop)
     end
-    local index = floor(pos)
-    local value = wave[index] + (wave[index + 1] - wave[index]) * (pos - index)
+    local value = wave[floor(pos)] or 0
     left[i], right[i] = left[i] + value * l, right[i] + value * r
     pos = pos + increment
   end
   v.position = pos
-  return true
 end
 
 function Sequence:render(left, right, count, speed)
@@ -402,7 +426,7 @@ function Sequence:render(left, right, count, speed)
     end
     local n = min(count - first + 1, math.ceil(floor(self.remaining) / speed))
     for i = #self.voices, 1, -1 do
-      if not mix(self.voices[i], left, right, first, first + n - 1) then drop(self, self.voices[i]) end
+      if not self.voices[i].over then mix(self.voices[i], left, right, first, first + n - 1) end
     end
     first, self.remaining = first + n, self.remaining - n * speed
   end

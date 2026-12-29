@@ -60,10 +60,12 @@ function Travel.refusal(game)
 end
 
 -- With keep the radio plays on instead.
-function Travel.music(game,keep)
+function Travel.music(game,keep,ticks,fadeIn)
   local p,audio=game.player,game.audio
   audio.override=p.travel=="surf" and not p.flags[quiet] and waves or p.song or BugContest.song(p)
-  if not (keep and audio.radio) then audio:play(p.map) end
+  if keep and audio.radio then return end
+  if ticks and audio.change then audio:change(p.map,ticks,fadeIn)
+  else audio:play(p.map) end
 end
 
 -- Gets on ("bike") or off (nil). The partner waits in its Ball and comes out
@@ -75,7 +77,7 @@ function Travel.set(game,kind)
     p.travel,p.song=kind,kind and not game.audio.radio and Travel.song or nil
     game.bike=nil
     if kind and game.effect then game:effect(1559) end
-    Travel.music(game,true)
+    Travel.music(game,true,60)
   end
   local ball=require("src.core.game4.field.PartnerBall")
   if kind and not (game.events and game.events.thread) then
@@ -218,7 +220,7 @@ function Travel.board(game,slot)
     if not dest then return true end
     if not p.flags[quiet] and not game.audio.radio then
       game.audio.override=waves
-      game.audio:play(p.map)
+      if game.audio.change then game.audio:change(p.map) else game.audio:play(p.map) end
     end
     wait(11)
     local mon,partner=p.party[slot+1],game.follower
@@ -246,7 +248,7 @@ function Travel.board(game,slot)
       p.y=y+(dest.y-y)*(math.abs(p.x-x)+math.abs(p.z-z))
     end)
     p.y,p.travel,world.mount=dest.y,"surf",nil
-    Travel.music(game,true)
+    Travel.music(game,true,60)
     -- The sea east of Cianwood City is Route 41. Once the script has ended the
     -- player arrives there like after any step over the edge of a map.
     if dest.map~=p.map then
@@ -261,7 +263,7 @@ end
 -- Task_StopSurfing ends with the player back on land, and turns the radio off.
 function Travel.ashore(game)
   game.player.travel,game.world.mount=nil,nil
-  Travel.music(game,game.player.flags[quiet])
+  Travel.music(game,game.player.flags[quiet],30)
 end
 
 return Travel

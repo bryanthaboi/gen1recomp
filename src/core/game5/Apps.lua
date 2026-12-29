@@ -130,48 +130,27 @@ function Apps.open(g,choice,switchPage)
       DSMenus.useItem(g,nil,item,nil,function(id) return Apps.useItem(g,id,switchPage) end)
     end
   elseif choice==3 then
-    local last=501
-    g.national=p.nationalDex==true
-    for id,known in pairs(p.seen) do
-      if known then
-        id=tonumber(id)
-        if id<494 then g.national=true end
-        last=math.max(last,id)
-      end
-    end
-    g.regional={}
-    local first=g.national and 1 or p.seen["494"] and 494 or 495
-    for id=first,last do g.regional[#g.regional+1]=id end
-    if p.dexUpgrade==true then require("src.core.game5.Dex").open(g) end
-    choose(g,"dex")
+    require("src.core.game5.Dex").open(g)
     switchPage(g)
-    g.dex,g.dexDetail=nil,nil
   end
 end
 
 function Apps.press(g,key)
   local m=g.mode
   if m=="services" then return require("src.core.game5.menu.Services").press(g,key) end
-  if m=="dex" and g.dexDetail then
-    if key=="start" or key=="b" or key=="a" then g.dexDetail=nil end
-    return
-  end
-  if m=="dex" and g.dex then return require("src.core.game5.Dex").press(g,key) end
   if key=="y" then
-    local id=m=="dex" and Ready.dex or m=="bag" and not g.bagPick and not g.bagDetail and Ready.bagRow(g)
+    local id=m=="bag" and not g.bagPick and not g.bagDetail and Ready.bagRow(g)
     if id then Ready.toggle(g.player,id) end
     return
   end
   if m=="bag" and g.dualScreen then return require("src.core.game5.Bag").press(g,key) end
   if m=="bag" and key=="select" and not g.bagPick and g.items[g.cursor]
     and require("src.core.game5.menu.Trash").allowed(g,g.items[g.cursor]) then return require("src.core.game5.Bag").act(g,"trash") end
-  local rows=m=="party" and g.player.party or m=="bag" and g.items or g.regional
+  local rows=m=="party" and g.player.party or g.items
   local delta=(key=="left" or key=="up") and -1 or (key=="right" or key=="down") and 1
   if delta and #rows>0 then g.cursor=(g.cursor-1+delta)%#rows+1
   elseif key=="a" and rows[g.cursor] then
-    if m=="dex" then
-      require("src.core.game5.Dex").inspect(g,rows[g.cursor])
-    else return g:resume(m=="party" and g.cursor or rows[g.cursor]) end
+    return g:resume(m=="party" and g.cursor or rows[g.cursor])
   elseif key=="b" or key=="start" then return g:resume() end
 end
 

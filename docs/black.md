@@ -51,9 +51,11 @@ the stone to stop before saving. Reloading restores its position, but
 changing floors resets the puzzle. The doctor on the lower floor can
 heal your party after you beat him.
 
-After the Mistralton upgrade, open the Pokédex and press **Select**
-to search by initial, type or color. Press **Left** or **Right** on
-a species with multiple forms to browse recorded forms. Older saves
+In the Pokédex, press **A** on a Pokémon you have seen to open its pages,
+then **Left** or **Right** to change the page. After the Mistralton
+upgrade, press **Start** on the list to search by initial, type or color,
+and use the Forms page to compare the forms you have seen. With the
+National Pokédex, **Select** switches to the Unova list. Older saves
 may lack a form history. The Pokédex can still show forms represented
 in your party, storage or Day Care.
 
@@ -180,6 +182,18 @@ and your progress. In Castelia, a Royal Unova ticket costs 1,000.
 You can board once a day during the season's evening hours. Save before
 boarding because saving and loading are disabled during the trip.
 
+## Record System
+
+After the first clear, the PC's **Record System** shows the team of your
+first clear and the teams of your later League wins.
+
+## Pal Pad and Wi-Fi Club
+
+The Wi-Fi Club is online. Your Friend Code is in the **Pal Pad**. Two
+players who have each other's code meet in the Club to trade or to fight
+a single, double, triple or rotation battle. Mods that change battles keep
+you out of those battles.
+
 ## Mystery Gift
 
 Nintendo gave Pokémon and items away at events, in shops and over Wi-Fi, and all
@@ -266,8 +280,8 @@ The two games keep separate slots.
 * An export is refused in the moving rooms of the Driftveil, Mistralton,
   Icirrus and Opelucid Gyms and while diving. Walk outside, save again
   and then export.
-* Not in an exported file: a Battle Subway run in progress, the Hall of
-  Fame, Musical photos, Global Terminal records and the Wi-Fi Train's
+* Not in an exported file: a Battle Subway run in progress,
+  Musical photos, Global Terminal records and the Wi-Fi Train's
   downloaded teams. If the slot came from a `.sav`, what the port does not
   use, such as friend lists and the Entree Forest, stays as it was in
   that file.

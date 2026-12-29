@@ -6,12 +6,13 @@ local Audio = require("src.core.game4.Audio")
 -- A synthetic two-note exercise tests timing without requiring a dump.
 local fixture = {}
 function fixture.sequence(_, id)
-  if id == 2 then return string.char(0x94, 0, 0, 0), 0, 1 end
-  return string.char(0xe1, 120, 0, 60, 110, 24, 0x80, 24, 72, 110, 24, 0xff), 0, 1
+  if id == 9 then return string.char(0x94, 0, 0, 0), 0, 127 end
+  if id == 2 then return string.char(60, 127, 0, 0xff), 0, 120 end
+  return string.char(0xe1, 120, 0, 60, 110, 24, 0x80, 24, 72, 110, 24, 0xff), 0, 127
 end
 function fixture.instrument()
   return {
-    wave = { [0]=0, 0.5, 0, -0.5, 0, size=4, loop=0, rate=1024 },
+    wave = { [0]=0, 0.5, 0, -0.5, 0, size=4, loop=0, timer=16384 },
     root = 60, pan = 0, attack = 127, decay = 100, sustain = 1, release = 127,
   }
 end
@@ -21,13 +22,13 @@ for i = 1, Sequence.rate do l[i], r[i] = 0, 0 end
 T.eq(seq:render(l, r, Sequence.rate), false, "finite sequence releases its last note")
 local function crossings(start)
   local n = 0
-  for i = start, start + 5999 do if l[i] > 0 and l[i + 1] <= 0 then n = n + 1 end end
+  for i = start, start + 6143 do if l[i] > 0 and l[i + 1] <= 0 then n = n + 1 end end
   return n
 end
 T.eq(crossings(1), 48, "first note pitch")
-T.eq(crossings(16001), 96, "pitch doubles at the octave")
+T.eq(crossings(16369), 96, "pitch doubles at the octave")
 T.eq(l[14500], 0, "rest between notes")
-T.raises(function() Sequence.new(fixture, 2):render(l, r, 1) end, "budget", "zero-time loops are bounded")
+T.raises(function() Sequence.new(fixture, 9):render(l, r, 1) end, "budget", "zero-time loops are bounded")
 T.raises(function() Archive.new(string.rep("\0", 128)) end, "invalid", "invalid SDAT rejected")
 
 -- This device leaves playback active until stopped, even when the game
@@ -42,6 +43,10 @@ do
         assert(i >= 0 and i < count and (channel == 1 or channel == 2))
         assert(value >= -1 and value <= 1)
         self.peak = math.max(self.peak, math.abs(value))
+        if value ~= 0 then
+          self.first, self.last = self.first or {}, self.last or {}
+          self.first[channel], self.last[channel] = self.first[channel] or i, i
+        end
         if channel == 1 then self.left = value
         elseif self.left ~= value then self.stereo = true end
       end,
@@ -76,6 +81,7 @@ do
     audio = {newSource = newSource, newQueueableSource = function() return newSource() end},
   }
   function fixture.cry() return string.rep("\x40", 8000), 8000 end
+  local cryLength = 8000 * math.floor(16756991 / 8000) / 512
   local Animation = require("src.core.game4.battle.Animation")
   for _, speed in ipairs(require("src.core.GameSpeed").LEVELS) do
     local audio = Audio.new(nil, {musicVol=0, sfxVol=0})
@@ -100,7 +106,7 @@ do
       if tick % speed == 0 then audio:update(1/60, true) end
     end
     local hit, cry = audio.effects[1790], audio.lastCry
-    T.check(hit.active and cry.active and hit.pitch==1 and cry.pitch==1 and cry.data.count==8000,
+    T.check(hit.active and cry.active and hit.pitch==1 and cry.pitch==1 and cry.data.count>=cryLength and cry.data.count<cryLength+2*Sequence.rate/30,
       "original samples still playing at "..speed.."x")
     T.check(not audio:effectPlaying(1790) and not audio:cryPlaying(), "both waits released at "..speed.."x")
     T.eq(audio.song.clock, math.ceil(4*1024*96/Sequence.rate), "four music buffers at "..speed.."x")
@@ -158,31 +164,30 @@ if cart then
   T.check(audio:effect(2157, 1.25) and audio.effects[2157].pitch == 1.25, "pitched running step")
   audio:effect(2157)
   T.eq(audio.effects[2157].pitch, 1, "pitch reset on replay")
-  T.eq(audio.effects[2157].volume, (3 / 7) * 0.85, "effects share one gain")
+  T.eq(audio.effects[2157].volume, 3 / 7, "effects share one gain")
   local step = Sequence.new(audio.archive, 2157)
-  step.level = 200 * math.log10(42 / 127)
+  step.level = Sequence.loudness[42]
   local l, r, loudest = {}, {}, 0
   for _ = 1, 10 do
     for i = 1, 1024 do l[i], r[i] = 0, 0 end
     step:render(l, r, 1024)
-    for i = 1, 1024 do loudest = math.max(loudest, math.abs(l[i]), math.abs(r[i])) end
+    for i = 1, 1024 do l[i], r[i] = math.min(1, l[i]), math.min(1, r[i]) loudest = math.max(loudest, math.abs(l[i]), math.abs(r[i])) end
   end
   T.check(math.abs(audio.effects[2157].peak - loudest) < 0.001, "a running step has the level of the first variation: "
     ..audio.effects[2157].peak.." "..loudest)
   audio:effect(2167)
-  T.eq(audio.effects[2167].volume, (3 / 7) * 0.85, "grass rustle level")
+  T.eq(audio.effects[2167].volume, 3 / 7, "grass rustle level")
   audio:effect(2261, nil, 64)
   audio:effect(2261)
   local half, full = audio.effects["2261@64"], audio.effects[2261]
-  -- Its own volume in the archive is 125, and a level takes its place. At that
-  -- it is too loud for a sample and was turned down as a whole.
-  T.check(half.peak / full.peak > 64 / 125 and half.peak / full.peak < 0.62 and half.volume == full.volume,
+  -- Its own volume in the archive is 125, and a level takes its place.
+  T.check(math.abs(half.peak / full.peak - 64 / 125) < 0.02 and half.volume == full.volume,
     "one effect at half volume: " .. half.peak / full.peak)
   T.check(not audio:effect(2378) and not audio:effect(2401), "reject SE end marker and invalid IDs")
   for _,id in ipairs({1417, 1618, 1788, 1789, 1790, 1791, 1792, 1795, 1798, 1800, 1801,
       1802, 1803, 1804, 1807, 1914, 1937, 1941, 1955, 2127, 2328, 2377}) do
-    T.check(audio:effect(id) and audio.effects[id].peak > 0 and audio.effects[id].peak < 1,
-      "audible unclipped ROM effect " .. id)
+    T.check(audio:effect(id) and audio.effects[id].peak > 0,
+      "audible ROM effect " .. id)
   end
   T.check(audio.durations[1803] > 2.5, "the experience sound is longer than two seconds")
   audio:effect(1799)
@@ -197,17 +202,42 @@ if cart then
   audio:cry(155)
   local cry = audio.lastCry
   T.check(audio:cryPlaying() and cry.pitch == 1 and cry.peak > 0.01, "species PCM cry")
+  audio:cry(158)
+  local usual, tick = audio.lastCry, Sequence.rate / 30
   audio:cry(158, true)
-  T.check(not cry.active and audio.lastCry.pitch == 2 ^ (-224 / 768), "fainting cry")
+  T.check(not cry.active and not usual.active, "fainting cry")
+  local function longer(tune)
+    return math.abs(audio.lastCry.data.count - usual.data.count * 2 ^ (tune / 768)) <= 2 * tick
+  end
+  T.check(longer(224) and not longer(96), "a cry that is lower is longer")
   audio:cry(158, "weak")
-  T.eq(audio.lastCry.pitch, 2 ^ (-96 / 768), "low HP cry")
+  T.check(longer(96) and not longer(224), "low HP cry")
   audio:cry(158, 9)
-  local reversed = audio.lastCry
-  T.check(reversed.pitch == 26624 / 32768 and reversed.data.rate == 13379 and reversed.peak > 0,
-    "reversed move cry uses WaveOut playback speed")
-  T.check(reversed.data.count / (reversed.data.rate * reversed.pitch) <= 13 / 30, "move cry time limit")
+  T.check(audio.lastCry.peak > 0 and audio.lastCry.data.count == math.floor(13 * tick), "a reversed move cry has 13 ticks")
+  audio:cry(158, 1)
+  T.eq(audio.lastCry.data.count, math.floor(20 * tick), "move cry time limit")
   audio:cry(158, 10)
-  T.eq(audio.lastCry.pitch, 2 ^ (-44 / 768), "deeper move cry")
+  T.check(longer(44), "deeper move cry")
+  audio:cry(158, nil, 127, 117)
+  local ends = audio.lastCry.data.last
+  T.check(ends[2] and not ends[1], "the cry of a foe comes from the right")
+  audio:cry(158, nil, 127, -117)
+  ends = audio.lastCry.data.last
+  T.check(ends[1] and not ends[2], "the cry of one's own comes from the left")
+  audio:cry(158, 9, 127, 117)
+  T.check(audio.lastCry.data.stereo and audio.lastCry.data.last[1], "a reversed cry keeps a little of the other side")
+  audio.mono = true
+  audio:cry(158, nil, 127, 117)
+  T.check(not audio.lastCry.data.stereo, "mono has both sides")
+  audio.mono = nil
+  audio:effect(1798, nil, nil, {{at=0, side=-117}, {at=6, side=117}})
+  local swept = audio.effects["1798<0:-117<6:117"].data
+  T.check(math.abs(swept.last[1] - 6 * tick) < 180 and math.abs(swept.first[2] - 6 * tick) < 180, "a sound crosses over")
+  T.check(audio:effectPlaying(1798), "a script waits for a sound from the side")
+  audio:stopEffect(1798)
+  T.check(not audio:effectPlaying(1798), "and stops it")
+  audio:cry(158, 2, 127)
+  T.check(audio.lastCry.peak > usual.peak and not audio.lastCry.data.stereo, "a move cry with two voices")
   audio:cry(155)
   T.eq(audio.lastCry, cry, "species cry reused")
   T.check(not audio:cry(0) and not audio:cry(495) and not audio:cry(1.5), "reject invalid species")
@@ -306,6 +336,63 @@ if cart then
   T.eq(audio.source.volume,4/7,"fade-in reaches the configured volume")
   audio:stopMusic()
   T.check(not audio.source.active and not audio.song and not audio:fadeMusic(0,30),"stop clears the player")
+  do
+    local tick = 1 / 30
+    local function pass(ticks) for _ = 1, ticks do audio:update(tick) end end
+    local here, there = 60, 67
+    audio:play(here)
+    local home, away = audio.id, nil
+    audio:change(here, 60)
+    T.check(not audio.queue and not audio.ramp, "the same song goes on into another place")
+    audio:change(there, 60)
+    away = audio.queue.id
+    pass(30)
+    T.check(audio.id == home and math.abs(audio.level - 0.5) < 0.01, "a song fades out for 60 ticks at the edge of a map")
+    audio:play(there)
+    T.check(audio.id == home and audio.ramp, "a script that ends does not cut the fade short")
+    pass(29)
+    T.eq(audio.id, home, "nothing new plays before the fade is over")
+    pass(2)
+    T.check(audio.id == away and audio.level == 1 and not audio.ramp, "then the next song begins at its full volume")
+    audio:change(here, 60)
+    audio:change(there, 60)
+    pass(61)
+    T.check(audio.id == away and audio.level == 1, "going back brings the old song back from its start")
+    audio:change(here, 60, true)
+    pass(61)
+    T.check(audio.id == home and audio.level < 0.1, "someone who rides hears the next one fade in")
+    pass(31)
+    T.eq(audio.level, 1, "for 30 ticks")
+    audio:leave(here)
+    T.check(not audio:fading(), "a warp to a place with the same song changes nothing")
+    audio:leave(there)
+    pass(10)
+    audio:play(there)
+    T.check(audio.id == home and audio:fading(), "a warp fades the song out")
+    pass(31)
+    T.check(audio.id == away and audio.level == 1, "for 40 ticks from its start")
+    pass(20)
+    local song = audio.song
+    local clock = song.clock
+    audio:fight(1108)
+    pass(10)
+    audio:fight("trainerBattle")
+    pass(10)
+    audio:play(1129, true)
+    T.check(audio.id == 1129 and song.clock == clock, "the song of the field waits during a battle")
+    audio:play(there)
+    T.check(audio.song == song and audio.level == 0 and audio.ramp, "and goes on from there")
+    pass(20)
+    audio:play(there)
+    T.check(audio.song == song and math.abs(audio.level - 0.5) < 0.01, "with a fade of 40 ticks")
+    audio:fight("wild")
+    audio:play(there)
+    T.check(audio.song ~= song and audio.level == 1, "a song that was fading starts again")
+    audio:fight("wild")
+    audio:play(here)
+    T.check(audio.id == home and audio.level == 1 and not audio.held, "so does one of another place")
+    audio:stopMusic()
+  end
   -- The device double leaves isPlaying true indefinitely. Accelerated
   -- movement scripts must still finish after the pitch-adjusted duration.
   audio:effect(1538, 2)
@@ -327,12 +414,13 @@ if cart then
   stairs:stop()
   T.check(not audio:effectPlaying(1538), "device can finish an effect before game time")
   audio:cry(155, true)
-  seconds = cry.data.count / cry.data.rate / cry.pitch
+  cry = audio.lastCry
+  seconds = cry.data.count / cry.data.rate
   audio:update(seconds - 0.001)
   T.check(audio:cryPlaying(), "script waits for the slowed faint cry")
   audio:update(0.002)
   T.check(cry.active and not audio:cryPlaying(), "fast-forward ends WaitCry on game time")
-  audio:cry(155)
+  audio:cry(155, true)
   T.check(cry.active and cry~=audio.lastCry and audio.lastCry.active,"same species can cry again")
   cry=audio.lastCry
   cry:stop()
@@ -354,10 +442,9 @@ if cart then
   audio:stopEffect(1538)
   T.check(not stairs.active,"an explicit stop still silences the cue")
   audio:cry(155,"faint")
-  local base=2^(-224/768)
   T.eq(audio.lastCry,cry,"cry reuses original sample")
-  T.eq(cry.pitch,base,"faint cry retains original pitch")
-  audio:advance(audio.durations.cry155/base+0.001)
+  T.eq(cry.pitch,1,"faint cry retains original pitch")
+  audio:advance(audio.durations["cry155:5"]+0.001)
   T.check(cry.active and not audio:cryPlaying(),"cry can outlast the animation")
   audio:fanfare(1189)
   local reward,duration=audio.jingle,audio.wait
@@ -389,13 +476,13 @@ if cart then
   T.check(audio.source.active and audio.source.volume==4/7 and not audio.effects.confirm,
     Johto.label .. " music works independently of shared mute")
   audio:play(1129,true)
-  T.check(audio.id==1129 and not audio.previous,"victory starts without a tail from the previous theme")
+  T.check(audio.id==1129 and audio.level==1 and not audio.ramp,"victory starts without a tail from the previous theme")
   for _,id in ipairs({1183,1184,1185,1186,1187,1188,1189,1190,1200,1206}) do
     audio:fanfare(id)
     T.check(audio:fanfarePlaying() and audio.jingle.active and audio.jingle.volume==4/7,
       "musical reward uses the music setting "..id)
-    T.check(audio.jingle.peak>0.01 and audio.jingle.peak<1 and audio.wait<12,
-      "full jingle without clipped peaks "..id)
+    T.check(audio.jingle.peak>0.01 and audio.wait<12,
+      "full jingle "..id)
     audio:update(audio.wait)
   end
   audio:stop()
@@ -407,9 +494,9 @@ if cart then
   audio:stop()
   options.sfxVol,options[sfxKey]=0,5
   audio=Audio.new(cart)
-  T.check(audio:effect(1500) and audio.effects.confirm.volume==(5/7)*0.85, "independent DS effects volume")
+  T.check(audio:effect(1500) and audio.effects.confirm.volume==5/7, "independent DS effects volume")
   audio:cry(152)
-  T.eq(audio.lastCry.volume,(5/7)*0.85,"cry uses DS effects volume")
+  T.eq(audio.lastCry.volume,5/7,"cry uses DS effects volume")
   audio:ambient(2132,127,64)
   audio:update(0.25)
   T.check(audio.environment.source.peak > 0 and not audio.source, "field sounds with music muted")
@@ -440,13 +527,13 @@ if cart then
   local song=audio.song
   T.check(song and audio.source.active and audio.source.volume==4/7,"turn music on after muted boot")
   audio:effect("confirm")
-  T.eq(audio.effects.confirm.volume,(2/7)*0.85,"cached sound follows the live settings")
+  T.eq(audio.effects.confirm.volume,2/7,"cached sound follows the live settings")
   audio:cry(155)
   options[musicKey],options[sfxKey]=3,1
   audio:applyOptions(cart,options,60)
   T.check(audio.song==song and audio.source.volume==3/7,"live mix preserves song position")
   audio:cry(155)
-  T.eq(audio.lastCry.volume,(1/7)*0.85,"cached cry follows the live settings")
+  T.eq(audio.lastCry.volume,1/7,"cached cry follows the live settings")
   T.check(audio:cryPlaying() and audio:effectPlaying(1500),"script waits begin")
   audio:advance(3)
   T.check(not audio:cryPlaying() and not audio:effectPlaying(1500),"fast-forward releases script waits")

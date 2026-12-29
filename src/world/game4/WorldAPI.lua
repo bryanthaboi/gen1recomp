@@ -75,6 +75,7 @@ function N.warp(game, map, x, z, facing, opts, done)
   else
     field("Show").start(game, function(show)
       if opts.fade ~= false then
+        show:leave(map)
         show:fadeOut(false)
         repeat show:wait(1) until show:faded()
       end
@@ -175,7 +176,7 @@ end
 function N.passable(_, object, passable) object.passable = passable or nil end
 N.PERSON = 1
 function N.appearance(_, object, sprite, look) object.sprite, object.look = sprite, look end
-function N.step(game, map, x, z, dir, from)
+function N.stepFrom(game, map, x, z, dir, from)
   local p, world = game.player, game.world
   local here = map == p.map and x == p.x and z == p.z
   local tile = world:tile(map, x, z)
@@ -509,7 +510,7 @@ function N.weekly(game)
   end
   return out
 end
-function N.place(game, map) return N.words(game, 279, Maps.all[map].section) end
+function N.placeName(game, map) return N.words(game, 279, Maps.all[map].section) end
 
 function N.egg(game, record)
   if not record.eggCycles then return end
