@@ -118,6 +118,13 @@ local function makeSyntheticCart()
       [175] = "Togepi",
       [494] = "Egg",
     }),
+    [34] = encodeMatBank(25, (function()
+      local names = {}
+      for i = 0, 24 do names[i] = "Nature" .. string.char(65 + i) end
+      return names
+    end)()),
+    [720] = encodeMatBank(124, { [65] = "Overgrow", [66] = "Blaze" }),
+    [722] = encodeMatBank(124, { [66] = "Powers up Fire." }),
     [750] = encodeMatBank(468, {
       [33]  = "Tackle",
       [43]  = "Leer",
@@ -326,6 +333,8 @@ do
         { "CYNDAQUIL", "ACE", "ACE", 18, native0.hp, native0.maxHp,
           "PAR", "KINGS_ROCK", false, true },
         "starter fields match native Roster.mon data")
+      T.eq(mon.ability, "BLAZE", "starter ability by name")
+      T.check(mon.nature:match("^NATURE_?%u$"), "starter nature by name")
       T.same(mon.stats, {
         hp = native0.maxHp, attack = native0.attack, defense = native0.defense,
         speed = native0.speed, special = native0.specialAttack,
