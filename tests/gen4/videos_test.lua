@@ -1,7 +1,7 @@
 -- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/videos_test.lua
 -- Battle Videos of the Global Terminal: what a client sends and takes, answers
 -- that are no videos, and what the save keeps of others.
-local T=require("tests.harness").suite("HeartGold Battle Videos")
+local T=require("tests.harness").suite("HeartGold shared Battle Videos")
 local rom=os.getenv("HEARTGOLD_ROM")
 if not rom or rom=="" then T.finish();return end
 local file=assert(io.open(rom,"rb"))
