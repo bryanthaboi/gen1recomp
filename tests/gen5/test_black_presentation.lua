@@ -133,26 +133,27 @@ if path then
 
   -- Form sprite index mapping against real a/0/1/6 + a/0/0/4
   local cases = {
-    {201, 1, 650, true},   -- Unown B
-    {201, 27, 676, true},  -- Unown ?
-    {351, 1, 677, true},   -- Castform Sunny
-    {386, 1, 680, true},   -- Deoxys Attack
-    {412, 1, 683, true},   -- Burmy Sandy
-    {413, 2, 686, true},   -- Wormadam Trash
-    {421, 1, 687, true},   -- Cherrim Sunshine
-    {422, 1, 688, true},   -- Shellos East
-    {423, 1, 689, true},   -- Gastrodon East
-    {479, 1, 690, true},   -- Rotom Heat
-    {479, 5, 694, true},   -- Rotom Mow
-    {487, 1, 695, true},   -- Giratina Origin
-    {492, 1, 696, true},   -- Shaymin Sky
-    {550, 1, 697, true},   -- Basculin Blue-Striped
-    {555, 1, 698, true},   -- Darmanitan Zen
-    {585, 1, 699, true},   -- Deerling Summer
-    {585, 3, 701, true},   -- Deerling Winter
-    {586, 3, 704, true},   -- Sawsbuck Winter
-    {648, 1, 705, true},   -- Meloetta Pirouette
-    {649, 4, 709, true},   -- Genesect Chill
+    {201, 1, 652, true},   -- Unown B
+    {201, 27, 678, true},  -- Unown ?
+    {351, 1, 679, true},   -- Castform Sunny
+    {386, 1, 682, true},   -- Deoxys Attack
+    {412, 1, 685, true},   -- Burmy Sandy
+    {413, 2, 688, true},   -- Wormadam Trash
+    {421, 1, 689, true},   -- Cherrim Sunshine
+    {422, 1, 690, true},   -- Shellos East
+    {423, 1, 691, true},   -- Gastrodon East
+    {479, 1, 692, true},   -- Rotom Heat
+    {479, 5, 696, true},   -- Rotom Mow
+    {487, 1, 697, true},   -- Giratina Origin
+    {492, 1, 698, true},   -- Shaymin Sky
+    {550, 1, 699, true},   -- Basculin Blue-Striped
+    {555, 1, 700, true},   -- Darmanitan Zen
+    {585, 1, 701, true},   -- Deerling Summer
+    {585, 2, 702, true},   -- Deerling Autumn
+    {585, 3, 703, true},   -- Deerling Winter
+    {586, 3, 706, true},   -- Sawsbuck Winter
+    {648, 1, 707, true},   -- Meloetta Pirouette
+    {649, 4, 711, true},   -- Genesect Chill
     {493, 1, 493, false},  -- Arceus external palette form -> safe base species
     {495, 0, 495, false},  -- Base form
     {495, 5, 495, false},  -- Out-of-range form -> safe base species
@@ -162,6 +163,7 @@ if path then
     local block, isForm = Art.spriteIndex(cart, {id=c[1], form=c[2]}, nil, cache)
     T.eq(block, c[3], ("form sprite block for %d form %d"):format(c[1], c[2]))
     T.eq(isForm, c[4], ("form sprite flag for %d form %d"):format(c[1], c[2]))
+    T.check(block~=650 and block~=651, "form does not select an egg block")
   end
 
   -- Trainer portraits: all 0..94 front classes and 0..5 back actors supported; 95..102 safely reported unsupported

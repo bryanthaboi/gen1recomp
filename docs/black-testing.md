@@ -92,6 +92,10 @@ shortcut directly from source and packaged builds.
   cave battle and saved and reloaded at the Mistralton City entrance.
   Separate checks covered touch input, blocked pushes, stone shadows
   and raised terrain.
+* **Mistralton City.** The player healed at the Pokémon Center, received
+  the Pokédex upgrade and saved and reloaded. Separate checks covered
+  search, recorded forms, touch controls in both screen layouts and
+  seasonal sprites.
 * **Battle presentation, formations and offline activities.** Targeted
   LuaJIT and LÖVE checks verified form, gender and shiny Pokémon sprites
   (`60` distinct form blocks in `a/0/0/4`), trainer portraits (`0..94`
@@ -120,8 +124,8 @@ shortcut directly from source and packaged builds.
 
 ## Known limits and remaining gaps
 
-* **Campaign frontier.** The verified route ends at the Mistralton City
-  entrance before the Pokédex upgrade. Later badges, the Pokémon League,
+* **Campaign frontier.** The verified route ends in Mistralton City
+  after the Pokédex upgrade. Later badges, the Pokémon League,
   both credits sequences and postgame remain unverified.
 * **Raw `.sav` files.** Existing 512 KiB cartridge `.sav` files are not
   imported, converted or exported; Black preserves existing files

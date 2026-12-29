@@ -1,7 +1,7 @@
 -- Earn a fresh Route 1 catch or reuse an isolated Black smoke checkpoint.
 -- A copy is used in memory. All travel uses clock ticks and key presses.
 -- BLACK_ROM=<IRBO> luajit tests/gen5/test_black_progress.lua
--- BLACK_CHECKPOINT may also point to an earned slot at the third Gym exit.
+-- BLACK_CHECKPOINT may also point to an earned slot at the third or fifth Gym exit, or Mistralton City entrance.
 local checkpoint,rom=os.getenv("BLACK_CHECKPOINT"),os.getenv("BLACK_ROM")
 if not rom then return end
 love=require("tests.love_stub")
@@ -179,10 +179,11 @@ local function middle()
     press=press,wait=wait,tick=tick,walk=walk,check=check,save=save,talk=talk,useOnLead=useOnLead,
   })
   g:reset()
-  print("PASS Black through Chargestone Cave")
+  print("PASS Black through the Pokédex upgrade")
 end
 if checkpoint and (g.player.map=="zone:31" and g.player.badges[3] or
-    g.player.map=="zone:96" and g.player.x==212 and g.player.y==401 and g.player.badges[5]) then
+    g.player.map=="zone:96" and g.player.x==212 and g.player.y==401 and g.player.badges[5] or
+    g.player.map=="zone:107" and g.player.x==103 and g.player.y==310 and g.player.badges[5]) then
   return middle()
 end
 assert(g.player.starter==495 and g.player.map=="route" and #g.player.party==2 and g.player.vars[0x407c]==1)

@@ -549,7 +549,32 @@ local function throughCave(g,input)
   assert(g.player.x==103 and g.player.y==310 and g.player.vars[0x409b]==5)
 end
 
+local function mistraltonCenter(g,input)
+  local walk,talk,check,save=input.walk,input.talk,input.check,input.save
+  walk(108,304)
+  assert(g.player.map=="zone:109")
+  walk(7,12)
+  talk("up")
+  for _,mon in ipairs(g.player.party) do assert(mon.hp==mon.maxHp) end
+  walk(7,19)
+  check("Mistralton Center")
+  assert(g.player.map=="zone:107")
+  save()
+end
+
+local function throughDex(g,input)
+  local walk,check,save=input.walk,input.check,input.save
+  assert(g.player.map=="zone:107" and g.player.vars[0x409b]==5)
+  mistraltonCenter(g,input)
+  walk(103,303)
+  walk(103,302)
+  check("Mistralton welcome")
+  save()
+  assert(g.player.vars[0x4099]==1 and g.player.dexUpgrade and not g.player.postgame)
+end
+
 return function(g,input)
   if g.player.map=="zone:31" then throughFifth(g,input) end
-  throughCave(g,input)
+  if g.player.map=="zone:96" then throughCave(g,input) end
+  throughDex(g,input)
 end

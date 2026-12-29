@@ -58,8 +58,10 @@ function Apps.open(g,choice,switchPage)
     end
     g.regional={}
     for id=g.national and 1 or 495,last do g.regional[#g.regional+1]=id end
+    if p.dexUpgrade==true then require("src.core.game5.Dex").open(g) end
     choose(g,"dex")
     switchPage(g)
+    g.dex=nil
   end
 end
 
@@ -67,6 +69,7 @@ function Apps.press(g,key)
   local m=g.mode
   if m=="party" and key=="select" and not g.usingPotion then return g:resume("more") end
   if m=="services" then return require("src.core.game5.menu.Services").press(g,key) end
+  if m=="dex" and g.dex then return require("src.core.game5.Dex").press(g,key) end
   if m=="bag" and g.dualScreen then return require("src.core.game5.Bag").press(g,key) end
   local rows=m=="party" and g.player.party or m=="bag" and g.items or g.regional
   local delta=(key=="left" or key=="up") and -1 or (key=="right" or key=="down") and 1

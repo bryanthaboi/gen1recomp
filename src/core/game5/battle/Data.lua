@@ -20,6 +20,7 @@ local function formIndex(id,form)
   if id==550 and form==2 or (id==585 or id==586) and (form==4 or form==6) then return form/2 end
   return form or 0
 end
+Data.formIndex=formIndex
 
 function Data:personal(id,form)
   local index=id

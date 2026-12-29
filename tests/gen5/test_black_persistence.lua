@@ -71,6 +71,9 @@ p.boxes[24]={[30]=p.party[1]}
 p.party[1]=g.battle:mon(504,8)
 p.party[1].nickname="Mon"
 p.vars[0x4000],p.flags[139],p.badges[8]=65535,true,true
+p.dexUpgrade=true
+g.battle.data.species[585]={forms=4}
+p.seen["585"],p.seenForms=true,{["585"]=9}
 p.defeatedTrainers,p.cgear,p.relocator={[615]=true},true,false
 p.inventory[52],p.balls,p.potions=999,16,42
 p.clock.offset,p.clock.last,p.season=-3600,1700000000,4
@@ -106,6 +109,11 @@ for label,change in pairs({
   ["badge overflow"]=function(q) q.badges[9]=true end,
   ["missing progression"]=function(q) q.postgame=nil end,
   ["invalid dex"]=function(q) q.seen["650"]=true end,
+  ["invalid dex upgrade"]=function(q) q.dexUpgrade=1 end,
+  ["form of unseen species"]=function(q) q.seen["585"]=false end,
+  ["invalid form history"]=function(q) q.seenForms=false end,
+  ["empty form mask"]=function(q) q.seenForms["585"]=0 end,
+  ["nonexistent form"]=function(q) q.seenForms["585"]=16 end,
   ["bad credits"]=function(q) q.credits=-1 end,
   ["bad setting"]=function(q) q.noScene=0 end,
   ["bad gear"]=function(q) q.cgear=1 end,

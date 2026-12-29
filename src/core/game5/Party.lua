@@ -1,4 +1,5 @@
 -- Slot numbers are one-based in both the user interface and the profile.
+local bit = require("bit")
 local Party = {}
 
 function Party.swap(p,i,j)
@@ -18,9 +19,19 @@ function Party.heal(data,p)
   end
 end
 
-function Party.register(p,mon)
+-- Form sightings predate the search upgrade. Keep them separate from
+-- ownership so a trainer battle cannot add a capture to the Pokédex.
+function Party.sight(p,mon)
   local id=tostring(mon.id)
-  p.seen[id],p.caught[id]=true,true
+  p.seen[id]=true
+  p.seenForms=p.seenForms or {}
+  local form=require("src.core.game5.battle.Data").formIndex(mon.id,mon.form)
+  p.seenForms[id]=bit.bor(p.seenForms[id] or 0,2^form)
+end
+
+function Party.register(p,mon)
+  Party.sight(p,mon)
+  p.caught[tostring(mon.id)]=true
 end
 
 return Party

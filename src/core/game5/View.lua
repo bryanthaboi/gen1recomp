@@ -404,6 +404,7 @@ local function application(g)
     g.battle:drawParty(p,g.cursor,g.time,g.usingPotion and g.text:get(157,13) or "A Lead   Select More")
   elseif m=="services" then require("src.core.game5.menu.Services").draw(g)
   elseif m=="bag" then inventory(g)
+  elseif m=="dex" and g.dex then require("src.core.game5.Dex").draw(g)
   elseif m=="dex" then dex(g)
   else return false end
   return true
@@ -551,6 +552,7 @@ function View.tap(g,x,y)
     if y<168 then return g:press(x<128 and "left" or "right") end
     if x>=80 or not Inventory.usable(g.cart,g.items[g.cursor]) then return end
   elseif m=="dex" then
+    if g.dex then return require("src.core.game5.Dex").tap(g,x,y) end
     if g.dualScreen then
       if y>=168 then
         if x>=208 then return g:press("b") end

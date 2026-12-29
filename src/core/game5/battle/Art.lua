@@ -45,7 +45,7 @@ end
 
 -- Resolve species + form to its verified 20-member block in a/0/0/4 using
 -- personal table (a/0/1/6) bytes 30..32 (formSprite, formCount).
--- Blocks 650..709 store forms for the 17 species with distinct form sprites
+-- Blocks 652..711 store forms for the 17 species with distinct form sprites
 -- (Unown, Castform, Deoxys, Burmy, Wormadam, Cherrim, Shellos, Gastrodon,
 -- Rotom, Giratina, Shaymin, Basculin, Darmanitan, Deerling, Sawsbuck,
 -- Meloetta, Genesect). Species whose forms only swap external palettes
@@ -62,7 +62,9 @@ function Art.spriteIndex(cart,id,form,cache)
     if cache then cache[species]=info end
   end
   if f>=info.count or (info.sprite==0 and species~=201) then return species,false end
-  local block=650+info.sprite+f-1
+  -- ARM9 +0x2955c starts extra forms at member 0x32f0 (652 * 20).
+  -- The intervening blocks 650 and 651 belong to eggs.
+  local block=652+info.sprite+f-1
   local archive=cart:archive("a/0/0/4")
   if (block+1)*20<=archive.count and #archive.member(block*20+2)>0 and #archive.member(block*20+11)>0 then
     return block,true

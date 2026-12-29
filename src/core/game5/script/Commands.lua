@@ -61,6 +61,10 @@ C[0x26] = function(s)
   local id=s:word()
   s:write(id,s:read(id)+s:value())
 end
+C[0x27] = function(s)
+  local id=s:word()
+  s:write(id,s:read(id)-s:value())
+end
 C[0x28] = function(s) s:write(s:word(),s:word()) end
 C[0x29] = function(s) s:write(s:word(),s:read(s:word())) end
 C[0x2a] = function(s) s:write(s:word(),s:value()) end
@@ -328,6 +332,24 @@ C[0xc2] = function(s)
   Scenes.reveal(g,8)
 end
 C[0xbe] = C[0xc2]
+-- The two selectors use the same national species IDs as the player's
+-- records. Mode zero queries sightings, mode one queries ownership.
+local function dex(s)
+  local mode=s:value()
+  if mode==0 then return s.g.player.seen or {} end
+  assert(mode==1,"unsupported Pokédex query")
+  return require("src.core.game5.menu.Records").caught(s.g.player)
+end
+C[0xdd]=function(s)
+  local entries=dex(s)
+  s:write(s:word(),require("src.core.game5.menu.Records").count(entries))
+end
+C[0xdf]=function(s)
+  local entries,id=dex(s),s:value()
+  assert(id>=1 and id<=649,"invalid Pokédex species")
+  s:write(s:word(),(entries[tostring(id)] or entries[id]) and 1 or 0)
+end
+C[0x1d2]=function(s) s.g.player.dexUpgrade=true end
 -- The transfer records specify x, height in tiles, y, then direction.
 -- Limit floor changes to the paired Gym transfers verified in 194/196.
 C[0xc4] = function(s)

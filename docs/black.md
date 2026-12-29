@@ -9,8 +9,8 @@ received the Bicycle, completed the [Musical lesson](black-musical.md)
 and won the Ferris wheel battle in Nimbasa City. The run continued
 through the fourth Gym badge, the Route 5 partner battle and the
 Driftveil Drawbridge. The player then cleared Cold Storage, earned
-the fifth badge and crossed Chargestone Cave. The last verified save
-is at the entrance to Mistralton City.
+the fifth badge and crossed Chargestone Cave. In Mistralton City,
+the player received the Pokédex upgrade and saved.
 See the [playtest notes](black-testing.md) for what each check covered.
 
 In Nimbasa Gym, stand at a platform and press **Up** to board. If a
@@ -27,6 +27,12 @@ In Chargestone Cave, step toward a floating stone to push it. Wait for
 the stone to stop before saving. Reloading restores its position, but
 changing floors resets the puzzle. The doctor on the lower floor can
 heal your party after you beat him.
+
+After the Mistralton upgrade, open the Pokédex and press **Select**
+to search by initial, type or color. Press **Left** or **Right** on
+a species with multiple forms to browse recorded forms. Older saves
+may lack a form history. The Pokédex can still show forms represented
+in your party, storage or Day Care.
 
 ## Launch from source
 

@@ -445,7 +445,7 @@ local function sendFoe(b,index)
     b.trainer,b.class=b:msg(190,owner.id),b:msg(191,owner.class)
   end
   b.stages[b.foe]={}
-  if b.kind~="tutorial" and not b.facility and b.p.seen then b.p.seen[tostring(b.foe.id)]=true end
+  if b.kind~="tutorial" and not b.facility and b.p.seen then require("src.core.game5.Party").sight(b.p,b.foe) end
   if b.trainer then
     say(b,b:msg(15,14,b.class,b.trainer,b:label(b.foe)),{kind="enter",target=b.foe,replacement=index>1})
   else

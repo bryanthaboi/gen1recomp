@@ -69,7 +69,7 @@ end
 
 local aliases = {bedroom=true,home=true,bianca=true,lab=true,town=true,route=true}
 local directions = {up=true,down=true,left=true,right=true}
-local switches = {"potionGift","townMap","noScene","setStyle","noIrSave","cgear","relocator"}
+local switches = {"potionGift","townMap","noScene","setStyle","noIrSave","cgear","relocator","dexUpgrade"}
 
 local function location(p,field,legacy)
   if not word(p.x) or not directions[p.dir] then return false end
@@ -134,6 +134,15 @@ local function valid(p,field,battle,legacy)
   -- The starter can evolve, then leave the party once the tutorial is over.
   if p.stage>0 and (not alive or (legacy or p.stage<5) and not partner) then return false end
   if not legacy then
+    if p.seenForms~=nil then
+      if type(p.seenForms)~="table" then return false end
+      for key,mask in pairs(p.seenForms) do
+        -- The seen list above already requires canonical species keys.
+        if p.seen[key]~=true then return false end
+        local count=battle.data:personal(tonumber(key)).forms or 1
+        if not integer(mask,1,2^count-1) then return false end
+      end
+    end
     if p.services~=nil then
       local accepted,reason=require("src.core.game5.Services").valid(p,battle,field)
       if not accepted then return false,reason end

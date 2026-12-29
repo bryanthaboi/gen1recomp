@@ -692,6 +692,10 @@ if path then
     p.services.stones={map=p.map,[0]={x=12,y=39}}
     enter(107,5)
     T.eq(p.services.stones,nil,"new map clears stones")
+    p.seen={["495"]=true,["599"]=true}
+    step(107,103,302,"up")
+    T.check(p.dexUpgrade and p.vars[0x4099]==1 and not p.postgame,"regional upgrade")
+    T.check(table.concat(game.lines,","):find("112.1,112.2,112.4",1,true),"seen species branch")
   end
   for i=1,6 do
     local game=session()
