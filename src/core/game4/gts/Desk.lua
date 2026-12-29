@@ -57,7 +57,7 @@ local function report(self,out,quiet)
   elseif out.what=="refused" then
     if out.why~="busy" then self:tell(troubles[out.why] or 26) end
   elseif out.what=="offline" then self:tell(154)
-  elseif out.what=="full" then self:tell(29)
+  elseif out.what=="full" then self:tell(out.why=="mail" and 35 or 29)
   elseif out.what=="not_saved" then self:tell(38) end
 end
 
@@ -109,7 +109,11 @@ local function summary(self)
   if not held then return end
   self:turn({lower=self.detail4,caption=235,mon=self:own(held.mon),wanted=held.wanted,trainer=self.player.name})
   self:say(5,{self:called(held.mon)})
-  if self:choice({55,56})==1 and self:ask(6,{self:called(held.mon)}) then
+  if self:choice({55,56})~=1 then return end
+  -- src/gts/gts_summary.c:393
+  local _,why=self.cargo:space(held.mon.item)
+  if why=="mail" then return self:tell(35) end
+  if self:ask(6,{self:called(held.mon)}) then
     report(self,busy(self,24,function() return self.gts:settle(true) end))
   end
 end
@@ -145,7 +149,10 @@ local function results(self,rows)
       self.view=2
       if self:ask(16) then
         local ref=self:pick(true)
-        if ref then
+        -- src/gts/gts_select_mon.c:1153
+        local _,why=self.cargo:space(row.mon.item)
+        if ref and ref.where=="box" and why=="mail" then self:tell(28)
+        elseif ref then
           self.room.people={}
           self.view=2
           report(self,busy(self,148,function() return self.gts:exchange(ref,row.id) end),true)
