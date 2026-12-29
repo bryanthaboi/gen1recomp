@@ -131,6 +131,13 @@ do
     and buttons[key .. "-dup"] and buttons[key .. "-rename"] and buttons[key .. "-del"],
     "the loaded save offers supported slot actions")
   T.check(buttons[key .. "-edit"], "and the save editor")
+  local opened
+  imp.onEditSave = function(version, slot) opened = version .. " " .. slot end
+  Kit.setFocus(key .. "-edit")
+  Kit.activateFocused()
+  View.draw(imp)
+  View.update(imp, 0)
+  T.eq(opened, "heartgold " .. id, "which opens on that slot")
   T.eq(imp.slots.heartgold[1].meta.dexCount, 1, "the save card reads HeartGold progress")
   require("tests.engine._johto_launcher_saves")(T, imp, "heartgold")
 end
