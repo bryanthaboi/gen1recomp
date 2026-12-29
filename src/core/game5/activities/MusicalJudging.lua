@@ -24,7 +24,7 @@ end
 
 -- Overlay 10 +0x1ec8. The cumulative local points unlock additional
 -- candidates. Three distinct outfits are chosen from the eligible rows.
-local function cast(show,rows,outfit,total,roll)
+local function cast(show,rows,outfit,total,roll,people,seat)
   local positions={[0]=0,1,2,3}
   for _=1,10 do
     for i=0,3 do
@@ -34,7 +34,11 @@ local function cast(show,rows,outfit,total,roll)
   end
   local player=performer()
   for marker,id in pairs(outfit.placed) do prop(rows,player,marker-7,id) end
-  local actors={[positions[0]]=player}
+  local actors={}
+  for i=0,people-1 do
+    actors[positions[i]]=i==seat and player or performer()
+    actors[positions[i]].person=i
+  end
   local weights={[0]=show.u8(1),show.u8(2),show.u8(3),show.u8(4)}
   local remaining=math.floor(show.u8(5)/5)
   while remaining>0 do
@@ -53,8 +57,8 @@ local function cast(show,rows,outfit,total,roll)
     local a,b=1+roll(#pool),1+roll(#pool)
     pool[a],pool[b]=pool[b],pool[a]
   end
-  for i=1,3 do
-    local actor,offset=performer(),pool[i]
+  for i=people,3 do
+    local actor,offset=performer(),pool[i-people+1]
     actor.species,actor.timing=show.u16(offset),show.u16(offset+6)
     actor.model,actor.entrant=show.u8(offset+2),show.u8(offset+3)
     assert(actor.species>=1 and actor.species<=649)
@@ -64,7 +68,7 @@ local function cast(show,rows,outfit,total,roll)
     end
     actors[positions[i]]=actor
   end
-  return actors,positions[0],weights
+  return actors,positions[seat],weights
 end
 
 -- +0x2014 divides each budget among all four performers' worn Props.
@@ -95,7 +99,9 @@ end
 -- Members 0 and 2 of the selected show and member 101 of the Prop archive.
 -- The RNG must return a zero-based draw below its argument. A missing
 -- total is not inferred from best Appeal counts.
-function Judging.new(program,stream,props,outfit,total,random)
+-- company is {people=,seat=,points=} when friends perform together: how many
+-- they are, the place of this player and the total that selects the roster.
+function Judging.new(program,stream,props,outfit,total,random,company)
   if not integer(total,65535) then return nil,"Missing Musical points." end
   if type(random)~="function" or type(outfit)~="table" or type(outfit.placed)~="table" then
     return nil,"Invalid Musical stage inputs."
@@ -111,9 +117,10 @@ function Judging.new(program,stream,props,outfit,total,random)
     local show,rows=Binary.reader(program),Binary.reader(props)
     local sizes={7540,6272,6392,6256}
     assert(show.size==276 and rows.size==3000 and sizes[show.u8(6)+1]==#stream)
-    local actors,player,weights=cast(show,rows,outfit,total,roll)
+    local actors,player,weights=cast(show,rows,outfit,company and company.points or total,roll,
+      company and company.people or 1,company and company.seat or 0)
     return setmetatable({actors=actors,player=player,total=total,roll=roll,weights=weights,
-      timeline=timeline,tick=0,nextEvent=1,values=valueProps(actors,weights)},Judging)
+      timeline=timeline,tick=0,nextEvent=1,calls={},made={},values=valueProps(actors,weights)},Judging)
   end
   local ok,stage=pcall(build)
   if not ok then return nil,missing end
@@ -121,12 +128,17 @@ function Judging.new(program,stream,props,outfit,total,random)
 end
 
 -- Overlay 10 +0xe68 adds the player's Props once the Prop Case closes.
-function Judging:dress(props,outfit)
+-- others are the outfits of friends by their performer.
+function Judging:dress(props,outfit,others)
   local rows=Binary.reader(props)
   for i=0,3 do self.actors[i].points,self.actors[i].base={[0]=0,0,0,0},0 end
   local player=self.actors[self.player]
   player.props={}
   for marker,id in pairs(outfit.placed) do prop(rows,player,marker-7,id) end
+  for i,other in pairs(others or {}) do
+    self.actors[i].props={}
+    for marker,id in pairs(other.placed) do prop(rows,self.actors[i],marker-7,id) end
+  end
   self.values=valueProps(self.actors,self.weights)
 end
 
@@ -149,7 +161,7 @@ local function schedule(stage,mode,index)
   local roll=stage.roll
   for i=0,3 do
     local a=stage.actors[i]
-    if i~=stage.player and a.busy==0 and not a.pending and not a.delay then
+    if not a.person and a.busy==0 and not a.pending and not a.delay then
       local left,right=ready(a,7),ready(a,8)
       if left or right then
         local slot=left and (not right or roll(2)==0) and 7 or 8
@@ -168,6 +180,23 @@ local function schedule(stage,mode,index)
   end
 end
 
+-- An Appeal that a friend's game told of. Here it may come late.
+function Judging:call(index,tick,slot)
+  self.calls[#self.calls+1]={index=index,tick=tick,slot=slot}
+end
+
+local function answer(self)
+  local timeline,later=self.timeline,{}
+  for _,call in ipairs(self.calls) do
+    local a=self.actors[call.index]
+    if call.tick>self.tick or not self.strict and a.busy>0 and ready(a,call.slot) then later[#later+1]=call
+    elseif call.tick>timeline.openTick and call.tick<=timeline.closeTick and a.busy==0 and ready(a,call.slot) then
+      a.pending=call.slot
+    end
+  end
+  self.calls=later
+end
+
 -- One VBlank in +0x430/436/448/4b0 order. Input precedes open and
 -- close cues. A rejected press still advances the stage clock.
 function Judging:step(hand,onUse,audioBusy)
@@ -182,7 +211,11 @@ function Judging:step(hand,onUse,audioBusy)
   local player=self.actors[self.player]
   local accepted=self.tick>timeline.openTick and self.tick<=timeline.closeTick
     and (hand==7 or hand==8) and player.busy==0 and ready(player,hand)
-  if accepted then player.pending=hand end
+  if accepted then
+    player.pending=hand
+    self.made[#self.made+1]={self.tick,hand}
+  end
+  if self.calls[1] then answer(self) end
   for i=0,3 do
     local a=self.actors[i]
     if a.delay then

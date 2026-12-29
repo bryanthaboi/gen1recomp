@@ -96,21 +96,23 @@ end
 
 -- +0xaac: the owner's welcome, the Prop Case, the call to the stage,
 -- the show, its photo and the owner's review.
-function Musical.perform(g,state,show,index)
+function Musical.perform(g,state,show,index,company)
   local mon=g.player.party[index]
   local outfit,err=Outfit.new(g.cart,mon,Records.owned(state))
   if not outfit then return err or "This Pokémon can't play Dress Up." end
   local Performance=require("src.core.game5.activities.MusicalPerformance")
   local stage,result
-  stage,err=Performance.new(g,state,show,Musical.title(g,show),mon,outfit)
+  stage,err=Performance.new(g,state,show,Musical.title(g,show),mon,outfit,company)
   if not stage then return err end
   act(g,stage,3)
   g.blackHold=nil
   dressUp(g,outfit,mon)
+  if company and not company:dressed(g,outfit) then return company:trouble(g) end
   act(g,stage,4)
   g.blackHold=nil
   result,err=Performance.play(g,state,stage)
   if not result then return err end
+  stage=err or stage
   photograph(g,state,stage,result)
   stage.result=result
   act(g,stage,5)
@@ -118,7 +120,7 @@ end
 
 -- Bank 286, the texts of member 892.
 local function line(g,id)
-  return (g.text:get(286,id,true):gsub("{be01:0}\n?","\f"):gsub("{be00:0}",""):gsub("\f$",""))
+  return (g.text:get(286,id,true):gsub("{be01:0}\n?","\f"):gsub("{be00:0}",""):gsub("{be02:%d+}",""):gsub("\f$",""))
 end
 local function choose(g,question,ids)
   local rows={}
@@ -170,10 +172,32 @@ end
 -- +0x0802
 local function goodbye(g) g:say(line(g,2)) end
 
+local function perform(g,state,index,title,company)
+  local ok,trouble=pcall(Musical.perform,g,state,title,index,company)
+  lobby(g)
+  if trouble then
+    assert(ok or type(trouble)~="table",trouble)
+    g:say(tostring(trouble))
+  end
+end
+
 -- Event 10441, the counter for Musicals with friends.
 function Musical.together(g)
-  if join(g,43,54) then g:say("Musicals with friends are not available yet.") end
-  goodbye(g)
+  if not join(g,43,54) then return goodbye(g) end
+  local index,err=performer(g)
+  if err then g:say(err) end
+  if not index then return goodbye(g) end
+  local Company=require("src.core.game5.activities.MusicalCompany")
+  local company=Company.meet(g,Records.state(g.player),g.player.party[index],{
+    role=function() return choose(g,51,{38,39,40}) end,
+    show=function() return choose(g,3,{29,30,31,32,34}) end})
+  if not company then return goodbye(g) end
+  g:say(line(g,53))
+  g.company=company
+  enter(g,ways.show)
+  perform(g,Records.state(g.player),index,company.group.show,company)
+  g.company=nil
+  company:leave()
 end
 
 function Musical.play(g,state,practice)
@@ -194,12 +218,7 @@ function Musical.play(g,state,practice)
     if not outfit then return g:say(reason) end
     return goodbye(g)
   end
-  local ok,trouble=pcall(Musical.perform,g,state,show,index)
-  lobby(g)
-  if trouble then
-    assert(ok or type(trouble)~="table",trouble)
-    g:say(tostring(trouble))
-  end
+  perform(g,state,index,show)
 end
 
 return Musical

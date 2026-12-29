@@ -66,12 +66,26 @@ Caches imported before the moving stage was added do not hold its set
 or choreography. If a show reports missing or damaged data, [re-import Black](black.md#missing-or-damaged-data-during-play).
 Your saves stay separate from the imported files.
 
+## Perform with friends
+
+Friends from your Pal Pad can share a stage over the internet. Talk to
+the receptionist for Musicals with friends and pick a Pokémon. One
+player chooses **Become leader** and picks the show. The others choose
+**Join group** and pick the leader from the list. The leader starts once
+everyone is there. Up to four friends can take part, and other
+performers fill the free places.
+
+Everyone dresses up on their own. The show begins when the last one is
+done. You see the Props and Appeals of your friends, and every game
+arrives at the same places. Press **B** during the show to leave the
+group.
+
 ## Current limits
 
 * The story playtest covered the lesson. Separate checks used prepared
   profiles for the theater counters. Some forms remain unverified.
-* Two-player wireless Musicals remain unavailable, and so does the Prop
-  that the owner gives for playing one with friends.
+* The Prop that the owner gives for playing a Musical with friends remains
+  unavailable.
 * The birthday Prop needs the birthday stored in the DS itself, which a
   save here does not have.
 * Downloadable Musical shows and external background installers are

@@ -126,7 +126,7 @@ function Records.photo(stage,result,date)
   local photo={show=stage.show,year=date.year,month=date.month,day=date.day,cast={}}
   for i=0,3 do
     local actor=stage.actors[i]
-    local own=i==stage.player and stage.mon or nil
+    local own=i==stage.player and stage.mon or actor.mon
     local worn={}
     for slot=0,8 do
       if actor.props[slot] then worn[#worn+1]={slot=slot,id=actor.props[slot].id} end
