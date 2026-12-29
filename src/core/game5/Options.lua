@@ -149,7 +149,7 @@ function Options:drawHeader(title)
   g.setColor(1,1,1,1)
   g.draw(self.header)
   g.draw(self.title)
-  self.font:draw(title,64-floor(self.font:width(title)/2),4,self.ink[8])
+  self.font:draw(title,math.max(4,64-floor(self.font:width(title)/2)),4,self.ink[8])
 end
 
 function Options:drawBar(y,active,bank,tick)

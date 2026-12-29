@@ -839,6 +839,7 @@ local function resume(b,answer)
   if tape and b.mode and b.mode~="message" then tape:answer(b,answer) end
   local ok,result=Random.with(tape and tape.roll,coroutine.resume,b.script,answer)
   assert(ok,result)
+  if b.judge and b.judge.watch then b.judge:watch(b) end
   if result then
     if tape then tape:finish(b,result) end
     -- Keep the final prompt on both LCDs while the field fades back in.

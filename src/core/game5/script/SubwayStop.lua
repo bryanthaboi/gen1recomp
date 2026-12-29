@@ -7,7 +7,7 @@ local zone=76
 local map="zone:"..zone
 
 -- Overlay 21 +0x52e88 pairs the nine kinds of challenge with a zone.
-local kinds={[67]=0,[69]=1,[71]=2,[68]=5,[70]=6,[72]=7}
+local kinds={[67]=0,[69]=1,[71]=2,[73]=4,[68]=5,[70]=6,[72]=7}
 local double={[71]=true,[72]=true}
 local super={[68]=true,[70]=true,[72]=true}
 
@@ -33,6 +33,7 @@ function Stop.valid(s)
   if stop==nil then return true end
   return type(stop)=="table" and kinds[stop.platform]~=nil and integer(stop.wins,7,65535) and stop.wins%7==0
     and integer(stop.points,0,9999) and (stop.boss==nil or stop.boss==true)
+    and (stop.scored==nil or stop.scored==true) and (stop.promoted==nil or stop.promoted==true)
     and (s.run==nil or s.run.platform==stop.platform)
 end
 
@@ -104,6 +105,10 @@ commands[0x138]=function(s,stop) return stop.boss and 1 or 0 end
 commands[0x6]=function(s,stop) return math.min(9999,stop.wins) end
 commands[0x166]=commands[0x6]
 commands[0x139]=function(s,stop) return stop.points end
+-- The Wi-Fi Train's rank was settled when the last car was won.
+commands[0x6d]=function(_,stop) return stop.scored and 1 or 0 end
+commands[0x1c]=function(_,stop) return stop.promoted and 1 or 0 end
+commands[0x1b]=function(s) return require("src.core.game5.activities.WifiTrain").rank(state(s.g.player)) end
 commands[0x146]=function(s,stop) return super[stop.platform] and 1 or 0 end
 -- No other player rides along.
 commands[0x14b]=function() return 0 end
@@ -139,13 +144,17 @@ commands[0x28]=commands[0x1a]
 commands[0x29]=function(s,_,id) return passenger(s,id).after end
 commands[0x2a]=function(s,_,id) return passenger(s,id)[5] end
 -- These set up the original's save block, wireless link and actor heights.
-for _,kind in ipairs({0x5,0x12,0x17,0x18,0x24,0xca,0x13c,0x141,0x142,0x149,0x14d,0x15d}) do commands[kind]=function() end end
+for _,kind in ipairs({0x64,0x5,0x12,0x17,0x18,0x24,0xca,0x13c,0x141,0x142,0x149,0x14d,0x15d}) do commands[kind]=function() end end
 
--- Events 10345 to 10347 choose the team for the next seven cars and ask
--- the partner how to fight.
+-- Event 10344 sends a Wi-Fi Train's results. 10345 to 10347 choose the team
+-- for the next seven cars and ask the partner how to fight.
 function Stop.choose(s,id)
-  if s.zone.id~=zone or id<10345 or id>10347 then return end
+  if s.zone.id~=zone or id<10344 or id>10347 then return end
   local g=s.g
+  if id==10344 then
+    require("src.core.game5.activities.WifiDesk").send(g,state(g.player))
+    return true
+  end
   local Subway=require("src.core.game5.activities.Subway")
   local activities=state(g.player)
   local run=assert(activities.run,"missing challenge")
@@ -241,8 +250,11 @@ function Stop.install(C)
     local kind,a,b,dest=s:word(),s:value(),s:value(),s:word()
     if s.zone.id==station then
       -- +0x43016 counts the Wi-Fi Train records downloaded for the monitor.
-      assert(kind==0x2b,("unsupported facility command 0x%X"):format(kind))
-      return s:write(dest,0)
+      assert(kind==0x2b or kind==0x6f,("unsupported facility command 0x%X"):format(kind))
+      local saved=state(s.g.player)
+      local leaders=saved and saved.wifi and saved.wifi.leaders
+      if kind==0x6f then require("src.core.game5.activities.WifiDesk").monitor(s.g,leaders) end
+      return s:write(dest,leaders and #leaders.list or 0)
     end
     if platform then
       if kind==0 then return s:write(dest,platform) end

@@ -7,13 +7,15 @@ local Recording=require("src.core.game5.battle.Recording")
 local Platform=require("src.core.game5.activities.SubwayPlatform")
 local Car=require("src.core.game5.activities.SubwayCar")
 local Stop=require("src.core.game5.script.SubwayStop")
+local Wifi=require("src.core.game5.activities.WifiTrain")
 local Subway={}
-local sizes={[67]=3,[68]=3,[69]=4,[70]=4,[71]=2,[72]=2}
+local sizes={[67]=3,[68]=3,[69]=4,[70]=4,[71]=2,[72]=2,[73]=3}
 local qualifying={[68]=67,[70]=69,[72]=71}
 local bosses={[67]=307,[68]=308,[69]=309,[70]=310}
 -- Overlay 21 +0x021cbe26: the second boss of each pair is Ingo.
 local pairsOfBosses={[71]={312,311},[72]={314,313}}
 local recorder=465
+local WifiDesk=setmetatable({},{__index=function(_,key) return require("src.core.game5.activities.WifiDesk")[key] end})
 
 -- Gear Station rule records a/1/0/5 members 20 and 21 use the same
 -- exclusion masks at +10 and +92. Species restrictions cover all forms.
@@ -26,6 +28,7 @@ local function restricted(mon)
 end
 
 function Subway.limit(platform)
+  if platform==Wifi.platform then return Wifi.cars end
   if sizes[platform] then return qualifying[platform] and 65535 or 21 end
 end
 
@@ -141,6 +144,11 @@ local ordinaryPools={{1,50,51,70},{31,70,71,90},{51,110}}
 local superPools={{111,160,161,180},{141,180,181,200},
   {161,200,201,220},{181,220,221,240},{201,300,201,300}}
 
+-- Those of a Wi-Fi Train that not enough players have boarded.
+function Subway.pool(rank)
+  return ordinaryPools[rank] or superPools[math.min(rank-#ordinaryPools,#superPools)]
+end
+
 -- Overlay 10 +0x136dc, indexed by the zero-based trainer number.
 local function potential(id)
   return id<=50 and 3 or id<=70 and 6 or id<=90 and 9 or id<=110 and 12 or id<=160 and 15
@@ -188,6 +196,11 @@ end
 
 local missing="Missing or damaged Battle Subway data. Please re-import Black."
 function Subway.next(g,run)
+  if run.platform==Wifi.platform then
+    local ok,result=pcall(Wifi.next,g,require("src.core.game5.activities.MusicalRecords").state(g.player),run)
+    if not ok then return nil,missing end
+    return result
+  end
   if unseeded(run) then run.seed=math.random(1,2147483646) end
   local ok,result=pcall(nextOpponent,g,run)
   if not ok then return nil,missing end
@@ -207,6 +220,7 @@ function Subway.car(g,state,trainer)
   local run=assert(state.run)
   local super=qualifying[run.platform]
   if trainer.car~=run.wins+1 then return "stop" end
+  if run.platform==Wifi.platform then return Wifi.car(g,state,trainer) end
   local party=g.player.party
   g.player.party=copy(run.team)
   local options={facilityTrainer=trainer,facilityPartner=trainer.second}
@@ -249,12 +263,13 @@ local function choose(g,title,options)
 end
 
 -- The banks print a name in slot 0100 and numbers in slots 02xx.
-local function line(g,bank,id,...)
+local function fill(g,text,...)
   local values={...}
-  return (g.text:get(bank,id,true):gsub("{be01:0}\n?","\f"):gsub("{be00:0}",""):gsub("\f$","")
+  return (text:gsub("{be01:0}\n?","\f"):gsub("{be00:0}",""):gsub("\f$","")
     :gsub("{0100:0}",function() return g.player.name end)
     :gsub("{02%x%x:(%d+)}",function(n) return tostring(values[tonumber(n)+1]) end))
 end
+local function line(g,bank,id,...) return fill(g,g.text:get(bank,id,true),...) end
 
 -- Hilda or Hilbert asks what to focus on.
 function Subway.ask(g,team,question)
@@ -297,6 +312,12 @@ local function offerRecord(g,state)
   if g.lastBattle and Inventory.count(g.player,recorder)>0 and g:ask(line(g,80,14)) then record(g,state) end
 end
 
+local function retire(g,state)
+  local run,wifi=state.run,state.wifi
+  if run.platform==Wifi.platform then Wifi.over(state,run) else state.run=nil end
+  save(g,function() state.run,state.wifi=run,wifi end)
+end
+
 -- The menu between cars (+0xd48). Returns true to go on to the next one.
 local function between(g,state)
   while true do
@@ -312,9 +333,7 @@ local function between(g,state)
     if act=="record" then record(g,state)
     elseif act=="retire" then
       if g:ask(line(g,80,5)) then
-        local run=state.run
-        state.run=nil
-        save(g,function() state.run=run end)
+        retire(g,state)
         return
       end
     else return end
@@ -329,7 +348,9 @@ end
 
 local function home(g,run,back)
   Platform.leave(g,run.partner,function() g:say(line(g,9,g.player.gender=="girl" and 95 or 96)) end,back)
-  if require("src.core.game5.activities.MusicalRecords").state(g.player).run then g:say(line(g,9,43)) end
+  local state=require("src.core.game5.activities.MusicalRecords").state(g.player)
+  if state.run then g:say(line(g,9,43))
+  elseif run.platform==Wifi.platform then WifiDesk.after(g,state,run) end
   farewell(g)
 end
 
@@ -342,10 +363,12 @@ local function ride(g,state,platform,trainer,back)
     Car.challenge(g,trainer)
     g.lastBattle=nil
     local wins,seed,best,bp=run.wins,run.seed,state.best[platform],state.points
+    local wifi,tally=state.wifi,run.tally
     local result,points=Subway.car(g,state,trainer)
     if result=="stop" then return home(g,run) end
     if not save(g,function()
       state.run,run.wins,run.seed,state.best[platform],state.points=run,wins,seed,best,bp
+      state.wifi,run.tally=wifi,tally
     end) then return home(g,run) end
     if result=="lose" then
       offerRecord(g,state)
@@ -355,7 +378,8 @@ local function ride(g,state,platform,trainer,back)
       offerRecord(g,state)
       Car.leave(g)
       local boss=run.wins==(qualifying[platform] and 49 or 21)
-      local stop={platform=platform,wins=run.wins,points=points,boss=boss or nil}
+      local stop={platform=platform,wins=run.wins,points=points,boss=boss or nil,
+        scored=run.scored,promoted=run.promoted or nil}
       if Stop.arrive(g,stop) then return end
       return Platform.clear(g)
     end
@@ -421,29 +445,35 @@ local function welcome(g,state,platform)
 end
 
 function Subway.board(g,state,platform)
-  -- The Wi-Fi Train has no local opponents.
-  if not sizes[platform] then return g:say(line(g,9,lines[platform].early)) end
   state.stop=nil
   local run=state.run
+  local scored
   if run then
     if run.platform~=platform then return g:say("Return to your challenge at the other platform.") end
     if not g:ask(line(g,9,40)) then
       if g:ask(line(g,80,5)) then
-        state.run=nil
-        save(g,function() state.run=run end)
+        retire(g,state)
+        if platform==Wifi.platform and not state.run then WifiDesk.after(g,state,run) end
       end
       return farewell(g)
     end
   else
-    if not welcome(g,state,platform) then return farewell(g) end
+    if platform==Wifi.platform then
+      if not g.player.flags[0x960] then return g:say(line(g,9,lines[platform].early)) end
+      scored=WifiDesk.welcome(g,state)
+      if scored==nil then return farewell(g) end
+    elseif not welcome(g,state,platform) then return farewell(g) end
     local n=sizes[platform]
     if #g.player.party<n then return g:say("Bring "..n.." Pokémon to this platform.") end
+    if scored~=nil then g:say(line(g,9,31)) end
     local slots=Subway.pick(g,n)
     if not slots then return farewell(g) end
     local team,err=Subway.team(g.battle.data,g.player,platform,slots)
     if not team then return g:say(err) end
+    if scored and not WifiDesk.enter(g,state) then return farewell(g) end
     run={platform=platform,team=team,wins=0}
     run.seed=math.random(1,2147483646)
+    if scored~=nil then run.scored,run.tally=scored or nil,{turns=0,fainted=0,damage=0} end
     if pairsOfBosses[platform] then
       run.partner=meet(g,state,team)
       if not run.partner then return farewell(g) end
@@ -454,7 +484,12 @@ function Subway.board(g,state,platform)
     Platform.clear(g)
     return g:say(err)
   end
-  if not state.run then
+  if not state.run and scored~=nil then
+    local act=WifiDesk.ready(g)
+    state.run=run
+    if not save(g,function() state.run=nil end) then return end
+    if act=="rest" then return farewell(g) end
+  elseif not state.run then
     if not g:ask("Save and board the train?") then
       Platform.clear(g)
       return farewell(g)
@@ -476,6 +511,7 @@ function Subway.board(g,state,platform)
 end
 
 function Subway.valid(state,battle)
+  if not Wifi.valid(state,battle) then return false end
   for id,required in pairs(qualifying) do
     if state.best[id]~=nil and state.best[required]~=21 then return false end
   end
@@ -486,7 +522,9 @@ function Subway.valid(state,battle)
     or run.wins%1~=0 or run.wins<0 or run.wins>=Subway.limit(run.platform) then return false end
   local required=qualifying[run.platform]
   if required and state.best[required]~=21 then return false end
-  if not unseeded(run) and ((state.best[run.platform] or 0)<run.wins
+  local wifi=run.platform==Wifi.platform
+  if wifi and not Wifi.riding(state,run) then return false end
+  if not unseeded(run) and (not wifi and (state.best[run.platform] or 0)<run.wins
     or type(run.seed)~="number" or run.seed%1~=0 or run.seed<1 or run.seed>=2147483647) then return false end
   local seen={}
   for slot in pairs(run.team) do
@@ -514,5 +552,5 @@ function Subway.valid(state,battle)
   return true
 end
 
-Subway.line=line
+Subway.line,Subway.fill=line,fill
 return Subway
