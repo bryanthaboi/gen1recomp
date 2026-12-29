@@ -16,10 +16,21 @@ local videos={{4,6,"video",0},{5,7,others},{6,1,delete},{3,5,"back"}}
 local root={{0,0,videos},{1,3,"prints"},{2,4,"leave"}}
 local short={root[1],root[3]}
 
--- The Frontier's part is there from the first visit to its gatehouse on.
-function Menu.root(p) return p.flags["2507"] and root or short end
+-- asm/vs_recorder_screen_data.s
+local newest={{105,7,"list","newest"},{106,0,"search"},{107,8,"number"},{3,3,"back"}}
+local off={{130,4,"leave"},{131,3,"back"},ask=193}
+local desks={
+  [2]={{103,2,newest},{104,6,{{130,4,"send"},{3,3,"back"},ask=301},mine=true},{2,9,off}},
+  [3]={{92,0,"list","colosseum"},{93,1,"list","frontier"},{2,2,{{130,5,"leave"},{131,4,"back"},ask=193}}},
+}
 
-local function row(self,entry,x,y) return {text=self:text(entry[1]),anim=entry[2],x=x,y=y,entry=entry} end
+-- The Frontier's part is there from the first visit to its gatehouse on.
+function Menu.root(p,mode) return desks[mode] or p.flags["2507"] and root or short end
+
+local function row(self,entry,x,y)
+  local kept=type(entry[4])=="number" and entry[4]>0 and Save.subject(self.p,entry[4])
+  return {text=kept and self:text(7,kept.name) or self:text(entry[1]),anim=entry[2],x=x,y=y,entry=entry}
+end
 
 -- The rows come from below, one after the other.
 local function slide(self)
@@ -163,10 +174,10 @@ end
 
 local function pick(self,index)
   local entry=self.choices[index].entry
-  -- Only My Video can hold anything: the rest come from other players.
-  if entry[4] and (entry[4]>0 or not Save.video(self.p)) then
+  local slot=entry.mine and 0 or type(entry[4])=="number" and entry[4]
+  if slot and not Save.subject(self.p,slot) then
     self:effect(1404)
-    self.sub.notice=self:text(269)
+    self.sub.notice=self:text(entry.mine and 129 or 269)
     return
   end
   self:effect(1403)
@@ -186,13 +197,13 @@ local function wait(self)
     yield()
     self.idle=nil
     local keys=self.keys
-    if self:any() then self.sub.notice=nil end
-    local rest=self:stylus()
+    if self:any() and not self.menu.ask then self.sub.notice=nil end
+    local rest=self.mode==0 and self:stylus()
     local touch=keys.touch or rest and {self:stylus()}
-    if keys.l or keys.left or touch and touch[1]<8 then
+    if self.mode==0 and (keys.l or keys.left or touch and touch[1]<8) then
       cursor:hide() dye(self,-1)
       if self.keyed then point() end
-    elseif keys.r or keys.right or touch and touch[1]>=248 then
+    elseif self.mode==0 and (keys.r or keys.right or touch and touch[1]>=248) then
       cursor:hide() dye(self,1)
       if self.keyed then point() end
     elseif keys.touch then
@@ -277,15 +288,19 @@ local function leave(self)
   self:dim(true)
 end
 
+local pages={video="Video",delete="Delete",prints="Prints",list="List",search="Search",number="Pad",send="Send"}
+
 function Menu.run(self)
-  self.menu,self.path,self.menus=Menu.root(self.p),{},{}
+  self.menu,self.path,self.menus=Menu.root(self.p,self.mode),{},{}
   title(self)
   while true do
     slide(self)
     self.main.cursor:hide()
+    if self.menu.ask then self.sub.notice=self:text(self.menu.ask) end
     local index=wait(self)
     local entry=self.choices[index].entry
     local what=entry[3]
+    self.sub.notice=nil
     if what=="leave" then return leave(self) end
     self.at=nil
     if what=="back" then
@@ -296,7 +311,7 @@ function Menu.run(self)
       if type(what)=="table" then self.menus[#self.menus+1],self.menu=self.menu,what
       else
         self.selection=entry[4]
-        require("src.core.game4.recorder."..({video="Video",delete="Delete",prints="Prints"})[what]).run(self)
+        require("src.core.game4.recorder."..pages[what]).run(self)
         self.at=nil
       end
     end
@@ -304,8 +319,8 @@ function Menu.run(self)
 end
 
 -- What is on every way into a page and out of it: the menu fades, the engines
--- change places.
-function Menu.away(self)
+-- change places, unless the page has its buttons where the menu was.
+function Menu.away(self,stay)
   for level=2,16,2 do
     self:blend(self.main,"rows",level)
     self:blend(self.sub,"rows",level)
@@ -314,7 +329,7 @@ function Menu.away(self)
   end
   yield()
   self.hidden,self.path=self.path,{}
-  self:flip(false)
+  if not stay then self:flip(false) end
   yield()
 end
 -- One level up, as it was before the page was chosen.
@@ -323,10 +338,11 @@ function Menu.home(self)
   self.path[#self.path]=nil
   Menu.stack(self)
   for _,engine in pairs(self.engines) do
-    engine.panel,engine.lines,engine.front,engine.button,engine.shown=nil,{},nil,nil,nil
+    engine.panel,engine.lines,engine.front,engine.buttons,engine.shown,engine.tiles=nil,{},nil,nil,nil,nil
     engine.glass={0,31}
   end
   self.alone=nil
+  self.main.cursor:hide()
   self.sub.cursor:hide()
   self:flip(true)
   self:blend(self.sub,"rows",16)

@@ -231,8 +231,19 @@ Older imports need one re-import for it.
 Use the Bicycle from the Bag to get on and off. It works outdoors and in
 caves, and is put away when you go indoors. Riding has its own speed,
 song and sprites, and the state is saved. While you surf or dive the
-player sits on a Pokémon, which leaves a wake as it moves. The Bicycle
-can't be registered to a button yet.
+player sits on a Pokémon, which leaves a wake as it moves. Set it to
+the Ready button to get on and off without the Bag.
+
+## Ready button
+
+Press **Y** in the field to open your list of shortcuts, on the keyboard
+or a controller. With one shortcut it is used at once. On a touch screen,
+open the field menu and tap **Y** in its footer.
+
+To add or remove a shortcut, press **Y** or tap the box on the pages of
+the Bag, the Pokédex list, the Trainer Card and the Options. In the Key
+Items, the Bicycle, the Town Map and the Vs. Recorder have boxes of their
+own. The list is saved. Press **Select** on it to move an entry.
 
 ## Offline tools and activities
 

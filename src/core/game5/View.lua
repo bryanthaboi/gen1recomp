@@ -18,6 +18,7 @@ local Gift = require("src.core.game5.Gift")
 local WeatherView = require("src.core.game5.field.WeatherView")
 local UnionPlaza = require("src.core.game5.field.UnionPlaza")
 local View = {}
+local Ready = require("src.core.game5.menu.Ready")
 local floor, sin = math.floor, math.sin
 local white, black = {1,1,1}, {0,0,0}
 local ink, shadow = {11/31,10/31,10/31}, {20/31,20/31,21/31}
@@ -324,8 +325,9 @@ local function inventory(g)
     if g.bagPick or Inventory.usable(g.cart,id) then
       back(g)
       g.buttons:draw(g.bagPick and g.text:get(3,5) or g.text:get(17,31),0,168,80,true)
-      return
     end
+    local row=not g.bagPick and Ready.bagRow(g)
+    if row then Ready.box(g,row,88,172) end
   end
   back(g)
 end
@@ -360,6 +362,7 @@ local function dex(g)
   end
   lg.setColor(white)
   back(g)
+  Ready.box(g,Ready.dex,152,172)
 end
 
 local function world(g)
@@ -456,6 +459,10 @@ local function screen(g,index)
   if m=="party" and index==1 then return g.battle:drawPartyTop() end
   if m=="bag" and index then return require("src.core.game5.Bag").draw(g,index) end
   if m=="dex" and index then return require("src.core.game5.Dex").draw(g,index) end
+  if m=="services" and g.service and g.service.screen and g.service.screen.over then
+    if index==2 then g.menu:idle(g.player) else world(g) g.service.screen.draw(g) end
+    return
+  end
   if m=="services" and index==1 and require("src.core.game5.menu.Services").upper(g) then return end
   if m=="battle" then return g.battle:draw(g.time,index) end
   if m=="name" then
@@ -599,6 +606,7 @@ function View.tap(g,x,y)
   elseif m=="bag" then
     if g.dualScreen then return require("src.core.game5.Bag").tap(g,x,y) end
     if y>=168 and x>=176 then return g:press("b") end
+    if y>=168 and x>=80 and x<112 then return g:press("y") end
     if y<168 then return g:press(x<128 and "left" or "right") end
     if x>=80 or not g.bagPick and not Inventory.usable(g.cart,g.items[g.cursor]) then return end
   elseif m=="dex" then
@@ -606,7 +614,7 @@ function View.tap(g,x,y)
     if g.dualScreen then
       if y>=168 then
         if x>=208 then return g:press("b") end
-        if x>=184 then return g:press("a") end
+        if x>=184 then return g:press("y") end
         if x>=136 then return g:press(x<160 and "up" or "down") end
         return
       end
@@ -614,7 +622,7 @@ function View.tap(g,x,y)
       local dexView=require("src.core.game5.Dex")
       g.cursor=math.min(dexView.last(g),dexView.first(g)+floor(y/24))
     else
-      if y>=168 and x>=176 then return g:press("b") end
+      if y>=168 and x>=148 then return g:press(x>=176 and "b" or "y") end
       if x<103 or y<29 or y>=159 then return end
       g.cursor=math.max(1,math.min(g.cursor-2,#g.regional-4))+floor((y-29)/26)
     end

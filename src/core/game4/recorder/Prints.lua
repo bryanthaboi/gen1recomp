@@ -82,8 +82,8 @@ local function alone(self,g)
     self:panel(g,sub,self.plain,110,165)
   end
   self:swing(g,self.main)
-  if sub.button then
-    self:row(g,sub,{text=sub.button.text,anim=0,sheet="leave",x=8,y=172})
+  if sub.buttons then
+    self:row(g,sub,{text=sub.buttons[1].text,anim=0,sheet="leave",x=8,y=172})
     art:with(sub.tint.extra,nil,digits,self,142,178)
   end
   self:front(g,self.main)
@@ -102,7 +102,7 @@ function Prints.run(self)
     self.prints[i]={place=place,scale=.2,x=0,y=256}
   end
   sub.panel=68
-  sub.button={text=self:text(3),anim=0,sheet="leave",x=80,y=168}
+  sub.buttons={{text=self:text(3),anim=0,sheet="leave",x=80,y=168}}
   sub.front=function() digits(self,88,72) end
   self:blend(sub,"rows",16)
   self:blend(sub,"extra",16)
@@ -114,7 +114,7 @@ function Prints.run(self)
   if self.keyed then sub.cursor:hide() end
   spin(self,true)
   yield()
-  self.prints,sub.front,sub.panel,sub.button=nil,nil,nil,nil
+  self.prints,sub.front,sub.panel,sub.buttons=nil,nil,nil,nil
   sub.cursor:hide()
   self:wait(2)
   Menu.home(self)

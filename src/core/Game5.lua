@@ -38,6 +38,7 @@ local Profile = require("src.core.game5.Profile")
 local Persistence = require("src.core.game5.Persistence")
 local Lifecycle = require("src.core.game5.Lifecycle")
 local Ride = require("src.core.game5.field.Ride")
+local Ready = require("src.core.game5.menu.Ready")
 local WeatherView = require("src.core.game5.field.WeatherView")
 local DSHooks = require("src.mods.DSHooks")
 local unpack = table.unpack or unpack
@@ -448,6 +449,15 @@ function Game5:fight(kind,options)
   if not (options and options.player) then Lifecycle.battleStarted(self) end
   local result = coroutine.yield()
   if kind=="wild" and not options.player then require("src.core.game5.field.Roamers").finished(self,self.battle.foe,result) end
+  if not options or not options.player then
+    local opponent=self.battle.opponent
+    if result=="caught" then
+      local zone=self.field.zone and self.field:zone(self.player.map)
+      self.battle.foe.metLocation=self.battle.foe.metLocation or zone and zone.place
+    elseif kind~="wild" and opponent and not self.battle.facility then
+      require("src.core.game5.Friendship").fought(self,opponent.class)
+    end
+  end
   -- The field is rebuilt under black after the 16-tick battle fade.
   Scenes.cover(self,"battle",16,false,118)
   self:scene("field")
@@ -693,6 +703,9 @@ function Game5:menuAction(choice)
     self.mode="field"
     self.menu.openAt,self.menu.closeAt=nil,self.time
   elseif choice==8 then self:openRecomp()
+  elseif choice==9 then
+    self.menu.openAt,self.menu.closeAt=nil,self.time
+    self:event(Ready.open,useMenu,switchPage)
   elseif choice then self:event(useMenu,choice) end
 end
 
@@ -762,7 +775,7 @@ function Game5:press(key)
     return self:openRecomp()
   end
   if self.motion then
-    if key=="a" or key=="start" then self.pending = key end
+    if key=="a" or key=="start" or key=="y" then self.pending = key end
     return
   end
   if Scenes.active(m) then
@@ -774,7 +787,8 @@ function Game5:press(key)
   if m=="words" then return self:acceptWords(self.words:press(key)) end
   if m=="titlesave" and self.refused and key~="b" then return end
   if m~="field" and m~="opening" and m~="title" and m~="battle" and m~="dialogue"
-      and m~="menu" and m~="name" and m~="options" then
+      and m~="menu" and m~="name" and m~="options"
+      and not (m=="services" and self.service.screen and self.service.screen.quiet) then
     self.audio:effect(dirs[key] and 1352 or key=="b" and 1361 or m=="gender" and 1357 or 1356)
   end
   if m=="opening" then
@@ -823,6 +837,8 @@ function Game5:press(key)
   elseif m=="field" then
     if dirs[key] then self:walk(key)
     elseif key=="a" then self:interact()
+    elseif key=="y" then
+      if p.ready then self:event(Ready.open,useMenu,switchPage) end
     elseif key=="start" then
       self.mode="menu"
       self.menu:begin(p,nil,self)
@@ -975,6 +991,7 @@ function Game5:step(dt)
   for _,button in ipairs(keys) do
     if Input:wasPressed(button) then key=button break end
   end
+  if self.extraKey then key,self.extraKey=key or self.extraKey,nil end
   -- The B press can arrive in the same frame as the tap it modifies.
   if key=="b" and self.route and self.route.running and self.route.index==1 then key=nil end
   if self.motion then
@@ -1063,7 +1080,7 @@ function Game5:pointer(x,y)
   end
   if self.dualScreen then
     local m=self.mode
-    local topChoice=m=="gender" or m=="titlesave" or (m=="confirm" and self.background~="starter" and not self.saveWindow)
+    local topChoice=m=="gender" or m=="titlesave" or m=="services" and self.service.screen==Ready or (m=="confirm" and self.background~="starter" and not self.saveWindow)
     if topChoice then
       if not upper then return end
     elseif upper and m~="dialogue" and m~="opening" and m~="title" and not Scenes.active(m) then return end
@@ -1135,6 +1152,7 @@ function Game5:keypressed(key,isrepeat)
       return self:exportSave()
     end
     if key=="f6" then return self:toggleScreens() end
+    if key=="y" then self.extraKey=not isrepeat and key or nil return end
     local hot=Input.hotkeyKey(key)
     if hot=="1" or hot=="0" then
       return self:_cycleSpeed(hot=="1" and 1 or -1)
@@ -1154,6 +1172,12 @@ function Game5:joystickremoved()
   if self.touchControls then self.touchControls:joystickremoved() end
 end
 for name,handler in pairs(require("src.core.ds.Controls")) do Game5[name]=handler end
+local gamepad=Game5.gamepadpressed
+function Game5:gamepadpressed(joystick,button)
+  if not Input.captureArmed and not (Input.padBindings and Input.padBindings[button])
+    and require("src.core.GamepadMap").mapLauncherButton(button)=="y" then self.extraKey="y" end
+  return gamepad(self,joystick,button)
+end
 function Game5:mousemoved(x,y)
   if love.mouse.isDown(1) then drag(self,x,y) end
 end
@@ -1164,7 +1188,7 @@ function Game5:focus(f)
   self.paused=not f and not os.getenv("POKEPORT_DRIVER")
   if self.paused then DeferredWrite.flush("options") end
   self.audio:pause(self.paused)
-  self.pending,self.skinSpeed,self.pendingTap,self.musicalTap=nil,nil,nil,nil
+  self.pending,self.skinSpeed,self.pendingTap,self.musicalTap,self.extraKey=nil,nil,nil,nil,nil
   Route.cancel(self)
   if self.touchControls then self.touchControls:reset() end
   Input:reset()

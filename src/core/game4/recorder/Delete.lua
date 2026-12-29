@@ -1,4 +1,4 @@
--- Deletes My Video after asking twice (vs_recorder_delete.c). As with all else
+-- Deletes a video after asking twice (vs_recorder_delete.c). As with all else
 -- the save is only written when the player saves.
 local Save = require("src.core.game4.recorder.Save")
 local Delete = {}
@@ -21,10 +21,9 @@ local function ask(self)
   until false
 end
 
-function Delete.run(self)
-  local Menu=require("src.core.game4.recorder.Menu")
-  local main,sub=self.main,self.sub
-  Menu.away(self)
+-- Puts YES and NO on the touch screen, and answers. again is a second question.
+function Delete.question(self,text,again)
+  local main,sub,before=self.main,self.sub,self.alone
   self.alone=alone
   sub.panel=84
   sub.lines={function(art)
@@ -37,11 +36,11 @@ function Delete.run(self)
     yield()
   until done
   sub.shown=true
-  main.notice=self:text(282,self:owner())
+  main.notice=text
   self.at=nil
   local sure=ask(self)
-  if sure then
-    main.notice=self:text(283)
+  if sure and again then
+    main.notice=again
     self.at=nil
     sub.cursor:hide()
     sure=ask(self)
@@ -55,8 +54,17 @@ function Delete.run(self)
     local done=self:glaze(sub,true)
     yield()
   until done
-  if sure then
-    Save.delete(self.p)
+  self.alone=before
+  return sure
+end
+
+function Delete.run(self)
+  local Menu=require("src.core.game4.recorder.Menu")
+  local main,sub=self.main,self.sub
+  Menu.away(self)
+  self.alone=alone
+  if Delete.question(self,self:text(282,Save.subject(self.p,self.selection).name),self:text(283)) then
+    Save.delete(self.p,self.selection)
     main.notice=self:text(285)
     repeat yield() until self:any()
     main.notice=nil

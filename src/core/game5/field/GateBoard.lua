@@ -4,6 +4,7 @@ local Binary=require("src.import.gen5.Binary")
 local Nitro=require("src.core.game4.Nitro")
 local Model=require("src.core.game4.title.Model")
 local Materials=require("src.core.game4.title.Materials")
+local Outbreak=require("src.core.game5.field.Outbreak")
 local GateBoard={}
 local floor=math.floor
 local none=427
@@ -118,6 +119,11 @@ function GateBoard.messages(field,p,text,now)
     end
   end
   list[#list+1]=text:get(38,record[date.wday==1 and 24 or date.wday+16])
+  local outbreak=Outbreak.announced(field.cart,p)
+  if outbreak then
+    local place=text:get(89,field:zone(field:mapName(outbreak)).place)
+    table.insert(list,1,(text:get(38,record[8]):gsub("{0105:0}",function() return place end)))
+  end
   for i,line in ipairs(list) do list[i]=line:gsub("%s+"," ") end
   return list,record
 end

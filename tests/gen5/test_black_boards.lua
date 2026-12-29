@@ -58,9 +58,10 @@ T.check(news[3]:find("Clay",1,true),"Driftveil Gym news")
 p={flags={[0x960]=true},party={{id=498},{id=506}},services={}}
 GateBoard.fame(p,at(28,13))
 local fame=read(91,p,at(29))
-T.check(fame[3]:find("Hilbert",1,true) and fame[3]:find("Tepig",1,true) and fame[3]:find("Lillipup",1,true),
+T.check(fame[1]:find("outbreak at",1,true),"outbreak first")
+T.check(fame[4]:find("Hilbert",1,true) and fame[4]:find("Tepig",1,true) and fame[4]:find("Lillipup",1,true),
   "Hall of Fame news")
-T.check(not read(91,p,at(29,14))[3]:find("Hilbert",1,true),"it lasts one day")
+T.check(not read(91,p,at(29,14))[4]:find("Hilbert",1,true),"it lasts one day")
 
 for zone in pairs(field.boardData.places) do
   for day=1,7 do
