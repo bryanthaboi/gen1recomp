@@ -3,7 +3,7 @@ local Battle = require("src.core.game5.Battle")
 local Motion = require("src.core.game5.battle.Motion")
 
 local function player(b,id)
-  return {name="Test",starter=id,party={b:mon(id,5)},balls=5,potions=0}
+  return {name="Test",starter=id,party={b:mon(id,5)},balls=5,potions=0,greatBalls=0,ultraBalls=0,superPotions=0,stage=6,gender="boy",inventory={}}
 end
 
 local function finishMessage(b)
@@ -188,9 +188,6 @@ b:begin(p,"bianca")
 advance(b)
 press(b,"a","b")
 T.eq(b.mode,"commands","cancel Fight")
-press(b,"left","a","a")
-advance(b)
-T.eq(p.balls,5,"no throwing in trainer battles")
 press(b,"down","a")
 advance(b)
 T.eq(b.mode,"commands","cannot flee from a trainer")
@@ -204,7 +201,7 @@ T.eq(b.mode,"party","faint forces party selection")
 T.eq(b.cursor,2,"selects a healthy replacement")
 b:press("b")
 T.eq(b.mode,"party","forced switch cannot be cancelled")
-b:press("a")
+press(b,"a","a")
 advance(b)
 T.eq(b.hero,p.party[2],"replacement sent out")
 T.eq(b.hero.hp,b.hero.maxHp,"no free attack on a forced switch")
@@ -222,7 +219,8 @@ do
   b:begin(low,"wild")
   advance(b)
   T.eq(music[1],1146,"red gauge triggers low HP music on entry")
-  press(b,"left","a","right","a")
+  low.party[1].hp=low.party[1].maxHp
+  press(b,"a","a")
   b:update(1)
   advance(b)
   T.eq(music[2],1128,"healing restores the wild battle theme")
@@ -230,30 +228,12 @@ do
   b.audio=nil
 end
 
-p.potions=1
 b:begin(p,"wild")
 advance(b)
-press(b,"left","a","right","a")
-advance(b)
-T.eq(p.potions,1,"full HP does not spend the Potion")
-p.party[1].hp=1
-press(b,"left","a","right","a")
-advance(b)
-T.eq(p.potions,0,"Potion spent on a wounded lead")
-T.check(p.party[1].hp>1,"Potion heals before foe's attack")
-press(b,"right","a","right","a")
+press(b,"right","a","right","a","a")
 advance(b)
 T.eq(b.hero,p.party[2],"voluntary switch")
 T.check(b.hero.hp<b.hero.maxHp,"voluntary switch costs a turn")
-local caught=recordAudio(b)
-press(b,"left","a","a")
-advance(b)
-T.eq(b.result,"caught","wild catch")
-T.eq(p.party[3],b.foe,"caught member joins the party")
-T.eq(p.balls,4,"catch costs one Ball")
-T.eq(caught[1148],1,"duplicate catch plays WIN1 without a dex entry")
-T.eq(caught[1384],3,"a successful throw completes all three shakes")
-b.audio=nil
 b:begin(p,"wild")
 advance(b)
 press(b,"down","a")

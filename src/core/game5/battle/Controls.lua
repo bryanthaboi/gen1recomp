@@ -9,6 +9,7 @@ local Motion = require("src.core.game5.battle.Motion")
 local Animation = require("src.import.gen5.Animation")
 local Tutorial = require("src.core.game5.battle.Tutorial")
 local Panel = require("src.core.game5.battle.BattlePanel")
+local BattleParty = require("src.core.game5.battle.BattleParty")
 local Controls = {}
 Controls.__index = Controls
 local battle = "a/0/1/1"
@@ -334,7 +335,7 @@ function Controls:moves(b,dual)
   for i=1,4 do
     local x,y=slot(i)
     y=dual and 32+y or 128+y*2/3
-    local move=(b.learning or b.hero).moves[i]
+    local move=b.hero.moves[i]
     local entry=move and b:move(move.id)
     if dual then self:drawPart(self:movePanel(entry and entry.kind),256,224,128,48,x,y)
     else Panel.move(self,x,y,entry and typePal[entry.kind] or 193) end
@@ -354,7 +355,6 @@ function Controls:moves(b,dual)
     end
     if i==b.cursor and b.showCursor then self:cursor(x,y,128,h) end
   end
-  if b.asking then text(self.view.font,b.asking,128,dual and 17 or 110,"center") end
 end
 
 local function pickBounds(i,count,dual)
@@ -472,10 +472,10 @@ function Controls:lower(b,time)
   end
   local shown=DSHooks.bottomVisible(b)
   if b.picks and shown then self:targets(b,true)
-  elseif b.mode=="party" then self:party(b.p,b.cursor,time,b.asking or b:msg(18,9))
+  elseif BattleParty.owns(b.mode) then BattleParty.draw(self,b,time)
   elseif b.mode=="bag" then self:bag(b)
   elseif shown and b.panel==8 and b.mode=="commands" then self:commands(b,true)
-  elseif shown and b.panel==8 and (b.mode=="moves" or b.mode=="learn" or b.mode=="restore") then self:moves(b,true)
+  elseif shown and b.panel==8 and b.mode=="moves" then self:moves(b,true)
   else
     -- BTLV_INPUT_BgZoomTaskMain advances BG7's inverse scale by 0x400
     -- and its scroll by two pixels on each tick, then swaps BG4/5 in.
@@ -490,7 +490,7 @@ function Controls:lower(b,time)
       g.draw(self.underlay,128,104-2*step,0,zoom,zoom,256,256)
     end
   end
-  if b.mode~="party" and b.mode~="bag" then Clock.draw(self.cart) end
+  if not BattleParty.owns(b.mode) and b.mode~="bag" then Clock.draw(self.cart) end
   g.setColor(white)
 end
 
@@ -506,13 +506,13 @@ function Controls:tap(b,x,y,dual)
   b.showCursor=false
   if b.mode=="message" then b:press("a") return end
   if not b.script then return end
+  if BattleParty.owns(b.mode) then return BattleParty.tap(b,x,y) end
   local i
   if b.picks then
     for index=1,#b.picks do
       local left,top,w,h=pickBounds(index,#b.picks,dual)
       if x>=left and x<left+w and y>=top and y<top+h then i=index break end
     end
-  elseif b.mode=="party" then i=Controls.partyTap(x,y)
   elseif b.mode=="commands" then
     local regions=commandRegions(b,dual)
     local extra=dual and actions[5] or shift

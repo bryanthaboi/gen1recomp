@@ -39,7 +39,10 @@ function DSAudio.sequence(audio, kind, id, build, ...)
   if record then
     local copy = { file = record.file, loopFile = record.loopFile, once = kind == "sfx" }
     local ok, song = pcall(DSSong.new, copy, require("src.core.game4.audio.Sequence").rate)
-    if ok then return song end
+    if ok then
+      song.scale = kind == "music" and 0.5 or 0.85
+      return song
+    end
     require("src.core.Logger").error("mod sound %s could not be opened: %s", tostring(record.file), tostring(song))
     if DSAudio.own(id) then error(song, 0) end
   end

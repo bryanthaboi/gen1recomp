@@ -115,7 +115,7 @@ function M.canStep(N, game, _, x, y, dir, from)
   local map = game.player.map
   if from.mapId ~= nil and from.mapId ~= N.name(game, map) then map = N.map(game, from.mapId) end
   if not map then return nil, "unknown map: " .. tostring(from.mapId) end
-  local to, why = N.step(game, map, x, y, dir, from)
+  local to, why = N.stepFrom(game, map, x, y, dir, from)
   if not to then return nil, why end
   to.mapId, to.map = N.name(game, to.map), nil
   return to
@@ -503,7 +503,7 @@ function M.weeklyEvents(N, game)
       seasons = seasons or {}
       seasons[#seasons + 1] = Calendar.seasons[season]
     end
-    out[i] = { id = row.id, kind = row.kind, mapId = N.name(game, row.map), place = N.place(game, row.map),
+    out[i] = { id = row.id, kind = row.kind, mapId = N.name(game, row.map), place = N.placeName(game, row.map),
       days = row.days or { 0, 1, 2, 3, 4, 5, 6 }, hours = row.from and { from = row.from, to = row.to } or nil,
       seasons = seasons, item = row.item and N.item(game, row.item) or nil,
       species = row.species and N.speciesName(game, row.species) or nil, state = Calendar.state(row, now) }

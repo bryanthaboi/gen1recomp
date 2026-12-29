@@ -235,7 +235,7 @@ local function move(game,mon,id,sound)
     if mon.species~=50 and mon.species~=51 then f.jump=(f.jump or 0)+signed(dy) end
     if dir>0 then f.facing=dirs[dir] end
     if play~=0 and sound~=0 then
-      if sound>2378 then Sound.cry(game,mon,sound~=2379 and "weak" or nil)
+      if sound>2378 then Sound.cry(game,mon,sound~=2379 and "weak" or nil,127)
       else game:effect(sound) end
     end
     coroutine.yield("wait",max(1,duration)/60)

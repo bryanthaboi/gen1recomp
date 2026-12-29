@@ -246,7 +246,7 @@ function Commands.run(s,op,bank,...)
       s:flush()
       while playing(audio,x) do pause("wait",1/Movement.rate) end
     end
-  elseif op==76 then Sound.cry(game,x,y)
+  elseif op==76 then Sound.cry(game,x,y,100)
   elseif op==78 then playFanfare(game,x)
   elseif op==79 then
     if s.newIcon then

@@ -65,6 +65,7 @@ function Friends:take(data, why)
     for _, key in ipairs({ "pair", "name", "look" }) do
       if one[key] ~= nil and one[key] ~= known[key] then known[key], changed = one[key], true end
     end
+    if self.gen == 4 and one.gender and known.look ~= one.gender then known.look, changed = one.gender, true end
     one.known, list[i], out[i] = known, known, one
   end
   kept.code, kept.list = data.code, list

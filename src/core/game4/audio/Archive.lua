@@ -15,15 +15,28 @@ local steps = {
 }
 local increments = { [0]=-1,-1,-1,-1,2,4,6,8 }
 
+function Archive.samples(src, timer)
+  local wave = { timer = timer, size = #src, lead = 3 }
+  for i = 0, #src - 1 do
+    local v = src:byte(i + 1)
+    wave[i] = (v >= 128 and v - 256 or v) / 128
+  end
+  return wave
+end
+
 local function decode(r, offset)
-  assert(r.u8(offset) == 2, "expected ADPCM instrument")
   local start = r.u16(offset + 6)
+  if r.u8(offset) == 0 then
+    local src = r.sub(offset + 12, (start + r.u32(offset + 8)) * 4)
+    return Archive.samples(src, r.u16(offset + 4))
+  end
+  assert(r.u8(offset) == 2, "expected ADPCM instrument")
   local bytes = (start + r.u32(offset + 8)) * 4
   assert(bytes > 4 and bytes <= 256 * 1024, "bad instrument length")
   local src = r.sub(offset + 16, bytes - 4)
   local sample, index = r.s16(offset + 12), r.u8(offset + 14)
   assert(index <= 88, "invalid ADPCM index")
-  local wave = { rate = r.u16(offset + 2), size = #src * 2 }
+  local wave = { timer = r.u16(offset + 4), size = #src * 2, lead = 11 }
   if r.u8(offset + 1) == 1 then
     wave.loop = (start - 1) * 8 -- loop position includes the predictor word
     assert(wave.loop >= 0 and wave.loop < wave.size, "invalid sample loop")
@@ -40,30 +53,25 @@ local function decode(r, offset)
     index = max(0, min(88, index + increments[code]))
     wave[i] = sample / 32768
   end
-  wave[wave.size] = wave[wave.loop] or 0
   return wave
 end
 
-local function pulse(duty, root)
-  local wave = { size = 8, loop = 0, rate = 8 * 440 * 2 ^ ((root - 69) / 12) }
-  local width = (duty % 8 + 1) / 8
-  for i = 0, 8 do wave[i] = ((i % 8 < width * 8 and 1 or 0) - width) * 2 end
+local function pulse(duty)
+  local wave = { size = 8, loop = 0, timer = 8006, square = true, lead = 1 }
+  for i = 0, 7 do wave[i] = i < 7 - duty % 8 and -32767 / 32768 or duty % 8 < 7 and 32767 / 32768 or -32767 / 32768 end
   return wave
 end
 
--- DS noise channels share a 15-bit shift-register waveform. The timer
--- starts at 8006, then the sequencer transposes each instrument's root key.
 local function noise()
   local bxor = require("bit").bxor
-  local wave = {size = 32767, loop = 0, rate = 16756991 / 8006}
+  local wave = {size = 32767, loop = 0, timer = 8006, lead = 1}
   local state = 0x7fff
   for i = 0, wave.size - 1 do
     local low = state % 2
     state = floor(state / 2)
     if low == 1 then state = bxor(state, 0x6000) end
-    wave[i] = low == 1 and -1 or 1
+    wave[i] = (low == 1 and -32767 or 32767) / 32768
   end
-  wave[wave.size] = wave[0]
   return wave
 end
 
@@ -97,7 +105,7 @@ function Archive:sequence(id)
   local players = self.info + r.u32(self.info + 8 + 4 * 4)
   local player = r.u32(players + 4 + r.u8(rec + 9) * 4)
   local channels = player > 0 and r.u16(self.info + player + 2) or 0
-  return r.sub(data + start, size - start), r.u16(rec + 4), r.u8(rec + 6) / 127, r.u8(rec + 7),
+  return r.sub(data + start, size - start), r.u16(rec + 4), r.u8(rec + 6), r.u8(rec + 7),
     channels > 0 and channels or 65535
 end
 
@@ -151,7 +159,7 @@ function Archive:instrument(bank, program, key)
     self.waves[offset] = self.waves[offset] or decode(r, offset)
     wave = self.waves[offset]
   elseif kind == 2 then
-    wave = pulse(number, root)
+    wave = pulse(number)
   elseif kind == 3 then
     self.noise = self.noise or noise()
     wave = self.noise
