@@ -79,7 +79,7 @@ Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street,
   cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue, musical, trades, terrain,
   babies, eggMoves, residents, buildings, shops, outbreaks, boards, news, boardModel, forecast, songLayers, ruins, collectors, storms, release, transform, ship, cutins, railMap,
   testResult, phrases, wordEntry, weather, weatherLight, terminal, townMap, readyList,
-  dowsing, dark, darkShape, mail, summary}
+  dowsing, dark, darkShape, mail, regulations, summary}
 local eggError = "Missing or damaged egg data. Please re-import Black."
 local boardError = "Missing or damaged bulletin board data. Please re-import Black."
 local creditsError = "Missing or damaged credits data. Please re-import Black."
@@ -170,6 +170,7 @@ local layouts = {
       783,624,488,622,670,404,638,791,690,492,263,360,896,"RLCN",90,472,857,
       "RLCN",814,"RECN","RNAN","RLCN"}},
   [summary] = {size=170496, message="Missing or damaged Summary data. Please re-import Black.", members={}},
+  [regulations] = {size=5736, count=29, message="Missing or damaged battle rule data. Please re-import Black."},
   [readyList] = {size=56992, message="Missing or damaged Ready button data. Please re-import Black.",
     members={"RLCN","RNAN","RECN","RGCN","RLCN","RGCN","RLCN","RCSN"}},
   [terminal] = {size=52720, message="Missing or damaged Global Terminal data. Please re-import Black.",
