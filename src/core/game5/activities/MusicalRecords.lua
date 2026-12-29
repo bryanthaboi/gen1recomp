@@ -142,7 +142,8 @@ function Records.photo(stage,result,date)
     local own=i==stage.player and stage.mon or nil
     local worn={}
     for slot=0,8 do
-      if actor.props[slot] then worn[#worn+1]={slot=slot,id=actor.props[slot].id} end
+      local own=actor.props[slot]
+      if own then worn[#worn+1]={slot=slot,id=own.id,angle=own.angle} end
     end
     photo.cast[i+1]={id=actor.species,form=own and own.form or 0,gender=own and own.gender or nil,
       shiny=own and own.shiny==true or nil,top=result.scores[i]==best,worn=worn}
@@ -173,7 +174,7 @@ local function photograph(photo)
     local used={}
     for _,own in ipairs(actor.worn) do
       if type(own)~="table" or not integer(own.slot,0,8) or not integer(own.id,0,99)
-        or used[own.slot] then return false end
+        or own.angle~=nil and not integer(own.angle,-2730,2730) or used[own.slot] then return false end
       used[own.slot]=true
     end
   end
