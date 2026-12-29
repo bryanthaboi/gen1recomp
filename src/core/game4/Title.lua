@@ -46,10 +46,11 @@ function Title.new(game, save)
     local text = assert(game.dialogue:message(bank, id), "Missing HeartGold menu text")
     return text
   end
+  local logo, logoX, logoY = Art.logo(game.cart)
   return setmetatable({
     mode = "title", index = 1, trainer = 1, since = game.time, save = save,
     font = game.font or Font.new(game.cart),
-    logo = Art.logo(game.cart), sky = Art.background(game.cart), credits = Art.credits(game.cart),
+    logo = logo, logoX = logoX, logoY = logoY, sky = Art.background(game.cart), credits = Art.credits(game.cart),
     start = msg(719, 0),
     labels = {msg(442, 0), msg(442, 1), "LAUNCHER", "CHANGE SAVE SLOT", msg(442, 2)},
     fields = {msg(442, 13), msg(442, 14), msg(442, 16), msg(442, 15)},
@@ -290,8 +291,8 @@ local function drawTitle(self,game)
   -- The camera stops moving on confirmation, but the flight continues.
   if not dual then self.flight:draw(tick,self.exitAt or tick) end
   g.setColor(1,1,1,opacity)
-  local size=dual and 1 or 0.5
-  g.draw(self.logo,128,(dual and 26 or 3)+offset,0,size,size,113,0)
+  if dual then g.draw(self.logo,self.logoX,self.logoY-15+offset) -- src/title_screen.c:856
+  else g.draw(self.logo,128,3+offset,0,0.5,0.5,113,0) end
   if not dual then
     g.setColor(0.14,0.08,0.20,0.68)
     g.draw(self.credits,0,1)
@@ -389,15 +390,12 @@ end
 
 local function drawTrainers(self, game, frame)
   local g = love.graphics
-  if not self.art then
-    self.art = Art.trainers(game.cart)
-    self.buttonFont = Font.new(game.cart, 4)
-  end
+  self.art = self.art or Art.trainers(game.cart)
   local art, confirming = self.art, self.mode == "confirm" or self.mode == "confirmName"
   local choice = confirming and self.trainer or self.index
   local question=confirming and (self.mode=="confirmName" and self.nameQuestion or self.check[choice]) or self.question
   if game.dualScreen then
-    self.intro:drawQuestion(question)
+    self.intro:drawQuestion(confirming and question or self.intro:lastPage(37))
     game:screen(2)
     g.setColor(white)
   end
@@ -406,10 +404,12 @@ local function drawTrainers(self, game, frame)
   -- trainer. Tint their original pixel masks and keep the portraits separate.
   local delta = confirming and 0 or math.floor(math.sin(math.rad(frame * 10)) * 8) / 31
   local base = art.base
-  g.setColor(math.min(1,base[1]+delta), base[2]+delta, base[3]+delta)
-  g.draw(art[choice].light, 0, 0)
-  g.setColor(1,7/31,7/31)
-  g.draw(art[choice].border, 0, 0)
+  if self.mode ~= "confirmName" then -- src/oaks_speech.c:1173
+    g.setColor(math.min(1,base[1]+delta), base[2]+delta, base[3]+delta)
+    g.draw(art[choice].light, 0, 0)
+    g.setColor(1,7/31,7/31)
+    g.draw(art[choice].border, 0, 0)
+  end
   g.setColor(white)
   for i = 1, 2 do
     if not confirming or i == choice then g.draw(art[i].portrait, 32 + 128*(i-1), 40) end
@@ -422,8 +422,8 @@ local function drawTrainers(self, game, frame)
     g.setColor(white)
     g.draw(art.buttons, offset, 0)
     g.draw(art.cursor, offset, self.index == 1 and 0 or 81)
-    self.buttonFont:draw(self.answers[1], offset + 68, 52, whiteText)
-    self.buttonFont:draw(self.answers[2], offset + 68, 132, whiteText)
+    self.intro:drawLabel(self.answers[1], offset + 16, 104, 52)
+    self.intro:drawLabel(self.answers[2], offset + 16, 104, 132)
     if not game.dualScreen then self.font:draw(question,128,8,whiteText) end
   elseif not game.dualScreen then
     self.font:draw(question, 128, 0, whiteText)

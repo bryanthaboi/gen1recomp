@@ -61,7 +61,7 @@ function TitleArt.logo(cart)
   local image = love.graphics.newImage(data)
   data:release()
   image:setFilter("nearest", "nearest")
-  return image
+  return image, left, top
 end
 
 function TitleArt.background(cart)
@@ -130,7 +130,7 @@ function TitleArt.trainers(cart)
     fill = rgb(cart, INTRO, 30, 3),
     base = rgb(cart, INTRO, 30, 12),
     buttons = Art.screen(cart, INTRO, 37, 48, 33),
-    cursor = Art.screen(cart, INTRO, 42, 50, 33),
+    cursor = Art.screen(cart, INTRO, 42, 50, 30), -- src/oaks_speech.c:1173 and 1267
   }
   for i = 1, 2 do
     local index = i == 1 and 12 or 14
