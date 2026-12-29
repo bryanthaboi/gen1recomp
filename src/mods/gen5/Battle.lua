@@ -84,4 +84,33 @@ function Battle.landed(b, source, target, slot, move, action)
   Rules.berry(b, target)
 end
 
+local function enemy(b, owner) return owner and not b.facility and owner.id or nil end
+
+function Battle.class(b, owner, mon, o) return DSBattle.classAction(b, enemy(b, owner), mon, o) end
+
+function Battle.pick(b, owner, mon, target, slot, values)
+  local id = enemy(b, owner)
+  local moves, scores, top = {}, {}, 0
+  if not id then return slot end
+  for i, own in ipairs(mon.moves) do
+    moves[i] = { slot = i, move = b:move(own.id), usable = b:canUse(mon, own) and true or false }
+    top = math.max(top, values and values[own] or 0)
+  end
+  local brain = DSBattle.brain(b, id, mon, target, moves)
+  if brain then return mon.moves[brain] end
+  for i, own in ipairs(mon.moves) do
+    local value = values and (values[own] or 0)
+    scores[i] = value and (value < 0 and 80 or 90 + math.floor(10 * value / math.max(1, top))) or 100
+  end
+  if not DSBattle.score(b, id, mon, target, moves, scores) then return slot end
+  local best, most = {}, nil
+  for i, row in ipairs(moves) do
+    if row.usable and (not most or scores[i] >= most) then
+      if scores[i] ~= most then best, most = {}, scores[i] end
+      best[#best + 1] = mon.moves[i]
+    end
+  end
+  return best[1] and best[DSHooks.rng(b)(1, #best)] or slot
+end
+
 return Battle

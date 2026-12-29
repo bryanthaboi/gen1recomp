@@ -80,4 +80,26 @@ function Battle.effect(b, move)
     end }
 end
 
+local function enemy(b, mon)
+  local side, slot = b:position(mon)
+  local trainer = side == 2 and b:trainerAt(2, slot)
+  return trainer and not trainer.flags and trainer.id or nil
+end
+
+function Battle.class(b, mon, o) return DSBattle.classAction(b, enemy(b, mon), mon, o) end
+
+local function moves(mon, usable)
+  local out = {}
+  for slot, move in ipairs(mon.moves) do
+    out[slot] = { slot = slot, move = move, usable = usable[slot] and (mon.pp[move.key] or 0) > 0 or false }
+  end
+  return out
+end
+function Battle.brain(b, mon, target, usable)
+  return DSBattle.brain(b, enemy(b, mon), mon, target, moves(mon, usable))
+end
+function Battle.score(b, mon, target, usable, scores)
+  return DSBattle.score(b, enemy(b, mon), mon, target, moves(mon, usable), scores)
+end
+
 return Battle
