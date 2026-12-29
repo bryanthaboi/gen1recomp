@@ -437,6 +437,7 @@ end
 
 local function screen(g,index)
   local m=g.cover and g.cover.view or g.mode
+  if g.global then return g.global:paint(index) end
   if m=="credits" then return require("src.core.game5.CreditsView").draw(g,index) end
   if m=="musical" then return require("src.core.game5.activities.MusicalView").draw(g,index) end
   if m=="summit" then return require("src.core.game5.field.Summit").draw(g,index) end
@@ -496,7 +497,10 @@ local function screen(g,index)
   if not index and application(g) then return end
   if g.background=="field" then
     world(g)
-    if m=="receive" then
+    if m=="portrait" then
+      frame(g,80,24,96,104)
+      g.battle:sprite(g.portrait,128,76,1,0)
+    elseif m=="receive" then
       require("src.core.game5.Receive").draw(g.cart,g.receiving,g.player.gender,g.time-g.since)
     end
     if m=="menu" or m=="field" and g.menu.closeAt then g.menu:upper(g.time) end

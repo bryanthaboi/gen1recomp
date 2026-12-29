@@ -269,12 +269,14 @@ local function people(self,p)
     return z.stages[stage]
   end
   local changes=p.services and p.services.objects[p.map]
+  local removed=p.services and p.services.removed
+  removed=removed and removed.map==p.map and removed.ids
   local mine=p.map=="zone:97" and lifts()
   local stadium=z.id>=79 and z.id<=87 and require("src.core.game5.script.Stadium")
   local list = {}
   for _,a in ipairs(z.list) do
     if stadium then a=stadium.applyActor(self,p,z,a) end
-    local show = visible(p,a) and (not mine or mine.visible(self,p,a))
+    local show = visible(p,a) and not (removed and removed[a.id]) and (not mine or mine.visible(self,p,a))
     if p.map=="route" and stage==5 then
       if a.id==2 then show=false end
       if a.id==3 or a.id==4 then show=show and p.vars and p.vars[0x407c]==1 end

@@ -5,7 +5,9 @@ return function(game)
   local title=assert(game.title)
   assert(title.opening,"pre-title movie missing")
   title:action(game,"z")
-  assert(not title.opening and not title.exitAt,"skip must stop on the title")
+  assert(not title.skippedAt,"no skip before the GAME FREAK logo")
+  while title.opening do title:action(game,"z") coroutine.yield() end
+  assert(not title.exitAt,"skip must stop on the title")
   local frames=os.getenv("HEARTGOLD_TITLE_FRAMES")
   local probes={[0]=true,[30]=true,[90]=true,[270]=true,[419]=true,[510]=true,
     [632]=true,[695]=true,[825]=true,[941]=true,[1131]=true,[1300]=true}

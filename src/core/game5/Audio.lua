@@ -338,6 +338,12 @@ function Audio:effectPlaying(name)
   return self.voices[source] and source:isPlaying() or false
 end
 
+-- A score without a loop leaves only its queued buffers behind.
+function Audio:musicPlaying()
+  if self.song then return true end
+  return self.source ~= nil and self.source:isPlaying()
+end
+
 function Audio:effect(name, pitch, gain)
   local id = sequenceId(self, effects, name)
   if not self.archive or self.paused or self.sfxGain == 0 or not id then return false end

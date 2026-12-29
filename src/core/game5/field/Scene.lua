@@ -9,6 +9,7 @@ local RailCamera = require("src.core.game5.field.RailCamera")
 local Wheel = require("src.core.game5.field.Wheel")
 local Trains=require("src.core.game5.script.Trains")
 local SubwayTrain=require("src.core.game5.field.SubwayTrain")
+local Harbor=require("src.core.game5.field.Harbor")
 local StoneView = require("src.core.game5.field.StoneView")
 local Winter = require("src.core.game5.field.Winter")
 local RelicCastle = require("src.core.game5.field.RelicCastle")
@@ -316,7 +317,7 @@ function Scene:sprite(id,dir,frame,absolute)
   local flip = #set.textureByIndex==6
   -- The web is a single sequence. Its facing is unrelated to the
   -- selected texture, and the script supplies an absolute tear frame.
-  if id==145 and absolute==nil then absolute=0 end
+  if (id==145 or id==124) and absolute==nil then absolute=0 end
   -- These two sheets use slots 7..11 for the reveal. Directional
   -- idle slots are diagonal markers. Keep the scripted frames intact.
   if (id==196 or id==197) and absolute==nil then absolute=7 end
@@ -373,6 +374,7 @@ function Scene:emote(person,x,y,scale)
 end
 
 function Scene:overlay(p,time)
+  if self.field.cutin then require("src.core.game5.field.Cutin").draw(self.field,time) end
   if self.field.departure then require("src.core.game5.field.RelicExit").draw(self.field,time) end
   if self.field.street and not self.field.hideActors then
     require("src.core.game5.field.StreetCrowd").bubbles(self.field,p)
@@ -572,10 +574,11 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     end
   end
   local castle=zone.id==278 and self.field.castleEffect and require("src.core.game5.field.CastleEffect")
-  local view=castle or statue or ride or dragon or ice and require("src.core.game5.field.IceGymView")
+  local view=castle or self.field.release and require("src.core.game5.field.Release") or statue or ride or dragon or ice and require("src.core.game5.field.IceGymView")
     or stones and not self.field.hideActors and StoneView or lifts and require("src.core.game5.field.LiftView")
     or self.field.board and self.field.boardMap==p.map and GateBoard
     or SubwayTrain.model(p) and SubwayTrain
+    or Harbor.uses(p) and Harbor
   if view then
     paint(view==StoneView)
     view.draw(self,p,time,meshes,animate,function(parts,tx,h,ty,angle)

@@ -122,7 +122,7 @@ function Script.resetLocal(p,zone)
   p.flags,p.vars=p.flags or {},p.vars or {}
   for i=0,99 do p.flags[i]=nil end
   for i=0x4000,0x401e do p.vars[i]=nil end
-  if p.services then p.services.stones,p.services.warps=nil,nil end
+  if p.services then p.services.stones,p.services.warps,p.services.removed=nil,nil,nil end
   if zone and zone.id==114 and p.services and p.services.objects then
     -- Member 228 entries 4..6 move only the two ends of each rotating
     -- obstacle. Their original coordinates correspond to zero switches.
@@ -266,6 +266,10 @@ local function run(g, zone, entry, object,fn)
   if props then props=copy(props) end
   local ok, err = pcall(chain,self,fn,entry)
   g.roadTrack,g.scriptBanner=nil,nil
+  if g.field then
+    g.field.release=nil
+    if g.field.cutin then require("src.core.game5.field.Cutin").release(g) end
+  end
   if g.field then g.field.scriptProp=prop end
   if ok then
     if self.street~=nil then Streets.open(g,self.street or nil) end

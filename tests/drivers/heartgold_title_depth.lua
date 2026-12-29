@@ -20,7 +20,7 @@ return function(game)
     if not game.dualScreen then game:keypressed("f6") end
     U.wait(5)
     local title=assert(game.title)
-    if title.opening then title:skipOpening(game) end
+    while title.opening do title:skipOpening(game) U.wait(1) end
     U.wait(150)
     U.shot(game,out.."/title.png"); U.wait(2)
     -- Ho-Oh and the sky fill the lower screen. Without them it is black.

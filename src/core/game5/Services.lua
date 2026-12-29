@@ -361,6 +361,11 @@ function Services.valid(p,battle,field)
       end
     end
   end
+  if s.shipGone~=nil and s.shipGone~=true then return false end
+  if s.removed~=nil then
+    if type(s.removed)~="table" or type(s.removed.map)~="string" or type(s.removed.ids)~="table" then return false end
+    for id,v in pairs(s.removed.ids) do if not integer(id,0,255) or v~=true then return false end end
+  end
   if s.eggWaiting~=nil and s.eggWaiting~=true or s.eggSteps~=nil and not integer(s.eggSteps,0,16)
     or s.hatchSteps~=nil and not integer(s.hatchSteps,0,256) then return false end
   if s.personality~=nil and not integer(s.personality,0,4) then return false end

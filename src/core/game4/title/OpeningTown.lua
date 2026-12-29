@@ -19,7 +19,7 @@ local function lighting(x,sky,ground,diffuse,ambient,specular,emission)
   return {
     lights={{dir={-x/512,-443.5/512,-37/512},color=sky},off,
       {dir={0,0,-1},color=ground},off},
-    diffuse=diffuse,ambient=ambient,specular=specular,emission=emission,
+    diffuse=diffuse,ambient=ambient,specular=specular,emission=emission,exact=true,
   }
 end
 local light={
@@ -87,13 +87,12 @@ local function animate(map,frame)
     if uv.scaleU then p.fieldUV={uv.scaleU,uv.scaleV,uv.offsetU,uv.offsetV} end
     p.mesh:setVertices(p.vertices)
     if p.blended or p.alpha<1 then
-      local z=0
-      for _,v in ipairs(p.vertices) do z=z+v[3]*cos+v[2]*sin end
-      p.depth=z/#p.vertices
+      p.bottom=-math.huge
+      for _,v in ipairs(p.vertices) do p.bottom=math.max(p.bottom,v[3]*sin-v[2]*cos) end
       translucent[#translucent+1]=p
     end
   end
-  table.sort(translucent,function(a,b) return a.depth<b.depth end)
+  table.sort(translucent,function(a,b) return a.bottom<b.bottom end)
   map.translucent=translucent
 end
 
@@ -115,50 +114,37 @@ local function fly(movie,scene,id,frame)
   g.scale(zoom)
   g.setShader(shader)
   shader:send("camera",{sin,cos,1/distance})
+  shader:send("turn",{0,1})
   shader:send("nearClip",1)
   shader:send("offset",{0,0,-96})
   shader:send("billboard",false)
   local bind=Shading.bind(shader,light[id],1,scene.edges)
-  local function pass(parts,blend)
+  local function draw(p,blend)
     g.setDepthMode("lequal",not blend)
-    for _,p in ipairs(parts) do
-      if blend or p.alpha==1 then
-        bind(p,blend,p.blended and p.alpha==1)
-        g.setMeshCullMode(p.faces==2 and "back" or "none")
-        g.setColor(1,1,1,p.alpha)
-        g.draw(p.mesh)
-      end
-    end
+    bind(p,blend,p.blended and p.alpha==1)
+    g.setMeshCullMode(p.faces==2 and "back" or "none")
+    g.setColor(1,1,1,p.alpha)
+    g.draw(p.mesh)
   end
-  pass(map.parts,false)
-  pass(map.translucent,true)
+  for _,p in ipairs(map.parts) do
+    if p.alpha==1 and not p.blended then draw(p,false) end
+  end
+  for _,p in ipairs(map.translucent) do
+    if p.alpha==1 then draw(p,false) end
+    draw(p,true)
+  end
   g.pop()
   if scene.edges then
     g.push("all")
     g.origin()
-    Shading.finish(g,scene.edges,scene.targets[1],0)
+    Shading.finish(g,scene.edges,scene.targets[1],0,nil,nil,true)
     g.pop()
   end
 end
 
--- The HBlank window edge is x=127+y*cot(angle). Use the same line
--- through the upper edge, clamped to the viewport on every scanline.
-local function wipe(t,opening,white)
-  if t<0 or t>=7 then return end
-  local ink=white and 1 or 0
-  g.setColor(ink,ink,ink)
-  local slope=t>0 and 1/math.tan(t*math.pi/8)
-  for y=0,191 do
-    local x=t==0 and 256 or math.max(0,math.min(256,127+math.modf(y*slope)))
-    if opening then g.rectangle("fill",0,y,x,1)
-    else g.rectangle("fill",x,y,256-x,1) end
-  end
-  g.setColor(1,1,1)
-end
-
 -- Window and background tasks run at VBlank, twice per scene step.
 local function pan(t,d,delta)
-  return math.floor(math.max(0,math.min(1,2*t/d))*delta)
+  return (math.modf(math.max(0,math.min(d,2*t))*delta/d))
 end
 
 local function sprite(movie,sequence,x,y,age)
@@ -177,50 +163,50 @@ end
 local function window(x,y,w,h)
   g.setScissor(x*2,y*2,math.max(w*2,0),math.max(h*2,0))
 end
-local function panels(movie,tick)
+local function panels(movie,t)
+  local tick=math.floor(t)
   local function bg(id,x,y)
     g.draw(movie:image(id>=50 and 41 or 40,id,39,false,256,256),x or 0,y or 0)
   end
   g.push("all")
   if tick<367 then
-    local h=pan(tick-328,5,64)
+    local h=pan(t-328,5,64)
     window(0,h,256,192-2*h)
     bg(46)
-    if tick<324 then
+    if tick<323 then
       -- A scheduled tilemap transfer appears on the following frame.
       bg(tick<278 and 42 or tick<295 and 43 or tick<314 and 44 or 45)
-      if tick<313 then movie:sprite(66,68,65,0,128,96) end
+      if tick<314 then movie:sprite(66,68,65,0,128,96) end
     end
   else
-    -- Entei, Suicune and Raikou occupy the upper, center and lower
-    -- strips. Scrolling wraps within the DS's 256-pixel text layers.
-    local cut=pan(tick-418,3,70)
-    local right=256-cut-(cut>0 and 1 or 0)
-    if tick>=615 then
-      local x=70-pan(tick-620,253,70)
-      local y=64-pan(tick-620,253,64)
-      window(x,y,255-2*x,192-2*y)
-      bg(52,0,pan(tick-620,254,8))
-      bg(51,0,pan(tick-620,254,32))
-      bg(50,0,pan(tick-620,254,48))
+    -- src/intro_movie_scene_3.c:304
+    local cut=pan(t-418,3,70)
+    local right=tick<418 and 256 or 255-cut
+    local function layer(id,x)
+      x=x%256
+      bg(id,x)
+      if x>0 then bg(id,x-256) end
     end
-    if tick>=371 and tick<570 then
-      local slide=pan(tick-565,10,116)
-      local entry=256-pan(tick-371,7,256)
-      local left=math.max(cut+slide,entry)
-      window(left,0,right-left,64)
-      bg(48,entry+slide)
+    if tick>=614 then
+      local x,y=pan(t-619,253,70),pan(t-619,253,64)
+      window(70-x,64-y,115+2*x,64+2*y)
+      bg(52,0,pan(t-619,254,8))
+      bg(51,0,pan(t-619,254,32))
+      bg(50,0,pan(t-619,254,48))
     end
-    if tick>=375 and tick<585 then
-      local slide=pan(tick-580,10,116)
-      window(cut+slide,128,right-cut-slide,64)
-      bg(49,slide)
+    if tick>=371 and tick<569 then
+      local left=tick<375 and 254-pan(t-371,7,254) or cut+pan(t-564,10,115)
+      window(left,0,(tick<375 and 255 or right)-left,64)
+      layer(48,pan(t-564,10,116)-pan(t-371,7,256))
     end
-    if tick<620 then
-      local slide=pan(tick-615,10,116)
-      local entry=pan(tick-367,7,256)-256
-      window(cut,64,math.min(right,entry+256)-cut-slide,64)
-      bg(47,entry-slide)
+    if tick>=375 and tick<584 then
+      local left=cut+pan(t-579,10,115)
+      window(left,128,t==375 and 1 or right-left,64)
+      bg(49,pan(t-579,10,116))
+    end
+    if tick<619 then
+      window(cut,64,(tick<371 and 1+pan(t-367,7,254) or right-pan(t-614,10,115))-cut,64)
+      layer(47,pan(t-367,7,256)-pan(t-614,10,116))
     end
     g.setScissor()
     sprite(movie,0,32,96,tick-476)
@@ -231,26 +217,42 @@ local function panels(movie,tick)
   g.pop()
 end
 
-Town.duration=750
-function Town.draw(movie,game,tick)
-  tick=math.floor(tick)
+-- model, first step, wipe to black
+local towns={{103,0,41},{100,49,96},{97,104,203}}
+local clock={{0,0},{424,213}}
+local function step(field)
+  local at=clock[1]
+  for _,mark in ipairs(clock) do if field>=mark[1] then at=mark end end
+  return at[2]+(field-at[1])/2
+end
+
+function Town.draw(movie,game,field)
+  local t=step(field)
+  local tick=math.floor(t)
   movie.single=tick<213 and 1 or 2
-  if tick<213 then
-    if not movie:screen(game,1) then return end
-    if tick==0 then g.clear(1,1,1,1,0,1); return end
-    local model,start,stop=103,0,42
-    if tick>=105 then model,start,stop=97,105,204
-    elseif tick>=50 then model,start,stop=100,50,97 end
-    if tick<stop+7 then
-      -- The geometry buffer swaps one tick after the pose is prepared.
-      fly(movie,game.scene,model,math.max(0,tick-start-1))
-      wipe(tick-start-(model==103 and 1 or 0),true,model==103)
-      wipe(tick-stop,false)
+  for n=1,2 do
+    if movie:screen(game,n) then
+      love.graphics.clear(0,0,0,1,0,1)
+      if n==1 and tick<213 then
+        local at=tick<49 and 1 or tick<104 and 2 or 3
+        local map,start,stop=towns[at][1],towns[at][2],towns[at][3]
+        if tick<stop+7 then
+          if tick==start and at==1 then movie:fade(1,1)
+          elseif tick<start+2 and at>1 then
+            fly(movie,game.scene,towns[at-1][1],towns[at-1][3]+7-towns[at-1][2])
+          else
+            local late=at>1 and (tick<start+8 or tick>=stop)
+            fly(movie,game.scene,map,(late and math.floor(t-0.5) or tick)-(at==1 and 0 or start+1))
+          end
+          movie:wipe(tick-start,true,at==1)
+          movie:wipe(tick-stop,false)
+        end
+      elseif n==2 and tick>=213 and t<748 then
+        movie.town=nil
+        panels(movie,t)
+        movie:wipe(tick-213,true)
+      end
     end
-  elseif movie:screen(game,2) then
-    movie.town=nil
-    panels(movie,tick)
-    wipe(tick-213,true)
   end
 end
 

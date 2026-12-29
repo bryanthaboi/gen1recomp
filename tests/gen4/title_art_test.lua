@@ -45,7 +45,7 @@ love = {
       return data
     end,
     newMesh = function(_,count)
-      return {setTexture=function() end,setVertices=function(_,v) assert(#v==count) end}
+      return {setTexture=function() end,setDrawRange=function() end,setVertices=function(_,v) assert(#v==count) end}
     end,
     newShader = function() return {send=function() end} end,
     setShader = function() end, setDepthMode = function() end, setMeshCullMode=function() end,
@@ -126,21 +126,21 @@ for _,pair in ipairs({{0,5},{3,5},{4,1},{10,1},{11,2},{15,2},{16,3},{18,3},{19,4
 end
 tap(130,170)
 S.check(not title.exitAt,"ignore input during title setup")
-frame(30)
+frame(31)
 key("x")
 S.eq(launcherReturns,0,"B on the title does not return to the launcher")
 S.check(not title.exitAt and title.mode=="title","B does not start the game")
 tap(130, 170)
 S.eq(game.audio.lastCry,250,"touch plays Ho-Oh's cry")
-frame(60)
+frame(61)
 key("x")
 S.eq(launcherReturns,0,"B during the start fade stays in HeartGold")
 key("z")
 S.eq(game.audio.fade,0.5,"fade halfway through confirmation")
 S.eq(title.exitAt,30,"held confirm does not reset fade")
-frame(95)
+frame(98)
 S.eq(title.mode,"title","black transition before the new game")
-frame(96)
+frame(99)
 game.audio.lastCry=nil
 S.eq(title.mode, "tutorial", "new game begins with tutorial topics")
 tap(130,44)
@@ -276,7 +276,7 @@ title = setmetatable({mode = "title", index = 1, save = save, since=game.time}, 
 game.title = title
 frame(50)
 key("escape")
-frame(116)
+frame(119)
 S.eq(title.mode, "menu", "saved file opens Continue")
 key("x")
 S.eq(title.mode,"title","B backs out of Continue to the title")
@@ -284,7 +284,7 @@ key("x")
 S.eq(launcherReturns,0,"a second B stays on the title")
 frame(50)
 key("z")
-frame(116)
+frame(119)
 key("down")
 key("down")
 key("z")
@@ -326,8 +326,8 @@ if rom then
   S.check(coverage(title.credits) > 0, "title credits are visible")
   frame(50)
   key("z")
-  for _,tick in ipairs({55,67,110,115}) do frame(tick);title:draw(game) end
-  frame(116)
+  for _,tick in ipairs({55,67,110,117}) do frame(tick);title:draw(game) end
+  frame(118)
   title:draw(game)
   S.eq(title.labels[1], "CONTINUE", "menu text from the US cartridge")
   tap(100, 120)
