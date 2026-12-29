@@ -128,8 +128,8 @@ end
 | `battle` | `snapshot`, limited `submit` | Same |
 | `mod.save` | Embedded in the save slot | Embedded in the save slot |
 | `mod.storage` | Active adventure and title selection | Active adventure only |
-| [Engine events](#events) | 53 | 50 |
-| [Hooks](#hooks) | 73 | 69 |
+| [Engine events](#events) | 53 | 53 |
+| [Hooks](#hooks) | 73 | 71 |
 
 `mod.content.strings:override("BACK", "EXIT")` changes controls that use that
 string. Cartridge dialogue goes through `text`.
