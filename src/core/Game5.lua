@@ -14,6 +14,7 @@ local IceGym = require("src.core.game5.field.IceGym")
 local RelicCastle = require("src.core.game5.field.RelicCastle")
 local SaveData = require("src.core.SaveData")
 local DSHost = require("src.mods.DSHost")
+local DSPipelines = require("src.mods.DSPipelines")
 local DSScreens = require("src.mods.DSScreens")
 local DSWorld = require("src.mods.DSWorld")
 local Logger = require("src.core.Logger")
@@ -846,7 +847,10 @@ function Game5:update(dt)
   self.frameSpeed=self:logicSpeed()
   self.clock.maxAccum=math.max(dt,FixedStep.catchupLimit(self.frameSpeed,dt))
   self.clock:update(dt,self.frameSpeed)
-  if not self.done then self.audio:update(dt,true) end
+  if not self.done then
+    self.audio:update(dt,true)
+    DSPipelines.update(self,dt)
+  end
 end
 
 local function landed(g,kind,from)
@@ -1121,6 +1125,7 @@ function Game5:keypressed(key,isrepeat)
     if hot=="4" then return self:zoomStep() end
     if key=="-" or key=="kp-" then return self:zoomStep(-1) end
     if key=="=" or key=="+" or key=="kp+" then return self:zoomStep(1) end
+    if DSPipelines.hotkey(self,key,self.mode=="field" and not self.script,self.host) then return end
   end
   Input:keypressed(key)
 end

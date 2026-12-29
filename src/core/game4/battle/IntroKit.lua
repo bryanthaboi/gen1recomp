@@ -7,6 +7,7 @@ local Art=require("src.core.game4.UiArt")
 local Maps=require("src.core.game4.Maps")
 local Movement=require("src.core.game4.field.Movement")
 local Transition=require("src.core.game4.battle.Transition")
+local DSPipelines=require("src.mods.DSPipelines")
 local Kit={path="a/1/0/9"}
 Kit.__index=Kit
 local floor,min,max=math.floor,math.min,math.max
@@ -272,7 +273,9 @@ local function approach(self)
   g.clear(0,0,0,1,0,1)
   local legend=world.legend
   world.legend={view=function() return shot end,models=function() return {} end}
-  scene:draw(map,self.cast[1].x,self.cast[1].z,self.cast,game.time)
+  DSPipelines.draw(game,scene,function()
+    scene:draw(map,self.cast[1].x,self.cast[1].z,self.cast,game.time)
+  end,function() scene:overlay() end,true)
   world.legend=legend
   g.pop()
 end

@@ -954,6 +954,12 @@ retired pipeline is tried again the next time options are applied; until then
 the field stays black, with its error in the mod manager. Battles, full-screen
 menus and the map behind a shop's lists are unchanged.
 
+### Gen 4 and 5 field
+
+HeartGold and Black take the same records. `drawWorld` needs `gen4 = true`
+or `gen5 = true` there, and its `ctx` describes a 3D camera. See
+[render pipelines](mod-api-ds.md#render-pipelines) in the DS guide.
+
 ## Variable-size overworld sprites
 
 The `sprites` registry keeps the vanilla 16x16 grounded walker as its default,
