@@ -649,7 +649,8 @@ chain. Registration returns a function that removes the wrapper.
 `mod.input:tap(game, button)` queues a press. Hold with
 `local token = mod.input:press(game, button)` and release with
 `mod.input:release(token)`. Accepted names are `up`, `down`, `left`,
-`right`, `a`, `b`, `start` and `select`.
+`right`, `a`, `b`, `start`, `select`, and in the DS games also `x`, `y`, `l` and
+`r`. The GBA games take `l` and `r`. A button the game doesn't have raises an error.
 
 For the HUD, `view.width` and `view.height` describe the window. Use `gameX`, `gameY`,
 `gameWidth` and `gameHeight` on `view` for the primary 256 × 192 display

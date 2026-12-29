@@ -1421,6 +1421,16 @@ local GB_BUTTONS = {
   up = true, down = true, left = true, right = true,
   a = true, b = true, start = true, select = true,
 }
+local LATER_BUTTONS = { l = 3, r = 3, x = 4, y = 4 }
+
+local function checkButton(btn, generation)
+  local since = LATER_BUTTONS[btn]
+  if since then
+    assert(generation >= since, "this game has no " .. btn:upper() .. " button")
+  else
+    assert(GB_BUTTONS[btn], "unknown GB button: " .. tostring(btn))
+  end
+end
 
 -- per-mod mod.input ledger (#807): seq numbers this mod's Input sources,
 -- tokens maps each opaque press token to what release must undo.  Living
@@ -1544,7 +1554,7 @@ function Loader:_api(mod)
       tap = function(_, game, btn)
         local input = game and game.input
         assert(input, "mod.input needs the live game (see game.ready)")
-        assert(GB_BUTTONS[btn], "unknown GB button: " .. tostring(btn))
+        checkButton(btn, loader.generation)
         local bucket = loader:_modInput(modId)
         bucket.seq = bucket.seq + 1
         local source = "mod:" .. modId .. ":" .. bucket.seq
@@ -1554,7 +1564,7 @@ function Loader:_api(mod)
       press = function(_, game, btn)
         local input = game and game.input
         assert(input, "mod.input needs the live game (see game.ready)")
-        assert(GB_BUTTONS[btn], "unknown GB button: " .. tostring(btn))
+        checkButton(btn, loader.generation)
         local bucket = loader:_modInput(modId)
         bucket.seq = bucket.seq + 1
         local source = "mod:" .. modId .. ":" .. bucket.seq

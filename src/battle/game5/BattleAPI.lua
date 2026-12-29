@@ -57,7 +57,7 @@ local function read(game,b)
     local species,name=Records.lookup(game,"species",mon.id)
     local own=id%2==0
     local row={id=id,side=own and "player" or "enemy",species=species,speciesId=mon.id,
-      name=name,level=mon.level,hp=mon.hp,maxHp=mon.maxHp,active=mon.hp>0,
+      name=name,level=mon.level,hp=mon.hp,maxHp=mon.maxHp,active=mon.hp>0,shiny=mon.shiny==true,
       absent=mon.hp==0,status=Records.status(mon),stages={}}
     for index,stat in pairs(stats) do
       row.stages[stat]=b.stages and b.stages[mon] and b.stages[mon][index] or 0

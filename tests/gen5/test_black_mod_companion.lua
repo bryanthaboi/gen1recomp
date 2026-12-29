@@ -14,7 +14,7 @@ love.filesystem.write("mods/walker/manifest.json",[[{"id":"walker","name":"World
   "api":3,"games":["black"],"entry":"main.lua"}]])
 love.filesystem.write("mods/walker/main.lua",[[
   local mod=...
-  mod.exports.events=mod.events
+  mod.exports.events,mod.exports.input=mod.events,mod.input
   mod.exports.world,mod.exports.hooks,mod.exports.supports=mod.world,mod.hooks,function(...) return mod:supports(...) end
 ]])
 local g=require("src.core.Game5").new()
@@ -367,5 +367,14 @@ do
   g.event,g.audio.effect,g.motion,g.sent=event,effect,nil,nil
   p.rail,p.upper=nil,nil
   g:place(home)
+end
+do
+  local Input=require("src.core.Input")
+  for _,button in ipairs({"x","y","l","r"}) do
+    local token=out.input:press(g,button)
+    T.eq(Input:isDown(button),true,button.." is held")
+    out.input:release(token)
+    T.eq(Input:isDown(button),false,"and let go")
+  end
 end
 T.finish("Black companion calls")
