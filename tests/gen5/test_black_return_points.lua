@@ -80,6 +80,7 @@ T.check(restored.map=="zone:425" and restored.returnPoint==nil,"no inferred poin
 -- placement in a save. Only the fresh recovery arrival resets it.
 p.returnPoint=5
 p.services={visited={},claimed={},care={},objects={["zone:41"]={[10]={x=7,y=12,dir="up"}}}}
+require("src.core.game5.Identity").restore(g.battle.data,p)
 assert(Persistence.write(g,"slot1"))
 local bytes=assert(fs.read(path))
 local prior=assert(Persistence.read(g,"slot1"))

@@ -2,6 +2,7 @@
 -- Overlay 10 command table 0x0217062c.
 local Binary=require("src.import.gen5.Binary")
 local DSHooks=require("src.mods.DSHooks")
+local Identity=require("src.core.game5.Identity")
 local Inventory=require("src.core.game5.Inventory")
 local Menu=require("src.core.game5.menu.Services")
 local Party=require("src.core.game5.Party")
@@ -18,7 +19,7 @@ local function knows(mon,id)
   return false
 end
 
-local function own(p,mon) return mon.otId==nil or mon.otId==p.trainerId end
+local own=Identity.own
 
 -- Field numbers of ARM9 0x02017e1c allowed by overlay 10 +0x17a02.
 local fields={
@@ -131,7 +132,7 @@ local function offer(s,id)
   return function(at) return r.u32(at) end
 end
 
-local function traded(s,id)
+function Members.traded(s,id)
   local data=s.g.battle.data
   local at=offer(s,id)
   local mon=data:mon(at(0x04),at(0x0c),at(0x10),at(0x08))
@@ -143,13 +144,17 @@ local function traded(s,id)
   mon.item=at(0x4c)
   mon.maxHp=data:stat(mon,1)
   mon.hp=mon.maxHp
-  mon.otId=at(0x34)
+  mon.otId,mon.otSecret,mon.otGender=at(0x34)%65536,math.floor(at(0x34)/65536),at(0x50)
+  mon.pid=Identity.exchange(at(0x34),data:personal(mon.id,mon.form).genderRatio or 0,at(0x30))
+  mon.language=at(0x58)
   mon.nickname,mon.otName=s.g.text:get(35,at(0x64)),s.g.text:get(35,at(0x68))
   return mon
 end
 
 local function exchange(s,index,id)
-  local p,mon=s.g.player,traded(s,id)
+  local p,mon=s.g.player,Members.traded(s,id)
+  Identity.met(s.g,p,mon)
+  mon.metLocation=30002
   Scenes.cover(s.g,"field",16)
   p.party[index+1]=mon
   Party.register(p,mon)
@@ -278,8 +283,9 @@ function Members.install(C)
     if #party(s)>=6 then return s:write(dest,0) end
     local given=DSHooks.gift(s.g,{species=id,level=level})
     if given.species~=id then form=0 end
-    local mon=s.g.battle.data:mon(given.species,given.level,nil,form~=0 and form or nil)
+    local mon=Identity.gift(s.g.battle,s.g.player,given.species,given.level,form~=0 and form or nil)
     mon.nickname=given.nickname
+    Identity.met(s.g,s.g.player,mon)
     local ok=require("src.core.game5.Storage").receive(s.g.player,mon)
     s:write(dest,ok and 1 or 0)
   end

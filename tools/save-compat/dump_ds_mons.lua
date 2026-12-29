@@ -109,4 +109,134 @@ local function heartgold(rom)
   dump("spiky_pichu", p, EventMons.spikyEared(cart, p))
 end
 
+local function black(rom)
+  require("src.core.GameVersion").set("black")
+  local cart = require("src.import.gen5.Cart").open(read(rom))
+  local Adapter = require("src.save_convert.ds.BlackMon")
+  local Breeding = require("src.core.game5.Breeding")
+  local Identity = require("src.core.game5.Identity")
+  local Members = require("src.core.game5.script.Members")
+  local MysteryGift = require("src.core.game5.MysteryGift")
+  local Progression = require("src.core.game5.Progression")
+  local C = require("src.core.game5.script.Commands")
+  local g = { player = require("src.core.game5.Profile").new(), field = require("src.core.game5.Field").new(cart),
+    battle = require("src.core.game5.Battle").new(cart) }
+  g.battle.game, g.text, g.cart = g, g.battle.data.text, cart
+  local p, data = g.player, g.battle.data
+  p.name, p.trainerId, p.secretId, p.services = "HILBERT", 23516, 41021, { visited = {}, claimed = {}, care = {}, objects = {} }
+  local function zone(id) p.map = g.field:mapName(id) return g.field:zone(p.map) end
+  local function dump(name, record)
+    assert(data:valid(record), name .. " cannot be saved")
+    local bytes, field, detail = Adapter.pack(data, p, record)
+    if bytes then write("bw_" .. name .. ".pk5", bytes) else print("FAILED", name, field, detail) end
+  end
+  local function call(op, args)
+    local at = 0
+    local function value() at = at + 1 return args[at] end
+    p.party = {}
+    C[op]({ g = g, player = p, word = value, value = value, write = function() end, slots = {} })
+    return p.party[#p.party]
+  end
+  local function caught(name, options)
+    local lead = data:mon(504, 40)
+    p.party = { lead }
+    g.battle.p, g.battle.season = p, options.season or 1
+    local mon = Identity.encounter(g.battle, options)
+    if not mon then return end
+    Identity.met(g, p, mon)
+    mon.ball = options.ball or 4
+    dump(name, mon)
+    return mon
+  end
+  zone(391)
+  for _, id in ipairs({ 495, 498, 501 }) do
+    local mon = Identity.gift(g.battle, p, id, 5)
+    Identity.met(g, p, mon)
+    dump("starter" .. id, mon)
+  end
+  local seen = {}
+  for id = 0, 426 do
+    local at = zone(id)
+    if at and at.encounter and at.encounter ~= 65535 and not seen[at.encounter] then
+      seen[at.encounter] = true
+      for method = 1, 7 do
+        for season = 1, 4, 3 do
+          caught(("wild_%03d_%d_%d"):format(id, method, season), { area = at.encounter, method = method, season = season })
+        end
+      end
+    end
+  end
+  for _, row in ipairs({ { 156, 640, 42 }, { 182, 637, 70 }, { 229, 639, 42 }, { 234, 646, 75 }, { 335, 638, 42 },
+    { 376, 645, 70 } }) do
+    zone(row[1])
+    caught("battle" .. row[2], { species = row[2], level = row[3] })
+  end
+  zone(152)
+  for _, id in ipairs({ 511, 513, 515 }) do dump("gift" .. id, call(0x10c, { 0, id, 0, 10 })) end
+  zone(263)
+  dump("gift129", call(0x10c, { 0, 129, 0, 5 }))
+  zone(47)
+  dump("gift570", call(0x10e, { 0, 570, 0, 10, 2, 0, 0, 0, 4 }))
+  zone(388)
+  local egg = call(0x10f, { 0, 636, 0 })
+  dump("egg636", egg)
+  Breeding.hatch(data, p, egg, g)
+  dump("hatched636", egg)
+  zone(28)
+  for id = 0, cart:archive("a/1/6/5").count - 1 do
+    local ok, mon = pcall(Members.traded, { g = g }, id)
+    if ok then
+      Identity.met(g, p, mon)
+      mon.metLocation = 30002
+      dump("trade" .. id, mon)
+    else print("trade", id, mon) end
+  end
+  local function pair(a, b)
+    local one, two = data:mon(a, 30), data:mon(b, 30)
+    one.gender, two.gender = data:personal(a).genderRatio < 255 and 1 or nil, data:personal(b).genderRatio < 255 and 0 or nil
+    return one, two
+  end
+  for _, id in ipairs({ 504, 506, 519, 529, 554, 570, 610, 633 }) do
+    local a, b = pair(id, id)
+    local child = Breeding.create(data, a, b, p)
+    dump("bred_egg" .. id, child)
+    Breeding.hatch(data, p, child, g)
+    dump("bred_hatched" .. id, child)
+  end
+  caught("wild_deerling", { area = zone(326) and zone(326).encounter, method = 1, season = 1 })
+  local grown = {}
+  for id = 0, 426 do
+    local at = zone(id)
+    for method = 1, at and at.encounter and at.encounter ~= 65535 and 3 or 0 do
+      local species = data:wildSlot(1, at.encounter, method, 1)
+      if species and not grown[species] then
+        grown[species] = true
+        local mon = caught("before" .. species, { area = at.encounter, method = method, season = 1 })
+        for _ = mon.level + 1, 60 do
+          if mon.level >= 100 or Progression.level(data, p, mon) and mon.id ~= species then break end
+        end
+        for _, move in ipairs(mon.moves) do move.pp = math.min(move.pp, data:pp(move)) end
+        if mon.id ~= species then dump("evolved" .. species, mon) end
+      end
+    end
+  end
+  for index, species in ipairs({ 641, 642 }) do
+    zone(326)
+    local mon = Identity.gift(g.battle, p, species, 40)
+    Identity.met(g, p, mon)
+    dump("roamer" .. index, mon)
+  end
+  for _, row in ipairs(gifts) do
+    if row.family == "bw" then
+      local card = MysteryGift.card(row.gift.card)
+      if not card then print("unreadable card", row.key)
+      elseif card.kind == 1 then
+        local mon = MysteryGift.build(data, p, card)
+        dump(("card%03d_%d"):format(card.id, card.species), mon)
+      end
+    end
+  end
+end
+
 if wanted ~= "black" and os.getenv("HEARTGOLD_ROM") then heartgold(os.getenv("HEARTGOLD_ROM")) end
+if wanted ~= "heartgold" and os.getenv("BLACK_ROM") then black(os.getenv("BLACK_ROM")) end

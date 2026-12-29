@@ -34,6 +34,7 @@ p.rail,p.x,p.y,p.dir,p.upper=nil,22,27,"right",true
 local state=Dragons.initial()
 state[2]={state=3,side0=0,side1=1}
 Dragons.setState(p,state)
+require("src.core.game5.Identity").restore(g.battle.data,p)
 assert(Persistence.write(g,"slot1"))
 local loaded=assert(Persistence.read(g,"slot1"))
 T.same(loaded,p,"Continue preserves the upper plane, switches and trainer")

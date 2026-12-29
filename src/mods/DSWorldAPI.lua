@@ -330,6 +330,29 @@ function M.effectiveEncounters(N, game, _, id, terrain, opts)
   return { chance = chance, dist = DSWorld.encounterTable(game, dist, id, terrain, opts) }
 end
 
+local labels = { rock_smash = "ROCK SMASH", rock_climb = "ROCK CLIMB", sweet_scent = "SWEET SCENT",
+  milk_drink = "MILK DRINK" }
+function DSWorldAPI.moveLabel(id) return labels[id] or id:upper() end
+
+function DSWorldAPI.healers(party)
+  local out = {}
+  for slot, mon in ipairs(party) do
+    local cost = math.floor(mon.maxHp / 5)
+    if not mon.isEgg and mon.hp > cost then
+      local targets = {}
+      for other, target in ipairs(party) do
+        if other ~= slot and not target.isEgg and target.hp > 0 and target.hp < target.maxHp then
+          targets[#targets + 1] = { slot = other, species = target.species, name = target.nickname or target.name,
+            hp = target.hp, maxHp = target.maxHp }
+        end
+      end
+      out[slot] = targets[1] and { slot = slot, species = mon.species, name = mon.nickname or mon.name,
+        hp = mon.hp, maxHp = mon.maxHp, cost = cost, targets = targets } or nil
+    end
+  end
+  return out
+end
+
 function M.availableFieldActions(N, game)
   if not N.idle(game) then return nil, "world is busy" end
   local out = {}

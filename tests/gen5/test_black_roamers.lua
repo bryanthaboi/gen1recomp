@@ -15,6 +15,8 @@ local function fresh()
   return {player=p,season=1,
     field={zone=function(_,map) return {id=tonumber(map:match("%d+")),weather=0} end},
     battle={mon=function(_,id,level) return {id=id,level=level,hp=20,moves={{id=1,pp=1}}} end,
+      data={personal=function() return {genderRatio=0,abilities={128,0,0}} end,
+        mon=function(_,id,level,_,_,pid) return {id=id,level=level,pid=pid,hp=20,moves={{id=1,pp=1}}} end},
       move=function() return {pp=35} end,valid=function() return true end}}
 end
 local function call(op,g,args)

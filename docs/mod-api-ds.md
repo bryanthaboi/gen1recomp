@@ -190,10 +190,11 @@ mod.content.encounters:patch("BELL_TOWER_2F", { grass = { rate = 30 } })
   `MORN`, `DAY` and `NITE`, which share one rate and one level per slot. `fishing`
   has five slots for each of the three rods in a row. Its rate reads as the Old
   Rod's, and a new one counts for all three.
-- Black has `grass`, for the whole year. The game doesn't use the cartridge's
-  tables for water and fishing yet, so they aren't listed.
-- Swarms, the Safari Zone, the Bug-Catching Contest and Black's dark grass keep
-  their own tables.
+- Black has `grass`, `darkGrass`, `rustlingGrass`, `water`, `ripplingWater`,
+  `fishing` and `ripplingFishing`. Each reads as in spring, and a change counts for
+  the whole year.
+- A table with a rate above 0 needs a species and a level in every slot.
+- Swarms, the Safari Zone and the Bug-Catching Contest keep their own tables.
 
 ### Text, sound and rules
 
@@ -528,8 +529,8 @@ when there is no corresponding object, such as a trainer in a wild battle.
 | `breeding.egg_created` | `egg, mother, father, compatibility, stepsToEgg`. An Egg that is a gift has no parents | Same |
 | `egg.hatched` | `mon, egg, slot, species, nickname` | Same |
 | `pokerus.infected` | `party, slot, mon, strain, days, source` with a `source` of `contracted` or `spread` | Pokérus doesn't spread in the port yet |
-| `roamer.moved` | `index, slot, species, from, to, reason` with a `reason` of `connection` or `jump` | No roaming Pokémon in the port yet |
-| `roamer.encountered` | `index, slot, species, level, mapId` | Same as above |
+| `roamer.moved` | `index, slot, species, from, to, reason` with a `reason` of `connection` or `jump` | Same. `reason` is always `jump`, and `from` or `to` is absent while it is away from every route |
+| `roamer.encountered` | `index, slot, species, level, mapId` | Same |
 
 HeartGold emits a door warp before exit and entry. Walking across a map
 connection emits exit, entry and then the step. Black reports zone changes in `Lifecycle.enter` and completed steps
@@ -626,7 +627,7 @@ chain. Registration returns a function that removes the wrapper.
 | `encounter.roll` | `encDef, {mapId, terrain, rng}` | Return `{species, level}` or `nil` | Same |
 | `encounter.species` | `enc, {mapId, terrain, rng}` | Return `{species, level}` | Same |
 | `encounter.table` | `dist, {mapId, terrain, preview, opts}` | Return the `species = percent` table that `effectiveEncounters` reports | Same |
-| `encounter.fishing` | `rod, mapId, candidates` | Return `{species, level}` or `nil` | No fishing in the port yet |
+| `encounter.fishing` | `rod, mapId, candidates` | Return `{species, level}` or `nil` | Same. The rod is always `SUPER_ROD` |
 | `trainer.before_battle` | `game, {trainerClass, partyIndex, trainerId, mapId, npcId}, continue` | Return `true` to hold the battle, then call `continue()` or `continue({cancel=true})` once | Same |
 | `catch.nickname` | `mon, {battle, name, game, species}` | Return a name of up to 10 characters, `false` to keep the species name or `true` for the usual question | A name is used. There is no question to skip after a catch |
 | `catch.party_full` | `{battle, mon, name, game, species}` | Return `true` to take the catch instead of the box | Same |
@@ -801,7 +802,7 @@ world need the player to be idle in the field.
 | `spawnNpc(map, def)`, `removeNpc(id)` | `def.sprite` is the cartridge's sprite number, or the name of a [sprite of a mod](#sprites-colors-and-letters) | Same, with Black's model number |
 | `npc(map, ref)` | `scriptMove`, `marchInPlace`, `stepNow`, `face`, `placeAt`, `setPassable`, `setAppearance`, `position`, `isMoving`, `canStep` | Same |
 | `effectiveEncounters(map, terrain, opts)` | `opts.daytime` picks the time of day | `opts.season` is `SPRING`, `SUMMER`, `AUTUMN` or `WINTER` |
-| `availableFieldActions()`, `useFieldAction(id, opts)` | What the player could do with the tile ahead | `cut`, `surf` and `strength` |
+| `availableFieldActions()`, `useFieldAction(id, opts)` | `bicycle`, `fish` and every field move of the party that works here, except Fly | Same |
 | `mapOverview()` | Rows of tiles plus `x0` and `y0`, where the map starts on the shared outdoor grid | Same |
 | `liveMaps()`, `invalidateMap(map)` | The current map and its neighbours | Same |
 

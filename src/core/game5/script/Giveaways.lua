@@ -2,6 +2,7 @@
 -- scene accepts. The keys are species ids.
 local Binary=require("src.import.gen5.Binary")
 local DSHooks=require("src.mods.DSHooks")
+local Identity=require("src.core.game5.Identity")
 local Scenes=require("src.core.game5.Scenes")
 local Giveaways={}
 
@@ -107,16 +108,14 @@ function Giveaways.install(C)
   -- Overlay 10 +0x6a70: gender, shininess and the ball are chosen too.
   C[0x10e]=function(s)
     local dest,id,form,level=s:word(),s:value(),s:value(),s:value()
-    s:value() -- ability slot, 2 leaves it to chance
-    local gender,shiny,item,ball=s:value(),s:value(),s:value(),s:value()
-    local p,data=s.g.player,s.g.battle.data
+    local ability,gender,shiny,item,ball=s:value(),s:value(),s:value(),s:value(),s:value()
+    local p=s.g.player
     if #p.party>=6 then return s:write(dest,0) end
     local given=DSHooks.gift(s.g,{species=id,level=level})
     if given.species~=id then form=0 end
-    local mon=data:mon(given.species,given.level,nil,form~=0 and form or nil)
-    local ratio=data:personal(mon.id,mon.form).genderRatio or 0
-    if gender<2 and ratio<254 then mon.gender=gender end
-    if shiny<2 then mon.shiny=shiny==1 or nil end
+    local mon=Identity.gift(s.g.battle,p,given.species,given.level,form~=0 and form or nil,
+      {ability=ability,gender=gender,mode=shiny})
+    Identity.met(s.g,p,mon)
     if item>0 then mon.item=item end
     mon.ball=caughtIn(ball)
     mon.nickname=given.nickname

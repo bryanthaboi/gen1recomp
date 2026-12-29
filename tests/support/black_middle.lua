@@ -279,6 +279,7 @@ local function throughFifth(g,input)
   local steps=g.steps or 0
   local slot="saves/black/slot1.lua"
   local before=assert(love.filesystem.read(slot))
+  require("tests.support.black_turn")(g,"up")
   g:keypressed("up")
   input.tick()
   assert(g.motion and g.motion.from.y==24 and not g:quickSaveAllowed())
@@ -471,6 +472,7 @@ local function throughCave(g,input)
   local function pushStone(dir,index,x,y)
     local p=g.player
     local sx,sy=p.x,p.y
+    require("tests.support.black_turn")(g,dir)
     g:keypressed(dir)
     tick()
     assert(g.mode=="stone" and not g:quickSaveAllowed() and g.field.stoneMotion.index==index)

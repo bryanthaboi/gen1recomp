@@ -8,6 +8,7 @@ local Services = require("src.core.game5.Services")
 local Ride = require("src.core.game5.field.Ride")
 local ReturnPoints = require("src.core.game5.field.ReturnPoints")
 local DSHooks = require("src.mods.DSHooks")
+local Identity = require("src.core.game5.Identity")
 local DSSpeech = require("src.mods.DSSpeech")
 local DSWorld = require("src.mods.DSWorld")
 local Story = {}
@@ -219,7 +220,8 @@ local function gift(g)
   Story.pickStarter(g)
   p.starter = starters[g.choice]
   local given=DSHooks.gift(g,{species=p.starter,level=5})
-  p.party[1] = g.battle:mon(given.species,given.level)
+  p.party[1] = Identity.gift(g.battle,p,given.species,given.level)
+  Identity.met(g,p,p.party[1])
   p.party[1].nickname=given.nickname
   p.seen[tostring(given.species)] = true
   g:scene("field")

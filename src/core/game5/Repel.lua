@@ -67,7 +67,7 @@ function Repel.allow(g,options)
     local id,n,form=data:wildSlot(math.random(100),options.area,options.method,options.season)
     if id and n>=level then
       if options.species then
-        options.secondWild=data:mon(id,n,nil,form)
+        options.second={species=id,level=n,form=form}
       else
         options.species,options.level,options.form=id,n,form
       end

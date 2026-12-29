@@ -2,8 +2,10 @@
 -- map geometry and party data against the cartridge used for this session.
 local Field = require("src.core.game5.Field")
 local RelicCastle = require("src.core.game5.field.RelicCastle")
+local Identity = require("src.core.game5.Identity")
 local TextClip = require("src.core.TextClip")
 local Version = require("src.core.Version")
+local Rng = require("src.core.game5.Rng")
 local Profile = {schema=2}
 
 local function world(p)
@@ -18,7 +20,7 @@ end
 function Profile.new()
   local map,x,y,dir = Field.start()
   return world{engine="game5", version="black", map=map, x=x, y=y, dir=dir,
-    money=3000, trainerId=math.random(0,65535), speed=2, mono=false,
+    money=3000, trainerId=math.random(0,65535), secretId=Rng.random(65536), speed=2, mono=false,
     stage=0, gender="boy", name="", party={}, balls=0, potions=0, seen={}, playtime=0}
 end
 
@@ -120,7 +122,7 @@ local function valid(p,field,battle,legacy)
   if type(p)~="table" or p.version~="black" or p.engine~="game5"
       or p.schema~=(legacy and 1 or Profile.schema)
       or not integer(p.speed,1,3) or not boolean(p.mono) or not integer(p.money,0,9999999)
-      or not word(p.trainerId) or not integer(p.stage,0,legacy and 5 or 65535) or not name(p.name,7)
+      or not word(p.trainerId) or p.secretId~=nil and not word(p.secretId) or not integer(p.stage,0,legacy and 5 or 65535) or not name(p.name,7)
       or (p.gender~="boy" and p.gender~="girl") or not list(p.party,6)
       or not dex(p.seen) or not integer(p.balls,0,legacy and 5 or 999)
       or not integer(p.potions,0,legacy and 1 or 999)
@@ -228,6 +230,7 @@ function Profile.restore(p,field,battle)
   p.contentEdited=nil
   local accepted,reason=Profile.valid(p,field,battle)
   if not accepted then return nil,reason or "damaged" end
+  if battle and battle.data then Identity.restore(battle.data,p) end
   return require("src.core.game5.script.Opening").restore(p)
 end
 
