@@ -46,7 +46,8 @@ local function met(data)
       or not whole(rival.gender, 0, 1) or type(rival.team) ~= "table" or #rival.team < 1 or #rival.team > 6 then
     return nil
   end
-  return { match = data.match, seat = data.seat, seed = data.seed, rival = { name = rival.name, gender = rival.gender,
+  local pair = type(data.pair) == "string" and #data.pair == 32 and not data.pair:find("[^0-9a-f]") and data.pair or nil
+  return { match = data.match, seat = data.seat, seed = data.seed, pair = pair, rival = { name = rival.name, gender = rival.gender,
     look = rival.look, line = rival.line, team = rival.team, card = record } }
 end
 

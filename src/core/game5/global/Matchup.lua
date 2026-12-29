@@ -199,7 +199,9 @@ local function meet(g,rule,live,got,mine)
   if said then lines[#lines+1]=flat(said) end
   for _,line in ipairs(names(g,theirs)) do lines[#lines+1]=line end
   local exchange=Exchange.new(live:link(got.match),got.seat)
-  local picked=choose(g,rule,mine,exchange,row(g,7,rival.name),lines)
+  local picked={}
+  if rule.pick>0 then picked=choose(g,rule,mine,exchange,row(g,7,rival.name),lines)
+  else for i=1,#mine do picked[i]=i end end
   exchange:put(0,{team=picked})
   local answer,why=Wait.run(g,row(g,7,rival.name),row(g,43),function()
     while true do
@@ -215,7 +217,7 @@ local function meet(g,rule,live,got,mine)
   local party=g.player.party
   g.player.party=own
   local trainer={id=0,name=rival.name,class=Train.class(rival.look),quotes={},party=other,format=rule.format}
-  local ran,result=pcall(g.fight,g,"trainer",Duel.options(exchange,got.seed,trainer,rule.format,rule.turn))
+  local ran,result=pcall(g.fight,g,"trainer",Duel.options(exchange,got.seed,trainer,rule.format,rule.turn>0 and rule.turn or nil))
   g.player.party=party
   if not ran then error(result,0) end
   if result=="win" or result=="lose" or result=="draw" or result=="gone" then return result end
@@ -266,6 +268,55 @@ function Matchup.open(g,kind,box)
     end
     if g:ask(words(g,30)) then return end
   end
+end
+
+-- ------- with a friend
+
+-- The rules of bank 209, 60 to 65: four formats without restrictions, then the
+-- same with the flat rule.
+function Matchup.friendly(rule) return rule<4 and 5+rule or 20+rule end
+
+-- Answers the rules, what the other game hears of the team, and the team, or
+-- nil when the player goes back.
+function Matchup.gather(g,rule)
+  if closed(g) then return end
+  local own=Regulation.read(g.cart,Matchup.friendly(rule))
+  local box=false
+  if #members(g,true)>0 then
+    g:say(words(g,113,nil,209))
+    local pick=Services.choose(g,"",{row(g,102,nil,209),row(g,103,nil,209)})
+    if not pick then return end
+    box=pick==2
+  end
+  local team={}
+  for _,mon in ipairs(members(g,box)) do if own:allows(mon) then team[#team+1]=mon end end
+  if #team<own.least then return g:say(words(g,104,nil,209)) end
+  if rule>=4 then
+    g:say(words(g,own.most==3 and 146 or own.most==4 and 147 or 148,nil,209))
+    local party=g.player.party
+    g.player.party=members(g,box)
+    local ran,order=pcall(require("src.core.game5.menu.Entry").pick,g,own.most,function(mon) return not own:allows(mon) end)
+    team={}
+    if ran and order then for i,at in ipairs(order) do team[i]=g.player.party[at] end end
+    g.player.party=party
+    if not ran then error(order,0) end
+    if not order then return end
+  end
+  local out={}
+  for i,mon in ipairs(team) do out[i]=entry(own,mon) end
+  local mine=build(g,own,out)
+  if not mine then return g:say(words(g,104,nil,209)) end
+  return own,out,mine
+end
+
+-- Answers how it ended, "win", "lose", "draw", or anything else when it counts
+-- for nothing.
+function Matchup.friend(g,own,live,got,mine)
+  local result=meet(g,own,live,got,mine)
+  local ended=result=="gone" and "win" or result
+  local card,counted=Wait.run(g,row(g,7,got.rival.name),row(g,37),function() return live:finish(got.match,ended) end)
+  if result=="gone" then g:say(words(g,68,nil,209)) elseif result=="void" then g:say((g.text:get(471,9,true):gsub("{.-}",""))) end
+  return card and counted and ended or "void"
 end
 
 return Matchup

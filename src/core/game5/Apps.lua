@@ -50,6 +50,7 @@ function Apps.useItem(g,id,switchPage,slot)
     return
   end
   if id==442 then return require("src.core.game5.menu.TownMap").open(g) end
+  if id==437 then return require("src.core.game5.club.PalPad").open(g) end
   if id==465 then return require("src.core.game5.Recorder").open(g) end
   if id==94 then
     local Moves=require("src.core.game5.field.Moves")

@@ -373,6 +373,30 @@ local function talk(self, got)
     if out.what == "received" then self:tell({ DEAL, 141 }) end
   end
   self.got = nil
+  return ref ~= nil and not self.gts:holding()
+end
+
+-- What is still under way from before comes first. Answers whether it is over.
+function Talks:settled()
+  if not self.gts:holding() then return true end
+  self:report(self:during({ DEAL, 6 }, function() return self.gts:settle() end))
+  return not self.gts:holding()
+end
+
+-- A trade with a friend who has been met in the Wi-Fi Club. Without one, only
+-- what was under way is settled.
+function Talks.friend(game, got)
+  local Direct = setmetatable({ quiet = true, nested = true }, { __index = Talks })
+  Direct.__index = Direct
+  function Direct:main()
+    self.scene = { lower = self.waitPage }
+    self:both(0)
+    self:fade(0, 3)
+    if self:settled() and got then self.outcome = talk(self, got) end
+    self:both(16)
+    self:close()
+  end
+  return App.open(game, Direct)
 end
 
 function Talks:waitPage() base(self) end
@@ -390,10 +414,7 @@ function Talks:main()
     self:tell(155)
     return out()
   end
-  if self.gts:holding() then
-    self:report(self:during({ DEAL, 6 }, function() return self.gts:settle() end))
-    if self.gts:holding() then return out() end
-  end
+  if not self:settled() then return out() end
   if #self.player.party < 2 then
     self:tell({ FIND, 43 })
     return out()
