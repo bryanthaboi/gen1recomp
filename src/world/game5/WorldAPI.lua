@@ -480,6 +480,40 @@ function N.invalidate(game, map)
   game.battle.data.areas = {}
 end
 
+function N.clock(game)
+  local Clock = require("src.core.game5.Clock")
+  local date = Clock.date(game.player)
+  return { weekday = date.wday - 1, hour = date.hour, minute = date.min, period = Clock.period(game), season = Clock.season(game) }
+end
+
+function N.weekly(game)
+  local p, out = game.player, {}
+  local limits = require("src.core.game5.Clock").limits[N.clock(game).season]
+  local function add(row)
+    row.map = game.field:mapName(row.map)
+    if row.map then out[#out + 1] = row end
+  end
+  local clear = p.flags[0x960] == true
+  local function done(id) return p.flags[id] == true end
+  -- a/0/5/7 52 +0x53
+  add({ id = "CAFE_WAREHOUSE", kind = "gift", map = 26, days = { 3 }, item = 31, done = done(0xAB0) })
+  -- a/0/5/7 66 +0x46
+  add({ id = "CASTELIACONE", kind = "shop", map = 33, days = { 2 }, seasons = { 1, 2, 3 }, item = 591 })
+  -- a/0/5/7 78 +0x25a
+  add({ id = "ROYAL_UNOVA", kind = "cruise", map = 39, from = limits[3], to = limits[4], done = done(0xAC2), locked = not clear })
+  -- a/0/5/7 306 +0x10
+  add({ id = "MUSHARNA", kind = "pokemon", map = 153, days = { 5 }, species = 518, done = done(0xABC), locked = not clear })
+  -- a/0/5/7 508 +0x87
+  add({ id = "BLACK_EMPIRE", kind = "battle", map = 254, days = { 5 }, from = limits[3], to = 24,
+    locked = (p.vars and p.vars[0x40a4] or 0) == 0 })
+  -- a/0/5/7 836 +0x6d
+  add({ id = "ANVILLE_TRADERS", kind = "trade", map = 418, days = { 0, 6 } })
+  local today = require("src.core.game5.field.Outbreak").current(game.cart, p)
+  if today then add({ id = "OUTBREAK", kind = "outbreak", map = today.zone, species = today.species }) end
+  return out
+end
+function N.place(game, map) return game.text:get(89, game.field:zone(map).place) end
+
 local unsupported = { activeBlockAt = true, replaceBlock = true }
 return DSWorldAPI.new(N, function(name)
   if name == "gear" or name == "openGear" or name == "tuneRadio" then return false, "not on Black: it has no Pokégear" end

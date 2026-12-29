@@ -889,6 +889,34 @@ Contest.
 `mod.world:tuneRadio(id)` plays a station from `stations`, as if the player had
 tuned it in and closed the Pokégear. Without an `id` it turns the radio off.
 
+### Clock and weekly events
+
+`mod.world:clock()` returns the game's own time: `weekday` counted from Sunday,
+0, then `hour`, `minute` and `period`, which is `MORNING`, `DAY`, `EVENING`, `NIGHT` or
+`LATE_NIGHT`. Black also has `season`: `SPRING`, `SUMMER`, `AUTUMN` or `WINTER`.
+There the hours of each period change with the season.
+
+`mod.world:weeklyEvents()` returns a row for each thing that only happens at
+times:
+
+- `id` and `kind` name it. `mapId` and `place` tell where.
+- `days` lists the weekdays, counted from 0 like `weekday`.
+- `hours` has `from` and `to` where the time of day matters. When `to` isn't
+  after `from`, it goes on past midnight.
+- `seasons` lists the seasons where they matter.
+- `item` or `species` is what waits there, if it is one thing.
+- `state` is `open`, `later`, `done` for today or for good, or `locked` while the
+  story isn't that far.
+
+| Game | `id` |
+| --- | --- |
+| HeartGold and SoulSilver | `MONICA`, `TUSCANY`, `WESLEY`, `ARTHUR`, `FRIEDA`, `SANTOS`, `SUNNY`, `BUG_CONTEST_1` and `BUG_CONTEST_2` for its two gates, `HAIRCUT_OLDER`, `HAIRCUT_YOUNGER`, `HERB_SHOP`, `BARGAIN_SHOP`, `RETURN_FRUSTRATION`, `LAPRAS`, `CLEFAIRY_DANCE`, `OUTBREAK` |
+| Black | `CAFE_WAREHOUSE`, `CASTELIACONE`, `ROYAL_UNOVA`, `MUSHARNA`, `BLACK_EMPIRE`, `ANVILLE_TRADERS`, `OUTBREAK` |
+
+`OUTBREAK` is there once the outbreaks have started, with today's place and
+species. The week siblings give their item once. After all seven, each gives a Ribbon on
+their day, and `item` is absent.
+
 ### Busy
 
 `mod.world:isBusy()` returns `false`, or `true` and why: `battle`, `dialog`,

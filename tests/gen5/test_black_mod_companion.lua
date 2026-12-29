@@ -247,4 +247,30 @@ do
   T.check(m and m.taken==true and m.item==ball.m.item,"unless a mod asks for those too")
   p.flags[flag]=nil
 end
+do
+  local Clock=require("src.core.game5.Clock")
+  local date,season,flags,vars=Clock.date,g.season,p.flags,p.vars
+  local function at(wday,hour,s) g.season=s Clock.date=function() return {month=s,wday=wday+1,hour=hour,min=5} end end
+  local function event(id) for _,row in ipairs(w:weeklyEvents()) do if row.id==id then return row end end end
+  p.flags,p.vars={},setmetatable({},{__index=vars})
+  p.vars[0x40a4]=0
+  at(2,18,3)
+  T.same(w:clock(),{weekday=2,hour=18,minute=5,period="EVENING",season="AUTUMN"},"the clock")
+  local cone=event("CASTELIACONE")
+  T.same({cone.state,cone.item,cone.mapId,cone.seasons},{"open","CASTELIACONE","ZONE_33",{"SPRING","SUMMER","AUTUMN"}},"Casteliacones on a Tuesday")
+  T.same({event("ROYAL_UNOVA").state,event("BLACK_EMPIRE").state},{"locked","locked"},"what the story holds back")
+  at(2,18,4)
+  T.eq(event("CASTELIACONE").state,"later","not in winter")
+  p.flags[0x960],p.vars[0x40a4]=true,1
+  T.eq(event("ROYAL_UNOVA").state,"open","the cruise in the evening")
+  p.flags[0xac2]=true
+  T.eq(event("ROYAL_UNOVA").state,"done","once a day")
+  at(5,18,1)
+  T.same({event("MUSHARNA").state,event("MUSHARNA").species,event("BLACK_EMPIRE").state,event("ANVILLE_TRADERS").state},
+    {"open","MUSHARNA","open","later"},"Friday")
+  T.check(event("CAFE_WAREHOUSE").item=="SODA_POP" and #event("CAFE_WAREHOUSE").place>0,"Wednesday's drink")
+  Clock.date,g.season,p.flags,p.vars=date,season,flags,vars
+  local none,why=w:gear()
+  T.check(none==nil and why:find("Black",1,true),tostring(why))
+end
 T.finish("Black companion calls")
