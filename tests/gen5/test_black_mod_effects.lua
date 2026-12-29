@@ -52,4 +52,11 @@ Support.run(T,probe,{
     Random.dice=old
   end,
 })
+local DSBattle=require("src.mods.DSBattle")
+local own
+for id=1,559 do if DSBattle.effect(b,{id=id}) then own=id end end
+T.check(own,"a move with an effect of the mod")
+b.duel={}
+T.check(not DSBattle.effect(b,{id=own}),"not against another player")
+b.duel=nil
 T.finish("gen5_mod_effects")
