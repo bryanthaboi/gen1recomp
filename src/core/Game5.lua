@@ -11,6 +11,7 @@ local Volume = require("src.core.ds.Volume")
 local Route = require("src.core.game5.field.Route")
 local Rails = require("src.core.game5.field.Rails")
 local IceGym = require("src.core.game5.field.IceGym")
+local FieldMoves = require("src.core.game5.field.Moves")
 local RelicCastle = require("src.core.game5.field.RelicCastle")
 local SaveData = require("src.core.SaveData")
 local DSHost = require("src.mods.DSHost")
@@ -237,6 +238,7 @@ function Game5:place(target)
   local from = not target.seamless and {map=p.map,x=p.x,y=p.y} or nil
   p.map,p.x,p.y,p.dir = target.map,target.x,target.y,target.dir
   p.upper,p.rail = target.upper,target.rail
+  if target.surf and p.services then p.services.surf=p.map end
   -- Overlapping lift platforms share coordinates. Keep the scripted
   -- height on this map only, including a return after a failed warp.
   p.liftHeight = p.map=="zone:97" and (target.liftHeight or p.liftHeight) or nil
@@ -485,6 +487,7 @@ local function startGame(g)
     end
   end
   g.player,g.continue,g.fresh = Profile.new(),nil,true
+  g.field.litMap=nil
   Story.clearStreet(g)
   Story.intro(g)
 end
@@ -515,6 +518,14 @@ function Game5:interact()
   if not object and (kind=="floor" or kind=="grass" or kind=="wall") and DSMapScripts.interact(self,x,y) then return end
   local function answer() self:event(Story.talk,kind,x,y) end
   if object and object.kind~="sign" then DSWorld.talk(self,object,answer) else answer() end
+end
+
+-- A standing player turns first and steps eight frames later while the
+-- direction is still held.
+function Game5:steer(dir)
+  local p=self.player
+  if p.dir==dir or self.strode==self.time then return self:walk(dir) end
+  p.dir,self.turned=dir,self.time+8/60
 end
 
 function Game5:walk(dir)
@@ -556,6 +567,8 @@ function Game5:walk(dir)
   end
   local ledge=travel==true or nil
   if kind=="wall" and not usesPaths(p) then
+    local fx,_,up=FieldMoves.fall(self,dir)
+    if fx and not up then return self:event(FieldMoves.cross) end
     if p.map=="zone:108" then
       local cannons=require("src.core.game5.field.Cannons")
       if cannons.at(p,dir) then
@@ -584,6 +597,12 @@ function Game5:walk(dir)
     self.motion = {x=-d[1]*distance,y=-d[2]*distance,from=from,elapsed=0,
       duration=duration,kind=kind,ledge=ledge}
     p.x,p.y,p.upper,p.rail = x,y,upper,rail
+    if p.services and p.services.surf==p.map and p.rail==nil and self.field.water then
+      if not self.field:water(p,x,y) then
+        p.services.surf=nil
+        Ride.tune(self)
+      end
+    end
   elseif type(kind)=="table" or kind=="end" then
     self.blocked = dir
     if kind=="end" then self:event(Story.talk,kind,x,y)
@@ -636,6 +655,7 @@ function Game5:quickLoad()
   self.player,self.steps,self.blocked=p,0,nil
   self.audio.mono=p.mono
   self.field:clearAnimation()
+  self.field.litMap=nil
   local streetError=restoreStreet(self)
   self.menu.choice=nil
   self.banner,self.season=self.time,season(p)
@@ -727,6 +747,7 @@ end
 
 local function restore(g)
   g.season=season(g.player)
+  g.field.litMap=nil
   require("src.core.game5.script.Delivery").continue(g)
   local streetError=restoreStreet(g)
   Scenes.timed(g,"season",4)
@@ -839,7 +860,7 @@ function Game5:press(key)
     elseif key=="a" or key=="start" then self:resume() end
     if self.choice~=old then self.choiceAt,self.unzoomAt=self.time,nil end
   elseif m=="field" then
-    if dirs[key] then self:walk(key)
+    if dirs[key] then self:steer(key)
     elseif key=="a" then self:interact()
     elseif key=="y" then
       if p.ready then self:event(Ready.open,useMenu,switchPage) end
@@ -1001,7 +1022,7 @@ function Game5:step(dt)
     local motion=self.motion
     motion.elapsed=motion.elapsed+dt
     if motion.elapsed>=motion.duration then
-      self.motion=nil
+      self.motion,self.strode=nil,self.time
       if motion.victory and require("src.core.game5.field.VictoryRoad").finish(self,motion) then
         return
       end
@@ -1042,7 +1063,8 @@ function Game5:step(dt)
       local dir=keys[i]
       if dir~=self.blocked and Input:isDown(dir) then
         Route.cancel(self)
-        return self:walk(dir)
+        if self.turned and self.time+1e-6<self.turned then return end
+        return self:steer(dir)
       end
     end
     Route.update(self,dt)

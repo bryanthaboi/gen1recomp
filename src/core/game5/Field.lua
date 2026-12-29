@@ -595,12 +595,26 @@ function Field:tile(p,x,y,rail)
   local kind = terrain(block,x,y,upper)
   if z.id==97 then kind=lifts().tile(self,p,x,y) end
   if map~=p.map then
-    if kind=="wall" or z.matrix~=self:zone(p.map).matrix then return "wall" end
+    local from=self:zone(p.map)
+    if not from or z.matrix~=from.matrix then return "wall" end
+    local surf=false
+    if kind=="wall" then
+      local s=p.services
+      if not s or s.surf~=p.map or s.dive or p.upper or upper
+          or not p.x or not p.y or math.abs(x-p.x)+math.abs(y-p.y)~=1 then
+        return "wall"
+      end
+      if not self:water(p,p.x,p.y) then return "wall" end
+      local pos=tileOffset(block,x,y,upper)
+      local attr,flags=block.r.u16(pos+4),block.r.u16(pos+6)
+      if flags%4~=2 or attr==64 then return "wall" end
+      surf=true
+    end
     local dest = setmetatable({map=map,x=x,y=y},{__index=p})
     if self:objectAt(dest,x,y) then return "wall" end
     local dir = floor(p.x/32)~=floor(x/32) and (x>p.x and "right" or "left")
       or (y>p.y and "down" or "up")
-    return {map=map,x=x,y=y,dir=dir,seamless=true}
+    return {map=map,x=x,y=y,dir=dir,seamless=true,surf=surf or nil}
   end
   -- Nuvema's group event begins three steps before the matrix seam.
   if map=="town" and p.stage==4 and p.townMap and y==739 and x>=786 and x<=791 then

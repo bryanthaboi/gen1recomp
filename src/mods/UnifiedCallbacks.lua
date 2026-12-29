@@ -173,8 +173,8 @@ sites("events", "45", [[
   assets.transformed battle.ball_thrown battle.battler_switched battle.damage_dealt
   battle.ended battle.exp_gained battle.fainted battle.move_used battle.started
   battle.status_inflicted battle.turn_ended battle.turn_started breeding.egg_created
-  egg.hatched flag.changed game.ready happiness.changed intro.oak_speech.answered
-  intro.oak_speech.finished intro.oak_speech.started intro.oak_speech.step
+  egg.hatched flag.changed game.ready happiness.changed roamer.encountered roamer.moved
+  intro.oak_speech.answered intro.oak_speech.finished intro.oak_speech.started intro.oak_speech.step
   map.entered map.exited map.reloaded mods.loaded music.started music.stopped
   player.warped pokemon.before_give pokemon.caught pokemon.evolved pokemon.level_up
   pokemon.move_learned save.created save.loaded save.loading save.writing
@@ -182,9 +182,7 @@ sites("events", "45", [[
   sound.played world.blacked_out world.boulder_moved world.interacted
   world.npc_spawned world.object_toggled world.stepped world.trainer_engaged
 ]])
-sites("events", "4", [[
-  pokerus.infected roamer.encountered roamer.moved
-]])
+sites("events", "4", "pokerus.infected")
 sites("hooks", "45", [[
   battle.accuracy battle.bottom_ui_visible battle.catch_exp
   battle.caught_marker_visible battle.charge_required battle.crit battle.damage
@@ -192,19 +190,19 @@ sites("hooks", "45", [[
   battle.field_residual battle.low_health_alarm battle.menu_auxiliary
   battle.move_grid_navigation battle.overlay battle.run battle.status_hud_visible
   battle.turn_order breeding.compatibility catch.nickname catch.party_full
-  catch.rate core.logic_speed core.quit_to_launcher core.update encounter.roll
+  catch.rate core.logic_speed core.quit_to_launcher core.update encounter.fishing encounter.roll
   encounter.species encounter.table evolution.check exp.gain fieldmove.eligibility
   gender.roll held_item.trigger input.gamepad input.key input.pointer input.step
   input.wheel item.use movement.collision movement.speed music.select music.volume
   pokemon.icon pokemon.level_visible pokemon.sprite render.compose render.hud
   render.letterbox render.output render.output_enabled render.viewport render.window
-  render.zones save.new_game save.write screen.render_visible script.command
+  render.zones save.new_game save.write screen.render_visible script.command shiny.roll
   trainer.before_battle trainer.party ui.list_menu ui.naming.grid ui.options.rows
   ui.party.grid_navigation ui.party.submenu ui.start_menu.items warp.destination
   world.talk zoom.range
 ]])
 sites("hooks", "4", [[
-  battle.style encounter.fishing shiny.roll world.follower.spawn
+  battle.style world.follower.spawn
 ]])
 
 function UnifiedCallbacks.catalog()

@@ -13,6 +13,7 @@ local Rewards = require("src.core.game5.battle.Rewards")
 local Balls = require("src.core.game5.battle.Balls")
 local TrainerAI = require("src.core.game5.battle.TrainerAI")
 local Events = require("src.core.game5.BattleEvents")
+local Identity = require("src.core.game5.Identity")
 local DSHooks = require("src.mods.DSHooks")
 local DSMechanics = require("src.mods.DSMechanics")
 local ModBattle = require("src.mods.gen5.Battle")
@@ -521,8 +522,7 @@ function Battle:throwBall()
     b.caught=true
     local newEntry=true
     if b.kind=="wild" then
-      local date=require("src.core.game5.Clock").date(b.p)
-      foe.metOn={date.year%100,date.month,date.day}
+      Identity.met(b.game,b.p,foe)
       newEntry=not b:owned(foe.id)
       local claimed=box>0 and DSHooks.partyFull(b,foe,b:label(foe))
       if claimed then box,slot=0,nil
@@ -896,14 +896,7 @@ function Battle:begin(p,kind,options)
   end
   if kind=="wild" then
     if options.mon then self.foe=options.mon
-    elseif options.species then self.foe=self:mon(options.species,options.level,nil,options.form)
-    else self.foe=self.data:wild(dice(100),options.area,options.method,self.season) end
-    if self.foe and options.hidden then self.foe.abilitySlot=3 end
-    if self.foe and options.gender and self.foe.gender
-        and self.data:personal(self.foe.id,self.foe.form).genderRatio~=254
-        and self.data:personal(self.foe.id,self.foe.form).genderRatio~=0 then
-      self.foe.gender=options.gender
-    end
+    else self.foe=Identity.encounter(self,options) end
     if not self.foe then
       self.mode,self.result="done","none"
       return false

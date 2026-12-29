@@ -5,6 +5,7 @@ local Clock=require("src.core.game5.Clock")
 local Party=require("src.core.game5.Party")
 local DSHooks=require("src.mods.DSHooks")
 local DSMechanics=require("src.mods.DSMechanics")
+local Identity=require("src.core.game5.Identity")
 local Progression={}
 
 function Progression.hidden(data,id)
@@ -70,7 +71,24 @@ function Progression.reform(data,p,mon,form)
   if (mon.form or 0)==form then return end
   mon.form,mon.ability=form~=0 and form or nil,nil
   Progression.refresh(data,mon)
-  Party.register(p,mon)
+  if p then Party.register(p,mon) end
+end
+
+-- Shaymin leaves Sky Forme when night begins, overlay 10 0x0216a298, when
+-- it is frozen, overlay 93 0x021c29c2, and in the Day Care or a Box,
+-- overlay 21 0x021b67ec and overlay 135 0x021f62ea.
+function Progression.land(data,mon)
+  if mon.id~=492 or mon.form~=1 then return false end
+  Progression.reform(data,nil,mon,0)
+  return true
+end
+
+-- Overlay 91 0x021bdcc0.
+function Progression.bloom(g,mon)
+  if mon.id~=492 or mon.egg or (mon.form or 0)~=0 or mon.fateful~=true or mon.status==3
+    or Clock.period(g)>=3 then return false end
+  Progression.reform(g.battle.data,g.player,mon,1)
+  return true
 end
 
 local function newMoves(data,mon)
@@ -85,6 +103,13 @@ function Progression.check(game,mon,method,param,trigger)
   return ready(game.battle.data,game.player,mon,{item=item,trade=trigger.kind=="trade",level=trigger.kind=="levelup"},method,param or 0)
 end
 
+local function copy(value)
+  if type(value)~="table" then return value end
+  local out={}
+  for k,v in pairs(value) do out[k]=copy(v) end
+  return out
+end
+
 function Progression.evolve(data,p,mon,context)
   local kept=not context.item and mon.item==229 and mon.id~=64
   local r=Binary.reader(data.cart:member("a/0/1/9",mon.id))
@@ -94,15 +119,24 @@ function Progression.evolve(data,p,mon,context)
     if method~=0 and target>=1 and target<=649 and DSMechanics.evolves(data.game,mon,method,arg,target,trigger,context.item,
         function() return ready(data,p,mon,context,method,arg) end,kept) then
       local old=mon.id
-      mon.id,mon.form,mon.ability=target,nil,nil
+      -- ARM9 0x02017900.
+      local species=data:personal(target)
+      mon.id,mon.ability=target,nil
+      if mon.form and mon.form>=(species.forms or 1) then mon.form=nil end
+      species=data:personal(target,mon.form)
+      if mon.pid then mon.abilitySlot=Identity.slot(species,mon.pid,mon.abilitySlot==3) end
       if method==6 or method==19 or method==20 then mon.item=nil end
       Progression.refresh(data,mon)
       Party.register(p,mon)
       DSHooks.evolved(data.game,mon,old,trigger)
       newMoves(data,mon)
       if method==14 and #p.party<6 and p.balls>0 then
-        local other=data:mon(292,mon.level,mon.iv)
-        other.exp=mon.exp
+        local other=copy(mon)
+        other.id,other.form,other.gender,other.ball=292,nil,nil,4
+        other.item,other.nickname,other.status,other.sleepTurns=nil,nil,nil,nil
+        other.abilitySlot=Identity.slot(data:personal(292),other.pid,mon.abilitySlot==3)
+        Progression.refresh(data,other)
+        other.hp=other.maxHp
         p.balls=p.balls-1
         p.party[#p.party+1]=other
         Party.register(p,other)

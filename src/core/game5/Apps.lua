@@ -33,15 +33,34 @@ function Apps.useItem(g,id,switchPage)
     return
   end
   if id==450 then
-    if not require("src.core.game5.field.Ride").toggle(g) then return g:say(g.text:get(18,91)) end
+    if not require("src.core.game5.field.Ride").toggle(g) then return g:say(g.battle:msg(3,56,p.name)) end
     return
   end
   if id==447 then
-    if not require("src.core.game5.field.Fishing").use(g) then g:say(g.text:get(18,91)) end
+    if not require("src.core.game5.field.Fishing").use(g) then g:say(g.battle:msg(3,56,p.name)) end
     return
   end
   if id==442 then return require("src.core.game5.menu.TownMap").open(g) end
   if id==465 then return require("src.core.game5.Recorder").open(g) end
+  if id==94 then
+    local Moves=require("src.core.game5.field.Moves")
+    if not Moves.open(g) then return g:say(g.battle:msg(3,56,p.name)) end
+    Inventory.remove(p,id)
+    g:say(g.battle:msg(3,63,p.name,g.text:get(54,id)))
+    return Moves.scent(g)
+  end
+  if id==466 then
+    if #p.party==0 then return end
+    g.usingPotion=true
+    local index=choose(g,"party")
+    switchPage(g)
+    g.usingPotion=nil
+    local mon=index and p.party[index]
+    if not mon then return end
+    if not require("src.core.game5.Progression").bloom(g,mon) then return g:say(Inventory.say(data,81)) end
+    g.audio:cry(mon.id)
+    return g:say(Inventory.say(data,166,g.battle:label(mon)))
+  end
   if id==78 then return require("src.core.game5.Services").escape(g) end
   local Repel=require("src.core.game5.Repel")
   if Repel.isItem(id) then return Repel.use(g,id) end
@@ -72,7 +91,7 @@ function Apps.open(g,choice,switchPage)
     local slot=choose(g,"party")
     local index=g.cursor
     switchPage(g)
-    if slot=="more" then return require("src.core.game5.menu.Services").party(g,index) end
+    if slot=="more" then return require("src.core.game5.menu.Services").party(g,index,switchPage) end
     if slot and slot>1 then
       local ok,reason=Party.swap(p,1,slot)
       if not ok then g:say(reason) end
@@ -95,16 +114,18 @@ function Apps.open(g,choice,switchPage)
     g.national=p.nationalDex==true
     for id,known in pairs(p.seen) do
       if known then
-        if tonumber(id)<495 then g.national=true end
-        last=math.max(last,tonumber(id))
+        id=tonumber(id)
+        if id<494 then g.national=true end
+        last=math.max(last,id)
       end
     end
     g.regional={}
-    for id=g.national and 1 or 495,last do g.regional[#g.regional+1]=id end
+    local first=g.national and 1 or p.seen["494"] and 494 or 495
+    for id=first,last do g.regional[#g.regional+1]=id end
     if p.dexUpgrade==true then require("src.core.game5.Dex").open(g) end
     choose(g,"dex")
     switchPage(g)
-    g.dex=nil
+    g.dex,g.dexDetail=nil,nil
   end
 end
 
@@ -112,6 +133,10 @@ function Apps.press(g,key)
   local m=g.mode
   if m=="party" and key=="select" and not g.usingPotion then return g:resume("more") end
   if m=="services" then return require("src.core.game5.menu.Services").press(g,key) end
+  if m=="dex" and g.dexDetail then
+    if key=="start" or key=="b" or key=="a" then g.dexDetail=nil end
+    return
+  end
   if m=="dex" and g.dex then return require("src.core.game5.Dex").press(g,key) end
   if key=="y" then
     local id=m=="dex" and Ready.dex or m=="bag" and not g.bagPick and not g.bagDetail and Ready.bagRow(g)
@@ -124,7 +149,7 @@ function Apps.press(g,key)
   if delta and #rows>0 then g.cursor=(g.cursor-1+delta)%#rows+1
   elseif key=="a" and rows[g.cursor] then
     if m=="dex" then
-      if g.player.seen[tostring(rows[g.cursor])] then g.audio:cry(rows[g.cursor]) end
+      require("src.core.game5.Dex").inspect(g,rows[g.cursor])
     else return g:resume(m=="party" and g.cursor or rows[g.cursor]) end
   elseif key=="b" or key=="start" then return g:resume() end
 end

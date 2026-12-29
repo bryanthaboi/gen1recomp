@@ -82,6 +82,14 @@ teach it to a compatible party member from the Bag. Go outdoors, open
 **Party**, press **Select** and choose **Fly**. The Town Map opens. Move
 the cursor to a town you've visited, or tap it, and press **A**.
 
+The same list shows the other field moves a party member knows: Cut, Surf,
+Strength, Waterfall, Dive, Dig, Teleport, Sweet Scent, Softboiled and Milk
+Drink. Cut, Surf, Strength, Waterfall and Dive also work when you press
+**A** in front of the tree, water, boulder, waterfall or deep spot. Surf
+over the top of a waterfall to go down. Honey from the Bag works like
+Sweet Scent. Gracidea changes a Shaymin met in a special event by day, and
+the change ends at night, when it is frozen, or in the Day Care or a Box.
+
 The Town Map in the Key Items opens the same map. A marker shows where you
 are. Press **Select** or the plus sign to zoom in. On one screen, press
 **A** on a place to read about it.

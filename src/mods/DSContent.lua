@@ -23,7 +23,7 @@ local FIELDS = {
   items = { [4] = "id name index price machine tossable description effect native",
     [5] = "id name index price machine description effect native" },
   trainers = "id name index baseMoney parties partyNames aiClass aiMods native",
-  encounters = { [4] = "id grass water rocks fishing native", [5] = "id grass native" },
+  encounters = { [4] = "id grass water rocks fishing native", [5] = "id grass darkGrass rustlingGrass water ripplingWater fishing ripplingFishing native" },
   type_chart = "multiplier", growth_rates = "expForLevel", text = "", map_songs = "", icons = "",
   maps = "id objects signs warps weather", landmarks = "index name",
   battle_anims = { [4] = "base seq", [5] = "base" },

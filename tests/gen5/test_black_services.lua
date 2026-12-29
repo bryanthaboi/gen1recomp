@@ -47,6 +47,8 @@ if path then
   local function at(map,x,y,dir)
     g:place{map=map,x=x,y=y,dir=dir or "down"}
   end
+  local shown
+  require("src.core.game5.field.Cutin").play=function(_,id,mon) shown={id,mon} end
   p.name,p.stage,p.starter,p.townMap="Care",5,495,true
   local first,second=g.battle:mon(495,8),g.battle:mon(506,5)
   p.party={first,second}
@@ -91,6 +93,7 @@ if path then
   T.eq(g.field:tile(p,23,26),"actor","Cut barrier")
   Services.interact(g,"actor",23,26)
   T.eq(g.field:tile(p,23,26),"floor","Cut opens path")
+  T.check(shown and shown[1]==3 and shown[2]==p.party[1],"the Pokémon is shown")
   at("zone:331",128,357)
   Services.interact(g,"wall",128,358)
   T.check(p.y==359 and g.field:tile(p,129,359)=="floor","Surf across bank")
@@ -98,13 +101,18 @@ if path then
   T.check(p.y==357 and not p.services.surf,"return ashore")
   at("zone:333",3,14)
   Services.interact(g,"actor",3,15)
+  T.eq(g.field:objectAt(p,3,15).id,0,"Strength comes first")
+  Services.interact(g,"actor",3,15)
   T.eq(g.field:objectAt(p,3,16).id,0,"push boulder")
   T.check(not Services.escape(g),"missing Escape Rope")
   p.inventory[78]=1
-  g.answer=false
-  T.check(not Services.escape(g) and p.inventory[78]==1,"decline Escape Rope")
   at("zone:334",5,20)
   g.answer=true
+  at("town",782,750)
+  T.check(not Services.escape(g) and p.inventory[78]==1,"no way out of a town")
+  T.eq(g.line,g.battle:msg(3,56,p.name),"the words for a wrong place")
+  at("zone:334",5,20)
+  p.services.escape={zone=331,anchor=0}
   T.check(Services.escape(g) and p.map=="zone:331" and not p.inventory[78],"use recorded entrance")
   T.check(Services.valid(p,g.battle),"all services remain serializable")
 end

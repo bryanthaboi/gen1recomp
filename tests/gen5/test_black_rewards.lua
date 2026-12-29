@@ -182,6 +182,7 @@ T.eq(p.inventory[3],previous-1,"failed throw spends one")
 T.check(b.mode=="commands" and not b.foe.ball,"breakout leaves target wild")
 play("down","a")
 math.random=random
+require("src.core.game5.Identity").restore(g.battle.data,p)
 T.check(Persistence.write(g,"slot1"),"save new party and forms")
 T.same(Persistence.read(g,"slot1"),p,"party, inventory, effort and boxed form round trip")
 p.boxes[1][1].evs={255,255,1,0,0,0}

@@ -42,6 +42,7 @@ local function tick()
   assert(not g.scriptError,state())
 end
 local function press(k)
+  require("tests.support.black_turn")(g,k)
   g:keypressed(k)
   g:keyreleased(k)
   tick()

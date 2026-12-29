@@ -48,6 +48,7 @@ function g.audio:effect(id,...)
   return effect(self,id,...)
 end
 local function step(dir)
+  require("tests.support.black_turn")(g,dir)
   g:keypressed(dir)
   g:keyreleased(dir)
   g:step(1/60)

@@ -54,6 +54,7 @@ local function guest(id,place,shiny)
 end
 
 local function press(g,k)
+  require("tests.support.black_turn")(g,k)
   g:keypressed(k)
   g:keyreleased(k)
   g:update(1/60)

@@ -21,8 +21,14 @@ local function copyRows(rows)
   return out
 end
 
+function Fishing.rows(game, slots)
+  for _, row in ipairs(slots) do row.species = DSHooks.named(game, "species", row.species) end
+  return slots
+end
+
 function Fishing.cast(game, rod, mapId, slots, random, roll, bites)
   if not (DSHooks.live(game) and Runtime.wantsHook("encounter.fishing")) then return roll() end
+  if type(slots) == "function" then slots = Fishing.rows(game, slots()) end
   local rows = copyRows(slots)
   local species, level
   local enc = Runtime.call("encounter.fishing", function(_, _, list)

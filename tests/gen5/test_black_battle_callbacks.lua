@@ -69,6 +69,7 @@ local power={7,1}
 force["battle.damage"]=function(_,ctx) return ctx.user.species=="OSHAWOTT" and power[1] or power[2],{crit=false,typeMult=10} end
 
 start("wild",{species=504,level=20})
+b.foe.moves={{id=33,pp=35}}
 local ctx
 force["battle.field_residual"]=function(_,seen)
   ctx=seen

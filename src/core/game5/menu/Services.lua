@@ -45,7 +45,8 @@ function Services.tap(g,x,y)
   if s.screen then return s.screen.tap(g,x,y) end
   if y>=168 then
     if x>=184 then return g:press("b") end
-    return g:press(x<92 and "left" or "right")
+    if #s.rows>6 then return g:press(x<92 and "left" or "right") end
+    return
   elseif y>=24 then
     local i=first(s)+math.floor(y/24)-1
     if s.rows[i] then s.index=i return g:press("a") end
@@ -96,7 +97,7 @@ end
 function Services.fly(g)
   local field=require("src.core.game5.Services")
   local place=require("src.core.game5.menu.TownMap").open(g,"fly")
-  if place and not field.fly(g,place.zone) then g:say("You can't fly from here.") end
+  if place and not field.fly(g,place.zone) then g:say(Inventory.say(g.battle.data,80)) end
 end
 
 local function pickBox(g)
@@ -119,26 +120,39 @@ local function pickMon(g,box,empty)
   return i
 end
 
-function Services.party(g,index)
+function Services.party(g,index,switchPage)
   local p=g.player
   local mon=p.party[index]
   if not mon then return end
   local rows=mon.egg and {"Switch"} or {"Switch","Give item","Take item"}
   if mon.item and mon.item>0 then rows[3]="Take "..g.text:get(54,mon.item) end
-  if not mon.egg and require("src.core.game5.Services").canUse(p,19) then rows[4]="Fly" end
   local names,native={"SWITCH","GIVE","TAKE"},{}
-  for i,label in ipairs(rows) do native[i]={action=names[i],move=i==4 and 19 or nil,label=label,place=i} end
-  local custom=DSMenus.party(g,native,mon,function(move) return move==19 end)
-  for i,row in ipairs(custom or {}) do rows[i]=row.label end
-  for i=custom and #custom+1 or #rows+1,#rows do rows[i]=nil end
-  local action=choose(g,g.battle:label(mon),rows)
-  if not action then return end
-  local picked=custom and custom[action]
-  if picked then
-    if picked.onSelect then return picked.onSelect(mon,g) end
-    action=picked.move and 4 or picked.native.place
+  local function add(label,action,move)
+    rows[#rows+1]=label
+    native[#rows]={action=action,move=move,label=label,place=#rows}
   end
-  if action==4 then return Services.fly(g) end
+  for i,label in ipairs(rows) do native[i]={action=names[i],label=label,place=i} end
+  local Moves=require("src.core.game5.field.Moves")
+  if not mon.egg then
+    if require("src.core.game5.Services").canUse(p,19) then add(g.battle:move(19).name,nil,19) end
+    add("Summary","SUMMARY")
+    for _,move in ipairs(mon.moves) do
+      if Moves.known[move.id] and move.id~=19 then add(g.battle:move(move.id).name,nil,move.id) end
+    end
+  end
+  local custom=DSMenus.party(g,native,mon,function(move) return move==19 or Moves.known[move] end)
+  if custom then
+    rows={}
+    for i,row in ipairs(custom) do rows[i]=row.label end
+  end
+  local selected=choose(g,g.battle:label(mon),rows)
+  if not selected then return end
+  local picked=(custom or native)[selected]
+  if picked.onSelect then return picked.onSelect(mon,g) end
+  if picked.move then return Moves.use(g,picked.move,mon,switchPage) end
+  local row=picked.native or picked
+  if row.action=="SUMMARY" then return require("src.core.game5.menu.Summary").open(g,mon) end
+  local action=row.place
   if action==1 then
     local other=pickMon(g,0)
     if other then
@@ -167,11 +181,13 @@ end
 function Services.pc(g)
   local p=g.player
   while true do
-    local option=choose(g,"Storage",{"Deposit","Withdraw","Exchange","Move between boxes"})
+    local option=choose(g,"Storage",{"Deposit","Withdraw","Exchange","Move between boxes","Summary"})
     if not option then return end
     local from=option==1 and 0 or pickBox(g)
     local i=from and pickMon(g,from)
-    if i then
+    if i and option==5 then
+      require("src.core.game5.menu.Summary").open(g,p.boxes[from][i])
+    elseif i then
       local to,j
       if option==2 then to,j=0,#p.party+1
       elseif option==3 then to,j=0,pickMon(g,0)
@@ -186,6 +202,10 @@ function Services.pc(g)
       elseif option==1 and to and not j then g:say("That box is full.")
       elseif j then
         local ok,reason=Storage.move(p,from,i,to,j)
+        for box,place in pairs(ok and {[from]=i,[to]=j} or {}) do
+          local stored=box>0 and p.boxes[box][place]
+          if stored then require("src.core.game5.Progression").land(g.battle.data,stored) end
+        end
         g:say(ok and "Transfer complete." or reason)
       end
     end

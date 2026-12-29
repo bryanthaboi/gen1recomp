@@ -166,6 +166,7 @@ local function afflict(b,mon,kind,move,source)
     if kind==2 then mon.sleepTurns=dice(1,3) end
     if mon.status==6 then stages.toxic=0 end
     b:notify(mon,onset[mon.status])
+    if kind==3 and require("src.core.game5.Progression").land(b.data,mon) then b:notify(mon,222) end
     DSHooks.statusInflicted(b,mon,mon.status,source)
   else return false end
   Rules.berry(b,mon)

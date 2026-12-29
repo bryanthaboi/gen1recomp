@@ -3,6 +3,8 @@
 local Binary=require("src.import.gen5.Binary")
 local Inventory=require("src.core.game5.Inventory")
 local Party=require("src.core.game5.Party")
+local Identity=require("src.core.game5.Identity")
+local Rng=require("src.core.game5.Rng")
 local DSHooks=require("src.mods.DSHooks")
 local dice=require("src.core.game5.battle.Random").dice
 local Breeding={ditto=132,name=650}
@@ -16,10 +18,8 @@ local keepsForm={[412]=true,[413]=true,[422]=true,[423]=true,[550]=true}
 
 local function chance(n) return dice(0,n-1) end
 
-local function owner(p,mon) return mon.otId or p.trainerId end
-
 local function pair(p,a,b)
-  local other=owner(p,a)~=owner(p,b)
+  local other=Identity.origin(p,a)~=Identity.origin(p,b)
   if a.id==b.id then return other and 70 or 50 end
   return other and 50 or 20
 end
@@ -81,8 +81,9 @@ local function ability(data,a,b,egg)
   elseif slot==2 then out=roll<20 and 1 or 2
   else out=roll<20 and 1 or roll<40 and 2 or 3 end
   if a.id==Breeding.ditto or b.id==Breeding.ditto then out=1+chance(2) end
-  if data:personal(egg.id,egg.form).abilities[out]==0 then out=1 end
-  egg.abilitySlot=out
+  -- Overlay 21 0x021c43a0, ARM9 0x020193c0.
+  if out==3 then egg.abilitySlot=Identity.slot(data:personal(egg.id,egg.form),egg.pid,true) end
+  Identity.formless(data,egg)
 end
 
 local function value(mon,i) return mon.ivs and mon.ivs[i] or mon.iv or 0 end
@@ -145,20 +146,40 @@ function Breeding.wrap(data,egg)
   return egg
 end
 
-function Breeding.create(data,a,b)
+function Breeding.create(data,a,b,p)
   a,b=arrange(a,b)
   local id,form=species(data,a,b)
-  local egg=data:mon(id,1,nil,form)
+  local owner=Identity.owner(p)
+  local pid=Rng.random(4294967295)
+  -- Overlay 21 0x021c4030.
+  if (a.language or 2)~=(b.language or 2) then
+    for _=1,5 do
+      if Identity.sparkles(owner,pid) then break end
+      pid=Rng.random(4294967295)
+    end
+  end
+  local egg=data:mon(id,1,nil,form,pid)
   nature(a,b,egg)
   ability(data,a,b,egg)
   inherit(a,b,egg)
   egg.maxHp=data:stat(egg,1)
   moves(data,a,b,egg)
-  return Breeding.wrap(data,egg),b,a
+  return Breeding.laid(p,Breeding.wrap(data,egg),60002),b,a
 end
 
-function Breeding.hatch(data,p,egg)
+function Breeding.laid(p,egg,place)
+  local date=require("src.core.game5.Clock").date(p)
+  egg.eggLocation,egg.eggOn=place,{date.year%100,date.month,date.day}
+  Identity.shine(p,egg)
+  return egg
+end
+
+function Breeding.hatch(data,p,egg,g)
   egg.egg,egg.friendship=nil,120
+  -- ARM9 0x02017bb0.
+  egg.otId,egg.otSecret,egg.otName,egg.otGender=nil,nil,nil,nil
+  Identity.met(g,p,egg)
+  Identity.shine(p,egg)
   egg.maxHp=data:stat(egg,1)
   egg.hp=egg.maxHp
   Party.register(p,egg)
