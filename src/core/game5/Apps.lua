@@ -31,6 +31,10 @@ local function useItem(g,id,switchPage)
     for _,text in ipairs(texts) do g:say(text) end
     return
   end
+  if id==450 then
+    if not require("src.core.game5.field.Ride").toggle(g) then return g:say(g.text:get(18,91)) end
+    return
+  end
   if id==465 then return require("src.core.game5.Recorder").open(g) end
   if id==78 then return require("src.core.game5.Services").escape(g) end
   local Repel=require("src.core.game5.Repel")

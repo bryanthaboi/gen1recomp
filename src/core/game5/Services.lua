@@ -310,8 +310,10 @@ function Services.interact(g,kind,x,y)
     local tile=field:tile(p,tx,ty)
     if s.surf==p.map and (tile=="floor" or tile=="grass") and target~=63 then
       p.x,p.y,s.surf=tx,ty,nil
+      require("src.core.game5.field.Ride").tune(g)
     elseif not s.surf and target==63 and move(g,57) then
-      p.x,p.y,s.surf=tx,ty,p.map
+      p.x,p.y,s.surf,p.cycling=tx,ty,p.map,nil
+      require("src.core.game5.field.Ride").tune(g)
     end
   else return false end
   return true
