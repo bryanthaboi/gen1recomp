@@ -83,6 +83,16 @@ return function(C)
   C[0x6d]=function(s)
     place(s,s:value(),s:value(),s:value(),s:value(),s:word())
   end
+  -- Overlay 21 +0x38484 counts columns from the edge of the path.
+  C[0x7c]=function(s)
+    local rail,x,column=s:value(),s:value(),s:value()
+    local p=s.g.player
+    local data=s.g.field:railData(p.map)
+    local line=assert(data and data.lines[rail],"missing rail "..rail)
+    assert(x==0 or line.startWidth==line.endWidth,"unsupported rail position")
+    s.g.field:clearAnimation()
+    p.rail,p.x,p.y=rail,x,column-line.startWidth
+  end
   C[0x1eb]=function(s)
     local id,x,height,y=s:value(),s:value(),s:value(),s:value()
     assert(s.zone.warps[id],"missing warp "..id)

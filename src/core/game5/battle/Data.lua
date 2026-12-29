@@ -117,7 +117,8 @@ end
 function Data:mon(id,level,iv,form)
   assert(integer(id,1,649) and integer(level,1,100),"Invalid battle species or level")
   local species = self:personal(id,form)
-  local mon={id=id,form=form,level=level,exp=species.exp[level],iv=iv,moves={},friendship=species.friendship}
+  local mon={id=id,form=form,level=level,exp=species.exp[level],iv=iv,moves={},friendship=species.friendship,
+    metLevel=level}
   if not iv then
     -- POKE_TOOL_SetupPartyParam rolls in HP, Atk, Def, SpA, SpD, Spe
     -- order. Keep the old scalar HP IV for existing profile readers.
@@ -261,6 +262,9 @@ function Data:valid(mon)
     or not integer(mon.iv,0,31) or not integer(mon.level,1,100)
     or mon.nature~=nil and not integer(mon.nature,0,24)
     or mon.gender~=nil and not integer(mon.gender,0,1)
+    or mon.metLevel~=nil and not integer(mon.metLevel,1,100)
+    or mon.otId~=nil and not integer(mon.otId,0,4294967295)
+    or mon.otName~=nil and type(mon.otName)~="string"
     or type(mon.moves)~="table" or #mon.moves<1 or #mon.moves>4 then return false end
   if mon.ivs~=nil then
     if type(mon.ivs)~="table" or #mon.ivs~=6 or mon.ivs[1]~=mon.iv then return false end

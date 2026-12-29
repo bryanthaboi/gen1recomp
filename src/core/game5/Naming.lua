@@ -60,11 +60,11 @@ local function changePage(self,page)
 end
 
 function Naming:begin(p,nickname)
-  self.gender,self.species = p.gender,nickname and p.starter
+  self.gender,self.species = p.gender,nickname
   self.limit = nickname and 10 or 7
   self.chars,self.error = {},nil
   self.tick,self.change,self.flash,self.touch = nil,nil,nil,false
-  self.base = nickname and self.text:get(70,p.starter) or ""
+  self.base = nickname and self.text:get(70,nickname) or ""
   self.prompt = self.text:get(81,nickname and 1 or 0):gsub("{0101:0}",self.base)
   changePage(self,0)
 end

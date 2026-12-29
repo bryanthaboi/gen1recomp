@@ -87,6 +87,25 @@ T.eq(Rail.tile(city,1,3.5,0),nil,"fractional row")
 T.eq(Rail.tile(city,1,0,-10),nil,"negative lane outside width")
 T.eq(Rail.tile(bridge,20,0,0),nil,"unknown rail")
 
+-- Gear Station, the pier, the Abyssal Ruins entrances and Village Bridge.
+local field=require("src.core.game5.Field").new(cart)
+for _,row in ipairs({{66,0,7},{36,0,0},{241,0,0},{242,0,0},{243,0,0},{244,0,0},{255,2,7}}) do
+  local map=field:mapName(row[1])
+  local zone=field:zone(map)
+  for anchor=row[2],row[3] do
+    local landing=field:warp({stage=6,flags={},vars={}},row[1],anchor)
+    T.check(landing and landing.map==map and landing.rail==zone.warps[anchor].rail,
+      "entrance "..row[1]..":"..anchor)
+  end
+  local rails=assert(Rail.load(cart,row[1]))
+  for _,actor in pairs(zone.actors) do
+    if actor.rail then
+      local _,flags=Rail.tile(rails,actor.rail,actor.x,actor.y)
+      T.check(flags,"actor "..row[1].."/"..actor.id)
+    end
+  end
+end
+
 -- Corrupt a reference in memory while leaving all section sizes intact.
 local archive=cart:archive("a/0/7/9")
 local function damaged(stub)

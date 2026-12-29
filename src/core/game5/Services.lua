@@ -357,6 +357,13 @@ function Services.valid(p,battle,field)
       end
     end
   end
+  if s.personality~=nil and not integer(s.personality,0,4) then return false end
+  if s.trades~=nil then
+    if type(s.trades)~="table" then return false end
+    for slot,name in pairs(s.trades) do
+      if not integer(slot,0,255) or type(name)~="string" then return false end
+    end
+  end
   if s.escape~=nil and (type(s.escape)~="table" or not integer(s.escape.zone,0,4095)
     or not integer(s.escape.anchor,0,255)) then return false end
   for id,v in pairs(s.visited) do if not integer(id,0,4095) or v~=true then return false end end

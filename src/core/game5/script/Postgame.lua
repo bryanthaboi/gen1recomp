@@ -273,6 +273,11 @@ function Postgame.install(C)
   C[0x023a] = function(s)
     addRecord(s.g.player, s:value(), s:value())
   end
+  C[0x023b] = function(s)
+    local id, dest = s:value(), s:word()
+    local records = store(s.g.player).records
+    s:write(dest, math.min(records and records[id] or 0, 65535))
+  end
 end
 
 return Postgame

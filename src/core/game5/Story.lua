@@ -91,6 +91,8 @@ local function nameEntry(g, nickname)
   return name
 end
 
+function Story.nickname(g,mon) return nameEntry(g,mon.id) end
+
 local function confirmIntro(g,id)
   local prompt=message(g,44,id):gsub("%s+$","")
   g:say(prompt)
@@ -274,7 +276,7 @@ local function lab(g)
   Scenes.field(g,"labPace")
   if question(g,435,5) then
     repeat
-      p.party[1].nickname = nameEntry(g,true)
+      p.party[1].nickname = nameEntry(g,p.starter)
     until not p.party[1].nickname or g:ask(message(g,435,6))
   end
   say(g,435,p.party[1].nickname and 7 or 8)
