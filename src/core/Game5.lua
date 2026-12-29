@@ -1059,6 +1059,7 @@ function Game5:step(dt)
   if not self.motion and self.pending then key,self.pending=self.pending,nil end
   -- A held/repeated button must not steal time from battle effects.
   -- Consume it in the current state before advancing the fixed clock.
+  if self.mode=="battle" then self.battle.hurry=Input:isDown("a") or Input:isDown("b") end
   if key and self.mode=="battle" and self.battle.mode=="message" then
     self:press(key)
     if self.mode=="battle" then
@@ -1073,6 +1074,13 @@ function Game5:step(dt)
   if key then
     self.pendingTap=nil
     Route.cancel(self)
+    -- The first button only brings up the cursor.
+    local b=self.battle
+    if self.mode=="battle" and b.mode=="commands" and not b.showCursor and key~="start" and key~="select"
+      and not (b.tape and b.tape.playing) then
+      b.showCursor=true
+      return
+    end
     return self:press(key)
   elseif self.pendingTap and not self.motion then
     local pos=self.pendingTap

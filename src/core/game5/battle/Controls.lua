@@ -4,6 +4,7 @@ local DSArt = require("src.mods.DSArt")
 local DSHooks = require("src.mods.DSHooks")
 local UiArt = require("src.core.game4.UiArt")
 local Clock = require("src.core.game5.Clock")
+local Message = require("src.core.game5.battle.Message")
 local Motion = require("src.core.game5.battle.Motion")
 local Animation = require("src.import.gen5.Animation")
 local Tutorial = require("src.core.game5.battle.Tutorial")
@@ -53,8 +54,8 @@ function Controls:message(line,translucent,age,alpha)
   self:drawPart(self.frame,48,0,8,8,0,184,256,8,opacity)
   local lines=self.view.font:wrap(line,240)
   if #lines>2 then lines=self.view.font:wrap(line:gsub("%s+"," "),240) end
-  local rate=({30,60,120})[self.view.battle.p.speed or 2]
-  local remaining=age and math.floor(age*rate+1e-6)+1
+  local rate=Message.rate(self.view.battle.p.speed)
+  local remaining=age and (age<0 and 0 or math.floor(age*rate+1e-6)+1)
   for i,s in ipairs(lines) do
     -- Wrap first so a partially printed word never jumps between rows.
     if remaining then

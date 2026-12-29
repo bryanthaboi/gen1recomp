@@ -8,7 +8,7 @@ end
 
 local function finishMessage(b)
   if b.duration>0 then b:update(b.duration-b.elapsed)
-  else b:press("a") end
+  else b:update(b.printed) b:press("a") end
 end
 
 local function advance(b)
@@ -78,8 +78,8 @@ do
   T.eq(plays[1392],1,"trainer party bar slides")
   T.eq(plays[1393],1,"trainer party ball settles")
   finishMessage(b)
-  T.eq(b.elapsed,-152/60,"print the opponent announcement before throwing")
-  b:press("a")
+  T.eq(b.elapsed,-b.printed-86/60,"print the opponent announcement before throwing")
+  b:update(-b.elapsed)
   b:update(5/60)
   T.eq(plays[1382],nil,"foe holds the ball before the throw")
   b:update(1/60)
@@ -123,8 +123,13 @@ do
   b:begin(p,"bianca")
   advance(b)
   press(b,"a","a")
-  T.eq(b.elapsed,-126/60,"move announcement precedes camera motion")
+  T.eq(b.elapsed,-b.printed-95/60,"move announcement precedes camera motion")
   b:press("a")
+  T.eq(b.elapsed,-b.printed-95/60,"A does not skip the letters")
+  b:update(b.printed)
+  b:press("a")
+  T.check(math.abs(b.elapsed+14/60)<1e-9,"A ends the wait after them")
+  b:update(-b.elapsed)
   b:update(34/60)
   T.eq(plays[1437],nil,"Tackle sound waits for the lunge")
   b:update(1/60)
@@ -154,7 +159,7 @@ do
   T.eq(plays[1382],nil,"wild encounter skips trainer send-out")
   advance(b)
   press(b,"a","a")
-  b:update(0.5)
+  b:update(0.5-b.elapsed)
   T.eq(plays[1437],nil,"no move animation audio with battle scenes off")
   T.eq(plays[1380],1,"damage is still audible")
   b.audio=nil
@@ -332,8 +337,8 @@ if path then
       end
       T.eq(b.result,"win","Tackle wins "..kind)
       T.eq(pages,kind=="bianca" and 0 or 2,"two stat pages per level")
-      T.eq(audio[1389],1,"EXP gain sounds once")
-      T.eq(audio[-1389],1,"EXP tick stops at end of gain")
+      T.eq(audio[1389],pages==2 and 2 or 1,"EXP gain sounds before and after the level")
+      T.eq(audio[-1389],pages==2 and 2 or 1,"EXP tick stops at end of gain")
       T.eq(audio[1390],pages==2 and 1 or nil,"full EXP cue only on level-up")
       T.eq(audio[kind=="wild" and 1148 or 1149],1,"victory theme")
       b.audio=nil
