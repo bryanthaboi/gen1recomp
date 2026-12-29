@@ -10,6 +10,7 @@ local Zoom = require("src.render.Zoom")
 local Playfield = require("src.render.Playfield")
 local GameViewport = require("src.render.GameViewport")
 local DSRender = require("src.mods.DSRender")
+local DSPipelines = require("src.mods.DSPipelines")
 local P = {}
 
 function P.apply(opts)
@@ -29,6 +30,7 @@ function P.apply(opts)
   if caps.fpsMax then FrameCap.clampToPerformance(caps.fpsMax) end
   Zoom.allowSurvey = caps.survey
   Zoom.applyOptions(opts)
+  DSPipelines.applyOptions(opts)
 end
 
 -- What the shared touch controls need to know. The on/off switch, skin,

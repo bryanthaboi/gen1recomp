@@ -32,7 +32,10 @@ function DSRender.present(canvas, bottom, left, top, scale, r, green, b)
     and Runtime.call("render.output_enabled", function() return false end) == true
   local zones
   if Runtime.wantsHook("render.zones") then zones = Runtime.call("render.zones", sameZones, game, nil) end
-  if not (composing or letterbox or enabled or zones and zones[1]) then return false end
+  local Pipelines = require("src.render.Pipelines")
+  local presenting = Pipelines.wantsPresent()
+  local override = require("src.mods.DSPipelines").takeOverride()
+  if not (composing or letterbox or enabled or presenting or zones and zones[1]) then return false end
 
   local Preferences = require("src.core.game4.Preferences")
   local g = love.graphics
@@ -44,7 +47,7 @@ function DSRender.present(canvas, bottom, left, top, scale, r, green, b)
   local renderer = setmetatable({ canvas = canvas, worldCanvas = canvas, bottomCanvas = bottom,
     worldActive = field, uiOpaque = true }, { __index = require("src.render.Renderer") })
   local ctx = { renderer = renderer, worldCanvas = canvas, uiCanvas = canvas, sceneCanvas = canvas,
-    bottomCanvas = bottom, worldActive = field, zones = zones, ww = width, wh = height, pw = pw, ph = ph,
+    bottomCanvas = bottom, worldOverride = override, worldActive = field, zones = zones, ww = width, wh = height, pw = pw, ph = ph,
     ox = left, oy = top, vpw = 512 * scale, vph = 384 * scale, uiw = 512, uih = 384,
     scale = scale * dpiX, Sx = scale, Sy = scale, dpiX = dpiX, dpiY = dpiY,
     viewX = 0, viewY = 0, viewWidth = width, viewHeight = height, generation = game.mods.generation }
@@ -54,7 +57,7 @@ function DSRender.present(canvas, bottom, left, top, scale, r, green, b)
   end
 
   local target = g.getCanvas()
-  if enabled then
+  if enabled or presenting then
     if not output or output:getWidth() ~= width or output:getHeight() ~= height then
       if output then output:release() end
       output = g.newCanvas(width, height, { dpiscale = dpiY })
@@ -78,13 +81,18 @@ function DSRender.present(canvas, bottom, left, top, scale, r, green, b)
     Preferences.display(bottom)
   end
   g.pop()
-  if enabled then
+  if enabled or presenting then
     g.setCanvas(target)
-    local handled = call("render.output", function() return false end, {
-      canvas = output, width = width, height = height, gameX = left, gameY = top,
+    local composed = output
+    if presenting then
+      composed = Pipelines.present(output, { width = width, height = height, scale = scale * dpiX,
+        dpi = dpiY, dpiX = dpiX, dpiY = dpiY, generation = game.mods.generation })
+    end
+    local handled = enabled and call("render.output", function() return false end, {
+      canvas = composed, width = width, height = height, gameX = left, gameY = top,
       gameWidth = 512 * scale, gameHeight = 384 * scale, scale = scale * dpiX,
       dpiX = dpiX, dpiY = dpiY, generation = game.mods.generation }) == true
-    if not handled then g.draw(output, 0, 0) end
+    if not handled then g.draw(composed, 0, 0) end
   end
   return true
 end

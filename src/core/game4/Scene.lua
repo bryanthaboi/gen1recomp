@@ -553,7 +553,24 @@ end
 
 local function covered(o) return o.movement ~= nil and o.movement >= 51 and o.movement <= 54 end
 
+function Scene:emote(person, x, y, scale)
+  bubble(self, person.emote.id, x, y, scale, person.emote.time)
+end
+
+function Scene:overlay()
+  local over, legend = self.over, self.world.legend
+  self.weather:draw(over.map,over.time,over.camera,over.x,over.y)
+  if legend and legend.overlay then
+    g.push("all")
+    g.scale(2)
+    legend:overlay()
+    g.pop()
+  end
+end
+
+-- pass is "actors" to draw people over the depth of the map alone, or "none".
 function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
+  local pass, painted = self.pass, self.pass ~= "actors"
   self.frame = self.frame + 1
   -- The wipes of legendary Pokémon bring a camera of their own.
   local base = self.shot or Maps.cameras[self.world:camera(map)]
@@ -588,8 +605,10 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   -- cave that needs Flash the fog takes the actors too.
   local cave = Weather.dark(self.world:weather(map))
   local dark = map == EcruteakGym.map or cave
+  local unlit = dark
+  if pass then cave, dark = false, false end
   g.push("all")
-  if self.targets then
+  if self.targets and pass ~= "none" then
     g.setCanvas(dark and self.foggy or self.targets)
     g.clear(0,0,0,0,0,1)
   end
@@ -616,6 +635,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   -- The shader turns the models. Sprites are placed here.
   local function turned(dx, dz) return dx * south - dz * east, dx * east + dz * south end
   self.view = {x=cx,y=cy,z=cz,sin=sin,cos=cos,inv=inv,near=camera.near,ground=y,
+    rx=south,rz=-east,dark=unlit,
     scale=2 * zoom * (camera.zoom or 1) * lens}
   self.shader:send("nearClip", camera.near)
   if camera.far then self.shader:send("farClip", camera.far) end
@@ -629,7 +649,12 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     local mode=mat and (mat.faces==2 and "back" or mat.faces==1 and "front") or "none"
     if mode~=cull then g.setMeshCullMode(mode); cull=mode end
   end
+  local function paint(on)
+    if pass == "actors" then painted = on; g.setColorMask(on,on,on,on) end
+  end
+  paint(false)
   local function draw(parts, dx, dy, dz, alpha, size)
+    if pass == "none" then return end
     if parts.turbine then
       local poses=parts.turbine:sample(photo and 0 or time)
       if parts.frame~=parts.turbine.frame then
@@ -649,7 +674,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
       local opacity=part.alpha*(alpha or 1)
       -- A3I5 and A5I3 may have solid geometry and translucent shadow
       -- texels on the same mesh. Only the former write depth and IDs.
-      if opacity>0 and (opacity<1 or part.blended) then
+      if painted and opacity>0 and (opacity<1 or part.blended) then
         translucent[#translucent+1]={mesh=part.mesh,material=part.material,offset={dx,dy,dz},
           alpha=opacity,depth=(dx*east+dz*south)*cos+dy*sin,split=opacity==1}
       end
@@ -749,6 +774,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     end
   end
   self.shown = visible
+  paint(true)
   for id in pairs(visible) do
     for _, o in ipairs(self.world:objects(id)) do
       if (Actors.models[o.sprite] or Actors.doors[o.sprite]) and not o.hidden and not o.unseen then
@@ -769,6 +795,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     draw(mountModel(self,hero.dir), hero.x*16+8-cx+liftX,
       (hero.y or self:height(map,hero.x,hero.z,hero.floor))+swim-1-cy+liftY, hero.z*16+8-cz+liftZ)
   end
+  paint(false)
   if map==61 and active then
     -- The script adds up to three instances of labo_mb to labo_select.
     for i=1,self.world.starterBalls or 0 do
@@ -814,6 +841,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   -- The floor traps of the Rocket hideout, foam in a whirlpool, the ring around Ho-Oh.
   local trap = self.world.effect
   if trap then effect(trap, trap.tick, trap.x, trap.y, trap.z) end
+  paint(true)
   self.ground:each(map, time, function(what, at)
     if what.model then effect(what, at, what.x+liftX, what.y+liftY, what.z+liftZ) end
   end)
@@ -821,6 +849,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   if ball then
     effect(ball, ball.tick, ball.x+liftX, (ball.y or self:height(map, ball.tileX, ball.tileZ))+liftY, ball.z+liftZ)
   end
+  paint(false)
   if legend then
     for _, what in ipairs(legend:models()) do effect(what, what.tick, what.x, what.y, what.z) end
   end
@@ -846,6 +875,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     local px, py, pz = hero.x*16+8-cx, (hero.y or self:height(map,hero.x,hero.z,hero.floor))-cy, hero.z*16+8-cz
     draw(parts, px*2/3, py*2/3 + sin/inv/3, pz*2/3 + cos/inv/3, nil, size)
   end
+  paint(true)
   self.shader:send("billboard", true)
   bind(nil,false,false,cave)
   side()
@@ -853,7 +883,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   self.shader:send("sprite",flat)
   local function billboard(pose,dx,dy,bz,jump,size,alpha)
     local q=1-inv*(bz*cos+dy*sin)
-    if q<=camera.near*inv or cos<=inv*bz then return end
+    if pass=="none" or q<=camera.near*inv or cos<=inv*bz then return end
     local scale=1/q
     size=size or 1
     g.setColor(1,1,1,alpha or 1)
@@ -865,6 +895,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   end
   -- A mirror image is a surface in the room, unlike the one it shows.
   local function reflect(pose,dx,dy,rz,size,kind)
+    if pass=="none" then return end
     local corners=Reflections.corners(pose.width*size*Reflections.width(kind,math.floor(time*30)),pose.height*size,sin,cos)
     for _,v in ipairs(corners) do for i=6,9 do v[i]=1 end; v[10],v[11],v[12]=0,0,0 end
     self.mirror=self.mirror or g.newMesh(meshFormat,6,"triangles","stream")
@@ -921,6 +952,11 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     if a.white then pose=PartnerBall.blank(pose) end
     local leanX,leanZ=Shadow.lean(sprite,a.dir)
     leanX,leanZ=leanX+(a.shiftX or 0),leanZ+(a.shiftZ or 0)
+    local person=pass and {actor=a,index=type(owner)=="number" and owner or nil,sprite=sprite,dir=a.dir,
+      image=pose.image,width=pose.width,height=pose.height,foot=0,
+      x=cx+(dx+leanX)*south+(bz+leanZ)*east,y=dy-(a.drop or 0)+cy,z=cz+(bz+leanZ)*south-(dx+leanX)*east,
+      jump=a.jump or 0,scale=(a.scale or 1)/focal,alpha=a.alpha or 1}
+    if person then self.people[#self.people+1]=person end
     local mirror=Ground.mirrored(sprite) and Reflections.seen(self.world,map,a)
     if mirror then
       reflect(pose,dx+leanX,still-(a.jump or 0)/6-(a.large~=nil and 0.32 or 0),
@@ -944,6 +980,8 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
         state = {id=a.emote,start=time}
         self.emotes[owner] = state
       end
+      if person then person.emote={id=a.emote,time=time-state.start,x=a.x*16+8,y=still+cy,z=a.z*16+8} end
+      if pass=="none" then return end
       self.shader:send("offset", {dx, dy + 32, dz + 5})
       bind()
       bubble(self, a.emote, sx, sy, scale, time-state.start)
@@ -991,14 +1029,9 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   if camera.far then self.shader:send("farClip", far) end
   g.pop()
   self:forget()
-  if self.edges then Shading.finish(g,self.edges,self.targets[1],kind,map,dark) end
-  self.weather:draw(map,time,base,cx*zoom*focal,(cz*sin-cy*cos)*zoom*focal)
-  if legend and legend.overlay then
-    g.push("all")
-    g.scale(2)
-    legend:overlay()
-    g.pop()
-  end
+  if self.edges and pass~="none" then Shading.finish(g,self.edges,self.targets[1],kind,map,dark) end
+  self.over = {map=map,time=time,camera=base,x=cx*zoom*focal,y=(cz*sin-cy*cos)*zoom*focal}
+  if not pass then self:overlay() end
 end
 
 return Scene
