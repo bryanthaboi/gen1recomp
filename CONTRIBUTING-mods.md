@@ -25,7 +25,7 @@ python3 tools/modkit.py scaffold my_mod --profile content
 scaffold refuses to overwrite an existing directory, and prints the next
 commands.
 
-For HeartGold and full Black, start with the API 3 event example.
+For HeartGold and Black, start with the API 3 event example.
 
 ```sh
 python3 tools/modkit.py scaffold my_journal --api 3 --games heartgold,black

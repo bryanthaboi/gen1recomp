@@ -1,6 +1,8 @@
 -- Full cartridge-backed Black session. Aletheia runs in a windowless game
 -- core, while this object owns the DS controls, renderer and player profile.
-local Base=require("src.core.Game5")
+local GameSpeed=require("src.core.GameSpeed")
+local Zoom=require("src.render.Zoom")
+local Controls=require("src.core.ds.Controls")
 local DSHost=require("src.mods.DSHost")
 local Lifecycle=require("src.core.game5.Lifecycle")
 local ModSave=require("src.core.game5.ModSave")
@@ -21,7 +23,7 @@ local DeferredWrite=require("src.core.DeferredWrite")
 local ffi=require("ffi")
 local bit=require("bit")
 local C=Client.bind()
-local Game=setmetatable({},{__index=Base})
+local Game=setmetatable({},{__index=Controls})
 Game.__index=Game
 local hz=33513982/560190
 local band,bor=bit.band,bit.bor
@@ -50,7 +52,7 @@ function Game:load()
   local Font=require("src.core.game5.Font")
   self.font,self.small=Font.new(self.cart),Font.new(self.cart,1)
   self.text=require("src.core.game5.Text").new(self.cart)
-  self.options=require("src.core.game5.Options").new(self.cart,self.font,self.small)
+  self.options=require("src.core.game5.Options").new(self.cart,self.font)
   Input:init(true)
   Bindings.apply(self.host)
   Input:reset()
@@ -94,8 +96,41 @@ end
 
 function Game:applyAudio() self.audio:apply() end
 
+function Game:applyDisplay()
+  -- Use the DS compositor but keep Black's layout independent of HeartGold.
+  local opts=setmetatable({dualScreen=self.dualScreen},{__index=self.host})
+  Preferences.apply(opts)
+  if self.touchControls then
+    self.touchControls:applyOptions(Preferences.touchControls(self.host,5))
+    self:fitPad()
+  end
+  self.field.zoom=Preferences.scale()
+end
+
+function Game:writeOptions()
+  DeferredWrite.cancel("options")
+  -- The launcher and the save system can have updated these since boot.
+  local disk=SaveData.loadOptions()
+  for _,key in ipairs({"saveSlots","cartSlots","playthroughIds"}) do self.host[key]=disk[key] end
+  local saved=SaveData.saveSessionOptions(self.host)
+  if not saved then self:notice("Could not save options.") end
+  return saved
+end
+
+function Game:notice(text)
+  self.hint,self.hintTime=text,1.3
+end
+
+local function defaultSpeed(game)
+  local override=game.skinSpeed or game.speedOverride
+  if override then return GameSpeed.clamp(override) end
+  -- Keep the movie synced to its score unless speed was explicitly changed.
+  if game.mode=="opening" then return game.titleSpeed or 1 end
+  return GameSpeed.clamp(game.host[GameSpeed.optionKey(game:speedCategory())])
+end
+
 function Game:logicSpeed()
-  return DSHost.speed(self,Base.logicSpeed)
+  return DSHost.speed(self,defaultSpeed)
 end
 
 function Game:speedCategory()
@@ -105,6 +140,16 @@ function Game:speedCategory()
       and "menu" or "battle"
   end
   return self.mode=="menu" and "menu" or "overworld"
+end
+
+function Game:_cycleSpeed(dir)
+  local speed=GameSpeed.step(self.host[GameSpeed.optionKey(self:speedCategory())],dir)
+  if self.mode=="opening" then self.titleSpeed=speed end
+  for _,category in ipairs(GameSpeed.CATEGORIES) do
+    self.host[GameSpeed.optionKey(category)]=speed
+  end
+  self:notice("Game speed   "..GameSpeed.levelLabel(speed))
+  self:writeOptions()
 end
 
 function Game:quickSaveAllowed()
@@ -276,7 +321,11 @@ end
 function Game:toggleScreens(deferWrite)
   clearPen(self)
   Single.reset(self)
-  Base.toggleScreens(self,deferWrite)
+  self.dualScreen=not self.dualScreen
+  if type(self.host.game5)~="table" then self.host.game5={} end
+  self.host.game5.dualScreen=self.dualScreen
+  self:applyDisplay()
+  if not deferWrite then self:writeOptions() end
 end
 
 local function waiting(game)
@@ -289,7 +338,8 @@ function Game:openRecomp()
   if waiting(self) then self.pendingMenu=true return end
   self:clearInput()
   self.audio:pause(true)
-  Base.openRecomp(self)
+  self.menu.recomp=require("src.core.game5.Recomp").new(self)
+  self.audio:effect(1356)
 end
 
 function Game:closeRecomp()
@@ -586,7 +636,9 @@ function Game:fitPad()
     self.androidView=Android.fit(self)
     if self.androidView then return end
   end
-  Base.fitPad(self)
+  if not self.dualScreen then return self.touchControls:keepClear() end
+  local x,y,s=Preferences.viewport(true)
+  self.touchControls:keepClear(x,y+384*s,512*s,384*s)
 end
 
 local function hudViewport(game)
@@ -622,6 +674,18 @@ function Game:draw()
   self.touchControls:draw()
 end
 
+function Game:zoomStep(dir)
+  if self.mode~="field" then return end
+  Preferences.zoom(self.host,dir)
+  self.field.zoom=Preferences.scale()
+  self:notice("Zoom   "..Zoom.offsetLabel(self.host.zoom))
+  DeferredWrite.schedule("options",function() self:writeOptions() end)
+end
+
+function Game:wheelmoved(_,y)
+  if y~=0 then self:zoomStep(y>0 and 1 or -1) end
+end
+
 function Game:keypressed(key,isrepeat,scancode)
   -- The bundled Android SDL backend translates AC_BACK to Escape,
   -- while a physical Escape key remains a regular DS binding.
@@ -655,12 +719,15 @@ function Game:keypressed(key,isrepeat,scancode)
     -- Closing a profile or leaving the game must take two deliberate
     -- presses. A held key can repeat even while a warning is onscreen.
     if isrepeat and (key=="f9" or key=="f10") then return end
-    if key=="f3" then return self:exportSave()
+    if key=="f1" then return self:quickSave()
+    elseif key=="f2" then return self:quickLoad()
+    elseif key=="f3" then return self:exportSave()
     elseif key=="f4" and not self.menu.recomp and not isrepeat and Transfer.ready(self) then
       return Transfer.request(self)
     elseif key=="f5" then
       if self.menu.recomp then return self:closeRecomp() end
       return self:openRecomp()
+    elseif key=="f6" then return self:toggleScreens()
     elseif key=="f7" and not self.dualScreen and not self.menu.recomp and not self.loading then
       if isrepeat then return end
       Single.toggle(self)
@@ -671,13 +738,26 @@ function Game:keypressed(key,isrepeat,scancode)
     elseif key=="f9" and not self.menu.recomp then return Local.finish(self)
     elseif key=="f10" then return self:leave()
     end
+    local hot=Input.hotkeyKey(key)
+    if hot=="1" or hot=="0" then return self:_cycleSpeed(hot=="1" and 1 or -1) end
+    if hot=="4" then return self:zoomStep() end
+    if key=="-" or key=="kp-" then return self:zoomStep(-1) end
+    if key=="=" or key=="+" or key=="kp+" then return self:zoomStep(1) end
   end
-  Base.keypressed(self,key)
+  Input:keypressed(key)
 end
 
 function Game:keyreleased(key)
   if key=="m" then self.micHeld=nil end
-  Base.keyreleased(self,key)
+  Controls.keyreleased(self,key)
+end
+
+function Game:joystickadded() Input:joysticksChanged() end
+function Game:joystickremoved()
+  Input:joysticksChanged()
+  Input:reset()
+  self.route=nil
+  if self.touchControls then self.touchControls:joystickremoved() end
 end
 
 function Game:point(id,x,y,drag)
@@ -819,7 +899,8 @@ function Game:skinAction(action,pressed)
     if self.menu.recomp then return self:closeRecomp() end
     self.route=nil
     self.latch.start=4
-  else Base.skinAction(self,action,pressed) end
+  elseif action=="fast_forward_hold" then self.skinSpeed=pressed and 4 or nil
+  elseif pressed and action=="fast_forward_toggle" then self:_cycleSpeed(1) end
 end
 
 function Game:focus(active)
@@ -833,6 +914,7 @@ function Game:focus(active)
   self.debt,self.audioDebt=0,0
 end
 Game.visible=Game.focus
+function Game:onResume() self:focus(true) end
 
 function Game:reset()
   if self.done then return end

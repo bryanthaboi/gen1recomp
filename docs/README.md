@@ -13,7 +13,7 @@ editor, and developer setup live on the
 - [Running from source](guides/running-from-source.md)
 - [New features](new-features.md): what this port adds over the originals
 - [HeartGold](heartgold.md)
-- [Black](black.md) and its separate [Route 1 preview](black-preview.md)
+- [Black](black.md) and [runtime setup](black.md#if-black-wont-start)
 - [Building and testing HeartGold and Black together](johto-unova.md)
 - [Black playtest results](black-testing.md)
 - [HeartGold test guest](heartgold-orbstack.md): the Linux container for its picture tests

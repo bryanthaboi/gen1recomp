@@ -1,7 +1,7 @@
 # Native modding
 
 Use [Portable API 3](#portable-api-3) across generations. For HeartGold
-and full Black, start with the [DS capability matrix](mod-api-ds.md) and
+and Black, start with the [DS capability matrix](mod-api-ds.md) and
 the [combined build guide](johto-unova.md). The API 1 and 2 reference
 below applies to Gen 1–3.
 

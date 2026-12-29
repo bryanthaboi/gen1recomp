@@ -36,8 +36,7 @@ function Sites.generations(path)
       or path:find("/gen4/", 1, true) or path == "src/mods/Gen4Compat.lua" then
     return { [4] = true }
   end
-  if path:find("game5", 1, true) or path:find("Game5", 1, true)
-      or path:find("/gen5/", 1, true) then
+  if path:find("game5", 1, true) or path:find("/gen5/", 1, true) then
     return { [5] = true }
   end
   if path == "src/link/LinkBattle.lua" or path == "src/render/BattleTransition.lua" then

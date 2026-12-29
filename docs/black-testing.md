@@ -181,8 +181,7 @@ reference. The two systems can exchange raw 512 KiB game saves.
   In a field save with a test card, M held across the overwrite prompt
   supplied 59 ticks of sound. Saving and reloading returned to the field.
   No physical microphone was used.
-* The source launcher recognized a compatible local build. A different
-  transport header and a standalone archive both kept the preview path.
+* The source launcher recognized a compatible local build.
   The launcher tests covered import, boot, both screens, mouse, touch,
   gamepad, button remapping, zoom, quick save and reload, a return to
   the launcher and launching Black again. Save tests included a rejected

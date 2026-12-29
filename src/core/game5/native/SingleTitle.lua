@@ -1,6 +1,6 @@
 -- ov088 scrolls a list taller than the upper LCD. The missing rows aren't
--- on the lower LCD. Use the same cartridge frames and messages as the
--- preview, keeping the live trainer, location and counters on Continue.
+-- on the lower LCD. Draw the cartridge frames and messages around the
+-- live trainer, location and counters on Continue.
 local Art=require("src.core.game4.UiArt")
 local Title=require("src.core.game5.menu.Title")
 local bit=require("bit")

@@ -146,8 +146,7 @@ local function moduleGeneration(name)
       or name == "src.core.Game4" then
     return 4
   end
-  if name:find("^src%.[%w_]+%.game5%.") or name:find("^src%.[%w_]+%.gen5%.")
-      or name == "src.core.Game5" then
+  if name:find("^src%.[%w_]+%.game5%.") or name:find("^src%.[%w_]+%.gen5%.") then
     return 5
   end
   return nil

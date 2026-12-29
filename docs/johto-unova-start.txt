@@ -8,7 +8,7 @@ Open the launcher on Apple silicon
    Drop the corresponding .nds file on the launcher or use the file picker.
    HeartGold needs the 128 MiB US release. Black needs the untrimmed
    256 MiB English USA/Europe release. Neither cartridge is included.
-3. Use Play HeartGold or Play Black. The first launch prepares private
+3. Click the cartridge to play. The first launch prepares private
    game data. If you have an older HeartGold cache, import the ROM once
    more. Keep your Black cartridge file available during setup.
 

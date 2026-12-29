@@ -702,6 +702,24 @@ function bootGame(version, cartId, opts)
   if require("src.core.RequireGuard").repair() then
     print("boot: restored love.filesystem searcher (see #2001)")
   end
+  -- Shortcuts and scripted runs can bypass the launcher's Play button.
+  -- Resolve the worker before mounting the cache or changing save scope.
+  version = version or os.getenv("POKEPORT_VERSION") or "red"
+  local blackRuntime
+  if version == "black" then
+    local reason
+    blackRuntime, reason = require("src.core.game5.native.Client").locate()
+    if not blackRuntime then
+      require("src.core.Logger").error("Cannot start Black: %s", reason)
+      launchedIntoGame = false
+      if os.getenv("POKEPORT_DRIVER") or os.getenv("POKEPORT_AUTOPILOT") then
+        love.event.quit(1)
+      else
+        Importer = makeLauncher({ initialTab = "black" })
+      end
+      return
+    end
+  end
   local recovered, recoveryError, recoveryNotice = require("src.box.Transaction").recover(
     require("src.core.SaveData").persistenceFs())
   if recoveryNotice then require("src.core.Logger").warn("%s", recoveryNotice) end
@@ -720,14 +738,14 @@ function bootGame(version, cartId, opts)
   -- requires generated data, so data/generated + assets/generated resolve
   -- to that version's files.
   local GameVersion = require("src.core.GameVersion")
-  GameVersion.set(version or os.getenv("POKEPORT_VERSION") or "red")
+  GameVersion.set(version)
   local CacheFs = require("src.import.CacheFs")
   -- Keep CacheFs.prefix aligned for any CacheFs.read fallback during Data:load
   -- (Blue/Yellow/Gold caches live under blue/ / yellow/ / gold/).
   CacheFs.prefix = GameVersion.cachePrefix()
   CacheFs.mountVersion(GameVersion.get())
   -- Scripted runs can supply POKEPORT_CART independently of the selected
-  -- version. Never scope a preview's save or options to a custom cart.
+  -- version. Never scope DS saves or options to a custom cart.
   if not GameVersion.isStandard(GameVersion.get()) then cartId = nil end
   local cartHash, cartSpeeds, cartOptions
   if cartId then
@@ -767,12 +785,7 @@ function bootGame(version, cartId, opts)
   local loadOpts = { arena = arena, cartId = cartId, onExit = opts.onExit }
   if GameVersion.generation() == 5 then
     require("src.core.Strings").load({})
-    local runtime = require("src.core.game5.native.Client").locate()
-    if runtime then
-      Game = require("src.core.game5.native.Game").new(runtime, opts.rom or blackRom)
-    else
-      Game = require("src.core.Game5").new()
-    end
+    Game = require("src.core.game5.native.Game").new(blackRuntime, opts.rom or blackRom)
     Game.returnToLauncher = function() pendingLauncherReturn = { tab = "black" } end
     Game:load()
   elseif GameVersion.generation() == 4 then

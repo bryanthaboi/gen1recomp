@@ -9,7 +9,7 @@ local pending="gen5/black/first-launch.bin"
 local home="saves/black/full"
 
 -- Only the worker validates and switches saves. The launcher can identify
--- the selected file without opening it or touching the Route 1 preview.
+-- the selected file without opening it or reading legacy saves.
 function Client.selectedSave()
   local fs=love.filesystem
   local dir=home.."/saves/"
@@ -32,57 +32,74 @@ local function platform()
   return jit.os:lower().."-"..jit.arch,jit.os=="OSX" and ".dylib" or ".so"
 end
 
--- A source checkout and the packaged launcher use the same local build.
--- Match the transport header before offering Play Black in a checkout.
--- Do this once per source directory, outside the launcher's draw loop.
+local function installed(root,ext)
+  return readable(root.."/black-core") and readable(root.."/libblack"..ext)
+end
+
+local function header(path)
+  local file=io.open(path,"rb")
+  if not file then return end
+  local bytes=file:read("*a")
+  file:close()
+  return bytes
+end
+
+-- Check the transport header once per checkout, outside the draw loop.
+-- An incomplete or older standalone build must not hide a matching bundle.
 local checkedSource,buildRoot
-local function sourceBuild(source,target)
+local function sourceBuild(source,target,ext)
   if checkedSource==source then return buildRoot end
   checkedSource,buildRoot=source,nil
   if not readable(source.."/scripts/build_black.py") then return end
-  local root=source.."/dist/Black-Unova/black-runtime/"..target
-  local function header(path)
-    local file=io.open(path,"rb")
-    if not file then return end
-    local bytes=file:read(16384)
-    file:close()
-    return bytes
-  end
   local expected=header(source.."/src/core/game5/native/wire.h")
-  if expected and header(root.."/wire.h")==expected then buildRoot=root end
-  return buildRoot
+  if not expected then return end
+  for _,bundle in ipairs({"Black-Unova","Johto-Unova"}) do
+    local root=source.."/dist/"..bundle.."/black-runtime/"..target
+    if installed(root,ext) and header(root.."/wire.h")==expected then
+      buildRoot=root
+      return root
+    end
+  end
 end
 
 -- Only use explicit paths in the installation or source tree. Never
 -- search a mounted cart, save overlay, mod directory or loader path.
 function Client.locate()
-  if os.getenv("POKEPORT_BLACK_PREVIEW")=="1" then return end
   if love and love.system and love.system.getOS and love.system.getOS()=="Android" then
     local dir=os.getenv("POKEPORT_ANDROID_LIB_DIR")
     if dir and dir:sub(1,1)=="/" then
       local core,lib=dir.."/libblackcore.so",dir.."/libblack.so"
       if readable(core) and readable(lib) then return {core=core,lib=lib,android=true} end
     end
-    return
+    return nil,"Black requires the Android build with the Black runtime. Install the HeartGold + Black APK."
   end
   local target,ext=platform()
-  if not target then return end
+  if not target then return nil,"The Black runtime is unavailable on this platform." end
   local root=os.getenv("POKEPORT_BLACK_RUNTIME")
-  if not root or root=="" then
+  if root and root~="" then
+    if not installed(root,ext) then
+      return nil,"Set POKEPORT_BLACK_RUNTIME to the absolute path of a complete Black runtime, then restart."
+    end
+  else
     local fs=love and love.filesystem
-    if not (fs and fs.getSource and fs.getSourceBaseDirectory) then return end
+    if not (fs and fs.getSource and fs.getSourceBaseDirectory) then
+      return nil,"Set POKEPORT_BLACK_RUNTIME to the absolute path of the Black runtime."
+    end
     local source=fs.getSource()
     local packaged=source:match("%.love$") or (fs.isFused and fs.isFused())
     local base=packaged and fs.getSourceBaseDirectory() or source
     root=base.."/black-runtime/"..target
-    if not packaged and not readable(root.."/black-core") then
-      root=sourceBuild(source,target)
-      if not root then return end
+    if not installed(root,ext) then
+      if packaged then
+        return nil,"Black runtime missing. Open the complete Unova package with black-runtime beside the .love file."
+      end
+      root=sourceBuild(source,target,ext)
+      if not root or not installed(root,ext) then
+        return nil,"Black needs a matching runtime. Run python3 scripts/build_black.py and restart the launcher."
+      end
     end
   end
-  local core=root.."/black-core"
-  local lib=root.."/libblack"..ext
-  if readable(core) and readable(lib) then return {core=core,lib=lib} end
+  return {core=root.."/black-core",lib=root.."/libblack"..ext}
 end
 
 local function bind()

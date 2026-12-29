@@ -98,7 +98,8 @@ if grep -Eq '^(data|assets)/generated/[^/]+|^(data|assets)/generated/.+/' "$LIST
 fi
 
 for required in tools/save-editor/App.lua tools/save-editor/Kit.lua \
-                src/core/Game5.lua src/core/game5/View.lua src/core/game5/field/Route.lua \
+                src/core/game5/native/Game.lua src/core/game5/native/Single.lua \
+                src/core/game5/native/SingleTitle.lua src/core/game5/menu/Title.lua \
                 src/import/RomExtractorGen5.lua src/import/gen5/Cart.lua \
                 src/core/game5/native/wire.h src/core/game5/native/Client.lua \
                 src/core/game4/FieldMenu.lua src/core/game4/Bag.lua \

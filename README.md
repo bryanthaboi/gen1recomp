@@ -11,10 +11,10 @@ Press **F6** to switch between one screen and two stacked screens.
   Pokémon League, Kanto and Red on Mt. Silver. External link play is unavailable.
 - [Black](docs/black.md) uses Aletheia and Eidos with the Lua launcher.
   The [playtest notes](docs/black-testing.md) cover the story, both credits
-  sequences and postgame activities. Without the native runtime, the
-  launcher offers a [Route 1 preview](docs/black-preview.md) with a separate save.
+  sequences and postgame activities. Black requires the
+  [native runtime](docs/black.md#build-from-source).
 
-HeartGold and the full Black runtime support [API 3 mods](docs/mod-api-ds.md)
+HeartGold and Black support [API 3 mods](docs/mod-api-ds.md)
 that explicitly target them. Select a game in the launcher and open **Mods**
 to manage it. Try the [DS Step Journal](mods/examples/example_ds_journal/).
 
@@ -111,9 +111,9 @@ imported side by side. Gen 2 support is still under construction.
 4. Repeat for any other game you own. Each one gets its own tab in the launcher.
 
 For the DS games, choose **Games → HeartGold** or **Games → Black** and
-select the matching untrimmed `.nds` file. Choose **Play HeartGold** or
-**Play Black** once the import finishes. If you see **Play preview**, see
-the [Black build instructions](docs/black.md#build-from-source).
+select the matching untrimmed `.nds` file. Press the cartridge to play
+once the import finishes. If Black can't start, check the
+[runtime setup](docs/black.md#if-black-wont-start).
 
 Only the canonical US English ROMs below are accepted. The importer checks the
 SHA-1 before creating any game data. FireRed, LeafGreen, Ruby, Sapphire, and Emerald support is in beta.

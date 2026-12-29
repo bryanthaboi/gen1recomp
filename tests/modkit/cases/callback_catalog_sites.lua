@@ -71,7 +71,7 @@ end
 for gen in pairs(DS_VERSIONS) do
   local only = { [gen] = true }
   for _, path in ipairs({
-    "src/core/Game" .. gen .. ".lua",
+    gen == 5 and "src/core/game5/native/Game.lua" or "src/core/Game4.lua",
     "src/core/game" .. gen .. "/Lifecycle.lua",
     "src/world/game" .. gen .. "/WorldAPI.lua",
     "src/import/gen" .. gen .. "/Cart.lua",

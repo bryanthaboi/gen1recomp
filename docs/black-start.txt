@@ -7,7 +7,7 @@ Getting started on Apple silicon
 2. Open “Open Launcher.command” and choose Games → Black. Select the
    untrimmed English USA/Europe Pokémon Black cartridge file (.nds,
    256 MiB). The cartridge is required and is not included.
-3. Choose Play Black. The first launch prepares game data locally.
+3. Click the Black cartridge. The first launch prepares game data locally.
    For a new adventure, choose New Game at the title.
 
 Play Black.command starts the imported game directly. Play Black - Dual

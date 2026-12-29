@@ -1100,14 +1100,14 @@ end
 local function cartridgeButton(imp, x, y, w, h, key, skin, action, version)
   local state = cartridgeState(imp, skin.cacheKey)
   markNoDrag(imp, x, y, w, h)
-  local focused = Kit.focusable(key, x, y, w, h)
-  local hot = Kit.hover(x, y, w, h)
+  local focused = action and Kit.focusable(key, x, y, w, h)
+  local hot = action and Kit.hover(x, y, w, h)
   local active = state.active
   local cx, cy = x + w / 2, y + h / 2
 
   triggerLongPress(imp, x, y, w, h, version)
 
-  if Kit.mouseClicked and Kit.hit(x, y, w, h) and not Kit.blockClicks then
+  if action and Kit.mouseClicked and Kit.hit(x, y, w, h) and not Kit.blockClicks then
     if Kit.mouseDown then
       state.active = true
       state.startX, state.startY = Kit.mouseX, Kit.mouseY
@@ -1135,7 +1135,7 @@ local function cartridgeButton(imp, x, y, w, h, key, skin, action, version)
       end
       state.lastDragX, state.lastDragY = Kit.mouseX, Kit.mouseY
     else
-      if not state.dragged then queueAction(imp, key, action) end
+      if action and not state.dragged then queueAction(imp, key, action) end
       state.active, active = nil, false
       state.dragged = nil
     end
@@ -1198,7 +1198,7 @@ local function cartridgeButton(imp, x, y, w, h, key, skin, action, version)
 
   Kit._audit("control", x, y, w, h, key)
 
-  if not state.active and Kit._activateId == key then
+  if action and not state.active and Kit._activateId == key then
     queueAction(imp, key, action)
   end
 
@@ -2410,18 +2410,24 @@ local function buildCartCard(imp, x, y, w, m, version)
   return h
 end
 
--- Black's full runtime owns its .sav files. Its title screen handles
--- importing and switching slots. SaveData.listSlots("black") would show
--- unrelated Route 1 preview saves here.
+-- Black's native title screen handles importing and switching .sav slots.
+-- Keep ROM management available even when the runtime is missing.
 local function buildBlackSaveCard(imp, x, y, w, m, ready, black)
   local pad, gap = math.floor(14 * m.s), math.floor(8 * m.s)
   local px, iw = x + pad, w - 2 * pad
+  if not black.runtime then
+    local help = Strings(black.runtimeError)
+    local offset = Kit.textHeight("button") + gap
+    local h = 2 * pad + offset + Kit.wrapHeight("small", help, iw)
+    Kit.card(x, y, w, h)
+    Kit.textBold("button", Strings("Black runtime required"), px, y + pad, PAL.heading)
+    Kit.textWrapped("small", help, px, y + pad + offset, iw, PAL.red)
+    return h
+  end
   local notice = imp.saveNotice.black
-  local help = not black.runtime and Strings("Save in the field menu and choose Continue on the title screen. Route 1 preview saves are separate from the full game.")
-    or black.runtime.android and Strings("Tap Import .sav on the title screen to add a save. Use the arrows on Continue to switch slots.")
+  local help = black.runtime.android and Strings("Tap Import .sav on the title screen to add a save. Use the arrows on Continue to switch slots.")
     or Strings("Drop a 512 KiB .sav on New Game or Continue to import it. Use Left or Right on Continue to switch slots.")
-  local title = black.slot and Strings("Save slot %d", black.slot)
-    or black.runtime and Strings("Cartridge saves") or Strings("Route 1 preview")
+  local title = black.slot and Strings("Save slot %d", black.slot) or Strings("Cartridge saves")
   local folder = black.dir and not imp.android and not LauncherView.inboxImport(imp)
   local headingH = Kit.textHeight("button")
   local headH = folder and m.btnH or headingH
@@ -2466,7 +2472,8 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
   local ds = info and info.cartShape == "nds"
   if version == "black" and not imp._blackLauncher then
     local client = require("src.core.game5.native.Client")
-    local black = { runtime = client.locate() }
+    local black = {}
+    black.runtime, black.runtimeError = client.locate()
     if black.runtime then black.slot, black.dir = client.selectedSave() end
     imp._blackLauncher = black
   end
@@ -2475,6 +2482,7 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
   local gameName = skin.name or (info and (info.launcherName or info.displayName))
     or tostring(version)
   local ready = (not locked) and imp.ready[version] or false
+  local playable = ready and (version ~= "black" or imp._blackLauncher.runtime ~= nil)
   local gap = math.floor(8 * m.s)
   local titleH = Kit.textHeight("title")
   local tagH = Kit.textHeight("micro") + math.floor(10 * m.s)
@@ -2482,8 +2490,8 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
     or imp.baseRoms and imp.baseRoms[version] and Strings("ROM FOUND")
     or locked and Strings("COMING SOON") or Strings("ROM REQUIRED")
   local statusColor = ready and PAL.green or locked and PAL.steel or PAL.yellow
-  if version == "black" and not imp._blackLauncher.runtime and ready then
-    status, statusColor = Strings("Route 1 preview"), PAL.yellow
+  if ready and not playable then
+    status, statusColor = Strings("Runtime required"), PAL.yellow
   end
   local statusW = Kit.textWidth("micro", status) + 18 * m.s
   local nameW = Kit.textWidth("title", gameName)
@@ -2495,7 +2503,7 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
   local sy = y + (titleH - tagH) / 2
   if not inline then tx, sy = x, y + titleH + math.floor(4 * m.s) end
   Kit.tag(tx, sy, statusW, tagH, status, statusColor)
-  if ready then
+  if playable then
     local hx = tx + statusW + gap
     Kit.text("micro", Kit.ellipsize("micro", Strings("(PRESS THE CART TO PLAY)"), math.max(0, x + w - hx)),
       hx, sy + (tagH - Kit.textHeight("micro")) / 2, PAL.muted)
@@ -2556,7 +2564,7 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
     end
     local cartX = lx + math.floor((cartAreaW - cartW) / 2)
     cartridgeButton(imp, cartX, ly, cartW, cartH, "play-" .. version,
-      skin, function() imp:play(version, true) end, version)
+      skin, playable and function() imp:play(version, true) end, version)
     btn(imp, lx + lw - mgW, ly, mgW, mgW, "manage-" .. version, "", {
       face = "invert", icon = "pencil",
       action = function() imp._gameManage = version end,
@@ -5572,6 +5580,7 @@ local function buildGameManageModal(imp, m)
   -- open, and both already print their own transfer hint on the slot card.
   local canOpenFolder = saveDir and not imp.android and not LauncherView.inboxImport(imp)
   local canWebClip = ready and webClipAvailable(imp)
+    and (version ~= "black" or (imp._blackLauncher and imp._blackLauncher.runtime))
   local webClipKey = tostring(version) .. ":" .. tostring(cartId or "")
   local webClipNotice = imp._webClipNotice
   if not webClipNotice or webClipNotice.key ~= webClipKey then webClipNotice = nil end

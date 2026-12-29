@@ -312,8 +312,8 @@ function Transfer:draw(screen)
         #rows==0 and "Return without any Pokémon?" or "Send this selection to Black?",91)
       block(small,"Your source file will stay unchanged.",116)
     end
-    ui.buttons:draw(ui.strings[34],0,144,128,self.yes)
-    ui.buttons:draw(ui.strings[35],128,144,128,not self.yes,true)
+    ui.buttons:draw(game.text:get(29,34),0,144,128,self.yes)
+    ui.buttons:draw(game.text:get(29,35),128,144,128,not self.yes,true)
     if self.message then block(small,self.message,171) end
     return
   end

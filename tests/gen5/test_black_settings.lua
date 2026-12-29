@@ -1,16 +1,19 @@
--- No ROM required. Exercise the same settings, controller and save paths as
--- the live preview, with LÖVE's storage replaced by an in-memory filesystem.
+-- Exercise the host with native input and reply structures and in-memory
+-- LÖVE storage. No cartridge, worker, graphics context or audio device.
+local ok,ffi=pcall(require,"ffi")
+if not ok then print("Black settings need LuaJIT") return end
+local C=require("src.core.game5.native.Client").bind()
 love=require("tests.love_stub")
 local T=require("tests.harness").suite("Black Gen1Recomp settings")
-local Game=require("src.core.Game5")
+local Game=require("src.core.game5.native.Game")
+local Audio=require("src.core.game5.native.Audio")
+local Bindings=require("src.core.game5.native.Bindings")
 local Save=require("src.core.SaveData")
 local Deferred=require("src.core.DeferredWrite")
 local Prefs=require("src.core.game4.Preferences")
 local Launcher=require("src.import.LauncherSettings")
 local Volume=require("src.core.ds.Volume")
 local Touch=require("src.core.TouchControls")
-local Menu=require("src.core.game5.Menu")
-local Profile=require("src.core.game5.Profile")
 require("src.core.GameVersion").set("black")
 local opts=Save.defaultOptions()
 opts.lastVersion,opts.performance="black","high"
@@ -31,42 +34,29 @@ T.eq(Volume.get({musicVol=3,sfxVol=6},5,"musicVol"),3,"inherit other shared leve
 
 local g=Game.new()
 g.host,g.dualScreen=Save.loadOptions(),true
-g.menu=Menu.new()
-g.player=Profile.new()
-g.player.name="Test"
-local ticks,seconds,sounds,mix=0,0,{}
-local function noop() end
-g.field={tile=function() return "floor" end,clearAnimation=noop}
-g.audio={
-  applyOptions=function(_,_,settings) mix=settings end,
-  update=function(_,dt,stepped) assert(stepped);seconds=seconds+dt end,
-  advance=function() ticks=ticks+1 end,
-  effect=function(_,id) sounds[#sounds+1]=id end,
-  play=noop,pause=noop,stop=noop,
-}
-g.menu.audio=g.audio
-g.battle={mode="message"}
+local f,input=ffi.new("BlackFrame"),ffi.new("BlackInput")
+local field=C.BLACK_IN_GAME+C.BLACK_FIELD+C.BLACK_FREE
+g.native={frame=f,input=input}
+g.loading=false
+g.audio=Audio.new(g)
 g.input:init(true)
-g.input:applyBindings(g.host.bindings)
+Bindings.apply(g.host)
 g:applyDisplay()
-g:applyAudio()
-T.eq(mix.musicVol,4,"live player uses the launcher's initial level")
-g.mode="opening"
+T.eq(input.music,4,"live player uses the launcher's initial level")
 T.eq(g:logicSpeed(),1,"movie starts synced to its score")
-g:scene("field")
 local function tap(k)
   g:keypressed(k)
   g:keyreleased(k)
-  g:update(1/60)
+  if g.menu.recomp then g:menuStep(1/60) else g:keys() end
 end
-g:update(1/60)
-T.eq(ticks,2,"two overworld ticks")
-T.eq(seconds,1/60,"one audio device update")
-g.mode="battle"
+f.flags=C.BLACK_IN_GAME+C.BLACK_BATTLE
+g:syncMode()
 T.eq(g:logicSpeed(),4,"battle event timing")
-g.battle.mode="commands"
+f.battle_screen=1
 T.eq(g:logicSpeed(),1,"command menu timing")
-g.mode="field"
+f.flags=field
+g:syncMode()
+T.eq(g:logicSpeed(),2,"overworld timing")
 g:gamepadaxis(nil,"triggerright",1)
 g:gamepadaxis(nil,"triggerright",1)
 g:gamepadaxis(nil,"triggerright",0)
@@ -81,7 +71,8 @@ g:wheelmoved(0,1)
 T.check(g.field.zoom>1,"wheel changes field projection")
 Deferred.flush("options")
 T.eq(Save.loadOptions().zoom,1,"zoom persists")
-tap("escape")
+f.flags=C.BLACK_IN_GAME+C.BLACK_X_MENU+C.BLACK_RECOMP_BUTTON
+g:syncMode()
 tap("tab")
 local r=g.menu.recomp
 T.eq(r:top().view[1].id,"group.speed","Select opens RECOMP")
@@ -113,11 +104,11 @@ T.check(g.dualScreen and not Save.loadOptions().dualScreen,"F6 keeps HeartGold i
 for _=1,4 do tap("down") end
 click(200,156)
 for _=1,4 do click(150,36) end
-T.eq(mix.musicVol,0,"live music mute")
+T.eq(input.music,0,"live music mute")
 click(230,36)
 click(150,60)
-T.eq(mix.musicVol,1,"unmute applies immediately")
-T.eq(mix.sfxVol,3,"independent SFX")
+T.eq(input.music,1,"unmute applies immediately")
+T.eq(input.effects,3,"independent SFX")
 local disk=Save.loadOptions()
 T.eq(disk.blackMusicVol,1,"Black volume persisted")
 T.eq(disk.musicVol,0,"shared volume intact")
@@ -129,29 +120,30 @@ for _=1,3 do tap("up") end
 click(190,108)
 tap("z")
 tap("1")
-T.eq(Save.loadOptions().bindings.up.key,"1","capture beats speed hotkey")
+T.eq(Save.loadOptions().game5.bindings.up.key,"1","Black binding capture beats speed hotkey")
 tap("x")
 tap("x")
 T.check(not g.menu.recomp and g.mode=="menu","Back returns to the native menu")
-tap("x")
+f.flags=field
+g:syncMode()
 tap("f1")
-T.eq(g.hint,"Game saved","quick save")
-g.player.money=11
-g.motion={}
-g:keypressed("f2")
-T.eq(g.player.money,11,"cannot load during a step")
-g.motion=nil
+T.eq(g.request,C.BLACK_SAVE,"quick save requests a cartridge write")
+g.request=nil
+f.flags=field+C.BLACK_MOVING
+tap("f2")
+T.eq(g.request,nil,"cannot load during a step")
+f.flags=field
 g.route={}
-g:keypressed("f1")
+tap("f1")
+T.eq(g.request,nil,"cannot save during a route")
 g.route=nil
 tap("f2")
-T.eq(g.player.money,3000,"reload skips save attempted during a route")
-T.eq(g.player.options,nil,"options kept out of the profile")
-T.eq(g.host.blackMusicVol,1,"quick load retains host preferences")
+T.eq(g.request,C.BLACK_LOAD,"quick load requests the cartridge save")
 Touch:init()
 Touch:applyOptions(Prefs.touchControls(g.host,5))
 local names={}
 for i,c in ipairs(Touch:hotbarItems()) do names[i]=c.label end
 T.eq(table.concat(names,","),"SAVE,LOAD,SPEED,ZOOM,SCREENS","Black key bar")
-g:reset()
+g.audio:stop()
+Prefs.reset()
 T.finish()
