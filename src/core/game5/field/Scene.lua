@@ -869,7 +869,10 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       -- The actor quad puts feet near its lower edge. Use its center
       -- instead for FLDEFF_GRASS's 32x32 billboard, nine units high.
       shader:send("raise",-13)
-      shader:send("tone",tone)
+      -- short_grass_wi and long_grass_wi share the material of the ground.
+      local blade=Light.level(lamps,1,{25,25,25},{31,31,31},{0,0,0},{0,1,0})
+      for i,c in ipairs(blade) do blade[i]=c>0 and 2*c+1 or 0 end
+      shader:send("tone",blade)
       Effects.grass(self.grass,time,function(gx,gy,index)
         self.quad:setTexture(self:effect(season,index))
         local ground=cam and elevation or Forest.height(self.field,p,gx,gy)
