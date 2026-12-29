@@ -1,4 +1,5 @@
 local Art = require("src.core.game4.UiArt")
+local DSArt = require("src.mods.DSArt")
 local Inventory = require("src.core.game4.Inventory")
 local Widgets = require("src.core.game4.battle.Widgets")
 local Panels = require("src.core.game4.battle.PanelInput")
@@ -170,7 +171,7 @@ local function drawParty(self,ui)
     if not mon.egg then
       Widgets.partyBar(x+64,y+25,mon,self.partyColors,hpInks)
       if mon.status or mon.hp==0 then ui:status(mon,x+8,y+32)
-      else
+      elseif DSArt.level(mon,"party") then
         for n=0,1 do love.graphics.draw(ui.numbers,ui.digits[11+n],x+8+n*8,y+32) end
         ui:number(mon.level,x+24,y+32)
       end
@@ -187,8 +188,10 @@ local function summary(self,ui,mon)
   local base = mon.growth.u32(4*mon.level)
   local target = mon.growth.u32(4*math.min(100,mon.level+1))
   local xp = mon.experience or base
-  ui.normal:draw(ui.text:message(6,23),8,32,self.summaryInk)
-  ui.normal:draw(tostring(mon.level),40,32,self.summaryInk)
+  if DSArt.level(mon,"summary") then
+    ui.normal:draw(ui.text:message(6,23),8,32,self.summaryInk)
+    ui.normal:draw(tostring(mon.level),40,32,self.summaryInk)
+  end
   ui.normal:draw(ui.text:message(6,25),8,48,white)
   ui.normal:draw(tostring(target-xp),147,48,{align="right"})
   ui:expBar(80,66,64,xp-base,target-base)

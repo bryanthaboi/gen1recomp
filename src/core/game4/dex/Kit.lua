@@ -223,8 +223,8 @@ function Kit:footprint(species,x,y)
 end
 
 -- pose is one of Portrait's, for a picture that moves. pid is for Spinda.
-function Kit:picture(species,form,back,female,shiny,pose,pid)
-  return Portrait.get(self.cart,Forms.look(species,form,pid),back,pose or 1,female,shiny)
+function Kit:picture(species,form,back,female,shiny,pose,pid,kind,mon)
+  return Portrait.get(self.cart,Forms.look(species,form,pid),back,pose or 1,female,shiny,kind or "dex",mon)
 end
 
 function Kit:lift(species,form,female)

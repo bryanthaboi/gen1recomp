@@ -1,5 +1,6 @@
 -- Items the player uses in battle, and catching.
 -- These functions belong to every battle (see Encounter.lua).
+local DSMenus = require("src.mods.DSMenus")
 local Animation = require("src.core.game4.battle.Animation")
 local Carry = require("src.core.game4.battle.Carry")
 local Capture = require("src.core.game4.battle.Capture")
@@ -261,6 +262,14 @@ end
 -- other items work while the commands are given, after the others have made
 -- up their minds.
 function BagUse:useItem(id,index,move)
+  if Inventory.count(self.player,id)<1 then return false end
+  local target=not Medicine.listed(self.cart,id,2) and self.player.party[index or self.active] or nil
+  local used,claimed=DSMenus.useItem(self.game,self,id,target,function(item) return self:_useItem(item,index,move) end)
+  if claimed and self.panel and self.panel.page then self.panel:_openBag() end
+  return used or claimed
+end
+
+function BagUse:_useItem(id,index,move)
   if Inventory.count(self.player,id)<1 then return false end
   if Medicine.listed(self.cart,id,2) then return self:_throw(id,item(self,id)) end
   if id==63 or id==64 then

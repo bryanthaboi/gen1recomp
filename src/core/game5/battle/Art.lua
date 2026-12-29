@@ -1,5 +1,7 @@
 -- Reuse the BW multicell compositor, caching a small atlas per pose map.
 -- The NMAR track selects maps and transforms the entire MCSS actor.
+local DSArt = require("src.mods.DSArt")
+local DSRecords = require("src.mods.DSRecords")
 local Bw = require("src.import.gen5.BwImport")
 local Binary = require("src.import.gen5.Binary")
 local Lz = require("src.import.gen5.Lz")
@@ -248,7 +250,7 @@ function Art:shadow(id,x,y,scale,time,back,speaking,sx,sy,slotSize)
   self.lighting:shadow(atlas,quad,frame,type(id)=="string",back,x,y,scale,sx,sy,slotSize)
 end
 
-function Art:sprite(id,x,y,scale,time,back,bottom,speaking,sink,shut)
+function Art:sprite(id,x,y,scale,time,back,bottom,speaking,sink,shut,kind)
   local atlas,quad,frame=self:pose(id,time,back,speaking,shut)
   local ox=bottom and atlas.origin or atlas.width/2
   local oy=bottom and atlas.baseline or atlas.height/2
@@ -261,6 +263,23 @@ function Art:sprite(id,x,y,scale,time,back,bottom,speaking,sink,shut)
     quad,oy=atlas.clip,oy-fall
   end
   x,y=x+scale*frame.translate_x,y+scale*frame.translate_y
+  local species=type(id)=="table" and id.id or id
+  if type(species)=="number" and species<650 then
+    local mon=type(id)=="table" and DSRecords.handles(id,5) and id.level and id or nil
+    local path,game=DSArt.sprite(species,back,kind,mon,mon and mon.shiny)
+    local own=path and DSArt.image(path,game)
+    if own then
+      if sink and sink>0 then
+        own.clip=own.clip or love.graphics.newQuad(0,0,own.w,own.h,own.w,own.h)
+        own.clip:setViewport(0,0,own.w,math.max(1,math.floor(own.h*(1-sink))))
+        y=y+scale*math.floor(own.h*sink)
+      end
+      local quad=sink and sink>0 and own.clip or own.quad
+      love.graphics.draw(own.image,quad,math.floor(x+0.5),math.floor(y+0.5),frame.rotation*math.pi/32768,
+        scale*frame.scale_x/4096,scale*frame.scale_y/4096,own.w/2,bottom and own.h or own.h/2)
+      return
+    end
+  end
   love.graphics.draw(atlas.image,quad,math.floor(x+0.5),math.floor(y+0.5),
     frame.rotation*math.pi/32768,scale*frame.scale_x/4096,scale*frame.scale_y/4096,ox,oy)
 end
