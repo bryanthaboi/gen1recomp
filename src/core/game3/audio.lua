@@ -567,8 +567,7 @@ function Audio.tryFadeOutOldMapMusic(destMapId, x, y)
   local ctx = P.live(Audio)
   local speed = P.tryFadeOutOldMapMusic(ctx, ctx.at(destMapId, x, y))
   if not speed then return 0 end
-  Audio.fadeOutBgm(speed)
-  return 16 * speed
+  return Audio.fadeOutMapMusic(speed)
 end
 
 function Audio.playMapSong(id, opts)
@@ -747,6 +746,18 @@ function Audio.fadeOutBgm(speed)
   end
   log(string.format("fadeOutBgm speed=%s", tostring(speed)))
   return true
+end
+
+-- pokefirered/src/sound.c:143
+function Audio.fadeOutMapMusic(speed)
+  local f = Audio._fadeOut
+  if f then
+    f.nextSong, f.fadeIn, f.mapMusic = nil, nil, true
+    return math.max(0, math.ceil((f.dur - f.t) * 60))
+  end
+  Audio.fadeOutBgm(speed)
+  if Audio._fadeOut then Audio._fadeOut.mapMusic = true end
+  return 16 * speed
 end
 
 function Audio.fadeInBgm(id, speed)

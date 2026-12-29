@@ -92,10 +92,12 @@ and iOS ship both convert and use. Switch and Xbox UWP ship use only (see
 "Where CONVERT is unavailable" below).
 
 `DOWNLOAD SHADERS` needs a network transport. When `HostShell.canFetch()` is
-false (stock Switch, Xbox, a desktop with no curl) the row is drawn muted and
-`A` on it sets the footer to `Copy to shaders/` instead of starting a download
-that cannot succeed. On Switch an unconverted preset's footer reads
-`Convert on a PC`.
+false (Xbox, a desktop with no curl) the row is drawn muted and `A` on it sets
+the footer to `Copy to shaders/` instead of starting a download that cannot
+succeed. Switch draws it muted the same way even though its love-nx has a
+download bridge: the pack arrives unconverted and Switch has no converter, so
+it would only add presets the Switch cannot use. On Switch an unconverted
+preset's footer reads `Convert on a PC`.
 
 Repeat downloads are conditional. The zip itself is deleted right after
 extraction, so what is cached instead is the buildbot's own ETag

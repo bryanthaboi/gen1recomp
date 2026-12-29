@@ -17,7 +17,7 @@ end
 -- kind "host"    = system curl (scrub both).
 function HostShell.curlEnvPrefix(kind)
   local unset = ""
-  if kind ~= "bundled" and os.getenv("APPIMAGE") then
+  if kind ~= "bundled" and (os.getenv("APPIMAGE") or os.getenv("FLATPAK_ID")) then
     unset = unset .. "-u LD_LIBRARY_PATH "
   end
   if os.getenv("LD_PRELOAD") then unset = unset .. "-u LD_PRELOAD " end

@@ -4,6 +4,7 @@ local Options = require("src.core.game3.options")
 local Rows = require("src.ui.game3.option_rows")
 local RomText = require("src.core.game3.rom_text")
 local ShaderFXMenu = require("src.ui.game3.shaderfx_menu")
+local ScreenFade = require("src.ui.game3.screen_fade")
 
 local OptionMenu = { isMenu = true }
 
@@ -65,6 +66,9 @@ function OptionMenu.show(opts)
   OptionMenu._pages = {}
   pushPage(RomText.plain("gText_MenuOption"), buildTop()) -- src/option_menu.c:537
   OptionMenu.cursor = 1
+  OptionMenu._menuFade, OptionMenu._screenFade = opts.menuFade, nil
+  -- pokefirered/src/option_menu.c:364
+  if opts.menuFade then ScreenFade.enter(OptionMenu) end
   Stack.push("option", OptionMenu, { hideBelow = true, fullscreen = true })
 end
 
@@ -145,11 +149,13 @@ function OptionMenu.back()
     OptionMenu.cursor = p and p.index or 1
     return
   end
+  -- pokefirered/src/option_menu.c:397
+  if OptionMenu._menuFade then return ScreenFade.leave(OptionMenu, OptionMenu.close) end
   OptionMenu.close()
 end
 
 function OptionMenu.handleInput(input)
-  if not input then return end
+  if not input or ScreenFade.active(OptionMenu) then return end
   if ShaderFXMenu.isOpen() then return ShaderFXMenu.handleInput(input) end
   if input:wasPressed("up") then OptionMenu.move(-1)
   elseif input:wasPressed("down") then OptionMenu.move(1)
@@ -162,6 +168,7 @@ end
 
 function OptionMenu.update()
   ShaderFXMenu.update()
+  ScreenFade.update(OptionMenu)
   if OptionMenu.open then
     OptionMenu._arrowK = (OptionMenu._arrowK or 0) + 1
   end
@@ -260,6 +267,7 @@ function OptionMenu.draw()
       scrollArrow("down", 208, WIN_Y + WIN_H - 16 + bob(k, -8))
     end
   end
+  ScreenFade.draw(OptionMenu)
 end
 
 return OptionMenu

@@ -219,6 +219,9 @@ local function via_start_menu(moveName, badges)
     StartMenu.move(1)
   end
   StartMenu.confirm()
+  local Fade = require("src.ui.game3.fade")
+  for _ = 1, 20 do Fade.tick(1 / 60) end
+  for _ = 1, 20 do PartyMenu.update(1 / 60) end
   press("a")
   local target = nil
   for i, label in ipairs(PartyMenu.ACTIONS) do

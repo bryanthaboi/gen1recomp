@@ -39,33 +39,45 @@ those results, so the engine does not carry one. If a host G1R needs ever
 lacks a CA in the firmware list, importing just that CA (one object per
 import; libnx documents a limit of 71) is the place to start.
 
-Only `httpRequest` is exported. `httpDownload` is not, so **FIND MODS**,
-**DOWNLOAD SHADERS** and patch notes stay off on Switch as before.
+`0002-gen1recomp-http-download-post.patch` adds Android's other two bridges,
+`love.system.httpDownload` and `love.system.httpPost`, which turn on
+**FIND MODS**, mod downloads and updates, and skin links. The self-updater and
+patch notes stay off (`Platform.networkValidated`), and so does
+**DOWNLOAD SHADERS** (Switch cannot convert the presets).
 
 ## Files
 
 | File | What it is |
 | ---- | ---------- |
 | `love-nx.pin` | love-nx commit, runtime tag, build image + platform, and the SHA-256 of the `love.nro` / `love.elf` they must produce |
-| `*.patch` | applied in name order to the pinned love-nx checkout |
+| `0001-*.patch` | `httpRequest` (save sync) |
+| `0002-*.patch` | `httpDownload` + `httpPost` (mod catalog, mod zips, log posts) |
 | `hosttest/` | manual check: the bridge built for Linux against curl 7.69.1, run against real HTTPS endpoints (needs Docker + network). It covers the request logic, not the console's ssl service |
 
 `scripts/build_switch.sh --fetch` (`scripts/switch/fetch_love_nx.sh`) does the
 checkout, patching and build; see [docs/switch-build.md](../../../docs/switch-build.md).
 
-## Changing the patch
+## Changing a patch
+
+Each patch is a diff against the tree the patches before it leave, so patch N
+is edited on top of patches 1..N-1. For example, to change `0002`:
 
 ```sh
-scripts/build_switch.sh --fetch                 # checkout + patch in .bazinga/src/love-nx-11.5-nx1
-cd .bazinga/src/love-nx-11.5-nx1                # edit repo/love/... there
-git add -N repo/love/src/modules/system/nx/Http.cpp repo/love/src/modules/system/nx/Http.h
+scripts/build_switch.sh --fetch                 # fetches the pinned commit into .bazinga/src/love-nx-11.5-nx1
+cd .bazinga/src/love-nx-11.5-nx1
+git checkout -q -- . && git clean -fdq repo     # back to the pinned commit
+git apply ../../../ports/switch/love-nx/0001-gen1recomp-https-bridge.patch
+git add -A repo && git -c user.name=x -c user.email=x@localhost commit -qm base
+git apply ../../../ports/switch/love-nx/0002-gen1recomp-http-download-post.patch
+# edit repo/love/... , then write the patch back (add -N any new file first):
 git diff --binary \
-  > ../../../ports/switch/love-nx/0001-gen1recomp-https-bridge.patch
+  > ../../../ports/switch/love-nx/0002-gen1recomp-http-download-post.patch
 ```
 
-After editing a patch, `scripts/build_switch.sh --fetch` refuses the new build
-and prints its checksums: commit them as `LOVE_NRO_SHA256` / `LOVE_ELF_SHA256`
-in `love-nx.pin` with the patch.
+`--fetch` rebuilds from a fresh checkout and fails if a later patch no longer
+applies on top of an edited earlier one. After editing a patch it also refuses
+the new build and prints its checksums: commit them as `LOVE_NRO_SHA256` /
+`LOVE_ELF_SHA256` in `love-nx.pin` with the patch.
 
 Bump `RUNTIME_TAG` in `love-nx.pin` when the engine's behaviour changes, so
 build-info and Switch diagnostics show which runtime a build carries.

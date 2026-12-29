@@ -195,6 +195,11 @@ FieldMoves.BEHAVIORS = {
   DEEP_WATER = { [0x12] = true },
 }
 
+-- pokefirered/src/metatile_behavior.c:213
+function FieldMoves.isFastWater(behavior)
+  return behavior == 0x11 and not isRse()
+end
+
 -- src/metatile_behavior.c:594
 function FieldMoves.isWaterfallBehavior(beh)
   return beh ~= nil and FieldMoves.BEHAVIORS.WATERFALL[beh] == true
@@ -955,18 +960,15 @@ end
 --- Surf Collision Interaction
 function FieldMoves.trySurfOW(ctx)
   if ctx.isSurfing then return { ok = false } end
-  if ctx.isFastCurrent then
-    return { ok = false, text = FieldMoves.TEXT.CANT_SURF_CURRENT }
-  end
   if not ctx.isFacingWater then return { ok = false } end
 
   local mon, slot = FieldMoves.partyMoveUser(ctx.party, "SURF", ctx)
-  local hasBadge = FieldMoves.hasBadge(ctx, "SURF")
-
-  if not mon or not hasBadge then
-    -- Silent failure in GBA / Gen2 for pressing A on water without Surf
-    return { ok = false }
+  if not mon then return { ok = false } end
+  -- pokefirered/src/field_control_avatar.c:603
+  if ctx.isFastCurrent then
+    return { ok = false, text = FieldMoves.TEXT.CANT_SURF_CURRENT }
   end
+  if not FieldMoves.hasBadge(ctx, "SURF") then return { ok = false } end
 
   local monName = FieldMoves.getMonName(mon)
   return {

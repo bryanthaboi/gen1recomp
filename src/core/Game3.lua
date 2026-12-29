@@ -614,9 +614,7 @@ function Game3:fixedUpdate(dt)
   end
   if self.phase == "quest_log" then
     local p=self.questPlayback
-    local scene=p:current()
     Audio.applyOptions(self.session)
-    if scene and scene.song then Audio.playSong(scene.song) end
     Audio.pumpBgm()
     p:update({a=self.input:wasPressed("a"),b=self.input:wasPressed("b")})
     if p.done then
@@ -624,6 +622,8 @@ function Game3:fixedUpdate(dt)
       self.input:reset()
       self:cancelPointers()
       self:_enterField(self.session,"continue")
+      -- pokefirered/src/quest_log.c:1195
+      lazyReq("src.ui.game3.fade").clear()
     end
     return
   end
