@@ -274,6 +274,7 @@ end
 function ManagerState:targetGame()
   local loader = self.game and self.game.mods
   local gen = loader and loader.generation
+  if loader and loader.version then return loader.version, gen end
   local version = GameVersion.get()
   if gen and GameVersion.generation(version) ~= gen then return nil, gen end
   return version, GameVersion.generation(version)
@@ -391,6 +392,7 @@ function ManagerState:detailRows(m)
   local loader = self.game.mods
   local version, gen = self:targetGame()
   if loader and loader.setGen2Forced and not Runtime.safeMode
+      and ModTargets.canForce(version, gen)
       and not ModTargets.supports(m, version, gen) then
     rows[#rows + 1] = {
       label = m.gen2Forced and Strings("DON'T TRY HERE") or Strings("TRY HERE ANYWAY"),

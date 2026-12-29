@@ -1,11 +1,15 @@
 -- NDS FNT/FAT layout follows AnimaEngine v1.0.0 (MIT); see PROVENANCE.md/ANIMAENGINE_LICENSE.
 local Binary=require("src.import.gen5.Binary")
 local Nds={}
-function Nds.open(data)
+function Nds.open(data, expectedCode)
   local r=Binary.reader(data)
   assert(r.size>=512,"truncated NDS header")
   local code=r.sub(12,4)
-  assert(code:sub(1,3)=="IRA" or code:sub(1,3)=="IRB","expected Pokemon Black/White dump")
+  if expectedCode then
+    assert(code==expectedCode,"unexpected NDS game code")
+  else
+    assert(code:sub(1,3)=="IRA" or code:sub(1,3)=="IRB","expected Pokemon Black/White dump")
+  end
   local fo,fl,ao,al=r.u32(0x40),r.u32(0x44),r.u32(0x48),r.u32(0x4c)
   r.bounds(fo,fl); r.bounds(ao,al)
   assert(fl>=8 and al>0 and al%8==0 and al/8<=65536,"invalid NDS filesystem")

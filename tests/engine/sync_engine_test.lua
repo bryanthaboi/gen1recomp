@@ -340,7 +340,9 @@ do
   pump(eng)
   local put = transport.sent[3]
   T.eq(put.method, "PUT", "keep this device uploads")
-  T.eq(Json.decode(put.body).force, true, "with the force flag")
+  local payload = Json.decode(put.body)
+  T.eq(payload.baseRev, 9, "keep this device replaces only the reviewed revision")
+  T.check(not payload.force, "keep this device cannot overwrite a newer cloud revision")
   T.eq(SyncState.rev(eng.state, "red/abc"), 10, "and adopts the new rev")
   T.eq(eng.phase, "idle", "the conflict is cleared")
   T.eq(#eng.state.pendingConflicts, 0, "and dropped from the state")
@@ -369,7 +371,9 @@ do
   T.eq(saves.writes[1].mode, "new", "into a new slot")
   local put = transport.sent[4]
   T.eq(put.method, "PUT", "and still uploads this device's save")
-  T.eq(Json.decode(put.body).force, true, "forcing past the stale rev")
+  local payload = Json.decode(put.body)
+  T.eq(payload.baseRev, 9, "keep both replaces only the revision saved in the new slot")
+  T.check(not payload.force, "keep both cannot overwrite a newer cloud revision")
   T.eq(eng.phase, "idle", "the conflict is cleared")
 end
 

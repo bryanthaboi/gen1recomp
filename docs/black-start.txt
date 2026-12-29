@@ -1,0 +1,37 @@
+Pokémon Black • Unova
+
+Getting started on Apple silicon
+
+1. Extract the whole Black-Unova folder. Keep Black-Unova.love and the
+   black-runtime folder together. Install LÖVE 11.5 in Applications.
+2. Open “Open Launcher.command” and choose Games → Black. Select the
+   untrimmed English USA/Europe Pokémon Black cartridge file (.nds,
+   256 MiB). The cartridge is required and is not included.
+3. Choose Play Black. The first launch prepares game data locally.
+   For a new adventure, choose New Game at the title.
+
+Play Black.command starts the imported game directly. Play Black - Dual
+Screen.command uses two screens for this session. F6 changes the saved
+layout. On some keyboards, hold fn with a function key.
+
+Controls
+
+  Walk                 Arrows, WASD, or tap the field
+  Talk or confirm      Z, Enter or Space
+  Cancel or run        X or Backspace
+  Field menu           C or Esc
+  RECOMP settings      F5 for speed, zoom, screens, controls and audio
+  Other LCD            F7 during single-screen play
+  Return to launcher   F10 twice
+
+Saves and optional activities
+
+Save from the field menu. F1 saves and F2 reloads while standing still
+in the field. F3 exports a copy of the last completed save. To import a
+512 KiB Black save, drop its .sav file on the New Game or Continue menu.
+Each import gets a new slot. Use Left and Right on Continue to choose.
+
+F8 starts a second local player and switches between the two games.
+F5 → Unova offers optional local event cards and Dream World activities.
+These work offline and do not connect to Nintendo services. Both players
+use Black. The virtual mic accepts M or a short 16-bit PCM WAV file.

@@ -1,0 +1,256 @@
+-- Tick-based choreography for the singles battles in Black.
+local Camera = require("src.core.game5.battle.Camera")
+local Capture = require("src.core.game5.battle.Capture")
+local Timing = require("src.core.game5.battle.Timing")
+local Motion = {challenge=80/60,go=52/60,foeLead=152/60}
+local floor, min, max = math.floor, math.min, math.max
+function Motion.ramp(value)
+  return min(1,max(0,value))
+end
+
+function Motion.speaking(e)
+  return e and (e.kind=="trainer" or e.kind=="victory" or e.kind=="prize")
+end
+
+-- a/0/6/7 members 3 and 8. Wait for the trainer's NMAR track, then
+-- the flight and the trainer's alpha tween, before opening the Ball.
+function Motion.throw(e)
+  return (e.firstThrow and 90 or 6)/60
+end
+
+function Motion.release(e)
+  if e.kind=="release" then return 0 end
+  if e.wild then return 31/60 end
+  return (e.firstThrow and 156 or 36)/60
+end
+
+function Motion.landing(e)
+  if e.kind=="release" then return 58/60 end
+  return (e.firstThrow and 230 or 128)/60
+end
+
+function Motion.faint(e)
+  return (e.back and 96 or 78)/60
+end
+
+function Motion.duration(e)
+  if e.kind=="challenge" then return 344/60 end
+  if e.kind=="faint" then return Motion.faint(e)+42/60 end
+  if e.kind=="enter" or e.kind=="release" then
+    if e.wild then return 230/60 end
+    if e.kind=="release" then return 76/60 end
+    return (e.firstThrow and 288 or 154)/60
+  end
+end
+
+-- a/0/6/6 CmdSetupCamera 9 targets the attacker, 11 the defender.
+-- Single battles ignore views 14-16. The projectile scripts delay their
+-- pan while the first emitters are active at the attacking side.
+local focusSource={[43]=true,[45]=true,[116]=true,[117]=true}
+local panDelay={[22]=10,[55]=26,[165]=48}
+local function moveView(b,from,e,t)
+  local length=Timing.pan(e)*60
+  if length==0 then return Camera.pan(from,Camera.action,t,7) end
+  local id=e.move.id
+  local target=focusSource[id] and e.source or e.target
+  local view=target==b.hero and Camera.hero or Camera.foe
+  local retract=Timing.retract(e)*60
+  if t<retract then
+    t=t-(panDelay[id] or 0)
+    -- Most scripts move in 16 steps, halving the step size at 8.
+    local steps=id==44 and 10 or id==46 and 26 or 16
+    return Camera.pan(from,view,t,steps,2*steps-length+1)
+  end
+  local steps=(id==44 or id==43 or id==45) and 10 or 16
+  return Camera.pan(view,Camera.action,t-retract,steps,id==46 and 12 or 8)
+end
+
+function Motion.trainerTick(b)
+  return floor(b.elapsed*60+1e-6)-(b.effect.kind=="victory" and not b.trainerOnStage and 40 or 0)
+end
+
+local function view(b,e,t)
+  local from=b.cameraStart or Camera.action
+  if e and e.kind=="tutorialBag" then
+    return Camera.pan(from,Camera.command,t-110,7)
+  end
+  if b.mode~="message" and b.mode~="done" or e and e.kind=="tutorialFight" then
+    if b.mode=="commands" and t>540 then return Camera.idle((t-540)%1133) end
+    return Camera.pan(from,Camera.command,t,7)
+  end
+  if b.caught then return Camera.capture(Camera.action,60) end
+  if e then
+    if e.kind=="challenge" then return Camera.intro(t,false) end
+    if e.wild then return Camera.intro(t,true) end
+    if Motion.speaking(e) then return Camera.pan(from,Camera.quote,Motion.trainerTick(b),16) end
+    if e.lead and t<0 then return Camera.pan(from,Camera.action,t+e.lead*60,16) end
+    if e.kind=="throw" then return Camera.capture(e.lead and Camera.action or from,t) end
+    if e.kind=="release" then return Camera.pan(from,Camera.action,t,40) end
+    if e.kind=="faint" and e.back then
+      local back=t-Motion.faint(e)*60-28
+      if back<0 then return Camera.pan(from,Camera.faint,t,10,3) end
+      return Camera.pan(Camera.faint,Camera.action,back,10,8)
+    end
+    if e.firstThrow then
+      -- a/0/6/7[1] pulls out. Script 3 returns to the action view only
+      -- after the landing, the cry and five more ticks of rest.
+      if t<250 then return Camera.pan(from,Camera.distant,t,32,32) end
+      return Camera.pan(Camera.distant,Camera.action,t-250,10,8)
+    end
+    if e.move then
+      if b.p.noScene then return Camera.action end
+      return moveView(b,Camera.action,e,t)
+    end
+  end
+  return Camera.pan(from,Camera.action,t,7)
+end
+
+local single=Camera.project(Camera.compact)
+function Motion.camera(b,compact)
+  if compact then return single end
+  local e=b.effect
+  local t=floor(b.elapsed*60+1e-6)
+  local pose=view(b,e,t)
+  if e and e.kind=="enter" and not e.wild then
+    pose=Camera.land(pose,t-floor(Motion.landing(e)*60+0.5))
+  end
+  local c=Camera.project(pose)
+  -- Capture switches to a 2D Ball at the end of the pan.
+  if b.caught or e and e.kind=="throw" and t>=Capture.open then
+    c.foeX,c.foeY,c.foeW=128,133,18.6
+  end
+  return c
+end
+
+-- Targeted position and scale tweens in a/0/6/6. Tackle stretches the
+-- recipient on contact, then the ordinary damage blink follows the pan.
+local squash={
+  [1]={0.1,-0.1,2,1},[22]={0.2,-0.2,12,1},[33]={0.3,-0.3,4,1},
+  [35]={-0.3,0.3,12,5},[43]={-0.2,0.2,20,1},[52]={0.3,-0.2,6,1},
+  [55]={0.3,-0.1,4,6},[346]={0.2,-0.2,4,4},
+}
+local function movePose(p,e,mon,back,t)
+  local id=e.move.id
+  local dt=t-floor(Timing.start(e)*60+0.5)
+  local dir=back and 1 or -1
+  if e.source==mon then
+    if id==33 or id==165 then
+      local a=id==33 and dt+8 or dt-30
+      local half=id==33 and 8 or 12
+      if a>=0 and a<=2*half then p.x=p.x+dir*p.unit*(1-math.abs(a-half)/half) end
+    elseif id==316 and dt>=60 and dt<68 then
+      p.x=p.x+dir*0.5*p.unit*math.sin(math.pi*(dt-60)/8)
+    elseif id==39 and dt>=0 and dt<64 then
+      p.x=p.x+dir*p.unit*math.sin(math.pi*dt/8)
+    elseif id==22 and t<20 then
+      p.y=p.y-p.unit*math.sin(math.pi*t/20)
+    end
+  elseif e.target==mon then
+    local tween=squash[id]
+    local phase=dt
+    if id==55 then phase=dt-24 elseif id==346 then phase=dt-98
+    elseif id==43 then phase=dt-32 end
+    if tween and phase>=0 and phase<2*tween[3]*tween[4] then
+      local f=1-math.abs(phase/tween[3]%2-1)
+      p.sx,p.sy=1+tween[1]*f,1+tween[2]*f
+    end
+    if id==316 and dt>=0 and dt<32 then
+      p.x=p.x+dir*3*p.unit*math.sin(math.pi*dt/2)
+    elseif id==43 or id==44 or id==45 or id==46 then
+      local age=dt-(id==44 and 10 or 32)
+      if age>=0 and age<24 then p.x=p.x+dir*0.3*p.unit*math.sin(math.pi*age/2) end
+    end
+    if id==52 and dt>=0 and dt<46 then p.color={1,0,0,0.75*min(1,dt/6,(46-dt)/6)} end
+    if e.kind=="hit" then
+      local blink=t-floor(Timing.impact(e)*60+0.5)
+      if blink>=0 and blink<36 then
+        if blink%12<4 then p.light=0.075
+        elseif blink%12<8 then p.alpha=0 end
+      end
+    end
+  end
+end
+
+-- Map the projected stage to each battler's orthographic billboard. Near
+-- the ordinary action and command positions, MCSS locks these at 2x/1x.
+function Motion.actor(b,mon,back,camera,compact)
+  local e=b.effect
+  local t=floor(b.elapsed*60+1e-6)
+  local unit=back and camera.heroW or camera.foeW
+  local x=back and camera.heroX or camera.foeX
+  local ground=back and camera.heroY or camera.foeY
+  local scale=back and 2 or 1
+  if not compact then
+    scale=back and min(2,unit*4144/65536) or unit*4543/65536
+    if not back and math.abs(scale-1)<0.06 then scale=1 end
+  end
+  local p={x=x,y=ground,ground=ground,unit=unit,scale=scale,alpha=1,light=1,sx=1,sy=1,
+    clock=max(0,b.age-(b.appeared[mon] or 0))}
+  if not e then return p end
+  if e.firstThrow then
+    -- The outgoing and incoming MCSS scales are animated independently
+    -- of depth, ultimately halving the front and back sprites.
+    local u=min(Motion.ramp(t/36),Motion.ramp((260-t)/10))
+    p.scale=(back and 2 or 1)*(1-0.5*u)
+    p.y=p.y-(back and 0 or 2*u)
+    p.x=p.x+(back and -1 or 1)*u
+    scale=p.scale
+  end
+  if e.wild and not back then
+    p.light=0.25+0.75*Motion.ramp((t-31)/12)
+  elseif (e.kind=="enter" or e.kind=="release") and e.target==mon then
+    local age=t-floor(Motion.release(e)*60+0.5)
+    -- Script 3/8: grow in a white palette, resolve the colours over 16
+    -- ticks, drop one unit, then the remaining three units on landing.
+    local peak=e.firstThrow and 1.4 or 1.2
+    local drop=floor(Motion.landing(e)*60+0.5)-t
+    local fade=Motion.ramp((age-32)/16)
+    p.scale=scale*(peak*Motion.ramp(age/32)-(peak-1)*fade)
+    p.y=ground-unit*(4-fade-3*Motion.ramp(1-drop/10))
+    p.color={1,1,1,1-fade}
+    p.noShadow=drop>0 or e.firstThrow and t<250
+  elseif e.move and not b.p.noScene and t>=0 then
+    -- In the close-up the billboard feet sit slightly above the centre
+    -- of the projected platform, most visibly for back-facing sprites.
+    local focus=focusSource[e.move.id] and e.source or e.target
+    if focus==mon then
+      local u=back and Motion.ramp((camera.heroX-62)/57) or Motion.ramp((unit-14.6)/7.25)
+      local lift=u*(back and 10 or 3)
+      p.y,p.ground=p.y-lift,p.ground-lift
+    end
+    movePose(p,e,mon,back,t)
+  elseif e.kind=="faint" and e.target==mon then
+    local age=t-floor(Motion.faint(e)*60+0.5)
+    -- Clip each row as it crosses the stage. Snivy descends by its
+    -- full height in about ten ticks, while its palette is fading.
+    p.sink=Motion.ramp(age/10)
+    p.alpha=1-Motion.ramp(age/16)
+    p.noShadow=age>=0
+  elseif e.kind=="throw" and not back then
+    local f=Motion.ramp((t-Capture.absorb)/(Capture.close-Capture.absorb))
+    p.scale=scale*(1-f)
+    p.y=ground-46*camera.foeW/18.6*f
+    p.color={1,1,1,Motion.ramp((t-Capture.absorb+10)/12)}
+    p.noShadow=t>=Capture.open
+  end
+  return p
+end
+
+-- ov094/btlv_b_gauge.c. The frame travels 16 pixels per tick.
+-- Balls leave the same point six ticks apart, overshoot by 2*i and
+-- settle together once the last ball has arrived.
+function Motion.partyBall(t,back,i)
+  local tick=floor(t*60+1e-6)
+  local dir=back and -1 or 1
+  if i==0 then
+    return (back and 184 or 56)-dir*max(0,128-16*tick)
+  end
+  local base=back and 166 or 90
+  local home=base-dir*(i-1)*15
+  local travel=max(0,tick-i*6)*12-128
+  local goal=i*2-(i-1)*15
+  if travel<goal then return base+dir*travel,true end
+  return home+dir*max(0,i*2-2*max(0,tick-43)),false
+end
+
+return Motion

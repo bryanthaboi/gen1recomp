@@ -117,7 +117,7 @@ function UnifiedContent.supports(name, generation, version)
   name = canonicalName(name)
   local spec = Schemas.REGISTRIES[name]
   if not spec then return false, UNSUPPORTED .. "unknown registry" end
-  if generation ~= 1 and generation ~= 2 and generation ~= 3 then
+  if generation ~= 1 and generation ~= 2 and generation ~= 3 and generation ~= 4 and generation ~= 5 then
     return false, UNSUPPORTED .. "unknown generation"
   end
   if version ~= nil and (not GameVersion.VERSIONS[version]

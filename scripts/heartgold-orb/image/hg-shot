@@ -1,0 +1,3 @@
+#!/bin/sh
+# hg-shot /out/name.png [window id]: a picture of the guest display.
+exec import -silent -window "${2:-root}" "${1:?usage: hg-shot /out/name.png [window id]}"

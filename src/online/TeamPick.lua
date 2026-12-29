@@ -28,7 +28,7 @@ local function readSource(version, slotId, cartId)
 end
 
 function TeamPick.readSlot(version, slotId, cartId)
-  if not GameVersion.VERSIONS[version] then return nil, "unknown game" end
+  if not GameVersion.isStandard(version) then return nil, "unknown game" end
   if type(slotId) ~= "string" or slotId == "" then return nil, "no slot chosen" end
   if cartId and SaveData.slotSealBroken(cartId, slotId) then
     return nil, "this save's seal is broken"

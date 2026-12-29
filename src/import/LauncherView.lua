@@ -1395,10 +1395,10 @@ end
 
 -- MODS panel scope row: which game the list is answering for, plus dedicated Profile control (cycle + gear).
 local function modScopeOptions(imp)
-  local GameVersion = require("src.core.GameVersion")
+  local ModTargets = require("src.mods.ModTargets")
   local options = { { id = nil, label = Strings("All games") } }
   for _, version in ipairs(SecretGames.order(imp)) do
-    if imp.ready and imp.ready[version] then
+    if ModTargets.eligible(version) and imp.ready and imp.ready[version] then
       options[#options + 1] =
         { id = version, label = GameVersion.info(version).label }
     end
@@ -1529,6 +1529,7 @@ end
 
 local function buildSaveCartRow(imp, x, y, w, m)
   local version = imp.modScope
+  if version and not GameVersion.isStandard(version) then return 0 end
   local h = m.btnH
   local gap = math.floor(8 * m.s)
   local label = Strings("Save as cart")
@@ -1641,6 +1642,10 @@ local GAME_TABS = {
     color = PAL.railSapphire, label = "Sapphire" },
   { id = "emerald", key = "tab-emerald", letter = "E",
     color = PAL.railEmerald, label = "Emerald" },
+  { id = "heartgold", key = "tab-heartgold", letter = "H",
+    color = { 255, 183, 58 }, label = "HeartGold" },
+  { id = "black", key = "tab-black", letter = "B",
+    color = { 154, 185, 210 }, label = "Black" },
 }
 
 local HEADER_TABS = {
@@ -1679,25 +1684,27 @@ end
 -- Which cartridge the dropdown is showing: the open game tab, else the last
 -- one visited, else Red.  Kept as a function so the mods/find/skins panels
 -- still answer "for which game" without a game tab being open.
-local function gameTabs(imp)
+local function gameTabs(imp, modsOnly)
   SecretGames.update()
   local launcher = type(imp) ~= "table" or imp.launcher and true or false
   local c = imp and imp._gameTabs
   if c and c.rev == SecretGames.rev and c.launcher == launcher then
-    return c.list, c.colors
+    return modsOnly and c.mods or c.list, c.colors
   end
-  local list, colors = {}, {}
+  local list, colors, mods = {}, {}, {}
+  local ModTargets = require("src.mods.ModTargets")
   for _, g in ipairs(GAME_TABS) do
     if SecretGames.shown(imp, g.id) then
       list[#list + 1] = g
       colors[#colors + 1] = g.color
+      if ModTargets.eligible(g.id) then mods[#mods + 1] = g end
     end
   end
   if type(imp) == "table" then
     imp._gameTabs = { rev = SecretGames.rev, launcher = launcher,
-      list = list, colors = colors }
+      list = list, colors = colors, mods = mods }
   end
-  return list, colors
+  return modsOnly and mods or list, colors
 end
 
 local function currentGame(imp)
@@ -1963,7 +1970,8 @@ local function romModel(imp, version, info, ready, locked)
       detail = Strings("Support for this game is on the way."),
       label = Strings("Import unavailable"), enabled = false }
   end
-  local ext = GameVersion.generation(version) == 3 and ".gba" or ".gb/.gbc"
+  local gen = GameVersion.generation(version)
+  local ext = (gen == 4 or gen == 5) and ".nds" or gen == 3 and ".gba" or ".gb/.gbc"
   local viaFtp = require("src.core.Platform").inboxTransfer() == "ftp"
   local dropHint = LauncherView.inboxImport(imp) and (viaFtp
       and Strings("Copy the %s via FTP into imports/.", ext)
@@ -2017,6 +2025,11 @@ local function romModel(imp, version, info, ready, locked)
       detail = Strings("This build needs a few more things from your ")
         .. info.label .. Strings(" ROM. Re-import to continue."),
       label = Strings("Re-import ROM"), enabled = true }
+  end
+  if (gen == 4 or gen == 5) and imp.baseRomDiscovery then
+    return { state = Strings("No ROM imported"),
+      detail = Strings("Drop your .nds file here or put it in baseroms/."),
+      label = importLabel, enabled = true }
   end
   return { state = Strings("No ROM imported"),
     detail = Strings("The ROM is verified before any files are created. ")
@@ -2381,9 +2394,78 @@ local function buildCartCard(imp, x, y, w, m, version)
   return h
 end
 
+-- Both DS games manage saves in-game. Black uses the Route 1 preview
+-- when the native runtime is unavailable.
+local function buildPreviewPanel(imp, x, y, w, m, version)
+  local info = GameVersion.info(version)
+  local fullHG = version == "heartgold"
+  local fullBlack = version == "black" and require("src.core.game5.native.Client").locate()
+  local ready = imp.ready[version]
+  local mdl = romModel(imp, version, info, ready, false)
+  local gap, pad = m.gap, math.floor(14 * m.s)
+  local titleH = Kit.textHeight("title")
+  local tag = fullHG and Strings("GEN 4") or fullBlack and Strings("GEN 5")
+    or Strings("GEN %d PREVIEW", info.generation)
+  local tw = Kit.textWidth("micro", tag) + 18 * m.s
+  local th = Kit.textHeight("micro") + 10 * m.s
+  local title = Kit.ellipsize("title", info.label, w - tw - gap)
+  Kit.textBold("title", title, x, y, PAL.heading)
+  Kit.tag(x + Kit.textWidth("title", title) + gap, y + (titleH - th) / 2,
+    tw, th, tag, PAL.railGold)
+
+  local top = y + math.max(titleH, th) + gap
+  local cw = m.twoCol and math.floor((w - m.colGap) / 2) or w
+  local cy = top
+  if ready then
+    local label = fullHG and Strings("Play HeartGold") or fullBlack and Strings("Play Black") or Strings("Play preview")
+    btn(imp, x, cy, cw, m.btnH, "play-" .. version, label, {
+      kind = "primary", icon = "play", enabled = imp.workState ~= "working",
+      action = function() imp:play(version, true) end,
+    })
+    cy = cy + m.btnH + gap
+    if not mdl.state then
+      btn(imp, x, cy, cw, m.btnH, "rom-" .. version, mdl.label, {
+        kind = "ghost", enabled = mdl.enabled, action = romAction(imp, version, mdl),
+      })
+      cy = cy + m.btnH
+    end
+  end
+  cy = cy + buildRomCard(imp, x, cy, cw, m, version, mdl)
+  local rx = m.twoCol and (x + cw + m.colGap) or x
+  local ry = m.twoCol and top or (cy + gap)
+  local body = fullBlack and Strings("Explore Unova, collect eight Gym Badges and challenge the Pokémon League. Continue your adventure after the credits.")
+    or fullHG and Strings("Travel through Johto and Kanto, earn all 16 Gym Badges and challenge Red on Mt. Silver. Visit the Pokéathlon and Battle Frontier.")
+    or Strings("Meet Professor Juniper, choose your first Pokémon and battle Bianca and Cheren in Nuvema Town. Learn to catch Pokémon on Route 1.")
+  local note = imp.saveNotice and imp.saveNotice[version]
+  local help = note and note.text
+    or fullBlack and fullBlack.android and ready and
+    Strings("Tap Settings above New Game or Continue, or use Android Back for RECOMP. Tap Import .sav to add a Black save.")
+    or fullHG and imp.android and ready and
+    Strings("Tap Start in the field and choose Save. Select Continue at the title screen to resume or switch save slots.")
+    or fullBlack and ready and
+    Strings("Esc opens the field menu. F5 opens RECOMP settings. Save in the game and choose Continue to resume. Route 1 preview saves stay separate.")
+    or version == "black" and
+    (ready and Strings("Press Esc or Start in the field to save. Choose Continue on the title screen to resume.")
+    or Strings("Requires a clean 256 MiB English Black .nds file (USA, Europe)."))
+    or (ready and Strings("Press Esc or Start and choose Save. HeartGold uses its own save slots; switch slots on the title screen when multiple saves exist.")
+    or Strings("Requires a clean 128 MiB US HeartGold .nds file."))
+  local iw = cw - 2 * pad
+  local h = 2 * pad + Kit.textHeight("button") + gap
+    + Kit.wrapHeight("small", body, iw) + gap + Kit.wrapHeight("small", help, iw)
+  Kit.card(rx, ry, cw, h)
+  local tx, ty = rx + pad, ry + pad
+  local heading = fullHG and Strings("Pokémon HeartGold Version") or fullBlack and Strings("Pokémon Black Version") or Strings("Native preview")
+  Kit.text("button", heading, tx, ty, PAL.railGold)
+  ty = ty + Kit.textHeight("button") + gap
+  ty = ty + Kit.textWrapped("small", body, tx, ty, iw, PAL.detail) + gap
+  Kit.textWrapped("small", help, tx, ty, iw, note and PAL.red or PAL.muted)
+  return math.max(cy, ry + h) - y
+end
+
 local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
   imp.panelVersion = version
   local info = GameVersion.info(version)
+  if info and info.preview then return buildPreviewPanel(imp, x, y, w, m, version) end
   local locked = info == nil
   local skin = cartSkin(imp, version)
   local gameName = skin.name or (info and (info.launcherName or info.displayName))
@@ -2883,7 +2965,7 @@ local function buildModsPanel(imp, x, y, w, availH, m)
         or Strings("In this cart: Disabled")) or Strings("Pinned, sealed:")
     else
       local count, names = 0, {}
-      for _, game in ipairs(gameTabs(imp)) do
+      for _, game in ipairs(gameTabs(imp, true)) do
         if mod.enabledByVersion and mod.enabledByVersion[game.id] then
           count = count + 1
           names[#names + 1] = Strings(game.label)
@@ -4213,12 +4295,17 @@ local function buildModGamesPicker(imp, m)
   local state, mod = imp._modGames, nil
   for _, entry in ipairs(imp.mods or {}) do if entry.id == state.id then mod = entry break end end
   if not mod then imp._modGames = nil return end
+  local ModTargets = require("src.mods.ModTargets")
+  local games = {}
+  for _, game in ipairs(gameTabs(imp, true)) do
+    if ModTargets.selectable(mod.manifest or mod, game.id) then games[#games + 1] = game end
+  end
   local rowH = m.btnH + math.floor(12 * m.s)
   local x, y, w, h, at, maxAt, fy, gap = pickerFrame(imp, m, state, "_modGames",
-    Strings("Enable for games"), #gameTabs(imp), rowH)
+    Strings("Enable for games"), #games, rowH)
   local py = Kit.scrollBegin(x, y, w, h, at, maxAt)
   local rw = w - Kit.scrollGutter(m.s)
-  for i, game in ipairs(gameTabs(imp)) do
+  for i, game in ipairs(games) do
     local ry = py + (i - 1) * (rowH + gap)
     local on = mod.enabledByVersion and mod.enabledByVersion[game.id] == true
     local key = "_modGames-row-" .. i
@@ -5110,7 +5197,10 @@ end
 local function findGameOptions(imp)
   local out = { { key = nil, label = Strings("All games") } }
   local seen = {}
-  local games = SecretGames.order(imp)
+  local games = {}
+  for _, game in ipairs(gameTabs(imp, true)) do
+    if imp.findKind ~= "carts" or GameVersion.isStandard(game.id) then games[#games + 1] = game.id end
+  end
   for _, version in ipairs(games) do
     local gen = GameVersion.generation(version)
     if gen and not seen[gen] then

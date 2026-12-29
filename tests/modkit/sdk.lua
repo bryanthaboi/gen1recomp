@@ -143,7 +143,8 @@ function Sdk.loadMods(paths, opts)
 
   Sdk.captureRuntime()
   local loader = Loader.new({ fs = fs, dev = opts.dev,
-                              generation = opts.generation })
+                              generation = opts.generation,
+                              version = opts.version })
   local ok, err = pcall(loader.load, loader, data)
   if not ok then
     Sdk.restoreRuntime()
@@ -256,6 +257,23 @@ function Sdk.gen3Data()
       EventScript_Fixture = { { op = "msgbox", text = "Text_BootedUpPC" },
                               { op = "end" } },
     },
+  }
+end
+
+-- Synthetic ROM-free Gen 4 (HeartGold) dataset/save fixture aligned with
+-- tests/gen4/support/route33_save.lua (no ROM required).
+function Sdk.gen4Data()
+  local route33 = require("tests.gen4.support.route33_save")
+  local save = route33(0, 155)
+  return {
+    version = "heartgold",
+    generation = 4,
+    engine = "game4",
+    maps = {
+      ROUTE_33 = { id = "ROUTE_33", mapId = 37, x = 448, y = 470 },
+    },
+    save = save,
+    freshSave = function(sprite, starter) return route33(sprite, starter) end,
   }
 end
 

@@ -508,6 +508,28 @@ local function validate(dir, extra)
     :format(python, dir, extra or ""))
 end
 
+do
+  local ds = root .. "/ds_probe"
+  out, code = run(("%s tools/modkit.py scaffold ds_probe --dest %q " ..
+    "--games heartgold,gen5 --api 3 --experimental"):format(python, root))
+  check(code == 0, "API 3 DS scaffold succeeds: " .. out)
+  out, code = validate(ds, "--strict")
+  check(code == 0, "DS starter validates on both hosts: " .. out)
+  write(ds .. "/main.lua", [[
+return function(mod)
+  if mod.generation == 4 then error("Johto probe") end
+  if mod.generation == 5 then error("Unova probe") end
+end
+]])
+  out, code = validate(ds)
+  check(code ~= 0 and out:find("Johto probe", 1, true) and out:find("Unova probe", 1, true),
+    "validate runs experimental entry on each declared DS host: " .. out)
+  out, code = run(("%s tools/modkit.py pack %q -o %q --base fixture")
+    :format(python, ds, root .. "/ds_probe.modpkg"))
+  check(code ~= 0 and out:find("Unova probe", 1, true),
+    "pack refuses a failing DS entry: " .. out)
+end
+
 local viewAssets = ruleMod("viewassets", nil, [[
 return function(mod)
   local crystal = mod.datasets:open("crystal")

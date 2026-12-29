@@ -70,6 +70,18 @@ local HOTBAR = {
   { spec = "key:3", label = "TILT" },
   { spec = "key:4", label = "ZOOM" },
 }
+-- HeartGold has no quick save, palettes or tilt, but it has two screens and
+-- two items that work from the field.
+local HOTBAR_DS = {
+  { spec = "key:y", label = "ITEM 1" },
+  { spec = "key:u", label = "ITEM 2" },
+  { spec = "key:1", label = "SPEED" },
+  { spec = "key:4", label = "ZOOM" },
+  { spec = "key:f6", label = "SCREENS" },
+}
+
+-- Black uses the first two slots for its cartridge save shortcuts.
+local HOTBAR_BLACK = {HOTBAR[1], HOTBAR[2], HOTBAR_DS[3], HOTBAR_DS[4], HOTBAR_DS[5]}
 
 -- Per-orientation layout buckets (#633).  Orientation comes from the safe
 -- rect, not the device: sw > sh is landscape, so a resized desktop window
@@ -213,13 +225,18 @@ function TouchControls.normalizeConfig(tc)
   return out
 end
 
+-- The GBA and the DS both have L and R.
+local function hasShoulders(generation)
+  return generation == 3 or generation == 4 or generation == 5
+end
+
 function TouchControls:buttons()
-  if self and (self.shoulders or self.generation == 3) then return BUTTONS_GBA end
+  if self and (self.shoulders or hasShoulders(self.generation)) then return BUTTONS_GBA end
   return BUTTONS_GB
 end
 
 function TouchControls:controls()
-  if self and (self.shoulders or self.generation == 3) then return CONTROLS end
+  if self and (self.shoulders or hasShoulders(self.generation)) then return CONTROLS end
   return { "dpad", "a", "b", "start", "select", "hotbar" }
 end
 
@@ -326,12 +343,14 @@ end
 function TouchControls:applyOptions(opts)
   local cfg = TouchControls.normalizeConfig(opts and opts.touchControls)
   self.enabled = cfg.enabled
+  local previous = self.generation
   self.generation = opts and (opts.generation or (opts.version and require("src.core.GameVersion").generation(opts.version))) or self.generation
   if self.generation == nil then
     local ok, GV = pcall(require, "src.core.GameVersion")
     if ok and GV and GV.generation then self.generation = GV.generation() end
   end
-  self.shoulders = (self.generation == 3) or (opts and opts.shoulders == true)
+  if self.generation ~= previous then self.hotbarControls = nil end
+  self.shoulders = hasShoulders(self.generation) or (opts and opts.shoulders == true)
   -- haptics is a plain top-level option, not part of the layout config the
   -- launcher editor round-trips through config() (#806)
   self.haptics = TouchControls.normalizeHaptics(opts and opts.haptics)
@@ -467,6 +486,54 @@ end
 -- Custom positions (normalized 0..1 within the safe rect) override centers
 -- while sizes stay derived from the short edge, times the orientation's
 -- size setting (#633).
+-- The part of the window that a game needs for its own touch screen, or
+-- nothing. Buttons that would cover it are put away. Without the d-pad, A
+-- and B the others are no use, so then only the key bar stays.
+function TouchControls:keepClear(x, y, w, h)
+  self.clearX, self.clearY, self.clearW, self.clearH = x, y, w, h
+end
+
+local function covers(self, zone)
+  local r = zone.w * 0.5
+  local rh = (zone.h or zone.w) * 0.5
+  return zone.cx + r > self.clearX and zone.cx - r < self.clearX + self.clearW
+    and zone.cy + rh > self.clearY and zone.cy - rh < self.clearY + self.clearH
+end
+
+function TouchControls:shown(name)
+  -- L and R that do nothing right now leave their place to the game.
+  if (name == "l" or name == "r") and self.idleShoulders
+     and not self.preview and not TouchSkin.active then return false end
+  if not self.clearX or self.preview or TouchSkin.active then return true end
+  local L = self:layout()
+  return not (covers(self, L.dpad) or covers(self, L.a) or covers(self, L.b)
+    or L[name] and covers(self, L[name]))
+end
+
+-- A touch this close to a button was probably meant for it.
+function TouchControls:near(x, y)
+  if not self:visible() or not self.active or TouchSkin.active then return false end
+  local L = self:layout()
+  if self:hotbarShown() then
+    local key, r = L.hotbar, L.hotbar.w * 0.85
+    if math.abs(x - key.cx) <= r and math.abs(y - key.cy) <= r then return true end
+    local cells = self.hotbarOpen and self:hotbarStrip()
+    if cells then
+      local first, last, gap = cells[1], cells[#cells], cells[1].h * 0.3
+      if x >= first.x - gap and x <= last.x + last.w + gap
+         and y >= first.y - gap and y <= first.y + first.h + gap then return true end
+    end
+  end
+  for _, name in ipairs(self:controls()) do
+    local zone = L[name]
+    if zone and name ~= "hotbar" and self:shown(name) then
+      local r, rh = zone.w * 0.85, (zone.h or zone.w) * 0.85
+      if math.abs(x - zone.cx) <= r and math.abs(y - zone.cy) <= rh then return true end
+    end
+  end
+  return false
+end
+
 function TouchControls:layout()
   local ox, oy, sw, sh = SafeArea.windowRect()
   if self.layoutW == sw and self.layoutH == sh
@@ -563,7 +630,8 @@ end
 function TouchControls:hotbarItems()
   if self.hotbarControls then return self.hotbarControls end
   local out = {}
-  for i, entry in ipairs(HOTBAR) do
+  local items = self.generation == 5 and HOTBAR_BLACK or self.generation == 4 and HOTBAR_DS or HOTBAR
+  for i, entry in ipairs(items) do
     local ctl = TouchSkin.newControl(entry.spec, 0, 0, 0, 0, "rect")
     ctl.label = entry.label
     out[i] = ctl
@@ -812,7 +880,9 @@ function TouchControls:touchpressed(id, x, y)
   end
   for _, btn in ipairs(self:buttons()) do
     local zone = L[btn]
-    if zone and inCircle(zone, x, y, SLOP[btn] or 1.3) then
+    -- A circle around the wide L and R of the DS would reach over its picture.
+    local hit = self.generation == 4 and zone and zone.shape == "squircle" and inSquircle or inCircle
+    if zone and self:shown(btn) and hit(zone, x, y, SLOP[btn] or 1.3) then
       self.touches[id] = { control = btn }
       pressBtn(self, btn)
       return true
@@ -821,7 +891,7 @@ function TouchControls:touchpressed(id, x, y)
   -- square hit zone a bit past the cross art; one owning finger at a time
   local dz = L.dpad
   local half = dz.w * 0.65
-  if not self.dpadTouch
+  if not self.dpadTouch and self:shown("dpad")
      and math.abs(x - dz.cx) <= half and math.abs(y - dz.cy) <= half then
     self.dpadTouch = id
     local touch = { control = "dpad", dir = nil }
@@ -986,10 +1056,12 @@ function TouchControls:draw()
 
   local dpadTouch = self.dpadTouch and self.touches[self.dpadTouch]
   local dir = dpadTouch and dpadTouch.dir
-  drawIcon(dir and self.img["dpad_" .. dir] or self.img.dpad, L.dpad,
-           dir ~= nil, alphaMul)
+  if self:shown("dpad") then
+    drawIcon(dir and self.img["dpad_" .. dir] or self.img.dpad, L.dpad,
+             dir ~= nil, alphaMul)
+  end
   for _, btn in ipairs(self:buttons()) do
-    if self.img[btn] and L[btn] then
+    if self.img[btn] and L[btn] and self:shown(btn) then
       drawIcon(self.img[btn], L[btn], self.held[btn] ~= nil, alphaMul)
     end
   end
@@ -1006,8 +1078,8 @@ function TouchControls:draw()
     love.graphics.setColor(1, 1, 1, (ALPHA + 0.2) * alphaMul)
     love.graphics.print(text, zone.cx - w / 2, ly)
   end
-  label("START", L.start)
-  label("SELECT", L.select)
+  if self:shown("start") then label("START", L.start) end
+  if self:shown("select") then label("SELECT", L.select) end
 
   if self:hotbarShown() then
     local z = L.hotbar

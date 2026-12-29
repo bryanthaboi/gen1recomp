@@ -5,8 +5,7 @@
 #   scripts/switch/verify_payload.sh <path/to/game.love>
 #   scripts/switch/verify_payload.sh --self-test
 #
-# Fails on generated cache, ROM dumps (.gb/.gbc/.sav), rom-cache.complete,
-# and save backup files (.bak). Never ships user ROMs or save data.
+# Fails on generated caches, ROMs, DS archives, save files and backups.
 
 set -euo pipefail
 
@@ -48,9 +47,9 @@ verify_love() {
     fail "forbidden generated cache path in $love"
   fi
 
-  if grep -Eiq '\.(gb|gbc|sav)$' "$listing"; then
+  if grep -Eiq '\.(gb|gbc|gba|nds|narc|sdat|sav|pgf|pk4|pk5)$' "$listing"; then
     rm -f "$listing"
-    fail "forbidden ROM or save file extension in $love"
+    fail "forbidden ROM, extracted archive, save or gift file extension in $love"
   fi
 
   if grep -Eq '(^|/)rom-cache\.complete$' "$listing"; then
@@ -95,6 +94,14 @@ run_self_test() {
     fail "self-test: expected rom-cache.complete to fail"
   fi
 
+  local ext
+  for ext in NDS narc sdat SAV pgf pk4 PK5; do
+    echo x > "$staging/test.$ext"
+    (cd "$staging" && zip -q "$work/test-$ext.love" "test.$ext")
+    if ( verify_love "$work/test-$ext.love" >/dev/null 2>&1 ); then
+      fail "self-test: expected .$ext to fail"
+    fi
+  done
   say "self-test OK"
 }
 

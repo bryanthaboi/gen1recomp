@@ -225,10 +225,10 @@ function LauncherMods.checkDependencies(manifest, options, version, installedMan
   local scope = SaveData.modScope and SaveData.modScope(version) or version
 
   local isEnabled = function(modId)
+    local m = installedMap[modId]
+    if not m or (version and not ModTargets.selectable(m, version)) then return false end
     local dec = SaveData.modEnabled(options, modId, scope)
     if dec ~= nil then return dec == true end
-    local m = installedMap[modId]
-    if not m then return false end
     local forced = version and SaveData.modForced(options, modId, version) or false
     return ModTargets.defaultEnabled(m, version, forced)
   end
@@ -330,13 +330,14 @@ function LauncherMods.deriveList(manifests, options, version)
 
   -- the override is one answer per game (SaveData.modForced), the same scope
   -- the loader resolves it under
+  local canForce = version and ModTargets.canForce(version)
   local forcedFor = function(id)
-    return version and SaveData.modForced(options, id, version) or false
+    return canForce and SaveData.modForced(options, id, version) or false
   end
   local byId, enabledSet, explicitSet = {}, {}, {}
   for _, m in ipairs(ordered) do
     byId[m.id] = m
-    if not safeMode then
+    if not safeMode and (not version or ModTargets.selectable(m, version)) then
       local decided = SaveData.modEnabled(options, m.id, SaveData.modScope(version))
       if decided == nil then
         decided = ModTargets.defaultEnabled(m, version, forcedFor(m.id))
@@ -376,7 +377,7 @@ function LauncherMods.deriveList(manifests, options, version)
         for _, game in ipairs(GameVersion.ORDER) do
           local answer = SaveData.modEnabled(options, m.id, game)
           local forced = SaveData.modForced(options, m.id, game)
-          answers[game] = not safeMode and (answer == true
+          answers[game] = ModTargets.selectable(m, game) and not safeMode and (answer == true
             or (answer == nil and ModTargets.defaultEnabled(m, game, forced)))
         end
         return answers
@@ -719,16 +720,22 @@ end
 -- saves once for the whole list: saveOptions rewrites the whole options file per
 -- call, so looping setEnabled over a big mods folder is one disk write per mod
 -- and leaves a half-applied state behind if one of them fails.
-function LauncherMods.setAllEnabled(ids, enabled, version)
+function LauncherMods.setAllEnabled(ids, enabled, version, rows)
   local options = SaveData.loadOptions()
   if SaveData.isSafeMode(options) then return false end
   local scope = SaveData.modScope(version)
+  local byId = {}
+  if not scope and SaveData.PER_VERSION_MODS then
+    for _, row in ipairs(rows or discover()) do byId[row.id] = row.manifest or row end
+  end
   for _, id in ipairs(ids or {}) do
     if scope then
       SaveData.setModEnabled(options, id, enabled, scope)
     elseif SaveData.PER_VERSION_MODS then
       for _, game in ipairs(GameVersion.ORDER) do
-        SaveData.setModEnabled(options, id, enabled, game)
+        if ModTargets.selectable(byId[id], game) then
+          SaveData.setModEnabled(options, id, enabled, game)
+        end
       end
     else
       SaveData.setModEnabled(options, id, enabled)

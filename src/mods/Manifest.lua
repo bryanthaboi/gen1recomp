@@ -57,7 +57,7 @@ function Manifest.parseGithub(value)
 end
 
 -- "id", "id@<range>", "id@<range>#<github>", "id#<github>", or table entry
-local function parseSpecs(list, field, sources)
+local function parseSpecs(list, field, api, sources)
   local specs = {}
   sources = type(sources) == "table" and sources or {}
   for _, entry in ipairs(list) do
@@ -96,7 +96,7 @@ local function parseSpecs(list, field, sources)
     if gamesRaw ~= nil then
       if type(gamesRaw) == "string" then gamesRaw = { gamesRaw } end
       assert(type(gamesRaw) == "table", "dependency games must be a string or table")
-      local normalized, unknown = ModTargets.normalize(gamesRaw)
+      local normalized, unknown = ModTargets.normalize(gamesRaw, api)
       assert(#unknown == 0, ("unknown game in %s: %s"):format(field, table.concat(unknown, ", ")))
       parsedGames = normalized
     end
@@ -410,12 +410,18 @@ function Manifest.validate(raw, path)
   -- from the resolved list -- the loader's gate reads that one field.
   assert(raw.games == nil or type(raw.games) == "table",
     "games must be an array")
-  local games, unknownGames = ModTargets.normalize(raw.games)
+  local games, unknownGames, gated = ModTargets.normalize(raw.games, api)
   for _, token in ipairs(unknownGames) do
-    violation(strict, raw.id, ("unknown game %q"):format(token))
+    if gated and ModTargets.expand(token) then
+      violation(strict or #games == 0, raw.id, ("game %q requires mod API 3"):format(token))
+    else
+      violation(strict, raw.id, ("unknown game %q"):format(token))
+    end
   end
   if raw.games ~= nil and #games == 0 then
-    violation(strict, raw.id, "games names no game this engine knows")
+    -- A DS-only declaration must never become a Gen 1 mod, even at
+    -- API 1. Empty lists and old unknown spellings keep their old fallback.
+    violation(strict or gated, raw.id, "games names no game this engine supports")
   end
   if #games == 0 then
     games = ModTargets.legacy(raw.gen2compat == true)
@@ -479,9 +485,9 @@ function Manifest.validate(raw, path)
     optional_dependencies = array(raw.optional_dependencies),
     conflicts = conflicts,
     incompatible = array(raw.incompatible),
-    dependencySpecs = parseSpecs(array(raw.dependencies), "dependencies", raw.dependency_sources),
-    optionalSpecs = parseSpecs(array(raw.optional_dependencies), "optional_dependencies", raw.dependency_sources),
-    conflictSpecs = parseSpecs(conflicts, "conflicts"),
+    dependencySpecs = parseSpecs(array(raw.dependencies), "dependencies", api, raw.dependency_sources),
+    optionalSpecs = parseSpecs(array(raw.optional_dependencies), "optional_dependencies", api, raw.dependency_sources),
+    conflictSpecs = parseSpecs(conflicts, "conflicts", api),
     category = raw.category or "OTHER",
     game_version = raw.game_version,
     description = raw.description or "",

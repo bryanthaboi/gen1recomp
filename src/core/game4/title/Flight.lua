@@ -1,0 +1,92 @@
+-- HeartGold title_screen.c, TitleScreenAnim_SetCameraInitialPos and
+-- sCameraScript_HG. All tracks advance on the same 30 Hz application clock.
+local Flight = {rate=30,delay=30,duration=2340,fade=60,black=6}
+local sqrt,abs,floor=math.sqrt,math.abs,math.floor
+local shots={
+  {180,177,301,10}, {335,-293,296,5}, {180,177,301,5}, {625,152,256,10},
+}
+local cycle=0
+for i,to in ipairs(shots) do
+  local from=shots[i==1 and #shots or i-1]
+  local distance=math.max(abs(to[1]-from[1]),abs(to[2]-from[2]),abs(to[3]-from[3]))
+  -- The camera steps each unfinished axis by five, then spends an update
+  -- at the target before the next hold begins.
+  to.length=to[4]*30+distance/5+1
+  cycle=cycle+to.length
+end
+
+function Flight.position(tick)
+  local time=math.max(0,floor(tick)-Flight.delay)%cycle
+  local from=shots[#shots]
+  for _,to in ipairs(shots) do
+    if time<to.length then
+      local step=math.max(0,time-to[4]*30)*5
+      local function axis(i)
+        local d=to[i]-from[i]
+        return from[i]+math.max(-step,math.min(step,d))
+      end
+      return axis(1),axis(2),axis(3)
+    end
+    time=time-to.length
+    from=to
+  end
+end
+
+-- Right, up and back are world-space unit vectors. The target stays
+-- fixed while the camera crosses above and below the moving model.
+function Flight.camera(tick)
+  local x,y,z=Flight.position(tick)
+  local dx,dy,dz=x+2,y-124,z+38
+  local horiz=sqrt(dx*dx+dz*dz)
+  local dist=sqrt(horiz*horiz+dy*dy)
+  local rx,rz=dz/horiz,-dx/horiz
+  local bx,by,bz=dx/dist,dy/dist,dz/dist
+  return {eye={x,y,z},right={rx,0,rz},up={by*rz,horiz/dist,-by*rx},back={bx,by,bz}}
+end
+
+local focal=96/math.tan(0xB60*math.pi/32768)
+local function smooth(t)
+  t=math.max(0,math.min(1,t))
+  return t*t*(3-2*t)
+end
+
+function Flight.viewport(camera,dual)
+  if dual then return {128,96,focal} end
+  -- Restore the full lower-screen projection for the view up into the
+  -- galaxy. Only the daytime framing makes room for the second screen.
+  local tilt=-camera.back[2]
+  local center=114+4*smooth((tilt-0.08)/0.22)
+  local low=smooth((tilt-0.49)/0.17)
+  return {128,center+(96-center)*low,focal*(0.83+0.17*low)}
+end
+
+local function billboard(m,camera)
+  -- A Nitro BB command preserves column lengths and world position.
+  for i=1,3 do
+    local length=sqrt(m[i]^2+m[i+4]^2+m[i+8]^2)
+    local axis=i==1 and camera.right or i==2 and camera.up or camera.back
+    m[i],m[i+4],m[i+8]=axis[1]*length,axis[2]*length,axis[3]*length
+  end
+end
+
+function Flight.pose(model,joints,tick,camera)
+  for i=0,model.count-1 do
+    local node=model.nodes[i]
+    local m=model:pose(i,joints:sample(tick,i,node.bind))
+    if node.billboard then billboard(m,camera) end
+  end
+  return model:skin()
+end
+
+-- The prompt timer runs during the initial delay. The first visible
+-- interval begins on its next wrap, followed by 30 on / 15 off.
+function Flight.overlay(tick,cameraTick,dual)
+  local logo=math.min(31,math.max(0,tick-Flight.delay-3))
+  -- Only the upper-screen logo yields to the low pass. Freeze its
+  -- placement along with the camera when Start is pressed.
+  local _,y=Flight.position(cameraTick or tick)
+  local hide=dual and 0 or smooth((150-y)/110)
+  return logo/31*(1-hide),15-floor(math.max(0,logo-1)/2),tick>=46 and (tick-1)%45<30
+end
+
+return Flight

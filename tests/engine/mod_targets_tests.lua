@@ -54,10 +54,40 @@ do
   eq(table.concat(ModTargets.expand("sapphire"), ","), "sapphire",
     "and so does Sapphire")
   eq(table.concat(ModTargets.expand("all"), ","),
-    table.concat(GameVersion.ORDER, ","), "all is the launcher order itself")
+    table.concat(GameVersion.standardOrder(), ","), "all keeps launcher order and excludes previews")
+  eq(ModTargets.expand("heartgold", 2), nil, "API 2 cannot target HeartGold")
+  eq(ModTargets.expand("gen5", 2), nil, "API 2 cannot target Gen 5")
+  eq(ModTargets.runsHere({ games = { "heartgold" } }, "heartgold", nil, true), false,
+    "forcing a mod cannot add preview support")
   eq(ModTargets.expand(NO_SUCH_GAME), nil, "a game this engine has no cache for")
   eq(ModTargets.expand("gen9"), nil, "a generation with no games is unknown")
   eq(ModTargets.expand(7), nil, "a non-string token is not a game")
+end
+
+do
+  local ds = mf({ api = 3, games = { "gen5", "HeartGold", "gen 4", "black" },
+    dependencies = { { id = "unova", games = "gen5" } },
+    optional_dependencies = { { id = "johto", game = "heartgold" } } })
+  eq(list(ds), "heartgold,black", "DS aliases deduplicate in launcher order")
+  eq(ModTargets.label(ds), "Gen 4+5", "the label includes both DS generations")
+  eq(ModTargets.chip(mf({ api = 3, games = { "all" } })), "GEN 1+2+3",
+    "all retains the standard generation list for API 3")
+  eq(list(mf({ api = 3, games = { "black", "red" }, gen2compat = true })),
+    "red,gold,silver,crystal,black", "legacy union keeps explicit DS targets")
+  for _, version in ipairs(ds.games) do
+    local gen = GameVersion.generation(version)
+    check(ModTargets.eligible(version, gen), version .. " hosts mods")
+    check(not ModTargets.canForce(version, gen) and not ModTargets.canForce(nil, gen),
+      version .. " rejects compatibility overrides")
+    check(ModTargets.supports(ds, nil, gen), "generation-only loader accepts " .. version)
+    check(ModTargets.defaultEnabled(ds, version), version .. " defaults on when targeted")
+    check(not ModTargets.defaultEnabled(mf({ api = 3, games = { "all" } }), version, true),
+      version .. " rejects forced wildcard mods")
+    eq(ModTargets.specApplies(ds.dependencySpecs[1], version), version == "black",
+      "Black-only dependency follows the active host")
+    eq(ModTargets.specApplies(ds.optionalSpecs[1], version), version == "heartgold",
+      "HeartGold-only optional dependency follows the active host")
+  end
 end
 
 do
@@ -252,7 +282,8 @@ do
   local available = {
     { id = "a", enabled = true }, { id = "b", enabled = false },
   }
-  local byVersion = { gold = { a = false }, red = {} }
+  local byVersion = { gold = { a = false }, red = {},
+    heartgold = { a = false }, black = { a = true } }
   local p = ModProfile.capture(available, {}, byVersion)
   eq(p.enabledByVersion.gold.a, false, "capture takes the per-game answers")
   eq(p.enabledByVersion.red, nil, "an empty game is not carried")
@@ -264,6 +295,8 @@ do
   local opts = { mods = {} }
   ModProfile.restoreVersions(back, opts)
   eq(opts.modsByVersion.gold.a, false, "applying a profile restores them")
+  eq(opts.modsByVersion.heartgold.a, false, "HeartGold stays disabled on import")
+  eq(opts.modsByVersion.black.a, true, "Black stays enabled on import")
   check(ModProfile.matchesVersions(back, opts),
     "a restored setup still reads as that profile")
   opts.modsByVersion.gold.a = true

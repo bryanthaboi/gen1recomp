@@ -101,7 +101,7 @@ nativeTo("hooks", GEN2_VERSIONS .. " " .. GEN3_VERSIONS, [[
 local sitesByGeneration = { events = {}, hooks = {} }
 local function sites(surface, generations, list)
   for name in list:gmatch("%S+") do
-    local set = {}
+    local set = sitesByGeneration[surface][name] or {}
     for gen in generations:gmatch("%d") do set[tonumber(gen)] = true end
     sitesByGeneration[surface][name] = set
   end
@@ -174,6 +174,25 @@ sites("hooks", "2", [[
 ]])
 sites("hooks", "1", "partner.species")
 
+-- DS adapters publish just the callbacks their hosts actually dispatch.
+-- Keep this additive so opting a mod into DS cannot drop a Gen 1–3 site.
+sites("events", "45", [[
+  assets.transformed mods.loaded game.ready session.ending
+  map.entered map.exited world.stepped
+  save.created save.loaded save.writing
+  battle.started battle.ended battle.turn_started
+]])
+sites("hooks", "45", [[
+  core.update core.quit_to_launcher core.logic_speed input.step render.hud
+]])
+sites("events", "4", [[
+  save.loading flag.changed
+  map.reloaded player.warped world.interacted
+  battle.turn_ended
+  battle.move_used battle.fainted battle.battler_switched
+]])
+sites("hooks", "4", "save.new_game save.write")
+
 function UnifiedCallbacks.catalog()
   return { events = shallow(catalogs.events), hooks = shallow(catalogs.hooks) }
 end
@@ -200,7 +219,7 @@ end
 
 function UnifiedCallbacks.supports(surface, name, generation, version)
   if not catalogs[surface] then return false, "unsupported callback surface: " .. tostring(surface) end
-  if generation ~= 1 and generation ~= 2 and generation ~= 3 then
+  if generation ~= 1 and generation ~= 2 and generation ~= 3 and generation ~= 4 and generation ~= 5 then
     return false, "unsupported generation: " .. tostring(generation)
   end
   if version ~= nil then
@@ -369,6 +388,7 @@ local function boundary(loader, name, fishing)
       if not (raw.mon or raw.species or raw.speciesId) then return raw end
       local out = { mon = monView(raw.mon or raw), id = raw.id,
         side = raw.side or (raw.isPlayer == true and "player" or raw.isPlayer == false and "enemy" or nil) }
+      if generation == 4 then out.partyIndex = raw.partyIndex end
       for k, v in pairs(out.mon) do if k ~= "native" then out[k] = v end end
       return bind(out, raw, "battler")
     elseif kind == "mon" then return monView(raw)

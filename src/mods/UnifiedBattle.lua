@@ -2,11 +2,24 @@ local UnifiedBattle = {}
 
 local MODULES = {
   "src.battle.BattleAPI", "src.battle.gen2.BattleAPI", "src.battle.game3.BattleAPI",
+  "src.battle.game4.BattleAPI", "src.battle.game5.BattleAPI",
 }
 local TYPES = { [0] = "NORMAL", "FIGHTING", "FLYING", "POISON", "GROUND",
   "ROCK", "BUG", "GHOST", "STEEL", "MYSTERY", "FIRE", "WATER", "GRASS",
   "ELECTRIC", "PSYCHIC", "ICE", "DRAGON", "DARK" }
+UnifiedBattle.TYPES = TYPES
 
+function UnifiedBattle.moduleFor(generation) return MODULES[generation] end
+
+function UnifiedBattle.supports(name, generation)
+  if not MODULES[generation] then return false, "unsupported generation" end
+  if name == "snapshot" then return true end
+  if name == "submit" then
+    if generation == 5 then return false, "Black battle snapshots are read-only" end
+    return true
+  end
+  return false, "unknown battle method"
+end
 
 local function copy(value, seen)
   if type(value) ~= "table" then
@@ -90,8 +103,13 @@ local function intentCopy(intent)
   return copy(intent)
 end
 
+-- A copy of what a mod submits, or nil and what is wrong with it.
+UnifiedBattle.intent = intentCopy
+
 function UnifiedBattle.new(gameProvider, generation, version, engineRequire)
   local req = engineRequire or require
+  -- The DS adapters already answer in the portable shape.
+  if generation == 4 or generation == 5 then return req(MODULES[generation]).new(gameProvider) end
   local facade = {}
   local owners = {}
 

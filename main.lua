@@ -592,6 +592,7 @@ local function makeLauncher(launcherOpts)
   end, {
     launcher = true,
     forceImport = forceImport,
+    launchRequest = launcherOpts and launcherOpts.launchRequest,
     initialTab = launcherOpts and launcherOpts.initialTab or nil,
     invite = launcherOpts and launcherOpts.invite or nil,
     onEditSave = openEditor,
@@ -635,8 +636,9 @@ local function rebuildLauncherInProcess(opts, sessionEnded)
   applySavedOrientation()
   applySavedAudioMode()
 
+  -- An empty launcher catalog must also replace the last game's overrides.
   local preload = require("src.mods.LauncherMods").translationStrings()
-  if preload then require("src.core.Strings").load({ strings = preload }) end
+  require("src.core.Strings").load({ strings = preload })
 
   if love.window and love.window.setTitle then
     local Version = require("src.core.Version")
@@ -681,11 +683,15 @@ local function returnToLauncher(opts)
   autopilot = nil
   driverCo = nil
   endProcessOnce()
+  -- Events already queued behind EXIT GAME can run before the restart.
+  local compat = package.loaded["src.mods.LegacyCompat"]
+  if compat then compat.resetInputs() end
   if opts.restarting then return end
   require("src.core.HostShell").restart()
 end
 
 local pendingLauncherReturn
+local blackRom
 local driverHost = {
   returnToLauncher = function(o) pendingLauncherReturn = o or {} end,
 }
@@ -720,6 +726,9 @@ function bootGame(version, cartId, opts)
   -- (Blue/Yellow/Gold caches live under blue/ / yellow/ / gold/).
   CacheFs.prefix = GameVersion.cachePrefix()
   CacheFs.mountVersion(GameVersion.get())
+  -- Scripted runs can supply POKEPORT_CART independently of the selected
+  -- version. Never scope a preview's save or options to a custom cart.
+  if not GameVersion.isStandard(GameVersion.get()) then cartId = nil end
   local cartHash, cartSpeeds, cartOptions
   if cartId then
     local ok, cart, hash = pcall(function()
@@ -756,7 +765,23 @@ function bootGame(version, cartId, opts)
   -- wiring.
   local arena = opts.arena
   local loadOpts = { arena = arena, cartId = cartId, onExit = opts.onExit }
-  if GameVersion.generation() == 3 then
+  if GameVersion.generation() == 5 then
+    require("src.core.Strings").load({})
+    local runtime = require("src.core.game5.native.Client").locate()
+    if runtime then
+      Game = require("src.core.game5.native.Game").new(runtime, opts.rom or blackRom)
+    else
+      Game = require("src.core.Game5").new()
+    end
+    Game.returnToLauncher = function() pendingLauncherReturn = { tab = "black" } end
+    Game:load()
+  elseif GameVersion.generation() == 4 then
+    -- Drop the launcher catalog before the game loads its own translations.
+    require("src.core.Strings").load({})
+    Game = require("src.core.Game4").new()
+    Game.returnToLauncher = function() pendingLauncherReturn = { tab = "heartgold" } end
+    Game:load()
+  elseif GameVersion.generation() == 3 then
     Game = require("src.core.Game3").new()
     Game.returnToLauncher = function(o) pendingLauncherReturn = o or {} end
     Game:load(loadOpts)
@@ -881,7 +906,7 @@ local function startLaunchRequest(request)
   local function bootShortcut()
     if request.slot then LaunchOptions.selectSlot(version, request.slot) end
     launchedIntoGame = true
-    bootGame(version, cartId)
+    bootGame(version, cartId, { rom = request.rom })
   end
 
   local function bootAfterMods()
@@ -990,6 +1015,7 @@ function love.load(args)
 
   local RomImporter = require("src.import.RomImporter")
   local resolvedLaunch = LaunchOptions.resolveRequest(arg, args)
+  blackRom = resolvedLaunch.game == "black" and resolvedLaunch.rom or nil
   local forceImport = os.getenv("POKEPORT_FORCE_IMPORT") == "1"
   local importPath = os.getenv("POKEPORT_IMPORT_ROM")
   -- Scripted / headless runs pick their game from POKEPORT_VERSION, then
@@ -1020,7 +1046,9 @@ function love.load(args)
 
   local handoff = readRelaunchHandoff()
   local relaunched = handoff ~= nil
-  if relaunched and os.getenv("POKEPORT_DRIVER") then scripted = nil end
+  -- Honor an explicit return to the launcher even if the original import
+  -- path is still in the environment after a LÖVE restart.
+  if relaunched then scripted = nil end
 
   if scripted then
     if forceImport or not ready then
@@ -1083,7 +1111,7 @@ function love.load(args)
   -- goes to its own service owner, src/core/Game2.lua -- docs/gold-phase1.md).
   -- Edit on a save row opens the bundled editor on that slot (openEditor).
   if not relaunched then
-    Importer = makeLauncher()
+    Importer = makeLauncher({ launchRequest = resolvedLaunch.launcher and resolvedLaunch or nil })
     launcherSplash = require("src.import.LauncherSplash").new()
     autoUpdateMods(resolvedLaunch,
       not resolvedLaunch.game and "mods" or nil)
@@ -1154,7 +1182,9 @@ function love.update(dt)
         return
       end
     end
-    return Importer:update(dt)
+    -- A launcher action can finish the import and boot the game synchronously.
+    if Importer then return Importer:update(dt) end
+    return
   end
   if not Game then return end
 
@@ -1268,6 +1298,9 @@ function love.keypressed(key, scancode, isrepeat)
   if Prelaunch then return Prelaunch:cancel() end
   if Importer then return Importer:keypressed(key) end
   if not Game then return end
+  -- The Black runtime owns F3 for save export and handles its own
+  -- repeat filtering for actions that require two distinct presses.
+  if Game.native and Game.exportSave then return Game:keypressed(key, isrepeat, scancode) end
   if key == "f3" then
     return FrameProfiler.keypressed(key, Game, require("src.core.Input"))
   end
@@ -1804,6 +1837,7 @@ function love.quit()
   -- and the quit-to-launcher paths above return true and keep the run alive
   -- (scripted/bench runs never take those paths, so their summary and jit.p
   -- report still land exactly once, here).
+  if not Studio and Game and Game.native and Game.reset then Game:reset() end
   FrameProfiler.finish()
   endProcessOnce()
 end
@@ -1821,6 +1855,17 @@ function love.filedropped(file)
     return EditorApp.filedropped(file)
   end
   if Studio then return Studio.filedropped(file) end
+  if Game and Game.dropDonor and filename and Game:dropDonor(file,filename) then return end
+  if Game and Game.dropSkin and filename and Game:dropSkin(file) then return end
+  if Game and Game.dropMicrophone and filename and filename:lower():match("%.wav$") then
+    return Game:dropMicrophone(file)
+  end
+  if Game and Game.gift and filename and filename:lower():match("%.pgf$") then
+    return Game:gift(file)
+  end
+  if Game and Game.importSave and filename and filename:lower():match("%.sav$") then
+    return Game:importSave(file)
+  end
   if Importer then Importer:filedropped(file) end
 end
 

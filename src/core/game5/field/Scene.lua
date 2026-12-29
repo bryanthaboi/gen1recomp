@@ -1,0 +1,408 @@
+-- Unova's native model blocks use the same Nitro geometry as Johto. The
+-- world grid, prop archive, object transforms and actor frames differ.
+local Binary = require("src.import.gen5.Binary")
+local Nitro = require("src.core.game4.Nitro")
+local Model = require("src.core.game4.title.Model")
+local Effects = require("src.core.game5.field.Effects")
+local Scene = {}
+Scene.__index = Scene
+local g = love.graphics
+local floor = math.floor
+
+local shader = [[
+  uniform vec3 offset;
+  uniform vec2 turn;
+  uniform vec3 camera;
+  uniform bool actor;
+  uniform bool mirror;
+  uniform float size;
+  uniform float raise;
+  uniform vec2 scroll;
+  uniform bool shadow;
+  #ifdef VERTEX
+  vec4 position(mat4 transform_projection, vec4 p) {
+    vec3 w = offset;
+    if (!actor) {
+      w += vec3(dot(p.xz, turn), p.y, dot(p.xz, vec2(-turn.y,turn.x)));
+    }
+    float d = dot(w.yz, camera.xy);
+    float q = 1.0 - d * camera.z;
+    vec2 screen = vec2(w.x, w.z*camera.x - w.y*camera.y);
+    // Keep sprites facing the viewer while testing each scanline against
+    // the space above their feet. Grass and walls can hide their lower half.
+    if (actor) {
+      screen += vec2(mirror ? -p.x : p.x, p.y)*size;
+      screen.y -= raise;
+      if (!shadow) d -= p.y*size*camera.x/max(0.1,camera.y);
+    }
+    vec4 clip = transform_projection * vec4(screen, 0.0, q);
+    clip.z = -d/1024.0;
+    return clip;
+  }
+  #endif
+  #ifdef PIXEL
+  vec4 effect(vec4 tint, Image tex, vec2 uv, vec2 pixel) {
+    if (shadow) {
+      vec2 xy = (uv - vec2(0.5, 0.91)) * vec2(4.0, 12.0);
+      if (dot(xy,xy)>1.0) discard;
+      return vec4(0.10, 0.06, 0.17, 0.30);
+    }
+    vec4 c = Texel(tex, uv+scroll)*tint;
+    if (c.a < 0.01) discard;
+    return c;
+  }
+  #endif
+]]
+local format = {
+  {"VertexPosition","float",3}, {"VertexTexCoord","float",2}, {"VertexColor","byte",4},
+}
+
+local function wrap(flags)
+  if flags%2==0 then return "clamp" end
+  return floor(flags/4)%2==1 and "mirroredrepeat" or "repeat"
+end
+
+local function image(set,tex,palette,flags)
+  local key = tex.offset.."/"..palette.."/"..flags
+  if not set.images[key] then
+    local data = love.image.newImageData(tex.width,tex.height,"rgba8",Nitro.pixels(set,tex,palette))
+    local img = g.newImage(data)
+    data:release()
+    img:setFilter("nearest","nearest")
+    img:setWrap(wrap(flags),wrap(floor(flags/2)))
+    set.images[key] = img
+  end
+  return set.images[key]
+end
+
+-- Maps bake most indoor lighting into vertex colors. Outdoor meshes have
+-- normals instead, so shade them under a fixed daytime light.
+local function meshes(bytes,set,room,anim,color)
+  local parts = {}
+  local function add(mat,tex,palette,vertices)
+    if #vertices==0 then return end
+    for _,v in ipairs(vertices) do
+      if v[10] then
+        local light = math.min(1,0.75+0.25*v[11]+0.12*v[12]-0.10*v[10])
+        v[6],v[7],v[8] = light,light,light
+      end
+    end
+    local joint = anim and anim.count and (mat.node~=0 or anim.count==1)
+    -- Only the animated planes of prop 140 are smoke. Its last material
+    -- is a static backdrop and must keep normal depth testing.
+    local smoke = color and color.tracks[mat.material] and mat.material
+    local mesh = g.newMesh(format,vertices,"triangles",joint and "dynamic" or "static")
+    if tex then mesh:setTexture(image(set,tex,palette,mat.wrap)) end
+    parts[#parts+1] = {
+      mesh=mesh, alpha=mat.alpha, window=mat.texture=="h_mado",
+      cull=mat.faces==2 and "back" or mat.faces==1 and "front" or "none",
+      blended=smoke or mat.alpha<1 or tex and (tex.format==1 or tex.format==6),
+      smoke=smoke,
+      joint=joint, uv=anim and not anim.count and anim.tracks[mat.material] and mat.material,
+    }
+  end
+  if room==505 or room==633 then
+    -- These two single-root maps include untextured wall caps. The
+    -- disturbed room's floor has a two-unit vertical translation.
+    Nitro.model(bytes,set,add,{normals=true,untextured=true})
+  else
+    local model = Model.new(bytes,set)
+    if anim then parts.anim, parts.model, parts.color = anim, anim.count and model,color end
+    for _,part in ipairs(model:skin()) do
+      add(part,set.textures[part.texture],set.palettes[part.palette],part.vertices)
+    end
+  end
+  return parts
+end
+
+local function animate(parts,tick,clip)
+  local anim,model = clip or parts.anim,parts.model
+  local frame = clip and math.min(tick,anim.frames-1) or tick%anim.frames
+  if parts.frame==frame and parts.clip==clip then return end
+  parts.frame,parts.clip = frame,clip
+  if model then
+    for i=0,model.count-1 do
+      model:pose(i,anim:sample(frame,i,model.nodes[i].bind))
+    end
+    local posed = model:skin()
+    for i,part in ipairs(parts) do
+      if part.joint then part.mesh:setVertices(posed[i].vertices) end
+      if part.smoke then
+        part.alpha=parts.color:sample(frame,part.smoke).alpha
+      end
+    end
+  else
+    for _,part in ipairs(parts) do
+      if part.uv then
+        local m = anim:sample(frame,part.uv)
+        part.scroll = {m.offsetU,m.offsetV}
+      end
+    end
+  end
+end
+
+-- In the AB archive the first half of the directory points to model
+-- definitions and their animations. The second half points to the BMDs.
+local function propBank(cart,indoor,id)
+  local r = Binary.reader(cart:member(indoor and "a/2/3/0" or "a/2/2/9",id))
+  local set = Nitro.textures(cart:member(indoor and "a/1/7/7" or "a/1/7/6",id))
+  local count = r.u16(2)/2
+  assert(r.sub(0,2)=="AB" and count%1==0, "Invalid Black building archive")
+  local entries = {}
+  for i=0,count-1 do
+    local at = r.u32(4+i*4)
+    entries[r.u16(at)] = {
+      address=r.u32(4+(count+i)*4), door=r.u16(at+4), clips=at+16,
+      dx=r.s16(at+6), dy=r.s16(at+8), dz=r.s16(at+10),
+    }
+  end
+  return function(index)
+    local entry = assert(entries[index],"Unknown Black building")
+    if not entry.parts then
+      local at = entry.address
+      local clips=Effects.clips(r,entry.clips,index,indoor)
+      entry.doorClips=clips and clips.door
+      entry.parts = meshes(r.sub(at,r.u32(at+8)),set,nil,clips and clips.motion,clips and clips.color)
+    end
+    return entry
+  end
+end
+
+function Scene.new(field)
+  local quad = g.newMesh({
+    {-16,-29,0,0}, {16,-29,1,0}, {16,3,1,1}, {-16,3,0,1},
+  },"fan","static")
+  return setmetatable({field=field, cart=field.cart, shader=g.newShader(shader),
+    blocks={}, textures={}, banks={}, sprites={},effects={},quad=quad},Scene)
+end
+
+function Scene:block(index)
+  if self.blocks[index] then return self.blocks[index] end
+  local r = self.field:block(index).r
+  local indoor = index>=500
+  local area = not indoor and 1+self.season or index==506 and 213 or 212
+  if not self.textures[area] then
+    self.textures[area] = Nitro.textures(self.cart:member("a/0/1/4",area))
+    self.banks[area] = propBank(self.cart,indoor,indoor and area-210 or 0)
+  end
+  local model = r.sub(r.u32(4), r.u32(8)-r.u32(4))
+  local block = {{parts=meshes(model,self.textures[area],index), x=0,y=index==633 and 2 or 0,z=0, angle=0}}
+  -- BuildModelObjectDesc in Aletheia's ov021/field_buildmodel.c has the
+  -- model number high byte first and a north-positive local Z axis. Door
+  -- offsets, by contrast, are stored in field units with Z positive south.
+  local prop = self.banks[area]
+  local at = r.u32(12)
+  -- Western scenery has no props visible from the open side of Route 1.
+  if index~=1 and index~=2 then
+    for i=1,r.u32(at) do
+      local p = at+4+(i-1)*16
+      local id = r.u8(p+14)*256+r.u8(p+15)
+      -- Route 1 stores the spring pair in the map. The other seasons
+      -- follow in pairs in the same bank, each with its own BTA track.
+      if not indoor and (id==295 or id==296) then id=id+2*(self.season-1) end
+      local def = prop(id)
+      local x,y,z = r.s32(p)/4096,r.s32(p+4)/4096,-r.s32(p+8)/4096
+      local angle = r.u16(p+12)*math.pi/32768
+      block[#block+1] = {parts=def.parts,x=x,y=y,z=z,angle=angle,smoke=indoor and id==140}
+      if def.door~=65535 then
+        local door=prop(def.door)
+        block[#block+1] = {parts=door.parts,door=door.doorClips,
+          x=x+def.dx,y=y+def.dy,z=z+def.dz,angle=angle}
+      end
+    end
+  end
+  self.blocks[index] = block
+  return block
+end
+
+local direction = {up=0, down=3, left=6, right=9}
+local mirrored = {up=0, down=2, left=4, right=4}
+function Scene:sprite(id,dir,frame,absolute)
+  if not self.sprites[id] then self.sprites[id] = Nitro.textures(self.cart:member("a/0/4/9",id)) end
+  local set = self.sprites[id]
+  local flip = #set.textureByIndex==6
+  local index = absolute or (flip and mirrored or direction)[dir]+frame
+  local tex = set.textureByIndex[index] or set.textureByIndex[0]
+  -- The field's sprite renderer enables index-zero transparency globally.
+  tex.clear = true
+  return image(set,tex,set.paletteByIndex[0],0),flip and dir=="right"
+end
+
+function Scene:effect(id,frame)
+  if not self.effects[id] then
+    self.effects[id]=Nitro.textures(self.cart:member("a/0/7/5",id))
+  end
+  local set=self.effects[id]
+  return image(set,set.textureByIndex[frame],set.paletteByIndex[0],0)
+end
+
+-- The east forest, west shore, open sea and beginning of Accumula Town
+-- frame the playable strip. Only draw blocks intersecting the camera.
+local neighbors = {
+  [20]={[24]=5,[25]=104},
+  [21]={[23]=106,[24]=4,[25]=104},
+  [22]={[23]=2,[24]=3,[25]=104},
+  [23]={[23]=1,[24]=0,[25]=104},
+  [24]={[23]=106,[24]=106,[25]=106},
+}
+
+-- Both Nuvema models use the same white window texture. During daylight
+-- it is tinted separately from the wall material (RGB5 10,12,13).
+function Scene.tint(window,alpha)
+  if window then g.setColor(10/31,12/31,13/31,alpha)
+  else g.setColor(1,1,1,alpha) end
+end
+
+function Scene:draw(p,time,ox,oy,stepDuration)
+  local season = p.season or self.season or (os.date("*t").month-1)%4+1
+  if season~=self.season then
+    self.season = season
+    for id in pairs(self.blocks) do
+      if id<500 then self.blocks[id]=nil end
+    end
+  end
+  local shader = self.shader
+  local pose = self.field:pose(p)
+  local player = pose and pose.player or p
+  local playerX,playerY = player.x+ox,player.y+oy
+  local x,y,scale,s,c,inv = self.field:camera(p,playerX,playerY)
+  local room = self.field:room(p)
+  g.push("all")
+  g.translate(128,96)
+  g.scale(scale,scale)
+  g.setDepthMode("lequal",true)
+  g.setShader(shader)
+  shader:send("camera",{s,c,inv})
+  shader:send("actor",false)
+  shader:send("shadow",false)
+  local still = {0,0}
+  shader:send("scroll",still)
+  local translucent = {}
+  local function draw(part)
+    g.setMeshCullMode(part.cull)
+    Scene.tint(part.window,part.alpha)
+    if part.scroll then shader:send("scroll",part.scroll) end
+    g.draw(part.mesh)
+    if part.scroll then shader:send("scroll",still) end
+  end
+  -- The room remains damaged in saved games. The smoke clip belongs
+  -- only to the initial reveal immediately after the Bianca battle.
+  local smokeFrame = pose and pose.name=="smoke" and floor(pose.time/2)
+  local function land(index,cx,cy)
+    local dx,dz = (cx*32+15.5-x)*16,(cy*32+15.5-y)*16
+    for _,model in ipairs(self:block(index)) do
+      if not model.smoke or smokeFrame and smokeFrame<model.parts.anim.frames then
+        if model.door then
+          local doorX = cx*32+floor(15.5+model.x/16)
+          local doorY = cy*32+floor(16+model.z/16)
+          local action,frame = Effects.door(pose,doorX,doorY)
+          animate(model.parts,frame or 0,model.door[action or "open"])
+        elseif model.parts.anim then
+          animate(model.parts,model.smoke and smokeFrame or floor(30*time))
+        end
+        local offset = {dx+model.x,model.y,dz+model.z}
+        local turn = {math.cos(model.angle),math.sin(model.angle)}
+        shader:send("offset",offset)
+        shader:send("turn",turn)
+        for _,part in ipairs(model.parts) do
+          if part.blended then
+            translucent[#translucent+1] = {offset,turn,part}
+          else draw(part) end
+        end
+      end
+    end
+  end
+  if room then
+    land(room,0,0)
+  else
+    local reach = math.max(1,1/(self.field.zoom or 1))
+    for cy=floor((y-14*reach)/32),floor((y+13*reach)/32) do
+      for cx=floor((x-12*reach)/32),floor((x+12*reach)/32) do
+        local index = neighbors[cy] and neighbors[cy][cx]
+        if index then land(index,cx,cy) end
+      end
+    end
+  end
+  g.setColor(1,1,1,1)
+  g.setMeshCullMode("none")
+  shader:send("actor",true)
+  shader:send("raise",0)
+  if p.map~="route" or p.stage~=self.grassStage then
+    self.grass,self.grassStage=nil,nil
+  end
+  if p.map=="route" and not self.grass then
+    self.grass,self.grassStage=Effects.new(),p.stage
+  end
+  local function actor(id,dir,frame,ax,ay,lift,absolute)
+    local img,flip = self:sprite(id,dir,frame,absolute)
+    self.quad:setTexture(img)
+    shader:send("mirror",flip)
+    shader:send("size",lift>0 and 0.83 or 0.9)
+    shader:send("offset",{(ax-x)*16,2+lift,(ay-y)*16})
+    if lift==0 then
+      shader:send("shadow",true)
+      g.setDepthMode("lequal",false)
+      g.draw(self.quad)
+      g.setDepthMode("lequal",true)
+      shader:send("shadow",false)
+    end
+    g.draw(self.quad)
+  end
+  if not self.field.hideActors then
+    local icon
+    for _,npc in ipairs(pose and pose.list or self.field:actors(p)) do
+      if not npc.hidden and (npc.kind~="gift" or not self.field.messy) then
+        actor(npc.texture,npc.dir,npc.frame or 0,npc.x,npc.y,npc.lift,npc.textureIndex)
+        if npc.icon then icon=npc end
+      end
+      if self.grass and pose and npc.kind~="local" then
+        local step=npc.step
+        Effects.step(self.grass,self.field,p,npc.kind,not npc.hidden and (step and step.toX or npc.x),
+          step and step.toY or npc.y,time,step)
+      end
+    end
+    local stride = math.abs(ox)+math.abs(oy)
+    local frame = stride>0.5 and 1+(p.x+p.y)%2 or 0
+    -- Walking and running each have their own four sets of three poses.
+    if stepDuration and stepDuration<=0.1 then frame=frame+12 end
+    actor(p.gender=="girl" and 9 or 6,player.dir,player.frame or frame,playerX,playerY,0)
+    if self.grass then
+      local step=player.step
+      Effects.step(self.grass,self.field,p,"player",step and step.toX or player.x,step and step.toY or player.y,
+        time,player.step or stride>0)
+      shader:send("mirror",false)
+      shader:send("size",1)
+      -- The actor quad puts feet near its lower edge. Use its center
+      -- instead for FLDEFF_GRASS's 32x32 billboard, nine units high.
+      shader:send("raise",-13)
+      Effects.grass(self.grass,time,function(gx,gy,index)
+        self.quad:setTexture(self:effect(season,index))
+        shader:send("offset",{(gx-x)*16,9,(gy-y)*16-2})
+        g.draw(self.quad)
+      end)
+    end
+    if icon then
+      shader:send("mirror",false)
+      shader:send("size",0.5)
+      shader:send("raise",icon.iconHeight+1.5)
+      shader:send("offset",{(icon.x-x)*16,2,(icon.y-y)*16})
+      self.quad:setTexture(self:effect(icon.icon,0))
+      g.draw(self.quad)
+    end
+  end
+  shader:send("actor",false)
+  g.setDepthMode("lequal",false)
+  for _,part in ipairs(translucent) do
+    shader:send("offset",part[1])
+    shader:send("turn",part[2])
+    -- The event smoke is in front of the room, including the black
+    -- polygons masking the map outside its walls.
+    if part[3].smoke then g.setDepthMode("always",false) end
+    draw(part[3])
+    if part[3].smoke then g.setDepthMode("lequal",false) end
+  end
+  g.pop()
+end
+
+Scene.image = image
+return Scene

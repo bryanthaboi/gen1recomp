@@ -7,6 +7,12 @@
 data/generated/
 assets/generated/
 
+# Private Black cartridge imports and runtime data
+/black/data/generated/
+/black/rom-cache.complete
+/gen5/black/
+/saves/black/
+
 # Decoded from a user-provided dump of another game they own (IMPORTERS tab).
 # Never committed and never redistributed; re-import from the launcher.
 asset_packs/
@@ -110,13 +116,19 @@ tools/reimport.local
 /imports/baseroms/
 /imports/baseroms-recovery/
 
-# GBA/GBC ROM files and save states
+# ROMs, extracted DS archives and save states
+*.[nN][dD][sS]
+*.[nN][aA][rR][cC]
+*.[sS][dD][aA][tT]
 *.gba
 *.gb
 *.gbc
-*.sav
+*.[sS][aA][vV]
+*.[pP][gG][fF]
+*.[pP][kK][45]
 
 # Reference decompilation repositories (used for reference / extraction only)
+pokeheartgold/
 pokefirered/
 pokeemerald/
 pokeruby/

@@ -145,7 +145,7 @@ rm -f "$WORK/game-payload.zip"
   tools/rom_manifest.json tools/rom_manifest_blue.json \
   tools/rom_manifest_yellow.json tools/rom_manifest_gold.json \
   tools/rom_manifest_silver.json tools/rom_manifest_crystal.json \
-  tools/rom_manifest_firered.json tools/rom_manifest_leafgreen.json tools/rom_manifest_emerald.json tools/rom_manifest_ruby.json tools/rom_manifest_sapphire.json \
+  tools/rom_manifest_firered.json tools/rom_manifest_leafgreen.json tools/rom_manifest_emerald.json tools/rom_manifest_ruby.json tools/rom_manifest_sapphire.json tools/rom_manifest_heartgold.json tools/rom_manifest_black.json \
   -x '*.DS_Store' 'data/generated/*' 'assets/generated/*')
 if [ -f "$SOURCE_DIR/PATCH_NOTES.md" ]; then
   (cd "$SOURCE_DIR" && zip -q "$WORK/game-payload.zip" PATCH_NOTES.md)
@@ -156,7 +156,7 @@ if grep -Eq '^(data|assets)/generated/[^/]+|^(data|assets)/generated/.+/' "$WORK
 fi
 for manifest in rom_manifest.json rom_manifest_blue.json rom_manifest_yellow.json \
                 rom_manifest_gold.json rom_manifest_silver.json rom_manifest_crystal.json \
-                rom_manifest_firered.json rom_manifest_leafgreen.json rom_manifest_emerald.json rom_manifest_ruby.json rom_manifest_sapphire.json; do
+                rom_manifest_firered.json rom_manifest_leafgreen.json rom_manifest_emerald.json rom_manifest_ruby.json rom_manifest_sapphire.json rom_manifest_heartgold.json rom_manifest_black.json; do
   grep -qxF "tools/$manifest" "$WORK/payload-listing.txt" \
     || fail "payload is missing tools/$manifest"
 done

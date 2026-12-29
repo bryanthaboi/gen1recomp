@@ -202,12 +202,45 @@ GameVersion.VERSIONS = {
     cartShape = "gba", cartShell = "#355ec4",
     cartLabel = "assets/labels/sapphire.png",
   },
+  heartgold = {
+    id = "heartgold", label = "HeartGold", displayName = "Pokemon HeartGold",
+    launcherName = "HeartGold",
+    sha1 = "4fcded0e2713dc03929845de631d0932ea2b5a37",
+    romSize = 128 * 1024 * 1024,
+    manifest = "tools/rom_manifest_heartgold.json",
+    cachePrefix = "heartgold/", saveSuffix = "_heartgold",
+    generation = 4, engine = "game4", cartShape = "nds", preview = true,
+  },
+  black = {
+    id = "black", label = "Black", displayName = "Pokemon Black",
+    launcherName = "Black",
+    sha1 = "26ad0b9967aa279c4a266ee69f52b9b2332399a5",
+    romSize = 256 * 1024 * 1024,
+    manifest = "tools/rom_manifest_black.json",
+    cachePrefix = "black/", saveSuffix = "_black",
+    generation = 5, engine = "game5", cartShape = "nds", preview = true,
+  },
 }
 
 local NO_FIXES = {}
 
 -- Launcher column order.
-GameVersion.ORDER = { "red", "blue", "yellow", "gold", "silver", "crystal", "firered", "leafgreen", "ruby", "sapphire", "emerald" }
+GameVersion.ORDER = { "red", "blue", "yellow", "gold", "silver", "crystal", "firered", "leafgreen", "ruby", "sapphire", "emerald", "heartgold", "black" }
+
+-- A preview has its own save format and no custom carts, BOX or online
+-- play. ModTargets separately controls explicit mod support.
+function GameVersion.isStandard(id)
+  local info = GameVersion.VERSIONS[id]
+  return info ~= nil and not info.preview
+end
+
+function GameVersion.standardOrder()
+  local out = {}
+  for _, id in ipairs(GameVersion.ORDER) do
+    if GameVersion.isStandard(id) then out[#out + 1] = id end
+  end
+  return out
+end
 
 GameVersion.current = "red"
 
@@ -232,7 +265,7 @@ function GameVersion.isGold()
   return GameVersion.current == "gold"
 end
 
--- 1, 2, or 3.  The mod API is shared across generations (same hook names,
+-- 1 through 5.  The mod API is shared across generations (same hook names,
 -- same registry names), so the pieces that must branch -- the manifest
 -- gen2compat gate, the registry target routing, the mod.world arm -- ask
 -- this rather than each spelling out its own isGold() test.  A new
@@ -242,7 +275,7 @@ function GameVersion.generation(id)
   return GameVersion.info(id).generation or 1
 end
 
--- "gen1" | "gs" | "crystal" | "game3": lineage within a generation.
+-- "gen1" | "gs" | "crystal" | "game3" | "game4" | "game5": lineage within a generation.
 function GameVersion.engine(id)
   return GameVersion.info(id).engine or "gen1"
 end
@@ -260,7 +293,7 @@ end
 -- Launcher shell; defaults to GB.
 function GameVersion.cartShape(id)
   local info = GameVersion.info(id)
-  return info and info.cartShape == "gba" and "gba" or "gb"
+  return info and info.cartShape or "gb"
 end
 
 -- Cart bugs a version FIXED, by fix name; an absent row reads {} and stays bugged.

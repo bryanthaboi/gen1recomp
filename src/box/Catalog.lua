@@ -31,7 +31,9 @@ function Catalog.get(version)
   if cached[version] then return cached[version] end
   local generation = GameVersion.generation(version)
   local data = { generation = generation }
-  if generation == 3 then
+  if not GameVersion.isStandard(version) then
+    data.ready, data.moves, data.items = false, {}, {}
+  elseif generation == 3 then
     local root = "data/generated/gba/pokemon/"
     data.names = read(version, root .. "names.lua")
     data.national = read(version, root .. "national.lua") or {}

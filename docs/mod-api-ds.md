@@ -1,0 +1,364 @@
+# Gen1Recomp mod API 3 for HeartGold and Black
+
+[HeartGold](heartgold.md) runs its field and battles in Lua. [Full Black](black.md)
+runs them in a worker and reports observations to Lua. Both games can run the
+same mod, including in the [combined launcher](johto-unova.md). The
+[Route 1 preview](black-preview.md) skips the mod loader.
+
+## Try a mod
+
+Copy [DS Step Journal](../mods/examples/example_ds_journal/) directly to
+`mods/example_ds_journal/` in the game folder, or import its ZIP from the
+launcher. Discovery looks one level below `mods/` for `manifest.json`.
+In **Mods**, select the imported game, enable **DS Step Journal** and
+launch it. Walk a few tiles in the field. The counter follows the primary
+screen and resets when the game restarts.
+
+For a smaller example, put these two files in `mods/map_log/`. This mod
+logs each map entry without changing a save or requesting permissions.
+
+**manifest.json**
+
+```json
+{
+  "id": "map_log",
+  "name": "Map Log",
+  "version": "1.0.0",
+  "api": 3,
+  "games": ["heartgold", "black"],
+  "entry": "main.lua"
+}
+```
+
+**main.lua**
+
+```lua
+return function(mod)
+  mod.events:on("map.entered", function(event)
+    mod.log:info("Gen %d entered %s", mod.generation, event.mapId)
+  end)
+end
+```
+
+### Targeting and startup
+
+- Use `heartgold` or `gen4` for generation 4, `black` or `gen5` for generation 5.
+  The same tokens work in [dependency scopes](modding.md#declaring-dependencies--scoping).
+  To include earlier games too, use `["all", "heartgold", "black"]`.
+  `all` alone covers Gen 1–3. Omitting `games`, setting `gen2compat` or
+  forcing compatibility cannot enable a DS target. API 1 and 2 cannot run here.
+- The launcher stores enablement per game. Eligible mods default to enabled
+  unless marked `experimental` or disabled by the player. Safe Mode disables
+  all mods. The DS games do not support custom carts.
+- At boot the [loader](../src/mods/Loader.lua) checks targets, imports,
+  dependencies and conflicts. Dependencies run first. The sandbox passes
+  `mod` to the entry chunk and any function it returns. A failed entry loses
+  its registrations and can block dependents. Independent mods can still run.
+  With no successful entries the host continues without a loader.
+- Register content during entry. The loader freezes registries, processes
+  asset transforms and emits `mods.loaded`. Use `mod.exports` to publish a
+  table and `mod:find(id)` to get `{id, version, exports}` or `nil`.
+  `mod.version` is your mod's version. `mod.generation` identifies the host.
+- `game.ready` can fire at the title or while Black is starting. Wait for
+  field or save events before using adventure data. `mod.game` resolves the
+  live host for shared calls. Its internals differ by game. On HeartGold
+  `game.save` is a method. Use the public services below.
+- On `session.ending`, release resources you own. The [DS host](../src/mods/DSHost.lua)
+  detaches listeners, hooks, held inputs and outstanding jobs and requests
+  when the game resets. A new boot loads a fresh set of mods.
+
+### Options in launcher settings
+
+Add `"options_schema": "options.lua"` to the manifest. In the **mod folder**,
+create `options.lua` with a data-only return value.
+
+```lua
+return {
+  { key = "logMaps", type = "toggle", label = "Log map entries", default = true }
+}
+```
+
+For the example above, insert these lines at the start of the entry function.
+
+```lua
+local schema = assert(load(mod:read("options.lua"), "@options.lua"))
+mod.options:define(schema())
+if not mod.options:get("logMaps") then return end
+```
+
+Open the [launcher settings](../src/import/LauncherSettings.lua) gear
+with the game selected. Look for an enabled mod by name outside Safe Mode.
+The launcher reads `options_schema` before first boot, without running
+`main.lua`. That file takes precedence. If you only use `mod.options:define`,
+launch the game once with the mod enabled. After a successful load, the
+launcher reads the matching mod ID and version from
+`mod_option_schemas_heartgold.json` or `mod_option_schemas_black.json`.
+These files describe rows. The [shared schema export](mod-option-schema.md)
+remains separate.
+
+`:define()` also supplies defaults for `:get()`. Supported rows are
+`toggle`, `choice` with `{label, value}` pairs, `number` with `min/max/step`,
+and `text` with `maxLen`. Values in the profile's `modOptions[mod.id]` are
+shared across games and slots. Relaunch the game to apply changes.
+
+## Capability matrix
+
+Use `local ok, reason = mod:supports(surface, name)` before relying on an
+optional feature. The five surfaces are `content`, `world`, `battle`,
+`events` and `hooks`. Support means the host implements the operation.
+A supported read can still return `nil, reason` at the title, during
+reload or while its data is unavailable. This listener logs the party
+on map entry and skips the report if the host has no party data yet.
+
+```lua
+if mod:supports("world", "party") then
+  mod.events:on("map.entered", function()
+    local party = mod.world:party()
+    if not party then return end
+    for slot, member in ipairs(party) do
+      mod.log:info("Slot %d holds %s", slot, member.species)
+    end
+  end)
+end
+```
+
+| Surface or feature | HeartGold · Gen 4 | Full Black · Gen 5 |
+| --- | --- | --- |
+| `content` | `strings` | `strings` |
+| `world` reads | `current`, `party`, `getFlag`, `canReorderParty` | `current`, `party` |
+| `world` changes | `setFlag`, `reorderParty` | None |
+| `battle` | `snapshot`, limited `submit` | `snapshot` |
+| `mod.save` | Embedded in the Lua slot | Separate file beside the cartridge save tree |
+| `mod.storage` | Active adventure and title selection | Active adventure only |
+| [Engine events](#events) | 22 | 13 |
+| [Hooks](#hooks) | 7 | 5 |
+
+Only the shared UI string catalog is writable through `mod.content`.
+For example, `mod.content.strings:override("BACK", "EXIT")` changes
+controls that use that string. Cartridge dialogue, species, moves, items,
+encounters, scripts and graphics have no DS content registry. Both games
+exclude world operations such as `warpTo`, `spawnNpc` and `queueScript`.
+The Gen 1 checkpoint API does not capture DS games.
+
+## Events
+
+`mod.events:on(name, fn, priority)` and `:once(name, fn, priority)` pass
+one payload table and return an unsubscribe function. Higher priorities
+run first, with 0 as the default. A known callback can be registered on
+any game and stays silent where absent. Unknown names raise an error.
+Mods may also emit their own `mod.<id>.<name>` events with
+`mod.events:emit(name, payload)`.
+
+These tables list the engine callbacks advertised by
+[UnifiedCallbacks](../src/mods/UnifiedCallbacks.lua). Fields can be absent
+when there is no corresponding object, such as a trainer in a wild battle.
+
+| Event | HeartGold | Full Black |
+| --- | --- | --- |
+| `assets.transformed` | `modId, count` when a transform runs | Same |
+| `mods.loaded` | `loader.exports, data` after merge | Same |
+| `game.ready`, `session.ending` | `game` | Same |
+| `save.created` | `save` on New Game | Same, with a companion view |
+| `save.loading` | `raw` draft before Continue | — |
+| `save.loaded` | `save, meta, modsDiff` after map entry on Continue | Same fields when the profile opens, before map events |
+| `save.writing` | `save, meta` before final validation | Same fields on native save begin |
+| `map.exited` | `mapId, toMapId` | Same on zone change |
+| `map.entered` | `mapId, map, fromMapId, via` with a copied header | Same keys with `map = {id, zone}` and `via` of `boot` or `zone` |
+| `map.reloaded` | `mapId, reason` on a same-map restart | — |
+| `player.warped` | `fromMap, toMap, x, y, warp` with source coordinates when known and `warp.destMap` | — |
+| `world.stepped` | `mapId, x, y, facing, tile` on a committed step | `mapId, x, y, facing` on landing one tile away on the same grid |
+| `world.interacted` | `mapId, x, y, kind, target` for an NPC, follower, sign, hidden item or script | — |
+| `flag.changed` | `name, value` on a mod flag change | — |
+
+HeartGold emits a door warp before exit and entry. Walking across a map
+connection emits exit, entry and then the step. Black observes completed
+worker replies. A battle can hide the field without changing the zone.
+A missing position or a jump of several tiles produces no inferred step.
+
+| Battle event | HeartGold | Full Black |
+| --- | --- | --- |
+| `battle.started` | `kind, double, trainerId, trainerClass, level, species, speciesId` | `kind, double, trainerId, format` |
+| `battle.turn_started` | `turn, playerAction, enemyAction` and `actions` in doubles | `turn, weather` |
+| `battle.move_used` | `turn, user, userId, side, target, targetId, move, moveId, moveNum, isCalled` | — |
+| `battle.fainted` | `turn, battler, battlerId, side, sideName, species, speciesId, partyIndex` | — |
+| `battle.battler_switched` | Same as fainted plus `previous, reason` | — |
+| `battle.turn_ended` | `turn` | — |
+| `battle.ended` | `result` | `result, turn` |
+
+HeartGold also passes a live `battle` reference. Prefer a snapshot for data
+you keep. Double-battle `actions` use zero-based battler IDs as keys.
+Each action has a `kind` and `battler` with command-specific fields such as
+`slot`, `move`, `target`, `item` or `index`. Results are `win`, `lose`, `run`
+or `catch`. Black also reports `draw` and can announce a `multi` battle
+even when no snapshot is available.
+
+## Hooks
+
+Use `mod.hooks:wrap(name, function(next, ...) ... end, priority)`. Higher
+priorities wrap lower ones. Return `next(...)` to preserve the rest of the
+chain. Registration returns a function that removes the wrapper.
+
+| Hook | Arguments after `next` | HeartGold | Full Black |
+| --- | --- | --- | --- |
+| `core.update` | `game, dt` | Wrap the frame update | Same |
+| `core.quit_to_launcher` | None | Return the launcher decision from `next()` | Same |
+| `core.logic_speed` | `game` | Return a multiplier, rounded to a supported speed | Same |
+| `input.step` | `game, dt` | Before input sampling | Before a DS input sample |
+| `render.hud` | `game, view` | Draw over the primary LCD | Same |
+| `save.new_game` | `draft` | Return the player draft for validation | — |
+| `save.write` | `game` | Return `false` to cancel before `save.writing` | — |
+
+`mod.input:tap(game, button)` queues a press. Hold with
+`local token = mod.input:press(game, button)` and release with
+`mod.input:release(token)`. Accepted names are `up`, `down`, `left`,
+`right`, `a`, `b`, `start` and `select`.
+
+For the HUD, `view.width` and `view.height` describe the window. Use `gameX`, `gameY`,
+`gameWidth` and `gameHeight` on `view` for the primary 256 × 192 display
+in window coordinates. `scale` converts LCD pixels to window units.
+`dpiX` and `dpiY` describe pixel density. The rectangle already accounts
+for dual screens, letterboxing and the Black Android viewport.
+
+## World and party
+
+`mod.world:current()` returns a copy with `mapId, x, y, elevation, facing`
+and `block = {kind="tile", tileSize=16, cellSize=16, coordinateBase=0}`.
+The public `y` is the game's `z`. Facing is `up`, `down`, `left` or `right`.
+
+- HeartGold uses [map names](../src/mods/gen4/MapNames.lua) such as
+  `ROUTE_33`. Outdoors share a grid. Interiors start at zero. A position
+  can remain available under a menu or battle.
+- Black requires a visible field state. It uses IDs such as `ZONE_391` and
+  adds `zone, curved, partyCount, badges, money, slot, player`. On curved
+  paths, `x, y, elevation` represent distance, lane and rail.
+
+`mod.world:party()` returns a detached, one-based list. An empty table
+means no party members. A failed read returns `nil, reason`. Each member
+has `species, name, level, hp, maxHp, isEgg, stats, moves` and optional
+`item`. Species, moves and items use IDs derived from the English names,
+such as `FARFETCHD`, `TACKLE` and `MASTER_BALL`. Move slots contain
+`{id, pp}`. Stats include `hp` (maximum), `attack`, `defense`, `speed`,
+`specialAttack`, `specialDefense` and `special` (Special Attack).
+
+HeartGold adds `shiny`, optional `nickname` and `status`, a copied `native`
+record and `maxPp, ppUps` per move. Use `mod.world:canReorderParty()` before
+`mod.world:reorderParty(from, to)`, which swaps two occupied one-based
+slots while the player is idle in the field.
+
+### HeartGold flags
+
+Use `mod.world:getFlag("mod:visited")` and
+`mod.world:setFlag("mod:visited", true)`. The full name
+`mod.<your-id>.visited` appears in `flag.changed`. Other mods' prefixes
+are refused. Unset flags read as `false`. Reserve `worldFlags` in your
+`mod.save` data for this API.
+
+Native flags take integer IDs from 1 through 2911. IDs 1360 through 2097
+track defeated trainers. Native writes require a boolean and can fail
+while the world is busy or if the resulting player fails validation.
+Native changes do not emit `flag.changed`. Check for `nil, reason` and
+use a disposable save when changing progression flags.
+
+## Battle snapshots and commands
+
+`mod.battle:snapshot()` returns a copy or `nil, reason`. A battle start
+event can arrive before Black has valid battlers. Read again on a later
+update. Treat `revision` as a context identifier. It can stay unchanged
+across many frames.
+
+- Both games return `kind, double, prompt, revision, battlers`. Look for
+  `player, enemy, active, moves` when choosing. `active` is a battler ID.
+  Iterate the `battlers` list and read each row's `id`. Even IDs belong
+  to the player, odd IDs to the enemy. Empty positions can be skipped.
+  Rows include `side, species, name, level, hp, maxHp, active`. Command
+  moves include `slot, id, name, pp, maxPp`.
+- HeartGold adds `turn, catchable, party, items, targets` and optional
+  `message` lines. Items list balls. Battlers include `stages, absent` and
+  a `partyIndex` where known. Moves add `type, power, accuracy, disabled`.
+  A catching tutorial has `kind = "oldman"` and rejects commands.
+- Black adds `format` (`single`, `double`, `triple` or `rotation`) and
+  numeric `speciesId` on battlers. Only player battlers expose moves.
+  `submit` returns `nil, reason`. Both games report `menu`, `moves`,
+  `target`, `party` or `locked` prompts. HeartGold can also report `advance`.
+
+HeartGold accepts a plain table in `mod.battle:submit(intent)`. Include a
+positive integer `id` that increases with every accepted command and the
+latest snapshot's `revision`. Send one command, then read a fresh snapshot.
+
+| Prompt | Additional intent fields |
+| --- | --- |
+| `menu` | `kind="menu"`, `choice="fight"`, `"item"`, `"party"` or `"run"` |
+| `moves` | `kind="move"`, `slot=1` through `4` |
+| `target` | `kind="target"`, `target` set to an ID from `targets` |
+| `moves` or `target` | `kind="back"` |
+
+Success returns `true`. Stale revisions, replayed IDs, covered menus and
+invalid choices return `nil, reason`. Opening Bag or Party leaves the
+selection inside that screen to the player.
+
+## Persistence
+
+Use `mod.save:get(key, default)` and `mod.save:set(key, value)` for small,
+serializable values that follow normal saves. Entry-time values seed a
+missing mod bucket. Read through the API again after Continue or a console
+switch. A cached table can still point to the previous adventure.
+
+- **HeartGold** embeds `modData[mod.id]` in `saves/heartgold/slot*.lua`.
+  New Game gets a fresh playthrough identity. Continue applies
+  `save.loading` and migrations to a draft before opening it. Invalid edits
+  are discarded. Keep metadata, options and the mod data container intact.
+  `save.created` runs before map entry and `save.loaded` runs after it.
+- **Black** stores mod data outside the 512 KiB cartridge image.
+  [ModSave](../src/core/game5/ModSave.lua) keeps a companion at
+  `saves/black/mods/<playthroughId>/data.lua`, scoped by local console,
+  slot and full trainer ID. New Game waits for a valid profile before
+  sending `save.created`. F8 switches the active mod data with the console,
+  even before the next worker reply. Save event views contain
+  `version, modData, meta`.
+  Only a successful native save triggers the companion write.
+  A companion failure leaves the cartridge save intact and shows a notice.
+  Exported `.sav` files exclude the companion and independent storage.
+
+`save.writing` signals an attempt. Neither host exposes a save-complete
+event. On Continue, `modsDiff` lists `added` and `removed` IDs and
+`changed` entries with `id, from, to`. Register upgrades with
+`mod.migrations:add("2.0.0", function(bucket, save) ... end)`.
+For an existing bucket, steps run in version order when the stored version
+is below the step and the active version reaches it. Edit your bucket only.
+Both hosts discard a failed migration draft and preserve the previous
+version records so a later Continue can retry the upgrade.
+
+For independent writes use `mod.storage:context(mod.game)` to check the
+active scope. It returns `engineVersion, gameVersion, playthroughId`.
+Pass `mod.game` first to `:write`, `:read`, `:writeBytes`, `:readBytes`,
+`:list` and `:delete`. Keys like `history/visits` resolve under
+`mod_storage/<gameVersion>/<playthroughId>/<modId>/`. Use data-only tables
+or byte strings with separate keys. Writes take effect independently of
+the next game save. Check the returned error code and message on failure.
+At the HeartGold title, `mod.storage:selected(mod.game)` can bind to an
+existing identified slot. Its reads and writes take only the key and
+any value. Changing slots or entering the adventure invalidates access.
+
+## Contributor checks
+
+Use [muted OrbStack guests](heartgold-orbstack.md) with read-only inputs
+and private writable saves. Follow the [build and test guide](johto-unova-development.md)
+for prerequisites. From the repository root, choose the relevant check.
+
+```sh
+bash scripts/heartgold-orb/orb.sh run hg-mod -- luajit tests/engine/heartgold_mod_api3_startup_test.lua
+HG_ORB_GAME=black bash scripts/heartgold-orb/orb.sh run bw-mod -- luajit tests/modkit/cases/gen5_host.lua
+python3 scripts/heartgold-orb/black_test.py fresh:mod_api continue:mod_api:move-family
+```
+
+The host fixtures exercise Lua dispatch. The Black batch checks native
+observations on New Game and Continue using the Move Family checkpoint.
+For persistence changes, see the [HeartGold migration fixture](../tests/engine/heartgold_mod_migrations_test.lua)
+and [Black storage fixture](../tests/modkit/cases/gen5_storage.lua).
+Check a cold Continue, a different slot and a boot with the mod disabled.
+
+For combined releases follow the [package checks](johto-unova.md#building-and-checking-both-packages)
+with `JOHTO_TEST_MODS=1 JOHTO_TEST_PICKER=1` and the static Bionic ARM64
+worker. The test installs DS Step Journal in the guest and checks map
+entries, HUD draws, step counts and a clean counter after each game switch.
+Keep ROMs, saves and extracted data out of mod packages.

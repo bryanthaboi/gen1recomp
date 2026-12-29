@@ -12,6 +12,7 @@ function SyncState.defaults()
     stamps = {},
     pendingConflicts = {},
     pendingDeletes = {},
+    heartgoldTimes = true,
   }
 end
 
@@ -55,10 +56,16 @@ function SyncState.sanitize(raw)
       if type(key) == "string" and n then out.revs[key] = n end
     end
   end
+  -- HeartGold once kept the time of its first save for ever, so a time that
+  -- was remembered then can't tell whether the save has changed since. State
+  -- without the mark is from such a build, or was last written by one.
+  local trusted = raw.heartgoldTimes == true
   if type(raw.stamps) == "table" then
     for key, at in pairs(raw.stamps) do
       local n = num(at)
-      if type(key) == "string" and n then out.stamps[key] = n end
+      if type(key) == "string" and n and (trusted or SyncState.splitKey(key) ~= "heartgold") then
+        out.stamps[key] = n
+      end
     end
   end
   if type(raw.pendingDeletes) == "table" then

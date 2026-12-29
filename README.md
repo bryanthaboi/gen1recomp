@@ -4,6 +4,25 @@ A native LÖVE2D recreation of Poke Red, Blue, Yellow, Gold, Silver, Crystal, Fi
 The engine and map behavior are hand-written Lua; game data and graphics are 
 decoded from a ROM supplied by the player.
 
+This branch adds two DS games to the launcher. Each has its own save slots.
+Press **F6** to switch between one screen and two stacked screens.
+
+- [HeartGold](docs/heartgold.md) runs in Lua from New Bark Town through the
+  Pokémon League, Kanto and Red on Mt. Silver. External link play is unavailable.
+- [Black](docs/black.md) uses Aletheia and Eidos with the Lua launcher.
+  The [playtest notes](docs/black-testing.md) cover the story, both credits
+  sequences and postgame activities. Without the native runtime, the
+  launcher offers a [Route 1 preview](docs/black-preview.md) with a separate save.
+
+HeartGold and the full Black runtime support [API 3 mods](docs/mod-api-ds.md)
+that explicitly target them. Select a game in the launcher and open **Mods**
+to manage it. Try the [DS Step Journal](mods/examples/example_ds_journal/).
+
+Follow the [combined build guide](docs/johto-unova.md) for Apple silicon
+and Android ARM64. Supply your own cartridges when importing each game.
+For code ownership, save formats and the Black worker protocol, start with
+[Developing HeartGold and Black](docs/johto-unova-development.md).
+
 <a href="https://recomplauncher.com/game/gen1recomp"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
 And before you say, "that's not a recomp", you're wrong. Recomp is an acronym. ***Reverse Engineering Causes Obsessive Mental Problems***
@@ -72,7 +91,7 @@ The project does not include a ROM, emulate the Game Boy, transpile assembly,
 or download a disassembly. Your ROM is verified, used during import, and
 released from memory. It is never copied into the cache, and later launches
 load the private generated cache without asking for it again. Music, sound
-effects, and cries are synthesized while the game runs. All eleven games can be
+effects, and cries are synthesized while the game runs. The games can be
 imported side by side. Gen 2 support is still under construction.
 
 ## Quick Start
@@ -86,6 +105,11 @@ imported side by side. Gen 2 support is still under construction.
    archives), or drop it onto the window. Import takes a few seconds and the
    game starts automatically.
 4. Repeat for any other game you own. Each one gets its own tab in the launcher.
+
+For the DS games, choose **Games → HeartGold** or **Games → Black** and
+select the matching untrimmed `.nds` file. Choose **Play HeartGold** or
+**Play Black** once the import finishes. If you see **Play preview**, see
+the [Black build instructions](docs/black.md#build-from-source).
 
 Only the canonical US English ROMs below are accepted. The importer checks the
 SHA-1 before creating any game data. FireRed, LeafGreen, Ruby, Sapphire, and Emerald support is in beta.
@@ -110,6 +134,8 @@ SHA-1 before creating any game data. FireRed, LeafGreen, Ruby, Sapphire, and Eme
 | Sapphire | 1.0 | 16 MiB | `3ccbbd45f8553c36463f13b938e833f652b793e4` |
 | Sapphire | 1.1 | 16 MiB | `4722efb8cd45772ca32555b98fd3b9719f8e60a9` |
 | Sapphire | 1.2 | 16 MiB | `89b45fb172e6b55d51fc0e61989775187f6fe63c` |
+| HeartGold | US IPKE | 128 MiB | `4fcded0e2713dc03929845de631d0932ea2b5a37` |
+| Black | USA/Europe IRBO | 256 MiB | `26ad0b9967aa279c4a266ee69f52b9b2332399a5` |
 
 **Platform notes:** [Linux](docs/platforms/linux.md),
 [iOS](docs/platforms/ios.md), [Xbox Dev Mode](docs/platforms/xbox.md),
@@ -145,7 +171,7 @@ Rebind any of these in-game under **OPTIONS > CONTROLS**.
 | `4`       | Cycle ZOOM through every level (free-roam overworld)   |
 | `F1`      | Save                                                   |
 | `F2`      | Load                                                   |
-| `F10`     | Open / close the mod manager                           |
+| `F10`     | Toggle the mod manager in Gen 1–3. In Black, leave the game. |
 
 COLORS, TILT, ZOOM, SHADER FX, GAME SPEED, and VOID FILL are also in the
 Options menu and persist in `options.lua`.

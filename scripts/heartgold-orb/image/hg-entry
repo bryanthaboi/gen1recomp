@@ -1,0 +1,28 @@
+#!/bin/sh
+# Starts the guest's own display and window manager, then runs the job. A job
+# that hangs is ended after HG_JOB_LIMIT seconds with exit code 124 or 137.
+cat /etc/hg-versions
+mkdir -p -m 1777 /tmp/.X11-unix
+# The readiness probe can be the last X client to disconnect. Keep this
+# private server alive between xdpyinfo exiting and Openbox connecting.
+Xvfb "$DISPLAY" -screen 0 1280x960x24 -nolisten tcp -noreset >/tmp/xvfb.log 2>&1 &
+wait_for() { # <what> <log> <command>...
+  what=$1 log=$2 n=0
+  shift 2
+  until "$@" >/dev/null 2>&1; do
+    n=$((n + 1))
+    [ "$n" -lt 100 ] || { echo "The $what did not start:" >&2; cat "$log" >&2; exit 70; }
+    sleep 0.1
+  done
+}
+wait_for "virtual display" /tmp/xvfb.log xdpyinfo
+# A window opened while openbox is still starting may never be shown, and LÖVE
+# then waits for it forever. So wait until openbox says it has started, and
+# answers as the window manager of this display.
+openbox --startup "touch /tmp/openbox-ready" >/tmp/openbox.log 2>&1 &
+openbox_ready() {
+  window=$(xprop -root _NET_SUPPORTING_WM_CHECK | sed -n 's/.*# //p')
+  [ -e /tmp/openbox-ready ] && xprop -id "$window" _NET_WM_NAME | grep -q '"Openbox"'
+}
+wait_for "window manager" /tmp/openbox.log openbox_ready
+exec timeout -k 10 "${HG_JOB_LIMIT:-7200}" "$@"
