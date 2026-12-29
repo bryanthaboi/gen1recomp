@@ -24,7 +24,8 @@ local function rgb(c) return {c%32/31,floor(c/32)%32/31,floor(c/1024)%32/31} end
 
 -- Characters, cells and animations.
 local cast={
-  rows={63,24,25,"objects"},decor={65,46,47,"objects"},exit={49,26,27,"objects"},leave={50,28,29,"objects"},
+  rows={63,24,25,"objects"},rows2={17,18,19,"objects"},rows3={14,15,16,"objects"},rows4={11,12,13,"objects"},
+  rows5={8,9,10,"objects"},rows6={8,9,10,"objects"},decor={65,46,47,"objects"},exit={49,26,27,"objects"},box={122,123,124,"objects"},leave={50,28,29,"objects"},
   slot={30,32,31,"objects"},arrow={127,126,125,"objects"},pad={40,41,42,44},keys={87,85,86,88},
   prints={64,38,39,"prints"},digits={66,71,72,"frame"},cursor={95,93,94,"cursor"},
 }
@@ -82,6 +83,15 @@ end
 function Art:screen(tiles,map)
   local key=tiles.."/"..map
   self.screens[key]=self.screens[key] or UiArt.screen(self.cart,path,tiles,map,shared(self))
+  return self.screens[key]
+end
+
+-- A Box: its frame, its wallpaper and where the one who is chosen stands.
+-- src/application/vs_recorder/vs_recorder_box_data.c:979
+function Art:paper(id)
+  local at=138+3*(id<16 and id or id+16)
+  local key="paper"..id
+  self.screens[key]=self.screens[key] or UiArt.screen(self.cart,path,at,at+2,at+1)
   return self.screens[key]
 end
 
@@ -144,17 +154,23 @@ function Art:write(text,x,y,a,b,label)
 end
 -- A button of the port's own, for where one screen has to hold two. draw gets
 -- the inks to put a sign on it.
-function Art:pill(x,y,width,text,sign)
+function Art:pill(x,y,width,text,sign,height)
+  height=height or 30
   shared(self)
   local g,ink=love.graphics,self.label
   for i,one in ipairs({14,12,1}) do
     g.setColor(ink[one])
-    g.rectangle("fill",x+i,y+i-1,width-2*i,30-2*i)
-    g.rectangle("fill",x+i-1,y+i,width-2*i+2,28-2*i)
+    g.rectangle("fill",x+i,y+i-1,width-2*i,height-2*i)
+    g.rectangle("fill",x+i-1,y+i,width-2*i+2,height-2-2*i)
   end
   if sign then sign(g,ink) end
   g.setColor(1,1,1)
-  if text then self:write(text,x+floor((width-self.font:width(text))/2),y+6,14,13,true) end
+  if not text then return end
+  local row=0
+  for line in (text.."\n"):gmatch("(.-)\n") do
+    self:write(line,x+floor((width-self.font:width(line))/2),y+6+16*row,14,13,true)
+    row=row+1
+  end
 end
 -- In the middle of a window that starts at x and is so many pixels wide.
 function Art:middle(text,x,y,width,a,b)
