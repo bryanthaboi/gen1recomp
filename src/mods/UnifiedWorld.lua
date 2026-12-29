@@ -9,8 +9,19 @@ UnifiedWorld.METHODS = {
   "npc", "queueScript", "startWildBattle", "invalidateMap",
 }
 
-local METHOD_SET = {}
-for _, name in ipairs(UnifiedWorld.METHODS) do METHOD_SET[name] = true end
+-- HeartGold and Black only.
+UnifiedWorld.DS_METHODS = { "describe" }
+UnifiedWorld.ALL = {}
+
+local METHOD_SET, DS_ONLY = {}, {}
+for _, name in ipairs(UnifiedWorld.METHODS) do
+  METHOD_SET[name] = true
+  UnifiedWorld.ALL[#UnifiedWorld.ALL + 1] = name
+end
+for _, name in ipairs(UnifiedWorld.DS_METHODS) do
+  METHOD_SET[name], DS_ONLY[name] = true, "only on HeartGold and Black"
+  UnifiedWorld.ALL[#UnifiedWorld.ALL + 1] = name
+end
 local MODULES = {
   "src.world.WorldAPI", "src.world.gen2.WorldAPI", "src.world.game3.WorldAPI",
   "src.world.game4.WorldAPI", "src.world.game5.WorldAPI",
@@ -97,6 +108,7 @@ function UnifiedWorld.supports(name, generation, version, engineRequire)
     local adapter = (engineRequire or require)(MODULES[generation])
     return adapter.supports(name)
   end
+  if DS_ONLY[name] then return false, DS_ONLY[name] end
   return true
 end
 
@@ -722,6 +734,9 @@ function UnifiedWorld.new(gameProvider, generation, version, modId, engineRequir
       if not ok then return nil, "world operation failed: " .. tostring(result) end
       return result, detail
     end
+  end
+  for name, reason in pairs(DS_ONLY) do
+    facade[name] = function() return nil, name .. " is " .. reason end
   end
   return facade
 end

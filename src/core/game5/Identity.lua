@@ -29,8 +29,8 @@ function Identity.sparkles(owner,pid)
   return bxor(bxor(a,b),bxor(c,d))<8
 end
 
-function Identity.shine(p,mon)
-  local owner=Identity.owner(p)
+function Identity.shine(p,mon,owner)
+  owner=owner or Identity.owner(p)
   local shiny=Identity.sparkles(owner,mon.pid)
   local game=DSHooks.owner(p)
   if DSHooks.live(game) and Runtime.wantsHook("shiny.roll") then

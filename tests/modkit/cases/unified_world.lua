@@ -20,6 +20,16 @@ local methods = {
   "npc", "queueScript", "startWildBattle", "invalidateMap",
 }
 T.same(UnifiedWorld.METHODS, methods, "all generations share the 24 world calls")
+for _, name in ipairs(UnifiedWorld.DS_METHODS) do
+  for generation = 1, 3 do
+    local ok, why = UnifiedWorld.supports(name, generation, "red")
+    T.check(ok == false and why == "only on HeartGold and Black", name .. " says where it works")
+    local facade = UnifiedWorld.new(function() end, generation, "red", "probe")
+    local result, reason = facade[name](facade)
+    T.check(result == nil and reason == name .. " is only on HeartGold and Black", name .. " answers in Gen " .. generation)
+  end
+  for generation = 4, 5 do T.eq(UnifiedWorld.supports(name, generation), true, name .. " in Gen " .. generation) end
+end
 
 local savedRuntime = { Runtime.events, Runtime.hooks, Runtime.errors }
 local oldTextBoxNew = TextBox.new
