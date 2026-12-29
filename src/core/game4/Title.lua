@@ -99,20 +99,31 @@ local function noticed(self,game,key)
   return true
 end
 
+-- src/title_screen.c:162
 local function titleTick(self,game)
-  return math.floor((game.time-self.since)*Flight.rate+1e-6)
+  return math.floor((game.time-self.since)*Flight.rate+1e-6)-1
+end
+
+local function openingField(self,game)
+  return math.floor((game.time-self.since)*Opening.rate+1e-6)
 end
 
 function Title:startOpening(game)
   self.opening=Opening.new(game.cart)
-  self.exitAt,self.idleExit,self.since=nil,nil,game.time
+  self.exitAt,self.idleExit,self.skippedAt,self.since=nil,nil,nil,game.time
   game.audio:play(1004,true)
 end
 
-function Title:skipOpening(game)
-  if not self.opening then return end
-  self.opening,self.since=nil,game.time
+local function startTitle(self,game)
+  self.opening,self.since,self.skippedAt=nil,game.time,nil
   game.audio:play("title",true)
+end
+
+-- src/intro_movie.c:81
+function Title:skipOpening(game)
+  if not self.opening or self.skippedAt then return end
+  local field=openingField(self,game)
+  if field>=Opening.skippable then self.skippedAt=field end
 end
 
 -- X, Y and Down held together open the microphone's screen. Select stands for X
@@ -133,11 +144,12 @@ function Title:update(game,dt)
   if self.mode=="title" then
     local tick=titleTick(self,game)
     if self.opening then
-      if tick>=Opening.duration then self:skipOpening(game) end
+      local field=openingField(self,game)
+      if field>=(self.skippedAt and self.skippedAt+Opening.white or Opening.duration) then startTitle(self,game) end
       return
     end
     if self.service then
-      if tick-self.service.at>=3 then
+      if tick-self.service.at>=Flight.black+2 then
         local open=self.service.open
         self.mode,self.service="service",nil
         open()
@@ -146,7 +158,7 @@ function Title:update(game,dt)
     end
     if not self.exitAt and tick>=Flight.delay then service(self,game,tick) end
     if self.wipeAt then
-      if tick-self.wipeAt<Flight.black then return end
+      if tick-self.wipeAt<Flight.black+2 then return end
       self.wipeAt,self.exitAt,self.idleExit=nil,nil,nil
       self.mode,self.delete="delete",Delete.open(game)
       game.audio:stopMusic()
@@ -161,7 +173,7 @@ function Title:update(game,dt)
     if self.exitAt then
       local elapsed=tick-self.exitAt
       game.audio:titleFade(math.min(1,elapsed/Flight.fade))
-      if elapsed>=Flight.fade+Flight.black then
+      if elapsed>=(self.idleExit and Flight.idle or Flight.press) then
         if self.idleExit then return self:startOpening(game) end
         return start(self,game)
       end
@@ -298,10 +310,12 @@ local function drawTitle(self,game)
   g.rectangle("fill",0,0,256,192)
   g.setColor(white)
   -- The camera stops moving on confirmation, but the flight continues.
-  if not dual then self.flight:draw(tick,self.exitAt or tick) end
-  g.setColor(1,1,1,opacity)
-  if dual then g.draw(self.logo,self.logoX,self.logoY-15+offset) -- src/title_screen.c:856
-  else g.draw(self.logo,128,3+offset,0,0.5,0.5,113,0) end
+  if not dual then self.flight:draw(math.max(0,tick),self.exitAt or tick) end
+  if dual then Opening:blend(self.logo,opacity,self.logoX,self.logoY-15+offset) -- src/title_screen.c:853
+  else
+    g.setColor(1,1,1,opacity/31)
+    g.draw(self.logo,128,3+offset,0,0.5,0.5,113,0)
+  end
   if not dual then
     g.setColor(0.14,0.08,0.20,0.68)
     g.draw(self.credits,0,1)
@@ -310,7 +324,8 @@ local function drawTitle(self,game)
   g.draw(self.credits, 0, 0)
   if dual then
     game:screen(2)
-    self.flight:draw(tick,self.exitAt or tick,true)
+    if tick<0 then g.clear(0,0,0,1)
+    else self.flight:draw(tick,self.exitAt or tick,true) end
   end
   if prompt and not elapsed then
     -- A light edge makes the original orange prompt readable over the sky.
@@ -324,22 +339,20 @@ local function drawTitle(self,game)
   if self.wipeAt then
     for screen=dual and 2 or 1,1,-1 do
       if dual then game:screen(screen) end
-      g.setColor(0,0,0,math.min(1,(tick-self.wipeAt+1)/Flight.black))
+      g.setColor(0,0,0,Opening.level(tick-self.wipeAt-1,Flight.black,0,16))
       g.rectangle("fill",0,0,256,192)
     end
   end
-  if elapsed and (elapsed>=Flight.fade or not self.idleExit and elapsed<17) then
-    if not self.idleExit and elapsed<17 then
-      g.setColor(1,1,1,math.min(elapsed/5,(17-elapsed)/12))
-      g.rectangle("fill",0,0,256,192)
-    elseif elapsed>=Flight.fade then
-      g.setColor(0,0,0,(elapsed-Flight.fade+1)/Flight.black)
-      g.rectangle("fill",0,0,256,192)
+  if elapsed then
+    local bright,dark=Flight.closing(elapsed,self.idleExit,Opening.level)
+    for screen=dual and 2 or 1,1,-1 do
+      if dual then game:screen(screen) end
+      if bright>0 then Opening:fade(1,bright) end
+      if dark>0 then Opening:fade(0,dark) end
     end
-    if dual then game:screen(1);g.rectangle("fill",0,0,256,192) end
   end
   if self.service then
-    g.setColor(0,0,0,math.min(1,(tick-self.service.at)/3))
+    g.setColor(0,0,0,Opening.level(tick-self.service.at-1,Flight.black,0,16))
     g.rectangle("fill",0,0,256,192)
     if dual then game:screen(1);g.rectangle("fill",0,0,256,192) end
   end
@@ -448,7 +461,12 @@ function Title:draw(game)
   g.push("all")
   g.scale(2)
   g.setColor(white)
-  if self.opening then self.opening:draw(game,titleTick(self,game))
+  if self.skippedAt then
+    for screen=game.dualScreen and 2 or 1,1,-1 do
+      if game.dualScreen then game:screen(screen) end
+      Opening:fade(1,1)
+    end
+  elseif self.opening then self.opening:draw(game,openingField(self,game))
   elseif inIntro(self.mode) then
     self.intro:draw()
     if self.mode == "oak" and self.intro.id == 40 and game.dualScreen then drawTrainers(self,game,frame) end

@@ -25,7 +25,7 @@ function TitleArt.logo(cart)
 
   local colors = {}
   for i, c in ipairs(palette.colors) do
-    colors[i - 1] = string.char(c.r, c.g, c.b, c.a)
+    colors[i - 1] = i == 1 and "\0\0\0\0" or string.char(c.r, c.g, c.b, c.a)
   end
 
   -- Text-mode screen entries address 8x8 tiles with two flip bits.

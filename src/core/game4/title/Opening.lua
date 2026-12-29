@@ -1,12 +1,11 @@
--- Non-interactive sequence before the title. All timing is relative to
--- the first copyright frame. The scene clock is 30 Hz, sprite keys 60 Hz.
+-- src/intro_movie.c
 local Art=require("src.core.game4.UiArt")
 local Animation=require("src.import.gen5.Animation")
 local Opening={}
 Opening.__index=Opening
 local path="a/2/6/2"
-local fieldStart,townStart,finaleStart=634,891,1641
-Opening.duration=finaleStart+382
+local fieldStart,townStart,finaleStart=1263,1780,3283
+Opening.rate,Opening.duration,Opening.skippable,Opening.white=60,4035,220,31
 
 function Opening.new(cart)
   return setmetatable({cart=cart,images={},cells={},animations={}},Opening)
@@ -34,19 +33,23 @@ function Opening:sprite(tile,cell,pal,index,x,y,palette)
   self.cells[key](x,y)
 end
 
-local function animate(self,tile,sequence,tick,x,y)
+local function animate(self,tile,sequence,tick,x,y,upright)
   self.animations[tile]=self.animations[tile] or assert(Animation.nanr(Art.member(self.cart,path,tile+1)))
   local f=Animation.frame(self.animations[tile],sequence,tick)
   if not f then return end
   local g=love.graphics
   g.push()
   g.translate(x+f.translate_x,y+f.translate_y)
-  if f.rotation~=0 then g.rotate(f.rotation*math.pi/32768) end
-  g.scale(f.scale_x/4096,f.scale_y/4096)
+  if not upright then
+    if f.rotation~=0 then g.rotate(f.rotation*math.pi/32768) end
+    g.scale(f.scale_x/4096,f.scale_y/4096)
+  end
   self:sprite(tile,tile+2,tile-1,f.cell_id,0,0)
   g.pop()
 end
 
+local floor=math.floor
+local function truncate(v) return (math.modf(v)) end
 local function clamp(t)
   return math.max(0,math.min(1,t))
 end
@@ -59,6 +62,42 @@ function Opening:fade(brightness,opacity)
   g.setColor(1,1,1)
 end
 
+-- src/screen_fade_effects.c:890
+function Opening.level(n,steps,from,to)
+  if n<=0 then return from/16 end
+  if n>=steps then return to/16 end
+  local delta=truncate((to-from)*128/steps)
+  return floor((from*128+delta*n)/128)/16
+end
+
+-- src/intro_movie_scenes_lib.c:101
+function Opening:blend(image,ev,x,y)
+  local g=love.graphics
+  local a,b=math.min(16,ev)/16,math.min(16,31-ev)/16
+  g.push("all")
+  g.setBlendMode("alpha","premultiplied")
+  g.setColor(a,a,a,1-b)
+  g.draw(image,x or 0,y or 0)
+  g.pop()
+end
+
+-- src/intro_movie_scenes_lib.c:469
+function Opening:wipe(t,opening,white)
+  t=floor(t)
+  if t<0 or t>=7 then return end
+  local g=love.graphics
+  local ink=white and 1 or 0
+  g.setColor(ink,ink,ink)
+  local slope=t>0 and 1/math.tan(t*math.pi/8)
+  for y=0,191 do
+    local x=127
+    if y>0 then x=t==0 and 256 or math.max(0,math.min(255,127+truncate((y-1)*slope))) end
+    if opening then g.rectangle("fill",0,y,x,1)
+    else g.rectangle("fill",x,y,256-x,1) end
+  end
+  g.setColor(1,1,1)
+end
+
 local function scroll(image,x,y)
   local w,h=image:getDimensions()
   local left,top=-(x%w),-(y%h)
@@ -67,80 +106,84 @@ local function scroll(image,x,y)
   end
 end
 
-local function sunrise(self,game,t)
+-- src/intro_movie_scene_1.c:94
+local function sunrise(self,game,field)
   local g=love.graphics
-  local age=math.max(0,(t-224)*2)
-  local pan=clamp(age/240)
-  self.single=t<111 and 1 or 2
+  local t=floor(field/2)
+  local moved=math.max(0,math.min(240,field-444))
+  self.single=t<110 and 1 or 2
   for i=1,2 do
     if self:screen(game,i) then
-      if t<111 then
-        if i==1 then g.draw(self:image(4,14,0))
-        else scroll(self:image(5,13,1,false,256,256),0,128) end
-        self:fade(0,(t-30)/60)
+      if t<110 then
+        g.clear(0,0,0,1,0,1)
+        local ev=31-math.min(31,floor(math.max(0,t-29)*31/60))
+        if i==1 then self:blend(self:image(4,14,0,false),ev)
+        else self:blend(self:image(5,13,1,false,256,256),ev,0,-128) end
       else
-        if t>=224 then
+        if t>=221 then
           if i==1 then g.draw(self:image(6,15,0,true))
           else
             g.draw(self:image(7,18,1,true))
-            scroll(self:image(7,17,1,false,256,256),0,-math.floor(pan*16))
-            animate(self,24,0,age,128,96)
-            scroll(self:image(7,16,1,false,256,256),0,-math.floor(pan*32))
-            if t>=472 then animate(self,24,1,2*(t-472),128,96) end
+            scroll(self:image(7,17,1,false,256,256),0,-floor(moved*16/240))
+            if t>=222 then animate(self,24,0,math.max(0,2*(t-223)),128,96) end
+            scroll(self:image(7,16,1,false,256,256),0,-floor(moved*32/240))
+            if t>=471 then animate(self,24,1,2*(t-471),128,96) end
           end
         end
-        if i==2 and t<304 then
-          g.setColor(1,1,1,clamp((304-t)/80))
-          g.draw(self:image(5,13,1))
+        if i==2 and t<301 then
+          self:blend(self:image(5,13,1),31-floor(math.max(0,t-221)*31/80))
         end
-        self:fade(1,(t-562)/65)
+        self:fade(1,Opening.level(t-560,65,0,16))
       end
     end
   end
 end
 
+-- src/intro_movie_scene_2.c:119
 local flowerTimes={1,8,16,24,28,32,34,38,42,48}
-local function meadow(self,game,t)
+local function meadow(self,game,field)
   self.single=1
   local g=love.graphics
-  local rise=math.floor(192*clamp((t-57)/5))
-  local pan=math.floor(32*clamp((t-65)/90)+64*clamp((t-155)/7)+32*clamp((t-162)/66))
-  local drop=math.floor(128*clamp((t-228)/10))
+  local t=floor((field-1)/2)
+  local function moved(now)
+    return truncate(192*clamp((now-56)/5)),
+      truncate(32*clamp((now-65)/90))+truncate(64*clamp((now-155)/7))+truncate(32*clamp((now-162)/66)),
+      truncate(128*clamp((now-228)/10))
+  end
+  local rise,pan,drop=moved(t)
+  local spriteRise,spritePan,spriteDrop=moved(t-1)
+  local rush=64*field
   for i=1,2 do
     if self:screen(game,i) then
       if i==1 then
-        if t<63 then scroll(self:image(33,35,32,true,256,256),0,128*t) end
+        if t<61 then scroll(self:image(33,35,32,true,256,256),0,rush) end
         scroll(self:image(33,37,32,false,512,512),pan,320-rise-drop)
         for j=0,5 do
-          self:sprite(74,76,73,j,64+math.floor(j/3)*256-pan,-96+rise+drop)
+          self:sprite(74,76,73,j,64+floor(j/3)*256-spritePan,-96+spriteRise+spriteDrop)
         end
         scroll(self:image(33,38,32,false,256,256),pan,192-rise-math.min(drop,64))
-      elseif t<66 then scroll(self:image(34,36,31,true,256,256),0,128*t) end
+      elseif t<64 then scroll(self:image(34,36,31,true,256,256),0,rush) end
       for j,start in ipairs(flowerTimes) do
-        if t>=start and t<start+30 then animate(self,78,(j-1)%4,t-start,128,i==1 and 192 or 0) end
-      end
-      self:fade(1,1-t/3)
-      if i==2 then self:fade(0,(t-57)/8)
-      elseif t>=238 then
-        local radius=math.floor(164*clamp(1-(t-238)/8))
-        g.setColor(1,1,1)
-        for y=0,191 do
-          local dx=math.sqrt(math.max(0,radius*radius-(y-96)^2))
-          g.rectangle("fill",0,y,128-dx,1)
-          g.rectangle("fill",128+dx,y,128-dx,1)
+        if t>start and t<=start+30 then
+          animate(self,78,(j-1)%4,2*(t-start-1),128,i==1 and 192 or 0,true)
         end
       end
+      if t<4 then self:fade(1,Opening.level(t,3,16,0)) end
+      if i==2 then self:fade(0,Opening.level(t-56,8,0,16))
+      elseif t>=245 then self:fade(1,1)
+      else self:wipe(t-238,false,true) end
     end
   end
 end
 
-function Opening:draw(game,tick)
-  if tick<fieldStart then sunrise(self,game,tick)
-  elseif tick<townStart then meadow(self,game,tick-fieldStart)
-  elseif tick<finaleStart then
-    require("src.core.game4.title.OpeningTown").draw(self,game,tick-townStart)
+function Opening:draw(game,field)
+  field=floor(field)
+  if field<fieldStart then sunrise(self,game,field)
+  elseif field<townStart then meadow(self,game,field-fieldStart)
+  elseif field<finaleStart then
+    require("src.core.game4.title.OpeningTown").draw(self,game,field-townStart)
   else
-    require("src.core.game4.title.OpeningFinale").draw(self,game,tick-finaleStart)
+    require("src.core.game4.title.OpeningFinale").draw(self,game,field-finaleStart)
   end
 end
 

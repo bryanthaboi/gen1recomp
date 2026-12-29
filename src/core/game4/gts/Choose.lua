@@ -5,16 +5,17 @@ local floor = math.floor
 local zukan = "a/0/7/4"
 
 -- asm/gts_data.s:394
-local grid={{1,5},{5,5},{9,5},{13,5},{1,8},{5,8},{9,8},{13,8},{1,11}}
+Choose.cells={{1,5},{5,5},{9,5},{13,5},{1,8},{5,8},{9,8},{13,8},{1,11}}
 -- asm/gts_data.s:430
-local groups={{10,5,4,2},{10,6,1,3},{10,7,2,4},{10,8,3,1},{1,9,8,6},{2,10,5,7},{3,10,6,8},{4,10,7,5},{5,10,9,9},{9,1,10,10}}
+Choose.groups={{10,5,4,2},{10,6,1,3},{10,7,2,4},{10,8,3,1},{1,9,8,6},{2,10,5,7},{3,10,6,8},{4,10,7,5},{5,10,9,9},{9,1,10,10}}
 -- asm/gts_data.s:361
 local lists={{4,2},{4,5},{4,8},{4,11}}
 -- asm/gts_data.s:322
 local sexes={{4,3},{4,7},{4,11}}
+Choose.chooser={15,0,3}
 local BACK={"back",133,154,197,250}
 
-local function ofLetter(self,letter)
+function Choose:ofLetter(letter)
   self.letters=self.letters or {}
   if not self.letters[letter] then
     -- src/gts/gts_wanted.c:650
@@ -88,8 +89,8 @@ end
 
 local function button(self) return {text=self:text(68),x=72,y=136,cursor={64,136},anim=48,box={BACK[2],BACK[3],BACK[4],BACK[5]}} end
 
-local function cell(text,at,off,inset,anim)
-  local x,y=grid[at][1]*8,grid[at][2]*8
+local function cell(place,text,off,inset,anim)
+  local x,y=place[1]*8,place[2]*8
   return {text=text,x=x+inset,y=y,cursor={x,y},anim=anim,off=off,box={y,y+20,x+128,x+143}}
 end
 
@@ -98,7 +99,7 @@ local function letters(self,group,at)
   local count=group==9 and 2 or 3
   for i=1,count do
     local letter=(group-1)*3+i-1
-    rows[i]=cell(self:text(188+letter),i,#ofLetter(self,letter)==0,5,47)
+    rows[i]=cell(self.cells[i],self:text(188+letter),#self:ofLetter(letter)==0,5,47)
   end
   rows[#rows+1]=button(self)
   local moves={}
@@ -150,18 +151,18 @@ function Choose:chooseSpecies()
       local rows={}
       for i=1,9 do
         local any=false
-        for at=(i-1)*3,math.min(25,i*3-1) do any=any or #ofLetter(self,at)>0 end
-        rows[i]=cell(self:text(109+i),i,not any,2,61)
+        for at=(i-1)*3,math.min(25,i*3-1) do any=any or #self:ofLetter(at)>0 end
+        rows[i]=cell(self.cells[i],self:text(109+i),not any,2,61)
       end
       rows[10]=button(self)
-      group=page(self,34,rows,{moves=groups,at=group})
+      group=page(self,34,rows,{moves=self.groups,at=group})
       if group=="back" then return end
       letter=nil
       repeat
         letter=letters(self,group,letter)
         if letter~="back" then
           local entries={}
-          for i,species in ipairs(ofLetter(self,(group-1)*3+letter-1)) do
+          for i,species in ipairs(self:ofLetter((group-1)*3+letter-1)) do
             entries[i]={text=self:species(species),value=species}
           end
           local one=list(self,entries,lists,35,49)
@@ -198,11 +199,14 @@ function Choose:chooseLevel(depositing)
   end)
 end
 
+function Choose:ring(anim,x,y) self.kit:sprite("main",anim,x,y,{tick=self.tick/2}) end
+
 function Choose:selection()
   local g,kit,s=love.graphics,self.kit,self.selector
   if not s.map then return end
   g.setColor(1,1,1)
-  g.draw(kit:layer(15,s.map,3,{w=16,h=20}),floor(s.x),0)
+  local tiles,first,pal=unpack(self.chooser)
+  g.draw(kit:layer(tiles,first+s.map,pal,{w=16,h=20}),floor(s.x),0)
   local function print(text,x,y,dim,align) kit:print(text,s.x+x,y,3,1,dim and 8 or 15,dim and 9 or 14,align) end
   if s.head then print(s.head[1],s.head[2],s.head[3]) end
   for i,row in ipairs(s.rows) do
@@ -211,7 +215,7 @@ function Choose:selection()
   if s.pages then print(s.page.."/"..s.pages,68,110,false,"center") end
   if not s.ready then return end
   local row=s.rows[s.at]
-  if row then kit:sprite("main",row.anim,s.x+row.cursor[1],row.cursor[2],{tick=self.tick/2}) end
+  if row then self:ring(row.anim,s.x+row.cursor[1],row.cursor[2]) end
   if s.pages then
     kit:sprite("main",39,154,120)
     kit:sprite("main",38,228,120)

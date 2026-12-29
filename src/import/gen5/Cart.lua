@@ -66,10 +66,11 @@ local collectors = "a/2/0/8"
 local storms = "a/2/0/3"
 local weather, weatherLight = "a/0/5/6", "a/0/6/2"
 local phrases, wordEntry = "phrase_tables", "a/0/4/3"
+local terminal = "a/0/9/6"
 Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street, switches,
   cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue, musical, trades, terrain,
   babies, eggMoves, residents, buildings, shops, boards, news, boardModel, forecast, songLayers, ruins, collectors, storms, railMap,
-  testResult, phrases, wordEntry, weather, weatherLight}
+  testResult, phrases, wordEntry, weather, weatherLight, terminal}
 local eggError = "Missing or damaged egg data. Please re-import Black."
 local boardError = "Missing or damaged bulletin board data. Please re-import Black."
 local creditsError = "Missing or damaged credits data. Please re-import Black."
@@ -141,6 +142,10 @@ local layouts = {
   [songLayers] = {size=192, message="Missing or damaged song layer data. Please re-import Black.",
     members={27,41,43}},
   [forecast] = {size=25232, message=boardError, members={24888,274}},
+  [terminal] = {size=52720, message="Missing or damaged Global Terminal data. Please re-import Black.",
+    members={"RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN",784,730,1015,560,857,"RGCN",
+      "RGCN",1008,4168,"RECN","RNAN",480,454,501,632,253,245,276,271,261,251,592,334,441,"RCSN",
+      "RCSN","RCSN",1094,"RECN","RNAN",3345,"RECN","RNAN"}},
   [railMap] = {size=20228, message="Missing or damaged subway map. Please re-import Black.",
     members={"RLCN","RGCN","RCSN","RCSN"}},
   [testResult] = {size=39764, message="Missing or damaged Battle Institute data. Please re-import Black.",

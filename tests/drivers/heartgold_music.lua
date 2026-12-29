@@ -4,7 +4,7 @@ return function(game)
   local audio = game.audio
   local source = assert(audio.source, "enable music in the test profile")
   assert(audio.id==1004 and source:isPlaying(),"opening music")
-  game.title:skipOpening(game)
+  while game.title.opening do game.title:skipOpening(game) coroutine.yield() end
   assert(audio.id == 1008 and source:getVolume() > 0 and source:isPlaying(), "title music")
   game.driverSpeed = 1
   audio:play(60)

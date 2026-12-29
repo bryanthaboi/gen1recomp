@@ -175,7 +175,7 @@ function Game5:notice(text)
 end
 
 local menus={menu=true,options=true,party=true,bag=true,dex=true,services=true,name=true,starter=true,
-  gender=true,confirm=true,saving=true}
+  gender=true,confirm=true,saving=true,global=true}
 local titleModes={opening=true,title=true,cry=true,titlesave=true}
 function Game5:speedCategory()
   if self.encounter or self.cover and self.cover.view=="battle" then return "battle" end
@@ -929,6 +929,7 @@ function Game5:step(dt)
   if self.mode=="dialogue" then self.printTime=self.printTime+dt end
   DSHost.step(self,dt)
   Input:step()
+  if self.global then return self.global:step(dt) end
   if self.beside and self.beside(dt) then return end
   if UnionPlaza.step(self,dt) then return end
   if self.castleDemo then return Scenes.update(self,dt) end
@@ -1043,6 +1044,7 @@ function Game5:pointer(x,y)
     if not self.dualScreen or not upper then self.musicalTap={x=sx,y=sy} end
     return
   end
+  if self.global then return self.global:pointer(sx,sy,upper) end
   if self.unionUi and self.mode=="field" then return UnionPlaza.pointer(self,sx,sy,upper) end
   if self.mode=="field" and (upper or not self.dualScreen) then
     if self.touchControls and self.touchControls:near(x,y) then return end
