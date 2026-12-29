@@ -129,10 +129,16 @@ function Weather.haze(camera, row, fog)
   fog = fog or rain
   local pitch = (65536 - camera.angle) * math.pi / 32768
   local s, c, distance = sin(pitch), math.cos(pitch), 1 / camera.inv
-  local k = (row - 96) / 96 * math.tan(camera.fov * math.pi / 32768)
-  local w = distance - k * distance / (s + k * c) * c
-  local near, far = camera.near, camera.far or 1200
-  local depth = ((far + near - 2 * far * near / w) / (far - near) + 1) / 2 * 0x7FFF
+  local near, far, depth = camera.near, camera.far or 1200, nil
+  if camera.ortho then
+    -- src/field/field_camera.c:99
+    distance, far = camera.ortho.distance, camera.ortho.far
+    depth = (distance - (row - 96) * c / s - near) / (far - near) * 0x7FFF
+  else
+    local k = (row - 96) / 96 * (camera.fov and math.tan(camera.fov * math.pi / 32768) or 96 / distance)
+    local w = distance - k * distance / (s + k * c) * c
+    depth = ((far + near - 2 * far * near / w) / (far - near) + 1) / 2 * 0x7FFF
+  end
   local entry = (depth - fog.offset) / fog.step - 1
   return math.max(0, math.min(31, entry)) * 4 / 127
 end

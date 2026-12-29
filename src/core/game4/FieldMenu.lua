@@ -446,7 +446,8 @@ function Menu.drawLower(game)
   menu.dim=not (game.events and game.events.menuGranted) and
     (game.dialog or game.unlock or (game.events and game.events.thread))
   menu.confirm=game.dialog and menu.nextLabel
-    or game.fishing and (game.fishing.anim=="cast" and menu.rod or menu.nextLabel) or canTalk(game) and menu.talk or menu.check
+    or game.fishing and (game.fishing.anim=="cast" and menu.rod or menu.nextLabel)
+    or not menu.dim and canTalk(game) and menu.talk or menu.check
   local slot=game.unlock and game.unlock.slot
   local icon=slot and menu.icons[slot]
   if slot then menu.icons[slot]=nil end
