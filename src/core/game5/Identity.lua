@@ -177,6 +177,7 @@ function Identity.restore(data,p)
   local function each(list) for _,mon in pairs(list or {}) do Identity.prepare(data,p,mon) end end
   each(p.party)
   for _,box in pairs(p.boxes or {}) do each(box) end
+  each(p.battleBox and p.battleBox.mons)
   local s=p.services
   if s then
     for _,entry in pairs(s.care or {}) do Identity.prepare(data,p,entry.mon) end
