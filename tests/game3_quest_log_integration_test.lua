@@ -21,6 +21,7 @@ assert(UI.text('ArrivedInLocation',{['1']='PALLET TOWN'},session)=='Arrived in P
 Save.load=function()return saved end
 local writes=0;Save.save=function()writes=writes+1 end
 Audio.stopAll=function()end;Audio.pumpBgm=function()end
+local songs=0;Audio.playSong=function()songs=songs+1 end
 local ticks=0;Runtime.update=function()ticks=ticks+1 end
 local rngTicks=0;Rng.step=function()rngTicks=rngTicks+1 end
 local game=Game.new()
@@ -33,8 +34,13 @@ assert(game.phase=='quest_log' and entries==0)
 for _=1,10 do game:fixedUpdate(1/60) end
 assert(ticks==0 and rngTicks==0,'recap advanced gameplay')
 game:saveGame();game:quit();assert(writes==0,'recap overwrote save')
-key='a';game:fixedUpdate(1/60);assert(game.questPlayback:isFinal() and entries==0)
+for _=1,10 do game:fixedUpdate(1/60) end
+key='a';game:fixedUpdate(1/60);key=nil
+for _=1,30 do game:fixedUpdate(1/60) end
+assert(game.questPlayback:isFinal() and not game.questPlayback.fadeStep and entries==0)
 key='b';game:fixedUpdate(1/60);assert(entries==1 and resets==1 and not game.questPlayback)
+assert(songs==0,'the recap must be silent')
+assert(not require('src.ui.game3.fade').isActive(),'the field must not fade in from black after the recap')
 saved.questLog=nil;game:_handleBootAction({action='continue'});assert(entries==2,'legacy save did not continue normally')
 -- Recording is scoped to the active session, and event arguments are captured by value.
 Runtime.active=true;Runtime.session=session;Runtime._game={session=session}

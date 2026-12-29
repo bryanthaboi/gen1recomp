@@ -1203,6 +1203,14 @@ end
 
 --- Parabolic hop into water when initiating Surf.
 function Player.startSurfing(game, onDone)
+  local d = DELTA[Player.facing]
+  if d and Collision._mapDef and not Collision.inBounds(Player.cellX + d[1], Player.cellY + d[2]) then
+    if Player.moving or not Collision.scriptConnection(game, Player.cellX, Player.cellY, Player.facing, true) then
+      lazyReq("src.core.game3.audio").stopSurfMusic()
+      if onDone then onDone() end
+      return false
+    end
+  end
   Player.biking = false -- Bike override: clear bike state when using Surf
   Player.running = false
   Player.surfHopping = true

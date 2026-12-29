@@ -1235,7 +1235,9 @@ function PartyMenu.show(sessionParty, moveOverlay, opts)
   PartyMenu.cursor = 1
   PartyMenu.mode = opts.mode or "list"
   PartyMenu._fade, PartyMenu._fadeDir, PartyMenu._fadeDone = 0, 0, nil
-  if opts.fadeIn then begin_fade(-1) end
+  PartyMenu._menuFade = opts.menuFade
+  local chrome = opts.menuFade and partyUi()
+  if opts.fadeIn or (opts.menuFade and not (chrome and chrome.inputAllowed)) then begin_fade(-1) end
   -- pokefirered/src/party_menu.c:5651 InitChooseMonsForBattle
   PartyMenu._chooseMax = nil
   PartyMenu._chooseOrder = nil
@@ -1792,6 +1794,12 @@ function PartyMenu.showPokedude(party, opts)
   }
 end
 
+-- pokefirered/src/party_menu.c:1090
+local function leave_list()
+  if PartyMenu._menuFade then return begin_fade(1, PartyMenu.close) end
+  PartyMenu.close()
+end
+
 function PartyMenu.handleInput(input)
   if (PartyMenu._fadeDir or 0) ~= 0 or PartyMenu.mode == "mail_read" then return end
   local p = partyUi()
@@ -2166,6 +2174,7 @@ function PartyMenu.handleInput(input)
             session = PartyMenu._session,
             facingObject = facingObj,
             isFacingWater = isWater,
+            isFastCurrent = FieldMoves.isFastWater(facingBeh),
             isFacingWaterfall = FieldMoves.isWaterfallBehavior(facingBeh),
             facing = P.facing,
             isSurfing = P.surfing == true,
@@ -2203,6 +2212,7 @@ function PartyMenu.handleInput(input)
               local StartMenu = package.loaded["src.ui.game3.start_menu"]
               if StartMenu and StartMenu.isOpen and StartMenu.isOpen() then
                 StartMenu.close(true)
+                require("src.ui.game3.fade").clear()
               end
               if Field.executeFieldMove then
                 Field.executeFieldMove(res)
@@ -2868,7 +2878,7 @@ function PartyMenu.handleInput(input)
   if input:wasPressed("a") then
     if PartyMenu.cursor == 7 then
       se("SE_SELECT") -- pokefirered/src/party_menu.c:1246
-      PartyMenu.close()
+      leave_list()
       return
     end
     se("SE_SELECT")
@@ -2910,7 +2920,7 @@ function PartyMenu.handleInput(input)
     PartyMenu.actionCursor = 1
   elseif input:wasPressed("b") or input:wasPressed("start") then
     se("SE_SELECT") -- pokefirered/src/party_menu.c:1246
-    PartyMenu.close()
+    leave_list()
   end
 end
 

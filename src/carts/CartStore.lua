@@ -113,7 +113,7 @@ local function strayIds(fs, seen)
   local ok, items = pcall(fs.getDirectoryItems, CartStore.DIR)
   if not ok then return out end
   for _, name in ipairs(items or {}) do
-    if type(name) == "string" and name:sub(-#CartStore.EXT) == CartStore.EXT then
+    if type(name) == "string" and name:sub(-#CartStore.EXT):lower() == CartStore.EXT then
       local id = name:sub(1, #name - #CartStore.EXT)
       if safeId(id) and not seen[id] then
         seen[id] = true
@@ -147,10 +147,33 @@ function CartStore.index(fs)
   return out
 end
 
+local function adoptRenamed(fs)
+  if not (fs.getDirectoryItems and fs.getInfo and fs.read and fs.write) then return end
+  if not fs.getInfo(CartStore.DIR) then return end
+  local okItems, items = pcall(fs.getDirectoryItems, CartStore.DIR)
+  for _, name in ipairs(okItems and items or {}) do
+    local stem = name:sub(1, -#CartStore.EXT - 1)
+    if name:sub(-#CartStore.EXT):lower() == CartStore.EXT
+        and not (safeId(stem) and readCart(fs, stem)) then
+      local path = CartStore.DIR .. "/" .. name
+      local body = fs.read(path)
+      local ok, cart = pcall(CartManifest.decode, body)
+      if ok and cart and safeId(cart.id) then
+        local target = fileFor(cart.id)
+        local sameFile = path:lower() == target:lower() and fs.getInfo(target)
+        if not sameFile and CartStore.install(body, fs) and fs.remove then
+          fs.remove(path)
+        end
+      end
+    end
+  end
+end
+
 function CartStore.list(fs)
   fs = fsOr(fs)
   local rows = {}
   if not fs then return rows end
+  adoptRenamed(fs)
   local opts = readOptions(fs)
   local reg = registry(opts) or {}
   local ids, seen = {}, {}

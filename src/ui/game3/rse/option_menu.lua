@@ -7,6 +7,7 @@ local Chrome = require("src.ui.game3.chrome")
 local Kit = require("src.ui.game3.rse.scene_kit")
 local Screens = require("src.ui.game3.screens")
 local ShaderFXMenu = require("src.ui.game3.shaderfx_menu")
+local ScreenFade = require("src.ui.game3.screen_fade")
 
 local OptionMenu = { isMenu = true }
 
@@ -87,6 +88,9 @@ function OptionMenu.show(opts)
   while #st.pages > 1 do table.remove(st.pages) end
   st.k = 0
   OptionMenu.cursor = 1
+  st.menuFade, OptionMenu._screenFade = opts.menuFade, nil
+  -- pokeemerald/src/option_menu.c:251
+  if opts.menuFade then ScreenFade.enter(OptionMenu) end
   Stack.push(OptionMenu.ID, OptionMenu, { hideBelow = true, fullscreen = true })
 end
 
@@ -148,7 +152,7 @@ local function stepCart(r, input)
 end
 
 function OptionMenu.handleInput(input)
-  if not input then return end
+  if not input or ScreenFade.active(OptionMenu) then return end
   if ShaderFXMenu.isOpen() then return ShaderFXMenu.handleInput(input) end
   local p = page()
   if not p then return end
@@ -198,11 +202,14 @@ function OptionMenu.back()
     OptionMenu.cursor = p and p.index or 1
     return
   end
+  -- pokeemerald/src/option_menu.c:360
+  if st.menuFade then return ScreenFade.leave(OptionMenu, OptionMenu.close) end
   OptionMenu.close()
 end
 
 function OptionMenu.update()
   ShaderFXMenu.update()
+  ScreenFade.update(OptionMenu)
   st.k = (st.k or 0) + 1
 end
 
@@ -302,6 +309,7 @@ function OptionMenu.draw()
     if p.scroll > 0 then BagChrome.drawArrow("up", 120, y0 - 4, st.k) end
     if p.scroll + OptionMenu.VISIBLE < total then BagChrome.drawArrow("down", 120, bottom + 4, st.k) end
   end
+  ScreenFade.draw(OptionMenu)
 end
 
 function OptionMenu.reset()

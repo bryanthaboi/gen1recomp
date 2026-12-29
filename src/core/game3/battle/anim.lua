@@ -447,6 +447,7 @@ function Anim.faintMon(key, opts)
     if p then
       p.visible = false
       p.oy = 0
+      p.faintRows = nil
     end
     if hb then hb.visible = false end
   end
@@ -467,12 +468,13 @@ function Anim.faintMon(key, opts)
 
   local fromOy = p.oy or 0
   if side == "enemy" then
-    -- data[3] ≈ 8 − yOffset/8 → ~8 steps; 2 frames each → 16 frames, +64px.
-    local steps = 8
-    local frames = steps * 2
-    Anim.tweenStage(frames, function(u)
-      local step = math.min(steps, math.floor(u * steps + 1e-9))
+    -- pokefirered/src/battle_main.c:1990
+    local rows = require("src.core.game3.battle.ui").faintRows(id)
+    Anim.tweenStage(2 * (rows + 1), function(_, t)
+      -- pokefirered/src/battle_main.c:2002
+      local step = math.floor(t.frames / 2)
       p.oy = fromOy + step * 8
+      p.faintRows = math.max(0, rows - step)
     end, function()
       hide_all()
       if opts.onComplete then opts.onComplete() end

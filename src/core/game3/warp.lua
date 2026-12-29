@@ -167,15 +167,65 @@ local function isRse()
   return ok and type(row) == "table" and row.family == "rse"
 end
 
+local function mapMusicOf(game, mapId)
+  local modSong = require("src.core.game3.mod_audio").mapSong(mapId)
+  if modSong ~= nil then return require("src.core.game3.audio").resolveSong(modSong) end
+  local def = game and game.data and game.data.maps and game.data.maps[mapId]
+  local music = def and def.music
+  if not music then
+    local Audio = package.loaded["src.core.game3.audio"]
+    local idx = Audio and Audio._pack and Audio._pack.index and Audio._pack.index.mapSongs
+    music = idx and idx[mapId]
+  end
+  return tonumber(music)
+end
+
+-- pokefirered/src/overworld.c:1112
+local function tryFadeOutOldMapMusic(game, destMap, destX, destY)
+  local Space = package.loaded["src.core.game3.scripting.space"]
+  local Flags = require("src.core.game3.scripting.flags")
+  if Space and Flags.getFlag(Space.store, nil, "FLAG_DONT_TRANSITION_MUSIC") then return 0 end
+  local Audio = package.loaded["src.core.game3.audio"] or require("src.core.game3.audio")
+  local rseFrames = Audio.tryFadeOutOldMapMusic and Audio.tryFadeOutOldMapMusic(destMap, destX, destY)
+  if rseFrames then return rseFrames end
+  -- pokefirered/src/sound.c:124
+  local cur = not Audio._fadeOut and Audio._currentSong and Audio._currentSong.id or 0
+  if mapMusicOf(game, destMap) == cur then return 0 end
+  -- pokefirered/src/overworld.c:1103
+  local mt = tonumber(mapTypeOf(game, destMap)) or 0
+  local speed = (mt == 8 or mt == 9) and 2 or 4
+  return Audio.fadeOutMapMusic(speed)
+end
+
+-- pokefirered/src/overworld.c:1121
+local function musicFading(frames)
+  local Audio = require("src.core.game3.audio")
+  local left = (tonumber(frames) or 0) + 4
+  return function()
+    left = left - 1
+    return left > 0 and Audio._fadeOut ~= nil
+  end
+end
+
 -- pokeruby/src/field_fadetransition.c:376
 -- pokeemerald/src/field_screen_effect.c:483
 local function ordinaryFadeOut(Fade, game, destMap, destX, destY, toMode, playDeparture, done, keepMusic, token)
+  local Audio = require("src.core.game3.audio")
   if not isRse() then
+    local fading = musicFading(keepMusic and 0 or tryFadeOutOldMapMusic(game, destMap, destX, destY))
     if playDeparture then playDeparture() end
-    Fade.begin(toMode, 1, done)
+    Fade.begin(toMode, 1, function()
+      -- pokefirered/src/field_fadetransition.c:635
+      if keepMusic or not Audio._fadeOut then return done() end
+      require("src.core.game3.task").spawn(function()
+        if token and token.done then return true end
+        if fading() then return false end
+        done()
+        return true
+      end)
+    end)
     return
   end
-  local Audio = require("src.core.game3.audio")
   if not keepMusic and Audio.tryFadeOutOldMapMusic then Audio.tryFadeOutOldMapMusic(destMap, destX, destY) end
   local faded = false
   Fade.begin(toMode, 1, function() faded = true end)
@@ -370,7 +420,7 @@ function Warp.startEscalator(mod, game, destMap, destX, destY, dir, approachDir,
     local curLayout = Map._def and Map._def.midLayout
     SpecialAnim.startEscalator(curLayout, Player.cellX, Player.cellY, goingUp)
 
-    local fadeStarted = false
+    local fadeStarted, fading = false, nil
     local fadeDone = false
 
     Task.spawn(function(t)
@@ -383,12 +433,14 @@ function Warp.startEscalator(mod, game, destMap, destX, destY, dir, approachDir,
       -- In FRLG: when task->data[2] > 3 (after ~8 frames), begin fade out
       if t.frames >= 8 and not fadeStarted then
         fadeStarted = true
+        -- pokefirered/src/field_effect.c:1432
+        fading = musicFading(tryFadeOutOldMapMusic(game, destMap, destX, destY))
         Fade.begin(toMode, 1, function()
           fadeDone = true
         end)
       end
 
-      if amp >= 16 and fadeDone then
+      if amp >= 16 and fadeDone and not fading() then
         SpecialAnim.stopEscalator()
         Player.spriteXOffset = 0
         Player.spriteYOffset = 0
@@ -493,6 +545,8 @@ function Warp.startStairWarp(mod, game, destMap, destX, destY, behavior)
   local offX, offY, timer = 0, 0, 0
   local fadeStarted, fadeDone = false, false
 
+  -- pokefirered/src/field_fadetransition.c:814
+  local fading = musicFading(tryFadeOutOldMapMusic(game, destMap, destX, destY))
   if Audio and Audio.playSe then
     pcall(function() Audio.playSe(SE.SE_EXIT or 9) end)
   end
@@ -512,7 +566,7 @@ function Warp.startStairWarp(mod, game, destMap, destX, destY, behavior)
       Fade.begin(toMode, 1, function() fadeDone = true end)
     end
 
-    if fadeDone then
+    if fadeDone and not fading() then
       Player.spriteXOffset = 0
       Player.spriteYOffset = 0
       Player.walkInPlace = false
@@ -558,7 +612,8 @@ function Warp.startTeleport(mod, game, destMap, destX, destY, srcX, srcY)
 
   local toMode, fromMode = warpFadeModes(Fade, game, destMap)
 
-  Fade.begin(toMode, 1, function() Warp.mapTransition(game, destMap, function()
+  -- pokefirered/src/field_fadetransition.c:612
+  ordinaryFadeOut(Fade, game, destMap, destX, destY, toMode, nil, function() Warp.mapTransition(game, destMap, function()
     local Map = require("src.core.game3.map")
     Map.load(mod, game, destMap, {
       x = destX,
@@ -650,7 +705,7 @@ function Warp.startEscapeRope(game, destMap, destX, destY, load)
 
   -- pokefirered/src/field_effect.c:2106 EscapeRopeWarpOutEffect_Spin
   local spin = { delay = 0, turns = 0 }
-  local timer, offY, offscreen, faded = 0, 0, false, false
+  local timer, offY, offscreen, faded, fading = 0, 0, false, false, nil
   Task.spawn(function()
     spinStep(Player, spin)
     if timer < 60 then
@@ -662,10 +717,12 @@ function Warp.startEscapeRope(game, destMap, destX, destY, load)
       Player.spriteYOffset = offY
       if offY <= -88 then
         offscreen = true
+        -- pokefirered/src/field_effect.c:2119
+        fading = musicFading(tryFadeOutOldMapMusic(game, destMap, destX, destY))
         Fade.begin(toMode, 1, function() faded = true end)
       end
     end
-    if not faded then return false end
+    if not faded or fading() then return false end
     Player.spriteYOffset = 0
     Warp.mapTransition(game, destMap, function()
       load(destMap, destX, destY)
@@ -773,7 +830,8 @@ function Warp.startFall(mod, game, destMap, destX, destY, srcX, srcY, opts)
       playSe(SE.SE_FALL or 37)
     end
     if prologue and t.frames < 80 then return false end
-    Fade.begin(toMode, 1, function() Warp.mapTransition(game, destMap, function()
+    -- pokefirered/src/field_fadetransition.c:549
+    ordinaryFadeOut(Fade, game, destMap, destX, destY, toMode, nil, function() Warp.mapTransition(game, destMap, function()
       local Map = require("src.core.game3.map")
       Map.load(mod, game, destMap, {
         x = destX,
@@ -855,36 +913,6 @@ local function teleportWarpInAnim(Player, finalFacing, onDone)
     end
     return false
   end)
-end
-
-local function mapMusicOf(game, mapId)
-  local def = game and game.data and game.data.maps and game.data.maps[mapId]
-  local music = def and def.music
-  if not music then
-    local Audio = package.loaded["src.core.game3.audio"]
-    local idx = Audio and Audio._pack and Audio._pack.index and Audio._pack.index.mapSongs
-    music = idx and idx[mapId]
-  end
-  return tonumber(music)
-end
-
--- pokefirered/src/overworld.c:1112
-local function tryFadeOutOldMapMusic(game, destMap, destX, destY)
-  local Space = package.loaded["src.core.game3.scripting.space"]
-  local Flags = require("src.core.game3.scripting.flags")
-  if Space and Flags.getFlag(Space.store, nil, "FLAG_DONT_TRANSITION_MUSIC") then return 0 end
-  local Audio = package.loaded["src.core.game3.audio"] or require("src.core.game3.audio")
-  local rseFrames = Audio.tryFadeOutOldMapMusic and Audio.tryFadeOutOldMapMusic(destMap, destX, destY)
-  if rseFrames then return rseFrames end
-  -- pokefirered/src/sound.c:124
-  local cur = not Audio._fadeOut and Audio._currentSong and tonumber(Audio._currentSong.id) or 0
-  if mapMusicOf(game, destMap) == cur then return 0 end
-  -- pokefirered/src/overworld.c:1103
-  local mt = tonumber(mapTypeOf(game, destMap)) or 0
-  local speed = (mt == 8 or mt == 9) and 2 or 4
-  if not (Audio and Audio.fadeOutBgm) then return 0 end
-  Audio.fadeOutBgm(speed)
-  return 16 * speed
 end
 
 -- pokefirered/src/field_fadetransition.c:242

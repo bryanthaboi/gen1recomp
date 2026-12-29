@@ -294,7 +294,7 @@ function Message.skipReveal()
   Message._waiting = true
 end
 
-function Message.advance()
+function Message.advance(auto)
   if rsPrinter() then return end
   if not Message.open then return end
   if Message._choice then return end
@@ -306,6 +306,8 @@ function Message.advance()
   end
 
   if Message._page < #Message._pages then
+    -- pokefirered/src/text.c:563
+    if not auto then require("src.core.game3.audio").playSe(require("src.core.game3.se_ids").SE_SELECT) end
     Message._page = Message._page + 1
     beginPage()
     return

@@ -162,6 +162,24 @@ check(ps4._cartNotice:find("over FTP", 1, true) ~= nil
     and ps4._cartNotice:find("DBI MTP", 1, true) == nil,
   "and the notice says FTP, not the Switch's MTP")
 
+love.system.getOS = function() return "UWP" end
+love.system.pickFileKinds = nil
+love.system.getPickedFile = function() return nil end
+picks = {}
+love.system.pickFile = function(kind) picks[#picks + 1] = kind return true end
+Platform._resetForTests()
+local uwp = RomImporter.new(function() end, { launcher = true })
+eq(uwp:importCartFile("crystal"), true, "Xbox Import .g1rcart opens the picker (#3222)")
+eq(picks[1], "cart", "with the cart kind")
+eq(uwp.pickerPendingKind, "cart", "and routes the pick to the cart installer")
+love.system.pickFile = function() return false end
+uwp = RomImporter.new(function() end, { launcher = true })
+eq(uwp:importCartFile("crystal"), false, "a bridge that refuses carts opens nothing")
+local realSaveDir = love.filesystem.getSaveDirectory
+love.filesystem.getSaveDirectory = function() return [[C:\LocalState\/pokemon-love2d]] end
+eq(uwp:cartsDir(), [[C:\LocalState\pokemon-love2d/carts]], "the shown folder has no doubled separator")
+love.filesystem.getSaveDirectory = realSaveDir
+
 love.system.getOS = saved.getOS
 love.system.pickFile = saved.pickFile
 love.system.pickFileKinds = saved.pickFileKinds
