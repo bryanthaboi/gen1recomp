@@ -4,10 +4,10 @@ local GameViewport = require("src.render.GameViewport")
 local DSInput = {}
 
 local wrapped = {
-  key = function() return Runtime.wantsHook("input.key") end,
-  gamepad = function() return Runtime.wantsHook("input.gamepad") end,
-  wheel = function() return Runtime.wantsHook("input.wheel") end,
-  pointer = function() return Runtime.wantsHook("input.pointer") end,
+  ["input.key"] = function() return Runtime.wantsHook("input.key") end,
+  ["input.gamepad"] = function() return Runtime.wantsHook("input.gamepad") end,
+  ["input.wheel"] = function() return Runtime.wantsHook("input.wheel") end,
+  ["input.pointer"] = function() return Runtime.wantsHook("input.pointer") end,
 }
 local function wanted(game, name) return DSHost.active(game) and wrapped[name]() end
 
@@ -17,26 +17,26 @@ function DSInput.install(class)
     class[name] = function(self, ...)
       if not wanted(self, hook) then return native(self, ...) end
       local args, count = { ... }, select("#", ...)
-      return Runtime.call("input." .. hook, function() return native(self, unpack(args, 1, count)) end, self, event(...))
+      return Runtime.call(hook, function() return native(self, unpack(args, 1, count)) end, self, event(...))
     end
   end
 
   for name, phase in pairs({ keypressed = "pressed", keyreleased = "released" }) do
-    wrap(name, "key", function(key) return { phase = phase, key = key } end)
+    wrap(name, "input.key", function(key) return { phase = phase, key = key } end)
   end
   for name, phase in pairs({ gamepadpressed = "pressed", gamepadreleased = "released" }) do
-    wrap(name, "gamepad", function(joystick, button)
+    wrap(name, "input.gamepad", function(joystick, button)
       return { phase = phase, joystick = joystick, button = button }
     end)
   end
-  wrap("gamepadaxis", "gamepad", function(joystick, axis, value)
+  wrap("gamepadaxis", "input.gamepad", function(joystick, axis, value)
     return { phase = "axis", joystick = joystick, axis = axis, value = value }
   end)
-  wrap("wheelmoved", "wheel", function(_, dy) return dy end)
+  wrap("wheelmoved", "input.wheel", function(_, dy) return dy end)
 
   local held = setmetatable({}, { __mode = "k" })
   local function pointer(self, phase, row, dx, dy, pressure, button, native)
-    if not wanted(self, "pointer") then return native and native() end
+    if not wanted(self, "input.pointer") then return native and native() end
     local gameX, gameY, inside = GameViewport.toLocal(row.x, row.y)
     return Runtime.call("input.pointer", function() return native and native() end, self, {
       phase = phase, source = row.source, id = row.id, x = row.x, y = row.y,
@@ -48,7 +48,7 @@ function DSInput.install(class)
   local press = class.pointer
   function class:pointer(x, y, ...)
     local start = current[self]
-    if not start or not wanted(self, "pointer") then return press(self, x, y, ...) end
+    if not start or not wanted(self, "input.pointer") then return press(self, x, y, ...) end
     held[self] = held[self] or {}
     local row = { source = start.source, id = start.id, x = x, y = y }
     held[self][start.id] = row
@@ -72,7 +72,7 @@ function DSInput.install(class)
       touched, id, x, y, dx, dy, pressure)
   end
   function class:mousepressed(x, y, button, istouch)
-    if button ~= 1 and not istouch and wanted(self, "pointer") then
+    if button ~= 1 and not istouch and wanted(self, "input.pointer") then
       held[self] = held[self] or {}
       local row = { source = "mouse", id = "mouse", x = x, y = y }
       held[self].mouse = row
