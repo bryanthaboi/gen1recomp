@@ -214,6 +214,11 @@ function Institute.install(C)
   C[0x13c]=function() end
   C[0x1b9]=function(s)
     local kind,dest=s:value(),s:word()
+    if kind>=15 and kind<=19 then
+      local banned=require("src.core.game5.global.Matchup").banned(s.g,kind)
+      for i,id in ipairs(banned) do s.slots[i-1]=s.g.battle:name(id) end
+      return s:write(dest,#banned)
+    end
     assert(kind==20 or kind==21,"unsupported entry rules")
     local seen,n=s.g.player.seen or {},0
     for id=1,649 do

@@ -139,7 +139,11 @@ local function black(data, cart)
   data.baseOf = function(n, form) return named(battle:personal(n, form).base) end
   local machineRow = Binary.reader(cart:member("menu_tables", 1))
   local machines = {}
-  for i = 0, BLACK_MACHINES - 1 do machines[i + 1] = machineRow.u16(i * 2) end
+  -- a/0/1/6 +0x28 has TM93 to TM95 before the HMs, the list of moves after them.
+  for i = 0, BLACK_MACHINES - 1 do
+    local place = i < 92 and i or i < 98 and i + 3 or i - 6
+    machines[place + 1] = machineRow.u16(i * 2)
+  end
   for id = 1, data.moveMax do
     local m = battle:move(id)
     addMove(data, id, { name = m.name, type = m.kind, power = m.power, accuracy = m.accuracy <= 100 and m.accuracy or 0,

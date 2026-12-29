@@ -126,7 +126,7 @@ Policy.TRADE = {
   { field = "ribbons", rule = "kept Gen 3 -> Gen 3, else lost" },
   { field = "contest", rule = "kept Gen 3 -> Gen 3, else lost" },
   { field = "egg", rule = "refused" },
-  { field = "mail", rule = "refused" },
+  { field = "mail", rule = "kept between two DS games of one generation, else refused" },
   { field = "hp", rule = "full" },
   { field = "status", rule = "clear" },
   { field = "evolution", rule = "not run here; the destination game applies its own trade evolution after receipt" },
