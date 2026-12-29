@@ -315,8 +315,11 @@ function TownMap.rows(g)
   local list,home={},TownMap.current(g)
   for _,place in ipairs(TownMap.places(g.cart)) do
     if not TownMap.hidden(g.player,place) then
+      local tall,wide=place.fromX==place.toX,place.fromY==place.toY
       list[#list+1]={zone=place.zone,map=g.field:mapName(place.zone),name=TownMap.name(g,place),
-        x=place.snapX,y=place.snapY,visited=TownMap.known(g.player,place),
+        x=place.snapX,y=place.snapY,
+        width=math.abs(place.toX-place.fromX)+(wide and 0 or 2*place.radius),
+        height=math.abs(place.toY-place.fromY)+(tall and 0 or 2*place.radius),visited=TownMap.known(g.player,place),
         fly=TownMap.landing(g.player,place),current=place==home}
     end
   end
