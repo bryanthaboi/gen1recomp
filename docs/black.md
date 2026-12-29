@@ -98,10 +98,15 @@ walk. It stays on the lower screen, or in the corner on one screen. The
 rods and the arrow point to the nearest item, and the machine pings when
 you stand on it. Press **Start** or the cross to turn it off.
 
-Choose Mail in the Bag to look at it or to write a letter for a Pokémon to
-hold. Fill in the sentences, add one last word if you like, and confirm.
+Choose Mail in the Bag and **Check** to look at it, or **Give** to write a
+letter for a Pokémon to hold. Fill in the sentences, add one last word if you like, and confirm.
 Press **Select** on that Pokémon in **Party** to read the letter or take
 it. A letter you take can go to the Mailbox on your own PC, which keeps 20.
+
+**Trash** in the Bag throws an item away. Up and Down change the amount by
+one, Left and Right by ten. TMs, HMs and Key Items have no Trash. On a
+single screen, press **Select** on the item instead.
+
 Pokérus can turn up after a battle, reach the Pokémon next to its carrier
 and wear off as the days pass. Saves keep the strain and the days left.
 
