@@ -273,7 +273,9 @@ function Services.interact(g,kind,x,y)
     local desk=require("src.core.game5.activities.Desk")
     if desk.interact(g,state(p),field:zone(p.map).id,obj) then return true end
   end
-  if obj and obj.script==2100 then
+  if obj and obj.script==2101 then
+    require("src.core.game5.field.UnionRoom").reception(g)
+  elseif obj and obj.script==2100 then
     local function line(id)
       return g.text:get(346,id,true):gsub("{be01:0}\n?","\f"):gsub("\f$","")
     end

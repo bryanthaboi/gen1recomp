@@ -107,7 +107,7 @@ end
 
 local function allow() return true end
 
-function Lifecycle.write(game)
+local function write(game)
   if not game.mods then return Persistence.write(game) end
   local p=Lifecycle.adventure(game)
   local token=game.adopted
@@ -131,6 +131,10 @@ function Lifecycle.write(game)
   token.writing=nil
   if not ok then p.meta=previous end
   return ok,reason
+end
+
+function Lifecycle.write(game)
+  return require("src.core.game5.field.UnionRoom").atOrigin(game,function() return write(game) end)
 end
 
 -- Ending state 11 follows member 866 entry 2. That script has already

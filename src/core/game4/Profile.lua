@@ -273,8 +273,8 @@ local fields={
   -- See MysteryGift.lua: what ever came, and the slots of the Wonder Cards and
   -- of what the deliveryman has.
   mysteryGift={default={received={},cards={},gifts={}},valid=shape({received=keyed(0,2047,typed("boolean")),
-      cards=keyed(1,3,shape({id=whole(0,2047)},{date=text})),
-      gifts=keyed(1,8,shape({id=whole(0,2047)},{card=whole(1,3)}))}),
+      cards=keyed(1,3,shape({id=whole(0,2047)},{date=text,gift=typed("table")})),
+      gifts=keyed(1,8,shape({id=whole(0,2047)},{card=whole(1,3),gift=typed("table")}))}),
     must="must hold what was received, up to 3 cards and up to 8 gifts"},
 
   -- Sayings that people taught the player to use in letters, from 0.

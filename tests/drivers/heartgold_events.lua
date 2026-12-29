@@ -140,6 +140,7 @@ return function(game)
     p.dex,p.party[1].fateful=true,nil
     local App=require("src.core.game4.mystery.App")
     local MysteryGift=require("src.core.game4.MysteryGift")
+    require("src.online.GiftFeed").fetch=function() return {status="ok",gifts=MysteryGift.list} end
     App.write=function() return true end -- the test identity keeps its save
     local Title=require("src.core.game4.Title")
     game.player=nil
@@ -159,7 +160,7 @@ return function(game)
     press("z");shot("gift-ways")
     press("down","down","z");shot("gift-ask")
     press("z");go(20);shot("gift-search");go(90)
-    press("down");shot("gift-stone");press("z");shot("gift-title")
+    while app.list.items[app.list.at][1]~="The Enigma Stone!" do press("down") end shot("gift-stone");press("z");shot("gift-title")
     press("z");go(20);shot("gift-receiving")
     for _=1,200 do if app.arrow then break end go(1) end
     shot("gift-received");press("z");go(60);shot("gift-where")
@@ -190,7 +191,7 @@ return function(game)
     for i=1,5 do MysteryGift.list[#MysteryGift.list+1]={id=1000+i,route="wfc",kind=3,item=1,title="TEST "..i,about="Test "..i} end
     App.open(game,p,function() end)
     go(20);press("z","down","down","z","z");go(100);shot("gift-long")
-    for _=1,9 do press("down") end
+    for _=1,20 do press("down") end
     shot("gift-long2")
     for _=1,4 do press("down") end
     shot("gift-long3")

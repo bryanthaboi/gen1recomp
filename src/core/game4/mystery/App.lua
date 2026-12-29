@@ -1,8 +1,9 @@
 -- MYSTERY GIFT of the main menu. Friends with a DS, Pokémon Ranger games, shops
--- and the server gave gifts out this way. All of that is over, so a search here
--- ends in a list of the gifts of its route that this save never had, and what
--- follows is the original again.
+-- and the server gave gifts out this way. All of that is over, so every search
+-- asks our own server which gifts are on. It ends in a list of those that this
+-- save never had, and what follows is the original again.
 -- Reference: pokeheartgold's mystery_gift_app.c.
+local GiftFeed = require("src.online.GiftFeed")
 local Album = require("src.core.game4.mystery.Album")
 local MysteryGift = require("src.core.game4.MysteryGift")
 local Pages = require("src.core.game4.mystery.Pages")
@@ -57,12 +58,18 @@ end
 local function search(self, route)
   self:pause(3)
   self.waiting = true
-  local offers = MysteryGift.offers(self.player, route)
-  for _ = 1, route == "friend" and not offers[1] and alone or routes[route].frames do
+  local job, offers, stopped = GiftFeed.fetch("heartgold"), {}, false
+  local frames, answer, gifts = 0, "pending", nil
+  repeat
     coroutine.yield()
-    if self.key == "x" or self.touch then break end
-  end
-  local stopped = self.key == "x" or self.touch
+    frames = frames + 1
+    stopped = self.key == "x" or self.touch
+    if answer == "pending" then
+      answer, gifts = GiftFeed.poll(job)
+      if answer == "ok" then offers = MysteryGift.offers(self.player, route, gifts) end
+    end
+  until stopped or answer ~= "pending" and frames >= (route == "friend" and not offers[1] and alone or routes[route].frames)
+  GiftFeed.cancel(job)
   self.waiting = nil
   if stopped or not offers[1] then return end
   return true, pick(self, offers)
