@@ -2,29 +2,34 @@
 -- frontier_save_data_helpers.c), what its scripts ask for and its battles.
 -- A challenge is made at the desk and goes up the lift with the player.
 -- Modes: 0 single, 1 double, 2 with one of five trainers, 3 with somebody on
--- another system, 4 to 6 over Wi-Fi. Only the first three can be played.
+-- another system, 4 against a Wi-Fi Battle Room, 5 against it again for
+-- practice, 6 with somebody over Wi-Fi. 3 and 6 can't be played.
 local Binary = require("src.import.gen5.Binary")
 local Fight = require("src.core.game4.frontier.Fight")
 local Records = require("src.core.game4.Records")
 local Save = require("src.core.game4.frontier.Save")
 local Trainers = require("src.core.game4.frontier.Trainers")
-local Tower = {MULTI=2,commands={}}
+local Wifi = require("src.core.game4.frontier.Wifi")
+local Tower = {MULTI=2,WIFI=4,PRACTICE=5,commands={}}
 Tower.__index = Tower
 local floor, min = math.floor, math.min
 
 local teams = {[0]=3,4,2,2,3,3,2}
+local function online(mode) return mode==Tower.WIFI or mode==Tower.PRACTICE end
 
 -- ------- a challenge
 
 -- FrontierFieldSystem_New
 function Tower.new(game,resume,mode)
   local p,cart=game.player,game.cart
-  local self=setmetatable({cart=cart,p=p,opponents={},species={},items={},allies={},session=0,round=0},Tower)
+  local self=setmetatable({cart=cart,p=p,opponents={},species={},items={},allies={},session=0,round=0,
+    tally={turns=0,fainted=0,damage=0}},Tower)
   local kept=resume and Tower.waiting(cart,p) or Save.challenge(p,"tower")
   if resume and kept then
     self.mode,self.number,self.slots=kept.mode,kept.number,Fight.copy(kept.slots)
     self.trainers,self.state,self.ally=Fight.copy(kept.trainers),kept.state,kept.ally
     self.wins=self.number-1
+    if kept.tally then self.tally=Fight.copy(kept.tally) end
     if self.mode==Tower.MULTI then
       local mons={}
       for i,set in ipairs(kept.team.sets) do
@@ -40,7 +45,7 @@ function Tower.new(game,resume,mode)
     Save.keep(p,"tower",{mode=self.mode,saved=false})
   end
   self.count=teams[self.mode] or 0
-  if self.mode<=Tower.MULTI and Save.flag(p,self.mode+8) then
+  if (self.mode<=Tower.MULTI or self.mode==Tower.WIFI) and Save.flag(p,self.mode+8) then
     self.session,self.round=Save.stat(p,2*self.mode+1),Save.round(p,self.mode)
   end
   return self
@@ -147,6 +152,7 @@ local function someone(self,at,roll)
 end
 
 function Tower:draw()
+  if online(self.mode) then return end
   local pair,roll=self.mode==Tower.MULTI,self:roll()
   local met={}
   for i=0,(pair and 14 or 7)-1 do
@@ -161,6 +167,10 @@ local function meet(self,id,species,items)
 end
 
 function Tower:meet()
+  if online(self.mode) then
+    self.opponents={Wifi.of(self.p).room.trainers[self.number]}
+    return
+  end
   if self.mode~=Tower.MULTI then
     self.opponents={meet(self,self.trainers[self.number])}
     return
@@ -178,6 +188,9 @@ function Tower:invite()
     self.allies[i]={mons=mons,replace=replace}
   end
 end
+
+function Tower:class(which) return Wifi.class(self.cart,self.opponents[which+1]) end
+function Tower:says(which) return Wifi.says(self.cart,self.opponents[which+1],0) end
 
 -- 2 which of the five, 1 how they look in the field, otherwise the player.
 function Tower:sprite(which)
@@ -204,11 +217,12 @@ function Tower:finished()
 end
 
 local function ribbon(self)
-  if self.mode>0 and self.session+self.wins>=50 then self.ribbon=true end
+  if self.mode>0 and self.mode~=Tower.WIFI and self.session+self.wins>=50 then self.ribbon=true end
 end
 
 -- FrontierFieldSystem_RecordSetLost and RecordSetWon
 function Tower:record(won)
+  if self.mode==Tower.PRACTICE then return end
   local p,stat=self.p,self.mode*2
   local streak=Save.setStat(p,stat+1,self.session+self.wins)
   Save.raiseStat(p,stat,streak)
@@ -217,12 +231,14 @@ function Tower:record(won)
   Save.setRound(p,self.mode,won and Save.round(p,self.mode)+1 or 0)
   Records.add(p,16)
   if won then Records.score(p,14) end
+  if self.mode==Tower.WIFI then Wifi.record(self.cart,p,self.slots,self.number,self.tally) end
   ribbon(self)
 end
 
 local prizes={[0]=0,3,3,4,4,5,5}
 function Tower:award()
-  local points=self.palmer and 20 or prizes[Save.round(self.p,self.mode)] or 7
+  if self.mode==Tower.PRACTICE then return 0 end
+  local points=self.mode==Tower.WIFI and Wifi.points(self.p) or self.palmer and 20 or prizes[Save.round(self.p,self.mode)] or 7
   Save.give(self.p,points)
   return points
 end
@@ -242,7 +258,7 @@ function Tower:palmerRibbon()
   return award(self,52+self.palmer)
 end
 function Tower:otherRibbon()
-  if self.mode==0 or not self.ribbon then return false end
+  if self.mode==0 or self.mode==Tower.PRACTICE or not self.ribbon then return false end
   return award(self,54+self.mode)
 end
 
@@ -250,7 +266,7 @@ end
 
 function Tower:keep()
   local kept={mode=self.mode,number=self.number,slots=Fight.copy(self.slots),trainers=Fight.copy(self.trainers),
-    state=self.state,saved=true}
+    state=self.state,saved=true,tally=online(self.mode) and Fight.copy(self.tally) or nil}
   if self.mode==Tower.MULTI then
     local team,ally={sets={},pids={}},self.allies[self.ally]
     for i,mon in ipairs(ally.mons) do team.sets[i],team.pids[i],team.otId=mon.set,mon.pid,mon.otId end
@@ -270,14 +286,19 @@ end
 -- The challenge that was saved, if all of it can be used.
 function Tower.waiting(cart,p)
   local kept=Save.challenge(p,"tower")
-  if not kept or kept.saved~=true or not within(kept.mode,0,2) or not within(kept.number,1,7)
+  if not kept or kept.saved~=true or not (within(kept.mode,0,2) or online(kept.mode)) or not within(kept.number,1,7)
       or not within(kept.state,0,4294967295) then return end
   local pair,seen=kept.mode==Tower.MULTI,{}
+  if online(kept.mode) then
+    local tally=kept.tally
+    if not Wifi.of(p).room or type(tally)~="table" or not within(tally.turns,0,65535)
+        or not within(tally.fainted,0,255) or not within(tally.damage,0,65535) then return end
+  end
   if not every(kept.slots,teams[kept.mode],function(slot)
     local mon=within(slot,0,5) and not seen[slot] and p.party[slot+1]
     seen[slot]=true
     return mon and not mon.egg
-  end) or not every(kept.trainers,pair and 14 or 7,function(id) return within(id,0,314) end) then return end
+  end) or not every(kept.trainers,online(kept.mode) and 0 or pair and 14 or 7,function(id) return within(id,0,314) end) then return end
   if pair then
     local team=kept.team
     if not within(kept.ally,0,4) or type(team)~="table" or not within(team.otId,0,4294967295)
@@ -290,11 +311,12 @@ end
 -- FrontierFieldSystem_ForfeitSavedChallenge: what switching off costs.
 function Tower.forfeit(p)
   local kept=Save.challenge(p,"tower")
-  local mode=kept and within(kept.mode,0,2) and kept.mode or 0
+  local mode=kept and (within(kept.mode,0,2) or online(kept.mode)) and kept.mode or 0
+  if mode==Tower.PRACTICE then return mode end
   Save.setFlag(p,mode+8,false)
   Save.setRound(p,mode,0)
   Save.setStat(p,2*mode+1,0)
-  Save.nextSeed(p)
+  if mode~=Tower.WIFI then Save.nextSeed(p) end
   return mode
 end
 
@@ -326,7 +348,7 @@ local actions={
   [0x27]=function(self) self:keep() end,
   [0x28]=function(self) self:meet() end,
   [0x29]=function(self,which)
-    return Trainers.sprite(self.cart,Trainers.record(self.cart,self.opponents[which+1].id).class)
+    return Trainers.sprite(self.cart,self:class(which))
   end,
   [0x2B]=function(self) return self.mode end,
   [0x2C]=function(self,which) self.palmer=which end,
@@ -345,23 +367,48 @@ function C.TowerAction(t,action,value,var)
   if result~=nil then t:set(var,result) end
 end
 function C.TowerPrintTrainerMessage(t,which)
-  if t.app.data then return t.app.commands.say(t,Trainers.says(t.app.cart,t.app.data.opponents[which+1].id,0)) end
+  if t.app.data then return t.app.commands.say(t,t.app.data:says(which)) end
 end
 function C.TowerFreeData(t) t.app.game.frontier=nil end
 C.TowerFree=C.TowerFreeData
 
+-- src/battle/battle_main.c:429
+local function watch(battle)
+  local update,left=battle.update,{}
+  battle.hurt=0
+  for i,record in ipairs(battle.player.party) do left[i]=record.hp or 0 end
+  function battle:update(...)
+    local result=update(self,...)
+    for i,record in ipairs(self.player.party) do
+      local hp=record.hp or 0
+      if hp<left[i] then self.hurt=self.hurt+left[i]-hp end
+      left[i]=hp
+    end
+    return result
+  end
+end
+local function count(self,battle,party)
+  local fainted=0
+  for _,record in ipairs(party) do if (record.hp or 0)<=0 then fainted=fainted+1 end end
+  Wifi.add(self.tally,{turns=battle.turns or 0,fainted=fainted,damage=battle.hurt or 0})
+end
+
 function C.TowerStartBattle(t)
   local self,app=t.app.data,t.app
   local function ready(who)
-    local trainer=who and Trainers.opponent(self.cart,who.id,who.mons,50)
+    local trainer=who and Wifi.opponent(self.cart,who)
     if trainer then trainer.flags=7 end -- everybody here knows how to fight
     return trainer
   end
   local ally=self.mode==Tower.MULTI and self.allies[self.ally]
   app:music(1117)
-  Fight.launch(app,{party=self:party(50),trainer=ready(self.opponents[1]),second=ready(self.opponents[2]),
+  local battle=Fight.launch(app,{party=self:party(50),trainer=ready(self.opponents[1]),second=ready(self.opponents[2]),
     partner=ally and ready({id=Trainers.partners+self.ally,mons=ally.mons}),double=self.mode==1,backdrop=18},
-    function(result) self.won=result=="won" end)
+    function(result,fought,party)
+      self.won=result=="won"
+      if fought and online(self.mode) then count(self,fought,party) end
+    end)
+  if battle and online(self.mode) then watch(battle) end
   return true
 end
 function C.TowerEndBattle(t,var) t:set(var,t.app.data.won) end
