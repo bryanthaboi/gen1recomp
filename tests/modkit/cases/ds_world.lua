@@ -139,7 +139,7 @@ local function exercise(version,game,maps)
   T.eq(DSHooks.partyFull(b,p.party[1],"X"),false,tag.."catch.party_full leaves it to the box")
   answer["catch.party_full"]=function() return true end
   T.eq(DSHooks.partyFull(b,p.party[1],"X"),true,tag.."catch.party_full claims it")
-  T.eq(probe["script.command ok"],version=="heartgold",tag.."script.command belongs to HeartGold")
+  T.eq(probe["script.command ok"],true,tag.."script.command is supported")
   T.eq(probe["world.follower.spawn ok"],version=="heartgold",tag.."world.follower.spawn belongs to HeartGold")
 
   local count=#probe.seen

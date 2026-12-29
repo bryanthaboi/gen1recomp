@@ -6,6 +6,7 @@ local Opening = require("src.core.game5.script.Opening")
 local Script = require("src.core.game5.script.Script")
 local Services = require("src.core.game5.Services")
 local ReturnPoints = require("src.core.game5.field.ReturnPoints")
+local DSHooks = require("src.mods.DSHooks")
 local DSWorld = require("src.mods.DSWorld")
 local Story = {}
 local Streets = require("src.core.game5.script.Streets")
@@ -198,8 +199,10 @@ local function gift(g)
   Scenes.timed(g,"takeball",82/60)
   g.gift,g.gifts,g.zoomAt,g.choiceAt,g.unzoomAt=nil,nil,nil,nil,nil
   p.starter = starters[g.choice]
-  p.party[1] = g.battle:mon(p.starter,5)
-  p.seen[tostring(p.starter)] = true
+  local given=DSHooks.gift(g,{species=p.starter,level=5})
+  p.party[1] = g.battle:mon(given.species,given.level)
+  p.party[1].nickname=given.nickname
+  p.seen[tostring(given.species)] = true
   g:scene("field")
   Scenes.reveal(g,16,true)
   g.audio:fanfare(1304)

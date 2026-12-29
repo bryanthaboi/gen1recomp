@@ -5,6 +5,7 @@ local Boxes=require("src.core.game4.field.Boxes")
 local Choices=require("src.core.game4.field.Choices")
 local Companion=require("src.core.game4.field.Companion")
 local Door=require("src.core.game4.field.Door")
+local DSHooks=require("src.mods.DSHooks")
 local Forms=require("src.core.game4.Forms")
 local Groups=require("src.core.game4.field.Groups")
 local Identity=require("src.core.game4.Identity")
@@ -35,8 +36,10 @@ local function giveMon(s,species,level,item,form,ability,to)
   local p=s.p
   if #p.party>=6 then return s:set(to,0) end
   species,item,form,ability=s:get(species),s:get(item),s:get(form),s:get(ability)
+  local given=DSHooks.gift(s.game,{species=species,level=s:get(level)})
+  if given.species~=species then species,form,ability=given.species,0,0 end
   local mon=Identity.new(s.cart,species)
-  mon.species,mon.level,mon.ball=species,s:get(level),4
+  mon.species,mon.level,mon.ball,mon.nickname=species,given.level,4,given.nickname
   mon.item=item>0 and item or nil
   mon.form=form>0 and form or nil
   mon.ability=ability>0 and ability or nil

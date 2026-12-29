@@ -47,6 +47,13 @@ local function find(N, game, id, map, ref)
   return N.object(game, map, tonumber(ref:sub(#id + 6)))
 end
 
+DSWorldAPI.find = find
+
+function DSWorldAPI.writeFlag(game, modId, key, value)
+  return UnifiedWorld.modFlag(game.player, modId, key, value,
+    DSHost.active(game) and Runtime.wants("flag.changed") and Runtime.emit)
+end
+
 local options = { arrive = true, onDone = true, keepMusic = true, fade = true }
 function DSWorldAPI.warpArgs(N, game, id, x, y, facing, opts)
   local map, why = place(N, game, id)
@@ -111,8 +118,7 @@ function M.setFlag(N, game, modId, name, value)
   if key then
     local open, why = N.open(game)
     if not open then return nil, why end
-    return UnifiedWorld.modFlag(game.player, modId, key, value,
-      DSHost.active(game) and Runtime.wants("flag.changed") and Runtime.emit)
+    return DSWorldAPI.writeFlag(game, modId, key, value)
   end
   if N.flag(game, name) == nil then return nil, "invalid or unknown flag" end
   return N.setFlag(game, name, value)
@@ -381,7 +387,7 @@ end
 DSWorldAPI.methods = M
 
 function DSWorldAPI.new(N, supports)
-  local API = { supports = supports }
+  local API = { supports = supports, world = N }
   function API.new(source, modId)
     local facade = {}
     for _, name in ipairs(UnifiedWorld.METHODS) do
@@ -395,7 +401,10 @@ function DSWorldAPI.new(N, supports)
           if name == "canReorderParty" or name == "canFly" then return false end
           return nil, "no adventure is open"
         end
+        local caller = Runtime.currentMod
+        Runtime.currentMod = nil
         local ok, result, why = pcall(M[name], N, game, modId, ...)
+        Runtime.currentMod = caller
         if not ok then return nil, "world operation failed: " .. tostring(result) end
         return result, why
       end

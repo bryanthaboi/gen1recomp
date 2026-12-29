@@ -123,12 +123,12 @@ end
 | Surface or feature | HeartGold · Gen 4 | Black · Gen 5 |
 | --- | --- | --- |
 | `content` | `strings` | `strings` |
-| [`world`](#world-calls) | Every call except `replaceBlock`, `activeBlockAt` and `queueScript` | Same |
+| [`world`](#world-calls) | Every call except `replaceBlock` and `activeBlockAt` | Same |
 | `battle` | `snapshot`, limited `submit` | `snapshot` |
 | `mod.save` | Embedded in the save slot | Embedded in the save slot |
 | `mod.storage` | Active adventure and title selection | Active adventure only |
-| [Engine events](#events) | 40 | 40 |
-| [Hooks](#hooks) | 45 | 42 |
+| [Engine events](#events) | 41 | 41 |
+| [Hooks](#hooks) | 45 | 43 |
 
 Only the shared UI string catalog is writable through `mod.content`.
 For example, `mod.content.strings:override("BACK", "EXIT")` changes
@@ -193,6 +193,7 @@ in `Lifecycle.stepped`. A battle can hide the field without changing the zone.
 | `battle.ball_thrown` | `ball, mon, species, caught, shakes` | Same |
 | `battle.exp_gained` | `mon, gained, levels` | Same |
 | `pokemon.caught` | `mon, species, isNew, ball, destination, box, slot, game` | Same |
+| `pokemon.before_give` | `ctx, species, level, isEgg`. Set `species`, `level` or `nickname` to change the gift. An Egg keeps its level and name. `cancel` works for `queueScript` gifts only | Same. Black gives no Eggs |
 | `pokemon.level_up` | `mon, level, prevLevel, learnable` | Same |
 | `pokemon.move_learned` | `mon, moveId` | Same |
 | `pokemon.evolved` | `mon, fromSpecies, toSpecies, via` | Same |
@@ -255,7 +256,7 @@ chain. Registration returns a function that removes the wrapper.
 | `movement.speed` | `frames, {onBike, surfing, running, dir, player, input, save}` | Return the length of the step in frames at 60 Hz | Same |
 | `warp.destination` | `mapId, x, y, {warp, lastMap, data}` | Return the three values. A blocked tile or unknown map keeps the door's own | Same |
 | `world.talk` | `game, target` | Skip `next` to claim the press | Same |
-| `script.command` | `ctx, name, args` | Pass another name or arguments to `next`, or skip it. `args.op` is the number | The port's commands read their own operands, so there is nothing to pass |
+| `script.command` | `ctx, name, args` | Pass another name or arguments to `next`, or skip it. `args.op` is the number | Rows of [queued scripts](#queued-scripts) only. The cartridge's commands read their own operands, so there is nothing to pass |
 | `world.follower.spawn` | `game, {player, map}` | Return `false` to hide the partner, asked once per tile | Black has no partner on the field |
 
 `mod.input:tap(game, button)` queues a press. Hold with
@@ -320,6 +321,31 @@ world need the player to be idle in the field.
 `replaceBlock` and `activeBlockAt` don't apply. DS maps are 3D models with
 no set of blocks to pick from. Spawned people last until the adventure is
 closed and are not saved.
+
+### Queued scripts
+
+`mod.world:queueScript(rows, {onDone = fn})` runs the same row lists as in
+the other games. The whole list is checked first, so a refused list changes
+nothing. `onDone(ok, reason)` always runs, and may queue the next script.
+Species and items go by name or by number. Music and sounds go by the
+cartridge's sequence number.
+
+| Rows | HeartGold | Black |
+| --- | --- | --- |
+| `label`, `jump`, `jump_if_true`, `jump_if_false`, `end`, `wait`, `wait_flag`, `wait_sound` | Same as in other games | Same |
+| `text`, `ask`, `choice`, `text_opts` | `{PLAYER}` and your own names in braces are filled in | Same |
+| `check_flag`, `set_flag`, `clear_flag` | Native or `mod:` flags, trainers too | Native or `mod:` flags |
+| `set_field`, `set_option` | `mod:` fields, or an existing number, string or switch of the save or the options | Same |
+| `check_*`, `give_*`, `take_*`, `heal_party`, `mark_seen` | Same as in other games | No `take_coins`, and no received text for `give_pokemon` |
+| `move_*`, `walk_npc`, `place_npc`, `face*`, `show_object`, `hide_object` | People go by ID or `<map>_obj_<n>` | Same. Actors on a curved path can't be moved |
+| `emote` | `shock`, `question`, `happy` | `shock`, `question` |
+| `fade`, `warp`, `remember_outdoor` | Any walkable tile for the Escape Rope | `remember_outdoor` needs a tile with a warp |
+| `start_battle`, `static_battle`, `check_battle_result` | A loss blacks out and ends the script | Same |
+| `open_mart` | 0 for the ordinary stock, or a counter's number | 0 only |
+| `trade` | The number of an in-game trade. The player picks the Pokémon | Same |
+| `play_*`, `stop_music`, `fade_music`, `text_sound`, `engage_music` | Same as in other games | Same |
+
+`replace_block`, `push_screen`, `pan_camera` and `march_in_place` are refused.
 
 ### Black flags
 

@@ -182,11 +182,11 @@ sites("events", "45", [[
   battle.ended battle.exp_gained battle.fainted battle.move_used battle.started
   battle.status_inflicted battle.turn_ended battle.turn_started flag.changed
   game.ready map.entered map.exited map.reloaded mods.loaded music.started
-  music.stopped player.warped pokemon.caught pokemon.evolved pokemon.level_up
-  pokemon.move_learned save.created save.loaded save.loading save.writing
-  script.ended script.started session.ending sound.played world.blacked_out
-  world.boulder_moved world.interacted world.npc_spawned world.object_toggled
-  world.stepped world.trainer_engaged
+  music.stopped player.warped pokemon.before_give pokemon.caught pokemon.evolved
+  pokemon.level_up pokemon.move_learned save.created save.loaded save.loading
+  save.writing script.ended script.started session.ending sound.played
+  world.blacked_out world.boulder_moved world.interacted world.npc_spawned
+  world.object_toggled world.stepped world.trainer_engaged
 ]])
 sites("hooks", "45", [[
   battle.accuracy battle.crit battle.damage battle.enemy_action battle.run
@@ -196,11 +196,11 @@ sites("hooks", "45", [[
   input.pointer input.step input.wheel movement.collision movement.speed
   music.select music.volume render.compose render.hud render.letterbox render.output
   render.output_enabled render.viewport render.window render.zones save.new_game
-  save.write trainer.before_battle trainer.party warp.destination world.talk
-  zoom.range
+  save.write script.command trainer.before_battle trainer.party warp.destination
+  world.talk zoom.range
 ]])
 sites("hooks", "4", [[
-  encounter.fishing script.command world.follower.spawn
+  encounter.fishing world.follower.spawn
 ]])
 
 function UnifiedCallbacks.catalog()

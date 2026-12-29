@@ -204,6 +204,24 @@ function Events:begin(id,actor,vars,other)
   return true
 end
 
+function Events:play(actor,fn,finished)
+  if self.thread then return end
+  local game=self.game
+  Phone.stop(game)
+  game.buffer=nil
+  Wander.hold(game,actor)
+  self.id,self.actor,self.finished=0,actor,finished
+  self.thread=coroutine.create(fn)
+  self:update(0)
+  return true
+end
+
+local function clear(self)
+  local finished=self.finished
+  self.finished,self.beside,self.mod=nil,nil,nil
+  return finished
+end
+
 local function ended(self,completed)
   local context=self.context
   self.thread,self.actor,self.context=nil,nil,nil
@@ -218,7 +236,9 @@ function Events:abort()
   game.buffer,game.shade,game.showMoney=nil,nil,nil
   game.audio:play(game.player.map)
   Sound.ambient(game)
+  local finished=clear(self)
   ended(self,false)
+  if finished then finished("battle cancelled") end
 end
 
 local function dispatch(self,kind,a,b,gear)
@@ -285,7 +305,8 @@ local function dispatch(self,kind,a,b,gear)
       width=math.max(width,math.ceil(wide/8)*8+16)
     end
     game.asks=nil
-    game.list={items=a,must=a.must,question=a.asked and self.lastPage,cursor=1,done=done,left=248-width,top=136-16*#a}
+    game.list={items=a,must=a.must,question=a.asked and self.lastPage,cursor=a.cursor or 1,
+      done=done,left=248-width,top=136-16*math.min(#a,8)}
   elseif kind=="wild" then StaticBattle.start(game,a,b,done,gear)
   elseif kind=="tutorial" or kind=="trainer" then game:challenge(kind,a,done,b,gear)
   else error("Invalid field service "..tostring(kind)) end
@@ -306,6 +327,7 @@ function Events:update(dt)
     shade.time=shade.time+dt
     if not shade.out and shade.time>=shade.length then game.shade=nil end
   end
+  if self.beside then self.beside(dt) end
   if busy(game) then return end
   if self.waitFanfare then
     if game.audio:fanfarePlaying() then return end
@@ -342,9 +364,15 @@ function Events:update(dt)
       error(("HeartGold field map %d, event %d: %s"):format(game.player.map,self.id,debug.traceback(self.thread,kind)))
     end
     if coroutine.status(self.thread)~="dead" then return dispatch(self,kind,a,b,gear) end
+    local finished=clear(self)
     ended(self,true)
     self.pendingGear,self.menuGranted=nil,nil
     game.buffer,game.shade,game.showMoney=nil,nil,nil
+    if finished then
+      finished()
+      self.checkFrame=self.thread==nil
+      return
+    end
     local wild=self.wild
     self.wild=nil
     if wild then

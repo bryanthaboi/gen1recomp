@@ -1087,8 +1087,12 @@ function Game4:pointer(x, y)
   if self.namingScreen then return self.namingScreen:pointer(x/2,y/2) end
   if Choices.pointer(self,x/2,y/2) then return end
   if self.list then
-    local row = math.floor((y/2-self.list.top)/16)+1
-    if x>=self.list.left*2 and row>=1 and row<=#self.list.items then self.list.cursor=row; self:action("z") end
+    local l,rows = self.list,math.min(#self.list.items,8)
+    local row = math.floor((y/2-l.top)/16)+1
+    if x>=l.left*2 and row>=1 and row<=rows then
+      l.cursor=row+math.max(0,math.min(l.cursor-math.ceil(rows/2),#l.items-rows))
+      self:action("z")
+    end
     return
   end
   if self.fieldPanel and self.menu then return self.menu:mousepressed(x,y,1) end
