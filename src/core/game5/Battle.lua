@@ -981,10 +981,11 @@ local function turn(b)
   Events.turnEnded(b)
   b.turn=b.turn+1
   while b.hero.hp==0 do
-    say(b,phrase(b,0,b.hero),{kind="faint",target=b.hero})
+    local line=phrase(b,0,b.hero)
+    say(b,line,{kind="faint",target=b.hero})
     if not reserve(b.p.party,b.hero) then return "lose" end
     if b.foe.hp==0 and not reserve(b.foes,b.foe) then break end
-    if b.kind=="wild" and not b:ask(b.message,{16,5},{16,1}) and b:escape() then return "run" end
+    if b.kind=="wild" and not b:ask(line,{16,5},{16,1}) and b:escape() then return "run" end
     switch(b,true)
   end
   while b.foe.hp==0 do
