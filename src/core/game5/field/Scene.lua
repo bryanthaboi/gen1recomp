@@ -17,6 +17,7 @@ local Winter = require("src.core.game5.field.Winter")
 local RelicCastle = require("src.core.game5.field.RelicCastle")
 local TowerView = require("src.core.game5.field.TowerView")
 local GateBoard = require("src.core.game5.field.GateBoard")
+local Trace = require("src.core.game5.field.Trace")
 local Dive = require("src.core.game5.field.Dive")
 local LeagueFloor = require("src.core.game5.field.LeagueFloor")
 local Ride = require("src.core.game5.field.Ride")
@@ -466,6 +467,13 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     rx,rz,raised=close:axis()
     elevation=elevation+raised
   end
+  local behind=0
+  if cam or wheel or coaster or close or self.field.cannonFlight or self.field.liftMotion or self.field.fall then
+    Trace.reset(self.field)
+  else
+    behind=Trace.offset(self.field,p,playerX,playerY,elevation,time)
+    elevation,raised=elevation+behind,raised+behind
+  end
   self.view={x=(cam and cam.x or x+0.5)*16,y=elevation,z=(cam and cam.z or y+0.5)*16,
     sin=s,cos=c,inv=inv,rx=rx,rz=rz,scale=2*scale}
   g.push("all")
@@ -623,7 +631,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   Phenomena.draw(self,p,time,meshes,animate,float)
   Fishing.draw(self,p,time,meshes,float)
   Ride.draw(self,p,time,meshes,animate,function(parts,dx,dy,dz,angle,size)
-    local offset={(playerX-x)*16+dx,dy+heroLift,(playerY-y)*16+dz}
+    local offset={(playerX-x)*16+dx,dy+heroLift-behind,(playerY-y)*16+dz}
     if cam then offset[1],offset[3]=(cam.heroX or 0)+dx,(cam.heroZ or 0)+dz end
     local turn={size*math.cos(angle),size*math.sin(angle)}
     shader:send("offset",offset)
