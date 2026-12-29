@@ -178,10 +178,10 @@ end
 
 -- Overlay 94 0x02205340. The question stays up over its two answers.
 function Battle:ask(question,first,second,cursor)
-  self.question=question
+  self.question,self.offered=question,first[2]==5 or first[2]==6
   self.picks={{label=self:msg(unpack(first))},{label=self:msg(unpack(second))}}
   local answer=choose(self,"ask",2,cursor)
-  self.question,self.picks=nil,nil
+  self.question,self.picks,self.offered=nil,nil,nil
   return answer==1
 end
 
