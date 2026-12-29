@@ -266,7 +266,8 @@ local function battle(s,ally,returned)
   assert(mode<=1,"unsupported trainer battle")
   if returned then
     local trades=s.g.player.services and s.g.player.services.trades
-    returned=trades and trades[s:value()] or nil
+    local slot=s:value()
+    returned=trades and trades[slot] or nil
   end
   -- The two actors of a shared doubles team resolve to one roster.
   s.result=s.g:fight("trainer",{trainerId=id,secondTrainerId=partner~=0 and partner~=id and partner or nil,
