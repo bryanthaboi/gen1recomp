@@ -67,10 +67,10 @@ local city={{15,16,17},{12,13,14},{9,10,11},{13,14,15},{10,11,12},{14,15,16},{11
 
 function GateBoard.fame(p,time)
   local party={}
-  for _,mon in ipairs(p.party) do
+  for _,mon in ipairs(p.party or {}) do
     if not mon.egg then party[#party+1]=mon.id end
   end
-  if p.services then p.services.fame={at=time or os.time()+(p.clock and p.clock.offset or 0),party=party} end
+  if p.services and #party>0 then p.services.fame={at=time or os.time()+(p.clock and p.clock.offset or 0),party=party} end
 end
 
 -- Overlay 10 +0xa88c keeps the announcement for 1440 minutes.
