@@ -67,7 +67,8 @@ function Data:move(id)
   if not self.moves[id] then
     local r = Binary.reader(self.cart:member("a/0/2/1",id))
     local priority = r.u8(6)
-    self.moves[id]={id=id,name=self.text:get(203,id),kind=r.u8(0),typeName=self.text:get(199,r.u8(0)),category=r.u8(2),
+    local shown=self.cart.words and self.cart.words.moveAnims
+    self.moves[id]={id=id,shown=shown and shown[id],name=self.text:get(203,id),kind=r.u8(0),typeName=self.text:get(199,r.u8(0)),category=r.u8(2),
       power=r.u8(3),accuracy=r.u8(4),pp=r.u8(5),priority=priority>=128 and priority-256 or priority,
       flinch=r.u8(15),target=r.u8(20),stat=r.u8(21),change=r.u8(24),
       effect=r.u16(16),ailment=r.u16(8),chance=r.u8(10),class=r.u8(1),hits=r.u8(7),

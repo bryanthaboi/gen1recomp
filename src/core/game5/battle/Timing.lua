@@ -20,11 +20,12 @@ local moves={
   [316]={ 0, 0, 68, 68}, -- Odor Sleuth
   [346]={ 0, 0,145,145}, -- Water Sport
 }
+local Timing={}
+function Timing.shown(e) return e.move.shown or e.move.id end
 local function track(e)
-  return moves[e.move.id] or moves[33]
+  return moves[Timing.shown(e)] or moves[33]
 end
 
-local Timing={}
 function Timing.pan(e) return track(e)[1]/60 end
 function Timing.start(e) return track(e)[2]/60 end
 function Timing.retract(e) return track(e)[3]/60 end

@@ -703,7 +703,7 @@ local DS_ROUTING = setmetatable({ strings = "strings", screens = "screens",
   balls = "balls", item_effects = "item_effects", evolution_methods = "evolution_methods",
   move_effects = "move_effects", statuses = "statuses", ai_classes = "ai_classes",
   sprites = "sprites", palettes = "dsPalettes", font = "font",
-  map_scripts = "map_scripts", maps = "dsMaps", landmarks = "dsLandmarks",
+  map_scripts = "map_scripts", maps = "dsMaps", landmarks = "dsLandmarks", battle_anims = "dsBattleAnims",
   render_pipelines = "render_pipelines" }, {
   __index = function() return false end,
 })
@@ -3151,6 +3151,8 @@ end
 
 R.battle_anims = {
   semantics = "record", target = "battle_anims",
+  dsFields = false, dsValue = false, dsWrite = DSContent.write("battle_anims"),
+  dsBaseAt = DSContent.at("battle_anims"), dsBaseIds = DSContent.ids("battle_anims"),
   value = f.union{
     f.rec{ seq = f.list(f.any), source = f.opt(f.str) },
     f.rec{ blocks = f.list(f.any), type = f.opt(f.str) },

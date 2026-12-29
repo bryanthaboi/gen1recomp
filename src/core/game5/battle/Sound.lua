@@ -35,12 +35,12 @@ function Sound.update(b,from,to)
   local function at(t) return from+1e-8<t and t<=to+1e-8 end
   if e.move and not b.p.noScene then
     local start=Timing.start(e)
-    local cues=moves[e.move.id]
+    local cues=moves[Timing.shown(e)]
     if cues then
       for _,cue in ipairs(cues) do
         if at(start+cue[1]/60) then a:effect(cue[2],2^(cue[3]/768),cue[4]/127) end
       end
-    elseif (e.move.id==45 or e.move.id==46) and at(start) then a:cry(e.source.id) end
+    elseif (Timing.shown(e)==45 or Timing.shown(e)==46) and at(start) then a:cry(e.source.id) end
   end
   if e.kind=="hit" then
     if at(Timing.impact(e,b.p.noScene)) then a:effect(1380) end
