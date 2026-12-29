@@ -69,6 +69,15 @@ function EventMons.join(cart, p, mon)
   return mon
 end
 
+-- src/choose_starter.c:60
+function EventMons.starter(cart, p, species)
+  local mon = Identity.new(cart,species)
+  mon.species, mon.level, mon.isStarter = species, 5, true
+  Memo.met(p,mon)
+  mon.metTerrain = 12
+  return mon
+end
+
 local HELPING_HAND, VOLT_TACKLE, SWAGGER, PAIN_SPLIT = 270, 344, 207, 220
 local zapPlate, pokeBall, naughty = 300, 4, 4
 
@@ -77,11 +86,12 @@ function EventMons.spikyEared(cart, p, random)
   if #p.party >= 6 then return end
   random = random or math.random
   local mon = Identity.new(cart,PICHU,random)
-  mon.pid = EventMons.personality(p.trainerId, cart:member("a/0/0/2",PICHU):byte(17), naughty, 1, 0)
+  mon.pid = EventMons.personality((p.secretId or 0)*65536+p.trainerId, cart:member("a/0/0/2",PICHU):byte(17), naughty, 1, 0)
   mon.gender, mon.form, mon.species, mon.level = 1, 1, PICHU, 30
   mon.moves, mon.item, mon.ball = {HELPING_HAND,VOLT_TACKLE,SWAGGER,PAIN_SPLIT}, zapPlate, pokeBall
   Memo.met(p,mon)
   mon.metLocation = Maps[p.map].section
+  mon.metTerrain = 24 -- src/field/scrcmd_pokemon_misc.c:1137
   return EventMons.join(cart,p,mon)
 end
 

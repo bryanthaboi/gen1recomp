@@ -8,6 +8,8 @@ local Forest = require("src.core.game5.field.Forest")
 local RailCamera = require("src.core.game5.field.RailCamera")
 local Wheel = require("src.core.game5.field.Wheel")
 local Trains=require("src.core.game5.script.Trains")
+local Fishing=require("src.core.game5.field.Fishing")
+local Phenomena=require("src.core.game5.field.Phenomena")
 local SubwayTrain=require("src.core.game5.field.SubwayTrain")
 local Harbor=require("src.core.game5.field.Harbor")
 local StoneView = require("src.core.game5.field.StoneView")
@@ -603,6 +605,19 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     end)
     paint(false)
   end
+  local function float(parts,tx,h,ty)
+    local offset={(tx-x)*16,h-elevation,(ty-y)*16}
+    shader:send("offset",offset)
+    shader:send("turn",{1,0})
+    for _,part in ipairs(parts) do
+      if part.blended then
+        drawSolid(part)
+        blend({offset,{1,0},part})
+      else draw(part) end
+    end
+  end
+  Phenomena.draw(self,p,time,meshes,animate,float)
+  Fishing.draw(self,p,time,meshes,float)
   Ride.draw(self,p,time,meshes,animate,function(parts,dx,dy,dz,angle,size)
     local offset={(playerX-x)*16+dx,dy+heroLift,(playerY-y)*16+dz}
     if cam then offset[1],offset[3]=(cam.heroX or 0)+dx,(cam.heroZ or 0)+dz end
@@ -666,6 +681,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     if not art then art=DSSprites.picture(npc and npc.look or DSSprites.look(id),dir,frame%12) end
     local img,flip,quad=nil,false,self.quad
     if art then img,quad=art.image,self:picture(art)
+      flip=art.mirror==true
     else img,flip = self:sprite(id,dir,frame,absolute) end
     if pass then
       local size=lift>0 and 0.83 or 0.9
@@ -764,9 +780,11 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       if not held and not player.frame then
         sheet,texture,rise,near=Ride.sprite(self.field,p,player.dir,time,stride>0,frame%12)
       end
+      local angler=Fishing.sprite(self,p,time)
+      icon=icon or Fishing.mark(self.field,p,time)
       actor(sheet or p.gender=="girl" and 9 or 6,hop and hop.dir or player.dir,player.frame or frame,
         playerX,playerY,hop and hop.heightOffset or heroLift+(player~=p and player.lift or 0),texture,true,
-        nil,nil,nil,near and near>0 and {rise,near})
+        nil,nil,angler,near and near>0 and {rise,near})
     end
     if self.grass then
       local step=player.step

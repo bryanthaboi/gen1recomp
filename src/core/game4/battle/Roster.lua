@@ -1,5 +1,6 @@
 -- Only scalar data, move IDs and PP cross the save boundary. Reconstruct
 -- combat stats and learnsets from the cartridge when a member is sent out.
+local Records = require("src.core.game4.Records")
 local Binary = require("src.import.gen5.Binary")
 local Forms = require("src.core.game4.Forms")
 local Identity = require("src.core.game4.Identity")
@@ -232,7 +233,10 @@ function Roster.keep(battle,ball)
   local record,boxed,claimed=Roster.catch(p,foe,ball,function(record)
     return DSHooks.partyFull(battle,record,foe.name)
   end)
+  -- src/battle/battle_util.c:5236
+  if record then record.metTerrain=battle.terrain end
   battle.claimed=claimed
+  if record then Records.add(p,10) end -- src/battle/battle_command.c:6989
   if claimed then DSHooks.caught(battle,record,ball,first,nil,nil,"mod")
   elseif record then
     local box=boxed and math.ceil(record.pcSlot/30) or nil

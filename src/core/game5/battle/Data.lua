@@ -219,6 +219,8 @@ end
 -- twelve-slot land tables and four five-slot water tables.
 local land={20,20,10,10,10,10,5,5,4,4,1,1}
 local water={60,30,5,4,1}
+local fishing={40,40,15,4,1}
+local function weights(method) return method<=3 and land or method<=5 and water or fishing end
 local offsets={8,56,104,152,172,192,212}
 local function encounter(data,area,method,season)
   if not integer(area,0,data.cart:archive("a/1/2/6").count-1)
@@ -238,11 +240,17 @@ function Data:rate(area,method,season)
   return r and r.u8(base+method-1) or 0
 end
 
+-- The byte after the rates picks how often phenomena appear.
+function Data:phenomena(area,season)
+  local r,base=encounter(self,area,1,season)
+  return r and r.u8(base+7)
+end
+
 function Data:wildSpecies(area,method,season)
   local r,base=encounter(self,area,method,season or 1)
   local out={}
   if not r or r.u8(base+method-1)==0 then return 0,out end
-  for i,weight in ipairs(method<=3 and land or water) do
+  for i,weight in ipairs(weights(method)) do
     local species=r.u16(base+offsets[method]+(i-1)*4)%2048
     if species>0 then out[species]=(out[species] or 0)+weight end
   end
@@ -257,7 +265,7 @@ function Data:wildSlot(roll,area,method,season)
   local r,base=encounter(self,area or 77,method,season or 1)
   if not r or r.u8(base+method-1)==0 then return end
   local at = base+offsets[method]
-  for _,weight in ipairs(method<=3 and land or water) do
+  for _,weight in ipairs(weights(method)) do
     if roll<=weight then break end
     roll,at=roll-weight,at+4
   end

@@ -100,6 +100,21 @@ static string G1BoxChecksums(byte[] d)
     return bad.Count == 0 ? "ok" : "BAD:" + string.Join(";", bad);
 }
 
+static void Entity(string path)
+{
+    var data = File.ReadAllBytes(path);
+    PKM pk = path.EndsWith(".pk5") ? new PK5(data) : new PK4(data);
+    var la = new LegalityAnalysis(pk);
+    var text = la.Report(true).Replace("\r", "").Replace("\n", " / ");
+    Console.WriteLine($"{Path.GetFileName(path)}\t{(la.Valid ? "LEGAL" : "ILLEGAL")}\tchk={pk.ChecksumValid}\t{pk.Nickname}\t{pk.OriginalTrainerName}\t{text}");
+}
+
+if (args.Length > 0 && args.All(a => a.EndsWith(".pk4") || a.EndsWith(".pk5")))
+{
+    foreach (var path in args) Entity(path);
+    return 0;
+}
+
 Console.WriteLine("file\tsize\troute\ttype\tversion\tPKHeXchk\tchkInfo\textraChk\tparty\tboxed\tmonAnomalies\texception\tunchangedWriteDiff\tunchangedWriteSizeSame\tnoopSetSlotsWriteDiff\tnoopSizeSame\tpkforgeReopen\tpkforgeSlotDiff\tpkforgeG3Corrupting\tpkforgeG3Foreign\tpkforgeG3ChkMajority\tpkforgeEditionHint\tnotes");
 foreach (var path in args)
 {

@@ -79,6 +79,17 @@ do
     end
   end
   eq(wrong,0,"every Pokémon")
+  local plain,moved=Pictures.mon(cart,327,0,0,false,0),Pictures.mon(cart,327,0,0,false,0xffffffff)
+  local spots,odd=0,0
+  for i,v in ipairs(plain.pixels) do
+    local to=moved.pixels[i]
+    if v~=to then
+      spots=spots+1
+      if math.abs(v-to)~=5 or math.min(v,to)<1 or math.min(v,to)>3 then odd=odd+1 end
+    end
+  end
+  check(spots>30 and odd==0,"Spinda's spots move with its personality ("..spots..")")
+  eq(Pictures.mon(cart,25,0,0,false,1),Pictures.mon(cart,25,0,0,false,2),"nobody else has any")
   T.same({Pictures.files(155,1,0,true)},{"pbr/pokegra.narc",932,935},"females first, then what shines")
   T.same({Pictures.files(201,2,3,false)},{"pbr/otherpoke.narc",15,0x88},"a letter")
   T.same({Pictures.files(479,2,2,true)},{"a/1/1/4",0x8F,0xF1},"a form that came later")

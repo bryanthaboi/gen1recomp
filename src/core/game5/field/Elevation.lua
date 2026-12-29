@@ -47,7 +47,8 @@ function Elevation.height(field,p,x,y,upper)
   return Elevation.sample(t,block,x,y,upper)
 end
 
--- Touch the highest surface in view that the ray reaches.
+-- Touch the highest open surface in view that the ray reaches. The rail
+-- of a stairwell is a wall in front of the lower steps.
 function Elevation.pick(field,p,focus,at)
   local heights,seen={},{}
   for y=p.y-9,p.y+9 do
@@ -57,10 +58,16 @@ function Elevation.pick(field,p,focus,at)
     end
   end
   table.sort(heights,function(a,b) return a>b end)
+  local wx,wy
   for _,h in ipairs(heights) do
     local x,y=at(h-focus)
-    if Elevation.height(field,p,floor(x+0.5),floor(y+0.5))==h then return x,y end
+    local tx,ty=floor(x+0.5),floor(y+0.5)
+    if Elevation.height(field,p,tx,ty)==h then
+      if field:tile(p,tx,ty)~="wall" then return x,y end
+      wx,wy=wx or x,wy or y
+    end
   end
+  if wx then return wx,wy end
   return at(0)
 end
 

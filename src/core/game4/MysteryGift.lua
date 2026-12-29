@@ -74,25 +74,25 @@ local list = {
     text="A Crobat that was given away at\nthe World Championships of 2010."},
   -- Prizes of Pokémon Battle Revolution. The Pikachu is from its card alone.
   {id=150, route="wireless", kind=MON, species=25, level=10, ot="PKTOPIA", otId=6257, otSecret=44870, ball=4,
-    pid=0x19D97C13, moves={344,57,39,86}, item=236, friendship=70, ribbon=false, title="Secret Gift", guess={"route","place"},
+    pid=0x19D97C13, moves={344,57,39,86}, item=236, friendship=70, ribbon=false, place=0, metGame=10, title="Secret Gift", guess={"route"},
     about="Pikachu, Lv. 10, from June 2007.\nIt can surf. A prize of Poketopia.",
     text="A Pikachu that was a prize in\nPoketopia.\nIt has learned to surf."},
   {id=151, route="wireless", kind=MON, species=466, level=50, ot="PKTOPIA", otId=6257, otSecret=47618, ball=4,
-    pid=0x0D7345A6, moves={9,8,238,89}, item=242, friendship=70, ribbon=false, title="Shocking Secret Gift", guess={"route","place"},
+    pid=0x0D7345A6, moves={9,8,238,89}, item=242, friendship=70, ribbon=false, place=0, metGame=10, title="Shocking Secret Gift", guess={"route"},
     about="Electivire, Lv. 50, from June 2007.\nA prize of Poketopia.",
     text="An Electivire that was a prize in\nPoketopia."},
   {id=152, route="wireless", kind=MON, species=467, level=50, ot="PKTOPIA", otId=6257, otSecret=2565, ball=4,
-    pid=0x0D71BF12, moves={53,94,63,76}, item=249, friendship=70, ribbon=false, title="Heated Secret Gift", guess={"route","place"},
+    pid=0x0D71BF12, moves={53,94,63,76}, item=249, friendship=70, ribbon=false, place=0, metGame=10, title="Heated Secret Gift", guess={"route"},
     about="Magmortar, Lv. 50, from June 2007.\nA prize of Poketopia.",
     text="A Magmortar that was a prize in\nPoketopia."},
   {id=EGG_MARK, route="friend", kind=EGG, species=490, title="POKéMON RANGER EGG", guess={"title"},
     about="An Egg from a Pokémon Ranger game.\nIt comes without a Wonder Card."},
   {id=22, route="friend", kind=MON, species=491, level=50, ot="Almia", otId=3208, otSecret=46999, ball=4,
-    place=RANGER, moves={464,399,247,104}, friendship=0, title="ALMIA DARKRAI", guess={"title"},
+    place=RANGER, metGame=10, moves={464,399,247,104}, friendship=0, title="ALMIA DARKRAI", guess={"title"},
     about="Darkrai, Lv. 50, from December 2008.\nA mission of Shadows of Almia.",
     text="A Darkrai that Rangers met in\nthe Almia region."},
   {id=23, route="friend", kind=MON, species=447, level=30, ot="Kyle", otId=3208, otSecret=64847, ball=4,
-    pid=0x06A6D188, place=RANGER, moves={396,421,418,409}, friendship=70, title="ALMIA RIOLU", guess={"title"},
+    pid=0x06A6D188, place=RANGER, metGame=10, moves={396,421,418,409}, friendship=70, title="ALMIA RIOLU", guess={"title"},
     about="Riolu, Lv. 30, from November 2008.\nA mission of Shadows of Almia.",
     text="A Riolu that Rangers met in\nthe Almia region."},
   {id=182, route="friend", kind=MON, species=386, level=50, ot="Oblivia", otId=3060, otSecret=31003, ball=4,
@@ -159,7 +159,7 @@ function MysteryGift.sound(gift)
   for _, move in ipairs(gift.moves) do if not whole(move, 1, 467) then return false end end
   return (gift.pid == nil or whole(gift.pid, 1, 4294967295)) and (gift.item == nil or whole(gift.item, 1, ENIGMA_STONE))
     and (gift.ball == nil or whole(gift.ball, 1, 24)) and (gift.place == nil or whole(gift.place, 0, 111))
-    and (gift.otGender == nil or whole(gift.otGender, 0, 1))
+    and (gift.otGender == nil or whole(gift.otGender, 0, 1)) and (gift.metGame == nil or whole(gift.metGame, 1, 15))
     and (gift.ribbon == nil or gift.ribbon == false or gift.ribbon == CLASSIC or gift.ribbon == PREMIER)
 end
 
@@ -286,6 +286,7 @@ function MysteryGift.mon(cart, p, gift, random)
   mon.ribbons = gift.ribbon ~= false and {[gift.ribbon or CLASSIC]=true} or nil
   Memo.met(p, mon)
   mon.metLocation = 3000 + (gift.place or EVENT)
+  mon.metGame = gift.metGame or gift.older and 10 or nil
   return mon
 end
 

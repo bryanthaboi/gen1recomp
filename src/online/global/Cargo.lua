@@ -137,7 +137,18 @@ function Cargo:give(mon)
   end, ref
 end
 
+-- src/gts/gts_transaction.c:305
+function Cargo:listed()
+  if self.gen == 4 then require("src.core.game4.Records").add(self.game.player, 45) end
+end
+
 function Cargo:trade(sent, mon, partner)
+  -- src/gts/gts_transaction.c:740
+  if self.gen == 4 then
+    local Records = require("src.core.game4.Records")
+    Records.score(self.game.player, 24)
+    Records.add(self.game.player, 25)
+  end
   self.adapter.peerName = partner
   local _, ref = self:give(sent)
   local came = Project.copy(mon)

@@ -109,6 +109,7 @@ local function machine(server, party)
       local taken = table.remove(party, ref.index)
       return taken, function() table.insert(party, ref.index, taken) end
     end
+    function cargo:listed() m.listed = (m.listed or 0) + 1 end
     function cargo:space() return #m.save.party < 6 end
     function cargo:give(got)
       table.insert(m.save.party, got)

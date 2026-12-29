@@ -18,6 +18,7 @@ end
 
 function Video.how(cart,seed,opts)
   math.randomseed(seed)
+  require("src.core.game4.Rng").seed(seed)
   local function roll() return math.random(0,65535) end
   local kind=seed%4
   local count=kind==1 and 4 or 3

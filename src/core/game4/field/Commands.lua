@@ -1,5 +1,6 @@
 -- Field services used by the US event programs. Script variables are
 -- referenced by address in output parameters and resolved only for inputs.
+local Avatar = require("src.core.game4.field.Avatar")
 local Inventory = require("src.core.game4.Inventory")
 local Phone = require("src.core.game4.field.Phone")
 local Roster = require("src.core.game4.battle.Roster")
@@ -35,14 +36,7 @@ local standard={[0]=752,211,30,435}
 local itemBank={[194]=222,[843]=223,[844]=224}
 local pause=coroutine.yield
 
--- union_room_avatar.c rotates the four choices by trainer ID.
-local choices={"0123","1670","2345","3056","4127","5270","6341","7456"}
-local classes={60,6,24,57,48,14,32,49,3,10,36,25,85,35,18,33}
-local sprites={3,5,11,31,50,51,62,70,6,7,13,14,35,37,42,63}
-local function avatar(p,choice)
-  local row=choices[p.trainerId%8+1]
-  return tonumber(row:sub(choice+1,choice+1))+(p.sprite==97 and 9 or 1)
-end
+local avatar,classes,sprites=Avatar.choice,Avatar.classes,Avatar.sprites
 
 local function buffer(s,op,slot,id)
   local p, text = s.p, s.game.dialogue
@@ -310,8 +304,10 @@ function Commands.run(s,op,bank,...)
   elseif op==130 then s:set(b,(Inventory.pocket(x) or 1)-1)
   elseif op==131 then
     p.starter=x
+    if #p.party==0 then
+      p.party[1]=require("src.core.game4.EventMons").starter(s.cart,p,x)
+    end
     Roster.prepare(s.cart,p)
-    if p.party[1] then Identity.prepare(s.cart,p.party[1]) end
   elseif op==143 then
     s:flush()
     p.rivalName=pause("name","rival")
@@ -508,7 +504,7 @@ function Commands.run(s,op,bank,...)
       or op==669 or op==688 then Checks.command(s,op,a,b,c,d)
   elseif op==102 or op==103 or op==314 or op==317 or op==374 or op==375 or op==464 or op==523 then
     Stage.command(s,op,a,b,c,d,e)
-  elseif op>=362 and op<=364 or op==426 or op==428 or op==781 then Loan.command(s,op,a,b,c)
+  elseif op>=362 and op<=364 then Loan.command(s,op,a,b,c)
   elseif op==754 then
     s:flush()
     local ok,Headbutt=pcall(require,"src.core.game4.field.Headbutt")

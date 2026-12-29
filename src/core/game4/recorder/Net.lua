@@ -2,6 +2,7 @@
 local Link = require("src.core.game4.global.Link")
 local Videos = require("src.online.global.Videos")
 local Photos = require("src.online.global.Photos")
+local Rankings = require("src.online.global.Rankings")
 local Net = {}
 local yield=coroutine.yield
 local busy,arrived,nothing=1405,1399,1404
@@ -17,6 +18,12 @@ function Net.photos(self,board)
   self.boards=self.boards or {}
   self.boards[board]=self.boards[board] or Photos.new(Link.terminal(self.game),4,self.game,board)
   return self.boards[board]
+end
+
+function Net.rankings(self)
+  self.boards=self.boards or {}
+  self.boards.rankings=self.boards.rankings or Rankings.new(Link.terminal(self.game),self.game)
+  return self.boards.rankings
 end
 
 function Net.quiet(self) if self.audio and self.audio.stopEffect then self.audio:stopEffect(busy) end end

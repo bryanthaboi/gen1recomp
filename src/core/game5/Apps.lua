@@ -36,6 +36,10 @@ function Apps.useItem(g,id,switchPage)
     if not require("src.core.game5.field.Ride").toggle(g) then return g:say(g.text:get(18,91)) end
     return
   end
+  if id==447 then
+    if not require("src.core.game5.field.Fishing").use(g) then g:say(g.text:get(18,91)) end
+    return
+  end
   if id==442 then return require("src.core.game5.menu.TownMap").open(g) end
   if id==465 then return require("src.core.game5.Recorder").open(g) end
   if id==78 then return require("src.core.game5.Services").escape(g) end

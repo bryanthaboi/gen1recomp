@@ -66,10 +66,13 @@ function Inventory.info(cart,id)
   return cart.items[id]
 end
 
+-- These act on the field and never on a Pokémon.
+local fieldItems={[78]=true,[442]=true,[447]=true,[450]=true,[465]=true}
+
 function Inventory.usable(cart,id)
   local own=require("src.mods.DSMechanics").itemEffect(id)
   if own then return own.field~=false end
-  if id==78 or id==442 or id==450 or id==465 or Repel.isItem(id) then return true end
+  if fieldItems[id] or Repel.isItem(id) then return true end
   local i=Inventory.info(cart,id)
   return i and (i.machine or i.candy or i.stone or i.revive or i.hp and (i.hp>0 or i.pp>0 or i.cure>0))
 end
@@ -185,7 +188,7 @@ end
 
 function Inventory.use(data,p,id,index,slot)
   local mon=p.party[index]
-  if id==78 or id==442 or id==450 or id==465 or Repel.isItem(id) or not mon or mon.egg or not Inventory.usable(data.cart,id)
+  if fieldItems[id] or Repel.isItem(id) or not mon or mon.egg or not Inventory.usable(data.cart,id)
       or Inventory.count(p,id)<1 then return false end
   local info=Inventory.info(data.cart,id)
   local Progression=require("src.core.game5.Progression")

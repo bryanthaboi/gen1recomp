@@ -1,6 +1,7 @@
 -- A battle in the Safari Zone. No Pokémon is sent out: the player stays and
 -- throws a Safari Ball, bait or mud, and the wild one watches or runs away.
 -- battle.safari is what View.lua asks for: the player, their box and buttons.
+local Records = require("src.core.game4.Records")
 local Animation = require("src.core.game4.battle.Animation")
 local Art = require("src.core.game4.UiArt")
 local Battle = require("src.core.game4.battle.Battle")
@@ -318,6 +319,7 @@ end
 -- What Game4:startBattle does for the rest.
 function Safari.start(game, species, level)
   local p = game.player
+  Records.add(p, 8) -- src/encounter.c:410
   if game.audio.ambient then game.audio:ambient(nil) end
   Phone.stop(game)
   local first, savings = not p.caught[tostring(species)], p.savings

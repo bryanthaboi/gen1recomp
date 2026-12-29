@@ -44,7 +44,7 @@ end
 function Fight.loan(p,party)
   local settings=copy(p.settings or {})
   settings[3]=1
-  return {name=p.name,sprite=p.sprite,trainerId=p.trainerId,settings=settings,map=p.map,party=party,box={},
+  return {name=p.name,sprite=p.sprite,trainerId=p.trainerId,secretId=p.secretId,settings=settings,map=p.map,party=party,box={},
     seen={},caught={},inventory={},flags={},vars={},badges=16,money=0,friendName=p.friendName,rivalName=p.rivalName}
 end
 
@@ -210,6 +210,7 @@ function Fight.launch(app,how,done)
     child.result,child.over=result,true
   end)
   if tape then tape:attach(battle) end
+  battle.tally=app.p
   battle.game,battle.audio,battle.hud=game,game.audio,game.hud
   child.battle,child.loan=battle,own
   function child:frame()
