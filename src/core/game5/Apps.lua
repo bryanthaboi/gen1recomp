@@ -109,11 +109,7 @@ function Apps.open(g,choice,switchPage)
     local Bag=require("src.core.game5.Bag")
     local Trash=require("src.core.game5.menu.Trash")
     g.items,g.bagDetail=require("src.core.game5.Inventory").list(g.cart,p),nil
-    local first=1
-    for i=#g.items,1,-1 do
-      if g.bagPage==require("src.core.game5.Inventory").info(g.cart,g.items[i]).pocket then first=i end
-    end
-    g.bagPage=nil
+    local first=Bag.first(g)
     local item=choose(g,"bag",first)
     while item and (g.bagAction=="trash" or g.bagAction=="check") do
       local at,action=g.cursor,g.bagAction
@@ -126,12 +122,18 @@ function Apps.open(g,choice,switchPage)
       -- The next one in the pocket, or the one before it.
       if at>1 and (not g.items[at] or info(g.cart,g.items[at]).pocket~=pocket)
         and info(g.cart,g.items[at-1]).pocket==pocket then at=at-1 end
-      item=choose(g,"bag",math.max(1,math.min(at,#g.items)))
+      if g.dualScreen and (not g.items[at] or info(g.cart,g.items[at]).pocket~=pocket) then
+        g.bagPocket,at=pocket,0
+      else at=math.max(1,math.min(at,#g.items)) end
+      item=choose(g,"bag",at)
     end
     switchPage(g)
     local action=g.bagAction
     g.items,g.bagDetail,g.bagAction=nil,nil,nil
-    if action=="give" then return require("src.core.game5.menu.Mail").hand(g,item,switchPage) end
+    if action=="give" then
+      if require("src.core.game5.Mail").is(item) then return require("src.core.game5.menu.Mail").hand(g,item,switchPage) end
+      return require("src.core.game5.menu.Member").hand(g,item)
+    end
     if item then
       DSMenus.useItem(g,nil,item,nil,function(id) return Apps.useItem(g,id,switchPage) end)
     end

@@ -214,6 +214,8 @@ local function useOnLead(item)
   assert(g.menu.choice==2)
   press("z")
   awaitMode("bag")
+  local pocket=require("src.core.game5.Inventory").info(g.cart,item).pocket
+  for _=1,5 do if g.bagPocket~=pocket then press("right") end end
   for _=1,#g.items do
     if g.items[g.cursor]==item then break end
     press("down")

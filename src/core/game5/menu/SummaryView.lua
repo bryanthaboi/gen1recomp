@@ -170,6 +170,13 @@ local function typeIcon(a,kind,x,y)
   a.cell(common,34+kind,61,0,33,x,y,nil,typeBank[kind])
 end
 
+-- The type and the category of a move, at their own places.
+function View.kinds(g,move,x,y,x2,y2)
+  local a=art(g)
+  typeIcon(a,move.kind,x,y)
+  a.cell(common,56+move.category,61,0,33,x2,y2,nil,move.category==2 and 1 or 0)
+end
+
 -- ARM9 0x020276c4
 local ailment={1,3,2,5,4,4}
 local function status(mon)
