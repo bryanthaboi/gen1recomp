@@ -169,7 +169,14 @@ local function afflict(b,mon,kind,move,source)
   return true
 end
 
+Rules.afflict=afflict
+function Rules.cure(b,mon)
+  clear(mon)
+  b.stages[mon].toxic=nil
+end
+
 Moves=require("src.core.game5.battle.MoveEffects")(Rules,afflict,is)
+function Rules.guarded(b,mon) return Moves.side(b,mon).safeguard~=nil end
 
 function Rules.canAct(b,mon)
   local s=b.stages[mon]
@@ -205,6 +212,19 @@ function Rules.canAct(b,mon)
 end
 
 local statIndex={2,3,5,6,4,7,8}
+function Rules.change(b,source,mon,which,delta)
+  local i,ability=statIndex[which],Rules.ability(b,mon)
+  if ability==126 then delta=-delta elseif ability==86 then delta=2*delta end
+  if mon~=source and delta<0 and (ability==29 or ability==73 or i==2 and ability==52) then delta=0 end
+  local value=b.stages[mon][i] or 0
+  local nextValue=max(-6,min(6,value+delta))
+  b.stages[mon][i]=nextValue
+  local base=delta>0 and 27 or 90
+  if nextValue==value then base=delta>0 and 153 or 174 end
+  b:notify(mon,base+3*(which-1),{kind="status",target=mon,up=delta>0,changed=nextValue~=value})
+  return nextValue~=value
+end
+
 function Rules.effects(b,source,target,move)
   local changed=false
   if move.effect==111 then
@@ -224,18 +244,8 @@ function Rules.effects(b,source,target,move)
   local mon=(move.target==7 or move.class==7) and source or target
   if mon.hp==0 then return changed end
   for _,change in ipairs(move.changes or {}) do
-    local i=statIndex[change.stat]
-    if i and chance(change.chance) then
-      local ability=Rules.ability(b,mon)
-      local delta=change.delta
-      if ability==126 then delta=-delta elseif ability==86 then delta=2*delta end
-      if mon~=source and delta<0 and (ability==29 or ability==73 or i==2 and ability==52) then delta=0 end
-      local value=b.stages[mon][i] or 0
-      local nextValue=max(-6,min(6,value+delta))
-      b.stages[mon][i]=nextValue
-      local base=delta>0 and 27 or 90
-      if nextValue==value then base=delta>0 and 153 or 174 end
-      b:notify(mon,base+3*(change.stat-1),{kind="status",target=mon,up=delta>0,changed=nextValue~=value})
+    if statIndex[change.stat] and chance(change.chance) then
+      Rules.change(b,source,mon,change.stat,change.delta)
       changed=true
     end
   end

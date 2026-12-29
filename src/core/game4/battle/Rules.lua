@@ -21,6 +21,7 @@ local Types = require("src.core.game4.battle.Types")
 local Wards = require("src.core.game4.battle.Wards")
 local Words = require("src.core.game4.battle.Words")
 local DSHooks = require("src.mods.DSHooks")
+local ModBattle = require("src.mods.gen4.Battle")
 local floor, max, min = math.floor, math.max, math.min
 
 local Rules = {
@@ -247,6 +248,7 @@ local function hit(a,several,last)
     if a.line then a.say(a.line[1],a.line[2],a.line[3]) a.line=nil end
   end
   secondary(a)
+  if effect and effect.landed and lost>0 and target.hp>0 then effect.landed(a) end
   if lost>0 and target.hp>0 and target.volatile.rage and Stats.boost(target,"attack",1) then a.say("",363,target) end
   if not Wards.covers(target) then a.say(Abilities.touched(a)) end
   if several and (last or target.hp<=0 or user.hp<=0) then effectiveness(a) end
@@ -368,7 +370,8 @@ local function outcome(a,...)
   local from=a.opts.shown and a.opts.shown.from or a.instead and 1 or 0
   for i,line in ipairs(lines) do
     words[#words+1]=line[1]~="" and line[1] or nil
-    local number=type(line[2])=="table" and line[2].id or line[2]
+    local number=line[2]
+    if type(number)=="table" then number=number.id end
     if i==from+1 then id=number end
     -- The arrow is drawn on whoever's stats moved.
     if arrows[number] and not about and i>from then id,about=number,line[3] end
@@ -403,7 +406,7 @@ function Rules.attack(user,target,m,random,weather)
   local opts=type(weather)=="table" and weather or {weather=weather}
   local volatile=user.volatile
   local a={user=user,target=target,move=m,random=random,opts=opts,battle=opts.battle,
-    effect=Effects.of(m),weather=Abilities.weather(opts.weather,user,target),lines={},dealt={}}
+    effect=Effects.of(m) or ModBattle.effect(opts.battle,m),weather=Abilities.weather(opts.weather,user,target),lines={},dealt={}}
   -- at is how far the attack had come by then, for the screen (see Pages.lua).
   function a.now()
     local at={hits=#a.dealt,seen={}}
@@ -419,6 +422,7 @@ function Rules.attack(user,target,m,random,weather)
     end
   end
   opts.said,opts.dealt=a.lines,a.dealt
+  function a.misses() return misses(a) end
   -- Rolls the chance in the move's record, which Serene Grace doubles.
   function a.comesUp()
     return random(100)<=m.chance*(Abilities.of(user)==Abilities.SERENE_GRACE and 2 or 1)

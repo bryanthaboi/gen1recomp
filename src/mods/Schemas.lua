@@ -701,6 +701,7 @@ local DS_ROUTING = setmetatable({ strings = "strings", screens = "screens",
   map_songs = "dsMapSongs", icons = "dsIcons",
   music = "music", sfx = "sfx", cries = "cries", commands = "commands", tokens = "tokens",
   balls = "balls", item_effects = "item_effects", evolution_methods = "evolution_methods",
+  move_effects = "move_effects",
   render_pipelines = "render_pipelines" }, {
   __index = function() return false end,
 })

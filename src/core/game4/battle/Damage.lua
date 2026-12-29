@@ -106,7 +106,7 @@ end
 -- the roll.
 function Damage.roll(a)
   local user,target,move=a.user,a.target,a.move
-  a.critical=not (a.effect and a.effect.damage) and Damage.critical(a)
+  if a.crits==nil then a.critical=not (a.effect and a.effect.damage) and Damage.critical(a) else a.critical=a.crits end
   local damage=calculate(a)
   if a.critical then damage=damage*(Abilities.of(user)==Abilities.SNIPER and 3 or 2) end
   damage=HeldItems.boosts(a,damage)

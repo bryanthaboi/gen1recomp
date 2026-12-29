@@ -438,6 +438,7 @@ function Turn:_attack(user,target,move,action)
     self.hits=id.dealt and #id.dealt>1 and id.dealt or nil
     if id.about or id.variant then self.look={about=id.about,variant=id.variant} end
   end
+  self.metronomeId=opts.calls or self.metronomeId
   if action.magnitudePower then
     self.look=self.look or {}
     self.look.power=action.magnitudePower

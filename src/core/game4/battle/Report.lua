@@ -75,6 +75,7 @@ end
 
 function Report.line(battle,id,r)
   if type(id)=="table" and id.lines then return (Report.pages(battle,(Report.lines(battle,id.lines,r)))) end
+  if type(id)=="table" and id.text then return id.text end
   if type(id)=="table" then
     local of=id.of
     local offset=of and (of.hp and battle:side(of) or pairing(battle,of[1],of[2])) or 0

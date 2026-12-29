@@ -5,6 +5,7 @@ DSContent.NAMES = { pokemon = "dsPokemon", moves = "dsMoves", items = "dsItems",
   trainers = "dsTrainers", encounters = "dsEncounters", type_chart = "dsTypeChart",
   growth_rates = "dsGrowthRates", text = "dsText", map_songs = "dsMapSongs", icons = "dsIcons" }
 DSContent.OWN = { music = true, sfx = true, cries = true, item_effects = true, evolution_methods = true,
+  move_effects = true,
   balls = function(ctx, id)
     if not ctx:codec().isBall(ctx:number("item", id)) then DSContent.refuse(id .. " isn't a Ball") end
   end }
@@ -414,6 +415,12 @@ function DSContent.effectNumber(ctx, id, donors)
   end
   if not donors[number] then DSContent.refuse("no move here has the effect " .. id) end
   return number, chance
+end
+
+function DSContent.moveEffect(ctx, number, id)
+  if not ctx:registered("move_effects", id) then return false end
+  ctx:set("moveEffects", number, id)
+  return true
 end
 
 function DSContent.itemEffect(ctx, number, value)

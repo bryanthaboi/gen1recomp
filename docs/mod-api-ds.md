@@ -122,7 +122,7 @@ end
 
 | Surface or feature | HeartGold · Gen 4 | Black · Gen 5 |
 | --- | --- | --- |
-| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters`, `type_chart`, `growth_rates`, `text`, `map_songs`, `music`, `sfx`, `cries`, `icons`, `commands`, `tokens`, `balls`, `item_effects`, `evolution_methods`, [`render_pipelines`](#render-pipelines) | Same |
+| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters`, `type_chart`, `growth_rates`, `text`, `map_songs`, `music`, `sfx`, `cries`, `icons`, `commands`, `tokens`, `balls`, `item_effects`, `evolution_methods`, `move_effects`, [`render_pipelines`](#render-pipelines) | Same |
 | [`mod.ui`](#mod-screens) | Every widget, `push` and the list helpers | Same |
 | [`world`](#world-calls) | Every call except `replaceBlock` and `activeBlockAt` | Same |
 | `battle` | `snapshot`, limited `submit` | Same |
@@ -250,6 +250,39 @@ mod.content.pokemon:patch("RATTATA", {
 - `evolution_methods:override("EVO_LEVEL", ...)` replaces a method of the
   cartridge. `get("EVO_LEVEL").check` calls the original.
 - An Everstone also holds back a mod's method.
+
+### Move effects
+
+```lua
+mod.content.move_effects:register("CHILL", {
+  kind = "secondary",
+  run = function(ctx)
+    if ctx.rng(0, 255) < 85 then ctx.changeStage(ctx.target, "speed", -1) end
+    return { "A chill lingers." }
+  end,
+})
+mod.content.moves:patch("TACKLE", { effect = "CHILL" })
+```
+
+- Register the effect before a move names it. The move then has no effect of the
+  cartridge's.
+- A `primary` effect is the whole of a status move. Any other `kind` runs after a
+  hit that did damage, if the target still stands. A `primary` effect on a move
+  that does damage never runs.
+- `run(ctx)` returns a list of messages. Nothing, or a table with
+  `failed = true`, means that the move failed.
+- A status move with such an effect never misses unless `accuracyChecked` is set.
+  `missText` picks what a miss says: `butItFailed`, `didntAffect` or
+  `evadedAttack`.
+- `ctx` has `battle`, `data`, `rng`, `user`, `target`, `move`, `moveInst`,
+  `isCalled`, `field`, `record`, `displayName`, `side`, `say`, `sayNext`, `anim`,
+  `damage`, `inflict`, `cure`, `changeStage`, `computeDamage`, `accuracyRoll` and
+  `callMove`, as in Gen 3. `drain` does nothing.
+- `ctx.rng(low, high)` takes its numbers from the battle's own generator.
+- `ctx.user` and `ctx.target` have `mon`, `name` and `side`. Their other fields
+  are those of the game's own battle.
+- `anim(id)` shows the pictures of another move. The number of pictures a move
+  has is fixed.
 
 ## Events
 

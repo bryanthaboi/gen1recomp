@@ -499,6 +499,7 @@ function DSHooks.residuals(b, weather, turn, members)
 end
 
 DSHooks.host = host
+DSHooks.rng = dice
 DSHooks.live, DSHooks.numbered, DSHooks.sound, DSHooks.whole = live, numbered, sound, whole
 
 return DSHooks
