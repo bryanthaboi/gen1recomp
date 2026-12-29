@@ -122,7 +122,7 @@ end
 
 | Surface or feature | HeartGold · Gen 4 | Black · Gen 5 |
 | --- | --- | --- |
-| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters`, `type_chart`, `growth_rates`, `text`, `map_songs`, `music`, `sfx`, `cries`, `icons`, `commands`, `tokens` | Same |
+| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters`, `type_chart`, `growth_rates`, `text`, `map_songs`, `music`, `sfx`, `cries`, `icons`, `commands`, `tokens`, [`render_pipelines`](#render-pipelines) | Same |
 | [`mod.ui`](#mod-screens) | Every widget, `push` and the list helpers | Same |
 | [`world`](#world-calls) | Every call except `replaceBlock` and `activeBlockAt` | Same |
 | `battle` | `snapshot`, limited `submit` | Same |
@@ -390,6 +390,66 @@ The render context carries both displays: `sceneCanvas` is the primary LCD
 and `bottomCanvas` the lower one in dual-screen mode. Both canvases are
 512 × 384 and `Sx` and `Sy` map them to the window. `ox` and `oy` give
 the top left corner of the primary LCD.
+
+## Render pipelines
+
+`mod.content.render_pipelines` takes the same records as in
+[Gen 1 to 3](modding.md#rendering-pipelines), so a mod can draw the field
+itself or grade the picture. Every pipeline starts OFF. The player switches
+it with its row in the options list or its `hotkey`, and the level is saved
+with the game's options. With none switched on, the game draws as it always
+does.
+
+`drawWorld` stays inert until the record sets `gen4 = true` for HeartGold
+or `gen5 = true` for Black. `worldPresent` runs on the canvas `drawWorld`
+returned, and `present` on the whole window. They need no flag.
+
+```lua
+mod.content.render_pipelines:register("voxel", {
+  label = "VOXEL", levels = { "OFF", "ON" }, hotkey = "f8",
+  gen4 = true, gen5 = true,
+  drawWorld = function(ctx)
+    local canvas = drawMyWorld(ctx.cam, ctx.project)
+    love.graphics.push("all")
+    love.graphics.setCanvas(canvas)
+    love.graphics.setBlendMode("alpha", "premultiplied")
+    love.graphics.draw(ctx.renderer.uprightCanvas)
+    love.graphics.draw(ctx.worldCanvas)
+    love.graphics.pop()
+    return canvas
+  end,
+})
+```
+
+| `ctx` field | Meaning |
+| --- | --- |
+| `generation`, `claimed`, `level`, `actorMode`, `transition`, `game`, `scene` | Which frame this is. `transition` is true while a battle is starting |
+| `width`, `height` | 512 × 384, the size of the primary LCD's canvas. A returned canvas of another size is stretched to it |
+| `cam` | `x`, `y`, `z`: the point the camera looks at. `sin`, `cos`: its pitch. `rx`, `rz`: its turn. `inv`: one over its distance. `near`, `scale`, `ground`, and `dark` in an unlit place |
+| `project(x, y, z)` | Canvas position and pixels per unit of a point under the game's camera, or `nil` behind it |
+| `worldCanvas` | Transparent, with the weather and the effects that lie over the whole field |
+| `renderer.uprightCanvas` | With `actors = "engine"` (default): people, their shadows and emotes, hidden where the map covers them |
+| `actors` | Everyone in view: `actor`, `image`, `width`, `height`, `foot` (pixels below the feet), `x`, `y`, `z`, `jump`, `scale`, `alpha`, `dir`, `emote` and, on Black, `mirror` |
+| `drawActors()` | Draws and returns `uprightCanvas` when `actors` is `"mod"` |
+| `drawFx(project, scale)` | Draws the emotes under your own projection, which may return its scale as a third value |
+
+World units are the same in both games: 16 to a tile, `x` east, `y` up and
+`z` south. The center of tile (3, 5) is `x` 56, `z` 88.
+
+`available`, `gate`, `update`, `invalidate`, `priority`, `defaultLevel`,
+`required`, `actors` and `ownsField` work as they do on Gen 3. Returning
+`nil` hands the frame back to the game, and an error retires the pipeline.
+`render.compose` finds the claimed picture in `ctx.worldOverride`.
+
+Some parts of the Gen 1 to 3 contract have no counterpart here:
+
+- `paletteFor` and `spriteColors`: DS textures and sprites have their colors already.
+- `keepTilt`: the DS games have no Tilt. A pipeline leaves the setting of the other games alone.
+- `deferNativeTiles`: the DS field is made of models, not tiles.
+- `drawFx` covers emotes only. Other effects are models of the map, or are in `worldCanvas`.
+- The field is never larger than 512 × 384. Everything the game draws over it shares that canvas.
+- Photos in HeartGold's album keep the game's own picture.
+- Black's weather also tints the map. A mod's own world has to add that itself.
 
 ## Mod screens
 

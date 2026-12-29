@@ -4,6 +4,7 @@
 local Art = require("src.core.game4.UiArt")
 local Maps = require("src.core.game4.Maps")
 local Movement = require("src.core.game4.field.Movement")
+local DSPipelines = require("src.mods.DSPipelines")
 local Wipes = {}
 Wipes.__index = Wipes
 local floor, min, max = math.floor, math.min, math.max
@@ -194,7 +195,9 @@ local function capture(self,g,tick)
   g.clear(0,0,0,1,0,1)
   local scene=game.scene
   scene.shot=Wipes.camera(self.kind,tick,Maps.cameras[game.world:camera(map)])
-  scene:draw(map,self.cast[1].x,self.cast[1].z,self.cast,game.time)
+  DSPipelines.draw(game,scene,function()
+    scene:draw(map,self.cast[1].x,self.cast[1].z,self.cast,game.time)
+  end,function() scene:overlay() end,true)
   scene.shot=nil
   g.reset()
   self.before,self.mixed=self.mixed,self.before

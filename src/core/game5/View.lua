@@ -8,6 +8,7 @@ local Title = require("src.core.game5.menu.Title")
 local Records = require("src.core.game5.menu.Records")
 local Inventory = require("src.core.game5.Inventory")
 local DSHost = require("src.mods.DSHost")
+local DSPipelines = require("src.mods.DSPipelines")
 local DSScreens = require("src.mods.DSScreens")
 local DSRender = require("src.mods.DSRender")
 local GameViewport = require("src.render.GameViewport")
@@ -365,8 +366,14 @@ local function world(g)
   if g.host.zoom~=nil then g.field.zoom=Preferences.scale() end
   local motion=g.motion
   local t=motion and (1-motion.elapsed/motion.duration) or 0
-  g.field:draw(g.player,g.time,motion and t*motion.x or 0,motion and t*motion.y or 0,motion and motion.duration,motion)
-  WeatherView.draw(g.field,g.player.map)
+  local scene=g.field:view()
+  DSPipelines.draw(g,scene,function()
+    g.field:draw(g.player,g.time,motion and t*motion.x or 0,motion and t*motion.y or 0,motion and motion.duration,motion)
+    if not scene.pass then WeatherView.draw(g.field,g.player.map) end
+  end,function()
+    scene:overlay(g.player,g.time)
+    WeatherView.draw(g.field,g.player.map)
+  end,g.mode=="encounter")
   if g.mode=="field" then
     Route.draw(g)
   end

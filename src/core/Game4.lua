@@ -31,6 +31,7 @@ local SaveCheck = require("src.core.game4.SaveCheck")
 local State = require("src.core.game4.State")
 local ModHost = require("src.core.game4.ModHost")
 local DSHost = require("src.mods.DSHost")
+local DSPipelines = require("src.mods.DSPipelines")
 local DSScreens = require("src.mods.DSScreens")
 local DSRender = require("src.mods.DSRender")
 local GameViewport = require("src.render.GameViewport")
@@ -844,6 +845,7 @@ function Game4:update(dt)
   self.clock.maxAccum=FixedStep.catchupLimit(self.frameSpeed,dt)
   self.clock:update(dt,self.frameSpeed)
   self.audio:update(dt,true)
+  DSPipelines.update(self,dt)
 end
 
 local function escapeRope(game)
@@ -1028,8 +1030,10 @@ function Game4:field()
     local cast=self:cast()
     local m=self.motion
     local escalator=m and m.escalator and m:escalatorFrame()
-    self.scene:draw(self.player.map,cast[1].x,cast[1].z,cast,self.time,escalator,
-      m and m.door or self.scriptDoor)
+    DSPipelines.draw(self,self.scene,function()
+      self.scene:draw(self.player.map,cast[1].x,cast[1].z,cast,self.time,escalator,
+        m and m.door or self.scriptDoor)
+    end,function() self.scene:overlay() end)
     Poison.draw(self)
     Route.draw(self)
   end
@@ -1203,6 +1207,7 @@ function Game4:keypressed(key)
     if hot=="4" then return self:zoomStep() end
     if key=="-" or key=="kp-" then return self:zoomStep(-1) end
     if key=="=" or key=="+" or key=="kp+" then return self:zoomStep(1) end
+    if DSPipelines.hotkey(self,key,self:roaming(),self.options) then return end
   end
   Input:keypressed(key)
 end
