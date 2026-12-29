@@ -402,12 +402,12 @@ function Inventory.held(record,cart)
 end
 
 local messages = setmetatable({}, {__mode="k"})
-local function text(cart,bank,id)
+local function text(cart,bank,id,layout)
   if not messages[cart] then messages[cart]=Dialogue.new(cart) end
-  return messages[cart]:message(bank,id)
+  return messages[cart]:message(bank,id,nil,layout)
 end
 function Inventory.name(cart,id) return text(cart,222,id) end
-function Inventory.description(cart,id) return text(cart,221,id) end
+function Inventory.description(cart,id) return text(cart,221,id,true) end
 
 -- item.c associates item IDs with NCGR and NCLR members. Several items
 -- share the same graphic with distinct palettes, especially medicines.

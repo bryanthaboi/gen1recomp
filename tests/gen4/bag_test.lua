@@ -152,6 +152,27 @@ if rom then
   Commands.run(script,139,nil,0,0,29)
   S.check(p.party[1].moves[1]==29 and p.party[1].pp["29"]==15,"who teaches in place of another")
 
+  -- src/application/bag/bag_app_display.c:403
+  do
+    local bag=Bag.new(cart,player({1},{["77"]=3,["78"]=12,["328"]=1,["420"]=1}),close)
+    local Font=require("src.core.game4.Font")
+    local draw,said=Font.draw,nil
+    Font.draw=function(_,text,x,y,ink) said[text]={x,y,ink} end
+    local function look() said={} bag:draw() return said end
+    local function shade(at,which) return math.floor(at[3][which][1]*31+0.5) end
+    bag.game={dualScreen=true,screen=skip}
+    local shown=look()
+    S.eq(shade(shown.CANCEL,"shadow"),0,"the buttons have black shadows")
+    S.eq(shade(shown["Max Repel"],"color"),2,"the items have the ink of the Bag")
+    bag.moving=77
+    shown=look()
+    S.same({shown["Max Repel"][2],shown["Escape Rope"][2]},{40,56},"the others are one line lower while one moves")
+    bag.moving=nil
+    bag.items,bag.pocket=Inventory.list(bag.player,4),4
+    shown=look()
+    S.check(shown["Focus Punch"] and shown.Cut and not shown.TM01 and not shown.HM01,"machines have the names of their moves")
+    Font.draw=draw
+  end
   love = previous
 end
 S.finish()

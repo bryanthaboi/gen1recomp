@@ -104,7 +104,7 @@ local function game(p,single)
     fadeMusic=function(_,to) self.volumes[#self.volumes+1]=to end}
   return self
 end
-local function run(g,n) for _=1,n or 1 do if g.pc then g.pc:update(1/60) end end end
+local function run(g,n) for _=1,n or 1 do if g.pc then g.pc:update(1/30) end end end
 local function key(g,k,n) g.pc:action(k); run(g,n or 1) end
 local function touch(g,x,y,n) g.pc:pointer(x,y); run(g,n or 1) end
 do

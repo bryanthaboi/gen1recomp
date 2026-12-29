@@ -9,7 +9,7 @@ local Events=require("src.core.game4.field.Events")
 local Banks=require("src.core.game4.field.Banks")
 
 -- The files and what they hold.
-T.eq(#Index.modules,45,"planned files")
+T.eq(#Index.modules,46,"planned files")
 local listed={}
 for _,name in ipairs(Index.modules) do
   T.check(not listed[name],"listed once: "..name)

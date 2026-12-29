@@ -81,35 +81,34 @@ if rom and rom~="" then
   local shopper={map=157,money=2000}
   local function closed() end
   local shop=Mart.new(cart,shopper,closed)
-  shop:mousepressed(250,144,1)
-  shop:mousepressed(50,90,1)
-  shop:keypressed("down")
+  local Screens=require("tests.gen4.support.screens")
+  Screens.keys(shop,"z down")
   T.eq(shop.quantity,10,"wrap to affordable count")
-  shop:keypressed("z")
-  shop:keypressed("x")
+  Screens.keys(shop,"z x")
   T.eq(shopper.money,2000,"decline purchase")
-  for _,key in ipairs({"z","down","z","z"}) do shop:keypressed(key) end
+  Screens.keys(shop,"z down z z z")
   T.eq(shopper.money,0,"debit once")
   T.eq(Inventory.count(shopper,4),10,"add purchased quantity")
   T.eq(Inventory.count(shopper,12),0,"thanks first")
-  shop:keypressed("z")
+  Screens.keys(shop,"z")
   T.eq(Inventory.count(shopper,12),1,"single Premier Ball bonus")
-  T.check(shop.notice==shop.text:message(435,20),"with words of its own")
-  for _,key in ipairs({"z","z"}) do shop:keypressed(key) end
-  T.check(shop.notice and shop.page=="list","reject unaffordable purchase")
+  T.eq(shop.notice,20,"with words of its own")
+  Screens.keys(shop,"z z")
+  T.check(shop.notice==11 and shop.page=="list","reject unaffordable purchase")
   local display=love
-  love=require("tests.gen4.support.screens").love()
-  for _,key in ipairs({"z","x","down","z"}) do shop:keypressed(key) end
-  local bag=shop.bag
+  love=Screens.love()
+  local text,left=shop.text,nil
+  local bag=Mart.sell({cart=cart,player=shopper},function() left=true end)
+  shop=bag
   T.check(bag and bag.selling,"SELL opens the Bag")
   bag:select(3)
   for _,key in ipairs({"z","up","z"}) do shop:keypressed(key) end
-  T.eq(bag.question,shop.text:message(10,78,{"200"}),"half the price for two")
+  T.eq(bag.question,text:message(10,78,{"200"}),"half the price for two")
   for _,key in ipairs({"z","z"}) do shop:keypressed(key) end
   T.eq(bag.items[1],4,"the list again")
   shop:keypressed("x")
   love=display
-  T.check(not shop.bag and shop.page=="welcome","B leads back to the clerk")
+  T.check(left,"B leads back to the clerk")
   T.eq(shopper.money,200,"two sold at half price")
   T.eq(Inventory.count(shopper,4),8,"remove sold quantity")
   local Roster=require("src.core.game4.battle.Roster")

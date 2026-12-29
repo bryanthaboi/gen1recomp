@@ -113,8 +113,10 @@ function Kit:print(text,x,y,pal,bank,ink,shadow,align,font)
     for i=1,15 do opts.inks[i]=colors[bank*16+i] end
     self.inks[key]=opts
   end
-  opts.align=align
   local face=font==4 and self.ui.bold or self.ui.normal
+  -- src/application/pokedex/pokedex_text_util.c:19
+  if align=="center" then x,align=x-floor(face:width(text)/2),nil end
+  opts.align=align
   face:draw(text,x,y,opts)
 end
 

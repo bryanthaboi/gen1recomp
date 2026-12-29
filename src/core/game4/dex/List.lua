@@ -83,12 +83,12 @@ end
 
 -- Numbers of a page, in tiles: a ball for the caught, and three digits.
 local function numbers(self,kit,page)
-  local list,results,pages=self.entries,self.results,self.entries.pages
+  local list,results=self.entries,self.results
   local key=("list%s/%s/%d/%d"):format(tostring(self.national),tostring(results),page,#self.found)
   return kit:layer(3,10,2,{w=32,h=15,key=results and self.searched..key or key,at=function(col,row,_,source)
     local entry=source[row%5*32+col]
     local j=floor((col-4)/5)
-    if row%5~=1 or col<4 or col>28 or (col-4)%5>3 or page>pages then return entry end
+    if row%5~=1 or col<4 or col>28 or (col-4)%5>3 then return entry end
     local index=page*15+floor(row/5)*5+j+1
     local id=list[index]
     if results and not id or not results and index>list.last then return entry end
@@ -120,10 +120,13 @@ function List.grid(self,kit)
   local g=love.graphics
   kit:back(2)
   for y=0,4 do g.draw(kit:layer(3,10,2,{w=32,h=5}),0,y*40) end
-  kit:clip(0,0,256,120,function()
+  -- src/application/pokedex/pokedex_sprites.c:270
+  kit:clip(0,0,256,192,function()
     local roll=self.roll or 0
-    pageOf(self,kit,self.first,-roll,self.results)
-    if roll~=0 then pageOf(self,kit,self.first+(roll>0 and 1 or -1),(roll>0 and 120 or -120)-roll,self.results) end
+    for i=-1,2 do
+      local y=120*i-roll
+      if self.first+i>=0 and y>-120 and y<192 then pageOf(self,kit,self.first+i,y,self.results) end
+    end
   end)
   local kind=bar(self)
   kit:sprite("main",4,242,76,{pal=1})

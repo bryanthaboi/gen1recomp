@@ -81,6 +81,7 @@ local function run(sprite,starter,rival)
   game.hud=require("src.core.game4.Hud").new(cart,game.font)
   game.scene={lifting=noop,update=noop}
   game.audio={play=noop,effect=noop,cry=noop,stopEffect=noop}
+  game.starterView=require("src.core.game4.Starter").new(cart)
   local messages,challenged={},{}
   local deposit,gearReceipt,decline,gym
   function game:onMessage(bank,id,text)
@@ -117,8 +118,11 @@ local function run(sprite,starter,rival)
         for _=2,#game.menu.digits do game.menu:keypressed("0") end
         game.menu:keypressed("return")
       elseif game.choice then
-        game:action(starter==152 and "z" or starter==155 and "left" or "right")
-        game:action("z");game:action("z")
+        local view=game.starterView
+        if view.state=="ready" and not view.path then
+          game:action(view.phase~="none" and game.choice~=(starter-149)/3 and (starter==155 and "left" or "right") or "z")
+        end
+        view:update(1)
       elseif game.pc then game.pc:action("z");game.pc:update(1)
       elseif ev.thread or ev.checkFrame then ev:update(100)
       else return end

@@ -139,11 +139,11 @@ end
 dex=open(player(true))
 press(dex,"y",60)
 dex.want.type1=9 -- Fire
-press(dex,"escape",180)
+press(dex,"escape",400)
 dex:draw()
 T.eq(dex.results and dex.entries.last,#dex.data:search(true,dex.want),"every match is listed")
 T.eq(dex.entries[2],4,"Fire types begin with Charmander")
-press(dex,"x",120)
+press(dex,"x",240)
 T.check(not dex.results,"back to the whole list")
 
 -- One that was just caught shows its entry and nothing else.
@@ -161,4 +161,73 @@ T.eq(cried,1,"its cry is heard once")
 T.eq(done,0,"and the entry waits")
 for _=1,4 do if not entry.closed then press(entry,"z",60) end end
 T.eq(done,1,"until it is put away")
+
+-- What is drawn, in order.
+local Kit=require("src.core.game4.dex.Kit")
+local Font=require("src.core.game4.Font")
+local calls={}
+local function spy(owner,name,from)
+  local real=owner[name]
+  owner[name]=function(...)
+    calls[#calls+1]={name,select(from,...)}
+    return real(...)
+  end
+end
+for _,name in ipairs({"print","sprite","layer","clip"}) do spy(Kit,name,2) end
+spy(love.graphics,"setBlendMode",1)
+spy(love.graphics,"setColor",1)
+local function drawn(screen) calls={};screen:draw();return calls end
+local function last(name,test)
+  for i=#calls,1,-1 do if calls[i][1]==name and test(calls[i]) then return i,calls[i] end end
+end
+local function printed(text) return select(2,last("print",function(call) return call[2]==text end)) end
+
+dex=open(player(true))
+local before=dex.tick
+run(dex,60)
+T.eq(dex.tick-before,30,"it moves 30 times a second")
+
+press(dex,"z",120)
+drawn(dex)
+local rows=0
+for _,call in ipairs(calls) do if call[1]=="clip" then rows=math.max(rows,call[3]+call[5]) end end
+T.eq(rows,192,"rows go on behind the name")
+
+press(dex,"y",120)
+drawn(dex)
+local function under(map)
+  local bar=last("layer",function(call) return call[2]==4 and call[3]==map end)
+  local cursor=last("sprite",function(call) return call[2]=="main" and call[3]==dex.spots[dex.at].anim end)
+  return bar and cursor and bar<cursor
+end
+T.check(under(69),"the cursor is over the buttons of the menu")
+T.eq(printed(dex:message(27))[3],28,"where NAME is written")
+press(dex,"down",30)
+press(dex,"z",120)
+drawn(dex)
+T.check(under(70),"and over those of a page")
+T.eq(printed(dex:message(39))[3],40,"where OK is written")
+T.eq(printed(dex:message(40))[3],216,"and CANCEL")
+
+dex=open(player(true))
+press(dex,"z",120)
+press(dex,"z",120)
+drawn(dex)
+T.check(last("setBlendMode",function(call) return call[2]=="add" end),"places on the map shine")
+press(dex,"right",120)
+drawn(dex)
+local ink=dex:kit():palette(18)[15*16+1]
+T.check(last("setColor",function(call) return call[2]==ink end),"sizes are compared as shadows")
+
+local left
+local face=setmetatable({width=function() return 11 end},{__index=Font.new(cart)})
+local put=love.graphics.draw
+love.graphics.draw=function(what,...)
+  local a={...}
+  for i=1,#a do if type(a[i])=="number" then left=left or a[i] end end
+  return put(what,...)
+end
+Font.draw(face,"A",128,0,{align="center"})
+love.graphics.draw=put
+T.eq(left,122,"text in the middle starts on a whole pixel")
 T.finish()

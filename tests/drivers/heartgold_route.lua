@@ -66,6 +66,7 @@ return function(game)
       shot("intro");tap("down");tap("down");tap("z")
     elseif game.title and game.title.mode=="oak" and game.title.intro.id==6 then
       shot("oak");tap("z")
+    elseif game.title and game.title.mode=="oak" and game.title.intro.id==40 then for _=1,60 do P.tick() end
     elseif game.title then tap("z")
     else break end
     if game.player and not restored then restored=P.restored(game.player,game.world,phase) end

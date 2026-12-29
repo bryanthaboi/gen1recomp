@@ -12,7 +12,7 @@ local Index={modules={
   "Fashion","Buena","Phone","Roamers","FieldMoves","Flash","BlackthornGym","Services","Legend",
   "League","Ship","Train","VermilionGym","Celadon","FuchsiaGym","KantoRadio","Fossils","Oak",
   "ViridianGym","Rotom","Casino","Alph","Safari","BugContest","Photos","TrainerHouse","Mail",
-  "Online","PalPark","Pokeathlon","Frontier","Apricorns","Sinjoh","MysteryGift","Chatter",
+  "Online","PalPark","Pokeathlon","Frontier","Apricorns","Sinjoh","MysteryGift","Chatter","Marts",
 }}
 
 -- Commands that are right to do nothing here.
