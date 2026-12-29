@@ -30,6 +30,8 @@ local Naming = require("src.core.game5.Naming")
 local Options = require("src.core.game5.Options")
 local Scenes = require("src.core.game5.Scenes")
 local Story = require("src.core.game5.Story")
+local UnionPlaza = require("src.core.game5.field.UnionPlaza")
+local UnionRoom = require("src.core.game5.field.UnionRoom")
 local Services = require("src.core.game5.Services")
 local Profile = require("src.core.game5.Profile")
 local Persistence = require("src.core.game5.Persistence")
@@ -493,6 +495,7 @@ function Game5:interact()
   Lifecycle.interacted(self,kind,x,y)
   if type(kind)=="table" then return self:event(Story.warp,kind) end
   local object=kind~="sign" and self.field.objectAt and self.field:objectAt(self.player,x,y)
+  if object and object.onTalk then return object.onTalk() end
   local function answer() self:event(Story.talk,kind,x,y) end
   if object and object.kind~="sign" then DSWorld.talk(self,object,answer) else answer() end
 end
@@ -500,6 +503,7 @@ end
 function Game5:walk(dir)
   local p = self.player
   p.dir = dir
+  if UnionRoom.leave(self,dir) then return end
   if p.map=="zone:63" then
     local coaster=require("src.core.game5.field.Coaster")
     if coaster.canBoard(self.field,p,dir) then
@@ -906,6 +910,7 @@ function Game5:step(dt)
   DSHost.step(self,dt)
   Input:step()
   if self.beside and self.beside(dt) then return end
+  if UnionPlaza.step(self,dt) then return end
   if self.castleDemo then return Scenes.update(self,dt) end
   if self.cruise then
     for _,button in ipairs(keys) do
@@ -1017,6 +1022,7 @@ function Game5:pointer(x,y)
     if not self.dualScreen or not upper then self.musicalTap={x=sx,y=sy} end
     return
   end
+  if self.unionUi and self.mode=="field" then return UnionPlaza.pointer(self,sx,sy,upper) end
   if self.mode=="field" and (upper or not self.dualScreen) then
     if self.touchControls and self.touchControls:near(x,y) then return end
     if not self.dualScreen and sx>216 and sy<28 then
@@ -1136,6 +1142,7 @@ function Game5:reset()
   if self.done then return end
   self.done=true
   self.clock:endFrame()
+  if self.unionRoom then cleanup(UnionPlaza.close,self) end
   if self.credits then releaseCredits(self) end
   if self.musical then releaseMusical(self,true) end
   if self.castleDemo then cleanup(require("src.core.game5.field.CastleDemo").release,self) end

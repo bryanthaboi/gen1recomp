@@ -310,6 +310,16 @@ function Scene:sprite(id,dir,frame,absolute)
   return image(set,tex,set.paletteByIndex[0],0),flip and dir=="right"
 end
 
+function Scene:picture(art)
+  self.pictures=self.pictures or {}
+  local key=art.width.."/"..art.height.."/"..(art.feet or art.height)
+  if not self.pictures[key] then
+    local x,top=art.width/2,1-(art.feet or art.height)
+    self.pictures[key]=g.newMesh({{-x,top,0,0},{x,top,1,0},{x,top+art.height,1,1},{-x,top+art.height,0,1}},"fan","static")
+  end
+  return self.pictures[key]
+end
+
 function Scene:effect(id,frame)
   if not self.effects[id] then
     self.effects[id]=Nitro.textures(self.cart:member("a/0/7/5",id))
@@ -576,7 +586,11 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       if not dx then return end
       offset={dx,dy+2+lift,dz}
     end
-    local img,flip = self:sprite(id,dir,frame,absolute)
+    local art=npc and npc.picture and npc.picture(npc)
+    if npc and npc.picture and not art then return end
+    local img,flip,quad=nil,false,self.quad
+    if art then img,quad=art.image,self:picture(art)
+    else img,flip = self:sprite(id,dir,frame,absolute) end
     self.quad:setTexture(img)
     shader:send("mirror",flip)
     shader:send("size",lift>0 and 0.83 or 0.9)
@@ -595,7 +609,12 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     end
     local revealed=zone.id==278 and npc and npc.id==5 and ay<7.75
     if revealed then g.setDepthMode("always",false) end
-    g.draw(self.quad)
+    if art then
+      quad:setTexture(img)
+      g.setColor(1,1,1,npc.alpha or 1)
+    end
+    g.draw(quad)
+    g.setColor(1,1,1,1)
     if revealed then g.setDepthMode("lequal",true) end
   end
   if wheel then
