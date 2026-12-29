@@ -1,6 +1,6 @@
--- Single-display views of the cartridge's live battle screens. Every
--- visible command is a crop of its own touch region, including disabled
--- actions, localized labels, PP, move types and party-specific colours.
+-- Single-display views of the cartridge's live battle screens. Reframe the
+-- command and move keys while keeping the live labels and touch targets.
+local Panel=require("src.core.game5.native.BattlePanel")
 local bit=require("bit")
 local C=require("src.core.game5.native.Client").bind()
 local M={}
@@ -29,19 +29,8 @@ local function nicknameVisible(view)
      and view:pixel(2,90,78)<100
 end
 
--- Keep the question, both HP gauges and all four command names. Remove
--- eight lines of sky and the empty second line of "What will ... do?".
-local commands={base=1,
-  {screen=1,y=8,h=160},
-  {screen=2,x=93, y=72, w=70,h=32,dx=0,  dy=160}, -- Fight
-  {screen=2,x=8,  y=152,w=64,h=32,dx=70, dy=160}, -- Bag
-  {screen=2,x=104,y=160,w=48,h=32,dx=134,dy=160}, -- Run
-  {screen=2,x=182,y=152,w=74,h=32,dx=182,dy=160}, -- Pokémon
-}
 -- In battles with the Wonder Launcher, the left button also has a
 -- second line with the available points. Preserve the digits underneath.
-local launcher={base=1,unpack(commands)}
-launcher[3]={screen=2,x=8,y=160,w=64,h=32,dx=70,dy=160}
 local function hasPoints(view)
   for x=26,45 do
     local r,g,b=view:pixel(2,x,183)
@@ -53,8 +42,9 @@ end
 -- The DS cursor brackets lie outside the cropped command labels. Sample
 -- the pink edge of each bracket, which also preserves touch-only mode
 -- (no cursor) and the user's actual keyboard selection during a flash.
-local corners={{0,24},{0,144},{88,152},{176,144}}
-local function cursor(view)
+local commandCorners={{0,24},{0,144},{176,144},{88,152}}
+local moveCorners={{0,32,128},{128,32,128},{0,80,160},{128,80,160}}
+local function cursor(view,corners)
   for index,p in ipairs(corners) do
     for y=0,4,2 do
       for x=4,14,2 do
@@ -65,48 +55,112 @@ local function cursor(view)
   end
 end
 
-local function brackets(_,_,_,layer)
-  local g=love.graphics
-  local x,y,w,h=layer.dx,layer.dy,layer.dw,layer.dh
-  for n=1,2 do
-    if n==1 then g.setColor(1,1,1,1) else g.setColor(251/255,0,146/255,1) end
-    local inset=n-1
-    local size,thick=9-inset*2,4-inset*2
-    for _,left in ipairs({true,false}) do
-      for _,top in ipairs({true,false}) do
-        local xx=left and x+inset or x+w-inset
-        local yy=top and y+inset or y+h-inset
-        g.rectangle("fill",left and xx or xx-size,top and yy or yy-thick,size,thick)
-        g.rectangle("fill",left and xx or xx-thick,top and yy or yy-size,thick,size)
+-- The LCD already contains the scenery behind the gauges. Retain the
+-- original RGB555 text, outline, gender, level and caught icon (palette
+-- 162), so even a custom nickname can be lifted clear of the white bar.
+local gaugeInk
+local function namePlate(game,view,back)
+  local x=back and 248 or 8
+  for y=back and 118 or 40,back and 122 or 40 do
+    -- Follow the two-pixel bob of the grey/white rim. Leave the screen
+    -- alone during transitions and when a gauge is hidden.
+    local edge=view:pixel(1,x,y)
+    if edge>=96 and edge<=100 and view:pixel(1,x,y+1)>245 and view:pixel(1,x,y+4)>205 then
+      local g=love.graphics
+      gaugeInk=gaugeInk or g.newShader([[
+        vec4 effect(vec4 tint,Image image,vec2 uv,vec2 screen) {
+          vec3 c=Texel(image,uv).rgb;
+          vec3 p=min(floor(c*32.0),vec3(31.0));
+          bool ink=p==vec3(31) || p==vec3(4)
+                || p==vec3(0,24,21) || p==vec3(3,16,14)
+                || p==vec3(31,8,14) || p==vec3(20,9,11)
+                || p==vec3(31,21,0) || p==vec3(20,16,5)
+                || (uv.x<12.0/256.0 && (p==vec3(22) || p==vec3(12)));
+          return vec4(c,ink ? 1.0 : 0.0);
+        }
+      ]])
+      -- The bevel tapers towards the centre of the field.
+      local edgeX=back and 142 or 117
+      g.setColor(0.06,0.07,0.10,0.84)
+      g.rectangle("fill",back and edgeX or edgeX-128,y-25,128,9)
+      for inset=1,6 do
+        g.rectangle("fill",back and edgeX+inset or edgeX-128,y-25-inset,128-inset,1)
       end
+      g.setShader(gaugeInk)
+      -- The red upper half of the caught icon occupies the left margin.
+      local left=back and 144 or 12
+      if not back then
+        local r,green,b=view:pixel(1,7,y-6)
+        if r>245 and green<80 and b>100 and b<125 then left=4 end
+      end
+      Panel.get(game):drawPart(game.textures[1],left,y-10,back and 112 or 116-left,10,left,y-27)
+      g.setShader()
+      return
     end
   end
-  g.setColor(1,1,1,1)
 end
 
-local function choices(row)
-  local selected={[0]=row}
-  for i=1,4 do
-    local label=row[i+1]
-    local layout={base=1,unpack(row)}
-    layout[#layout+1]={draw=brackets,dx=label.dx,dy=label.dy,dw=label.w,dh=label.h}
-    -- The bracket is decorative. Pass touches through to its original key.
-    layout[#layout+1]={screen=2,x=label.x,y=label.y,w=label.w,h=label.h,
-                       dx=label.dx,dy=label.dy,hidden=true}
-    selected[i]=layout
+local function drawPlates(game,f,view)
+  if f.battle_rule~=0 then return end
+  namePlate(game,view,false)
+  namePlate(game,view,true)
+end
+
+local function drawCommands(game,_,_,layer)
+  Panel.get(game):draw(layer.cursor,layer.regions,game.textures[2],layer.launcher)
+end
+
+-- Map each whole key to an interior rectangle on the touch LCD. Keep the
+-- regions separate so dragging across a seam cannot select a second key.
+local function commands(regions,launcher)
+  local source={{93,72,70},{8,launcher and 160 or 152,64},{182,152,74},{104,160,48}}
+  local field={screen=1,y=regions==Panel.row and 8 or 16,h=regions[1][2],action="none"}
+  local hits={}
+  for j,key in ipairs(regions) do
+    local crop=source[j]
+    hits[j]={screen=2,hidden=true,x=crop[1],y=crop[2],w=crop[3],h=32,
+             dx=key[1],dy=key[2],dw=key[3],dh=key[4]}
+  end
+  local selected={}
+  for i=0,4 do
+    selected[i]={base=1,field,{draw=drawPlates},
+      {draw=drawCommands,regions=regions,launcher=launcher,cursor=i>0 and i or nil},
+      unpack(hits)}
   end
   return selected
 end
-local standard,points=choices(commands),choices(launcher)
+local standard=commands(Panel.regions)
+local launcher=commands(Panel.regions,true)
+local multi=commands(Panel.row)
+local multiLauncher=commands(Panel.row,true)
 
--- Two 48-pixel move rows. Trim only the padding above and below each
--- name/type/PP pair. Relocate the native back arrow into the upper corner.
+local function drawMoves(game,_,view)
+  local panel=Panel.get(game)
+  local lcd=game.textures[2]
+  panel:back()
+  local selected=cursor(view,moveCorners)
+  for i,pos in ipairs(moveCorners) do
+    local x,y,dy=unpack(pos)
+    -- The centre of the top bevel carries the type colour, even when
+    -- cursor brackets cover the corners. The name, badge and PP are live.
+    panel:move(x,dy,view:pixel(2,x+64,y+1))
+    panel:drawPart(lcd,x+14,y+11,100,13,x+14,dy+3)
+    panel:drawPart(lcd,x+16,y+26,96,14,x+16,dy+15)
+    if i==selected then panel:cursor(x,dy,128,32) end
+  end
+end
+
 local moves={base=1,
   {screen=1,y=16,h=128},
-  {screen=2,y=40,h=32,dy=128},
-  {screen=2,y=88,h=32,dy=160},
-  {screen=2,x=200,y=151,w=30,h=28,dx=226,dy=0},
+  {draw=drawPlates},{draw=drawMoves},
+  -- The first key press in touch mode only reveals the cursor. Send
+  -- taps on the field and the arrow to the actual touch-screen Back key.
+  {hidden=true,screen=2,x=200,y=151,w=30,h=28,dw=256,dh=128},
 }
+for _,pos in ipairs(moveCorners) do
+  moves[#moves+1]={hidden=true,screen=2,x=pos[1],y=pos[2]+8,w=128,h=32,
+                   dx=pos[1],dy=pos[3]}
+end
 
 function M.layout(game,f,view)
   local flags=f.flags
@@ -135,8 +189,9 @@ function M.layout(game,f,view)
   if (screen==1 or screen==2) and f.battle_busy==0x2000 then return 2 end
   if screen<=0 or f.battle_busy~=0 then return 1 end -- effects, text, capture, stats
   if screen==1 then
-    local row=hasPoints(view) and points or standard
-    return row[cursor(view) or 0]
+    local row=f.battle_rule==0 and standard or multi
+    if hasPoints(view) then row=f.battle_rule==0 and launcher or multiLauncher end
+    return row[cursor(view,commandCorners) or 0]
   end
   if screen==2 and f.battle_rule<2 then return moves end
   -- Target selection, rotation and triple battles have additional

@@ -120,9 +120,11 @@ picture returns to full width for scenes that use just one LCD.
   return to the field.
 * In the Bag and party summary, tap **Details** or **Info** to read the
   full upper screen. Tap the picture to return to the controls.
-* In a single battle the four commands appear below the question. Tap
-  **Fight** for the move grid. The small arrow returns to the commands.
-  Battles with additional targets use the full touch screen when needed.
+* In single battles, **Fight** spans the screen above **Bag**, **Run** and
+  **Pokémon**. Tap **Fight** for the move grid, then the blue arrow or the
+  battlefield to go back. **Bag** and **Pokémon** open full-screen menus.
+  Battles with more Pokémon keep the four commands on one row so you can
+  see whose turn it is. Target selection uses the full touch screen.
 * At Continue, use the arrows beside the card to change saves. The C-Gear
   questions accept taps directly on the answers.
 * Tap a row in the registered shortcut list, shop, PC or conversation to
