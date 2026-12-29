@@ -1021,6 +1021,7 @@ function Game4:field()
   if self.motion and self.motion.card then self.motion:draw() end
   local chooses=Choices.list(self)
   if self.dualScreen and (self.menu or self.list and not chooses) then
+    Menu.drawStrip(self)
     self:screen(2)
     if self.list then Menu.drawLower(self) end
   end

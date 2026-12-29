@@ -8,6 +8,8 @@ local Party = require("src.core.game4.Party")
 local Bag = require("src.core.game4.Bag")
 local Gear = require("src.core.game4.Gear")
 local Animation = require("src.import.gen5.Animation")
+local Font = require("src.core.game4.Font")
+local Widgets = require("src.core.game4.battle.Widgets")
 local Choices = require("src.core.game4.field.Choices")
 local Contest = require("src.core.game4.field.BugContestMenu")
 local Safari = require("src.core.game4.safari.Menu")
@@ -25,9 +27,8 @@ Menu.__index = Menu
 -- cartridge artwork when a menu button is pressed.
 local apps = {Dex,Party,Bag,Gear}
 local path = "a/0/1/4"
-local white = {color={1,1,1},shadow={0.29,0.29,0.29}}
+local white = {color={1,1,1},shadow={107/255,107/255,107/255}}
 local label = {color={1,1,1},shadow={0.42,0.42,0.42},align="center"}
-local centered, right = {align="center"}, {align="right"}
 -- By button. Its place is the same number, except in the Bug-Catching Contest
 -- and in the Safari Zone, whose own module this gives.
 local function visit(p) return Safari.layout(p) and Safari or Contest.layout(p) and Contest or nil end
@@ -36,11 +37,6 @@ local icons = {18,21,24,30,33,36,39,39,[Contest.retire]=42}
 local function position(slot,contest)
   if contest and slot==8 then return contest.x or 200, contest.y or 30 end
   return slot <= 4 and 24 or 104, 22 + (slot-1)%4 * 40
-end
-
-local function clock(p)
-  local seconds = p.playtime or 0
-  return ("%d:%02d"):format(math.floor(seconds/3600),math.floor(seconds/60)%60)
 end
 
 local function owned(p)
@@ -81,7 +77,7 @@ end
 
 function Menu.new(game)
   local p, cart = game.player, game.cart
-  local self = setmetatable({icons={}, cursor=game.lastSelection or (p.starter and 2 or 5),
+  local self = setmetatable({icons={}, cursor=game.lastSelection or 1,
     bg=Art.screen(cart,path,8,9,7,{opaque=true}), buttons={}, time=0},Menu)
   local available = {p.dex,p.starter,p.bag,p.gear,p.trainerCard,p.canSave,p.optionsButton,true,true}
   self.contest=visit(p)
@@ -114,7 +110,7 @@ function Menu:move(game,key)
     local nextId = col*4 + row+1
     if self.icons[nextId] then
       if self.cursor ~= nextId then game:effect("confirm") end
-      self.cursor, self.time = nextId, 0
+      self.cursor, self.time, game.lastSelection = nextId, 0, nextId
       return
     end
   end
@@ -184,6 +180,10 @@ function Menu:pointer(game,x,y)
     game.menu=nil
     return Registered.use(game,item)
   end
+  if game.dualScreen and not self.lower then
+    if y<16 and x<164 then self:action(game,"x") end
+    return
+  end
   if x>=168 and y>=144 then return self:action(game,"z") end
   if game.player.shoes and not Travel.riding(game.player) and x>=184 and y>=86 and y<134 then
     game.player.run = not game.player.run
@@ -245,6 +245,49 @@ function Menu:drawIcon(game,slot,x,y,active)
   icon.hops[cell](x,y)
 end
 
+-- src/field/touchscreen_menu.c:668
+local function translucent(on)
+  local g=love.graphics
+  g.setBlendMode("alpha",on and "premultiplied" or "alphamultiply")
+  if on then g.setColor(6/16,6/16,6/16,7/16) else g.setColor(1,1,1,1) end
+end
+
+-- src/start_menu.c:469, src/start_menu.c:671
+function Menu.drawStrip(game)
+  local menu=game.menu
+  if not menu or getmetatable(menu)~=Menu or menu.recomp or menu.panel or menu.options then return end
+  local strip=game.menuStrip
+  if not strip then
+    strip={image=Art.screen(game.cart,path,12,13,15,{bank=14}),cell=Art.cell(game.cart,path,64,62,0,61),
+      anim=assert(Animation.nanr(Art.member(game.cart,path,63)))}
+    game.menuStrip=strip
+  end
+  love.graphics.setColor(1,1,1)
+  love.graphics.draw(strip.image,0,0)
+  local f=Animation.frame(strip.anim,0,math.floor(menu.time*Movement.rate))
+  strip.cell(100+f.translate_x,144+f.translate_y)
+end
+
+-- src/field/save_stats_printer.c:70, src/field/save_stats_printer.c:248
+function Menu:drawProgress(game)
+  local p,text=game.player,game.dialogue
+  self.inks=self.inks or Widgets.colors(game.cart,"a/0/1/6",7)
+  local c=self.inks
+  local label,value={color=c[15],shadow=c[2]},{color=c[14],shadow=c[2],align="right"}
+  local _,_,place=Gear.location(p)
+  local seconds=p.playtime or 0
+  local caught=owned(p)
+  local values={text:message(279,place),p.name,tostring(p.badges or 0),caught,
+    tostring(math.floor(seconds/3600)),("%02d"):format(math.floor(seconds/60)%60)}
+  game.font:draw(text:message(423,0,values,{inks=true}),132,16,{align="center",inks=c})
+  for row=1,4 do
+    if row~=3 or caught~="0" then
+      game.font:draw(text:message(423,4+row),56,16+row*16,label)
+      game.font:draw(text:message(423,8+row,values),208,16+row*16,value)
+    end
+  end
+end
+
 function Menu:draw(game)
   local g = love.graphics
   if self.recomp then return self.recomp:draw() end
@@ -254,15 +297,7 @@ function Menu:draw(game)
   if self.saving then
     self.saveBg = self.saveBg or Art.screen(game.cart,path,76,77,75,{opaque=true})
     g.draw(self.saveBg)
-    local _,_,place=Gear.location(p)
-    font:draw(game.dialogue:message(279,place),128,15,centered)
-    local rows={{13,p.name},{16,tostring(p.badges or 0)}}
-    if p.dex then rows[#rows+1]={15,owned(p)} end
-    rows[#rows+1]={14,clock(p)}
-    for i, row in ipairs(rows) do
-      font:draw(game.dialogue:message(442,row[1]),54,15+i*16)
-      font:draw(row[2],200,15+i*16,right)
-    end
+    self:drawProgress(game)
     return self.saving:draw()
   end
   g.draw(self.bg)
@@ -271,22 +306,26 @@ function Menu:draw(game)
     font:draw(self.title,72,0,white)
   end
   -- While something else goes on only what can still be touched is solid.
-  if self.dim then g.setColor(1,1,1,0.3) end
+  local open=game.dualScreen and not self.lower
+  if self.dim then translucent(true) end
   if not self.contest or self.contest.items then self:drawItems(game) end
-  if p.shoes and not Travel.riding(p) then
+  if not open and p.shoes and not Travel.riding(p) then
     self.buttons[p.run and 5 or 4](184,86)
     if not p.run then self.buttons[12](210,94) end
   end
-  g.setColor(1,1,1,1)
-  self.buttons[6](168,144)
-  font:draw(self.confirm,192,160,white)
+  translucent(false)
+  if not open then
+    self.buttons[6](168,144)
+    self.bold=self.bold or Font.new(game.cart,4)
+    self.bold:draw(self.confirm,192,160,white)
+  end
   for slot, icon in pairs(self.icons) do
     local x,y = position(slot,self.contest)
     local active = slot==self.cursor
     local dy = active and math.floor(math.sin(math.min(self.time*14,math.pi))*6) or 0
-    if self.dim then g.setColor(1,1,1,0.3) end
+    translucent(self.dim or open and not active)
     self:drawIcon(game,slot,x,y-dy,active)
-    if self.dim then g.setColor(1,1,1,1) end
+    translucent(false)
     if slot==8 then
       -- A small plus distinguishes the port's wrench from Options.
       local bx,by=x+28,y+12-dy

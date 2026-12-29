@@ -175,7 +175,7 @@ local function dummy(w,h,_,bytes)
 end
 local drawn
 love={image={newImageData=dummy},graphics={newImage=dummy,newMesh=dummy,newShader=dummy,
-  newQuad=function(...) return {...} end,getColor=function() return 1,1,1,1 end,setColor=noop,
+  newQuad=function(...) return {...} end,getColor=function() return 1,1,1,1 end,setColor=noop,setBlendMode=noop,
   draw=function(image) assert(image);drawn=drawn+1 end,push=noop,pop=noop,rectangle=noop,clear=noop,
   setShader=noop,setDepthMode=noop,translate=noop,scale=noop}}
 local function start(change)
