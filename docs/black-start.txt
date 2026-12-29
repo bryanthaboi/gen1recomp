@@ -29,8 +29,10 @@ files are a separate format; Black leaves existing .sav files and any
 saves/black/full/ folder untouched rather than modifying or converting
 them. Save before leaving through Options → Launcher.
 
-Older imports still launch. If Black reports missing or damaged rail
-data during play, save on the last valid tile and return to the launcher.
+Older imports still launch. Fresh imports add path, Musical, lift and
+street data. Some scenes are still in development. If Black reports
+missing or damaged data during play, save on the last valid tile and
+return to the launcher.
 If you see the message on Continue, leave your save slot in place.
 Choose Games → Black and re-import the same supported cartridge once.
 Your saves and settings stay separate. Use Continue to resume.

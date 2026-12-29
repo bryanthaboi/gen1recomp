@@ -97,13 +97,16 @@ are currently unavailable; see [Entralink notes](black-entralink.md) and
 
 ## Missing or damaged rail data
 
-Older imports still launch, but Skyarrow Bridge and Castelia City need
-extra map data. If Black reports missing or damaged rail data while you
-play, save on the last valid tile and return to the launcher. If the
-message appears on Continue, leave your slot in place.
+Older imports still launch. Fresh imports include the paths for Skyarrow
+Bridge and Castelia City, Musical props and their placement data, lift
+models and street records. Some of these scenes are still in development.
+
+If Black reports missing or damaged data while you play, save on the
+last valid tile and return to the launcher. If the message appears on
+Continue, leave your slot in place.
 
 Choose **Games → Black** and re-import the same supported cartridge
-once. Your saves and settings stay separate from the imported map data.
+once. Your saves and settings stay separate from the imported data.
 Then use Continue to resume.
 
 ## If Black won't start

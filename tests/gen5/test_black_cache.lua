@@ -63,6 +63,21 @@ local railError = "Missing or damaged rail data. Please re-import Black."
 T.eq(Cart.rails, "a/0/7/9", "curved map archive")
 T.raises(function() Cart.cached():member(Cart.rails, 11) end, railError, "old cache asks for rail data")
 T.eq(fs.read(marker), v4, "rail lookup leaves the old marker intact")
+local musicalError = "Missing or damaged Musical data. Please re-import Black."
+local props, joints = "a/0/4/5", "a/0/5/2"
+for _, path in ipairs({props, joints}) do
+  T.raises(function() Cart.cached():archive(path) end, musicalError, "missing Musical archive "..path)
+end
+T.check(Contract.isReady("black") and fs.read(marker)==v4, "Musical lookup preserves legacy cache")
+local lifts, street = "a/1/3/8", "a/1/8/6"
+local fieldErrors = {
+  [lifts] = "Missing or damaged lift data. Please re-import Black.",
+  [street] = "Missing or damaged street data. Please re-import Black.",
+}
+for path, message in pairs(fieldErrors) do
+  T.raises(function() Cart.cached():archive(path) end, message, "old cache missing "..path)
+  T.check(Contract.isReady("black") and fs.read(marker)==v4, "missing "..path.." keeps v4 usable")
+end
 for _,path in ipairs(Cart.optional) do
   local file=Cart.fileFor(path)
   T.check(file and not seen[file],"unique optional file "..path)
@@ -144,10 +159,60 @@ if rom then
   end
   T.eq(#cached:member("a/2/1/4",1),16,"Subway team member")
   T.eq(#cached:member("a/2/1/5",307),10,"Subway boss roster")
+  local Binary = require("src.import.gen5.Binary")
+  local lift = cached:archive(lifts)
+  T.eq(lift.count, 8, "lift model and animation count")
+  for i, size in ipairs({6248,5708,10400,292,292,192,192,2692}) do
+    T.eq(#lift.member(i-1), size, "lift member size "..(i-1))
+  end
+  local crowd = cached:archive(street)
+  T.eq(crowd.count, 7, "street table count")
+  local zones = Binary.reader(crowd.member(5))
+  for i, zone in ipairs({34,32,33,254,0}) do
+    T.eq(zones.u32((i-1)*4), zone, "street zone "..i)
+  end
+  for path, message in pairs(fieldErrors) do
+    local file = prefix .. Cart.fileFor(path)
+    local original = fs.read(file)
+    local chunks, reader = Binary.sections(original, "NARC")
+    -- Break a middle model signature or shorten a street table in the FAT.
+    -- Preserve both the archive length and the declared member count.
+    local entry = chunks.BTAF.offset + 12 + 8
+    local offset = path == lifts and chunks.GMIF.dataOffset + reader.u32(entry) or entry + 4
+    fs.write(file, original:sub(1, offset) .. string.char((reader.u8(offset)-1)%256) .. original:sub(offset+2))
+    local retry = Cart.cached()
+    T.raises(function() retry:archive(path) end, message, "damaged member in "..path)
+    T.check(Contract.isReady("black") and fs.read(marker)==v4, "damage to "..path.." preserves startup")
+    fs.write(file, original)
+    T.eq(retry:member(path, 1), cached:member(path, 1), "repair "..path)
+  end
+  T.eq(cached:archive(props).count, 102, "Musical prop archive")
+  T.eq(#cached:member(props, 101), 3000, "Musical prop records")
+  T.eq(cached:archive(joints).count, 14285, "Musical sprite archive")
+  for _, species in ipairs({1, 499, 649}) do
+    local row = Binary.reader(cached:member(joints, species * 20 + 8))
+    local count = row.u32(0)
+    local remaining = row.size - 4 - 56 * count
+    T.check(count >= 3 and count <= 53 and remaining > 0 and remaining % 20 == 0,
+      "Musical joint row " .. species)
+  end
+  for _, path in ipairs({props, joints}) do
+    local file = prefix .. Cart.fileFor(path)
+    local data = fs.read(file)
+    local fat = Binary.sections(data, "NARC").BTAF
+    local offset = fat.offset + 8
+    -- Keep the file length and container header intact, remove one member.
+    fs.write(file, data:sub(1, offset) .. string.char(data:byte(offset + 1)-1) .. data:sub(offset + 2))
+    local retry = Cart.cached()
+    T.raises(function() retry:archive(path) end, musicalError, "wrong Musical member count "..path)
+    T.check(Contract.isReady("black"), "Musical damage preserves normal play")
+    fs.write(file, data)
+    T.eq(retry:archive(path).count, cached:archive(path).count, "Musical repair "..path)
+  end
   local rails = cached:archive(Cart.rails)
   T.eq(rails.count, 34, "17 path and collision pairs")
   local bytes = fs.read(railFile)
-  local sections, r = require("src.import.gen5.Binary").sections(bytes, "NARC")
+  local sections, r = Binary.sections(bytes, "NARC")
   local function at(i)
     return sections.GMIF.dataOffset + r.u32(sections.BTAF.offset + 12 + i * 8)
   end

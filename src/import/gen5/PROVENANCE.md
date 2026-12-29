@@ -42,6 +42,18 @@ must stop before entering an affected area when its data is unavailable
 and ask the player to re-import Black. Re-importing updates the cache
 without changing save slots or settings.
 
+Musical Dress Up reads its prop records from member 101 of `a/0/4/5`.
+The front sprite's joint markers come from member `species * 20 + 8` of
+`a/0/5/2` for base species. Both archives follow the same optional-at-boot
+rule. Check the selected performer’s joint record before starting Dress Up.
+
+The fifth Gym uses `a/1/3/8` for three models, four material animations and
+one joint animation. Check availability before entering the lift rooms.
+Street crowds use `a/1/8/6` for five tables, the zone list and the model
+records. Both archives are included on every fresh import. An older cache
+can still launch without them. On a missing or damaged archive, prompt
+the player to re-import Black from the same supported cartridge.
+
 Run `luajit tests/gen5/test_black_cache.lua` for the synthetic cache checks.
 Set `BLACK_ROM` to a verified player dump to also run the extraction worker
 entry point with in-memory channels and compare every output to its source.

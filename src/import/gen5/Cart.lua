@@ -40,12 +40,19 @@ Cart.paths = {
   Cart.menuTables, -- machine moves and menu graphics indices from the program
   Cart.sound,
 }
--- Required on fresh imports. Earlier caches can still start and play
--- outside the Battle Subway and curved maps until the player re-imports.
+-- Required on fresh imports. Earlier caches can still play unaffected areas.
 Cart.rails = "a/0/7/9"
-Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails}
-local railSize = 164308
-local railError = "Missing or damaged rail data. Please re-import Black."
+local props, joints = "a/0/4/5", "a/0/5/2"
+local lifts, street = "a/1/3/8", "a/1/8/6"
+Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street}
+local musicalError = "Missing or damaged Musical data. Please re-import Black."
+local layouts = {
+  [Cart.rails] = {size=164308, count=34, message="Missing or damaged rail data. Please re-import Black."},
+  [props] = {size=91248, count=102, message=musicalError},
+  [joints] = {size=8914092, count=14285, message=musicalError},
+  [lifts] = {size=26132, count=8, message="Missing or damaged lift data. Please re-import Black."},
+  [street] = {size=468, count=7, message="Missing or damaged street data. Please re-import Black."},
+}
 local files = {}
 Cart.files = {}
 for _, paths in ipairs({Cart.paths, Cart.optional}) do
@@ -62,7 +69,7 @@ function Cart.fileFor(path) return files[path] end
 Cart.headerBytes = 16
 function Cart.validHeader(path, header, size)
   if type(header) ~= "string" or #header < Cart.headerBytes then return false end
-  if path == Cart.rails and size ~= railSize then return false end
+  if layouts[path] and size ~= layouts[path].size then return false end
   local r = Binary.reader(header)
   local sound = path == Cart.sound
   return r.sub(0, 4) == (sound and "SDAT" or "NARC")
@@ -72,10 +79,7 @@ end
 
 -- IRBO pairs each RL member with a variable-length collision array 17
 -- entries later. Validate the section boundaries before using any counts.
-local function railArchive(bytes)
-  assert(Cart.validHeader(Cart.rails, bytes, #bytes))
-  local archive = Narc.open(bytes)
-  assert(archive.count == 34)
+local function checkRails(archive)
   for index = 0, 16 do
     local path = Binary.reader(archive.member(index))
     local cells = Binary.reader(archive.member(index + 17))
@@ -93,13 +97,32 @@ local function railArchive(bytes)
     end
     assert(pos == cells.size)
   end
+end
+
+local function checkedArchive(path, bytes)
+  assert(Cart.validHeader(path, bytes, #bytes))
+  local archive = Narc.open(bytes)
+  assert(archive.count == layouts[path].count)
+  if path == Cart.rails then checkRails(archive)
+  elseif path == props then assert(#archive.member(101) == 3000)
+  elseif path == lifts then
+    for i = 0, 7 do
+      local member = Binary.reader(archive.member(i))
+      local tag = i < 3 and "BMD0" or i < 7 and "BTA0" or "BCA0"
+      assert(member.sub(0, 4) == tag and member.u32(8) == member.size)
+    end
+  elseif path == street then
+    for i = 0, 4 do assert(#archive.member(i) == 50) end
+    assert(#archive.member(5) == 20 and #archive.member(6) == 80)
+  end
+  -- The Musical checks the selected performer's joint row when dressing it.
   return archive
 end
 
 function Cart.openArchive(path, bytes)
-  if path ~= Cart.rails then return Narc.open(bytes) end
-  local ok, archive = pcall(railArchive, bytes)
-  assert(ok, railError)
+  if not layouts[path] then return Narc.open(bytes) end
+  local ok, archive = pcall(checkedArchive, path, bytes)
+  assert(ok, layouts[path].message)
   return archive
 end
 
@@ -121,12 +144,13 @@ function Cart.cached()
   local fs = require("src.import.CacheFs")
   return Cart.new(function(path)
     local file = assert(files[path], "Unknown Black archive: " .. tostring(path))
-    if path == Cart.rails then
-      -- Read at most one complete rail archive even for a damaged file.
+    local layout = layouts[path]
+    if layout then
+      -- Bound reads even when a damaged file is larger than its declared size.
       local prefix = require("src.core.GameVersion").cachePrefix("black")
-      local bytes, size = fs.readHeaderAt(prefix .. file, railSize)
-      if not bytes and fs.prefix and fs.prefix ~= "" then bytes, size = fs.readHeader(file, railSize) end
-      assert(type(bytes) == "string" and #bytes == size and Cart.validHeader(path, bytes, size), railError)
+      local bytes, size = fs.readHeaderAt(prefix .. file, layout.size)
+      if not bytes and fs.prefix and fs.prefix ~= "" then bytes, size = fs.readHeader(file, layout.size) end
+      assert(type(bytes) == "string" and #bytes == size and Cart.validHeader(path, bytes, size), layout.message)
       return bytes
     end
     local bytes = fs.readActive(file)
