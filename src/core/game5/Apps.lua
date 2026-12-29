@@ -46,21 +46,24 @@ function Apps.useItem(g,id,switchPage)
   local Repel=require("src.core.game5.Repel")
   if Repel.isItem(id) then return Repel.use(g,id) end
   if #p.party==0 or not Inventory.usable(g.cart,id) then return end
-  g.usingPotion=true
-  local index=choose(g,"party")
-  switchPage(g)
-  g.usingPotion=nil
+  local info=Inventory.info(g.cart,id)
+  local index=1
+  if not info.reviveAll then
+    g.usingPotion=true
+    index=choose(g,"party")
+    switchPage(g)
+    g.usingPotion=nil
+  end
   if not index then return end
   local mon=p.party[index]
   local slot
-  local info=Inventory.info(g.cart,id)
-  if info.singlePP or info.machine and #mon.moves==4 then
+  if info.singlePP or info.ppUps or info.machine and #mon.moves==4 then
     slot=require("src.core.game5.menu.Services").move(g,mon,info)
     if not slot then return end
   end
   local ok,reason=Inventory.use(data,p,id,index,slot)
-  if not ok then return g:say(reason or g.text:get(18,91)) end
-  g:say(reason or g.battle:msg(14,387,g.battle:label(mon)))
+  if not ok then return g:say(reason or Inventory.say(data,81)) end
+  g:say(reason)
 end
 
 function Apps.open(g,choice,switchPage)

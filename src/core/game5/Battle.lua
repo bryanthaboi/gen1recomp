@@ -42,7 +42,7 @@ function Battle:heal(p)
   for _,mon in ipairs(p.party) do
     if not mon.egg then mon.hp=mon.maxHp end
     mon.status,mon.sleepTurns=nil,nil
-    for _,move in ipairs(mon.moves) do move.pp=self:move(move.id).pp end
+    for _,move in ipairs(mon.moves) do move.pp=self.data:pp(move) end
   end
 end
 

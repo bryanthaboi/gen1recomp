@@ -40,6 +40,8 @@ function Inventory.remove(p,id,n)
   return true
 end
 
+local function signed(n) return n>127 and n-256 or n end
+
 function Inventory.info(cart,id)
   if not valid(id,626) then return end
   cart.items=cart.items or {}
@@ -49,12 +51,27 @@ function Inventory.info(cart,id)
     local item={price=r.u16(0)*10,pocket=pocket}
     if r.u8(12)==1 then
       item.cure=r.u8(16)
-      item.revive=bit.band(r.u8(17),1)>0
+      item.revive=bit.band(r.u8(17),3)==1
+      item.reviveAll=bit.band(r.u8(17),2)>0
       item.candy=bit.band(r.u8(17),4)>0
       item.stone=bit.band(r.u8(17),8)>0
-      item.hp=(item.revive or bit.band(r.u8(21),4)>0) and r.u8(29) or 0
+      item.hp=(bit.band(r.u8(17),3)>0 or bit.band(r.u8(21),4)>0) and r.u8(29) or 0
       item.singlePP=bit.band(r.u8(21),1)>0
       item.pp=bit.band(r.u8(21),3)>0 and r.u8(30) or 0
+      item.ppUps=bit.band(r.u8(20),64)>0 and 1 or bit.band(r.u8(20),128)>0 and 3 or nil
+      item.pastCap=bit.band(r.u8(22),2)>0
+      for i=1,6 do
+        local flag=i<6 and bit.band(r.u8(21),2^(i+2))>0 or i==6 and bit.band(r.u8(22),1)>0
+        local amount=signed(r.u8(22+i))
+        if flag and amount~=0 then
+          item.effort=item.effort or {}
+          item.effort[i]=amount
+        end
+      end
+      item.friendship={}
+      for i=1,3 do
+        if bit.band(r.u8(22),2^(i+1))>0 then item.friendship[i]=signed(r.u8(30+i)) end
+      end
     end
     if pocket==2 then
       local index=id>=618 and id-618+98 or id-328
@@ -74,7 +91,8 @@ function Inventory.usable(cart,id)
   if own then return own.field~=false end
   if fieldItems[id] or Repel.isItem(id) then return true end
   local i=Inventory.info(cart,id)
-  return i and (i.machine or i.candy or i.stone or i.revive or i.hp and (i.hp>0 or i.pp>0 or i.cure>0))
+  return i and (i.machine or i.candy or i.stone or i.revive or i.reviveAll or i.ppUps or i.effort
+    or i.hp and (i.hp>0 or i.pp>0 or i.cure>0))
 end
 
 function Inventory.list(cart,p)
@@ -147,37 +165,92 @@ function Inventory.hold(cart,p,index,id)
   return true,id and "Item given." or "Returned to the Bag."
 end
 
+-- Bank 157 holds the words of the party screen. The slots are in order.
+function Inventory.say(data,id,...)
+  local slots={...}
+  local line=data.text:get(157,id):gsub("{be01:0}\n?","\f"):gsub("{be%x%x:%d+}","")
+  return (line:gsub("{%x+:(%d+)}",function(n) return tostring(assert(slots[tonumber(n)+1])) end))
+end
+
+local function label(data,mon) return mon.nickname or data:personal(mon.id,mon.form).name end
+
+local function tier(data,mon)
+  local now=mon.friendship or data:personal(mon.id,mon.form).friendship
+  return now,now<100 and 1 or now<200 and 2 or 3
+end
+
+-- Overlay 91 0x021be948. Returns nil if the item can't change this one.
+local function effort(evs,i,amount,past)
+  local now,others=evs[i],0
+  for k=1,6 do if k~=i then others=others+evs[k] end end
+  if amount<0 then return now>0 and math.max(0,now+amount) or nil end
+  if now==255 or now>=100 and not past or now+others>=510 then return end
+  local value=now+amount
+  if value>100 and not past then value=100 end
+  return math.min(value,510-others)
+end
+
+local cures={16,1,8,4,2,2}
+local cured={[1]=71,[2]=45,[4]=47,[8]=48,[16]=46}
+
+-- Overlay 91 0x021bdd78 and 0x021be2b4, with the words from 0x021bc350.
 local function medicine(data,mon,info,slot)
-  if info.revive then
-    if mon.hp~=0 then return false end
-    mon.hp=info.hp==255 and mon.maxHp or math.max(1,math.floor(mon.maxHp/2))
-    mon.status,mon.sleepTurns=nil,nil
-    return true,"Revived!"
-  end
-  if mon.hp==0 then return false end
-  local changed=false
-  if info.pp>0 then
-    for i,move in ipairs(mon.moves) do
-      if not info.singlePP or i==slot then
-        local pp=math.min(move.pp+info.pp,data:move(move.id).pp)
-        if pp>move.pp then changed=true move.pp=pp end
-      end
-    end
-    return changed,changed and "PP restored." or nil
-  end
-  local cures={16,1,8,4,2,2}
+  local name=label(data,mon)
+  local before,changed,words=mon.hp,false,nil
   if mon.status and bit.band(info.cure,cures[mon.status])~=0 then
     mon.status,mon.sleepTurns=nil,nil
-    changed=true
+    changed,words=true,Inventory.say(data,cured[info.cure] or 51,name)
   end
-  if info.hp>0 and mon.hp<mon.maxHp then
-    local hp=info.hp
-    if hp==255 then hp=mon.maxHp
-    elseif hp>=253 then hp=math.max(1,math.floor(mon.maxHp/(hp==254 and 2 or 4))) end
-    mon.hp=math.min(mon.maxHp,mon.hp+hp)
-    return true
+  if info.hp>0 then
+    if (before==0)==(info.revive or info.reviveAll) and mon.hp<mon.maxHp then
+      local hp=info.hp
+      if mon.maxHp==1 then hp=1
+      elseif hp==255 then hp=mon.maxHp
+      elseif hp>=253 then hp=math.floor(mon.maxHp/(hp==254 and 2 or 4)) end
+      mon.hp=math.min(mon.maxHp,before+hp)
+      changed=true
+    end
+    if changed then
+      words=before==0 and Inventory.say(data,50,name) or Inventory.say(data,44,name,mon.hp-before)
+    end
   end
-  return changed,changed and "Status restored." or nil
+  if info.ppUps then
+    local move=mon.moves[slot]
+    if move and (move.ppUps or 0)<3 and data:move(move.id).pp>=5 then
+      local max=data:pp(move)
+      move.ppUps=math.min(3,(move.ppUps or 0)+info.ppUps)
+      move.pp=move.pp+data:pp(move)-max
+      changed,words=true,Inventory.say(data,52,data:move(move.id).name)
+    end
+  elseif info.pp>0 then
+    for i,move in ipairs(mon.moves) do
+      if not info.singlePP or i==slot then
+        local pp=math.min(move.pp+info.pp,data:pp(move))
+        if pp>move.pp then changed,move.pp=true,pp end
+      end
+    end
+    if changed then words=Inventory.say(data,49) end
+  end
+  local friendship,at=tier(data,mon)
+  local gain=info.friendship[at] or 0
+  if info.effort and not (mon.id==292 and info.effort[1]) then
+    local evs={0,0,0,0,0,0}
+    for i=1,6 do evs[i]=mon.evs and mon.evs[i] or 0 end
+    for i,amount in pairs(info.effort) do
+      local had,value=evs[i],effort(evs,i,amount,info.pastCap)
+      local stat=data.text:get(180,i-1)
+      if value then
+        evs[i],mon.evs,changed=value,evs,true
+        words=amount>0 and Inventory.say(data,55,name,stat) or Inventory.say(data,friendship==255 and 84 or 83,name,stat)
+      elseif amount<0 and had==0 and friendship<255 and gain>0 then
+        changed,words=true,Inventory.say(data,85,name,stat)
+      end
+    end
+    require("src.core.game5.Progression").refresh(data,mon)
+  end
+  if not changed then return false end
+  if gain~=0 then require("src.core.game5.Friendship").change(data.game,mon,"item",gain) end
+  return true,words
 end
 
 function Inventory.learns(cart,species,id)
@@ -193,14 +266,38 @@ function Inventory.use(data,p,id,index,slot)
   local info=Inventory.info(data.cart,id)
   local Progression=require("src.core.game5.Progression")
   if info.machine then
-    if not Inventory.learns(data.cart,mon.id,id) then return false,"Can't learn that move." end
-    return Progression.learn(data,mon,info.machine,slot)
+    local name,move=label(data,mon),data:move(info.machine).name
+    for _,known in ipairs(mon.moves) do
+      if known.id==info.machine then return false,Inventory.say(data,43,name,move) end
+    end
+    if not Inventory.learns(data.cart,mon.id,id) then return false,Inventory.say(data,42,name,move) end
+    local old=#mon.moves==4 and mon.moves[slot]
+    local ok,reason=Progression.learn(data,mon,info.machine,slot)
+    if not ok then return ok,reason end
+    return true,(old and Inventory.say(data,40,name,data:move(old.id).name).."\f" or "")..Inventory.say(data,41,name,move)
   end
   local ok,reason
+  if info.reviveAll then
+    local lines={}
+    for _,other in ipairs(p.party) do
+      if not other.egg and other.hp==0 then
+        local done,line=medicine(data,other,info)
+        if done then lines[#lines+1]=line end
+      end
+    end
+    if #lines==0 then return false end
+    Inventory.remove(p,id)
+    return true,table.concat(lines,"\f")
+  end
   if info.stone then
     ok,reason=Progression.evolve(data,p,mon,{item=id})
     if ok then reason="Evolved into "..data:personal(mon.id).name.."!" end
-  elseif info.candy then ok,reason=Progression.level(data,p,mon)
+  elseif info.candy then
+    local _,at=tier(data,mon)
+    ok,reason=Progression.level(data,p,mon)
+    if ok and info.friendship[at] then
+      require("src.core.game5.Friendship").change(data.game,mon,"item",info.friendship[at])
+    end
   else ok,reason=medicine(data,mon,info,slot) end
   if ok then Inventory.remove(p,id) end
   return ok,reason
