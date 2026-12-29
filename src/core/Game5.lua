@@ -36,6 +36,7 @@ local Services = require("src.core.game5.Services")
 local Profile = require("src.core.game5.Profile")
 local Persistence = require("src.core.game5.Persistence")
 local Lifecycle = require("src.core.game5.Lifecycle")
+local Ride = require("src.core.game5.field.Ride")
 local WeatherView = require("src.core.game5.field.WeatherView")
 local DSHooks = require("src.mods.DSHooks")
 local unpack = table.unpack or unpack
@@ -239,6 +240,7 @@ function Game5:place(target)
   p.liftHeight = p.map=="zone:97" and (target.liftHeight or p.liftHeight) or nil
   self.banner, self.steps = self.time, 0
   self.crossed=target.seamless
+  Ride.arrive(self)
   local reloaded = Lifecycle.warped(self,from)
   self:scene("field")
   if reloaded then reloaded() end
@@ -553,7 +555,7 @@ function Game5:walk(dir)
   end
   if kind=="floor" or kind=="grass" then
     if kind=="grass" then self.audio:effect(1657) end
-    local running=Input:isDown("b")
+    local running=not p.cycling and Input:isDown("b")
     local sand=RelicCastle.uses(p)
     local from = (sand or ledge or p.map=="zone:155" or p.map=="zone:208" or IceGym.uses(p) or usesPaths(p))
       and {x=p.x,y=p.y,upper=p.upper,rail=p.rail} or nil
@@ -564,7 +566,7 @@ function Game5:walk(dir)
     end
     -- One input and one landing. Interpolate over both tiles at walking speed.
     local distance = ledge and 2 or 1
-    local duration=DSWorld.speed(self,distance*(running and 0.095 or 0.16),{onBike=false,
+    local duration=DSWorld.speed(self,distance*(p.cycling and 2/30 or running and 0.095 or 0.16),{onBike=p.cycling==true,
       surfing=p.services~=nil and p.services.surf==p.map,running=running,dir=dir})
     self.motion = {x=-d[1]*distance,y=-d[2]*distance,from=from,elapsed=0,
       duration=duration,kind=kind,ledge=ledge}
@@ -899,6 +901,7 @@ function Game5:step(dt)
   if self.audio.roadMovement then self.audio:roadMovement(dt,self.motion~=nil) end
   require("src.core.game5.audio.Layers").update(self.audio,dt)
   WeatherView.update(self,dt)
+  if self.background=="field" then Ride.update(self,dt) end
   if self.background=="opening" then
     if self.time>=Opening.duration then openTitle(self)
     else self:music(Opening.music(self.time)) end

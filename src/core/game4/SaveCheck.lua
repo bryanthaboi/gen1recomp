@@ -15,6 +15,34 @@ local Loan = require("src.core.game4.field.Loan")
 local Roamer = require("src.core.game4.field.Roamer")
 local SaveCheck = {}
 
+local function bounds(cart,record)
+  local total=Rules.mon(cart,record.species,record.level,{},{}).growth.u32
+  return total(record.level*4),record.level<100 and total((record.level+1)*4)-1 or total(400)
+end
+
+local function refit(cart,record)
+  if type(record)~="table" or record.egg or not record.species or not record.level then return end
+  local spare={}
+  for key,value in pairs(record) do spare[key]=value end
+  spare.pp={}
+  for key,left in pairs(record.pp or {}) do spare.pp[key]=left end
+  local mon=Roster.mon(cart,spare)
+  if record.maxHp and record.maxHp~=mon.maxHp then
+    if record.hp and record.hp>0 and record.maxHp>0 then
+      record.hp=math.max(1,math.min(mon.maxHp,math.ceil(record.hp*mon.maxHp/record.maxHp)))
+    end
+    record.maxHp=mon.maxHp
+  end
+  for _,move in ipairs(mon.moves) do
+    local left=record.pp and record.pp[move.key]
+    if left then record.pp[move.key]=math.min(left,move.maxPP) end
+  end
+  if record.experience then
+    local low,high=bounds(cart,record)
+    record.experience=math.max(low,math.min(high,record.experience))
+  end
+end
+
 -- What every New Game, Continue and door does to the player.
 function SaveCheck.prepare(cart,p)
   Profile.prepare(p)
@@ -22,6 +50,12 @@ function SaveCheck.prepare(cart,p)
   for _,records in ipairs({p.party,p.box}) do
     for _,record in ipairs(records) do Identity.prepare(cart,record) end
   end
+  if cart and cart.edits or p.contentEdited then
+    for _,records in ipairs({p.party or {},p.box or {},p.daycare and p.daycare.mons or {}}) do
+      for _,record in ipairs(records) do refit(cart,record) end
+    end
+  end
+  p.contentEdited=cart and cart.edits and true or nil
   DayCare.prepare(cart,p)
   Loan.recognize(cart,p)
   Roster.prepare(cart,p)
@@ -154,8 +188,7 @@ local function pokemon(cart,record,path)
   -- Boxed and boarded Pokémon may have no experience. It is then the least
   -- their level needs.
   if record.experience and not record.egg then
-    local total=Rules.mon(cart,record.species,record.level,{},{}).growth.u32
-    local low,high=total(record.level*4),record.level<100 and total((record.level+1)*4)-1 or total(400)
+    local low,high=bounds(cart,record)
     field(integer(record.experience,low,high),"experience",
       ("must be %d to %d at level %d, not %d"):format(low,high,record.level,record.experience))
   end
@@ -167,7 +200,8 @@ local function pokemonLists(cart,p)
   if daycare~=nil and type(daycare)~="table" then stop({"daycare"},"is not a table") end
   -- Each list with its size and what Continue needs there or puts there.
   for _,list in ipairs({{"party",p.party,6,{"hp","maxHp","pp","experience"}},{"box",p.box,540,{"hp","pp"}},
-      {"daycare",daycare and daycare.mons,2,{}}}) do
+      {"daycare",daycare and daycare.mons,2,{}},
+      {"globalTerminal",p.globalTerminal and p.globalTerminal.gts and {p.globalTerminal.gts.mon},1,{}}}) do
     local name,records,max,needed=unpack(list,1,4)
     if records~=nil then
       if type(records)~="table" then stop({name},"is not a list") end

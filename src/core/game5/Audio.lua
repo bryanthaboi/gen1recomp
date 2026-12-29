@@ -28,6 +28,7 @@ local function musicalReward(self, id)
 end
 local function sequenceId(self, names, key)
   local profile = self.profile
+  if DSAudio.own(key) then return key end
   if type(key) == "number" and key % 1 == 0 then
     if key >= 1000 and key <= profile.lastSong then return key end
     if names == effects and (musicalReward(self,key)
@@ -93,7 +94,7 @@ function Audio:play(map, immediate)
   if self.suspended and self.suspended.id == id and not immediate then
     song = self.suspended.song
   else
-    local ok, nextSong = pcall(Sequence.new, self.archive, id, self.linearPan)
+    local ok, nextSong = pcall(DSAudio.sequence, self, "music", id, Sequence.new, self.linearPan)
     if not ok then
       print(self.profile.name .. " song unavailable: " .. tostring(nextSong))
       return
@@ -184,7 +185,7 @@ local function footstep(id)
 end
 
 local function effectSequence(self, id)
-  local seq = Sequence.new(self.archive, id, self.linearPan)
+  local seq = DSAudio.sequence(self, "sfx", id, Sequence.new, self.linearPan)
   -- PlaySEWithFieldBank uses outdoor instruments for flowing water and
   -- Sprout Tower's own bank for its pillar, even when music is muted.
   if id == 2132 then seq.bank = select(2, self.archive:sequence(music[60]))
@@ -366,7 +367,7 @@ local cryPitch = {[5]=-224, [7]=-128, [8]=60, [10]=-44, [11]=-96, [12]=-96}
 local cryLimit = {[1]=20, [7]=11, [8]=60, [9]=13, [10]=100, [12]=20}
 
 local function makeCry(self, species, pattern, pitch)
-  local bytes, rate = self.archive:cry(species)
+  local bytes, rate = DSAudio.cry(self, species)
   if pattern == 9 then rate = 13379 end
   local ticks = cryLimit[pattern]
   local samplesPerTick = rate * pitch / 30

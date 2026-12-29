@@ -52,6 +52,11 @@ local leaderVictory = {
 -- These are the classes with their own victory music.
 function Trainer.league(class) return leaderVictory[class]==true end
 
+function Trainer.baseMoney(cart,id,class)
+  local own=cart.words and cart.words.baseMoney
+  return own and own[id] or prize[class] or 4
+end
+
 function Trainer.class(cart,id) return Binary.reader(cart:member("a/0/5/5",id)).u8(1) end
 
 function Trainer.isDouble(cart,id)
@@ -153,7 +158,7 @@ function Trainer.load(cart,p,id)
     trainer.party[i]=mon
   end
   trainer.party=DSHooks.trainerParty(DSHooks.owner(p),class,id,trainer.party)
-  trainer.prize=trainer.party[#trainer.party].level*4*(double and 2 or 1)*(prize[class] or 4)
+  trainer.prize=trainer.party[#trainer.party].level*4*(double and 2 or 1)*Trainer.baseMoney(cart,id,class)
   return trainer
 end
 
