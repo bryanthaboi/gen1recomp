@@ -271,6 +271,20 @@ rustle, dust may rise in a cave, the water may ripple, or a shadow may
 pass over a bridge. Step in for a rarer Pokémon, or for an item in the
 dust and the shadows. The spot goes away if you fight elsewhere or leave.
 
+## Summary
+
+Choose **Summary** on a Pokémon in the party, or in the PC. **Left** and
+**Right** turn the pages: info, moves and stats, then Ribbons once it has
+one. **Up** and **Down** show the Pokémon before and after it.
+
+On the moves page, press **A** to read about each move. Press **A** on a
+move and **A** on another to trade their places, or drag one onto the
+other. On the Ribbons page, press **A** to read about each Ribbon. **Start**
+or the cross closes the party too.
+
+The upper screen holds part of each page. With one screen, press **Select**
+or tap the Pokémon to see it, and again to go back.
+
 ## Ready button
 
 Press **Y** in the field to open your list of shortcuts, on the keyboard
@@ -278,7 +292,8 @@ or a controller. With one shortcut it is used at once. On a touch screen,
 open the field menu and tap **Y** in its footer.
 
 To add or remove a shortcut, press **Y** or tap the box on the pages of
-the Bag, the Pokédex list, the Trainer Card and the Options. In the Key
+the Bag, the Summary, the Pokédex list, the Trainer Card and the
+Options. In the Key
 Items, the Bicycle, the Town Map and the Vs. Recorder have boxes of their
 own. The list is saved. Press **Select** on it to move an entry.
 
