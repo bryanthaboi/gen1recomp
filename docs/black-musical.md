@@ -56,7 +56,8 @@ A last-second Appeal can still score during the finale.
 ## Results and saves
 
 The owner comments on every performer, from last place to first. Then
-you see the photo of the show and can hang it in the lobby. Look at the
+you see the photo of the show, with your Props at the angle you gave them,
+and can hang it in the lobby. Look at the
 frame on the lobby's back wall to see it again.
 
 All four performers are ranked. Each show's style weights and

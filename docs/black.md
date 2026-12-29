@@ -121,8 +121,11 @@ go in a Box.
 marked NEW!, and the save remembers which ones you opened.
 
 **Trash** in the Bag throws an item away. Up and Down change the amount by
-one, Left and Right by ten. TMs, HMs and Key Items have no Trash. On a
-single screen, press **Select** on the item instead.
+one, Left and Right by ten. TMs, HMs and Key Items have no Trash.
+
+Press **Start** in the Bag, or tap the green icon, to sort the pocket. Press
+**Select** to pick up an item, move it with Up and Down and press **A** to
+put it down. TMs, HMs and Berries keep their own order.
 
 Pokérus can turn up after a battle, reach the Pokémon next to its carrier
 and wear off as the days pass. Saves keep the strain and the days left.
