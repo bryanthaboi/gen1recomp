@@ -21,8 +21,8 @@ A mod that lists only `heartgold` does not run on SoulSilver.
 
 ## World calls
 
-`mod.world` has six calls that only these games have: `describe`, `bag`,
-`useItem`, `picture`, `townMap` and `isBusy`. HeartGold also has `gear`,
+`mod.world` has eight calls that only these games have: `describe`, `bag`,
+`useItem`, `picture`, `townMap`, `isBusy`, `clock` and `weeklyEvents`. HeartGold also has `gear`,
 `openGear` and `tuneRadio`; Black has no Pokégear. They are described under
 [World and party](mod-api-ds.md#world-and-party).
 

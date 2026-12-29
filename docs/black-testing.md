@@ -273,9 +273,6 @@ shortcut directly from source and packaged builds.
   and complete postgame exploration remain unverified. The castle
   effect can look dark at its peak. Exact display timing and audio on
   hardware remain unverified.
-* **Raw `.sav` files.** Existing 512 KiB cartridge `.sav` files are not
-  imported, converted or exported; Black preserves existing files
-  untouched.
 * **Offline vs linked features.** Second-console local wireless,
   IR Trade, Xtransceiver, Entralink missions, Pass Powers, live
   transfer receiving, wireless Multi Train partners, two-player Musicals and online
