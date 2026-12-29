@@ -45,7 +45,8 @@ function Services.tap(g,x,y)
   if s.screen then return s.screen.tap(g,x,y) end
   if y>=168 then
     if x>=184 then return g:press("b") end
-    return g:press(x<92 and "left" or "right")
+    if #s.rows>6 then return g:press(x<92 and "left" or "right") end
+    return
   elseif y>=24 then
     local i=first(s)+math.floor(y/24)-1
     if s.rows[i] then s.index=i return g:press("a") end
@@ -125,20 +126,39 @@ function Services.party(g,index)
   if not mon then return end
   local rows=mon.egg and {"Switch"} or {"Switch","Give item","Take item"}
   if mon.item and mon.item>0 then rows[3]="Take "..g.text:get(54,mon.item) end
-  if not mon.egg and require("src.core.game5.Services").canUse(p,19) then rows[4]="Fly" end
+  local field=require("src.core.game5.Services")
+  local moves=require("src.core.game5.field.FieldMoves")
   local names,native={"SWITCH","GIVE","TAKE"},{}
-  for i,label in ipairs(rows) do native[i]={action=names[i],move=i==4 and 19 or nil,label=label,place=i} end
-  local custom=DSMenus.party(g,native,mon,function(move) return move==19 end)
-  for i,row in ipairs(custom or {}) do rows[i]=row.label end
-  for i=custom and #custom+1 or #rows+1,#rows do rows[i]=nil end
-  local action=choose(g,g.battle:label(mon),rows)
-  if not action then return end
-  local picked=custom and custom[action]
-  if picked then
-    if picked.onSelect then return picked.onSelect(mon,g) end
-    action=picked.move and 4 or picked.native.place
+  local function add(label,action,move)
+    rows[#rows+1]=label
+    native[#rows]={action=action,move=move,label=label,place=#rows}
   end
-  if action==4 then return Services.fly(g) end
+  for i,label in ipairs(rows) do native[i]={action=names[i],label=label,place=i} end
+  if not mon.egg then
+    add("Summary","SUMMARY")
+    for _,slot in ipairs(mon.moves or {}) do
+      local id=slot.id
+      if moves.supports(id) and field.canUse(p,id) then add(g.battle:move(id).name,nil,id) end
+    end
+    -- Keep Up from Switch as the party-wide Fly shortcut.
+    if field.canUse(p,19) then add("Fly",nil,19) end
+  end
+  local custom=DSMenus.party(g,native,mon,function(id)
+    return id==19 or moves.supports(id) and field.canUse(p,id)
+  end)
+  if custom then
+    rows={}
+    for i,row in ipairs(custom) do rows[i]=row.label end
+  end
+  local selected=choose(g,g.battle:label(mon),rows)
+  if not selected then return end
+  local picked=(custom or native)[selected]
+  if picked.onSelect then return picked.onSelect(mon,g) end
+  if picked.move==19 then return Services.fly(g) end
+  if picked.move then return moves.use(g,picked.move) end
+  local row=picked.native or picked
+  if row.action=="SUMMARY" then return require("src.core.game5.menu.Summary").open(g,mon) end
+  local action=row.place
   if action==1 then
     local other=pickMon(g,0)
     if other then
@@ -167,11 +187,13 @@ end
 function Services.pc(g)
   local p=g.player
   while true do
-    local option=choose(g,"Storage",{"Deposit","Withdraw","Exchange","Move between boxes"})
+    local option=choose(g,"Storage",{"Deposit","Withdraw","Exchange","Move between boxes","Summary"})
     if not option then return end
     local from=option==1 and 0 or pickBox(g)
     local i=from and pickMon(g,from)
-    if i then
+    if i and option==5 then
+      require("src.core.game5.menu.Summary").open(g,p.boxes[from][i])
+    elseif i then
       local to,j
       if option==2 then to,j=0,#p.party+1
       elseif option==3 then to,j=0,pickMon(g,0)

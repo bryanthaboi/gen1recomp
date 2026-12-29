@@ -405,7 +405,7 @@ local function fly(g,input,id)
   press("tab")
   awaitMode("services")
   press("up")
-  assert(g.service.index==4)
+  assert(g.service.rows[g.service.index]=="Fly")
   press("z")
   local stops=field.destinations(g)
   local listed=false

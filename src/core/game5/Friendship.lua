@@ -9,10 +9,10 @@ local tiers={walk={2,2,1},leader={5,4,3}} -- 0x0209e465 and 0x0209e462
 local leaders={[10]=true,[11]=true,[12]=true,[19]=true,[20]=true,[21]=true,[22]=true,[23]=true,
   [54]=true,[55]=true,[56]=true,[78]=true,[79]=true,[80]=true,[81]=true,[89]=true}
 
-function Friendship.raise(g,mon,event)
+function Friendship.raise(g,mon,event,bonuses)
   if mon.egg then return end
   local now=mon.friendship or g.battle.data:personal(mon.id,mon.form).friendship
-  local gain=tiers[event][now<100 and 1 or now<200 and 2 or 3]
+  local gain=(bonuses or tiers[event])[now<100 and 1 or now<200 and 2 or 3]
   if mon.ball==11 then gain=gain+1 end
   local zone=g.field and g.field.zone and g.field:zone(g.player.map)
   if zone and zone.place and zone.place~=0 and zone.place==mon.metLocation then gain=gain+1 end

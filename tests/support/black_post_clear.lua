@@ -57,14 +57,17 @@ local function east(g,input)
     press("tab")
     awaitMode("services")
     press("up")
-    assert(g.service.index==4)
+    assert(g.service.rows[g.service.index]=="Fly")
     press("z")
     local stops=field.destinations(g)
-    for _=1,#stops do
-      if stops[g.service.index].zone==id then break end
-      press("down")
+    local listed=false
+    for _,stop in ipairs(stops) do listed=listed or stop.zone==id end
+    assert(listed)
+    for _,place in ipairs(g.service.places) do
+      if place.zone==id then g.service.cx,g.service.cy=place.snapX,place.snapY end
     end
-    assert(stops[g.service.index].zone==id)
+    for _=1,8 do g:update(1/60) end
+    assert(g.service.place.zone==id)
     press("z")
     wait()
     input.check("Fly")

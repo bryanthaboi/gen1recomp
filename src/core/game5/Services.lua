@@ -69,13 +69,20 @@ local function destination(field,z)
   return false
 end
 
+local function water(attr)
+  return attr==63 or attr==67
+end
+
 function Services.visit(g,now)
   local p=g.player
   local s=clock(p,now)
   g.season=p.season
-  if s.surf and s.surf~=p.map then s.surf=nil end
+  if g.field.litMap~=p.map then g.field.litMap=nil end
+  if s.surf and (s.surf~=p.map or p.rail~=nil or g.field.attribute and p.x and p.y
+      and not water(g.field:attribute(p,p.x,p.y))) then s.surf=nil end
   if s.strength~=p.map then s.strength=nil end
   local z=g.field.zone and g.field:zone(p.map)
+  if s.dive and g.field.zone and (not z or z.id<241 or z.id>248) then s.dive=nil end
   if not z or not z.warps then return end
   -- Overlay 10 +0x9204 runs on every change of zone.
   if g.roamZone and g.roamZone~=z.id then require("src.core.game5.field.Roamers").moveAll(g) end
@@ -125,26 +132,25 @@ end
 -- These transfers bypass Script.enter. Clear map-local state only after
 -- checking the destination and getting any required confirmation.
 local function travel(g,target)
-  if target.map~=g.player.map then require("src.core.game5.script.Script").resetLocal(g.player) end
+  local p=g.player
+  if p.services then p.services.surf=nil end
+  if target.map~=p.map then require("src.core.game5.script.Script").resetLocal(p) end
   g:place(target)
   return true
 end
 
-function Services.fly(g,id)
+local function arrive(g,id)
   local p=g.player
-  if not Services.canUse(p,19) then return false end
-  local open=false
-  for _,place in ipairs(Services.destinations(g)) do open=open or place.zone==id end
-  if not open then return false end
   local from=g.field:zone(p.map)
   local map=g.field:mapName(id)
   local z=g.field:zone(map)
   -- Overlay 10 0x0215e908.
-  if not from or not from.fly then return false end
+  if not z or not from or not from.fly then return false end
   -- Header +0x24 is a rail in Castelia City and Victory Road.
   local rail=g.field.isRailMap and g.field:isRailMap(map)
+  local services=p.services and setmetatable({surf=false,dive=false},{__index=p.services}) or nil
   local landing={map=map,rail=rail and z.x or nil,x=rail and z.startHeight or z.x,y=z.y,dir="down",stage=p.stage,flags=p.flags,vars=p.vars,
-    townMap=p.townMap,services=p.services}
+    townMap=p.townMap,services=services,season=p.season,postgame=p.postgame}
   local tile=g.field:tile(landing,landing.x,landing.y)
   if tile~="floor" and tile~="grass" then return false end
   if z.id==136 and map~=p.map then
@@ -162,18 +168,36 @@ function Services.fly(g,id)
   return travel(g,landing)
 end
 
+function Services.fly(g,id)
+  local p=g.player
+  if not Services.canUse(p,19) then return false end
+  local open=false
+  for _,place in ipairs(Services.destinations(g)) do open=open or place.zone==id end
+  if not open then return false end
+  return arrive(g,id)
+end
+
+function Services.teleport(g)
+  local p=g.player
+  if not Services.canUse(p,100) then return false end
+  local id=require("src.core.game5.field.ReturnPoints").outside(g.field,p)
+  if not id then return false end
+  return arrive(g,id)
+end
+
 -- Keep the entrance through deeper floors. Resolve the return anchor again
 -- at use time, since a script may have changed the landing tile.
-function Services.escape(g)
+function Services.escape(g,dig)
   local p=g.player
   local exit=state(p).escape
   local inventory=require("src.core.game5.Inventory")
   local target=exit and g.field:warp(p,exit.zone,exit.anchor)
-  if not target or inventory.count(p,78)==0 then
+  if not target or dig and not Services.canUse(p,91) or not dig and inventory.count(p,78)==0 then
     g:say("You can't use that here.")
     return false
   end
-  if not g:ask("Use the Escape Rope?") or not inventory.remove(p,78) then return false end
+  if not g:ask(dig and "Use Dig?" or "Use the Escape Rope?") then return false end
+  if not dig and not inventory.remove(p,78) then return false end
   return travel(g,target)
 end
 
@@ -259,15 +283,94 @@ end
 local function push(g,obj,dx,dy)
   local p=g.player
   local x,y=obj.x+dx,obj.y+dy
+  if g.field:objectAt(p,x,y) then return false end
   local tile=g.field:tile(p,x,y)
-  local hole=g.field:attribute(p,x,y)==29
-  if tile~="floor" and not hole or not Services.canUse(p,70) then return end
+  local emptyHole=tile=="wall" and g.field:attribute(p,x,y)==29
+  if tile~="floor" and not emptyHole or not Services.canUse(p,70) then return false end
   local s=state(p)
-  if s.strength~=p.map and not move(g,70) then return end
+  if s.strength~=p.map and not move(g,70) then return false,"cancelled" end
   s.strength=p.map
   local change=object(g,obj)
-  change.x,change.y,change.sunk=x,y,hole
+  change.x,change.y,change.sunk=x,y,emptyHole
   DSWorld.boulder(g,obj.id,x,y)
+  return true
+end
+
+local function probeTile(field,p,x,y,surf)
+  local services=setmetatable({surf=surf or false,dive=false},{__index=state(p)})
+  local probe=setmetatable({x=x,y=y,services=services},{__index=p})
+  return field:tile(probe,x,y)
+end
+
+-- Both A and the party command use the same obstacle and landing checks.
+-- An explicit move must never activate a different interaction.
+local function obstacle(g,obj,attr,x,y,dx,dy,wanted)
+  local p,field=g.player,g.field
+  if (not wanted or wanted==15) and obj and obj.script==10004 and obj.model==108 then
+    if move(g,15) then
+      object(g,obj).cut=true
+      return true
+    end
+    return false,"cancelled"
+  elseif (not wanted or wanted==70) and obj and obj.script==10000 and (obj.model==8195 or obj.model==8197) then
+    local ok,why=push(g,obj,dx,dy)
+    if ok then return true end
+    return false,why or "handled"
+  elseif (not wanted or wanted==291) and (wanted==291 or not obj) and not p.upper and state(p).surf==p.map then
+    local z=field:zone(p.map)
+    if z and require("src.core.game5.field.Dive").spot(z.id,p.x,p.y) then
+      if not move(g,291) then return false,"cancelled" end
+      require("src.core.game5.field.Dive").descend(g)
+      return true
+    elseif wanted==291 then return false end
+  end
+  if (not wanted or wanted==127) and not obj and not p.upper and attr==64 and dy~=0 and state(p).surf==p.map then
+    -- Cross only a continuous waterfall with a clear, surfable far end.
+    local ty=y
+    repeat
+      if field:objectAt(p,x,ty) then return false end
+      ty=ty+dy
+      if ty<0 or ty>1023 then return false end
+    until field:attribute(p,x,ty)~=64
+    if not water(field:attribute(p,x,ty)) or field:objectAt(p,x,ty) or field:tile(p,x,ty)~="floor" then
+      return false
+    end
+    if move(g,127) then
+      p.y=ty
+      return true
+    end
+    return false,"cancelled"
+  elseif (not wanted or wanted==57) and not obj and not p.upper and (attr==68 or water(attr)) then
+    local s=state(p)
+    if s.dive then return false end
+    local tx,ty=x,y
+    if attr==68 then tx,ty=x+dx,y+dy end
+    local target=field:attribute(p,tx,ty)
+    if not target or field:objectAt(p,tx,ty) then return false end
+    if s.surf==p.map then
+      if wanted==57 or water(target) then return false end
+      local tile=probeTile(field,p,tx,ty,false)
+      if tile~="floor" and tile~="grass" then return false end
+      p.x,p.y,s.surf=tx,ty,nil
+      require("src.core.game5.field.Ride").tune(g)
+      return true
+    elseif not s.surf and water(target) then
+      if probeTile(field,p,tx,ty,p.map)~="floor" then return false end
+      if not move(g,57) then return false,"cancelled" end
+      p.x,p.y,s.surf,p.cycling=tx,ty,p.map,nil
+      require("src.core.game5.field.Ride").tune(g)
+      return true
+    end
+  end
+  return false
+end
+
+function Services.obstacle(g,id)
+  local p,field=g.player,g.field
+  if p.rail~=nil then return false end
+  local x,y=require("src.core.game5.field.Rails").adjacent(p.x,p.y,p.dir)
+  if not x then return false end
+  return obstacle(g,field:objectAt(p,x,y),field:attribute(p,x,y),x,y,x-p.x,y-p.y,id)
 end
 
 local desks={["zone:67"]=true,["zone:68"]=true,["zone:69"]=true,["zone:70"]=true,
@@ -308,28 +411,10 @@ function Services.interact(g,kind,x,y)
   elseif obj and obj.model==77 and field:zone(p.map).area==211
     and not require("src.core.game5.script.Shops").available(g.cart) then
     require("src.core.game5.Apps").shop(g)
-  elseif obj and obj.script==10004 and obj.model==108 then
-    if move(g,15) then object(g,obj).cut=true end
-  elseif obj and obj.script==10000 and (obj.model==8195 or obj.model==8197) then
-    push(g,obj,dx,dy)
-  elseif state(p).surf==p.map and require("src.core.game5.field.Dive").spot(field:zone(p.map).id,p.x,p.y) then
-    if not move(g,291) then return true end
-    require("src.core.game5.field.Dive").descend(g)
-  elseif not obj and (attr==68 or attr==63) then
-    local s=state(p)
-    local tx,ty=x,y
-    if attr==68 then tx,ty=x+dx,y+dy end
-    local target=field:attribute(p,tx,ty)
-    if field:objectAt(p,tx,ty) then return true end
-    local tile=field:tile(p,tx,ty)
-    if s.surf==p.map and (tile=="floor" or tile=="grass") and target~=63 then
-      p.x,p.y,s.surf=tx,ty,nil
-      require("src.core.game5.field.Ride").tune(g)
-    elseif not s.surf and target==63 and move(g,57) then
-      p.x,p.y,s.surf,p.cycling=tx,ty,p.map,nil
-      require("src.core.game5.field.Ride").tune(g)
-    end
-  else return false end
+  else
+    local ok,why=obstacle(g,obj,attr,x,y,dx,dy)
+    return ok or why=="cancelled" or why=="handled"
+  end
   return true
 end
 

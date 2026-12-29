@@ -4,7 +4,7 @@ local Art=require("src.core.game4.UiArt")
 local Services=require("src.core.game5.menu.Services")
 local Inventory=require("src.core.game5.Inventory")
 local DSMenus=require("src.mods.DSMenus")
-local Ready={limit=25,over=true,quiet=true,items={[450]=0,[442]=1,[465]=2},bag=10,dex=15,card=21,options=24}
+local Ready={limit=25,over=true,quiet=true,items={[450]=0,[442]=1,[465]=2,[447]=4},bag=10,dex=15,card=21,options=24}
 local floor,min,max=math.floor,math.min,math.max
 local path="a/1/2/8"
 local missing="Missing or damaged Ready button data. Please re-import Black."
@@ -122,9 +122,9 @@ local ink={[0]={color={245/255,245/255,245/255},shadow={128/255,128/255,128/255}
   {color={21/255,21/255,245/255},shadow={11/255,21/255,96/255}}}
 
 local function line(g,id,y,active)
-  local x,tint=21,0
+  local x=21
   for tag,part in ("{ff00:0}"..g.text:get(173,id)):gmatch("{ff00:(%d)}([^{]*)") do
-    tint=tonumber(tag)
+    local tint=tonumber(tag)
     if active and tint==2 then tint=0 end
     g.font:draw(part,x,y,ink[tint])
     x=x+g.font:width(part)

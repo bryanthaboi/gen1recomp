@@ -26,7 +26,7 @@ function Inventory.add(p,id,n)
   if n==nil then n=1 end
   if not valid(id,626) or not valid(n,999) then return false,"Invalid item or amount." end
   local nextCount=Inventory.count(p,id)+n
-  local unique=id==442 or id==621 or id==626 or id>=328 and id<=425 or id>=618 and id<=620
+  local unique=id==447 or id==442 or id==621 or id==626 or id>=328 and id<=425 or id>=618 and id<=620
   if nextCount>(unique and 1 or 999) then return false,"No room in the Bag." end
   set(p,id,nextCount)
   return true
@@ -48,6 +48,18 @@ function Inventory.info(cart,id)
     local pocket=bit.band(bit.rshift(r.u16(8),7),7)
     local item={price=r.u16(0)*10,pocket=pocket}
     if r.u8(12)==1 then
+      -- Effort flags start at bit 3 and cross the byte boundary for
+      -- Sp. Def. Wings have the additional "past 100" bit.
+      local flags=r.u16(21)
+      for stat=1,6 do
+        local gain=r.u8(22+stat)
+        if bit.band(flags,2^(stat+2))~=0 and gain>0 and gain<128 then
+          item.stat,item.ev=stat,gain
+          item.cap=bit.band(flags,0x200)~=0 and 255 or 100
+          item.friendship={r.u8(31),r.u8(32),r.u8(33)}
+          break
+        end
+      end
       item.cure=r.u8(16)
       item.revive=bit.band(r.u8(17),1)>0
       item.candy=bit.band(r.u8(17),4)>0
@@ -69,9 +81,9 @@ end
 function Inventory.usable(cart,id)
   local own=require("src.mods.DSMechanics").itemEffect(id)
   if own then return own.field~=false end
-  if id==78 or id==442 or id==450 or id==465 or Repel.isItem(id) then return true end
+  if id==78 or id==447 or id==442 or id==450 or id==465 or Repel.isItem(id) then return true end
   local i=Inventory.info(cart,id)
-  return i and (i.machine or i.candy or i.stone or i.revive or i.hp and (i.hp>0 or i.pp>0 or i.cure>0))
+  return i and (i.machine or i.ev or i.candy or i.stone or i.revive or i.hp and (i.hp>0 or i.pp>0 or i.cure>0))
 end
 
 function Inventory.list(cart,p)
@@ -183,9 +195,33 @@ function Inventory.learns(cart,species,id)
   return bit.band(bits,2^(info.bit%8))~=0
 end
 
+local function train(data,p,mon,info)
+  local evs=mon.evs or {0,0,0,0,0,0}
+  local total=0
+  for i=1,6 do total=total+evs[i] end
+  local index=info.stat
+  local gain=math.min(info.ev,info.cap-evs[index],510-total)
+  if gain<=0 then return false end
+  evs[index]=evs[index]+gain
+  mon.evs=evs
+  if index==1 then
+    local max=data:stat(mon,1)
+    if mon.hp>0 then mon.hp=mon.hp+max-mon.maxHp end
+    mon.maxHp=max
+  end
+  local g=require("src.mods.DSHooks").owner(p) or {battle={data=data}}
+  require("src.core.game5.Friendship").raise(g,mon,"vitamin",info.friendship)
+  local reason
+  if data.text then
+    local name=mon.nickname or data:personal(mon.id).name
+    reason=data.text:get(157,55):gsub("{0102:0}",function() return name end):gsub("{010d:1}",data.text:get(180,index-1))
+  end
+  return true,reason
+end
+
 function Inventory.use(data,p,id,index,slot)
   local mon=p.party[index]
-  if id==78 or id==442 or id==450 or id==465 or Repel.isItem(id) or not mon or mon.egg or not Inventory.usable(data.cart,id)
+  if id==78 or id==447 or id==442 or id==450 or id==465 or Repel.isItem(id) or not mon or mon.egg or not Inventory.usable(data.cart,id)
       or Inventory.count(p,id)<1 then return false end
   local info=Inventory.info(data.cart,id)
   local Progression=require("src.core.game5.Progression")
@@ -194,7 +230,8 @@ function Inventory.use(data,p,id,index,slot)
     return Progression.learn(data,mon,info.machine,slot)
   end
   local ok,reason
-  if info.stone then
+  if info.ev then ok,reason=train(data,p,mon,info)
+  elseif info.stone then
     ok,reason=Progression.evolve(data,p,mon,{item=id})
     if ok then reason="Evolved into "..data:personal(mon.id).name.."!" end
   elseif info.candy then ok,reason=Progression.level(data,p,mon)
