@@ -71,6 +71,11 @@ local function gbFingerprint(ctx, gen)
   return nil
 end
 
+local function dsFingerprint(ctx)
+  local data = ctx.data or require("src.online.xgen.Datasets").get(ctx.version)
+  return data and Caps.fingerprint(data, genOf(ctx)) or nil
+end
+
 function Room.buildProfile(ctx)
   ctx = type(ctx) == "table" and ctx or {}
   if type(ctx.profile) == "table" then return ctx.profile end
@@ -84,7 +89,7 @@ function Room.buildProfile(ctx)
     if not profile then return nil, why or "profile" end
     return profile
   end
-  local fp = gbFingerprint(ctx, gen)
+  local fp = gen > 3 and (ctx.fingerprint or dsFingerprint(ctx)) or gen <= 3 and gbFingerprint(ctx, gen)
   if not fp then return nil, "fingerprint" end
   return {
     engine = gen,

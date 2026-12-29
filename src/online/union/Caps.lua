@@ -19,6 +19,7 @@ end
 
 function Caps.fingerprint(data, gen)
   if type(data) ~= "table" then return nil end
+  if gen > 3 then return require("src.online.union.DSTradeAdapter").fingerprint(data) end
   local Fingerprint = require("src.link.Fingerprint")
   local ok, fp = pcall(Fingerprint.compute, data, NO_MODS, gen)
   if not ok or type(fp) ~= "string" then return nil end
@@ -34,7 +35,9 @@ function Caps.compute(ctx)
   local blocked = ctx.gameplayMods
   if blocked == nil then blocked = Caps.gameplayMods(ctx.game) end
   if blocked then return out end
-  local fp = ctx.vanillaFingerprint or Caps.fingerprint(ctx.data or (ctx.game and ctx.game.data), gen)
+  local data = ctx.data or (gen <= 3 and ctx.game and ctx.game.data) or nil
+  if gen > 3 and not data then data = require("src.online.xgen.Datasets").get(version) end
+  local fp = ctx.vanillaFingerprint or Caps.fingerprint(data, gen)
   if type(fp) ~= "string" or not fp:match("^[0-9a-f]+$") or #fp > 64 then return out end
   out.gens[tostring(gen)] = { { version = version, fp = fp } }
   return out
@@ -53,7 +56,7 @@ function Caps.has(caps, gen, version, fp)
 end
 
 function Caps.empty(caps)
-  for gen = 1, 3 do
+  for gen = 1, 5 do
     if #Caps.list(caps, gen) > 0 then return false end
   end
   return true

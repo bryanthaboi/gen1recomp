@@ -344,7 +344,7 @@ local MAX_AVATAR_NAME = 16
 local MAX_AVATAR_CHARS = 10
 local MAX_AVATAR_STYLE = 16
 local MAX_CAPS_FP = 64
-local MAX_CAPS_ENTRIES = 11
+local MAX_CAPS_ENTRIES = 13
 local MAX_MON_TEXT = 32
 local MAX_CHAT_NAME = 7
 local MAX_CHAT_TEXT = 15
@@ -497,7 +497,7 @@ function Wire.caps(v)
   if type(v) ~= "table" then return nil end
   local gens, total = {}, 0
   local src = type(v.gens) == "table" and v.gens or {}
-  for gen = 1, 3 do
+  for gen = 1, 5 do
     local list = src[tostring(gen)]
     if list == nil then list = src[gen] end
     if type(list) == "table" then

@@ -95,11 +95,13 @@ end
 OPEN[5] = function(rec, data)
   local out = { species = tonumber(rec.id), level = rec.level, exp = rec.exp, otName = rec.otName, moves = {},
     ivs = named(rec.ivs, tonumber(rec.iv) or 0), evs = named(rec.evs, 0),
-    otId = rec.otId, otSecretId = tonumber(rec.otSecret) or 0,
     abilityNum = (tonumber(rec.abilitySlot) or 1) - 1, pokerus = rec.pokerus and POKERUS_CURED or 0 }
   for i, move in ipairs(type(rec.moves) == "table" and rec.moves or {}) do
     out.moves[i] = { id = move.id, pp = move.pp, ppUps = 0 }
   end
+  local owner = tonumber(rec.otId) or 0
+  out.otId = owner % 65536
+  out.otSecretId = tonumber(rec.otSecret) or math.floor(owner / 65536)
   out.nature = tonumber(rec.nature) or 0
   out.personality = personality(rec, data, out)
   return out
@@ -107,7 +109,8 @@ end
 
 function DSRecord.open(rec, data)
   local out = OPEN[data.generation](rec, data)
-  out.nickname, out.otId, out.otSecretId = rec.nickname, rec.otId, tonumber(rec.otSecret) or 0
+  out.nickname, out.otId = rec.nickname, out.otId or rec.otId
+  out.otSecretId = out.otSecretId or tonumber(rec.otSecret) or 0
   out.otGender, out.language = rec.otGender, rec.language
   out.friendship, out.item = rec.friendship, tonumber(rec.item) or 0
   if out.friendship == nil and data.species[out.species or -1] then
