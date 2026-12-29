@@ -147,6 +147,32 @@ for what,change in pairs({
   end)
   T.check(server.results[0]=="void" or server.results[1]=="void","turns away "..what)
 end
+do
+  local function mods(registry,value)
+    local manifest={id="m",version="1",affects_link=false}
+    local loader={mods={m={manifest=manifest}},content={[registry]={ops={x={{owner="m",op="patch",value=value}}}}}}
+    function loader:status() return {loaded={manifest}} end
+    return loader
+  end
+  for registry,value in pairs({pokemon={baseStats={hp=255}},moves={pp=64},items={effect="x"}}) do
+    server=Server.new()
+    Link.transport=server.transport
+    local g=Cast.game(cart,"Hilbert",{495,498,501},function() return true end)
+    g.pick,g.mods=function() return 1 end,mods(registry,value)
+    T.eq(slots(g,0x1ba,15,1)[1],2,"no team with a mod of "..registry)
+    Cast.run({g},function() Matchup.open(g,15,false) end,function() server.now=server.now+1 end)
+    local sought=false
+    for _,route in ipairs(server.asked) do sought=sought or route=="live/seek" end
+    T.check(not sought and not g.fought and said(g,"Mods that change link play"),"and no search either")
+  end
+  local old=setmetatable({archive=function(_,path) assert(path~="a/1/0/5","Missing or damaged battle rules. Please re-import Black.") end},{__index=cart})
+  local g=Cast.game(cart,"Hilbert",{495,498,501},function() return true end)
+  g.cart,g.pick=old,function() return 1 end
+  T.eq(slots(g,0x1ba,15,1)[1],2,"no team without the rules")
+  T.check(said(g,"Missing or damaged battle rules"),"an older import is named")
+  a,b=meet(15,1,function(games) games[1].mods=mods("sprites",{png="a"}) end)
+  T.check(a.fought and b.fought,"a mod of pictures may stay on")
+end
 server=nil
 alone=Cast.game(cart,"Hilbert",{495,498,501},function() return true end)
 alone.pick=function(_,s) return 1 end
