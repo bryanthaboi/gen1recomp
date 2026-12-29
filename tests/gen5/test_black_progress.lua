@@ -52,7 +52,7 @@ local battleKey,creditsTick
 local defend,training,castelia=false,false,false
 local function wait(catchId)
   -- Long scripted walks and battles must complete through the game clock.
-  for _=1,creditsTick and 90000 or 24000 do
+  for _=1,creditsTick and 90000 or 48000 do
     local mode=g.mode
     -- A wild battle on the same walk replaces the trainer's.
     if g.battle.opponent and g.battle.result then won[g.battle.opponent.id]=g.battle.result=="win" end
@@ -552,7 +552,8 @@ assert(g.player.flags[541] and g.player.services.objects["zone:9"][2].x==5)
 local function teach(item,move,slot)
   useOnLead(item)
   awaitMode("services")
-  for _=2,slot do press("down") end
+  for _=1,slot do press("down") end
+  press("z")
   press("z")
   wait()
   assert(g.player.party[1].moves[slot].id==move)
