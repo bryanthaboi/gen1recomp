@@ -58,7 +58,6 @@ C[0x21] = function(s)
   local entry=s:word()
   local nextOp=s.r.u16(s.pc)
   local pit=s.member==328 and entry==1 and nextOp==0xd8
-  local ship=s.member==78 and s.entry==2 and entry==29 and nextOp==0xc2 and s.r.u16(s.pc+2)==52
   if s.member==274 and s.entry==3 and s.hook==4 and entry==4 and nextOp==2 then
     s.afterInit=entry
     return
@@ -68,7 +67,7 @@ C[0x21] = function(s)
     s.afterEvent=entry
     return
   end
-  assert(not s.nextEntry and entry>0 and (nextOp==0xc4 or nextOp==0xbf or pit or ship),
+  assert(not s.nextEntry and entry>0 and (nextOp==0xc4 or nextOp==0xbf or nextOp==0xc2 or pit),
     "unsupported arrival script")
   s.nextEntry=entry
 end
@@ -573,6 +572,8 @@ require("src.core.game5.script.FieldCommands")(C)
 require("src.core.game5.script.Trainers").install(C)
 require("src.core.game5.script.Gym")(C)
 require("src.core.game5.script.Encounters").install(C)
+require("src.core.game5.script.Members").install(C)
+C[0x243]=C[0x34] -- stone tablets
 require("src.core.game5.battle.Final").install(C)
 require("src.core.game5.script.Clear").install(C)
 require("src.core.game5.script.Postgame").install(C)

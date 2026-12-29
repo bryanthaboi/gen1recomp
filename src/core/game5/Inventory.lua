@@ -170,6 +170,12 @@ local function medicine(data,mon,info,slot)
   return changed,changed and "Status restored." or nil
 end
 
+function Inventory.learns(cart,species,id)
+  local info=Inventory.info(cart,id)
+  local bits=cart:member("a/0/1/6",species):byte(41+math.floor(info.bit/8))
+  return bit.band(bits,2^(info.bit%8))~=0
+end
+
 function Inventory.use(data,p,id,index,slot)
   local mon=p.party[index]
   if id==78 or id==465 or Repel.isItem(id) or not mon or not Inventory.usable(data.cart,id)
@@ -177,8 +183,7 @@ function Inventory.use(data,p,id,index,slot)
   local info=Inventory.info(data.cart,id)
   local Progression=require("src.core.game5.Progression")
   if info.machine then
-    local bits=data.cart:member("a/0/1/6",mon.id):byte(41+math.floor(info.bit/8))
-    if bit.band(bits,2^(info.bit%8))==0 then return false,"Can't learn that move." end
+    if not Inventory.learns(data.cart,mon.id,id) then return false,"Can't learn that move." end
     return Progression.learn(data,mon,info.machine,slot)
   end
   local ok,reason
