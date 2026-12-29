@@ -196,8 +196,8 @@ end
 probe.log={}
 g:event(function(s) s:fight("wild") end)
 for _=1,300 do
-  if probe.foe then break end
   g:press("start")
+  if probe.foe then break end
   g:update(1/60)
 end
 T.eq(probe.foe,504,"snapshot visible at battle start")
