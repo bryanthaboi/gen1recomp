@@ -323,6 +323,7 @@ do
   check(wait(r,2),"but soon after it")
   for _,name in ipairs({"list","pc","namingScreen","choice","fade"}) do
     r=due()
+    r.game.starterView={update=noop}
     r.game[name]=name=="fade" and 1e6 or {update=noop}
     check(not wait(r,900),"nor during "..name)
     r.game[name]=nil

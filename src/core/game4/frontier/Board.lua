@@ -424,7 +424,7 @@ function Board:upper(g)
   if self.state=="leaders" then return about(self,g) end
   g.draw(self.back,0,0)
   if self.state=="letters" or self.state=="species" then
-    self.ui:partyMessage(self.text:message(19,42),self.p.settings and self.p.settings[6] or 0,27,4)
+    self.ui:partyMessage(self.text:message(19,42,nil,true),self.p.settings and self.p.settings[6] or 0,27,4)
   end
 end
 

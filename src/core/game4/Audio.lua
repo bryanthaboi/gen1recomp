@@ -330,12 +330,13 @@ function Audio:fanfarePlaying()
   return self.wait ~= nil
 end
 
-local function releaseAmbient(self)
-  local env = self.environment
+local function releaseAmbient(self, slot)
+  slot = slot or "environment"
+  local env = self[slot]
   if env then
     env.source:stop()
     env.source:release()
-    self.environment = nil
+    self[slot] = nil
   end
 end
 
@@ -344,6 +345,7 @@ end
 function Audio:restart()
   self:stopMusic()
   releaseAmbient(self)
+  releaseAmbient(self, "rain")
   self.theme,self.override,self.gameBoy=nil,nil,nil
   self.duck,self.duckRamp=1,nil
 end
@@ -550,6 +552,18 @@ function Audio:ambient(id, volumeLevel, musicLevel)
   end
 end
 
+-- The sound of the weather goes on beside that of the ground until it is
+-- stopped with nil. src/field/weather_manager.c:2425
+function Audio:loop(id)
+  if self.rain and self.rain.id == id then return end
+  releaseAmbient(self, "rain")
+  if not id or not self.archive or self.sfxGain == 0 then return end
+  local ok, rain = pcall(newAmbient, self, id)
+  if not ok then return warn(self, "weather unavailable", rain) end
+  rain.level, self.rain = 1, rain
+  rain.source:setVolume(self.sfxGain)
+end
+
 -- Script waits and fades use game time. Filling the hardware queues only
 -- happens once per real frame, regardless of the fast-forward multiplier.
 function Audio:advance(dt)
@@ -594,6 +608,14 @@ function Audio:update(dt, stepped)
       warn(self, "ambience unavailable", err)
     end
   end
+  if self.rain then
+    self.rain.source:setVolume(self.sfxGain)
+    local ok, err = pcall(pump, self, self.rain)
+    if not ok then
+      releaseAmbient(self, "rain")
+      warn(self, "weather unavailable", err)
+    end
+  end
   -- Reward music and the silence before the map theme resumes are
   -- measured once per device update. A fast script can finish earlier.
   if self.jingle then
@@ -618,6 +640,7 @@ function Audio:pause(paused)
     releaseTails(self, nil, true)
     if self.source then self.source:pause() end
     if self.environment then self.environment.source:pause() end
+    if self.rain then self.rain.source:pause() end
     for _, effect in pairs(self.effects) do
       if effect and effect~=self.jingle then effect:stop() end
     end
@@ -637,6 +660,7 @@ function Audio:stop()
   self:stopMusic()
   releaseTails(self, nil, true)
   releaseAmbient(self)
+  releaseAmbient(self, "rain")
   if self.source then
     self.source:release()
   end

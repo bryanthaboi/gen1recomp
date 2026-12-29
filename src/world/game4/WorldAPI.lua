@@ -391,6 +391,55 @@ function N.invalidate(game, map)
   N.rebuild(game, map)
 end
 
+local function pokegear(game)
+  if not game.player.gear or game.events and game.events.pendingGear then return nil, "no Pokégear yet" end
+  return require("src.core.game4.Gear")
+end
+function N.gear(game)
+  local Gear, why = pokegear(game)
+  if not Gear then return nil, why end
+  local Calls, p = require("src.core.game4.Calls"), game.player
+  local ring = field("Phone").ringing(game)
+  local signal = Maps.all[p.map].callOut and true or false
+  local out = { cards = { "settings" }, contacts = {}, stations = {}, ringing = ring and ring.contact,
+    radioOn = game.audio ~= nil and game.audio.radio ~= nil }
+  if p.radioCard then
+    out.cards[#out.cards + 1] = "radio"
+    out.stations = require("src.core.game4.Radio").heard(p, game.dialogue, out.radioOn)
+  end
+  if p.mapCard then out.cards[#out.cards + 1] = "map" end
+  out.cards[#out.cards + 1] = "phone"
+  for i, id in ipairs(Gear.listed(game.cart, p)) do
+    local entry = Calls.entry(game.cart, id)
+    out.contacts[i] = { id = id, name = Gear.callerName(game, id), trainerClass = Gear.role(game.dialogue, entry.class),
+      mapId = Ids.map(entry.map), canCall = signal, wantsRematch = Calls.seeking(p, id), hasGift = Calls.gift(p, id) > 0 }
+  end
+  return out
+end
+local function has(rows, id)
+  for _, row in ipairs(rows) do if row == id or type(row) == "table" and row.id == id then return true end end
+end
+function N.openGear(game, card, contact)
+  local gear, why = N.gear(game)
+  if not gear then return nil, why end
+  card = card or "phone"
+  if not has(gear.cards, card) then return nil, "no such card: " .. tostring(card) end
+  if contact ~= nil and (card ~= "phone" or not has(gear.contacts, contact)) then return nil, "no such contact" end
+  if not require("src.core.game4.FieldMenu").openGear(game, card, contact) then return nil, "no Pokégear in here" end
+  return true
+end
+function N.tuneRadio(game, id)
+  local gear, why = N.gear(game)
+  if not gear then return nil, why end
+  if not game.player.radioCard then return nil, "no Radio Card" end
+  if id ~= nil and not has(gear.stations, id) then return nil, "no such station here" end
+  local device = require("src.core.game4.Gear").new(game.cart, game.player)
+  if not device.radio then return nil, "the radio needs a new import" end
+  device.audio, device.game = game.audio, game
+  device.radio:tune(id)
+  return true
+end
+
 local unsupported = { activeBlockAt = true, replaceBlock = true }
 return DSWorldAPI.new(N, function(name)
   if DSWorldAPI.methods[name] then return true end

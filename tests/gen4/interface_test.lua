@@ -52,6 +52,8 @@ T.eq(p.settings[6],0,"quit discards changes")
 game:action("right")
 T.check(menu.options and settings.values[6]==19,"no key works while the button lights up")
 for _=1,20 do menu:update(1/60) end
+T.check(menu.options,"it goes dark in six steps, 30 a second")
+for _=1,4 do menu:update(1/60) end
 T.check(not menu.options,"and then the menu is back")
 menu.options = settings
 settings.values[7]=1
@@ -60,7 +62,7 @@ game:action("right")
 T.eq(settings.values[7],1,"QUIT is on the right")
 game:action("left")
 game:action("z")
-for _=1,20 do menu:update(1/60) end
+for _=1,24 do menu:update(1/60) end
 T.eq(p.settings[6],19,"confirm commits changes")
 game:action("down")
 T.eq(menu.cursor,6,"navigate to save")

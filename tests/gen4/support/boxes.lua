@@ -8,7 +8,7 @@ Boxes.__index=Boxes
 function Boxes.press(pc,...)
   for _,key in ipairs({false,...}) do
     if key then pc:action(key) end
-    for _=1,90 do if not pc.closed then pc:update(1/60) end end
+    for _=1,90 do if not pc.closed then pc:update(1/30) end end
   end
 end
 
@@ -40,8 +40,8 @@ end
 function Boxes:run(frames)
   for _=1,frames or 90 do
     if self.over then return self end
-    self.game.time=self.game.time+1/60
-    self.pc:update(1/60)
+    self.game.time=self.game.time+1/30
+    self.pc:update(1/30)
   end
   if love.graphics then self.pc:draw() end
   return self

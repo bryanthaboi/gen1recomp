@@ -152,7 +152,7 @@ end
 do
   local function shop(who,change)
     local r=start(0,155,function(p) p.map,p.x,p.z=SHOP,5,8;change(p) end)
-    r.menu=function(_,menu) r.stock=table.concat(require("src.core.game4.Mart").stock(r.p,menu.clerk)," ");r.game.menu=nil end
+    r.menu=function(_,menu) r.stock=table.concat(require("src.core.game4.Mart").stock(r.p,menu.clerk)," ");menu.onClose() end
     local o=r.w:object(SHOP,who)
     for _,at in ipairs({{-1,0,"right"},{0,1,"up"},{1,0,"left"},{-2,0,"right"},{0,2,"up"},{2,0,"left"}}) do
       if not r.stock and r:reaches(SHOP,o.x+at[1],o.z+at[2]) then r:walk(SHOP,o.x+at[1],o.z+at[2],at[3]) end

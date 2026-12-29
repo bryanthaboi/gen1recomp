@@ -218,7 +218,7 @@ function Pad:drawLower()
       self:sprite(sprites, 3+2*i+(self.arrows.pressed == i and 1 or 0), i == 1 and 8 or 248, 98, self.tick-self.arrows[i])
     end
   elseif self.panel == "code" then
-    local lines = self:font(0):wrap(self.text:message(bank, 54), 192)
+    local lines = self:font(0):wrap(self.text:message(bank, 54, nil, true), 192)
     local width = 0
     for _, line in ipairs(lines) do width = math.max(width, self:font(0):width(line)) end
     for i, line in ipairs(lines) do

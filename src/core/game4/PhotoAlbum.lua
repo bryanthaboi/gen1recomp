@@ -128,7 +128,7 @@ function PhotoAlbum.draw(game, taken, tick, small)
   scene.zoom = small and 249/256 or 1
   g.push("all")
   g.origin()
-  scene:draw(taken.photo.map, taken.photo.x, taken.photo.z, taken.cast, tick / 60)
+  scene:draw(taken.photo.map, taken.photo.x, taken.photo.z, taken.cast, tick / 30)
   g.pop()
   scene.world, scene.grass, scene.ground, scene.zoom, scene.photo = world, grass, ground, zoom, nil
   if small then
@@ -149,6 +149,7 @@ end
 
 -- ------- the camera
 local Camera = Screen.class()
+Camera.pace = 1
 
 function Camera:run()
   local photo = self.photo
@@ -195,6 +196,7 @@ end
 
 -- ------- the album
 local Album = Screen.class()
+Album.pace = 1 -- src/application/photo_album_app.c:1406
 -- An open book: the first six are on its left page.
 local slots = {[0]=0,1,6,7,2,3,8,9,4,5,10,11}
 local places = {[0]=0,1,4,5,8,9,2,3,6,7,10,11}

@@ -131,12 +131,14 @@ function page.upper(self,kit)
   g.draw(kit:layer(85,84,18))
   kit:icon(self.species,(self.data:first(self.species)),20,96)
   if not a.changing then
+    g.setBlendMode("add") -- src/application/pokedex/pokedex_main_seq.c:3708
     g.setColor(1,1,1,a.blink/16)
     for _,mark in ipairs(a.marks) do
       if a.phase==0 and mark.timed or a.phase==1 and mark.other then
         kit:sprite("marker",mark.shape,mark.x,mark.y,{pal=a.phase,tick=self.tick})
       end
     end
+    g.setBlendMode("alpha")
     g.setColor(1,1,1)
     if a.home==a.region then
       kit:sprite("player",(self.player.sprite==1 and 1 or 0)+(a.inside and 2 or 0),a.x,a.y,{tick=self.tick})

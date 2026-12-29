@@ -47,33 +47,62 @@ function Storage.kept(p,leaving,replacement)
       partner=partner or isPartner(mon,p)
     end
   end
-  if not healthy then return "Keep a Pokémon that can battle." end
-  if p.stage<5 and not partner then return "Keep your first Pokémon for now." end
+  if not healthy then return "Keep a Pokémon that can battle.","healthy" end
+  if p.stage<5 and not partner then return "Keep your first Pokémon for now.","partner" end
+end
+
+-- The Pokémon in the party, the Battle Box or a box.
+function Storage.group(p,id)
+  if id==0 then return p.party end
+  if id=="battle" then return p.battleBox and p.battleBox.mons end
+  return p.boxes[id]
+end
+
+function Storage.locked(p) return p.battleBox~=nil and p.battleBox.locked==true end
+
+local function known(id) return id==0 or id=="battle" or valid(id,Storage.boxes) end
+local function packed(id) return id==0 or id=="battle" end
+
+function Storage.release(p,id,slot)
+  local group=Storage.group(p,id)
+  if packed(id) then return table.remove(group,slot) end
+  local mon=group[slot]
+  group[slot]=nil
+  return mon
 end
 
 -- Check the resulting party before changing either side of the transfer.
 function Storage.move(p,from,i,to,j)
-  if from~=0 and not valid(from,Storage.boxes) or to~=0 and not valid(to,Storage.boxes)
-      or not valid(i,from==0 and #p.party or Storage.slots)
-      or not valid(j,to==0 and math.min(6,#p.party+1) or Storage.slots) then
+  if not known(from) or not known(to) then return false,"Invalid slot." end
+  local src,dest=Storage.group(p,from),Storage.group(p,to)
+  local room=packed(to) and math.min(6,#(dest or {})+(from==to and 0 or 1)) or Storage.slots
+  if packed(to) and valid(j,6) then j=math.min(j,room) end
+  if not valid(i,packed(from) and #(src or {}) or Storage.slots) or not valid(j,room) then
     return false,"Invalid slot."
   end
+  if (from=="battle" or to=="battle") and Storage.locked(p) then
+    return false,"The Battle Box is locked.","locked"
+  end
   if from==0 and to==0 then return Party.swap(p,i,j) end
-  local src=from==0 and p.party or p.boxes[from]
-  local dest=to==0 and p.party or p.boxes[to]
   local a,b=src and src[i],dest and dest[j]
   if not a then return false,"Empty slot." end
-  if to>0 and from==0 and Mail.is(a.item) or from>0 and to==0 and b and Mail.is(b.item) then
-    return false,"Please remove the Mail."
+  if to~=0 and from==0 and Mail.is(a.item) or from~=0 and to==0 and b and Mail.is(b.item) then
+    return false,"Please remove the Mail.","mail"
   end
   if from==0 or to==0 and b then
     local leaving,replacement=i,b
     if to==0 then leaving,replacement=j,a end
-    local why=Storage.kept(p,leaving,replacement)
-    if why then return false,why end
+    local why,kind=Storage.kept(p,leaving,replacement)
+    if why then return false,why,kind end
   end
-  if not dest then dest={} p.boxes[to]=dest end
-  if from==0 and not b then table.remove(src,i) else src[i]=b end
+  if not dest then
+    dest={}
+    if to=="battle" then
+      p.battleBox=p.battleBox or {}
+      p.battleBox.mons=dest
+    else p.boxes[to]=dest end
+  end
+  if packed(from) and not b then table.remove(src,i) else src[i]=b end
   dest[j]=a
   return true
 end

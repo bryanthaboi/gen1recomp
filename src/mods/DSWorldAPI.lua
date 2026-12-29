@@ -450,6 +450,16 @@ end
 
 function M.townMap(N, game) return N.townMap(game) end
 
+function M.gear(N, game) return N.gear(game) end
+function M.openGear(N, game, _, card, contact)
+  if not N.idle(game) then return nil, "world is busy" end
+  return N.openGear(game, card, contact)
+end
+function M.tuneRadio(N, game, _, id)
+  if not N.idle(game) then return nil, "world is busy" end
+  return N.tuneRadio(game, id)
+end
+
 function M.isBusy(N, game)
   local why = N.busy(game)
   return why ~= nil, why

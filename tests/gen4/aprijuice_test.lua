@@ -139,7 +139,7 @@ local mouse
 love.mouse={isDown=function() return mouse~=nil end,getPosition=function() return mouse[1],mouse[2] end}
 local Preferences=require("src.core.game4.Preferences")
 Preferences.touch=function(x,y) return 2*x,2*y end
-local function run(count) for _=1,count or 1 do if g.pc then g.pc:update(1/60);if _%7==0 and g.pc then g.pc:draw() end end end end
+local function run(count) for _=1,count or 1 do if g.pc then g.pc:update(1/30);if _%7==0 and g.pc then g.pc:draw() end end end end
 local function key(k,count) g.pc:action(k); run(count or 20) end
 local function touch(x,y,count) g.pc:pointer(x,y); run(count or 20) end
 local function read() run(200);for _=1,8 do if g.pc.message then key("z",200) end end end

@@ -1,6 +1,6 @@
 -- What the letter, the word picker, the mailbox and the Berry Pots share. Each
 -- is one application of the original: it owns both screens, and runs here as
--- one script that goes on once per frame of the DS.
+-- one script that goes on once per pass of its main loop.
 local Art = require("src.core.game4.UiArt")
 local Animation = require("src.import.gen5.Animation")
 local Font = require("src.core.game4.Font")
@@ -15,7 +15,9 @@ local Screen = {}
 Screen.__index = Screen
 local g = love and love.graphics
 local floor, min = math.floor, math.min
-local rate = 60
+local rate = 30 -- src/main.c:95
+Screen.pace = 2 -- src/sprite.c:154
+Screen.inkFile = 8 -- src/font.c:178
 Screen.select, Screen.decide, Screen.leave, Screen.button, Screen.refuse = 1500, 1501, 1507, 1508, 1522
 
 function Screen.class()
@@ -74,7 +76,7 @@ end
 function Screen:update(dt)
   self.time = self.time + dt * rate
   while self.time + 1e-6 >= 1 and not self.closed do
-    self.time, self.tick = self.time - 1, self.tick + 1
+    self.time, self.tick = self.time - 1, self.tick + self.pace
     self.key, self.touch, self.nextKey, self.nextTouch = self.nextKey, self.nextTouch, nil, nil
     -- A held direction counts again after 8 frames, and then every 4.
     self.again = self.key
@@ -190,7 +192,7 @@ function Screen:type(text, width, from)
   local speed = TextSpeed(self.player.settings) / rate
   while self.message.shown < #text do
     local quick = self.key == "z" or self.key == "x" or self.touch or Input:isDown("a") or Input:isDown("b")
-    self.message.shown = min(#text, self.message.shown + (quick and 3 or speed))
+    self.message.shown = min(#text, self.message.shown + (quick and 6 or speed))
     coroutine.yield()
   end
 end
@@ -245,7 +247,7 @@ function Screen:drawMessage(rows, ink)
   end
   self.hud.frameId = self.player.settings and self.player.settings[6] or 0
   if not ink then
-    local colors = self:colors("a/0/1/6", 8)
+    local colors = self:colors("a/0/1/6", self.inkFile)
     ink = {color=colors[1], shadow=colors[2]}
   end
   love.graphics.setColor(1, 1, 1) -- the box is filled with it

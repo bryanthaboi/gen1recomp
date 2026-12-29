@@ -59,7 +59,7 @@ end
 function Summary:arrive()
   self.shownAt=self.tick
   if self.mon.egg then self.cryAt=nil
-  else self.cryAt=self.tick+floor(Portrait.timing(self.cart,self.mon.species,false).cryDelay*60+.5) end
+  else self.cryAt=self.tick+floor(Portrait.timing(self.cart,self.mon.species,false).cryDelay*30+.5) end
 end
 
 function Summary:frame()
