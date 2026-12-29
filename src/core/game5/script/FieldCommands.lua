@@ -59,8 +59,10 @@ return function(C)
     local x,y,dir,id,model,height=s:value(),s:value(),s:word(),s:value(),s:value(),s:word()
     local texture=s.g.field.models[model]
     assert(texture and height<=15 and facing[dir],"unsupported temporary actor")
-    Scenes.field(s.g,{script=s.r,commands={},spawn={id=id,x=x,y=y,dir=facing[dir],
-      texture=texture,lift=height,kind="actor"}})
+    local actor={id=id,x=x,y=y,dir=facing[dir],texture=texture,lift=height,kind="actor"}
+    local track=s.g.roadTrack
+    if track and track.stage then track.pose:enter(actor)
+    else Scenes.field(s.g,{script=s.r,commands={},spawn=actor}) end
     s.spawned=s.spawned or {}
     s.spawned[id]=true
   end
@@ -109,6 +111,8 @@ return function(C)
   end
   C[0x6b]=function(s)
     local id=s:value()
+    local services=s.g.player.services
+    if services and services.removed then services.removed.ids[id]=nil end
     for _,a in ipairs(s.g.field:actors(s.g.player)) do
       if a.id==id then
         Scenes.field(s.g,{script=s.r,commands={},spawn=a})
@@ -140,13 +144,7 @@ return function(C)
     s:write(s:word(),0)
   end
   C[0xcd]=function(s)
-    -- ARM9 0x020113f0 selects a 24-byte row by season.
-    local d=require("src.core.game5.Clock").date(s.g.player)
-    local season=s.g.season or s.g.player.season or (d.month-1)%4+1
-    local limits=({{5,10,17,20},{4,9,19,21},{6,10,17,20},{7,11,17,19}})[season]
-    local period=0
-    for _,hour in ipairs(limits) do if d.hour>=hour then period=period+1 end end
-    s:write(s:word(),(period+4)%5)
+    s:write(s:word(),require("src.core.game5.Clock").period(s.g))
   end
   C[0xcf]=function(s)
     s:write(s:word(),require("src.core.game5.Clock").date(s.g.player).wday-1)

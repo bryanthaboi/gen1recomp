@@ -456,6 +456,7 @@ local function screen(g,index)
   if m=="party" and index==1 then return g.battle:drawPartyTop() end
   if m=="bag" and index then return require("src.core.game5.Bag").draw(g,index) end
   if m=="dex" and index then return require("src.core.game5.Dex").draw(g,index) end
+  if m=="services" and index==1 and require("src.core.game5.menu.Services").upper(g) then return end
   if m=="battle" then return g.battle:draw(g.time,index) end
   if m=="name" then
     if index==1 then
@@ -497,7 +498,10 @@ local function screen(g,index)
   if not index and application(g) then return end
   if g.background=="field" then
     world(g)
-    if m=="receive" then
+    if m=="portrait" then
+      frame(g,80,24,96,104)
+      g.battle:sprite(g.portrait,128,76,1,0)
+    elseif m=="receive" then
       require("src.core.game5.Receive").draw(g.cart,g.receiving,g.player.gender,g.time-g.since)
     end
     if m=="menu" or m=="field" and g.menu.closeAt then g.menu:upper(g.time) end

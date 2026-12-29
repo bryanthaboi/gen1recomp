@@ -68,7 +68,7 @@ end
 
 function N.flyer(game)
   local zone = game.field:zone(game.player.map)
-  return Services.canUse(game.player, 19) and zone and zone.matrix.owners and 1 or nil
+  return Services.canUse(game.player, 19) and zone and zone.fly and 1 or nil
 end
 function N.fly(game, _, map)
   local id = game.field:zone(map).id

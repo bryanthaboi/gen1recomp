@@ -52,6 +52,19 @@ function Services.tap(g,x,y)
   end
 end
 
+function Services.update(g,dt,held)
+  local s=g.service
+  if s and s.screen and s.screen.update then s.screen.update(g,dt,held) end
+end
+
+-- The upper screen of a screen that owns both, true when it drew.
+function Services.upper(g)
+  local s=g.service
+  if not (s and s.screen and s.screen.upper) then return false end
+  s.screen.upper(g)
+  return true
+end
+
 function Services.draw(g)
   local ui,s=g.options,g.service
   if s.screen then return s.screen.draw(g) end
@@ -82,11 +95,8 @@ end
 
 function Services.fly(g)
   local field=require("src.core.game5.Services")
-  local destinations=field.destinations(g)
-  local rows={}
-  for i,d in ipairs(destinations) do rows[i]=d.name end
-  local index=choose(g,"Fly to",rows)
-  if index and not field.fly(g,destinations[index].zone) then g:say("You can't fly from here.") end
+  local place=require("src.core.game5.menu.TownMap").open(g,"fly")
+  if place and not field.fly(g,place.zone) then g:say("You can't fly from here.") end
 end
 
 local function pickBox(g)
