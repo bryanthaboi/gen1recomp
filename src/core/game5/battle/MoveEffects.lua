@@ -251,10 +251,9 @@ function M.power(b,source,target,move)
   return p*(M.reach(b,target,move) or 1)
 end
 
-function Rules.damage(b,source,target,move,amount)
-  local e,t=move.effect,b.stages[target]
+function Rules.baseDamage(b,source,target,move,amount)
+  local e=move.effect
   local field=side(b,target)
-  t.subHit=nil
   if e==186 then field.reflect,field.light=nil,nil
   elseif move.category==1 and field.reflect or move.category==2 and field.light then
     amount=max(1,floor(amount*(b.format and b.format~=0 and 2/3 or 0.5)))
@@ -266,6 +265,12 @@ function Rules.damage(b,source,target,move,amount)
   elseif e==88 then amount=max(1,floor(source.level*dice(5,15)/10))
   elseif e==130 then amount=20
   elseif e==189 then amount=max(0,target.hp-source.hp) end
+  return amount
+end
+
+function Rules.absorb(b,source,target,move,amount)
+  local e,t=move.effect,b.stages[target]
+  t.subHit=nil
   if t.substitute and source~=target then
     t.subHit=min(t.substitute,amount)
     t.substitute=t.substitute-t.subHit
@@ -274,6 +279,10 @@ function Rules.damage(b,source,target,move,amount)
   end
   if e==101 or t.endure then amount=min(amount,max(0,target.hp-1)) end
   return Rules.limitDamage(b,target,amount)
+end
+
+function Rules.damage(b,source,target,move,amount)
+  return Rules.absorb(b,source,target,move,Rules.baseDamage(b,source,target,move,amount))
 end
 
 function Rules.trapped(b,mon)

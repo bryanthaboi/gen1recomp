@@ -9,6 +9,8 @@ local Swarm = require("src.core.game4.field.Swarm")
 local Wild = require("src.core.game4.battle.Wild")
 local Movement = require("src.core.game4.field.Movement")
 local Zone = require("src.core.game4.safari.Zone")
+local Ids = require("src.mods.gen4.Ids")
+local Bites = require("src.mods.gen4.Fishing")
 local Fishing = {}
 Fishing.__index = Fishing
 local floor, min, max = math.floor, math.min, math.max
@@ -62,15 +64,19 @@ local function partner(game)
     mood=game.followingMon==mon and mon.mood or 0}
 end
 
+local rodIds={"OLD_ROD","GOOD_ROD","SUPER_ROD"}
 -- What bites, as species and level, or nil.
 function Fishing.roll(game,rod,random)
   local p=game.player
   local land=Maps[p.map].land
   if not land then return end
   local with=partner(game)
-  return Wild.fish(game.cart,Swarm.table(game.cart,p,p.map,Wild.table(game.cart,land)),random,os.date("*t").hour,rod,
-    {lead=Wild.lead(game),bonus=with and band(bonds,with.friendship),
-      safari=Zone.active(p) and p or nil})
+  local table,hour=Swarm.table(game.cart,p,p.map,Wild.table(game.cart,land)),os.date("*t").hour
+  local context={lead=Wild.lead(game),bonus=with and band(bonds,with.friendship),
+    safari=Zone.active(p) and p or nil}
+  return Bites.cast(game,rodIds[rod],Ids.map(p.map),context.safari and {} or Wild.pool(table,hour,rod),random,
+    function() return Wild.fish(game.cart,table,random,hour,rod,context) end,
+    function() return Wild.bites(table,random,rod,context) end)
 end
 
 -- Lasts until the next field update. Returns whether A has been pressed.

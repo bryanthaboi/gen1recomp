@@ -1,0 +1,271 @@
+local DSHost = require("src.mods.DSHost")
+local DSRecords = require("src.mods.DSRecords")
+local Runtime = require("src.mods.Runtime")
+local DSHooks = {}
+
+local function live(game) return game and game.data and DSHost.active(game) end
+
+local function host(b)
+  local game = b and b.game
+  if game and not b.tutorialMode and b.kind ~= "tutorial" and not (b.tape and b.tape.playing)
+      and live(game) then return game end
+end
+
+function DSHooks.owner(p)
+  local game = DSHost.game()
+  if game and game.player == p then return game end
+end
+
+local function generation(game) return game.mods.generation end
+local function named(game, kind, number)
+  return number and DSRecords.id(number, kind, generation(game), game.data) or nil
+end
+local function numbered(game, kind, id)
+  if type(id) == "number" then return id end
+  return DSRecords.number(id, kind, generation(game), game.data)
+end
+local function species(game, mon)
+  return DSRecords.species(mon, generation(game), game.data)
+end
+local function kindOf(mon) return mon.species or mon.id end
+
+local function loan(move) return setmetatable({ id = move.id }, { __index = move }) end
+
+local function whole(value, low, high)
+  if type(value) ~= "number" or value ~= value then return nil end
+  return math.max(low, math.min(high, math.floor(value)))
+end
+
+local function dice(b)
+  local random = b.random or require("src.core.game5.battle.Random").dice
+  return function(low, high)
+    if high then return low + random(high - low + 1) - 1 end
+    return random(low)
+  end
+end
+
+local function vanilla(value) return value end
+
+function DSHooks.accuracy(b, user, target, move, roll)
+  if not (host(b) and Runtime.wantsHook("battle.accuracy")) then return roll(move) end
+  return Runtime.call("battle.accuracy", function(ctx) return roll(ctx.move) end,
+    { battle = b, move = loan(move), user = user, target = target, rng = dice(b) }) == true
+end
+
+function DSHooks.crit(b, attacker, move, high, roll)
+  if not (host(b) and Runtime.wantsHook("battle.crit")) then return roll() end
+  return Runtime.call("battle.crit", function() return roll() end,
+    { battle = b, attacker = attacker, moveId = move.id, highCrit = high == true, rng = dice(b) }) == true
+end
+
+function DSHooks.damage(b, user, target, move, roll)
+  if not (host(b) and Runtime.wantsHook("battle.damage")) then return roll(move) end
+  local original, critical, factor
+  local amount, info = Runtime.call("battle.damage", function(ctx)
+    original, critical, factor = roll(ctx.move)
+    return original, { crit = critical == true, typeMult = math.floor(factor * 10) }
+  end, { battle = b, user = user, target = target, move = loan(move), opts = {}, rng = dice(b) })
+  if type(info) == "table" then
+    if type(info.crit) == "boolean" then critical = info.crit end
+    if type(info.typeMult) == "number" then factor = info.typeMult / 10 end
+  end
+  return whole(amount, 0, 65535) or original or 0, critical == true, factor or 1
+end
+
+function DSHooks.damageDealt(b, user, target, move, damage, critical, factor)
+  if not (host(b) and Runtime.wants("battle.damage_dealt")) then return end
+  Runtime.emit("battle.damage_dealt", { battle = b, user = user, target = target, move = move,
+    damage = damage, crit = critical == true, typeMult = math.floor(factor * 10) })
+end
+
+local STATUS = { sleep = "SLP", poison = "PSN", burn = "BRN", freeze = "FRZ",
+  paralyze = "PAR", toxic = "TOX", "PAR", "SLP", "FRZ", "BRN", "PSN", "TOX" }
+function DSHooks.statusInflicted(b, target, status, source)
+  if not (host(b) and STATUS[status] and Runtime.wants("battle.status_inflicted")) then return end
+  Runtime.emit("battle.status_inflicted", { battle = b, target = target,
+    status = STATUS[status], source = source })
+end
+
+function DSHooks.afflicted(target, status, source)
+  local game = DSHost.game()
+  local b = game and game.battle
+  if b and b.position and b:position(target) then DSHooks.statusInflicted(b, target, status, source) end
+end
+
+function DSHooks.first(b, ally, allyMove, foe, foeMove, compare)
+  if not (host(b) and Runtime.wantsHook("battle.turn_order")) then return compare() end
+  return Runtime.call("battle.turn_order", function() return compare() end,
+    ally, loan(allyMove), foe, loan(foeMove), { battle = b, rng = dice(b) }) == true
+end
+
+function DSHooks.sort(b, actions, sooner, own)
+  if not (host(b) and Runtime.wantsHook("battle.turn_order")) then
+    return table.sort(actions, sooner)
+  end
+  table.sort(actions, sooner)
+  local function before(a, c)
+    if not (a.move and c.move and a.slot ~= false and c.slot ~= false) or a.shift or c.shift
+        or own(a) == own(c) then return sooner(a, c) end
+    local ally, foe = own(a) and a or c, own(a) and c or a
+    local first = DSHooks.first(b, ally.user or ally.source, ally.move, foe.user or foe.source,
+      foe.move, function() return sooner(ally, foe) end)
+    return first == (ally == a)
+  end
+  for i = 2, #actions do
+    local at = i
+    while at > 1 and before(actions[at], actions[at - 1]) do
+      actions[at], actions[at - 1] = actions[at - 1], actions[at]
+      at = at - 1
+    end
+  end
+end
+
+function DSHooks.run(b, own, other, attempts, roll)
+  if not (host(b) and Runtime.wantsHook("battle.run")) then return roll() end
+  return Runtime.call("battle.run", function() return roll() end,
+    { battle = b, pSpd = own, eSpd = other, attempts = attempts, rng = dice(b) }) == true
+end
+
+function DSHooks.enemyAction(b, mon, choices, choose)
+  local game = host(b)
+  if not (game and Runtime.wantsHook("battle.enemy_action")) then return choose() end
+  local native
+  local function public()
+    native = choose()
+    local move = native.slot and choices[native.slot]
+    return { kind = native.kind or "move", slot = native.slot,
+      id = move and named(game, "move", move.id) or nil,
+      battler = DSRecords.place(mon, generation(game), game.data) }
+  end
+  local wanted = Runtime.call("battle.enemy_action", public, b)
+  native = native or choose()
+  if type(wanted) ~= "table" or (wanted.kind or "move") ~= "move" then return native end
+  local current = native.slot and choices[native.slot]
+  if wanted.slot == native.slot and (wanted.id == nil or wanted.id == named(game, "move", current and current.id)) then
+    return native
+  end
+  for slot, move in pairs(choices) do
+    if wanted.id and wanted.id == named(game, "move", move.id)
+        or not wanted.id and wanted.slot == slot then
+      if native.slot ~= slot then return { kind = "move", slot = slot, changed = true } end
+      return native
+    end
+  end
+  if wanted.slot and choices[wanted.slot] and wanted.slot ~= native.slot then
+    return { kind = "move", slot = wanted.slot, changed = true }
+  end
+  return native
+end
+
+function DSHooks.catchRate(b, ball, foe, roll)
+  local game = host(b)
+  if not (game and Runtime.wantsHook("catch.rate")) then return roll(ball) end
+  local caught, shakes = Runtime.call("catch.rate", function(id, _, _, opts)
+    return roll(numbered(game, "item", id), opts.rateOverride)
+  end, ball, foe, species(game, foe), { battle = b, rng = dice(b) })
+  return caught == true, whole(shakes, 0, 3) or 0
+end
+
+function DSHooks.ballThrown(b, ball, foe, caught, shakes)
+  if not (host(b) and Runtime.wants("battle.ball_thrown")) then return end
+  Runtime.emit("battle.ball_thrown", { battle = b, ball = ball, mon = foe, caught = caught,
+    shakes = shakes, species = kindOf(foe) })
+end
+
+function DSHooks.caught(b, mon, ball, isNew, box, slot)
+  local game = host(b)
+  if not (game and Runtime.wants("pokemon.caught")) then return end
+  Runtime.emit("pokemon.caught", { battle = b, game = game, mon = mon, species = kindOf(mon),
+    speciesId = kindOf(mon), ball = ball, isNew = isNew, destination = box and "box" or "party",
+    box = box, slot = slot })
+end
+
+function DSHooks.experience(b, mon, foe, participants, amount)
+  local game = host(b)
+  if not (game and Runtime.wantsHook("exp.gain")) then return amount end
+  return whole(Runtime.call("exp.gain", function() return amount end, { battle = b, mon = mon,
+    defeatedDef = species(game, foe), level = foe.level, isTrainer = b.trainer and true or false,
+    participants = participants }), 0, 2000000) or amount
+end
+
+function DSHooks.gained(b, mon, amount, from)
+  if not (host(b) and Runtime.wants("battle.exp_gained")) then return end
+  local levels = {}
+  for level = from + 1, mon.level do levels[#levels + 1] = level end
+  Runtime.emit("battle.exp_gained", { battle = b, mon = mon, gained = amount, levels = levels })
+end
+
+function DSHooks.flagChanged(p, id, before, after)
+  if (before == true) == (after == true) or not (DSHooks.owner(p) and Runtime.wants("flag.changed")) then return end
+  Runtime.emit("flag.changed", { name = id, id = id, value = after == true })
+end
+
+function DSHooks.leveled(game, mon, previous, learnable)
+  if not (live(game) and Runtime.wants("pokemon.level_up")) then return end
+  Runtime.emit("pokemon.level_up", { mon = mon, level = mon.level, prevLevel = previous,
+    learnable = learnable })
+end
+
+function DSHooks.learned(game, mon, move)
+  game = game or DSHost.game()
+  if not (live(game) and Runtime.wants("pokemon.move_learned")) then return end
+  Runtime.emit("pokemon.move_learned", { mon = mon, moveId = move })
+end
+
+function DSHooks.evolved(game, mon, from, via)
+  if not (live(game) and Runtime.wants("pokemon.evolved")) then return end
+  Runtime.emit("pokemon.evolved", { mon = mon, fromSpecies = from, toSpecies = kindOf(mon), via = via })
+end
+
+function DSHooks.evolves(game, mon, method, param, target, trigger, check)
+  if not (live(game) and Runtime.wantsHook("evolution.check")) then return check() end
+  local rules = DSRecords.rules(generation(game))
+  local name = rules.evolutions[method] or method
+  local row = { method = name, methodId = method, param = param,
+    species = named(game, "species", target), speciesId = target }
+  if rules.evolutionItems[name] then row.item = named(game, "item", param)
+  elseif type(name) == "string" and name:find("^EVO_LEVEL") then row.level = param end
+  return Runtime.call("evolution.check", function() return check() end, game, mon, row,
+    { kind = trigger }) == true
+end
+
+function DSHooks.trainerParty(game, class, id, party)
+  if not (live(game) and Runtime.wantsHook("trainer.party")) then return party end
+  local out = Runtime.call("trainer.party", function(_, _, list) return list end, class, id, party)
+  if type(out) ~= "table" or #out < 1 or #out > 6 then return party end
+  return out
+end
+
+local function sound(enc)
+  return type(enc) == "table" and enc.species ~= nil and whole(enc.level, 1, 100) == enc.level
+end
+
+function DSHooks.hunting(game)
+  return live(game) and (Runtime.wantsHook("encounter.roll") or Runtime.wantsHook("encounter.species"))
+end
+
+function DSHooks.encounter(game, mapId, terrain, roll)
+  local wantsRoll = live(game) and Runtime.wantsHook("encounter.roll")
+  local wantsSpecies = live(game) and Runtime.wantsHook("encounter.species")
+  if not (wantsRoll or wantsSpecies) then return roll() end
+  local found
+  local function native()
+    found = { roll() }
+    if found[1] then return { species = found[1], level = found[2] } end
+  end
+  local ctx = { mapId = mapId, terrain = terrain, rng = dice({}) }
+  local enc
+  if wantsRoll then enc = Runtime.call("encounter.roll", native, {}, ctx) else enc = native() end
+  if enc and wantsSpecies then enc = Runtime.call("encounter.species", vanilla, enc, ctx) end
+  if not sound(enc) then return nil end
+  local number = numbered(game, "species", enc.species)
+  if found and found[1] == number then
+    found[2] = enc.level
+    return unpack(found, 1, 8)
+  end
+  return number, enc.level
+end
+
+DSHooks.live, DSHooks.numbered, DSHooks.sound, DSHooks.whole = live, numbered, sound, whole
+
+return DSHooks

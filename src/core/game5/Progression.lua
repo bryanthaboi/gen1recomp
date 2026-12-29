@@ -3,6 +3,7 @@
 local Binary=require("src.import.gen5.Binary")
 local Clock=require("src.core.game5.Clock")
 local Party=require("src.core.game5.Party")
+local DSHooks=require("src.mods.DSHooks")
 local Progression={}
 
 function Progression.learn(data,mon,id,slot)
@@ -19,6 +20,7 @@ function Progression.learn(data,mon,id,slot)
     end
   end
   mon.moves[slot]={id=id,pp=data:move(id).pp}
+  DSHooks.learned(data.game,mon,id)
   return true,"Learned "..data:move(id).name.."!"
 end
 
@@ -67,14 +69,17 @@ end
 
 function Progression.evolve(data,p,mon,context)
   local r=Binary.reader(data.cart:member("a/0/1/9",mon.id))
+  local trigger=context.item and "item" or context.trade and "trade" or "level"
   for at=0,36,6 do
     local method,arg,target=r.u16(at),r.u16(at+2),r.u16(at+4)
-    if method~=0 and target>=1 and target<=649 and ready(data,p,mon,context,method,arg) then
+    if method~=0 and target>=1 and target<=649 and DSHooks.evolves(data.game,mon,method,arg,target,trigger,
+        function() return ready(data,p,mon,context,method,arg) end) then
       local old=mon.id
       mon.id,mon.form,mon.ability=target,nil,nil
       if method==6 or method==19 or method==20 then mon.item=nil end
       update(data,mon)
       Party.register(p,mon)
+      DSHooks.evolved(data.game,mon,old,trigger)
       newMoves(data,mon)
       if method==14 and #p.party<6 and p.balls>0 then
         local other=data:mon(292,mon.level,mon.iv)
@@ -94,6 +99,11 @@ function Progression.level(data,p,mon)
   mon.level=mon.level+1
   mon.exp=data:personal(mon.id).exp[mon.level]
   update(data,mon)
+  local learnable={}
+  for _,row in ipairs(data:personal(mon.id).learn) do
+    if row.level==mon.level then learnable[#learnable+1]=row.id end
+  end
+  DSHooks.leveled(data.game,mon,mon.level-1,learnable)
   newMoves(data,mon)
   local changed=Progression.evolve(data,p,mon,{level=true})
   local name=data:personal(mon.id).name

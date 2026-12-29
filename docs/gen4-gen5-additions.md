@@ -46,6 +46,3 @@ A `multi` battle raises events, but its snapshot returns
 - The launcher is the only mod manager. Option rows from `mod.options:define`
   reach it through `mod_option_schemas_heartgold.json` and
   `mod_option_schemas_black.json`.
-
-The [project wiki](https://github.com/bryanthaboi/gen1recomp/wiki/Reference-Gen-4-And-5)
-has examples and the player features of each game.

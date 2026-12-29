@@ -3,6 +3,7 @@ local Abilities = require("src.core.game4.battle.Abilities")
 local Field = require("src.core.game4.battle.Field")
 local HeldItems = require("src.core.game4.battle.HeldItems")
 local Types = require("src.core.game4.battle.Types")
+local DSHooks = require("src.mods.DSHooks")
 local Damage = {}
 local floor, max, min = math.floor, math.max, math.min
 
@@ -73,7 +74,11 @@ function Damage.critical(a)
   local user,effect=a.user,a.effect
   local stage=(user.volatile.focus and 2 or 0)+(effect and effect.critical and 1 or 0)+HeldItems.critical(user)
     +(user.ability==Abilities.SUPER_LUCK and 1 or 0)
-  return a.random(odds[min(4,stage)])==1 and not Abilities.noCritical(a) and (Field.state(a.target).luckyChant or 0)<=0
+  local function roll()
+    return a.random(odds[min(4,stage)])==1 and not Abilities.noCritical(a) and (Field.state(a.target).luckyChant or 0)<=0
+  end
+  if a.estimate then return roll() end
+  return DSHooks.crit(a.battle,user,a.move,stage>0,roll)
 end
 
 -- Fills in a.special, a.kind, a.attack, a.defense and a.power for one hit.

@@ -1,4 +1,5 @@
 -- Integer divisions match battle_command.c's shake calculation.
+local DSHooks = require("src.mods.DSHooks")
 local Capture = {}
 local floor = math.floor
 
@@ -27,9 +28,9 @@ end
 
 -- The Balls that Kurt makes change how easily the species is caught, which
 -- can't get above 255.
-local function rate(battle,id)
+local function rate(battle,id,override)
   local foe,ally=battle.foe,battle.ally
-  local rate=foe.catchRate
+  local rate=override or foe.catchRate
   if id==492 then -- Fast Ball
     if battle.cart:member("a/0/0/2",foe.species):byte(4)>=100 then rate=rate*4 end
   elseif id==493 then -- Level Ball
@@ -45,11 +46,11 @@ local function rate(battle,id)
   return rate>255 and 255 or rate<0 and 1 or rate
 end
 
-function Capture.roll(battle,id)
-  if battle.tutorialMode or id==1 then return 4 end
+local function shake(battle,id,override)
+  if id==1 then return 4 end
   local mon=battle.foe
   local max=mon.maxHp*3
-  local chance=floor(floor(rate(battle,id)*strength(battle,id)/10)*(max-2*mon.hp)/max)
+  local chance=floor(floor(rate(battle,id,override)*strength(battle,id)/10)*(max-2*mon.hp)/max)
   if mon.status=="sleep" or mon.status=="freeze" then chance=chance*2
   elseif mon.status then chance=floor(chance*15/10) end
   if chance>=255 then return 4 end
@@ -58,6 +59,16 @@ function Capture.roll(battle,id)
   local threshold=floor(0xffff0/floor(math.sqrt(floor(math.sqrt(share)))))
   for i=0,3 do if battle.random(65536)-1>=threshold then return i end end
   return 4
+end
+
+function Capture.roll(battle,id)
+  if battle.tutorialMode then return 4 end
+  local caught,shakes=DSHooks.catchRate(battle,id,battle.foe,function(ball,override)
+    local n=shake(battle,ball,override)
+    return n==4,math.min(3,n)
+  end)
+  DSHooks.ballThrown(battle,id,battle.foe,caught,shakes)
+  return caught and 4 or shakes
 end
 
 return Capture

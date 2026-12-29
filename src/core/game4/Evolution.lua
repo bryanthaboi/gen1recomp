@@ -5,6 +5,7 @@ local Inventory = require("src.core.game4.Inventory")
 local Roster = require("src.core.game4.battle.Roster")
 local Rules = require("src.core.game4.battle.Rules")
 local Seen = require("src.core.game4.dex.Seen")
+local DSHooks = require("src.mods.DSHooks")
 local Evolution = {}
 
 local function night()
@@ -50,15 +51,18 @@ function Evolution.target(cart,p,record,item)
   if not item and record.item==229 and record.species~=64 then return end
   local data=Binary.reader(cart:member("a/0/3/4",record.species))
   local r={p=p,record=record,mon=Roster.mon(cart,record),high=math.floor((record.pid or 0)/65536)}
+  local game,trigger=DSHooks.owner(p),item and "item" or "level"
   for pos=0,math.min(data.size,42)-6,6 do
     local method,target=data.u16(pos),data.u16(pos+4)
     r.param=data.u16(pos+2)
     r.old=r.param<=record.level
-    if target==0 then -- an unused row
-    elseif item then
-      local gender=stones[method]
-      if gender and r.param==item and (gender==true or gender==r.mon.gender) then return target,method end
-    elseif ready[method] and ready[method](r) then return target,method end
+    if target~=0 and DSHooks.evolves(game,record,method,r.param,target,trigger,function()
+      if item then
+        local gender=stones[method]
+        return gender~=nil and r.param==item and (gender==true or gender==r.mon.gender)
+      end
+      return ready[method]~=nil and ready[method](r)==true
+    end) then return target,method end
   end
 end
 
@@ -70,6 +74,10 @@ function Evolution.change(cart,p,record,species)
   if ability then record.ability=mon.ability end
   Roster.sync(p)
   return mon
+end
+
+function Evolution.trigger(method)
+  return stones[method]~=nil and "item" or (method==5 or method==6) and "trade" or "level"
 end
 
 function Evolution.register(p,species,record)
@@ -100,11 +108,14 @@ end
 
 -- The moves of its level, as far as there is room. The scene asks about more.
 local function quick(cart,p,record,species,method)
+  local from=record.species
   Evolution.change(cart,p,record,species)
   Evolution.register(p,species,record)
+  DSHooks.evolved(DSHooks.owner(p),record,from,Evolution.trigger(method))
   for _,id in ipairs(Roster.newMoves(cart,record)) do
     if #record.moves<4 then
       Rules.learn(record.moves,id)
+      DSHooks.learned(DSHooks.owner(p),record,id)
       Roster.store(record,Roster.mon(cart,record))
     end
   end

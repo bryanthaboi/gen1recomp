@@ -2,6 +2,7 @@
 -- describe map events, never native DS instructions. There is deliberately
 -- no support for addresses, arbitrary file access or dynamically loaded code.
 local Binary = require("src.import.gen5.Binary")
+local DSHooks = require("src.mods.DSHooks")
 local Banks = require("src.core.game4.field.Banks")
 local Ops = require("src.core.game4.field.Opcodes")
 local Movement = require("src.core.game4.field.Movement")
@@ -112,7 +113,9 @@ end
 
 function Script:flag(id,on)
   local p = self.p
+  local before = p.flags[tostring(id)]
   p.flags[tostring(id)] = on
+  DSHooks.flagChanged(p,id,before,on)
   if names[id] then p[names[id]]=on end
   if id==0x9C and on then p.contacts["0"]=true end
 end

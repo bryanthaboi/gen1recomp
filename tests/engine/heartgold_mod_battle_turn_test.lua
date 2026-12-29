@@ -44,6 +44,27 @@ mod.events:on("battle.ended", function(ev)
   out.events[#out.events + 1] = { event = "battle.ended", result = ev.result }
 end)
 
+out.seen, out.force = {}, {}
+local function note(name, pick)
+  mod.events:on(name, function(ev) out.seen[#out.seen + 1] = name .. ":" .. tostring(pick(ev)) end)
+end
+note("battle.damage_dealt", function(ev) return ev.damage .. ":" .. ev.typeMult end)
+note("battle.status_inflicted", function(ev) return ev.status end)
+note("battle.exp_gained", function(ev) return ev.gained .. ":" .. table.concat(ev.levels, ",") end)
+note("battle.ball_thrown", function(ev) return tostring(ev.caught) .. ":" .. ev.shakes end)
+note("battle.fainted", function(ev) return ev.species end)
+note("pokemon.level_up", function(ev) return ev.prevLevel .. ">" .. ev.level end)
+note("pokemon.caught", function(ev) return tostring(ev.isNew) .. ":" .. ev.destination end)
+note("flag.changed", function(ev) return tostring(ev.value) end)
+for _, name in ipairs({ "battle.damage", "battle.crit", "battle.accuracy", "battle.turn_order",
+    "battle.run", "exp.gain", "catch.rate", "battle.enemy_action" }) do
+  mod.hooks:wrap(name, function(nextLink, ...)
+    local force = out.force[name]
+    if force then return force(nextLink, ...) end
+    return nextLink(...)
+  end)
+end
+
 function out.snapshot() return battle:snapshot() end
 function out.submit(intent) return battle:submit(intent) end
 ]]
@@ -388,6 +409,84 @@ do
     "replaying stale intents did not alter turn, PP, HP, menu, or events")
 
   T.eq(love.quit(), true, "eligible battle session quit cleanly")
+end
+
+-- ------- 3. Battle hooks change the outcome and their events report it
+do
+  local live = bootBattleSession(seedFiles, true)
+  local probe = assert(live.g.mods.exports[MOD_ID])
+  local force, seen = probe.force, probe.seen
+  live.continueGame()
+  local Capture = require("src.core.game4.battle.Capture")
+  local Ailments = require("src.core.game4.battle.Ailments")
+  local State = require("src.core.game4.State")
+
+  T.eq(State.setFlag(live.g, 200, true), true, "flag set")
+  T.eq(seen[#seen], "flag.changed:true", "flag.changed reports the new value")
+  State.setFlag(live.g, 200, true)
+  T.eq(#seen, 1, "setting a set flag reports nothing")
+
+  live.g:startBattle(16, 4)
+  local b = assert(live.g.battle)
+  b.random = function() return 1 end
+  live.waitForChoose()
+
+  T.eq(Ailments.give({ target = b.foe, user = b.ally, battle = b, random = b.random }, "sleep") and "SLP", "SLP", "sleep given")
+  T.eq(seen[#seen], "battle.status_inflicted:SLP", "battle.status_inflicted names the status")
+  b.foe.status = nil
+
+  force["catch.rate"] = function() return false, 2 end
+  T.eq(Capture.roll(b, 4), 2, "catch.rate decides the shakes")
+  T.eq(seen[#seen], "battle.ball_thrown:false:2", "battle.ball_thrown reports them")
+  force["catch.rate"] = function() return true, 3 end
+  T.eq(Capture.roll(b, 4), 4, "catch.rate decides the catch")
+  force["battle.run"] = function() return false end
+  T.eq(b:_escape(), false, "battle.run decides the escape")
+
+  local order, asked
+  force["battle.turn_order"] = function(nextLink, ...) order = nextLink(...) return order end
+  force["battle.enemy_action"] = function(nextLink, battle)
+    asked = nextLink(battle)
+    return { kind = "move", slot = 2 }
+  end
+  force["battle.damage"] = function(nextLink, ctx)
+    local _, info = nextLink(ctx)
+    return ctx.user.species == "CHIKORITA" and 7 or 1, info
+  end
+  local before = b.foe.hp
+  for _ = 1, 3 do live.g:action("z") end
+  live.waitForChoose()
+  T.eq(b.foe.hp, before - 7, "battle.damage decides the damage")
+  T.eq(order, true, "battle.turn_order sees the faster side first")
+  T.eq(asked and asked.id, "TACKLE", "battle.enemy_action sees the native choice")
+  T.eq(b.foe.pp["45"], 7, "battle.enemy_action picks another move")
+  local dealt
+  for _, row in ipairs(seen) do if row:find("damage_dealt") then dealt = row end end
+  T.eq(dealt, "battle.damage_dealt:7:10", "battle.damage_dealt reports what was dealt")
+
+  force["battle.accuracy"] = function() return false end
+  before = b.foe.hp
+  for _ = 1, 3 do live.g:action("z") end
+  live.waitForChoose()
+  T.eq(b.foe.hp, before, "battle.accuracy makes the move miss")
+
+  force["battle.accuracy"], force["battle.enemy_action"] = nil, nil
+  force["battle.damage"] = function() return 999 end
+  force["exp.gain"] = function() return 40 end
+  local from = b.player.party[1].level
+  for _ = 1, 3 do live.g:action("z") end
+  for _ = 1, 6000 do
+    if not live.g.battle or seen[#seen]:find("exp_gained") then break end
+    b:update(0.1)
+    if not b.printer or b.printer.done then live.g:action("z") end
+  end
+  T.eq(b.player.party[1].level, from + 2, "exp.gain decides the experience")
+  local text = table.concat(seen, " ")
+  T.check(text:find("battle.fainted:PIDGEY", 1, true), "battle.fainted names the one that fell")
+  T.check(text:find("pokemon.level_up:5>6", 1, true) and text:find("pokemon.level_up:6>7", 1, true),
+    "pokemon.level_up per level")
+  T.check(text:find("battle.exp_gained:40:6,7", 1, true), "battle.exp_gained lists the levels: " .. text)
+  T.eq(love.quit(), true, "hook session quit cleanly")
 end
 
 Session.restore()

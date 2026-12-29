@@ -29,7 +29,9 @@ local SaveCheck = require("src.core.game4.SaveCheck")
 local State = require("src.core.game4.State")
 local ModHost = require("src.core.game4.ModHost")
 local DSHost = require("src.mods.DSHost")
+local DSHooks = require("src.mods.DSHooks")
 local Lifecycle = require("src.core.game4.Lifecycle")
+local Ids = require("src.mods.gen4.Ids")
 local Font = require("src.core.game4.Font")
 local Starter = require("src.core.game4.Starter")
 
@@ -648,7 +650,8 @@ function Game4:arrive()
     end
     local context=Wild.step(self,running)
     if not context then return end
-    local species, level, roamer, roamerId = self.world:encounter(p.map, p.x, p.z, nil, context)
+    local species, level, roamer, roamerId = DSHooks.encounter(self, Ids.map(p.map), context.surf and "water" or "land",
+      function() return self.world:encounter(p.map, p.x, p.z, nil, context) end)
     if species and ((p.repel or 0)==0 or level>=p.party[Roster.first(p) or 1].level) then
       self.buffer = nil
       self:startBattle(species, level, nil, roamer, roamerId)
