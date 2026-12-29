@@ -158,6 +158,7 @@ local classScene={
 function Lighting.sceneKey(inside,battle)
   local env=battle and (battle.environment or battle.background)
   if type(env)=="string" and scenes[env] then return env end
+  if battle and battle.waterEncounter then return "water" end
   if battle and battle.cave then return "cave" end
   if battle and battle.facility then return "facility" end
   local cls=battle and battle.opponent and battle.opponent.class

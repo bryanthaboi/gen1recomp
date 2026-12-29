@@ -639,7 +639,7 @@ chain. Registration returns a function that removes the wrapper.
 | `script.command` | `ctx, name, args` | Pass another name or arguments to `next`, or skip it. `args.op` is the number | Rows of [queued scripts](#queued-scripts) only. The cartridge's commands read their own operands, so there is nothing to pass |
 | `held_item.trigger` | `{battle, mon, item, effect, parameter, def, trigger}`, asked only for a Pokémon that holds something | Return `effect, parameter`. Return `nil` to keep the item from acting | Same |
 | `gender.roll` | `{species, level, ratio, personality, def}` | Return `male`, `female` or `genderless`. A gender the game sets itself stays | Same |
-| `shiny.roll` | `{species, level, def, personality, ivs, otId, otSecretId}` | Return whether the Pokémon is shiny. One the game makes shiny itself stays | The port makes no shiny Pokémon yet |
+| `shiny.roll` | `{species, level, def, personality, ivs, otId, otSecretId}` | Return whether the Pokémon is shiny. One the game makes shiny itself stays | Asked once, when a wild, given or bred Pokémon is made, and again when an Egg hatches. Mystery Gifts keep what their card says |
 | `breeding.compatibility` | `{data, mon1, mon2, dayCare}` | Return 0 to 255. The cartridge knows 4 rates, so the nearest one counts | Same |
 | `world.follower.spawn` | `game, {player, map}` | Return `false` to hide the partner, asked once per tile | Black has no partner on the field |
 
@@ -802,7 +802,7 @@ world need the player to be idle in the field.
 | `spawnNpc(map, def)`, `removeNpc(id)` | `def.sprite` is the cartridge's sprite number, or the name of a [sprite of a mod](#sprites-colors-and-letters) | Same, with Black's model number |
 | `npc(map, ref)` | `scriptMove`, `marchInPlace`, `stepNow`, `face`, `placeAt`, `setPassable`, `setAppearance`, `position`, `isMoving`, `canStep` | Same |
 | `effectiveEncounters(map, terrain, opts)` | `opts.daytime` picks the time of day | `opts.season` is `SPRING`, `SUMMER`, `AUTUMN` or `WINTER` |
-| `availableFieldActions()`, `useFieldAction(id, opts)` | What the player could do with the tile ahead | `cut`, `surf`, `strength` and `fish` |
+| `availableFieldActions()`, `useFieldAction(id, opts)` | `bicycle`, `fish` and every field move of the party that works here, except Fly | Same |
 | `mapOverview()` | Rows of tiles plus `x0` and `y0`, where the map starts on the shared outdoor grid | Same |
 | `liveMaps()`, `invalidateMap(map)` | The current map and its neighbours | Same |
 

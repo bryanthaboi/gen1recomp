@@ -170,7 +170,7 @@ end
 function Breeding.laid(p,egg,place)
   local date=require("src.core.game5.Clock").date(p)
   egg.eggLocation,egg.eggOn=place,{date.year%100,date.month,date.day}
-  egg.shiny=Identity.sparkles(Identity.owner(p),egg.pid) or nil
+  Identity.shine(p,egg)
   return egg
 end
 
@@ -179,7 +179,7 @@ function Breeding.hatch(data,p,egg,g)
   -- ARM9 0x02017bb0.
   egg.otId,egg.otSecret,egg.otName,egg.otGender=nil,nil,nil,nil
   Identity.met(g,p,egg)
-  egg.shiny=Identity.sparkles(Identity.owner(p),egg.pid) or nil
+  Identity.shine(p,egg)
   egg.maxHp=data:stat(egg,1)
   egg.hp=egg.maxHp
   Party.register(p,egg)
