@@ -1,4 +1,5 @@
--- Throwing items away from the Bag. Text bank 3 and archive a/0/8/8.
+-- Throwing items away and selling them from the Bag, overlay 70 0x021b795c.
+-- Text bank 3 and archive a/0/8/8.
 local Art=require("src.core.game4.UiArt")
 local Inventory=require("src.core.game5.Inventory")
 local Trash={}
@@ -11,6 +12,9 @@ function Trash.allowed(g,item)
   local info=Inventory.info(g.cart,item)
   return info~=nil and not info.machine and info.pocket~=4
 end
+
+-- Half the price, 0x021b619c.
+local function worth(g,s) return math.floor(Inventory.info(g.cart,s.item).price/2)*s.n end
 
 local function message(g,id,item,n)
   return g.battle:msg(3,id,g.text:get(n==1 and 54 or 280,item),n)
@@ -35,12 +39,20 @@ function Trash.draw(g)
   require("src.core.game5.View").frame(g,0,0,256,48)
   g.font:draw(s.text,8,8,ink)
   lg.setColor(1,1,1)
+  if s.sell and s.step~="refused" then
+    g.font:draw(g.text:get(3,81),8,172,white)
+    local text,money=g.text:get(3,82):match("^(.-){.-}"),tostring(g.player.money)
+    g.font:draw(text,72,172,white)
+    g.font:draw(money,72+g.font:width(text)+(7-#money)*g.font:width("0"),172,white)
+  end
+  lg.setColor(1,1,1)
   if s.step=="amount" then
     lg.draw(a.panel,128,96)
     a[3](232,96)
     a[2](232,120)
     a[1](224,168)
-    g.font:draw(g.battle:msg(17,10,s.n),136,104,white)
+    g.font:draw(g.battle:msg(3,131,s.n),136,104,white)
+    if s.sell then g.font:draw(g.battle:msg(3,84,worth(g,s)),136,120,white) end
   elseif s.step=="sure" then
     a.buttons:draw(g.text:get(430,22,true),192,48,64,s.yes)
     a.buttons:draw(g.text:get(430,23,true),192,72,64,not s.yes)
@@ -62,6 +74,11 @@ local function change(g,s,by)
   g.audio:effect(0x548)
 end
 
+function Trash.confirm(g,s)
+  s.step,s.yes="sure",true
+  s.text=s.sell and g.battle:msg(3,79,worth(g,s)) or message(g,55,s.item,s.n)
+end
+
 local steps={up=1,down=-1,right=10,left=-10}
 
 function Trash.press(g,key)
@@ -71,7 +88,7 @@ function Trash.press(g,key)
       if s.most>1 then change(g,s,steps[key]) end
     elseif key=="a" then
       g.audio:effect(0x54d)
-      s.step,s.yes,s.text="sure",true,message(g,55,s.item,s.n)
+      Trash.confirm(g,s)
     elseif key=="b" then
       g.audio:effect(0x551)
       g:resume()
@@ -80,6 +97,11 @@ function Trash.press(g,key)
     if key=="up" or key=="down" then
       s.yes=not s.yes
       g.audio:effect(0x548)
+    elseif key=="a" and s.yes and s.sell then
+      local got=worth(g,s)
+      g.audio:effect(0x655)
+      s.sold=Inventory.sell(g.cart,g.player,s.item,s.n) and s.n
+      s.step,s.text="done",g.battle:msg(3,80,g.text:get(s.n==1 and 54 or 280,s.item),got)
     elseif key=="a" and s.yes then
       g.audio:effect(0x54d)
       s.step,s.text="done",message(g,54,s.item,s.n)
@@ -87,6 +109,7 @@ function Trash.press(g,key)
       g.audio:effect(0x551)
       g:resume()
     end
+  elseif s.sell and (key=="a" or key=="b") then g:resume(s.sold)
   elseif key=="a" or key=="b" then g:resume(Inventory.remove(g.player,s.item,s.n) and s.n or nil) end
 end
 
@@ -101,6 +124,16 @@ function Trash.tap(g,x,y)
     s.yes=y<72
     return Trash.press(g,"a")
   else return Trash.press(g,"a") end
+end
+
+-- Offers an item to the shop. Returns the amount sold, or nothing.
+function Trash.sell(g,item,behind)
+  local s={item=item,most=Inventory.count(g.player,item),n=1,step="amount",behind=behind,sell=true}
+  if not Trash.allowed(g,item) or Inventory.info(g.cart,item).price==0 then
+    s.step,s.text="refused",g.battle:msg(3,77,g.text:get(54,item))
+  elseif s.most==1 then Trash.confirm(g,s)
+  else s.text=g.battle:msg(3,78,g.text:get(54,item)) end
+  return require("src.core.game5.menu.Services").open(g,Trash,s)
 end
 
 -- Asks how many to throw away and does it. Returns the amount, or nothing.

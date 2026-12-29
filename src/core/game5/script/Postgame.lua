@@ -5,7 +5,8 @@ local Scenes = require("src.core.game5.Scenes")
 local Postgame = {
   DAILY_FIRST = 0x0AA0, -- ARM9 0x020143F0 ClearFlagRange(work, 0x0AA0, 0x0B5F)
   DAILY_LAST = 0x0B5F,
-  MAX_HOF = 30,
+  MAX_HOF = 15, -- ARM9 0x0200ebf8
+  OLD_HOF = 30, -- earlier versions of the port kept more
   MAX_RECORD = 999999999,
 }
 
@@ -38,15 +39,36 @@ function Postgame.resetDaily(p)
   return true
 end
 
+local known = {id=true, level=true, form=true, nickname=true, gender=true, shiny=true,
+  pid=true, otId=true, otSecret=true, otName=true, moves=true}
+
+local function name(x) return type(x) == "string" and #x >= 1 and #x <= 40 end
+
+local function validMoves(moves)
+  if type(moves) ~= "table" or #moves > 4 then return false end
+  for k, id in pairs(moves) do
+    if not integer(k, 1, #moves) or not integer(id, 1, 559) then return false end
+  end
+  return true
+end
+
 local function validMon(mon)
   if type(mon) ~= "table" then return false end
   for k in pairs(mon) do
-    if k ~= "id" and k ~= "level" and k ~= "form" and k ~= "nickname" then return false end
+    if not known[k] then return false end
+  end
+  if mon.gender ~= nil and not integer(mon.gender, 0, 2) or mon.shiny ~= nil and mon.shiny ~= true
+      or mon.pid ~= nil and not integer(mon.pid, 0, 4294967295)
+      or mon.otId ~= nil and not integer(mon.otId, 0, 65535)
+      or mon.otSecret ~= nil and not integer(mon.otSecret, 0, 65535)
+      or mon.otName ~= nil and not name(mon.otName)
+      or mon.moves ~= nil and not validMoves(mon.moves) then
+    return false
   end
   return integer(mon.id, 1, 649)
     and integer(mon.level, 1, 100)
     and (mon.form == nil or integer(mon.form, 0, 31))
-    and (mon.nickname == nil or type(mon.nickname) == "string" and #mon.nickname >= 1 and #mon.nickname <= 40)
+    and (mon.nickname == nil or name(mon.nickname))
 end
 
 local function validEntry(e)
@@ -74,7 +96,10 @@ end
 function Postgame.valid(state)
   if type(state) ~= "table" then return false end
   for k in pairs(state) do
-    if k ~= "records" and k ~= "hallOfFame" then return false end
+    if k ~= "records" and k ~= "hallOfFame" and k ~= "firstClear" then return false end
+  end
+  if state.firstClear ~= nil and not (validEntry(state.firstClear) and state.firstClear.entry == 1) then
+    return false
   end
   if state.records ~= nil then
     if type(state.records) ~= "table" then return false end
@@ -86,7 +111,7 @@ function Postgame.valid(state)
   end
   if state.hallOfFame ~= nil then
     local log = state.hallOfFame
-    if type(log) ~= "table" or #log > Postgame.MAX_HOF then return false end
+    if type(log) ~= "table" or #log > Postgame.OLD_HOF then return false end
     local count, prev = 0, 0
     for k, entry in pairs(log) do
       if not integer(k, 1, #log) or not validEntry(entry) then return false end
@@ -101,40 +126,48 @@ function Postgame.valid(state)
   return true
 end
 
+-- ARM9 0x0200ea3c copies the team without its Eggs.
+local function snapshot(p, now)
+  local party = {}
+  for _, mon in ipairs(p.party or {}) do
+    if type(mon) == "table" and not mon.egg then
+      if not integer(mon.id, 1, 649) or not integer(mon.level, 1, 100) then return nil end
+      local snap = {id=mon.id, level=mon.level, gender=mon.gender, shiny=mon.shiny or nil,
+        pid=mon.pid, otId=mon.otId or p.trainerId, otSecret=mon.otSecret or not mon.otId and p.secretId or nil,
+        otName=mon.otName or p.name, moves={}}
+      if mon.form ~= nil and mon.form ~= 0 then snap.form = mon.form end
+      if type(mon.nickname) == "string" and #mon.nickname > 0 then snap.nickname = mon.nickname end
+      for i, move in ipairs(mon.moves or {}) do snap.moves[i] = move.id end
+      party[#party + 1] = snap
+    end
+  end
+  if #party == 0 then return nil end
+  local date = now and os.date("*t", now) or Clock.date(p)
+  return {entry=1, year=math.max(2000, math.min(2099, date.year or 2000)), month=date.month,
+    day=date.day, party=party}
+end
+
+-- The team of the first ending, save block 0x42.
+function Postgame.firstClear(p, now)
+  local entry = snapshot(p, now)
+  if entry then store(p).firstClear = entry end
+end
+
 -- Snapshot the eligible Hall of Fame party after a verified postgame
--- League victory. Eggs are excluded and the log keeps the latest 30 clears.
+-- League victory. Eggs are excluded and the log keeps the latest 15 clears.
 function Postgame.recordHallOfFame(p, now)
   if type(p) ~= "table" or p.postgame ~= true or type(p.party) ~= "table" then
     return nil, "invalid"
   end
-  local party = {}
-  for _, mon in ipairs(p.party) do
-    if type(mon) == "table" and not mon.egg then
-      if not integer(mon.id, 1, 649) or not integer(mon.level, 1, 100) then
-        return nil, "invalid"
-      end
-      local snap = {id=mon.id, level=mon.level}
-      if mon.form ~= nil and mon.form ~= 0 then snap.form = mon.form end
-      if type(mon.nickname) == "string" and #mon.nickname > 0 then snap.nickname = mon.nickname end
-      party[#party + 1] = snap
-    end
-  end
-  if #party == 0 then return nil, "invalid" end
-  local date = now and os.date("*t", now) or Clock.date(p)
-  local year = math.max(2000, math.min(2099, date.year or 2000))
+  local entry = snapshot(p, now)
+  if not entry then return nil, "invalid" end
   local data = store(p)
   data.hallOfFame = data.hallOfFame or {}
   local log = data.hallOfFame
   local last = log[#log]
   local nextNum = last and (last.entry + 1) or 1
   if nextNum > 65535 then return nil, "invalid" end
-  local entry = {
-    entry = nextNum,
-    year = year,
-    month = date.month,
-    day = date.day,
-    party = party,
-  }
+  entry.entry = nextNum
   log[#log + 1] = entry
   require("src.core.game5.field.GateBoard").fame(p, now)
   while #log > Postgame.MAX_HOF do table.remove(log, 1) end

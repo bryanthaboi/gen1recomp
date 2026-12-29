@@ -19,7 +19,7 @@ local function lighting(x,sky,ground,diffuse,ambient,specular,emission)
   return {
     lights={{dir={-x/512,-443.5/512,-37/512},color=sky},off,
       {dir={0,0,-1},color=ground},off},
-    diffuse=diffuse,ambient=ambient,specular=specular,emission=emission,exact=true,
+    diffuse=diffuse,ambient=ambient,specular=specular,emission=emission,
   }
 end
 local light={
@@ -137,7 +137,7 @@ local function fly(movie,scene,id,frame)
   if scene.edges then
     g.push("all")
     g.origin()
-    Shading.finish(g,scene.edges,scene.targets[1],0,nil,nil,true)
+    Shading.finish(g,scene.edges,scene.targets[1],0)
     g.pop()
   end
 end

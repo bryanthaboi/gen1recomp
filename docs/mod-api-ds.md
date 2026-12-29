@@ -241,13 +241,13 @@ mod.content.pokemon:patch("RATTATA", {
   tenths, 0 to 255, and replaces the Ball's own bonus. `autoCatch` never fails.
 - Register an item effect or an evolution method before a record names it.
 - `use(ctx)` gets `data, save, game, itemId, item, target, partySlot, battle`
-  and, for a move the player picked in HeartGold, `moveIndex`. It returns
+  and, for a move the player picked, `moveIndex`. It returns
   `"consumed"`, `"kept"` or anything else for no effect, then a list of messages.
   No effect takes neither the item nor the turn.
 - `target` is the Pokemon's record from the party. `needsTarget` opens the party
   first. `battle = false` or `field = false` keeps an item out of one of them.
-- In a Black battle, left and right on the Potion's row turn to the other items
-  with an effect. There the target is the Pokemon that is out.
+- In a Black battle, items with a target are in the HP/PP pocket, others with
+  the battle items.
 - An evolution row of a mod's method takes one of `level`, `item` or `param`.
   `trigger.kind` is `levelup`, `item` or `trade`, and `trigger.item` names the
   item used. A row for one kind has to check for it.
@@ -649,7 +649,8 @@ chain. Registration returns a function that removes the wrapper.
 `mod.input:tap(game, button)` queues a press. Hold with
 `local token = mod.input:press(game, button)` and release with
 `mod.input:release(token)`. Accepted names are `up`, `down`, `left`,
-`right`, `a`, `b`, `start` and `select`.
+`right`, `a`, `b`, `start`, `select`, and in the DS games also `x`, `y`, `l` and
+`r`. The GBA games take `l` and `r`. A button the game doesn't have raises an error.
 
 For the HUD, `view.width` and `view.height` describe the window. Use `gameX`, `gameY`,
 `gameWidth` and `gameHeight` on `view` for the primary 256 × 192 display
@@ -916,6 +917,28 @@ times:
 `OUTBREAK` is there once the outbreaks have started, with today's place and
 species. The week siblings give their item once. After all seven, each gives a Ribbon on
 their day, and `item` is absent.
+
+### Steps
+
+`mod.world:canStep(x, y, dir)` tells where one step from any tile of the
+player's map leads. It counts ledges, height, railings, people and the way the
+player travels now. It changes nothing, and doesn't ask the `movement.collision`
+hook. It returns `nil` and a reason, `blocked`, `person` or `boundary` for a map that isn't
+open, or a row:
+
+- `mapId`, `x`, `y` and `facing` after the step
+- `jump` over a ledge, which lands two tiles away
+- `warp` through a door or stairs
+- `elevation` in HeartGold, and `rail` on a curved path in Black, like that of
+  `current()`
+
+To go on from there, pass the row as the fourth argument:
+`mod.world:canStep(to.x, to.y, "up", to)`. That keeps the floor of a bridge, the path
+where two cross, and the map. Without it the player's own tile counts
+as where they stand, and any other tile as its ground or its first path.
+
+On a curved path a direction follows the path as the buttons do. Two steps can end on
+the same tile there, since a path has more places than the map has tiles.
 
 ### Day Care and Eggs
 

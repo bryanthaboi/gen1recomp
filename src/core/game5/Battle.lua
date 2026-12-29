@@ -15,6 +15,8 @@ local Rules = require("src.core.game5.battle.Rules")
 local Formation = require("src.core.game5.battle.Formation")
 local Rewards = require("src.core.game5.battle.Rewards")
 local Balls = require("src.core.game5.battle.Balls")
+local Items = require("src.core.game5.battle.Items")
+local BattleBag = require("src.core.game5.battle.BattleBag")
 local TrainerAI = require("src.core.game5.battle.TrainerAI")
 local Events = require("src.core.game5.BattleEvents")
 local Identity = require("src.core.game5.Identity")
@@ -163,6 +165,7 @@ local function choose(b,mode,count,cursor)
   if mode=="commands" and wait then say(b,"",{kind="menu",wait=wait}) end
   b.boxed,b.struck=nil,nil
   b.mode,b.count,b.cursor,b.elapsed=mode,count,cursor or 1,0
+  if mode=="bag" then BattleBag.open(b) end
   return coroutine.yield()
 end
 
@@ -724,20 +727,23 @@ local function victory(b)
   end
 end
 
-function Battle:useItem(choice,mon,run)
-  return (DSMenus.useItem(self.game,self,choice==2 and Balls.item(self) or self.ballId,choice==2 and mon or nil,function(id)
+function Battle:captureRoom() return captureSlot(self.p)~=nil end
+
+-- Runs the item, or run when no mod handles it. The move is a slot of mon.
+function Battle:useItem(item,mon,run,move)
+  return (DSMenus.useItem(self.game,self,item,mon,function(id)
     local own=DSMechanics.itemEffect(id)
     if own and own.battle~=false then
       local index
       for i,member in ipairs(self.p.party) do if member==mon then index=i end end
-      local result,texts=DSMechanics.useItem(id,{target=own.needsTarget and mon or nil,slot=own.needsTarget and index or nil,battle=self})
+      local result,texts=DSMechanics.useItem(id,{target=own.needsTarget and mon or nil,slot=own.needsTarget and index or nil,
+        move=move,battle=self})
       if result=="consumed" then require("src.core.game5.Inventory").remove(self.p,id) end
       if #texts==0 and not result then texts[1]=self:msg(18,91) end
       for _,text in ipairs(texts) do say(self,text) end
-      return result and {source=mon,used=id} or nil
+      return result and {source=self.hero,used=id,spent=true} or nil
     end
-    if id==17 then return run(true) end
-    if not Balls.valid(id) then return end
+    if not Balls.valid(id) then return run(id) end
     self.ballId=id
     return run(false)
   end))
@@ -766,24 +772,20 @@ local function turn(b)
       if fight(b,move) then return "run" end
     end
   elseif command==2 then
-    local item=choose(b,"bag",2)
+    local item,mon,move=Items.pick(b,b.hero)
     if not item then return end
-    local action=b:useItem(item,b.hero,function(potion)
-      if potion then
-        if (b.p.potions or 0)==0 then return end
-        if b.hero.hp==b.hero.maxHp then say(b,b:msg(18,91)) return end
-        local amount=math.min(20,b.hero.maxHp-b.hero.hp)
-        b.p.potions,b.hero.hp=b.p.potions-1,b.hero.hp+amount
-        say(b,phrase(b,387,b.hero),{kind="heal",target=b.hero,old=b.hero.hp-amount})
-        return {source=b.hero,potion=true}
+    local action=b:useItem(item,mon,function(id)
+      if id then
+        local action={source=b.hero,used=id,target=mon or b.hero,move=move}
+        return Items.act(b,action) or action
       end
       local ballId=b.ballId
       local caught=b:throwBall()
       if caught==nil then return end
       return caught and "caught" or {source=b.hero,ball=true,ballId=ballId}
-    end)
+    end,move)
     if not action then return end
-    if action=="caught" then return action end
+    if action=="caught" or action=="run" then return action end
     respond(b,action)
   elseif command==3 then
     if not switch(b,false) then return end
@@ -980,7 +982,7 @@ end
 
 function Battle:update(dt)
   if not self.mode or self.mode=="done" then return end
-  local panel=self.mode=="commands" or self.mode=="moves" or self.mode=="learn"
+  local panel=self.mode=="commands" or self.mode=="moves" or self.mode=="learn" or self.mode=="restore"
   self.panel=math.max(0,math.min(8,self.panel+(panel and 60 or -60)*dt))
   self.age=self.age+dt
   local before=self.elapsed
@@ -1023,18 +1025,13 @@ function Battle:press(key)
     if key=="b" or key=="start" then return self:halt("stop") end
     if self.mode~="message" or key~="a" then return end
   end
-  if self.mode=="bag" and (self.cursor==1 and Balls.cycle(self,key) or self.cursor==2 and Balls.cycleItem(self,key)) then
-    if self.audio then self.audio:effect(0x552) end
-    return
-  end
   if self.facility and self.mode=="commands" and self.cursor==2 and key=="a" then
     if self.audio then self.audio:effect(1367) end
     return
   end
-  if self.mode=="bag" and key=="a" and
-      (self.cursor==1 and not self.trainer and self:ballCount()==0
-        or self.cursor==2 and Balls.itemCount(self)==0) then
-    if self.audio then self.audio:effect(1367) end
+  if self.mode=="bag" then
+    BattleBag.press(self,key)
+    self.showCursor=true
     return
   end
   if key=="start" and self.mode=="commands" and (not self.allies or self.hero==self.allies[1])

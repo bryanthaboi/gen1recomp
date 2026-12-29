@@ -223,10 +223,21 @@ function Rules.canAct(b,mon)
 end
 
 local statIndex={2,3,5,6,4,7,8}
-function Rules.change(b,source,mon,which,delta)
+Rules.side=Moves.side
+function Rules.room(b,mon,which,delta)
+  if Rules.ability(b,mon)==126 then delta=-delta end
+  local value=b.stages[mon][statIndex[which]] or 0
+  return delta>0 and value<6 or delta<0 and value>-6
+end
+
+function Rules.change(b,source,mon,which,delta,quiet)
   local i,ability=statIndex[which],Rules.ability(b,mon)
   if ability==126 then delta=-delta elseif ability==86 then delta=2*delta end
   if mon~=source and delta<0 and (ability==29 or ability==73 or i==2 and ability==52) then delta=0 end
+  if delta<0 and mon~=source and Moves.side(b,mon).mist then
+    if not quiet then b:notify(mon,842) end
+    return false
+  end
   local value=b.stages[mon][i] or 0
   local nextValue=max(-6,min(6,value+delta))
   b.stages[mon][i]=nextValue
@@ -256,7 +267,7 @@ function Rules.effects(b,source,target,move)
   if mon.hp==0 then return changed end
   for _,change in ipairs(move.changes or {}) do
     if statIndex[change.stat] and chance(change.chance) then
-      Rules.change(b,source,mon,change.stat,change.delta)
+      Rules.change(b,source,mon,change.stat,change.delta,move.category~=0)
       changed=true
     end
   end

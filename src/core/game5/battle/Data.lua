@@ -42,6 +42,8 @@ function Data:personal(id,form)
       abilities={r.u8(24),r.u8(25),r.u8(26)}, catch=r.u8(8),
       items={r.u16(12),r.u16(14),r.u16(16)},yield=r.u16(34), genderRatio=r.u8(18), hatch=r.u8(19), groups={r.u8(22),r.u8(23)}, exp={}, learn={}}
     local yields=r.u16(10)
+    species.grounded=math.floor(yields/4096)%2==1
+    species.oneWay=r.size>33 and math.floor(r.u8(33)/64)%2==1 -- 0x0201af32
     for i=1,6 do
       species.base[i]=r.u8(i-1)
       species.effort[i]=math.floor(yields/4^(i-1))%4

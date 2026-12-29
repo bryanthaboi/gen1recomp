@@ -18,6 +18,7 @@ if not game.mods then require("src.mods.DSHost").start(game,"black") end
 local probe=Support.check(T,game)
 local b,p=game.battle,game.player
 local Balls=require("src.core.game5.battle.Balls")
+local Items=require("src.core.game5.battle.Items")
 local Inventory=require("src.core.game5.Inventory")
 local Progression=require("src.core.game5.Progression")
 
@@ -48,12 +49,15 @@ b.ballId=2
 T.eq(Balls.throw(b),3,"another always catches")
 T.eq(Balls.bonus(b,4),1,"the rest stay")
 
-T.same({Balls.item(b)},{17,1,{17,88,89,92}},"the items for battle")
-b:press("down") b:press("right")
-b.cursor=2 b:press("a")
-T.eq(b.mode,"bag","the Bag")
-b.cursor=2 b:press("left")
-T.eq((Balls.item(b)),92,"the other row turns")
+T.same(Items.list(b),{17,92,88,89},"the items for battle")
+local function pick(id)
+  b:press("down") b:press("right")
+  b.cursor=2 b:press("a")
+  require("src.core.game5.battle.BattleBag").show(b,id)
+  b:press("a")
+end
+pick(92)
+T.eq(b.mode,"party","one with a target asks for it")
 local hp,turn=b.hero.hp,b.turn
 b:press("a")
 settle()
@@ -63,17 +67,16 @@ T.eq(b.turn,turn+1,"for a turn")
 local use=probe.used[#probe.used]
 T.same({use.partySlot,use.itemId,use.battle==b},{1,"NUGGET",true},"it gets the battle")
 probe.answer="none"
-b.cursor=2 b:press("a") b.cursor=2 b:press("a")
+pick(92)
+b:press("a")
 settle()
 T.eq(b.turn,turn+1,"no effect takes no turn")
 T.eq(Inventory.count(p,92),4,"nor the item")
 probe.answer=nil
 if b.mode~="commands" then b:press("b") end
-b.itemId=89
-b.cursor=2 b:press("a") b.cursor=2 b:press("a")
+pick(89)
 settle()
 T.eq(Inventory.count(p,89),0,"one without a target")
-T.eq((Balls.item(b)),17,"the row goes back when it runs out")
 
 local data=b.data
 local rat=b:mon(19,20,0)

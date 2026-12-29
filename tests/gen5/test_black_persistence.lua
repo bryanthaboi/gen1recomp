@@ -170,6 +170,7 @@ for label,change in pairs({
   ["bad credits"]=function(q) q.credits=-1 end,
   ["bad setting"]=function(q) q.noScene=0 end,
   ["bad gear"]=function(q) q.cgear=1 end,
+  ["bad gear shape"]=function(q) q.cgearShape=5 end,
   ["trainer overflow"]=function(q) q.defeatedTrainers[616]=true end,
   ["unknown item"]=function(q) q.inventory[627]=1 end,
   ["bad metadata"]=function(q) q.meta.mods[1]={} end,

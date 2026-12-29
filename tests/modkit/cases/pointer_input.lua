@@ -260,6 +260,8 @@ do
   T.eq(Input:isDown("start"), false, "and then the button is up")
   T.raises(function() watcher.input:tap(game, "quit") end,
     "unknown GB button", "unknown buttons are refused")
+  T.raises(function() watcher.input:tap(game, "x") end,
+    "no X button", "a Game Boy has no X")
 end
 
 -- mod.input: input recovery retires outstanding tokens

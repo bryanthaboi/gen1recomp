@@ -9,8 +9,6 @@ local function has(list, value)
   return false
 end
 
--- Days count from Sunday, 0. Hours that end at or before their start run past
--- midnight and belong to the day they start on.
 function Calendar.open(row, weekday, hour)
   if not row.from then return has(row.days, weekday) end
   if row.to > row.from then
