@@ -160,6 +160,10 @@ without the boards.
 `a/2/0/6` is the subway map on the platform walls. Overlay 224 reads it.
 Older caches still launch without it.
 
+`a/0/8/6` holds the 61 places of the Town Map, 27 half words each. Overlay 72
+reads it with the pictures in `a/0/8/5`. `a/1/2/8` is the list that the Y
+button opens. Overlay 21 reads it. Older caches still launch without them.
+
 `a/2/0/1` is the Battle Institute result screen. Overlay 220 reads it.
 Older caches still launch without it.
 

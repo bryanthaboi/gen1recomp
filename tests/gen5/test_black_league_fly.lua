@@ -152,11 +152,11 @@ do
   local g,p=makePostClearSession()
   check(Profile.valid(p,field,battle),"pre-Fly post-clear profile valid")
   local dests=Services.destinations(g)
-  local leagueIdx
-  for i,d in ipairs(dests) do if d.zone==136 then leagueIdx=i; break end end
-  check(leagueIdx~=nil,"League (zone:136) listed in Fly destinations")
+  local league
+  for _,d in ipairs(dests) do if d.zone==136 then league=d; break end end
+  check(league~=nil,"League (zone:136) listed in Fly destinations")
 
-  g.menuChoice=leagueIdx
+  g.menuChoice=league
   g:event(MenuServices.fly)
   check(not g.scriptError,"Party Fly to 136 completes with no scriptError ("..tostring(g.scriptError)..")")
   check(p.map=="zone:136" and p.x==19 and p.y==49 and p.dir=="down",
@@ -173,7 +173,7 @@ do
       tostring(gx),tostring(gy),tostring(gd)))
   check(not (p.services.objects["zone:136"] and p.services.objects["zone:136"][0]),
     "stale temporary guard record cleared on Fly arrival")
-  check(Services.fly(g,136)==false,"same-map Fly departure from zone:136 refused (no matrix.owners)")
+  check(field:zone("zone:136").fly and not field:zone("zone:137").fly,"Fly leaves the League's grounds and not its hall")
   check(Profile.valid(p,field,battle),"post-Fly profile valid on zone:136")
 
   -- Enter zone:137 directly from zone:136 WITHOUT entering Center 146 -> rematch gate must stay closed!

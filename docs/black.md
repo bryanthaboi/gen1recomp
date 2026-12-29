@@ -78,9 +78,13 @@ arch or cross its top. Tap the level you want to reach. On the
 stepping stones, wait until you land before saving.
 
 Wild Pokémon can appear as you walk across cave floors. To use Fly,
-teach it to a compatible party member from the Bag. Go outdoors,
-open **Party**, press **Select** and choose **Fly** to see destinations
-you've visited.
+teach it to a compatible party member from the Bag. Go outdoors, open
+**Party**, press **Select** and choose **Fly**. The Town Map opens. Move
+the cursor to a town you've visited, or tap it, and press **A**.
+
+The Town Map in the Key Items opens the same map. A marker shows where you
+are. Press **Select** or the plus sign to zoom in. On one screen, press
+**A** on a place to read about it.
 
 Use Repel, Super Repel or Max Repel from the Bag to avoid wild Pokémon
 below the level of your first party member able to battle. Saving and

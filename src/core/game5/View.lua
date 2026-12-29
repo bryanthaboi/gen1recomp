@@ -448,6 +448,7 @@ local function screen(g,index)
   if m=="party" and index==1 then return g.battle:drawPartyTop() end
   if m=="bag" and index then return require("src.core.game5.Bag").draw(g,index) end
   if m=="dex" and index then return require("src.core.game5.Dex").draw(g,index) end
+  if m=="services" and index==1 and require("src.core.game5.menu.Services").upper(g) then return end
   if m=="battle" then return g.battle:draw(g.time,index) end
   if m=="name" then
     if index==1 then

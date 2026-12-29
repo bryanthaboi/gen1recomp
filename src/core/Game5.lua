@@ -900,6 +900,11 @@ function Game5:step(dt)
   require("src.core.game5.audio.Layers").update(self.audio,dt)
   WeatherView.update(self,dt)
   if self.background=="field" then Ride.update(self,dt) end
+  if self.mode=="services" then
+    local held={}
+    for i=5,#keys do held[keys[i]]=Input:isDown(keys[i]) end
+    require("src.core.game5.menu.Services").update(self,dt,held)
+  end
   if self.background=="opening" then
     if self.time>=Opening.duration then openTitle(self)
     else self:music(Opening.music(self.time)) end
@@ -1081,8 +1086,16 @@ function Game5:touchpressed(id,x,y)
   end
   self:pointer(x,y)
 end
+local function drag(self,x,y)
+  local screen=self.mode=="services" and self.service and self.service.screen
+  if not (screen and screen.drag) then return end
+  local sx,sy=Preferences.touch(x,y,self.dualScreen,false)
+  if sx then screen.drag(self,sx/2,sy/2) end
+end
+
 function Game5:touchmoved(id,x,y)
-  if self.touchControls then self.touchControls:touchmoved(id,x,y) end
+  if self.touchControls and self.touchControls:touchmoved(id,x,y) then return end
+  drag(self,x,y)
 end
 function Game5:touchreleased(id,x,y)
   if self.touchControls then self.touchControls:touchreleased(id,x,y) end
@@ -1132,7 +1145,9 @@ function Game5:joystickremoved()
   if self.touchControls then self.touchControls:joystickremoved() end
 end
 for name,handler in pairs(require("src.core.ds.Controls")) do Game5[name]=handler end
-function Game5:mousemoved() end
+function Game5:mousemoved(x,y)
+  if love.mouse.isDown(1) then drag(self,x,y) end
+end
 function Game5:mousereleased() end
 
 function Game5:focus(f)
