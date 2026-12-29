@@ -175,7 +175,7 @@ g.player.party[2]={id=83,egg=true,level=1,hp=10,maxHp=10,moves={}}
 g.player.badges[1],g.player.badges[3]=true,true
 T.check(probe.world().badges==2 and probe.world().partyCount==2,"field counters")
 local banks={[70]={[495]="Snivy",[83]="Farfetch'd"},[54]={[1]="Master Ball"},[203]={[33]="Tackle"}}
-g.text={get=function(_,bank,index) return banks[bank][index] or "Test"..index end}
+g.text={get=function(_,bank,index) return (banks[bank] or {})[index] or "Test"..index end}
 b.data.stat=function(_,_,index) return index end
 local personal=b.data.personal
 b.data.personal=function() return {abilities={65,0,0},friendship=70,exp=setmetatable({},{__index=function(_,level) return level^3 end})} end
