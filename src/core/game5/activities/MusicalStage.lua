@@ -21,10 +21,10 @@ end
 -- traits[i] the personal data flags that hold a species still.
 function Stage.new(timeline,member,actors,player,traits)
   local self=setmetatable({tick=0,player=player,actors={},lights={},tweens={},
-    queue={},next=1,curtain=0,scroll=128},Stage)
+    queue={},next=1,bursts={},curtain=0,scroll=128},Stage)
   for i=0,3 do
     -- ov132 +944, table +5760.
-    self.actors[i]={x=256,y=160,z=170-30*i,rise=0,angle=0,front=true,flip=false,visible=true,
+    self.actors[i]={x=256,y=160,z=170-30*i,rise=0,angle=0,front=true,flip=false,visible=true,clock=0,moves={},
       grounded=traits and traits[i] and traits[i].grounded,oneWay=traits and traits[i] and traits[i].oneWay}
   end
   local function add(moves,start,slot)
@@ -122,6 +122,16 @@ function commands.rotate(self,m)
     tween(self,m[2],function(t) a.angle=(m[3]+m[4]*t)%360 end)
   end)
 end
+-- ov132 +3124 and +30dc stop and restart a performer's animation.
+function commands.freeze(self,m) each(m.mask,function(i) self.actors[i].frozen=true end) end
+function commands.resume(self,m) each(m.mask,function(i) self.actors[i].frozen=nil end) end
+-- ov132 +3270 bursts three emitters over a performer.
+function commands.sparkle(self,m)
+  each(m.mask,function(i)
+    local a=self.actors[i]
+    for emitter=0,2 do self.bursts[#self.bursts+1]={member=54,emitter=emitter,x=a.x,y=a.y-32} end
+  end)
+end
 function commands.light(self,m) self.lights[m[1]]={x=0,y=0} end
 function commands.dark(self,m) self.lights[m[1]]=nil end
 function commands.aim(self,m)
@@ -152,7 +162,40 @@ local function focus(self,appeal)
   return nil,only
 end
 
+-- ov112 +4394. A used Prop moves according to its kind: it spins, sheds
+-- particles, floats away, is thrown or pulses.
+local use={}
+use[0]=function(p,t) p.angle=2*math.pi*t/16 end
+use[1]=function() end
+use[2]=function(p,t)
+  local wave=math.sin(2*math.pi*t/128)
+  p.x,p.y,p.angle=p.x+wave*math.floor(t/3)*205/unit,p.y-0.75,wave*math.pi/16
+end
+use[3]=function(p,t)
+  p.x,p.y=p.x-0xb33/unit,p.y+p.fall
+  p.fall,p.sx=p.fall+0xa4/unit,1+t*0xc/0x400
+  p.sy=p.sx
+end
+use[4]=function(p,t)
+  local turn=2*math.pi*t/32
+  p.sx,p.sy=1+math.sin(turn)/2,1+math.cos(turn)/2
+end
+
+function Stage:use(index,slot,prop)
+  self.actors[index].moves[slot]={id=prop.id,kind=prop.kind,age=0,left=prop.kind==0 and 192 or 180,
+    x=0,y=0,angle=0,sx=1,sy=1,fall=-3}
+end
+
 function Stage:step(appeal)
+  for i=0,3 do
+    local a=self.actors[i]
+    if not a.frozen then a.clock=a.clock+1/60 end
+    for slot,p in pairs(a.moves) do
+      p.age,p.left=p.age+1,p.left-1
+      use[p.kind](p,p.age)
+      if p.left==0 then a.moves[slot]=nil end
+    end
+  end
   self.focused,self.led=focus(self,appeal)
   -- ov132 +a28 moves four pixels per update towards a centered target.
   local target=self.led or self.actors[self.focused or self.player]

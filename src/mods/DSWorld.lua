@@ -113,6 +113,22 @@ function DSWorld.moveUser(game, move, vanilla)
   end
 end
 
+function DSWorld.toggled(game, map, id, visible)
+  if not (live(game) and Runtime.wants("world.object_toggled")) then return end
+  Runtime.emit("world.object_toggled", { mapId = map, objName = id, visible = visible })
+end
+
+function DSWorld.reloaded(game, map)
+  if live(game) then Runtime.emit("map.reloaded", { mapId = map, reason = "invalidate" }) end
+end
+
+function DSWorld.encounterTable(game, dist, map, terrain, opts)
+  if not (live(game) and Runtime.wantsHook("encounter.table")) then return dist end
+  local result = Runtime.call("encounter.table", same, dist,
+    { mapId = map, terrain = terrain, preview = true, opts = opts })
+  return type(result) == "table" and result or dist
+end
+
 function DSWorld.scriptContext(game, id, object)
   return { game = game, save = save(game), mapId = place(game), scriptId = id,
     npcId = object and object.id, npc = object, overworld = { map = { id = place(game) } } }

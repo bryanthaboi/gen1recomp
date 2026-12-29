@@ -256,4 +256,25 @@ function Particles.draw(g,anim)
   end
   g.setColor(1,1,1)
 end
+-- One tick of a particle system, from the rows of anim/Spl's list.
+function Particles.show(g,set,list,transform)
+  for i=1,#list,14 do
+    local tex=Particles.texture(g,set,list[i])
+    if tex and list[i+9]>0 then
+      local s,t=list[i+7],list[i+8]
+      local w,h=tex.width*math.abs(s),tex.height*math.abs(t)
+      local key=s*64+t
+      tex.quads[key]=tex.quads[key] or g.newQuad(0,0,w,h,tex.width,tex.height)
+      local ax,ay,bx,by=list[i+3],list[i+4],list[i+5],list[i+6]
+      local x,y=list[i+1]-ax+bx,list[i+2]-ay+by
+      if s<0 then x,y,ax,ay=x+2*ax,y+2*ay,-ax,-ay end
+      if t<0 then x,y,bx,by=x-2*bx,y-2*by,-bx,-by end
+      transform:setMatrix(2*ax/w,-2*bx/h,0,x, 2*ay/w,-2*by/h,0,y, 0,0,1,0, 0,0,0,1)
+      g.setColor(list[i+10]/31,list[i+11]/31,list[i+12]/31,list[i+9]/31)
+      g.draw(tex.image,tex.quads[key],transform)
+    end
+  end
+  g.setColor(1,1,1,1)
+end
+
 return Particles

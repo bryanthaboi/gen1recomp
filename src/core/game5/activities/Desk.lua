@@ -2,6 +2,7 @@
 local Subway=require("src.core.game5.activities.Subway")
 local Musical=require("src.core.game5.activities.Musical")
 local Recording=require("src.core.game5.battle.Recording")
+local Records=require("src.core.game5.activities.MusicalRecords")
 local Results=require("src.core.game5.activities.MusicalResults")
 local Desk={}
 
@@ -19,25 +20,19 @@ function Desk.valid(s,battle)
   for id,n in pairs(s.shows) do
     if not counter(id,4) or id==0 or not counter(n,2) then return false end
   end
+  if not Records.valid(s) then return false end
   if s.met~=nil and s.met~=true or s.video~=nil and not Recording.valid(s.video,battle) then return false end
   return Subway.valid(s,battle)
 end
 
-local function records(services)
-  if not services.activities then
-    services.activities={points=0,best={},shows={}}
-  end
-  return services.activities
-end
-
-function Desk.interact(g,services,zone,obj)
+function Desk.interact(g,_,zone,obj)
   if zone==77 and (obj.script==10440 or obj.script==10442) then
-    Musical.play(g,records(services),obj.script==10442)
+    Musical.play(g,Records.state(g.player),obj.script==10442)
   elseif Subway.limit(zone) then
     if obj.script==10333 then
-      Subway.board(g,records(services),zone)
+      Subway.board(g,Records.state(g.player),zone)
     elseif obj.model==76 and obj.script==6 then
-      Subway.exchange(g,records(services))
+      Subway.exchange(g,Records.state(g.player))
     else return false end
   else return false end
   return true

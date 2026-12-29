@@ -163,6 +163,18 @@ function Wild.pool(table,hour,rod)
   return out
 end
 
+function Wild.slots(table,surf,hour,out)
+  local bounds=surf and surfThresholds or thresholds
+  local period=(hour<4 or hour>=20) and 2 or hour<10 and 0 or 1
+  local before=0
+  for i,bound in ipairs(bounds) do
+    local species=table.u16(surf and 100+(i-1)*4+2 or 20+period*24+(i-1)*2)
+    if species>0 then out[species]=(out[species] or 0)+bound-before end
+    before=bound
+  end
+  return table.u8(surf and 1 or 0)
+end
+
 function Wild.bites(table,random,rod,context)
   local chance=table.u8(rods[rod].rate)
   if chance==0 then return false end

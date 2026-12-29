@@ -1,103 +1,322 @@
--- mod.world on HeartGold, the same for every mod API version. It has the
--- methods below so far; the others say that they are missing. Answers are
--- copies, and changes go through State, which keeps or refuses them whole.
-local UnifiedWorld = require("src.mods.UnifiedWorld")
-local activeSave = require("src.mods.ActiveSave")
-local DSHost = require("src.mods.DSHost")
-local Runtime = require("src.mods.Runtime")
+local DSWorldAPI = require("src.mods.DSWorldAPI")
 local State = require("src.core.game4.State")
 local Ids = require("src.mods.gen4.Ids")
 local Records = require("src.mods.gen4.Records")
-local WorldAPI = {}
+local Actors = require("src.core.game4.Actors")
+local Maps = require("src.core.game4.Maps")
+local N = {}
 
-local methods = {}
+local function field(name) return require("src.core.game4.field." .. name) end
 
--- x and y are tiles, as mods know them. The engine calls y z, because its own
--- y is the height. All outdoor maps share one grid, so Route 33 is near
--- 448,470. Every interior starts at 0,0. elevation tells floors above each
--- other apart, with 16 to a tile.
-function methods.current(game, p)
-  return { mapId = Ids.map(p.map), x = p.x, y = p.z, facing = p.dir,
-    elevation = game.scene:height(p.map, p.x, p.z, p.y),
-    block = { tileSize = 16, cellSize = 16, coordinateBase = 0, kind = "tile" } }
+function N.block() return { tileSize = 16, cellSize = 16, coordinateBase = 0, kind = "tile" } end
+function N.map(_, id)
+  local map = Ids.mapNumber(id)
+  return map and Maps[map] and map
 end
+function N.name(_, map) return Ids.map(map) end
+function N.inside(game, map, x, y)
+  local cell = game.world:cell(map, x, y)
+  return cell ~= nil and cell.map == map
+end
+function N.landing(game, map, x, z)
+  return game.world:canStand(map, x, z, nil, nil, true)
+end
+function N.species(game, id) return Records.number(game, "species", id) end
+function N.speciesName(game, number) return Records.name(game, "species", number) end
 
-function methods.party(game, p)
+function N.overworld(game) return game.world end
+function N.current(game)
+  local p = game.player
+  return { mapId = Ids.map(p.map), x = p.x, y = p.z, facing = p.dir,
+    elevation = game.scene:height(p.map, p.x, p.z, p.y), block = N.block() }
+end
+function N.party(game)
   local out = {}
-  for slot, record in ipairs(p.party) do out[slot] = Records.mon(game.cart, record, p) end
+  for slot, record in ipairs(game.player.party) do out[slot] = Records.mon(game.cart, record, game.player) end
   return out
 end
 
--- The player could open the menu now and do it there.
-local function idle(game)
+function N.idle(game)
   return State.open(game) and game:roaming() and not game.motion and not game.saving
 end
-
-function methods.canReorderParty(game, p)
-  return #p.party > 1 and idle(game) and true or false
-end
-
-function methods.reorderParty(game, p, _, from, to)
-  if not idle(game) then return nil, "world is busy" end
-  if not p.party[from] or not p.party[to] then return nil, "invalid party slot" end
-  if from == to then return true end
+N.open = State.open
+function N.swap(game, from, to)
   local ok, why = State.swapParty(game, from, to)
-  if ok then game:effect(1695) end -- as in the party menu
+  if ok then game:effect(1695) end
   return ok, why
 end
+function N.flag(game, id) return (State.flag(game.player, id)) end
+N.setFlag = State.setFlag
 
--- A native flag is its number in the original, 1 to 2911. From 1360 on they
--- say which Trainers were beaten. A mod's own flags can change at any time,
--- like the rest of what it saves; native ones not during a battle or script.
-function methods.getFlag(_, p, modId, name)
-  local key, problem = UnifiedWorld.modFlagKey(name, modId)
-  if problem then return nil, problem end
-  if key then return UnifiedWorld.modFlag(p, modId, key) end
-  local on = State.flag(p, name)
-  if on == nil then return nil, "invalid or unknown flag" end
-  return on
-end
-
-function methods.setFlag(game, p, modId, name, value)
-  if type(value) ~= "boolean" then return nil, "flag value must be boolean" end
-  local key, problem = UnifiedWorld.modFlagKey(name, modId)
-  if problem then return nil, problem end
-  if key then
-    local open, why = State.open(game)
-    if not open then return nil, why end
-    local emit = DSHost.active(game) and Runtime.wants("flag.changed") and Runtime.emit
-    return UnifiedWorld.modFlag(p, modId, key, value, emit)
-  end
-  if State.flag(p, name) == nil then return nil, "invalid or unknown flag" end
-  return State.setFlag(game, name, value)
-end
-
-function WorldAPI.supports(name)
-  if methods[name] then return true end
-  return false, "not available on HeartGold yet"
-end
-
--- source is the game or a function that returns it.
-function WorldAPI.new(source, modId)
-  local facade = {}
-  for _, name in ipairs(UnifiedWorld.METHODS) do
-    facade[name] = function(_, ...)
-      local supported, reason = WorldAPI.supports(name)
-      if not supported then return nil, name .. " is " .. reason end
-      local game = source
-      if type(source) == "function" then game = source() end
-      if not game then return nil, "no game" end
-      local save = activeSave(game)
-      if not save then
-        if name == "canReorderParty" then return false end
-        return nil, "no adventure is open"
+function N.warp(game, map, x, z, facing, opts, done)
+  local dir = facing or game.player.dir
+  if opts.keepMusic then game.keepSong = game.audio.id end
+  if opts.arrive == "fly" then field("Fly").warp(game, map, x, z)
+  elseif opts.arrive == "teleport" then field("Escape").warp(game, { map = map, x = x, z = z, dir = dir })
+  else
+    field("Show").start(game, function(show)
+      if opts.fade ~= false then
+        show:fadeOut(false)
+        repeat show:wait(1) until show:faded()
       end
-      local ok, result, why = pcall(methods[name], game, save, modId, ...)
-      if not ok then return nil, "world operation failed: " .. tostring(result) end
-      return result, why
+      if not show:warp({ map = map, x = x, z = z, dir = dir }) or opts.fade == false then return end
+      show:fadeIn(false)
+      repeat show:wait(1) until show:faded()
+    end)
+  end
+  game.motion.after = function()
+    if facing then game.player.dir = facing end
+    done()
+  end
+  return true
+end
+
+local flight = 19
+local function fieldMove(game, slot, number)
+  local MenuMoves = field("MenuMoves")
+  for _, row in ipairs(MenuMoves.of(game.player.party[slot])) do
+    if row.move == number then return row end
+  end
+end
+function N.flyer(game)
+  for slot in ipairs(game.player.party) do
+    local row = fieldMove(game, slot, flight)
+    if row then return not field("MenuMoves").refusal(game, row) and slot or nil end
+  end
+end
+function N.fly(game, slot, map)
+  local Spawns = field("Spawns")
+  local town = Spawns.town(map)
+  if not town or not game.player.flags[tostring(Spawns[town].flag)] then return false end
+  field("Fly").start(game, slot, map)
+  return true
+end
+
+function N.wild(game, species, level, done)
+  game:startBattle(species, level, function(result)
+    if result == "lost" then game:whiteOut() end
+    done()
+  end)
+end
+
+function N.object(game, map, id) return game.world:object(map, id) end
+function N.show(game, map, object, visible)
+  local p = game.player
+  if object.item then
+    p.taken = p.taken or {}
+    p.taken[map .. ":" .. object.id] = not visible or nil
+  elseif object.flag ~= 0 then
+    local ok, why = State.setFlag(game, object.flag, not visible)
+    if not ok then return nil, why end
+  elseif p.map ~= map then return nil, "object has no saved visibility" end
+  object.hidden = not visible
+  return true
+end
+
+function N.sprite(_, number) return Actors.known(number) end
+function N.npcs(game)
+  game.world.extras = game.world.extras or {}
+  return game.world.extras
+end
+local strolls = { any = 3, vertical = 4, horizontal = 5 }
+function N.spawn(game, map, def)
+  local radius = def.radius
+  return { id = def.id, sprite = def.sprite, movement = strolls[def.walks] or 0, type = 0, flag = 0, script = 0,
+    dir = def.dir, range = 0, param0 = 0, param1 = 0, param2 = 0, x = def.x, z = def.y, hidden = false,
+    floor = game.world:height(map, def.x, def.y),
+    home = { x = def.x, z = def.y, dir = def.dir, rangeX = radius and radius.x or -1, rangeZ = radius and radius.y or -1 } }
+end
+function N.rebuild(game, map)
+  local world = game.world
+  if game.player.map ~= map then return world:resetObjects(map) end
+  local state = world:snapshot(map)
+  world:resetObjects(map)
+  world:restore(map, state)
+end
+
+local directions = { up = 0, down = 1, left = 2, right = 3 }
+function N.y(object) return object.z end
+function N.move(game, object, dir, tiles, done)
+  field("Wander").settle(object)
+  local walk = tiles == 0 and 32 or 12
+  field("Show").start(game, function(show) show:play({ object }, { { walk + directions[dir], math.max(1, tiles) } }) end)
+  game.motion.after = function()
+    object.floor = game.world:height(game.player.map, object.x, object.z, object.floor)
+    done()
+  end
+end
+function N.step(game, object, dir) field("Wander").step(game, object, dir) end
+function N.moving(object) return field("Wander").moving(object) end
+function N.place(game, object, x, z, dir)
+  field("Wander").settle(object)
+  object.x, object.z, object.dir = x, z, dir
+  object.floor = game.world:height(game.player.map, x, z, object.floor)
+end
+function N.passable(_, object, passable) object.passable = passable or nil end
+function N.appearance(_, object, sprite) object.sprite = sprite end
+function N.canStep(game, object, dir) return field("Wander").free(game, object, dir) end
+
+local hours = { MORN = 6, DAY = 12, NITE = 22 }
+function N.encounterOption(key, value) return key == "daytime" and hours[value] ~= nil end
+function N.encounters(game, map, water, opts)
+  local bank, out = Maps[map].land, {}
+  if not bank then return 0, out end
+  local Wild = require("src.core.game4.battle.Wild")
+  local table = field("Swarm").table(game.cart, game.player, map, Wild.table(game.cart, bank))
+  local rate = Wild.slots(table, water, hours[opts.daytime] or os.date("*t").hour, out)
+  return (water and 0.4 or 0.2) * math.min(100, rate) / 100, out
+end
+
+local labels = { rock_smash = "ROCK SMASH", rock_climb = "ROCK CLIMB", sweet_scent = "SWEET SCENT",
+  milk_drink = "MILK DRINK" }
+local function label(id) return labels[id] or id:upper() end
+
+local function sources(game)
+  local built, out = {}, {}
+  local party = game.player.party
+  for slot, record in ipairs(party) do built[slot] = Records.mon(game.cart, record, game.player) end
+  for slot, mon in ipairs(built) do
+    local cost = math.floor(mon.maxHp / 5)
+    if not mon.isEgg and mon.hp > cost then
+      local targets = {}
+      for other, target in ipairs(built) do
+        if other ~= slot and not target.isEgg and target.hp > 0 and target.hp < target.maxHp then
+          targets[#targets + 1] = { slot = other, species = target.species, name = target.nickname or target.name,
+            hp = target.hp, maxHp = target.maxHp }
+        end
+      end
+      out[slot] = targets[1] and { slot = slot, species = mon.species, name = mon.nickname or mon.name,
+        hp = mon.hp, maxHp = mon.maxHp, cost = cost, targets = targets } or nil
     end
   end
-  return facade
+  return out
 end
 
-return WorldAPI
+local function share(game, list, opts)
+  for _, source in ipairs(list) do
+    for _, target in ipairs(source.slot == opts.sourceSlot and source.targets or {}) do
+      if target.slot == opts.targetSlot then
+        local amount = math.min(source.cost, target.maxHp - target.hp)
+        local ok, why = State.change(game, function(p)
+          p.party[source.slot].hp = source.hp - amount
+          p.party[target.slot].hp = target.hp + amount
+        end)
+        if ok then game:effect(1516) end
+        return ok, why
+      end
+    end
+  end
+  return nil, "softboiled target unavailable"
+end
+
+local rods = { 445, 446, 447 }
+function N.actions(game)
+  local p, out = game.player, {}
+  local Inventory, Travel, Fishing = require("src.core.game4.Inventory"), field("Travel"), field("Fishing")
+  local MenuMoves = field("MenuMoves")
+  if Inventory.count(p, Travel.item) > 0 and not Travel.refusal(game) then
+    out[#out + 1] = { id = "bicycle", label = Travel.riding(p) and "BIKE OFF" or "BICYCLE", use = function()
+      Travel.set(game, not Travel.riding(p) and "bike" or nil)
+      return true
+    end }
+  end
+  local own = {}
+  for _, rod in ipairs(rods) do
+    if Inventory.count(p, rod) > 0 then
+      own[#own + 1] = { id = Records.name(game, "item", rod), label = Inventory.name(game.cart, rod), number = rod }
+    end
+  end
+  if own[1] and not Fishing.refusal(game) then
+    local shown = {}
+    for i, rod in ipairs(own) do shown[i] = { id = rod.id, label = rod.label } end
+    out[#out + 1] = { id = "fish", label = "FISH", rods = shown, use = function(opts)
+      for _, rod in ipairs(own) do
+        if rod.id == opts.rod or not opts.rod and not own[2] then
+          Fishing.start(game, rod.number)
+          return true
+        end
+      end
+      return nil, "fishing rod unavailable"
+    end }
+  end
+  local seen, healers = {}, nil
+  for slot, record in ipairs(p.party) do
+    for _, row in ipairs(MenuMoves.of(record)) do
+      local id = Records.name(game, "move", row.move):lower()
+      if row.heals then
+        healers = healers or sources(game)
+        if healers[slot] then
+          if not seen[id] then
+            local list = {}
+            seen[id] = list
+            out[#out + 1] = { id = id, label = label(id), sources = list,
+              use = function(opts) return share(game, list, opts) end }
+          end
+          table.insert(seen[id], healers[slot])
+        end
+      elseif row.move ~= flight and not seen[id] and not MenuMoves.refusal(game, row) then
+        seen[id] = true
+        out[#out + 1] = { id = id, label = label(id), use = function()
+          MenuMoves.use(game, row, slot)
+          return true
+        end }
+      end
+    end
+  end
+  return out
+end
+
+function N.overview(game)
+  local p, world = game.player, game.world
+  local left, top, right, bottom = world:bounds(p.map)
+  if not left then return end
+  local warps, markers = {}, {}
+  for _, warp in ipairs(world:warps(p.map)) do
+    warps[warp.x .. ":" .. warp.z] = true
+    markers[#markers + 1] = { kind = "warp", x = warp.x, y = warp.z }
+  end
+  for _, object in ipairs(world:objects(p.map)) do
+    if object.item then markers[#markers + 1] = { kind = "item", x = object.x, y = object.z } end
+  end
+  for _, spot in ipairs(game.events:mapData(p.map).background) do
+    if spot.kind == 2 and not p.flags[tostring(spot.id - 7200)] then
+      markers[#markers + 1] = { kind = "hidden", x = spot.x, y = spot.z }
+    end
+  end
+  return { left = left, top = top, width = right - left, height = bottom - top, at = function(x, z)
+    if warps[x .. ":" .. z] then return "+" end
+    local cell, tile = world:cell(p.map, x, z), world:tile(p.map, x, z)
+    if not cell or cell.map ~= p.map or not tile then return " " end
+    if world.water[tile % 256] then return "~" end
+    return tile < 0x8000 and "." or " "
+  end }, markers
+end
+
+function N.liveMaps(game)
+  local here = game.player.map
+  local out, seen = { { mapId = Ids.map(here), ox = 0, oy = 0, active = true } }, { [here] = true }
+  for map in pairs(game.scene.shown or {}) do
+    if not seen[map] and Ids.map(map) then
+      seen[map] = true
+      out[#out + 1] = { mapId = Ids.map(map), ox = 0, oy = 0, active = false }
+    end
+  end
+  table.sort(out, function(a, b)
+    if a.active ~= b.active then return a.active end
+    return a.mapId < b.mapId
+  end)
+  return out
+end
+
+function N.invalidate(game, map)
+  game.world.encounters = {}
+  N.rebuild(game, map)
+end
+
+local unsupported = { activeBlockAt = true, replaceBlock = true }
+return DSWorldAPI.new(N, function(name)
+  if name == "queueScript" then return false, "not available on HeartGold yet" end
+  if DSWorldAPI.methods[name] then return true end
+  return false, unsupported[name] and "not on HeartGold: its maps are 3D models, not blocks"
+    or "not available on HeartGold"
+end)

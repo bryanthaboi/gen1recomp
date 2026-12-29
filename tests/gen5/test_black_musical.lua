@@ -28,6 +28,11 @@ T.eq(Musical.available(cart,p),true,"mixed party")
 local outfit=assert(Outfit.new(cart,p.party[2]))
 T.check(Outfit.equip(outfit,28) and Outfit.equip(outfit,63),"two hands")
 T.eq(#outfit.hands,2,"two Appeals")
+T.check(Outfit.place(outfit,28,15) and outfit.placed[15]==28 and not outfit.placed[14]
+  and not outfit.used[63] and #outfit.hands==1,"a Prop moves to another marker and frees it")
+T.check(not Outfit.place(outfit,28,9) and outfit.placed[15]==28,"a hand Prop does not fit the head")
+T.eq(Outfit.remove(outfit,28),15,"a Prop returns to the case")
+T.check(Outfit.equip(outfit,28) and Outfit.equip(outfit,63),"both hands again")
 T.check(not Outfit.equip(outfit,28) and not Outfit.equip(outfit,999),"duplicate and unknown Prop")
 T.eq(outfit.count,2,"invalid Props do not change the outfit")
 outfit=assert(Outfit.new(cart,p.party[3]))
@@ -76,9 +81,10 @@ end
 local result
 local track=game.track
 game:event(function(g) result=Musical.dress(g,3) end)
-T.eq(game.mode,"confirm","eligible accessory prompt")
+T.check(game.mode=="services" and game.service.outfit,"dressing room")
 T.eq(game.track,1108,"dress music")
-for _=1,5 do if game.script then press("x") end end
+T.eq(#game.service.outfit.props,15,"starting Props")
+press("x")
 T.eq(result,0,"undecorated result")
 T.eq(game.track,track,"restore music")
 
@@ -90,16 +96,20 @@ for _=1,6000 do
   if not game.script then break end
   assert(not game.scriptError,game.scriptError)
   if game.mode=="services" then
-    T.eq(#game.service.rows,2,"egg omitted")
-    attempts=attempts+1
-    if attempts==1 then press("x")
-    else press("down") press("z") end
-  elseif game.mode=="confirm" then
-    if game.track==1108 then
-      T.check(table.concat(game.page):find("Square Glasses",1,true),"correct performer and position")
-      placed=true
+    if game.service.outfit then
+      local s=game.service
+      T.eq(s.mon,p.party[3],"chosen performer")
+      s.index=3
+      press("z")
+      placed=s.outfit.used[8] and s.outfit.count==1
+      press("x")
+    else
+      T.eq(#game.service.rows,2,"egg omitted")
+      attempts=attempts+1
+      if attempts==1 then press("x")
+      else press("down") press("z") end
     end
-    press("z")
+  elseif game.mode=="confirm" then press("z")
   elseif game.mode=="dialogue" then
     if table.concat(game.page," "):find("fantastic job",1,true) then praised=true end
     press("z")

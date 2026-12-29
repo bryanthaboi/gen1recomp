@@ -641,7 +641,10 @@ function Movement.new(field,p,name,old)
         jump.arc,jump.toX,jump.toY=jumpTo,command.x,command.y
       elseif command.turn then add(actor,command.frames or 1,command.dir)
       elseif command.walk then walk(actor,command.dir,command.walk)
-      else place(actor,command.x,command.y,command.dir) end
+      else
+        place(actor,command.x,command.y,command.dir)
+        actor.hidden=command.hidden==true
+      end
     end
     a.commit=true
   else

@@ -20,6 +20,8 @@ local mapMusic = {bedroom=1018, home=1018, bianca=1018, town=1018, lab=1064, rou
 function Story.fieldMusic(g)
   local p = g.player
   if p.map=="bedroom" and p.stage==0 and not g.waitingForBianca then return 1161 end
+  if g.keptMusic and g.keptMusic.map==p.map then return g.keptMusic.track end
+  g.keptMusic=nil
   local zone = g.field and g.field.zone and g.field:zone(p.map)
   return mapMusic[p.map] or zone and (zone.songs and zone.songs[p.season or 1] or zone.music)
 end
@@ -354,7 +356,7 @@ local function redirect(g,target)
     require("src.core.Logger").warn("warp.destination answered a blocked tile: %s,%s",x,y)
     return target
   end
-  return {map=map,x=x,y=y,dir=target.dir}
+  return {map=map,x=x,y=y,dir=target.dir,swift=target.swift}
 end
 
 function Story.warp(g, target)
@@ -364,7 +366,7 @@ function Story.warp(g, target)
     local before={map=p.map,x=p.x,y=p.y,dir=p.dir,rail=p.rail,upper=p.upper,liftHeight=p.liftHeight}
     local season,display,month=p.season,g.season,p.services and p.services.month
     target=redirect(g,target)
-    if target.seamless then g:place(target) else changeRoom(g,target) end
+    if target.seamless or target.swift then g:place(target) else changeRoom(g,target) end
     local ok,err,committed=Script.enter(g,g.field:zone(p.map),before.map~=p.map)
     g.scriptError=err
     if not ok then

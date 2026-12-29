@@ -8,6 +8,7 @@ local Stage=require("src.core.game5.activities.MusicalStage")
 local Binary=require("src.import.gen5.Binary")
 local Data=require("src.core.game5.battle.Data")
 local bit=require("bit")
+local Records=require("src.core.game5.activities.MusicalRecords")
 local Performance={}
 local missing="Missing or damaged Musical data. Please re-import Black."
 local effects={[0]=0x631,0x632,0x633,0x5e6,0x634}
@@ -32,11 +33,13 @@ local function prepare(g,show,mon,outfit,total)
   local rows=g.cart:archive("a/0/4/5").member(101)
   local stage=assert(Judging.new(program,stream,rows,outfit,total,roll))
   stage.actors[stage.player].species=mon.id
-  stage.names={}
+  stage.names,stage.trainers,stage.program={},{},program
   local traits={}
   for i=0,3 do
     traits[i]=trait(g.cart,stage.actors[i].species,i==stage.player and mon.form or 0)
-    stage.names[i]=i==stage.player and g.battle:label(mon) or g.battle:name(stage.actors[i].species)
+    local own,text,entrant=i==stage.player,g.battle.data.text,stage.actors[i].entrant
+    stage.names[i]=own and g.battle:label(mon) or text:get(77,entrant)
+    if not own then stage.trainers[i]=text:get(76,entrant) end
   end
   stage.show,stage.mon,stage.outfit=show,mon,outfit
   stage.appeals,stage.fraction,stage.sounds=0,0,{}
@@ -44,7 +47,8 @@ local function prepare(g,show,mon,outfit,total)
   stage.moving=Stage.new(stage.timeline,function(i) return g.cart:member(Stage.archive,i) end,
     stage.actors,stage.player,traits)
   stage.scene=Scene.new(g.cart,program:byte(1))
-  stage.onUse=function(index,_,prop)
+  stage.onUse=function(index,slot,prop)
+    stage.moving:use(index,slot,prop)
     if index==stage.player then stage.appeals=stage.appeals+1 end
     local id=effects[prop.kind]
     if g.audio and g.audio:effect(id) then stage.sounds[id]=true end
@@ -94,6 +98,8 @@ function Performance.update(g,dt,edges,tap)
     stage:step(slot,stage.onUse,busy(g,stage))
     slot=nil
     stage.moving:step(appealing(stage))
+    if #stage.moving.bursts>0 and g.audio:effect(0x7a9) then stage.sounds[0x7a9]=true end
+    stage.scene:step(stage.moving)
     -- A false cue stops playback, while an absent cue leaves it alone.
     local track=stage.timeline.music[tick]
     if track~=nil then g:music(track or nil) end
@@ -117,6 +123,8 @@ function Performance.release(g)
   end
 end
 
+Performance.trait=trait
+
 function Performance.play(g,state,show,title,mon,outfit)
   local total,err=Results.total(state)
   if not total then return nil,err end
@@ -132,6 +140,7 @@ function Performance.play(g,state,show,title,mon,outfit)
   end
   local result,failure=Results.commit(state,stage)
   if not result then return nil,failure end
+  Records.finish(state,stage,result,stage.program,roll)
   state.shows[show]=math.max(state.shows[show] or 0,stage.appeals)
   return result,stage
 end

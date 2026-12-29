@@ -1,26 +1,298 @@
--- Black exposes detached snapshots of the active adventure.
-local UnifiedWorld=require("src.mods.UnifiedWorld")
-local WorldAPI={}
+local DSWorldAPI = require("src.mods.DSWorldAPI")
+local Lifecycle = require("src.core.game5.Lifecycle")
+local Records = require("src.world.game5.Records")
+local Services = require("src.core.game5.Services")
+local N = {}
 
-function WorldAPI.supports(name)
-  if name=="current" or name=="party" then return true end
-  return false,"not available on Black"
+local offsets = { up = { 0, -1 }, down = { 0, 1 }, left = { -1, 0 }, right = { 1, 0 } }
+
+local function probe(game, map, x, y)
+  local at = {}
+  for key, value in pairs(game.player) do at[key] = value end
+  if map ~= at.map then at.vars, at.liftHeight = at.vars or {}, nil end
+  at.map, at.x, at.y, at.rail, at.upper = map, x, y, nil, nil
+  return at
+end
+local function open(kind) return kind == "floor" or kind == "grass" end
+
+function N.block() return { tileSize = 16, cellSize = 16, coordinateBase = 0, kind = "tile" } end
+N.map, N.name = Lifecycle.mapNumber, Lifecycle.mapId
+function N.inside(game, map, x, y)
+  local index, owner = game.field:gridCell(probe(game, map, x, y), x, y)
+  return index ~= nil and game.field:mapName(owner) == map
+end
+function N.landing(game, map, x, y)
+  local at = probe(game, map, x, y)
+  return open((game.field:tile(at, x, y)))
+end
+function N.species(game, id) return Records.number(game, "species", id) end
+function N.speciesName(game, number) return Records.name(game, "species", number) end
+
+function N.overworld(game) return game.field end
+N.current, N.party = Lifecycle.current, Records.party
+function N.open(game)
+  local p = Lifecycle.adventure(game)
+  if not p then return nil, "no adventure is open" end
+  return p
+end
+function N.idle(game)
+  local p = Lifecycle.adventure(game)
+  return p and p.stage >= 5 and game.background == "field" and game:quickSaveAllowed() and not game.cannonFlight
+end
+function N.swap(game, from, to)
+  local ok, why = require("src.core.game5.Party").swap(game.player, from, to)
+  if not ok then return nil, why end
+  return true
+end
+function N.flag(game, id)
+  if not DSWorldAPI.integer(id, 0, 0xFFF) then return nil end
+  return game.player.flags[id] == true
+end
+function N.setFlag(game, id, on)
+  if not N.idle(game) then return nil, "world is busy" end
+  Lifecycle.setFlag(game, id, on)
+  return true
 end
 
-function WorldAPI.new(source)
-  local facade={}
-  for _,name in ipairs(UnifiedWorld.METHODS) do
-    facade[name]=function()
-      local supported,why=WorldAPI.supports(name)
-      if not supported then return nil,name.." is "..why end
-      local game=source
-      if type(source)=="function" then game=source() end
-      if not game then return nil,"no game" end
-      if name=="party" then return require("src.world.game5.Records").party(game) end
-      return require("src.core.game5.Lifecycle").current(game)
+local function event(game, after, fn, ...)
+  game.afterEvent = after
+  game:event(fn, ...)
+end
+
+function N.warp(game, map, x, y, facing, opts, done)
+  if opts.keepMusic then game.keptMusic = { map = map, track = game.track } end
+  event(game, done, require("src.core.game5.Story").warp,
+    { map = map, x = x, y = y, dir = facing or game.player.dir, swift = opts.fade == false })
+  return true
+end
+
+function N.flyer(game)
+  local zone = game.field:zone(game.player.map)
+  return Services.canUse(game.player, 19) and zone and zone.matrix.owners and 1 or nil
+end
+function N.fly(game, _, map)
+  local id = game.field:zone(map).id
+  for _, place in ipairs(Services.destinations(game)) do
+    if place.zone == id then
+      event(game, nil, Services.fly, id)
+      return true
     end
   end
-  return facade
+  return false
 end
 
-return WorldAPI
+function N.wild(game, species, level, done)
+  event(game, done, require("src.core.game5.Story").wild, { species = species, level = level })
+end
+
+function N.npcs(game)
+  game.field.extras = game.field.extras or {}
+  return game.field.extras
+end
+function N.object(game, map, id)
+  local field, p = game.field, game.player
+  if map == p.map then
+    for _, actor in ipairs(field:actors(p)) do
+      if actor.id == id and actor.kind ~= "sign" then return actor end
+    end
+  end
+  for _, actor in ipairs(field.extras and field.extras[map] or {}) do
+    if actor.id == id then return actor end
+  end
+  local zone = field:zone(map)
+  return zone and zone.actors[id]
+end
+local function record(game, map, id, make)
+  local objects = game.player.services.objects
+  if make then
+    objects[map] = objects[map] or {}
+    objects[map][id] = objects[map][id] or {}
+  end
+  return objects[map] and objects[map][id]
+end
+function N.show(game, map, object, visible)
+  if object.rail then return nil, "path actors can't be hidden" end
+  if object.flag ~= 0 then Lifecycle.setFlag(game, object.flag, not visible) end
+  local change = record(game, map, object.id, not visible and object.flag == 0)
+  if change then
+    change.cut = not visible and object.flag == 0 or nil
+    if not change.cut and not change.x then game.player.services.objects[map][object.id] = nil end
+  end
+  return true
+end
+
+function N.sprite(game, number) return (game.field.models[number] or 0) > 0 end
+function N.spawn(game, _, def)
+  return { id = def.id, kind = "actor", model = def.sprite, texture = game.field.models[def.sprite], lift = 0,
+    movement = 0, sight = 0, trainer = 0, flag = 0, script = 0, dir = def.dir, x = def.x, y = def.y }
+end
+function N.rebuild() end
+
+function N.y(object) return object.y end
+function N.place(game, object, x, y, dir)
+  local map = game.player.map
+  if game.field.strides and game.field.strides[map] then game.field.strides[map][object.id] = nil end
+  if object.runtime then object.x, object.y, object.dir = x, y, dir return end
+  local change = record(game, map, object.id, true)
+  change.x, change.y, change.dir, change.rail = x, y, dir, object.rail
+end
+function N.move(game, object, dir, tiles, done)
+  local command = tiles == 0 and { id = object.id, turn = true, dir = dir, frames = 16 }
+    or { id = object.id, walk = tiles, dir = dir }
+  event(game, done, function(g)
+    require("src.core.game5.Scenes").field(g, { script = true, commands = { command } })
+    g.field:clearAnimation()
+    local d = offsets[dir]
+    N.place(g, object, object.x + d[1] * tiles, object.y + d[2] * tiles, dir)
+  end)
+end
+function N.step(game, object, dir)
+  local d, field, map = offsets[dir], game.field, game.player.map
+  N.place(game, object, object.x + d[1], object.y + d[2], dir)
+  field.strides = field.strides or {}
+  field.strides[map] = field.strides[map] or {}
+  field.strides[map][object.id] = { dir = dir, since = game.time }
+end
+function N.moving(object, game) return game.field:striding(game.player, object.id, game.time) ~= nil end
+function N.canStep(game, object, dir)
+  local d, p = offsets[dir], game.player
+  local x, y = object.x + d[1], object.y + d[2]
+  if object.rail or x == p.x and y == p.y and not p.rail then return false end
+  return open((game.field:tile(probe(game, p.map, object.x, object.y), x, y)))
+end
+local function trait(game, object)
+  if object.runtime then return object end
+  local field, map = game.field, game.player.map
+  field.traits = field.traits or {}
+  field.traits[map] = field.traits[map] or {}
+  field.traits[map][object.id] = field.traits[map][object.id] or {}
+  return field.traits[map][object.id]
+end
+function N.passable(game, object, passable) trait(game, object).passable = passable or nil end
+function N.appearance(game, object, model)
+  local row = trait(game, object)
+  row.model, row.texture = model, game.field.models[model]
+end
+
+local seasons = { SPRING = 1, SUMMER = 2, AUTUMN = 3, WINTER = 4 }
+function N.encounterOption(key, value) return key == "season" and seasons[value] ~= nil end
+function N.encounters(game, map, water, opts)
+  local zone = game.field:zone(map)
+  if not zone.encounter then return 0, {} end
+  local rate, out = game.battle.data:wildSpecies(zone.encounter, water and 4 or 1,
+    seasons[opts.season] or game.player.season)
+  return math.min(100, rate) / 100, out
+end
+
+local moves = { cut = 15, surf = 57, strength = 70 }
+local function ahead(game)
+  local p, field = game.player, game.field
+  if p.rail then return end
+  local d = offsets[p.dir]
+  local x, y = p.x + d[1], p.y + d[2]
+  local object, attr = field:objectAt(p, x, y), field:attribute(p, x, y)
+  if object and object.script == 10004 and object.model == 108 then return "cut" end
+  if object and object.script == 10000 and (object.model == 8195 or object.model == 8197) then return "strength" end
+  if object or attr ~= 68 and attr ~= 63 then return end
+  local tx, ty = x, y
+  if attr == 68 then tx, ty = x + d[1], y + d[2] end
+  if field:objectAt(p, tx, ty) then return end
+  local water = field:attribute(p, tx, ty) == 63
+  if p.services.surf == p.map then return not water and open((field:tile(p, tx, ty))) and "surf" or nil, true end
+  return water and "surf" or nil
+end
+function N.actions(game)
+  local id, ashore = ahead(game)
+  if not id or not ashore and not Services.canUse(game.player, moves[id]) then return {} end
+  return { { id = id, label = ashore and "LEAVE WATER" or id:upper(), use = function()
+    game:interact()
+    return true
+  end } }
+end
+
+function N.overview(game)
+  local p, field = game.player, game.field
+  local zone = field:zone(p.map)
+  local left, top, right, bottom = 0, 0, 0, 0
+  if zone.matrix.owners then
+    left, top = math.huge, math.huge
+    for cy = 0, zone.matrix.height - 1 do
+      for cx = 0, zone.matrix.width - 1 do
+        local _, owner = field:cell(p, cx, cy)
+        if owner == zone.id then
+          left, right = math.min(left, cx * 32), math.max(right, (cx + 1) * 32)
+          top, bottom = math.min(top, cy * 32), math.max(bottom, (cy + 1) * 32)
+        end
+      end
+    end
+    if right == 0 then return end
+  else
+    local room = field:room(p)
+    local block = room and field:block(room)
+    right = block and block.width or zone.matrix.width * 32
+    bottom = block and block.height or zone.matrix.height * 32
+  end
+  local warps, markers = {}, {}
+  for i = 0, zone.warpCount - 1 do
+    local warp = zone.warps[i]
+    if not warp.rail then
+      markers[#markers + 1] = { kind = "warp", x = warp.x, y = warp.y }
+      for y = warp.y, warp.y + math.max(1, warp.height) - 1 do
+        for x = warp.x, warp.x + math.max(1, warp.width) - 1 do warps[x .. ":" .. y] = true end
+      end
+    end
+  end
+  local Rewards = require("src.core.game5.script.Rewards")
+  for _, actor in ipairs(field:actors(p)) do
+    if not actor.rail and actor.script and actor.script >= 7000 and actor.script <= 7305 then
+      markers[#markers + 1] = { kind = "item", x = actor.x, y = actor.y }
+    end
+  end
+  for _, sign in ipairs(zone.signs) do
+    if not sign.rail and sign.script >= 8000 and sign.script <= 8176
+        and not p.flags[Rewards.hiddenFlag(game.cart, sign.script)] then
+      markers[#markers + 1] = { kind = "hidden", x = sign.x, y = sign.y }
+    end
+  end
+  local at = probe(game, p.map, p.x, p.y)
+  return { left = left, top = top, width = right - left, height = bottom - top, at = function(x, y)
+    if warps[x .. ":" .. y] then return "+" end
+    local _, owner = field:gridCell(at, x, y)
+    if field:mapName(owner) ~= p.map then return " " end
+    if field:attribute(at, x, y) == 63 then return "~" end
+    return field:walkable(at, x, y) and "." or " "
+  end }, markers
+end
+
+function N.liveMaps(game)
+  local p, field = game.player, game.field
+  local out = { { mapId = Lifecycle.mapId(game), ox = 0, oy = 0, active = true } }
+  if not field:zone(p.map).matrix.owners or p.rail then return out end
+  local seen, near = { [p.map] = true }, {}
+  local cx, cy = math.floor(p.x / 32), math.floor(p.y / 32)
+  for y = cy - 1, cy + 1 do
+    for x = cx - 1, cx + 1 do
+      local _, owner = field:cell(p, x, y)
+      local map = owner and field:mapName(owner)
+      if map and not seen[map] and field:zone(map) then
+        seen[map] = true
+        near[#near + 1] = Lifecycle.mapId(game, map)
+      end
+    end
+  end
+  table.sort(near)
+  for _, id in ipairs(near) do out[#out + 1] = { mapId = id, ox = 0, oy = 0, active = false } end
+  return out
+end
+
+function N.invalidate(game, map)
+  game.field.zones[map] = nil
+  game.battle.data.areas = {}
+end
+
+local unsupported = { activeBlockAt = true, replaceBlock = true }
+return DSWorldAPI.new(N, function(name)
+  if name == "queueScript" then return false, "not available on Black yet" end
+  if DSWorldAPI.methods[name] then return true end
+  return false, unsupported[name] and "not on Black: its maps are 3D models, not blocks" or "not available on Black"
+end)

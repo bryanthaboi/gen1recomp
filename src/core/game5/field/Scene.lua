@@ -583,7 +583,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       require("src.core.game5.field.StreetCrowd").draw(self.field,p,time,actor)
     end
     local icon
-    for _,npc in ipairs(pose and pose.list or self.field:actors(p)) do
+    for _,npc in ipairs(pose and pose.list or self.field:cast(p,time)) do
       local tex = Wheel.actorTexture(self.field,p,npc)
       if zone.id==278 and (npc.model==162 or npc.model==163) then
         tex=self.field.models[p.vars and p.vars[0x4020+npc.model-162]] or tex

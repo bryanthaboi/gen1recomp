@@ -19,7 +19,8 @@ items during the fight leave your original party untouched.
 
 ## Multi Train partner
 
-Hilda joins a boy and Hilbert joins a girl. Pick whether they focus on
+Hilda joins a boy and Hilbert joins a girl. They walk up to you on the
+platform, board with you and see you off afterwards. Pick whether they focus on
 attack, defense or balance. They bring two Pokémon from that roster,
 avoiding your species and held items, and keep the same two until the
 challenge ends. They choose their own moves.
@@ -59,10 +60,10 @@ for Protein at the platform attendant.
 ## Cartridge data
 
 Black reads opponent sets and trainer rosters from `a/2/1/4` and
-`a/2/1/5` on your verified English cartridge. Multi and Super trains use
-a local random draw and save its seed so you face the same opponents on
-resume.
-The order can differ from cartridge play.
+`a/2/1/5` on your verified English cartridge. Every train draws from the
+cartridge's own opponent ranges for each set, and no trainer appears
+twice in a set. The save keeps the seed of the draw, so you face the
+same opponents on resume. The order can differ from cartridge play.
 
 An older import without those optional archives still boots. If the
 boarding desk reports missing data, re-import Black.
@@ -70,6 +71,8 @@ boarding desk reports missing data, re-import Black.
 ## Current limits
 
 * Desk checks used prepared profiles and scripted battle outcomes.
+* The platform does not show the train itself. Menus between cars appear
+  over the platform.
 * Multi Train with a wireless partner, sharing Battle Videos online,
   Battle Institute tests, and Anville Town train travel and rewards are
   not yet implemented.

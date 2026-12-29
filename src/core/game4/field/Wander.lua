@@ -251,6 +251,10 @@ end
 
 local function update(game,o)
   local m,kind=mind(o),o.movement
+  if m.lone then
+    if m.step.done then minds[o],o.walk=nil,nil else advance(o,m) end
+    return
+  end
   if m.step and m.step.done then m.step=nil end
   if survey(o,m) then return end
   if m.step then advance(o,m);return end
@@ -269,12 +273,29 @@ function Wander.settle(o)
   minds[o]=nil
 end
 
+function Wander.moving(o) return minds[o]~=nil and minds[o].step~=nil and not minds[o].step.done end
+
+function Wander.step(game,o,dir)
+  Wander.settle(o)
+  minds[o]=nil
+  local _,floor=game.world:barred(game.player.map,o,dir)
+  local m=mind(o)
+  begin(game,o,m,dir,floor or o.floor)
+  m.lone=true
+end
+
+function Wander.free(game,o,dir)
+  local d=delta[dir]
+  local barred,floor=game.world:barred(game.player.map,o,dir)
+  return not barred and not taken(game,o.x+d[1],o.z+d[2],floor)
+end
+
 function Wander.update(game,dt)
   local p,world,events=game.player,game.world,game.events
   local people={}
   for _,o in ipairs(world:objects(p.map)) do
     -- The boarders of the Day Care only look around and have no home.
-    if moves(o) and (o.home or looks[o.movement]) then people[#people+1]=o end
+    if moves(o) and (o.home or looks[o.movement]) or minds[o] and minds[o].lone then people[#people+1]=o end
   end
   if not people[1] then return end
   local time=(world.wander or 0)+dt*Movement.rate
@@ -287,7 +308,7 @@ function Wander.update(game,dt)
     if not game.motion and events:sight() then break end
   end
   world.wander=time
-  for _,o in ipairs(people) do draw(o,mind(o),time) end
+  for _,o in ipairs(people) do if minds[o] or moves(o) then draw(o,mind(o),time) end end
 end
 
 -- ScrCmd_LockAll: whoever a scene begins with ends their step before it goes

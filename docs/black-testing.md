@@ -240,8 +240,13 @@ shortcut directly from source and packaged builds.
   saving and reloading scores alongside existing Subway records. Stage
   checks ran the choreography of all four shows from curtain to curtain
   and placed Prop markers on every species, front and back. Muted
-  display checks covered single and dual screens. These checks do not
-  establish audible playback or an exact match to cartridge randomness.
+  display checks covered single and dual screens. A prepared profile also dressed
+  Pignite with seven Props, finished a show, read the owner's comments,
+  hung the photo, saved, reloaded and collected four Props from the
+  visitors. All four shows also ran
+  unmuted on a Mac, where the choreography stayed within 40 ms of the
+  score. Nobody has judged that sound by ear, and these checks do not
+  establish an exact match to cartridge randomness.
 * **Focused module and persistence checks.** Unit suites verify cache
   validation, damaged and future save refusal, schema-1 migration, short
   write recovery, safe refusal of raw 512 KiB `.sav` drops/F3 export
@@ -271,7 +276,7 @@ shortcut directly from source and packaged builds.
   untouched.
 * **Offline vs linked features.** Second-console local wireless, Union
   Room, IR Trade, Xtransceiver, Entralink missions, Pass Powers, live
-  transfer receiving, wireless Multi Train partners, Musical audience reviews, photos and online
+  transfer receiving, wireless Multi Train partners, two-player Musicals and online
   services are not yet implemented.
 * **Unrendered battle art checks.** Arceus's `16` alternate form
   palettes (`a/0/0/4`) are verified by LuaJIT palette and asset-read
@@ -320,7 +325,8 @@ Substitute `test_black_cache.lua`, `test_black_persistence.lua`,
 `test_black_scripts.lua`, `test_black_progress.lua`,
 `test_black_presentation.lua`, `test_black_activities.lua`,
 `test_black_super_trains.lua`, `test_black_musical_performance.lua`,
-`test_black_musical_view.lua` or `test_black_musical_stage.lua` for
+`test_black_musical_view.lua`, `test_black_musical_records.lua` or
+`test_black_musical_stage.lua` for
 targeted module checks.
 For focused rendering checks see
 [Black display and rendering checks](black-rendering.md).

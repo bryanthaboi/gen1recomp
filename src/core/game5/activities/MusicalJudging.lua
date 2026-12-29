@@ -56,6 +56,7 @@ local function cast(show,rows,outfit,total,roll)
   for i=1,3 do
     local actor,offset=performer(),pool[i]
     actor.species,actor.timing=show.u16(offset),show.u16(offset+6)
+    actor.entrant=show.u8(offset+3)
     assert(actor.species>=1 and actor.species<=649)
     for at=offset+12,offset+40,4 do
       local id=show.u16(at)

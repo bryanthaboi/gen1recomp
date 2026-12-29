@@ -16,11 +16,11 @@ local entry=[[
   local out=mod.exports
   out.seen,out.answer={}, {}
   for _,name in ipairs({"world.npc_spawned","world.trainer_engaged","world.boulder_moved","world.blacked_out",
-      "script.started","script.ended"}) do
+      "script.started","script.ended","world.object_toggled","map.reloaded"}) do
     mod.events:on(name,function(ev) out.seen[#out.seen+1]=name out[name]=ev end)
   end
   for _,name in ipairs({"movement.collision","movement.speed","warp.destination","world.talk","trainer.before_battle",
-      "fieldmove.eligibility","script.command","catch.nickname","catch.party_full","world.follower.spawn"}) do
+      "fieldmove.eligibility","script.command","catch.nickname","catch.party_full","world.follower.spawn","encounter.table"}) do
     out[name.." ok"]=mod:supports("hooks",name)
     mod.hooks:wrap(name,function(nextLink,...)
       out[name]={...}
@@ -107,6 +107,21 @@ local function exercise(version,game,maps)
   DSWorld.boulder(game,4,8,9)
   T.same({probe["world.boulder_moved"].npcId,probe["world.boulder_moved"].x,probe["world.boulder_moved"].y},{4,8,9},
     tag.."world.boulder_moved")
+  DSWorld.toggled(game,maps.thereId,6,false)
+  local toggled=probe["world.object_toggled"]
+  T.same({toggled.mapId,toggled.objName,toggled.visible},{maps.thereId,6,false},tag.."world.object_toggled")
+  DSWorld.reloaded(game,maps.thereId)
+  T.same({probe["map.reloaded"].mapId,probe["map.reloaded"].reason},{maps.thereId,"invalidate"},tag.."map.reloaded")
+
+  local dist={MEW=100}
+  T.eq(DSWorld.encounterTable(game,dist,maps.here,"grass").MEW,100,tag.."encounter.table keeps the table")
+  T.same({probe["encounter.table"][2].mapId,probe["encounter.table"][2].terrain,probe["encounter.table"][2].preview},
+    {maps.here,"grass",true},tag.."encounter.table context")
+  answer["encounter.table"]=function() return {ABRA=50} end
+  T.same(DSWorld.encounterTable(game,dist,maps.here,"grass"),{ABRA=50},tag.."encounter.table replaces it")
+  answer["encounter.table"]=function() return 3 end
+  T.eq(DSWorld.encounterTable(game,dist,maps.here,"grass"),dist,tag.."encounter.table ignores a non-table")
+
   DSWorld.blackedOut(game,maps.there,3,4)
   T.eq(probe["world.blacked_out"].healTarget.map,maps.thereId,tag.."world.blacked_out")
 

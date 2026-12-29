@@ -21,6 +21,7 @@ for _,id in ipairs({500,642,245,243}) do p.party[#p.party+1]=g.battle:mon(id,65)
 Services.visit(g)
 p.services.activities={points=0,best={},shows={}}
 
+require("tests.gen5._black_scenes")(g)
 function g:ask(line) self.asked[#self.asked+1]=line return self.answer~=false end
 function g:say(line) self.lines[#self.lines+1]=line end
 -- Vary the answers. Refused ones come back as another prompt.

@@ -117,6 +117,14 @@ function Escape.teleport(game, slot)
   end)
 end
 
+function Escape.warp(game, dest)
+  return Show.start(game, function(show)
+    show:fadeOut(false)
+    repeat show:wait(1) until show:faded()
+    if show:warp(dest) then arrive(show, false) end
+  end)
+end
+
 -- dest comes from Rope.target.
 function Escape.rope(game, dest)
   return Show.start(game, function(show)

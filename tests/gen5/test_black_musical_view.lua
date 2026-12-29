@@ -88,6 +88,11 @@ do
   T.eq(#sceneCalls, 2, "the lower screen keeps the hand controls")
   T.check(#drawnText > single, "the lower screen labels the hands")
   T.eq(st.error, nil, "both screens draw without an error")
+  for slot = 0, 6 do st.actors[0].props[slot] = {id = slot} end
+  local before, listed = #drawnText, 0
+  MusicalView.draw(gFake, 2)
+  for i = before + 1, #drawnText do if drawnText[i]:sub(1, 2) == "- " then listed = listed + 1 end end
+  T.eq(listed, 9, "the lower screen lists every worn Prop")
   love.graphics.rectangle, love.graphics.setColor = origRect, origColor
   for _, s in ipairs(drawnText) do
     -- Every drawn string must be valid UTF-8 (no split multibyte sequence).
