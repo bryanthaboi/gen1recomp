@@ -86,6 +86,33 @@ function Bag.first(g)
   return g.dualScreen and 0 or 1
 end
 
+-- Lists the items again and finds the next one in the pocket, or the one
+-- before it.
+function Bag.after(g,item,at)
+  g.items,g.bagDetail=Inventory.list(g.cart,g.player),nil
+  local page=Inventory.info(g.cart,item).pocket
+  if at>1 and pocket(g,at)~=page and pocket(g,at-1)==page then at=at-1 end
+  if g.dualScreen and pocket(g,at)~=page then
+    g.bagPocket=page
+    return 0
+  end
+  return math.max(1,math.min(at,#g.items))
+end
+
+-- Sells items until the player leaves.
+function Bag.sell(g)
+  g.items,g.bagDetail,g.bagPick=Inventory.list(g.cart,g.player),nil,"sell"
+  g.mode,g.cursor="bag",Bag.first(g)
+  local item=coroutine.yield()
+  while item do
+    local at=g.cursor
+    Trash.sell(g,item,function(index) Bag.draw(g,index) end)
+    g.mode,g.cursor="bag",Bag.after(g,item,at)
+    item=coroutine.yield()
+  end
+  g.items,g.bagPick=nil,nil
+end
+
 local function load(g)
   local cart,blue=g.cart,g.player.gender=="boy"
   local side=blue and -1 or 0
@@ -215,13 +242,18 @@ local function lower(g,a,id)
   if n<1 then g.font:draw(g.text:get(3,135),144,76,label) end
   lg.setColor(white)
   lg.draw(a.footer,0,0)
-  a.keys[4](0,168)
-  a.keys[5](120,168)
+  -- 0x021bb08c, the money takes the place of the pocket's name.
+  local money=g.service and g.service.sell and g.service.step~="refused"
+  if not money then
+    a.keys[4](0,168)
+    a.keys[5](120,168)
+    g.font:draw(g.text:get(55,page),72,172,center)
+    lg.setColor(white)
+  end
   a.sort[page~=2 and page~=3 and n>1 and 0 or 4](146,176)
   if not g.bagPick then Ready.box(g,Ready.bag+page,173,172) end
   a.keys[0](192,168)
   a.keys[1](224,168)
-  g.font:draw(g.text:get(55,page),72,172,center)
   if id and g.bagDetail and g.mode=="bag" then actions(g,a,id) end
 end
 
@@ -280,6 +312,7 @@ function Bag.press(g,key)
   elseif key=="up" or key=="down" then return move(g,key=="down")
   elseif key=="a" then
     g.audio:effect(0x54c)
+    if g.bagPick=="sell" then return g:resume(id) end
     g.bagDetail=choices(g,id)[1]
   end
 end

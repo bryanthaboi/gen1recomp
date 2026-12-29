@@ -136,10 +136,9 @@ function Inventory.sell(cart,p,id,n)
     return false,"Cannot sell that."
   end
   local amount=info.price*n/2
-  if amount+p.money>9999999 then return false,"Wallet is full." end
   local ok,reason=Inventory.remove(p,id,n)
   if not ok then return false,reason end
-  p.money=p.money+amount
+  p.money=math.min(9999999,p.money+amount)
   return true,"Sold."
 end
 

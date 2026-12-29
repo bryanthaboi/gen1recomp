@@ -70,4 +70,38 @@ local points={points=40}
 enter({items={46},prices={[46]=1},points=points})
 keys("a - right a - a")
 T.eq(points.points,29,"paid with Battle Points")
+keys("- a - a")
+keys("b")
+p.money,p.balls,p.potions,p.inventory=1000,0,12,{[92]=1,[328]=1}
+enter()
+local function press(list) for key in list:gmatch("%S+") do g:press(key) end end
+local function seek(id)
+  for i,item in ipairs(g.items) do if item==id then g.cursor=i return end end
+  error("item "..id.." isn't in the Bag")
+end
+T.eq(g.mode,"bag","selling opens the Bag")
+seek(17)
+press("a")
+T.check(g.service.text:find("How many",1,true),"asks for the amount")
+press("right a")
+T.check(g.service.text:find("$1650",1,true),"offers half the price: "..g.service.text)
+press("a a")
+T.eq(p.money,2650,"paid for eleven")
+T.eq(Inventory.count(p,17),1,"one is left")
+T.eq(g.mode,"bag","back to the Bag")
+press("a")
+T.eq(g.service.step,"sure","the last one is sold without an amount")
+press("b")
+T.eq(Inventory.count(p,17),1,"NO keeps it")
+seek(328)
+press("a")
+T.eq(g.service.step,"refused","a TM can't be sold")
+press("a")
+seek(92)
+p.money=9999000
+press("a a a")
+T.eq(p.money,9999999,"the money stops at its limit")
+press("b")
+T.check(left and not g.bagPick,"B leaves")
+
 T.finish("Black shop")

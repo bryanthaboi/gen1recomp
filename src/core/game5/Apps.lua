@@ -116,16 +116,7 @@ function Apps.open(g,choice,switchPage)
       g.bagAction,g.bagDetail=nil,action
       if action=="check" then require("src.core.game5.menu.Mail").check(g,item)
       else Trash.run(g,item,function(index) Bag.draw(g,index) end) end
-      g.items,g.bagDetail=require("src.core.game5.Inventory").list(g.cart,p),nil
-      local info=require("src.core.game5.Inventory").info
-      local pocket=info(g.cart,item).pocket
-      -- The next one in the pocket, or the one before it.
-      if at>1 and (not g.items[at] or info(g.cart,g.items[at]).pocket~=pocket)
-        and info(g.cart,g.items[at-1]).pocket==pocket then at=at-1 end
-      if g.dualScreen and (not g.items[at] or info(g.cart,g.items[at]).pocket~=pocket) then
-        g.bagPocket,at=pocket,0
-      else at=math.max(1,math.min(at,#g.items)) end
-      item=choose(g,"bag",at)
+      item=choose(g,"bag",Bag.after(g,item,at))
     end
     switchPage(g)
     local action=g.bagAction
