@@ -21,6 +21,7 @@ local Trace = require("src.core.game5.field.Trace")
 local Dive = require("src.core.game5.field.Dive")
 local LeagueFloor = require("src.core.game5.field.LeagueFloor")
 local Ride = require("src.core.game5.field.Ride")
+local Light = require("src.core.game5.field.Light")
 local WeatherView = require("src.core.game5.field.WeatherView")
 local DSSprites = require("src.mods.DSSprites")
 local Scene = {}
@@ -42,15 +43,38 @@ local shader = [[
   uniform bool cutaway;
   uniform float coverage;
   uniform vec3 light;
+  uniform bool lit;
+  uniform vec4 lampColor[4];
+  uniform vec4 lampDir[4];
+  uniform vec3 diffuse;
+  uniform vec3 ambient;
+  uniform vec3 emission;
   uniform vec3 fogColor;
   uniform vec2 fogRange;
   uniform float lamp;
   varying vec2 view;
   varying float reach;
   varying vec4 foreground;
+  varying vec3 shine;
   #ifdef VERTEX
+  attribute vec4 VertexNormal;
+  // The geometry engine adds its lights in 32 levels per channel.
+  vec3 relight() {
+    if (!lit || VertexNormal.w < 0.5) return vec3(-1.0);
+    vec3 n = VertexNormal.xyz;
+    n = vec3(dot(n.xz, turn), n.y*length(turn), dot(n.xz, vec2(-turn.y,turn.x)))/length(turn);
+    vec3 sum = emission;
+    for (int i=0; i<4; i++) {
+      float d = max(0.0, -dot(n, lampDir[i].xyz));
+      sum += lampColor[i].w*(floor(lampColor[i].rgb*diffuse*d/32.0+0.001)
+        +floor(lampColor[i].rgb*ambient/32.0+0.001));
+    }
+    sum = min(sum, 31.0);
+    return 2.0*sum+min(sum, 1.0);
+  }
   vec4 position(mat4 transform_projection, vec4 p) {
     vec3 w = offset;
+    shine = relight();
     if (!actor) {
       w += vec3(dot(p.xz, turn), p.y*length(turn), dot(p.xz, vec2(-turn.y,turn.x)));
     }
@@ -90,7 +114,12 @@ local shader = [[
     if (c.a < 0.01) discard;
     // A translucent texture's solid texels still fill the depth buffer.
     if (coverage > 0.0 && (c.a > 0.99) != (coverage < 1.5)) discard;
-    c.rgb *= light;
+    if (shine.r < 0.0) c.rgb *= light;
+    else {
+      vec3 t = floor(c.rgb*31.0+0.5);
+      t = floor(((2.0*t+min(t,1.0)+1.0)*(floor(shine+0.5)+1.0)-1.0)/64.0);
+      c.rgb = (4.0*t+floor(t/16.0))/255.0;
+    }
     // a/0/6/0 record 0 sets a near plane of 1 and a far plane of 1024.
     // Overlay 21 0x021a01d8 fills the fog table in steps of four.
     if (fogRange.y > 0.0) {
@@ -105,6 +134,7 @@ local shader = [[
 ]]
 local format = {
   {"VertexPosition","float",3}, {"VertexTexCoord","float",2}, {"VertexColor","byte",4},
+  {"VertexNormal","float",4},
 }
 
 local function wrap(flags)
@@ -127,18 +157,18 @@ local function image(set,tex,palette,flags,ramp)
 end
 
 -- Maps bake most indoor lighting into vertex colors. Outdoor meshes have
--- normals instead, so shade them under a fixed daytime light.
+-- normals instead, which the lights of the area shade.
+local function level(c) return {floor(c[1]*31+0.5),floor(c[2]*31+0.5),floor(c[3]*31+0.5)} end
 local function meshes(bytes,set,room,anim,color,pattern)
   local parts = {}
   local function add(mat,tex,palette,vertices)
     if #vertices==0 then return end
     local lit
     for _,v in ipairs(vertices) do
-      if v[10] then
-        lit=true
-        local light = math.min(1,0.75+0.25*v[11]+0.12*v[12]-0.10*v[10])
-        v[6],v[7],v[8] = light,light,light
-      end
+      if v[10] and v[13]~=0 then
+        lit,v[13]=true,1
+        v[6],v[7],v[8] = 1,1,1
+      else v[10],v[11],v[12],v[13]=0,0,0,0 end
     end
     local joint = anim and anim.count and (mat.node~=0 or anim.count==1)
     -- Only the animated planes of prop 140 are smoke. Its last material
@@ -147,7 +177,8 @@ local function meshes(bytes,set,room,anim,color,pattern)
     local mesh = g.newMesh(format,vertices,"triangles",(joint or mat.environment) and "dynamic" or "static")
     if tex then mesh:setTexture(image(set,tex,palette,mat.wrap)) end
     parts[#parts+1] = {
-      mesh=mesh, lit=lit, alpha=mat.alpha, window=mat.texture=="h_mado",
+      mesh=mesh, lit=lit, alpha=mat.alpha, diffuse=level(mat.diffuse),ambient=level(mat.ambient),
+      emission=level(mat.emission),lamps=mat.lights,
       material=mat.material,wrap=pattern and mat.wrap,palette=pattern and mat.palette,
       environment=mat.environment and vertices, effect=mat.effect,
       cull=mat.faces==2 and "back" or mat.faces==1 and "front" or "none",
@@ -160,7 +191,7 @@ local function meshes(bytes,set,room,anim,color,pattern)
   if room==505 or room==633 then
     -- These two single-root maps include untextured wall caps. The
     -- disturbed room's floor has a two-unit vertical translation.
-    Nitro.model(bytes,set,add,{normals=true,untextured=true})
+    Nitro.model(bytes,set,add,{normals=true,untextured=true,material=Model.shade})
   else
     local model = Model.new(bytes,set)
     if anim then parts.anim, parts.model, parts.color = anim, anim.count and model,color end
@@ -493,6 +524,11 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   shader:send("coverage",0)
   local weather=WeatherView.shader(self.field,p.map)
   local plain={1,1,1}
+  local lamps=weather and weather.lamps or Light.current(self.field,p,season,time)
+  local dirs={}
+  for i,lamp in ipairs(lamps) do dirs[i]={lamp.dir[1],lamp.dir[2],lamp.dir[3],0} end
+  shader:send("lampDir",unpack(dirs))
+  shader:send("lit",false)
   shader:send("light",plain)
   shader:send("fogColor",weather and weather.color or plain)
   shader:send("fogRange",weather and {weather.offset,weather.step} or {0,0})
@@ -516,20 +552,30 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       part.rx,part.rz,part.pitch=rx,rz,s
       part.mapped=part.mapped or {}
       for i,v in ipairs(part.environment) do
-        local out=part.mapped[i] or {unpack(v,1,9)}
+        local out=part.mapped[i] or {unpack(v,1,13)}
         out[4],out[5]=Model.environmentUV(part.effect,v,s,c,rx,rz)
         part.mapped[i]=out
       end
       part.mesh:setVertices(part.mapped)
     end
     g.setMeshCullMode(part.cull)
-    Scene.tint(part.window,part.alpha)
+    g.setColor(1,1,1,part.alpha)
     if part.scroll then shader:send("scroll",part.scroll) end
-    local dim=weather and part.lit
-    if dim then shader:send("light",weather.light) end
+    if part.lit then
+      shader:send("lit",true)
+      shader:send("diffuse",part.diffuse)
+      shader:send("ambient",part.ambient)
+      shader:send("emission",part.emission)
+      local colors={}
+      for i,lamp in ipairs(lamps) do
+        local on=lamp.on and floor(part.lamps/2^(i-1))%2 or 0
+        colors[i]={lamp.color[1],lamp.color[2],lamp.color[3],on}
+      end
+      shader:send("lampColor",unpack(colors))
+    end
     g.draw(part.mesh)
     if part.scroll then shader:send("scroll",still) end
-    if dim then shader:send("light",plain) end
+    if part.lit then shader:send("lit",false) end
   end
   local function drawSolid(part)
     if not part.mixed then return end

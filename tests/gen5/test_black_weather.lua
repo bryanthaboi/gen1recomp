@@ -14,7 +14,7 @@ local Nitro=require("src.core.game4.Nitro")
 local function game(id,instant)
   local g={time=2,mode="field",background="field",season=1,sounds={},hums={},
     player={map="zone:6",x=20,y=20},weather={map="zone:6",id=id,instant=instant}}
-  g.field={cart=cart,zone=function() return {id=6,weather=0} end}
+  g.field={cart=cart,zone=function() return {id=6,area=2,weather=0} end}
   g.audio={ambient=function(_,hum) g.hums[#g.hums+1]=hum or 0 end,
     effect=function(_,sound) g.sounds[sound]=(g.sounds[sound] or 0)+1 end}
   return g
@@ -95,7 +95,7 @@ T.eq(inside.hums[#inside.hums],0,"and no sound")
 -- Lightning, gusts and their sounds.
 local thunder=game(6,true)
 local dark,bright=99,0
-ticks(thunder,3000,function(w) dark,bright=math.min(dark,w.glow[1]),math.max(bright,w.glow[1]) end)
+ticks(thunder,3000,function(w) dark,bright=math.min(dark,w.glow[1].color[1]),math.max(bright,w.glow[1].color[1]) end)
 T.check((thunder.sounds[0x692] or 0)>2 and thunder.sounds[0x693],"near and distant thunder")
 T.check(bright>=24 and dark<=9,"flashes light the map")
 T.eq(thunder.hums[1],0x690,"heavy rain")
@@ -122,6 +122,7 @@ ticks(walk,1)
 T.eq(w.list[1].x,84,"sprites stay behind when the player walks")
 
 -- a/0/6/2 record values.
-local light=View.light(cart,View.lights,9,1,{hour=12,min=0})
+local list=require("src.core.game5.field.Light").table(cart,View.lights,9)
+local light=list[require("src.core.game5.field.Light").pick(list,1,12*60)]
 T.eq(table.concat(light.fog,","),"26,20,5","sandstorm fog color")
 T.finish("Black weather")

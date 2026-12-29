@@ -328,6 +328,7 @@ function Data:valid(mon)
     or mon.pid~=nil and not integer(mon.pid,0,4294967295)
     or mon.eggLocation~=nil and not integer(mon.eggLocation,0,65535)
     or mon.otName~=nil and type(mon.otName)~="string"
+    or mon.markings~=nil and not integer(mon.markings,0,63)
     or type(mon.moves)~="table" or #mon.moves<1 or #mon.moves>4 then return false end
   if mon.ivs~=nil then
     if type(mon.ivs)~="table" or #mon.ivs~=6 or mon.ivs[1]~=mon.iv then return false end
@@ -342,6 +343,13 @@ function Data:valid(mon)
       sum=sum+mon.evs[i]
     end
     if sum>510 then return false end
+  end
+  if mon.ribbons~=nil then
+    if type(mon.ribbons)~="table" then return false end
+    for key,held in pairs(mon.ribbons) do
+      local id=type(key)=="string" and tonumber(key)
+      if not integer(id,0,79) or tostring(id)~=key or held~=true then return false end
+    end
   end
   if formIndex(mon.id,mon.form)>=(self:personal(mon.id).forms or 1) then return false end
   if mon.maxHp~=self:stat(mon,1) or not integer(mon.hp,0,mon.maxHp) then return false end
