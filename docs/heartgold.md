@@ -477,13 +477,17 @@ either.
 
 The **Union Room** is online: see [union-room.md](union-room.md).
 
+So is the **Wi-Fi Club** in the basement of the Pokémon Centers. Your Friend Code is in the
+**Pal Pad**, and two players who have each other's code meet there to trade or to fight one of
+its six kinds of battle. Mods that change battles keep you out of them. There is no voice chat,
+and the minigames aren't offered.
+
 What needs another DS, Wi-Fi, a Pokéwalker or a Game Boy Advance cartridge answers as a DS does
 with no connection:
 
-- The **Colosseum** and the **Wi-Fi Club** search and find nobody.
-- The **Pal Pad** has nobody to register.
+- The **Colosseum** searches and finds nobody.
 - **Pal Park** turns you away, because nothing can be migrated.
-- Outside the Union Room and the GTS there is no trade, no link battle, no friend's Safari Zone and no linked Pokéathlon or
+- Outside the Union Room, the Wi-Fi Club and the GTS there is no trade, no link battle, no friend's Safari Zone and no linked Pokéathlon or
   Frontier mode. The menu has no line for the Pokéwalker.
 
 ### Known differences
