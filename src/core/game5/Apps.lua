@@ -139,7 +139,7 @@ function Apps.press(g,key)
   local m=g.mode
   if m=="services" then return require("src.core.game5.menu.Services").press(g,key) end
   if key=="y" then
-    local id=m=="bag" and not g.bagPick and not g.bagDetail and Ready.bagRow(g)
+    local id=m=="bag" and not (g.bagPick or g.bagDetail or g.bagSorted or g.bagCarry) and Ready.bagRow(g)
     if id then Ready.toggle(g.player,id) end
     return
   end

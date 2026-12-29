@@ -207,10 +207,12 @@ end
 
 sections.BAG = {
   read = function(v, p)
+    p.bagOrder = {}
     for _, pocket in ipairs(POCKETS) do
       for i = 0, pocket[3] - 1 do
         local id, count = v:u16(pocket[2] + i * 4), min(999, v:u16(pocket[2] + i * 4 + 2))
         if id >= 1 and id <= 626 and count > 0 then
+          p.bagOrder[#p.bagOrder + 1] = id
           if COUNTERS[id] then p[COUNTERS[id]] = min(999, p[COUNTERS[id]] + count)
           elseif id == MAP then p.townMap = true
           elseif not (id == PHONES[p.gender] and p.stage >= 2) then
@@ -225,6 +227,11 @@ sections.BAG = {
     local list = held(p)
     for _, pocket in ipairs(POCKETS) do
       local order, mine = {}, {}
+      for _, id in ipairs(p.bagOrder or {}) do
+        if list[id] and not mine[id] and Inventory.info(ctx.cart, id).pocket == pocket[1] then
+          order[#order + 1], mine[id] = id, true
+        end
+      end
       for i = 0, pocket[3] - 1 do
         local id = v:u16(pocket[2] + i * 4)
         if list[id] and not mine[id] then order[#order + 1], mine[id] = id, true end
@@ -598,7 +605,7 @@ sections.TOWER = {
 local ORDER = { "TRAINER", "EVENTS", "MISC", "PARTY", "BAG", "BOXES" }
 for box = 1, 24 do ORDER[#ORDER + 1] = "BOX" .. box end
 for _, section in ipairs({ "BATTLEBOX", "DAYCARE", "MAIL", "POKEDEX", "READY", "CGEAR", "TOWER", "GIFTS", "RECORDS",
-  "INSTITUTE", "MUSICAL", "SUBWAY", "ROAMERS", "PHRASES", "SURVEY", "CITY", "PLACE", "BLOCK66" }) do ORDER[#ORDER + 1] = section end
+  "INSTITUTE", "MUSICAL", "SUBWAY", "ROAMERS", "PHRASES", "SURVEY", "CITY", "PLACE", "BLOCK66", "BLOCK68" }) do ORDER[#ORDER + 1] = section end
 
 local readers = setmetatable({}, { __mode = "k" })
 local function games(cart)

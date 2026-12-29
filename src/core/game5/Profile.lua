@@ -174,6 +174,7 @@ local function valid(p,field,battle,legacy)
     return false
   end
   if not require("src.core.game5.Mail").validBox(p.mailbox) then return false end
+  if not require("src.core.game5.menu.Help").valid(p.help) then return false end
   if p.cgearShape~=nil and (legacy or not integer(p.cgearShape,0,4)) then return false end
   if p.repelSteps~=nil and (legacy or not integer(p.repelSteps,1,250)) then return false end
   for _,key in ipairs(switches) do
@@ -220,6 +221,7 @@ local function valid(p,field,battle,legacy)
         or not indexed(p.badges,1,8,boolean) or not dex(p.caught)
         or p.defeatedTrainers~=nil and not indexed(p.defeatedTrainers,1,615,boolean)
         or not indexed(p.inventory,1,626,function(n) return integer(n,1,999) end)
+        or p.bagOrder~=nil and not indexed(p.bagOrder,1,626,function(id) return integer(id,1,626) end)
         or not indexed(p.boxes,1,24,box) or not boolean(p.postgame) or not word(p.credits)
         or type(p.clock)~="table" or not integer(p.clock.offset,-2147483648,2147483647)
         or not integer(p.clock.last,0,4294967295) then return false end

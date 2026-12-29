@@ -23,7 +23,7 @@ local function restore(S, snapshot)
   S.navPopup, S.editPopup = nil, nil
   S.speciesPicker, S.movePicker, S.itemPicker = nil, nil, nil
   S.revision = (S.revision or 0) + 1
-  require("Gen").ensureBoxes(S.save)
+  if not S.ds then require("Gen").ensureBoxes(S.save) end
   require("Kit").blur()
   S._quitArmed, S._openArmed = false, false
   S.armed = nil

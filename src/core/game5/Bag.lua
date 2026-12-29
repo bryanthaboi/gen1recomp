@@ -86,6 +86,46 @@ function Bag.first(g)
   return g.dualScreen and 0 or 1
 end
 
+-- 0x021b7394. Sorts the pocket, except for the machines and the Berries.
+local function sortable(g)
+  local page,first,last=window(g)
+  return page~=2 and page~=3 and last>first,first,last
+end
+
+local function arrange(g)
+  g.player.bagOrder={}
+  for i,id in ipairs(g.items) do g.player.bagOrder[i]=id end
+end
+
+local function sort(g)
+  local able,first,last=sortable(g)
+  if not able then return end
+  Inventory.sort(g.cart,g.items,first,last)
+  arrange(g)
+  g.bagSorted=true
+  g.audio:effect(0x663)
+end
+
+-- 0x021b67a6. The item goes along with the cursor until A or SELECT.
+local function carry(g,key)
+  local _,first,last=sortable(g)
+  if key=="up" or key=="down" then
+    local to=g.cursor+(key=="down" and 1 or -1)
+    if to<first or to>last then return end
+    g.items[g.cursor],g.items[to]=g.items[to],g.items[g.cursor]
+    g.cursor=to
+    g.audio:effect(0x548)
+  elseif key=="a" or key=="select" then
+    g.bagCarry=nil
+    arrange(g)
+    g.audio:effect(0x54c)
+  elseif key=="b" then
+    table.insert(g.items,g.bagCarry,table.remove(g.items,g.cursor))
+    g.cursor,g.bagCarry=g.bagCarry,nil
+    g.audio:effect(0x551)
+  end
+end
+
 -- Lists the items again and finds the next one in the pocket, or the one
 -- before it.
 function Bag.after(g,item,at)
@@ -250,11 +290,16 @@ local function lower(g,a,id)
     g.font:draw(g.text:get(55,page),72,172,center)
     lg.setColor(white)
   end
-  a.sort[page~=2 and page~=3 and n>1 and 0 or 4](146,176)
+  a.sort[sortable(g) and 0 or 4](146,176)
   if not g.bagPick then Ready.box(g,Ready.bag+page,173,172) end
   a.keys[0](192,168)
   a.keys[1](224,168)
   if id and g.bagDetail and g.mode=="bag" then actions(g,a,id) end
+  if g.bagSorted then
+    lg.setColor(white)
+    require("src.core.game5.View").frame(g,0,0,256,48)
+    g.font:draw(g.text:get(3,138),8,8,ink)
+  end
 end
 
 function Bag.draw(g,index)
@@ -280,9 +325,17 @@ end
 
 function Bag.press(g,key)
   local id=g.items[g.cursor]
-  if key=="start" or key=="b" and not g.bagDetail then
-    g.bagDetail=nil
-    g.audio:effect(key=="b" and 0x551 or 0x556)
+  if g.bagSorted then
+    if key=="a" or key=="b" then g.bagSorted=nil end
+    return
+  elseif g.bagCarry then return carry(g,key)
+  elseif key=="start" and not g.bagDetail then return sort(g)
+  elseif key=="select" and not g.bagDetail then
+    if sortable(g) then g.bagCarry=g.cursor end
+    return
+  end
+  if key=="b" and not g.bagDetail then
+    g.audio:effect(0x551)
     local page,first=window(g)
     g.bagPocket,g.bagRows=page,g.bagRows or {}
     g.bagRows[page]=math.max(0,g.cursor-first)
@@ -319,6 +372,7 @@ end
 
 function Bag.tap(g,x,y)
   local id=g.items[g.cursor]
+  if g.bagSorted or g.bagCarry then return g:press("b") end
   if g.bagDetail then
     local rows=choices(g,id)
     local row=rows[#rows-math.floor((191-y)/24)]
@@ -329,6 +383,7 @@ function Bag.tap(g,x,y)
   if y>=168 then
     if x>=192 then return g:press("b") end
     if x<144 then return g:press(x<72 and "left" or "right") end
+    if x<168 then return sort(g) end
     if x>=168 and not g.bagPick then Ready.toggle(g.player,Ready.bag+(window(g))) end
     return
   end

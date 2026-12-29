@@ -275,8 +275,8 @@ shortcut directly from source and packaged builds.
   hardware remain unverified.
 * **Offline vs linked features.** Second-console local wireless,
   IR Trade, Xtransceiver, Entralink missions, Pass Powers, live
-  transfer receiving, wireless Multi Train partners, two-player Musicals and online
-  services are not yet implemented.
+  transfer receiving and wireless Multi Train partners are not yet
+  implemented.
 * **Unrendered battle art checks.** Arceus's `16` alternate form
   palettes (`a/0/0/4`) are verified by LuaJIT palette and asset-read
   checks only (falling back to base colors on invalid, missing or

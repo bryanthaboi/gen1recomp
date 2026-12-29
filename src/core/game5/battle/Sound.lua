@@ -66,10 +66,10 @@ function Sound.update(b,from,to)
     for i,t in ipairs(Capture.bounces) do
       if at(t/60) then a:effect(1387,1,(i==1 and 127 or i==2 and 96 or 64)/127) end
     end
-    for i=1,e.shakes do
-      if at(Capture.shakes[i]/60) then a:effect(1384) end
+    for i,shake in ipairs(Capture.track(e.critical)) do
+      if (e.critical or i<=e.shakes) and at(shake[1]/60) then a:effect(1384) end
     end
-    if e.shakes==3 and at(Capture.stars/60) then a:effect(1396) end
+    if e.shakes==3 and at(Capture.finish(e.critical)/60) then a:effect(1396) end
   elseif e.kind=="status" then
     if e.changed and not b.p.noScene and at(0) then a:effect(e.up and 1557 or 1558) end
   elseif e.kind=="faint" then

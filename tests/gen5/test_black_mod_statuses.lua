@@ -56,9 +56,10 @@ Support.run(T,game,{
   swap=function()
     for index=2,1,-1 do
       if b.mode~="commands" then b:press("b") end
+      settle()
       b.cursor=3 b:press("a")
       T.eq(b.mode,"party","the party")
-      b.cursor=index b:press("a")
+      b.cursor=index b:press("a") b:press("a")
       settle()
       T.eq(b.hero,p.party[index],"another one is out")
     end

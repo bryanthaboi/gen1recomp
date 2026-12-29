@@ -117,6 +117,9 @@ them with a finger. On a single screen, **Select** shows the page with the
 Pokémon's details instead, so tap the line. A Pokémon that holds Mail can't
 go in a Box.
 
+**Help** on the PC opens the Help System. Topics you haven't read yet are
+marked NEW!, and the save remembers which ones you opened.
+
 **Trash** in the Bag throws an item away. Up and Down change the amount by
 one, Left and Right by ten. TMs, HMs and Key Items have no Trash. On a
 single screen, press **Select** on the item instead.
@@ -290,6 +293,12 @@ The two games keep separate slots.
   downloaded teams. If the slot came from a `.sav`, what the port does not
   use, such as friend lists and the Entree Forest, stays as it was in
   that file.
+* **Save editor:** **Edit save** on a slot opens your party, Boxes, Bag,
+  Pokédex and Trainer. Limits follow the game's own rules, and **Save**
+  waits until the game would accept the file. The Events and Map pages of
+  the older games are not there, and the Battle Box can't be edited. Your
+  Trainer ID and Secret ID can't be changed, nor can your name if the slot
+  came from a `.sav`. Edited Pokémon may be flagged by legality checkers.
 * Re-importing the ROM never modifies or converts a save.
 
 ## Weather

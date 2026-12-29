@@ -109,6 +109,20 @@ BlackRecords.INSTITUTE = {
 }
 
 local PROPS, NEW_PROPS, FANS, WORN = 0x258, 0x278, 0x1E0, 0x298
+local OUTFIT, EMPTY, LESSON, TURN = 0x1B0, 10, 0x29F, 2730
+
+local function dressed(v, state, Records)
+  local rows, slots, used = {}, {}, {}
+  for at = OUTFIT, OUTFIT + 42, 6 do
+    local slot, id, angle = v:u8(at), v:u16(at + 2), v:u16(at + 4)
+    if slot <= 8 and id <= 99 and not slots[slot] and not used[id] and Records.owns(state, id) then
+      slots[slot], used[id] = true, true
+      if angle > 32767 then angle = angle - 65536 end
+      rows[#rows + 1] = { id = id, slot = slot, angle = max(-TURN, min(TURN, angle)) }
+    end
+  end
+  return rows
+end
 BlackRecords.MUSICAL = {
   read = function(v, _, ctx)
     local state, Records = activities(ctx), require("src.core.game5.activities.MusicalRecords")
@@ -123,6 +137,10 @@ BlackRecords.MUSICAL = {
       state.fans[i + 1] = { type = min(4, v:u8(at)), gift = v:u8(at + 1) ~= 0, prop = min(99, v:u16(at + 2)) }
     end
     for id = 0, 99 do if v:flag(PROPS, id) then Records.add(state, id) end end
+    local new = {}
+    for _, id in ipairs(state.props or {}) do if v:flag(NEW_PROPS, id) then new[#new + 1] = id end end
+    state.newProps = new[1] and new or nil
+    if v:u8(LESSON) ~= 0 then state.outfit = dressed(v, state, Records) end
   end,
   write = function(v, _, ctx)
     local state, Records = activities(ctx), require("src.core.game5.activities.MusicalRecords")
@@ -137,11 +155,40 @@ BlackRecords.MUSICAL = {
       v:put8(FANS + i * 4 + 1, fan.gift and 1 or 0)
       v:put16(FANS + i * 4 + 2, fan.prop)
     end
+    local known = state.outfit or state.newProps
     for id = 0, 99 do
       local own = Records.owns(state, id)
-      if own and not v:flag(PROPS, id) then v:putFlag(NEW_PROPS, id, true) end
+      if own and known then v:putFlag(NEW_PROPS, id, Records.isNew(state, id))
+      elseif own and not v:flag(PROPS, id) then v:putFlag(NEW_PROPS, id, true) end
       v:putFlag(PROPS, id, own)
     end
+    if not state.outfit then return end
+    if v:u8(LESSON) == 0 then v:put8(LESSON, 1) end
+    for i = 1, 8 do
+      local at, row = OUTFIT + (i - 1) * 6, state.outfit[i]
+      if row then
+        v:put8(at, row.slot)
+        v:put16(at + 2, row.id)
+        v:put16(at + 4, row.angle % 65536)
+      elseif v:u8(at) <= 8 then
+        v:put8(at, EMPTY)
+      end
+    end
+  end,
+}
+
+-- ARM9 0x0200edec
+local HELP = 0x84
+BlackRecords.BLOCK68 = {
+  read = function(v, p)
+    local marks = {}
+    for mark = 0, 255 do if v:flag(HELP, mark) then marks[#marks + 1] = mark end end
+    p.help = marks[1] and marks or nil
+  end,
+  write = function(v, p)
+    local read = {}
+    for _, mark in ipairs(p.help or {}) do read[mark] = true end
+    for mark = 0, 255 do v:putFlag(HELP, mark, read[mark]) end
   end,
 }
 

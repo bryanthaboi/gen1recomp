@@ -115,7 +115,7 @@ local function playback(b,e)
   if Tutorial[kind] then return Tutorial[kind].duration/60 end
   if kind=="throw" then
     e.lead=b.printed+Message.action/60
-    return Capture.duration(e.shakes)/60
+    return Capture.duration(e.shakes,e.critical)/60
   end
   if kind=="learn" or kind=="stats" or kind=="caught" then return 0 end
   if kind=="level" then return b.printed+Message.panel/60 end
@@ -178,10 +178,10 @@ end
 
 -- Overlay 94 0x02205340. The question stays up over its two answers.
 function Battle:ask(question,first,second,cursor)
-  self.question=question
+  self.question,self.offered=question,first[2]==5 or first[2]==6
   self.picks={{label=self:msg(unpack(first))},{label=self:msg(unpack(second))}}
   local answer=choose(self,"ask",2,cursor)
-  self.question,self.picks=nil,nil
+  self.question,self.picks,self.offered=nil,nil,nil
   return answer==1
 end
 
@@ -598,10 +598,12 @@ function Battle:throwBall()
   end
   -- The last ball from a stack can change the selection for the next turn.
   local ballId=b.ballId
-  local shakes=b.kind=="tutorial" and 3 or Balls.throw(b)
+  local shakes,critical=3,false
+  if b.kind~="tutorial" then shakes,critical=Balls.throw(b) end
+  b.critical=critical
   DSHooks.ballThrown(b,ballId,foe,shakes==3,shakes)
   local line=b.kind=="tutorial" and b:msg(20,1) or b:msg(15,33,b.p.name,b:msg(54,ballId))
-  say(b,line,{kind="throw",shakes=shakes,ballId=ballId})
+  say(b,line,{kind="throw",shakes=shakes,critical=critical,ballId=ballId})
   local caught=shakes==3
   if caught then
     b.caught=true

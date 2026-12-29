@@ -27,6 +27,9 @@ local function integer(n,lo,hi)
   return type(n)=="number" and n%1==0 and n>=lo and n<=hi
 end
 
+-- Asked whether to send in another Pokémon.
+local function offered(b) return b.mode=="ask" and b.offered==true end
+
 local function chosen(b,mon) return b.reserved~=nil and b.reserved[mon]==true end
 
 -- Why the party member can't come in, nil if it can.
@@ -38,7 +41,7 @@ local function kept(b,mon)
     if ally==mon then return "it is already in battle" end
   end
   if chosen(b,mon) then return "it was already chosen" end
-  if b.mode~="party" and Rules.trapped(b,b.hero) then return "the Pokemon in battle can't leave" end
+  if b.mode~="party" and not offered(b) and Rules.trapped(b,b.hero) then return "the Pokemon in battle can't leave" end
 end
 
 local function read(game,b)
@@ -47,7 +50,7 @@ local function read(game,b)
   local lanes=rule==0 and 1 or rule==1 and 2 or 3
   local occupied={}
   local out={kind=b.kind=="tutorial" and "oldman" or b.trainer and "trainer" or "wild",format=formats[rule],
-    double=rule==1,prompt=waiting(b) and prompts[b.mode] or "locked",battlers={},turn=b.turn,
+    double=rule==1,prompt=waiting(b) and (offered(b) and "party" or prompts[b.mode]) or "locked",battlers={},turn=b.turn,
     catchable=not b.trainer and not b.facility and b.kind~="tutorial",targets={},party={},items={}}
   local key={out.kind,out.format,out.prompt,b.cursor or 0,b.turn}
   local function add(mon,id)
@@ -125,7 +128,7 @@ local function read(game,b)
     key[#key+1]=id..","..count
   end
   if b.facility or b.duel then out.items={} end
-  out.canSwitch=out.canSwitch==true and (b.mode=="party" or b.mode=="commands") and waiting(b)
+  out.canSwitch=out.canSwitch==true and (b.mode=="party" or b.mode=="commands" or offered(b)) and waiting(b)
   out.canUseItem=#out.items>0 and (b.mode=="bag" or b.mode=="commands") and waiting(b)
   key[#key+1]=b.mode or "-"
   if b.message and b.message~="" then
@@ -164,6 +167,7 @@ local commands={fight=1,item=2,party=3,run=4}
 local intents={}
 
 function intents.menu(b,intent)
+  if intent.choice=="run" and offered(b) then return "b",2 end
   if b.mode~="commands" then return nil,"battle menu is not active" end
   if intent.choice=="item" and b.facility then return nil,"menu choice item is not available now" end
   return "a",commands[intent.choice]
@@ -188,18 +192,20 @@ function intents.target(b,intent,out)
 end
 
 function intents.back(b)
-  if b.mode~="moves" and b.mode~="target" and b.mode~="rotate" then return nil,"move menu is not active" end
+  if b.mode~="moves" and b.mode~="target" and b.mode~="rotate" and not offered(b) then return nil,"move menu is not active" end
   return "b",b.cursor
 end
 
 function intents.switch(b,intent)
-  if b.mode~="commands" and b.mode~="party" then return nil,"battle menu is not active" end
+  if b.mode~="commands" and b.mode~="party" and not offered(b) then return nil,"battle menu is not active" end
   local why=kept(b,b.p.party[intent.slot])
   if why then return nil,why end
   return function(press)
-    if b.mode=="commands" then press("a",commands.party) end
+    if b.mode=="commands" then press("a",commands.party) elseif b.mode=="ask" then press("a",1) end
     if b.mode~="party" then return nil,"that Pokemon can't come in" end
     press("a",intent.slot)
+    -- The Pokémon's own page starts at SHIFT.
+    if b.mode=="party" then press("a",intent.slot) end
     return true
   end
 end

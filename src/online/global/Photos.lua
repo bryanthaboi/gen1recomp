@@ -81,11 +81,12 @@ kinds.musicals = {
       actor.top, actor.worn = one.top, {}
       local used = {}
       for at, own in ipairs(one.worn) do
-        if type(own) ~= "table" or not whole(own.slot, 0, 8) or not whole(own.id, 0, 99) or used[own.slot] then
+        if type(own) ~= "table" or not whole(own.slot, 0, 8) or not whole(own.id, 0, 99) or used[own.slot]
+            or not (own.angle == nil or whole(own.angle, -2730, 2730)) then
           return nil
         end
         used[own.slot] = true
-        actor.worn[at] = { slot = own.slot, id = own.id }
+        actor.worn[at] = { slot = own.slot, id = own.id, angle = own.angle }
       end
       out.cast[i] = actor
     end

@@ -125,12 +125,19 @@ do
   assert(saves.writeSlot("heartgold", id,
     { engine="game4", version="heartgold", name="ETHAN", party={}, playtime=120, caught={["1"]=true} }))
   imp:savesChanged("heartgold")
-  imp.onEditSave = function() error("unsupported editor") end
+  imp.onEditSave = function() end
   local buttons, key = controls(), "slot-heartgold-" .. id
   T.check(buttons["sav-browse-heartgold"] and buttons[key .. "-export"]
     and buttons[key .. "-dup"] and buttons[key .. "-rename"] and buttons[key .. "-del"],
     "the loaded save offers supported slot actions")
-  T.check(not buttons[key .. "-edit"], "the older games' editor cannot open HeartGold")
+  T.check(buttons[key .. "-edit"], "and the save editor")
+  local opened
+  imp.onEditSave = function(version, slot) opened = version .. " " .. slot end
+  Kit.setFocus(key .. "-edit")
+  Kit.activateFocused()
+  View.draw(imp)
+  View.update(imp, 0)
+  T.eq(opened, "heartgold " .. id, "which opens on that slot")
   T.eq(imp.slots.heartgold[1].meta.dexCount, 1, "the save card reads HeartGold progress")
   require("tests.engine._johto_launcher_saves")(T, imp, "heartgold")
 end
