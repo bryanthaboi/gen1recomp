@@ -54,8 +54,8 @@ local function east(g,input)
     awaitMode("party")
     press("tab")
     awaitMode("services")
-    press("up")
-    assert(g.service.index==4)
+    for _=1,3 do press("down") end
+    assert(g.service.index==4 and g.service.rows[g.service.index]=="Fly")
     press("z")
     local stops=field.destinations(g)
     local listed=false
