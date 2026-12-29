@@ -201,4 +201,31 @@ server.transport.begin=function() return {status="ok",code=200,body='{"v":1,"fea
 go(desk(0)) T.check(said("getting things ready") and said("done"),"a server without videos")
 server.transport.begin=begin
 go(desk(1)) T.check(said("getting things ready") and said("done"),"Musical Photos aren't there yet")
+-- The other counter: Musical Photos.
+local Photos=require("tests.gen5._black_photos")
+local seen={}
+package.loaded["src.core.game5.activities.MusicalPhoto"]={open=function(_,photo) seen[#seen+1]=photo end}
+local other=require("tests.gen4.support.photos").new()
+Link.transport=other.transport
+for i,name in ipairs({"KAZ","RIN"}) do other.put("musicals",{photo=Photos.make(i)},name) end
+go(desk(1),"SEND PHOTO") T.check(said("no saved data"),"no photo to send")
+local state=require("src.core.game5.activities.MusicalRecords").state(p)
+state.photo=Photos.make(9)
+go(desk(1),"SEND PHOTO","QUIT") T.eq(#other.posts.musicals,2,"QUIT sends nothing")
+go(desk(1),"SEND PHOTO","SEND") T.eq(#other.posts.musicals,3,"the photo is sent")
+T.same(other.posts.musicals[1].head,{photo=Photos.make(9)},"as it is")
+go(desk(1),"SEND PHOTO","SEND") T.check(said("can't be sent again"),"only once")
+seen={}
+go(desk(1),"VIEW PHOTOS","NEWEST","RIN",false,"QUIT","QUIT") T.check(said("done"),"out again")
+T.same(seen,{Photos.make(2)},"the one of RIN is shown")
+go(desk(1),"VIEW PHOTOS","MON","STU",g.text:get(70,495)) T.eq(other.bodies[#other.bodies].species,495,"by a Pokemon")
+T.eq(#g.rows,3,"all of them had it")
+other.bend=function(post) post.head.photo.show=9 end
+go(desk(1),"VIEW PHOTOS","NEWEST") T.check(said("No matching Musical Photo"),"what is no photo isn't shown")
+other.bend=nil
+other.features.musicals=nil
+go(desk(1)) T.check(said("done") and #lines==2,"a server without them lets the player go")
+other.away=true
+go(desk(1)) T.check(said("done") and said("error"),"and so does none at all")
+
 T.finish("Black shared Battle Videos")

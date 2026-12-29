@@ -721,19 +721,23 @@ function DressUp.show(game,entry,done)
 end
 
 local sign={path=path,tiles=0xE9,cells=0xE8,anims=0xE7,colors=0xEA}
-function Wall:drawUpper()
-  local cart,picture=self.cart,self.saved
-  -- Kept as it stood 40 pixels lower.
+-- A picture at its place in the frame. It was kept as it stood 40 pixels lower.
+function DressUp.paint(self,picture)
+  local cart=self.cart
   local mon=Pictures.mon(cart,picture.species,picture.gender,picture.form,picture.shiny)
-  g.setColor(0,0,0)
-  g.rectangle("fill",0,0,256,192)
-  g.setColor(1,1,1)
-  drawBackdrop(self,picture.backdrop,72,16,0)
+  drawBackdrop(self,picture.backdrop,72,16)
   for i=#picture.items,0,-1 do
     if i==picture.rank then g.draw(mon:image(),picture.x-40,picture.y-80) end
     local item=picture.items[i]
     if item then g.draw(Pictures.accessory(cart,item.id):image(),item.x,item.y-40) end
   end
+end
+function Wall:drawUpper()
+  local cart,picture=self.cart,self.saved
+  g.setColor(0,0,0)
+  g.rectangle("fill",0,0,256,192)
+  g.setColor(1,1,1)
+  DressUp.paint(self,picture)
   g.draw(Pictures.screen(cart,0x7D,0x80,0x7E,{bank=1}))
   self:sprite(sign,5,48,144)
   local font,colors=self:font(0),self:colors("a/0/1/6",7)

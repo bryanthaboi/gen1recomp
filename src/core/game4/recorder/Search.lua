@@ -192,6 +192,8 @@ local function letters(self)
   end
 end
 
+Search.exit,Search.both,Search.only,Search.letters=exit,both,only,letters
+
 local function query(self,wanted)
   local types=wanted.place and wanted.place.types
   if not types and not self.p.flags["2507"] then types=colosseum end

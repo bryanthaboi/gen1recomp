@@ -3,6 +3,7 @@
 -- comes in.
 local Art = require("src.core.game4.recorder.Art")
 local Cursor = require("src.core.game4.recorder.Cursor")
+local DressUp = require("src.core.game4.DressUp")
 local Page = require("src.core.game4.frontier.Page")
 local Save = require("src.core.game4.recorder.Save")
 local Menu = {}
@@ -21,6 +22,8 @@ local newest={{105,7,"list","newest"},{106,0,"search"},{107,8,"number"},{3,3,"ba
 local off={{130,4,"leave"},{131,3,"back"},ask=193}
 local desks={
   [2]={{103,2,newest},{104,6,{{130,4,"send"},{3,3,"back"},ask=301},mine=true},{2,9,off}},
+  [5]={{52,0,"photos","view"},{51,0,"photos","send"},{2,2,off}},
+  [6]={{59,1,"boxes","view"},{58,1,"boxes","send"},{2,2,off}},
   [3]={{92,0,"list","colosseum"},{93,1,"list","frontier"},{2,2,{{130,5,"leave"},{131,4,"back"},ask=193}}},
 }
 
@@ -172,8 +175,21 @@ local function dye(self,by)
   self:blend(self.sub,"logo",0)
 end
 
+-- src/application/vs_recorder/vs_recorder_ui.c:198
+local function nothing(self,entry)
+  if entry[4]~="send" then return end
+  if entry[3]=="photos" and not DressUp.saved(self.p,0) then return 290 end
+  if entry[3]=="boxes" and self.boxSent then return 273 end
+end
+
 local function pick(self,index)
   local entry=self.choices[index].entry
+  local why=nothing(self,entry)
+  if why then
+    self:effect(1404)
+    self.sub.notice=self:text(why)
+    return
+  end
   local slot=entry.mine and 0 or type(entry[4])=="number" and entry[4]
   if slot and not Save.subject(self.p,slot) then
     self:effect(1404)
@@ -288,7 +304,7 @@ local function leave(self)
   self:dim(true)
 end
 
-local pages={video="Video",delete="Delete",prints="Prints",list="List",search="Search",number="Pad",send="Send"}
+local pages={video="Video",delete="Delete",prints="Prints",list="List",search="Search",number="Pad",send="Send",photos="DressUp",boxes="Boxes"}
 
 function Menu.run(self)
   self.menu,self.path,self.menus=Menu.root(self.p,self.mode),{},{}
@@ -338,7 +354,7 @@ function Menu.home(self)
   self.path[#self.path]=nil
   Menu.stack(self)
   for _,engine in pairs(self.engines) do
-    engine.panel,engine.lines,engine.front,engine.buttons,engine.shown,engine.tiles=nil,{},nil,nil,nil,nil
+    engine.paper,engine.panel,engine.lines,engine.front,engine.buttons,engine.shown,engine.tiles=nil,nil,{},nil,nil,nil,nil
     engine.glass={0,31}
   end
   self.alone=nil

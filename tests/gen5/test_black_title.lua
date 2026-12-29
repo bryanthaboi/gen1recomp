@@ -34,6 +34,19 @@ T.eq(Opening.music(3838*tick),1004,"third clip")
 T.eq(math.floor(Opening.again*60+0.5),171,"an idle title goes back to the copyright card")
 T.eq(math.floor(Opening.titleReady*60+0.5),23,"the title takes keys after its fade")
 T.eq(math.floor(Opening.titleFade*60+0.5),4705,"length of the idle title")
+
+do
+  local Game5=require("src.core.Game5")
+  local calls={}
+  local game=setmetatable({mode="title",background="title",time=1,since=0,opening=Opening.new(),menu={},
+    audio={fadeMusic=function() calls[#calls+1]="fade" end,cry=function(_,id) calls[#calls+1]=id end}},{__index=Game5})
+  game:press("a")
+  T.check(game.mode=="title" and #calls==0,"the title answers A two ticks later")
+  T.eq(math.floor((game.titleStart-game.time)*60+0.5),2,"two ticks")
+  game.titleStart,game.time=nil,0.2
+  game:press("a")
+  T.eq(game.titleStart,nil,"no key counts during the fade")
+end
 local art={short={},selectedLong={},avatarGender="boy",avatar=function() end}
 local labels={}
 local g={mode="titlesave",background="titlesave",menu={},cursor=1,hasFile=true,

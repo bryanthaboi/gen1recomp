@@ -140,6 +140,8 @@ local function name(value)
   return type(value) == "string" and #value > 0 and #value <= 48 and not value:find("[%c{}]")
 end
 
+Videos.named = name
+
 local named
 function named(value)
   for key, one in pairs(value) do
@@ -149,15 +151,15 @@ function named(value)
   return true
 end
 
-local function look(self, mon)
+function Videos.look(self, mon)
   if type(mon) ~= "table" or not whole(mon.species, 1, self.kind.species) or not whole(mon.form, 0, 63) then return nil end
   local ok, fits = pcall(self.kind.form, self.game, mon.species, mon.form)
   return ok and fits and { species = mon.species, form = mon.form } or nil
 end
 
-local function profile(self, raw)
+function Videos.profile(self, raw)
   if type(raw) ~= "table" then return nil end
-  local out = { favourite = look(self, raw.favourite) }
+  local out = { favourite = Videos.look(self, raw.favourite) }
   local line = raw.greeting
   if self.kind.greeting and type(line) == "table" and type(line.words) == "table" and whole(line.bank, 0, 4)
       and whole(line.number, 0, 255) then
@@ -180,11 +182,11 @@ function Videos:row(raw)
     if type(side) ~= "table" or #side < 1 or #side > (out.four and 3 or 6) then return nil end
     out.cast[i] = {}
     for at, mon in ipairs(side) do
-      out.cast[i][at] = look(self, mon)
+      out.cast[i][at] = self:look(mon)
       if not out.cast[i][at] then return nil end
     end
   end
-  out.profile = profile(self, head.profile)
+  out.profile = self:profile(head.profile)
   return out
 end
 
@@ -197,7 +199,7 @@ local function rows(self, data)
 end
 
 -- A server that no longer knows the player gets a new one.
-local function ask(self, route, body)
+function Videos.ask(self, route, body)
   local data, why, more = self.terminal:call(route, body)
   if data or why ~= "no_player" then return data, why, more end
   self.terminal:forget()
@@ -209,7 +211,7 @@ function Videos:send(video, card, pause)
   local out = plain(video)
   self.kind.prepare(out)
   if not self.kind.sound(self.game, out) or not self.kind.check(self.game, out, pause) then return nil, "corrupted" end
-  local data, why, more = ask(self, "videos/send", { data = { video = out, profile = card } })
+  local data, why, more = self:ask("videos/send", { data = { video = out, profile = card } })
   if data then
     if number(data.number) then return data.number end
     return nil, "offline"
@@ -218,13 +220,13 @@ function Videos:send(video, card, pause)
 end
 
 function Videos:list(query)
-  local data, why = ask(self, "videos/list", query)
+  local data, why = self:ask("videos/list", query)
   if not data then return nil, why end
   return rows(self, data)
 end
 
 function Videos:mine()
-  local data, why = ask(self, "videos/mine")
+  local data, why = self:ask("videos/mine")
   if not data then return nil, why end
   return rows(self, data)
 end
@@ -233,7 +235,7 @@ end
 -- is for the one who plays it.
 function Videos:get(wanted)
   if not number(wanted) then return nil, "gone" end
-  local data, why = ask(self, "videos/get", { number = wanted })
+  local data, why = self:ask("videos/get", { number = wanted })
   if not data then return nil, why end
   local row = self:row(data)
   local video = row and type(data.data) == "table" and data.data.video
