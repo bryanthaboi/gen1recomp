@@ -652,7 +652,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     -- Walking and running each have their own four sets of three poses.
     if stepDuration and stepDuration<=0.1 then frame=frame+12 end
     local hop=cam and cam.hop
-    if not player.hidden and not SubwayTrain.aboard(self.field,p) then
+    if not player.hidden and self.field.unseen~=p.map and not SubwayTrain.aboard(self.field,p) then
       actor(p.gender=="girl" and 9 or 6,hop and hop.dir or player.dir,player.frame or frame,
         playerX,playerY,hop and hop.heightOffset or heroLift,nil,true)
     end

@@ -68,6 +68,7 @@ end
 -- +0x268c.
 function Platform.leave(g,partner,farewell)
   Scenes.cover(g,"field",8)
+  require("src.core.game5.activities.SubwayCar").exit(g)
   Platform.clear(g)
   Scenes.reveal(g,8)
   local door={{id=255,x=16,y=13,dir="down",hidden=true},{id=255,at=0x275c}}
