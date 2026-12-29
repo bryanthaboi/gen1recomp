@@ -257,6 +257,7 @@ if rom then
     local index = ({[stadium]=0,[cruise]=20,[castle]=9,[statue]=25})[path] or 1
     local entry = chunks.BTAF.offset + 12 + 8*index
     local rawTable = path == street or path == credits or path == creditTables or path == stadium
+      or path == "a/1/6/5"
     local offset = rawTable and entry + 4 or chunks.GMIF.dataOffset + reader.u32(entry)
     fs.write(file, original:sub(1, offset) .. string.char((reader.u8(offset)-1)%256) .. original:sub(offset+2))
     local retry = Cart.cached()

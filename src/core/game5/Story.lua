@@ -246,7 +246,7 @@ local function gift(g)
   g.battle:heal(p)
   g.field.messy = nil
   p.stage = 1
-  Opening.sync(p)
+  Opening.begin(p,g.battle.data.cart)
 end
 
 local function question(g,bank,id)
@@ -300,7 +300,7 @@ local function lab(g)
   g.audio:effect(1369)
   say(g,435,21,22)
   p.stage = 4
-  Opening.sync(p)
+  Opening.begin(p,g.battle.data.cart)
 end
 
 local function changeRoom(g,target)
@@ -340,7 +340,7 @@ local function route(g)
   say(g,349,14,14,({[495]=501,[498]=495,[501]=498})[p.starter])
   Scenes.field(g,"split")
   p.stage = 5
-  Opening.sync(p)
+  Opening.begin(p,g.battle.data.cart)
 end
 
 local function redirect(g,target)
@@ -446,7 +446,7 @@ function Story.warp(g, target)
     obtain(g,p.gender=="boy" and 621 or 626)
     say(g,429,11)
     p.stage = 2
-    Opening.sync(p)
+    Opening.begin(p,g.battle.data.cart)
   elseif p.map=="bianca" and p.stage==2 then
     Scenes.field(g,"notice")
     say(g,431,0,1)
@@ -455,7 +455,7 @@ function Story.warp(g, target)
     Scenes.field(g,"leaveBianca")
     g.audio:effect(1369)
     p.stage = 3
-    Opening.sync(p)
+    Opening.begin(p,g.battle.data.cart)
   elseif p.map=="town" and meetMom then
     g.audio:effect(1369)
     say(g,428,5)
@@ -476,7 +476,7 @@ function Story.warp(g, target)
     say(g,428,16,17)
     Scenes.field(g,"leaveTown")
     p.townMap = true
-    Opening.sync(p)
+    Opening.begin(p,g.battle.data.cart)
   elseif p.map=="route" and p.stage==4 then
     route(g)
   end
