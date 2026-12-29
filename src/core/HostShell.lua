@@ -572,6 +572,10 @@ local function push(list, ...)
   for i = 1, select("#", ...) do list[#list + 1] = select(i, ...) end
 end
 
+-- Tells the staged files of one worker thread from those of another.
+local STAGE = {}
+local STAGE_ID = tostring(STAGE):match("(%x+)$") or "0"
+
 local function winStage(kind, text)
   local fs = love and love.filesystem
   if not (HostShell.isWindows() and fs and fs.write and fs.getSaveDirectory) then
@@ -579,7 +583,7 @@ local function winStage(kind, text)
   end
   local okDir, saveDir = pcall(fs.getSaveDirectory)
   if not okDir or type(saveDir) ~= "string" or saveDir == "" then return nil end
-  local name = ("gen1recomp-%s-%d-%d.tmp"):format(kind, os.time() % 1000000,
+  local name = ("gen1recomp-%s-%s-%d-%d.tmp"):format(kind, STAGE_ID, os.time() % 1000000,
     math.random(0, 999999))
   local okWrite, wrote = pcall(fs.write, name, text)
   if not okWrite or not wrote then return nil end
@@ -766,7 +770,7 @@ function HostShell.httpPost(url, body, contentType, userAgent, maxTime)
       local dir = os.getenv("TEMP") or os.getenv("TMP")
       if not dir or dir == "" then dir = os.getenv("TMPDIR") or "/tmp" end
       local sep = dir:find("\\") and "\\" or "/"
-      return dir .. sep .. ("gen1recomp-post-%d.tmp"):format(
+      return dir .. sep .. ("gen1recomp-post-%s-%d.tmp"):format(STAGE_ID,
         (os.time() % 1000000) * 100 + math.random(0, 99))
     end
     local bodyPath, removeBody = winStage("post", body)
@@ -903,8 +907,8 @@ local function requestStagingPath(kind)
   end
   local sep = dir:find("\\") and "\\" or "/"
   requestSeq = requestSeq + 1
-  return dir .. sep .. ("gen1recomp-req-%s-%d-%d-%d.tmp"):format(
-    kind, os.time() % 1000000, requestSeq, math.random(0, 999999))
+  return dir .. sep .. ("gen1recomp-req-%s-%s-%d-%d-%d.tmp"):format(
+    kind, STAGE_ID, os.time() % 1000000, requestSeq, math.random(0, 999999))
 end
 
 local function writeStagingFile(kind, text)
