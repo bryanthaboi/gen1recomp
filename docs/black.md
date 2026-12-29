@@ -171,6 +171,10 @@ Go downstairs to meet Looker and receive the Super Rod. Step outside
 for the National Pokédex upgrade, then visit the lab for an evaluation.
 Returning home lets you heal your party.
 
+The Game Director at Game Freak in Castelia City awards a diploma for the
+Unova Pokédex and another for the National one. Copies then hang in your
+bedroom.
+
 Flying back to the League from another map starts a new challenge.
 Continue keeps the wins from your current visit. Win all four
 rematches to open the statue and face the Champion. The game records

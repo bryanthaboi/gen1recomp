@@ -93,7 +93,8 @@ function Trains.install(C)
   end
   C[0x151]=function(s)
     local kind,arg=s:word(),s:value()
-    assert(kind==2 and arg==0,"unsupported picture")
+    if kind~=2 then return require("src.core.game5.script.Diploma").show(s.g,kind,arg) end
+    assert(arg==0,"unsupported picture")
     local g=s.g
     assert(g.cart:archive(art).count==4,"Missing or damaged subway map. Please re-import Black.")
     g.mode,g.railMapAt="railMap",g.time

@@ -112,6 +112,7 @@ local fieldErrors = {
   ["a/0/5/6"] = "Missing or damaged weather data. Please re-import Black.",
   ["a/0/6/2"] = "Missing or damaged weather data. Please re-import Black.",
   ["a/2/0/1"] = "Missing or damaged Battle Institute data. Please re-import Black.",
+  ["a/2/0/2"] = "Missing or damaged diploma data. Please re-import Black.",
   ["a/2/0/6"] = "Missing or damaged subway map. Please re-import Black.",
   ["a/0/8/6"] = "Missing or damaged Town Map data. Please re-import Black.",
   ["a/1/0/5"] = "Missing or damaged battle rule data. Please re-import Black.",
