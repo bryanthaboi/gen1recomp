@@ -130,8 +130,13 @@ local function exchange(s,index,id)
   Identity.met(s.g,p,mon)
   mon.metLocation=30002
   Scenes.cover(s.g,"field",16)
+  local sent=p.party[index+1]
+  require("src.core.game5.Trade").run(s.g,sent,mon,mon.otName,mon.otId)
   p.party[index+1]=mon
   Party.register(p,mon)
+  local data=s.g.battle.data
+  local found=Progression.target(data,p,mon,{trade=true})
+  if found then require("src.core.game5.Evolution").run(s.g,mon,found) end
   Scenes.reveal(s.g,16)
   Scenes.timed(s.g,"wipe",16/60)
 end
