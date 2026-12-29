@@ -127,6 +127,7 @@ local function scene(self, r, m)
   Nitro.dictionary(r, shp, function(_, at, i) shapes[i] = shp+r.u32(at) end)
   local state = {stack={}}
   local function byte()
+    assert(pc<mat, "Truncated model scene command")
     pc = pc + 1
     return r.u8(pc-1)
   end
@@ -138,9 +139,9 @@ local function scene(self, r, m)
     elseif op == 3 then state.slot = assert(state.stack[byte()], "Missing title matrix")
     elseif op == 4 then active = assert(materials[byte()], "Missing title material")
     elseif op == 5 then shape(self, r, shapes[byte()], active, state)
-    elseif op == 6 or op == 7 then
+    elseif op == 6 or op == 7 or op == 8 then
       local i = byte()
-      local node = self.nodes[i]
+      local node = assert(self.nodes[i],"Missing scene joint")
       if op == 6 then
         local parent, flags = byte(), byte()
         if parent ~= i then
@@ -148,7 +149,8 @@ local function scene(self, r, m)
           node.parent = parent
         end
         node.compensate = self.scalingRule == 1 and has(flags, 1)
-      else node.billboard = true end
+      elseif op == 7 then node.billboard = true
+      else node.billboardY = true end
       state.slot = node
       if has(code, 32) then state.stack[byte()] = node end
       if has(code, 64) then byte() end -- parent already recorded in NODEDESC
@@ -220,11 +222,22 @@ local function turned(self, m)
   return out
 end
 
+-- SBC BBY keeps the upright axis and rotates only in azimuth. The field
+-- camera looks along Z with no yaw. Keep translation and per-axis scale
+-- even when the ordinary billboard matrix includes the camera pitch.
+local function upright(m,size)
+  local function length(j)
+    return sqrt(m[j]^2 + m[j+4]^2 + m[j+8]^2)*size
+  end
+  return {length(1),0,0,m[4]*size, 0,length(2),0,m[8]*size, 0,0,length(3),m[12]*size}
+end
+
 function Model:skin(world)
   world = world or self.world
   for i=0,self.count-1 do
     local node, m = self.nodes[i], world[i]
-    if node.billboard and self.facing then m = turned(self, m) end
+    if node.billboardY then m = upright(m,self.size or 1)
+    elseif node.billboard and self.facing then m = turned(self, m) end
     node.matrix = m
     -- In the title rig scaling is uniform. Strip it from the direction
     -- matrix as the DS does for MTX_SCALE, retaining rotation only.
