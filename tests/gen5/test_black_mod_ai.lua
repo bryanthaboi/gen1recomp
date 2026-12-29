@@ -37,6 +37,10 @@ Support.run(T,game,stock,{
     for index,mon in ipairs(b.opponent.party) do if mon==action.switch then return {kind="switch",index=index} end end
   end,
   hurt=function(mon) mon.status=4 end,
+  facility=function(id)
+    b:heal(p)
+    assert(b:begin(p,"trainer",{facilityTrainer=b.data:trainer(tonumber(id))}))
+  end,
   pair=function(id)
     p.party={b:mon(501,30,31),b:mon(504,30,31)}
     b:heal(p)

@@ -53,6 +53,7 @@ end
 function Support.run(T,game,stock,o)
   local probe=assert(game.mods and game.mods.exports.probe,"the mod loads")
   T.eq(table.concat(game.mods.errors,"; "),"","without errors")
+  T.eq(require("src.online.union.Caps").gameplayMods(game),true,"a mod like this keeps out of Union battles")
   T.eq(probe.refused,true,"a class nobody has is refused")
   o.start(stock[1])
   for slot=1,4 do
@@ -72,6 +73,13 @@ function Support.run(T,game,stock,o)
     local slot=o.move()
     T.check(slot>=1 and slot<=4,"else the cartridge does")
   end
+
+  local seen=#probe.views
+  o.facility(stock[1])
+  probe.answer=2
+  for _=1,8 do o.move() end
+  T.eq(#probe.views,seen,"not in a battle facility")
+  T.eq((o.act() or {}).kind,nil,"at all")
 
   o.start(stock[2])
   for slot,id in ipairs({"TACKLE","GROWL","TAIL_WHIP","LEER"}) do

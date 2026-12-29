@@ -38,6 +38,12 @@ Support.run(T,game,stock,{
     if action.kind=="trainerItem" then return {kind="item",item=action.item} end
   end,
   hurt=function(mon) mon.status="burn" end,
+  facility=function(id)
+    local trainer=require("src.core.game4.battle.Trainer").load(cart,p,tonumber(id))
+    trainer.flags=7
+    b=Battle.trainer(cart,p,trainer)
+    b.game,game.battle=game,b
+  end,
   pair=function(id)
     p.party={}
     for i=1,2 do
