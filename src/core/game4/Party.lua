@@ -10,6 +10,8 @@ local Summary = require("src.core.game4.Summary")
 local Sound = require("src.core.game4.field.Sound")
 local MenuMoves = require("src.core.game4.field.MenuMoves")
 local Mail = require("src.core.game4.Mail")
+local DSArt = require("src.mods.DSArt")
+local DSMenus = require("src.mods.DSMenus")
 local Party = {}
 Party.__index = Party
 local path = "a/0/2/1"
@@ -157,6 +159,73 @@ local function menu(self, record)
   return list
 end
 
+local names = {[128]="SWITCH",[129]="SUMMARY",[130]="ITEM",[131]="MAIL",[135]="CANCEL"}
+
+local function arrange(rows, egg)
+  local list, close = {text=egg and 183 or 38}, nil
+  local n = 0
+  for _, row in ipairs(rows) do if not (row.native and row.native.button == quit) then n = n + 1 end end
+  if n > 16 then return end
+  local right = n <= 4 and n or math.ceil(n/2)
+  local h = right <= 4 and 32 or right == 5 and 24 or 16
+  local place = 0
+  for _, row in ipairs(rows) do
+    local native = row.native and row.native.button
+    local button
+    if native == quit then
+      button = {unpack(quit)}
+      close = button
+    else
+      local x, y = place < right and 128 or 0, 16 + h*(place < right and place or place-right)
+      button = {x, y, 128, h, native and native[5] or 0}
+      place = place + 1
+      list[place] = button
+    end
+    button.label, button.onSelect = row.label, row.onSelect
+    button.field = row.move and MenuMoves.field(row.move) or nil
+  end
+  if close then list[#list+1] = close end
+  if not list[1] then return end
+  local moves = {}
+  for i = 1, #list do
+    local column = i <= right and 1 or i <= n and 2 or 3
+    local up, down = i-1, i+1
+    if column == 3 then up, down = math.max(1, right), 1
+    elseif column == 1 then
+      if i == 1 then up = close and #list or right end
+      if i == right then down = close and #list or 1 end
+    else
+      if i == right+1 then up = n end
+      if i == n then down = right+1 end
+    end
+    local side = column == 1 and (n > right and math.min(n, i+right) or i)
+      or column == 2 and i-right or n > right and n or 1
+    moves[i] = {up, down, side}
+  end
+  list.pad = moves
+  return list
+end
+
+local function customized(self, record, list)
+  if not (self.game and record) then return list end
+  local rows, text = {}, self.game.dialogue
+  local order = {}
+  for _, button in ipairs(list) do if button ~= quit then order[#order+1] = button end end
+  order[#order+1] = quit
+  for i, button in ipairs(order) do
+    local move = button.field and button.field.move
+    rows[i] = {action=names[button[5]], move=move, button=button,
+      label=text:message(300, button[5], move and {text:message(750, move)} or nil)}
+  end
+  local hooked = DSMenus.party(self.game, rows, record, MenuMoves.field)
+  if not hooked then return list end
+  local changed = #hooked ~= #rows
+  for i, row in ipairs(hooked) do
+    changed = changed or row.native ~= rows[i] or row.label ~= rows[i].label
+  end
+  return changed and arrange(hooked, record.egg) or list
+end
+
 -- Task_UseFieldMove: a refusal and back to the party, or the menu closes and
 -- the field takes over. Softboiled and Milk Drink stay here: a fifth of the
 -- user's HP goes to someone else.
@@ -199,6 +268,11 @@ local function choose(self)
   local selected = button[5]
   local record = self.player.party and self.player.party[self.cursor]
   self.buttons = nil
+  if button.onSelect then
+    Sound.effect(self,Sound.select)
+    button.onSelect(record, self.game)
+    return refresh(self)
+  end
   Sound.effect(self,selected==135 and Sound.cancel or Sound.select)
   if selected == 129 then
     if record then
@@ -284,7 +358,7 @@ function Party:keypressed(key)
     else
       Sound.effect(self,Sound.select)
       local record=self.player.party and self.player.party[self.cursor]
-      self.buttons,self.choice = menu(self,record),1
+      self.buttons,self.choice = customized(self,record,menu(self,record)),1
     end
   elseif n > 0 then
     local old=self.cursor
@@ -383,7 +457,7 @@ local function drawPartner(self, mon, index)
   BallCapsules.mark(self.cart,record,x+46,y+24)
   if mon.status or mon.hp==0 then
     ui:status(mon,x+6,y+33)
-  else
+  elseif DSArt.level(mon,"party") then
     for i=0,1 do g.draw(ui.numbers,ui.digits[11+i],x+5+i*8,y+34) end
     ui:number(mon.level,x+21,y+34)
   end
@@ -419,7 +493,7 @@ local function drawButtons(self)
       end
     end
     local field = rect.field
-    local label = ui.text:message(300,id,field and {ui.text:message(750,field.move)})
+    local label = rect.label or ui.text:message(300,id,field and {ui.text:message(750,field.move)})
     local left = id == quit[5] and x+(w-ui.bold:width(label))/2 or x+8
     ui.bold:draw(label,left,y+(h-16)/2,{color=c[46],shadow=c[47]})
   end

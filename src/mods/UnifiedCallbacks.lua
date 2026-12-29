@@ -195,11 +195,13 @@ sites("hooks", "45", [[
   catch.rate core.logic_speed core.quit_to_launcher core.update encounter.roll
   encounter.species encounter.table evolution.check exp.gain fieldmove.eligibility
   gender.roll held_item.trigger input.gamepad input.key input.pointer input.step
-  input.wheel movement.collision movement.speed music.select music.volume
-  render.compose render.hud render.letterbox render.output render.output_enabled
-  render.viewport render.window render.zones save.new_game save.write
-  screen.render_visible script.command trainer.before_battle trainer.party
-  ui.options.rows ui.start_menu.items warp.destination world.talk zoom.range
+  input.wheel item.use movement.collision movement.speed music.select music.volume
+  pokemon.icon pokemon.level_visible pokemon.sprite render.compose render.hud
+  render.letterbox render.output render.output_enabled render.viewport render.window
+  render.zones save.new_game save.write screen.render_visible script.command
+  trainer.before_battle trainer.party ui.list_menu ui.naming.grid ui.options.rows
+  ui.party.grid_navigation ui.party.submenu ui.start_menu.items warp.destination
+  world.talk zoom.range
 ]])
 sites("hooks", "4", [[
   battle.style encounter.fishing shiny.roll world.follower.spawn
@@ -777,10 +779,13 @@ local function menuSelections(loader, modId, name, originals)
             if native and (package.loaded["src.core.game3.runtime"] ~= native
                 or native.getSession and native.getSession() ~= nativeSession) then return end
             if name == "ui.party.submenu" and callbackGame ~= game then return end
-            Runtime.currentMod = modId
-            if name == "ui.start_menu.items" then return callback() end
+            if name == "ui.start_menu.items" then
+              Runtime.currentMod = modId
+              return callback()
+            end
             local view, restore = boundary(loader, name)
             local public = view(mon, "mon")
+            Runtime.currentMod = modId
             local selected = pack(callback(public, game))
             restore(public, mon, "mon")
             return unpack(selected, 1, selected.n)

@@ -5,6 +5,7 @@ local Art = require("src.core.game4.UiArt")
 local Animation = require("src.import.gen5.Animation")
 local Font = require("src.core.game4.Font")
 local Widgets = require("src.core.game4.battle.Widgets")
+local DSMenus = require("src.mods.DSMenus")
 local Naming = {}
 Naming.__index = Naming
 local path = "a/0/3/1"
@@ -34,6 +35,15 @@ local pages = {
   {row("abcdefghij ,."), row("klmnopqrst ’-"), row("uvwxyz     ♂♀"), row(""), row("0123456789")},
   {row(",.:;!?   ♂♀"), row("“”‘’()"), row("…·~@#%+-*/="), row("◉●■▲◆♠♥♦♣★♪"), row(table.concat(symbols))},
 }
+
+local function board(self, page)
+  self.grids = self.grids or {}
+  if not self.grids[page] then
+    self.grids[page] = DSMenus.names(pages[page], {lower=page==2, title=self.prompt, maxLen=self.max,
+      page=page}, Font.knows)
+  end
+  return self.grids[page]
+end
 
 function Naming.new(game, kind, mon, onAccept)
   local actor = (kind == "player" and mon) or game.player
@@ -77,7 +87,7 @@ local function press(self, button)
     self.pageSoundAt=self.game.time+12/60
     self.game:effect(1693)
   elseif self.row > 0 and #self.name < self.max then
-    self.name[#self.name+1] = pages[self.page][self.row][self.col]
+    self.name[#self.name+1] = board(self,self.page)[self.row][self.col]
     self.flash = ticks(self)
     self.game:effect(1515)
     if #self.name == self.max then self.col, self.row = 13, 0 end
@@ -147,7 +157,7 @@ local function drawBoard(self, page, x, y)
   g.setColor(colors[base])
   g.rectangle("fill",x+16,y+8,208,96)
   g.setColor(colors[base-1])
-  for i, line in ipairs(pages[page]) do
+  for i, line in ipairs(board(self,page)) do
     for j,ch in ipairs(line) do
       local left, top = x+16*j, y+8+(i-1)*19
       if (i+j)%2 == 1 then g.rectangle("fill",left,top,16,19) end

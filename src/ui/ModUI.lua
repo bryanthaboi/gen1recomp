@@ -38,6 +38,7 @@ setmetatable(ModUI, { __index = function(t, key)
   if perGeneration and onGame3() then
     return require("src.ui.game3.mod_ui")[key]
   end
+  if key == "PokemonIcon" and onDS() then return require("src.mods.DSScreens").PokemonIcon end
   if key == "TextBox" and onDS() then return require("src.mods.DSScreens").TextBox end
   local module = require(path)
   if not perGeneration then rawset(t, key, module) end

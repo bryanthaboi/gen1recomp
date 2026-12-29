@@ -1,5 +1,6 @@
 -- Singles battles. A battle script yields at
 -- each message or choice, so an input can never advance two prompts at once.
+local DSMenus = require("src.mods.DSMenus")
 local Data = require("src.core.game5.battle.Data")
 local Sound = require("src.core.game5.battle.Sound")
 local Motion = require("src.core.game5.battle.Motion")
@@ -612,6 +613,15 @@ local function victory(b)
   end
 end
 
+function Battle:useItem(choice,mon,run)
+  return (DSMenus.useItem(self.game,self,choice==2 and 17 or self.ballId,choice==2 and mon or nil,function(id)
+    if id==17 then return run(true) end
+    if not Balls.valid(id) then return end
+    self.ballId=id
+    return run(false)
+  end))
+end
+
 local function turn(b)
   -- BTL_CLIENT_FindTrainerLine checks for the first lost HP before
   -- offering another action. Key 20 only applies to larger parties.
@@ -637,20 +647,23 @@ local function turn(b)
   elseif command==2 then
     local item=choose(b,"bag",2)
     if not item then return end
-    if item==2 then
-      if (b.p.potions or 0)==0 then return end
-      if b.hero.hp==b.hero.maxHp then say(b,b:msg(18,91)) return end
-      local amount=math.min(20,b.hero.maxHp-b.hero.hp)
-      b.p.potions,b.hero.hp=b.p.potions-1,b.hero.hp+amount
-      say(b,phrase(b,387,b.hero),{kind="heal",target=b.hero,old=b.hero.hp-amount})
-      respond(b,{source=b.hero,potion=true})
-    else
+    local action=b:useItem(item,b.hero,function(potion)
+      if potion then
+        if (b.p.potions or 0)==0 then return end
+        if b.hero.hp==b.hero.maxHp then say(b,b:msg(18,91)) return end
+        local amount=math.min(20,b.hero.maxHp-b.hero.hp)
+        b.p.potions,b.hero.hp=b.p.potions-1,b.hero.hp+amount
+        say(b,phrase(b,387,b.hero),{kind="heal",target=b.hero,old=b.hero.hp-amount})
+        return {source=b.hero,potion=true}
+      end
       local ballId=b.ballId
       local caught=b:throwBall()
       if caught==nil then return end
-      if caught then return "caught" end
-      respond(b,{source=b.hero,ball=true,ballId=ballId})
-    end
+      return caught and "caught" or {source=b.hero,ball=true,ballId=ballId}
+    end)
+    if not action then return end
+    if action=="caught" then return action end
+    respond(b,action)
   elseif command==3 then
     if not switch(b,false) then return end
     respond(b,{source=b.hero,switch=b.hero})
@@ -938,6 +951,11 @@ function Battle:press(key)
       elseif key=="up" then self.cursor=(self.cursor-2)%self.count+1 end
       return
     end
+    if self.mode=="party" and not DSMenus.partyGrid(self,self.game) then
+      if key=="down" then self.cursor=self.cursor%self.count+1
+      elseif key=="up" then self.cursor=(self.cursor-2)%self.count+1 end
+      return
+    end
     local stride=self.count<=2 and 1 or (key=="up" or key=="down") and 2 or 1
     self.cursor=(self.cursor-1+((key=="left" or key=="up") and -stride or stride))%self.count+1
   end
@@ -953,6 +971,7 @@ function Battle:drawParty(...) view(self).controls:party(...) end
 function Battle:drawPartyTop() view(self).controls:partyTop() end
 function Battle:partyTap(x,y) return view(self).controls.partyTap(x,y) end
 function Battle:sprite(...) return view(self):sprite(...) end
+function Battle:icon(...) view(self).controls:icon(...) end
 function Battle:draw(time,screen) view(self):draw(self,time,screen) end
 
 return Battle

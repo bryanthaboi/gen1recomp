@@ -1,4 +1,5 @@
 -- Navigation and hitboxes share one set of native DS rectangles.
+local DSMenus = require("src.mods.DSMenus")
 local Inventory = require("src.core.game4.Inventory")
 local Medicine = require("src.core.game4.battle.Medicine")
 local Widgets = require("src.core.game4.battle.Widgets")
@@ -349,6 +350,12 @@ end
 function Panels:_move(dx,dy)
   local way=dy<0 and 1 or dy>0 and 2 or dx<0 and 3 or 4
   local at,list=self.cursor,links[self.page]
+  if self.page=="party" and self.battle and not DSMenus.partyGrid(self,self.battle.game) then
+    if way>2 then return end
+    repeat at=(at-1+(way==1 and -1 or 1))%7+1 until at==7 or self.mons[at]
+    self.cursor,self.last=at,nil
+    return
+  end
   local to=list[at] and list[at][way] or at
   if to<0 then to=self.last or -to end
   if to~=at then

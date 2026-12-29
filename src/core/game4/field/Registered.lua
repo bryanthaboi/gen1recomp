@@ -5,6 +5,7 @@ local Profile = require("src.core.game4.Profile")
 local Inventory = require("src.core.game4.Inventory")
 local Travel = require("src.core.game4.field.Travel")
 local Fishing = require("src.core.game4.field.Fishing")
+local DSMenus = require("src.mods.DSMenus")
 local Registered = {}
 
 function Registered.list(p) return Profile.get(p,"registered") end
@@ -95,14 +96,8 @@ Registered.uses={
 }
 local function refused(game,bank,line) say(game,game.dialogue:message(bank,line,game.player.name)) end
 
--- UseRegisteredItemButtonInField. Slot 1 without an item explains itself. True
--- when something happened. Nothing does in the Pal Park (0x971), in the Bug
--- Contest (0x996) and where a partner for the Battle Tower is picked.
-function Registered.use(game,slot)
+local function start(game,id)
   local p=game.player
-  local id=Registered.list(p)[slot]
-  if not p.bag or p.flags["2417"] or p.flags["2454"] or p.map==271 or not id and slot~=1 then return false end
-  if not id then say(game,game.dialogue:message(10,102));return true end
   local rod=Fishing.rods[id]
   if id==Travel.item or rod then
     local bank,line=(rod and Fishing or Travel).refusal(game)
@@ -112,6 +107,20 @@ function Registered.use(game,slot)
   elseif counts[id] then say(game,game.dialogue:message(Registered.inside(p,id)))
   elseif Registered.uses[id] then Registered.uses[id](game)
   else return false end
+  return true
+end
+
+-- UseRegisteredItemButtonInField. Slot 1 without an item explains itself. True
+-- when something happened. Nothing does in the Pal Park (0x971), in the Bug
+-- Contest (0x996) and where a partner for the Battle Tower is picked.
+function Registered.use(game,slot)
+  local p=game.player
+  local id=Registered.list(p)[slot]
+  if not p.bag or p.flags["2417"] or p.flags["2454"] or p.map==271 or not id and slot~=1 then return false end
+  if not id then say(game,game.dialogue:message(10,102));return true end
+  local done,claimed=DSMenus.useItem(game,nil,id,nil,function(item) return start(game,item) end)
+  if not done and not claimed then return false end
+  if claimed then return true end
   -- Its picture hops on the touch screen.
   game.itemHop={slot=slot,start=game.time}
   return true
