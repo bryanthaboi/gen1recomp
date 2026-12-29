@@ -52,7 +52,8 @@ changing floors resets the puzzle. The doctor on the lower floor can
 heal your party after you beat him.
 
 In the Pokédex, press **A** on a Pokémon you have seen to open its pages,
-then **Left** or **Right** to change the page. After the Mistralton
+then **Left** or **Right** to change the page. On the Area page,
+**A** looks at the map and **L** or **R** changes the season. After the Mistralton
 upgrade, press **Start** on the list to search by initial, type or color,
 and use the Forms page to compare the forms you have seen. With the
 National Pokédex, **Select** switches to the Unova list. Older saves

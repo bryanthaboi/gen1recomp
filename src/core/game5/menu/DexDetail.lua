@@ -200,6 +200,12 @@ function Detail.draw(g) return both(g,g.service,false) end
 function Detail.release() end
 
 function Detail.open(g,list,index)
+  for _,path in ipairs({"a/1/7/8","a/0/9/8","a/1/6/7","a/2/3/3"}) do
+    if not pcall(g.cart.archive,g.cart,path) then
+      g:say("Missing or damaged Pokédex data. Please re-import Black.")
+      return index,"back"
+    end
+  end
   local s={list=list,index=index,page=1,at=g.time}
   enter(g,s,true)
   local action=Services.open(g,Detail,s)
@@ -207,6 +213,7 @@ function Detail.open(g,list,index)
 end
 
 pages[1].module=require("src.core.game5.menu.DexInfo")
+pages[2].module=require("src.core.game5.menu.DexArea")
 pages[3].module=require("src.core.game5.menu.DexCry")
 pages[4].module=require("src.core.game5.menu.DexForms")
 

@@ -135,6 +135,32 @@ press("up","a")
 T.check(g.service.screen==Detail and Detail.species(g.service)==495,"A opens the pages of a seen entry")
 press("b")
 T.check(g.service.screen==Dex and g.cursor==1,"back returns to the same entry")
+do
+  local Area=require("src.core.game5.menu.DexArea")
+  local grass=Area.read(g.cart,504)
+  T.check(not grass.seasonal and grass[1].known and grass[1].places[39]==1,"Patrat lives on Route 1")
+  T.check(not Area.read(g.cart,494)[1].known,"Victini's area is unknown")
+  T.check(Area.read(g.cart,226).seasonal,"Mantine's areas follow the seasons")
+  press("a","right")
+  local s=g.service
+  T.eq(s.page,2,"right turns to the Area page")
+  press("a")
+  T.check(not s.map,"an unknown area has no map to look at")
+  local seen=p.seen["504"]
+  p.seen["504"]=true
+  press("down")
+  T.eq(Detail.species(s),504,"down shows the next Pokémon seen")
+  press("a")
+  T.check(s.map~=nil,"A looks at the map")
+  View.tap(g,232,148)
+  T.eq(s.map.place.index,39,"a touch picks Route 1")
+  local lit=Area.lit(s)
+  T.check(lit[1] and not lit[2] and not lit[3],"Patrat only lives in the grass")
+  press("b")
+  T.check(g.service==s and not s.map,"B leaves the map first")
+  press("up","b")
+  p.seen["504"]=seen
+end
 press("b")
 p.dexUpgrade,p.nationalDex=true,true
 Party.sight(p,{id=550,form=1})
