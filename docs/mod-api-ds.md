@@ -917,6 +917,23 @@ times:
 species. The week siblings give their item once. After all seven, each gives a Ribbon on
 their day, and `item` is absent.
 
+### Day Care and Eggs
+
+`mod.world:dayCare()` returns what the Day Care holds. Reading it doesn't ask
+the `breeding.compatibility` hook, so the numbers are the cartridge's own:
+
+- `boarders` has up to two rows with `species`, `form`, `nickname`, `gender`,
+  `shiny`, `item`, `level` on arrival, `levelNow`, the `fee` and `moves`. In
+  HeartGold a Pokémon learns its new moves when you pick it up.
+- `compatibility` is 0, 20, 50 or 70.
+- `eggWaiting` tells that an Egg is there to collect.
+- `stepsToCheck` is how many steps until the game next rolls for an Egg. It is
+  absent with fewer than two boarders or an Egg waiting.
+- `chance` is how likely that roll is to give one, from 0 to 1.
+
+In `mod.world:party()` an Egg has `eggCycles`, the cycles left, and `eggSteps`, the
+steps left. Both count with what the party's abilities do now.
+
 ### Busy
 
 `mod.world:isBusy()` returns `false`, or `true` and why: `battle`, `dialog`,
@@ -966,6 +983,16 @@ Markers of the kinds `item` and `hidden` have a lasting `id`, the `item`, its
 `count` and `taken`. Those already picked up are left out, as in the older
 games, unless you ask with `mapOverview(mapId, {taken = true})`. Use `nil` for
 the map to ask for the player's own.
+
+`mapOverview(mapId, {detail = true})` adds `detailRows`. It has the size and the
+letters of `rows`, and these besides:
+
+| Letter | Tile |
+| --- | --- |
+| `g`, `G` | Tall grass, and the very tall grass of HeartGold |
+| `>`, `<`, `^`, `v` | A ledge, and the way you jump over it |
+| `C` | A counter you talk across |
+| `D`, `S` | A door, and stairs, ladders or escalators, in HeartGold. In Black they are `+` like any other warp |
 
 `replaceBlock` and `activeBlockAt` don't apply. DS maps are 3D models with
 no set of blocks to pick from. Spawned people last until the adventure is

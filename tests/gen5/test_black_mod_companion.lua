@@ -229,6 +229,17 @@ do
   T.check(maps>400 and count.item>150 and count.hidden>100,("%d maps with %d Item Balls and %d hidden items"):format(maps,count.item,count.hidden))
   T.eq(w:current().mapId,here,"the player stays where they are")
   T.same(w:mapOverview(here),w:mapOverview(),"the player's own map is the default")
+  local totals={}
+  for zone=0,426 do
+    local view=w:mapOverview("ZONE_"..zone,{detail=true})
+    for y,row in ipairs(view and view.detailRows or {}) do
+      for x=1,#row do
+        local a,b=view.rows[y]:sub(x,x),row:sub(x,x)
+        if a~=b then totals[b]=totals[b] or {} totals[b][zone]=(totals[b][zone] or 0)+1 end
+      end
+    end
+  end
+  for _,letter in ipairs({"g",">","<","v","C"}) do T.check(totals[letter],"a tile with "..letter) end
   local ball,flag
   for _,row in pairs(seen) do
     if row.m.kind=="item" and not row.m.taken and not ball then
@@ -272,5 +283,26 @@ do
   Clock.date,g.season,p.flags,p.vars=date,season,flags,vars
   local none,why=w:gear()
   T.check(none==nil and why:find("Black",1,true),tostring(why))
+end
+do
+  local Breeding=require("src.core.game5.Breeding")
+  local services,party,data=p.services,p.party,g.battle.data
+  local function mon(gender) local m=data:mon(25,10) m.gender=gender return m end
+  local a,b=mon(0),mon(1)
+  a.level=12
+  p.services={visited={},claimed={},objects={},care={{mon=a,level=10},{mon=b,level=10}},eggSteps=3,hatchSteps=40}
+  local view=w:dayCare()
+  T.same({#view.boarders,view.compatibility,view.chance,view.eggWaiting,view.stepsToCheck},{2,50,50/1600,false,14},"a couple")
+  T.same({view.boarders[1].species,view.boarders[1].level,view.boarders[1].levelNow,view.boarders[1].fee},{"PIKACHU",10,12,300},"a boarder")
+  local egg=Breeding.wrap(data,data:mon(172,1))
+  egg.friendship=2
+  p.party={party[1],egg}
+  p.services.care={}
+  local row=w:party()[2]
+  T.eq(row.eggCycles,2,"cycles left")
+  local count=0
+  repeat count=count+1 Breeding.step(g,p.services) until egg.friendship==0 or count>5000
+  T.eq(row.eggSteps,count,"and the steps until it hatches")
+  p.services,p.party=services,party
 end
 T.finish("Black companion calls")

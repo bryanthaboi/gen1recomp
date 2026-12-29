@@ -96,8 +96,25 @@ function M.current(N, game) return N.current(game) end
 function M.party(N, game)
   local rows, why = N.party(game)
   if not rows then return nil, why end
-  for slot, row in ipairs(rows) do DSDetails.add(N, game, row, game.player.party[slot]) end
+  for slot, row in ipairs(rows) do
+    local native = game.player.party[slot]
+    DSDetails.add(N, game, row, native)
+    if row.isEgg then row.eggCycles, row.eggSteps = N.egg(game, native) end
+  end
   return rows
+end
+
+function M.dayCare(N, game)
+  local care = N.dayCare(game)
+  local out = { boarders = {}, compatibility = care.compatibility, eggWaiting = care.egg,
+    stepsToCheck = care.steps, chance = care.chance }
+  for i, boarder in ipairs(care.boarders) do
+    local row = boarder.row
+    DSDetails.add(N, game, row, boarder.mon)
+    out.boarders[i] = { species = row.species, form = row.form, nickname = row.nickname, gender = row.gender,
+      shiny = row.shiny, item = row.item, level = boarder.level, levelNow = boarder.now, fee = boarder.fee, moves = row.moves }
+  end
+  return out
 end
 function M.describe(N, game, _, kind, id) return DSDetails.describe(N, game, kind, id) end
 function M.picture(N, game, _, kind, id, opts) return DSPictures.get(N, game, kind, id, opts) end
@@ -435,17 +452,21 @@ function M.mapOverview(N, game, _, id, opts)
   if not view then return nil, "that map has no tiles" end
   local fromX, fromY = math.min(0, view.left), math.min(0, view.top)
   local width, height = view.left + view.width - fromX, view.top + view.height - fromY
-  local margin, rows = (" "):rep(view.left - fromX), {}
-  local blank = (" "):rep(width)
-  for y = fromY, fromY + height - 1 do
-    if y < view.top then rows[y - fromY + 1] = blank
-    else
-      local row = {}
-      for x = view.left, fromX + width - 1 do row[#row + 1] = view.at(x, y) end
-      rows[y - fromY + 1] = margin .. table.concat(row)
+  local margin, blank = (" "):rep(view.left - fromX), (" "):rep(width)
+  local function draw(detail)
+    local rows = {}
+    for y = fromY, fromY + height - 1 do
+      if y < view.top then rows[y - fromY + 1] = blank
+      else
+        local row = {}
+        for x = view.left, fromX + width - 1 do row[#row + 1] = view.at(x, y, detail) end
+        rows[y - fromY + 1] = margin .. table.concat(row)
+      end
     end
+    return rows
   end
-  return { mapId = N.name(game, map), width = width, height = height, rows = rows,
+  return { mapId = N.name(game, map), width = width, height = height, rows = draw(),
+    detailRows = opts and opts.detail == true and draw(true) or nil,
     markers = markers, x0 = view.left, y0 = view.top, originX = fromX, originY = fromY, block = N.block() }
 end
 

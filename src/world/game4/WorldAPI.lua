@@ -327,6 +327,9 @@ function N.busy(game)
   return not N.idle(game) and "script" or nil
 end
 
+-- src/metatile_behavior.c:8
+local letters = { [2] = "g", [3] = "G", [56] = ">", [57] = "<", [58] = "^", [59] = "v",
+  [60] = "S", [61] = "S", [62] = "S", [94] = "S", [95] = "S", [105] = "D", [106] = "S", [107] = "S", [128] = "C" }
 function N.overview(game, map, all)
   local p, world = game.player, game.world
   local left, top, right, bottom = world:bounds(map)
@@ -361,10 +364,13 @@ function N.overview(game, map, all)
         id = Ids.map(map) .. "_hidden_" .. spot.id, item = N.item(game, field("HiddenItems")[spot.id]), count = 1 }
     end
   end
-  return { left = left, top = top, width = right - left, height = bottom - top, at = function(x, z)
-    if warps[x .. ":" .. z] then return "+" end
+  return { left = left, top = top, width = right - left, height = bottom - top, at = function(x, z, detail)
     local cell, tile = world:cell(map, x, z), world:tile(map, x, z)
-    if not cell or cell.map ~= map or not tile then return " " end
+    local inside = cell and cell.map == map and tile
+    local letter = detail and inside and letters[tile % 256]
+    if warps[x .. ":" .. z] then return (letter == "D" or letter == "S") and letter or "+" end
+    if not inside then return " " end
+    if letter and (letter ~= "g" and letter ~= "G" or tile < 0x8000) then return letter end
     if world.water[tile % 256] then return "~" end
     return tile < 0x8000 and "." or " "
   end }, markers
@@ -487,6 +493,26 @@ function N.weekly(game)
   return out
 end
 function N.place(game, map) return N.words(game, 279, Maps.all[map].section) end
+
+function N.egg(game, record)
+  if not record.eggCycles then return end
+  return record.eggCycles, field("Egg").left(game.cart, game.player, record)
+end
+
+function N.dayCare(game)
+  local DayCare, p = field("DayCare"), game.player
+  local care = p.daycare or { mons = {} }
+  local boarders, last = {}, care.mons[2]
+  for i, record in ipairs(care.mons) do
+    local level = DayCare.grown(game.cart, record)
+    boarders[i] = { mon = record, row = Records.mon(game.cart, record, p), level = record.level, now = level,
+      fee = DayCare.price(game.cart, p, i) }
+  end
+  local chance = last and DayCare.chance(game.cart, p) or 0
+  local steps = last and 255 - last.boarded % 256
+  return { boarders = boarders, compatibility = chance, egg = care.egg ~= nil,
+    steps = last and not care.egg and (steps == 0 and 256 or steps) or nil, chance = chance / 100 }
+end
 
 local unsupported = { activeBlockAt = true, replaceBlock = true }
 return DSWorldAPI.new(N, function(name)

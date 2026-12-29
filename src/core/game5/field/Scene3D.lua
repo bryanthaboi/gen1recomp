@@ -42,8 +42,8 @@ local shader = [[
 local function aim(scene,tick)
   if scene.eye then
     scene.shader:send("rightAxis",{1,0,0})
-    scene.shader:send("upAxis",{0,1,0})
-    scene.shader:send("backAxis",{0,0,1})
+    scene.shader:send("upAxis",scene.up or {0,1,0})
+    scene.shader:send("backAxis",scene.back or {0,0,1})
     scene.shader:send("eye",scene.eye)
     return
   end

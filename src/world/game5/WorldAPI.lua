@@ -358,6 +358,8 @@ function N.busy(game)
   return not N.idle(game) and "script" or nil
 end
 
+local drops = { ["zone:223"] = true, ["zone:160"] = true, ["zone:161"] = true }
+local letters = { [4] = "g", [6] = "g", [114] = ">", [115] = "<", [117] = "v", [212] = "C" }
 function N.overview(game, map, all)
   local field = game.field
   local p = map == game.player.map and game.player or probe(game, map, 0, 0)
@@ -444,13 +446,16 @@ function N.overview(game, map, all)
     end
   end
   local at = probe(game, p.map, p.x, p.y)
-  return { left = left, top = top, width = right - left, height = bottom - top, at = function(x, y)
+  return { left = left, top = top, width = right - left, height = bottom - top, at = function(x, y, detail)
     if warps[x .. ":" .. y] then return "+" end
     if plan and plan.cells[x .. ":" .. y] then return "." end
     local _, owner = field:gridCell(at, x, y)
     if field:mapName(owner) ~= p.map then return " " end
-    if field:attribute(at, x, y) == 63 then return "~" end
-    return field:walkable(at, x, y) and "." or " "
+    local attr, open = field:attribute(at, x, y), field:walkable(at, x, y)
+    if attr == 63 then return "~" end
+    local letter = detail and letters[attr]
+    if letter and (letter ~= "v" or drops[p.map]) and (letter ~= "g" or open) then return letter end
+    return open and "." or " "
   end }, markers
 end
 
@@ -513,6 +518,24 @@ function N.weekly(game)
   return out
 end
 function N.place(game, map) return game.text:get(89, game.field:zone(map).place) end
+
+function N.egg(game, mon)
+  return mon.friendship, require("src.core.game5.Breeding").left(game, mon)
+end
+
+function N.dayCare(game)
+  local p = game.player
+  local s = p.services or {}
+  local care, boarders = s.care or {}, {}
+  for i, entry in ipairs(care) do
+    boarders[i] = { mon = entry.mon, row = Records.read(game, entry.mon), level = entry.level, now = entry.mon.level,
+      fee = 100 * (1 + entry.mon.level - entry.level) }
+  end
+  local two = care[2] and care[2].mon
+  local chance = two and require("src.core.game5.Breeding").native(game.battle.data, p, care[1].mon, two) or 0
+  return { boarders = boarders, compatibility = chance, egg = s.eggWaiting == true,
+    steps = two and not s.eggWaiting and 17 - (s.eggSteps or 0) or nil, chance = chance / 1600 }
+end
 
 local unsupported = { activeBlockAt = true, replaceBlock = true }
 return DSWorldAPI.new(N, function(name)
