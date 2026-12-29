@@ -163,6 +163,10 @@ Older caches still launch without it.
 `a/2/0/1` is the Battle Institute result screen. Overlay 220 reads it.
 Older caches still launch without it.
 
+`a/0/5/6` holds the sprites and layers of the field weather. `a/0/6/2` holds
+its light and fog colors. Overlay 21 reads both. Older caches still launch
+without them.
+
 `a/1/4/7` lists the tracks that street musicians add to three songs.
 `a/1/9/0` has the water around the player in the Abyssal Ruins.
 `a/2/0/8` has what the item collectors pay, and `a/2/0/3` has the paths
