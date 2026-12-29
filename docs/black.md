@@ -6,9 +6,14 @@ a field save and Continue. A Snivy run earned the Striaton, Nacrene and
 Castelia Gym badges. Continue restored the player outside Castelia Gym
 with the third badge and its reward. The player then crossed Route 4,
 received the Bicycle, completed the [Musical lesson](black-musical.md)
-and won the Ferris wheel battle in Nimbasa City. The fourth Gym and
-later story remain unverified in this build.
+and won the Ferris wheel battle in Nimbasa City. The run continued
+through the fourth Gym badge and back into the city. Later story
+progress remains unverified in this build.
 See the [playtest notes](black-testing.md) for what each check covered.
+
+In Nimbasa Gym, stand at a platform and press **Up** to board. If a
+trainer steps out, win the battle, return to the platform and press
+**Up** again. You can save between rides.
 
 ## Launch from source
 

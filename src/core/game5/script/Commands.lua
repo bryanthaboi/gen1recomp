@@ -356,6 +356,7 @@ end
 require("src.core.game5.script.FieldCommands")(C)
 require("src.core.game5.script.Trainers").install(C)
 require("src.core.game5.script.Gym")(C)
+require("src.core.game5.field.Coaster").install(C)
 require("src.core.game5.script.Musical").install(C)
 require("src.core.game5.field.Wheel").install(C)
 require("src.core.game5.script.Rewards").install(C)

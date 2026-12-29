@@ -152,7 +152,7 @@ local function middle()
     press=press,wait=wait,walk=walk,check=check,save=save,talk=talk,fought=fought,
   })
   g:reset()
-  print("PASS Black third Gym to Nimbasa amusement park")
+  print("PASS Black through the fourth Gym exit")
 end
 if checkpoint and g.player.map=="zone:31" and g.player.badges[3] then return middle() end
 assert(g.player.starter==495 and g.player.map=="route" and #g.player.party==2 and g.player.vars[0x407c]==1)

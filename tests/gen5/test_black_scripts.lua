@@ -320,6 +320,58 @@ if path then
     Story.clearStreet(game)
     T.check(not field.street and next(street.slots)==nil,"session reset")
   end
+  -- Prepared trainer-car encounters, independent of the ride controls.
+  for i,t in ipairs({{16,15,4,67},{49,40,0,69}}) do
+    local game=session()
+    local p=game.player
+    p.map,p.x,p.y,p.dir="zone:63",t[1],t[2],"up"
+    local effects={}
+    function game.audio:effect(id) effects[#effects+1]=id end
+    function game:fight(kind,options)
+      T.eq(options.trainerId,t[4],"trainer car opponent")
+      return "win"
+    end
+    local function run(entry)
+      game:event(function(g) assert(Script.run(g,field:zone(p.map),entry)) end)
+    end
+    run(7)
+    Scenes.update(game,1/60,true)
+    local pose=field:pose(p)
+    T.check(pose.jumpStart==0 and pose.jumpEnd==16,"jump timing")
+    for tick=1,16 do
+      Scenes.update(game,1/60,false)
+      if tick==8 then
+        for _,actor in ipairs(pose.list) do
+          if actor.id==t[3] then
+            T.check(actor.y==t[2]-1 and actor.lift==12,"jump midpoint")
+          end
+        end
+      end
+    end
+    game:finish()
+    local landed=p.services.objects[p.map][t[3]]
+    T.check(landed.x==t[1] and landed.y==t[2] and p.y==t[2]+2,"trainer lands on platform")
+    T.check(effects[#effects-1]==0x55e and effects[#effects]==0x67b,"jump sound order")
+    run(8)
+    game:finish()
+    T.check(p.flags[0x73+i] and p.services.coaster.trainers[i],"trainer cleared")
+    field:clearAnimation()
+  end
+  for bits=0,3 do
+    local game=session()
+    local p=game.player
+    p.map,p.x,p.y,p.dir="zone:64",39,11,"up"
+    p.flags[0x74],p.flags[0x75]=bits%2==1,bits>=2
+    game:event(Story.warp,assert(field:tile(p,39,10)))
+    game:finish()
+    T.eq(game.scriptError,nil,"coaster trainer setup")
+    local state=p.services.coaster
+    T.same(state.trainers,{bits%2==1,bits>=2},"initial car availability")
+    state.trainers[1],state.trainers[2]=true,true
+    game:event(function(g) assert(Script.enter(g,field:zone(p.map))) end)
+    game:finish()
+    T.same(state.trainers,{true,true},"zero preserves previously completed cars")
+  end
   -- This fixture exercises city events directly, independently of the
   -- bridge geometry. Only scripts advance the local objective variables.
   for _,answer in ipairs({false,true}) do
@@ -467,6 +519,14 @@ if path then
     T.eq(opponents[#opponents],89,"Ferris wheel opponent")
     T.eq(p.vars[0x408e],1,"ride objective complete")
     T.check(p.flags[553] and p.flags[699],"wheel actors depart")
+    -- Test the leader's own script independently of the coaster controls.
+    p.map,p.x,p.y,p.dir="zone:63",28,5,"up"
+    game:event(Story.talk,"actor",28,4)
+    game:finish()
+    T.eq(game.scriptError,nil,"fourth leader")
+    T.eq(opponents[#opponents],23,"fourth leader roster")
+    T.check(p.badges[4] and p.inventory[399]==1,"fourth badge and machine")
+    T.eq(p.vars[0x4093],1,"Route 5 objective")
   end
   for i=1,6 do
     local game=session()

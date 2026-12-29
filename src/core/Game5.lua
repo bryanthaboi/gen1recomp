@@ -350,6 +350,13 @@ end
 function Game5:walk(dir)
   local p = self.player
   p.dir = dir
+  if p.map=="zone:63" then
+    local coaster=require("src.core.game5.field.Coaster")
+    if coaster.canBoard(self.field,p,dir) then
+      self.blocked=dir
+      return self:event(coaster.board)
+    end
+  end
   local d = dirs[dir]
   local kind,x,y,rail,err,upper = ahead(self.field,p)
   if err then

@@ -60,6 +60,14 @@ shortcut directly from source and packaged builds.
   After the Ferris wheel battle, a quick save and reload preserved the
   win. The ride uses the park's wheel model, rider sprites and dialogue.
   The camera and staging are approximate.
+* **Nimbasa Gym.** From a save earned at the entrance, the player
+  boarded with Up, beat both platform trainers and both car trainers,
+  and activated all four switches. After a trip to the Pokémon Center,
+  the switches stayed set and the express route led to the Gym Leader.
+  A quick save and reload preserved the fourth badge and reward
+  (item 399). The player then rode back and exited into Nimbasa City.
+  These checks covered routing and controls. The ride and switch
+  animations are incomplete.
 * **Battle presentation, formations and offline activities.** Targeted
   LuaJIT and LÖVE checks verified form, gender and shiny Pokémon sprites
   (`60` distinct form blocks in `a/0/0/4`), trainer portraits (`0..94`
@@ -88,9 +96,9 @@ shortcut directly from source and packaged builds.
 
 ## Known limits and remaining gaps
 
-* **Campaign frontier.** The verified route in this build ends after
-  the Ferris wheel battle. The fourth Gym, later badges, the Pokémon
-  League, both credits sequences and postgame remain unverified.
+* **Campaign frontier.** The verified route ends back in Nimbasa City
+  after the fourth Gym. Later badges, the Pokémon League, both credits
+  sequences and postgame remain unverified.
 * **Raw `.sav` files.** Existing 512 KiB cartridge `.sav` files are not
   imported, converted or exported; Black preserves existing files
   untouched.

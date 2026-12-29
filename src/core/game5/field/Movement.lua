@@ -7,6 +7,8 @@ local directions = {[0]="up","down","left","right"}
 local offsets = {up={0,-1},down={0,1},left={-1,0},right={1,0}}
 -- Overlay 21, action table +0x4e058, wait durations in frames.
 local waits = {1,2,4,8,15,16,32}
+-- Action 0x39 selects the first vertical curve at overlay 21 +0x55cd4.
+local jumpDown = {4,6,8,10,11,12,12,12,11,10,9,8,6,4,0,0}
 
 -- A track may run alongside others until the next WaitAnimeTasks.
 local function add(a,frames,dir,move,hide)
@@ -53,6 +55,9 @@ local function play(a,at)
       elseif cmd>=28 and cmd<=35 then add(a,8,dir)
       elseif cmd>=36 and cmd<=39 then add(a,4,dir)
       elseif cmd>=48 and cmd<=51 then add(a,8,dir)
+      elseif cmd==0x39 then
+        local jump=add(a,#jumpDown,"down",true)
+        jump.distance,jump.arc=2,jumpDown
       elseif cmd<4 then add(a,1,dir)
       elseif waits[cmd-59] then add(a,waits[cmd-59])
       elseif cmd==69 then add(a,1,nil,false,true)
@@ -552,6 +557,9 @@ function Movement.new(field,p,name,old)
   for _,actor in ipairs(a.list) do
     a.duration = math.max(a.duration,actor.finish)
     if actor.markTime then a.markTime,a.markSound = actor.markTime,actor.markSound end
+    for _,step in ipairs(actor.track) do
+      if step.arc then a.jumpStart,a.jumpEnd=step.start,step.stop end
+    end
   end
   return a
 end
@@ -569,14 +577,20 @@ local function advance(actor,time)
       if not step.fixed then actor.dir = step.dir end
       if step.move then
         local d = offsets[step.dir]
-        actor.x,actor.y = step.x+t*d[1],step.y+t*d[2]
+        local travel=t*(step.distance or 1)
+        actor.x,actor.y = step.x+travel*d[1],step.y+travel*d[2]
+        if step.arc then
+          step.baseLift=step.baseLift or actor.lift or 0
+          local tick=math.floor(time-step.start)
+          actor.lift=step.baseLift+(tick>0 and step.arc[tick] or 0)
+        end
       end
       if t<0.5 and step.stop-step.start>1 then actor.frame=1+(step.x+step.y)%2 end
     end
     if t<1 then
       if step.move then
         local d = offsets[step.dir]
-        step.toX,step.toY = step.x+d[1],step.y+d[2]
+        step.toX,step.toY = step.x+d[1]*(step.distance or 1),step.y+d[2]*(step.distance or 1)
         actor.step = step
       end
       actor.textureIndex=step.textureIndex

@@ -77,14 +77,19 @@ function Scenes.active(mode)
   return mode=="release" or mode=="gift" or mode=="letter" or mode=="walkscene"
     or mode=="wipe" or mode=="season" or mode=="aerial" or mode=="receive" or mode=="saving"
     or mode=="fanfare" or mode=="fade" or mode=="startrow" or mode=="encounter"
-    or mode=="takeball" or mode=="closeText"
+    or mode=="takeball" or mode=="closeText" or mode=="coaster"
 end
 
 function Scenes.update(g,dt,skip)
   if g.duration then
     local elapsed=g.time-g.since
     if g.mode=="aerial" and elapsed>=16 and elapsed-dt<16 then g.audio:fadeMusic(0,30) end
-    if skip or elapsed+1e-8>=g.duration then g:resume() end
+    local skippable=g.mode~="coaster"
+    if elapsed+1e-8>=g.duration or (skip and skippable) then g:resume() end
+  elseif g.mode=="coaster" then
+    -- Input can request a skip with dt=0. Only poll the paired switch
+    -- animations on a field tick, never on a button press.
+    if not skip and dt>0 and g.field.coasterSwitch then g:resume() end
   elseif g.mode=="fanfare" then
     if skip or not g.audio:fanfarePlaying() then g:resume() end
   elseif g.mode=="walkscene" then
@@ -93,6 +98,10 @@ function Scenes.update(g,dt,skip)
     local done=g.field:animate(g.player,g.walkScene,skip and 60 or dt)
     if not skip and pose.markTime and before<=pose.markTime and pose.time>pose.markTime then
       g.audio:effect(pose.markSound)
+    end
+    if not skip and pose.jumpStart then
+      if before<=pose.jumpStart and pose.time>pose.jumpStart then g.audio:effect(0x55e) end
+      if before<pose.jumpEnd and pose.time>=pose.jumpEnd then g.audio:effect(0x67b) end
     end
     -- Use the same 60 Hz door boundaries as the field renderer. A
     -- skipped scene should not play several movement sounds together.
