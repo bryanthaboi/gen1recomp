@@ -11,7 +11,7 @@ file:close()
 local field = {cart=cart}
 local curves = assert(Flight.load(field))
 local function host(shot,world)
-  local g = {field=world, time=10, player={map=Cannons.map, dir=shot.dir, x=shot.entryX, y=shot.entryY}}
+  local g = {field=world, time=10-8/30, player={map=Cannons.map, dir=shot.dir, x=shot.entryX, y=shot.entryY}}
   function world:tile(_,x,y) return x == shot.cx and y == shot.cy and "wall" or "floor" end
   function g:notice(text) self.hint=text end
   function g:resume()
@@ -41,12 +41,12 @@ for i,shot in ipairs(Cannons.launches) do
   g:resume()
   local state = assert(g.cannonFlight)
   local ok = true
-  for tick=0,stop-1 do
+  for tick=-8,stop-1 do
     g.time=10+tick/30
     Scenes.update(g,1/30)
     local x,y,h,lift,frame=Flight.frame(field,state,g.time)
     local sample=curve[tick-fire]
-    local clip=math.min(bca[i]>=5 and 143 or 113,tick<=hold and tick or math.max(hold,tick-20))
+    local clip=math.min(bca[i]>=5 and 143 or 113,tick<=hold and math.max(0,tick) or math.max(hold,tick-20))
     ok = ok and g.cannonFlight==state and not g.arrivals and frame==clip and lift==0
       and g.player.x==shot.entryX and g.player.y==shot.entryY
     if tick<fire then

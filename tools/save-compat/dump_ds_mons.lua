@@ -26,6 +26,7 @@ local function heartgold(rom)
   local Dialogue = require("src.core.game4.Dialogue")
   local Egg = require("src.core.game4.field.Egg")
   local EventMons = require("src.core.game4.EventMons")
+  local Identity = require("src.core.game4.Identity")
   local Loan = require("src.core.game4.field.Loan")
   local Maps = require("src.core.game4.Maps")
   local Memo = require("src.core.game4.summary.Memo")
@@ -64,7 +65,7 @@ local function heartgold(rom)
   end
   local spots = {}
   for map, data in pairs(Maps) do
-    if type(map) == "number" and map ~= 357 and data.land and data.land < 255 then spots[#spots + 1] = map end
+    if type(map) == "number" and map ~= 357 and map ~= 487 and data.land and data.land < 255 then spots[#spots + 1] = map end
   end
   table.sort(spots)
   for i, map in ipairs(spots) do
@@ -103,6 +104,96 @@ local function heartgold(rom)
       p.party[2] = record
       Roster.prepare(cart, p)
       dump(("gift%03d"):format(gift.id), p, record)
+    end
+  end
+  p.party[2] = nil
+  local BugContest = require("src.core.game4.field.BugContest")
+  local BugBattle = require("src.core.game4.battle.BugContest")
+  local DayCare = require("src.core.game4.field.DayCare")
+  local Evolution = require("src.core.game4.Evolution")
+  local Headbutt = require("src.core.game4.field.Headbutt")
+  local RockSmash = require("src.core.game4.field.RockSmash")
+  local Rules = require("src.core.game4.battle.Rules")
+  local SafariBattle = require("src.core.game4.battle.Safari")
+  local Zone = require("src.core.game4.safari.Zone")
+  for map, data in pairs(Maps) do
+    if type(map) == "number" and map > 0 then
+      local tree = Headbutt.table(cart, map)
+      for kind, slots in pairs(tree and { common = tree.common, rare = tree.rare, secret = tree.secretSlots } or {}) do
+        local species, level = Headbutt.roll(cart, slots, { ability = 0 }, Rng.random)
+        if species and species > 0 then
+          wild(("tree%03d_%s_%d"):format(map, kind, species), species, level, map, 4,
+            { ground = map == 117 and 5 or map == 460 and 2 or Modes.terrain(0, data.backdrop) })
+        end
+      end
+      local rocks = data.land and data.land < 255 and RockSmash.encounterTable(cart, data.land)
+      local species, level
+      for _ = 1, rocks and rocks.rate > 0 and 60 or 0 do
+        species, level = RockSmash.rollEncounter(cart, rocks, { ability = 0 }, 0, Rng.random)
+        if species then break end
+      end
+      if species then
+        wild(("rock%03d"):format(map), species, level, map, 4, { ground = Modes.terrain(0, data.backdrop) })
+      end
+    end
+  end
+  p.map = Zone.map
+  local wet = { [1] = true, [4] = true, [5] = true, [7] = true, [8] = true }
+  for area = 0, Zone.areas - 1 do
+    for how = 0, wet[area] and 4 or 0 do
+      local list = Zone.encounters(cart, { levels = {} }, { area = area, objects = {} }, how, area % 3)
+      while #p.party > 1 do table.remove(p.party) end
+      local slot = list[Rng.random(10)]
+      local battle = SafariBattle.new(cart, p, slot.species, slot.level, function() end)
+      battle.terrain = how == 0 and 2 or 7
+      dump(("safari%02d_%d"):format(area, how), p, assert(Roster.keep(battle, Zone.ball)))
+    end
+  end
+  p.map = 487
+  for _, national in ipairs({ false, true }) do
+    for _, day in ipairs(national and { 2, 4, 6 } or { 2 }) do
+      p.contest = { balls = 20, day = day, national = national, held = {}, slot = 1 }
+      for i = 1, 10 do
+        local species, level = BugContest.wild(cart, p, Rng.random, {})
+        local battle = BugBattle.new(cart, p, species, level, function() end)
+        battle.terrain = 2
+        while #p.party > 1 do table.remove(p.party) end
+        dump(("contest%s%d_%02d"):format(national and "n" or "", day, i), p, assert(Roster.keep(battle, BugContest.ball)))
+      end
+      p.contest = nil
+    end
+  end
+  p.map = 60
+  for _, pair in ipairs({ { 16, 16 }, { 29, 132 }, { 32, 132 }, { 133, 132 }, { 161, 161 }, { 183, 183 },
+    { 194, 194 }, { 215, 132 }, { 246, 132 }, { 280, 132 }, { 374, 132 }, { 403, 403 }, { 443, 443 } }) do
+    do
+      while #p.party > 1 do table.remove(p.party) end
+      local a = { species = pair[1], level = 40, gender = pair[2] == pair[1] and 1 or nil }
+      local b = { species = pair[2], level = 40, gender = pair[2] == pair[1] and 0 or nil }
+      for _, m in ipairs({ a, b }) do m.moves, m.pp = Rules.learnset(cart, m.species, m.level), {} end
+      p.daycare = { mons = { a, b } }
+      DayCare.prepare(cart, p)
+      p.daycare.egg = Identity.word(Rng.random)
+      local egg = DayCare.give(cart, p)
+      if egg then
+        dump("bred_egg" .. egg.species, p, egg)
+        Egg.open(cart, p, egg)
+        dump("bred_hatched" .. egg.species, p, egg)
+        for _ = 1, 3 do
+          local target, method
+          for level = egg.level, 60 do
+            egg.level, egg.experience = level, nil
+            Roster.prepare(cart, p)
+            Roster.recount(cart, egg)
+            target, method = Evolution.target(cart, p, egg)
+            if target then break end
+          end
+          if not target then break end
+          Evolution.change(cart, p, egg, target)
+          Evolution.after(cart, p, egg, method)
+          dump("evolved" .. target, p, egg)
+        end
+      else print("FAILED", "bred", pair[1]) end
     end
   end
   p.party[2], p.map = nil, 117

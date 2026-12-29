@@ -168,6 +168,10 @@ Older caches still launch without it.
 reads it with the pictures in `a/0/8/5`. `a/1/2/8` is the list that the Y
 button opens. Overlay 21 reads it. Older caches still launch without them.
 
+`a/1/9/5` is the Dowsing Machine on the lower screen. Overlay 33 reads it.
+`a/1/4/9` lists the dark caves and `a/0/7/4` is the shape of the light in
+them. Overlay 21 reads both. Older caches still launch without them.
+
 `a/2/0/1` is the Battle Institute result screen. Overlay 220 reads it.
 Older caches still launch without it.
 

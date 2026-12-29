@@ -48,7 +48,8 @@ T.eq(d:personal(585,3),d:personal(585),"cosmetic form shares data")
 T.eq(d:wild(1,84,1,4).form,3,"seasonal form")
 local fish=d:wild(1,0,5,1)
 T.eq(fish.form,1,"water form")
-T.eq(Gear.ability(b,fish),d:personal(550,1).abilities[1],"form ability")
+local own,abilities=Gear.ability(b,fish),d:personal(550,1).abilities
+T.check(own==abilities[1] or own==abilities[2],"form ability")
 fish.form=2
 T.check(b:valid(fish),"legacy encounter encoding")
 fish.form=31

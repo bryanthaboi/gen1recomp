@@ -30,6 +30,7 @@
 local CacheFs = {}
 local Platform = require("src.core.Platform")
 local CacheBlob = require("src.import.CacheBlob")
+local GameVersion = require("src.core.GameVersion")
 local SaveData = setmetatable({}, {
   __index = function(_, k) return require("src.core.SaveData")[k] end,
 })
@@ -453,11 +454,10 @@ end
 -- tree), so no other version reads it. Returns the bytes or nil.
 local function rootIsActiveVersion(saved)
   if saved ~= nil and saved ~= "" then return true end
-  return require("src.core.GameVersion").get() == "red"
+  return GameVersion.get() == "red"
 end
 
 function CacheFs.readActive(rel)
-  local GameVersion = require("src.core.GameVersion")
   local prefix = GameVersion.cachePrefix()
   local saved = CacheFs.prefix
   CacheFs.prefix = ""
@@ -478,7 +478,6 @@ end
 function CacheFs.loadActive(rel)
   local bytes = CacheFs.readActive(rel)
   if type(bytes) == "string" then
-    local GameVersion = require("src.core.GameVersion")
     local loader = loadstring or load
     local chunk, err = loader(bytes, "@" .. GameVersion.cachePrefix() .. rel)
     if not chunk then return nil, err end
@@ -719,7 +718,7 @@ function CacheFs.mountVersion(version)
   -- A legacy root Red cache has to move into red/ before anything probes
   -- red/ paths (idempotent and near-free once migrated, issue #899).
   if version == "red" then CacheFs.migrateLegacyRedCache() end
-  local prefix = require("src.core.GameVersion").cachePrefix(version)
+  local prefix = GameVersion.cachePrefix(version)
   local sub = prefix:gsub("/+$", "")
 
   -- Save-dir relative mount first (NX / no-FFI). Prepend so the version wins.
@@ -759,7 +758,7 @@ end
 --
 -- Returns true when nothing was mounted or the unmount took.
 function CacheFs.unmountVersion(version)
-  local prefix = require("src.core.GameVersion").cachePrefix(version)
+  local prefix = GameVersion.cachePrefix(version)
   if prefix == "" then return true end
   local sub = prefix:gsub("/+$", "")
   local base = CacheFs.root()

@@ -150,11 +150,10 @@ function Moves.use(g,id,mon,switchPage)
     Moves.show(g,id,mon)
     return depart(g,target)
   elseif id==148 then
-    local Flash=require("src.core.game5.field.FieldMoves")
-    if not Flash.dim(g) then return no() end
+    local Dark=require("src.core.game5.field.Dark")
+    if not Dark.uses(g.field,p) or Dark.lit(p) then return no() end
     Moves.show(g,id,mon)
-    g.field.litMap=p.map
-    return true
+    return Dark.light(g)
   elseif id==291 and p.services and p.services.dive then
     local Dive=require("src.core.game5.field.Dive")
     local at=p.services.dive

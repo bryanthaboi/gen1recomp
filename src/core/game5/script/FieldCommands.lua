@@ -1,4 +1,5 @@
 local Scenes=require("src.core.game5.Scenes")
+local Trace=require("src.core.game5.field.Trace")
 local LeagueProps=require("src.core.game5.field.LeagueProps")
 local Gates=require("src.core.game5.script.Gates")
 local dirs={up=0,down=1,left=2,right=3}
@@ -248,7 +249,11 @@ return function(C)
     s.g.field:clearAnimation()
     s.scene=nil
   end
-  C[0x13f]=function(s) s.cameraSaved=true end
+  -- ov021 0x021bd83e waits until the camera's height has caught up.
+  C[0x13f]=function(s)
+    s.cameraSaved=true
+    if #s.moves==0 then Scenes.timed(s.g,"wipe",Trace.lag) end
+  end
   C[0x141]=function(s) s.cameraAttached=false end
   C[0x143]=function(s)
     s.camera=s.at

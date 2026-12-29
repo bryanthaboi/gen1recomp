@@ -3,6 +3,7 @@
 -- timing curves, and sound effect IDs are verified from player IRBO data.
 local Flight = require("src.core.game5.field.CannonFlight")
 local Scenes = require("src.core.game5.Scenes")
+local Trace = require("src.core.game5.field.Trace")
 local Cannons = {
   zoneId = 108,
   map = "zone:108",
@@ -137,13 +138,13 @@ function Cannons.travel(g, dir)
     toY = ly,
     dir = shot.dir,
     phase = "load",
-    started = g.time or 0,
+    started = (g.time or 0) + Trace.drain / 30,
   }
   g.cannonFlight, g.field.cannonFlight = state, state
   local ok, err = pcall(function()
     -- Overlay 41 compares clip frames for the first four cues, then the
     -- trajectory index for contact. Each coroutine stop consumes one cue.
-    local elapsed, clip = 0, shot.clip
+    local elapsed, clip = -Trace.drain, shot.clip
     local function cue(tick, id, phase)
       waitTicks(g, tick - elapsed)
       elapsed = tick

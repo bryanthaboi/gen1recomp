@@ -83,12 +83,20 @@ teach it to a compatible party member from the Bag. Go outdoors, open
 the cursor to a town you've visited, or tap it, and press **A**.
 
 The same list shows the other field moves a party member knows: Cut, Surf,
-Strength, Waterfall, Dive, Dig, Teleport, Sweet Scent, Softboiled and Milk
-Drink. Cut, Surf, Strength, Waterfall and Dive also work when you press
+Strength, Waterfall, Dive, Dig, Teleport, Flash, Sweet Scent, Softboiled
+and Milk Drink. Cut, Surf, Strength, Waterfall and Dive also work when you press
 **A** in front of the tree, water, boulder, waterfall or deep spot. Surf
 over the top of a waterfall to go down. Honey from the Bag works like
 Sweet Scent. Gracidea changes a Shaymin met in a special event by day, and
 the change ends at night, when it is frozen, or in the Day Care or a Box.
+
+Some caves are dark outside a small circle around you. Flash widens the
+circle until you leave, and saving keeps it.
+
+Use the Dowsing Machine from the Key Items to look for hidden items as you
+walk. It stays on the lower screen, or in the corner on one screen. The
+rods and the arrow point to the nearest item, and the machine pings when
+you stand on it. Press **Start** or the cross to turn it off.
 
 The Town Map in the Key Items opens the same map. A marker shows where you
 are. Press **Select** or the plus sign to zoom in. On one screen, press
