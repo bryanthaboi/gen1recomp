@@ -1,7 +1,7 @@
 -- A game of Black without its pictures: its lists, questions and battles go by one frame at a time.
 local Services=require("src.core.game5.menu.Services")
 local Cast={}
-local real=Services.choose
+local open,choose=Services.open,Services.choose
 
 function Cast.game(cart,name,ids,answer)
   local Battle=require("src.core.game5.Battle")
@@ -35,6 +35,7 @@ function Cast.game(cart,name,ids,answer)
 end
 
 Services.open=function(g,screen,s)
+  if not g.pick then return open(g,screen,s) end
   s.screen,g.service,g.answer=screen,s,nil
   g.lists[#g.lists+1]=s
   while not g.answer do
@@ -51,11 +52,11 @@ Services.open=function(g,screen,s)
   end
   return g.answer[1]
 end
-Services.choose=function(g,title,rows)
+Services.choose=function(g,title,rows,...)
+  if not g.pick then return choose(g,title,rows,...) end
   g.lists[#g.lists+1]={title=title,rows=rows}
   return g.pick(g,{title=title,rows=rows,plain=true})
 end
-Cast.real=real
 
 function Cast.run(games,work,each)
   local threads={}

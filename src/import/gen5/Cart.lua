@@ -170,7 +170,7 @@ local layouts = {
       783,624,488,622,670,404,638,791,690,492,263,360,896,"RLCN",90,472,857,
       "RLCN",814,"RECN","RNAN","RLCN"}},
   [summary] = {size=170496, message="Missing or damaged Summary data. Please re-import Black.", members={}},
-  [regulations] = {size=5736, count=29, message="Missing or damaged battle rule data. Please re-import Black."},
+  [regulations] = {size=5736, message="Missing or damaged battle rule data. Please re-import Black.", members={}},
   [readyList] = {size=56992, message="Missing or damaged Ready button data. Please re-import Black.",
     members={"RLCN","RNAN","RECN","RGCN","RLCN","RGCN","RLCN","RCSN"}},
   [terminal] = {size=52720, message="Missing or damaged Global Terminal data. Please re-import Black.",
@@ -215,6 +215,7 @@ for i, show in ipairs(shows) do
   Cart.optional[#Cart.optional+1] = path
   layouts[path] = {size=show.size, count=6, message=musicalError, show=i}
 end
+for i = 1, 29 do layouts[regulations].members[i] = 188 end
 for i = 1, 24 do layouts[boards].members[i] = 124 end
 for _, run in ipairs({{"RLCN",7},{"RGCN",55},{"RCSN",15},{"RECN",51},{"RNAN",51}}) do
   local list = layouts[summary].members
