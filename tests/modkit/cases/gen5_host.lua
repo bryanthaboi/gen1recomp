@@ -191,6 +191,7 @@ T.eq(party[1].stats.specialDefense,6,"party stats")
 b.begin=function(self)
   self.hero,self.foe=mon,{id=504,level=3,hp=12,maxHp=13,moves={}}
   self.turn,self.mode=1,"commands"
+  self.panel,self.age,self.elapsed=0,0,0
   return true
 end
 probe.log={}
