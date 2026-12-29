@@ -366,6 +366,7 @@ end
 
 local laneLabels={"L","C","R"}
 local function pickTag(b,entry,ally)
+  if b.mode=="ask" then return "" end
   if b.mode=="rotate" then return entry==b.allies[1] and "FRONT" or "BACK" end
   if b.mode=="shift" then
     local lane=type(entry)=="table" and (entry.slot or (b.lanes and b.lanes[entry])) or nil
@@ -380,7 +381,7 @@ end
 -- Use the same positions and hit regions for one- and two-screen layouts.
 function Controls:targets(b,dual)
   local g=love.graphics
-  local header=b.mode=="rotate" and "ROTATE" or b.mode=="shift" and "SHIFT" or "TARGET"
+  local header=b.mode=="rotate" and "ROTATE" or b.mode=="shift" and "SHIFT" or b.mode=="ask" and "" or "TARGET"
   if dual then
     g.setColor(0.08,0.12,0.16,0.92)
     g.rectangle("fill",0,36,256,18)
@@ -390,7 +391,7 @@ function Controls:targets(b,dual)
     local x,y,w,h=pickBounds(i,#b.picks,dual)
     local mon=entry.hp and entry or entry.mon
     local ally=entry.side=="ally" or (mon and isAllyPick(b,mon))
-    if b.mode=="rotate" or b.mode=="shift" then g.setColor(0.08,0.28,0.35)
+    if b.mode=="rotate" or b.mode=="shift" or b.mode=="ask" then g.setColor(0.08,0.28,0.35)
     elseif ally then g.setColor(0.11,0.24,0.44)
     else g.setColor(0.39,0.13,0.16) end
     g.rectangle("fill",x+1,y+1,w-2,h-2)

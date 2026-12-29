@@ -302,7 +302,7 @@ local function drawScreen(self,b,time,screen)
   local g=love.graphics
   local e=b.effect
   if screen==2 then return self.controls:lower(b,time) end
-  local message=b.mode=="message" or b.mode=="done"
+  local message=b.mode=="message" or b.mode=="done" or b.mode=="wait"
   local compact=not screen and not message
   if compact and b.mode=="party" then return self.controls:party(b.p,b.cursor,time,b:msg(18,9)) end
   if compact and b.mode=="bag" then return self.controls:bag(b,true) end
