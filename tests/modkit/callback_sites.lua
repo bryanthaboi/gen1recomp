@@ -17,6 +17,7 @@ local PATH_GENERATIONS = {
   ["src/mods/AssetTransform.lua"] = ALL,
   ["src/mods/Loader.lua"] = ALL,
   ["src/mods/DSHost.lua"] = { [4] = true, [5] = true },
+  ["src/mods/DSScreens.lua"] = { [4] = true, [5] = true },
   ["src/mods/DSInput.lua"] = { [4] = true, [5] = true },
   ["src/mods/DSAudio.lua"] = { [4] = true, [5] = true },
   ["src/mods/DSRender.lua"] = { [4] = true, [5] = true },

@@ -178,9 +178,9 @@ sites("events", "45", [[
   map.entered map.exited map.reloaded mods.loaded music.started music.stopped
   player.warped pokemon.before_give pokemon.caught pokemon.evolved pokemon.level_up
   pokemon.move_learned save.created save.loaded save.loading save.writing
-  script.ended script.started session.ending sound.played world.blacked_out
-  world.boulder_moved world.interacted world.npc_spawned world.object_toggled
-  world.stepped world.trainer_engaged
+  screen.popped screen.pushed script.ended script.started session.ending
+  sound.played world.blacked_out world.boulder_moved world.interacted
+  world.npc_spawned world.object_toggled world.stepped world.trainer_engaged
 ]])
 sites("events", "4", [[
   pokerus.infected roamer.encountered roamer.moved
@@ -197,8 +197,9 @@ sites("hooks", "45", [[
   gender.roll held_item.trigger input.gamepad input.key input.pointer input.step
   input.wheel movement.collision movement.speed music.select music.volume
   render.compose render.hud render.letterbox render.output render.output_enabled
-  render.viewport render.window render.zones save.new_game save.write script.command
-  trainer.before_battle trainer.party warp.destination world.talk zoom.range
+  render.viewport render.window render.zones save.new_game save.write
+  screen.render_visible script.command trainer.before_battle trainer.party
+  ui.options.rows ui.start_menu.items warp.destination world.talk zoom.range
 ]])
 sites("hooks", "4", [[
   battle.style encounter.fishing shiny.roll world.follower.spawn
