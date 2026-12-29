@@ -33,8 +33,9 @@ Cartridge `.sav` import and export, **Edit save** and BOX work as they do
 for [Black](black.md#saves-and-upgrades). White takes only White's `.sav`
 files, and White Forest's residents, items and expected species travel with
 them. A Pokémon moved between Black and White through BOX or a trade keeps
-the game it came from. These were checked with White's rules on Black's
-files and with PKHeX, not with a save from a White cartridge.
+the game it came from. An exported save loads in the original White, and
+the file that game writes imports without a byte changed. PKHeX opens
+exported saves with good checksums.
 
 White uses its own encounter tables and story choices. Iris leads the
 Opelucid Gym, Thundurus roams Unova and Zekrom appears in the castle.

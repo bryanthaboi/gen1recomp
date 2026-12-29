@@ -231,4 +231,19 @@ else
   T.eq(back.goal,city.goal,"with the next goal")
 end
 T.check(DSSave.export(q,version)==bytes,"and the file stays the same")
+
+p=adventure()
+p.clock.last=os.time({year=2026,month=3,day=9,hour=14,min=5,sec=0})
+p.playtime=400*3600
+bytes=assert(DSSave.export(p,version))
+local function clock(from)
+  local v,out=Image.open(from):chunk("STARTED"),{}
+  for at=0x14,0x30,4 do out[#out+1]=v:u32(at) end
+  return table.concat(out," ")
+end
+T.eq(clock(bytes),"26 3 9 1 14 5 0 9564","the clock was last seen when the adventure was saved")
+q=assert(DSSave.import(bytes,version))
+T.check(DSSave.export(q,version)==bytes,"and an untouched import keeps it")
+q.clock.last=q.clock.last+2*86400
+T.eq(clock(assert(DSSave.export(q,version))),"26 3 11 3 14 5 0 9566","playing on moves it")
 T.finish(Unova.label.." cartridge files")
