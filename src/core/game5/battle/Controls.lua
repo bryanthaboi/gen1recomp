@@ -151,13 +151,12 @@ local hpColors={{{1,0.27,0.38},{0.82,0.13,0.22}},{{1,0.83,0.2},{1,0.58,0.12}},
 
 function Controls:icon(mon,x,y,step)
   if DSArt.icon(mon.id,mon,step,x,y) then return end
-  local id=mon.egg and 650 or mon.id
-  local img=self.icons[id]
+  local Icons=require("src.core.game5.Icons")
+  local key=Icons.key(mon)
+  local img=self.icons[key]
   if not img then
-    self.iconBank=self.iconBank or self.cart:member("menu_tables",0)
-    img=UiArt.tiles(self.cart,"a/0/0/7",id*2+7,0,4,8,{palette=mon.egg and 1 or self.iconBank:byte(id+1)%16,
-      ramp=not mon.egg and require("src.mods.DSSprites").monRamp(id) or nil})
-    self.icons[id]=img
+    img=Icons.tiles(self.cart,mon,8)
+    self.icons[key]=img
   end
   self:drawPart(img,0,32*step,32,32,x,y)
 end

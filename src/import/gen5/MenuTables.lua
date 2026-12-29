@@ -13,7 +13,7 @@ function MenuTables.extract(data)
   assert(r.sub(12,4)=="IRBO" and r.u32(0x28)==0x02004000,"Expected English Black")
   local arm = Binary.reader(Overlay.unpack(r.sub(r.u32(0x20),r.u32(0x2c))))
   local tables = {
-    arm.sub(0x9a474,650),   -- default party icon palette, species 0..649
+    arm.sub(0x9a474,712),   -- icon palettes: species, two eggs, then forms
     arm.sub(0x9aaa0,101*2), -- machine to move, TM01..92, HM01..06, TM93..95
     arm.sub(0x9ab6c,627*4), -- tile and palette indices, item 0..626
   }

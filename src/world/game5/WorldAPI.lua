@@ -283,10 +283,8 @@ function N.portrait(game, mon, back)
   return { image = atlas.image, quad = quad, width = atlas.width, height = atlas.height }
 end
 function N.icon(game, mon)
-  local id = mon.egg and 650 or mon.species
-  return require("src.core.game4.UiArt").tiles(game.cart, "a/0/0/7", id * 2 + 7, 0, 4, 4, {
-    palette = mon.egg and 1 or game.cart:member("menu_tables", 0):byte(id + 1) % 16,
-    ramp = not mon.egg and DSSprites.monRamp(id) or nil })
+  return require("src.core.game5.Icons").tiles(game.cart,
+    { id = mon.species, form = mon.form, gender = mon.gender, egg = mon.egg }, 4)
 end
 function N.itemIcon(game, id)
   local tile, palette = Inventory.icon(game.cart, id)
