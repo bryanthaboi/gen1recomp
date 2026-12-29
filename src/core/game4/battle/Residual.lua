@@ -12,6 +12,7 @@ local Holding = require("src.core.game4.battle.Holding")
 local Types = require("src.core.game4.battle.Types")
 local Words = require("src.core.game4.battle.Words")
 local DSHooks=require("src.mods.DSHooks")
+local DSStatus=require("src.mods.DSStatus")
 local Residual = {}
 local floor, max, min = math.floor, math.max, math.min
 
@@ -157,6 +158,14 @@ local function own(c,mon)
   end
   if mon.status=="burn" and not unhurt(mon) and not lose(max(1,floor(part(mon,8)/(ability==Abilities.HEATPROOF and 2 or 1))),
       "is hurt by its burn.",95) then return end
+  local was=mon.hp
+  local texts=DSStatus.residual(c.battle,mon)
+  if mon.hp~=was and #texts==0 then texts[1]="" end
+  for _,text in ipairs(texts) do
+    tell(mon,was,text,{text=text})
+    was=mon.hp
+  end
+  if mon.hp==0 then return end
   if v.nightmare then
     if mon.status~="sleep" then v.nightmare=nil
     elseif not unhurt(mon) and not lose(part(mon,4),"is locked in a nightmare.",414) then return end

@@ -13,6 +13,8 @@
 --   own(a)           the extra effect on the user. A move with a chance in its
 --                    record only gets here when it comes up
 --   after(a)         the same for the effect on a target still standing
+--   landed(a)        damage was dealt to a target still standing, whatever the
+--                    chance in the record
 --   status(a)        the whole move, for moves of category 2
 -- before and status can return a message, which ends the move: English words,
 -- the message number, who it is about and a value. accuracy and power return

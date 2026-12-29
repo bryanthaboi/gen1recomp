@@ -438,6 +438,7 @@ function Turn:_attack(user,target,move,action)
     self.hits=id.dealt and #id.dealt>1 and id.dealt or nil
     if id.about or id.variant then self.look={about=id.about,variant=id.variant} end
   end
+  self.metronomeId=opts.calls or self.metronomeId
   if action.magnitudePower then
     self.look=self.look or {}
     self.look.power=action.magnitudePower
@@ -514,7 +515,7 @@ function Turn:_held(action,old)
       self:_display(self:_line(rest[2],rest[1]),after)
       Animation.action(self,user,nil,nil,rest[2].id,hurt,nil)
     end or after)
-    Animation.action(self,user,nil,nil,id,old,nil)
+    Animation.action(self,user,nil,nil,type(id)=="number" and id or nil,old,nil)
     self.turnEnd=self.animated and true or nil
   end
   go()

@@ -17,6 +17,7 @@ local function word(game, group, number)
   local words = game and game.cart and game.cart.words
   return words and words[group] and words[group][number]
 end
+DSMechanics.registry, DSMechanics.word = registry, word
 
 function DSMechanics.ball(b, id)
   local game = host(b)
