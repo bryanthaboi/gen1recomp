@@ -1,5 +1,6 @@
 local UnifiedBattle=require("src.mods.UnifiedBattle")
 local Balls=require("src.core.game5.battle.Balls")
+local Rules=require("src.core.game5.battle.Rules")
 local Records=require("src.world.game5.Records")
 local Runtime=require("src.mods.Runtime")
 local BattleAPI={}
@@ -23,6 +24,20 @@ end
 
 local function integer(n,lo,hi)
   return type(n)=="number" and n%1==0 and n>=lo and n<=hi
+end
+
+local function chosen(b,mon) return b.reserved~=nil and b.reserved[mon]==true end
+
+-- Why the party member can't come in, nil if it can.
+local function kept(b,mon)
+  if not mon then return "no Pokemon in that slot" end
+  if mon.egg then return "it is an Egg" end
+  if mon.hp<=0 then return "it has fainted" end
+  for _,ally in ipairs(b.allies and #b.allies>0 and b.allies or {b.hero}) do
+    if ally==mon then return "it is already in battle" end
+  end
+  if chosen(b,mon) then return "it was already chosen" end
+  if b.mode~="party" and Rules.trapped(b,b.hero) then return "the Pokemon in battle can't leave" end
 end
 
 local function read(game,b)
@@ -86,6 +101,10 @@ local function read(game,b)
     local row=Records.read(game,mon)
     row.slot,row.active=i,false
     for _,ally in ipairs(allies) do row.active=row.active or ally==mon end
+    row.switchReason=kept(b,mon)
+    row.canSwitch=row.switchReason==nil
+    out.canSwitch=out.canSwitch or row.canSwitch
+    key[#key+1]=row.switchReason or "+"
     out.party[i]=row
     key[#key+1]=table.concat({mon.id,mon.hp,mon.status or 0},",")
   end
@@ -94,10 +113,23 @@ local function read(game,b)
   end
   for i,ball in ipairs(Balls.list(game.player)) do
     local item,name=Records.lookup(game,"item",ball.id)
-    out.items[i]={id=item,name=name,count=ball.count,ball=true,needsTarget=false,catchable=out.catchable,
+    out.items[i]={id=item,name=name,count=ball.count,ball=true,needsTarget=false,needsMove=false,catchable=out.catchable,
       catchChance=out.catchable and not Runtime.wantsHook("catch.rate") and Balls.chance(b,ball.id) or nil}
     key[#key+1]=ball.id..","..ball.count
   end
+  local _,_,others=Balls.item(b)
+  for _,id in ipairs(others) do
+    local count=Balls.countItem(b,id)
+    if count>0 then
+      local item,name=Records.lookup(game,"item",id)
+      out.items[#out.items+1]={id=item,name=name,count=count,ball=false,needsTarget=false,needsMove=false,catchable=false}
+      key[#key+1]=id..","..count
+    end
+  end
+  if b.facility or b.duel then out.items={} end
+  out.canSwitch=out.canSwitch==true and (b.mode=="party" or b.mode=="commands") and waiting(b)
+  out.canUseItem=#out.items>0 and (b.mode=="bag" or b.mode=="commands") and waiting(b)
+  key[#key+1]=b.mode or "-"
   if b.message and b.message~="" then
     out.message={}
     for line in b.message:gmatch("[^\r\n\f]+") do out.message[#out.message+1]=line end
@@ -162,6 +194,41 @@ function intents.back(b)
   return "b",b.cursor
 end
 
+function intents.switch(b,intent)
+  if b.mode~="commands" and b.mode~="party" then return nil,"battle menu is not active" end
+  local why=kept(b,b.p.party[intent.slot])
+  if why then return nil,why end
+  return function(press)
+    if b.mode=="commands" then press("a",commands.party) end
+    if b.mode~="party" then return nil,"that Pokemon can't come in" end
+    press("a",intent.slot)
+    return true
+  end
+end
+
+function intents.item(b,intent,out,game)
+  if b.mode~="commands" and b.mode~="bag" then return nil,"battle menu is not active" end
+  local item
+  for _,row in ipairs(out.items) do if row.id==intent.item then item=row end end
+  if not item then return nil,"that item can't be used now" end
+  if intent.slot and b.p.party[intent.slot]~=b.hero then return nil,"only the Pokemon that is out can get it" end
+  local number=Records.number(game,"item",intent.item)
+  if item.ball then
+    if b.trainer then return nil,"a trainer's Pokemon can't be caught" end
+    if b.enemies and #b.enemies>1 then return nil,"there is more than one wild Pokemon" end
+  elseif number==17 then
+    if b.hero.hp>=b.hero.maxHp then return nil,"it won't have any effect" end
+    if item.count<=(b.reserved and b.reserved.potions or 0) then return nil,"that item can't be used now" end
+  end
+  return function(press)
+    if b.mode=="commands" then press("a",commands.item) end
+    if b.mode~="bag" then return nil,"that item can't be used now" end
+    if item.ball then b.ballId=number else b.itemId=number end
+    press("a",item.ball and 1 or 2)
+    return true
+  end
+end
+
 function BattleAPI.new(source)
   local facade={}
   local seen=setmetatable({},{__mode="k"})
@@ -171,7 +238,7 @@ function BattleAPI.new(source)
   end
   function facade:snapshot() return BattleAPI.snapshot(current()) end
   function facade:submit(wanted)
-    local intent,problem=UnifiedBattle.intent(wanted,5)
+    local intent,problem=UnifiedBattle.intent(wanted,5,true)
     if not intent then return nil,problem end
     local game=current()
     if game and seen[game] and intent.id<=seen[game] then return nil,"replayed intent" end
@@ -186,11 +253,17 @@ function BattleAPI.new(source)
     if game.mode~="battle" or game.motion or game.encounter or game.cover or game.menu.recomp or game.stack and game.stack:top() then
       return nil,"battle menu is covered"
     end
-    local key,cursor=run(b,intent,out)
+    local key,cursor=run(b,intent,out,game)
     if not key then return nil,cursor end
+    local function press(button,at)
+      b.cursor=at
+      game:press(button)
+    end
+    if type(key)=="function" then
+      local done,why=key(press)
+      if not done then return nil,why end
+    else press(key,cursor) end
     seen[game]=intent.id
-    b.cursor=cursor
-    game:press(key)
     return true
   end
   return facade

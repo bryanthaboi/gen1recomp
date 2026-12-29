@@ -4,17 +4,17 @@ local Screen = require("src.core.game4.mail.Screen")
 local Blackout = Screen.class()
 local g = love and love.graphics
 local home = 63
-local quiet, steps, tick = 20, 8, 2 -- updates of the field, two frames each
+local quiet, steps = 20, 8
 
 function Blackout:run()
   self.dark, self.shut = 1, 0
   if self.audio.fadeMusic then self.audio:fadeMusic(0, quiet) end
-  self.frames(quiet*tick)
+  self.frames(quiet)
   if self.audio.stopMusic then self.audio:stopMusic() end
-  self:fade(false, steps*tick)
+  self:fade(false, steps)
   self:wait()
-  for i = 1, steps*tick do
-    self.shut = i/(steps*tick)
+  for i = 1, steps do
+    self.shut = i/steps
     coroutine.yield()
   end
 end
@@ -40,7 +40,8 @@ function Blackout:draw()
   for line in self.words:gmatch("[^\n]+") do wide = math.max(wide, font:width(line)) end
   -- The colors of the font itself, in the middle of a window of 200 by 120.
   g.setColor(1, 1, 1)
-  font:draw(self.words, 32 + math.floor((200 - wide)/2) - 4, 40)
+  local colors = self:colors("a/0/1/6", 7) -- src/blackout.c:79
+  font:draw(self.words, 32 + math.floor((200 - wide)/2) - 4, 40, {color=colors[1], shadow=colors[2]})
   g.setColor(1, 1, 1, self.dark)
   g.rectangle("fill", 0, 0, 256, 192)
   g.setColor(0, 0, 0, self.shut)

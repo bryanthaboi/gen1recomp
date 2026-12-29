@@ -126,6 +126,7 @@ local fieldErrors = {
   phrase_tables = "Missing or damaged word data. Please re-import Black.",
   ["a/0/4/3"] = "Missing or damaged word data. Please re-import Black.",
   ["a/0/9/6"] = "Missing or damaged Global Terminal data. Please re-import Black.",
+  ["a/1/4/4"] = "Missing or damaged Global Terminal data. Please re-import Black.",
   outbreak_tables = "Missing or damaged outbreak data. Please re-import Black.",
   shop_tables = "Missing or damaged shop data. Please re-import Black.",
   ["a/1/5/4"] = "Missing or damaged Black City data. Please re-import Black.",

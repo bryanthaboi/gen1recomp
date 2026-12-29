@@ -190,7 +190,7 @@ local function book(count,dual)
   r.heard,r.played={},{}
   PhotoAlbum.open(r.game)
   local a=r.game.pc
-  local function step(n) for _=1,n or 1 do if r.game.pc==a then a:update(1/60+1e-9) end end end
+  local function step(n) for _=1,n or 1 do if r.game.pc==a then a:update(1/30+1e-9) end end end
   local function press(key,n) a:action(key);step(n or 2) end
   local function touch(x,y,n) a:pointer(x,y);step(n or 2) end
   step(12)

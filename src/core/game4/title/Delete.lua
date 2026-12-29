@@ -7,8 +7,8 @@ local SaveData = require("src.core.SaveData")
 local Saving = require("src.core.game4.field.Saving")
 local Screen = require("src.core.game4.mail.Screen")
 local Delete = Screen.class()
+Delete.inkFile = 7 -- src/application/delete_savedata.c:233
 local bank = 7
-local ink = {color={10/31,10/31,10/31}, shadow={26/31,26/31,26/31}}
 -- The list with YES and NO.
 local left, top, wide, high = 200, 104, 48, 32
 -- Six steps of a fade.
@@ -108,6 +108,8 @@ function Delete:draw(game)
       Saving.drawBall(self)
       local list = self.question
       if list then
+        local colors = self:colors("a/0/1/6", 7)
+        local ink = {color=colors[1], shadow=colors[2]}
         self.hud:window(left, top, wide, high)
         for i, label in ipairs(self.labels) do self:font(0):draw(label, left+8, top+16*i-16, ink) end
         self:font(0):draw("‣", left, top + (list.no and 16 or 0), ink)

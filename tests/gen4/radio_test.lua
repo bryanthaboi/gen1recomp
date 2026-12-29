@@ -1,5 +1,5 @@
 -- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/radio_test.lua
--- The Pokégear's Radio Card with the real shows. Time runs at 60 ticks a
+-- The Pokégear's Radio Card with the real shows. Time runs at 30 ticks a
 -- second and the clock is set by hand.
 local T=require("tests.harness").suite("HeartGold radio")
 local rom=os.getenv("HEARTGOLD_ROM")
@@ -41,7 +41,7 @@ local function player(more)
   return p
 end
 local function keys(gear,...) for _,key in ipairs({...}) do gear:keypressed(key) end end
-local function run(gear,ticks) for _=1,ticks do gear:update(1/60) end end
+local function run(gear,ticks) for _=1,ticks do gear:update(1/30) end end
 
 -- 1. The cards, and who has a radio.
 do
@@ -67,10 +67,10 @@ do
   local p=gear.player
   eq(p.gearCard,1,"which remembers its card")
   gear=open(p)
-  gear:update(1/60)
+  gear:update(1/30)
   check(gear.radio.active and gear.radio.show and not gear.tuning,"and opens with it")
   gear=open(player({radioCard=false,gearCard=1}))
-  gear:update(1/60)
+  gear:update(1/30)
   check(gear.map,"unless the card is gone")
   -- The old card goes dark first, the new one starts when it can be seen.
   gear=open(player())
@@ -138,7 +138,7 @@ for _,full in ipairs({false,true}) do
     local lines,widest,last=0,0,nil
     local function listen(limit,done)
       for _=1,limit do
-        gear:update(1/60)
+        gear:update(1/30)
         local text=radio.lines[2]
         if text and text~=last then lines,widest=lines+1,math.max(widest,radio.font:width(text)) end
         last=text
@@ -191,7 +191,7 @@ do
   Strip.to(gear,"radio");keys(gear,"z","z","x","x")
   check(r:continue() and r.p.radioX==152 and r.p.radioY==76 and r.p.radioCard,"Continue keeps the card and the dial")
   gear=open(r.p)
-  gear:update(1/60)
+  gear:update(1/30)
   eq(gear.radio.show,"talk","and the station answers at once")
   r.p.radioX="far"
   gear=open(r.p)
@@ -209,7 +209,7 @@ do
     check(gear.radio.show=="talk","Pokémon Talk")
     local last,all=nil,{}
     for _=1,1500 do
-      gear:update(1/60)
+      gear:update(1/30)
       local line=gear.radio.lines[2] or gear.radio.lines[1]
       if line~=last then all[#all+1]=line;last=line end
     end

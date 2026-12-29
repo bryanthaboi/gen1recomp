@@ -123,8 +123,8 @@ Read [Black saves and upgrades](docs/black.md#saves-and-upgrades) before changin
 
 Only the English revisions listed below are accepted. The importer checks the
 SHA-1 before creating any game data. FireRed, LeafGreen, Ruby, Sapphire, and Emerald support is in beta.
-HeartGold has to be the US version and SoulSilver the European English one. The
-US SoulSilver is not accepted yet.
+HeartGold has to be the US version. SoulSilver can be the US or the European
+English one, but importing a US copy has not been tested yet.
 Black is still in development. White is not supported.
 
 | Game | Revision | ROM size | SHA-1 |
@@ -148,6 +148,7 @@ Black is still in development. White is not supported.
 | Sapphire | 1.1 | 16 MiB | `4722efb8cd45772ca32555b98fd3b9719f8e60a9` |
 | Sapphire | 1.2 | 16 MiB | `89b45fb172e6b55d51fc0e61989775187f6fe63c` |
 | HeartGold | US (IPKE) | 128 MiB | `4fcded0e2713dc03929845de631d0932ea2b5a37` |
+| SoulSilver | US (IPGE) | 128 MiB | `f8dc38ea20c17541a43b58c5e6d18c1732c7e582` |
 | SoulSilver | European English, Rev 10 (IPGE) | 128 MiB | `27a25c23aa1c0ecabe48a30a004b96c9dbc97730` |
 | Black | English USA/Europe (IRBO) | 256 MiB | `26ad0b9967aa279c4a266ee69f52b9b2332399a5` |
 

@@ -279,11 +279,11 @@ function Pots:update(dt)
   if self.bag then self.bag:update(dt) end
   local before = self.tick
   Screen.update(self, dt)
-  for _ = before + 1, self.tick do
+  for _ = before + 2, self.tick, 2 do
     if self.sparkles then sparkle(self) end
-    if not self.still then self.moved = (self.moved or 0) + 1 end
-    if not self.still or self.lively then self.cursor = (self.cursor or 0) + 1 end
-    if self.can then self.can.tick = self.can.tick + 1 end
+    if not self.still then self.moved = (self.moved or 0) + 2 end
+    if not self.still or self.lively then self.cursor = (self.cursor or 0) + 2 end
+    if self.can then self.can.tick = self.can.tick + 2 end
   end
 end
 function Pots:draw()
@@ -321,7 +321,7 @@ function Pots:drawLower()
     elseif plant.stage == 2 then self:sprite(common, 6, x, 96, self.moved)
     elseif plant.stage > 2 then self:sprite(grown[plant.berry], plant.stage - 3, x, 96, self.moved) end
   end
-  for i, count in pairs(self.sparkles) do self:sprite(common, 7, left(i) + 27, 88, count) end
+  for i, count in pairs(self.sparkles) do self:sprite(common, 7, left(i) + 27, 88, 2*count) end
   if self.can then self:sprite(common, self.can.pour and 9 or 8, self.can.x, 56, self.can.tick) end
   if not self.picking then
     self:sprite(common, self.plants[self.at].stage > 3 and 3 or 2, 27*self.at, 96, self.cursor)

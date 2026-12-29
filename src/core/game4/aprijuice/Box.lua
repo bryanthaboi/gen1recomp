@@ -416,15 +416,15 @@ end
 function Box:update(dt)
   local before = self.tick
   Screen.update(self, dt)
-  for _ = before + 1, self.tick do
+  for _ = before + 2, self.tick, 2 do
     -- The hand opens and closes, but not while it is told to wait.
-    if self.hand and not self.faint then self.hand.tick = self.hand.tick + 1 end
-    if self.lid then self.lid.tick = self.lid.tick + 1 end
-    if self.more then self.more = self.more + 1 end
+    if self.hand and not self.faint then self.hand.tick = self.hand.tick + 2 end
+    if self.lid then self.lid.tick = self.lid.tick + 2 end
+    if self.more then self.more = self.more + 2 end
     local panel = self.panel
     if panel then
-      if panel.tick then panel.tick = panel.tick + 1 end
-      for i in pairs(panel.arrows) do panel.arrows[i] = panel.arrows[i] + 1 end
+      if panel.tick then panel.tick = panel.tick + 2 end
+      for i in pairs(panel.arrows) do panel.arrows[i] = panel.arrows[i] + 2 end
     end
   end
 end

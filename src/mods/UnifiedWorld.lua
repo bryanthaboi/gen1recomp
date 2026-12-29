@@ -10,7 +10,8 @@ UnifiedWorld.METHODS = {
 }
 
 -- DS games only.
-UnifiedWorld.DS_METHODS = { "describe", "bag", "useItem", "picture", "townMap", "isBusy" }
+UnifiedWorld.DS_METHODS = { "describe", "bag", "useItem", "picture", "townMap", "isBusy",
+  "gear", "openGear", "tuneRadio", "clock", "weeklyEvents" }
 UnifiedWorld.ALL = {}
 
 local METHOD_SET, DS_ONLY = {}, {}
@@ -707,6 +708,9 @@ function UnifiedWorld.new(gameProvider, generation, version, modId, engineRequir
         end
       end
       return handle
+    elseif name == "mapOverview" and generation < 4 and a ~= nil then
+      local here = api:current()
+      if not here or here.mapId ~= a then return nil, "only the map the player is on" end
     elseif name == "canReorderParty" then
       local ok = ready(game, api)
       return ok ~= nil and #partyOf(game) > 1

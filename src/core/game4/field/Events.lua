@@ -290,7 +290,7 @@ local function dispatch(self,kind,a,b,gear,marks)
       if flags[elm] and not before then Phone.trigger(game,Phone.hatched) end
       done()
     end)
-  elseif kind=="starter" then game.choice=1
+  elseif kind=="starter" then self.task=require("src.core.game4.Starter").scene(game)
   elseif kind=="mart" then
     game.menu=require("src.core.game4.Mart").new(game.cart,game.player,function() game.menu=nil end,a)
     game.menu.audio,game.menu.game=game.audio,game
@@ -325,7 +325,7 @@ function Events:update(dt)
   if door and door.clip then door:seek(door.tick+dt*Movement.rate) end
   -- A scripted fade runs beside the script. A fade in removes itself.
   local shade=game.shade
-  if shade then
+  if shade and shade.time then
     shade.time=shade.time+dt
     if not shade.out and shade.time>=shade.length then game.shade=nil end
   end

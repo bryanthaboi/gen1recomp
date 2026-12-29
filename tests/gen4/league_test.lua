@@ -122,7 +122,7 @@ do
   local stock
   r.menu=function(_,menu)
     stock=menu.stock or menu.items or menu.list
-    r.game.menu=nil
+    menu.onClose()
   end
   local real=Mart.new
   local counter

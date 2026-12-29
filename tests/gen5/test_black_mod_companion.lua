@@ -206,4 +206,82 @@ do
   Lifecycle.stepped(g)
   T.same({events["world.stepped"].x,events["world.stepped"].y},{at.x,at.y},"world.stepped too")
 end
+do
+  local here=w:current().mapId
+  local seen,count,maps={},{item=0,hidden=0},0
+  local bad=0
+  for zone=0,426 do
+    local id="ZONE_"..zone
+    local view,why=w:mapOverview(id,{taken=true})
+    if view then
+      maps=maps+1
+      if view.mapId~=id then bad=bad+1 end
+      for _,m in ipairs(view.markers) do
+        if m.kind=="item" or m.kind=="hidden" then
+          count[m.kind]=count[m.kind]+1
+          if seen[m.id] or not m.item or m.count<1 then bad=bad+1 print(m.id,m.item,m.count) end
+          seen[m.id]={id=id,m=m}
+        end
+      end
+    elseif zone~=300 and not why:find("unknown map",1,true) then bad=bad+1 print(id,why) end
+  end
+  T.eq(bad,0,"overviews of other maps")
+  T.check(maps>400 and count.item>150 and count.hidden>100,("%d maps with %d Item Balls and %d hidden items"):format(maps,count.item,count.hidden))
+  T.eq(w:current().mapId,here,"the player stays where they are")
+  T.same(w:mapOverview(here),w:mapOverview(),"the player's own map is the default")
+  local totals={}
+  for zone=0,426 do
+    local view=w:mapOverview("ZONE_"..zone,{detail=true})
+    for y,row in ipairs(view and view.detailRows or {}) do
+      for x=1,#row do
+        local a,b=view.rows[y]:sub(x,x),row:sub(x,x)
+        if a~=b then totals[b]=totals[b] or {} totals[b][zone]=(totals[b][zone] or 0)+1 end
+      end
+    end
+  end
+  for _,letter in ipairs({"g",">","<","v","C"}) do T.check(totals[letter],"a tile with "..letter) end
+  local ball,flag
+  for _,row in pairs(seen) do
+    if row.m.kind=="item" and not row.m.taken and not ball then
+      for _,a in ipairs(g.field:zone(g.field:mapName(tonumber(row.id:match("%d+")))).list) do
+        if row.m.id==row.id.."_obj_"..a.id and a.flag>0 then ball,flag=row,a.flag end
+      end
+    end
+  end
+  local function find(opts)
+    for _,m in ipairs(w:mapOverview(ball.id,opts).markers) do if m.id==ball.m.id then return m end end
+  end
+  T.check(find(),"an Item Ball is there")
+  p.flags[flag]=true
+  T.eq(find(),nil,"and gone once it is taken")
+  local m=find({taken=true})
+  T.check(m and m.taken==true and m.item==ball.m.item,"unless a mod asks for those too")
+  p.flags[flag]=nil
+end
+do
+  local Clock=require("src.core.game5.Clock")
+  local date,season,flags,vars=Clock.date,g.season,p.flags,p.vars
+  local function at(wday,hour,s) g.season=s Clock.date=function() return {month=s,wday=wday+1,hour=hour,min=5} end end
+  local function event(id) for _,row in ipairs(w:weeklyEvents()) do if row.id==id then return row end end end
+  p.flags,p.vars={},setmetatable({},{__index=vars})
+  p.vars[0x40a4]=0
+  at(2,18,3)
+  T.same(w:clock(),{weekday=2,hour=18,minute=5,period="EVENING",season="AUTUMN"},"the clock")
+  local cone=event("CASTELIACONE")
+  T.same({cone.state,cone.item,cone.mapId,cone.seasons},{"open","CASTELIACONE","ZONE_33",{"SPRING","SUMMER","AUTUMN"}},"Casteliacones on a Tuesday")
+  T.same({event("ROYAL_UNOVA").state,event("BLACK_EMPIRE").state},{"locked","locked"},"what the story holds back")
+  at(2,18,4)
+  T.eq(event("CASTELIACONE").state,"later","not in winter")
+  p.flags[0x960],p.vars[0x40a4]=true,1
+  T.eq(event("ROYAL_UNOVA").state,"open","the cruise in the evening")
+  p.flags[0xac2]=true
+  T.eq(event("ROYAL_UNOVA").state,"done","once a day")
+  at(5,18,1)
+  T.same({event("MUSHARNA").state,event("MUSHARNA").species,event("BLACK_EMPIRE").state,event("ANVILLE_TRADERS").state},
+    {"open","MUSHARNA","open","later"},"Friday")
+  T.check(event("CAFE_WAREHOUSE").item=="SODA_POP" and #event("CAFE_WAREHOUSE").place>0,"Wednesday's drink")
+  Clock.date,g.season,p.flags,p.vars=date,season,flags,vars
+  local none,why=w:gear()
+  T.check(none==nil and why:find("Black",1,true),tostring(why))
+end
 T.finish("Black companion calls")

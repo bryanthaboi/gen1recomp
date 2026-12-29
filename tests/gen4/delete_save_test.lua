@@ -45,7 +45,7 @@ local function title(tick)
   game.title=setmetatable({mode="title",index=1,since=0},Title)
   return game
 end
-local function run(game,n) for _=1,n or 1 do game.time=game.time+1/60 game.title:update(game,1/60) end end
+local function run(game,n) for _=1,n or 1 do game.time=game.time+1/30 game.title:update(game,1/30) end end
 local combo={"x","tab","up"}
 local function hold(keys) for _,key in ipairs(keys) do Input:keypressed(key) end end
 local function release() for _,key in ipairs(combo) do Input:keyreleased(key) end end
@@ -134,5 +134,13 @@ do
   play(start(),{{"up","z"},{"up","z"}})
   eq(kept(),nil,"and can be deleted without a restart")
   T.same(play(start(),{{"up","z"},{"up","z"}}),pages,"with nothing left it says the same")
+end
+-- The ink of a message is the one its screen loads: 11/31 and 10/31 for its red.
+for name,red in pairs({["field.Saving"]=11,["title.Delete"]=11,Signature=10}) do
+  local ink
+  local screen=setmetatable({cart=cart,art={},hud={},player={},message={text="A",width=27},
+    ui={partyMessage=function(_,_,_,_,_,colors) ink=colors end}},require("src.core.game4."..name))
+  screen:drawMessage(4)
+  eq(math.floor(ink.color[1]*31+0.5),red,name.." has its own ink")
 end
 T.finish()

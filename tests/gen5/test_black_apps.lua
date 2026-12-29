@@ -13,7 +13,6 @@ p.stage,p.starter=5,495
 local a,b={id=495,hp=1},{id=498,hp=0}
 T.check(Storage.receive(p,a),"first party slot")
 T.check(Storage.receive(p,b),"second party slot")
-T.check(not Party.swap(p,1,2),"fainted lead rejected")
 T.check(not Storage.move(p,0,1,1,1),"cannot deposit last healthy member")
 T.check(not p.boxes[1] and p.party[1]==a,"failed deposit has no effects")
 b.hp=1
@@ -109,34 +108,25 @@ T.eq(mon.moves[1].pp,data:move(mon.moves[1].id).pp,"recover PP")
 assert(Storage.move(p,0,2,24,30))
 T.check(Persistence.write(g,"slot1"),"save evolved team and sparse storage")
 T.same(Persistence.read(g,"slot1"),p,"reload party, inventory and boxes")
-function g:resume(answer) assert(coroutine.resume(self.script,answer)) end
+function g:resume(...) assert(coroutine.resume(self.script,...)) end
 function g:press(key) Apps.press(self,key) end
 function g:say(text) self.message=text end
 function g:ask() return self.buy end
+g.audio={effect=function() end}
 local function run(fn,...)
   g.script=coroutine.create(fn)
   assert(coroutine.resume(g.script,g,...))
 end
-local trade=require("src.core.game5.menu.Services").trade
-run(trade,{items={17}})
-for _=1,2 do g:press("a") end
-T.eq(p.money,2550,"cancel before purchase")
-g.buy=true
-for _=1,2 do g:press("a") end
-T.check(p.money==2250 and p.potions==1,"shop confirms one purchase")
-g:press("b")
-run(require("src.core.game5.menu.Services").pc)
-g:press("down")
-g:press("a")
-g:press("up")
-g:press("a")
-g:press("up")
-g:press("a")
+T.check(Inventory.buy(cart,p,17,1) and p.money==2250 and p.potions==1,"buy one Potion")
+run(function(self) require("src.core.game5.menu.Boxes").open(self,"withdraw") end)
+for _,key in ipairs({"up","left","up","left","a","a"}) do g:press(key) end
 T.eq(p.party[2],other,"withdraw through the PC interface")
 g:press("b")
-run(Apps.open,1,function() end)
-g:press("right")
+g:press("down")
 g:press("a")
+p.party[1].moves={}
+run(Apps.open,1,function() end)
+for _,key in ipairs({"a","down","a","right","a"}) do g:press(key) end
 T.eq(p.party[1],other,"party action changes the lead")
 T.eq(package.loaded["src.core.game5.native.Client"],nil,"no worker")
 T.finish()

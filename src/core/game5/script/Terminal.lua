@@ -1,16 +1,10 @@
 -- The counters of the Global Terminal, script member 870.
 local Terminal = {}
-local DESK, ART, WAIT, INSIDE = 870, "a/0/9/6", 6, 0x966
+local DESK, WAIT, INSIDE = 870, 6, 0x966
 local LAUNCHER = 19
 local KINDS = { [0] = "Videos", "Photos" }
 
 local function later(s) s.g:say((s.g.text:get(471, WAIT, true):gsub("{b%x%x%x:%d+}", ""))) end
-local function closed(count)
-  return function(s)
-    for _ = 1, count do s:value() end
-    later(s)
-  end
-end
 
 -- The player goes through the door of member 855, entries 6 and 7.
 function Terminal.walk(s, inside)
@@ -25,12 +19,18 @@ function Terminal.install(C)
     s:write(s:word(), 1)
   end
   C[0xdb] = function() end
-  C[0x162] = function(s)
-    local ok, why = pcall(s.g.cart.archive, s.g.cart, ART)
-    if not ok then return s.g:say((tostring(why):gsub("^.-:%d+: ", ""))) end
-    s.limit.committed = true
-    require("src.core.game5.gts.App").open(s.g)
+  local function desk(name)
+    return function(s)
+      local kind = require("src.core.game5.gts." .. name)
+      for _, path in ipairs({ kind.archive, kind.globes }) do
+        local ok, why = pcall(s.g.cart.archive, s.g.cart, path)
+        if not ok then return s.g:say((tostring(why):gsub("^.-:%d+: ", ""))) end
+      end
+      s.limit.committed = true
+      kind.open(s.g)
+    end
   end
+  C[0x162] = desk("App")
   local rules = C[0x1ba]
   C[0x1ba] = function(s)
     if s.member ~= DESK then return rules(s) end
@@ -47,7 +47,7 @@ function Terminal.install(C)
     local kind = KINDS[s:value()]
     if not kind or require("src.core.game5.global." .. kind).open(s.g) == false then later(s) end
   end
-  C[0x166] = closed(0)
+  C[0x166] = desk("Talks")
 end
 
 return Terminal

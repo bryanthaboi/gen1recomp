@@ -68,9 +68,12 @@ local FIELDS = {
   menu = { choice = true }, move = { slot = true }, target = { target = true },
   back = {}, safari = { action = true }, mimic = { index = true },
 }
+local DS_FIELDS = {
+  switch = { slot = true }, item = { item = true, slot = true, move = true },
+}
 local MENU = { fight = true, party = true, item = true, run = true }
 
-local function intentCopy(intent, last)
+local function intentCopy(intent, last, ds)
   last = last or 3
   if type(intent) ~= "table" or getmetatable(intent) ~= nil then
     return nil, "intent must be a plain table"
@@ -81,7 +84,7 @@ local function intentCopy(intent, last)
   if not integer(intent.revision, 1, 9007199254740991) then
     return nil, "invalid battle revision"
   end
-  local fields = type(intent.kind) == "string" and FIELDS[intent.kind]
+  local fields = type(intent.kind) == "string" and (FIELDS[intent.kind] or ds and DS_FIELDS[intent.kind])
   if not fields then return nil, "unknown battle intent" end
   for key in pairs(intent) do
     if key ~= "id" and key ~= "revision" and key ~= "kind" and not fields[key] then
@@ -92,6 +95,13 @@ local function intentCopy(intent, last)
   if kind == "menu" and (type(intent.choice) ~= "string" or not MENU[intent.choice]) then
     return nil, "unknown battle menu choice"
   elseif kind == "move" and not integer(intent.slot, 1, 4) then
+    return nil, "invalid move slot"
+  elseif kind == "switch" and not integer(intent.slot, 1, 6)
+      or kind == "item" and intent.slot ~= nil and not integer(intent.slot, 1, 6) then
+    return nil, "invalid party slot"
+  elseif kind == "item" and type(intent.item) ~= "string" then
+    return nil, "item must be an item id"
+  elseif kind == "item" and intent.move ~= nil and not integer(intent.move, 1, 4) then
     return nil, "invalid move slot"
   elseif kind == "target" and not integer(intent.target, 0, last) then
     return nil, "target must be a battler id 0-" .. last

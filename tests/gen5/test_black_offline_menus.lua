@@ -30,6 +30,24 @@ local function press(...)
   for i=1,select("#",...) do g:press(select(i,...)) end
 end
 local function menu(i) g:event(Apps.open,i,function() end) end
+local function row(label)
+  for i,entry in ipairs(g.service.rows) do
+    if type(entry)=="table" and entry.label==label then 
+      g.service.menu=i
+      press("a")
+      for _=1,8 do g:step(1/60) end
+      return
+    end
+  end
+  error("no row "..label)
+end
+local function home()
+  for _=1,60 do
+    if not g.script then return end
+    if g.mode=="services" then press("b") end
+    if g.script then g:step(1/60) end
+  end
+end
 local function choose(label)
   for i,row in ipairs(g.service.rows) do
     if row==label then
@@ -43,8 +61,8 @@ end
 local first,second=mon.moves[1],mon.moves[2]
 first.pp=2
 menu(1)
-press("select")
-choose("Summary")
+press("a")
+row("SUMMARY")
 local Summary=require("src.core.game5.menu.Summary")
 T.check(g.service.screen==Summary and g.service.mon==mon and g.service.page==0,"Summary opens on the info page")
 press("right","a")
@@ -57,20 +75,23 @@ press("a","down","a")
 T.check(mon.moves[2]==first and mon.moves[1]==second and mon.moves[2].pp==2,"swap entire move slots")
 press("b")
 T.check(g.service and not g.service.select,"B leaves the move list first")
-press("b")
+home()
 T.check(not g.script and g.mode=="field","summary returns to field")
 
-g:event(require("src.core.game5.menu.Services").pc)
-choose("Deposit")
-press("a","a")
+local function boxes(mode)
+  g:event(function() require("src.core.game5.menu.Boxes").open(g,mode) end)
+end
+boxes("deposit")
+press("a","a","a")
 T.check(p.boxes[1][1]==mon and p.party[1]==other,"deposit the selected Pokémon")
-choose("Summary")
-press("a","a")
+press("b","down","a")
+boxes("withdraw")
+press("a","down","a")
 T.eq(g.service.mon,mon,"boxed summary shows the stored Pokémon")
 press("right","a","a","down","a","b","b")
 T.check(p.boxes[1][1].moves[1]==first and p.party[1]==other,"reorder in box without withdrawing")
-choose("Withdraw")
-press("a","a","b")
+press("up","a","b","down","a")
+T.check(not g.script,"B asks before it leaves the Boxes")
 T.check(p.party[2]==mon and not p.boxes[1][1],"withdraw keeps changes")
 
 local data=b.data
@@ -256,8 +277,8 @@ mon.nature=3 -- Adamant
 mon.status=1 -- PAR
 mon.moves={{id=489,pp=17},{id=348,pp=12}} -- Coil (0 power, 0 acc), Leaf Blade
 menu(1)
-press("right","select")
-choose("Summary")
+press("right","a")
+row("SUMMARY")
 local words
 local quiet=function() end
 g.summaryArt=setmetatable({footer={},colors=setmetatable({},{__index=function() return {r=0,g=0,b=0} end})},
@@ -316,38 +337,35 @@ p.ready={}
 View.tap(g,130,178)
 T.eq(p.ready[1],7,"the box puts the page on the Ready list")
 View.tap(g,240,178)
+home()
 T.eq(g.mode,"field","Back tap closes Summary")
 
 -- Fainted status displays FNT in Summary, and boxed Egg is safe in PC Summary.
 other.hp=0
 p.boxes[1]={[2]={id=495,level=1,exp=0,iv=0,hp=0,maxHp=12,moves={{id=33,pp=35}},egg=true}}
-g:event(require("src.core.game5.menu.Services").pc)
-choose("Summary")
-press("a","down","a")
+boxes("withdraw")
+press("right","a","down","a")
 T.check(g.service.mon.egg and g.service.page==0,"boxed Egg opens its own page")
 press("right")
 T.eq(g.service.page,0,"an Egg has one page")
 shown()
 T.check(words:find("Egg Watch",1,true),"boxed Egg shows the Egg Watch")
-press("b","b")
+press("b","b","b","down","a")
 menu(1)
-press("select")
-choose("Summary")
+press("a")
+row("SUMMARY")
 T.eq(g.service.mon,other,"a fainted Pokémon has a Summary")
-press("b")
+home()
 other.hp=other.maxHp
 
--- Fly stays at row 4 in party submenu per upstream 085a7c8c, with Summary and field moves after.
 p.badges[1]=true
 mon.moves={{id=15,pp=30},{id=19,pp=15}} -- Cut + Fly
 menu(1)
-press("right","select")
-T.eq(g.service.rows[4],"Fly","Fly stays at row 4 with field moves present")
-T.eq(g.service.rows[5],"Summary","Summary follows Fly")
-T.eq(g.service.rows[6],"Cut","field moves follow Summary")
-press("down","down","down")
-T.check(g.service.index==4 and g.service.rows[g.service.index]=="Fly","3x down selects Fly at row 4")
-press("b")
+press("right","a")
+T.eq(g.service.rows[1].label,"Cut","field moves come first")
+T.eq(g.service.rows[2].label,"Fly","in the order of the moves")
+T.eq(g.service.rows[3].label,"SUMMARY","then SUMMARY")
+home()
 
 -- Vitamins & Wings: authentic stat-boost message via Apps.useItem, all 6 wings, >100 vitamin rejection,
 -- Pretty Wing non-usable, Egg rejection, Luxury Ball + Soothe Bell friendship bonuses.
@@ -394,26 +412,24 @@ T.check(Inventory.use(data,p,53,2,2),"PP Max boosts Leaf Blade")
 T.check(mon.moves[2].ppUps==3 and mon.moves[2].pp==21 and data:pp(mon.moves[2])==24,"PP Max raises max PP to +60%")
 g.answer=true
 menu(1)
-press("right","select")
-choose("Summary")
+press("right","a")
+row("SUMMARY")
 press("right")
 shown()
 T.check(words:find("6\n/\n24",1,true) and words:find("21\n/\n24",1,true),"Summary shows PP-Up boosted max PP")
 press("a","a","down","a","b","b")
+home()
 T.check(mon.moves[1].id==348 and mon.moves[1].pp==21 and mon.moves[1].ppUps==3,"party reorder preserves PP Max slot")
 T.check(mon.moves[2].id==21 and mon.moves[2].pp==6 and mon.moves[2].ppUps==1,"party reorder preserves PP Up slot")
 p.boxes[1]={}
 assert(Storage.move(p,0,2,1,1))
-g:event(require("src.core.game5.menu.Services").pc)
-choose("Summary")
-press("a","a")
-press("right")
+boxes("withdraw")
+press("a","down","a","right")
 shown()
 T.check(words:find("21\n/\n24",1,true) and words:find("6\n/\n24",1,true),"boxed Summary shows PP-Up boosted max PP")
 press("a","a","down","a","b","b")
 T.check(p.boxes[1][1].moves[1].id==21 and p.boxes[1][1].moves[1].ppUps==1,"box reorder preserves PP Up slot")
-choose("Withdraw")
-press("a","a","b")
+press("up","a","b","down","a")
 T.check(p.party[#p.party]==mon,"withdrawn mon keeps PP Up order")
 assert(Persistence.write(g,"slot2"))
 local reloaded=assert(Persistence.read(g,"slot2"))

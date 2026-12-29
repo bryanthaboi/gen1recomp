@@ -4,6 +4,7 @@ local Chatot=require("src.core.game4.Chatot")
 local Screen=require("src.core.game4.mail.Screen")
 local Art=require("src.core.game4.UiArt")
 local MicTest=Screen.class()
+MicTest.pace=1 -- overlay_mic_test.c:644
 local g=love and love.graphics
 local path,bank="a/1/7/6",234
 local function art(first) return {path=path,colors=first,tiles=first+1,cells=first+2,anims=first+3} end

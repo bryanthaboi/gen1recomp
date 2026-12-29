@@ -83,7 +83,7 @@ local function message(g,lines,limit)
   local system=voice(g)=="system"
   local top=high(g) and 0 or 144
   local field=g.background=="field"
-  local x=(g.evolution or g.stage) and 8 or field and 16 or 12
+  local x=(g.evolution or g.stage or field and g.mode=="name") and 8 or field and 16 or 12
   local age=limit and g.pageAt and floor((g.time-g.pageAt)*60+1e-6) or 8
   if g.mode=="closeText" then age=math.max(0,7-floor((g.time-g.since)*60+1e-6)) end
   -- ov021 TALKMSGWIN_UpdateBalloon opens in quarters from the speaker's
@@ -455,7 +455,7 @@ local function application(g)
   elseif m=="menu" or m=="field" and g.menu.closeAt then g.menu:draw(p,g.time)
   elseif m=="options" then g.options:draw(p,g.time)
   elseif m=="party" then
-    g.battle:drawParty(p,g.cursor,g.time,g.partyPrompt or g.usingPotion and g.text:get(157,13) or "A Lead   Select More")
+    g.battle:drawParty(p,g.cursor,g.time,g.partyPrompt or g.text:get(157,g.usingPotion and 13 or 9))
   elseif m=="services" then require("src.core.game5.menu.Services").draw(g)
   elseif m=="bag" then inventory(g)
   elseif m=="dex" and (g.dex or g.dexDetail) then require("src.core.game5.Dex").draw(g)
@@ -647,7 +647,6 @@ function View.tap(g,x,y)
   elseif m=="words" then return g:acceptWords(g.words:tap(x,y))
   elseif m=="services" then return require("src.core.game5.menu.Services").tap(g,x,y)
   elseif m=="party" then
-    if not g.usingPotion and x<184 and y>=160 then return g:press("select") end
     local slot=g.battle:partyTap(x,y)
     if not slot then return g:press("b") end
     if not g.player.party[slot] then return end

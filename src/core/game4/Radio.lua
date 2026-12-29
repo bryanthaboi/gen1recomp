@@ -12,11 +12,10 @@ local Preferences = require("src.core.game4.Preferences")
 local Profile = require("src.core.game4.Profile")
 local Sound = require("src.core.game4.field.Sound")
 local Swarm = require("src.core.game4.field.Swarm")
+local Widgets = require("src.core.game4.battle.Widgets")
 local Radio = {}
 Radio.__index = Radio
 local path = "a/1/4/7"
-local white = {color={1,1,1}, shadow={0.48,0.48,0.48}}
-local right = {color=white.color, shadow=white.shadow, align="right"}
 
 -- The dial in screen pixels: its middle and size, and the stations with the
 -- radius that still catches them. Within 4 pixels there is no static. A station
@@ -56,11 +55,25 @@ local function stations(p)
   return johto
 end
 
+-- What can be heard here, as {id, name, show}. A station with several shows
+-- keeps the name of its first as its ID.
+function Radio.heard(p,text,playing)
+  local list,found = {},false
+  for i,s in ipairs(stations(p)) do
+    local show = s[4][os.date("*t").hour%#s[4]+1]
+    local x,y = p.radioX or -1,p.radioY or -1
+    local on = playing and not found and (x-s[1])^2+(y-s[2])^2 <= s[3]*s[3]
+    found = found or on
+    list[i] = {id=s[4][1],name=text:message(Radio.shows[show].bank,0),show=show,playing=on and true or false}
+  end
+  return list
+end
+
 local function within(x,y,spot,r)
   return (x-spot[1])^2 + (y-spot[2])^2 <= r*r
 end
 
--- Shows run as coroutines, one resume per 60 Hz tick.
+-- Shows run as coroutines, one resume per tick.
 local function wait(ticks) for _=1,ticks do coroutine.yield() end end
 
 -- RadioShow_DelayAndScrollLine: what comes next is printed with the last step.
@@ -254,6 +267,8 @@ local shows = {
   signal={bank=409,song=1093,bare=true,forever=function() while true do wait(1) end end},
 }
 
+Radio.shows = shows
+
 -- What the commercials wait for (COMM_UNLOCK_*). The Pokédex comes long before
 -- the radio.
 local waits = {[2]=ecruteak,[3]=cianwood,[4]=olivine,[5]=clear,[6]=vermilion,[7]=power}
@@ -288,7 +303,7 @@ local function finish(self)
 end
 
 -- SEQ_GS_RADIO_JINGLE. Without sound it takes as long as with it.
-local jingle,length = 1098,455
+local jingle,length = 1098,228
 local function playJingle(self)
   song(self,jingle)
   local audio = self.gear.audio
@@ -383,6 +398,19 @@ function Radio:leave()
   self.active,self.station,self.thread,self.drag = false,nil,nil,nil
 end
 
+-- The needle straight to a station, or the radio off without one.
+function Radio:tune(id)
+  self:enter()
+  for _,s in ipairs(id and self.stations or {}) do
+    if s[4][1] == id then
+      self.x,self.y = s[1],s[2]
+      listen(self)
+      break
+    end
+  end
+  self:leave()
+end
+
 local function snap(self,button)
   self.button,self.lit = button,button
   self.x,self.y = johto[button][1],johto[button][2]
@@ -431,7 +459,7 @@ local function move(self)
 end
 
 function Radio:update(dt)
-  self.time,self.ticks = self.time+dt,self.ticks+dt*60
+  self.time,self.ticks = self.time+dt,self.ticks+dt*30 -- src/main.c:95
   while self.ticks >= 1-1e-6 do
     self.ticks = self.ticks-1
     move(self)
@@ -447,6 +475,12 @@ local function load(self)
   self.parts = Art.screen(cart,path,16+skin,22+skin,10+skin,{height=304})
   self.face,self.bright = quad(0,0,256,192,256,304),quad(32,192,32,32,256,304)
   self.box,self.caption = quad(0,112,256,80,256,192),quad(0,144,256,48,256,192)
+  -- src/application/pokegear/radio/radio_show.c:235
+  local function ink(id,align)
+    local colors = Widgets.colors(cart,path,id)
+    return {color=colors[1],shadow=colors[2],align=align}
+  end
+  self.titleInk,self.ink,self.hostInk = ink(10+skin),ink(4+skin),ink(10+skin,"right")
   self.dial = {}
   for i=0,4 do self.dial[i] = Art.cell(cart,path,1,2,i,0) end
 end
@@ -460,7 +494,7 @@ local function script(self)
   g.intersectScissor(ax,ay,bx-ax,by-ay)
   for i=1,2 do
     local line,y = self.lines[i],136+16*i-self.scroll
-    if line and y > 136 then self.font:draw(line,16,y,white) end
+    if line and y > 136 then self.font:draw(line,16,y,self.ink) end
   end
   g.pop()
 end
@@ -472,7 +506,7 @@ function Radio:drawPanel()
   g.setColor(1,1,1,1)
   g.draw(self.panel,self.box,0,112)
   script(self)
-  if self.host then self.font:draw(self.host,32,128,white) end
+  if self.host then self.font:draw(self.host,32,128,self.ink) end
 end
 
 -- With one screen the bar on top also names the host, and the show takes the
@@ -489,9 +523,9 @@ function Radio:draw(single)
   -- The rings widen from the needle after a pause at each start.
   local t = math.floor(self.time*60)%60
   self.dial[t < 36 and 0 or math.floor((t-36)/6)+1](self.x,self.y)
-  if self.title then self.font:draw(self.title,single and self.host and 16 or 40,8,white) end
+  if self.title then self.font:draw(self.title,single and self.host and 16 or 40,8,self.titleInk) end
   if not single then return end
-  if self.host then self.font:draw(self.host,240,8,right) end
+  if self.host then self.font:draw(self.host,240,8,self.hostInk) end
   if not self.gear.tuning then return end
   g.setColor(0,0,0)
   g.rectangle("fill",0,144,256,48)

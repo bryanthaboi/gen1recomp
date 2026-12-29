@@ -155,7 +155,7 @@ return function(game)
     assert(fs.write("mods/ds_layers/" .. file, f:read("*a")))
     f:close()
   end
-  require("src.mods.DSHost").start(game, gen == 4 and "heartgold" or "black")
+  require("src.mods.DSHost").start(game, require("src.core.GameVersion").get())
   local out = game.mods and game.mods.exports.ds_layers
   check(out ~= nil, "the test mod loads")
   if not out then return love.event.quit(1) end
