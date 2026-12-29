@@ -8,6 +8,7 @@ local pairsByZone={
   [32]={entry=1,first=0x16,start=0x1c,resume=0x20},
   [33]={entry=2,first=0xd3,start=0xfc,resume=0x100},
   [34]={entry=1,first=0x0e,start=0x0e,resume=0x12},
+  [254]={entry=3,first=0xf6,start=0x151,resume=0x21d,restore=0x1d4},
 }
 
 local function check(g,z)
@@ -22,8 +23,9 @@ local function check(g,z)
     assert(hooks.u16(offset)==5-i and hooks.u16(offset+2)==entry,
       "unmatched street setup hooks")
     local target=entry*4+r.s32(entry*4-4)
-    assert(target==(i==1 and pair.first or pair.resume)
-      and r.u16(at)==0x134 and r.u16(at+2)==2,"invalid street setup")
+    local nextOp=z.id==254 and i==1 and 9 or 2
+    assert(target==(i==1 and pair.first or pair.restore or pair.resume)
+      and r.u16(at)==0x134 and r.u16(at+2)==nextOp,"invalid street setup")
   end
   return pair
 end
@@ -77,6 +79,16 @@ end
 function Streets.restore(g)
   local z=g.field:zone(g.player.map)
   if not z or not pairsByZone[z.id] then Streets.clear(g) return true end
+  -- Member 508 e4 checks the weekday and time band stored by e5 on
+  -- entry. A reload must not run e5 and reset the trainer pair.
+  if z.id==254 then
+    local vars=g.player.vars
+    if (vars[0x40a4] or 0)==0 or vars[0x4000]~=5 or
+        (vars[0x4001]~=2 and vars[0x4001]~=3) then
+      Streets.clear(g)
+      return true
+    end
+  end
   local ok,err=pcall(check,g,z)
   if not ok then
     Streets.clear(g)

@@ -916,6 +916,42 @@ if path then
         and p.vars[0x409f]==1,game.scriptError or "return from castle")
     end
   end
+  do
+    local game=session()
+    local p=game.player
+    p.map,p.x,p.y,p.dir="zone:16",644,586,"up"
+    p.vars[0x4092],p.vars[0x409f],p.vars[0x409d]=6,1,2
+    p.flags[563]=true
+    T.check(Story.step(game,{x=644,y=587}),"museum return")
+    local actor
+    for _=1,320 do
+      if not game.script then break end
+      if game.mode=="departure" then
+        actor=field.departure.id
+        game.time=game.since+game.duration
+        Scenes.update(game,game.duration)
+      elseif Scenes.active(game.mode) then Scenes.update(game,1/60,true)
+      else game:resume(true) end
+    end
+    T.check(actor==11 and not game.script and not game.scriptError and p.flags[739] and p.flags[614]
+      and p.vars[0x4092]==7,game.scriptError or "Route 8 unlock on museum return")
+    field:clearAnimation()
+    p.map,p.x,p.y,p.dir="zone:254",16,50,"up"
+    p.party[1].hp=30
+    T.check(Story.step(game),"bridge encounter")
+    game:finish()
+    T.check(not game.scriptError and p.vars[0x40a4]==1 and p.flags[838] and p.flags[806],
+      game.scriptError or "bridge actors leave")
+    p.defeatedTrainers={[543]=true,[544]=true,[545]=true}
+    p.flags[0xac0]=nil
+    p.y=158
+    game:event(function() T.check(Script.enter(game,field:zone(p.map)),"bridge re-entry") end)
+    game:finish()
+    T.check(not p.defeatedTrainers[544] and not p.defeatedTrainers[545] and p.defeatedTrainers[543],
+      "bridge rematches affect only the designated trainers")
+    Story.clearStreet(game)
+    field:clearAnimation()
+  end
   for i=1,6 do
     local game=session()
     local p=game.player

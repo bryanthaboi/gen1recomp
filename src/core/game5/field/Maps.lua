@@ -42,6 +42,7 @@ end
 local winterBlocks = {
   [113]={[64]=194,[65]=195,[66]=196}, -- Icirrus
   [205]={[67]=197},                   -- tower approach
+  [345]={[68]=198,[69]=199},          -- Route 8
 }
 function Maps.cell(z,cx,cy,season,selector)
   local m = season==4 and z.winter or z.matrix

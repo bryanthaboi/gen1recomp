@@ -133,7 +133,7 @@ end
 
 function IceGym.uses(p)
   return p.map==map or p.map==storage or
-    (p.season==4 and p.map=="zone:113")
+    (p.season==4 and (p.map=="zone:113" or p.map=="zone:345"))
 end
 
 local function nextFloor(field,p,x,y,dir)

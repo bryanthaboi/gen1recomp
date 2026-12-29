@@ -507,7 +507,9 @@ local function play(s,scene,id,param)
 end
 C[0x1a1]=function(s)
   local id=s:value()
-  assert(s.member==316 and s.entry==5 and id==4,"unsupported departure")
+  local relic=s.member==316 and s.entry==5 and id==4
+  local museum=s.member==32 and s.entry==12 and id==11
+  assert(relic or museum,"unsupported departure")
   play(s,require("src.core.game5.field.RelicExit"),id)
   for _,actor in ipairs(s.g.field:pose(s.g.player).list) do
     if actor.id==id then actor.hidden=true return end

@@ -4,7 +4,7 @@
 -- BLACK_CHECKPOINT also accepts the third, fifth, sixth and seventh Gym
 -- exits, the cave exit and the Icirrus Center exit before the seventh Gym.
 -- The mountain crossing uses the winter map. After the summit, the
--- tower exit and the Fly landing in Nimbasa are also accepted.
+-- tower exit, Fly landing in Nimbasa and castle return are also accepted.
 local checkpoint,rom=os.getenv("BLACK_CHECKPOINT"),os.getenv("BLACK_ROM")
 if not rom then return end
 love=require("tests.love_stub")
@@ -191,6 +191,11 @@ local input={
   press=press,wait=wait,tick=tick,walk=walk,check=check,save=save,talk=talk,useOnLead=useOnLead,
   fought=fought,awaitMode=awaitMode,
 }
+local function afterCastle()
+  require("tests.support.black_late")(g,input)
+  g:reset()
+  print("PASS Black through Tubeline Bridge")
+end
 local function afterTower()
   require("tests.support.black_late")(g,input)
   g:reset()
@@ -199,8 +204,7 @@ local function afterTower()
   continueGame()
   assert(g.player.map=="zone:158" and g.player.x==61 and g.player.y==32)
   assert(g.player.vars[0x409f]==1)
-  g:reset()
-  print("PASS Black through the castle return and Continue")
+  return afterCastle()
 end
 local function late()
   require("tests.support.black_late")(g,input)
@@ -217,6 +221,10 @@ local function middle()
   if g.player.season==4 then return late() end
   g:reset()
   print("PASS Black through the sixth Gym exit")
+end
+if checkpoint and g.player.map=="zone:158" and g.player.x==61 and g.player.y==32
+    and g.player.badges[7] and g.player.vars[0x409f]==1 then
+  return afterCastle()
 end
 if checkpoint and g.player.badges[7] and g.player.vars[0x40a7]==9 and (
     g.player.map=="zone:205" or g.player.map=="zone:62" and g.player.x==406 and g.player.y==469) then

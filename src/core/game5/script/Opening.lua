@@ -9,6 +9,7 @@ local starter = {[495]=0,[498]=1,[501]=2}
 -- changes from the first reveal onward, including an absent flag.
 local visitors={
   ["zone:107"]={flag=804,var=0x4099,reveal=2}, -- 216 e5, then 214 e13
+  ["zone:254"]={flag=838,var=0x40a4,reveal=1}, -- 866 +0x226, then 508 e12
   ["zone:342"]={flag=780,var=0x40d2,reveal=1}, -- 866 +0x475, then 684 e4
 }
 local function initialVisitor(p,v)

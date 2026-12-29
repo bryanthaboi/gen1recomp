@@ -139,6 +139,12 @@ shortcut directly from source and packaged builds.
   the player at Desert Resort (61, 32) with the return event complete.
   Prepared checks covered walking and running on pit rims, taps,
   ledges, blocked landings, save recovery and an interrupted exit.
+* **Nacrene to Tubeline Bridge.** The player returned to Nacrene
+  Museum and unlocked the Route 8 crossing. After flying to Icirrus,
+  the player crossed the ice in winter, beat the rival, completed
+  the bridge meeting and saved and reloaded just beyond the east
+  gate. Prepared checks covered slide stops, both bridge entrances
+  and restoring bridge crowds without resetting trainer wins.
 * **Battle presentation, formations and offline activities.** Targeted
   LuaJIT and LÖVE checks verified form, gender and shiny Pokémon sprites
   (`60` distinct form blocks in `a/0/0/4`), trainer portraits (`0..94`
@@ -172,8 +178,8 @@ shortcut directly from source and packaged builds.
 
 ## Known limits and remaining gaps
 
-* **Campaign frontier.** The verified route ends at Desert Resort
-  after leaving Relic Castle. Other seasons on Twist
+* **Campaign frontier.** The verified route ends at the start of
+  Route 9, east of Tubeline Bridge. Other seasons on Twist
   Mountain, the eighth badge, the Pokémon League, both credits
   sequences and postgame remain unverified.
 * **Raw `.sav` files.** Existing 512 KiB cartridge `.sav` files are not

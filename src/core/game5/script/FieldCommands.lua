@@ -112,6 +112,15 @@ return function(C)
     s:write(s:word(),date.month)
     s:write(s:word(),date.day)
   end
+  C[0xcd]=function(s)
+    -- ARM9 0x020113f0 selects a 24-byte row by season.
+    local d=require("src.core.game5.Clock").date(s.g.player)
+    local season=s.g.season or s.g.player.season or (d.month-1)%4+1
+    local limits=({{5,10,17,20},{4,9,19,21},{6,10,17,20},{7,11,17,19}})[season]
+    local period=0
+    for _,hour in ipairs(limits) do if d.hour>=hour then period=period+1 end end
+    s:write(s:word(),(period+4)%5)
+  end
   C[0xcf]=function(s)
     s:write(s:word(),require("src.core.game5.Clock").date(s.g.player).wday-1)
   end

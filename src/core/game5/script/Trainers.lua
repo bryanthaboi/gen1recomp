@@ -141,6 +141,12 @@ function Trainers.install(C)
     p.defeatedTrainers=p.defeatedTrainers or {}
     p.defeatedTrainers[id]=true
   end
+  C[0x96]=function(s)
+    local id=s:value()
+    assert(s.member==508 and s.entry==5 and (id==544 or id==545),"unsupported trainer reset")
+    local wins=s.g.player.defeatedTrainers
+    if wins then wins[id]=nil end
+  end
   C[0x97]=function(s)
     local id=s:value()
     s:write(s:word(),defeated(s.g.player,id) and 1 or 0)

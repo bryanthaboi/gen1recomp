@@ -592,7 +592,102 @@ local function throughCastle(g,input)
   save()
 end
 
+local function throughBridge(g,input)
+  local walk,talk,press,wait=input.walk,input.talk,input.press,input.wait
+  local check,save=input.check,input.save
+  -- Follow the same ice stops as a tap, one ordinary directional input
+  -- per step or slide. Wait for encounters and scripts after each input.
+  local function iceWalk(x,y)
+    local p=g.player
+    local target={map=p.map,x=x,y=y}
+    local route=require("src.core.game5.field.Route").plan(g,target)
+    assert(route and not route.short,"unreachable "..x..","..y.." in "..p.map)
+    for i=2,#route.nodes do
+      local node=route.nodes[i]
+      press(node.dir)
+      wait()
+      assert(p.map==target.map and p.x==node.x and p.y==node.y,
+        ("unexpected stop in %s at %d,%d"):format(p.map,p.x,p.y))
+    end
+  end
+
+  assert(g.player.vars[0x409f]==1)
+  walk(82,83)
+  check("Desert exit")
+  assert(g.player.map=="zone:159")
+  walk(4,14)
+  check("Route 4 approach")
+  assert(g.player.map=="zone:157")
+  save()
+
+  fly(g,input,16)
+
+  assert(g.player.vars[0x4092]==6)
+  walk(637,597)
+  check("Nacrene Center")
+  assert(g.player.map=="zone:20")
+  walk(7,12)
+  talk("up")
+  assert(g.player.party[1].hp==g.player.party[1].maxHp)
+  walk(7,19)
+  check("Nacrene return")
+  assert(g.player.map=="zone:16")
+  save()
+
+  walk(644,587)
+  check("Museum approach")
+  walk(644,586)
+  check("Museum meeting")
+  save()
+
+  assert(g.player.x==644 and g.player.y==585)
+  assert(g.player.vars[0x4092]==7 and g.player.flags[614] and g.player.flags[739])
+  assert(g.player.inventory[616]==1)
+
+  fly(g,input,113)
+
+  assert(g.player.season==4)
+  iceWalk(210,192)
+  press("up")
+  wait()
+  check("Route 8")
+  assert(g.player.map=="zone:345")
+  save()
+
+  iceWalk(242,180)
+  check("Route 8 gate")
+  save()
+
+  walk(243,180)
+  check("Route 8 rival")
+  assert(g.battle.result=="win" and g.battle.opponent.id==494)
+  save()
+
+  assert(g.player.vars[0x40cb]==1)
+  walk(244,180)
+  check("Tubeline gate")
+  assert(g.player.map=="zone:347")
+  walk(15,8)
+  check("Tubeline Bridge")
+  assert(g.player.map=="zone:254")
+  save()
+
+  walk(16,50)
+  check("Bridge meeting")
+  save()
+
+  assert(g.player.vars[0x40a4]==1)
+  walk(16,32)
+  check("East gate")
+  assert(g.player.map=="zone:349")
+  walk(14,8)
+  check("Route 9")
+  assert(g.player.map=="zone:348")
+  save()
+end
+
 return function(g,input)
+  if g.player.map=="zone:158" then return throughBridge(g,input) end
   if g.player.map=="zone:205" then returnToNimbasa(g,input) end
   if g.player.map=="zone:62" then return throughCastle(g,input) end
   if g.player.map=="zone:107" then throughMountain(g,input) end

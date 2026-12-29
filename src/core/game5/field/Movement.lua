@@ -67,6 +67,7 @@ local function play(a,at)
         local step=add(a,8,({"down","left","right"})[cmd-163],true)
         step.fixed=true
       elseif cmd>=4 and cmd<=7 then add(a,32,dir,true)
+      elseif cmd>=24 and cmd<=27 then add(a,32,dir)
       elseif cmd>=28 and cmd<=35 then add(a,8,dir)
       elseif cmd>=36 and cmd<=39 then add(a,4,dir)
       elseif cmd>=48 and cmd<=51 then add(a,8,dir)
@@ -76,6 +77,7 @@ local function play(a,at)
       elseif cmd<4 then add(a,1,dir)
       elseif waits[cmd-59] then add(a,waits[cmd-59])
       elseif cmd==69 then add(a,1,nil,false,true)
+      elseif cmd==70 then add(a,1,nil,false,false)
       elseif cmd==71 then a.fixed = true
       elseif cmd==72 then a.fixed = false
       elseif cmd==75 or cmd==159 then

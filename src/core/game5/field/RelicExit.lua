@@ -1,4 +1,4 @@
--- #316 entry 5 uses field effect 17. Its descriptor in a/1/1/7 selects
+-- #316 entry 5 and #32 entry 12 use field effect 17. Its a/1/1/7 descriptor selects
 -- a/1/1/5 members 103..106 and delays particle bank 57 by 56 samples.
 local Model = require("src.core.game4.title.Model")
 local Joints = require("src.core.game4.title.Joints")
@@ -45,7 +45,8 @@ function RelicExit.play(g,id)
   local field,p = g.field,g.player
   local pose = field:pose(p)
   local actor = field:zone(p.map).actors[id]
-  if field.departure or not pose or not actor or actor.model~=97 or id~=4 or p.map~="zone:158" then
+  local supported = p.map=="zone:158" and id==4 or p.map=="zone:16" and id==11
+  if field.departure or not pose or not actor or actor.model~=97 or not supported then
     return nil,"Unexpected departure scene"
   end
   local ok,scene = pcall(load,g.cart)

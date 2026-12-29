@@ -16,7 +16,8 @@ Press **F6** to switch between one screen and two stacked screens.
   across Twist Mountain in winter. The player earned the seventh
   badge in Icirrus City, climbed Dragonspiral Tower and flew back
   to Nimbasa City after catching a Woobat. The run continued through
-  Relic Castle and back to Desert Resort. The eighth badge, Pokémon
+  Relic Castle, the Nacrene Museum meeting, winter Route 8 and
+  Tubeline Bridge to the start of Route 9. The eighth badge, Pokémon
   League, credits and postgame remain unverified in the campaign.
 
 HeartGold and Black support [API 3 mods](docs/mod-api-ds.md)
