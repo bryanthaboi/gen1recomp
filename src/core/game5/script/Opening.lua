@@ -1,6 +1,7 @@
 -- Shared boundary between the staged opening and cartridge field events.
 -- Schema-1 saves only store the stage, so fill absent values at the same
 -- boundaries. Never reset a variable advanced by a later cartridge event.
+local Binary=require("src.import.gen5.Binary")
 local Opening = {}
 local starter = {[495]=0,[498]=1,[501]=2}
 
@@ -49,7 +50,7 @@ end
 -- remain solid and no cached event or player data changes during a probe.
 function Opening.landing(field,landing,z)
   if z.id~=62 or not landing.vars or landing.vars[0x4089]~=2 then return landing end
-  local r=require("src.import.gen5.Binary").reader(field.cart:member("a/0/5/7",z.script))
+  local r=Binary.reader(field.cart:member("a/0/5/7",z.script))
   local at=84+r.s32(80) -- entry 21
   for i,word in ipairs({9,0x4089,8,2,0x11,1,0x1f}) do
     if r.u16(at+2*i-2)~=word then return landing end
@@ -117,6 +118,28 @@ function Opening.restore(p)
   if p.stage>=5 then initialVisitor(p,visitors[p.map]) end
   if p.stage>=5 and p.map=="zone:278" then throneRoom(p) end
   return p
+end
+
+-- Member 866 entry 1 calls this list of hide flags before play.
+-- Member 792 entry 1 clears 0x97e.
+function Opening.begin(p,cart)
+  p.vars,p.flags=p.vars or {},p.flags or {}
+  local r=Binary.reader(cart:member("a/0/5/7",866))
+  assert(r.u16(14)==0x04,"unknown setup script")
+  local at=20+r.s32(16)
+  while r.u16(at)~=0x05 do
+    local op,id=r.u16(at),r.u16(at+2)
+    if op==0x23 then
+      if p.flags[id]==nil then p.flags[id]=true end
+      at=at+4
+    else
+      assert(op==0x28,"unknown setup command")
+      if p.vars[id]==nil then p.vars[id]=r.u16(at+4) end
+      at=at+6
+    end
+  end
+  if p.stage>=4 then p.flags[0x97e]=nil end
+  return Opening.sync(p)
 end
 
 function Opening.sync(p)

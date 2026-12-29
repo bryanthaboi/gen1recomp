@@ -41,6 +41,35 @@ T.eq(explicitFalse.flags[780], false, "sync preserves explicit false 780")
 T.eq(explicitFalse.flags[804], false, "sync preserves explicit false 804")
 T.eq(explicitFalse.flags[759], false, "sync preserves explicit false 759")
 
+-- A new game takes every flag of the cartridge's setup list.
+do
+  local function words(...)
+    local out={}
+    for i=1,select("#",...) do
+      local n=select(i,...)
+      out[i]=string.char(n%256,math.floor(n/256)%256)
+    end
+    return table.concat(out)
+  end
+  local setup=words(8,0,0,0,0,0,0xfd13,0x04,2,0,0x02,0x23,565,0x23,0x97e,0x28,0x4116,1,0x23,566,0x05)
+  local cart={member=function(_,archive,index)
+    assert(archive=="a/0/5/7" and index==866,"unexpected member")
+    return setup
+  end}
+  local new=Profile.new()
+  new.stage,new.starter=1,495
+  new.flags[566]=false
+  Opening.begin(new,cart)
+  T.eq(new.flags[565],true,"setup flag")
+  T.eq(new.flags[0x97e],true,"laboratory flag before the visit")
+  T.eq(new.flags[566],false,"setup keeps an explicit false")
+  T.eq(new.vars[0x4116],1,"setup variable")
+  T.eq(new.flags[780],true,"setup also syncs the opening")
+  new.stage=4
+  Opening.begin(new,cart)
+  T.eq(new.flags[0x97e],nil,"laboratory visit clears its flag")
+end
+
 -- 2. Phase-specific Opening.restore round-trip matrix for 804 and 759
 -- (780's nine migration checks are covered in test_black_scripts.lua).
 for _, spec in ipairs({
@@ -81,6 +110,18 @@ local r866 = Binary.reader(cart:member("a/0/5/7", 866))
 for _, pair in ipairs({{0x0138, 780}, {0x0194, 759}, {0x01e4, 804}}) do
   T.eq(r866.u16(pair[1]), 0x0023, ("#866 +0x%x SET opcode"):format(pair[1]))
   T.eq(r866.u16(pair[1] + 2), pair[2], ("#866 +0x%x flag %d"):format(pair[1], pair[2]))
+end
+
+-- The whole list, not only the flags with a known reveal point.
+do
+  local new=Profile.new()
+  new.stage,new.starter=1,495
+  Opening.begin(new,cart)
+  local count=0
+  for _,on in pairs(new.flags) do if on then count=count+1 end end
+  T.check(count>=134,"every setup flag is set, got "..count)
+  T.eq(new.flags[0x23c],true,"Route 3 event flag")
+  T.eq(new.vars[0x4116],1,"setup variable from the cartridge")
 end
 
 -- Check actual Field actor visibility on a fresh synced profile!

@@ -196,6 +196,15 @@ function Data:trainer(index)
   return trainer
 end
 
+-- Overlay 10 +0x19950 with the trade record of ARM9 0x0200e740.
+function Data:returned(mon,record)
+  local level=record.level<65 and 65 or math.min(100,record.level+5)
+  local back=self:mon(mon.id,level)
+  back.nickname,back.nature,back.gender=record.name,record.nature,record.gender
+  back.abilitySlot=record.abilitySlot
+  return back
+end
+
 function Data:rival(kind,starter)
   -- Three one-mon parties per rival, in the order of the gift box.
   local first = kind=="bianca" and 59 or 53
