@@ -44,6 +44,8 @@ local function taught(s,kind,mon)
   end
 end
 
+local ABLE,UNABLE=137,138
+
 local function friendship(s,mon)
   return mon.friendship or s.g.battle.data:personal(mon.id,mon.form).friendship
 end
@@ -60,11 +62,7 @@ local function candidates(s,kind,strict)
   return not any and 1 or not ready and 2 or 0
 end
 
-local function pick(s,title)
-  local rows={}
-  for i,mon in ipairs(party(s)) do rows[i]=s.g.battle:label(mon).."  Lv. "..mon.level end
-  return Menu.choose(s.g,title,rows)
-end
+local function pick(s,note) return require("src.core.game5.menu.Member").pick(s.g,{note=note}) end
 
 -- Overlay 10 +0x1b1c8.
 local function forgotten(s,mon)
@@ -159,7 +157,7 @@ end
 
 function Members.exchange(g,id)
   local s={g=g}
-  local at,index=offer(s,id),pick(s,"Pokémon")
+  local at,index=offer(s,id),pick(s)
   local mon=index and g.player.party[index]
   local gender=at(0x60)
   if not mon or mon.egg or mon.id~=at(0x5c) or gender~=2 and (mon.gender or 2)~=gender then return false end
@@ -364,7 +362,7 @@ function Members.install(C)
     local kind,accepted,dest=s:value(),s:word(),s:word()
     local status=candidates(s,kind)
     if status~=0 then return s:write(accepted,status) end
-    local index=pick(s,"Pokémon")
+    local index=pick(s,function(mon) return taught(s,kind,mon) and ABLE or UNABLE end)
     if index then s:write(dest,index-1) end
     s:write(accepted,index and 1 or 0)
   end

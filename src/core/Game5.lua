@@ -34,6 +34,7 @@ local Battle = require("src.core.game5.Battle")
 local Menu = require("src.core.game5.Menu")
 local Naming = require("src.core.game5.Naming")
 local Options = require("src.core.game5.Options")
+local Box = require("src.core.game5.menu.Box")
 local Scenes = require("src.core.game5.Scenes")
 local Story = require("src.core.game5.Story")
 local UnionPlaza = require("src.core.game5.field.UnionPlaza")
@@ -129,7 +130,7 @@ function Game5:init(cart, options)
   self.options = Options.new(cart,self.font,self.small)
   self.battle.audio, self.menu.audio = self.audio, self.audio
   self.naming.audio, self.options.audio = self.audio, self.audio
-  self.input:init(true)
+  self.input:init(true,true)
   self.input:applyBindings(options.bindings)
   self:scene("opening")
 end
@@ -374,14 +375,19 @@ local function glyphCount(s)
   return select(2,s:gsub("[^\128-\191]",""))
 end
 
-function Game5:say(text)
-  for page in (text.."\f"):gmatch("(.-)\f") do
+-- stay leaves the last page printing for a choice, open keeps the
+-- balloon for the next message.
+function Game5:say(text,stay,open)
+  if self.talker then self.speaker,open=self.speaker or self.talker,true end
+  local parts={}
+  for page in (text.."\f"):gmatch("(.-)\f") do parts[#parts+1]=page end
+  for n,page in ipairs(parts) do
     local lines = self.font:wrap(page,232)
     -- BE01 clears the window. BE00 scrolls its last printed line up,
     -- leaving only the incoming line to animate.
     local pages=#lines>1 and #lines-1 or #lines
     for i=1,pages do
-      local balloon=self.speaker and self.speaker~="system"
+      local balloon=self.speaker and self.speaker~="system" and self.balloon~=self.speaker
       -- After a talk the balloon grows on frame 8, its first letter prints on 16.
       local held=balloon and i==1 and self.talkAt and math.max(0,self.talkAt+6/60-self.time) or 0
       self.talkAt=nil
@@ -391,9 +397,13 @@ function Game5:say(text)
       self.waited=0
       self.printTime=i>1 and glyphCount(lines[i])/self.printRate or balloon and 1/self.printRate-9/60-held or 0
       self.pageLength = glyphCount(table.concat(self.page))
+      if self.balloon and not balloon then self.pageAt=self.time-1 end
+      self.balloon=nil
+      if stay and n==#parts and i==pages then return end
       coroutine.yield()
     end
   end
+  if open then self.balloon,self.balloonTop=self.speaker,self.textTop return end
   if self.speaker and self.speaker~="system" then
     self.scrollFrom=nil
     Scenes.timed(self,"closeText",8/60)
@@ -401,13 +411,17 @@ function Game5:say(text)
 end
 
 function Game5:ask(prompt, negative)
-  local lines = self.font:wrap(prompt,232)
-  while #lines>2 do
-    self:say(table.remove(lines,1))
-  end
-  self.mode, self.page, self.cursor = "confirm", lines, negative and 2 or 1
-  return coroutine.yield()
+  self:say(prompt,true)
+  if self.background=="starter" or self.saveWindow then self:printAll() end
+  self.mode, self.cursor = "confirm", negative and 2 or 1
+  local answer=coroutine.yield()
+  self.balloon,self.balloonTop=self.speaker,self.textTop
+  return answer
 end
+
+function Game5:printing() return Box.printing(self) end
+
+function Game5:printAll() Box.printAll(self) end
 
 local function challenged(g,kind,options)
   if kind=="wild" or kind=="tutorial" or options and (options.facilityTrainer or options.player) then return end
@@ -854,16 +868,16 @@ function Game5:press(key)
     if key=="a" or key=="b" then self:resume() end
   elseif m=="dialogue" then
     if key=="a" or key=="b" or key=="start" then
-      if self.printTime*self.printRate < self.pageLength then
-        self.printTime = self.pageLength/self.printRate+0.01
-        self.pageAt,self.scrollFrom=nil,nil
+      if self:printing() then self:printAll()
       elseif not (self.evolution and self.audio:fanfarePlaying()) then
         self.audio:effect(1351)
         self:resume()
       end
     end
   elseif m=="confirm" then
-    if dirs[key] then self.cursor=3-self.cursor
+    if self:printing() then
+      if key=="a" or key=="b" then self:printAll() end
+    elseif key=="up" or key=="down" then self.cursor=key=="up" and 1 or 2
     elseif key=="a" or key=="b" or key=="start" then self:resume(key~="b" and self.cursor==1) end
   elseif m=="gender" then
     if dirs[key] then
@@ -996,7 +1010,10 @@ function Game5:step(dt)
   elseif self.background~="title" and self.background~="titlesave" and self.background~="mysterygift" then
     self.player.playtime=self.player.playtime+dt
   end
-  if self.mode=="dialogue" then self.printTime=self.printTime+dt end
+  local service=self.mode=="services" and self.service
+  if self.mode=="dialogue" or self.mode=="confirm" or service and service.box and service.box.prompt then
+    self.printTime=self.printTime+dt
+  end
   DSHost.step(self,dt)
   Input:step()
   if self.global then return self.global:step(dt) end
@@ -1038,7 +1055,13 @@ function Game5:step(dt)
   for _,button in ipairs(keys) do
     if Input:wasPressed(button) then key=button break end
   end
-  if self.extraKey then key,self.extraKey=key or self.extraKey,nil end
+  if not key then
+    if Input:wasPressed("y") then key="y"
+    elseif Input:wasPressed("x") and self.mode=="words" then key="x"
+    elseif Input:wasPressed("x") and not Input:isDown("select") and (self.mode=="field" or self.mode=="menu") then
+      key="start"
+    end
+  end
   -- The B press can arrive in the same frame as the tap it modifies.
   if key=="b" and self.route and self.route.running and self.route.index==1 then key=nil end
   if self.motion then
@@ -1130,7 +1153,7 @@ function Game5:pointer(x,y)
   end
   if self.dualScreen then
     local m=self.mode
-    local topChoice=m=="gender" or m=="titlesave" or m=="services" and self.service.screen==Ready or (m=="confirm" and self.background~="starter" and not self.saveWindow)
+    local topChoice=m=="gender" or m=="titlesave" or m=="services" and (self.service.screen==Ready or self.service.box) or (m=="confirm" and self.background~="starter" and not self.saveWindow)
     if topChoice then
       if not upper then return end
     elseif upper and m~="dialogue" and m~="opening" and m~="title" and not Scenes.active(m) then return end
@@ -1208,7 +1231,6 @@ function Game5:keypressed(key,isrepeat)
       return self:exportSave()
     end
     if key=="f6" then return self:toggleScreens() end
-    if key=="y" then self.extraKey=not isrepeat and key or nil return end
     local hot=Input.hotkeyKey(key)
     if hot=="1" or hot=="0" then
       return self:_cycleSpeed(hot=="1" and 1 or -1)
@@ -1228,18 +1250,6 @@ function Game5:joystickremoved()
   if self.touchControls then self.touchControls:joystickremoved() end
 end
 for name,handler in pairs(require("src.core.ds.Controls")) do Game5[name]=handler end
-local gamepad=Game5.gamepadpressed
-function Game5:gamepadpressed(joystick,button)
-  if not Input.captureArmed and not (Input.padBindings and Input.padBindings[button])
-    then
-    local place=require("src.core.GamepadMap").mapLauncherButton(button)
-    if place=="y" then self.extraKey="y"
-    elseif place=="x" and not Input:isDown("select") and (self.mode=="field" or self.mode=="menu") then
-      self.extraKey="start"
-    end
-  end
-  return gamepad(self,joystick,button)
-end
 function Game5:mousemoved(x,y)
   if love.mouse.isDown(1) then drag(self,x,y) end
 end
@@ -1252,7 +1262,7 @@ function Game5:focus(f)
   self.paused=not f and not os.getenv("POKEPORT_DRIVER")
   if self.paused then DeferredWrite.flush("options") end
   self.audio:pause(self.paused)
-  self.pending,self.skinSpeed,self.pendingTap,self.musicalTap,self.extraKey=nil,nil,nil,nil,nil
+  self.pending,self.skinSpeed,self.pendingTap,self.musicalTap=nil,nil,nil,nil
   Route.cancel(self)
   if self.touchControls then self.touchControls:reset() end
   Input:reset()

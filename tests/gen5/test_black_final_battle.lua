@@ -52,6 +52,7 @@ local function play(fn,action)
     if g.mode=="dialogue" then g:press("a")
     elseif g.mode=="battle" and b.mode=="message" then g:press("start")
     elseif g.mode=="battle" or g.mode=="confirm" or g.mode=="services" then
+      if g.mode=="confirm" and g:printing() then g:press("a") end
       assert(action,"unexpected input "..g.mode)()
     else g:step(1/60) end
   end

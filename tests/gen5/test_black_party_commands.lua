@@ -195,7 +195,7 @@ do
   T.eq(v[V+3],338,"ultimate move")
   T.eq(v[V+4],520,"pledge move")
   team[2].friendship=255
-  v=run(words(0x1e4,0,V,0x1e5,0,1,V+1,0x1e7,0,V+2,V+3,2),{party=team,keys={"down","a"}})
+  v=run(words(0x1e4,0,V,0x1e5,0,1,V+1,0x1e7,0,V+2,V+3,2),{party=team,keys={"right","a"}})
   T.eq(v[V],0,"tutor available")
   T.eq(v[V+1],0,"member can learn")
   T.eq(v[V+2],1,"member picked")
@@ -332,7 +332,7 @@ if path then
     T.eq(r.u32(0x5c),want[2],"requested species "..id)
     T.eq(r.u32(0x0c),want[3],"traded level "..id)
   end
-  local _,p,said=event(343,1,{d:mon(495,20),d:mon(525,33)},{keys={"down","a"}})
+  local _,p,said=event(343,1,{d:mon(495,20),d:mon(525,33)},{keys={"right","a"}})
   local got=p.party[2]
   T.eq(got.id,587,"traded Pokémon")
   T.check(got.nickname and got.otName and got.otId==11195,"traded names and ID")
