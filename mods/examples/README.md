@@ -15,7 +15,7 @@ Copy the one closest to what you want to build.
 | 6 | [`example_dexnav`](example_dexnav) | Tool builder | `TOOL` | A START-menu dex overlay with an inter-mod API |
 | 7 | [`example_mini_conversion`](example_mini_conversion) | TC team | `TOTAL_CONVERSION` | Sable Cove: one town, three species, one badge |
 | 8 | [`example_silly_oak`](example_silly_oak) | Intro author | `UI` | Extra Oak questions, sprite swaps, answers in `mod.save` |
-| 9 | [`example_ds_journal`](example_ds_journal) | DS tool builder | `TOOL` | Counts steps in HeartGold and Black with a primary-screen HUD |
+| 9 | [`example_ds_journal`](example_ds_journal) | DS tool builder | `TOOL` | Counts steps in HeartGold, SoulSilver and Black with a primary-screen HUD |
 
 ## None of these load by default
 
@@ -32,7 +32,7 @@ python3 tools/modkit.py validate mods/example_balance_tweaks --base imported
 ```
 
 Select the game in the launcher and enable the example in **Mods**.
-For HeartGold and Black, follow the [DS Step Journal guide](example_ds_journal).
+For HeartGold, SoulSilver and Black, follow the [DS Step Journal guide](example_ds_journal).
 Its manifest names both games explicitly and uses API 3.
 
 ## Coverage

@@ -1,18 +1,23 @@
 # What Gen 4 and Gen 5 add
 
-HeartGold and Black reuse the hook, event and registry names of Gen 1 to 3. This
-page lists the calls and data a mod sees there for the first time. For
-what each game serves, read the [capability matrix](mod-api-ds.md#capability-matrix).
+HeartGold, SoulSilver and Black reuse the hook, event and registry names of
+Gen 1 to 3. This page lists the calls and data a mod sees there for the first
+time. For what each game serves, read the [capability matrix](mod-api-ds.md#capability-matrix).
+Everything said about HeartGold also holds for SoulSilver.
 
 ## Manifest
 
 | Token | Covers |
 | --- | --- |
-| `heartgold`, `gen4` | HeartGold |
+| `heartgold` | HeartGold |
+| `soulsilver` | SoulSilver |
+| `gen4` | HeartGold and SoulSilver |
 | `black`, `gen5` | Black |
 
-Both need `"api": 3`. `all` covers Gen 1 to 3 only, so list the DS games by name.
-`mod.generation` is `4` or `5`.
+All of them need `"api": 3`. `all` covers Gen 1 to 3 only, so name the DS games too.
+A mod that lists only `heartgold` does not run on SoulSilver.
+`mod.generation` is `4` or `5`. In an open adventure,
+`mod.storage:context(mod.game).gameVersion` tells the two Johto games apart.
 
 ## World calls
 
@@ -42,7 +47,7 @@ A `multi` battle raises events, but its snapshot returns
 
 ## Same name, different behavior
 
-- `battle.ended` reports `catch` on both games. Gen 1 reports `caught`.
+- `battle.ended` reports `catch`. Gen 1 reports `caught`.
 - `save.loaded` follows `map.entered` on HeartGold and comes before the map
   events on Black.
 - `world.stepped` has no `tile` on Black.
@@ -50,6 +55,7 @@ A `multi` battle raises events, but its snapshot returns
 - The cartridge's flags are numbers: 1 to 2911 on HeartGold, 0 to 4095 on Black.
 - `mod.game.save` is a method on HeartGold. Use `mod.save`.
 - Engine modules of another generation are refused by `require`.
+- Names of cartridge pictures start with the game, such as
+  `soulsilver/icons/PIKACHU`.
 - The launcher is the only mod manager. Option rows from `mod.options:define`
-  reach it through `mod_option_schemas_heartgold.json` and
-  `mod_option_schemas_black.json`.
+  reach it through `mod_option_schemas_<game>.json`.

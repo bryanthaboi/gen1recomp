@@ -171,6 +171,9 @@ a flagged file on [VirusTotal](https://www.virustotal.com).
 | B      | X / Backspace     | B                  |
 | Start  | Escape            | Start              |
 | Select | Tab / Shift       | Back / Select      |
+| L / R  | Q / E or left / right Ctrl | L1 / R1   |
+
+L and R work in Gen 3, HeartGold and SoulSilver.
 
 Rebind any of these in-game under **OPTIONS > CONTROLS**. In
 [HeartGold](docs/heartgold.md#keys-and-buttons) and
@@ -184,7 +187,7 @@ Rebind any of these in-game under **OPTIONS > CONTROLS**. In
 | `3`       | Cycle TILT in the Gen 1–3 overworld                     |
 | `4`       | Cycle ZOOM through every level (free-roam overworld)   |
 | `F1` / `F2` | Save / load in Gen 1–3 and Black. In HeartGold and SoulSilver, save from the field menu and choose Continue at the title. |
-| `F3` | Toggle the frame profiler in HeartGold and SoulSilver. In Black, export a save. |
+| `F3` | Toggle the frame profiler. In Black, export a save. |
 | `F6` | Toggle one or two screens in the DS games |
 | `Y` / `U` | Use registered items 1 and 2 in HeartGold and SoulSilver |
 | `C` | DS X in HeartGold and SoulSilver |
