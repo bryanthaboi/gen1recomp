@@ -16,9 +16,10 @@ local Roster = require("src.core.game4.battle.Roster")
 local Rules = require("src.core.game4.battle.Rules")
 local Save = require("src.core.game4.frontier.Save")
 local Shiny = require("src.core.game4.battle.Shiny")
+local Standing = require("src.online.global.Standing")
 local Trainers = require("src.core.game4.frontier.Trainers")
 local Wifi = {trainers=7,team=3,ranks=10,rooms=200,leaders=30,level=50}
-local floor, max, min = math.floor, math.max, math.min
+local min = math.min
 
 local ACTIVE = 4
 local losses = {[0]=0,5,4,4,3,3,2,2,1,1,0,0}
@@ -120,18 +121,7 @@ function Wifi.lost(p)
   return true
 end
 
--- src/frontier_data.c:233
-function Wifi.score(battle,tally)
-  local spent=10*tally.turns+20*tally.fainted
-  return 1000*(battle-1)+(spent>950 and 0 or 950-spent)+(tally.damage>970 and 0 or floor((1000-tally.damage)/30))
-end
--- src/frontier_data.c:118
-function Wifi.add(tally,more)
-  for key,most in pairs({turns=65535,fainted=255,damage=65535}) do
-    local sum=tally[key]+more[key]
-    if sum<most then tally[key]=sum end
-  end
-end
+Wifi.score,Wifi.add=Standing.score,Standing.add
 
 -- ------- the Pokémon
 
@@ -234,26 +224,14 @@ end
 
 -- ------- rooms
 
-local function today() return floor(os.time()/86400) end
-function Wifi.marked(p,rank,room)
-  local marks=Wifi.of(p).marks
-  return marks~=nil and marks.day==today() and marks.rooms[rank.."/"..room]==true
-end
-function Wifi.enter(p,rank,room,trainers)
-  local own,day=Wifi.of(p),today()
-  local rooms=own.marks and own.marks.day==day and copy(own.marks.rooms) or {}
-  rooms[rank.."/"..room]=true
-  own.marks={day=day,rooms=rooms}
-  own.room={rank=rank,room=room,trainers=trainers}
-end
+function Wifi.marked(p,rank,room) return Standing.marked(Wifi.of(p),rank,room) end
+function Wifi.enter(p,rank,room,trainers) Standing.enter(Wifi.of(p),rank,room,trainers) end
 
--- What the last visit came to. battle counts one more than was won.
+-- What the last visit came to.
 function Wifi.record(cart,p,slots,battle,tally)
-  local own=Wifi.of(p)
-  local score=max(0,min(7983,Wifi.score(battle,tally)))
-  local result={rank=own.room.rank,room=own.room.room,wins=floor(score/1000),score=score,team={}}
-  for i,slot in ipairs(slots) do result.team[i]=Wifi.pack(cart,p,p.party[slot+1]) end
-  own.result=result
+  local own,team=Wifi.of(p),{}
+  for i,slot in ipairs(slots) do team[i]=Wifi.pack(cart,p,p.party[slot+1]) end
+  own.result=Standing.result(own.room,battle,tally,team)
 end
 
 return Wifi

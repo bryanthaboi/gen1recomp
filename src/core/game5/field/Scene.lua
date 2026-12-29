@@ -44,6 +44,8 @@ local shader = [[
   uniform vec3 light;
   uniform vec3 fogColor;
   uniform vec2 fogRange;
+  uniform float lamp;
+  varying vec2 view;
   varying float reach;
   varying vec4 foreground;
   #ifdef VERTEX
@@ -65,6 +67,7 @@ local shader = [[
       screen.y -= raise;
       if (!shadow) d -= p.y*size*camera.x/max(0.1,camera.y);
     }
+    view = vec2(screen.x, screen.y/camera.x);
     vec4 clip = transform_projection * vec4(screen, 0.0, q);
     clip.z = -d/1024.0;
     return clip;
@@ -95,6 +98,7 @@ local shader = [[
       float entry = clamp((depth-fogRange.x)/fogRange.y-1.0, 0.0, 31.0);
       c.rgb = mix(c.rgb, fogColor, entry*4.0/128.0);
     }
+    if (lamp > 0.0 && length(view) > lamp) c.rgb = vec3(0.0);
     return c;
   }
   #endif
@@ -492,6 +496,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   shader:send("light",plain)
   shader:send("fogColor",weather and weather.color or plain)
   shader:send("fogRange",weather and {weather.offset,weather.step} or {0,0})
+  shader:send("lamp",require("src.core.game5.field.Dark").radius(self.field,p,time))
   local still = {0,0}
   shader:send("scroll",still)
   local translucent = {}

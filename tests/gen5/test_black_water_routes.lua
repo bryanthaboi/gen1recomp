@@ -3,18 +3,13 @@
 love=require("tests.love_stub")
 love.audio=nil
 local T=require("tests.harness").suite("Black water routes and field recovery")
-local FieldMoves=require("src.core.game5.field.FieldMoves")
+local Dark=require("src.core.game5.field.Dark")
+local function dim(g) return Dark.uses(g.field,g.player) and not Dark.lit(g.player) end
 local Moves=require("src.core.game5.field.Moves")
 local Ready=require("src.core.game5.menu.Ready")
 local ReturnPoints=require("src.core.game5.field.ReturnPoints")
 
 do
-  local g={player={map="zone:333"},field={}}
-  T.eq(FieldMoves.dim(g),true,"dark cave starts dim")
-  g.field.litMap="zone:333"
-  T.eq(FieldMoves.dim(g),false,"Flash lights current visit")
-  g.player.map="town"
-  T.eq(FieldMoves.dim(g),false,"lit map returns strict false")
   for _,id in ipairs({15,19,57,70,91,100,127,135,148,208,230,291}) do
     T.check(Moves.known[id],"canonical Moves.known includes "..id)
   end
@@ -139,33 +134,31 @@ for method=4,7 do T.check(enabled[method],"active water table "..method) end
 start()
 for _,id in ipairs({325,333,334,352,353,354}) do
   at("zone:"..id,1,1,"down")
-  T.eq(FieldMoves.dim(g),true,"dark cave zone:"..id.." starts dim")
+  T.eq(dim(g),true,"dark cave zone:"..id.." starts dim")
 end
 for _,map in ipairs({"town","zone:324","zone:335"}) do
   at(map,1,1,"down")
-  T.eq(FieldMoves.dim(g),false,"lit map "..map.." stays lit")
+  T.eq(dim(g),false,"lit map "..map.." stays lit")
   T.eq(runMove(148),g.text:get(157,80),"Flash refused on lit map "..map)
 end
 at("zone:331",128,357,"down")
 at("zone:333",3,14,"down")
-FieldMoves.shade(g)
 assert(Persistence.write(g,"slot1"))
 local msg=runMove(148)
-T.check(msg==g.battle:label(p.party[1]).." used Flash!" and FieldMoves.dim(g)==false,
+T.check(msg==g.battle:label(p.party[1]).." used Flash!" and dim(g)==false,
   "Flash lights dark cave with cartridge line")
-FieldMoves.shade(g)
 T.eq(runMove(148),g.text:get(157,80),"repeat Flash in same cave refused")
 g:scene("field")
-T.eq(FieldMoves.dim(g),false,"same-map return after battle keeps Flash")
+T.eq(dim(g),false,"same-map return after battle keeps Flash")
 g:quickLoad()
 p=g.player
-T.check(p.map=="zone:333" and FieldMoves.dim(g)==true,"quickLoad resets Flash on same dark map")
+T.check(p.map=="zone:333" and dim(g)==true,"quickLoad resets Flash on same dark map")
 runMove(148)
-T.eq(FieldMoves.dim(g),false,"Flash works again after quickLoad")
+T.eq(dim(g),false,"Flash works again after quickLoad")
 at("zone:334",5,20,"down")
-T.eq(FieldMoves.dim(g),true,"new floor clears Flash")
+T.eq(dim(g),false,"the next dark floor stays lit")
 runMove(91)
-T.check(p.map=="zone:331" and g.field.litMap==nil,"Dig clears Flash")
+T.check(p.map=="zone:331" and not Dark.lit(p),"Dig clears Flash")
 
 -- 3. Dive descend & Party surfacing across all 4 spots, surface guards & leaving underwater cleanup.
 start()
