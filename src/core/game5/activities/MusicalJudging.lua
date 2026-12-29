@@ -18,11 +18,17 @@ local function prop(rows,actor,slot,id)
   actor.props[slot]={id=id,style=style,kind=kind}
 end
 
+-- A full turn is 65536.
+function Judging.tip(angle) return -angle*math.pi/32768 end
+
 local function wear(rows,actor,outfit)
   for marker,id in pairs(outfit.placed) do
     prop(rows,actor,marker-7,id)
     local angle=outfit.angles and outfit.angles[marker]
-    if angle and angle~=0 then actor.props[marker-7].tip=-angle*math.pi/32768 end
+    if angle and angle~=0 then
+      local own=actor.props[marker-7]
+      own.angle,own.tip=angle,Judging.tip(angle)
+    end
   end
 end
 

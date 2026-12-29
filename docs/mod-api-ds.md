@@ -1090,7 +1090,9 @@ across many frames.
   numeric `speciesId` on battlers. Only player battlers expose moves.
   Triple battles use the IDs 0 to 5. Both games report `menu`, `moves`,
   `target`, `party` or `locked` prompts. A rotation battle also
-  asks `target` for the Pokémon that turns to the front. HeartGold can also report `advance`.
+  asks `target` for the Pokémon that turns to the front. Black's questions
+  about sending in another Pokémon are `party` too: answer `switch`, or `back`
+  to run or keep battling. HeartGold can also report `advance`.
 
 Both games accept a plain table in `mod.battle:submit(intent)`. Include a
 positive integer `id` that increases with every accepted command and the

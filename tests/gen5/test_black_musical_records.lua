@@ -124,10 +124,15 @@ T.check(lines:find("totally cute",1,true) and lines:find("The elegant Prop",1,tr
 
 state.fans[2].gift,state.fans[2].prop=true,85
 local stage={show=2,player=1,mon=p.party[1],trainers={[0]="Eugene",[2]="Hudson",[3]="Gilda"},
-  actors={[0]={species=504,props={}},{species=499,props={[7]={id=28}}},{species=538,props={}},{species=548,props={}}}}
+  actors={[0]={species=504,props={}},{species=499,props={[7]={id=28,angle=910},[8]={id=3}}},{species=538,props={}},{species=548,props={}}}}
 local result={scores={[0]=20,104,75,31},styles={[0]=0,1,4,2},order={1,2,3,0},player=1}
 state.photo=Records.photo(stage,result,{year=2026,month=12,day=29})
 T.check(state.photo.cast[2].top and not state.photo.cast[1].top and state.photo.cast[2].worn[1].slot==7,"photo cast")
+T.check(state.photo.cast[2].worn[1].angle==910 and state.photo.cast[2].worn[2].angle==nil,"a turned Prop keeps its angle")
+T.check(Records.valid(state),"a photo with and without angles")
+state.photo.cast[2].worn[2].angle=2731
+T.check(not Records.valid(state),"an angle the ring can't give")
+state.photo.cast[2].worn[2].angle=nil
 local Performance=require("src.core.game5.activities.MusicalPerformance")
 local place,seen
 local photo=state.photo
@@ -168,11 +173,19 @@ local Persistence=require("src.core.game5.Persistence")
 assert(Persistence.write(game))
 local loaded=assert(Persistence.read(game)).services.activities
 T.check(Records.owns(loaded,44) and loaded.fans[2].gift and loaded.photo.cast[2].worn[1].id==28
+  and loaded.photo.cast[2].worn[1].angle==910
   and loaded.wins==5,"Props, visitors and photo survive a reload")
 p.x,p.y,p.dir=14,2,"up"
 game:interact()
 run()
 T.check(lines:find("Musical Photo",1,true) and lines:find("Forest Stroll",1,true),"the lobby frame shows the photo")
+local Photo=require("src.core.game5.activities.MusicalPhoto")
+local Services=require("src.core.game5.menu.Services")
+local show=Services.open
+Services.open=function(_,_,screen) return screen end
+local tip=Photo.open(game,state.photo).cast[2].props[7].tip
+Services.open=show
+T.check(math.abs(tip+910*math.pi/32768)<1e-9,"the Prop is turned in the photo")
 state.photo=nil
 game:interact()
 run()

@@ -162,7 +162,7 @@ b.hero.hp,b.stages[b.hero].protect=0,nil
 submit("menu",{choice="fight"})
 for i,move in ipairs(b.hero.moves) do if b:canUse(b.hero,move) then submit("move",{slot=i}) break end end
 settle()
-if b.mode=="party" then
+if api:snapshot().prompt=="party" then
   T.eq(api:snapshot().party[2].switchReason,"it has fainted","the fainted one can't")
   T.eq(submit("switch",{slot=1}),true,"a fainted one is replaced")
   T.check(b.hero==p.party[1],"by the one that was chosen")
