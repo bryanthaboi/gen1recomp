@@ -394,8 +394,10 @@ end
 -- A title menu row is 3 tiles high except for the 14-tile Continue
 -- card. The game scrolls these rows as it moves the cursor. Ask it
 -- to make each move, waiting for selection to settle before confirming.
-local function titleRow(f,x,y)
+local function titleRow(f,x,y,layer)
   if x<24 or x>=228 or y<0 or y>=192 then return end
+  -- Single-screen commands include rows outside the native viewport.
+  if layer and layer.titleIndex then return layer.titleIndex end
   local top=f.title_y
   for i=0,f.title_cursor-1 do top=top-(f.title_rows[i]==0 and 112 or 24) end
   for i=0,7 do
@@ -607,8 +609,9 @@ local function display(self,i,target)
         self.font:draw(("<   Save %d of %d   >"):format(f.slot,f.slot_count),128,81,white)
         self.small:draw("Left / Right    Change save",128,106,white)
       elseif not self.dualScreen then
-        self.font:draw("<",12,f.title_y+50,white)
-        self.font:draw(">",243,f.title_y+50,white)
+        local y=Single.get(self).layout.titleArrow or f.title_y+50
+        self.font:draw("<",12,y,white)
+        self.font:draw(">",243,y,white)
       end
     end
   end
@@ -820,7 +823,7 @@ function Game:point(id,x,y,drag)
         self.latch[sx<128 and "left" or "right"]=4
         return
       end
-      local index=titleRow(f,sx,sy)
+      local index=titleRow(f,sx,sy,stroke)
       if index then self.titleTap={index=index,start=f.frame,next=f.frame} end
     elseif f.slot_count>1 and f.title_rows[f.title_cursor]==0 and sy>=66 and sy<125 then
       self.latch[sx<128 and "left" or "right"]=4

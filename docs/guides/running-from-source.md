@@ -17,7 +17,7 @@ with `love . --game=heartgold --rom="/path/to/HeartGold.nds"`. Once imported,
 For Black, [build the native runtime](../black.md#build-from-source) with
 `python3 scripts/build_black.py` from the repository root. Start
 `love . --launcher --game=black`, import the English USA/Europe cartridge
-and choose **Play Black**. The [combined build guide](../johto-unova.md)
+and press the Black cartridge to play. The [combined build guide](../johto-unova.md)
 covers packaging both games. HeartGold and Black support [DS mods](../mod-api-ds.md).
 
 ## The `baseroms/` drop folder

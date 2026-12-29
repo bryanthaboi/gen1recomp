@@ -16,7 +16,7 @@ and battle data.
 
 The [combined build](johto-unova.md) installs as **Gen1Recomp HG + Black**.
 Choose **Games → Black**, select the 256 MiB English Black `.nds` in
-Downloads and press **Play Black**. The first launch prepares the cartridge.
+Downloads and tap the Black cartridge. The first launch prepares the game data.
 You can decline **Keep copy**. That option is for future re-imports.
 
 At **New Game** or **Continue**, tap **Import .sav** above the game to
@@ -33,7 +33,7 @@ Save in the field menu before returning to the launcher.
    Import the original English USA/Europe IRBO dump as an untrimmed 256 MiB
    `.nds` file. The [manifest](../tools/rom_manifest_black.json) identifies the
    supported revision. Keep the ROM available through the first launch.
-3. Choose **Play Black**. Preparing the cartridge on the first run takes
+3. Click the Black cartridge. Preparing the game data on the first run takes
    longer than subsequent launches. **Play Black.command** starts the game
    directly once imported. The title menu offers **New Game** or **Continue**.
 
@@ -262,7 +262,7 @@ if SDL3 is outside pkg-config's search path. The default destination is
 `dist/Black-Unova/`. A build needs no cartridge. The launcher extracts data
 locally at play time.
 
-Run `love . --launcher --game=black` from the checkout and choose **Play Black**.
+Run `love . --launcher --game=black` from the checkout and click the Black cartridge.
 The source launcher recognizes matching runtimes in `dist/Black-Unova/`
 and [`dist/Johto-Unova/`](johto-unova.md#building-and-checking-both-packages).
 If the interface has changed, rebuild and reopen the launcher. Packaged

@@ -23,7 +23,7 @@ For developers: [architecture](#architecture) ·
 ## Start and update
 
 Run the checkout with LÖVE 11.x. Under **Games → HeartGold**, choose or
-drop the raw 128 MiB US `.nds` file and select **Play HeartGold**. From the
+drop the raw 128 MiB US `.nds` file and press the HeartGold cartridge. From the
 project directory you can also run
 
 ```sh
@@ -145,7 +145,8 @@ The setting is saved immediately and applies only to HeartGold.
 Dual mode stacks two 4:3 screens. Both scale together as you resize the
 window. The **Faithful** resolution limit still applies if enabled.
 Click or tap the lower screen to use the menu, answer questions or
-enter a name. Tap the upper screen to walk (see below). In battle the
+enter a name. Tap the upper screen to walk. If the main field menu is
+open, the same tap closes it and starts the walk. In battle the
 field stays visible above the controls. Tap **Fight** once to see your
 moves.
 
@@ -162,7 +163,8 @@ the other.
 Tap or click a place in the field and the player walks there, around
 walls, people and railings. A frame marks the tile. Tap a person, an
 item, a sign or furniture to walk up and use it, or a door, stairs or
-exit mat to go through. On a mat with an arrow, tap where it points.
+exit mat to go through. You can also tap the ramp or the empty space
+just beyond a room's exit. On a mat with an arrow, tap where it points.
 Gold frames mark things to use. A tap on the
 player is the **A** button. If there is no way, the player goes as near
 as possible, but not down a ledge that can't be climbed again. Walks go

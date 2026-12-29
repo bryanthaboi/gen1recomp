@@ -13,6 +13,7 @@ Cart.linearPan = true
 Cart.sound = "wb_sound_data.sdat"
 Cart.paths = {
   "a/0/0/2", "a/0/0/3", "a/0/2/3", -- interface, field messages, fonts
+  "a/0/3/5", -- single-screen title menu and Continue card
   "a/0/2/7", "a/0/8/3", -- RECOMP settings and buttons
   "a/0/0/7", "a/0/2/5", -- party icons and item art
   "a/0/1/6", "a/0/1/7", -- transfer species and growth data

@@ -66,7 +66,6 @@ local LONG_PRESS_SECONDS = 0.60
 local CONSUMED_TOUCH_MAX = 30
 -- Finger travel past this (px) is a drag, not a tap.
 local TAP_SLOP2 = 16 * 16
-local MIN_SKIN_ROWS = 4
 local SKIN_FORMAT_LABEL = {
   native = "GEN1",
   retroarch = "RETROARCH",
@@ -1101,14 +1100,14 @@ end
 local function cartridgeButton(imp, x, y, w, h, key, skin, action, version)
   local state = cartridgeState(imp, skin.cacheKey)
   markNoDrag(imp, x, y, w, h)
-  local focused = Kit.focusable(key, x, y, w, h)
-  local hot = Kit.hover(x, y, w, h)
+  local focused = action and Kit.focusable(key, x, y, w, h)
+  local hot = action and Kit.hover(x, y, w, h)
   local active = state.active
   local cx, cy = x + w / 2, y + h / 2
 
   triggerLongPress(imp, x, y, w, h, version)
 
-  if Kit.mouseClicked and Kit.hit(x, y, w, h) and not Kit.blockClicks then
+  if action and Kit.mouseClicked and Kit.hit(x, y, w, h) and not Kit.blockClicks then
     if Kit.mouseDown then
       state.active = true
       state.startX, state.startY = Kit.mouseX, Kit.mouseY
@@ -1136,7 +1135,7 @@ local function cartridgeButton(imp, x, y, w, h, key, skin, action, version)
       end
       state.lastDragX, state.lastDragY = Kit.mouseX, Kit.mouseY
     else
-      if not state.dragged then queueAction(imp, key, action) end
+      if action and not state.dragged then queueAction(imp, key, action) end
       state.active, active = nil, false
       state.dragged = nil
     end
@@ -1198,6 +1197,21 @@ local function cartridgeButton(imp, x, y, w, h, key, skin, action, version)
   local pressedScale = (active and 0.965 or 1) * state.visScale
 
   Kit._audit("control", x, y, w, h, key)
+
+  if action and not state.active and Kit._activateId == key then
+    queueAction(imp, key, action)
+  end
+
+  if skin.shape == "nds" then
+    local label = cartridgeLabel(imp, skin.cacheKey, skin.labelPath)
+    love.graphics.push("all")
+    love.graphics.translate(cx + pressX, cy + pressY)
+    love.graphics.rotate(juiceR * 2)
+    require("src.import.NdsCartridge").draw(imp, skin, label, h * pressedScale,
+      yaw + (hoverMx - cx) / w * 0.16, pitch + (hoverMy - cy) / h * 0.10, focused, PAL.lineStrong)
+    love.graphics.pop()
+    return
+  end
 
   local halfW, halfH = w / 2, h / 2
   local gba = skin.shape == "gba"
@@ -1374,10 +1388,6 @@ local function cartridgeButton(imp, x, y, w, h, key, skin, action, version)
     }, side, 0.70)
   end
   love.graphics.pop()
-
-  if not state.active and (Kit._activateId == key) then
-    queueAction(imp, key, action)
-  end
 end
 
 local function modStatusColor(status)
@@ -2026,9 +2036,14 @@ local function romModel(imp, version, info, ready, locked)
         .. info.label .. Strings(" ROM. Re-import to continue."),
       label = Strings("Re-import ROM"), enabled = true }
   end
-  if (gen == 4 or gen == 5) and imp.baseRomDiscovery then
+  if gen == 4 or gen == 5 then
+    local required = gen == 4 and Strings("Use a clean 128 MiB US HeartGold .nds file.")
+      or Strings("Use a clean 256 MiB English Black .nds file (USA or Europe).")
+    if imp.baseRomDiscovery and not LauncherView.inboxImport(imp) then
+      dropHint = Strings("Drop the file here or put it in baseroms/.")
+    end
     return { state = Strings("No ROM imported"),
-      detail = Strings("Drop your .nds file here or put it in baseroms/."),
+      detail = required .. " " .. dropHint,
       label = importLabel, enabled = true }
   end
   return { state = Strings("No ROM imported"),
@@ -2126,7 +2141,7 @@ local function saveActions(imp, scope, version, slot)
     actions[#actions + 1] = { label = Strings("Rename"), icon = "pencil", key = key .. "-rename",
       action = function() imp:_beginRename(scope, slot.id) end }
   end
-  if imp.onEditSave and slot.exists and scope == version then
+  if imp.onEditSave and slot.exists and scope == version and GameVersion.isStandard(version) then
     actions[#actions + 1] = { label = Strings("Edit save"), icon = "file-pen-line", key = key .. "-edit",
       action = function() imp.onEditSave(version, slot.id) end }
   end
@@ -2149,20 +2164,21 @@ local function buildSlotCard(imp, x, y, w, availH, m, version, ready)
   for _, entry in ipairs(slots) do if entry.id == active then slot = entry break end end
   local pad, gap = math.floor(14 * m.s), math.floor(8 * m.s)
   local iw, bh = w - 2 * pad, m.btnH
+  local canImport = GameVersion.isStandard(version)
   local importLabel = LauncherView.inboxImport(imp) and Strings("Scan again") or Strings("Import")
   local browseLabel = Strings("Other saves (%d)", #slots)
   local iconExtra = math.floor(bh * 0.42) + math.floor(7 * Kit.scale)
-  local importW = chipWidth(importLabel, m) + iconExtra
+  local importW = canImport and (chipWidth(importLabel, m) + iconExtra) or 0
+  local importSpace = canImport and (importW + gap) or 0
   local browseW = chipWidth(browseLabel, m) + iconExtra
-  if importW + browseW + gap > iw then
+  if importSpace + browseW > iw then
     browseLabel = Strings("Other saves")
     browseW = chipWidth(browseLabel, m) + iconExtra
   end
   local capH = Kit.textHeight("button")
-  local headerInline = Kit.textWidth("button", Strings("SAVE")) + gap * 2 + importW + browseW <= iw
-  local headerCols = importW + gap + browseW <= iw and 2 or 1
-  local headH = headerInline and bh or capH + gap + bh * (headerCols == 2 and 1 or 2)
-    + (headerCols == 1 and gap or 0)
+  local headerInline = Kit.textWidth("button", Strings("SAVE")) + gap + importSpace + browseW <= iw
+  local stack = canImport and importSpace + browseW > iw
+  local headH = headerInline and bh or capH + gap + bh + (stack and bh + gap or 0)
   local inner = iw - 2 * gap
   local actions = slot and saveActions(imp, scope, version, slot) or {}
   local actionMin = 0
@@ -2181,9 +2197,11 @@ local function buildSlotCard(imp, x, y, w, availH, m, version, ready)
     or slot and Kit.wrapHeight("small", slotMeta(slot), textW) or 0
   if hasStats and slot.sealBroken then metaH = metaH + gap + Kit.textHeight("small") end
   local textH = Kit.textHeight("button") + gap + metaH
+  local empty = #slots > 0 and Strings("Choose a save from Other saves.")
+    or canImport and Strings("No saves yet - start a new game or import one.")
+    or Strings("No saves yet. Start a new game and choose Save in the field menu.")
   local rowH = slot and (2 * gap + (side and math.max(textH, actionH) or textH + gap + actionH))
-    or math.max(math.floor(70 * m.s), Kit.wrapHeight("small",
-      Strings("No saves yet - start a new game or import one."), inner) + 2 * gap)
+    or math.max(math.floor(70 * m.s), Kit.wrapHeight("small", empty, inner) + 2 * gap)
   local notice = imp.saveNotice[scope]
   local noticeH = notice and (Kit.wrapHeight("small", notice.text, iw, 2) + gap) or 0
   if notice and notice.dir then noticeH = noticeH + bh + gap end
@@ -2192,17 +2210,16 @@ local function buildSlotCard(imp, x, y, w, availH, m, version, ready)
   local px, cy = x + pad, y + pad
   Kit.textBold("button", Strings("SAVE"), px, cy + (headerInline and (bh - capH) / 2 or 0), PAL.heading)
   local hy = headerInline and cy or cy + capH + gap
-  local hx = headerInline and x + w - pad - importW - gap - browseW or px
-  local firstW = headerInline and importW or (headerCols == 2 and importW or iw)
-  btn(imp, hx, hy, firstW, bh, "sav-import-" .. scope, importLabel, {
-    font = "small", icon = "download",
-    enabled = ready and scope == version and not (imp.inboxBusy and imp:inboxBusy()),
-    action = function() imp:chooseSaveImport(version) end,
-  })
-  local bx = headerCols == 2 and hx + firstW + gap or px
-  local by = headerCols == 2 and hy or hy + bh + gap
-  local bw = headerInline and browseW or (headerCols == 2 and iw - firstW - gap or iw)
-  btn(imp, bx, by, bw, bh, "sav-browse-" .. scope, browseLabel, {
+  local hx = headerInline and x + w - pad - importSpace - browseW or px
+  if canImport then
+    btn(imp, hx, hy, stack and iw or importW, bh, "sav-import-" .. scope, importLabel, {
+      font = "small", icon = "download",
+      enabled = ready and scope == version and not (imp.inboxBusy and imp:inboxBusy()),
+      action = function() imp:chooseSaveImport(version) end,
+    })
+    if stack then hy = hy + bh + gap else hx = hx + importSpace end
+  end
+  btn(imp, hx, hy, x + w - pad - hx, bh, "sav-browse-" .. scope, browseLabel, {
     font = "small", icon = "folder", enabled = #slots > 0,
     action = function() imp._savePicker = { scope = scope, version = version, scroll = 0 } end,
   })
@@ -2245,8 +2262,7 @@ local function buildSlotCard(imp, x, y, w, availH, m, version, ready)
         })
     end
   else
-    Kit.textWrapped("small", #slots > 0 and Strings("Choose a save from Other saves.")
-      or Strings("No saves yet - start a new game or import one."), px + gap, cy + gap, inner, PAL.muted)
+    Kit.textWrapped("small", empty, px + gap, cy + gap, inner, PAL.muted)
   end
   cy = cy + rowH + gap
   if notice then
@@ -2394,85 +2410,79 @@ local function buildCartCard(imp, x, y, w, m, version)
   return h
 end
 
--- Cartridge import and the native runtime are independent. If the runtime
--- is missing, keep the ROM controls available and explain why Play is off.
-local function buildDSPanel(imp, x, y, w, m, version)
-  local info = GameVersion.info(version)
-  local black = version == "black"
-  local runtime, runtimeError
-  if black then runtime, runtimeError = require("src.core.game5.native.Client").locate() end
-  local ready = imp.ready[version]
-  local mdl = romModel(imp, version, info, ready, false)
-  local gap, pad = m.gap, math.floor(14 * m.s)
-  local titleH = Kit.textHeight("title")
-  local tag = black and Strings("GEN 5") or Strings("GEN 4")
-  local tw = Kit.textWidth("micro", tag) + 18 * m.s
-  local th = Kit.textHeight("micro") + 10 * m.s
-  local title = Kit.ellipsize("title", info.label, w - tw - gap)
-  Kit.textBold("title", title, x, y, PAL.heading)
-  Kit.tag(x + Kit.textWidth("title", title) + gap, y + (titleH - th) / 2,
-    tw, th, tag, PAL.railGold)
-
-  local top = y + math.max(titleH, th) + gap
-  local cw = m.twoCol and math.floor((w - m.colGap) / 2) or w
-  local cy = top
-  if ready then
-    local label = black and Strings("Play Black") or Strings("Play HeartGold")
-    btn(imp, x, cy, cw, m.btnH, "play-" .. version, label, {
-      kind = "primary", icon = "play",
-      enabled = imp.workState ~= "working" and (not black or runtime ~= nil),
-      action = function() imp:play(version, true) end,
+-- Black's native title screen handles importing and switching .sav slots.
+-- Keep ROM management available even when the runtime is missing.
+local function buildBlackSaveCard(imp, x, y, w, m, ready, black)
+  local pad, gap = math.floor(14 * m.s), math.floor(8 * m.s)
+  local px, iw = x + pad, w - 2 * pad
+  if not black.runtime then
+    local help = Strings(black.runtimeError)
+    local offset = Kit.textHeight("button") + gap
+    local h = 2 * pad + offset + Kit.wrapHeight("small", help, iw)
+    Kit.card(x, y, w, h)
+    Kit.textBold("button", Strings("Black runtime required"), px, y + pad, PAL.heading)
+    Kit.textWrapped("small", help, px, y + pad + offset, iw, PAL.red)
+    return h
+  end
+  local notice = imp.saveNotice.black
+  local help = black.runtime.android and Strings("Tap Import .sav on the title screen to add a save. Use the arrows on Continue to switch slots.")
+    or Strings("Drop a 512 KiB .sav on New Game or Continue to import it. Use Left or Right on Continue to switch slots.")
+  local title = black.slot and Strings("Save slot %d", black.slot) or Strings("Cartridge saves")
+  local folder = black.dir and not imp.android and not LauncherView.inboxImport(imp)
+  local headingH = Kit.textHeight("button")
+  local headH = folder and m.btnH or headingH
+  local rowH = 3 * gap + headingH + Kit.wrapHeight("small", help, iw - 2 * gap)
+  local h = 2 * pad + headH + gap + rowH + (ready and gap + m.btnH or 0)
+  if notice then h = h + gap + Kit.wrapHeight("small", notice.text, iw) end
+  Kit.card(x, y, w, h)
+  local cy = y + pad
+  Kit.textBold("button", Strings("SAVE"), px, cy + (headH - headingH) / 2, PAL.heading)
+  if folder then
+    local label = Strings("Open folder")
+    local bw = math.min(iw - Kit.textWidth("button", Strings("SAVE")) - gap,
+      chipWidth(label, m) + m.btnH * 0.6)
+    btn(imp, px + iw - bw, cy, bw, m.btnH, "sav-folder-black", label, {
+      icon = "folder", font = "small", action = function()
+        love.system.openURL(imp:fileUrl(love.filesystem.getSaveDirectory() .. "/" .. black.dir))
+      end,
     })
-    cy = cy + m.btnH + gap
-    if not mdl.state then
-      btn(imp, x, cy, cw, m.btnH, "rom-" .. version, mdl.label, {
-        kind = "ghost", enabled = mdl.enabled, action = romAction(imp, version, mdl),
-      })
-      cy = cy + m.btnH
-    end
   end
-  cy = cy + buildRomCard(imp, x, cy, cw, m, version, mdl)
-  local rx = m.twoCol and (x + cw + m.colGap) or x
-  local ry = m.twoCol and top or (cy + gap)
-  local body = black and Strings("Explore Unova, collect eight Gym Badges and challenge the Pokémon League. Continue your adventure after the credits.")
-    or Strings("Travel through Johto and Kanto, earn all 16 Gym Badges and challenge Red on Mt. Silver. Visit the Pokéathlon and Battle Frontier.")
-  local note = imp.saveNotice and imp.saveNotice[version]
-  local help
-  if runtimeError then
-    help = Strings(runtimeError)
-  elseif note then
-    help = note.text
-  elseif black then
-    help = not ready and Strings("Requires a clean 256 MiB English Black .nds file (USA, Europe).")
-      or runtime.android and Strings("Tap Settings above New Game or Continue, or use Android Back for RECOMP. Tap Import .sav to add a Black save.")
-      or Strings("Esc opens the field menu. F5 opens RECOMP settings. Save in the game and choose Continue to resume.")
-  else
-    help = not ready and Strings("Requires a clean 128 MiB US HeartGold .nds file.")
-      or imp.android and Strings("Tap Start in the field and choose Save. Select Continue at the title screen to resume or switch save slots.")
-      or Strings("Press Esc or Start and choose Save. HeartGold uses its own save slots; switch slots on the title screen when multiple saves exist.")
+  cy = cy + headH + gap
+  Kit.card(px, cy, iw, rowH, "row")
+  if black.slot then
+    Theme.strokeRounded(px, cy, iw, rowH, PAL.green, 0.65, 1, Theme.cardRadius())
   end
-  local iw = cw - 2 * pad
-  local h = 2 * pad + Kit.textHeight("button") + gap
-    + Kit.wrapHeight("small", body, iw) + gap + Kit.wrapHeight("small", help, iw)
-  Kit.card(rx, ry, cw, h)
-  local tx, ty = rx + pad, ry + pad
-  local heading = black and Strings("Pokémon Black Version") or Strings("Pokémon HeartGold Version")
-  Kit.text("button", heading, tx, ty, PAL.railGold)
-  ty = ty + Kit.textHeight("button") + gap
-  ty = ty + Kit.textWrapped("small", body, tx, ty, iw, PAL.detail) + gap
-  Kit.textWrapped("small", help, tx, ty, iw, (runtimeError or note) and PAL.red or PAL.muted)
-  return math.max(cy, ry + h) - y
+  Kit.textBold("button", Kit.ellipsize("button", title, iw - 2 * gap), px + gap, cy + gap, PAL.heading)
+  Kit.textWrapped("small", help, px + gap, cy + headingH + 2 * gap, iw - 2 * gap, PAL.muted)
+  cy = cy + rowH + gap
+  if notice then
+    cy = cy + Kit.textWrapped("small", notice.text, px, cy, iw, notice.ok and PAL.green or PAL.red) + gap
+  end
+  if ready then
+    btn(imp, px, cy, iw, m.btnH, "sav-title-black", Strings("Open title screen"), {
+      kind = "good", enabled = imp.workState ~= "working", action = function() imp:play("black", true) end,
+    })
+  end
+  return h
 end
 
 local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
   imp.panelVersion = version
   local info = GameVersion.info(version)
-  if info and info.inGameSaves then return buildDSPanel(imp, x, y, w, m, version) end
+  local ds = info and info.cartShape == "nds"
+  if version == "black" and not imp._blackLauncher then
+    local client = require("src.core.game5.native.Client")
+    local black = {}
+    black.runtime, black.runtimeError = client.locate()
+    if black.runtime then black.slot, black.dir = client.selectedSave() end
+    imp._blackLauncher = black
+  end
   local locked = info == nil
   local skin = cartSkin(imp, version)
   local gameName = skin.name or (info and (info.launcherName or info.displayName))
     or tostring(version)
   local ready = (not locked) and imp.ready[version] or false
+  local playable = ready and (version ~= "black" or imp._blackLauncher.runtime ~= nil)
   local gap = math.floor(8 * m.s)
   local titleH = Kit.textHeight("title")
   local tagH = Kit.textHeight("micro") + math.floor(10 * m.s)
@@ -2480,6 +2490,9 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
     or imp.baseRoms and imp.baseRoms[version] and Strings("ROM FOUND")
     or locked and Strings("COMING SOON") or Strings("ROM REQUIRED")
   local statusColor = ready and PAL.green or locked and PAL.steel or PAL.yellow
+  if ready and not playable then
+    status, statusColor = Strings("Runtime required"), PAL.yellow
+  end
   local statusW = Kit.textWidth("micro", status) + 18 * m.s
   local nameW = Kit.textWidth("title", gameName)
   local inline = nameW + statusW + 3 * gap + 150 * m.s <= w
@@ -2490,7 +2503,7 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
   local sy = y + (titleH - tagH) / 2
   if not inline then tx, sy = x, y + titleH + math.floor(4 * m.s) end
   Kit.tag(tx, sy, statusW, tagH, status, statusColor)
-  if ready then
+  if playable then
     local hx = tx + statusW + gap
     Kit.text("micro", Kit.ellipsize("micro", Strings("(PRESS THE CART TO PLAY)"), math.max(0, x + w - hx)),
       hx, sy + (tagH - Kit.textHeight("micro")) / 2, PAL.muted)
@@ -2541,33 +2554,42 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
       cartW = math.min(cartAreaW * 0.72, targetH * CartShape.GBA_ASPECT)
       cartH = cartW / CartShape.GBA_ASPECT
       ly = ly + math.floor((playH - cartH) * 0.35)
+    elseif skin.shape == "nds" then
+      -- Leave space for the save card below the cartridge on phones.
+      cartH = math.floor(math.min(cartAreaW / CartShape.NDS_ASPECT,
+        m.twoCol and playH * 0.86 or m.h * 0.15))
+      cartW = cartH * CartShape.NDS_ASPECT
     else
       cartW = math.min(cartAreaW, math.floor(playH * 0.88))
     end
     local cartX = lx + math.floor((cartAreaW - cartW) / 2)
     cartridgeButton(imp, cartX, ly, cartW, cartH, "play-" .. version,
-      skin, function() imp:play(version, true) end, version)
+      skin, playable and function() imp:play(version, true) end, version)
     btn(imp, lx + lw - mgW, ly, mgW, mgW, "manage-" .. version, "", {
       face = "invert", icon = "pencil",
       action = function() imp._gameManage = version end,
     })
     ly = ly + cartH + gap
     local halfW = math.floor((lw - bgap) / 2)
-    btn(imp, lx, ly, halfW, m.btnH, "carts-" .. version,
-      Strings("Custom Carts"), {
+    btn(imp, lx, ly, halfW, m.btnH, (ds and "mods-" or "carts-") .. version,
+      ds and Strings("Mods") or Strings("Custom Carts"), {
         kind = "accent", font = "small",
         action = function()
+          if ds then return imp:_switchTab("mods") end
           imp._cartPopup = version
           imp._cartNotice = nil
         end,
       })
-    btn(imp, lx + halfW + bgap, ly, lw - halfW - bgap, m.btnH, "idsync-" .. version,
-      Strings("ID Sync"), {
+    btn(imp, lx + halfW + bgap, ly, lw - halfW - bgap, m.btnH,
+      (ds and "settings-" or "idsync-") .. version, ds and Strings("Settings") or Strings("ID Sync"), {
         kind = "accent", fill = PAL.buttonPurple, font = "small",
-        action = function() imp:askIdSync(version) end,
+        action = function()
+          if ds then return imp:_openSettings() end
+          imp:askIdSync(version)
+        end,
       })
     ly = ly + m.btnH + gap
-    local sealH = buildCartCard(imp, lx, ly, lw, m, version)
+    local sealH = not ds and buildCartCard(imp, lx, ly, lw, m, version) or 0
     if sealH > 0 then ly = ly + sealH + gap end
   end
 
@@ -2584,7 +2606,8 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
   if not locked then
     local slotY = m.twoCol and cy or ly
     local slotAvail = m.twoCol and budgetLeft or (cy + budgetLeft - ly)
-    local slotH = buildSlotCard(imp, rx2, slotY, rw, slotAvail, m, version, ready)
+    local slotH = version == "black" and buildBlackSaveCard(imp, rx2, slotY, rw, m, ready, imp._blackLauncher)
+      or buildSlotCard(imp, rx2, slotY, rw, slotAvail, m, version, ready)
     bottom = math.max(bottom, slotY + (slotH or 0))
   end
   return bottom - y
@@ -3217,253 +3240,7 @@ local function buildImportersPanel(imp, x, y, w, availH, m)
   return (cy - y)
 end
 
--- ---------------------------------------------------------- find mods panel
-
--- SKINS tab: pick the on-screen skin, import one, or open Skin Studio.
-local function buildSkinsPanelLegacy(imp, x, y, w, availH, m)
-  local skins = imp:_ensureSkins()
-  local active = imp:_activeSkin()
-  local gap = m.gap
-  local cy = y
-
-  local title = Strings("Skins/Borders")
-  local bh = m.btnH
-  local importLabel = imp:_skinsImportButtonLabel()
-  local importW = Kit.textWidth("small", importLabel) + math.floor(24 * m.s)
-  if Kit.textWidth("button", title) + importW + math.floor(24 * m.s) > w then
-    importLabel = Strings("Import")
-    importW = Kit.textWidth("small", importLabel) + math.floor(20 * m.s)
-  end
-  local place = Layout.rightCluster(x, w, math.floor(6 * m.s))
-  btn(imp, place(importW), cy, importW, bh, "skins-import", importLabel, {
-    kind = "accent", font = "small",
-    action = function() imp:chooseSkin() end })
-  Kit.text("button", Kit.ellipsize("button", title,
-    math.max(0, w - importW - math.floor(12 * m.s))), x,
-    cy + math.floor((bh - Kit.textHeight("button")) / 2), PAL.heading)
-  cy = cy + bh + math.floor(8 * m.s)
-
-  if imp._skinNotice then
-    cy = cy + Kit.textWrapped("small", imp._skinNotice.text, x, cy, w,
-      imp._skinNotice.ok and PAL.green or PAL.red, 2) + math.floor(8 * m.s)
-  end
-
-  local urlH = m.btnH
-  local addLabel = Strings("Add")
-  local addW = Kit.textWidth("small", addLabel) + math.floor(24 * m.s)
-  local pasteLabel = Strings("Paste")
-  local pasteW = Kit.textWidth("small", pasteLabel) + math.floor(20 * m.s)
-  if imp._skinFetch then
-    Loader.inline(x, cy, w, urlH,
-      Strings("Downloading %s...", tostring(imp._skinFetch.name or "")))
-  else
-    local urlPlace = Layout.rightCluster(x, w, math.floor(6 * m.s))
-    btn(imp, urlPlace(addW), cy, addW, urlH, "skins-url-add", addLabel, {
-      kind = "accent", font = "small",
-      action = function() imp:_addSkinFromUrl() end })
-    if w - addW - pasteW > math.floor(140 * m.s) then
-      btn(imp, urlPlace(pasteW), cy, pasteW, urlH, "skins-url-paste",
-        pasteLabel, {
-          font = "small", action = function() imp:_pasteSkinUrl() end })
-    end
-    local fieldW = math.max(0, urlPlace(0) - x - math.floor(6 * m.s))
-    textField(imp, x, cy, fieldW, urlH, "skins-url", imp.skinUrl or "",
-      Strings("Paste a skin link (.zip, .cfg, .deltaskin)"),
-      imp._skinUrlFocus == true,
-      function() imp:_toggleSkinUrlFocus() end)
-  end
-  cy = cy + urlH + math.floor(8 * m.s)
-
-  -- The Studio reflows to a touch-first canvas plus inspector on phones.
-  if imp.onOpenSkinStudio then
-    local label = Strings("Open Skin Studio")
-    local bw = math.min(w, Kit.textWidth("small", label) + math.floor(40 * m.s))
-    btn(imp, x, cy, bw, m.btnH, "skins-studio", label, {
-      kind = "accent", font = "small",
-      action = function()
-        -- the studio boots the game on Play, so hand it a real cartridge
-        imp.onOpenSkinStudio(imp.modScope or "red")
-      end })
-    local hint = Strings("Design bezels and button layouts, then test them.")
-    Kit.text("small", Kit.ellipsize("small", hint,
-      w - bw - math.floor(12 * m.s)), x + bw + math.floor(12 * m.s),
-      cy + math.floor((m.btnH - Kit.textHeight("small")) / 2), PAL.muted)
-    cy = cy + m.btnH + gap
-  end
-
-  Kit.caption(x, cy, Strings("INSTALLED"))
-  cy = cy + Kit.textHeight("small") + math.floor(6 * m.s)
-
-  -- Keep the actionable list below for detailed metadata and exports, but
-  -- lead with a visual picker: skins are much easier to recognize by their
-  -- bezel than by a folder name.  Cards use the same loaded art that the
-  -- runtime draws, so they cannot drift from the selected skin.
-  local previewGap = math.floor(8 * m.s)
-  local previewCols = w >= math.floor(420 * m.s) and 2 or 1
-  local previewW = (w - previewGap * (previewCols - 1)) / previewCols
-  local previewH = math.max(108 * m.s, Kit.tapMin() * 2)
-  local previewCount = #skins
-  for i, entry in ipairs(skins) do
-    local n = i - 1
-    local px = x + (n % previewCols) * (previewW + previewGap)
-    local py = cy + math.floor(n / previewCols) * (previewH + previewGap)
-    local key = "skin-preview-" .. entry.id
-    local selected = active == entry.id
-    local focused = Kit.focusable(key, px, py, previewW, previewH)
-    Kit.card(px, py, previewW, previewH, selected and "selected"
-      or (focused or Kit.hover(px, py, previewW, previewH)))
-    local pad = math.floor(8 * m.s)
-    local artH = math.floor(previewH * 0.60)
-    Theme.fillRounded(px + pad, py + pad, previewW - pad * 2, artH,
-      PAL.bg, 1, Theme.cardRadius() * 0.6)
-    local art = entry.preview
-    if art and art.getDimensions then
-      local iw, ih = art:getDimensions()
-      if iw > 0 and ih > 0 then
-        local scale = math.min((previewW - pad * 4) / iw, (artH - pad * 2) / ih)
-        love.graphics.setColor(1, 1, 1, 1)
-        love.graphics.draw(art, px + (previewW - iw * scale) * 0.5,
-          py + pad + (artH - ih * scale) * 0.5, 0, scale, scale)
-      end
-    else
-      Theme.strokeRounded(px + previewW * 0.23, py + pad + artH * 0.15,
-        previewW * 0.54, artH * 0.42, PAL.line, Theme.A.hairline, 1, 2)
-      Theme.fillRounded(px + previewW * 0.20, py + pad + artH * 0.64,
-        previewW * 0.22, artH * 0.17, PAL.steel, 0.75, 3)
-      Theme.fillRounded(px + previewW * 0.60, py + pad + artH * 0.61,
-        previewW * 0.12, artH * 0.22, PAL.steel, 0.75, artH * 0.11)
-      Theme.fillRounded(px + previewW * 0.75, py + pad + artH * 0.56,
-        previewW * 0.12, artH * 0.22, PAL.steel, 0.75, artH * 0.11)
-    end
-    Kit.text("mono", Kit.ellipsize("mono", entry.id, previewW - pad * 2),
-      px + pad, py + pad + artH + math.floor(5 * m.s),
-      selected and PAL.green or PAL.heading)
-    if selected then
-      Kit.text("micro", Strings("IN USE"), px + pad,
-        py + previewH - pad - Kit.textHeight("micro"), PAL.green)
-    end
-    if Kit.press(px, py, previewW, previewH) or Kit._activateId == key then
-      queueAction(imp, key, function() imp:_useSkin(entry.id) end)
-    end
-  end
-  if previewCount > 0 then
-    cy = cy + math.ceil(previewCount / previewCols) * previewH
-      + math.max(0, math.ceil(previewCount / previewCols) - 1) * previewGap
-      + gap
-  end
-
-  local rowH = math.max(Kit.tapMin(), math.floor(44 * m.s))
-  imp._skinGear = imp._skinGear
-    or love.graphics.newImage("assets/launcher/gear.png")
-
-  -- The row itself is "use this skin"; the gear beside it configures that
-  -- entry -- the built-in pad opens the drag-a-button layout editor, a skin
-  -- opens the studio, so neither lands on a screen that cannot edit it.
-  local function skinRow(key, id, title, detail, selected, configure, format)
-    local gearW = configure and rowH or 0
-    local rowW = w - (gearW > 0 and (gearW + math.floor(6 * m.s)) or 0)
-    local ink = rowHit(imp, x, cy, rowW, rowH, selected, key,
-      function() imp:_useSkin(id) end)
-    local tagW = selected
-      and (Kit.textWidth("small", Strings("IN USE")) + math.floor(20 * m.s))
-      or math.floor(12 * m.s)
-    local badge = format and SKIN_FORMAT_LABEL[format] or nil
-    local badgeW = 0
-    if badge then
-      badgeW = Kit.textWidth("micro", badge) + math.floor(16 * m.s)
-      local badgeH = math.floor(16 * m.s)
-      Kit.tag(x + rowW - tagW - badgeW - math.floor(12 * m.s),
-        cy + (rowH - badgeH) / 2, badgeW, badgeH, badge,
-        format == "native" and PAL.green or PAL.blue)
-      badgeW = badgeW + math.floor(10 * m.s)
-    end
-    local textW = math.max(0, rowW - math.floor(24 * m.s) - tagW - badgeW)
-    local tx = x + math.floor(12 * m.s)
-    local ty = cy + math.floor(7 * m.s)
-    Kit.text("mono", Kit.ellipsize("mono", title, textW), tx, ty,
-      ink or PAL.heading)
-    Kit.text("small", Kit.ellipsize("small", detail, textW),
-      tx, ty + Kit.textHeight("mono"), ink or PAL.muted)
-    if selected then
-      Kit.textRight("small", Strings("IN USE"), x + rowW - math.floor(12 * m.s),
-        cy + math.floor((rowH - Kit.textHeight("small")) / 2), ink or PAL.green)
-    end
-    if configure then
-      btn(imp, x + w - gearW, cy, gearW, gearW, key .. "-cfg", "", {
-        face = "invert", image = imp._skinGear, action = configure })
-    end
-    cy = cy + rowH + math.floor(4 * m.s)
-  end
-
-  local entries = { false }
-  for _, entry in ipairs(skins) do entries[#entries + 1] = entry end
-
-  local TouchSkin = require("src.core.TouchSkin")
-  local hint = Strings(
-    "You can also drop a skin .zip or .deltaskin on this window, or put a folder in %s/ of your save directory. RetroArch overlay .cfg files and Delta skins work as-is.",
-    TouchSkin.USER_ROOT)
-  local hintH = Kit.wrapHeight("small", hint, w, 3)
-  local importH = math.floor(10 * m.s) + hintH
-
-  local rowGap = math.floor(4 * m.s)
-  local pagerH = math.max(Kit.tapMin(), math.floor(30 * m.s))
-  local listTop = cy
-  local listH = availH - (cy - y) - importH
-  local perPage = Kit.rowsThatFit(listH, rowH, rowGap, MIN_SKIN_ROWS, 20)
-  if #entries > perPage then
-    perPage = Kit.rowsThatFit(listH - pagerH - gap, rowH, rowGap,
-      MIN_SKIN_ROWS, 20)
-  end
-  local first, last, cur, pages = Kit.pageBounds(page(imp, "skins"),
-    #entries, perPage)
-  setPage(imp, "skins", cur)
-  setPage(imp, "skins",
-    Kit.wheelPage(x, listTop, w, listH, cur, #entries, perPage))
-
-  for i = first, last do
-    local entry = entries[i]
-    if not entry then
-      skinRow("skin-none", nil, Strings("Built-in pad"),
-        Strings("The default on-screen buttons."), active == nil,
-        imp.onEditTouchControls and function()
-          imp.onEditTouchControls(imp.modScope or "red")
-        end or nil)
-    else
-      local bits = {}
-      bits[#bits + 1] = entry.source == "user" and Strings("installed")
-        or Strings("bundled")
-      if entry.controls > 0 then
-        bits[#bits + 1] = entry.controls .. " " .. Strings("buttons")
-      else
-        bits[#bits + 1] = Strings("bezel only")
-      end
-      if entry.pages > 1 then
-        bits[#bits + 1] = entry.pages .. " " .. Strings("pages")
-      end
-      if entry.screen then bits[#bits + 1] = Strings("screen cutout") end
-      local configure = function() imp._skinActions = { id = entry.id } end
-      skinRow("skin-" .. entry.id, entry.id, entry.id,
-        table.concat(bits, "  \194\183  "), active == entry.id, configure,
-        entry.format)
-    end
-  end
-
-  if #skins == 0 then
-    Kit.emptyBox(x, cy, w, math.floor(72 * m.s),
-      Strings("No skins installed yet."))
-    cy = cy + math.floor(72 * m.s) + gap
-  end
-
-  if pages > 1 then
-    setPage(imp, "skins",
-      Kit.pager(x, cy, w, cur, #entries, perPage, "skins"))
-    cy = cy + pagerH + gap
-  end
-
-  cy = cy + math.floor(10 * m.s)
-  Kit.textWrapped("small", hint, x, cy, w, PAL.muted, 3)
-  return cy + hintH - y
-end
+-- -------------------------------------------------------------- skins panel
 
 -- The launcher is the short path: bring a skin in, see what is enabled, or
 -- turn skin use off.  Browsing, pagination and per-skin editing/export live
@@ -5803,6 +5580,7 @@ local function buildGameManageModal(imp, m)
   -- open, and both already print their own transfer hint on the slot card.
   local canOpenFolder = saveDir and not imp.android and not LauncherView.inboxImport(imp)
   local canWebClip = ready and webClipAvailable(imp)
+    and (version ~= "black" or (imp._blackLauncher and imp._blackLauncher.runtime))
   local webClipKey = tostring(version) .. ":" .. tostring(cartId or "")
   local webClipNotice = imp._webClipNotice
   if not webClipNotice or webClipNotice.key ~= webClipKey then webClipNotice = nil end

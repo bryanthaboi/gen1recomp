@@ -31,6 +31,8 @@ def copy_game(source, target):
         if modules != shipped:
             raise ValueError(f"Repackage Black before combining. Source mismatch: {min(modules ^ shipped)}")
         required = ["main.lua", "conf.lua", "src/core/game5/native/wire.h",
+                    "assets/models/nds.mesh", "assets/models/nds.txt",
+                    "assets/labels/gold.png", "assets/labels/silver.png",
                     "tools/rom_manifest_heartgold.json", "tools/rom_manifest_black.json",
                     *sorted(modules)]
         for path in required:

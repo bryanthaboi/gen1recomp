@@ -2954,6 +2954,7 @@ function RomImporter:_completeImport(version, prefix, displayName)
     and (displayName:match("[^/\\]+$") or displayName)) or self.romName[version]
   pcall(self._rememberRomSource, self, version, displayName)
   self._blackPending = nil
+  if version == "black" then self._blackLauncher = nil end
   -- Android: drop the consumed save-dir .gb/.gbc/.gba (picked_rom.gb or a USB copy)
   -- so the next Choose / focus cannot treat it as a fresh pending ROM.
   if self.mobileFileBridge and type(displayName) == "string"
@@ -4013,6 +4014,7 @@ function RomImporter:_importSave(version, source, force)
         and Strings("Launch Black and tap Import .sav above New Game or Continue to add a save slot.")
         or black
         and Strings("Launch Black, then drop your .sav on New Game or Continue to copy it to a new slot.")
+        or version == "heartgold" and Strings("HeartGold cannot import cartridge saves. Choose Other saves to load a launcher save.")
         or Strings("%s manages save slots in the game. Launcher save import is unavailable.", game.label) }
     return
   end
@@ -5369,7 +5371,12 @@ function RomImporter:play(version, fade)
     self.tab = self._inboxJob.tab or self.tab
     return
   end
-  if not self.ready[version] or not hasRuntime(version) then return end
+  if not self.ready[version] then return end
+  if not hasRuntime(version) then
+    -- The runtime may have disappeared since the cartridge was drawn.
+    self._blackLauncher = nil
+    return
+  end
   if fade then
     if not self._launchFade then
       self._launchFade = { version = version, elapsed = 0, duration = 0.24 }
@@ -5763,6 +5770,7 @@ function RomImporter:_switchTab(id)
   -- the skins list is cheap and can change behind the launcher's back
   -- (an export, a hand-dropped folder), so re-read it on every visit
   if id == "skins" then self:_ensureSkins(true) end
+  if id == "black" then self._blackLauncher = nil end
   if id == "importers" then self._importerRows = nil end
   if GameVersion.VERSIONS[id] then
     self:_setModScope(id)

@@ -99,6 +99,7 @@ fi
 
 for required in tools/save-editor/App.lua tools/save-editor/Kit.lua \
                 src/core/game5/native/Game.lua src/core/game5/native/Single.lua \
+                src/core/game5/native/SingleTitle.lua src/core/game5/menu/Title.lua \
                 src/import/RomExtractorGen5.lua src/import/gen5/Cart.lua \
                 src/core/game5/native/wire.h src/core/game5/native/Client.lua \
                 src/core/game4/FieldMenu.lua src/core/game4/Bag.lua \
@@ -111,6 +112,8 @@ for required in tools/save-editor/App.lua tools/save-editor/Kit.lua \
                 tools/rom_manifest_crystal.json \
                 tools/rom_manifest_firered.json tools/rom_manifest_leafgreen.json tools/rom_manifest_emerald.json tools/rom_manifest_ruby.json tools/rom_manifest_sapphire.json tools/rom_manifest_heartgold.json tools/rom_manifest_black.json \
                 src/ui/kit/Kit.lua \
+                src/import/NdsCartridge.lua assets/models/nds.mesh assets/models/nds.txt \
+                assets/labels/gold.png assets/labels/silver.png \
                 src/import/LauncherView.lua; do
   grep -qxF "$required" "$LISTING" \
     || fail "game.love is missing $required"

@@ -23,6 +23,10 @@ and Android ARM64. Supply your own cartridges when importing each game.
 For code ownership, save formats and the Black worker protocol, start with
 [Developing HeartGold and Black](docs/johto-unova-development.md).
 
+The launcher uses [Nintendo DS Cartridge by Pcwer](https://sketchfab.com/3d-models/nintendo-ds-cartridge-364e487e31fd4135b6c6941a0ffaba82)
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The [adapted mesh](assets/models/nds.txt) uses the project's own labels and shell colors.
+
 <a href="https://recomplauncher.com/game/gen1recomp"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
 And before you say, "that's not a recomp", you're wrong. Recomp is an acronym. ***Reverse Engineering Causes Obsessive Mental Problems***
@@ -107,8 +111,8 @@ imported side by side. Gen 2 support is still under construction.
 4. Repeat for any other game you own. Each one gets its own tab in the launcher.
 
 For the DS games, choose **Games → HeartGold** or **Games → Black** and
-select the matching untrimmed `.nds` file. Choose **Play HeartGold** or
-**Play Black** once the import finishes. If Black can't start, check the
+select the matching untrimmed `.nds` file. Press the cartridge to play
+once the import finishes. If Black can't start, check the
 [runtime setup](docs/black.md#if-black-wont-start).
 
 Only the canonical US English ROMs below are accepted. The importer checks the

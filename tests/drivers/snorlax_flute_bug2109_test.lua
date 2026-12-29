@@ -1,6 +1,7 @@
--- pokered audio/sfx/pokeflute.asm:1, engine/items/item_effects.asm:1794 (#2109)
+-- pokered audio/sfx/pokeflute.asm:1, engine/items/item_effects.asm:1794 (#1880, #2109)
 --   POKEPORT_DRIVER=tests/drivers/snorlax_flute_bug2109_test.lua \
 --     POKEPORT_IDENTITY=bug2109 POKEPORT_TOUCH=0 POKEPORT_VERSION=red love .
+-- Leave POKEPORT_SPEED unset because the tune runs on the audio clock.
 return function(game)
   local U = dofile("tests/drivers/util.lua")
   local Screens = require("src.ui.Screens")

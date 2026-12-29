@@ -210,6 +210,7 @@ GameVersion.VERSIONS = {
     manifest = "tools/rom_manifest_heartgold.json",
     cachePrefix = "heartgold/", saveSuffix = "_heartgold",
     generation = 4, engine = "game4", cartShape = "nds", inGameSaves = true,
+    cartShell = "#efaa34", cartLabel = "assets/labels/gold.png",
   },
   black = {
     id = "black", label = "Black", displayName = "Pokemon Black",
@@ -219,6 +220,7 @@ GameVersion.VERSIONS = {
     manifest = "tools/rom_manifest_black.json",
     cachePrefix = "black/", saveSuffix = "_black",
     generation = 5, engine = "game5", cartShape = "nds", inGameSaves = true,
+    cartShell = "#455366", cartLabel = "assets/labels/silver.png",
   },
 }
 

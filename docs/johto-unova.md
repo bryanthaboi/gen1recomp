@@ -19,10 +19,10 @@ The test APK installs separately from the HeartGold app. The combined app's ID i
 test key can be installed over the combined app to retain its data.
 
 1. Select **Games → HeartGold** and choose the US 128 MiB HeartGold
-   `.nds` file from Downloads. Press **Play HeartGold** once the import
+   `.nds` file from Downloads. Tap the HeartGold cartridge once the import
    finishes. In the field, tap Start and save before leaving.
 2. Select **Games → Black** and choose the 256 MiB English USA/Europe
-   Black `.nds`. Press **Play Black**. Leave it open during first-time
+   Black `.nds`. Tap the Black cartridge. Leave it open during first-time
    preparation. A temporary copy survives a restart and is removed after
    the game starts. **Keep copy** stores an extra copy for later imports.
 3. Use **Settings** above the Black title menu or the Android Back button

@@ -259,6 +259,27 @@ local function stairsAt(game,map,x,z)
   end
 end
 
+-- A ramp can run off the map or over unused tiles below the floor.
+-- Measure the tap at floor height, up to three tiles past the exit.
+-- Side ramps span three rows. Keep north/south taps in the doorway's column.
+local function exitBeyond(game,x,y)
+  local map,scene=game.player.map,game.scene
+  local exits=game.world:roomExits(map)
+  if not exits or not exits[1] then return end
+  local gx,gz=scene:unproject(x,y,scene.view.ground)
+  if not gx then return end
+  local tx,tz=math.floor(gx/16),math.floor(gz/16)
+  for _,exit in ipairs(exits) do
+    local d=delta[exit.dir]
+    local dx,dz=tx-exit.x,tz-exit.z
+    local along=dx*d[1]+dz*d[2]
+    local aligned=d[1]==0 and dx==0 or d[2]==0 and math.abs(dz)<=1
+    if aligned and along>=1 and along<=3 then
+      return {map=map,x=exit.x,z=exit.z,warp=true}
+    end
+  end
+end
+
 function Route.pick(game,x,y)
   local scene,world,p=game.scene,game.world,game.player
   local view=scene.view
@@ -269,13 +290,17 @@ function Route.pick(game,x,y)
   if actor and tz and not actor.partner and actor.obj.z<tz then actor=nil end
   if actor and actor.partner then return {partner=true,map=p.map,x=actor.obj.x,z=actor.obj.z} end
   if actor then return {map=p.map,x=actor.obj.x,z=actor.obj.z,actor=actor.obj,use=true} end
-  if not tx then return end
+  if not tx then return exitBeyond(game,x,y) end
   local goal=goalAt(game,p.map,tx,tz)
   if goal then goal.y=height; return goal end
   -- The upper half of a sign or a door covers the tile behind it.
   local attr=world:tile(p.map,tx,tz)
   if not attr or attr>=0x8000 then
     goal=goalAt(game,p.map,tx,tz+1) or stairsAt(game,p.map,tx,tz)
+    if goal then return goal end
+  end
+  if not attr or attr==0 or attr>=0x8000 then
+    goal=exitBeyond(game,x,y)
     if goal then return goal end
   end
   return {map=world:cell(p.map,tx,tz).map,x=tx,z=tz,y=height}

@@ -6,6 +6,19 @@ local bit=require("bit")
 Client.__index = Client
 local ffi, C
 local pending="gen5/black/first-launch.bin"
+local home="saves/black/full"
+
+-- Only the worker validates and switches saves. The launcher can identify
+-- the selected file without opening it or reading legacy saves.
+function Client.selectedSave()
+  local fs=love.filesystem
+  local dir=home.."/saves/"
+  local id=tonumber(fs.read(dir.."slot.txt",16) or "") or 1
+  if id<1 or id%1~=0 then return end
+  local file=fs.getInfo(dir..(id==1 and "pokeblack.sav" or "slots/save"..id..".sav"),"file")
+  if file and file.size==524288 then return id,dir end
+end
+
 local function readable(path)
   if type(path)~="string" or path:sub(1,1)~="/" then return false end
   local file=io.open(path,"rb")
@@ -234,7 +247,6 @@ end
 -- the files once. None of the user's carts or saves belong in the .love.
 function Client.prepare(paths,rom)
   local fs=love.filesystem
-  local home="saves/black/full"
   local extract="gen5/black/extract"
   local base=fs.getSaveDirectory().."/"
   assert(fs.createDirectory(home) and fs.createDirectory("gen5/black"),
