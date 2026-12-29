@@ -96,7 +96,8 @@ local shader = [[
     }
     view = vec2(screen.x, screen.y/camera.x);
     vec4 clip = transform_projection * vec4(screen, 0.0, q);
-    clip.z = -0.1*d*camera.z;
+    clip.z = q-32.0*camera.z;
+    if (actor) clip.z = q-32.0*camera.z*q/max(0.0001,1.0-d*camera.z);
     return clip;
   }
   #endif
