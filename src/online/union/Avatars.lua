@@ -24,8 +24,14 @@ local GB2_FEMALE = { "crystal" }
 local FRLG = { "firered", "leafgreen" }
 local RSE = { "ruby", "sapphire", "emerald" }
 local RSE_CLASSES = { "emerald" }
-local HG = { "heartgold" }
-local BLACK = { "black" }
+
+local function family(gen)
+  local out = {}
+  for _, version in ipairs(GameVersion.ORDER) do
+    if GameVersion.generation(version) == gen then out[#out + 1] = version end
+  end
+  return out
+end
 
 -- pokeheartgold/include/constants/sprites.h:4
 Avatars.DS_PLAYER = { [4] = { [0] = 0, [1] = 97 }, [5] = { [0] = 1, [1] = 4 } }
@@ -156,8 +162,8 @@ function Avatars.family(p)
     if cls then return "rse:class", ordered(version, RSE_CLASSES) end
     return "rse:player", ordered(version, RSE)
   end
-  if gen == 4 then return "hg:player", ordered(version, HG) end
-  if gen == 5 then return "black:player", ordered(version, BLACK) end
+  if gen == 4 then return "hg:player", ordered(version, family(4)) end
+  if gen == 5 then return "black:player", ordered(version, family(5)) end
   return nil, {}
 end
 
