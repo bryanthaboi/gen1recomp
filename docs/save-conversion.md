@@ -6,9 +6,9 @@ Cartridge `.sav` files go in and out of the launcher through `src/save_convert/`
 
 ## Supported
 
-- Gen 1: 32768 bytes, English. Gen 2: 32768 bytes plus an optional RTC footer, English. Gen 3: 128 KB flash plus an optional footer. HeartGold, SoulSilver and Black use 512 KB English saves.
+- Gen 1: 32768 bytes, English. Gen 2: 32768 bytes plus an optional RTC footer, English. Gen 3: 128 KB flash plus an optional footer. HeartGold, SoulSilver, Black and White use 512 KB English saves.
 - Not converted: Japanese and Korean carts. Detected ones are refused with a named reason.
-- Gen 1, Gen 2, HeartGold, SoulSilver and Black need the selected game's imported ROM cache. If data is missing, the launcher explains which ROM to import.
+- Gen 1, Gen 2, HeartGold, SoulSilver, Black and White need the selected game's imported ROM cache. If data is missing, the launcher explains which ROM to import.
 
 ## Round trips
 

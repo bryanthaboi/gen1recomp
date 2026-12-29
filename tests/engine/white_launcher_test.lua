@@ -115,8 +115,8 @@ local backup = "exports/white/gen1recomp-white-" .. id .. ".lua"
 T.eq(fs.read(backup), original, "backup preserves the original slot")
 fs.write("cart.sav", ("x"):rep(524288))
 imp:_importSave("white", "cart.sav")
-T.check(not imp.saveNotice.white.ok and imp.saveNotice.white.text:find("White cannot import cartridge saves"),
-  "White rejects raw cartridge images")
+T.check(not imp.saveNotice.white.ok and imp.saveNotice.white.text:find("not a White cartridge save", 1, true),
+  "White rejects a file that is no cartridge save")
 fs.write("foreign.lua", Serializer.encode(Profile.new("black")))
 imp:_importSave("white", "foreign.lua")
 T.check(not imp.saveNotice.white.ok and imp.saveNotice.white.text:find("Black"), "White rejects Black backups")

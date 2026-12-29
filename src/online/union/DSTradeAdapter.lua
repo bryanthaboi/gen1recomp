@@ -62,6 +62,8 @@ function DSTradeAdapter:listFor(ref)
   return type(p.boxes) == "table" and p.boxes[tonumber(ref.box) or -1] or nil
 end
 
+local function edition(self) return cartOf(self).cart.version == "white" and 20 or 21 end
+
 local LEFT_BEHIND = { pcSlot = true, counted = true, isStarter = true, boarded = true, mood = true, capsule = true,
   maxHp = true, hp = true, status = true, sleep = true, sleepTurns = true }
 
@@ -73,6 +75,7 @@ function DSTradeAdapter:pack(mon)
     if not LEFT_BEHIND[key] then rec[key] = Project.copy(value) end
   end
   rec.mail = DSLetter.held(self.gen, cartOf(self), mon)
+  if self.gen == 5 and rec.origin == nil then rec.origin = edition(self) end
   if rec.otId == nil then
     local id, name, gender = owner(self, p)
     rec.otId, rec.otGender, rec.otSecret = id, gender, p.secretId
@@ -127,6 +130,7 @@ function DSTradeAdapter:native(final)
   end
   local ok, good, why = pcall(CHECK[self.gen], self, mon)
   if not ok or not good then return nil, "not_valid_here", { error = tostring(ok and why or good) } end
+  if self.gen == 5 and mon.origin == edition(self) then mon.origin = nil end
   if self.gen == 4 and mon.metLocation == METLOC_LINK_TRADE and mon.metDate == nil then
     mon.metDate = os.date("%Y-%m-%d")
   end

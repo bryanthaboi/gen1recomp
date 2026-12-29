@@ -27,8 +27,14 @@ Save from the field menu or press **F1** while standing still. **F2**
 reloads the active slot. Choose **Options → Launcher** to leave and
 **Continue** on White's title screen to resume. White stores adventures
 under `saves/white/`. Black has separate slots. Both games use the same
-Gen 5 audio and screen layout preferences. Cartridge `.sav` import and
-export are available for [Black](black.md#saves-and-upgrades) only.
+Gen 5 audio and screen layout preferences.
+
+Cartridge `.sav` import and export, **Edit save** and BOX work as they do
+for [Black](black.md#saves-and-upgrades). White takes only White's `.sav`
+files, and White Forest's residents, items and expected species travel with
+them. A Pokémon moved between Black and White through BOX or a trade keeps
+the game it came from. These were checked with White's rules on Black's
+files and with PKHeX, not with a save from a White cartridge.
 
 White uses its own encounter tables and story choices. Iris leads the
 Opelucid Gym, Thundurus roams Unova and Zekrom appears in the castle.
@@ -76,6 +82,9 @@ comparison. These commands run from the source directory.
 luajit tests/engine/white_launcher_test.lua
 luajit tests/gen5/test_white_import.lua
 luajit tests/gen5/test_white_persistence.lua
+luajit tests/gen5/test_white_cartridge_files.lua
+luajit tests/gen5/test_white_box.lua
+luajit tests/gen5/test_white_save_editor.lua
 luajit tests/gen5/test_white_story.lua
 luajit tests/gen5/test_white_route.lua
 luajit tests/gen5/test_white_rewards.lua

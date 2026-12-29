@@ -73,13 +73,15 @@ CODECS.black = {
   end,
 }
 
+CODECS.white = CODECS.black
+
 local MESSAGES = {
   unknown = "That is not a %s cartridge save.",
   size = "That is not a %s cartridge save. The original's save file is 512 KB.",
   damaged = "Both copies in that %s cartridge save are damaged.",
   place = "%s can't be continued from this spot in the original game. Walk outside, or leave the puzzle or the "
     .. "Safari Zone, save again and then export.",
-  black = "%s can't be continued from this spot in the original game. Walk outside or into a Pokémon Center, save again "
+  unova = "%s can't be continued from this spot in the original game. Walk outside or into a Pokémon Center, save again "
     .. "and then export.",
   missing = "Import the %s ROM before converting its cartridge saves.",
 }
@@ -105,7 +107,7 @@ local function message(key, version) return MESSAGES[key]:format(GameVersion.inf
 
 local function explain(why, version)
   if why.section == "file" then return message(why.field, version) end
-  if why.section == "FIELD" and why.field == "place" then return message(version == "black" and "black" or "place", version) end
+  if why.section == "FIELD" and why.field == "place" then return message(GameVersion.generation(version) == 5 and "unova" or "place", version) end
   return ("This save can't be converted: %s %s%s."):format(tostring(why.section), tostring(why.field),
     why.detail ~= nil and " (" .. tostring(why.detail) .. ")" or "")
 end

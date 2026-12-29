@@ -4,10 +4,10 @@ local BlackMail = { SIZE = 0x38 }
 local ENGLISH, BLACK, EMPTY, BLANK = 2, 21, 0xFF, 0xFFFF
 
 -- ARM9 0x02008eac: owner, gender, language, version and kind, then the author and three lines of words.
-function BlackMail.blank(v, at)
+function BlackMail.blank(v, at, version)
   v:fill(at, 0x38)
   v:put8(at + 5, ENGLISH)
-  v:put8(at + 6, BLACK)
+  v:put8(at + 6, version or BLACK)
   v:put8(at + 7, EMPTY)
   v:fill(at + 8, 0x10, 0xFF)
   v:put16(at + 0x1E, BLANK)
@@ -45,15 +45,15 @@ local function alike(a, b)
   return true
 end
 
-function BlackMail.write(v, at, letter, secret)
+function BlackMail.write(v, at, letter, secret, version)
   if not letter then
-    if v:u8(at + 7) ~= EMPTY then BlackMail.blank(v, at) end
+    if v:u8(at + 7) ~= EMPTY then BlackMail.blank(v, at, version) end
     return true
   end
   if alike(BlackMail.read(v, at), letter) then return true end
   local units, bad = Text.write(letter.author, 5, 7)
   if not units then return nil, bad end
-  BlackMail.blank(v, at)
+  BlackMail.blank(v, at, version)
   v:put16(at, letter.trainer)
   v:put16(at + 2, secret or 0)
   v:put8(at + 4, letter.gender == "girl" and 1 or 0)

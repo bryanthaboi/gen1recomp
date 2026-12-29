@@ -1,13 +1,11 @@
 package.path = "./?.lua;./?/init.lua;./tools/save-editor/?.lua;./tools/save-editor/panels/?.lua;" .. package.path
 love = setmetatable({}, { __index = require("tests.love_stub") })
-require("src.core.GameVersion").set("black")
+local Unova=require("tests.gen5._unova")
+local version=Unova.version
+require("src.core.GameVersion").set(version)
 local T = require("tests.modkit")
-local rom = os.getenv("BLACK_ROM")
-if not rom then print("[skip] set BLACK_ROM") T.finish("Black in the save editor") return end
-local f = assert(io.open(rom, "rb"))
-local cart = require("src.import.gen5.Cart").open(f:read("*a"))
-f:close()
-cart.version = "black"
+local cart = Unova.cart()
+if not cart then print("[skip] set BLACK_ROM") T.finish(Unova.label.." in the save editor") return end
 local DSSave = require("src.save_convert.ds.DSSave")
 local SaveData = require("src.core.SaveData")
 DSSave.setCart(cart)
@@ -18,7 +16,7 @@ local Identity = require("src.core.game5.Identity")
 local Copy = require("src.mods.Merge").deepCopy
 math.randomseed(6)
 
-local p = Profile.new()
+local p = Profile.new(version)
 p.name, p.gender, p.trainerId, p.secretId = "Hilda", "girl", 12345, 54321
 p.stage, p.starter, p.returnPoint, p.season, p.playtime, p.money = 5, 495, 3, 2, 123456, 777777
 p.vars = { [0x4081] = 2, [0x4085] = 1, [0x4078] = 1, [0x4079] = 1, [0x407c] = 1 }
@@ -44,7 +42,7 @@ write(SaveData.encode(p))
 
 local App = require("App")
 local D = require("DSOps")
-App.load(path, { version = "black", embedded = true, onClose = function() end })
+App.load(path, { version = version, embedded = true, onClose = function() end })
 local S = App.getState()
 T.check(S.allowSave, "opens the save: " .. tostring(S.status))
 local original = read()
@@ -140,7 +138,7 @@ local latest = SaveData.encode(S.save)
 App.save()
 T.check(not S.dirty, "writes the file: " .. tostring(S.status))
 T.eq(read(), latest, "with the edits")
-local bytes, note = DSSave.export(SaveData.decode(read()), "black")
+local bytes, note = DSSave.export(SaveData.decode(read()), version)
 T.check(bytes, "and it converts to a cartridge save: " .. tostring(note))
 os.remove(path)
-T.finish("Black in the save editor")
+T.finish(Unova.label.." in the save editor")

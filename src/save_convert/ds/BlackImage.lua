@@ -109,6 +109,7 @@ end
 function BlackImage:chunk(name) return view(self.bytes, self.copy * COPY + CHUNKS[name][1]) end
 
 local VERSIONS = { [20] = "white", [21] = "black" }
+function BlackImage.number(version) return version == "white" and 20 or 21 end
 function BlackImage:version() return VERSIONS[self:chunk("TRAINER"):u8(0x1F)] end
 
 -- ARM9 0x0209da10: a file outside the main save, its two copies, its size and its number.
