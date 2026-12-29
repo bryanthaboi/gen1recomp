@@ -27,7 +27,7 @@ T.eq(probe.supports("submit"),true,"command capability")
 T.eq(probe.read(),nil,"no battle at title")
 Lifecycle.enter(game,true)
 local usable=true
-local b={turn=1,mode="commands",cursor=1,move=function() return {pp=35,kind=9,power=50,accuracy=100} end,
+local b={turn=1,data={stat=function(_,_,i) return i end},mode="commands",cursor=1,move=function() return {pp=35,kind=9,power=50,accuracy=100} end,
   canUse=function() return usable end}
 game.battle=b
 Lifecycle.battleStarted(game)
@@ -73,6 +73,15 @@ usable=true
 T.eq(submit("move",{slot=1}),true,"a move is chosen")
 T.eq(submit("back"),true,"or the menu is left")
 T.eq(pressed[3][1],"b","with its own key")
+game.cover={}
+_,why=submit("back")
+T.eq(why,"battle menu is covered","or before the battle is on screen")
+game.cover=nil
+b.tape={playing=true}
+_,why=submit("back")
+T.eq(why,"battle kind is not controllable","a recording plays by itself")
+T.eq(probe.read().kind,"wild","and keeps its kind")
+b.tape=nil
 game.motion=true
 _,why=submit("back")
 T.eq(why,"battle menu is covered","nothing is pressed behind a fade")
@@ -104,6 +113,11 @@ _,why=submit("target",{target=0})
 T.eq(why,"that move cannot target that battler","an ally out of reach")
 b.format,b.lanes=2,{[first]=1,[second]=2,[foe]=1,[other]=3}
 T.eq(probe.read().battlers[4].id,5,"an empty lane does not renumber other battlers")
+T.eq(submit("target",{target=5}),true,"the third enemy can be chosen")
+T.eq(pressed[5][2],1,"by its place in the list")
+b.format,b.mode,b.picks=3,"rotate",{first,second}
+T.eq(submit("target",{target=2}),true,"so can the one to rotate in")
+b.format,b.mode,b.picks=2,"target",{other,foe}
 b.lanes[other]=1
 T.eq(probe.read(),nil,"duplicate positions refused")
 b.lanes[other]=4

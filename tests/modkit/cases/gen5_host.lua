@@ -173,7 +173,7 @@ T.check(probe.world().badges==2 and probe.world().partyCount==2,"field counters"
 local banks={[70]={[495]="Snivy",[83]="Farfetch'd"},[54]={[1]="Master Ball"},[203]={[33]="Tackle"}}
 g.text={get=function(_,bank,index) return banks[bank][index] or "Test"..index end}
 b.data.stat=function(_,_,index) return index end
-b.move=function() return {pp=35} end
+b.move=function() return {pp=35,accuracy=100} end
 b.canUse=function() return true end
 local party=assert(probe.party())
 T.check(party[1].species=="SNIVY" and party[1].name=="Snivy","party identifiers")

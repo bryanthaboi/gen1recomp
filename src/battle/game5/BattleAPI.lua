@@ -4,7 +4,7 @@ local Records=require("src.world.game5.Records")
 local BattleAPI={}
 local formats={[0]="single","double","triple","rotation"}
 local revisions=setmetatable({},{__mode="k"})
-local prompts={commands="menu",moves="moves",party="party",target="target"}
+local prompts={commands="menu",moves="moves",party="party",target="target",rotate="target"}
 
 local stats={[2]="attack",[3]="defense",[4]="speed",[5]="specialAttack",[6]="specialDefense",
   [7]="accuracy",[8]="evasion"}
@@ -13,7 +13,12 @@ local function moveType(kind)
   return kind and UnifiedBattle.TYPES[kind<9 and kind or kind+1] or nil
 end
 
-local function guided(b) return b.kind=="tutorial" or b.tape~=nil and b.tape.playing==true end
+local function replaying(b) return b.tape~=nil and b.tape.playing==true end
+
+local function waiting(b)
+  return not (b.kind=="tutorial" or replaying(b))
+    and (not b.script or coroutine.status(b.script)=="suspended")
+end
 
 local function integer(n,lo,hi)
   return type(n)=="number" and n%1==0 and n>=lo and n<=hi
@@ -24,9 +29,9 @@ local function read(game,b)
   if not formats[rule] or not b.hero or not b.foe then return nil end
   local lanes=rule==0 and 1 or rule==1 and 2 or 3
   local occupied={}
-  local out={kind=guided(b) and "oldman" or b.trainer and "trainer" or "wild",format=formats[rule],
-    double=rule==1,prompt=not guided(b) and prompts[b.mode] or "locked",battlers={},turn=b.turn,
-    catchable=not b.trainer and not b.facility and not guided(b),targets={},party={},items={}}
+  local out={kind=b.kind=="tutorial" and "oldman" or b.trainer and "trainer" or "wild",format=formats[rule],
+    double=rule==1,prompt=waiting(b) and prompts[b.mode] or "locked",battlers={},turn=b.turn,
+    catchable=not b.trainer and not b.facility and b.kind~="tutorial",targets={},party={},items={}}
   local key={out.kind,out.format,out.prompt,b.cursor or 0,b.turn}
   local function add(mon,id)
     assert(integer(id,0,lanes*2-1) and not occupied[id] and not occupied[mon])
@@ -46,7 +51,9 @@ local function read(game,b)
     out.battlers[#out.battlers+1]=row
     key[#key+1]=table.concat({id,mon.id,mon.level,mon.hp,mon.maxHp},",")
     if own then
-      row.moves={}
+      local record=Records.member(game,mon)
+      row.item,row.nickname,row.stats=record.item,record.nickname,record.stats
+      row.isEgg,row.shiny,row.moves=record.isEgg,record.shiny,{}
       assert(#mon.moves<=4)
       for i,m in ipairs(mon.moves) do
         assert(integer(m.id,1,559))
@@ -55,7 +62,7 @@ local function read(game,b)
         local pp=info.pp
         assert(integer(m.pp,0,pp))
         row.moves[i]={slot=i,id=move,name=label,pp=m.pp,maxPp=pp,type=moveType(info.kind),
-          power=info.power,accuracy=info.accuracy,disabled=m.pp>0 and not b:canUse(mon,m)}
+          power=info.power,accuracy=info.accuracy<=100 and info.accuracy or 0,disabled=m.pp>0 and not b:canUse(mon,m)}
         key[#key+1]=table.concat({m.id,m.pp,pp,tostring(row.moves[i].disabled)},",")
       end
       if mon==b.hero then out.active,out.player,out.moves=id,row,row.moves end
@@ -75,7 +82,7 @@ local function read(game,b)
     if enemies[i] then add(enemies[i],position(enemies[i],i)+1) end
   end
   for i,mon in ipairs(game.player.party) do
-    local row=Records.member(game,mon)
+    local row=Records.read(game,mon)
     row.slot,row.active=i,false
     for _,ally in ipairs(allies) do row.active=row.active or ally==mon end
     out.party[i]=row
@@ -140,7 +147,7 @@ function intents.move(b,intent)
 end
 
 function intents.target(b,intent,out)
-  if b.mode~="target" then return nil,"target cursor is not active" end
+  if b.mode~="target" and b.mode~="rotate" then return nil,"target cursor is not active" end
   for i,id in ipairs(out.targets) do if id==intent.target then return "a",i end end
   for _,row in ipairs(out.battlers) do
     if row.id==intent.target then return nil,"that move cannot target that battler" end
@@ -149,7 +156,7 @@ function intents.target(b,intent,out)
 end
 
 function intents.back(b)
-  if b.mode~="moves" and b.mode~="target" then return nil,"move menu is not active" end
+  if b.mode~="moves" and b.mode~="target" and b.mode~="rotate" then return nil,"move menu is not active" end
   return "b",b.cursor
 end
 
@@ -170,10 +177,11 @@ function BattleAPI.new(source)
     if not out then return nil,reason end
     if intent.revision~=out.revision then return nil,"stale battle context" end
     local b=game.adopted.battle
-    if guided(b) then return nil,"battle kind is not controllable" end
+    if b.kind=="tutorial" or replaying(b) then return nil,"battle kind is not controllable" end
+    if not waiting(b) then return nil,"battle menu is not active" end
     local run=intents[intent.kind]
     if not run then return nil,intent.kind.." is not available on Black" end
-    if game.mode~="battle" or game.motion or game.menu.recomp or game.stack and game.stack:top() then
+    if game.mode~="battle" or game.motion or game.encounter or game.cover or game.menu.recomp or game.stack and game.stack:top() then
       return nil,"battle menu is covered"
     end
     local key,cursor=run(b,intent,out)

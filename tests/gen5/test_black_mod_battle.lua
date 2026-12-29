@@ -15,11 +15,16 @@ love.filesystem.write("mods/probe/manifest.json",[[{"id":"probe","name":"Command
 love.filesystem.write("mods/probe/main.lua",[[
   local mod=...
   mod.exports.battle=mod.battle
+  mod.events:on("battle.turn_started",function()
+    if mod.exports.during then mod.exports.during() end
+  end)
 ]])
 local game=require("src.core.Game5").new()
 game:init(cart,{blackMusicVol=0,blackSfxVol=0})
 if not game.mods then DSHost.start(game,"black") end
-local api=assert(game.mods and game.mods.exports.probe).battle
+local api=assert(game.mods and game.mods.exports.probe)
+local probe=api
+api=probe.battle
 local p=game.player
 p.name="Test"
 local b=game.battle
@@ -59,9 +64,26 @@ submit("menu",{choice="fight"})
 local slot
 for i,move in ipairs(api:snapshot().moves) do if (move.power or 0)>1 then slot=slot or i end end
 local pp=b.hero.moves[slot].pp
+local tried,refused
+probe.during=function()
+  tried=api:snapshot()
+  refused={submit("back")}
+end
 T.eq(submit("move",{slot=slot}),true,"a move")
 T.check(b.mode=="message","plays out")
+T.eq(tried and tried.prompt,"locked","the turn is not a prompt")
+T.eq(refused and refused[2],"battle menu is not active","and takes no command")
 settle()
 T.eq(b.hero.moves[slot].pp,pp-1,"and spends its PP")
+view=api:snapshot()
+for _,key in ipairs({"nickname","isEgg","shiny","stats","stages","moves","status"}) do
+  T.check(view.player[key]~=nil or key=="nickname" or key=="status",key.." is on the battler")
+end
+for _,key in ipairs({"species","name","level","hp","maxHp","isEgg","shiny","stats","moves","native","slot"}) do
+  T.check(view.party[1][key]~=nil,key.." is on the party row")
+end
+for _,key in ipairs({"attack","defense","speed","specialAttack","specialDefense","accuracy","evasion"}) do
+  T.eq(type(view.player.stages[key]),"number",key.." stage")
+end
 DSHost.close(game)
 T.finish()
