@@ -203,7 +203,7 @@ function Effects:reaction(e,t,x,y,scale)
 end
 
 function Effects:capture(b,camera)
-  local tick=b.caught and Capture.stars+32 or ticks(b.elapsed)
+  local tick=b.caught and Capture.finish(b.critical)+32 or ticks(b.elapsed)
   if tick<Capture.launch then return end
   local x,ground,width=camera.foeX,camera.foeY,camera.foeW
   if Motion.isMulti(b) then
@@ -235,8 +235,8 @@ function Effects:capture(b,camera)
     end
     self.ball=actor
     local shakes=b.caught and 3 or b.effect.shakes
-    actor(tick,shakes,x,ground)
-    local age=tick-Capture.stars
+    actor(tick,shakes,x,ground,b.critical)
+    local age=tick-Capture.finish(b.critical)
     if age>=0 and age<32 and shakes==3 then
       local rise=age*(1.55-age*0.03)
       for i=-1,1 do

@@ -928,6 +928,7 @@ function Game5:update(dt)
   self.frameSpeed=self:logicSpeed()
   self.clock.maxAccum=math.max(dt,FixedStep.catchupLimit(self.frameSpeed,dt))
   self.clock:update(dt,self.frameSpeed)
+  if self.company then self.company:beat() end
   if not self.done then
     self.audio:update(dt,true)
     DSPipelines.update(self,dt)
