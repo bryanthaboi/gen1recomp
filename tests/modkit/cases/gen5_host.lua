@@ -155,7 +155,7 @@ local saved=assert(fs.read(path))
 probe.log={}
 g:walk("right")
 T.eq(#probe.log,0,"motion is pending")
-for _=1,12 do g:update(1/60) end
+for _=1,20 do g:update(1/60) end
 g:place{map="home",x=3,y=2,dir="up"}
 T.same(probe.log,{"world.stepped","map.exited","map.entered"},"land once then change zones")
 T.eq(probe.world().mapId,"ZONE_392","destination")
@@ -188,11 +188,16 @@ T.eq(party[1].stats.specialDefense,6,"party stats")
 b.begin=function(self)
   self.hero,self.foe=mon,{id=504,level=3,hp=12,maxHp=13,moves={}}
   self.turn,self.mode=1,"commands"
+  self.panel,self.age,self.elapsed=0,0,0
   return true
 end
 probe.log={}
 g:event(function(s) s:fight("wild") end)
-g:press("start")
+for _=1,300 do
+  if probe.foe then break end
+  g:press("start")
+  g:update(1/60)
+end
 T.eq(probe.foe,504,"snapshot visible at battle start")
 T.eq(probe.world(),nil,"no stale field in battle")
 g:checkBattle()

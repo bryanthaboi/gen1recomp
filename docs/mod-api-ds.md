@@ -122,7 +122,7 @@ end
 
 | Surface or feature | HeartGold · Gen 4 | Black · Gen 5 |
 | --- | --- | --- |
-| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters`, `type_chart`, `growth_rates`, `text`, `map_songs`, `music`, `sfx`, `cries`, `icons`, `commands`, `tokens`, `balls`, `item_effects`, `evolution_methods`, `move_effects`, `statuses`, [`render_pipelines`](#render-pipelines) | Same |
+| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters`, `type_chart`, `growth_rates`, `text`, `map_songs`, `music`, `sfx`, `cries`, `icons`, `commands`, `tokens`, `balls`, `item_effects`, `evolution_methods`, `move_effects`, `statuses`, `ai_classes`, [`render_pipelines`](#render-pipelines) | Same |
 | [`mod.ui`](#mod-screens) | Every widget, `push` and the list helpers | Same |
 | [`world`](#world-calls) | Every call except `replaceBlock` and `activeBlockAt` | Same |
 | `battle` | `snapshot`, limited `submit` | Same |
@@ -179,7 +179,8 @@ mod.content.encounters:patch("BELL_TOWER_2F", { grass = { rate = 30 } })
 ```
 
 - A trainer's ID is its number as text, as in Gen 3, with one party of 1 to 6
-  Pokemon. `name`, `partyNames`, `baseMoney` and `parties` can change. `native`
+  Pokemon. `name`, `partyNames`, `baseMoney`, `parties`,
+  [`aiClass` and `aiMods`](#trainer-ai) can change. `native`
   has the class, items and whether it is a double battle.
 - A Pokemon without `moves` knows the last four its level gives it. One that
   keeps its place and species also keeps its form, ability and gender.
@@ -310,6 +311,40 @@ mod.content.statuses:register("CURSE", {
 - `hudLabel` or `label` stands beside the HP bar, up to four letters.
 - Abilities and moves that ask for a status, such as Guts, only count the
   cartridge's own.
+
+### Trainer AI
+
+```lua
+mod.content.ai_classes:register("BULLY", {
+  kind = "layer",
+  score = function(view, move, score)
+    if view.target.mon.hp * 2 < view.target.mon.maxHp and move.power > 0 then
+      return score + 5
+    end
+  end,
+})
+mod.content.trainers:patch("20", { aiClass = "BULLY" })
+```
+
+- A trainer takes one `aiClass`, and a list of layers in `aiMods` that come
+  before it. The cartridge's own trainers have neither, and there are no
+  records to patch.
+- A `"layer"`, the default for one with `score`, changes how good each usable
+  move looks against an opponent. In HeartGold the score is what the
+  cartridge's script gave it, around 100. Black's best move has 100, the others
+  90 to 99, and one that does nothing 80.
+- A `"brain"` picks the move: `brain(view)` returns a slot, or a table with
+  `slot`. `view.moves` has `slot`, `move` and `usable`. Anything else leaves it
+  to the cartridge.
+- A `"class"` acts instead of moving, up to `uses` times for each Pokemon:
+  `item`, `hpBelow`, `switchBelow`, `onStatus`, `chance`, `switch` and
+  `switchChance` as in Gen 3. The trainer needs to have the item. Without `uses`
+  it never acts.
+- `view` has `battle`, `user`, `target`, `data` and `rng`. In a double battle
+  of HeartGold a layer sees each opponent in turn and a brain the one opposite.
+  In Black both see the one it was about to attack.
+- They only think for the opponent in a trainer battle, not in the Battle
+  Frontier, the Battle Subway or a link battle. `choose` does nothing.
 
 ## Events
 

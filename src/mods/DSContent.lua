@@ -5,7 +5,7 @@ DSContent.NAMES = { pokemon = "dsPokemon", moves = "dsMoves", items = "dsItems",
   trainers = "dsTrainers", encounters = "dsEncounters", type_chart = "dsTypeChart",
   growth_rates = "dsGrowthRates", text = "dsText", map_songs = "dsMapSongs", icons = "dsIcons" }
 DSContent.OWN = { music = true, sfx = true, cries = true, item_effects = true, evolution_methods = true,
-  move_effects = true, statuses = true,
+  move_effects = true, statuses = true, ai_classes = true,
   balls = function(ctx, id)
     if not ctx:codec().isBall(ctx:number("item", id)) then DSContent.refuse(id .. " isn't a Ball") end
   end }
@@ -17,7 +17,7 @@ local FIELDS = {
   moves = "id name index type power accuracy pp effect category priority secondaryChance description native",
   items = { [4] = "id name index price machine tossable description effect native",
     [5] = "id name index price machine description effect native" },
-  trainers = "id name index baseMoney parties partyNames native",
+  trainers = "id name index baseMoney parties partyNames aiClass aiMods native",
   encounters = { [4] = "id grass water rocks fishing native", [5] = "id grass native" },
   type_chart = "multiplier", growth_rates = "expForLevel", text = "", map_songs = "", icons = "",
 }
@@ -605,7 +605,7 @@ function DSContent.trainers(o)
     if value ~= o.name(ctx, number) then ctx:word(o.names, number, value) end
   end
   local codec = { path = o.path, number = trainerNumber, required = { "name", "parties" },
-    lists = { parties = true }, order = { "name", "partyNames", "baseMoney", "parties" } }
+    lists = { parties = true, aiMods = true }, order = { "name", "partyNames", "baseMoney", "aiClass", "aiMods", "parties" } }
   function codec.ids(ctx)
     local out = {}
     for number = 1, ctx.game.cart:archive(o.path).count - 1 do
@@ -627,7 +627,17 @@ function DSContent.trainers(o)
     if change.name ~= nil then out.partyNames = { out.name }
     elseif change.partyNames ~= nil and out.partyNames then out.name = out.partyNames[1] or current.name end
   end
+  local function class(ctx, value)
+    if not ctx:registered("ai_classes", value) then DSContent.refuse("unknown AI class " .. tostring(value)) end
+    return value
+  end
   codec.write = { name = name, baseMoney = o.pay,
+    aiClass = function(ctx, number, value) ctx:set("aiClass", number, class(ctx, value)) end,
+    aiMods = function(ctx, number, value)
+      expect(Merge.isArray(value), "aiMods must be a list")
+      for _, id in ipairs(value) do class(ctx, id) end
+      ctx:set("aiMods", number, value)
+    end,
     partyNames = function(ctx, number, value)
       if #value ~= 1 then DSContent.refuse("a trainer has one party") end
       name(ctx, number, value[1])
