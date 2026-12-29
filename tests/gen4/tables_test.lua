@@ -1,8 +1,9 @@
 -- The tables beside the program's code: the packed form, and with the
 -- player's own ROM what they hold.
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/tables_test.lua
+-- Set HEARTGOLD_ROM or SOULSILVER_ROM to check the imported tables.
 package.path = "./?.lua;./?/init.lua;" .. package.path
-local T = require("tests.harness").suite("HeartGold program tables")
+local Johto = require("tests.gen4.support.johto")
+local T = require("tests.harness").suite(Johto.label .. " program tables")
 local Cart = require("src.import.gen4.Cart")
 local Tables = require("src.import.gen4.Tables")
 local TrainerAI = require("src.import.gen4.TrainerAI")
@@ -43,16 +44,12 @@ T.raises(function() Tables.offset(122, 0) end, "Pointer", "a foreign pointer")
 T.raises(function() TrainerAI.parse("short") end, "Invalid", "a short AI script")
 T.raises(function() TrainerAI.parse(("\0"):rep(TrainerAI.count*4)) end, "Invalid", "an AI entry of zero")
 
-local path = os.getenv("HEARTGOLD_ROM")
-if not path or path == "" then T.finish() return end
-local handle = assert(io.open(path, "rb"))
-local rom = handle:read("*a")
-handle:close()
-local cart = Cart.open(rom)
+local cart, rom = Johto.open()
+if not cart then T.finish() return end
 T.eq(cart:archive(Cart.tables).count, Tables.count, "one member per file and block")
 
 -- The short way to unpack gives what the full one does.
-for _, block in ipairs(Tables.blocks) do
+for _, block in ipairs(Tables.blocksFor(cart.version)) do
   if block[1] ~= "arm9" then
     local whole, base = Overlay.read(rom, block[1])
     T.eq(base, block[2], "address of overlay "..block[1])

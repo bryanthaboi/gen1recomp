@@ -8,7 +8,7 @@ local box, label
 g.rectangle = function(_, x, y, w, h) box = { x = x, y = y, w = w, h = h } end
 g.print = function(text) label = text end
 
-for _, version in ipairs({ "heartgold", "black" }) do
+for _, version in ipairs({ "heartgold", "soulsilver", "black" }) do
   local run = T.sdk.loadMod("mods/examples/example_ds_journal", { version = version, data = {} })
   local journal = assert(run.loader.exports.example_ds_journal)
   local game = { roaming = function(self) return not self.menu end }
@@ -30,8 +30,9 @@ for _, version in ipairs({ "heartgold", "black" }) do
   T.eq(label, nil, "no field counter on the title screen")
 
   local mapId
-  if version == "heartgold" then
-    game.adopted = { player = { map = 37, x = 448, y = 0, z = 470 } }
+  if version == "heartgold" or version == "soulsilver" then
+    game.player = { map = 37, x = 448, y = 0, z = 470 }
+    game.adopted = { player = game.player }
     game.scene = { height = function() return 0 end }
     mapId = "ROUTE_33"
   else

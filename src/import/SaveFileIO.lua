@@ -100,9 +100,9 @@ local SAVE_SIZE = SaveConvert.SAVE_SIZE
 -- Resolve raw save bytes from whatever the launcher hands us:
 --   * a LOVE DroppedFile (a table/userdata with :open/:read/:getSize), read the
 --     way RomImporter reads a dropped ROM;
---   * a raw 32768-byte string (the tests and the in-memory path) used as-is;
+--   * a raw 32 KiB or 512 KiB cartridge image used as-is;
 --   * any other string treated as an absolute picker path opened natively.
--- A picker path is never 32768 bytes long, so the length test disambiguates it
+-- A picker path is never this long, so the length test disambiguates it
 -- from a raw image cleanly.  RetroArch RZIP-compressed images are unwrapped
 -- here; size policy stays in importToSlot.  Returns bytes, or nil + an error.
 local function readSource(source)
@@ -130,8 +130,8 @@ local function readSource(source)
   if t ~= "string" then
     return nil, "no save file was provided"
   end
-  if #source == SAVE_SIZE and not SrmDecompress.isCompressed(source) then
-    return source
+  if #source == SAVE_SIZE or #source == 512 * 1024 then
+    return handleBytes(source)
   end
   local f, openErr = SaveData.openNative(source, "rb")
   if f then

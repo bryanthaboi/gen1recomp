@@ -1,9 +1,15 @@
 #!/bin/bash
-# Plays the HeartGold story route in the OrbStack guest, one checkpoint per
+# Plays the HeartGold or SoulSilver story route in the OrbStack guest, one checkpoint per
 # LÖVE process. See tests/drivers/heartgold_route.lua for what each phase does.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 legs="$here/../../tests/drivers/heartgold_route"
+game=${HGSS_GAME:-heartgold}
+case "$game" in
+  heartgold) rom=${HEARTGOLD_ROM:-} ;;
+  soulsilver) rom=${SOULSILVER_ROM:-} ;;
+  *) echo "HGSS_GAME must be heartgold or soulsilver" >&2; exit 64 ;;
+esac
 
 # The phases come from the first lines of each leg, and their order from
 # legs.lua. lines[] holds what is played one after the other without a break,
@@ -16,7 +22,9 @@ while IFS='|' read -r leg options; do
     lines+=("") starts+=("$start") asides+=("$([[ "$options" != *aside=true* ]] || echo aside)")
   fi
   [ -f "$legs/$leg.lua" ] || { planned+=" $leg"; continue; }
-  phases=$(said "$leg" Phases) more=$(said "$leg" Aside)
+  phases=
+  if [ "$game" = soulsilver ]; then phases=$(said "$leg" SoulSilver); fi
+  phases=${phases:-$(said "$leg" Phases)} more=$(said "$leg" Aside)
   [ -n "$phases" ] || { echo "route.sh: $leg.lua does not name its phases" >&2; exit 70; }
   lines[${#lines[@]}-1]+=" $phases"
   other=$(said "$leg" "Forest first")
@@ -58,8 +66,9 @@ To approach the tree from Violet without a bottle:
   --from RUN-ID back violet
 The night Pokémon of the field checks need --clock 21:00.
 Not written yet: $planned
-Saves, their SHA-256 sums and screenshots stay in .build/heartgold-orb/<run-id>/out.
---headless needs HEARTGOLD_ROM and leaves its saves in .build/heartgold-route/<name>.
+Set HEARTGOLD_ROM or use HGSS_GAME=soulsilver with SOULSILVER_ROM.
+Saves, their SHA-256 sums and screenshots stay in .build/$game-orb/<run-id>/out.
+--headless leaves its saves in .build/$game-route/<name>.
 U
 }
 
@@ -95,7 +104,7 @@ done
 if [ -n "$earlier" ]; then
   [[ "$from" =~ ^[a-z0-9][a-z0-9-]*$ ]] || fail "'$from' is not a run id; they use a-z, 0-9 and -"
   known "$after" || fail "no phase called '$after' to carry on from. There are: $all"
-  [ -d "$here/../../.build/heartgold-orb/$from/out/saves/$after" ] || fail "run $from kept no save after $after"
+  [ -d "$here/../../.build/$game-orb/$from/out/saves/$after" ] || fail "run $from kept no save after $after"
 fi
 if [ $# = 0 ]; then
   rest=" $order "
@@ -124,7 +133,7 @@ for phase in "${phases[@]}"; do
   seen+="$phase "
 done
 if [ -n "$after" ]; then
-  job="$here/../../.build/heartgold-orb/$from"
+  job="$here/../../.build/$game-orb/$from"
   seed="$job/out/saves/$after"
   [ ! -L "$seed" ] && [ -z "$(find "$seed" -type l -print -quit)" ] || fail "link in checkpoint $after"
   if [ -f "$job/job.txt" ]; then
@@ -143,13 +152,13 @@ if [ -n "$after" ]; then
 fi
 if [ "$mode" = headless ]; then
   cd "$here/../.."
-  [ -r "${HEARTGOLD_ROM:-}" ] || fail "set HEARTGOLD_ROM to your HeartGold ROM"
-  profile=".build/heartgold-route/$name-$(date +%m%d-%H%M%S)-$$"
-  mkdir -p .build/heartgold-route
+  [ -r "$rom" ] || fail "set HEARTGOLD_ROM or SOULSILVER_ROM for $game"
+  profile=".build/$game-route/$name-$(date +%m%d-%H%M%S)-$$"
+  mkdir -p .build/$game-route
   mkdir "$profile"
   if [ -n "$after" ]; then
     settings+=(HEARTGOLD_OLDER_SAVE=1)
-    cp -r ".build/heartgold-orb/$from/out/saves/$after/." "$profile/"
+    cp -r ".build/$game-orb/$from/out/saves/$after/." "$profile/"
   fi
   echo "saves: $profile"
   exec env "HEARTGOLD_STARTER=$starter" ${settings[@]+"${settings[@]}"} "HEARTGOLD_PROFILE=$profile" \
@@ -157,4 +166,4 @@ if [ "$mode" = headless ]; then
 fi
 command=(env "HEARTGOLD_STARTER=$starter" ${settings[@]+"${settings[@]}"} scripts/heartgold-orb/route_guest.sh)
 [ -z "$after" ] || command+=(--after "$after")
-HG_ORB_FROM="$from" "$here/orb.sh" "$mode" "route-$name" -- "${command[@]}" "${phases[@]}"
+HG_ORB_GAME="$game" HG_ORB_FROM="$from" "$here/orb.sh" "$mode" "route-$name" -- "${command[@]}" "${phases[@]}"

@@ -249,12 +249,11 @@ return function(game,P)
   function P.reachable(map,x,z) return P.path(map,x,z,nil,true)~=nil end
 
   -- Moving ---------------------------------------------------------------
-  -- The first press towards the following Pokémon only turns to face it.
+  -- A direction tapped from a standstill first turns the player in place.
   function P.press(dir)
-    local p,f,d=P.player,game.follower,delta[dir]
-    local facing=f and p.dir~=dir and f.x==p.x+d[1] and f.z==p.z+d[2]
+    local previous=game.turnGrace
     tap(dir);P.settle()
-    if facing then tap(dir);P.settle() end
+    if game.turnGrace and game.turnGrace~=previous then tap(dir);P.settle() end
   end
   -- One legal step by key. Returns false if a scene or a warp moved the
   -- player somewhere else, and "blocked" too if somebody just stood in the way.
@@ -403,5 +402,9 @@ return function(game,P)
     else
       assert(p.wins==wins+1,"Expected a wild victory on map "..map)
     end
+    -- A turning trainer can spot us on the first field update after the
+    -- battle fades out. Finish that challenge before reaching for the Bag.
+    P.tick()
+    P.settle()
   end
 end

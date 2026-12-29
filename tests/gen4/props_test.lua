@@ -1,6 +1,7 @@
 -- luajit tests/gen4/props_test.lua
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/props_test.lua
-local T = require("tests.harness").suite("HeartGold map props")
+-- Set HEARTGOLD_ROM or SOULSILVER_ROM before running.
+local Johto = require("tests.gen4.support.johto")
+local T = require("tests.harness").suite(Johto.label .. " map props")
 local Props = require("src.core.game4.Props")
 
 T.eq(table.concat({Props.phase(3),Props.phase(4),Props.phase(9),Props.phase(10),Props.phase(16),
@@ -16,11 +17,8 @@ local list = clips("\1\8\0\0\0\0\0\0\5\1\0\0\6\1\0\0"..none..none)
 T.check(list.flags==8 and #list==2 and list[1]==261 and list[2]==262,"clip record")
 T.eq(#clips("\0\0\0\0\0\0\0\0\5\1\0\0"..none..none..none),0,"a prop without animation")
 
-local rom = os.getenv("HEARTGOLD_ROM")
-if rom and rom ~= "" then
-  local f = assert(io.open(rom,"rb"))
-  local cart = require("src.import.gen4.Cart").open(f:read("*a"))
-  f:close()
+local cart = Johto.open()
+if cart then
   local original, date = love, os.date
   local function noop() end
   local function resource()

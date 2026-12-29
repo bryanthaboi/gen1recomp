@@ -1,16 +1,14 @@
--- Pictures, icons and levels that mods replace in the real HeartGold game.
+-- Pictures, icons and levels that mods replace in the two Johto editions.
 package.path="./?.lua;./?/init.lua;"..package.path
-local path=os.getenv("HEARTGOLD_ROM")
-if not path then print("HeartGold mod art skipped (set HEARTGOLD_ROM)") return end
+local cart=require("tests.gen4.support.johto").open()
+if not cart then print("Johto mod test skipped (set HEARTGOLD_ROM or SOULSILVER_ROM)") return end
+local version=cart.version
 local T=require("tests.modkit")
 love.audio=nil
 local DSHost=require("src.mods.DSHost")
-require("src.core.GameVersion").set("heartgold")
-local f=assert(io.open(path,"rb"))
-local cart=require("src.import.gen4.Cart").open(f:read("*a"))
-f:close()
+require("src.core.GameVersion").set(version)
 love.filesystem.write("mods/probe/manifest.json",[[{"id":"probe","name":"Art","version":"1.0",
-  "api":3,"games":["heartgold"],"entry":"main.lua"}]])
+  "api":3,"games":["gen4"],"entry":"main.lua"}]])
 love.filesystem.write("mods/probe/main.lua",[[
   local mod=...
   local out=mod.exports
@@ -24,9 +22,11 @@ love.filesystem.write("mods/probe/main.lua",[[
     end)
   end
 ]])
-local r=require("tests.gen4.support.field_run").new(cart,require("tests.gen4.support.goldenrod_save")(0,155))
+local player=require("tests.gen4.support.goldenrod_save")(0,155)
+player.version=version
+local r=require("tests.gen4.support.field_run").new(cart,player)
 local game=r.game
-DSHost.start(game,"heartgold")
+DSHost.start(game,version)
 local probe=assert(game.mods and game.mods.exports.probe)
 local drawn={}
 local function thing(tag)
@@ -48,7 +48,7 @@ local Widgets=require("src.core.game4.battle.Widgets")
 local mon=game.player.party[1]
 local native=Portrait.get(cart,25,true,1,false,false,"battle",mon)
 local call=probe.calls["pokemon.sprite"]
-T.eq(call[1],"heartgold/pokemon/back/PIKACHU","the vanilla name of a picture")
+T.eq(call[1],version.."/pokemon/back/PIKACHU","the vanilla name of a picture")
 T.eq(call[2].species,"PIKACHU","canonical species")
 T.eq(call[2].side,"back","side")
 T.eq(call[2].kind,"battle","kind")
@@ -60,7 +60,7 @@ T.eq(Portrait.get(cart,25,true,1,false,false,"battle",mon),native,"and the cartr
 
 local ui=Widgets.new(cart)
 T.check(not shows(function() ui:icon(mon,0,0,0) end),"the cartridge's icon")
-T.eq(probe.calls["pokemon.icon"][1],"heartgold/icons/CYNDAQUIL","the vanilla name of an icon")
+T.eq(probe.calls["pokemon.icon"][1],version.."/icons/CYNDAQUIL","the vanilla name of an icon")
 T.eq(probe.calls["pokemon.icon"][2].kind,"icon","icon kind")
 probe.force["pokemon.icon"]="mods/probe/own.png"
 T.check(shows(function() ui:icon(mon,0,0,0) end),"another icon is drawn")

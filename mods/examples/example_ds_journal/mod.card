@@ -1,5 +1,5 @@
 return {
-  summary = "A session step counter for HeartGold and Black.",
+  summary = "A session step counter for HeartGold, SoulSilver and Black.",
   author = "Gen1Recomp contributors",
   tags = { "hud", "tool", "ds" },
   differences = {

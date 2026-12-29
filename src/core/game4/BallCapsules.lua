@@ -186,7 +186,7 @@ function Capsules.open(battle,a,record,mon,at,back,slot)
   local x,y=Ball.light(back,slot)
   local ok,show=pcall(Capsules.show,cart,design,x,y,at)
   if not ok then
-    print("HeartGold seals unavailable: "..tostring(show))
+    print((cart.label or "Johto").." seals unavailable: "..tostring(show))
     return false
   end
   a.seals=a.seals or {}

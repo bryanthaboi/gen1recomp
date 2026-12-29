@@ -151,7 +151,7 @@ local function mon(ctx, v, at, size, where, slot)
   if raw.species == 0 then return end
   local record, field, detail = HeartGoldMon.fromRaw(ctx.cart, ctx.p, raw)
   if not record then stop(where, field, slot .. ": " .. tostring(detail)) end
-  if raw.mail and Letters.item(record.item) and Letters.kind(raw.mail) then record.mail = Letters.read(raw.mail) end
+  if raw.mail and Letters.item(record.item) and Letters.kind(raw.mail) then record.mail = Letters.read(raw.mail, ctx.cart) end
   return record, raw
 end
 
@@ -470,7 +470,9 @@ sections.DAYCARE = {
       local record = mon(ctx, v, at, 136, "DAYCARE", i + 1)
       if record then
         record.boarded = v:u32(at + 0xE8)
-        if Letters.item(record.item) and Letters.kind(v:sub(at + 0x88, 0x38)) then record.mail = Letters.read(v:sub(at + 0x88, 0x38)) end
+        if Letters.item(record.item) and Letters.kind(v:sub(at + 0x88, 0x38)) then
+          record.mail = Letters.read(v:sub(at + 0x88, 0x38), ctx.cart)
+        end
         table.insert(p.daycare.mons, record)
       end
     end
@@ -510,12 +512,12 @@ sections.MISC = {
 }
 
 sections.MAILBOX = {
-  read = function(v, p)
+  read = function(v, p, ctx)
     p.mailbox = {}
     for i = 0, 19 do
       local data = v:sub(i * 0x38, 0x38)
       if Letters.kind(data) then
-        local letter = Letters.read(data)
+        local letter = Letters.read(data, ctx.cart)
         letter.slot = i
         p.mailbox[#p.mailbox + 1] = letter
       end
@@ -526,10 +528,10 @@ sections.MAILBOX = {
     for i = 0, 19 do slots[i] = require("src.core.game4.Mail").at(ctx.cart, p, i) end
     for i = 0, 19 do
       local old = v:sub(i * 0x38, 0x38)
-      local kept = Letters.kind(old) and Letters.read(old)
+      local kept = Letters.kind(old) and Letters.read(old, ctx.cart)
       if not slots[i] then
-        if kept then Blank.mail(v, i * 0x38) end
-      elseif not kept or not require("src.core.game4.Mail").same(kept, slots[i]) then
+        if kept then Blank.mail(v, i * 0x38, ctx.cart) end
+      elseif not kept or kept.authorGame ~= slots[i].authorGame or not require("src.core.game4.Mail").same(kept, slots[i]) then
         v:set(i * 0x38, Letters.write(ctx.cart, slots[i]))
       end
     end
@@ -871,8 +873,9 @@ end
 function HeartGoldSave.read(cart, data)
   local image, why = HeartGoldImage.open(data)
   if not image then return nil, { section = "file", field = why } end
+  if image:version() ~= cart.version then return nil, { section = "file", field = "unknown" } end
   return guarded(function()
-    local p = { engine = "game4", version = "heartgold", schema = 1, fieldVersion = 2, wins = 0, taken = {}, dir = "down" }
+    local p = { engine = "game4", version = cart.version, schema = 1, fieldVersion = 2, wins = 0, taken = {}, dir = "down" }
     local ctx = context(cart, p, image)
     for _, section in ipairs(ORDER) do sections[section].read(image:chunk(section), p, ctx) end
     Album.readHall(image, p, ctx)
@@ -900,16 +903,18 @@ end
 
 function HeartGoldSave.belongs(image, p)
   local found = {}
-  return pcall(sections.PLAYERDATA.read, image:chunk("PLAYERDATA"), found)
+  return image:version() == p.version and pcall(sections.PLAYERDATA.read, image:chunk("PLAYERDATA"), found)
     and found.name == p.name and found.trainerId == p.trainerId and found.secretId == (p.secretId or 0)
 end
 
 function HeartGoldSave.write(cart, p, template)
+  if p.version and p.version ~= cart.version then return nil, { section = "file", field = "unknown" } end
   local image, why
   if template then
     image, why = HeartGoldImage.open(template)
     if not image then return nil, { section = "file", field = why } end
-  else image = Blank.new(p, started(p)) end
+    if image:version() ~= cart.version then return nil, { section = "file", field = "unknown" } end
+  else image = Blank.new(p, started(p), cart) end
   return guarded(function()
     local ctx = context(cart, p, image)
     ctx.still = unmoved(ctx)

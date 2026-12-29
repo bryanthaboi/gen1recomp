@@ -120,6 +120,11 @@ end
 
 function HeartGoldImage:chunk(name) return view(self.bytes, self.copy * COPY + CHUNKS[name][1]) end
 
+-- Both games use the same save blocks. Read the Trainer's game from the
+-- chosen copy, since the first copy may be stale or damaged.
+local VERSIONS = { [7] = "heartgold", [8] = "soulsilver" }
+function HeartGoldImage:version() return VERSIONS[self:chunk("PLAYERDATA"):u8(0x20)] end
+
 -- src/save.c:1200
 function HeartGoldImage:stamp(name)
   local v, size = self:chunk(name), CHUNKS[name][2]

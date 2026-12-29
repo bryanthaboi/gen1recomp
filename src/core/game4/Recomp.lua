@@ -23,7 +23,7 @@ local supported = {
 }
 
 local function portRows(game,rows)
-  local audio = require("src.import.LauncherSettings").audioRows(game.options,4)
+  local audio = require("src.import.LauncherSettings").audioRows(game.options,4,game.version)
   local list = {}
   for _,row in ipairs(rows) do
     local id = row.id

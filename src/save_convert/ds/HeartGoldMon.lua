@@ -1,4 +1,5 @@
 local Actors = require("src.core.game4.Actors")
+local Cart = require("src.import.gen4.Cart")
 local Identity = require("src.core.game4.Identity")
 local Forms = require("src.core.game4.Forms")
 local Roster = require("src.core.game4.battle.Roster")
@@ -55,7 +56,7 @@ function HeartGoldMon.toRaw(cart, player, record, party)
     ribbons = Ribbons.write(record.ribbons), egg = record.egg == true,
     nicknamed = not record.egg and shown ~= default, fateful = record.fateful == true,
     gender = mon.gender, form = record.form or 0, nickname = nickname, ot = ot,
-    origin = record.metGame or HEARTGOLD, eggDate = toDate(record.eggDate), metDate = toDate(record.metDate),
+    origin = record.metGame or Cart.gameVersionId(cart), eggDate = toDate(record.eggDate), metDate = toDate(record.metDate),
     eggLocation = record.eggLocation or 0, metLocation = record.metLocation or unplaced and NEW_BARK or 0,
     pokerus = record.pokerus, ball = ball, terrain = record.metTerrain or record.isStarter and 12 or nil,
     metLevel = record.metLevel or unplaced and 5 or record.egg and 0 or record.level,
@@ -105,7 +106,7 @@ function HeartGoldMon.fromRaw(cart, player, raw)
     item = raw.item ~= 0 and raw.item or nil, ability = raw.ability ~= 0 and raw.ability or nil,
     markings = (raw.markings or 0) % 64 ~= 0 and raw.markings % 64 or nil,
     language = raw.language ~= ENGLISH and raw.language or nil, ribbons = Ribbons.read(raw.ribbons),
-    fateful = raw.fateful or nil, metGame = raw.origin ~= HEARTGOLD and raw.origin or nil,
+    fateful = raw.fateful or nil, metGame = raw.origin ~= Cart.gameVersionId(cart) and raw.origin or nil,
     metDate = fromDate(raw.metDate), eggDate = fromDate(raw.eggDate),
     metLocation = raw.metLocation ~= 0 and raw.metLocation or nil,
     eggLocation = raw.eggLocation ~= 0 and raw.eggLocation or nil,

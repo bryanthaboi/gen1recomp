@@ -1,4 +1,5 @@
 -- Phases: dance hooh eastward
+-- SoulSilver: tidalbell lugia eastward
 -- From Ecruteak's Center up the Bell Tower: the Kimono Girls' dance, Ho-Oh in
 -- the Master Ball (a lost battle is tried again), then on foot to New Bark
 -- Town, where nobody holds the player back in the east any more.
@@ -8,6 +9,8 @@ local MASTER_BALL,CLEAR_BELL,HOOH=1,474,250
 
 return function(game,P)
   local p,walk=P.player,P.walk
+  local silver=game.version=="soulsilver"
+  local level=silver and 70 or 45
   local function flag(id) return p.flags[tostring(id)]==true end
   local function var(id) return p.vars[tostring(id)] or 0 end
   local function shown(id)
@@ -21,7 +24,7 @@ return function(game,P)
   end
   local function owned()
     local n=0
-    local function count(mon) if mon.species==HOOH then n=n+1;assert(mon.level==45,"Ho-Oh at level 45") end end
+    local function count(mon) if mon.species==HOOH then n=n+1;assert(mon.level==level,"Ho-Oh at level "..level) end end
     for _,mon in ipairs(p.party) do count(mon) end
     for _,mon in ipairs(p.box) do count(mon) end
     return n
@@ -56,17 +59,27 @@ return function(game,P)
   end,after=function()
     assert(p.map==TOP and flag(0x10A) and var(0x40FA)==2 and not flag(0x108) and not flag(578),"Ho-Oh has come")
   end}
-  phases.hooh={needs=phases.dance.after,run=function()
+  phases.hooh={needs=function()
+    if silver then
+      assert(flag(0x105) and not flag(0x108) and not flag(578),"Ho-Oh awaits on the roof")
+    else phases.dance.after() end
+  end,run=function()
     -- The way past the Kimono Girls is only known up there.
-    walk(ROOF,15,21)
-    assert(shown(0) and shown(4) and shown(5),"They are all still there")
+    if silver then climb() else walk(ROOF,15,21) end
+    assert(shown(0)~=silver and shown(4)~=silver and shown(5),"Ho-Oh on the roof")
     for try=1,4 do
       local n=#P.log
       P.losing,P.catching=true,Inventory.count(p,MASTER_BALL)>0
+      if silver then
+        -- The Master Ball went to Lugia. Keep Ho-Oh for the Ruins of Alph.
+        for id=2,16 do
+          if Inventory.count(p,id)>0 then P.catching=true;P.ball=id;break end
+        end
+      end
       walk(ROOF,15,17,"up")
-      P.losing,P.catching=nil,nil
-      assert(#P.log==n+1 and P.log[#P.log]=="wild" and P.pictured.foe.species==HOOH and P.pictured.foe.level==45,
-        "Ho-Oh at level 45")
+      P.losing,P.catching,P.ball=nil,nil,nil
+      assert(#P.log==n+1 and P.log[#P.log]=="wild" and P.pictured.foe.species==HOOH and P.pictured.foe.level==level,
+        "Ho-Oh at level "..level)
       if not P.lost then break end
       print("lost to Ho-Oh",try)
       assert(try<4 and p.map~=ROOF and not flag(0x108) and not flag(578),"It waits on the roof")
@@ -82,7 +95,11 @@ return function(game,P)
     assert(not flag(0x116) or owned()==1 and p.caught[tostring(HOOH)],"Caught Ho-Oh")
     assert(p.map==CENTER and p.hp==p.maxHp,"Rested in Ecruteak City")
   end}
-  phases.eastward={needs=phases.hooh.after,run=function()
+  phases.eastward={needs=function()
+    if game.version=="soulsilver" then
+      assert(flag(0x109) and var(0x4081)==3,"Met Lugia")
+    else phases.hooh.after() end
+  end,run=function()
     -- Two or three tiles more than Mom or the friend would let anybody go.
     walk(TOWN,699,400)
     walk(TOWN,703,400)

@@ -1,5 +1,5 @@
--- The Clear Bell above the player: it rises out of the Bag, hangs there and
--- rings, alone or with the bells at the corners of the tower.
+-- The Clear Bell or Tidal Bell above the player: it rises out of the Bag, hangs there and
+-- rings, alone or with the bells around it.
 -- Reference: Field3dObjectTaskUpdate_ClearBellCutscene.
 local Bell = {}
 Bell.__index = Bell
@@ -8,11 +8,16 @@ Bell.__index = Bell
 local bell, ringing, corner = 18, 25, 32
 local rising, resting, waves, cornerWaves = {19,20,21}, {22,23,24}, {26,27}, {33}
 local rise, rest, ring = 61, 61, 31
--- From the player to each corner, in model units.
-local corners = {{200,-73,144}, {-198,-73,144}, {200,-73,-270}, {-198,-73,-270}}
+-- From the player to each corner bell, in model units (OV2 0x2250D8E..0x2250E84,
+-- 0x2251168..0x2251176): 4 on the Bell Tower, 2 in Whirl Islands B3F.
+local cornersByVersion = {
+  heartgold = {{200,-73,144}, {-198,-73,144}, {200,-73,-270}, {-198,-73,-270}},
+  soulsilver = {{128,32,-180}, {-128,32,-180}},
+}
 
-function Bell.new(x, y, z)
-  return setmetatable({x=x, y=y, z=z, n=0, frame=0}, Bell)
+function Bell.new(x, y, z, version)
+  local corners = cornersByVersion[version] or cornersByVersion.heartgold
+  return setmetatable({x=x, y=y, z=z, n=0, frame=0, corners=corners}, Bell)
 end
 
 function Bell:rise() self.state, self.n = "rise", 0 end
@@ -51,7 +56,7 @@ function Bell:models()
     if n > 0 then add(bell, rising, n-1) end
   elseif self.state == "ring" and n > 0 then
     add(ringing, waves, n-1)
-    if not self.alone then for _, at in ipairs(corners) do add(corner, cornerWaves, n-1, at) end end
+    if not self.alone then for _, at in ipairs(self.corners) do add(corner, cornerWaves, n-1, at) end end
   elseif self.state then add(bell, resting, self.frame) end
   return list
 end

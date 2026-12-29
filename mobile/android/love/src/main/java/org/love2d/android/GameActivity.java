@@ -1071,6 +1071,16 @@ public class GameActivity extends SDLActivity {
                         longLabel = "Play Emerald";
                         iconResId = context.getResources().getIdentifier("ic_shortcut_emerald", "drawable", context.getPackageName());
                         break;
+                    case "heartgold":
+                        shortLabel = "Play HeartGold";
+                        longLabel = "Play HeartGold";
+                        iconResId = context.getResources().getIdentifier("ic_shortcut_gold", "drawable", context.getPackageName());
+                        break;
+                    case "soulsilver":
+                        shortLabel = "Play SoulSilver";
+                        longLabel = "Play SoulSilver";
+                        iconResId = context.getResources().getIdentifier("ic_shortcut_silver", "drawable", context.getPackageName());
+                        break;
                     default:
                         String capitalized = lower.substring(0, 1).toUpperCase() + lower.substring(1);
                         shortLabel = "Play " + capitalized;

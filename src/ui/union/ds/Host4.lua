@@ -1,5 +1,6 @@
 local Avatars = require("src.online.union.Avatars")
 local GameVersion = require("src.core.GameVersion")
+local UnionRoom = require("src.core.game4.field.UnionRoom")
 local Skin4 = require("src.ui.union.ds.Skin4")
 local Ui = require("src.ui.union.ds.Ui")
 
@@ -7,7 +8,7 @@ local Host = {}
 Host.__index = Host
 
 Host.gen = 4
-Host.map = 2
+Host.map = UnionRoom.map
 Host.FEMALE = 97
 Host.FIRST = 300
 Host.ATTENDANT = { x = 13, y = 3 }
@@ -18,7 +19,8 @@ local AROUND = { { 0, -1, "down" }, { 1, 0, "left" }, { 0, 1, "up" }, { -1, 0, "
 local CENTERS = { { 8, 7 }, { 5, 9 }, { 11, 9 }, { 10, 4 }, { 6, 4 }, { 3, 12 }, { 13, 12 }, { 2, 6 }, { 14, 6 }, { 8, 11 } }
 
 function Host.new(game)
-  local self = setmetatable({ game = game, version = GameVersion.get() }, Host)
+  local version = game.version or (game.cart and game.cart.version) or GameVersion.get()
+  local self = setmetatable({ game = game, version = version }, Host)
   self.ui = Ui.new(game, Skin4.new(game))
   return self
 end
@@ -115,7 +117,11 @@ end
 function Host:atOrigin(save)
   local p = self.game.player
   local back = p.dynamicWarp
-  if p.map ~= Host.map or not (back and back.map) then return save() end
+  -- A profile may identify a warp by number alone. Only replace the
+  -- current, playable tile when the return record includes both coordinates.
+  if p.map ~= Host.map or not UnionRoom.validWarp(back) then
+    return save()
+  end
   local kept = { map = p.map, x = p.x, z = p.z, y = p.y, dir = p.dir, actors = p.actors, travel = p.travel }
   p.map, p.x, p.z, p.y, p.dir = back.map, back.x, back.z, nil, "down"
   p.actors, p.travel, p.dynamicWarp = nil, nil, nil

@@ -24,6 +24,15 @@ function Hud:placeName(map)
   return self.places:message(279, Maps[map].section)
 end
 
+-- Draw on the primary LCD even when a menu or battle owns the field.
+local shortcutInk={align="right",color={1,1,1},shadow={0.10,0.15,0.22}}
+function Hud:shortcut(text)
+  local width=self.regular:width(text)+14
+  g.setColor(0.04,0.09,0.16,0.88)
+  g.rectangle("fill",252-width,4,width,20,3,3)
+  self.regular:draw(text,245,6,shortcutInk)
+end
+
 function Hud:frame(id)
   if not self.frames[id] then
     local image = Art.tiles(self.cart, "a/0/3/8", 2+id, 26+id, 6, 3)

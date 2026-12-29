@@ -225,6 +225,8 @@ grep -qxF "tools/rom_manifest_sapphire.json" "$temp_dir/love-listing.txt" \
   || fail "shared payload is missing tools/rom_manifest_sapphire.json"
 grep -qxF "tools/rom_manifest_heartgold.json" "$temp_dir/love-listing.txt" \
   || fail "shared payload is missing tools/rom_manifest_heartgold.json"
+grep -qxF "tools/rom_manifest_soulsilver.json" "$temp_dir/love-listing.txt" \
+  || fail "shared payload is missing tools/rom_manifest_soulsilver.json"
 grep -qxF "tools/rom_manifest_black.json" "$temp_dir/love-listing.txt" \
   || fail "shared payload is missing tools/rom_manifest_black.json"
 

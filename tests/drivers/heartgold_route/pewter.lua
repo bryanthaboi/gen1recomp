@@ -17,6 +17,8 @@ local rivals={[152]=286,[155]=287}
 
 return function(game,P)
   local p,walk=P.player,P.walk
+  local silver=game.version=="soulsilver"
+  local received=silver and 0x93 or 0x94
   local function flag(id) return p.flags[tostring(id)]==true end
   local function var(id) return p.vars[tostring(id)] or 0 end
   local function has(id) return Inventory.count(p,id) end
@@ -53,7 +55,7 @@ return function(game,P)
     assert(flag(0xF9) and flag(0x261) and not flag(0x968),"Snorlax is gone from Diglett's Cave")
     assert(p.party[1].level>=60,"The lead is strong enough")
     assert(Profile.hasBadge(p,1) and P.knower(CUT),"Somebody can cut the trees of Route 2")
-    assert(not Profile.hasBadge(p,8) and not flag(0x94) and has(SACREDASH)==0,"Pewter is yet to come")
+    assert(not Profile.hasBadge(p,8) and not flag(received) and has(SACREDASH)==0,"Pewter is yet to come")
   end,run=function()
     if not P.at(VERMILION,8,13) then walk(VERMILION,8,13,"up") end
     digger()
@@ -80,8 +82,8 @@ return function(game,P)
   end}
   phases.boulder={needs=phases.pewter.after,run=function()
     P.meet(CITY,0)
-    assert(flag(0x94) and has(SILVERWING)==1,"The Silver Wing")
-    assert(not flag(0x243) and flag(0x245),"Lugia waits below the Whirl Islands")
+    assert(flag(received) and has(silver and 483 or SILVERWING)==1,"The other Wing")
+    assert(not flag(silver and 0x242 or 0x243) and flag(silver and 0x244 or 0x245),"The other legendary awaits")
     P.shot("wing")
     stock(10)
     walk(GYM,7,26)
@@ -121,7 +123,7 @@ return function(game,P)
     P.shot("badge")
     rested()
   end,after=function()
-    assert(P.at(CENTER,8,13) and Profile.hasBadge(p,8) and flag(0x94),"The Boulder Badge and the Silver Wing")
+    assert(P.at(CENTER,8,13) and Profile.hasBadge(p,8) and flag(received),"The Boulder Badge and the other Wing")
     assert(var(0x40F5)==0 and not flag(604),"The rival waits in Mt. Moon")
   end}
   phases.mtmoon={needs=phases.boulder.after,run=function()

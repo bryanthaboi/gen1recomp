@@ -172,7 +172,7 @@ return {ops={
   [342]={"MoveWarp","hhh",run=function(s,id,x,z)
     s.game.world:allObjects(s.p.map)
     local warp=s.game.world.events[s.p.map].warps[s:get(id)+1]
-    if warp then warp.x,warp.z=s:get(x),s:get(z) end
+    if warp then warp.x,warp.z,warp.moved=s:get(x),s:get(z),true end
   end},
   [344]={"SetObjectFacingAndUpdateDraw","hh",run=face},
   [380]={"Random","hh",run=function(s,to,count) s:set(to,math.random(0,math.max(1,s:get(count))-1)) end},

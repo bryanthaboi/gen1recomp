@@ -1,5 +1,6 @@
 -- Land encounter roll from field/encounter_check.c. The field supplies
 -- the encounter archive member and how the player reached the tile.
+local Cart = require("src.import.gen4.Cart")
 local Binary = require("src.import.gen5.Binary")
 local Roster = require("src.core.game4.battle.Roster")
 local BugContest = require("src.core.game4.field.BugContest")
@@ -262,6 +263,8 @@ function Wild.step(game,running)
 end
 
 -- Encounter table reader for a land bank in the imported archive.
-function Wild.table(cart,bank) return Binary.reader(cart:member("a/0/3/7",bank)) end
+function Wild.table(cart,bank)
+  return Binary.reader(cart:member(Cart.encounterArchive(cart),bank))
+end
 
 return Wild

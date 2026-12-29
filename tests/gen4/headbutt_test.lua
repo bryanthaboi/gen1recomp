@@ -1,6 +1,7 @@
 -- luajit tests/gen4/headbutt_test.lua
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/headbutt_test.lua
-local T = require("tests.harness").suite("HeartGold Headbutt")
+-- Set HEARTGOLD_ROM or SOULSILVER_ROM before running.
+local Johto = require("tests.gen4.support.johto")
+local T = require("tests.harness").suite(Johto.label .. " Headbutt")
 local Headbutt = require("src.core.game4.field.Headbutt")
 
 local function u16(n)
@@ -174,11 +175,8 @@ game.player.x, game.player.z = 50, 61 -- facing (50,60) secret tree
 local secSp, secLv = Headbutt.encounter(game, seqRng({96, 5}))
 T.same({secSp, secLv}, {276, 25}, "secret tree yields Taillow Lv25 from secret pool")
 
-local path = os.getenv("HEARTGOLD_ROM")
-if path and path ~= "" then
-  local file = assert(io.open(path, "rb"))
-  local rom = require("src.import.gen4.Cart").open(file:read("*a"))
-  file:close()
+local rom = Johto.open()
+if rom then
   local Maps = require("src.core.game4.Maps")
   local World = require("src.core.game4.World")
   local Game = require("src.core.Game4")
@@ -190,7 +188,7 @@ if path and path ~= "" then
 
   local first = require("tests.gen4.support.regions").first
 
-  -- 1. Validate every open map with Headbutt trees in IPKE a/2/5/2.
+  -- 1. Validate every open map with Headbutt trees in a/2/5/2.
   local expectedMaps = {33, 34, 35, 36, 37, 38, 39, 40, 41, 60, 67, 73, 74, 78, 96, 117}
   local foundMaps = {}
   -- The numbers are those of the first maps. Opening more changes nothing here.
@@ -250,7 +248,7 @@ if path and path ~= "" then
   local Font = require("src.core.game4.Font")
   local Hud = require("src.core.game4.Hud")
   local function makeGame(mapId, x, z, dir, trainerId, party)
-    local g = Game.new()
+    local g = Game.new(rom.version)
     local log = {}
     g.cart, g.world = rom, World.new(rom)
     g.dialogue = Dialogue.new(rom)
@@ -269,7 +267,7 @@ if path and path ~= "" then
       stopMusic = function() end,
       fadeMusic = function() return false end,
     }
-    local p = Profile.new(0, "Ethan")
+    local p = Profile.new(0, "Ethan", rom.version)
     Profile.prepare(p)
     p.trainerId = trainerId
     p.map, p.x, p.z, p.dir = mapId, x, z, dir
@@ -497,12 +495,13 @@ if path and path ~= "" then
 
     -- Newly opened Goldenrod -> Ecruteak maps: Route 35 (39), National Park (96, common + secret Cherubi),
     -- Route 36 (40), Route 37 (41), and Ecruteak City (78).
+    local rareBug = rom.version == "soulsilver" and 165 or 167 -- Ledyba or Spinarak
     for _, case in ipairs({
       {39, "common", {60, 1}, 204, 10, "Route 35 common tree spawns Pineco (204)"},
       {96, "secret", {96, 5}, 420, 25, "National Park secret tree spawns Cherubi (420) Lv 25"},
-      {40, "rare",   {60, 1}, 167, 6,  "Route 36 rare tree spawns Spinarak (167)"},
+      {40, "rare",   {60, 1}, rareBug, 6,  "Route 36 rare tree uses this version's bug"},
       {41, "common", {60, 1}, 204, 12, "Route 37 common tree spawns Pineco (204)"},
-      {78, "rare",   {60, 1}, 167, 15, "Ecruteak City rare tree spawns Spinarak (167)"},
+      {78, "rare",   {60, 1}, rareBug, 15, "Ecruteak City rare tree uses this version's bug"},
     }) do
       local mid, kind, rng, wantSp, wantLv, label = unpack(case)
       local tx, tz, tdir = findStandTile(mid, 10, kind)

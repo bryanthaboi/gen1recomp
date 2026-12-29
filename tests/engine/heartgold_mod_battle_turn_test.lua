@@ -182,7 +182,10 @@ local function bootBattleSession(seedFiles, targeted)
   -- Game4:load() and ModHost.start() bind to the real modules and synthetic cart
   -- cleanly with zero post-boot reloading.
   local cart = makeBattleCart()
-  package.loaded["src.import.gen4.Cart"] = { cached = function() return cart end }
+  require("src.import.gen4.Cart").cached = function(version)
+    cart.version = version
+    return cart
+  end
   for _, name in ipairs({
     "src.core.game4.Dialogue",
     "src.core.game4.Inventory",

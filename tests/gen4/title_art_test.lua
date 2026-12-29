@@ -1,4 +1,4 @@
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/title_art_test.lua
+-- Set HEARTGOLD_ROM, SOULSILVER_ROM or both to include the real title sequences.
 local TitleArt = require("src.core.game4.TitleArt")
 local Title = require("src.core.game4.Title")
 local Intro = require("src.core.game4.field.Intro")
@@ -7,7 +7,7 @@ local Input = require("src.core.Input")
 Input.isDown = function() return false end
 
 local Actors = require("src.core.game4.Actors")
-local S = require("tests.harness").suite("HeartGold title art")
+local S = require("tests.harness").suite("HeartGold and SoulSilver title art")
 
 local function word(n) return string.char(n % 256, math.floor(n / 256)) end
 local function long(n) return word(n) .. word(0) end
@@ -42,6 +42,7 @@ love = {
     newImage = function(data)
       function data:setFilter(min, mag) self.filter = {min, mag} end
       function data:setWrap() end
+      function data:getWidth() return self.width end
       return data
     end,
     newMesh = function(_,count)
@@ -49,6 +50,7 @@ love = {
     end,
     newShader = function() return {send=function() end} end,
     setShader = function() end, setDepthMode = function() end, setMeshCullMode=function() end,
+    setBlendMode = function() end,
     newQuad = function(...) return {...} end,
     push = function() end, pop = function() end, scale = function(s) assert(s > 0) end,
     translate = function(x,y) translation={x,y} end,
@@ -297,13 +299,14 @@ S.eq(title.mode, "menu", "warning defaults to safe return")
 tap(90, 40)
 S.check(game.placed and game.player == save and not game.title, "Continue uses the selected save")
 
-local rom = os.getenv("HEARTGOLD_ROM")
-if rom then
+local function titleSequence(version, logoSize, mascot)
+  local rom = os.getenv(version:upper() .. "_ROM")
+  if not rom or rom == "" then return end
   local file = assert(io.open(rom, "rb"))
-  local real = require("src.import.gen4.Cart").open(file:read("*a"))
+  local real = require("src.import.gen4.Cart").open(file:read("*a"), version)
   file:close()
   logo, bg = TitleArt.logo(real), TitleArt.background(real)
-  S.same({logo.width, logo.height}, {226, 119}, "US logo dimensions")
+  S.same({logo.width, logo.height}, logoSize, version .. " logo dimensions")
   S.same({bg.width, bg.height}, {256, 192}, "US backdrop dimensions")
   local function coverage(image)
     local opaque = 0
@@ -316,16 +319,29 @@ if rom then
   S.check(count > 0 and count < logo.width * logo.height, "US logo has transparent margins")
   S.eq(coverage(bg), bg.width * bg.height, "US sky fills screen")
 
-  game.cart = real
+  game.cart, game.version = real, version
+  game.label = require("src.core.GameVersion").info(version).label
   game.dialogue = require("src.core.game4.Dialogue").new(real)
   game.font = require("src.core.game4.Font").new(real)
   game.hud = require("src.core.game4.Hud").new(real,game.font)
   game.recovered = true
   title = Title.new(game, save)
+  local draw,placement=love.graphics.draw
+  love.graphics.draw=function(image,...)
+    if image==title.logo then placement={...} end
+    draw(image,...)
+  end
   title:draw(game)
+  S.eq(placement[6],logoSize[1]/2,version.." single screen centers its cropped logo")
   S.check(coverage(title.credits) > 0, "title credits are visible")
   frame(50)
+  game.dualScreen,game.screen=true,function() end
+  title:draw(game)
+  S.same(placement,{title.logoX,title.logoY-8},version.." upper screen uses the cartridge's logo position")
+  game.dualScreen,game.screen=false,nil
+  love.graphics.draw=draw
   key("z")
+  S.eq(game.audio.lastCry, mascot, version .. " title cry")
   for _,tick in ipairs({55,67,110,117}) do frame(tick);title:draw(game) end
   frame(118)
   title:draw(game)
@@ -371,5 +387,7 @@ if rom then
   frame(78)
   S.eq(game.player.sprite, Actors.female, "Lyra confirmed from left half")
 end
+titleSequence("heartgold", {226,119}, 250)
+titleSequence("soulsilver", {220,120}, 249)
 love = original
 S.finish()

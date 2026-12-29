@@ -3,15 +3,17 @@
 local Volume = {}
 local keys = {
   [4]={musicVol="heartgoldMusicVol",sfxVol="heartgoldSfxVol"},
+  soulsilver={musicVol="soulsilverMusicVol",sfxVol="soulsilverSfxVol"},
   [5]={musicVol="blackMusicVol",sfxVol="blackSfxVol"},
 }
 
-function Volume.key(gen,channel)
-  return keys[gen] and keys[gen][channel] or channel
+function Volume.key(gen,channel,version)
+  local mixer=gen==4 and keys[version] or keys[gen]
+  return mixer and mixer[channel] or channel
 end
 
-function Volume.get(opts,gen,channel)
-  local value=opts[Volume.key(gen,channel)]
+function Volume.get(opts,gen,channel,version)
+  local value=opts[Volume.key(gen,channel,version)]
   if value~=nil then return value end
   -- Older installations often mute the shared chip player completely.
   -- Black has its own DS mixer. Keep an explicit Black mute, including 0.

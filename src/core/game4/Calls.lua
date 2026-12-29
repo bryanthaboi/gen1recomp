@@ -3,6 +3,7 @@
 -- coroutine that hands over one thing at a time:
 --   {text=...}   a message, words filled in. sound is a jingle that goes with it
 --   {menu=name}  a question. Call:next takes the answer, counted from 1
+local Wild = require("src.core.game4.battle.Wild")
 local Actors = require("src.core.game4.Actors")
 local Binary = require("src.import.gen5.Binary")
 local DayCare = require("src.core.game4.field.DayCare")
@@ -231,7 +232,7 @@ end
 local function wildSpecies(self)
   local land = Maps.all[self.entry.map].land
   if not land then return rattata end
-  local r = Binary.reader(self.cart:member("a/0/3/7",land))
+  local r = Wild.table(self.cart, land)
   if self.entry.class == fisher then
     local slot = roll(5)
     return r.u16(slot == 3 and self.time == 2 and 0xC0 or 0x94+4*slot+2)

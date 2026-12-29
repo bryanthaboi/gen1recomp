@@ -300,7 +300,18 @@ end
 function World:snapshot(map)
   local state={}
   for _,o in ipairs(self:allObjects(map)) do
-    if not o.runtime then state[tostring(o.id)]={x=o.x,z=o.z,dir=o.dir,hidden=o.hidden,movement=o.movement,leg=o.leg} end
+    if not o.runtime then
+      state[tostring(o.id)]={x=o.x,z=o.z,dir=o.dir,hidden=o.hidden,unseen=o.unseen,movement=o.movement,leg=o.leg}
+    end
+  end
+  -- Continue skips the entry script that moved these doors. Keep only
+  -- their positions by script index. Destinations still come from the map.
+  local room=self.events[map]
+  for i,w in ipairs(room and room.warps or {}) do
+    if w.moved then
+      state.warps=state.warps or {}
+      state.warps[tostring(i-1)]={x=w.x,z=w.z}
+    end
   end
   return state
 end
@@ -316,8 +327,17 @@ function World:restore(map,state)
     if type(v)=="table" and delta[v.dir] and tileNumber(v.x) and tileNumber(v.z) then
       o.x,o.z,o.dir=v.x,v.z,v.dir
       if type(v.hidden)=="boolean" then o.hidden=v.hidden end
+      if type(v.unseen)=="boolean" then o.unseen=v.unseen end
       if type(v.movement)=="number" then o.movement=v.movement end
       if v.leg==1 or v.leg==2 or v.leg==3 then o.leg=v.leg end
+    end
+  end
+  if type(state.warps)=="table" and maps[map] then
+    for i,w in ipairs(self:warps(map)) do
+      local v=state.warps[tostring(i-1)]
+      if type(v)=="table" and tileNumber(v.x) and tileNumber(v.z) then
+        w.x,w.z,w.moved=v.x,v.z,true
+      end
     end
   end
 end
@@ -673,7 +693,7 @@ function World:encounter(mapId, x, z, hour, context)
   if not bank then return nil end
   local r = self.encounters[bank]
   if not r then
-    r = Binary.reader(self.cart:member("a/0/3/7", bank))
+    r = Wild.table(self.cart, bank)
     self.encounters[bank] = r
   end
   return Wild.roll(self.cart, Swarm.table(self.cart, self.player, mapId, r), self.random,

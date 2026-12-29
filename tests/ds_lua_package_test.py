@@ -1,5 +1,7 @@
 """Portable archive policy, independent of installed game data or SDKs."""
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -20,6 +22,7 @@ class LuaPackage(unittest.TestCase):
         self.assertIn("src/core/game5/Audio.lua", names)
         self.assertIn("tools/rom_manifest_black.json", names)
         self.assertIn("tools/rom_manifest_heartgold.json", names)
+        self.assertIn("tools/rom_manifest_soulsilver.json", names)
         self.assertFalse(any("/game5/native/" in n for n in names))
 
     def test_untracked_files(self):
@@ -83,7 +86,17 @@ class LuaPackage(unittest.TestCase):
                     expected = {name + ".love", "Read Me.txt", "LICENSE.MD",
                                 "Open Launcher.command", "Play Black.command"}
                     if default == "heartgold":
-                        expected.add("Play HeartGold.command")
+                        expected.update({"Play HeartGold.command", "Play SoulSilver.command"})
+                        self.assertIn(b"--game=soulsilver", z.read(name + "/Play SoulSilver.command"))
+                        for label in ("HeartGold", "SoulSilver"):
+                            entry = folder / ("Play " + label + ".command")
+                            var = label.upper() + "_ROM"
+                            self.assertIn(var, entry.read_text())
+                            if shutil.which("zsh"):
+                                env = {**os.environ, "LOVE_BIN": "/bin/echo", var: "/tmp/Johto test.nds"}
+                                args = subprocess.check_output([str(entry), "--slot=2"], env=env, text=True)
+                                self.assertEqual(args.strip(), f"{folder.resolve() / (name + '.love')} "
+                                                 f"--game={label.lower()} --slot=2 --rom={env[var]}")
                     self.assertEqual(set(z.namelist()), {name + "/" + entry for entry in expected})
                     command = z.read(name + "/Play Black.command")
                     self.assertIn(b"--game=black", command)

@@ -452,6 +452,7 @@ pack_game_love() {
   [ -f "$ROOT/tools/rom_manifest_ruby.json" ] || fail "Ruby import manifest is missing"
   [ -f "$ROOT/tools/rom_manifest_sapphire.json" ] || fail "Sapphire import manifest is missing"
   [ -f "$ROOT/tools/rom_manifest_heartgold.json" ] || fail "HeartGold import manifest is missing"
+  [ -f "$ROOT/tools/rom_manifest_soulsilver.json" ] || fail "SoulSilver import manifest is missing"
   [ -f "$ROOT/tools/rom_manifest_black.json" ] || fail "Black import manifest is missing"
   mkdir -p "$EMBED_ASSETS"
   if [ -n "${PACKED_GAME_LOVE:-}" ]; then
@@ -497,6 +498,8 @@ pack_game_love() {
     || fail "game.love is missing the Sapphire ROM import manifest"
   grep -qx 'tools/rom_manifest_heartgold.json' <<< "$archive_entries" \
     || fail "game.love is missing the HeartGold ROM import manifest"
+  grep -qx 'tools/rom_manifest_soulsilver.json' <<< "$archive_entries" \
+    || fail "game.love is missing the SoulSilver ROM import manifest"
   grep -qx 'tools/rom_manifest_black.json' <<< "$archive_entries" \
     || fail "game.love is missing the Black ROM import manifest"
   # This gate exists because the launcher's UI toolkit once lived outside

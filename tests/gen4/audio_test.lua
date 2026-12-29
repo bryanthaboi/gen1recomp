@@ -108,23 +108,23 @@ do
   end
 end
 
-local path = os.getenv("HEARTGOLD_ROM")
-if path and path ~= "" then
-  local file = assert(io.open(path, "rb"))
-  local data = file:read("*a")
-  file:close()
-  local cart = require("src.import.gen4.Cart").open(data)
+local Johto = require("tests.gen4.support.johto")
+local cart = Johto.open()
+if cart then
+  local musicKey, sfxKey = cart.version .. "MusicVol", cart.version .. "SfxVol"
   local originalSave = package.loaded["src.core.SaveData"]
   local options = {musicVol = 4, sfxVol = 3}
+  local other = cart.version == "soulsilver" and "heartgold" or "soulsilver"
+  options[other .. "MusicVol"], options[other .. "SfxVol"] = 0, 0
   package.loaded["src.core.SaveData"] = { loadOptions = function() return options end }
   local audio = Audio.new(cart)
   T.eq(audio.source.volume, 4 / 7, "music gain respects player options")
   audio:play("title")
-  audio:cry(250)
+  audio:cry(cart.version == "soulsilver" and 249 or 250)
   audio:titleFade(0.5)
   T.eq(audio.source.volume,2/7,"title theme fades independently of the cry")
   audio:titleFade(1)
-  T.check(not audio.song and not audio.source.active and audio.lastCry.active,"title stop keeps Ho-Oh's cry")
+  T.check(not audio.song and not audio.source.active and audio.lastCry.active,"title stop keeps the mascot's cry")
   audio:play("title")
   T.eq(audio.source.volume,4/7,"restored title uses the configured gain")
   local titleScore=audio.song
@@ -261,6 +261,18 @@ if path and path ~= "" then
     audio:update(5/30)
     T.eq(audio.source.volume,4/7,"restore map volume after leaving the area")
   end
+  -- The falls in Lugia's film start at zero and reach 30 in ten ticks.
+  audio:ambient(2152,30)
+  audio:update(5/30)
+  local waterfall=audio.environment
+  T.eq(waterfall.level,15/127,"halfway into the waterfall")
+  audio:update(5/30)
+  T.eq(waterfall.level,30/127,"the waterfall reaches its full level")
+  for _=1,60 do audio:update(0.128) end
+  T.check(waterfall.song.looped and waterfall.source.active and waterfall.source.peak>0,
+    "waterfall loops through the end of the film")
+  audio:stopEffect(2152)
+  T.check(waterfall.source.released and not audio.environment,"the waterfall ends with the film")
   -- The winch in Cianwood Gym.
   audio:ambient(2143,108,32)
   audio:update(15/30)
@@ -370,12 +382,12 @@ if path and path ~= "" then
   audio:stop()
   audio:stop()
   T.check(source.released and effect.released, "stop releases all sources")
-  options.musicVol,options.sfxVol,options.heartgoldMusicVol=0,0,4
+  options.musicVol,options.sfxVol,options[musicKey]=0,0,4
   audio=Audio.new(cart)
   audio:play(60)
   audio:effect("confirm")
   T.check(audio.source.active and audio.source.volume==4/7 and not audio.effects.confirm,
-    "HeartGold music works independently of shared mute")
+    Johto.label .. " music works independently of shared mute")
   audio:play(1129,true)
   T.check(audio.id==1129 and not audio.previous,"victory starts without a tail from the previous theme")
   for _,id in ipairs({1183,1184,1185,1186,1187,1188,1189,1190,1200,1206}) do
@@ -387,13 +399,13 @@ if path and path ~= "" then
     audio:update(audio.wait)
   end
   audio:stop()
-  options.musicVol,options.sfxVol,options.heartgoldMusicVol=7,3,0
+  options.musicVol,options.sfxVol,options[musicKey]=7,3,0
   audio=Audio.new(cart)
   audio:play(60)
   audio:fanfare(1189)
   T.check(not audio.source and not audio:fanfarePlaying(),"muted music adds no fanfare delay")
   audio:stop()
-  options.sfxVol,options.heartgoldSfxVol=0,5
+  options.sfxVol,options[sfxKey]=0,5
   audio=Audio.new(cart)
   T.check(audio:effect(1500) and audio.effects.confirm.volume==(5/7)*0.85, "independent DS effects volume")
   audio:cry(152)
@@ -402,22 +414,22 @@ if path and path ~= "" then
   audio:update(0.25)
   T.check(audio.environment.source.peak > 0 and not audio.source, "field sounds with music muted")
   audio:stop()
-  options.sfxVol,options.heartgoldSfxVol=7,0
-  options.heartgoldMusicVol=4
+  options.sfxVol,options[sfxKey]=7,0
+  options[musicKey]=4
   audio=Audio.new(cart)
   audio:ambient(2132,127,64)
   T.check(not audio:effect(1500) and not audio:cry(152) and not audio.environment,
     "DS mute suppresses effects and cries without lowering music")
   audio:stop()
-  options.heartgoldSfxVol=nil
-  options.heartgoldMusicVol=4
+  options[sfxKey]=nil
+  options[musicKey]=4
   options.audioMode = "external_only"
   audio = Audio.new(cart)
   audio:play(60)
   audio:effect("confirm")
   T.check(not audio.source and audio.effects.confirm.active, "external music keeps game effects")
   options.audioMode="both"
-  options.heartgoldSfxVol=2
+  options[sfxKey]=2
   audio.radio=1102
   audio:applyOptions(cart,options,60)
   T.check(audio.id==1102 and audio.radio==1102,"the radio goes on when the sound comes back")
@@ -430,7 +442,7 @@ if path and path ~= "" then
   audio:effect("confirm")
   T.eq(audio.effects.confirm.volume,(2/7)*0.85,"cached sound follows the live settings")
   audio:cry(155)
-  options.heartgoldMusicVol,options.heartgoldSfxVol=3,1
+  options[musicKey],options[sfxKey]=3,1
   audio:applyOptions(cart,options,60)
   T.check(audio.song==song and audio.source.volume==3/7,"live mix preserves song position")
   audio:cry(155)

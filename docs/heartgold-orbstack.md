@@ -6,6 +6,23 @@ isolated Linux container on **OrbStack**, completely in the background. Nothing
 opens on macOS, no host windows or input are touched, and no private game data
 leaves local ignored storage.
 
+## SoulSilver
+
+Set `SOULSILVER_ROM` to your English IPGE cartridge. Rebuild the guest
+image once to update `hg-driver`. Use `HG_ORB_GAME=soulsilver` for direct
+guest jobs and `HGSS_GAME=soulsilver` for the story scripts.
+
+```sh
+export SOULSILVER_ROM="/path/to/SoulSilver.nds"
+scripts/heartgold-orb/orb.sh build
+HG_ORB_GAME=soulsilver scripts/heartgold-orb/orb.sh run ss-title -- hg-driver tests/drivers/heartgold_title.lua
+HGSS_GAME=soulsilver scripts/heartgold-orb/route.sh --starter cyndaquil gym south
+```
+
+The guest mount stays at `/rom/heartgold.nds`. The host stores these runs
+under `.build/soulsilver-orb/`. For a local run without a guest, see
+[the SoulSilver route matrix](soulsilver.md#verification).
+
 ## Isolation and Privacy Guarantees
 
 - **No macOS GUI, audio, or focus disruption**: Both engines render inside a

@@ -4,7 +4,7 @@ local State = require("src.core.game4.State")
 local ModHost = {}
 
 function ModHost.start(game)
-  DSHost.start(game, "heartgold")
+  DSHost.start(game, game.version)
 end
 
 function ModHost.close(game)
