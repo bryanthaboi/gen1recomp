@@ -2,6 +2,7 @@
 local path=os.getenv("BLACK_ROM")
 if not path then print("Black Wi-Fi Train skipped (set BLACK_ROM)") return end
 love=require("tests.love_stub")
+require("tests.gen5._black_entry")
 local T=require("tests.harness")
 local file=assert(io.open(path,"rb"))
 local cart=require("src.import.gen5.Cart").open(file:read("*a"))

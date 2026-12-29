@@ -147,7 +147,7 @@ end
 
 -- PLIST_PLATE_DrawMonInfo positions all labels relative to each 128x48
 -- plate. The small digits use a dedicated font, including the Lv. glyph.
-function Controls:party(p,cursor,time,prompt)
+function Controls:party(p,cursor,time,prompt,entry)
   local g,b=love.graphics,self.view.battle
   self.partyArt=self.partyArt or partyArt(self.cart)
   local a=self.partyArt
@@ -165,14 +165,21 @@ function Controls:party(p,cursor,time,prompt)
       if i==cursor then self:drawPart(a.selected,0,8,128,48,x,y)
       elseif mon.hp==0 and not mon.egg then self:drawPart(a.slots,128,64,128,48,x,y)
       else self:drawPart(a.slots,0,104,128,48,x,y) end
+      local note
+      if entry then
+        local img,sx,sy,line=entry(i)
+        self:drawPart(img,sx,sy,128,48,x,y)
+        note=line
+      end
       local step=(mon.egg or mon.hp>0) and math.floor(time*3)%2 or 0
       self:icon(mon,x+8,y-(i==cursor and 6*step or 0),step)
       text(self.view.font,b:label(mon),x+41,y+9)
+      if note then text(self.view.font,note,x+45,y+31) end
       if not mon.egg then
-        a.bar(x+84,y+28)
+        if not note then a.bar(x+84,y+28) end
         local frac=mon.hp/mon.maxHp
         local pair=hpColors[frac<=0.2 and 1 or frac<=0.5 and 2 or 3]
-        for row,color in ipairs(pair) do
+        for row,color in ipairs(note and {} or pair) do
           g.setColor(color)
           g.rectangle("fill",x+61,y+26+row,math.max(mon.hp>0 and 1 or 0,math.floor(frac*48)),1)
         end
@@ -181,9 +188,11 @@ function Controls:party(p,cursor,time,prompt)
             mon.gender==1 and {1,0.3,0.4} or {0,0.9,1})
         end
         if DSArt.level(mon,"party") then text(a.digits,b:msg(157,2,mon.level),x+9,y+35) end
-        text(a.digits,tostring(mon.hp),x+81,y+35,"right")
-        text(a.digits,b:msg(157,6),x+82,y+35)
-        text(a.digits,tostring(mon.maxHp),x+91,y+35)
+        if not note then
+          text(a.digits,tostring(mon.hp),x+81,y+35,"right")
+          text(a.digits,b:msg(157,6),x+82,y+35)
+          text(a.digits,tostring(mon.maxHp),x+91,y+35)
+        end
       end
     end
   end
@@ -195,6 +204,7 @@ function Controls:party(p,cursor,time,prompt)
     g.rectangle("fill",184,168+row,72,1)
   end
   g.setColor(white)
+  if entry then return end
   a.close(196,168)
   a.back(224,168)
   for row=0,3 do
@@ -409,6 +419,12 @@ function Controls:targets(b,dual)
     if i==b.cursor then self:cursor(x,y,w,h) end
   end
   g.setColor(white)
+end
+
+function Controls:clock(b)
+  local left=b.duel:left()
+  if not left or b.mode=="message" or b.mode=="wait" or b.mode=="done" then return end
+  text(self.view.small,("%d:%02d"):format(math.floor(left/60),left%60),128,4,"center")
 end
 
 function Controls:bag(b,dual,page)

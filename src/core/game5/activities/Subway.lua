@@ -409,13 +409,7 @@ function Subway.home(g,platform)
 end
 
 function Subway.pick(g,n)
-  local names,slots={},{}
-  for i,mon in ipairs(g.player.party) do names[i]=g.battle:label(mon) end
-  for i=1,n do
-    slots[i]=choose(g,"Choose "..i.." of "..n,names)
-    if not slots[i] then return end
-  end
-  return slots
+  return require("src.core.game5.menu.Entry").pick(g,n,function(mon) return mon.egg or restricted(mon) end)
 end
 
 -- Bank 10 lines 10 to 12, by how many Pokémon the train takes.
@@ -519,10 +513,15 @@ function Subway.board(g,state,platform)
     if not save(g,function() state.run=nil end) then return end
     if act=="rest" then return farewell(g) end
   elseif not state.run then
-    state.run=run
     local met=state.met
-    state.met=run.partner and true or met
-    if not save(g,function() state.run,state.met=nil,met end) then return Platform.clear(g) end
+    local saved=require("src.core.game5.SaveWindow").ask(g,function()
+      state.run,state.met=run,run.partner and true or met
+      return save(g,function() state.run,state.met=nil,met end)
+    end)
+    if saved==nil then
+      Platform.clear(g)
+      return farewell(g)
+    elseif not saved then return Platform.clear(g) end
     g:say(line(g,9,lines[platform].go))
   else
     if run.partner then

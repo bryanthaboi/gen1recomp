@@ -956,7 +956,7 @@ function Battle:update(dt)
   self.age=self.age+dt
   local before=self.elapsed
   self.elapsed=self.elapsed+dt
-  if self.mode=="wait" then return self.duel:poll(self) end
+  if self.duel and self.mode~="message" then return self.duel:tick(self,dt) end
   local playing=self.tape and self.tape.playing
   if self.mode~="message" then
     if playing then
@@ -967,6 +967,10 @@ function Battle:update(dt)
     return
   end
   if playing and self.duration==0 and self.elapsed>=playing.message then return self:follow() end
+  if self.duel then
+    self.duel:tick(self,dt)
+    if self.duration==0 and self.elapsed>=self.duel.message then return self:advance() end
+  end
   Sound.update(self,before,self.elapsed)
   if self.elapsed+1e-8<self.duration then return end
   if self.duration>0 or self.kind=="tutorial" and self.elapsed>=1.8 then resume(self) end
@@ -1058,6 +1062,7 @@ end
 
 function Battle:tap(x,y,dual) view(self).controls:tap(self,x,y,dual) end
 function Battle:drawParty(...) view(self).controls:party(...) end
+function Battle:drawEntry(p,cursor,time,entry) view(self).controls:party(p,cursor,time,nil,entry) end
 function Battle:drawPartyTop() view(self).controls:partyTop() end
 function Battle:partyTap(x,y) return view(self).controls.partyTap(x,y) end
 function Battle:sprite(...) return view(self):sprite(...) end

@@ -2,7 +2,8 @@ local Json = require("src.link.Json")
 
 -- Two games run the same battle and tell each other only their own choices.
 -- link:send(text) puts a message on an ordered stream; link:take() answers the
--- next one of the other game, or nil and why there will be no more.
+-- next one of the other game, or nil and why there will be no more. Once
+-- link.late is true, both have the message with which their time ran out.
 local Exchange = {}
 Exchange.__index = Exchange
 
@@ -33,7 +34,7 @@ function Exchange:take()
     self.over = "differs"
   end
   if self.over then return nil, self.over end
-  self.open = false
+  self.open, self.late = false, self.link.late == true
   return said.choice
 end
 

@@ -623,7 +623,7 @@ chain. Registration returns a function that removes the wrapper.
 | `item.use` | `game, battle, itemId, target` | Skip `next` to claim the use and spend nothing, or pass it another item. `target` is absent where the player has yet to pick one | Same |
 | `pokemon.sprite` | `path, {species, side, kind, mon, shiny, trueColor, data}` | Return the path of a PNG. Up to 80 × 80 pixels, or two frames side by side | Same, with one frame of any size |
 | `pokemon.icon` | `path, {species, mon, name, data, kind}` | Return the path of a PNG, square or with two frames one above the other. It is drawn at 32 × 32 pixels. `false` draws none | Same |
-| `pokemon.level_visible` | `mon, {where, game}` with `battle.enemy`, `battle.player`, `party` or `summary` | Return `false` to hide the level | Same, without a summary |
+| `pokemon.level_visible` | `mon, {where, game}` with `battle.enemy`, `battle.player`, `party` or `summary` | Return `false` to hide the level | Same |
 | `encounter.roll` | `encDef, {mapId, terrain, rng}` | Return `{species, level}` or `nil` | Same |
 | `encounter.species` | `enc, {mapId, terrain, rng}` | Return `{species, level}` | Same |
 | `encounter.table` | `dist, {mapId, terrain, preview, opts}` | Return the `species = percent` table that `effectiveEncounters` reports | Same |

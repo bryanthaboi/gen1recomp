@@ -1,6 +1,7 @@
 local DSTradeAdapter = require("src.online.union.DSTradeAdapter")
 local Project = require("src.online.xgen.Project")
 local TextClip = require("src.core.TextClip")
+local DSLetter = require("src.online.xgen.DSLetter")
 
 local Cargo = {}
 Cargo.__index = Cargo
@@ -35,13 +36,11 @@ REFUSE[4] = function(self, ref, mon)
     if mon.species == 479 or mon.species == 487 or mon.species == 492 then return "form" end
     if mon.species == 172 then return "pichu" end
   end
-  if mon.mail or require("src.core.game4.Mail").is(mon.item)
-      or mon.item == require("src.core.game4.Forms").GRISEOUS_ORB then return "item" end
+  if mon.item == require("src.core.game4.Forms").GRISEOUS_ORB then return "item" end
 end
 
 REFUSE[5] = function(self, ref, mon)
   if mon.egg then return "egg" end
-  if mon.mail then return "item" end
   if ref.where == "party" and require("src.core.game5.Storage").kept(self.game.player, ref.index) then return "last" end
 end
 
@@ -104,7 +103,9 @@ SPACE[5] = function(self)
   return false
 end
 
-function Cargo:space()
+-- src/gts/gts_transaction.c:1122
+function Cargo:space(item)
+  if DSLetter.is(self.gen, item) and #self.game.player.party >= 6 then return false, "mail" end
   return SPACE[self.gen](self)
 end
 
@@ -185,7 +186,7 @@ function Cargo:open(raw)
   if type(raw) ~= "table" then return nil, "bad_record" end
   local record = Project.copy(raw)
   if not (clean(record.nickname) and clean(record.ot) and clean(record.otName)) then return nil, "bad_name" end
-  if record.egg or record.mail then return nil, "bad_record" end
+  if record.egg then return nil, "bad_record" end
   if not OPEN[self.gen](self, record) then return nil, "bad_record" end
   local mon = self.adapter:native(record)
   if self.gen == 4 and mon then

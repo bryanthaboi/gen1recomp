@@ -1,6 +1,7 @@
 -- Player cartridge, memory-only saves. Exercise the real menus and battle
 -- entry point. Script battle outcomes here, combat has its own turn tests.
 love=require("tests.love_stub")
+require("tests.gen5._black_entry")
 local T=require("tests.harness")
 local path=os.getenv("BLACK_ROM")
 if not path then print("Black activities skipped (set BLACK_ROM)") return end
@@ -16,7 +17,7 @@ local g={player=p,cart=cart,answer=true,outcome="win",musicLog={},said={},
   battle=require("src.core.game5.Battle").new(cart),
   text=require("src.core.game5.Text").new(cart),
   field=require("src.core.game5.Field").new(cart)}
-require("tests.gen5._black_scenes")(g)
+g.walks=require("tests.gen5._black_scenes")(g)
 function g:ask(text)
   assert(#text>0)
   if type(self.answer)=="table" then return table.remove(self.answer,1) end
@@ -234,6 +235,8 @@ visit(77,18,11,{1,2})
 T.check(g.track==1007 and not next(state.shows) and g.line==g.text:get(286,2,true),"Snivy practice")
 visit(77,18,11,{1,1})
 T.check(g.track==1007 and not next(state.shows) and g.line==g.text:get(286,2,true),"practice")
+T.check(p.x==18 and p.y==12 and p.dir=="up","back at the counter")
+T.check(g.walks[#g.walks].player.y<12 or g.walks[#g.walks][16],"through the door")
 visit(77,14,11,{1,1})
 T.check(not next(state.shows),"cancel show selection")
 visit(77,14,11,{1,1,5})

@@ -3,6 +3,8 @@
 local Outfit=require("src.core.game5.activities.Outfit")
 local Records=require("src.core.game5.activities.MusicalRecords")
 local Lifecycle=require("src.core.game5.Lifecycle")
+local Scenes=require("src.core.game5.Scenes")
+local Binary=require("src.import.gen5.Binary")
 local Musical={}
 
 function Musical.title(g,show) return g.text:get(286,28+show,true) end
@@ -135,6 +137,20 @@ local function performer(g)
   return index or nil,err
 end
 
+-- Member 892 +0x0b88 and +0x0bb4: the receptionist leads the way
+-- through the door behind the counter.
+local ways={show={id=0,guide=0xb88,player=0xb92},practice={id=16,guide=0xbb4,player=0xbbe}}
+local function enter(g,way)
+  local p=g.player
+  local at={p.x,p.y,p.dir}
+  Scenes.field(g,{script=Binary.reader(g.cart:member("a/0/5/7",892)),
+    commands={{id=way.id,at=way.guide},{id=255,at=way.player}}})
+  if way==ways.show then g.audio:effect(0x559) end
+  Scenes.cover(g,"field",8)
+  p.x,p.y,p.dir=at[1],at[2],at[3]
+  g.field:clearAnimation()
+end
+
 -- +0x0802
 local function goodbye(g) g:say(line(g,2)) end
 
@@ -156,13 +172,19 @@ function Musical.play(g,state,practice)
     if not show then return goodbye(g) end
   end
   g:say(line(g,practice and 57 or 1))
+  enter(g,practice and ways.practice or ways.show)
   local outfit,reason=dress(g,index)
-  if not outfit then return g:say(reason) end
+  if not outfit then
+    Scenes.reveal(g,8)
+    return g:say(reason)
+  end
   if practice then
+    Scenes.reveal(g,8)
     goodbye(g)
   else
     local performance=require("src.core.game5.activities.MusicalPerformance")
     local result,stage=performance.play(g,state,show,Musical.title(g,show),g.player.party[index],outfit)
+    Scenes.reveal(g,8)
     if not result then
       if stage then g:say(stage) end
       return

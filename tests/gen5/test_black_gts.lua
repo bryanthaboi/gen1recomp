@@ -119,6 +119,27 @@ broken=false
 T.check(failed>0,"it tried to save")
 T.eq(#p.party,3,"a save that fails lets nothing go")
 
+do
+  local Mail=require("src.core.game5.Mail")
+  local one=p.party[2]
+  local letter=Mail.new(p,143)
+  letter.lines[1][3],letter.word=7,12
+  local item=one.item
+  Mail.give(one,letter)
+  T.eq(cargo:refusal({where="party",index=2}),nil,"one with a letter may go")
+  local again=cargo:open(cargo:pack(one))
+  T.check(again and again.mail and again.mail.author==p.name and again.mail.lines[1][3]==7 and again.mail.word==12,"and the letter with it")
+  local raw=cargo:pack(one)
+  raw.mail.author="A\nB"
+  T.check(not cargo:open(raw),"but not every writer")
+  raw=cargo:pack(one)
+  raw.mail,raw.pokerus=nil,0x43
+  T.check(cargo:open(raw) and cargo:open(raw).pokerus==0x43,"the strain of Pokérus stays")
+  raw.pokerus=true
+  T.check(cargo:open(raw),"as does the older kind")
+  one.item,one.mail=item,nil
+end
+
 -- The other counters of member 870 end without stopping the script.
 local function run(op,words)
   local at,out=0,{}
@@ -131,7 +152,7 @@ local function run(op,words)
   return out
 end
 T.eq(run(0x13b,{0x8010})[0x8010],1,"the counter finds a connection")
-for op,words in pairs({[0x164]={1,2},[0x165]={2},[0x166]={},[0x1ba]={15,0x8020}}) do
+for op,words in pairs({[0x165]={2},[0x166]={},[0x1ba]={19,0x8020}}) do
   run(op,words)
   T.check(game.line and game.line:find("getting things ready",1,true) and not game.line:find("{",1,true),
     ("0x%X says it isn't ready"):format(op))

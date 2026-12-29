@@ -32,7 +32,8 @@ end
 local function giveBack(self, why)
   local state = self:state()
   local gts = state.gts
-  if not self.cargo:space() then return { what = "full" } end
+  local space, whyNot = self.cargo:space(gts.mon.item)
+  if not space then return { what = "full", why = whyNot } end
   state.gts = nil
   local undo = self.cargo:give(gts.mon)
   if not self.terminal.write() then
@@ -55,7 +56,8 @@ local function receive(self, status)
     if self.terminal.write() then pay(self) end
     return out
   end
-  if not self.cargo:space() then return { what = "full" } end
+  local space, whyNot = self.cargo:space(mon.item)
+  if not space then return { what = "full", why = whyNot } end
   state.gts = nil
   state.owed = state.owed or {}
   state.owed[#state.owed + 1] = gts.op

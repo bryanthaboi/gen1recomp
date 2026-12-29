@@ -3,6 +3,7 @@
 local path=os.getenv("BLACK_ROM")
 if not path then print("Black Super Trains skipped (set BLACK_ROM)") return end
 love=require("tests.love_stub")
+require("tests.gen5._black_entry")
 love.audio=nil
 local T=require("tests.harness")
 local Services=require("src.core.game5.Services")

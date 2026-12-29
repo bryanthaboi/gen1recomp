@@ -45,14 +45,19 @@ local function pick(g,switchPage)
   return index and g.player.party[index]
 end
 
+function Mailbox.check(g,item) return Letter.read(g,Mail.new(g.player,item),true) end
+
+function Mailbox.hand(g,item,switchPage)
+  if #g.player.party==0 then return end
+  local mon=pick(g,switchPage)
+  if mon then return Mailbox.give(g,mon,item) end
+end
+
 function Mailbox.use(g,item,switchPage)
-  local p=g.player
   while true do
     local action=choose(g,g.text:get(54,item),{g.text:get(3,16),g.text:get(59,7),g.text:get(59,8)})
-    if action==1 then Letter.read(g,Mail.new(p,item),true)
-    elseif action==2 and #p.party>0 then
-      local mon=pick(g,switchPage)
-      if mon then return Mailbox.give(g,mon,item) end
+    if action==1 then Mailbox.check(g,item)
+    elseif action==2 then return Mailbox.hand(g,item,switchPage)
     else return end
   end
 end

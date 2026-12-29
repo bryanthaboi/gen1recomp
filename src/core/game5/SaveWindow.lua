@@ -97,4 +97,22 @@ function SaveWindow.draw(g,index,frame,location)
   end
 end
 
+-- The question, the save and its message. Returns nil for a no.
+function SaveWindow.ask(g,write)
+  local Scenes=require("src.core.game5.Scenes")
+  g.saveWindow=true
+  if not g:ask(g.text:get(39,3)) then
+    g.saveWindow=nil
+    return
+  end
+  local saved=write()
+  if saved then
+    Scenes.timed(g,"saving",80/60)
+    g.audio:effect(1368)
+    g:say((g.text:get(36,4):gsub("{0100:0}",function() return g.player.name end)))
+  end
+  g.saveWindow=nil
+  return saved
+end
+
 return SaveWindow
