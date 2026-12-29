@@ -17,21 +17,11 @@ return function(C)
       local key=s:word()
       assert(key==0x4000+i,"unsupported switch variable")
       s.switches[key]=true
+      s:write(key,0)
     end
     s.g.field.gates={}
     s:write(0x4008,0)
     s:write(0x4009,0)
-  end
-  C[0x06]=function(s)
-    local key=s:word()
-    if s.member==556 and (key==0x8031 or key==0x8032 or key==0x8010) then
-      -- The castle's capacity check observes these values before its
-      -- comparisons. Clearing them would select the full-storage path.
-      s.lastDebugValue=s:read(key)
-      return
-    end
-    assert(s.switches and s.switches[key],"unsupported variable reset")
-    s:write(key,0)
   end
   C[0x18c]=function(s)
     local switch=s:value()

@@ -1,5 +1,6 @@
 local T=require("tests.harness").suite("Black reference validation")
 local Coverage=require("tools.black.Coverage")
+local Commands=require("src.core.game5.script.Commands")
 local function words(...)
   local b={}
   for i,n in ipairs({...}) do b[i]=string.char(n%256,math.floor(n/256)%256) end
@@ -52,8 +53,23 @@ data["a/0/5/7"][1]=script(0x1c,2000,0xbe,3,7,5,0,0x1d)
 data["a/1/2/5"][1]=words(24,0,0,1,65535,65535,0,0,0,0,0,1,1,0)
 issues=Coverage.run(cart).issues
 T.check(issues["Missing Black warp destination"][1]:find("sentinel"),"dynamic warp sentinel")
-T.check(issues["nonlocal call"],"defer common entry resolution")
+T.check(issues["unknown script format"][1]:find("common=2000 script=854"),"follow the common member")
 T.check(issues["missing zone"],"invalid script warp after common call")
 data["a/0/5/7"][1]=script(0x13f,0x143,0,0,0,0,0,0,0,0,0,0,0,0x6d,0,0,0,0,0,0x25f,0x1234)
 T.check(Coverage.run(cart).issues["unsupported opcode 0x1234"],"camera and actor operands are skipped")
+for op in pairs(Commands) do
+  T.check(Coverage.width[op],("operand width of 0x%04X"):format(op))
+end
+for op in pairs(Coverage.width) do
+  T.check(Commands[op],("handler for 0x%04X"):format(op))
+end
+data["a/0/5/7"][1]=script(0x18f,0,0,0,0,0,0,0,0,2)
+issues=Coverage.run(cart).issues
+T.check(issues["unsupported owner of 0x018F"],"a command outside the zone its handler accepts")
+data["a/0/5/7"][1]=script(0x1c,2108,2)
+data["a/0/5/7"][856]=words(34,0,30,0,26,0,22,0,18,0,14,0,10,0,6,0,2,0,0xfd13,0x1234)
+issues=Coverage.run(cart).issues
+T.check(issues["unsupported opcode 0x1234"][1]:find("common=2108 script=855"),"scan inside a common event")
+data["a/0/5/7"][1]=script(0x1c,1999,2)
+T.check(Coverage.run(cart).issues["unsupported common event 1999"],"unknown common event")
 T.finish()

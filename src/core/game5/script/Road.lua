@@ -95,7 +95,6 @@ function Road.drop(s)
 end
 
 function Road.banner(s)
-  assert(arrival(s),"unsupported place banner")
   s.g.banner,s.g.scriptBanner=s.g.time,true
 end
 

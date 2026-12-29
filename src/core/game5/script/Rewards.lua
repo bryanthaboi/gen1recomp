@@ -149,11 +149,13 @@ local function record(s,member,index,base,stride)
   return r,at
 end
 
+function Rewards.owns(id)
+  return id==0xaf0 or id==0xafb or id>=7000 and id<=7305 or id>=8000 and id<=8176
+end
+
 function Rewards.run(s,id)
   if id==0xaf0 then
     gift(s)
-  elseif id==0xaf5 or id==0xaf8 or id==0xafa then
-    s:common(862,id-0xaf0+1,283)
   elseif id==0xafb then
     pickup(s,s:read(0x8000),s:read(0x8001),s:read(0x8002),false)
   elseif id>=7000 and id<=7305 then
