@@ -872,6 +872,7 @@ function Battle:begin(p,kind,options)
   self.foe,self.foes,self.foeIndex,self.opponent=nil,nil,nil,nil
   self.class,self.prize,self.script,self.message=nil,nil,nil,nil
   self.captureBox,self.captureSlot=nil,nil
+  self.environment=options.environment
   self.inside=options.inside or kind=="cheren" or kind=="bianca"
   self.season=options.season or p.season
   self.spoken,self.quote,self.lowHp=false,nil,false

@@ -40,7 +40,6 @@ local Lifecycle = require("src.core.game5.Lifecycle")
 local Ride = require("src.core.game5.field.Ride")
 local Ready = require("src.core.game5.menu.Ready")
 local WeatherView = require("src.core.game5.field.WeatherView")
-local DSHooks = require("src.mods.DSHooks")
 local unpack = table.unpack or unpack
 local Game5 = {}
 Game5.__index = Game5
@@ -784,6 +783,7 @@ function Game5:press(key)
     return
   end
   if m=="cry" then return end
+  if m=="fishing" then return require("src.core.game5.field.Fishing").press(self,key) end
   if m=="words" then return self:acceptWords(self.words:press(key)) end
   if m=="titlesave" and self.refused and key~="b" then return end
   if m~="field" and m~="opening" and m~="title" and m~="battle" and m~="dialogue"
@@ -881,30 +881,17 @@ local function landed(g,kind,from)
   if ruins then return Story.common(g,ruins) end
   local Repel=require("src.core.game5.Repel")
   if Repel.step(g) then return true end
-  if g.steps<3 or (kind~="grass" and kind~="floor") then return end
-  local zone=g.field:zone(g.player.map)
-  if not zone or not zone.encounter then return end
-  -- Encounter flags belong to the surface under the player. A cave
-  -- floor can start a battle without a grass step or its sound effect.
-  local method,cave=g.field:encounterMethod(g.player)
-  if not method then return end
-  local area,current=zone.encounter,g.season or season(g.player)
-  local options={area=area,method=method,season=current,cave=cave}
-  local rate=g.battle:rate(area,method,current)
-  local appears
-  if DSHooks.hunting(g) then
-    local id,level,form=DSHooks.encounter(g,"ZONE_"..zone.id,"land",function()
-      if not rate or rate<=0 or math.random(100)>rate or not Repel.allow(g,options) then return end
-      if options.species then return options.species,options.level,options.form end
-      return g.battle.data:wildSlot(math.random(100),area,method,current)
-    end)
-    options.species,options.level,options.form=id,level,form
-    appears=id~=nil
-  else appears=rate and rate>0 and math.random(100)<=rate and Repel.allow(g,options) end
-  if appears then
+  local Phenomena=require("src.core.game5.field.Phenomena")
+  local options=Phenomena.step(g)
+  if options==true then return true end
+  if not options then
+    if g.steps<3 or (kind~="grass" and kind~="floor") then return end
+    -- Encounter flags belong to the surface under the player. A cave
+    -- floor can start a battle without a grass step or its sound effect.
+    options=require("src.core.game5.field.Wild").step(g)
+  end
+  if options then
     g.steps=0
-    local roamer=require("src.core.game5.field.Roamers").encounter(g)
-    if roamer then options.mon,options.flees,options.paired,options.secondWild=roamer.mon,true,false,nil end
     g:event(Story.wild,options)
     return true
   end
@@ -922,7 +909,10 @@ function Game5:step(dt)
   if self.audio.roadMovement then self.audio:roadMovement(dt,self.motion~=nil) end
   require("src.core.game5.audio.Layers").update(self.audio,dt)
   WeatherView.update(self,dt)
-  if self.background=="field" then Ride.update(self,dt) end
+  if self.background=="field" then
+    Ride.update(self,dt)
+    require("src.core.game5.field.Phenomena").update(self)
+  end
   if self.mode=="services" then
     local held={}
     for i=5,#keys do held[keys[i]]=Input:isDown(keys[i]) end
@@ -1041,7 +1031,8 @@ function Game5:step(dt)
     self.pendingTap=nil
     return require("src.core.game5.View").tap(self,pos[1],pos[2])
   end
-  if Scenes.active(self.mode) then Scenes.update(self,dt)
+  if self.mode=="fishing" then require("src.core.game5.field.Fishing").update(self)
+  elseif Scenes.active(self.mode) then Scenes.update(self,dt)
   elseif self.mode=="field" and not self.motion then
     for i=5,#keys do
       local dir=keys[i]
