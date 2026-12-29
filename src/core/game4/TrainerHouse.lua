@@ -166,7 +166,7 @@ function House.fight(game,done)
   battle.game,battle.audio,battle.hud=game,audio,game.hud
   battle.tile,battle.backdrop,battle.terrain=0,6,9 -- BATTLE_BG_BUILDING_1, TERRAIN_BUILDING
   game.battle=battle
-  audio:play(Theme.here(p,battle.trainer.battleMusic))
+  Theme.start(audio,Theme.here(p,battle.trainer.battleMusic))
   battle:intro()
   return battle
 end

@@ -38,8 +38,21 @@ function Records.add(state,id)
   if Records.owns(state,id) then return false end
   state.props=state.props or {}
   table.insert(state.props,id)
+  state.newProps=state.newProps or {}
+  table.insert(state.newProps,id)
   return true
 end
+
+-- ARM9 +0xa680. The Dress Up screen clears every mark, ARM9 +0xa6f8.
+function Records.isNew(state,id)
+  if starter[id] then return not state.outfit end
+  for _,own in ipairs(state.newProps or {}) do if own==id then return true end end
+  return false
+end
+
+-- Overlay 133 +0x35d8 keeps up to eight worn Props with their slots and
+-- angles.
+function Records.dressed(state,rows) state.outfit,state.newProps=rows,nil end
 
 function Records.owned(state)
   local list={}
@@ -170,6 +183,20 @@ end
 function Records.valid(state)
   if state.props~=nil and not props(state.props,100) then return false end
   for _,id in ipairs(state.props or {}) do if starter[id] then return false end end
+  if state.newProps~=nil then
+    if not props(state.newProps,100) then return false end
+    for _,id in ipairs(state.newProps) do if starter[id] or not Records.owns(state,id) then return false end end
+  end
+  if state.outfit~=nil then
+    if type(state.outfit)~="table" or #state.outfit>8 then return false end
+    local slots,used={},{}
+    for i,own in pairs(state.outfit) do
+      if not integer(i,1,#state.outfit) or type(own)~="table" or not integer(own.slot,0,8) or slots[own.slot]
+        or not integer(own.id,0,99) or used[own.id] or not Records.owns(state,own.id)
+        or not integer(own.angle,-2730,2730) then return false end
+      slots[own.slot],used[own.id]=true,true
+    end
+  end
   if state.stagings~=nil and not integer(state.stagings,0,65535)
     or state.wins~=nil and not integer(state.wins,0,state.stagings or 0)
     or state.score~=nil and not integer(state.score,0,255) then return false end

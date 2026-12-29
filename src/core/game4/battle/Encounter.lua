@@ -126,9 +126,9 @@ function Battle:_options(first,answer,value)
 end
 
 -- said is whether the message is on the screen already.
-function Battle:_finish(result,message,said)
+function Battle:_finish(result,message,said,runner)
   self:_save(true)
-  if self.animated and result=="fled" then self.audio:effect(1791) end
+  if self.animated and result=="fled" then self.audio:effect(1791,nil,nil,{{at=0,side=runner and Animation.side(self,runner) or -117}}) end
   self.result,self.message=result,message
   self.phase,self.actor,self.timer,self.resume="result",nil,said and .1 or 1.8,nil
   if not said then Printer.start(self,5) end

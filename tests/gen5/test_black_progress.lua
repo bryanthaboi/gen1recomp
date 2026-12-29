@@ -62,7 +62,11 @@ local function wait(catchId)
     if mode=="field" and not g.motion and not g.script then return end
     if mode=="credits" and creditsTick then creditsTick(g)
     elseif mode=="services" and g.service.outfit then
-      press(g.service.outfit.count==0 and "z" or "x")
+      local s=g.service
+      if s.held or s.mode=="check" then press("z")
+      elseif s.mode=="ring" and s.keyTurn==0 and not s.spin then
+        if s.outfit.count>0 then press("x") else press("right") for _=1,10 do g:update(1/60) end press("z") end
+      end
     elseif mode=="dialogue" or mode=="services" then press("z")
     elseif mode=="confirm" then press(g.cursor==1 and "z" or "up")
     elseif mode=="battle" then

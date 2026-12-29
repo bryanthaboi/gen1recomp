@@ -336,7 +336,7 @@ end
 local kept={"species","form","pid","iv","friendship","nature","ability","gender"}
 local lists={"ivs","evs"}
 
--- up or down (src/battle/battle_setup.c:285).
+-- src/battle/battle_setup.c:285
 function Duel.entry(cart,p,record,level)
   local mon=Roster.mon(cart,record)
   local out={level=level or record.level,moves={},ppUps={},shiny=Shiny.of(p,record),

@@ -32,6 +32,7 @@ Cart.paths = {
   "a/1/0/3", "a/1/0/4", -- trades
   "a/2/1/3", -- the teams of the Record System
   "a/1/3/1", "a/1/7/2", -- the Xtransceiver
+  "a/0/4/6", -- the Dress Up screen
   "a/0/5/4", -- the shop's buying screen
   "a/0/0/4", "a/0/1/1", "a/0/7/2", -- Pokémon, battle stages, trainers
   "a/0/7/3", "a/0/7/5", -- throwing poses and animated field effects

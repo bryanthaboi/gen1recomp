@@ -359,7 +359,7 @@ local function shape(self, v)
   local register, divider = unpack(registers[max(-723, volume)])
   v.loud = floor(register * 16 / divider)
   v.level = (register == 127 and 128 or register) / 128 / divider
-  pan = min(127, max(0, pan))
+  pan = min(127, max(0, pan + (self.side or 0)))
   if pan == 127 then pan = 128 end
   v.left, v.right = v.level * (128 - pan) / 128, v.level * pan / 128
   v.increment = 512 / timerFor(v.inst.wave, pitch)
@@ -369,6 +369,11 @@ end
 
 -- Returns false when the score has ended and its last notes have died away.
 local function step(self)
+  local moves = self.moves
+  if moves then
+    while moves[1] and self.steps >= moves[1].at * Sequence.control / 30 do self.side = table.remove(moves, 1).side end
+    self.steps = self.steps + 1
+  end
   while self.counter >= 240 do
     self.counter = self.counter - 240
     if not self.done then

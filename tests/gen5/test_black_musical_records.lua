@@ -1,6 +1,7 @@
 -- The Prop Case, visitors, host comments and photo after a Musical. The
 -- first part is synthetic. The rest plays the lobby from BLACK_ROM.
 love=require("tests.love_stub")
+require("tests.gen5._images")
 local T=require("tests.harness").suite("Black Musical records")
 local Records=require("src.core.game5.activities.MusicalRecords")
 
@@ -95,7 +96,7 @@ local function run()
     if game.mode=="dialogue" or game.mode=="services" then
       if game.mode=="dialogue" then lines[#lines+1]=table.concat(game.page," ")
       else lines[#lines+1]=game.service.title end
-      if game.service and game.service.outfit then game:press("b")
+      if game.service and game.service.outfit then game:press("start")
       else game:keypressed("z") game:keyreleased("z") end
     elseif game.mode=="confirm" then game:press("a")
     end

@@ -76,7 +76,7 @@ local function prop(self,id)
       local n=self.rows.u8(at+i)
       return n>127 and n-256 or n
     end
-    item={image=love.graphics.newImage(data),x=tex.width/2+offset(4),y=tex.height/2+offset(5),
+    item={image=love.graphics.newImage(data),x=tex.width/2+offset(4),y=tex.height/2+offset(5),w=tex.width,h=tex.height,
       behind=bit.band(mask,0x80)~=0,mirrored=bit.band(mask,0x200)~=0}
     item.image:setFilter("nearest","nearest")
     data:release()
@@ -104,6 +104,17 @@ function Body:loose(id,x,y,angle,sx,sy)
   love.graphics.draw(item.image,x,y,angle,sx,sy,item.x,item.y)
 end
 
+-- How far a Prop's middle is from the point where it hangs.
+function Body:offset(id)
+  local item=prop(self,id)
+  return item.x-item.w/2,item.y-item.h/2
+end
+
+function Body:case(id,x,y,scale,angle)
+  local item=prop(self,id)
+  love.graphics.draw(item.image,math.floor(x),math.floor(y),angle or 0,scale,scale,item.w/2,item.h/2)
+end
+
 -- worn holds Props by slot 0..8. Kinds 2 and 3 leave the hand once used.
 -- moves holds the running effect of a used Prop.
 function Body:draw(id,time,back,angle,flip,worn,moves,shut)
@@ -122,7 +133,7 @@ function Body:draw(id,time,back,angle,flip,worn,moves,shut)
         local item=prop(self,own.id)
         if item.behind==behind then
           local move=moves and moves[slot]
-          lg.draw(item.image,mark.x,mark.y,mark.angle+(move and move.angle or 0),
+          lg.draw(item.image,mark.x,mark.y,mark.angle+(own.tip or 0)+(move and move.angle or 0),
             (flip and not item.mirrored and -1 or 1)*(move and move.sx or 1),move and move.sy or 1,item.x,item.y)
         end
       end

@@ -309,8 +309,8 @@ do
   touch("QUIT leaves the list of groups",{{256,240}},81,11,6,{1,1,1,1})
   r.game.dualScreen=nil
   touch("CANCEL does on one screen",{{400,250}},81,11,6,{1,1,1,1})
-  touch("NO leaves the Wi-Fi Club",{{440,340}},131,8,6,{1})
-  touch("so do YES, the notice and NO",{{440,280},{100,100},{440,250}},131,8,6,{1})
+  touch("NO leaves the Wi-Fi Club",{{440,250}},131,8,6,{1})
+  touch("so do YES, the notice and NO",{{440,190},{100,100},{440,250}},131,8,6,{1})
   p.geonet={country=3,region=0}
   taps={{200,200},{450,360}}
   visit(207,12,12)

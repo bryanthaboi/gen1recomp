@@ -21,9 +21,9 @@ function MoveScript.decode(data,enemy)
   local stack,loops,banks={},{},{}
   local script={sounds={},emitters={},motions={}}
   local function arg(n) return r.s32(pc+4*n) end
-  local function sound(id,delay,kind)
+  local function sound(id,delay,kind,pan)
     local cues=script.sounds
-    cues[#cues+1]={at=clock+(delay or 0),id=id,kind=kind}
+    cues[#cues+1]={at=clock+(delay or 0),id=id,kind=kind,pan=pan}
   end
   for _=1,1024 do
     local op=arg(0)
@@ -42,7 +42,8 @@ function MoveScript.decode(data,enemy)
     elseif op==4 then
       script.duration=math.max(clock,task)
       return script
-    elseif op==5 or op==22 or op==24 or op==35 or op==36 then sound(arg(1))
+    elseif op==22 then sound(arg(1),0,nil,(arg(2)+128)%256-128)
+    elseif op==5 or op==24 or op==35 or op==36 then sound(arg(1))
     elseif op==10 then stack[#stack+1]=nextPC; jump(1)
     elseif op==11 then nextPC=assert(table.remove(stack))
     elseif op==13 or op==15 or op==70 then jump(1)

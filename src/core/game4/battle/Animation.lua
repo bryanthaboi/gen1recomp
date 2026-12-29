@@ -18,8 +18,27 @@ local min,max,floor=math.min,math.max,math.floor
 local function clip(kind,mon,length)
   return {kind=kind,mon=mon,frame=0,length=length,clouds={},sounds={}}
 end
-local function sound(a,at,id,kind,mon)
-  a.sounds[#a.sounds+1]={at=at,id=id,kind=kind,mon=mon}
+local function sound(a,at,id,kind,mon,pan,volume)
+  a.sounds[#a.sounds+1]={at=at,id=id,kind=kind,mon=mon,pan=pan,volume=volume}
+end
+
+-- src/battle/battle_controller_opponent.c:2557
+local THEIRS=117
+function Animation.side(b,mon)
+  local ours=b.isAlly and b:isAlly(mon) or mon==b.ally
+  return ours and -THEIRS or THEIRS
+end
+
+local function moves(a,first)
+  local e=a.sounds[first]
+  if not e.pan then return end
+  local list={{at=0,side=e.pan}}
+  for i=first+1,#a.sounds do
+    local v=a.sounds[i]
+    if v.kind=="pan" and v.at>=e.at then list[#list+1]={at=v.at-e.at,side=v.pan}
+    elseif not v.kind and v.id==e.id then break end
+  end
+  return list
 end
 
 function Animation.enabled(b)
@@ -64,16 +83,16 @@ end
 local function emit(b,a)
   local audio=b.audio
   if not audio then return end
-  for _,e in ipairs(a.sounds) do
+  for i,e in ipairs(a.sounds) do
     if not e.played and e.at<=a.frame then
       e.played=true
       if e.kind=="cry" then
         -- Somebody else's Chatot, or a copy of one, was taught nothing.
         local id=e.id
         if e.mon.species==441 and Chatot.speaks(id) and not Chatot.own(b,e.mon) then id="plain" end
-        audio:cry(Forms.voice(e.mon),id,127)
+        audio:cry(Forms.voice(e.mon),id,e.volume or 127,e.pan)
       elseif e.kind=="stop" then audio:stopEffect(e.id)
-      elseif e.kind~="pan" then audio:effect(e.id) end
+      elseif e.kind~="pan" then audio:effect(e.id,nil,nil,moves(a,i)) end
     end
   end
 end
@@ -119,7 +138,7 @@ end
 local function playScript(b,a,script,delay,source,target)
   if not script then return end
   for _,v in ipairs(script.sounds) do
-    sound(a,delay+v.at,v.id,v.kind,a.mon)
+    sound(a,delay+v.at,v.id,v.kind,a.mon,v.pan and -math.abs(v.pan))
     a.length=max(a.length,delay+v.at+2)
   end
   for _,v in ipairs(script.emitters) do Particles.add(a,b.cart,v,delay,source,target) end
@@ -137,7 +156,7 @@ local function play(b,a,at,user,target,move,dealt,effect,dolls)
     a.shows=a.shows or {}
     a.shows[#a.shows+1]=show
   end
-  for _,v in ipairs(show.sounds) do sound(a,at+v.at-1,v.id,v.kind,show.user) end
+  for _,v in ipairs(show.sounds) do sound(a,at+v.at-1,v.id,v.kind,show.user,v.pan,v.param) end
   a.length=max(a.length,at+show.length)
   return show
 end
@@ -179,7 +198,7 @@ local function entry(b,a,at)
   local m=a.mon
   local info=Portrait.timing(b.cart,m.species,m==b.ally)
   a.entry=at
-  sound(a,at+info.cryDelay*30,m.hp*5<=m.maxHp and "weak" or nil,"cry",m)
+  sound(a,at+info.cryDelay*30,m.hp*5<=m.maxHp and "weak" or nil,"cry",m,Animation.side(b,m))
   a.length=max(a.length,at+math.ceil(30*max(info.duration,info.cryDelay+0.32)))
   -- A shiny Pokémon sparkles once it has stopped moving, also with battle
   -- pictures turned off, and the next message waits (Task_PokemonEncounter).
@@ -243,7 +262,7 @@ end
 function Animation.send(b,mon,how)
   if not b.animated then
     if b.audio and b.audio.cry then
-      b.audio:cry(Forms.voice(mon),mon.species==441 and not Chatot.own(b,mon) and "plain" or nil,127)
+      b.audio:cry(Forms.voice(mon),mon.species==441 and not Chatot.own(b,mon) and "plain" or nil,127,Animation.side(b,mon))
     end
     return
   end
@@ -264,7 +283,7 @@ function Animation.send(b,mon,how)
   a.toX,a.toY=Ball.target(back,slot)
   a.behind=lead and true or nil
   a.open=a.thrown+(back and Ball.allyOpen or Ball.foeOpen)
-  sound(a,a.open,1798)
+  sound(a,a.open,1798,nil,nil,Animation.side(b,mon))
   local x,y=Ball.light(back,slot)
   if not BallCapsules.open(b,a,record,mon,a.open,back,slot) then
     burst(b,a,a.ball,a.open+1,{x=x,y=y},"open")
@@ -293,7 +312,7 @@ function Animation.recall(b,mon)
   local back=b.isAlly and b:isAlly(mon) or mon==b.ally
   local slot=b.double and (mon==b.allies[2] or mon==b.foes[2]) and 2 or 1
   if not back then
-    sound(a,0,1798)
+    sound(a,0,1798,nil,nil,Animation.side(b,mon))
     a.ball,a.closed,a.hpOut=4,33,37
     a.toX,a.toY=Ball.target(false,b.double and slot or nil)
     burst(b,a,a.ball,7,{x=a.toX,y=a.toY},"recall")
@@ -301,7 +320,7 @@ function Animation.recall(b,mon)
   elseif b.onFoot and b:onFoot(mon) then
     follow(b,a,false)
   else
-    sound(a,0,1798)
+    sound(a,0,1798,nil,nil,Animation.side(b,mon))
     local record=b.recordAt and b:recordAt(1,slot) or b.player.party[b.active]
     a.ball=record and record.ball or 4
     a.closed,a.hpOut=33,37
@@ -352,8 +371,8 @@ local function sink(b,a,mon,bar)
   bar.shadow=back and 0 or max(0,Portrait.timing(b.cart,mon.species,false).shadowHeight)
   bar.height=80-Animation.lift(b,mon,back)
   bar.sink=bar.faint+2+math.ceil(bar.shadow/8)
-  sound(a,bar.faint,"faint","cry",mon)
-  sound(a,bar.faint+1,1795)
+  sound(a,bar.faint,"faint","cry",mon,Animation.side(b,mon))
+  sound(a,bar.faint+1,1795,nil,nil,Animation.side(b,mon))
   a.length=bar.sink+math.ceil(bar.height/8)+1
 end
 
@@ -482,11 +501,11 @@ end
 
 -- The hit itself: six visibility toggles after the pictures. Returns when the
 -- HP begins to drain.
-local function flicker(a,at,factor)
+local function flicker(b,a,at,factor,mon)
   a.flickers=a.flickers or {}
   a.flicker=at
   a.flickers[#a.flickers+1]=at
-  sound(a,at,factor>1 and 1788 or factor<1 and 1789 or 1790)
+  sound(a,at,factor>1 and 1788 or factor<1 and 1789 or 1790,nil,nil,Animation.side(b,mon))
   a.length=max(a.length,at+16)
   return at+16
 end
@@ -548,7 +567,7 @@ function Animation.part(b,p)
     -- The window is empty from the second hit on.
     if blow.again then a.hush=a.hush or a.length end
     if p.pictures then pictures(i==1 and first or a.length,blow.dealt,blow.shielded) end
-    flicker(a,a.length+(p.pictures and 6 or 0),blow.shielded and 1 or Rules.multiplier(p.move.type,p.target))
+    flicker(b,a,a.length+(p.pictures and 6 or 0),blow.shielded and 1 or Rules.multiplier(p.move.type,p.target),p.target)
     if not blow.shielded then bar(p.target,blow.hp) end
   end
   local struck=p.pictures or #p.blows>0
@@ -616,8 +635,8 @@ function Animation.morph(b,mon,from,returning)
     end
     mon.volatile.shape=now
     a.morph={mon=mon,from=from,at=a.length}
-    sound(a,a.length,1980)
-    sound(a,a.length+dissolve,1984)
+    sound(a,a.length,1980,nil,nil,Animation.side(b,mon))
+    sound(a,a.length+dissolve,1984,nil,nil,Animation.side(b,mon))
     a.length=a.length+2*dissolve
   end
   b.timer=0
@@ -684,12 +703,12 @@ function Animation.action(b,user,target,move,outcome,old,oldTarget)
     for i=1,max(1,#hits) do
       local last=i<#hits and max(target.hp,before-hits[i]) or target.hp
       if i>1 and a.move then pictures(a.length,hits[i]) end
-      change(b,a,target,before,flicker(a,a.length+6,factor),last)
+      change(b,a,target,before,flicker(b,a,a.length+6,factor,target),last)
       before=last
     end
   elseif target then change(b,a,target,oldTarget,a.shows and a.length or hit) end
   if a.move and shielded then
-    flicker(a,a.length+6,1)
+    flicker(b,a,a.length+6,1,target)
     if not target.volatile.substitute then unveil(b,a,target) end
   end
   -- What the move brought about comes after the damage.
@@ -702,7 +721,7 @@ function Animation.action(b,user,target,move,outcome,old,oldTarget)
   local bar=target and a.bars[target]
   if outcome==797 and old>user.hp then
     a.target=user
-    hit=flicker(a,a.length+6,1)
+    hit=flicker(b,a,a.length+6,1,user)
     change(b,a,user,old,hit)
   else change(b,a,user,old,bar and a.shows and bar.at+bar.frames or a.shows and a.length or hit+3) end
   if b.printer then a.length=a.length+11 end
@@ -718,15 +737,15 @@ function Animation.throw(b,id,shakes)
   sound(a,0,1802)
   -- It flies for 19 ticks, opens, and takes the Pokémon in 24 ticks later.
   a.land,a.opened,a.absorb=19,39,43
-  sound(a,a.land,1800)
+  sound(a,a.land,1800,nil,nil,THEIRS)
   sound(a,a.absorb,1797)
   Ball.capture(a,burst(b,a,id,41,{x=192,y=56}),b.time)
   -- Drop, five bounce contacts, up to three shakes and a separate click.
-  for i,frame in ipairs({1,8,14,18,20}) do sound(a,a.bounce+frame,1510+max(0,i-2)) end
-  for i=1,min(shakes,3) do sound(a,a.shake+34*(i-1)+4,1533) end
+  for i,frame in ipairs({1,8,14,18,20}) do sound(a,a.bounce+frame,1510+max(0,i-2),nil,nil,THEIRS) end
+  for i=1,min(shakes,3) do sound(a,a.shake+34*(i-1)+4,1533,nil,nil,THEIRS) end
   a.shakes=shakes
   a.result=a.bounce+24+34*min(shakes,3)+(shakes==4 and 12 or 0)
-  sound(a,a.result,shakes==4 and 1801 or 1798)
+  sound(a,a.result,shakes==4 and 1801 or 1798,nil,nil,THEIRS)
   a.length=a.result+14
   if shakes==4 then
     burst(b,a,id,a.result+3,Ball.rest,"click")

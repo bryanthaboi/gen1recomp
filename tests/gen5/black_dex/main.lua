@@ -43,6 +43,8 @@ local function verify()
   require("src.core.GameVersion").set("black")
   checkFrames(cart)
   local View=require("src.core.game5.View")
+  local Dex=require("src.core.game5.Dex")
+  local Detail=require("src.core.game5.menu.DexDetail")
   local Storage=require("src.core.game5.Storage")
   local g=require("src.core.Game5").new()
   g:init(cart,{blackMusicVol=0,blackSfxVol=0})
@@ -57,7 +59,7 @@ local function verify()
   require("src.core.game5.script.Commands")[0x1d2]({g=g})
   g:scene("field")
   local function render(label,top)
-    assert(g.mode=="dex")
+    assert(g.mode=="services")
     g:draw()
     local panel=top and g.canvas or g.dualScreen and g.bottom or g.canvas
     local pixels=panel:newImageData()
@@ -77,44 +79,33 @@ local function verify()
     g:press("a")
     if g.mode=="fade" then g:press("a") end
     for _=1,8 do g:step(1/60) end
-    g:press("up")
-    assert(g.regional[g.cursor]==585)
+    while g.regional[g.cursor]~=585 do g:press("down") end
+    g.time=math.floor(g.time)+1
+    local time=g.time
     local list=render(dual and "lower" or "single")
-    local detailSummer
-    if not dual then
-      View.tap(g,180,178)
-      assert(g.dexDetail)
-      detailSummer=render("detail_summer")
-      assert(detailSummer~=list)
-      View.tap(g,128,96)
-      assert(not g.dexDetail and render()==list)
-    else
-      detailSummer=render("upper_summer",true)
-      local prev=g.cursor
-      g.cursor=550-494
-      local uncaught=render("upper_uncaught",true)
-      assert(uncaught~=detailSummer)
-      g.cursor=prev
+    if dual then assert(render("upper",true)~=list) end
+    View.tap(g,150,(g.cursor-g.service.top)*24+12)
+    assert(g.service.screen==Detail)
+    local seen={}
+    for i=1,3 do
+      g.time=time+1
+      local digest=render("page"..i)
+      assert(not seen[digest],"repeated page")
+      seen[digest]=true
+      g:press("right")
     end
-    View.tap(g,120,178)
-    assert(g.dex.page=="forms")
-    local summer=render(not dual and "summer")
-    View.tap(g,100,178)
-    local winter=render(dual and "winter")
-    assert(g.dex.form==2 and summer~=winter)
-    View.tap(g,128,96)
-    if not dual then
-      assert(g.dexDetail)
-      local detailWinter=render("detail_winter")
-      assert(detailWinter~=detailSummer and detailWinter~=winter)
-      g:press("b")
-      assert(not g.dexDetail and g.dex.page=="forms" and g.dex.form==2)
-    else
-      assert(not g.dexDetail and g.dex.page=="forms" and g.dex.form==2)
-      assert(render("upper_winter",true)~=detailSummer)
-    end
-    View.tap(g,203,178)
-    assert(render()==list)
+    assert(g.service.page==1)
+    View.tap(g,152,178)
+    assert(g.service.page==4)
+    g:press("a")
+    for _=1,40 do g:step(1/60) end
+    assert(g.service.comparing and not seen[render("compare")])
+    View.tap(g,240,178)
+    for _=1,40 do g:step(1/60) end
+    View.tap(g,240,178)
+    g.time=time
+    g.service.at=time-1
+    assert(g.service.screen==Dex and g.regional[g.cursor]==585)
     View.tap(g,44,178)
     assert(g.dex.page=="search")
     View.tap(g,236,58)
@@ -126,8 +117,8 @@ local function verify()
     View.tap(g,55,180)
     assert(#g.dex.results==1 and g.dex.results[1]==585)
     assert(render(dual and "results")~=list)
-    View.tap(g,220,180)
-    assert(render()==list)
+    View.tap(g,240,180)
+    assert(not g.dex.results and g.regional[g.cursor]==585)
     g:press("b")
     if g.mode=="fade" then g:press("a") end
     assert(g.mode=="field" and not g.dex)

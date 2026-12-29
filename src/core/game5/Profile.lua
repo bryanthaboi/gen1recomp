@@ -106,6 +106,7 @@ local function history(p,battle)
       return type(v)=="table" and integer(v.form,0,forms(id)-1) and looks[v.look]==true
     end)
     and known(p.dexLanguages,function(v) return integer(v,1,127) end)
+    and (p.dexLast==nil or integer(p.dexLast,1,649)) and (p.dexUnova==nil or p.dexUnova==true)
 end
 
 local aliases = {bedroom=true,home=true,bianca=true,lab=true,town=true,route=true}
