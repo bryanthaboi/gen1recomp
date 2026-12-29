@@ -28,10 +28,13 @@ function Photo.release(s) s.scene:release() end
 
 function Photo.open(g,photo)
   local trait=require("src.core.game5.activities.MusicalPerformance").trait
+  local Judging=require("src.core.game5.activities.MusicalJudging")
   local cast={}
   for i,actor in ipairs(photo.cast) do
     local props={}
-    for _,own in ipairs(actor.worn) do props[own.slot]={id=own.id} end
+    for _,own in ipairs(actor.worn) do
+      props[own.slot]={id=own.id,tip=own.angle and Judging.tip(own.angle)}
+    end
     cast[i]={id=actor.id,form=actor.form,gender=actor.gender,shiny=actor.shiny,props=props,
       raised=actor.top and not trait(g.cart,actor.id,actor.form).grounded}
   end
