@@ -67,6 +67,15 @@ local function visit(zone,x,y,choices)
   assert(handled and coroutine.status(co)=="dead","unhandled counter")
 end
 local function board(choices,zone) visit(zone or 67,12,15,choices) end
+local function exchange()
+  local co=coroutine.create(function()
+    require("src.core.game5.menu.Services").trade(g,require("src.core.game5.script.Shops").offer(g,0xfe))
+  end)
+  assert(coroutine.resume(co))
+  assert(g.service.rows[1]==g.text:get(54,46).."   1",g.service.rows[1])
+  for _,choice in ipairs({1,1,false}) do assert(coroutine.resume(co,choice)) end
+  assert(coroutine.status(co)=="dead")
+end
 local function reload()
   p=assert(Persistence.read(g))
   g.player=p
@@ -160,14 +169,14 @@ board({2})
 state=reload()
 T.check(not state.run and state.best[67]==7,"retire preserves best")
 g.answer=false
-visit(67,8,9,{})
+exchange()
 T.check(not p.inventory[46] and state.points==3,"cancel exchange")
 g.answer=true
 p.inventory[46]=999
-visit(67,8,9,{})
+exchange()
 T.eq(state.points,3,"full bag")
 p.inventory[46]=nil
-visit(67,8,9,{})
+exchange()
 T.check(p.inventory[46]==1 and state.points==2,"buy Protein")
 g.outcome="lose"
 board({1,2,3,4},69)
@@ -188,7 +197,7 @@ end
 state.points=-1
 T.check(not Services.valid(p,g.battle),"invalid points refused")
 state.points=0
-visit(67,8,9,{})
+exchange()
 T.check(state.points==0 and p.inventory[46]==1,"insufficient points")
 g.track=1007
 visit(77,14,11,{})

@@ -91,6 +91,15 @@ offset 0x53aa0 and the plane distances from 0x54258 in IRBO overlay 21.
 Tiles in `a/0/0/8` name entries in both. Older caches can launch and draw
 raised ground at sea level until the player re-imports Black.
 
+Black City comes from `a/1/5/4` and `a/1/5/6`. The first holds a 48-byte
+record for each of 30 residents, the layouts of both editions, the
+buildings each door needs and the places where residents stand. The second
+holds 46 buildings with their collision tiles and models. The derived
+`shop_tables` archive stores the item lists from offset 0x562a8, their
+badge table from 0x5156c and the Battle Points lists from 0x56264 in IRBO
+overlay 21. Older caches can launch with an empty city and ordinary goods
+at every Poké Mart counter until the player re-imports Black.
+
 The first credits use `a/2/2/0`. IRBO overlay 181 reads the timeline from
 member 1, the animated model from 6–8 and the text palette from 12.
 The derived `credits_tables` archive stores only seven camera poses from

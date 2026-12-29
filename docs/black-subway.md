@@ -54,8 +54,8 @@ refuses to play it.
 
 Choose **Rest** between battles and return to the same platform to
 resume, even after reloading. Choose **Retire** to end the run and keep
-your best streak and BP. You can hold up to 9,999 BP and exchange 1 BP
-for Protein at the platform attendant.
+your best streak and BP. You can hold up to 9,999 BP. The two clerks
+at the Exchange Service Corner sell the original held items and machines.
 
 ## Cartridge data
 

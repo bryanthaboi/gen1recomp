@@ -113,7 +113,11 @@ local function decks(r,grid,upper)
 end
 
 function Maps.block(cart,index)
-  local r = Binary.reader(cart:member("a/0/0/8",index))
+  return Maps.parse(cart:member("a/0/0/8",index),index)
+end
+
+function Maps.parse(bytes,index)
+  local r = Binary.reader(bytes)
   local kind,count = r.sub(0,2),r.u16(2)
   assert(kind=="WB" and count==3 or kind=="GC" and count==4 or kind=="NG" and count==2,
     "Invalid Black map block")
