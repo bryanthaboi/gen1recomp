@@ -325,10 +325,14 @@ local function startGame(g)
   Story.intro(g)
 end
 
--- Bridges use distance along a rail and a signed lane. Walking and
--- interaction must agree on which position is in front of the player.
+-- The plaza joins ordinary tiles to curved paths. Resolve both sides
+-- of the crossing with the same step for walking and interaction.
+local function usesPaths(p)
+  return p.rail~=nil or p.map=="zone:30"
+end
+
 local function ahead(field,p)
-  if p.rail~=nil then return field:step(p,p.dir) end
+  if usesPaths(p) then return field:step(p,p.dir) end
   local d = dirs[p.dir]
   local x,y = p.x+d[1],p.y+d[2]
   local kind,err,upper = field:tile(p,x,y)
@@ -352,13 +356,13 @@ function Game5:walk(dir)
     return self:notice(err)
   end
   local ledge
-  if kind=="wall" and p.rail==nil then
+  if kind=="wall" and not usesPaths(p) then
     local landing,lx,ly = self.field:ledge(p,x,y)
     if landing then kind,x,y,upper,ledge = landing,lx,ly,nil,true end
   end
   if kind=="floor" or kind=="grass" then
     if kind=="grass" then self.audio:effect(1657) end
-    local from = (ledge or p.map=="zone:155" or p.rail~=nil)
+    local from = (ledge or p.map=="zone:155" or usesPaths(p))
       and {x=p.x,y=p.y,upper=p.upper,rail=p.rail} or nil
     -- One input and one landing. Interpolate over both tiles at walking speed.
     local distance = ledge and 2 or 1

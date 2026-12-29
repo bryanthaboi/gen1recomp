@@ -81,15 +81,15 @@ function Field:mapName(id)
 end
 
 function Field:isRailMap(map)
+  return map~=Rails.mixed and self:supportsRail(map)
+end
+
+function Field:supportsRail(map)
   return Rails.supports(self.ids[map])
 end
 
 function Field:railData(map)
   return Rails.data(self,map)
-end
-
-function Field:step(p,dir)
-  return Rails.step(self,p,dir)
 end
 
 -- Failed lookups are cached so a broken exit cannot repeatedly parse a
@@ -169,7 +169,9 @@ end
 
 -- Match the actor projection in the scene shader for touch controls.
 function Field:playerPoint(p)
-  if p.rail then return require("src.core.game5.field.RailCamera").playerPoint(self,p) end
+  if p.rail or p.map==Rails.mixed then
+    return require("src.core.game5.field.RailCamera").playerPoint(self,p)
+  end
   local x,y,scale,s,c,inv = self:camera(p,p.x,p.y)
   local z = (p.y-y)*16
   local size = scale/(1-(2*s+z*c)*inv)
@@ -328,16 +330,35 @@ local function terrain(block,x,y,upper)
   return (attr==4 or attr==6) and "grass" or "floor"
 end
 
-function Field:attribute(p,x,y)
-  if p.rail then return Rails.attribute(self,p,x,y) end
+local function gridAttributes(self,p,x,y)
   if not coordinate(x) or not coordinate(y) then return end
   local index,owner=self:cell(p,floor(x/32),floor(y/32))
   if self:mapName(owner)~=p.map then return end
   local b=self:block(index)
   if b and b.grid then
     local upper=layer(b,p,x,y)
-    if upper~=false then return b.r.u16((upper and b.upper or b.grid)+(x%32+y%32*32)*8+4) end
+    if upper~=false then
+      local at=(upper and b.upper or b.grid)+(x%32+y%32*32)*8
+      return b.r.u16(at+4),b.r.u16(at+6)
+    end
   end
+end
+
+function Field:attribute(p,x,y)
+  if p.rail then return Rails.attribute(self,p,x,y) end
+  return (gridAttributes(self,p,x,y))
+end
+
+function Field:step(p,dir)
+  if p.rail~=nil then return Rails.step(self,p,dir) end
+  local x,y=Rails.adjacent(p.x,p.y,dir)
+  if not x then return "wall" end
+  local kind,err,upper=self:tile(p,x,y)
+  if p.map==Rails.mixed and kind=="wall" and not err and self:attribute(p,p.x,p.y)==163 then
+    local _,flags=gridAttributes(self,p,x,y)
+    if flags and flags%2==1 then return Rails.fromGrid(self,p,dir) end
+  end
+  return kind,x,y,nil,err,upper
 end
 
 -- The destination's direction faces away from the door. Test the landing

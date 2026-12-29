@@ -79,15 +79,16 @@ local function location(p,field,legacy)
     local id=type(p.map)=="string" and tonumber(p.map:match("^zone:(%d+)$"))
     if not word(id) or p.map~="zone:"..id or field:mapName(id)~=p.map then return false end
   end
-  -- The rail ID is zero based. Only these maps use signed lanes instead
-  -- of ordinary Y coordinates. Field owns the path and collision bounds.
-  local rail=field.isRailMap and field:isRailMap(p.map)
-  if rail then
+  -- On a mixed map nil selects the ordinary grid, while 0 is a real line.
+  -- Field validates the selected grid or path against the saved position.
+  local required=field.isRailMap and field:isRailMap(p.map)
+  if p.rail~=nil then
     if legacy or p.upper or not word(p.rail) or not integer(p.y,-32768,32767) then return false end
-  elseif p.rail~=nil or not word(p.y) then return false end
+    if not required and not (field.supportsRail and field:supportsRail(p.map)) then return false end
+  elseif required or not word(p.y) then return false end
   if legacy and (p.x>=800 or p.y>=768 or not aliases[p.map]) then return false end
   local tile,err=field:tile(p,p.x,p.y)
-  if rail and (not tile or tile=="wall") and err=="Missing or damaged rail data. Please re-import Black." then
+  if p.rail~=nil and (not tile or tile=="wall") and err=="Missing or damaged rail data. Please re-import Black." then
     return false,"rail"
   end
   return tile=="floor" or tile=="grass"

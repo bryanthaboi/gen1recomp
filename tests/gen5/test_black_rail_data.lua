@@ -1,4 +1,4 @@
--- Parse only the two curved maps on this route. No field or save writes.
+-- Parse only the verified curved maps. No field or save writes.
 local T=require("tests.harness")
 local Rail=require("src.core.game5.field.RailData")
 local Cart=require("src.import.gen5.Cart")
@@ -7,6 +7,33 @@ if not path then print("Black rail data skipped (set BLACK_ROM)") return end
 local f=assert(io.open(path,"rb"))
 local cart=Cart.open(f:read("*a"))
 f:close()
+-- The southern approach to zone 30 faces down as distance increases.
+-- The entrance rectangle begins at lane -3 and spans eight lanes.
+local street=assert(Rail.load(cart,30))
+T.eq(street.count,17,"street line count")
+T.eq(street.lines[1].dir,3,"southbound entrance")
+T.same({Rail.tile(street,1,5,1)},{1,129},"blocked center of entrance")
+for lane=-4,5 do
+  local _,flags=Rail.tile(street,1,4,lane)
+  T.eq(flags%2==0,lane>=-3 and lane<=4,"entrance lane "..lane)
+end
+for _,row in ipairs({{11,-4,1,4,19},{12,-1,4,29,19},{2,-2,1,12,22},{4,-1,2,20,22}}) do
+  for lane=row[2],row[3] do
+    T.same({Rail.tile(street,row[1],1,lane)},{163,128},"street transfer marker")
+    T.same({Rail.point(street,row[1],1,lane)},{row[4]-lane+0.5,0,row[5]+0.5},"street tile center")
+  end
+end
+local eastX,eastY,eastZ=Rail.point(street,6,1,4)
+T.check(eastX>25 and eastX<26 and eastY==0 and eastZ>22 and eastZ<23,"east arc outside lane")
+local archive30=cart:archive("a/0/7/9")
+local function tilted(i)
+  local bytes=archive30.member(i)
+  if i~=6 then return bytes end
+  local cy=32+18*112+17*72+(18+17)*36+6*36+8
+  return bytes:sub(1,cy).."\1"..bytes:sub(cy+2)
+end
+T.eq(Rail.load({archive=function() return {count=34,member=tilted} end},30),nil,"nonplanar arc rejected")
+
 local bridge=assert(Rail.load(cart,249))
 local city=assert(Rail.load(cart,28))
 T.eq(bridge.count,20,"bridge line count")

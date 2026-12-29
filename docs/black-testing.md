@@ -45,6 +45,11 @@ shortcut directly from source and packaged builds.
   solved the switch puzzle again and won the rematch. Continue restored
   the player outside the Gym with the third badge and one copy of the
   reward (item 403).
+* **Castelia plaza.** From that save, the player walked from the curved
+  path onto the plaza, stepped back onto the path and crossed again.
+  Quick saves and reloads preserved the player's position on both
+  surfaces and at the north exit. Separate tests with prepared saves
+  checked that missing path data left the save and backup intact.
 * **Battle presentation, formations and offline activities.** Targeted
   LuaJIT and LÖVE checks verified form, gender and shiny Pokémon sprites
   (`60` distinct form blocks in `a/0/0/4`), trainer portraits (`0..94`
@@ -73,8 +78,8 @@ shortcut directly from source and packaged builds.
 
 ## Known limits and remaining gaps
 
-* **Campaign frontier.** The verified route ends outside Castelia
-  Gym after the third badge. Later badges, the Pokémon League,
+* **Campaign frontier.** The verified route in this build stops inside
+  the plaza at its north exit. The next street, later badges, the Pokémon League,
   both credits sequences and postgame progression remain unverified.
 * **Raw `.sav` files.** Existing 512 KiB cartridge `.sav` files are not
   imported, converted or exported; Black preserves existing files

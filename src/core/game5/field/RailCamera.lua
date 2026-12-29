@@ -4,30 +4,44 @@ local Data=require("src.core.game5.field.RailData")
 local Camera={}
 local sqrt=math.sqrt
 
+-- The plaza has both grid actors and curved streets in one model.
+-- Grid coordinates denote tiles, while rail points denote tile centers.
+function Camera.uses(p)
+  return p.rail~=nil or p.map=="zone:30"
+end
+
+local function point(data,rail,x,y)
+  if rail==nil then return x+0.5,0,y+0.5 end
+  if data then return Data.point(data,rail,x,y) end
+end
+
 local function basis(data,rail,distance)
+  if rail==nil then return 1,0,0 end
   local line=data.lines[rail]
   local x,y,z=Data.point(data,rail,math.max(0,distance-0.5),0)
   local u,v,w=Data.point(data,rail,math.min(line.length,distance+0.5),0)
   local dx,dz=u-x,w-z
   local span=sqrt(dx*dx+dz*dz)
-  -- The camera follows a bend. Positive distance points up on the
-  -- bridge, and left around the city. Raise the view on downhill steps.
+  -- Rotate the tangent into the line's forward direction on screen.
+  -- Raise the view on downhill steps across the bridge.
   if line.dir==1 then return -dz/span,dx/span,math.max(0,math.atan2(y-v,span)) end
+  if line.dir==2 then return dx/span,dz/span,0 end
+  if line.dir==3 then return dz/span,-dx/span,0 end
   return -dx/span,-dz/span,0
 end
 
-function Camera.frame(field,p,motion)
+function Camera.frame(field,p,motion,player)
   local data=field:railData(p.map)
-  if not data then return end
-  local x,y,z=Data.point(data,p.rail,p.x,p.y)
+  player=player or p
+  local x,y,z=point(data,p.rail,player.x,player.y)
   if not x then return end
-  local rx,rz,slope=basis(data,p.rail,p.x)
+  local rx,rz,slope=basis(data,p.rail,player.x)
   local from=motion and motion.from
-  if from and from.rail then
+  if from then
     local t=math.max(0,1-motion.elapsed/motion.duration)
-    local ax,ay,az=Data.point(data,from.rail,from.x,from.y)
+    local ax,ay,az=point(data,from.rail,from.x,from.y)
     if ax then
-      if from.rail==p.rail then
+      if p.rail and from.rail==p.rail then
         x,y,z=Data.point(data,p.rail,p.x+t*(from.x-p.x),p.y+t*(from.y-p.y))
       else
         x,y,z=x+t*(ax-x),y+t*(ay-y),z+t*(az-z)
@@ -44,7 +58,7 @@ function Camera.frame(field,p,motion)
 end
 
 function Camera.offset(cam,rail,distance,lane)
-  local x,y,z=Data.point(cam.data,rail,distance,lane)
+  local x,y,z=point(cam.data,rail,distance,lane)
   if not x then return end
   return (x-cam.x)*16,(y-cam.y)*16,(z-cam.z)*16
 end

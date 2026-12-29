@@ -17,9 +17,10 @@ end
 -- Keep the perspective divide identical to field/Scene's vertex shader,
 -- including the offset of actors above the ground.
 function Route.project(g,x,y,h,rail,upper)
-  if g.player.rail then
+  if RailCamera.uses(g.player) then
     local cam=RailCamera.frame(g.field,g.player,g.motion)
-    if cam then return RailCamera.project(cam,rail or g.player.rail,x,y,h) end
+    if rail==nil and g.player.map~="zone:30" then rail=g.player.rail end
+    if cam then return RailCamera.project(cam,rail,x,y,h) end
     return
   end
   local cx,cy,k,s,c,inv = camera(g)
@@ -36,7 +37,7 @@ function Route.project(g,x,y,h,rail,upper)
 end
 
 function Route.unproject(g,x,y)
-  if g.player.rail then
+  if RailCamera.uses(g.player) then
     local hit=RailRoute.pick(g,x,y)
     if hit then return hit.x,hit.y,hit.rail end
     return
@@ -91,7 +92,7 @@ end
 
 function Route.pick(g,x,y)
   local p,field = g.player,g.field
-  if p.rail then return RailRoute.pick(g,x,y) end
+  if RailCamera.uses(p) then return RailRoute.pick(g,x,y) end
   local hit
   for _,actor in ipairs(field:actors(p)) do
     local gift = actor.kind=="gift"
@@ -129,7 +130,7 @@ end
 -- Never treat a door or plot trigger as a shortcut to another destination.
 function Route.plan(g,target)
   local p,field = g.player,g.field
-  if p.rail then return RailRoute.plan(g,target) end
+  if RailCamera.uses(p) then return RailRoute.plan(g,target) end
   local start = {x=p.x,y=p.y,dir=p.dir,dist=0,cost=0,upper=p.upper}
   local function index(x,y,upper) return y*65536+x+(upper and 4294967296 or 0) end
   local queue,known = {start},{[index(p.x,p.y,p.upper)]=start}
@@ -188,7 +189,7 @@ function Route.tap(g,x,y)
   if not target then return end
   local p = g.player
   if not g.motion and not target.use and not target.warp then
-    local sx,sy,size = Route.project(g,p.x,p.y,2)
+    local sx,sy,size = Route.project(g,p.x,p.y,2,p.rail)
     if sx and math.abs(x-sx)<=8*size and y>=sy-14*size and y<=sy+8*size then
       return g:interact()
     end
@@ -216,7 +217,7 @@ function Route.update(g,dt)
   end
   if nextNode then
     local dx=nextNode.x-p.x
-    if p.rail then
+    if RailCamera.uses(p) then
       local kind,x,y,rail=g.field:step(p,nextNode.dir)
       if kind~="floor" or x~=nextNode.x or y~=nextNode.y or rail~=nextNode.rail then return Route.cancel(g) end
     elseif math.abs(dx)==2 then

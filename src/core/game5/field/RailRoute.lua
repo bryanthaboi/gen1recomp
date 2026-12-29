@@ -6,8 +6,9 @@ local directions={"up","down","left","right"}
 
 local function search(g,visit)
   local p,field=g.player,g.field
-  local probe=setmetatable({},{__index=p})
-  local function key(rail,x,y) return (rail*65536+x)*65536+y end
+  -- A grid node has no rail, even when the search began on a street.
+  local probe=setmetatable({},{__index=function(_,k) if k~="rail" then return p[k] end end})
+  local function key(rail,x,y) return ((rail or -1)*65536+x)*65536+y end
   local start={rail=p.rail,x=p.x,y=p.y,dist=0}
   local queue,seen={start},{[key(p.rail,p.x,p.y)]=true}
   if visit(start,"floor") then return end
@@ -17,7 +18,7 @@ local function search(g,visit)
     probe.rail,probe.x,probe.y=prev.rail,prev.x,prev.y
     for _,dir in ipairs(directions) do
       local kind,x,y,rail=field:step(probe,dir)
-      if rail and kind and kind~="wall" then
+      if x and y and kind and kind~="wall" then
         local id=key(rail,x,y)
         if not seen[id] then
           seen[id]=true

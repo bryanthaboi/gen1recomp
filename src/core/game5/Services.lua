@@ -320,16 +320,18 @@ function Services.valid(p,battle,field)
   end
   for map,objects in pairs(s.objects) do
     if type(map)~="string" or type(objects)~="table" then return false end
-    local railMap=field and field.isRailMap and field:isRailMap(map)
+    local railOnly=field and field.isRailMap and field:isRailMap(map)
+    local hasRails=railOnly or field and field.supportsRail and field:supportsRail(map)
+    local zone=hasRails and field:zone(map)
     for id,obj in pairs(objects) do
       if not integer(id,0,65535) or type(obj)~="table"
         or obj.dir~=nil and not dirs[obj.dir] or obj.cut~=nil and obj.cut~=true
         or obj.sunk~=nil and type(obj.sunk)~="boolean" then return false end
-      if railMap then
+      -- A plaza can have grid actors and rail actors in the same scene.
+      local actor=zone and zone.actors[id]
+      if railOnly or actor and actor.rail then
         -- A saved pose without an explicit rail inherits the actor's
         -- original line, exactly as it does when the field is rebuilt.
-        local zone=field:zone(map)
-        local actor=zone and zone.actors[id]
         if not actor or not actor.rail or obj.rail~=nil and obj.rail~=actor.rail
           or obj.cut or obj.sunk or not integer(obj.x,0,65535) or not integer(obj.y,-32768,32767) then
           return false

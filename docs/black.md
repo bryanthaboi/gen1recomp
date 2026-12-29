@@ -4,8 +4,9 @@ Black is in active development. All three starters have passed automated
 checks through both rival battles, the Route 1 catching lesson, a catch,
 a field save and Continue. A Snivy run earned the Striaton, Nacrene and
 Castelia Gym badges. Continue restored the player outside Castelia Gym
-with the third badge and its reward. Later story progress remains
-unverified.
+with the third badge and its reward. The player then crossed the plaza
+and saved just inside its north exit. The route beyond that exit
+remains unverified in this build.
 See the [playtest notes](black-testing.md) for what each check covered.
 
 ## Launch from source

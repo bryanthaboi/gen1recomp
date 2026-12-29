@@ -42,10 +42,15 @@ local function verify()
     if pixels<35 then occluded[#occluded+1]=label end
     return hash
   end
-  assert(render(155,nil,25,48,true,"log")~=render(155,nil,25,48,nil,"below"))
-  assert(render(249,13,1,0,nil,"bridge")~=render(249,6,12,0,nil,"curve"))
-  assert(render(249,19,15,0,nil,"middle")~=render(249,12,3,0,nil,"exit"))
-  assert(render(28,1,3,1,nil,"city")~=render(28,3,14,0,nil,"street"))
+  if not os.getenv("BLACK_PLAZA_ONLY") then
+    assert(render(155,nil,25,48,true,"log")~=render(155,nil,25,48,nil,"below"))
+    assert(render(249,13,1,0,nil,"bridge")~=render(249,6,12,0,nil,"curve"))
+    assert(render(249,19,15,0,nil,"middle")~=render(249,12,3,0,nil,"exit"))
+    assert(render(28,1,3,1,nil,"city")~=render(28,3,14,0,nil,"street"))
+  end
+  assert(render(30,1,4,1,nil,"west")~=render(30,7,4,0,nil,"east"))
+  assert(render(30,11,1,1,nil,"seam")~=render(30,nil,3,18,nil,"plaza"))
+  assert(render(30,nil,14,18,nil,"fountain")~=render(30,nil,16,1,nil,"north"))
   assert(not field.lastError,field.lastError)
   assert(#occluded==0,"player occluded "..table.concat(occluded,", "))
 end

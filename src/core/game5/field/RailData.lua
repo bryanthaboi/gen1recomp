@@ -1,10 +1,11 @@
 -- IRBO ARM9 +0x9a026 (unpacked) maps the low 11 bits of each halfword
 -- to a zone and the high 5 to an a/1/0/9 index. The first halfword there
--- selects the path. Only these two zone/lookup pairs are supported here.
+-- selects the path. Only the verified zone/lookup pairs are enabled.
 local Binary=require("src.import.gen5.Binary")
 local RailData={}
 local paths={
   [28]={index=5,nodes=8,lines=6},   -- lookup 0
+  [30]={index=6,nodes=18,lines=17}, -- lookup 1, also has ordinary grid tiles
   [249]={index=11,nodes=21,lines=20}, -- lookup 11
 }
 local missing="Missing or damaged rail data. Please re-import Black."
@@ -63,11 +64,14 @@ local function decode(cart,spec)
     assert(transform<m)
     local at=transforms+transform*36
     line.kind=r.u32(at)
-    assert(line.kind==0 or line.kind==1)
+    assert(line.kind==0 or line.kind==1 or line.kind==2 and spec.index==6 and i==6)
     local a,b=data.nodes[line.start],data.nodes[line.finish]
     assert(a.x~=b.x or a.z~=b.z)
-    if line.kind==1 then
+    if line.kind~=0 then
       line.cx,line.cy,line.cz=vector(r,at+4)
+      -- +0x31e60 interpolates a 3D radius. On this approach all three
+      -- points lie in one horizontal plane, so the same arc applies.
+      if line.kind==2 then assert(a.y==line.cy and b.y==line.cy) end
       assert(a.x~=line.cx or a.z~=line.cz)
       assert(b.x~=line.cx or b.z~=line.cz)
     end
@@ -114,7 +118,7 @@ function RailData.tile(data,rail,distance,lane)
   return data.cells.u16(p),data.cells.u16(p+2)
 end
 
--- The two supported maps use straight spans (+0x31c7c) and horizontal
+-- The supported maps use straight spans (+0x31c7c) and horizontal
 -- arcs (+0x31d28). Interpolate the unit radii on the shorter arc and
 -- their magnitudes separately. Elevation changes linearly in either case.
 -- Fractional distances and the far endpoint are valid for rendering only.

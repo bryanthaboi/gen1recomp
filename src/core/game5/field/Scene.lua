@@ -290,8 +290,8 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   local x,y,scale,s,c,inv = self.field:camera(p,playerX,playerY)
   local elevation=Forest.cameraHeight(self.field,p,motion)
   local cam
-  if p.rail then
-    cam=RailCamera.frame(self.field,p,motion)
+  if RailCamera.uses(p) then
+    cam=RailCamera.frame(self.field,p,motion,player)
     if not cam then return end
     x,y,scale,s,c,inv=cam.x,cam.z,cam.k,cam.s,cam.c,cam.inv
     elevation=cam.y*16

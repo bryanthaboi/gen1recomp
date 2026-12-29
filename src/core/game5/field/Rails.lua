@@ -1,7 +1,13 @@
 local Data=require("src.core.game5.field.RailData")
-local Rails={supports=Data.supports,missing="Missing or damaged rail data. Please re-import Black."}
+local Rails={supports=Data.supports,mixed="zone:30",missing="Missing or damaged rail data. Please re-import Black."}
 local direction={up=1,right=2,down=3,left=4}
 local floor=math.floor
+local delta={{0,-1},{1,0},{0,1},{-1,0}}
+
+function Rails.adjacent(x,y,dir)
+  local d=delta[direction[dir]]
+  if d then return x+d[1],y+d[2] end
+end
 
 function Rails.data(field,map)
   local z=field:zone(map)
@@ -92,6 +98,51 @@ function Rails.tile(field,p,x,y,rail)
   return flags%2==1 and "wall" or "floor"
 end
 
+-- The plaza and the curved street share a row of attribute 163 tiles.
+-- Stay in the current coordinate system on that row. Only a blocked
+-- step off it can switch systems. Match the center of the current tile
+-- before advancing, so every move consumes exactly one step.
+local function joints(data)
+  if data.joints then return data.joints end
+  local index={}
+  for rail=0,data.count-1 do
+    local line=data.lines[rail]
+    local half=floor(line.width/2)
+    for x=0,line.length-1 do
+      for y=-half,half do
+        local attr,flags=Data.tile(data,rail,x,y)
+        if attr==163 and flags%2==0 then
+          local wx,_,wz=Data.point(data,rail,x,y)
+          local key=floor(wz)*65536+floor(wx)
+          index[key]={rail=rail,x=x,y=y}
+        end
+      end
+    end
+  end
+  data.joints=index
+  return index
+end
+
+function Rails.fromGrid(field,p,dir)
+  local data,err=Rails.data(field,p.map)
+  if not data then return "wall",nil,nil,nil,err end
+  local joint=joints(data)[p.y*65536+p.x]
+  if not joint then return "wall" end
+  local rail,x,y=advance(data,joint.rail,joint.x,joint.y,dir)
+  if not rail then return "wall" end
+  local kind=Rails.tile(field,p,x,y,rail)
+  return kind,x,y,rail
+end
+
+local function toGrid(field,p,data,dir)
+  local wx,_,wz=Data.point(data,p.rail,p.x,p.y)
+  local grid={map=p.map,x=floor(wx),y=floor(wz),stage=p.stage,
+    flags=p.flags,vars=p.vars,services=p.services}
+  local x,y=Rails.adjacent(grid.x,grid.y,dir)
+  local kind=field:tile(grid,x,y)
+  return kind,x,y,nil
+end
+
 function Rails.step(field,p,dir)
   local data,err=Rails.data(field,p.map)
   if not data then return "wall",nil,nil,nil,err end
@@ -99,6 +150,10 @@ function Rails.step(field,p,dir)
   local rail,x,y=advance(data,p.rail,p.x,p.y,dir)
   if not rail then return "wall" end
   local kind=Rails.tile(field,p,x,y,rail)
+  if p.map==Rails.mixed and kind=="wall" and Data.tile(data,p.rail,p.x,p.y)==163 then
+    local _,flags=Data.tile(data,rail,x,y)
+    if flags and flags%2==1 then return toGrid(field,p,data,dir) end
+  end
   return kind,x,y,rail
 end
 

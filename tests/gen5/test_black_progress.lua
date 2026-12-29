@@ -1,6 +1,7 @@
 -- Earn a fresh Route 1 catch or reuse an isolated Black smoke checkpoint.
 -- A copy is used in memory. All travel uses clock ticks and key presses.
 -- BLACK_ROM=<IRBO> luajit tests/gen5/test_black_progress.lua
+-- BLACK_CHECKPOINT may also point to an earned slot at the third Gym exit.
 local checkpoint,rom=os.getenv("BLACK_CHECKPOINT"),os.getenv("BLACK_ROM")
 if not rom then return end
 love=require("tests.love_stub")
@@ -146,6 +147,14 @@ assert(g.mode=="titlesave" and g.continue and not g.recovered,state())
 press("z")
 wait()
 check("Continue")
+local function middle()
+  require("tests.support.black_middle")(g,{
+    press=press,wait=wait,walk=walk,check=check,save=save,talk=talk,fought=fought,
+  })
+  g:reset()
+  print("PASS Black third Gym to north plaza exit")
+end
+if checkpoint and g.player.map=="zone:31" and g.player.badges[3] then return middle() end
 assert(g.player.starter==495 and g.player.map=="route" and #g.player.party==2 and g.player.vars[0x407c]==1)
 walk(791,678)
 check("Route 1")
@@ -891,5 +900,5 @@ walk(31,48)
 check("Third Gym exit")
 assert(g.player.map=="zone:31" and g.player.vars[0x40af]==5)
 save()
-g:reset()
 print("PASS Black early progression")
+middle()
