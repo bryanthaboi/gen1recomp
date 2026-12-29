@@ -59,28 +59,17 @@ local function characteristic(record)
   end
   return traits[index+1]+best%5
 end
--- By the stat that its nature raises: Attack, Defense, Speed, and the two
--- special ones.
-local tastes={[0]=65,69,67,66,68}
-local function taste(record)
-  local nature=Identity.nature(record)
-  local up,down=math.floor(nature/5),nature%5
-  return up==down and 70 or tastes[up]
-end
-
--- The message about its past and the lines the other two start on. Nil for the
--- last when it isn't shown.
 local function past(record,mine)
   local at,met=record.eggLocation or 0,record.metLocation or 0
   if at==0 then
-    if met==park then return 64,6,7 end
-    if record.fateful then return mine and 56 or 57,7,8 end
-    if met==linkTrade then return 51,6,7 end
-    return mine and 49 or 50,6,7
+    if met==park then return 64,6 end
+    if record.fateful then return mine and 56 or 57,7 end
+    if met==linkTrade then return 51,6 end
+    return mine and 49 or 50,6
   end
   local other=mine and 0 or 1
   if record.fateful then return (at==2002 and 62 or at==ranger and 60 or 58)+other,9 end
-  return (givers[at] and 54 or 52)+other,8,9
+  return (givers[at] and 54 or 52)+other,8
 end
 
 -- Pairs of a line, from 1, and the text that starts there.
@@ -101,13 +90,12 @@ function Memo.lines(text,player,record)
     return {{1,say(id,{"","","","","",eggYear,eggMonth,eggDay,origin})},
       {6,say(left<=5 and 105 or left<=10 and 106 or left<=40 and 107 or 108)}}
   end
-  local id,trait,food=past(record,mine)
+  local id,trait=past(record,mine)
   if id==64 then location=place(text,regions[record.metGame] or 2007) end
-  local lines={{1,say(24+Identity.nature(record))},
+  -- src/pokemon_summary_text.c:493
+  return {{1,say(24+Identity.nature(record))},
     {2,say(id,{year,month,day,level,location,eggYear,eggMonth,eggDay,origin})},
     {trait,say(characteristic(record))}}
-  if food then lines[4]={food,say(taste(record))} end
-  return lines
 end
 
 return Memo
