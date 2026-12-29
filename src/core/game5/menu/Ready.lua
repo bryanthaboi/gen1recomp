@@ -138,7 +138,7 @@ function Ready.draw(g)
   if not a then
     a={panel=Art.screen(g.cart,path,5,7,6),line=Art.cell(g.cart,path,3,2,0,4,nil,2),
       arrow=Art.cell(g.cart,path,3,2,1,4,nil,2),
-      canvas=lg.newCanvas(256,192)}
+      canvas=lg.newCanvas(256,192,{dpiscale=1})}
     a.canvas:setFilter("nearest","nearest")
     g.readyArt=a
   end
