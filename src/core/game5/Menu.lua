@@ -6,6 +6,7 @@ local Text = require("src.core.game5.Text")
 local Cells = require("src.import.gen5.Cells")
 local Animation = require("src.import.gen5.Animation")
 local DSScreens = require("src.mods.DSScreens")
+local Ready = require("src.core.game5.menu.Ready")
 local Menu = {}
 Menu.__index = Menu
 
@@ -85,6 +86,7 @@ function Menu:begin(p,silent,game)
   if self.lastSlot and not self.layout[self.lastSlot] then self.lastSlot=nil end
   self.card = false
   if not self:focus(self.choice) then self:focus(action[self.layout[1]]) end
+  self.game=game or self.game
   if game then self:customize(game) end
   if not silent then sound(self,0x554) end
 end
@@ -129,10 +131,14 @@ end
 
 function Menu:press(key)
   if self.card then
-    if key=="b" or key=="a" or key=="start" or key=="x" then
+    if key=="y" then
+      Ready.toggle(self.game.player,Ready.card)
+      sound(self,0x54C)
+    elseif key=="b" or key=="a" or key=="start" or key=="x" then
       self.card = false
       sound(self,0x548)
     end
+  elseif key=="y" then return self.game.player.ready and 9 or nil
   elseif key=="b" or key=="start" or key=="x" then
     sound(self,0x556)
     return 6
@@ -176,11 +182,13 @@ end
 
 function Menu:tap(x,y)
   if x>=224 and x<248 and y>=168 and y<192 then return self:press("b") end
+  if not self.card and x>=136 and x<184 and y>=168 and y<192 then return self:press("y") end
   if not self.card and x>=0 and x<88 and y>=168 and y<192 then
     if self.hidden then return end
     self:focus(8)
     return self:press("a")
   end
+  if self.card and x>=172 and x<204 and y>=168 and y<192 then return self:press("y") end
   if self.card or x<0 or x>=256 or y<24 or y>=160 then return end
   if x%128<8 or x%128>=120 or (y-24)%48>=40 then return end
   local id = self.layout[1+floor(x/128)+floor((y-24)/48)*2]
@@ -285,7 +293,9 @@ function Menu:draw(p,time,passive)
         self.buttons:draw(self.captions and self.captions[8] or "RECOMP",0,168,88,self.choice==8)
         self.small:draw("Select",95,174,white)
       end
+      if p.ready then self.buttons:draw("Y",136,168,48,false) end
     end
+    if self.card then Ready.box(self.game,Ready.card,180,172) end
     self.close(224,168)
   end
   g.pop()

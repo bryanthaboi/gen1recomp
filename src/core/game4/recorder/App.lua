@@ -1,8 +1,6 @@
 -- The Vs. Recorder (key item 465, vs_recorder_app.c): Battle Videos and the
 -- Frontier record. The menu is on the touch screen, what was chosen above it.
--- A page is a function that goes on by one frame at every yield. Rankings, Box
--- data and dressed-up Pokémon belong to the Global Terminal's part of this
--- program, which starts only when a Wi-Fi connection stands.
+-- A page is a function that goes on by one frame at every yield.
 local Page = require("src.core.game4.frontier.Page")
 local Art = require("src.core.game4.recorder.Art")
 local Cursor = require("src.core.game4.recorder.Cursor")
@@ -14,8 +12,9 @@ local yield=coroutine.yield
 local texts,quiet=13,0x2A
 
 -- after is called when it is closed. The Bag or the field shows again then.
-function App.open(game,after)
-  local self={scheme=Save.scheme(game.player),engines={}}
+-- mode is 0, or what a desk of the Global Terminal opens it for.
+function App.open(game,after,mode)
+  local self={scheme=Save.scheme(game.player),engines={},mode=mode or 0}
   for _,name in ipairs({"main","sub"}) do
     self.engines[name]={tint={},glass={0,31},cursor=Cursor.new(),lines={}}
   end
@@ -41,8 +40,6 @@ function App:hush(on)
 end
 function App:effect(id) if self.audio and self.audio.effect then self.audio:effect(id) end end
 function App:text(id,...) return self.game.dialogue:message(texts,id,{...},true) or "" end
--- The menu's text knows the owner of a video by name.
-function App:owner() return self.p.name end
 
 -- Which engine has the touch screen. It is the main one in the menu.
 function App:flip(menu)
@@ -74,6 +71,19 @@ function App:glaze(engine,out)
     if g[2]>7 then g[2],done=g[2]-3,false end
   end
   return done
+end
+
+-- The panels of a page come or go, and with two of them the buttons too.
+function App:veil(engines,out)
+  repeat
+    local done=true
+    for _,engine in ipairs(engines) do done=self:glaze(engine,out) and done end
+    if engines[2] then
+      self.fadeLevel=math.max(0,math.min(16,self.fadeLevel+(out and 2 or -2)))
+      self:blend(self.sub,"rows",self.fadeLevel)
+    end
+    yield()
+  until done
 end
 
 function App:wait(frames) for _=1,frames do yield() end end
@@ -158,7 +168,7 @@ end
 
 function App:backdrop(g,engine)
   local art,logo=self.art,self.titled and engine==self.sub
-  local image=art:screen(67,logo and 69 or 70)
+  local image=art:screen(67,logo and (self.mode==0 and 69 or 55) or 70)
   art:with(engine.tint.back,nil,g.draw,image)
   if logo then self:logo(g,72,80) end
   -- With one screen it is at the top of the menu, behind the rows that pass.
@@ -187,12 +197,12 @@ function App:rows(g,engine)
     for _,row in ipairs(path) do if row.shown then self:row(g,engine,row) end end
     if path.last then self:row(g,engine,path.last) end
   end
-  if engine.button then self:row(g,engine,engine.button) end
+  for _,button in ipairs(engine.buttons or {}) do self:row(g,engine,button) end
 end
 
 -- The panel of a page, or a part of it.
 function App:panel(g,engine,...)
-  if engine.panel then self.art:with(engine.tint.back,engine.glass,g.draw,self.art:screen(62,engine.panel),...) end
+  if engine.panel then self.art:with(engine.tint.back,engine.glass,g.draw,self.art:screen(engine.tiles or 62,engine.panel),...) end
 end
 function App:swing(g,engine)
   if self.bars then self.art:with(engine.tint.bars,nil,self.bars.draw,self.bars,g,self.art) end

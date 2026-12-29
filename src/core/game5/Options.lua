@@ -7,6 +7,7 @@ local Animation = require("src.import.gen5.Animation")
 local Text = require("src.core.game5.Text")
 local Buttons = require("src.core.game5.menu.Buttons")
 local path = "a/0/2/7"
+local Ready = require("src.core.game5.menu.Ready")
 local Options = {}
 Options.__index = Options
 
@@ -67,6 +68,10 @@ function Options:press(key)
     end
     return
   end
+  if key=="y" then
+    Ready.toggle(self.profile,Ready.options)
+    return sound(self,0x54C)
+  end
   if key=="b" or key=="start" or key=="a" and i==7 then return quit(self) end
   if key=="a" then
     if i==8 then sound(self,0x54C) return "launcher" end
@@ -87,6 +92,7 @@ function Options:tap(x,y)
   if x<0 or x>=256 or y<24 or y>=192 then return end
   if y>=168 then
     if self.ask and x<112 then return end
+    if x>=88 and x<112 then return self:press("y") end
     self.row = x<112 and 8 or x<184 and 6 or 7
     return self:press("a")
   end
@@ -180,7 +186,10 @@ function Options:draw(_,time)
   g.draw(self.blurb,0,144)
   local help = self.ask and s[33] or rows[self.row] and s[rows[self.row][2]]
   if help then self.small:draw(help,128,help:find("\n") and 146 or 151,hint) end
-  if not self.ask then self.buttons:draw("Launcher",0,168,112,self.row==8) end
+  if not self.ask then 
+    self.buttons:draw("Launcher",0,168,88,self.row==8)
+    Ready.box({cart=self.cart,player=self.profile},Ready.options,92,172)
+  end
   self.buttons:draw(s[self.ask and 34 or 8],112,168,72,self.row==6)
   self.buttons:draw(s[self.ask and 35 or 9],184,168,72,self.row==7,true)
 end

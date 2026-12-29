@@ -3,6 +3,7 @@
 local Art = require("src.core.game4.UiArt")
 local Records = require("src.core.game5.menu.Records")
 local Search = require("src.core.game5.menu.DexSearch")
+local Ready = require("src.core.game5.menu.Ready")
 local Dex = {}
 Dex.open=Search.open
 local path,common = "a/1/5/9","a/0/8/3"
@@ -70,7 +71,7 @@ function Dex.tap(g,x,y)
     if y<168 then return g:press("a") end
     return g:press(x<80 and "left" or x<168 and "right" or "b")
   elseif y>=168 then
-    if x<88 then return g:press("select") end
+    if x<88 then return g:press(x<70 and "select" or "y") end
     if x<160 then
       if canBrowse(current(g)) then return g:press("right") end
       return
@@ -100,7 +101,7 @@ local function load(cart)
     icons={},buttons={},
   }
   for i=66,68 do a[i]=Art.screen(cart,path,58,i,48) end
-  for _,i in ipairs({4,5,6,0,1}) do a.buttons[i]=Art.cell(cart,common,20,21,i,19) end
+  for _,i in ipairs({4,5,0,1}) do a.buttons[i]=Art.cell(cart,common,20,21,i,19) end
   return a
 end
 
@@ -172,14 +173,16 @@ local function lower(g,a,caught)
       g.small:draw(tostring(Records.count(p.seen)),66,109,focus)
       g.small:draw(tostring(Records.count(caught)),66,129,focus)
     end
-    a.keys:draw("Select "..g.text:get(5,34),0,168,88,true)
+    a.keys:draw("Select "..g.text:get(5,34),0,168,70,true)
+    Ready.box(g,Ready.dex,71,172)
     if canBrowse(current(g)) then a.keys:draw("< "..g.text:get(234,181).." >",88,168,72,true) end
     a.keys:draw(g.text:get(234,180),160,168,40,false)
     a.keys:draw(g.text:get(9,66),200,168,56,false,true)
     return
   end
   for i,id in ipairs({4,5,6,0,1}) do
-    a.buttons[id](136+(i-1)*24+(id==6 and 4 or 0),id==6 and 172 or 168)
+    if id==6 then Ready.box(g,Ready.dex,188,172)
+    else a.buttons[id](136+(i-1)*24,168) end
   end
 end
 

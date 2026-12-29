@@ -3,14 +3,15 @@
 local Party = require("src.core.game5.Party")
 local DSMenus = require("src.mods.DSMenus")
 local DSMechanics = require("src.mods.DSMechanics")
+local Ready = require("src.core.game5.menu.Ready")
 local Apps = {}
 
-local function choose(g,mode)
-  g.mode,g.cursor=mode,1
+local function choose(g,mode,cursor)
+  g.mode,g.cursor=mode,cursor or 1
   return coroutine.yield()
 end
 
-local function useItem(g,id,switchPage)
+function Apps.useItem(g,id,switchPage)
   local Inventory=require("src.core.game5.Inventory")
   local p,data=g.player,g.battle.data
   local own=DSMechanics.itemEffect(id)
@@ -71,11 +72,16 @@ function Apps.open(g,choice,switchPage)
     end
   elseif choice==2 then
     g.items,g.bagDetail=require("src.core.game5.Inventory").list(g.cart,p),nil
-    local item=choose(g,"bag")
+    local first=1
+    for i=#g.items,1,-1 do
+      if g.bagPage==require("src.core.game5.Inventory").info(g.cart,g.items[i]).pocket then first=i end
+    end
+    g.bagPage=nil
+    local item=choose(g,"bag",first)
     switchPage(g)
     g.items,g.bagDetail=nil,nil
     if item then
-      DSMenus.useItem(g,nil,item,nil,function(id) return useItem(g,id,switchPage) end)
+      DSMenus.useItem(g,nil,item,nil,function(id) return Apps.useItem(g,id,switchPage) end)
     end
   elseif choice==3 then
     local last=501
@@ -100,6 +106,11 @@ function Apps.press(g,key)
   if m=="party" and key=="select" and not g.usingPotion then return g:resume("more") end
   if m=="services" then return require("src.core.game5.menu.Services").press(g,key) end
   if m=="dex" and g.dex then return require("src.core.game5.Dex").press(g,key) end
+  if key=="y" then
+    local id=m=="dex" and Ready.dex or m=="bag" and not g.bagPick and not g.bagDetail and Ready.bagRow(g)
+    if id then Ready.toggle(g.player,id) end
+    return
+  end
   if m=="bag" and g.dualScreen then return require("src.core.game5.Bag").press(g,key) end
   local rows=m=="party" and g.player.party or m=="bag" and g.items or g.regional
   local delta=(key=="left" or key=="up") and -1 or (key=="right" or key=="down") and 1
