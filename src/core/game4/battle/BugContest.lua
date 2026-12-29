@@ -187,7 +187,7 @@ function Contest.start(game, species, level)
   game.battle = Contest.new(game.cart, p, species, level, function(result, mon)
     finished(game, first, result, mon)
   end)
-  game.audio:play(Theme.wild(p, species))
+  Theme.start(game.audio, Theme.wild(p, species))
   game.battle:start(game)
 end
 

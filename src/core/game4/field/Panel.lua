@@ -19,6 +19,7 @@ function Panel:update(game,dt)
   local tick=self.tick+dt*Movement.rate
   if tick>=0 and not self.sounded then
     self.sounded,game.follower=true,nil
+    if game.audio.leave then game.audio:leave(self.dest.map) end
     game:effect(sound)
   end
   if not self.entering and tick>=spin+fade then

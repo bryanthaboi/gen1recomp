@@ -16,7 +16,7 @@ return function(game)
       assert(love.timer.getTime() < deadline, label)
     until test()
   end
-  waitFor(function() return field.clock > 1 and not audio.previous end, "music queue stalled")
+  waitFor(function() return field.clock > 1 end, "music queue stalled")
   assert(audio.id == 1018 and source:isPlaying() and source:getFreeBufferCount() < 4)
   local clock = field.clock
   audio:fanfare(1189)
@@ -38,7 +38,7 @@ return function(game)
   local cry=audio.lastCry
   assert(cry:getVolume()>0 and cry:getDuration()>0)
   assert(audio:cry(74,"faint") and audio:cryPlaying(), "Geodude faint cry")
-  assert(not cry:isPlaying() and audio.lastCry:getPitch()<1)
+  assert(not cry:isPlaying() and audio.lastCry:getPitch()==1)
   waitFor(function() return not audio:cryPlaying() end, "cry did not finish")
   assert(source:isPlaying(), "effects and cries must not interrupt field music")
 
@@ -92,10 +92,8 @@ return function(game)
   audio:stopEffect(1803)
   assert(not audio.effects[1803]:isPlaying() and #audio.tails==0,"explicit stop left a voice playing")
   assert(audio:cry(74,"faint"))
-  local faint=2^(-224/768)
   local cry4=audio.lastCry
-  assert(math.abs(cry4:getPitch()-faint)<1e-5,"authored cry pitch lost")
-  assert(math.abs(cry4:getDuration()-audio.durations.cry74)<0.001,"cry shortened at 4x")
+  assert(cry4:getPitch()==1 and math.abs(cry4:getDuration()-audio.durations["cry74:5"])<0.001,"cry shortened at 4x")
   audio:fanfare(1189)
   assert(badge==audio.jingle and badge:isPlaying() and badge:getDuration()>5,"accelerated badge fanfare")
   -- The game can pass both deadlines before the 1x hardware voices finish.
@@ -105,7 +103,7 @@ return function(game)
   assert(not audio:fanfarePlaying() and badge:isPlaying() and not source:isPlaying(),"jingle clipped")
   game.battle=nil
   game:update(1/60)
-  assert(audio.jingle==badge and audio.lastCry==cry4 and math.abs(cry4:getPitch()-faint)<1e-5,
+  assert(audio.jingle==badge and audio.lastCry==cry4 and cry4:getPitch()==1,
     "returning to the field disturbed active voices")
   assert(audio:cry(74) and audio.lastCry~=cry4 and cry4:isPlaying() and audio.lastCry:getPitch()==1,
     "normal cry cut off the faint cry")

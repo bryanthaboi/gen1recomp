@@ -477,13 +477,17 @@ either.
 
 The **Union Room** is online: see [union-room.md](union-room.md).
 
+So is the **Wi-Fi Club** in the basement of the Pokémon Centers. Your Friend Code is in the
+**Pal Pad**, and two players who have each other's code meet there to trade or to fight one of
+its six kinds of battle. Mods that change battles keep you out of them. There is no voice chat,
+and the minigames aren't offered.
+
 What needs another DS, Wi-Fi, a Pokéwalker or a Game Boy Advance cartridge answers as a DS does
 with no connection:
 
-- The **Colosseum** and the **Wi-Fi Club** search and find nobody.
-- The **Pal Pad** has nobody to register.
+- The **Colosseum** searches and finds nobody.
 - **Pal Park** turns you away, because nothing can be migrated.
-- Outside the Union Room and the GTS there is no trade, no link battle, no friend's Safari Zone and no linked Pokéathlon or
+- Outside the Union Room, the Wi-Fi Club and the GTS there is no trade, no link battle, no friend's Safari Zone and no linked Pokéathlon or
   Frontier mode. The menu has no line for the Pokéwalker.
 
 ### Known differences
@@ -518,10 +522,9 @@ Picture and sound:
   the edges of slanted surfaces can be one pixel off. A zoomed view has smoother edges.
 - Some camera moves and timings are approximate. Dark specks can show round the torches of Blaine's
   Gym.
-- Instruments and cries follow the DS's sound chip step by step. Sound effects have channels of
-  their own, so they never cut off a note of the music as they can on a DS, and the DS's coarser
-  10-bit output is left out. One song blends into the next for a
-  moment.
+- Instruments, cries and the fades between songs follow the DS. Sound effects have channels of their
+  own, so they never cut off a note of the music as they can on a DS, and the DS's coarser 10-bit
+  output is left out.
 - A dress-up photo shared online doesn't carry a Spinda's spots, so others see the same ones on
   all.
 - After a photo on the water you still swim.

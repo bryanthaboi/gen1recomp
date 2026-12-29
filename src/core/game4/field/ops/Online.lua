@@ -1,6 +1,3 @@
--- Wireless and Wi-Fi desks. They answer as on a DS that has no Wi-Fi settings
--- and nobody nearby: they save, look for others, and let the player go again.
--- Commands that need someone at the other end can't be reached, and do nothing.
 local Chat=require("src.core.game4.field.Chat")
 local Geonet=require("src.core.game4.field.Geonet")
 local Forms=require("src.core.game4.Forms")
@@ -12,6 +9,7 @@ local Movement=require("src.core.game4.field.Movement")
 local Notice=require("src.core.game4.field.Notice")
 local UnionRoom=require("src.core.game4.field.UnionRoom")
 local WifiClub=require("src.core.game4.field.WifiClub")
+local Club=require("src.core.game4.club.Club")
 local Gts=require("src.core.game4.gts.App")
 local Recorder=require("src.core.game4.recorder.App")
 
@@ -149,9 +147,12 @@ local ops={
     s:set(to,screen(s,function(done) WifiClub.open(s.game,done,s.bank==entering and terminals[s:get(desk)] or s.bank~=entering and desks[s.p.map]) end))
   end},
   [450]={"OpenGeonetGlobe","",run=function(s) screen(s,function(done) Geonet.open(s.game,done) end) end},
-  [152]={"OpenWifiClub","",run=function(s) screen(s,function(done) WifiClub.open(s.game,done) end) end},
-  [564]={"CheckHasWifiProfile","h",run=answer(0)},
-  [565]={"CountWifiFriends","h",run=answer(0)},
+  [152]={"OpenWifiClub","",run=function(s)
+    if screen(s,function(done) WifiClub.open(s.game,done,"friends") end)~=WifiClub.connected then return end
+    screen(s,function(done) Club.open(s.game,done) end)
+  end},
+  [564]={"CheckHasWifiProfile","h",run=function(s,to) s:set(to,Club.kept(s.game).code and 1 or 0) end},
+  [565]={"CountWifiFriends","h",run=function(s,to) s:set(to,#Club.kept(s.game).list) end},
   [662]={"LaunchGlobalTerminal","hhh",run=function(s,mode,connected,to)
     mode=s:get(mode)
     if s:get(connected)~=WifiClub.connected or not terminals[mode] then return s:set(to,0) end

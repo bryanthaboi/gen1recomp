@@ -1,5 +1,6 @@
 -- Field services used by the US event programs. Script variables are
 -- referenced by address in output parameters and resolved only for inputs.
+local Theme=require("src.core.game4.battle.Theme")
 local Avatar = require("src.core.game4.field.Avatar")
 local Cart = require("src.import.gen4.Cart")
 local Inventory = require("src.core.game4.Inventory")
@@ -81,7 +82,7 @@ for cue,classes in pairs({
   for _,class in ipairs(classes) do cues[class]=cue end
 end
 local function encounterMusic(s,trainer)
-  s.game.audio:play(cues[s.cart:member("a/0/5/5",trainer):byte(2)] or 1108)
+  Theme.start(s.game.audio,cues[s.cart:member("a/0/5/5",trainer):byte(2)] or 1108)
 end
 
 -- TrainerApproach_Start. The trainer faces the player, thinks for a second

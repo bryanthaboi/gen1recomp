@@ -3,12 +3,14 @@ local T=require("tests.harness")
 local path=os.getenv("BLACK_ROM")
 if not path then print("Black Musical skipped (set BLACK_ROM)") return end
 love=require("tests.love_stub")
+require("tests.gen5._images")
 love.audio=nil
 require("src.core.GameVersion").set("black")
 local file=assert(io.open(path,"rb"))
 local Cart=require("src.import.gen5.Cart")
 local cart=Cart.open(file:read("*a"))
 file:close()
+local Records=require("src.core.game5.activities.MusicalRecords")
 local Musical=require("src.core.game5.activities.Musical")
 local Outfit=require("src.core.game5.activities.Outfit")
 local Story=require("src.core.game5.Story")
@@ -84,7 +86,22 @@ game:event(function(g) result=Musical.dress(g,3) end)
 T.check(game.mode=="services" and game.service.outfit,"dressing room")
 T.eq(game.track,1108,"dress music")
 T.eq(#game.service.outfit.props,15,"starting Props")
-press("x")
+local Dressing=require("src.core.game5.activities.Dressing")
+local function settle(mode)
+  for _=1,2000 do
+    if not game.service or game.service.mode==mode and game.service.keyTurn==0 and not game.service.spin then return end
+    game:update(1/60)
+  end
+  error("the Dress Up screen never reached "..mode)
+end
+local function close()
+  settle("ring")
+  press("x")
+  settle("check")
+  press("z")
+  settle("done")
+end
+close()
 T.eq(result,0,"undecorated result")
 T.eq(game.track,track,"restore music")
 
@@ -99,10 +116,30 @@ for _=1,6000 do
     if game.service.outfit then
       local s=game.service
       T.eq(s.mon,p.party[3],"chosen performer")
-      s.index=3
+      settle("ring")
+      local function at(id)
+        for _,slot in ipairs(s.slots) do if slot.item.id==id then return slot.angle end end
+      end
+      for _=1,20 do
+        local angle=at(8)
+        if angle and math.min(angle,65536-angle)<2600 then break end
+        press("right")
+        settle("ring")
+      end
+      press("z")
+      T.eq(s.held and s.held.id,8,"the front Prop is picked up")
       press("z")
       placed=s.outfit.used[8] and s.outfit.count==1
+      settle("ring")
       press("x")
+      settle("check")
+      press("right")
+      press("up")
+      press("z")
+      settle("done")
+      local kept=Records.state(p).outfit
+      T.check(#kept==1 and kept[1].id==8 and kept[1].angle==0x155 and Records.valid(Records.state(p)),
+        "the outfit and its angle are saved")
     else
       attempts=attempts+1
       press("z")
