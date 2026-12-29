@@ -8,7 +8,7 @@ leaves local ignored storage.
 
 ## SoulSilver
 
-Set `SOULSILVER_ROM` to your European English SoulSilver dump. Rebuild the guest
+Set `SOULSILVER_ROM` to your US or European English SoulSilver dump. Rebuild the guest
 image once to update `hg-driver`. Use `HG_ORB_GAME=soulsilver` for direct
 guest jobs and `HGSS_GAME=soulsilver` for the story scripts.
 

@@ -30,11 +30,12 @@ fs.write,fs.remove=changed,changed
 for _,bytes in ipairs({original,original:sub(1,32768),string.rep("\0",524288)}) do
   local file={getSize=function() return #bytes end,read=function() error("dropped file read") end}
   local ok,reason=g:importSave(file)
-  T.check(not ok and reason=="unsupported" and g.hint=="Black cannot import .sav files.","drop explicitly refused")
+  T.check(not ok and reason=="unsupported" and g.hint=="Import .sav files from the launcher.","drop explicitly refused")
 end
-local ok,reason=g:keypressed("f3")
-T.check(not ok and reason=="unsupported" and g.hint=="Black cannot export .sav files.","no partial cartridge export")
 T.eq(writes,0,"no filesystem mutations")
+local export
+package.loaded["src.import.SaveFileIO"]={exportActiveSlot=function(version) export=version return true,"/saves/exports/black/test.sav" end}
+T.check(g:keypressed("f3") and export=="black" and g.hint=="Exported test.sav","F3 exports the last save")
 T.eq(fs.read(slot),bytesBefore,"Black slot unchanged")
 T.eq(fs.read(full),original,"primary unchanged")
 T.eq(fs.read(partner),original:reverse(),"partner unchanged")
