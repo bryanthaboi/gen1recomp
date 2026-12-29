@@ -38,10 +38,9 @@ function Musical.select(g)
   local indices,err=candidates(g.cart,g.player)
   if err then return nil,err end
   if #indices==0 then return false end
-  local names={}
-  for i,index in ipairs(indices) do names[i]=g.battle:label(g.player.party[index]) end
-  local selected=require("src.core.game5.menu.Services").choose(g,"",names)
-  return indices[selected] or false
+  local able={}
+  for _,index in ipairs(indices) do able[g.player.party[index]]=true end
+  return require("src.core.game5.menu.Member").pick(g,{action=117,banned=function(mon) return not able[mon] end}) or false
 end
 
 local function dress(g,index)

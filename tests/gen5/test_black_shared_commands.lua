@@ -109,7 +109,7 @@ end
 do
   local party={{name="Pip",level=5},{name="Bud",level=9}}
   local body=words(0x107,0x4001,0x4002,0,0x54)..byte(3)..words(0x4002,2)
-  local _,p,ok,err=run(body,{party=party,keys={"down","a"}})
+  local _,p,ok,err=run(body,{party=party,keys={"right","a"}})
   T.check(ok,err)
   T.check(p.vars[0x4001]==1 and p.vars[0x4002]==1,"party choice")
   _,p=run(body,{party=party,keys={"b"}})

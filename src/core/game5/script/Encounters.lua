@@ -17,10 +17,8 @@ end
 local function selectMember(s)
   local accepted,dest=s:word(),s:word()
   s:value()
-  local rows={}
   local party=s.g.player.party
-  for i,mon in ipairs(party) do rows[i]=s.g.battle:label(mon).."  Lv. "..mon.level end
-  local index=require("src.core.game5.menu.Services").choose(s.g,"Pokémon",rows)
+  local index=require("src.core.game5.menu.Member").pick(s.g)
   if index then
     assert(party[index],"missing party member")
     s:write(dest,index-1)
