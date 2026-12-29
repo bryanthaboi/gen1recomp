@@ -375,11 +375,19 @@ local function decide(b)
   return item,slot
 end
 
+-- A roaming Pokémon leaves on its own turn unless it is trapped.
+local function flee(b)
+  if not b.flees or b.foe.hp<=0 or b.foe.status==2 or b.foe.status==3 or Rules.trapped(b,b.foe) then return false end
+  say(b,b:msg(15,75,b:label(b.foe)),{kind="run"})
+  b.fled=true
+  return true
+end
+
 local function respond(b,mine)
   if b.hero.hp<=0 then return end
   local item,slot=decide(b)
   Events.turnStarted(b,{mine,item or {source=b.foe,slot=slot,target=b.hero}})
-  if not (item and TrainerAI.use(b,item)) then attack(b,b.foe,b.hero,slot) end
+  if not flee(b) and not (item and TrainerAI.use(b,item)) then attack(b,b.foe,b.hero,slot) end
 end
 
 local function reserve(team,active,random)
@@ -581,12 +589,14 @@ local function fight(b,slot)
   if not first then
     hero,foe,slot,other=foe,hero,other,slot
   end
+  if hero==b.foe and flee(b) then return "run" end
   local flinch=attack(b,hero,foe,slot)
   if resolveSwitch(b) then return "run" end
   if b.hero.hp==0 or b.foe.hp==0 then return end
   -- A forced replacement forfeits its predecessor's action. A pivot by
   -- the first attacker redirects the remaining action to the new member.
   if foe~=b.hero and foe~=b.foe then return end
+  if foe==b.foe and not flinch and flee(b) then return "run" end
   if flinch then say(b,phrase(b,363,foe))
   else attack(b,foe,foe==b.hero and b.foe or b.hero,other) end
 end
@@ -677,7 +687,7 @@ local function turn(b)
   else
     return
   end
-  if resolveSwitch(b) then return "run" end
+  if b.fled or resolveSwitch(b) then return "run" end
   if b.hero.hp>0 and b.foe.hp>0 then
     Rules.residual(b,b.hero)
     Rules.residual(b,b.foe)
@@ -805,7 +815,8 @@ function Battle:begin(p,kind,options)
     return false
   end
   if kind=="wild" then
-    if options.species then self.foe=self:mon(options.species,options.level,nil,options.form)
+    if options.mon then self.foe=options.mon
+    elseif options.species then self.foe=self:mon(options.species,options.level,nil,options.form)
     else self.foe=self.data:wild(dice(100),options.area,options.method,self.season) end
     if self.foe and options.hidden then self.foe.abilitySlot=3 end
     if self.foe and options.gender and self.foe.gender
@@ -857,6 +868,8 @@ function Battle:begin(p,kind,options)
   self.used={[self.hero]=true}
   self.stages={[self.hero]={},[self.foe]={}}
   Rules.reset(self)
+  self.weather,self.fieldWeather=options.weather,options.weather
+  self.flees,self.fled=options.flees,nil
   self.script=coroutine.create(script)
   resume(self,self)
   return true

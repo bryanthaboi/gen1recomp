@@ -156,7 +156,7 @@ C[0x38] = function(s)
 end
 C[0x4a]=function(s)
   local id,position=s:value(),s:byte()
-  assert(position==0 or position==1,"unsupported dialogue position")
+  assert(position<=2,"unsupported dialogue position")
   s.g.textTop=position==1
   message(s,id,true)
   s.g.textTop=nil
@@ -597,6 +597,9 @@ require("src.core.game5.script.Encounters").install(C)
 require("src.core.game5.script.Members").install(C)
 require("src.core.game5.script.Giveaways").install(C)
 require("src.core.game5.script.Delivery").install(C)
+require("src.core.game5.field.Roamers").install(C)
+require("src.core.game5.field.Weather").install(C)
+require("src.core.game5.script.Storm").install(C)
 require("src.core.game5.script.DayCare").install(C)
 require("src.core.game5.field.GateBoard").install(C)
 require("src.core.game5.audio.Layers").install(C)

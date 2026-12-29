@@ -30,6 +30,8 @@ local Naming = require("src.core.game5.Naming")
 local Options = require("src.core.game5.Options")
 local Scenes = require("src.core.game5.Scenes")
 local Story = require("src.core.game5.Story")
+local UnionPlaza = require("src.core.game5.field.UnionPlaza")
+local UnionRoom = require("src.core.game5.field.UnionRoom")
 local Services = require("src.core.game5.Services")
 local Profile = require("src.core.game5.Profile")
 local Persistence = require("src.core.game5.Persistence")
@@ -427,6 +429,8 @@ function Game5:fight(kind,options)
   self.encounter={trainer=rival,kind=kind}
   Scenes.timed(self,"encounter",rival and Encounter.rivalDuration or Encounter.duration)
   self.encounter=nil
+  options=options or {}
+  if not options.player then options.weather=require("src.core.game5.field.Weather").battle(self) end
   -- No battle view exists when the table has no opponent or the party
   -- has no fit member. Let the calling event handle that result directly.
   if self.battle:begin(options and options.player or self.player,kind,options)==false then
@@ -438,6 +442,7 @@ function Game5:fight(kind,options)
   self.mode = "battle"
   if not (options and options.player) then Lifecycle.battleStarted(self) end
   local result = coroutine.yield()
+  if kind=="wild" and not options.player then require("src.core.game5.field.Roamers").finished(self,self.battle.foe,result) end
   -- The field is rebuilt under black after the 16-tick battle fade.
   Scenes.cover(self,"battle",16,false,118)
   self:scene("field")
@@ -490,6 +495,7 @@ function Game5:interact()
   Lifecycle.interacted(self,kind,x,y)
   if type(kind)=="table" then return self:event(Story.warp,kind) end
   local object=kind~="sign" and self.field.objectAt and self.field:objectAt(self.player,x,y)
+  if object and object.onTalk then return object.onTalk() end
   local function answer() self:event(Story.talk,kind,x,y) end
   if object and object.kind~="sign" then DSWorld.talk(self,object,answer) else answer() end
 end
@@ -497,6 +503,7 @@ end
 function Game5:walk(dir)
   local p = self.player
   p.dir = dir
+  if UnionRoom.leave(self,dir) then return end
   if p.map=="zone:63" then
     local coaster=require("src.core.game5.field.Coaster")
     if coaster.canBoard(self.field,p,dir) then
@@ -864,6 +871,8 @@ local function landed(g,kind,from)
   else appears=rate and rate>0 and math.random(100)<=rate and Repel.allow(g,options) end
   if appears then
     g.steps=0
+    local roamer=require("src.core.game5.field.Roamers").encounter(g)
+    if roamer then options.mon,options.flees,options.paired,options.secondWild=roamer.mon,true,false,nil end
     g:event(Story.wild,options)
     return true
   end
@@ -906,6 +915,7 @@ function Game5:step(dt)
   DSHost.step(self,dt)
   Input:step()
   if self.beside and self.beside(dt) then return end
+  if UnionPlaza.step(self,dt) then return end
   if self.castleDemo then return Scenes.update(self,dt) end
   if self.cruise then
     for _,button in ipairs(keys) do
@@ -1018,6 +1028,7 @@ function Game5:pointer(x,y)
     if not self.dualScreen or not upper then self.musicalTap={x=sx,y=sy} end
     return
   end
+  if self.unionUi and self.mode=="field" then return UnionPlaza.pointer(self,sx,sy,upper) end
   if self.mode=="field" and (upper or not self.dualScreen) then
     if self.touchControls and self.touchControls:near(x,y) then return end
     if not self.dualScreen and sx>216 and sy<28 then
@@ -1137,6 +1148,7 @@ function Game5:reset()
   if self.done then return end
   self.done=true
   self.clock:endFrame()
+  if self.unionRoom then cleanup(UnionPlaza.close,self) end
   if self.credits then releaseCredits(self) end
   if self.musical then releaseMusical(self,true) end
   if self.castleDemo then cleanup(require("src.core.game5.field.CastleDemo").release,self) end

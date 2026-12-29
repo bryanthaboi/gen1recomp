@@ -36,6 +36,7 @@ local function ending(s)
   play(g,"demo",resources)
   Scenes.timed(g,"creditWait",61/60)
   Clear.home(s)
+  require("src.core.game5.field.Roamers").revive(g)
   local lifecycle=require("src.core.game5.Lifecycle")
   for attempt=1,8 do
     local saved,reason=lifecycle.firstClear(g)

@@ -14,6 +14,7 @@ local GameViewport = require("src.render.GameViewport")
 local Scenes = require("src.core.game5.Scenes")
 local Arrival = require("src.core.game5.Arrival")
 local Gift = require("src.core.game5.Gift")
+local UnionPlaza = require("src.core.game5.field.UnionPlaza")
 local View = {}
 local floor, sin = math.floor, math.sin
 local white, black = {1,1,1}, {0,0,0}
@@ -409,7 +410,7 @@ local function application(g)
   elseif m=="menu" or m=="field" and g.menu.closeAt then g.menu:draw(p,g.time)
   elseif m=="options" then g.options:draw(p,g.time)
   elseif m=="party" then
-    g.battle:drawParty(p,g.cursor,g.time,g.usingPotion and g.text:get(157,13) or "A Lead   Select More")
+    g.battle:drawParty(p,g.cursor,g.time,g.partyPrompt or g.usingPotion and g.text:get(157,13) or "A Lead   Select More")
   elseif m=="services" then require("src.core.game5.menu.Services").draw(g)
   elseif m=="bag" then inventory(g)
   elseif m=="dex" and g.dex then require("src.core.game5.Dex").draw(g)
@@ -511,6 +512,7 @@ local function render(g,target,index)
   lg.setColor(white)
   lg.scale(2,2)
   screen(g,index)
+  if g.unionRoom then UnionPlaza.draw(g,index) end
   local bright,alpha=Scenes.brightness(g)
   if g.mode=="takeball" then
     bright,alpha=true,math.max(0,math.min(8,floor(((g.time-g.since)*60-57)/3)))/8

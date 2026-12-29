@@ -71,6 +71,10 @@ function Services.visit(g,now)
   if s.strength~=p.map then s.strength=nil end
   local z=g.field.zone and g.field:zone(p.map)
   if not z or not z.warps then return end
+  -- Overlay 10 +0x9204 runs on every change of zone.
+  if g.roamZone and g.roamZone~=z.id then require("src.core.game5.field.Roamers").moveAll(g) end
+  g.roamZone=z.id
+  if g.weather and g.weather.map~=p.map then g.weather=nil end
   BlackCity.visit(g,z.id,os.date("*t",p.clock.last))
   if destination(g.field,z) then s.visited[z.id]=true end
   if z.matrix.owners or not z.encounter then
@@ -273,7 +277,9 @@ function Services.interact(g,kind,x,y)
     local desk=require("src.core.game5.activities.Desk")
     if desk.interact(g,state(p),field:zone(p.map).id,obj) then return true end
   end
-  if obj and obj.script==2100 then
+  if obj and obj.script==2101 then
+    require("src.core.game5.field.UnionRoom").reception(g)
+  elseif obj and obj.script==2100 then
     local function line(id)
       return g.text:get(346,id,true):gsub("{be01:0}\n?","\f"):gsub("\f$","")
     end
@@ -338,6 +344,7 @@ function Services.valid(p,battle,field)
     return false
   end
   if s.tickets~=nil and not require("src.core.game5.script.Giveaways").valid(s.tickets) then return false end
+  if s.roamers~=nil and not require("src.core.game5.field.Roamers").valid(s.roamers,battle) then return false end
   if s.city~=nil and not BlackCity.valid(s.city) then return false end
   for _,key in ipairs({"signs","warps"}) do
     if s[key]~=nil and type(s[key])~="table" then return false end

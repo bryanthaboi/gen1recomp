@@ -12,6 +12,14 @@ local function count(p,id)
 end
 
 function Balls.count(b) return count(b.p,b.ballId or 4) end
+function Balls.list(p)
+  local out={}
+  for _,id in ipairs(order) do
+    local n=count(p,id)
+    if n>0 then out[#out+1]={id=id,count=n} end
+  end
+  return out
+end
 function Balls.valid(id)
   for _,ball in ipairs(order) do if ball==id then return true end end
   return false

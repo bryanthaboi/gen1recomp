@@ -125,7 +125,7 @@ end
 | `content` | `strings`, `screens` | `strings`, `screens` |
 | [`mod.ui`](#mod-screens) | Every widget, `push` and the list helpers | Same |
 | [`world`](#world-calls) | Every call except `replaceBlock` and `activeBlockAt` | Same |
-| `battle` | `snapshot`, limited `submit` | `snapshot` |
+| `battle` | `snapshot`, limited `submit` | Same |
 | `mod.save` | Embedded in the save slot | Embedded in the save slot |
 | `mod.storage` | Active adventure and title selection | Active adventure only |
 | [Engine events](#events) | 53 | 50 |
@@ -463,16 +463,18 @@ across many frames.
   to the player, odd IDs to the enemy. Empty positions can be skipped.
   Rows include `side, species, name, level, hp, maxHp, active`. Command
   moves include `slot, id, name, pp, maxPp`.
-- HeartGold adds `turn, catchable, party, items, targets` and optional
-  `message` lines. Items list balls. Battlers include `stages, absent` and
-  a `partyIndex` where known. Moves add `type, power, accuracy, disabled`.
-  A catching tutorial has `kind = "oldman"` and rejects commands.
+- Both add `turn, catchable, party, items, targets` and optional
+  `message` lines. Items list balls. Battlers include `stages, status,
+  absent`, and HeartGold a `partyIndex` where known. Moves add `type, power,
+  accuracy, disabled`. A catching tutorial has `kind = "oldman"` and rejects
+  commands.
 - Black adds `format` (`single`, `double`, `triple` or `rotation`) and
   numeric `speciesId` on battlers. Only player battlers expose moves.
-  `submit` returns `nil, reason`. Both games report `menu`, `moves`,
-  `target`, `party` or `locked` prompts. HeartGold can also report `advance`.
+  Triple battles use the IDs 0 to 5. Both games report `menu`, `moves`,
+  `target`, `party` or `locked` prompts. A rotation battle also
+  asks `target` for the Pokémon that turns to the front. HeartGold can also report `advance`.
 
-HeartGold accepts a plain table in `mod.battle:submit(intent)`. Include a
+Both games accept a plain table in `mod.battle:submit(intent)`. Include a
 positive integer `id` that increases with every accepted command and the
 latest snapshot's `revision`. Send one command, then read a fresh snapshot.
 

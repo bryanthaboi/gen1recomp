@@ -192,6 +192,7 @@ function Postgame.ending(s)
   s.limit.clearMode = nil
   s.limit.hadSecondClear = nil
   assert(p.flags[0x960] and p.flags[0x97B] and s.limit.home, "incomplete return event")
+  require("src.core.game5.field.Roamers").revive(g)
   -- Clear zone 145's ceremony actor pose so repeat Hall of Fame visits start
   -- Alder at the cartridge coordinates instead of walking past the top edge.
   if p.services and p.services.objects then p.services.objects["zone:145"] = nil end

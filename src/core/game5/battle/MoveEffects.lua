@@ -350,7 +350,7 @@ function M.status(b,source,target,move)
   local f=side(b,source)
   if weather[e] then
     if b.weather==weather[e] then return false end
-    b.weather,b.weatherTurns=weather[e],5
+    b.weather,b.weatherTurns,b.fieldWeather=weather[e],5,nil
   elseif screens[e] then
     if f[screens[e]] then return false end
     f[screens[e]]=e==225 and 4 or 5
@@ -468,7 +468,7 @@ function M.tick(b)
     s.endure,s.hurt,s.taken,s.acted=nil,nil,nil,nil
   end
   countdown(b,"weatherTurns")
-  if not b.weatherTurns then b.weather=nil end
+  if not b.weatherTurns and b.weather~=b.fieldWeather then b.weather=nil end
   for _,f in ipairs(b.sides or {}) do
     for _,key in pairs(screens) do countdown(f,key) end
     f.pass=nil

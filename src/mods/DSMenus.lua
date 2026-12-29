@@ -22,8 +22,10 @@ function DSMenus.moveNumber(game, id)
   return ok and number or nil
 end
 
+function DSMenus.wantsParty(game) return live(game) and Runtime.wantsHook("ui.party.submenu") end
+
 function DSMenus.party(game, rows, mon, runs)
-  if not (live(game) and Runtime.wantsHook("ui.party.submenu")) then return end
+  if not DSMenus.wantsParty(game) then return end
   local items, native = {}, {}
   for i, row in ipairs(rows) do
     local move = row.move and DSRecords.id(row.move, "move", game.mods.generation, game.data)
