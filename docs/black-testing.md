@@ -228,6 +228,12 @@ shortcut directly from source and packaged builds.
   rewards. Battle results were scripted. A separate roster check tried
   every listed first pick across the 190 Super Train opponents and
   both bosses. The ordinary train checks also covered BP exchange.
+  Multi Train checks covered both partners, all 21 cars, the boss
+  pairs, reloads and a full battle after the player's own team fell.
+  Battle Video checks recorded nine full battles across the three
+  formats and fought each again to the same result, then watched,
+  quit, reloaded and deleted a video. A muted LÖVE run boarded with
+  Hilda, won a car, recorded it and played it back on dual screens.
   At Nimbasa Theater, prepared profiles covered [Musical](black-musical.md)
   rehearsal and all four shows. Keyboard and touch checks with Pignite
   covered last-tick Appeals, interrupted bonuses, cancellation, and
@@ -263,8 +269,7 @@ shortcut directly from source and packaged builds.
   untouched.
 * **Offline vs linked features.** Second-console local wireless, Union
   Room, IR Trade, Xtransceiver, Entralink missions, Pass Powers, live
-  transfer receiving, Battle Subway Multi Train and Battle
-  Videos, full Musical choreography, audience reviews, photos and online
+  transfer receiving, wireless Multi Train partners, full Musical choreography, audience reviews, photos and online
   services are not yet implemented.
 * **Unrendered battle art checks.** Arceus's `16` alternate form
   palettes (`a/0/0/4`) are verified by LuaJIT palette and asset-read

@@ -11,6 +11,7 @@ end
 local function useItem(g,id,switchPage)
   local Inventory=require("src.core.game5.Inventory")
   local p,data=g.player,g.battle.data
+  if id==465 then return require("src.core.game5.Recorder").open(g) end
   if id==78 then return require("src.core.game5.Services").escape(g) end
   local Repel=require("src.core.game5.Repel")
   if Repel.isItem(id) then return Repel.use(g,id) end

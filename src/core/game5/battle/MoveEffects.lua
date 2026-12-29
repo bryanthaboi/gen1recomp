@@ -1,6 +1,7 @@
 -- Effect numbers and packed hit counts come from a/0/2/1. Keep move rows
 -- immutable. State shared by a side survives switching, stages do not.
 local Gear=require("src.core.game5.battle.Gear")
+local dice=require("src.core.game5.battle.Random").dice
 local floor,max,min=math.floor,math.max,math.min
 local weather={[115]="sand",[136]="rain",[137]="sun",[164]="hail"}
 local element={sand=5,rain=10,sun=9,hail=14}
@@ -38,7 +39,7 @@ local function hidden(mon,move)
 end
 
 local function magnitude()
-  local n=math.random(100)
+  local n=dice(100)
   return n<=5 and 10 or n<=15 and 30 or n<=35 and 50 or n<=65 and 70
     or n<=85 and 90 or n<=95 and 110 or 150
 end
@@ -63,7 +64,7 @@ local function assist(b,source)
       end
     end
   end
-  if #pool>0 then return pool[math.random(#pool)] end
+  if #pool>0 then return pool[dice(#pool)] end
 end
 
 local function active(b,mon)
@@ -199,10 +200,10 @@ function Rules.hits(b,source,move)
   if hi<=lo then return max(1,lo) end
   if Rules.ability(b,source)==92 then return hi end
   if packed==82 then
-    local n=math.random(8)
+    local n=dice(8)
     return n<=3 and 2 or n<=6 and 3 or n-3
   end
-  return math.random(lo,hi)
+  return dice(lo,hi)
 end
 
 function M.reach(b,target,move)
@@ -262,7 +263,7 @@ function Rules.damage(b,source,target,move,amount)
   elseif e==40 then amount=max(1,floor(target.hp/2))
   elseif e==41 then amount=40
   elseif e==87 then amount=source.level
-  elseif e==88 then amount=max(1,floor(source.level*math.random(5,15)/10))
+  elseif e==88 then amount=max(1,floor(source.level*dice(5,15)/10))
   elseif e==130 then amount=20
   elseif e==189 then amount=max(0,target.hp-source.hp) end
   if t.substitute and source~=target then
@@ -421,7 +422,7 @@ function M.afterHit(b,source,target,move,blocked,damage)
     elseif e==171 and target.status==1 or e==217 and target.status==2 then
       target.status,target.sleepTurns=nil,nil
     elseif (e==42 or e==261) and not t.bind then
-      t.boundBy,t.bind=source,math.random(move.minTurns,move.maxTurns)-1
+      t.boundBy,t.bind=source,dice(move.minTurns,move.maxTurns)-1
     end
   end
 end

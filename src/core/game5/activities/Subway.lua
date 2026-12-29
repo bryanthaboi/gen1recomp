@@ -1,12 +1,16 @@
--- Local single and double trains. Save a level-50 copy of the entrants.
+-- Local single, double and multi trains. Save a level-50 copy of the entrants.
 -- Each battle receives another copy so temporary changes never reach a
 -- trainer's original party or carry over to the next car.
 local Binary=require("src.import.gen5.Binary")
 local Inventory=require("src.core.game5.Inventory")
+local Recording=require("src.core.game5.battle.Recording")
 local Subway={}
-local sizes={[67]=3,[68]=3,[69]=4,[70]=4}
-local qualifying={[68]=67,[70]=69}
+local sizes={[67]=3,[68]=3,[69]=4,[70]=4,[71]=2,[72]=2}
+local qualifying={[68]=67,[70]=69,[72]=71}
 local bosses={[67]=307,[68]=308,[69]=309,[70]=310}
+-- Overlay 21 +0x021cbe26: the second boss of each pair is Ingo.
+local pairsOfBosses={[71]={312,311},[72]={314,313}}
+local recorder=465
 
 -- Gear Station rule records a/1/0/5 members 20 and 21 use the same
 -- exclusion masks at +10 and +92. Species restrictions cover all forms.
@@ -21,6 +25,10 @@ end
 function Subway.limit(platform)
   if sizes[platform] then return qualifying[platform] and 65535 or 21 end
 end
+
+-- Runs that replay their draw after Rest. Ordinary Single and Double
+-- challenges draw a new opponent instead and hold no seed.
+local function seeded(platform) return platform==71 or qualifying[platform]~=nil end
 
 local function copy(t)
   local out={}
@@ -73,17 +81,29 @@ local function train(data,mon,mask)
   mon.hp=mon.maxHp
 end
 
+function Subway.trainer(source,id,platform)
+  local r=Binary.reader(source.cart:member("a/2/1/5",id))
+  return {id=id,name=source.text:get(11,id-1),class=r.u16(0),quotes={},party={},
+    format=sizes[platform]==3 and 0 or 1},r
+end
+
+local function named(team,mon)
+  for _,other in ipairs(team) do if other.id==mon.id then return true end end
+end
+
 -- a/2/1/5 gives the class followed by a list of set IDs. A set contains
 -- species, four moves, a training mask, nature, held item and form.
-local function opponent(g,id,platform,draw,iv)
-  local r=Binary.reader(g.cart:member("a/2/1/5",id))
+-- Overlay 10 +0x02168924 also keeps clear of the team beside this one,
+-- giving up on distinct items after 50 clashes.
+local function opponent(g,id,platform,draw,iv,beside)
+  local trainer,r=Subway.trainer(g,id,platform)
   local data=g.battle.data
   local count=r.u16(2)
   assert(count<=512 and r.size==4+2*count,"Bad Subway roster")
-  local trainer={id=id,name=g.text:get(11,id-1),class=r.u16(0),quotes={},party={},
-    format=sizes[platform]==3 and 0 or 1}
+  beside=beside or {}
   local pool={}
   for i=1,count do pool[i]=r.u16(2+2*i) end
+  local clashes={}
   while #pool>0 and #trainer.party<sizes[platform] do
     local set=table.remove(pool,draw(#pool))
     local row=Binary.reader(g.cart:member("a/2/1/4",set))
@@ -97,7 +117,12 @@ local function opponent(g,id,platform,draw,iv)
       if move~=0 then mon.moves[#mon.moves+1]={id=move,pp=data:move(move).pp} end
     end
     assert(data:valid(mon),"Bad Subway team member")
-    if not duplicate(trainer.party,mon) then trainer.party[#trainer.party+1]=mon end
+    if not duplicate(trainer.party,mon) and not duplicate(beside,mon) then trainer.party[#trainer.party+1]=mon
+    else clashes[#clashes+1]=mon end
+  end
+  for _,mon in ipairs(clashes) do
+    if #trainer.party==sizes[platform] then break end
+    if not named(trainer.party,mon) and not named(beside,mon) then trainer.party[#trainer.party+1]=mon end
   end
   assert(#trainer.party==sizes[platform],"Incomplete Subway team")
   return trainer
@@ -106,10 +131,17 @@ end
 -- Overlay 21 +0x43e90 selects six opponents and a separate last car.
 -- +0x534e4 and +0x534f4 are zero-based. Trainer archive member 0 is
 -- reserved. From set five onward both draws use trainers 201..300.
+local ordinaryPools={{1,50,51,70},{31,70,71,90},{51,110}}
 local superPools={{111,160,161,180},{141,180,181,200},
   {161,200,201,220},{181,220,221,240},{201,300,201,300}}
 
-local function superOpponent(g,run)
+-- Overlay 10 +0x136dc, indexed by the zero-based trainer number.
+local function potential(id)
+  return id<=50 and 3 or id<=70 and 6 or id<=90 and 9 or id<=110 and 12 or id<=160 and 15
+    or id<=180 and 18 or id<=200 and 21 or 31
+end
+
+local function seededOpponent(g,run)
   -- Keep the local draw reproducible after Rest or an interrupted fight.
   -- Replay at most seven picks, without changing the battle RNG.
   local seed=run.seed
@@ -118,30 +150,34 @@ local function superOpponent(g,run)
     return seed%count+1
   end
   local group=math.floor(run.wins/7)+1
-  local pool=superPools[math.min(group,#superPools)]
-  local seen,id={}
+  local pools=qualifying[run.platform] and superPools or ordinaryPools
+  local pool=pools[math.min(group,#pools)]
+  local pair=pairsOfBosses[run.platform]
+  local finale=qualifying[run.platform] and 7 or 3
+  local seen,ids={}
   for car=1,run.wins%7+1 do
-    if car==7 and group==7 then
-      id=bosses[run.platform]
-    else
+    ids={}
+    if car==7 and group==finale then ids=pair or {bosses[run.platform]} end
+    while #ids<(pair and 2 or 1) do
       local start=car==7 and 3 or 1
       local choices={}
       for i=pool[start],pool[start+1] do
         if not seen[i] then choices[#choices+1]=i end
       end
-      id=choices[draw(#choices)]
-      seen[id]=true
+      local id=choices[draw(#choices)]
+      ids[#ids+1],seen[id]=id,true
     end
   end
-  -- Overlay 10 +0x136dc, indexed by the zero-based trainer number.
-  local iv=id<=160 and 15 or id<=180 and 18 or id<=200 and 21 or 31
-  local trainer=opponent(g,id,run.platform,draw,iv)
+  local trainer=opponent(g,ids[1],run.platform,draw,potential(ids[1]))
+  if pair then
+    trainer.second=opponent(g,ids[2],run.platform,draw,potential(ids[2]),trainer.party)
+  end
   trainer.car=run.wins+1
   return trainer
 end
 
 local function nextOpponent(g,run)
-  if qualifying[run.platform] then return superOpponent(g,run) end
+  if seeded(run.platform) then return seededOpponent(g,run) end
   -- The three opening roster groups use sets 1..66, 67..132 and 133..170.
   local id
   if run.wins==20 then id=bosses[run.platform]
@@ -151,21 +187,38 @@ local function nextOpponent(g,run)
   return opponent(g,id,run.platform,math.random)
 end
 
+local missing="Missing or damaged Battle Subway data. Please re-import Black."
 function Subway.next(g,run)
   local ok,result=pcall(nextOpponent,g,run)
-  if not ok then return nil,"Missing or damaged Battle Subway data. Please re-import Black." end
+  if not ok then return nil,missing end
   return result
+end
+
+-- Overlay 21 +0x021c9934: Hilda partners a boy and Hilbert a girl.
+-- Style 1 is attack, 2 defense and 3 balance.
+function Subway.partner(g,team,style)
+  local id=(g.player.gender=="girl" and 300 or 303)+style
+  local ok,result=pcall(opponent,g,id,71,math.random,potential(id),team)
+  if not ok then return nil,missing end
+  return {id=id,party=result.party}
 end
 
 function Subway.car(g,state,trainer)
   local run=assert(state.run)
   local super=qualifying[run.platform]
-  if super and trainer.car~=run.wins+1 then return "stop" end
+  if seeded(run.platform) and trainer.car~=run.wins+1 then return "stop" end
   local party=g.player.party
   g.player.party=copy(run.team)
-  local ok,result=pcall(g.fight,g,"trainer",{facilityTrainer=trainer})
+  local options={facilityTrainer=trainer,facilityPartner=trainer.second}
+  if run.partner then
+    options.allyTrainer=Subway.trainer(g,run.partner.id,run.platform)
+    options.allyTrainer.party=copy(run.partner.party)
+  end
+  options.tape=Recording.start(g.player,run.platform,run.wins+1,options)
+  local ok,result=pcall(g.fight,g,"trainer",options)
   g.player.party=party
   if not ok then error(result) end
+  g.lastBattle=options.tape.done
   if result=="lose" then state.run=nil return "lose" end
   if result~="win" then return "stop" end
   run.wins=run.wins+1
@@ -177,8 +230,8 @@ function Subway.car(g,state,trainer)
     -- Overlay 21 +0x41f54 overrides the set payout (+0x52ddc) once
     -- for the boss. The challenge continues after the seventh set.
     award=run.wins==49 and 30 or math.min(10,4+run.wins/7)
-    run.seed=math.random(1,2147483646)
   end
+  if seeded(run.platform) then run.seed=math.random(1,2147483646) end
   award=math.min(9999-state.points,award)
   state.points=state.points+award
   return "set",award
@@ -195,14 +248,77 @@ local function choose(g,title,options)
   return require("src.core.game5.menu.Services").choose(g,title,options)
 end
 
+-- The banks print a name in slot 0100 and numbers in slots 02xx.
+local function line(g,bank,id,...)
+  local values={...}
+  return (g.text:get(bank,id,true):gsub("{be01:0}\n?","\f"):gsub("{be00:0}",""):gsub("\f$","")
+    :gsub("{0100:0}",function() return g.player.name end)
+    :gsub("{02%x%x:(%d+)}",function(n) return tostring(values[tonumber(n)+1]) end))
+end
+
+-- Bank 9 holds the platform's lines. Each pair is Hilbert's, then Hilda's.
+local function meet(g,state,team)
+  local other=g.player.gender=="girl" and 0 or 1
+  g:say(line(g,9,(state.met and 67 or 65)+other))
+  g:say(line(g,9,69+other))
+  local style=choose(g,g.text:get(11,302+other*3-1),{line(g,9,71),line(g,9,72),line(g,9,73)})
+  if not style then g:say(line(g,9,80+other)) return end
+  local partner,err=Subway.partner(g,team,style)
+  if not partner then g:say(err) return end
+  g:say(line(g,9,73+style+other*3))
+  return partner
+end
+
+-- One Battle Video is kept, as on the cartridge. Bank 80 asks before an
+-- older one is replaced.
+local function record(g,state)
+  if not g.lastBattle then return g:say(g.text:get(19,15)) end
+  if state.video and not g:ask(line(g,80,8)) then return end
+  local old=state.video
+  state.video=g.lastBattle
+  if save(g,function() state.video=old end) then
+    g.lastBattle=nil
+    g:say(line(g,80,13))
+  end
+end
+
+local function offerRecord(g,state)
+  if g.lastBattle and Inventory.count(g.player,recorder)>0 and g:ask(line(g,80,14)) then record(g,state) end
+end
+
+-- The menu between cars. Returns true to go on to the next one.
+local function between(g,state)
+  while true do
+    local rows,acts={line(g,80,1)},{"continue"}
+    if g.lastBattle and Inventory.count(g.player,recorder)>0 then
+      rows[2],acts[2]=line(g,80,2),"record"
+    end
+    rows[#rows+1],acts[#acts+1]=line(g,80,3),"rest"
+    rows[#rows+1],acts[#acts+1]=line(g,80,4),"retire"
+    local act=acts[choose(g,"Streak  "..state.run.wins,rows)]
+    if act=="continue" then return true end
+    if act=="record" then record(g,state)
+    elseif act=="retire" then
+      if g:ask(line(g,80,5)) then
+        local run=state.run
+        state.run=nil
+        save(g,function() state.run=run end)
+        return
+      end
+    else return end
+  end
+end
+
 function Subway.board(g,state,platform)
   local run=state.run
   local required=qualifying[platform]
   if required then
     -- Member 882 checks the story clear flag and this save's matching
     -- normal challenge independently for Single and Double.
-    if not g.player.flags[0x960] then return g:say("Enter the Hall of Fame first.") end
+    local multi=platform==72
+    if not g.player.flags[0x960] then return g:say(multi and line(g,9,99) or "Enter the Hall of Fame first.") end
     if state.best[required]~=21 then
+      if multi then return g:say(line(g,9,10)) end
       return g:say(required==67 and "Beat the Single Train boss first." or "Beat the Double Train boss first.")
     end
   end
@@ -230,16 +346,23 @@ function Subway.board(g,state,platform)
     local team,err=Subway.team(g.battle.data,g.player,platform,slots)
     if not team then return g:say(err) end
     run={platform=platform,team=team,wins=0}
-    if required then run.seed=math.random(1,2147483646) end
+    if seeded(platform) then run.seed=math.random(1,2147483646) end
+    if pairsOfBosses[platform] then
+      run.partner=meet(g,state,team)
+      if not run.partner then return end
+    end
   end
   local trainer,err=Subway.next(g,run)
   if not trainer then return g:say(err) end
   if not state.run then
     if not g:ask("Save and board the train?") then return end
     state.run=run
-    if not save(g,function() state.run=nil end) then return end
+    local met=state.met
+    state.met=run.partner and true or met
+    if not save(g,function() state.run,state.met=nil,met end) then return end
   end
   while trainer do
+    g.lastBattle=nil
     local wins,seed,best,bp=run.wins,run.seed,state.best[platform],state.points
     local result,points=Subway.car(g,state,trainer)
     if result=="stop" then return end
@@ -248,11 +371,19 @@ function Subway.board(g,state,platform)
     end) then return end
     if result=="lose" then
       g:say("Your winning streak has ended.")
+      offerRecord(g,state)
       return
     end
     if points then g:say("You earned "..points.." BP.") end
-    if not state.run then return end
-    if choose(g,"Streak  "..run.wins,{"Continue","Rest"})~=1 then return end
+    if not state.run then
+      if run.partner then
+        g:say(line(g,9,g.player.gender=="girl" and 95 or 96))
+        if best~=21 and g.player.flags[0x960] then g:say(line(g,81,7)) end
+      end
+      offerRecord(g,state)
+      return
+    end
+    if not between(g,state) then return end
     trainer,err=Subway.next(g,run)
     if not trainer then return g:say(err) end
   end
@@ -276,7 +407,8 @@ function Subway.valid(state,battle)
     or #run.team~=sizes[run.platform] or type(run.wins)~="number"
     or run.wins%1~=0 or run.wins<0 or run.wins>=Subway.limit(run.platform) then return false end
   local required=qualifying[run.platform]
-  if required and (state.best[required]~=21 or (state.best[run.platform] or 0)<run.wins
+  if required and state.best[required]~=21 then return false end
+  if seeded(run.platform) and ((state.best[run.platform] or 0)<run.wins
     or type(run.seed)~="number" or run.seed%1~=0 or run.seed<1 or run.seed>=2147483647) then return false end
   local seen={}
   for slot in pairs(run.team) do
@@ -290,7 +422,19 @@ function Subway.valid(state,battle)
       or duplicate(seen,mon) then return false end
     seen[#seen+1]=mon
   end
+  local partner=run.partner
+  if not pairsOfBosses[run.platform] then return partner==nil end
+  if type(partner)~="table" or type(partner.id)~="number" or partner.id%1~=0 or partner.id<301 or partner.id>306
+    or type(partner.party)~="table" or #partner.party~=sizes[run.platform] then return false end
+  for slot in pairs(partner.party) do
+    if type(slot)~="number" or slot%1~=0 or slot<1 or slot>#partner.party then return false end
+  end
+  for _,mon in ipairs(partner.party) do
+    if not battle:valid(mon) or mon.level~=50 or named(seen,mon) then return false end
+    seen[#seen+1]=mon
+  end
   return true
 end
 
+Subway.line=line
 return Subway

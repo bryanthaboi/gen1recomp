@@ -390,14 +390,14 @@ function Game5:fight(kind,options)
   self.encounter=nil
   -- No battle view exists when the table has no opponent or the party
   -- has no fit member. Let the calling event handle that result directly.
-  if self.battle:begin(self.player,kind,options)==false then
+  if self.battle:begin(options and options.player or self.player,kind,options)==false then
     self:scene("field")
     Scenes.reveal(self,4)
     return self.battle.result
   end
   Scenes.reveal(self,rival and 24 or 20,not rival)
   self.mode = "battle"
-  Lifecycle.battleStarted(self)
+  if not (options and options.player) then Lifecycle.battleStarted(self) end
   local result = coroutine.yield()
   -- The field is rebuilt under black after the 16-tick battle fade.
   Scenes.cover(self,"battle",16,false,118)

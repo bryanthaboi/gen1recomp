@@ -545,7 +545,15 @@ function Controls:lower(b,time)
   g.setColor(white)
 end
 
+-- Playback answers its own prompts. Only this key ends a Battle Video.
+function Controls:quit()
+  self.keys=self.keys or require("src.core.game5.menu.Buttons").new(self.cart,self.view.font)
+  self.keys:draw(self.view.battle:msg(5,4),184,0,72,false,true)
+  love.graphics.setColor(white)
+end
+
 function Controls:tap(b,x,y,dual)
+  if b.tape and b.tape.playing then return b:press(x>=184 and y<24 and "b" or "a") end
   b.showCursor=false
   if b.mode=="message" then b:press("a") return end
   if not b.script then return end
