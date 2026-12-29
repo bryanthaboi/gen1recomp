@@ -130,7 +130,7 @@ function Game5:init(cart, options)
   self.options = Options.new(cart,self.font,self.small)
   self.battle.audio, self.menu.audio = self.audio, self.audio
   self.naming.audio, self.options.audio = self.audio, self.audio
-  self.input:init(true)
+  self.input:init(true,true)
   self.input:applyBindings(options.bindings)
   self:scene("opening")
 end
@@ -1055,7 +1055,13 @@ function Game5:step(dt)
   for _,button in ipairs(keys) do
     if Input:wasPressed(button) then key=button break end
   end
-  if self.extraKey then key,self.extraKey=key or self.extraKey,nil end
+  if not key then
+    if Input:wasPressed("y") then key="y"
+    elseif Input:wasPressed("x") and self.mode=="words" then key="x"
+    elseif Input:wasPressed("x") and not Input:isDown("select") and (self.mode=="field" or self.mode=="menu") then
+      key="start"
+    end
+  end
   -- The B press can arrive in the same frame as the tap it modifies.
   if key=="b" and self.route and self.route.running and self.route.index==1 then key=nil end
   if self.motion then
@@ -1076,6 +1082,7 @@ function Game5:step(dt)
   if not self.motion and self.pending then key,self.pending=self.pending,nil end
   -- A held/repeated button must not steal time from battle effects.
   -- Consume it in the current state before advancing the fixed clock.
+  if self.mode=="battle" then self.battle.hurry=Input:isDown("a") or Input:isDown("b") end
   if key and self.mode=="battle" and self.battle.mode=="message" then
     self:press(key)
     if self.mode=="battle" then
@@ -1090,6 +1097,13 @@ function Game5:step(dt)
   if key then
     self.pendingTap=nil
     Route.cancel(self)
+    -- The first button only brings up the cursor.
+    local b=self.battle
+    if self.mode=="battle" and b.mode=="commands" and not b.showCursor and key~="start" and key~="select"
+      and not (b.tape and b.tape.playing) then
+      b.showCursor=true
+      return
+    end
     return self:press(key)
   elseif self.pendingTap and not self.motion then
     local pos=self.pendingTap
@@ -1225,7 +1239,6 @@ function Game5:keypressed(key,isrepeat)
       return self:exportSave()
     end
     if key=="f6" then return self:toggleScreens() end
-    if key=="y" then self.extraKey=not isrepeat and key or nil return end
     local hot=Input.hotkeyKey(key)
     if hot=="1" or hot=="0" then
       return self:_cycleSpeed(hot=="1" and 1 or -1)
@@ -1245,18 +1258,6 @@ function Game5:joystickremoved()
   if self.touchControls then self.touchControls:joystickremoved() end
 end
 for name,handler in pairs(require("src.core.ds.Controls")) do Game5[name]=handler end
-local gamepad=Game5.gamepadpressed
-function Game5:gamepadpressed(joystick,button)
-  if not Input.captureArmed and not (Input.padBindings and Input.padBindings[button])
-    then
-    local place=require("src.core.GamepadMap").mapLauncherButton(button)
-    if place=="y" then self.extraKey="y"
-    elseif place=="x" and not Input:isDown("select") and (self.mode=="field" or self.mode=="menu") then
-      self.extraKey="start"
-    end
-  end
-  return gamepad(self,joystick,button)
-end
 function Game5:mousemoved(x,y)
   if love.mouse.isDown(1) then drag(self,x,y) end
 end
@@ -1269,7 +1270,7 @@ function Game5:focus(f)
   self.paused=not f and not os.getenv("POKEPORT_DRIVER")
   if self.paused then DeferredWrite.flush("options") end
   self.audio:pause(self.paused)
-  self.pending,self.skinSpeed,self.pendingTap,self.musicalTap,self.extraKey=nil,nil,nil,nil,nil
+  self.pending,self.skinSpeed,self.pendingTap,self.musicalTap=nil,nil,nil,nil
   Route.cancel(self)
   if self.touchControls then self.touchControls:reset() end
   Input:reset()

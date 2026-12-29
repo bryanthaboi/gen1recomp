@@ -240,18 +240,19 @@ return function(game,P)
     P.box()
     point(pc,TRAY);P.box("z")
     local wanted={}
-    for _,mon in ipairs(team) do wanted[mon.pid]=true end
+    local function who(mon) return mon.species.."/"..mon.pid end
+    for _,mon in ipairs(team) do wanted[who(mon)]=true end
     for _,mon in ipairs(team) do
       local out,slot=nil,nil
-      for i,one in ipairs(p.party) do if not wanted[one.pid] then out=i end end
-      for at,one in pairs(store.slots) do if one.pid==mon.pid then slot=at-1 end end
+      for i,one in ipairs(p.party) do if not wanted[who(one)] then out=i end end
+      for at,one in pairs(store.slots) do if who(one)==who(mon) then slot=at-1 end end
       if slot then
         openBox(pc,math.floor(slot/30))
         carry(pc,slot%30,PARTY+(#p.party==6 and assert(out,"Room in the party")-1 or #p.party))
       end
     end
     for i=#p.party,1,-1 do
-      if not wanted[p.party[i].pid] then
+      if not wanted[who(p.party[i])] then
         local free
         for at=29,0,-1 do if not store:inBox(store.active,at) then free=at end end
         carry(pc,PARTY+i-1,assert(free,"Room in the Box"))

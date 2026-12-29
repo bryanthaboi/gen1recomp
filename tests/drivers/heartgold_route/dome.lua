@@ -162,7 +162,7 @@ return function(game,P)
       for _=1,4 do if game.pc then break end;P.tap("z");for _=1,20 do P.tick() end end
       local m=assert(game.pc,"The Apricorn Box")
       for _=1,40 do P.tick() end
-      for _=1,12 do if not m.message then break end;key("z");for _=1,20 do P.tick() end end
+      for _=1,90 do if not m.message then break end;key("z");for _=1,20 do P.tick() end end
       done(m)
     end
     box(function(m)

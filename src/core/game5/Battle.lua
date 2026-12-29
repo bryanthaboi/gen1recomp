@@ -4,6 +4,8 @@ local DSMenus = require("src.mods.DSMenus")
 local Data = require("src.core.game5.battle.Data")
 local Sound = require("src.core.game5.battle.Sound")
 local Motion = require("src.core.game5.battle.Motion")
+local Message = require("src.core.game5.battle.Message")
+local Gauge = require("src.core.game5.battle.Gauge")
 local Arena = require("src.core.game5.battle.Arena")
 local Theme = require("src.core.game5.battle.Theme")
 local Timing = require("src.core.game5.battle.Timing")
@@ -93,33 +95,59 @@ local function gaugeMusic(b)
   DSHooks.alarm(b,red,function(on) siren(b,on) end)
 end
 
--- The battle client prints the announcement before starting the effect
--- script. Keep the effect's clock at zero on the first frame of the pan.
--- The shorter wait is for advancing text, never for cutting an effect off.
+-- The announcement prints before the effect starts, which is time zero.
+-- A duration of zero waits for a button.
 local function playback(b,e)
-  if not e then return 0 end
+  if not e then return b.printed+Message.next/60 end
   local kind=e.kind
   if e.target then e.back=e.target==b.hero end
   if e.move then
-    e.lead=b.p.noScene and 30/60 or 126/60
-    return Timing.duration(e,b.p.noScene)
+    e.lead=not e.again and b.printed+Message.action/60 or nil
+    local blink=e.kind=="hit" and Timing.impact(e,b.p.noScene) or 0
+    return math.max(Timing.duration(e,b.p.noScene),blink+Gauge.drain(e)/60)
   end
-  if kind=="enter" and not e.firstThrow and not e.wild then e.lead=Motion.foeLead end
+  if kind=="enter" and not e.firstThrow and not e.wild then e.lead=b.printed+(Message.ball+(e.back and Message.own or 0))/60 end
+  if kind=="faint" then e.lead=b.printed+Message.faint/60 end
+  if kind=="menu" then return e.wait/60 end
   if Tutorial[kind] then return Tutorial[kind].duration/60 end
   if kind=="throw" then
-    e.lead=126/60
+    e.lead=b.printed+Message.action/60
     return Capture.duration(e.shakes)/60
   end
-  if kind=="status" then return b.p.noScene and 0 or 88/60 end
-  if kind=="heal" or kind=="drain" or kind=="exp" then return 34/60 end
-  if kind=="trainer" then return 180/60 end
-  return Motion.duration(e) or 0
+  if kind=="learn" or kind=="stats" or kind=="caught" then return 0 end
+  if kind=="level" then return b.printed+Message.panel/60 end
+  local rest=b.printed+Message.next/60
+  if kind=="exp" and e.target==b.hero then
+    e.lead=not e.again and b.printed+Message.exp/60 or nil
+    return Gauge.earn(b,e)/60
+  end
+  if kind=="status" and e.changed and not b.p.noScene then
+    e.lead=Message.settle/60
+    return (e.back and 86 or 59)/60
+  end
+  if kind=="heal" or kind=="drain" then return math.max(rest,Gauge.drain(e)/60) end
+  return math.max(rest,Motion.duration(e) or 0)
 end
 
-local function say(b,text,effect)
+local hides={enter=true,release=true,challenge=true,menu=true,tutorialFight=true,tutorialBag=true}
+local say
+function say(b,text,effect)
+  -- The change shows first, then its message.
+  if effect and effect.kind=="status" and effect.changed and not b.p.noScene and text~="" then
+    b.boxed=nil
+    say(b,"",effect)
+    return say(b,text)
+  end
   b.mode,b.message,b.effect="message",text,effect
+  b.opened=b.boxed and 0 or Message.opening
+  b.printed=(effect and (effect.again or effect.kind=="stats") and 0
+    or b.opened+Message.length(text,b.p.speed))/60
   b.duration=playback(b,effect)
   b.elapsed=-(effect and effect.lead or 0)
+  b.closing=effect and (effect.kind=="hit" or effect.kind=="move" or effect.kind=="throw")
+    and Message.next+Message.fade-Message.action or Message.fade
+  b.struck=effect and effect.kind=="hit"
+  b.boxed=not effect or not (effect.lead or effect.again or hides[effect.kind])
   if effect and (effect.kind=="enter" or effect.kind=="release") then
     b.appeared[effect.target]=b.age-b.elapsed+Motion.release(effect)
   end
@@ -131,6 +159,9 @@ local function say(b,text,effect)
 end
 
 local function choose(b,mode,count,cursor)
+  local wait=b.boxed and Message.menu or b.struck and Message.struck
+  if mode=="commands" and wait then say(b,"",{kind="menu",wait=wait}) end
+  b.boxed,b.struck=nil,nil
   b.mode,b.count,b.cursor,b.elapsed=mode,count,cursor or 1,0
   return coroutine.yield()
 end
@@ -169,10 +200,13 @@ local function levelUp(b,mon)
   end
   mon.hp,mon.maxHp=mon.hp+gains[1],totals[1]
   local line=b:msg(15,60,b:label(mon),mon.level)
-  say(b,line,{kind="level"})
-  say(b,line,{kind="stats",page=16,values=gains})
-  say(b,line,{kind="stats",page=17,values=totals})
+  say(b,line,{kind="level",mon=mon})
+  say(b,line,{kind="stats",page=16,values=gains,mon=mon})
+  say(b,line,{kind="stats",page=17,values=totals,mon=mon})
   if b.audio then b.audio:effect(1351) end
+  if mon==b.hero and mon.level<100 and b:progress(mon)>0 then
+    say(b,"",{kind="exp",target=mon,old=0,again=true})
+  end
 end
 
 local function grant(b,mon,amount,count,silent)
@@ -319,7 +353,7 @@ local function strike(b,source,target,slot,extra,spread,called)
     target.hp=math.max(b.kind=="tutorial" and 1 or 0,old-damage)
     DSHooks.damageDealt(b,source,target,move,old-target.hp,crit,factor)
     if not slot then source.hp=math.max(0,source.hp-math.max(1,math.floor(source.maxHp/4))) end
-    say(b,action,{kind="hit",source=source,target=target,old=old,move=move})
+    say(b,action,{kind="hit",source=source,target=target,old=old,move=move,again=hit>1 or nil})
     if crit then say(b,b:msg(15,81),{kind="critical",target=target}) end
     if factor~=1 then say(b,b:msg(15,factor>1 and 78 or 79)) end
     local dealt=old-target.hp
@@ -335,7 +369,7 @@ end
 local spreads={[4]=true,[5]=true,[6]=true,[8]=true}
 function Battle:call(source,target,id,slot)
   local move,stages=self:move(id),self.stages[source]
-  local outer,choices=stages.action,nil
+  local outer,choices=stages.action
   if self.format~=0 then choices=Formation.targets(self,source,move)
   elseif move.target==7 or move.target==10 or move.target==12 then choices={source}
   else choices={source==self.hero and self.foe or self.hero} end
@@ -876,7 +910,7 @@ function Battle:begin(p,kind,options)
   self.season=options.season or p.season
   self.place=options.place or Arena.route
   self.spoken,self.quote,self.lowHp=false,nil,false
-  self.showCursor=false
+  self.showCursor,self.boxed,self.struck=false,nil,nil
   self.learning,self.candidate=nil,nil
   self.result,self.caught,self.waterSport=nil,false,false
   self.turn,self.attempts,self.hero=1,0,nil
@@ -951,6 +985,9 @@ function Battle:update(dt)
   self.age=self.age+dt
   local before=self.elapsed
   self.elapsed=self.elapsed+dt
+  if self.hurry and self.mode=="message" and not self.duel and (self.duration>0 or self.printed>0) then
+    self.elapsed=self.elapsed+Message.hurry(self,dt)
+  end
   if self.duel and self.mode~="message" then return self.duel:tick(self,dt) end
   local playing=self.tape and self.tape.playing
   if self.mode~="message" then
@@ -1010,11 +1047,12 @@ function Battle:press(key)
       resume(self)
     elseif key=="a" or key=="b" then
       local e=self.effect
-      if self.duration==0 and self.elapsed>=0 then resume(self)
+      local lead=e and e.lead or 0
+      if self.elapsed+lead+1e-6<self.printed then return end
+      if self.duration==0 or not e then resume(self)
       elseif self.elapsed<0 then
-        if e.target and e.kind=="enter" then self.appeared[e.target]=self.age+Motion.release(e) end
-        Sound.update(self,self.elapsed,0)
-        self.elapsed=0
+        self.elapsed=math.max(self.elapsed,(self.closing-Message.fade-4)/60)
+        if e.target and e.kind=="enter" then self.appeared[e.target]=self.age-self.elapsed+Motion.release(e) end
       elseif e and (e.kind=="challenge" and self.elapsed>=Motion.challenge+50/60
           or e.kind=="trainer" and self.elapsed>=0.5) then
         resume(self)

@@ -13,6 +13,29 @@ local function part(cart,id)
   return UiArt.cell(cart,path,id,id+1,0,162,0,2)
 end
 
+-- The HP bar is 48 pixels wide, the EXP bar 80. Both move one pixel a
+-- frame, and an EXP bar that starts over three pixels every four. A full
+-- one rests longer.
+function Gauge.drained(mon,old,frames)
+  local step=math.max(0,frames)*mon.maxHp/48
+  if old>mon.hp then return math.max(mon.hp,math.ceil(old-step)) end
+  return math.min(mon.hp,math.floor(old+step))
+end
+
+function Gauge.drain(e)
+  local most=0
+  for _,mon in ipairs(e.targets or {e.target}) do
+    local old=e.olds and e.olds[mon] or e.old or mon.hp
+    most=math.max(most,math.ceil(math.abs(old-mon.hp)*48/mon.maxHp))
+  end
+  return most+3
+end
+
+function Gauge.earn(b,e)
+  local goal=b:progress(e.target)
+  return math.ceil((goal-e.old)*80*(e.again and 4/3 or 1))+(goal>=1 and 85 or 43)
+end
+
 function Gauge.new(cart,controls,font)
   return setmetatable({controls=controls,font=font,tiles=UiArt.tiles(cart,path,164,162,8,7),
     player=part(cart,168),enemy=part(cart,165),bar=part(cart,177),
@@ -77,8 +100,8 @@ function Gauge:draw(b,mon,back,compact,hp,time,age)
     local progress=mon.level<100 and b:progress(mon) or 0
     local e=b.effect
     if e and e.kind=="exp" and e.target==mon then
-      progress=e.old+(progress-e.old)*math.min(1,b.elapsed/0.56)
-    end
+      progress=math.min(progress,e.old+math.max(0,b.elapsed)*60*(e.again and 0.75 or 1)/80)
+    elseif e and e.mon==mon then progress=0 end
     self:fill(32,10,progress,x-32,y+13)
   end
 end

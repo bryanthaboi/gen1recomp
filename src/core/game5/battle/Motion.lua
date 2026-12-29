@@ -2,7 +2,7 @@
 local Camera = require("src.core.game5.battle.Camera")
 local Capture = require("src.core.game5.battle.Capture")
 local Timing = require("src.core.game5.battle.Timing")
-local Motion = {challenge=80/60,go=52/60,foeLead=152/60,shift=24/60}
+local Motion = {challenge=80/60,go=52/60,shift=24/60}
 local floor, min, max = math.floor, math.min, math.max
 function Motion.ramp(value)
   return min(1,max(0,value))
@@ -75,13 +75,12 @@ function Motion.landing(e)
   return (e.firstThrow and 230 or 128)/60
 end
 
-function Motion.faint(e)
-  return (e.back and 96 or 78)/60
-end
+-- The cry comes first, then the sprite sinks.
+Motion.sink=35/60
 
 function Motion.duration(e)
   if e.kind=="challenge" then return 344/60 end
-  if e.kind=="faint" then return Motion.faint(e)+42/60 end
+  if e.kind=="faint" then return Motion.sink+36/60 end
   if e.kind=="shift" or e.kind=="rotate" then return Motion.shift end
   if e.kind=="critical" then return 18/60 end
   if e.kind=="enter" or e.kind=="release" then
@@ -153,7 +152,7 @@ local function view(b,e,t)
       return Camera.pan(from,Camera.teamAction,t,10)
     end
     if e.kind=="faint" and e.back then
-      local back=t-Motion.faint(e)*60-28
+      local back=t-Motion.sink*60-28
       if back<0 then return Camera.pan(from,Camera.faint,t,10,3) end
       return Camera.pan(Camera.faint,baseAction,back,10,8)
     end
@@ -331,7 +330,7 @@ function Motion.actor(b,mon,back,camera,compact,slotIndex,slotCount)
     local f=math.sin(math.pi*Motion.ramp(t/28))
     p.color=e.up and {0.95,0.35,0.25,0.4*f} or {0.25,0.55,0.95,0.4*f}
   elseif e.kind=="faint" and e.target==mon then
-    local age=t-floor(Motion.faint(e)*60+0.5)
+    local age=t-floor(Motion.sink*60+0.5)
     -- Clip each row as it crosses the stage. Snivy descends by its
     -- full height in about ten ticks, while its palette is fading.
     p.sink=Motion.ramp(age/10)
