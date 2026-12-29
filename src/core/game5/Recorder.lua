@@ -2,7 +2,7 @@
 -- come from system bank 5.
 local Recording=require("src.core.game5.battle.Recording")
 local Recorder={places=3}
-local trains={[67]=126,[68]=131,[69]=127,[70]=132,[71]=128,[72]=133}
+local trains={[67]=126,[68]=131,[69]=127,[70]=132,[71]=128,[72]=133,[73]=129}
 
 local function label(g,id,name)
   return (g.text:get(5,id):gsub("{0100:0}",function() return name end):gsub("{.-}",""):gsub("\n"," "))

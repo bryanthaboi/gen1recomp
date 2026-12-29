@@ -46,7 +46,7 @@ local function browse(g,remote,title,none,query)
 end
 
 -- The seven of the Subway, a line and its Super line together.
-local facilities={{184,{67,68}},{185,{69,70}},{186,{71,72}}}
+local facilities={{184,{67,68,73}},{185,{69,70}},{186,{71,72}}}
 
 local function facility(g)
   local rows={}
