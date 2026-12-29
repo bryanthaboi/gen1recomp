@@ -122,8 +122,7 @@ local function quick(cart,p,record,species,method)
   Evolution.after(cart,p,record,method)
 end
 
--- GetMonEvolution: a trade, and a trade with an item, which is used up. An
--- Everstone stops everyone but Kadabra.
+-- src/pokemon.c:2847
 function Evolution.traded(cart,p,record)
   if record.egg or record.item==229 and record.species~=64 then return end
   local data=Binary.reader(cart:member("a/0/3/4",record.species))

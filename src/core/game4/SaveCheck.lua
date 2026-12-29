@@ -256,7 +256,6 @@ local function inspect(cart,p,world)
   counters(saved)
 end
 
--- The same questions for one Pokémon that isn't in the player's hands yet.
 function SaveCheck.record(cart,record)
   local ok,problem=pcall(pokemon,cart,record,{})
   if ok then return true end

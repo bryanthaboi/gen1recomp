@@ -2,7 +2,7 @@
 set -u
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-ALL_VERSIONS="red blue yellow gold silver crystal firered leafgreen ruby sapphire emerald"
+ALL_VERSIONS="red blue yellow gold silver crystal firered leafgreen ruby sapphire emerald heartgold black"
 
 help_text() {
   cat <<EOF
@@ -76,6 +76,8 @@ rom_pattern() {
     emerald) echo "Pokemon - Emerald Version*.gba" ;;
     ruby) echo "Pokemon - Ruby Version*.gba" ;;
     sapphire) echo "Pokemon - Sapphire Version*.gba" ;;
+    heartgold) echo "Pokemon - HeartGold Version*.nds" ;;
+    black) echo "Pokemon - Black Version*.nds" ;;
   esac
 }
 

@@ -31,7 +31,7 @@ Cart.paths = {
   "a/0/6/1", -- time-of-day lighting tables
   "a/1/2/9", -- encounter screen capture models and skeletal animation
   "a/0/1/6", "a/0/1/7", "a/0/1/8", "a/0/2/1", -- species, growth, learnsets, moves
-  "a/0/1/9", "a/0/2/4", "a/1/2/3", -- evolutions, item records, Egg moves
+  "a/0/1/9", "a/0/2/4", -- evolutions and item records
   "a/0/9/3", "a/1/2/6", -- trainer teams, wild encounters
   "a/0/9/0", "a/0/9/1", -- trainer quote pairs and offsets
   "a/0/0/8", "a/0/1/4", "a/0/4/9", "a/1/2/5", -- maps, textures, actors, zone events

@@ -1,5 +1,6 @@
 local GameVersion = require("src.core.GameVersion")
 local Policy = require("src.online.xgen.Policy")
+local Protocol2 = require("src.online.Protocol2")
 local Strings = require("src.core.Strings")
 
 local Caps = {}
@@ -31,6 +32,7 @@ function Caps.compute(ctx)
   local version = ctx.version
   local gen = GameVersion.VERSIONS[version or ""] and GameVersion.generation(version) or nil
   local out = { proto = Policy.PROTO, policy = Policy.VERSION, gens = {} }
+  if gen and gen > (Protocol2.XGEN_MAX_GEN[Protocol2.XGEN] or 3) then return out end
   if not gen or (ctx.gen ~= nil and ctx.gen ~= gen) then return out end
   local blocked = ctx.gameplayMods
   if blocked == nil then blocked = Caps.gameplayMods(ctx.game) end
