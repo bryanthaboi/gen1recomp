@@ -604,6 +604,7 @@ function View.tap(g,x,y)
   local m=g.mode
   if g.menu.recomp then return g.menu.recomp:pointer(x,y)
   elseif m=="battle" then
+    if g.dualScreen and require("src.core.game5.battle.Press").busy(g.battle) then return end
     g.battle:tap(x,y,g.dualScreen)
     return g:checkBattle()
   elseif m=="field" and g.dowsing then return require("src.core.game5.field.Dowsing").tap(g,x,y)

@@ -18,6 +18,7 @@ local Balls = require("src.core.game5.battle.Balls")
 local Items = require("src.core.game5.battle.Items")
 local BattleBag = require("src.core.game5.battle.BattleBag")
 local BattleParty=require("src.core.game5.battle.BattleParty")
+local Press=require("src.core.game5.battle.Press")
 local TrainerAI = require("src.core.game5.battle.TrainerAI")
 local Events = require("src.core.game5.BattleEvents")
 local Identity = require("src.core.game5.Identity")
@@ -143,6 +144,7 @@ function say(b,text,effect)
     say(b,"",effect)
     return say(b,text)
   end
+  if b.mode=="bag" or BattleParty.owns(b.mode) then Press.leave(b) end
   b.mode,b.message,b.effect="message",text,effect
   b.opened=b.boxed and 0 or Message.opening
   b.printed=(effect and (effect.again or effect.kind=="stats") and 0
@@ -170,6 +172,9 @@ local function choose(b,mode,count,cursor)
   local wait=b.boxed and Message.menu or b.struck and Message.struck
   if mode=="commands" and wait then say(b,"",{kind="menu",wait=wait}) end
   b.boxed,b.struck=nil,nil
+  local before=b.mode
+  if before=="commands" and (mode=="bag" or BattleParty.owns(mode)) then Press.enter(b)
+  elseif (before=="bag" or BattleParty.owns(before)) and not (mode=="bag" or BattleParty.owns(mode)) then Press.leave(b) end
   b.mode,b.count,b.cursor,b.elapsed=mode,count,cursor or 1,0
   if mode=="bag" then BattleBag.open(b) end
   if BattleParty.owns(mode) then BattleParty.open(b,mode) end
