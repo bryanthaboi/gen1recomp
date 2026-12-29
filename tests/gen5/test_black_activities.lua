@@ -97,17 +97,47 @@ board({},69)
 T.check(g.line:find("other platform") and state.run.wins==1,"wrong platform")
 g.outcome="error"
 local original=p.party
-local ok,err=pcall(Subway.car,g,state,g.last)
+local ok,err=pcall(Subway.car,g,state,assert(Subway.next(g,state.run)))
 T.check(not ok and err:find("interrupted") and p.party==original,"restore after exception")
 g.outcome="win"
 board({1,1,1,1,1,1,2})
 T.check(state.run.wins==7 and state.points==3 and state.best[67]==7,"seven wins")
 state=reload()
 T.eq(state.points,3,"points survive reload")
-for _,wins in ipairs({7,14}) do
-  local trainer=assert(Subway.next(g,{platform=69,wins=wins}))
-  T.check(#trainer.party==4 and trainer.id>=(wins==7 and 51 or 71)
-    and trainer.id<=(wins==7 and 70 or 90),"later double roster")
+-- Overlay 21 +0x534e4: six cars and the last car of each ordinary set.
+for _,format in ipairs({{67,3,307},{69,4,309}}) do
+  local rows={{1,50,51,70},{31,70,71,90},{51,110,309,309}}
+  local spread={}
+  for seed=1,12 do
+    local met={}
+    for wins=0,20 do
+      local run={platform=format[1],wins=wins,seed=seed*7919+math.floor(wins/7)}
+      local trainer=assert(Subway.next(g,run))
+      local row,last=rows[math.floor(wins/7)+1],wins%7==6
+      local low,high=row[last and 3 or 1],row[last and 4 or 2]
+      if wins==20 then low,high=format[3],format[3] end
+      if trainer.id<low or trainer.id>high then T.check(false,"car "..wins+1 .." drew "..trainer.id) end
+      if #trainer.party~=format[2] then T.check(false,"team size") end
+      if wins%7==0 then met={} end
+      if met[trainer.id] then T.check(false,"a set repeats trainer "..trainer.id) end
+      met[trainer.id]=true
+      if wins<13 and wins>6 and trainer.id<51 then spread.early=true end
+      if wins>13 and wins<20 and trainer.id>90 then spread.late=true end
+    end
+  end
+  T.check(spread.early and spread.late,"platform "..format[1].." uses each whole opponent range")
+end
+do
+  local run=state.run
+  local first=assert(Subway.next(g,run))
+  T.eq(assert(Subway.next(g,run)).id,first.id,"the same opponent waits after Rest")
+  local seed=run.seed
+  run.seed=nil
+  T.check(Services.valid(p,g.battle),"a run saved without a seed still loads")
+  T.check(Subway.next(g,run) and run.seed,"and gets one on resume")
+  run.seed=0
+  T.check(not Services.valid(p,g.battle),"a damaged seed is refused")
+  run.seed=seed
 end
 g.answer=false
 board({2})

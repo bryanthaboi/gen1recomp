@@ -26,9 +26,8 @@ function Subway.limit(platform)
   if sizes[platform] then return qualifying[platform] and 65535 or 21 end
 end
 
--- Runs that replay their draw after Rest. Ordinary Single and Double
--- challenges draw a new opponent instead and hold no seed.
-local function seeded(platform) return platform==71 or qualifying[platform]~=nil end
+-- Single and Double runs saved before draws were replayed hold no seed.
+local function unseeded(run) return run.seed==nil and (run.platform==67 or run.platform==69) end
 
 local function copy(t)
   local out={}
@@ -141,7 +140,7 @@ local function potential(id)
     or id<=180 and 18 or id<=200 and 21 or 31
 end
 
-local function seededOpponent(g,run)
+local function nextOpponent(g,run)
   -- Keep the local draw reproducible after Rest or an interrupted fight.
   -- Replay at most seven picks, without changing the battle RNG.
   local seed=run.seed
@@ -176,19 +175,9 @@ local function seededOpponent(g,run)
   return trainer
 end
 
-local function nextOpponent(g,run)
-  if seeded(run.platform) then return seededOpponent(g,run) end
-  -- The three opening roster groups use sets 1..66, 67..132 and 133..170.
-  local id
-  if run.wins==20 then id=bosses[run.platform]
-  elseif run.wins<7 then id=math.random(1,50)
-  elseif run.wins<14 then id=math.random(51,70)
-  else id=math.random(71,90) end
-  return opponent(g,id,run.platform,math.random)
-end
-
 local missing="Missing or damaged Battle Subway data. Please re-import Black."
 function Subway.next(g,run)
+  if unseeded(run) then run.seed=math.random(1,2147483646) end
   local ok,result=pcall(nextOpponent,g,run)
   if not ok then return nil,missing end
   return result
@@ -206,7 +195,7 @@ end
 function Subway.car(g,state,trainer)
   local run=assert(state.run)
   local super=qualifying[run.platform]
-  if seeded(run.platform) and trainer.car~=run.wins+1 then return "stop" end
+  if trainer.car~=run.wins+1 then return "stop" end
   local party=g.player.party
   g.player.party=copy(run.team)
   local options={facilityTrainer=trainer,facilityPartner=trainer.second}
@@ -231,7 +220,7 @@ function Subway.car(g,state,trainer)
     -- for the boss. The challenge continues after the seventh set.
     award=run.wins==49 and 30 or math.min(10,4+run.wins/7)
   end
-  if seeded(run.platform) then run.seed=math.random(1,2147483646) end
+  run.seed=math.random(1,2147483646)
   award=math.min(9999-state.points,award)
   state.points=state.points+award
   return "set",award
@@ -346,7 +335,7 @@ function Subway.board(g,state,platform)
     local team,err=Subway.team(g.battle.data,g.player,platform,slots)
     if not team then return g:say(err) end
     run={platform=platform,team=team,wins=0}
-    if seeded(platform) then run.seed=math.random(1,2147483646) end
+    run.seed=math.random(1,2147483646)
     if pairsOfBosses[platform] then
       run.partner=meet(g,state,team)
       if not run.partner then return end
@@ -408,7 +397,7 @@ function Subway.valid(state,battle)
     or run.wins%1~=0 or run.wins<0 or run.wins>=Subway.limit(run.platform) then return false end
   local required=qualifying[run.platform]
   if required and state.best[required]~=21 then return false end
-  if seeded(run.platform) and ((state.best[run.platform] or 0)<run.wins
+  if not unseeded(run) and ((state.best[run.platform] or 0)<run.wins
     or type(run.seed)~="number" or run.seed%1~=0 or run.seed<1 or run.seed>=2147483647) then return false end
   local seen={}
   for slot in pairs(run.team) do

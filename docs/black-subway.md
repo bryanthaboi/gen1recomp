@@ -59,10 +59,11 @@ for Protein at the platform attendant.
 ## Cartridge data
 
 Black reads opponent sets and trainer rosters from `a/2/1/4` and
-`a/2/1/5` on your verified English cartridge. Multi and Super trains use
-a local random draw and save its seed so you face the same opponents on
-resume.
-The order can differ from cartridge play.
+`a/2/1/5` on your verified English cartridge. Every
+train draws from the cartridge's own opponent ranges for each set, and
+no trainer appears twice in a set. The save keeps the seed of the draw,
+so you face the same opponents on resume. The order can differ from
+cartridge play.
 
 An older import without those optional archives still boots. If the
 boarding desk reports missing data, re-import Black.
