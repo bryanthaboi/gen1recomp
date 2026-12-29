@@ -22,6 +22,34 @@ check(Wire.avatar({ name = "A", version = "black", gen = 5 }).gen == 5, "an avat
 local snap = Wire.xgSnapshot({ mode = "battle", rev = 1, gens = { 4, 5 } })
 check(snap.gens[1] == 4 and snap.gens[2] == 5, "a room keeps both generations")
 
+do
+  local Ui = require("src.ui.union.ds.Ui")
+  local skin = setmetatable({ width = function(_, t) return #t * 6 end,
+    wrap = function(_, t) return { t } end, rate = function() return 60 end, yesNoAt = function(_, x) return x < 50 and 1 or 2 end }, { __index = function() return function() end end })
+  local function boxes()
+    local ui = Ui.new({ dualScreen = true }, skin)
+    local picked
+    ui:menu("Hi", { "Battle", "Trade" }, function(i) picked = i end)
+    for _ = 1, 200 do ui:update(0.1) end
+    return ui, function() return picked end
+  end
+  local ui, picked = boxes()
+  local menu = ui:top()
+  check(menu.labels, "the menu is up")
+  ui:pointer(menu.x + 4, menu.y + 4, 2)
+  check(picked() == nil, "a tap on the lower screen leaves the upper screen's menu alone")
+  ui:pointer(menu.x + 4, menu.y + 4, 1)
+  check(picked() == 1, "a click on the upper screen picks the line")
+  local answer
+  ui = Ui.new({ dualScreen = true }, skin)
+  ui:ask("OK?", function(yes) answer = yes == true and "yes" or "no" end)
+  for _ = 1, 200 do ui:update(0.1) end
+  ui:pointer(10, 10, 2)
+  check(answer == nil, "a tap on the lower screen answers nothing")
+  ui:pointer(10, 10, 1)
+  check(answer == "yes", "a click on the upper screen answers")
+end
+
 local HOSTS = {
   { module = "src.ui.union.ds.Host4", entry = { 8, 14 }, x0 = 1, x1 = 15, y0 = 3, y1 = 14,
     fixed = { { 3, 3 }, { 1, 3 }, { 15, 3 }, { 1, 14 }, { 15, 14 } } },

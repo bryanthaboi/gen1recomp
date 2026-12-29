@@ -100,7 +100,7 @@ cache layouts (`levelMoves`/`eggMoves`/`tmhm`/`tutorMoves` and
 | base stats | owner's own game; Gen 1 base Special used for SpA and SpD |
 | stats | Gen 3 formula (`CalculateMonStats`, Shedinja HP 1) from the above and nature |
 | nature | neutral (0) when a Gen 1/2 player is present; Gen 3 nature only when not |
-| ability, item | 0 when a Gen 1/2 player is present |
+| ability, item | carried when no Gen 1/2 player is present, unused: the battle runs with neither |
 | types | not in the record: typing comes from the match table (owner decision 2) |
 | moves | each must be id <= moveMax, not in the match table's unsupported list, and learnable per the owner's data. Codes: `move_not_in_ruleset`, `move_unsupported`, `move_not_legal`. Player picks a legal replacement or empties the slot; order of the remaining moves kept; at least one move (`no_legal_moves`) |
 | pp | owner's base PP + PP Ups * floor(base/5), full |

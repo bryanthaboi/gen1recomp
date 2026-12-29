@@ -445,8 +445,8 @@ Project Pokémon say of the original cards. The words on the cards and some titl
 
 ### Pokémon that evolve by trading
 
-Pokémon that evolve only when traded evolve in a [Union Room](union-room.md) trade and
-nowhere else. It concerns Kadabra, Machoke, Graveler and Haunter, and
+Pokémon that evolve only when traded evolve in a [Union Room](union-room.md) or
+GTS trade. It concerns Kadabra, Machoke, Graveler and Haunter, and
 those that need a held item for the trade, such as Onix and Scyther. A few evolutions of the
 Sinnoh games need places that HeartGold doesn't have. As on the cartridge, they never happen
 either.
@@ -458,10 +458,10 @@ The **Union Room** is online: see [union-room.md](union-room.md).
 What needs another DS, Wi-Fi, a Pokéwalker or a Game Boy Advance cartridge answers as a DS does
 with no connection:
 
-- The **Colosseum**, the **Wi-Fi Club** and the **Global Terminal** search and find nobody.
+- The **Colosseum** and the **Wi-Fi Club** search and find nobody.
 - The **Pal Pad** has nobody to register.
 - **Pal Park** turns you away, because nothing can be migrated.
-- There is no trade, no link battle, no friend's Safari Zone and no linked Pokéathlon or
+- Outside the Union Room and the GTS there is no trade, no link battle, no friend's Safari Zone and no linked Pokéathlon or
   Frontier mode. The menu has no line for the Pokéwalker.
 
 ### Known differences
