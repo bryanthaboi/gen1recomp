@@ -788,10 +788,9 @@ function bootGame(version, cartId, opts)
   end)
   if love.window and love.window.setTitle then
     local Version = require("src.core.Version")
-    local name = GameVersion.info().displayName
-    if version == "black" then
-      name = name .. " - " .. GameVersion.info().developmentLabel
-    end
+    local info = GameVersion.info()
+    local name = info.displayName
+    if info.developmentLabel then name = name .. " - " .. info.developmentLabel end
     love.window.setTitle(Version.title(name .. " (Gen 1 Recompilation Project)"))
   end
   -- Gen 2: Gen 1 Game:load cannot consume a Gen 2 cache -- different generated
@@ -806,7 +805,7 @@ function bootGame(version, cartId, opts)
     require("src.core.Strings").load({})
     local ok, err = pcall(function()
       if GameVersion.generation() == 4 then Game = require("src.core.Game4").new(version)
-      else Game = require("src.core.Game5").new() end
+      else Game = require("src.core.Game5").new(version) end
       Game.returnToLauncher = function() pendingLauncherReturn = { tab = version } end
       local loaded, reason = Game:load()
       if loaded == false or (loaded == nil and reason) then error(reason or "Game failed to load") end
@@ -1349,7 +1348,7 @@ function love.keypressed(key, scancode, isrepeat)
   if Prelaunch then return Prelaunch:cancel() end
   if Importer then return Importer:keypressed(key) end
   if not Game then return end
-  -- Black owns F3 for save export and handles its own
+  -- Game5 owns F3 for save export and handles its own
   -- repeat filtering for actions that require two distinct presses.
   if Game.exportSave then return Game:keypressed(key, isrepeat, scancode) end
   if key == "f3" then
@@ -1889,7 +1888,7 @@ function love.quit()
   -- (scripted/bench runs never take those paths, so their summary and jit.p
   -- report still land exactly once, here).
   if not Studio and Game and Game.reset
-      and require("src.core.GameVersion").get() == "black" then
+      and require("src.core.GameVersion").generation() == 5 then
     Game:reset()
   end
   FrameProfiler.finish()

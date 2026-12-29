@@ -3,7 +3,8 @@ local Nds = require("src.import.gen5.Nds")
 local AreaTables = {rows=282, size=10}
 
 function AreaTables.extract(data)
-  return AreaTables.pack(Nds.open(data,"IRBO").file("a/0/1/3"))
+  require("src.import.gen5.BwOffsets")(data)
+  return AreaTables.pack(Nds.open(data,data:sub(13,16)).file("a/0/1/3"))
 end
 
 function AreaTables.pack(bytes)

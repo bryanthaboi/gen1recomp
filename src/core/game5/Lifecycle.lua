@@ -1,4 +1,4 @@
--- Black sessions own their player table. Only an adopted adventure has
+-- Unova sessions own their player table. Only an adopted adventure has
 -- storage or a world, never the temporary title preview.
 local DSHost = require("src.mods.DSHost")
 local DSMapScripts = require("src.mods.DSMapScripts")
@@ -19,7 +19,7 @@ function Lifecycle.adventure(game)
 end
 
 local function view(p)
-  return {version="black",modData=p.modData,meta=copy(p.meta)}
+  return {version=p.version,modData=p.modData,meta=copy(p.meta)}
 end
 
 -- Migrations receive only the mod portion. Discard a failed migration as
@@ -29,7 +29,7 @@ local function migrate(p,loader,mods)
   draft.meta.format=require("src.core.Version").saveFormat
   local meta=Serializer.encode(draft.meta)
   SaveData.runMigrations(draft,loader.migrations,mods,true)
-  assert(draft.version=="black" and Serializer.encode(draft.meta)==meta)
+  assert(draft.version==p.version and Serializer.encode(draft.meta)==meta)
   for id,bucket in pairs(draft.modData) do
     assert(type(id)=="string" and type(bucket)=="table")
   end
@@ -54,7 +54,7 @@ local function edit(game,loader,fresh)
     Serializer.encode(draft)
   end)
   if not ok then
-    require("src.core.Logger").warn("Ignored Black save edit: %s",why)
+    require("src.core.Logger").warn("Ignored Unova save edit: %s",why)
     return
   end
   if draft==p then return end
@@ -87,7 +87,7 @@ local function adopt(game,loader,fresh)
     if ok then p.modData=buckets
     else
       token.keepVersions=true
-      require("src.core.Logger").warn("Ignored Black mod migration: %s",buckets)
+      require("src.core.Logger").warn("Ignored Unova mod migration: %s",buckets)
     end
   end
   if loader~=DSHost.active(game) or p~=game.player then return end
@@ -202,7 +202,7 @@ function Lifecycle.enter(game,fresh)
   if not token.slot then
     -- Looking up a slot through activeSlot can move a legacy save.
     local slots=SaveData.loadOptions().saveSlots
-    local registry=type(slots)=="table" and slots.black
+    local registry=type(slots)=="table" and slots[p.version]
     local slot=type(registry)=="table" and registry.active
     token.slot=tonumber(tostring(slot):match("^slot(%d+)$")) or 1
   end

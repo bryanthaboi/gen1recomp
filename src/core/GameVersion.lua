@@ -204,7 +204,7 @@ GameVersion.VERSIONS = {
   },
   heartgold = {
     id = "heartgold", label = "HeartGold", displayName = "Pokemon HeartGold",
-    launcherName = "HeartGold",
+    launcherName = "HeartGold", ndsCode = "IPKE",
     sha1 = "4fcded0e2713dc03929845de631d0932ea2b5a37",
     romSize = 128 * 1024 * 1024,
     manifest = "tools/rom_manifest_heartgold.json",
@@ -214,7 +214,7 @@ GameVersion.VERSIONS = {
   },
   soulsilver = {
     id = "soulsilver", label = "SoulSilver", displayName = "Pokemon SoulSilver",
-    launcherName = "SoulSilver",
+    launcherName = "SoulSilver", ndsCode = "IPGE",
     sha1 = "27a25c23aa1c0ecabe48a30a004b96c9dbc97730",
     revisions = {
       { sha1 = "27a25c23aa1c0ecabe48a30a004b96c9dbc97730", label = "Europe" },
@@ -228,7 +228,7 @@ GameVersion.VERSIONS = {
   },
   black = {
     id = "black", label = "Black", displayName = "Black",
-    launcherName = "Black",
+    launcherName = "Black", ndsCode = "IRBO",
     sha1 = "26ad0b9967aa279c4a266ee69f52b9b2332399a5",
     romSize = 256 * 1024 * 1024,
     manifest = "tools/rom_manifest_black.json",
@@ -237,12 +237,23 @@ GameVersion.VERSIONS = {
     developmentLabel = "In development",
     cartShell = "#455366", cartLabel = "assets/labels/silver.png",
   },
+  white = {
+    id = "white", label = "White", displayName = "White",
+    launcherName = "White", ndsCode = "IRAO",
+    sha1 = "bc696a0dfb448c7b3a8a206f0f8214411a039208",
+    romSize = 256 * 1024 * 1024,
+    manifest = "tools/rom_manifest_white.json",
+    cachePrefix = "white/", saveSuffix = "_white",
+    generation = 5, engine = "game5", cartShape = "nds", inGameSaves = true,
+    developmentLabel = "In development",
+    cartShell = "#dfe6ef", cartLabel = "assets/labels/silver.png",
+  },
 }
 
 local NO_FIXES = {}
 
 -- Launcher column order.
-GameVersion.ORDER = { "red", "blue", "yellow", "gold", "silver", "crystal", "firered", "leafgreen", "ruby", "sapphire", "emerald", "heartgold", "soulsilver", "black" }
+GameVersion.ORDER = { "red", "blue", "yellow", "gold", "silver", "crystal", "firered", "leafgreen", "ruby", "sapphire", "emerald", "heartgold", "soulsilver", "black", "white" }
 
 -- The DS games manage saves in-game and do not support custom carts or the
 -- older games' online play. ModTargets separately controls explicit mod support.

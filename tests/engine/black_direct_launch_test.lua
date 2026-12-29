@@ -19,7 +19,8 @@ local slots = 0
 Save.setActiveSlot = function() slots = slots + 1 end
 package.loaded["src.core.Game5"] = {
   new = function(...)
-    T.eq(select("#", ...), 0, "Game5 takes no cartridge path")
+    T.eq(select("#", ...), 1, "Game5 takes only the version, no cartridge path")
+    T.eq((...), "black", "Game5 receives the selected version")
     return {
       load = function(self)
         loaded = loaded + 1

@@ -21,9 +21,15 @@ local function play(...)
   advance()
 end
 
+local function catch()
+  play("left","a")
+  require("src.core.game5.battle.BattleBag").tap(b,160,40)
+  play("a","a")
+end
+
 local oldRandom=math.random
 math.random=function(n,m) return m or n or 0 end
-local p={name="Test",money=0,balls=5,seen={},caught={},party={},boxes={}}
+local p={name="Test",money=0,balls=5,potions=0,inventory={},stage=0,seen={},caught={},party={},boxes={}}
 T.check(not b:begin(p,"wild",{area=5}) and b.result=="lose","no usable member")
 local lead=b:mon(501,80)
 lead.moves={{id=55,pp=b:move(55).pp}}
@@ -57,7 +63,7 @@ T.eq(#b.foes,2,"full team loaded")
 T.eq(b.foe.id,554,"first trainer member")
 advance()
 T.check(p.seen["554"] and not p.seen["532"],"reserve hidden until sent out")
-play("left","a","a")
+catch()
 T.eq(p.balls,5,"trainer capture prevented")
 play("a","a")
 T.eq(b.mode,"commands","next member awaits a command")
@@ -74,7 +80,7 @@ local stored=b:mon(519,5)
 p.boxes[1]={[1]=stored,[3]=stored}
 b:begin(p,"wild",{species=535,level=12})
 advance()
-play("left","a","a")
+catch()
 T.eq(b.result,"caught","capture with full party")
 T.eq(p.balls,4,"one ball spent")
 T.eq(#p.party,6,"party limit")
@@ -87,7 +93,9 @@ for box=1,24 do
 end
 b:begin(p,"wild",{species=535,level=12})
 advance()
-play("left","a","a")
+catch()
+T.check(b.sack.line~=nil,"the Bag reports full boxes")
+play("b","b","b","b")
 T.eq(p.balls,4,"full storage never spends a ball")
 T.eq(b.mode,"commands","battle continues on full storage")
 play("down","a")

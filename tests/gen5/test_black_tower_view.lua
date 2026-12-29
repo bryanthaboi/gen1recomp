@@ -36,7 +36,8 @@ for _,row in ipairs({{338,14,25,"left"},{339,15,8,"right"},{340,16,22,"left"},{3
   aim(row[4])
   local cam=Camera.frame(field,p)
   local x,h,z=Data.point(field:railData(p.map),p.rail,p.x,p.y)
-  T.check(cam.x==x and cam.y==h and cam.z==z and h>0,"camera on elevated path")
+  T.check(cam.x==x and cam.y==h+0.25 and cam.z==z and h>0,"camera looks four units above the elevated path")
+  T.same({cam.heroX,cam.heroY,cam.heroZ},{0,-4,0},"player stands on the path")
 end
 p.map,p.rail,p.x,p.y="zone:342",nil,16,17
 for y=16,21 do

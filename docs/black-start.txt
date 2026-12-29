@@ -1,20 +1,22 @@
-Pokémon Black • Unova
+Pokémon Black and White • Unova
 
 Getting started
 
-1. Install LÖVE 11.5. Extract the Black package and open the launcher
+1. Install LÖVE 11.5. Extract the Black-Unova package and open the launcher
    (or open Black-Unova.love with LÖVE 11.5).
-2. Choose Games → Black and select your untrimmed English USA/Europe
-   Pokémon Black cartridge file (.nds, 256 MiB). The cartridge is
-   required and is not included.
-3. Click the Black cartridge to play once the import finishes.
+2. Choose Games → Black or Games → White. Select your untrimmed English
+   USA/Europe cartridge file (.nds, 256 MiB). Supply your own cartridge
+   for each game you want to play. You can install both side by side.
+3. Click the cartridge to play once the import finishes. On macOS you
+   can also use Play Black.command or Play White.command.
 
 Controls
 
   Walk                 Arrows, WASD, or tap the field
   Talk or confirm      Z, Enter or Space
   Cancel               X or Backspace
-  Field menu           Esc
+  Field menu           Esc or C
+  Ready list           Y
   RECOMP settings      Tab from the field menu or Options
   Switch screens       F6 (stacked dual screen or single screen)
   Adjust speed         0 and 1
@@ -24,24 +26,26 @@ Controls
 
 Saves and scope
 
-Black stores adventures in saves/black/slot*.lua. Raw 512 KiB .sav
-files are a separate format; Black leaves existing .sav files and any
-saves/black/full/ folder untouched rather than modifying or converting
-them. Save before leaving through Options → Launcher.
+Black stores adventures in saves/black/slot*.lua and White uses
+saves/white/slot*.lua. Save before leaving through Options → Launcher.
+Choose Continue in the same game to resume. Black and White share audio
+and screen layout settings. Only Black supports cartridge saves. Import
+a 512 KiB Black .sav on the launcher's save card, or press F3 in Black
+to export the last save to exports/black/.
 
-Older imports still launch. Fresh imports add paths, Musical Props
-and shows, lift models, street data and Gym animations. They include data
-for stadiums, Royal Unova, castle effects and the League statue.
-These scenes are still in development.
+White needs a complete import. Some older Black imports still launch
+with missing activity data. A fresh Black import adds paths, Musical
+Props and shows, lift models, street data, Gym animations, stadiums,
+Royal Unova, castle effects and the League statue.
 
-If Nimbasa Gym cars or switches are missing or Black reports missing
+If Nimbasa Gym cars or switches are missing or the game reports missing
 or damaged data during play, save on the last valid tile and return
 to the launcher.
 If you see the message on Continue, leave your save slot in place.
-Choose Games → Black and re-import the same supported cartridge once.
+Choose the same game in the launcher and re-import its cartridge once.
 Your saves and settings stay separate. Use Continue to resume.
 
-Campaign progression is still in progress. Offline tools under
+Both games are in development. Offline tools under
 RECOMP → UNOVA include Mic Test, Donor Check (read-only), local C-Gear
 card summaries and Dream Match practice once you have the C-Gear.
-External link play and online services are unavailable.
+The Union Room and Global Terminal use the port's own services.

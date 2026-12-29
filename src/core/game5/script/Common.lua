@@ -30,8 +30,8 @@ end
 
 function Common.run(s,id)
   if Rewards.run(s,id) then return end
+  if require("src.core.game5.script.Connections").run(s,id) then return end
   if require("src.core.game5.script.SubwayStop").choose(s,id) then return end
-  if (s.member==870 or s.member==869) and (id==2105 or id==2106) then return require("src.core.game5.script.Terminal").walk(s,id==2105) end
   if id>3000 and id<=3615 or id>5000 and id<=5615 then
     return require("src.core.game5.script.Trainers").run(s,id)
   end

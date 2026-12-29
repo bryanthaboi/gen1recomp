@@ -7,11 +7,15 @@
 data/generated/
 assets/generated/
 
-# Private Black cartridge imports and runtime data
+# Private Black and White cartridge imports and runtime data
 /black/data/generated/
 /black/rom-cache.complete
 /gen5/black/
 /saves/black/
+/white/data/generated/
+/white/rom-cache.complete
+/gen5/white/
+/saves/white/
 
 # Decoded from a user-provided dump of another game they own (IMPORTERS tab).
 # Never committed and never redistributed; re-import from the launcher.

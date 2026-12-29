@@ -485,6 +485,12 @@ end
 
 -- Install zone 63 Gym script commands (0x17f, 0x180, 0x181) for Gym.lua.
 function Coaster.install(C)
+  -- Overlay 39 starts the track sound muted on return to the gym.
+  -- Boarding the car retriggers it at full volume.
+  C[0x260]=function(s)
+    assert(s.zone.id==Coaster.zone,"coaster sound outside Nimbasa Gym")
+    s.g.audio:effect(0x68a,1,0)
+  end
   C[0x17f] = function(s)
     assert(s.zone.id == Coaster.zone, "unsupported coaster init")
     local flag74, flag75 = s:value(), s:value()

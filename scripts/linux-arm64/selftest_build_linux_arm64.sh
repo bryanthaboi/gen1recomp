@@ -229,5 +229,7 @@ grep -qxF "tools/rom_manifest_soulsilver.json" "$temp_dir/love-listing.txt" \
   || fail "shared payload is missing tools/rom_manifest_soulsilver.json"
 grep -qxF "tools/rom_manifest_black.json" "$temp_dir/love-listing.txt" \
   || fail "shared payload is missing tools/rom_manifest_black.json"
+grep -qxF "tools/rom_manifest_white.json" "$temp_dir/love-listing.txt" \
+  || fail "shared payload is missing tools/rom_manifest_white.json"
 
 say "Linux arm64 self-test passed"

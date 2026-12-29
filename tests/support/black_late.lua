@@ -379,48 +379,13 @@ local function summit(g,input)
   assert(g.player.map=="zone:205" and g.player.vars[0x40a7]==9)
   save()
 
-  local slot="saves/black/slot1.lua"
+  local slot="saves/"..g.version.."/slot1.lua"
   local old=assert(love.filesystem.read(slot))
-  press("escape")
-  assert(g.mode=="menu")
-  press("down")
-  press("down")
-  assert(g.menu.choice==4)
-  press("z")
+  input.menu(4)
   assert(g.saveWindow)
   wait()
   assert(not g.saveWindow and old~=love.filesystem.read(slot))
   check("Summit menu save")
-end
-
-local function fly(g,input,id)
-  local press,wait,awaitMode,check,save=input.press,input.wait,input.awaitMode,input.check,input.save
-  local field=require("src.core.game5.Services")
-  assert(field.canUse(g.player,19))
-  press("escape")
-  awaitMode("menu")
-  assert(g.menu.choice==1)
-  press("z")
-  awaitMode("party")
-  press("tab")
-  awaitMode("services")
-  for _=1,3 do press("down") end
-  assert(g.service.index==4 and g.service.rows[g.service.index]=="Fly")
-  press("z")
-  local stops=field.destinations(g)
-  local listed=false
-  for _,stop in ipairs(stops) do listed=listed or stop.zone==id end
-  assert(listed)
-  for _,place in ipairs(g.service.places) do
-    if place.zone==id then g.service.cx,g.service.cy=place.snapX,place.snapY end
-  end
-  for _=1,8 do g:update(1/60) end
-  assert(g.service.place.zone==id)
-  press("z")
-  wait()
-  check("Fly")
-  assert(g.player.map==g.field:mapName(id))
-  save()
 end
 
 -- Neither existing party member can use HM02. Look for Woobat in
@@ -465,19 +430,8 @@ local function returnToNimbasa(g,input)
   save()
 
   local field=require("src.core.game5.Services")
-  press("escape")
-  awaitMode("menu")
-  press("down")
-  assert(g.menu.choice==2)
-  press("z")
-  awaitMode("bag")
-  for _=1,#g.items do
-    if g.items[g.cursor]==421 then break end
-    press("down")
-  end
-  assert(g.items[g.cursor]==421)
-  press("z")
-  if g.bagDetail then press("z") end
+  input.menu(2)
+  input.bagItem(421)
   awaitMode("party")
   for _=1,initial do press("down") end
   assert(g.player.party[g.cursor].id==527)
@@ -497,7 +451,7 @@ local function returnToNimbasa(g,input)
   assert(g.player.map=="zone:113")
   save()
 
-  fly(g,input,62)
+  input.fly(62)
   assert(g.player.x==406 and g.player.y==469 and field.canUse(g.player,19))
 end
 
@@ -634,7 +588,7 @@ local function throughBridge(g,input)
   assert(g.player.map=="zone:157")
   save()
 
-  fly(g,input,16)
+  input.fly(16)
 
   assert(g.player.vars[0x4092]==6)
   walk(637,597)
@@ -656,9 +610,9 @@ local function throughBridge(g,input)
 
   assert(g.player.x==644 and g.player.y==585)
   assert(g.player.vars[0x4092]==7 and g.player.flags[614] and g.player.flags[739])
-  assert(g.player.inventory[616]==1)
+  assert(g.player.inventory[g.version=="white" and 617 or 616]==1)
 
-  fly(g,input,113)
+  input.fly(113)
 
   assert(g.player.season==4)
   iceWalk(210,192)
@@ -672,6 +626,8 @@ local function throughBridge(g,input)
   check("Route 8 gate")
   save()
 
+  -- Keep the rival and leader fights reproducible when resuming from a checkpoint.
+  math.randomseed(624)
   walk(243,180)
   check("Route 8 rival")
   assert(input.won[494])
@@ -777,10 +733,20 @@ local function restock(g,input)
   assert(g.service.rows[g.service.index]:sub(1,#name)==name)
   press("z")
   local n=g.player.inventory[25] or 0
-  for _=1,11 do press("down") end
+  for _=1,240 do
+    if g.service.stage=="amount" then break end
+    tick()
+  end
+  assert(g.service.stage=="amount")
+  press("right")
+  press("up")
+  assert(g.service.count==12)
   press("z")
-  awaitMode("confirm")
-  if g.cursor==2 then press("up") end
+  for _=1,360 do
+    if g.service.asked then break end
+    tick()
+  end
+  assert(g.service.asked and not g.service.no)
   press("z")
   advance("services")
   advance("field")
@@ -932,7 +898,7 @@ local function throughEighth(g,input)
   math.randomseed(5)
   talk("up")
   check("Opelucid leader")
-  assert(input.won[133] and g.player.badges[8])
+  assert(input.won[g.version=="white" and 132 or 133] and g.player.badges[8])
   save()
   g=input.reopen()
   move=directions(g,input)
@@ -942,7 +908,7 @@ end
 
 local function throughRoad(g,input)
   local walk,talk,press,wait=input.walk,input.talk,input.press,input.wait
-  local check,save,awaitMode=input.check,input.save,input.awaitMode
+  local check,save=input.check,input.save
   local move=directions(g,input)
   local function recover()
     walk(425,172)
@@ -981,23 +947,7 @@ local function throughRoad(g,input)
 
   -- Give the Lucky Egg through the party menu and train west of the rival.
   if g.player.party[1].item~=231 then
-    press("escape")
-    awaitMode("menu")
-    assert(g.menu.choice==1)
-    press("z")
-    awaitMode("party")
-    press("tab")
-    awaitMode("services")
-    press("down")
-    press("z")
-    local name=g.text:get(54,231)
-    for _=1,#g.service.rows do
-      if g.service.rows[g.service.index]:sub(1,#name)==name then break end
-      press("down")
-    end
-    assert(g.service.rows[g.service.index]:sub(1,#name)==name)
-    press("z")
-    wait()
+    input.egg(true)
   end
   assert(g.player.party[1].item==231)
   walk(438,119)
@@ -1110,12 +1060,14 @@ local function throughRoad(g,input)
   leg("L5 U2",136)
 end
 
+local chooseBall=require("tests.support.black_ball")
+
 -- Build a team on the summit side before accepting the one-way challenge.
 -- The two new party slots can arrive in either order.
 local function throughLeague(g,input)
   local move=directions(g,input)
   local walk,press,wait,talk=input.walk,input.press,input.wait,input.talk
-  local check,save,awaitMode=input.check,input.save,input.awaitMode
+  local check,save=input.check,input.save
   local function center()
     walk(32,51)
     walk(21,51)
@@ -1149,27 +1101,6 @@ local function throughLeague(g,input)
   local function party(id)
     for i,m in ipairs(g.player.party) do if m.id==id then return i end end
   end
-  local function selectMon(i)
-    press("escape")
-    awaitMode("menu")
-    for _=1,6 do
-      if g.menu.choice==1 then break end
-      press("up")
-    end
-    assert(g.menu.choice==1)
-    press("z")
-    awaitMode("party")
-    for _=2,i do press("down") end
-    assert(g.cursor==i)
-  end
-  local function lead(id)
-    local i=assert(party(id))
-    if i==1 then return end
-    selectMon(i)
-    press("z")
-    wait()
-    assert(g.player.party[1].id==id)
-  end
   local function pace()
     press(g.player.x==9 and "left" or "right")
     wait()
@@ -1181,8 +1112,13 @@ local function throughLeague(g,input)
     if b.kind~="wild" or party(b.foe.id) or b.foe.id~=525 and b.foe.id~=632 then return end
     if b.mode=="commands" and b.hero.hp>=60 and (g.player.inventory[2] or 0)>0 then
       local weak=b.foe.hp<=b.foe.maxHp*(b.foe.id==525 and 0.9 or 0.48)
-      return b.cursor==(weak and 2 or 1) and "z" or "left"
-    elseif b.mode=="bag" then return b.ballId==2 and "z" or "right" end
+      -- A target using Dig cannot be caught. Spend that turn on Leer.
+      if weak and not b.stages[b.foe].hidden then return b.cursor==2 and "z" or "left" end
+      return b.cursor==1 and "z" or "up"
+    elseif b.mode=="moves" and b.stages[b.foe].hidden and b.hero.moves[2]
+        and b.hero.moves[2].id==43 and b:canUse(b.hero,b.hero.moves[2]) then
+      return b.cursor==2 and "z" or "right"
+    elseif b.mode=="bag" then return chooseBall(b.sack,2) end
   end)
   for _=1,3200 do
     if party(525) and party(632) then break end
@@ -1197,27 +1133,9 @@ local function throughLeague(g,input)
 
   -- Move the Lucky Egg from Serperior to Durant.
   assert(g.player.party[1].item==231)
-  selectMon(1)
-  press("tab")
-  awaitMode("services")
-  press("down")
-  press("down")
-  press("z")
-  wait()
-  lead(632)
-  selectMon(1)
-  press("tab")
-  awaitMode("services")
-  press("down")
-  press("z")
-  local name=g.text:get(54,231)
-  for _=1,#g.service.rows do
-    if g.service.rows[g.service.index]:sub(1,#name)==name then break end
-    press("down")
-  end
-  assert(g.service.rows[g.service.index]:sub(1,#name)==name)
-  press("z")
-  wait()
+  input.egg(false)
+  input.lead(632)
+  input.egg(true)
   assert(g.player.party[1].item==231)
   input.battleKeys(function(b)
     if b.mode=="learn" and b.candidate.id==404 then return "z" end
@@ -1242,12 +1160,13 @@ local function throughLeague(g,input)
     retreat()
   end
   assert(g.player.party[1].level>=55 and g.player.party[1].moves[1].id==404)
-  lead(497)
+  input.lead(497)
   approach(49)
   move("U1")
   assert(g.player.vars[0x40a1]==1)
   move("U3")
   assert(g.player.map=="zone:137" and g.player.x==31 and g.player.y==50)
+  math.randomseed(624)
   save()
   move("U5")
   press("z")
@@ -1304,7 +1223,7 @@ local function throughLeague(g,input)
   healLead()
   room(142,"R8 U9",229,"R2 U3")
   healLead()
-  lead(632)
+  input.lead(632)
   healLead()
   room(143,"U3 R2 U6 R4 U7",231,"R3")
   healLead()
@@ -1388,14 +1307,18 @@ local function firstClear(g,input)
   wait()
   assert(g.player.vars[0x40b6]==2 and g.player.x==16 and g.player.y==40)
   input.save()
+  local dragon=g.version=="white" and 644 or 643
+  local opponent=g.version=="white" and 643 or 644
+  -- Replay the same castle battles after either a full run or Continue.
+  math.randomseed(5)
   local rematch=false
   input.battleKeys(function(b)
-    if b.kind=="wild" and b.foe.id==643 then
+    if b.kind=="wild" and b.foe.id==dragon then
       if b.mode=="commands" then return b.cursor==2 and "z" or "left" end
-      if b.mode=="bag" then return b.ballId==1 and "z" or "right" end
+      if b.mode=="bag" then return chooseBall(b.sack,1) end
     end
     if b.mode=="party" then
-      local order=rematch and {643,632,497,525,527,506} or {497,632,525,527,506,643}
+      local order=rematch and {dragon,632,497,525,527,506} or {497,632,525,527,506,dragon}
       for _,id in ipairs(order) do
         for i,m in ipairs(g.player.party) do
           if m.id==id and m.hp>0 and m~=b.hero then return b.cursor==i and "z" or "right" end
@@ -1405,7 +1328,9 @@ local function firstClear(g,input)
     if b.mode~="moves" then return end
     local hero,foe=b.hero.id,b.foe.id
     local slot
-    if hero==643 then slot=(foe==644 or rematch and foe==635) and 1 or 4
+    -- Seismitoad is immune to Fusion Bolt and Eelektross resists it.
+    if hero==644 and (foe==537 or foe==604) then slot=3
+    elseif hero==dragon then slot=(foe==opponent or rematch and foe==635) and 1 or 4
     elseif hero==632 then
       slot=(foe==563 or foe==609) and 3 or (foe==584 or foe==567) and 4 or 1
     elseif hero==525 then slot=3
@@ -1415,12 +1340,12 @@ local function firstClear(g,input)
   end)
   press("z")
   wait()
-  assert(g.player.flags[0x133] and g.player.caught["643"] and #g.player.party==6)
-  assert(input.fought[587] and input.fought[232])
+  assert(g.player.flags[0x133] and g.player.caught[tostring(dragon)] and #g.player.party==6)
+  assert(input.fought[g.version=="white" and 586 or 587] and input.fought[232])
   if g.battle.result=="lose" then
     local p=g.player
     assert(p.map=="zone:146" and p.x==7 and p.y==12 and p.returnPoint==12)
-    assert(p.vars[0x40b6]==5 and p.party[1].id==643 and p.party[1].ball==1)
+    assert(p.vars[0x40b6]==5 and p.party[1].id==dragon and p.party[1].ball==1)
     input.save()
     g=input.reopen()
     walk(4,15)
@@ -1430,18 +1355,8 @@ local function firstClear(g,input)
     assert(g.player.map=="zone:269")
     throne(g,input)
     assert(g.player.vars[0x40b6]==5)
-    -- Lead with Serperior and keep Reshiram for the second half.
-    press("escape")
-    input.awaitMode("menu")
-    assert(g.menu.choice==1)
-    press("z")
-    input.awaitMode("party")
-    for _=1,#g.player.party do
-      if g.player.party[g.cursor].id==497 then break end
-      press("down")
-    end
-    press("z")
-    wait()
+    -- Lead with Serperior and keep the dragon for the second half.
+    input.lead(497)
     assert(g.player.party[1].id==497)
     input.save()
     rematch=true

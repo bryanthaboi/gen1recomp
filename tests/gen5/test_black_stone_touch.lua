@@ -5,6 +5,8 @@ local p={map="zone:195",x=16,y=39,dir="up"}
 local stone={id="stone:0",model=253,stone=0,kind="stone",x=15,y=39,level=0}
 local field={camera=Field.camera}
 function field:pose() end
+function field:confine(_,x,y) return x,y end
+function field:preset() return {scale=1,sine=0.8,cosine=0.6,ground=240,shift=0} end
 function field:cell() return 1 end
 function field:block() return {grid=0,r={u32=function() return p.y==16 and 0xe0000 or 0 end}} end
 function field:actors() return {stone} end

@@ -60,7 +60,7 @@ return function(C)
     local x,y,dir,id,model,height=s:value(),s:value(),s:word(),s:value(),s:value(),s:word()
     local texture=s.g.field.models[model]
     assert(texture and height<=15 and facing[dir],"unsupported temporary actor")
-    local actor={id=id,x=x,y=y,dir=facing[dir],texture=texture,lift=height,kind="actor"}
+    local actor={id=id,x=x,y=y,dir=facing[dir],texture=texture,model=model,lift=height,kind="actor"}
     local track=s.g.roadTrack
     if track and track.stage then track.pose:enter(actor)
     else Scenes.field(s.g,{script=s.r,commands={},spawn=actor}) end
@@ -291,8 +291,11 @@ return function(C)
     p.fieldSettings=p.fieldSettings or {}
     p.fieldSettings[option]={value=value,scope=scope}
   end
-  -- The IRBO scripts compare the edition code against 21 on map load.
-  C[0xe0]=function(s) s:write(s:word(),0x15) end
+  -- BW scripts compare the edition code against 20 (White) or 21 (Black).
+  C[0xe0]=function(s)
+    local v=s.g.version or (s.g.cart and s.g.cart.version) or "black"
+    s:write(s:word(),v=="white" and 0x14 or 0x15)
+  end
   C[0xe1]=function(s) s:write(s:word(),s.g.player.gender=="girl" and 1 or 0) end
   C[0xe3]=function(s) s.g.player.runningShoes=true end
   C[0xe7]=function(s)
@@ -330,8 +333,6 @@ return function(C)
     s.g:music(s.zone.music)
     s.g.audio:fadeMusic(127,ticks,true)
   end
-  -- 0x021f3d74 starts the roller coaster loop again at volume 0.
-  C[0x260]=function() end
   C[0x25f]=function(s)
     if s.target then s.g.field:clearAnimation() end
   end

@@ -8,6 +8,7 @@ love.audio=nil
 local T=require("tests.harness")
 local Services=require("src.core.game5.Services")
 local Recording=require("src.core.game5.battle.Recording")
+local Videos=require("tests.gen5._black_videos")
 local Recorder=require("src.core.game5.Recorder")
 local Persistence=require("src.core.game5.Persistence")
 local Inventory=require("src.core.game5.Inventory")
@@ -25,26 +26,12 @@ p.services.activities={points=0,best={},shows={}}
 require("tests.gen5._black_scenes")(g)
 function g:ask(line) self.asked[#self.asked+1]=line return self.answer~=false end
 function g:say(line) self.lines[#self.lines+1]=line end
--- Vary the answers. Refused ones come back as another prompt.
-local function settle(b)
-  local n=0
-  for _=1,40000 do
-    if b.result then return b.result end
-    if b.mode=="message" then b:press("start")
-    else
-      n=n+1
-      b.cursor=b.mode=="commands" and (n%7==0 and 3 or 1) or n%b.count+1
-      b:press(n%11==0 and "b" or "a")
-    end
-  end
-  error("battle did not end")
-end
 function g:fight(kind,options)
   self.fights=(self.fights or 0)+1
   self.last=options
   assert(self.battle:begin(options.player or self.player,kind,options))
   if options.player then return self.watch(self.battle) end
-  return settle(self.battle)
+  return Videos.settle(self.battle)
 end
 local function run(fn,choices)
   g.lines,g.asked={},{}

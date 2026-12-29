@@ -133,4 +133,30 @@ T.eq(Save.activeSlot("black"),"slot1","active slot unchanged")
 T.eq(fs.read("saves/black/slot1.lua"),raw1,"host save intact")
 T.eq(fs.read("saves/black/slot2.lua"),raw2,"second save intact")
 T.eq(Serializer.encode(owner),raw1,"no durable activity state")
+
+-- A recruited statistician can put a thank-you on their own card. The
+-- recipient picks it up only after that card has been saved and opened.
+local function recruit(p)
+  local survey={rank=1,request=0,passed=0,votes={},greeting="Hi!",thanks="Cheers!"}
+  require("src.core.game5.Services").care(p).survey=survey
+  return survey
+end
+local sent,received=recruit(owner),recruit(peer)
+menu=open()
+card=press("z","z","z")
+T.eq(card.view[4].label,"Say thanks","local thank-you action")
+press("down","down","down","z")
+T.eq(sent.sent["2/Guest"],"Cheers!","own phrase attached to sender's card")
+T.eq(fs.read("saves/black/slot2.lua"),raw2,"thank-you never changes another trainer's save")
+press("x","x","x","x")
+assert(Persistence.write(g))
+Save.setActiveSlot("black","slot2")
+g.player=peer
+menu=open()
+card=press("z","z","z")
+T.eq(card.view[4].right,"Hi!","partner's saved greeting")
+T.eq(card.view[5].right,"Cheers!","partner's saved thank-you")
+press("x","z")
+T.same(received.received,{["1/Host"]=true},"one acknowledgement per pair")
+T.eq(fs.read("saves/black/slot2.lua"),raw2,"reading the card never autosaves")
 T.finish()

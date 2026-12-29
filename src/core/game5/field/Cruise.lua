@@ -1,4 +1,4 @@
--- Overlay 203 scenes 1 and 2. Playback shares the trip's 30 Hz clock
+-- Overlay 203 scenes 1, 2, 4 and 16. Playback shares the trip's 30 Hz clock
 -- while on deck. Departure has its own camera and leaves that clock stopped.
 local Binary=require("src.import.gen5.Binary")
 local Graphics=require("src.import.gen5.Graphics")
@@ -88,20 +88,27 @@ local function load(cart,id,gender)
   return scene
 end
 
--- Scene 16, parameters +332c and objects +294c: the small ship leaves
--- Castelia for Liberty Garden. The pier's lamps follow the time of day.
-local function harbor(cart,period)
+-- Castelia departures. Overlay 203 +3230/+2a74 describes the Unity Tower
+-- ship, +332c/+294c the Liberty Garden boat. Each pier has two lamp tracks.
+local function harbor(cart,period,id)
   local function file(n) return cart:member("a/1/6/0",n) end
-  local camera=Binary.reader(file(248))
-  assert(camera.size==8+24*241 and camera.u32(0)==241 and camera.u32(4)==0x10100)
+  local unity=id==4
+  local length=unity and 151 or 241
+  local camera=Binary.reader(file(unity and 104 or 248))
+  assert(camera.size==8+24*length and camera.u32(0)==length and camera.u32(4)==0x10100)
   for i=8,camera.size-4,4 do assert(floor(camera.u32(i)/8388608)%256~=255) end
   local function object(n,uv,frames,joints)
     local bytes=file(n)
     local obj={model=Model.new(bytes,Nitro.textures(bytes)),meshes={},frames=frames,
-      uv=Materials.textureAnimation(file(uv)),joints=joints and Joints.new(file(joints))}
-    assert(#obj.model:skin()>0 and obj.uv.frames==frames)
+      uv=uv and Materials.textureAnimation(file(uv)),joints=joints and Joints.new(file(joints))}
+    assert(#obj.model:skin()>0 and (not uv or obj.uv.frames==frames))
     assert(not obj.joints or obj.joints.count==obj.model.count and obj.joints.frames==frames)
     return obj
+  end
+  if unity then
+    return {frames=length,camera=camera,focal=96/math.tan(210*math.pi/2048),fade={130,20},
+      objects={object(97,98,271),object(100,101,length,99),object(102,nil,length),
+        object(106,period<2 and 107 or 108,length)}}
   end
   return {frames=241,camera=camera,focal=96/math.tan(193*math.pi/2048),fade={210,30},
     objects={object(242,243,211),object(245,246,241,244),object(249,period<2 and 250 or 251,271)}}
@@ -152,14 +159,15 @@ end
 local departure={{1,2007,117},{125,2025,117,-200},{201,1757},{269,1376,0}}
 local horns={{1350,1757},{2700,1757},{4050,1757}}
 
--- +37dc lists the sounds of scene 16.
+-- +3714 and +37dc list the engine start, ship horn and engine stop.
+local unity={{0,2007},{75,2008,100},{130,2007,stop=true}}
 local ferry={{1,2007,100},{160,2008,100,-300},{179,2007,stop=true}}
 
 function Cruise.play(g,id,ticks)
-  if (id~=1 and id~=2 and id~=16) or g.cruise or type(ticks)~="number" or ticks%1~=0
+  if (id~=1 and id~=2 and id~=4 and id~=16) or g.cruise or type(ticks)~="number" or ticks%1~=0
       or ticks<0 or ticks>5400 then return nil,"Invalid cruise scene" end
   local ok,scene
-  if id==16 then ok,scene=pcall(harbor,g.cart,require("src.core.game5.Clock").period(g))
+  if id==4 or id==16 then ok,scene=pcall(harbor,g.cart,require("src.core.game5.Clock").period(g),id)
   else ok,scene=pcall(load,g.cart,id,g.player.gender) end
   if not ok then return nil,Cruise.missing end
   local deck=id==1
@@ -167,15 +175,15 @@ function Cruise.play(g,id,ticks)
   scene.hold,scene.reveal=g.blackHold,g.reveal
   scene.started,scene.offset,scene.played=g.time,deck and ticks or 0,{}
   g.cruise,g.blackHold=scene,nil
-  Scenes.reveal(g,60)
+  Scenes.reveal(g,id==4 and 40 or 60)
   local function waitFor(sample)
     local left=scene.started+(sample-scene.offset)/30-g.time
     if left>1e-8 then Scenes.timed(g,"cruise",left) end
     return not scene.error and not scene.exit and g.cruise==scene
   end
   if deck then g.audio:effect(1758) end
-  for _,cue in ipairs(deck and horns or id==16 and ferry or departure) do
-    if cue[1]>scene.offset then
+  for _,cue in ipairs(deck and horns or id==4 and unity or id==16 and ferry or departure) do
+    if not deck or cue[1]>scene.offset then
       if not waitFor(cue[1]) then break end
       if cue.stop then g.audio:stopEffect(cue[2])
       else

@@ -501,10 +501,10 @@ def games_list(value):
 
 def cmd_scaffold(args, repo):
     profile = args.profile
-    has_ds = any(re.fullmatch(r"heartgold|soulsilver|black|gen\s*0*[45]", token.strip(), re.I)
+    has_ds = any(re.fullmatch(r"heartgold|soulsilver|black|white|gen\s*0*[45]", token.strip(), re.I)
                  for token in args.games.split(","))
     if has_ds and args.api < 3:
-        print("modkit: HeartGold, SoulSilver and Black require --api 3")
+        print("modkit: HeartGold, SoulSilver, Black and White require --api 3")
         return 2
     dest_root = args.dest or os.path.join(repo, "mods")
     dest = os.path.join(dest_root, args.id)
@@ -706,7 +706,7 @@ local ModTargets = require("src.mods.ModTargets")
 for _, mod in ipairs(status.available) do
   row("MOD", mod.id, mod.version, mod.state, mod.error or "")
   if not version then
-    for _, host in ipairs({ "heartgold", "soulsilver", "black" }) do
+    for _, host in ipairs({ "heartgold", "soulsilver", "black", "white" }) do
       if ModTargets.supports(mod, host) then row("DS", host) end
     end
   end
@@ -885,7 +885,7 @@ def run_loader(repo, mod_dir, findings, base="fixture", notes=None,
         parts = line.split("\t")
         kind = parts[0]
         if (kind == "DS" and not ds_host and len(parts) == 2
-                and parts[1] in ("heartgold", "soulsilver", "black")):
+                and parts[1] in ("heartgold", "soulsilver", "black", "white")):
             ds_hosts.add(parts[1])
         elif kind == "ERR" and len(parts) > 1:
             message = parts[1]
@@ -3926,7 +3926,7 @@ def main(argv):
     p.add_argument("--games", default="gen1",
                    help="comma-separated versions or groups (red, gen2, frlg, "
                         "rse, gen3, ...). all covers Gen 1-3. Use --api 3 "
-                        "for heartgold, soulsilver, black, gen4 or gen5")
+                        "for heartgold, soulsilver, black, white, gen4 or gen5")
     p.add_argument("--dest")
     p.add_argument("--force", action="store_true")
 

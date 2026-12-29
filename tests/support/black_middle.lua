@@ -277,7 +277,7 @@ local function throughFifth(g,input)
   -- Hold Up throughout the slide. A save attempt in motion must leave
   -- the slot unchanged, and the wall should produce just one landing.
   local steps=g.steps or 0
-  local slot="saves/black/slot1.lua"
+  local slot="saves/"..g.version.."/slot1.lua"
   local before=assert(love.filesystem.read(slot))
   require("tests.support.black_turn")(g,"up")
   g:keypressed("up")

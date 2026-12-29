@@ -2,20 +2,42 @@
 local Records={}
 
 -- Overlay 21 +0x47bdc: the trainer card holds how many people traded.
-function Records.traded(p,name)
+function Records.traded(p,name,sent,received)
   local services=require("src.core.game5.Services").care(p)
   services.partners=services.partners or {}
   local list=services.partners
-  for _,known in ipairs(list) do if known==name then return end end
-  if #list<999 then list[#list+1]=name end
+  local index
+  for i,known in ipairs(list) do if known==name then index=i break end end
+  if not index then
+    if #list>=999 then return end
+    index=#list+1
+    list[index]=name
+  end
+  if sent and received then
+    services.exchanges=services.exchanges or {}
+    services.exchanges[index]={sent=sent,received=received}
+  end
 end
 
-function Records.valid(list)
-  if list==nil then return true end
+local function species(n)
+  return type(n)=="number" and n%1==0 and n>=1 and n<=649
+end
+
+function Records.valid(list,exchanges)
+  if list==nil then return exchanges==nil end
+  if exchanges~=nil then
+    if type(exchanges)~="table" or type(list)~="table" then return false end
+    for i,trade in pairs(exchanges) do
+      if not list[i] or type(trade)~="table" or not species(trade.sent) or not species(trade.received) then
+        return false
+      end
+    end
+  end
   if type(list)~="table" or #list>999 then return false end
   local n=0
   for key,name in pairs(list) do
-    if type(key)~="number" or type(name)~="string" or #name>64 then return false end
+    if type(key)~="number" or key%1~=0 or key<1 or key>#list
+      or type(name)~="string" or #name>64 then return false end
     n=n+1
   end
   return n==#list
@@ -66,8 +88,13 @@ function Records.install(C)
     local dest=s:word()
     s:write(dest,require("src.core.game5.Lifecycle").write(s.g) and 1 or 0)
   end
-  C[0x19c]=function(s) s:value() end
-  C[0x19d]=function() end
+  -- Suspend C-Gear polling during a save. The owning script restores
+  -- the previous state even if the player cancels before the resume.
+  C[0x19c]=function(s)
+    assert(s:value()==0,"unknown C-Gear suspension mode")
+    s.g.gearSuspended=true
+  end
+  C[0x19d]=function(s) s.g.gearSuspended=nil end
   -- Script member 885 hands over Dream World items, which never arrive.
   C[0x1ef]=function(s)
     local mode,dest=s:value(),s:word()

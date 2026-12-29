@@ -17,9 +17,9 @@ local function world(p)
   return p
 end
 
-function Profile.new()
+function Profile.new(version)
   local map,x,y,dir = Field.start()
-  return world{engine="game5", version="black", map=map, x=x, y=y, dir=dir,
+  return world{engine="game5", version=version or "black", map=map, x=x, y=y, dir=dir,
     money=3000, trainerId=math.random(0,65535), secretId=Rng.random(65536), speed=2, mono=false,
     stage=0, gender="boy", name="", party={}, balls=0, potions=0, seen={}, playtime=0}
 end
@@ -158,7 +158,8 @@ local function location(p,field,legacy)
 end
 
 local function valid(p,field,battle,legacy)
-  if type(p)~="table" or p.version~="black" or p.engine~="game5"
+  local version=field.cart and field.cart.version or "black"
+  if type(p)~="table" or p.version~=version or p.engine~="game5"
       or p.schema~=(legacy and 1 or Profile.schema)
       or not integer(p.speed,1,3) or not boolean(p.mono) or not integer(p.money,0,9999999)
       or not word(p.trainerId) or p.secretId~=nil and not word(p.secretId) or not integer(p.stage,0,legacy and 5 or 65535) or not name(p.name,7)
@@ -212,6 +213,10 @@ local function valid(p,field,battle,legacy)
     end
     if not storage(p,battle) or not history(p,battle) then return false end
     if p.mysteryGift~=nil and not require("src.core.game5.MysteryGift").valid(p.mysteryGift) then return false end
+    if p.geonet~=nil then
+      local text=require("src.core.game5.Text").new(field.cart)
+      if not require("src.core.game5.script.Geonet").valid(text,p.geonet) then return false end
+    end
     if p.services~=nil then
       local accepted,reason=require("src.core.game5.Services").valid(p,battle,field)
       if not accepted then return false,reason end

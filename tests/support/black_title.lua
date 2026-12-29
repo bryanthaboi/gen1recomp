@@ -8,6 +8,6 @@ return function(game)
   wait(2)
   assert(game.mode=="title","A did not skip the first clip")
   game:press("a")
-  wait(2.6)
+  wait(game.opening.cryDuration+0.08)
   assert(game.mode=="titlesave","A did not open the menu")
 end

@@ -1,5 +1,5 @@
--- Castle entry, IRBO script 556 entry 3. The script selects scenes 11
--- and 9 separately, with field events between the two playback calls.
+-- Script 556 entry 3 plays scenes 11 and 9 (Black) or 12 and 10 (White)
+-- separately, with field events between the two playback calls.
 local Binary = require("src.import.gen5.Binary")
 local Model = require("src.core.game4.title.Model")
 local Joints = require("src.core.game4.title.Joints")
@@ -7,22 +7,23 @@ local Materials = require("src.core.game4.title.Materials")
 local Scene3D = require("src.core.game5.field.Scene3D")
 local Scenes = require("src.core.game5.Scenes")
 local CastleDemo = {}
-local missing = "Missing or damaged castle scene data. Please re-import Black."
+local function missing(cart)
+  return "Missing or damaged castle scene data. Please re-import "..(cart and cart.version=="white" and "White." or "Black.")
+end
 
 local function cue(tick,id,volume,pitch)
   return {tick=tick,id=id,gain=volume/127,pitch=2^((pitch or 0)/768)}
 end
 
--- Overlay 203 +0x3ef8: parameters +0x31dc, cues +0x4358, object
--- descriptors +0x297c. Each animation has one sample per camera frame.
-local function eleven(cart)
+-- Overlay 203 scenes 11 (Black, Zekrom, +0x3ef8) and 12 (White, Reshiram, +0x3f0c).
+local function arrival(cart,white)
   local function file(id)
     local bytes=cart:member("a/1/6/0",id)
     assert(Binary.reader(bytes).u32(8)==#bytes)
     return bytes
   end
   local frames=1261
-  local camera=Binary.reader(cart:member("a/1/6/0",182))
+  local camera=Binary.reader(cart:member("a/1/6/0",white and 195 or 182))
   assert(camera.size==8+24*frames and camera.u32(0)==frames and camera.u32(4)==0x10100)
   for i=8,camera.size-4,4 do assert(math.floor(camera.u32(i)/8388608)%256~=255) end
   local function object(id,motion,color,uv,pattern)
@@ -37,6 +38,24 @@ local function eleven(cart)
     end
     return {model=model,joints=joints,meshes={},color=clip(color,Materials.colorAnimation),
       uv=clip(uv,Materials.textureAnimation),pattern=clip(pattern,Materials.texturePattern)}
+  end
+  if white then
+    return {
+      frames=frames,camera=camera,music=1167,fadeMusic={1220,30},
+      objects={object(184,183,nil,185,186),object(189,187,188),object(192,190,191,193,194)},
+      brightness={{1110,10,0,-16},{1121,20,-16,0},{1220,30,0,-16}},
+      cues={
+        cue(155,1885,127,-200),cue(155,1521,110,-500),cue(155,1700,110,-1000),
+        cue(207,1520,110,-500),cue(250,1520,110,-500),
+        cue(267,2053,100),cue(272,2052,127),cue(281,2053,100),
+        cue(289,2052,127),cue(297,2053,100),cue(306,2052,127),
+        cue(317,1980,127,-200),cue(371,1435,110,-1000),
+        cue(478,2052,100),cue(492,2053,100,200),cue(507,2052,100),
+        cue(583,1982,110),cue(690,1885,110),cue(713,1981,120),
+        cue(750,1976,110,-100),cue(807,1976,110,-500),cue(878,1984,110),
+        cue(987,1907,110),cue(1000,1976,100,-200),cue(1005,1376,0),
+      },
+    }
   end
   return {
     frames=frames,camera=camera,music=1166,fadeMusic={1220,30},
@@ -54,10 +73,10 @@ end
 
 local function load(cart,id)
   local scene,err
-  if id==11 then scene=eleven(cart)
-  else scene,err=require("src.core.game5.field.CastleNine").load(cart) end
+  if id==11 or id==12 then scene=arrival(cart,id==12)
+  else scene,err=require("src.core.game5.field.CastleNine").load(cart,id) end
   if not scene then return nil,err end
-  -- Both scenes use a 28-degree frustum, near plane 410, half-height
+  -- All four scenes use a 28-degree frustum, near plane 410, half-height
   -- 102 and signed LCD offsets +149/-142. Flag 0x2087 doubles ticks.
   scene.focal=96*410/102
   scene.shifts={96+96*149/102,96-96*142/102}
@@ -78,9 +97,12 @@ function CastleDemo.release(g)
 end
 
 function CastleDemo.play(g,id,param)
-  if (id~=11 and id~=9) or param~=0 or g.castleDemo then return nil,"Unexpected castle scene" end
+  local first=g.cart and g.cart.version=="white" and 10 or 9
+  if (id~=first and id~=first+2) or param~=0 or g.castleDemo then return nil,"Unexpected castle scene" end
   local ok,scene,err=pcall(load,g.cart,id)
-  if not ok or not scene then return nil,err or missing end
+  if not ok or not scene then
+    return nil,err or missing(g.cart)
+  end
   scene.started,scene.previous,scene.since=g.time,g.mode,g.since
   scene.hold,scene.reveal,scene.played=g.blackHold,g.reveal,{}
   g.castleDemo,g.blackHold=scene,nil
@@ -108,34 +130,12 @@ function CastleDemo.play(g,id,param)
   return true
 end
 
--- Type 10 cues hold their final brightness until the next cue. A
--- negative level darkens the scene, a positive level fades to white.
-local function brightness(scene,elapsed)
-  local level=0
-  for _,c in ipairs(scene.brightness) do
-    if elapsed<c[1] then break end
-    local progress=math.min(1,(elapsed-c[1])/c[2])
-    level=c[3]+(c[4]-c[3])*progress
-  end
-  return level
-end
-
 function CastleDemo.draw(g,index)
   local scene=g.castleDemo
   if not scene or scene.error then return end
   local elapsed=(g.time-scene.started)*scene.rate
   if not Scene3D.draw(scene,index,elapsed) then
-    scene.error,g.duration=missing,0
-    return
-  end
-  local level=brightness(scene,elapsed)
-  if level~=0 then
-    local lg=love.graphics
-    local c=level>0 and 1 or 0
-    lg.push("all")
-    lg.setColor(c,c,c,math.floor(math.abs(level)+1e-6)/16)
-    lg.rectangle("fill",index and 0 or 64,0,index and 256 or 128,192)
-    lg.pop()
+    scene.error,g.duration=missing(g.cart),0
   end
 end
 

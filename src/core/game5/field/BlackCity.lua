@@ -1,5 +1,5 @@
--- Black City (zone 0) is assembled from its residents. The RD blocks of
--- a/0/0/8 hold only the ground and the walls between buildings. Overlay 21
+-- Black City (zone 0) and White Forest (zone 424) are assembled from their
+-- residents. The RD blocks of a/0/0/8 hold the ground and walls. Overlay 21
 -- +0xbe28 picks a building for every 8x8 cell of the 64x64 map from
 -- a/1/5/4 and copies its tiles and model placement from a/1/5/6.
 local Binary=require("src.import.gen5.Binary")
@@ -7,7 +7,12 @@ local BlackCity={}
 local floor=math.floor
 local records,pieces="a/1/5/4","a/1/5/6"
 BlackCity.zone,BlackCity.woods=0,424
+BlackCity.whiteZone=BlackCity.woods
 BlackCity.missing="Missing or damaged Black City data. Please re-import Black."
+function BlackCity.missingFor(cart)
+  return cart and cart.version=="white"
+    and "Missing or damaged White Forest data. Please re-import White." or BlackCity.missing
+end
 -- 0x0209dfec, the maps that a resident does not leave during a visit.
 local inside={[0]=true,true,true,true,true,true,[424]=true,[425]=true,[426]=true}
 local capacity,types=10,30
@@ -27,6 +32,7 @@ local function person(cart,id)
   local r=read(cart,id)
   return {model=r.u16(0),stay=r.u16(6),trainer=r.u16(0x18),script=r.u16(0x1e),
     forestStay=r.u16(4),forestScript=r.u16(0x1c),wild={r.u16(8),r.u16(10),r.u16(12)},
+    levels={r.u8(16),r.u8(17),r.u8(18)},rates={r.u8(20),r.u8(21),r.u8(22)},
     find=r.u16(0x24),chance=r.u16(0x26),
     item=r.u16(0x28),price=r.u16(0x2a),weight=r.u16(0x2c),bonus=r.u16(0x2e)}
 end
@@ -51,13 +57,14 @@ end
 -- move in and three wait in the visitor list. Flag bits 0..2 are the
 -- resident's battle, the visit bonus and the talk bonus.
 function BlackCity.new(cart,seed,day,forest)
+  if forest==nil then forest=cart.version=="white" or cart.edition==20 end
   local state={seed%65536,floor(seed/65536),day%65536,0}
   local people,total={},0
   for id=0,types-1 do
     people[id]=person(cart,id)
     total=total+people[id].weight
   end
-  local city={seed=seed,wins=0,goal=10,forest=forest or nil,residents={},visitors={}}
+  local city={seed=seed,day=day,wins=0,goal=10,forest=forest or nil,residents={},visitors={}}
   for i=1,capacity+3 do
     local pick,roll
     state,roll=step(state)
@@ -74,6 +81,7 @@ function BlackCity.new(cart,seed,day,forest)
     list[#list+1]={id=pick,stay=forest and entry.forestStay or entry.stay,flags=7}
     total,people[pick]=total-entry.weight,nil
   end
+  if forest then BlackCity.grow(cart,city) end
   return city
 end
 
@@ -81,7 +89,7 @@ end
 -- and one resident decides which rare species its researcher expects.
 function BlackCity.grow(cart,city)
   local count=#city.residents
-  city.finds={}
+  city.finds,city.species={},nil
   for _,resident in ipairs(city.residents) do
     local entry=person(cart,resident.id)
     if math.random(0,99)<entry.chance then
@@ -92,6 +100,31 @@ function BlackCity.grow(cart,city)
   if count==0 then return end
   local roll=math.random(0,3*count-1)
   city.species=person(cart,city.residents[floor(roll/3)+1].id).wild[roll%3+1]
+end
+
+-- Unlike routes with static encounter tables, the forest uses the current
+-- resident count for its rate and each resident's own land and Surf slots.
+local methodSlot={[1]=1,[2]=2,[4]=3}
+function BlackCity.encounterRate(cart,city)
+  if not city or not city.forest or #city.residents==0 then return 0 end
+  return read(cart,36).u16(2*#city.residents)
+end
+
+function BlackCity.encounterSlot(cart,city,method)
+  local slot=methodSlot[method]
+  if not slot or not city or not city.forest then return end
+  local entries,total={},0
+  for i,resident in ipairs(city.residents) do
+    local entry=person(cart,resident.id)
+    entries[i]=entry
+    total=total+entry.rates[slot]
+  end
+  if total==0 then return end
+  local roll=math.random(total)
+  for _,entry in ipairs(entries) do
+    roll=roll-entry.rates[slot]
+    if roll<=0 then return entry.wild[slot],entry.levels[slot],0 end
+  end
 end
 
 local function leave(city,resident)
@@ -329,8 +362,9 @@ function BlackCity.append(field,p,zone,list)
   local city=p.services and p.services.city
   if not city or zone~=BlackCity.home(city) or not BlackCity.available(field.cart) then return end
   local spots=read(field.cart,city.forest and 35 or 34)
-  for i,find in pairs(city.finds or {}) do
-    if not p.flags[0xa9f+i] then
+  for i=1,capacity do
+    local find=city.finds and city.finds[i]
+    if find and not p.flags[0xa9f+i] then
       list[#list+1]={id=0x9f+i,kind="actor",model=110,texture=field.models[110],script=find,flag=0xa9f+i,
         lift=0,dir="down",x=spots.u8(18+2*i),y=spots.u8(19+2*i)}
     end
@@ -346,17 +380,20 @@ local function integer(x,low,high)
   return type(x)=="number" and x%1==0 and x>=low and x<=high
 end
 
-function BlackCity.valid(city)
+function BlackCity.valid(city,version)
   if type(city)~="table" or not integer(city.seed,0,4294967295) or not integer(city.wins,0,65535)
     or not integer(city.goal,10,65535) or not integer(city.day,0,1000000) then return false end
-  if city.forest~=nil and city.forest~=true or city.species~=nil and not integer(city.species,1,649) then
-    return false
-  end
-  if city.finds~=nil then
-    if type(city.finds)~="table" then return false end
-    for i,find in pairs(city.finds) do
-      if not integer(i,1,10) or not integer(find,7000,7999) then return false end
+  if version and (version=="white")~=(city.forest==true) then return false end
+  if city.forest then
+    if city.forest~=true or (version or city.finds~=nil) and type(city.finds)~="table" then return false end
+    if city.species==nil then
+      if type(city.residents)~="table" or next(city.residents) then return false end
+    elseif not integer(city.species,1,649) then return false end
+    for i,find in pairs(city.finds or {}) do
+      if not integer(i,1,capacity) or not integer(find,7051,7080) then return false end
     end
+  elseif city.forest~=nil or city.species~=nil or city.finds~=nil then
+    return false
   end
   local used={}
   for _,name in ipairs({"residents","visitors"}) do
@@ -382,9 +419,7 @@ function BlackCity.visit(g,zone,date)
   local day=floor(os.time({year=date.year,month=date.month,day=date.day,hour=12})/86400)
   if not s.city then
     if not BlackCity.available(g.cart) then return end
-    s.city=BlackCity.new(g.cart,g.player.trainerId,day,g.cart.edition==20)
-    s.city.day=day
-    if s.city.forest then BlackCity.grow(g.cart,s.city) end
+    s.city=BlackCity.new(g.cart,g.player.trainerId,day)
   elseif day>s.city.day then
     BlackCity.daily(s.city,day-s.city.day,zone)
     if s.city.forest then BlackCity.grow(g.cart,s.city) end

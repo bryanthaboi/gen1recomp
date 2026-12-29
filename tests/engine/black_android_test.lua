@@ -75,7 +75,7 @@ local dropped={open=picker,read=picker,getSize=picker}
 local ok,why=game:importSave(dropped)
 T.check(not ok and why=="unsupported","decline raw save")
 ok,why=game:keypressed("f3")
-T.check(not ok and why=="unsupported","decline raw export")
+T.check(not ok and why=="this game has no save to export yet","F3 reports the empty Black slot")
 game:keypressed("f3",true)
 T.eq(calls,0,"no system picker or file access")
 T.eq(fs.read("picked_save.sav"),"private","existing pick intact")

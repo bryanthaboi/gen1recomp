@@ -1,8 +1,13 @@
--- Real input and display checks for a disposable Black test profile.
+-- Real input and display checks for a disposable Black or White test profile.
 return function(game, checks)
-  assert((os.getenv("POKEPORT_IDENTITY") or ""):match("^black%-test%-"))
+  local version=game.version
+  assert(version=="black" or version=="white")
+  local name=version=="white" and "White" or "Black"
+  assert((os.getenv("POKEPORT_IDENTITY") or ""):match("^"..version.."%-test%-"))
   assert(getmetatable(game)==require("src.core.Game5") and game.dualScreen)
-  local standalone=assert(os.getenv("POKEPORT_DRIVER")):match("black_route%.lua$")~=nil
+  local driver=assert(os.getenv("POKEPORT_DRIVER"))
+  local tests=driver:match("^(.*[/])drivers/") or "tests/"
+  local standalone=driver:match("black_route%.lua$")~=nil
   if standalone then checks={} end
   local output=os.getenv("BLACK_FRAMES")
   local capture=os.getenv("BLACK_CAPTURE")
@@ -24,7 +29,7 @@ return function(game, checks)
     coroutine.yield()
   end
   if checks.resume or os.getenv("BLACK_CONTINUE") then
-    require("tests.support.black_title")(game)
+    assert(loadfile(tests.."support/black_title.lua"))()(game)
     assert(game.mode=="titlesave" and game.continue and not game.recovered)
     snap("continue")
     game:press("a")
@@ -39,19 +44,23 @@ return function(game, checks)
     snap("single")
     game:keypressed("f6")
     assert(game.dualScreen)
-    local x,y,s=require("src.core.game4.Preferences").viewport(true)
+    local prefs=require("src.core.game4.Preferences")
+    local x,y,s=prefs.viewport(true)
+    local u,v=prefs.touch(x+2*s*60,y+2*s*(192+44),true,false)
+    assert(u and math.abs(u-120)<0.01 and math.abs(v-88)<0.01,"invalid lower screen coordinates")
     game:mousepressed(x+2*s*60,y+2*s*(192+44),1,false)
-    assert(game.mode=="menu","tap the lower panel to open the field menu")
+    assert(game.mode=="menu","tap the lower panel to open the field menu, got "..game.mode..
+      " motion="..tostring(game.motion~=nil).." paused="..tostring(game.paused))
     game:mousepressed(x+2*s*60,y+2*s*(192+44),1,false)
     for _=1,14 do game:update(1/60) end
-    assert(game.mode=="party","lower touch menu")
+    assert(game.mode=="services" and game.service.screen==require("src.core.game5.menu.Member"),"lower touch menu")
     game:press("b")
     for _=1,14 do game:update(1/60) end
     assert(game.mode=="field")
-    print("PASS Black Continue, single screen, dual screen, touch and party")
+    print("PASS "..name.." Continue, single screen, dual screen, touch and party")
   else
-    local tests=assert(os.getenv("POKEPORT_DRIVER")):match("^(.*[/])drivers/") or "tests/"
-    assert(loadfile(tests.."support/black_route.lua"))()(game,tonumber(os.getenv("BLACK_CHOICE")) or 1,snap)
+    local turn=assert(loadfile(tests.."support/black_turn.lua"))()
+    assert(loadfile(tests.."support/black_route.lua"))()(game,tonumber(os.getenv("BLACK_CHOICE")) or 1,snap,turn)
   end
-  if standalone then assert(love.filesystem.write("black-test-complete.txt","route")) end
+  if standalone then assert(love.filesystem.write(version.."-test-complete.txt","route")) end
 end
