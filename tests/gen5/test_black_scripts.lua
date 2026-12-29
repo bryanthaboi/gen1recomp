@@ -93,6 +93,16 @@ T.eq(g.player.map,"route","wait for warp fade")
 g:finish()
 T.eq(g.player.map,"zone:9","warp destination")
 T.eq(g.player.y,11,"warp coordinates")
+do
+  local game=fixture(words(0x3c,0x400,74,0,0,0,0x3f,3,20,2))
+  function game:say(text) self.page={text} self.mode="dialogue" coroutine.yield() end
+  game.text={get=function() return "Line" end}
+  start(game)
+  T.check(game.page and game.mode=="dialogue","message displayed")
+  game:resume()
+  T.check(game.mode=="wipe" and not game.page,"closed page absent during effect")
+  game:finish()
+end
 for _,case in ipairs({
   {words(0x23,9,0xeeee),"#14 entry 1 +0xA cmd 0xEEEE"},
   {words(0x28,0x4001),"binary range"},
@@ -1596,6 +1606,146 @@ if path then
       end
     end
     field:clearAnimation()
+  end
+  -- Castle approach. The story scripts own each reveal. Continuing a
+  -- later save must not recreate initial hide flags that were cleared.
+  for _,row in ipairs({{264,601,0x40a5,1},{277,803,0x40dc,1},{278,617,0x40b6,5},
+      {278,660,0x40b6,2},{278,661,0x40b6,2}}) do
+    local zone,flag,var,phase=unpack(row)
+    local p=session().player
+    T.eq(p.flags[flag],true,"initial castle actor "..flag)
+    p.map,p.flags[flag],p.vars[var]="zone:"..zone,false,phase-1
+    Opening.restore(p)
+    T.eq(p.flags[flag],false,"explicit visibility "..flag)
+    p.flags[flag]=nil
+    Opening.restore(p)
+    T.eq(p.flags[flag],true,"legacy initial placement "..flag)
+    p.flags[flag],p.vars[var]=nil,phase
+    Opening.restore(p)
+    T.eq(p.flags[flag],nil,"later castle placement "..flag)
+  end
+  do
+    local function prepare()
+      local game=session()
+      function game.audio:play() end
+      function game.audio:stopMusic() end
+      return game
+    end
+    local function advance(game,observe)
+      for _=1,1300 do
+        if not game.script then return end
+        if observe then observe(game) end
+        if Scenes.active(game.mode) then
+          if game.duration then game.time=game.since+game.duration end
+          Scenes.update(game,game.duration or 1/60,game.mode=="walkscene")
+        else game:resume(true) end
+      end
+      error("castle script stalled")
+    end
+    for _,abort in ipairs({true,false}) do
+      local game=prepare()
+      local p=game.player
+      p.map,p.x,p.y,p.dir="zone:144",16,12,"up"
+      assert(Story.step(game))
+      advance(game,function(g)
+        if g.castleRise and abort then g.castleRise.error="rise interrupted" end
+      end)
+      T.check(not game.castleRise and not game.duration,"rise released")
+      if abort then
+        T.check(game.scriptError and game.scriptError:find("rise interrupted",1,true)
+          and not p.vars[0x4032] and not p.fieldSettings and not p.flags[0x97c]
+          and not p.vars[0x40a2] and p.y==13,"failed rise restores the old map")
+      else
+        T.check(not game.scriptError and p.vars[0x4032]==548 and p.flags[0x97c]
+          and p.vars[0x40a2]==1 and p.y==11,game.scriptError or "castle revealed")
+      end
+      field:clearAnimation()
+    end
+    for _,row in ipairs({{264,1,0x40a5},{265,0,0x40a6,16,15,"right"},
+        {269,0,0x40d4,4,13,"up"},{273,0,0x40d5},{277,0,0x40dc,24,9,"up"},{278,0,0x40b6,16,47,"up"}}) do
+      local game=prepare()
+      local p=game.player
+      p.vars[0x40a2]=1
+      local target=assert(field:warp(p,row[1],row[2]))
+      game:event(Story.warp,target)
+      advance(game)
+      if row[4] then
+        p.x,p.y,p.dir=row[4],row[5],row[6]
+        assert(Story.step(game))
+        advance(game)
+      end
+      T.check(not game.scriptError and p.vars[row[3]]==1,game.scriptError or "castle event "..row[1])
+      field:clearAnimation()
+    end
+    -- Member 292 e1 is the Center's route back after the last battle.
+    for _,answer in ipairs({false,true}) do
+      local game=prepare()
+      local p=game.player
+      p.map,p.x,p.y,p.dir="zone:146",4,15,"up"
+      p.vars[0x40b6],p.vars[0x40a2],p.vars[0x40a1]=5,2,1
+      game:event(Story.talk,"actor",4,14)
+      game:finish(answer)
+      T.check(not game.scriptError and p.vars[0x40b6]==5,game.scriptError or "rematch phase retained")
+      if answer then
+        T.check(p.map=="zone:272" and p.x==9 and p.y==8 and p.dir=="down"
+          and table.concat(game.lines,",")=="151.0,151.1","accept castle transfer")
+      else
+        T.check(p.map=="zone:146" and p.x==4 and p.y==15
+          and table.concat(game.lines,",")=="151.0,151.2","decline castle transfer")
+      end
+      field:clearAnimation()
+    end
+    -- Fail each presentation independently, including after the item
+    -- has been consumed. Re-entering must still have the original item.
+    for _,failure in ipairs({11,9,false}) do
+      local game=prepare()
+      local p=game.player
+      p.map,p.x,p.y,p.dir="zone:278",16,43,"up"
+      p.vars[0x40b6],p.inventory[616],p.boxes=1,1,{}
+      game:event(function() assert(Script.enter(game,field:zone(p.map))) end)
+      advance(game)
+      p.y=42
+      assert(Story.step(game))
+      local stages={}
+      advance(game,function(g)
+        local demo=g.castleDemo
+        local phase=demo and demo.id or field.castleEffect and field.castleEffect.phase
+        if phase and stages[#stages]~=phase then stages[#stages+1]=phase end
+        if demo and demo.id==failure then demo.error="demo interrupted" end
+      end)
+      T.check(not game.castleDemo and not field.castleEffect and not game.duration,"presentations released")
+      if failure then
+        T.check(game.scriptError and game.scriptError:find("demo interrupted",1,true)
+          and p.vars[0x40b6]==1 and not p.vars[0x4034] and not p.fieldSettings and p.inventory[616]==1
+          and p.flags[660] and p.flags[661] and p.y==43,"rollback scene "..failure)
+      else
+        T.check(not game.scriptError and table.concat(stages,",")=="11,awaken,9"
+          and p.vars[0x4034]==0x1209 and p.vars[0x40b6]==2 and not p.inventory[616]
+          and not p.flags[660] and not p.flags[661] and p.y==40,game.scriptError or "awakening order")
+        T.eq(field:objectAt(p,16,39).script,8,"encounter actor revealed")
+        -- Stop before the final fight. Battle mechanics and the ending
+        -- have their own tests. Here we exercise the script handoffs.
+        local battles={}
+        function game.battle:label(mon) return tostring(mon.id) end
+        function game:fight(kind,opts)
+          local id=opts.species or opts.trainerId
+          battles[#battles+1]=id.."@"..p.vars[0x40b6]
+          if kind=="wild" then
+            p.party[2]={id=id,level=opts.level}
+            return "caught"
+          end
+          if id==587 then return "win" end
+          error("stop before final battle")
+        end
+        game:event(Story.talk,"actor",16,39)
+        advance(game)
+        T.eq(table.concat(battles,","),"643@2,587@3,232@5","encounter and trainer order")
+        T.check(game.scriptError and game.scriptError:find("stop before final battle",1,true)
+          and p.vars[0x40b6]==2 and #p.party==1 and p.party[1].id==495 and p.y==40,
+          game.scriptError or "encounter rollback")
+      end
+      field:clearAnimation()
+    end
   end
   local n,total,missing=0,0,{}
   for op,fn in pairs(original) do

@@ -183,10 +183,12 @@ local function defaultSpeed(self)
 end
 
 function Game5:logicSpeed()
+  if self.credits or self.castleDemo then return 1 end
   return DSHost.speed(self,defaultSpeed)
 end
 
 function Game5:_cycleSpeed(dir)
+  if self.credits then return end
   local speed=GameSpeed.step(self.host[GameSpeed.optionKey(self:speedCategory())],dir)
   if titleModes[self.mode] then self.titleSpeed=speed end
   for _,category in ipairs(GameSpeed.CATEGORIES) do
@@ -248,6 +250,50 @@ function Game5:event(fn,...)
   local args = {...}
   self.script = coroutine.create(function() fn(self,unpack(args)) end)
   self:resume()
+end
+
+-- Each part shares the script's preflight data. Only the fixed clock
+-- resumes the script, including when a draw failed between ticks.
+local function releaseCredits(g)
+  local view,state=g.creditsView,g.credits
+  g.creditsView,g.credits=nil,nil
+  local ok,err=pcall(view.release,state)
+  if not ok then Logger.warn("Credits cleanup failed: %s",err) end
+end
+
+function Game5:playCredits(part,resources)
+  if self.credits or not self.script then return nil,"Credits cannot start now." end
+  local loaded,view=pcall(require,"src.core.game5.CreditsView")
+  if not loaded then return nil,tostring(view) end
+  local ok,state,err=pcall(view.start,self,part,resources)
+  if not ok then return nil,tostring(state) end
+  if not state then return nil,err end
+  -- The view plays its own music. Allow the field track to restart
+  -- even when a failed part returns us to the same map.
+  if part~="end" then self.track=nil end
+  local previous=self.mode
+  self.mode,self.credits,self.creditsView="credits",state,view
+  self.pending,self.pendingTap,self.skinSpeed=nil,nil,nil
+  Input:reset()
+  local completed=coroutine.yield()
+  local failure=state.error
+  releaseCredits(self)
+  self.mode=previous
+  Input:reset()
+  if completed then return true end
+  return nil,failure
+end
+
+function Game5:updateCredits(dt)
+  local state=self.credits
+  if not state or dt<=0 then return end
+  if not state.error then
+    local ok,done,err=pcall(self.creditsView.update,self,dt)
+    if not ok then state.error=tostring(done)
+    elseif done==nil then state.error=err or "Credits playback failed."
+    elseif not done and not state.error then return end
+  end
+  self:resume(not state.error)
 end
 
 local function glyphCount(s)
@@ -568,7 +614,12 @@ function Game5:leave()
 end
 
 function Game5:press(key)
-  if self.done or self.leaving or self.cannonFlight then return end
+  if self.done or self.leaving or self.cannonFlight or self.castleDemo then return end
+  if self.credits then
+    if self.credits.part=="end" and self.credits.phase=="wait"
+      and (key=="a" or key=="b" or key=="start") then self.credits.dismiss=true end
+    return
+  end
   local m, p = self.mode, self.player
   if self.menu.recomp then
     return self.menu.recomp:action(({a="z",b="x",start="escape"})[key] or key)
@@ -720,6 +771,13 @@ function Game5:step(dt)
   if self.mode=="dialogue" then self.printTime=self.printTime+dt end
   DSHost.step(self,dt)
   Input:step()
+  if self.castleDemo then return Scenes.update(self,dt) end
+  if self.credits then
+    for i=1,3 do
+      if Input:wasPressed(keys[i]) then self:press(keys[i]) break end
+    end
+    return Scenes.update(self,dt)
+  end
   if self.menu.recomp and self.menu.recomp:captureInput() then return end
   if self.mode=="field" and not self.script and self.field.activeStreet then
     Story.tickStreet(self,dt)
@@ -803,7 +861,7 @@ function Game5:draw()
 end
 
 function Game5:pointer(x,y)
-  if self.done or self.leaving or self.paused then return end
+  if self.done or self.leaving or self.paused or self.credits or self.castleDemo then return end
   self.pendingTap=nil
   local upper=self.dualScreen and select(1,Preferences.touch(x,y,true,true))~=nil
   local sx,sy=Preferences.touch(x,y,self.dualScreen,upper)
@@ -833,6 +891,8 @@ function Game5:pointer(x,y)
 end
 
 function Game5:skinAction(action,pressed)
+  if self.castleDemo and pressed then return end
+  if self.credits then return end
   if action=="fast_forward_hold" then self.skinSpeed=pressed and 4 or nil
   elseif pressed and action=="fast_forward_toggle" then self:_cycleSpeed(1)
   elseif pressed and action=="menu" and self.mode=="field" then
@@ -868,7 +928,11 @@ function Game5:wheelmoved(_,y)
   if y~=0 then self:zoomStep(y>0 and 1 or -1) end
 end
 function Game5:keypressed(key,isrepeat)
-  if self.done or self.leaving or self.paused then return end
+  if self.done or self.leaving or self.paused or self.castleDemo then return end
+  if self.credits then
+    if not isrepeat then Input:keypressed(key) end
+    return
+  end
   if not Input.captureArmed and not (Input.keyBindings and Input.keyBindings[key]) then
     if key=="f1" then return self:quickSave() end
     if key=="f2" then return self:quickLoad() end
@@ -922,6 +986,8 @@ function Game5:reset()
   if self.done then return end
   self.done=true
   self.clock:endFrame()
+  if self.credits then releaseCredits(self) end
+  if self.castleDemo then cleanup(require("src.core.game5.field.CastleDemo").release,self) end
   if self.field and self.field.departure then
     cleanup(require("src.core.game5.field.RelicExit").release,self)
   end

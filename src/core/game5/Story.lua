@@ -345,9 +345,10 @@ function Story.warp(g, target)
     local before={map=p.map,x=p.x,y=p.y,dir=p.dir,rail=p.rail,upper=p.upper,liftHeight=p.liftHeight}
     local season,display,month=p.season,g.season,p.services and p.services.month
     if target.seamless then g:place(target) else changeRoom(g,target) end
-    local ok,err=Script.enter(g,g.field:zone(p.map),before.map~=p.map)
+    local ok,err,committed=Script.enter(g,g.field:zone(p.map),before.map~=p.map)
     g.scriptError=err
     if not ok then
+      if committed then return g:say(err) end
       -- A visit can apply a pending thaw before running the new script.
       -- Keep the previous terrain and pending month on a failed transfer.
       p.season,g.season=season,display
@@ -490,10 +491,10 @@ function Story.wild(g, options)
 end
 
 local function dispatch(g,zone,event,previous)
-  local ok,err=Script.run(g,zone,event.script,event)
+  local ok,err,committed=Script.run(g,zone,event.script,event)
   g.scriptError=err
   if not ok then
-    if previous then
+    if previous and not committed then
       g.player.map,g.player.x,g.player.y,g.player.dir=previous.map,previous.x,previous.y,previous.dir
       g.player.rail,g.player.upper,g.player.liftHeight=previous.rail,previous.upper,previous.liftHeight
     end

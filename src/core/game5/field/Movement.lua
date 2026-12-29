@@ -36,6 +36,8 @@ local vanish = {{12,2},{13,2},{14,2}}
 local tear = {{0,4},{1,6},{2,6},{3,6}}
 -- Model 103, billboard table 25 action 41.
 local speak = {{3,4},{16,4},{17,4},{16,4},{18,4},{16,4},{17,4},{16,4},{3,4}}
+-- Model 103, billboard table 25 action 42 (overlay 21 +0x4e954).
+local raise = {{3,10},{21,5},{19,2},{20,10}}
 -- Model 213, billboard table 18 action 2, overlay 21 +0x4f860.
 local ascent={{0,7},{1,7},{2,7},{3,7},{1,7},{0,5},{13,5}}
 for _=1,2 do
@@ -45,6 +47,14 @@ local function gesture(a,frames)
   for _,pair in ipairs(frames) do
     add(a,pair[2]).textureIndex = pair[1]
   end
+end
+
+-- Overlay 21 +0x17cbe maps state 10 to billboard table 22, clip 2
+-- (+0x4f594). The two-tick frames loop from index four during dialogue.
+local cryFrames={8,9,13,14,13,14}
+function Movement.cryFrame(npc,time)
+  local i=math.max(0,math.floor((time-npc.cryStart)*30+1e-8))
+  return cryFrames[1+(i<6 and i or 4+i%2)]
 end
 
 -- See ov021/scrcmd_fldmmdl.c and fldmmdl_acmd.c. The displacement is
@@ -81,6 +91,10 @@ local function play(a,at)
       elseif cmd==70 then add(a,1,nil,false,false)
       elseif cmd==71 then a.fixed = true
       elseif cmd==72 then a.fixed = false
+      elseif cmd==73 or cmd==74 then
+        -- Overlay 21 +0x10c24/+0x10c38 set/clear the actor's 0x10
+        -- state bit. Keep this on the live track, never on a map record.
+        add(a,1).flag16=cmd==73
       elseif cmd==75 or cmd==159 then
         -- FLDEFF_GYOE_StepAnimation hops for seven ticks and holds for 30.
         local mark = add(a,37)
@@ -90,6 +104,8 @@ local function play(a,at)
       elseif cmd==101 then add(a,8,nil,false,false)
       elseif cmd==161 then add(a,37)
       elseif cmd==0xab and a.texture==145 then gesture(a,tear)
+      elseif cmd==0xac and a.castle and a.id==4 and a.model==163 and a.billboard==212 then
+        add(a,1).cry=true
       elseif cmd==0xae and a.texture==188 then
         -- After 95 ticks the actor rises two field units per tick.
         gesture(a,ascent)
@@ -103,6 +119,14 @@ local function play(a,at)
         step.textureIndex=12
       elseif cmd==181 then gesture(a,glasses)
       elseif cmd==0xb6 and a.texture==108 then gesture(a,speak)
+      elseif cmd==0xbb and a.texture==108 then gesture(a,raise)
+      elseif cmd==0xbc and a.model==162 and a.id==5 and a.castle then
+        -- Overlay 21 +0x12050 and +0x12094. Billboard table 29
+        -- loops frames 8,9,10,11,7 until the 95th tick.
+        for i=0,18 do
+          local step=add(a,5)
+          step.offset,step.textureIndex=8,7+(i+1)%5
+        end
       elseif (cmd==0xb8 or cmd==0xb9) and a.texture==162 then
         a.markTime,a.markSound=a.finish,0x7b7
         gesture(a,cmd==0xb8 and appear or vanish)
@@ -528,7 +552,8 @@ function Movement.new(field,p,name,old)
   local script = scripted and name.script or Binary.reader(field.cart:member("a/0/5/7",id))
   local function clone(actor)
     return {id=actor.id,x=actor.x,y=actor.y,rail=actor.rail,dir=actor.dir,kind=actor.kind,texture=actor.texture,
-      lift=actor.lift,hidden=actor.hidden,script=script,track={},finish=0,index=1}
+      model=actor.model,castle=p.map=="zone:278",cryStart=actor.cryStart,
+      lift=actor.lift,hidden=actor.hidden,flag16=actor.flag16,script=script,track={},finish=0,index=1}
   end
   for _,npc in ipairs(old and old.list or field:actors(p)) do
     local actor = clone(npc)
@@ -579,7 +604,11 @@ function Movement.new(field,p,name,old)
       local actor=assert(byId[command.id],"missing actor "..command.id)
       if command.at then
         local first=#actor.track+1
+        if actor.castle and actor.id==4 then actor.billboard=p.vars[0x4021] end
         play(actor,command.at)
+        if actor.track[first] and actor.track[first].cry then
+          actor.cryStart=name.started+actor.track[first].start/60
+        end
         -- Member 242 e11 walks the trainer along the curved path.
         -- The two steps change rail distance, leaving the lane fixed.
         if name.roadExit and actor==a.player then
@@ -642,7 +671,8 @@ local function advance(actor,time)
     if time<step.start then return end
     step.x,step.y = step.x or actor.x,step.y or actor.y
     local t = math.min(1,(time-step.start)/(step.stop-step.start))
-    if step.fall then
+    if step.offset then actor.lift=step.offset
+    elseif step.fall then
       actor.lift=step.fall*(1-t*t)
     elseif step.arc==jumpTo then
       local tick=math.min(15,math.floor(time-step.start))
@@ -679,6 +709,7 @@ local function advance(actor,time)
       return
     end
     if step.hide~=nil then actor.hidden=step.hide end
+    if step.flag16~=nil then actor.flag16=step.flag16 end
     if step.lift~=nil then actor.lift=step.lift end
     actor.index = actor.index+1
   end
@@ -691,12 +722,13 @@ function Movement:update(p,dt)
     local phase=math.floor(self.time)*2*math.pi/self.shake.period
     self.pan=self.target
     if self.time<self.shake.duration then
-      local height=self.shake.y
+      local height=self.shake.x or self.shake.y
       if self.shake.decay then
         local count=math.floor(math.max(0,self.time-self.shake.delay)/self.shake.interval)
         height=math.max(1/16,height-count*self.shake.decay)
       end
-      self.pan={x=target.x,y=target.y+height*math.sin(phase),t=1}
+      local delta=height*math.sin(phase)
+      self.pan={x=target.x+(self.shake.x and delta or 0),y=target.y+(self.shake.y and delta or 0),t=1}
     end
   end
   if self.pan and self.pan.duration then

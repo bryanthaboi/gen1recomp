@@ -176,6 +176,21 @@ shortcut directly from source and packaged builds.
   statue opened, the player saved, reloaded and used Continue at the
   stairs (30, 83). A separate loss check returned the player to the
   League Pokémon Center.
+* **First clear.** The LuaJIT check resumed at the stairs, crossed
+  the castle, caught Reshiram with the Master Ball and defeated N.
+  A loss to Ghetsis returned the player to the League Pokémon Center.
+  After Continue, the player took the shortcut back, switched the
+  lead Pokémon and won the rematch. The credits and demo ran before
+  the automatic save. Dismissing The End left that save unchanged.
+  Continue restored the bedroom at (5, 6), a healed party, the catch
+  and one clear. Separate muted LÖVE checks covered the castle scenes
+  and credits. The campaign check followed inputs and game state.
+* **Fresh campaign with manual recovery.** A separate LuaJIT run
+  lost three times to the Route 10 rival. In the same session, the
+  tester returned from the Pokémon Center, trained to level 67, won
+  the rematch and healed. The League and ending checks then passed
+  through the first bedroom Continue. The driver now includes this
+  recovery. The revised driver has not run unattended from the start.
 * **Battle presentation, formations and offline activities.** Targeted
   LuaJIT and LÖVE checks verified form, gender and shiny Pokémon sprites
   (`60` distinct form blocks in `a/0/0/4`), trainer portraits (`0..94`
@@ -197,9 +212,7 @@ shortcut directly from source and packaged builds.
   geometry, scripts, trainer records and battle rules.
 * **Import checks.** Fresh imports include the eighth Gym models and
   first credits resources. Older imports can still launch. Missing or
-  damaged resources return a re-import message when requested. These
-  checks cover data loading only. Credits playback remains unverified
-  in the campaign.
+  damaged resources return a re-import message when requested.
 * **Packaging checks.** Standard desktop packaging (`build_black.py`,
   `build_johto_unova.py`, `pack_love.sh`) and Android APK staging and
   assembly (`build_johto_unova_android.py`) passed static verification
@@ -209,9 +222,11 @@ shortcut directly from source and packaged builds.
 
 ## Known limits and remaining gaps
 
-* **Campaign frontier.** The verified route ends at the stairs beyond
-  the Elite Four. Other seasons on Twist Mountain, the ending, both credits
-  sequences and postgame remain unverified.
+* **Campaign frontier.** The resumed winter route reached the first
+  bedroom Continue. Other seasons on Twist Mountain, postgame travel
+  and repeat clears remain unverified on this route. The castle effect
+  can look dark at its peak. Exact display timing and audio on hardware
+  remain unverified.
 * **Raw `.sav` files.** Existing 512 KiB cartridge `.sav` files are not
   imported, converted or exported; Black preserves existing files
   untouched.

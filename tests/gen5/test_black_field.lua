@@ -80,6 +80,8 @@ local function touchTest()
   local f = setmetatable({},{__index=Field})
   function f:actors() return {{x=6,y=3,lift=0,kind="local"}} end
   function f:tile(_,x,y) return tile[(grid[y] or ""):sub(x,x)] or "wall" end
+  -- The planner checks walls for ledges. This grid has only ordinary walls.
+  function f:attribute(player,x,y) return self:tile(player,x,y)=="wall" and 1 or 0 end
   local hero = {x=2,y=2,map="town",dir="down"}
   local game = {mode="field",time=0,player=hero,field=f}
   local directions = {up={0,-1},down={0,1},left={-1,0},right={1,0}}

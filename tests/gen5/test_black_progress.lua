@@ -6,6 +6,7 @@
 -- The mountain crossing uses the winter map. After the summit, the
 -- tower exit, Fly landing in Nimbasa, castle return and Route 9
 -- arrival, Opelucid Center exit, eighth Gym exit and League approach are also accepted.
+-- The League stairs and the throne room before the encounter can resume the ending.
 local checkpoint,rom=os.getenv("BLACK_CHECKPOINT"),os.getenv("BLACK_ROM")
 if not rom then return end
 love=require("tests.love_stub")
@@ -45,14 +46,15 @@ local function press(k)
   tick()
 end
 local fought={}
-local battleKey
+local battleKey,creditsTick
 local defend,training,castelia=false,false,false
 local function wait(catchId)
   -- Long scripted walks and battles must complete through the game clock.
-  for _=1,24000 do
+  for _=1,creditsTick and 90000 or 24000 do
     local mode=g.mode
     if mode=="field" and not g.motion and not g.script then return end
-    if mode=="dialogue" or mode=="services" then press("z")
+    if mode=="credits" and creditsTick then creditsTick(g)
+    elseif mode=="dialogue" or mode=="services" then press("z")
     elseif mode=="confirm" then press(g.cursor==1 and "z" or "up")
     elseif mode=="battle" then
       local b=g.battle
@@ -221,6 +223,37 @@ local input={
   fought=fought,awaitMode=awaitMode,reopen=reopen,setTraining=function(active) training=active end,
   battleKeys=function(choose) battleKey=choose end,
 }
+local function castle()
+  local parts,automatic={},nil
+  local slot="saves/black/slot1.lua"
+  creditsTick=function(host)
+    local scene=assert(host.credits)
+    if scene.part~=parts[#parts] then
+      parts[#parts+1]=scene.part
+      assert(not host:quickSaveAllowed() and host.player.vars[0x40b6]==5)
+      if scene.part=="end" then
+        assert(host.player.map=="bedroom" and host.player.credits==1)
+        automatic=assert(love.filesystem.read(slot))
+      end
+    end
+    if scene.part=="end" and scene.phase=="wait" then press("z") else tick() end
+  end
+  require("tests.support.black_late")(g,input)
+  creditsTick=nil
+  assert(table.concat(parts,",")=="credits,demo,end" and not g.credits)
+  assert(g.player.postgame and g.player.vars[0x40b6]==6 and g.player.map=="bedroom")
+  -- The game writes before The End. Do not quick-save the later script state.
+  assert(automatic and love.filesystem.read(slot)==automatic)
+  reopen()
+  local p=g.player
+  assert(love.filesystem.read(slot)==automatic and p.vars[0x40b6]==5)
+  assert(p.map=="bedroom" and p.x==5 and p.y==6 and p.dir=="down")
+  assert(p.postgame and p.credits==1 and p.flags[0x960] and p.flags[0x133] and p.caught["643"])
+  assert(not g.credits and not g.script and g:quickSaveAllowed())
+  for _,mon in ipairs(p.party) do assert(mon.hp==mon.maxHp) end
+  g:reset()
+  print("PASS Black first credits, automatic save and Continue")
+end
 local function league()
   local p=g.player
   assert(p.map=="zone:136" and p.x==32 and p.y==57 and p.rail==nil)
@@ -230,8 +263,7 @@ local function league()
   reopen()
   assert(g.player.map=="zone:138" and g.player.x==30 and g.player.y==83 and g.player.dir=="down")
   for flag=0x969,0x96c do assert(g.player.flags[flag]) end
-  g:reset()
-  print("PASS Black through four League rooms and Continue at the stairs")
+  return castle()
 end
 local function afterEighth()
   require("tests.support.black_late")(g,input)
@@ -264,6 +296,8 @@ local function middle()
   g:reset()
   print("PASS Black through the sixth Gym exit")
 end
+if checkpoint and (g.player.map=="zone:138" or g.player.map=="zone:278"
+    and g.player.x==16 and g.player.y==43 and g.player.vars[0x40b6]==1) then return castle() end
 if checkpoint and g.player.map=="zone:136" then return league() end
 if checkpoint and g.player.badges[8] and g.player.map=="zone:120"
     and g.player.x==430 and g.player.y==139 then return afterEighth() end

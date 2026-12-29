@@ -39,6 +39,10 @@ C[0x11] = function(s)
   local b,a=s:pop(),s:pop()
   s:push(test(s:word(),a,b) and 1 or 0)
 end
+C[0x13] = function(s)
+  local id=s:word()
+  s:write(id,require("bit").bor(s:read(id),s:value()))
+end
 C[0x19] = function(s) s.a,s.b=s:read(s:word()),s:word() end
 C[0x1c] = function(s) Common.run(s,s:word()) end
 C[0x1d] = C[0x02]
@@ -55,6 +59,11 @@ C[0x21] = function(s)
   local pit=s.member==328 and entry==1 and nextOp==0xd8
   if s.member==274 and s.entry==3 and s.hook==4 and entry==4 and nextOp==2 then
     s.afterInit=entry
+    return
+  end
+  if s.member==556 and s.at==0x9f5 and entry==15 and nextOp==5
+      and s.result=="win" and s.trainer==587 and s:read(0x40b6)==4 then
+    s.afterEvent=entry
     return
   end
   assert(not s.nextEntry and entry>0 and (nextOp==0xc4 or pit),"unsupported arrival script")
@@ -168,8 +177,9 @@ C[0x3d] = function(s)
   message(s,id,false)
 end
 C[0x43] = C[0x34] -- signs
--- say() blocks for input and closes the panel before returning.
-local function close(s) s.g.speaker,s.g.textTop=nil,nil end
+-- A timed wait may keep the last page visible. An explicit close
+-- removes it, including before the release effect in member 556.
+local function close(s) s.g.speaker,s.g.textTop,s.g.page=nil,nil,nil end
 C[0x32],C[0x36],C[0x39],C[0x3e],C[0x3f],C[0x44],C[0x4b]=close,close,close,close,close,close,close
 C[0x3a] = function(s)
   local id=s:value()
@@ -256,6 +266,7 @@ local function battle(s,ally)
   s.result=s.g:fight("trainer",{trainerId=id,secondTrainerId=partner~=0 and partner~=id and partner or nil,
     allyTrainerId=ally})
   assert(s.result=="win" or s.result=="lose","missing battle result")
+  s.trainer=id
 end
 C[0x85] = function(s) battle(s) end
 C[0x86] = function(s) battle(s,s:value()) end
@@ -384,10 +395,6 @@ C[0xbf] = function(s)
   assert(s.target and dirs[dir],"missing warp destination")
   g:place({map=map,x=x,y=y,dir=dirs[dir]})
 end
-C[0xd9] = function(s)
-  local point=s:value()
-  if point>=1 and point<=17 then s.g.player.returnPoint=point end
-end
 C[0xc2] = function(s)
   local zone,x,y,dir=s:value(),s:value(),s:value(),s:word()
   local g=s.g
@@ -477,6 +484,7 @@ C[0xc4] = function(s)
 end
 C[0x103] = function(s)
   local dest,mode=s:word(),s:word()
+  if mode==5 then return s:write(dest,6-#s.g.player.party) end
   assert(mode<=2,"unsupported party count")
   local count=0
   for _,mon in ipairs(s.g.player.party) do
@@ -513,9 +521,33 @@ end
 C[0x1b6] = function(s) s.fade="fastCover" end
 C[0x1d3] = function(s)
   local id,x,y=s:word(),s:word(),s:word()
+  if s.member==556 and s.entry==15 and s.at==0xe42 and id==1 and x==0 and y==0 then
+    s.focus="challenge"
+    return
+  end
+  if s.member==556 and s.at==0x1555 and id==2 and x==0 and y==1 then
+    s.focus="farewell"
+    return
+  end
   assert(s.zone.id==64 and id==0 and x==0 and y==0,"unsupported dialogue presentation")
   s.focus=true
   s.g.textTop=true
+end
+C[0x1d5] = function(s)
+  -- The presentation is opened once. Overlay 82 resets the text
+  -- window for each following message, including edition branches.
+  assert((s.focus=="farewell" or s.focus=="challenge") and s.r.u16(s.pc)==0x38 and s.r.u8(s.pc+4)==2,
+    "unsupported presentation window")
+  s.g.textTop=true
+end
+C[0x259] = function(s)
+  local frames=s:word()
+  assert(s.focus=="farewell" and s.at==0x15d0 and frames==160,"unsupported audio transition")
+  local audio=s.g.audio
+  if audio.ambient then audio:ambient(nil) end
+  -- Audio ramps are measured in 30 Hz ticks. The script continues
+  -- during this 60 Hz fade, including the final two dialogue lines.
+  audio:fadeMusic(0,frames/2)
 end
 C[0x1d4] = function(s)
   assert(s.focus,"unmatched dialogue presentation")
@@ -533,6 +565,8 @@ end
 require("src.core.game5.script.FieldCommands")(C)
 require("src.core.game5.script.Trainers").install(C)
 require("src.core.game5.script.Gym")(C)
+require("src.core.game5.battle.Final").install(C)
+require("src.core.game5.script.Clear").install(C)
 require("src.core.game5.field.Coaster").install(C)
 require("src.core.game5.field.Lifts").install(C)
 require("src.core.game5.field.Dragons").install(C)
@@ -579,9 +613,19 @@ end
 require("src.core.game5.field.Wheel").install(C,function(s,id,param)
   if s.member==426 and s.entry==1 and id==13 and param==0 then
     return play(s,require("src.core.game5.field.Summit"),id,param)
+  elseif s.member==288 and s.entry==1 and id==6 and param==0 then
+    return play(s,require("src.core.game5.field.CastleRise"),id,param)
+  elseif s.member==556 and s.entry==3 and param==0 and
+      ((s.at==0x4df and id==11) or (s.at==0x653 and id==9)) then
+    return play(s,require("src.core.game5.field.CastleDemo"),id,param)
   end
   assert(id==15 and param==0,"unsupported field scene "..id.."/"..param)
   assert(require("src.core.game5.field.Drawbridge").play(s.g,id,param))
 end)
 require("src.core.game5.script.Rewards").install(C)
+require("src.core.game5.field.CastleEffect").install(C)
+C[0x23f]=function(s)
+  assert(s.member==556 and s.entry==3 and s.at==0x5df,"unsupported awakening")
+  assert(require("src.core.game5.field.CastleEffect").awaken(s.g))
+end
 return C

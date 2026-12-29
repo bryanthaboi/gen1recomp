@@ -30,8 +30,9 @@ local shader = [[
   #endif
   #ifdef PIXEL
   uniform vec4 uvTransform;
+  uniform vec2 uvSkew;
   vec4 effect(vec4 tint, Image tex, vec2 uv, vec2 px) {
-    vec4 pixel = Texel(tex,uv*uvTransform.xy+uvTransform.zw)*tint;
+    vec4 pixel = Texel(tex,uv*uvTransform.xy+uv.yx*uvSkew+uvTransform.zw)*tint;
     if (pixel.a < 0.01) discard;
     return pixel;
   }
@@ -56,12 +57,14 @@ local function aim(scene,tick)
   scene.shader:send("eye",{ex,ey,ez})
 end
 
+local straight = {0,0}
 local function drawPart(scene,part)
   local lg,c = love.graphics,part.color
   if c then lg.setColor(c[1],c[2],c[3],part.alpha)
   else lg.setColor(1,1,1,part.alpha) end
   lg.setMeshCullMode(part.faces==2 and "back" or part.faces==1 and "front" or "none")
   scene.shader:send("uvTransform",part.uv)
+  scene.shader:send("uvSkew",part.skew or straight)
   lg.draw(part.mesh)
 end
 
@@ -80,13 +83,16 @@ local function render(scene,elapsed,index)
   local blended = {}
   for _,obj in ipairs(scene.objects) do
     local model,set = obj.model,obj.model.set
-    local t = math.min(tick,obj.joints.frames-1)
-    for i=0,model.count-1 do model:pose(i,obj.joints:sample(t,i,model.nodes[i].bind)) end
+    local t = math.min(tick,(obj.frames or obj.joints.frames)-1)
+    if obj.joints then
+      for i=0,model.count-1 do model:pose(i,obj.joints:sample(t,i,model.nodes[i].bind)) end
+    end
     for i,part in ipairs(model:skin()) do
       local mat = part.material
       local tint = obj.color and obj.color:sample(t,mat) or {}
       local alpha = tint.alpha or part.alpha
-      if alpha>0 then
+      local bit=t*model.count+part.node
+      if alpha>0 and (not obj.visibility or math.floor(obj.visibility:byte(math.floor(bit/8)+1)/2^(bit%8))%2==1) then
         local pattern = obj.pattern and obj.pattern:sample(t,mat)
         local tex = set.textures[pattern and pattern.texture or part.texture]
         local pal = set.palettes[pattern and pattern.palette or part.palette]
@@ -100,6 +106,7 @@ local function render(scene,elapsed,index)
         mesh:setTexture(scene.image(set,tex,pal,part.wrap))
         local uv = obj.uv and obj.uv:sample(t,mat) or {}
         local item = {mesh=mesh,color=tint.color,alpha=alpha,faces=part.faces,
+          skew=uv.skewU and {uv.skewU,uv.skewV},
           uv={uv.scaleU or 1,uv.scaleV or 1,uv.offsetU or 0,uv.offsetV or 0}}
         if alpha<1 or tex.format==1 or tex.format==6 then blended[#blended+1]=item
         else drawPart(scene,item) end

@@ -288,6 +288,9 @@ function Scene:sprite(id,dir,frame,absolute)
   -- The web is a single sequence. Its facing is unrelated to the
   -- selected texture, and the script supplies an absolute tear frame.
   if id==145 and absolute==nil then absolute=0 end
+  -- These two sheets use slots 7..11 for the reveal. Directional
+  -- idle slots are diagonal markers. Keep the scripted frames intact.
+  if (id==196 or id==197) and absolute==nil then absolute=7 end
   local index = absolute or (flip and mirrored or direction)[dir]+frame
   local tex = set.textureByIndex[index] or set.textureByIndex[0]
   -- The field's sprite renderer enables index-zero transparency globally.
@@ -479,20 +482,23 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       end
     end
   end
-  local view=statue or ride or dragon or ice and require("src.core.game5.field.IceGymView")
-    or stones and not self.field.hideActors and StoneView
-    or lifts and require("src.core.game5.field.LiftView")
+  local castle=zone.id==278 and self.field.castleEffect and require("src.core.game5.field.CastleEffect")
+  local view=castle or statue or ride or dragon or ice and require("src.core.game5.field.IceGymView")
+    or stones and not self.field.hideActors and StoneView or lifts and require("src.core.game5.field.LiftView")
   if view then
     view.draw(self,p,time,meshes,animate,function(parts,tx,h,ty,angle)
       -- The path camera uses world tile centers. The Gym's model
       -- placements use tile indices, like the switch triggers.
       if dragon then tx,ty=tx+0.5,ty+0.5 end
+      -- Block 584's unbroken wall is at Z 7.75. The toss stays in
+      -- front of it. Only the burst and revealed actor are behind it.
+      local overlay=castle and ty<7.75
       local offset={(tx-x)*16,h-elevation,(ty-y)*16}
       local turn=angle and {math.cos(angle),math.sin(angle)} or {1,0}
       shader:send("offset",offset)
       shader:send("turn",turn)
       for _,part in ipairs(parts) do
-        if part.blended then translucent[#translucent+1]={offset,turn,part}
+        if part.blended or overlay then translucent[#translucent+1]={offset,turn,part,overlay}
         else draw(part) end
       end
     end)
@@ -549,7 +555,10 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
         shader:send("offset",offset)
       end
     end
+    local revealed=zone.id==278 and npc and npc.id==5 and ay<7.75
+    if revealed then g.setDepthMode("always",false) end
     g.draw(self.quad)
+    if revealed then g.setDepthMode("lequal",true) end
   end
   if wheel then
     for _,rider in ipairs(Wheel.actors(self.field,p,wheel,time)) do
@@ -562,6 +571,9 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     local icon
     for _,npc in ipairs(pose and pose.list or self.field:actors(p)) do
       local tex = Wheel.actorTexture(self.field,p,npc)
+      if zone.id==278 and (npc.model==162 or npc.model==163) then
+        tex=self.field.models[p.vars and p.vars[0x4020+npc.model-162]] or tex
+      end
       if dragon and npc.id==4 then
         local model=p.vars and p.vars[0x4020]
         if model==180 or model==181 then tex=self.field.models[model] end
@@ -579,7 +591,11 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
           or tower and TowerView.height(self.field,p,npc.x,npc.y)
           or chamber and LeagueFloor.height(p,npc.y)
           or sand and RelicCastle.height(self.field,p,npc.x,npc.y)
-        actor(tex,npc.dir,npc.frame or 0,npc.x,npc.y,npc.lift,npc.textureIndex,false,npc.rail,level,npc)
+        local textureIndex=npc.textureIndex
+        if zone.id==278 and npc.id==4 and npc.cryStart then
+          textureIndex=require("src.core.game5.field.Movement").cryFrame(npc,time)
+        end
+        actor(tex,npc.dir,npc.frame or 0,npc.x,npc.y,npc.lift,textureIndex,false,npc.rail,level,npc)
         if npc.icon then icon=npc end
       end
       if self.grass and pose and npc.kind~="local" then
@@ -639,9 +655,10 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     shader:send("turn",part[2])
     -- The event smoke is in front of the room, including the black
     -- polygons masking the map outside its walls.
-    if part[3].smoke then g.setDepthMode("always",false) end
+    local overlay=part[3].smoke or part[4]
+    if overlay then g.setDepthMode("always",false) end
     draw(part[3])
-    if part[3].smoke then g.setDepthMode("lequal",false) end
+    if overlay then g.setDepthMode("lequal",false) end
   end
   g.pop()
   if self.field.departure then require("src.core.game5.field.RelicExit").draw(self.field,time) end

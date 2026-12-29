@@ -24,6 +24,12 @@ return function(C)
   end
   C[0x06]=function(s)
     local key=s:word()
+    if s.member==556 and (key==0x8031 or key==0x8032 or key==0x8010) then
+      -- The castle's capacity check observes these values before its
+      -- comparisons. Clearing them would select the full-storage path.
+      s.lastDebugValue=s:read(key)
+      return
+    end
     assert(s.switches and s.switches[key],"unsupported variable reset")
     s:write(key,0)
   end

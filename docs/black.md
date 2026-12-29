@@ -27,7 +27,9 @@ switch puzzle, earned the eighth badge and resumed outside the Gym.
 After the Route 10 rival battle, the player passed all eight badge
 checks and crossed Victory Road. Continue restored the player at the
 Pokémon League entrance. The player defeated all four Elite Four
-members and resumed at the stairs beyond the courtyard.
+members and resumed at the stairs beyond the courtyard. After a
+rematch in the castle, the player reached the first ending and
+used Continue to load the automatic save in the bedroom.
 See the [playtest notes](black-testing.md) for what each check covered.
 
 Enter a Pokémon Center to set where you recover after a loss. Continue
@@ -105,6 +107,12 @@ When you reach the League, wait for the camera to return to the player.
 Prepare your team before accepting the League challenge. Use the pad
 after each win to return to the courtyard. After all four wins, face
 the central statue and press **Z** or **Enter** to reach the stairs.
+
+If you lose the final battle, talk to the attendant near the lower
+left of the League Pokémon Center to return to the castle. After
+victory, let the credits and demo finish. Black saves automatically
+before **The End**. Dismiss that screen and use Continue to resume
+at home with your party healed.
 
 ## Launch from source
 
@@ -198,7 +206,7 @@ Older imports still launch. Fresh imports include the paths for Skyarrow
 Bridge, Castelia City and Celestial Tower, Musical props, lift
 models, street records and Gym animations. They also include trainer
 data for Big Stadium and Small Court, Royal Unova graphics, castle
-effects and League statue animations. These scenes are still in development.
+effects, League statue animations and the first credits sequence.
 
 If Black reports missing or damaged data while you play, save on the
 last valid tile and return to the launcher. If the message appears on

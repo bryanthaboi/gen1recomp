@@ -148,7 +148,9 @@ end
 function Field:cell(p,cx,cy)
   local z = self:zone(p.map)
   if not z then return end
-  local selector=z.id==206 and require("src.core.game5.script.Opening").towerSelector(p)
+  local selector
+  if z.id==206 then selector=require("src.core.game5.script.Opening").towerSelector(p)
+  elseif z.selectorVar and p.vars then selector=p.vars[z.selectorVar] end
   local index,owner = Maps.cell(z,cx,cy,p.season,selector)
   if not index then return end
   if p.map=="bedroom" and ((p.stage or 0)>0 or self.messy) then index=633 end

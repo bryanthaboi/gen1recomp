@@ -46,9 +46,9 @@ local winterBlocks = {
 }
 function Maps.cell(z,cx,cy,season,selector)
   local m = season==4 and z.winter or z.matrix
-  -- Matrix substitution row 688, selector 7. Both layouts can be
-  -- visited in one session, so leave the cached base matrix intact.
-  if z.approach and selector==0x316 then m=z.approach end
+  -- The script can switch layouts while the room is loaded. Select
+  -- the current one without overwriting the cached base matrix.
+  if z.alternate and selector==z.selectorValue then m=z.alternate end
   if cx<0 or cy<0 or cx>=m.width or cy>=m.height then return end
   local offset = (cx+cy*m.width)*4
   local id = m.r.u32(8+offset)
@@ -157,7 +157,10 @@ function Maps.zone(field,id)
     x=h.u32(base+36),y=h.u32(base+44),
     actors={},list={},warps={},signs={},triggers={},stages={}}
   if id==199 then z.winter=matrix(field,193) end
-  if id==206 then z.approach=matrix(field,208) end
+  -- Full matrix substitutions in a/0/1/0, rows at offsets 592, 672 and 688.
+  if id==144 then z.alternate,z.selectorVar,z.selectorValue=matrix(field,218),0x4032,0x224 end
+  if id==278 then z.alternate,z.selectorVar,z.selectorValue=matrix(field,212),0x4034,0x1209 end
+  if id==206 then z.alternate,z.selectorValue=matrix(field,208),0x316 end
   for season=1,4 do z.songs[season]=h.u16(base+10+2*season) end
   local r = Binary.reader(field.cart:member("a/1/2/5",z.events))
   local length = 4+r.u8(4)*20+r.u8(5)*36+r.u8(6)*20+r.u8(7)*22

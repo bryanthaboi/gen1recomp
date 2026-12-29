@@ -93,6 +93,20 @@ function Lifecycle.write(game)
   return ok,reason
 end
 
+-- Ending state 11 follows member 866 entry 2. That script has already
+-- awarded the unlocks, healed the party and placed the player at home.
+-- Retry only the write. The caller still owns the later script commands.
+function Lifecycle.firstClear(game)
+  local p=game.player
+  if type(p)~="table" or p.postgame~=false or p.credits~=0 or p.stage==0
+      or type(p.flags)~="table" or p.flags[0x960]~=true or p.map~="bedroom"
+      or p.x~=5 or p.y~=6 or p.dir~="down" then return false,"invalid" end
+  p.postgame,p.credits=true,1
+  local saved,reason=Lifecycle.write(game)
+  if not saved then p.postgame,p.credits=false,0 end
+  return saved,reason
+end
+
 local function mapId(id)
   if id then return "ZONE_"..id end
 end

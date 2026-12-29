@@ -1003,27 +1003,30 @@ local function throughRoad(g,input)
     walk(438,118)
     save()
   end
-  refresh(true)
-  for _=1,16 do
-    if g.player.party[1].level>=63 then break end
-    input.setTraining(true)
-    for _=1,2400 do
-      local m=g.player.party[1]
-      if m.level>=63 or m.hp<110 or m.moves[1].pp<=2 or m.status and m.status~=0 then break end
-      press(g.player.x==438 and "left" or "right")
-      wait()
-      assert(m.hp>0 and g.player.map=="zone:355" and g.player.y==118)
+  local function trainForRival(level)
+    for _=1,16 do
+      if g.player.party[1].level>=level then break end
+      input.setTraining(true)
+      for _=1,2400 do
+        local m=g.player.party[1]
+        if m.level>=level or m.hp<110 or m.moves[1].pp<=2 or m.status and m.status~=0 then break end
+        press(g.player.x==438 and "left" or "right")
+        wait()
+        assert(m.hp>0 and g.player.map=="zone:355" and g.player.y==118)
+      end
+      input.setTraining(false)
+      refresh(false)
     end
-    input.setTraining(false)
-    refresh(false)
+    assert(g.player.party[1].level>=level and g.player.party[1].moves[3].id==437)
+    walk(438,119)
+    walk(446,120)
+    walk(460,120)
+    walk(467,120)
+    walk(476,118)
+    save()
   end
-  assert(g.player.party[1].level>=63 and g.player.party[1].moves[3].id==437)
-  walk(438,119)
-  walk(446,120)
-  walk(460,120)
-  walk(467,120)
-  walk(476,118)
-  save()
+  refresh(true)
+  trainForRival(63)
   for attempt=1,3 do
     walk(477,118)
     check("Route 10 rival")
@@ -1035,9 +1038,21 @@ local function throughRoad(g,input)
     assert(g.hint=="Game loaded" and g.player.map=="zone:355"
       and g.player.x==476 and g.player.y==118)
   end
+  if g.battle.result=="lose" then
+    -- Walk back from the Center and train further if the rival still wins.
+    assert(g.player.map=="zone:122")
+    approach()
+    walk(438,119)
+    walk(438,118)
+    save()
+    trainForRival(67)
+    walk(477,118)
+    check("Route 10 rematch after training")
+  end
   assert(g.player.map=="zone:355" and g.battle.result=="win" and g.battle.opponent.id==588)
   save()
   assert(g.player.vars[0x40b8]==4 and g.player.flags[594])
+  potion()
   walk(498,107)
   assert(g.player.map=="zone:356" and input.fought[99])
   save()
@@ -1296,7 +1311,139 @@ local function throughLeague(g,input)
   save()
 end
 
+local function throughCastleStairs(g,input)
+  local walk,talk,check,save=input.walk,input.talk,input.check,input.save
+  assert(g.player.x==30 and g.player.y==83 and g.player.dir=="down")
+  walk(31,2)
+  assert(g.player.map=="zone:144")
+  walk(16,12)
+  check("Castle rise")
+  save()
+  assert(g.player.vars[0x40a2]==1 and g.player.vars[0x4032]==548)
+  walk(16,9)
+  walk(14,9)
+  walk(14,1)
+  walk(14,0)
+  assert(g.player.map=="zone:139")
+  walk(30,11)
+  assert(g.player.map=="zone:264")
+  save()
+  walk(43,4)
+  assert(g.player.map=="zone:265")
+  walk(16,16)
+  assert(g.player.vars[0x40a6]==1)
+  walk(22,8)
+  assert(g.player.map=="zone:267")
+  walk(8,17)
+  talk("up")
+  check("Castle attendant")
+  for _,mon in ipairs(g.player.party) do
+    assert(mon.hp==mon.maxHp)
+    for _,m in ipairs(mon.moves) do assert(m.pp==g.battle:move(m.id).pp) end
+  end
+  save()
+  walk(9,20)
+  assert(g.player.map=="zone:265")
+  walk(42,8)
+  assert(g.player.map=="zone:269")
+  walk(4,13)
+  assert(g.player.vars[0x40d4]==1)
+end
+
+local function throne(g,input)
+  local walk=input.walk
+  walk(6,8)
+  assert(g.player.map=="zone:273")
+  walk(42,8)
+  assert(g.player.map=="zone:277")
+  if (g.player.vars[0x40dc] or 0)==0 then walk(24,9) end
+  assert(g.player.vars[0x40dc]==1)
+  walk(24,8)
+  assert(g.player.map=="zone:278")
+  if (g.player.vars[0x40b6] or 0)==0 then walk(16,47) end
+  walk(16,43)
+  input.check("Throne room")
+  input.save()
+end
+
+local function firstClear(g,input)
+  local walk,talk,press,wait=input.walk,input.talk,input.press,input.wait
+  if g.player.map=="zone:138" then
+    throughCastleStairs(g,input)
+    throne(g,input)
+  end
+  assert(g.player.vars[0x40b6]==1 and g.player.inventory[1]==1 and #g.player.party==5)
+  press("up")
+  wait()
+  assert(g.player.vars[0x40b6]==2 and g.player.x==16 and g.player.y==40)
+  input.save()
+  local rematch=false
+  input.battleKeys(function(b)
+    if b.kind=="wild" and b.foe.id==643 then
+      if b.mode=="commands" then return b.cursor==2 and "z" or "left" end
+      if b.mode=="bag" then return b.ballId==1 and "z" or "right" end
+    end
+    if b.mode=="party" then
+      local order=rematch and {643,632,497,525,527,506} or {497,632,525,527,506,643}
+      for _,id in ipairs(order) do
+        for i,m in ipairs(g.player.party) do
+          if m.id==id and m.hp>0 and m~=b.hero then return b.cursor==i and "z" or "right" end
+        end
+      end
+    end
+    if b.mode~="moves" then return end
+    local hero,foe=b.hero.id,b.foe.id
+    local slot
+    if hero==643 then slot=(foe==644 or rematch and foe==635) and 1 or 4
+    elseif hero==632 then
+      slot=(foe==563 or foe==609) and 3 or (foe==584 or foe==567) and 4 or 1
+    elseif hero==525 then slot=3
+    elseif hero==497 and (foe==625 or foe==635 or foe==601) then slot=3
+    elseif hero==527 then slot=2 end
+    if slot and b:canUse(b.hero,b.hero.moves[slot]) then return b.cursor==slot and "z" or "right" end
+  end)
+  press("z")
+  wait()
+  assert(g.player.flags[0x133] and g.player.caught["643"] and #g.player.party==6)
+  assert(input.fought[587] and input.fought[232])
+  if g.battle.result=="lose" then
+    local p=g.player
+    assert(p.map=="zone:146" and p.x==7 and p.y==12 and p.returnPoint==12)
+    assert(p.vars[0x40b6]==5 and p.party[1].id==643 and p.party[1].ball==1)
+    input.save()
+    g=input.reopen()
+    walk(4,15)
+    talk("up")
+    assert(g.player.map=="zone:272" and g.player.x==9 and g.player.y==8)
+    walk(9,20)
+    assert(g.player.map=="zone:269")
+    throne(g,input)
+    assert(g.player.vars[0x40b6]==5)
+    -- Lead with Serperior and keep Reshiram for the second half.
+    press("escape")
+    input.awaitMode("menu")
+    assert(g.menu.choice==1)
+    press("z")
+    input.awaitMode("party")
+    for _=1,#g.player.party do
+      if g.player.party[g.cursor].id==497 then break end
+      press("down")
+    end
+    press("z")
+    wait()
+    assert(g.player.party[1].id==497)
+    input.save()
+    rematch=true
+    press("up")
+    wait()
+  end
+  input.battleKeys(nil)
+  input.check("First clear")
+  assert(g.battle.result=="win" and g.battle.opponent.id==232 and g.player.postgame)
+end
+
 return function(g,input)
+  if g.player.map=="zone:138" or g.player.map=="zone:278" then return firstClear(g,input) end
   if g.player.map=="zone:136" then return throughLeague(g,input) end
   if g.player.map=="zone:120" and g.player.badges[8] then return throughRoad(g,input) end
   if g.player.map=="zone:158" then throughBridge(g,input) end

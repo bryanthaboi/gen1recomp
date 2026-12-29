@@ -70,7 +70,7 @@ local function execute(self,entry,member,bank)
   self.temp,self.stack,self.slots,self.calls,self.moves=self.temp or {},{},{},{},{}
   self.spawned=nil
   self.temp[0x8011]=self.object and self.object.id or 0
-  self.done,self.base,self.a,self.b,self.result=nil,nil,nil,nil,nil
+  self.done,self.base,self.a,self.b,self.result,self.trainer=nil,nil,nil,nil,nil,nil
   local g, p = self.g, self.g.player
   p.flags, p.vars = p.flags or {}, p.vars or {}
   if not member and entry>=2000 then return Common.run(self,entry) end
@@ -128,6 +128,17 @@ function Script.resetLocal(p,zone)
     local actors=p.services.objects[p.map]
     if actors then
       for _,id in ipairs({3,4,6,7,9,10}) do actors[id]=nil end
+    end
+  end
+  if zone and zone.id==136 and p.services and p.services.objects then
+    -- Member 272 e4 moves the guard off (29,48) only before admission.
+    -- Discard the temporary e4/e3 positions on a new visit. A reload
+    -- within the same visit must retain the player's choice and pose.
+    local actors=p.services.objects[p.map]
+    local guard=actors and actors[0]
+    if guard and guard.dir=="down" and not guard.rail and not guard.cut and not guard.sunk
+        and (guard.x==32 and guard.y==46 or (guard.x==30 or guard.x==34) and guard.y==48) then
+      actors[0]=nil
     end
   end
 end
@@ -213,6 +224,11 @@ end
 
 local function chain(self,fn,entry)
   fn(self,entry)
+  if self.afterEvent then
+    local nextEvent=self.afterEvent
+    self.afterEvent=nil
+    execute(self,nextEvent)
+  end
   for _=1,8 do
     if not self.target then return end
     local arrival=self.nextEntry
@@ -248,14 +264,21 @@ local function run(g, zone, entry, object,fn)
   g.banner,g.cover,g.reveal=banner,cover,reveal
   if g.field then g.field.gateCamera=camera end
   if g.field then g.field.leagueProps=props end
-  Script.restore(player,before)
-  g.motion=motion
+  if g.field and g.field.castleEffect then require("src.core.game5.field.CastleEffect").release(g) end
+  if not self.limit.committed then
+    Script.restore(player,before)
+    g.motion=motion
+  end
   if g.field and g.field.clearAnimation then g.field:clearAnimation() end
   g.speaker, g.textTop, g.walkScene, g.blackHold = nil, nil, nil, nil
   local reason = tostring(err):gsub("^.-:%d+: ", "")
   local op = self.op and (" cmd 0x%04X"):format(self.op) or ""
   return nil, ("Zone %s, a/0/5/7 #%s entry %s +0x%X%s: %s"):format(
-    tostring(self.zone.id), tostring(self.member), tostring(self.entry), self.at, op, reason)
+    tostring(self.zone.id), tostring(self.member), tostring(self.entry), self.at, op, reason),self.limit.committed
+end
+
+function Script.clearEvent(g)
+  return run(g,g.field:zone(g.player.map),2,nil,require("src.core.game5.script.Clear").home)
 end
 
 function Script.run(g,zone,entry,object)

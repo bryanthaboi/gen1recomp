@@ -73,7 +73,8 @@ function Scenes.gift(g,letter)
   g.letter,g.giftTime=nil,nil
 end
 
-local locked={summit=true,departure=true,leagueStatue=true,gate=true}
+local locked={credits=true,creditWait=true,summit=true,castleRise=true,departure=true,
+  leagueStatue=true,gate=true,castleDemo=true}
 function Scenes.active(mode)
   return mode=="release" or mode=="gift" or mode=="letter" or mode=="walkscene"
     or mode=="wipe" or mode=="season" or mode=="aerial" or mode=="receive" or mode=="saving"
@@ -83,12 +84,14 @@ function Scenes.active(mode)
 end
 
 function Scenes.update(g,dt,skip)
-  if g.duration then
+  if g.mode=="credits" then
+    if dt>0 and not skip then g:updateCredits(dt) end
+  elseif g.duration then
     local elapsed=g.time-g.since
     if g.roadTrack then require("src.core.game5.script.Road").update(g) end
     if g.mode=="aerial" and elapsed>=16 and elapsed-dt<16 then g.audio:fadeMusic(0,30) end
     local skippable=g.mode~="drawbridge" and g.mode~="coaster" and g.mode~="stone"
-      and not locked[g.mode] and not g.roadTrack and not g.scriptBanner
+      and not locked[g.mode] and not g.roadTrack and not g.scriptBanner and not (g.field and g.field.castleEffect)
     if elapsed+1e-8>=g.duration or (skip and skippable) then g:resume() end
   elseif g.mode=="coaster" then
     -- Input can request a skip with dt=0. Only poll the paired switch

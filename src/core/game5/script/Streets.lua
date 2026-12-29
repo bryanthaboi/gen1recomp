@@ -41,6 +41,7 @@ end
 
 function Streets.clear(g)
   local f=g.field
+  if not f then return end
   for _,street in ipairs(f.streetManagers or {}) do
     Crowd.release(f,street)
     for i=1,32 do street.slots[i]=nil end
@@ -77,7 +78,8 @@ end
 -- A loaded save already has its story variables. Validate the paired
 -- setup without replaying the arrival script's variable assignments.
 function Streets.restore(g)
-  local z=g.field:zone(g.player.map)
+  local f=g.field
+  local z=f and f.zone and f:zone(g.player.map)
   if not z or not pairsByZone[z.id] then Streets.clear(g) return true end
   -- Member 508 e4 checks the weekday and time band stored by e5 on
   -- entry. A reload must not run e5 and reset the trainer pair.

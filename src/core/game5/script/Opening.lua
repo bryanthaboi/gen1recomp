@@ -11,12 +11,25 @@ local visitors={
   ["zone:107"]={flag=804,var=0x4099,reveal=2}, -- 216 e5, then 214 e13
   ["zone:214"]={flag=759,var=0x40cf,reveal=1}, -- 428 e4
   ["zone:254"]={flag=838,var=0x40a4,reveal=1}, -- 866 +0x226, then 508 e12
+  ["zone:264"]={flag=601,var=0x40a5,reveal=1}, -- 528 e1
+  ["zone:277"]={flag=803,var=0x40dc,reveal=1}, -- 554 e1
+  ["zone:278"]={flag=617,var=0x40b6,reveal=5}, -- 556 e15
   ["zone:342"]={flag=780,var=0x40d2,reveal=1}, -- 866 +0x475, then 684 e4
   ["zone:355"]={flag=594,var=0x40b8,reveal=4}, -- 866 +0x108, then 710 e1
 }
 local function initialVisitor(p,v)
   if v and (p.vars[v.var] or 0)<v.reveal and p.flags[v.flag]==nil then
     p.flags[v.flag]=true
+  end
+end
+
+local function throneRoom(p)
+  -- The two actors are revealed separately during entry 3. From stage
+  -- two onward only the event's capture and battle results control them.
+  if (p.vars[0x40b6] or 0)<2 then
+    for _,flag in ipairs({660,661}) do
+      if p.flags[flag]==nil then p.flags[flag]=true end
+    end
   end
 end
 
@@ -99,6 +112,7 @@ function Opening.restore(p)
     end
   end
   if p.stage>=5 then initialVisitor(p,visitors[p.map]) end
+  if p.stage>=5 and p.map=="zone:278" then throneRoom(p) end
   return p
 end
 
@@ -115,6 +129,7 @@ function Opening.sync(p)
   end
   if p.stage>=1 then -- bedroom, member 782
     for _,v in pairs(visitors) do initialVisitor(p,v) end
+    throneRoom(p)
     init(0x4030,starter[p.starter])
     init(0x4081,2)
     set(0x961,0x1f4,0x1f5,0x2a8)

@@ -34,7 +34,7 @@ end
 local function animate(s)
   if (s.g.roadTrack or s.walkDelay) and require("src.core.game5.script.Road").finish(s) then return end
   if #s.moves==0 and not s.camera and not s.reverse and not s.shake then return end
-  Scenes.field(s.g,{script=s.r,commands=s.moves,pan=s.camera,reverse=s.reverse,shake=s.shake})
+  Scenes.field(s.g,{script=s.r,commands=s.moves,pan=s.camera,reverse=s.reverse,shake=s.shake,started=s.g.time})
   commit(s)
   s.moves,s.camera,s.reverse,s.shake={},nil,nil,nil
 end
@@ -241,6 +241,12 @@ return function(C)
     -- Overlay 21 +0x4ae7c uses a periodic offset, then restores the target.
     local x,y,period,cycles=s:value(),s:value(),s:value(),s:value()
     local dx,dy,delay,interval=s:value(),s:value(),s:value(),s:value()
+    if s.member==556 and s.entry==3 and x==4 and y==0 and period==4 and cycles==5
+        and dx==1 and dy==0 and delay==1 and interval==3 then
+      s.shake={period=period,duration=cycles*period,x=x/16,decay=dx/16,
+        delay=delay*period,interval=interval}
+      return animate(s)
+    end
     if (s.member==414 and y==3 or s.member==424 and y==4) and x==0
         and period==4 and cycles==12 and dx==0 and dy==1 and delay==1 and interval==3 then
       s.shake={period=period,duration=cycles*period,y=y/16,decay=dy/16,
@@ -260,6 +266,8 @@ return function(C)
     -- Both scopes write the variable. The only supplied writer runs
     -- inside the Gym, before the tower matrix is loaded.
     if option==4 then s:write(0x4035,value~=0 and 0x316 or 0)
+    elseif option==1 then s:write(0x4032,value~=0 and 0x224 or 0)
+    elseif option==3 then s:write(0x4034,value~=0 and 0x1209 or 0)
     elseif option==5 then s:write(0x4036,value~=0 and 0x1227 or 0) end
     p.fieldSettings=p.fieldSettings or {}
     p.fieldSettings[option]={value=value,scope=scope}

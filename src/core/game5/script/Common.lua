@@ -2,6 +2,9 @@
 local Common={}
 local Rewards=require("src.core.game5.script.Rewards")
 function Common.run(s,id)
+  -- Overlay 10 +0x1b20a. The League plaza includes this event at
+  -- the guard's home tile, which is empty during the first challenge.
+  if id==2000 then return s:common(854,1,158) end
   if Rewards.run(s,id) then return end
   if id>3000 and id<=3615 or id>5000 and id<=5615 then
     return require("src.core.game5.script.Trainers").run(s,id)

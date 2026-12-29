@@ -10,7 +10,7 @@ Press **F6** to switch between one screen and two stacked screens.
 - [HeartGold](docs/heartgold.md) runs from New Bark Town through the
   Pokémon League, Kanto and Red on Mt. Silver. External link play is unavailable.
 - [Black](docs/black.md) runs in the same LÖVE launcher with its own save
-  slots. **The campaign is still in progress.** Current
+  slots. **A resumed playtest reached the first ending.** Current
   [playtest checks](docs/black-testing.md) cover all three starters through
   both rivals, Route 1, catching, saving and Continue, plus a Snivy run
   across Twist Mountain in winter. The player earned the seventh
@@ -21,8 +21,9 @@ Press **F6** to switch between one screen and two stacked screens.
   badge in Opelucid City and resumed outside the Gym with Continue.
   The player then crossed Route 10 and Victory Road and saved at the
   Pokémon League entrance. After defeating all four Elite Four members,
-  the player used the central statue and resumed at the stairs. The
-  ending, credits and postgame remain unverified in the campaign.
+  the player used the central statue and resumed at the stairs.
+  The player cleared the castle on a rematch and used Continue
+  after the credits to load the automatic save at home.
 
 HeartGold and Black support [API 3 mods](docs/mod-api-ds.md)
 that explicitly target them. Select a game in the launcher and open **Mods**
