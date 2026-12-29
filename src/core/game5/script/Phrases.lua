@@ -42,6 +42,13 @@ function Phrases.slots(text,kind,id)
   return n
 end
 
+-- A sentence with its words in place.
+function Phrases.text(text,s)
+  return (Phrases.sentence(text,s.kind,s.id):gsub("{011c:(%d)}",function(slot)
+    return Phrases.word(text,s[tonumber(slot)+1])
+  end))
+end
+
 local function each(bytes,fn)
   local r,at=Binary.reader(bytes),0
   while at<r.size and r.u16(at)~=0xffff do

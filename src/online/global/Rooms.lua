@@ -1,7 +1,8 @@
 local Videos = require("src.online.global.Videos")
 
 -- The rooms where players meet each other's teams. check(entry) answers the
--- parts of a sent Pokémon that the game can use, or nil.
+-- parts of a sent Pokémon that the game can use, or nil. says(line), if given,
+-- answers whether the game knows a sentence.
 local Rooms = setmetatable({}, { __index = Videos })
 Rooms.__index = Rooms
 
@@ -11,14 +12,15 @@ local function whole(value, low, high)
   return type(value) == "number" and value % 1 == 0 and value >= low and value <= high
 end
 
-function Rooms.new(terminal, gen, game, check)
+function Rooms.new(terminal, gen, game, check, says)
   local self = setmetatable(Videos.new(terminal, gen, game), Rooms)
-  self.check = check
+  self.check, self.says = check, says
   return self
 end
 
 local function line(self, raw)
-  if type(raw) ~= "table" or type(raw.words) ~= "table" or not whole(raw.bank, 0, 4) or not whole(raw.number, 0, 19) then
+  if type(raw) ~= "table" or type(raw.words) ~= "table" or not whole(raw.bank, 0, self.gen == 5 and 6 or 4)
+      or not whole(raw.number, 0, self.gen == 5 and 20 or 19) then
     return nil
   end
   local out = { bank = raw.bank, number = raw.number, words = {} }
@@ -28,6 +30,7 @@ local function line(self, raw)
     if not whole(word, 0, 65535) then return nil end
     out.words[i] = word
   end
+  if self.says then return self.says(out) and out or nil end
   return (not self.kind.greeting or self.kind.greeting(self.game, out)) and out or nil
 end
 
