@@ -245,6 +245,32 @@ S.eq(effects[2328],1,"shrinking sound played once")
 S.eq(game.player.sprite, Actors.male, "Ethan confirmed from right half")
 S.eq(game.player.name,"Test","name passed to new game")
 
+-- src/oaks_speech.c:1899 and 1974
+do
+  local Movement=require("src.core.game4.field.Movement")
+  local two={time=0,dualScreen=true,audio=game.audio,effect=game.effect,dialogue=game.dialogue,
+    hud={font=game.hud.font}}
+  local t=setmetatable({mode="confirm",index=1,trainer=1,since=0},Title)
+  t.intro=Intro.new(two,t)
+  t.mode="confirm"
+  local function to(tick) two.time=tick/Movement.rate;t:update(two,0) end
+  t.intro:ask(38)
+  t.intro.shown=math.huge
+  t:action(two,"x")
+  S.check(not t.intro.line and t.mode=="confirm","No takes the message away and the trainer stays for the fade")
+  to(6)
+  S.eq(t.mode,"confirm","six steps to black")
+  t:action(two,"z")
+  t:pointer(two,380,120)
+  S.eq(t.mode,"confirm","no answer during the fade")
+  to(7)
+  S.check(t.mode=="oak" and not t.intro.line,"the Ball comes back behind the black screen")
+  to(14)
+  S.check(t.intro.line=="37" and t.intro.id==37,"Oak asks once the screen is bright again")
+  S.same({Intro.shade(0),Intro.shade(3),Intro.shade(6),Intro.shade(7),Intro.shade(10),Intro.shade(13)},
+    {0,0.5,1,1,0.5,0},"the lower screen fades out and in")
+end
+
 local save = {name = "Lyra", sprite = Actors.female, playtime = 3780}
 title = setmetatable({mode = "title", index = 1, save = save, since=game.time}, Title)
 game.title = title

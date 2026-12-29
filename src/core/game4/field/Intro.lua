@@ -48,6 +48,7 @@ end
 
 function Intro.new(game,title)
   local self = setmetatable({game=game,title=title,images={}},Intro)
+  self.opened=game.time
   game.audio:play(1009)
   setMode(self,"tutorial")
   return self
@@ -107,9 +108,48 @@ function Intro:ask(id)
   if not self.game.dualScreen then self.shown=math.huge end
 end
 
--- src/oaks_speech.c:1991
+-- src/oaks_speech.c:1899 and 1974
+local fade=6
+local function turn(self,middle,done)
+  if not self.game.dualScreen then
+    middle()
+    return done()
+  end
+  self.turning={at=self.game.time,middle=middle,done=done}
+end
+
+function Intro.shade(tick)
+  if tick<=fade then return tick/fade end
+  return math.min(1,math.max(0,(2*fade+1-tick)/fade))
+end
+
+local function turningTick(self)
+  return floor((self.game.time-self.turning.at)*Movement.rate+1e-6)
+end
+
+local function turned(self)
+  local turning,tick=self.turning,turningTick(self)
+  if turning.middle and tick>fade then
+    turning.middle()
+    turning.middle=nil
+  end
+  if tick>2*fade+1 then
+    self.turning=nil
+    turning.done()
+  end
+end
+
+local function leave(self,id)
+  self.line=nil
+  turn(self,function()
+    setMode(self,"oak")
+    self.id=id
+  end,function() speak(self,id) end)
+end
+
+-- src/oaks_speech.c:1974
 function Intro:askAgain()
-  speak(self,37)
+  leave(self,37)
 end
 
 function Intro:askName(sprite)
@@ -120,7 +160,7 @@ end
 
 function Intro:confirmName()
   if self.speech then self.speech:answer("name",self.name) end
-  speak(self,43)
+  leave(self,43) -- src/oaks_speech.c:2065
 end
 
 local function finish(self)
@@ -139,7 +179,7 @@ end
 local function unattended(self,tick)
   if self:isPrinting() or self.waits or self.page<#self.pages then return end
   self.idle=self.idle or tick
-  if self.id==37 then setMode(self,"trainer",self.title.trainer)
+  if self.id==37 then turn(self,function() setMode(self,"trainer",self.title.trainer) end,function() end)
   elseif self.id==40 and tick-self.idle>=40 then
     self.game:naming("player",{sprite=self.sprite},function(name)
       self.name,self.named = name,true
@@ -155,6 +195,7 @@ function Intro:update()
   local tick,now = frames(self),self.game.time
   local dt = now-(self.clock or now)
   self.clock = now
+  if self.turning then return turned(self) end
   if self:isPrinting() and (self.title.mode~="oak" or tick>=(speechStart[self.id] or 0)) then
     self.shown=self.shown+dt*(Input:isDown("b") and 180 or TextSpeed())
   end
@@ -261,11 +302,24 @@ local function backdrop(self)
   love.graphics.draw(screen(self,0,self.named and 4 or 3,1),0,0)
 end
 
+-- src/oaks_speech.c:775
+local function marks(self)
+  self.game.hud:focusIndicator(floor((self.game.time-self.opened)*Movement.rate))
+end
+
 function Intro:drawQuestion()
   backdrop(self)
   love.graphics.draw(screen(self,10,9,11))
+  if not self.line then return end
   self.game.hud:message(printed(self),0)
-  if not self:isPrinting() then self.game.hud:focusIndicator() end
+  if not self:isPrinting() then marks(self) end
+end
+
+function Intro:drawTurning()
+  if not self.turning or not self.game.dualScreen then return end
+  self.game:screen(2)
+  love.graphics.setColor(0,0,0,Intro.shade(turningTick(self)))
+  love.graphics.rectangle("fill",0,0,256,192)
 end
 
 -- src/oaks_speech.c:1021
@@ -394,8 +448,11 @@ local function drawSpeech(self,tick)
     end
     if tick<(speechStart[id] or 0) then return end
   end
+  if not self.line then return end
   self.game.hud:message(printed(self),0)
-  if not self:isPrinting() and (self.waits or self.page<#self.pages) then self.game.hud:arrow(tick/30,0) end
+  if self:isPrinting() then return end
+  if self.waits or self.page<#self.pages then self.game.hud:arrow(tick/30,0)
+  elseif id==37 then marks(self) end
 end
 
 local function drawShrink(self,tick)
@@ -422,7 +479,7 @@ function Intro:draw()
     drawSpeech(self,frames(self))
     if self.game.dualScreen and self.id~=40 then
       touchScreen(self)
-      if frames(self)>=(speechStart[self.id] or 0) then nextButton(self) end
+      if self.line and frames(self)>=(speechStart[self.id] or 0) then nextButton(self) end
     end
   elseif mode=="shrink" then drawShrink(self,frames(self)) end
 end
