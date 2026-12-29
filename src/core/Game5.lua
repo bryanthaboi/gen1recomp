@@ -685,17 +685,11 @@ local function saveGame(g)
     if reimport[reason] then return g:say(reimport[reason]) end
     return g:say("You can't save here. Move to a clear space first.")
   end
-  g.saveWindow=true
-  if not g:ask(g.text:get(39,3)) then g.saveWindow=nil return end
-  local saved,code=Lifecycle.write(g)
-  if saved then
-    Scenes.timed(g,"saving",80/60)
-    g.audio:effect(1368)
-    g:say((g.text:get(36,4):gsub("{0100:0}",function() return p.name end)))
-  else
-    g:say(saveError(code))
-  end
-  g.saveWindow=nil
+  require("src.core.game5.SaveWindow").ask(g,function()
+    local saved,code=Lifecycle.write(g)
+    if not saved then g:say(saveError(code)) end
+    return saved
+  end)
 end
 
 -- Pause on the outgoing page, change the controls while covered, and
