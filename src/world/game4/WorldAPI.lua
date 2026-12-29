@@ -1,3 +1,5 @@
+local DSPictures = require("src.mods.DSPictures")
+local DSSprites = require("src.mods.DSSprites")
 local DSWorldAPI = require("src.mods.DSWorldAPI")
 local State = require("src.core.game4.State")
 local Ids = require("src.mods.gen4.Ids")
@@ -28,6 +30,7 @@ end
 function N.species(game, id) return Records.number(game, "species", id) end
 function N.item(game, number) return Records.name(game, "item", number) end
 function N.itemNumber(game, id) return Records.number(game, "item", id) end
+function N.speciesNumber(game, id) return Records.number(game, "species", id) end
 function N.speciesName(game, number) return Records.name(game, "species", number) end
 
 function N.overworld(game) return game.world end
@@ -208,6 +211,28 @@ local function share(game, list, opts)
     end
   end
   return nil, "softboiled target unavailable"
+end
+
+local function graphic(name) return require("src.core.game4." .. name) end
+function N.pictured(game, record)
+  local mon = Roster.mon(game.cart, Merge.deepCopy(record))
+  return { species = record.species, form = mon.form, gender = mon.gender, shiny = mon.shiny == true, pid = record.pid,
+    egg = record.egg and true or false, native = record }
+end
+function N.portrait(game, mon, back)
+  local look = graphic("Forms").look(mon.species, mon.form, mon.pid)
+  return DSPictures.whole(graphic("battle.Portrait").get(game.cart, look, back, 1, mon.gender == 1, mon.shiny))
+end
+function N.icon(game, mon)
+  local member, palette = graphic("Mail").icon(game.cart, mon)
+  return graphic("UiArt").tiles(game.cart, "a/0/2/0", member, 0, 4, 4,
+    { palette = palette, ramp = not mon.egg and DSSprites.monRamp(mon.species) or nil })
+end
+function N.itemIcon(game, id) return graphic("Inventory").icon(game.cart, id) end
+function N.playerSprite(game) return game.player.sprite or 0 end
+function N.person(game, number, facing)
+  local pose = game.scene.actors:image(number, facing, 0)
+  return DSPictures.whole(pose and pose.image, { mirror = false })
 end
 
 N.pockets = { "ITEMS", "MEDICINE", "BALLS", "TMS_HMS", "BERRIES", "MAIL", "BATTLE_ITEMS", "KEY_ITEMS" }

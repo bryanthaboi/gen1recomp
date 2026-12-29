@@ -1,5 +1,6 @@
 local activeSave = require("src.mods.ActiveSave")
 local DSDetails = require("src.mods.DSDetails")
+local DSPictures = require("src.mods.DSPictures")
 local DSHost = require("src.mods.DSHost")
 local DSSprites = require("src.mods.DSSprites")
 local DSWorld = require("src.mods.DSWorld")
@@ -98,6 +99,7 @@ function M.party(N, game)
   return rows
 end
 function M.describe(N, game, _, kind, id) return DSDetails.describe(N, game, kind, id) end
+function M.picture(N, game, _, kind, id, opts) return DSPictures.get(N, game, kind, id, opts) end
 function M.canReorderParty(N, game) return #game.player.party > 1 and N.idle(game) and true or false end
 
 function M.reorderParty(N, game, _, from, to)
