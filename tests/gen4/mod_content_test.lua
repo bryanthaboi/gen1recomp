@@ -1,0 +1,80 @@
+-- Species, moves and items changed by a mod in the real HeartGold game.
+package.path="./?.lua;./?/init.lua;"..package.path
+local path=os.getenv("HEARTGOLD_ROM")
+if not path then print("HeartGold mod content skipped (set HEARTGOLD_ROM)") return end
+local T=require("tests.modkit")
+love.audio=nil
+local Support=require("tests.support.ds_content")
+require("src.core.GameVersion").set("heartgold")
+local f=assert(io.open(path,"rb"))
+local bytes=f:read("*a")
+f:close()
+local Cart=require("src.import.gen4.Cart")
+local vanilla,cart=Cart.open(bytes),Cart.open(bytes)
+-- The cartridge has one learnset out of order.
+Support.unsorted="BANETTE.level1Moves BANETTE.learnset"
+Support.roundtrip(T,vanilla,{cart=vanilla},4)
+T.eq(vanilla.edits,nil,"reading changes nothing")
+
+Support.write("heartgold")
+local save=require("tests.gen4.support.goldenrod_save")
+local r=require("tests.gen4.support.field_run").new(cart,save(0,155))
+local game=r.game
+require("src.mods.DSHost").start(game,"heartgold")
+Support.check(T,game)
+
+local Rules=require("src.core.game4.battle.Rules")
+local Roster=require("src.core.game4.battle.Roster")
+local Inventory=require("src.core.game4.Inventory")
+local Evolution=require("src.core.game4.Evolution")
+local Records=require("src.mods.gen4.Records")
+T.eq(Rules.message(cart,750,33),"Nudge","menus show the new name")
+T.eq(Rules.message(vanilla,750,33)~="Nudge",true,"another cartridge keeps its own")
+T.eq(Records.name(game,"move",33),"TACKLE","the ID stays")
+T.eq(Inventory.price(cart,17),50,"the price")
+T.eq(Inventory.name(cart,17),"Juice","and name of an item")
+local p=game.player
+local record={species=155,level=20,moves={33,52},ivs={0,0,0,0,0,0}}
+local new,old=Roster.mon(cart,record),Roster.mon(vanilla,record)
+T.eq(new.maxHp-old.maxHp,math.floor((400+0)*20/100)-math.floor(78*20/100),"HP follows the new base")
+T.eq(new.moves[1].power,1,"a battle has the new move")
+T.eq(new.moves[1].maxPP,20,"with its PP")
+T.eq(new.primary,11,"and the new type")
+record={species=155,level=8,moves={33}}
+T.eq((Evolution.target(cart,p,record)),25,"it evolves into something else")
+T.eq((Evolution.target(vanilla,p,record)),nil,"which the cartridge doesn't do")
+local learned=Roster.newMoves(cart,{species=155,level=7,moves={33}})
+T.eq(type(learned)=="table" and learned[1],57,"it learns the added move")
+T.eq(cart:eggMoves(155)[1],150,"its egg move")
+T.eq(#cart:eggMoves(155),1,"alone")
+T.eq(#cart:eggMoves(152),#vanilla:eggMoves(152),"other egg moves stay")
+T.eq(cart:member("a/0/0/2",152),vanilla:member("a/0/0/2",152),"other species too")
+local shown=require("src.mods.DSArt").sprite(155,false,"battle")
+T.eq(shown,"mods/probe/front.png","its picture")
+T.eq(require("src.mods.DSArt").sprite(152,false,"battle"),nil,"others keep theirs")
+-- A save from before the mod, one from it, and one after it is gone.
+local SaveCheck=require("src.core.game4.SaveCheck")
+local Serializer=require("src.core.SaveSerializer")
+local function open(from,bytes)
+  local out=assert(Serializer.decode(bytes))
+  SaveCheck.prepare(from,out)
+  return out
+end
+local plain=save(0,155)
+plain.party={{species=155,level=20,moves={33,52},isStarter=true}}
+plain.box={{species=155,level=20,moves={33}}}
+SaveCheck.prepare(vanilla,plain)
+plain.box[1].hp,plain.box[1].maxHp,plain.box[1].pp=20,Roster.mon(vanilla,plain.box[1]).maxHp,{["33"]=35}
+plain=open(vanilla,Serializer.encode(plain))
+T.eq(plain.contentEdited,nil,"a save without mods has no mark")
+local modded=open(cart,Serializer.encode(plain))
+T.eq(modded.box[1].maxHp,Roster.mon(cart,modded.box[1]).maxHp,"a boxed Pokemon follows the mod")
+T.eq(modded.box[1].pp["33"],20,"and so does its PP")
+T.eq(modded.contentEdited,true,"which the save remembers")
+T.eq(select(2,SaveCheck.check(cart,modded)),nil,"it can be saved with the mod")
+local back=open(vanilla,Serializer.encode(modded))
+T.check(modded.box[1].maxHp>plain.box[1].maxHp,"with more HP")
+T.eq(back.box[1].maxHp,plain.box[1].maxHp,"and without it")
+T.eq(back.contentEdited,nil,"the mark goes")
+T.eq(select(2,SaveCheck.check(vanilla,back)),nil,"and that save is good too")
+T.finish("gen4_mod_content")

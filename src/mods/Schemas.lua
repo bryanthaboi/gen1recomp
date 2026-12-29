@@ -5,6 +5,7 @@
 -- are generated from it, so neither can drift from the engine.
 -- Pure Lua, no love.*, so the headless loader and doc generator run it.
 local Merge = require("src.mods.Merge")
+local DSContent = require("src.mods.DSContent")
 
 local Schemas = {}
 
@@ -693,7 +694,8 @@ local mergedRouting = setmetatable({}, { __mode = "k" })
 local NO_ROUTING = {}
 -- The DS hosts only consume the shared string catalog and mod screens. Gate every other
 -- registry, including future additions, before it can inherit a Gen 1 path.
-local DS_ROUTING = setmetatable({ strings = "strings", screens = "screens" }, {
+local DS_ROUTING = setmetatable({ strings = "strings", screens = "screens",
+  pokemon = "dsPokemon", moves = "dsMoves", items = "dsItems" }, {
   __index = function() return false end,
 })
 
@@ -780,6 +782,10 @@ for _, generation in ipairs({ 2, 3 }) do
     map["gen" .. generation .. suffix] = slot
   end
   SHAPES[generation] = map
+end
+SHAPES[4], SHAPES[5] = {}, {}
+for suffix, slot in pairs(SHAPE_SLOTS) do
+  SHAPES[4]["ds" .. suffix], SHAPES[5]["ds" .. suffix] = slot, slot
 end
 
 -- Schemas.check reads these four in a fixed order (keys/keyValue, then value,
@@ -2129,6 +2135,8 @@ local gen2PaletteRow = f.list(gen2Color)
 
 R.pokemon = {
   semantics = "record", target = "pokemon",
+  dsFields = false, dsWrite = DSContent.write("pokemon"),
+  dsBaseAt = DSContent.at("pokemon"), dsBaseIds = DSContent.ids("pokemon"),
   gen2BaseAt = pokemonGen2BaseAt, gen2BaseIds = pokemonGen2BaseIds,
   gen2ReservedIds = pokemonGen2ReservedIds,
   fields = {
@@ -2289,6 +2297,8 @@ end
 
 R.moves = {
   semantics = "record", target = "moves",
+  dsFields = false, dsWrite = DSContent.write("moves"),
+  dsBaseAt = DSContent.at("moves"), dsBaseIds = DSContent.ids("moves"),
   gen2BaseAt = movesGen2BaseAt, gen2BaseIds = movesGen2BaseIds,
   gen2ReservedIds = movesGen2ReservedIds, gen2Write = movesGen2Write,
   fields = {
@@ -2328,6 +2338,8 @@ R.moves = {
 
 R.items = {
   semantics = "record", target = "items",
+  dsFields = false, dsWrite = DSContent.write("items"),
+  dsBaseAt = DSContent.at("items"), dsBaseIds = DSContent.ids("items"),
   gen2BaseAt = itemsGen2BaseAt, gen2BaseIds = itemsGen2BaseIds,
   gen2ReservedIds = itemsGen2ReservedIds,
   fields = {

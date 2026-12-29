@@ -42,6 +42,8 @@ function Text:bank(id, story)
 end
 
 function Text:get(bank, index, story)
+  local words = not story and self.cart.words and self.cart.words[bank]
+  if words and words[index] then return words[index] end
   local r = self:bank(bank, story)
   assert(index >= 0 and index < r.u16(2), "Missing Black message")
   local base = r.u32(12)

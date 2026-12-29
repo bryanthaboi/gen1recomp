@@ -131,6 +131,8 @@ function Dialogue.new(cart)
 end
 
 local function message(self, bank, index, name, layout)
+  local words = self.cart.words and self.cart.words[bank]
+  if words and words[index] then return words[index] end
   if not self.banks[bank] then
     self.banks[bank] = Binary.reader(self.cart:member("a/0/2/7", bank))
   end

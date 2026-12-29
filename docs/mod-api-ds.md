@@ -122,7 +122,7 @@ end
 
 | Surface or feature | HeartGold · Gen 4 | Black · Gen 5 |
 | --- | --- | --- |
-| `content` | `strings`, `screens` | `strings`, `screens` |
+| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items` | Same |
 | [`mod.ui`](#mod-screens) | Every widget, `push` and the list helpers | Same |
 | [`world`](#world-calls) | Every call except `replaceBlock` and `activeBlockAt` | Same |
 | `battle` | `snapshot`, limited `submit` | Same |
@@ -131,11 +131,40 @@ end
 | [Engine events](#events) | 53 | 50 |
 | [Hooks](#hooks) | 73 | 69 |
 
-Only the shared UI string catalog and [mod screens](#mod-screens) are writable through `mod.content`.
-For example, `mod.content.strings:override("BACK", "EXIT")` changes
-controls that use that string. Cartridge dialogue, species, moves, items,
-encounters, scripts and graphics have no DS content registry.
+`mod.content.strings:override("BACK", "EXIT")` changes controls that use that
+string. Cartridge dialogue, trainers, encounters and scripts have no DS
+content registry yet.
 The Gen 1 checkpoint API does not capture DS games.
+
+### Species, moves and items
+
+`mod.content.pokemon`, `moves` and `items` read the records of the player's own
+cartridge under the same IDs and field names as in Gen 1 to 3. `patch` and
+`override` change them for every part of the game that reads them. The cached
+cartridge data on disk stays as it was.
+
+```lua
+mod.content.moves:patch("TACKLE", { power = 60, type = "FIRE" })
+mod.content.pokemon:patch("CYNDAQUIL", {
+  baseStats = { speed = 90 },
+  learnset = { __append = { { level = 7, move = "SURF" } } },
+})
+mod.content.items:patch("POTION", { price = 100 })
+```
+
+- A new name changes what the player reads. The ID stays the same.
+- The cartridge has a fixed number of records, so `register` for a new ID and
+  `remove` return `nil` and a reason. So does a value the cartridge has no
+  place for, such as a move effect it doesn't know.
+- `effect` takes the IDs of Gen 1 to 3. Effects that are new since then read as
+  `native:4:<number>` or `native:5:<number>` and can be given to other moves.
+- `tmhm` lists moves that a machine teaches. The machines themselves are fixed.
+- `dexEntry` has `kind`, `height` and `weight`, and in HeartGold `text`.
+  HeartGold can change only `kind` and `text`, Black only `height` and `weight`.
+- Black counts prices in tens. HeartGold also has `tossable` for items.
+- Changes to a species apply to its first form.
+- A save keeps working when such a mod is added or removed. HP, PP and
+  experience are brought into the range of the species and moves as they are now.
 
 ## Events
 

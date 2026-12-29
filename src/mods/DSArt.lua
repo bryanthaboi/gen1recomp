@@ -61,10 +61,13 @@ end
 
 function DSArt.sprite(species, back, kind, mon, shiny)
   local game = DSHost.game()
-  if not (game and Runtime.wantsHook("pokemon.sprite")) then return end
+  if not game then return end
   local side = back and "back" or "front"
+  local words = game.cart.words and game.cart.words[back and "spriteBack" or "spriteFront"]
+  local own = words and words[species]
+  if not (own or Runtime.wantsHook("pokemon.sprite")) then return end
   local vanilla = game.mods.version .. "/pokemon/" .. side .. "/" .. tostring(named(game, species))
-  local path = Runtime.call("pokemon.sprite", same, vanilla, { species = species, side = side, kind = kind or "menu",
+  local path = Runtime.call("pokemon.sprite", same, own or vanilla, { species = species, side = side, kind = kind or "menu",
     mon = mon, shiny = shiny and true or false, trueColor = true, data = game.data })
   if replaced(path, vanilla) then return path, game end
 end

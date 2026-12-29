@@ -320,7 +320,8 @@ function Cart:archive(path)
 end
 
 function Cart:member(path, index)
-  return self:archive(path).member(index)
+  local edited = self.edits and self.edits[path]
+  return edited and edited[index] or self:archive(path).member(index)
 end
 
 function Cart:readSound() return self.read(Cart.sound) end
