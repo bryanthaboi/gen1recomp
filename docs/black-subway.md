@@ -132,7 +132,6 @@ boarding desk reports missing data, re-import Black.
 * Desk checks used prepared profiles and scripted battle outcomes.
 * Saves begun before the start-up flags were added already show all
   three trophies in the bedroom.
-* The Wi-Fi Train's platform is open, but its attendant turns you away.
 * Multi Train with a wireless partner and sharing Battle Videos online
   are not yet implemented.
 
