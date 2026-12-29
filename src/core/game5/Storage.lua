@@ -32,6 +32,24 @@ function Storage.receive(p,mon)
   return false,"Storage is full."
 end
 
+local function isPartner(mon,p)
+  return mon and p.starter and mon.id>=p.starter and mon.id<=p.starter+2
+end
+
+-- Why the party can't do without the one in this slot, or nil.
+function Storage.kept(p,leaving,replacement)
+  local healthy=replacement and replacement.hp>0
+  local partner=isPartner(replacement,p)
+  for slot,mon in ipairs(p.party) do
+    if slot~=leaving then
+      healthy=healthy or mon.hp>0
+      partner=partner or isPartner(mon,p)
+    end
+  end
+  if not healthy then return "Keep a Pokémon that can battle." end
+  if p.stage<5 and not partner then return "Keep your first Pokémon for now." end
+end
+
 -- Check the resulting party before changing either side of the transfer.
 function Storage.move(p,from,i,to,j)
   if from~=0 and not valid(from,Storage.boxes) or to~=0 and not valid(to,Storage.boxes)
@@ -47,19 +65,8 @@ function Storage.move(p,from,i,to,j)
   if from==0 or to==0 and b then
     local leaving,replacement=i,b
     if to==0 then leaving,replacement=j,a end
-    local healthy=replacement and replacement.hp>0
-    local function isPartner(mon)
-      return mon and p.starter and mon.id>=p.starter and mon.id<=p.starter+2
-    end
-    local partner=isPartner(replacement)
-    for slot,mon in ipairs(p.party) do
-      if slot~=leaving then
-        healthy=healthy or mon.hp>0
-        partner=partner or isPartner(mon)
-      end
-    end
-    if not healthy then return false,"Keep a Pokémon that can battle." end
-    if p.stage<5 and not partner then return false,"Keep your first Pokémon for now." end
+    local why=Storage.kept(p,leaving,replacement)
+    if why then return false,why end
   end
   if not dest then dest={} p.boxes[to]=dest end
   if from==0 and not b then table.remove(src,i) else src[i]=b end

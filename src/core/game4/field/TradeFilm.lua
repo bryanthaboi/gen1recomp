@@ -804,17 +804,19 @@ end
 local function run(self)
   local game,p=self.game,self.game.player
   local audio=game.audio
-  self.field=true
-  curtain(self,0,-16)
-  self.field=nil
-  p.party[self.slot]=self.come
-  Roster.prepare(game.cart,p)
-  require("src.core.game4.dex.Seen").catch(p,self.come)
+  if self.slot then
+    self.field=true
+    curtain(self,0,-16)
+    self.field=nil
+    p.party[self.slot]=self.come
+    Roster.prepare(game.cart,p)
+    require("src.core.game4.dex.Seen").catch(p,self.come)
+  else self.level.main,self.level.sub=-16,-16 end
   if audio then
     if audio.ambient then audio:ambient(nil) end
     if audio.play then audio:play(music,true) end
   end
-  for i,scene in ipairs({send,depart,recede,exchange,approach,arrive,receive}) do
+  for i,scene in ipairs(self.arrives and {approach,arrive,receive} or {send,depart,recede,exchange,approach,arrive,receive}) do
     self.scene=i
     self.sprites={}
     scene(self)
@@ -830,17 +832,31 @@ end
 
 -- Trades the Pokémon in a place of the party for a new one. The task is over
 -- when the field is back.
-function Film.start(game,slot,record)
-  local p,cart=game.player,game.cart
-  local old=p.party[slot]
-  local name=old.nickname or game.dialogue:message(237,old.species)
-  local self=setmetatable({game=game,slot=slot,sent=old,come=record,values={name,record.nickname,record.ot},
+local function make(game,sent,come,values)
+  local self=setmetatable({game=game,sent=sent,come=come,values=values,
     period=period(),time=0,tick=0,glow=0,level={main=0,sub=0},tasks={main={},blank={},late={}},sprites={},
     thread=coroutine.create(run)},Film)
-  self.anims={flash=assert(Animation.nanr(Art.member(cart,path,8)))}
+  self.anims={flash=assert(Animation.nanr(Art.member(game.cart,path,8)))}
   self.anims.stand=self.anims.flash
+  return self
+end
+
+function Film.start(game,slot,record)
+  local old=game.player.party[slot]
+  local name=old.nickname or game.dialogue:message(237,old.species)
+  local self=make(game,old,record,{name,record.nickname,record.ot})
+  self.slot=slot
   game.pc=self
   return {update=function() return self.over end}
+end
+
+-- The film alone, for a screen that has traded already. arrives leaves out how
+-- the other one goes. done is called when it is over.
+function Film.show(game,sent,come,trainer,arrives,done)
+  local function name(mon) return mon.nickname or game.dialogue:message(237,mon.species) end
+  local self=make(game,sent,come,{name(sent),name(come),trainer})
+  self.arrives,self.done=arrives,done
+  return self
 end
 
 local function step(self)
@@ -849,6 +865,7 @@ local function step(self)
   if not ok then error(debug.traceback(self.thread,problem),0) end
   if self.over then
     local game=self.game
+    if self.done then return self.done() end
     game.pc=nil
     if game.audio and game.audio.play then game.audio:play(game.player.map) end
     Sound.ambient(game)

@@ -167,7 +167,8 @@ local function pokemonLists(cart,p)
   if daycare~=nil and type(daycare)~="table" then stop({"daycare"},"is not a table") end
   -- Each list with its size and what Continue needs there or puts there.
   for _,list in ipairs({{"party",p.party,6,{"hp","maxHp","pp","experience"}},{"box",p.box,540,{"hp","pp"}},
-      {"daycare",daycare and daycare.mons,2,{}}}) do
+      {"daycare",daycare and daycare.mons,2,{}},
+      {"globalTerminal",p.globalTerminal and p.globalTerminal.gts and {p.globalTerminal.gts.mon},1,{}}}) do
     local name,records,max,needed=unpack(list,1,4)
     if records~=nil then
       if type(records)~="table" then stop({name},"is not a list") end
