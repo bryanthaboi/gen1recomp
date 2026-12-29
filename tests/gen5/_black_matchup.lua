@@ -60,7 +60,7 @@ Cast.real=real
 function Cast.run(games,work,each)
   local threads={}
   for i,g in ipairs(games) do threads[i]=coroutine.create(function() return work(g,i) end) end
-  for step=1,400000 do
+  for step=1,Cast.most or 60000 do
     local busy=false
     for i,thread in ipairs(threads) do
       if coroutine.status(thread)~="dead" then
@@ -72,6 +72,7 @@ function Cast.run(games,work,each)
     if each then each(step) end
     if not busy then return step end
   end
+  error("it never ends")
 end
 
 return Cast

@@ -57,7 +57,9 @@ function Live:seek(wish)
       return { match = data.match, seat = data.seat, seed = data.seed, rival = { name = rival.name, gender = rival.gender,
         look = rival.look, line = rival.line, team = rival.team, card = record } }
     end
-    if data then tries = 0
+    if data then
+      tries = 0
+      coroutine.yield("pending")
     else
       tries = tries + 1
       if why ~= "offline" and why ~= "rate_limited" or tries > 3 then return nil, why end
@@ -79,7 +81,7 @@ function Live:finish(match, result)
       tries = tries + 1
       if why ~= "offline" and why ~= "rate_limited" or tries > 3 then return nil, why end
       self:pause(Live.PAUSE)
-    end
+    else coroutine.yield("pending") end
   end
 end
 
@@ -107,7 +109,9 @@ local function swap(self, out)
       self.come[#self.come + 1] = data.text
       return
     end
-    if data then tries = 0
+    if data then
+      tries = 0
+      coroutine.yield("pending")
     else
       tries = tries + 1
       if why ~= "offline" and why ~= "rate_limited" or tries > Live.TRIES then return why == "offline" and "lost" or "gone" end

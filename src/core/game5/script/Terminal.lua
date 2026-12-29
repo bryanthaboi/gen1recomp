@@ -1,6 +1,7 @@
 -- The counters of the Global Terminal, script member 870.
 local Terminal = {}
 local DESK, ART, WAIT, INSIDE = 870, "a/0/9/6", 6, 0x966
+local LAUNCHER = 19
 local KINDS = { [0] = "Videos", "Photos" }
 
 local function later(s) s.g:say((s.g.text:get(471, WAIT, true):gsub("{b%x%x%x:%d+}", ""))) end
@@ -33,7 +34,9 @@ function Terminal.install(C)
   local rules = C[0x1ba]
   C[0x1ba] = function(s)
     if s.member ~= DESK then return rules(s) end
-    local answer = require("src.core.game5.global.Matchup").team(s.g, s:value())
+    local rule = s:value()
+    if rule == LAUNCHER then later(s) end
+    local answer = rule == LAUNCHER and 2 or require("src.core.game5.global.Matchup").team(s.g, rule)
     s:write(s:word(), answer)
   end
   C[0x164] = function(s)

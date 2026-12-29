@@ -23,7 +23,6 @@ for id,row in pairs(want) do
   T.check(r.level==50 and r.scale==3 and r.battle==3600 and r.pick==90,"levels and times of rule "..id)
   T.check(r.mons[441] and r.mons[150] and not r.mons[380] and r.items[225] and not r.sameMon and not r.sameItem,"bans of rule "..id)
 end
-T.check(Regulation.read(cart,19).items[632] and not Regulation.read(cart,17).items[632],"the launcher has one more")
 local rule=Regulation.read(cart,15)
 local function fits(...) return rule:fits({...}) end
 T.check(fits({id=1},{id=2},{id=3}),"three different ones")

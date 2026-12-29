@@ -45,14 +45,16 @@ function Server.new()
       own.said=own.said or {}
       own.said[body.n]=own.said[body.n] or body.text
       if other.said and other.said[body.n] then return {text=other.said[body.n],over=self.over~=nil and body.n>=self.over} end
-      return match.left and {left=true} or {waiting=true}
+      return (match.left or match.done) and {left=true} or {waiting=true}
     end,
     ["live/finish"]=function(body)
       local own=seat(body)
       match[own].result=body.result
       self.results[own]=body.result
+      if body.result=="void" then match.done=true return {counted=false,card=card(body.player)} end
+      if match.done then return {counted=match.counted==true,card=card(body.player)} end
       if not match[1-own].result and match.left~=1-own then return {waiting=true} end
-      match.done=true
+      match.done,match.counted=true,true
       return {counted=true,card={rating=1516,battles=1,wins=1,losses=0}}
     end,
   }

@@ -217,7 +217,7 @@ local modes={"free","rating"}
 local function launch(g,rule,box,mode)
   local p,live=g.player,Live.new(Link.terminal(g),5,g)
   local title=row(g,mode-1)
-  local function trouble() g:say(words(g,8,nil,471)) end
+  local function trouble() g:say((g.text:get(471,8,true):gsub("{.-}",""))) end
   local function record(card) show(g,p.name,numbers(g,card)) end
   local place=rule.id-first
   if mode==2 then
