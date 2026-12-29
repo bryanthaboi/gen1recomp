@@ -31,6 +31,7 @@ editor, and developer setup live on the
 
 - [Modding overview](modding-overview.md)
 - [HeartGold and Black mod capabilities](mod-api-ds.md)
+- [What Gen 4 and Gen 5 add](gen4-gen5-additions.md)
 - [Manifest and API reference](modding.md)
 
 ## Internals
