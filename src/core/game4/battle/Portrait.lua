@@ -2,6 +2,7 @@
 -- NCGR. The member order is documented in pokegra.mk. These frames don't
 -- use the tile addressing of the overworld sprites.
 local DSArt = require("src.mods.DSArt")
+local DSSprites = require("src.mods.DSSprites")
 local Binary = require("src.import.gen5.Binary")
 local Graphics = require("src.import.gen5.Graphics")
 local Forms = require("src.core.game4.Forms")
@@ -148,14 +149,14 @@ local function spots(cart,pid)
   return at
 end
 
-local function decode(chars, colors, fade, target, marks)
+local function decode(chars, colors, fade, target, marks, ramp)
   local sections, r = Binary.sections(chars, "RGCN")
   local section = assert(sections.RAHC, "missing battle character data")
   local header = section.dataOffset
   assert(section.size >= 32 + 6400 and r.u32(header + 4) == 3
     and r.u32(header + 12) == 1 and r.u32(header + 16) == 6400,
     "invalid HeartGold sprite format")
-  local palette = Graphics.nclr(colors)
+  local palette = DSSprites.recolor(Graphics.nclr(colors), ramp)
   assert(palette.colorCount >= 16, "missing battle colors")
   local rgba = {}
   for i = 0, 15 do
@@ -203,13 +204,13 @@ function Portrait.lift(cart,species,back,female)
 end
 
 -- Two palettes follow the pictures, the second one for shiny Pokémon.
-function Portrait.decode(cart, species, back, female, fade, target, shiny)
+function Portrait.decode(cart, species, back, female, fade, target, shiny, ramp)
   local member, colors = Forms.picture(species, back, shiny)
-  if member then return decode(cart:member("a/1/1/4", member), cart:member("a/1/1/4", colors), fade, target) end
+  if member then return decode(cart:member("a/1/1/4", member), cart:member("a/1/1/4", colors), fade, target, nil, ramp) end
   local base = species % 1000 * 6
   local marks = species%1000==SPINDA and not back and spots(cart,max(0,floor(species/1000)-1)) or nil
   return decode(facing(cart,"a/0/0/4",base,back,female),
-    cart:member("a/0/0/4", base + (shiny and 5 or 4)),fade,target,marks)
+    cart:member("a/0/0/4", base + (shiny and 5 or 4)),fade,target,marks,ramp)
 end
 
 local function image(w,h,pixels)
@@ -250,10 +251,12 @@ function Portrait.get(cart, species, back, frame, female, shiny, kind, mon)
   local mosaic = pose and pose.mosaic or 0
   if fade>0 then id=id.."/"..fade.."/"..color end
   if mosaic>0 then id=id..":"..mosaic end
+  local ramp = DSSprites.monRamp(species%1000, shiny)
+  if ramp then id=id.."/"..tostring(ramp) end
   local images = sprites[id]
   if not images then
     images = {}
-    for i, pixels in ipairs({ Portrait.decode(cart, species, back, female, fade, color, shiny) }) do
+    for i, pixels in ipairs({ Portrait.decode(cart, species, back, female, fade, color, shiny, ramp) }) do
       images[i] = image(80,80,mosaic>0 and Portrait.blocks(pixels,2*mosaic) or pixels)
     end
     sprites[id] = images

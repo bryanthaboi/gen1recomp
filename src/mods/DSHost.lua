@@ -70,6 +70,7 @@ function DSHost.start(game, version)
     opened = game
     require("src.mods.DSScreens").start(game)
     require("src.mods.DSPipelines").start(game)
+    require("src.mods.DSFont").install(data.font)
   end)
   if ok and game.mods then return end
   if loader then
@@ -114,6 +115,7 @@ end
 function DSHost.close(game)
   local loader = game.mods
   if not loader or loader.game ~= game then return end
+  require("src.mods.DSFont").install()
   require("src.mods.DSPipelines").stop(game)
   require("src.mods.DSScreens").stop(game)
   game.mods, game.modStatus, game.data = nil, nil, nil

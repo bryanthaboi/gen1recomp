@@ -4,6 +4,7 @@
 local Binary = require("src.import.gen5.Binary")
 local Forms = require("src.core.game4.Forms")
 local Nitro = require("src.core.game4.Nitro")
+local DSSprites = require("src.mods.DSSprites")
 local Actors = { male = 0, female = 97 }
 Actors.__index = Actors
 
@@ -130,18 +131,21 @@ local function readModel(data)
   return { set = Nitro.textures(data), count = count, limit = limit, frames = {} }
 end
 
-local function decode(model, index, colors)
+local function decode(model, index, colors, sprite)
   local set = model.set
   local tex = assert(set.textureByIndex[index], "Missing field animation frame")
   assert(tex.format == 3 and tex.width <= 64 and tex.height <= 64
     and tex.offset + tex.width * tex.height / 2 <= model.limit, "Invalid 4bpp field texture")
   -- Multiple poses can alias the same texels.
+  local ramp = DSSprites.objectRamp(sprite)
   local key = tex.offset * 16 + colors
+  if ramp then key = key .. "/" .. sprite end
   if not model.frames[key] then
     -- Palette 0 is standard. Follower files also contain shiny palette 1, and
     -- a shaken Apricorn tree goes through its own.
     model.frames[key] = {width = tex.width, height = tex.height,
       rgba = Nitro.pixels(set, tex, assert(set.paletteByIndex[colors]))}
+    if ramp then model.frames[key].rgba = DSSprites.recolorRgba(model.frames[key].rgba, ramp) end
   end
   return model.frames[key]
 end
@@ -217,10 +221,13 @@ function Actors:frame(spriteId, dir, frame, runTick, shiny)
     model = readModel(self.cart:member(ARCHIVE, member))
     self.textures[member] = model
   end
-  if still[spriteId] then return decode(model, 0, 0) end
-  if acts[spriteId] then return decode(model, act(self, acts[spriteId], dir, frame, runTick)) end
+  if still[spriteId] then return decode(model, 0, 0, spriteId) end
+  if acts[spriteId] then
+    local index, colors = act(self, acts[spriteId], dir, frame, runTick)
+    return decode(model, index, colors, spriteId)
+  end
   return decode(model, textureIndex(self, model, dir, frame, runTick),
-    shiny and spriteId >= followers[1] and spriteId <= followers[493] + Forms.walkers(493) and 1 or 0)
+    shiny and spriteId >= followers[1] and spriteId <= followers[493] + Forms.walkers(493) and 1 or 0, spriteId)
 end
 
 -- The billboard model's lower edge is at local y=0. The transparent

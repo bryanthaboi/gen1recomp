@@ -55,7 +55,8 @@ function Letter.drawAuthor(self, letter)
   for i = 1, 3 do
     local member, palette = Mail.icon(self.cart, letter.icons[i] or {})
     if member then
-      g.draw(self:picture("icon" .. member, Art.tiles, "a/0/2/0", member, 0, 4, 4, {palette=palette}), 152 - 40*i, 144)
+      g.draw(self:picture("icon" .. member, Art.tiles, "a/0/2/0", member, 0, 4, 4,
+        {palette=palette, ramp=not letter.icons[i].egg and require("src.mods.DSSprites").monRamp(letter.icons[i].species) or nil}), 152 - 40*i, 144)
     end
   end
   self:font(1):draw(letter.author, 168, 161, inkOf(self, letter))

@@ -19,6 +19,7 @@ local Dive = require("src.core.game5.field.Dive")
 local LeagueFloor = require("src.core.game5.field.LeagueFloor")
 local Ride = require("src.core.game5.field.Ride")
 local WeatherView = require("src.core.game5.field.WeatherView")
+local DSSprites = require("src.mods.DSSprites")
 local Scene = {}
 Scene.__index = Scene
 local g = love.graphics
@@ -104,10 +105,11 @@ local function wrap(flags)
   return floor(flags/4)%2==1 and "mirroredrepeat" or "repeat"
 end
 
-local function image(set,tex,palette,flags)
+local function image(set,tex,palette,flags,ramp)
   local key = tex.offset.."/"..palette.."/"..flags
   if not set.images[key] then
-    local data = love.image.newImageData(tex.width,tex.height,"rgba8",Nitro.pixels(set,tex,palette))
+    local data = love.image.newImageData(tex.width,tex.height,"rgba8",
+      DSSprites.recolorRgba(Nitro.pixels(set,tex,palette),ramp))
     local img = g.newImage(data)
     data:release()
     img:setFilter("nearest","nearest")
@@ -325,7 +327,7 @@ function Scene:sprite(id,dir,frame,absolute)
   local tex = set.textureByIndex[index] or set.textureByIndex[0]
   -- The field's sprite renderer enables index-zero transparency globally.
   tex.clear = true
-  return image(set,tex,set.paletteByIndex[0],0),flip and dir=="right"
+  return image(set,tex,set.paletteByIndex[0],0,DSSprites.sheetRamp(id)),flip and dir=="right"
 end
 
 function Scene:picture(art)
@@ -661,6 +663,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     if mounted then offset[2],offset[3]=offset[2]+mounted[1],offset[3]+mounted[2] end
     local art=npc and npc.picture and npc.picture(npc)
     if npc and npc.picture and not art then return end
+    if not art then art=DSSprites.picture(npc and npc.look or DSSprites.look(id),dir,frame%12) end
     local img,flip,quad=nil,false,self.quad
     if art then img,quad=art.image,self:picture(art)
     else img,flip = self:sprite(id,dir,frame,absolute) end
@@ -670,7 +673,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
         width=art and art.width or img:getWidth(),height=art and art.height or img:getHeight(),
         x=self.view.x+offset[1],y=elevation+offset[2],z=self.view.z+offset[3],
         foot=art and art.height+1-(art.feet or art.height) or 3*img:getHeight()/32,
-        jump=0,scale=art and size or size*32/img:getHeight(),alpha=art and npc.alpha or 1}
+        jump=0,scale=art and size or size*32/img:getHeight(),alpha=art and npc and npc.alpha or 1}
     end
     self.quad:setTexture(img)
     shader:send("mirror",flip)
@@ -693,7 +696,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     if revealed then g.setDepthMode("always",false) end
     if art then
       quad:setTexture(img)
-      g.setColor(1,1,1,npc.alpha or 1)
+      g.setColor(1,1,1,npc and npc.alpha or 1)
     end
     put(quad)
     g.setColor(1,1,1,1)

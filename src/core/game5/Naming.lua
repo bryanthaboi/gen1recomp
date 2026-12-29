@@ -212,7 +212,8 @@ local function icons(self)
     local frames = {}
     for i=0,1 do
       frames[i+1] = Art.tiles(self.cart,"a/0/0/7",self.species*2+7,0,4,4,
-        {palette=self.species==495 and 1 or 0,first=i*16})
+        {palette=self.species==495 and 1 or 0,first=i*16,
+          ramp=require("src.mods.DSSprites").monRamp(self.species)})
     end
     return frames
   end

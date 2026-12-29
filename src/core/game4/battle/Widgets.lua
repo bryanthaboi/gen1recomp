@@ -1,6 +1,7 @@
 -- Tilemap assembly for the sub-screen menus. The game stores multiple
 -- button states on one NSCR and copies rectangles to a 32-tile-wide bank.
 local Art = require("src.core.game4.UiArt")
+local DSSprites = require("src.mods.DSSprites")
 local Graphics = require("src.import.gen5.Graphics")
 local Binary = require("src.import.gen5.Binary")
 local Font = require("src.core.game4.Font")
@@ -248,7 +249,8 @@ function Widgets:icon(mon, x, y, time)
   if DSArt.icon(body.species%1000,mon,index%2,x,y) then return end
   if not self.icons[index] then
     self.icons[index] = Art.tiles(self.cart,icons,member,0,4,4,
-      {palette=palette or iconPalette(mon.species), first=index%2*16})
+      {palette=palette or iconPalette(mon.species), first=index%2*16,
+        ramp=not mon.egg and DSSprites.monRamp(body.species%1000) or nil})
   end
   love.graphics.draw(self.icons[index],x,y)
 end

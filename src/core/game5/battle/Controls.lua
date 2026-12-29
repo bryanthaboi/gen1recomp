@@ -138,7 +138,8 @@ function Controls:icon(mon,x,y,step)
   local img=self.icons[id]
   if not img then
     self.iconBank=self.iconBank or self.cart:member("menu_tables",0)
-    img=UiArt.tiles(self.cart,"a/0/0/7",id*2+7,0,4,8,{palette=mon.egg and 1 or self.iconBank:byte(id+1)%16})
+    img=UiArt.tiles(self.cart,"a/0/0/7",id*2+7,0,4,8,{palette=mon.egg and 1 or self.iconBank:byte(id+1)%16,
+      ramp=not mon.egg and require("src.mods.DSSprites").monRamp(id) or nil})
     self.icons[id]=img
   end
   self:drawPart(img,0,32*step,32,32,x,y)

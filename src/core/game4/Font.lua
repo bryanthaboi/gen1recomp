@@ -1,6 +1,7 @@
 -- US font_data.c. Each 2bpp tile stores the left pixel in the high pair
 -- of a little-endian halfword. Keep the two inks separate for recoloring.
 local Binary = require("src.import.gen5.Binary")
+local DSFont = require("src.mods.DSFont")
 local Font = {}
 Font.__index = Font
 local floor = math.floor
@@ -62,7 +63,10 @@ end
 function Font:width(text)
   local w = 0
   text = Font.plain(text)
-  for ch in text:gmatch(pattern) do w = w + self.r.u8(self.widths + glyph(ch) - 1) end
+  local own = DSFont.active()
+  for ch in text:gmatch(pattern) do
+    w = w + (own and DSFont.advance(ch, chars[ch]) or self.r.u8(self.widths + glyph(ch) - 1))
+  end
   return w
 end
 
@@ -122,7 +126,7 @@ function Font:draw(text, x, y, opts)
   local g = love.graphics
   opts = opts or {}
   local cr, cg, cb, ca = g.getColor()
-  local carried = " "
+  local carried, own = " ", DSFont.active()
   for line in (text .. "\n"):gmatch("(.-)\n") do
     local left = x
     if opts.align == "center" then left = x - self:width(line) / 2
@@ -135,8 +139,10 @@ function Font:draw(text, x, y, opts)
           if opts.inks and code ~= " " then g.setColor(opts.inks[code * 2 + ink]) end
           for ch in part:gmatch(pattern) do
             local id = glyph(ch)
-            g.draw(self.atlas, self.quads[id][ink], at, floor(y))
-            at = at + self.r.u8(self.widths + id - 1)
+            local advance = own and DSFont.advance(ch, chars[ch])
+            if advance then DSFont.draw(ch, chars[ch], ink, at, floor(y))
+            else g.draw(self.atlas, self.quads[id][ink], at, floor(y)) end
+            at = at + (advance or self.r.u8(self.widths + id - 1))
           end
         end
       end

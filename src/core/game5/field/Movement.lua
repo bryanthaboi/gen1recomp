@@ -586,7 +586,7 @@ function Movement.new(field,p,name,old)
   local script = scripted and name.script or Binary.reader(field.cart:member("a/0/5/7",id))
   local function clone(actor)
     return {id=actor.id,x=actor.x,y=actor.y,rail=actor.rail,dir=actor.dir,kind=actor.kind,texture=actor.texture,
-      model=actor.model,castle=p.map=="zone:278",cryStart=actor.cryStart,
+      model=actor.model,look=actor.look,castle=p.map=="zone:278",cryStart=actor.cryStart,
       lift=actor.lift,hidden=actor.hidden,flag16=actor.flag16,
       union=actor.union,picture=actor.picture,alpha=actor.alpha,script=script,track={},finish=0,index=1}
   end

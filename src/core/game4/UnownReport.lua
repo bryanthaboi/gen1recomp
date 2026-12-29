@@ -150,7 +150,7 @@ end
 -- The picture of a letter is an icon of its own, but for A. All share colours.
 local function letter(self, form, x, y)
   self.icons[form] = self.icons[form] or Art.tiles(self.cart, "a/0/2/0", form == 0 and 208 or 506 + form, 0, 4, 4,
-    {palette=0})
+    {palette=0, ramp=require("src.mods.DSSprites").monRamp(201)})
   g.draw(self.icons[form], x - 16, y - 16)
 end
 

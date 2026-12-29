@@ -122,7 +122,7 @@ end
 
 | Surface or feature | HeartGold · Gen 4 | Black · Gen 5 |
 | --- | --- | --- |
-| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters`, `type_chart`, `growth_rates`, `text`, `map_songs`, `music`, `sfx`, `cries`, `icons`, `commands`, `tokens`, `balls`, `item_effects`, `evolution_methods`, `move_effects`, `statuses`, `ai_classes`, [`render_pipelines`](#render-pipelines) | Same |
+| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters`, `type_chart`, `growth_rates`, `text`, `map_songs`, `music`, `sfx`, `cries`, `icons`, `commands`, `tokens`, `balls`, `item_effects`, `evolution_methods`, `move_effects`, `statuses`, `ai_classes`, [`sprites`, `palettes`, `font`](#sprites-colors-and-letters), [`render_pipelines`](#render-pipelines) | Same |
 | [`mod.ui`](#mod-screens) | Every widget, `push` and the list helpers | Same |
 | [`world`](#world-calls) | Every call except `replaceBlock` and `activeBlockAt` | Same |
 | `battle` | `snapshot`, limited `submit` | Same |
@@ -345,6 +345,42 @@ mod.content.trainers:patch("20", { aiClass = "BULLY" })
   In Black both see the one it was about to attack.
 - They only think for the opponent in a trainer battle, not in the Battle
   Frontier, the Battle Subway or a link battle. `choose` does nothing.
+
+### Sprites, colors and letters
+
+```lua
+mod.content.sprites:register("SPRITE_HERO", {
+  image = mod.assets:path("hero.png"), frames = 6, walker = true,
+  frameWidth = 24, frameHeight = 32,
+})
+mod.world:spawnNpc("GOLDENROD", { x = 352, y = 372, sprite = "SPRITE_HERO", facing = "down" })
+
+mod.content.palettes:register("PIKACHUMON", {
+  { 255, 255, 255 }, { 120, 200, 255 }, { 40, 90, 200 }, { 0, 0, 40 },
+})
+mod.content.font:register("letters", { image = mod.assets:path("letters.png"), base = 0x3F0 })
+mod.content.font:register("charmap:heart", { seq = "\226\157\164", code = 0x3F0 })
+```
+
+- `sprites` has the Gen 1 fields and frame order: down, up and left standing,
+  then the same three with `walker`. Right mirrors left. `frameWidth`,
+  `frameHeight`, `frameOffset`, `frameColumns`, `anchorX`, `anchorY` and `cells`
+  all work. Colors are used as they are, so `trueColor` and `paletteSource` do
+  nothing.
+- Give the name to `spawnNpc` or `setAppearance`. A name that is one of the
+  cartridge's sprite numbers as text, such as `"2"`, replaces that sprite
+  everywhere in the field, the player's included. In Black that is the model
+  number, and models that share a picture change together. The cartridge's
+  sprites are not records to patch.
+- `palettes` takes four colors from light to dark, as in Gen 3.
+  `<SPECIES>MON` recolors the pictures and icons of a species,
+  `<SPECIES>MON_SHINY` its shiny pictures and `OBJ_EVENT_GFX_<number>` a sprite
+  of the field. Art of a mod keeps its own colors. Any other name is logged and
+  left out.
+- `font` takes pages of 8 by 8 letters, `charmap:` rows and `ttf`, as in Gen 3,
+  with codes below 0x400. A page that starts at a code of the cartridge replaces
+  its letters: HeartGold has its own table, where `A` is 0x12B, and Black uses
+  Unicode. Every font of the game shows them.
 
 ## Events
 
@@ -664,7 +700,7 @@ world need the player to be idle in the field.
 | `canFly()`, `flyTo(map)` | Visited towns only, with a party member that can use Fly | Same |
 | `startWildBattle(species, level, onDone)` | A loss blacks out | Same |
 | `toggleObject(map, ref, visible)` | Sets the object's own flag, so the change is saved | Same. Actors on a curved path can't be hidden |
-| `spawnNpc(map, def)`, `removeNpc(id)` | `def.sprite` is the cartridge's sprite number | Same, with Black's model number |
+| `spawnNpc(map, def)`, `removeNpc(id)` | `def.sprite` is the cartridge's sprite number, or the name of a [sprite of a mod](#sprites-colors-and-letters) | Same, with Black's model number |
 | `npc(map, ref)` | `scriptMove`, `marchInPlace`, `stepNow`, `face`, `placeAt`, `setPassable`, `setAppearance`, `position`, `isMoving`, `canStep` | Same |
 | `effectiveEncounters(map, terrain, opts)` | `opts.daytime` picks the time of day | `opts.season` is `SPRING`, `SUMMER`, `AUTUMN` or `WINTER` |
 | `availableFieldActions()`, `useFieldAction(id, opts)` | What the player could do with the tile ahead | `cut`, `surf` and `strength` |

@@ -307,7 +307,7 @@ function Field:actors(p)
     local trait=traits and traits[a.id]
     if trait then
       a=setmetatable({passable=trait.passable},{__index=a})
-      if trait.model then a.model,a.texture=trait.model,self.models[trait.model] end
+      if trait.model then a.model,a.texture,a.look=trait.model,self.models[trait.model],trait.look end
     end
     all[i]=a
   end
