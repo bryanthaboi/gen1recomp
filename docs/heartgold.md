@@ -732,19 +732,16 @@ scripts/heartgold-orb/route.sh --starter cyndaquil --from <run-id> glacier \
 On 29 December 2026 the ROM-backed Gen 4 suite passed all 268 suites.
 Each starter finished all 116 main phases at 08:00, 12:00 and 21:00.
 Seven runs finished uninterrupted. The morning and evening Totodile runs
-stalled at `platforms` in Blackthorn Gym. Both finished after resuming
-from their own `ice` saves with JIT compilation disabled for that phase
-only. Earlier slots matched byte for byte. The original stall remains
-unexplained. All nine passed Red, the second credits and Continue at home.
+stalled at `platforms` in Blackthorn Gym and finished after resuming from
+their own `ice` saves. All nine passed Red, the second credits and Continue
+at home.
 
-To resume that specific interruption, use the completed job's output
-read-only via `HG_ORB_FROM=<run-id>`. In the new guest set
-`HEARTGOLD_SEED=/in/matrix/158-0800/p`, `HEARTGOLD_STARTERS=158`,
-`HEARTGOLD_CLOCKS=08:00` and
-`LUA_INIT='if os.getenv("HEARTGOLD_PHASE")=="platforms" then jit.off() end'`.
-Give `route_matrix.sh` a new output directory and the remaining phase
-names starting with `platforms`. For 21:00 change both the seed directory
-and clock. See [cleanup instructions](heartgold-orbstack.md#status-logs-results-and-stopping-jobs).
+The stall was in the route driver's search for a way over the platforms
+(`tests/drivers/heartgold_route/platforms.lua`), not in the game. On ARM,
+LuaJIT 2.1.1703358377 can compile the nested loops of `slides` into a loop
+that never ends. LÖVE 11 turns the compiler off on ARM, so the game doesn't
+run compiled there. `headless.lua` now does the same. With the compiler on,
+15 of 117 test runs of that search hung. With it off, none of 80 did.
 
 A separate headless check used a copy of the noon Cyndaquil adventure
 after Red. It passed 78 phases, including Routes 47 and 48, Kyogre, Lugia,
