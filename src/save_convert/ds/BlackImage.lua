@@ -111,6 +111,52 @@ function BlackImage:chunk(name) return view(self.bytes, self.copy * COPY + CHUNK
 local VERSIONS = { [20] = "white", [21] = "black" }
 function BlackImage:version() return VERSIONS[self:chunk("TRAINER"):u8(0x1F)] end
 
+-- ARM9 0x0209da10: a file outside the main save, its two copies, its size and its number.
+local FILES = { FAME = { 0x7C800, 0x7E000, 0x155C, 8 } }
+-- ARM9 0x020087a8
+local PRESENT, MARKS, COUNTS = 0xC21E, 0x30, 0x44
+
+local function pad(size) return math.ceil((size + 4) / 0x100) * 0x100 end
+
+local function fileCount(bytes, at, size)
+  local v, foot = view(bytes, at), pad(size) + 4
+  if v:u32(foot + 4) ~= foot + 16 or v:u32(foot + 8) ~= MAGIC then return end
+  if Crypt.crc16(v:sub(foot - 4, 4)) ~= v:u16(foot + 14) then return end
+  if Crypt.crc16(v:sub(0, size)) ~= v:u16(foot - 4) then return end
+  return v:u32(foot)
+end
+
+function BlackImage:file(name)
+  local row, trainer = FILES[name], self:chunk("TRAINER")
+  if trainer:u16(MARKS + row[4] * 2) ~= PRESENT then return end
+  local first, second = fileCount(self.bytes, row[1], row[3]), fileCount(self.bytes, row[2], row[3])
+  if not first and not second then return end
+  local other = second and (not first or newer(second, first))
+  return view(self.bytes, other and row[2] or row[1]), other and second or first
+end
+
+function BlackImage:putFile(name, fill)
+  local row, trainer = FILES[name], self:chunk("TRAINER")
+  local _, count = self:file(name)
+  local size, foot = row[3], pad(row[3]) + 4
+  count = (count or 0) + 1
+  local bytes = ffi.new("uint8_t[?]", foot + 16)
+  local v = view(bytes, 0)
+  fill(v)
+  local crc = Crypt.crc16(v:sub(0, size))
+  v:put16(size, count % 65536)
+  v:put16(size + 2, crc)
+  v:put16(foot - 4, crc)
+  v:put32(foot, count)
+  v:put32(foot + 4, foot + 16)
+  v:put32(foot + 8, MAGIC)
+  v:put16(foot + 14, Crypt.crc16(v:sub(foot - 4, 4)))
+  ffi.copy(self.bytes + row[1], bytes, foot + 16)
+  ffi.copy(self.bytes + row[2], bytes, foot + 16)
+  trainer:put16(MARKS + row[4] * 2, PRESENT)
+  trainer:put32(COUNTS + row[4] * 4, count)
+end
+
 local function total(text)
   local sum = 0
   for i = 1, #text do sum = sum + text:byte(i) end

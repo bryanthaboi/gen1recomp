@@ -204,8 +204,11 @@ function Field:lens(id)
   local distance=math.sqrt(rise^2+run^2)
   local sine,cosine=rise/distance,run/distance
   local ground=distance+up/sine
-  lens={sine=sine,cosine=cosine,ground=ground,shift=(back-up*cosine/sine)/16,
-    scale=96/math.tan(floor(r.u16(at+18)/16)*math.pi/2048)/ground}
+  local focal=96/math.tan(floor(r.u16(at+18)/16)*math.pi/2048)
+  -- A camera that follows nobody has its place in the offset instead.
+  lens={sine=sine,cosine=cosine,ground=ground,shift=(back-up*cosine/sine)/16,scale=focal/ground,
+    focal=focal,length=r.u32(at),pitch=r.u16(at+4),yaw=r.u16(at+6),side=s32(r,at+32),up=up,back=back,
+    follows=r.u32(at+28)~=0}
   self.lenses[id]=lens
   return lens
 end
@@ -233,23 +236,27 @@ local function limit(t,lo,hi)
   return (math.max(lo,math.min(hi,t*16+8))-8)/16
 end
 
+function Field:preset(p)
+  return self:lens(floor(self.headers.u8(self.ids[p.map]*48+0x1d)/2))
+end
+
+function Field:confine(p,x,y)
+  local box=reach(self,self:zone(p.map))
+  if box then return limit(x,box[1],box[2]),limit(y,box[3],box[4]) end
+  return x,y
+end
+
 function Field:camera(p,x,y)
   if self.gateCamera and self.gateCamera.map==p.map then
     return self.gateCamera:project(x,y,self.zoom)
   end
-  local z=self:zone(p.map)
   local a = self:pose(p)
   if a and a.pan then
     x,y = a.pan.fromX or x,a.pan.fromY or y
     x,y = x+(a.pan.x-x)*a.pan.t,y+(a.pan.y-y)*a.pan.t
   end
-  local rail=p.rail~=nil or Rails.isMixed(p.map)
-  local fixed=p.map=="zone:121" or p.map=="zone:137"
-  local box=(fixed or not rail) and reach(self,z)
-  if box then
-    x,y = limit(x,box[1],box[2]),limit(y,box[3],box[4])
-  end
-  local lens=self:lens((fixed or not rail) and floor(self.headers.u8(z.id*48+0x1d)/2) or 0)
+  x,y=self:confine(p,x,y)
+  local lens=self:preset(p)
   return x,y+lens.shift,lens.scale*(self.zoom or 1),lens.sine,lens.cosine,1/lens.ground
 end
 

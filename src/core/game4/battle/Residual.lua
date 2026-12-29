@@ -302,7 +302,7 @@ function Residual.steps(battle)
     local side,slot=battle:position(mon)
     seen[side*2+slot]=true spots[#spots+1]={side=side,slot=slot}
   end
-  for side=1,2 do
+  for _,side in ipairs(battle.order) do
     for slot=1,2 do
       if not seen[side*2+slot] then spots[#spots+1]={side=side,slot=slot} end
     end

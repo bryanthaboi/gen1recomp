@@ -83,7 +83,7 @@ local function message(g,lines,limit)
   local system=voice(g)=="system"
   local top=high(g) and 0 or 144
   local field=g.background=="field"
-  local x=(g.evolution or g.stage or field and g.mode=="name") and 8 or field and 16 or 12
+  local x=(g.evolution or g.stage or g.mode=="name") and 8 or field and 16 or 12
   local age=limit and g.pageAt and floor((g.time-g.pageAt)*60+1e-6) or 8
   if g.mode=="closeText" then age=math.max(0,7-floor((g.time-g.since)*60+1e-6)) end
   -- ov021 TALKMSGWIN_UpdateBalloon opens in quarters from the speaker's
@@ -453,7 +453,7 @@ local function application(g)
   local m,p=g.cover and g.cover.view or g.mode,g.player
   if g.menu.recomp then g.menu.recomp:draw()
   elseif m=="menu" or m=="field" and g.menu.closeAt then g.menu:draw(p,g.time)
-  elseif m=="options" then g.options:draw(p,g.time)
+  elseif m=="options" then g.options:draw(p,g.time,g.dualScreen)
   elseif m=="party" then
     g.battle:drawParty(p,g.cursor,g.time,g.partyPrompt or g.text:get(157,g.usingPotion and 13 or 9))
   elseif m=="services" then require("src.core.game5.menu.Services").draw(g)
@@ -494,6 +494,7 @@ local function screen(g,index)
     if index==1 then world(g) end
     return require("src.core.game5.SaveWindow").draw(g,index,frame,location)
   end
+  if m=="options" and index==1 then return g.options:drawTop(g.time) end
   if m=="party" and index==1 then return g.battle:drawPartyTop() end
   if m=="bag" and index then return require("src.core.game5.Bag").draw(g,index) end
   if m=="dex" and index then return require("src.core.game5.Dex").draw(g,index) end

@@ -7,8 +7,10 @@ local sqrt=math.sqrt
 
 -- The plaza has both grid actors and curved streets in one model.
 -- Grid coordinates denote tiles, while rail points denote tile centers.
+-- Two Castelia rooms look straight ahead and share this path.
+local level={["zone:35"]=true,["zone:250"]=true}
 function Camera.uses(p)
-  return p.rail~=nil or p.map=="zone:121" or Rails.isMixed(p.map)
+  return p.rail~=nil or p.map=="zone:121" or Rails.isMixed(p.map) or level[p.map]==true
 end
 
 local function point(data,rail,x,y)
@@ -16,19 +18,99 @@ local function point(data,rail,x,y)
   if data then return Data.point(data,rail,x,y) end
 end
 
-local function basis(data,rail,distance)
-  if rail==nil then return 1,0,0 end
+local turn=2*math.pi/65536
+
+local function mix(a,b,t) return a+(b-a)*t end
+local function angle(a,b,t)
+  a,b=a%65536,b%65536
+  local d=b-a
+  if d>=32768 then d=d-65536 elseif d<= -32768 then d=d+65536 end
+  return a+d*t
+end
+
+-- The direction of increasing distance, overlay 21 +0x30150.
+local function heading(data,rail,distance)
   local line=data.lines[rail]
-  local x,y,z=Data.point(data,rail,math.max(0,distance-0.5),0)
-  local u,v,w=Data.point(data,rail,math.min(line.length,distance+0.5),0)
-  local dx,dz=u-x,w-z
+  local from=math.min(distance,line.length-1)
+  local x,y,z=Data.point(data,rail,math.max(0,from),0)
+  local u,v,w=Data.point(data,rail,math.max(0,from)+1,0)
+  local dx,dy,dz=u-x,v-y,w-z
+  return dx,dy,dz,sqrt(dx*dx+dz*dz)
+end
+
+-- Overlay 21 0x021dddb8 has a function for each kind of camera record.
+-- They return the player's side of the view first, then the eye, in
+-- world units.
+local function arm(x,y,z,pitch,yaw,length)
+  local flat=length/4096*math.abs(math.cos(pitch*turn))
+  return x,y,z,x+flat*math.sin(yaw*turn),y+length/4096*math.sin(pitch*turn),z+flat*math.cos(yaw*turn)
+end
+local function orbit(px,pz,pitch,length,x,y,z)
+  x,y,z=x/4096,y/4096,z/4096
+  local dx,dz=px-x,pz-z
   local span=sqrt(dx*dx+dz*dz)
-  -- Rotate the tangent into the line's forward direction on screen.
-  -- Raise the view on downhill steps across the bridge.
-  if line.dir==1 then return -dz/span,dx/span,math.max(0,math.atan2(y-v,span)) end
-  if line.dir==2 then return dx/span,dz/span,0 end
-  if line.dir==3 then return dz/span,-dx/span,0 end
-  return -dx/span,-dz/span,0
+  local flat=length/4096*math.cos(pitch*turn)
+  return x,y,z,x+dx/span*flat,y+length/4096*math.sin(pitch*turn),z+dz/span*flat
+end
+
+local function shot(data,rail,distance,lane,lens)
+  local line=data.lines[rail]
+  local row,t=line.camera,distance/line.length
+  local kind=row.kind
+  local a,b=data.nodes[line.start].camera,data.nodes[line.finish].camera
+  local side,up,back=lens.side,lens.up,lens.back
+  local px,py,pz=Data.point(data,rail,distance,lane)
+  if not px then return end
+  px,py,pz=px*16,py*16,pz*16
+  if kind==11 or kind==15 or kind==16 then
+    px,py,pz=Data.point(data,rail,distance,0)
+    px,py,pz=px*16,py*16,pz*16
+  end
+  local x,y,z,ex,ey,ez
+  if kind==0 then
+    x,y,z,ex,ey,ez=px,py,pz,px+row[1]/4096,py+row[2]/4096,pz+row[3]/4096
+  elseif kind==1 or kind==15 or kind==17 or kind==19 then
+    x,y,z,ex,ey,ez=arm(px,py,pz,row[1],row[2],row[3])
+    if kind>=17 then side,up,back=row[4]/4096,row[5]/4096,row[6]/4096 end
+  elseif kind==2 or kind==14 or kind==16 or kind==18 then
+    x,y,z,ex,ey,ez=arm(px,py,pz,angle(a[1],b[1],t),angle(a[2],b[2],t),mix(a[3],b[3],t))
+    if kind==18 then side,up,back=mix(a[4],b[4],t)/4096,mix(a[5],b[5],t)/4096,mix(a[6],b[6],t)/4096 end
+  elseif kind==3 then
+    ex,ey,ez,x,y,z=row[1]/4096,row[2]/4096,row[3]/4096,row[4]/4096,row[5]/4096,row[6]/4096
+  elseif kind==4 then
+    local v={}
+    for i=1,6 do v[i]=mix(a[i],b[i],t)/4096 end
+    ex,ey,ez,x,y,z=v[1],v[2],v[3],v[4],v[5],v[6]
+  elseif kind==5 then
+    x,y,z,ex,ey,ez=orbit(px,pz,mix(a[1],b[1],t),mix(a[2],b[2],t),a[3],a[4],a[5])
+  elseif kind==6 then
+    x,y,z,ex,ey,ez=orbit(px,pz,row[1],row[2],row[3],row[4],row[5])
+  elseif kind==7 then
+    x,y,z,ex,ey,ez=orbit(px,pz,row[1],row[2],mix(row[3],row[6],t),mix(row[4],row[7],t),mix(row[5],row[8],t))
+  elseif kind==8 then
+    x,y,z,ex,ey,ez=arm(px,py,pz,row[1],math.atan2(px-row[3]/4096,pz-row[4]/4096)/turn,row[2])
+  elseif kind==9 or kind==10 or kind==11 then
+    local dx,dy,dz,flat=heading(data,rail,distance)
+    local tilt=kind==10 and math.atan2(-dy,flat)/turn or 0
+    x,y,z,ex,ey,ez=arm(px,py,pz,row[2]+tilt,row[1]+math.atan2(-dx,-dz)/turn,row[3])
+  elseif kind==12 or kind==13 then
+    local node=kind==12 and a or b
+    px,py,pz=Data.point(data,rail,kind==12 and 0 or line.length,lane)
+    x,y,z,ex,ey,ez=arm(px*16,py*16,pz*16,node[1],node[2],node[3])
+  else error("unsupported rail camera") end
+  return x+side,y+up,z+back,ex,ey,ez
+end
+
+-- The grid parts of these maps use the camera of their zone.
+local function view(field,p,data,rail,x,y)
+  local lens=field:preset(p)
+  if rail~=nil then return shot(data,rail,x,y,lens) end
+  if not lens.follows then
+    return arm(lens.side,lens.up,lens.back,lens.pitch,lens.yaw,lens.length*4096)
+  end
+  x,y=field:confine(p,x,y)
+  local tx,ty,tz,ex,ey,ez=arm(x*16+8,0,y*16+8,lens.pitch,lens.yaw,lens.length*4096)
+  return tx+lens.side,ty+lens.up,tz+lens.back,ex,ey,ez
 end
 
 -- Courtyard ramps and the Gym share a fixed camera with their grid.
@@ -76,40 +158,50 @@ end
 
 function Camera.frame(field,p,motion,player,time)
   if p.map=="zone:121" or p.map=="zone:137" then return fixedFrame(field,p,motion,player or p,time) end
-  local data=field:railData(p.map)
+  local data=not level[p.map] and field:railData(p.map) or nil
   player=player or p
   local x,y,z=point(data,p.rail,player.x,player.y)
   if not x then return end
-  local rx,rz,slope=basis(data,p.rail,player.x)
   local from=motion and motion.from
-  local other,t
+  local v={view(field,p,data,p.rail,player.x,player.y)}
+  if not v[1] then return end
+  local function blend(other,t)
+    local w={view(field,p,data,other.rail,other.x,other.y)}
+    if w[1] then for i=1,6 do v[i]=mix(v[i],w[i],t) end end
+  end
   if motion and motion.victory then
     -- The player stays at the launch point until the final tick.
     -- The cliff path can cross a junction and an elevation change.
+    local ax,ay,az=x,y,z
     x,y,z=require("src.core.game5.field.VictoryRoad").position(field,motion)
     if not x then return end
-    other,t=motion.target,math.min(1,motion.elapsed/motion.duration)
+    local t=math.min(1,motion.elapsed/motion.duration)
+    local bx,by,bz=point(data,motion.target.rail,motion.target.x,motion.target.y)
+    blend(motion.target,t)
+    if bx then
+      local dx,dy,dz=(x-mix(ax,bx,t))*16,(y-mix(ay,by,t))*16,(z-mix(az,bz,t))*16
+      v={v[1]+dx,v[2]+dy,v[3]+dz,v[4]+dx,v[5]+dy,v[6]+dz}
+    end
   elseif from then
-    t=math.max(0,1-motion.elapsed/motion.duration)
+    local t=math.max(0,1-motion.elapsed/motion.duration)
     local ax,ay,az=point(data,from.rail,from.x,from.y)
     if ax then
-      other=from
-      if p.rail and from.rail==p.rail then
-        x,y,z=Data.point(data,p.rail,p.x+t*(from.x-p.x),p.y+t*(from.y-p.y))
+      if from.rail==p.rail then
+        local u,w=p.x+t*(from.x-p.x),p.y+t*(from.y-p.y)
+        x,y,z=point(data,p.rail,u,w)
+        v={view(field,p,data,p.rail,u,w)}
       else
-        x,y,z=x+t*(ax-x),y+t*(ay-y),z+t*(az-z)
+        x,y,z=mix(x,ax,t),mix(y,ay,t),mix(z,az,t)
+        blend(from,t)
       end
     end
   end
-  if other then
-    local a,b,h=basis(data,other.rail,other.x)
-    rx,rz,slope=rx+t*(a-rx),rz+t*(b-rz),slope+t*(h-slope)
-    local length=sqrt(rx*rx+rz*rz)
-    if length>0.001 then rx,rz=rx/length,rz/length end
-  end
-  local _,_,k,s,c,inv=field:camera(p,x,z)
-  local pitch=math.min(1.34,math.atan2(s,c)+slope)
-  return {data=data,x=x,y=y,z=z,rx=rx,rz=rz,k=k,s=math.sin(pitch),c=math.cos(pitch),inv=inv}
+  local dx,dy,dz=v[4]-v[1],v[5]-v[2],v[6]-v[3]
+  local flat=sqrt(dx*dx+dz*dz)
+  local distance=sqrt(flat*flat+dy*dy)
+  return {data=data,x=v[1]/16,y=v[2]/16,z=v[3]/16,rx=dz/flat,rz=-dx/flat,s=dy/distance,c=flat/distance,
+    k=field:preset(p).focal/distance*(field.zoom or 1),inv=1/distance,
+    heroX=x*16-v[1],heroY=y*16-v[2],heroZ=z*16-v[3]}
 end
 
 function Camera.offset(cam,rail,distance,lane,upper)

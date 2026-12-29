@@ -17,7 +17,7 @@
 -- These functions belong to every battle (see Encounter.lua).
 local Abilities = require("src.core.game4.battle.Abilities")
 local Roster = require("src.core.game4.battle.Roster")
-local Slots = {}
+local Slots = {order={1,2}}
 
 function Slots:monAt(side,slot)
   if self.double then return (side==1 and self.allies or self.foes)[slot] end
@@ -108,10 +108,10 @@ function Slots:onFoot(mon)
 end
 
 -- Everyone out, the fainted too, as {side=,slot=,mon=}. The player's come
--- first. With a side, only that one.
+-- first, unless order says otherwise. With a side, only that one.
 function Slots:places(side)
   local list={}
-  for s=side or 1,side or 2 do
+  for _,s in ipairs(side and {side} or self.order) do
     for slot=1,2 do
       local mon=self:monAt(s,slot)
       if mon then list[#list+1]={side=s,slot=slot,mon=mon} end
@@ -153,6 +153,11 @@ function Slots:living(side)
 end
 function Slots:livingAllies() return self:living(1) end
 function Slots:livingFoes() return self:living(2) end
+
+function Slots:_seat(mon)
+  local side,slot=self:position(mon)
+  return (side==self.order[1] and 0 or 1)+2*(slot-1)
+end
 
 -- Only the Pokémon of living().
 function Slots:mons(side)

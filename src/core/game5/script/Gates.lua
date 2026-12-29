@@ -30,10 +30,10 @@ function Camera:project(x,y,zoom)
   local pitch=math.floor((9688-6018*t)/16)*math.pi/2048
   local focal=96/math.tan(math.floor((3640+1536*t)/16)*math.pi/2048)
   local length=237-79*t
-  local rise,run=length*math.sin(pitch)-4,length*math.cos(pitch)
+  local target=4+50*t
+  local rise,run=length*math.sin(pitch)-target,length*math.cos(pitch)+30*t
   local distance=math.sqrt(rise^2+run^2)
   local sine,cosine=rise/distance,run/distance
-  local target=4+50*t
   local ground=distance+target/sine
   return x,y-(30*t+target*cosine/sine)/16,focal/ground*(zoom or 1),sine,cosine,1/ground
 end
