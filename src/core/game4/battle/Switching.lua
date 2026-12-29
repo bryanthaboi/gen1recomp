@@ -13,6 +13,7 @@ local Roster = require("src.core.game4.battle.Roster")
 local Rules = require("src.core.game4.battle.Rules")
 local Seen = require("src.core.game4.dex.Seen")
 local DSHooks = require("src.mods.DSHooks")
+local DSStatus = require("src.mods.DSStatus")
 local Runtime = require("src.mods.Runtime")
 local Switching = {}
 local floor = math.floor
@@ -53,9 +54,16 @@ function Switching:_forget(gone)
   end
 end
 
+-- The party's record of one of the player's.
+local function recorded(battle,mon)
+  local side,slot=battle:position(mon)
+  return side==1 and battle:recordAt(1,slot) or mon
+end
+
 function Switching:_leave(mon)
   self:_forget(mon)
   reset(mon)
+  DSStatus.leave(mon,recorded(self,mon))
   if Holding.knocked(self,mon) then Holding.hold(self.cart,mon,nil) end
 end
 
@@ -90,6 +98,7 @@ function Switching:_arrive(mon,old,oldIndex,reason)
     self.aims[at]=nil
     if reason=="faint" and self:position(aim.at) then mon.volatile.aim=aim end
   end
+  DSStatus.arrive(mon,recorded(self,mon))
   Lifecycle.switched(self,mon,old,oldIndex,reason)
 end
 

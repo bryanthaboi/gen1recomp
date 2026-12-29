@@ -20,6 +20,7 @@
 --   gone               the user gives up its HP before anything is said, and
 --                      stands until the last target has been hit
 -- battle.held is what the screen shows of everyone meanwhile.
+local Ailments = require("src.core.game4.battle.Ailments")
 local Animation = require("src.core.game4.battle.Animation")
 local Forms = require("src.core.game4.Forms")
 local Show = require("src.core.game4.battle.anim.Show")
@@ -43,7 +44,7 @@ local unseen = {[15]=true,[1036]=true}
 local turned = {[574]=true,[580]=true,[724]=true}
 
 local function look(mon)
-  return {hp=mon.hp,status=mon.status,doll=mon.volatile~=nil and mon.volatile.substitute~=nil,
+  return {hp=mon.hp,status=Ailments.shown(mon),doll=mon.volatile~=nil and mon.volatile.substitute~=nil,
     body={species=mon.species,female=mon.female,form=Forms.of(mon),pid=mon.volatile.spots or mon.pid}}
 end
 function Pages.look(battle)
@@ -244,7 +245,7 @@ function Pages.check(battle)
   local eaters={}
   for i,place in ipairs(places) do
     local mon,was=place.mon,before[i][1]
-    if mon.hp~=was.hp or mon.status~=was.status or mon.volatile.confused~=before[i][2] then eaters[#eaters+1]=mon end
+    if mon.hp~=was.hp or Ailments.shown(mon)~=was.status or mon.volatile.confused~=before[i][2] then eaters[#eaters+1]=mon end
   end
   return lines,eaters
 end
@@ -260,7 +261,7 @@ function Pages.items(battle,lines,eaters,after)
     if not mon then return after() end
     local held=battle.held[mon]
     local function say()
-      if held then held.was,held.status=held.status,mon.status end
+      if held then held.was,held.status=held.status,Ailments.shown(mon) end
       battle:_display(lines[i],nextLine)
     end
     local bars=held and held.hp~=mon.hp and {{mon=mon,hp=mon.hp}} or {}

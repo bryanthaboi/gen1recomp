@@ -8,6 +8,7 @@ local Types = require("src.core.game4.battle.Types")
 local Wards = require("src.core.game4.battle.Wards")
 local Words = require("src.core.game4.battle.Words")
 local DSHooks = require("src.mods.DSHooks")
+local DSStatus = require("src.mods.DSStatus")
 local Ailments = {}
 
 -- The message when a move causes one.
@@ -32,7 +33,7 @@ function Ailments.refusal(mon,kind,user,how,weather)
   local noise=kind=="sleep" and Carry.noise(mon)
   if noise then return noise end
   for _,t in ipairs(immune[kind] or {}) do if Types.is(mon,t) then return 27 end end
-  if mon.status then return 796 end
+  if mon.status or DSStatus.of(mon) then return 796 end
   if not how and (Field.state(mon).safeguard or 0)>0 then return 200 end
 end
 
@@ -54,7 +55,11 @@ end
 
 function Ailments.cure(mon)
   mon.status,mon.sleep,mon.volatile.nightmare,mon.volatile.toxic=nil,nil,nil,nil
+  DSStatus.cure(mon)
 end
+
+-- What the screen shows of it, one from a mod included.
+function Ailments.shown(mon) return mon.status or DSStatus.of(mon) end
 
 -- user makes target sick. Returns the message, or nothing when it fails.
 -- a.mirror is for Synchronize (see Abilities.echo).

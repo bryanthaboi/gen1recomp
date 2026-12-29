@@ -21,6 +21,8 @@ local Types = require("src.core.game4.battle.Types")
 local Wards = require("src.core.game4.battle.Wards")
 local Words = require("src.core.game4.battle.Words")
 local DSHooks = require("src.mods.DSHooks")
+local ModBattle = require("src.mods.gen4.Battle")
+local DSStatus = require("src.mods.DSStatus")
 local floor, max, min = math.floor, math.max, math.min
 
 local Rules = {
@@ -66,6 +68,12 @@ end
 local function stopped(user,random,move,lines,battle)
   local volatile,effect=user.volatile,Effects.of(move)
   local function say(...) lines[#lines+1]={...} end
+  local function bound(early)
+    local can,texts=DSStatus.beforeMove(battle,user,early)
+    local last=not can and (table.remove(texts) or "")
+    for _,text in ipairs(texts or {}) do say(text,{text=text},user) end
+    return last
+  end
   if user.status=="sleep" and Carry.noise(user) then
     Ailments.cure(user)
     say("The uproar woke up "..user.name.."!",305,user)
@@ -85,6 +93,8 @@ local function stopped(user,random,move,lines,battle)
       say(user.name.." thawed out!",114,user)
     elseif not (effect and effect.thaws) then return " is frozen.",111 end
   end
+  local why=bound(true)
+  if why then return why,{text=why} end
   if Abilities.loafs(user,battle) then return " is loafing around!",832 end
   if Carry.recharges(user) then return " must recharge!",360 end
   if volatile.flinch then
@@ -119,6 +129,8 @@ local function stopped(user,random,move,lines,battle)
     say(user.name.." is in love with "..love.name.."!",Words.pair(165,user,love),user)
     if random(2)==1 then return " is immobilized by love.",172 end
   end
+  why=bound(false)
+  if why then return why,{text=why} end
   if user.status=="freeze" then
     user.status=nil
     say(user.name.." was defrosted!",{id=117,names={user.name,move.name},of=user},user)
@@ -131,7 +143,7 @@ function Rules.statusCheck(user,random,move,lines,battle)
   local why,reason,name,rest=stopped(user,random,move,lines or {},battle)
   if not why then return nil end
   Carry.stop(user)
-  return user.name..why,reason,name,rest
+  return type(reason)=="table" and why or user.name..why,reason,name,rest
 end
 
 -- The attack didn't land. miss is what that does to the user.
@@ -199,8 +211,7 @@ local function lent(a,move)
   if move.power~=own.power then a.power=max(0,floor(a.power*move.power/max(1,own.power))) end
   if move.category~=own.category then
     a.special=move.category==1
-    a.attack=a.user[a.special and "specialAttack" or "attack"]
-    a.defense=a.target[a.special and "specialDefense" or "defense"]
+    Damage.basis(a)
   end
   if move.type~=own.type then a.kind,a.multiple=move.type,Types.multiplier(move.type,a.target,a.user) end
   a.move=move
@@ -247,6 +258,7 @@ local function hit(a,several,last)
     if a.line then a.say(a.line[1],a.line[2],a.line[3]) a.line=nil end
   end
   secondary(a)
+  if effect and effect.landed and lost>0 and target.hp>0 then effect.landed(a) end
   if lost>0 and target.hp>0 and target.volatile.rage and Stats.boost(target,"attack",1) then a.say("",363,target) end
   if not Wards.covers(target) then a.say(Abilities.touched(a)) end
   if several and (last or target.hp<=0 or user.hp<=0) then effectiveness(a) end
@@ -368,7 +380,8 @@ local function outcome(a,...)
   local from=a.opts.shown and a.opts.shown.from or a.instead and 1 or 0
   for i,line in ipairs(lines) do
     words[#words+1]=line[1]~="" and line[1] or nil
-    local number=type(line[2])=="table" and line[2].id or line[2]
+    local number=line[2]
+    if type(number)=="table" then number=number.id end
     if i==from+1 then id=number end
     -- The arrow is drawn on whoever's stats moved.
     if arrows[number] and not about and i>from then id,about=number,line[3] end
@@ -403,12 +416,12 @@ function Rules.attack(user,target,m,random,weather)
   local opts=type(weather)=="table" and weather or {weather=weather}
   local volatile=user.volatile
   local a={user=user,target=target,move=m,random=random,opts=opts,battle=opts.battle,
-    effect=Effects.of(m),weather=Abilities.weather(opts.weather,user,target),lines={},dealt={}}
+    effect=Effects.of(m) or ModBattle.effect(opts.battle,m),weather=Abilities.weather(opts.weather,user,target),lines={},dealt={}}
   -- at is how far the attack had come by then, for the screen (see Pages.lua).
   function a.now()
     local at={hits=#a.dealt,seen={}}
     -- Magic Coat and Snatch bring in others along the way.
-    for _,mon in ipairs({user,target,a.user,a.target}) do at.seen[mon]={hp=mon.hp,status=mon.status} end
+    for _,mon in ipairs({user,target,a.user,a.target}) do at.seen[mon]={hp=mon.hp,status=Ailments.shown(mon)} end
     return at
   end
   function a.say(...)
@@ -419,6 +432,7 @@ function Rules.attack(user,target,m,random,weather)
     end
   end
   opts.said,opts.dealt=a.lines,a.dealt
+  function a.misses() return misses(a) end
   -- Rolls the chance in the move's record, which Serene Grace doubles.
   function a.comesUp()
     return random(100)<=m.chance*(Abilities.of(user)==Abilities.SERENE_GRACE and 2 or 1)

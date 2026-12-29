@@ -7,6 +7,7 @@ local Font = require("src.core.game4.Font")
 local Forms = require("src.core.game4.Forms")
 local Dialogue = require("src.core.game4.Dialogue")
 local DSArt = require("src.mods.DSArt")
+local DSStatus = require("src.mods.DSStatus")
 local Widgets = {}
 Widgets.__index = Widgets
 
@@ -206,6 +207,9 @@ function Widgets:species(mon)
 end
 
 function Widgets:status(mon,x,y)
+  if type(mon.status)=="table" then
+    return self.normal:draw(DSStatus.label(mon.status),x,y-4,{color=self.hp[14],shadow=self.hp[2]})
+  end
   local first=statusTiles[mon.hp==0 and "fainted" or mon.status]
   if not first then return end
   if not self.statuses[first] then

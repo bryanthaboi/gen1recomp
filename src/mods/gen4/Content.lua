@@ -134,7 +134,10 @@ Content.moves = { count = 467, lists = {},
       ctx:put(moves, number, data)
     end,
     effect = function(ctx, number, value, new, old)
-      local effect, chance = DSContent.effectNumber(ctx, value, donors(ctx))
+      local effect, chance = 0, new.secondaryChance
+      if not DSContent.moveEffect(ctx, number, value) then
+        effect, chance = DSContent.effectNumber(ctx, value, donors(ctx))
+      end
       local data = ctx:edit(moves, number)
       data:put16(0, effect)
       if new.secondaryChance == old.secondaryChance then

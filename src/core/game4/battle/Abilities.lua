@@ -1,5 +1,6 @@
 -- Abilities by number, and what they do to an attack, a condition, the
 -- weather or a Pokémon coming in.
+local DSStatus = require("src.mods.DSStatus")
 local DSHooks=require("src.mods.DSHooks")
 local Words = require("src.core.game4.battle.Words")
 local Abilities = {
@@ -408,7 +409,10 @@ end
 -- Natural Cure counts whether it is its own or was given to it.
 function Abilities.left(mon)
   local cure=Abilities.NATURAL_CURE
-  if mon.hp>0 and (mon.ability==cure or mon.bornAbility==cure) then mon.status,mon.sleep=nil,nil end
+  if mon.hp>0 and (mon.ability==cure or mon.bornAbility==cure) then
+    mon.status,mon.sleep=nil,nil
+    DSStatus.cure(mon)
+  end
   if mon.bornAbility then mon.ability,mon.bornAbility=mon.bornAbility,nil end
   if mon.tricked then mon.attack,mon.defense,mon.tricked=mon.defense,mon.attack,nil end -- Power Trick
 end

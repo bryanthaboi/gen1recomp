@@ -4,6 +4,7 @@
 local DSArt = require("src.mods.DSArt")
 local UiArt = require("src.core.game4.UiArt")
 local DSHooks=require("src.mods.DSHooks")
+local DSStatus=require("src.mods.DSStatus")
 local Gauge = {}
 Gauge.__index = Gauge
 local path = "a/0/1/1"
@@ -62,6 +63,8 @@ function Gauge:draw(b,mon,back,compact,hp,time,age)
   local barX=x+(back and 8 or 0)
   local fraction=hp/mon.maxHp
   self.bar(barX,y+7)
+  local own=DSStatus.of(mon)
+  if own then self.font:draw(DSStatus.label(own),barX-56,y+1,ink) end
   self:fill(fraction<=0.2 and 18 or fraction<=0.5 and 9 or 0,6,fraction,barX-16,y-1)
   if back then
     self.numbers(x+16,y+13)

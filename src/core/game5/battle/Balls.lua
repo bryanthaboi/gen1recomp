@@ -1,5 +1,6 @@
 -- Only balls usable from the ordinary field Bag. Keep ID 4 first for
 -- legacy profiles and the tutorial. Other counts live in p.inventory.
+local DSStatus = require("src.mods.DSStatus")
 local Inventory=require("src.core.game5.Inventory")
 local Clock=require("src.core.game5.Clock")
 local DSHooks=require("src.mods.DSHooks")
@@ -105,6 +106,7 @@ local function threshold(b,ball,override)
   local rate=(override or b.data:personal(foe.id,foe.form).catch)*Balls.bonus(b,ball)
       *(3*foe.maxHp-2*foe.hp)/(3*foe.maxHp)
   if foe.status then rate=rate*((foe.status==2 or foe.status==3) and 2.5 or 1.5) end
+  rate=rate+DSStatus.catchBonus(foe)
   return (rate/255)^0.25
 end
 
