@@ -52,13 +52,18 @@ function DSWorld.warp(game, map, x, y, from)
   return native, nx, ny
 end
 
+local partner = setmetatable({}, { __mode = "k" })
+function DSWorld.talking(game) return partner[game] end
+
 function DSWorld.talk(game, target, answer)
   if not (live(game) and Runtime.wantsHook("world.talk")) then return answer(), false end
   local result, asked
+  partner[game] = target
   Runtime.call("world.talk", function()
-    asked = true
+    asked, partner[game] = true, nil
     result = answer()
   end, game, target)
+  partner[game] = nil
   return result, not asked
 end
 

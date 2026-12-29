@@ -2,6 +2,7 @@
 -- hatch_egg_task.c. An Egg is an ordinary party or Box record with egg=true
 -- and eggCycles, the cycles it still needs. p.eggSteps counts the steps of
 -- the cycle in progress and is shared by every Egg in the party.
+local DSHooks = require("src.mods.DSHooks")
 local Roster = require("src.core.game4.battle.Roster")
 local Rules = require("src.core.game4.battle.Rules")
 local Memo = require("src.core.game4.summary.Memo")
@@ -39,6 +40,7 @@ end
 
 local function fromMrPokemon(cart,record)
   record.gift,record.eggLocation="togepi",mrPokemon
+  if record.species~=togepi then return end
   local moves=record.moves or Rules.learnset(cart,togepi,1)
   for _,id in ipairs(moves) do if id==extrasensory then return end end
   moves[math.min(4,#moves+1)]=extrasensory
@@ -79,6 +81,8 @@ end
 
 -- place is the script's index into the gift locations.
 function Egg.give(cart,p,species,gift,place)
+  if #p.party>=6 then return end
+  species=DSHooks.gift(DSHooks.owner(p),{species=species,level=1,isEgg=true}).species
   local record={species=species,eggLocation=gifts+(place or 0)}
   if gift=="togepi" then fromMrPokemon(cart,record) end
   return Egg.receive(cart,p,record)

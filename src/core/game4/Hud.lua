@@ -127,9 +127,13 @@ function Hud:draw(game)
     g.setColor(1,1,1)
     -- On two screens they can be buttons, and the window isn't needed.
     local buttons=Choices.list(game)
-    if not buttons then self:window(l.left,l.top,248-l.left,16*#l.items) end
-    for i,entry in ipairs(buttons and {} or l.items) do
-      local y=l.top+(i-1)*16
+    local rows=math.min(#l.items,8)
+    local first=math.max(0,math.min(l.cursor-math.ceil(rows/2),#l.items-rows))
+    if not buttons then self:window(l.left,l.top,248-l.left,16*rows) end
+    for row=1,buttons and 0 or rows do
+      local i=first+row
+      local entry=l.items[i]
+      local y=l.top+(row-1)*16
       if i==l.cursor then self.regular:draw("‣",l.left,y) end
       local column=entry.column
       self.regular:draw(column and column.head or entry.text or "",l.left+12,y)

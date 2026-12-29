@@ -49,8 +49,8 @@ for _, version in ipairs(GameVersion.ORDER) do
   for _, name in ipairs({ "catch.nickname", "catch.party_full" }) do
     T.eq(UnifiedCallbacks.supports("hooks", name, generation, version), true, version .. " supports " .. name)
   end
-  T.eq(UnifiedCallbacks.supports("events", "pokemon.before_give", generation, version),
-    GameVersion.isStandard(version), version .. " pokemon.before_give support follows standard engines")
+  T.eq(UnifiedCallbacks.supports("events", "pokemon.before_give", generation, version), true,
+    version .. " supports pokemon.before_give")
 end
 for gen = 1, 3 do
   for _, name in ipairs({ "battle.style", "catch.nickname", "catch.party_full" }) do
