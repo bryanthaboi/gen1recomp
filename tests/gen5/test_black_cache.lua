@@ -104,6 +104,7 @@ local fieldErrors = {
   ["a/1/6/6"] = "Missing or damaged bulletin board data. Please re-import Black.",
   ["a/1/3/0"] = "Missing or damaged bulletin board data. Please re-import Black.",
   ["a/0/9/7"] = "Missing or damaged bulletin board data. Please re-import Black.",
+  ["a/2/0/6"] = "Missing or damaged subway map. Please re-import Black.",
   shop_tables = "Missing or damaged shop data. Please re-import Black.",
   ["a/1/5/4"] = "Missing or damaged Black City data. Please re-import Black.",
   ["a/1/5/6"] = "Missing or damaged Black City data. Please re-import Black.",

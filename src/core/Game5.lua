@@ -14,6 +14,7 @@ local IceGym = require("src.core.game5.field.IceGym")
 local RelicCastle = require("src.core.game5.field.RelicCastle")
 local SaveData = require("src.core.SaveData")
 local DSHost = require("src.mods.DSHost")
+local DSScreens = require("src.mods.DSScreens")
 local DSWorld = require("src.mods.DSWorld")
 local Logger = require("src.core.Logger")
 local Cart = require("src.import.gen5.Cart")
@@ -679,6 +680,11 @@ function Game5:menuAction(choice)
   elseif choice then self:event(useMenu,choice) end
 end
 
+function Game5:closeMenu()
+  self.menu.recomp,self.mode=nil,"field"
+  self.menu.openAt,self.menu.closeAt=nil,self.time
+end
+
 function Game5:openRecomp()
   self.menu.recomp=require("src.core.game5.Recomp").new(self)
   self.audio:effect(1356)
@@ -795,7 +801,7 @@ function Game5:press(key)
     elseif key=="a" then self:interact()
     elseif key=="start" then
       self.mode="menu"
-      self.menu:begin(p)
+      self.menu:begin(p,nil,self)
       self.menu.openAt,self.menu.closeAt=self.time,nil
     end
   elseif m=="menu" then self:menuAction(self.menu:press(key))
@@ -859,6 +865,10 @@ local function landed(g,kind,from)
 end
 
 function Game5:step(dt)
+  if DSScreens.isOpen(self) then
+    self.audio:advance(dt)
+    return DSScreens.step(self,dt)
+  end
   self.time = self.time+dt
   if self.reveal and self.time-self.reveal.start>=self.reveal.duration then self.reveal=nil end
   if self.menu.closeAt and self.time-self.menu.closeAt>=3/60 then self.menu.closeAt=nil end
@@ -991,6 +1001,7 @@ function Game5:draw()
 end
 
 function Game5:pointer(x,y)
+  if DSScreens.isOpen(self) then return end
   if self.done or self.leaving or self.paused or self.credits or self.castleDemo then return end
   self.pendingTap=nil
   local upper=self.dualScreen and select(1,Preferences.touch(x,y,true,true))~=nil

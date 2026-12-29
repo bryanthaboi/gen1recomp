@@ -8,6 +8,7 @@ local Title = require("src.core.game5.menu.Title")
 local Records = require("src.core.game5.menu.Records")
 local Inventory = require("src.core.game5.Inventory")
 local DSHost = require("src.mods.DSHost")
+local DSScreens = require("src.mods.DSScreens")
 local DSRender = require("src.mods.DSRender")
 local GameViewport = require("src.render.GameViewport")
 local Scenes = require("src.core.game5.Scenes")
@@ -42,6 +43,8 @@ local function frame(g,x,y,w,h,rounded)
   end
   lg.setColor(white)
 end
+
+View.frame=frame
 
 local function speech(g)
   if not g.speaker or g.speaker=="system" then return end
@@ -429,6 +432,7 @@ local function screen(g,index)
   if m=="summit" then return require("src.core.game5.field.Summit").draw(g,index) end
   if m=="castleRise" then return require("src.core.game5.field.CastleRise").draw(g,index) end
   if m=="castleDemo" then return require("src.core.game5.field.CastleDemo").draw(g,index) end
+  if m=="railMap" and index~=2 then return require("src.core.game5.script.Trains").draw(g) end
   if m=="cruise" then return require("src.core.game5.field.Cruise").draw(g,index) end
   if m=="drawbridge" then return require("src.core.game5.field.Drawbridge").draw(g,index) end
   if m=="encounter" then return require("src.core.game5.Encounter").draw(g,index,world) end
@@ -530,6 +534,7 @@ local function render(g,target,index)
     lg.setColor(white)
     label(g.small,text,247,y+3,"right")
   end
+  if index~=2 then DSScreens.draw(g) end
   lg.pop()
 end
 

@@ -122,15 +122,16 @@ end
 
 | Surface or feature | HeartGold · Gen 4 | Black · Gen 5 |
 | --- | --- | --- |
-| `content` | `strings` | `strings` |
+| `content` | `strings`, `screens` | `strings`, `screens` |
+| [`mod.ui`](#mod-screens) | Every widget, `push` and the list helpers | Same |
 | [`world`](#world-calls) | Every call except `replaceBlock` and `activeBlockAt` | Same |
 | `battle` | `snapshot`, limited `submit` | `snapshot` |
 | `mod.save` | Embedded in the save slot | Embedded in the save slot |
 | `mod.storage` | Active adventure and title selection | Active adventure only |
-| [Engine events](#events) | 51 | 48 |
-| [Hooks](#hooks) | 62 | 58 |
+| [Engine events](#events) | 53 | 50 |
+| [Hooks](#hooks) | 65 | 61 |
 
-Only the shared UI string catalog is writable through `mod.content`.
+Only the shared UI string catalog and [mod screens](#mod-screens) are writable through `mod.content`.
 For example, `mod.content.strings:override("BACK", "EXIT")` changes
 controls that use that string. Cartridge dialogue, species, moves, items,
 encounters, scripts and graphics have no DS content registry.
@@ -153,6 +154,7 @@ when there is no corresponding object, such as a trainer in a wild battle.
 | --- | --- | --- |
 | `assets.transformed` | `modId, count` when a transform runs | Same |
 | `mods.loaded` | `loader.exports, data` after merge | Same |
+| `screen.pushed`, `screen.popped` | `state`, for mod screens only | Same |
 | `game.ready`, `session.ending` | `game` | Same |
 | `save.created` | `save` on New Game | Same, with a mod data view |
 | `save.loading` | `raw` draft before Continue | Same |
@@ -267,6 +269,9 @@ chain. Registration returns a function that removes the wrapper.
 | `exp.gain` | `{battle, mon, defeatedDef, level, isTrainer, participants}` | Return the experience | Same |
 | `evolution.check` | `game, mon, evo, trigger` | Return whether the row applies | Same |
 | `trainer.party` | `class, id, party` | Return the list to fight | Same |
+| `screen.render_visible` | `state` | Return `false` to leave a mod screen out of the picture while it keeps its input | Same |
+| `ui.start_menu.items` | `game, items` | Return the menu's rows, asked each time it opens. See [mod screens](#mod-screens) | Same |
+| `ui.options.rows` | `game, rows` | Return the rows of the RECOMP page | Same |
 | `encounter.roll` | `encDef, {mapId, terrain, rng}` | Return `{species, level}` or `nil` | Same |
 | `encounter.species` | `enc, {mapId, terrain, rng}` | Return `{species, level}` | Same |
 | `encounter.table` | `dist, {mapId, terrain, preview, opts}` | Return the `species = percent` table that `effectiveEncounters` reports | Same |
@@ -301,6 +306,37 @@ The render context carries both displays: `sceneCanvas` is the primary LCD
 and `bottomCanvas` the lower one in dual-screen mode. Both canvases are
 512 × 384 and `Sx` and `Sy` map them to the window. `ox` and `oy` give
 the top left corner of the primary LCD.
+
+## Mod screens
+
+Register a screen with `mod.content.screens:register("QuestLog", {new=function(game) ... end})`
+and open it with `mod.ui.push(game, "QuestLog", ...)`, or push any state
+table onto `game.stack`. The game waits while a screen is open. `game.stack`
+has `push`, `pop`, `top` and `clear`. Neither game has built-in screens to
+open or replace by name.
+
+A state may have `enter`, `exit`, `update(dt)` and `draw`. It draws on the
+upper display, or the only one, in a 160 × 144 area at its center. Set
+`gbaCanvas` for a 240 × 160 area or `dsCanvas` for all 256 × 192 pixels.
+`isOpaque` blacks out the game around it. The widgets, `Font` and `TextBox`
+use the cartridge's own font and windows. `TextBox` refuses the `choice` and
+`stay` options.
+
+Rows for `ui.start_menu.items` are `{id, label, onSelect}`. The buttons are
+fixed on both games, so a removed row loses its button, a new `label` or
+`onSelect` is used in place, and the order is kept. Added rows come first on
+the RECOMP page. The IDs are `dex`, `party`, `bag`, `gear` on HeartGold,
+`trainerCard`, `save`, `options` and `recomp`.
+
+```lua
+mod.hooks:wrap("ui.start_menu.items", function(nextLink, game, items)
+  items = nextLink(game, items)
+  items[#items + 1] = { label = "QUESTS", onSelect = function()
+    mod.ui.push(game, "QuestLog")
+  end }
+  return items
+end)
+```
 
 ## World and party
 

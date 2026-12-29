@@ -5,6 +5,7 @@ local Clock = require("src.core.game5.Clock")
 local Text = require("src.core.game5.Text")
 local Cells = require("src.import.gen5.Cells")
 local Animation = require("src.import.gen5.Animation")
+local DSScreens = require("src.mods.DSScreens")
 local Menu = {}
 Menu.__index = Menu
 
@@ -65,6 +66,7 @@ end
 
 function Menu:focus(choice)
   if choice==8 then
+    if self.hidden and self.layout[1] then return false end
     self.slot,self.choice,self.since=#self.layout+1,8,nil
     return true
   end
@@ -77,12 +79,52 @@ function Menu:focus(choice)
   return false
 end
 
-function Menu:begin(p,silent)
+function Menu:begin(p,silent,game)
+  self.extra,self.captions,self.selects,self.hidden=nil,nil,nil,nil
   self.layout = layouts[p.stage>=4 and 6 or p.stage>0 and 5 or 4]
   if self.lastSlot and not self.layout[self.lastSlot] then self.lastSlot=nil end
   self.card = false
   if not self:focus(self.choice) then self:focus(action[self.layout[1]]) end
+  if game then self:customize(game) end
   if not silent then sound(self,0x554) end
+end
+
+local names={"party","dex","bag","trainerCard","save","options"}
+local function text(self)
+  if self.labels then return self.labels end
+  self.labels={}
+  for id,msg in ipairs({2,1,3,4,5,6}) do self.labels[id]=self.text:get(34,msg) end
+  return self.labels
+end
+
+function Menu:customize(game)
+  if not DSScreens.wantsStartRows(game) then return end
+  local items={}
+  for _,id in ipairs(self.layout) do
+    items[#items+1]={id=names[id],place=id,label=id==4 and game.player.name or text(self)[id],
+      onSelect=function() self:choose(game,action[id]) end}
+  end
+  items[#items+1]={id="recomp",place=8,label="RECOMP",onSelect=function() game:openRecomp() end}
+  local kept,extra=DSScreens.startRows(game,items)
+  self.extra=extra
+  if kept==items then return end
+  self.captions,self.selects,self.hidden={},{},not extra[1]
+  local list={}
+  for _,item in ipairs(kept) do
+    if item.place==8 then self.hidden=false
+    else list[#list+1]=item.place end
+    self.captions[item.place]=item.label
+    self.selects[item.place==8 and 8 or action[item.place]]=item.onSelect
+  end
+  list.screen=layouts[math.max(4,#list)].screen
+  self.layout=list
+  if self.lastSlot and not list[self.lastSlot] then self.lastSlot=nil end
+  if not self:focus(self.choice) and not (list[1] and self:focus(action[list[1]])) then self:focus(8) end
+end
+
+function Menu:choose(game,choice)
+  if choice==7 then self.card=true
+  else game:menuAction(choice) end
 end
 
 function Menu:press(key)
@@ -95,19 +137,27 @@ function Menu:press(key)
     sound(self,0x556)
     return 6
   elseif key=="a" then
-    if self.choice==8 then return 8 end
+    local select=self.selects and self.selects[self.choice]
+    if select then
+      sound(self,0x54C)
+      select()
+      return
+    end
+    if self.choice==8 then return not self.hidden and 8 or nil end
     sound(self,0x54C)
     if self.choice==7 then self.card = true
     else return self.choice end
   else
     local i = self.slot
     if self.choice==8 then
+      if not self.layout[1] then return end
       if key=="up" then self:focus(action[self.layout[self.lastSlot or #self.layout]])
       elseif key=="down" then self:focus(action[self.layout[1]])
       else return end
       sound(self,0x548)
       return
     elseif key=="down" and not self.layout[i+2] then
+      if self.hidden then return end
       self.lastSlot=i
       self:focus(8)
       sound(self,0x548)
@@ -126,7 +176,11 @@ end
 
 function Menu:tap(x,y)
   if x>=224 and x<248 and y>=168 and y<192 then return self:press("b") end
-  if not self.card and x>=0 and x<88 and y>=168 and y<192 then return 8 end
+  if not self.card and x>=0 and x<88 and y>=168 and y<192 then
+    if self.hidden then return end
+    self:focus(8)
+    return self:press("a")
+  end
   if self.card or x<0 or x>=256 or y<24 or y>=160 then return end
   if x%128<8 or x%128>=120 or (y-24)%48>=40 then return end
   local id = self.layout[1+floor(x/128)+floor((y-24)/48)*2]
@@ -188,8 +242,7 @@ local function load(self)
   self.bg = Art.screen(cart,path,2,14,0)
   self.footer = Art.screen(cart,common,28,29,27)
   self.close = Art.cell(cart,common,20,21,0,19)
-  self.labels = {}
-  for id,msg in ipairs({2,1,3,4,5,6}) do self.labels[id] = self.text:get(34,msg) end
+  text(self)
 end
 
 local white = {color={1,1,1},shadow={19/31,19/31,19/31}}
@@ -221,15 +274,17 @@ function Menu:draw(p,time,passive)
       if not self.icons[index] then self.icons[index] = icon(self.cart,index) end
       if not passive and i==self.slot then self.cursor(x,y,floor(time*60)) end
       self.icons[index](x-32,y,not passive and i==self.slot,tick)
-      self.font:draw(id==4 and p.name or self.labels[id],x-14,y-6,white)
+      self.font:draw(self.captions and self.captions[id] or id==4 and p.name or self.labels[id],x-14,y-6,white)
     end
   end
   g.draw(self.footer)
   if not passive then
     if not self.card then
       self.buttons=self.buttons or require("src.core.game5.menu.Buttons").new(self.cart,self.font)
-      self.buttons:draw("RECOMP",0,168,88,self.choice==8)
-      self.small:draw("Select",95,174,white)
+      if not self.hidden then
+        self.buttons:draw(self.captions and self.captions[8] or "RECOMP",0,168,88,self.choice==8)
+        self.small:draw("Select",95,174,white)
+      end
     end
     self.close(224,168)
   end

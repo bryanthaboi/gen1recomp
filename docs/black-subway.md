@@ -23,6 +23,22 @@ Each platform has its own train waiting with the door open. When you
 board, the doors close and the train pulls away. It is back when you
 get off.
 
+Read the wall map on any platform to see the Battle Subway lines.
+
+## Anville Town
+
+Talk to the attendant on the brown line's platform and choose **Yes** to
+ride to Anville Town. The conductor there takes you back.
+
+The train on the turntable changes with the day of the month. Some days
+have none, and the Hyperspeed Train comes on October 1, October 14,
+December 30, February 1 and June 12. The visitor is chosen when you board
+at Gear Station, so flying in shows the train of your last ride. Three
+people on the bridge trade items with you on weekends when a train is
+there.
+
+If a wall map reports missing data, re-import Black.
+
 ## Multi Train partner
 
 Hilda joins a boy and Hilbert joins a girl. They walk up to you on the
@@ -79,8 +95,7 @@ boarding desk reports missing data, re-import Black.
 * Desk checks used prepared profiles and scripted battle outcomes.
 * Menus between cars appear over the platform, not inside a car.
 * Multi Train with a wireless partner, sharing Battle Videos online,
-  Battle Institute tests, and Anville Town train travel and rewards are
-  not yet implemented.
+  and Battle Institute tests are not yet implemented.
 
 See the [Black guide](black.md) for controls and saves, and
 [playtest notes](black-testing.md) for verified checks.

@@ -8,6 +8,7 @@ local Input = require("src.core.Input")
 local Preferences = require("src.core.game4.Preferences")
 local Sound = require("src.core.game4.field.Sound")
 local Art = require("src.core.game4.UiArt")
+local DSScreens = require("src.mods.DSScreens")
 local Recomp = {}
 Recomp.__index = Recomp
 
@@ -75,7 +76,7 @@ function Recomp.new(game)
     applyOptions=function(_,opts) game:applyOptions(opts) end,
     writeOptions=function() self.failed=not game:writeOptions() end,
   }
-  local root=OptionsMenu.new(host,{adaptRows=function(list) return portRows(game,list) end})
+  local root=OptionsMenu.new(host,{adaptRows=function(list) return DSScreens.optionRows(game,portRows(game,list)) end})
   -- Zoom is the one supported Extras row. Keep it next to Speed so both
   -- controls are on the first page even in a six-row layout.
   for i,row in ipairs(root.view) do
@@ -105,6 +106,7 @@ function Recomp.new(game)
       end,
     })
   end
+  DSScreens.addRows(game,root.view,game.menu and game.menu.extra,function() game.menu=nil end)
   self:push(root)
   return self
 end

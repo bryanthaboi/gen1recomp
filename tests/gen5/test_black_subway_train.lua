@@ -45,7 +45,7 @@ for id,model in pairs({[67]=85,[68]=86,[69]=87,[70]=88,[71]=89,[72]=90,[73]=91})
   T.eq(Train.model(p),model,"train at platform "..id)
   T.check(left(0)<16*16,"the parked train reaches the door")
 end
-for _,map in ipairs({"zone:66","zone:74","town"}) do
+for _,map in ipairs({"zone:66","town"}) do
   T.check(not Train.model({map=map}),"no train at "..map)
 end
 p.map="zone:67"
