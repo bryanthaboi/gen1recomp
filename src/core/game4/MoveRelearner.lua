@@ -8,6 +8,7 @@ local Binary = require("src.import.gen5.Binary")
 local Forms = require("src.core.game4.Forms")
 local ForgetMove = require("src.core.game4.ForgetMove")
 local Input = require("src.core.Input")
+local TextSpeed = require("src.core.game4.TextSpeed")
 local Portrait = require("src.core.game4.battle.Portrait")
 local Roster = require("src.core.game4.battle.Roster")
 local Rules = require("src.core.game4.battle.Rules")
@@ -72,7 +73,7 @@ local function say(self,id,values)
   local text=self.game.dialogue:message(bank,id+(self.tutor and 0 or 11),
     values or {self.name,self:moveName()},true)
   local settings=self.game.player.settings
-  local speed=({[0]=7.5,15,60})[settings and settings[1] or 1] or 15
+  local speed=TextSpeed(settings)
   for page,stop in text:gmatch("([^\r]+)(\r?)") do
     -- "1, 2, and... ... Poof!" takes a break after every beat.
     local beats=id==5 and page:find("^1") and {1,4,9,13}

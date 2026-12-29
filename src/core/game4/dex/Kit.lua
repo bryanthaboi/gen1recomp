@@ -107,8 +107,12 @@ function Kit:print(text,x,y,pal,bank,ink,shadow,align,font)
   local colors=self:palette(pal)
   local key=pal*4096+bank*256+ink*16+shadow
   self.inks=self.inks or {}
-  self.inks[key]=self.inks[key] or {color=colors[bank*16+ink],shadow=colors[bank*16+shadow]}
   local opts=self.inks[key]
+  if not opts then
+    opts={color=colors[bank*16+ink],shadow=colors[bank*16+shadow],inks={}}
+    for i=1,15 do opts.inks[i]=colors[bank*16+i] end
+    self.inks[key]=opts
+  end
   opts.align=align
   local face=font==4 and self.ui.bold or self.ui.normal
   face:draw(text,x,y,opts)

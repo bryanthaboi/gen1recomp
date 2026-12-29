@@ -173,7 +173,7 @@ do
       local mon=p.party[1]
       eq(Shiny.of(p,Roster.mon(cart,mon)),gift.shiny==true,"in battle too")
       same({mon.friendship,mon.item,mon.ball},{gift.friendship,gift.item,gift.ball or 16},gift.title.." is as given")
-      eq(Memo.lines(text,p,mon)[2][2]:match("\n(.-)\n"),
+      eq(Memo.lines(text,p,mon)[2][2]:gsub("\4%d",""):match("\n(.-)\n"),
         gift.route=="friend" and "Pokémon Ranger" or gift.id==MEW and "Wi-Fi Gift" or "Pokémon Event",gift.title.." says where")
       if gift.id==52 then eq(Roster.mon(cart,mon).ability,91,"an Eevee with Adaptability") end
     end

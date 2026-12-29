@@ -24,8 +24,7 @@ local path, bank = "a/1/7/2", 2
 local tables = {[0]="alph.kabuto", "alph.aerodactyl", "alph.omanyte", "alph.hooh"}
 local pick, turn, back, solved, answer = 2331, 2332, 1514, 2333, 1508
 local steps = {up={0,-1}, down={0,1}, left={-1,0}, right={1,0}}
--- Letters a second for the three text speeds, as in Game4.
-local speeds = {[0]=20, 40, 60}
+local TextSpeed = require("src.core.game4.TextSpeed")
 
 -- A byte for each square: tile number, quarter turns and whether it is stuck.
 -- Ho-Oh's table has one number twice. The later square counts.
@@ -169,7 +168,7 @@ local function advance(self)
     elseif not ask.words then
       if ask.tick >= 8 then ask.words, ask.shown = self.text:message(bank, 5), 0 end
     elseif ask.no == nil then
-      ask.shown = ask.shown + speeds[self.game.player.settings[1]] / Movement.rate
+      ask.shown = ask.shown + TextSpeed(self.game.player.settings) / Movement.rate
       if ask.shown >= #ask.words then ask.no = true end
     end
   end

@@ -5,6 +5,7 @@
 local Art=require("src.core.game4.UiArt")
 local Binary=require("src.import.gen5.Binary")
 local Input=require("src.core.Input")
+local TextSpeed = require("src.core.game4.TextSpeed")
 local Sound=require("src.core.game4.field.Sound")
 local WifiClub={}
 WifiClub.__index=WifiClub
@@ -117,7 +118,7 @@ function WifiClub:update(dt)
     return q.answer(q.no==false)
   end
   if self.message and self.shown<#self.message then
-    local speed=({20,40,60})[(self.game.player.settings[1] or 1)+1] or 40
+    local speed=TextSpeed(self.game.player.settings)
     self.shown=self.shown+dt*((self.fast or Input:isDown("b")) and 180 or speed)
   elseif self.asking then
     self.asking=nil

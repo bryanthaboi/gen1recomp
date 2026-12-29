@@ -27,6 +27,7 @@ local GRASS,ORAN=137,155
 local function player()
   local p=Profile.new(0,"Ethan")
   p.trainerId,p.flags,p.vars=70000,{},{}
+  p.settings={2}
   p.party={{species=155,level=20,moves={33}},{species=16,level=10,moves={33},nickname="Birdie"},
     {species=175,egg=true}}
   p.seen={["25"]=true,["155"]=true}

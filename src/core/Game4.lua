@@ -3,6 +3,7 @@
 local Cart = require("src.import.gen4.Cart")
 local SaveData = require("src.core.SaveData")
 local Input = require("src.core.Input")
+local TextSpeed = require("src.core.game4.TextSpeed")
 local GamepadMap = require("src.core.GamepadMap")
 local Logger = require("src.core.Logger")
 local GameSpeed = require("src.core.GameSpeed")
@@ -139,7 +140,7 @@ local session={"pc","events","motion","follower","battle","runNext","deferred","
   "prompt","no","choice","inspectChoice","confirmChoice","previewCry","list","menu","fieldPanel","namingScreen",
   "fade","shade","route","tapMark","lowerTap","unlock","menuAway","pressing","scriptDoor","fishing","stepUntil","bumpUntil","matTime",
   "blockedDir","wild","avatarBits","poisonAt","toast","ice","bike","turnGrace","skipStep","showMoney",
-  "showSavings","release","mayRelease","comeOut","tucked","floorBox","alarm","phone","lastSelection","hooked","followingMon","boxes","player"}
+  "showSavings","release","mayRelease","comeOut","tucked","floorBox","alarm","phone","lastSelection","hooked","more","marks","followingMon","boxes","player"}
 function Game4:restart()
   for _,key in ipairs(session) do self[key]=nil end
   self.toastTimer,self.areaTimer=0,0
@@ -362,6 +363,7 @@ function Game4:say(text, after, prompt)
   local function push()
     if #lines>0 then pages[#pages+1]=table.concat(lines,"\n") end
   end
+  self.more,self.marks=text:find("[\r\f]$")~=nil,nil -- src/render_text.c:252
   text=text:gsub("[\r\n\f]+$","")
   for line,control in (text.."\r"):gmatch("([^\r\n\f]*)([\r\n\f])") do
     for _,part in ipairs(self.hud.font:wrap(line,216)) do
@@ -867,7 +869,7 @@ function Game4:step(dt)
   self.toastTimer = math.max(0, (self.toastTimer or 0) - dt)
   if self.player then self.player.playtime = self.player.playtime + dt end
   if self.dialog then
-    local speed = ({20,40,60})[self.player.settings[1]+1]
+    local speed = TextSpeed(self.player.settings)
     self.textTime = self.textTime + dt * (Input:isDown("b") and 180 or speed)
   end
   if self.menu then self.menu:update(dt) else self.fieldPanel=nil end
