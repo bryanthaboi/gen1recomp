@@ -20,13 +20,14 @@ local floor = math.floor
 
 -- Everything a Pokémon loses on leaving. Mimic and Transform are undone.
 local function reset(mon)
-  local mimic,original=mon.volatile.mimic,mon.volatile.original
+  local mimic,original,born=mon.volatile.mimic,mon.volatile.original,mon.volatile.born
   mon.stages,mon.volatile={},{}
   if mimic then
     mon.moves[mimic.slot]=mimic.move
     mon.pp[mimic.copyKey]=nil
     mon.pp[mimic.key]=mimic.pp
   end
+  if born then mon.primary,mon.secondary=born[1],born[2] end
   -- An ability gained after Transform goes first, one from before it last.
   Abilities.left(mon)
   for key,value in pairs(original or {}) do mon[key]=value end
@@ -61,9 +62,11 @@ local function recorded(battle,mon)
 end
 
 function Switching:_leave(mon)
+  local record=recorded(self,mon)
   self:_forget(mon)
   reset(mon)
-  DSStatus.leave(mon,recorded(self,mon))
+  record.status,record.sleep=mon.status,mon.sleep
+  DSStatus.leave(mon,record)
   if Holding.knocked(self,mon) then Holding.hold(self.cart,mon,nil) end
 end
 

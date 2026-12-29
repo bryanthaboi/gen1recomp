@@ -43,7 +43,7 @@ end
 function Turn:_bySpeed()
   local list={}
   for slot=1,2 do
-    for side=1,2 do
+    for _,side in ipairs(self.order) do
       local mon=self:monAt(side,slot)
       if mon and mon.hp>0 then list[#list+1]=mon end
     end
@@ -156,7 +156,7 @@ function Turn:_early(list)
   local at={}
   for _,action in ipairs(list) do
     action.actor=action.user or self:monAt(1,action.slot)
-    at[action]=AI.place(self,action.actor)
+    at[action]=self:_seat(action.actor)
   end
   table.sort(list,function(a,b) return at[a]<at[b] end)
   for i=1,#list-1 do
@@ -195,6 +195,10 @@ function Turn:_resolveDoubleTurn()
       end
     end
   end
+  self:_begin(early,moves)
+end
+
+function Turn:_begin(early,moves)
   local users={}
   for i,action in ipairs(moves) do users[i]=action.user end
   Order.hurry(self,users)

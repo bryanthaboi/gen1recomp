@@ -11,8 +11,9 @@ local function sticks(a) return Abilities.of(a.target,a.user)==Abilities.STICKY_
 local function kept(a) return "No effect.",714,a.target end
 
 -- A wild Pokémon or a trainer's never takes anything from the player.
+-- src/battle/battle_command.c:3096
 local function mayTake(a)
-  return not a.battle or a.battle:isAlly(a.user)
+  return not a.battle or a.battle.duel or a.battle:isAlly(a.user)
 end
 
 -- Thief and Covet, when the user's hands are empty.
