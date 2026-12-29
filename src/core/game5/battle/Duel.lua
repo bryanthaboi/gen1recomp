@@ -165,15 +165,8 @@ local function fill(b,opening)
     end
     gone=clear(b)
   end
-  if b.format~=3 then
-    for _,side in ipairs({b.allies,b.enemies}) do
-      table.sort(side,function(a,c) return b.lanes[a]<b.lanes[c] end)
-    end
-  end
+  Formation.settle(b)
   front(b)
-  if b.format==2 and #b.allies==1 and #b.enemies==1 then
-    b.lanes[b.hero],b.lanes[b.foe]=2,2
-  end
 end
 
 local function verdict(b)
@@ -198,11 +191,7 @@ end
 -- ------- choosing what to do
 
 function Duel.forfeit(b)
-  b:say(b:msg(15,77))
-  b.picks={{label=b:msg(210,31)},{label=b:msg(210,32)}}
-  local sure=b:choose("ask",2,2)==1
-  b.picks=nil
-  return sure and {run=true} or nil
+  return b:ask(b:msg(15,77),{16,8},{16,9},2) and {run=true} or nil
 end
 
 local function pack(b,action)
@@ -254,8 +243,8 @@ local function unpackOne(b,said,source,reserved)
   if kind~="move" then bad(b) end
   if said.turned~=nil then
     if b.format~=3 or not whole(said.turned,1,#b.enemies) then bad(b) end
-    source=b.enemies[said.turned]
-    b.enemies[1],b.enemies[said.turned]=source,b.enemies[1]
+    Formation.turn(b,b.enemies,said.turned)
+    source=b.enemies[1]
     if Rules.forced(b,source) then bad(b) end
   end
   local slot=source.moves[said.i]
@@ -301,10 +290,12 @@ end
 local function collect(b)
   local mine,said=decide(b)
   local answer=swap(b,{turn=said})
+  local before=b.format==3 and Formation.places(b,b.enemies)
   local theirs=read(b,answer.turn)
   front(b)
   local quits,left=mine[#mine].run,theirs[#theirs].run
   if quits or left then return nil,quits and left and "draw" or quits and "lose" or "win" end
+  if before then Formation.announce(b,mine[1].places,before) end
   local queue={}
   for _,list in ipairs(b.duel:seats(mine,theirs)) do
     for _,raw in ipairs(list) do

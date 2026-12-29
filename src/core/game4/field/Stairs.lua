@@ -33,6 +33,7 @@ function Stairs:update(game,dt)
   if not dt then return end
   local tick=self.tick+dt*Movement.rate
   self.tick=tick
+  if not self.entering and tick>=0 and game.audio and game.audio.leave then game.audio:leave(d.map) end
   if not self.sounded and tick>=(self.escalator and 0 or ride) then
     self.sounded=true
     game:effect(self.escalator and "escalator" or "stairs")

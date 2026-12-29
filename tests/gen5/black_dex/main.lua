@@ -87,7 +87,7 @@ local function verify()
     View.tap(g,150,(g.cursor-g.service.top)*24+12)
     assert(g.service.screen==Detail)
     local seen={}
-    for i=1,3 do
+    for i=1,4 do
       g.time=time+1
       local digest=render("page"..i)
       assert(not seen[digest],"repeated page")

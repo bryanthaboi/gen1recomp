@@ -36,7 +36,7 @@ local function play(show,seed,people)
   for seat=0,people-1 do games[seat]=game(show,seed,seat,people) end
   for seat,one in pairs(games) do
     local worn={}
-    for marker,id in pairs(one.outfit.placed) do worn[#worn+1]={marker-7,id} end
+    for marker,id in pairs(one.outfit.placed) do worn[#worn+1]={marker-7,id,0} end
     for _,other in pairs(games) do other.group.members[seat+1].outfit=worn end
   end
   math.randomseed(seed)

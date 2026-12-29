@@ -18,6 +18,14 @@ local function prop(rows,actor,slot,id)
   actor.props[slot]={id=id,style=style,kind=kind}
 end
 
+local function wear(rows,actor,outfit)
+  for marker,id in pairs(outfit.placed) do
+    prop(rows,actor,marker-7,id)
+    local angle=outfit.angles and outfit.angles[marker]
+    if angle and angle~=0 then actor.props[marker-7].tip=-angle*math.pi/32768 end
+  end
+end
+
 local function performer()
   return {props={},points={[0]=0,0,0,0},busy=0,base=0}
 end
@@ -33,7 +41,7 @@ local function cast(show,rows,outfit,total,roll,people,seat)
     end
   end
   local player=performer()
-  for marker,id in pairs(outfit.placed) do prop(rows,player,marker-7,id) end
+  wear(rows,player,outfit)
   local actors={}
   for i=0,people-1 do
     actors[positions[i]]=i==seat and player or performer()
@@ -134,10 +142,10 @@ function Judging:dress(props,outfit,others)
   for i=0,3 do self.actors[i].points,self.actors[i].base={[0]=0,0,0,0},0 end
   local player=self.actors[self.player]
   player.props={}
-  for marker,id in pairs(outfit.placed) do prop(rows,player,marker-7,id) end
+  wear(rows,player,outfit)
   for i,other in pairs(others or {}) do
     self.actors[i].props={}
-    for marker,id in pairs(other.placed) do prop(rows,self.actors[i],marker-7,id) end
+    wear(rows,self.actors[i],other)
   end
   self.values=valueProps(self.actors,self.weights)
 end

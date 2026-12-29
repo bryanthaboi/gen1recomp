@@ -19,7 +19,7 @@ The following wireless and Entralink features are not yet implemented:
 * Entralink bridge crossings, Pass Power registration/activation and
   cooperative missions
 * Passerby Analytics HQ head-count and timed surveys
-* Online Game Sync, GTS, Random Matchup and Wi-Fi Club
+* Online Game Sync
 
 Return to the [Black guide](black.md) for controls, saves and current
 verified progression.

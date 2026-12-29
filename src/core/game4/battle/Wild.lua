@@ -232,7 +232,8 @@ end
 
 -- What the radio plays, or nil. A song that isn't the radio's ends it.
 function Wild.radio(game)
-  local id=game.audio and game.audio.id
+  local audio=game.audio
+  local id=audio and (type(audio.queue)=="table" and audio.queue.id or audio.id)
   return id and shows[id]
 end
 

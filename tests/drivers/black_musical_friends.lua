@@ -121,7 +121,7 @@ return function(game)
   local function follow(group)
     while group.stage=="open" do group=shows:wait(group.group,group.rev) or group coroutine.yield() end
     mon=group.members[2-group.seat]
-    group=assert(shows:dress(group.group,{{7,28},{8,63},{0,48}}))
+    group=assert(shows:dress(group.group,{{7,28,900},{8,63,0},{0,48,0}}))
     while group.stage=="dress" do group=shows:wait(group.group,group.rev) or group coroutine.yield() end
     while not (game.musical and game.musical.tick>game.musical.timeline.openTick+100) do coroutine.yield() end
     local first={game.musical.tick,7}
@@ -164,9 +164,14 @@ return function(game)
   end
   till("the Prop Case",service(function(s) return s.screen==Dressing end),40) shot("dressing")
   local dressed=game.service.outfit
-  for _=1,8 do game:press("a") run(2) game:press("down") run(2) end
+  local case=game.service
+  run(120)
+  for _=1,8 do game:press("a") run(20) game:press("a") run(60) game:press("right") run(40) end
   shot("dressed")
   game:press("b")
+  till("the mirror",function() return case.mode=="check" end)
+  run(60) game:press("right") run(4) for _=1,4 do game:press("up") run(2) end shot("mirror")
+  game:press("a")
   till("the show",function() return game.musical end,40)
   local stage=game.musical
   check(stage.title==Musical.title(game,2),"it is the show the leader picked: "..stage.title)
@@ -175,7 +180,7 @@ return function(game)
   check(table.concat(names,","):find("KAZ",1,true)~=nil,"the friend is on the stage: "..table.concat(names,", "))
   local kaz
   for i=0,3 do if stage.trainers[i]=="KAZ" then kaz=stage.actors[i] end end
-  check(kaz.props[7] and kaz.props[7].id==28,"with their Props")
+  check(kaz.props[7] and kaz.props[7].id==28 and kaz.props[7].tip and not kaz.props[8].tip,"with their Props as they hung them")
   while game.musical and stage.tick<stage.timeline.openTick+150 do run() end shot("show")
   game.musicalTap={x=32,y=160} run(30) shot("appeal")
   while game.musical and stage.tick<stage.timeline.openTick+900 do run() end shot("later")
@@ -185,6 +190,9 @@ return function(game)
   till("the photo",service(function(s) return s.cast end),60) shot("photo")
   local state=require("src.core.game5.activities.MusicalRecords").state(p)
   till("the friend's game",function() return ended end,25,true)
+  local tilted
+  for _,one in ipairs(ended.members[2-ended.seat].outfit) do tilted=tilted or one[3]~=0 end
+  check(tilted,"it has the angle of this one's Prop")
   check(ended.stage=="done","the friend's game knows that it is over")
   check(#ended.members[2-ended.seat].appeals==#stage.made,"and how often this one appealed: "..#stage.made)
   check(state.stagings==1 and state.score,"the show counts: "..tostring(state.score))

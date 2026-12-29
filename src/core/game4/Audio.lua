@@ -34,7 +34,6 @@ local function sequenceId(names, key)
   return names[key]
 end
 local frames, buffers = 1024, 4
-local fadeLength = math.floor(Sequence.rate * 0.18)
 local function volume(value)
   return math.max(0, math.min(7, tonumber(value) or 7)) / 7
 end
@@ -74,7 +73,7 @@ end
 function Audio.new(cart, opts)
   local self = setmetatable({ version = cart and cart.version,
     effects = {}, places = {}, modes = {}, durations = {}, duck = 1, elapsed = 0, voices = {},
-    tails = {}, l = {}, r = {}, oldL = {}, oldR = {} }, Audio)
+    tails = {}, l = {}, r = {} }, Audio)
   if love and love.audio and love.sound then
     self:applyOptions(cart, opts or require("src.core.SaveData").loadOptions() or {})
   end
@@ -83,17 +82,51 @@ end
 
 -- radio is the song of the station that plays on in the field, see Radio.lua.
 -- Whatever else plays or stops the music turns the radio off, also if muted.
+local function plain(map) return type(map) == "number" and map < 1000 end
+
+-- theme(map) is a song that the story puts in the place of the map's own.
+local function resolve(self, map, override)
+  local own = plain(map) and (override or self.theme and self.theme(map)) or plain(map) and DSAudio.song(DSAudio.owner(self), map)
+  local id = sequenceId(music, own or map)
+  return id and sequenceId(music, DSAudio.select(self, id, map))
+end
+
+local function steady(self)
+  return self.level == 1 and not self.ramp or self.ramp and self.ramp.goal == 1
+end
+
+-- src/sound_system.c:432
+local function resume(self, held, map)
+  local before = self.song and self.id or nil
+  self.source:stop()
+  self.song, self.id, self.field, self.ramp, self.level, self.leaving = held.song, held.id, true, nil, 1, nil
+  DSAudio.started(self, held.id, before, map)
+  self:fadeMusic(127, 40, true)
+  self:update(0)
+end
+
 function Audio:play(map, immediate)
   self.radio = nil
-  -- theme(map) is a song that the story puts in the place of the map's own.
-  local plain = type(map) == "number" and map < 1000
-  local own = plain and (self.override or self.theme and self.theme(map)) or plain and DSAudio.song(DSAudio.owner(self), map)
-  local id = sequenceId(music, own or map)
-  id = id and sequenceId(music, DSAudio.select(self, id, map))
+  local id = resolve(self, map, self.override)
   if not id then return end
   -- Without sound the song still counts: the radio draws wild Pokémon.
   if not self.source then self.id = id; return end
-  if self.id == id and self.song and self.level == 1 and not self.ramp then return end
+  if not immediate then
+    if self.queue and self.queue.id == id then return end
+    if self.leaving and self.ramp then
+      self.queue = {map=map, id=id}
+      return
+    end
+    if not self.queue and self.id == id and self.song and steady(self) then return end
+  end
+  local held = self.held
+  if plain(map) then
+    self.held = nil
+    if held and held.id == id and self.id ~= id then
+      self.queue = nil
+      return resume(self, held, map)
+    end
+  end
   local ok, song = pcall(DSAudio.sequence, self, "music", self.gameBoy and self.gameBoy[id] or id, Sequence.new)
   if not ok then
     warn(self, "song unavailable", song)
@@ -103,25 +136,54 @@ function Audio:play(map, immediate)
   -- resurface when the next cue starts or a reward jingle finishes.
   if immediate or (self.level and self.level < 1) then self:stopMusic() end
   local before = self.song and self.id or nil
-  self.previous, self.song, self.id = self.level == 1 and self.song or nil, song, id
+  self.source:stop()
+  self.song, self.id, self.field, self.queue, self.leaving = song, id, plain(map), nil, nil
   DSAudio.started(self, id, before, map)
   self.ramp, self.level = nil, 1
   self.source:setVolume(DSAudio.volume(self, self.musicGain * self.duck))
-  self.fade = self.previous and 0 or fadeLength
   self:update(0)
+end
+
+-- src/field_bgm.c:133
+function Audio:change(map, ticks, fadeIn)
+  local id = resolve(self, map, self.override)
+  if not id or not self.source or not self.song then return self:play(map) end
+  self.radio = nil
+  if (self.queue and self.queue.id or self.id) == id then return end
+  if not self.queue and not self.ramp then self:fadeMusic(0, ticks or 60) end
+  self.queue = {map=map, id=id, fadeIn=fadeIn}
+end
+
+-- src/field_bgm.c:200
+function Audio:leave(map)
+  if self.leaving or not self.source or not self.song then return end
+  local id = resolve(self, map)
+  if not id or (self.queue and self.queue.id or self.id) == id then return end
+  if not self.ramp then self:fadeMusic(0, 40) end
+  self.queue, self.leaving = nil, true
+end
+
+function Audio:fading() return self.leaving and self.ramp ~= nil end
+
+-- src/sound_system.c:1001
+function Audio:fight(id)
+  if self.field and self.song and self.level == 1 and not self.ramp and not self.queue then
+    self.held = {song=self.song, id=self.id}
+  elseif self.field then self.held = nil end
+  self:play(id)
 end
 
 -- GB Sounds. songs has the Game Boy version of a song by its number, or is
 -- nil. self.id stays the number of the song it stands for. The song that
 -- plays starts again if there are two of it (SoundSys_ToggleGBSounds).
 function Audio:setGameBoy(songs)
-  local id, radio = self.id, self.radio
+  local id, radio, field = self.id, self.radio, self.field
   local pair = songs or self.gameBoy
   self.gameBoy = songs
   if id and self.song and pair and pair[id] then
     self.id = nil
     self:play(id, true)
-    self.radio = radio
+    self.radio, self.field = radio, field
   end
 end
 
@@ -130,13 +192,17 @@ function Audio:stopMusic()
   self.titleLevel = nil
   self.radio = nil
   if self.source then self.source:stop() end
-  self.song, self.previous, self.id, self.ramp, self.level = nil, nil, nil, nil, nil
+  self.song, self.id, self.ramp, self.level, self.queue, self.leaving, self.field = nil, nil, nil, nil, nil, nil, nil
 end
 
 -- Field scripts pass a target in the sound driver's 0..127 range and a
 -- duration in 30 Hz updates. Only change the gain of the music player.
 function Audio:fadeMusic(target, ticks, fromZero)
   if not self.source or not self.song then return false end
+  if self.queue or self.leaving then
+    if ticks <= 0 then return true end
+    self.queue, self.leaving = nil, nil
+  end
   local goal = math.max(0, math.min(127, target)) / 127
   if ticks <= 0 then
     self.ramp, self.level = nil, goal
@@ -348,7 +414,7 @@ function Audio:restart()
   self:stopMusic()
   releaseAmbient(self)
   releaseAmbient(self, "rain")
-  self.theme,self.override,self.gameBoy=nil,nil,nil
+  self.theme,self.override,self.gameBoy,self.held=nil,nil,nil,nil
   self.duck,self.duckRamp=1,nil
 end
 
@@ -411,7 +477,7 @@ local backwards = {[4]={stop=15, speed=34304}, [9]={stop=13, speed=26624}}
 local TICK = Sequence.rate / 30
 
 -- lib/NitroSystem/src/snd_waveout.c:39
-local function plain(wave, rate, speed, level)
+local function waveOut(wave, rate, speed, level)
   local increment = 512 / math.floor(16756991 * 32768 / rate / speed)
   local out, count = {}, math.floor(wave.size / increment)
   local gain = (level == 127 and 128 or level) / 128 / 2
@@ -447,7 +513,7 @@ local function makeCry(self, species, pattern, level, side)
   local timer = math.floor(16756991 / rate)
   local back = backwards[pattern]
   if back then
-    local out, count = plain(Archive.samples(bytes:reverse(), timer), 13379, back.speed, level or 120)
+    local out, count = waveOut(Archive.samples(bytes:reverse(), timer), 13379, back.speed, level or 120)
     count = math.min(count, math.floor(back.stop * TICK))
     if pattern == 4 then
       local second = math.max(1, (level or 120) - 30) / (level or 120)
@@ -500,7 +566,7 @@ local function makeSaying(self, text, speed, level, side)
   local samples = Chatot.decode(text)
   local wave = {size = #samples}
   for i, v in ipairs(samples) do wave[i - 1] = v / 128 end
-  local out, count = plain(wave, 2000, speed, level or 127)
+  local out, count = waveOut(wave, 2000, speed, level or 127)
   return pcm(self, out, out, count, side or 0)
 end
 
@@ -560,16 +626,6 @@ local function pump(self, stream)
     local l, r = self.l, self.r
     local active = chunk(stream.song, l, r)
     local scale = stream.song.scale or 1
-    if stream.previous then
-      chunk(self.previous, self.oldL, self.oldR)
-      for i = 1, frames do
-        local blend = math.min(1, (self.fade + i) / fadeLength)
-        l[i] = l[i] * blend + self.oldL[i] * (1 - blend)
-        r[i] = r[i] * blend + self.oldR[i] * (1 - blend)
-      end
-      self.fade = self.fade + frames
-      if self.fade >= fadeLength then self.previous = nil end
-    end
     for i = 1, frames do
       if self.mono then l[i], r[i] = (l[i]+r[i])/2, (l[i]+r[i])/2 end
       self.buffer:setSample(i - 1, 1, sample(l[i] * scale))
@@ -578,7 +634,7 @@ local function pump(self, stream)
     source:queue(self.buffer)
     -- Looping SSEQ tracks jump internally. A finite score (notably the
     -- title) should drain its final buffers and wait for the next cue.
-    if not active then stream.song,stream.previous=nil,nil; break end
+    if not active then stream.song=nil; break end
   end
   if not source:isPlaying() then source:play() end
 end
@@ -676,6 +732,11 @@ function Audio:advance(dt)
     self.level, self.ramp = advance(self.ramp, dt)
     self.source:setVolume(DSAudio.volume(self, self.musicGain * self.level * self.duck))
   end
+  local queue = self.queue
+  if queue and not self.ramp then
+    self:play(queue.map, true)
+    if queue.fadeIn then self:fadeMusic(127, 30, true) end
+  end
 end
 
 function Audio:update(dt, stepped)
@@ -740,6 +801,7 @@ end
 
 function Audio:stop()
   self:stopMusic()
+  self.held = nil
   releaseTails(self, nil, true)
   releaseAmbient(self)
   releaseAmbient(self, "rain")

@@ -14,12 +14,15 @@ end
 
 local function id(value) return type(value) == "string" and #value == 24 and not value:find("[^0-9a-f]") end
 
-local function couples(raw, most, low, high, from, to)
+local function rows(raw, most, low, high, from, to, turn)
   if type(raw) ~= "table" or #raw > most then return end
   local out = {}
   for i, one in ipairs(raw) do
-    if type(one) ~= "table" or not whole(one[1], low, high) or not whole(one[2], from, to) then return end
-    out[i] = { one[1], one[2] }
+    if type(one) ~= "table" or not whole(one[1], low, high) or not whole(one[2], from, to)
+        or turn and not whole(one[3], -turn, turn) then
+      return
+    end
+    out[i] = { one[1], one[2], turn and one[3] or nil }
   end
   return out
 end
@@ -30,7 +33,7 @@ local function member(raw)
       or not whole(mon.form, 0, 63) or not whole(mon.gender, 0, 2) then
     return
   end
-  local outfit, appeals = couples(raw.outfit, 9, 0, 8, 0, 99), couples(raw.appeals, 2, 0, 36000, 7, 8)
+  local outfit, appeals = rows(raw.outfit, 9, 0, 8, 0, 99, 2730), rows(raw.appeals, 2, 0, 36000, 7, 8)
   if not outfit or not appeals then return end
   return { name = raw.name, gender = raw.gender, outfit = outfit, appeals = appeals, ready = raw.ready == true,
     left = raw.left == true, mon = { id = mon.id, form = mon.form, gender = mon.gender, shiny = mon.shiny == true } }

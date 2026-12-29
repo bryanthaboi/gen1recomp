@@ -7,22 +7,31 @@ counters.
 ## Rehearse or enter a show
 
 Choose an eligible Pokémon from your party to enter the dressing room.
-The Prop Case starts with 15 Props. Rings on the performer show where
-the selected Prop fits: green is free, yellow holds this Prop and grey
-holds another one.
+The Prop Case starts with 15 Props. They circle around your Pokémon, and
+the first visit shows how to use them. New Props carry a tag.
 
-* Tap a ring to place the Prop there, or to take it off again.
-* Without a pointer, press **A** to move the Prop to its next free place.
-  After the last one, it goes back into the case.
-* Press **B** or choose **Done** when you are ready.
+* Drag along the ring to turn it. Drag a Prop out of the ring and let go
+  over a part of the body to put it on.
+* Drop a Prop on the ring to put it back, or beside the ring to keep it
+  at hand.
+* Tap a part of the body to bring the Props for it to the front. Tap it
+  again to restore the order.
+* Tap **OK!** to see the outfit in the mirror. Turn a worn Prop by
+  dragging around it, then choose **OK!** or go back.
 
-A cross marks a Prop that does not fit this Pokémon. Rehearsal leaves
+Without a pointer, **Left** and **Right** turn the ring and **Up** and
+**Down** sort it. **A** takes the Prop in front, Left and Right choose
+its place and **A** puts it on. On a Prop you already took, **A** puts it
+back. **B** opens the mirror, where Left and Right choose a Prop and Up
+and Down turn it.
+
+Your last Props wait beside the ring the next time. Rehearsal leaves
 your scores unchanged.
 
 The receptionists ask if you want to take part. Choose **Info** to hear
 how Musicals work. At the show counter, pick your Pokémon, then choose
 **Stardom**, **Forest Stroll**, **A Sweet Soirée** or **Exciting
-Nimbasa**. Equip your Props and choose **Done** to join three other
+Nimbasa**. Equip your Props and choose **OK!** to join three other
 performers. The show follows the cartridge's music cues.
 
 The curtain opens on that show's own set. All four performers wear

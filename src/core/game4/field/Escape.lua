@@ -87,6 +87,7 @@ function Escape.dig(game, slot, dest)
     show:play(actors, sink)
     if p.travel ~= "surf" then show.pictures = {Debris.new(game, actors)} end
     show:play(actors, hole)
+    show:leave(dest.map)
     away(show, actors, true)
     if show:warp(dest) then arrive(show, true) end
   end)
@@ -108,8 +109,9 @@ function Escape.teleport(game, slot)
     game:effect(1613)
     if partner then show:play({partner}, call) end
     show:play(actors, start)
-    away(show, actors, false)
     local special, land = spawn.special, spawn.land
+    show:leave(land.map)
+    away(show, actors, false)
     Rope.set(p, special.map, special.x, special.z)
     if not show:warp({map=land.map, x=land.x, z=land.z}) then return end
     Roamer.move(p, p.map, "fly", game.world.random)
@@ -119,6 +121,7 @@ end
 
 function Escape.warp(game, dest)
   return Show.start(game, function(show)
+    show:leave(dest.map)
     show:fadeOut(false)
     repeat show:wait(1) until show:faded()
     if show:warp(dest) then arrive(show, false) end
@@ -133,6 +136,7 @@ function Escape.rope(game, dest)
     show:move(-150, 15)
     game:effect(1538)
     show:play(actors, start)
+    show:leave(dest.map)
     away(show, actors, true)
     if show:warp(dest) then arrive(show, true) end
   end)

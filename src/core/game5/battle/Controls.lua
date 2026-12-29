@@ -10,14 +10,29 @@ local Animation = require("src.import.gen5.Animation")
 local Tutorial = require("src.core.game5.battle.Tutorial")
 local Panel = require("src.core.game5.battle.BattlePanel")
 local BattleParty = require("src.core.game5.battle.BattleParty")
+local Formation = require("src.core.game5.battle.Formation")
+local PartyIcon = require("src.core.game5.battle.PartyIcon")
 local Controls = {}
 Controls.__index = Controls
 local battle = "a/0/1/1"
 local icons = "a/0/8/3"
 local party = "a/0/7/6"
-local white, black = {1,1,1}, {0,0,0}
-local function text(font,s,x,y,align,color)
-  font:draw(s,x,y,{align=align,color=color or white,shadow=black})
+local white, black, gray = {1,1,1}, {0,0,0}, {115/255,115/255,115/255}
+local function text(font,s,x,y,align,color,shadow)
+  font:draw(s,x,y,{align=align,color=color or white,shadow=shadow or black})
+end
+
+-- Overlay 94 0x02205768, colors 3 to 8 of bank 13 of member 92.
+local low={{1,214/255,0},{123/255,99/255,0}}
+local lower={{1,115/255,0},{115/255,57/255,0}}
+local out={{1,8/255,74/255},{123/255,8/255,49/255}}
+local function ppColor(left,most)
+  if left==0 then return out end
+  if left<most then
+    if left<=(most>7 and math.floor(most/4) or 1) then return lower end
+    if most>2 and left<=(most>7 and math.floor(most/2) or 2) then return low end
+  end
+  return {white,gray}
 end
 
 function Controls.new(view,cart)
@@ -151,7 +166,7 @@ end
 -- plate. The small digits use a dedicated font, including the Lv. glyph.
 function Controls:party(p,cursor,time,prompt,entry,from)
   local g,b=love.graphics,self.view.battle
-  self.partyArt=self.partyArt or partyArt(self.cart)
+  self.partyArt=self.partyArt or PartyIcon.load(self.cart,partyArt(self.cart))
   local a=self.partyArt
   g.setColor(black)
   g.rectangle("fill",0,0,256,192)
@@ -175,8 +190,7 @@ function Controls:party(p,cursor,time,prompt,entry,from)
         if img then self:drawPart(img,sx,sy,128,48,x,y) end
         note=line
       end
-      local step=(mon.egg or mon.hp>0) and math.floor(time*3)%2 or 0
-      self:icon(mon,x+8,y-(i==cursor and 6*step or 0),step)
+      PartyIcon.draw(self,a,mon,x+26,y+19,time,i==cursor,x+32,y+24)
       text(self.view.font,b:label(mon),x+41,y+9)
       -- A line under the bar, or on a plate without one.
       if note then text(self.view.font,note,x+(prompt and 28 or 45),y+31) end
@@ -192,7 +206,9 @@ function Controls:party(p,cursor,time,prompt,entry,from)
           text(self.view.font,b:msg(157,7+(mon.gender or 0)),x+105,y+9,nil,
             mon.gender==1 and {1,0.3,0.4} or {0,0.9,1})
         end
-        if not (note and prompt) and DSArt.level(mon,"party") then text(a.digits,b:msg(157,2,mon.level),x+9,y+35) end
+        local sick=not note and PartyIcon.condition(mon)
+        if sick then a.cell(12,11,13,sick,x+32,y+42)
+        elseif not (note and prompt) and DSArt.level(mon,"party") then text(a.digits,b:msg(157,2,mon.level),x+9,y+35) end
         if not note then
           text(a.digits,tostring(mon.hp),x+81,y+35,"right")
           text(a.digits,b:msg(157,6),x+82,y+35)
@@ -223,8 +239,10 @@ end
 
 -- Top-left corners and sizes in ov095's gBtlvScdActionRegionsA.
 -- Index 5 is the Triple-battle Shift action shown when b.canShift is true.
-local actions={{0,24,256,120},{0,144,80,48},{176,144,80,48},{88,152,80,40},{88,2,80,22}}
-local shift={182,128,74,28}
+local actions={{0,24,256,120},{0,144,80,48},{176,144,80,48},{88,152,80,40}}
+-- SHIFT, or the two keys that turn a rotation battle, 0x0220a4a0.
+local extras={[5]={0,152,80,40},[6]={80,152,80,40}}
+local small={[5]={0,96,60,30},[6]={64,96,60,30}}
 local function commandRegions(b,dual)
   if dual then return actions end
   return Motion.isMulti(b) and Panel.row or Panel.regions
@@ -271,37 +289,35 @@ function Controls:partyBalls(b)
   end
 end
 
-local function drawShiftButton(self,r,active)
-  local g=love.graphics
-  local x,y,w,h=r[1],r[2],r[3],r[4]
-  g.setColor(0.10,0.34,0.44,0.96)
-  g.rectangle("fill",x+1,y+1,w-2,h-2)
-  g.setColor(0.65,0.88,0.96,0.95)
-  g.rectangle("line",x+1,y+1,w-2,h-2)
-  text(self.view.medium,"SHIFT",x+w/2,y+math.floor((h-12)/2),"center")
-  if active then self:cursor(x,y,w,h) end
-  g.setColor(white)
+-- 93 and 96 are the keys of the first and of a later Pokémon, 94 has SHIFT
+-- and 100 the keys that turn.
+function Controls:keySheet(id)
+  self.sheets=self.sheets or {[93]=self.actions}
+  self.sheets[id]=self.sheets[id] or UiArt.screen(self.cart,battle,91,id,92,{blocks=true,width=512,height=512})
+  return self.sheets[id]
+end
+
+local function extraShown(b,i)
+  return i==5 and (b.canShift or b.canTurn and b.canTurn[2]) or i==6 and b.canTurn and b.canTurn[3]
 end
 
 function Controls:commands(b,dual)
   self:loadActions()
   if dual then
     self:drawPart(self.main,0,0,256,192,0,0)
-    self:drawPart(self.actions,0,0,256,192,0,0)
+    self:drawPart(self:keySheet(b.canBack and 96 or 93),0,0,256,192,0,0)
     self:partyBalls(b)
-    if b.canShift then drawShiftButton(self,actions[5],b.showCursor and b.cursor==5) end
-    if b.showCursor and actions[b.cursor] and b.cursor~=5 then self:cursor(unpack(actions[b.cursor])) end
+    if b.showCursor and actions[b.cursor] then self:cursor(unpack(actions[b.cursor])) end
     return
   end
   local regions=commandRegions(b,false)
   Panel.commands(self,regions,b.showCursor and b.cursor,b.facility)
   if regions==Panel.row then
-    local right=b.canShift and shift[1] or 256
+    local right=256
     love.graphics.setColor(0.05,0.07,0.12,0.85)
     love.graphics.rectangle("fill",0,142,right,18)
     text(self.view.medium,b:msg(15,69,b:label(b.hero)),right/2,144,"center")
   end
-  if b.canShift then drawShiftButton(self,shift,b.showCursor and b.cursor==5) end
 end
 
 -- The four NSCR panels reference palette banks 9..12. The game replaces
@@ -326,11 +342,23 @@ function Controls:moves(b,dual)
   self:loadActions()
   if dual then
     self:drawPart(self.main,256,192,256,192,0,0)
-    self:drawPart(self.actions,256,0,256,192,0,0)
+    if b.canTurn then
+      if b.canTurn[2] then self:drawPart(self:keySheet(100),256,128,80,64,0,128) end
+      if b.canTurn[3] then self:drawPart(self:keySheet(100),336,128,80,64,80,128) end
+      self:drawPart(self.actions,432,128,80,64,176,128)
+    else self:drawPart(b.canShift and self:keySheet(94) or self.actions,256,0,256,192,0,0) end
     self:partyBalls(b)
   else
     Panel.back(self)
+    if b.canShift then self:drawPart(self:keySheet(94),257,147,78,45,small[5][1],small[5][2]-15) end
+    for i=5,6 do
+      if b.canTurn and extraShown(b,i) then
+        self:drawPart(self:keySheet(100),i==5 and 256 or 336,162,80,30,small[i][1],small[i][2])
+      end
+    end
   end
+  local keys=dual and extras or small
+  if b.showCursor and b.cursor>4 then self:cursor(unpack(keys[b.cursor])) end
   local h=dual and 48 or 32
   for i=1,4 do
     local x,y=slot(i)
@@ -342,80 +370,112 @@ function Controls:moves(b,dual)
     if entry then
       self.types[entry.kind]=self.types[entry.kind] or
         UiArt.tiles(self.cart,icons,34+entry.kind,33,4,2,{palette=typeBank[entry.kind]})
-      text(dual and self.view.font or self.view.medium,entry.name,x+64,y+(dual and 10 or 1),"center")
+      text(dual and self.view.font or self.view.medium,entry.name,x+64,y+(dual and 10 or 1),"center",white,gray)
       love.graphics.setColor(white)
       love.graphics.draw(self.types[entry.kind],x+(dual and 16 or 20),y+(dual and 24 or 13))
       local pp=b:msg(12,2,move.pp,b.data:pp(move))
       if dual then
-        text(self.view.font,b:msg(12,1),x+51,y+26)
-        text(self.view.font,pp,x+90,y+26,"center")
+        text(self.view.font,b:msg(12,1),x+51,y+26,nil,white,gray)
+        text(self.view.font,pp,x+90,y+26,"center",unpack(ppColor(move.pp,b.data:pp(move))))
       else
-        text(self.view.small,b:msg(12,1).." "..pp,x+58,y+15)
+        text(self.view.small,b:msg(12,1).." "..pp,x+58,y+15,nil,ppColor(move.pp,b.data:pp(move))[1])
       end
     end
     if i==b.cursor and b.showCursor then self:cursor(x,y,128,h) end
   end
 end
 
-local function pickBounds(i,count,dual)
-  local x=math.floor(256*(i-1)/count)
-  return x,dual and 58 or 129,math.floor(256*i/count)-x,60
+-- The outline around everyone a move reaches, 0x0220a94c. Fifteen kinds of
+-- reach for each lane, first for two and then for three a side.
+local reach={
+  [2]={{160,157,156,153,158,152,154,155,151,155,151,152,154,155,160},
+    {161,157,155,153,159,152,154,156,151,156,151,152,154,156,161}},
+  [3]={{146,140,149,131,143,128,135,137,126,137,126,127,135,137,133},
+    {145,139,148,130,142,127,135,136,126,136,126,127,135,136,145},
+    {147,141,150,132,144,129,135,138,126,138,126,127,135,138,134}},
+}
+
+local function wide(b) return b.format==2 and 3 or 2 end
+
+-- x, y, width and height of a panel, and where its name goes.
+local function panelBounds(b,column,row,dual)
+  local n=wide(b)
+  local x=n==3 and 8+80*(column-1) or 128*(column-1)
+  local w=n==3 and 80 or 128
+  if dual then return x,row==1 and 32 or 88,w,row==1 and 53 or 40,(row==1 and 52 or 100) end
+  return x,row==1 and 128 or 160,w,32,row==1 and 136 or 168
 end
 
-local function isAllyPick(b,mon)
-  if not b or not mon then return false end
-  if mon==b.hero then return true end
-  if b.allies then
-    for _,candidate in ipairs(b.allies) do if candidate==mon then return true end end
-  end
-  return false
+local function answers(i,dual)
+  if dual then return 8,i==1 and 32 or 80,240,48 end
+  return 8,i==1 and 72 or 104,240,32
 end
 
-local laneLabels={"L","C","R"}
-local function pickTag(b,entry,ally)
-  if b.mode=="ask" then return "" end
-  if b.mode=="rotate" then return entry==b.allies[1] and "FRONT" or "BACK" end
-  if b.mode=="shift" then
-    local lane=type(entry)=="table" and (entry.slot or (b.lanes and b.lanes[entry])) or nil
-    return lane and ("LANE "..(laneLabels[lane] or lane)) or "SHIFT"
-  end
-  local lane=b.lanes and b.lanes[entry]
-  local prefix=ally and "ALLY" or "FOE"
-  if b.format==2 and lane then return prefix.." "..(laneLabels[lane] or lane) end
-  return prefix
+local function shown(b,team,column,row)
+  local lane=row==1 and wide(b)+1-column or column
+  for _,mon in ipairs(team) do if b.lanes[mon]==lane and mon.hp>0 then return mon end end
 end
 
--- Use the same positions and hit regions for one- and two-screen layouts.
+local function gendered(b,mon)
+  if mon.gender~=0 and mon.gender~=1 then return b:msg(12,5,b:label(mon)) end
+  return b:msg(12,3+mon.gender,b:label(mon))
+end
+
+function Controls:page(id,banks,palette)
+  self.pages=self.pages or {}
+  local name=id..":"..palette
+  self.pages[name]=self.pages[name] or UiArt.screen(self.cart,battle,91,id,palette,
+    {blocks=true,width=512,height=384,banks=banks})
+  return self.pages[name]
+end
+
+-- Overlay 94 0x022050f0.
 function Controls:targets(b,dual)
-  local g=love.graphics
-  local header=b.mode=="rotate" and "ROTATE" or b.mode=="shift" and "SHIFT" or b.mode=="ask" and "" or "TARGET"
+  self:loadActions()
+  local n=wide(b)
   if dual then
-    g.setColor(0.08,0.12,0.16,0.92)
-    g.rectangle("fill",0,36,256,18)
-    text(self.view.small,header,128,40,"center")
+    local id=n==3 and 106 or 105
+    self:drawPart(self:page(id,{[0]=0,[1]=1},92),256,192,256,192,0,0)
+    self:drawPart(self:page(id,n==3 and {[7]=0,[8]=0,[9]=0} or {[7]=0,[8]=0},211),256,192,256,192,0,0)
+    self:drawPart(self:page(id,n==3 and {[10]=0,[11]=0,[12]=0} or {[9]=0,[10]=0},212),256,192,256,192,0,0)
+    local outline=reach[n][b.reach.lane][b.reach.kind+1]
+    self.outlines=self.outlines or {}
+    self.outlines[outline]=self.outlines[outline] or UiArt.screen(self.cart,battle,91,outline,92)
+    love.graphics.setColor(white)
+    love.graphics.draw(self.outlines[outline],0,16)
+    self:drawPart(self.actions,256,0,256,192,0,0)
+    self:partyBalls(b)
+  else Panel.back(self) end
+  for row=1,2 do
+    for column=1,n do
+      local x,y,w,_,at=panelBounds(b,column,row,dual)
+      if not dual then Panel.move(self,x,y,row==1 and 211 or 212,w) end
+      local mon=shown(b,row==1 and b.enemies or b.allies,column,row)
+      if mon then text(dual and self.view.font or self.view.medium,gendered(b,mon),x+w/2,at,"center",white,gray) end
+    end
+  end
+  for i,mon in ipairs(b.picks) do
+    local column,row=Formation.panel(b,mon)
+    local x,y,w,h=panelBounds(b,column,row,dual)
+    if b.showCursor and (b.whole or i==b.cursor) then self:cursor(x,y,w,h) end
+  end
+  love.graphics.setColor(white)
+end
+
+-- Overlay 94 0x02205340.
+function Controls:answers(b,dual)
+  self:loadActions()
+  if dual then
+    self:drawPart(self:page(107,nil,92),256,192,256,192,0,0)
+    self:partyBalls(b)
   end
   for i,entry in ipairs(b.picks) do
-    local x,y,w,h=pickBounds(i,#b.picks,dual)
-    local mon=entry.hp and entry or entry.mon
-    local ally=entry.side=="ally" or (mon and isAllyPick(b,mon))
-    if b.mode=="rotate" or b.mode=="shift" or b.mode=="ask" then g.setColor(0.08,0.28,0.35)
-    elseif ally then g.setColor(0.11,0.24,0.44)
-    else g.setColor(0.39,0.13,0.16) end
-    g.rectangle("fill",x+1,y+1,w-2,h-2)
-    local label=entry.label or (mon and b:label(mon)) or ("Slot "..i)
-    local nameFont=#b.picks>=4 and self.view.small or self.view.medium
-    if #b.picks>=4 and #label>7 then label=label:sub(1,7) end
-    text(self.view.small,pickTag(b,entry,ally),x+w/2,y+3,"center",{0.82,0.9,1})
-    text(nameFont,label,x+w/2,y+16,"center")
-    if mon and mon.maxHp and mon.maxHp>0 then
-      text(self.view.small,mon.hp.."/"..mon.maxHp,x+w/2,y+33,"center")
-      local frac=math.max(0,math.min(1,mon.hp/mon.maxHp))
-      g.setColor(frac<=0.2 and {0.95,0.25,0.35} or frac<=0.5 and {0.95,0.8,0.2} or {0.2,0.8,0.5})
-      g.rectangle("fill",x+10,y+48,math.floor((w-20)*frac),4)
-    end
-    if i==b.cursor then self:cursor(x,y,w,h) end
+    local x,y,w,h=answers(i,dual)
+    if not dual then Panel.move(self,x,y,194,w) end
+    text(self.view.font,entry.label,128,dual and 48*i or y+8,"center",white,gray)
+    if b.showCursor and i==b.cursor then self:cursor(x,y,w,h) end
   end
-  g.setColor(white)
+  love.graphics.setColor(white)
 end
 
 function Controls:clock(b)
@@ -471,11 +531,12 @@ function Controls:lower(b,time)
     end
   end
   local shown=DSHooks.bottomVisible(b)
-  if b.picks and shown then self:targets(b,true)
-  elseif BattleParty.owns(b.mode) then BattleParty.draw(self,b,time)
+  if BattleParty.owns(b.mode) then BattleParty.draw(self,b,time)
   elseif b.mode=="bag" then self:bag(b)
   elseif shown and b.panel==8 and b.mode=="commands" then self:commands(b,true)
   elseif shown and b.panel==8 and b.mode=="moves" then self:moves(b,true)
+  elseif shown and b.panel==8 and b.mode=="target" then self:targets(b,true)
+  elseif shown and b.panel==8 and b.mode=="ask" then self:answers(b,true)
   else
     -- BTLV_INPUT_BgZoomTaskMain advances BG7's inverse scale by 0x400
     -- and its scroll by two pixels on each tick, then swaps BG4/5 in.
@@ -508,24 +569,32 @@ function Controls:tap(b,x,y,dual)
   if not b.script then return end
   if BattleParty.owns(b.mode) then return BattleParty.tap(b,x,y) end
   local i
-  if b.picks then
-    for index=1,#b.picks do
-      local left,top,w,h=pickBounds(index,#b.picks,dual)
-      if x>=left and x<left+w and y>=top and y<top+h then i=index break end
+  local function inside(r,top,w,h)
+    if not top then r,top,w,h=unpack(r) end
+    return x>=r and x<r+w and y>=top and y<top+h
+  end
+  if b.mode=="target" then
+    for index,mon in ipairs(b.picks) do
+      local column,row=Formation.panel(b,mon)
+      if inside(panelBounds(b,column,row,dual)) then i=b.whole and 1 or index end
     end
+    if not i and (not dual or x>=176 and y>=144) then return b:press("b") end
+    if not i then return end
+  elseif b.mode=="ask" then
+    for index=1,2 do if inside(answers(index,dual)) then i=index end end
+    if not i then return end
   elseif b.mode=="commands" then
-    local regions=commandRegions(b,dual)
-    local extra=dual and actions[5] or shift
-    if b.canShift and x>=extra[1] and x<extra[1]+extra[3] and y>=extra[2] and y<extra[2]+extra[4] then
-      i=5
-    else
-      for index=1,4 do
-        local r=regions[index]
-        if x>=r[1] and x<r[1]+r[3] and y>=r[2] and y<r[2]+r[4] then i=index break end
-      end
+    for index,r in ipairs(commandRegions(b,dual)) do
+      if inside(r) then i=index break end
     end
     if not i then return end
   elseif b.mode=="bag" then return require("src.core.game5.battle.BattleBag").tap(b,x,y)
+  elseif b.mode=="moves" and (extraShown(b,5) and inside((dual and extras or small)[5])
+      or extraShown(b,6) and inside((dual and extras or small)[6])) then
+    b.cursor=extraShown(b,6) and inside((dual and extras or small)[6]) and 6 or 5
+    b:press("a")
+    b.showCursor=false
+    return
   elseif dual then
     if x>=176 and y>=144 then return b:press("b") end
     if y>=32 and y<128 then i=(x<128 and 1 or 2)+(y>=80 and 2 or 0) end

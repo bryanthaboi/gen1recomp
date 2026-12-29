@@ -80,6 +80,7 @@ function Threshold:update(game,dt)
   if not dt then return end
   self.tick=self.tick+dt*Movement.rate
   if not self.entering then
+    if (self.door or self.tick>=self.approach) and game.audio and game.audio.leave then game.audio:leave(self.dest.map) end
     depart(self,game)
     if self.tick<self.fadeAt+fade then return end
     cross(self,game)

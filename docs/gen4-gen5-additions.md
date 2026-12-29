@@ -35,7 +35,7 @@ player's own. Its options `taken` and `detail` are new too.
 ## Battle commands
 
 `mod.battle:submit` takes two kinds the older games refuse: `switch` and
-`item`. See [Battle snapshots and commands](mod-api-ds.md#battle-snapshots-and-commands).
+`item`. Black takes every battle item its Bag offers. See [Battle snapshots and commands](mod-api-ds.md#battle-snapshots-and-commands).
 
 ## Fields and values
 

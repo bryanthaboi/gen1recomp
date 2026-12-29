@@ -1112,8 +1112,8 @@ only opens the screen for the player.
 
 `switch` also replaces a fainted Pokémon. When HeartGold first asks whether to
 use the next one, or to switch before a trainer's next one, `canSwitch` is true
-and `switch` answers yes. Black's battles only know Balls, the Potion and items
-with a mod's effect, and give them to the Pokémon that is out.
+and `switch` answers yes. An item with `needsTarget` can go to any party
+member it has an effect on.
 
 ## Persistence
 

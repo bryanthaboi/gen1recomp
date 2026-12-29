@@ -140,7 +140,10 @@ function Company:outfits(stage)
   local out={}
   each(self,stage,function(i,member)
     local outfit=wardrobe(self.g,member)
-    for _,one in ipairs(member.outfit) do Outfit.place(outfit,one[2],one[1]+7) end
+    outfit.angles={}
+    for _,one in ipairs(member.outfit) do
+      if Outfit.place(outfit,one[2],one[1]+7) then outfit.angles[one[1]+7]=one[3] end
+    end
     out[i]=outfit
   end)
   return out
@@ -149,7 +152,7 @@ end
 -- Answers whether the show goes on.
 function Company:dressed(g,outfit)
   self.outfit={}
-  for marker,id in pairs(outfit.placed) do table.insert(self.outfit,{marker-7,id}) end
+  for marker,id in pairs(outfit.placed) do table.insert(self.outfit,{marker-7,id,outfit.angles and outfit.angles[marker] or 0}) end
   wait(self,g,dressing,function() return self.group.stage~="dress" end)
   self.appeals={}
   return self.group.stage=="play" or self.group.stage=="done"

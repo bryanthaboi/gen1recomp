@@ -522,10 +522,9 @@ Picture and sound:
   the edges of slanted surfaces can be one pixel off. A zoomed view has smoother edges.
 - Some camera moves and timings are approximate. Dark specks can show round the torches of Blaine's
   Gym.
-- Instruments and cries follow the DS's sound chip step by step. Sound effects have channels of
-  their own, so they never cut off a note of the music as they can on a DS, and the DS's coarser
-  10-bit output is left out. One song blends into the next for a
-  moment.
+- Instruments, cries and the fades between songs follow the DS. Sound effects have channels of their
+  own, so they never cut off a note of the music as they can on a DS, and the DS's coarser 10-bit
+  output is left out.
 - A dress-up photo shared online doesn't carry a Spinda's spots, so others see the same ones on
   all.
 - After a photo on the water you still swim.
