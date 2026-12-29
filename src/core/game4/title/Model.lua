@@ -115,12 +115,16 @@ local function shape(self, r, at, material, state)
   self.skinned[#self.skinned+1] = posed
 end
 
+function Model.shade(t, _, p, r)
+  t.diffuse,t.ambient = rgb(r.u16(p+4)),rgb(r.u16(p+6))
+  t.specular,t.emission = rgb(r.u16(p+8)),rgb(r.u16(p+10))
+end
+
 local function scene(self, r, m)
   local pc, mat, shp, evp = m+r.u32(m+4), m+r.u32(m+8), m+r.u32(m+12), m+r.u32(m+16)
   local materials = Nitro.materials(r, mat, function(t, name, p)
     t.material = name
-    t.diffuse,t.ambient = rgb(r.u16(p+4)),rgb(r.u16(p+6))
-    t.specular,t.emission = rgb(r.u16(p+8)),rgb(r.u16(p+10))
+    Model.shade(t, name, p, r)
     t.faces = floor(r.u8(p+12)/64)
   end)
   local shapes, active = {}
