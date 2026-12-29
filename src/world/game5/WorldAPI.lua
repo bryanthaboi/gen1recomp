@@ -333,6 +333,29 @@ function N.actions(game)
   return out
 end
 
+function N.townMap(game)
+  local TownMap = require("src.core.game5.menu.TownMap")
+  local rows = TownMap.rows(game)
+  game.cart:archive(TownMap.art)
+  local map = { width = 256, height = 192, places = {},
+    draw = function(x, y, scale) TownMap.picture(game, x, y, scale) end }
+  for i, row in ipairs(rows) do
+    if row.current then map.x, map.y = row.x, row.y end
+    map.places[i] = { mapId = Lifecycle.mapId(game, row.map), name = row.name, region = "UNOVA",
+      x = row.x, y = row.y, visited = row.visited, fly = row.fly and true or false, current = row.current }
+  end
+  return map
+end
+
+function N.busy(game)
+  if game.adopted and game.adopted.battle then return "battle" end
+  if game.mode == "dialogue" then return "dialog" end
+  if game.mode ~= "field" then return "menu" end
+  if game.script or game.pending then return "script" end
+  if game.motion or game.route then return "moving" end
+  return not N.idle(game) and "script" or nil
+end
+
 function N.overview(game)
   local p, field = game.player, game.field
   local zone = field:zone(p.map)
@@ -369,6 +392,11 @@ function N.overview(game)
   for _, actor in ipairs(field:actors(p)) do
     if not actor.rail and actor.script and actor.script >= 7000 and actor.script <= 7305 then
       markers[#markers + 1] = { kind = "item", x = actor.x, y = actor.y }
+    end
+    local number = not actor.rail and require("src.core.game5.script.Trainers").number(actor)
+    if number then
+      markers[#markers + 1] = { kind = "trainer", x = actor.x, y = actor.y,
+        defeated = p.defeatedTrainers and p.defeatedTrainers[number] and true or false }
     end
   end
   for _, sign in ipairs(zone.signs) do
