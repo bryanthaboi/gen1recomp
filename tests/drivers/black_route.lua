@@ -24,9 +24,7 @@ return function(game, checks)
     coroutine.yield()
   end
   if checks.resume or os.getenv("BLACK_CONTINUE") then
-    game:press("a")
-    game:press("a")
-    for _=1,23 do game:update(0.1) end
+    require("tests.support.black_title")(game)
     assert(game.mode=="titlesave" and game.continue and not game.recovered)
     snap("continue")
     game:press("a")

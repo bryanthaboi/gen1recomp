@@ -9,6 +9,31 @@ T.check(not opening:resumeTitle(11,"a"),"A starts from the idle title")
 T.check(not opening:resumeTitle(12,"down"),"directions do not stop the demo")
 T.check(opening:resumeTitle(12,"start"),"Start exits the title tour")
 T.check(not opening:resumeTitle(13,"start"),"the next press can open the menu")
+
+local tick=1/60
+local function skip(at)
+  local opening=Opening.new()
+  local heard=opening:skip(at*tick)
+  if not opening.skipping then return heard end
+  for i=0,120 do
+    local to=opening:skipped((at+i)*tick)
+    if to then return heard,i,math.floor(to*60+0.5) end
+  end
+end
+local ending=math.floor(Opening.duration*60+0.5)
+T.eq(skip(100),false,"the publisher card cannot be skipped")
+T.eq(skip(300),false,"nor can the copyright card")
+T.same({skip(600)},{true,71,ending},"the first clip leads to the title")
+T.same({skip(1300)},{true,11,3817},"the second clip leads to the third")
+T.same({skip(4000)},{true,71,ending},"the third clip leads to the title")
+T.same({skip(900)},{false,60,ending},"no wait once the score has ended")
+T.eq(Opening.music(360*tick),nil,"silence while the first clip loads")
+T.eq(Opening.music(361*tick),1173,"first clip")
+T.eq(Opening.music(1033*tick),1003,"second clip")
+T.eq(Opening.music(3838*tick),1004,"third clip")
+T.eq(math.floor(Opening.again*60+0.5),171,"an idle title goes back to the copyright card")
+T.eq(math.floor(Opening.titleReady*60+0.5),23,"the title takes keys after its fade")
+T.eq(math.floor(Opening.titleFade*60+0.5),4705,"length of the idle title")
 local art={short={},selectedLong={},avatarGender="boy",avatar=function() end}
 local labels={}
 local g={mode="titlesave",background="titlesave",menu={},cursor=1,hasFile=true,
