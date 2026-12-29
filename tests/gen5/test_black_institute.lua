@@ -1,6 +1,7 @@
 -- The Battle Institute's tests, member 890, and overlay 220's result screen.
 local T=require("tests.harness")
 love=require("tests.love_stub")
+require("tests.gen5._black_entry")
 local Institute=require("src.core.game5.script.Institute")
 
 local clean={won=true,beaten=3,fainted=0,switches=0,super=0,weak=0,useless=0,blocked=0,resisted=0,turns=3,hp=100,maxHp=100}

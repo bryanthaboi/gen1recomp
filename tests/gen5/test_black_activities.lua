@@ -1,6 +1,7 @@
 -- Player cartridge, memory-only saves. Exercise the real menus and battle
 -- entry point. Script battle outcomes here, combat has its own turn tests.
 love=require("tests.love_stub")
+require("tests.gen5._black_entry")
 local T=require("tests.harness")
 local path=os.getenv("BLACK_ROM")
 if not path then print("Black activities skipped (set BLACK_ROM)") return end
