@@ -10,6 +10,7 @@ local Zoom = require("src.render.Zoom")
 local Volume = require("src.core.ds.Volume")
 local Rails = require("src.core.game5.field.Rails")
 local Route = require("src.core.game5.field.Route")
+local IceGym = require("src.core.game5.field.IceGym")
 local SaveData = require("src.core.SaveData")
 local DSHost = require("src.mods.DSHost")
 local Logger = require("src.core.Logger")
@@ -339,12 +340,8 @@ local function usesPaths(p)
   return p.rail~=nil or Rails.isMixed(p.map)
 end
 
-local function hasIce(p)
-  return p.map=="zone:192"
-end
-
 local function ahead(field,p)
-  if usesPaths(p) then return field:step(p,p.dir) end
+  if usesPaths(p) or p.map=="zone:114" then return field:step(p,p.dir) end
   local d = dirs[p.dir]
   local x,y = p.x+d[1],p.y+d[2]
   local kind,err,upper = field:tile(p,x,y)
@@ -370,10 +367,14 @@ function Game5:walk(dir)
     end
   end
   local d = dirs[dir]
-  local kind,x,y,rail,err,upper = ahead(self.field,p)
+  local kind,x,y,rail,err,upper,iceMotion = ahead(self.field,p)
   if err then
     self.blocked=dir
     return self:notice(err)
+  end
+  if iceMotion then
+    self.motion=iceMotion
+    return
   end
   if kind=="stone" then
     self.blocked=dir
@@ -393,7 +394,7 @@ function Game5:walk(dir)
   end
   if kind=="floor" or kind=="grass" then
     if kind=="grass" then self.audio:effect(1657) end
-    local from = (ledge or p.map=="zone:155" or hasIce(p) or usesPaths(p))
+    local from = (ledge or p.map=="zone:155" or IceGym.uses(p) or usesPaths(p))
       and {x=p.x,y=p.y,upper=p.upper,rail=p.rail} or nil
     -- One input and one landing. Interpolate over both tiles at walking speed.
     local distance = ledge and 2 or 1
@@ -726,7 +727,7 @@ function Game5:step(dt)
     motion.elapsed=motion.elapsed+dt
     if motion.elapsed>=motion.duration then
       self.motion=nil
-      if hasIce(self.player) and require("src.core.game5.field.IceGym").advance(self,motion) then
+      if IceGym.uses(self.player) and IceGym.advance(self,motion) then
         self.pending,self.pendingTap=nil,nil
         return
       end

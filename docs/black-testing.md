@@ -112,6 +112,12 @@ shortcut directly from source and packaged builds.
   player outside the Pokémon Center. Separate December 31 to January 1
   checks verified Continue on the mountain, a walkable return path
   and the change to spring when entering the Center.
+* **Icirrus Gym.** Starting from an earned winter save outside the
+  Pokémon Center, the player entered the Gym, used all three switches,
+  beat six trainers and earned the seventh badge. Quick saves and
+  reloads preserved the switches and the story state after the exit
+  slide. Separate checks covered winter ice outside the Gym, ramp
+  views and save recovery when switch data is missing.
 * **Battle presentation, formations and offline activities.** Targeted
   LuaJIT and LÖVE checks verified form, gender and shiny Pokémon sprites
   (`60` distinct form blocks in `a/0/0/4`), trainer portraits (`0..94`
@@ -145,9 +151,9 @@ shortcut directly from source and packaged builds.
 
 ## Known limits and remaining gaps
 
-* **Campaign frontier.** The verified route ends outside the Icirrus
-  Pokémon Center after a winter crossing. Other seasons on Twist
-  Mountain, later badges, the Pokémon League, both credits sequences
+* **Campaign frontier.** The verified route ends outside Icirrus Gym
+  after the seventh badge. Other seasons on Twist Mountain, the
+  eighth badge, the Pokémon League, both credits sequences
   and postgame remain unverified.
 * **Raw `.sav` files.** Existing 512 KiB cartridge `.sav` files are not
   imported, converted or exported; Black preserves existing files

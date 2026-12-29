@@ -1,5 +1,17 @@
--- Continue from the sixth Gym exit using the winter courtyard crossing.
-return function(g,input)
+local function heal(g,input)
+  local walk,talk=input.walk,input.talk
+  walk(184,195)
+  assert(g.player.map=="zone:115")
+  walk(7,12)
+  talk("up")
+  for _,mon in ipairs(g.player.party) do assert(mon.hp==mon.maxHp) end
+  walk(7,19)
+  input.check("Icirrus Center")
+  assert(g.player.map=="zone:113")
+  input.save()
+end
+
+local function throughMountain(g,input)
   local walk,talk,check,save=input.walk,input.talk,input.check,input.save
   assert(g.player.badges[6] and g.player.vars[0x4099]==3)
   assert(g.player.season==4,"The mountain crossing in this driver requires winter.")
@@ -90,13 +102,83 @@ return function(g,input)
   walk(176,206)
   walk(176,196)
   walk(184,196)
-  walk(184,195)
-  assert(g.player.map=="zone:115")
-  walk(7,12)
-  talk("up")
-  for _,mon in ipairs(g.player.party) do assert(mon.hp==mon.maxHp) end
-  walk(7,19)
-  check("Icirrus Center")
-  assert(g.player.map=="zone:113")
+  heal(g,input)
+end
+
+local function throughSeventh(g,input)
+  local walk,check,save=input.walk,input.check,input.save
+  local press,wait=input.press,input.wait
+  assert(g.player.map=="zone:113" and g.player.vars[0x4097]==2 and g.player.flags[579])
+  walk(171,167)
+  check("Icirrus Gym")
+  assert(g.player.map=="zone:114" and g.player.x==17 and g.player.y==62)
   save()
+
+  local function slide(keys,x,y)
+    for key in keys:gmatch(".") do
+      press(({u="up",d="down",l="left",r="right"})[key])
+      wait()
+    end
+    assert(g.player.map=="zone:114" and g.player.x==x and g.player.y==y,"ice movement "..keys)
+  end
+  local function switch(id)
+    save()
+    assert(g.player.vars[0x4000+id]==1)
+  end
+
+  slide("uu",11,58)
+  slide("r",22,58)
+  slide("rru",24,57)
+  slide("uuuul",23,53)
+  switch(1)
+
+  slide("l",22,47)
+  slide("rrrrrrr",29,47)
+  slide("r",45,47)
+  slide("r",46,47)
+  slide("drr",52,48)
+  slide("urur",55,39)
+  slide("drrddl",59,49)
+  slide("u",59,41)
+  switch(2)
+
+  slide("ulll",48,39)
+  slide("ullllll",42,38)
+  slide("ll",25,38)
+  slide("ul",24,37)
+  slide("dllllll",10,37)
+  slide("ru",13,40)
+  slide("uruuuu",14,30)
+  slide("ur",15,29)
+  switch(3)
+
+  slide("rr",24,29)
+  slide("ld",21,26)
+  slide("uuullluul",17,19)
+  slide("uuuu",17,15)
+  for id=212,217 do assert(g.player.defeatedTrainers[id]) end
+  save()
+
+  press("z")
+  wait()
+  check("Seventh badge")
+  assert(g.battle.result=="win" and g.battle.opponent.id==131)
+  assert(g.player.badges[7] and g.player.vars[0x4097]==3)
+  save()
+  assert(g.player.vars[0x4035]==790)
+
+  slide("dddddddllllllll",9,22)
+  slide("l",15,61)
+  slide("rrd",17,62)
+  press("down")
+  wait()
+  check("Icirrus Gym exit")
+  assert(g.player.map=="zone:113" and g.player.vars[0x4097]==4 and g.player.flags[578])
+  save()
+  assert(g.player.x==171 and g.player.y==169 and g.player.vars[0x4035]==790)
+end
+
+return function(g,input)
+  if g.player.map=="zone:107" then throughMountain(g,input) end
+  throughSeventh(g,input)
 end

@@ -12,8 +12,13 @@ local function lifts()
   return require("src.core.game5.field.Lifts")
 end
 
+local function iceGym()
+  return require("src.core.game5.field.IceGym")
+end
+
 local function warpResources(zone)
   if zone==97 or zone==98 then return lifts() end
+  if zone==114 then return iceGym() end
   if zone==108 then return require("src.core.game5.field.CannonView") end
 end
 
@@ -377,6 +382,9 @@ function Field:step(p,dir)
   local x,y=Rails.adjacent(p.x,p.y,dir)
   if not x then return "wall" end
   local kind,err,upper=self:tile(p,x,y)
+  if p.map=="zone:114" and kind=="wall" and not err then
+    return iceGym().step(self,p,dir,x,y)
+  end
   if Rails.isMixed(p.map) and kind=="wall" and not err and self:attribute(p,p.x,p.y)==163 then
     local _,flags=gridAttributes(self,p,x,y)
     if flags and flags%2==1 then return Rails.fromGrid(self,p,dir) end

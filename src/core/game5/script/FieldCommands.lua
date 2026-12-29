@@ -196,8 +196,12 @@ return function(C)
   end
   C[0x142]=function(s) s.cameraAttached=true end
   C[0xda]=function(s)
-    local option,value,scope=s:word(),s:word(),s:word()
+    local option,value,scope=s:value(),s:value(),s:value()
     local p=s.g.player
+    -- Option 4 selects the tower matrix (overlay 10 +0x1be68).
+    -- Both scopes write the variable. The only supplied writer runs
+    -- inside the Gym, before the tower matrix is loaded.
+    if option==4 then s:write(0x4035,value~=0 and 0x316 or 0) end
     p.fieldSettings=p.fieldSettings or {}
     p.fieldSettings[option]={value=value,scope=scope}
   end

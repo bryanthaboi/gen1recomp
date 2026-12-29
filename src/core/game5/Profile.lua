@@ -96,6 +96,8 @@ local function location(p,field,legacy)
     if not require("src.core.game5.field.Lifts").available(field) then return false,"lift" end
   elseif p.map=="zone:108" then
     if not require("src.core.game5.field.CannonView").available(field) then return false,"cannon" end
+  elseif p.map=="zone:114" then
+    if not require("src.core.game5.field.IceGym").available(field) then return false,"ice" end
   end
   local tile,err=field:tile(p,p.x,p.y)
   if p.rail~=nil and (not tile or tile=="wall") and err=="Missing or damaged rail data. Please re-import Black." then

@@ -452,6 +452,25 @@ require("src.core.game5.script.Trainers").install(C)
 require("src.core.game5.script.Gym")(C)
 require("src.core.game5.field.Coaster").install(C)
 require("src.core.game5.field.Lifts").install(C)
+local IceGym=require("src.core.game5.field.IceGym")
+IceGym.install(C)
+-- The trigger stores cardinal directions as 1..4. Action 32..35
+-- turns the player on the spot before the ramp checks its switch.
+C[0x77]=function(s)
+  local g,p=s.g,s.g.player
+  local trigger=g.field:triggerAt(p,p.x,p.y)
+  assert(s.zone.id==114 and trigger and trigger.script==s.entry and
+    trigger.facing and dirs[trigger.facing-1],"unsupported trigger direction")
+  local dir=dirs[trigger.facing-1]
+  if p.dir~=dir then
+    Scenes.field(g,{script=s.r,commands={{id=255,dir=dir,turn=true,frames=8}}})
+  end
+end
+C[0x195]=function(s)
+  local index=s:value()
+  assert(s.zone.id==114 and s.entry==({7,8,9,10,12,11,14,13})[index+1],"unsupported ice ramp")
+  IceGym.activate(s.g,index)
+end
 require("src.core.game5.script.Musical").install(C)
 require("src.core.game5.field.Wheel").install(C,function(s,id,param)
   assert(id==15 and param==0,"unsupported field scene "..id.."/"..param)

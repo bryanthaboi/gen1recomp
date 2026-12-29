@@ -67,7 +67,7 @@ g.hasFile=true
 g.refused="future"
 View.draw(g)
 T.check(labels["Save requires a newer version."],"unsupported saves have a visible warning")
-for kind,name in pairs({rail="rail",lift="lift",cannon="cannon"}) do
+for kind,name in pairs({rail="rail",lift="lift",ice="Gym switch",cannon="cannon"}) do
   g.refused=kind
   labels={}
   View.draw(g)
@@ -97,9 +97,9 @@ love.graphics.rectangle=function(_,x,y,w,h) box={x=x,y=y,w=w,h=h} end
 g.small={h=12,wrap=require("src.core.game5.Font").wrap,
   width=function(_,s) return #s*5 end,
   draw=function(_,s,x,y) notice={text=s,x=x,y=y} end}
-g.hint="Missing or damaged cannon data. Please re-import Black."
+g.hint="Missing or damaged Gym switch data. Please re-import Black."
 View.draw(g)
-T.eq(notice.text,"Missing or damaged cannon data.\nPlease re-import Black.","wrap at sentence boundary")
+T.eq(notice.text,"Missing or damaged Gym switch data.\nPlease re-import Black.","wrap at sentence boundary")
 T.check(box.x>=0 and box.x+box.w==256 and box.h==30,"both lines fit the notice box")
 T.check(notice.x==247 and notice.y==box.y+3,"notice alignment")
 g.hint="Game saved"

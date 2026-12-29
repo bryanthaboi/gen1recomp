@@ -13,6 +13,9 @@ local paths={
   [340]={index=15,nodes=4,lines=3},
   [341]={index=16,nodes=5,lines=3},
 }
+-- Lookup 4. The ice puzzle owns the transitions, so zone 114 must
+-- remain outside the ordinary walking and save rules for rail maps.
+local ice={index=2,nodes=52,lines=41,arcs={[8]=true,[19]=true,[29]=true,[39]=true}}
 local missing="Missing or damaged rail data. Please re-import Black."
 local floor,sqrt=math.floor,math.sqrt
 
@@ -69,16 +72,27 @@ local function decode(cart,spec)
     assert(transform<m)
     local at=transforms+transform*36
     line.kind=r.u32(at)
-    assert(line.kind==0 or line.kind==1 or line.kind==2 and spec.index==6 and i==6)
+    if spec==ice and ice.arcs[i] then assert(line.kind==2)
+    else assert(line.kind==0 or line.kind==1 or line.kind==2 and spec.index==6 and i==6) end
     local a,b=data.nodes[line.start],data.nodes[line.finish]
     assert(a.x~=b.x or a.z~=b.z)
     if line.kind~=0 then
       line.cx,line.cy,line.cz=vector(r,at+4)
-      -- +0x31e60 interpolates a 3D radius. On this approach all three
-      -- points lie in one horizontal plane, so the same arc applies.
-      if line.kind==2 then assert(a.y==line.cy and b.y==line.cy) end
       assert(a.x~=line.cx or a.z~=line.cz)
       assert(b.x~=line.cx or b.z~=line.cz)
+      if line.kind==2 and spec==ice then
+        local ax,ay,az=a.x-line.cx,a.y-line.cy,a.z-line.cz
+        local bx,by,bz=b.x-line.cx,b.y-line.cy,b.z-line.cz
+        local crossX,crossY,crossZ=ay*bz-az*by,az*bx-ax*bz,ax*by-ay*bx
+        local cross=sqrt(crossX^2+crossY^2+crossZ^2)
+        assert(cross>0)
+        line.angle=math.atan2(cross,ax*bx+ay*by+az*bz)
+        line.radiusA=sqrt(ax^2+ay^2+az^2)
+        line.radiusB=sqrt(bx^2+by^2+bz^2)
+      elseif line.kind==2 then
+        -- The plaza's arc is horizontal.
+        assert(a.y==line.cy and b.y==line.cy)
+      end
     end
     data.lines[i]=line
     q=line.offset+4*line.width*line.length
@@ -104,12 +118,19 @@ function RailData.supports(zoneId)
   return paths[zoneId]~=nil
 end
 
-function RailData.load(cart,zoneId)
-  local spec=paths[zoneId]
+local function loadPath(cart,spec)
   if not spec then return end
   local ok,data=pcall(decode,cart,spec)
   if ok then return data end
   return nil,missing
+end
+
+function RailData.load(cart,zoneId)
+  return loadPath(cart,paths[zoneId])
+end
+
+function RailData.ice(cart)
+  return loadPath(cart,ice)
 end
 
 -- Field attribute lookup +0x3323c. Distance is a row, signed lane is
@@ -123,9 +144,29 @@ function RailData.tile(data,rail,distance,lane)
   return data.cells.u16(p),data.cells.u16(p+2)
 end
 
--- The supported maps use straight spans (+0x31c7c) and horizontal
--- arcs (+0x31d28). Interpolate the unit radii on the shorter arc and
--- their magnitudes separately. Elevation changes linearly in either case.
+-- Overlay 21 +0x31e60 rotates the full radius, including height.
+-- +0x31b50 uses spherical interpolation of directions, +0x31c24
+-- interpolates their lengths. Only the lane offset stays horizontal.
+local function arc(line,a,b,t,lane)
+  local radius=line.radiusA+(line.radiusB-line.radiusA)*t
+  local scale=radius/math.sin(line.angle)
+  local u=math.sin((1-t)*line.angle)*scale/line.radiusA
+  local v=math.sin(t*line.angle)*scale/line.radiusB
+  local x=(a.x-line.cx)*u+(b.x-line.cx)*v
+  local y=(a.y-line.cy)*u+(b.y-line.cy)*v
+  local z=(a.z-line.cz)*u+(b.z-line.cz)*v
+  local lx,lz=x,z
+  if x==0 or z==0 then
+    -- On the two vertical jumps use the chord crossed with world up.
+    lx,lz=a.z-b.z,b.x-a.x
+  elseif x*(b.z-a.z)-z*(b.x-a.x)>0 then
+    lx,lz=-x,-z
+  end
+  local offset=lane/sqrt(lx*lx+lz*lz)
+  return line.cx+x+lx*offset,line.cy+y,line.cz+z+lz*offset
+end
+
+-- Straight spans (+0x31c7c) and horizontal arcs (+0x31d28) use linear height.
 -- Fractional distances and the far endpoint are valid for rendering only.
 function RailData.point(data,rail,distance,lane)
   local line=data.lines[rail]
@@ -133,6 +174,7 @@ function RailData.point(data,rail,distance,lane)
   local a,b=data.nodes[line.start],data.nodes[line.finish]
   local dx,dz=b.x-a.x,b.z-a.z
   local t=distance/line.length
+  if line.angle then return arc(line,a,b,t,lane) end
   local y=a.y+(b.y-a.y)*t
   if line.kind==0 then
     local len=sqrt(dx*dx+dz*dz)

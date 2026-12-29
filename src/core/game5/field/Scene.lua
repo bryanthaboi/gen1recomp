@@ -290,7 +290,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   if season~=self.season or self.map~=p.map then
     self.season,self.map = season,p.map
     self.blocks,self.textures,self.banks,self.sprites = {},{},{},{}
-    self.liftMeshes,self.stoneMeshes=nil,nil
+    self.liftMeshes,self.iceMeshes,self.stoneMeshes=nil,nil,nil
     self.coasterMeshes,self.cannonMeshes=nil,nil
   end
   local shader = self.shader
@@ -301,9 +301,13 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   local cannons=zone.id==108 and require("src.core.game5.field.CannonView")
   local coaster=zone.id==63 and require("src.core.game5.field.CoasterView")
   local heroLift=0
+  local ice=zone.id==114 and require("src.core.game5.field.IceGym")
   local ride=cannons or coaster
   if ride then
     playerX,playerY,elevation,heroLift=ride.frame(self.field,p,playerX,playerY,time)
+  elseif ice then
+    if motion then playerX,playerY,elevation=ice.position(self.field,p,motion)
+    else elevation=ice.height(self.field,playerX,playerY) end
   end
   local x,y,scale,s,c,inv = self.field:camera(p,playerX,playerY)
   local wheel=p.map=="zone:64" and self.field.wheelScene
@@ -406,7 +410,8 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       end
     end
   end
-  local view=ride or stones and not self.field.hideActors and StoneView
+  local view=ride or ice and require("src.core.game5.field.IceGymView")
+    or stones and not self.field.hideActors and StoneView
     or lifts and require("src.core.game5.field.LiftView")
   if view then
     view.draw(self,p,time,meshes,animate,function(parts,tx,h,ty,angle)
@@ -475,10 +480,11 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     local icon
     for _,npc in ipairs(pose and pose.list or self.field:actors(p)) do
       local tex = Wheel.actorTexture(self.field,p,npc)
-      if tex and not (lifts and tex==0) and not npc.hidden and (zone.id~=97 or lifts.visible(self.field,p,npc))
+      if tex and not ((lifts or ice) and tex==0) and not npc.hidden and (zone.id~=97 or lifts.visible(self.field,p,npc))
           and (npc.kind~="gift" or not self.field.messy) then
         local level=lifts and lifts.actorLevel(self.field,p,npc,time)
           or ride and ride.height(self.field,p,npc.x,npc.y)
+          or ice and ice.height(self.field,npc.x,npc.y)
           or stones and StoneView.height(self.field,p,npc.x,npc.y)
           or roof and Effects.roof(self.field,p,npc.x,npc.y)
           or winter and Winter.height(self.field,p,npc.x,npc.y)
@@ -517,6 +523,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       shader:send("raise",icon.iconHeight+1.5)
       local level=lifts and lifts.actorLevel(self.field,p,icon,time)
         or ride and ride.height(self.field,p,icon.x,icon.y)
+        or ice and ice.height(self.field,icon.x,icon.y)
         or stones and StoneView.height(self.field,p,icon.x,icon.y)
         or winter and Winter.height(self.field,p,icon.x,icon.y)
         or roof and Effects.roof(self.field,p,icon.x,icon.y) or Forest.height(self.field,p,icon.x,icon.y)

@@ -47,10 +47,21 @@ function Opening.landing(field,landing,z)
   return setmetatable({services=services},{__index=landing})
 end
 
+-- Position validation runs before restore. Older profiles recorded the
+-- DA operands from member 228 +0x14a without the resulting map variable.
+function Opening.towerSelector(p)
+  local current=p.vars and p.vars[0x4035]
+  if current~=nil then return current end
+  local setting=type(p.fieldSettings)=="table" and p.fieldSettings[4]
+  if type(setting)~="table" or setting.scope~=1 then return end
+  if setting.value==1 then return 0x316 end
+end
+
 -- Member 310 entry 21 clears these two flags after the battle and sets
 -- them again before leaving. Neither actor occupies the approach while
 -- the pursuit is pending. Old saves can lack their initial hide flags.
 function Opening.restore(p)
+  if p.vars[0x4035]==nil then p.vars[0x4035]=Opening.towerSelector(p) end
   if p.stage>=5 and p.map=="zone:155" and (p.vars[0x40aa] or 0)<4 then
     for _,flag in ipairs({0x227,0x27c}) do
       if p.flags[flag]==nil then p.flags[flag]=true end

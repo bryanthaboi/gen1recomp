@@ -6,6 +6,7 @@ local RailCamera=require("src.core.game5.field.RailCamera")
 local RailRoute=require("src.core.game5.field.RailRoute")
 local StoneView=require("src.core.game5.field.StoneView")
 local Effects=require("src.core.game5.field.Effects")
+local IceGym=require("src.core.game5.field.IceGym")
 local Winter=require("src.core.game5.field.Winter")
 local Rails=require("src.core.game5.field.Rails")
 local steps = {{"up",0,-1},{"down",0,1},{"left",-1,0},{"right",1,0}}
@@ -13,6 +14,11 @@ local floor = math.floor
 
 local function camera(g)
   local p,m = g.player,g.motion
+  if p.map=="zone:114" then
+    local x,y,h=require("src.core.game5.field.IceGym").position(g.field,p,m)
+    local cx,cy,k,s,c,inv=g.field:camera(p,x,y)
+    return cx,cy,k,s,c,inv,h
+  end
   local t = m and 1-m.elapsed/m.duration or 0
   local x,y = p.x+(m and t*m.x or 0),p.y+(m and t*m.y or 0)
   if Winter.uses(p) then
@@ -31,7 +37,7 @@ function Route.project(g,x,y,h,rail,upper)
     if cam then return RailCamera.project(cam,rail,x,y,h) end
     return
   end
-  local cx,cy,k,s,c,inv,winter = camera(g)
+  local cx,cy,k,s,c,inv,level = camera(g)
   local z = (y-cy)*16
   if g.player.map=="zone:155" then
     if upper==nil and x==g.player.x and y==g.player.y then upper=g.player.upper end
@@ -43,7 +49,9 @@ function Route.project(g,x,y,h,rail,upper)
     local height=require("src.core.game5.field.CannonView").height
     h=(h or 0)+height(g.field,g.player,x,y)-height(g.field,g.player,g.player.x,g.player.y)
   elseif Winter.uses(g.player) then
-    h=(h or 0)+Winter.height(g.field,g.player,x,y)-winter
+    h=(h or 0)+Winter.height(g.field,g.player,x,y)-level
+  elseif level then
+    h=(h or 0)+require("src.core.game5.field.IceGym").height(g.field,x,y)-level
   elseif StoneView.uses(g.player) then
     h=(h or 0)+StoneView.height(g.field,g.player,x,y)
       -StoneView.height(g.field,g.player,g.player.x,g.player.y)
@@ -63,7 +71,7 @@ function Route.unproject(g,x,y)
     if hit then return hit.x,hit.y,hit.rail end
     return
   end
-  local cx,cy,k,s,c,inv,winter = camera(g)
+  local cx,cy,k,s,c,inv,level = camera(g)
   local h = (y-96)/k
   local d = s+h*c*inv
   if d<=0 then return end
@@ -104,7 +112,14 @@ function Route.unproject(g,x,y)
     end
     return at(80-focus)
   elseif Winter.uses(g.player) then
-    return Winter.pick(g.field,g.player,winter,at)
+    return Winter.pick(g.field,g.player,level,at)
+  elseif level then
+    local ice=require("src.core.game5.field.IceGym")
+    for _,height in ipairs({112,108,100,96,88,72,56,48,40,24,8,0}) do
+      local gx,gy=at(height-level)
+      local tx,ty=floor(gx+0.5),floor(gy+0.5)
+      if ice.height(g.field,tx,ty)==height and g.field:tile(g.player,tx,ty)~="wall" then return gx,gy end
+    end
   end
   return at(0)
 end
@@ -134,11 +149,11 @@ local function goal(g,x,y,kind)
   kind = kind or g.field:tile(p,x,y)
   -- A tap on the ice directly ahead aims at the stopping point,
   -- including when the first ice tile overlaps the player's sprite.
-  if p.map=="zone:192" and kind=="floor" and g.field:attribute(p,x,y)==24 then
+  if IceGym.uses(p) and p.map~="zone:114" and kind=="floor" and g.field:attribute(p,x,y)==24 then
     local dx,dy=x-p.x,y-p.y
     if (dx==0)~=(dy==0) then
       local dir=dx==0 and (dy<0 and "up" or "down") or (dx<0 and "left" or "right")
-      local tx,ty=require("src.core.game5.field.IceGym").preview(g.field,p,dir)
+      local tx,ty=IceGym.preview(g.field,p,dir)
       if tx and math.abs(tx-p.x)+math.abs(ty-p.y)>=math.abs(dx)+math.abs(dy) then
         return {map=p.map,x=tx,y=ty,slide=true}
       end
@@ -165,7 +180,8 @@ function Route.pick(g,x,y)
     local stone=actor.kind=="stone"
     local h=stone and actor.level*16-StoneView.height(field,p,actor.x,actor.y) or 2+actor.lift
     local sx,sy,size = Route.project(g,actor.x,actor.y,h)
-    if sx and not actor.hidden and (not gift or not p.starter) and (not hit or hit.y<actor.y) then
+    if sx and not actor.hidden and not (p.map=="zone:114" and actor.model==0)
+        and (not gift or not p.starter) and (not hit or hit.y<actor.y) then
       local dx,dy = (x-sx)/size,(y-sy)/size
       if math.abs(dx)<=9 and dy>=(gift and -16 or stone and -36 or -25) and dy<=5 then hit=actor end
     end
@@ -207,7 +223,7 @@ function Route.plan(g,target)
   local p,field = g.player,g.field
   if RailCamera.uses(p) then return RailRoute.plan(g,target) end
   local cannons=target.cannon and require("src.core.game5.field.Cannons")
-  local ice=p.map=="zone:192" and require("src.core.game5.field.IceGym")
+  local ice=IceGym.uses(p)
   local start = {x=p.x,y=p.y,dir=p.dir,dist=0,cost=0,upper=p.upper}
   local function index(x,y,upper) return y*65536+x+(upper and 4294967296 or 0) end
   local queue,known = {start},{[index(p.x,p.y,p.upper)]=start}
@@ -247,7 +263,7 @@ function Route.plan(g,target)
       local x,y = node.x+d[2],node.y+d[3]
       local kind,upper
       if ice then
-        x,y=ice.preview(field,probe,d[1])
+        x,y=IceGym.preview(field,probe,d[1])
         if x then kind="floor" end
       else
         local tile,_,deck=field:tile(probe,x,y)
@@ -285,7 +301,11 @@ function Route.tap(g,x,y)
   local target = Route.pick(g,x,y)
   if not target then return end
   local p = g.player
-  if not g.motion and not target.use and not target.warp and not target.cannon and not target.slide then
+  -- The button immediately north of the player overlaps the sprite.
+  -- Stepping onto it is the only way to activate its floor trigger.
+  local trigger=p.map=="zone:114" and (target.x~=p.x or target.y~=p.y)
+    and g.field:triggerAt(p,target.x,target.y)
+  if not g.motion and not target.use and not target.warp and not target.cannon and not trigger and not target.slide then
     local sx,sy,size = Route.project(g,p.x,p.y,2,p.rail)
     if sx and math.abs(x-sx)<=8*size and y>=sy-14*size and y<=sy+8*size then
       return g:interact()
@@ -322,8 +342,8 @@ function Route.update(g,dt)
     if RailCamera.uses(p) then
       local kind,x,y,rail=g.field:step(p,nextNode.dir)
       if kind~="floor" or x~=nextNode.x or y~=nextNode.y or rail~=nextNode.rail then return Route.cancel(g) end
-    elseif p.map=="zone:192" then
-      local x,y=require("src.core.game5.field.IceGym").preview(g.field,p,nextNode.dir)
+    elseif IceGym.uses(p) then
+      local x,y=IceGym.preview(g.field,p,nextNode.dir)
       if x~=nextNode.x or y~=nextNode.y then return Route.cancel(g) end
     elseif math.abs(dx)==2 then
       local kind,lx,ly=g.field:ledge(p,p.x+dx/2,p.y)

@@ -177,7 +177,7 @@ function Maps.zone(field,id)
     at = at+20
   end
   for i=1,r.u8(7) do
-    z.triggers[i] = {id=i-1,script=r.u16(at),value=r.u16(at+2),var=r.u16(at+4),
+    z.triggers[i] = {id=i-1,script=r.u16(at),value=r.u16(at+2),var=r.u16(at+4),facing=r.u16(at+6),
       x=r.u16(at+10),y=r.u16(at+12),width=r.u16(at+14),height=r.u16(at+16)}
     if r.u16(at+8)==1 then
       railPosition(z.triggers[i],r,at+10)

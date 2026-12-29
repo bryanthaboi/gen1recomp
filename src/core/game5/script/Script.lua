@@ -114,20 +114,28 @@ end
 -- The companion archive member has six-byte event descriptors. Type 1
 -- points to (variable, expected value, entry) records, terminated by zero.
 -- Type 3 is separate from fresh entry. Street managers use it on reload.
-function Script.resetLocal(p)
+function Script.resetLocal(p,zone)
   -- Overlay 10 +0x3894 clears flags through decimal 99 and zeroes
   -- (0x401f - 0x4000) words before looking up the type 2 event.
   p.flags,p.vars=p.flags or {},p.vars or {}
   for i=0,99 do p.flags[i]=nil end
   for i=0x4000,0x401e do p.vars[i]=nil end
   if p.services then p.services.stones=nil end
+  if zone and zone.id==114 and p.services and p.services.objects then
+    -- Member 228 entries 4..6 move only the two ends of each rotating
+    -- obstacle. Their original coordinates correspond to zero switches.
+    local actors=p.services.objects[p.map]
+    if actors then
+      for _,id in ipairs({3,4,6,7,9,10}) do actors[id]=nil end
+    end
+  end
 end
 
 local function enter(self)
   local zone=self.zone
   if self.entry=="init" then
     self.street=false
-    if self.fresh~=false then Script.resetLocal(self.g.player) end
+    if self.fresh~=false then Script.resetLocal(self.g.player,zone) end
   end
   if not zone.init then return end
   local g=self.g
@@ -198,7 +206,7 @@ local function run(g, zone, entry, object,fn)
   local self = setmetatable({g=g, zone=zone, member=zone.init, bank=zone.text,
     entry=entry, object=object, at=0,depth=0,limit={left=4096}}, Script)
   local player, before = g.player, copy(g.player)
-  local prop=g.field and g.field.scriptProp
+  local motion,prop=g.motion,g.field and g.field.scriptProp
   local ok, err = pcall(chain,self,fn,entry)
   if g.field then g.field.scriptProp=prop end
   if ok then
@@ -208,6 +216,7 @@ local function run(g, zone, entry, object,fn)
   while self.child do self=self.child end
   for k in pairs(player) do player[k] = nil end
   for k,v in pairs(before) do player[k] = v end
+  g.motion=motion
   if g.field and g.field.clearAnimation then g.field:clearAnimation() end
   g.speaker, g.textTop, g.walkScene, g.blackHold = nil, nil, nil, nil
   local reason = tostring(err):gsub("^.-:%d+: ", "")

@@ -1,8 +1,9 @@
 -- Earn a fresh Route 1 catch or reuse an isolated Black smoke checkpoint.
 -- A copy is used in memory. All travel uses clock ticks and key presses.
 -- BLACK_ROM=<IRBO> luajit tests/gen5/test_black_progress.lua
--- BLACK_CHECKPOINT also accepts the third, fifth and sixth Gym exits
--- and the cave exit. The segment after the sixth Gym uses the winter map.
+-- BLACK_CHECKPOINT also accepts the third, fifth, and sixth Gym
+-- exits, the cave exit and the Icirrus Center exit before the seventh Gym.
+-- The mountain crossing uses the winter map.
 local checkpoint,rom=os.getenv("BLACK_CHECKPOINT"),os.getenv("BLACK_ROM")
 if not rom then return end
 love=require("tests.love_stub")
@@ -181,7 +182,7 @@ local input={
 local function late()
   require("tests.support.black_late")(g,input)
   g:reset()
-  print("PASS Black through the winter crossing")
+  print("PASS Black through the seventh Gym exit")
 end
 local function middle()
   require("tests.support.black_middle")(g,input)
@@ -189,7 +190,9 @@ local function middle()
   g:reset()
   print("PASS Black through the sixth Gym exit")
 end
-if checkpoint and g.player.map=="zone:107" and g.player.x==78 and g.player.y==269 and g.player.badges[6] then
+if checkpoint and g.player.badges[6] and (
+    g.player.map=="zone:107" and g.player.x==78 and g.player.y==269 or
+    g.player.map=="zone:113" and g.player.x==184 and g.player.y==196 and not g.player.badges[7]) then
   return late()
 end
 if checkpoint and (g.player.map=="zone:31" and g.player.badges[3] or

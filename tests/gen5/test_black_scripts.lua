@@ -109,6 +109,37 @@ for _,case in ipairs({
 end
 
 do
+  for _,scope in ipairs({0,1}) do
+    local game=fixture(words(0xda,4,1,scope,2))
+    start(game)
+    local p=game.player
+    T.check(p.vars[0x4035]==790 and p.fieldSettings[4].scope==scope,"tower matrix option")
+    p.vars[0x4035]=nil
+    local value=Opening.towerSelector(p)
+    T.check(p.vars[0x4035]==nil and value==(scope==1 and 790 or nil),"read-only legacy probe")
+    Opening.restore(p)
+    T.eq(p.vars[0x4035],value,"restore only recorded Gym option")
+    for _,v in ipairs({0,791}) do
+      p.vars[0x4035]=v
+      T.eq(Opening.restore(p).vars[0x4035],v,"preserve existing selector")
+    end
+  end
+  for _,setting in ipairs({false,42,{4},{[4]=false},{[4]={value=true,scope=1}}}) do
+    local p={stage=5,flags={},vars={},fieldSettings=setting}
+    T.eq(Opening.restore(p).vars[0x4035],nil,"unproven selector stays absent")
+  end
+  local cleared=fixture(words(0xda,4,0,1,2))
+  start(cleared)
+  T.eq(cleared.player.vars[0x4035],0,"clear tower option")
+  local failed=fixture(words(0xda,4,1,1,0xeeee))
+  failed.player.fieldSettings={[5]={value=1,scope=0}}
+  start(failed)
+  T.check(failed.scriptError and failed.player.vars[0x4035]==nil and
+    failed.player.fieldSettings[4]==nil and failed.player.fieldSettings[5].value==1,
+    "failed setter restores variables and settings")
+end
+
+do
   local bad=fixture(words(0xeeee))
   local p=bad.player
   p.map,p.x,p.y,p.dir,p.rail="zone:249",11,2,"right",4
@@ -459,6 +490,11 @@ if path then
     p.vars[0x4001],p.flags[99]=1,true
     T.check(Script.arrive(game,field:zone(p.map)) and p.vars[0x4001]==1 and p.flags[99],
       "condition check keeps local state")
+    p.services.objects["zone:114"]={[3]={x=19,y=54},[1]={x=18,y=61}}
+    game:event(Story.warp,assert(field:warp(p,114,0)))
+    game:finish()
+    T.check(not game.scriptError and not p.vars[0x4001] and not p.services.objects[p.map][3]
+      and p.services.objects[p.map][1],"fresh switches clear their own positions")
   end
   -- This fixture exercises city events directly, independently of the
   -- bridge geometry. Only scripts advance the local objective variables.
