@@ -158,7 +158,7 @@ local function verify()
   formParty[3].form = 1                                 -- Zen Mode Darmanitan
   local fp = {name="Test", starter=495, party=formParty, balls=5, potions=2}
   battle:begin(fp, "trainer", {trainerId=506, secondTrainerId=18})
-  battle.environment = "cave"
+  battle.place = {background=4,terrain=0}
   check("paired-challenge", 0.9, 1)
   while battle.mode=="message" do finish() end
   dual("forms-doubles-cave")
@@ -184,14 +184,14 @@ local function verify()
   battle.elapsed = 0.2
   check("triples-shift-anim", 0.05, 1)
   -- Seasonal plain, Cynthia's class 100 portrait and the Elite Four scene.
-  battle.environment = "plain"
+  battle.place = {background=1,terrain=0,season=4}
   battle.season = 4
   battle.opponent = {id=567, class=100, quotes={}}
   battle.partner = nil
   battle.format, battle.allies, battle.enemies = 0, nil, nil
   battle.effect, battle.elapsed = {kind="challenge"}, 0.9
   check("class100-winter-plain", 0.05, 1)
-  battle.environment = nil
+  battle.place = {background=11,terrain=0}
   battle.opponent = {id=560, class=78, quotes={}}
   check("elite-shauntal-bg", 0.05, 1)
 end

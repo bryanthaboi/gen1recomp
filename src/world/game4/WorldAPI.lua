@@ -313,7 +313,7 @@ function N.townMap(game)
   map.places = {}
   for i, row in ipairs(rows) do
     map.places[i] = { mapId = Ids.map(row.map), name = N.words(game, 279, Maps.all[row.section].section), region = row.region:upper(),
-      x = row.x, y = row.y, visited = row.visited, fly = row.fly, current = row.current }
+      x = row.x, y = row.y, width = row.width, height = row.height, visited = row.visited, fly = row.fly, current = row.current }
   end
   return map
 end
@@ -338,7 +338,9 @@ function N.overview(game)
   for _, object in ipairs(world:objects(p.map)) do
     if object.item then markers[#markers + 1] = { kind = "item", x = object.x, y = object.z } end
     if object.trainer then
-      markers[#markers + 1] = { kind = "trainer", x = object.x, y = object.z,
+      markers[#markers + 1] = { kind = "trainer", x = object.x, y = object.z, facing = object.dir,
+        id = Ids.map(p.map) .. "_obj_" .. tostring(object.id), trainerId = object.trainer, name = N.words(game, 729, object.trainer),
+        sprite = object.look or Actors.sprite(p, object.sprite),
         defeated = p.trainers[tostring(object.trainer)] and true or false }
     end
   end

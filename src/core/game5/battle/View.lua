@@ -307,7 +307,7 @@ local function drawScreen(self,b,time,screen)
   if compact and b.mode=="party" then return self.controls:party(b.p,b.cursor,time,b:msg(18,9)) end
   if compact and b.mode=="bag" then return self.controls:bag(b,true) end
   local camera=Motion.camera(b,compact)
-  self.art:background(b.inside,b.age,camera,b.season,b)
+  self.art:background(b,b.age,camera)
   if e and e.kind=="challenge" then
     trainer(self,b,camera,false)
     if b.elapsed>=Motion.challenge then self.controls:trainerBalls(b,false,b.elapsed-Motion.challenge) end

@@ -349,7 +349,7 @@ function FlyMap.rows(game)
   local self, list, towns = overview(game), {}, {}
   local width, height = limits[self.level] * 8, lowest * 8
   local function row(map, square, y)
-    local out = {map=map, x=(square.x - 1) * 8 + square.w * 4, y=(y - 1) * 8 + square.h * 4,
+    local out = {map=map, x=(square.x - 1) * 8 + square.w * 4, y=(y - 1) * 8 + square.h * 4, width=square.w * 8, height=square.h * 8,
       region=region(square.x, y - 2), current=self.x >= square.x and self.x < square.x + square.w
         and self.y + 2 >= y and self.y + 2 < y + square.h}
     if out.x < width and out.y < height then list[#list+1] = out end

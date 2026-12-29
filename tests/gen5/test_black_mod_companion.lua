@@ -121,6 +121,32 @@ for _,place in ipairs(map.places) do
 end
 T.check(here and here.x==map.x and here.region=="UNOVA" and #here.name>0,"with the place they are in")
 T.check(not flying,"nothing to fly to yet")
+for _,place in ipairs(map.places) do T.same({place.width,place.height},{16,8},place.name.." has a size") end
+do
+  local home=p.map
+  local seen,pictures=0,0
+  for id=1,426 do
+    p.map="zone:"..id
+    local ok,list=pcall(g.field.actors,g.field,p)
+    local has
+    for _,a in ipairs(ok and list or {}) do has=has or not a.rail and require("src.core.game5.script.Trainers").number(a) end
+    if has then
+      local zone=Lifecycle.mapId(g)
+      for _,m in ipairs(w:mapOverview().markers) do
+        if m.kind=="trainer" then
+          seen=seen+1
+          T.check(#m.name>0 and m.trainerId>0 and ({up=1,down=1,left=1,right=1})[m.facing],zone.." names its trainers")
+          T.check(w:npc(zone,m.id),"npc takes "..tostring(m.id))
+          if m.sprite then pictures=pictures+1 end
+          T.check(m.sprite==nil or g.field.models[m.sprite]>0,"no sprite without a picture")
+        end
+      end
+    end
+    if seen>40 then break end
+  end
+  T.check(seen>40 and pictures>=seen-9,"trainers all over Unova: "..seen.." "..pictures)
+  p.map=home
+end
 T.same({w:isBusy()},{false},"nobody is busy")
 g:event(function(s) s:say("Hello") end)
 T.same({w:isBusy()},{true,"dialog"},"a dialog")
