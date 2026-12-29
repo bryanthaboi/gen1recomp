@@ -23,7 +23,7 @@ function data:personal(id) return species[id] end
 function data:move(id) return {id=id,name="Move "..id,pp=id} end
 function data:pp(move) return self:move(move.id).pp end
 function data:mon(id,level,_,form,pid)
-  return {id=id,level=level,form=form,pid=pid,hp=20,maxHp=20,moves={{id=10,pp=10}}}
+  return {id=id,pid=pid,level=level,form=form,hp=20,maxHp=20,moves={{id=10,pp=10}}}
 end
 function data:stat() return 25 end
 data.cart.member=function(_,archive,index)
