@@ -193,6 +193,7 @@ function MysteryGift.give(data,p)
   if card.kind==1 then
     local mon=MysteryGift.build(data,p,card)
     assert(data:valid(mon),"invalid gift")
+    if card.pid==0 and card.shine==1 then Identity.shine(p,mon,card.otId>0 and card.otId or nil) end
     p.party[#p.party+1]=mon
     require("src.core.game5.Party").register(p,mon)
   else

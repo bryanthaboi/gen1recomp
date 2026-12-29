@@ -639,7 +639,7 @@ chain. Registration returns a function that removes the wrapper.
 | `script.command` | `ctx, name, args` | Pass another name or arguments to `next`, or skip it. `args.op` is the number | Rows of [queued scripts](#queued-scripts) only. The cartridge's commands read their own operands, so there is nothing to pass |
 | `held_item.trigger` | `{battle, mon, item, effect, parameter, def, trigger}`, asked only for a Pokémon that holds something | Return `effect, parameter`. Return `nil` to keep the item from acting | Same |
 | `gender.roll` | `{species, level, ratio, personality, def}` | Return `male`, `female` or `genderless`. A gender the game sets itself stays | Same |
-| `shiny.roll` | `{species, level, def, personality, ivs, otId, otSecretId}` | Return whether the Pokémon is shiny. One the game makes shiny itself stays | Asked once, when a wild, given or bred Pokémon is made, and again when an Egg hatches. Mystery Gifts keep what their card says |
+| `shiny.roll` | `{species, level, def, personality, ivs, otId, otSecretId}` | Return whether the Pokémon is shiny. One the game makes shiny itself stays | Asked once, when a wild, given or bred Pokémon is made, and again when an Egg hatches. A Mystery Gift is asked about only when its card leaves it open |
 | `breeding.compatibility` | `{data, mon1, mon2, dayCare}` | Return 0 to 255. The cartridge knows 4 rates, so the nearest one counts | Same |
 | `world.follower.spawn` | `game, {player, map}` | Return `false` to hide the partner, asked once per tile | Black has no partner on the field |
 
@@ -787,6 +787,23 @@ HeartGold adds `shiny`, optional `nickname` and `status`, a copied `native`
 record and `maxPp, ppUps` per move. Use `mod.world:canReorderParty()` before
 `mod.world:reorderParty(from, to)`, which swaps two occupied one-based
 slots while the player is idle in the field.
+
+Both games also fill in these fields, except for an Egg:
+
+| Field | Value |
+| --- | --- |
+| `gender` | `male`, `female` or `genderless` |
+| `nature`, `ability` | IDs such as `ADAMANT` and `BLAZE` |
+| `form` | 0 for the first form |
+| `friendship` | 0 to 255 |
+| `ivs`, `evs` | `hp`, `attack`, `defense`, `speed`, `specialAttack`, `specialDefense` |
+| `experience` | `now`, `level` (where this level starts), `next` (where the next one starts, absent at level 100) and `progress` from 0 to 1 |
+
+`mod.world:describe("nature", id)` returns `id, name, raises, lowers`. The last
+two are stat names, and absent for a nature that changes nothing.
+`mod.world:describe("ability", id)` returns `id, name, description`. Without an
+ID, either one returns the whole list. Check `mod:supports("world", "describe")`
+in a mod that also runs on older games, which don't have the call.
 
 ### World calls
 
