@@ -101,7 +101,7 @@ C[0x30] = function(s) s.g.field:clearAnimation() end
 local function message(s,id,system)
   local text=s.g.text:get(s.bank,id,true)
   local nextOp=s.pc+2<=s.r.size and s.r.u16(s.pc)
-  local prompt=nextOp==0x47 or nextOp==0xb2
+  local prompt=nextOp==0x47 or nextOp==0xb2 or nextOp==0xb0
   -- The speaker may turn before opening the choice (member 390).
   -- Keep the question pending and execute the track and wait normally.
   if nextOp==0x64 and s.pc+12<=s.r.size then
@@ -323,22 +323,35 @@ C[0xac] = function(s)
 end
 C[0xb2] = function(s)
   s:word()
-  s:word()
-  local initial,dest=s:byte(),s:word()
-  s.menu={default=initial,dest=dest}
+  local cursor,cancel,dest=s:value(),s:byte(),s:word()
+  s.menu={cursor=cursor,cancel=cancel~=0,dest=dest}
 end
 C[0xaf] = function(s)
-  local id,_,value=s:word(),s:word(),s:word()
+  local id,_,value=s:word(),s:word(),s:value()
   assert(s.menu and #s.menu<32,"unexpected menu option")
   s.menu[#s.menu+1]={label=s.g.text:get(s.bank,id,true),value=value}
 end
 C[0xb0] = function(s)
   local m=s.menu
-  assert(m and #m==2 and m[1].label=="Yes" and m[2].label=="No","unsupported choice menu")
-  local answer=s.g:ask(assert(s.prompt,"menu without prompt"),m.default==1)
-  s:write(m.dest,m[answer and 1 or 2].value)
+  assert(m and #m>0,"menu without options")
+  local prompt=s.prompt
   s.prompt,s.menu=nil,nil
+  if prompt and not s.balance and #m==2 and m[1].label=="Yes" and m[2].label=="No" then
+    local answer=s.g:ask(prompt,m.cursor==1)
+    return s:write(m.dest,m[answer and 1 or 2].value)
+  end
+  if prompt then s.g:say(prompt) end
+  local rows={}
+  for i,row in ipairs(m) do rows[i]=row.label end
+  local title=s.balance and "$"..s.balance or ""
+  local index
+  repeat
+    index=require("src.core.game5.menu.Services").choose(s.g,title,rows,math.min(m.cursor+1,#rows))
+  until index or m.cancel
+  -- Overlay 10 +0x57f4 returns 0xfffe for B.
+  s:write(m.dest,index and m[index].value or 0xfffe)
 end
+C[0xb1]=C[0xb0]
 C[0xb3] = function(s)
   local screens,from,to,speed=s:word(),s:word(),s:word(),s:word()
   assert((screens==3 or screens==12) and from<=16 and to<=16 and speed>0,"unsupported brightness")
@@ -558,6 +571,7 @@ end
 require("src.core.game5.script.FieldCommands")(C)
 require("src.core.game5.script.Trainers").install(C)
 require("src.core.game5.script.Gym")(C)
+require("src.core.game5.script.Encounters").install(C)
 require("src.core.game5.battle.Final").install(C)
 require("src.core.game5.script.Clear").install(C)
 require("src.core.game5.script.Postgame").install(C)

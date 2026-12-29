@@ -145,7 +145,6 @@ function Trainers.install(C)
   end
   C[0x96]=function(s)
     local id=s:value()
-    assert(s.member==508 and s.entry==5 and (id==544 or id==545),"unsupported trainer reset")
     local wins=s.g.player.defeatedTrainers
     if wins then wins[id]=nil end
   end

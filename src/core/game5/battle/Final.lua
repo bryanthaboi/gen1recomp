@@ -1,5 +1,4 @@
--- Castle battle commands. The field script owns the retry, healing,
--- story flags and trainers. The battle engine already stores each catch.
+-- Overlay 21 +2ea34.
 local Party=require("src.core.game5.Party")
 local Storage=require("src.core.game5.Storage")
 local Final={}
@@ -19,31 +18,6 @@ local function partySlot(p)
   for i,mon in ipairs(p.party) do
     if eligible(p,mon) then return i end
   end
-end
-
-local function encounter(s)
-  castle(s)
-  local species,level,flags=s:value(),s:value(),s:value()
-  assert(species==643 and level==50 and flags==0x111,"unsupported castle encounter")
-  s.result=s.g:fight("wild",{species=species,level=level,inside=true})
-  assert(s.result=="caught" or s.result=="win" or s.result=="run" or s.result=="lose",
-    "missing encounter result")
-end
-
-local function selectMember(s)
-  local p=castle(s)
-  local accepted,dest,mode=s:word(),s:word(),s:value()
-  assert(mode==0,"unsupported party selection")
-  local rows={}
-  for i,mon in ipairs(p.party) do
-    rows[i]=s.g.battle:label(mon).."  Lv. "..mon.level
-  end
-  local index=require("src.core.game5.menu.Services").choose(s.g,"Pokémon",rows)
-  if index then
-    assert(p.party[index],"missing party member")
-    s:write(dest,index-1)
-  end
-  s:write(accepted,index and 1 or 0)
 end
 
 -- 245(0) asks whether the dragon is already in the party. The script
@@ -71,43 +45,6 @@ local function arrange(s)
 end
 
 function Final.install(C)
-  C[0x178]=encounter
-  C[0x179]=function(s)
-    castle(s)
-    assert(s.result and s.result~="lose","missing encounter return")
-    C[0x8e](s)
-  end
-  C[0x17a]=function(s)
-    castle(s)
-    C[0x8c](s)
-  end
-  C[0x17b]=function(s)
-    castle(s)
-    assert(s.result,"missing encounter")
-    s:write(s:word(),s.result=="lose" and 0 or 1)
-  end
-  C[0x17c]=function(s)
-    castle(s)
-    -- Overlay 10 +19e6c maps the battle result to a script value.
-    local status=({caught=0,run=1,win=2})[s.result]
-    s:write(s:word(),assert(status,"missing encounter outcome"))
-  end
-  C[0x121]=function(s)
-    local p=castle(s)
-    local dest,mode=s:word(),s:value()
-    assert(mode==5,"unsupported box query")
-    local free=Storage.boxes*Storage.slots
-    for _,box in pairs(p.boxes) do
-      for _ in pairs(box) do free=free-1 end
-    end
-    s:write(dest,free)
-  end
-  C[0x107]=selectMember
-  C[0x54]=function(s)
-    local p=castle(s)
-    local key,index=s:byte(),s:value()+1
-    s.slots[key]=s.g.battle:label(assert(p.party[index],"missing party member"))
-  end
   C[0x245]=arrange
 end
 

@@ -57,10 +57,4 @@ function Evaluation.install(C)
   end
 end
 
-function Evaluation.run(s,id)
-  if id<10380 or id>10382 then return false end
-  s:common(884,id-10379,281)
-  return true
-end
-
 return Evaluation

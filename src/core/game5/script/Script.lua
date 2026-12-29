@@ -121,7 +121,7 @@ function Script.resetLocal(p,zone)
   p.flags,p.vars=p.flags or {},p.vars or {}
   for i=0,99 do p.flags[i]=nil end
   for i=0x4000,0x401e do p.vars[i]=nil end
-  if p.services then p.services.stones=nil end
+  if p.services then p.services.stones,p.services.warps=nil,nil end
   if zone and zone.id==114 and p.services and p.services.objects then
     -- Member 228 entries 4..6 move only the two ends of each rotating
     -- obstacle. Their original coordinates correspond to zero switches.

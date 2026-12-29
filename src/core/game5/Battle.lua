@@ -677,6 +677,12 @@ function Battle:begin(p,kind,options)
   if kind=="wild" then
     if options.species then self.foe=self:mon(options.species,options.level,nil,options.form)
     else self.foe=self.data:wild(math.random(100),options.area,options.method,self.season) end
+    if self.foe and options.hidden then self.foe.abilitySlot=3 end
+    if self.foe and options.gender and self.foe.gender
+        and self.data:personal(self.foe.id,self.foe.form).genderRatio~=254
+        and self.data:personal(self.foe.id,self.foe.form).genderRatio~=0 then
+      self.foe.gender=options.gender
+    end
     if not self.foe then
       self.mode,self.result="done","none"
       return false
