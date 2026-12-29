@@ -264,6 +264,17 @@ function Data:wildSpecies(area,method,season)
   return r.u8(base+method-1),out
 end
 
+function Data:wildSlots(area,method,season)
+  local r,base=encounter(self,area,method,season or 1)
+  local out={}
+  if not r then return out end
+  for i,weight in ipairs(weights(method)) do
+    local at=base+offsets[method]+(i-1)*4
+    out[i]={species=r.u16(at)%2048,minLevel=r.u8(at+2),maxLevel=r.u8(at+3),chance=weight}
+  end
+  return out
+end
+
 -- Choose the slot and level before generating stats. A field effect can
 -- reject a candidate without constructing a battler or rolling its IVs.
 function Data:wildSlot(roll,area,method,season)

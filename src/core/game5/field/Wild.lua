@@ -1,6 +1,7 @@
 -- The kinds of wild encounter and the rate of each, overlay 21 0x021a9f40.
 local Repel=require("src.core.game5.Repel")
 local DSHooks=require("src.mods.DSHooks")
+local DSFishing=require("src.mods.DSFishing")
 local Wild={}
 
 -- Overlay 21 0x021a9828.
@@ -52,8 +53,11 @@ local function hunt(g,o,terrain,appears)
 end
 
 local function roaming(g,o)
-  local roamer=require("src.core.game5.field.Roamers").encounter(g)
-  if roamer then o.mon,o.flees,o.paired,o.secondWild=roamer.mon,true,false,nil end
+  local Roamers=require("src.core.game5.field.Roamers")
+  local roamer=Roamers.encounter(g)
+  if not roamer then return end
+  o.mon,o.flees,o.paired,o.secondWild=roamer.mon,true,false,nil
+  Roamers.met(g,roamer)
 end
 
 -- One step in grass, in a cave or on the water.
@@ -99,8 +103,15 @@ function Wild.fish(g,special)
   if rate<1 then return end
   rate=Wild.rate(g,rate,true)
   o.paired=false
+  local function bites() return special or math.random(0,99)<=rate end
   if hunt(g,o,"water",function()
-    return (special or math.random(0,99)<=rate) and slot(g,o)
+    local id,level=DSFishing.cast(g,"SUPER_ROD","ZONE_"..g.field:zone(g.player.map).id,
+      function() return g.battle.data:wildSlots(o.area,method,o.season) end,math.random,function()
+        if bites() and slot(g,o) then return o.species,o.level end
+      end,bites)
+    if id~=o.species then o.form=nil end
+    o.species,o.level=id,level
+    return id~=nil
   end) then return o end
 end
 
