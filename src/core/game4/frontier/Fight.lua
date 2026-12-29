@@ -210,6 +210,7 @@ function Fight.launch(app,how,done)
     child.result,child.over=result,true
   end)
   if tape then tape:attach(battle) end
+  battle.tally=app.p
   battle.game,battle.audio,battle.hud=game,game.audio,game.hud
   child.battle,child.loan=battle,own
   function child:frame()

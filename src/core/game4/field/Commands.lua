@@ -1,5 +1,6 @@
 -- Field services used by the US event programs. Script variables are
 -- referenced by address in output parameters and resolved only for inputs.
+local Avatar = require("src.core.game4.field.Avatar")
 local Inventory = require("src.core.game4.Inventory")
 local Phone = require("src.core.game4.field.Phone")
 local Roster = require("src.core.game4.battle.Roster")
@@ -35,14 +36,7 @@ local standard={[0]=752,211,30,435}
 local itemBank={[194]=222,[843]=223,[844]=224}
 local pause=coroutine.yield
 
--- union_room_avatar.c rotates the four choices by trainer ID.
-local choices={"0123","1670","2345","3056","4127","5270","6341","7456"}
-local classes={60,6,24,57,48,14,32,49,3,10,36,25,85,35,18,33}
-local sprites={3,5,11,31,50,51,62,70,6,7,13,14,35,37,42,63}
-local function avatar(p,choice)
-  local row=choices[p.trainerId%8+1]
-  return tonumber(row:sub(choice+1,choice+1))+(p.sprite==97 and 9 or 1)
-end
+local avatar,classes,sprites=Avatar.choice,Avatar.classes,Avatar.sprites
 
 local function buffer(s,op,slot,id)
   local p, text = s.p, s.game.dialogue

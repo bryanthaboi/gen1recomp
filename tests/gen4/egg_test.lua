@@ -194,6 +194,7 @@ if rom and rom ~= "" then
   local r = scene(togepi,"down up z",false)
   T.eq(r.finished,1,"the event resumes once")
   T.check(r.names==1 and togepi.nickname=="Pip","Yes opens the naming screen")
+  T.eq(require("src.core.game4.Records").get(p,12),1,"a hatched Egg is counted")
   T.eq(r.log.asked,"Would you like to nickname the newly hatched TOGEPI?","the cartridge's question")
   T.check(r.log.cry==175 and r.log.fanfare==1188 and r.log.stopped,"cry and fanfare")
   T.eq(r.log.music,74,"the map's song returns")

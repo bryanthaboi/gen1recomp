@@ -162,6 +162,7 @@ function House.fight(game,done)
   for name,rule in pairs(rules) do battle[name]=rule end
   -- lastStand: nobody says anything about their last Pokémon.
   battle.frontier,battle.lastStand=true,true
+  battle.tally=p
   battle.game,battle.audio,battle.hud=game,audio,game.hud
   battle.tile,battle.backdrop,battle.terrain=0,6,9 -- BATTLE_BG_BUILDING_1, TERRAIN_BUILDING
   game.battle=battle

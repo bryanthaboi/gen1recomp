@@ -1,6 +1,7 @@
 -- The three rods, after fishing.c and ItemCheckUseFunc_FishingRod. Whether
 -- something bites is settled before the cast; the rest is what the player sees
 -- and how fast they press A. All times are field updates.
+local Records = require("src.core.game4.Records")
 local Input = require("src.core.Input")
 local Maps = require("src.core.game4.Maps")
 local Actors = require("src.core.game4.Actors")
@@ -174,6 +175,7 @@ function Fishing.start(game,item)
     self.anim=nil
     for _=1,3 do self:tick() end
     game.fishing=nil
+    if hooked then Records.add(game.player,11) end -- src/field/fishing.c:213
     if hooked then game.hooked,events.wild=true,{species,level} end
   end)
   events.thread=self.thread
