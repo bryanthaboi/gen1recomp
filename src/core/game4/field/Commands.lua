@@ -46,6 +46,7 @@ end
 
 local function buffer(s,op,slot,id)
   local p, text = s.p, s.game.dialogue
+  local raw = {plain=true,inks="raw"}
   local value
   if op==190 then value=p.name
   elseif op==191 then value=p.rivalName or ""
@@ -53,10 +54,10 @@ local function buffer(s,op,slot,id)
   elseif op==193 or op==199 or op==845 then
     local mon=p.party[id+1]
     if mon then
-      value=op==199 and mon.nickname or text:message(op==845 and 238 or 237,mon.species)
+      value=op==199 and mon.nickname or text:message(op==845 and 238 or 237,mon.species,nil,raw)
     end
-  elseif itemBank[op] then value=text:message(itemBank[op],id)
-  elseif op==195 then value=text:message(226,id)
+  elseif itemBank[op] then value=text:message(itemBank[op],id,nil,raw)
+  elseif op==195 then value=text:message(226,id,nil,raw)
   elseif op==196 then
     local move=Inventory.move(id)
     if move then value=text:message(750,move) end
