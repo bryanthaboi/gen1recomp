@@ -93,16 +93,16 @@ do
   local pressed = {}
   local ctrl = Controls.new({}, {})
   local b = {
-    mode = "commands", count = 5, cursor = 1, canShift = true, script = true,
+    mode = "moves", count = 4, cursor = 1, canShift = true, script = true,
     press = function(self, key) pressed[#pressed+1] = {key=key, cursor=self.cursor} end,
   }
-  ctrl:tap(b, 128, 10, true)
-  T.same(pressed[#pressed], {key="a", cursor=5}, "dual Shift button selects command 5")
-  ctrl:tap(b, 210, 140, false)
-  T.same(pressed[#pressed], {key="a", cursor=5}, "single Shift button selects command 5")
-  b.canShift, b.count = false, 4
-  ctrl:tap(b, 210, 140, false)
-  T.eq(pressed[#pressed].cursor, 1, "without canShift top bar stays Fight")
+  ctrl:tap(b, 40, 170, true)
+  T.same(pressed[#pressed], {key="a", cursor=5}, "dual Shift button")
+  ctrl:tap(b, 30, 110, false)
+  T.same(pressed[#pressed], {key="a", cursor=5}, "single Shift button")
+  b.canShift, b.canTurn = false, {[3]=2}
+  ctrl:tap(b, 120, 170, true)
+  T.same(pressed[#pressed], {key="a", cursor=6}, "the button that turns to the right")
 
   local fxCalls = {}
   local rec = {draw = function(_, id, age, x, y, scale) fxCalls[#fxCalls+1] = id end}

@@ -63,7 +63,7 @@ end
 -- and opponent variants). Word slots are local to the individual message.
 function Battle:msg(bank,id,...)
   local slots={...}
-  local line=self.data.text:get(bank,id):gsub("{be%x%x:%d+}","")
+  local line=self.data.text:get(bank,id):gsub("{be01:0}\n?",bank==204 and "\f" or ""):gsub("{be%x%x:%d+}","")
   return (line:gsub("{%x+:(%d+)}",function(n) return tostring(assert(slots[tonumber(n)+1])) end))
 end
 
@@ -176,21 +176,63 @@ function Battle:notify(mon,id,effect)
   self:say(phrase(self,id,mon),effect)
 end
 
+-- Overlay 94 0x02205340. The question stays up over its two answers.
+function Battle:ask(question,first,second,cursor)
+  self.question=question
+  self.picks={{label=self:msg(unpack(first))},{label=self:msg(unpack(second))}}
+  local answer=choose(self,"ask",2,cursor)
+  self.question,self.picks=nil,nil
+  return answer==1
+end
+
+local yes,no={16,8},{16,9}
+
+-- Text file 204 parts its longer lines with a wait for a button.
+local function parts(b,id,...)
+  local out={}
+  for page in (b:msg(204,id,...).."\f"):gmatch("([^\f]*)\f") do out[#out+1]=page end
+  return out
+end
+
+local function tell(b,id,effect,...)
+  local list=parts(b,id,...)
+  for i,page in ipairs(list) do if page~="" then say(b,page,i==#list and effect or nil) end end
+end
+
+local function wonder(b,id,...)
+  local list=parts(b,id,...)
+  for i=1,#list-1 do say(b,list[i]) end
+  return b:ask(list[#list],yes,no)
+end
+
+local function replaceMove(b,mon,move)
+  local name=b:label(mon)
+  while true do
+    if wonder(b,4,name,move.name) then
+      b.learning,b.candidate=mon,move
+      local slot=choose(b,"learn",4)
+      b.learning,b.candidate=nil,nil
+      if slot then
+        tell(b,5,nil,name,b:move(mon.moves[slot].id).name)
+        return slot
+      end
+    end
+    if wonder(b,7,name,move.name) then return tell(b,8,nil,name,move.name) end
+  end
+end
+
 local function learn(b,mon,id)
   for _,known in ipairs(mon.moves) do if known.id==id then return end end
   local move=b:move(id)
   local slot=#mon.moves+1
-  if slot>4 then
-    local request=b.data.text:get(204,4):match("^(.-){be01")
-    say(b,(request:gsub("{0102:0}",function() return b:label(mon) end):gsub("{0107:1}",move.name)))
-    b.learning,b.candidate=mon,move
-    slot=choose(b,"learn",4)
-    b.learning,b.candidate=nil,nil
+  local full=slot>4
+  if full then
+    slot=replaceMove(b,mon,move)
     if not slot then return end
   end
   mon.moves[slot]={id=id,pp=move.pp}
   DSHooks.learned(b.game,mon,id)
-  say(b,b:msg(204,3,b:label(mon),move.name),{kind="learn"})
+  tell(b,full and 6 or 3,{kind="learn"},b:label(mon),move.name)
 end
 
 local function levelUp(b,mon)
@@ -502,8 +544,8 @@ local function sendHero(b,mon,reason)
   Rules.enter(b,mon)
 end
 
-local function switch(b,forced)
-  local stuck=not forced and Rules.trapped(b,b.hero) and b.hero or nil
+local function switch(b,forced,free)
+  local stuck=not forced and not free and Rules.trapped(b,b.hero) and b.hero or nil
   local party=b.p.party
   local first=reserve(party,b.hero)
   if not forced then for i,mon in ipairs(party) do if mon==b.hero then first=i end end end
@@ -634,6 +676,13 @@ local function sendFoe(b,index,previous,reason)
     say(b,b:msg(15,1,b:label(b.foe)),{kind="enter",target=b.foe,wild=true})
   end
   Rules.enter(b,b.foe)
+end
+
+-- With the battle style on Shift a trainer's next Pokémon is announced.
+local function announceNext(b,index)
+  if not b.trainer or b.facility or b.p.setStyle or b.hero.hp==0 or not reserve(b.p.party,b.hero) then return end
+  local question=b:msg(15,20,b.class,b.trainer,b:label(b.foes[index])):gsub("{be00:0}","")
+  if b:ask(question,{16,6},{16,7}) then switch(b,false,true) end
 end
 
 local function replaceFoe(b,index,reason)
@@ -818,6 +867,7 @@ local function turn(b)
     say(b,phrase(b,0,b.hero),{kind="faint",target=b.hero})
     if not reserve(b.p.party,b.hero) then return "lose" end
     if b.foe.hp==0 and not reserve(b.foes,b.foe) then break end
+    if b.kind=="wild" and not b:ask(b.message,{16,5},{16,1}) and b:escape() then return "run" end
     switch(b,true)
   end
   while b.foe.hp==0 do
@@ -826,6 +876,7 @@ local function turn(b)
     if b.audio and not nextIndex then b.audio:play(b.theme.win,true) end
     reward(b)
     if nextIndex then
+      announceNext(b,nextIndex)
       replaceFoe(b,nextIndex)
     else
       victory(b)
@@ -921,6 +972,7 @@ function Battle:begin(p,kind,options)
   self.result,self.caught,self.waterSport=nil,false,false
   self.turn,self.attempts,self.hero=1,0,nil
   self.allies,self.enemies,self.picks,self.leveled=nil,nil,nil,{}
+  self.question,self.whole,self.reach,self.canBack,self.canTurn=nil,nil,nil,nil,nil
   self.trickRoom,self.partner,self.format=nil,nil,0
   for _,mon in ipairs(p.party) do if mon.hp>0 then self.hero=mon break end end
   if not self.hero and kind~="tutorial" then
@@ -986,7 +1038,7 @@ end
 
 function Battle:update(dt)
   if not self.mode or self.mode=="done" then return end
-  local panel=self.mode=="commands" or self.mode=="moves"
+  local panel=self.mode=="commands" or self.mode=="moves" or self.mode=="target" or self.mode=="ask"
   self.panel=math.max(0,math.min(8,self.panel+(panel and 60 or -60)*dt))
   self.age=self.age+dt
   local before=self.elapsed
@@ -1068,16 +1120,35 @@ function Battle:press(key)
     resume(self,self.cursor)
     self.showCursor=true
   elseif key=="b" then
-    resume(self,nil)
+    resume(self,self.mode=="ask" and 2 or nil)
     self.showCursor=true
   elseif key=="left" or key=="right" or key=="up" or key=="down" then
     self.showCursor=true
     if self.mode=="commands" then
-      if self.canShift and self.cursor==1 and key=="up" then self.cursor=5
-      elseif self.cursor==5 then
-        if key=="down" then self.cursor=1 end
-      else self.cursor=commands[self.cursor][key] or self.cursor end
+      self.cursor=commands[self.cursor][key] or self.cursor
       return
+    end
+    if self.mode=="target" then
+      self.cursor=Formation.reachFrom(self,key)
+      return
+    end
+    if self.mode=="ask" then
+      self.cursor=(key=="up" or key=="left") and 1 or 2
+      return
+    end
+    if self.mode=="moves" and (self.canShift or self.canTurn) then
+      local left=self.canShift or self.canTurn[2]
+      local right=self.canTurn and self.canTurn[3]
+      local at=self.cursor
+      if at>4 then
+        if key=="up" then self.cursor=math.min(self.count,at==5 and 3 or 4)
+        elseif key=="left" and left then self.cursor=5
+        elseif key=="right" and right then self.cursor=6 end
+        return
+      elseif key=="down" and at+2>self.count then
+        self.cursor=(at%2==0 and right or not left) and 6 or 5
+        return
+      end
     end
     if self.mode=="moves" and not DSHooks.moveGrid(self) then
       if key=="down" then self.cursor=self.cursor%self.count+1
