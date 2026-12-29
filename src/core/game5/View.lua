@@ -73,17 +73,18 @@ local function message(g,lines,limit)
   local field=g.background=="field"
   local x=field and 16 or 12
   local age=limit and g.pageAt and floor((g.time-g.pageAt)*60+1e-6) or 8
-  if g.mode=="closeText" then age=math.max(0,3-floor((g.time-g.since)*60+1e-6)) end
-  -- ov021 TALKMSGWIN_UpdateBalloon opens in eighths from the speaker's
-  -- position. Only spoken messages have this motion.
+  if g.mode=="closeText" then age=math.max(0,7-floor((g.time-g.since)*60+1e-6)) end
+  -- ov021 TALKMSGWIN_UpdateBalloon opens in quarters from the speaker's
+  -- position, two frames each. Only spoken messages have this motion.
   if g.mode=="closeText" and not sx then return end
+  local growing
   if sx and not g.scrollFrom and age<8 then
-    if age==0 then return end
+    if age<=0 then return end
     lg.push()
     lg.translate(sx,sy)
-    lg.scale(age/8)
+    lg.scale(math.ceil(age/2)/4)
     lg.translate(-sx,-sy)
-    limit=0
+    limit,growing=0,true
   end
   if system then
     lg.setColor(0,0,0,0.74)
@@ -100,7 +101,7 @@ local function message(g,lines,limit)
       lg.setColor(251/255,251/255,251/255)
       lg.polygon("fill",sx,sy,base-10,y,base+10,y)
     end
-    frame(g,0,top,256,48,g.mode~="name")
+    frame(g,0,top,256,48,g.mode~="name" and not growing)
   end
   if sx and not g.scrollFrom and age<8 then lg.pop() return end
   if g.scrollFrom and age<4 then
