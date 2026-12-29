@@ -37,6 +37,10 @@ love.filesystem.write("mods/probe/main.lua",[[
   for _,name in ipairs({"roamer.moved","roamer.encountered"}) do
     mod.events:on(name,function(ev) out.events[#out.events+1]={name=name,ev=ev} end)
   end
+  mod.hooks:wrap("shiny.roll",function(nextLink,ctx)
+    if out.shiny then return out.shiny(nextLink,ctx) end
+    return nextLink(ctx)
+  end)
   mod.hooks:wrap("encounter.fishing",function(nextLink,rod,map,list)
     out.cast={rod=rod,map=map,list=list}
     if out.answer then return out.answer(nextLink,rod,map,list) end
@@ -100,4 +104,15 @@ local act=Actions.actions(game)[1]
 T.same({act.id,act.label,act.rods[1].id},{"fish","FISH","SUPER_ROD"},"the rod is a field action")
 T.eq(act.use({rod="OLD_ROD"}),nil,"another rod isn't there")
 Fishing.spot=spot
+
+local Identity=require("src.core.game5.Identity")
+probe.shiny=function(nextLink,ctx) probe.ctx=ctx return true end
+local wild=Identity.wild(game.battle,p,504,12)
+T.eq(wild.shiny,true,"shiny.roll makes a wild one shiny")
+T.same({probe.ctx.species,probe.ctx.level,probe.ctx.personality,#probe.ctx.ivs},{"PATRAT",12,wild.pid,6},"and knows who it is")
+T.eq(Identity.gift(game.battle,p,504,12).shiny,true,"a gift too")
+probe.shiny=function() return false end
+T.eq(Identity.gift(game.battle,p,504,12,nil,{mode=1}).shiny,nil,"or never")
+probe.shiny=nil
+T.eq(Identity.gift(game.battle,p,504,12,nil,{mode=1}).shiny,true,"the cartridge's own rule stays")
 T.finish("Black mod encounters")

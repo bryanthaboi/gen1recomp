@@ -37,7 +37,7 @@ local EXPECT = {
   { "events", "roamer.moved", set(GEN2, GEN3, DS) },
   { "events", "roamer.encountered", set(GEN2, GEN3, DS) },
   { "hooks", "breeding.compatibility", set(GEN2, GEN3, DS) },
-  { "hooks", "shiny.roll", set(GEN2, GEN3, HG) },
+  { "hooks", "shiny.roll", set(GEN2, GEN3, DS) },
   { "hooks", "gender.roll", set(GEN2, GEN3, DS) },
   { "hooks", "held_item.trigger", set(GEN2, GEN3, DS) },
   { "events", "battle.started", ALL },
