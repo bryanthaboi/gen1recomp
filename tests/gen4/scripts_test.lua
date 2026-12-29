@@ -117,6 +117,18 @@ settle()
 T.check(again and p.money==1057,"onDone can queue the next one")
 finished("the next one")
 
+-- Rows and words of a mod's own.
+local own={}
+game.data.tokens={CLOCK=function(g) return g==game and 12 or nil end}
+game.data.commands={add=function(ctx,a,b) own.sum,own.game=a+b,ctx.game ctx.lastCheck=a<b end,
+  hop={fn=function() return "over" end}}
+run({{"add",1,2},{"jump_if_false","end"},{"hop"},{"give_money",9},{"label","over"},{"text","It is {CLOCK} {NOON}"}})
+finished("rows of a mod's own")
+T.check(own.sum==3 and own.game==game,"with their values")
+T.check(p.money==1057,"a row can jump")
+T.check(text(pages[1]):find("It is 12 {NOON}",1,true),"words are filled in: "..text(pages[1]))
+game.data.tokens,game.data.commands=nil,nil
+
 run({{"warp","GOLDENROD",352,370,"left"},{"warp",center,8,13,"up"},{"move_player","down",2},{"face_player_dir","right"}})
 finished("warp and walk")
 T.same({p.map,p.x,p.z,p.dir},{185,8,15,"right"},"the player's place")

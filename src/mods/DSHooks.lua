@@ -16,6 +16,23 @@ function DSHooks.owner(p)
   if game and game.player == p then return game end
 end
 
+function DSHooks.tokens(text, game)
+  game = game or DSHost.game()
+  local tokens = game and game.data and game.data.tokens
+  if not tokens then return text end
+  return (text:gsub("{([%a_][%w_]*)}", function(name)
+    if not tokens[name] then return nil end
+    local ok, value = pcall(tokens[name], game)
+    return ok and value ~= nil and tostring(value) or nil
+  end))
+end
+
+function DSHooks.matchup(attacker, defender)
+  local game = DSHost.game()
+  local words = game and game.cart and game.cart.words
+  return words and words.matchups and words.matchups[attacker * 32 + defender]
+end
+
 local function generation(game) return game.mods.generation end
 local function named(game, kind, number)
   return number and DSRecords.id(number, kind, generation(game), game.data) or nil

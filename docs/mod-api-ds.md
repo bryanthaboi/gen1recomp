@@ -122,7 +122,7 @@ end
 
 | Surface or feature | HeartGold · Gen 4 | Black · Gen 5 |
 | --- | --- | --- |
-| `content` | `strings`, `screens`, `render_pipelines` | Same |
+| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters`, `type_chart`, `growth_rates`, `text`, `map_songs`, `music`, `sfx`, `cries`, `icons`, `commands`, `tokens`, [`render_pipelines`](#render-pipelines) | Same |
 | [`mod.ui`](#mod-screens) | Every widget, `push` and the list helpers | Same |
 | [`world`](#world-calls) | Every call except `replaceBlock` and `activeBlockAt` | Same |
 | `battle` | `snapshot`, limited `submit` | Same |
@@ -131,12 +131,87 @@ end
 | [Engine events](#events) | 53 | 50 |
 | [Hooks](#hooks) | 73 | 69 |
 
-Only the shared UI string catalog, [mod screens](#mod-screens) and [render pipelines](#render-pipelines)
-are writable through `mod.content`.
-For example, `mod.content.strings:override("BACK", "EXIT")` changes
-controls that use that string. Cartridge dialogue, species, moves, items,
-encounters, scripts and imported graphics have no DS content registry.
+`mod.content.strings:override("BACK", "EXIT")` changes controls that use that
+string. Cartridge dialogue, trainers, encounters and scripts have no DS
+content registry yet.
 The Gen 1 checkpoint API does not capture DS games.
+
+### Species, moves and items
+
+`mod.content.pokemon`, `moves` and `items` read the records of the player's own
+cartridge under the same IDs and field names as in Gen 1 to 3. `patch` and
+`override` change them for every part of the game that reads them. The cached
+cartridge data on disk stays as it was.
+
+```lua
+mod.content.moves:patch("TACKLE", { power = 60, type = "FIRE" })
+mod.content.pokemon:patch("CYNDAQUIL", {
+  baseStats = { speed = 90 },
+  learnset = { __append = { { level = 7, move = "SURF" } } },
+})
+mod.content.items:patch("POTION", { price = 100 })
+```
+
+- A new name changes what the player reads. The ID stays the same.
+- The cartridge has a fixed number of records, so `register` for a new ID and
+  `remove` return `nil` and a reason. So does a value the cartridge has no
+  place for, such as a move effect it doesn't know.
+- `effect` takes the IDs of Gen 1 to 3. Effects that are new since then read as
+  `native:4:<number>` or `native:5:<number>` and can be given to other moves.
+- `tmhm` lists moves that a machine teaches. The machines themselves are fixed.
+- `dexEntry` has `kind`, `height` and `weight`, and in HeartGold `text`.
+  HeartGold can change only `kind` and `text`, Black only `height` and `weight`.
+- Black counts prices in tens. HeartGold also has `tossable` for items.
+- Changes to a species apply to its first form.
+- A save keeps working when such a mod is added or removed. HP, PP and
+  experience are brought into the range of the species and moves as they are now.
+
+### Trainers and wild encounters
+
+`mod.content.trainers` and `encounters` work the same way.
+
+```lua
+mod.content.trainers:patch("20", {
+  name = "Kite",
+  parties = { { { species = "PIDGEOTTO", level = 14, item = "ORAN_BERRY" } } },
+})
+mod.content.encounters:patch("BELL_TOWER_2F", { grass = { rate = 30 } })
+```
+
+- A trainer's ID is its number as text, as in Gen 3, with one party of 1 to 6
+  Pokemon. `name`, `partyNames`, `baseMoney` and `parties` can change. `native`
+  has the class, items and whether it is a double battle.
+- A Pokemon without `moves` knows the last four its level gives it. One that
+  keeps its place and species also keeps its form, ability and gender.
+- Encounters go by map ID, such as `ZONE_170` in Black. Maps that share a table
+  on the cartridge change together. `native.bank` tells which do.
+- The number of slots and the chance of each are fixed.
+- HeartGold has `grass`, `water`, `rocks` and `fishing`. `grass.times` has
+  `MORN`, `DAY` and `NITE`, which share one rate and one level per slot. `fishing`
+  has five slots for each of the three rods in a row. Its rate reads as the Old
+  Rod's, and a new one counts for all three.
+- Black has `grass`, for the whole year. The game doesn't use the cartridge's
+  tables for water and fishing yet, so they aren't listed.
+- Swarms, the Safari Zone, the Bug-Catching Contest and Black's dark grass keep
+  their own tables.
+
+### Text, sound and rules
+
+| Registry | IDs and values |
+| --- | --- |
+| `text` | A message of the cartridge by bank and number, such as `"750:10"`. Black's story text is `"story:44:0"`. HeartGold writes names and numbers as `{0}`, `{1}` and so on, Black as `{0100:0}`. Read a message first and keep the marks you need |
+| `tokens` | A word of your own for text that a mod wrote. `tokens:register("CLOCK", fn)` fills in `{CLOCK}` with `fn(game)` |
+| `commands` | A row of your own for `queueScript`. The function gets the script's `ctx` and the values of the row, and may return a label to jump to |
+| `type_chart` | `"FIRE>WATER"` with a `multiplier` in tenths, 0 to 80. New types aren't possible |
+| `growth_rates` | The six curves of the cartridge under their IDs from Gen 3. `expForLevel(level)` has to grow for levels 1 to 100 |
+| `music`, `sfx` | `{file = path}`, under a name of your own or the cartridge's sequence number as text, such as `"1117"`. `music` also takes a `loopFile` to play after the first time through |
+| `cries` | By species: `{file = path}`, or `{base = "RATTATA"}` for the cry of another one |
+| `map_songs` | By map ID: a sequence number or the name of a song from `music`. Black plays it in every season. A song the story puts on comes first in HeartGold |
+| `icons` | By species: a picture, or a table with `image`. Two frames stand one above the other |
+
+Names from `music` and `sfx` work in script rows and in the `music.select` hook,
+and events use them too. Game Boy `chip` and `program` songs don't play on these
+two games.
 
 ## Events
 

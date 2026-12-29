@@ -389,8 +389,8 @@ local XG_FAMILIES = {
   [2] = { gold = true, silver = true, crystal = true },
   [3] = { firered = true, leafgreen = true, emerald = true, ruby = true, sapphire = true },
 }
-XG_FAMILIES[4] = { heartgold = true }
-XG_FAMILIES[5] = { black = true }
+XG_FAMILIES[4] = { heartgold = true, soulsilver = true }
+XG_FAMILIES[5] = { black = true, white = true }
 FakeRelay.XG_FAMILIES = XG_FAMILIES
 local XG_LEVEL_GENS = { 3, 5 }
 local XG_DEX = { [1] = { 151, 165 }, [2] = { 251, 251 }, [3] = { 386, 354 } }

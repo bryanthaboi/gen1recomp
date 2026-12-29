@@ -71,7 +71,7 @@ end
 local aliases = {bedroom=true,home=true,bianca=true,lab=true,town=true,route=true}
 local directions = {up=true,down=true,left=true,right=true}
 local switches = {"potionGift","townMap","noScene","setStyle","noIrSave","cgear","relocator",
-  "dexUpgrade","nationalDex"}
+  "dexUpgrade","nationalDex","cycling"}
 
 local function location(p,field,legacy)
   if not word(p.x) or not directions[p.dir] then return false end
@@ -189,6 +189,22 @@ function Profile.valid(p,field,battle)
   return result==true,reason
 end
 
+local function refit(value,data,seen)
+  if type(value)~="table" or seen[value] then return end
+  seen[value]=true
+  if integer(value.id,1,649) and integer(value.level,1,100) and integer(value.maxHp,1,65535)
+      and type(value.hp)=="number" and type(value.exp)=="number" and type(value.moves)=="table" then
+    local max,exp=data:stat(value,1),data:personal(value.id,value.form).exp
+    if max~=value.maxHp then
+      if value.hp>0 then value.hp=math.max(1,math.min(max,math.ceil(value.hp*max/value.maxHp))) end
+      value.maxHp=max
+    end
+    value.exp=math.max(exp[value.level],math.min(value.exp,(exp[value.level+1] or exp[100]+1)-1))
+    for _,move in ipairs(value.moves) do move.pp=math.min(move.pp,data:move(move.id).pp) end
+  end
+  for _,child in pairs(value) do refit(child,data,seen) end
+end
+
 -- Operate only on a decoded copy. Never repair an invalid save by filling in
 -- missing current fields or writing defaults over its original bytes.
 function Profile.restore(p,field,battle)
@@ -204,6 +220,9 @@ function Profile.restore(p,field,battle)
     for _,mon in ipairs(p.party) do p.caught[tostring(mon.id)]=true end
     require("src.core.game5.script.Opening").sync(p)
   end
+  local cart=battle and battle.data and battle.data.cart
+  if p.contentEdited or cart and cart.edits then pcall(refit,p,battle.data,{}) end
+  p.contentEdited=nil
   local accepted,reason=Profile.valid(p,field,battle)
   if not accepted then return nil,reason or "damaged" end
   return require("src.core.game5.script.Opening").restore(p)
