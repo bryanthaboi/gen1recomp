@@ -177,6 +177,8 @@ local function valid(p,field,battle,legacy)
   return location(p,field,legacy)
 end
 
+function Profile.member(mon,battle) return member(mon,battle)==true end
+
 -- A bad member or out-of-range zone may also be rejected by the cart reader.
 function Profile.valid(p,field,battle)
   local ok,result,reason=pcall(valid,p,field,battle,false)

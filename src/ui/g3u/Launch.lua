@@ -6,13 +6,16 @@ Launch.PRESENTERS = {
   [1] = "src.ui.g3u.Gen1Screen",
   [2] = "src.ui.g3u.Gen2Facade",
   [3] = "src.ui.g3u.Gen3Presenter",
+  [4] = "src.ui.g3u.DSPresenter",
+  [5] = "src.ui.g3u.DSPresenter",
 }
 
 Launch.NATIVE_WAIT = 60
 
 local function version(game)
   local GameVersion = require("src.core.GameVersion")
-  return (game and game.save and game.save.version) or GameVersion.get()
+  return (game and type(game.save) == "table" and game.save.version)
+    or (game and type(game.player) == "table" and game.player.version) or GameVersion.get()
 end
 
 local function once(fn)
@@ -203,7 +206,7 @@ Launch.RESULT_TEXT = {
 }
 
 function Launch.resultText(gen, result)
-  local set = Launch.RESULT_TEXT[gen == 3 and 3 or "gb"]
+  local set = Launch.RESULT_TEXT[gen >= 3 and 3 or "gb"]
   if type(result) == "string" then return set[result] or set.error end
   if type(result) ~= "table" then return set.error end
   local why = result.why

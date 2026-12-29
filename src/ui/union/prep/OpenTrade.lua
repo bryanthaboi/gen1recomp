@@ -10,6 +10,8 @@ Open.RENDERERS = {
   [1] = "src.ui.union.prep.Gen1TradePrep",
   [2] = "src.ui.union.prep.Gen2TradePrep",
   [3] = "src.ui.union.prep.Gen3TradePrep",
+  [4] = "src.ui.union.ds.TradePrep",
+  [5] = "src.ui.union.ds.TradePrep",
 }
 
 local TEXT = {

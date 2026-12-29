@@ -71,7 +71,7 @@ end
 function Participant.badgeDigit(p)
   if type(p) ~= "table" then return nil end
   local gen = tonumber(p.gen)
-  if gen == 1 or gen == 2 or gen == 3 then return gen end
+  if gen and gen % 1 == 0 and gen >= 1 and gen <= 5 then return gen end
   return nil
 end
 
@@ -91,7 +91,7 @@ function Participant.same(a, b)
   if (ca == nil) ~= (cb == nil) then return false end
   if ca and (ca.proto ~= cb.proto or ca.policy ~= cb.policy) then return false end
   if ca then
-    for gen = 1, 3 do
+    for gen = 1, 5 do
       local la, lb = ca.gens[tostring(gen)], cb.gens[tostring(gen)]
       if (la == nil) ~= (lb == nil) then return false end
       if la then

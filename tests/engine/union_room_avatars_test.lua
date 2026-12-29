@@ -325,7 +325,8 @@ do
   for _ = 1, 100 do Badge.draw(10, 10, 1, 1, 2) end
   Badge.draw(10, 10, 2, 1, 2)
   T.eq(Badge.builds(), 2, "badge images are built once per digit and style")
-  T.check(not Badge.draw(0, 0, 4, 1), "only 1, 2 and 3 have badges")
+  T.check(Badge.draw(0, 0, 4, 4) and Badge.draw(0, 0, 5, 5), "4 and 5 have badges")
+  T.check(not Badge.draw(0, 0, 6, 1), "no badge past 5")
 end
 
 local function cacheRoot(version)
