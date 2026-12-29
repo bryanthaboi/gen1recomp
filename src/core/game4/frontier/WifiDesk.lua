@@ -39,7 +39,7 @@ local columns = {[13]={1,5,6},[14]={1,0,1},[15]={2,8,9},[16]={2,3,4}}
 local answersAt = {{128,72},{128,120}}
 local answersTouched = {{3,50,251,92},{3,99,251,140}}
 
--- src/nintendo_wfc_connect.c:2319
+-- src/nintendo_wfc_connect.c:2323
 local function neighbor(self,key,way)
   local to=neighbors[key][way]
   local column=columns[to]
@@ -48,7 +48,7 @@ local function neighbor(self,key,way)
   return to
 end
 
--- src/nintendo_wfc_connect.c:2355
+-- src/nintendo_wfc_connect.c:2350
 local function entered(input,digit)
   local sum,started=0,false
   for i=1,3 do
