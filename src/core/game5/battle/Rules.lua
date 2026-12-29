@@ -3,6 +3,7 @@
 local Types=require("src.core.game4.battle.Types")
 local Gear=require("src.core.game5.battle.Gear")
 local DSHooks=require("src.mods.DSHooks")
+local DSStatus = require("src.mods.DSStatus")
 local dice=require("src.core.game5.battle.Random").dice
 local Rules={}
 local Moves
@@ -46,6 +47,7 @@ function Rules.multiplier(b,move,target,source)
   return factor
 end
 
+local statNames={nil,"attack","defense","speed","spAtk","spDef"}
 function Rules.stat(b,mon,i)
   local stage=b.stages[mon][i] or 0
   local raw=b.data:stat(mon,i)
@@ -65,7 +67,7 @@ function Rules.stat(b,mon,i)
     elseif mon.status==4 then value=floor(value/2) end
   elseif i==5 and item==125 then value=floor(value*1.5)
   elseif i==3 and ability==63 and mon.status then value=floor(value*1.5) end
-  return max(1,Gear.stat(b,mon,i,value))
+  return max(1,DSStatus.penalty(mon,statNames[i],Gear.stat(b,mon,i,value)))
 end
 
 function Rules.priority(b,mon,move)
@@ -130,6 +132,7 @@ end
 
 local function clear(mon)
   mon.status,mon.sleepTurns=nil,nil
+  DSStatus.cure(mon)
 end
 function Rules.berry(b,mon)
   if mon.hp<=0 then return end
@@ -156,7 +159,7 @@ local function afflict(b,mon,kind,move,source)
     stages.confused=dice(1,4)
     b:notify(mon,345)
   elseif kind>=1 and kind<=5 then
-    if mon.status or ability==prevent[kind] or kind==2 and ability==72
+    if mon.status or DSStatus.of(mon) or ability==prevent[kind] or kind==2 and ability==72
       or kind==3 and is(b,mon,14) or kind==4 and is(b,mon,9)
       or kind==5 and (is(b,mon,3) or is(b,mon,8)) then return false end
     mon.status=kind==5 and move.minTurns==15 and 6 or kind
@@ -178,8 +181,15 @@ end
 Moves=require("src.core.game5.battle.MoveEffects")(Rules,afflict,is)
 function Rules.guarded(b,mon) return Moves.side(b,mon).safeguard~=nil end
 
+local function bound(b,mon,early)
+  local can,texts=DSStatus.beforeMove(b,mon,early)
+  for _,text in ipairs(texts or {}) do b:say(text) end
+  return not can
+end
+
 function Rules.canAct(b,mon)
   local s=b.stages[mon]
+  if bound(b,mon,true) then return false end
   if mon.status==2 then
     if (mon.sleepTurns or 0)>0 then
       mon.sleepTurns=mon.sleepTurns-1
@@ -208,7 +218,7 @@ function Rules.canAct(b,mon)
       end
     end
   end
-  return true
+  return not bound(b,mon,false)
 end
 
 local statIndex={2,3,5,6,4,7,8}
@@ -300,6 +310,8 @@ function Rules.residual(b,mon)
       Rules.berry(b,mon)
     end
   end
+  for _,text in ipairs(DSStatus.residual(b,mon)) do b:say(text) end
+  Rules.berry(b,mon)
   if mon.hp>0 and (item==100 or item==101) then afflict(b,mon,item==100 and 5 or 4,{minTurns=15}) end
 end
 

@@ -2,6 +2,7 @@ local DSHooks = require("src.mods.DSHooks")
 local DSHost = require("src.mods.DSHost")
 local DSMechanics = require("src.mods.DSMechanics")
 local DSRecords = require("src.mods.DSRecords")
+local DSStatus = require("src.mods.DSStatus")
 local Logger = require("src.core.Logger")
 local DSBattle = {}
 local registry, word = DSMechanics.registry, DSMechanics.word
@@ -11,35 +12,7 @@ local function playing(b)
   if game and not b.tutorialMode and b.kind ~= "tutorial" and DSHooks.live(game) then return game end
 end
 
-local function nameOf(b, mon) return b.label and b:label(mon) or mon.name end
-local function sideOf(game, mon)
-  return (select(2, DSRecords.place(mon, game.mods.generation, game.data)))
-end
-
-local views = setmetatable({}, { __mode = "k" })
-local natives = setmetatable({}, { __mode = "k" })
-function DSBattle.view(b, game, mon)
-  if not mon then return nil end
-  local list = views[b] or setmetatable({}, { __mode = "k" })
-  views[b] = list
-  if not list[mon] then
-    local extra = { mon = function() return mon end, name = function() return nameOf(b, mon) end,
-      side = function() return sideOf(game, mon) end }
-    list[mon] = setmetatable({}, { __newindex = mon, __index = function(_, key)
-      if extra[key] then return extra[key]() end
-      return mon[key]
-    end })
-    natives[list[mon]] = mon
-  end
-  return list[mon]
-end
-local function native(who) return who and (natives[who] or who) end
-
-local function texts(rows)
-  local out = {}
-  for i, text in ipairs(type(rows) == "table" and rows or {}) do out[i] = tostring(text) end
-  return out
-end
+local nameOf, sideOf, native, texts = DSStatus.name, DSStatus.side, DSStatus.native, DSStatus.texts
 
 function DSBattle.effect(b, move)
   local game = playing(b)
@@ -62,7 +35,7 @@ local function context(b, game, record, id, port)
     return ok and found or nil
   end
   return { battle = b, data = game.data, rng = DSHooks.rng(b), record = record, move = view,
-    user = DSBattle.view(b, game, port.user), target = DSBattle.view(b, game, port.target),
+    user = DSStatus.view(b, game, port.user), target = DSStatus.view(b, game, port.target),
     moveInst = { id = view.id, pp = 1 }, isCalled = port.called == true,
     field = setmetatable({ weather = b.weather }, { __index = b.field or b }),
     displayName = function(who) return nameOf(b, native(who)) end,
@@ -83,7 +56,10 @@ local function context(b, game, record, id, port)
     inflict = function(who, status, opts)
       return DSBattle.inflict(b, game, native(who), status, opts or {}, port)
     end,
-    cure = function(who) port.cure(native(who)) end,
+    cure = function(who)
+      port.cure(native(who))
+      DSStatus.cure(native(who))
+    end,
     changeStage = function(who, stat, delta)
       stat = STATS[stat] or stat
       if not KNOWN[stat] then error("unknown stat " .. tostring(stat), 0) end
@@ -117,9 +93,11 @@ function DSBattle.run(b, record, id, game, port)
 end
 
 local STATUS = { SLP = "sleep", PSN = "poison", BRN = "burn", FRZ = "freeze", PAR = "paralyze", TOX = "toxic" }
-function DSBattle.inflict(_, _, mon, status, opts, port)
+function DSBattle.inflict(b, game, mon, status, opts, port)
   if not mon or mon.hp <= 0 then return landed(false) end
-  return landed(STATUS[status] and port.inflict(mon, STATUS[status], opts))
+  if STATUS[status] then return landed(port.inflict(mon, STATUS[status], opts)) end
+  if opts.secondary and port.covered(mon) then return landed(false) end
+  return DSStatus.inflict(b, game, mon, status, opts, port.user) or landed(false)
 end
 
 return DSBattle

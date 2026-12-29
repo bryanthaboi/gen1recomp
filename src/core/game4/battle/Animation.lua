@@ -1,5 +1,6 @@
 -- Timeline shared by battle input, the renderer and the native sound player.
 -- The result of a command is rolled once. Displayed HP catches up on impact.
+local Ailments = require("src.core.game4.battle.Ailments")
 local Chatot = require("src.core.game4.Chatot")
 local Portrait=require("src.core.game4.battle.Portrait")
 local Forms=require("src.core.game4.Forms")
@@ -431,7 +432,7 @@ end
 -- The condition beside the HP bar. A new one appears once its message is out.
 function Animation.status(b,mon)
   local held=shown(b,mon)
-  if not held then return mon.status end
+  if not held then return Ailments.shown(mon) end
   if b.printer and not b.printer.done then return held.was end
   return held.status
 end
@@ -611,7 +612,7 @@ function Animation.morph(b,mon,from,returning)
     mon.volatile.shape=floor(from/1000)
     if doll then
       swap(true,false)
-      b.held[mon]={hp=mon.hp,status=mon.status,doll=false}
+      b.held[mon]={hp=mon.hp,status=Ailments.shown(mon),doll=false}
     end
     mon.volatile.shape=now
     a.morph={mon=mon,from=from,at=a.length}

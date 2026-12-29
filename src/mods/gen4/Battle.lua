@@ -5,6 +5,7 @@ local Damage = require("src.core.game4.battle.Damage")
 local Data = require("src.core.game4.battle.Data")
 local DSBattle = require("src.mods.DSBattle")
 local Types = require("src.core.game4.battle.Types")
+local Wards = require("src.core.game4.battle.Wards")
 local Battle = {}
 
 local STATS = { spAtk = "specialAttack", spDef = "specialDefense" }
@@ -28,7 +29,7 @@ local function port(a, say)
       if not own then a.mirror = { mon, a.user } end
       return true
     end,
-    cure = Ailments.cure,
+    cure = Ailments.cure, covered = Wards.covers,
     stage = function(mon, stat, delta)
       local line, moved = Change(a, mon, STATS[stat] or stat, delta)
       say(unpack(line, 1, 4))

@@ -122,7 +122,7 @@ end
 
 | Surface or feature | HeartGold · Gen 4 | Black · Gen 5 |
 | --- | --- | --- |
-| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters`, `type_chart`, `growth_rates`, `text`, `map_songs`, `music`, `sfx`, `cries`, `icons`, `commands`, `tokens`, `balls`, `item_effects`, `evolution_methods`, `move_effects`, [`render_pipelines`](#render-pipelines) | Same |
+| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters`, `type_chart`, `growth_rates`, `text`, `map_songs`, `music`, `sfx`, `cries`, `icons`, `commands`, `tokens`, `balls`, `item_effects`, `evolution_methods`, `move_effects`, `statuses`, [`render_pipelines`](#render-pipelines) | Same |
 | [`mod.ui`](#mod-screens) | Every widget, `push` and the list helpers | Same |
 | [`world`](#world-calls) | Every call except `replaceBlock` and `activeBlockAt` | Same |
 | `battle` | `snapshot`, limited `submit` | Same |
@@ -283,6 +283,33 @@ mod.content.moves:patch("TACKLE", { effect = "CHILL" })
   are those of the game's own battle.
 - `anim(id)` shows the pictures of another move. The number of pictures a move
   has is fixed.
+
+### Statuses
+
+```lua
+mod.content.statuses:register("CURSE", {
+  label = "CRS",
+  residual = function(battler, rng, battle)
+    battler.mon.hp = math.max(0, battler.mon.hp - 10)
+    return { battler.name .. " is hurt by its curse!" }
+  end,
+  cureOnSwitch = true,
+})
+```
+
+- `ctx.inflict(who, id, opts)` of a move effect gives one to a Pokemon. The
+  cartridge's own go by `SLP`, `PSN`, `BRN`, `FRZ`, `PAR` and `TOX`, and are
+  fixed. A Pokemon has only one at a time, from the cartridge or from a mod.
+- The fields are those of Gen 3: `canInflict`, `onInflict`, `beforeMove`,
+  `beforeMovePriority`, `residual`, `catchBonus`, `statPenalty`, `cureOnSwitch`,
+  `label` and `hudLabel`. `shakeBonus` does nothing.
+- One without `cureOnSwitch` stays with its Pokemon until the battle ends. None
+  is ever written to the save.
+- Rest and a trainer's medicine cure them, and in HeartGold also Heal Bell and
+  Natural Cure. Medicine from the Bag and Berries don't.
+- `hudLabel` or `label` stands beside the HP bar, up to four letters.
+- Abilities and moves that ask for a status, such as Guts, only count the
+  cartridge's own.
 
 ## Events
 

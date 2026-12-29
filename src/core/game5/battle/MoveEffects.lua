@@ -364,6 +364,7 @@ function M.status(b,source,target,move)
   elseif e==37 then
     if source.status==2 or source.hp>=source.maxHp or s.healBlock
       or Rules.ability(b,source)==15 or Rules.ability(b,source)==72 then return false end
+    Rules.cure(b,source)
     source.status,source.sleepTurns=2,2
     Rules.heal(b,source,source.maxHp)
     Rules.berry(b,source)

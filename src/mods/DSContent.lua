@@ -5,7 +5,7 @@ DSContent.NAMES = { pokemon = "dsPokemon", moves = "dsMoves", items = "dsItems",
   trainers = "dsTrainers", encounters = "dsEncounters", type_chart = "dsTypeChart",
   growth_rates = "dsGrowthRates", text = "dsText", map_songs = "dsMapSongs", icons = "dsIcons" }
 DSContent.OWN = { music = true, sfx = true, cries = true, item_effects = true, evolution_methods = true,
-  move_effects = true,
+  move_effects = true, statuses = true,
   balls = function(ctx, id)
     if not ctx:codec().isBall(ctx:number("item", id)) then DSContent.refuse(id .. " isn't a Ball") end
   end }

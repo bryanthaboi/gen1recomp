@@ -22,6 +22,7 @@ local Wards = require("src.core.game4.battle.Wards")
 local Words = require("src.core.game4.battle.Words")
 local DSHooks = require("src.mods.DSHooks")
 local ModBattle = require("src.mods.gen4.Battle")
+local DSStatus = require("src.mods.DSStatus")
 local floor, max, min = math.floor, math.max, math.min
 
 local Rules = {
@@ -67,6 +68,12 @@ end
 local function stopped(user,random,move,lines,battle)
   local volatile,effect=user.volatile,Effects.of(move)
   local function say(...) lines[#lines+1]={...} end
+  local function bound(early)
+    local can,texts=DSStatus.beforeMove(battle,user,early)
+    local last=not can and (table.remove(texts) or "")
+    for _,text in ipairs(texts or {}) do say(text,{text=text},user) end
+    return last
+  end
   if user.status=="sleep" and Carry.noise(user) then
     Ailments.cure(user)
     say("The uproar woke up "..user.name.."!",305,user)
@@ -86,6 +93,8 @@ local function stopped(user,random,move,lines,battle)
       say(user.name.." thawed out!",114,user)
     elseif not (effect and effect.thaws) then return " is frozen.",111 end
   end
+  local why=bound(true)
+  if why then return why,{text=why} end
   if Abilities.loafs(user,battle) then return " is loafing around!",832 end
   if Carry.recharges(user) then return " must recharge!",360 end
   if volatile.flinch then
@@ -120,6 +129,8 @@ local function stopped(user,random,move,lines,battle)
     say(user.name.." is in love with "..love.name.."!",Words.pair(165,user,love),user)
     if random(2)==1 then return " is immobilized by love.",172 end
   end
+  why=bound(false)
+  if why then return why,{text=why} end
   if user.status=="freeze" then
     user.status=nil
     say(user.name.." was defrosted!",{id=117,names={user.name,move.name},of=user},user)
@@ -132,7 +143,7 @@ function Rules.statusCheck(user,random,move,lines,battle)
   local why,reason,name,rest=stopped(user,random,move,lines or {},battle)
   if not why then return nil end
   Carry.stop(user)
-  return user.name..why,reason,name,rest
+  return type(reason)=="table" and why or user.name..why,reason,name,rest
 end
 
 -- The attack didn't land. miss is what that does to the user.
@@ -200,8 +211,7 @@ local function lent(a,move)
   if move.power~=own.power then a.power=max(0,floor(a.power*move.power/max(1,own.power))) end
   if move.category~=own.category then
     a.special=move.category==1
-    a.attack=a.user[a.special and "specialAttack" or "attack"]
-    a.defense=a.target[a.special and "specialDefense" or "defense"]
+    Damage.basis(a)
   end
   if move.type~=own.type then a.kind,a.multiple=move.type,Types.multiplier(move.type,a.target,a.user) end
   a.move=move
@@ -411,7 +421,7 @@ function Rules.attack(user,target,m,random,weather)
   function a.now()
     local at={hits=#a.dealt,seen={}}
     -- Magic Coat and Snatch bring in others along the way.
-    for _,mon in ipairs({user,target,a.user,a.target}) do at.seen[mon]={hp=mon.hp,status=mon.status} end
+    for _,mon in ipairs({user,target,a.user,a.target}) do at.seen[mon]={hp=mon.hp,status=Ailments.shown(mon)} end
     return at
   end
   function a.say(...)

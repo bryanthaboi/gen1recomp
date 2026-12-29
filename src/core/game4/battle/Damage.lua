@@ -3,6 +3,7 @@ local Abilities = require("src.core.game4.battle.Abilities")
 local Field = require("src.core.game4.battle.Field")
 local HeldItems = require("src.core.game4.battle.HeldItems")
 local Types = require("src.core.game4.battle.Types")
+local DSStatus = require("src.mods.DSStatus")
 local DSHooks = require("src.mods.DSHooks")
 local Damage = {}
 local floor, max, min = math.floor, math.max, math.min
@@ -81,6 +82,12 @@ function Damage.critical(a)
   return DSHooks.crit(a.battle,user,a.move,stage>0,roll)
 end
 
+function Damage.basis(a)
+  local attack,defense=a.special and "specialAttack" or "attack",a.special and "specialDefense" or "defense"
+  a.attack=DSStatus.penalty(a.user,attack,a.user[attack])
+  a.defense=DSStatus.penalty(a.target,defense,a.target[defense])
+end
+
 -- Fills in a.special, a.kind, a.attack, a.defense and a.power for one hit.
 -- a.element is a type that only counts for the strength. Returns
 -- false and the message when the effect's power says it fails.
@@ -90,8 +97,7 @@ function Damage.ready(a)
   a.special=a.move.category==1
   -- Struggle has the strength of a Normal move, though it has no type.
   a.kind=a.element or not a.move.key and 0 or a.move.type
-  a.attack=user[a.special and "specialAttack" or "attack"]
-  a.defense=target[a.special and "specialDefense" or "defense"]
+  Damage.basis(a)
   a.power=a.move.power
   if effect and effect.power then
     local words,id,mon,value

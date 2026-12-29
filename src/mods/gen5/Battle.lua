@@ -9,6 +9,7 @@ local KINDS = { paralyze = 1, sleep = 2, freeze = 3, burn = 4, poison = 5, toxic
 local function port(b, source, target, slot, move, o)
   return { user = source, target = target, move = move, called = slot ~= nil and slot.id ~= move.id,
     say = function(text) b:say(text) end, anim = o.anim, cure = function(mon) Rules.cure(b, mon) end,
+    covered = function(mon) return b.stages[mon].substitute ~= nil end,
     inflict = function(mon, kind, opts)
       if mon ~= source and (b.stages[mon].substitute or Rules.guarded(b, mon)
           or opts.secondary and Rules.ability(b, mon) == 19) then return false end

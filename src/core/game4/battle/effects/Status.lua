@@ -1,4 +1,5 @@
 -- Moves that heal, or that leave one Pokémon with a condition.
+local DSStatus = require("src.mods.DSStatus")
 local Abilities = require("src.core.game4.battle.Abilities")
 local Ailments = require("src.core.game4.battle.Ailments")
 local Carry = require("src.core.game4.battle.Carry")
@@ -68,6 +69,7 @@ local function rest(a)
   if noise then return "It's too loud to sleep.",noise,user end
   if user.hp>=user.maxHp then return "HP is full.",187,user end
   local ill=user.status~=nil
+  Ailments.cure(user)
   user.hp,user.status,user.sleep=user.maxHp,"sleep",2
   user.volatile.toxic=nil
   return Words.several({{user.name.." went to sleep!",ill and 208 or 205,user},{"Recovered HP.",184,user}})
@@ -152,6 +154,7 @@ local function ring(a)
   for i,record in ipairs(team.party or {}) do
     if not deaf[with and i+6 or i] and (not owner or owner[i]==owner[battle:indexAt(side,slot)]) then
       record.status,record.sleep=nil,nil
+      DSStatus.cure(record)
     end
   end
   return Words.several(lines)

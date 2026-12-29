@@ -92,6 +92,7 @@ end
 
 -- Why a Pokémon did not get to use its move.
 function Report.refusal(battle,user,words,id,name)
+  if type(id)=="table" then return id.text end
   if id==609 or id==613 or id==616 or id==1001 then return battle:_text(id+battle:side(user),{user.name,name},words) end
   if id==911 then
     local _,bound=Holding.locked(user)

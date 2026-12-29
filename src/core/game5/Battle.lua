@@ -16,6 +16,7 @@ local Events = require("src.core.game5.BattleEvents")
 local DSHooks = require("src.mods.DSHooks")
 local DSMechanics = require("src.mods.DSMechanics")
 local ModBattle = require("src.mods.gen5.Battle")
+local DSStatus = require("src.mods.DSStatus")
 local Random = require("src.core.game5.battle.Random")
 local dice = Random.dice
 local Battle = {}
@@ -446,6 +447,7 @@ local function sendHero(b,mon,reason)
   local previous=Events.leaving(b,b.hero)
   b.hero=mon
   b.stages[mon]={}
+  DSStatus.returned(mon)
   Events.switched(b,mon,previous,reason)
   if b.foe.hp>0 then b.used[mon]=true end
   say(b,b:msg(15,11,b:label(mon)),{kind="enter",target=mon})
@@ -574,6 +576,7 @@ local function sendFoe(b,index,previous,reason)
     b.trainer,b.class=b:owner(owner)
   end
   b.stages[b.foe]={}
+  DSStatus.returned(b.foe)
   Events.switched(b,b.foe,previous,reason)
   if b.kind~="tutorial" and not b.facility and b.p.seen then require("src.core.game5.Party").sight(b.p,b.foe) end
   if b.trainer then
@@ -843,6 +846,7 @@ end
 
 function Battle:begin(p,kind,options)
   options=options or {}
+  DSStatus.reset()
   self.tape,self.judge=options.tape,options.judge
   self.mode,self.effect,self.cameraStart=nil,nil,nil
   self.age,self.appeared,self.panel=0,{},0

@@ -515,7 +515,7 @@ function Turn:_held(action,old)
       self:_display(self:_line(rest[2],rest[1]),after)
       Animation.action(self,user,nil,nil,rest[2].id,hurt,nil)
     end or after)
-    Animation.action(self,user,nil,nil,id,old,nil)
+    Animation.action(self,user,nil,nil,type(id)=="number" and id or nil,old,nil)
     self.turnEnd=self.animated and true or nil
   end
   go()
