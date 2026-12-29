@@ -358,10 +358,36 @@ local function boxes(g)
   end
 end
 
+-- Returns true when the player leaves the PC.
+local function records(g)
+  local saved=(g.player.services or {}).postgame or {}
+  tell(g,34)
+  while true do
+    local options={}
+    if saved.firstClear then options[1]={31,35} end
+    if saved.hallOfFame and #saved.hallOfFame>0 then options[#options+1]={32,36} end
+    options[#options+1]={33,37}
+    local choice=menu(g,40,options)
+    if choice~=31 and choice~=32 then return false end
+    local Scenes=require("src.core.game5.Scenes")
+    local Fame=require("src.core.game5.menu.Fame")
+    Scenes.cover(g,"field",8)
+    Scenes.reveal(g,8)
+    local result,screen=Fame.open(g,choice==31 and {saved.firstClear} or saved.hallOfFame,choice==31)
+    g.service=screen
+    Scenes.cover(g,"services",8)
+    g.service=nil
+    Fame.release(screen)
+    Scenes.reveal(g,8)
+    if result=="leave" then return true end
+  end
+end
+
 function Mailbox.pc(g)
   local flags=g.player.flags or {}
   local options={{flags[0x96d] and 3 or 2},{4}}
   if flags[0x962] then options[#options+1]={5} end
+  if flags[0x960] then options[#options+1]={6} end
   options[#options+1]={8}
   tell(g,0)
   while true do
@@ -381,6 +407,9 @@ function Mailbox.pc(g)
       g.audio:effect(0x55c)
       tell(g,38)
       require("src.core.game5.Story").common(g,10382)
+    elseif own==6 then
+      g.audio:effect(0x55c)
+      if records(g) then return end
     else return end
   end
 end

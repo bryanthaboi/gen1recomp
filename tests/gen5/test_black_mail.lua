@@ -182,6 +182,26 @@ T.eq(table.concat(g.service.rows,"|"),"Amanita's PC|"..p.name.."'s PC|Professor'
 press("b")
 done()
 
+-- The Record System.
+local Postgame=require("src.core.game5.script.Postgame")
+Postgame.firstClear(p)
+p.flags[0x960]=true
+start(function() Menu.pc(g) end)
+press("down","down","down","a")
+T.eq(table.concat(g.service.rows,"|"),"First game clear|Log out","the Hall of Fame needs a second clear")
+press("a")
+local team=#p.party
+T.eq(#g.service.entries[1].party,team,"the saved team is shown")
+if team>1 then
+  press("a","left")
+  T.eq(g.service.at,2,"the next Pokémon steps into the light")
+  T.check(g.service.left>0,"the team turns")
+end
+g.service.left=0
+press("b","x")
+done()
+p.flags[0x960]=nil
+
 -- A new game has a letter from Bianca, with an animated word.
 local box=p.mailbox
 Mail.welcome(g)
