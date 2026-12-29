@@ -93,9 +93,10 @@ end
 local ARCEUS,PICHU,CELEBI,SHOP,EGG,STONE,JIRACHI,MEW=19,21,62,65,2001,54,24,53
 do
   local p=fresh()
-  same(ids(MysteryGift.offers(p,"wireless")),{19,21,62,65,52,68,150,151,152},"in shops")
-  same(ids(MysteryGift.offers(p,"friend")),{2001,22,23,182,183,184},"from Pokémon Ranger games")
-  same(ids(MysteryGift.offers(p,"wfc")),{24,54,53,59,60,61},"over the server")
+  same(ids(MysteryGift.offers(p,"wireless",MysteryGift.list)),{19,21,62,65,52,68,150,151,152},"in shops")
+  same(ids(MysteryGift.offers(p,"friend",MysteryGift.list)),{2001,22,23,182,183,184},"from Pokémon Ranger games")
+  eq(#MysteryGift.offers(p,"wfc",MysteryGift.list),21,"all of them over the server")
+  same(MysteryGift.offers(p,"wfc",{}),{},"nothing when the server has nothing on")
   eq(MysteryGift.hasCard(p),false,"no card at first")
   eq(MysteryGift.next(p),nil,"and nothing to fetch")
   same({MysteryGift.receive(p,MysteryGift.of(CELEBI)),MysteryGift.receive(p,MysteryGift.of(STONE)),
@@ -108,7 +109,7 @@ do
   same({p.mysteryGift.gifts["4"].id,p.mysteryGift.gifts["4"].card},{EGG},"without a card")
   eq(MysteryGift.refusal(p,MysteryGift.of(EGG)),23,"once as well")
   p.mysteryGift.gifts["4"]=nil
-  same(ids(MysteryGift.offers(p,"wireless")),{21,65,52,68,150,151,152},"what came isn't offered again")
+  same(ids(MysteryGift.offers(p,"wireless",MysteryGift.list)),{21,65,52,68,150,151,152},"what came isn't offered again")
   eq(MysteryGift.next(p).id,CELEBI,"the first is fetched first")
   local set={}
   local function var(id,value) set[id]=value end
@@ -119,7 +120,7 @@ do
   -- A card that is thrown away late leaves the mark, an early one takes it.
   MysteryGift.trash(p,1)
   MysteryGift.trash(p,3)
-  same(ids(MysteryGift.offers(p,"wireless")),{19,21,65,52,68,150,151,152},"Arceus can come again, Celebi can't")
+  same(ids(MysteryGift.offers(p,"wireless",MysteryGift.list)),{19,21,65,52,68,150,151,152},"Arceus can come again, Celebi can't")
   eq(MysteryGift.receive(p,MysteryGift.of(PICHU)),1,"the first free slot")
   same({MysteryGift.next(p).id,select(2,MysteryGift.next(p))},{PICHU,1},"also of the presents")
   -- Presents of cards that are gone fill the eight slots.
@@ -131,6 +132,20 @@ do
   mine.gifts={["1"]={id=77},["2"]={id=JIRACHI}}
   mine.cards={["1"]={id=77}}
   same({MysteryGift.next(p).id,MysteryGift.hasCard(p)},{JIRACHI,false},"an unknown one is passed over")
+  -- One that only the server knows stays whole in the save.
+  p=fresh()
+  local new={id=900,route="wfc",kind=1,species=152,level=5,ot="G1R",otId=1,otSecret=2,otGender=1,moves={33},friendship=70,
+    title="A NEW ONE",about="New.",text="New."}
+  same(ids(MysteryGift.offers(p,"wfc",{new,{id=901},{id=902,kind=3,route="wfc",title="x",about="x",text="x",item=9999}})),{900},
+    "what can't be handed over isn't offered")
+  MysteryGift.receive(p,new)
+  new.title="CHANGED"
+  eq(select(2,MysteryGift.card(p,1)).title,"A NEW ONE","its card stays")
+  eq(MysteryGift.mon(cart,p,(MysteryGift.next(p))).otGender,1,"with its Trainer")
+  MysteryGift.give(cart,p,1,function() end)
+  same({p.party[1].species,p.party[1].ot},{152,"G1R"},"and is handed over")
+  local Profile=require("src.core.game4.Profile")
+  check(Profile.fields.mysteryGift.valid(p.mysteryGift),"the save takes it")
 end
 
 -- What is handed over, and what the scenes ask for.

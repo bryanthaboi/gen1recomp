@@ -94,8 +94,8 @@ boarding desk reports missing data, re-import Black.
 
 * Desk checks used prepared profiles and scripted battle outcomes.
 * Menus between cars appear over the platform, not inside a car.
-* Multi Train with a wireless partner, sharing Battle Videos online,
-  and Battle Institute tests are not yet implemented.
+* Multi Train with a wireless partner and sharing Battle Videos online
+  are not yet implemented.
 
 See the [Black guide](black.md) for controls and saves, and
 [playtest notes](black-testing.md) for verified checks.

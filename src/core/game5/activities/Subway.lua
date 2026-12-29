@@ -44,6 +44,8 @@ local function duplicate(team,mon)
   return false
 end
 
+Subway.restricted,Subway.duplicate=restricted,duplicate
+
 function Subway.team(data,p,platform,slots)
   if not sizes[platform] or #slots~=sizes[platform] then return nil,"Wrong team size." end
   local team={}
@@ -174,6 +176,10 @@ local function nextOpponent(g,run)
   end
   trainer.car=run.wins+1
   return trainer
+end
+
+function Subway.opponent(g,id,platform,draw)
+  return opponent(g,id,platform,draw,potential(id))
 end
 
 local missing="Missing or damaged Battle Subway data. Please re-import Black."
@@ -335,6 +341,16 @@ local function ride(g,state,platform,trainer)
   end
 end
 
+function Subway.pick(g,n)
+  local names,slots={},{}
+  for i,mon in ipairs(g.player.party) do names[i]=g.battle:label(mon) end
+  for i=1,n do
+    slots[i]=choose(g,"Choose "..i.." of "..n,names)
+    if not slots[i] then return end
+  end
+  return slots
+end
+
 function Subway.board(g,state,platform)
   local run=state.run
   local required=qualifying[platform]
@@ -362,13 +378,8 @@ function Subway.board(g,state,platform)
   else
     local n=sizes[platform]
     if #g.player.party<n then return g:say("Bring "..n.." Pokémon to this platform.") end
-    local names,slots={},{}
-    for i,mon in ipairs(g.player.party) do names[i]=g.battle:label(mon) end
-    for i=1,n do
-      local slot=choose(g,"Choose "..i.." of "..n,names)
-      if not slot then return end
-      slots[i]=slot
-    end
+    local slots=Subway.pick(g,n)
+    if not slots then return end
     local team,err=Subway.team(g.battle.data,g.player,platform,slots)
     if not team then return g:say(err) end
     run={platform=platform,team=team,wins=0}

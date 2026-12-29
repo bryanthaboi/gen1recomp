@@ -6,6 +6,7 @@ local Binary = require("src.import.gen5.Binary")
 local Font = require("src.core.game4.Font")
 local Forms = require("src.core.game4.Forms")
 local Dialogue = require("src.core.game4.Dialogue")
+local DSArt = require("src.mods.DSArt")
 local Widgets = {}
 Widgets.__index = Widgets
 
@@ -150,7 +151,8 @@ local function levelGlyph(self,gender)
   return image
 end
 
-function Widgets:level(mon, x, y)
+function Widgets:level(mon, x, y, where)
+  if not DSArt.level(mon,where) then return end
   local gender=Widgets.gender(mon) or 2
   self.levels=self.levels or {}
   self.levels[gender]=self.levels[gender] or levelGlyph(self,gender)
@@ -239,6 +241,7 @@ function Widgets:icon(mon, x, y, time)
   local body=own(mon)
   local member,palette=Forms.icon(body.species,body.form,nil,mon.egg)
   local index = member*2 + floor(time*4)%2
+  if DSArt.icon(body.species%1000,mon,index%2,x,y) then return end
   if not self.icons[index] then
     self.icons[index] = Art.tiles(self.cart,icons,member,0,4,4,
       {palette=palette or iconPalette(mon.species), first=index%2*16})

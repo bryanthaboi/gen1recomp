@@ -154,7 +154,7 @@ local function drawActor(view,mon,p,back)
   end
   palette(view,p.color)
   g.setColor(p.light,p.light,p.light,p.alpha)
-  view.art:sprite(mon,p.x,p.y,p.scale,p.clock,back,true,nil,p.sink)
+  view.art:sprite(mon,p.x,p.y,p.scale,p.clock,back,true,nil,p.sink,nil,"battle")
   g.pop()
   g.setColor(white)
 end

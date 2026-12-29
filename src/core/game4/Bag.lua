@@ -1,6 +1,7 @@
 -- The Bag (src/application/bag). It is walked as a grid, with the eight tabs
 -- above it and CANCEL below. With one screen two of the three rows fit above
 -- the description, and the trainer is only there for empty pockets.
+local DSMenus = require("src.mods.DSMenus")
 local Inventory = require("src.core.game4.Inventory")
 local Actors = require("src.core.game4.Actors")
 local Art = require("src.core.game4.UiArt")
@@ -461,7 +462,7 @@ local function outside(self)
   self.game.menu=nil
 end
 
-local function use(self,id)
+local function run(self,id)
   local p,game=self.player,self.game
   if game then
     -- These come back to the Bag.
@@ -518,6 +519,15 @@ local function use(self,id)
   end
   if (id==76 or id==77 or id==79) and (p.repel or 0)>0 then return tell(self,10,63) end
   tell(self,40,37,p.name)
+end
+
+local function use(self,id)
+  local _,claimed=DSMenus.useItem(self.game,nil,id,self.player.party and self.player.party[self.partySlot],
+    function(item) return run(self,item) end)
+  if claimed then
+    leave(self)
+    refresh(self)
+  end
 end
 
 local function activate(self,action)

@@ -85,12 +85,12 @@ function Show.picture(show,pic,index)
   local cart=show.cart
   if type(pic)~="table" then
     local at=show.battlers[pic]
-    return Portrait.get(cart,at.look,at.back,index,at.female,Shiny.of(show.player,at.mon))
+    return Portrait.get(cart,at.look,at.back,index,at.female,Shiny.of(show.player,at.mon),"battle_anim",at.mon)
   end
   local at=show.battlers[pic.battler]
   if pic.mode==2 then return Portrait.doll(cart,at.back) end
   local who=pic.mode==0 and show.battlers[pic.target] or at
-  return Portrait.get(cart,who.look,at.back~=(pic.mode==3),index,who.female,Shiny.of(show.player,who.mon))
+  return Portrait.get(cart,who.look,at.back~=(pic.mode==3),index,who.female,Shiny.of(show.player,who.mon),"battle_anim",who.mon)
 end
 
 -- Turns of a move that look different. Damage tells a strike from the turn
