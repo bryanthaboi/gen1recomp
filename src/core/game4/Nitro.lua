@@ -72,9 +72,10 @@ end
 
 -- Four packed commands precede each group of parameter words. Keep the
 -- previous vertex for the partial and relative position instructions.
-local function triangles(r, at, length, scale, tex, state)
+local function triangles(r, at, length, scale, tex, state, base)
   local out, primitive, n, prev, before, first = {}, 0, 0
-  local x, y, z, u, v, red, green, blue = 0, 0, 0, 0, 0, 1, 1, 1
+  local x, y, z, u, v = 0, 0, 0, 0, 0
+  local red, green, blue = unpack(base or {1, 1, 1})
   local nx, ny, nz
   local function emit(a, b, c)
     out[#out + 1], out[#out + 2], out[#out + 3] = a, b, c
@@ -197,6 +198,12 @@ function Nitro.materials(r, mat, extend)
     materials[id] = {index = id, wrap = r.u8(p + 22), alpha = r.u8(p + 14) % 32 / 31,
       lights = r.u8(p + 12) % 16, polygonId = r.u8(p + 15) % 64,
       faces = floor(r.u8(p + 12) / 64)} -- 1 back, 2 front, 3 both
+    -- The top bit makes the diffuse color that of the vertices too. It holds
+    -- until a shape sets one of its own.
+    local diffuse = r.u16(p + 4)
+    if diffuse >= 32768 then
+      materials[id].base = {diffuse % 32 / 31, floor(diffuse / 32) % 32 / 31, floor(diffuse / 1024) % 32 / 31}
+    end
     ownMatrix(materials[id], p, r)
     if extend then extend(materials[id], name, p, r) end
   end)
@@ -219,7 +226,8 @@ function Nitro.dressed(set, material, untextured)
 end
 
 -- Field models have one rigid root. Multi-part objects can request the
--- active node's transform record for each shape. visit also hears whether the
+-- active node's transform record for each shape, and with `based` the color
+-- of the material on vertices without their own. visit also hears whether the
 -- shape turns towards the camera. Where joints mix or billboards turn, the
 -- caller has to pose the vertices (title/Model.lua).
 function Nitro.model(bytes, set, visit, options)
@@ -253,7 +261,8 @@ function Nitro.model(bytes, set, visit, options)
       local s = shapes[r.u8(pc)]
       local dressed, tex, palette = Nitro.dressed(set, active, options and options.untextured)
       if dressed then
-        local vertices = triangles(r, s + r.u32(s + 8), r.u32(s + 12), scale, tex, state)
+        local vertices = triangles(r, s + r.u32(s + 8), r.u32(s + 12), scale, tex, state,
+          options and options.based and active.base)
         visit(active, tex, palette, vertices, node, billboard)
       end
       pc = pc + 1

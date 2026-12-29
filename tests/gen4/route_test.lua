@@ -75,7 +75,7 @@ local function session(x,z)
   local pitch=(65536-0xd0e0)*math.pi/32768
   function game.look()
     game.scene.view={x=game.player.x*16+8,y=0,z=game.player.z*16+8,ground=0,near=1,
-      sin=math.sin(pitch),cos=math.cos(pitch),inv=1/660,scale=2}
+      sin=math.sin(pitch),cos=math.cos(pitch),inv=1/660,scale=2,tall=1}
   end
   game.look()
   talked=nil

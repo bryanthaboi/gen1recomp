@@ -15,6 +15,7 @@ function Clear.home(s)
   s.limit.returning=nil
   assert(p.flags[0x960] and s.limit.home,"incomplete return event")
   require("src.core.game5.field.GateBoard").fame(p)
+  require("src.core.game5.script.Postgame").firstClear(p)
 end
 
 local function play(g,part,resources)

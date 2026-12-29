@@ -23,13 +23,8 @@ function Voyage.model(port, hour)
   return assert(models[port], "Unknown port")[Props.phase(hour) <= 2 and 1 or 2]
 end
 
--- The harbour's wall in Olivine sets neither a color nor a normal. The DS then
--- starts from the diffuse color.
-local wall = "lambert34"
-
 local shader = [[
   #ifdef VERTEX
-  uniform bool dyed;
   uniform vec3 eye;
   uniform vec3 rightAxis;
   uniform vec3 upAxis;
@@ -39,7 +34,7 @@ local shader = [[
   vec4 position(mat4 transform_projection, vec4 p) {
     // The windows have a color of their own, white, and no light on them.
     vec3 n = SurfaceNormal;
-    illumination = dyed ? material[0] : dot(n,n) > 0.0 ? shade(n,backAxis) : vec3(32.0);
+    illumination = lightMask > 0.0 && dot(n,n) > 0.0 ? shade(n,backAxis) : vec3(32.0);
     vec3 w = p.xyz - eye;
     float q = -dot(w, backAxis);
     vec4 clip = transform_projection * vec4(dot(w,rightAxis), -dot(w,upAxis), 0.0, q);
@@ -104,7 +99,7 @@ local function load(cart, id)
       part.mesh:setVertexMap(order)
     end
     parts[#parts+1] = part
-  end, {normals=true, material=function(mat, name, p, r)
+  end, {normals=true, based=true, material=function(mat, name, p, r)
     Shading.material(mat, name, p, r)
     mat.name = name
   end})
@@ -233,7 +228,6 @@ function Film:picture(g)
     local faces = part.material.faces
     g.setMeshCullMode(faces == 2 and "back" or faces == 1 and "front" or "none")
     g.setColor(1,1,1,part.alpha)
-    program:send("dyed", part.material.name == wall)
     g.draw(part.mesh)
   end
   local clear = {}
