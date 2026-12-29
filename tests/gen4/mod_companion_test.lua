@@ -286,6 +286,21 @@ do
   T.check(count.item>150 and count.hidden>150,("with %d Item Balls and %d hidden items"):format(count.item,count.hidden))
   T.eq(w:current().mapId,here,"and the player stays where they are")
   T.same(w:mapOverview(here),w:mapOverview(),"the player's own map is the default")
+  local function letters(id)
+    local view,seen=w:mapOverview(id,{detail=true}),{}
+    for y,row in ipairs(view.detailRows) do
+      for x=1,#row do
+        local a,b=view.rows[y]:sub(x,x),row:sub(x,x)
+        if a~=b then seen[b]=(seen[b] or 0)+1 end
+      end
+      if #row~=view.width then T.check(false,"a detailed row") end
+    end
+    return seen
+  end
+  local route,mart=letters("ROUTE_30"),letters("GOLDENROD_DEPARTMENT_STORE_5F")
+  T.check(route.g and route.v and route.D and not route.C,"grass, ledges and doors")
+  T.check(mart.C and mart.S and not mart.g,"a counter and stairs")
+  T.eq(w:mapOverview().detailRows,nil,"only when asked")
   local none,why=w:mapOverview("NOWHERE")
   T.check(none==nil and why:find("unknown map",1,true),"an unknown map is refused")
   local ball,spot

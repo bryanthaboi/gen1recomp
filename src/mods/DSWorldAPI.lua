@@ -435,17 +435,21 @@ function M.mapOverview(N, game, _, id, opts)
   if not view then return nil, "that map has no tiles" end
   local fromX, fromY = math.min(0, view.left), math.min(0, view.top)
   local width, height = view.left + view.width - fromX, view.top + view.height - fromY
-  local margin, rows = (" "):rep(view.left - fromX), {}
-  local blank = (" "):rep(width)
-  for y = fromY, fromY + height - 1 do
-    if y < view.top then rows[y - fromY + 1] = blank
-    else
-      local row = {}
-      for x = view.left, fromX + width - 1 do row[#row + 1] = view.at(x, y) end
-      rows[y - fromY + 1] = margin .. table.concat(row)
+  local margin, blank = (" "):rep(view.left - fromX), (" "):rep(width)
+  local function draw(detail)
+    local rows = {}
+    for y = fromY, fromY + height - 1 do
+      if y < view.top then rows[y - fromY + 1] = blank
+      else
+        local row = {}
+        for x = view.left, fromX + width - 1 do row[#row + 1] = view.at(x, y, detail) end
+        rows[y - fromY + 1] = margin .. table.concat(row)
+      end
     end
+    return rows
   end
-  return { mapId = N.name(game, map), width = width, height = height, rows = rows,
+  return { mapId = N.name(game, map), width = width, height = height, rows = draw(),
+    detailRows = opts and opts.detail == true and draw(true) or nil,
     markers = markers, x0 = view.left, y0 = view.top, originX = fromX, originY = fromY, block = N.block() }
 end
 

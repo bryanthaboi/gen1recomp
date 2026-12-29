@@ -967,6 +967,16 @@ Markers of the kinds `item` and `hidden` have a lasting `id`, the `item`, its
 games, unless you ask with `mapOverview(mapId, {taken = true})`. Use `nil` for
 the map to ask for the player's own.
 
+`mapOverview(mapId, {detail = true})` adds `detailRows`. It has the size and the
+letters of `rows`, and these besides:
+
+| Letter | Tile |
+| --- | --- |
+| `g`, `G` | Tall grass, and the very tall grass of HeartGold |
+| `>`, `<`, `^`, `v` | A ledge, and the way you jump over it |
+| `C` | A counter you talk across |
+| `D`, `S` | A door, and stairs, ladders or escalators, in HeartGold. In Black they are `+` like any other warp |
+
 `replaceBlock` and `activeBlockAt` don't apply. DS maps are 3D models with
 no set of blocks to pick from. Spawned people last until the adventure is
 closed and are not saved.

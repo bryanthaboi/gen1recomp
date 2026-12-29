@@ -358,6 +358,8 @@ function N.busy(game)
   return not N.idle(game) and "script" or nil
 end
 
+local drops = { ["zone:223"] = true, ["zone:160"] = true, ["zone:161"] = true }
+local letters = { [4] = "g", [6] = "g", [114] = ">", [115] = "<", [117] = "v", [212] = "C" }
 function N.overview(game, map, all)
   local field = game.field
   local p = map == game.player.map and game.player or probe(game, map, 0, 0)
@@ -444,13 +446,16 @@ function N.overview(game, map, all)
     end
   end
   local at = probe(game, p.map, p.x, p.y)
-  return { left = left, top = top, width = right - left, height = bottom - top, at = function(x, y)
+  return { left = left, top = top, width = right - left, height = bottom - top, at = function(x, y, detail)
     if warps[x .. ":" .. y] then return "+" end
     if plan and plan.cells[x .. ":" .. y] then return "." end
     local _, owner = field:gridCell(at, x, y)
     if field:mapName(owner) ~= p.map then return " " end
-    if field:attribute(at, x, y) == 63 then return "~" end
-    return field:walkable(at, x, y) and "." or " "
+    local attr, open = field:attribute(at, x, y), field:walkable(at, x, y)
+    if attr == 63 then return "~" end
+    local letter = detail and letters[attr]
+    if letter and (letter ~= "v" or drops[p.map]) and (letter ~= "g" or open) then return letter end
+    return open and "." or " "
   end }, markers
 end
 

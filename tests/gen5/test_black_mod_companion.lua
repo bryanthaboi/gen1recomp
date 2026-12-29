@@ -229,6 +229,17 @@ do
   T.check(maps>400 and count.item>150 and count.hidden>100,("%d maps with %d Item Balls and %d hidden items"):format(maps,count.item,count.hidden))
   T.eq(w:current().mapId,here,"the player stays where they are")
   T.same(w:mapOverview(here),w:mapOverview(),"the player's own map is the default")
+  local totals={}
+  for zone=0,426 do
+    local view=w:mapOverview("ZONE_"..zone,{detail=true})
+    for y,row in ipairs(view and view.detailRows or {}) do
+      for x=1,#row do
+        local a,b=view.rows[y]:sub(x,x),row:sub(x,x)
+        if a~=b then totals[b]=totals[b] or {} totals[b][zone]=(totals[b][zone] or 0)+1 end
+      end
+    end
+  end
+  for _,letter in ipairs({"g",">","<","v","C"}) do T.check(totals[letter],"a tile with "..letter) end
   local ball,flag
   for _,row in pairs(seen) do
     if row.m.kind=="item" and not row.m.taken and not ball then
