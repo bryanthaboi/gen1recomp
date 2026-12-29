@@ -57,7 +57,7 @@ local function place(g,setting)
   end
   if #list==0 then return end
   local at=list[math.random(#list)]
-  if not taken(field,p,at.x,at.y) then p.services.phenomenon=at end
+  if not taken(field,p,at.x,at.y) then p.services.phenomenon,p.services.phenomenonSteps=at,nil end
 end
 
 -- Overlay 21 0x021ab018 and 0x021ab070.
@@ -100,7 +100,7 @@ function Phenomena.step(g)
   -- The rows at 0x021d8e70.
   local steps,percent=20,10
   if setting==2 then steps,percent=5,15 end
-  s.phenomenonSteps=(s.phenomenonSteps or 0)+1
+  s.phenomenonSteps=math.min(20,(s.phenomenonSteps or 0)+1)
   if s.phenomenonSteps<steps then return end
   if math.random(0,999)>=percent*10 then s.phenomenonSteps=nil return end
   place(g,setting)

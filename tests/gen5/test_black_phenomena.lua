@@ -116,6 +116,17 @@ T.check(kept and kept.x==at.x and kept.y==at.y and kept.kind==0,"saved and loade
 Phenomena.update(g)
 T.check(field.phenomenon and field.phenomenon.at==at and field.phenomenon.frames>1,"the grass moves")
 
+-- With no room for one, the count waits at the top.
+local x0,y0=p.x,p.y
+p.services.phenomenon=nil
+p.x,p.y=788,730
+steps(19)
+for _=1,40 do steps(1,{0,1}) end
+T.check(p.services.phenomenon or p.services.phenomenonSteps==20,"the count stops at twenty")
+T.check(Persistence.write(g,"slot1"),"and can be saved")
+p.x,p.y=x0,y0
+p.services.phenomenon=at
+
 -- Stepping in always starts a battle from the special table.
 p.x,p.y=at.x,at.y
 local fight=steps(1,{0})
