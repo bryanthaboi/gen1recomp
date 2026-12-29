@@ -88,6 +88,11 @@ end
 -- Whether the open adventure may be written now: true, or nil, the reason and
 -- whether it only has to wait. Without mods nothing can put a bad value there.
 function State.ready(game)
+  if not game.player then return nil,"no adventure is open",true end
+  -- SaveData routes by the player's version, even if another game is active.
+  if game.version and game.player.version~=game.version then
+    return nil,"version must stay "..game.version
+  end
   if not game.mods then return true end
   if occupied(game) then
     return nil,"the game is in the middle of something",true

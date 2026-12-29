@@ -161,7 +161,7 @@ local function decode(chars, colors, fade, target, marks, ramp)
   local header = section.dataOffset
   assert(section.size >= 32 + 6400 and r.u32(header + 4) == 3
     and r.u32(header + 12) == 1 and r.u32(header + 16) == 6400,
-    "invalid HeartGold sprite format")
+    "invalid Johto sprite format")
   local palette = DSSprites.recolor(Graphics.nclr(colors), ramp)
   assert(palette.colorCount >= 16, "missing battle colors")
   local rgba = {}

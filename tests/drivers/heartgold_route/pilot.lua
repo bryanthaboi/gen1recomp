@@ -218,7 +218,7 @@ return function(game,opts)
     assert(game.dualScreen and b.menu=="moves")
     tap("x")
     touched=true
-    print("HeartGold: Fight touch and live layout switch passed")
+    print(game.label..": Fight touch and live layout switch passed")
   end
   -- What was tried in this battle, by foe.
   local state
@@ -413,7 +413,7 @@ return function(game,opts)
     if getmetatable(game.pc)==TradeFilm then return P.tick() end
     if game.pc.mode=="kurt" then return kurt(game.pc) end
     if getmetatable(game.pc)==Hatch then
-      if not P.hatching then P.hatching=true;print("HeartGold: the Egg is hatching at step "..(P.steps or 0)) end
+      if not P.hatching then P.hatching=true;print(game.label..": the Egg is hatching at step "..(P.steps or 0)) end
       P.hatched=true
       if game.pc.choice then shot("hatch") end
       return tap("z")
@@ -534,7 +534,7 @@ return function(game,opts)
     assert(gear.lines and gear.caller==ring.contact,"The caller is on the phone")
     local call={contact=ring.contact,trigger=ring.trigger,text=table.concat(gear.lines," ")}
     P.called[#P.called+1]=call
-    print("HeartGold: "..ring.contact.." calls: "..call.text:gsub("%s+"," "):sub(1,90))
+    print(game.label..": "..ring.contact.." calls: "..call.text:gsub("%s+"," "):sub(1,90))
     for _=1,200 do
       if not gear.lines then break end
       if gear.asking==nil then call.text=table.concat(gear.lines," ") end
@@ -578,26 +578,26 @@ return function(game,opts)
   -- Every checkpoint goes to a slot of its own, through the field menu.
   function P.save()
     local before=Checkpoints.read(love.filesystem)
-    local path=SaveData.saveFilename("heartgold")
+    local path=SaveData.saveFilename(game.version)
     local slot
     if P.slot then
-      assert(before.active==P.slot and before.active==SaveData.activeSlot("heartgold"),"Selected save changed")
+      assert(before.active==P.slot and before.active==SaveData.activeSlot(game.version),"Selected save changed")
     elseif game.hasSave then
-      assert(before.active==P.loaded and before.active==SaveData.activeSlot("heartgold"),"Selected save changed")
-      slot=assert(SaveData.createSlot("heartgold"))
-      path="saves/heartgold/"..slot..".lua"
+      assert(before.active==P.loaded and before.active==SaveData.activeSlot(game.version),"Selected save changed")
+      slot=assert(SaveData.createSlot(game.version))
+      path="saves/"..game.version.."/"..slot..".lua"
     end
     for _,suffix in ipairs(P.slot and {".tmp"} or {"",".bak",".tmp"}) do
       assert(not love.filesystem.getInfo(path..suffix),"Refusing to overwrite "..path..suffix)
     end
-    if slot then assert(SaveData.setActiveSlot("heartgold",slot)==slot) end
-    assert(SaveData.saveFilename("heartgold")==path,"Wrong save target")
+    if slot then assert(SaveData.setActiveSlot(game.version,slot)==slot) end
+    assert(SaveData.saveFilename(game.version)==path,"Wrong save target")
     openMenu(6)
     assert(game.menu.saving)
     shot("save")
     tap("z")
     if game.menu and game.menu.saving.overwrite then tap("z") end
-    local saved=assert(SaveData.load("heartgold"))
+    local saved=assert(SaveData.load(game.version))
     assert(game.hasSave and not game.menu,"The game did not finish saving")
     Checkpoints.verify(opts.initial,Checkpoints.read(love.filesystem),opts.phase)
     assert(saved.map==p.map and saved.x==p.x and saved.z==p.z,("Saved %s %s %s at %s"):format(saved.map,saved.x,saved.z,where()))
@@ -607,12 +607,12 @@ return function(game,opts)
   function P.fresh()
     if P.slot then return end
     local before=Checkpoints.read(love.filesystem)
-    assert(before.active==P.loaded and before.active==SaveData.activeSlot("heartgold"),"Selected save changed")
-    P.slot=assert(SaveData.createSlot("heartgold"))
+    assert(before.active==P.loaded and before.active==SaveData.activeSlot(game.version),"Selected save changed")
+    P.slot=assert(SaveData.createSlot(game.version))
     -- What was saved last is what Continue would find.
     local source=before.slots[P.loaded]
-    assert(love.filesystem.write("saves/heartgold/"..P.slot..".lua",source))
-    assert(SaveData.setActiveSlot("heartgold",P.slot)==P.slot)
+    assert(love.filesystem.write("saves/"..game.version.."/"..P.slot..".lua",source))
+    assert(SaveData.setActiveSlot(game.version,P.slot)==P.slot)
     P.loaded=P.slot
   end
   -- What Continue must bring back: everything in the save. The clock runs
@@ -633,7 +633,7 @@ return function(game,opts)
     local function add(t,key,value,path)
       assert(t[key]==nil and value~=nil,"Unexpected legacy field "..path)
       t[key]=value
-      print("HeartGold: Continue added "..path..": nil became "..tostring(value))
+      print(game.label..": Continue added "..path..": nil became "..tostring(value))
     end
     for key,value in pairs({day=today,badgeSet={["0"]=true},calls={},daycare={mons={}},eggSteps=0}) do
       add(saved,key,value,"save."..key)
@@ -661,11 +661,11 @@ return function(game,opts)
   function P.restored(player,world)
     if not game.hasSave then return {} end
     local initial=opts.initial
-    P.loaded=assert(SaveData.activeSlot("heartgold"))
+    P.loaded=assert(SaveData.activeSlot(game.version))
     assert(P.loaded==(initial.flat and "slot1" or initial.active),"Continue selected a different slot")
-    local source=assert(SaveData.readSlotSource("heartgold",P.loaded))
+    local source=assert(SaveData.readSlotSource(game.version,P.loaded))
     assert(source==(initial.flat or initial.slots[P.loaded]),"Continue read a different save")
-    print("HeartGold: Continue selected "..P.loaded)
+    print(game.label..": Continue selected "..P.loaded)
     return P.same(source,player,world)
   end
   -- How the adventure that goes on differs from what was saved.
@@ -678,7 +678,7 @@ return function(game,opts)
       route33(saved,player,today)
     elseif saved.day and saved.day~=today then
       for id=0xAA0,0xB5F do saved.flags[tostring(id)]=nil end
-      print("HeartGold: field date changed from "..saved.day.." to "..today)
+      print(game.label..": field date changed from "..saved.day.." to "..today)
       saved.day=today
     end
     -- Continue relocates active Johto roamers. Check each destination
@@ -713,7 +713,7 @@ return function(game,opts)
   -- from the save, by the beginning of its path.
   function P.continue(expected)
     assert(game.title,"The title should be there")
-    local source=assert(SaveData.readSlotSource("heartgold",SaveData.activeSlot("heartgold")))
+    local source=assert(SaveData.readSlotSource(game.version,SaveData.activeSlot(game.version)))
     for _=1,1500 do
       if not game.title then break end
       tap("z")
@@ -936,8 +936,11 @@ return function(game,opts)
   -- when the lead is weak.
   function P.train(level,map,x,z,slot,rest)
     local mon=p.party[1]
-    for _=1,40 do
-      if mon.level>=level then return end
+    -- Double-Edge recoil can force several nurse visits per level. Limit
+    -- trips without a level gain so long climbs still complete on both carts.
+    local stalled=0
+    while mon.level<level and stalled<40 do
+      local before=mon.level
       P.walk(map,x,z)
       local rolls,wins=0,p.wins
       game.world.random=function()
@@ -952,6 +955,7 @@ return function(game,opts)
       end
       game.world.random=P.quiet
       rest()
+      stalled=mon.level>before and 0 or stalled+1
     end
     assert(mon.level>=level,"Training ended at level "..mon.level)
   end

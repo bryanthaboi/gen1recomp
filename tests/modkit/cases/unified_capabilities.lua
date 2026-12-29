@@ -15,7 +15,9 @@ local function set(...)
 end
 
 local STANDARD = set(GEN1, GEN2, GEN3)
-local HG, DS = { heartgold = true }, { heartgold = true, black = true } local THROUGH_HG = set(STANDARD, HG)
+local HG = { heartgold = true, soulsilver = true }
+local DS = set(HG, { black = true })
+local THROUGH_HG = set(STANDARD, HG)
 local ALL = set(THROUGH_HG, { black = true })
 
 local EXPECT = {

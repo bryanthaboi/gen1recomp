@@ -17,6 +17,7 @@ local SHA = {
   firered = "41cb23d8dccc8ebd7c649cd8fbb58eeace6e2fdc",
   emerald = "f3ae088181bf583e55daf962a92bb46f4f1d07b7",
   black = "26ad0b9967aa279c4a266ee69f52b9b2332399a5",
+  soulsilver = "27a25c23aa1c0ecabe48a30a004b96c9dbc97730",
   heartgold = "4fcded0e2713dc03929845de631d0932ea2b5a37",
 }
 local UNKNOWN = "0000000000000000000000000000000000000000"
@@ -31,8 +32,8 @@ T.eq(names(RomDetect.versionsForSize(2 * MIB)), "gold,silver,crystal",
 T.eq(names(RomDetect.versionsForSize(16 * MIB)),
   "firered,leafgreen,ruby,sapphire,emerald",
   "16 MiB is only the five GBA games")
-T.eq(names(RomDetect.versionsForSize(128 * MIB)), "heartgold",
-  "128 MiB is only the HeartGold cartridge")
+T.eq(names(RomDetect.versionsForSize(128 * MIB)), "heartgold,soulsilver",
+  "128 MiB can be either Johto DS cartridge")
 T.eq(names(RomDetect.versionsForSize(256 * MIB)), "black",
   "256 MiB is only the Black cartridge")
 T.eq(#RomDetect.versionsForSize(3 * MIB), 0, "3 MiB is no cart at all")
@@ -49,7 +50,7 @@ for _, version in ipairs(GameVersion.ORDER) do
   T.check(found, version .. " is reachable through its own size")
   rows = rows + #GameVersion.revisions(version)
 end
-T.eq(rows, 20, "the README table has 20 accepted revisions")
+T.eq(rows, 21, "the README table has 21 accepted revisions")
 
 
 local function identify(hash, size, extra)
@@ -76,6 +77,9 @@ T.eq(RomDetect.identify({ size = 128 * MIB, sha1 = SHA.black }).reject, "unknown
 
 hit = RomDetect.identify({ size = 128 * MIB, sha1 = SHA.heartgold })
 T.eq(hit.version, "heartgold", "the clean US HeartGold hash resolves to HeartGold")
+
+hit = RomDetect.identify({ size = 128 * MIB, sha1 = SHA.soulsilver, name = "HeartGold.nds" })
+T.eq(hit.version, "soulsilver", "digest distinguishes the two Johto cartridges irrespective of filename")
 
 hit = identify(SHA.blue, MIB, { name = "totally unrelated name.gb" })
 T.eq(hit.version, "blue", "the name has no say in the result")

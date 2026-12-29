@@ -642,7 +642,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   if camera.far then self.shader:send("farClip", camera.far) end
   self.shader:send("billboard", false)
   local bind=Shading.bind(self.shader,entry,kind,self.edges)
-  local translucent={}
+  local translucent, flash={}
   -- Map models are closed on the side that faces the camera only. The DS
   -- never draws the outside of a cave wall.
   local cull="none"
@@ -654,7 +654,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     if pass == "actors" then painted = on; g.setColorMask(on,on,on,on) end
   end
   paint(false)
-  local function draw(parts, dx, dy, dz, alpha, size)
+  local function draw(parts, dx, dy, dz, alpha, size, foreground)
     if pass == "none" then return end
     if parts.turbine then
       local poses=parts.turbine:sample(photo and 0 or time)
@@ -669,6 +669,10 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
       local posed=parts.motion:pose()
       posed:face(sin,cos,size)
       for i,pose in ipairs(posed:skin()) do parts[i].mesh:setVertices(pose.vertices) end
+    end
+    if foreground then
+      if painted then flash={parts=parts,offset={dx,dy,dz}} end
+      return
     end
     self.shader:send("offset", {dx, dy, dz})
     for _, part in ipairs(parts) do
@@ -836,7 +840,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   local function effect(what, at, ex, ey, ez)
     local parts = effectModel(self, what)
     Scene.play(parts, what.clips, at)
-    draw(parts, ex-cx, ey-cy, ez-cz)
+    draw(parts, ex-cx, ey-cy, ez-cz, nil, nil, what.foreground)
   end
   if self.world.beam then effect(rays, self.world.beam, 136, 0, 160) end
   -- The floor traps of the Rocket hideout, foam in a whirlpool, the ring around Ho-Oh.
@@ -1026,6 +1030,20 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
       bind(part.material,true,part.split)
       side(part.material)
       self.shader:send("offset",part.offset)
+      g.setColor(1,1,1,part.alpha)
+      g.draw(part.mesh)
+    end
+  end
+  -- The flash spreads over the whole view. Testing its depth against the
+  -- water would cut Lugia's ring in half. Leave the field's edge IDs intact.
+  if flash then
+    if self.targets then g.setCanvas(self.targets[1]) end
+    g.setDepthMode()
+    self.shader:send("billboard",false)
+    self.shader:send("offset",flash.offset)
+    for _,part in ipairs(flash.parts) do
+      bind(part.material,true,false)
+      side(part.material)
       g.setColor(1,1,1,part.alpha)
       g.draw(part.mesh)
     end

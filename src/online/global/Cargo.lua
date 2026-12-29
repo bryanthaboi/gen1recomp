@@ -158,7 +158,13 @@ function Cargo:trade(sent, mon, partner)
 end
 
 function Cargo:pack(mon)
-  return self.adapter:pack(mon)
+  local record = self.adapter:pack(mon)
+  -- The GTS sends the native record directly, without Union Room conversion.
+  -- An implicit local origin would become the other player's edition.
+  if record and self.gen == 4 and record.metGame == nil then
+    record.metGame = require("src.import.gen4.Cart").gameVersionId(self.game.cart)
+  end
+  return record
 end
 
 OPEN[4] = function(self, record)

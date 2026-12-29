@@ -3,6 +3,7 @@
 -- drift apart. Then it looks for values that Continue keeps although they stop
 -- the game later. Nothing here changes the player or touches a file.
 local SaveSerializer = require("src.core.SaveSerializer")
+local Cart = require("src.import.gen4.Cart")
 local Profile = require("src.core.game4.Profile")
 local Inventory = require("src.core.game4.Inventory")
 local Forms = require("src.core.game4.Forms")
@@ -265,7 +266,8 @@ local function inspect(cart,p,world)
   if p.modData~=nil and type(p.modData)~="table" then stop({"modData"},"is not a table") end
   plain(p,{},{})
   -- The version decides which game's file is written.
-  for key,value in pairs({engine="game4",version="heartgold",schema=1}) do
+  local expectedVersion = Cart.normalizeVersion(cart and cart.version)
+  for key,value in pairs({engine="game4",version=expectedVersion,schema=1}) do
     if p[key]~=value then stop({key},"must stay "..value) end
   end
   for key,field in pairs(Profile.fields) do
@@ -278,7 +280,7 @@ local function inspect(cart,p,world)
   local bytes=SaveSerializer.encode(p)
   local saved,opened=SaveSerializer.decode(bytes),SaveSerializer.decode(bytes)
   if not saved then stop({},"can't be read back") end
-  local why=Profile.refusal(world or anywhere,saved)
+  local why=Profile.refusal(world or anywhere,saved,expectedVersion)
   if why=="place" then
     stop({},("can't be continued at %s, %s on map %s"):format(tostring(p.x),tostring(p.z),tostring(p.map)))
   elseif why then stop({},"has a value that Continue refuses") end

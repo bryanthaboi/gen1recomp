@@ -1,8 +1,13 @@
--- HeartGold's save to a cartridge file and back, and through the launcher's
--- import and export. Needs HEARTGOLD_ROM.
-local T=require("tests.harness").suite("HeartGold cartridge saves")
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom then return T.finish() end
+-- Set HEARTGOLD_ROM or SOULSILVER_ROM to exercise both the cartridge
+-- codec and the launcher's import and export with a real game.
+local Johto=require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label.." cartridge saves")
+local cart=Johto.open()
+if not cart then return T.finish() end
+local version=cart.version
+local other=version=="heartgold" and "soulsilver" or "heartgold"
+local own=version=="heartgold" and 7 or 8
+local foreign=own==7 and 8 or 7
 local original=love
 love=setmetatable({},{__index=require("tests.love_stub")})
 local files={}
@@ -15,9 +20,6 @@ love.filesystem={
   getDirectoryItems=function() return {} end,
   getSaveDirectory=function() return "/nowhere" end,
 }
-local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
 local SaveData=require("src.core.SaveData")
 local Encoder=require("src.core.SaveSerializer")
 local Actors=require("src.core.game4.Actors")
@@ -49,6 +51,7 @@ local function differ(a,b,path,out)
 end
 local function saved(make)
   local p=make(Actors.male,155)
+  p.version=version
   p.meta=SaveData.buildMeta()
   return Encoder.decode(Run.new(cart,p):save())
 end
@@ -101,6 +104,9 @@ filled.fashion={backdrops={5,0,17},pictures={["1"]={species=25,pid=77,otId=1,otS
   trainer="GOLD",x=100,y=90,backdrop=17,word=65535,rank=1,items={{id=4,x=10,y=20},{id=99,x=200,y=130}}}}}
 local full=saved(goldenrod)
 for name,value in pairs(filled) do full[name]=copy(value) end
+full.mailbox[2].authorGame=foreign
+filled.mailbox[2].authorGame=foreign
+full.party[2].metGame=foreign
 for id,genders in pairs({["25"]={1,0},["26"]={0},["133"]={0},["327"]={1}}) do
   full.seen[id],full.caught[id],full.seenGenders[id]=true,true,genders
 end
@@ -134,6 +140,32 @@ end
 
 -- src/save.c:378
 bytes=write(full)
+T.check(SaveFileIO._readSource(bytes)==bytes,"the launcher accepts a raw 512 KiB cartridge image")
+T.check(DSSave.recognized(bytes,version) and not DSSave.recognized(bytes,other),"detects the correct game")
+T.check(not DSSave.import(bytes,other),"does not import into the other edition")
+T.check(not DSSave.export(full,other),"does not export as the other edition")
+do
+  local image=Image.open(bytes)
+  T.eq(image:chunk("PLAYERDATA"):u8(0x20),own,"Trainer's game")
+  T.eq(image:chunk("SAFARI"):u8(0x5E3),own,"Safari Zone game")
+  T.eq(image:chunk("MAILBOX"):u8(6),own,"local mail game")
+  T.eq(image:chunk("MAILBOX"):u8(0x38+6),foreign,"traded mail game")
+  T.eq(image:chunk("MAILBOX"):u8(0x70+6),own,"empty mail game")
+  local Mon=require("src.save_convert.ds.Mon")
+  for i,origin in ipairs({own,foreign}) do
+    local raw=Mon.decode(Mon.unpack(image:chunk("PARTY"):sub(8+(i-1)*236,236),true),4)
+    T.eq(raw.origin,origin,"original cartridge for party member "..i)
+  end
+  local back=Codec.read(cart,bytes)
+  T.eq(back.version,version,"the imported profile matches the cartridge")
+  T.eq(back.party[1].metGame,nil,"a locally caught Pokemon stays local")
+  T.eq(back.party[2].metGame,foreign,"a traded Pokemon keeps its original game")
+  image:chunk("PLAYERDATA"):put8(0x20,foreign)
+  local foreignBytes=image:data()
+  T.check(DSSave.recognized(foreignBytes,other),"both games use the same file layout")
+  T.check(not DSSave.import(foreignBytes,version),"a foreign image is rejected even with a matching ROM loaded")
+  T.check(not Codec.write(cart,full,foreignBytes),"a foreign template cannot be reused for the same Trainer")
+end
 local function spoil(data,at) return data:sub(1,at)..string.char((data:byte(at+1)+1)%256)..data:sub(at+2) end
 local later=copy(full)
 later.money=full.money+1
@@ -141,7 +173,8 @@ local both=write(later,bytes)
 local first,second=spoil(both,0x100),spoil(both,0x40100)
 local older,notes={},0
 for i,data in ipairs({first,second}) do
-  local p,err,note=DSSave.import(data,"heartgold")
+  T.check(DSSave.recognized(data,version),"detects the edition using the surviving copy")
+  local p,err,note=DSSave.import(data,version)
   T.check(p,"one damaged copy still loads: "..tostring(err))
   older[i]=p and p.money
   if note==DSSave.OLDER then notes=notes+1 end
@@ -150,46 +183,48 @@ table.sort(older)
 T.eq(older[1],full.money,"the copy saved before is used when the newest is damaged")
 T.eq(older[2],later.money,"the newest is used when the one before is damaged")
 T.check(notes>=1,"says that the older copy was used")
-local none,why=DSSave.import(spoil(first,0x40100),"heartgold")
+local none,why=DSSave.import(spoil(first,0x40100),version)
 T.check(none==nil and why:find("damaged",1,true),"two damaged copies are refused")
-none,why=DSSave.import(bytes:sub(1,1000),"heartgold")
-T.check(none==nil and why:find("HeartGold",1,true),"a file of another size is refused")
-none,why=DSSave.import(("\0"):rep(524288),"heartgold")
-T.check(none==nil and why:find("HeartGold",1,true),"an empty file is refused")
+none,why=DSSave.import(bytes:sub(1,1000),version)
+T.check(none==nil and why:find(cart.label,1,true),"a file of another size is refused")
+none,why=DSSave.import(("\0"):rep(524288),version)
+T.check(none==nil and why:find(cart.label,1,true),"an empty file is refused")
 
-local kept=DSSave.import(bytes,"heartgold")
-T.eq(#Image.open(DSSave.export(kept,"heartgold")):data(),524288,"an imported save exports")
-T.check(DSSave.intact(kept,"heartgold"),"the first file is kept whole")
-local other=copy(full)
-other.rawImport,other.name=kept.rawImport,"KRIS"
-T.check(DSSave.export(other,"heartgold")==DSSave.export((function() local p=copy(other) p.rawImport=nil return p end)(),"heartgold"),
+local kept=DSSave.import(bytes,version)
+T.eq(#Image.open(DSSave.export(kept,version)):data(),524288,"an imported save exports")
+T.check(DSSave.intact(kept,version),"the first file is kept whole")
+T.check(not DSSave.intact(kept,other),"a template for the wrong game is discarded")
+local another=copy(full)
+another.rawImport,another.name=kept.rawImport,"KRIS"
+T.check(DSSave.export(another,version)==DSSave.export((function() local p=copy(another) p.rawImport=nil return p end)(),version),
   "another Trainer's file is not built on")
 
 local lost=copy(full)
 lost.mysteryGift={received={},cards={},gifts={["1"]={id=1}}}
-local _,note=DSSave.export(lost,"heartgold")
+local _,note=DSSave.export(lost,version)
 T.eq(note,DSSave.WAITING,"says that a waiting present stays behind")
 local afloat=copy(full)
 afloat.travel="surf"
-none,why=DSSave.export(afloat,"heartgold")
+none,why=DSSave.export(afloat,version)
 T.check(none==nil and why:find("Walk outside",1,true),"a spot that can't be continued from is refused: "..tostring(why))
 
 local pick={open=function() return true end,read=function() return bytes end,close=function() end,getSize=function() return #bytes end}
-local ok,slot,extra=SaveFileIO.importToSlot(pick,"heartgold")
+local ok,slot,extra=SaveFileIO.importToSlot(pick,version)
 T.check(ok,"the launcher imports the file: "..tostring(slot))
-T.check(ok and SaveData.activeSlot("heartgold")==slot,"and selects it")
+T.check(ok and SaveData.activeSlot(version)==slot,"and selects it")
 T.check(not (extra and extra.note),"without a warning")
-local good,path=SaveFileIO.exportActiveSlot("heartgold")
+local good,path=SaveFileIO.exportActiveSlot(version)
 T.check(good,"the launcher exports it: "..tostring(path))
 local out
-for name,data in pairs(files) do if name:find("^exports/heartgold/") then out=data end end
+for name,data in pairs(files) do if name:find("^exports/"..version.."/") then out=data end end
 local before,after=Codec.read(cart,bytes),out and Codec.read(cart,out)
 T.eq(after and mismatch(before,after),"","and nothing changed on the way")
 local text
-for name,data in pairs(files) do if name:find("^saves/heartgold/") and name:find("%.lua$") then text=data end end
+for name,data in pairs(files) do if name:find("^saves/"..version.."/") and name:find("%.lua$") then text=data end end
 bytes=text
-ok,slot=SaveFileIO.importToSlot(pick,"heartgold")
+ok,slot=SaveFileIO.importToSlot(pick,version)
 T.check(ok,"the launcher takes one of its own save files back: "..tostring(slot))
-T.check(SaveConvert.importSupported("heartgold") and SaveConvert.exportSupported("heartgold"),"HeartGold takes cartridge saves")
+T.check(SaveConvert.importSupported(version) and SaveConvert.exportSupported(version),cart.label.." takes cartridge saves")
+DSSave.setCart(nil)
 love=original
 T.finish()

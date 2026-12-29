@@ -1,4 +1,4 @@
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/world_test.lua
+-- Set HEARTGOLD_ROM or SOULSILVER_ROM before running.
 -- The route helper is reusable by LÖVE drivers via
 -- local route = require("tests.gen4.world_test")
 local World = require("src.core.game4.World")
@@ -63,7 +63,8 @@ local function route(world, start, target, hasStarter)
   return inputs
 end
 if ... == "tests.gen4.world_test" then return route end
-local S = require("tests.harness").suite("HeartGold field")
+local Johto = require("tests.gen4.support.johto")
+local S = require("tests.harness").suite(Johto.label .. " field")
 local Maps = require("src.core.game4.Maps")
 local Regions = require("tests.gen4.support.regions")
 local first = Regions.first
@@ -129,11 +130,9 @@ local field = {angle=0xDD62, inv=1/666.922119, near=150, fov=0x5C1}
 S.check(Weather.haze(field,0) > Weather.haze(field,40) and Weather.haze(field,0) < 0.2, "light haze in the distance")
 S.eq(Weather.haze(field,96), 0, "no haze around the player")
 
-local rom = os.getenv("HEARTGOLD_ROM")
-if rom then
-  local f = assert(io.open(rom, "rb"))
-  local cart = require("src.import.gen4.Cart").open(f:read("*a"))
-  f:close()
+local cart = Johto.open()
+if cart then
+  local encounters = cart.version == "soulsilver" and "a/1/3/6" or "a/0/3/7"
   local w = World.new(cart, function() return 1 end)
   local bedroom = {map=64, x=6, z=6}
   local mom = {map=63, x=5, z=7}
@@ -427,7 +426,7 @@ if rom then
   for _, spot in ipairs({{36,474,293,8},{99,10,48,14},{37,460,473,17},{177,33,3,18},{117,16,70,20},{39,0,0,22},{96,0,0,23},{40,0,0,25}}) do
     local map,x,z,bank=unpack(spot)
     if x==0 then x,z=wild[map][1],wild[map][2] end
-    local data=cart:member("a/0/3/7",bank)
+    local data=cart:member(encounters,bank)
     local species,level=w:encounter(map,x,z,12)
     S.eq(species,data:byte(45)+256*data:byte(46),"day species on map "..map)
     S.eq(level,data:byte(9),"wild level on map "..map)
@@ -529,7 +528,7 @@ if rom then
   S.eq(w:encounter(33, 665, 404, 19), 16, "evening grass slot")
   S.eq(w:encounter(33, 665, 404, 20), 163, "night grass slot")
   S.eq(w:encounter(34,548,296,12),16,"Route 30 grass")
-  S.eq(w:encounter(35,520,275,23),167,"Route 31 at night")
+  S.eq(w:encounter(35,520,275,23),cart.version=="soulsilver" and 163 or 167,"Route 31 at night")
   S.eq(w:encounter(155,5,8,12),19,"tower floor during the day")
   S.eq(w:encounter(156,11,8,23),92,"tower floor at night")
   S.eq(w:encounter(33, 650, 400, 12), nil, "no encounter off grass")
@@ -539,7 +538,7 @@ if rom then
   S.check(w:encounter(99,10,48,12,{lead=strong,repel=1}),"weak Repel lets a stronger one through")
   w.random = function() return 21 end
   S.eq(w:encounter(36,474,293,12),nil,"a walking step misses on 21")
-  S.eq(w:encounter(36,474,293,12,{running=true}) ~= nil,cart:member("a/0/3/7",8):byte(1)>=21,
+  S.eq(w:encounter(36,474,293,12,{running=true}) ~= nil,cart:member(encounters,8):byte(1)>=21,
     "running raises the first roll")
   w.random = function() return 100 end
   S.eq(w:encounter(33, 665, 404, 12), nil, "unsuccessful roll")

@@ -1,11 +1,12 @@
 -- The fields a save holds. Every one that later parts of the game need is
 -- declared already, so a filled one must survive Continue, a damaged one must
--- not cost the save, and an old save must stay as it was. Needs HEARTGOLD_ROM.
--- HEARTGOLD_SAVES names a folder, or several with ":" between them, whose
+-- not cost the save, and an old save must stay as it was. Needs HEARTGOLD_ROM or SOULSILVER_ROM.
+-- HEARTGOLD_SAVES or SOULSILVER_SAVES names folders separated by ":" whose
 -- saves are all continued, saved and continued again.
-local T=require("tests.harness").suite("HeartGold save fields")
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom then return T.finish() end
+local Johto=require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label.." save fields")
+local cart=Johto.open()
+if not cart then return T.finish() end
 local original=love
 love=setmetatable({},{__index=require("tests.love_stub")})
 local files={}
@@ -18,9 +19,6 @@ love.filesystem={
   getDirectoryItems=function() return {} end,
   getSaveDirectory=function() return "/nowhere" end,
 }
-local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
 local SaveData=require("src.core.SaveData")
 local Encoder=require("src.core.SaveSerializer")
 local Game=require("src.core.Game4")
@@ -33,7 +31,7 @@ local Actors=require("src.core.game4.Actors")
 local Run=require("tests.gen4.support.field_run")
 local route33=require("tests.gen4.support.route33_save")
 local goldenrod=require("tests.gen4.support.goldenrod_save")
-local slot="saves/heartgold/slot1.lua"
+local slot="saves/"..cart.version.."/slot1.lua"
 
 local function copy(value)
   if type(value)~="table" then return value end
@@ -49,9 +47,9 @@ local function open(text)
   SaveData.invalidateOptionsCache()
   SaveData.resetSlotState()
   local options=SaveData.defaultOptions()
-  options.saveSlots={heartgold={list={"slot1"},active="slot1"}}
+  options.saveSlots={[cart.version]={list={"slot1"},active="slot1"}}
   SaveData.saveOptions(options)
-  local game=Game.new()
+  local game=Game.new(cart.version)
   game.cart,game.world=cart,World.new(cart)
   local save=game:openSlot()
   T.check(files[slot]==text,"opening a save leaves its file alone")
@@ -99,6 +97,7 @@ end
 -- ------- the list
 local function saved(make)
   local p=make(Actors.male,155)
+  p.version=cart.version
   p.meta=SaveData.buildMeta()
   return Run.new(cart,p):save()
 end
@@ -379,10 +378,14 @@ T.eq(towns({flags={[tostring(0x9B0+17)]=true}}),"New Bark 17","a flag counts for
 T.eq(towns({flags={[tostring(0x9B0+17)]=false},map=9999}),upTo(1),"unless it is off")
 
 -- ------- real saves
-if os.getenv("HEARTGOLD_SAVES") then
+local saves=os.getenv(cart.version:upper().."_SAVES")
+if saves then
   local done,count={},0
-  for folder in os.getenv("HEARTGOLD_SAVES"):gmatch("[^:]+") do
-    for path in io.popen('find "'..folder..'" -path "*/saves/heartgold/slot*.lua" -not -path "*save-backup-*"'):lines() do
+  local quote=require("src.core.HostShell").quote
+  local pattern=quote("*/saves/"..cart.version.."/slot*.lua")
+  for folder in saves:gmatch("[^:]+") do
+    local paths=assert(io.popen('find '..quote(folder)..' -path '..pattern..' -not -path "*save-backup-*"'))
+    for path in paths:lines() do
       local handle=assert(io.open(path,"rb"))
       local text=handle:read("*a")
       handle:close()
@@ -400,6 +403,7 @@ if os.getenv("HEARTGOLD_SAVES") then
         end
       end
     end
+    paths:close()
   end
   print(count.." different saves continued twice")
   T.check(count>0,"there were saves to try")

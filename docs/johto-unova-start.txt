@@ -1,13 +1,13 @@
-HeartGold and Black
+HeartGold, SoulSilver and Black
 
 Open the launcher
 
 1. Install LÖVE 11.5. Extract the Johto-Unova package and open the
    launcher (or open Johto-Unova.love with LÖVE 11.5).
-2. In Games, choose HeartGold or Black. Drop the corresponding .nds
-   file on the launcher or use the file picker. HeartGold needs the
-   128 MiB US release. Black needs the untrimmed 256 MiB English
-   USA/Europe release. Neither cartridge is included.
+2. In Games, choose HeartGold, SoulSilver or Black. Drop your .nds file
+   on the launcher or use the file picker. Use the untrimmed English
+   release of HeartGold (IPKE, 128 MiB), SoulSilver (IPGE, 128 MiB) or
+   Black (IRBO, 256 MiB). Supply each cartridge separately.
 3. Click the cartridge to play once the import finishes. If you have
    an older incomplete cache, import the ROM once more.
 
@@ -15,11 +15,18 @@ Controls and saves
 
 Walk with the arrows, WASD or tap the field. Z confirms, X cancels and
 Esc opens the field menu. F6 changes between one screen and two. You
-may need fn with the function keys. Both games offer RECOMP settings.
+may need fn with the function keys. Press 1 to increase speed and 0
+to slow down. Use 4 to cycle field zoom, or adjust it with − and +.
+All three games offer RECOMP settings.
 
-HeartGold • Save in the field menu. Choose Launcher at the title or
-use RECOMP → Launcher when saving is allowed. Confirm Save & Quit to
-return. HeartGold keeps its own slots under saves/heartgold/.
+HeartGold and SoulSilver • Save in the field menu. Tab or Shift in the field
+offers Save & Quit. Use Continue at the title to load your save. Slots live
+under saves/heartgold/ and saves/soulsilver/.
+
+Y and U use registered items 1 and 2. On a controller use Y and R + Y.
+C is DS X, Q and E are L and R, and Tab or Shift is Select. F3 toggles
+the frame profiler. The right trigger raises speed and the left lowers it.
+Open Esc → RECOMP → Controls to rebind buttons.
 
 Black • Press Tab in the field menu or Options to open RECOMP settings.
 F1 saves and F2 reloads while standing still in the field. Save before
@@ -28,14 +35,14 @@ Black keeps its own slots under saves/black/slot*.lua. Raw 512 KiB
 .sav files are not modified or converted; any existing saves/black/full/
 files remain untouched.
 
-Both games use the usual Gen1Recomp profile. Back up your saves before
+All three games use the usual Gen1Recomp profile. Back up your saves before
 testing a new release.
 
 Mods
 
 Import a mod ZIP from the launcher and choose Mods for each game you
-want to use it with. Look for an API 3 mod that lists HeartGold or
-Black explicitly. DS Step Journal is an optional example. It shows a
+want to use it with. Look for an API 3 mod that lists the game or
+its generation explicitly. DS Step Journal is an optional example. It shows a
 step counter in the field and starts fresh each time you launch.
-Both games embed mod save data in their save slots alongside independent
+All three games embed mod save data in their save slots alongside independent
 mod_storage/.

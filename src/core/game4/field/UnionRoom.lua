@@ -5,10 +5,14 @@
 local Art=require("src.core.game4.UiArt")
 local Chat=require("src.core.game4.field.Chat")
 local ChatLog=require("src.core.game4.field.ChatLog")
+local Maps=require("src.core.game4.Maps")
 local UnionRoom={map=2,x=8,z=14}
 local spin,sound=20,1614
 local desk=tostring(0x966)
 local turn={up="left",left="down",down="right",right="up"}
+local dirs={[0]="up","down","left","right"}
+local directions={up=true,down=true,left=true,right=true}
+local bedroom={map=64,warp=65535,x=6,z=6,dir="down"}
 
 -- The menu and the tiles need this module early, and scenes need the walk.
 local function show(...) return require("src.core.game4.field.Show").start(...) end
@@ -72,16 +76,40 @@ local function exit(map)
   return {map=map,warp=0,x=7,z=2,dir="down"}
 end
 
--- FieldTask_ContinueGame_Normal: a game that was saved on the way in goes on
--- where a visit ends, as if the player had just come out.
+local function tileNumber(n)
+  return type(n)=="number" and n%1==0 and n>=0 and n<=65535
+end
+
+local function isDesk(p)
+  if p.map==300 then return p.x==3 and p.z==15 end
+  local row=Maps.all[p.map]
+  return row~=nil and row.matrix==73 and p.x==6 and p.z==6
+end
+
+-- Continue and Union Room trade saves both need a concrete, open map.
+function UnionRoom.validWarp(to)
+  return type(to)=="table" and type(to.map)=="number" and Maps[to.map]~=nil
+    and tileNumber(to.x) and tileNumber(to.z)
+end
+
+local function direction(dir)
+  if directions[dir] then return dir end
+  return dirs[dir] or "down"
+end
+
+-- FieldTask_ContinueGame_Normal: Continue after a Union Room desk save, the
+-- credits or a Battle Frontier desk save warps to dynamicWarp (resolving a
+-- real Union Room desk first, and guarding missing or malformed warps).
 function UnionRoom.resume(p)
-  if not p.flags or not p.flags[desk] then return end
+  if not p or not p.flags or not p.flags[desk] then return end
   p.flags[desk]=nil
-  if p.map==300 and p.x==3 and p.z==15 or p.map~=300 and p.x==6 and p.z==6 then p.dynamicWarp=exit(p.map) end
+  if isDesk(p) then p.dynamicWarp=exit(p.map) end
   local to=p.dynamicWarp
-  if not to or not to.x or not to.z then return end
-  p.map,p.x,p.z,p.y,p.dir=to.map,to.x,to.z,nil,type(to.dir)=="string" and to.dir or "down"
-  p.actors,p.travel=nil,nil
+  if not UnionRoom.validWarp(to) then
+    if p.map==306 then to=bedroom else return end
+  end
+  p.map,p.x,p.z,p.y,p.dir=to.map,to.x,to.z,nil,direction(to.dir)
+  p.actors,p.liftUp,p.travel=nil,nil,nil
 end
 
 -- UnionRoomRestoreObjects: the fifty places for others stay empty.

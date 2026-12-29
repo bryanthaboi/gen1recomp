@@ -280,7 +280,10 @@ function operations.setAppearance(N, game, object, _, sprite)
   return true
 end
 local reads = {}
-function reads.position(N, _, object) return object.x, N.y(object) end
+function reads.position(N, game, object)
+  if N.position then return N.position(game, object) end
+  return object.x, N.y(object)
+end
 function reads.isMoving(N, game, object) return N.moving(object, game) and true or false end
 function reads.canStep(N, game, object, dir)
   if not dirs[dir] then return nil, "invalid direction" end
@@ -425,19 +428,20 @@ end
 function M.mapOverview(N, game)
   local view, markers = N.overview(game)
   if not view then return nil, "no overworld" end
-  local width, height = view.left + view.width, view.top + view.height
-  local margin, rows = (" "):rep(view.left), {}
+  local fromX, fromY = math.min(0, view.left), math.min(0, view.top)
+  local width, height = view.left + view.width - fromX, view.top + view.height - fromY
+  local margin, rows = (" "):rep(view.left - fromX), {}
   local blank = (" "):rep(width)
-  for y = 0, height - 1 do
-    if y < view.top then rows[y + 1] = blank
+  for y = fromY, fromY + height - 1 do
+    if y < view.top then rows[y - fromY + 1] = blank
     else
       local row = {}
-      for x = view.left, width - 1 do row[#row + 1] = view.at(x, y) end
-      rows[y + 1] = margin .. table.concat(row)
+      for x = view.left, fromX + width - 1 do row[#row + 1] = view.at(x, y) end
+      rows[y - fromY + 1] = margin .. table.concat(row)
     end
   end
   return { mapId = N.name(game, game.player.map), width = width, height = height, rows = rows,
-    markers = markers, x0 = view.left, y0 = view.top, block = N.block() }
+    markers = markers, x0 = view.left, y0 = view.top, originX = fromX, originY = fromY, block = N.block() }
 end
 
 function M.townMap(N, game) return N.townMap(game) end

@@ -1,5 +1,5 @@
--- No cartridge data. Only the digest and extractor are doubled: the scanner,
--- manifest, import coroutine, cache publication and launcher are real.
+-- Exercise the scanner, manifest, import coroutine, cache publication and
+-- launcher with a synthetic ROM and cartridge save.
 package.path = "./?.lua;./?/init.lua;" .. package.path
 love = require("tests.love_stub")
 local T = require("tests.harness")
@@ -122,7 +122,8 @@ do
   local id = imp.activeSlot.heartgold
   local saves = require("src.core.SaveData")
   T.check(id and id == saves.activeSlot("heartgold"), "new slot is selected for the next launch")
-  assert(saves.writeSlot("heartgold", id, { engine="game4", name="ETHAN", playtime=120, caught={["1"]=true} }))
+  assert(saves.writeSlot("heartgold", id,
+    { engine="game4", version="heartgold", name="ETHAN", party={}, playtime=120, caught={["1"]=true} }))
   imp:savesChanged("heartgold")
   imp.onEditSave = function() error("unsupported editor") end
   local buttons, key = controls(), "slot-heartgold-" .. id
@@ -131,6 +132,7 @@ do
     "the loaded save offers supported slot actions")
   T.check(not buttons[key .. "-edit"], "the older games' editor cannot open HeartGold")
   T.eq(imp.slots.heartgold[1].meta.dexCount, 1, "the save card reads HeartGold progress")
+  require("tests.engine._johto_launcher_saves")(T, imp, "heartgold")
 end
 local Online = require("src.import.OnlinePanel")
 local standalone = { modScope = "heartgold", ready = { heartgold = true } }

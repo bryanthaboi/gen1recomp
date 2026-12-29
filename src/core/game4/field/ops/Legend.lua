@@ -1,7 +1,6 @@
--- The Ho-Oh and Lugia scenes: 726, 755 to 769, 773, 774 and 805. Lugia's cave
--- (Whirl Islands B3F) shares them. In HeartGold the Kimono Girls dance for
--- Ho-Oh only, so what these commands do in SoulSilver alone isn't here.
--- Reference: pokeheartgold's legend_cutscene_camera.c.
+-- The Ho-Oh and Lugia scenes: 726, 755 to 769, 773, 774 and 805.
+-- Bell Tower Roof (HeartGold) and Whirl Islands B3F (SoulSilver) share them.
+-- Reference: pokeheartgold's legend_cutscene_camera.c and OV2 in IPKE/IPGE.
 local Movement = require("src.core.game4.field.Movement")
 local Sound = require("src.core.game4.field.Sound")
 local Arrival = require("src.core.game4.field.Legend.Arrival")
@@ -14,9 +13,15 @@ local function ticks(n)
   if n > 0 then pause("wait", n/Movement.rate) end
 end
 
+local function waitCamera(camera)
+  if not camera then return end
+  ticks(camera:left())
+  camera:tick(camera:left())
+end
+
 -- The scene can't have lost its bell unless the map was entered again.
 local function dance(s)
-  return assert(s.game.world.legend, "The Clear Bell isn't here")
+  return assert(s.game.world.legend, "The bell isn't here")
 end
 
 -- Task_LugiaEyeGlimmer: two eyes light up in the dark, high above the falls.
@@ -41,9 +46,10 @@ function Glimmer:update(dt)
   return false
 end
 
--- LegendCutscene_BeginLugiaArrivesEffect and the two after it stop at once in
--- HeartGold.
+-- LegendCutscene_BeginLugiaArrivesEffect and the two after it run in
+-- SoulSilver only (OV2 0x2251CF0..0x2251E72); in HeartGold they stop at once.
 local function nothing() end
+local function isSoulSilver(s) return s.cart and s.cart.version == "soulsilver" end
 
 return {ops={
   [726]={"ProcessSoundplate","",run=function(s) Sound.ambient(s.game) end},
@@ -72,20 +78,22 @@ return {ops={
   [760]={"UnusedHoOhAnim","",run=nothing}, -- no script has it
   [761]={"LegendCutsceneMoveCameraTo","h",run=function(s,point) dance(s).camera:move(point) end},
   [762]={"LegendCutscenePanCameraTo","h",run=function(s,point) dance(s).camera:glide(point) end},
-  [763]={"LegendCutsceneWaitCameraPan","",run=function(s)
-    local camera = dance(s).camera
-    ticks(camera:left())
-    camera:tick(camera:left())
-  end},
+  [763]={"LegendCutsceneWaitCameraPan","",run=function(s) waitCamera(dance(s).camera) end},
   [764]={"LegendCutsceneBirdFinalApproach","",run=function(s)
     s:flush()
     pause("task",Arrival.new(s))
   end},
   [765]={"LegendCutsceneWavesOrLeavesEffectBegin","",run=function(s) dance(s):blow(true) end},
   [766]={"LegendCutsceneWavesOrLeavesEffectEnd","",run=function(s) dance(s):blow(false) end},
-  [767]={"LegendCutsceneLugiaArrivesEffectBegin","",run=nothing},
-  [768]={"LegendCutsceneLugiaArrivesEffectEnd","",run=nothing},
-  [769]={"LegendCutsceneLugiaArrivesEffectCameraPan","",run=nothing},
+  [767]={"LegendCutsceneLugiaArrivesEffectBegin","",run=function(s)
+    if isSoulSilver(s) then Dance.arrive(s.game) end
+  end},
+  [768]={"LegendCutsceneLugiaArrivesEffectEnd","",run=function(s)
+    if isSoulSilver(s) then Dance.stop(s.game) end
+  end},
+  [769]={"LegendCutsceneLugiaArrivesEffectCameraPan","",run=function(s)
+    if isSoulSilver(s) then waitCamera(Dance.panBack(s.game)) end
+  end},
   [773]={"Cinematic","h",run=function(s,scene)
     s:flush()
     -- game.pc holds the script until the film is over.

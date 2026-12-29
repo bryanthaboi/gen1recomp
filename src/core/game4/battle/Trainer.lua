@@ -99,7 +99,7 @@ function Trainer.load(cart,p,id)
   local info = Binary.reader(cart:member("a/0/5/5",id))
   local data = Binary.reader(cart:member("a/0/5/6",id))
   local flags,class,count=info.u8(0),info.u8(1),info.u8(3)
-  assert(count>0 and count<=6 and flags<=3,"Invalid HeartGold trainer")
+  assert(count>0 and count<=6 and flags<=3,"Invalid "..(cart.label or "Johto").." trainer")
   local double=info.size>=20 and info.u32(16)==2
   local items={}
   for off=4,10,2 do

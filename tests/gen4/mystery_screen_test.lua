@@ -1,21 +1,22 @@
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/mystery_screen_test.lua
+-- Needs HEARTGOLD_ROM or SOULSILVER_ROM.
 -- MYSTERY GIFT of the main menu: its line on the title, the ways to receive,
 -- the Wonder Cards and the show, by buttons, on one screen and on two.
-local T=require("tests.harness").suite("HeartGold Mystery Gift menu")
+local Johto=require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label.." Mystery Gift menu")
 local check,eq,same=T.check,T.eq,T.same
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom then T.finish();return end
+local cart=Johto.open()
+if not cart then return T.finish() end
 local Screens=require("tests.gen4.support.screens")
 love=Screens.love()
 love.graphics.getDimensions=function() return 512,384 end
-local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
 local App=require("src.core.game4.mystery.App")
 local MysteryGift=require("src.core.game4.MysteryGift")
 local GiftFeed=require("src.online.GiftFeed")
 local delay,answer=0,"ok"
-GiftFeed.fetch=function(version) return {status="pending",version=version,left=delay} end
+GiftFeed.fetch=function(version)
+  eq(version,cart.version,"asks for gifts on this cartridge")
+  return {status="pending",version=version,left=delay}
+end
 GiftFeed.poll=function(job)
   if job.left>0 then job.left=job.left-1;return "pending" end
   job.status=answer
@@ -54,7 +55,7 @@ if not Event.hooked() then
   return
 end
 
-local game=require("src.core.Game4").new()
+local game=require("src.core.Game4").new(cart.version)
 game.input:init(true)
 game.cart=cart
 game.dialogue=require("src.core.game4.Dialogue").new(cart)
@@ -74,7 +75,7 @@ end
 local p
 local function title(dex)
   p=require("tests.gen4.support.goldenrod_save")(0,155)
-  p.dex=dex
+  p.dex,p.version=dex,cart.version
   game.pc,game.player=nil,nil
   game.title=setmetatable({mode="menu",index=1,since=0,save=p,labels={},font=game.font},Title)
 end

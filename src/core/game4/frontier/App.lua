@@ -103,13 +103,7 @@ function App:restart()
   local game=self.game
   self.state="over"
   if game.events and game.events.thread then game.events.thread=nil end
-  game.pc,game.battle,game.frontier,game.events,game.player=nil,nil,nil,nil,nil
-  for _,key in ipairs({"dialog","menu","list","motion","fade","shade","follower","buffer","boxes","toast","runNext"}) do
-    game[key]=nil
-  end
-  game.toastTimer=0
-  game.title=require("src.core.game4.Title").new(game,game:openSlot())
-  game.title:startOpening(game)
+  game:restart()
 end
 
 -- ------- frames

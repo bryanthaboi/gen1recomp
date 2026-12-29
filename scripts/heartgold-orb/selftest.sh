@@ -16,6 +16,7 @@ printf '.build\n' >"$repo/.gitignore"
 echo hello >"$repo/a file.txt"; echo secret >"$repo/game.nds"
 git -C "$repo" init -q
 echo rom >"$work/rom.nds"
+unset HG_ORB_GAME HGSS_GAME
 export HG_ORB_JOBS=1 HEARTGOLD_ROM="$work/rom.nds" STATE="$state" PATH="$work/bin:$PATH"
 
 # Each container is a folder named by its ID, with its name, status and label.
@@ -128,6 +129,12 @@ is "0 CPUs refused" "$(HG_ORB_CPUS=0 code "$orb" start b -- true)" 64
 is "unlimited memory refused" "$(HG_ORB_MEMORY=0 code "$orb" start b -- true)" 64
 is "no time limit refused" "$(HG_ORB_LIMIT=0 code "$orb" start b -- true)" 64
 
+echo silver >"$work/ss.nds"
+export SOULSILVER_ROM="$work/ss.nds"
+is "SoulSilver request uses its own cartridge" "$(HG_ORB_GAME=soulsilver code "$orb" run silver -- true)" 0
+is "SoulSilver guest gets the correct read-only ROM" "$(grep -c -- "-v $work/ss.nds:/rom/heartgold.nds:ro .*HGSS_GAME=soulsilver" "$state/calls")" 1
+is "SoulSilver keeps a separate run record" "$(grep -c '^exit=0' "$repo"/.build/soulsilver-orb/ss-silver-*/job.txt)" 1
+
 # route.sh: a wrong argument must stop it before any job, copy or new folder.
 tree="$work/route tree" ran="$work/ran"
 route="$tree/scripts/heartgold-orb/route.sh"
@@ -201,4 +208,9 @@ plays "without the guest" "older= clock=08:09 saves=tests/drivers/heartgold_rout
 plays "on without the guest" "older=1 clock= saves=slot2.lua tests/drivers/heartgold_route/headless.lua azalea" --headless --from run-1 south azalea
 echo changed >"$tree/.build/heartgold-orb/run-1/out/saves/refused/options.lua"
 refuses "a modified checkpoint" "does not match" --from run-1 refused webs
+for leg in kimono hooh lugia; do
+  cp "$here/../../tests/drivers/heartgold_route/$leg.lua" "$tree/tests/drivers/heartgold_route/"
+done
+is "SoulSilver ceremony at the islands" "$(HGSS_GAME=soulsilver "$route" --help | grep -c 'sisters islands tidalbell lugia eastward')" 1
+is "HeartGold ceremony at the tower" "$("$route" --help | grep -c 'sisters belltower dance hooh eastward')" 1
 exit $failed

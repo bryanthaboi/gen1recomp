@@ -1,4 +1,4 @@
--- mod.battle on HeartGold, the same for every mod API version. snapshot
+-- mod.battle on HeartGold and SoulSilver. snapshot
 -- copies the battle that is going on. submit picks one of its commands with
 -- the keys a player would press, so the battle itself decides what follows.
 -- The menu, moves, targets and going back work so far; the rest is refused.
@@ -13,8 +13,6 @@ local Targets = require("src.core.game4.battle.Targets")
 local Ids = require("src.mods.gen4.Ids")
 local Records = require("src.mods.gen4.Records")
 local BattleAPI = {}
-
-local MISSING = " is not available on HeartGold yet"
 
 local function current(source)
   local game = source
@@ -231,7 +229,9 @@ function BattleAPI.new(source)
     if not battle then return nil, "no battle" end
     if intent.revision ~= revise(game, battle) then return nil, "stale battle context" end
     if battle.tutorialMode then return nil, "battle kind is not controllable" end
-    if not intents[intent.kind] then return nil, intent.kind .. MISSING end
+    if not intents[intent.kind] then
+      return nil, intent.kind .. " is not available on " .. (game.label or "HeartGold") .. " yet"
+    end
     if covered(game, battle) or battle.phase ~= "choose" or battle.panel or battle.menu == "options" then
       return nil, "battle menu is covered"
     end

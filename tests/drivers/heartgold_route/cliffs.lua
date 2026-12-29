@@ -1,16 +1,20 @@
 -- Phases: choice orb chuckgate route47 route48 embedded
 -- Behind Cianwood, after Red and Oak's Kanto starter: Mr. Pokémon's Orb, the
 -- Cliff Edge Gate, the trainers, items and people of Routes 47 and 48, the
--- cave between them, and Kyogre in the Embedded Tower. Starts anywhere the
+-- cave between them, and Kyogre or Groudon in the Embedded Tower. Starts anywhere the
 -- walker can reach Cherrygrove City from and ends in Cianwood's Center.
 local Inventory=require("src.core.game4.Inventory")
 local Profile=require("src.core.game4.Profile")
 local CHERRYGROVE,VIOLET,ECRUTEAK,OLIVINE,CIANWOOD=69,158,81,226,236
-local HOUSE,GATE,R47,R48,CAVE,ROOM=143,279,151,152,342,525
-local TOWER,CLEAR,ORB,HM07,HM08,MASTER_BALL,KYOGRE=0x40F9,0x964,535,426,427,1,382
+local HOUSE,GATE,R47,R48,CAVE=143,279,151,152,342
+local TOWER,CLEAR,HM07,HM08,MASTER_BALL=0x40F9,0x964,426,427,1
 
 return function(game,P)
   local p,walk=P.player,P.walk
+  local silver=game.version=="soulsilver"
+  local ROOM=silver and 524 or 525
+  local ORB,species=silver and 534 or 535,silver and 383 or 382
+  local legend=silver and "Groudon" or "Kyogre"
   local function count(id) return Inventory.count(p,id) end
   local function flag(id) return p.flags[tostring(id)]==true end
   local function var(id) return p.vars[tostring(id)] or 0 end
@@ -84,10 +88,10 @@ return function(game,P)
     walk(CHERRYGROVE,8,13,"up")
     P.trigger(HOUSE,4,9)
     P.shot("orb")
-    assert(count(ORB)==1 and var(TOWER)==2,"The Blue Orb from Mr. Pokemon")
+    assert(count(ORB)==1 and var(TOWER)==2,"The Orb from Mr. Pokemon")
     walk(HOUSE,4,8)
   end,after=function()
-    assert(p.map==HOUSE and count(ORB)==1 and count(534)==0 and var(TOWER)==2,"With the Orb")
+    assert(p.map==HOUSE and count(ORB)==1 and count(silver and 535 or 534)==0 and var(TOWER)==2,"With the Orb")
   end}
   phases.chuckgate={needs=phases.orb.after,run=function()
     walk(VIOLET,8,13,"up")
@@ -140,7 +144,7 @@ return function(game,P)
   end}
   phases.embedded={needs=function()
     phases.route47.after()
-    assert(var(TOWER)==3 and count(ORB)==1 and balls()>0,"The Orb and a Ball for Kyogre")
+    assert(var(TOWER)==3 and count(ORB)==1 and balls()>0,"The Orb and a Ball for "..legend)
   end,run=function()
     rest()
     take(90,R47,81,396,"left")
@@ -151,17 +155,17 @@ return function(game,P)
     walk(ROOM,16,28)
     P.shot("room")
     walk(ROOM,16,12)
-    P.shot("kyogre")
+    P.shot(legend:lower())
     -- The route's dice let any Ball catch it.
     local before=balls()
     P.catching=true
     P.talk("up")
-    assert(not P.catching and p.caught[tostring(KYOGRE)] and balls()==before-1,"Caught Kyogre")
-    assert(var(TOWER)==4 and flag(0x17A) and flag(0x2CF) and flag(0x2D4),"And the hiker has spoken of the other one")
+    assert(not P.catching and p.caught[tostring(species)] and balls()==before-1,"Caught "..legend)
+    assert(var(TOWER)==4 and flag(silver and 0x179 or 0x17A) and flag(0x2CF) and flag(silver and 0x2D3 or 0x2D4),"And the hiker has spoken of the other one")
     P.shot("caught")
     rest()
   end,after=function()
-    assert(p.map==CIANWOOD and var(TOWER)==4 and count(ORB)==1 and not p.travel,"Back with Kyogre")
+    assert(p.map==CIANWOOD and var(TOWER)==4 and count(ORB)==1 and not p.travel,"Back with "..legend)
   end}
   return phases
 end

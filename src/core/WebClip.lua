@@ -16,6 +16,8 @@ local WEB_CLIP_TITLES = {
   emerald = "Pokémon Emerald",
   ruby = "Pokémon Ruby",
   sapphire = "Pokémon Sapphire",
+  heartgold = "Pokémon HeartGold",
+  soulsilver = "Pokémon SoulSilver",
 }
 
 local function cleanLabel(value)
@@ -34,7 +36,8 @@ function WebClip.spec(version, cartId)
   if not info then return nil end
 
   local title = WEB_CLIP_TITLES[version] or info.displayName
-  local artPath = "assets/labels/" .. tostring(version) .. ".png"
+  local artPath = info.generation == 4 and info.cartLabel
+    or "assets/labels/" .. tostring(version) .. ".png"
   if cartId then
     local ok, cart = pcall(CartStore.get, cartId)
     if not ok or type(cart) ~= "table" or cart.base ~= version then return nil end

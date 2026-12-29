@@ -238,7 +238,7 @@ end
 function Game5:place(target)
   local p = self.player
   if target.map=="bedroom" or p.map=="bedroom" then self.audio:effect(1369) end
-  local from = not target.seamless and {map=p.map,x=p.x,y=p.y} or nil
+  local from = not target.seamless and {map=p.map,x=p.x,y=p.y,rail=p.rail} or nil
   p.map,p.x,p.y,p.dir = target.map,target.x,target.y,target.dir
   p.upper,p.rail = target.upper,target.rail
   if target.surf and p.services then p.services.surf=p.map end
@@ -515,10 +515,10 @@ local function ahead(field,p)
 end
 
 function Game5:interact()
-  local kind,x,y,_,err = ahead(self.field,self.player)
+  local kind,x,y,rail,err = ahead(self.field,self.player)
   if err then return self:notice(err) end
   if kind=="stone" then return end
-  Lifecycle.interacted(self,kind,x,y)
+  Lifecycle.interacted(self,kind,x,y,rail)
   if type(kind)=="table" then return self:event(Story.warp,kind) end
   local object=kind~="sign" and self.field.objectAt and self.field:objectAt(self.player,x,y)
   if object and object.onTalk then return object.onTalk() end

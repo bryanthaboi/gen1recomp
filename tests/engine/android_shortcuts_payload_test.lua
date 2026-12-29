@@ -75,6 +75,32 @@ RomImporter.syncAndroidShortcuts("leafgreen")
 check(#capturedShortcuts == 4, "leafgreen shortcut sync caps at 4")
 check(capturedShortcuts[1] == "leafgreen", "activeVersion 'leafgreen' is placed first")
 
+-- A DS shortcut shares art with the corresponding Game Boy game, but the
+-- label and launch intent must select its own edition.
+local source = assert(io.open("mobile/android/love/src/main/java/org/love2d/android/GameActivity.java", "rb"))
+local java = source:read("*a")
+source:close()
+for game, art in pairs({heartgold = "gold", soulsilver = "silver"}) do
+  local ready = { heartgold = true, soulsilver = true }
+  RomImporter.syncAndroidShortcuts(game, ready)
+  eq(capturedShortcuts[1], game, "newly imported " .. game .. " ranks first")
+  eq(LaunchOptions.fromGame(capturedShortcuts[1]).game, game, "shortcut intent keeps the DS edition")
+  local branch = assert(java:match('case "' .. game .. '":(.-)break;'))
+  local label = "Play " .. require("src.core.GameVersion").info(game).label
+  check(branch:find('shortLabel = "' .. label .. '"', 1, true)
+      and branch:find('longLabel = "' .. label .. '"', 1, true), game .. " shortcut labels")
+  check(branch:find('"ic_shortcut_' .. art .. '"', 1, true), game .. " shortcut artwork")
+end
+
+RomImporter.isReady = function() return true end
+local launcher = RomImporter.new(nil, { launcher = true, initialTab = "heartgold" })
+eq(capturedShortcuts[1], "heartgold", "launcher's selected edition keeps a shortcut")
+launcher:play("soulsilver")
+eq(capturedShortcuts[1], "soulsilver", "playing SoulSilver promotes the matching shortcut")
+RomImporter.new(nil, { launcher = true })
+eq(capturedShortcuts[1], "soulsilver", "last played Johto shortcut survives a launcher restart")
+eq(#capturedShortcuts, 4, "Johto still respects the four-shortcut cap")
+
 -- Test with subset of ready games (e.g. only Red and Gold)
 RomImporter.isReady = function(v)
   return v == "red" or v == "gold"

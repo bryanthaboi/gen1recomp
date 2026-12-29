@@ -1,26 +1,29 @@
--- Species, moves and items changed by a mod in the real HeartGold game.
+-- Species, moves and items changed by a mod in the two Johto editions.
 package.path="./?.lua;./?/init.lua;"..package.path
-local path=os.getenv("HEARTGOLD_ROM")
-if not path then print("HeartGold mod content skipped (set HEARTGOLD_ROM)") return end
+local cart,bytes=require("tests.gen4.support.johto").open()
+if not cart then print("Johto mod test skipped (set HEARTGOLD_ROM or SOULSILVER_ROM)") return end
+local version=cart.version
 local T=require("tests.modkit")
 love.audio=nil
 local Support=require("tests.support.ds_content")
-require("src.core.GameVersion").set("heartgold")
-local f=assert(io.open(path,"rb"))
-local bytes=f:read("*a")
-f:close()
+require("src.core.GameVersion").set(version)
 local Cart=require("src.import.gen4.Cart")
-local vanilla,cart=Cart.open(bytes),Cart.open(bytes)
+local vanilla=Cart.open(bytes,version)
 -- The cartridge has one learnset out of order.
 Support.unsorted="BANETTE.level1Moves BANETTE.learnset"
 Support.roundtrip(T,vanilla,{cart=vanilla},4)
 T.eq(vanilla.edits,nil,"reading changes nothing")
 
-Support.write("heartgold","BELL_TOWER_2F","20","750:10","373:9","{0}","BELL_TOWER_10F")
-local save=require("tests.gen4.support.goldenrod_save")
+Support.write(version,"BELL_TOWER_2F","20","750:10","373:9","{0}","BELL_TOWER_10F")
+local goldenrod=require("tests.gen4.support.goldenrod_save")
+local function save(...)
+  local p=goldenrod(...)
+  p.version=version
+  return p
+end
 local r=require("tests.gen4.support.field_run").new(cart,save(0,155))
 local game=r.game
-require("src.mods.DSHost").start(game,"heartgold")
+require("src.mods.DSHost").start(game,version)
 Support.check(T,game)
 
 local Rules=require("src.core.game4.battle.Rules")
@@ -52,7 +55,10 @@ for hour,name in pairs({[6]="morning",[12]="day",[22]="night"}) do
   T.check((out[25] or 0)>=20,"and the new species")
 end
 T.eq(Wild.table(cart,bank).u8(8),9,"at its level")
-T.eq(cart:member("a/0/3/7",bank+1),vanilla:member("a/0/3/7",bank+1),"other places stay")
+local wild=Cart.encounterArchive(cart)
+local other=version=="soulsilver" and "a/0/3/7" or "a/1/3/6"
+T.eq(cart:member(wild,bank+1),vanilla:member(wild,bank+1),"other places stay")
+T.eq(cart:member(other,bank),vanilla:member(other,bank),"the other edition's encounters stay")
 local p=game.player
 local record={species=155,level=20,moves={33,52},ivs={0,0,0,0,0,0}}
 local new,old=Roster.mon(cart,record),Roster.mon(vanilla,record)

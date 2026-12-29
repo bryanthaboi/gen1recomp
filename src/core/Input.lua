@@ -198,18 +198,20 @@ function Input:applyBindings(overlay)
   self.rightStickOwner = nil
 end
 
-function Input.hotkeyKey(key)
+function Input.hotkeyKey(key, scancode)
   if type(key) ~= "string" then return key end
   if key:match("^%d$") then return key end
   local bound = Input.keyBindings
   if bound and bound[key] then return key end
   local digit = key:match("^kp(%d)$")
   if digit then return digit end
+  -- Prefer the actual number-row key over a reverse lookup on this layout.
+  if type(scancode) == "string" and scancode:match("^%d$") then return scancode end
   local kb = love and love.keyboard
   if kb and kb.getScancodeFromKey then
-    local ok, scancode = pcall(kb.getScancodeFromKey, key)
-    if ok and type(scancode) == "string" and scancode:match("^%d$") then
-      return scancode
+    local ok, code = pcall(kb.getScancodeFromKey, key)
+    if ok and type(code) == "string" and code:match("^%d$") then
+      return code
     end
   end
   return key
@@ -620,8 +622,12 @@ function Input:joystickreleased(joystick, button)
   if GamepadMap.ignoreRawForJoystick(joystick) then return end
   if GamepadMap.isAccelerometer(joystick) then return end
   noteCapture(self, "joy", "released", button)
-  local btn = self.joyBindings[button]
-  if btn then release(self, btn, "joy:" .. button) end
+  -- The game may supply a default for an otherwise unbound raw shoulder
+  -- or trigger. Release the actual source, as for named gamepad buttons.
+  local source = "joy:" .. button
+  for btn, sources in pairs(self.sources) do
+    if sources[source] then release(self, btn, source) end
+  end
 end
 
 function Input:triggerAxis(axis, value)

@@ -3,8 +3,14 @@ local Sequence = require("src.core.game4.audio.Sequence")
 local Chatot = require("src.core.game4.Chatot")
 local Maps = require("src.core.game4.Maps")
 local DSAudio = require("src.mods.DSAudio")
+local Volume = require("src.core.ds.Volume")
+local Cart = require("src.import.gen4.Cart")
 local Audio = {}
 Audio.__index = Audio
+
+local function warn(self, message, err)
+  print(Cart.labelFor(self.version) .. " " .. message .. ": " .. tostring(err))
+end
 
 -- Named songs from constants/sndseq.h. Maps.lua has the song of each map.
 local music = {
@@ -34,8 +40,9 @@ local function volume(value)
 end
 
 local function initialize(self, cart, opts)
-  self.musicGain = opts.audioMode == "external_only" and 0 or volume(opts.heartgoldMusicVol or opts.musicVol)
-  self.sfxGain = volume(opts.heartgoldSfxVol or opts.sfxVol)
+  local version = cart and cart.version
+  self.musicGain = opts.audioMode == "external_only" and 0 or volume(Volume.get(opts, 4, "musicVol", version))
+  self.sfxGain = volume(Volume.get(opts, 4, "sfxVol", version))
   if self.source then self.source:setVolume(DSAudio.volume(self, self.musicGain * (self.level or 1) * self.duck)) end
   if self.musicGain == 0 and self.sfxGain == 0 then return end
   if not self.archive then
@@ -55,7 +62,7 @@ function Audio:applyOptions(cart, opts, map)
     local ok, err = pcall(initialize, self, cart, opts)
     if not ok then
       self:stop()
-      print("HeartGold audio unavailable: " .. tostring(err))
+      warn(self, "audio unavailable", err)
     elseif map and self.source and not self.song then
       local radio = self.radio
       self:play(radio or map)
@@ -65,7 +72,8 @@ function Audio:applyOptions(cart, opts, map)
 end
 
 function Audio.new(cart, opts)
-  local self = setmetatable({ effects = {}, modes = {}, durations = {}, duck = 1, elapsed = 0, voices = {},
+  local self = setmetatable({ version = cart and cart.version,
+    effects = {}, modes = {}, durations = {}, duck = 1, elapsed = 0, voices = {},
     tails = {}, l = {}, r = {}, oldL = {}, oldR = {} }, Audio)
   if love and love.audio and love.sound then
     self:applyOptions(cart, opts or require("src.core.SaveData").loadOptions() or {})
@@ -88,7 +96,7 @@ function Audio:play(map, immediate)
   if self.id == id and self.song and self.level == 1 and not self.ramp then return end
   local ok, song = pcall(DSAudio.sequence, self, "music", self.gameBoy and self.gameBoy[id] or id, Sequence.new)
   if not ok then
-    print("HeartGold song unavailable: " .. tostring(song))
+    warn(self, "song unavailable", song)
     return
   end
   -- A battle ending or a field fade must leave no queued music to
@@ -230,7 +238,7 @@ end
 
 local function loadClip(self,key,make,...)
   local ok,source,duration=pcall(makeSource,self,make,...)
-  if not ok then print("HeartGold sound unavailable: "..tostring(source)) end
+  if not ok then warn(self, "sound unavailable", source) end
   self.effects[key]=ok and source or false
   self.durations[key]=duration
   return self.effects[key]
@@ -329,6 +337,15 @@ local function releaseAmbient(self)
     env.source:release()
     self.environment = nil
   end
+end
+
+-- The title reuses the audio device, but starts without the old map's
+-- ambience, volume changes or GB Sounds song substitutions.
+function Audio:restart()
+  self:stopMusic()
+  releaseAmbient(self)
+  self.theme,self.override,self.gameBoy=nil,nil,nil
+  self.duck,self.duckRamp=1,nil
 end
 
 function Audio:stopEffect(name)
@@ -483,7 +500,9 @@ local function pump(self, stream)
 end
 
 local function newAmbient(self, id)
-  local seq = effectSequence(self, id)
+  -- The Lugia film sets the waterfall's volume directly. Apply it once,
+  -- through the stream gain instead of the archive's initial level.
+  local seq = effectSequence(self, id, id == 2152 and 127 or nil)
   local source = love.audio.newQueueableSource(Sequence.rate, 16, 2, buffers)
   source:setVolume(0)
   return {id=id, song=seq, level=0, source=source}
@@ -504,7 +523,7 @@ end
 -- from the map song. Changing distance adjusts gain without restarting it.
 -- A script stops it at once with false, and the music stays as quiet as it is.
 local ambience = {[2132]=true,[2133]=true,[2134]=true,[2135]=true,[2136]=true,[2143]=true,[2144]=true,
-  [2141]=true,[2145]=true,[2150]=true,[2153]=true}
+  [2141]=true,[2145]=true,[2150]=true,[2152]=true,[2153]=true}
 function Audio:ambient(id, volumeLevel, musicLevel)
   if not self.archive or self.sfxGain == 0 then return end
   if id and not ambience[id] then return end
@@ -514,7 +533,7 @@ function Audio:ambient(id, volumeLevel, musicLevel)
     local ok, nextEnv = pcall(newAmbient, self, id)
     if not ok then
       self:ambient(nil)
-      print("HeartGold ambience unavailable: " .. tostring(nextEnv))
+      warn(self, "ambience unavailable", nextEnv)
       return
     end
     releaseAmbient(self)
@@ -523,7 +542,8 @@ function Audio:ambient(id, volumeLevel, musicLevel)
   local target = id and math.max(0, math.min(127, volumeLevel or 127)) / 127 or 0
   local duck = id and math.max(0, math.min(128, musicLevel or 128)) / 128 or 1
   if env and (env.ramp and env.ramp.goal or env.level) ~= target then
-    env.ramp = ramp(env.level, target, id and 5 or 10)
+    -- OV106 0x21E6364 raises the falls by three units per tick to 30.
+    env.ramp = ramp(env.level, target, id and id ~= 2152 and 5 or 10)
   end
   if (self.duckRamp and self.duckRamp.goal or self.duck) ~= duck then
     self.duckRamp = ramp(self.duck, duck, 15)
@@ -571,7 +591,7 @@ function Audio:update(dt, stepped)
     if not ok then
       releaseAmbient(self)
       self:ambient(nil)
-      print("HeartGold ambience unavailable: " .. tostring(err))
+      warn(self, "ambience unavailable", err)
     end
   end
   -- Reward music and the silence before the map theme resumes are
@@ -587,7 +607,7 @@ function Audio:update(dt, stepped)
   local ok, err = pcall(pump, self)
   if not ok then
     self:stopMusic()
-    print("HeartGold playback interrupted: " .. tostring(err))
+    warn(self, "playback interrupted", err)
   end
 end
 

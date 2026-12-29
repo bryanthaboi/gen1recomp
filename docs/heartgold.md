@@ -1,5 +1,7 @@
 # HeartGold
 
+For the other Johto edition, see [SoulSilver](soulsilver.md).
+
 This is a native Lua version of the US HeartGold. The whole story can be
 played: Johto with its eight Badges, the Pokémon League, all of Kanto with its
 eight Badges, and Red on Mt. Silver. The side features are there too, among
@@ -148,7 +150,7 @@ live server or with several real devices.
 HeartGold starts in single-screen mode. Press **F6** at the title, in
 the field or during a battle to toggle the layout. You can also open
 **Esc / Start → RECOMP → Screens** and choose **Dual** or **Single**.
-The setting is saved immediately and applies only to HeartGold.
+HeartGold and SoulSilver share this setting. It saves immediately.
 
 Dual mode stacks two 4:3 screens. Both scale together as you resize the
 window. The **Faithful** resolution limit still applies if enabled.
@@ -185,14 +187,15 @@ tap on the lower screen's menu, once the current step is finished.
 
 Phones and tablets show the same buttons as the other games. **L** and
 **R** appear where they do something: in the PC, when entering a name, and
-with **L=A**. The **•••** key opens **SPEED**, **ZOOM** and **SCREENS**. In
+with **L=A**. The **•••** key opens **ITEM 1**, **ITEM 2**, **SPEED**,
+**ZOOM** and **SCREENS**. In
 dual mode, buttons that would cover the lower screen are hidden. Held
 upright that is all of them, so use taps there. With one screen the same
 goes for battles, menus and the PC, and an answer or a list row always
 comes before a button that lies over it. **RECOMP → LAUNCHER** saves and
 quits. **RECOMP → Controls** turns the buttons off and sets the
 vibration and the key bar. The launcher's layout editor moves and resizes
-them for HeartGold alone.
+them for both Johto games.
 
 ## Keys and buttons
 
@@ -201,13 +204,21 @@ them for HeartGold alone.
 | Arrows or WASD | Walk or move the cursor |
 | Z, Return or Space | Talk, confirm, finish the current page or advance |
 | X or Backspace | Go back, speed up text or hold to run after getting the shoes |
-| Esc or Start | Open or close the field menu, jump to OK on the keyboard |
-| Q and E | L and R |
+| Esc, keypad Enter or Start | Open or close the field menu, jump to OK on the keyboard |
+| Q and E or left and right Ctrl | L and R |
 | Y and U (controller: Y, and R with Y) | Use the first and the second registered key item |
 | C (controller: X) | The X button of the DS in the screens that use it, such as the Pokédex |
 | Tab or Select in a screen | Other DS screen, or what the screen's own text says: memo in Voltorb Flip, large map on the Map Card |
 | Tab or Select in the field | Ask to save and return to the launcher |
+| 1 and 0 or the right and left triggers | Raise and lower game speed, including during the opening and intro |
+| 4, − and + | Cycle field zoom, zoom out or zoom in |
+| F3 | Toggle the frame profiler |
 | F6 | Switch between single and dual screens |
+| Select + Down at the title | Microphone test |
+| Select + X (controller B) + Up at the title | Open the save deletion prompts |
+
+Either Shift key also works as Select. The number keys and keypad both
+work for speed and zoom.
 
 Register a key item from **Bag → Key Items**. Hold a direction to keep walking
 through doors, gates and route boundaries. On stairs that would take you
@@ -341,7 +352,9 @@ with the Fog Badge, 70 with the Mineral Badge, and at any level with eight.
 
 - **Field moves** work by facing the tree, rock or water and pressing **Z**, or
   from the party menu, which also has Fly, Dig, Teleport, Sweet Scent, Softboiled
-  and Milk Drink. Flash lights dark caves. Going down a waterfall needs no move.
+  and Milk Drink. Flash lights dark caves. To descend a waterfall, surf south
+  over its edge with a party member that knows Waterfall. Only the climb requires
+  the Rising Badge.
 - **Phone.** Everyone who gives you a number can be called and calls back at the
   hours and odds of the original: rematches, gifts, outbreaks of rare Pokémon,
   Mom's savings and Oak's opinion of your Pokédex. A call rings for up to 30
@@ -423,7 +436,7 @@ Fame.
 | Moltres | Mt. Silver |
 | Mewtwo | Cerulean Cave, after the last Kanto Badge |
 | Kyogre | Embedded Tower on Route 47, with the Blue Orb from Mr. Pokémon. It comes after Red and Oak's Kanto starter |
-| Groudon, Rayquaza | Not in reach. Groudon belongs to SoulSilver, and Oak wants to see both Kyogre and Groudon before he gives you the Jade Orb |
+| Groudon, Rayquaza | Trade for Groudon caught in SoulSilver’s Embedded Tower. Show Oak both it and HeartGold’s Kyogre for the Jade Orb, then return to the tower for Rayquaza |
 
 After Red, Oak gives you one of the three Kanto starters. Then Steven in Silph Co. gives
 you one of the three from Hoenn.

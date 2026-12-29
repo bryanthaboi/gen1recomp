@@ -1,6 +1,7 @@
 -- Mass outbreaks (swarm.c). Every day one of twenty places has a kind of its
 -- own in some of its wild slots. p.swarm is {on, seed}: it starts with a talk
 -- in the story and never ends. Days.lua takes the seed away with the day.
+local Wild = require("src.core.game4.battle.Wild")
 local Binary = require("src.import.gen5.Binary")
 local Maps = require("src.core.game4.Maps")
 local Swarm = {}
@@ -27,7 +28,7 @@ function Swarm.today(cart,p)
   if type(swarm.seed)~="number" then swarm.seed=math.random(0,2^31-1) end
   local r,row=Binary.reader(cart:table("swarm.maps")),swarm.seed%20
   local map,kind=r.u16(4*row),r.u16(4*row+2)
-  local wild=Binary.reader(cart:member("a/0/3/7",Maps.all[map].land))
+  local wild=Wild.table(cart, Maps.all[map].land)
   return map,kind,wild.u16(kinds[kind].species)
 end
 

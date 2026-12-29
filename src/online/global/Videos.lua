@@ -114,7 +114,7 @@ KINDS[5] = {
     return require("src.core.game5.battle.Recording").check(game.battle.data, video)
   end,
   head = function(_, head)
-    if not (whole(head.type, 67, 72) and whole(head.streak, 1, 65535)) then return nil end
+    if not (whole(head.type, 67, 73) and whole(head.streak, 1, 65535)) then return nil end
     if head.gender ~= "boy" and head.gender ~= "girl" then return nil end
     return { type = head.type, streak = head.streak, gender = head.gender }
   end,

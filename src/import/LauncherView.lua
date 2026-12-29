@@ -676,6 +676,7 @@ end
 local CART_COLOR = {
   red = PAL.railRed, blue = PAL.railBlue, yellow = PAL.railGold,
   gold = PAL.railAmber, silver = PAL.railSilver,
+  heartgold = PAL.railAmber, soulsilver = PAL.railSilver,
   crystal = PAL.railCrystal, firered = PAL.railFireRed, leafgreen = PAL.railLeafGreen,
   emerald = PAL.railEmerald, ruby = PAL.railRuby, sapphire = PAL.railSapphire,
 }
@@ -1654,6 +1655,8 @@ local GAME_TABS = {
     color = PAL.railEmerald, label = "Emerald" },
   { id = "heartgold", key = "tab-heartgold", letter = "H",
     color = { 255, 183, 58 }, label = "HeartGold" },
+  { id = "soulsilver", key = "tab-soulsilver", letter = "S",
+    color = { 196, 210, 228 }, label = "SoulSilver" },
   { id = "black", key = "tab-black", letter = "B",
     color = { 154, 185, 210 }, label = "Black" },
 }
@@ -2037,7 +2040,8 @@ local function romModel(imp, version, info, ready, locked)
       label = Strings("Re-import ROM"), enabled = true }
   end
   if gen == 4 or gen == 5 then
-    local required = gen == 4 and Strings("Use a clean 128 MiB US HeartGold .nds file.")
+    local required = version == "soulsilver" and Strings("Use a clean 128 MiB English SoulSilver .nds file.")
+      or gen == 4 and Strings("Use a clean 128 MiB US HeartGold .nds file.")
       or Strings("Use a clean 256 MiB English Black .nds file (USA or Europe).")
     if imp.baseRomDiscovery and not LauncherView.inboxImport(imp) then
       dropHint = Strings("Drop the file here or put it in baseroms/.")

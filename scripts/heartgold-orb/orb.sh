@@ -18,6 +18,10 @@ if [ "${HG_ORB_GAME:-}" = black ]; then
   label=com.gen4recomp.black-orb
   jobs="$root/.build/black-orb"
   rom=${BLACK_ROM:-}
+elif [ "${HG_ORB_GAME:-}" = soulsilver ]; then
+  label=com.gen4recomp.soulsilver-orb
+  jobs="$root/.build/soulsilver-orb"
+  rom=${SOULSILVER_ROM:-}
 fi
 id='' cid=''
 unset DOCKER_HOST DOCKER_CONTEXT
@@ -50,6 +54,7 @@ limits: 2 CPUs, 3g and 7200 seconds (300 for check). A job that reaches its
 time limit ends with 124 or 137. HG_ORB_FROM=<run-id> shows the job the
 output of an earlier one at /in, read-only, so it can carry on from there.
 .build/heartgold-orb/<run-id>/job.txt records the source, image and ROM used.
+HG_ORB_GAME=soulsilver selects SOULSILVER_ROM and .build/soulsilver-orb/.
 HG_ORB_GAME=black selects BLACK_ROM and .build/black-orb/ instead.
 Set BLACK_ORB_ARCHIVE to check a current packaged game instead of /project.
 U
@@ -120,7 +125,7 @@ prepare() { # <name> <cmd>...
   if [ -n "$from" ]; then
     [[ "$from" =~ ^[a-z0-9][a-z0-9-]*$ ]] && [ -d "$jobs/$from/out" ] || die "HG_ORB_FROM: no output from $from"
   fi
-  [ -f "$rom" ] || die "ROM not found; set BLACK_ROM for Black or HEARTGOLD_ROM for HeartGold"
+  [ -f "$rom" ] || die "ROM not found; set HEARTGOLD_ROM, SOULSILVER_ROM or BLACK_ROM for this game"
   if [ "${HG_ORB_GAME:-}" = black ] && [ -n "${BLACK_ORB_ARCHIVE:-}" ]; then
     [ -f "$BLACK_ORB_ARCHIVE" ] || die "missing Black .love archive"
     BLACK_ORB_ARCHIVE=$(cd "$(dirname "$BLACK_ORB_ARCHIVE")" && pwd)/$(basename "$BLACK_ORB_ARCHIVE")
@@ -131,6 +136,7 @@ prepare() { # <name> <cmd>...
   admit "$name"
   id="$name-$(date +%m%d-%H%M%S)-$$"
   if [ "${HG_ORB_GAME:-}" = black ]; then id="bw-$id"; fi
+  if [ "${HG_ORB_GAME:-}" = soulsilver ]; then id="ss-$id"; fi
   trap finish EXIT
   mkdir -p "$jobs/$id/project" "$jobs/$id/out"
   source=$(python3 "$here/source_copy.py" "$root" "$jobs/$id/project")
@@ -161,6 +167,10 @@ prepare() { # <name> <cmd>...
     if [ -n "${BLACK_ORB_ARCHIVE:-}" ]; then
       flags+=(-v "$BLACK_ORB_ARCHIVE:/game/Black-Unova.love:ro")
     fi
+  elif [ "${HG_ORB_GAME:-}" = soulsilver ]; then
+    # The guest uses a fixed mount name, including for the reference player.
+    flags+=(--env HGSS_GAME=soulsilver --env SOULSILVER_ROM=/rom/heartgold.nds
+      --env POKEPORT_BACKGROUND=1)
   fi
   cid=$(orb create "${flags[@]}" "$image_id" "$@")
 }

@@ -164,7 +164,7 @@ function Script:message(bank,index,slots)
   local s=self.game.dialogue:message(bank,index,slots,layout)
   if not s then
     if self.game.strict then error(("Unknown message %s/%s"):format(bank,index)) end
-    print(("HeartGold missing message %s/%s"):format(bank,index))
+    print(("%s missing message %s/%s"):format(self.game.label or "Johto",bank,index))
   end
   s=s and Dialogue.settle(s)
   self.pending,self.marks=s,layout.focus

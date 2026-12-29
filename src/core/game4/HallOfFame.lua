@@ -49,14 +49,10 @@ function HallOfFame.count(p)
   return p.hallOfFame and p.hallOfFame.total or 0
 end
 
--- Continue after the credits: the player wakes up in the bedroom, whose
--- people stand where they would after coming in by a door.
+-- Continue after the credits: delegates to the shared flag 0x966 resume path
+-- so Union Room desks, credits wake, Battle Frontier and dynamic warps agree.
 function HallOfFame.wake(p)
-  if not (p.flags and p.flags[WAKE]) then return end
-  p.flags[WAKE] = nil
-  local to = p.dynamicWarp or room
-  p.map,p.x,p.z,p.y,p.dir = to.map,to.x,to.z,nil,to.dir
-  p.actors,p.liftUp,p.travel = nil,nil,nil
+  return require("src.core.game4.field.UnionRoom").resume(p)
 end
 
 -- ------- what follows a win
@@ -83,7 +79,7 @@ local function write(self)
   local ok,why = game:write()
   if not ok then
     p.hallOfFame = before
-    require("src.core.Logger").warn("HeartGold was not saved after the League: %s",tostring(why))
+    require("src.core.Logger").warn("%s was not saved after the League: %s",game.label or "HeartGold",tostring(why))
   end
   return ok
 end
