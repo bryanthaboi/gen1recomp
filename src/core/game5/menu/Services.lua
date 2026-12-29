@@ -13,8 +13,19 @@ local function choose(g,title,rows,selected)
   return index
 end
 
+-- A screen handles its own keys, touches and drawing until it resumes.
+function Services.open(g,screen,state)
+  state.screen=screen
+  g.service,g.mode=state,"services"
+  local result=coroutine.yield()
+  g.service=nil
+  screen.release(state)
+  return result
+end
+
 function Services.press(g,key)
   local s=g.service
+  if s.screen then return s.screen.press(g,key) end
   if key=="b" or key=="start" then return g:resume() end
   if key=="a" then return g:resume(s.index) end
   if key=="up" or key=="down" then s.index=(s.index+(key=="up" and -2 or 0))%#s.rows+1
@@ -26,6 +37,7 @@ local function first(s) return math.floor((s.index-1)/6)*6+1 end
 
 function Services.tap(g,x,y)
   local s=g.service
+  if s.screen then return s.screen.tap(g,x,y) end
   if y>=168 then
     if x>=184 then return g:press("b") end
     return g:press(x<92 and "left" or "right")
@@ -37,6 +49,7 @@ end
 
 function Services.draw(g)
   local ui,s=g.options,g.service
+  if s.screen then return s.screen.draw(g) end
   ui:drawHeader(s.title)
   local start=first(s)
   g.small:draw(s.index.." / "..#s.rows,190,6,ui.ink[8])

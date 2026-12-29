@@ -86,6 +86,11 @@ The eighth Gym reads its dragon puzzle from `a/1/6/2`. Members 0–3 and
 Older caches can still launch and players can re-import Black once to
 add the archive without changing their saves.
 
+The derived `terrain_tables` archive stores the collision normals from
+offset 0x53aa0 and the plane distances from 0x54258 in IRBO overlay 21.
+Tiles in `a/0/0/8` name entries in both. Older caches can launch and draw
+raised ground at sea level until the player re-imports Black.
+
 The first credits use `a/2/2/0`. IRBO overlay 181 reads the timeline from
 member 1, the animated model from 6–8 and the text palette from 12.
 The derived `credits_tables` archive stores only seven camera poses from

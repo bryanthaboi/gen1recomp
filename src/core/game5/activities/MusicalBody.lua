@@ -87,8 +87,26 @@ end
 
 local swapped={[0]=1,[1]=0,[7]=8,[8]=7}
 
--- worn holds Props by slot 0..8. A used hand Prop has left the hand.
-function Body:draw(id,time,back,angle,flip,worn)
+-- Where a slot's marker is on screen, relative to the performer's feet.
+function Body:hold(id,time,back,angle,flip,slot)
+  local marks=self:markers(id,time,back)
+  local feet,center=assert(marks[4],missing),assert(marks[5],missing)
+  local mark=marks[7+(flip and swapped[slot] or slot)]
+  if not mark then return end
+  local x,y=(mark.x-feet.x)*(flip and -1 or 1),mark.y-center.y
+  local c,s=math.cos(angle),math.sin(angle)
+  return x*c-y*s,x*s+y*c+center.y-feet.y
+end
+
+-- One Prop on its own, once it has left the hand.
+function Body:loose(id,x,y,angle,sx,sy)
+  local item=prop(self,id)
+  love.graphics.draw(item.image,x,y,angle,sx,sy,item.x,item.y)
+end
+
+-- worn holds Props by slot 0..8. Kinds 2 and 3 leave the hand once used.
+-- moves holds the running effect of a used Prop.
+function Body:draw(id,time,back,angle,flip,worn,moves)
   local lg,marks=love.graphics,self:markers(id,time,back)
   local feet,center=assert(marks[4],missing),assert(marks[5],missing)
   lg.push()
@@ -99,11 +117,13 @@ function Body:draw(id,time,back,angle,flip,worn)
   local function wear(first,last,behind)
     for slot=first,last do
       local own=worn and worn[slot]
-      local mark=own and not own.spent and marks[7+(flip and swapped[slot] or slot)]
+      local mark=own and not (own.spent and (own.kind==2 or own.kind==3)) and marks[7+(flip and swapped[slot] or slot)]
       if mark then
         local item=prop(self,own.id)
         if item.behind==behind then
-          lg.draw(item.image,mark.x,mark.y,mark.angle,flip and not item.mirrored and -1 or 1,1,item.x,item.y)
+          local move=moves and moves[slot]
+          lg.draw(item.image,mark.x,mark.y,mark.angle+(move and move.angle or 0),
+            (flip and not item.mirrored and -1 or 1)*(move and move.sx or 1),move and move.sy or 1,item.x,item.y)
         end
       end
     end

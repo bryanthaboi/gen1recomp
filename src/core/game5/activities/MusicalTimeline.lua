@@ -19,12 +19,13 @@ local sceneWidths = setmetatable({[2]=1, [13]=1, [40]=2, [41]=1}, {__index=width
 -- Commands that move the stage. The others only pace the streams.
 local names = {
   [4]="curtain", [5]="curtain", [9]="visible", [10]="flip", [11]="place", [12]="move",
+  [13]="resume", [14]="freeze", [41]="sparkle",
   [16]="jump", [28]="light", [29]="dark", [31]="aim", [38]="rotate", [39]="face",
   [42]="focus", [43]="unfocus", [46]="gather", [50]="solo", [51]="finale",
 }
 -- Position of a command's performer operand. -1 selects the performers
 -- the stream last named with opcode 17 (+2d74 and +38f8).
-local performers = {[9]=1, [10]=1, [11]=1, [12]=1, [16]=1, [31]=2, [38]=1, [39]=1, [51]=1}
+local performers = {[9]=1, [10]=1, [11]=1, [12]=1, [13]=1, [14]=1, [16]=1, [31]=2, [38]=1, [39]=1, [41]=1, [51]=1}
 
 local function record(moves, stream, tick, op, count, arg)
   if op == 17 then

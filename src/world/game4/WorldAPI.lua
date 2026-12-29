@@ -100,14 +100,14 @@ function N.wild(game, species, level, done)
 end
 
 function N.object(game, map, id) return game.world:object(map, id) end
-function N.show(game, map, object, visible)
+function N.show(game, map, object, visible, set)
   local p = game.player
   if object.item then
     p.taken = p.taken or {}
     p.taken[map .. ":" .. object.id] = not visible or nil
   elseif object.flag ~= 0 then
-    local ok, why = State.setFlag(game, object.flag, not visible)
-    if not ok then return nil, why end
+    local ok, why = (set or State.setFlag)(game, object.flag, not visible)
+    if not (set or ok) then return nil, why end
   elseif p.map ~= map then return nil, "object has no saved visibility" end
   object.hidden = not visible
   return true
@@ -155,6 +155,8 @@ end
 function N.passable(_, object, passable) object.passable = passable or nil end
 function N.appearance(_, object, sprite) object.sprite = sprite end
 function N.canStep(game, object, dir) return field("Wander").free(game, object, dir) end
+
+function N.scripts() return require("src.world.game4.Scripts") end
 
 local hours = { MORN = 6, DAY = 12, NITE = 22 }
 function N.encounterOption(key, value) return key == "daytime" and hours[value] ~= nil end
@@ -315,7 +317,6 @@ end
 
 local unsupported = { activeBlockAt = true, replaceBlock = true }
 return DSWorldAPI.new(N, function(name)
-  if name == "queueScript" then return false, "not available on HeartGold yet" end
   if DSWorldAPI.methods[name] then return true end
   return false, unsupported[name] and "not on HeartGold: its maps are 3D models, not blocks"
     or "not available on HeartGold"

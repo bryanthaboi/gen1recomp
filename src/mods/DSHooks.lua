@@ -257,6 +257,21 @@ function DSHooks.trainerParty(game, class, id, party)
   return out
 end
 
+function DSHooks.gift(game, gift, ctx)
+  if not (live(game) and Runtime.wants("pokemon.before_give")) then return gift end
+  local event = { ctx = ctx or { game = game }, species = gift.species, level = gift.level, isEgg = gift.isEgg == true }
+  Runtime.emit("pokemon.before_give", event)
+  local number = event.species and numbered(game, "species", event.species)
+  local out = { species = number and named(game, "species", number) and number or gift.species,
+    level = gift.isEgg and gift.level or whole(event.level, 1, 100) or gift.level, isEgg = gift.isEgg,
+    cancelled = event.cancelled or event.cancel or event.veto or event.species == false }
+  if not gift.isEgg then
+    local nickname = require("src.core.TextClip").clip(event.nickname, 10)
+    out.nickname = nickname ~= "" and nickname or nil
+  end
+  return out
+end
+
 local function sound(enc)
   return type(enc) == "table" and enc.species ~= nil and whole(enc.level, 1, 100) == enc.level
 end

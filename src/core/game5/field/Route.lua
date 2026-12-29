@@ -5,6 +5,7 @@ local Forest=require("src.core.game5.field.Forest")
 local RailCamera=require("src.core.game5.field.RailCamera")
 local RailRoute=require("src.core.game5.field.RailRoute")
 local StoneView=require("src.core.game5.field.StoneView")
+local Elevation=require("src.core.game5.field.Elevation")
 local Effects=require("src.core.game5.field.Effects")
 local IceGym=require("src.core.game5.field.IceGym")
 local RelicCastle=require("src.core.game5.field.RelicCastle")
@@ -76,6 +77,8 @@ function Route.project(g,x,y,h,rail,upper)
       -StoneView.height(g.field,g.player,g.player.x,g.player.y)
   elseif g.player.map=="zone:342" then
     h=(h or 0)+Effects.roof(g.field,g.player,x,y)-Effects.roof(g.field,g.player,g.player.x,g.player.y)
+  elseif not g.field.wheelScene then
+    h=(h or 0)+Forest.height(g.field,g.player,x,y)-Forest.cameraHeight(g.field,g.player,g.motion)
   end
   h = h or 0
   local depth = 1-(h*s+z*c)*inv
@@ -155,6 +158,8 @@ function Route.unproject(g,x,y)
       local tx,ty=floor(gx+0.5),floor(gy+0.5)
       if ice.height(g.field,tx,ty)==height and g.field:tile(g.player,tx,ty)~="wall" then return gx,gy end
     end
+  elseif not g.field.wheelScene then
+    return Elevation.pick(g.field,g.player,Forest.cameraHeight(g.field,g.player,g.motion),at)
   end
   return at(0)
 end

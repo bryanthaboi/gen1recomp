@@ -179,6 +179,13 @@ function State.flag(p,id)
   return p.flags[tostring(id)]==true
 end
 
+function State.writeFlag(p,id,on)
+  if not trainer(id) then return Script.flag({p=p},id,on) end
+  local before=State.flag(p,id)
+  p.trainers[trainer(id)]=on or nil
+  require("src.mods.DSHooks").flagChanged(p,id,before,on)
+end
+
 function State.setFlag(game,id,on)
   if not flagNumber(id) then return nil,"unknown flag" end
   if type(on)~="boolean" then return nil,"a flag is true or false" end

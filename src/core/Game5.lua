@@ -885,6 +885,7 @@ function Game5:step(dt)
   if self.mode=="dialogue" then self.printTime=self.printTime+dt end
   DSHost.step(self,dt)
   Input:step()
+  if self.beside and self.beside(dt) then return end
   if self.castleDemo then return Scenes.update(self,dt) end
   if self.cruise then
     for _,button in ipairs(keys) do

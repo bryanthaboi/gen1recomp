@@ -14,7 +14,8 @@ local function words(...)
   return table.concat(out)
 end
 
-local rows={[1]="Yes",[2]="No",[3]="Coffee",[4]="Tea",[5]="Nothing",[9]="Which one?"}
+local rows={[1]="Yes",[2]="No",[3]="Coffee",[4]="Tea",[5]="Nothing",[9]="Which one?",
+  [10]="1, {be02:20}2, and{be02:20}... Ta-da!{be05:3}{be05:5}"}
 local function run(body,options)
   options=options or {}
   local p={stage=5,flags={},vars={},map="zone:7",x=1,y=1,dir="up",money=options.money or 0,
@@ -144,4 +145,9 @@ end
 T.eq(select(1,Common.resolve(2260)),859,"shared event member")
 T.eq(select(2,Common.resolve(10406)),2,"shared event entry")
 T.raises(function() Common.resolve(1999) end,"unsupported common event","unknown shared event")
+do
+  local g,_,ok=run(words(0x34,10,0,2))
+  T.check(ok,"message with pauses and sounds")
+  T.eq(g.said[1],"1, 2, and... Ta-da!","timing and sound tokens stay out of the text")
+end
 T.finish()

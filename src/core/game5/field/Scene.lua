@@ -29,6 +29,7 @@ local shader = [[
   uniform vec2 scroll;
   uniform bool shadow;
   uniform bool cutaway;
+  uniform float coverage;
   varying vec4 foreground;
   #ifdef VERTEX
   vec4 position(mat4 transform_projection, vec4 p) {
@@ -68,6 +69,8 @@ local shader = [[
     }
     vec4 c = Texel(tex, uv+scroll)*tint;
     if (c.a < 0.01) discard;
+    // A translucent texture's solid texels still fill the depth buffer.
+    if (coverage > 0.0 && (c.a > 0.99) != (coverage < 1.5)) discard;
     return c;
   }
   #endif
@@ -118,6 +121,7 @@ local function meshes(bytes,set,room,anim,color,pattern)
       environment=mat.environment and vertices, effect=mat.effect,
       cull=mat.faces==2 and "back" or mat.faces==1 and "front" or "none",
       blended=alphaTrack or mat.alpha<1 or tex and (tex.format==1 or tex.format==6),
+      mixed=not alphaTrack and mat.alpha==1 and tex and (tex.format==1 or tex.format==6),
       alphaTrack=alphaTrack, smoke=room=="smoke" and alphaTrack,
       joint=joint, uv=anim and not anim.count and anim.tracks[mat.material] and mat.material,
     }
@@ -406,6 +410,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   shader:send("cutaway",cam~=nil or p.map=="zone:155" or zone.id==97 or zone.id==108 or TowerView.cutaway(p))
   shader:send("actor",false)
   shader:send("shadow",false)
+  shader:send("coverage",0)
   local still = {0,0}
   shader:send("scroll",still)
   local translucent = {}
@@ -425,6 +430,12 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     if part.scroll then shader:send("scroll",part.scroll) end
     g.draw(part.mesh)
     if part.scroll then shader:send("scroll",still) end
+  end
+  local function drawSolid(part)
+    if not part.mixed then return end
+    shader:send("coverage",1)
+    draw(part)
+    shader:send("coverage",0)
   end
   -- The room remains damaged in saved games. The smoke clip belongs
   -- only to the initial reveal immediately after the Bianca battle.
@@ -465,6 +476,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
         shader:send("turn",turn)
         for _,part in ipairs(model.parts) do
           if part.blended then
+            drawSolid(part)
             translucent[#translucent+1] = {offset,turn,part}
           else draw(part) end
         end
@@ -498,7 +510,9 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       shader:send("offset",offset)
       shader:send("turn",turn)
       for _,part in ipairs(parts) do
-        if part.blended or overlay then translucent[#translucent+1]={offset,turn,part,overlay}
+        if part.blended or overlay then
+          if not overlay then drawSolid(part) end
+          translucent[#translucent+1]={offset,turn,part,overlay}
         else draw(part) end
       end
     end)
@@ -510,7 +524,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     self.curtain=self.curtain or curtain()
     shader:send("turn",{1,0})
     for _,a in ipairs(gates) do
-      shader:send("offset",{(a.x-x)*16,0,(a.y-y)*16})
+      shader:send("offset",{(a.x-x)*16,Forest.height(self.field,p,a.x,a.y)-elevation,(a.y-y)*16})
       g.draw(self.curtain)
     end
   end
@@ -627,7 +641,8 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       shader:send("raise",-13)
       Effects.grass(self.grass,time,function(gx,gy,index)
         self.quad:setTexture(self:effect(season,index))
-        shader:send("offset",{(gx-x)*16,9,(gy-y)*16-2})
+        local ground=cam and elevation or Forest.height(self.field,p,gx,gy)
+        shader:send("offset",{(gx-x)*16,9+ground-elevation,(gy-y)*16-2})
         g.draw(self.quad)
       end)
     end
@@ -662,7 +677,10 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     -- polygons masking the map outside its walls.
     local overlay=part[3].smoke or part[4]
     if overlay then g.setDepthMode("always",false) end
+    local rest=part[3].mixed and not part[4]
+    if rest then shader:send("coverage",2) end
     draw(part[3])
+    if rest then shader:send("coverage",0) end
     if overlay then g.setDepthMode("lequal",false) end
   end
   g.pop()

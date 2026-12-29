@@ -54,8 +54,9 @@ local castle = "a/2/1/9"
 local statue = "a/1/5/7"
 local musical = "a/0/4/7"
 local trades = "a/1/6/5"
+local terrain = "terrain_tables"
 Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street, switches,
-  cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue, musical, trades}
+  cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue, musical, trades, terrain}
 local creditsError = "Missing or damaged credits data. Please re-import Black."
 local musicalError = "Missing or damaged Musical data. Please re-import Black."
 -- Members with Nitro headers declare their own size. Raw tables use byte lengths.
@@ -95,6 +96,8 @@ local layouts = {
     members={"BMD0","BCA0","BMA0","BTA0","BTP0","BTP0","BMD0","BCA0","BMA0","BTP0"}},
   [trades] = {size=1560, message="Missing or damaged trade data. Please re-import Black.",
     members={108,108,108,108,108,108,108,108,108,108,108,108,108}},
+  [terrain] = {size=7298, message="Missing or damaged terrain data. Please re-import Black.",
+    members={1974,5256}},
   [statue] = {size=51428, message="Missing or damaged League statue data. Please re-import Black.",
     members={"BMD0","BMD0","BMD0","BMD0","BMD0","BMD0","BMD0","BMD0",
       "BTA0","BTA0","BTA0","BTA0","BTA0","BTA0","BTA0",
@@ -230,6 +233,7 @@ function Cart.open(data)
       if not roll then roll = require("src.import.gen5.CreditTables").extract(data) end
       return roll
     end
+    if path == terrain then return require("src.import.gen5.TerrainTables").extract(data) end
     if path ~= Cart.menuTables then return file(path) end
     if not tables then tables = require("src.import.gen5.MenuTables").extract(data) end
     return tables
