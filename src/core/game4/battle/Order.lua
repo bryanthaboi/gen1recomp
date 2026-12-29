@@ -1,5 +1,6 @@
 -- Who goes first: the speed that counts, and what comes before speed
 -- (CheckSortSpeed and SortMonsBySpeed).
+local DSStatus = require("src.mods.DSStatus")
 local DSHooks=require("src.mods.DSHooks")
 local Abilities = require("src.core.game4.battle.Abilities")
 local Field = require("src.core.game4.battle.Field")
@@ -29,6 +30,7 @@ function Order.speed(battle,mon)
   if Holding.has(mon,102) and mon.species==DITTO then speed=speed*2 end -- Quick Powder
   if ability==Abilities.QUICK_FEET and mon.status then speed=floor(speed*15/10)
   elseif mon.status=="paralyze" then speed=floor(speed/4) end
+  speed=DSStatus.penalty(mon,"speed",speed)
   if Abilities.sluggish(mon,battle) then speed=floor(speed/2) end
   -- Lighter by the item it had when it came out, or got since.
   if ability==Abilities.UNBURDEN and mon.volatile.laden and not mon.holds then speed=speed*2 end

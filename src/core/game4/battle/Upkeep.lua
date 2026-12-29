@@ -320,7 +320,7 @@ function Upkeep:_settleUp(after)
   end
   if self.animated then
     self.held=self.held or {}
-    self.held[user]={hp=old,status=user.status,doll=user.volatile.substitute~=nil}
+    self.held[user]={hp=old,status=Ailments.shown(user),doll=user.volatile.substitute~=nil}
     self.phase,self.actor,self.panel,self.message,self.printer="action",nil,nil,"",nil
     if Animation.part(self,{user=user,blows={},bars={{mon=user,hp=user.hp}},item=line and {10,user} or nil}) then
       self.resume=say

@@ -97,10 +97,10 @@ end
 
 local STATUS = { sleep = "SLP", poison = "PSN", burn = "BRN", freeze = "FRZ",
   paralyze = "PAR", toxic = "TOX", "PAR", "SLP", "FRZ", "BRN", "PSN", "TOX" }
-function DSHooks.statusInflicted(b, target, status, source)
-  if not (host(b) and STATUS[status] and Runtime.wants("battle.status_inflicted")) then return end
+function DSHooks.statusInflicted(b, target, status, source, own)
+  if not (host(b) and (own or STATUS[status]) and Runtime.wants("battle.status_inflicted")) then return end
   Runtime.emit("battle.status_inflicted", { battle = b, target = target,
-    status = STATUS[status], source = source })
+    status = own or STATUS[status], source = source })
 end
 
 function DSHooks.afflicted(target, status, source)
@@ -499,6 +499,7 @@ function DSHooks.residuals(b, weather, turn, members)
 end
 
 DSHooks.host = host
+DSHooks.rng = dice
 DSHooks.live, DSHooks.numbered, DSHooks.sound, DSHooks.whole = live, numbered, sound, whole
 
 return DSHooks

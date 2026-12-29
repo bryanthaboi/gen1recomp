@@ -1,5 +1,6 @@
 -- Traded Pokémon obedience (battle_controller_player.c:TryDisobedience and
 -- battle_util.c:BattleSystem_IsPlayerOT).
+local Ailments = require("src.core.game4.battle.Ailments")
 local Abilities = require("src.core.game4.battle.Abilities")
 local Carry = require("src.core.game4.battle.Carry")
 local Choice = require("src.core.game4.battle.Choice")
@@ -68,7 +69,7 @@ function Obedience.refuse(player, mon, move, random)
   end
   local diff = mon.level - cap
   local r3 = random(256) - 1
-  if r3 < diff and not mon.status and not Abilities.prevents(mon,"sleep") and not Carry.noise(mon) then
+  if r3 < diff and not Ailments.shown(mon) and not Abilities.prevents(mon,"sleep") and not Carry.noise(mon) then
     mon.status = "sleep"
     mon.sleep = random(4)
     return {kind="nap", message=827}
