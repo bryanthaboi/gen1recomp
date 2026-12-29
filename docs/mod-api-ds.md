@@ -619,7 +619,7 @@ chain. Registration returns a function that removes the wrapper.
 | `screen.render_visible` | `state` | Return `false` to leave a mod screen out of the picture while it keeps its input | Same |
 | `ui.start_menu.items` | `game, items` | Return the menu's rows, asked each time it opens. See [mod screens](#mod-screens) | Same |
 | `ui.options.rows` | `game, rows` | Return the rows of the RECOMP page | Same |
-| `ui.party.submenu` | `game, items, mon, {overworld}` | Return the rows of the party menu outside battle. See [mod screens](#mod-screens) | Same, for the menu behind SELECT |
+| `ui.party.submenu` | `game, items, mon, {overworld}` | Return the rows of the party menu outside battle. See [mod screens](#mod-screens) | Same |
 | `ui.party.grid_navigation` | `partyMenu` | Return `false` to step through the battle party as a list with up and down | Same |
 | `ui.list_menu` | `opts, {game, title, kind, itemCount}` | Options of a `mod.ui.ListMenu` | Same. The port's own lists have the kind `services` and use `wrap` and `pageJump` |
 | `ui.naming.grid` | `grid, {lower, title, maxLen, page, game}` | Return rows of the same shape with other letters of the cartridge's font. Asked once per page. `page` is absent for a `mod.ui.NamingScreen` | Same |
@@ -744,11 +744,11 @@ the RECOMP page. The IDs are `dex`, `party`, `bag`, `gear` on HeartGold,
 `trainerCard`, `save`, `options` and `recomp`.
 
 Rows for `ui.party.submenu` are `{label, action}`. HeartGold has `SUMMARY`,
-`SWITCH`, `ITEM` or `MAIL`, and `CANCEL`. Black has `SWITCH`, `GIVE` and
-`TAKE`. A field move has its ID in `action` and `move`. Rows can be moved,
+`SWITCH`, `ITEM` or `MAIL`, and `CANCEL`. Black has `SUMMARY`,
+`SWITCH`, and `ITEM` or `MAIL`, with QUIT always last. A field move has its ID in `action` and `move`. Rows can be moved,
 renamed or removed. Add `{label, onSelect=function(mon, game) ... end}`, or
 `{label, move="FLASH"}` to use a field move the Pokémon doesn't know. The
-game still checks the badge and the place, and Black's menu only has `FLY`.
+game still checks the badge and the place.
 HeartGold shows up to 16 rows beside `CANCEL`.
 
 `path` is a name such as `heartgold/pokemon/front/PIKACHU` or
