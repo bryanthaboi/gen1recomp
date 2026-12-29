@@ -1,13 +1,13 @@
 -- The party of a battle, overlay 198: the list, SHIFT, both pages about a Pokémon,
 -- its moves, and the moves to restore or to forget.
 local UiArt=require("src.core.game4.UiArt")
-local Animation=require("src.import.gen5.Animation")
 local DSArt=require("src.mods.DSArt")
 local Gear=require("src.core.game5.battle.Gear")
 local Progression=require("src.core.game5.Progression")
+local PartyIcon=require("src.core.game5.battle.PartyIcon")
 local BattleParty={}
 local floor,max=math.floor,math.max
-local art,icons="a/1/0/0","a/0/8/3"
+local art="a/1/0/0"
 local white={1,1,1}
 local ink,shade={29/31,29/31,29/31},{16/31,16/31,16/31}
 local male,maleShade={14/31,18/31,1},{0,0,26/31}
@@ -255,13 +255,11 @@ end
 
 local typeBank={[0]=0,0,1,1,0,0,2,1,0,0,1,2,0,1,1,2,0}
 -- ARM9 0x020276c4
-local ailment={1,3,2,5,4,4}
 
 local function load(controls)
   if controls.roster then return controls.roster end
   local cart=controls.cart
-  local a={back={},cells={},digits=require("src.core.game5.Font").new(cart,3),
-    motion=Animation.nanr(UiArt.member(cart,"a/0/0/7",3)),
+  local a={back={},digits=require("src.core.game5.Font").new(cart,3),
     frame=UiArt.tiles(cart,"a/0/0/5",9,3,3,3)}
   local function sheet(id,bank,rows) return UiArt.screen(cart,art,18,id,19,{bank=bank,width=256,height=8*rows}) end
   a.plates,a.fainted,a.partner=sheet(16,0,61),sheet(16,-7,6),sheet(16,-5,6)
@@ -271,24 +269,13 @@ local function load(controls)
     a.back[id]=a.back[id] or UiArt.screen(cart,art,18,id,19,{opaque=true})
     return a.back[id]
   end
-  function a.cell(tiles,palette,cells,index,x,y,bank)
-    local key=table.concat({tiles,palette,cells,index,bank or ""},"/")
-    if not a.cells[key] then a.cells[key]=UiArt.cell(cart,icons,tiles,cells,index,palette,bank) end
-    love.graphics.setColor(white)
-    a.cells[key](x,y)
-  end
+  PartyIcon.load(cart,a)
   controls.roster=a
   return a
 end
 
 local function kind(a,id,x,y) a.cell(34+id,33,59,0,x,y,typeBank[id]) end
 local function category(a,id,x,y) a.cell(56+id,33,59,0,x,y,id==2 and 1 or 0) end
-
-local function condition(mon)
-  if mon.egg then return end
-  if mon.hp==0 then return 6 end
-  return ailment[mon.status]
-end
 
 local function draw(font,line,x,y,color,shadow)
   font:draw(line,floor(x),y,{color=color or ink,shadow=shadow or shade,spacing=16})
@@ -325,19 +312,6 @@ local function points(font,b,mon,x,y)
 end
 
 -- Overlay 198 0x0220f158: the less HP, the slower.
-local function icon(controls,a,mon,x,y,time)
-  local tempo=0
-  if mon.egg then tempo=1
-  elseif mon.hp>0 then
-    local part=mon.hp/mon.maxHp
-    tempo=condition(mon) and 5 or part==1 and 1 or part>0.5 and 2 or part>0.2 and 3 or 4
-  end
-  local frame=Animation.frame(a.motion,tempo,floor(time*60+1e-6))
-  local cell=frame and frame.cell_id or 0
-  controls:icon(mon,x-16+(cell==2 and 1 or 0),y-16,cell==1 and 1 or 0)
-  if (mon.item or 0)>0 then a.cell(65,66,67,mon.item>=137 and mon.item<=148 and 1 or 0,x+8,y+8) end
-end
-
 local function plate(controls,a,b,s,slot)
   local x,y=(slot-1)%2*128,(slot-1)%2*8+floor((slot-1)/2)*48
   local mon=b.p.party[s.order[slot] or 0]
@@ -354,7 +328,7 @@ local function plate(controls,a,b,s,slot)
   gender(b,font,mon,x+120-font:width(b:msg(18,mon.gender==1 and 23 or 22)),y+7)
   health(mon,x+64,y+24)
   points(a.digits,b,mon,x+92,y+32)
-  if not condition(mon) and DSArt.level(mon,"party") then draw(a.digits,b:msg(18,11,mon.level),x+8,y+32) end
+  if not PartyIcon.condition(mon) and DSArt.level(mon,"party") then draw(a.digits,b:msg(18,11,mon.level),x+8,y+32) end
 end
 
 local places={{16,16},{144,24},{16,64},{144,72},{16,112},{144,120}}
@@ -364,8 +338,8 @@ local function list(controls,a,b,s,time)
   for slot,at in ipairs(places) do
     local mon=b.p.party[s.order[slot] or 0]
     if mon then
-      icon(controls,a,mon,at[1],at[2],time)
-      local sick=condition(mon)
+      PartyIcon.draw(controls,a,mon,at[1],at[2],time)
+      local sick=PartyIcon.condition(mon)
       if sick then a.cell(12,11,13,sick,at[1]+12,at[2]+24) end
       if not mon.egg then
         a.cell(2,0,5,0,at[1]+71,at[2]+12)
@@ -392,8 +366,8 @@ local function heading(controls,a,b,mon,time)
   local font=controls.view.font
   draw(font,b:label(mon),40,8)
   gender(b,font,mon,112-font:width(b:msg(18,mon.gender==1 and 23 or 22)),8)
-  icon(controls,a,mon,24,12,time)
-  local sick=condition(mon)
+  PartyIcon.draw(controls,a,mon,24,12,time)
+  local sick=PartyIcon.condition(mon)
   if sick then a.cell(12,11,13,sick,198,20) end
   local species=b.data:personal(mon.id,mon.form)
   kind(a,species.kind,130,16)
@@ -428,7 +402,7 @@ local function menu(controls,a,b,s,time)
     middle(font,b:msg(18,24),8,88,165)
     middle(font,b:msg(18,25),112,88,165)
   end
-  icon(controls,a,mon,128,72,time)
+  PartyIcon.draw(controls,a,mon,128,72,time)
 end
 
 local statRows={{42,2,72},{44,3,88},{46,5,104},{48,6,120},{50,4,136}}
