@@ -392,7 +392,7 @@ if rom then
   T.eq(#cached:member("a/0/2/4", 1), 36, "item record size")
   T.eq(#cached:member(Cart.areaTables, 0), 2820, "ten bytes for every area")
   T.eq(cached:archive(Cart.menuTables).count, 3, "derived menu tables")
-  for i, size in ipairs({650,202,2508}) do
+  for i, size in ipairs({712,202,2508}) do
     T.eq(#cached:member(Cart.menuTables, i-1), size, "menu table size " .. i)
   end
   for _, path in ipairs(Cart.paths) do

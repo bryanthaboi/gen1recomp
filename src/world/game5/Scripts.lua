@@ -5,7 +5,7 @@ local Menu = require("src.core.game5.menu.Services")
 local Records = require("src.world.game5.Records")
 local Scenes = require("src.core.game5.Scenes")
 local Script = require("src.core.game5.script.Script")
-local S = { moneyCap = 9999999, refused = { take_coins = "Black keeps no coins" } }
+local S = { moneyCap = 9999999, refused = { take_coins = "Black and White keep no coins" } }
 
 local offsets = { up = { 0, -1 }, down = { 0, 1 }, left = { -1, 0 }, right = { 1, 0 } }
 local function story() return require("src.core.game5.Story") end
