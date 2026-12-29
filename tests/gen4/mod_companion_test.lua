@@ -101,6 +101,26 @@ T.check(w:useItem("REPEL") and finish(),"a Repel needs nobody")
 T.eq(r.p.repel,100,"and works")
 T.check(w:useItem("RARE_CANDY",{slot=1}) and finish(),"a Rare Candy")
 T.eq(r.p.party[1].level,11,"raises the level")
+
+game.scene.actors=require("src.core.game4.Actors").new(cart)
+local function pictured(reason,...)
+  local art,said=w:picture(...)
+  T.check(art==nil and said==reason,reason..": "..tostring(said))
+end
+pictured("unknown kind","map")
+pictured("unknown species: NOPE","pokemon","NOPE")
+pictured("unknown item: NOPE","item","NOPE")
+pictured("unknown sprite: NOPE","person","NOPE")
+pictured("unknown sprite: 60000","person",60000)
+pictured("invalid party slot","icon",nil,{slot=9})
+pictured("invalid side","pokemon","PIKACHU",{side="top"})
+pictured("invalid facing","person",nil,{facing="north"})
+pictured("unknown picture option: size","item","POTION",{size=2})
+for _,row in ipairs({{"pokemon","PIKACHU",{side="back",shiny=true,gender="female"}},{"pokemon",nil,{slot=1}},
+  {"icon","PIKACHU"},{"icon",nil,{slot=1}},{"icon","PIKACHU",{egg=true}},{"item","POTION"},{"person",nil,{facing="left"}},{"person",5}}) do
+  local art,why=w:picture(row[1],row[2],row[3])
+  T.check(art and art.image and art.quad and art.width>0 and art.height>0,row[1].." "..tostring(row[2])..": "..tostring(why))
+end
 local seen,whom
 local DSHost=require("src.mods.DSHost")
 local opened=DSHost.game
