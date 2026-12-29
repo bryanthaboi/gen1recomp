@@ -1,5 +1,7 @@
 -- Durable overworld state belongs to this trainer. A loaded game may have
 -- crossed a midnight or month boundary while the application was closed.
+local DSHooks = require("src.mods.DSHooks")
+local DSWorld = require("src.mods.DSWorld")
 local Services = {}
 local function state(p)
   if not p.services then
@@ -82,14 +84,15 @@ function Services.visit(g,now)
 end
 
 function Services.canUse(p,moveId)
-  for _,mon in ipairs(p.party) do
-    if not mon.egg then
-      for _,move in ipairs(mon.moves) do
-        if move.id==moveId then return true end
+  return DSWorld.moveUser(DSHooks.owner(p),moveId,function()
+    for _,mon in ipairs(p.party) do
+      if not mon.egg then
+        for _,move in ipairs(mon.moves) do
+          if move.id==moveId then return mon end
+        end
       end
     end
-  end
-  return false
+  end)~=nil
 end
 
 function Services.destinations(g)
@@ -265,6 +268,7 @@ local function push(g,obj,dx,dy)
   s.strength=p.map
   local change=object(g,obj)
   change.x,change.y,change.sunk=x,y,hole
+  DSWorld.boulder(g,obj.id,x,y)
 end
 
 local desks={["zone:67"]=true,["zone:68"]=true,["zone:69"]=true,["zone:70"]=true,
@@ -351,6 +355,13 @@ function Services.valid(p,battle,field)
         if not integer(id,0,254) or type(pos)~="table" or not integer(pos.x,0,65535)
           or not integer(pos.y,0,65535) or not integer(pos.height,0,65535) then return false end
       end
+    end
+  end
+  if s.personality~=nil and not integer(s.personality,0,4) then return false end
+  if s.trades~=nil then
+    if type(s.trades)~="table" then return false end
+    for slot,name in pairs(s.trades) do
+      if not integer(slot,0,255) or type(name)~="string" then return false end
     end
   end
   if s.escape~=nil and (type(s.escape)~="table" or not integer(s.escape.zone,0,4095)

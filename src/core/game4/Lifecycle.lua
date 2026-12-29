@@ -16,6 +16,10 @@ local function current(game,loader,token)
   return token and token==game.adopted and token.player==game.player and loader==active(game)
 end
 
+function Lifecycle.mapId(game,map) return Ids.map(map or game.player.map) end
+function Lifecycle.mapNumber(_,id) return Ids.mapNumber(id) end
+function Lifecycle.saveView(game) return game.player end
+
 -- Map entry can run scripts. Consume the continuation before handing control
 -- to listeners, and never deliver an old result to a later Continue.
 function Lifecycle.once(game,callback)

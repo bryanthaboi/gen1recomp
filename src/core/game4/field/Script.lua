@@ -3,6 +3,8 @@
 -- no support for addresses, arbitrary file access or dynamically loaded code.
 local Binary = require("src.import.gen5.Binary")
 local DSHooks = require("src.mods.DSHooks")
+local DSWorld = require("src.mods.DSWorld")
+local Runtime = require("src.mods.Runtime")
 local Banks = require("src.core.game4.field.Banks")
 local Ops = require("src.core.game4.field.Opcodes")
 local Movement = require("src.core.game4.field.Movement")
@@ -171,11 +173,80 @@ local conditions={
   function(v) return v>0 end,function(v) return v<=0 end,
   function(v) return v>=0 end,function(v) return v~=0 end,
 }
+local function perform(self,f,op,args,depth)
+  local r=f.r
+  local a,b=unpack(args)
+  if op==2 or op==21 then return "end"
+  elseif op==17 then self.cmp=self:get(a)-b
+  elseif op==18 then self.cmp=self:get(a)-self:get(b)
+  elseif op==20 then
+    if a==2048 or a==2052 then
+      self:flush()
+      coroutine.yield("mart",a==2052 and self:get(0x8004) or not self.p.eggReturned and "early" or "normal")
+      self:message(435,1+require("src.core.game4.Mart").manner(self.p))
+    elseif a~=2000 and a~=2011 then
+      self:execute(a,depth+1)
+    end
+  elseif op==22 or op==26 then branch(f,a,op==26)
+  elseif op==27 then f.pc=assert(table.remove(f.returns),"Invalid field return")
+  elseif op==28 or op==29 then
+    if conditions[a](self.cmp) then branch(f,b,op==29) end
+  elseif op==30 or op==31 then
+    -- Mom grants each button after its message. Map initialization and
+    -- restored saves can also set these flags, without a presentation.
+    if op==30 and self.pending and menuSlots[a] and not self.p[names[a]] then
+      self:flush()
+      self.newIcon=menuSlots[a]
+    elseif op==30 and self.pending and a==0x9C and not self.p.gear then
+      -- The gear flag precedes the item jingle. The new button appears
+      -- after the receipt page, while Mom explains how to use it.
+      self.pendingGear=true
+    end
+    self:flag(a,op==30)
+  elseif op==32 then self.cmp=self.p.flags[tostring(a)] and 0 or -1
+  elseif op==33 then self:flag(self:get(a),true)
+  elseif op==36 then self.p.trainers[tostring(self:get(a))]=true
+  elseif op==38 then self.cmp=self.p.trainers[tostring(self:get(a))] and 0 or -1
+  elseif op==39 then self:set(a,(self:get(a)+self:get(b))%65536)
+  elseif op==40 then self:set(a,(self:get(a)-self:get(b))%65536)
+  elseif op==41 then self:set(a,b)
+  elseif op==42 or op==43 then self:set(a,self:get(b))
+  elseif op==94 then
+    self:flush()
+    local actor=self:actor(self:get(a))
+    local t=Movement.start(actor,Movement.read(r,f.pc+b),function(x,z)
+      return self.game.world:height(self.p.map,x,z,actor.floor or actor.y)
+    end)
+    -- A partner told to turn looks that way until it follows again.
+    if t and actor==self.game.follower then actor.turned=true end
+    if t then self.tracks[#self.tracks+1]=t end
+  elseif op==95 then
+    if #self.tracks>0 then coroutine.yield("move",self.tracks); self.tracks={} end
+  else
+    Commands.run(self,op,f.text,unpack(args))
+  end
+end
+
+local numbers={}
+for _,ops in ipairs({Ops,Index.ops}) do
+  for op,spec in pairs(ops) do numbers[spec[1]]=op end
+end
+
+local function hooked(self,f,op,args,depth)
+  local spec=Index.ops[op] or Ops[op]
+  local offered={op=op,n=select("#",unpack(args))}
+  for i,value in ipairs(args) do offered[i]=value end
+  return Runtime.call("script.command",function(_,name,given)
+    local wanted=name==spec[1] and op or numbers[name]
+    if not wanted then error("unknown field command "..tostring(name),0) end
+    return perform(self,f,wanted,given or {},depth)
+  end,self.context,spec[1],offered)
+end
+
 function Script:execute(id,depth)
   depth = depth or 0
   assert(depth<10,"Too many nested scripts")
   local f = load(self.cart,self.p.map,id)
-  local r = f.r
   local item = HiddenItems[id]
   if item then
     self:set(0x8000,item);self:set(0x8001,1);self:set(0x8002,id-7200)
@@ -185,56 +256,8 @@ function Script:execute(id,depth)
     assert(self.steps<=8192,"Field instruction limit")
     local op,args=decode(f)
     if not args then error(("Unknown field opcode %d at %d/%04X"):format(op,f.bank,f.pc)) end
-    local a,b=unpack(args)
-    if op==2 or op==21 then break
-    elseif op==17 then self.cmp=self:get(a)-b
-    elseif op==18 then self.cmp=self:get(a)-self:get(b)
-    elseif op==20 then
-      if a==2048 or a==2052 then
-        self:flush()
-        coroutine.yield("mart",a==2052 and self:get(0x8004) or not self.p.eggReturned and "early" or "normal")
-        self:message(435,1+require("src.core.game4.Mart").manner(self.p))
-      elseif a~=2000 and a~=2011 then
-        self:execute(a,depth+1)
-      end
-    elseif op==22 or op==26 then branch(f,a,op==26)
-    elseif op==27 then f.pc=assert(table.remove(f.returns),"Invalid field return")
-    elseif op==28 or op==29 then
-      if conditions[a](self.cmp) then branch(f,b,op==29) end
-    elseif op==30 or op==31 then
-      -- Mom grants each button after its message. Map initialization and
-      -- restored saves can also set these flags, without a presentation.
-      if op==30 and self.pending and menuSlots[a] and not self.p[names[a]] then
-        self:flush()
-        self.newIcon=menuSlots[a]
-      elseif op==30 and self.pending and a==0x9C and not self.p.gear then
-        -- The gear flag precedes the item jingle. The new button appears
-        -- after the receipt page, while Mom explains how to use it.
-        self.pendingGear=true
-      end
-      self:flag(a,op==30)
-    elseif op==32 then self.cmp=self.p.flags[tostring(a)] and 0 or -1
-    elseif op==33 then self:flag(self:get(a),true)
-    elseif op==36 then self.p.trainers[tostring(self:get(a))]=true
-    elseif op==38 then self.cmp=self.p.trainers[tostring(self:get(a))] and 0 or -1
-    elseif op==39 then self:set(a,(self:get(a)+self:get(b))%65536)
-    elseif op==40 then self:set(a,(self:get(a)-self:get(b))%65536)
-    elseif op==41 then self:set(a,b)
-    elseif op==42 or op==43 then self:set(a,self:get(b))
-    elseif op==94 then
-      self:flush()
-      local actor=self:actor(self:get(a))
-      local t=Movement.start(actor,Movement.read(r,f.pc+b),function(x,z)
-        return self.game.world:height(self.p.map,x,z,actor.floor or actor.y)
-      end)
-      -- A partner told to turn looks that way until it follows again.
-      if t and actor==self.game.follower then actor.turned=true end
-      if t then self.tracks[#self.tracks+1]=t end
-    elseif op==95 then
-      if #self.tracks>0 then coroutine.yield("move",self.tracks); self.tracks={} end
-    else
-      Commands.run(self,op,f.text,unpack(args))
-    end
+    local step=self.context and Runtime.wantsHook("script.command") and DSWorld.live(self.game) and hooked or perform
+    if step(self,f,op,args,depth)=="end" or op==2 or op==21 then break end
   end
   if depth==0 then self:flush() end
 end

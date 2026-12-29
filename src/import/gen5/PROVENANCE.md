@@ -122,6 +122,10 @@ and 181 motion samples respectively. The importer checks both table headers
 and lengths. Older caches still launch and can add the statue by re-importing
 Black without changing saves.
 
+In-game trades use the 13 records of 108 bytes in `a/1/6/5`. Older caches
+still launch. A trade asks the player to re-import Black before it takes
+a Pokémon.
+
 Run `luajit tests/gen5/test_black_cache.lua` for the synthetic cache checks.
 Set `BLACK_ROM` to a verified player dump to also run the extraction worker
 entry point with in-memory channels and compare every output to its source.

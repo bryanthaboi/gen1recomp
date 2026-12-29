@@ -16,6 +16,7 @@ local Travel = require("src.core.game4.field.Travel")
 local Spawns = require("src.core.game4.field.Spawns")
 local Tiles = require("src.core.game4.field.tiles.Index")
 local Lifecycle = require("src.core.game4.Lifecycle")
+local DSWorld = require("src.mods.DSWorld")
 local Wander = require("src.core.game4.field.Wander")
 local Events = {}
 Events.__index = Events
@@ -180,6 +181,7 @@ function Events:enter(via,warp)
   if p.map~=135 then p.liftUp=nil end
   self.checkFrame=true
   if entered then entered() end
+  if p==game.player and self.map==p.map then DSWorld.spawned(game,world:objects(p.map)) end
 end
 
 -- vars holds variables that whoever starts the script passes on to it. other
@@ -190,14 +192,33 @@ function Events:begin(id,actor,vars,other)
   Phone.stop(game)
   game.buffer=nil
   Wander.hold(game,actor,other)
-  self.id=id
+  self.id,self.actor=id,actor
+  self.context=DSWorld.scriptStarted(game,id,actor)
   self.thread=coroutine.create(function()
     local s=Script.new(game,actor)
+    s.context=self.context
     for var,value in pairs(vars or {}) do s:set(var,value) end
     s:execute(id)
   end)
   self:update(0)
   return true
+end
+
+local function ended(self,completed)
+  local context=self.context
+  self.thread,self.actor,self.context=nil,nil,nil
+  DSWorld.scriptEnded(self.game,context,completed)
+end
+
+function Events:abort()
+  if not self.thread then return end
+  local game=self.game
+  self.timer,self.tracks,self.task,self.waitFanfare,self.wild=nil,nil,nil,nil,nil
+  self.pendingGear,self.menuGranted=nil,nil
+  game.buffer,game.shade,game.showMoney=nil,nil,nil
+  game.audio:play(game.player.map)
+  Sound.ambient(game)
+  ended(self,false)
 end
 
 local function dispatch(self,kind,a,b,gear)
@@ -272,7 +293,7 @@ end
 
 local function busy(game)
   return game.title or game.dialog or game.choice or game.pc or game.menu or game.list
-    or game.namingScreen or game.battle or game.fade
+    or game.namingScreen or game.battle or game.fade or game.deferred
 end
 
 function Events:update(dt)
@@ -321,7 +342,7 @@ function Events:update(dt)
       error(("HeartGold field map %d, event %d: %s"):format(game.player.map,self.id,debug.traceback(self.thread,kind)))
     end
     if coroutine.status(self.thread)~="dead" then return dispatch(self,kind,a,b,gear) end
-    self.thread=nil
+    ended(self,true)
     self.pendingGear,self.menuGranted=nil,nil
     game.buffer,game.shade,game.showMoney=nil,nil,nil
     local wild=self.wild
@@ -405,6 +426,9 @@ function Events:sight()
   local eyes=self:spotted()
   if not eyes then return end
   self.eyes=eyes
+  local seen=eyes[1]
+  DSWorld.engaged(self.game,seen.actor,Trainer.class(self.game.cart,seen.actor.trainer),seen.actor.trainer,
+    {distance=seen.distance,facing=seen.dir})
   return self:begin(3739,eyes[1].actor,nil,eyes[2] and eyes[2].actor)
 end
 
@@ -480,10 +504,19 @@ function Events:talk()
   if not kind then return end
   local npc=kind=="npc" and target
   local after=Lifecycle.interaction(game,kind,npc and npc.x or x,npc and npc.z or z,target or id)
-  local started
+  local started,claimed
   if kind=="follower" then started=require("src.core.game4.field.Follower").talk(game)
-  else started=self:begin(id,npc or nil) end
-  if started and after then after() end
-  return started
+  elseif not npc then started=self:begin(id)
+  else
+    started,claimed=DSWorld.talk(game,npc,function()
+      if self.thread then return end
+      if npc.trainer and not p.trainers[tostring(npc.trainer)] then
+        DSWorld.engaged(game,npc,Trainer.class(game.cart,npc.trainer),npc.trainer)
+      end
+      return self:begin(id,npc)
+    end)
+  end
+  if (started or claimed) and after then after() end
+  return started or claimed
 end
 return Events

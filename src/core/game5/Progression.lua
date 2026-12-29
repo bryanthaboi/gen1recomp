@@ -6,6 +6,12 @@ local Party=require("src.core.game5.Party")
 local DSHooks=require("src.mods.DSHooks")
 local Progression={}
 
+function Progression.hidden(data,id)
+  local machines=Binary.reader(data.cart:member("menu_tables",1))
+  for i=92,97 do if id==machines.u16(2*i) then return true end end
+  return false
+end
+
 function Progression.learn(data,mon,id,slot)
   if type(id)~="number" or id%1~=0 or id<1 or id>559 then return false,"Invalid move." end
   for _,move in ipairs(mon.moves) do
@@ -14,10 +20,7 @@ function Progression.learn(data,mon,id,slot)
   if #mon.moves<4 then slot=#mon.moves+1
   elseif not mon.moves[slot] then return false,"Choose a move to forget."
   else
-    local machines=Binary.reader(data.cart:member("menu_tables",1))
-    for i=92,97 do
-      if mon.moves[slot].id==machines.u16(2*i) then return false,"HM moves can't be forgotten here." end
-    end
+    if Progression.hidden(data,mon.moves[slot].id) then return false,"HM moves can't be forgotten here." end
   end
   mon.moves[slot]={id=id,pp=data:move(id).pp}
   DSHooks.learned(data.game,mon,id)
@@ -59,6 +62,14 @@ local function update(data,mon)
   local max=data:stat(mon,1)
   mon.hp=mon.hp==0 and 0 or math.max(1,mon.hp+max-mon.maxHp)
   mon.maxHp=max
+end
+
+-- ARM9 0x02017988.
+function Progression.reform(data,p,mon,form)
+  if (mon.form or 0)==form then return end
+  mon.form,mon.ability=form~=0 and form or nil,nil
+  update(data,mon)
+  Party.register(p,mon)
 end
 
 local function newMoves(data,mon)

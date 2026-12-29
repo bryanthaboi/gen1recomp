@@ -14,6 +14,7 @@ local IceGym = require("src.core.game5.field.IceGym")
 local RelicCastle = require("src.core.game5.field.RelicCastle")
 local SaveData = require("src.core.SaveData")
 local DSHost = require("src.mods.DSHost")
+local DSWorld = require("src.mods.DSWorld")
 local Logger = require("src.core.Logger")
 local Cart = require("src.import.gen5.Cart")
 local Audio = require("src.core.game5.Audio")
@@ -386,7 +387,34 @@ function Game5:ask(prompt, negative)
   return coroutine.yield()
 end
 
+local function challenged(g,kind,options)
+  if kind=="wild" or kind=="tutorial" or options and (options.facilityTrainer or options.player) then return end
+  local id=options and options.trainerId
+  local data=DSWorld.live(g) and (id and g.battle.data:trainer(id) or select(3,g.battle.data:rival(kind,g.player.starter)))
+  if not data then return end
+  local script,verdict,waiting=g.script,nil,false
+  local function decide(answer)
+    return function()
+      verdict=answer
+      if waiting then g:resume() end
+    end
+  end
+  local object=g.scriptObject
+  local held=DSWorld.beforeBattle(g,{trainerClass=data.class,partyIndex=data.id,trainerId=data.id,
+    npcId=object and object.dir and object.id},
+    function() return script~=nil and g.script==script end,decide("start"),decide(id and "cancel" or "start"))
+  if held then
+    waiting=true
+    local mode=g.mode
+    g.mode="held"
+    repeat coroutine.yield() until verdict
+    g.mode=mode
+  end
+  if verdict=="cancel" then error({cancelled=true},0) end
+end
+
 function Game5:fight(kind,options)
+  challenged(self,kind,options)
   local rival=kind=="bianca" or kind=="cheren"
   self:music((rival or kind=="trainer") and 1133 or 1128)
   local Encounter=require("src.core.game5.Encounter")
@@ -454,8 +482,10 @@ function Game5:interact()
   if err then return self:notice(err) end
   if kind=="stone" then return end
   Lifecycle.interacted(self,kind,x,y)
-  if type(kind)=="table" then self:event(Story.warp,kind)
-  else self:event(Story.talk,kind,x,y) end
+  if type(kind)=="table" then return self:event(Story.warp,kind) end
+  local object=kind~="sign" and self.field.objectAt and self.field:objectAt(self.player,x,y)
+  local function answer() self:event(Story.talk,kind,x,y) end
+  if object and object.kind~="sign" then DSWorld.talk(self,object,answer) else answer() end
 end
 
 function Game5:walk(dir)
@@ -474,6 +504,15 @@ function Game5:walk(dir)
     self.blocked=dir
     return self:notice(err)
   end
+  local open=travel or kind=="floor" or kind=="grass" or kind=="end" or type(kind)=="table"
+    or kind=="wall" and not usesPaths(p) and self.field:ledge(p,x,y)~=nil
+  local allowed=DSWorld.collision(self,open and true or false,dir,
+    kind~="wall" and "entity" or nil,x,y)
+  if open and not allowed then
+    self.blocked=dir
+    self.audio:effect(1370)
+    return
+  elseif allowed and not open and x and y then kind,upper="floor",nil end
   -- A ledge marker uses the resolved destination and normal jump timing.
   -- A motion record defers the position change until its final tick.
   if type(travel)=="table" then
@@ -510,8 +549,10 @@ function Game5:walk(dir)
     end
     -- One input and one landing. Interpolate over both tiles at walking speed.
     local distance = ledge and 2 or 1
+    local duration=DSWorld.speed(self,distance*(running and 0.095 or 0.16),{onBike=false,
+      surfing=p.services~=nil and p.services.surf==p.map,running=running,dir=dir})
     self.motion = {x=-d[1]*distance,y=-d[2]*distance,from=from,elapsed=0,
-      duration=distance*(running and 0.095 or 0.16),kind=kind,ledge=ledge}
+      duration=duration,kind=kind,ledge=ledge}
     p.x,p.y,p.upper,p.rail = x,y,upper,rail
   elseif type(kind)=="table" or kind=="end" then
     self.blocked = dir

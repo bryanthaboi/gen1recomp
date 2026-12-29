@@ -191,7 +191,7 @@ function Roster.boxSlots(p)
   return slots,box
 end
 
-function Roster.catch(p,mon,ball)
+function Roster.catch(p,mon,ball,claim)
   if not Roster.hasSpace(p) then return end
   local orig=mon.volatile.original
   local species=orig and orig.species or mon.species
@@ -213,6 +213,7 @@ function Roster.catch(p,mon,ball)
     local form=Forms.valid(species,orig and orig.form or not orig and mon.form or 0)
     record.form=form>0 and form or nil
   end
+  if #p.party>=6 and claim and claim(record) then return record,false,true end
   local target = #p.party<6 and p.party or p.box
   target[#target+1]=record
   if target==p.box then
@@ -228,8 +229,12 @@ function Roster.keep(battle,ball)
   local p,foe=battle.player,battle.foe
   local original=foe.volatile.original
   local first=not p.caught[tostring(original and original.species or foe.species)]
-  local record,boxed=Roster.catch(p,foe,ball)
-  if record then
+  local record,boxed,claimed=Roster.catch(p,foe,ball,function(record)
+    return DSHooks.partyFull(battle,record,foe.name)
+  end)
+  battle.claimed=claimed
+  if claimed then DSHooks.caught(battle,record,ball,first,nil,nil,"mod")
+  elseif record then
     local box=boxed and math.ceil(record.pcSlot/30) or nil
     DSHooks.caught(battle,record,ball,first,box,box and (record.pcSlot-1)%30+1 or #p.party)
   end

@@ -1,5 +1,6 @@
 -- Common member 863 has a direct interaction for every trainer, followed
 -- by the entry for trainers who have spotted the player on the field.
+local DSWorld=require("src.mods.DSWorld")
 local Trainers={}
 local delta={up={0,-1},down={0,1},left={-1,0},right={1,0}}
 local opposite={up="down",down="up",left="right",right="left"}
@@ -55,6 +56,11 @@ end
 
 function Trainers.run(s,id)
   local a=assert(s.object,"missing trainer")
+  local game,trainer=s.g,number(a)
+  if DSWorld.live(game) and not defeated(game.player,trainer) then
+    DSWorld.engaged(game,a,game.battle.data:trainer(trainer).class,trainer,
+      a.distance and {distance=a.distance,facing=a.dir})
+  end
   return s:common(863,a.distance and 617 or number(a))
 end
 
