@@ -16,7 +16,7 @@ for size, ids in pairs({
     0x81,0x8c,0x8e,0x9e,0xa7,0xa8,0xaa,0xac,0xb0,0xb1,0xb4,0xe3,0x104,0x125,0x134,0x13d,0x13e,0x13f,
     0x140,0x141,0x142,0x145,0x14a,0x14b,0x179,0x17a,0x18a,0x18b,0x196,0x1a5,0x1a6,0x1ac,0x1ad,0x1ae,
     0x1af,0x1b1,0x1b5,0x1b6,0x1bb,0x1d0,0x1d2,0x1d4,0x1d5,0x1f4,0x1f5,0x1f8,0x23f,0x252,0x257,0x258,
-    0x25e,0x25f,0x1c2,0x1c3,0x1c7,0xec,0xed,
+    0x25e,0x25f,0x260,0x1c2,0x1c3,0x1c7,0xec,0xed,
     0x135,0x1cc,
     0x15c,0x15e,0x31,0x24e,0x24f,0x250,0x1b2,0x1b7,0x1b8,
     0x13c,0x1f9,0x1fa,0x1ff,0x17d,0x19d,0xa0,0x23c},
@@ -237,6 +237,25 @@ local function encounter(r,cart,report,where)
   end
 end
 
+-- Members that take a Trainer from a table of the port, with that table.
+local rosters = {
+  [0]=function(cart)
+    local ids={}
+    for id=0,29 do ids[id+1]=require("src.core.game5.field.BlackCity").person(cart,id).trainer end
+    return ids
+  end,
+  [104]=function()
+    local ids={}
+    for i,row in ipairs(require("src.core.game5.script.RoyalUnova").trainers) do ids[i]=row[3] end
+    return ids
+  end,
+  [896]=function()
+    local ids={}
+    for i=0,7 do ids[i+1]=require("src.core.game5.field.Wheel").trainer(i) end
+    return ids
+  end,
+}
+
 function Coverage.run(cart)
   local out={counts={},issues={}}
   local function add(name,n) out.counts[name]=(out.counts[name] or 0)+(n or 1) end
@@ -277,6 +296,13 @@ function Coverage.run(cart)
     add(kind.." references")
     local context=where.." "..kind.."="..id
     if kind=="common" then return common(id,context) end
+    local roster=kind=="trainer" and id>=0x4000 and rosters[tonumber(where:match("script=(%d+)"))]
+    if roster then
+      guard("missing roster",context,function()
+        for _,trainer in ipairs(roster(cart)) do if trainer>0 then ref(kind,trainer,context) end end
+      end)
+      return
+    end
     if id>=0x4000 then issue("dynamic "..kind,context); return end
     if kind=="zone" then
       if not field:zone(field:mapName(id)) then issue("missing zone",context) end

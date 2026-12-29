@@ -45,12 +45,20 @@ end
 -- battle cannot draw another species, level, form or partner in their place.
 function Repel.allow(g,options)
   local p=g.player
-  if not p.repelSteps then return true end
+  local species,found,shape=require("src.core.game5.field.Outbreak").roll(g,options)
+  if not p.repelSteps then
+    options.species,options.level,options.form=species,found,shape
+    return true
+  end
   local level
   for _,mon in ipairs(p.party) do
     if not mon.egg and mon.hp>0 then level=mon.level break end
   end
   if not level then return false end
+  if species then
+    options.species,options.level,options.form=species,found,shape
+    return found>=level
+  end
   local data=g.battle.data
   local pair=require("src.core.game5.battle.Formation").wildPair(p,options)
   options.paired=false
