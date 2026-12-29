@@ -206,7 +206,8 @@ function Kit:icon(species,form,x,y)
   if not palette then return self.ui:icon({species=species,form=form},x,y,0) end
   local key="icon"..member
   if not self.images[key] then
-    self.images[key]=Art.tiles(self.cart,icons,member,0,4,4,{palette=palette})
+    self.images[key]=Art.tiles(self.cart,icons,member,0,4,4,{palette=palette,
+      ramp=require("src.mods.DSSprites").monRamp(species)})
   end
   love.graphics.draw(self.images[key],x,y)
 end

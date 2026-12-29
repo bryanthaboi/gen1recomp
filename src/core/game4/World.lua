@@ -38,8 +38,8 @@ end
 
 -- The header's weather type. Zero is clear, including every interior.
 function World:weather(mapId)
-  local map = maps[mapId]
-  return map and map.weather or 0
+  local map, own = maps[mapId], self.cart and self.cart.words and self.cart.words.mapWeather
+  return own and own[mapId] or map and map.weather or 0
 end
 
 -- The field_camera.c preset in Maps.cameras.

@@ -1,6 +1,7 @@
 -- Black sessions own their player table. Only an adopted adventure has
 -- storage or a world, never the temporary title preview.
 local DSHost = require("src.mods.DSHost")
+local DSMapScripts = require("src.mods.DSMapScripts")
 local Runtime = require("src.mods.Runtime")
 local SaveData = require("src.core.SaveData")
 local Serializer = require("src.core.SaveSerializer")
@@ -205,6 +206,8 @@ function Lifecycle.enter(game,fresh)
     Runtime.emit("map.exited",{mapId=from,toMapId=to})
     if token~=game.adopted or p~=Lifecycle.adventure(game) then return end
   end
+  DSMapScripts.entered(game,from)
+  if token~=game.adopted or p~=Lifecycle.adventure(game) then return end
   if Runtime.wants("map.entered") then
     Runtime.emit("map.entered",{mapId=to,map={id=to,zone=zone.id},fromMapId=from,
       via=from and "zone" or "boot"})
@@ -280,6 +283,7 @@ function Lifecycle.battleChanged(game)
     Events.turnEnded(b)
     token.battle=nil
     Events.close(b)
+    if b.result=="win" and b.trainer then DSMapScripts.won(game) end
     if Runtime.wants("battle.ended") then
       Runtime.emit("battle.ended",{battle=b,result=b.result=="caught" and "catch" or b.result,turn=b.turn})
     end

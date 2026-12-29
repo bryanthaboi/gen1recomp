@@ -60,7 +60,7 @@ local function actors(g,a)
     local id = mon.egg and 650 or mon.id
     if not a.icons[id] then
       local palette=mon.egg and 1 or g.cart:member("menu_tables",0):byte(id+1)%16
-      a.icons[id]=Art.cell(g.cart,"a/0/0/7",id*2+7,2,0,0,palette)
+      a.icons[id]=Art.cell(g.cart,"a/0/0/7",id*2+7,2,0,0,palette,nil,require("src.mods.DSSprites").monRamp(id))
     end
     a.icons[id](40+(i-1)*32,104)
   end

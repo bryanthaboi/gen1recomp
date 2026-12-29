@@ -3,14 +3,19 @@ local DSContent = {}
 
 DSContent.NAMES = { pokemon = "dsPokemon", moves = "dsMoves", items = "dsItems",
   trainers = "dsTrainers", encounters = "dsEncounters", type_chart = "dsTypeChart",
-  growth_rates = "dsGrowthRates", text = "dsText", map_songs = "dsMapSongs", icons = "dsIcons" }
+  growth_rates = "dsGrowthRates", text = "dsText", map_songs = "dsMapSongs", icons = "dsIcons",
+  maps = "dsMaps", landmarks = "dsLandmarks", battle_anims = "dsBattleAnims" }
 DSContent.OWN = { music = true, sfx = true, cries = true, item_effects = true, evolution_methods = true,
-  move_effects = true, statuses = true, ai_classes = true,
+  move_effects = true, statuses = true, ai_classes = true, sprites = true, palettes = true, font = true,
+  map_scripts = function(ctx, id)
+    if not ctx:find("map_songs", id) then DSContent.refuse("unknown map " .. id) end
+  end,
   balls = function(ctx, id)
     if not ctx:codec().isBall(ctx:number("item", id)) then DSContent.refuse(id .. " isn't a Ball") end
   end }
 DSContent.KINDS = { pokemon = "species", moves = "move", items = "item", trainers = "trainer", encounters = "map",
-  type_chart = "matchup", growth_rates = "growth rate", text = "message", map_songs = "map", icons = "species" }
+  type_chart = "matchup", growth_rates = "growth rate", text = "message", map_songs = "map", icons = "species",
+  maps = "map", landmarks = "landmark", battle_anims = "move" }
 local FIELDS = {
   pokemon = "id name dex index types baseStats catchRate baseExp growthRate level1Moves learnset evolutions "
     .. "tmhm spriteFront spriteBack dexEntry eggMoves genderRatio eggCycles itemCommon itemRare native",
@@ -20,6 +25,8 @@ local FIELDS = {
   trainers = "id name index baseMoney parties partyNames aiClass aiMods native",
   encounters = { [4] = "id grass water rocks fishing native", [5] = "id grass native" },
   type_chart = "multiplier", growth_rates = "expForLevel", text = "", map_songs = "", icons = "",
+  maps = "id objects signs warps weather", landmarks = "index name",
+  battle_anims = { [4] = "base seq", [5] = "base" },
 }
 function DSContent.fields(name, generation)
   local out, names = {}, FIELDS[name]
@@ -128,6 +135,7 @@ end
 
 function DSContent.bind(data, game, generation)
   engine.schemas, engine.effects = require("src.mods.Schemas"), require("src.mods.UnifiedEffects")
+  engine.spell = require("src.mods.UnifiedIds").spell
   engine.chart = require("src.core.game4.battle.Types").matchup
   local context = setmetatable({ game = game, generation = generation, records = {},
     rules = require("src.mods.DSRecords").rules(generation), codecs = require(CODECS[generation]) }, Context)
@@ -796,6 +804,33 @@ function DSContent.song(first, last)
     end
     ctx:set("mapSongs", map, DSContent.whole(value, first, last, "song"))
   end
+end
+
+local places = setmetatable({}, { __mode = "k" })
+function DSContent.landmarks(bank, count)
+  local function known(ctx)
+    local cart = ctx.game.cart
+    if places[cart] then return places[cart] end
+    local out, spell = { ids = {}, numbers = {} }, engine.spell
+    for index = 0, count(ctx) - 1 do
+      local text = ctx:codec().text.read(ctx, { bank = bank, index = index })
+      local name = not text:find("[%[{]") and spell(text)
+      if name then
+        local id = "LANDMARK_" .. name
+        if out.numbers[id] then id = id .. "_" .. index end
+        out.ids[#out.ids + 1], out.numbers[id] = id, index
+      end
+    end
+    places[cart] = out
+    return out
+  end
+  return { lists = {}, required = { "name" }, order = { "name" },
+    number = function(ctx, id) return known(ctx).numbers[id] end,
+    ids = function(ctx) return known(ctx).ids end,
+    read = function(ctx, index)
+      return { index = index, name = ctx:codec().text.read(ctx, { bank = bank, index = index }) }
+    end,
+    write = { name = function(ctx, index, value) ctx:word(bank, index, value) end } }
 end
 
 function DSContent.messages(place)

@@ -123,7 +123,7 @@ end
 
 function N.sprite(game, number) return (game.field.models[number] or 0) > 0 end
 function N.spawn(game, _, def)
-  return { id = def.id, kind = "actor", model = def.sprite, texture = game.field.models[def.sprite], lift = 0,
+  return { id = def.id, look = def.look, kind = "actor", model = def.sprite, texture = game.field.models[def.sprite], lift = 0,
     movement = 0, sight = 0, trainer = 0, flag = 0, script = 0, dir = def.dir, x = def.x, y = def.y }
 end
 function N.rebuild() end
@@ -169,9 +169,10 @@ local function trait(game, object)
   return field.traits[map][object.id]
 end
 function N.passable(game, object, passable) trait(game, object).passable = passable or nil end
-function N.appearance(game, object, model)
+N.PERSON = 6
+function N.appearance(game, object, model, look)
   local row = trait(game, object)
-  row.model, row.texture = model, game.field.models[model]
+  row.model, row.texture, row.look = model, game.field.models[model], look
 end
 
 function N.scripts() return require("src.world.game5.Scripts") end

@@ -4,6 +4,7 @@
 local Binary = require("src.import.gen5.Binary")
 local Graphics = require("src.import.gen5.Graphics")
 local Lz = require("src.import.gen5.Lz")
+local PaletteMods = require("src.core.game3.palette_mods")
 local Art = {}
 local floor = math.floor
 
@@ -16,6 +17,12 @@ local function raster(cart, path, tilesId, palId, cols, rows, entry, opts)
   local tiles = Graphics.ncgr(Art.member(cart, path, tilesId))
   local file = Art.member(cart, path, palId)
   local palette = Graphics.nclr(file).colors
+  if opts.ramp then
+    local first, bank = (opts.palette or 0) * 16, {}
+    for i = 1, 16 do bank[i] = palette[first + i] end
+    bank = PaletteMods.recolourColours(bank, opts.ramp)
+    for i = 2, #bank do palette[first + i] = bank[i] end
+  end
   -- wide is for a background with 16 palettes of 256 colors. The reader stops
   -- after the first.
   if opts.wide then
@@ -83,7 +90,7 @@ end
 -- Build a drawable from an NCER cell's objects, retaining their draw order
 -- and origin. Each object addresses a contiguous strip of tiles. stride is
 -- the number of tiles per character unit, 2 on a screen with 64K mapping.
-function Art.cell(cart, path, tilesId, cellsId, index, palId, palette, stride)
+function Art.cell(cart, path, tilesId, cellsId, index, palId, palette, stride, ramp)
   local cells = require("src.import.gen5.Cells").parse(Art.member(cart, path, cellsId))
   local cell = assert(cells.cells[index+1], "Missing UI cell")
   local tiles, colors = Art.member(cart,path,tilesId), Art.member(cart,path,palId)
@@ -92,7 +99,7 @@ function Art.cell(cart, path, tilesId, cellsId, index, palId, palette, stride)
     local o = cell.oams[i]
     if not o.disabled then
       local image = Art.tiles(cart, path, tiles, colors, o.width/8, o.height/8,
-        {first=o.tile_index*(stride or 1), palette=palette or o.palette})
+        {first=o.tile_index*(stride or 1), palette=palette or o.palette, ramp=ramp})
       parts[#parts+1] = {image, o.x + (o.flip_h and o.width or 0), o.y + (o.flip_v and o.height or 0),
         o.flip_h and -1 or 1, o.flip_v and -1 or 1}
     end

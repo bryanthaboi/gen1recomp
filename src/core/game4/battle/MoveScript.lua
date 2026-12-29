@@ -10,6 +10,11 @@ local widths = {
   1,1,2,2,3,3,1,0,1,1, 5,1,1,8,2,3,2,2,9,8,
   1,2,3,1,0,1,3,1,
 }
+function MoveScript.width(op,operand)
+  local size=widths[op+1]
+  if size and (op==45 or op==55 or op==78) then return size+operand(size),size end
+  return size,size
+end
 function MoveScript.decode(data,enemy)
   local r=Binary.reader(data)
   local pc,clock,task,cry=0,0,0,0

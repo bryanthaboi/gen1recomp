@@ -163,6 +163,8 @@ function Maps.zone(field,id)
     encounter=encounter~=65535 and encounter or nil,events=h.u16(base+22),
     x=h.u32(base+36),startHeight=h.u32(base+40),y=h.u32(base+44),
     actors={},list={},warps={},signs={},triggers={},stages={}}
+  local own=field.cart.words and field.cart.words.mapWeather
+  z.weather=own and own[id] or z.weather
   if id==199 then z.winter=matrix(field,193) end
   -- Full matrix substitutions in a/0/1/0, rows at offsets 592, 672 and 688.
   if id==144 then z.alternate,z.selectorVar,z.selectorValue=matrix(field,218),0x4032,0x224 end

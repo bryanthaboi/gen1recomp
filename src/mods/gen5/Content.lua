@@ -1,4 +1,5 @@
 local DSContent = require("src.mods.DSContent")
+local DSMaps = require("src.mods.DSMaps")
 local Records = require("src.world.game5.Records")
 local Content = {}
 local refuse, whole = DSContent.refuse, DSContent.whole
@@ -260,6 +261,9 @@ Content.encounters = { lists = {}, required = {}, order = { "grass" },
     ctx:put(wild, number, data)
   end } }
 
+Content.battle_anims = { count = 559, open = true, lists = {}, required = { "base" }, order = { "base" },
+  read = function(ctx, number) return { base = ctx:id("move", number) } end,
+  write = { base = function(ctx, number, value) ctx:set("moveAnims", number, ctx:number("move", value)) end } }
 Content.type_chart = DSContent.typeChart(function(number) return number >= 9 and number + 1 or number end)
 Content.growth_rates = DSContent.growthRates("a/0/1/7")
 Content.map_songs = { value = true, lists = {}, open = true,
@@ -274,6 +278,11 @@ Content.map_songs = { value = true, lists = {}, open = true,
   end,
   read = function(ctx, zone) return ctx:edit("a/0/1/2", 0):u16(zone * 48 + 12) end,
   write = function(ctx, zone, value) return DSContent.song(1000, ctx.game.cart.soundProfile.lastSong)(ctx, zone, value) end }
+function Content.mapName(ctx, zone) return (zone + 1) * 48 <= #ctx:member("a/0/1/2", 0) and "ZONE_" .. zone or nil end
+local function header(offset)
+  return function(ctx, zone) return ctx:edit("a/0/1/2", 0):u16(zone * 48 + offset) end
+end
+Content.maps = DSMaps.codec(DSMaps.gen5(header(22), function(ctx, zone) return header(28)(ctx, zone) % 64 end), Content.map_songs)
 Content.icons = { value = true, lists = {}, open = true, count = 649, write = DSContent.icons,
   read = function(ctx, number) return "black/icons/" .. ctx:id("species", number) end }
 
@@ -303,9 +312,12 @@ function Content.text.ids(ctx)
   return out
 end
 
+Content.landmarks = DSContent.landmarks(89, function(ctx) return messages(ctx, "", 89) end)
+
 function Content.isBall(number) return require("src.core.game5.battle.Balls").valid(number) end
 function Content.refresh(game)
   game.cart.items = nil
+  if game.field and game.field.zones then game.field.zones, game.field.names = {}, nil end
   local data = game.battle.data
   for _, name in ipairs({ "species", "moves", "items", "areas" }) do
     for id in pairs(data[name]) do data[name][id] = nil end

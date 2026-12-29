@@ -17,6 +17,7 @@ local Spawns = require("src.core.game4.field.Spawns")
 local Tiles = require("src.core.game4.field.tiles.Index")
 local Lifecycle = require("src.core.game4.Lifecycle")
 local DSWorld = require("src.mods.DSWorld")
+local DSMapScripts = require("src.mods.DSMapScripts")
 local Wander = require("src.core.game4.field.Wander")
 local Events = {}
 Events.__index = Events
@@ -500,13 +501,13 @@ function Events:ahead(p)
   if tile==128 then tx,tz=x+d[1],z+d[2] end
   for _,o in ipairs(world:objects(p.map)) do
     if o.x==tx and o.z==tz and world:level(p.map,o,p.y) then
-      if o.onTalk or self:answers(o.script) then return "npc",o.script,o end
+      if o.onTalk or self:answers(o.script) or DSMapScripts.speaks(self.game,p.map,o) then return "npc",o.script,o end
       return
     end
   end
   local cell=world:cell(p.map,x,z)
   for _,ev in ipairs(self:mapData(cell and cell.map or p.map).background) do
-    if ev.x==x and ev.z==z and self:answers(ev.id) then
+    if ev.x==x and ev.z==z and (self:answers(ev.id) or DSMapScripts.reads(self.game,p.map,x,z)) then
       if ev.kind==2 then
         if not p.flags[tostring(ev.id-7200)] then return "hidden_item",ev.id,ev end
       elseif ev.dir==4 or ev.dir==direction[p.dir] then return "sign",ev.id,ev end
@@ -530,12 +531,17 @@ function Events:talk()
   local follower=game.follower
   if follower and follower.x==x and follower.z==z then kind,target="follower",follower
   else kind,id,target=self:ahead(p) end
+  if (not kind or kind=="script") and DSMapScripts.interact(game,x,z) then
+    local after=Lifecycle.interaction(game,"script",x,z)
+    if after then after() end
+    return true
+  end
   if not kind then return end
   local npc=kind=="npc" and target
   local after=Lifecycle.interaction(game,kind,npc and npc.x or x,npc and npc.z or z,target or id)
   local started,claimed
   if kind=="follower" then started=require("src.core.game4.field.Follower").talk(game)
-  elseif not npc then started=self:begin(id)
+  elseif not npc then started=kind=="sign" and DSMapScripts.sign(game,x,z) or self:answers(id) and self:begin(id)
   else
     started,claimed=DSWorld.talk(game,npc,function()
       if self.thread then return end
@@ -543,7 +549,7 @@ function Events:talk()
       if npc.trainer and not p.trainers[tostring(npc.trainer)] then
         DSWorld.engaged(game,npc,Trainer.class(game.cart,npc.trainer),npc.trainer)
       end
-      return self:begin(id,npc)
+      return self:answers(id) and self:begin(id,npc)
     end)
   end
   if (started or claimed) and after then after() end

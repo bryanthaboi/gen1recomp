@@ -2,6 +2,7 @@
 -- The NMAR track selects maps and transforms the entire MCSS actor.
 local DSArt = require("src.mods.DSArt")
 local DSRecords = require("src.mods.DSRecords")
+local DSSprites = require("src.mods.DSSprites")
 local Bw = require("src.import.gen5.BwImport")
 local Binary = require("src.import.gen5.Binary")
 local Lz = require("src.import.gen5.Lz")
@@ -223,6 +224,9 @@ function Art:actor(id,back)
       local ok,colors=pcall(formPalette,archive,palette)
       if ok then sprite[shiny and "shiny" or "normal"]=colors end
     end
+    local side=shiny and "shiny" or "normal"
+    local ramp=not isTrainer and DSSprites.monRamp(type(id)=="table" and id.id or id,shiny)
+    if ramp then sprite[side]=DSSprites.recolor(sprite[side],ramp) end
     actor={sprite=sprite,maps={},tracks={},shiny=shiny}
     self.atlases[key]=actor
   end

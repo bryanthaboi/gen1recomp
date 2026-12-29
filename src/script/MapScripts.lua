@@ -193,6 +193,8 @@ local function buildView(mapId, ordered)
   return view, sources
 end
 
+function MapScripts.compose(mapId, chain) return buildView(mapId, contributions(chain)) end
+
 function MapScripts.get(mapId)
   local chains = Data.map_scripts
   local chain = chains and chains[mapId]

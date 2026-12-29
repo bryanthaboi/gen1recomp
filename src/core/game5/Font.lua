@@ -2,6 +2,7 @@
 -- See Aletheia arm9/gf_font.c, GF_FONT_GetGlyphIndex and GF_FONT_DecodeGlyph.
 local Binary = require("src.import.gen5.Binary")
 local Text = require("src.core.game5.Text")
+local DSFont = require("src.mods.DSFont")
 local Font = {}
 Font.__index = Font
 local floor = math.floor
@@ -39,7 +40,7 @@ function Font.new(cart, member)
     local id = lookup(r, code)
     if not id or id == 65535 then return end
     local pos = self.data + self.size*id
-    local glyph = {offset=pos+3, left=r.u8(pos), width=r.u8(pos+2)}
+    local glyph = {code=code, offset=pos+3, left=r.u8(pos), width=r.u8(pos+2)}
     self.glyphs[ch] = glyph
     self.list[#self.list+1] = glyph
   end
@@ -54,9 +55,10 @@ function Font.new(cart, member)
 end
 
 function Font:width(text)
-  local w = 0
+  local w, own = 0, DSFont.active()
   for ch in text:gmatch(chars) do
-    w = w + (self.glyphs[ch] or self.glyphs["?"]).width
+    local glyph = self.glyphs[ch]
+    w = w + (own and DSFont.advance(ch, glyph and glyph.code) or (glyph or self.glyphs["?"]).width)
   end
   return w
 end
@@ -104,6 +106,7 @@ function Font:draw(text, x, y, opts)
   opts = opts or {}
   local g = love.graphics
   local cr,cg,cb,ca = g.getColor()
+  local own = DSFont.active()
   for line in (text.."\n"):gmatch("(.-)\n") do
     local left = x
     if opts.align == "center" then left = x-self:width(line)/2
@@ -114,8 +117,11 @@ function Font:draw(text, x, y, opts)
         local at = floor(left)
         for ch in line:gmatch(chars) do
           local glyph = self.glyphs[ch] or self.glyphs["?"]
-          g.draw(self.atlas, glyph[layer], at+glyph.left, floor(y))
-          at = at + glyph.width
+          local code = self.glyphs[ch] and glyph.code
+          local advance = own and DSFont.advance(ch, code)
+          if advance then DSFont.draw(ch, code, layer, at, floor(y))
+          else g.draw(self.atlas, glyph[layer], at+glyph.left, floor(y)) end
+          at = at + (advance or glyph.width)
         end
       end
     end

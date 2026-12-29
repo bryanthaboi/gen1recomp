@@ -702,6 +702,8 @@ local DS_ROUTING = setmetatable({ strings = "strings", screens = "screens",
   music = "music", sfx = "sfx", cries = "cries", commands = "commands", tokens = "tokens",
   balls = "balls", item_effects = "item_effects", evolution_methods = "evolution_methods",
   move_effects = "move_effects", statuses = "statuses", ai_classes = "ai_classes",
+  sprites = "sprites", palettes = "dsPalettes", font = "font",
+  map_scripts = "map_scripts", maps = "dsMaps", landmarks = "dsLandmarks", battle_anims = "dsBattleAnims",
   render_pipelines = "render_pipelines" }, {
   __index = function() return false end,
 })
@@ -2406,6 +2408,8 @@ end
 
 R.maps = {
   semantics = "record", target = "maps",
+  dsFields = false, dsExtra = false, dsWrite = DSContent.write("maps"),
+  dsBaseAt = DSContent.at("maps"), dsBaseIds = DSContent.ids("maps"),
   fields = {
     -- the byte cap is a ROM table artifact; mod maps use ids at or above
     -- 1000, and the indoor/connection range compares read the number
@@ -2957,6 +2961,11 @@ R.map_scripts = {
     priority = f.opt(f.num),
   },
   example = 'mod.content.map_scripts:register("PALLET_TOWN", { talk = { ... } })',
+  dsExtra = function(_, value)
+    for _, name in ipairs({ "scripts", "snorlaxWake" }) do
+      if value[name] ~= nil then return name .. " has nothing to run it in a DS game" end
+    end
+  end,
   gen3Semantics = "record",
   gen3Value = f.list(f.any),
   gen3Example = 'mod.content.map_scripts:override("EventScript_BufferItemsPocket", '
@@ -3142,6 +3151,8 @@ end
 
 R.battle_anims = {
   semantics = "record", target = "battle_anims",
+  dsFields = false, dsValue = false, dsWrite = DSContent.write("battle_anims"),
+  dsBaseAt = DSContent.at("battle_anims"), dsBaseIds = DSContent.ids("battle_anims"),
   value = f.union{
     f.rec{ seq = f.list(f.any), source = f.opt(f.str) },
     f.rec{ blocks = f.list(f.any), type = f.opt(f.str) },
@@ -4061,6 +4072,8 @@ R.apricorns = {
 -- can already draw.
 R.landmarks = {
   semantics = "record",
+  dsFields = false, dsWrite = DSContent.write("landmarks"),
+  dsBaseAt = DSContent.at("landmarks"), dsBaseIds = DSContent.ids("landmarks"),
   fields = {
     id = f.opt(f.str),
     -- the two-line name the town map prints, "\n" and all

@@ -25,6 +25,7 @@ local Reflections = require("src.core.game4.Reflections")
 local Ground = require("src.core.game4.field.Ground")
 local Heal = require("src.core.game4.field.Heal")
 local Trees = require("src.core.game4.field.Trees")
+local DSSprites = require("src.mods.DSSprites")
 local LegendModel = require("src.core.game4.field.Legend.Model")
 local Scene = {}
 Scene.__index = Scene
@@ -947,8 +948,11 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     if a.surf then dy,bz=dy+swim+4,bz+4 end
     -- Ho-Oh and Lugia never stop gliding.
     local ticks=a.runTick or (sprite==425 or sprite==426) and time*30 or nil
-    local pose=a.picture and a:picture() or self.actors:image(sprite,a.dir,a.frame or 0,ticks,a.shiny)
+    local look=a.look or type(owner)=="table" and owner.look or sprite
+    local pose=a.picture and a:picture() or DSSprites.picture(look,a.dir,a.frame,a.runTick)
+      or self.actors:image(sprite,a.dir,a.frame or 0,ticks,a.shiny)
     if not pose then return end
+    if pose.feet then dy=dy-pose.height+pose.feet end
     if a.white then pose=PartnerBall.blank(pose) end
     local leanX,leanZ=Shadow.lean(sprite,a.dir)
     leanX,leanZ=leanX+(a.shiftX or 0),leanZ+(a.shiftZ or 0)

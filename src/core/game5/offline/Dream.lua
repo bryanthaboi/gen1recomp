@@ -122,7 +122,7 @@ local function loadArt(game,ids,tables)
     else
       for k=0,1 do
         frames[k]=Art.tiles(game.cart,"a/0/0/7",id*2+7,0,4,4,
-          {palette=palettes:byte(id+1)%16,first=k*16})
+          {palette=palettes:byte(id+1)%16,first=k*16,ramp=require("src.mods.DSSprites").monRamp(id)})
       end
     end
     images.icons[id]=frames

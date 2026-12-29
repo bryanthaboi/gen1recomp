@@ -129,7 +129,7 @@ local function waterGun(view,tick,source,target,scale)
 end
 
 function Effects:move(e,t,x,y,scale,source,target)
-  local id=e.move.id
+  local id=Timing.shown(e)
   local bank=animations[id]
   if not bank and e.kind~="hit" then return end
   local age=t-Timing.start(e)
