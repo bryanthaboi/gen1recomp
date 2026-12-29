@@ -7,6 +7,18 @@ return function(game)
     ui.snap("single-"..label)
     assert(not game.dualScreen and game:singleIndex()==lcd,label.." LCD")
     assert(f.battle_screen==screen,label.." menu "..f.battle_screen)
+    if lcd==2 then
+      -- Bag and party must fill the canvas with the entire touch LCD.
+      local pixels=game.canvas:newImageData()
+      for y=0,191 do
+        for x=0,255 do
+          local r,g,b=game.screens[2]:getPixel(x,y)
+          local u,v,w=pixels:getPixel(x*2,y*2)
+          assert(r==u and g==v and b==w,label.." full-screen menu")
+        end
+      end
+      pixels:release()
+    end
   end
   local function tap(x,y,n) ui.touch(x,y,false,n or 56) end
   local function ready()
@@ -30,18 +42,21 @@ return function(game)
   snap("party",198,2)
   tap(237,174,88)
   snap("command2",1,1)
-  tap(103,176,85)
+  tap(42,176,85)
   snap("bag",197,2)
   tap(195,38)
   snap("balls",197,2)
   tap(237,174)
   tap(237,174,87)
   snap("command3",1,1)
-  tap(35,176)
+  tap(128,144)
   snap("moves",2,1)
   tap(241,14)
   snap("back",1,1)
-  tap(35,176)
+  tap(128,144)
+  tap(128,127)
+  snap("field-back",1,1)
+  tap(128,144)
   tap(62,144,122)
   snap("attack",0,1)
   wait(138)

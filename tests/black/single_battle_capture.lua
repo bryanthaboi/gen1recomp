@@ -17,7 +17,7 @@ end
 assert(M(2200,0,16,command) and f.battle_wild==1,"expected wild encounter")
 for n=1,6 do
   F(25)
-  ui.touch(ui.capture("wild"..n,1),104,176,80)
+  ui.touch(ui.capture("wild"..n,1),42,176,80)
   ui.touch(ui.capture("bag"..n,197),195,38)
   ui.touch(ui.capture("balls"..n,197),47,30)
   ui.touch(ui.capture("ball"..n,197),121,175,70)

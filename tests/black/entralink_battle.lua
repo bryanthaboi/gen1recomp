@@ -46,7 +46,7 @@ for _=1,28 do
       T(0,c.BLACK_DETAILS)
       leads[i]=tonumber(core:inspect():match("side 2 (%d+) 30 "))
       assert(leads[i]==499 or leads[i]==506,"expected Pignite or Lillipup at Lv. 30")
-      hit(34,176)
+      hit(128,144)
     end)
     F(50)
     link.both(function(i)

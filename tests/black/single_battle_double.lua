@@ -9,7 +9,7 @@ for i=1,2 do
   assert(command.base==1 and #command>=5)
   ui.touch(command,34,176,46)
   local moves=ui.capture("moves"..i,2)
-  assert(moves.base==1 and #moves==4)
+  assert(moves.base==1 and ui.point(moves,241,14)==2)
   if i==1 then
     ui.touch(moves,241,14,46)
     ui.touch(ui.capture("back",1),34,176,46)
