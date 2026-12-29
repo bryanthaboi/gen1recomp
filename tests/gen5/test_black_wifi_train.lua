@@ -328,5 +328,15 @@ for rank=1,10 do
     seen[entry.id]=true
   end
 end
+
+-- ------- Pokémon from older and newer games
+
+local new=Train.clean(battle.data,Cast.mon(550,{57},{form=1,ability=120,abilitySlot=1,otSecret=9,language=2}))
+T.check(new and new.pid and new.otSecret==9 and new.ability==120,"a changed form may keep the first one's Ability")
+local old=Cast.mon(550,{57},{form=1})
+old.pid,old.ivs,old.evs,old.otId,old.iv=nil,nil,nil,nil,12
+old=Train.clean(battle.data,old)
+T.check(old and not old.pid and old.maxHp>0,"one without the newer fields can fight")
+T.eq(Train.clean(battle.data,Cast.mon(550,{57},{form=1,ability=26})),nil,"a foreign Ability can't")
 T.check(Standing.score(8,{turns=0,fainted=0,damage=0})==7983,"the best score")
 T.finish("Black Wi-Fi Train")

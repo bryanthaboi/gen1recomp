@@ -1,8 +1,4 @@
--- The Battle Subway's Wi-Fi Train: the attendant, the connection with its
--- number pad, a car, the stop after seven wins and the Performance Monitor.
--- Run in an isolated black-test-* identity with a shot folder. TRAIN_URL=1 uses
--- the server of POKEPORT_SYNC_URL, else the one of the tests answers.
--- TRAIN_ONE=1 shows one screen.
+-- TRAIN_URL=1 uses the server of POKEPORT_SYNC_URL, TRAIN_ONE=1 shows one screen.
 return function(game)
   assert((os.getenv("POKEPORT_IDENTITY") or ""):match("^black%-test%-"),"black_wifi_train must run in a black-test-* profile")
   local Cast=require("tests.gen5._black_rooms")

@@ -127,7 +127,7 @@ function Train.clean(data,entry)
   mon.iv=mon.ivs and mon.ivs[1] or entry.iv or 0
   if mon.ability==0 then mon.ability=nil end
   if mon.ability then
-    -- A changed form keeps the Ability of the first one.
+    -- ARM9 0x0201761c.
     local own=false
     for i=1,3 do own=own or species.abilities[i]==mon.ability or data:personal(entry.id).abilities[i]==mon.ability end
     if not own then return end
