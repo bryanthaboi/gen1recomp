@@ -787,6 +787,8 @@ function Game5:press(key)
     if key=="b" then self:scene("title")
     elseif dirs[key] and self.continue then self.cursor=(self.cursor-1+delta(key))%3+1
     elseif key=="a" or key=="start" then self:event(chooseStartRow) end
+  elseif m=="portrait" then
+    if key=="a" or key=="b" then self:resume() end
   elseif m=="dialogue" then
     if key=="a" or key=="b" or key=="start" then
       if self.printTime*self.printRate < self.pageLength then

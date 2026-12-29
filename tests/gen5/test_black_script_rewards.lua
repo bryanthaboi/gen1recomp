@@ -35,6 +35,20 @@ local function caller(g,body,obj)
   return ok,err
 end
 
+-- A visible pickup holds the raised item until its movement track ends.
+local function event(game,...)
+  local args={game,...}
+  local co=coroutine.create(function() return Script.run(unpack(args)) end)
+  local alive,ok,err=coroutine.resume(co)
+  local waits=0
+  while alive and coroutine.status(co)~="dead" and waits<100 do
+    waits=waits+1
+    alive,ok,err=coroutine.resume(co,true)
+  end
+  if not alive then return false,ok,waits end
+  return ok,err,waits
+end
+
 local g,p=host()
 local obj={id=5,flag=712}
 local ok,err=caller(g,words(0x28,0x8001,3,0xb7,17,0x8001,0x4000,0xb5,17,0x8001,0x4001,
@@ -134,26 +148,28 @@ if path then
   local road,walker,z=session("zone:319")
   local ball=z.actors[7]
   walker.balls=999
-  ok,err=Script.run(road,z,ball.script,ball)
+  ok,err=event(road,z,ball.script,ball)
   T.check(ok and not walker.flags[ball.flag],err or "full bag leaves pickup")
   T.eq(walker.balls,999,"full counter unchanged")
   walker.balls=0
-  for _=1,2 do
-    ok,err=Script.run(road,z,ball.script,ball)
+  local waits
+  for try=1,2 do
+    ok,err,waits=event(road,z,ball.script,ball)
     T.check(ok,err or "visible pickup")
+    T.eq(waits>0,try==1,"pickup waits for the raised item")
   end
   T.eq(walker.balls,1,"visible pickup once")
   T.check(walker.flags[ball.flag],"visible actor hidden by its own flag")
   local tm,owner,area=session("zone:337")
   local machine=area.actors[9]
-  ok,err=Script.run(tm,area,machine.script,machine)
+  ok,err=event(tm,area,machine.script,machine)
   T.check(ok,err or "visible machine")
   T.eq(owner.inventory[408],1,"machine item")
   T.check(tm.lines[1] and tm.lines[1]:find(data:move(Inventory.info(cart,408).machine).name,1,true),
     "found move name")
   local duplicate,holder=session("zone:337")
   assert(Inventory.add(holder,408))
-  ok,err=Script.run(duplicate,area,machine.script,machine)
+  ok,err=event(duplicate,area,machine.script,machine)
   T.check(ok and holder.inventory[408]==1 and not holder.flags[machine.flag],err or "unique item capacity")
   local sign=zone.signs[5]
   for _=1,2 do

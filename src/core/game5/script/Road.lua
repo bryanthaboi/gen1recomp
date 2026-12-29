@@ -19,7 +19,9 @@ end
 function Road.update(g)
   local track=g.roadTrack
   local elapsed=math.max(0,g.time-track.start)
-  if track.drop then
+  if track.stage then
+    require("src.core.game5.script.Stage").update(g,track,elapsed)
+  elseif track.drop then
     track.drop.elapsed=math.min(elapsed,track.drop.duration)
   else
     local pose=track.pose

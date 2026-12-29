@@ -489,7 +489,10 @@ local function screen(g,index)
   if not index and application(g) then return end
   if g.background=="field" then
     world(g)
-    if m=="receive" then
+    if m=="portrait" then
+      frame(g,80,24,96,104)
+      g.battle:sprite(g.portrait,128,76,1,0)
+    elseif m=="receive" then
       require("src.core.game5.Receive").draw(g.cart,g.receiving,g.player.gender,g.time-g.since)
     end
     if m=="menu" or m=="field" and g.menu.closeAt then g.menu:upper(g.time) end
