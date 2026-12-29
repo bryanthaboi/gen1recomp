@@ -292,6 +292,9 @@ function Services.interact(g,kind,x,y)
     if move(g,15) then object(g,obj).cut=true end
   elseif obj and obj.script==10000 and (obj.model==8195 or obj.model==8197) then
     push(g,obj,dx,dy)
+  elseif state(p).surf==p.map and require("src.core.game5.field.Dive").spot(field:zone(p.map).id,p.x,p.y) then
+    if not move(g,291) then return true end
+    require("src.core.game5.field.Dive").descend(g)
   elseif not obj and (attr==68 or attr==63) then
     local s=state(p)
     local tx,ty=x,y
@@ -321,6 +324,7 @@ function Services.valid(p,battle,field)
     or s.month~=nil and not integer(s.month,0,120000)
     or s.surf~=nil and s.surf~=p.map
     or s.strength~=nil and type(s.strength)~="string" then return false end
+  if not require("src.core.game5.field.Dive").valid(s) then return false end
   if s.fame~=nil then
     if type(s.fame)~="table" or not integer(s.fame.at,0,4294967295) or type(s.fame.party)~="table"
       or #s.fame.party<1 or #s.fame.party>6 then return false end

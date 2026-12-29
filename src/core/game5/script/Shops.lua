@@ -47,10 +47,16 @@ function Shops.install(C)
   end
   C[0x14e]=function(s)
     local mode,closed,item=s:value(),s:word(),s:word()
-    assert(mode==0,"unsupported Bag mode "..mode)
-    menu.trade(s.g)
-    s:write(closed,1)
-    s:write(item,0)
+    if mode==0 then
+      menu.trade(s.g)
+      s:write(closed,1)
+      s:write(item,0)
+      return
+    end
+    assert(mode==1,"unsupported Bag mode "..mode)
+    local id=require("src.core.game5.script.Collectors").pick(s.g)
+    s:write(closed,id and 1 or 0)
+    s:write(item,id or 0)
   end
 end
 

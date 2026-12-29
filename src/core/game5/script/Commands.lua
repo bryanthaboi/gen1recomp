@@ -72,6 +72,8 @@ C[0x21] = function(s)
   s.nextEntry=entry
 end
 C[0x23] = function(s) Lifecycle.setFlag(s.g,s:value(),true) end
+-- Overlay 21 +0x446d4 only tells nearby systems what the player is doing.
+C[0x1f0] = function(s) s:value() s:value() end
 C[0x24] = function(s) Lifecycle.setFlag(s.g,s:value(),nil) end
 C[0x25] = function(s)
   local flag=s:value()
@@ -202,7 +204,7 @@ C[0x47] = function(s)
   s.prompt=nil
 end
 C[0x4c] = function(s) s.slots[s:byte()]=s.g.player.name end
-C[0x4d] = function(s) s.slots[s:byte()]=s.g.text:get(279,s:value()):gsub("{.-}","") end
+C[0x4d] = function(s) s.slots[s:byte()]=s.g.text:get(54,s:value()) end
 C[0x50] = function(s)
   local key,id=s:byte(),s:value()
   local machine=require("src.core.game5.Inventory").info(s.g.cart,id).machine
@@ -390,6 +392,7 @@ C[0xb4] = function(s)
     s.fade=nil
     return
   end
+  if s.fade and not s.fadeTicks then return C[0x1b1](s) end
   assert(s.fadeTicks,"wait without brightness")
   if s.fadeEnd then
     local left=s.fadeEnd-s.g.time
@@ -570,10 +573,15 @@ C[0x1d4] = function(s)
   s.g.textTop,s.focus=nil,nil
 end
 C[0x1b1] = function(s)
+  if s.fade=="reveal" or s.fade=="fastReveal" or s.fade=="whiteReveal" then s.g.blackHold=nil end
   if s.fade=="cover" then Scenes.cover(s.g,"field",8)
   elseif s.fade=="reveal" then Scenes.reveal(s.g,8)
   elseif s.fade=="fastCover" then Scenes.cover(s.g,"field",4)
   elseif s.fade=="fastReveal" then Scenes.reveal(s.g,4)
+  elseif s.fade=="whiteReveal" then Scenes.reveal(s.g,4,true)
+  elseif s.fade=="whiteCover" then
+    Scenes.cover(s.g,"field",4,true)
+    s.g.blackHold="white"
   else error("unknown fade") end
   s.fade=nil
 end
@@ -585,9 +593,12 @@ require("src.core.game5.script.Encounters").install(C)
 require("src.core.game5.script.Members").install(C)
 require("src.core.game5.script.DayCare").install(C)
 require("src.core.game5.field.GateBoard").install(C)
+require("src.core.game5.audio.Layers").install(C)
 C[0x243]=C[0x34] -- stone tablets
 require("src.core.game5.battle.Final").install(C)
 require("src.core.game5.script.Clear").install(C)
+require("src.core.game5.field.Dive").install(C)
+require("src.core.game5.script.Elevator").install(C)
 require("src.core.game5.script.Postgame").install(C)
 require("src.core.game5.script.Stadium").install(C)
 require("src.core.game5.field.Coaster").install(C)
@@ -655,4 +666,6 @@ end
 require("src.core.game5.script.RoyalUnova").install(C)
 require("src.core.game5.script.City").install(C)
 require("src.core.game5.script.Shops").install(C)
+require("src.core.game5.script.Collectors").install(C)
+require("src.core.game5.script.Townsfolk").install(C)
 return C

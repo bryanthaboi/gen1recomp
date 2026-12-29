@@ -41,11 +41,11 @@ end
 
 function Entry.measures(self,kit,known)
   local text=kit.text
-  kit:print(self:message(10),164,88,18,0,2,1,"center")
-  kit:print(self:message(11),164,104,18,0,2,1,"center")
+  kit:print(self:message(10),164,88,18,1,2,1,"center") -- src/application/pokedex/pokedex_windows.c:97
+  kit:print(self:message(11),164,104,18,1,2,1,"center")
   local bank=self.data.origin and 814 or 815
-  kit:print(text:message(bank,known,nil,true),188,88,18,0,2,1)
-  kit:print(text:message(bank-2,known,nil,true),184,104,18,0,2,1)
+  kit:print(text:message(bank,known,nil,true),188,88,18,1,2,1)
+  kit:print(text:message(bank-2,known,nil,true),188,104,18,1,2,1)
 end
 
 -- A small flag for each language a species was caught in, from the right. The

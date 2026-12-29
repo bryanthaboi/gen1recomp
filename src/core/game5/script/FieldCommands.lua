@@ -261,22 +261,13 @@ return function(C)
     -- Overlay 21 +0x4ae7c uses a periodic offset, then restores the target.
     local x,y,period,cycles=s:value(),s:value(),s:value(),s:value()
     local dx,dy,delay,interval=s:value(),s:value(),s:value(),s:value()
-    if s.member==556 and s.entry==3 and x==4 and y==0 and period==4 and cycles==5
-        and dx==1 and dy==0 and delay==1 and interval==3 then
-      s.shake={period=period,duration=cycles*period,x=x/16,decay=dx/16,
-        delay=delay*period,interval=interval}
-      return animate(s)
-    end
-    if (s.member==414 and y==3 or s.member==424 and y==4) and x==0
-        and period==4 and cycles==12 and dx==0 and dy==1 and delay==1 and interval==3 then
-      s.shake={period=period,duration=cycles*period,y=y/16,decay=dy/16,
-        delay=delay*period,interval=interval}
-      return animate(s)
-    end
-    assert(s.member==388 and s.entry==1 and x==0 and y==1 and period==3 and cycles==6
-      and dx==0 and dy==0 and delay==0 and interval==0 and s.r.u16(s.pc)==0x65,
-      "unsupported camera shake")
-    s.shake={period=period,duration=cycles*period,y=y/16}
+    assert((x>0)~=(y>0) and period>0 and cycles>0,"unsupported camera shake")
+    local decay=x>0 and dx or dy
+    s.shake={period=period,duration=cycles*period,x=x>0 and x/16 or nil,y=y>0 and y/16 or nil}
+    if decay>0 then s.shake.decay,s.shake.delay,s.shake.interval=decay/16,delay*period,interval end
+    -- The door sound and the wall's two tracks play during the shake.
+    local nextOp=s.r.u16(s.pc)
+    if nextOp~=0x65 and nextOp~=0xa6 then animate(s) end
   end
   C[0x142]=function(s) s.cameraAttached=true end
   C[0xda]=function(s)

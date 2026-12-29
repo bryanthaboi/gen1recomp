@@ -97,6 +97,9 @@ local fieldErrors = {
   terrain_tables = "Missing or damaged terrain data. Please re-import Black.",
   ["a/0/2/0"] = "Missing or damaged egg data. Please re-import Black.",
   ["a/1/2/3"] = "Missing or damaged egg data. Please re-import Black.",
+  ["a/2/0/8"] = "Missing or damaged collector data. Please re-import Black.",
+  ["a/1/9/0"] = "Missing or damaged underwater effect data. Please re-import Black.",
+  ["a/1/4/7"] = "Missing or damaged song layer data. Please re-import Black.",
   ["a/1/7/4"] = "Missing or damaged bulletin board data. Please re-import Black.",
   ["a/1/6/6"] = "Missing or damaged bulletin board data. Please re-import Black.",
   ["a/1/3/0"] = "Missing or damaged bulletin board data. Please re-import Black.",
@@ -268,7 +271,7 @@ if rom then
     local entry = chunks.BTAF.offset + 12 + 8*index
     local rawTable = path == street or path == credits or path == creditTables or path == stadium
       or path == "a/1/6/5" or path == "a/0/2/0" or path == "a/1/2/3" or path == "a/1/7/4"
-      or path == "a/1/6/6" or path == "a/0/9/7" or path == "a/1/5/4"
+      or path == "a/1/6/6" or path == "a/1/4/7" or path == "a/2/0/8" or path == "a/0/9/7" or path == "a/1/5/4"
       or path == "a/1/5/6" or path == "shop_tables" or path == "terrain_tables"
     local offset = rawTable and entry + 4 or chunks.GMIF.dataOffset + reader.u32(entry)
     fs.write(file, original:sub(1, offset) .. string.char((reader.u8(offset)-1)%256) .. original:sub(offset+2))
