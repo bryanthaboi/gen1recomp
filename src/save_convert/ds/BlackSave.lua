@@ -88,6 +88,16 @@ local function saved(v)
   return date.month >= 1 and date.month <= 12 and date.day >= 1 and date or nil
 end
 
+-- Overlay 10 0x02168f60: the last time the game looked at the clock, which its daily events count from.
+local FIRST = os.time({ year = 2000, month = 1, day = 1, hour = 12 })
+local function looked(v, date)
+  for i, value in ipairs({ date.year - 2000, date.month, date.day, date.wday - 1, date.hour, date.min, date.sec }) do
+    v:put32(0x10 + i * 4, value)
+  end
+  local noon = os.time({ year = date.year, month = date.month, day = date.day, hour = 12 })
+  v:put32(0x30, max(0, floor((noon - FIRST) / 86400 + 0.5)))
+end
+
 sections.TRAINER = {
   read = function(v, p, ctx)
     p.name = name(v, 4, 8, "TRAINER", "name")
@@ -124,7 +134,8 @@ sections.TRAINER = {
     v:put8(0x27, seconds % 60)
     if ctx.still then return end
     local last = p.clock.last > 0 and p.clock.last or os.time()
-    local date = os.date("*t", last)
+    local date, was = os.date("*t", last), saved(v)
+    if ctx.image.fresh or not was or os.time(was) ~= last then looked(ctx.image:chunk("STARTED"), date) end
     v:put16(0x28, min(99, max(0, date.year - 2000)) + date.month * 128 + date.day * 2048)
     v:put16(0x2A, v:u16(0x2A) - v:u16(0x2A) % 2048 + date.hour + date.min * 32)
   end,
