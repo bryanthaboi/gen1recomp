@@ -317,7 +317,7 @@ function Board:draw(g)
       if tile~=4 then g.draw(self.frame3,self.edges[tile],8+x*8,144+y*8) end
     end
   end
-  self.ui.normal:draw(table.concat(self.ui.normal:wrap(self.text:message(TEXTS,37),216),"\n"),16,152,inks(self.ink))
+  self.ui.normal:draw(table.concat(self.ui.normal:wrap(self.text:message(TEXTS,37,nil,true),216),"\n"),16,152,inks(self.ink))
   g.setColor(1,1,1)
 end
 

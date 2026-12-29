@@ -84,12 +84,10 @@ return function(game)
   party=nil
   game.menu=nil
   local Mart=require("src.core.game4.Mart")
-  local shop=Mart.new(game.cart,p,function() game.menu=nil end)
-  shop.game,shop.audio=game,game.audio
+  local shop=Mart.sell(game,function() game.menu=nil end)
   game.menu,game.fieldPanel=shop,true
   local function press(...) for _,key in ipairs({...}) do shop:keypressed(key) wait() end end
-  press("down","z")
-  shop.bag:select(2) shop.bag.selection=1 wait()
+  shop:select(2) shop.selection=1 wait()
   picture("sell")
   press("z") wait(120) press("up") picture("sell-many")
   press("z") wait(120) picture("sell-ask")

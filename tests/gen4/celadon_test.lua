@@ -496,10 +496,10 @@ do
   local r=start(STORE[1],12,11)
   local clerks={}
   r.menu=function(_,m)
-    check(getmetatable(m)==Mart,"a counter")
+    check(m.clerk and m.items,"a counter")
     clerks[#clerks+1]=m.clerk
     check(#Mart.stock(r.p,m.clerk)>0,"with goods")
-    for key in ("x"):gmatch(".") do m:keypressed(key) end
+    require("tests.gen4.support.screens").keys(m,"x")
   end
   for floor=1,5 do
     check(r:reaches(STORE[floor],5,3),floor.."F has a way to the lift")

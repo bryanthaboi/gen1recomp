@@ -38,12 +38,13 @@ for _,dual in ipairs({false,true}) do
   local mart=require("src.core.game4.Mart").new(cart,p,noop,"normal")
   mart.game,mart.audio=game,game.audio
   fine("every item of a shop is described"..on,function()
-    mart:draw() mart:keypressed("z") mart:draw()
+    mart:draw()
     local all={}
     for id=1,536 do if require("src.core.game4.Inventory").name(cart,id) then all[#all+1]=id end end
     mart.items=all
     for i,id in ipairs(all) do
-      mart.selection=i
+      local size=mart:size()
+      mart.first,mart.cursor=i-1-(i-1)%size,1+(i-1)%size
       if mart.text:message(221,id) then mart:draw() end
     end
   end)

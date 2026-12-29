@@ -53,6 +53,8 @@ local function run(body,options)
     cart={archive=function() end,member=function() return words(2,0,0xfd13)..body end}}
   function g:fight(kind,o) self.fought={kind,o} return "win" end
   function g:say(text) self.said[#self.said+1]=text end
+  function g:ask(text) self.asked=text return table.remove(options.answers,1) end
+  g.audio.fanfare=function() end
   function g.naming:begin(_,id) self.id=id end
   local zone={id=7,script=14,init=15,text=22,warps={},actors={}}
   local ok,err
@@ -195,7 +197,7 @@ do
   T.eq(v[V+3],338,"ultimate move")
   T.eq(v[V+4],520,"pledge move")
   team[2].friendship=255
-  v=run(words(0x1e4,0,V,0x1e5,0,1,V+1,0x1e7,0,V+2,V+3,2),{party=team,keys={"down","a"}})
+  v=run(words(0x1e4,0,V,0x1e5,0,1,V+1,0x1e7,0,V+2,V+3,2),{party=team,keys={"right","a"}})
   T.eq(v[V],0,"tutor available")
   T.eq(v[V+1],0,"member can learn")
   T.eq(v[V+2],1,"member picked")
@@ -203,11 +205,24 @@ do
   v=run(words(0x1e4,0,V,2),{party={mon(2,5)}})
   T.eq(v[V],1,"nobody is compatible")
   local p
-  v,p=run(words(0x1e8,V,0,0x1e8,V+1,1,0x1e9,V+2,1,2),{party=team,keys={"a"}})
+  v,p=run(words(0x1e8,V,0,0x1e8,V+1,1,0x1e9,V+2,1,2),{party=team,keys={"a","b","a"},answers={false,false,true}})
   T.eq(v[V],0,"nothing to remember")
   T.eq(v[V+1],1,"a forgotten move")
   T.eq(v[V+2],0,"move remembered")
   T.eq(p.party[2].moves[2] and p.party[2].moves[2].id,11,"remembered move")
+  local Reminder=require("src.core.game5.menu.Reminder")
+  local full=mon(1,60,{moves={{id=20},{id=21},{id=22},{id=23}}})
+  local _,_,g=run(words(0x1e8,V,0,0x1e9,V+1,0,2),{party={full},keys={"down","down","down","up","a"},
+    answers={true,false,false,false,true}})
+  T.eq(g.player.vars[V+1],1,"gave up on the move")
+  T.eq(#full.moves,4,"moves are kept")
+  T.eq(g.stage,nil,"the list closes")
+  local s={ids={1,2,3,4,5},top=1,at=3}
+  local list={service=s,audio={effect=function() end}}
+  Reminder.press(list,"down")
+  T.eq(s.top*10+s.at,23,"the list scrolls below the fourth row")
+  Reminder.press(list,"down")
+  T.eq(s.top*10+s.at,23,"the list ends")
 end
 
 -- Actor positions, text and saved answers.
@@ -332,7 +347,7 @@ if path then
     T.eq(r.u32(0x5c),want[2],"requested species "..id)
     T.eq(r.u32(0x0c),want[3],"traded level "..id)
   end
-  local _,p,said=event(343,1,{d:mon(495,20),d:mon(525,33)},{keys={"down","a"}})
+  local _,p,said=event(343,1,{d:mon(495,20),d:mon(525,33)},{keys={"right","a"}})
   local got=p.party[2]
   T.eq(got.id,587,"traded Pokémon")
   T.check(got.nickname and got.otName and got.otId==11195,"traded names and ID")
@@ -347,7 +362,7 @@ if path then
   T.check(said:find("Vine",1,true),"new name is spoken")
   local leaf=d:mon(495,20)
   local count=#leaf.moves
-  _,p=event(6,2260,{leaf},{keys={"a","down","a","b"}})
+  _,p=event(6,2260,{leaf},{keys={"a","down","a","a"}})
   T.eq(#p.party[1].moves,count-1,"move deleter")
 
   local base=d:trainer(203).party[1]

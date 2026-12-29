@@ -216,6 +216,10 @@ GameVersion.VERSIONS = {
     id = "soulsilver", label = "SoulSilver", displayName = "Pokemon SoulSilver",
     launcherName = "SoulSilver",
     sha1 = "27a25c23aa1c0ecabe48a30a004b96c9dbc97730",
+    revisions = {
+      { sha1 = "27a25c23aa1c0ecabe48a30a004b96c9dbc97730", label = "Europe" },
+      { sha1 = "f8dc38ea20c17541a43b58c5e6d18c1732c7e582", label = "US" },
+    },
     romSize = 128 * 1024 * 1024,
     manifest = "tools/rom_manifest_soulsilver.json",
     cachePrefix = "soulsilver/", saveSuffix = "_soulsilver",

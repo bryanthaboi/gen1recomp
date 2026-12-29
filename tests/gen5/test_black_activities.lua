@@ -54,7 +54,7 @@ local function visit(zone,x,y,choices)
   local co=coroutine.create(function() return Services.interact(g,g.field:tile(p,x,y),x,y) end)
   local function step(choice)
     local ok,handled=coroutine.resume(co,choice)
-    while ok and g.service and g.service.screen and coroutine.status(co)~="dead" do
+    while ok and g.service and g.service.screen and not g.service.prompt and coroutine.status(co)~="dead" do
       local s=g.service
       for i,prop in ipairs(s.outfit and s.outfit.props or {}) do
         s.index=i
@@ -68,7 +68,7 @@ local function visit(zone,x,y,choices)
   if ok and g.service and g.service.rows and g.service.rows[1]==g.text:get(9,47,true) then ok,handled=step(1) end
   for _,choice in ipairs(choices) do
     assert(ok,handled)
-    assert(g.service and g.service.rows[choice],g.line or "unexpected menu")
+    assert(g.service and (g.service.prompt and p.party[choice] or g.service.rows[choice]),g.line or "unexpected menu")
     ok,handled=step(choice)
   end
   assert(ok,handled)
@@ -78,13 +78,9 @@ local function visit(zone,x,y,choices)
 end
 local function board(choices,zone) visit(zone or 67,12,15,choices) end
 local function exchange()
-  local co=coroutine.create(function()
-    require("src.core.game5.menu.Services").trade(g,require("src.core.game5.script.Shops").offer(g,0xfe))
-  end)
-  assert(coroutine.resume(co))
-  assert(g.service.rows[1]==g.text:get(54,46).."   1",g.service.rows[1])
-  for _,choice in ipairs({1,1,false}) do assert(coroutine.resume(co,choice)) end
-  assert(coroutine.status(co)=="dead")
+  local offer=require("src.core.game5.script.Shops").offer(g,0xfe)
+  assert(offer.items[1]==46 and offer.prices[46]==1)
+  assert(require("src.core.game5.Inventory").buy(cart,p,46,1,offer.prices[46],offer.points))
 end
 local function reload()
   p=assert(Persistence.read(g))

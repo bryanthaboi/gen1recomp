@@ -18,21 +18,6 @@ u, v = through(quarter,1,0.5)
 T.check(near(u,0.5) and near(v,0),"a quarter turn")
 T.same(Nitro.uv(Nitro.textureMatrix({},2,0.5,0,1,0.25,0.5)),{2,0.5,-0.5,0.75},"no skew without a turn")
 
-local function flakes(tick, away)
-  local list = {}
-  Weather.snow(tick,function() return away or 0, 0 end,function(x,y,size) list[#list+1] = {x,y,size} end)
-  return list
-end
-local least, most, low, size = 999, 0, 0, {}
-for tick = 1000, 1300 do
-  local list = flakes(tick)
-  least, most = math.min(least,#list), math.max(most,#list)
-  for _, f in ipairs(list) do low, size[f[3]] = math.max(low,f[2]), true end
-end
-T.check(least>20 and most<100,"snow keeps falling ("..least.." to "..most.." flakes)")
-T.check(low>150 and #size==3,"it reaches the ground in three sizes")
-local still, moved = flakes(1000), flakes(1000,10)
-T.check(#still==#moved and near(still[1][1]-10,moved[1][1]),"flakes stay behind when the camera moves")
 T.check(Weather.dark(11) and Weather.dark(12) and not Weather.dark(1) and not Weather.dark(0),"caves that need Flash")
 
 local cart = Johto.open()

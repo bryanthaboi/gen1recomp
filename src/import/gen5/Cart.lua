@@ -28,6 +28,8 @@ Cart.paths = {
   "a/0/0/5", "a/0/5/0", "a/0/7/1", "a/0/8/3", "a/0/3/0", -- windows, clock, field menu, pre-C-Gear
   "a/0/0/7", "a/0/2/5", "a/0/7/6", "a/0/4/0", -- party icons, item art, battle menus
   "a/1/5/2", -- battlefields of every background type
+  "a/1/8/2", -- the evolution scene
+  "a/0/5/4", -- the shop's buying screen
   "a/0/0/4", "a/0/1/1", "a/0/7/2", -- Pokémon, battle stages, trainers
   "a/0/7/3", "a/0/7/5", -- throwing poses and animated field effects
   "a/0/9/5", -- capture ball cells, frames and palette
@@ -74,12 +76,13 @@ local townMap, readyList = "a/0/8/6", "a/1/2/8"
 local dowsing, dark, darkShape = "a/1/9/5", "a/1/4/9", "a/0/7/4"
 local mail, summary, regulations, pcBoxes = "a/1/5/5", "a/0/7/8", "a/1/0/5", "a/1/1/6"
 local phrases, wordEntry = "phrase_tables", "a/0/4/3"
-local terminal = "a/0/9/6"
+local terminal, talks = "a/0/9/6", "a/1/4/4"
+local reminder = "a/1/2/4"
 Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street, switches,
   cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue, musical, trades, terrain,
   babies, eggMoves, residents, buildings, shops, outbreaks, boards, news, boardModel, forecast, songLayers, ruins, collectors, storms, release, transform, ship, cutins, railMap,
   testResult, phrases, wordEntry, weather, weatherLight, terminal, townMap, readyList,
-  dowsing, dark, darkShape, mail, regulations, summary, pcBoxes}
+  dowsing, dark, darkShape, mail, regulations, summary, pcBoxes, reminder, talks}
 local eggError = "Missing or damaged egg data. Please re-import Black."
 local boardError = "Missing or damaged bulletin board data. Please re-import Black."
 local creditsError = "Missing or damaged credits data. Please re-import Black."
@@ -178,6 +181,10 @@ local layouts = {
       "RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN",160,"RLCN",220,
       "RECN","RNAN",1370,"RECN","RNAN","RLCN",216,"RLCN","RECN","RNAN",111,186,"RECN",
       "RNAN"}},
+  [reminder] = {size=56196, message="Missing or damaged move reminder data. Please re-import Black.",
+    members={"RLCN","RGCN","RCSN","RCSN","RCSN","RLCN","RGCN","RECN","RNAN","RNAN","RECN","RGCN",
+      "RNAN","RECN","RGCN","RNAN","RECN","RGCN","RLCN","RGCN","RCSN","RLCN","RLCN","RGCN",
+      "RECN","RNAN","RGCN","RECN","RNAN"}},
   [regulations] = {size=5736, message="Missing or damaged battle rule data. Please re-import Black.", members={}},
   [readyList] = {size=56992, message="Missing or damaged Ready button data. Please re-import Black.",
     members={"RLCN","RNAN","RECN","RGCN","RLCN","RGCN","RLCN","RCSN"}},
@@ -185,6 +192,9 @@ local layouts = {
     members={"RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN","RLCN",784,730,1015,560,857,"RGCN",
       "RGCN",1008,4168,"RECN","RNAN",480,454,501,632,253,245,276,271,261,251,592,334,441,"RCSN",
       "RCSN","RCSN",1094,"RECN","RNAN",3345,"RECN","RNAN"}},
+  [talks] = {size=134516, message="Missing or damaged Global Terminal data. Please re-import Black.",
+    members={"RLCN","RLCN","RLCN","RLCN","RLCN","RGCN","RGCN","RGCN","RGCN","RGCN","RECN","RECN",
+      "RCSN","RCSN","RCSN","RCSN","RCSN","RCSN","RCSN","RCSN","RCSN","RCSN","RNAN","RNAN"}},
   [railMap] = {size=20228, message="Missing or damaged subway map. Please re-import Black.",
     members={"RLCN","RGCN","RCSN","RCSN"}},
   [testResult] = {size=39764, message="Missing or damaged Battle Institute data. Please re-import Black.",

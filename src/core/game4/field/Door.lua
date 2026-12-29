@@ -100,7 +100,7 @@ function Door:camera(base)
   local tick=math.max(0,t.tick)
   local delta=t.entering and math.max(0,96-tick*16) or math.min(96,tick*12)
   local angle=math.pi/32768
-  return {inv=base.inv,near=base.near,far=base.far,angle=base.angle,
+  return {inv=base.inv,near=base.near,far=base.far,angle=base.angle,view=0x5C1-delta,
     zoom=math.tan(0x5C1*angle)/math.tan((0x5C1-delta)*angle)}
 end
 

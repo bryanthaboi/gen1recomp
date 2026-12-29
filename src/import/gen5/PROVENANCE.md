@@ -183,6 +183,9 @@ without it.
 `a/1/1/6` is the PC Boxes: the frames, wallpapers, trays, marks and pointers
 of both screens. Overlay 170 reads it. Older caches still launch without it.
 
+`a/1/2/4` is the list of moves that a Pokémon can remember. Older caches still
+launch without it.
+
 `a/2/0/1` is the Battle Institute result screen. Overlay 220 reads it.
 Older caches still launch without it.
 
@@ -190,8 +193,8 @@ Older caches still launch without it.
 its light and fog colors. Overlay 21 reads both. Older caches still launch
 without them.
 
-`a/0/9/6` holds the screens of the Global Terminal's GTS. Older caches still
-launch without them.
+`a/0/9/6` holds the screens of the Global Terminal's GTS, and `a/1/4/4` those
+of its Negotiations. Older caches still launch without them.
 
 `a/1/4/7` lists the tracks that street musicians add to three songs.
 `a/1/9/0` has the water around the player in the Abyssal Ruins.

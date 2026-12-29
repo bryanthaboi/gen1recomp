@@ -1,9 +1,9 @@
 -- Field applications run in the current event. A selection resumes the
 -- same coroutine, so scene changes cannot drop a pending transaction.
-local Party = require("src.core.game5.Party")
 local DSMenus = require("src.mods.DSMenus")
 local DSMechanics = require("src.mods.DSMechanics")
 local Ready = require("src.core.game5.menu.Ready")
+local Scenes = require("src.core.game5.Scenes")
 local Apps = {}
 
 local function choose(g,mode,cursor)
@@ -84,22 +84,27 @@ function Apps.useItem(g,id,switchPage,slot)
     place=require("src.core.game5.menu.Services").move(g,mon,info)
     if not place then return end
   end
-  local ok,reason=Inventory.use(data,p,id,index,place)
+  local ok,reason,found=Inventory.use(data,p,id,index,place,true)
   if not ok then return g:say(reason or Inventory.say(data,81)) end
-  g:say(reason)
+  if reason then g:say(reason) end
+  if not info.stone and not info.candy then return end
+  local Evolution=require("src.core.game5.Evolution")
+  if info.candy then
+    Evolution.moves(g,mon)
+    found=require("src.core.game5.Progression").target(data,p,mon,{level=true})
+  end
+  if found then
+    Scenes.cover(g,g.background,16)
+    Evolution.run(g,mon,found)
+    g:scene("field")
+    Scenes.reveal(g,16)
+  end
 end
 
 function Apps.open(g,choice,switchPage)
   local p=g.player
   if choice==1 then
-    local slot=choose(g,"party")
-    local index=g.cursor
-    switchPage(g)
-    if slot=="more" then return require("src.core.game5.menu.Services").party(g,index,switchPage) end
-    if slot and slot>1 then
-      local ok,reason=Party.swap(p,1,slot)
-      if not ok then g:say(reason) end
-    end
+    if #p.party>0 then return require("src.core.game5.menu.Member").open(g,switchPage) end
   elseif choice==2 then
     local Bag=require("src.core.game5.Bag")
     local Trash=require("src.core.game5.menu.Trash")
@@ -152,7 +157,6 @@ end
 
 function Apps.press(g,key)
   local m=g.mode
-  if m=="party" and key=="select" and not g.usingPotion then return g:resume("more") end
   if m=="services" then return require("src.core.game5.menu.Services").press(g,key) end
   if m=="dex" and g.dexDetail then
     if key=="start" or key=="b" or key=="a" then g.dexDetail=nil end

@@ -62,7 +62,7 @@ function Fighter.damage(user,target,m,weather)
   -- Sucker Punch needs a target that is about to attack, as it will be.
   state.pending={category=0}
   local ok,why=pcall(Rules.attack,a,t,m,average,
-    {rain=weather=="rain",weather=weather,skipStatus=true,alreadySpent=true})
+    {cart=Fighter.game and Fighter.game.cart,rain=weather=="rain",weather=weather,skipStatus=true,alreadySpent=true})
   if not ok then
     print(("  No forecast for move %s: %s"):format(tostring(m.id),tostring(why)))
     return m.power/4,m.power/4

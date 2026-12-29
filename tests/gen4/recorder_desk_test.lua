@@ -1,13 +1,11 @@
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/recorder_desk_test.lua
+-- HEARTGOLD_ROM or SOULSILVER_ROM=/path/to/your.nds luajit tests/gen4/recorder_desk_test.lua
 -- RECORD in the Battle Frontier with the real scripts and battles that are
 -- fought: between two battles, after a loss, over an older video, and what is
 -- there after Continue.
-local T=require("tests.harness").suite("HeartGold RECORD at the Frontier")
-local rom=os.getenv("HEARTGOLD_ROM")
-if not rom or rom=="" then T.finish();return end
-local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
+local Johto=require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label.." RECORD at the Frontier")
+local cart=Johto.open()
+if not cart then T.finish();return end
 local F=require("tests.gen4.support.frontier")
 local S=require("tests.gen4.support.factory")
 local H=require("tests.gen4.support.hall")

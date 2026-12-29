@@ -3,6 +3,7 @@
 -- shared with touch picking so the controls follow the moving balls.
 local Binary = require("src.import.gen5.Binary")
 local Nitro = require("src.core.game4.Nitro")
+local Joints = require("src.core.game4.title.Joints")
 local Machine = {}
 Machine.__index = Machine
 local path = "a/0/8/2"
@@ -16,18 +17,19 @@ local shader = [[
   uniform vec4 camera; // sin pitch, cos pitch, distance, target Z
   uniform vec3 viewport; // center and focal length in DS pixels
   uniform vec2 yaw;
-  uniform vec2 rock;
+  uniform mat4 pose;
+  uniform vec3 anchor;
   uniform vec2 tilt;
   uniform bool ball;
   uniform bool highlight;
+  uniform bool burst;
   vec2 rotatePair(vec2 p, vec2 cs) {
     return vec2(p.x*cs.x - p.y*cs.y, p.x*cs.y + p.y*cs.x);
   }
   vec4 position(mat4 tp, vec4 vertex) {
     vec3 p = vertex.xyz;
     if (ball) {
-      if (highlight) p = vec3(0.0,13.453,0.0);
-      p.xy = rotatePair(p.xy, rock);
+      p = highlight ? anchor : (pose*vec4(p,1.0)).xyz;
       p.y -= 13.453;
       p.yz = rotatePair(p.yz, tilt);
       p += vec3(0.0,27.453,32.0);
@@ -37,6 +39,7 @@ local shader = [[
       p.x += vertex.x;
       p.yz += rotatePair(vertex.yz, vec2(camera.y,-camera.x));
     }
+    if (burst) p = (pose*vec4(vertex.xyz,1.0)).xyz + vec3(0.0,14.0,32.0);
     p.y -= 15.0;
     p.z -= camera.w;
     float d = camera.z - p.z*camera.y - p.y*camera.x;
@@ -61,8 +64,6 @@ local function wrap(bits)
   return bits % 8 >= 4 and "mirroredrepeat" or "repeat"
 end
 
--- Closed pose. The two shell hinges have opposite rest rotations. The
--- specular highlight is a camera-facing dome with its own local scale.
 local function bindPose(r, node, vertices)
   local flags, at = r.u16(node.offset), node.offset + 4
   local x, y, z, scale = 0, 0, 0, 1
@@ -78,14 +79,15 @@ local function bindPose(r, node, vertices)
   end
 end
 
-local function loadModel(cart, id)
+local function loadModel(cart, id, fixed)
   local bytes = cart:member(path, id)
   local r = Binary.reader(bytes)
   local set = id == 0 and {textures={}, palettes={}} or Nitro.textures(bytes)
   local parts = {}
   Nitro.model(bytes, set, function(mat, tex, palette, vertices, node)
     if #vertices == 0 then return end
-    bindPose(r, node, vertices)
+    if fixed or node.billboard then bindPose(r, node, vertices)
+    else for _, p in ipairs(vertices) do p[9] = 1 end end
     local mesh = love.graphics.newMesh(format, vertices, "triangles", "static")
     if tex then
       local image = set.images[mat.texture]
@@ -99,48 +101,33 @@ local function loadModel(cart, id)
       end
       mesh:setTexture(image)
     end
-    local part = {mesh=mesh, lights=mat.texture == "tt_anime"}
+    local part = {mesh=mesh, lights=mat.texture == "tt_anime", node=node.index}
     if node.billboard then parts.highlight = part else parts[#parts+1] = part end
   end, {nodes=true, untextured=true})
   if parts.highlight then parts[#parts+1] = parts.highlight end
   return parts
 end
 
--- These two animations have one varying track each. The root joint's
--- rotation samples index six-byte pivot records. The turntable's texture
--- matrix stores separate arrays of signed 4.12 UV translations.
-local function animation(cart, id, signature)
-  local r = Binary.reader(cart:member(path, id))
-  assert(r.sub(0, 4) == signature, "Invalid starter animation")
-  local block = r.u32(16)
+local function loadLights(cart)
+  local s = Binary.reader(cart:member(path, 7))
+  assert(s.sub(0, 4) == "BTA0", "Invalid starter animation")
+  local block = s.u32(16)
   local dict = block + 8
-  local anim = block + r.u32(dict + r.u16(dict+6) + 4)
-  return r, anim, r.u16(anim+4)
-end
-
-local function loadMotion(cart)
-  local r, joint, frames = animation(cart, 6, "BCA0")
-  local pivots = joint + r.u32(joint+12)
-  local root = joint + r.u16(joint+20)
-  local indices = joint + r.u32(root+8)
-  local rocks, lights = {}, {}
-  for i = 0, frames-1 do
-    local p = pivots + 6*(r.u16(indices+2*i)%32768)
-    rocks[i+1] = {r.s16(p+2)/4096, r.s16(p+4)/4096}
-  end
-  local s, uv, count = animation(cart, 7, "BTA0")
+  local uv = block + s.u32(dict + s.u16(dict+6) + 4)
   local material = uv + 8 + s.u16(uv+14) + 4
   local u, v = uv + s.u32(material+28), uv + s.u32(material+36)
-  for i = 0, count-1 do
+  local lights = {}
+  for i = 0, s.u16(uv+4)-1 do
     lights[i+1] = {s.s16(u+2*i)/4096, s.s16(v+2*i)/4096}
   end
-  return rocks, lights
+  return lights
 end
 
 function Machine.new(cart)
-  local rocks, lights = loadMotion(cart)
-  return setmetatable({tabletop=loadModel(cart, 0), turntable=loadModel(cart, 1),
-    ball=loadModel(cart, 2), rocks=rocks, lights=lights, shader=love.graphics.newShader(shader)}, Machine)
+  return setmetatable({tabletop=loadModel(cart, 0, true), turntable=loadModel(cart, 1, true),
+    ball=loadModel(cart, 2), burst=loadModel(cart, 3), lights=loadLights(cart),
+    rocking=Joints.new(cart:member(path, 6)), opening=Joints.new(cart:member(path, 5)),
+    bursting=Joints.new(cart:member(path, 4)), shader=love.graphics.newShader(shader)}, Machine)
 end
 
 function Machine.camera(inspect, zoom, dual)
@@ -150,13 +137,12 @@ function Machine.camera(inspect, zoom, dual)
     x=not dual and inspect and 180 or 128, y=dual and 96 or inspect and 54 or 86,
     focal=scale*96/math.tan(math.rad(24.805 - 2.105*zoom)),
     sin=math.sin(pitch), cos=math.cos(pitch), distance=100-40*zoom, target=14-2*zoom,
-    tilt=math.rad(-30.76*zoom),
   }
 end
 
 function Machine.hit(camera, choice, confirm, x, y)
   for i = 1, 3 do
-    local a = sector * (choice-i)
+    local a = sector * (i-choice)
     local z = math.cos(a)*32 - camera.target
     local scale = camera.focal / (camera.distance - camera.cos*z - camera.sin*12)
     local dx = (x - camera.x)/scale - math.sin(a)*32
@@ -168,31 +154,56 @@ end
 local unit, zero = {1,0}, {0,0}
 local function angle(a) return {math.cos(a),math.sin(a)} end
 
-function Machine:draw(camera, choice, rotation, time, age, confirmed)
+local function times(a, b)
+  local m = {}
+  for row = 0, 8, 4 do
+    for col = 1, 4 do
+      m[row+col] = a[row+1]*b[col] + a[row+2]*b[col+4] + a[row+3]*b[col+8] + (col == 4 and a[row+4] or 0)
+    end
+  end
+  return m
+end
+
+function Machine:draw(camera, show)
   local g, program = love.graphics, self.shader
-  local frame = math.floor(age*60)
-  local rock = age <= 0 and unit or self.rocks[1 + (confirmed and 80 + frame%(#self.rocks-80) or frame%#self.rocks)]
-  local lights = self.lights[1 + math.floor(time*60)%#self.lights]
+  local lights = self.lights[1 + show.lights%#self.lights]
+  local function pose(joints, frame, part)
+    local m = times(joints:sample(frame, 0), joints:sample(frame, part.node))
+    program:send("pose", {{m[1],m[2],m[3],m[4]}, {m[5],m[6],m[7],m[8]}, {m[9],m[10],m[11],m[12]}, {0,0,0,1}})
+    return m
+  end
   g.push("all")
   g.setColor(1,1,1,1)
   g.setDepthMode("lequal", true)
   g.setShader(program)
   program:send("camera", {camera.sin, camera.cos, camera.distance, camera.target})
   program:send("viewport", {camera.x, camera.y, camera.focal})
-  local function draw(parts, yaw, selected)
+  local function draw(parts, yaw, ball, joints, frame)
     program:send("yaw", angle(yaw))
-    program:send("rock", selected and rock or unit)
-    program:send("tilt", selected and angle(camera.tilt) or unit)
-    program:send("ball", parts == self.ball)
+    program:send("tilt", ball == show.choice and angle(show.tilt) or unit)
+    program:send("ball", ball ~= nil)
+    program:send("burst", parts == self.burst)
     for _, part in ipairs(parts) do
       program:send("lightUV", part.lights and lights or zero)
       program:send("highlight", part == parts.highlight)
+      if joints then
+        local m = pose(joints, frame, part)
+        if part == parts.highlight then program:send("anchor", {m[4], m[8], m[12]}) end
+      end
       g.draw(part.mesh)
     end
   end
   draw(self.tabletop, 0)
-  draw(self.turntable, rotation)
-  for i = 1, 3 do draw(self.ball, rotation + (choice-i)*sector, i == choice) end
+  draw(self.turntable, show.rotation)
+  for i = 1, 3 do
+    local open = show.open and i == show.choice
+    draw(self.ball, show.rotation + (i-show.choice)*sector, i, open and self.opening or self.rocking,
+      open and show.open or i == show.choice and show.rock or 0)
+  end
+  if show.open then
+    g.setDepthMode("lequal", false)
+    draw(self.burst, 0, nil, self.bursting, math.min(show.open, self.bursting.frames-1))
+  end
   g.pop()
 end
 

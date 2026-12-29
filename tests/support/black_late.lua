@@ -760,8 +760,9 @@ local function restock(g,input)
   press("z")
   local function advance(mode)
     for _=1,2000 do
-      if g.mode==mode and not (mode=="field" and g.script) then return end
-      if g.mode=="dialogue" then press("z") elseif g.mode=="services" then press("x") else tick() end
+      local asking=g.mode=="services" and g.service.box and g.service.box.prompt and g:printing()
+      if g.mode==mode and not asking and not (mode=="field" and g.script) then return end
+      if g.mode=="dialogue" or asking then press("z") elseif g.mode=="services" then press("x") else tick() end
     end
     error("expected "..mode.." at the counter")
   end

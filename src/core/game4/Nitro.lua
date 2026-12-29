@@ -122,6 +122,7 @@ local function triangles(r, at, length, scale, tex, state)
         elseif op == 0x20 then
           red, green, blue = word % 32 / 31, floor(word / 32) % 32 / 31, floor(word / 1024) % 32 / 31
           nx, ny, nz = nil, nil, nil
+          if #out == 0 then out.painted = true end
         elseif op == 0x21 and state then
           nx, ny, nz = signed10(word)/512, signed10(floor(word/1024))/512, signed10(floor(word/1048576))/512
           red, green, blue = 1, 1, 1

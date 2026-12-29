@@ -77,7 +77,7 @@ end
 local function picture(self,kit)
   local g,mon,record=love.graphics,self.mon,self.record
   local species,form=Forms.shown(record)
-  local pose=Portrait.pose(self.cart,mon.egg and 0 or species,false,(self.tick-(self.shownAt or self.tick))/60)
+  local pose=Portrait.pose(self.cart,mon.egg and 0 or species,false,(self.tick-(self.shownAt or self.tick))/30)
   local image=kit:picture(species,form,false,mon.gender==1,self.shiny and not mon.egg,pose,mon.pid,"summary",mon)
   g.draw(image,floor(208+pose.x+.5),floor(104+pose.y+.5),pose.rotation,pose.sx,pose.sy,40,40)
 end
@@ -226,7 +226,6 @@ lowers[1]=function(self,kit)
       write(kit,self.words:message(750,move.id),41,y+2,plain)
       write(kit,self:message(135),56,y+16,plain)
       pair(self,kit,mon.pp[move.key] or move.maxPP,move.maxPP,100,y+16)
-      kit.ui:typeIcon(move.type,8,32*i-24)
     else
       write(kit,self.words:message(750,0),41,y+2,plain)
       write(kit,self:message(153),100-floor(kit.ui.normal:width(self:message(153))/2),y+16,plain)
@@ -251,13 +250,21 @@ lowers[1]=function(self,kit)
     kit:icon(mon.species,self.record.form or 0,-16,-16)
     g.pop()
     kit:sprite("cursor",0,68,32*self.move-8,{pal=2})
-    if self.swap then kit:sprite("cursor",1,68,32*self.swap-8,{pal=2}) end
   end
-  if self.switch then write(kit,self:message(194),8,136,label,nil,4) end
+  for i=1,4 do
+    local move=mon.moves[i]
+    if move then kit.ui:typeIcon(move.type,8,32*i-24) end
+  end
+  if self.info=="shown" and self.swap then kit:sprite("cursor",1,68,32*self.swap-8,{pal=2}) end
+  if self.switch then
+    -- src/pokemon_summary_text.c:97
+    local text=self:message(194)
+    write(kit,text,8+floor((80-kit.ui.bold:width(text))/2),136,label,nil,4)
+  end
 end
 lowers[2]=function(self,kit)
+  write(kit,self:message(179),160,8,label)
   if not self.listing then
-    write(kit,self:message(179),160,8,label)
     write(kit,self:message(182),8,136,plain)
     write(kit,tostring(#self.ribbons),104,136,plain)
   end

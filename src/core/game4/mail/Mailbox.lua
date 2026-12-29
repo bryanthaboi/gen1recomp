@@ -7,6 +7,7 @@ local Letter = require("src.core.game4.mail.Letter")
 local Mail = require("src.core.game4.Mail")
 local Screen = require("src.core.game4.mail.Screen")
 local Mailbox = Screen.class()
+Mailbox.pace = 1 -- src/application/mailbox_app_sprites.c:91
 local g = love and love.graphics
 local floor, min = math.floor, math.min
 local inside = Screen.inside

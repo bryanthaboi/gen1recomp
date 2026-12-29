@@ -18,6 +18,7 @@ local keys={"up","down","left","right"}
 
 return function(game,opts)
   local P={potions=0,log={},saving=opts.phase=="gym"}
+  Fighter.game=game
   local p
   function P.tick() coroutine.yield() end
   -- The Bag, the party, the Pokégear and saving take no keys while they write a
@@ -360,8 +361,26 @@ return function(game,opts)
   -- Screens and scripts -------------------------------------------------
   -- Buys what P.basket asks for, or three of one thing.
   local function buy()
-    tap("z")
     local m=game.menu
+    local function press(key)
+      tap(key)
+      for _=1,20 do tick() end
+      for _=1,1200 do
+        if m.closed or m.prompt or not m.blink and not m.lit and (m.page=="list" and not m.words
+          or m.words and (m.words.waiting or m.words.done)) then break end
+        tick()
+      end
+    end
+    local function seek(item)
+      local i=1
+      while m.items[i]~=item do i=i+1;assert(m.items[i],"The Mart does not sell item "..item) end
+      local size=m:size()
+      local at=(i-1)%size+1
+      while m.first~=i-at do press(m.first<i-at and "right" or "left") end
+      while math.ceil(m.cursor/2)~=math.ceil(at/2) do press("down") end
+      if m.cursor~=at then press(at%2==0 and "right" or "left") end
+      assert(m:chosen()==i,"The Mart's cursor")
+    end
     if type(P.shopping)=="function" then P.shopping=P.shopping(m.items) end
     local basket=P.basket and Fighter.basket(game.cart,p,m.items,P.basket)
       or {{P.shopping or 17,math.min(P.few or 3,math.floor(p.money/Inventory.price(game.cart,P.shopping or 17)))}}
@@ -370,17 +389,16 @@ return function(game,opts)
       local item,n=want[1],want[2]
       local cash,count,price=p.money,Inventory.count(p,item),Inventory.price(game.cart,item)
       assert(n>0,"No money left for item "..item)
-      for _=1,#m.items do if m.items[m.selection]==item then break end;tap("right") end
-      assert(m.items[m.selection]==item,"The Mart does not sell item "..item)
-      tap("z")
-      while m.quantity+10<=n do tap("right") end
-      while m.quantity<n do tap("up") end
-      tap("z");tap("z");tap("z")
+      seek(item)
+      press("z")
+      while m.quantity+10<=n do press("right") end
+      while m.quantity<n do press("up") end
+      press("z");press("z")
+      for _=1,4 do if m.page~="list" then press("z") end end
       assert(p.money==cash-n*price and Inventory.count(p,item)==count+n,"Mart purchase")
       if P.basket then print("bought",n,"of item "..item) end
     end
-    -- A Premier Ball for ten Balls comes with a page of its own.
-    for _=1,4 do if game.menu==m then tap("x") end end
+    press("x")
     P.bought=true
   end
   -- One Apricorn of the first color there is, or none, in the Apricorn Box.
@@ -460,6 +478,10 @@ return function(game,opts)
         elseif P.storage==2 then tap(P.toRow(game.list,2));tap("z")
         else
           local key=P.choose and P.choose(game.list) or game.list.must and "z" or "x"
+          if game.list.items[1].text==game.dialogue:message(191,321) then
+            P.served=not P.served
+            key=P.served and "z" or "x"
+          end
           tap(key)
         end
       elseif game.pc then
@@ -467,8 +489,10 @@ return function(game,opts)
         -- The Frontier's rooms hold a whole set of battles.
         if P.stirred then waited,P.stirred=0,nil end
       elseif game.choice then
-        tap(opts.starter==152 and "z" or opts.starter==155 and "left" or "right")
-        tap("z");tap("z")
+        local view=game.starterView
+        if view.state=="ready" and not view.path then
+          tap(game.choice==({[152]=1,[155]=2,[158]=3})[opts.starter] and "z" or opts.starter==155 and "left" or "right")
+        else tick() end
       elseif game.dialog then
         if P.watch and not game:isPrinting() then P.watch(game.dialog) end
         if ev.id==2 and p.map==135 and game.dialog:find("Zephyr") and game:isPrinting() then
@@ -565,6 +589,7 @@ return function(game,opts)
   -- one used last.
   function P.openMenu(icon)
     tap("escape")
+    if not game.menu and game.events.thread then P.settle();tap("escape") end
     assert(game.menu,"Field menu")
     if (game.menu.cursor<5)~=(icon<5) then tap(icon<5 and "left" or "right") end
     for _=1,4 do if game.menu.cursor==icon then break end;tap("down") end
@@ -681,16 +706,18 @@ return function(game,opts)
       print(game.label..": field date changed from "..saved.day.." to "..today)
       saved.day=today
     end
-    -- Continue relocates active Johto roamers. Check each destination
-    -- before comparing everything else, including HP, IVs and history.
+    -- src/field_roamer.c:123
     if saved.roamers then
-      local maps=require("src.core.game4.field.Roamer").JOHTO_MAPS
-      for _,id in ipairs({"0","1"}) do
+      local Roamer=require("src.core.game4.field.Roamer")
+      local maps=Roamer.ROUTES
+      for index,spec in pairs(Roamer.SPECS) do
+        local id=tostring(index)
         local old=saved.roamers[id]
         if old and old.active then
           local new=assert(player.roamers[id],"Missing roamer "..id)
           assert(old.map and maps[old.loc]==old.map,"Invalid saved roamer "..id)
           assert(new.map and maps[new.loc]==new.map and new.map~=old.map
+            and new.loc>=spec.first and new.loc<=spec.last
             and new.map~=saved.roamers.history[2],"Wrong destination for roamer "..id)
           old.loc,old.map=new.loc,new.map
         end
@@ -786,7 +813,7 @@ return function(game,opts)
     error("The party screen does not finish")
   end
   local function closeMenu()
-    for _=1,8 do if not game.menu then return end;tap("x") end
+    for _=1,90 do if not game.menu then return end;tap("x") end
     error("The menu did not close")
   end
   P.openBag,P.closeMenu=openBag,closeMenu
@@ -947,11 +974,9 @@ return function(game,opts)
         rolls=rolls+1
         return rolls%3==0 and slot or 1
       end
-      -- Allow for the follower turn and the encounter grace period. Rest
-      -- after the same number of victories regardless of steps between them.
       for _=1,144 do
         if mon.level>=level or p.wins-wins>=18 or mon.hp*3<mon.maxHp then break end
-        tap(p.z==z and "down" or "up");settle()
+        P.press(p.z==z and "down" or "up")
       end
       game.world.random=P.quiet
       rest()

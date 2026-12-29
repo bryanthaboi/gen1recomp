@@ -74,10 +74,11 @@ function Party.new(cart, player, onClose, onTarget, prompt, item)
   local details = Panels.new(cart, lead, "party", onClose)
   details.owner = player
   local self = setmetatable({cart=cart,player=player,details=details,onClose=onClose,
-    onTarget=onTarget,targetPrompt=prompt or 33,cursor=1,time=0,ticks=0,rise=0},Party)
+    onTarget=onTarget,targetPrompt=prompt or 33,cursor=1,first=1,time=0,ticks=0,rise=0},Party)
   self.compat=compat(self,item)
   refresh(self)
   if not self.mons[1] and not details.mon then self.cursor=2 end
+  self.first=self.cursor
   return self
 end
 
@@ -311,6 +312,22 @@ local function choose(self)
   end
 end
 
+-- src/party_menu.c:158
+local pad = {{8,3,8,2},{8,4,1,3},{1,5,2,4},{2,6,3,5},{3,8,4,6},{4,8,5,8},[8]={6,2,6,1}}
+local ways = {up=1,down=2,left=3,right=4}
+-- src/party_menu.c:1298
+local back = {{5,3,1,6,4,2},{6,4,2,5,3,1}}
+
+local function neighbor(self,key,n,cancel)
+  local way,to = ways[key],self.cursor==cancel and 8 or self.cursor
+  if not way then return self.cursor end
+  if to==8 and way==1 then
+    for _,slot in ipairs(back[self.first%2==1 and 1 or 2]) do if slot<=n then return slot end end
+  end
+  repeat to = pad[to][way] until to==8 or to<=n
+  return to==8 and cancel or to
+end
+
 function Party:keypressed(key)
   if self.bag then return self.bag:keypressed(key) end
   if self.errand then return self.errand:action(key) end
@@ -362,14 +379,7 @@ function Party:keypressed(key)
     end
   elseif n > 0 then
     local old=self.cursor
-    if key=="up" then
-      self.cursor = self.cursor==cancel and n or self.cursor<=2 and cancel or self.cursor-2
-    elseif key=="down" then
-      self.cursor = self.cursor==cancel and 1 or self.cursor+2>n and cancel or self.cursor+2
-    elseif key=="left" or key=="right" then
-      local peer = self.cursor%2==0 and self.cursor-1 or self.cursor+1
-      self.cursor = self.cursor==cancel and 1 or peer<=n and peer or cancel
-    end
+    self.cursor = neighbor(self,key,n,cancel)
     if self.cursor~=old then Sound.effect(self,Sound.select) end
   end
 end
@@ -399,7 +409,9 @@ local function roster(self,cursor)
   local map = Widgets.map(self.cart, path, 17)
   for i = 1, 6 do
     local mon = self.mons[i]
-    local bank = not mon and 1 or i==self.switching and 10 or i==cursor and 7 or 3
+    -- src/party_menu.c:1266
+    local held = self.switching or self.healer
+    local bank = not mon and 1 or held and (i==held or i==cursor) and 10 or i==cursor and 7 or 3
     if mon and mon.hp==0 and bank~=10 then bank=bank+2 end
     local x,y=position(i)
     -- The first one's place looks different.
@@ -418,8 +430,12 @@ local function load(self)
   if not self.mons[1] and self.details.mon then self.mons[1]=self.details.mon end
   self.panels[1], self.panels[2] = roster(self,1), roster(self,2)
   self.colors = Widgets.colors(cart,path,16)
-  self.outline = Art.cell(cart,path,7,6,1,8,0)
-  self.highlight = Art.cell(cart,path,7,6,1,8,1)
+  -- src/party_menu.c:1294
+  self.outline, self.highlight, self.switchFrame = {}, {}, {}
+  for i=0,1 do
+    self.outline[i], self.highlight[i] = Art.cell(cart,path,7,6,i,8,0), Art.cell(cart,path,7,6,i,8,1)
+    self.switchFrame[i] = Art.cell(cart,path,7,6,i+2,8,0)
+  end
   self.buttonTiles = Art.tiles(cart,path,26,16,3,6,{palette=2})
   self.buttonQuads = {}
   for i=0,17 do
@@ -441,8 +457,10 @@ local function drawPartner(self, mon, index)
   local x,y=position(index)
   x=x+shift(self,index)
   local active = self.cursor == index and not self.slide
-  if (self.buttons and active) or self.switching==index and not self.slide or self.healer==index then self.highlight(x+64,y+25)
-  elseif active then self.outline(x+64,y+25) end
+  local lead = index==1 and 1 or 0
+  if active then (self.buttons and self.highlight or self.outline)[lead](x+64,y+25) end
+  -- src/party_menu_list_items.c:335
+  if self.switching==index and not self.slide or self.healer==index then self.switchFrame[lead](x+64,y+25) end
   self.ball[active and 1 or 2](x+16,y+14)
   local bounce = active and mon.hp>0 and (math.floor(self.time * 4)%2 == 0 and -1 or 3) or 0
   ui:icon(mon, x+(active and 16 or 14), y+bounce, self.time)
@@ -456,7 +474,8 @@ local function drawPartner(self, mon, index)
   BallCapsules.held(self.cart,record,x+38,y+24)
   BallCapsules.mark(self.cart,record,x+46,y+24)
   if mon.status or mon.hp==0 then
-    ui:status(mon,x+6,y+33)
+    -- src/party_menu_sprites.c:14
+    ui:status(mon,x+20,y+36)
   elseif DSArt.level(mon,"party") then
     for i=0,1 do g.draw(ui.numbers,ui.digits[11+i],x+5+i*8,y+34) end
     ui:number(mon.level,x+21,y+34)
@@ -472,7 +491,7 @@ end
 
 local function message(self, id, width, height)
   local mon=self.mons[self.cursor] or self.mons[1]
-  local text=mon and (type(id)=="string" and id or self.ui.text:message(300,id,self.ui:species(mon)))
+  local text=mon and (type(id)=="string" and id or self.ui.text:message(300,id,self.ui:species(mon),true))
   self.ui:partyMessage(text,self.player.settings and self.player.settings[6] or 0,width,height)
 end
 
@@ -495,7 +514,9 @@ local function drawButtons(self)
     local field = rect.field
     local label = rect.label or ui.text:message(300,id,field and {ui.text:message(750,field.move)})
     local left = id == quit[5] and x+(w-ui.bold:width(label))/2 or x+8
-    ui.bold:draw(label,left,y+(h-16)/2,{color=c[46],shadow=c[47]})
+    -- src/party_context_menu.c:996
+    local ink = field and 41 or 46
+    ui.bold:draw(label,left,y+(h-16)/2,{color=c[ink],shadow=c[ink+1]})
   end
 end
 
@@ -509,13 +530,15 @@ function Party:drawHeld()
   if up == 0 or not mon then return end
   self.held = mon
   local record = self.player.party[self.switching or self.cursor]
-  local ink = {color=self.colors[15],shadow=self.colors[14]}
+  -- src/party_menu.c:933
+  self.heldInk = self.heldInk or Widgets.colors(self.cart,"a/0/1/6",8)
+  local ink = {color=self.heldInk[15],shadow=self.heldInk[14]}
   ui.normal:draw(ui:species(mon),56,192-up,ink)
   ui.normal:draw(ui.text:message(300,130),138,192-up,ink)
   local item = not mon.egg and record and record.item or 0
   ui.normal:draw(Inventory.name(self.cart,item),138,212-up,ink)
   ui:icon(mon,14,184-up,self.time)
-  if not mon.egg and (mon.status or mon.hp==0) then ui:status(mon,38,216-up) end
+  if not mon.egg and (mon.status or mon.hp==0) then ui:status(mon,34,212-up) end
 end
 
 function Party:draw()
@@ -535,7 +558,7 @@ function Party:draw()
   local g, ui = love.graphics, self.ui
   g.setColor(1,1,1)
   g.draw(self.base,0,0)
-  local key = self.cursor+(self.switching or 0)*8
+  local key = self.cursor+(self.switching or self.healer or 0)*8
   if not self.panels[key] then self.panels[key]=roster(self,self.cursor) end
   if self.slide then
     self.parts = self.parts or {}

@@ -104,10 +104,14 @@ for _=1,6000 do
       placed=s.outfit.used[8] and s.outfit.count==1
       press("x")
     else
-      T.eq(#game.service.rows,2,"egg omitted")
       attempts=attempts+1
+      press("z")
+      T.eq(game.service.menu,1,"the menu of an egg")
+      press("z")
+      T.check(game.service.screen==require("src.core.game5.menu.Summary"),"an egg can't enter")
+      press("x")
       if attempts==1 then press("x")
-      else press("down") press("z") end
+      else press("down") press("z") press("z") end
     end
   elseif game.mode=="confirm" then press("z")
   elseif game.mode=="dialogue" then

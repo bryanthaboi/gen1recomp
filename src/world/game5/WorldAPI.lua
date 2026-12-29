@@ -7,6 +7,7 @@ local Records = require("src.world.game5.Records")
 local Services = require("src.core.game5.Services")
 local Inventory = require("src.core.game5.Inventory")
 local Fishing = require("src.core.game5.field.Fishing")
+local Rails = require("src.core.game5.field.Rails")
 local Ride = require("src.core.game5.field.Ride")
 local FieldMoves = require("src.core.game5.field.Moves")
 local DSRecords = require("src.mods.DSRecords")
@@ -149,6 +150,7 @@ end
 function N.rebuild() end
 
 function N.y(object) return object.y end
+function N.position(game, object) return Rails.spot(game.field, game.player, object.x, object.y, object.rail) end
 function N.place(game, object, x, y, dir)
   local map = game.player.map
   if game.field.strides and game.field.strides[map] then game.field.strides[map][object.id] = nil end
@@ -356,8 +358,9 @@ function N.busy(game)
   return not N.idle(game) and "script" or nil
 end
 
-function N.overview(game)
-  local p, field = game.player, game.field
+function N.overview(game, map, all)
+  local field = game.field
+  local p = map == game.player.map and game.player or probe(game, map, 0, 0)
   local zone = field:zone(p.map)
   local left, top, right, bottom = 0, 0, 0, 0
   if zone.matrix.owners then
@@ -378,38 +381,72 @@ function N.overview(game)
     right = block and block.width or zone.matrix.width * 32
     bottom = block and block.height or zone.matrix.height * 32
   end
+  local plan = field:supportsRail(p.map) and Rails.plan(field, p)
+  if plan then
+    left, top = math.min(left, plan.left), math.min(top, plan.top)
+    right, bottom = math.max(right, plan.right), math.max(bottom, plan.bottom)
+  end
+  local function spot(row, x, y) return Rails.spot(field, p, x or row.x, y or row.y, row.rail) end
   local warps, markers = {}, {}
   for i = 0, zone.warpCount - 1 do
     local warp = zone.warps[i]
-    if not warp.rail then
+    if warp.rail then
+      local x, y = spot(warp, warp.x + math.floor(warp.width / 2), warp.y + math.floor(warp.height / 2))
+      if not x then
+        local target = Rails.landing(field, p, p.map, warp)
+        if target then x, y = spot(target) end
+      end
+      if x then
+        markers[#markers + 1], warps[x .. ":" .. y] = { kind = "warp", x = x, y = y }, true
+        left, right = math.min(left, x), math.max(right, x + 1)
+        top, bottom = math.min(top, y), math.max(bottom, y + 1)
+      end
+    else
       markers[#markers + 1] = { kind = "warp", x = warp.x, y = warp.y }
       for y = warp.y, warp.y + math.max(1, warp.height) - 1 do
         for x = warp.x, warp.x + math.max(1, warp.width) - 1 do warps[x .. ":" .. y] = true end
       end
     end
   end
+  local name = Lifecycle.mapId(game, map)
   local Rewards = require("src.core.game5.script.Rewards")
   for _, actor in ipairs(field:actors(p)) do
-    if not actor.rail and actor.script and actor.script >= 7000 and actor.script <= 7305 then
-      markers[#markers + 1] = { kind = "item", x = actor.x, y = actor.y }
-    end
-    local number = not actor.rail and require("src.core.game5.script.Trainers").number(actor)
+    local x, y = spot(actor)
+    local number = x and require("src.core.game5.script.Trainers").number(actor)
     if number then
-      markers[#markers + 1] = { kind = "trainer", x = actor.x, y = actor.y, facing = actor.dir,
-        id = Lifecycle.mapId(game) .. "_obj_" .. tostring(actor.id), trainerId = number, name = N.words(game, 190, number),
+      markers[#markers + 1] = { kind = "trainer", x = x, y = y, facing = actor.dir,
+        id = name .. "_obj_" .. tostring(actor.id), trainerId = number, name = N.words(game, 190, number),
         sprite = actor.look or N.sprite(game, actor.model) and actor.model or nil,
         defeated = p.defeatedTrainers and p.defeatedTrainers[number] and true or false }
     end
   end
+  local function pickup(kind, row, script, id, taken)
+    local x, y = spot(row)
+    if not x or taken and not all then return end
+    local item, count = Rewards.holds(game.cart, script)
+    markers[#markers + 1] = { kind = kind, x = x, y = y, id = name .. id, taken = taken,
+      item = Records.name(game, "item", item), count = count }
+  end
+  local shown = {}
+  for _, actor in ipairs(field:actors(p)) do shown[actor.id] = actor end
+  for _, actor in ipairs(zone.list) do
+    if actor.script and actor.script >= 7000 and actor.script <= 7305 then
+      local taken = actor.flag ~= 0 and p.flags[actor.flag] and true or false
+      if shown[actor.id] or taken then
+        pickup("item", shown[actor.id] or actor, actor.script, "_obj_" .. tostring(actor.id), taken)
+      end
+    end
+  end
   for _, sign in ipairs(zone.signs) do
-    if not sign.rail and sign.script >= 8000 and sign.script <= 8176
-        and not p.flags[Rewards.hiddenFlag(game.cart, sign.script)] then
-      markers[#markers + 1] = { kind = "hidden", x = sign.x, y = sign.y }
+    if sign.script >= 8000 and sign.script <= 8176 then
+      pickup("hidden", sign, sign.script, "_hidden_" .. sign.id,
+        p.flags[Rewards.hiddenFlag(game.cart, sign.script)] and true or false)
     end
   end
   local at = probe(game, p.map, p.x, p.y)
   return { left = left, top = top, width = right - left, height = bottom - top, at = function(x, y)
     if warps[x .. ":" .. y] then return "+" end
+    if plan and plan.cells[x .. ":" .. y] then return "." end
     local _, owner = field:gridCell(at, x, y)
     if field:mapName(owner) ~= p.map then return " " end
     if field:attribute(at, x, y) == 63 then return "~" end
@@ -445,6 +482,7 @@ end
 
 local unsupported = { activeBlockAt = true, replaceBlock = true }
 return DSWorldAPI.new(N, function(name)
+  if name == "gear" or name == "openGear" or name == "tuneRadio" then return false, "not on Black: it has no Pokégear" end
   if DSWorldAPI.methods[name] then return true end
   return false, unsupported[name] and "not on Black: its maps are 3D models, not blocks" or "not available on Black"
 end)

@@ -65,7 +65,7 @@ end
 -- The commands a script can come to that the port doesn't know, in any of its
 -- branches and the scripts it calls: an empty list if it can run. nil if there
 -- is no such script. What comes after an unknown command can't be read.
-local builtin={[2000]=true,[2011]=true,[2048]=true,[2052]=true}
+local builtin={[2000]=true}
 function Script.missing(cart,map,id)
   local found,listed,visited={},{},{}
   local function visit(number)
@@ -150,6 +150,7 @@ function Script:flush(prompt)
   local answer=coroutine.yield("text",text,prompt,gear,self.marks)
   -- Whoever reads can go round in a script for as long as they like.
   self.steps=0
+  self.game.awayLater=nil
   return answer
 end
 
@@ -190,13 +191,7 @@ local function perform(self,f,op,args,depth)
   elseif op==17 then self.cmp=self:get(a)-b
   elseif op==18 then self.cmp=self:get(a)-self:get(b)
   elseif op==20 then
-    if a==2048 or a==2052 then
-      self:flush()
-      coroutine.yield("mart",a==2052 and self:get(0x8004) or not self.p.eggReturned and "early" or "normal")
-      self:message(435,1+require("src.core.game4.Mart").manner(self.p))
-    elseif a~=2000 and a~=2011 then
-      self:execute(a,depth+1)
-    end
+    if a~=2000 then self:execute(a,depth+1) end
   elseif op==22 or op==26 then branch(f,a,op==26)
   elseif op==27 then f.pc=assert(table.remove(f.returns),"Invalid field return")
   elseif op==28 or op==29 then

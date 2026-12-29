@@ -1,16 +1,17 @@
 -- What mod.world tells a companion screen about the party, on the real cartridge.
 local T=require("tests.harness").suite("HeartGold companion calls")
-local rom=os.getenv("HEARTGOLD_ROM")
+local version=require("tests.gen4.support.johto").version
+local rom=os.getenv(version:upper().."_ROM")
 if not rom then T.finish();return end
 local file=assert(io.open(rom,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
+local cart=require("src.import.gen4.Cart").open(file:read("*a"),version)
 file:close()
 local Run=require("tests.gen4.support.field_run")
 local Runtime=require("src.mods.Runtime")
 local Loader=require("src.mods.Loader")
 local WorldAPI=require("src.world.game4.WorldAPI")
 local oldEvents,oldHooks,oldErrors=Runtime.events,Runtime.hooks,Runtime.errors
-local bus=Loader.new({fs={},generation=4,version="heartgold"})
+local bus=Loader.new({fs={},generation=4,version=version})
 Runtime.install(bus.events,bus.hooks,bus.errors)
 local p=require("tests.gen4.support.goldenrod_save")(0,155)
 p.map,p.x,p.z,p.dir=185,8,13,"up"
@@ -186,4 +187,88 @@ DSHost.game=opened
 T.eq(w:bag()[2].items[1].count,2,"then the Potion stays")
 
 Runtime.events,Runtime.hooks,Runtime.errors=oldEvents,oldHooks,oldErrors
+do
+  local p,game=r.p,r.game
+  local keep={}
+  for _,k in ipairs({"gear","radioCard","mapCard","contacts","phoneOrder","phone","map","x","z","radioX","radioY"}) do keep[k]=p[k] end
+  p.gear=nil
+  local none,why=w:gear()
+  T.check(none==nil and why=="no Pokégear yet",tostring(why))
+  p.gear,p.radioCard,p.mapCard,p.phone=true,nil,nil,nil
+  p.contacts={["0"]=true,["2"]=true,["16"]=true}
+  p.phoneOrder={2}
+  local gear=w:gear()
+  T.same(gear.cards,{"settings","phone"},"the cards")
+  T.same({gear.contacts[1].id,gear.contacts[2].id,gear.contacts[3].id},{2,0,16},"contacts in the player's order")
+  T.check(#gear.contacts[2].name>0 and gear.contacts[2].mapId and gear.contacts[2].canCall and not gear.contacts[2].hasGift,"a contact")
+  T.eq(#gear.stations,0,"no radio yet")
+  require("src.core.game4.Calls").seek(p,16,true)
+  require("src.core.game4.Calls").setGift(p,16,4)
+  local row=w:gear().contacts[3]
+  T.check(row.wantsRematch and row.hasGift,"who waits with a rematch and a gift")
+  none,why=w:tuneRadio("music")
+  T.check(none==nil and why=="no Radio Card",tostring(why))
+  p.radioCard,p.mapCard=true,true
+  gear=w:gear()
+  T.same(gear.cards,{"settings","radio","map","phone"},"all cards")
+  T.eq(#gear.stations,4,"the stations of Johto")
+  T.check(not gear.radioOn and not gear.stations[1].playing and #gear.stations[1].name>0,"the radio is off")
+  local audio=game.audio
+  game.audio=setmetatable({play=function(self,id) self.song,self.radio=id,nil end,stopMusic=function(self) self.song,self.radio=nil,nil end},
+    {__index=function(_,k) return k~="radio" and k~="song" and function() end or nil end})
+  T.check(w:tuneRadio("talk"),"a station")
+  gear=w:gear()
+  T.check(gear.radioOn and gear.stations[2].playing and not gear.stations[1].playing and game.audio.radio==1103,"plays")
+  none,why=w:tuneRadio("flute")
+  T.check(none==nil and why=="no such station here",tostring(why))
+  T.check(w:tuneRadio(),"and off")
+  T.check(not game.audio.radio and game.audio.song==p.map,"the map's own music returns")
+  game.audio=audio
+  none,why=w:openGear("radar")
+  T.check(none==nil and why=="no such card: radar",tostring(why))
+  none,why=w:openGear("phone",7)
+  T.check(none==nil and why=="no such contact",tostring(why))
+  for _,k in ipairs({"gear","radioCard","mapCard","contacts","phoneOrder","phone","map","x","z","radioX","radioY"}) do p[k]=keep[k] end
+end
+do
+  local Ids=require("src.mods.gen4.Ids")
+  local Maps=require("src.core.game4.Maps")
+  local here=w:current().mapId
+  local seen,count,bad={},{item=0,hidden=0},0
+  for number in pairs(Maps.all) do
+    local id=Ids.map(number)
+    local view,why=id and w:mapOverview(id)
+    if id and Maps[number] then
+      if not view or view.mapId~=id then bad=bad+1 print(id,why) end
+      for _,m in ipairs(view and view.markers or {}) do
+        if m.kind=="item" or m.kind=="hidden" then
+          count[m.kind]=count[m.kind]+1
+          if seen[m.id] or not m.item or m.count<1 or m.taken~=false then bad=bad+1 print(m.id,m.item,m.count,m.taken) end
+          seen[m.id]=m
+        end
+      end
+    end
+  end
+  T.eq(bad,0,"every open map has an overview")
+  T.check(count.item>150 and count.hidden>150,("with %d Item Balls and %d hidden items"):format(count.item,count.hidden))
+  T.eq(w:current().mapId,here,"and the player stays where they are")
+  T.same(w:mapOverview(here),w:mapOverview(),"the player's own map is the default")
+  local none,why=w:mapOverview("NOWHERE")
+  T.check(none==nil and why:find("unknown map",1,true),"an unknown map is refused")
+  local ball,spot
+  for number in pairs(Maps.all) do
+    for _,o in ipairs(Maps[number] and game.world:allObjects(number) or {}) do
+      if o.item and o.flag~=0 and not ball then ball={map=Ids.map(number),flag=o.flag,id=Ids.map(number).."_obj_"..o.id} end
+    end
+  end
+  local function find(map,id,opts)
+    for _,m in ipairs(w:mapOverview(map,opts).markers) do if m.id==id then return m end end
+  end
+  T.check(find(ball.map,ball.id),"an Item Ball is there")
+  r.p.flags[tostring(ball.flag)]=true
+  T.eq(find(ball.map,ball.id),nil,"and gone once it is taken")
+  spot=find(ball.map,ball.id,{taken=true})
+  T.check(spot and spot.taken==true and spot.item==seen[ball.id].item,"unless a mod asks for those too")
+  r.p.flags[tostring(ball.flag)]=nil
+end
 T.finish()

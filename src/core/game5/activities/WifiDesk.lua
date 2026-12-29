@@ -141,12 +141,11 @@ function Desk.welcome(g,state)
   if state.wifi and state.wifi.result and g:ask(words(g,attendant,58)) then return sendNow(g,state) end
   g:say(words(g,attendant,57,nil,Train.rank(state)))
   while true do
-    g:say(words(g,attendant,24))
     local rows,acts={words(g,attendant,47),words(g,attendant,50)},{"board","leaders"}
     if state.wifi and state.wifi.room then rows[3],acts[3]=words(g,attendant,51),"earlier" end
     rows[#rows+1],acts[#acts+1]=words(g,attendant,48),"info"
     rows[#rows+1],acts[#acts+1]=words(g,attendant,49),"cancel"
-    local act=acts[Services.choose(g,"",rows)]
+    local act=acts[Services.ask(g,words(g,attendant,24),rows)]
     if act=="board" then return true
     elseif act=="earlier" then return false
     elseif act=="leaders" then return leaders(g,state)

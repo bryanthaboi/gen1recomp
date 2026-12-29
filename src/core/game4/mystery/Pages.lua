@@ -24,10 +24,10 @@ local arrows = {path=path, tiles=47, cells=46, anims=45, colors=44, stride=1}
 local ITEM, EGG, eggs = 3, 7, 494
 Pages.bank, Pages.path = 247, path
 
--- These apps run at half the rate of a screen of the field.
+Pages.pace = 1
 function Pages:update(dt)
   local before = self.tick
-  Screen.update(self, dt / 2)
+  Screen.update(self, dt)
   for _ = before + 1, self.tick do
     if self.sparkle then self.sparkle:update() end
     -- Presents come down from the upper edge, once the big show is over.

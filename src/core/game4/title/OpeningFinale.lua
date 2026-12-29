@@ -181,15 +181,17 @@ local function sky(movie,game,field)
   movie.single=2
   local t=floor(field/2)
   local scroll=truncate(64*clamp((field-80)/73))
+  -- src/intro_movie_scene_5.c:79
+  local far=movie.cart.version=="soulsilver" and -scroll or scroll
   for n=1,2 do
     if movie:screen(game,n) then
       g.setColor(1,1,1,1)
       local pal=n==1 and 39 or 31
-      g.draw(movie:image(58+n,n==1 and 61 or 64,pal,true,256,512),0,scroll-160)
-      g.draw(movie:image(58+n,n==1 and 63 or 62,pal,false,256,256),0,scroll)
+      g.draw(movie:image(58+n,n==1 and 61 or 64,pal,true,256,512),0,far-160)
+      g.draw(movie:image(58+n,n==1 and 63 or 62,pal,false,256,256),0,n==1 and far or scroll)
       if not game.dualScreen then
         -- Overlay the shooting star above Suicune on the same sky.
-        g.draw(movie:image(59,63,39,false,256,256),0,scroll)
+        g.draw(movie:image(59,63,39,false,256,256),0,far)
       end
       if n==1 then wipe(192-floor(192*clamp((t-19)/18)),0)
       else

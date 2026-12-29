@@ -117,7 +117,12 @@ are an older, incompatible schema and are refused by name.
 ## Bindable actions
 
 The eight Game Boy buttons: `a`, `b`, `start`, `select`, `up`, `down`,
-`left`, `right`.
+`left`, `right`. `l` and `r` work in the games that have them, and `x` and
+`y` in the DS games. In other games an `x` or `y` control only draws.
+
+A page that has A or B but no X or Y gets the standard X and Y buttons beside
+them in the DS games, clear of the skin's own buttons and, where there is room,
+of the picture.
 
 Engine hotkeys, handled in `Game:touchSkinHotkey`:
 

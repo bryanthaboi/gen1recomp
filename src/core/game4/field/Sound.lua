@@ -49,10 +49,6 @@ function Sound.ambient(game)
 end
 
 function Sound.update(game)
-  if game.previewCry and game.time>=game.previewCry.at then
-    Sound.cry(game,game.previewCry.species)
-    game.previewCry=nil
-  end
   local naming=game.namingScreen
   if naming and naming.pageSoundAt and game.time>=naming.pageSoundAt then
     game:effect(1690)

@@ -26,7 +26,7 @@ local common = {path=path, tiles=1, cells=2, anims=3, colors=0, stride=1}
 local function length(self, sequence)
   common.moves = common.moves or assert(Animation.nanr(Art.member(self.cart, path, common.anims)))
   common.poses = common.poses or {}
-  return common.moves.animations[sequence + 1].duration
+  return common.moves.animations[sequence + 1].duration / 2
 end
 
 local function today(self, slot)
@@ -81,12 +81,12 @@ end
 local function burst(self, id)
   self.bank = self.bank or Particles.decode(self.cart:member(path, 10))
   local e = self.bank.emitters[id]
-  local at = self.tick + e.offset
+  local at = self.tick/2 + e.offset
   self.clouds[#self.clouds + 1] = {set=self.bank, e=e, at=at, origin={x=204, y=120}, ball=true, field=true,
     untilFrame=at + e.span + e.life}
 end
 local function burning(self)
-  for _, cloud in ipairs(self.clouds) do if self.tick < cloud.untilFrame then return true end end
+  for _, cloud in ipairs(self.clouds) do if self.tick/2 < cloud.untilFrame then return true end end
 end
 
 -- A sixteenth every five frames, to white or back.
@@ -280,7 +280,7 @@ function Drink:drawLower()
     elseif not spin.gone then star(self, 4 + spin.color, spin.x, spin.y) end
   end
   drawMon(self)
-  Particles.draw(g, {clouds=self.clouds, frame=self.tick})
+  Particles.draw(g, {clouds=self.clouds, frame=self.tick/2})
   if self.glass then self:sprite(common, self.glass, 208, 88, self.tick - self.glassAt) end
   if not self.drinking then
     for i = 0, 1 do

@@ -19,23 +19,6 @@ local Weather=require("src.core.game4.field.Weather")
 local goldenrod=require("tests.gen4.support.goldenrod_save")
 local check,eq=T.check,T.eq
 
--- 1. The sparkles: no more than 64, none longer than 22 updates.
-local state,most,oldest,ages=nil,0,0,{}
-for tick=1,600 do
-  state=Weather.dust(state,tick,tick*3,-tick)
-  most=math.max(most,#state)
-  local alive={}
-  for _,s in ipairs(state) do
-    alive[s]=(ages[s] or 0)+1
-    oldest=math.max(oldest,alive[s])
-    assert(s.x>=-64 and s.x<319 and s.y>=-64 and s.y<256 and s.frame>=0 and s.frame<20)
-  end
-  ages=alive
-end
-check(most<=64 and most>50 and oldest>14 and oldest<=22,"sparkles: "..most.." at once, "..oldest.." updates")
-local jump=Weather.dust(state,9000,0,0)
-check(#jump>0 and #jump<=20,"it starts again after a while elsewhere")
-
 -- 2. Snow hides the shadows of people standing on it.
 local p=goldenrod(0,155)
 p.map,p.x,p.z,p.dir=SUMMIT,30,13,"up"

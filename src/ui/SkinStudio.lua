@@ -80,6 +80,8 @@ Studio.BIND_GROUPS = {
     specs = { "a", "b", "start", "select", "up", "down", "left", "right" } },
   { title = "GBA / SHOULDERS",
     specs = { "l", "r", "l|r" } },
+  { title = "NINTENDO DS",
+    specs = { "x", "y" } },
   { title = "DIAGONALS",
     specs = { "left|up", "right|up", "left|down", "right|down" } },
   { title = "HOTKEYS",
@@ -97,11 +99,11 @@ Studio.BIND_GROUPS = {
   { title = "NO INPUT", specs = { "nul" } },
 }
 
-Studio.BIND_PARTS = { "left", "right", "up", "down", "a", "b", "l", "r", "start", "select" }
+Studio.BIND_PARTS = { "left", "right", "up", "down", "a", "b", "x", "y", "l", "r", "start", "select" }
 
 local PART_RANK = {
   left = 1, right = 2, up = 3, down = 4,
-  a = 5, b = 6, l = 7, r = 8, start = 9, select = 10,
+  a = 5, b = 6, x = 7, y = 8, l = 9, r = 10, start = 11, select = 12,
 }
 
 local function now()
@@ -890,7 +892,7 @@ function Studio.toggleBindPart(spec, part)
   if not found then kept[#kept + 1] = part end
   if #kept == 0 then return "nul" end
   table.sort(kept, function(a, b)
-    local ra, rb = PART_RANK[a] or 9, PART_RANK[b] or 9
+    local ra, rb = PART_RANK[a] or 11, PART_RANK[b] or 11
     if ra ~= rb then return ra < rb end
     return a < b
   end)

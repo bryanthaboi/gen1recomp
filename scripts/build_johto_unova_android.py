@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a signed Android test APK for HeartGold and Black.
+"""Build a signed Android test APK for HeartGold, SoulSilver and Black.
 
 Run build_johto_unova.py first. Set ANDROID_HOME to an SDK with platform
 36, Build Tools 36.0.0 and NDK 28.2.13676358. Use JDK 17.
@@ -19,7 +19,7 @@ NDK = "28.2.13676358"
 ID = "com.theboisclub.pokemonred.johtounova"
 ABI = "arm64-v8a"
 BRIDGE = "liblibrashader_bridge.so"
-APK = "Gen1Recomp-HeartGold-Black-arm64.apk"
+APK = "Gen1Recomp-Johto-Unova-arm64.apk"
 VERSION_CODE = 3
 VERSION_NAME = f"HG-BW.{VERSION_CODE}"
 
