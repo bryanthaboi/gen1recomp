@@ -67,6 +67,7 @@ return function(g, choice, shot)
   end
   local function key(button)
     local k=({a="z",b="x",start="escape"})[button] or button
+    require("tests.support.black_turn")(g,k)
     g:keypressed(k)
     g:keyreleased(k)
     g:update(1/60)
