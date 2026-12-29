@@ -192,7 +192,7 @@ Rebind any of these in-game under **OPTIONS > CONTROLS**. In
 | `F3` | Toggle the frame profiler. In Black, export a save. |
 | `F6` | Toggle one or two screens in the DS games |
 | `Y` / `U` | Use registered items 1 and 2 in HeartGold and SoulSilver |
-| `C` | DS X in HeartGold and SoulSilver |
+| `C` | DS X in the DS games, which opens the field menu |
 | `F10`     | Toggle the mod manager in Gen 1–3. In Black, use Options to return to the launcher. |
 
 COLORS, TILT, ZOOM, SHADER FX, GAME SPEED, and VOID FILL are also in the

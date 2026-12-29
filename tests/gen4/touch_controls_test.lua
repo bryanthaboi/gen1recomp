@@ -19,7 +19,7 @@ local keypressed,keyreleased=love.keypressed,love.keyreleased
 local art=setmetatable({},{__index=function() return {} end})
 local function session()
   local game=Game.new()
-  Input:init(true)
+  Input:init(true,true)
   Pad:init()
   Pad.active,Pad.img=true,art
   Pad:setHotkeyHandler(function(...) game:skinAction(...) end)
@@ -46,11 +46,41 @@ local function press(name,id) local z=Pad:layout()[name]; game:touchpressed(id o
 local function lift(name,id) game:touchreleased(id or name,0,0) end
 
 T.check(Pad:visible(),"the pad is on the screen")
-T.eq(table.concat(Pad:buttons(),","),"a,b,start,select,l,r","DS buttons")
+T.eq(table.concat(Pad:buttons(),","),"a,b,x,y,start,select,l,r","DS buttons")
 for name,key in pairs({a="z",b="x",start="escape",select="select"}) do
   acted={}
   press(name); tick(); lift(name); tick()
   T.eq(table.concat(acted,","),key,name.." reaches the game once")
+end
+
+local function apart(L,names)
+  for i,one in ipairs(names) do for j=i+1,#names do
+    local a,b=L[one],L[names[j]]
+    if (a.cx-b.cx)^2+(a.cy-b.cy)^2<((a.w+b.w)/2)^2 then return false end
+  end end
+  return true
+end
+local faces={"a","b","x","y","start","select","dpad"}
+for _,s in ipairs({{375,667},{390,844},{475,751},{844,390},{932,704}}) do
+  for _,size in ipairs({0.6,1}) do
+    local L=Pad.defaultLayout(s[1],s[2],0,0,size,true,true)
+    T.check(apart(L,faces),("no buttons overlap at %d by %d"):format(s[1],s[2]))
+    T.check(L.x.cy<L.a.cy and L.a.cy<L.b.cy and L.y.cx<L.x.cx and L.x.cx<L.a.cx,"X above, Y left")
+  end
+end
+do
+  local L=Pad.defaultLayout(400,800,0,0,1)
+  local d=math.min(180,400*0.34)
+  T.check(math.abs(L.a.w-d*0.46)<1e-6 and math.abs(L.a.cx-(400-d*0.12-d*0.46*0.55))<1e-6,"A of the other games stays")
+  for _,gen in ipairs({1,2,3}) do
+    local names=table.concat(Pad.buttons({generation=gen}),",")..","..table.concat(Pad.controls({generation=gen}),",")
+    T.check(not names:find("[xy]"),"no X or Y in generation "..gen)
+  end
+end
+for name,key in pairs({x="escape",y=false}) do
+  acted={}
+  press(name); T.check(Input:isDown(name),name.." is held"); tick(); lift(name); tick()
+  T.eq(acted[1] or false,key,name.." in the field")
 end
 
 -- Holding a direction walks. Sliding turns without lifting the finger.
@@ -254,6 +284,14 @@ local moved=Pad:layout().l.cx
 T.check(math.abs(moved-(Pad.defaultLayout(w,h,0,0,1,true).l.cx+40))<1e-6,"the game uses the saved layout")
 T.check(game:writeOptions() and Save.loadOptions().game4.touchControls.layouts.portrait.positions.l,
   "saving options in the game keeps it")
+-- X and Y keep to a player's own A and B until they are moved as well.
+for _,at in ipairs({{a={x=0.8,y=0.5},b={x=0.6,y=0.6}},{a={x=0.8,y=0.6},b={x=0.6,y=0.6}},{a={x=0.7,y=0.5},b={x=0.7,y=0.7}}}) do
+  Pad:applyOptions({generation=4,touchControls={layouts={portrait={positions=at}}}})
+  T.check(apart(Pad:layout(),{"a","b","x","y"}),"X and Y stand clear of a moved A and B")
+end
+Pad:applyOptions({generation=4,touchControls={layouts={portrait={positions={x={x=0.5,y=0.5}}}}}})
+T.check(math.abs(Pad:layout().x.cx-w/2)<1e-6 and Pad:config().layouts.portrait.positions.x,"X can be moved and saved")
+game:applyOptions()
 edit("firered",10)
 T.eq(Save.loadOptions().game4.touchControls.layouts.portrait.positions.l.x,mine.l.x,"other games leave it alone")
 

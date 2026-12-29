@@ -43,9 +43,9 @@ local function portRows(game,rows)
         return true
       end
     elseif id=="controls" then
-      row.value = function() return Strings("%d OPTIONS",#Bindings.GEN3_BUTTONS) end
+      row.value = function() return Strings("%d OPTIONS",#Bindings.DS_BUTTONS) end
       row.activate = function(host)
-        host.stack:push(Bindings.new(host,{buttons=Bindings.GEN3_BUTTONS}))
+        host.stack:push(Bindings.new(host,{buttons=Bindings.DS_BUTTONS}))
       end
     end
     if id=="touchControls" or id=="haptics" or id=="hotbar" then

@@ -16,7 +16,7 @@ opts.performance,opts.lastVersion="high","heartgold"
 assert(Save.saveOptions(opts))
 local before=love.filesystem.read("options.lua")
 local game=Game.new()
-game.input:init(true)
+game.input:init(true,true)
 game:applyOptions(Save.loadOptions())
 T.eq(love.filesystem.read("options.lua"),before,"applying preferences does not rewrite them")
 T.check(Prefs.scale()<1,"saved survey zoom takes effect")
@@ -118,12 +118,14 @@ T.check(game.dualScreen,"top touch cannot toggle layout")
 tap("left")
 T.check(not game.dualScreen and not Save.loadOptions().dualScreen,"return to a single screen")
 click(180,108)
-T.eq(#r:top().items,12,"shared controls include shoulders and triggers")
+T.eq(#r:top().items,14,"shared controls include X, Y, shoulders and triggers")
 tap("z")
 tap("1")
 T.eq(Save.loadOptions().bindings.up.key,"1","capture takes priority over speed hotkey")
 click(147,180)
 T.eq(r:top().index,12,"touch paging")
+tap("down")
+tap("down")
 tap("z")
 game:gamepadpressed(nil,"y")
 game:gamepadreleased(nil,"y")
@@ -168,7 +170,7 @@ T.check(not game.menu.recomp,"return to field menu")
 -- press should act on the speed the player sees, even during Oak's intro.
 for _,version in ipairs({"heartgold","soulsilver"}) do
   local host=Game.new(version)
-  host.input:init(true)
+  host.input:init(true,true)
   host.options.speedOverworld=200
   host.title={mode="title"}
   host.audio={update=noop}
