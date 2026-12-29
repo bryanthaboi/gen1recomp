@@ -90,6 +90,7 @@ if rom then
     .."3 EMBER FIRE 25/25 40 false, 4 QUICK_ATTACK NORMAL 30/30 40 false","its moves")
   T.same({snap.party[1].active,snap.party[2].active,snap.party[2].species,snap.party[2].slot},{true,false,"TOTODILE",2},"the party")
   T.same({snap.items[1].id,snap.items[1].count,snap.items[1].ball,snap.items[1].catchable},{"POKE_BALL",5,true,true},"the Balls")
+  T.check(snap.items[1].catchChance>0 and snap.items[1].catchChance<=100,"with the chance to catch")
   T.check(snap.message[1]:find("CYNDAQUIL",1,true),"and the text: "..snap.message[1])
   local same=old:snapshot()
   same.revision=snap.revision

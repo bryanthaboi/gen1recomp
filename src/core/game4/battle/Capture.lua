@@ -46,17 +46,27 @@ local function rate(battle,id,override)
   return rate>255 and 255 or rate<0 and 1 or rate
 end
 
-local function shake(battle,id,override)
-  if id==1 then return 4 end
+local function odds(battle,id,override)
+  if id==1 then return end
   local mon=battle.foe
   local max=mon.maxHp*3
   local chance=floor(floor(rate(battle,id,override)*strength(battle,id)/10)*(max-2*mon.hp)/max)
   if mon.status=="sleep" or mon.status=="freeze" then chance=chance*2
   elseif mon.status then chance=floor(chance*15/10) end
-  if chance>=255 then return 4 end
+  if chance>=255 then return end
   -- A console divides by nothing without an error and keeps the number.
   local share=chance>0 and floor(0xff0000/chance) or 0xff0000
-  local threshold=floor(0xffff0/floor(math.sqrt(floor(math.sqrt(share)))))
+  return floor(0xffff0/floor(math.sqrt(floor(math.sqrt(share)))))
+end
+
+function Capture.chance(battle,id)
+  local threshold=odds(battle,id)
+  return threshold and math.min(1,threshold/65536)^4*100 or 100
+end
+
+local function shake(battle,id,override)
+  local threshold=odds(battle,id,override)
+  if not threshold then return 4 end
   for i=0,3 do if battle.random(65536)-1>=threshold then return i end end
   return 4
 end
