@@ -160,7 +160,8 @@ end
 -- The command prompt's YESNO 0 control loads the first 24x32 graphic
 -- with RenderScreenFocusIndicatorTile, in the last three text columns.
 local function fieldMessage(g,battle,ui,text,focus)
-  g.setColor(0,0,0)
+  ui.corner=ui.corner or {battle.hud:corner()}
+  g.setColor(ui.corner)
   g.rectangle("fill",0,144,256,48)
   battle.hud:message(text)
   if focus then

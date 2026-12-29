@@ -429,8 +429,7 @@ local function load(self)
   self.phoneClip=quad(0,0,256,160,256,296)
   self.tooltip=quad(0,192,256,32,256,296)
   self.bar=quad(0,0,256,32,256,96)
-  self.mapBlank=quad(104,64,48,32,256,96)
-  self.radioBlank=quad(56,64,48,32,256,96)
+  self.blank=quad(0,64,48,32,256,96) -- src/application/pokegear/main/pokegear_app_ui.c:122
   self.phoneButton=quad(152,32,48,32,256,96)
   self.radioButton=quad(56,32,48,32,256,96)
   self.settingsButton=quad(8,32,48,32,256,96)
@@ -530,7 +529,7 @@ local function drawContacts(self)
     g.setColor(c[offset+1])
     g.rectangle("fill",98,y,126,20)
     g.setColor(c[offset+2])
-    if i>0 then g.rectangle("fill",16,y-4,208,4) end
+    g.rectangle("fill",16,y+20,208,i<5 and 4 or 2) -- src/application/pokegear/phone/phone_contact_list_ui.c:480
     g.rectangle("fill",16,y,2,7)
     for j=9,17,4 do g.rectangle("fill",17,y+j,2,2) end
     if entry then
@@ -600,14 +599,14 @@ function Gear:draw()
   g.draw(self.strip,self.bar,0,160)
   -- The blank card tiles are transparent. Erase the stale icons before
   -- drawing them, as the DS replaces those tilemap entries in place.
-  local function blank(tiles,x)
+  local function blank(x)
     g.setColor(0,0,0)
     g.rectangle("fill",x,162,48,28)
     g.setColor(1,1,1)
-    g.draw(self.strip,tiles,x,160)
+    g.draw(self.strip,self.blank,x,160)
   end
-  if not self.radio then blank(self.radioBlank,56) end
-  if not self.player.mapCard then blank(self.mapBlank,104) end
+  if not self.radio then blank(56) end
+  if not self.player.mapCard then blank(104) end
   -- A chosen card's button is lit before the card is there.
   local lit=self.change and self.change.card or current(self)
   g.draw(self.strip,self[lit.."Button"],middles[lit]-24,160)

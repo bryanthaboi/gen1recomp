@@ -84,7 +84,7 @@ function Starter:draw(game)
     g.setColor(1,1,1)
     if inspect then
       g.draw(self.guide,self.strip,0,148)
-      game.hud.font:draw(self.messages[confirm and 8 or 7],8,confirm and 152 or 160,self.colors[0])
+      game.hud.font:draw(self.messages[confirm and 8 or 7],8,152,self.colors[0]) -- src/choose_starter_app.c:1014
     end
     game:screen(1)
     g.setColor(1,1,1)

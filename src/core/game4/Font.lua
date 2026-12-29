@@ -19,6 +19,7 @@ register(0x113, "♈♉♊♋♌♍♎♏←↑↓→‣")
 chars["é"], chars["'"], chars['"'] = 0x188, chars["’"], chars["”"]
 chars["_"], chars["°"], chars["–"] = 0x1e9, 0x1e8, chars["-"]
 chars["․"], chars["‥"] = 0x1eb, 0x1ec
+chars["\226\128\137"] = 0x1e2 -- charmap.txt:488
 chars["₧"], chars["₦"] = 0x1e0, 0x1e1 -- PK and MN, each one glyph
 
 local function glyph(ch) return chars[ch] or chars["?"] end
