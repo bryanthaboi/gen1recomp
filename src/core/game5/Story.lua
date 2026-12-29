@@ -572,6 +572,7 @@ end
 
 -- Shared event 2250 announces the first egg whose cycles have run out.
 function Story.common(g,id)
+  if g.script then return dispatch(g,g.field:zone(g.player.map),{script=id}) end
   g:event(dispatch,g.field:zone(g.player.map),{script=id})
   return true
 end

@@ -102,6 +102,7 @@ Choose Mail in the Bag and **Check** to look at it, or **Give** to write a
 letter for a Pokémon to hold. Fill in the sentences, add one last word if you like, and confirm.
 Press **Select** on that Pokémon in **Party** to read the letter or take
 it. A letter you take can go to the Mailbox on your own PC, which keeps 20.
+Bianca's letter waits there when a new game starts.
 
 **Trash** in the Bag throws an item away. Up and Down change the amount by
 one, Left and Right by ten. TMs, HMs and Key Items have no Trash. On a

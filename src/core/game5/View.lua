@@ -143,6 +143,13 @@ end
 
 View.frame=frame
 
+function View.system(g,lines)
+  local speaker=g.speaker
+  g.speaker="system"
+  message(g,lines)
+  g.speaker=speaker
+end
+
 local function confirmation(g)
   message(g,g.page)
   local field=g.background=="field"
@@ -468,6 +475,10 @@ local function screen(g,index)
   if m=="dex" and index then return require("src.core.game5.Dex").draw(g,index) end
   if m=="services" and g.service and g.service.screen and g.service.screen.over then
     if index==2 then g.menu:idle(g.player) else world(g) g.service.screen.draw(g) end
+    return
+  end
+  if m=="services" and g.service and g.service.box then
+    if index==2 then g.menu:idle(g.player) else world(g) require("src.core.game5.menu.Services").draw(g) end
     return
   end
   if m=="services" and index==1 and require("src.core.game5.menu.Services").upper(g) then return end

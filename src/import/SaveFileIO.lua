@@ -177,6 +177,8 @@ local function cartImageDamaged(save, version)
     return not codec.templateIntact(md.cartImage)
   end
   if type(save.rawImport) ~= "string" then return false end
+  local DSSave = require("src.save_convert.ds.DSSave")
+  if DSSave.supported(version) then return not DSSave.intact(save, version) end
   if generation == 2 then
     return not require("src.save_convert.Gen2Save").templateIntact(save.rawImport, version)
   end
@@ -204,7 +206,7 @@ local function importLuaSlot(bytes, version)
   if type(saveVersion) ~= "string" or not GameVersion.VERSIONS[saveVersion] then
     return false, "That save is for a game this launcher does not know."
   end
-  local generation = save.generation == nil and 1 or save.generation
+  local generation = save.generation or save.engine == "game4" and 4 or save.engine == "game5" and 5 or 1
   local engineOk = save.engine == nil or save.engine == GameVersion.engine(version)
   if saveVersion ~= version or generation ~= GameVersion.generation(version)
       or not engineOk then
@@ -230,7 +232,7 @@ local function importLuaSlot(bytes, version)
   return true, slotId, dropped and { note = SaveFileIO.DAMAGED_CART_NOTE } or nil
 end
 
-local function importGen3Cart(bytes, version)
+local function importCart(bytes, version)
   local save, convertErr, note = SaveConvert.importSav(bytes, version, version)
   if not save then return false, convertErr end
   save.version = version
@@ -273,8 +275,8 @@ function SaveFileIO.importToSlot(source, version, force)
   if isLuaSlotExport(bytes) then return importLuaSlot(bytes, version) end
   local supported, unsupportedWhy = SaveConvert.importSupported(version)
   if not supported then return false, unsupportedWhy end
-  if GameVersion.VERSIONS[version] and GameVersion.generation(version) == 3 then
-    return importGen3Cart(bytes, version)
+  if GameVersion.VERSIONS[version] and GameVersion.generation(version) >= 3 then
+    return importCart(bytes, version)
   end
   if #bytes ~= SAVE_SIZE then
     local check, checkWhy = SaveConvert.mainChecksumValid(bytes, version)
