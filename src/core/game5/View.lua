@@ -8,6 +8,8 @@ local Title = require("src.core.game5.menu.Title")
 local Records = require("src.core.game5.menu.Records")
 local Inventory = require("src.core.game5.Inventory")
 local DSHost = require("src.mods.DSHost")
+local DSRender = require("src.mods.DSRender")
+local GameViewport = require("src.render.GameViewport")
 local Scenes = require("src.core.game5.Scenes")
 local Arrival = require("src.core.game5.Arrival")
 local Gift = require("src.core.game5.Gift")
@@ -542,9 +544,12 @@ function View.draw(g)
   render(g,g.canvas,g.dualScreen and 1 or nil)
   if g.dualScreen then render(g,g.bottom,2) end
   lg.setColor(white)
+  DSRender.begin(g)
   Preferences.present(g.canvas,g.dualScreen and g.bottom or nil)
   lg.pop()
+  if GameViewport.active() then GameViewport.setTarget() end
   DSHost.hud(g,Preferences.hudViewport)
+  DSRender.finish(g)
   if g.touchControls then g:fitPad() g.touchControls:draw() end
 end
 

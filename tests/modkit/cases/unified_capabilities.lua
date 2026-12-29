@@ -54,7 +54,7 @@ local EXPECT = {
   { "hooks", "save.new_game", ALL },
   { "hooks", "core.update", ALL },
   { "hooks", "input.step", ALL },
-  { "hooks", "input.key", STANDARD },
+  { "hooks", "input.key", ALL },
   { "hooks", "render.hud", ALL },
   { "hooks", "encounter.fishing", THROUGH_HG },
   { "hooks", "battle.damage", ALL },

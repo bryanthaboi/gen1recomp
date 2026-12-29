@@ -181,15 +181,18 @@ sites("events", "45", [[
   assets.transformed battle.ball_thrown battle.battler_switched battle.damage_dealt
   battle.ended battle.exp_gained battle.fainted battle.move_used battle.started
   battle.status_inflicted battle.turn_ended battle.turn_started flag.changed
-  game.ready map.entered map.exited map.reloaded mods.loaded player.warped
-  pokemon.caught pokemon.evolved pokemon.level_up pokemon.move_learned save.created
-  save.loaded save.loading save.writing session.ending world.interacted world.stepped
+  game.ready map.entered map.exited map.reloaded mods.loaded music.started
+  music.stopped player.warped pokemon.caught pokemon.evolved pokemon.level_up
+  pokemon.move_learned save.created save.loaded save.loading save.writing
+  session.ending sound.played world.interacted world.stepped
 ]])
 sites("hooks", "45", [[
   battle.accuracy battle.crit battle.damage battle.enemy_action battle.run
   battle.turn_order catch.rate core.logic_speed core.quit_to_launcher core.update
-  encounter.roll encounter.species evolution.check exp.gain input.step render.hud
-  save.new_game save.write trainer.party
+  encounter.roll encounter.species evolution.check exp.gain input.gamepad input.key
+  input.pointer input.step input.wheel music.select music.volume render.compose
+  render.hud render.letterbox render.output render.output_enabled render.viewport
+  render.window render.zones save.new_game save.write trainer.party zoom.range
 ]])
 sites("hooks", "4", [[
   encounter.fishing

@@ -52,8 +52,9 @@ local stadium = "a/2/0/9"
 local cruise = "a/0/8/5"
 local castle = "a/2/1/9"
 local statue = "a/1/5/7"
+local musical = "a/0/4/7"
 Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street, switches,
-  cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue}
+  cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue, musical}
 local creditsError = "Missing or damaged credits data. Please re-import Black."
 local musicalError = "Missing or damaged Musical data. Please re-import Black."
 -- Members with Nitro headers declare their own size. Raw tables use byte lengths.
@@ -95,6 +96,13 @@ local layouts = {
     members={"BMD0","BMD0","BMD0","BMD0","BMD0","BMD0","BMD0","BMD0",
       "BTA0","BTA0","BTA0","BTA0","BTA0","BTA0","BTA0",
       "BTA0","BTA0","BTA0","BTA0","BTA0","BTA0","BTA0","BTA0","BMA0",740,2180}},
+  [musical] = {size=624420, message=musicalError, members={"RLCN","RLCN","RLCN","RLCN","RLCN","RLCN",
+      "RGCN","RGCN","RGCN","RGCN","RGCN","RGCN","RGCN","RGCN","RCSN","RCSN","RCSN","RCSN",
+      "RECN","RECN","RECN","RNAN","RNAN","RNAN","BTX0","BTX0","BTX0","BTX0","BTX0","BTX0",
+      "BMD0","BMD0","BMD0","BMD0","BMD0","BMD0","BTA0","BTA0","BTA0","BTA0","BTA0",
+      "BTP0","BTP0","BTP0","BTP0","BTP0","BCA0","BCA0","BCA0","BCA0","BCA0",
+      648,5292,1220,25212,212,944,1308,1184,960,1092,996,1596,1112,1336,984,
+      500,652,316,468,604,796,912,1184,868,136,828,720,800,64}},
 }
 -- Each IRBO show pairs a roster (member 0) with a timeline (member 2).
 -- Their raw records have no Nitro headers. Check both independently so

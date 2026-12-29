@@ -1099,5 +1099,6 @@ function Game5:reset()
   end
   self.time=0
 end
+require("src.mods.DSInput").install(Game5)
 
 return Game5

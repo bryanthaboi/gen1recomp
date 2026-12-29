@@ -1,7 +1,7 @@
 -- Offline Pokémon Musical stage presentation and accessible hand-action
 -- button layout (#6001). Renders only supplied cartridge species sprites,
--- Prop names (bank 79), and live MusicalJudging stage timing/state without
--- inventing choreography, scores, or rewards.
+-- Prop names (bank 79), and live MusicalJudging stage timing/state.
+-- MusicalScene draws the stage itself.
 local Buttons = require("src.core.game5.menu.Buttons")
 local MusicalView = {
   -- IRBO OV132 +0x229C..+0x22D2: button 0 (left, center x=32) -> slot 7
@@ -74,16 +74,6 @@ local function handStatus(stage, slot, isOpen)
   return prop, "Ready", true
 end
 
-local function drawBackdrop(lg)
-  lg.setColor(0.10, 0.08, 0.18, 1)
-  lg.rectangle("fill", 0, 0, 256, 192)
-  lg.setColor(0.17, 0.13, 0.28, 1)
-  lg.rectangle("fill", 0, 24, 256, 98)
-  lg.setColor(0.24, 0.18, 0.36, 1)
-  lg.rectangle("fill", 0, 114, 256, 8)
-  lg.setColor(white)
-end
-
 local function drawHeader(g, stage)
   local lg = love.graphics
   local title = stage.title or "Musical"
@@ -132,44 +122,6 @@ local function actorName(g, stage, i, actor)
     return g.battle:name(actor.species)
   end
   return "Performer " .. tostring(i + 1)
-end
-
-local function drawPerformers(g, stage, compact)
-  local lg = love.graphics
-  local actors = stage.actors or {}
-  local spriteY = compact and 74 or 96
-  local nameY = compact and 98 or 126
-  local scale = compact and 0.62 or 0.72
-  local boxY = compact and 42 or 56
-  local boxH = compact and 68 or 84
-  local xs = {[0] = 34, [1] = 96, [2] = 160, [3] = 222}
-  for i = 0, 3 do
-    local actor = actors[i]
-    local x = xs[i]
-    local isPlayer = i == stage.player
-    local busy = actor and (actor.busy or 0) > 0
-    if isPlayer then
-      lg.setColor(0.95, 0.80, 0.25, 0.22)
-      lg.rectangle("fill", x - 28, boxY, 56, boxH)
-    end
-    if busy then
-      lg.setColor(0.35, 0.85, 0.98, 0.24)
-      lg.rectangle("fill", x - 26, boxY + 2, 52, boxH - 4)
-    end
-    lg.setColor(white)
-    local spriteTarget = isPlayer and stage.mon or (actor and actor.species)
-    if spriteTarget and g.battle and g.battle.sprite then
-      g.battle:sprite(spriteTarget, x, spriteY, scale, g.time or 0, false, false)
-    end
-    local name = trim(g.small, actorName(g, stage, i, actor), 56)
-    label(g.small, name, x, nameY, "center", isPlayer and activeColor or white)
-    if busy then
-      label(g.small, "Appeal!", x, nameY + 12, "center", readyColor)
-    elseif isPlayer then
-      label(g.small, "You", x, nameY + 12, "center", activeColor)
-    end
-  end
-  lg.setColor(white)
 end
 
 local function drawHandButton(g, stage, rect, sideLabel, keyLabel, isOpen)
@@ -224,32 +176,30 @@ local function drawControls(g, stage, fullBottom)
       y = y + 13
     end
   else
-    drawProgress(lg, stage, 124)
+    drawProgress(lg, stage, 4)
   end
 
   drawHandButton(g, stage, MusicalView.leftButton, "L", "Left", isOpen)
   drawHandButton(g, stage, MusicalView.rightButton, "R", "Right", isOpen)
 
+  if not fullBottom then
+    label(g.small, phase, 10, 12, "left", isOpen and readyColor or white)
+    label(g.small, "Appeals: " .. tostring(stage.appeals or 0), 128, 12, "center", white)
+    label(g.small, "B: Cancel", 246, 12, "right", white)
+    return
+  end
   label(g.small, phase, 128, 138, "center", isOpen and readyColor or white)
   label(g.small, "Appeals: " .. tostring(stage.appeals or 0), 128, 152, "center", dim)
   label(g.small, "B: Cancel", 128, 168, "center", dim)
 end
 
 local function drawInner(g, stage, index)
-  local lg = love.graphics
   if index == 2 then
     drawControls(g, stage, true)
     return
   end
-  drawBackdrop(lg)
-  drawHeader(g, stage)
-  drawPerformers(g, stage, index == nil)
-  if index == nil then
-    drawControls(g, stage, false)
-  else
-    drawProgress(lg, stage, 168)
-    label(g.small, "Tap or press Left / Right when Appeal opens", 128, 178, "center", dim)
-  end
+  stage.scene:draw(g, stage)
+  if index == nil then drawControls(g, stage, false) end
 end
 
 function MusicalView.draw(g, index)

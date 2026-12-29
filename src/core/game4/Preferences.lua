@@ -8,6 +8,8 @@ local ShaderFX = require("src.render.ShaderFX")
 local Letterbox = require("src.render.Letterbox")
 local Zoom = require("src.render.Zoom")
 local Playfield = require("src.render.Playfield")
+local GameViewport = require("src.render.GameViewport")
+local DSRender = require("src.mods.DSRender")
 local P = {}
 
 function P.apply(opts)
@@ -51,11 +53,11 @@ function P.reset()
   Zoom.allowSurvey = true
   Faithful.apply(0)
   Faithful.setNativeSize()
+  GameViewport.reset()
 end
 
-function P.viewport(dual)
-  local g=love.graphics
-  local w,h=g.getDimensions()
+local function fit(dual)
+  local w,h=GameViewport.dimensions()
   local height=dual and 768 or 384
   -- A touch skin says where the picture goes.
   local x,y,cw,ch=Playfield.cutout(w,h)
@@ -66,7 +68,7 @@ function P.viewport(dual)
   local scale=math.min(w/512,h/height)
   local cap=Faithful.scaleCap()
   if cap then
-    local pixels=g.getPixelDimensions and g.getPixelDimensions() or w
+    local pixels=GameViewport.pixelDimensions()
     scale=math.min(scale, cap*w/(2*pixels))
   end
   y=math.floor((h-height*scale)/2)
@@ -74,14 +76,18 @@ function P.viewport(dual)
   return math.floor((w-512*scale)/2),y,scale
 end
 
+function P.viewport(dual)
+  local x,y,scale=fit(dual)
+  local left,top=GameViewport.toLocal(0,0)
+  return x-left,y-top,scale
+end
+
 -- render.hud draws in window units over the primary 256×192 display.
 -- Fit both screens together, then report the top screen in window units.
 function P.hudViewport(game)
-  local g=love.graphics
-  local width,height=g.getDimensions()
-  local pw,ph=width,height
-  if g.getPixelDimensions then pw,ph=g.getPixelDimensions() end
-  local x,y,scale=P.viewport(game.dualScreen)
+  local width,height=GameViewport.dimensions()
+  local pw,ph=GameViewport.pixelDimensions()
+  local x,y,scale=fit(game.dualScreen)
   return {width=width,height=height,gameX=x,gameY=y,
     gameWidth=512*scale,gameHeight=384*scale,scale=2*scale,
     dpiX=width>0 and pw/width or 1,dpiY=height>0 and ph/height or 1}
@@ -90,20 +96,22 @@ end
 -- OptionsApp's paper shade (palette 2, color 13).
 local function paper() return 231/255,239/255,239/255 end
 
+function P.display(target)
+  if not ShaderFX.active() then return love.graphics.draw(target) end
+  ShaderFX.render(target,{x=0,y=0,w=512,h=384,scale=2},{w=256,h=192},1,1)
+end
+
 function P.present(canvas,bottom)
-  local left,top,scale=P.viewport(bottom~=nil)
+  local left,top,scale=fit(bottom~=nil)
   local g=love.graphics
+  if DSRender.present(canvas,bottom,left,top,scale,Letterbox.fill(0.035,0.05,0.08,paper)) then return end
   g.clear(Letterbox.fill(0.035,0.05,0.08,paper))
   g.translate(left,top)
   g.scale(scale,scale)
-  local function display(target)
-    if not ShaderFX.active() then return g.draw(target) end
-    ShaderFX.render(target,{x=0,y=0,w=512,h=384,scale=2},{w=256,h=192},1,1)
-  end
-  display(canvas)
+  P.display(canvas)
   if bottom then
     g.translate(0,384)
-    display(bottom)
+    P.display(bottom)
   end
 end
 

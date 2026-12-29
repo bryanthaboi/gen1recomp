@@ -2,6 +2,7 @@ local Archive = require("src.core.game4.audio.Archive")
 local Sequence = require("src.core.game4.audio.Sequence")
 local Chatot = require("src.core.game4.Chatot")
 local Maps = require("src.core.game4.Maps")
+local DSAudio = require("src.mods.DSAudio")
 local Audio = {}
 Audio.__index = Audio
 
@@ -34,7 +35,7 @@ end
 local function initialize(self, cart, opts)
   self.musicGain = opts.audioMode == "external_only" and 0 or volume(opts.heartgoldMusicVol or opts.musicVol)
   self.sfxGain = volume(opts.heartgoldSfxVol or opts.sfxVol)
-  if self.source then self.source:setVolume(self.musicGain * (self.level or 1) * self.duck) end
+  if self.source then self.source:setVolume(DSAudio.volume(self, self.musicGain * (self.level or 1) * self.duck)) end
   if self.musicGain == 0 and self.sfxGain == 0 then return end
   if not self.archive then
     self.archive = Archive.new(cart:readSound())
@@ -42,7 +43,7 @@ local function initialize(self, cart, opts)
   end
   if self.musicGain > 0 and not self.source then
     self.source = love.audio.newQueueableSource(Sequence.rate, 16, 2, buffers)
-    self.source:setVolume(self.musicGain)
+    self.source:setVolume(DSAudio.volume(self, self.musicGain))
   end
 end
 
@@ -78,6 +79,7 @@ function Audio:play(map, immediate)
   -- theme(map) is a song that the story puts in the place of the map's own.
   local id = sequenceId(music, type(map) == "number" and map < 1000
     and (self.override or self.theme and self.theme(map)) or map)
+  id = id and sequenceId(music, DSAudio.select(self, id, map))
   if not id then return end
   -- Without sound the song still counts: the radio draws wild Pokémon.
   if not self.source then self.id = id; return end
@@ -90,9 +92,11 @@ function Audio:play(map, immediate)
   -- A battle ending or a field fade must leave no queued music to
   -- resurface when the next cue starts or a reward jingle finishes.
   if immediate or (self.level and self.level < 1) then self:stopMusic() end
+  local before = self.song and self.id or nil
   self.previous, self.song, self.id = self.level == 1 and self.song or nil, song, id
+  DSAudio.started(self, id, before, map)
   self.ramp, self.level = nil, 1
-  self.source:setVolume(self.musicGain * self.duck)
+  self.source:setVolume(DSAudio.volume(self, self.musicGain * self.duck))
   self.fade = self.previous and 0 or fadeLength
   self:update(0)
 end
@@ -112,6 +116,8 @@ function Audio:setGameBoy(songs)
 end
 
 function Audio:stopMusic()
+  DSAudio.stopped(self, self.song and self.id)
+  self.titleLevel = nil
   self.radio = nil
   if self.source then self.source:stop() end
   self.song, self.previous, self.id, self.ramp, self.level = nil, nil, nil, nil, nil
@@ -124,7 +130,7 @@ function Audio:fadeMusic(target, ticks, fromZero)
   local goal = math.max(0, math.min(127, target)) / 127
   if ticks <= 0 then
     self.ramp, self.level = nil, goal
-    self.source:setVolume(self.musicGain * goal * self.duck)
+    self.source:setVolume(DSAudio.volume(self, self.musicGain * goal * self.duck))
   else
     if fromZero then
       self.level = 0
@@ -139,7 +145,8 @@ end
 -- fading only the theme. Clear queued music before opening the main menu.
 function Audio:titleFade(fraction)
   if self.id~=music.title or not self.source then return end
-  self.source:setVolume(self.musicGain*(1-fraction))
+  self.titleLevel = 1-fraction
+  self.source:setVolume(DSAudio.volume(self, self.musicGain*(1-fraction)))
   if fraction>=1 then self:stopMusic() end
 end
 
@@ -303,6 +310,7 @@ function Audio:fanfare(id)
   end
   local source=cachedEffect(self,key,id,gain)
   if not source or source:play()==false then return end
+  DSAudio.played(self, "sfx", id)
   if self.source then self.source:pause() end
   self.jingle,self.wait=source,self.durations[key]+15/30
   self.jingleLeft=self.wait
@@ -352,6 +360,7 @@ function Audio:effect(name, pitch, level)
   -- The low HP alert polls for another beep until HP recovers.
   if id == 1796 and source:isPlaying() then return true end
   source = retrigger(self, source, key)
+  DSAudio.played(self, "sfx", id)
   return playVoice(self,source,key,pitch or 1)
 end
 
@@ -436,6 +445,7 @@ function Audio:cry(species, pattern, level)
   source = retrigger(self, source, key)
   source:setVolume(self.sfxGain * 0.85 * (level or 120) / 120)
   self.lastCry = source
+  DSAudio.played(self, "cry", nil, species)
   return playVoice(self,source,key,pitch)
 end
 
@@ -528,7 +538,7 @@ function Audio:advance(dt)
   end
   if self.duckRamp then
     self.duck, self.duckRamp = advance(self.duckRamp, dt)
-    if self.song then self.source:setVolume(self.musicGain * self.level * self.duck) end
+    if self.song then self.source:setVolume(DSAudio.volume(self, self.musicGain * self.level * self.duck)) end
   end
   local env = self.environment
   if env then
@@ -546,7 +556,7 @@ function Audio:advance(dt)
   if not self.song then return end
   if self.ramp then
     self.level, self.ramp = advance(self.ramp, dt)
-    self.source:setVolume(self.musicGain * self.level * self.duck)
+    self.source:setVolume(DSAudio.volume(self, self.musicGain * self.level * self.duck))
   end
 end
 
@@ -571,6 +581,7 @@ function Audio:update(dt, stepped)
     self.jingle,self.wait,self.jingleLeft=nil,nil,nil
   end
   if not self.song then return end
+  if DSAudio.wrapped(self) then self.source:setVolume(DSAudio.volume(self, self.musicGain * (self.titleLevel or self.level or 1) * self.duck)) end
   local ok, err = pcall(pump, self)
   if not ok then
     self:stopMusic()

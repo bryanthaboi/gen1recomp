@@ -30,10 +30,10 @@ T.eq(MusicalView.hit(241, 160), nil, "outside right button x>240 ignored")
 T.eq(MusicalView.hit(128, 160), nil, "center strip ignored")
 T.check(Scenes.active("musical") == true, "Scenes.active locks musical mode")
 
--- 1b. Verify shiny/form mon table passed as first arg (no trailing speaking/sink)
---     and UTF-8 safe trimming on multibyte titles/names.
+-- 1b. The moving stage fills the upper or only screen, and multibyte
+--     titles and names stay valid UTF-8 when trimmed.
 do
-  local spriteCalls, drawnText = {}, {}
+  local sceneCalls, drawnText = {}, {}
   local fakeFont = {
     width = function(_, s)
       local n = 0
@@ -60,6 +60,7 @@ do
       [3] = {species = 499, props = {}, busy = 0},
     },
   }
+  st.scene = {draw = function(_, g, stage) sceneCalls[#sceneCalls + 1] = {g = g, stage = stage} end}
   local gFake = {
     cart = nil,
     musical = st,
@@ -71,22 +72,23 @@ do
     battle = {
       label = function() return "Nidoran♀-Soirée" end,
       name = function(_, id) return id == 29 and "Nidoran♀" or "Nidoran♂" end,
-      sprite = function(_, target, x, y, scale, t, back, bottom, speaking, sink)
-        spriteCalls[#spriteCalls + 1] = {
-          target = target, x = x, y = y, scale = scale, t = t,
-          back = back, bottom = bottom, speaking = speaking, sink = sink,
-        }
-      end,
     },
   }
   MusicalView.draw(gFake, nil)
+  T.eq(st.error, nil, "single screen draws with shiny/form mon and multibyte strings")
+  T.eq(#sceneCalls, 1, "single screen draws the stage once")
+  T.check(sceneCalls[1] and sceneCalls[1].g == gFake and sceneCalls[1].stage == st,
+    "the scene receives the live stage")
+  local single = #drawnText
+  T.check(single > 0, "single screen labels the hands")
+  MusicalView.draw(gFake, 1)
+  T.eq(#sceneCalls, 2, "the upper screen draws the stage")
+  T.eq(#drawnText, single, "nothing covers the upper stage")
+  MusicalView.draw(gFake, 2)
+  T.eq(#sceneCalls, 2, "the lower screen keeps the hand controls")
+  T.check(#drawnText > single, "the lower screen labels the hands")
+  T.eq(st.error, nil, "both screens draw without an error")
   love.graphics.rectangle, love.graphics.setColor = origRect, origColor
-  T.eq(st.error, nil, "MusicalView.draw succeeds with shiny/form mon and multibyte strings")
-  T.eq(#spriteCalls, 4, "draws all four performers")
-  T.eq(spriteCalls[1].target, shinyMon, "player passes full shiny/form mon table as first arg")
-  T.eq(spriteCalls[1].speaking, nil, "does not pass form into speaking arg")
-  T.eq(spriteCalls[1].sink, nil, "does not pass shiny boolean into sink arg")
-  T.eq(spriteCalls[2].target, 29, "NPC passes species id")
   for _, s in ipairs(drawnText) do
     -- Every drawn string must be valid UTF-8 (no split multibyte sequence).
     local valid = s:gsub("[%z\1-\127]", ""):gsub("[\194-\223][\128-\191]", "")
@@ -372,6 +374,10 @@ if romPath and romPath ~= "" then
   T.eq(g.mode, "musical", "Performance.play enters musical mode")
   T.check(g.musical ~= nil and g.musical.timeline ~= nil, "live stage attached to g.musical")
   local st = g.musical
+  T.check(st.moving and st.scene, "the choreography and set are ready")
+  local sceneReleases = 0
+  local releaseScene = st.scene.release
+  st.scene.release = function(scene) sceneReleases = sceneReleases + 1 releaseScene(scene) end
 
   -- Early tap before openTick should not spend slot 7.
   mockTouch(g, false, false, 32, 160)
@@ -386,6 +392,8 @@ if romPath and romPath ~= "" then
   Input.wasPressed = origWas
   T.check(st.actors[st.player].props[7].spent == true, "Left key triggers hand slot 7 (marker 14)")
   T.eq(st.appeals, 1, "Left key increments player appeals")
+  T.eq(st.moving.focused, st.player, "the Appeal takes the spotlight")
+  T.eq(st.moving.tick, st.tick, "the choreography follows the judging clock")
   T.check(#audioEffects >= 1, "onUse triggered prop SFX")
   T.check(not g:quickSaveAllowed(), "save stays locked mid-performance")
 
@@ -424,6 +432,7 @@ if romPath and romPath ~= "" then
     "state updated on completed performance")
   T.eq(g.track, 1047, "theater music restored on completion")
   T.eq(g.musical, nil, "g.musical cleared after completion")
+  T.eq(sceneReleases, 1, "the set is released once")
   T.eq(love.filesystem.read("saves/black/slot1.lua"), "pre-show-save",
     "save slot untouched during musical")
 
