@@ -9,19 +9,24 @@ local function position(list,mon)
   for i,candidate in ipairs(list) do if candidate==mon then return i end end
 end
 
+function Formation.wildPair(p,options,ally)
+  local fit=0
+  for _,mon in ipairs(p.party) do if mon.hp>0 then fit=fit+1 end end
+  if fit<2 and not ally then return end
+  -- The second land table supplies the species and levels. The chance of
+  -- finding a pair in that grass is an estimate, separate from its rate.
+  if options.paired~=nil then return options.paired end
+  return options.method==2 and math.random(100)<=40
+end
+
 function Formation.configure(b,options)
   b.lanes,b.canShift={},false
   b.allyTrainer=options.allyTrainer
     or (options.allyTrainerId and b.data:trainer(options.allyTrainerId))
   if b.allyTrainer then b.format=1 end
   if b.kind~="wild" then return end
-  local fit=0
-  for _,mon in ipairs(b.p.party) do if mon.hp>0 then fit=fit+1 end end
-  if fit<2 and not b.allyTrainer then return end
-  -- The second land table supplies the species and levels. The chance of
-  -- finding a pair in that grass is an estimate, separate from its rate.
-  local pair=options.paired
-  if pair==nil and options.method==2 then pair=math.random(100)<=40 end
+  local pair=Formation.wildPair(b.p,options,b.allyTrainer)
+  if pair==nil then return end
   local other=options.secondWild
   if not other and pair then other=b.data:wild(math.random(100),options.area,options.method,b.season) end
   if other then b.foes[2],b.format=other,1 end

@@ -225,7 +225,9 @@ function Data:rate(area,method,season)
   return r and r.u8(base+method-1) or 0
 end
 
-function Data:wild(roll,area,method,season)
+-- Choose the slot and level before generating stats. A field effect can
+-- reject a candidate without constructing a battler or rolling its IVs.
+function Data:wildSlot(roll,area,method,season)
   assert(integer(roll,1,100),"Invalid encounter roll")
   method=method or 1
   local r,base=encounter(self,area or 77,method,season or 1)
@@ -236,7 +238,12 @@ function Data:wild(roll,area,method,season)
     roll,at=roll-weight,at+4
   end
   local slot=r.u16(at)
-  return self:mon(slot%2048,math.random(r.u8(at+2),r.u8(at+3)),nil,math.floor(slot/2048))
+  return slot%2048,math.random(r.u8(at+2),r.u8(at+3)),math.floor(slot/2048)
+end
+
+function Data:wild(roll,area,method,season)
+  local id,level,form=self:wildSlot(roll,area,method,season)
+  if id then return self:mon(id,level,nil,form) end
 end
 
 function Data:valid(mon)

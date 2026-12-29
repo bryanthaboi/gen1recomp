@@ -668,6 +668,8 @@ local function landed(g,kind,from)
   Services.step(g)
   Lifecycle.stepped(g)
   if Story.step(g,from) then return true end
+  local Repel=require("src.core.game5.Repel")
+  if Repel.step(g) then return true end
   if g.steps<3 or (kind~="grass" and kind~="floor") then return end
   local zone=g.field:zone(g.player.map)
   if not zone or not zone.encounter then return end
@@ -678,8 +680,10 @@ local function landed(g,kind,from)
   local area,current=zone.encounter,g.season or season(g.player)
   local rate=g.battle:rate(area,method,current)
   if rate and rate>0 and math.random(100)<=rate then
+    local options={area=area,method=method,season=current,cave=cave}
+    if not Repel.allow(g,options) then return end
     g.steps=0
-    g:event(Story.wild,{area=area,method=method,season=current,cave=cave})
+    g:event(Story.wild,options)
     return true
   end
 end

@@ -12,6 +12,8 @@ local function useItem(g,id,switchPage)
   local Inventory=require("src.core.game5.Inventory")
   local p,data=g.player,g.battle.data
   if id==78 then return require("src.core.game5.Services").escape(g) end
+  local Repel=require("src.core.game5.Repel")
+  if Repel.isItem(id) then return Repel.use(g,id) end
   if #p.party==0 or not Inventory.usable(g.cart,id) then return end
   g.usingPotion=true
   local index=choose(g,"party")

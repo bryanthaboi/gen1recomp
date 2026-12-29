@@ -76,6 +76,11 @@ teach it to a compatible party member from the Bag. Go outdoors,
 open **Party**, press **Select** and choose **Fly** to see destinations
 you've visited.
 
+Use Repel, Super Repel or Max Repel from the Bag to avoid wild Pokémon
+below the level of your first party member able to battle. Saving and
+reloading keeps the remaining steps. Wait until the effect wears off
+before using another Repel.
+
 In Relic Castle, walk around the edge of a sand pit to stay on the
 same floor. Stepping on the center or running onto the sand pulls
 you down. If you use touch controls, release the run button before
