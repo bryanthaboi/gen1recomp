@@ -2,6 +2,7 @@
 local Nds = require("src.import.gen5.Nds")
 local Narc = require("src.import.gen5.Narc")
 local Binary = require("src.import.gen5.Binary")
+local GameVersion = require("src.core.GameVersion")
 local Cart = {}
 Cart.__index = Cart
 Cart.maxSpecies = 649
@@ -350,7 +351,7 @@ function Cart.cached()
     local layout = layouts[path]
     if layout then
       -- Bound reads even when a damaged file is larger than its declared size.
-      local prefix = require("src.core.GameVersion").cachePrefix("black")
+      local prefix = GameVersion.cachePrefix("black")
       local bytes, size = fs.readHeaderAt(prefix .. file, layout.size)
       if not bytes and fs.prefix and fs.prefix ~= "" then bytes, size = fs.readHeader(file, layout.size) end
       assert(type(bytes) == "string" and #bytes == size and Cart.validHeader(path, bytes, size), layout.message)
