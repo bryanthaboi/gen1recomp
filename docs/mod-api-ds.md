@@ -863,6 +863,14 @@ Johto and Kanto, for `flyTo` either.
 `menu`, `moving` or `script`. Calls that change the world refuse until it is
 `false`.
 
+### Playing with others
+
+HeartGold and Black follow the older games' rule for online play. A mod with a
+hook, an event, a permission, an input or content other than pictures, sound,
+text and names stops battles and trades in the Union Room, and so does one
+whose manifest leaves `affects_link` on. Both players need a game without such mods.
+Black doesn't call battle hooks or a mod's move effects against another player.
+
 ### World calls
 
 Every call returns `nil, reason` when it can't run. Calls that change the
