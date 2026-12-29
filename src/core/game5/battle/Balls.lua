@@ -70,6 +70,18 @@ function Balls.bonus(b,id)
   return 1
 end
 
+local function threshold(b,ball,override)
+  local foe=b.foe
+  local rate=(override or b.data:personal(foe.id,foe.form).catch)*Balls.bonus(b,ball)
+      *(3*foe.maxHp-2*foe.hp)/(3*foe.maxHp)
+  if foe.status then rate=rate*((foe.status==2 or foe.status==3) and 2.5 or 1.5) end
+  return (rate/255)^0.25
+end
+
+function Balls.chance(b,ball)
+  return ball==1 and 100 or math.min(1,threshold(b,ball))^3*100
+end
+
 function Balls.throw(b)
   local id,foe=b.ballId,b.foe
   if b.kind~="wild" or b.trainer or b.facility or not Balls.valid(id) or Balls.count(b)==0
@@ -77,11 +89,8 @@ function Balls.throw(b)
   if Balls.count(b)==0 then b.ballId=nextBall(b,1) end
   local caught,shakes=DSHooks.catchRate(b,id,foe,function(ball,override)
     if ball==1 then return true,3 end
-    local rate=(override or b.data:personal(foe.id,foe.form).catch)*Balls.bonus(b,ball)
-        *(3*foe.maxHp-2*foe.hp)/(3*foe.maxHp)
-    if foe.status then rate=rate*((foe.status==2 or foe.status==3) and 2.5 or 1.5) end
-    local threshold=(rate/255)^0.25
-    for i=1,3 do if dice()>=threshold then return false,i-1 end end
+    local limit=threshold(b,ball,override)
+    for i=1,3 do if dice()>=limit then return false,i-1 end end
     return true,3
   end)
   if not caught then return math.min(2,shakes) end
