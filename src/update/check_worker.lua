@@ -237,7 +237,8 @@ local function doCheck(target)
     if sums == nil or verifyPayload(finalRel, rel.payloadName, sums) then
       local allowed, reason = gatePasses(finalRel)
       if allowed == false then
-        love.filesystem.remove(finalRel)
+        -- Like Boot.select, leave another app's cached update in the shared profile.
+        if reason ~= "payload_host" then love.filesystem.remove(finalRel) end
         postFullRequirement(rel, reason)
         return
       end
