@@ -60,9 +60,8 @@ CODECS.black = {
   end,
   left = function(p)
     local out, services = {}, p.services or {}
-    local activities, after = services.activities or {}, services.postgame or {}
+    local activities = services.activities or {}
     if activities.run or activities.wifi and activities.wifi.run then out[#out + 1] = DSSave.RUN end
-    if after.hallOfFame then out[#out + 1] = DSSave.FAME end
     return out
   end,
   settle = function(cart, p)
@@ -89,7 +88,6 @@ DSSave.MOVED = "That place isn't open yet, so the adventure continues outside th
 DSSave.WAITING = "Presents still waiting with the deliveryman are not in the exported file. Pick them up first."
 DSSave.HALL = "The Battle Hall's records for each species are not in the exported file."
 DSSave.RUN = "The Battle Subway run in progress is not in the exported file."
-DSSave.FAME = "The Hall of Fame is not in the exported file."
 DSSave.VIDEO = "The saved Battle Video is not in the exported file."
 
 function DSSave.supported(version) return CODECS[version] ~= nil end
@@ -127,6 +125,17 @@ local function open(version)
   return ok and cart or nil
 end
 
+DSSave.open = open
+
+function DSSave.ready(cart, p, version)
+  local codec = CODECS[version]
+  local ok, result = pcall(codec.upgrade or codec.prepare, cart, p)
+  if not ok then return nil, tostring(result) end
+  return codec.upgrade and result or p
+end
+
+function DSSave.check(cart, p, version) return CODECS[version].check(cart, p) end
+
 function DSSave.import(bytes, version)
   local codec = CODECS[version]
   local image, damage = require(codec.image).open(bytes)
@@ -161,9 +170,9 @@ function DSSave.export(p, version)
   if p.version and p.version ~= version then return nil, message("unknown", version) end
   local codec, cart = CODECS[version], open(version)
   if not cart then return nil, message("missing", version) end
-  local ok, bad = pcall(codec.upgrade or codec.prepare, cart, p)
-  if not ok then return nil, "encode failed: " .. tostring(bad) end
-  if codec.upgrade then p = bad end
+  local ready, bad = DSSave.ready(cart, p, version)
+  if not ready then return nil, "encode failed: " .. tostring(bad) end
+  p = ready
   local template = original(codec, p)
   local save = require(codec.save)
   local bytes, why = save.write(cart, p, template)

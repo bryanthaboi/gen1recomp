@@ -73,7 +73,7 @@ do
     {entry = 2, year = 2026, month = 12, day = 2, party = {{id = 497, level = 55}}},
   }}), "rejects non-increasing hallOfFame entry numbers")
   local tooMany = {}
-  for i = 1, Postgame.MAX_HOF + 1 do
+  for i = 1, Postgame.OLD_HOF + 1 do
     tooMany[i] = {entry = i, year = 2026, month = 1, day = 1, party = {{id = 497, level = 50}}}
   end
   T.check(not Postgame.valid({hallOfFame = tooMany}), "rejects >30 hallOfFame entries")
@@ -110,6 +110,16 @@ do
   T.eq(e1.party[2].form, 2, "non-zero form preserved")
   T.check(Postgame.valid(p.services.postgame), "recorded Hall of Fame passes Postgame.valid")
 
+  Postgame.firstClear(p, t0)
+  local first = p.services.postgame.firstClear
+  T.check(first.year == 2026 and first.month == 6 and first.day == 15 and #first.party == 2,
+    "the first clear keeps its own team")
+  T.check(first.party[1].moves and first.party[1].otName == p.name, "moves and trainer are kept")
+  T.check(Postgame.valid(p.services.postgame), "first clear passes Postgame.valid")
+  first.party[1].moves[1] = 600
+  T.check(not Postgame.valid(p.services.postgame), "unknown moves are refused")
+  first.party[1].moves[1] = 33
+
   local writes = 0
   local ok, reason = Postgame.secondClear(g, function() writes = writes + 1; return false, "io" end)
   T.check(not ok and reason == "io" and p.credits == 1 and writes == 1,
@@ -123,13 +133,14 @@ do
   T.check(not ok and reason == "invalid" and p.credits == 2 and writes == 2,
     "duplicate secondClear call rejected after commit")
 
-  -- Ring buffer caps at 30 entries and keeps monotonic entry numbers
+  -- Ring buffer caps at 15 entries and keeps monotonic entry numbers
   for i = 2, 33 do
     assert(Postgame.recordHallOfFame(p, t0 + i * 86400))
   end
   local log = p.services.postgame.hallOfFame
-  T.eq(#log, Postgame.MAX_HOF, "Hall of Fame ring capped at 30")
-  T.eq(log[1].entry, 4, "oldest entries dropped")
+  T.eq(#log, Postgame.MAX_HOF, "Hall of Fame ring capped at 15")
+  T.eq(#log, 15, "the original keeps 15 teams")
+  T.eq(log[1].entry, 19, "oldest entries dropped")
   T.eq(log[#log].entry, 33, "latest entry number kept")
   T.check(Postgame.valid(p.services.postgame), "capped Hall of Fame passes Postgame.valid")
 

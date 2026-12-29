@@ -345,7 +345,7 @@ function Film:picture(g, tick)
   if self.edges then
     g.push("all")
     g.origin()
-    Shading.finish(g, self.edges, self.targets[1], 0, nil, nil, false, self.part.ink)
+    Shading.finish(g, self.edges, self.targets[1], 0, nil, nil, self.part.ink)
     g.pop()
   end
 end

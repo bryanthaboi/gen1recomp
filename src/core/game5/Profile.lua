@@ -111,7 +111,7 @@ end
 
 local aliases = {bedroom=true,home=true,bianca=true,lab=true,town=true,route=true}
 local directions = {up=true,down=true,left=true,right=true}
-local switches = {"potionGift","townMap","noScene","setStyle","noIrSave","cgear","relocator",
+local switches = {"potionGift","townMap","noScene","setStyle","noIrSave","cgear","cgearActive","relocator",
   "dexUpgrade","nationalDex","cycling"}
 
 local function location(p,field,legacy)
@@ -174,6 +174,7 @@ local function valid(p,field,battle,legacy)
     return false
   end
   if not require("src.core.game5.Mail").validBox(p.mailbox) then return false end
+  if p.cgearShape~=nil and (legacy or not integer(p.cgearShape,0,4)) then return false end
   if p.repelSteps~=nil and (legacy or not integer(p.repelSteps,1,250)) then return false end
   for _,key in ipairs(switches) do
     if p[key]~=nil and not boolean(p[key]) then return false end

@@ -91,4 +91,38 @@ end
 local p=adventure()
 p.map,p.x,p.y,p.dir="zone:97",0,0,"down"
 T.check(not DSSave.export(p,"black"),"a lift puzzle is refused")
+
+local function champion(clears)
+  local p=adventure()
+  p.postgame,p.credits,p.flags[0x960],p.flags[0x97B]=true,1,true,true
+  p.party[1].nickname="Smugleaf"
+  p.party[2].otId,p.party[2].otSecret,p.party[2].otName=777,888,"Cheren"
+  local Postgame=require("src.core.game5.script.Postgame")
+  Postgame.firstClear(p,1600000000)
+  for i=1,clears do
+    p.party[3].level=40+i
+    Postgame.recordHallOfFame(p,1700000000+i*86400)
+    p.credits=p.credits+1
+  end
+  p.party[3].level=60
+  return p
+end
+for _,clears in ipairs({1,14,15,17}) do
+  p=champion(clears)
+  local before=Serializer.decode(Serializer.encode(p.services.postgame))
+  local bytes=assert(DSSave.export(p,"black"))
+  local q=assert(DSSave.import(bytes,"black"))
+  T.check(same(before.firstClear,q.services.postgame.firstClear),"the first team survives after "..clears)
+  T.check(same(before.hallOfFame,q.services.postgame.hallOfFame),"the Hall of Fame survives after "..clears)
+  T.eq(q.credits,clears+1,"the next clear is numbered on after "..clears)
+  T.check(Profile.valid(q,games.field,games.battle),"and it is playable after "..clears)
+  T.check(DSSave.export(q,"black")==bytes,"an untouched import gives the same file after "..clears)
+  local image=Image.open(bytes)
+  local list=image:file("FAME")
+  T.eq(list:u32(0x1554),math.min(clears,15)%15,"the next slot after "..clears)
+  T.eq(list:u32(0x1558),clears,"the count after "..clears)
+  require("src.core.game5.script.Postgame").recordHallOfFame(q,1800000000)
+  local again=DSSave.import(assert(DSSave.export(q,"black")),"black")
+  T.eq(#again.services.postgame.hallOfFame,math.min(clears+1,15),"another clear is added after "..clears)
+end
 T.finish("Black cartridge files")

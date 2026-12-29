@@ -27,10 +27,40 @@ local function query(s,kind,arg)
   error("unsupported Musical query "..kind)
 end
 
+-- Overlay 10 +0x8504. Places run from 0 to 3, left to right.
+local function scores(stage,pick)
+  local best=stage.result.scores[0]
+  for i=1,3 do best=pick(best,stage.result.scores[i]) end
+  return best
+end
+local staged={
+  [0x1e]=function(stage) return stage.player end,
+  [0x1f]=function(stage) return scores(stage,math.max) end,
+  [0x20]=function(stage) return scores(stage,math.min) end,
+  [0x21]=function(stage,place) return stage.result.scores[place] end,
+  [0x24]=function(stage) return stage:theme() end,
+  [0x25]=function(stage,rank) return stage.result.order[rank+1] end,
+  [0x26]=function(stage,place) return stage.result.styles[place] end,
+  [0x27]=function(stage,place) return place==stage.player and 0 or stage.actors[place].model end,
+}
+
+-- Overlay 10 +0x89d8. Modes 14 and 15 wait for other players, 17 opens the
+-- show, 19 and 20 ask whether the wireless link was lost.
+local function backstage(s,mode,dest)
+  if mode==19 or mode==20 then return s:write(dest,0) end
+  assert(mode==14 or mode==15 or mode==17,"unsupported Musical mode "..mode)
+end
+
 function Musical.install(C)
   C[0x5d]=function(s)
     local kind,slot,value=s:byte(),s:byte(),s:value()
-    local text=s.g.text
+    local text,stage=s.g.text,s.g.staging
+    if kind==2 then s.slots[slot]=assert(stage,"missing Musical").title return end
+    if kind==5 then
+      s.slots[slot]=value==assert(stage,"missing Musical").player and s.g.player.name or stage.trainers[value]
+      return
+    end
+    if kind==6 then s.slots[slot]=assert(stage,"missing Musical").names[value] return end
     if kind==1 then s.slots[slot]=text:get(79,value+3)
     elseif kind==3 then s.slots[slot]=text:get(75,value)
     elseif kind==4 then s.slots[slot]=text:get(75,value+4)
@@ -53,7 +83,8 @@ function Musical.install(C)
     require("src.core.game5.activities.MusicalPhoto").open(s.g,assert(Records.state(s.g.player).photo))
   end
   C[0x16b]=function(s)
-    local mode,a,b,c=s:word(),s:word(),s:word(),s:word()
+    local mode,a,b,c=s:word(),s:value(),s:value(),s:word()
+    if s.g.staging then return backstage(s,mode,c) end
     assert(s.canDress~=nil and a==0 and b==0 and c==0,"unsupported Musical setup")
     if mode==0 then s.practice=true
     elseif mode==1 and s.practice then s.practice=nil
@@ -61,6 +92,9 @@ function Musical.install(C)
   end
   C[0x169]=function(s)
     local kind,arg,dest=s:byte(),s:word(),s:word()
+    if s.g.staging and staged[kind] then
+      return s:write(dest,staged[kind](s.g.staging,arg>=0x4000 and s:read(arg) or arg))
+    end
     if not s.practice then return s:write(dest,query(s,kind,arg)) end
     assert(arg==0,"unsupported Musical query "..kind)
     if kind==11 then s:write(dest,s.canDress and 1 or 0)

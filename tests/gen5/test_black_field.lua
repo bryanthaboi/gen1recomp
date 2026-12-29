@@ -47,6 +47,17 @@ T.eq(menu:press("a"),5,"up returns to the previous slot")
 T.eq(menu:tap(52,180),8,"RECOMP button")
 T.eq(menu:tap(239,180),6,"Back button")
 
+menu:rest()
+menu:press("right")
+T.eq(menu.choice,1,"the first press only shows the cursor")
+menu:press("right")
+T.eq(menu.choice,3,"the next one moves it")
+menu:rest()
+T.eq(menu:press("a"),nil,"A shows the cursor too")
+T.eq(menu:press("a"),1,"and then opens the entry")
+menu:rest()
+T.eq(menu:press("b"),6,"B still closes the menu")
+
 local options = require("src.core.game5.Options").new()
 p.speed,p.mono = 2,false
 options:begin(p)
@@ -55,7 +66,7 @@ options:press("right")
 options:tap(198,107)
 T.eq(p.speed,2,"leave active speed unchanged while editing")
 T.eq(options:press("b"),nil,"offer to keep changes")
-T.eq(options:tap(211,175),"close","discard changes")
+T.eq(options:tap(211,84),"close","discard changes")
 T.check(p.speed==2 and not p.mono,"discard restores original settings")
 options:begin(p)
 options:tap(123,36)
@@ -70,7 +81,15 @@ options:press("up")
 options:press("left")
 options:press("left")
 T.eq(options:press("a"),"launcher","keyboard launcher access")
-T.eq(options:tap(39,180),"launcher","touch launcher access")
+options:begin(p)
+T.eq(options:tap(92,180),"field","the red button closes the menu")
+options:tap(233,38)
+options:tap(92,180)
+T.check(options.ask and options.row==0,"the red button asks with nothing selected")
+T.eq(options:press("a"),nil,"and A picks nothing yet")
+T.eq(options:tap(211,60),"field","YES keeps the changes and closes the menu")
+options:begin(p)
+T.eq(options:tap(200,10),"launcher","touch launcher access")
 
 -- Retarget an in-flight walk using the camera position visible at the tap,
 -- then plan the next leg from the destination of the current step.
@@ -82,6 +101,8 @@ local function touchTest()
   function f:tile(_,x,y) return tile[(grid[y] or ""):sub(x,x)] or "wall" end
   -- The planner checks walls for ledges. This grid has only ordinary walls.
   function f:attribute(player,x,y) return self:tile(player,x,y)=="wall" and 1 or 0 end
+  function f:confine(_,x,y) return x,y end
+  function f:preset() return {shift=-0.2,scale=1.1,sine=0.8,cosine=0.6,ground=240} end
   local hero = {x=2,y=2,map="town",dir="down"}
   local game = {mode="field",time=0,player=hero,field=f}
   local directions = {up={0,-1},down={0,1},left={-1,0},right={1,0}}

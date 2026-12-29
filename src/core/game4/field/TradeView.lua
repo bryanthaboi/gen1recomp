@@ -151,7 +151,7 @@ local function model(cart)
   Nitro.model(bytes,set,function(mat,tex,palette,vertices)
     result={mesh=love.graphics.newMesh(format,vertices,"triangles","static"),diffuse=mat.diffuse,ambient=mat.ambient}
     result.mesh:setTexture(picture(tex.width,tex.height,Nitro.pixels(set,tex,palette),true))
-  end,{normals=true,material=Shading.material})
+  end,{normals=true,based=true,material=Shading.material})
   return result
 end
 

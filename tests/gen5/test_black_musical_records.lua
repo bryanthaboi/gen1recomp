@@ -75,8 +75,7 @@ state.fans[2]={type=0,gift=false,prop=0}
 state.wins,state.stagings,state.score,state.worn=5,5,40,{0,2,1,0}
 for id=670,674 do p.flags[id]=true end
 for id=752,756 do p.flags[id]=true end
-require("src.core.game5.activities.Musical").seat(game,state)
-T.check(not p.flags[670] and p.flags[672] and p.flags[756],"a show opens and closes the visitors' places")
+p.flags[670],p.flags[671],p.flags[672],p.flags[673],p.flags[674]=nil,nil,true,true,true
 game:scene("field")
 local function present()
   local list={}
@@ -96,7 +95,9 @@ local function run()
     if game.mode=="dialogue" or game.mode=="services" then
       if game.mode=="dialogue" then lines[#lines+1]=table.concat(game.page," ")
       else lines[#lines+1]=game.service.title end
-      game:keypressed("z") game:keyreleased("z")
+      if game.service and game.service.outfit then game:press("b")
+      else game:keypressed("z") game:keyreleased("z") end
+    elseif game.mode=="confirm" then game:press("a")
     end
     game:update(1/60)
   end
@@ -126,13 +127,42 @@ local stage={show=2,player=1,mon=p.party[1],trainers={[0]="Eugene",[2]="Hudson",
 local result={scores={[0]=20,104,75,31},styles={[0]=0,1,4,2},order={1,2,3,0},player=1}
 state.photo=Records.photo(stage,result,{year=2026,month=12,day=29})
 T.check(state.photo.cast[2].top and not state.photo.cast[1].top and state.photo.cast[2].worn[1].slot==7,"photo cast")
-game:event(function(g) require("src.core.game5.activities.Musical").review(g,result,stage) end)
+local Performance=require("src.core.game5.activities.MusicalPerformance")
+local place,seen
+local photo=state.photo
+local play=Performance.play
+Performance.play=function(_,_,cast)
+  cast:dress(cart:member("a/0/4/5",101),cast.outfit)
+  place,stage=cast.player,cast
+  result={scores={[0]=20,31,75,31},styles={[0]=0,1,4,2},order={2,1,3,0},player=place}
+  result.scores[place]=104
+  for i=4,2,-1 do
+    if result.order[i]==place then table.remove(result.order,i) table.insert(result.order,1,place) end
+  end
+  return result
+end
+game:event(function(g)
+  local trouble=require("src.core.game5.activities.Musical").perform(g,state,2,1)
+  seen={map=p.map,x=p.x,trouble=trouble}
+end)
 run()
-T.check(lines:find("very exciting moments",1,true) and lines:find("Metro's Pokémon was the lead role",1,true)
-  and lines:find("Hudson's Dress Up performance was very distinctive",1,true),"the owner reviews everyone")
-T.check(lines:find("Eugene",1,true)<lines:find("Gilda",1,true)
-  and lines:find("Hudson",1,true)<lines:find("Metro",1,true),"last place comes first")
+Performance.play=play
+T.check(state.photo~=photo and state.photo.show==2,"the photo goes up before the review")
+state.photo=photo
+T.check(not seen.trouble and seen.map=="zone:78" and seen.x==8+2*place,"the player waits in their place behind the stage")
+local rival=stage.trainers[place==0 and 1 or 0]
+T.check(lines:find("Welcome to the musical",1,true) and lines:find("Metro will participate",1,true)
+  and lines:find(rival.." will participate",1,true),"the owner introduces the cast before Dress Up")
+T.check(lines:find("everyone is ready",1,true),"the owner calls everyone to the stage")
+T.check(lines:find("very exciting moments",1,true) and lines:find("Metro's Pokémon was the lead role",1,true),
+  "the owner reviews the show")
+local last=stage.trainers[result.order[4]]
+T.check(lines:find(last.."'s Dress Up",1,true)<lines:find("Metro's Dress Up",1,true),"last place comes first")
+for i,flag in ipairs({670,671,672,673,674,752,753,754,755,756}) do
+  T.eq(p.flags[flag]==true,state.fans[i].type==4,"place "..i.." in the lobby")
+end
 
+game:place({map="zone:77",x=14,y=12,dir="up"})
 local Persistence=require("src.core.game5.Persistence")
 assert(Persistence.write(game))
 local loaded=assert(Persistence.read(game)).services.activities

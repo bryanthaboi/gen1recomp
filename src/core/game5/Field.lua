@@ -3,6 +3,7 @@
 -- and collision, including the trashed version of the player's room.
 local Maps = require("src.core.game5.field.Maps")
 local Rails = require("src.core.game5.field.Rails")
+local Binary = require("src.import.gen5.Binary")
 local CasteliaGates = require("src.core.game5.field.CasteliaGates")
 local BlackCity = require("src.core.game5.field.BlackCity")
 local Field = {}
@@ -181,39 +182,82 @@ function Field:gridCell(p,x,y)
   end
 end
 
--- Opening maps use camera 0 (a/0/6/0) with target boxes in a/1/0/8.
--- Box limits refer to whole world units, with tile centers at 8 mod 16.
-local bounds = {
-  bedroom={72,120,45,105}, home={69,155,46,136},
-  bianca={69,155,46,136}, lab={70,210,48,152},
-}
+-- Zone byte 0x1d selects a camera in a/0/6/0 and word 0x20 an area in
+-- a/1/0/8 that the target stays in, both in world units.
+-- The eye sits on the preset's arm from the player, while the look
+-- target is moved by the preset's offset (overlay 21, 0x0218e540).
+-- Express the result as a camera aimed at the ground so taps and the
+-- mesh share a single projection.
+local function s32(r,at)
+  local v=r.u32(at)
+  return (v>=0x80000000 and v-0x100000000 or v)/4096
+end
+function Field:lens(id)
+  self.lenses=self.lenses or {}
+  local lens=self.lenses[id]
+  if lens then return lens end
+  self.presets=self.presets or Binary.reader(self.cart:member("a/0/6/0",0))
+  local r,at=self.presets,id*44
+  local pitch=floor(r.u16(at+4)/16)*math.pi/2048
+  local up,back=s32(r,at+36),s32(r,at+40)
+  local rise,run=r.u32(at)*math.sin(pitch)-up,r.u32(at)*math.cos(pitch)-back
+  local distance=math.sqrt(rise^2+run^2)
+  local sine,cosine=rise/distance,run/distance
+  local ground=distance+up/sine
+  local focal=96/math.tan(floor(r.u16(at+18)/16)*math.pi/2048)
+  -- A camera that follows nobody has its place in the offset instead.
+  lens={sine=sine,cosine=cosine,ground=ground,shift=(back-up*cosine/sine)/16,scale=focal/ground,
+    focal=focal,length=r.u32(at),pitch=r.u16(at+4),yaw=r.u16(at+6),side=s32(r,at+32),up=up,back=back,
+    follows=r.u32(at+28)~=0}
+  self.lenses[id]=lens
+  return lens
+end
+
+-- Members 0 to 254 and 256 on hold one rectangle: left, right, top, bottom.
+local function reach(self,z)
+  if z.reach==nil then
+    local id=self.headers.u16(z.id*48+0x20)
+    z.reach=false
+    if id~=0xffff then
+      local r=Binary.reader(self.cart:member("a/1/0/8",id))
+      if r.u32(0)==1 then
+        z.reach={}
+        for i=1,4 do
+          local v=r.u32(8+4*i)
+          z.reach[i]=(v>=0x80000000 and v-0x100000000 or v)
+        end
+      end
+    end
+  end
+  return z.reach
+end
+
 local function limit(t,lo,hi)
   return (math.max(lo,math.min(hi,t*16+8))-8)/16
 end
 
--- FIELD_CAMERA_ApplyToG3d moves the target four units upward, keeping
--- the eye at its original height. Express the result as a camera aimed
--- at the ground so taps and the mesh share a single projection.
-local pitch = floor(9688/16)*math.pi/2048
-local focal = 96/math.tan(floor(3640/16)*math.pi/2048)
-local rise,run = 237*math.sin(pitch)-4,237*math.cos(pitch)
-local distance = math.sqrt(rise^2+run^2)
-local sine,cosine = rise/distance,run/distance
-local ground = distance+4/sine
+function Field:preset(p)
+  return self:lens(floor(self.headers.u8(self.ids[p.map]*48+0x1d)/2))
+end
+
+function Field:confine(p,x,y)
+  local box=reach(self,self:zone(p.map))
+  if box then return limit(x,box[1],box[2]),limit(y,box[3],box[4]) end
+  return x,y
+end
+
 function Field:camera(p,x,y)
   if self.gateCamera and self.gateCamera.map==p.map then
     return self.gateCamera:project(x,y,self.zoom)
   end
-  local box = bounds[p.map]
   local a = self:pose(p)
   if a and a.pan then
     x,y = a.pan.fromX or x,a.pan.fromY or y
     x,y = x+(a.pan.x-x)*a.pan.t,y+(a.pan.y-y)*a.pan.t
   end
-  if box then
-    x,y = limit(x,box[1],box[2]),limit(y,box[3],box[4])
-  end
-  return x,y-cosine/(4*sine),focal/ground*(self.zoom or 1),sine,cosine,1/ground
+  x,y=self:confine(p,x,y)
+  local lens=self:preset(p)
+  return x,y+lens.shift,lens.scale*(self.zoom or 1),lens.sine,lens.cosine,1/lens.ground
 end
 
 -- Match the actor projection in the scene shader for touch controls.

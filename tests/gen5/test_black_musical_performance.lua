@@ -23,9 +23,15 @@ end
 function g.audio:effect(id) playing[id]=true return true end
 function g.audio:stopEffect(id) playing[id]=nil end
 function g.audio:effectPlaying() return false end
+local function perform(title)
+  local stage,err=Performance.new(g,state,1,title,mon,outfit)
+  if not stage then return nil,err end
+  local result,why=Performance.play(g,state,stage)
+  return result,result and stage or why
+end
 local function play()
   tracks={}
-  return Performance.play(g,state,1,"Stardom",mon,outfit)
+  return perform("Stardom")
 end
 
 -- A bad show must never enter the host or consume a previous result.

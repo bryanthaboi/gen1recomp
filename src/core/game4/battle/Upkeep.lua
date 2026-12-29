@@ -178,14 +178,14 @@ end
 
 -- The places that somebody can still take. Of two that belong to the same
 -- trainer the second one waits (TryReplaceFaintedMons).
-local function vacancies(battle)
-  local list={}
+function Upkeep:_vacancies()
+  local battle,list=self,{}
   local function open(side,slot)
     local mon=battle:monAt(side,slot)
     return mon and mon.hp==0 and battle:_hasReserve(mon)
   end
   for slot=1,2 do
-    for side=1,2 do
+    for _,side in ipairs(battle.order) do
       local own=battle:controls(side,1)~=battle:controls(side,2) or side==2 and battle.trainer and battle.trainer.owner
       if open(side,slot) and (slot==1 or own or not open(side,1)) then
         list[#list+1]={side=side,slot=slot,mon=battle:monAt(side,slot)}
@@ -216,7 +216,7 @@ function Upkeep:_settle(after)
       self:_messages(lines,after)
       return true
     end
-    if self.refilling and (self.refilling[1] or vacancies(self)[1]) then
+    if self.refilling and (self.refilling[1] or self:_vacancies()[1]) then
       self.entering=nil
       return false
     end
@@ -254,8 +254,8 @@ end
 -- move go in the order they were hit, before its user. Only one that Destiny
 -- Bond took along goes before its target. self.falls has them.
 function Upkeep:_down()
-  local list=self:places(2)
-  for _,place in ipairs(self:places(1)) do list[#list+1]=place end
+  local list=self:places(self.order[2])
+  for _,place in ipairs(self:places(self.order[1])) do list[#list+1]=place end
   local best,found=math.huge,nil
   for _,place in ipairs(list) do
     if place.mon.hp==0 and not place.mon.fainted then
@@ -418,7 +418,7 @@ end
 function Upkeep:_refill()
   local queue=self.refilling
   if not queue or not queue[1] then
-    queue=vacancies(self)
+    queue=self:_vacancies()
     self.refilling=queue[1] and queue or nil
     if not queue[1] then return false end
     for _,place in ipairs(queue) do

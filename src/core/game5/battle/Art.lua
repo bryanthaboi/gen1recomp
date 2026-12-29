@@ -262,6 +262,42 @@ function Art:pose(id,time,back,speaking,shut)
   return map,map.frames[age+1],frame,age
 end
 
+-- The picture that does not move, 96 pixels wide and high. Its tiles are in
+-- the order of four objects, ARM9 0x0202d4a8.
+local corners={{0,0,8,8},{8,0,4,8},{0,8,8,4},{8,8,4,4}}
+function Art:still(mon,x,y)
+  local actor=self:actor(mon)
+  if not actor.still then
+    local archive=self.cart:archive("a/0/0/4")
+    local base=Art.spriteIndex(self.cart,mon,nil,self.formInfo)*20
+    if mon.gender==1 and #archive.member(base+1)>0 then base=base+1 end
+    -- The section names the size of a whole sheet, so read the tiles directly.
+    local bytes=Lz.decode(archive.member(base))
+    assert(#bytes==0x30+144*32,"unexpected picture size")
+    local colors=actor.sprite[actor.shiny and "shiny" or "normal"].colors
+    local data=love.image.newImageData(96,96)
+    local tile=0
+    for _,c in ipairs(corners) do
+      for row=0,c[4]-1 do
+        for col=0,c[3]-1 do
+          for at=0,63 do
+            local px,py=at%8,math.floor(at/8)
+            local pair=bytes:byte(0x31+tile*32+math.floor(at/2))
+            local color=at%2==0 and pair%16 or math.floor(pair/16)
+            if color>0 then
+              local k=colors[color+1]
+              data:setPixel((c[1]+col)*8+px,(c[2]+row)*8+py,k.r/255,k.g/255,k.b/255,1)
+            end
+          end
+          tile=tile+1
+        end
+      end
+    end
+    actor.still=image(data,"nearest")
+  end
+  love.graphics.draw(actor.still,math.floor(x-48),math.floor(y-48))
+end
+
 -- Frames of a Pokémon's movement before it repeats. An Egg has a second
 -- sequence, in which it opens.
 function Art:length(id,sequence)

@@ -490,7 +490,7 @@ with no connection:
 
 Not available:
 
-- A save editor, custom carts and the launcher's BOX.
+- A save editor and custom carts.
 - Searching Battle Videos by location. It would publish where players live, so videos carry no
   place and the button is hidden.
 - The two courses that only a Pokéwalker can use, Yellow Forest and Winner's Path.
@@ -513,9 +513,15 @@ Picture and sound:
 
 - Some places on a single screen, and the cursors for the keys, are the port's own. So are RECOMP,
   the notices at closed ways and the messages about saves.
-- Lighting, outlines, Route 33's rain and some camera moves and timings are approximate. Dark
-  specks can show round the torches of Blaine's Gym.
-- The mix and the envelopes of instruments approximate the sound hardware of the DS.
+- Light and outlines follow the DS's whole numbers at the field's normal size. The color that
+  shines through an outline comes from the pixel beside it, not from what the DS drew below it, and
+  the edges of slanted surfaces can be one pixel off. A zoomed view has smoother edges.
+- Some camera moves and timings are approximate. Dark specks can show round the torches of Blaine's
+  Gym.
+- Instruments and cries follow the DS's sound chip step by step. Sound effects have channels of
+  their own, so they never cut off a note of the music as they can on a DS, and the DS's coarser
+  10-bit output is left out. One song blends into the next for a
+  moment.
 - A dress-up photo shared online doesn't carry a Spinda's spots, so others see the same ones on
   all.
 - After a photo on the water you still swim.

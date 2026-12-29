@@ -593,19 +593,12 @@ C[0x103] = function(s)
 end
 C[0x104] = function(s) s.g.battle:heal(s.g.player) end
 
--- The six field calls live in interface banks 192..197. Dialogue uses the
--- host's ordinary text panel until the dedicated call screen is available.
 C[0x14b] = function(s) s.app=true end
 C[0x14a] = function(s) s.app=nil end
 C[0x155] = function(s)
   local id=s:value()
-  local count=({5,1,1,4,1,1})[id]
-  assert(s.app and count,"unsupported Xtransceiver call "..id)
-  for line=0,count-1 do
-    local text=s.g.text:get(191+id,line,false)
-    text=text:gsub("{0100:0}",function() return s.g.player.name end)
-    s.g:say((text:gsub("{be01:0}","\f"):gsub("{be00:0}","\n")))
-  end
+  assert(s.app and id>=1 and id<=6,"unsupported Xtransceiver call "..id)
+  require("src.core.game5.Xtransceiver").run(s.g,id)
 end
 C[0x1ae] = function(s) s.fade="cover" end
 C[0x1ad] = function(s) s.fade="reveal" end

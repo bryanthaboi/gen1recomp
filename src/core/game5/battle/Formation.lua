@@ -82,16 +82,20 @@ local function standing(b)
   return bench(b.p.party) or b.facility and b.allyTrainer and bench(b.allyTrainer.party)
 end
 
-local function replacement(b,reserved,forced)
+local function replacement(b,reserved,forced,stuck)
   local team=b.p.party
   local first=bench(team,b.allies,reserved)
   if not first then return end
   repeat
+    b.mustPick,b.stuck=forced,stuck
     local i=b:choose("party",#team,first)
+    b.mustPick,b.stuck=nil,nil
     if i then
       local mon=team[i]
       if mon.hp==0 then b:say(b:msg(18,87,b:label(mon)))
       elseif position(b.allies,mon) or reserved and reserved[mon] then b:say(b:msg(18,86,b:label(mon)))
+      elseif mon.egg then b:say(b:msg(18,89))
+      elseif stuck then b:say(b:msg(18,88,b:label(stuck)))
       else return mon end
     elseif not forced then return end
   until false
@@ -261,8 +265,7 @@ local function command(b,index,reserved)
     end
     return order(b,source,target,slot)
   elseif choice==3 then
-    if Rules.trapped(b,source) then b:say(b:msg(15,71)) return end
-    local mon=replacement(b,reserved,false)
+    local mon=replacement(b,reserved,false,Rules.trapped(b,source) and source or nil)
     if mon then
       reserved[mon]=true
       return {source=source,switch=mon,priority=7,speed=0,tie=index}

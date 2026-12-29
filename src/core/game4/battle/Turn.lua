@@ -43,7 +43,7 @@ end
 function Turn:_bySpeed()
   local list={}
   for slot=1,2 do
-    for side=1,2 do
+    for _,side in ipairs(self.order) do
       local mon=self:monAt(side,slot)
       if mon and mon.hp>0 then list[#list+1]=mon end
     end
@@ -81,7 +81,7 @@ end
 -- What one of the Pokémon does that the player has no say in. A trainer may
 -- call it back or use an item instead, but not in the middle of a move. taken
 -- has the reserves that were picked for others this turn.
-local kinds={call="switch",trainerItem="item",roamerFlee="run"}
+local told={call="switch",trainerItem="item",roamerFlee="run"}
 function Turn:_decide(mon,taken)
   if mon.volatile.rolling or self:position(mon)~=2 then return self:_choice(mon,taken) end
   local choices,native={},nil
@@ -92,7 +92,7 @@ function Turn:_decide(mon,taken)
     native=self:_choice(mon,taken)
     local index
     for i,move in pairs(choices) do if move==native.move then index=i end end
-    return {kind=kinds[native.kind] or "move",slot=index}
+    return {kind=told[native.kind] or "move",slot=index}
   end)
   if action.changed then
     if native.at then AI.keep(self,mon,native.item,native.at) end
@@ -156,7 +156,7 @@ function Turn:_early(list)
   local at={}
   for _,action in ipairs(list) do
     action.actor=action.user or self:monAt(1,action.slot)
-    at[action]=AI.place(self,action.actor)
+    at[action]=self:_seat(action.actor)
   end
   table.sort(list,function(a,b) return at[a]<at[b] end)
   for i=1,#list-1 do
@@ -195,6 +195,10 @@ function Turn:_resolveDoubleTurn()
       end
     end
   end
+  self:_begin(early,moves)
+end
+
+function Turn:_begin(early,moves)
   local users={}
   for i,action in ipairs(moves) do users[i]=action.user end
   Order.hurry(self,users)
@@ -667,7 +671,7 @@ function Turn:_useMove(action)
   if message and self.teleported then
     self.teleported,berries=nil,{}
     after=function()
-      self:_finish("fled",self:_text(469+self:side(user),user.name,user.name.." fled from battle!"))
+      self:_finish("fled",self:_text(469+self:side(user),user.name,user.name.." fled from battle!"),nil,user)
     end
   elseif message and self.forced then
     local index=self.forced
@@ -731,7 +735,7 @@ function kinds.trainerItem(self,action)
   local foe,id=action.user,action.item
   if not foe or foe.hp<=0 then return self:_advance() end
   AI.acted(foe)
-  if self.audio then self.audio:effect("heal") end
+  if self.audio then self.audio:effect("heal",nil,nil,{{at=0,side=117}}) end
   local name=Inventory.name(self.cart,id) or ("Item "..id)
   local _,slot=self:position(foe)
   local trainer=self:trainerAt(2,slot)
@@ -751,7 +755,7 @@ function kinds.roamerFlee(self,action)
   if foe.volatile.wrap or foe.volatile.trapped then
     return self:_display(self:_text(44,foe.name,foe.name.." can't escape!"))
   end
-  return self:_finish("fled",self:_text(784,foe.name,"The wild "..foe.name.." fled!"))
+  return self:_finish("fled",self:_text(784,foe.name,"The wild "..foe.name.." fled!"),nil,foe)
 end
 
 function Turn:_advance()

@@ -17,6 +17,7 @@ local Rewards = require("src.core.game5.battle.Rewards")
 local Balls = require("src.core.game5.battle.Balls")
 local Items = require("src.core.game5.battle.Items")
 local BattleBag = require("src.core.game5.battle.BattleBag")
+local BattleParty=require("src.core.game5.battle.BattleParty")
 local TrainerAI = require("src.core.game5.battle.TrainerAI")
 local Events = require("src.core.game5.BattleEvents")
 local Identity = require("src.core.game5.Identity")
@@ -166,6 +167,7 @@ local function choose(b,mode,count,cursor)
   b.boxed,b.struck=nil,nil
   b.mode,b.count,b.cursor,b.elapsed=mode,count,cursor or 1,0
   if mode=="bag" then BattleBag.open(b) end
+  if BattleParty.owns(mode) then BattleParty.open(b,mode) end
   return coroutine.yield()
 end
 
@@ -501,20 +503,22 @@ local function sendHero(b,mon,reason)
 end
 
 local function switch(b,forced)
-  if not forced and Rules.trapped(b,b.hero) then
-    say(b,b:msg(15,71))
-    return false
-  end
+  local stuck=not forced and Rules.trapped(b,b.hero) and b.hero or nil
   local party=b.p.party
-  local first=forced and reserve(party,b.hero) or 1
+  local first=reserve(party,b.hero)
+  if not forced then for i,mon in ipairs(party) do if mon==b.hero then first=i end end end
   repeat
+    b.mustPick,b.stuck=forced,stuck
     local index=choose(b,"party",#party,first)
+    b.mustPick,b.stuck=nil,nil
     if not index then
       if not forced then return false end
     elseif party[index].hp==0 then
       say(b,b:msg(18,87,b:label(party[index])))
     elseif party[index]==b.hero then
       say(b,b:msg(18,86,b:label(b.hero)))
+    elseif party[index].egg then say(b,b:msg(18,89))
+    elseif stuck then say(b,b:msg(18,88,b:label(stuck)))
     else
       sendHero(b,party[index])
       return true
@@ -913,7 +917,7 @@ function Battle:begin(p,kind,options)
   self.place=options.place or Arena.route
   self.spoken,self.quote,self.lowHp=false,nil,false
   self.showCursor,self.boxed,self.struck=false,nil,nil
-  self.learning,self.candidate=nil,nil
+  self.learning,self.candidate,self.order,self.roster=nil,nil,nil,nil
   self.result,self.caught,self.waterSport=nil,false,false
   self.turn,self.attempts,self.hero=1,0,nil
   self.allies,self.enemies,self.picks,self.leveled=nil,nil,nil,{}
@@ -982,7 +986,7 @@ end
 
 function Battle:update(dt)
   if not self.mode or self.mode=="done" then return end
-  local panel=self.mode=="commands" or self.mode=="moves" or self.mode=="learn" or self.mode=="restore"
+  local panel=self.mode=="commands" or self.mode=="moves"
   self.panel=math.max(0,math.min(8,self.panel+(panel and 60 or -60)*dt))
   self.age=self.age+dt
   local before=self.elapsed
@@ -1034,6 +1038,11 @@ function Battle:press(key)
     self.showCursor=true
     return
   end
+  if BattleParty.owns(self.mode) then
+    BattleParty.press(self,key,not DSMenus.partyGrid(self,self.game))
+    self.showCursor=true
+    return
+  end
   if key=="start" and self.mode=="commands" and (not self.allies or self.hero==self.allies[1])
       and DSHooks.auxiliary(self) then return end
   if self.audio and self.mode~="message" then
@@ -1071,11 +1080,6 @@ function Battle:press(key)
       return
     end
     if self.mode=="moves" and not DSHooks.moveGrid(self) then
-      if key=="down" then self.cursor=self.cursor%self.count+1
-      elseif key=="up" then self.cursor=(self.cursor-2)%self.count+1 end
-      return
-    end
-    if self.mode=="party" and not DSMenus.partyGrid(self,self.game) then
       if key=="down" then self.cursor=self.cursor%self.count+1
       elseif key=="up" then self.cursor=(self.cursor-2)%self.count+1 end
       return

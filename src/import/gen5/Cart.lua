@@ -30,6 +30,8 @@ Cart.paths = {
   "a/1/5/2", -- battlefields of every background type
   "a/1/8/2", "a/1/8/9", -- the evolution scene and the hatching of Eggs
   "a/1/0/3", "a/1/0/4", -- trades
+  "a/2/1/3", -- the teams of the Record System
+  "a/1/3/1", "a/1/7/2", -- the Xtransceiver
   "a/0/5/4", -- the shop's buying screen
   "a/0/0/4", "a/0/1/1", "a/0/7/2", -- Pokémon, battle stages, trainers
   "a/0/7/3", "a/0/7/5", -- throwing poses and animated field effects
@@ -41,6 +43,8 @@ Cart.paths = {
   "a/0/9/3", "a/1/2/6", -- trainer teams, wild encounters
   "a/0/9/0", "a/0/9/1", -- trainer quote pairs and offsets
   "a/0/0/8", "a/0/1/4", "a/0/4/9", "a/1/2/5", -- maps, textures, actors, zone events
+  "a/0/6/0", "a/1/0/8", -- field cameras and their limits
+  "a/1/0/0", -- battle party screens
   "a/0/0/9", "a/0/1/2", "a/0/4/8", -- map matrices, zone headers, actor model table
   "a/1/7/6", "a/1/7/7", "a/2/2/9", "a/2/3/0", -- buildings
   Cart.menuTables, -- machine moves and menu graphics indices from the program

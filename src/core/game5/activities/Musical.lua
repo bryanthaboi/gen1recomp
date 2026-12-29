@@ -43,14 +43,18 @@ function Musical.select(g)
   return require("src.core.game5.menu.Member").pick(g,{action=117,banned=function(mon) return not able[mon] end}) or false
 end
 
-local function dress(g,index)
-  local mon=g.player.party[index]
-  local outfit,err=Outfit.new(g.cart,mon,Records.owned(Records.state(g.player)))
-  if not outfit then return nil,err or "This Pokémon can't play Dress Up." end
+local function dressUp(g,outfit,mon)
   local track=g.track
   g:music(1108)
   require("src.core.game5.activities.Dressing").open(g,outfit,mon)
   g:music(track)
+end
+
+local function dress(g,index)
+  local mon=g.player.party[index]
+  local outfit,err=Outfit.new(g.cart,mon,Records.owned(Records.state(g.player)))
+  if not outfit then return nil,err or "This Pokémon can't play Dress Up." end
+  dressUp(g,outfit,mon)
   return outfit
 end
 
@@ -61,41 +65,55 @@ function Musical.dress(g,index)
   return outfit.count>0 and 1 or 0
 end
 
--- Member 156 entry 5. The owner reads one comment per performer, from
--- the last place to the first.
-function Musical.review(g,result,stage)
-  local top,low=0,255
-  for i=0,3 do
-    top,low=math.max(top,result.scores[i]),math.min(low,result.scores[i])
-  end
-  local function say(id,...)
-    local words={...}
-    local line=g.text:get(83,id,true):gsub("{(%x+):(%d+)}",function(kind,key)
-      if kind=="be01" then return "\f" end
-      if kind=="be00" then return "\n" end
-      return assert(words[tonumber(key)+1],"unsupported message token "..kind)
-    end)
-    g:say((line:gsub("%s+$","")))
-  end
-  say(top>=100 and 8 or low>=70 and 5 or low>=30 and 6 or 7)
-  for rank=4,1,-1 do
-    local i=result.order[rank]
-    local name=i==result.player and g.player.name or stage.trainers[i]
-    local style,score=result.styles[i],result.scores[i]
-    local word=g.text:get(75,style+4)
-    say(style==4 and 10 or 9,name,word)
-    say(score>=100 and 11 or score>=70 and 12 or score>=40 and 13 or score>=30 and 14
-      or score>=20 and 15 or 16,name,word)
-  end
-  say(17)
+-- The room behind the stage, zone 78 and member 156 of a/0/5/7. Overlay 10
+-- +0x1678 puts the player two tiles further right for each place.
+local room=78
+local function act(g,stage,entry)
+  local p=g.player
+  local at={map="zone:"..room,x=8+2*stage.player,y=12,dir="up",swift=true}
+  g.staging,g.blackHold=stage,true
+  if p.map~=at.map or p.x~=at.x or p.y~=at.y then require("src.core.game5.Story").warp(g,at) end
+  local ok,err=require("src.core.game5.script.Script").run(g,g.field:zone(at.map),entry)
+  g.blackHold=true
+  assert(ok,err)
 end
 
--- Member 156 +0x7ff hides the empty places among the visitors and lets
--- the stylist comment again.
-local seats={670,671,672,673,674,752,753,754,755,756}
-function Musical.seat(g,state)
-  for i,flag in ipairs(seats) do Lifecycle.setFlag(g,flag,Records.fan(state,i-1).type==4) end
-  Lifecycle.setFlag(g,0x146,false)
+-- +0x16c4 leads back to the lobby.
+local function lobby(g)
+  g.staging,g.blackHold=nil,true
+  require("src.core.game5.Story").warp(g,{map="zone:77",x=14,y=12,dir="up",swift=true})
+  g.blackHold=nil
+  g.field:clearAnimation()
+  Scenes.reveal(g,8)
+end
+
+local function photograph(g,state,stage,result)
+  local taken=Records.photo(stage,result,require("src.core.game5.Clock").date(g.player))
+  g.blackHold=nil
+  require("src.core.game5.activities.MusicalPhoto").open(g,taken)
+  if g:ask((g.text:get(78,3):gsub("\n"," "))) then state.photo=taken end
+end
+
+-- +0xaac: the owner's welcome, the Prop Case, the call to the stage,
+-- the show, its photo and the owner's review.
+function Musical.perform(g,state,show,index)
+  local mon=g.player.party[index]
+  local outfit,err=Outfit.new(g.cart,mon,Records.owned(state))
+  if not outfit then return err or "This Pokémon can't play Dress Up." end
+  local Performance=require("src.core.game5.activities.MusicalPerformance")
+  local stage,result
+  stage,err=Performance.new(g,state,show,Musical.title(g,show),mon,outfit)
+  if not stage then return err end
+  act(g,stage,3)
+  g.blackHold=nil
+  dressUp(g,outfit,mon)
+  act(g,stage,4)
+  g.blackHold=nil
+  result,err=Performance.play(g,state,stage)
+  if not result then return err end
+  photograph(g,state,stage,result)
+  stage.result=result
+  act(g,stage,5)
 end
 
 -- Bank 286, the texts of member 892.
@@ -170,28 +188,17 @@ function Musical.play(g,state,practice)
   end
   g:say(line(g,practice and 57 or 1))
   enter(g,practice and ways.practice or ways.show)
-  local outfit,reason=dress(g,index)
-  if not outfit then
-    Scenes.reveal(g,8)
-    return g:say(reason)
-  end
   if practice then
+    local outfit,reason=dress(g,index)
     Scenes.reveal(g,8)
-    goodbye(g)
-  else
-    local performance=require("src.core.game5.activities.MusicalPerformance")
-    local result,stage=performance.play(g,state,show,Musical.title(g,show),g.player.party[index],outfit)
-    Scenes.reveal(g,8)
-    if not result then
-      if stage then g:say(stage) end
-      return
-    end
-    Musical.seat(g,state)
-    Musical.review(g,result,stage)
-    local Photo=require("src.core.game5.activities.MusicalPhoto")
-    local taken=Records.photo(stage,result,require("src.core.game5.Clock").date(g.player))
-    Photo.open(g,taken)
-    if g:ask((g.text:get(78,3):gsub("\n"," "))) then state.photo=taken end
+    if not outfit then return g:say(reason) end
+    return goodbye(g)
+  end
+  local ok,trouble=pcall(Musical.perform,g,state,show,index)
+  lobby(g)
+  if trouble then
+    assert(ok or type(trouble)~="table",trouble)
+    g:say(tostring(trouble))
   end
 end
 
