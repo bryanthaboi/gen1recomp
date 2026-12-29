@@ -4,7 +4,7 @@ local DSContent = {}
 DSContent.NAMES = { pokemon = "dsPokemon", moves = "dsMoves", items = "dsItems",
   trainers = "dsTrainers", encounters = "dsEncounters", type_chart = "dsTypeChart",
   growth_rates = "dsGrowthRates", text = "dsText", map_songs = "dsMapSongs", icons = "dsIcons",
-  maps = "dsMaps", landmarks = "dsLandmarks" }
+  maps = "dsMaps", landmarks = "dsLandmarks", battle_anims = "dsBattleAnims" }
 DSContent.OWN = { music = true, sfx = true, cries = true, item_effects = true, evolution_methods = true,
   move_effects = true, statuses = true, ai_classes = true, sprites = true, palettes = true, font = true,
   map_scripts = function(ctx, id)
@@ -15,7 +15,7 @@ DSContent.OWN = { music = true, sfx = true, cries = true, item_effects = true, e
   end }
 DSContent.KINDS = { pokemon = "species", moves = "move", items = "item", trainers = "trainer", encounters = "map",
   type_chart = "matchup", growth_rates = "growth rate", text = "message", map_songs = "map", icons = "species",
-  maps = "map", landmarks = "landmark" }
+  maps = "map", landmarks = "landmark", battle_anims = "move" }
 local FIELDS = {
   pokemon = "id name dex index types baseStats catchRate baseExp growthRate level1Moves learnset evolutions "
     .. "tmhm spriteFront spriteBack dexEntry eggMoves genderRatio eggCycles itemCommon itemRare native",
@@ -26,6 +26,7 @@ local FIELDS = {
   encounters = { [4] = "id grass water rocks fishing native", [5] = "id grass native" },
   type_chart = "multiplier", growth_rates = "expForLevel", text = "", map_songs = "", icons = "",
   maps = "id objects signs warps weather", landmarks = "index name",
+  battle_anims = { [4] = "base seq", [5] = "base" },
 }
 function DSContent.fields(name, generation)
   local out, names = {}, FIELDS[name]

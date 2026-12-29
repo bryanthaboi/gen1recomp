@@ -265,7 +265,8 @@ local fields={
   -- the challenge that waits for itself.
   frontier={default={points=0},valid=shape({points=whole(0,9999)},{stats=keyed(0,143,whole(0,9999)),
       flags=keyed(0,35,typed("boolean")),rounds=keyed(0,6,whole(0,65534)),seed=whole(0,4294967295),
-      species=typed("table"),challenge=typed("table")}),
+      species=typed("table"),challenge=typed("table"),
+      wifi=function(v) return require("src.core.game4.frontier.Wifi").valid(v) end}),
     must="must hold 0 to 9999 points and records by number"},
   -- The Global Terminal: the Pokémon others hear about, the greeting before a
   -- wireless battle and the home on Geonet.

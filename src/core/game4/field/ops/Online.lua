@@ -17,7 +17,7 @@ local Recorder=require("src.core.game4.recorder.App")
 
 -- What the server must offer for a desk to connect: the GTS by its map, the
 -- others by what they open.
-local desks={[207]="gts"}
+local desks={[207]="gts",[265]="rooms"}
 local terminals={[2]="videos",[3]="videos",[4]="rankings",[5]="dressup",[6]="boxes"}
 local entering,desk=40,0x8005
 

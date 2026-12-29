@@ -270,6 +270,8 @@ function Game4:zoomStep(dir)
 end
 
 function Game4:naming(kind,mon,after)
+  self.buffer=nil
+  Input:reset()
   self.namingScreen=require("src.core.game4.field.Naming").new(self,kind,mon,function(name)
     self.namingScreen=nil
     after(name)
@@ -816,11 +818,16 @@ function Game4:action(key)
     end,true)
   elseif key == "z" then self:talk()
   elseif steps[key] then
-    -- Tap back to face the following Pokémon. Holding the same direction
-    -- continues walking through the partner on the next input step.
+    -- From a standstill, a short press in a new direction turns in place
+    -- like HeartGold on DS; holding continues walking once turnGrace ends,
+    -- and turning mid-walk steps immediately.
     local p,f,d=self.player,self.follower,steps[key]
-    if f and p.dir~=key and f.x==p.x+d[1] and f.z==p.z+d[2] then
-      p.dir,self.turnGrace=key,self.time+0.12
+    local standing=not (self.matTime and self.time-self.matTime<1.5/Movement.rate)
+    if p.dir~=key and standing and not Travel.riding(p) then
+      local towardFollower=f and f.x==p.x+d[1] and f.z==p.z+d[2]
+      p.dir=key
+      self.stride,self.runNext,self.bumpUntil=0,nil,nil
+      self.turnGrace=self.time+(towardFollower and 0.12 or 3/Movement.rate-1e-8)
     else self:walk(key) end
   end
 end

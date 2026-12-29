@@ -87,7 +87,7 @@ local function wait(catchId)
         -- Replace Vine Whip with Leaf Storm, keeping Leaf Blade and Cut.
         assert(b.learning.moves[3].id==22)
         press(b.cursor==3 and "z" or "right")
-      elseif b.mode=="learn" then press(b.candidate.id==348 and "z" or "x")
+      elseif b.mode=="learn" then press((b.candidate.id==348 or b.candidate.id==406) and "z" or "x")
       elseif b.mode=="moves" then
         local slot=1
         for i,m in ipairs(b.hero.moves) do

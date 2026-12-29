@@ -1,11 +1,12 @@
 -- What the Frontier keeps in p.frontier (frontier_save.c, frontier_data.c):
 --   points     Battle Points
 --   stats      the records of all five places, by the original's number
---   flags      0, 1, 13 trophies taken, 5 Battle Room, 8 to 14 a streak goes on
+--   flags      0, 1, 13 trophies taken, 4 losses at a Wi-Fi rank, 5 Battle Room, 8 to 14 a streak goes on
 --              in the Tower, 16 to 35 in the other places (Save.going)
 --   rounds     sets of seven won in a row in the Tower, by mode
 --   seed       the Tower's number of the day
 --   species    the Hall's records with each species, by kind of challenge
+--   wifi       the Wi-Fi Battle Rooms, see Wifi.lua
 --   challenge  the one that was broken off by saving. The five places share it.
 local Profile = require("src.core.game4.Profile")
 local Records = require("src.core.game4.Records")

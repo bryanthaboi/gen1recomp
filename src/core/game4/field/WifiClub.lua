@@ -181,6 +181,16 @@ local function drawBackground(self,screen)
   g.setColor(1,1,1)
 end
 
+WifiClub.background,WifiClub.drawBackground=background,drawBackground
+
+function WifiClub.icon(self,hud,time)
+  self.icons=self.icons or {}
+  local i=math.floor(time*60/16)%8
+  self.icons[i]=self.icons[i] or Art.tiles(hud.cart,"a/0/3/8",23,26+hud.frameId,2,2,{first=4*i})
+  love.graphics.setColor(1,1,1)
+  love.graphics.draw(self.icons[i],240,168)
+end
+
 local function veil(self)
   if self.shade>0 then
     love.graphics.setColor(0,0,0,math.floor(self.shade*6+0.5)/6)
@@ -206,13 +216,7 @@ function WifiClub:draw()
     local count=math.min(#self.message,math.floor(self.shown))
     while count>0 and (self.message:byte(count+1) or 0)>=128 and self.message:byte(count+1)<192 do count=count-1 end
     hud:message(self.message:sub(1,count))
-    if self.searching then
-      self.icons=self.icons or {}
-      local i=math.floor(self.searching*60/16)%8
-      self.icons[i]=self.icons[i] or Art.tiles(cart,"a/0/3/8",23,26+hud.frameId,2,2,{first=4*i})
-      g.setColor(1,1,1)
-      g.draw(self.icons[i],240,168)
-    end
+    if self.searching then WifiClub.icon(self,hud,self.searching) end
   end
   local q=self.question
   if q then

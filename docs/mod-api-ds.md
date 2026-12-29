@@ -122,7 +122,7 @@ end
 
 | Surface or feature | HeartGold · Gen 4 | Black · Gen 5 |
 | --- | --- | --- |
-| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters`, `type_chart`, `growth_rates`, `text`, `map_songs`, `music`, `sfx`, `cries`, `icons`, `commands`, `tokens`, `balls`, `item_effects`, `evolution_methods`, `move_effects`, `statuses`, `ai_classes`, [`sprites`, `palettes`, `font`](#sprites-colors-and-letters), [`map_scripts`](#map-scripts), [`maps`, `landmarks`](#maps-and-landmarks), [`render_pipelines`](#render-pipelines) | Same |
+| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters`, `type_chart`, `growth_rates`, `text`, `map_songs`, `music`, `sfx`, `cries`, `icons`, `commands`, `tokens`, `balls`, `item_effects`, `evolution_methods`, `move_effects`, `statuses`, `ai_classes`, [`sprites`, `palettes`, `font`](#sprites-colors-and-letters), [`map_scripts`](#map-scripts), [`maps`, `landmarks`](#maps-and-landmarks), [`battle_anims`](#battle-animations), [`render_pipelines`](#render-pipelines) | Same |
 | [`mod.ui`](#mod-screens) | Every widget, `push` and the list helpers | Same |
 | [`world`](#world-calls) | Every call except `replaceBlock` and `activeBlockAt` | Same |
 | `battle` | `snapshot`, limited `submit` | Same |
@@ -443,6 +443,42 @@ changed. Music goes through `map_songs`. Maps are 3D models, so there are no
 
 `landmarks` has the `name` of each place and its `index`. The spots on the town
 map are part of its picture and can't move.
+
+### Battle animations
+
+```lua
+mod.content.battle_anims:register("GROWL", { base = "LEER" })
+```
+
+- `base` gives a move the cartridge's animation of another move, sounds
+  included. The move itself stays the same. It works in both games.
+- HeartGold also takes `seq`, the rows of the cartridge's own animation script,
+  as `{ op = 5, args = { 1500 } }`. `op` is the command's number and `args` are
+  its words. `battle_anims:get("POUND").seq` shows the rows of a move. Jumps count
+  words, so a row in between moves them. A script that fails while it runs is
+  skipped and the battle goes on.
+- Black refuses `seq`. The port has no player for Black's animation scripts, and
+  a move without an animation there shows only the hit.
+
+### Registries these games don't have
+
+`mod:supports("content", name)` is false for each of these. Every registry that
+Gen 1, 2 and 3 share is there.
+
+| Registry | Where it works | Why not here |
+| --- | --- | --- |
+| `tilesets` | Gen 1 and 2 | Maps are 3D models |
+| `rom_text` | Gen 2 and 3 | `text` already reaches every message by bank and line |
+| `decorations` | Gen 2, Ruby, Sapphire and Emerald | No bedroom to decorate |
+| `battle_sprite_scales` | Gen 1 and 2 | The cartridge sets the size of a picture |
+| `constants`, `field`, `transitions` | Gen 1 and 2 | Tables of the Game Boy engine. The DS code doesn't read them |
+| `text_pointers`, `link_fields`, `rulesets` | Gen 1 | The same |
+| `audio` | Gen 1 and 2 | Deprecated. Use `music`, `sfx` and `cries` |
+| `held_items` | Gen 2 | Items keep the cartridge's held effect. `statuses` and battle hooks reach the rest |
+| `marts`, `phone_contacts`, `radio_channels`, `apricorns`, `spawns`, `fly_points` | Gen 2 | HeartGold has these systems, but the port reads them from the cartridge and its own code, as Gen 3 does with its shops and Fly spots |
+
+`mod.migrations:add` works. The `migrations` registry has nothing that runs it in
+any generation.
 
 ## Events
 

@@ -94,7 +94,7 @@ local function speak(self,id)
   if id<=5 then self.speech=DSSpeech.start(self.game) end
   if self.speech then self.speech:step(id,table.concat(self.pages,"\f")) end
   print(self,self.pages[1])
-  self.ballSound,self.cry = nil,nil
+  self.ballSound,self.cry,self.naming = nil,nil,nil
   if id==6 then self.game.audio:play(1010) end
 end
 
@@ -180,8 +180,10 @@ local function unattended(self,tick)
   if self:isPrinting() or self.waits or self.page<#self.pages then return end
   self.idle=self.idle or tick
   if self.id==37 then turn(self,function() setMode(self,"trainer",self.title.trainer) end,function() end)
-  elseif self.id==40 and tick-self.idle>=40 then
+  elseif self.id==40 and tick-self.idle>=40 and not self.naming and not self.game.namingScreen then
+    self.naming=true
     self.game:naming("player",{sprite=self.sprite},function(name)
+      self.naming=nil
       self.name,self.named = name,true
       setMode(self,"confirmName")
       local id = self.title.trainer==1 and 41 or 42

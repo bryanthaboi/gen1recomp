@@ -33,15 +33,34 @@ function Apps.useItem(g,id,switchPage)
     return
   end
   if id==450 then
-    if not require("src.core.game5.field.Ride").toggle(g) then return g:say(g.text:get(18,91)) end
+    if not require("src.core.game5.field.Ride").toggle(g) then return g:say(g.battle:msg(3,56,p.name)) end
     return
   end
   if id==447 then
-    if not require("src.core.game5.field.Fishing").use(g) then g:say(g.text:get(18,91)) end
+    if not require("src.core.game5.field.Fishing").use(g) then g:say(g.battle:msg(3,56,p.name)) end
     return
   end
   if id==442 then return require("src.core.game5.menu.TownMap").open(g) end
   if id==465 then return require("src.core.game5.Recorder").open(g) end
+  if id==94 then
+    local Moves=require("src.core.game5.field.Moves")
+    if not Moves.open(g) then return g:say(g.battle:msg(3,56,p.name)) end
+    Inventory.remove(p,id)
+    g:say(g.battle:msg(3,63,p.name,g.text:get(54,id)))
+    return Moves.scent(g)
+  end
+  if id==466 then
+    if #p.party==0 then return end
+    g.usingPotion=true
+    local index=choose(g,"party")
+    switchPage(g)
+    g.usingPotion=nil
+    local mon=index and p.party[index]
+    if not mon then return end
+    if not require("src.core.game5.Progression").bloom(g,mon) then return g:say(Inventory.say(data,81)) end
+    g.audio:cry(mon.id)
+    return g:say(Inventory.say(data,166,g.battle:label(mon)))
+  end
   if id==78 then return require("src.core.game5.Services").escape(g) end
   local Repel=require("src.core.game5.Repel")
   if Repel.isItem(id) then return Repel.use(g,id) end
@@ -72,7 +91,7 @@ function Apps.open(g,choice,switchPage)
     local slot=choose(g,"party")
     local index=g.cursor
     switchPage(g)
-    if slot=="more" then return require("src.core.game5.menu.Services").party(g,index) end
+    if slot=="more" then return require("src.core.game5.menu.Services").party(g,index,switchPage) end
     if slot and slot>1 then
       local ok,reason=Party.swap(p,1,slot)
       if not ok then g:say(reason) end

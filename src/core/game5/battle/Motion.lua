@@ -101,7 +101,7 @@ local function moveView(b,from,e,t)
   local multi=Motion.isMulti(b)
   local rest=multi and Camera.teamAction or Camera.action
   if length==0 then return Camera.pan(from,rest,t,7) end
-  local id=e.move.id
+  local id=Timing.shown(e)
   local target=focusSource[id] and e.source or e.target
   local view
   if multi then
@@ -205,7 +205,7 @@ local function hitTarget(e,mon)
 end
 
 local function movePose(p,e,mon,back,t)
-  local id=e.move.id
+  local id=Timing.shown(e)
   local dt=t-floor(Timing.start(e)*60+0.5)
   local dir=back and 1 or -1
   if e.source==mon then
@@ -313,7 +313,7 @@ function Motion.actor(b,mon,back,camera,compact,slotIndex,slotCount)
   elseif e.move and not b.p.noScene and t>=0 then
     -- In the close-up the billboard feet sit slightly above the centre
     -- of the projected platform, most visibly for back-facing sprites.
-    local focus=focusSource[e.move.id] and e.source or e.target
+    local focus=focusSource[Timing.shown(e)] and e.source or e.target
     if not multi and focus==mon then
       local u=back and Motion.ramp((camera.heroX-62)/57) or Motion.ramp((unit-14.6)/7.25)
       local lift=u*(back and 10 or 3)
