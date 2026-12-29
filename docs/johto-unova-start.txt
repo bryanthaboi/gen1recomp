@@ -5,9 +5,10 @@ Open the launcher
 1. Install LÖVE 11.5. Extract the Johto-Unova package and open the
    launcher (or open Johto-Unova.love with LÖVE 11.5).
 2. In Games, choose HeartGold, SoulSilver or Black. Drop your .nds file
-   on the launcher or use the file picker. Use the untrimmed English
-   release of HeartGold (IPKE, 128 MiB), SoulSilver (IPGE, 128 MiB) or
-   Black (IRBO, 256 MiB). Supply each cartridge separately.
+   on the launcher or use the file picker. Use the untrimmed
+   US HeartGold (128 MiB), European English SoulSilver (Rev 10,
+   128 MiB) or English Black (256 MiB). The US SoulSilver does not
+   work yet. Supply each cartridge separately.
 3. Click the cartridge to play once the import finishes. If you have
    an older incomplete cache, import the ROM once more.
 

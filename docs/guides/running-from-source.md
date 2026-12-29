@@ -12,12 +12,14 @@ then `love .` for later launches.
 
 For [HeartGold](../heartgold.md), use a raw US Nintendo DS dump
 with `love . --game=heartgold --rom="/path/to/HeartGold.nds"`. Once imported,
-`love . --game=heartgold` opens the title directly.
+`love . --game=heartgold` opens the title directly. [SoulSilver](../soulsilver.md)
+works the same way with `--game=soulsilver` and a European English SoulSilver
+dump.
 
 For [Black](../black.md), run `love . --game=black --rom="/path/to/Black.nds"`
 with the English USA/Europe cartridge. Later launches need only
 `love . --game=black`. Campaign progression is still in progress; see the
-[playtest notes](../black-testing.md). Both games support [DS mods](../mod-api-ds.md).
+[playtest notes](../black-testing.md). All three games support [DS mods](../mod-api-ds.md).
 
 ## The `baseroms/` drop folder
 

@@ -29,7 +29,7 @@ function Event.start(cart,mons,map,x,z,dir,opts)
   -- The starter is in a Box, and what is noted about it stays.
   p.party,p.level,p.experience,p.maxHp,p.hp,p.pp=mons,5,135,20,20,{}
   require("src.core.game4.battle.Roster").prepare(cart,p)
-  p.map,p.x,p.z,p.dir=map,x,z,dir
+  p.version,p.map,p.x,p.z,p.dir=cart.version,map,x,z,dir
   for id,on in pairs(opts and opts.flags or {}) do p.flags[tostring(id)]=on end
   for id,value in pairs(opts and opts.vars or {}) do p.vars[tostring(id)]=value end
   local r
