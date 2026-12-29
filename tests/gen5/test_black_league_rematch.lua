@@ -65,13 +65,51 @@ visit("zone:137",31,50)
 
 -- Member 286 entry 2 advances the leader by two tiles. A new visit
 -- must start from the map record, while a reload keeps the moved pose.
-local function transport()
-  visit("zone:143",15,26)
-  T.eq(assert(g.field:objectAt(p,15,6)).id,0,"fresh visit restores Marshal")
+local function up(n)
+  for _=1,n do g:walk("up") settle() end
+end
+local function failedEntry()
+  local x,y,rail=p.x,p.y,p.rail
+  local reset
+  -- Fail after the local reset, before the room has initialized.
+  g.cart=setmetatable({member=function(_,archive,index)
+    if archive=="a/0/5/7" and index==287 then
+      reset=g.field:objectAt(p,15,6).id==0
+      error("missing room setup")
+    end
+    return cart:member(archive,index)
+  end},{__index=cart})
   g:walk("up")
+  for _=1,120 do
+    if g.scriptError then break end
+    g:step(1/60)
+  end
+  g.cart=cart
+  assert(reset and g.scriptError and g.scriptError:find("missing room setup",1,true))
+  g.scriptError=nil
   settle()
+  T.check(p.map=="zone:137" and p.x==x and p.y==y and p.rail==rail,"failed visit returns to ramp")
+  local leader=p.services.objects["zone:143"][0]
+  T.check(leader.x==15 and leader.y==8 and leader.dir=="down","failed visit restores previous pose")
+end
+local function transport(retry)
+  local room=League.rooms[4]
+  g:place({map="zone:137",x=room.joint.x,y=room.joint.y,dir="up"})
+  for _=1,8 do
+    if type(g.field:step(p,"up"))=="table" then break end
+    up(1)
+  end
+  assert(p.rail==room.rail and g.field:step(p,"up").map==room.map)
+  if retry then failedEntry() end
+  up(1)
+  T.check(p.map==room.map and p.x==15 and p.y==29 and not p.rail,"room doorway landing")
+  T.eq(assert(g.field:objectAt(p,15,6)).id,0,"fresh visit restores Marshal")
+  up(4)
   T.check(p.x==15 and p.y==12 and p.vars[0x4000]==1,"room transport")
   T.eq(assert(g.field:objectAt(p,15,8)).id,0,"Marshal advances once")
+  up(3)
+  T.check(p.x==15 and p.y==9 and p.dir=="up" and g.field:objectAt(p,p.x,p.y-1).id==0,
+    "unobstructed approach facing Marshal")
 end
 transport()
 g:quickSave()
@@ -79,7 +117,15 @@ assert(g.hint=="Game saved",g.hint)
 g:quickLoad()
 assert(g.player~=p and g.hint=="Game loaded",g.hint)
 p=g.player
-T.check(p.vars[0x4000]==1 and g.field:objectAt(p,15,8).id==0,"reload retains transport and pose")
+T.check(p.vars[0x4000]==1 and p.y==9 and g.field:objectAt(p,15,8).id==0,"reload retains transport and pose")
+
+local function revisit()
+  -- An unrelated actor in the entrance hall also uses index zero.
+  p.services.objects["zone:136"]={[0]={x=30,y=48,dir="down"}}
+  transport(true)
+  local guard=p.services.objects["zone:136"][0]
+  T.check(guard.x==30 and guard.y==48 and guard.dir=="down","unrelated actor survives retry")
+end
 
 local opponents={
   {563,"563,593,478,426,623,609"},
@@ -89,9 +135,7 @@ local opponents={
 }
 for i,room in ipairs(League.rooms) do
   if room.zone==143 then
-    transport()
-    for _=1,3 do g:walk("up") settle() end
-    T.check(p.x==15 and p.y==9,"unobstructed approach on the next visit")
+    revisit()
   else
     visit(room.map,room.leader.x,room.leader.y+1)
   end

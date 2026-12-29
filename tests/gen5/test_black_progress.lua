@@ -7,6 +7,7 @@
 -- tower exit, Fly landing in Nimbasa, castle return and Route 9
 -- arrival, Opelucid Center exit, eighth Gym exit and League approach are also accepted.
 -- The League stairs and the throne room before the encounter can resume the ending.
+-- An earned first-clear copy from this driver starts the postgame checks only.
 local checkpoint,rom=os.getenv("BLACK_CHECKPOINT"),os.getenv("BLACK_ROM")
 if not rom then return end
 love=require("tests.love_stub")
@@ -223,6 +224,36 @@ local input={
   fought=fought,awaitMode=awaitMode,reopen=reopen,setTraining=function(active) training=active end,
   battleKeys=function(choose) battleKey=choose end,
 }
+if checkpoint and g.player.postgame then
+  -- The second ending commits before the credits and omits the demo.
+  local parts,automatic={},nil
+  local slot="saves/black/slot1.lua"
+  creditsTick=function(host)
+    local scene=assert(host.credits)
+    if scene.part~=parts[#parts] then
+      parts[#parts+1]=scene.part
+      assert(not host:quickSaveAllowed() and host.player.credits==2)
+      if scene.part=="credits" then automatic=assert(love.filesystem.read(slot)) end
+    end
+    if scene.part=="end" and scene.phase=="wait" then press("z") else tick() end
+  end
+  require("tests.support.black_post_clear")(g,input)
+  creditsTick=nil
+  assert(table.concat(parts,",")=="credits,end" and not g.credits)
+  assert(g.player.map=="bedroom" and automatic and love.filesystem.read(slot)==automatic)
+  reopen()
+  local p=g.player
+  assert(love.filesystem.read(slot)==automatic and p.credits==2 and p.postgame and p.flags[0x97b])
+  assert(p.map=="bedroom" and p.x==5 and p.y==6 and p.dir=="down")
+  local log=p.services.postgame.hallOfFame
+  assert(#log==1 and log[1].entry==1 and #log[1].party==#p.party)
+  for i,m in ipairs(p.party) do
+    assert(m.hp==m.maxHp and log[1].party[i].id==m.id and log[1].party[i].level==m.level)
+  end
+  check("Second credits and Hall of Fame Continue")
+  g:reset()
+  return
+end
 local function castle()
   local parts,automatic={},nil
   local slot="saves/black/slot1.lua"
