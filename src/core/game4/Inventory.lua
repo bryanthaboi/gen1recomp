@@ -230,7 +230,7 @@ local function opinion(cart,id,record)
 end
 function Inventory.regard(cart,p,id,record)
   local points=opinion(cart,id,record)
-  if points then battleRoster().befriend(cart,p,record,points,moods[id]) end
+  if points then battleRoster().befriend(cart,p,record,points,moods[id],"item") end
 end
 
 -- CalcMonExpToNextLevel and what follows from it. A fainted Pokémon gets up

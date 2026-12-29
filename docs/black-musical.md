@@ -72,7 +72,6 @@ Your saves stay separate from the imported files.
   that the owner gives for playing one with friends.
 * The birthday Prop needs the birthday stored in the DS itself, which a
   save here does not have.
-* The stage leaves out blinking and screen fades.
 * Downloadable Musical shows and external background installers are
   unsupported. See [C-Gear and Pokédex backgrounds](black-skins.md).
 

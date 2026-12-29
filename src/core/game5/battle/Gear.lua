@@ -1,5 +1,6 @@
 -- Held effects and species modifiers. Choice is volatile, scoped to one
 -- stay on the field. Only actual item consumption changes the party.
+local DSHooks=require("src.mods.DSHooks")
 local Gear={}
 local floor=math.floor
 
@@ -13,7 +14,7 @@ end
 
 function Gear.item(b,mon)
   if not mon.item or mon.item==0 or Gear.ability(b,mon)==103 then return end
-  return b.data:item(mon.item)
+  return DSHooks.held(mon,b.data:item(mon.item))
 end
 
 local function choice(b,mon)

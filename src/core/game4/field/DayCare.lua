@@ -1,6 +1,8 @@
 -- The Route 34 Day Care, after get_egg.c and scrcmd_daycare.c. p.daycare.mons
 -- holds up to two ordinary records, oldest first, each counting its steps.
 -- p.daycare.egg is the personality of an Egg waiting to be collected.
+local DSHooks=require("src.mods.DSHooks")
+local Runtime=require("src.mods.Runtime")
 local Actors = require("src.core.game4.Actors")
 local Binary = require("src.import.gen5.Binary")
 local Egg = require("src.core.game4.field.Egg")
@@ -147,7 +149,7 @@ local function groups(cart,record)
 end
 
 -- The chance in 100 of an Egg every 256 steps.
-function DayCare.compatibility(cart,p)
+local function chance(cart,p)
   local a,b=p.daycare.mons[1],p.daycare.mons[2]
   if not a or not b then return 0 end
   local a1,a2=groups(cart,a)
@@ -159,6 +161,11 @@ function DayCare.compatibility(cart,p)
   if a1~=b1 and a1~=b2 and a2~=b1 and a2~=b2 then return 0 end
   if a.species==b.species then return strangers and 70 or 50 end
   return strangers and 50 or 20
+end
+
+function DayCare.compatibility(cart,p,step)
+  local a,b=p.daycare.mons[1],p.daycare.mons[2]
+  return DSHooks.compatibility(p,a,b,chance(cart,p),a and b and a.species==b.species,step)
 end
 
 -- An Everstone passes on its holder's nature about half of the time.
@@ -183,7 +190,7 @@ function DayCare.step(cart,p,random)
   if not care then return false end
   for _,record in ipairs(care.mons) do record.boarded=record.boarded+1 end
   if care.egg or #care.mons<2 or care.mons[2].boarded%256~=255 then return false end
-  if DayCare.compatibility(cart,p)<=floor(random(0,65535)*100/65535) then return false end
+  if DayCare.compatibility(cart,p,true)<=floor(random(0,65535)*100/65535) then return false end
   local egg=personality(p,random)
   if egg==0 then return false end
   care.egg=egg
@@ -287,10 +294,11 @@ function DayCare.give(cart,p,random)
   random=random or math.random
   if not p.daycare.egg or #p.party>=6 then return end
   local species,mother,father=parents(cart,p)
-  local egg=Egg.give(cart,p,species)
+  local compatibility=Runtime.wants("breeding.egg_created") and select(2,DayCare.compatibility(cart,p))
+  local egg=Egg.make(cart,p,species)
   egg.pid=worldwide(p)
   local bred=egg.species==species
-  egg.gender=Identity.gender(cart,egg.species,egg.pid)
+  egg.gender=Identity.decide(cart,egg.species,egg.pid,1)
   egg.form=bred and mother.form or nil
   egg.ivs={}
   for i=1,6 do egg.ivs[i]=random(0,31) end
@@ -300,6 +308,7 @@ function DayCare.give(cart,p,random)
   egg.hp,egg.maxHp=nil,nil
   Roster.prepare(cart,p)
   DayCare.forget(p)
+  DSHooks.eggCreated(p,egg,mother,father,compatibility or nil)
   return egg
 end
 

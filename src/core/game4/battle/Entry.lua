@@ -3,6 +3,7 @@
 -- after every move, too: each has all Pokémon in it, the fastest first, before
 -- the next one begins. Every Pokémon says each thing once for as long as it is
 -- out. mon.volatile.known has what it has said.
+local DSHooks=require("src.mods.DSHooks")
 local Abilities = require("src.core.game4.battle.Abilities")
 local Ailments = require("src.core.game4.battle.Ailments")
 local Binary = require("src.import.gen5.Binary")
@@ -271,7 +272,7 @@ local steps={
   shape,
   -- Amulet Coin and Luck Incense count for the whole battle, whoever holds them.
   function(c,mon)
-    if mon.holds and mon.holds.effect==58 then c.battle.lucky=true end
+    if (DSHooks.held(mon,mon.holds,58) or {}).effect==58 then c.battle.lucky=true end
   end,
   shake,
   function(c,mon) HeldItems.look(c,mon) end,

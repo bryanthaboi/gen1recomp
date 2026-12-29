@@ -1,5 +1,6 @@
 -- Who goes first: the speed that counts, and what comes before speed
 -- (CheckSortSpeed and SortMonsBySpeed).
+local DSHooks=require("src.mods.DSHooks")
 local Abilities = require("src.core.game4.battle.Abilities")
 local Field = require("src.core.game4.battle.Field")
 local HeldItems = require("src.core.game4.battle.HeldItems")
@@ -22,7 +23,8 @@ function Order.speed(battle,mon)
   if weather=="rain" and ability==Abilities.SWIFT_SWIM or weather=="sun" and ability==Abilities.CHLOROPHYLL then
     speed=speed*2
   end
-  if mon.holds and heavy[mon.holds.effect] then speed=floor(speed/2) end
+  local held=DSHooks.held(mon,mon.holds)
+  if held and heavy[held.effect] then speed=floor(speed/2) end
   if Holding.has(mon,115) then speed=floor(speed*15/10) end -- Choice Scarf
   if Holding.has(mon,102) and mon.species==DITTO then speed=speed*2 end -- Quick Powder
   if ability==Abilities.QUICK_FEET and mon.status then speed=floor(speed*15/10)
