@@ -2,6 +2,8 @@ local Ids=require("src.mods.UnifiedIds")
 local copy=require("src.mods.Merge").deepCopy
 local Records={}
 local banks={species=70,item=54,move=203}
+local character=require("src.core.game5.Text").character
+local male,female=character(0x246d),character(0x246e)
 
 -- Resolve only the IDs actually seen by the player, using the same
 -- English message banks as the cartridge's species, bag and move menus.
@@ -16,7 +18,7 @@ function Records.lookup(game,kind,number)
   end
   local row=cache[kind][number]
   if not row then
-    local name=text:get(banks[kind],number)
+    local name=text:get(banks[kind],number):gsub(male,"♂"):gsub(female,"♀")
     row={name=name,id=Ids.spell(name)}
     cache[kind][number]=row
   end
