@@ -1,6 +1,9 @@
 local State = {}
 
-local STATUS = { deposit = true, exchange = true }
+local STATUS = { gts = { deposit = true, exchange = true }, talk = { talk = true } }
+
+-- Who may be met again.
+State.PARTNERS = 30
 
 local function hex(value, length)
   return type(value) == "string" and #value == length and not value:find("[^0-9a-f]")
@@ -15,9 +18,9 @@ function State.wanted(want)
     and whole(want.min, 1, 100) and whole(want.max, want.min, 100)
 end
 
-local function held(gts, member)
-  return type(gts) == "table" and hex(gts.op, 32) and STATUS[gts.kind] == true and member(gts.mon) == true
-    and (gts.kind == "exchange" or State.wanted(gts.wanted)) and (gts.listed == nil or gts.listed == true)
+local function held(slot, gts, member)
+  return type(gts) == "table" and hex(gts.op, 32) and STATUS[slot][gts.kind] == true and member(gts.mon) == true
+    and (gts.kind ~= "deposit" or State.wanted(gts.wanted)) and (gts.listed == nil or gts.listed == true)
 end
 
 function State.valid(value, member)
@@ -25,7 +28,19 @@ function State.valid(value, member)
   if (value.player ~= nil or value.token ~= nil) and not (hex(value.player, 16) and hex(value.token, 32)) then
     return false
   end
-  if value.gts ~= nil and not held(value.gts, member) then return false end
+  for slot in pairs(STATUS) do
+    if value[slot] ~= nil and not held(slot, value[slot], member) then return false end
+  end
+  if value.partners ~= nil then
+    if type(value.partners) ~= "table" or #value.partners > State.PARTNERS then return false end
+    for key, one in pairs(value.partners) do
+      if not whole(key, 1, #value.partners) or type(one) ~= "table" or not hex(one.pair, 32)
+          or type(one.name) ~= "string" or #one.name > 48 or not whole(one.look, 0, 15)
+          or not whole(one.trades, 1, 9999) then
+        return false
+      end
+    end
+  end
   if value.owed ~= nil then
     if type(value.owed) ~= "table" then return false end
     for key, op in pairs(value.owed) do

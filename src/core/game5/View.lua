@@ -148,6 +148,18 @@ end
 
 View.frame=frame
 
+function View.lines(g,lines,x,y,limit)
+  for i,s in ipairs(lines) do
+    if limit then
+      s=s:gsub("[^\128-\191][\128-\191]*",function(c)
+        limit=limit-1
+        return limit>=0 and c or ""
+      end)
+    end
+    g.font:draw(s,x,y+(i-1)*16,{color=ink,shadow=shadow})
+  end
+end
+
 function View.system(g,lines)
   local speaker=g.speaker
   g.speaker="system"
@@ -473,6 +485,7 @@ local function screen(g,index)
   if m=="testResult" then return require("src.core.game5.script.Institute").draw(g,index) end
   if m=="cruise" then return require("src.core.game5.field.Cruise").draw(g,index) end
   if m=="drawbridge" then return require("src.core.game5.field.Drawbridge").draw(g,index) end
+  if g.stage and m~="services" then return g.stage.screen.stage(g,index) end
   if g.evolution and m~="services" then
     return require("src.core.game5.Evolution").draw(g,index,{message=message,confirmation=confirmation})
   end
