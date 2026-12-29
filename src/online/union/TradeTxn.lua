@@ -664,7 +664,7 @@ function Txn:recheck()
   local list = self.adapter:listFor(m.ref)
   if not (list and list[m.ref.index]) then return false, "capacity" end
   if self.adapter:canonicalAt(m.ref) ~= m.half.source then return false, "changed" end
-  local ok, code = self.adapter:validate(self.model.peer and self.model.peer.final)
+  local ok, code = self.adapter:validate(self.model.peer and self.model.peer.final, m.ref)
   if not ok then return false, code end
   return true
 end

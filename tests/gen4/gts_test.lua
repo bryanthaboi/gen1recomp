@@ -68,6 +68,17 @@ do
     eq(again and again.pid,one.pid,"as the same one")
     eq(again and again.ot,one.ot or p.name,"with its Trainer")
   end
+  local Mail=require("src.core.game4.Mail")
+  Mail.give(p.party[2],Mail.kenya(cart))
+  no(2,nil)
+  local again=cargo:open(cargo:pack(p.party[2]))
+  check(again and Mail.same(again.mail,Mail.kenya(cart)),"a letter goes along")
+  while #p.party<6 do p.party[#p.party+1]=mon(20) end
+  local room,why=cargo:space(137)
+  check(room==false and why=="mail" and cargo:space(1),"and needs a place in the party")
+  while #p.party>4 do table.remove(p.party) end
+  check(cargo:space(137),"when there is one it may come")
+  Mail.strip(p.party[2])
   local bad=cargo:pack(p.party[1])
   bad.species=9999
   check(not cargo:open(bad),"no such species is taken in")

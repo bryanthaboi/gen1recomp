@@ -150,7 +150,7 @@ local EVERY = {
     cute = 3, smart = 4, tough = 5, sheen = 6, ball = 500, item = 234 },
   black = { pid = 0xF2345679, otId = 9, otSecret = 65535, otName = "KAZ", otGender = 1, language = 3, nickname = "Smoky",
     metOn = { 10, 9, 18 }, metLocation = 60001, metLevel = 1, eggOn = { 10, 9, 17 }, eggLocation = 30002, origin = 21,
-    fateful = true, pokerus = true, shiny = true, nature = 7, item = 234, form = 1, ability = 120, abilitySlot = 1,
+    fateful = true, pokerus = 0x43, shiny = true, nature = 7, item = 234, form = 1, ability = 120, abilitySlot = 1,
     evs = { 1, 2, 3, 4, 5, 6 }, ivs = { 31, 1, 2, 3, 4, 5 }, iv = 31, ball = 25 },
 }
 for version, extra in pairs(EVERY) do
@@ -166,6 +166,73 @@ for version, extra in pairs(EVERY) do
     for key, value in pairs(got and sent or {}) do
       T.eq(TradeConvert.canonical({ got[key] }), TradeConvert.canonical({ value }), version .. ": " .. key .. " survives a trade")
     end
+  end
+end
+
+local LETTER = {
+  heartgold = { kind = 2, author = "KAZ", gender = 0, otId = 9, icons = { { species = 25, form = 0 }, { species = 1, form = 0, egg = true } },
+    messages = { { bank = 1, number = 7, words = { 2060, 65535 } }, { bank = 0, number = 65535, words = { 65535, 65535 } },
+      { bank = 2, number = 1, words = { 41, 65535 } } } },
+  black = { kind = 2, author = "KAZ", gender = "girl", trainer = 9,
+    lines = { { 5, 6, 65535, 65535 }, { 0, 7, 3, 65535 }, { 5, 8, 65535, 65535 } }, word = 12 },
+}
+local function with(version, change)
+  local letter = Project.copy(LETTER[version])
+  if change then change(letter) end
+  return MAKE[version](25, { item = 139, mail = letter })
+end
+if real.black then
+  local Learn = require("src.online.xgen.Datasets").learnable
+  for _, row in ipairs({ { 19, 15, true }, { 19, 57, false }, { 128, 70, true }, { 128, 528, true }, { 16, 19, true }, { 16, 528, false },
+    { 495, 555, false }, { 128, 15, false }, { 130, 127, true } }) do
+    T.eq(Learn(real.black, row[1], row[2], 50) and true or false, row[3], ("black: %d and machine move %d"):format(row[1], row[2]))
+  end
+end
+for version, letter in pairs(LETTER) do
+  if real[version] then
+    local _, got = trade(version, version, with(version), version .. ", a letter")
+    T.check(got and got.item == 139 and TradeConvert.canonical(got.mail) == TradeConvert.canonical(letter), version .. ": the letter comes along")
+    local _, blank = trade(version, version, MAKE[version](25, { item = 139 }), version .. ", Mail without a letter")
+    T.check(blank and blank.mail and blank.mail.author == "", version .. ": a blank one too")
+    local g = game(version, MAKE[version](19))
+    local to = Txn.newAdapter(g, version)
+    local p, box = g.player, version == "heartgold" and { where = "box", index = 1 } or { where = "box", box = 1, index = 1 }
+    local stored = MAKE[version](19)
+    if version == "heartgold" then stored.pcSlot = 1 p.box = { stored } else p.boxes = p.boxes or {} p.boxes[1] = { stored } end
+    local final = Model.convert(version, version, to:pack(with(version))).final
+    p.mailbox = {}
+    for i = 1, 20 do p.mailbox[i] = Project.copy(letter) end
+    local ok, why = to:validate(final, box)
+    T.check(not ok and why == "mailbox_full", version .. ": a full Mailbox takes no letter")
+    T.check(to:validate(final, { where = "party", index = 2 }), version .. ": the party doesn't need it")
+    p.mailbox[20] = nil
+    T.check(to:validate(final, box), version .. ": with room it may go to a Box")
+    to:put(box, to:native(final))
+    local mon = to:listFor(box)[1]
+    local last = p.mailbox[#p.mailbox]
+    T.check((mon.species or mon.id) == 25 and mon.item == nil and mon.mail == nil and #p.mailbox == 20 and last.author == "KAZ",
+      version .. ": there the letter goes to the PC")
+    T.check(saveOk(version, g), version .. ": the save stays valid")
+    for what, change in pairs({
+      ["another kind"] = function(l) l.kind = 3 end,
+      ["a long name"] = function(l) l.author = "CALL ME NOW" end,
+      ["a name with a control sign"] = function(l) l.author = "A\nB" end,
+      ["a word that is text"] = function(l) if l.lines then l.lines[1][2] = "hi" else l.messages[1].words[1] = "hi" end end,
+      ["a sentence that isn't one"] = function(l) if l.lines then l.lines[1][1] = 9 else l.messages[1].bank = 9 end end,
+    }) do
+      local bad = Project.copy(final)
+      change(bad.mail)
+      T.check(not to:validate(bad), version .. ": turns away " .. what)
+    end
+    local bad = Project.copy(final)
+    bad.item = 1
+    T.check(not to:validate(bad), version .. ": and a letter without its Mail")
+  end
+end
+if real.black and real.heartgold then
+  for from, into in pairs({ heartgold = "black", black = "heartgold" }) do
+    local out = Model.convert(from, into, Txn.newAdapter(game(from, with(from)), from):pack(with(from)))
+    T.check(not out.ok and out.blocks[1].code == "mail", from .. " to " .. into .. ": the Mail has to come off")
   end
 end
 

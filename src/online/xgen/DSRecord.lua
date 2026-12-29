@@ -6,11 +6,12 @@ local CONTEST = { "cool", "beauty", "cute", "smart", "tough", "sheen" }
 local UNOWN, SHAYMIN = 201, 492
 -- include/constants/items.h:281
 local LAST_COMMON_BALL = 12
+local DREAM_BALL = 25
 local POKERUS_CURED = 16
 
 local KEEP = {
-  [4] = { "metDate", "metTerrain", "eggLocation", "eggDate", "metGame", "ribbons", "shinyLeaves", "markings" },
-  [5] = { "metLocation", "metOn", "origin", "eggLocation", "eggOn" },
+  [4] = { "metDate", "metTerrain", "eggLocation", "eggDate", "metGame", "ribbons", "shinyLeaves", "markings", "mail" },
+  [5] = { "metLocation", "metOn", "origin", "eggLocation", "eggOn", "mail", "ability" },
 }
 
 -- src/wireless_trade_select_mon.c:2125
@@ -195,7 +196,7 @@ end
 function DSRecord.ball(ball, generation)
   ball = tonumber(ball) or Policy.ITEM_POKE_BALL
   local held = generation == 4 or ball <= LAST_COMMON_BALL
-  if generation == 5 then held = require("src.core.game5.battle.Balls").valid(ball) end
+  if generation == 5 then held = ball >= 1 and ball <= DREAM_BALL end
   return held and ball or Policy.ITEM_POKE_BALL
 end
 
