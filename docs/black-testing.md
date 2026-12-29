@@ -125,6 +125,11 @@ shortcut directly from source and packaged builds.
   `RECOMP → UNOVA` tools (Mic Test, read-only Donor Check, local C-Gear
   cards, Dream Match practice), API 3 mod lifecycle hooks, field
   geometry, scripts, trainer records and battle rules.
+* **Import checks.** Fresh imports include the eighth Gym models and
+  first credits resources. Older imports can still launch. Missing or
+  damaged resources return a re-import message when requested. These
+  checks cover data loading only. The eighth Gym and credits playback
+  remain unverified in the campaign.
 * **Packaging checks.** Standard desktop packaging (`build_black.py`,
   `build_johto_unova.py`, `pack_love.sh`) and Android APK staging and
   assembly (`build_johto_unova_android.py`) passed static verification

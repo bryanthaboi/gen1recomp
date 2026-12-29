@@ -72,12 +72,17 @@ T.check(Contract.isReady("black") and fs.read(marker)==v4, "Musical lookup prese
 local lifts, street = "a/1/3/8", "a/1/8/6"
 local switches = "a/1/5/3"
 local cannon, coaster = "a/1/2/1", "a/1/0/7"
+local dragons = "a/1/6/2"
+local credits, creditTables = "a/2/2/0", "credits_tables"
 local fieldErrors = {
   [lifts] = "Missing or damaged lift data. Please re-import Black.",
   [street] = "Missing or damaged street data. Please re-import Black.",
   [switches] = "Missing or damaged Gym switch data. Please re-import Black.",
   [cannon] = "Missing or damaged cannon data. Please re-import Black.",
   [coaster] = "Missing or damaged coaster data. Please re-import Black.",
+  [dragons] = "Missing or damaged dragon puzzle data. Please re-import Black.",
+  [credits] = "Missing or damaged credits data. Please re-import Black.",
+  [creditTables] = "Missing or damaged credits data. Please re-import Black.",
 }
 for path, message in pairs(fieldErrors) do
   T.raises(function() Cart.cached():archive(path) end, message, "old cache missing "..path)
@@ -188,6 +193,16 @@ if rom then
     T.raises(function() Cart.cached():archive(path) end, fieldErrors[path], "short trajectory "..path)
     fs.write(file, original)
   end
+  local puzzle = cached:archive(dragons)
+  T.eq(puzzle.count, 19, "dragon puzzle model and animation count")
+  for i, size in ipairs({8868,9012,8560,26892,1476,1476,1476,1476,2120,2120,2120,2120,
+    312,312,312,312,976,200,972}) do
+    T.eq(#puzzle.member(i-1), size, "dragon puzzle member size "..(i-1))
+  end
+  T.eq(cached:archive(credits).count, 13, "credits archive")
+  T.eq(#cached:member(credits,1), 432*16, "staff roll timeline")
+  T.eq(#cached:member(creditTables,0), 7*24, "staff roll camera records")
+  T.eq(#cached:member(creditTables,1), 4, "staff roll color records")
   local crowd = cached:archive(street)
   T.eq(crowd.count, 7, "street table count")
   local zones = Binary.reader(crowd.member(5))
@@ -198,10 +213,11 @@ if rom then
     local file = prefix .. Cart.fileFor(path)
     local original = fs.read(file)
     local chunks, reader = Binary.sections(original, "NARC")
-    -- Break a middle model signature or shorten a street table in the FAT.
+    -- Break a Nitro signature or shorten a raw table in the FAT.
     -- Preserve both the archive length and the declared member count.
     local entry = chunks.BTAF.offset + 12 + 8
-    local offset = path == street and entry + 4 or chunks.GMIF.dataOffset + reader.u32(entry)
+    local rawTable = path == street or path == credits or path == creditTables
+    local offset = rawTable and entry + 4 or chunks.GMIF.dataOffset + reader.u32(entry)
     fs.write(file, original:sub(1, offset) .. string.char((reader.u8(offset)-1)%256) .. original:sub(offset+2))
     local retry = Cart.cached()
     T.raises(function() retry:archive(path) end, message, "damaged member in "..path)

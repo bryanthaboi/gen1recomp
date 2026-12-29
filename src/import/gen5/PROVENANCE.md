@@ -66,6 +66,21 @@ in members 0–30 and trajectories in 31–38. Fresh imports and first access
 check each Nitro signature and declared size, plus the byte length of
 each raw trajectory. Older caches can launch without either archive.
 
+The eighth Gym reads its dragon puzzle from `a/1/6/2`. Members 0–3 and
+16 are models, 4–15 are joint animations, 17 is a texture pattern and
+18 is a texture animation. Check availability before starting the puzzle.
+Older caches can still launch and players can re-import Black once to
+add the archive without changing their saves.
+
+The first credits use `a/2/2/0`. IRBO overlay 181 reads the timeline from
+member 1, the animated model from 6–8 and the text palette from 12.
+The derived `credits_tables` archive stores only seven camera poses from
+offset 0x1744 and two text colors from 0x15a0 in that overlay. Messages
+come from bank 177 of `a/0/0/2`. The interlude uses scene 7 in `a/1/6/0`
+and the final screen uses members 2, 3 and 5 of `a/2/2/0`. Older caches
+can launch. Check all three parts before playback and ask the player to
+re-import Black if these resources are missing or damaged.
+
 Run `luajit tests/gen5/test_black_cache.lua` for the synthetic cache checks.
 Set `BLACK_ROM` to a verified player dump to also run the extraction worker
 entry point with in-memory channels and compare every output to its source.

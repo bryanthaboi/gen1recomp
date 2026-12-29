@@ -46,7 +46,11 @@ local props, joints = "a/0/4/5", "a/0/5/2"
 local lifts, street = "a/1/3/8", "a/1/8/6"
 local switches = "a/1/5/3"
 local cannon, coaster = "a/1/2/1", "a/1/0/7"
-Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street, switches, cannon, coaster}
+local dragons = "a/1/6/2"
+local credits, creditTables = "a/2/2/0", "credits_tables"
+Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street, switches,
+  cannon, coaster, dragons, credits, creditTables}
+local creditsError = "Missing or damaged credits data. Please re-import Black."
 local musicalError = "Missing or damaged Musical data. Please re-import Black."
 -- Members with Nitro headers declare their own size. Raw tables use byte lengths.
 local layouts = {
@@ -68,6 +72,13 @@ local layouts = {
       "BMD0","BMD0","BMD0","BMD0",
       "BTA0","BTA0","BTA0","BTA0","BTA0","BTA0","BTA0","BTA0",
       4376,5312,3824,4304,6896,8648,5384,5480}},
+  [dragons] = {size=71316, message="Missing or damaged dragon puzzle data. Please re-import Black.",
+    members={"BMD0","BMD0","BMD0","BMD0",
+      "BCA0","BCA0","BCA0","BCA0","BCA0","BCA0","BCA0","BCA0","BCA0","BCA0","BCA0","BCA0",
+      "BMD0","BTP0","BTA0"}},
+  [credits] = {size=531688, message=creditsError, members={5504,6912,"RLCN","RGCN","RCSN","RCSN",
+    "BMD0","BCA0","BTP0","BMD0","BCA0","BTP0","RLCN"}},
+  [creditTables] = {size=240, message=creditsError, members={168,4}},
 }
 local files = {}
 Cart.files = {}
@@ -152,8 +163,12 @@ end
 
 function Cart.open(data)
   local file = Nds.open(data, "IRBO").file
-  local tables
+  local tables, roll
   return Cart.new(function(path)
+    if path == creditTables then
+      if not roll then roll = require("src.import.gen5.CreditTables").extract(data) end
+      return roll
+    end
     if path ~= Cart.menuTables then return file(path) end
     if not tables then tables = require("src.import.gen5.MenuTables").extract(data) end
     return tables
