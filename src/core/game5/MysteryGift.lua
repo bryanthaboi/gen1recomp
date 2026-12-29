@@ -3,6 +3,7 @@ local Base64=require("src.core.Base64")
 local Binary=require("src.import.gen5.Binary")
 local Identity=require("src.core.game5.Identity")
 local Inventory=require("src.core.game5.Inventory")
+local Ribbons=require("src.core.game5.Ribbons")
 local Rng=require("src.core.game5.Rng")
 local Text=require("src.core.game5.Text")
 local TextClip=require("src.core.TextClip")
@@ -12,7 +13,7 @@ local MysteryGift={slots=12}
 local size=0xcc
 local liberty,capsule=574,533
 -- overlay 10 +0x1af08
-local ribbons={[0]=28,29,30,31,78,79,71,74,75,76,77,25,26,27,73}
+local ribbons={[0]=105,106,107,108,51,52,44,47,48,49,50,102,103,104,46}
 local read={}
 
 local function integer(x,low,high)
@@ -54,7 +55,7 @@ local function parse(bytes)
   for i=0,14 do
     if math.floor(r.u16(0x0c)/2^i)%2==1 then
       card.ribbons=card.ribbons or {}
-      card.ribbons[tostring(ribbons[i])]=true
+      card.ribbons[Ribbons.key(ribbons[i])]=true
     end
   end
   card.moves,card.ivs={},{}
