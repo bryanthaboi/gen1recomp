@@ -113,6 +113,8 @@ local fieldErrors = {
   ["a/0/6/2"] = "Missing or damaged weather data. Please re-import Black.",
   ["a/2/0/1"] = "Missing or damaged Battle Institute data. Please re-import Black.",
   ["a/2/0/6"] = "Missing or damaged subway map. Please re-import Black.",
+  ["a/0/8/6"] = "Missing or damaged Town Map data. Please re-import Black.",
+  ["a/1/2/8"] = "Missing or damaged Ready button data. Please re-import Black.",
   phrase_tables = "Missing or damaged word data. Please re-import Black.",
   ["a/0/4/3"] = "Missing or damaged word data. Please re-import Black.",
   ["a/0/9/6"] = "Missing or damaged Global Terminal data. Please re-import Black.",
@@ -279,11 +281,11 @@ if rom then
     local chunks, reader = Binary.sections(original, "NARC")
     -- Break a Nitro signature, motion count or raw table length.
     -- Preserve both the archive length and the declared member count.
-    local index = ({[stadium]=0,[cruise]=20,[castle]=9,[statue]=25})[path] or 1
+    local index = ({[stadium]=0,[cruise]=20,[castle]=9,[statue]=25,["a/0/8/6"]=0})[path] or 1
     local entry = chunks.BTAF.offset + 12 + 8*index
     local rawTable = path == street or path == credits or path == creditTables or path == stadium
       or path == "a/1/6/5" or path == "a/0/2/0" or path == "a/1/2/3" or path == "a/1/7/4"
-      or path == "a/1/6/6" or path == "a/1/4/7" or path == "a/2/0/8" or path == "a/2/0/3" or path == "a/0/6/2" or path == "a/0/9/7" or path == "a/1/5/4"
+      or path == "a/1/6/6" or path == "a/1/4/7" or path == "a/2/0/8" or path == "a/2/0/3" or path == "a/0/6/2" or path == "a/0/8/6" or path == "a/1/1/7" or path == "a/0/9/7" or path == "a/1/5/4"
       or path == "a/1/5/6" or path == "shop_tables" or path == "phrase_tables" or path == "terrain_tables"
     local offset = rawTable and entry + 4 or chunks.GMIF.dataOffset + reader.u32(entry)
     fs.write(file, original:sub(1, offset) .. string.char((reader.u8(offset)-1)%256) .. original:sub(offset+2))
