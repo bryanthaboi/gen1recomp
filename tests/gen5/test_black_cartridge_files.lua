@@ -158,4 +158,13 @@ T.eq(v:u8(0x29F),0,"and the lesson is still to come")
 T.check(same({2,3,99},q.services.activities.newProps),"with every Prop new")
 T.check(v:flag(0x278,48),"the first ones included")
 
+p=adventure()
+p.help={0,31,32,200,255}
+local bytes=assert(DSSave.export(p,"black"))
+q=assert(DSSave.import(bytes,"black"))
+T.check(same({0,31,32,200,255},q.help),"the read Help topics survive")
+T.eq(Image.open(bytes):chunk("BLOCK68"):u8(0x88),1,"topic 32 starts the second word")
+T.check(Profile.valid(q,games.field,games.battle) and DSSave.export(q,"black")==bytes,"and the file stays the same")
+q.help=nil
+T.eq(assert(DSSave.import(assert(DSSave.export(q,"black")),"black")).help,nil,"nothing read gives no list")
 T.finish("Black cartridge files")

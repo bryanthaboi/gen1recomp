@@ -177,6 +177,21 @@ BlackRecords.MUSICAL = {
   end,
 }
 
+-- ARM9 0x0200edec
+local HELP = 0x84
+BlackRecords.BLOCK68 = {
+  read = function(v, p)
+    local marks = {}
+    for mark = 0, 255 do if v:flag(HELP, mark) then marks[#marks + 1] = mark end end
+    p.help = marks[1] and marks or nil
+  end,
+  write = function(v, p)
+    local read = {}
+    for _, mark in ipairs(p.help or {}) do read[mark] = true end
+    for mark = 0, 255 do v:putFlag(HELP, mark, read[mark]) end
+  end,
+}
+
 -- Best runs by train, and the bit that opens each super train.
 local TRAINS = { [67] = 0x1A, [69] = 0x1C, [71] = 0x1E, [73] = 0x22, [68] = 0x24, [70] = 0x26, [72] = 0x28 }
 local SUPERS = { [68] = { 67, 4 }, [70] = { 69, 5 }, [72] = { 71, 6 } }
