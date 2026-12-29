@@ -81,7 +81,7 @@ end
 -- What one of the Pokémon does that the player has no say in. A trainer may
 -- call it back or use an item instead, but not in the middle of a move. taken
 -- has the reserves that were picked for others this turn.
-local kinds={call="switch",trainerItem="item",roamerFlee="run"}
+local told={call="switch",trainerItem="item",roamerFlee="run"}
 function Turn:_decide(mon,taken)
   if mon.volatile.rolling or self:position(mon)~=2 then return self:_choice(mon,taken) end
   local choices,native={},nil
@@ -92,7 +92,7 @@ function Turn:_decide(mon,taken)
     native=self:_choice(mon,taken)
     local index
     for i,move in pairs(choices) do if move==native.move then index=i end end
-    return {kind=kinds[native.kind] or "move",slot=index}
+    return {kind=told[native.kind] or "move",slot=index}
   end)
   if action.changed then
     if native.at then AI.keep(self,mon,native.item,native.at) end
