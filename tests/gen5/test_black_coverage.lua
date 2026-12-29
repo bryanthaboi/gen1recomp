@@ -20,6 +20,7 @@ local function fixture()
     ["a/0/9/3"]={"",words(0,10,1,0)},
     ["a/1/2/6"]={zeros(232)}, ["a/0/1/6"]={"",""},
   }
+  data["a/0/5/7"][867]=words(8,0,0,0,0,0,0xfd13,0x04,2,0,0x02,0x23,565,0x05)
   local cart={maxSpecies=1}
   function cart:archive(path) return {count=#assert(data[path],path)} end
   function cart:member(path,id) return assert(data[path][id+1],"missing member") end
@@ -51,8 +52,10 @@ data["a/0/5/7"][1]=script(0x04,0)
 T.check(Coverage.run(cart).issues["truncated operands"],"short relative target")
 data["a/0/5/7"][1]=script(0x1c,2000,0xbe,3,7,5,0,0x1d)
 data["a/1/2/5"][1]=words(24,0,0,1,65535,65535,0,0,0,0,0,1,1,0)
-issues=Coverage.run(cart).issues
-T.check(issues["Missing Black warp destination"][1]:find("sentinel"),"dynamic warp sentinel")
+out=Coverage.run(cart)
+issues=out.issues
+T.eq(out.counts["scripted anchors"],1,"dynamic warp sentinel")
+T.check(not issues["Missing Black warp destination"],"a sentinel is not a door")
 T.check(issues["unknown script format"][1]:find("common=2000 script=854"),"follow the common member")
 T.check(issues["missing zone"],"invalid script warp after common call")
 data["a/0/5/7"][1]=script(0x13f,0x143,0,0,0,0,0,0,0,0,0,0,0,0x6d,0,0,0,0,0,0x25f,0x1234)
