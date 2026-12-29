@@ -691,9 +691,9 @@ local mergedRouting = setmetatable({}, { __mode = "k" })
 
 -- The routing table for a generation: which one is consulted is the only
 local NO_ROUTING = {}
--- The DS hosts only consume the shared string catalog. Gate every other
+-- The DS hosts only consume the shared string catalog and mod screens. Gate every other
 -- registry, including future additions, before it can inherit a Gen 1 path.
-local DS_ROUTING = setmetatable({ strings = "strings" }, {
+local DS_ROUTING = setmetatable({ strings = "strings", screens = "screens" }, {
   __index = function() return false end,
 })
 

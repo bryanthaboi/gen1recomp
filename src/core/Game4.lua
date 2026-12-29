@@ -31,6 +31,7 @@ local SaveCheck = require("src.core.game4.SaveCheck")
 local State = require("src.core.game4.State")
 local ModHost = require("src.core.game4.ModHost")
 local DSHost = require("src.mods.DSHost")
+local DSScreens = require("src.mods.DSScreens")
 local DSRender = require("src.mods.DSRender")
 local GameViewport = require("src.render.GameViewport")
 local DSHooks = require("src.mods.DSHooks")
@@ -794,6 +795,7 @@ function Game4:action(key)
     self.buffer = key
   elseif key == "escape" then
     self:effect(1532)
+    self.lowerMenu = nil
     self.menu = Menu.new(self)
   elseif key == "select" and self.player.canSave and not BugContest.active(self.player)
       and not Safari.active(self.player) then
@@ -868,6 +870,11 @@ function Game4:roaming()
 end
 
 function Game4:step(dt)
+  if DSScreens.isOpen(self) then
+    if self.audio.advance then self.audio:advance(dt) end
+    Sound.update(self)
+    return DSScreens.step(self,dt)
+  end
   self.time = self.time + dt
   if self.audio.advance then self.audio:advance(dt) end
   if self.title then self.title:update(self,dt) end
@@ -1075,6 +1082,10 @@ function Game4:draw()
   elseif self.namingScreen then g.push("all");g.scale(2);self.namingScreen:draw();g.pop()
   elseif self.title then self.title:draw(self)
   elseif self.battle then self.battle:draw() else self:field() end
+  if DSScreens.isOpen(self) then
+    self:screen(1)
+    g.push("all");g.scale(2);DSScreens.draw(self);g.pop()
+  end
   DSRender.begin(self)
   g.setColor(1, 1, 1, 1)
   Preferences.present(self.canvas,self.dualScreen and self.bottom or nil)
@@ -1086,6 +1097,7 @@ function Game4:draw()
 end
 
 function Game4:pointer(x, y)
+  if DSScreens.isOpen(self) then return end
   local ux,uy=x,y
   if self.unionUi and not self.menu and not self.pc then return Plaza.pointer(self,x,y) end
   if self.dualScreen then

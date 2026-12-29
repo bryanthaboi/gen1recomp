@@ -20,6 +20,7 @@ local UnionRoom = require("src.core.game4.field.UnionRoom")
 local Registered = require("src.core.game4.field.Registered")
 local Saving = require("src.core.game4.field.Saving")
 local Inventory = require("src.core.game4.Inventory")
+local DSScreens = require("src.mods.DSScreens")
 local Menu = {}
 local Sound = require("src.core.game4.field.Sound")
 Menu.__index = Menu
@@ -94,9 +95,37 @@ function Menu.new(game)
   -- With one screen there is no icon to tap, so the ringing phone is chosen.
   if not game.dualScreen and self.icons[4] and Phone.ringing(game) then self.cursor=4 end
   if p.map == UnionRoom.map then UnionRoom.menu(self,game) end
+  self:customize(game)
   self.title = game.dialogue:message(196,12)
   self.confirm = game.dialogue:message(196,19)
   return self
+end
+
+local names={"dex","party","bag","gear","trainerCard","save","options","recomp"}
+function Menu:customize(game)
+  if not DSScreens.wantsStartRows(game) then return end
+  local items={}
+  for place=1,8 do
+    local icon=self.icons[place]
+    if icon then
+      items[#items+1]={id=names[icon.slot] or "slot"..tostring(icon.slot),place=place,label=icon.caption,
+        onSelect=function() self:choose(game,place) end}
+    end
+  end
+  local kept,extra=DSScreens.startRows(game,items)
+  self.extra=extra
+  if kept==items then return end
+  local icons=self.icons
+  self.icons,self.selects={},{}
+  for _,item in ipairs(kept) do
+    icons[item.place].caption=item.label
+    self.icons[item.place],self.selects[item.place]=icons[item.place],item.onSelect
+  end
+  if extra[1] then self.icons[8]=self.icons[8] or icons[8] end
+  if not self.icons[self.cursor] then
+    self.cursor=0
+    for i=1,8 do if self.icons[i] then self.cursor=i; break end end
+  end
 end
 
 function Menu:move(game,key)
@@ -130,36 +159,42 @@ function Menu:action(game,key)
   elseif key=="z" and self.icons[self.cursor] then
     game:effect("confirm")
     game.lastSelection = self.cursor
-    -- The Union Room and the Contest have buttons of their own.
-    local slot = self.places and self.places[self.cursor]
-      or self.contest and self.icons[self.cursor].slot or self.cursor
-    if type(slot) == "string" then return UnionRoom.open(game,slot) end
-    if slot ~= 4 and slot ~= 6 then Phone.stop(game) end
-    if slot == Contest.retire then
-      game.menu = nil
-      game.events:begin(self.contest.exit or 10404)
-    elseif slot == 6 then
-      self.saving = Saving.open(game,function(result)
-        self.saving = nil
-        if not result then return end
-        game.menu = nil
-        if result.why then game:unsaved(result.why,result.wait) end
-      end)
-    elseif slot == 7 then self.options = Options.new(game)
-    elseif slot == 8 then self.recomp = require("src.core.game4.Recomp").new(game)
-    elseif slot == 5 then require("src.core.game4.TrainerCard").open(game)
-    else
-      self.panel = apps[slot].new(game.cart,game.player,function()
-        self.panel=nil
-        if game.player.escapeRope then game.menu=nil end
-      end)
-      self.panel.audio=game.audio
-      self.panel.game=game
-      local ring=slot==4 and Phone.answer(game)
-      if ring then self.panel:receive(ring)
-      elseif slot==3 then self.panel:recall() end
-    end
+    local select=self.selects and self.selects[self.cursor]
+    if select then return select() end
+    return self:choose(game,self.cursor)
   else self:move(game,key) end
+end
+
+function Menu:choose(game,place)
+  -- The Union Room and the Contest have buttons of their own.
+  local slot = self.places and self.places[place]
+    or self.contest and self.icons[place].slot or place
+  if type(slot) == "string" then return UnionRoom.open(game,slot) end
+  if slot ~= 4 and slot ~= 6 then Phone.stop(game) end
+  if slot == Contest.retire then
+    game.menu = nil
+    game.events:begin(self.contest.exit or 10404)
+  elseif slot == 6 then
+    self.saving = Saving.open(game,function(result)
+      self.saving = nil
+      if not result then return end
+      game.menu = nil
+      if result.why then game:unsaved(result.why,result.wait) end
+    end)
+  elseif slot == 7 then self.options = Options.new(game)
+  elseif slot == 8 then self.recomp = require("src.core.game4.Recomp").new(game)
+  elseif slot == 5 then require("src.core.game4.TrainerCard").open(game)
+  else
+    self.panel = apps[slot].new(game.cart,game.player,function()
+      self.panel=nil
+      if game.player.escapeRope then game.menu=nil end
+    end)
+    self.panel.audio=game.audio
+    self.panel.game=game
+    local ring=slot==4 and Phone.answer(game)
+    if ring then self.panel:receive(ring)
+    elseif slot==3 then self.panel:recall() end
+  end
 end
 
 function Menu:pointer(game,x,y)

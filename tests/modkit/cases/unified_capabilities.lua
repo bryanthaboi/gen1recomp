@@ -60,6 +60,10 @@ local EXPECT = {
   { "hooks", "battle.damage", ALL },
   { "hooks", "trainer.party", ALL },
   { "hooks", "evolution.check", ALL },
+  { "events", "screen.pushed", ALL },
+  { "hooks", "screen.render_visible", ALL },
+  { "hooks", "ui.start_menu.items", ALL },
+  { "hooks", "ui.options.rows", ALL },
 }
 
 for _, row in ipairs(EXPECT) do

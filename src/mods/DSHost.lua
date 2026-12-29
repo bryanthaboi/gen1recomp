@@ -64,6 +64,7 @@ function DSHost.start(game, version)
     Strings.load(data)
     game.data, game.modStatus, game.mods = data, status, loader
     opened = game
+    require("src.mods.DSScreens").start(game)
   end)
   if ok and game.mods then return end
   if loader then
@@ -108,6 +109,7 @@ end
 function DSHost.close(game)
   local loader = game.mods
   if not loader or loader.game ~= game then return end
+  require("src.mods.DSScreens").stop(game)
   game.mods, game.modStatus, game.data = nil, nil, nil
   if opened == game then opened = nil end
   release(loader)
