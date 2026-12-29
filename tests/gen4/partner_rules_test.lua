@@ -48,6 +48,11 @@ local w=World.new(cart)
 T.check(w:weather(37)==1 and w:weather(60)==0,"rain on Route 33 and none in New Bark Town")
 
 -- The lawn of the Pokéathlon Dome: rules 2 to 6 ask for the best event.
+-- Pin the day so the lineup includes a Jump specialist even when daily
+-- performance changes. The cartridge checks 12 common rules before the
+-- local table, whose zero-based rules 2 through 6 use rolls 15 through 19.
+local dailyStars=Stats.today
+Stats.today=function(cart,record,juice) return dailyStars(cart,record,juice,29) end
 weather,p.map=0,280
 local lines={[292]=1,[265]=2,[200]=5,[286]=3,[353]=4}
 local names={"power","stamina","skill","jump","speed"}
@@ -59,7 +64,7 @@ for _,species in ipairs({68,113,65,25,101,143,130,94,121}) do
   local best=1
   for i=2,5 do if today[i]>today[best] then best=i end end
   local found
-  for n=13,18 do
+  for n=15,19 do
     local id=chosen(n)
     if lines[id] then
       T.check(not found or found==lines[id],"one line for species "..species)
@@ -69,9 +74,10 @@ for _,species in ipairs({68,113,65,25,101,143,130,94,121}) do
   T.eq(found and names[found],names[order[best]],"best event of species "..species)
   met[order[best]]=true
 end
+Stats.today=dailyStars
 local kinds=0
 for _ in pairs(met) do kinds=kinds+1 end
-T.check(kinds>=3,"several events are the best of someone")
+T.eq(kinds,5,"all five events are the best of someone")
 
 -- Rule 29 of the same place: a present that it finds in grass and the like.
 p.flags["332"],mon.species=true,155
