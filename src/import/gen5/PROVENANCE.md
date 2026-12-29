@@ -100,6 +100,12 @@ badge table from 0x5156c and the Battle Points lists from 0x56264 in IRBO
 overlay 21. Older caches can launch with an empty city and ordinary goods
 at every Poké Mart counter until the player re-imports Black.
 
+Word entry uses the art in `a/0/4/3`. The derived `phrase_tables` archive
+stores the word lists of the 12 groups and 27 letters from overlay 110
+(0x88e0 and 0x86e8), the quiz answers from overlay 21 (0x557d0) and the
+words that count as the same from the program (0x9b7c8). Older caches
+still launch and ask for a re-import when a word is needed.
+
 The first credits use `a/2/2/0`. IRBO overlay 181 reads the timeline from
 member 1, the animated model from 6–8 and the text palette from 12.
 The derived `credits_tables` archive stores only seven camera poses from

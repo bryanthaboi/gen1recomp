@@ -27,6 +27,25 @@ HOST.heartgold = {
   inside = function(game) return game.player.map == 2 and game.player.x == 8 end,
 }
 
+HOST.black = {
+  start = function(game)
+    local p = require("src.core.game5.Profile").new()
+    p.name, p.stage, p.starter, p.postgame = "Hilbert", 65, 495, true
+    p.map, p.x, p.y, p.dir = "zone:422", 9, 12, "up"
+    p.unionReturn = { map = "zone:41", x = 4, y = 5, dir = "down" }
+    p.party = {}
+    for i, id in ipairs({ 16, 495 }) do p.party[i] = game.battle:mon(id, 20) end
+    game.player, game.continue = p, nil
+    game:scene("field")
+  end,
+  mine = function(p) return p.party[1].id end,
+  reload = function(game)
+    local p, _, _, refused = require("src.core.game5.Persistence").read(game)
+    return p, p and { p.map, p.x, p.y }, { "zone:41", 4, 5 }, refused
+  end,
+  inside = function(game) return game.player.map == "zone:422" and game.player.x == 9 end,
+}
+
 return function(game)
   local host = assert(HOST[GameVersion.get()])
   U.wait(30)
@@ -46,6 +65,7 @@ return function(game)
       ok(p ~= nil and not refused, "the save opens again " .. tostring(refused or ""))
       if not p then return end
       ok(host.mine(p) == 76, "the reloaded party has the evolved Golem")
+      ok(#p.party == 2, "and nobody else went missing")
       ok(at[1] == want[1] and at[2] == want[2] and at[3] == want[3],
         "it starts at the door the player came from: " .. table.concat(at, ","))
     end })

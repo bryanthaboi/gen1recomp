@@ -48,7 +48,7 @@ function Cells.parse(data)
     end
     cells[index+1]={oams=oams,oam_count=oamCount,cell_attr=attr,raw_oam_offset=rawOffset}
   end
-  return {cells=cells,cell_count=count,cellCount=count}
+  return {cells=cells,cell_count=count,cellCount=count,mapping=r:u32(section+16)}
 end
 Cells.ncer=Cells.parse
 return Cells
