@@ -318,9 +318,9 @@ local function inventory(g)
       lg.draw(g.arrow,232,64,-math.pi/2)
     end
     label(g.font,g.text:get(53,id),128,104,"center")
-    if Inventory.usable(g.cart,id) then
+    if g.bagPick or Inventory.usable(g.cart,id) then
       back(g)
-      g.buttons:draw(g.text:get(17,31),0,168,80,true)
+      g.buttons:draw(g.bagPick and g.text:get(3,5) or g.text:get(17,31),0,168,80,true)
       return
     end
   end
@@ -577,7 +577,7 @@ function View.tap(g,x,y)
     if g.dualScreen then return require("src.core.game5.Bag").tap(g,x,y) end
     if y>=168 and x>=176 then return g:press("b") end
     if y<168 then return g:press(x<128 and "left" or "right") end
-    if x>=80 or not Inventory.usable(g.cart,g.items[g.cursor]) then return end
+    if x>=80 or not g.bagPick and not Inventory.usable(g.cart,g.items[g.cursor]) then return end
   elseif m=="dex" then
     if g.dex then return require("src.core.game5.Dex").tap(g,x,y) end
     if g.dualScreen then

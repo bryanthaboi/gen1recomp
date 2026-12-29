@@ -218,6 +218,7 @@ function Game5:scene(name)
     self.opening=nil
     Services.visit(self)
     require("src.core.game5.field.GateBoard").enter(self)
+    require("src.core.game5.audio.Layers").enter(self)
     Lifecycle.enter(self,self.fresh)
     self.fresh=nil
     self:music(Story.fieldMusic(self))
@@ -831,7 +832,9 @@ local function landed(g,kind,from)
   g.steps=(g.steps or 0)+1
   Services.step(g)
   Lifecycle.stepped(g)
+  local ruins=require("src.core.game5.field.Dive").step(g)
   if Story.step(g,from) or Story.hatch(g) then return true end
+  if ruins then return Story.common(g,ruins) end
   local Repel=require("src.core.game5.Repel")
   if Repel.step(g) then return true end
   if g.steps<3 or (kind~="grass" and kind~="floor") then return end
@@ -871,6 +874,7 @@ function Game5:step(dt)
   if self.menu.closeAt and self.time-self.menu.closeAt>=3/60 then self.menu.closeAt=nil end
   self.audio:advance(dt)
   if self.audio.roadMovement then self.audio:roadMovement(dt,self.motion~=nil) end
+  require("src.core.game5.audio.Layers").update(self.audio,dt)
   if self.background=="opening" then
     if self.time>=Opening.duration then openTitle(self)
     else self:music(Opening.music(self.time)) end

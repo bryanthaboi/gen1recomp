@@ -9,6 +9,8 @@ local white = {1,1,1}
 local label = {color=white,shadow={0.28,0.28,0.28}}
 local center = {color=white,shadow=label.shadow,align="center"}
 local ink = {color={11/31,10/31,10/31},shadow={20/31,20/31,21/31}}
+local function usable(g,id) return g.bagPick or Inventory.usable(g.cart,id) end
+
 local function window(g)
   local id=g.items[g.cursor]
   if not id then return 0,1,0 end
@@ -72,7 +74,7 @@ local function actions(g,a,id)
       0,col==1 and 30 or 1,row==1 and 4 or 1)
   end
   g.font:draw(g.battle:msg(3,43,g.text:get(54,id)),8,8,ink)
-  if Inventory.usable(g.cart,id) then a.buttons:draw(g.text:get(3,0),152,144,104,g.bagDetail=="use") end
+  if usable(g,id) then a.buttons:draw(g.text:get(3,g.bagPick and 5 or 0),152,144,104,g.bagDetail=="use") end
   a.buttons:draw(g.text:get(3,8),152,168,104,g.bagDetail=="cancel",true)
 end
 
@@ -121,7 +123,7 @@ function Bag.press(g,key)
   end
   if not id then return end
   if g.bagDetail then
-    if dir and Inventory.usable(g.cart,id) then
+    if dir and usable(g,id) then
       g.bagDetail=g.bagDetail=="use" and "cancel" or "use"
     elseif key=="a" or key=="b" then
       local use=key=="a" and g.bagDetail=="use"
@@ -129,13 +131,13 @@ function Bag.press(g,key)
       if use then return g:resume(id) end
     end
   elseif dir then g.cursor=(g.cursor-1+dir)%#g.items+1
-  elseif key=="a" then g.bagDetail=Inventory.usable(g.cart,id) and "use" or "cancel" end
+  elseif key=="a" then g.bagDetail=usable(g,id) and "use" or "cancel" end
 end
 
 function Bag.tap(g,x,y)
   local id=g.items[g.cursor]
   if g.bagDetail then
-    if x>=152 and y>=144 and y<168 and Inventory.usable(g.cart,id) then
+    if x>=152 and y>=144 and y<168 and usable(g,id) then
       g.bagDetail="use"
       return g:press("a")
     end

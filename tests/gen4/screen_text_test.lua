@@ -54,6 +54,27 @@ T.eq(talk.marks,nil,"the last text's marks are gone")
 Game4.say(talk,"One\rTwo")
 T.eq(talk.more,false,"one that only stops has none")
 
+local thin="\226\128\137"
+T.eq(reader({0x1e2,a,0xffff}):message(1,0,{},true),thin.."a","a figure's blank is kept")
+local glyphs={0x1de,0x1e2}
+local spaces=setmetatable({atlas={},quads=setmetatable({},{__index=function() return {} end}),
+  widths=0,r={u8=function(id) return id==glyphs[1]-1 and 4 or id==glyphs[2]-1 and 6 or 5 end}},Font)
+T.eq(spaces:width(thin)-spaces:width(" "),2,"and is wider than a space")
+
+local Hud=require("src.core.game4.Hud")
+local spots={}
+local hud=setmetatable({frame=function() return function() end end,font={wrap=function(_,line) return {line} end,
+  draw=function(_,line,x,y) spots[#spots+1]=line.." "..x.." "..y end}},Hud)
+hud:message("talk")
+hud:message("sample",0,4)
+T.same(spots,{"talk 16 152","sample 20 152"},"the window sample starts 4 pixels in")
+
+local prints={}
+require("src.core.game4.dex.Entry").measures({data={},message=function(_,id) return id end},
+  {print=function(_,...) prints[#prints+1]={...} end,text={message=function(_,id) return id end}},1)
+T.same(prints[3],{815,188,88,18,1,2,1},"height")
+T.same(prints[4],{813,188,104,18,1,2,1},"weight, in the same column and colors")
+
 local font=setmetatable({atlas={},quads=setmetatable({},{__index=function() return {"ink","shadow"} end}),
   widths=0,r={u8=function() return 5 end}},Font)
 T.eq(font:width("\0041a\0040a"),10,"a color has no width")

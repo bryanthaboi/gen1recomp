@@ -112,6 +112,7 @@ function Audio:play(map, immediate)
     song:setTrackVolume(8, 0)
     song:setTrackVolume(9, 0)
   end
+  if self.layers and id == self.layers.record.song then self.layers:apply(song) end
   self.ramp, self.level = nil, 1
   self.source:setVolume(DSAudio.volume(self, self.musicGain * self.duck))
   self.fade = self.previous and 0 or fadeLength

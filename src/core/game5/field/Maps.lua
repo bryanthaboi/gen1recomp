@@ -158,7 +158,7 @@ function Maps.zone(field,id)
     matrix=matrix(field,h.u16(base+4)),script=h.u16(base+6),init=h.u16(base+8),
     text=h.u16(base+10),music=h.u16(base+12),songs={},place=h.u8(base+26),weather=h.u16(base+28)%64,
     encounter=encounter~=65535 and encounter or nil,events=h.u16(base+22),
-    x=h.u32(base+36),y=h.u32(base+44),
+    x=h.u32(base+36),startHeight=h.u32(base+40),y=h.u32(base+44),
     actors={},list={},warps={},signs={},triggers={},stages={}}
   if id==199 then z.winter=matrix(field,193) end
   -- Full matrix substitutions in a/0/1/0, rows at offsets 592, 672 and 688.
@@ -179,7 +179,7 @@ function Maps.zone(field,id)
   for i=1,r.u8(5) do
     local key,model = r.u16(at),r.u16(at+2)
     local obj = {id=key,kind="actor",model=model,texture=field.models[model],lift=0,
-      movement=r.u16(at+4),sight=r.u16(at+14),trainer=r.u16(at+6),flag=r.u16(at+8),script=r.u16(at+10),
+      movement=r.u16(at+4),sight=r.u16(at+14),params={r.u16(at+14),r.u16(at+16),r.u16(at+18)},trainer=r.u16(at+6),flag=r.u16(at+8),script=r.u16(at+10),
       dir=directions[r.u16(at+12)+1] or "down",x=r.u16(at+28),y=r.u16(at+30)}
     if r.u16(at+24)==1 then railPosition(obj,r,at+28) end
     z.actors[key],z.list[i] = obj,obj

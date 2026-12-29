@@ -70,7 +70,15 @@ return function(C)
     assert(s.result=="win" and s.badge==id,"badge without leader victory")
     s.g.player.badges[id]=true
   end
-  C[0x11e]=function(s) s.badge=badge(s) end
+  C[0x11e]=function(s)
+    local p=s.g.player
+    s.badge=badge(s)
+    p.badgeTeams=p.badgeTeams or {}
+    p.badgeTeams[s.badge]={}
+    for _,mon in ipairs(p.party) do
+      if not mon.egg then table.insert(p.badgeTeams[s.badge],mon.id) end
+    end
+  end
   C[0x186]=function(s) s.g.field.curtainMask=s:value() end
   C[0x187]=function(s) s.g.field.gymSwitch=s:value() end
   C[0x188]=function(s)

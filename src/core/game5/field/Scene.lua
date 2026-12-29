@@ -13,6 +13,7 @@ local Winter = require("src.core.game5.field.Winter")
 local RelicCastle = require("src.core.game5.field.RelicCastle")
 local TowerView = require("src.core.game5.field.TowerView")
 local GateBoard = require("src.core.game5.field.GateBoard")
+local Dive = require("src.core.game5.field.Dive")
 local LeagueFloor = require("src.core.game5.field.LeagueFloor")
 local Scene = {}
 Scene.__index = Scene
@@ -386,6 +387,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     -- into the room below. Only the sprite follows the fall.
     if h then heroLift=h-elevation end
   end
+  heroLift=heroLift+Dive.lift(self.field,time)
   local x,y,scale,s,c,inv = self.field:camera(p,playerX,playerY)
   local wheel=p.map=="zone:64" and self.field.wheelScene
   local lifts=(zone.id==97 or zone.id==98) and require("src.core.game5.field.Lifts")
@@ -524,6 +526,13 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
           translucent[#translucent+1]={offset,turn,part,overlay}
         else draw(part) end
       end
+    end)
+  end
+  if Dive.uses(self.field,p) then
+    Dive.draw(self,p,time,meshes,animate,function(parts)
+      -- The last layers of water stay around the camera.
+      local offset={0,0,0}
+      for _,part in ipairs(parts) do translucent[#translucent+1]={offset,{1,0},part} end
     end)
   end
   g.setColor(1,1,1,1)

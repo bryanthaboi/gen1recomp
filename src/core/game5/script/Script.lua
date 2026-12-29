@@ -196,7 +196,7 @@ local function enter(self)
     -- player-controlled step. Resolve it after the map's object setup.
     local p=g.player
     local trigger=g.field.triggerAt and g.field:triggerAt(p,p.x,p.y)
-    if trigger then return execute(self,trigger.script) end
+    if trigger and not self.arriving then return execute(self,trigger.script) end
   end
   if not hooks[1] then return end
   self.member,self.op,self.entry=zone.init,nil,"init"
@@ -243,7 +243,7 @@ local function chain(self,fn,entry)
   for _=1,8 do
     if not self.target then return end
     local arrival=self.nextEntry
-    self.nextEntry=nil
+    self.nextEntry,self.arriving=nil,arrival~=nil
     self.fresh=self.zone.id~=self.target.id
     self.zone,self.target,self.object=self.target,nil,nil
     self.at,self.op,self.entry,self.member=0,nil,"init",self.zone.init
