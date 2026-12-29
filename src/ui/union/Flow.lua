@@ -59,6 +59,7 @@ function Flow.session(act, gen)
   return {
     ruleset = go.ruleset, net = net, seat = seat, go = go, gens = gens, names = names,
     records = bp.records, team = bp.team, client = C, roomId = room.room,
+    foeGender = peer.gender,
   }
 end
 

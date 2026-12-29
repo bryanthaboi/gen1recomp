@@ -8,7 +8,7 @@ Participant.SLOT_MAX = 40
 Participant.DEFAULT_STYLE = "player"
 
 local function knownVersion(version)
-  return type(version) == "string" and GameVersion.isStandard(version)
+  return type(version) == "string" and GameVersion.VERSIONS[version] ~= nil
 end
 
 function Participant.genOf(version)
