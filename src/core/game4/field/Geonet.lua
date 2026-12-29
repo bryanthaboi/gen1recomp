@@ -6,6 +6,7 @@ local Art=require("src.core.game4.UiArt")
 local Binary=require("src.import.gen5.Binary")
 local Font=require("src.core.game4.Font")
 local Input=require("src.core.Input")
+local TextSpeed = require("src.core.game4.TextSpeed")
 local Model=require("src.core.game4.title.Model")
 local Nitro=require("src.core.game4.Nitro")
 local Preferences=require("src.core.game4.Preferences")
@@ -71,7 +72,7 @@ local function confirmed(self) return self.key=="z" or self.key=="x" or touched(
 
 -- Prints at the player's speed. \r waits and clears, \f waits and scrolls.
 local function say(self,id)
-  local speed=({20,40,60})[(self.game.player.settings[1] or 1)+1] or 40
+  local speed=TextSpeed(self.game.player.settings)
   local shown,from="",0
   for line,control in text(self,texts,id):gmatch("([^\r\f]*)([\r\f]?)") do
     self.message=shown..line

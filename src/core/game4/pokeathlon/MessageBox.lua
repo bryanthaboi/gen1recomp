@@ -5,7 +5,7 @@ local g=love and love.graphics
 local Data=require("src.core.game4.pokeathlon.Data")
 local Box={}
 Box.__index=Box
-local speeds={20,40,60}
+local TextSpeed=require("src.core.game4.TextSpeed")
 local pattern="[%z\1-\127\194-\244][\128-\191]*"
 
 function Box.new(ui) return setmetatable({ui=ui,screen="top",age=0},Box) end
@@ -36,7 +36,7 @@ function Box:tick()
   if self.shown<total then
     local settings=self.ui.player.settings or {}
     local fast=self.ui:down("x") or self.ui:down("z")
-    self.shown=math.min(total,self.shown+(fast and 6 or (speeds[(settings[1] or 1)+1] or 40)/30))
+    self.shown=math.min(total,self.shown+(fast and 6 or TextSpeed(settings)/30))
     self.waited=0
   end
 end

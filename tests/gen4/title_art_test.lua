@@ -59,7 +59,8 @@ local function pixel(image, x, y)
   return image.bytes:sub(offset + 1, offset + 4)
 end
 local red, green = string.char(255, 0, 0, 255), string.char(0, 255, 0, 255)
-local logo = TitleArt.logo(cart)
+local logo, logoX, logoY = TitleArt.logo(cart)
+S.same({logoX, logoY}, {1, 2}, "where the crop was")
 S.same({logo.width, logo.height}, {14, 12}, "crop only blank borders")
 S.same(logo.filter, {"nearest", "nearest"}, "preserve pixel edges")
 S.eq(pixel(logo, 0, 0), red, "top left")
@@ -84,7 +85,9 @@ local game = {
   time = 0, audio = {play = function() end,cry = function(self,id) self.lastCry=id end,
     titleFade=function(self,volume) self.fade=volume end},
   effect = function(_,id) effects[id]=(effects[id] or 0)+1 end,
-  dialogue = {message=function(_,bank,id,name) return name or tostring(id) end},
+  dialogue = {message=function(_,bank,id,name,layout)
+    return (name or tostring(id))..(layout and bank==219 and id~=37 and id~=40 and "\r" or "")
+  end},
   hud = {font={wrap=function(_,line) return {line} end}},
   naming = function(self,kind,actor,accept)
     self.named = actor.sprite
@@ -102,7 +105,7 @@ local function advanceTo(mode,draw,id)
     game.time=game.time+1/60
     title:update(game,1/60)
     if draw then title:draw(game) end
-    key("z")
+    if title.mode~=mode or id and title.intro.id~=id then key("z") end
   end
   error("intro stuck in "..title.mode)
 end
@@ -175,7 +178,12 @@ key("z")
 frame(71)
 tap(128,96)
 S.eq(title.intro.id,36,"Oak finishes returning before the next page")
-advanceTo("trainer")
+title.intro.id,title.intro.pages,title.intro.page,title.intro.waits=37,{"1","2"},1,false
+title:update(game,0)
+S.eq(title.mode,"oak","the first half of the question waits")
+key("z")
+title:update(game,0)
+S.eq(title.mode,"trainer","the second half does not")
 S.eq(effects[1798],1,"no repeated ball sound")
 tap(128, 120)
 S.eq(title.mode, "trainer", "gap between portraits ignored")
@@ -189,7 +197,10 @@ key("z")
 tap(64, 60)
 S.eq(game.player, nil, "chosen portrait does not confirm")
 tap(190, 60)
-key("z")
+for _=1,8 do key("z") end
+frame(39)
+S.eq(title.mode,"oak","Oak's request for a name stays for 40 updates")
+frame(40)
 S.eq(title.mode,"confirmName","confirm name before starting")
 S.eq(game.named,Actors.male,"keyboard shows chosen trainer")
 tap(190,60)

@@ -111,7 +111,7 @@ function LinkList:update(dt)
   if self.flash then self.flash=self.flash>dt and self.flash-dt or nil end
   if self.shown<#self.text then
     local Input=require("src.core.Input")
-    local speed=({20,40,60})[(self.game.player.settings[1] or 1)+1] or 40
+    local speed=require("src.core.game4.TextSpeed")(self.game.player.settings)
     self.shown=self.shown+dt*(Input:isDown("b") and 180 or speed)
   end
 end

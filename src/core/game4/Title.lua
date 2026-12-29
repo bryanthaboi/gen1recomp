@@ -27,7 +27,7 @@ local refusals = {
 }
 
 -- MYSTERY GIFT makes five of them: the last two share a row.
-local fiveRows = {slotRows[1], slotRows[2], slotRows[3], {16,168,80,16}, {120,168,120,16}}
+local fiveRows = {slotRows[1], slotRows[2], slotRows[3], {24,168,64,16}, {104,168,104,16}}
 -- What the lines of the menu do, by their label.
 local CONTINUE, NEW, LAUNCHER, SLOT, GIFT = 1, 2, 3, 4, 5
 
@@ -46,13 +46,14 @@ function Title.new(game, save)
     local text = assert(game.dialogue:message(bank, id), "Missing HeartGold menu text")
     return text
   end
+  local logo, logoX, logoY = Art.logo(game.cart)
   return setmetatable({
     mode = "title", index = 1, trainer = 1, since = game.time, save = save,
     font = game.font or Font.new(game.cart),
-    logo = Art.logo(game.cart), sky = Art.background(game.cart), credits = Art.credits(game.cart),
+    logo = logo, logoX = logoX, logoY = logoY, sky = Art.background(game.cart), credits = Art.credits(game.cart),
     start = msg(719, 0),
     labels = {msg(442, 0), msg(442, 1), "LAUNCHER", "CHANGE SAVE SLOT", msg(442, 2)},
-    fields = {msg(442, 13), msg(442, 14), msg(442, 15), msg(442, 16)},
+    fields = {msg(442, 13), msg(442, 14), msg(442, 16), msg(442, 15)},
     replace = {msg(17, 6), msg(17, 7)},
     question = msg(219, 37):gsub("%? ([^?]+%?)$", "?\n%1"),
     news = game.dialogue:message(17, 3, nil, true),
@@ -290,8 +291,8 @@ local function drawTitle(self,game)
   -- The camera stops moving on confirmation, but the flight continues.
   if not dual then self.flight:draw(tick,self.exitAt or tick) end
   g.setColor(1,1,1,opacity)
-  local size=dual and 1 or 0.5
-  g.draw(self.logo,128,(dual and 26 or 3)+offset,0,size,size,113,0)
+  if dual then g.draw(self.logo,self.logoX,self.logoY-15+offset) -- src/title_screen.c:856
+  else g.draw(self.logo,128,3+offset,0,0.5,0.5,113,0) end
   if not dual then
     g.setColor(0.14,0.08,0.20,0.68)
     g.draw(self.credits,0,1)
@@ -346,6 +347,11 @@ local function drawMenu(self, game, frame)
     self.menu.window(32, 32, 192, 128, false, frame)
     return font:draw(self.news, 32, 32)
   end
+  if not replacing then
+    g.setColor(white)
+    self.menu.arrows[1](236,20)
+    self.menu.arrows[2](236,172)
+  end
   local labels = replacing and self.replace or self.labels
   for i,id in ipairs(ids) do
     local row = rows[i]
@@ -373,26 +379,23 @@ local function drawMenu(self, game, frame)
   local owned=0
   for _,caught in pairs(save.caught or {}) do if caught then owned=owned+1 end end
   local values = {save.name, ("%d:%02d"):format(math.floor(minutes / 60), minutes % 60),
-    save.dex and tostring(owned) or "--",tostring(save.badges or 0)}
-  for i, label in ipairs(self.fields) do
+    tostring(save.badges or 0),save.dex and tostring(owned)}
+  for i, value in ipairs(values) do -- src/application/main_menu/main_menu.c:894
     local y = 8 + i * 16
-    font:draw(label, 56, y, ink)
-    font:draw(values[i], 176 - font:width(values[i]), y, ink)
+    font:draw(self.fields[i], 56, y, ink)
+    font:draw(value, 176 - font:width(value), y, ink)
   end
   if game.recovered then font:draw("Recovered backup save", 56, 120) end
 end
 
 local function drawTrainers(self, game, frame)
   local g = love.graphics
-  if not self.art then
-    self.art = Art.trainers(game.cart)
-    self.buttonFont = Font.new(game.cart, 4)
-  end
+  self.art = self.art or Art.trainers(game.cart)
   local art, confirming = self.art, self.mode == "confirm" or self.mode == "confirmName"
   local choice = confirming and self.trainer or self.index
   local question=confirming and (self.mode=="confirmName" and self.nameQuestion or self.check[choice]) or self.question
   if game.dualScreen then
-    self.intro:drawQuestion(question)
+    self.intro:drawQuestion(confirming and question or self.intro:lastPage(37))
     game:screen(2)
     g.setColor(white)
   end
@@ -401,10 +404,12 @@ local function drawTrainers(self, game, frame)
   -- trainer. Tint their original pixel masks and keep the portraits separate.
   local delta = confirming and 0 or math.floor(math.sin(math.rad(frame * 10)) * 8) / 31
   local base = art.base
-  g.setColor(math.min(1,base[1]+delta), base[2]+delta, base[3]+delta)
-  g.draw(art[choice].light, 0, 0)
-  g.setColor(1,7/31,7/31)
-  g.draw(art[choice].border, 0, 0)
+  if self.mode ~= "confirmName" then -- src/oaks_speech.c:1173
+    g.setColor(math.min(1,base[1]+delta), base[2]+delta, base[3]+delta)
+    g.draw(art[choice].light, 0, 0)
+    g.setColor(1,7/31,7/31)
+    g.draw(art[choice].border, 0, 0)
+  end
   g.setColor(white)
   for i = 1, 2 do
     if not confirming or i == choice then g.draw(art[i].portrait, 32 + 128*(i-1), 40) end
@@ -417,8 +422,8 @@ local function drawTrainers(self, game, frame)
     g.setColor(white)
     g.draw(art.buttons, offset, 0)
     g.draw(art.cursor, offset, self.index == 1 and 0 or 81)
-    self.buttonFont:draw(self.answers[1], offset + 68, 52, whiteText)
-    self.buttonFont:draw(self.answers[2], offset + 68, 132, whiteText)
+    self.intro:drawLabel(self.answers[1], offset + 16, 104, 52)
+    self.intro:drawLabel(self.answers[2], offset + 16, 104, 132)
     if not game.dualScreen then self.font:draw(question,128,8,whiteText) end
   elseif not game.dualScreen then
     self.font:draw(question, 128, 0, whiteText)
@@ -438,9 +443,8 @@ function Title:draw(game)
   elseif self.mode == "service" then -- it draws itself
   elseif self.mode == "menu" or self.mode == "replace" or self.mode == "refused" then
     if game.dualScreen then
-      g.draw(self.sky)
-      g.draw(self.logo,15,26)
-      g.draw(self.credits)
+      g.setColor(0,0,0)
+      g.rectangle("fill",0,0,256,192)
       game:screen(2)
     end
     drawMenu(self, game, frame)

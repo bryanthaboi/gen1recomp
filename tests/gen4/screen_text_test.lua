@@ -1,0 +1,120 @@
+-- luajit tests/gen4/screen_text_test.lua
+package.path="./?.lua;./?/init.lua;"..package.path
+local bit=require("bit")
+local T=require("tests.harness").suite("HeartGold screen text")
+local colors,drawn
+local g=setmetatable({getColor=function() return 1,1,1,1 end,setColor=function(c) colors=c end,
+  draw=function(_,id) if drawn then drawn[#drawn+1]={id,colors} end end},{__index=function() return function() end end})
+love={graphics=g}
+local Dialogue=require("src.core.game4.Dialogue")
+local Font=require("src.core.game4.Font")
+local Shading=require("src.core.game4.field.Shading")
+local Menu=require("src.core.game4.FieldMenu")
+local Script=require("src.core.game4.field.Script")
+local LinkList=require("src.core.game4.field.LinkList")
+local Title=require("src.core.game4.Title")
+local Input=require("src.core.Input")
+Input.isDown=function() return false end
+
+for setting,rate in pairs({[0]=7.5,15,60}) do
+  local list=setmetatable({text=("a"):rep(100),shown=0,game={player={settings={setting}}}},LinkList)
+  list:update(1)
+  T.eq(list.shown,rate,"letters a second at text speed "..setting)
+end
+
+local function bank(codes)
+  local function u16(v) return string.char(v%256,math.floor(v/256)%256) end
+  local tag=765%65536
+  local function u32(v) return u16(bit.bxor(v,tag))..u16(tag) end
+  local out={u16(1),u16(1),u32(12),u32(#codes)}
+  for i,c in ipairs(codes) do out[#out+1]=u16(bit.bxor(c,(596947+(i-1)*18749)%65536)) end
+  return table.concat(out)
+end
+local a=0x145
+local function reader(codes)
+  local data=bank(codes)
+  return Dialogue.new({member=function() return data end})
+end
+local yesNo={a,0xfffe,0x200,1,0,0xffff}
+local layout={plain=true}
+T.eq(reader(yesNo):message(1,0,{},layout),"a","a focus mark is no letter")
+T.eq(layout.focus,true,"the message asks for the marks")
+layout={plain=true}
+reader({a,0xffff}):message(1,0,{},layout)
+T.eq(layout.focus,nil,"no marks without the code")
+local red={0xfffe,0xff00,1,1,a,0xfffe,0xff00,1,0,a,0xffff}
+T.eq(reader(red):message(1,0,{},{inks=true}),"\0041a\0040a","colors are kept for a text with inks")
+T.eq(reader(red):message(1,0,{},true),"aa","and dropped for others")
+
+local Game4=require("src.core.Game4")
+local talk=setmetatable({marks=true,hud={font={wrap=function(_,line) return {line} end}}},Game4)
+Game4.say(talk,"One\r")
+T.eq(talk.more,true,"a text that waits at its end has an arrow")
+T.eq(talk.marks,nil,"the last text's marks are gone")
+Game4.say(talk,"One\rTwo")
+T.eq(talk.more,false,"one that only stops has none")
+
+local font=setmetatable({atlas={},quads=setmetatable({},{__index=function() return {"ink","shadow"} end}),
+  widths=0,r={u8=function() return 5 end}},Font)
+T.eq(font:width("\0041a\0040a"),10,"a color has no width")
+drawn={}
+font:draw("\0041a\na\0040a",0,0,{color="c1",shadow="c2",inks={"c1","c2","c3","c4"}})
+local seen={}
+for _,d in ipairs(drawn) do seen[#seen+1]=d[1].." "..d[2] end
+T.same(seen,{"shadow c4","ink c3","shadow c4","shadow c2","ink c3","ink c1"},"a color lasts over a line's end")
+drawn=nil
+
+local sent={}
+local entry={lights={},diffuse={},ambient={},specular={},emission={}}
+for i=1,4 do entry.lights[i]={dir={},color={}} end
+local bind=Shading.bind({send=function(_,name,...) sent[name]={...} end},entry,1,false)
+bind({lights=4})
+T.same(sent.lightOn,{0,0,1,0},"window glass takes the third light alone")
+bind({lights=9})
+T.same(sent.lightOn,{1,0,0,1},"two lights")
+
+local heard=0
+local function menu()
+  local self=setmetatable({icons={[3]={},[5]={}},cursor=3,time=0},Menu)
+  local game={dualScreen=true,menu=self,player={shoes=true},effect=function() heard=heard+1 end}
+  return self,game
+end
+local m,game=menu()
+local acted
+m.action=function(_,_,key) acted=key end
+m:pointer(game,200,160)
+T.eq(acted,nil,"no A button beside the open menu")
+m:pointer(game,200,100)
+T.eq(game.player.run,nil,"no shoes button either")
+m:pointer(game,80,4)
+T.eq(acted,"x","its heading closes it")
+m,game=menu()
+m:move(game,"right")
+T.eq(game.lastSelection,5,"the menu remembers every move")
+
+local player={flags={},vars={}}
+game={player=player,cart={},lastSelection=5,events={thread=true}}
+local script=Script.new(game)
+script:flag(0x11B,true)
+T.eq(game.events.menuGranted,true,"a new icon lights the menu")
+T.eq(game.lastSelection,nil,"and the cursor starts over")
+game.events.menuGranted=nil
+script:flag(0x11B,true)
+T.eq(game.events.menuGranted,nil,"an old one does not")
+
+local texts={}
+local function draw(save)
+  texts={}
+  local white={}
+  local function noop() end
+  local title=setmetatable({mode="menu",index=1,since=0,save=save,labels={"","","","",""},
+    menu={window=noop,arrows={noop,noop},male=white,female=white},
+    fields=nil,font={width=function() return 0 end,draw=function(_,text) texts[#texts+1]=text end}},Title)
+  title.fields={"PLAYER","TIME","BADGES","DEX"}
+  title:draw({time=0,screen=noop})
+end
+draw({name="A",badges=2,playtime=3660,caught={}})
+T.same(texts,{"","","","PLAYER","A","TIME","1:01","BADGES","2"},"no Pokédex row before there is one")
+draw({name="A",badges=2,dex=true,caught={["1"]=true}})
+T.same({texts[#texts-1],texts[#texts]},{"DEX","1"},"it is the last row")
+T.finish()

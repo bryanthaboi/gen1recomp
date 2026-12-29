@@ -289,7 +289,9 @@ local function execute(game,mon,s,id)
       end
       if message>0 then
         local prompt = choice and (pos==32 or r.u16(pos+8)==65535)
-        answer = coroutine.yield("text",d:message(265,message-1,args,true),prompt)
+        local layout = {plain=true}
+        local text = d:message(265,message-1,args,layout)
+        answer = coroutine.yield("text",text,prompt,nil,layout.focus)
       end
       if wait>0 then coroutine.yield("wait",wait/60) end
     end

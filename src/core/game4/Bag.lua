@@ -13,6 +13,7 @@ local FormChange = require("src.core.game4.FormChange")
 local Nitro = require("src.core.game4.Nitro")
 local Hud = require("src.core.game4.Hud")
 local Input = require("src.core.Input")
+local TextSpeed = require("src.core.game4.TextSpeed")
 local Screen = require("src.core.game4.mail.Screen")
 local SweetScent = require("src.core.game4.field.SweetScent")
 local Treat = require("src.core.game4.field.Treat")
@@ -777,7 +778,7 @@ function Bag:update(dt)
   local message=self.words and self.words.message
   if message and message.shown then
     local quick=Input:isDown("a") or Input:isDown("b")
-    local speed=quick and 180 or ({20,40,60})[(self.player.settings and self.player.settings[1] or 1)+1]
+    local speed=quick and 180 or TextSpeed(self.player.settings)
     message.shown=math.min(#message.text,message.shown+speed*dt)
     if message.shown==#message.text then
       if self.finish then self:finished() end

@@ -5,6 +5,7 @@ local Actors = require("src.core.game4.Actors")
 local Art = require("src.core.game4.UiArt")
 local Font = require("src.core.game4.Font")
 local Animation = require("src.import.gen5.Animation")
+local Graphics = require("src.import.gen5.Graphics")
 local Movement = require("src.core.game4.field.Movement")
 local State = require("src.core.game4.State")
 local Intro = {}
@@ -12,7 +13,6 @@ Intro.__index = Intro
 local path = "a/1/2/0"
 local white = {1,1,1}
 local text = {color=white,shadow={10/31,11/31,10/31}}
-local centered = {color=white,shadow=text.shadow,align="center"}
 local guides = {{9,10,11,12,23,13,14,15,16,17,26},{28,29,30,31,32,33}}
 local layouts = {[14]=5,[16]=6,[17]=7}
 local floor = math.floor
@@ -52,10 +52,10 @@ end
 
 -- A line scroll retains the preceding bottom line. A new page clears
 -- both lines. The final explicit page terminator adds no blank page.
-local function speak(self,id)
-  setMode(self,"oak")
+local function paginate(self,id)
   local pages,lines = {},{}
-  local raw = message(self,id,true):gsub("[\r\n\f]+$","")
+  local whole = message(self,id,true)
+  local raw = whole:gsub("[\r\n\f]+$","")
   for line,control in (raw.."\r"):gmatch("([^\r\n\f]*)([\r\n\f])") do
     for _,part in ipairs(self.game.hud.font:wrap(line,216)) do
       if #lines==2 then pages[#pages+1]=table.concat(lines,"\n");lines={} end
@@ -66,7 +66,13 @@ local function speak(self,id)
       lines=control=="\f" and {lines[#lines]} or {}
     end
   end
-  self.pages,self.page,self.id = pages,1,id
+  return pages,whole~=raw
+end
+
+local function speak(self,id)
+  setMode(self,"oak")
+  self.pages,self.waits = paginate(self,id)
+  self.page,self.id = 1,id
   self.ballSound,self.cry = nil,nil
   if id==6 then self.game.audio:play(1010) end
 end
@@ -89,6 +95,19 @@ local function frames(self)
   return floor((self.game.time-self.title.since)*Movement.rate+1e-6)
 end
 
+-- src/oaks_speech.c:1897 and 2004
+local function unattended(self,tick)
+  if self.waits or self.page<#self.pages then return end
+  if self.id==37 then setMode(self,"trainer")
+  elseif self.id==40 and tick>=40 then
+    self.game:naming("player",{sprite=self.sprite},function(name)
+      self.name,self.named = name,true
+      setMode(self,"confirmName")
+      self.title.nameQuestion = message(self,self.title.trainer==1 and 41 or 42)
+    end)
+  end
+end
+
 function Intro:update()
   local tick = frames(self)
   if self.title.mode=="shrink" then
@@ -107,6 +126,7 @@ function Intro:update()
       self.game.audio:cry(183)
     end
   end
+  if self.title.mode=="oak" then unattended(self,tick) end
 end
 
 local function advance(self)
@@ -120,13 +140,6 @@ local function advance(self)
     self.fadeFrom=frames(self)
     speak(self,36)
   elseif id==36 then speak(self,37)
-  elseif id==37 then setMode(self,"trainer")
-  elseif id==40 then
-    self.game:naming("player",{sprite=self.sprite},function(name)
-      self.name = name
-      setMode(self,"confirmName")
-      self.title.nameQuestion = message(self,self.title.trainer==1 and 41 or 42)
-    end)
   elseif id==43 then setMode(self,"shrink") end
 end
 
@@ -160,6 +173,7 @@ function Intro:action(key)
     end
   elseif mode=="oak" and (ok or back) then
     if frames(self)<(speechStart[self.id] or 0) then return end
+    if self.page==#self.pages and not self.waits then return end
     advance(self)
   else return end
   self.game:effect(1500)
@@ -192,34 +206,61 @@ local function screen(self,tiles,map,pal)
   return images[map]
 end
 
+-- src/oaks_speech.c:1179 and 1780
+local function backdrop(self)
+  love.graphics.draw(screen(self,0,self.named and 4 or 3,1),0,0)
+end
+
+function Intro:lastPage(id)
+  local pages=paginate(self,id)
+  return pages[#pages]
+end
+
 function Intro:drawQuestion(question)
-  love.graphics.draw(screen(self,0,3,1))
+  backdrop(self)
   love.graphics.draw(screen(self,10,9,11))
   self.game.hud:message(question,0)
   self.game.hud:focusIndicator()
 end
 
+-- src/oaks_speech.c:1021
+local function topicInk(self)
+  if not self.ink then
+    local c=Graphics.nclr(self.game.cart:member("a/0/1/6",7)).colors[3]
+    self.ink={color=white,shadow={c.r/255,c.g/255,c.b/255}}
+    self.centered={color=white,shadow=self.ink.shadow,align="center"}
+  end
+  return self.ink
+end
+
+-- src/oaks_speech.c:1141
+function Intro:drawLabel(label,left,width,y)
+  self.bold=self.bold or Font.new(self.game.cart,4)
+  self.bold:draw(label,left+floor((width-self.title.font:width(label))/2),y,text)
+end
+
 local function drawTopics(self)
   local g = love.graphics
+  local ink=topicInk(self)
   local first,gap=topicLayout(self)
   local intro=message(self,7,true)
   if self.game.dualScreen then
     g.draw(screen(self,0,4,1))
-    self.title.font:draw(intro,32,48,text)
+    self.title.font:draw(intro,32,48,ink)
     self.game:screen(2)
     g.setColor(white)
   end
   g.draw(screen(self,32,44,30),0,0)
   if not self.game.dualScreen then
-    self.title.font:draw(intro:match("^[^\n]+\n[^\n]+").."\nTouch a topic to learn more.",128,0,centered)
+    self.title.font:draw(intro:match("^[^\n]+\n[^\n]+").."\nTouch a topic to learn more.",128,0,self.centered)
   end
-  self.buttons=self.buttons or g.newQuad(40,12,184,40,256,192)
+  self.buttons=self.buttons or g.newQuad(40,12,184,44,256,192)
   for i=0,2 do
     local y=first+i*gap
     g.setColor(white)
     g.draw(screen(self,37,47,33),self.buttons,40,y-20)
-    if i+1==self.title.index then g.draw(screen(self,42,49,33),0,y-32) end
-    self.bold:draw(message(self,i+44),132,y,centered)
+    if i+1==self.title.index then g.draw(screen(self,42,49,30),0,y-32) end -- src/oaks_speech.c:1173 and 1267
+    self:drawLabel(message(self,i+44),56,144,y)
   end
 end
 
@@ -249,7 +290,7 @@ local function drawGuide(self)
   local _,n = info:gsub("\n","")
   local left = layouts[id] and 64 or 32
   local top = math.min(96-8*(n+1),148-16*(n+1))
-  self.title.font:draw(info,left,top,self.guide==1 and text or nil)
+  self.title.font:draw(info,left,top,self.guide==1 and topicInk(self) or nil)
   if self.game.dualScreen then touchScreen(self) end
   nextButton(self)
 end
@@ -297,7 +338,7 @@ local function drawSpeech(self,tick)
     g.rectangle("fill",0,0,256,192)
     g.setColor(white)
   else
-    g.draw(screen(self,0,3,1),0,0)
+    backdrop(self)
     local offset = id==34 and math.min(slide,tick)*2 or id==35 and 52
       or id==36 and math.max(0,52-math.max(0,tick-returnSlide)*2) or 0
     g.draw(screen(self,10,9,11),offset,0)
@@ -309,7 +350,7 @@ local function drawSpeech(self,tick)
     if tick<(speechStart[id] or 0) then return end
   end
   self.game.hud:message(self.pages[self.page],0)
-  self.game.hud:arrow(tick/30,0)
+  if self.waits or self.page<#self.pages then self.game.hud:arrow(tick/30,0) end
 end
 
 local function drawShrink(self,tick)
@@ -322,7 +363,7 @@ local function drawShrink(self,tick)
   end
   local stage = tick<shrinkStart and 0 or math.min(4,1+floor((tick-shrinkStart)/9))
   local tiles = stage==0 and (male and 12 or 17) or (male and 21 or 25)+stage
-  g.draw(screen(self,0,3,1),0,0)
+  backdrop(self)
   g.draw(screen(self,tiles,9,male and 16 or 21),0,0)
   overlay(0,math.max(1-(tick-6)/6,(tick-shrinkFade)/6))
 end

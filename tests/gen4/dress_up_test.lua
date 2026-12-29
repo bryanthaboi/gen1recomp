@@ -21,7 +21,7 @@ local check,eq=T.check,T.eq
 
 local function player(case,backdrops)
   local p=Profile.new(0,"Ethan")
-  p.trainerId,p.flags,p.vars=4242,{},{}
+  p.trainerId,p.flags,p.vars,p.settings=4242,{},{},{2}
   p.party={{species=155,level=20,moves={33},pid=12345678,gender=0},{species=25,level=5,moves={33},pid=99,gender=1}}
   Profile.get(p,"accessories")
   for id,many in pairs(case or {}) do p.accessories[tostring(id)]=many end
