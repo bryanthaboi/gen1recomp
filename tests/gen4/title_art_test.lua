@@ -2,6 +2,10 @@
 local TitleArt = require("src.core.game4.TitleArt")
 local Title = require("src.core.game4.Title")
 local Intro = require("src.core.game4.field.Intro")
+local Flight = require("src.core.game4.title.Flight")
+local Input = require("src.core.Input")
+Input.isDown = function() return false end
+
 local Actors = require("src.core.game4.Actors")
 local S = require("tests.harness").suite("HeartGold title art")
 
@@ -78,6 +82,8 @@ members[0] = map:sub(1, -2)
 S.raises(function() TitleArt.logo(cart) end, "invalid Nitro header", "truncated map")
 
 -- A fresh file skips Continue. Follow the optional guide prompts, then
+S.same({Flight.glow(0),Flight.glow(61),Flight.glow(62),Flight.glow(122),Flight.glow(143),Flight.glow(144)},{0,61,60,0,0,0},
+  "the title's glow fades in and out, and rests")
 -- Oak's dialog, trainer choice, keyboard, confirmation and shrink sequence.
 local effects,launcherReturns={},0
 local game = {
@@ -175,22 +181,30 @@ key("z")
 S.eq(title.intro.id,35,"Marill remains visible through the cry")
 frame(138)
 key("z")
+S.eq(title.intro.id,35,"the first press only shows the rest of the text")
+key("z")
 frame(71)
 tap(128,96)
 S.eq(title.intro.id,36,"Oak finishes returning before the next page")
 title.intro.id,title.intro.pages,title.intro.page,title.intro.waits=37,{"1","2"},1,false
+title.intro.line,title.intro.shown="1",1
 title:update(game,0)
 S.eq(title.mode,"oak","the first half of the question waits")
 key("z")
+S.check(title.intro:isPrinting(),"the second half is printed")
+key("z")
+S.check(not title.intro:isPrinting() and title.mode=="oak","a button shows all of it")
 title:update(game,0)
-S.eq(title.mode,"trainer","the second half does not")
+S.eq(title.mode,"trainer","it does not wait")
 S.eq(effects[1798],1,"no repeated ball sound")
 tap(128, 120)
 S.eq(title.mode, "trainer", "gap between portraits ignored")
 tap(192, 120)
 S.eq(title.mode, "confirm", "trainer choice needs confirmation")
 tap(64, 140)
-S.eq(title.mode, "trainer", "No returns to trainer choice")
+S.eq(title.mode, "oak", "No returns to Oak's question")
+S.eq(title.intro.id, 37, "and he asks it again")
+advanceTo("trainer")
 S.eq(title.index, 2, "Lyra stays selected")
 key("left")
 key("z")
@@ -198,12 +212,26 @@ tap(64, 60)
 S.eq(game.player, nil, "chosen portrait does not confirm")
 tap(190, 60)
 for _=1,8 do key("z") end
+title:update(game,0)
+S.check(title.intro.line=="40" and not title.intro:isPrinting(),"a button shows his request at once")
 frame(39)
 S.eq(title.mode,"oak","Oak's request for a name stays for 40 updates")
 frame(40)
 S.eq(title.mode,"confirmName","confirm name before starting")
 S.eq(game.named,Actors.male,"keyboard shows chosen trainer")
-tap(190,60)
+key("x")
+S.eq(title.intro.id,37,"B answers No")
+advanceTo("confirm")
+advanceTo("confirmName")
+game.dualScreen=true
+title.intro:ask(41)
+game.dualScreen=nil
+S.check(title.intro:isPrinting(),"the question is printed first")
+key("z")
+S.eq(title.mode,"confirmName","and has no answer until then")
+game.time=game.time+1
+title:update(game,1)
+S.eq(title.intro.shown,math.huge,"printing ends")
 advanceTo("shrink")
 for _=1,8 do key("z"); tap(128,96) end
 S.eq(game.player,nil,"confirm cannot bypass shrinking")
