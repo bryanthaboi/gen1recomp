@@ -1,5 +1,6 @@
 -- Navigation and hitboxes share one set of native DS rectangles.
 local DSMenus = require("src.mods.DSMenus")
+local DSMechanics = require("src.mods.DSMechanics")
 local Inventory = require("src.core.game4.Inventory")
 local Medicine = require("src.core.game4.battle.Medicine")
 local Widgets = require("src.core.game4.battle.Widgets")
@@ -267,7 +268,8 @@ function press.pocket(self,i)
 end
 
 function press.item(self)
-  if self.pocket==1 or self.pocket==3 then
+  local own=DSMechanics.itemEffect(self.item)
+  if (self.pocket==1 or self.pocket==3) and not (own and not own.needsTarget) then
     self:_keepPlaces()
     self.medicine,self.selected=self.item,1
     self:_go("party")

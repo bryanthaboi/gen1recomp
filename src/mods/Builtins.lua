@@ -127,7 +127,9 @@ local GEN3_REGISTRANTS = {
 local function registrantsFor(generation)
   -- DS cartridges own their battle and field tables. Never seed Gen 1
   -- effects, scripts or species underneath a DS mod.
-  if generation == 4 or generation == 5 then return {} end
+  if generation == 4 or generation == 5 then
+    return { { name = "evolution_methods", from = "src.mods.DSMechanics", fn = "seedEvolution" .. generation } }
+  end
   if generation == 3 then return GEN3_REGISTRANTS end
   if generation ~= 2 then return REGISTRANTS end
   local out, taken = {}, {}

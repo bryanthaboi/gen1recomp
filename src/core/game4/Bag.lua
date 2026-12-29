@@ -2,6 +2,7 @@
 -- above it and CANCEL below. With one screen two of the three rows fit above
 -- the description, and the trainer is only there for empty pockets.
 local DSMenus = require("src.mods.DSMenus")
+local DSMechanics = require("src.mods.DSMechanics")
 local Inventory = require("src.core.game4.Inventory")
 local Actors = require("src.core.game4.Actors")
 local Art = require("src.core.game4.UiArt")
@@ -26,6 +27,7 @@ local Fishing = require("src.core.game4.field.Fishing")
 local Unown = require("src.core.game4.Unown")
 local Handing = require("src.core.game4.mail.Handing")
 local Letter = require("src.core.game4.mail.Letter")
+local Roster = require("src.core.game4.battle.Roster")
 local Rules = require("src.core.game4.battle.Rules")
 local Pots = require("src.core.game4.mail.Pots")
 local Registered = require("src.core.game4.field.Registered")
@@ -302,6 +304,23 @@ function Bag:tell(bank,id,values,after)
   speak(self,bank,id,values)
 end
 local tell=Bag.tell
+local function own(self,id,record)
+  if record.field==false then return tell(self,40,37,self.player.name) end
+  local result,texts=DSMechanics.useItem(id,{})
+  if result=="consumed" then Inventory.remove(self.player,id,1) end
+  if result then Roster.sync(self.player) end
+  if #texts==0 then
+    if not result then return tell(self,40,37,self.player.name) end
+    leave(self)
+    return refresh(self)
+  end
+  self.actions,self.after,self.pages=nil,result and function()
+    leave(self)
+    refresh(self)
+  end or nil,{}
+  for i,text in ipairs(texts) do self.pages[i]={text=text,from=0} end
+  turn(self)
+end
 local function ask(self,bank,id,values,resolve)
   self.actions,self.resolve=nil,resolve
   speak(self,bank,id,values)
@@ -440,7 +459,7 @@ local function toParty(self,action,id)
     if action==USE then return Treat.start(party,id,close,done) end
     local by=FormChange.concerns(id,p.party[index]) and FormChange or Handing
     by.give(party,id,function() close();done() end)
-  end,action==GIVE and 32 or Inventory.move(id) and 34 or 33,action==USE and id or nil)
+  end,action==GIVE and 32 or Inventory.move(id) and not DSMechanics.itemEffect(id) and 34 or 33,action==USE and id or nil)
   party.audio,party.game,party.refuseEggs=self.audio,self.game,true
   if self.partySlot and p.party[self.partySlot] then party.cursor=self.partySlot end
   self.party=party
@@ -464,6 +483,11 @@ end
 
 local function run(self,id)
   local p,game=self.player,self.game
+  local record=DSMechanics.itemEffect(id)
+  if record then
+    if record.needsTarget and record.field~=false then return toParty(self,USE,id) end
+    return own(self,id,record)
+  end
   if game then
     -- These come back to the Bag.
     if id==470 then leave(self);return Pots.open(game,function() refresh(self) end) end
@@ -584,7 +608,7 @@ local function open(self)
     self.actions={fits and USE,false,false,false,CANCEL}
     if not fits then line=106 end
   else
-    local first=Inventory.fieldUse(cart,id)~=0 and USE
+    local first=(Inventory.fieldUse(cart,id)~=0 or DSMechanics.itemEffect(id)~=nil) and USE
     if first and id==Travel.item and Travel.riding(self.player) then first=WALK end
     if first and id==lookup and self.audio and self.audio.gameBoy then first=STOP end
     if self.pocket==6 then first=CHECK end

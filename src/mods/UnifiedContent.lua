@@ -1227,6 +1227,7 @@ local function accessor(loader, name, native, generation, version, mod)
     end
     local registry = loader.content and loader.content[name]
     if registry and registry.frozen then error(name .. ": content is frozen after load", 0) end
+    if generation >= 4 and mode ~= "remove" then DSContent.check(loader, name, id, value) end
     id = nativeId(id)
     value = Ids.record(value, generation, true, containsSpecies, name == "pokemon")
     local old = native:get(id)

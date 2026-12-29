@@ -31,6 +31,7 @@ local function clock(p,now)
   local month=date.year*12+date.month
   if s.day~=day then
     if s.day~=nil then require("src.core.game5.script.Postgame").resetDaily(p) end
+    if s.day~=nil then require("src.core.game5.field.Outbreak").daily(s) end
     s.day,s.claimed=day,{}
   end
   if not p.season or s.month and s.month~=month then
@@ -234,6 +235,7 @@ function Services.step(g,now)
     end
   end
   require("src.core.game5.Breeding").step(g,s)
+  require("src.core.game5.Friendship").step(g,s)
 end
 
 local function object(g,obj)
@@ -379,7 +381,9 @@ function Services.valid(p,battle,field)
     for id,v in pairs(s.removed.ids) do if not integer(id,0,255) or v~=true then return false end end
   end
   if s.eggWaiting~=nil and s.eggWaiting~=true or s.eggSteps~=nil and not integer(s.eggSteps,0,16)
-    or s.hatchSteps~=nil and not integer(s.hatchSteps,0,256) then return false end
+    or s.hatchSteps~=nil and not integer(s.hatchSteps,0,256)
+    or s.friendSteps~=nil and not integer(s.friendSteps,0,127)
+    or s.outbreak~=nil and not integer(s.outbreak,0,16) then return false end
   if s.personality~=nil and not integer(s.personality,0,4) then return false end
   if s.trades~=nil then
     if type(s.trades)~="table" then return false end

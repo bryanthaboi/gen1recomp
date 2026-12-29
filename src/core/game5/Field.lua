@@ -292,7 +292,7 @@ local function people(self,p)
   end
   if z.id>=195 and z.id<=197 then
     require("src.core.game5.field.Stones").append(p,list)
-  elseif z.id==BlackCity.zone then BlackCity.append(self,p,list) end
+  else BlackCity.append(self,p,z.id,list) end
   return list
 end
 

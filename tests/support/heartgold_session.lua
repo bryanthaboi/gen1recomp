@@ -135,7 +135,8 @@ local function startScenario(opts)
   stubG4("UiArt", { member = nop, screen = nop, cell = function() return nop end })
   stubG4("battle.Widgets", { map = function() return { copy = nop, render = nop } end })
   stubG4("TitleArt", { logo = obj, background = obj, credits = obj, menu = function() return { window = nop } end })
-  stubG4("title.Opening", { new = function() return { draw = nop } end, duration = 99999 })
+  stubG4("title.Opening", { new = function() return { draw = nop } end, rate = 60, duration = 99999,
+    skippable = 220, white = 31 })
   stubG4("Preferences", { touchControls = obj, viewport = function() return 0, 0, 1 end,
     apply = nop,
     reset = nop,
@@ -374,7 +375,8 @@ local function startScenario(opts)
     return table.concat(ctx.ink, "|")
   end
   ctx.enterHgContinueMenu = function(g)
-    ctx.press("z"); ctx.tick(80)
+    ctx.tick(220)
+    ctx.press("z"); ctx.tick(110)
     ctx.press("z"); ctx.tick(150)
   end
   ctx.openHgRecompLabels = function(g)
