@@ -148,6 +148,11 @@ local function record(s,member,index,base,stride)
   return r,at
 end
 
+function Rewards.resolve(id)
+  if id==0xaf5 or id==0xaf8 or id==0xafa then return 862,id-0xaf0+1,283 end
+  return id==0xaf0 or id==0xafb or id>=7000 and id<=7305 or id>=8000 and id<=8176
+end
+
 function Rewards.run(s,id)
   if id==0xaf0 then
     gift(s)
