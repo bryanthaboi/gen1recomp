@@ -1,6 +1,7 @@
 -- Unova's native model blocks use the same Nitro geometry as Johto. The
 -- world grid, prop archive, object transforms and actor frames differ.
 local Binary = require("src.import.gen5.Binary")
+local Computer = require("src.core.game5.field.Computer")
 local Nitro = require("src.core.game4.Nitro")
 local Model = require("src.core.game4.title.Model")
 local Effects = require("src.core.game5.field.Effects")
@@ -290,6 +291,7 @@ local function propBank(cart,indoor,id)
       end
       entry.doorClips=clips and clips.door
       entry.scripted=clips and clips.scripted
+      entry.screens=clips and clips.screens
       local tag=indoor and index==140 and "smoke" or nil
       entry.parts = meshes(r.sub(at,r.u32(at+8)),set,tag,clips and clips.motion,clips and clips.color,
         clips and clips.pattern)
@@ -344,7 +346,8 @@ function Scene:block(index,zone,p)
     local x,y,z = r.s32(q)/4096,r.s32(q+4)/4096,-r.s32(q+8)/4096
     local angle = r.u16(q+12)*math.pi/32768
     if def then
-      block[#block+1] = {parts=def.parts,x=x,y=y,z=z,angle=angle,smoke=indoor and id==140,scripted=def.scripted}
+      block[#block+1] = {parts=def.parts,x=x,y=y,z=z,angle=angle,smoke=indoor and id==140,scripted=def.scripted,
+        screens=def.screens}
     end
     if def and def.door~=65535 then
       local door=prop(def.door)
@@ -622,6 +625,9 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       if (not model.scripted or scripted) and (not model.smoke or smokeFrame and smokeFrame<model.parts.anim.frames) then
         if model.parts.clips then
           mechanism(self.field,p,model.parts,time)
+        elseif model.screens then
+          local clip,frame=Computer.frame(self.field,p,cx*32+15.5+model.x/16,cy*32+15.5+model.z/16,model.screens,time)
+          animate(model.parts,frame,clip)
         elseif model.door then
           local doorX = cx*32+floor(15.5+model.x/16)
           local doorY = cy*32+floor(16+model.z/16)

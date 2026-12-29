@@ -168,7 +168,7 @@ T.eq(Inventory.count(p,137),1,"the Mail goes back to the Bag")
 
 -- The PC's front menu.
 start(function() Menu.pc(g) end)
-T.eq(table.concat(g.service.rows,"|"),"Someone's PC|"..p.name.."'s PC|Switch off","nobody's PC is missing")
+T.eq(table.concat(g.service.rows,"|"),"Someone's PC|"..p.name.."'s PC|Help|Switch off","nobody's PC is missing")
 press("down","a")
 T.eq(table.concat(g.service.rows,"|"),"Mailbox|Log out","the player's own PC")
 T.check(g.service.box.about[1]:find("20",1,true),"each row is explained")
@@ -178,7 +178,7 @@ T.eq(#p.mailbox,19,"the cross turns the PC off")
 p.flags=p.flags or {}
 p.flags[0x96d],p.flags[0x962]=true,true
 start(function() Menu.pc(g) end)
-T.eq(table.concat(g.service.rows,"|"),"Amanita's PC|"..p.name.."'s PC|Professor's PC|Switch off","the names change")
+T.eq(table.concat(g.service.rows,"|"),"Amanita's PC|"..p.name.."'s PC|Professor's PC|Help|Switch off","the names change")
 press("b")
 done()
 
