@@ -14,6 +14,7 @@ function Clear.home(s)
   s:common(866,2,158)
   s.limit.returning=nil
   assert(p.flags[0x960] and s.limit.home,"incomplete return event")
+  require("src.core.game5.field.GateBoard").fame(p)
 end
 
 local function play(g,part,resources)

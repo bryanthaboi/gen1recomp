@@ -584,6 +584,7 @@ require("src.core.game5.script.Gym")(C)
 require("src.core.game5.script.Encounters").install(C)
 require("src.core.game5.script.Members").install(C)
 require("src.core.game5.script.DayCare").install(C)
+require("src.core.game5.field.GateBoard").install(C)
 C[0x243]=C[0x34] -- stone tablets
 require("src.core.game5.battle.Final").install(C)
 require("src.core.game5.script.Clear").install(C)
