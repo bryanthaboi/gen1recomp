@@ -289,7 +289,7 @@ The two games keep separate slots.
   Icirrus and Opelucid Gyms and while diving. Walk outside, save again
   and then export.
 * Not in an exported file: a Battle Subway run in progress,
-  Musical photos, Global Terminal records and the Wi-Fi Train's
+  Global Terminal records and the Wi-Fi Train's
   downloaded teams. If the slot came from a `.sav`, what the port does not
   use, such as friend lists and the Entree Forest, stays as it was in
   that file.
