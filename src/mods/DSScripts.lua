@@ -578,7 +578,9 @@ function run.trade(t, _, a)
   t.ctx.lastCheck = t.S.trade(t.game, a) and true or false
 end
 
-function DSScripts.queue(N, game, modId, submitted, extra)
+function DSScripts.knows(verb) return ARITY[ALIASES[verb] or verb] ~= nil end
+
+function DSScripts.queue(N, game, modId, submitted, extra, greet)
   local S = N.scripts()
   local ok, rows, labels, plans, npc = pcall(preflight, N, S, game, modId, submitted, extra)
   if not ok then return nil, tostring(rows) end
@@ -618,6 +620,7 @@ function DSScripts.queue(N, game, modId, submitted, extra)
   end
   local function body()
     local index = 1
+    if greet and npc then run.face_player(t) end
     while rows[index] do
       if t.changed() then error({ reason = "world changed" }, 0) end
       local jump = row(index)

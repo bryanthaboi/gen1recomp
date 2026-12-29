@@ -1,6 +1,7 @@
 -- Only the buses bound to this game may see its actions. Runtime can still
 -- have listeners from another game while HeartGold has no mod loader.
 local DSHooks=require("src.mods.DSHooks")
+local DSMapScripts=require("src.mods.DSMapScripts")
 local Runtime = require("src.mods.Runtime")
 local Ids = require("src.mods.gen4.Ids")
 local SaveData = require("src.core.SaveData")
@@ -76,9 +77,12 @@ function Lifecycle.transition(game,previous,via,warp)
     if not current(game,loader,token) or p.map~=map then return end
   end
   if previous==map then
-    if Runtime.wants("map.reloaded") then
+    local scripted=DSMapScripts.handles(game,to,"onEnter")
+    if scripted or Runtime.wants("map.reloaded") then
       return Lifecycle.once(game,function()
-        if p.map==map then Runtime.emit("map.reloaded",{mapId=to,reason=via}) end
+        if p.map~=map then return end
+        if scripted then DSMapScripts.entered(game,to) end
+        if p.map==map and Runtime.wants("map.reloaded") then Runtime.emit("map.reloaded",{mapId=to,reason=via}) end
       end)
     end
     return
@@ -87,9 +91,12 @@ function Lifecycle.transition(game,previous,via,warp)
     Runtime.emit("map.exited",{mapId=from,toMapId=to})
     if not current(game,loader,token) or p.map~=map then return end
   end
-  if Runtime.wants("map.entered") then
+  local scripted=DSMapScripts.handles(game,to,"onEnter")
+  if scripted or Runtime.wants("map.entered") then
     return Lifecycle.once(game,function()
       if p.map~=map then return end
+      if scripted then DSMapScripts.entered(game,from) end
+      if p.map~=map or not Runtime.wants("map.entered") then return end
       local header=require("src.mods.Merge").deepCopy(require("src.core.game4.Maps")[map])
       header.id=to
       Runtime.emit("map.entered",{mapId=to,map=header,fromMapId=from,via=via})
@@ -253,6 +260,7 @@ function Lifecycle.battleEnded(b)
   if not b.tutorialMode then Pokerus.afterBattle(b.player.party,DSHooks.owner(b.player)) end
   if not battleOwner(b) then return end
   battles[b]=nil
+  if b.result=="won" and b.trainer then DSMapScripts.won(b.game) end
   if Runtime.wants("battle.ended") then Runtime.emit("battle.ended",{battle=b,result=outcomes[b.result]}) end
 end
 

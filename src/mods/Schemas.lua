@@ -703,6 +703,7 @@ local DS_ROUTING = setmetatable({ strings = "strings", screens = "screens",
   balls = "balls", item_effects = "item_effects", evolution_methods = "evolution_methods",
   move_effects = "move_effects", statuses = "statuses", ai_classes = "ai_classes",
   sprites = "sprites", palettes = "dsPalettes", font = "font",
+  map_scripts = "map_scripts",
   render_pipelines = "render_pipelines" }, {
   __index = function() return false end,
 })
@@ -2958,6 +2959,11 @@ R.map_scripts = {
     priority = f.opt(f.num),
   },
   example = 'mod.content.map_scripts:register("PALLET_TOWN", { talk = { ... } })',
+  dsExtra = function(_, value)
+    for _, name in ipairs({ "scripts", "snorlaxWake" }) do
+      if value[name] ~= nil then return name .. " has nothing to run it in a DS game" end
+    end
+  end,
   gen3Semantics = "record",
   gen3Value = f.list(f.any),
   gen3Example = 'mod.content.map_scripts:override("EventScript_BufferItemsPocket", '

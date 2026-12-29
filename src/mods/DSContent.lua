@@ -6,6 +6,9 @@ DSContent.NAMES = { pokemon = "dsPokemon", moves = "dsMoves", items = "dsItems",
   growth_rates = "dsGrowthRates", text = "dsText", map_songs = "dsMapSongs", icons = "dsIcons" }
 DSContent.OWN = { music = true, sfx = true, cries = true, item_effects = true, evolution_methods = true,
   move_effects = true, statuses = true, ai_classes = true, sprites = true, palettes = true, font = true,
+  map_scripts = function(ctx, id)
+    if not ctx:find("map_songs", id) then DSContent.refuse("unknown map " .. id) end
+  end,
   balls = function(ctx, id)
     if not ctx:codec().isBall(ctx:number("item", id)) then DSContent.refuse(id .. " isn't a Ball") end
   end }

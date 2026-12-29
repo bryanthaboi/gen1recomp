@@ -122,7 +122,7 @@ end
 
 | Surface or feature | HeartGold · Gen 4 | Black · Gen 5 |
 | --- | --- | --- |
-| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters`, `type_chart`, `growth_rates`, `text`, `map_songs`, `music`, `sfx`, `cries`, `icons`, `commands`, `tokens`, `balls`, `item_effects`, `evolution_methods`, `move_effects`, `statuses`, `ai_classes`, [`sprites`, `palettes`, `font`](#sprites-colors-and-letters), [`render_pipelines`](#render-pipelines) | Same |
+| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters`, `type_chart`, `growth_rates`, `text`, `map_songs`, `music`, `sfx`, `cries`, `icons`, `commands`, `tokens`, `balls`, `item_effects`, `evolution_methods`, `move_effects`, `statuses`, `ai_classes`, [`sprites`, `palettes`, `font`](#sprites-colors-and-letters), [`map_scripts`](#map-scripts), [`render_pipelines`](#render-pipelines) | Same |
 | [`mod.ui`](#mod-screens) | Every widget, `push` and the list helpers | Same |
 | [`world`](#world-calls) | Every call except `replaceBlock` and `activeBlockAt` | Same |
 | `battle` | `snapshot`, limited `submit` | Same |
@@ -132,8 +132,7 @@ end
 | [Hooks](#hooks) | 73 | 69 |
 
 `mod.content.strings:override("BACK", "EXIT")` changes controls that use that
-string. Cartridge dialogue goes through `text`. The cartridge's own scripts
-have no DS content registry yet.
+string. Cartridge dialogue goes through `text`.
 The Gen 1 checkpoint API does not capture DS games.
 
 ### Species, moves and items
@@ -381,6 +380,36 @@ mod.content.font:register("charmap:heart", { seq = "\226\157\164", code = 0x3F0 
   with codes below 0x400. A page that starts at a code of the cartridge replaces
   its letters: HeartGold has its own table, where `A` is 0x12B, and Black uses
   Unicode. Every font of the game shows them.
+
+### Map scripts
+
+```lua
+mod.content.map_scripts:register("GOLDENROD_POKECENTER_1F", {
+  talk = {
+    ["0"] = { { "text", "Hello {PLAYER}!" }, { "set_flag", "mod:met" } },
+    ["4"] = function(game, world, npc, done) done() end,
+  },
+  onEnter = function(game, world, fromMapId) end,
+  onStep = function(game, world, x, y) return false end,
+})
+```
+
+- The fields, their arguments and the way mods combine are those of Gen 1. The
+  map is the ID that `mod.world:current()` gives.
+- `talk` takes the ID of a person, alone or as `<MAP>_obj_<id>`, or
+  `sign:<x>,<y>` for a sign. The value is a list of
+  [script rows](#queued-scripts), a function, or `false` to leave it to the
+  cartridge over a mod with a lower priority. A list that is refused and a
+  function that fails are logged, and the cartridge's own script runs.
+- The person turns to the player before a list of rows runs, not before a
+  function.
+- `onEnter` runs on every arrival, a reload of the same map in HeartGold too.
+  `onVictory` runs in the field after a trainer battle is won.
+  `onBoulderMoved` gets the boulder that Strength moved.
+- `onStep` and `onInteract` return `true` to stop the cartridge from using that
+  step or press. `onInteract` runs when nobody and no sign is ahead.
+- The cartridge's scripts are not records to patch. `scripts` and `snorlaxWake`
+  are refused, because nothing in a DS game runs them.
 
 ## Events
 

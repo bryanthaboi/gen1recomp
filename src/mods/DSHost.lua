@@ -92,6 +92,7 @@ end
 local function noop() end
 
 function DSHost.step(game, dt)
+  if game.data and game.data.map_scripts then require("src.mods.DSMapScripts").update(game) end
   if DSHost.active(game) and Runtime.wantsHook("input.step") then
     Runtime.call("input.step", noop, game, dt)
   end

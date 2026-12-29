@@ -1,4 +1,5 @@
 local DSHost = require("src.mods.DSHost")
+local DSMapScripts = require("src.mods.DSMapScripts")
 local Runtime = require("src.mods.Runtime")
 local DSWorld = {}
 
@@ -55,7 +56,18 @@ end
 local partner = setmetatable({}, { __mode = "k" })
 function DSWorld.talking(game) return partner[game] end
 
-function DSWorld.talk(game, target, answer)
+local function respond(game, target, answer)
+  if not DSMapScripts.active(game) then return answer() end
+  local before = partner[game]
+  partner[game] = target
+  local done = DSMapScripts.talk(game, target)
+  partner[game] = before
+  if done then return true end
+  return answer()
+end
+
+function DSWorld.talk(game, target, vanilla)
+  local function answer() return respond(game, target, vanilla) end
   if not (live(game) and Runtime.wantsHook("world.talk")) then return answer(), false end
   local result, asked
   partner[game] = target
@@ -83,6 +95,9 @@ function DSWorld.engaged(game, npc, class, id, sight)
 end
 
 function DSWorld.boulder(game, id, x, y)
+  if DSMapScripts.active(game) then
+    DSMapScripts.boulder(game, require("src.mods.DSWorldAPI").find(DSMapScripts.world(game), game, place(game), game.player.map, id))
+  end
   if not (live(game) and Runtime.wants("world.boulder_moved")) then return end
   Runtime.emit("world.boulder_moved", { mapId = place(game), npcId = id, x = x, y = y })
 end

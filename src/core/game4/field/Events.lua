@@ -17,6 +17,7 @@ local Spawns = require("src.core.game4.field.Spawns")
 local Tiles = require("src.core.game4.field.tiles.Index")
 local Lifecycle = require("src.core.game4.Lifecycle")
 local DSWorld = require("src.mods.DSWorld")
+local DSMapScripts = require("src.mods.DSMapScripts")
 local Wander = require("src.core.game4.field.Wander")
 local Events = {}
 Events.__index = Events
@@ -530,12 +531,17 @@ function Events:talk()
   local follower=game.follower
   if follower and follower.x==x and follower.z==z then kind,target="follower",follower
   else kind,id,target=self:ahead(p) end
+  if (not kind or kind=="script") and DSMapScripts.interact(game,x,z) then
+    local after=Lifecycle.interaction(game,"script",x,z)
+    if after then after() end
+    return true
+  end
   if not kind then return end
   local npc=kind=="npc" and target
   local after=Lifecycle.interaction(game,kind,npc and npc.x or x,npc and npc.z or z,target or id)
   local started,claimed
   if kind=="follower" then started=require("src.core.game4.field.Follower").talk(game)
-  elseif not npc then started=self:begin(id)
+  elseif not npc then started=kind=="sign" and DSMapScripts.sign(game,x,z) or self:begin(id)
   else
     started,claimed=DSWorld.talk(game,npc,function()
       if self.thread then return end

@@ -31,6 +31,7 @@ local SaveCheck = require("src.core.game4.SaveCheck")
 local State = require("src.core.game4.State")
 local ModHost = require("src.core.game4.ModHost")
 local DSHost = require("src.mods.DSHost")
+local DSMapScripts = require("src.mods.DSMapScripts")
 local DSPipelines = require("src.mods.DSPipelines")
 local DSScreens = require("src.mods.DSScreens")
 local DSRender = require("src.mods.DSRender")
@@ -700,6 +701,7 @@ function Game4:arrive()
   if p.starter and not carried and not self.slide and self.events.thread==scene then Follower.step(self) end
   if changed then self.events:update(0) end
   if self.events.thread then return end
+  if DSMapScripts.stepped(self) then return self.slide and self:slideOn() end
   if dest.lift then self:effect("lift"); self.follower=nil;return end
   if self.events:step() then return end
   -- The original counts no steps and starts no wild battles on the way. The
