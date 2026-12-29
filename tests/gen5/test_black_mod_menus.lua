@@ -45,20 +45,36 @@ T.eq(service.rows[1],"Switch","an untouched list")
 local got
 force("ui.party.submenu",function(nextLink,...)
   local rows=nextLink(...)
-  rows[3]=nil
+  table.remove(rows,3)
   table.insert(rows,1,{label="PET",onSelect=function(mon,g) got={mon.species,g} end})
   return rows
 end)
 local co
 co,service=menu()
 T.eq(service.rows[1],"PET","an added row")
-T.eq(#service.rows,3,"a removed row is gone")
+T.eq(#service.rows,4,"a removed row is gone")
+T.eq(service.rows[4],"Summary","removing Take keeps Summary")
 assert(coroutine.resume(co,1))
 T.eq(got and got[1],"SERPERIOR","the callback gets the Pokemon")
 T.eq(got and got[2],game,"and the game")
 co,service=menu()
 assert(coroutine.resume(co,2))
 T.eq(game.service and game.service.title,"Party","a moved row keeps what it does")
+force("ui.party.submenu",function(nextLink,...)
+  local rows=nextLink(...)
+  for i,row in ipairs(rows) do
+    if row.action=="SUMMARY" then
+      table.insert(rows,1,table.remove(rows,i))
+      break
+    end
+  end
+  return rows
+end)
+co,service=menu()
+T.eq(service.rows[1],"Summary","mod can move Summary to first row")
+assert(coroutine.resume(co,1))
+T.check(game.service and game.service.rows[1]:find("Grass"),"moved Summary still opens Summary")
+assert(coroutine.resume(co,nil))
 force("ui.party.submenu",function() return {{label="X",move="CUT"}} end)
 _,service=menu()
 T.eq(service.rows[1],"X","a field move can be added")
@@ -66,6 +82,14 @@ force("ui.party.submenu",function() return {{label="X",move="TACKLE"}} end)
 _,service=menu()
 T.eq(service.rows[1],"Switch","a move the menu can't run keeps the port's list")
 force("ui.party.submenu",nil)
+p.badges[1]=true
+p.party[1].moves={{id=15,pp=30},{id=19,pp=15}}
+_,service=menu()
+T.eq(service.rows[4],"Fly","Fly stays at row 4 even with Cut and Summary")
+T.eq(service.rows[5],"Summary","Summary follows Fly")
+T.eq(service.rows[6],"Cut","field moves follow Summary")
+p.badges[1]=nil
+_,service=menu()
 Services.press(game,"up")
 T.eq(game.service.index,#game.service.rows,"the port's lists wrap")
 force("ui.list_menu",function() return {wrap=false,pageJump=false} end)

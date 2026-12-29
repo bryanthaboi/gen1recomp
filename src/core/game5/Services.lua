@@ -73,9 +73,12 @@ function Services.visit(g,now)
   local p=g.player
   local s=clock(p,now)
   g.season=p.season
-  if s.surf and s.surf~=p.map then s.surf=nil end
+  if g.field.litMap~=p.map then g.field.litMap=nil end
+  if s.surf and (s.surf~=p.map or p.rail~=nil or g.field.water and p.x and p.y
+      and not g.field:water(p,p.x,p.y)) then s.surf=nil end
   if s.strength~=p.map then s.strength=nil end
   local z=g.field.zone and g.field:zone(p.map)
+  if s.dive and g.field.zone and (not z or z.id<241 or z.id>248) then s.dive=nil end
   if not z or not z.warps then return end
   -- Overlay 10 +0x9204 runs on every change of zone.
   if g.roamZone and g.roamZone~=z.id then require("src.core.game5.field.Roamers").moveAll(g) end
@@ -127,19 +130,23 @@ end
 -- These transfers bypass Script.enter. Clear map-local state only after
 -- checking the destination and getting any required confirmation.
 local function travel(g,target)
-  if target.map~=g.player.map then require("src.core.game5.script.Script").resetLocal(g.player) end
+  local p=g.player
+  if p.services then p.services.surf=nil end
+  if target.map~=p.map then require("src.core.game5.script.Script").resetLocal(p) end
   g:place(target)
   return true
 end
 
 local function land(g,id)
   local p=g.player
-  local map=g.field:mapName(id)
-  local z=g.field:zone(map)
+  local map=id and g.field:mapName(id)
+  local z=map and g.field:zone(map)
+  if not z then return false end
   -- Header +0x24 is a rail in Castelia City and Victory Road.
   local rail=g.field.isRailMap and g.field:isRailMap(map)
+  local services=p.services and setmetatable({surf=false,dive=false},{__index=p.services}) or nil
   local landing={map=map,rail=rail and z.x or nil,x=rail and z.startHeight or z.x,y=z.y,dir="down",stage=p.stage,flags=p.flags,vars=p.vars,
-    townMap=p.townMap,services=p.services}
+    townMap=p.townMap,services=services,season=p.season,postgame=p.postgame}
   local tile=g.field:tile(landing,landing.x,landing.y)
   if tile~="floor" and tile~="grass" then return false end
   if z.id==136 and map~=p.map then
@@ -172,6 +179,8 @@ end
 -- Teleport arrives outside the last place that healed the party.
 function Services.recovery(g)
   local id=require("src.core.game5.field.ReturnPoints").exterior(g.player)
+  local map=id and g.field:mapName(id)
+  if not (map and g.field:zone(map)) then return end
   return function() return land(g,id) end
 end
 
@@ -180,7 +189,8 @@ end
 function Services.exit(g)
   local exit=state(g.player).escape
   -- Zone header +0x1e, bit 12.
-  if not g.field:zone(g.player.map).escape then return end
+  local zone=g.field:zone(g.player.map)
+  if not zone or not zone.escape then return end
   if state(g.player).dive then return function() return require("src.core.game5.field.Dive").surface(g) end end
   local target=exit and g.field:warp(g.player,exit.zone,exit.anchor)
   return target and function() return travel(g,target) end
@@ -291,8 +301,6 @@ end
 local function push(g,obj,dx,dy)
   local p=g.player
   local x,y=obj.x+dx,obj.y+dy
-  local tile=g.field:tile(p,x,y)
-  local hole=g.field:attribute(p,x,y)==29
   local s=state(p)
   if s.strength~=p.map then
     if not move(g,70) then return end
@@ -300,10 +308,19 @@ local function push(g,obj,dx,dy)
     g:say(require("src.core.game5.field.Moves").line(g,11,g.fieldMove or Services.user(p,70)))
     return
   end
-  if tile~="floor" and not hole then return end
+  if g.field:objectAt(p,x,y) then return end
+  local tile=g.field:tile(p,x,y)
+  local emptyHole=tile=="wall" and g.field:attribute(p,x,y)==29
+  if tile~="floor" and not emptyHole then return end
   local change=object(g,obj)
-  change.x,change.y,change.sunk=x,y,hole
+  change.x,change.y,change.sunk=x,y,emptyHole
   DSWorld.boulder(g,obj.id,x,y)
+end
+
+local function probeTile(field,p,x,y,surf)
+  local services=setmetatable({surf=surf or false,dive=false},{__index=state(p)})
+  local probe=setmetatable({x=x,y=y,services=services},{__index=p})
+  return field:tile(probe,x,y)
 end
 
 local desks={["zone:67"]=true,["zone:68"]=true,["zone:69"]=true,["zone:70"]=true,
@@ -312,7 +329,7 @@ local desks={["zone:67"]=true,["zone:68"]=true,["zone:69"]=true,["zone:70"]=true
 -- The move that works on what the player faces.
 function Services.faces(g)
   local p,field=g.player,g.field
-  if p.rail~=nil then return end
+  if p.rail~=nil or p.upper then return end
   local d=({up={0,-1},down={0,1},left={-1,0},right={1,0}})[p.dir]
   local x,y=p.x+d[1],p.y+d[2]
   local obj=field:objectAt(p,x,y)
@@ -322,12 +339,17 @@ function Services.faces(g)
     return
   end
   local s,attr=state(p),field:attribute(p,x,y)
+  if s.dive then return end
   if s.surf~=p.map then
     if attr==65 or attr==68 then x,y=x+d[1],y+d[2] end
-    return field:water(p,x,y) and 57 or nil
+    if field:water(p,x,y) and not field:objectAt(p,x,y) and probeTile(field,p,x,y,p.map)=="floor" then
+      return 57
+    end
+    return
   end
   if select(3,require("src.core.game5.field.Moves").fall(g)) then return 127 end
-  if require("src.core.game5.field.Dive").spot(field:zone(p.map).id,p.x,p.y) then return 291 end
+  local z=field:zone(p.map)
+  if z and require("src.core.game5.field.Dive").spot(z.id,p.x,p.y) then return 291 end
 end
 
 function Services.apply(g,id,mon)
@@ -379,23 +401,35 @@ function Services.interact(g,kind,x,y)
     if move(g,15) then object(g,obj).cut=true end
   elseif obj and obj.script==10000 and (obj.model==8195 or obj.model==8197) then
     push(g,obj,dx,dy)
-  elseif not obj and attr==64 and select(3,require("src.core.game5.field.Moves").fall(g)) then
+  elseif not obj and not p.upper and attr==64 and select(3,require("src.core.game5.field.Moves").fall(g)) then
     if move(g,127) then require("src.core.game5.field.Moves").cross(g) end
-  elseif state(p).surf==p.map and require("src.core.game5.field.Dive").spot(field:zone(p.map).id,p.x,p.y) then
-    if not move(g,291) then return true end
-    require("src.core.game5.field.Dive").descend(g)
-  elseif not obj and (attr==68 or attr==65 or field:water(p,x,y)) then
+  elseif not obj and not p.upper and state(p).surf==p.map then
+    local z=field:zone(p.map)
+    if z and require("src.core.game5.field.Dive").spot(z.id,p.x,p.y) then
+      if not move(g,291) then return true end
+      require("src.core.game5.field.Dive").descend(g)
+    elseif attr==68 or attr==65 or field:water(p,x,y) then
+      local s=state(p)
+      local tx,ty=x,y
+      -- Overlay 21 0x021ab2e8: the player crosses a shore in one move.
+      if attr==68 or attr==65 then tx,ty=x+dx,y+dy end
+      local wet=field:water(p,tx,ty)
+      if field:objectAt(p,tx,ty) or wet then return true end
+      local tile=probeTile(field,p,tx,ty,false)
+      if tile=="floor" or tile=="grass" then
+        p.x,p.y,s.surf=tx,ty,nil
+        require("src.core.game5.field.Ride").tune(g)
+      end
+    else return false end
+  elseif not obj and not p.upper and (attr==68 or attr==65 or field:water(p,x,y)) then
     local s=state(p)
+    if s.dive then return false end
     local tx,ty=x,y
     -- Overlay 21 0x021ab2e8: the player crosses a shore in one move.
     if attr==68 or attr==65 then tx,ty=x+dx,y+dy end
     local wet=field:water(p,tx,ty)
     if field:objectAt(p,tx,ty) then return true end
-    local tile=field:tile(p,tx,ty)
-    if s.surf==p.map and (tile=="floor" or tile=="grass") and not wet then
-      p.x,p.y,s.surf=tx,ty,nil
-      require("src.core.game5.field.Ride").tune(g)
-    elseif not s.surf and wet and move(g,57) then
+    if not s.surf and wet and probeTile(field,p,tx,ty,p.map)=="floor" and move(g,57) then
       p.x,p.y,s.surf,p.cycling=tx,ty,p.map,nil
       require("src.core.game5.field.Ride").tune(g)
     end

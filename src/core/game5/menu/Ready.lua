@@ -122,9 +122,9 @@ local ink={[0]={color={245/255,245/255,245/255},shadow={128/255,128/255,128/255}
   {color={21/255,21/255,245/255},shadow={11/255,21/255,96/255}}}
 
 local function line(g,id,y,active)
-  local x,tint=21,0
+  local x=21
   for tag,part in ("{ff00:0}"..g.text:get(173,id)):gmatch("{ff00:(%d)}([^{]*)") do
-    tint=tonumber(tag)
+    local tint=tonumber(tag)
     if active and tint==2 then tint=0 end
     g.font:draw(part,x,y,ink[tint])
     x=x+g.font:width(part)
@@ -194,6 +194,7 @@ local function run(g,id,useMenu,switchPage)
   local Apps=require("src.core.game5.Apps")
   local item=held[id]
   if item then
+    if Inventory.count(g.player,item)==0 then return g:say(g.text:get(18,91)) end
     return DSMenus.useItem(g,nil,item,nil,function(v) return Apps.useItem(g,v,switchPage) end)
   elseif id>=Ready.bag and id<Ready.dex then
     g.bagPage=id-Ready.bag
