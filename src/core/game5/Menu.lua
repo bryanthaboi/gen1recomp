@@ -7,6 +7,7 @@ local Cells = require("src.import.gen5.Cells")
 local Animation = require("src.import.gen5.Animation")
 local DSScreens = require("src.mods.DSScreens")
 local Ready = require("src.core.game5.menu.Ready")
+local Gear = require("src.core.game5.menu.Gear")
 local Menu = {}
 Menu.__index = Menu
 
@@ -38,7 +39,11 @@ local function drawPanel(image)
   g.setColor(1,1,1)
 end
 
-function Menu:idle(p)
+function Menu:idle(p,time)
+  if p.cgear then
+    self.gear=self.gear or Gear.new(self.cart)
+    return self.gear:draw(p,time or love.timer.getTime())
+  end
   local palette = p.gender=="girl" and 6 or 13
   if self.idlePalette~=palette then
     self.panel = Art.screen(self.cart,"a/0/3/0",palette+1,3,palette,{opaque=true})

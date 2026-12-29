@@ -71,7 +71,7 @@ function Store.validate(state)
         return nil, "A stored Pokémon record is invalid."
       end
       ids[entry.id] = true
-      if entry.markings ~= nil and not integer(entry.markings, 0, 15)
+      if entry.markings ~= nil and not integer(entry.markings, 0, 63)
           or entry.depositorId ~= nil and not integer(entry.depositorId, 0, 4294967295)
           or entry.tags ~= nil and (type(entry.tags) ~= "string" or #entry.tags > 128) then
         return nil, "A Pokémon's local labels are invalid."
@@ -269,7 +269,7 @@ function Store.theme(state, box, theme, wallpaper, music)
 end
 
 function Store.mark(state, refs, markings, tags)
-  if not integer(markings, 0, 15) or type(refs) ~= "table" or #refs == 0 then
+  if not integer(markings, 0, 63) or type(refs) ~= "table" or #refs == 0 then
     return nil, "Choose Pokémon and valid markings."
   end
   if tags ~= nil and (type(tags) ~= "string" or #tags > 128 or tags:find("%c")) then
@@ -280,7 +280,8 @@ function Store.mark(state, refs, markings, tags)
     local entry = Store.at(nextState, ref.box, ref.slot)
     if not entry or seen[entry.id] then return nil, "A selected Pokémon is missing or repeated." end
     seen[entry.id] = true
-    if entry.generation == 3 then
+    if entry.generation <= 3 and markings > 15 then return nil, "Only Gen 4 and 5 Pokémon have a Star and a Diamond." end
+    if entry.generation >= 3 then
       entry.mon.markings, entry.display.markings = markings, markings
     else entry.markings = markings end
     if tags ~= nil then entry.tags = tags end

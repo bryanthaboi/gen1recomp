@@ -430,7 +430,7 @@ local function contents(blob, decoded)
       or (save.meta ~= nil and type(save.meta) ~= "table") then return nil end
   local native = type(save.name) == "string" and type(save.party) == "table"
     and (save.engine == "game3" and save.generation == 3 and type(save.bag) == "table"
-      or save.engine == "game4" and type(save.inventory) == "table")
+      or (save.engine == "game4" or save.engine == "game5") and type(save.party) == "table")
   if type(save.player) ~= "table" and not native then return nil end
   save.savedAt = nil
   if save.meta then save.meta.savedAt, save.meta.sessionStart = nil, nil end

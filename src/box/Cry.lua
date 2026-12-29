@@ -126,9 +126,10 @@ function Cry.play(entry)
   local options = require("src.core.SaveData").loadOptions()
   local volume = math.max(0, math.min(7, tonumber(options.boxCryVol) or 7)) / 7
   if volume == 0 then return nil end
-  local order = { entry.version }
-  for i = #GameVersion.ORDER, 1, -1 do
-    local version = GameVersion.ORDER[i]
+  local standard = GameVersion.standardOrder()
+  local order = { GameVersion.isStandard(entry.version) and entry.version or nil }
+  for i = #standard, 1, -1 do
+    local version = standard[i]
     if version ~= entry.version then order[#order + 1] = version end
   end
   for _, version in ipairs(order) do

@@ -127,6 +127,17 @@ local function open(version)
   return ok and cart or nil
 end
 
+DSSave.open = open
+
+function DSSave.ready(cart, p, version)
+  local codec = CODECS[version]
+  local ok, result = pcall(codec.upgrade or codec.prepare, cart, p)
+  if not ok then return nil, tostring(result) end
+  return codec.upgrade and result or p
+end
+
+function DSSave.check(cart, p, version) return CODECS[version].check(cart, p) end
+
 function DSSave.import(bytes, version)
   local codec = CODECS[version]
   local image, damage = require(codec.image).open(bytes)
@@ -161,9 +172,9 @@ function DSSave.export(p, version)
   if p.version and p.version ~= version then return nil, message("unknown", version) end
   local codec, cart = CODECS[version], open(version)
   if not cart then return nil, message("missing", version) end
-  local ok, bad = pcall(codec.upgrade or codec.prepare, cart, p)
-  if not ok then return nil, "encode failed: " .. tostring(bad) end
-  if codec.upgrade then p = bad end
+  local ready, bad = DSSave.ready(cart, p, version)
+  if not ready then return nil, "encode failed: " .. tostring(bad) end
+  p = ready
   local template = original(codec, p)
   local save = require(codec.save)
   local bytes, why = save.write(cart, p, template)
