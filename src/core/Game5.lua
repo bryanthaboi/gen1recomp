@@ -660,15 +660,18 @@ local function landed(g,kind,from)
   Services.step(g)
   Lifecycle.stepped(g)
   if Story.step(g,from) then return true end
-  if kind~="grass" or g.steps<3 then return end
+  if g.steps<3 or (kind~="grass" and kind~="floor") then return end
   local zone=g.field:zone(g.player.map)
   if not zone or not zone.encounter then return end
+  -- Encounter flags belong to the surface under the player. A cave
+  -- floor can start a battle without a grass step or its sound effect.
+  local method,cave=g.field:encounterMethod(g.player)
+  if not method then return end
   local area,current=zone.encounter,g.season or season(g.player)
-  local method=g.field:attribute(g.player,g.player.x,g.player.y)==6 and 2 or 1
   local rate=g.battle:rate(area,method,current)
   if rate and rate>0 and math.random(100)<=rate then
     g.steps=0
-    g:event(Story.wild,{area=area,method=method,season=current})
+    g:event(Story.wild,{area=area,method=method,season=current,cave=cave})
     return true
   end
 end

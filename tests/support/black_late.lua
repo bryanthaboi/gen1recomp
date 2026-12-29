@@ -389,7 +389,113 @@ local function summit(g,input)
   check("Summit menu save")
 end
 
+local function fly(g,input,id)
+  local press,wait,awaitMode,check,save=input.press,input.wait,input.awaitMode,input.check,input.save
+  local field=require("src.core.game5.Services")
+  assert(field.canUse(g.player,19))
+  press("escape")
+  awaitMode("menu")
+  assert(g.menu.choice==1)
+  press("z")
+  awaitMode("party")
+  press("tab")
+  awaitMode("services")
+  press("up")
+  assert(g.service.index==4)
+  press("z")
+  local stops=field.destinations(g)
+  for _=1,#stops do
+    if stops[g.service.index].zone==id then break end
+    press("down")
+  end
+  assert(stops[g.service.index].zone==id)
+  press("z")
+  wait()
+  check("Fly")
+  assert(g.player.map==g.field:mapName(id))
+  save()
+end
+
+-- Neither existing party member can use HM02. Look for Woobat in
+-- the mountain, throw a ball from the Bag and teach the caught member.
+local function returnToNimbasa(g,input)
+  local press,wait,awaitMode=input.press,input.wait,input.awaitMode
+  local walk,check,save=input.walk,input.check,input.save
+  assert(g.player.badges[7] and g.player.vars[0x40a7]==9)
+  walk(177,159)
+  walk(177,160)
+  check("Icirrus return")
+  assert(g.player.map=="zone:113")
+  save()
+
+  heal(g,input)
+
+  walk(176,196)
+  walk(176,206)
+  walk(173,206)
+  walk(173,207)
+  walk(171,207)
+  walk(171,208)
+  walk(170,208)
+  check("Mountain return")
+  assert(g.player.map=="zone:202")
+  save()
+
+  local initial=#g.player.party
+  assert(g.player.map=="zone:202" and g.player.inventory[421])
+  for _=1,2400 do
+    press(g.player.x==60 and "left" or "right")
+    wait(527)
+    assert(g.player.map=="zone:202" and g.player.y==14)
+    if #g.player.party>initial then
+      assert(g.battle.cave and g.battle.result=="caught")
+      break
+    end
+  end
+  local mon=assert(g.player.party[initial+1],"no catch")
+  assert(mon.id==527)
+  check("Mountain catch")
+  save()
+
+  local field=require("src.core.game5.Services")
+  press("escape")
+  awaitMode("menu")
+  press("down")
+  assert(g.menu.choice==2)
+  press("z")
+  awaitMode("bag")
+  for _=1,#g.items do
+    if g.items[g.cursor]==421 then break end
+    press("down")
+  end
+  assert(g.items[g.cursor]==421)
+  press("z")
+  if g.bagDetail then press("z") end
+  awaitMode("party")
+  for _=1,initial do press("down") end
+  assert(g.player.party[g.cursor].id==527)
+  press("z")
+  if #g.player.party[initial+1].moves==4 then
+    awaitMode("services")
+    press("down")
+    press("z")
+  end
+  wait()
+  check("Learn Fly")
+  assert(field.canUse(g.player,19))
+  save()
+
+  walk(61,14)
+  check("Mountain exit")
+  assert(g.player.map=="zone:113")
+  save()
+
+  fly(g,input,62)
+  assert(g.player.x==406 and g.player.y==469 and field.canUse(g.player,19))
+end
+
 return function(g,input)
+  if g.player.map=="zone:205" then return returnToNimbasa(g,input) end
   if g.player.map=="zone:107" then throughMountain(g,input) end
   if not g.player.badges[7] then throughSeventh(g,input) end
   enterTower(g,input)

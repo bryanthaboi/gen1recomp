@@ -379,6 +379,16 @@ function Field:attribute(p,x,y)
   return (gridAttributes(self,p,x,y))
 end
 
+-- Ordinary land encounters use the active grid's permission bit, not
+-- the grass animation. Water has its own tables (field +0x2248c).
+function Field:encounterMethod(p)
+  if p.rail~=nil then return end
+  local attr,flags=gridAttributes(self,p,p.x,p.y)
+  if not flags or flags%8~=4 then return end -- encounter, dry, walkable
+  local dark=attr==6 or attr==34 or attr==7 or attr==9
+  return dark and 2 or 1,attr==10
+end
+
 function Field:step(p,dir)
   if p.rail~=nil then return Rails.step(self,p,dir) end
   local x,y=Rails.adjacent(p.x,p.y,dir)

@@ -14,9 +14,9 @@ Press **F6** to switch between one screen and two stacked screens.
   [playtest checks](docs/black-testing.md) cover all three starters through
   both rivals, Route 1, catching, saving and Continue, plus a Snivy run
   across Twist Mountain in winter. The player earned the seventh
-  badge in Icirrus City and returned from the summit of Dragonspiral
-  Tower. The eighth badge, Pokémon League, credits and postgame
-  remain unverified.
+  badge in Icirrus City, climbed Dragonspiral Tower and flew back
+  to Nimbasa City after catching a Woobat. The eighth badge, Pokémon
+  League, credits and postgame remain unverified.
 
 HeartGold and Black support [API 3 mods](docs/mod-api-ds.md)
 that explicitly target them. Select a game in the launcher and open **Mods**

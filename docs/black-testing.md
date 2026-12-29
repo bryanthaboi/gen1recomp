@@ -125,6 +125,12 @@ shortcut directly from source and packaged builds.
   summit event complete. Separate checks covered touch movement on
   both levels of the arch, one-way jumps and summit playback in a
   muted guest. Sound output and exact hardware timing remain unverified.
+* **Cave encounters and Fly.** After returning from the summit, the
+  player walked inside Twist Mountain, caught a wild Woobat with an
+  Ultra Ball and taught it Fly with HM02. A quick save and reload
+  preserved the move. The player then flew from Icirrus to Nimbasa
+  and saved and reloaded there. Separate checks covered cave battle
+  backgrounds, encounter timing and scripted steps.
 * **Battle presentation, formations and offline activities.** Targeted
   LuaJIT and LÖVE checks verified form, gender and shiny Pokémon sprites
   (`60` distinct form blocks in `a/0/0/4`), trainer portraits (`0..94`
@@ -158,8 +164,8 @@ shortcut directly from source and packaged builds.
 
 ## Known limits and remaining gaps
 
-* **Campaign frontier.** The verified route ends outside Dragonspiral
-  Tower after the return from the summit. Other seasons on Twist
+* **Campaign frontier.** The verified route ends in Nimbasa City
+  after flying back from Icirrus. Other seasons on Twist
   Mountain, the eighth badge, the Pokémon League, both credits
   sequences and postgame remain unverified.
 * **Raw `.sav` files.** Existing 512 KiB cartridge `.sav` files are not

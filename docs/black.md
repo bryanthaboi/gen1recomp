@@ -15,6 +15,8 @@ Tower, rang the rooftop bell and returned to the city. The player
 earned the sixth badge, crossed Twist Mountain in winter and beat the
 Icirrus Gym Leader. With seven badges, the player climbed Dragonspiral
 Tower, returned to the entrance and resumed there with Continue.
+Back inside Twist Mountain, the player caught a Woobat, taught it
+Fly with HM02 and flew to Nimbasa City.
 See the [playtest notes](black-testing.md) for what each check covered.
 
 In Nimbasa Gym, stand at a platform and press **Up** to board. If a
@@ -57,6 +59,11 @@ Gym switch data, re-import your cartridge from **Games → Black**.
 On the third floor of Dragonspiral Tower, you can walk under the
 arch or cross its top. Tap the level you want to reach. On the
 stepping stones, wait until you land before saving.
+
+Wild Pokémon can appear as you walk across cave floors. To use Fly,
+teach it to a compatible party member from the Bag. Go outdoors,
+open **Party**, press **Select** and choose **Fly** to see destinations
+you've visited.
 
 ## Launch from source
 

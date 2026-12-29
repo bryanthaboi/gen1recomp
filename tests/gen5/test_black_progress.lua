@@ -44,7 +44,7 @@ local function press(k)
 end
 local fought={}
 local defend,training,castelia=false,false,false
-local function wait()
+local function wait(catchId)
   -- Long scripted walks and battles must complete through the game clock.
   for _=1,24000 do
     local mode=g.mode
@@ -55,6 +55,11 @@ local function wait()
       local b=g.battle
       if b.opponent then fought[b.opponent.id]=true end
       if b.mode=="message" and b.duration>0 then tick()
+      elseif b.mode=="commands" and b.kind=="wild" and b.foe.id==catchId then
+        assert(b:ballCount()>0,"out of balls")
+        press(b.cursor==2 and "z" or "left")
+      elseif b.mode=="bag" and b.kind=="wild" and b.foe.id==catchId then
+        press(b.ballId~=2 and (g.player.inventory[2] or 0)>0 and "right" or "z")
       elseif b.mode=="commands" and not training and b.kind=="wild" and b.cursor~=4 then press("down")
       elseif b.mode=="learn" then press(b.candidate.id==348 and "z" or "x")
       elseif b.mode=="moves" then
@@ -181,8 +186,13 @@ local function useOnLead(item)
 end
 local input={
   press=press,wait=wait,tick=tick,walk=walk,check=check,save=save,talk=talk,useOnLead=useOnLead,
-  fought=fought,
+  fought=fought,awaitMode=awaitMode,
 }
+local function afterTower()
+  require("tests.support.black_late")(g,input)
+  g:reset()
+  print("PASS Black through the mountain catch and Fly to Nimbasa")
+end
 local function late()
   require("tests.support.black_late")(g,input)
   g:reset()
@@ -191,14 +201,16 @@ local function late()
   continueGame()
   assert(g.player.map=="zone:205" and g.player.x==179 and g.player.y==146)
   assert(g.player.badges[7] and g.player.vars[0x40a7]==9 and g.player.vars[0x4035]==790)
-  g:reset()
-  print("PASS Black through the tower summit and Continue")
+  return afterTower()
 end
 local function middle()
   require("tests.support.black_middle")(g,input)
   if g.player.season==4 then return late() end
   g:reset()
   print("PASS Black through the sixth Gym exit")
+end
+if checkpoint and g.player.map=="zone:205" and g.player.badges[7] and g.player.vars[0x40a7]==9 then
+  return afterTower()
 end
 if checkpoint and g.player.badges[6] and (
     g.player.map=="zone:107" and g.player.x==78 and g.player.y==269 or
