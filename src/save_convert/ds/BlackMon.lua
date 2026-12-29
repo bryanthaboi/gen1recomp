@@ -44,7 +44,7 @@ function BlackMon.toRaw(data, player, record, party)
     origin = record.origin or data.cart.edition == WHITE and WHITE or BLACK,
     eggDate = toDate(record.eggOn), metDate = not record.egg and toDate(record.metOn) or nil,
     eggLocation = record.eggLocation or 0, metLocation = not record.egg and record.metLocation or 0,
-    pokerus = record.pokerus and CURED or 0, ball = record.ball or 4,
+    pokerus = record.pokerus == true and CURED or record.pokerus or 0, ball = record.ball or 4,
     metLevel = record.metLevel or record.level,
     otGender = record.otGender or own and player.gender == "girl" and 1 or 0,
     nature = record.nature or 0, ribbons = Ribbons.write(record.ribbons), hiddenAbility = slot == 3 and species.abilities[3] ~= 0 }
@@ -78,7 +78,7 @@ function BlackMon.fromRaw(data, player, raw)
     origin = raw.origin ~= (data.cart.edition == WHITE and WHITE or BLACK) and raw.origin or nil,
     eggLocation = raw.eggLocation ~= 0 and raw.eggLocation or nil, eggOn = fromDate(raw.eggDate),
     metLocation = raw.metLocation ~= 0 and raw.metLocation or nil, metOn = fromDate(raw.metDate),
-    metLevel = raw.metLevel > 0 and raw.metLevel or nil, pokerus = raw.pokerus ~= 0 or nil,
+    metLevel = raw.metLevel > 0 and raw.metLevel or nil, pokerus = raw.pokerus ~= 0 and raw.pokerus or nil,
     ribbons = Ribbons.read(raw.ribbons),
     ball = Balls.valid(raw.ball) and raw.ball or 4, egg = raw.egg or nil,
     shiny = Identity.sparkles(raw.otId, raw.pid) or nil }

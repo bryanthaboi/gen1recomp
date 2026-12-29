@@ -16,6 +16,7 @@ local rows,columns=7,2
 function Words.new(g,mode,start)
   local self=setmetatable({g=g,mode=mode,at=g.time,groups={},letters={}},Words)
   if mode=="sentence" then self.kind,self.id=start.kind,start.id end
+  self.fixed,self.kinds=start.fixed,start.kinds or 7
   self[1],self[2]=start[1],start[2]
   self:edit()
   return self
@@ -49,7 +50,7 @@ function Words:layout()
       for from,slot,to in line:gmatch("(){011c:(%d)}()") do
         plain(line:sub(at,from-1))
         local i=tonumber(slot)+1
-        local w=self[i]==Phrases.blank and 72 or g.font:width(Phrases.word(g.text,self[i]))
+        local w=self[i]==Phrases.blank and 96 or math.max(96,g.font:width(Phrases.word(g.text,self[i]))+4)
         slots[i]={x=x,y=y,w=w,h=16}
         x,at=x+w,to
       end
@@ -63,7 +64,7 @@ end
 function Words:targets()
   local out={}
   if self.stage=="edit" then
-    if self.mode=="sentence" then out[1]={x=0,y=48,w=256,h=24,act="sentence"} end
+    if self.mode=="sentence" and not self.fixed then out[1]={x=0,y=168,w=168,h=24,act="sentence"} end
     local _,slots=self:layout()
     for i,slot in ipairs(slots) do out[#out+1]={x=slot.x,y=slot.y,w=slot.w,h=16,act="slot",slot=i} end
     out[#out+1],out[#out+2]=confirm,quit
@@ -114,10 +115,10 @@ local function sound(self,id) if self.g.audio then self.g.audio:effect(id) end e
 function Words:cycle(step)
   self.id=self.id+step
   if self.id<0 then
-    self.kind=(self.kind+6)%7
+    self.kind=(self.kind-1)%self.kinds
     self.id=Phrases.sentences(self.g.text,self.kind)-1
   elseif self.id>=Phrases.sentences(self.g.text,self.kind) then
-    self.kind,self.id=(self.kind+1)%7,0
+    self.kind,self.id=(self.kind+1)%self.kinds,0
   end
   for i=self:count()+1,2 do self[i]=Phrases.blank end
 end
@@ -297,8 +298,19 @@ function Words:prompt(y)
   local lg=love.graphics
   local a=art(self)
   lg.draw(a.prompt,0,y)
-  self.g.font:draw(self.g.text:get(146,self.stage=="edit" and self.mode~="sentence" and 23
+  self.g.font:draw(self.g.text:get(146,self.stage=="edit" and (self.mode~="sentence" or self.fixed) and 23
     or self.stage=="list" and self.from=="letter" and 26 or help[self.stage]),24,y+42)
+end
+
+-- The names of the word groups, dark while a sentence is edited.
+function Words:names()
+  local g,lg=self.g,love.graphics
+  local r=lg.getColor()
+  lg.draw(self.art.group)
+  local style={color={r,r,r},shadow=false,align="center"}
+  for i=0,Phrases.groups-1 do
+    g.font:draw(g.text:get(145,#self:group(i)==0 and 13 or labels[i+1]),44+i%3*80,72+floor(i/3)*24,style)
+  end
 end
 
 function Words:draw(index)
@@ -311,6 +323,7 @@ function Words:draw(index)
   else
     lg.draw(a.back)
     local targets=self:targets()
+    local t=targets[self.cursor]
     local function mode(id) g.font:draw(label(id):match("^(.-):"),8,172,white) end
     if self.stage=="list" then
       lg.draw(a.list)
@@ -326,22 +339,21 @@ function Words:draw(index)
       local parts,slots=self:layout()
       for _,part in ipairs(parts) do g.font:draw(part.s,part.x,part.y) end
       for i,slot in ipairs(slots) do
-        if self[i]==Phrases.blank then
-          lg.setColor(0.5,0.5,0.5,1)
-          lg.rectangle("fill",slot.x+2,slot.y+14,slot.w-4,1)
-          lg.setColor(1,1,1,1)
-        else g.font:draw(Phrases.word(g.text,self[i]),slot.x+slot.w/2,slot.y,{align="center",color={0.85,0.2,0.1}}) end
+        lg.setColor(23/31,23/31,23/31)
+        lg.rectangle("fill",slot.x,slot.y,slot.w,16)
+        lg.setColor(1,1,1,1)
+        if self[i]~=Phrases.blank then g.font:draw(Phrases.word(g.text,self[i]),slot.x+2,slot.y) end
       end
       if self.stage=="edit" then
-        if self.mode=="sentence" then g.font:draw("<   "..label(16).."   >",128,52,middle) end
-        if not index then self:prompt(40) end
-        g.font:draw(label(14),confirm.x+36,confirm.y+4,middle)
+        if self.mode=="sentence" and not self.fixed then g.font:draw("<   "..label(16).."   >",84,172,middle) end
+        if index then
+          lg.setColor(0.45,0.45,0.45)
+          self:names()
+          lg.setColor(1,1,1)
+        else self:prompt(40) end
+        g.options.buttons:draw(label(14),confirm.x,confirm.y,72,targets[self.cursor].act=="confirm")
       elseif self.stage=="group" then
-        lg.draw(a.group)
-        for i=0,Phrases.groups-1 do
-          local t=targets[i+1]
-          g.font:draw(g.text:get(145,#self:group(i)==0 and 13 or labels[i+1]),t.x+38,t.y+2,middle)
-        end
+        self:names()
         mode(25)
       else
         lg.draw(a.letter,a.keys,0,0)
@@ -353,14 +365,13 @@ function Words:draw(index)
         mode(27)
         g.font:draw(label(18),136,172,middle)
       end
-      g.font:draw(label(15),quit.x+36,quit.y+4,middle)
+      g.options.buttons:draw(label(15),quit.x,quit.y,72,t.act=="quit",true)
     end
-    local t=targets[self.cursor]
     local cursor=(t.act=="slot" or t.act=="sentence" or t.act=="letters" or t.act=="groups")
       and a.cursorword or t.act=="letter" and a.cursorkey or a.cursorbutton
     lg.setColor(1,1,1,1)
     if t.act=="word" then a.cursorrow(t.x+46,t.y+12)
-    else cursor(floor(t.x+t.w/2),floor(t.y+t.h/2)) end
+    elseif t.act~="confirm" and t.act~="quit" then cursor(floor(t.x+t.w/2),floor(t.y+t.h/2)) end
   end
   local t=(self.close and FADE-(g.time-self.close) or g.time-self.at)*60
   lg.setColor(0,0,0,1-math.max(0,math.min(16,floor(t)))/16)

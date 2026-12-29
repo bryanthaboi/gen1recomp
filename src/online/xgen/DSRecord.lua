@@ -95,7 +95,8 @@ end
 OPEN[5] = function(rec, data)
   local out = { species = tonumber(rec.id), level = rec.level, exp = rec.exp, otName = rec.otName, moves = {},
     ivs = named(rec.ivs, tonumber(rec.iv) or 0), evs = named(rec.evs, 0),
-    abilityNum = (tonumber(rec.abilitySlot) or 1) - 1, pokerus = rec.pokerus and POKERUS_CURED or 0 }
+    abilityNum = (tonumber(rec.abilitySlot) or 1) - 1,
+    pokerus = rec.pokerus == true and POKERUS_CURED or tonumber(rec.pokerus) or 0 }
   for i, move in ipairs(type(rec.moves) == "table" and rec.moves or {}) do
     if type(move) ~= "table" then move = {} end
     out.moves[i] = { id = move.id, pp = move.pp, ppUps = tonumber(move.ppUps) or 0 }
@@ -183,7 +184,7 @@ CLOSE[5] = function(neutral, data, source)
   if ratio ~= 255 then out.gender = (ratio == 254 or neutral.personality % 256 < ratio) and 1 or 0 end
   out.abilitySlot = (neutral.abilityNum or 0) + 1
   out.shiny = neutral.shiny or nil
-  out.pokerus = neutral.pokerus > 0 or nil
+  out.pokerus = neutral.pokerus > 0 and neutral.pokerus or nil
   if source then
     for _, key in ipairs(KEEP[5]) do out[key] = copy(source[key]) end
     out.pid, out.abilitySlot, out.gender, out.shiny = source.pid, source.abilitySlot, source.gender, source.shiny
