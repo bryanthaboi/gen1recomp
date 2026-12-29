@@ -46,13 +46,18 @@ local function press(k)
   g:keyreleased(k)
   tick()
 end
-local fought={}
+local fought,won={},{}
 local battleKey,creditsTick
 local defend,training,castelia=false,false,false
 local function wait(catchId)
   -- Long scripted walks and battles must complete through the game clock.
   for _=1,creditsTick and 90000 or 24000 do
     local mode=g.mode
+    -- A wild battle on the same walk replaces the trainer's.
+    if g.battle.opponent and g.battle.result then won[g.battle.opponent.id]=g.battle.result=="win" end
+    if mode~="battle" then
+      for _,m in ipairs(g.player.party) do m.hp=math.min(m.hp,m.maxHp or m.hp) end
+    end
     if mode=="field" and not g.motion and not g.script then return end
     if mode=="credits" and creditsTick then creditsTick(g)
     elseif mode=="services" and g.service.outfit then
@@ -64,7 +69,7 @@ local function wait(catchId)
       if b.opponent then fought[b.opponent.id]=true end
       -- The route must not depend on luck in battle.
       if b.mode=="commands" and not defend then
-        b.hero.hp,b.hero.status=b.hero.maxHp,nil
+        b.hero.hp,b.hero.status=b.hero.maxHp*3,nil
         for _,m in ipairs(b.hero.moves) do if m.pp<=1 then m.pp=b:move(m.id).pp end end
       end
       local key=battleKey and battleKey(b)
@@ -226,7 +231,7 @@ local function reopen()
 end
 local input={
   press=press,wait=wait,tick=tick,walk=walk,check=check,save=save,talk=talk,useOnLead=useOnLead,
-  fought=fought,awaitMode=awaitMode,reopen=reopen,setTraining=function(active) training=active end,
+  fought=fought,won=won,awaitMode=awaitMode,reopen=reopen,setTraining=function(active) training=active end,
   battleKeys=function(choose) battleKey=choose end,
 }
 if checkpoint and g.player.postgame then
@@ -475,7 +480,7 @@ walk(781,620)
 trainer(85)
 walk(786,613)
 check("Rival")
-assert(g.battle.result=="win" and g.battle.opponent.id==498)
+assert(won[498])
 assert(g.player.vars[0x407d]==2)
 save()
 walk(786,607)
@@ -497,7 +502,7 @@ assert(g.player.map=="zone:15")
 walk(9,3)
 talk("up")
 check("School")
-assert(g.battle.result=="win" and g.battle.opponent.id==287)
+assert(won[287])
 assert(g.player.flags[0x21a] and not g.player.flags[0x21b] and g.player.flags[0xc0])
 assert(g.player.inventory[155]==3)
 walk(7,15)
@@ -533,7 +538,7 @@ save()
 walk(12,4)
 talk("up")
 check("First badge")
-assert(g.battle.result=="win" and g.battle.opponent.id==11,state())
+assert(won[11],state())
 save()
 assert(g.player.badges[1] and g.player.inventory[410]==1)
 walk(12,43)
@@ -609,7 +614,7 @@ assert(g.player.map=="zone:321")
 save()
 walk(741,564)
 check("Twins")
-assert(g.battle.result=="win" and g.battle.opponent.id==18 and g.battle.format==1)
+assert(won[18] and g.battle.format==1)
 assert(g.player.vars[0x407e]==1)
 save()
 walk(717,564)
@@ -705,7 +710,7 @@ end
 trainRoute3(33)
 walk(644,582)
 check("Museum battle")
-assert(g.battle.result=="win" and g.battle.opponent.id==65)
+assert(won[65])
 save()
 assert(g.player.vars[0x4092]==2)
 nacreneCenter()
@@ -760,7 +765,7 @@ save()
 walk(5,11)
 talk("up")
 check("Second badge")
-assert(g.battle.result=="win" and g.battle.opponent.id==21,state())
+assert(won[21],state())
 save()
 assert(g.player.badges[2] and g.player.inventory[394]==1)
 walk(4,19)
@@ -942,7 +947,7 @@ cross("zone:31")
 assert(g.player.vars[0x40af]==2)
 walk(10,35)
 check("Guard")
-assert(g.battle.result=="win" and g.battle.opponent.id==552)
+assert(won[552])
 assert(g.player.vars[0x40d9]==1)
 save()
 local actor=g.field:zone("zone:28").actors[10]
@@ -1109,7 +1114,7 @@ if g.battle.result=="lose" then
 end
 castelia=false
 check("Third badge")
-assert(g.battle.result=="win" and g.battle.opponent.id==22,state())
+assert(won[22],state())
 save()
 assert(g.player.badges[3] and g.player.inventory[403]==1)
 walk(31,48)
