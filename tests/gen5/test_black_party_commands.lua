@@ -50,7 +50,7 @@ local function run(body,options)
     field={clearAnimation=function() end,
       actors=function() return {{id=2,x=8,y=9}} end,
       railData=function() return {lines={[2]={startWidth=4,endWidth=4},[6]={startWidth=0,endWidth=1}}} end},
-    cart={member=function() return words(2,0,0xfd13)..body end}}
+    cart={archive=function() end,member=function() return words(2,0,0xfd13)..body end}}
   function g:fight(kind,o) self.fought={kind,o} return "win" end
   function g:say(text) self.said[#self.said+1]=text end
   function g.naming:begin(_,id) self.id=id end
@@ -64,6 +64,7 @@ local function run(body,options)
     if g.mode=="services" then
       g.resume=function(_,v) assert(coroutine.resume(co,v)) end
       Services.press(g,assert(table.remove(keys,1),"menu without a key"))
+      g.warned=g.warned or g.service and g.service.warned
     elseif g.mode=="name" then assert(coroutine.resume(co,options.typed))
     else assert(coroutine.resume(co)) end
   end
@@ -175,8 +176,8 @@ do
   v=run(words(0x109,V,V+1,0,0,2),{party=team(),keys={"b"}})
   T.eq(v[V],0,"cancelled move choice")
   local _,_,g
-  v,p,g=run(words(0x109,V,V+1,0,20,0x10b,0,V+1,20,2),{party=team(),keys={"down","a","down","down","a"}})
-  T.eq(#g.said,1,"HM moves are refused")
+  v,p,g=run(words(0x109,V,V+1,0,20,0x10b,0,V+1,20,2),{party=team(),keys={"down","down","a","down","a","a"}})
+  T.check(g.warned,"HM moves are refused")
   T.eq(v[V+1],2,"replaced slot")
   T.eq(p.party[1].moves[3].id,20,"taught move")
   T.eq(p.party[1].moves[3].pp,20,"taught move has full PP")

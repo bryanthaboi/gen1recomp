@@ -552,7 +552,8 @@ assert(g.player.flags[541] and g.player.services.objects["zone:9"][2].x==5)
 local function teach(item,move,slot)
   useOnLead(item)
   awaitMode("services")
-  for _=2,slot do press("down") end
+  for _=1,slot do press("down") end
+  press("z")
   press("z")
   wait()
   assert(g.player.party[1].moves[slot].id==move)

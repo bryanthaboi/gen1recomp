@@ -394,7 +394,7 @@ end
 local function moves(g,a,s)
   local text,data,mon=g.text,g.battle.data,s.mon
   local select=s.select or {}
-  for i=1,s.learn and 5 or 4 do
+  for i=1,(s.learn or 0)>0 and 5 or 4 do
     local slot=mon.moves[i]
     local y=i==5 and 160 or 32*i-16
     local state=i==select.picked and 10 or i==select.index and 5 or 0

@@ -58,7 +58,7 @@ end
 -- Overlay 131 0x021db3f0
 local function step(g,s,by)
   local at=s.select.index
-  local count=s.learn and 5 or 4
+  local count=(s.learn or 0)>0 and 5 or 4
   repeat at=(at-1+by)%count+1 until at==5 or s.mon.moves[at]
   s.select.index=at
   g.audio:effect(0x548)
@@ -105,6 +105,10 @@ local function forget(g,key)
     if select.index==5 then
       g.audio:effect(0x54c)
       return g:resume()
+    end
+    if s.learn==0 then
+      g.audio:effect(0x54c)
+      return g:resume(select.index)
     end
     if Progression.hidden(g.battle.data,s.mon.moves[select.index].id) then
       s.warned=true
@@ -164,7 +168,7 @@ end
 -- Overlay 131 0x021dba14
 local function panel(s,x,y)
   if x<8 or x>=144 then return end
-  for i=1,s.learn and 5 or 4 do
+  for i=1,(s.learn or 0)>0 and 5 or 4 do
     local top=i==5 and 160 or 32*i-16
     if y>=top and y<top+32 and (i==5 or s.mon.moves[i]) then return i end
   end
@@ -251,7 +255,7 @@ local function begin(g,s)
   end
   function s.more(by) return neighbor(s,by)~=nil end
   show(s,s.index)
-  if s.learn then s.select={index=5} end
+  if s.learn then s.select={index=s.learn>0 and 5 or 1} end
   return Services.open(g,Summary,s)
 end
 
@@ -268,8 +272,8 @@ function Summary.open(g,mon,opts)
   return result,s.index
 end
 
--- Asks which move to forget for the move numbered learn. Returns its slot,
--- or nothing when the player keeps the old ones.
+-- Asks which move to forget for the move numbered learn, or which one to
+-- take with 0. Returns its slot, or nothing when the player goes back.
 function Summary.pick(g,mon,learn)
   local s={list={mon},index=1,page=1,learn=learn}
   return begin(g,s)
