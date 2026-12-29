@@ -132,7 +132,6 @@ end
 -- Describe a rejected static arrival. Some are scripted, on another layer
 -- or conditional on flags. A rejection alone does not establish a softlock.
 local function explain(field,p,w)
-  if w.zone==65535 and w.anchor==65535 then return "sentinel" end
   local map=field:mapName(w.zone)
   local z=map and field:zone(map)
   local a=z and z.warps[w.anchor]
@@ -153,6 +152,22 @@ local function explain(field,p,w)
   local object=field:objectAt(target,x,y)
   if object then return ("object %d flag 0x%X"):format(object.id,object.flag or 0) end
   return "terrain"
+end
+
+-- An actor standing outside a two-way door also keeps the player from
+-- entering it, so nobody can be inside while the landing is occupied.
+local function guarded(field,z,i,w,err)
+  if err~="Occupied Black warp landing" then return false end
+  local back=field:zone(field:mapName(w.zone)).warps[w.anchor]
+  return back.zone==z.id and back.anchor==i or back.zone==65535 and back.anchor==65535
+end
+
+-- Zones with a second matrix can have a door on only one of them.
+local function alternate(field,p,w)
+  local z=field:zone(field:mapName(w.zone))
+  if not z or not z.alternate then return end
+  local vars=setmetatable({[z.selectorVar or 0x4035]=z.selectorValue},{__index=p.vars})
+  return field:warp(setmetatable({vars=vars},{__index=p}),w.zone,w.anchor)
 end
 
 local function hooks(r,check)
@@ -210,7 +225,7 @@ function Coverage.run(cart)
     if not ok then issue(reason,where.." "..tostring(err)) end
   end
   local field=Field.new(cart)
-  local p=Opening.sync({stage=5,flags={},vars={},townMap=true})
+  local p=Opening.begin({stage=5,flags={},vars={},townMap=true},cart)
   local checked,areas={},{}
   local ref
   local shared={}
@@ -281,8 +296,10 @@ function Coverage.run(cart)
       local context=("%s warp=%d (%d,%d) -> %d:%d"):format(where,i,w.x,w.y,w.zone,w.anchor)
       add("warp references")
       guard("unknown warp format",context,function()
+        if w.zone==65535 and w.anchor==65535 then add("scripted anchors") return end
         local landing,err=field:warp(p,w.zone,w.anchor)
-        if not landing then issue(err or "unsupported rail map",context.." ["..explain(field,p,w).."]")
+        if guarded(field,z,i,w,err) then add("guarded doors") return end
+        if not landing and not alternate(field,p,w) then issue(err or "unsupported rail map",context.." ["..explain(field,p,w).."]")
         else add("static landings") end
       end)
     end
