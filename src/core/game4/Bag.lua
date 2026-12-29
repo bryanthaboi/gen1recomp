@@ -608,7 +608,7 @@ local function open(self)
     self.actions={fits and USE,false,false,false,CANCEL}
     if not fits then line=106 end
   else
-    local first=(Inventory.fieldUse(cart,id)~=0 or DSMechanics.itemEffect(id)) and USE
+    local first=(Inventory.fieldUse(cart,id)~=0 or DSMechanics.itemEffect(id)~=nil) and USE
     if first and id==Travel.item and Travel.riding(self.player) then first=WALK end
     if first and id==lookup and self.audio and self.audio.gameBoy then first=STOP end
     if self.pocket==6 then first=CHECK end
