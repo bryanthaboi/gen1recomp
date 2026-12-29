@@ -200,6 +200,7 @@ return function(g, choice, shot)
   for _=1,24 do g:update(0.1) end
   capture("title")
   key("a")
+  for _=1,2 do g:update(1/60) end
   assert(g.mode=="cry")
   for _=1,10 do g:update(0.1) end
   capture("cry")

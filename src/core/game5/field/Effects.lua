@@ -67,9 +67,9 @@ function Effects.door(pose,x,y)
   local elapsed = pose.time-pose.doorTime
   if elapsed<0 then return end
   if pose.doorClose and pose.time>=pose.doorClose then
-    return "close",floor((pose.time-pose.doorClose)/2)
+    return "close",floor(pose.time-pose.doorClose)
   end
-  return "open",floor(elapsed/2)
+  return "open",floor(elapsed)
 end
 
 -- FLDEFF_GRASS_Start uses the destination grid cell at the start of
@@ -88,7 +88,7 @@ function Effects.step(state,field,p,key,x,y,time,moving)
   local patch={x=x,y=y}
   state.active[key]=patch
   if field:tile(p,x,y)=="grass" then
-    patch.start=time-(moving and 0 or 0.15)
+    patch.start=time-(moving and 0 or 0.3)
     state.patches[#state.patches+1]=patch
   end
 end
@@ -96,7 +96,7 @@ end
 function Effects.grass(state,time,draw)
   for i=#state.patches,1,-1 do
     local patch=state.patches[i]
-    local age=(time-patch.start)*60
+    local age=(time-patch.start)*30
     if patch.left and age>=13 then
       table.remove(state.patches,i)
     else

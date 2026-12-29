@@ -65,11 +65,13 @@ for tick=1,129 do
   frame=tick
   phases[assert(g.cannonFlight).phase]=true
   if keys[frame] then key(keys[frame]) else g:step(1/60) end
+  g:step(1/60)
   assert(not g:quickSaveAllowed() and p.x==15 and p.y==30)
 end
 T.check(phases.load and phases.flight and phases.land,"all flight phases")
 T.check(not love.filesystem.getInfo("saves/black/slot1.lua"),"no in-flight save")
 frame=130
+g:step(1/60)
 g:step(1/60)
 T.check(g.hint=="Landed" and not g.field.cannonFlight,"landing event at tick 130")
 T.check(p.x==15 and p.y==19 and g.steps==1,"one completed step")

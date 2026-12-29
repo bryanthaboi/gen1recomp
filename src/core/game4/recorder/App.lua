@@ -74,16 +74,47 @@ function App:glaze(engine,out)
 end
 
 -- The panels of a page come or go, and with two of them the buttons too.
-function App:veil(engines,out)
+function App:veil(engines,out,buttons)
   repeat
     local done=true
     for _,engine in ipairs(engines) do done=self:glaze(engine,out) and done end
-    if engines[2] then
+    if engines[2] or buttons then
       self.fadeLevel=math.max(0,math.min(16,self.fadeLevel+(out and 2 or -2)))
       self:blend(self.sub,"rows",self.fadeLevel)
     end
     yield()
   until done
+end
+
+-- Both screens of a page come, and go again. A Box is not see-through.
+function App:unfold(panel,buttons,lines)
+  local main,sub=self.main,self.sub
+  self.fadeLevel=16
+  sub.panel,sub.buttons,sub.lines=panel,buttons,lines or {}
+  self:turn({main,sub},false)
+  sub.shown,self.at=true,nil
+end
+function App:fold()
+  local main,sub=self.main,self.sub
+  sub.shown=false
+  if self.keyed then sub.cursor:hide() end
+  self:turn({main,sub},true)
+  main.paper,main.panel,sub.panel,sub.buttons,main.front,main.lines,sub.lines=nil,nil,nil,nil,nil,{},{}
+end
+function App:turn(engines,out)
+  local main=self.main
+  local front=main.front
+  if out then
+    main.shown,main.front=false,nil
+    if main.paper then main.glass={8,7} end
+    yield()
+  end
+  main.front=nil
+  self:veil(engines,out)
+  main.front=front
+  if out then main.front=nil return end
+  main.shown=true
+  if main.paper then main.glass={16,0} end
 end
 
 function App:wait(frames) for _=1,frames do yield() end end
@@ -184,7 +215,7 @@ end
 function App:row(g,engine,row)
   self.art:with(engine.tint.rows,nil,function()
     local x,y=math.floor(row.x),math.floor(row.y)
-    self.art:sprite(row.sheet or "rows").draw(row.anim,0,x,y,row.dim and 2 or 1)
+    self.art:sprite(row.sheet or self.mode==0 and "rows" or "rows"..self.mode).draw(row.anim,0,x,y,row.dim and 2 or 1)
     self.art:write(row.text,x+36,y-8,14,13,true)
   end)
 end
@@ -202,7 +233,8 @@ end
 
 -- The panel of a page, or a part of it.
 function App:panel(g,engine,...)
-  if engine.panel then self.art:with(engine.tint.back,engine.glass,g.draw,self.art:screen(engine.tiles or 62,engine.panel),...) end
+  local image=engine.paper and self.art:paper(engine.paper) or engine.panel and self.art:screen(engine.tiles or 62,engine.panel)
+  if image then self.art:with(engine.tint.back,engine.glass,g.draw,image,...) end
 end
 function App:swing(g,engine)
   if self.bars then self.art:with(engine.tint.bars,nil,self.bars.draw,self.bars,g,self.art) end

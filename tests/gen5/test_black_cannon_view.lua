@@ -59,7 +59,7 @@ for _,shot in ipairs(Cannons.launches) do
   local curve=resources.curves[shot.id]
   local index=math.floor(curve.count/2)
   local sample=curve[index]
-  local t=10+(shot.loadTicks+index)/60
+  local t=10+(shot.loadTicks+index)/30
   local lift,frame
   x,y,h,lift,frame=View.frame(field,p,p.x,p.y,t)
   T.check(math.abs(x-sample[1])<0.001 and math.abs(y-sample[2])<0.001 and math.abs(h-sample[3])<0.001

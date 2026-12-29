@@ -546,6 +546,10 @@ local function dispatch(g,zone,event,previous)
     end
     if err then g:say(err) end
   end
+  -- A ride goes on once the script that starts it has ended.
+  local after=g.afterScript
+  g.afterScript=nil
+  if ok and after then after() end
   return ok
 end
 

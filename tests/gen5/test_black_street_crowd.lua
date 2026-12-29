@@ -39,7 +39,7 @@ local function walk(dir)
   local kind,x,y=field:step(p,dir)
   T.eq(kind,"floor","player retains control")
   p.x,p.y,p.dir=x,y,dir
-  Streets.update(g,10/60)
+  Streets.update(g,10/30)
 end
 walk("up")
 walk("down")
@@ -61,20 +61,20 @@ for i,a in ipairs(s.slots) do
   assert(a.variant>=10350 and a.variant<=10377 and math.abs(a.jitter)<=0.25)
 end
 local firstDelay=s.delay
-Crowd.update(g,s,55/60)
+Crowd.update(g,s,55/30)
 T.eq(s.lanes[1].timer,55,"no early spawn")
-Crowd.update(g,s,1/60)
+Crowd.update(g,s,1/30)
 T.eq(s.lanes[1].timer,0,"spawn after interval")
 T.eq(s.lanes[2].timer,0,"independent second stream")
 T.check(firstDelay>=16 and firstDelay<71,"ambient delay")
 local nextMessage=s.delay
-Crowd.update(g,s,nextMessage/60)
+Crowd.update(g,s,nextMessage/30)
 T.check(s.message and #s.message.line>0,"field text selected")
-Crowd.update(g,s,15/60)
+Crowd.update(g,s,15/30)
 T.eq(s.message,nil,"text expires on tick sixteen")
 local second=manager(32)
 assert(Crowd.init(field,second,p))
-Crowd.update(g,second,s.ticks/60)
+Crowd.update(g,second,s.ticks/30)
 T.same(second.slots,s.slots,"chunking does not alter actor movement")
 field.streetManagers[2]=second
 local both=count()
@@ -91,13 +91,13 @@ assert(Crowd.init(field,a,p))
 local walker=a.slots[1]
 walker.special,walker.x,walker.y=true,walker.lane.left,34
 p.x,p.y,p.dir=walker.x,35,"right"
-Crowd.update(g,a,1/60)
+Crowd.update(g,a,1/30)
 T.eq(Crowd.at(field,p.x,34),walker,"special walker stops facing player")
 T.eq(walker.script,walker.variant,"script chosen from model row")
 T.eq(Crowd.at(field,p.x+1,34),nil,"only the occupied tile can speak")
 Crowd.spoken(walker)
 T.eq(Crowd.at(field,p.x,34),nil,"dialogue consumes the special action")
-Crowd.update(g,a,7/60)
+Crowd.update(g,a,7/30)
 T.eq(walker.x,walker.lane.left+1,"sidestep turns back at the lane edge")
 T.eq(walker.y,34,"sidestep does not consume forward distance")
 Crowd.release(field,a)

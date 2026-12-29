@@ -119,7 +119,7 @@ function Dive.install(C)
     local down,ticks,height,up=s:value(),s:value(),s:value(),s:value()
     assert(down==0 and ticks>0,"unsupported current")
     local g=s.g
-    g.field.current={start=g.time,duration=ticks/60,height=up==0 and -height or height}
+    g.field.current={start=g.time,duration=ticks/30,height=up==0 and -height or height}
   end
   local transfer=C[0xc4]
   C[0xc4]=function(s)

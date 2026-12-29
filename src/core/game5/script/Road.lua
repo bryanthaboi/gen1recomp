@@ -1,6 +1,7 @@
 -- Members 428 and 272 overlap camera and actor tracks with timed waits.
 -- A wait advances the existing track, it does not start another one.
 local Scenes=require("src.core.game5.Scenes")
+local rate=require("src.core.game5.field.Movement").rate
 local Road={}
 
 local function exit(s) return s.member==428 and s.entry==1 end
@@ -25,17 +26,18 @@ function Road.update(g)
     track.drop.elapsed=math.min(elapsed,track.drop.duration)
   else
     local pose=track.pose
-    local ticks=math.min(pose.duration,elapsed*60+1e-8)
-    pose:update(g.player,math.max(0,ticks-pose.time)/60)
+    local ticks=math.min(pose.duration,elapsed*rate+1e-8)
+    pose:update(g.player,math.max(0,ticks-pose.time)/rate)
   end
 end
 
+-- Overlay 10 +0x9254 tests the count before taking one off.
 function Road.wait(s,ticks)
   local g=s.g
   if s.dropActor then
     local actor=s.dropActor
     local m=actor.drop
-    assert(ticks==16 and m.duration==ticks/60,"unexpected slide duration")
+    assert(ticks==16 and m.duration==ticks/rate,"unexpected slide duration")
     g.roadTrack={drop=m,start=g.time}
     Scenes.timed(g,"wipe",m.duration)
     actor.rail,actor.x,actor.y=m.target.rail,m.target.x,m.target.y
@@ -45,7 +47,7 @@ function Road.wait(s,ticks)
     assert(ticks==48 and p.rail==60 and p.y==-3 and p.x>=0 and p.x<=4,
       "unexpected road approach")
     begin(s)
-    Scenes.timed(g,"wipe",ticks/60)
+    Scenes.timed(g,"wipe",(ticks+1)/rate)
   elseif arrival(s) then
     if s.reverse then
       -- The player starts walking during the final 20 camera ticks.
@@ -54,10 +56,10 @@ function Road.wait(s,ticks)
     else
       assert(s.camera and ticks==96,"unexpected arrival pan")
       begin(s)
-      Scenes.timed(g,"wipe",ticks/60)
+      Scenes.timed(g,"wipe",(ticks+1)/rate)
     end
   else
-    Scenes.timed(g,"wipe",ticks/60)
+    Scenes.timed(g,"wipe",(ticks+1)/rate)
   end
 end
 
@@ -75,8 +77,8 @@ function Road.finish(s)
   if not g.roadTrack then return false end
   local pose=g.roadTrack.pose
   local left=pose.duration-pose.time
-  if left>1e-6 then Scenes.timed(g,"wipe",left/60) end
-  if pose.time<pose.duration then pose:update(g.player,(pose.duration-pose.time)/60) end
+  if left>1e-6 then Scenes.timed(g,"wipe",left/rate) end
+  if pose.time<pose.duration then pose:update(g.player,(pose.duration-pose.time)/rate) end
   g.roadTrack=nil
   return true
 end

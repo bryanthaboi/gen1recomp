@@ -54,8 +54,9 @@ local function arrive(g,run,trainer,entering)
   Scenes.reveal(g,8)
 end
 
-function Car.enter(g,run,trainer)
-  local p=g.player
+-- Members 150 and 152 come back to 11,15 facing right.
+function Car.enter(g,run,trainer,home)
+  local p=home and {map="zone:"..run.platform,x=11,y=15,dir="right"} or g.player
   g.car={platform=run.platform,map=p.map,x=p.x,y=p.y,dir=p.dir}
   arrive(g,run,trainer)
 end
@@ -84,6 +85,15 @@ function Car.pass(g)
     {[0xe2]=0x135a,[0xe3]=0x1362,[0xe0]=0x136a,[0xe1]=0x1372,[255]=0x137a})
   g.audio:fanfare(0x514)
   Scenes.waitFanfare(g)
+end
+
+-- +0xa03: the train has stopped after the seventh car.
+function Car.leave(g)
+  g.page=nil
+  walk(g,{[0xe2]=0xc58,[0xe0]=0xc60,[255]=0xc68},
+    {[0xe2]=0xc72,[0xe3]=0xc7a,[0xe0]=0xc82,[0xe1]=0xc8a,[255]=0xc92})
+  Scenes.cover(g,"field",8)
+  Car.exit(g)
 end
 
 -- The profile stands on the platform in every save made during the ride.

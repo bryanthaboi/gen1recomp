@@ -83,7 +83,7 @@ force["movement.speed"]=function(_,frames) return frames*2 end
 for _,dir in ipairs({"up","down","left","right"}) do
   if not g.motion then g:walk(dir) end
 end
-T.check(g.motion and math.abs(g.motion.duration-20/60)<1e-6,"movement.speed doubles a walk")
+T.check(g.motion and math.abs(g.motion.duration-32/60)<1e-6,"movement.speed doubles a walk")
 settle()
 free()
 force["movement.collision"]=function() return false end

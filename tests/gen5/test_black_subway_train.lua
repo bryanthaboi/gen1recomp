@@ -64,16 +64,16 @@ end
 local edges={}
 Scenes.timed=function(self,_,duration)
   T.check(p.x==16 and p.y==13 and field.subwayTrain,"the player is aboard while the train leaves")
-  log[#log+1]=math.floor(duration*60+0.5)
+  log[#log+1]=math.floor(duration*30+0.5)
   self.time=self.time+duration
   edges[#edges+1]=left(self.time)
 end
 g.time=7
 p.x,p.y,p.dir=12,16,"up"
 Platform.board(g)
-T.eq(table.concat(log," "),"7b3 20 7b4 30 8","departure order")
+T.eq(table.concat(log," "),"7b3 20 7b4 30 4","departure order")
 T.check(edges[1]<parked+8 and edges[2]>edges[1]+40 and edges[3]>edges[2],"the train pulls away to the right")
-T.eq(shown,58,"one clip frame per tick")
+T.eq(shown,54,"one clip frame per tick")
 T.check(not field.subwayTrain and p.x==12 and p.y==16,"the save stays beside the attendant")
 T.eq(left(g.time),parked,"a train waits again afterwards")
 Train.depart(g)

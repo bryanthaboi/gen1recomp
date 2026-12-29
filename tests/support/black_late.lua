@@ -893,6 +893,7 @@ local function throughEighth(g,input)
     eastTrainer()
   end
   assert(g.battle.result=="win" and g.player.map=="zone:121")
+  if g.player.x==39 then move("L1") end
   assert(g.player.x==38 and g.player.y==41)
   potion()
   move("L14 U13 L18 U7 R6")

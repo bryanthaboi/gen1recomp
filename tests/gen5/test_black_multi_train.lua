@@ -44,6 +44,7 @@ local function board(id,choices)
   g.lines,g.last={},nil
   local co=coroutine.create(function() return Services.interact(g,"actor",12,15) end)
   local ok,handled=coroutine.resume(co)
+  if ok and g.service and g.service.rows[1]==g.text:get(9,47,true) then ok,handled=coroutine.resume(co,1) end
   for _,choice in ipairs(choices) do
     assert(ok,handled)
     assert(g.service and g.service.rows[choice],g.lines[#g.lines] or "missing desk choice")
@@ -109,6 +110,7 @@ p.map,p.x,p.y,p.dir="zone:71",12,16,"up"
 g.lines={}
 coroutine.resume(co)
 coroutine.resume(co,1)
+coroutine.resume(co,1)
 coroutine.resume(co,2)
 coroutine.resume(co,nil)
 T.check(coroutine.status(co)=="dead" and not state.run and not g.last,"declined partner")
@@ -126,7 +128,7 @@ for _,mon in ipairs(first.facilityPartner.party) do T.check(not seen[mon.id],"op
 reload()
 T.check(state.run and state.run.wins==0 and state.met,"challenge survives the interruption")
 g.outcome="win"
-board(71,{1,2})
+board(71,{2})
 T.eq(g.last.facilityTrainer.id,first.facilityTrainer.id,"same first opponent on resume")
 T.same(g.last.facilityPartner.party,first.facilityPartner.party,"same second team on resume")
 T.same(g.last.allyTrainer.party,first.allyTrainer.party,"same partner team on resume")
@@ -162,7 +164,7 @@ for car=2,21 do
   local before=state.points
   if car==21 then
     p.flags[0x960],p.postgame,p.credits=true,true,1
-    board(71,{1})
+    board(71,{})
     T.check(said(g.text:get(81,7,true):match("the Super Multi Train!")),"Super Multi unlocked")
   else assert(Subway.car(g,state,trainer)) end
   assert(state.points-before==(car==21 and 10 or car%7==0 and 3 or 0),"payout after "..car)

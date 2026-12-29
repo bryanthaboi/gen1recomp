@@ -49,6 +49,7 @@ local function run(fn,choices)
   g.lines,g.asked={},{}
   local co=coroutine.create(fn)
   local ok,err=coroutine.resume(co)
+  if ok and g.service and g.service.rows[1]==g.text:get(9,47,true) then ok,err=coroutine.resume(co,1) end
   for _,choice in ipairs(choices) do
     assert(ok,err)
     assert(g.service and (choice==0 or g.service.rows[choice]),g.lines[#g.lines] or "missing choice")
@@ -124,10 +125,15 @@ T.eq(#g.rows,3,"Record leaves the menu once used")
 reload()
 state=p.services.activities
 T.same(state.video,captured,"video survives a reload")
+local ask=g.ask
 g.answer=false
-board(67,{1,2,3})
+function g:ask(line)
+  if line:find("good to see you back") then return true end
+  return ask(self,line)
+end
+board(67,{2,3})
 T.same(state.video,captured,"declined overwrite keeps the video")
-g.answer=nil
+g.ask,g.answer=ask,nil
 
 -- Watch it from the Bag. The trainer and the save stay as they were.
 local before=require("src.core.SaveSerializer").encode(p)
