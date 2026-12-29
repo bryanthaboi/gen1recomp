@@ -39,9 +39,9 @@ end
 -- including the offset of actors above the ground.
 function Route.project(g,x,y,h,rail,upper)
   if RailCamera.uses(g.player) then
-    local cam=RailCamera.frame(g.field,g.player,g.motion)
-    if rail==nil and not Rails.isMixed(g.player.map) then rail=g.player.rail end
-    if cam then return RailCamera.project(cam,rail,x,y,h) end
+    local cam=RailCamera.frame(g.field,g.player,g.motion,nil,g.time)
+    if rail==nil and g.player.map~="zone:121" and not Rails.isMixed(g.player.map) then rail=g.player.rail end
+    if cam then return RailCamera.project(cam,rail,x,y,h,upper) end
     return
   end
   local cx,cy,k,s,c,inv,level = camera(g)
@@ -80,7 +80,7 @@ end
 function Route.unproject(g,x,y)
   if RailCamera.uses(g.player) then
     local hit=RailRoute.pick(g,x,y)
-    if hit then return hit.x,hit.y,hit.rail end
+    if hit then return hit.x,hit.y,hit.rail,hit.upper end
     return
   end
   local cx,cy,k,s,c,inv,level = camera(g)
@@ -366,7 +366,7 @@ function Route.tap(g,x,y,running)
     trigger=RelicCastle.pitAt(g.field,p,target.x,target.y)
   end
   if not g.motion and not target.use and not target.warp and not target.cannon and not trigger and not target.slide then
-    local sx,sy,size = Route.project(g,p.x,p.y,2,p.rail)
+    local sx,sy,size = Route.project(g,p.x,p.y,2,p.rail,p.upper)
     if sx and math.abs(x-sx)<=8*size and y>=sy-14*size and y<=sy+8*size then
       return g:interact()
     end
@@ -403,8 +403,9 @@ function Route.update(g,dt)
     if RelicCastle.uses(p) and RelicCastle.falls(g.field,p,nextNode.x,nextNode.y,route.running)
         ~=(route.fall==nextNode) then return Route.cancel(g) end
     if RailCamera.uses(p) then
-      local kind,x,y,rail=g.field:step(p,nextNode.dir)
-      if kind~="floor" or x~=nextNode.x or y~=nextNode.y or rail~=nextNode.rail then return Route.cancel(g) end
+      local kind,x,y,rail,_,upper=g.field:step(p,nextNode.dir)
+      if kind~="floor" or x~=nextNode.x or y~=nextNode.y or rail~=nextNode.rail
+          or upper~=nextNode.upper then return Route.cancel(g) end
     elseif IceGym.uses(p) then
       local x,y=IceGym.preview(g.field,p,nextNode.dir)
       if x~=nextNode.x or y~=nextNode.y then return Route.cancel(g) end
@@ -434,7 +435,7 @@ function Route.draw(g)
   local r = (9-3*math.max(0,1-age/0.2))/16
   local points = {}
   local sx,sy,size
-  if target.rail or TowerView.uses(g.player) then
+  if target.rail or g.player.map=="zone:121" or TowerView.uses(g.player) then
     sx,sy,size=Route.project(g,target.x,target.y,0,target.rail,target.upper)
     if not sx then return end
   end

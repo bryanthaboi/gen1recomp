@@ -22,7 +22,8 @@ Desert Resort with Continue. After the museum meeting in Nacrene
 City, the player returned to Icirrus, won the rival battle on
 Route 8 and crossed Tubeline Bridge to Route 9. In Opelucid City,
 the player followed the escort to the house, unlocked Gym access
-and healed at the Pokémon Center.
+and healed at the Pokémon Center. The player then cleared the dragon
+switch puzzle, earned the eighth badge and resumed outside the Gym.
 See the [playtest notes](black-testing.md) for what each check covered.
 
 Enter a Pokémon Center to set where you recover after a loss. Continue
@@ -83,6 +84,11 @@ tapping to walk. Wait until you land and regain control to save.
 On Route 8 in winter, one step onto ice starts a slide. When you
 tap, the marker shows where you'll stop. Wait for the slide to
 finish before changing direction.
+
+In Opelucid Gym, step on the switches to move the dragons. Wait for
+the movement to finish before saving. Leaving and re-entering the Gym
+resets the puzzle. If the dragon models are missing, re-import your
+cartridge from **Games → Black**.
 
 ## Launch from source
 

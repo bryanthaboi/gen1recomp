@@ -576,7 +576,24 @@ function Movement.new(field,p,name,old)
         end
       end
       local actor=assert(byId[command.id],"missing actor "..command.id)
-      if command.at then play(actor,command.at)
+      if command.at then
+        local first=#actor.track+1
+        play(actor,command.at)
+        -- Member 242 e11 walks the trainer along the curved path.
+        -- The two steps change rail distance, leaving the lane fixed.
+        if p.map=="zone:121" and actor.id==9 and actor.rail==40 then
+          local cursor={map=p.map,services=p.services,rail=actor.rail,x=actor.x,y=actor.y}
+          for i=first,#actor.track do
+            local step=actor.track[i]
+            if step.move then
+              local kind,x,y,rail=field:step(cursor,step.dir)
+              assert(kind=="floor" and rail==cursor.rail and y==cursor.y
+                and math.abs(x-cursor.x)==1,"invalid trainer rail movement")
+              step.delta={x-cursor.x,0}
+              cursor.x=x
+            end
+          end
+        end
       elseif command.fall then
         place(actor,command.x,command.y,command.dir)
         actor.lift=command.fall
@@ -629,7 +646,7 @@ local function advance(actor,time)
     elseif step.dir then
       if not step.fixed then actor.dir = step.dir end
       if step.move then
-        local d = offsets[step.dir]
+        local d = step.delta or offsets[step.dir]
         local travel=t*(step.distance or 1)
         actor.x,actor.y = step.x+travel*d[1],step.y+travel*d[2]
         if step.arc then
@@ -642,7 +659,7 @@ local function advance(actor,time)
     end
     if t<1 then
       if step.move then
-        local d = offsets[step.dir]
+        local d = step.delta or offsets[step.dir]
         step.toX,step.toY = step.x+d[1]*(step.distance or 1),step.y+d[2]*(step.distance or 1)
         actor.step = step
       end

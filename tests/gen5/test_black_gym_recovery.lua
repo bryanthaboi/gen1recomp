@@ -45,4 +45,36 @@ end
 
 p.map,p.x,p.y,p.dir="zone:108",26,36,"right"
 protected("a/1/2/1","cannon")
+
+local Dragons=require("src.core.game5.field.Dragons")
+p.map,p.x,p.y,p.upper="zone:121",29,49,true
+T.check(Persistence.write(full,"slot2"),"upper deck without stored switches")
+local q=assert(Persistence.read(full,"slot2"))
+T.check(q.upper and not q.services,"older saves keep the deck without inventing switch records")
+local kind,x,y,rail=full.field:step(q,"right")
+T.check(kind=="floor" and rail==50,"restored upper deck connects to the tail")
+p.x,p.y,p.rail,p.upper=x,y,rail,nil
+local switches=Dragons.setState(p,Dragons.initial())
+switches[0]={state=0,side0=0,side1=0}
+T.check(Persistence.write(full,"slot2"),"save changed switches on the tail")
+T.same(Persistence.read(full,"slot2"),p,"retain switch state and rail together")
+protected(Cart.rails,"dragon")
+protected(Dragons.modelArchive,"dragon")
+
+local saved=fs.read("saves/black/slot2.lua")
+local function reject(label)
+  local ok,err=Persistence.write(full,"slot2")
+  T.check(not ok and err=="invalid",label)
+  local restored,reason=Profile.restore(Serializer.decode(Serializer.encode(p)),full.field,battle)
+  T.check(not restored and reason=="damaged","refuse reload of "..label)
+end
+switches[0].state=3
+reject("inconsistent switches")
+switches[0].state=0
+switches[3]=switches[1]
+reject("extra dragon")
+switches[3]=nil
+p.rail=10
+reject("inactive path")
+T.eq(fs.read("saves/black/slot2.lua"),saved,"invalid puzzle state leaves the save intact")
 T.finish()

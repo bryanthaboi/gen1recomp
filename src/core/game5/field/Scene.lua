@@ -293,7 +293,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     self.season,self.map = season,p.map
     self.blocks,self.textures,self.banks,self.sprites = {},{},{},{}
     self.liftMeshes,self.iceMeshes,self.stoneMeshes=nil,nil,nil
-    self.coasterMeshes,self.cannonMeshes=nil,nil
+    self.coasterMeshes,self.cannonMeshes,self.dragonMeshes=nil,nil,nil
   end
   local shader = self.shader
   local pose = self.field:pose(p)
@@ -305,6 +305,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   local sand=self.field.sand or RelicCastle.uses(p)
   local heroLift=0
   local ice=zone.id==114 and require("src.core.game5.field.IceGym")
+  local dragon=zone.id==121 and require("src.core.game5.field.DragonView")
   local ride=cannons or coaster
   if ride then
     playerX,playerY,elevation,heroLift=ride.frame(self.field,p,playerX,playerY,time)
@@ -341,7 +342,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   elseif wheel then
     x,y,scale,s,c,inv,elevation=Wheel.camera(wheel,time)
   elseif RailCamera.uses(p) then
-    cam=RailCamera.frame(self.field,p,motion,player)
+    cam=RailCamera.frame(self.field,p,motion,player,time)
     if not cam then return end
     x,y,scale,s,c,inv=cam.x,cam.z,cam.k,cam.s,cam.c,cam.inv
     elevation=cam.y*16
@@ -423,11 +424,14 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       end
     end
   end
-  local view=ride or ice and require("src.core.game5.field.IceGymView")
+  local view=ride or dragon or ice and require("src.core.game5.field.IceGymView")
     or stones and not self.field.hideActors and StoneView
     or lifts and require("src.core.game5.field.LiftView")
   if view then
     view.draw(self,p,time,meshes,animate,function(parts,tx,h,ty,angle)
+      -- The path camera uses world tile centers. The Gym's model
+      -- placements use tile indices, like the switch triggers.
+      if dragon then tx,ty=tx+0.5,ty+0.5 end
       local offset={(tx-x)*16,h-elevation,(ty-y)*16}
       local turn=angle and {math.cos(angle),math.sin(angle)} or {1,0}
       shader:send("offset",offset)
@@ -454,12 +458,16 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   if p.map~=self.grassMap or p.stage~=self.grassStage then
     self.grass,self.grassStage,self.grassMap=zone.encounter and Effects.new(),p.stage,p.map
   end
-  local function actor(id,dir,frame,ax,ay,lift,absolute,hero,rail,level)
+  local function actorOffset(rail,ax,ay,npc)
+    local plane=dragon and require("src.core.game5.field.Dragons").actorPlane(self.field,npc.id)
+    return RailCamera.offset(cam,rail,ax,ay,plane and plane.upper)
+  end
+  local function actor(id,dir,frame,ax,ay,lift,absolute,hero,rail,level,npc)
     local height=hero and elevation or level or Forest.height(self.field,p,ax,ay)
     local offset={(ax-x)*16,2+lift+height-elevation,(ay-y)*16}
     if cam then
-      local dx,dy,dz=0,0,0
-      if not hero then dx,dy,dz=RailCamera.offset(cam,rail,ax,ay) end
+      local dx,dy,dz=cam.heroX or 0,0,cam.heroZ or 0
+      if not hero then dx,dy,dz=actorOffset(rail,ax,ay,npc) end
       if not dx then return end
       offset={dx,dy+2+lift,dz}
     end
@@ -493,8 +501,13 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     local icon
     for _,npc in ipairs(pose and pose.list or self.field:actors(p)) do
       local tex = Wheel.actorTexture(self.field,p,npc)
+      if dragon and npc.id==4 then
+        local model=p.vars and p.vars[0x4020]
+        if model==180 or model==181 then tex=self.field.models[model] end
+      end
       if tex and not ((lifts or ice) and tex==0) and not npc.hidden and (zone.id~=97 or lifts.visible(self.field,p,npc))
           and not (self.field.departure and npc.id==self.field.departure.id)
+          and not (dragon and dragon.actorHidden(self.field,p,npc))
           and (npc.kind~="gift" or not self.field.messy) then
         local level=lifts and lifts.actorLevel(self.field,p,npc,time)
           or ride and ride.height(self.field,p,npc.x,npc.y)
@@ -504,7 +517,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
           or winter and Winter.height(self.field,p,npc.x,npc.y)
           or tower and TowerView.height(self.field,p,npc.x,npc.y)
           or sand and RelicCastle.height(self.field,p,npc.x,npc.y)
-        actor(tex,npc.dir,npc.frame or 0,npc.x,npc.y,npc.lift,npc.textureIndex,false,npc.rail,level)
+        actor(tex,npc.dir,npc.frame or 0,npc.x,npc.y,npc.lift,npc.textureIndex,false,npc.rail,level,npc)
         if npc.icon then icon=npc end
       end
       if self.grass and pose and npc.kind~="local" then
@@ -517,7 +530,9 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     local frame = stride>0.5 and 1+(p.x+p.y)%2 or 0
     -- Walking and running each have their own four sets of three poses.
     if stepDuration and stepDuration<=0.1 then frame=frame+12 end
-    actor(p.gender=="girl" and 9 or 6,player.dir,player.frame or frame,playerX,playerY,heroLift,nil,true)
+    local hop=cam and cam.hop
+    actor(p.gender=="girl" and 9 or 6,hop and hop.dir or player.dir,player.frame or frame,
+      playerX,playerY,hop and hop.heightOffset or heroLift,nil,true)
     if self.grass then
       local step=player.step
       Effects.step(self.grass,self.field,p,"player",step and step.toX or player.x,step and step.toY or player.y,
@@ -546,7 +561,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
         or sand and RelicCastle.height(self.field,p,icon.x,icon.y)
         or roof and Effects.roof(self.field,p,icon.x,icon.y) or Forest.height(self.field,p,icon.x,icon.y)
       local dx,dy,dz=(icon.x-x)*16,level-elevation,(icon.y-y)*16
-      if cam then dx,dy,dz=RailCamera.offset(cam,icon.rail,icon.x,icon.y) end
+      if cam then dx,dy,dz=actorOffset(icon.rail,icon.x,icon.y,icon) end
       if dx then
         shader:send("offset",{dx,dy+2,dz})
         self.quad:setTexture(self:effect(icon.icon,0))

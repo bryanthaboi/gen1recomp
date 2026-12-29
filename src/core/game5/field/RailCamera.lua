@@ -8,7 +8,7 @@ local sqrt=math.sqrt
 -- The plaza has both grid actors and curved streets in one model.
 -- Grid coordinates denote tiles, while rail points denote tile centers.
 function Camera.uses(p)
-  return p.rail~=nil or Rails.isMixed(p.map)
+  return p.rail~=nil or p.map=="zone:121" or Rails.isMixed(p.map)
 end
 
 local function point(data,rail,x,y)
@@ -31,7 +31,39 @@ local function basis(data,rail,distance)
   return -dx/span,-dz/span,0
 end
 
-function Camera.frame(field,p,motion,player)
+local function fixedPoint(cam,rail,x,y,upper)
+  local area,field=cam.area,cam.field
+  if rail~=nil then return area.world(field,cam.grid,x,y,rail) end
+  return x+0.5,area.height(field,cam.grid,x,y,upper)/16,y+0.5
+end
+
+local function fixedFrame(field,p,motion,player,time)
+  local area=require("src.core.game5.field.Dragons")
+  if not area.load(field) then return end
+  local cam={gym=true,area=area,field=field,grid={map=p.map},rx=1,rz=0}
+  local x,y,z=fixedPoint(cam,p.rail,player.x,player.y,p.upper)
+  if not x then return end
+  local from=motion and motion.from
+  local hop=area.motion(field,time or 0)
+  if hop then
+    x,z=hop.x+0.5,hop.y+0.5
+  elseif from then
+    local t=math.max(0,math.min(1,1-motion.elapsed/motion.duration))
+    if p.rail and p.rail==from.rail then
+      x,y,z=fixedPoint(cam,p.rail,p.x+t*(from.x-p.x),0)
+    else
+      local ax,ay,az=fixedPoint(cam,from.rail,from.x,from.y,from.upper)
+      if ax then x,y,z=x+t*(ax-x),y+t*(ay-y),z+t*(az-z) end
+    end
+  end
+  local cx,cz,k,s,c,inv=field:camera(p,x-0.5,z-0.5)
+  cam.x,cam.y,cam.z,cam.k,cam.s,cam.c,cam.inv=cx+0.5,y,cz+0.5,k,s,c,inv
+  cam.heroX,cam.heroZ,cam.hop=(x-0.5-cx)*16,(z-0.5-cz)*16,hop
+  return cam
+end
+
+function Camera.frame(field,p,motion,player,time)
+  if p.map=="zone:121" then return fixedFrame(field,p,motion,player or p,time) end
   local data=field:railData(p.map)
   player=player or p
   local x,y,z=point(data,p.rail,player.x,player.y)
@@ -58,14 +90,16 @@ function Camera.frame(field,p,motion,player)
   return {data=data,x=x,y=y,z=z,rx=rx,rz=rz,k=k,s=math.sin(pitch),c=math.cos(pitch),inv=inv}
 end
 
-function Camera.offset(cam,rail,distance,lane)
-  local x,y,z=point(cam.data,rail,distance,lane)
+function Camera.offset(cam,rail,distance,lane,upper)
+  local x,y,z
+  if cam.area then x,y,z=fixedPoint(cam,rail,distance,lane,upper)
+  else x,y,z=point(cam.data,rail,distance,lane) end
   if not x then return end
   return (x-cam.x)*16,(y-cam.y)*16,(z-cam.z)*16
 end
 
-function Camera.project(cam,rail,distance,lane,h)
-  local x,y,z=Camera.offset(cam,rail,distance,lane)
+function Camera.project(cam,rail,distance,lane,h,upper)
+  local x,y,z=Camera.offset(cam,rail,distance,lane,upper)
   if not x then return end
   x,z=x*cam.rx+z*cam.rz,z*cam.rx-x*cam.rz
   y=y+(h or 0)
@@ -78,7 +112,7 @@ end
 function Camera.playerPoint(field,p)
   local cam=Camera.frame(field,p)
   if not cam then return end
-  local x,y,k=Camera.project(cam,p.rail,p.x,p.y,2)
+  local x,y,k=Camera.project(cam,p.rail,p.x,p.y,2,p.upper)
   return x,y-10*k
 end
 

@@ -16,8 +16,13 @@ local function iceGym()
   return require("src.core.game5.field.IceGym")
 end
 
+local function dragons()
+  return require("src.core.game5.field.Dragons")
+end
+
 local function warpResources(zone)
   if zone==97 or zone==98 then return lifts() end
+  if zone==121 then return dragons() end
   if zone==114 then return iceGym() end
   if zone==108 then return require("src.core.game5.field.CannonView") end
 end
@@ -95,14 +100,15 @@ function Field:mapName(id)
 end
 
 function Field:isRailMap(map)
-  return not Rails.isMixed(map) and self:supportsRail(map)
+  return not Rails.isMixed(map) and map~="zone:121" and self:supportsRail(map)
 end
 
 function Field:supportsRail(map)
-  return Rails.supports(self.ids[map])
+  return map=="zone:121" or Rails.supports(self.ids[map])
 end
 
 function Field:railData(map)
+  if map=="zone:121" then return dragons().load(self) end
   return Rails.data(self,map)
 end
 
@@ -188,13 +194,19 @@ end
 
 -- Match the actor projection in the scene shader for touch controls.
 function Field:playerPoint(p)
-  if p.rail or Rails.isMixed(p.map) then
+  local tx,ty=p.x,p.y
+  if p.map=="zone:121" and p.rail~=nil then
+    -- The Gym's camera keeps the grid orientation on raised paths.
+    local wx,_,wz=dragons().world(self,p,p.x,p.y,p.rail)
+    if not wx then return end
+    tx,ty=wx-0.5,wz-0.5
+  elseif p.rail or Rails.isMixed(p.map) then
     return require("src.core.game5.field.RailCamera").playerPoint(self,p)
   end
-  local x,y,scale,s,c,inv = self:camera(p,p.x,p.y)
-  local z = (p.y-y)*16
+  local x,y,scale,s,c,inv = self:camera(p,tx,ty)
+  local z = (ty-y)*16
   local size = scale/(1-(2*s+z*c)*inv)
-  return 128+size*(p.x-x)*16,96+size*(z*s-2*c-10)
+  return 128+size*(tx-x)*16,96+size*(z*s-2*c-10)
 end
 
 -- Zone 7's three curtain actors mark the left end of each seven-tile
@@ -252,6 +264,7 @@ function Field:actors(p)
 end
 
 function Field:objectAt(p,x,y,rail)
+  if p.map=="zone:121" and p.rail~=false then return dragons().objectAt(self,p,x,y) end
   local z = self:zone(p.map)
   if not z then return end
   if z.id==97 or z.id==98 then
@@ -378,6 +391,7 @@ local function gridAttributes(self,p,x,y)
 end
 
 function Field:attribute(p,x,y)
+  if p.map=="zone:121" then return (dragons().attribute(self,p,x,y)) end
   if p.rail then return Rails.attribute(self,p,x,y) end
   return (gridAttributes(self,p,x,y))
 end
@@ -393,6 +407,7 @@ function Field:encounterMethod(p)
 end
 
 function Field:step(p,dir)
+  if p.map=="zone:121" then return dragons().step(self,p,dir) end
   if p.rail~=nil then return Rails.step(self,p,dir) end
   local x,y=Rails.adjacent(p.x,p.y,dir)
   if not x then return "wall" end
@@ -437,6 +452,10 @@ function Field:warp(p,zone,anchor)
 end
 
 function Field:tile(p,x,y,rail)
+  if p.map=="zone:121" then
+    if not coordinate(x) or not coordinate(y) then return "wall" end
+    return dragons().tile(self,p,x,y,rail)
+  end
   if p.rail~=nil then return Rails.tile(self,p,x,y,rail or p.rail) end
   if not coordinate(x) or not coordinate(y) then return "wall" end
   local index,owner = self:cell(p,floor(x/32),floor(y/32))

@@ -67,7 +67,7 @@ g.hasFile=true
 g.refused="future"
 View.draw(g)
 T.check(labels["Save requires a newer version."],"unsupported saves have a visible warning")
-for kind,name in pairs({rail="rail",lift="lift",ice="Gym switch",cannon="cannon"}) do
+for kind,name in pairs({rail="rail",lift="lift",ice="Gym switch",cannon="cannon",dragon="dragon puzzle"}) do
   g.refused=kind
   labels={}
   View.draw(g)

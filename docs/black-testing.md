@@ -151,6 +151,13 @@ shortcut directly from source and packaged builds.
   the player saved and reloaded outside the Pokémon Center. Separate
   checks covered a trainer spotting the player, direct interaction,
   a loss and prevention of a repeat battle after a win.
+* **Opelucid Gym.** The player used all six switch types, saved on
+  the upper level and resumed there with Continue. After a loss to
+  trainer 275, the player returned and won the rematch. The player
+  used the return warp to heal, retraced the puzzle, beat the leader
+  and earned the eighth badge. Quick save, reload and a fresh Continue
+  restored the player outside the Gym at (430, 139). Prepared checks
+  covered trainer movement, saved actor positions and missing Gym data.
 * **Battle presentation, formations and offline activities.** Targeted
   LuaJIT and LÖVE checks verified form, gender and shiny Pokémon sprites
   (`60` distinct form blocks in `a/0/0/4`), trainer portraits (`0..94`
@@ -173,8 +180,8 @@ shortcut directly from source and packaged builds.
 * **Import checks.** Fresh imports include the eighth Gym models and
   first credits resources. Older imports can still launch. Missing or
   damaged resources return a re-import message when requested. These
-  checks cover data loading only. The eighth Gym and credits playback
-  remain unverified in the campaign.
+  checks cover data loading only. Credits playback remains unverified
+  in the campaign.
 * **Packaging checks.** Standard desktop packaging (`build_black.py`,
   `build_johto_unova.py`, `pack_love.sh`) and Android APK staging and
   assembly (`build_johto_unova_android.py`) passed static verification
@@ -185,8 +192,8 @@ shortcut directly from source and packaged builds.
 ## Known limits and remaining gaps
 
 * **Campaign frontier.** The verified route ends outside the
-  Opelucid Pokémon Center. Other seasons on Twist
-  Mountain, the eighth badge, the Pokémon League, both credits
+  Opelucid Gym. Other seasons on Twist
+  Mountain, the Pokémon League, both credits
   sequences and postgame remain unverified.
 * **Raw `.sav` files.** Existing 512 KiB cartridge `.sav` files are not
   imported, converted or exported; Black preserves existing files

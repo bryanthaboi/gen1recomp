@@ -7,22 +7,22 @@ local directions={"up","down","left","right"}
 local function search(g,visit)
   local p,field=g.player,g.field
   -- A grid node has no rail, even when the search began on a street.
-  local probe=setmetatable({},{__index=function(_,k) if k~="rail" then return p[k] end end})
-  local function key(rail,x,y) return ((rail or -1)*65536+x)*65536+y end
-  local start={rail=p.rail,x=p.x,y=p.y,dist=0}
-  local queue,seen={start},{[key(p.rail,p.x,p.y)]=true}
+  local probe=setmetatable({},{__index=function(_,k) if k~="rail" and k~="upper" then return p[k] end end})
+  local function key(rail,x,y,upper) return ((rail or (upper and -2 or -1))*65536+x)*65536+y end
+  local start={rail=p.rail,x=p.x,y=p.y,upper=p.upper,dist=0}
+  local queue,seen={start},{[key(p.rail,p.x,p.y,p.upper)]=true}
   if visit(start,"floor") then return end
   for i=1,4096 do
     local prev=queue[i]
     if not prev then return end
-    probe.rail,probe.x,probe.y=prev.rail,prev.x,prev.y
+    probe.rail,probe.x,probe.y,probe.upper=prev.rail,prev.x,prev.y,prev.upper
     for _,dir in ipairs(directions) do
-      local kind,x,y,rail=field:step(probe,dir)
+      local kind,x,y,rail,_,upper=field:step(probe,dir)
       if x and y and kind and kind~="wall" then
-        local id=key(rail,x,y)
+        local id=key(rail,x,y,upper)
         if not seen[id] then
           seen[id]=true
-          local node={rail=rail,x=x,y=y,from=prev,dir=dir,dist=prev.dist+1}
+          local node={rail=rail,x=x,y=y,upper=upper,from=prev,dir=dir,dist=prev.dist+1}
           if visit(node,kind) then return end
           if kind=="floor" then queue[#queue+1]=node end
         end
@@ -32,13 +32,15 @@ local function search(g,visit)
 end
 
 function RailRoute.pick(g,sx,sy)
-  local cam=Camera.frame(g.field,g.player,g.motion)
+  local cam=Camera.frame(g.field,g.player,g.motion,nil,g.time)
   if not cam then return end
-  local best,score,actorHit
+  local best,score,actorHit,aligned
+  local hidden=cam.gym and require("src.core.game5.field.DragonView").foregroundHidden(g.field,g.player)
   search(g,function(node,kind)
     if node.dist>48 then return true end
     local actor=kind~="floor" and kind~="sign" and type(kind)~="table"
-    local x,y,k=Camera.project(cam,node.rail,node.x,node.y,actor and 2 or 0)
+    if hidden and actor and node.upper then return end
+    local x,y,k=Camera.project(cam,node.rail,node.x,node.y,actor and 2 or 0,node.upper)
     if not x then return end
     local u,v=(sx-x)/k,(sy-y)/k
     if actor then
@@ -46,9 +48,17 @@ function RailRoute.pick(g,sx,sy)
       v=v+10
     elseif actorHit or math.abs(u)>12 or math.abs(v)>12 then return end
     local distance=u*u+v*v
-    if not score or actor and not actorHit or distance<score then
-      score,actorHit=distance,actor
-      best={map=g.player.map,x=node.x,y=node.y,rail=node.rail,
+    -- At a fork two outgoing rails can share the exact same first
+    -- point. Prefer the one reached by walking toward the tap.
+    local toward=false
+    if cam.gym and node.dist==1 then
+      local dx,dy=sx-128,sy-96
+      local dir=math.abs(dx)>math.abs(dy) and (dx>0 and "right" or "left") or (dy>0 and "down" or "up")
+      toward=node.dir==dir
+    end
+    if not score or actor and not actorHit or distance<score or distance==score and toward and not aligned then
+      score,actorHit,aligned=distance,actor,toward
+      best={map=g.player.map,x=node.x,y=node.y,rail=node.rail,upper=node.upper,
         use=actor or kind=="sign",warp=type(kind)=="table"}
     end
   end)
@@ -59,7 +69,7 @@ function RailRoute.plan(g,target)
   local found,start
   search(g,function(node)
     start=start or node
-    if node.rail==target.rail and node.x==target.x and node.y==target.y then
+    if node.rail==target.rail and node.upper==target.upper and node.x==target.x and node.y==target.y then
       found=node
       return true
     end

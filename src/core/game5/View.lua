@@ -51,7 +51,8 @@ local function speech(g)
     end
   end
   if not actor or actor.hidden then return end
-  local x,y=Route.project(g,actor.x,actor.y,2,actor.rail)
+  local plane=g.player.map=="zone:121" and require("src.core.game5.field.Dragons").actorPlane(g.field,actor.id)
+  local x,y=Route.project(g,actor.x,actor.y,2,actor.rail,plane and plane.upper)
   if x and x>0 and x<256 then return floor(x),floor(y)-10 end
 end
 

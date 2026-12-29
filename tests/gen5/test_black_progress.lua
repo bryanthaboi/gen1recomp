@@ -5,7 +5,7 @@
 -- exits, the cave exit and the Icirrus Center exit before the seventh Gym.
 -- The mountain crossing uses the winter map. After the summit, the
 -- tower exit, Fly landing in Nimbasa, castle return and Route 9
--- arrival are also accepted.
+-- arrival and Opelucid Center exit are also accepted.
 local checkpoint,rom=os.getenv("BLACK_CHECKPOINT"),os.getenv("BLACK_ROM")
 if not rom then return end
 love=require("tests.love_stub")
@@ -72,8 +72,13 @@ local function wait(catchId)
         -- Conserve Leaf Blade for the second half of the castle fights.
         local guard=b.opponent and (b.opponent.id==224 or b.opponent.id==227)
         local cut=castelia and b.foe.id~=557 or guard and (b.foe.id==568 or b.foe.id==510)
-        if cut and b.hero.moves[4]
+        local gym=g.player.map=="zone:121"
+        if (cut or gym and b.hero.moves[1].pp==0) and b.hero.moves[4]
             and b.hero.moves[4].id==15 and b.hero.moves[4].pp>0 then slot=4 end
+        -- Use Leer once against Druddigon before attacking.
+        local leer=b.hero.moves[2]
+        if gym and b.opponent and b.opponent.id==133 and b.foe.id==621
+            and b.hero.id==497 and leer and leer.id==43 and leer.pp==30 then slot=2 end
         press(b.cursor==slot and "z" or "right")
       else press("z") end
     else tick() end
@@ -188,31 +193,34 @@ local function useOnLead(item)
   awaitMode("party")
   press("z")
 end
-local input={
-  press=press,wait=wait,tick=tick,walk=walk,check=check,save=save,talk=talk,useOnLead=useOnLead,
-  fought=fought,awaitMode=awaitMode,
-}
-local function afterCastle()
-  require("tests.support.black_late")(g,input)
-  g:reset()
-  print("PASS Black through the Opelucid gathering and Center")
-end
-local function afterTower()
-  require("tests.support.black_late")(g,input)
+local function reopen()
   g:reset()
   g=Game5.new()
   g:init(cart,{})
   continueGame()
+  return g
+end
+local input={
+  press=press,wait=wait,tick=tick,walk=walk,check=check,save=save,talk=talk,useOnLead=useOnLead,
+  fought=fought,awaitMode=awaitMode,reopen=reopen,
+}
+local function afterCastle()
+  require("tests.support.black_late")(g,input)
+  reopen()
+  assert(g.player.badges[8] and g.player.map=="zone:120" and g.player.x==430 and g.player.y==139)
+  g:reset()
+  print("PASS Black through the eighth badge, Gym exit and Continue")
+end
+local function afterTower()
+  require("tests.support.black_late")(g,input)
+  reopen()
   assert(g.player.map=="zone:158" and g.player.x==61 and g.player.y==32)
   assert(g.player.vars[0x409f]==1)
   return afterCastle()
 end
 local function late()
   require("tests.support.black_late")(g,input)
-  g:reset()
-  g=Game5.new()
-  g:init(cart,{})
-  continueGame()
+  reopen()
   assert(g.player.map=="zone:205" and g.player.x==179 and g.player.y==146)
   assert(g.player.badges[7] and g.player.vars[0x40a7]==9 and g.player.vars[0x4035]==790)
   return afterTower()
@@ -225,7 +233,8 @@ local function middle()
 end
 if checkpoint and g.player.badges[7] and (
     g.player.map=="zone:158" and g.player.x==61 and g.player.y==32 and g.player.vars[0x409f]==1 or
-    g.player.map=="zone:348" and g.player.x==337 and g.player.y==175) then
+    g.player.map=="zone:348" and g.player.x==337 and g.player.y==175 or
+    g.player.map=="zone:120" and g.player.x==425 and g.player.y==173 and not g.player.badges[8]) then
   return afterCastle()
 end
 if checkpoint and g.player.badges[7] and g.player.vars[0x40a7]==9 and (

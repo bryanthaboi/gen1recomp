@@ -335,10 +335,10 @@ local function startGame(g)
   Story.intro(g)
 end
 
--- The plaza joins ordinary tiles to curved paths. Resolve both sides
+-- Mixed maps join ordinary tiles to curved paths. Resolve both sides
 -- of the crossing with the same step for walking and interaction.
 local function usesPaths(p)
-  return p.rail~=nil or Rails.isMixed(p.map)
+  return p.rail~=nil or p.map=="zone:121" or Rails.isMixed(p.map)
 end
 
 local function ahead(field,p)

@@ -1058,6 +1058,62 @@ if path then
     game:event(Story.warp,assert(field:tile(p,418,159)))
     game:finish()
     T.check(p.map=="zone:123" and p.vars[0x40a8]==4 and p.flags[620],"door guard released")
+    local dragons=require("src.core.game5.field.Dragons")
+    local previous
+    for _,anchor in ipairs({3,2}) do
+      game:event(Story.warp,assert(field:warp(p,120,anchor)))
+      game:finish()
+      T.check(not field:objectAt(p,405,145),"Gym landing unoccupied")
+      p.x,p.y,p.dir=405,145,"up"
+      game:event(Story.warp,assert(field:tile(p,405,144)))
+      game:finish()
+      T.eq(game.scriptError,nil,"dragon Gym entry")
+      T.check(p.map=="zone:121" and p.x==27 and p.y==49 and p.vars[0x4020]==180,
+        "dragon Gym landing and leader")
+      T.check(p.services.dragons~=previous and dragons.valid(p.services.dragons),"fresh dragon state")
+      previous=p.services.dragons
+    end
+    -- Exercise the leader script separately from the arm puzzle.
+    p.x,p.y,p.dir=27,3,"up"
+    function game:fight(_,options)
+      T.eq(options.trainerId,133,"eighth leader roster")
+      return "win"
+    end
+    game:event(Story.talk,"actor",27,2)
+    game:finish()
+    T.eq(game.scriptError,nil,"eighth leader")
+    T.check(p.badges[8],"eighth badge")
+  end
+  do
+    local game=session()
+    local p=game.player
+    p.map,p.x,p.y,p.rail,p.dir="zone:121",0,0,41,"down"
+    function game:fight(kind,options)
+      T.eq(options.trainerId,274,"rail trainer")
+      return "win"
+    end
+    T.check(Story.step(game),"trainer trigger on line 41")
+    local visited={}
+    for _=1,160 do
+      if not game.script then break end
+      if game.mode=="walkscene" then
+        local pose=field:pose(p)
+        for _,actor in ipairs(pose.list) do
+          if actor.id==9 then
+            T.check(actor.rail==40 and actor.y==0 and actor.dir=="up","trainer stays in lane")
+            visited[actor.x]=true
+          end
+        end
+        Scenes.update(game,1/60)
+      elseif Scenes.active(game.mode) then Scenes.update(game,1/60,true)
+      else game:resume(true) end
+    end
+    local a=p.services and p.services.objects[p.map] and p.services.objects[p.map][9]
+    T.check(not game.scriptError and not game.script and visited[1] and visited[2] and visited[3],
+      game.scriptError or "rail movement order")
+    T.check(a and a.x==3 and a.y==0 and a.rail==40 and a.dir=="up" and p.vars[0x40a9]==1,
+      "trainer commits distance 3 facing up")
+    field:clearAnimation()
   end
   for i=1,6 do
     local game=session()

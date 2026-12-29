@@ -277,23 +277,27 @@ local function crossColumns(g,input)
   assert(g.player.rail==0 and not g.player.upper)
 end
 
-local function summit(g,input)
-  local walk,check,save=input.walk,input.check,input.save
+local function directions(g,input)
   local press,wait=input.press,input.wait
-  local function move(keys)
-    local directions={U="up",L="left",R="right",D="down"}
+  local buttons={U="up",L="left",R="right",D="down"}
+  return function(keys)
     for key,count in keys:gmatch("([ULRD])(%d+)") do
       for _=1,tonumber(count) do
         local p=g.player
         local map,x,y,rail=p.map,p.x,p.y,p.rail
-        press(directions[key])
+        press(buttons[key])
         wait()
         assert(p.map~=map or p.rail~=rail or p.x~=x or p.y~=y,
           ("stopped at %s %d,%d rail %s heading %s"):format(p.map,p.x,p.y,tostring(p.rail),key))
       end
     end
   end
+end
 
+local function summit(g,input)
+  local walk,check,save=input.walk,input.check,input.save
+  local press,wait=input.press,input.wait
+  local move=directions(g,input)
   move("U1 L3 U18 L4 D1 L1 D4 L9")
   check("Tower stepping stones")
   save()
@@ -738,9 +742,184 @@ local function throughCity(g,input)
   save()
 end
 
+local function throughEighth(g,input)
+  local walk,talk,press,wait=input.walk,input.talk,input.press,input.wait
+  local check,save,tick=input.check,input.save,input.tick
+  local useOnLead,awaitMode=input.useOnLead,input.awaitMode
+  local move=directions(g,input)
+  local function gym()
+    walk(405,144)
+    check("Opelucid Gym")
+    assert(g.player.map=="zone:121" and g.player.x==27 and g.player.y==49)
+    save()
+  end
+  local function potion()
+    local lead=g.player.party[1]
+    if lead.hp<lead.maxHp then
+      useOnLead(25)
+      wait()
+      assert(lead.hp==lead.maxHp)
+    end
+  end
+  local function pad(path,x,y,upper)
+    move(path)
+    local p=g.player
+    assert(p.map=="zone:121" and p.x==x and p.y==y and p.upper==upper and p.rail==nil)
+    save()
+    assert(g.player.upper==upper)
+  end
+
+  -- Defeat the first two trainers, then return to the Center. Entering
+  -- the Gym again resets the arms, so press the first switch again.
+  local arms={
+    "U10 R7 D5 R11 U24 R6 U7 L6",
+    "L4 U10 L12 D1 L1 D5 R3 D3 R1 D1 R2",
+    "R5 U26 R11 D20 L13 D7 L7",
+    "L4 U1 D9 L18 U7 R6",
+    "R5 U10 R11 U1 R1 U8 L6 U1 L9 U1 D23 L6",
+    "L4 D1 U36 R14 D22 L6",
+    "L4 D10 L12 U1 L1 U9 R6",
+    "R5 U36 R14 D22 L6",
+    "L4 D10 R11 U1 R6 D1 R5 D5 R11 U24 R6 U7 L6",
+    "L4 U1 D9 R6 U7 L6",
+    "L4 U26 R11 D20 L13 D7 L7",
+    "L4 U27",
+  }
+  local first=arms[1]
+  gym()
+  pad(first,47,22)
+  assert(input.fought[270] and input.fought[265])
+  move("L4 U1 D33 L12 U5 L5 D1 L1 D7 L1 D2")
+  assert(g.player.x==27 and g.player.y==49)
+  press("down")
+  wait()
+  check("Opelucid supplies")
+  assert(g.player.map=="zone:120")
+  walk(425,172)
+  assert(g.player.map=="zone:122")
+  walk(7,12)
+  talk("up")
+  assert(g.player.party[1].hp==g.player.party[1].maxHp)
+  save()
+
+  walk(9,16)
+  press("right")
+  press("z")
+  awaitMode("services")
+  press("z")
+  local name=g.text:get(54,25)
+  for _=1,#g.service.rows do
+    if g.service.rows[g.service.index]:sub(1,#name)==name then break end
+    press("down")
+  end
+  assert(g.service.rows[g.service.index]:sub(1,#name)==name)
+  press("z")
+  local n=g.player.inventory[25] or 0
+  for _=1,11 do press("down") end
+  press("z")
+  awaitMode("confirm")
+  if g.cursor==2 then press("up") end
+  press("z")
+  for _=1,300 do
+    if g.mode=="services" then break end
+    if g.mode=="dialogue" then press("z") else tick() end
+  end
+  press("x")
+  wait()
+  check("Restock")
+  assert(g.player.inventory[25]==n+12)
+  save()
+  walk(7,19)
+  check("Return from supplies")
+  assert(g.player.map=="zone:120")
+  gym()
+  pad(first,47,22)
+  pad(arms[2],37,22)
+  potion()
+  pad(arms[3],32,27,true)
+  potion()
+  pad(arms[4],22,27,true)
+  g=input.reopen()
+  move=directions(g,input)
+  assert(g.player.map=="zone:121" and g.player.x==22 and g.player.y==27 and g.player.upper)
+  local actor=assert(g.player.services.objects[g.player.map][9])
+  assert(actor.rail==40 and actor.x==3 and actor.y==0 and actor.dir=="up")
+  potion()
+  pad(arms[5],17,29)
+
+  -- The trainer walks into the next tile after the battle. Turn back
+  -- there. A loss returns us to the Center and resets the puzzle.
+  local function eastTrainer()
+    potion()
+    move("L4 D1 U36 R23 D1 R6 D9 L11 D32")
+    for _=1,16 do
+      press("right")
+      wait()
+      local p=g.player
+      if p.map~="zone:121" or p.x==38 and p.y==41 and not p.rail then break end
+    end
+    assert(g.battle.opponent and g.battle.opponent.id==275)
+    check("East trainer")
+    save()
+  end
+  eastTrainer()
+  if g.battle.result=="lose" then
+    assert(g.player.map=="zone:122")
+    walk(7,19)
+    gym()
+    for i=1,5 do move(arms[i]) end
+    save()
+    eastTrainer()
+  end
+  assert(g.battle.result=="win" and g.player.map=="zone:121")
+  assert(g.player.x==38 and g.player.y==41)
+  potion()
+  move("L14 U13 L18 U7 R6")
+  move("R5 D9 L18 U7 R6")
+  pad(arms[5],17,29)
+  pad(arms[7],7,29)
+  potion()
+  pad(arms[8],17,29)
+  for i=9,#arms do move(arms[i]) end
+  assert(g.player.x==27 and g.player.y==3)
+  save()
+
+  -- Recover PP via the return warp behind the leader.
+  local function leave()
+    move("R1 U2 L1 U1")
+    assert(g.player.map=="zone:121" and g.player.x==26 and g.player.y==46)
+    walk(27,49)
+    press("down")
+    wait()
+    check("Opelucid exit")
+    assert(g.player.map=="zone:120")
+    save()
+  end
+  leave()
+  walk(425,172)
+  assert(g.player.map=="zone:122")
+  walk(7,12)
+  talk("up")
+  walk(7,19)
+  gym()
+  for _,path in ipairs(arms) do move(path) end
+  check("Return to leader")
+  assert(g.player.x==27 and g.player.y==3)
+  save()
+  talk("up")
+  check("Opelucid leader")
+  assert(g.battle.result=="win" and g.battle.opponent.id==133 and g.player.badges[8])
+  save()
+  g=input.reopen()
+  move=directions(g,input)
+  assert(g.player.badges[8])
+  leave()
+end
+
 return function(g,input)
   if g.player.map=="zone:158" then throughBridge(g,input) end
-  if g.player.map=="zone:348" then return throughCity(g,input) end
+  if g.player.map=="zone:348" then throughCity(g,input) end
+  if g.player.map=="zone:120" then return throughEighth(g,input) end
   if g.player.map=="zone:205" then returnToNimbasa(g,input) end
   if g.player.map=="zone:62" then return throughCastle(g,input) end
   if g.player.map=="zone:107" then throughMountain(g,input) end

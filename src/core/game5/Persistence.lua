@@ -6,7 +6,7 @@ local Profile = require("src.core.game5.Profile")
 local Persistence = {}
 -- Missing map resources can make a valid save temporarily unreadable.
 -- Use the same codes for copy protection, Continue and trainer cards.
-Persistence.missingData = {rail="rail",lift="lift",ice="Gym switch",cannon="cannon"}
+Persistence.missingData = {rail="rail",lift="lift",ice="Gym switch",cannon="cannon",dragon="dragon puzzle"}
 local directory,legacy = "saves/black","save_black.lua"
 local limits = {maxBytes=8*1024*1024, maxNodes=500000}
 local copies = {"",".tmp",".bak"}

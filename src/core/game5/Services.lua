@@ -320,6 +320,7 @@ function Services.valid(p,battle,field)
     or s.strength~=nil and type(s.strength)~="string" then return false end
   if s.coaster~=nil and not require("src.core.game5.field.Coaster").valid(s.coaster) then return false end
   if s.stones~=nil and not require("src.core.game5.field.Stones").valid(p,field) then return false end
+  if s.dragons~=nil and not require("src.core.game5.field.Dragons").valid(s.dragons) then return false end
   if s.activities~=nil and not require("src.core.game5.activities.Desk").valid(s.activities,battle) then
     return false
   end
