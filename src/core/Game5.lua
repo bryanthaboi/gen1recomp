@@ -696,6 +696,7 @@ end
 
 local function restore(g)
   g.season=season(g.player)
+  require("src.core.game5.script.Delivery").continue(g)
   local streetError=restoreStreet(g)
   Scenes.timed(g,"season",4)
   g.banner=g.time
@@ -705,6 +706,10 @@ local function restore(g)
 end
 
 local function chooseStartRow(g)
+  if g.cursor==3 then
+    Scenes.timed(g,"startrow",20/60)
+    return require("src.core.game5.menu.MysteryGift").run(g)
+  end
   -- ov088 STARTMENU_StateSelectAnim alternates palette 3 and palette 1
   -- for five ticks each, twice, then starts the six-frame screen wipe.
   Scenes.timed(g,"startrow",20/60)
@@ -766,7 +771,7 @@ function Game5:press(key)
     elseif key=="b" then self:leave() end
   elseif m=="titlesave" then
     if key=="b" then self:scene("title")
-    elseif dirs[key] and self.continue then self.cursor=3-self.cursor
+    elseif dirs[key] and self.continue then self.cursor=(self.cursor-1+delta(key))%3+1
     elseif key=="a" or key=="start" then self:event(chooseStartRow) end
   elseif m=="dialogue" then
     if key=="a" or key=="b" or key=="start" then
@@ -894,7 +899,7 @@ function Game5:step(dt)
       Scenes.reveal(self,6)
       self.cursor=1
     end
-  elseif self.background~="title" and self.background~="titlesave" then
+  elseif self.background~="title" and self.background~="titlesave" and self.background~="mysterygift" then
     self.player.playtime=self.player.playtime+dt
   end
   if self.mode=="dialogue" then self.printTime=self.printTime+dt end
@@ -922,6 +927,7 @@ function Game5:step(dt)
     if self.player.royal and require("src.core.game5.script.RoyalUnova").update(self,dt) then return end
     if self.field.activeStreet then Story.tickStreet(self,dt) end
   end
+  if self.background=="mysterygift" and require("src.core.game5.menu.MysteryGift").tick(self) then return end
   if self.blocked and not Input:isDown(self.blocked) then self.blocked=nil end
   if self.cannonFlight then
     -- Finish the flight coroutine before a landing can start a trainer event.
