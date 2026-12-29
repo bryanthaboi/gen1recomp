@@ -11,6 +11,7 @@ local HeldItems = require("src.core.game4.battle.HeldItems")
 local Holding = require("src.core.game4.battle.Holding")
 local Types = require("src.core.game4.battle.Types")
 local Words = require("src.core.game4.battle.Words")
+local DSHooks=require("src.mods.DSHooks")
 local Residual = {}
 local floor, max, min = math.floor, math.max, math.min
 
@@ -325,6 +326,14 @@ function Residual.steps(battle)
       end
     end
     if field.trickRoom and expires(field,"trickRoom") then c.say({id=1076}) end
+    for _,row in ipairs(DSHooks.residuals(battle,battle.weather,battle.turns,battle:mons())) do
+      local mon=row.mon
+      if mon.hp>0 then
+        local old=mon.hp
+        mon.hp=max(0,old-row.amount)
+        coroutine.yield({words=row.message or "",user=mon,old=old})
+      end
+    end
     for _,mon in ipairs(battle:mons()) do Residual.clear(mon) end
   end)
 end

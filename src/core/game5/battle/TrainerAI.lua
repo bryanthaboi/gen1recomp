@@ -2,6 +2,7 @@
 -- two opponents share the field. Reserve at selection and consume on use.
 local Rules=require("src.core.game5.battle.Rules")
 local dice=require("src.core.game5.battle.Random").dice
+local DSHooks=require("src.mods.DSHooks")
 local AI={}
 local healing={[17]=20,[23]=math.huge,[25]=200,[26]=50}
 local boosts={[56]="focus",[57]=2,[58]=3,[59]=4,[61]=5,[62]=6}
@@ -30,7 +31,45 @@ function AI.item(b,owner,mon)
   return best
 end
 
+function AI.act(b,owner,mon,active,reserved)
+  if not owner or b.facility or mon.hp<=0 then return end
+  local spent=reserved and reserved[owner]
+  local act=DSHooks.switchOrItem(b,function()
+    local action=not spent and AI.item(b,owner,mon) or nil
+    return action and {kind="item",item=action.item,action=action}
+  end)
+  if not act or act.action then return act and act.action end
+  if act.kind=="item" and not spent then
+    for index,id in ipairs(owner.items or {}) do
+      if id==act.item and id~=0 then
+        return {source=mon,owner=owner,item=id,index=index,priority=6,speed=0,tie=index}
+      end
+    end
+  elseif act.kind=="switch" then
+    local other=owner.party[act.index]
+    if not other or other.hp<=0 or reserved and reserved[other] then return end
+    for _,member in ipairs(active) do if member==other then return end end
+    return {source=mon,switch=other,priority=7,speed=0,tie=act.index}
+  end
+end
+
+function AI.withdraw(b,mon)
+  local name,class=b.trainer,b.class
+  if b.partner and b.lanes and b.lanes[mon]==2 then name,class=b:owner(b.partner) end
+  b:say(b:msg(15,30,class,name,b:label(mon)))
+end
+
 function AI.use(b,action)
+  if action.switch then
+    for index,mon in ipairs(b.foes) do
+      if mon==action.switch and mon.hp>0 then
+        AI.withdraw(b,action.source)
+        b:replaceFoe(index)
+        return true
+      end
+    end
+    return false
+  end
   local owner,mon,id=action.owner,action.source,action.item
   if mon.hp<=0 or owner.items[action.index]~=id then return false end
   owner.items[action.index]=0

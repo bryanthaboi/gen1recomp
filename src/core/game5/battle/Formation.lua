@@ -21,7 +21,7 @@ function Formation.choices(b,mon)
 end
 
 function Formation.choice(mon,item,slot)
-  if item then return {kind="item"} end
+  if item then return {kind=item.switch and "switch" or "item"} end
   return {kind="move",slot=slot and position(mon.moves,slot) or nil}
 end
 
@@ -307,7 +307,8 @@ local function collect(b)
     if not action then
       local item,slot,target
       local function choose()
-        item=not reserved[owner] and AI.item(b,owner,source) or nil
+        if side==b.enemies then item=AI.act(b,owner,source,side,reserved)
+        else item=not reserved[owner] and AI.item(b,owner,source) or nil end
         if not item then
           slot,target=AI.move(b,source,function(move) return Formation.targets(b,source,move) end,owner)
         end
@@ -318,7 +319,7 @@ local function collect(b)
         item,slot=nil,source.moves[chosen.slot]
         target=Formation.targets(b,source,b:move(slot.id))[1]
       end
-      if item then action,reserved[owner]=item,true
+      if item then action,reserved[item.switch or owner]=item,true
       elseif not target and b.format==2 and b.lanes[source]~=2 then action=shift(b,source)
       else action=order(b,source,target,slot) end
     end
@@ -342,6 +343,7 @@ local function act(b,action,flinch)
   local own=b.used[source]
   local friends,foes=own and b.allies or b.enemies,own and b.enemies or b.allies
   if own then b.hero=source else b.foe=source end
+  if action.switch and not own then AI.withdraw(b,source) end
   if action.switch then send(b,friends,lane,action.switch) return end
   if action.item then AI.use(b,action) return end
   if action.run then if b:escape() then return "run" end return end
@@ -427,6 +429,11 @@ function Formation.play(b)
       end
       if not bench(b.foes) or not standing(b) then break end
     end
+    local hit={}
+    for _,team in ipairs({b.allies,b.enemies}) do
+      for i,mon in ipairs(team) do if i==1 or b.format~=3 then hit[#hit+1]=mon end end
+    end
+    Rules.fieldResidual(b,hit)
     for _,team in ipairs({b.allies,b.enemies}) do
       for i,mon in ipairs(team) do
         if team==b.allies then b.hero=mon else b.foe=mon end

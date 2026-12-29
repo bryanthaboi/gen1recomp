@@ -1,5 +1,6 @@
 -- Effect numbers and packed hit counts come from a/0/2/1. Keep move rows
 -- immutable. State shared by a side survives switching, stages do not.
+local DSHooks=require("src.mods.DSHooks")
 local Gear=require("src.core.game5.battle.Gear")
 local dice=require("src.core.game5.battle.Random").dice
 local floor,max,min=math.floor,math.max,math.min
@@ -160,7 +161,8 @@ function Rules.prepare(b,source,target,slot,extra)
         or move.effect==144 and s.taken.category~=2 then return fail(b) end
       s.fixed=floor(s.taken.damage*(move.effect==227 and 1.5 or 2))
     elseif move.effect==189 and target.hp<=source.hp then return fail(b)
-    elseif charge[move.effect] and not (move.effect==151 and b.weather=="sun") then
+    elseif charge[move.effect] and not (move.effect==151 and b.weather=="sun")
+        and DSHooks.charges(b,source,target,move,slot~=nil and slot.id~=move.id) then
       if move.effect==145 then s[3]=min(6,(s[3] or 0)+1) end
       if Rules.held(b,source)==99 then
         source.item=nil

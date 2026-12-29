@@ -3,6 +3,7 @@
 local Abilities = require("src.core.game4.battle.Abilities")
 local Ailments = require("src.core.game4.battle.Ailments")
 local Carry = require("src.core.game4.battle.Carry")
+local DSHooks = require("src.mods.DSHooks")
 local Holding = require("src.core.game4.battle.Holding")
 local Stats = require("src.core.game4.battle.Stats")
 local Words = require("src.core.game4.battle.Words")
@@ -25,6 +26,10 @@ local function charge(entry,away,tuck,skip)
     if volatile.released==(now or true) then return end
     if skip and skip(a) then return end
     if rolling then return "",{lines={},instead=true} end
+    if a.battle and not DSHooks.charges(a.battle,user,a.target,a.move,a.opts.called) then
+      volatile.released=now or true
+      return
+    end
     local first={user.name.." is getting ready!",{id=ready[a.move.id],names=user.name,of=user},user}
     local lines={first}
     if tuck and Stats.boost(user,"defense",1) then lines[2]={"",750,user,"defense"} end

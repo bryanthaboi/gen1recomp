@@ -93,17 +93,32 @@ function Turn:_decide(mon,taken)
     for i,move in pairs(choices) do if move==native.move then index=i end end
     return {kind=kinds[native.kind] or "move",slot=index}
   end)
-  if action.changed then return {user=mon,move=choices[action.slot]} end
+  if action.changed then
+    if native.at then AI.keep(self,mon,native.item,native.at) end
+    return {user=mon,move=choices[action.slot]}
+  end
   return native
 end
 
 function Turn:_choice(mon,taken)
   local side,slot=self:position(mon)
   if self:trainerAt(side,slot) and not mon.volatile.rolling then
-    local index=AI.switch(self,mon,taken)
-    if index then return {kind="call",user=mon,to=index} end
-    local item=AI.item(self,mon)
-    if item then return {kind="trainerItem",user=mon,item=item} end
+    local function natural()
+      local index=AI.switch(self,mon,taken)
+      if index then return {kind="switch",index=index} end
+      local item,at=AI.item(self,mon)
+      if item then return {kind="item",item=item,at=at} end
+    end
+    local act,unused
+    if side==2 then act,unused=DSHooks.switchOrItem(self,natural) else act=natural() end
+    if unused and unused.at then AI.keep(self,mon,unused.item,unused.at) end
+    if act and act.kind=="switch" then
+      for _,entry in ipairs(AI.reserves(self,AI.place(self,mon),taken)) do
+        if entry.index==act.index then return {kind="call",user=mon,to=act.index} end
+      end
+    elseif act and act.kind=="item" and (act.at or AI.spend(self,mon,act.item)) then
+      return {kind="trainerItem",user=mon,item=act.item,at=act.at}
+    end
   end
   local move,target,flees=Rules.enemy(self,mon)
   if flees then return {kind="roamerFlee",user=mon} end
@@ -391,6 +406,7 @@ function Turn:_attack(user,target,move,action)
   action=action or {}
   local opts={cart=self.cart,battle=self,weather=Field.weather(self),trainer=self.trainer~=false,partner=self:_partner(user)}
   for _,key in ipairs(carried) do opts[key]=action[key] end
+  opts.called=action.fromMetronome
   if self.game and self.game.mods and not action.spreadFollowup and not action.again then
     opts.onUse=function() Lifecycle.moveUsed(self,user,target,move,action.fromMetronome) end
   end

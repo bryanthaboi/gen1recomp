@@ -5,7 +5,7 @@
 --   1. Real exercised mod effects in existing supported games (Red Gen 1
 --      save.new_game and FireRed Gen 3 battle.style), proving registration,
 --      execution, argument validity, and observable return-path game effect.
---   2. HeartGold API 3 callbacks, including the unsupported battle.style,
+--   2. HeartGold API 3 callbacks, including the unsupported intro.oak_speech.build,
 --      and exclusion of games:["all"] even with a compatibility override.
 --   3. Negative fixtures proving stubs / dead registrations / throwing hooks
 --      and silent no-op hooks NEVER count as working conformance.
@@ -162,8 +162,8 @@ do
     T.eq(UnifiedCallbacks.supports(pair[1], pair[2], 4, "heartgold"), true,
       "HeartGold supports " .. pair[1] .. "/" .. pair[2])
   end
-  local sup, reason = UnifiedCallbacks.supports("hooks", "battle.style", 4, "heartgold")
-  T.eq(sup, false, "HeartGold has no battle.style hook")
+  local sup, reason = UnifiedCallbacks.supports("hooks", "intro.oak_speech.build", 4, "heartgold")
+  T.eq(sup, false, "HeartGold has no intro.oak_speech.build hook")
   T.check(type(reason) == "string" and #reason > 0, "unsupported hook has a reason")
 
   local gen4Data = T.sdk.gen4Data()

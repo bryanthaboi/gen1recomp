@@ -186,7 +186,11 @@ sites("events", "4", [[
   pokerus.infected roamer.encountered roamer.moved
 ]])
 sites("hooks", "45", [[
-  battle.accuracy battle.crit battle.damage battle.enemy_action battle.run
+  battle.accuracy battle.bottom_ui_visible battle.catch_exp
+  battle.caught_marker_visible battle.charge_required battle.crit battle.damage
+  battle.enemy_action battle.enemy_switch_or_item battle.exp_award
+  battle.field_residual battle.low_health_alarm battle.menu_auxiliary
+  battle.move_grid_navigation battle.overlay battle.run battle.status_hud_visible
   battle.turn_order breeding.compatibility catch.nickname catch.party_full
   catch.rate core.logic_speed core.quit_to_launcher core.update encounter.roll
   encounter.species encounter.table evolution.check exp.gain fieldmove.eligibility
@@ -197,7 +201,7 @@ sites("hooks", "45", [[
   trainer.before_battle trainer.party warp.destination world.talk zoom.range
 ]])
 sites("hooks", "4", [[
-  encounter.fishing shiny.roll world.follower.spawn
+  battle.style encounter.fishing shiny.roll world.follower.spawn
 ]])
 
 function UnifiedCallbacks.catalog()

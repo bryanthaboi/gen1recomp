@@ -128,7 +128,7 @@ end
 | `mod.save` | Embedded in the save slot | Embedded in the save slot |
 | `mod.storage` | Active adventure and title selection | Active adventure only |
 | [Engine events](#events) | 51 | 48 |
-| [Hooks](#hooks) | 49 | 46 |
+| [Hooks](#hooks) | 62 | 58 |
 
 Only the shared UI string catalog is writable through `mod.content`.
 For example, `mod.content.strings:override("BACK", "EXIT")` changes
@@ -250,6 +250,19 @@ chain. Registration returns a function that removes the wrapper.
 | `battle.turn_order` | `player, playerMove, enemy, enemyMove, {battle, rng}` | Return `true` when the player moves first | Same |
 | `battle.enemy_action` | `battle` | Return `{kind="move", slot=n}` to change its move | Same |
 | `battle.run` | `{battle, pSpd, eSpd, attempts, rng}` | Return whether a wild battle is left | Same |
+| `battle.enemy_switch_or_item` | `battle` | Return `{kind="switch", index=n}`, `{kind="item", item=id}` or `false` for a trainer's turn. A Pokémon that can't come in or an item the trainer lacks is ignored | Same. Its trainers never switch on their own |
+| `battle.charge_required` | `{battle, user, target, move, charge, isCalled}` | Return `false` to use the move without its first turn | Same |
+| `battle.field_residual` | `{field={weather, tokens}, battlers={player, enemy}, turn}`. In doubles `battlers` also has each battler ID | Return rows of `{side, amount, message, battlerId}`, taken as HP loss at the end of the turn | Same |
+| `battle.style` | `battle` | Return `set` or `shift` | The port never offers a switch after a knockout yet |
+| `battle.exp_award` | `{battle, participants, alive, recipients, holders, halved, loser, applyShare}` | Call `applyShare(mon, split, announce)` instead of `next` to share the experience yourself | Same |
+| `battle.catch_exp` | `{battle}` | Return `true` to give experience for a catch | Same |
+| `battle.low_health_alarm` | `{on, battle}` | Skip `next` to silence the alarm | Skip `next` to keep the battle music |
+| `battle.menu_auxiliary` | `game, {kind}` with `wild` or `trainer` | Return `true` to take START while a command is chosen | Same |
+| `battle.move_grid_navigation` | `battle` | Return `false` to step through the moves as a list with up and down | Same |
+| `battle.bottom_ui_visible` | `battle` | Return `false` to hide the message and the command menus | Same |
+| `battle.status_hud_visible` | `battle` | Return `false` to hide the HP panels | Same |
+| `battle.caught_marker_visible` | `battle` | Return anything but `true` to hide the Ball beside a caught kind | Same |
+| `battle.overlay` | `battle` | Draw over the battle, on the top screen in dual-screen mode | Same |
 | `catch.rate` | `ball, mon, species, {battle, rateOverride, rng}` | Return `caught, shakes` | Same |
 | `exp.gain` | `{battle, mon, defeatedDef, level, isTrainer, participants}` | Return the experience | Same |
 | `evolution.check` | `game, mon, evo, trigger` | Return whether the row applies | Same |

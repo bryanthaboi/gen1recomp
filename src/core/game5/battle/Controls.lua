@@ -1,5 +1,6 @@
 -- English Black, ov094/btlv_input.c. The touch display shows full screen
 -- maps. A single display crops the same maps at the seams of the buttons.
+local DSHooks = require("src.mods.DSHooks")
 local UiArt = require("src.core.game4.UiArt")
 local Clock = require("src.core.game5.Clock")
 local Motion = require("src.core.game5.battle.Motion")
@@ -525,11 +526,12 @@ function Controls:lower(b,time)
       return
     end
   end
-  if b.picks then self:targets(b,true)
+  local shown=DSHooks.bottomVisible(b)
+  if b.picks and shown then self:targets(b,true)
   elseif b.mode=="party" then self:party(b.p,b.cursor,time,b:msg(18,9))
   elseif b.mode=="bag" then self:bag(b,true)
-  elseif b.panel==8 and b.mode=="commands" then self:commands(b,true)
-  elseif b.panel==8 and (b.mode=="moves" or b.mode=="learn") then self:moves(b,true)
+  elseif shown and b.panel==8 and b.mode=="commands" then self:commands(b,true)
+  elseif shown and b.panel==8 and (b.mode=="moves" or b.mode=="learn") then self:moves(b,true)
   else
     -- BTLV_INPUT_BgZoomTaskMain advances BG7's inverse scale by 0x400
     -- and its scroll by two pixels on each tick, then swaps BG4/5 in.

@@ -11,6 +11,7 @@ local Gauge=require("src.core.game4.battle.Gauge")
 local Shiny=require("src.core.game4.battle.Shiny")
 local Show=require("src.core.game4.battle.anim.Show")
 local BallCapsules=require("src.core.game4.BallCapsules")
+local DSHooks=require("src.mods.DSHooks")
 local Animation={}
 local min,max,floor=math.min,math.max,math.floor
 local function clip(kind,mon,length)
@@ -785,10 +786,8 @@ function Animation.expStatus(b)
   end
 end
 
-function Animation.alert(b)
-  if not b.animated or not b.audio or not b.audio.effectPlaying then return end
-  local hp=Animation.hp(b,b.ally)
-  if hp>0 and hp*5<=b.ally.maxHp and b.foe.hp>0 and not b.result and not b.playerPose then
+local function sirens(b,on)
+  if on then
     if not b.alertAt or (not b.audio:effectPlaying(1796) and b.time>=b.alertAt) then
       b.audio:effect(1796)
       b.alertAt=b.time+4/30
@@ -797,6 +796,13 @@ function Animation.alert(b)
     b.audio:stopEffect(1796)
     b.alertAt=nil
   end
+end
+
+function Animation.alert(b)
+  if not b.animated or not b.audio or not b.audio.effectPlaying then return end
+  local hp=Animation.hp(b,b.ally)
+  local low=hp>0 and hp*5<=b.ally.maxHp and b.foe.hp>0 and not b.result and not b.playerPose
+  DSHooks.alarm(b,low,function(on) sirens(b,on) end)
 end
 
 return Animation
