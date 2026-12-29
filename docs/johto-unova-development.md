@@ -12,14 +12,22 @@ before the game's `reset` releases resources for the next session.
 | Select a game or import a cartridge | `src/import/RomImporter.lua` handles choices and `LauncherView.lua` draws them. Check `src/core/GameVersion.lua` and the matching `tools/rom_manifest_*.json` for supported ROMs. |
 | Change extracted data | `src/import/RomExtractorGen4.lua` and `RomExtractorGen5.lua` use the respective `gen4/Cart.lua` and `gen5/Cart.lua` lists. Update `CacheContract.lua` when the required cache changes. |
 | Fix HeartGold gameplay | [Game4.lua](../src/core/Game4.lua) runs the game in Lua. Follow `src/core/game4/field/` for movement and scripts, `battle/` for combat and `Scene.lua` for field rendering. See the [HeartGold architecture](heartgold.md#architecture). |
-| Fix Black gameplay | [The Lua host](../src/core/game5/native/Game.lua) samples controls and presents frames. Aletheia game code runs in an Eidos worker that owns scripts, battles, original menus and cartridge saves. See [Black](black.md) and [rendering](black-rendering.md). |
-| Fix a Black prompt or tap | In `src/core/game5/native/`, follow `Single.lua` and its screen-specific helpers for LCD selection and touch mapping. `Walk.lua` projects field taps using the displayed camera, which can lag simulation during fast-forward. |
-| Add a mod callback | `src/mods/DSHost.lua` manages the loader and shared hooks. Each game's `Lifecycle.lua` emits game events. Check the adapters in `src/world/` and `src/battle/`, then update `src/mods/UnifiedCallbacks.lua` and the [DS capability matrix](mod-api-ds.md). |
+| Fix Black gameplay | [Game5.lua](../src/core/Game5.lua) loads `Cart.cached()` and creates `Field`, `Battle`, `Menu` and `Audio`. Follow `src/core/game5/Story.lua` and `script/` for event dispatch, `Field.lua` and `field/Maps.lua` for geometry, and `battle/` for combat. |
+| Fix a Black prompt or tap | Start in `Game5:press` and `Game5:pointer`. Check `View.lua`, `Menu.lua`, `Options.lua` and `field/Route.lua` for rendering, hit tests and walking. |
+| Add a mod callback | `src/mods/DSHost.lua` manages the loader and shared hooks. Black's `LuaLifecycle.lua` handles adventure adoption, saves, field and battle events. Check the adapters in `src/world/` and `src/battle/`, then update `src/mods/UnifiedCallbacks.lua` and the [DS capability matrix](mod-api-ds.md). |
 
-### How Black finds its runtime
+### Boot selection
 
-[Client.locate](../src/core/game5/native/Client.lua) looks for the native
-worker and client library before Black can start.
+`main.lua` checks the mounted cache before calling `Game5.new():load()`.
+Black's `rom-cache-v4-black` marker alone is insufficient. Verify each
+required header and file size against `src/import/gen5/Cart.lua`.
+A reduced older cache needs a fresh import. A failed launch returns to
+the Black tab. It never falls back to the compiled runtime.
+
+### Compatibility only
+
+Only `--black-compat` selects `src/core/game5/native/Game.lua` and requires
+the worker and client library located by [Client.locate](../src/core/game5/native/Client.lua).
 
 * A packaged Mac build expects `black-runtime/osx-arm64/` beside the `.love`
   file. Android loads both libraries from the app's native library directory.
@@ -30,15 +38,13 @@ worker and client library before Black can start.
   `POKEPORT_BLACK_RUNTIME` to the absolute platform directory containing
   `black-core` and `libblack.dylib` on macOS or `libblack.so` on Linux.
 
-If discovery fails, [build the runtime](black.md#build-from-source) and
-restart LÖVE. Both launcher and direct starts require the runtime.
+See the [compatibility build](black.md#build-the-compatibility-runtime) for prerequisites.
 
 ## Keep profiles independent
 
 Both games use `src/core/SaveData.lua` for Gen1Recomp settings in `options.lua`. Speed,
 zoom and video settings are shared. HeartGold reads `dualScreen` and Black
-reads `game5.dualScreen`. Black inherits shared bindings until the player
-remaps them. See `src/core/ds/Volume.lua` for per-game mixer overrides and
+reads `game5.dualScreen`. Lua Black uses the shared input bindings. See `src/core/ds/Volume.lua` for per-game mixer overrides and
 `src/core/game4/Preferences.lua` for both games' display and touch layout.
 Use the existing session option writers to preserve slot selections.
 The combined desktop build uses the usual desktop profile. The combined
@@ -47,14 +53,15 @@ Android app has its own application ID and private storage.
 | Adventure | Persistence |
 | --- | --- |
 | HeartGold | `saves/heartgold/slot*.lua`. Trace Continue through `Game4:openSlot`, `Profile.lua`, `SaveCheck.lua` and `State.lua`. |
-| Black | The worker keeps raw 512 KiB saves under `saves/black/full/` and the second console under `saves/black/partner/`. Use the worker's import and export requests. `src/core/game5/ModSave.lua` stores mod data separately. |
+| Black (Lua) | `saves/black/slot*.lua` or an unregistered `save_black.lua`. `Persistence.lua` validates the main file and recovery copies through `Profile.restore`, verifies writes and keeps `modData` with the adventure. |
+| Black (compatibility) | The worker keeps raw 512 KiB saves under `saves/black/full/` and the second console under `saves/black/partner/`. Use the worker's import and export requests. `src/core/game5/ModSave.lua` stores mod data separately. |
 
-Black also needs the worker's extraction under `gen5/black/extract/`.
+Compatibility mode also needs the worker's extraction under `gen5/black/extract/`.
 On Android, `Client.stageAndroidRom` preserves the verified first-launch
 input until a successful worker reply, independently of **Keep copy**.
 Keep cartridges, extracted data and saves out of packages and commits.
 
-## Change the native boundary
+## Change the compatibility protocol
 
 One `BlackInput` advances one DS frame, even when drawing is skipped.
 `Client.lua` uses LuaJIT FFI and `native/black/client.c` to exchange
@@ -70,31 +77,23 @@ the same `BlackFrame` buffer.
 2. Keep patches under `native/black/`. [build_black.py](../scripts/build_black.py)
    pins both upstream revisions. [integrate.py](../native/black/integrate.py)
    applies the patches and copies headers and includes into the disposable
-   Eidos checkout. Register new includes there.
+   dependency checkout. Register new includes there.
 3. Rebuild the worker and client together. Reserve `--package-only` for
    Lua changes. Follow the [combined build steps](johto-unova.md#building-and-checking-both-packages)
    to ship the same Lua archive on Apple silicon and Android ARM64.
 
 ## Choose a focused check
 
-Use [muted OrbStack guests](heartgold-orbstack.md) for all games, workers,
-Lua tests, LÖVE and melonDS. Set `HEARTGOLD_ROM` and `BLACK_ROM` to the
-original dumps. Start from the closest checkpoint and use isolated writable
-copies. With the guest image and Linux worker prepared, run the relevant
-command from the repository root.
+Use [muted OrbStack guests](heartgold-orbstack.md) with read-only
+`HEARTGOLD_ROM` or `BLACK_ROM` and throwaway profiles. Choose from
+[HeartGold checks](heartgold.md#verification) and
+[Black Lua checks](black-testing.md#run-a-lua-check). Use these commands for API 3 dispatch.
 
 ```sh
 bash scripts/heartgold-orb/orb.sh run hg-mod -- luajit tests/engine/heartgold_mod_api3_startup_test.lua
-HG_ORB_GAME=black bash scripts/heartgold-orb/orb.sh run bw-mod -- luajit tests/modkit/cases/gen5_host.lua
-python3 scripts/heartgold-orb/black_test.py unit:black_controls_test love:black_native
+HG_ORB_GAME=black bash scripts/heartgold-orb/orb.sh run bw-mod -- luajit tests/modkit/cases/gen5_lua_host.lua
 ```
 
-The Black host test uses simulated replies. For worker behavior, batch
-one to four cases with `black_test.py`. For example, put a disposable copy
-of a Move Family save at `.build/black-full/qa/move-family/saves/pokeblack.sav`
-and run the [native API checks](mod-api-ds.md#contributor-checks).
-For a combined release, use
-[johto-unova-test.sh](../scripts/heartgold-orb/johto-unova-test.sh)
-with both save copies and include the static Bionic
-ARM64 worker check for Android. A Gradle build alone cannot verify boot.
-Record observed results and remaining gaps in the [playtest notes](black-testing.md).
+The [older batch runner](black-testing.md#running-tests) and
+[combined cartridge test](../scripts/heartgold-orb/johto-unova-test.sh)
+exercise compatibility mode. Keep their results separate from Lua checks.

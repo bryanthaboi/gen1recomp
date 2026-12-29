@@ -40,12 +40,17 @@ Cart.paths = {
   Cart.menuTables, -- machine moves and menu graphics indices from the program
   Cart.sound,
 }
+-- Keep the existing Lua cache playable. Only the Battle Subway needs
+-- the two extra archives, which are populated on the next ROM import.
+Cart.optional = {"a/2/1/4", "a/2/1/5"}
 local files = {}
 Cart.files = {}
-for i, path in ipairs(Cart.paths) do
-  local name = path == Cart.sound and path or path:gsub("/", "") .. ".narc"
-  files[path] = "data/generated/nds/" .. name
-  Cart.files[i] = files[path]
+for _, paths in ipairs({Cart.paths, Cart.optional}) do
+  for i, path in ipairs(paths) do
+    local name = path == Cart.sound and path or path:gsub("/", "") .. ".narc"
+    files[path] = "data/generated/nds/" .. name
+    if paths==Cart.paths then Cart.files[i] = files[path] end
+  end
 end
 function Cart.fileFor(path) return files[path] end
 

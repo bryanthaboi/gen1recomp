@@ -1,16 +1,98 @@
 # Pokémon Black | Unova
 
-Black requires the native runtime included in the Unova package.
-It uses the [Aletheia decompilation](https://github.com/Project-Holon/aletheia)
-with [Eidos](https://github.com/Project-Holon/eidos) for the DS platform.
-The Lua application handles the launcher, input, tap-to-walk, audio playback,
-display, speed and profile. The game's battle engine, events, scripts, menus,
-clock and cartridge save code run in a compiled local process. You can play
-offline without a DS emulator.
+Black opens in Lua by default. **Lua (incomplete)** in the window title
+identifies this version. All three starters have passed automated checks
+through both rival battles, the Route 1 catching lesson, a catch, a field
+save and Continue. A separate run reached Route 2.
+See the [playtest notes](black-testing.md) for what each run covered.
+A complete story run, both credits sequences and postgame progression
+remain unverified in Lua.
 
-Select **Black** in the launcher's **Mods** tab to manage
-[API 3 mods](mod-api-ds.md). Mods can draw a HUD and read field, party
-and battle data.
+## Build from source
+
+Run LÖVE 11.5 in the checkout. Choose **Games → Black**, select your
+untrimmed 256 MiB English USA/Europe IRBO `.nds` file and press the
+cartridge after import. The [manifest](../tools/rom_manifest_black.json)
+identifies the supported revision. The standard Lua path needs no
+separate Black executable or library.
+
+```sh
+love . --game=black --rom="/path/to/Black.nds"
+# Once imported
+love . --game=black
+```
+
+Use `love . --launcher --game=black` to open the launcher on Black.
+Select **Black** in **Mods** to enable [compatible API 3 mods](mod-api-ds.md).
+For package availability see [the build guide](johto-unova.md).
+The automated LÖVE checks ran in an isolated Linux guest. Device-specific
+touch, audio and graphics still need testing on each target.
+
+## Lua controls
+
+| Action | Default control |
+|---|---|
+| Walk | Arrows, WASD or tap the field |
+| Confirm or interact | Z, Enter or Space |
+| Cancel | X or Backspace |
+| Open the field menu | Esc |
+| Open RECOMP from the menu or Options | Tab |
+| Switch between single and stacked screens | F6 |
+| Adjust speed | 0 and 1 |
+| Adjust field zoom | Scroll, − and +, or 4 to cycle |
+| Save or reload while idle in the field | F1 or F2 |
+
+Save before leaving through **Options → Launcher**. At the title, use
+Cancel to return to the launcher. Each DS game remembers its own screen layout.
+
+## Saves and upgrades
+
+Back up `saves/black/`, any `save_black.lua` and `options.lua` with their
+temporary and backup copies before changing builds. Keep them private.
+The default [save root](heartgold.md#save-sync) is shared with HeartGold.
+The two games keep separate slots.
+
+* Lua uses the active `saves/black/slotN.lua`. The DS games ignore the
+  `--slot` shortcut flag. An older single-file
+  `save_black.lua` may still be active before slot registration. A valid
+  schema 1 adventure upgrades in memory. New saves use schema 2.
+* Save from the field menu or stop moving and press **F1**. **F2**
+  discards unsaved changes and reloads the active adventure. Confirming
+  New Game over a valid adventure allows the next save to replace it.
+* Continue checks the main file, `.tmp` and `.bak` in order. A valid
+  fallback can open without overwriting the damaged file. A newer save
+  format, an unreadable copy or a slot with no valid copy can prevent
+  loading and saving. If the title refuses a slot, press Cancel to go
+  back. Keep every copy until you have a verified backup.
+* Raw 512 KiB `.sav` files and Lua slots are separate formats. Lua refuses
+  cartridge save drops and F3 export. Re-importing the ROM cannot convert a
+  save. Preserve any `saves/black/full/` and `saves/black/partner/` directories
+  from an earlier package.
+
+## If Black won't start
+
+An older cache can carry the same `rom-cache-v4-black` marker while missing
+required archives. Re-import the original ROM from the launcher if the
+cache is missing, incomplete or damaged. The launcher checks the files in
+`black/data/generated/nds/` under the active profile. A fresh import also
+adds two optional Battle Subway archives. Older Lua caches with every
+required file can still boot without these. Keep the saves above
+when replacing game data. If a runtime error appears, check whether you
+started an old package or added `--black-compat` to your shortcut.
+
+## Compatibility mode
+
+Use `love . --game=black --black-compat` only with a matching separately
+built runtime and a verified import. This explicitly selects the older
+compiled session and its cartridge saves. A missing runtime stops that
+session. Neither mode silently switches to the other.
+
+<details>
+<summary>Older compatibility packages, controls, transfers and build instructions</summary>
+
+Everything below describes the older runtime. Package shortcuts from
+older releases can differ from this checkout. For a current launcher
+use `--black-compat` explicitly.
 
 ## HeartGold and Black on Android
 
@@ -41,7 +123,7 @@ Save in the field menu before returning to the launcher.
 even if you usually play on one. Your saved layout is unchanged until
 you select a different setting in the game.
 
-## If Black won't start
+## If compatibility mode won't start
 
 The launcher needs both the cartridge data and a compatible runtime.
 If the runtime is missing, Black can't start. Importing the cartridge
@@ -50,7 +132,7 @@ again won't install the runtime.
 * **Mac package** — Extract the complete `Black-Unova` or `Johto-Unova`
   folder. Keep `black-runtime` beside the `.love` file and open
   **Open Launcher.command** in that folder.
-* **Source checkout** — [Build the runtime](#build-from-source) in the
+* **Source checkout** — [Build the runtime](#build-the-compatibility-runtime) in the
   checkout you're launching, then restart LÖVE. Each worktree has its
   own build directory.
 * **Android** — Use the [combined ARM64 package](johto-unova.md#playing-on-android),
@@ -254,7 +336,7 @@ content use the game's normal prerequisites. Original servers, external
 hardware, and official event distributions are outside the package. See
 the [playtest notes](black-testing.md) for what has been verified.
 
-## Build from source
+## Build the compatibility runtime
 
 Run `python3 scripts/build_black.py` from the repository root with Git,
 authenticated GitHub CLI, a C/C++ toolchain, CMake, Ninja, Python 3.11+,
@@ -264,7 +346,7 @@ if SDL3 is outside pkg-config's search path. The default destination is
 `dist/Black-Unova/`. A build needs no cartridge. The launcher extracts data
 locally at play time.
 
-Run `love . --launcher --game=black` from the checkout and click the Black cartridge.
+Run `love . --launcher --game=black --black-compat` from the checkout and click the Black cartridge.
 The source launcher recognizes matching runtimes in `dist/Black-Unova/`
 and [`dist/Johto-Unova/`](johto-unova.md#building-and-checking-both-packages).
 If the interface has changed, rebuild and reopen the launcher. Packaged
@@ -284,3 +366,5 @@ app can include the matching Apple silicon runtime.
 The [build script](../scripts/build_black.py) pins both upstream revisions.
 The adapter applies only to the local dependency checkouts. Runtime licenses
 and revision information accompany the binaries.
+
+</details>

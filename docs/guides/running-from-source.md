@@ -14,11 +14,11 @@ For [HeartGold](../heartgold.md), use a raw US Nintendo DS dump
 with `love . --game=heartgold --rom="/path/to/HeartGold.nds"`. Once imported,
 `love . --game=heartgold` opens the title directly.
 
-For Black, [build the native runtime](../black.md#build-from-source) with
-`python3 scripts/build_black.py` from the repository root. Start
-`love . --launcher --game=black`, import the English USA/Europe cartridge
-and press the Black cartridge to play. The [combined build guide](../johto-unova.md)
-covers packaging both games. HeartGold and Black support [DS mods](../mod-api-ds.md).
+For [Black](../black.md), run `love . --game=black --rom="/path/to/Black.nds"`
+with the English USA/Europe cartridge. Later launches need only
+`love . --game=black`. Lua progression is incomplete. The optional
+`--black-compat` flag requires a separate build and uses cartridge saves.
+Both games support [DS mods](../mod-api-ds.md).
 
 ## The `baseroms/` drop folder
 

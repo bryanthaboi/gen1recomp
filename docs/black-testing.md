@@ -1,11 +1,63 @@
 # Black playtest notes
 
-These checks use the English IRBO cartridge with independent test profiles.
-The port runs compiled Aletheia game logic with Eidos platform support and
-the Lua front end. melonDS runs the original cartridge separately as a
-reference. The two systems can exchange raw 512 KiB game saves.
+## Lua verification on 29 December 2026
 
-## What has been played
+These checks used the supplied English IRBO cartridge. The normal launcher
+and `--game=black` selected the Lua session. No compiled Black game library
+or separate process was available to the tests.
+
+* **LÖVE 11.5 in a muted Linux guest.** The tested build imported
+  67 required cache files. Later imports add optional activity archives.
+  The driver chose Snivy, fought both rivals, reached Route 1, caught a
+  Lillipup, changed options and saved. It returned to the launcher,
+  opened Black again with the
+  controller Start callback and continued with the same party. Both
+  screen layouts and touch input were exercised. Six canvas probes checked
+  for nonblank output. The title music produced nonzero samples and the
+  title cry loaded. These checks do not establish image accuracy or
+  audible playback on a device.
+* **LuaJIT with simulated LÖVE services.** Keyboard runs with all three
+  starters passed the opening, Route 1 catch, save and Continue. A
+  continuation from the earned Snivy save visited Accumula's Pokémon
+  Center, won the plaza battle, reloaded and reached Route 2. This
+  run also verified the Route 2 call and saved the Running Shoes. It
+  did not test either credits sequence or postgame play.
+* **Focused fixtures.** Tests cover damaged and future Lua slots, legacy
+  conversion, short writes and refusal of raw cartridge import and export.
+  Field geometry, individual scripts, trainer records, menu screens and
+  battle rules can also be exercised separately. A reachable tile or
+  decodable event alone cannot establish story progression.
+
+## Run a Lua check
+
+Use an existing [muted OrbStack guest image](heartgold-orbstack.md#setup-and-self-check).
+Set `BLACK_ROM` on the host. Pick one check for the change. The LÖVE driver
+uses a new profile in the guest and must start without a save.
+
+```sh
+export BLACK_ROM="/absolute/path/to/Black.nds"
+HG_ORB_GAME=black bash scripts/heartgold-orb/orb.sh run opening -- \
+  luajit tests/gen5/test_black_route.lua
+HG_ORB_GAME=black bash scripts/heartgold-orb/orb.sh run lua-boot -- bash -ec '
+  export POKEPORT_IDENTITY=black-test-lua
+  POKEPORT_IMPORT_ONLY=1 POKEPORT_IMPORT_ROM="$BLACK_ROM" love . --game=black
+  POKEPORT_DRIVER=tests/drivers/black_lua_smoke.lua love . --game=black --no-sync
+'
+```
+
+Check the exit status and the final `PASS Black Lua smoke` line. For
+isolated import, event or persistence checks substitute `test_black_cache.lua`,
+`test_black_scripts.lua` or `test_black_persistence.lua` in the first
+command. Follow [job cleanup](heartgold-orbstack.md#status-logs-results-and-stopping-jobs)
+using `HG_ORB_GAME=black` and the Black output directory.
+
+## Historical compatibility runs
+
+**Everything below, including both credits sequences, describes older
+compiled builds.** Those sessions used separate cartridge saves. Use
+[the current Lua guide](black.md) for normal launch and saves.
+
+### What has been played
 
 * The story run started a new game, named the trainer, chose Tepig and
   battled both rivals. It went through the Route 1 catching lesson,
@@ -286,7 +338,7 @@ checks used disposable profiles in muted OrbStack guests.
   trip with the Linux worker and no installed mods confirmed that both
   games left the mod loader detached.
 
-## Visual checks
+### Visual checks
 
 The reference captures use the same saves, trainer, party and location.
 The capture script in [black_continue.py](../scripts/heartgold-orb/black_continue.py)
@@ -315,7 +367,7 @@ RGB channel on a 0–255 scale.
 Battle backgrounds, field geometry, the clock and live wireless indicators
 can still differ. The exact percentages vary with the two animation phases.
 
-## Running tests
+### Running tests
 
 Run game and Lua tests **inside a muted OrbStack container**. On the Mac,
 set `BLACK_ROM` to the absolute path of the original cartridge dump. The
@@ -341,8 +393,8 @@ prints the run IDs. Logs and outputs stay in `.build/black-orb/ID/`.
 To compare a battle and the Pokédex, run the following from the Mac.
 The first profile needs a waiting trainer directly ahead. The second
 starts with a first-badge save and an unopened Pokédex. In each guest
-melonDS runs the original cartridge, then the Lua game loads its own
-copy of the same save. The reference stays in temporary guest memory.
+the reference runs the cartridge first. The compatibility session
+then loads its own copy of the same save. The reference stays in temporary guest memory.
 The results show exact RGB matches and mean absolute channel error
 for the upper and lower displays, in that order.
 

@@ -233,7 +233,8 @@ marked *aside* are not on the way to Red.
 
 ## Status, Logs, Results, and Stopping Jobs
 
-Every job is labeled `com.gen4recomp.heartgold-orb=1`; `orb.sh` validates the
+HeartGold jobs carry the label `com.gen4recomp.heartgold-orb=1`.
+`orb.sh` validates the
 label and exact name, then acts strictly by full container ID so it can never
 touch unrelated containers.
 
@@ -243,10 +244,19 @@ scripts/heartgold-orb/orb.sh status <run-id>    # inspect one job's state & exit
 scripts/heartgold-orb/orb.sh logs <run-id>      # print job logs
 scripts/heartgold-orb/orb.sh stop <run-id>      # stop only that owned job
 scripts/heartgold-orb/orb.sh clean <run-id>     # clean one finished job's container & source copy
-scripts/heartgold-orb/orb.sh clean              # clean all finished jobs (requires idle runner)
 ```
 
-Private results and job provenance remain under `.build/heartgold-orb/<run-id>/`:
+For [Black Lua checks](black-testing.md#run-a-lua-check), prefix these commands
+with `HG_ORB_GAME=black`. Black jobs have their own label and use
+`.build/black-orb/<run-id>/`. A foreground `run` removes the guest and
+source copy automatically. For a background job, use `clean <run-id>`
+after it finishes. Check `job.txt` for your run ID and completion status,
+record the result and keep any checkpoint needed by a dependent test
+until that test finishes. Then remove only that run's directory from
+the appropriate `.build` tree. Leave shared lock files, unrelated jobs,
+ROMs, real profiles and saves alone.
+
+The HeartGold run directory `.build/heartgold-orb/<run-id>/` keeps the following files.
 
 - `job.txt` & `log.txt` — recorded `source_sha256`, `image` ID, `rom_sha1`,
   resource limits, command, full guest log, and `exit=` (written on completion

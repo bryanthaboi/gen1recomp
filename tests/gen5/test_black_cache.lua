@@ -58,6 +58,15 @@ for _, path in ipairs(extra) do
   fs.write(key, Fixture.bytes(path))
 end
 T.check(Contract.isReady("black"), "complete v4 remains usable")
+for _,path in ipairs(Cart.optional) do
+  local file=Cart.fileFor(path)
+  T.check(file and not seen[file],"unique optional file "..path)
+  seen[file]=true
+  T.raises(function() Cart.cached().read(path) end,"re-import","optional re-import notice")
+  fs.write(prefix..file,"truncated")
+  T.check(Contract.isReady("black"),"activity data not required to boot")
+  T.raises(function() Cart.cached().read(path) end,"re-import","damaged optional file")
+end
 fs.write(marker, "rom-cache-v3-black:" .. info.sha1)
 T.check(not Contract.isReady("black"), "stale format")
 fs.write(marker, Contract.markerFor("black", ("0"):rep(40)))
@@ -112,7 +121,7 @@ if rom then
   local channels = {
     progress={push=function(_, msg)
       progress = progress + 1
-      assert(msg.progress == progress and msg.total == #Cart.paths)
+      assert(msg.progress == progress and msg.total == #Cart.paths+#Cart.optional)
     end},
     result={push=function(_, msg) result = msg end},
   }
@@ -121,10 +130,15 @@ if rom then
   assert(loadfile("src/import/ExtractThread.lua"))("black", prefix, data, "progress", "result", info.sha1)
   assert(result.ok, result.error)
   CacheFs.prefix = ""
-  T.eq(progress, #Cart.files, "one extraction step per archive")
+  T.eq(progress, #Cart.files+#Cart.optional, "one extraction step per archive")
   T.check(not fs.read(marker), "worker leaves publication to launcher")
   T.check(Contract.publish("black", CacheFs, info.sha1) and Contract.isReady("black"), "real import")
   local raw, cached = Cart.open(data), Cart.cached()
+  for _,path in ipairs(Cart.optional) do
+    T.eq(cached.read(path),raw.read(path),"optional bytes "..path)
+  end
+  T.eq(#cached:member("a/2/1/4",1),16,"Subway team member")
+  T.eq(#cached:member("a/2/1/5",307),10,"Subway boss roster")
   T.eq(cached:archive("a/0/1/9").count, 668, "evolution records")
   T.eq(#cached:member("a/0/1/9", 1), 42, "evolution record size")
   T.eq(cached:archive("a/0/2/4").count, 627, "item records")

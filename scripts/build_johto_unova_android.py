@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Build a side-by-side Android test APK for both DS games.
 
-Run build_black.py and build_johto_unova.py first. Supply ANDROID_HOME with
+For Lua use build_johto_unova.py --lua-only, then this script --lua-only.
+For compatibility run build_black.py and build_johto_unova.py first. Supply ANDROID_HOME with
 platform 36, Build Tools 36.0.0 and NDK 28.2.13676358. Install CMake, Ninja
 and JDK 17. Use --fetch on the first run to populate SDL and Gradle caches.
 """
@@ -109,11 +110,12 @@ def stage_bridge(source, ndk, native_dir):
         print("No ShaderFX bridge. Existing converted presets will still work.")
 
 
-def stage(sdk, ndk, build):
+def stage(sdk, ndk, build, lua_only=False):
     # Keep the ordinary Android build, identity, manifest and assets intact.
     source = ROOT / "mobile/android"
     ignore = shutil.ignore_patterns(".gradle", ".cxx", "build", "local.properties", "game.love",
-                                    ".DS_Store", "armeabi-v7a", "x86", "x86_64", "*.keystore", "*.jks", BRIDGE)
+                                    ".DS_Store", "armeabi-v7a", "x86", "x86_64", "*.keystore", "*.jks",
+                                    BRIDGE, "libblack*.so")
     shutil.copytree(source, PROJECT, dirs_exist_ok=True, ignore=ignore)
     update(PROJECT / "local.properties", f"sdk.dir={sdk}\n".encode())
     # SDL2 polls one sensor queue without blocking. New NDK headers
@@ -143,13 +145,14 @@ def stage(sdk, ndk, build):
     native_dir = PROJECT / "app/src/main/jniLibs" / ABI
     native_dir.mkdir(parents=True, exist_ok=True)
     stage_bridge(source, ndk, native_dir)
-    strip = next((ndk / "toolchains/llvm/prebuilt").glob("*/bin/llvm-strip"))
-    for name in ("libblack.so", "libblackcore.so"):
-        run(strip, "--strip-unneeded", "-o", native_dir / name, WORK / "core" / name)
+    if not lua_only:
+        strip = next((ndk / "toolchains/llvm/prebuilt").glob("*/bin/llvm-strip"))
+        for name in ("libblack.so", "libblackcore.so"):
+            run(strip, "--strip-unneeded", "-o", native_dir / name, WORK / "core" / name)
+        notices = build / "black-runtime" / TARGET / "licenses"
+        for name in RUNTIME_NOTICES:
+            update(assets / "licenses" / name, (notices / name).read_bytes())
     update(assets / "game.love", (build / (NAME + ".love")).read_bytes())
-    notices = build / "black-runtime" / TARGET / "licenses"
-    for name in RUNTIME_NOTICES:
-        update(assets / "licenses" / name, (notices / name).read_bytes())
     update(assets / "licenses/LICENSE.MD", (ROOT / "LICENSE.MD").read_bytes())
 
 
@@ -168,9 +171,8 @@ def assemble(jobs, fetch):
     return apk
 
 
-def verify(apk, sdk, build, dest):
+def verify(apk, sdk, build, dest, lua_only=False):
     tools = sdk / "build-tools/36.0.0"
-    readelf = next((sdk / "ndk" / NDK / "toolchains/llvm/prebuilt").glob("*/bin/llvm-readelf"))
     run(tools / "apksigner", "verify", "--verbose", apk)
     run(tools / "zipalign", "-c", "-P", "16", "4", apk)
     badging = subprocess.check_output([tools / "aapt", "dump", "badging", apk], text=True)
@@ -184,16 +186,22 @@ def verify(apk, sdk, build, dest):
         assert len(z.namelist()) == len(set(z.namelist()))
         assert apk.stat().st_size - sum(i.compress_size for i in z.infolist()) < 2 * 1024 * 1024
         assert z.read("assets/game.love") == (build / (NAME + ".love")).read_bytes()
-        for name in ("liblove.so", "libblack.so", "libblackcore.so"):
-            assert z.read(f"lib/{ABI}/{name}")[:5] == b"\x7fELF\x02"
-        # A dependency on Android's Activity services here would halt the
-        # standalone game before its first frame, even in a signed APK.
-        with tempfile.TemporaryDirectory(dir=WORK) as tmp:
-            worker = z.extract(f"lib/{ABI}/libblackcore.so", tmp)
-            elf = subprocess.check_output([readelf, "-d", "-l", worker], text=True)
-            assert "/system/bin/linker64" in elf and "NOW PIE" in elf
-            needed = {line.split("[")[-1].split("]")[0] for line in elf.splitlines() if "(NEEDED)" in line}
-            assert needed <= {"libc.so", "libm.so", "libdl.so"} and "libc.so" in needed, needed
+        assert z.read(f"lib/{ABI}/liblove.so")[:5] == b"\x7fELF\x02"
+        if lua_only:
+            for name in z.namelist():
+                if Path(name).name.startswith(("libblack", "black-core")) or "black-runtime/" in name:
+                    raise ValueError(f"Unexpected compatibility runtime in Lua APK: {name}")
+        else:
+            for name in ("libblack.so", "libblackcore.so"):
+                assert z.read(f"lib/{ABI}/{name}")[:5] == b"\x7fELF\x02"
+            # The standalone process must not depend on Android Activity services.
+            readelf = next((sdk / "ndk" / NDK / "toolchains/llvm/prebuilt").glob("*/bin/llvm-readelf"))
+            with tempfile.TemporaryDirectory(dir=WORK) as tmp:
+                worker = z.extract(f"lib/{ABI}/libblackcore.so", tmp)
+                elf = subprocess.check_output([readelf, "-d", "-l", worker], text=True)
+                assert "/system/bin/linker64" in elf and "NOW PIE" in elf
+                needed = {line.split("[")[-1].split("]")[0] for line in elf.splitlines() if "(NEEDED)" in line}
+                assert needed <= {"libc.so", "libm.so", "libdl.so"} and "libc.so" in needed, needed
         assert not any(n.lower().endswith((".sav", ".nds", ".pk4", ".pk5", ".pgf", ".sdat", ".narc")) for n in z.namelist())
     dest.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
@@ -214,25 +222,37 @@ def require_gradle_cache():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--build", type=Path, default=ROOT / "dist" / NAME)
-    parser.add_argument("--output", type=Path, default=ROOT / "dist/android/johto-unova" / APK,
+    parser.add_argument("--build", type=Path)
+    parser.add_argument("--output", type=Path,
                         help="destination .apk file for the verified package")
+    parser.add_argument("--lua-only", action="store_true", help="use Lua without building or linking Black libraries")
     parser.add_argument("--jobs", type=int, default=4)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--native-only", action="store_true")
     mode.add_argument("--stage-only", action="store_true")
     parser.add_argument("--fetch", action="store_true", help="allow SDL and Gradle dependency downloads")
     args = parser.parse_args()
+    if args.lua_only:
+        if args.native_only:
+            parser.error("--native-only conflicts with --lua-only")
+        # Keep compiled libraries and notices out of incremental Lua builds.
+        WORK = WORK.with_name("android-lua")
+        PROJECT = WORK / "project"
+    suffix = "-Lua" if args.lua_only else ""
+    dest = args.output or ROOT / "dist/android" / ("johto-unova" + suffix.lower()) / APK
     home = os.getenv("ANDROID_HOME") or os.getenv("ANDROID_SDK_ROOT")
     if not home:
         parser.error("Set ANDROID_HOME to the Android SDK")
     sdk = Path(home).resolve()
     ndk = sdk / "ndk" / NDK
-    build = args.build.resolve()
-    required = [ndk / "build/cmake/android.toolchain.cmake", CACHE / "build/host/game.h"]
+    build = (args.build or ROOT / "dist" / (NAME + suffix)).resolve()
+    required = [ndk / "build/cmake/android.toolchain.cmake"]
+    if not args.lua_only:
+        required.append(CACHE / "build/host/game.h")
     if not args.native_only:
         required.append(build / (NAME + ".love"))
-        required.extend(build / "black-runtime" / TARGET / "licenses" / name for name in RUNTIME_NOTICES)
+        if not args.lua_only:
+            required.extend(build / "black-runtime" / TARGET / "licenses" / name for name in RUNTIME_NOTICES)
         if not args.stage_only:
             required.append(sdk / "platforms/android-36/android.jar")
             required.extend(sdk / "build-tools/36.0.0" / tool for tool in ("apksigner", "zipalign", "aapt"))
@@ -242,8 +262,12 @@ if __name__ == "__main__":
     if not (args.native_only or args.stage_only or args.fetch):
         require_gradle_cache()
     WORK.mkdir(parents=True, exist_ok=True)
-    native(ndk, args.jobs, sdl_archive(args.fetch))
+    if args.lua_only:
+        from ds_lua_package import verify as verify_lua
+        verify_lua(build / (NAME + ".love"))
+    else:
+        native(ndk, args.jobs, sdl_archive(args.fetch))
     if not args.native_only:
-        stage(sdk, ndk, build)
+        stage(sdk, ndk, build, args.lua_only)
         if not args.stage_only:
-            verify(assemble(args.jobs, args.fetch), sdk, build, args.output.absolute())
+            verify(assemble(args.jobs, args.fetch), sdk, build, dest.absolute(), args.lua_only)

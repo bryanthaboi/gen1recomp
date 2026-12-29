@@ -9,18 +9,18 @@ Press **F6** to switch between one screen and two stacked screens.
 
 - [HeartGold](docs/heartgold.md) runs in Lua from New Bark Town through the
   Pokémon League, Kanto and Red on Mt. Silver. External link play is unavailable.
-- [Black](docs/black.md) uses Aletheia and Eidos with the Lua launcher.
-  The [playtest notes](docs/black-testing.md) cover the story, both credits
-  sequences and postgame activities. Black requires the
-  [native runtime](docs/black.md#build-from-source).
+- [Black](docs/black.md) now starts in Lua with the same LÖVE launcher.
+  **The campaign is incomplete.** The [Lua checks](docs/black-testing.md)
+  cover the opening, both rivals, Route 1, catching, saving and Continue.
+  The earlier run that reached both credits used a separate compatibility
+  runtime and a different save format.
 
 HeartGold and Black support [API 3 mods](docs/mod-api-ds.md)
 that explicitly target them. Select a game in the launcher and open **Mods**
 to manage it. Try the [DS Step Journal](mods/examples/example_ds_journal/).
 
-Follow the [combined build guide](docs/johto-unova.md) for Apple silicon
-and Android ARM64. Supply your own cartridges when importing each game.
-For code ownership, save formats and the Black worker protocol, start with
+Supply your own cartridge for each game. See the [combined build guide](docs/johto-unova.md)
+for packaging. For code ownership, save formats and test commands see
 [Developing HeartGold and Black](docs/johto-unova-development.md).
 
 The launcher uses [Nintendo DS Cartridge by Pcwer](https://sketchfab.com/3d-models/nintendo-ds-cartridge-364e487e31fd4135b6c6941a0ffaba82)
@@ -112,10 +112,10 @@ imported side by side. Gen 2 support is still under construction.
 
 For the DS games, choose **Games → HeartGold** or **Games → Black** and
 select the matching untrimmed `.nds` file. Press the cartridge to play
-once the import finishes. If Black can't start, check the
-[runtime setup](docs/black.md#if-black-wont-start).
+once the import finishes. Re-import older reduced Black caches once.
+Read [Black save compatibility](docs/black.md#saves-and-upgrades) before switching builds.
 
-Only the canonical US English ROMs below are accepted. The importer checks the
+Only the English revisions listed below are accepted. The importer checks the
 SHA-1 before creating any game data. FireRed, LeafGreen, Ruby, Sapphire, and Emerald support is in beta.
 
 | Game | Revision | ROM size | SHA-1 |
@@ -175,7 +175,7 @@ Rebind any of these in-game under **OPTIONS > CONTROLS**.
 | `4`       | Cycle ZOOM through every level (free-roam overworld)   |
 | `F1`      | Save                                                   |
 | `F2`      | Load                                                   |
-| `F10`     | Toggle the mod manager in Gen 1–3. In Black, leave the game. |
+| `F10`     | Toggle the mod manager in Gen 1–3. In Black's Lua version, use Options to leave. |
 
 COLORS, TILT, ZOOM, SHADER FX, GAME SPEED, and VOID FILL are also in the
 Options menu and persist in `options.lua`.

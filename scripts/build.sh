@@ -225,6 +225,8 @@ bundle_shader_bridge() {
 # beside that archive, even when the launcher was packed separately.
 bundle_black_mac() {
   local resources="$1" target="black-runtime/osx-arm64" base runtime
+  # A Lua-only archive deliberately omits the compatibility client.
+  grep -qxF 'src/core/game5/native/wire.h' "$LOVE_LISTING" || return 0
   for base in "$ROOT" "$DIST/Black-Unova" "$DIST/Johto-Unova"; do
     runtime="$base/$target"
     [ -x "$runtime/black-core" ] && [ -f "$runtime/libblack.dylib" ] &&
@@ -240,7 +242,7 @@ bundle_black_mac() {
     say "bundled Black for Apple silicon from $runtime"
     return 0
   done
-  warn "Black will be unavailable in the app. Run python3 scripts/build_black.py before packaging to include it."
+  say "Black will run in Lua. No optional compatibility runtime was bundled."
 }
 
 build_mac() {

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Package both DS games from the current checkout and the built Black runtime.
 
-Run build_black.py first. The launcher, both games and the native client
-protocol are part of the same archive on desktop and Android.
+Use --lua-only to package directly from source. For the compatibility
+package, run build_black.py first.
 """
 import argparse
 from pathlib import Path
@@ -99,6 +99,13 @@ def package(base, output):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", type=Path, default=ROOT / "dist/Black-Unova")
-    parser.add_argument("--output", type=Path, default=ROOT / "dist" / NAME)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--lua-only", action="store_true", help="build only the portable Johto-Unova.love")
     args = parser.parse_args()
-    package(args.base.resolve(), args.output.absolute())
+    if args.lua_only:
+        from ds_lua_package import package as package_lua
+        target = (args.output or ROOT / "dist" / (NAME + "-Lua")) / (NAME + ".love")
+        check_idle(target)
+        package_lua(target)
+    else:
+        package(args.base.resolve(), (args.output or ROOT / "dist" / NAME).absolute())

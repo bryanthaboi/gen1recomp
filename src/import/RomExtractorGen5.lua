@@ -13,7 +13,12 @@ function Extractor.new(data, manifest, progress, sha1)
 end
 
 function Extractor:run()
-  for i, path in ipairs(Cart.paths) do
+  -- Existing caches only require Cart.paths. A fresh import always includes
+  -- the optional activities before the launcher publishes its marker.
+  local optional = Cart.optional or {}
+  local total = #Cart.paths + #optional
+  for i = 1, total do
+    local path = Cart.paths[i] or optional[i - #Cart.paths]
     local bytes = self.cart.read(path)
     assert(Cart.validHeader(path, bytes, #bytes), "Invalid Black archive: " .. path)
     if path ~= Cart.sound then
@@ -21,8 +26,8 @@ function Extractor:run()
       archive.member(0)
       archive.member(archive.count - 1)
     end
-    assert(CacheFs.write(Cart.files[i], bytes))
-    self.progress(i, #Cart.paths, "Importing Black", i, #Cart.paths)
+    assert(CacheFs.write(assert(Cart.fileFor(path)), bytes))
+    self.progress(i, total, "Importing Black", i, total)
   end
   self.cart = nil
 end

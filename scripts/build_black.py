@@ -195,23 +195,31 @@ def package(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=ROOT / "dist/Black-Unova")
+    parser.add_argument("--output", type=Path)
     parser.add_argument("--sdl", type=Path)
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--host-jobs", type=int, default=3)
     parser.add_argument("--optimize", action="store_true", help="use the higher-memory -O2 host build")
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--lua-only", action="store_true", help="build the portable Black-Unova.love without compiling")
     mode.add_argument("--incremental", action="store_true", help="rebuild configured trees after hook changes")
     mode.add_argument("--package-only", action="store_true", help="reuse the compiled core")
     mode.add_argument("--client-only", action="store_true", help="build just the transport for tests")
     parser.add_argument("--core-only", action="store_true", help="skip the .love archive")
     parser.add_argument("--zip", action="store_true", help="also save a portable Mac build beside the output directory")
     args = parser.parse_args()
+    if args.lua_only:
+        if args.core_only or args.zip:
+            parser.error("--lua-only creates a portable .love archive")
+        from ds_lua_package import package as package_lua
+        archive = (args.output or ROOT / "dist/Black-Unova-Lua") / "Black-Unova.love"
+        check_idle(archive)
+        return package_lua(archive)
     if args.zip and (not MAC or args.core_only or args.client_only):
         parser.error("--zip requires a full Mac package")
     if not MAC and sys.platform != "linux":
         parser.error("this adapter currently requires macOS or Linux")
-    args.output = args.output.resolve()
+    args.output = (args.output or ROOT / "dist/Black-Unova").resolve()
     CACHE.mkdir(parents=True, exist_ok=True)
     if not args.sdl and not args.client_only:
         args.sdl = Path(output("pkg-config", "--variable=prefix", "sdl3"))

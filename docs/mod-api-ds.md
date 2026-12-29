@@ -1,8 +1,8 @@
 # Gen1Recomp mod API 3 for HeartGold and Black
 
-[HeartGold](heartgold.md) runs its field and battles in Lua. [Black](black.md)
-runs them in a worker and reports observations to Lua. Both games can run the
-same mod, including in the [combined launcher](johto-unova.md).
+[HeartGold](heartgold.md) and [Black](black.md) run in Lua by default.
+Both can run the same mod in the [combined launcher](johto-unova.md).
+The Black column describes Lua unless marked as compatibility mode.
 
 ## Try a mod
 
@@ -127,7 +127,7 @@ end
 | `world` reads | `current`, `party`, `getFlag`, `canReorderParty` | `current`, `party` |
 | `world` changes | `setFlag`, `reorderParty` | None |
 | `battle` | `snapshot`, limited `submit` | `snapshot` |
-| `mod.save` | Embedded in the Lua slot | Separate file beside the cartridge save tree |
+| `mod.save` | Embedded in the Lua slot | Embedded in the Lua slot |
 | `mod.storage` | Active adventure and title selection | Active adventure only |
 | [Engine events](#events) | 22 | 13 |
 | [Hooks](#hooks) | 7 | 5 |
@@ -157,22 +157,21 @@ when there is no corresponding object, such as a trainer in a wild battle.
 | `assets.transformed` | `modId, count` when a transform runs | Same |
 | `mods.loaded` | `loader.exports, data` after merge | Same |
 | `game.ready`, `session.ending` | `game` | Same |
-| `save.created` | `save` on New Game | Same, with a companion view |
+| `save.created` | `save` on New Game | Same, with a mod data view |
 | `save.loading` | `raw` draft before Continue | — |
 | `save.loaded` | `save, meta, modsDiff` after map entry on Continue | Same fields when the profile opens, before map events |
-| `save.writing` | `save, meta` before final validation | Same fields on native save begin |
+| `save.writing` | `save, meta` before final validation | Same fields before writing the Lua slot |
 | `map.exited` | `mapId, toMapId` | Same on zone change |
 | `map.entered` | `mapId, map, fromMapId, via` with a copied header | Same keys with `map = {id, zone}` and `via` of `boot` or `zone` |
 | `map.reloaded` | `mapId, reason` on a same-map restart | — |
 | `player.warped` | `fromMap, toMap, x, y, warp` with source coordinates when known and `warp.destMap` | — |
-| `world.stepped` | `mapId, x, y, facing, tile` on a committed step | `mapId, x, y, facing` on landing one tile away on the same grid |
+| `world.stepped` | `mapId, x, y, facing, tile` on a committed step | `mapId, x, y, facing` on a completed step |
 | `world.interacted` | `mapId, x, y, kind, target` for an NPC, follower, sign, hidden item or script | — |
 | `flag.changed` | `name, value` on a mod flag change | — |
 
 HeartGold emits a door warp before exit and entry. Walking across a map
-connection emits exit, entry and then the step. Black observes completed
-worker replies. A battle can hide the field without changing the zone.
-A missing position or a jump of several tiles produces no inferred step.
+connection emits exit, entry and then the step. Black reports zone changes in `LuaLifecycle.enter` and completed steps
+in `LuaLifecycle.stepped`. A battle can hide the field without changing the zone.
 
 | Battle event | HeartGold | Black |
 | --- | --- | --- |
@@ -188,7 +187,7 @@ HeartGold also passes a live `battle` reference. Prefer a snapshot for data
 you keep. Double-battle `actions` use zero-based battler IDs as keys.
 Each action has a `kind` and `battler` with command-specific fields such as
 `slot`, `move`, `target`, `item` or `index`. Results are `win`, `lose`, `run`
-or `catch`. Black also reports `draw` and can announce a `multi` battle
+or `catch`. Black compatibility mode also reports `draw` and can announce a `multi` battle
 even when no snapshot is available.
 
 ## Hooks
@@ -220,16 +219,16 @@ for dual screens, letterboxing and the Black Android viewport.
 
 ## World and party
 
-`mod.world:current()` returns a copy with `mapId, x, y, elevation, facing`
+`mod.world:current()` returns a copy with `mapId, x, y, facing`
 and `block = {kind="tile", tileSize=16, cellSize=16, coordinateBase=0}`.
-The public `y` is the game's `z`. Facing is `up`, `down`, `left` or `right`.
+HeartGold also supplies `elevation` and exposes its `z` as `y`. Facing is `up`, `down`, `left` or `right`.
 
 - HeartGold uses [map names](../src/mods/gen4/MapNames.lua) such as
   `ROUTE_33`. Outdoors share a grid. Interiors start at zero. A position
   can remain available under a menu or battle.
 - Black requires a visible field state. It uses IDs such as `ZONE_391` and
-  adds `zone, curved, partyCount, badges, money, slot, player`. On curved
-  paths, `x, y, elevation` represent distance, lane and rail.
+  adds `zone, partyCount, badges, money, slot, player`. In Lua, `player` is 1.
+  Only compatibility mode reports `curved` and rail coordinates.
 
 `mod.world:party()` returns a detached, one-based list. An empty table
 means no party members. A failed read returns `nil, reason`. Each member
@@ -307,7 +306,11 @@ switch. A cached table can still point to the previous adventure.
   `save.loading` and migrations to a draft before opening it. Invalid edits
   are discarded. Keep metadata, options and the mod data container intact.
   `save.created` runs before map entry and `save.loaded` runs after it.
-- **Black** stores mod data outside the 512 KiB cartridge image.
+- **Black (Lua)** keeps `modData[mod.id]` in the Lua player slot. The
+  [lifecycle](../src/core/game5/LuaLifecycle.lua) adopts the adventure before
+  map events. Save callbacks receive `version, modData, meta`. A reload
+  replaces the active player and invalidates earlier references.
+- **Black (compatibility)** stores mod data outside the 512 KiB cartridge image.
   [ModSave](../src/core/game5/ModSave.lua) keeps a companion at
   `saves/black/mods/<playthroughId>/data.lua`, scoped by local console,
   slot and full trainer ID. New Game waits for a valid profile before
@@ -346,17 +349,15 @@ for prerequisites. From the repository root, choose the relevant check.
 
 ```sh
 bash scripts/heartgold-orb/orb.sh run hg-mod -- luajit tests/engine/heartgold_mod_api3_startup_test.lua
-HG_ORB_GAME=black bash scripts/heartgold-orb/orb.sh run bw-mod -- luajit tests/modkit/cases/gen5_host.lua
-python3 scripts/heartgold-orb/black_test.py fresh:mod_api continue:mod_api:move-family
+HG_ORB_GAME=black bash scripts/heartgold-orb/orb.sh run bw-mod -- luajit tests/modkit/cases/gen5_lua_host.lua
 ```
 
-The host fixtures exercise Lua dispatch. The Black batch checks native
-observations on New Game and Continue using the Move Family checkpoint.
+The host fixtures exercise Lua dispatch.
 For persistence changes, see the [HeartGold migration fixture](../tests/engine/heartgold_mod_migrations_test.lua)
-and [Black storage fixture](../tests/modkit/cases/gen5_storage.lua).
+and [Black Lua persistence fixture](../tests/gen5/test_black_persistence.lua).
 Check a cold Continue, a different slot and a boot with the mod disabled.
 
-For combined releases follow the [package checks](johto-unova.md#building-and-checking-both-packages)
+For combined compatibility releases follow the [package checks](johto-unova.md#building-and-checking-both-packages)
 with `JOHTO_TEST_MODS=1 JOHTO_TEST_PICKER=1` and the static Bionic ARM64
 worker. The test installs DS Step Journal in the guest and checks map
 entries, HUD draws, step counts and a clean counter after each game switch.

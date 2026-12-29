@@ -9,13 +9,14 @@ entry: a desktop shortcut per game, a Steam entry, or a handheld frontend.
 | `--game=red` | boot Red, skipping the launcher (`blue`, `yellow`, `gold`, `silver`, `crystal`, `firered`, `leafgreen`, `ruby`, `sapphire`, `emerald`, `heartgold` and `black` too, or just `r` / `b` / `y` / `g` / `s` / `c` / `fr` / `lg` / `ru` / `sa` / `em` / `hg` / `pokemon_black`) |
 | `--rom=/path/to/game.gb` | with `--game`: import that ROM first if the game is not imported yet, then boot it. Ignored once the game is imported, and without `--game`. A ROM that is not that game, or that fails to import, opens the launcher on that game's tab with the error |
 | `--cart=id` | boot the installed custom cart with that id |
-| `--slot=2` | load a save by slot number or ID. For HeartGold use **Change Save Slot** at the title. In Black use Left or Right on **Continue** |
+| `--slot=2` | load a Gen 1–3 save by slot number or ID. The DS games ignore this flag. HeartGold offers **Change Save Slot** at the title. Black Lua uses the active Lua slot |
 | `--launcher` | open the launcher anyway, so you can edit a shortcut you already made |
 | `--no-sync` | skip the save sync a linked device otherwise runs before the game boots (`POKEPORT_LAUNCH_SYNC=0`) |
 | `--update` | check for a release first, and restart once into it if one is ready (`POKEPORT_LAUNCH_UPDATE=1`; `-update` works too) |
 | `--update-mods` | run the MODS tab's Update all (mods and custom carts) without the confirm, then boot; stays on the launcher if an update fails (`POKEPORT_LAUNCH_UPDATE_MODS=1`; `--updatemods` works too) |
 
-Direct launch with `--game=black` requires the [Black runtime](../black.md#if-black-wont-start).
+`--game=black` launches the incomplete [Lua version](../black.md). Add
+`--black-compat` only to use the older runtime and its separate cartridge saves.
 For [HeartGold and Black](../johto-unova.md), choose [compatible mods](../mod-api-ds.md)
 in the launcher before using a shortcut. Custom carts are limited to Gen 1–3.
 

@@ -1,17 +1,56 @@
 # HeartGold and Black
 
-The combined package uses [HeartGold](heartgold.md) and the
-[Black runtime](black.md) from the same checkout.
-The launcher and RECOMP settings are shared. Each game keeps its own
-save slots and extracted data. The installation packages contain no
-cartridges or player saves.
+[HeartGold](heartgold.md) and [Black](black.md) share the launcher,
+display settings and controls. Each has its own slots, screen layout and
+imported archives. The Lua version of Black is incomplete. See the
+[verified route](black-testing.md#lua-verification-on-29-december-2026)
+before starting an adventure.
 
 In **Mods**, select **HeartGold** or **Black** to set which mods run
 in each game. Both support [API 3](mod-api-ds.md) with different battle
 and save features. The [DS Step Journal](../mods/examples/example_ds_journal/)
 works with both games.
 
-## Playing on Android
+## Portable Lua builds
+
+Run either command from the checkout with Python 3 and Git. Choose the
+combined name for the two-game package. Both archives include the Lua
+sources and ROM manifests, with no Black game binary, ROM or save.
+
+```sh
+python3 scripts/build_johto_unova.py --lua-only
+python3 scripts/build_black.py --lua-only
+```
+
+Open `dist/Johto-Unova-Lua/Johto-Unova.love` or
+`dist/Black-Unova-Lua/Black-Unova.love` in LÖVE 11.5.
+Choose each game and import your cartridge as described in its guide.
+Keep the archive closed when rebuilding it or specify a fresh directory
+with `--output`. The Lua archives omit the compatibility backend.
+
+## Android Lua package
+
+Build the combined Lua archive first. With JDK 17, `ANDROID_HOME`, SDK 36,
+Build Tools 36.0.0, NDK 28.2.13676358 and the cached build dependencies,
+run `python3 scripts/build_johto_unova_android.py --lua-only`.
+Use `--stage-only` to prepare the Android project without assembling an APK.
+The default output directory is `dist/android/johto-unova-lua/`.
+This build uses the same Android application ID as the combined package.
+Back up its private data before changing versions.
+
+The debug APK built with Android Gradle plugin 8.9.2 using the Lua files
+from `0988e603`. Static checks passed for the signature, alignment, ABI,
+application ID, embedded archive and library contents. Installation and
+gameplay on an Android device remain unverified.
+
+## Earlier combined compatibility builds
+
+The following instructions concern packages that include the separate
+compiled runtime. For current desktop builds choose `--black-compat`
+explicitly to use cartridge saves. See [save compatibility](black.md#saves-and-upgrades)
+before changing modes.
+
+### Playing on Android
 
 Use **Gen1Recomp HG + Black** on an ARM64 phone with Android 9 or later.
 The test APK installs separately from the HeartGold app. The combined app's ID is
@@ -35,7 +74,7 @@ from the Move Family house in Mistralton City. Bring a Heart Scale and
 a Pokémon missing a move it can relearn. See the [playtest notes](black-testing.md)
 for the expected results.
 
-## Playing on Apple silicon
+### Playing on Apple silicon
 
 Install LÖVE 11.5 in Applications. Unzip
 `dist/Johto-Unova-osx-arm64.zip` and keep the whole
@@ -44,10 +83,10 @@ the two cartridges as prompted. An older HeartGold cache needs one
 re-import for the new map and event tables. This build uses the usual
 desktop profile. Make a backup before using an older release.
 
-## Building and checking both packages
+### Building and checking both packages
 
 Start from this checkout on an Apple silicon Mac. Follow the
-[Black build prerequisites](black.md#build-from-source), then run these
+[Black build prerequisites](black.md#build-the-compatibility-runtime), then run these
 commands in the repository root.
 
 ```sh

@@ -3,7 +3,7 @@
 #
 # Usage:
 #   scripts/pack_love.sh [--output PATH] [--listing PATH] [--dry-run]
-#                       [--build-info PATH] [--version X.Y.Z]
+#                       [--build-info PATH] [--version X.Y.Z] [--lua-only]
 #
 # Packs the same include/exclude set as the desktop release. Materializes a
 # listing file once and greps it (avoids SIGPIPE from unzip|grep under pipefail).
@@ -19,6 +19,7 @@ WORK="$ROOT/.bazinga/work"
 OUTPUT="$WORK/game.love"
 LISTING="$WORK/love-listing.txt"
 DRY_RUN=0
+LUA_ONLY=0
 BUILD_INFO=""
 VERSION=""
 
@@ -32,6 +33,7 @@ while [ $# -gt 0 ]; do
     --build-info) BUILD_INFO="$2"; shift 2 ;;
     --version) VERSION="$2"; shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
+    --lua-only) LUA_ONLY=1; shift ;;
     -h|--help)
       sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
@@ -49,21 +51,25 @@ if [ -f "$OUTPUT" ] && command -v lsof >/dev/null 2>&1 &&
     lsof -nP -t -a -c love -- "$OUTPUT" >/dev/null 2>&1; then
   fail "LÖVE is running from $OUTPUT. Use --output with a new filename to keep playing."
 fi
-rm -f "$OUTPUT"
-# The launcher UI kit lives at src/ui/kit (inside src/, packed wholesale);
-# the vendored libs/flexlove tree it replaced is gone.
-(cd "$ROOT" && zip -q -9 -r "$OUTPUT" \
-  main.lua conf.lua src data assets tools/save-editor \
-  tools/rom_manifest.json tools/rom_manifest_blue.json \
-  tools/rom_manifest_yellow.json tools/rom_manifest_gold.json \
-  tools/rom_manifest_silver.json tools/rom_manifest_crystal.json \
-  tools/rom_manifest_firered.json tools/rom_manifest_leafgreen.json tools/rom_manifest_emerald.json tools/rom_manifest_ruby.json tools/rom_manifest_sapphire.json tools/rom_manifest_heartgold.json tools/rom_manifest_black.json \
-  -x '*.DS_Store' '*.psd' 'data/generated/*' 'assets/generated/*')
-if [ -f "$ROOT/PATCH_NOTES.md" ]; then
-  (cd "$ROOT" && zip -q "$OUTPUT" PATCH_NOTES.md)
-fi
-if [ -f "$ROOT/mobile/ios/app-repo.json" ]; then
-  (cd "$ROOT" && zip -q "$OUTPUT" mobile/ios/app-repo.json)
+if [ "$LUA_ONLY" -eq 1 ]; then
+  python3 "$ROOT/scripts/ds_lua_package.py" "$OUTPUT"
+else
+  rm -f "$OUTPUT"
+  # The launcher UI kit lives at src/ui/kit (inside src/, packed wholesale);
+  # the vendored libs/flexlove tree it replaced is gone.
+  (cd "$ROOT" && zip -q -9 -r "$OUTPUT" \
+    main.lua conf.lua src data assets tools/save-editor \
+    tools/rom_manifest.json tools/rom_manifest_blue.json \
+    tools/rom_manifest_yellow.json tools/rom_manifest_gold.json \
+    tools/rom_manifest_silver.json tools/rom_manifest_crystal.json \
+    tools/rom_manifest_firered.json tools/rom_manifest_leafgreen.json tools/rom_manifest_emerald.json tools/rom_manifest_ruby.json tools/rom_manifest_sapphire.json tools/rom_manifest_heartgold.json tools/rom_manifest_black.json \
+    -x '*.DS_Store' '*.psd' 'data/generated/*' 'assets/generated/*')
+  if [ -f "$ROOT/PATCH_NOTES.md" ]; then
+    (cd "$ROOT" && zip -q "$OUTPUT" PATCH_NOTES.md)
+  fi
+  if [ -f "$ROOT/mobile/ios/app-repo.json" ]; then
+    (cd "$ROOT" && zip -q "$OUTPUT" mobile/ios/app-repo.json)
+  fi
 fi
 
 if [ -n "$BUILD_INFO" ]; then
@@ -97,11 +103,15 @@ if grep -Eq '^(data|assets)/generated/[^/]+|^(data|assets)/generated/.+/' "$LIST
   fail "game.love unexpectedly contains generated ROM data"
 fi
 
+if [ "$LUA_ONLY" -eq 1 ]; then
+  black_files=(src/core/Game5.lua src/core/game5/Field.lua src/core/game5/Battle.lua)
+else
+  black_files=(src/core/game5/native/Game.lua src/core/game5/native/Single.lua
+               src/core/game5/native/SingleTitle.lua src/core/game5/native/wire.h src/core/game5/native/Client.lua)
+fi
 for required in tools/save-editor/App.lua tools/save-editor/Kit.lua \
-                src/core/game5/native/Game.lua src/core/game5/native/Single.lua \
-                src/core/game5/native/SingleTitle.lua src/core/game5/menu/Title.lua \
+                "${black_files[@]}" src/core/game5/menu/Title.lua \
                 src/import/RomExtractorGen5.lua src/import/gen5/Cart.lua \
-                src/core/game5/native/wire.h src/core/game5/native/Client.lua \
                 src/core/game4/FieldMenu.lua src/core/game4/Bag.lua \
                 src/core/game4/Party.lua src/core/game4/Dex.lua src/core/game4/Gear.lua \
                 tools/save-editor/PadInput.lua \
