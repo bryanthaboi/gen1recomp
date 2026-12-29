@@ -104,6 +104,16 @@ Press **Select** on that Pokémon in **Party** to read the letter or take
 it. A letter you take can go to the Mailbox on your own PC, which keeps 20.
 Bianca's letter waits there when a new game starts.
 
+Someone's PC opens the Boxes as the original does: Deposit, Withdraw,
+Move Pokémon, Battle Box and Move items. Press **A** or tap a Pokémon for
+its menu, with Summary, held items, marks and Release. Press **A** on the
+name of the Box to switch Boxes, change the wallpaper or give it a new
+name. In the last three modes, press **Select** or tap the small line at
+the top of the Box to pick up and drop Pokémon or items directly, or drag
+them with a finger. On a single screen, **Select** shows the page with the
+Pokémon's details instead, so tap the line. A Pokémon that holds Mail can't
+go in a Box.
+
 **Trash** in the Bag throws an item away. Up and Down change the amount by
 one, Left and Right by ten. TMs, HMs and Key Items have no Trash. On a
 single screen, press **Select** on the item instead.

@@ -71,7 +71,7 @@ local function message(g,lines,limit)
   local system=g.speaker=="system"
   local top=g.textTop and 0 or 144
   local field=g.background=="field"
-  local x=field and 16 or 12
+  local x=field and (g.mode=="name" and 8 or 16) or 12
   local age=limit and g.pageAt and floor((g.time-g.pageAt)*60+1e-6) or 8
   if g.mode=="closeText" then age=math.max(0,7-floor((g.time-g.since)*60+1e-6)) end
   -- ov021 TALKMSGWIN_UpdateBalloon opens in quarters from the speaker's

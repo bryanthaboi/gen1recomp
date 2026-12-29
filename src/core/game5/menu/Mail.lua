@@ -337,6 +337,27 @@ local function menu(g,prompt,options,at)
   return index and options[index][1],index
 end
 
+local modes={[14]="deposit",[15]="withdraw",[16]="move",[19]="battle",[17]="items"}
+
+local function boxes(g)
+  tell(g,13)
+  local at
+  while true do
+    local choice,index=menu(g,7,{{14,20},{15,21},{16,22},{19,25},{17,23},{18,24}},at)
+    if not modes[choice] then return index==false end
+    at=index
+    local Scenes=require("src.core.game5.Scenes")
+    Scenes.cover(g,"field",12)
+    Scenes.reveal(g,12)
+    local result,screen=require("src.core.game5.menu.Boxes").open(g,modes[choice])
+    g.service=screen
+    Scenes.cover(g,"services",12)
+    g.service=nil
+    Scenes.reveal(g,12)
+    if result=="close" then return true end
+  end
+end
+
 function Mailbox.pc(g)
   local flags=g.player.flags or {}
   local options={{flags[0x96d] and 3 or 2},{4}}
@@ -345,7 +366,9 @@ function Mailbox.pc(g)
   tell(g,0)
   while true do
     local own=menu(g,1,options)
-    if own==2 or own==3 then require("src.core.game5.menu.Services").pc(g)
+    if own==2 or own==3 then
+      g.audio:effect(0x55c)
+      if boxes(g) then return end
     elseif own==4 then
       g.audio:effect(0x55c)
       tell(g,26)

@@ -145,8 +145,9 @@ end
 
 -- A swap may fail if the old item would overflow its stack. Reserve
 -- that space before taking anything out of the selected stack.
+-- index is a party slot, or the Pokémon itself.
 function Inventory.hold(cart,p,index,id)
-  local mon=p.party[index]
+  local mon=type(index)=="table" and index or p.party[index]
   if not mon or mon.egg then return false,"Invalid slot." end
   local old=mon.item~=0 and mon.item or nil
   if old==id then return false,"No change." end
