@@ -285,7 +285,7 @@ if rom then
     local entry = chunks.BTAF.offset + 12 + 8*index
     local rawTable = path == street or path == credits or path == creditTables or path == stadium
       or path == "a/1/6/5" or path == "a/0/2/0" or path == "a/1/2/3" or path == "a/1/7/4"
-      or path == "a/1/6/6" or path == "a/1/4/7" or path == "a/2/0/8" or path == "a/2/0/3" or path == "a/0/6/2" or path == "a/0/8/6" or path == "a/0/9/7" or path == "a/1/5/4"
+      or path == "a/1/6/6" or path == "a/1/4/7" or path == "a/2/0/8" or path == "a/2/0/3" or path == "a/0/6/2" or path == "a/0/8/6" or path == "a/1/1/7" or path == "a/0/9/7" or path == "a/1/5/4"
       or path == "a/1/5/6" or path == "shop_tables" or path == "phrase_tables" or path == "terrain_tables"
     local offset = rawTable and entry + 4 or chunks.GMIF.dataOffset + reader.u32(entry)
     fs.write(file, original:sub(1, offset) .. string.char((reader.u8(offset)-1)%256) .. original:sub(offset+2))
