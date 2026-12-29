@@ -91,9 +91,8 @@ end
 do
   local g,p=game()
   p.map,p.x,p.y,p.dir="zone:77",10,12,"up"
-  function g:ask(line) self.asked=line return false end
   require("src.core.game5.Services").visit(g)
   T.check(require("src.core.game5.Services").interact(g,field:tile(p,10,11),10,11),"the counter answers")
-  T.check(g.asked and g.asked:find("you and your friends can",1,true),"cartridge question")
+  T.check(g.lines[1]:find("you and your friends can",1,true),"cartridge question")
 end
 T.finish("Black Subway platforms")

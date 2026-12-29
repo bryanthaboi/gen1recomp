@@ -418,6 +418,33 @@ function Subway.pick(g,n)
   return slots
 end
 
+-- Bank 10 lines 10 to 12, by how many Pokémon the train takes.
+local short={[2]=12,[3]=10,[4]=11}
+local function ready(g,platform)
+  local n,party=sizes[platform],g.player.party
+  local function fits(slots,from)
+    if #slots==n then return Subway.team(g.battle.data,g.player,platform,slots)~=nil end
+    for i=from,#party do
+      slots[#slots+1]=i
+      if fits(slots,i+1) then return true end
+      slots[#slots]=nil
+    end
+    return false
+  end
+  return fits({},1)
+end
+
+-- +0x16d3: back to the platform where the challenge stopped.
+local function guide(g,platform)
+  local p=g.player
+  g:say(line(g,9,42))
+  if p.map=="zone:"..platform then return end
+  local Scenes=require("src.core.game5.Scenes")
+  Scenes.cover(g,"field",8)
+  g:place({map="zone:"..platform,x=p.x,y=p.y,dir=p.dir})
+  Scenes.reveal(g,8)
+end
+
 -- Member 882 +0x18d3 picks the welcome in bank 9, +0x1b1e the question,
 -- +0x1c09 the two pages about the train and +0x1d6c the call to board.
 local lines={
@@ -449,14 +476,16 @@ function Subway.board(g,state,platform)
   local run=state.run
   local scored
   if run then
-    if run.platform~=platform then return g:say("Return to your challenge at the other platform.") end
     if not g:ask(line(g,9,40)) then
       if g:ask(line(g,80,5)) then
         retire(g,state)
+        platform=run.platform
         if platform==Wifi.platform and not state.run then WifiDesk.after(g,state,run) end
       end
       return farewell(g)
     end
+    platform=run.platform
+    guide(g,platform)
   else
     if platform==Wifi.platform then
       if not g.player.flags[0x960] then return g:say(line(g,9,lines[platform].early)) end
@@ -464,12 +493,12 @@ function Subway.board(g,state,platform)
       if scored==nil then return farewell(g) end
     elseif not welcome(g,state,platform) then return farewell(g) end
     local n=sizes[platform]
-    if #g.player.party<n then return g:say("Bring "..n.." Pokémon to this platform.") end
-    if scored~=nil then g:say(line(g,9,31)) end
+    if not ready(g,platform) then return g:say(line(g,10,short[n])) end
+    g:say(line(g,9,31))
     local slots=Subway.pick(g,n)
     if not slots then return farewell(g) end
-    local team,err=Subway.team(g.battle.data,g.player,platform,slots)
-    if not team then return g:say(err) end
+    local team=Subway.team(g.battle.data,g.player,platform,slots)
+    if not team then return g:say(line(g,10,short[n])) end
     if scored and not WifiDesk.enter(g,state) then return farewell(g) end
     run={platform=platform,team=team,wins=0}
     run.seed=math.random(1,2147483646)
@@ -490,10 +519,6 @@ function Subway.board(g,state,platform)
     if not save(g,function() state.run=nil end) then return end
     if act=="rest" then return farewell(g) end
   elseif not state.run then
-    if not g:ask("Save and board the train?") then
-      Platform.clear(g)
-      return farewell(g)
-    end
     state.run=run
     local met=state.met
     state.met=run.partner and true or met
@@ -504,7 +529,6 @@ function Subway.board(g,state,platform)
       Platform.approach(g)
       Platform.turnBack(g)
     end
-    g:say(line(g,9,42))
   end
   Platform.board(g,run.partner)
   ride(g,state,platform,trainer)

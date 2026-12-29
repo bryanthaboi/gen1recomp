@@ -12,7 +12,7 @@ local p=require("src.core.game5.Profile").new()
 local Services=require("src.core.game5.Services")
 local Subway=require("src.core.game5.activities.Subway")
 local Persistence=require("src.core.game5.Persistence")
-local g={player=p,cart=cart,answer=true,outcome="win",musicLog={},
+local g={player=p,cart=cart,answer=true,outcome="win",musicLog={},said={},
   battle=require("src.core.game5.Battle").new(cart),
   text=require("src.core.game5.Text").new(cart),
   field=require("src.core.game5.Field").new(cart)}
@@ -22,7 +22,11 @@ function g:ask(text)
   if type(self.answer)=="table" then return table.remove(self.answer,1) end
   return self.answer
 end
-function g:say(text) assert(#text>0) self.line=text end
+function g:say(text)
+  assert(#text>0)
+  self.line=text
+  table.insert(self.said,text)
+end
 function g:music(track) self.track=track table.insert(self.musicLog,track) end
 function g:fight(kind,options)
   local trainer=options.facilityTrainer
@@ -86,6 +90,11 @@ local function reload()
   g.player=p
   return p.services.activities
 end
+local crowd=p.party
+p.party={crowd[1],crowd[2]}
+board({})
+T.check(g.line:find("three\neligible",1,true),"two Pokémon are not enough")
+p.party=crowd
 board({1})
 local state=p.services.activities
 T.check(not state.run and not g.last,"cancel team selection")
@@ -103,10 +112,6 @@ g.cart=Cart.new(function() return nil end)
 board({1,2,3})
 T.check(not state.run and g.line:find("re%-import"),"older cache prompts for re-import")
 g.cart=cart
-g.answer=false
-board({1,2,3})
-T.check(not state.run and not g.last,"decline boarding")
-g.answer=true
 board({1,2,3,2})
 T.check(state.run and state.run.wins==1 and g.last.format==0,"single win and rest")
 T.check(p.party[1]==first and first.hp==7 and first.status==1 and first.item==17
@@ -120,8 +125,15 @@ local second=state.run.team[2]
 state.run.team[2]=state.run.team[1]
 T.check(not Services.valid(p,g.battle),"reject duplicate saved participant")
 state.run.team[2]=second
+g.answer=false
 board({},69)
-T.check(g.line:find("other platform") and state.run.wins==1,"wrong platform")
+g.answer=true
+T.check(p.map=="zone:69" and state.run.wins==1,"stay on another platform")
+g.said={}
+board({2},69)
+T.check(p.map=="zone:67" and state.run.wins==2,"guided back to the challenge")
+T.check(table.concat(g.said,"|"):find(g.text:get(9,42,true):match("^[^\n{]+"),1,true),"the attendant says so")
+state.run.wins,state.best[67]=1,1
 g.outcome="error"
 local original=p.party
 local ok,err=pcall(Subway.car,g,state,assert(Subway.next(g,state.run)))
@@ -207,18 +219,30 @@ exchange()
 T.check(state.points==0 and p.inventory[46]==1,"insufficient points")
 g.track=1007
 visit(77,14,11,{})
-T.check(g.line:find("Prop Case"),"require Prop Case")
+T.eq(g.line,g.text:get(286,2,true),"leave the counter")
 p.inventory[578]=1
-visit(77,18,11,{2})
-T.check(g.track==1007 and not next(state.shows) and g.line:find("2 hand"),"Snivy practice")
-visit(77,18,11,{1})
-T.check(g.track==1007 and not next(state.shows) and g.line:find("2 hand"),"practice")
-visit(77,14,11,{1})
-T.check(not next(state.shows),"cancel show selection")
-g.answer=false
+g.said={}
+visit(77,14,11,{3,2,6,2})
+local said=table.concat(g.said,"|")
+local told=true
+for _,id in ipairs({0,59,63,54,2}) do
+  local first=g.text:get(286,id,true):match("^[^\n{]+")
+  told=told and said:find(first,1,true)~=nil
+end
+T.check(told,"the counter explains and asks again")
+visit(77,18,11,{1,2})
+T.check(g.track==1007 and not next(state.shows) and g.line==g.text:get(286,2,true),"Snivy practice")
+visit(77,18,11,{1,1})
+T.check(g.track==1007 and not next(state.shows) and g.line==g.text:get(286,2,true),"practice")
 visit(77,14,11,{1,1})
+T.check(not next(state.shows),"cancel show selection")
+visit(77,14,11,{1,1,5})
 T.check(g.track==1007 and not next(state.shows),"decline show")
-g.answer=true
+local whole=p.party
+p.party={{id=495,egg=true}}
+visit(77,14,11,{1})
+T.check(table.concat(g.said,"|"):find(g.text:get(286,44,true):match("^[^\n{]+"),1,true),"no eligible Pokémon")
+p.party=whole
 local both=true
 function g:playMusical(controller,stage)
   self.musical=stage
@@ -235,12 +259,12 @@ function g:playMusical(controller,stage)
   error("Musical failed to finish")
 end
 for show=1,4 do
-  visit(77,14,11,{1,show})
+  visit(77,14,11,{1,1,show})
   T.eq(state.shows[show],2,"two unique Appeals")
   T.check(g.track==1007 and g.musicLog[#g.musicLog-1]==1109+show,"restore music")
 end
 both=false
-visit(77,14,11,{1,1})
+visit(77,14,11,{1,1,1})
 T.eq(state.shows[1],2,"shorter repeat keeps best")
 state.shows[1]=3
 T.check(not Services.valid(p,g.battle),"invalid record")
