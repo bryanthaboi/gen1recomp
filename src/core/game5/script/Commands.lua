@@ -1,4 +1,4 @@
--- English Black field commands. Each handler consumes its own operands.
+-- English Black and White field commands. Each handler consumes its own operands.
 -- Unknown variants fail at the instruction instead of guessing its length.
 local Scenes = require("src.core.game5.Scenes")
 local Lifecycle = require("src.core.game5.Lifecycle")
@@ -7,6 +7,10 @@ local Road = require("src.core.game5.script.Road")
 local C = {}
 local dirs = {[0]="up","down","left","right"}
 local opposite = {up="down",down="up",left="right",right="left"}
+
+local function white(g)
+  return (g.version or g.cart and g.cart.version)=="white"
+end
 
 local conditions = {
   [0]=function(a,b) return a<b end,
@@ -35,7 +39,7 @@ C[0x05] = function(s) s:jump(assert(table.remove(s.calls),"return without call")
 C[0x08] = function(s) s:push(s:word()) end
 C[0x09] = function(s) s:push(s:read(s:word())) end
 C[0x0a] = function(s) s:write(s:word(),s:pop()) end
-C[0x10] = function(s) s:push(s.g.player.flags[s:word()] and 1 or 0) end
+C[0x10] = function(s) s:push(s.g.player.flags[s:value()] and 1 or 0) end
 C[0x11] = function(s)
   local b,a=s:pop(),s:pop()
   s:push(test(s:word(),a,b) and 1 or 0)
@@ -67,12 +71,13 @@ C[0x21] = function(s)
     return
   end
   if s.member==556 and s.at==0x9f5 and entry==15 and nextOp==5
-      and s.result=="win" and s.trainer==587 and s:read(0x40b6)==4 then
+      and s.result=="win" and s.trainer==(white(s.g) and 586 or 587) and s:read(0x40b6)==4 then
     s.afterEvent=entry
     return
   end
-  local station=s.member==836 and s.entry==8 and entry==10342 and nextOp==0x1ae
-    or s.member==470 and s.entry==1 and entry==4 and nextOp==0x1ae
+  local station=(s.member==296 or s.member==298) and entry==9 and nextOp==0xa6
+    or s.member==836 and s.entry==8 and entry==10342 and nextOp==0x1ae
+    or (s.member==470 and s.entry==1 or s.member==294 and s.entry==2) and entry==4 and nextOp==0x1ae
   assert(not s.nextEntry and entry>0 and (station or nextOp==0xc4 or nextOp==0xbf or nextOp==0xc2 or pit),
     "unsupported arrival script")
   s.nextEntry=entry
@@ -188,8 +193,12 @@ local function actorMessage(s,variant)
   if variant then
     local other=s:value()
     -- In the edition handler (+0x28f74) the third value is passed
-    -- to the dialogue routine. Black uses the second line of the pair.
-    if variant=="edition" or s.g.player.gender=="girl" then id=other end
+    -- to the dialogue routine. Black uses the second line of the pair;
+    -- White uses the first.
+    if (variant=="edition" and not white(s.g))
+        or (variant=="gender" and s.g.player.gender=="girl") then
+      id=other
+    end
   end
   local actor,position=s:value(),s:word()
   s:word() -- window style
@@ -287,13 +296,15 @@ C[0x6c] = function(s)
   for _,actor in ipairs(pose and pose.list or {}) do
     if actor.id==id then
       actor.hidden=true
+      -- A Despawn survives the end of the animation. Keldeo's party
+      -- returns to its balls without setting permanent hide flags.
       if s.zone.actors[id] then
         local p=s.g.player
-        p.services=p.services or {visited={},claimed={},care={},objects={}}
-        if not p.services.removed or p.services.removed.map~=p.map then
-          p.services.removed={map=p.map,ids={}}
+        local services=require("src.core.game5.Services").care(p)
+        if not services.removed or services.removed.map~=p.map then
+          services.removed={map=p.map,ids={}}
         end
-        p.services.removed.ids[id]=true
+        services.removed.ids[id]=true
       end
       return
     end
@@ -489,7 +500,9 @@ C[0x25a]=function(s)
   s.target=g.field:zone(map)
   local data=g.field:railData(map)
   local line=assert(s.target and data and data.lines[rail],"missing rail destination")
-  g:place({map=map,x=x,y=column-line.startWidth,dir=assert(dirs[dir]),rail=rail})
+  local lane=column-line.startWidth
+  assert(require("src.core.game5.field.RailData").tile(data,rail,x,lane),"invalid rail destination")
+  g:place({map=map,x=x,y=lane,dir=assert(dirs[dir]),rail=rail})
 end
 -- The two selectors use the same national species IDs as the player's
 -- records. Mode zero queries sightings, mode one queries ownership.
@@ -561,7 +574,13 @@ C[0xc4] = function(s)
       and height==0 and y==32 and dir==1 and s:read(0x409f)==1
   local island=s.member==72 and s.entry==3 and s.nextEntry==13 and id==235 and x==295
       and height==1 and y==748 and dir==3
-  if summit or relic or island then
+  local ferry=height==0 and (s.member==74 and s.entry==3 and s.nextEntry==1
+      and id==147 and x==407 and y==762 and dir==2
+    or s.member==294 and s.entry==2 and s.nextEntry==4
+      and id==37 and x==12 and y==11 and dir==3)
+  local tower=s.nextEntry==9 and height==0 and y==5 and dir==1 and
+    ((s.member==296 or s.member==298) and id==149 and x==10 or s.member==298 and id==148 and x==14)
+  if tower or ferry or summit or relic or island then
     local field=s.g.field
     local map=field:mapName(id)
     s.target=assert(field:zone(map),"missing exterior")
@@ -728,14 +747,15 @@ C[0x1a1]=function(s)
   error("missing departing actor")
 end
 require("src.core.game5.field.Wheel").install(C,function(s,id,param)
-  if s.member==426 and s.entry==1 and id==13 and param==0 then
+  if s.member==426 and s.entry==1 and (id==13 or id==14) and param==0 then
     return play(s,require("src.core.game5.field.Summit"),id,param)
   elseif s.member==288 and s.entry==1 and id==6 and param==0 then
     return play(s,require("src.core.game5.field.CastleRise"),id,param)
   elseif s.member==556 and s.entry==3 and param==0 and
-      ((s.at==0x4df and id==11) or (s.at==0x653 and id==9)) then
+      ((s.at==0x4df and id==11) or (s.at==0x653 and id==9)
+        or (s.at==0x4cf and id==12) or (s.at==0x643 and id==10)) then
     return play(s,require("src.core.game5.field.CastleDemo"),id,param)
-  elseif s.member==72 and s.entry==3 and id==16 and param==0 then
+  elseif s.entry==3 and param==0 and (s.member==72 and id==16 or s.member==74 and id==4) then
     return play(s,require("src.core.game5.field.Cruise"),id,param)
   end
   assert(id==15 and param==0,"unsupported field scene "..id.."/"..param)
@@ -757,5 +777,8 @@ require("src.core.game5.script.SubwayStop").install(C)
 require("src.core.game5.script.Phrases").install(C)
 require("src.core.game5.script.Collectors").install(C)
 require("src.core.game5.script.Townsfolk").install(C)
-require("src.core.game5.script.Terminal").install(C)
+require("src.core.game5.script.CityActivities").install(C)
+require("src.core.game5.script.UnityTower").install(C)
+require("src.core.game5.script.Connections").install(C)
+require("src.core.game5.script.Entralink").install(C)
 return C

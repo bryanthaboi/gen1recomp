@@ -12,8 +12,9 @@ local pause = 32+1
 local splash = (2*fade+hold+pause)/60
 Opening.duration = 2*splash + Movie.duration
 Opening.again = splash
-local cryFade = 110 -- species 643, 23476 samples at 13000 Hz
-Opening.cryDuration = (cryFade+fade+18)/60
+-- Include the first tick of playback in the title cry.
+local cryTicks = {black=110,white=130}
+Opening.cryDuration = (cryTicks.black+fade+18)/60
 Opening.titleReady = fade/60
 Opening.titleStart = 2/60
 Opening.titleFade = (fade+0x1248+2)/60
@@ -35,8 +36,10 @@ local function overlay(value)
   g.setColor(1,1,1)
 end
 
-function Opening.new(cart)
-  return setmetatable({cart=cart},Opening)
+function Opening.new(cart, version)
+  version = version or (cart and cart.version) or "black"
+  local ticks = cryTicks[version]
+  return setmetatable({cart=cart,version=version,cryTicks=ticks,cryDuration=(ticks+fade+18)/60},Opening)
 end
 
 function Opening.music(seconds)
@@ -120,14 +123,14 @@ function Opening:draw(stage,seconds,gender,minccino,friend,releaseTime,drawMincc
     end
   elseif stage == "title" or stage == "cry" then
     self.movie = nil
-    self.title = self.title or Title.new(self.cart)
+    self.title = self.title or Title.new(self.cart, self.version)
     local tick = math.floor(seconds*60+1e-6)
     local cry = stage=="cry"
     self.title:draw(tick,screen,cry,not cry and self.resumeAt)
     if not cry and tick>=Opening.titleFade*60 then
       overlay(brightness(tick-Opening.titleFade*60,2)-1)
-    elseif cry and tick>=cryFade then
-      overlay(brightness(tick-cryFade,2)-1)
+    elseif cry and tick>=self.cryTicks then
+      overlay(brightness(tick-self.cryTicks,2)-1)
     elseif cry or tick>=Title.swap then
       overlay(brightness(cry and tick or tick-Title.swap,3,0))
     else

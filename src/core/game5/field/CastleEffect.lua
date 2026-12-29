@@ -65,7 +65,7 @@ local function decode(field)
     local s=pattern:sample(frame,"lambert2")
     assert(s and set.textures[s.texture] and set.palettes[s.palette])
   end
-  -- Decode Object 0 (0x23f Light Stone awakening: a/2/1/9[0..4], Black table @ov64+0x570).
+  -- Decode Object 0 (0x23f Light/Dark Stone awakening: a/2/1/9[0..3] + [4] Black / [5] White).
   local awBmd=archive.member(0)
   local awSet=Nitro.textures(awBmd)
   local awModel=Model.new(awBmd,awSet)
@@ -78,7 +78,8 @@ local function decode(field)
   assert(awColor.frames==CastleEffect.awakenFrames and awColor.tracks._power1)
   local awUv=Materials.textureAnimation(archive.member(3))
   assert(awUv.frames==CastleEffect.awakenFrames and awUv.tracks._power1)
-  local awPat=Materials.texturePattern(archive.member(4))
+  local patMember=field.cart.version=="white" and 5 or 4
+  local awPat=Materials.texturePattern(archive.member(patMember))
   assert(awPat.frames==CastleEffect.awakenFrames)
   for _,mat in ipairs({"_lgsz20","_power1","e_power1","e_power3_2","e_stone_1"}) do
     local s=awPat:sample(0,mat)

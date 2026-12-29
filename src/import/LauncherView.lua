@@ -679,6 +679,7 @@ local CART_COLOR = {
   heartgold = PAL.railAmber, soulsilver = PAL.railSilver,
   crystal = PAL.railCrystal, firered = PAL.railFireRed, leafgreen = PAL.railLeafGreen,
   emerald = PAL.railEmerald, ruby = PAL.railRuby, sapphire = PAL.railSapphire,
+  black = { 154, 185, 210 }, white = { 232, 238, 246 },
 }
 local function cartColor(version)
   return CART_COLOR[version] or PAL.green
@@ -1658,7 +1659,9 @@ local GAME_TABS = {
   { id = "soulsilver", key = "tab-soulsilver", letter = "S",
     color = { 196, 210, 228 }, label = "SoulSilver" },
   { id = "black", key = "tab-black", letter = "B",
-    color = { 154, 185, 210 }, label = "Black" },
+    color = CART_COLOR.black, label = "Black" },
+  { id = "white", key = "tab-white", letter = "W",
+    color = CART_COLOR.white, label = "White" },
 }
 
 local HEADER_TABS = {
@@ -2042,7 +2045,7 @@ local function romModel(imp, version, info, ready, locked)
   if gen == 4 or gen == 5 then
     local required = version == "soulsilver" and Strings("Use a clean 128 MiB English SoulSilver .nds file (USA or Europe).")
       or gen == 4 and Strings("Use a clean 128 MiB US HeartGold .nds file.")
-      or Strings("Use a clean 256 MiB English Black .nds file (USA or Europe).")
+      or Strings("Use a clean 256 MiB English %s .nds file (USA or Europe).", info.label)
     if imp.baseRomDiscovery and not LauncherView.inboxImport(imp) then
       dropHint = Strings("Drop the file here or put it in baseroms/.")
     end
@@ -2169,8 +2172,12 @@ local function buildSlotCard(imp, x, y, w, availH, m, version, ready)
   for _, entry in ipairs(slots) do if entry.id == active then slot = entry break end end
   local pad, gap = math.floor(14 * m.s), math.floor(8 * m.s)
   local iw, bh = w - 2 * pad, m.btnH
-  local canImport = GameVersion.isStandard(version) or require("src.save_convert.ds.DSSave").supported(version)
-  local importLabel = LauncherView.inboxImport(imp) and Strings("Scan again") or Strings("Import")
+  -- The save picker also accepts a launcher backup. The inbox only scans
+  -- cartridge files, so do not offer it when that codec is unavailable.
+  local slotOnly = not GameVersion.isStandard(version) and not require("src.save_convert.ds.DSSave").supported(version)
+  local inbox = LauncherView.inboxImport(imp)
+  local canImport = not slotOnly or not inbox
+  local importLabel = inbox and Strings("Scan again") or slotOnly and Strings("Import .lua") or Strings("Import")
   local browseLabel = Strings("Other saves (%d)", #slots)
   local iconExtra = math.floor(bh * 0.42) + math.floor(7 * Kit.scale)
   local importW = canImport and (chipWidth(importLabel, m) + iconExtra) or 0
@@ -2415,9 +2422,9 @@ local function buildCartCard(imp, x, y, w, m, version)
   return h
 end
 
-local function buildBlackNote(x, y, w, m)
+local function buildGen5Note(x, y, w, m, info)
   local pad = math.floor(14 * m.s)
-  local help = Strings("Black is still in development. Some story events and features are unfinished. Save in the game and choose Continue on the title screen to resume.")
+  local help = Strings("%s is still in development. Some story events and features are unfinished. Save in the game and choose Continue on the title screen to resume.", info.label)
   local h = 2 * pad + Kit.wrapHeight("small", help, w - 2 * pad)
   Kit.card(x, y, w, h)
   Kit.textWrapped("small", help, x + pad, y + pad, w - 2 * pad, PAL.muted)
@@ -2557,7 +2564,7 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
     local slotY = m.twoCol and cy or ly
     local slotAvail = m.twoCol and budgetLeft or (cy + budgetLeft - ly)
     local slotH = buildSlotCard(imp, rx2, slotY, rw, slotAvail, m, version, ready)
-    if version == "black" then slotH = slotH + gap + buildBlackNote(rx2, slotY + slotH + gap, rw, m) end
+    if info.generation == 5 then slotH = slotH + gap + buildGen5Note(rx2, slotY + slotH + gap, rw, m, info) end
     bottom = math.max(bottom, slotY + (slotH or 0))
   end
   return bottom - y

@@ -1,4 +1,4 @@
--- API 3 battle observations through the active Black session.
+-- API 3 battle observations through each active Unova session.
 package.path="./?.lua;./?/init.lua;"..package.path
 local T=require("tests.modkit")
 local DSHost=require("src.mods.DSHost")
@@ -6,9 +6,10 @@ local Lifecycle=require("src.core.game5.Lifecycle")
 local Version=require("src.core.GameVersion")
 local previous=Version.get()
 T.sdk.captureRuntime()
-Version.set("black")
+for _,version in ipairs({"black","white"}) do
+Version.set(version)
 love.filesystem.write("mods/probe/manifest.json",[[{"id":"probe","name":"Battle observer","version":"1.0",
-  "api":3,"games":["black"],"entry":"main.lua"}]])
+  "api":3,"games":["gen5"],"entry":"main.lua"}]])
 love.filesystem.write("mods/probe/main.lua",[[
   local mod=...
   local api=mod.battle
@@ -18,8 +19,8 @@ love.filesystem.write("mods/probe/main.lua",[[
 ]])
 local banks={[70]={[495]="Snivy",[501]="Oshawott",[506]="Lillipup"},[203]={[33]="Tackle",[45]="Growl"}}
 local game={text={get=function(_,bank,index) return assert(banks[bank][index]) end},
-  player=require("src.core.game5.Profile").new(),field={zone=function() return {id=391} end}}
-DSHost.start(game,"black")
+  version=version,player=require("src.core.game5.Profile").new(version),field={zone=function() return {id=391} end}}
+DSHost.start(game,version)
 DSHost.ready(game)
 local probe=assert(game.mods.exports.probe)
 T.eq(probe.supports("snapshot"),true,"snapshot capability")
@@ -27,7 +28,7 @@ T.eq(probe.supports("submit"),true,"command capability")
 T.eq(probe.read(),nil,"no battle at title")
 Lifecycle.enter(game,true)
 local usable=true
-local b={turn=1,data={stat=function(_,_,i) return i end},mode="commands",cursor=1,move=function() return {pp=35,kind=9,power=50,accuracy=100} end,
+local b={p=game.player,turn=1,data={stat=function(_,_,i) return i end},mode="commands",cursor=1,move=function() return {pp=35,kind=9,power=50,accuracy=100} end,
   canUse=function() return usable end}
 game.battle=b
 Lifecycle.battleStarted(game)
@@ -134,6 +135,7 @@ Lifecycle.battleChanged(game)
 T.eq(probe.read(),nil,"no snapshot after battle")
 Lifecycle.close(game)
 require("src.mods.Loader").endSession()
+end
 T.sdk.restoreRuntime()
 Version.set(previous)
 T.finish("gen5_battle")

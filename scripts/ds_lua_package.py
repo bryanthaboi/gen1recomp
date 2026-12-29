@@ -9,12 +9,12 @@ from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-DS_CODES = {"black": "IRBO", "heartgold": "IPKE", "soulsilver": "IPGE"}
+DS_CODES = {"black": "IRBO", "white": "IRAO", "heartgold": "IPKE", "soulsilver": "IPGE"}
 REQUIRED = {
     "main.lua", "conf.lua", "LICENSE.MD", "src/import/gen5/ANIMAENGINE_LICENSE",
     "src/core/Game4.lua", "src/core/Game5.lua", "src/import/ExtractThread.lua",
     "src/import/RomExtractorGen4.lua", "src/import/RomExtractorGen5.lua",
-    "src/import/gen5/Cart.lua", "src/import/gen5/MenuTables.lua",
+    "src/import/gen5/Cart.lua", "src/import/gen5/MenuTables.lua", "src/import/gen5/BwOffsets.lua",
     "src/core/game5/Field.lua", "src/core/game5/Battle.lua", "src/core/game5/Persistence.lua",
     "tools/save-editor/App.lua", "assets/models/nds.mesh", "assets/models/nds.txt",
     "assets/labels/gold.png", "assets/labels/silver.png",
@@ -132,18 +132,20 @@ def bundle(output, name, default, zipped):
         shutil.copy2(ROOT / "LICENSE.MD", stage)
         guide = "black" if default == "black" else "johto-unova"
         shutil.copy2(ROOT / "docs" / (guide + "-start.txt"), stage / "Read Me.txt")
-        commands = {"Open Launcher": f"--launcher --game={default}", "Play Black": "--game=black"}
+        commands = {"Open Launcher": default, "Play Black": "black", "Play White": "white"}
         if default == "heartgold":
-            commands["Play HeartGold"] = "--game=heartgold"
-            commands["Play SoulSilver"] = "--game=soulsilver"
-        for title, flags in commands.items():
+            commands["Play HeartGold"] = "heartgold"
+            commands["Play SoulSilver"] = "soulsilver"
+        for title, version in commands.items():
             entry = stage / (title + ".command")
-            rom_var = flags.split("=", 1)[1].upper() + "_ROM" if title.startswith("Play ") else None
+            flags = ("--launcher " if title == "Open Launcher" else "") + f"--game={version}"
+            rom_var = version.upper() + "_ROM"
+            rom_arg = (f'if [[ -n "${{{rom_var}:-}}" ]]; then args+=("--rom=${rom_var}"); fi\n'
+                       if title.startswith("Play ") else "")
             entry.write_text('#!/bin/zsh\nset -eu\ncd "${0:A:h}"\n'
                              'player="${LOVE_BIN:-/Applications/love.app/Contents/MacOS/love}"\n'
                              'args=("$@")\n' +
-                             (f'if [[ -n "${{{rom_var}:-}}" ]]; then args+=("--rom=${rom_var}"); fi\n'
-                              if rom_var else '') +
+                             rom_arg +
                              f'exec "$player" "$PWD/{archive.name}" {flags} "${{args[@]}}"\n')
             entry.chmod(0o755)
         files = sorted(stage.iterdir())

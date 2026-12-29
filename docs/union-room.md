@@ -19,13 +19,13 @@ added Union Room, Gen 2 2F added columns, the Ruby/Sapphire added door and
 room, the FireRed/LeafGreen/Emerald 40-player room) records the player in
 front of the origin Pokemon Center's 1F nurse desk, facing up. Loading such a
 save from an older build moves the player there too, with the setting ON or
-OFF. All three DS games save the player at the door they came in by. Cart-format exports never contain an added map or cell.
+OFF. All four DS games save the player at the door they came in by. Cart-format exports never contain an added map or cell.
 
 ## Content mods
 
 A mod that changes gameplay data keeps a player's Pokemon data out of the
 room's profile, and battle preparation asks for the mod to be turned off.
-Picture, sound and text mods are fine. All three DS games read their numbers
+Picture, sound and text mods are fine. All four DS games read their numbers
 from the unmodified cartridge, and a received Pokemon must pass the game's own
 save check before it is written.
 
@@ -35,7 +35,7 @@ save check before it is written.
 - Another player's real sprite needs their game family imported (Gen 1: Red,
   Blue or Yellow; Gen 2 male: Gold, Silver or Crystal; Gen 2 female: Crystal;
   FireRed/LeafGreen classes: FireRed or LeafGreen; Emerald classes: Emerald;
-  Ruby/Sapphire player: Ruby, Sapphire or Emerald; HeartGold or SoulSilver; Black). Otherwise they appear as an
+  Ruby/Sapphire player: Ruby, Sapphire or Emerald; HeartGold or SoulSilver; Black or White). Otherwise they appear as an
   ordinary trainer from your own game, chosen the same way every time, with
   their generation badge; talking to them names the import that shows their
   real look.

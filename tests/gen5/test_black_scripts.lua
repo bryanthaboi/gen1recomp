@@ -52,7 +52,7 @@ local function host()
     for _=1,1600 do
       if not self.script then return end
       if Scenes.active(self.mode) then
-        if self.mode=="cutin" then self.time=self.time+1/60 end
+        self.time=self.time+1/60
         Scenes.update(self,1/60,true)
       elseif self.mode=="services" then self:resume(answer and 1)
       else self:resume(answer) end
@@ -1011,7 +1011,9 @@ if path then
         if abort then field.departure.error="interrupted" end
         game.time=game.since+game.duration
         Scenes.update(game,game.duration)
-      elseif Scenes.active(game.mode) then Scenes.update(game,1/60,true)
+      elseif Scenes.active(game.mode) then
+        game.time=game.time+1/60
+        Scenes.update(game,1/60,true)
       else game:resume(true) end
     end
     T.check(played and not game.script and not field.departure,game.scriptError or "departure released")
@@ -1141,7 +1143,7 @@ if path then
     T.eq(p.vars[0x407c],2,"completion")
     T.check(p.flags[0x203],"friends depart")
     local expected=({"349.20","349.19","349.18"})[count]
-    T.check(table.concat(game.lines,","):find("349.16,"..expected..",349.21,349.23,349.24,192.0,192.1,192.2,192.3,192.4,349.25",1,true),
+    T.check(table.concat(game.lines,","):find("349.16,"..expected..",349.21,349.23,349.24,198.3,198.2,198.1,192.0,192.1,192.2,192.3,192.4,349.25",1,true),
       "party branch and call order: "..table.concat(game.lines,","))
     Opening.sync(p)
     p.y=678

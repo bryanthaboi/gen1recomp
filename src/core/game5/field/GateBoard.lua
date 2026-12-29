@@ -19,14 +19,15 @@ local function load(field)
     for n=0,size-1 do out[n]=r.u32(n*4) end
     return out
   end
+  local skip=(cart.version=="white") and 21 or 20
   for i=0,places.count-1 do
     local record=row(places,i,31)
     -- 20 is White, 21 is Black and 0 is both.
-    if record[1]~=20 then data.places[record[0]]=record end
+    if record[1]~=skip then data.places[record[0]]=record end
   end
   for i=0,news.count-1 do
     local record=row(news,i,9)
-    if record[0]~=20 then data.news[#data.news+1]=record end
+    if record[0]~=skip then data.news[#data.news+1]=record end
   end
   local r=Binary.reader(data.weather.member(1))
   for i=0,r.u16(0)-1 do data.days[r.u16(2+i*4)]=r.u16(4+i*4) end

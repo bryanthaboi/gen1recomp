@@ -93,7 +93,7 @@ local function room(g,p)
 end
 
 local function search(g,p)
-  local job=GiftFeed.fetch("black")
+  local job=GiftFeed.fetch(g.version or "black")
   local answer,gifts=show(g,{job=job,since=g.time,prompt=line(g,105)}),job.gifts
   GiftFeed.cancel(job)
   if not answer then return end

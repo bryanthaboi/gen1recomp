@@ -6,7 +6,7 @@ local City={}
 
 local function state(s)
   local services=s.g.player.services
-  return assert(services and services.city,BlackCity.missing)
+  return assert(services and services.city,BlackCity.missingFor(s.g.cart))
 end
 
 local function current(s)

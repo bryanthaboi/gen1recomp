@@ -14,7 +14,7 @@ local function track(s)
   return g.roadTrack
 end
 
--- Three laps: two while widening to three tiles, one there, one closing in.
+-- Four laps: two while widening to three tiles, one there, one closing in.
 function Stage.circle(tick)
   local turn,radius
   if tick<=110 then turn,radius=2*tick/110,3*tick/110

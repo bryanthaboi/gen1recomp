@@ -20,7 +20,7 @@ for _, name in ipairs(UnifiedWorld.METHODS) do
   UnifiedWorld.ALL[#UnifiedWorld.ALL + 1] = name
 end
 for _, name in ipairs(UnifiedWorld.DS_METHODS) do
-  METHOD_SET[name], DS_ONLY[name] = true, "only on HeartGold, SoulSilver and Black"
+  METHOD_SET[name], DS_ONLY[name] = true, "only on HeartGold, SoulSilver, Black and White"
   UnifiedWorld.ALL[#UnifiedWorld.ALL + 1] = name
 end
 local MODULES = {

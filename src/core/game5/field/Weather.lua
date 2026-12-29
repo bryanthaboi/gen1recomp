@@ -15,7 +15,9 @@ function Weather.natural(g)
   if not zone then return 0 end
   local storm=Roamers.weather(g)
   if storm then return storm end
-  if zone.id==337 and p.flags and p.flags[0x96f] then return 7 end
+  if zone.id==337 and p.flags and p.flags[0x96f] then
+    return (g.version or g.cart and g.cart.version)=="white" and 6 or 7
+  end
   local date=Clock.date(p)
   if (g.season or p.season)~=(date.month-1)%4+1 then return zone.weather or 0 end
   return GateBoard.weather(g.field,zone.id,date)

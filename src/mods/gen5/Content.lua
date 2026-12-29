@@ -186,7 +186,7 @@ Content.items = { count = 626, lists = {}, order = { "name", "description", "pri
   write = { name = DSContent.text(54), description = DSContent.text(53), effect = DSContent.itemEffect,
     price = function(ctx, number, value)
       whole(value, 0, 655350, "price")
-      if value % 10 ~= 0 then refuse("Black counts prices in tens") end
+      if value % 10 ~= 0 then refuse("Black and White count prices in tens") end
       local data = ctx:edit(items, number)
       data:put16(0, value / 10)
       ctx:put(items, number, data)
@@ -295,7 +295,7 @@ local function header(offset)
 end
 Content.maps = DSMaps.codec(DSMaps.gen5(header(22), function(ctx, zone) return header(28)(ctx, zone) % 64 end), Content.map_songs)
 Content.icons = { value = true, lists = {}, open = true, count = 649, write = DSContent.icons,
-  read = function(ctx, number) return "black/icons/" .. ctx:id("species", number) end }
+  read = function(ctx, number) return ctx.game.cart.version .. "/icons/" .. ctx:id("species", number) end }
 
 local archives = { [""] = "a/0/0/2", ["story:"] = "a/0/0/3" }
 local function messages(ctx, story, bank)

@@ -15,6 +15,7 @@ editor, and developer setup live on the
 - [HeartGold](heartgold.md)
 - [SoulSilver](soulsilver.md)
 - [Black](black.md) and [saves](black.md#saves-and-upgrades)
+- [White](white.md)
 - [Building and testing the DS games](johto-unova.md)
 - [Black playtest results](black-testing.md)
 - [DS test guest](heartgold-orbstack.md): the Linux container for DS checks

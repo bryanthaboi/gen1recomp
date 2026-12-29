@@ -82,13 +82,15 @@ end
 
 -- box is the present name of a PC Box.
 function Naming:begin(p,nickname,box)
+  local phrase=type(box)=="table" and box or nil
+  if phrase then box=phrase.value end
   self.gender,self.species,self.box = p.gender,nickname,box
   self.limit = box and 8 or nickname and 10 or 7
   self.chars,self.error,self.pages = {},nil,{}
   self.tick,self.change,self.flash,self.touch = nil,nil,nil,false
   self.base = nickname and self.text:get(70,nickname) or box or ""
   if box then for ch in box:gmatch("[^\128-\191][\128-\191]*") do self.chars[#self.chars+1] = ch end end
-  self.prompt = self.text:get(81,box and 2 or nickname and 1 or 0):gsub("{0101:0}",self.base)
+  self.prompt = self.text:get(81,phrase and phrase.prompt or box and 2 or nickname and 1 or 0):gsub("{0101:0}",function() return self.base end)
   changePage(self,0)
 end
 
