@@ -415,13 +415,14 @@ do
   local friend=Roster.catch({party={},box={},seen={},caught={}},ball,497)
   T.check(friend.friendship==200 and friend.item==149,"Friend Ball sets friendship 200 and keeps held item")
   -- Pikachu holds an Oran Berry or a Light Ball (20/60/20 with Compound Eyes, 45/50/5 without).
-  local random,found,lead=math.random,{},{party={{species=12,level=20,hp=50}},seen={},caught={},box={}}
+  local Rng=require("src.core.game4.Rng")
+  local random,found,lead=Rng.random,{},{party={{species=12,level=20,hp=50}},seen={},caught={},box={}}
   for roll=0,99 do
-    math.random=function(low,high) if low==0 and high==99 then return roll end return random(low,high) end
+    Rng.random=function(low,high) if low==0 and high==99 then return roll end return random(low,high) end
     local item=Battle.new(cart,lead,25,5).foe.item or 0
     found[item]=(found[item] or 0)+1
   end
-  math.random=random
+  Rng.random=random
   local data=cart:member("a/0/0/2",25)
   T.check(found[0]==20 and found[data:byte(13)+data:byte(14)*256]==60 and found[data:byte(15)+data:byte(16)*256]==20,
     "Compound Eyes finds more held items (20/60/20)")

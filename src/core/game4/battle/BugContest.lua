@@ -56,6 +56,7 @@ local function record(battle)
   local mon = Roster.catch(setmetatable({party={}, box={}}, {__index=p}), battle.foe, BugContest.ball)
   Records.add(p, 10) -- src/battle/battle_command.c:6989
   mon.metLocation, mon.metLevel = Maps[p.map] and Maps[p.map].section, mon.level
+  mon.metTerrain = battle.terrain
   return mon
 end
 

@@ -148,6 +148,12 @@ local function spots(cart,pid)
   return at
 end
 
+-- src/pokepic.c:1285
+function Portrait.spotted(marks, at, color)
+  return marks[at] and color>=1 and color<=3 and color+5 or color
+end
+Portrait.spots=spots
+
 local function decode(chars, colors, fade, target, marks)
   local sections, r = Binary.sections(chars, "RGCN")
   local section = assert(sections.RAHC, "missing battle character data")
@@ -178,8 +184,7 @@ local function decode(chars, colors, fade, target, marks)
     local frame = frames[word % 40 < 20 and 1 or 2]
     for n = 0, 3 do
       local c = pixels % 16
-      -- Its three lighter colors have spotted ones five further on.
-      if marks and marks[word*4+n] and c >= 1 and c <= 3 then c = c + 5 end
+      if marks then c = Portrait.spotted(marks, word*4+n, c) end
       frame[#frame + 1] = rgba[c]
       pixels = math.floor(pixels / 16)
     end

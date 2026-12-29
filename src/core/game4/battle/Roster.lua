@@ -233,6 +233,8 @@ function Roster.keep(battle,ball)
   local record,boxed,claimed=Roster.catch(p,foe,ball,function(record)
     return DSHooks.partyFull(battle,record,foe.name)
   end)
+  -- src/battle/battle_util.c:5236
+  if record then record.metTerrain=battle.terrain end
   battle.claimed=claimed
   if record then Records.add(p,10) end -- src/battle/battle_command.c:6989
   if claimed then DSHooks.caught(battle,record,ball,first,nil,nil,"mod")

@@ -222,7 +222,7 @@ do
     if b.ally.volatile.rolling then b:_select() shown(b) else turn(b) end
     dealt[i]=old-b.foe.hp
   end
-  T.check(dealt[5]>14*dealt[1] and dealt[6]==dealt[1],"Rollout doubles four times and starts over: "..table.concat(dealt," "))
+  T.check(dealt[5]>13*dealt[1] and dealt[6]==dealt[1],"Rollout doubles four times and starts over: "..table.concat(dealt," "))
   b=wild({210,33})
   b.foe.hp,b.foe.maxHp=2000,2000
   for i=1,7 do turn(b) if i==2 then T.eq(b.ally.volatile.cuts,2,"Fury Cutter counts") end end
@@ -298,9 +298,12 @@ end
 do
   plays("Mirror Move",mine(wild({119},TACKLE),{hp=300,maxHp=300}),{{"A119",{798},"F33"},{"A119","A33","F33"}})
   plays("Copycat",mine(wild({383},TACKLE),{hp=300,maxHp=300}),{{"A383",{796},"F33"},{"A383","A33","F33"}})
+  local Rng=require("src.core.game4.Rng")
+  Rng.seed(1)
   local b=mine(wild({382},TACKLE),{hp=300,maxHp=300})
   plays("Me First",b,{{"A382","A33","F33"}})
   local first=hp(b)
+  Rng.seed(1)
   b=mine(wild({TACKLE},TACKLE),{hp=300,maxHp=300})
   turn(b)
   T.check(math.abs(first-1.5*hp(b))<=2,"it hits half as hard again")

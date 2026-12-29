@@ -9,7 +9,7 @@ local LAST_COMMON_BALL = 12
 local POKERUS_CURED = 16
 
 local KEEP = {
-  [4] = { "metDate", "eggLocation", "eggDate", "metGame", "ribbons", "shinyLeaves", "markings" },
+  [4] = { "metDate", "metTerrain", "eggLocation", "eggDate", "metGame", "ribbons", "shinyLeaves", "markings" },
   [5] = {},
 }
 

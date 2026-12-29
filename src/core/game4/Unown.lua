@@ -83,7 +83,7 @@ end
 -- What a wild battle needs to know about the one that just appeared.
 function Unown.wild(game)
   local audio = game.audio
-  return {form=Unown.choose(game.cart, game.player, audio and audio.id, game.world.random)}
+  return {form=function() return Unown.choose(game.cart, game.player, audio and audio.id, game.world.random) end}
 end
 
 -- In front of the writing in three of the four chambers an item does something

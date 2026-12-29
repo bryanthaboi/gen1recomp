@@ -161,7 +161,7 @@ function Recording.start(cart,p,how)
   local video={version=Recording.version,seed=math.random(0,65535)*65536+math.random(0,65535),
     party=copy(how.party),trainer=packTrainer(cart,how.trainer),second=packTrainer(cart,how.second),
     partner=packTrainer(cart,how.partner),double=how.double or nil,backdrop=how.backdrop,weather=how.weather,
-    name=p.name,sprite=p.sprite,trainerId=p.trainerId,friendName=p.friendName,rivalName=p.rivalName,
+    name=p.name,sprite=p.sprite,trainerId=(p.secretId or 0)*65536+p.trainerId,friendName=p.friendName,rivalName=p.rivalName,
     frame=p.settings and p.settings[6] or nil}
   local self=setmetatable({cart=cart,video=video,words={},spent={0,0},sum=7,flags=0},Tape)
   for _,trainer in ipairs({how.trainer,how.second or false,how.partner or false}) do
@@ -325,7 +325,7 @@ function Recording.setup(cart,video,settings)
   return {party=copy(video.party),trainer=unpackTrainer(cart,video.trainer),second=unpackTrainer(cart,video.second),
     partner=unpackTrainer(cart,video.partner),double=video.double,backdrop=video.backdrop,weather=video.weather,
     prepare=video.patch and patched(cart,video.patch) or nil},
-    {name=video.name,sprite=video.sprite,trainerId=video.trainerId,friendName=video.friendName,
+    {name=video.name,sprite=video.sprite,trainerId=video.trainerId%65536,secretId=floor(video.trainerId/65536),friendName=video.friendName,
       rivalName=video.rivalName,settings=set}
 end
 

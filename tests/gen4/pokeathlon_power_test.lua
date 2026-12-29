@@ -38,6 +38,7 @@ end
 -- good is whether anybody plays; look draws the events now and then.
 local function course(seed,good,look)
   math.randomseed(seed)
+  require("src.core.game4.Rng").seed(seed)
   local game,out=Support.game(cart,seed),{seen={},scores={}}
   local ui=Course.open(game,{number=1,supreme=false},function(r) out.result=r end)
   Players.aim=1
