@@ -699,7 +699,8 @@ local DS_ROUTING = setmetatable({ strings = "strings", screens = "screens",
   trainers = "dsTrainers", encounters = "dsEncounters",
   type_chart = "dsTypeChart", growth_rates = "dsGrowthRates", text = "dsText",
   map_songs = "dsMapSongs", icons = "dsIcons",
-  music = "music", sfx = "sfx", cries = "cries", commands = "commands", tokens = "tokens" }, {
+  music = "music", sfx = "sfx", cries = "cries", commands = "commands", tokens = "tokens",
+  balls = "balls", item_effects = "item_effects", evolution_methods = "evolution_methods" }, {
   __index = function() return false end,
 })
 
@@ -3096,6 +3097,9 @@ R.balls = {
     tossAnim = f.opt(f.str), attempt = f.opt(f.fn),
   },
   gen3Fields = {
+    multiplier = f.opt(f.int(0, 255)), autoCatch = f.opt(f.bool),
+  },
+  dsFields = {
     multiplier = f.opt(f.int(0, 255)), autoCatch = f.opt(f.bool),
   },
   gen3Example = 'mod.content.balls:register("MOD_BALL", { multiplier = 25 })',

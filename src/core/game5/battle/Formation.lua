@@ -261,7 +261,7 @@ local function command(b,index,reserved)
     end
   elseif choice==2 then
     local item=b:choose("bag",2)
-    return item and b:useItem(item,source,function(potion)
+    local action=item and b:useItem(item,source,function(potion)
       if not potion then
         if b.trainer then b:say(b:msg(15,67))
         elseif #b.enemies>1 then b:say(b:msg(17,44))
@@ -271,6 +271,8 @@ local function command(b,index,reserved)
         return {source=source,potion=true,priority=6,speed=0,tie=index}
       end
     end)
+    if action and action.used then action.priority,action.speed,action.tie=6,0,index end
+    return action
   elseif choice==4 then
     if b.trainer then b:say(b:msg(15,76))
     elseif Rules.trapped(b,source) and Rules.held(b,source)~=63 and Rules.ability(b,source)~=50 then
@@ -290,7 +292,7 @@ local function collect(b)
   if b.allyTrainer then own=at(b,b.allies,1) and 1 or 0 end
   while #queue<own do
     local action=command(b,#queue+1,reserved)
-    if action==false then
+    if action==false and not queue[#queue].used then
       local old=table.remove(queue)
       if old.switch then reserved[old.switch]=nil end
       if old.potion then reserved.potions=reserved.potions-1 end
@@ -348,6 +350,7 @@ local function act(b,action,flinch)
   if action.switch and not own then AI.withdraw(b,source) end
   if action.switch and own and b.judge then b.judge.switches=b.judge.switches+1 end
   if action.switch then send(b,friends,lane,action.switch) return end
+  if action.used then return end
   if action.item then AI.use(b,action) return end
   if action.run then if b:escape() then return "run" end return end
   if action.ball then if b:throwBall() then return "caught" end return end

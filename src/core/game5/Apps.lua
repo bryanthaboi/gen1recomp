@@ -2,6 +2,7 @@
 -- same coroutine, so scene changes cannot drop a pending transaction.
 local Party = require("src.core.game5.Party")
 local DSMenus = require("src.mods.DSMenus")
+local DSMechanics = require("src.mods.DSMechanics")
 local Apps = {}
 
 local function choose(g,mode)
@@ -12,6 +13,24 @@ end
 local function useItem(g,id,switchPage)
   local Inventory=require("src.core.game5.Inventory")
   local p,data=g.player,g.battle.data
+  local own=DSMechanics.itemEffect(id)
+  if own then
+    if own.field==false then return end
+    local index
+    if own.needsTarget then
+      if #p.party==0 then return end
+      g.usingPotion=true
+      index=choose(g,"party")
+      switchPage(g)
+      g.usingPotion=nil
+      if not index or p.party[index].egg then return end
+    end
+    local result,texts=DSMechanics.useItem(id,{target=index and p.party[index],slot=index})
+    if result=="consumed" then Inventory.remove(p,id) end
+    if #texts==0 and not result then texts[1]=g.text:get(18,91) end
+    for _,text in ipairs(texts) do g:say(text) end
+    return
+  end
   if id==465 then return require("src.core.game5.Recorder").open(g) end
   if id==78 then return require("src.core.game5.Services").escape(g) end
   local Repel=require("src.core.game5.Repel")

@@ -122,7 +122,7 @@ end
 
 | Surface or feature | HeartGold · Gen 4 | Black · Gen 5 |
 | --- | --- | --- |
-| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters`, `type_chart`, `growth_rates`, `text`, `map_songs`, `music`, `sfx`, `cries`, `icons`, `commands`, `tokens` | Same |
+| [`content`](#species-moves-and-items) | `strings`, `screens`, `pokemon`, `moves`, `items`, `trainers`, `encounters`, `type_chart`, `growth_rates`, `text`, `map_songs`, `music`, `sfx`, `cries`, `icons`, `commands`, `tokens`, `balls`, `item_effects`, `evolution_methods` | Same |
 | [`mod.ui`](#mod-screens) | Every widget, `push` and the list helpers | Same |
 | [`world`](#world-calls) | Every call except `replaceBlock` and `activeBlockAt` | Same |
 | `battle` | `snapshot`, limited `submit` | Same |
@@ -132,8 +132,8 @@ end
 | [Hooks](#hooks) | 73 | 69 |
 
 `mod.content.strings:override("BACK", "EXIT")` changes controls that use that
-string. Cartridge dialogue, trainers, encounters and scripts have no DS
-content registry yet.
+string. Cartridge dialogue goes through `text`. The cartridge's own scripts
+have no DS content registry yet.
 The Gen 1 checkpoint API does not capture DS games.
 
 ### Species, moves and items
@@ -212,6 +212,44 @@ mod.content.encounters:patch("BELL_TOWER_2F", { grass = { rate = 30 } })
 Names from `music` and `sfx` work in script rows and in the `music.select` hook,
 and events use them too. Game Boy `chip` and `program` songs don't play on these
 two games.
+
+### Balls, item effects and evolution methods
+
+```lua
+mod.content.balls:register("GREAT_BALL", { multiplier = 25 })
+mod.content.item_effects:register("TONIC", {
+  needsTarget = true,
+  use = function(ctx)
+    ctx.target.friendship = 255
+    return "consumed", { "It looks happy!" }
+  end,
+})
+mod.content.items:patch("NUGGET", { effect = "TONIC" })
+mod.content.evolution_methods:register("FULL_MOON", {
+  check = function(game, mon, evo, trigger) return trigger.kind == "levelup" end,
+})
+mod.content.pokemon:patch("RATTATA", {
+  evolutions = { { method = "FULL_MOON", species = "RATICATE", level = 20 } },
+})
+```
+
+- `balls` takes the ID of one of the cartridge's Balls. `multiplier` is in
+  tenths, 0 to 255, and replaces the Ball's own bonus. `autoCatch` never fails.
+- Register an item effect or an evolution method before a record names it.
+- `use(ctx)` gets `data, save, game, itemId, item, target, partySlot, battle`
+  and, for a move the player picked in HeartGold, `moveIndex`. It returns
+  `"consumed"`, `"kept"` or anything else for no effect, then a list of messages.
+  No effect takes neither the item nor the turn.
+- `target` is the Pokemon's record from the party. `needsTarget` opens the party
+  first. `battle = false` or `field = false` keeps an item out of one of them.
+- In a Black battle, left and right on the Potion's row turn to the other items
+  with an effect. There the target is the Pokemon that is out.
+- An evolution row of a mod's method takes one of `level`, `item` or `param`.
+  `trigger.kind` is `levelup`, `item` or `trade`, and `trigger.item` names the
+  item used. A row for one kind has to check for it.
+- `evolution_methods:override("EVO_LEVEL", ...)` replaces a method of the
+  cartridge. `get("EVO_LEVEL").check` calls the original.
+- An Everstone also holds back a mod's method.
 
 ## Events
 

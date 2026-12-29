@@ -14,6 +14,7 @@ local Balls = require("src.core.game5.battle.Balls")
 local TrainerAI = require("src.core.game5.battle.TrainerAI")
 local Events = require("src.core.game5.BattleEvents")
 local DSHooks = require("src.mods.DSHooks")
+local DSMechanics = require("src.mods.DSMechanics")
 local Random = require("src.core.game5.battle.Random")
 local dice = Random.dice
 local Battle = {}
@@ -384,7 +385,7 @@ local function flee(b)
 end
 
 local function respond(b,mine)
-  if b.hero.hp<=0 then return end
+  if b.hero.hp<=0 or b.foe.hp<=0 then return end
   local item,slot=decide(b)
   Events.turnStarted(b,{mine,item or {source=b.foe,slot=slot,target=b.hero}})
   if not flee(b) and not (item and TrainerAI.use(b,item)) then attack(b,b.foe,b.hero,slot) end
@@ -625,7 +626,17 @@ local function victory(b)
 end
 
 function Battle:useItem(choice,mon,run)
-  return (DSMenus.useItem(self.game,self,choice==2 and 17 or self.ballId,choice==2 and mon or nil,function(id)
+  return (DSMenus.useItem(self.game,self,choice==2 and Balls.item(self) or self.ballId,choice==2 and mon or nil,function(id)
+    local own=DSMechanics.itemEffect(id)
+    if own and own.battle~=false then
+      local index
+      for i,member in ipairs(self.p.party) do if member==mon then index=i end end
+      local result,texts=DSMechanics.useItem(id,{target=own.needsTarget and mon or nil,slot=own.needsTarget and index or nil,battle=self})
+      if result=="consumed" then require("src.core.game5.Inventory").remove(self.p,id) end
+      if #texts==0 and not result then texts[1]=self:msg(18,91) end
+      for _,text in ipairs(texts) do say(self,text) end
+      return result and {source=mon,used=id} or nil
+    end
     if id==17 then return run(true) end
     if not Balls.valid(id) then return end
     self.ballId=id
@@ -914,7 +925,7 @@ function Battle:press(key)
     if key=="b" or key=="start" then return self:halt("stop") end
     if self.mode~="message" or key~="a" then return end
   end
-  if self.mode=="bag" and self.cursor==1 and Balls.cycle(self,key) then
+  if self.mode=="bag" and (self.cursor==1 and Balls.cycle(self,key) or self.cursor==2 and Balls.cycleItem(self,key)) then
     if self.audio then self.audio:effect(0x552) end
     return
   end
@@ -924,7 +935,7 @@ function Battle:press(key)
   end
   if self.mode=="bag" and key=="a" and
       (self.cursor==1 and not self.trainer and self:ballCount()==0
-        or self.cursor==2 and (self.p.potions or 0)==0) then
+        or self.cursor==2 and Balls.itemCount(self)==0) then
     if self.audio then self.audio:effect(1367) end
     return
   end

@@ -1,4 +1,5 @@
 -- What the item data says about using an item in battle.
+local DSMechanics = require("src.mods.DSMechanics")
 local Medicine = {}
 local floor = math.floor
 
@@ -9,13 +10,19 @@ end
 -- Which of the four lists an item is in: 1 is for HP and PP, 2 for Balls, 3
 -- for status and 4 for the rest. Only Full Restore is in two of them.
 local bits = {{4,16},{1},{8},{2}}
-function Medicine.listed(cart,id,list)
+local function native(cart,id,list)
   if id>=113 and id<=134 or id>536 then return false end
   local pockets = floor(data(cart,id):byte(10)/8)
   for _,bit in ipairs(bits[list] or {}) do
     if floor(pockets/bit)%2==1 then return true end
   end
   return false
+end
+
+function Medicine.listed(cart,id,list)
+  local own=DSMechanics.listed(id,list,function(other) return native(cart,id,other) end)
+  if own~=nil then return own end
+  return native(cart,id,list)
 end
 
 -- What an item heals besides HP, and how many of those there are. The last

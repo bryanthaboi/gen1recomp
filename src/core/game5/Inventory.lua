@@ -67,6 +67,8 @@ function Inventory.info(cart,id)
 end
 
 function Inventory.usable(cart,id)
+  local own=require("src.mods.DSMechanics").itemEffect(id)
+  if own then return own.field~=false end
   if id==78 or id==465 or Repel.isItem(id) then return true end
   local i=Inventory.info(cart,id)
   return i and (i.machine or i.candy or i.stone or i.revive or i.hp and (i.hp>0 or i.pp>0 or i.cure>0))
