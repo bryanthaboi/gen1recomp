@@ -246,4 +246,46 @@ function Rails.step(field,p,dir)
   return kind,x,y,rail
 end
 
+local function point(field,p,x,y,rail)
+  if p.map=="zone:121" then return require("src.core.game5.field.Dragons").world(field,p,x,y,rail) end
+  if p.map=="zone:137" then return require("src.core.game5.field.League").world(field,p,x,y,rail) end
+  return Rails.world(field,p,x,y,rail)
+end
+
+function Rails.spot(field,p,x,y,rail)
+  if not rail then return x,y end
+  local wx,_,wz=point(field,p,x,y,rail)
+  if wx then return floor(wx),floor(wz) end
+end
+
+function Rails.plan(field,p)
+  local data=field:railData(p.map)
+  if not data then return end
+  if data.plan then return data.plan end
+  local gym=p.map=="zone:121"
+  local plan={cells={},left=math.huge,top=math.huge,right=-math.huge,bottom=-math.huge}
+  for rail,line in pairs(data.lines) do
+    local width=gym and 1 or line.width
+    local half=floor(width/2)
+    for d=0,line.length-1 do
+      for lane=-half,half do
+        if data.cells.u16(line.offset+4*(d*width+lane+half)+2)%2==0 then
+          for a=-1,1 do
+            for b=-1,1 do
+              local x,y=Rails.spot(field,p,d+0.4*a,lane+0.4*b,rail)
+              if x then
+                plan.cells[x..":"..y]=true
+                plan.left,plan.right=math.min(plan.left,x),math.max(plan.right,x+1)
+                plan.top,plan.bottom=math.min(plan.top,y),math.max(plan.bottom,y+1)
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  data.plan=plan
+  return plan
+end
+
 return Rails
