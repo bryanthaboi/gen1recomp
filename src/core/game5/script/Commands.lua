@@ -72,6 +72,7 @@ C[0x21] = function(s)
     return
   end
   local station=s.member==836 and s.entry==8 and entry==10342 and nextOp==0x1ae
+    or s.member==470 and s.entry==1 and entry==4 and nextOp==0x1ae
   assert(not s.nextEntry and entry>0 and (station or nextOp==0xc4 or nextOp==0xbf or nextOp==0xc2 or pit),
     "unsupported arrival script")
   s.nextEntry=entry
@@ -250,7 +251,18 @@ C[0x6c] = function(s)
   end
   local pose=s.g.field:pose(s.g.player)
   for _,actor in ipairs(pose and pose.list or {}) do
-    if actor.id==id then actor.hidden=true return end
+    if actor.id==id then
+      actor.hidden=true
+      if s.zone.actors[id] then
+        local p=s.g.player
+        p.services=p.services or {visited={},claimed={},care={},objects={}}
+        if not p.services.removed or p.services.removed.map~=p.map then
+          p.services.removed={map=p.map,ids={}}
+        end
+        p.services.removed.ids[id]=true
+      end
+      return
+    end
   end
   -- The leader removes the upstairs attendant from the bottom deck.
   -- There is no actor in this pose. Require the scripted hide flag
@@ -319,7 +331,7 @@ C[0xa6] = function(s)
   s.g.audio:effect(s.effect)
 end
 C[0xa7] = function(s)
-  assert(s.effect,"stop without effect")
+  if not s.effect then return end
   s.g.audio:stopEffect(s.effect)
   s.effect=nil
 end
@@ -357,6 +369,7 @@ C[0xb0] = function(s)
   s.prompt,s.menu=nil,nil
   if prompt and not s.balance and #m==2 and m[1].label=="Yes" and m[2].label=="No" then
     local answer=s.g:ask(prompt,m.cursor==1)
+    s.limit.left=4096
     return s:write(m.dest,m[answer and 1 or 2].value)
   end
   if prompt then s.g:say(prompt) end
@@ -367,6 +380,7 @@ C[0xb0] = function(s)
   repeat
     index=require("src.core.game5.menu.Services").choose(s.g,title,rows,math.min(m.cursor+1,#rows))
   until index or m.cancel
+  s.limit.left=4096
   -- Overlay 10 +0x57f4 returns 0xfffe for B.
   s:write(m.dest,index and m[index].value or 0xfffe)
 end
@@ -432,6 +446,16 @@ C[0xc2] = function(s)
   Scenes.reveal(g,8)
 end
 C[0xbe] = C[0xc2]
+-- The warp onto a path takes the line, the distance and the column.
+C[0x25a]=function(s)
+  local zone,rail,x,column,dir=s:value(),s:value(),s:value(),s:value(),s:word()
+  local g=s.g
+  local map=g.field:mapName(zone)
+  s.target=g.field:zone(map)
+  local data=g.field:railData(map)
+  local line=assert(s.target and data and data.lines[rail],"missing rail destination")
+  g:place({map=map,x=x,y=column-line.startWidth,dir=assert(dirs[dir]),rail=rail})
+end
 -- The two selectors use the same national species IDs as the player's
 -- records. Mode zero queries sightings, mode one queries ownership.
 local function dex(s)
@@ -448,6 +472,11 @@ C[0xd8]=function(s)
   -- The mode 5 record at 0x2170fb0 selects variable 4036 and value 1227.
   assert(s:value()==5,"unsupported map condition")
   s:write(s:word(),s:read(0x4036)==0x1227 and 1 or 0)
+end
+C[0xde]=function(s)
+  local kind,id=s:value(),s:value()
+  assert(id>=1 and id<=649,"invalid Pokédex species")
+  if kind==0 then require("src.core.game5.Party").sight(s.g.player,{id=id}) end
 end
 C[0xdf]=function(s)
   local entries,id=dex(s),s:value()
@@ -491,7 +520,9 @@ C[0xc4] = function(s)
       and height==3 and y==146 and dir==0 and s:read(0x40a7)==9
   local relic=s.member==330 and s.entry==1 and s.nextEntry==5 and id==158 and x==61
       and height==0 and y==32 and dir==1 and s:read(0x409f)==1
-  if summit or relic then
+  local island=s.member==72 and s.entry==3 and s.nextEntry==13 and id==235 and x==295
+      and height==1 and y==748 and dir==3
+  if summit or relic or island then
     local field=s.g.field
     local map=field:mapName(id)
     s.target=assert(field:zone(map),"missing exterior")
@@ -512,6 +543,8 @@ end
 C[0x103] = function(s)
   local dest,mode=s:word(),s:word()
   if mode==5 then return s:write(dest,6-#s.g.player.party) end
+  -- Bad Eggs, which a save here cannot hold.
+  if mode==4 then return s:write(dest,0) end
   assert(mode<=2,"unsupported party count")
   local count=0
   for _,mon in ipairs(s.g.player.party) do
@@ -602,6 +635,9 @@ require("src.core.game5.script.Members").install(C)
 require("src.core.game5.script.Giveaways").install(C)
 require("src.core.game5.script.Delivery").install(C)
 require("src.core.game5.script.Records").install(C)
+require("src.core.game5.script.Stage").install(C)
+require("src.core.game5.field.Release").install(C)
+require("src.core.game5.field.Harbor").install(C)
 require("src.core.game5.field.Roamers").install(C)
 require("src.core.game5.field.Weather").install(C)
 require("src.core.game5.script.Storm").install(C)
@@ -666,6 +702,8 @@ require("src.core.game5.field.Wheel").install(C,function(s,id,param)
   elseif s.member==556 and s.entry==3 and param==0 and
       ((s.at==0x4df and id==11) or (s.at==0x653 and id==9)) then
     return play(s,require("src.core.game5.field.CastleDemo"),id,param)
+  elseif s.member==72 and s.entry==3 and id==16 and param==0 then
+    return play(s,require("src.core.game5.field.Cruise"),id,param)
   end
   assert(id==15 and param==0,"unsupported field scene "..id.."/"..param)
   assert(require("src.core.game5.field.Drawbridge").play(s.g,id,param))
@@ -685,4 +723,5 @@ require("src.core.game5.script.Institute").install(C)
 require("src.core.game5.script.Phrases").install(C)
 require("src.core.game5.script.Collectors").install(C)
 require("src.core.game5.script.Townsfolk").install(C)
+require("src.core.game5.script.Terminal").install(C)
 return C

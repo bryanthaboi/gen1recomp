@@ -19,6 +19,7 @@ App.__index = App
 
 local music = 1156
 local texts,names,items = 775,237,222
+App.answers={200,248,80,144}
 App.sounds={select=1500,page=1504,refuse=1523,login=1548,logoff=1549,arrive=1614,leave=1583}
 
 function App.open(game,done)
@@ -89,7 +90,10 @@ function App:ask(id,values)
       self:effect("select")
     elseif key=="z" then answer=not q.no
     elseif key=="x" then answer=false
-    elseif x and x>=200 and x<248 and y>=80 and y<144 then answer=y<112 end
+    elseif x then
+      local box=self.answers
+      if x>=box[1] and x<box[2] and y>=box[3] and y<box[4] then answer=2*y<box[3]+box[4] end
+    end
   until answer~=nil
   self:effect("select")
   q.no=not answer

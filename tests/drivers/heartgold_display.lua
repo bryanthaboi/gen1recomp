@@ -38,16 +38,16 @@ return function(game)
     d:release()
     f:close()
   end
-  local probes={[1]=true,[390]=true,[555]=true,[732]=true,[917]=true,
-    [1234]=true,[1675]=true,[1876]=true,[1950]=true}
+  local probes={[2]=true,[780]=true,[1110]=true,[1464]=true,[1834]=true,
+    [2468]=true,[3350]=true,[3752]=true,[3900]=true}
   if game.dualScreen then toggle() end
   checkCancel()
   for _,dual in ipairs({false,true}) do
     if dual then toggle() end
     assert(game.dualScreen==dual)
     for tick=0,movie.duration-1 do
-      game.time=title.since+tick/30
-      title:update(game,1/30)
+      game.time=title.since+tick/60
+      title:update(game,1/60)
       game:draw()
       assert(title.opening==movie,"premature title")
       if probes[tick] then
@@ -56,8 +56,8 @@ return function(game)
       end
     end
   end
-  game.time=title.since+movie.duration/30
-  title:update(game,1/30)
+  game.time=title.since+movie.duration/60
+  title:update(game,1/60)
   assert(not title.opening and not title.exitAt and title.mode=="title")
   game.time=game.time+8
   checkCancel()

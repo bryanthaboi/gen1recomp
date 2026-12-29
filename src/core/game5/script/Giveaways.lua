@@ -1,5 +1,8 @@
 -- ARM9 0x0202f498 and overlay 10 +0x16cc0 decide which event Pokémon a
 -- scene accepts. The keys are species ids.
+local Binary=require("src.import.gen5.Binary")
+local DSHooks=require("src.mods.DSHooks")
+local Scenes=require("src.core.game5.Scenes")
 local Giveaways={}
 
 local wanted={
@@ -52,6 +55,13 @@ function Giveaways.valid(held)
   return true
 end
 
+-- ARM9 0x0209e904 numbers the balls after 16 apart from their items.
+local function caughtIn(item)
+  if item>=1 and item<=16 then return item end
+  if item>=492 and item<=499 then return item-475 end
+  return item==576 and 25 or nil
+end
+
 function Giveaways.install(C)
   C[0x220]=function(s)
     local species,strict=s:value(),s:value()~=0
@@ -72,6 +82,45 @@ function Giveaways.install(C)
   C[0x229]=function(s)
     local name,result=tickets[s:value()],s:word()
     s:write(result,name and Giveaways.ticket(s.g.player,name) and 1 or 0)
+  end
+  -- Overlay 21 +0x4a624 keeps the front picture up until a button press.
+  C[0x227]=function(s)
+    local id,form,gender,shiny=s:value(),s:value(),s:value(),s:value()
+    local g,before=s.g,s.g.mode
+    g.portrait={id=id,form=form>0 and form or nil,gender=gender,shiny=shiny==1}
+    g.mode="portrait"
+    coroutine.yield()
+    g.portrait,g.mode=nil,before
+  end
+  -- Overlay 21 +0x27000: the song has to play to its end.
+  C[0xa0]=function(s)
+    for _=1,60*45 do
+      if not s.g.audio:musicPlaying() then return end
+      Scenes.timed(s.g,"wipe",1/60)
+    end
+  end
+  -- Item field 15 is the byte at 13. Its value is 4 for a Poké Ball.
+  C[0xbd]=function(s)
+    local item,dest=s:value(),s:word()
+    s:write(dest,Binary.reader(s.g.cart:member("a/0/2/4",item)).u8(13))
+  end
+  -- Overlay 10 +0x6a70: gender, shininess and the ball are chosen too.
+  C[0x10e]=function(s)
+    local dest,id,form,level=s:word(),s:value(),s:value(),s:value()
+    s:value() -- ability slot, 2 leaves it to chance
+    local gender,shiny,item,ball=s:value(),s:value(),s:value(),s:value()
+    local p,data=s.g.player,s.g.battle.data
+    if #p.party>=6 then return s:write(dest,0) end
+    local given=DSHooks.gift(s.g,{species=id,level=level})
+    if given.species~=id then form=0 end
+    local mon=data:mon(given.species,given.level,nil,form~=0 and form or nil)
+    local ratio=data:personal(mon.id,mon.form).genderRatio or 0
+    if gender<2 and ratio<254 then mon.gender=gender end
+    if shiny<2 then mon.shiny=shiny==1 or nil end
+    if item>0 then mon.item=item end
+    mon.ball=caughtIn(ball)
+    mon.nickname=given.nickname
+    s:write(dest,require("src.core.game5.Storage").receive(p,mon) and 1 or 0)
   end
 end
 

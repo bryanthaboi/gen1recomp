@@ -692,14 +692,15 @@ local mergedRouting = setmetatable({}, { __mode = "k" })
 
 -- The routing table for a generation: which one is consulted is the only
 local NO_ROUTING = {}
--- The DS hosts only consume the shared string catalog and mod screens. Gate every other
+-- The DS hosts only consume the registries listed here. Gate every other
 -- registry, including future additions, before it can inherit a Gen 1 path.
 local DS_ROUTING = setmetatable({ strings = "strings", screens = "screens",
   pokemon = "dsPokemon", moves = "dsMoves", items = "dsItems",
   trainers = "dsTrainers", encounters = "dsEncounters",
   type_chart = "dsTypeChart", growth_rates = "dsGrowthRates", text = "dsText",
   map_songs = "dsMapSongs", icons = "dsIcons",
-  music = "music", sfx = "sfx", cries = "cries", commands = "commands", tokens = "tokens" }, {
+  music = "music", sfx = "sfx", cries = "cries", commands = "commands", tokens = "tokens",
+  render_pipelines = "render_pipelines" }, {
   __index = function() return false end,
 })
 
@@ -3289,6 +3290,9 @@ R.render_pipelines = {
     -- true: drawWorld understands Gen 3's ctx and runs on the Gen 3 field.
     -- Without it the world half stays inert there.
     gen3 = f.opt(f.bool),
+    -- true: the same for HeartGold's ctx and field, and for Black's
+    gen4 = f.opt(f.bool),
+    gen5 = f.opt(f.bool),
     -- level before the player has chosen one (default 0, OFF)
     defaultLevel = f.opt(f.num),
     -- true: always on, with no OFF level (for a mod whose look depends on it)
@@ -3296,10 +3300,10 @@ R.render_pipelines = {
     -- true: being on leaves the engine's Tilt alone, for a pipeline that
     -- projects through it
     keepTilt = f.opt(f.bool),
-    -- Gen 3: who draws the field's actors, "engine" or "mod", or
+    -- Gen 3 and later: who draws the field's actors, "engine" or "mod", or
     -- (level) -> either.  See Pipelines.actorMode.
     actors = f.opt(f.any),
-    -- Gen 3, true: while on, this pipeline owns the field outright.  Every
+    -- Gen 3 and later, true: while on, this pipeline owns the field outright.  Every
     -- field frame is its own, battle transitions included, and a frame it
     -- does not draw (declined, not available, retired) is black: the
     -- engine's own map never shows.

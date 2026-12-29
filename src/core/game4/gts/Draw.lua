@@ -9,6 +9,20 @@ local tints = {{color={.19,.32,.9},shadow={.6,.75,1}},{color={.93,.25,.25},shado
 
 Draw.sets={main={21,22,23,10,stride=1,own=true},room={43,44,45,9,stride=1,own=true}}
 
+-- What is behind a screen: the palette of its color, and layers of tiles, map
+-- and palette.
+Draw.art={menu={4,{16,38,4},{16,39,4}},empty={4,{16,38,4}},detail={8,{20,28,8}},offer={1,{12,26,1}},form={3},
+  grid={2,{13,38,2},{13,27,2}},room={5,{17,40,5}},plate={nil,{18,41,5}},counter={nil,{18,42,5}}}
+Draw.formLayer={14,29,3}
+function Draw.lit(i,found) return i>1 or found end
+function Draw:backdrop(name)
+  local art=self.art[name]
+  if art[1] then self.kit:back(art[1]) end
+  for i=2,3 do
+    if art[i] then love.graphics.draw(self.kit:layer(unpack(art[i]))) end
+  end
+end
+
 function Draw:put(text,x,y,light,align)
   if light then white.align=align end
   self.kit.ui.normal:draw(text,x,y,light and white or align and {align=align} or nil)
@@ -62,8 +76,8 @@ end
 
 -- src/gts/gts_summary.c:176
 function Draw:plate(caption)
-  local g,kit=love.graphics,self.kit
-  g.draw(kit:layer(18,41,5))
+  local kit=self.kit
+  self:backdrop("plate")
   kit:sprite("room",42,55,168,{tick=self.tick/2})
   local y=152
   for line in self:text(caption):gmatch("[^\r\n]+") do
@@ -73,10 +87,8 @@ function Draw:plate(caption)
 end
 
 function Draw:menuPage(page)
-  local g,kit=love.graphics,self.kit
-  kit:back(4)
-  g.draw(kit:layer(16,38,4))
-  g.draw(kit:layer(16,39,4))
+  local kit=self.kit
+  self:backdrop("menu")
   self:put(self:text(39),16,10,true)
   for i,id in ipairs(page.rows) do kit:print(self:text(id),72,8+40*i,4,1,10,9,nil,4) end
   kit:sprite("main",43,128,16+40*page.at,{tick=self.tick/2})
@@ -104,9 +116,8 @@ function Draw:range(min,max)
 end
 
 function Draw:detail4(page)
-  local g,kit,mon=love.graphics,self.kit,page.mon
-  kit:back(8)
-  g.draw(kit:layer(20,28,8))
+  local g,mon=love.graphics,page.mon
+  self:backdrop("detail")
   self:put(mon.nickname or self:species(mon.species),8,8)
   self:sex(mon.gender,72,8)
   self:put(self:text(106),88,8)
@@ -127,17 +138,21 @@ function Draw:detail4(page)
     self:put(self:range(want.min,want.max),88,144)
   end
   g.setColor(1,1,1)
-  g.draw(kit:picture(mon.species,mon.form,false,mon.gender==2,mon.shiny,1,mon.pid),168,18)
+  self:portrait(mon,168,18)
+end
+
+function Draw:portrait(mon,x,y)
+  love.graphics.draw(self.kit:picture(mon.species,mon.form,false,mon.gender==2,mon.shiny,1,mon.pid),x,y)
 end
 
 -- src/gts/gts_search_result.c:488
 function Draw:counter(page)
-  local g,kit,want=love.graphics,self.kit,page.wanted
+  local g,want=love.graphics,page.wanted
   g.push()
   g.translate(0,32)
   self:lobby(page.at)
   g.pop()
-  g.draw(kit:layer(18,42,5))
+  self:backdrop("counter")
   self:put(self:text(77),8,8,true)
   self:put(self:species(want.species),16,24)
   self:sex(want.gender,89,24)
@@ -158,14 +173,15 @@ end
 -- src/gts/gts_search.c:712
 function Draw:form(page)
   local g,kit,want=love.graphics,self.kit,page.wanted
-  kit:back(3)
-  g.draw(kit:layer(14,29,3,{key=page.found and "found" or "none",at=edited(page.found and 0 or 2)}))
+  self:backdrop("form")
+  local tiles,map,pal=unpack(self.formLayer)
+  g.draw(kit:layer(tiles,map,pal,{key=page.found and "found" or "none",at=edited(page.found and 0 or 2)}))
   for i,id in ipairs({61,63,65}) do self:put(self:text(id),8,40*i-32,true) end
   if want.species then self:put(self:species(want.species),16,24) end
   if want.gender==0 then self:put(self:text(173),16,64) else self:sex(want.gender,16,64) end
   self:put(self:range(want.min,want.max),16,104)
   for i,id in ipairs({69,67,238}) do
-    kit.ui.bold:draw(self:text(id),176,40*i-16,(i>1 or page.found) and {color=white.color,shadow=white.shadow} or nil)
+    kit.ui.bold:draw(self:text(id),176,40*i-16,self.lit(i,page.found) and {color=white.color,shadow=white.shadow} or nil)
   end
   local x,y=page.at<4 and 0 or 192,page.at<4 and 40*page.at-40 or 40*page.at-128
   if not self.selector then kit:sprite("main",page.at<4 and 45 or 46,x,y,{tick=self.tick/2}) end
@@ -173,9 +189,8 @@ end
 
 -- src/gts/gts_wanted.c:555
 function Draw:offer(page)
-  local g,kit,want,mon=love.graphics,self.kit,page.wanted,page.mon
-  kit:back(1)
-  g.draw(kit:layer(12,26,1))
+  local want,mon=page.wanted,page.mon
+  self:backdrop("offer")
   self:put(self:text(101),16,24,true)
   if want.species then self:put(self:species(want.species),24,40) end
   if want.gender and want.gender>0 then self:sex(want.gender,94,40) end
@@ -212,8 +227,7 @@ function Draw:lowerScreen()
       self:selection()
     end
   else
-    self.kit:back(4)
-    love.graphics.draw(self.kit:layer(16,38,4))
+    self:backdrop("empty")
   end
   self:speech()
   self:shut(self.dark)

@@ -50,6 +50,9 @@ local ascent={{0,7},{1,7},{2,7},{3,7},{1,7},{0,5},{13,5}}
 for _=1,2 do
   for _,frame in ipairs({8,9,10,11,7}) do ascent[#ascent+1]={frame,5} end
 end
+-- Model 123, billboard table 21 actions 1 to 3 (overlay 21 +0x4f654).
+local dance={{},{},{{16,8},{17,8},{18,8},{19,8}}}
+for i=0,7 do dance[1][i+1],dance[2][i+1]={i,5},{8+i,5} end
 local function gesture(a,frames)
   for _,pair in ipairs(frames) do
     add(a,pair[2]).textureIndex = pair[1]
@@ -70,7 +73,7 @@ local emotes={[75]={50,0x678},[159]={51,0x730},[160]={52,0x731},[161]={53}}
 -- The commands that play() accepts. A few also need their own actor.
 local extra={}
 for _,cmd in ipairs({0x29,69,70,71,72,73,74,75,100,101,159,160,161,164,165,166,0xab,0xac,0xad,0xae,
-  0x9a,0xb4,181,0xb6,0xb8,0xb9,0xbb,0xbc}) do extra[cmd]=true end
+  0x9a,0xb1,0xb2,0xb3,0xb4,181,0xb6,0xb8,0xb9,0xbb,0xbc}) do extra[cmd]=true end
 function Movement.supports(cmd)
   return cmd<40 or cmd>=44 and cmd<=59 or cmd>=167 and cmd<=170 or waits[cmd-59]~=nil or cmd>=76 and cmd<=79 or extra[cmd]==true
 end
@@ -84,8 +87,9 @@ local function play(a,at)
   for _=1,32 do
     local cmd,n = r.u16(pos),r.u16(pos+2)
     if cmd==254 then return end
-    -- The escort to the Musical includes a 42-tile straight run.
-    assert(n<=64,"Invalid Black movement count")
+    -- The escort to the Musical includes a 42-tile straight run, and the
+    -- guitarist of member 106 keeps time for 140 beats.
+    assert(n<=140,"Invalid Black movement count")
     for _=1,math.max(1,n) do
       local dir = directions[cmd%4]
       if cmd>=8 and cmd<20 then add(a,cmd<12 and 16 or cmd<16 and 8 or 4,dir,true)
@@ -130,6 +134,7 @@ local function play(a,at)
           local step=add(a,1)
           step.lift,step.textureIndex=lifted[i] or 0,1
         end
+      elseif cmd>=0xb1 and cmd<=0xb3 and a.texture==124 then gesture(a,dance[cmd-0xb0])
       elseif cmd==0xab and a.texture==145 then gesture(a,tear)
       elseif cmd==0xac and a.castle and a.id==4 and a.model==163 and a.billboard==212 then
         add(a,1).cry=true
@@ -698,6 +703,37 @@ function Movement.new(field,p,name,old)
     end
   end
   return a
+end
+
+-- Join the running scene: another track, an actor or a camera move.
+function Movement:find(id)
+  if id==255 then return self.player end
+  for _,actor in ipairs(self.list) do if actor.id==id then return actor end end
+end
+
+function Movement:queue(id,at)
+  local actor=assert(self:find(id),"missing actor "..id)
+  actor.finish=math.max(actor.finish,self.time)
+  play(actor,at)
+  self.duration=math.max(self.duration,actor.finish)
+end
+
+function Movement:enter(spawn)
+  assert(not self:find(spawn.id),"actor is already here")
+  self.list[#self.list+1]={id=spawn.id,x=spawn.x,y=spawn.y,dir=spawn.dir,kind=spawn.kind,texture=spawn.texture,
+    model=spawn.model,lift=spawn.lift,script=self.player.script,track={},finish=self.time,index=1}
+end
+
+function Movement:look(at)
+  pan(self,at)
+  self.pan.start=self.time
+  self.duration=math.max(self.duration,self.time+self.pan.duration)
+end
+
+function Movement:lookBack(ticks)
+  assert(self.pan,"missing camera track")
+  self.pan.duration,self.pan.reverse,self.pan.start=ticks,true,self.time
+  self.duration=math.max(self.duration,self.time+ticks)
 end
 
 -- Commit each completed step, including steps skipped in a long tick.

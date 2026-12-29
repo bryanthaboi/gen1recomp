@@ -9,6 +9,8 @@ Room.places={{128,54},{96,55},{160,55},{64,70},{192,70},{48,102},{208,102}}
 
 local function female(self) return self.player.sprite==97 and 7 or 0 end
 
+function Room:steps(anim) return self.kit:length("room",female(self)+anim) end
+
 -- src/gts/gts_avatars.c:99
 function Room:enter()
   local room=self.room
@@ -18,7 +20,7 @@ function Room:enter()
     self:wait(2)
   until room.y==160
   room.anim,room.since=1,self.tick
-  self:wait(self.kit:length("room",female(self)+1))
+  self:wait(self:steps(1))
   room.anim,room.since=2,self.tick
   repeat
     room.y=math.max(138,room.y-2)
@@ -38,7 +40,7 @@ function Room:walkOut()
     self:wait(2)
   until room.y==160
   room.anim,room.since=6,self.tick
-  self:wait(self.kit:length("room",female(self)+6))
+  self:wait(self:steps(6))
   room.anim=0
   self:effect("leave")
   repeat
@@ -68,16 +70,23 @@ local function portrait(self,index)
   return image
 end
 
-function Room:lobby(marked)
-  local g,kit,room=love.graphics,self.kit,self.room
-  kit:back(5)
-  g.draw(kit:layer(17,40,5))
-  for i,trainer in ipairs(room.people) do
+function Room:visitor(x,y,tick)
+  self.kit:sprite("room",female(self)+self.room.anim,x,y,{tick=tick})
+end
+
+function Room:people()
+  for i,trainer in ipairs(self.room.people) do
     local at=self.places[i]
-    g.draw(portrait(self,trainer.gender==1 and 8 or 0),at[1]-16,at[2]-24)
+    love.graphics.draw(portrait(self,trainer.gender==1 and 8 or 0),at[1]-16,at[2]-24)
   end
+end
+
+function Room:lobby(marked)
+  local kit,room=self.kit,self.room
+  self:backdrop("room")
+  self:people()
   if marked then kit:sprite("room",43,self.places[marked][1],self.places[marked][2]-8,{tick=self.tick/2}) end
-  kit:sprite("room",female(self)+room.anim,128,room.y-8,{tick=(self.tick-(room.since or 0))/2})
+  self:visitor(128,room.y-8,(self.tick-(room.since or 0))/2)
 end
 
 return Room

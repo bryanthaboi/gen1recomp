@@ -49,9 +49,11 @@ local function host()
     p.liftHeight=target.liftHeight
   end
   function g:finish(answer)
-    for _=1,320 do
+    for _=1,1600 do
       if not self.script then return end
-      if Scenes.active(self.mode) then Scenes.update(self,1/60,true)
+      if Scenes.active(self.mode) then
+        if self.mode=="cutin" then self.time=self.time+1/60 end
+        Scenes.update(self,1/60,true)
       else self:resume(answer) end
     end
     error("event did not complete")

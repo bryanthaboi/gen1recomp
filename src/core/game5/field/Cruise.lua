@@ -88,6 +88,25 @@ local function load(cart,id,gender)
   return scene
 end
 
+-- Scene 16, parameters +332c and objects +294c: the small ship leaves
+-- Castelia for Liberty Garden. The pier's lamps follow the time of day.
+local function harbor(cart,period)
+  local function file(n) return cart:member("a/1/6/0",n) end
+  local camera=Binary.reader(file(248))
+  assert(camera.size==8+24*241 and camera.u32(0)==241 and camera.u32(4)==0x10100)
+  for i=8,camera.size-4,4 do assert(floor(camera.u32(i)/8388608)%256~=255) end
+  local function object(n,uv,frames,joints)
+    local bytes=file(n)
+    local obj={model=Model.new(bytes,Nitro.textures(bytes)),meshes={},frames=frames,
+      uv=Materials.textureAnimation(file(uv)),joints=joints and Joints.new(file(joints))}
+    assert(#obj.model:skin()>0 and obj.uv.frames==frames)
+    assert(not obj.joints or obj.joints.count==obj.model.count and obj.joints.frames==frames)
+    return obj
+  end
+  return {frames=241,camera=camera,focal=96/math.tan(193*math.pi/2048),fade={210,30},
+    objects={object(242,243,211),object(245,246,241,244),object(249,period<2 and 250 or 251,271)}}
+end
+
 function Cruise.available(cart)
   local ok=pcall(function()
     load(cart,2)
@@ -133,10 +152,15 @@ end
 local departure={{1,2007,117},{125,2025,117,-200},{201,1757},{269,1376,0}}
 local horns={{1350,1757},{2700,1757},{4050,1757}}
 
+-- +37dc lists the sounds of scene 16.
+local ferry={{1,2007,100},{160,2008,100,-300},{179,2007,stop=true}}
+
 function Cruise.play(g,id,ticks)
-  if (id~=1 and id~=2) or g.cruise or type(ticks)~="number" or ticks%1~=0
+  if (id~=1 and id~=2 and id~=16) or g.cruise or type(ticks)~="number" or ticks%1~=0
       or ticks<0 or ticks>5400 then return nil,"Invalid cruise scene" end
-  local ok,scene=pcall(load,g.cart,id,g.player.gender)
+  local ok,scene
+  if id==16 then ok,scene=pcall(harbor,g.cart,require("src.core.game5.Clock").period(g))
+  else ok,scene=pcall(load,g.cart,id,g.player.gender) end
   if not ok then return nil,Cruise.missing end
   local deck=id==1
   scene.mode,scene.since,scene.duration=g.mode,g.since,g.duration
@@ -150,14 +174,17 @@ function Cruise.play(g,id,ticks)
     return not scene.error and not scene.exit and g.cruise==scene
   end
   if deck then g.audio:effect(1758) end
-  for _,cue in ipairs(deck and horns or departure) do
+  for _,cue in ipairs(deck and horns or id==16 and ferry or departure) do
     if cue[1]>scene.offset then
       if not waitFor(cue[1]) then break end
-      scene.played[cue[2]]=true
-      g.audio:effect(cue[2],2^((cue[4] or 0)/768),(cue[3] or 127)/127)
+      if cue.stop then g.audio:stopEffect(cue[2])
+      else
+        scene.played[cue[2]]=true
+        g.audio:effect(cue[2],2^((cue[4] or 0)/768),(cue[3] or 127)/127)
+      end
     end
   end
-  if not scene.error and not scene.exit and g.cruise==scene then waitFor(deck and 5400 or 301) end
+  if not scene.error and not scene.exit and g.cruise==scene then waitFor(deck and 5400 or scene.frames) end
   if g.cruise~=scene then return nil,"Cruise interrupted" end
   scene.finished=not scene.error
   Cruise.release(g)
