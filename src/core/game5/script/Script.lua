@@ -136,7 +136,12 @@ local function enter(self)
   local zone=self.zone
   if self.entry=="init" then
     self.street=false
-    if self.fresh~=false then Script.resetLocal(self.g.player,zone) end
+    if self.fresh~=false then
+      local p=self.g.player
+      Script.resetLocal(p,zone)
+      if zone.id==41 then require("src.core.game5.script.Opening").resetRecovery(p) end
+      p.returnPoint=require("src.core.game5.field.ReturnPoints").forZone(zone.id) or p.returnPoint
+    end
   end
   if not zone.init then return end
   local g=self.g
@@ -181,10 +186,23 @@ end
 -- Some events grant items, move actors or set flags before the first
 -- unsupported instruction. Rewind to the interaction boundary so retrying
 -- cannot duplicate a reward or pass an unfinished objective.
-local function copy(t)
+local function copy(t,player)
   local out = {}
-  for k,v in pairs(t) do out[k] = type(v)=="table" and copy(v) or v end
+  for k,v in pairs(t) do
+    -- The adopted mod table is shared with the loader.
+    if player and k=="modData" then out[k]=v
+    else out[k] = type(v)=="table" and copy(v) or v end
+  end
   return out
+end
+
+function Script.snapshot(player)
+  return copy(player,true)
+end
+
+function Script.restore(player,before)
+  for k in pairs(player) do player[k]=nil end
+  for k,v in pairs(before) do player[k]=v end
 end
 
 local function chain(self,fn,entry)
@@ -206,7 +224,7 @@ end
 local function run(g, zone, entry, object,fn)
   local self = setmetatable({g=g, zone=zone, member=zone.init, bank=zone.text,
     entry=entry, object=object, at=0,depth=0,limit={left=4096}}, Script)
-  local player, before = g.player, copy(g.player)
+  local player, before = g.player, Script.snapshot(g.player)
   local motion,prop=g.motion,g.field and g.field.scriptProp
   local ok, err = pcall(chain,self,fn,entry)
   if g.field then g.field.scriptProp=prop end
@@ -215,8 +233,7 @@ local function run(g, zone, entry, object,fn)
     return true
   end
   while self.child do self=self.child end
-  for k in pairs(player) do player[k] = nil end
-  for k,v in pairs(before) do player[k] = v end
+  Script.restore(player,before)
   g.motion=motion
   if g.field and g.field.clearAnimation then g.field:clearAnimation() end
   g.speaker, g.textTop, g.walkScene, g.blackHold = nil, nil, nil, nil

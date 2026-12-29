@@ -25,6 +25,10 @@ the player followed the escort to the house, unlocked Gym access
 and healed at the Pokémon Center.
 See the [playtest notes](black-testing.md) for what each check covered.
 
+Enter a Pokémon Center to set where you recover after a loss. Continue
+keeps your saved recovery point. If an older save has no recovery point,
+you return home until you visit a Center.
+
 In Nimbasa Gym, stand at a platform and press **Up** to board. If a
 trainer steps out, win the battle, return to the platform and press
 **Up** again. You can save between rides. If the cars or switches

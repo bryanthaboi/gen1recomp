@@ -250,7 +250,7 @@ C[0x85] = function(s) battle(s) end
 C[0x86] = function(s) battle(s,s:value()) end
 C[0x8c] = function(s)
   assert(s.result=="lose","blackout without defeat")
-  require("src.core.game5.Story").blackout(s.g)
+  assert(require("src.core.game5.Story").blackout(s.g))
   s.done=true
 end
 C[0x8d] = function(s)

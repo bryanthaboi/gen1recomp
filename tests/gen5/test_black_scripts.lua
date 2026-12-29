@@ -188,6 +188,34 @@ do
   T.check(not game.script,"stone clock releases input")
 end
 
+do
+  local game=fixture(words(2))
+  local player,mods=game.player,{}
+  player.modData,player.returnPoint=mods,5
+  player.party[1].hp,player.inventory[17]=51,3
+  function game.field:tile() return "actor" end
+  function game:fight()
+    self.player.party[1].hp=0
+    self.player.inventory[17]=nil
+    return "lose"
+  end
+  game:event(Story.wild)
+  T.check(game.mode=="dialogue" and player.party[1].hp==51 and player.inventory[17]==3
+    and player.modData==mods and player.map=="route","blocked wild recovery restores encounter")
+  game:finish()
+  player.map,player.x,player.y="zone:41",7,12
+  player.services={objects={[player.map]={[10]={x=7,y=12,dir="up"}}}}
+  local zone={id=41,script=82,init=83}
+  function game.cart:member() return words(9,0,0) end
+  local ok,err=Script.enter(game,zone,true)
+  T.check(not ok and err and player.services.objects[player.map][10].x==7,
+    "failed recovery hook restores prior visit")
+  zone.init=nil
+  assert(Script.enter(game,zone,false))
+  T.check(player.services.objects[player.map][10],"nonfresh visit retains pose")
+  assert(Script.enter(game,zone,true))
+  T.eq(player.services.objects[player.map][10],nil,"fresh recovery resets placement")
+end
 local path=os.getenv("BLACK_ROM")
 if path then
   local file=assert(io.open(path,"rb"))
@@ -208,6 +236,44 @@ if path then
     function game.battle:heal(p) self.healed=true end
     Opening.sync(game.player)
     return game
+  end
+  -- Fresh Center entry sets the recovery point. Reloading does not
+  -- replace it, and an interrupted entry must keep the previous one.
+  for _,row in ipairs({{41,5,29},{122,10,121}}) do
+    local game=session()
+    local p=game.player
+    local center=field:mapName(row[1])
+    local zone=field:zone(center)
+    p.map,p.x,p.y,p.dir=center,7,18,"up"
+    p.returnPoint=1
+    game:event(function() assert(Script.enter(game,zone,false)) end)
+    game:finish()
+    T.eq(p.returnPoint,1,"same map preserves return point")
+    local bad={id=zone.id,init=999999}
+    local ok=Script.enter(game,bad,true)
+    T.check(not ok and p.returnPoint==1,"failed arrival restores return point")
+    game:event(function() assert(Script.enter(game,zone,true)) end)
+    game:finish()
+    T.eq(p.returnPoint,row[2],"fresh Center entry registers the interior")
+    if row[1]==41 then
+      local target=require("src.core.game5.field.ReturnPoints").blackout(field,p)
+      T.check(target and target.map==center and field:objectAt(p,7,12).id==10,
+        "checking a fresh recovery leaves the current visitor in place")
+      p.x,p.y,p.dir=7,13,"up"
+      game:event(Story.talk,"actor",7,12)
+      game:finish(true)
+      T.check(p.flags[0x169] and not field:objectAt(p,7,12),"visitor leaves before the Gym")
+    end
+    p.map,p.x,p.y,p.dir=field:mapName(row[3]),27,9,"up"
+    p.upper=true
+    game:event(function()
+      local event={g=game,result="lose"}
+      Commands[0x8c](event)
+      T.check(event.done,"loss ends the encounter")
+    end)
+    game:finish()
+    T.check(p.map==center and p.x==7 and p.y==12 and p.dir=="down"
+      and not p.upper and not p.rail and game.battle.healed,"recover at the registered Center")
   end
   local visited={}
   do

@@ -120,6 +120,7 @@ local function valid(p,field,battle,legacy)
       or not integer(p.potions,0,legacy and 1 or 999)
       or type(p.playtime)~="number" or not (p.playtime>=0 and p.playtime<math.huge)
       or p.season~=nil and not integer(p.season,1,4) then return false end
+  if p.returnPoint~=nil and not integer(p.returnPoint,1,17) then return false end
   for _,key in ipairs(switches) do
     if p[key]~=nil and not boolean(p[key]) then return false end
   end

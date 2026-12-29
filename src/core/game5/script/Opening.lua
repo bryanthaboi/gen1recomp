@@ -48,6 +48,34 @@ function Opening.landing(field,landing,z)
   return setmetatable({services=services},{__index=landing})
 end
 
+-- Member 82 e6 starts actor 10 at (9,12). Only the ordinary entrance
+-- moves him onto the recovery tile. Discard that exact previous visit's
+-- pose before a recovery visit, leaving all other actors and poses intact.
+local function returning(p)
+  if p.map~="zone:41" or p.x~=7 or p.y~=12 or p.flags and p.flags[0x169] then return end
+  local objects=p.services and p.services.objects
+  local actors=objects and objects[p.map]
+  local a=actors and actors[10]
+  if a and a.x==7 and a.y==12 and a.dir=="up" and not a.rail and not a.cut and not a.sunk then
+    return actors
+  end
+end
+
+function Opening.recovery(p)
+  local actors=returning(p)
+  if not actors then return p end
+  local projected={}
+  for id,a in pairs(actors) do if id~=10 then projected[id]=a end end
+  local objects=setmetatable({[p.map]=projected},{__index=p.services.objects})
+  local services=setmetatable({objects=objects},{__index=p.services})
+  return setmetatable({services=services},{__index=p})
+end
+
+function Opening.resetRecovery(p)
+  local actors=returning(p)
+  if actors then actors[10]=nil end
+end
+
 -- Position validation runs before restore. Older profiles recorded the
 -- DA operands from member 228 +0x14a without the resulting map variable.
 function Opening.towerSelector(p)

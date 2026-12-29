@@ -5,6 +5,7 @@ local Scenes = require("src.core.game5.Scenes")
 local Opening = require("src.core.game5.script.Opening")
 local Script = require("src.core.game5.script.Script")
 local Services = require("src.core.game5.Services")
+local ReturnPoints = require("src.core.game5.field.ReturnPoints")
 local Story = {}
 local Streets = require("src.core.game5.script.Streets")
 Story.restoreStreet,Story.clearStreet,Story.tickStreet=Streets.restore,Streets.clear,Streets.update
@@ -389,6 +390,7 @@ function Story.warp(g, target)
     changeRoom(g,target)
     if target.map=="town" and not meetMom then Scenes.field(g,"exitDoor") end
   end
+  if p.map=="home" and from~="home" then p.returnPoint=ReturnPoints.forZone(390) end
   if p.map=="home" and p.stage==1 then
     Scenes.field(g,"homeEntry")
     say(g,429,0)
@@ -457,17 +459,34 @@ function Story.warp(g, target)
 end
 
 function Story.blackout(g)
+  local p=g.player
+  local target,err=ReturnPoints.blackout(g.field,p)
+  if not target then return nil,err end
   g.field:clearAnimation()
   Streets.clear(g)
   g:say((g.text:get(37,3):gsub("{0100:1}",function() return g.player.name end)))
-  changeRoom(g,{map="home",x=6,y=6,dir="up"})
-  Script.resetLocal(g.player)
-  g.battle:heal(g.player)
-  say(g,429,13)
+  if target.map=="home" and not p.postgame then
+    changeRoom(g,target)
+    Script.resetLocal(p)
+    g.battle:heal(p)
+    say(g,429,13)
+  else
+    Story.warp(g,target)
+    if g.scriptError then return nil,g.scriptError end
+    g.battle:heal(p)
+  end
+  return true
 end
 
 function Story.wild(g, options)
-  if g:fight("wild",options)=="lose" then Story.blackout(g) end
+  local before=Script.snapshot(g.player)
+  if g:fight("wild",options)=="lose" then
+    local ok,err=Story.blackout(g)
+    if not ok then
+      Script.restore(g.player,before)
+      if g.scriptError~=err then g:say(err) end
+    end
+  end
 end
 
 local function dispatch(g,zone,event,previous)
