@@ -34,7 +34,7 @@ local function run(game,frames)
 end
 local function hold(game,...)
   for _,key in ipairs({...}) do Input:keypressed(key) end
-  run(game,10)
+  run(game,18)
   for _,key in ipairs({...}) do Input:keyreleased(key) end
 end
 

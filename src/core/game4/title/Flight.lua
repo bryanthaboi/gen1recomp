@@ -1,6 +1,6 @@
 -- HeartGold title_screen.c, TitleScreenAnim_SetCameraInitialPos and
 -- sCameraScript_HG. All tracks advance on the same 30 Hz application clock.
-local Flight = {rate=30,delay=30,duration=2340,fade=60,black=6}
+local Flight = {rate=30,delay=30,duration=2340,fade=60,black=6,idle=75,press=68}
 local sqrt,abs,floor=math.sqrt,math.abs,math.floor
 local shots={
   {180,177,301,10}, {335,-293,296,5}, {180,177,301,5}, {625,152,256,10},
@@ -45,6 +45,7 @@ function Flight.camera(tick)
 end
 
 local focal=96/math.tan(0xB60*math.pi/32768)
+Flight.focal=focal
 local function smooth(t)
   t=math.max(0,math.min(1,t))
   return t*t*(3-2*t)
@@ -78,15 +79,23 @@ function Flight.pose(model,joints,tick,camera)
   return model:skin()
 end
 
--- The prompt timer runs during the initial delay. The first visible
--- interval begins on its next wrap, followed by 30 on / 15 off.
+-- src/title_screen.c:162
+function Flight.closing(elapsed,idle,level)
+  local white=0
+  if not idle then
+    white=elapsed<8 and level(elapsed-1,5,0,16) or level(elapsed-7,12,16,0)
+  end
+  return white,level(elapsed-(idle and 58 or 61),Flight.black,0,16)
+end
+
+-- src/title_screen.c:853
 function Flight.overlay(tick,cameraTick,dual)
-  local logo=math.min(31,math.max(0,tick-Flight.delay-3))
+  local logo=math.min(31,math.max(0,tick-Flight.delay-2))
   -- Only the upper-screen logo yields to the low pass. Freeze its
   -- placement along with the camera when Start is pressed.
   local _,y=Flight.position(cameraTick or tick)
   local hide=dual and 0 or smooth((150-y)/110)
-  return logo/31*(1-hide),15-floor(math.max(0,logo-1)/2),tick>=46 and (tick-1)%45<30
+  return logo*(1-hide),15-floor(logo/2),tick>=45 and tick%45<30
 end
 
 -- src/title_screen.c:654

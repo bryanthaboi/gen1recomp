@@ -486,8 +486,8 @@ Picture and sound:
 
 - Some places on a single screen, and the cursors for the keys, are the port's own. So are RECOMP,
   the notices at closed ways and the messages about saves.
-- Lighting, outlines, the last effects of the opening, Route 33's rain and some camera moves and
-  timings are approximate. Dark specks can show round the torches of Blaine's Gym.
+- Lighting, outlines, Route 33's rain and some camera moves and timings are approximate. Dark
+  specks can show round the torches of Blaine's Gym.
 - The mix and the envelopes of instruments approximate the sound hardware of the DS.
 - Spinda's spots are missing in dress-up photos.
 - After a photo on the water you still swim.
@@ -571,7 +571,8 @@ steps a second.
 - `HallOfFame.lua`, `Credits.lua` and `hall/` end the story. `ShipVoyage.lua`,
   `TrainRide.lua` and `field/Legend/` are films.
 - `field/PC.lua` is the PC, and `boxes/` its Boxes.
-- `title/` renders the opening and the title at 30 steps a second.
+- `title/` renders the opening, whose scrolls and windows move 60 times a second, and the title at
+  30 steps a second.
 - `safari/`, `pokeathlon/` and `frontier/` hold a feature each. An event of the Pokéathlon is
   one file in `pokeathlon/events/`. `frontier/Script.lua` runs the Frontier's own script
   language, and `frontier/Fight.lua` starts its battles.
