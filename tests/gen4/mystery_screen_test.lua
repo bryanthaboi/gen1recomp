@@ -13,6 +13,14 @@ local cart=require("src.import.gen4.Cart").open(file:read("*a"))
 file:close()
 local App=require("src.core.game4.mystery.App")
 local MysteryGift=require("src.core.game4.MysteryGift")
+local GiftFeed=require("src.online.GiftFeed")
+local delay,answer=0,"ok"
+GiftFeed.fetch=function(version) return {status="pending",version=version,left=delay} end
+GiftFeed.poll=function(job)
+  if job.left>0 then job.left=job.left-1;return "pending" end
+  job.status=answer
+  return answer,answer=="ok" and MysteryGift.list or "offline"
+end
 local SaveData=require("src.core.SaveData")
 local Show=require("src.core.game4.mystery.Show")
 local Title=require("src.core.game4.Title")
@@ -193,7 +201,7 @@ do
   press("down","z")
   check(lines():match("^GET FROM"),"NO goes back")
   p.mysteryGift={received={},cards={},gifts={}}
-  for _,gift in ipairs(MysteryGift.offers(p,"friend")) do p.mysteryGift.received[tostring(gift.id)]=true end
+  for _,gift in ipairs(MysteryGift.offers(p,"friend",MysteryGift.list)) do p.mysteryGift.received[tostring(gift.id)]=true end
   press("z","z")
   eq(said(),"Searching for a gift. Please wait...","searches")
   go(300)
@@ -267,7 +275,12 @@ do
   local function wfc()
     press("z","down","down","z","z")
     go(100)
-    press("down","z","z") -- the stone is the second
+    local list=game.pc.list
+    for _=1,#list.items do
+      if list.items[list.at][1]=="The Enigma Stone!" then break end
+      press("down")
+    end
+    press("z","z")
   end
   local kept,started=p,restarts
   back()
@@ -378,6 +391,23 @@ do
   app:pointer(10,10)
   go()
   eq(game.pc,nil,"to the end")
+end
+
+-- The server answers late, or not at all.
+do
+  open()
+  delay=300
+  press("z","down","down","z","z")
+  go(200)
+  check(game.pc.waiting,"waits for the server")
+  go(150)
+  check(lines():match("^ARCEUS") or lines():match("ARCEUS/"),"and then lists what is on")
+  open()
+  delay,answer=0,"error"
+  press("z","down","down","z","z")
+  go(120)
+  eq(said(),"There were no gifts to be found.","no server, no gifts")
+  answer,game.pc="ok",nil
 end
 
 -- A list that is longer than its window, by buttons and by touch, on one screen
