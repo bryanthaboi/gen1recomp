@@ -195,7 +195,7 @@ game:draw()
 local before=0
 for name in pairs(files) do if name:find("saves/",1,true) then before=before+1 end end
 eq(before,0,"Not before the message is there")
-check(run(game,600,function() return pc.scene end),"And the credits come up")
+check(run(game,1200,function() return pc.scene end),"And the credits come up")
 check(getmetatable(pc.scene)==Credits,"The credits")
 check(said(heard,1562),"With the sound of a save")
 

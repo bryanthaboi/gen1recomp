@@ -27,6 +27,7 @@ local groups = {
 local names = {[0x6B]="dex",[0x9C]="gear",[0x11B]="bag",[0x11C]="trainerCard",
   [0x11D]="canSave",[0x11E]="optionsButton",[0x76]="towerCleared",[0x986]="saveMoney"}
 local menuSlots = {[0x11B]=3,[0x11C]=5,[0x11D]=6,[0x11E]=7}
+local icons = {[0x6A]=true,[0x6B]=true,[0x9C]=true,[0x11B]=true,[0x11C]=true,[0x11D]=true,[0x11E]=true}
 local function load(cart,map,id)
   local bank,_,text = unpack(Banks[map])
   local index = id-1
@@ -119,6 +120,11 @@ function Script:flag(id,on)
   p.flags[tostring(id)] = on
   DSHooks.flagChanged(p,id,before,on)
   if names[id] then p[names[id]]=on end
+  if on and not before and icons[id] then -- src/field/touchscreen_menu.c:739
+    self.game.lastSelection=nil
+    local events=self.game.events
+    if events and events.thread then events.menuGranted=true end
+  end
   if id==0x9C and on then p.contacts["0"]=true end
 end
 
@@ -139,7 +145,7 @@ function Script:flush(prompt)
   self.last=text
   local gear=self.pendingGear
   self.pendingGear=nil
-  local answer=coroutine.yield("text",text,prompt,gear)
+  local answer=coroutine.yield("text",text,prompt,gear,self.marks)
   -- Whoever reads can go round in a script for as long as they like.
   self.steps=0
   return answer
@@ -152,12 +158,13 @@ function Script:message(bank,index,slots)
   self:flush()
   slots=slots or self.buffers
   if not slots[1] and nameless[bank.."/"..index] then slots={""} end
-  local s=self.game.dialogue:message(bank,index,slots,true)
+  local layout={plain=true}
+  local s=self.game.dialogue:message(bank,index,slots,layout)
   if not s then
     if self.game.strict then error(("Unknown message %s/%s"):format(bank,index)) end
     print(("HeartGold missing message %s/%s"):format(bank,index))
   end
-  self.pending=s
+  self.pending,self.marks=s,layout.focus
   if self.game.onMessage then self.game:onMessage(bank,index,s) end
 end
 

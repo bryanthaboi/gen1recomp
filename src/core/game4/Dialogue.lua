@@ -23,7 +23,8 @@ end
 -- Each entry carries a 32-bit byte offset and a length in 16-bit characters.
 -- Use the bank's own header and the standard per-entry message format.
 -- As a layout, true keeps the breaks. A table also keeps the pixel a line
--- goes on at, as "\1" and a byte, and gets the alignment.
+-- goes on at, as "\1" and a byte, unless it is plain, and gets the alignment
+-- and the focus marks. With inks it keeps the colors, as "\4" and a digit.
 local breaks = {[0xe000]="\n", [0x25bc]="\r", [0x25bd]="\f"}
 local function tidy(list, from, to)
   return (table.concat(list, "", from, to):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
@@ -83,9 +84,12 @@ local function read(r, index, name, layout)
       elseif op == 0x203 and count >= 1 and not layout then
         -- The rest of a menu's line, a price for one, starts at this pixel.
         column = {after = #out, x = code(i+3)}
-      elseif op == 0x203 and count >= 1 and type(layout) == "table" then
+      elseif op == 0x203 and count >= 1 and type(layout) == "table" and not layout.plain then
         out[#out + 1] = "\1" .. string.char(code(i+3) % 256)
       elseif op == 0x205 and type(layout) == "table" then layout.align = "center"
+      elseif op == 0x200 and type(layout) == "table" then layout.focus = true -- src/render_text.c:159
+      elseif op == 0xff00 and count >= 1 and type(layout) == "table" and layout.inks and code(i+3) < 10 then
+        out[#out + 1] = "\4" .. code(i+3)
       elseif group ~= 2 and group ~= 255 then
         return nil
       end

@@ -9,12 +9,13 @@ local vertex = [[
   uniform vec3 lightRGB[4];
   uniform vec3 material[4]; // diffuse, ambient, specular, emission (RGB5)
   uniform float lightMask;
+  uniform float lightOn[4];
   varying vec3 illumination;
 
   vec3 shade(vec3 n, vec3 eye) {
     vec3 rgb = material[3];
     for (int i=0; i<4; i++) {
-      if (mod(floor(lightMask / exp2(float(i))), 2.0) > 0.5) {
+      if (lightOn[i] > 0.5) {
         float diffuse = max(0.0, -dot(n, lightDir[i]));
         float h = max(0.0, dot(n, (eye - lightDir[i]) * 0.5));
         float specular = h*h;
@@ -208,6 +209,7 @@ function Shading.bind(program, entry, kind, edges)
     local mask = entry and (part and part.lights or 1) or 0
     if mask~=lastMask then
       program:send("lightMask", mask)
+      program:send("lightOn", mask%2, math.floor(mask/2)%2, math.floor(mask/4)%2, math.floor(mask/8)%2)
       lastMask=mask
     end
     if mask>0 then

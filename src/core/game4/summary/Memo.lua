@@ -93,7 +93,7 @@ function Memo.lines(text,player,record)
   local level=record.metLevel and tostring(record.metLevel) or starter and "5" or "--"
   local eggYear,eggMonth,eggDay=date(text,record.eggDate)
   local origin=place(text,record.eggLocation)
-  local function say(id,vars) return text:message(bank,id,vars,true) or "" end
+  local function say(id,vars) return text:message(bank,id,vars,{plain=true,inks=true}) or "" end
   if record.egg then
     local id=record.fateful and (mine and record.eggLocation==ranger and 104 or 103) or mine and 101 or 102
     if not mine then eggYear,eggMonth,eggDay,origin=year,month,day,location end

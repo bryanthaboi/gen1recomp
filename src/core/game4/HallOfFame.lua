@@ -5,6 +5,7 @@ local Art = require("src.core.game4.UiArt")
 local Credits = require("src.core.game4.Credits")
 local Fade = require("src.core.game4.hall.Fade")
 local Input = require("src.core.Input")
+local TextSpeed = require("src.core.game4.TextSpeed")
 local Party = require("src.core.game4.hall.Party")
 local Profile = require("src.core.game4.Profile")
 local Records = require("src.core.game4.Records")
@@ -144,7 +145,7 @@ function HallOfFame:update(dt)
     if scene and (getmetatable(scene) ~= Credits or self.time%2 == 0) then scene:tick() end
     if self.fade and self.time%2 == 0 then self.fade:tick() end
     if self.text and self.shown < #self.text then
-      local speed = Input:isDown("b") and 180 or ({20,40,60})[self.game.player.settings[1]+1]
+      local speed = Input:isDown("b") and 180 or TextSpeed(self.game.player.settings)
       self.shown = math.min(#self.text,self.shown+speed/60)
     end
     local ok,why = coroutine.resume(self.thread,self)

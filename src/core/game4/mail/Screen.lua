@@ -7,6 +7,7 @@ local Font = require("src.core.game4.Font")
 local Dialogue = require("src.core.game4.Dialogue")
 local Hud = require("src.core.game4.Hud")
 local Input = require("src.core.Input")
+local TextSpeed = require("src.core.game4.TextSpeed")
 local Preferences = require("src.core.game4.Preferences")
 local Sound = require("src.core.game4.field.Sound")
 local Widgets = require("src.core.game4.battle.Widgets")
@@ -186,7 +187,7 @@ end
 function Screen:type(text, width, from)
   self:show(text, width)
   text, self.message.shown = self.message.text, from or 0
-  local speed = ({20,40,60})[(self.player.settings and self.player.settings[1] or 1) + 1] / rate
+  local speed = TextSpeed(self.player.settings) / rate
   while self.message.shown < #text do
     local quick = self.key == "z" or self.key == "x" or self.touch or Input:isDown("a") or Input:isDown("b")
     self.message.shown = min(#text, self.message.shown + (quick and 3 or speed))
