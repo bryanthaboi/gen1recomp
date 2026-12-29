@@ -199,7 +199,7 @@ b.begin=function(self)
   return true
 end
 probe.log={}
-g:event(function(s) s:fight("wild") end)
+g:event(function(s) s:fight("wild",{place={background=0,terrain=5}}) end)
 for _=1,300 do
   g:press("start")
   if probe.foe then break end
