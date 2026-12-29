@@ -131,21 +131,22 @@ function TitleArt.menu(cart)
 end
 
 function TitleArt.trainers(cart)
+  local pal = isSoulSilver(cart) and 31 or 30 -- src/oaks_speech.c:1165
   -- Each portrait is two vertically stacked 64x64 objects (cells 53/55).
   -- On confirmation the other half of the touch layer is replaced by tile 1.
   local out = {
-    background = Art.screen(cart, INTRO, 32, 51, 30),
-    fill = rgb(cart, INTRO, 30, 3),
-    base = rgb(cart, INTRO, 30, 12),
+    background = Art.screen(cart, INTRO, 32, 51, pal),
+    fill = rgb(cart, INTRO, pal, 3),
+    base = rgb(cart, INTRO, pal, 12),
     buttons = Art.screen(cart, INTRO, 37, 48, 33),
-    cursor = Art.screen(cart, INTRO, 42, 50, 30), -- src/oaks_speech.c:1173 and 1267
+    cursor = Art.screen(cart, INTRO, 42, 50, pal), -- src/oaks_speech.c:1173 and 1267
   }
   for i = 1, 2 do
     local index = i == 1 and 12 or 14
     out[i] = {
       portrait = Art.tiles(cart, INTRO, i == 1 and 12 or 17, i == 1 and 16 or 21, 8, 16),
-      light = Art.screen(cart, INTRO, 32, 51, 30, {mask = index}),
-      border = Art.screen(cart, INTRO, 32, 51, 30, {mask = index + 1}),
+      light = Art.screen(cart, INTRO, 32, 51, pal, {mask = index}),
+      border = Art.screen(cart, INTRO, 32, 51, pal, {mask = index + 1}),
     }
   end
   return out
