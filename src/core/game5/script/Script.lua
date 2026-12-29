@@ -102,6 +102,7 @@ function Script:common(member,entry,bank)
     depth=self.depth+1,limit=self.limit},Script)
   self.child=child
   execute(child,entry,member,bank)
+  if child.done and child.result=="lose" then self.done=true end
   self.child=nil
 end
 
@@ -124,6 +125,11 @@ local function enter(self)
   if self.entry~="condition" then
     if hooks[2] then execute(self,hooks[2]) end
     if hooks[4] then execute(self,hooks[4]) end
+    -- A warp may land directly on an event rectangle, before the next
+    -- player-controlled step. Resolve it after the map's object setup.
+    local p=g.player
+    local trigger=g.field.triggerAt and g.field:triggerAt(p,p.x,p.y)
+    if trigger then return execute(self,trigger.script) end
   end
   if not hooks[1] then return end
   self.member,self.op,self.entry=zone.init,nil,"init"

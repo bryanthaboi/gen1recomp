@@ -43,6 +43,7 @@ local function play(a,at)
       if cmd>=8 and cmd<20 then add(a,cmd<12 and 16 or cmd<16 and 8 or 4,dir,true)
       elseif cmd>=76 and cmd<=79 then add(a,6,dir,true)
       elseif cmd>=28 and cmd<=35 then add(a,8,dir)
+      elseif cmd>=48 and cmd<=51 then add(a,8,dir)
       elseif cmd<4 then add(a,1,dir)
       elseif cmd>=61 and cmd<=65 then add(a,2^(cmd-60))
       elseif cmd==69 then add(a,1,nil,false,true)
@@ -491,8 +492,7 @@ function Movement.new(field,p,name,old)
   if scripted then
     local byId={[255]=a.player}
     for _,actor in ipairs(a.list) do byId[actor.id]=actor end
-    if name.spawn then
-      assert(not byId[name.spawn.id],"duplicate script actor")
+    if name.spawn and not byId[name.spawn.id] then
       a.list[#a.list+1]=clone(name.spawn)
     end
     if name.pan then pan(a,name.pan,script) end
@@ -502,9 +502,20 @@ function Movement.new(field,p,name,old)
     end
     if name.door then
       a.doorTime,a.doorX,a.doorY=0,name.door.x,name.door.y
+      if name.door.close then a.doorTime,a.doorClose=-doorTicks,0 end
       a.player.finish=doorTicks
     end
     for _,command in ipairs(name.commands) do
+      if not byId[command.id] and p.map=="zone:7" then
+        -- The field draws each curtain as one wide model. Retain its
+        -- scripted track for timing without also rendering an NPC.
+        local gate=field:zone(p.map).actors[command.id]
+        if gate and gate.model==185 then
+          local track=clone(gate)
+          track.hidden=true
+          byId[command.id],a.list[#a.list+1]=track,track
+        end
+      end
       local actor=assert(byId[command.id],"missing actor "..command.id)
       if command.at then play(actor,command.at)
       elseif command.walk then walk(actor,command.dir,command.walk)

@@ -39,6 +39,9 @@ function Opening.sync(p)
   if p.stage>=5 then -- Route 1, member 634
     init(0x407c,1)
     set(0x1fc)
+    if not p.flags[0x21a] then set(0x21b) end
+    if (p.vars[0x4082] or 0)<5 then set(0x212) end
+    if (p.vars[0x4088] or 0)==0 then set(0x21c) end
   end
   return p
 end

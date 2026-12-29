@@ -14,10 +14,12 @@ local function words(...)
 end
 local function host()
   local g={time=0,player={stage=5,flags={},vars={},party={{id=495}},starter=495,
-    map="route",name="A",x=788,y=678,dir="up",townMap=true},events={},field={},audio={}}
+    map="route",name="A",x=788,y=678,dir="up",townMap=true,inventory={},badges={},potions=0,balls=5},events={},field={},audio={}}
   function g.field:clearAnimation() end
   function g.audio:effect() end
   function g.audio:effectPlaying() return false end
+  function g.audio:cry(id) self.lastCry=id end
+  function g.audio:cryPlaying() return false end
   function g.audio:fadeMusic() end
   function g:music(id) self.song=id end
   function g.audio:fanfare() end
@@ -117,7 +119,8 @@ if path then
       game.lines[#game.lines+1]=bank.."."..id
       return text:get(bank,id,story)
     end}
-    game.battle={name=function(_,id) return text:get(70,id,false) end}
+    game.battle={name=function(_,id) return text:get(70,id,false) end,
+      data=require("src.core.game5.battle.Data").new(cart)}
     function game.battle:heal(p) self.healed=true end
     Opening.sync(game.player)
     return game
@@ -146,6 +149,29 @@ if path then
   T.eq(declined.player.vars[0x407c],1,"declining leaves objective open")
   T.eq(declined.player.y,679,"movement backs away")
   T.eq(table.concat(declined.lines,","),"349.16,349.17","decline dialogue")
+  for _,sight in ipairs({true,false}) do
+    local game=session()
+    local p=game.player
+    p.map,p.x,p.y,p.dir="zone:319",754,sight and 637 or 634,"up"
+    p.party[1].hp=8
+    local count=0
+    function game:fight(kind,options)
+      count=count+1
+      T.eq(options.trainerId,1,"trainer from object script")
+      return "win"
+    end
+    if sight then T.check(Story.step(game),"trainer sight")
+    else game:event(Story.talk,"actor",754,633) end
+    game:finish()
+    T.eq(game.scriptError,nil,"trainer encounter")
+    T.check(p.defeatedTrainers and p.defeatedTrainers[1],"trainer flag sight="..tostring(sight).." battles="..count)
+    T.check(not Story.step(game),"no automatic repeat")
+    game:finish()
+    game:event(Story.talk,"actor",754,633)
+    game:finish()
+    T.eq(game.scriptError,nil,"defeated trainer talk")
+    T.eq(count,1,"battle once")
+  end
   for i=1,6 do
     local game=session()
     local p=game.player
@@ -220,6 +246,73 @@ if path then
           game:finish()
           T.eq(game.scriptError,nil,"rival event")
           T.eq(p.vars[0x407d],2,"rival defeated")
+          p.map,p.x,p.y,p.dir="zone:15",9,3,"up"
+          function game:fight(kind,options)
+            T.eq(options.trainerId,287,"school opponent by starter")
+            return "win"
+          end
+          game:event(Story.talk,"actor",9,2)
+          game:finish(true)
+          T.eq(game.scriptError,nil,"school event")
+          T.check(p.flags[0x21a] and not p.flags[0x21b] and p.flags[0xc0],"school opens leader interaction")
+          T.eq(p.inventory[155],3,"school reward")
+          p.map,p.x,p.y,p.dir="zone:6",788,588,"up"
+          game:event(Story.talk,"actor",788,587)
+          game:finish()
+          T.eq(game.scriptError,nil,"Gym door")
+          T.check(p.flags[0x21b],"leader cleared Gym door")
+          local gym=assert(field:warp(p,7,0))
+          game:event(Story.warp,gym)
+          game:finish()
+          T.eq(game.scriptError,nil,"Gym entry scripts")
+          T.eq(p.map,"zone:7","Gym map")
+          T.eq(p.vars[0x4082],1,"warp landing starts guide without backtracking")
+          for _,step in ipairs({{9,36,1},{15,36,2},{9,26,3},{12,16,4},{12,6,5}}) do
+            p.x,p.y,p.dir=step[1],step[2],"up"
+            T.check(Story.step(game),"Gym trigger at "..p.y)
+            game:finish()
+            T.eq(game.scriptError,nil,"Gym step "..p.y)
+            T.eq(p.vars[0x4082],step[3],"puzzle stage")
+          end
+          T.eq(p.inventory[30],1,"Gym guide reward")
+          function game:fight(kind,options)
+            T.eq(options.trainerId,11,"Gym opponent")
+            return "win"
+          end
+          p.x,p.y,p.dir=12,4,"up"
+          game:event(Story.talk,"actor",12,3)
+          game:finish()
+          T.eq(game.scriptError,nil,"Gym battle and award")
+          T.check(p.badges[1] and p.inventory[410]==1,"badge and TM")
+          game:event(Story.warp,assert(field:warp(p,6,5)))
+          game:finish()
+          T.eq(game.scriptError,nil,"escort after badge")
+          T.eq(p.map,"zone:10","chained warps")
+          T.eq(p.inventory[420],1,"machine granted by lab")
+          T.eq(p.vars[0x4094],1,"next field objective")
+          T.eq(p.services.objects["zone:9"][2].x,5,"actor moved away from return warp")
+          T.check(p.flags[541],"escort hidden before return")
+          game:event(Story.warp,assert(field:warp(p,152,2)))
+          game:finish()
+          T.eq(game.scriptError,nil,"Dreamyard arrival")
+          local foes={}
+          function game:fight(kind,options)
+            foes[#foes+1]=options.trainerId
+            return "win"
+          end
+          for _,step in ipairs({{23,26,2},{25,23,3},{27,14,4}}) do
+            p.x,p.y,p.dir=step[1],step[2],"up"
+            T.check(Story.step(game),"Dreamyard trigger "..step[3])
+            game:finish()
+            T.eq(game.scriptError,nil,"Dreamyard script")
+            T.eq(p.vars[0x4094],step[3],"Dreamyard order")
+          end
+          T.same(foes,{293,308},"Dreamyard opponents")
+          p.map,p.x,p.y,p.dir="zone:10",11,7,"down"
+          game:event(Story.talk,"actor",11,8)
+          game:finish(true)
+          T.eq(game.scriptError,nil,"lab handoff")
+          T.check(p.cgear and p.vars[0x4094]==5,"offline gear")
         end
       end
     end

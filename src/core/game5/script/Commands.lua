@@ -13,8 +13,8 @@ local conditions = {
   function(a,b) return a<=b end,
   function(a,b) return a>=b end,
   function(a,b) return a~=b end,
-  function(a,b) return a~=0 and b~=0 end,
   function(a,b) return a~=0 or b~=0 end,
+  function(a,b) return a~=0 and b~=0 end,
 }
 local function test(op,a,b)
   return assert(conditions[op],"unsupported comparison "..op)(a,b)
@@ -62,7 +62,8 @@ C[0x30] = function(s) s.g.field:clearAnimation() end
 
 local function message(s,id,system)
   local text=s.g.text:get(s.bank,id,true)
-  local prompt=s.pc+2<=s.r.size and s.r.u16(s.pc)==0x47
+  local nextOp=s.pc+2<=s.r.size and s.r.u16(s.pc)
+  local prompt=nextOp==0x47 or nextOp==0xb2
   text=text:gsub("{(%x+):(%d+)}",function(kind,key)
     if kind=="be01" then return "\f" end
     if kind=="be00" then return "\n" end
@@ -121,6 +122,13 @@ C[0x47] = function(s)
   s.prompt=nil
 end
 C[0x4c] = function(s) s.slots[s:byte()]=s.g.player.name end
+C[0x4d] = function(s) s.slots[s:byte()]=s.g.text:get(279,s:value()):gsub("{.-}","") end
+C[0x50] = function(s)
+  local key,id=s:byte(),s:value()
+  local machine=require("src.core.game5.Inventory").info(s.g.cart,id).machine
+  s.slots[key]=s.g.battle.data:move(assert(machine,"missing machine")).name
+end
+C[0x56] = function(s) s.slots[s:byte()]=s.g.text:get(199,s:value()) end
 C[0x57] = function(s) s.slots[s:byte()]=s.g.battle:name(s:value()) end
 C[0x5c] = function(s)
   local key,n,width=s:byte(),s:value(),s:word()
@@ -186,20 +194,47 @@ C[0xa8] = function(s)
 end
 C[0xa9] = function(s) s.g.audio:fanfare(s:value()) end
 C[0xaa] = function(s) Scenes.waitFanfare(s.g) end
+C[0xab] = function(s) s.g.audio:cry(s:value(),s:word()) end
+C[0xac] = function(s)
+  for _=1,600 do
+    if not s.g.audio:cryPlaying() then return end
+    Scenes.timed(s.g,"wipe",1/60)
+  end
+  error("cry wait timed out")
+end
+C[0xb2] = function(s)
+  s:word()
+  s:word()
+  local initial,dest=s:byte(),s:word()
+  s.menu={default=initial,dest=dest}
+end
+C[0xaf] = function(s)
+  local id,hint,value=s:word(),s:word(),s:word()
+  assert(s.menu and #s.menu<32,"unexpected menu option")
+  s.menu[#s.menu+1]={label=s.g.text:get(s.bank,id,true),value=value}
+end
+C[0xb0] = function(s)
+  local m=s.menu
+  assert(m and #m==2 and m[1].label=="Yes" and m[2].label=="No","unsupported choice menu")
+  local answer=s.g:ask(assert(s.prompt,"menu without prompt"),m.default==1)
+  s:write(m.dest,m[answer and 1 or 2].value)
+  s.prompt,s.menu=nil,nil
+end
 C[0xb3] = function(s)
   local screens,from,to,speed=s:word(),s:word(),s:word(),s:word()
-  assert(screens==3 and from<=16 and to<=16 and speed>0,"unsupported brightness")
+  assert((screens==3 or screens==12) and from<=16 and to<=16 and speed>0,"unsupported brightness")
+  s.white=screens==12
   s.fadeTicks=math.max(1,math.ceil(math.abs(to-from)/speed))
   s.darken=to>from
 end
 C[0xb4] = function(s)
   assert(s.fadeTicks,"wait without brightness")
   if s.darken then
-    Scenes.cover(s.g,"field",s.fadeTicks)
-    s.g.blackHold=true
+    Scenes.cover(s.g,"field",s.fadeTicks,s.white)
+    s.g.blackHold=s.white and "white" or true
   else
     s.g.blackHold=nil
-    Scenes.reveal(s.g,s.fadeTicks)
+    Scenes.reveal(s.g,s.fadeTicks,s.white)
     Scenes.timed(s.g,"wipe",s.fadeTicks/60)
   end
   s.fadeTicks=nil
@@ -217,8 +252,12 @@ end
 C[0xbe] = C[0xc2]
 C[0x103] = function(s)
   local dest,mode=s:word(),s:word()
-  assert(mode==0,"unsupported party count")
-  s:write(dest,#s.g.player.party)
+  assert(mode<=2,"unsupported party count")
+  local count=0
+  for _,mon in ipairs(s.g.player.party) do
+    if mode==0 or not mon.egg and (mode==1 or mon.hp>0) then count=count+1 end
+  end
+  s:write(dest,count)
 end
 
 -- The six field calls live in interface banks 192..197. Dialogue uses the
@@ -245,4 +284,7 @@ C[0x1b1] = function(s)
 end
 
 require("src.core.game5.script.FieldCommands")(C)
+require("src.core.game5.script.Trainers").install(C)
+require("src.core.game5.script.Gym")(C)
+require("src.core.game5.script.Rewards").install(C)
 return C

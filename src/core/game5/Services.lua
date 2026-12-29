@@ -94,7 +94,7 @@ function Services.fly(g,id)
   local map=g.field:mapName(id)
   local z=g.field:zone(map)
   if not from or not from.matrix.owners or not destination(g.field,z) then return false end
-  local landing={map=map,x=z.x,y=z.y,dir="down",stage=p.stage,flags=p.flags,vars=p.vars,townMap=p.townMap}
+  local landing={map=map,x=z.x,y=z.y,dir="down",stage=p.stage,flags=p.flags,vars=p.vars,townMap=p.townMap,services=p.services}
   local tile=g.field:tile(landing,z.x,z.y)
   if tile~="floor" and tile~="grass" then return false end
   g:place(landing)
@@ -260,9 +260,9 @@ function Services.interact(g,kind,x,y)
   elseif obj and obj.model==77 and field:zone(p.map).area==211 then
     require("src.core.game5.Apps").shop(g)
   elseif obj and obj.script==2201 then care(g)
-  elseif obj and obj.script==10000 and obj.model==8195 then
+  elseif obj and obj.script==10004 and obj.model==108 then
     if move(g,15) then object(g,obj).cut=true end
-  elseif obj and obj.script==10000 and obj.model==8197 then
+  elseif obj and obj.script==10000 and (obj.model==8195 or obj.model==8197) then
     push(g,obj,dx,dy)
   elseif not obj and (attr==68 or attr==63) then
     local s=state(p)
@@ -270,7 +270,8 @@ function Services.interact(g,kind,x,y)
     if attr==68 then tx,ty=x+dx,y+dy end
     local target=field:attribute(p,tx,ty)
     if field:objectAt(p,tx,ty) then return true end
-    if s.surf==p.map and field:tile(p,tx,ty)=="floor" and target~=63 then
+    local tile=field:tile(p,tx,ty)
+    if s.surf==p.map and (tile=="floor" or tile=="grass") and target~=63 then
       p.x,p.y,s.surf=tx,ty,nil
     elseif not s.surf and target==63 and move(g,57) then
       p.x,p.y,s.surf=tx,ty,p.map

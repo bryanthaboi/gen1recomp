@@ -6,8 +6,8 @@ local function verify()
   local field = require("src.core.game5.Field").new(cart)
   local color = love.graphics.newCanvas(256,192)
   local depth = love.graphics.newCanvas(256,192,{format="depth24",readable=false})
-  local function render(map,x,y,season)
-    local p={map=map,x=x,y=y,stage=map=="bedroom" and 0 or 5,dir="down",season=season or 1}
+  local function render(map,x,y,season,progress)
+    local p={map=map,x=x,y=y,vars={[0x4082]=progress},stage=map=="bedroom" and 0 or 5,dir="down",season=season or 1}
     love.graphics.setCanvas({color,depthstencil=depth})
     love.graphics.clear(0,0,0,1,0,1)
     field:draw(p,0)
@@ -35,6 +35,7 @@ local function verify()
   assert(render("zone:397",796,658)~=render("zone:398",7,18))
   assert(render("zone:394",6,9)~=render("zone:395",7,2))
   assert(render("zone:399",7,9)~=render("zone:400",7,2))
+  assert(render("zone:7",12,36,1,1)~=render("zone:7",12,36,1,2),"gym curtain opens")
   assert(not field.lastError,field.lastError)
   assert(not package.loaded["src.core.game5.native.Client"])
 end

@@ -161,7 +161,22 @@ function Field:playerPoint(p)
   return 128+size*(p.x-x)*16,96+size*(z*s-2*c-10)
 end
 
+-- Zone 7's three curtain actors mark the left end of each seven-tile
+-- gap. Script 14 advances the puzzle variable only on the correct switch.
+function Field:curtains(p)
+  if p.map~="zone:7" then return end
+  local progress=p.vars and p.vars[0x4082] or 0
+  local z=self:zone(p.map)
+  local gates={}
+  for id=4,6 do
+    local actor=z.actors[id]
+    if actor and actor.model==185 and progress<id-2 then gates[#gates+1]=actor end
+  end
+  return gates
+end
+
 local function visible(p,a)
+  if p.map=="zone:7" and a.model==185 then return false end
   return a.flag==0 or not (p.flags and p.flags[a.flag])
 end
 
@@ -252,7 +267,7 @@ local function terrain(block,x,y)
   local pos = block.grid+(x%32+y%32*32)*8
   local attr,flags = block.r.u16(pos+4),block.r.u16(pos+6)
   if flags%2==1 or attr>=61 and attr<=68 then return "wall" end
-  return attr==4 and "grass" or "floor"
+  return (attr==4 or attr==6) and "grass" or "floor"
 end
 
 function Field:attribute(p,x,y)
@@ -277,7 +292,7 @@ function Field:warp(p,zone,anchor)
   elseif dir=="down" then y=target.y+h
   elseif dir=="left" then x=target.x-1
   else x=target.x+w end
-  local landing = {map=map,stage=p.stage,flags=p.flags,vars=p.vars,townMap=p.townMap}
+  local landing = setmetatable({map=map,x=x,y=y},{__index=p})
   local index,owner = self:cell(landing,floor(x/32),floor(y/32))
   if owner~=zone or terrain(self:block(index),x,y)=="wall" then return nil,"Blocked Black warp landing" end
   local obj = self:objectAt(landing,x,y)
@@ -296,7 +311,7 @@ function Field:tile(p,x,y)
   local kind = terrain(block,x,y)
   if map~=p.map then
     if kind=="wall" or z.matrix~=self:zone(p.map).matrix then return "wall" end
-    local dest = {map=map,stage=p.stage,townMap=p.townMap,flags=p.flags,vars=p.vars}
+    local dest = setmetatable({map=map,x=x,y=y},{__index=p})
     if self:objectAt(dest,x,y) then return "wall" end
     local dir = floor(p.x/32)~=floor(x/32) and (x>p.x and "right" or "left")
       or (y>p.y and "down" or "up")
@@ -305,6 +320,12 @@ function Field:tile(p,x,y)
   -- Nuvema's group event begins three steps before the matrix seam.
   if map=="town" and p.stage==4 and p.townMap and y==739 and x>=786 and x<=791 then
     return {map="route",x=788,y=732,dir="right"}
+  end
+  local curtains=self:curtains(p)
+  if curtains then
+    for _,a in ipairs(curtains) do
+      if y==a.y and x>=a.x and x<a.x+7 then return "wall" end
+    end
   end
   local obj = self:objectAt(p,x,y)
   if obj and obj.kind~="sign" then return obj.kind end

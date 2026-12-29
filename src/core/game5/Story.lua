@@ -475,7 +475,7 @@ local backward={up={0,1},down={0,-1},left={1,0},right={-1,0}}
 function Story.step(g)
   local p,field=g.player,g.field
   if p.stage<5 or not field.triggerAt then return false end
-  local trigger=field:triggerAt(p,p.x,p.y)
+  local trigger=field:triggerAt(p,p.x,p.y) or require("src.core.game5.script.Trainers").spotted(g)
   if not trigger then return false end
   local d=backward[p.dir]
   g:event(dispatch,field:zone(p.map),trigger,{map=p.map,x=p.x+d[1],y=p.y+d[2],dir=p.dir})
@@ -499,8 +499,7 @@ function Story.talk(g, kind, x, y)
   end
   if g.field.objectAt and (kind=="actor" or kind=="sign" or kind=="local") then
     local obj=g.field:objectAt(p,x,y)
-    -- The opening's potion handoff uses the supplied common item routine.
-    if obj and obj.script and obj.script>0 and not (p.map=="route" and obj.script==2) then
+    if obj and obj.script and obj.script>0 then
       return dispatch(g,g.field:zone(p.map),obj)
     end
   end

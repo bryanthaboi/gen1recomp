@@ -246,6 +246,20 @@ function Scene.tint(window,alpha)
   else g.setColor(1,1,1,alpha) end
 end
 
+-- Model 185 is a trigger marker with no billboard of its own. Draw a
+-- pleated barrier over the exact floor cells closed by the field script.
+local function curtain()
+  local vertices={}
+  for i=0,28 do
+    local t=i%2
+    local x=i*4-8
+    for _,h in ipairs({0,28}) do
+      vertices[#vertices+1]={x,h,t*2,0,0,0.42+t*0.36,0.08+t*0.06,0.14+t*0.09,1}
+    end
+  end
+  return g.newMesh(format,vertices,"strip","static")
+end
+
 function Scene:draw(p,time,ox,oy,stepDuration)
   local season = p.season or self.season or (os.date("*t").month-1)%4+1
   local zone = self.field:zone(p.map)
@@ -317,6 +331,15 @@ function Scene:draw(p,time,ox,oy,stepDuration)
   end
   g.setColor(1,1,1,1)
   g.setMeshCullMode("none")
+  local gates=self.field:curtains(p)
+  if gates and #gates>0 then
+    self.curtain=self.curtain or curtain()
+    shader:send("turn",{1,0})
+    for _,a in ipairs(gates) do
+      shader:send("offset",{(a.x-x)*16,0,(a.y-y)*16})
+      g.draw(self.curtain)
+    end
+  end
   shader:send("actor",true)
   shader:send("raise",0)
   if p.map~=self.grassMap or p.stage~=self.grassStage then

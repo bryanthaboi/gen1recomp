@@ -68,4 +68,26 @@ local calls=0
 game.field={tile=function() calls=calls+1 return "floor" end}
 local far=Route.plan(game,{x=10000,y=30000})
 T.check(far.short and calls<=4*4096,"bounded search on open map")
+local rom=os.getenv("BLACK_ROM")
+if rom then
+  local file=assert(io.open(rom,"rb"))
+  local field=Field.new(require("src.import.gen5.Cart").open(file:read("*a")))
+  file:close()
+  local stairs={map="zone:10",stage=5,x=11,y=7,flags={[541]=true}}
+  T.eq(field:tile(stairs,10,2),"wall","blocking occupant on return stairs")
+  stairs.services={objects={["zone:9"]={[2]={x=5,y=3,dir="down"},[3]={x=7,y=2,dir="down"}}}}
+  T.same(field:tile(stairs,10,2),{map="zone:9",x=7,y=2,dir="left"},"stair uses saved actor placement")
+  stairs.flags[541]=nil
+  T.eq(field:tile(stairs,10,2),"wall","visible second occupant blocks stairs")
+  local player={map="zone:7",stage=5,vars={}}
+  for row=1,3 do
+    local y=44-10*row
+    for x=9,15 do
+      player.vars[0x4082]=row
+      T.eq(field:tile(player,x,y),"wall","curtain closed")
+      player.vars[0x4082]=row+1
+      T.eq(field:tile(player,x,y),"floor","curtain open")
+    end
+  end
+end
 T.finish("Black field matrices and events")

@@ -23,7 +23,7 @@ function Scenes.reveal(g,ticks,white)
 end
 
 function Scenes.brightness(g)
-  if g.blackHold then return false,1 end
+  if g.blackHold then return g.blackHold=="white",1 end
   if g.cover then
     return g.cover.white,math.min(16,math.floor((g.time-g.since)*16/g.cover.fade+1e-6))/16
   end

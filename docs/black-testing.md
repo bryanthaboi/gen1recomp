@@ -2,9 +2,8 @@
 
 ## Lua verification on 29 December 2026
 
-These checks used the supplied English IRBO cartridge. The normal launcher
-and `--game=black` selected the Lua session. No compiled Black game library
-or separate process was available to the tests.
+These checks used the supplied English IRBO cartridge. They exercised
+both the launcher and the `--game=black` shortcut.
 
 * **LÖVE 11.5 in a muted Linux guest.** The tested build imported
   67 required cache files. Later imports add optional activity archives.
@@ -17,12 +16,18 @@ or separate process was available to the tests.
   title cry loaded. These checks do not establish image accuracy or
   audible playback on a device.
 * **LuaJIT with simulated LÖVE services.** Keyboard runs with all three
-  starters passed the opening, Route 1 catch, save and Continue. A
-  continuation from the earned Snivy save visited Accumula's Pokémon
-  Center, won the plaza battle, reloaded and reached Route 2. This
-  run also verified the Route 2 call and saved the Running Shoes. It
-  did not test either credits sequence or postgame play.
-* **Focused fixtures.** Tests cover damaged and future Lua slots, legacy
+  starters passed the opening, Route 1 catch, save and Continue. A fresh
+  Snivy run continued through Accumula, recovered from a blackout,
+  won the rematch and received the Running Shoes on Route 2. It fought
+  trainers, solved the Striaton Gym switches and earned the first badge.
+  After teaching Cut from HM01, the player left the lab, cleared the
+  Dreamyard battles and returned for the C-Gear. Quick saves and reloads
+  preserved the badge and story progress. A separate Continue check
+  confirmed that the downstairs exit stayed open after loading the lab save.
+* **Known limit.** The next route check stopped on entry to Route 3 at
+  script 642, entry 21, command `0x00E0`. Later badges, credits and
+  postgame progression remain unverified.
+* **Focused fixtures.** Tests cover damaged and future save slots, legacy
   conversion, short writes and refusal of raw cartridge import and export.
   Field geometry, individual scripts, trainer records, menu screens and
   battle rules can also be exercised separately. A reachable tile or
@@ -48,7 +53,10 @@ HG_ORB_GAME=black bash scripts/heartgold-orb/orb.sh run lua-boot -- bash -ec '
 Check the exit status and the final `PASS Black Lua smoke` line. For
 isolated import, event or persistence checks substitute `test_black_cache.lua`,
 `test_black_scripts.lua` or `test_black_persistence.lua` in the first
-command. Follow [job cleanup](heartgold-orbstack.md#status-logs-results-and-stopping-jobs)
+command. To check the first badge through the C-Gear, substitute
+`test_black_progress.lua`. It starts a fresh game when
+`BLACK_LUA_CHECKPOINT` is unset and keeps saves in memory.
+Follow [job cleanup](heartgold-orbstack.md#status-logs-results-and-stopping-jobs)
 using `HG_ORB_GAME=black` and the Black output directory.
 
 ## Historical compatibility runs

@@ -39,9 +39,30 @@ return function(C)
   end
   C[0x6d]=function(s)
     local id,x,height,y,dir=s:value(),s:value(),s:value(),s:value(),s:word()
-    assert(facing[dir] and height==0,"unsupported actor placement")
+    assert(facing[dir] and height<=1,"unsupported actor placement")
+    if id~=255 then
+      local actor=assert(s.zone.actors[id],"unknown actor")
+      local p=s.g.player
+      if actor.flag~=0 and p.flags[actor.flag] then
+        p.services=p.services or {visited={},claimed={},care={},objects={}}
+        local maps=p.services.objects
+        maps[p.map]=maps[p.map] or {}
+        maps[p.map][id]={x=x,y=y,dir=facing[dir]}
+        return
+      end
+    end
     Scenes.field(s.g,{script=s.r,commands={{id=id,x=x,y=y,dir=facing[dir]}}})
     commit(s,id)
+  end
+  C[0x6b]=function(s)
+    local id=s:value()
+    for _,a in ipairs(s.g.field:actors(s.g.player)) do
+      if a.id==id then
+        Scenes.field(s.g,{script=s.r,commands={},spawn=a})
+        return
+      end
+    end
+    error("missing spawn actor "..id)
   end
   C[0x6e]=function(s) s:write(s:word(),dirs[s.g.player.dir]) end
   C[0x127]=function(s)
@@ -51,11 +72,16 @@ return function(C)
     s:write(dest,1)
   end
   C[0x129]=function(s)
-    assert(s:value()==1 and s.door and s:word()==0,"unsupported door motion")
-    s.g.audio:effect(1669)
+    local handle,mode=s:value(),s:word()
+    assert(handle==1 and s.door and mode<=1,"unsupported door motion")
+    s.g.audio:effect(mode==0 and 1669 or 1670)
+    s.door.close=mode==1
     Scenes.field(s.g,{script=s.r,commands={},door=s.door})
   end
   C[0x12a]=function(s)
+    assert(s:value()==1 and s.door,"unknown door")
+  end
+  C[0x128]=function(s)
     assert(s:value()==1 and s.door,"unknown door")
     s.door=nil
   end
@@ -67,6 +93,7 @@ return function(C)
     s.pc=s.pc+22
   end
   C[0x144]=function(s) s.reverse=s:word() end
+  C[0x147]=C[0x144]
   C[0x145]=animate
   C[0x142]=function(s) s.cameraAttached=true end
   C[0xda]=function(s)
@@ -77,6 +104,21 @@ return function(C)
   end
   C[0xe1]=function(s) s:write(s:word(),s.g.player.gender=="girl" and 1 or 0) end
   C[0xe3]=function(s) s.g.player.runningShoes=true end
+  C[0xe7]=function(s)
+    local page=s:value()
+    local p=s.g.player
+    p.unlockedPages=p.unlockedPages or {}
+    p.unlockedPages[page]=true
+  end
+  -- The local session has no live wireless transport. The script owns
+  -- the unavailable-connection branch and still grants the offline gear.
+  C[0x13b]=function(s) s:write(s:word(),s.g.wirelessAvailable and 1 or 0) end
+  C[0x19b]=function(s) s.g.player.cgearActive=s:word()==1 end
+  C[0x19e]=function(s)
+    local state=s:word()
+    assert(state<=1,"unsupported C-Gear mode")
+    if state==1 then s.g.player.cgear=true end
+  end
   C[0x140]=function(s)
     local pose=s.g.field:pose(s.g.player)
     if pose then pose.pan=nil end

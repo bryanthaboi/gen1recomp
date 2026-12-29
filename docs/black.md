@@ -1,20 +1,20 @@
 # Pokémon Black | Unova
 
-Black opens in Lua by default. **Lua (incomplete)** in the window title
-identifies this version. All three starters have passed automated checks
+Black is incomplete. All three starters have passed automated checks
 through both rival battles, the Route 1 catching lesson, a catch, a field
-save and Continue. A separate run reached Route 2.
+save and Continue. A Snivy run also earned the first Gym badge,
+used Cut in the Dreamyard and saved and reloaded after receiving the
+C-Gear. An unsupported event blocks progress into Route 3 in this build.
 See the [playtest notes](black-testing.md) for what each run covered.
 A complete story run, both credits sequences and postgame progression
-remain unverified in Lua.
+remain unverified.
 
 ## Build from source
 
 Run LÖVE 11.5 in the checkout. Choose **Games → Black**, select your
 untrimmed 256 MiB English USA/Europe IRBO `.nds` file and press the
 cartridge after import. The [manifest](../tools/rom_manifest_black.json)
-identifies the supported revision. The standard Lua path needs no
-separate Black executable or library.
+identifies the supported revision.
 
 ```sh
 love . --game=black --rom="/path/to/Black.nds"
