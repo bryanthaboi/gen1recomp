@@ -170,10 +170,10 @@ local function drawControls(g, stage, fullBottom)
       label(g.small, "Spotlight: " .. tostring(stage.window.left), 246, 52, "right", readyColor)
     end
     label(g.small, "Props (" .. #equipped .. "):", 10, 70, "left", dim)
-    local y = 84
-    for i = 1, math.min(3, #equipped) do
-      label(g.small, "- " .. trim(g.small, equipped[i], 228), 14, y, "left", white)
-      y = y + 13
+    local rows = math.max(3, math.ceil(#equipped / 2))
+    for i, name in ipairs(equipped) do
+      label(g.small, "- " .. trim(g.small, name, 108), i <= rows and 14 or 132,
+        84 + (i - 1) % rows * (rows > 3 and 10 or 13), "left", white)
     end
   else
     drawProgress(lg, stage, 4)

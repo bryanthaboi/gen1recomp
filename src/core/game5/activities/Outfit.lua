@@ -1,13 +1,11 @@
 -- IRBO Dress Up uses its own front sprite attachments. An outfit belongs
 -- to one visit and never changes the party member or the player's Bag.
 local Binary=require("src.import.gen5.Binary")
+local Records=require("src.core.game5.activities.MusicalRecords")
 local bit=require("bit")
 local Outfit={}
 local unavailable="Missing or damaged Musical data. Please re-import Black."
 local invalid="Invalid Musical performer."
--- Zero-based Prop IDs from the initial dressing exercise. Message bank 79
--- has three entries before the first Prop. No fan rewards are implied.
-local props={28,63,8,48} -- Red Parasol, Cane, Square Glasses, Umber Belt
 -- Overlay 112 +0x18b4 checks the mask at record +6 for each fitting
 -- position. +0x1dac assigns markers 7..15 to those nine positions.
 local masks={[7]=1,[8]=1,[9]=2,[10]=4,[11]=8,[12]=16,[13]=32,[14]=64,[15]=64}
@@ -27,7 +25,7 @@ local function block(cart,id,form)
   return 652+row.u16(30)+form-1
 end
 
-local function read(cart,mon)
+local function read(cart,mon,owned)
   local index=block(cart,mon.id,mon.form or 0)
   if not index then return nil,invalid end
   local sprites=cart:archive("a/0/5/2")
@@ -49,7 +47,7 @@ local function read(cart,mon)
   local rows=Binary.reader(items.member(101))
   assert(rows.size==3000)
   local outfit={slots=slots,props={},placed={},used={},hands={},count=0}
-  for _,id in ipairs(props) do
+  for _,id in ipairs(owned) do
     local mask=rows.u16(12*id+6)
     assert(bit.band(mask,127)~=0 and bit.band(mask,0xfd00)==0)
     outfit.props[#outfit.props+1]={id=id,mask=mask}
@@ -57,34 +55,73 @@ local function read(cart,mon)
   return outfit
 end
 
-function Outfit.new(cart,mon)
+function Outfit.new(cart,mon,owned)
   if type(mon)~="table" or not number(mon.id,649) or mon.id==0
     or mon.form~=nil and not number(mon.form,63) then return nil,invalid end
   if mon.egg then return false end
-  local ok,outfit,err=pcall(read,cart,mon)
+  local ok,outfit,err=pcall(read,cart,mon,owned or Records.owned())
   if not ok then return nil,unavailable end
   return outfit,err
 end
 
-function Outfit.position(outfit,id)
-  if outfit.used[id] then return end
+-- Markers this Prop can hang on, whether or not they are taken.
+function Outfit.fits(outfit,id)
+  local list={}
   for _,prop in ipairs(outfit.props) do
     if prop.id==id then
       for marker=7,15 do
-        if outfit.slots[marker] and not outfit.placed[marker]
-          and bit.band(prop.mask,masks[marker])~=0 then return marker end
+        if outfit.slots[marker] and bit.band(prop.mask,masks[marker])~=0 then list[#list+1]=marker end
       end
+    end
+  end
+  return list
+end
+
+function Outfit.position(outfit,id)
+  if outfit.used[id] then return end
+  for _,marker in ipairs(Outfit.fits(outfit,id)) do
+    if not outfit.placed[marker] then return marker end
+  end
+end
+
+local function recount(outfit)
+  outfit.used,outfit.hands,outfit.count={},{},0
+  for marker=7,15 do
+    local id=outfit.placed[marker]
+    if id then
+      outfit.used[id],outfit.count=true,outfit.count+1
+      if marker>=14 then outfit.hands[#outfit.hands+1]=id end
     end
   end
 end
 
+function Outfit.remove(outfit,id)
+  for marker,worn in pairs(outfit.placed) do
+    if worn==id then
+      outfit.placed[marker]=nil
+      recount(outfit)
+      return marker
+    end
+  end
+end
+
+-- A Prop is unique. Placing it again moves it, and a Prop already on the
+-- marker goes back to the case.
+function Outfit.place(outfit,id,marker)
+  for _,fit in ipairs(Outfit.fits(outfit,id)) do
+    if fit==marker then
+      Outfit.remove(outfit,id)
+      outfit.placed[marker]=id
+      recount(outfit)
+      return true
+    end
+  end
+  return false
+end
+
 function Outfit.equip(outfit,id)
   local marker=Outfit.position(outfit,id)
-  if not marker then return false end
-  outfit.placed[marker],outfit.used[id]=id,true
-  if marker==14 or marker==15 then outfit.hands[#outfit.hands+1]=id end
-  outfit.count=outfit.count+1
-  return true
+  return marker~=nil and Outfit.place(outfit,id,marker)
 end
 
 return Outfit

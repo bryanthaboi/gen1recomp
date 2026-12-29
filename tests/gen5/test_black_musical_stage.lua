@@ -85,13 +85,37 @@ do
   T.check(cast[1]==0 and cast[2]==1, "performers draw back to front")
 end
 
+do
+  local stage = build({
+    {tick=0,name="freeze",mask=2},{tick=30,name="resume",mask=2},{tick=5,name="sparkle",mask=1},
+  })
+  run(stage,20)
+  T.check(stage.actors[1].clock<0.02 and stage.actors[0].clock>0.3, "a frozen performer stops moving")
+  T.check(#stage.bursts==3 and stage.bursts[1].y==stage.actors[0].y-32, "a sparkle bursts above its performer")
+  run(stage,20)
+  T.check(stage.actors[1].clock>0.1, "a frozen performer starts again")
+end
+
+do
+  local stage = build({})
+  for slot, kind in ipairs({0,2,3,4}) do stage:use(0,slot,{id=slot,kind=kind}) end
+  local moves = stage.actors[0].moves
+  run(stage,60)
+  T.check(math.abs(moves[1].angle%(2*math.pi)-1.5*math.pi)<1e-6, "a spun Prop turns once every 16 ticks")
+  T.check(moves[2].y==-45, "a floating Prop rises steadily")
+  T.check(moves[3].x<-41 and moves[3].sx>1.7 and moves[3].fall>-1, "a thrown Prop grows and slows down")
+  T.check(moves[4].x==0 and moves[4].sx<1, "a pulsing Prop stays in place")
+  run(stage,120)
+  T.check(moves[1] and not moves[2] and not moves[3] and not moves[4], "effects last 180 ticks, a spin 192")
+end
+
 local rom = os.getenv("BLACK_ROM")
 if rom and rom~="" then
   local file = assert(io.open(rom,"rb"))
   local cart = require("src.import.gen5.Cart").open(file:read("*a"))
   file:close()
   local function member(i) return cart:member(Stage.archive,i) end
-  local counts = {293,237,242,255}
+  local counts = {293,237,246,255}
   for show=1,4 do
     local timeline = assert(Timeline.decode(cart:member("a/1/1/"..show,2)))
     T.eq(#timeline.moves, counts[show], "stage commands of show "..show)
@@ -145,10 +169,14 @@ if rom and rom~="" then
   body:draw(mon,0,false,0,false,{[7]={id=28},[2]={id=8}})
   local worn = #drawn
   drawn = {}
-  body:draw(mon,0,false,0,false,{[7]={id=28,spent=true},[2]={id=8}})
+  body:draw(mon,0,false,0,false,{[7]={id=28,kind=2,spent=true},[2]={id=8}})
+  local left = #drawn
+  drawn = {}
+  body:draw(mon,0,false,0,false,{[7]={id=63,kind=0,spent=true},[2]={id=8}},{[7]={angle=1,sx=2,sy=1}})
   love.graphics.draw = draw
   T.eq(worn, 3, "the sprite and both Props are drawn")
-  T.eq(#drawn, 2, "a used hand Prop leaves the hand")
+  T.eq(left, 2, "a used parasol leaves the hand")
+  T.check(#drawn==3 and drawn[3][3]>0.9, "a used cane stays and turns in the hand")
   T.check(next(body.art.atlases)~=nil, "the performer keeps its own colors and form")
   released = 0
   body:release()

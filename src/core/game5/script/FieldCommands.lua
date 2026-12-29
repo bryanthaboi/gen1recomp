@@ -129,6 +129,12 @@ return function(C)
     s:write(s:word(),date.month)
     s:write(s:word(),date.day)
   end
+  C[0xd4]=function(s)
+    -- Overlay 10 +0x5a8c reads the birthday from the DS firmware. A
+    -- profile has none, so month and day stay zero.
+    s:write(s:word(),0)
+    s:write(s:word(),0)
+  end
   C[0xcd]=function(s)
     -- ARM9 0x020113f0 selects a 24-byte row by season.
     local d=require("src.core.game5.Clock").date(s.g.player)

@@ -243,9 +243,11 @@ function Field:curtains(p)
   return gates
 end
 
+local Records=require("src.core.game5.activities.MusicalRecords")
 local function visible(p,a)
   if p.map=="zone:7" and a.model==185 then return false end
   if CasteliaGates.hidden(p,a) then return false end
+  if not Records.present(p,a) then return false end
   return a.flag==0 or not (p.flags and p.flags[a.flag])
 end
 

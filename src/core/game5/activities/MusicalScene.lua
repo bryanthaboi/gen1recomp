@@ -4,6 +4,8 @@ local Art=require("src.core.game4.UiArt")
 local Joints=require("src.core.game4.title.Joints")
 local Materials=require("src.core.game4.title.Materials")
 local Model=require("src.core.game4.title.Model")
+local Particles=require("src.core.game4.battle.Particles")
+local Spl=require("src.core.game4.battle.anim.Spl")
 local Body=require("src.core.game5.activities.MusicalBody")
 local Scene={}
 Scene.__index=Scene
@@ -56,9 +58,14 @@ function Scene.new(cart,set)
   local model=Model.new(bytes)
   local joints=Joints.new(cart:member(path,46+set))
   assert(joints.count==model.count)
-  return setmetatable({cart=cart,body=Body.new(cart),model=model,joints=joints,meshes={},
+  return setmetatable({cart=cart,body=Body.new(cart),model=model,joints=joints,meshes={},particles={},sparks={},
     uv=Materials.textureAnimation(cart:member(path,36+set)),
     pattern=Materials.texturePattern(cart:member(path,41+set))},Scene)
+end
+
+-- A scene without a set, for the photo in front of the curtain.
+function Scene.curtain(cart)
+  return setmetatable({cart=cart,body=Body.new(cart),meshes={},particles={},sparks={}},Scene)
 end
 
 local function drawSet(self,tick,scroll)
@@ -102,19 +109,98 @@ local function drawSet(self,tick,scroll)
   lg.setShader()
 end
 
-local function drawCast(self,g,stage,moving)
+local function drawCast(self,stage,moving)
   local lg=love.graphics
   for _,i in ipairs(moving:cast()) do
     local a,actor=moving.actors[i],stage.actors[i]
     lg.push()
     lg.translate(math.floor(a.x-moving.scroll+0.5),math.floor(a.y-a.rise+0.5))
-    self.body:draw(i==stage.player and stage.mon or actor.species,g.time or 0,not a.front,
-      math.rad(a.angle),a.flip,actor.props)
+    local mon,turn=i==stage.player and stage.mon or actor.species,math.rad(a.angle)
+    self.body:draw(mon,a.clock,not a.front,turn,a.flip,actor.props,a.moves)
     lg.pop()
+    for slot,p in pairs(a.moves) do
+      if p.kind==1 or not p.fromX then
+        local x,y=self.body:hold(mon,a.clock,not a.front,turn,a.flip,slot)
+        if x then p.fromX,p.fromY=a.x+x,a.y-a.rise+y end
+      end
+    end
+  end
+  for i=0,3 do
+    for _,p in pairs(moving.actors[i].moves) do
+      if (p.kind==2 or p.kind==3) and p.fromX then
+        self.body:loose(p.id,p.fromX+p.x-moving.scroll,p.fromY+p.y,p.angle,p.sx,p.sy)
+      end
+    end
   end
 end
 
-function Scene:draw(g,stage)
+-- Members 53 and 54 hold the particles. The stage shows 16 pixels per unit
+-- from the bottom left, a particle list 24 from the middle of the screen.
+local function particles(self,member)
+  local spl=self.particles[member]
+  if not spl then
+    spl=Spl.new(self.cart,path,member,Spl.random(member))
+    self.particles[member]=spl
+  end
+  return spl
+end
+
+local function put(emitter,x,y) emitter.x,emitter.y=x/16*4096,(192-y)/16*4096 end
+
+function Scene:step(moving)
+  for _,burst in ipairs(moving.bursts) do
+    local emitter=particles(self,burst.member):emit(burst.emitter)
+    if emitter then put(emitter,burst.x,burst.y) end
+  end
+  moving.bursts={}
+  for i=0,3 do
+    for _,p in pairs(moving.actors[i].moves) do
+      if p.kind==1 and p.fromX then
+        p.emitter=p.emitter or particles(self,53):emit(0)
+        if p.emitter then
+          put(p.emitter,p.fromX,p.fromY)
+          p.emitter.ended=p.left<=1
+        end
+      end
+    end
+  end
+  for _,spl in pairs(self.particles) do spl:update() end
+end
+
+local function drawSparks(self,scroll)
+  local lg=love.graphics
+  lg.push()
+  lg.translate(-scroll,192)
+  lg.scale(2/3,2/3)
+  lg.translate(-128,-96)
+  for member,spl in pairs(self.particles) do
+    self.sparks[member]=self.sparks[member] or Particles.decode(self.cart:member(path,member))
+    self.transform=self.transform or love.math.newTransform()
+    local list=spl:list()
+    if list then Particles.show(lg,self.sparks[member],list,self.transform) end
+  end
+  lg.pop()
+  lg.setColor(1,1,1,1)
+end
+
+local function drawSpots(self,spots)
+  local lg=love.graphics
+  self.dim=self.dim or lg.newShader(dim)
+  self.spot=self.spot or Art.tiles(self.cart,path,10,4,8,8)
+  self.dim:send("count",#spots)
+  if #spots>0 then self.dim:send("spots",unpack(spots)) end
+  lg.setShader(self.dim)
+  lg.setColor(1,1,1,1)
+  lg.draw(self.spot,0,0,0,4,3)
+  lg.setShader()
+end
+
+local function drawDrape(self,scroll,curtain)
+  self.drape=self.drape or Art.screen(self.cart,path,9,15,3,{width=512,height=512,blocks=true})
+  love.graphics.draw(self.drape,-scroll,-curtain)
+end
+
+function Scene:draw(_,stage)
   local lg,moving=love.graphics,stage.moving
   local x,y=lg.transformPoint(0,0)
   local right,bottom=lg.transformPoint(256,192)
@@ -123,21 +209,28 @@ function Scene:draw(g,stage)
   lg.setColor(0,0,0,1)
   lg.rectangle("fill",0,0,256,192)
   drawSet(self,moving.tick,moving.scroll)
-  drawCast(self,g,stage,moving)
-  self.dim=self.dim or lg.newShader(dim)
-  self.spot=self.spot or Art.tiles(self.cart,path,10,4,8,8)
-  local spots=moving:spots()
-  self.dim:send("count",#spots)
-  if #spots>0 then self.dim:send("spots",unpack(spots)) end
-  lg.setShader(self.dim)
-  lg.setColor(1,1,1,1)
-  lg.draw(self.spot,0,0,0,4,3)
-  lg.setShader()
-  if moving.curtain<224 then
-    self.drape=self.drape or Art.screen(self.cart,path,9,15,3,{width=512,height=512,blocks=true})
-    lg.draw(self.drape,-moving.scroll,-moving.curtain)
-  end
+  drawCast(self,stage,moving)
+  drawSparks(self,moving.scroll)
+  drawSpots(self,moving:spots())
+  if moving.curtain<224 then drawDrape(self,moving.scroll,moving.curtain) end
   lg.pop()
+end
+
+-- Overlay 112 faces the cast forward, 64 pixels apart. The best ones
+-- rise 35 pixels, unless the species cannot leave the ground.
+function Scene:drawPhoto(cast)
+  local lg=love.graphics
+  drawDrape(self,128,0)
+  local spots={}
+  for i,actor in ipairs(cast) do
+    local x,rise=64*i-32,actor.raised and 35 or 0
+    lg.push()
+    lg.translate(x,155-rise)
+    self.body:draw(actor,0,false,0,false,actor.props)
+    lg.pop()
+    spots[i]={x,actor.raised and 88 or 128}
+  end
+  drawSpots(self,spots)
 end
 
 function Scene:release()

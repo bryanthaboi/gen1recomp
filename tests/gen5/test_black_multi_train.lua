@@ -20,6 +20,7 @@ for _,id in ipairs({500,642,245}) do p.party[#p.party+1]=g.battle:mon(id,65) end
 Services.visit(g)
 p.services.activities=state
 
+local walks=require("tests.gen5._black_scenes")(g)
 function g:ask(line) self.asked=line return true end
 function g:say(line) self.lines[#self.lines+1]=line end
 -- Pick the first move and the first choice until the battle settles.
@@ -60,6 +61,30 @@ end
 local function said(part)
   for _,line in ipairs(g.lines) do if line:find(part,1,true) then return true end end
   return false
+end
+
+-- Member 882 of a/0/5/7. The partner joins from any side of the attendant.
+do
+  local Platform=require("src.core.game5.activities.SubwayPlatform")
+  p.map="zone:71"
+  for _,s in ipairs({{12,14,11,14,"left","down"},{12,16,11,16,"left","up"},{11,15,10,15,"left","right"},{13,15,13,16,"down","left"}}) do
+    p.x,p.y,p.dir=s[1],s[2],"up"
+    Platform.approach(g)
+    local walk=walks[#walks]
+    T.check(walk.partner.x==s[3] and walk.partner.y==s[4] and p.dir==s[5],"partner walks up beside "..s[1]..","..s[2])
+    Platform.turnBack(g)
+    T.eq(p.dir,s[6],"the player turns back to the attendant")
+    Platform.board(g,true)
+    walk=walks[#walks]
+    T.check(walk.player.x==16 and walk.player.y==13 and walk.player.hidden
+      and walk.partner.x==16 and walk.partner.y==13 and walk.partner.hidden
+      and walk[0].x==17 and walk[0].y==15,"everyone reaches the train")
+    T.check(p.x==s[1] and p.y==s[2] and not g.field.animation,"the save stays beside the attendant")
+  end
+  local met
+  Platform.leave(g,true,function() met=walks[#walks] met=met.partner.x..","..met.partner.y end)
+  T.check(met=="10,15" and p.x==11 and p.y==15 and p.dir=="right","both walk back from the train")
+  T.check(walks[#walks-1].partner.hidden and not g.field.animation,"the partner leaves")
 end
 
 -- Partners follow the player's gender and the chosen style.

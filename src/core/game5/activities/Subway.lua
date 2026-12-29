@@ -4,6 +4,7 @@
 local Binary=require("src.import.gen5.Binary")
 local Inventory=require("src.core.game5.Inventory")
 local Recording=require("src.core.game5.battle.Recording")
+local Platform=require("src.core.game5.activities.SubwayPlatform")
 local Subway={}
 local sizes={[67]=3,[68]=3,[69]=4,[70]=4,[71]=2,[72]=2}
 local qualifying={[68]=67,[70]=69,[72]=71}
@@ -26,9 +27,8 @@ function Subway.limit(platform)
   if sizes[platform] then return qualifying[platform] and 65535 or 21 end
 end
 
--- Runs that replay their draw after Rest. Ordinary Single and Double
--- challenges draw a new opponent instead and hold no seed.
-local function seeded(platform) return platform==71 or qualifying[platform]~=nil end
+-- Single and Double runs saved before draws were replayed hold no seed.
+local function unseeded(run) return run.seed==nil and (run.platform==67 or run.platform==69) end
 
 local function copy(t)
   local out={}
@@ -141,7 +141,7 @@ local function potential(id)
     or id<=180 and 18 or id<=200 and 21 or 31
 end
 
-local function seededOpponent(g,run)
+local function nextOpponent(g,run)
   -- Keep the local draw reproducible after Rest or an interrupted fight.
   -- Replay at most seven picks, without changing the battle RNG.
   local seed=run.seed
@@ -176,19 +176,9 @@ local function seededOpponent(g,run)
   return trainer
 end
 
-local function nextOpponent(g,run)
-  if seeded(run.platform) then return seededOpponent(g,run) end
-  -- The three opening roster groups use sets 1..66, 67..132 and 133..170.
-  local id
-  if run.wins==20 then id=bosses[run.platform]
-  elseif run.wins<7 then id=math.random(1,50)
-  elseif run.wins<14 then id=math.random(51,70)
-  else id=math.random(71,90) end
-  return opponent(g,id,run.platform,math.random)
-end
-
 local missing="Missing or damaged Battle Subway data. Please re-import Black."
 function Subway.next(g,run)
+  if unseeded(run) then run.seed=math.random(1,2147483646) end
   local ok,result=pcall(nextOpponent,g,run)
   if not ok then return nil,missing end
   return result
@@ -206,7 +196,7 @@ end
 function Subway.car(g,state,trainer)
   local run=assert(state.run)
   local super=qualifying[run.platform]
-  if seeded(run.platform) and trainer.car~=run.wins+1 then return "stop" end
+  if trainer.car~=run.wins+1 then return "stop" end
   local party=g.player.party
   g.player.party=copy(run.team)
   local options={facilityTrainer=trainer,facilityPartner=trainer.second}
@@ -231,7 +221,7 @@ function Subway.car(g,state,trainer)
     -- for the boss. The challenge continues after the seventh set.
     award=run.wins==49 and 30 or math.min(10,4+run.wins/7)
   end
-  if seeded(run.platform) then run.seed=math.random(1,2147483646) end
+  run.seed=math.random(1,2147483646)
   award=math.min(9999-state.points,award)
   state.points=state.points+award
   return "set",award
@@ -259,13 +249,22 @@ end
 -- Bank 9 holds the platform's lines. Each pair is Hilbert's, then Hilda's.
 local function meet(g,state,team)
   local other=g.player.gender=="girl" and 0 or 1
+  Platform.approach(g)
   g:say(line(g,9,(state.met and 67 or 65)+other))
   g:say(line(g,9,69+other))
   local style=choose(g,g.text:get(11,302+other*3-1),{line(g,9,71),line(g,9,72),line(g,9,73)})
-  if not style then g:say(line(g,9,80+other)) return end
+  if not style then
+    g:say(line(g,9,80+other))
+    return Platform.clear(g)
+  end
   local partner,err=Subway.partner(g,team,style)
-  if not partner then g:say(err) return end
+  if not partner then
+    Platform.clear(g)
+    g:say(err)
+    return
+  end
   g:say(line(g,9,73+style+other*3))
+  Platform.turnBack(g)
   return partner
 end
 
@@ -309,6 +308,33 @@ local function between(g,state)
   end
 end
 
+-- Fights car after car until the challenge ends or the player rests.
+local function ride(g,state,platform,trainer)
+  local run=state.run
+  while trainer do
+    g.lastBattle=nil
+    local wins,seed,best,bp=run.wins,run.seed,state.best[platform],state.points
+    local result,points=Subway.car(g,state,trainer)
+    if result=="stop" then return end
+    if not save(g,function()
+      state.run,run.wins,run.seed,state.best[platform],state.points=run,wins,seed,best,bp
+    end) then return end
+    if result=="lose" then
+      g:say("Your winning streak has ended.")
+      return offerRecord(g,state)
+    end
+    if points then g:say("You earned "..points.." BP.") end
+    if not state.run then
+      if run.partner and best~=21 and g.player.flags[0x960] then g:say(line(g,81,7)) end
+      return offerRecord(g,state)
+    end
+    if not between(g,state) then return end
+    local err
+    trainer,err=Subway.next(g,run)
+    if not trainer then return g:say(err) end
+  end
+end
+
 function Subway.board(g,state,platform)
   local run=state.run
   local required=qualifying[platform]
@@ -346,47 +372,30 @@ function Subway.board(g,state,platform)
     local team,err=Subway.team(g.battle.data,g.player,platform,slots)
     if not team then return g:say(err) end
     run={platform=platform,team=team,wins=0}
-    if seeded(platform) then run.seed=math.random(1,2147483646) end
+    run.seed=math.random(1,2147483646)
     if pairsOfBosses[platform] then
       run.partner=meet(g,state,team)
       if not run.partner then return end
     end
   end
   local trainer,err=Subway.next(g,run)
-  if not trainer then return g:say(err) end
+  if not trainer then
+    Platform.clear(g)
+    return g:say(err)
+  end
   if not state.run then
-    if not g:ask("Save and board the train?") then return end
+    if not g:ask("Save and board the train?") then return Platform.clear(g) end
     state.run=run
     local met=state.met
     state.met=run.partner and true or met
-    if not save(g,function() state.run,state.met=nil,met end) then return end
+    if not save(g,function() state.run,state.met=nil,met end) then return Platform.clear(g) end
+  elseif run.partner then
+    Platform.approach(g)
+    Platform.turnBack(g)
   end
-  while trainer do
-    g.lastBattle=nil
-    local wins,seed,best,bp=run.wins,run.seed,state.best[platform],state.points
-    local result,points=Subway.car(g,state,trainer)
-    if result=="stop" then return end
-    if not save(g,function()
-      state.run,run.wins,run.seed,state.best[platform],state.points=run,wins,seed,best,bp
-    end) then return end
-    if result=="lose" then
-      g:say("Your winning streak has ended.")
-      offerRecord(g,state)
-      return
-    end
-    if points then g:say("You earned "..points.." BP.") end
-    if not state.run then
-      if run.partner then
-        g:say(line(g,9,g.player.gender=="girl" and 95 or 96))
-        if best~=21 and g.player.flags[0x960] then g:say(line(g,81,7)) end
-      end
-      offerRecord(g,state)
-      return
-    end
-    if not between(g,state) then return end
-    trainer,err=Subway.next(g,run)
-    if not trainer then return g:say(err) end
-  end
+  Platform.board(g,run.partner)
+  ride(g,state,platform,trainer)
+  Platform.leave(g,run.partner,function() g:say(line(g,9,g.player.gender=="girl" and 95 or 96)) end)
 end
 
 function Subway.exchange(g,state)
@@ -408,7 +417,7 @@ function Subway.valid(state,battle)
     or run.wins%1~=0 or run.wins<0 or run.wins>=Subway.limit(run.platform) then return false end
   local required=qualifying[run.platform]
   if required and state.best[required]~=21 then return false end
-  if seeded(run.platform) and ((state.best[run.platform] or 0)<run.wins
+  if not unseeded(run) and ((state.best[run.platform] or 0)<run.wins
     or type(run.seed)~="number" or run.seed%1~=0 or run.seed<1 or run.seed>=2147483647) then return false end
   local seen={}
   for slot in pairs(run.team) do

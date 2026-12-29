@@ -123,7 +123,7 @@ local function message(s,id,system)
   text=text:gsub("{(%x+):(%d+)}",function(kind,key)
     if kind=="be01" then return "\f" end
     if kind=="be00" then return "\n" end
-    if kind=="ff00" or kind=="be09" then return "" end
+    if kind=="ff00" or kind:find("^be0[2-9]$") then return "" end
     return assert(s.slots[tonumber(key)],"unsupported message token "..kind..":"..key)
   end)
   if system and not s.focus then s.g.speaker="system" end
