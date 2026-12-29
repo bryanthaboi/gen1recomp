@@ -58,7 +58,7 @@ end
 function Trade.run(g,mon,theirs,name,home)
   local data,p=g.battle.data,g.player
   local speaker,talker=g.speaker,g.talker
-  local function motionless(m) return m.egg or data:personal(m.id,m.form).still end
+  local function motionless(m) return m.egg or data:personal(m.id,m.form).grounded end
   local self={g=g,screen=Trade,view=TradeView.new(g.cart),started=g.time,ticks=0,phase="leave",
     mon=mon,theirs=theirs,returning=home~=nil and mon.otId==home,ours=theirs.otId==p.trainerId,
     quiet=motionless(mon),lazy=motionless(theirs)}

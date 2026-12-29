@@ -263,7 +263,7 @@ function Rails.plan(field,p)
   if not data then return end
   if data.plan then return data.plan end
   local gym=p.map=="zone:121"
-  local plan={cells={},left=math.huge,top=math.huge,right=-math.huge,bottom=-math.huge}
+  local plan={cells={},spots={},left=math.huge,top=math.huge,right=-math.huge,bottom=-math.huge}
   for rail,line in pairs(data.lines) do
     local width=gym and 1 or line.width
     local half=floor(width/2)
@@ -274,7 +274,12 @@ function Rails.plan(field,p)
             for b=-1,1 do
               local x,y=Rails.spot(field,p,d+0.4*a,lane+0.4*b,rail)
               if x then
-                plan.cells[x..":"..y]=true
+                local key=x..":"..y
+                plan.cells[key]=true
+                local center=a==0 and b==0
+                if not plan.spots[key] or center and not plan.spots[key].center then
+                  plan.spots[key]={rail=rail,x=d,y=lane,center=center}
+                end
                 plan.left,plan.right=math.min(plan.left,x),math.max(plan.right,x+1)
                 plan.top,plan.bottom=math.min(plan.top,y),math.max(plan.bottom,y+1)
               end

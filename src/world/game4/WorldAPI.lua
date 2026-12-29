@@ -175,6 +175,23 @@ end
 function N.passable(_, object, passable) object.passable = passable or nil end
 N.PERSON = 1
 function N.appearance(_, object, sprite, look) object.sprite, object.look = sprite, look end
+function N.step(game, map, x, z, dir, from)
+  local p, world = game.player, game.world
+  local here = map == p.map and x == p.x and z == p.z
+  local tile = world:tile(map, x, z)
+  if not tile or tile >= 0x8000 then return nil, "blocked" end
+  local travel, lift = p.travel, p.liftUp
+  if from.travel ~= nil then travel = from.travel or nil end
+  if from.lift ~= nil then lift = from.lift end
+  local dest, why = world:step(map, x, z, dir, p.starter, lift,
+    { y = from.elevation or here and p.y or world:height(map, x, z), travel = travel })
+  if not dest or not dest.x or not dest.z then
+    return nil, why == "object" and "person" or why == "boundary" and "boundary" or "blocked"
+  end
+  if dest.land then travel = nil end
+  return { map = dest.map, x = dest.x, y = dest.z, facing = dest.dir, elevation = dest.y,
+    jump = dest.jump == true, warp = dest.warp == true, travel = travel or false, lift = dest.liftUp }
+end
 function N.canStep(game, object, dir) return field("Wander").free(game, object, dir) end
 
 function N.scripts() return require("src.world.game4.Scripts") end

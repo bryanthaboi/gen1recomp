@@ -1,6 +1,6 @@
 package.path = "./?.lua;" .. package.path
 local out, wanted = arg[1], arg[2]
-assert(out, "usage: HEARTGOLD_ROM=... BLACK_ROM=... luajit tools/save-compat/dump_ds_mons.lua OUT [heartgold|black]")
+assert(out, "usage: HEARTGOLD_ROM=... SOULSILVER_ROM=... BLACK_ROM=... luajit tools/save-compat/dump_ds_mons.lua OUT [heartgold|soulsilver|black]")
 love = setmetatable({}, { __index = require("tests.love_stub") })
 math.randomseed(tonumber(os.getenv("SEED")) or 7)
 
@@ -20,8 +20,9 @@ local function write(name, data)
   file:close()
 end
 
-local function heartgold(rom)
-  local cart = require("src.import.gen4.Cart").open(read(rom))
+local function johto(rom, version, prefix)
+  require("src.core.GameVersion").set(version)
+  local cart = require("src.import.gen4.Cart").open(read(rom), version)
   local Adapter = require("src.save_convert.ds.HeartGoldMon")
   local Dialogue = require("src.core.game4.Dialogue")
   local Egg = require("src.core.game4.field.Egg")
@@ -48,7 +49,7 @@ local function heartgold(rom)
   end
   local function dump(name, p, record)
     local data, field, detail = Adapter.pack(cart, p, record)
-    if data then write("hg_" .. name .. ".pk4", data) else print("FAILED", name, field, detail) end
+    if data then write(prefix .. "_" .. name .. ".pk4", data) else print("FAILED", name, field, detail) end
   end
 
   local p = player()
@@ -329,5 +330,9 @@ local function black(rom)
   end
 end
 
-if wanted ~= "black" and os.getenv("HEARTGOLD_ROM") then heartgold(os.getenv("HEARTGOLD_ROM")) end
-if wanted ~= "heartgold" and os.getenv("BLACK_ROM") then black(os.getenv("BLACK_ROM")) end
+local function rom(version)
+  return (not wanted or wanted == version) and os.getenv(version:upper() .. "_ROM")
+end
+if rom("heartgold") then johto(rom("heartgold"), "heartgold", "hg") end
+if rom("soulsilver") then johto(rom("soulsilver"), "soulsilver", "ss") end
+if rom("black") then black(rom("black")) end

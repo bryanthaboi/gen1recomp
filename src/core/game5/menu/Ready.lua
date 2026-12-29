@@ -42,7 +42,7 @@ end
 -- The number of the page or item under the cursor in the Bag.
 function Ready.bagRow(g)
   local id=g.items[g.cursor]
-  if not id then return end
+  if not id then return g.bagPocket and Ready.bag+g.bagPocket end
   local page=Inventory.info(g.cart,id).pocket
   if page==4 then return Ready.items[id] end
   return Ready.bag+page

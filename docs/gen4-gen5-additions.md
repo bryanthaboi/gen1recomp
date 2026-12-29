@@ -21,13 +21,16 @@ A mod that lists only `heartgold` does not run on SoulSilver.
 
 ## World calls
 
-`mod.world` has eight calls that only these games have: `describe`, `bag`,
-`useItem`, `picture`, `townMap`, `isBusy`, `clock` and `weeklyEvents`. HeartGold also has `gear`,
+`mod.world` has ten calls that only these games have: `describe`, `bag`,
+`useItem`, `picture`, `townMap`, `isBusy`, `clock`, `weeklyEvents`, `canStep`
+and `dayCare`. HeartGold also has `gear`,
 `openGear` and `tuneRadio`; Black has no Pokégear. They are described under
 [World and party](mod-api-ds.md#world-and-party).
 
 `mapOverview(mapId)` draws up any map. The older games refuse any map but the
-player's own.
+player's own. Its options `taken` and `detail` are new too.
+
+`mod.input` also presses `x`, `y`, `l` and `r`. The GBA games take `l` and `r`.
 
 ## Battle commands
 
@@ -46,7 +49,7 @@ player's own.
 | `battle.turn_started` | nothing new | `weather`: `rain`, `sun`, `sand`, `hail` or absent |
 | `battle.ended` | nothing new | `turn` |
 | `mod.battle:snapshot()` | `stages` on each battler | `stages` and `format` |
-| `mod.world:party()` | `gender`, `nature`, `ability`, `form`, `friendship`, `ivs`, `evs`, `experience` | Same |
+| `mod.world:party()` | `gender`, `nature`, `ability`, `form`, `friendship`, `ivs`, `evs`, `experience`. An Egg has `eggCycles` and `eggSteps` | Same |
 | `mapOverview().markers` | `kind = "trainer"`. `item` and `hidden` have `id`, `item`, `count` and `taken` | Same |
 | `flag.changed` | `id` for the cartridge's flags | Same |
 | Battler IDs | 0 to 3 | 0 to 5 in triple and rotation battles |

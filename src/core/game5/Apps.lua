@@ -50,6 +50,7 @@ function Apps.useItem(g,id,switchPage,slot)
     return
   end
   if id==442 then return require("src.core.game5.menu.TownMap").open(g) end
+  if id==437 then return require("src.core.game5.club.PalPad").open(g) end
   if id==465 then return require("src.core.game5.Recorder").open(g) end
   if id==94 then
     local Moves=require("src.core.game5.field.Moves")
@@ -109,29 +110,22 @@ function Apps.open(g,choice,switchPage)
     local Bag=require("src.core.game5.Bag")
     local Trash=require("src.core.game5.menu.Trash")
     g.items,g.bagDetail=require("src.core.game5.Inventory").list(g.cart,p),nil
-    local first=1
-    for i=#g.items,1,-1 do
-      if g.bagPage==require("src.core.game5.Inventory").info(g.cart,g.items[i]).pocket then first=i end
-    end
-    g.bagPage=nil
+    local first=Bag.first(g)
     local item=choose(g,"bag",first)
     while item and (g.bagAction=="trash" or g.bagAction=="check") do
       local at,action=g.cursor,g.bagAction
       g.bagAction,g.bagDetail=nil,action
       if action=="check" then require("src.core.game5.menu.Mail").check(g,item)
       else Trash.run(g,item,function(index) Bag.draw(g,index) end) end
-      g.items,g.bagDetail=require("src.core.game5.Inventory").list(g.cart,p),nil
-      local info=require("src.core.game5.Inventory").info
-      local pocket=info(g.cart,item).pocket
-      -- The next one in the pocket, or the one before it.
-      if at>1 and (not g.items[at] or info(g.cart,g.items[at]).pocket~=pocket)
-        and info(g.cart,g.items[at-1]).pocket==pocket then at=at-1 end
-      item=choose(g,"bag",math.max(1,math.min(at,#g.items)))
+      item=choose(g,"bag",Bag.after(g,item,at))
     end
     switchPage(g)
     local action=g.bagAction
     g.items,g.bagDetail,g.bagAction=nil,nil,nil
-    if action=="give" then return require("src.core.game5.menu.Mail").hand(g,item,switchPage) end
+    if action=="give" then
+      if require("src.core.game5.Mail").is(item) then return require("src.core.game5.menu.Mail").hand(g,item,switchPage) end
+      return require("src.core.game5.menu.Member").hand(g,item)
+    end
     if item then
       DSMenus.useItem(g,nil,item,nil,function(id) return Apps.useItem(g,id,switchPage) end)
     end

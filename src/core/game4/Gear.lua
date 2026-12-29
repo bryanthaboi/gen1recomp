@@ -42,8 +42,6 @@ function Gear.location(p)
   return math.floor((x or 0)/32),math.floor((z or 0)/32),row.section
 end
 
--- The player's contacts in their order. Registrations since the last visit
--- append without discarding earlier moves or sort choices.
 function Gear.listed(cart,p)
   local list,known={},{}
   local function add(id)
@@ -274,7 +272,6 @@ local function start(self)
   self.picked=card
 end
 
--- Straight to a card, or to a call.
 function Gear:open(card,contact)
   self.started=true
   if contact then
