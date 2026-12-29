@@ -177,6 +177,8 @@ T.check(probe.world().badges==2 and probe.world().partyCount==2,"field counters"
 local banks={[70]={[495]="Snivy",[83]="Farfetch'd"},[54]={[1]="Master Ball"},[203]={[33]="Tackle"}}
 g.text={get=function(_,bank,index) return banks[bank][index] or "Test"..index end}
 b.data.stat=function(_,_,index) return index end
+local personal=b.data.personal
+b.data.personal=function() return {abilities={65,0,0},friendship=70,exp=setmetatable({},{__index=function(_,level) return level^3 end})} end
 b.move=function() return {pp=35,accuracy=100} end
 b.canUse=function() return true end
 local party=assert(probe.party())
@@ -188,6 +190,8 @@ g.player.party[2]=nil
 party[1].moves[1].pp=1
 T.eq(probe.party()[1].moves[1].pp,5,"party moves copied")
 T.eq(party[1].stats.specialDefense,6,"party stats")
+T.eq(party[1].experience.next,216,"party experience")
+b.data.personal=personal
 b.begin=function(self)
   self.hero,self.foe=mon,{id=504,level=3,hp=12,maxHp=13,moves={}}
   self.turn,self.mode=1,"commands"
