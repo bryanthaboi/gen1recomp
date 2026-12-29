@@ -1,4 +1,5 @@
 local activeSave = require("src.mods.ActiveSave")
+local Calendar = require("src.mods.DSCalendar")
 local DSDetails = require("src.mods.DSDetails")
 local DSPictures = require("src.mods.DSPictures")
 local DSHost = require("src.mods.DSHost")
@@ -449,6 +450,28 @@ function M.mapOverview(N, game, _, id, opts)
 end
 
 function M.townMap(N, game) return N.townMap(game) end
+
+function M.clock(N, game)
+  local now = N.clock(game)
+  now.period, now.season = Calendar.periods[now.period], Calendar.seasons[now.season]
+  return now
+end
+
+function M.weeklyEvents(N, game)
+  local now, out = N.clock(game), {}
+  for i, row in ipairs(N.weekly(game)) do
+    local seasons
+    for _, season in ipairs(row.seasons or {}) do
+      seasons = seasons or {}
+      seasons[#seasons + 1] = Calendar.seasons[season]
+    end
+    out[i] = { id = row.id, kind = row.kind, mapId = N.name(game, row.map), place = N.place(game, row.map),
+      days = row.days or { 0, 1, 2, 3, 4, 5, 6 }, hours = row.from and { from = row.from, to = row.to } or nil,
+      seasons = seasons, item = row.item and N.item(game, row.item) or nil,
+      species = row.species and N.speciesName(game, row.species) or nil, state = Calendar.state(row, now) }
+  end
+  return out
+end
 
 function M.gear(N, game) return N.gear(game) end
 function M.openGear(N, game, _, card, contact)

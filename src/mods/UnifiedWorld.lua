@@ -11,7 +11,7 @@ UnifiedWorld.METHODS = {
 
 -- DS games only.
 UnifiedWorld.DS_METHODS = { "describe", "bag", "useItem", "picture", "townMap", "isBusy",
-  "gear", "openGear", "tuneRadio" }
+  "gear", "openGear", "tuneRadio", "clock", "weeklyEvents" }
 UnifiedWorld.ALL = {}
 
 local METHOD_SET, DS_ONLY = {}, {}

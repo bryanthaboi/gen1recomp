@@ -123,8 +123,8 @@ Read [Black saves and upgrades](docs/black.md#saves-and-upgrades) before changin
 
 Only the English revisions listed below are accepted. The importer checks the
 SHA-1 before creating any game data. FireRed, LeafGreen, Ruby, Sapphire, and Emerald support is in beta.
-HeartGold has to be the US version and SoulSilver the European English one. The
-US SoulSilver is not accepted yet.
+HeartGold has to be the US version. SoulSilver can be the US or the European
+English one, but importing a US copy has not been tested yet.
 Black is still in development. White is not supported.
 
 | Game | Revision | ROM size | SHA-1 |

@@ -231,6 +231,39 @@ do
   for _,k in ipairs({"gear","radioCard","mapCard","contacts","phoneOrder","phone","map","x","z","radioX","radioY"}) do p[k]=keep[k] end
 end
 do
+  local date=os.date
+  local function at(wday,hour)
+    os.date=function(format,time)
+      if format~="*t" then return date(format,time) end
+      return {year=2010,month=3,day=13+wday,wday=wday+1,hour=hour,min=5,sec=0,yday=80}
+    end
+  end
+  local function event(id) for _,row in ipairs(w:weeklyEvents()) do if row.id==id then return row end end end
+  local p=r.p
+  local flags,vars,swarm=p.flags,p.vars,p.swarm
+  p.flags,p.vars,p.swarm={},{},nil
+  at(5,12)
+  T.same(w:clock(),{weekday=5,hour=12,minute=5,period="DAY"},"the clock")
+  local lapras=event("LAPRAS")
+  T.same({lapras.species,lapras.mapId,lapras.state,lapras.days},{"LAPRAS","UNION_CAVE_B2F","open",{5}},"Friday's Lapras")
+  p.flags[tostring(0xAB8)]=true
+  T.eq(event("LAPRAS").state,"done","caught")
+  T.same({event("FRIEDA").state,event("FRIEDA").item,event("MONICA").state},{"open","POISON_BARB","later"},"the siblings")
+  p.flags[tostring(0xD9)]=true
+  T.eq(event("FRIEDA").state,"done","her item is taken")
+  p.vars[tostring(0x4094)]=7
+  T.check(event("FRIEDA").state=="open" and event("FRIEDA").item==nil,"then she has a Ribbon")
+  T.eq(event("HAIRCUT_YOUNGER").state,"open","a haircut")
+  p.vars[tostring(0x4077)]=3
+  T.eq(event("HAIRCUT_YOUNGER").state,"locked","not with Team Rocket around")
+  local function dance(day,hour) at(day,hour) return event("CLEFAIRY_DANCE").state end
+  T.same({dance(1,19),dance(1,20),dance(2,3),dance(2,4),dance(1,3)},{"later","open","open","later","later"},"a night goes past midnight")
+  T.eq(event("OUTBREAK"),nil,"no outbreaks yet")
+  require("src.core.game4.field.Swarm").start(p)
+  T.check(event("OUTBREAK").species and event("OUTBREAK").state=="open" and #event("OUTBREAK").place>0,"an outbreak")
+  os.date,p.flags,p.vars,p.swarm=date,flags,vars,swarm
+end
+do
   local Ids=require("src.mods.gen4.Ids")
   local Maps=require("src.core.game4.Maps")
   local here=w:current().mapId

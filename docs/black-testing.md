@@ -332,7 +332,8 @@ Substitute `test_black_cache.lua`, `test_black_persistence.lua`,
 targeted module checks.
 For focused rendering checks see
 [Black display and rendering checks](black-rendering.md).
-For a combined HeartGold + Black build check, run:
+To check the combined build of the DS games by switching between HeartGold and
+Black, run:
 
 ```sh
 HEARTGOLD_ROM="/absolute/path/to/HeartGold.nds" \
