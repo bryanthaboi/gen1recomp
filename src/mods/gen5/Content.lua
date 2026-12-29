@@ -205,15 +205,42 @@ Content.trainers = DSContent.trainers({ path = info, teams = "a/0/9/3", names = 
   end })
 
 local wild = "a/1/2/6"
-local land, water = { 20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1 }, { 60, 30, 5, 4, 1 }
-local areas = { grass = { 0, 8, land }, water = { 3, 152, water }, fishing = { 5, 192, water } }
+local land, water, rod = { 20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1 }, { 60, 30, 5, 4, 1 }, { 40, 40, 15, 4, 1 }
+local areas = { grass = { 0, 8, land }, darkGrass = { 1, 56, land }, rustlingGrass = { 2, 104, land },
+  water = { 3, 152, water }, ripplingWater = { 4, 172, water },
+  fishing = { 5, 192, rod }, ripplingFishing = { 6, 212, rod } }
+local areaNames = { "grass", "darkGrass", "rustlingGrass", "water", "ripplingWater", "fishing", "ripplingFishing" }
 
 local function bank(ctx, zone)
   local number = ctx:edit("a/0/1/2", 0):u16(zone * 48 + 20)
   return number ~= 65535 and number or nil
 end
 
-Content.encounters = { lists = {}, required = {}, order = { "grass" },
+local function writeArea(name)
+  local rateAt, first = areas[name][1], areas[name][2]
+  return function(ctx, zone, value, _, old)
+    local number = bank(ctx, zone)
+    local data, rate = ctx:edit(wild, number), DSContent.area(value, old[name], name)
+    if value.times ~= nil then refuse("times of day") end
+    local slots = DSContent.slots(ctx, value.slots, old[name].slots, name)
+    for base = 0, #data - 232, 232 do
+      if rate ~= old[name].rate then data:put8(base + rateAt, rate) end
+      for i, slot in ipairs(slots) do
+        local place = base + first + (i - 1) * 4
+        if slot.species then data:put16(place, slot.species) end
+        if slot.changed then
+          data:put8(place + 2, slot.low)
+          data:put8(place + 3, slot.high)
+        end
+        DSContent.expect(data:u8(base + rateAt) == 0 or data:u16(place) % 2048 > 0 and data:u8(place + 2) > 0,
+          name .. " needs a species and level in every slot")
+      end
+    end
+    ctx:put(wild, number, data)
+  end
+end
+
+Content.encounters = { lists = {}, required = {}, order = areaNames,
   number = function(ctx, id)
     local zone = type(id) == "string" and tonumber(id:match("^ZONE_(%d+)$"))
     if not zone or "ZONE_" .. zone ~= id or (zone + 1) * 48 > #ctx:member("a/0/1/2", 0) then return nil end
@@ -241,25 +268,9 @@ Content.encounters = { lists = {}, required = {}, order = { "grass" },
     end
     return out
   end,
-  merge = function(out) DSContent.levels(out.grass) end,
-  write = { grass = function(ctx, zone, value, _, old)
-    local number = bank(ctx, zone)
-    local data, rate = ctx:edit(wild, number), DSContent.area(value, old.grass, "grass")
-    if value.times ~= nil then refuse("times of day") end
-    local slots = DSContent.slots(ctx, value.slots, old.grass.slots, "grass")
-    for base = 0, #data - 232, 232 do
-      if rate ~= old.grass.rate then data:put8(base, rate) end
-      for i, slot in ipairs(slots) do
-        local place = base + 8 + (i - 1) * 4
-        if slot.species then data:put16(place, slot.species) end
-        if slot.changed then
-          data:put8(place + 2, slot.low)
-          data:put8(place + 3, slot.high)
-        end
-      end
-    end
-    ctx:put(wild, number, data)
-  end } }
+  merge = function(out) for _, name in ipairs(areaNames) do DSContent.levels(out[name]) end end,
+  write = {} }
+for _, name in ipairs(areaNames) do Content.encounters.write[name] = writeArea(name) end
 
 Content.battle_anims = { count = 559, open = true, lists = {}, required = { "base" }, order = { "base" },
   read = function(ctx, number) return { base = ctx:id("move", number) } end,

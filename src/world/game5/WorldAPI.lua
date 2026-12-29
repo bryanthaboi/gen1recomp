@@ -2,6 +2,8 @@ local DSWorldAPI = require("src.mods.DSWorldAPI")
 local Lifecycle = require("src.core.game5.Lifecycle")
 local Records = require("src.world.game5.Records")
 local Services = require("src.core.game5.Services")
+local Inventory = require("src.core.game5.Inventory")
+local Fishing = require("src.core.game5.field.Fishing")
 local N = {}
 
 local offsets = { up = { 0, -1 }, down = { 0, 1 }, left = { -1, 0 }, right = { 1, 0 } }
@@ -205,12 +207,24 @@ local function ahead(game)
   return water and "surf" or nil
 end
 function N.actions(game)
-  local id, ashore = ahead(game)
-  if not id or not ashore and not Services.canUse(game.player, moves[id]) then return {} end
-  return { { id = id, label = ashore and "LEAVE WATER" or id:upper(), use = function()
-    game:interact()
-    return true
-  end } }
+  local out, id, ashore = {}, ahead(game)
+  if id and (ashore or Services.canUse(game.player, moves[id])) then
+    out[1] = { id = id, label = ashore and "LEAVE WATER" or id:upper(), use = function()
+      game:interact()
+      return true
+    end }
+  end
+  if Inventory.count(game.player, Fishing.item) > 0 and Fishing.spot(game) then
+    local rod = Records.name(game, "item", Fishing.item)
+    out[#out + 1] = { id = "fish", label = "FISH",
+      rods = { { id = rod, label = game.text:get(54, Fishing.item) } },
+      use = function(opts)
+        if opts.rod and opts.rod ~= rod then return nil, "fishing rod unavailable" end
+        game:event(Fishing.use)
+        return true
+      end }
+  end
+  return out
 end
 
 function N.overview(game)

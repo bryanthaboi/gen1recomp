@@ -25,6 +25,7 @@ local PATH_GENERATIONS = {
   ["src/mods/DSRender.lua"] = { [4] = true, [5] = true },
   ["src/render/GameViewport.lua"] = ALL,
   ["src/render/Zoom.lua"] = ALL,
+  ["src/mods/DSFishing.lua"] = { [4] = true, [5] = true },
   ["src/mods/DSWorld.lua"] = { [4] = true, [5] = true },
   ["src/mods/DSScripts.lua"] = { [4] = true, [5] = true },
   ["src/mods/DSSpeech.lua"] = { [4] = true, [5] = true },
