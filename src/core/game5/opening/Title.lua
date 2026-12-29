@@ -10,7 +10,9 @@ local Animation = require("src.import.gen5.Animation")
 local Title = {}
 Title.__index = Title
 -- STARTMENU_TitleDemoUpdateTimer starts counting after the opening fade.
-Title.swap = 23+666
+Title.swap = 23+668
+-- Ticks before the checkerboard and the model start to move.
+local still = {upper=2,model=3}
 local idleStart, idleEnd = 0x14b5, 0x15f3
 local floor, sin, cos = math.floor, math.sin, math.cos
 local DEMO, LOGO = "a/1/6/0", "a/0/2/6"
@@ -65,7 +67,7 @@ local function lookAt(program,r,tick,dual)
   program:send("eye",{float(r,p+12),float(r,p+16),float(r,p+20)})
   if dual then
     -- ov088 STARTMENU_Demo3dInit uses a half angle of 0x155/4096 turns.
-    program:send("projection",{128,96,96/math.tan(341*math.pi/2048)})
+    program:send("projection",{127.5,95.5,96/math.tan(341*math.pi/2048)})
   else
     -- Keep the eye clear of the logo during the initial close-up.
     program:send("projection",{171+66*math.max(0,1-tick/90)^2,102,132})
@@ -159,8 +161,8 @@ end
 
 local function drawChecker(self,tick)
   local x = floor(tick/2)%256
-  love.graphics.draw(self.checker,x,0)
-  love.graphics.draw(self.checker,x-256,0)
+  love.graphics.draw(self.checker,-x,0)
+  love.graphics.draw(self.checker,256-x,0)
 end
 
 -- ov088 STARTMENU_CaptureVblankTask blends each new frame with the last
@@ -168,10 +170,11 @@ end
 -- once per animation tick, even on a high-refresh display.
 local function capture(self,tick,cry)
   local g = love.graphics
-  local dt = tick-(self.lastTick or tick)
-  if dt==0 and self.lastTick and self.lastCry==cry then return end
+  local pressed = cry and not self.lastCry
+  local dt = pressed and 1 or tick-(self.lastTick or tick)
+  if dt==0 and self.lastTick then return end
   local alpha = 1
-  if dt>0 and dt<8 and self.lastCry==cry then alpha=1-(cry and 0.5 or 0.25)^dt end
+  if self.lastTick and dt>0 and dt<8 then alpha=1-(cry and 0.5 or 0.25)^dt end
   self.lastTick,self.lastCry = tick,cry
   g.setCanvas(self.capture)
   g.setDepthMode()
@@ -187,14 +190,14 @@ function Title:draw(elapsed,screen,cry,resumeAt)
   local count = self.camera.u32(0)
   -- The title key jumps straight to the close-up in the same camera
   -- and joint tracks. The checker keeps scrolling as the prompt hides.
-  local tick = (elapsed+(cry and 0x1389 or 0))%count
-  if resumeAt then tick=idleStart+(elapsed-resumeAt)%(idleEnd-idleStart) end
-  local tour = not cry and not resumeAt and tick>=Title.swap
+  local tick = ((cry and 0x1389 or 0)+math.max(0,elapsed-still.model))%count
+  if resumeAt then tick=idleStart+math.max(0,elapsed-resumeAt-still.upper)%(idleEnd-idleStart) end
+  local tour = not cry and not resumeAt and elapsed>=Title.swap
   if cry then
     if not self.cry then self.scrollOrigin=self.scroll or 0 end
-    self.scroll = self.scrollOrigin+elapsed
+    self.scroll = self.scrollOrigin+still.upper+elapsed
   else
-    self.scroll = elapsed
+    self.scroll = elapsed-still.upper
   end
   self.cry = cry
   if screen==(tour and 2 or 1) then
@@ -202,7 +205,7 @@ function Title:draw(elapsed,screen,cry,resumeAt)
     g.setColor(251/255,251/255,251/255)
     if not tour then drawChecker(self,self.scroll) end
     g.draw(self.logo)
-    if not cry and not tour and Animation.frame(self.blink,0,elapsed).cell_id==1 then self.prompt(128,96) end
+    if not cry and not tour and Animation.frame(self.blink,0,math.max(0,elapsed-still.upper)).cell_id==1 then self.prompt(128,96) end
     g.setColor(1,1,1)
     return tour
   end
@@ -219,7 +222,7 @@ function Title:draw(elapsed,screen,cry,resumeAt)
   drawObject(self.dragon,tick)
   drawObject(self.reflection,tick)
   drawObject(self.stage,tick)
-  capture(self,tick,cry)
+  capture(self,elapsed,cry)
   g.pop()
 
   g.setColor(1,1,1)

@@ -67,7 +67,7 @@ game.time=title.since+Opening.duration/60
 title:update(game,1/60)
 T.check(not title.opening and game.audio.last=="title","movie ends on title")
 T.eq(Flight.overlay(700,700,true),31,"dual display keeps logo during night pass")
-T.same(Flight.viewport(Flight.camera(330),true),night,"dual day flight uses full projection")
+T.same(Flight.viewport(Flight.camera(330),true),{127.5,95.5,night[3]},"dual day flight uses full projection")
 title:startOpening(game)
 game.time=game.time+300/60
 title:action(game,"z")

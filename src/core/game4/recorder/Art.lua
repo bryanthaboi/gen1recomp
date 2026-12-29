@@ -25,6 +25,7 @@ local function rgb(c) return {c%32/31,floor(c/32)%32/31,floor(c/1024)%32/31} end
 -- Characters, cells and animations.
 local cast={
   rows={63,24,25,"objects"},decor={65,46,47,"objects"},exit={49,26,27,"objects"},leave={50,28,29,"objects"},
+  slot={30,32,31,"objects"},arrow={127,126,125,"objects"},pad={40,41,42,44},keys={87,85,86,88},
   prints={64,38,39,"prints"},digits={66,71,72,"frame"},cursor={95,93,94,"cursor"},
 }
 
@@ -89,7 +90,7 @@ function Art:sprite(name)
   local set=self.sheets[name]
   if not set then
     local c=cast[name]
-    set=Page.sprites(self.cart,path,c[1],c[2],c[3],files[c[4]][self.scheme])
+    set=Page.sprites(self.cart,path,c[1],c[2],c[3],files[c[4]] and files[c[4]][self.scheme] or c[4])
     self.sheets[name]=set
   end
   return set

@@ -135,8 +135,9 @@ function Message:key(key)
   end
 end
 
-function Message:pointer(x, y)
+function Message:pointer(x, y, screen)
   if not self:asking() then return self:key("a") end
+  if screen == 2 then return end
   local at = self.ui.skin:yesNoAt(x, y)
   if at then
     self.no = at == 2
@@ -197,8 +198,8 @@ function Menu:key(key)
   end
 end
 
-function Menu:pointer(x, y)
-  if not Ui.hit(x, y, self.x - 8, self.y, self.w + 16, self.h) then return end
+function Menu:pointer(x, y, screen)
+  if screen == 2 or not Ui.hit(x, y, self.x - 8, self.y, self.w + 16, self.h) then return end
   self.cursor = math.floor((y - self.y) / Ui.ROW) + 1
   self:key("a")
 end

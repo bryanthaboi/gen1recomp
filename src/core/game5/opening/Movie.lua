@@ -5,20 +5,21 @@ local Movie = {}
 Movie.__index = Movie
 local floor = math.floor
 
--- Timing in 60 Hz ticks. The playback task advances at 15 Hz. The pauses
--- at the head and tail of each clip come from the scene's command list.
+-- Timing in 60 Hz ticks, with the DS's own loading time before each clip.
 local clips = {
-  {path="a/2/2/5", music=1173, count=151, height=192, before=0, after=42},
-  {path="a/1/3/4", music=1003, count=670, height=170, before=80, after=20},
-  {path="a/2/2/6", music=1004, count=174, height=192, before=0, after=0},
+  {path="a/2/2/5", music=1173, count=151, height=192, load=19, before=0, after=42, sound=513},
+  {path="a/1/3/4", music=1003, count=670, height=170, load=26, before=80, after=20, sound=2681},
+  {path="a/2/2/6", music=1004, count=174, height=192, load=25, before=0, after=0, sound=681},
 }
+Movie.clips = clips
+local titleLoad = 53
 local duration = 0
 for _,clip in ipairs(clips) do
-  clip.start = duration
-  duration = duration + clip.before + clip.count*4 + clip.after
+  clip.start = duration + clip.load
+  duration = clip.start + clip.before + clip.count*4 + clip.after
   clip.stop = duration
 end
-Movie.duration = duration / 60
+Movie.duration = (duration + titleLoad) / 60
 
 function Movie.at(seconds)
   local tick = floor(seconds * 60 + 1e-6)

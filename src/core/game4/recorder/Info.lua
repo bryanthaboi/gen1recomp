@@ -18,15 +18,26 @@ end
 
 local function number(n) return ("%05d"):format(n) end
 
+local function cast(subject)
+  if subject.video then return Recording.cast(subject.video) end
+  local out,half={},subject.four and 3 or 6
+  for side,mons in ipairs(subject.cast) do
+    for i=1,half do out[(side-1)*half+i]=mons[i] or false end
+  end
+  return out,subject.four
+end
+
 -- The background, the text and the sprites of a video.
-function Info.video(self,video)
-  local main,cast,four=self.main,Recording.cast(video)
+function Info.video(self,subject)
+  local main,video=self.main,subject.video or subject
+  local cast,four=cast(subject)
   main.panel=four and 81 or 82
   local streak=video.streak
-  local owner,type=self:text(7,self:owner()),self:text(132+video.type)
+  local owner,type=self:text(7,subject.name),self:text(132+video.type)
   local count,word=streak>0 and self:text(9,tostring(streak)),self:text(10)
   -- Only what was sent by Wi-Fi gets a number.
-  local id=self:text(11,"00",number(0),number(0))
+  local id=subject.number
+  if id then id=self:text(11,id:sub(1,2),id:sub(3,7),id:sub(8,12)) else id=self:text(11,"00",number(0),number(0)) end
   main.lines={function(art)
     art:middle(owner,32,32,192)
     art:write(type,32,48,15,13)
@@ -52,10 +63,14 @@ function Info.video(self,video)
 end
 
 -- Regards, until the player writes something else at the Global Terminal.
-local function greeting(p) return p.greeting or {bank=4,number=0,words={Mail.greetings+99}} end
+function Info.greeting(p) return p.greeting or {bank=4,number=0,words={Mail.greetings+99}} end
 
-function Info.profile(self)
+function Info.profile(self,subject)
   local main,p,text=self.main,self.p,self.game.dialogue
+  if not subject.mine then
+    local card=subject.profile or {}
+    p={sprite=subject.sprite,favourite=card.favourite,greeting=card.greeting}
+  end
   main.panel=80
   local place,region=self:text(21),nil
   if p.geonet and Geonet.valid(self.cart,p.geonet) and p.geonet.country~=0 then
@@ -64,8 +79,8 @@ function Info.profile(self)
     region=all and p.geonet.region~=0 and text:message(all.bank,p.geonet.region,nil,true)
   end
   -- The month is the one in the DS's own settings.
-  local name,month=self:text(13,self:owner()),self:text(15,text:message(months,0,nil,true))
-  local where,quote,line=self:text(16),self:text(17),Chat.text(self.game,greeting(p))
+  local name,month=self:text(13,subject.name),self:text(15,text:message(months,0,nil,true))
+  local where,quote,line=self:text(16),self:text(17),Chat.text(self.game,Info.greeting(p))
   main.lines={function(art)
     art:middle(name,32,32,192)
     art:middle(month,128,64,104)

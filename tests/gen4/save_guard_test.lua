@@ -229,6 +229,19 @@ for _,data in ipairs({bytes("KEEP",{map=39}),"damaged"}) do
 end
 
 -- ------- failed saves
+do
+  reset()
+  files["save_heartgold.lua"]="damaged"
+  local game=boot()
+  begin(game,"NEW")
+  broken.write="options.lua.tmp"
+  T.check(game:save()==false and game.refused,"a refused flat save survives failed first registration")
+  T.eq(files["save_heartgold.lua"],"damaged","the original is untouched")
+  broken={}
+  T.check(game:save(),"the first registration can be retried")
+  T.eq(boot().title.save.name,"NEW","the retry is available on restart")
+end
+
 local function refusedSlot()
   reset({"slot1"})
   files[folder.."slot1.lua"],files[folder.."slot1.lua.bak"]=bytes("KEEP",{map=39}),good
