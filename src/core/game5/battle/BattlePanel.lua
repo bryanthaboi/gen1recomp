@@ -79,14 +79,16 @@ local function key(x,y,width,colors,label)
 end
 
 -- The move row supplies its type directly. Cache one frame per palette.
-function Panel.move(ctrl,x,y,id)
+function Panel.move(ctrl,x,y,id,width)
+  width=width or 128
   ctrl.moveKeys=ctrl.moveKeys or {}
-  if not ctrl.moveKeys[id] then
+  local name=id*256+width
+  if not ctrl.moveKeys[name] then
     local colors=palette(ctrl.cart,id)
-    ctrl.moveKeys[id]=texture(128,32,function(u,v) return key(u,v,128,colors) end)
+    ctrl.moveKeys[name]=texture(width,32,function(u,v) return key(u,v,width,colors) end)
   end
   love.graphics.setColor(1,1,1,1)
-  love.graphics.draw(ctrl.moveKeys[id],x,y)
+  love.graphics.draw(ctrl.moveKeys[name],x,y)
 end
 
 -- Tapping the field already goes back. Put the arrow in a half-key

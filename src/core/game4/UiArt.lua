@@ -39,6 +39,8 @@ local function raster(cart, path, tilesId, palId, cols, rows, entry, opts)
   for row = 0, rows - 1 do
     for col = 0, cols - 1 do
       local tile, bank, flipX, flipY = entry(col, row)
+      local empty = not tile
+      tile, bank = tile or 0, bank or 0
       local base = tiles.bpp == 4 and bank * 16 or opts.wide and bank * 256 or 0
       for y = 0, 7 do
         local at = (row * 8 + y) * cols * 8 + col * 8
@@ -48,7 +50,7 @@ local function raster(cart, path, tilesId, palId, cols, rows, entry, opts)
             pixels[at+x+1] = base + index == opts.mask and "\255\255\255\255" or blank
           else
             -- clear names one more index to leave out, besides 0.
-            local shown = (opts.opaque or index ~= 0) and index ~= opts.clear
+            local shown = not empty and (opts.opaque or index ~= 0) and index ~= opts.clear
             pixels[at+x+1] = shown and colors[base+index] or blank
           end
         end
@@ -69,6 +71,7 @@ function Art.tiles(cart, path, tilesId, palId, columns, rows, opts)
   end, opts)
 end
 
+-- banks keeps only the tiles of the banks it names and gives each a new one.
 function Art.screen(cart, path, tilesId, mapId, palId, opts)
   opts = opts or {}
   local sections, r = Binary.sections(Art.member(cart, path, mapId), "RCSN")
@@ -83,6 +86,11 @@ function Art.screen(cart, path, tilesId, mapId, palId, opts)
       offset=(floor(row/32)*(w/32)+floor(col/32))*1024+row%32*32+col%32
     end
     local attr = r.u16(start + 12 + offset * 2)
+    if opts.banks then
+      local bank = opts.banks[floor(attr / 4096)]
+      if not bank then return end
+      return attr % 1024, bank, attr % 2048 >= 1024, attr % 4096 >= 2048
+    end
     return attr % 1024 - (opts.tileBase or 0), floor(attr / 4096) - (opts.bank or 0),
       attr % 2048 >= 1024, attr % 4096 >= 2048
   end, opts)
