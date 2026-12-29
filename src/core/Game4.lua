@@ -341,6 +341,7 @@ function Game4:place(fresh,via)
   if self.scene and self.scene.grass then self.scene.grass.tiles,self.scene.ground.list={},{} end
   Movement.follow(p,nil)
   self.scriptDoor=nil
+  if self.scene and self.scene.weather then self.scene.weather:reset() end
   self.areaTimer = 2.4
   self.events=self.events or Events.new(self)
   self.events:enter(via,warp)
@@ -1108,6 +1109,11 @@ function Game4:draw()
   elseif self.namingScreen then g.push("all");g.scale(2);self.namingScreen:draw();g.pop()
   elseif self.title then self.title:draw(self)
   elseif self.battle then self.battle:draw() else self:field() end
+  if self.scene and self.scene.weather then
+    if self.menu and Menu.isRoot(self.menu) and not self.battle then self.scene.weather:stay(self.time) end
+    local rain=self.scene.weather:sound()
+    if self.audio and self.audio.loop then self.audio:loop(rain) end
+  end
   if DSScreens.isOpen(self) then
     self:screen(1)
     g.push("all");g.scale(2);DSScreens.draw(self);g.pop()
