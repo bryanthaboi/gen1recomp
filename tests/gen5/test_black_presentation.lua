@@ -154,7 +154,7 @@ if path then
     {586, 3, 706, true},   -- Sawsbuck Winter
     {648, 1, 707, true},   -- Meloetta Pirouette
     {649, 4, 711, true},   -- Genesect Chill
-    {493, 1, 493, false},  -- Arceus external palette form -> safe base species
+    {493, 1, 493, false},  -- Arceus keeps the base animation block
     {495, 0, 495, false},  -- Base form
     {495, 5, 495, false},  -- Out-of-range form -> safe base species
   }
@@ -164,6 +164,41 @@ if path then
     T.eq(block, c[3], ("form sprite block for %d form %d"):format(c[1], c[2]))
     T.eq(isForm, c[4], ("form sprite flag for %d form %d"):format(c[1], c[2]))
     T.check(block~=650 and block~=651, "form does not select an egg block")
+  end
+
+  -- Arceus has 16 extra palette pairs at the end of the sprite archive.
+  do
+    local archive = cart:archive("a/0/0/4")
+    local art = Art.new(cart)
+    local base = art:actor(493)
+    for form=1,16 do
+      for variant=0,1 do
+        local shiny = variant==1
+        local actor = art:actor({id=493,form=form,shiny=shiny},form%2==0)
+        local colors = actor.shiny and actor.sprite.shiny or actor.sprite.normal
+        local member = archive.count-32+2*(form-1)+variant
+        local raw = require("src.import.gen5.Binary").reader(archive.member(member))
+        local expected = {}
+        for i=1,16 do expected[i] = raw.u16(40+2*(i-1)) end
+        T.same(colors.raw_colors, expected, "Arceus palette member "..member)
+      end
+    end
+    for _,form in ipairs({0,-1,1.5,17,"1"}) do
+      T.eq(art:actor({id=493,form=form}), base, "base cache for form "..form)
+    end
+    local old = {count=archive.count-32, member=archive.member}
+    local legacy = setmetatable({archive=function(_,name)
+      if name=="a/0/0/4" then return old end
+      return cart:archive(name)
+    end}, {__index=cart})
+    local mon = {id=493,form=16,shiny=true}
+    T.same(Art.new(legacy):actor(mon).sprite.shiny, base.sprite.shiny, "short archive keeps base shiny")
+    old.count = archive.count
+    old.member = function(i)
+      if i==archive.count-1 then return "broken" end
+      return archive.member(i)
+    end
+    T.same(Art.new(legacy):actor(mon).sprite.shiny, base.sprite.shiny, "bad palette keeps base shiny")
   end
 
   -- Trainer portraits: all 0..94 front classes and 0..5 back actors supported; 95..102 safely reported unsupported

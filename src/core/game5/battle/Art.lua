@@ -44,12 +44,11 @@ local function trainer(cart,kind)
 end
 
 -- Resolve species + form to its verified 20-member block in a/0/0/4 using
--- personal table (a/0/1/6) bytes 30..32 (formSprite, formCount).
+-- personal table (a/0/1/6) bytes 30..33 (sprite offset, count and flags).
 -- Blocks 652..711 store forms for the 17 species with distinct form sprites
 -- (Unown, Castform, Deoxys, Burmy, Wormadam, Cherrim, Shellos, Gastrodon,
 -- Rotom, Giratina, Shaymin, Basculin, Darmanitan, Deerling, Sawsbuck,
--- Meloetta, Genesect). Species whose forms only swap external palettes
--- (e.g. Arceus, formSprite==0) remain on their verified base block.
+-- Meloetta, Genesect). A third result selects a separate palette pair.
 function Art.spriteIndex(cart,id,form,cache)
   local species,f=id,form or 0
   if type(id)=="table" then species,f=id.id,id.form or 0 end
@@ -58,10 +57,20 @@ function Art.spriteIndex(cart,id,form,cache)
   local info=cache and cache[species]
   if not info then
     local r=Binary.reader(cart:member("a/0/1/6",species))
-    info={sprite=r.u16(30),count=r.u8(32)}
+    if r.size<33 then return species,false end
+    info={sprite=r.u16(30),count=r.u8(32),external=r.size>33 and r.u8(33)>=128}
     if cache then cache[species]=info end
   end
-  if f>=info.count or (info.sprite==0 and species~=201) then return species,false end
+  if f>=info.count then return species,false end
+  -- ARM9 +0x29548 keeps the base animation for palette-only forms.
+  -- IRBO has one such species, with 16 normal/shiny pairs after the sprites.
+  if info.external then
+    if species==493 and info.sprite==0 and f<=16 then
+      return species,false,0x37ad+2*(f-1)
+    end
+    return species,false
+  end
+  if info.sprite==0 and species~=201 then return species,false end
   -- ARM9 +0x2955c starts extra forms at member 0x32f0 (652 * 20).
   -- The intervening blocks 650 and 651 belong to eggs.
   local block=652+info.sprite+f-1
@@ -128,21 +137,44 @@ function Art.track(bank,index)
   return keys
 end
 
-function Art:pose(id,time,back,speaking)
+local function formPalette(archive,index)
+  local bytes=Lz.decode(archive.member(index),72)
+  assert(#bytes==72)
+  local palette=Graphics.parsePalette(bytes)
+  assert(palette.color_count==16)
+  return palette
+end
+
+function Art:actor(id,back)
   local isTrainer=type(id)=="string"
-  local species,form,female,shiny=id,0,false,false
-  if type(id)=="table" then
-    species,form,female,shiny=id.id,id.form or 0,id.gender==1,id.shiny==true
-  end
-  local block=isTrainer and id or Art.spriteIndex(self.cart,species,form,self.formInfo)
+  local female=type(id)=="table" and id.gender==1
+  local shiny=type(id)=="table" and id.shiny==true
+  local block,_,palette=Art.spriteIndex(self.cart,id,nil,self.formInfo)
   local key=isTrainer and id or (tostring(block)..":"..(back and "b" or "f")..(female and "F" or "M")..(shiny and "S" or ""))
+  if palette then
+    palette=palette+(shiny and 1 or 0)
+    key=key..":"..palette
+  end
   local actor=self.atlases[key]
   if not actor then
+    local archive=not isTrainer and self.cart:archive("a/0/0/4")
     local sprite=isTrainer and trainer(self.cart,id)
-      or readPokemonBlock(self.cart:archive("a/0/0/4"),block,back and "back" or "front",female)
+      or readPokemonBlock(archive,block,back and "back" or "front",female)
+    -- Older imports can lack the palette tail. Keep the corresponding
+    -- normal or shiny base palette when the requested member is unusable.
+    if palette and palette<archive.count then
+      local ok,colors=pcall(formPalette,archive,palette)
+      if ok then sprite[shiny and "shiny" or "normal"]=colors end
+    end
     actor={sprite=sprite,maps={},tracks={},shiny=shiny}
     self.atlases[key]=actor
   end
+  return actor
+end
+
+function Art:pose(id,time,back,speaking)
+  local isTrainer=type(id)=="string"
+  local actor=self:actor(id,back)
   -- Effect 63 asks for sequence 2 while speaking. Cheren has only
   -- the first two sequences, so he rests in pose 0 during his line.
   local sequences=#actor.sprite.nmar.animations
