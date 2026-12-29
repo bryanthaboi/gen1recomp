@@ -35,17 +35,26 @@ local function canBrowse(e)
   return e and e.multiple and #e.forms>0
 end
 
+-- On one LCD, the same entry replaces the list until Back. The two
+-- LCD layout already shows it above the cursor, so A just plays the cry.
+function Dex.inspect(g,id)
+  if not id or not g.player.seen[tostring(id)] then return end
+  g.audio:cry(id)
+  if not g.dualScreen then g.dexDetail=true end
+end
+
 function Dex.press(g,key)
   local s=g.dex
   if key=="start" and s.page=="search" then return Search.run(g) end
   if key=="start" then return g:resume() end
   if s.page=="search" or s.page=="empty" then return Search.press(g,key) end
+  if key=="y" and not s.page then return Ready.toggle(g.player,Ready.dex) end
   local e,_,index=current(g)
   local delta=(key=="left" or key=="up") and -1 or (key=="right" or key=="down") and 1
   if s.page=="forms" then
     if key=="b" then s.page,s.form=nil,nil
     elseif delta then s.form=(index-1+delta)%#e.forms+1
-    elseif key=="a" then g.audio:cry(e.id) end
+    elseif key=="a" then Dex.inspect(g,e.id) end
   elseif key=="select" then
     if not s.results then s.original=g.cursor end
     s.page="search"
@@ -56,7 +65,7 @@ function Dex.press(g,key)
   elseif (key=="left" or key=="right") and canBrowse(e) then
     s.page,s.form="forms",index
   elseif delta then g.cursor=(g.cursor-1+delta)%Dex.last(g)+1
-  elseif key=="a" and e then g.audio:cry(e.id) end
+  elseif key=="a" and e then Dex.inspect(g,e.id) end
 end
 
 function Dex.tap(g,x,y)
@@ -117,6 +126,29 @@ local function upper(g,a,caught)
   g.font:draw(tostring(seen),120,28,dark)
   g.font:draw(g.text:get(276,3),216,28,dark)
   g.font:draw(tostring(owned),248,28,dark)
+  local id=rows(g)[g.cursor]
+  if not id or not g.player.seen[tostring(id)] then return end
+  local form
+  if g.dex then
+    local _,row=current(g)
+    form=row
+  end
+  local ink={color=dark.color,shadow=dark.shadow,spacing=13}
+  local sprite=g.dex and form or not g.dex and id
+  if sprite then g.battle:sprite(sprite,54,93,0.9,g.time) end
+  local number=g.national and id or id-494
+  g.font:draw(("%03d   %s"):format(number,g.battle:name(id)),108,52,ink)
+  if form and form.label~="" then g.small:draw(form.label,108,caught[id] and 120 or 71,ink) end
+  if not caught[id] then return end
+  local species=g.battle.data:personal(id,form and form.form)
+  local types=g.text:get(199,species.kind)
+  if species.secondary~=species.kind then types=types.." / "..g.text:get(199,species.secondary) end
+  local metric=form and form.form==1 and (id==487 and 696 or id==492 and 697) or id
+  g.small:draw(g.text:get(260,id),108,71,ink)
+  g.small:draw(types,108,88,ink)
+  g.small:draw(g.text:get(245,metric).."   "..g.text:get(268,metric),108,105,ink)
+  local description=g.text:get(236,id):gsub("\n"," ")
+  g.small:draw(table.concat(g.small:wrap(description,232),"\n"),12,136,ink)
 end
 
 local function icon(g,a,id,x,y,selected)
@@ -177,7 +209,7 @@ local function lower(g,a,caught)
     a.keys:draw("Select "..g.text:get(5,34),0,168,70,true)
     Ready.box(g,Ready.dex,71,172)
     if canBrowse(current(g)) then a.keys:draw("< "..g.text:get(234,181).." >",88,168,72,true) end
-    a.keys:draw(g.text:get(234,180),160,168,40,false)
+    a.keys:draw(g.text:get(234,g.dualScreen and 180 or 178),160,168,40,false)
     a.keys:draw(g.text:get(9,66),200,168,56,false,true)
     return
   end
@@ -202,6 +234,7 @@ local function forms(g,a)
 end
 
 function Dex.draw(g,index)
+  if g.dualScreen and g.dexDetail then g.dexDetail=nil end
   g.dexList = g.dexList or load(g.cart)
   local a=g.dexList
   if g.dex and not a.actions then
@@ -212,7 +245,7 @@ function Dex.draw(g,index)
   end
   local caught = Records.caught(g.player)
   love.graphics.setColor(1,1,1,1)
-  if index==1 then upper(g,a,caught)
+  if index==1 or not index and g.dexDetail then upper(g,a,caught)
   elseif g.dex and g.dex.page=="forms" then forms(g,a)
   elseif g.dex and g.dex.page then Search.draw(g,a)
   else lower(g,a,caught) end

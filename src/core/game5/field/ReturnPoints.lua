@@ -17,6 +17,18 @@ function ReturnPoints.forZone(zone)
   end
 end
 
+-- Teleport leaves the player outside the registered Center (or home).
+-- Only destinations with an actual return point have a usable exit.
+function ReturnPoints.outside(field,p)
+  local point=p.returnPoint
+  local id=interiors[point==nil and 1 or point]
+  if not id then return nil end
+  local map=field:mapName(id)
+  local zone=map and field:zone(map)
+  local exit=zone and zone.warps and zone.warps[0]
+  return exit and exit.zone
+end
+
 function ReturnPoints.blackout(field,p)
   local point=p.returnPoint
   local zone,x,y,dir
