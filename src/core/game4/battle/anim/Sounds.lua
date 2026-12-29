@@ -26,7 +26,7 @@ function silent.instrument() end
 local function sequence(sound,id)
   local score=Sequence.new(setmetatable({sound=sound},silent),id)
   local ticks=0
-  while ticks<LONGEST and score:render(nil,nil,Sequence.rate/30) do ticks=ticks+1 end
+  while ticks<LONGEST and score:render(nil,nil,math.floor((ticks+1)*Sequence.rate/30)-math.floor(ticks*Sequence.rate/30)) do ticks=ticks+1 end
   return ticks
 end
 

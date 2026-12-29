@@ -671,7 +671,7 @@ function Turn:_useMove(action)
   if message and self.teleported then
     self.teleported,berries=nil,{}
     after=function()
-      self:_finish("fled",self:_text(469+self:side(user),user.name,user.name.." fled from battle!"))
+      self:_finish("fled",self:_text(469+self:side(user),user.name,user.name.." fled from battle!"),nil,user)
     end
   elseif message and self.forced then
     local index=self.forced
@@ -735,7 +735,7 @@ function kinds.trainerItem(self,action)
   local foe,id=action.user,action.item
   if not foe or foe.hp<=0 then return self:_advance() end
   AI.acted(foe)
-  if self.audio then self.audio:effect("heal") end
+  if self.audio then self.audio:effect("heal",nil,nil,{{at=0,side=117}}) end
   local name=Inventory.name(self.cart,id) or ("Item "..id)
   local _,slot=self:position(foe)
   local trainer=self:trainerAt(2,slot)
@@ -755,7 +755,7 @@ function kinds.roamerFlee(self,action)
   if foe.volatile.wrap or foe.volatile.trapped then
     return self:_display(self:_text(44,foe.name,foe.name.." can't escape!"))
   end
-  return self:_finish("fled",self:_text(784,foe.name,"The wild "..foe.name.." fled!"))
+  return self:_finish("fled",self:_text(784,foe.name,"The wild "..foe.name.." fled!"),nil,foe)
 end
 
 function Turn:_advance()

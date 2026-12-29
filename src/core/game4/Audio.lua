@@ -73,7 +73,7 @@ end
 
 function Audio.new(cart, opts)
   local self = setmetatable({ version = cart and cart.version,
-    effects = {}, modes = {}, durations = {}, duck = 1, elapsed = 0, voices = {},
+    effects = {}, places = {}, modes = {}, durations = {}, duck = 1, elapsed = 0, voices = {},
     tails = {}, l = {}, r = {}, oldL = {}, oldR = {} }, Audio)
   if love and love.audio and love.sound then
     self:applyOptions(cart, opts or require("src.core.SaveData").loadOptions() or {})
@@ -201,8 +201,12 @@ end
 
 -- Render one-shots on first use without incurring the music queue's
 -- latency. Looping field ambience has its own streaming player below.
-local function makeEffect(self, id, level)
+local function makeEffect(self, id, level, moves)
   local seq = effectSequence(self, id, level)
+  if moves then
+    seq.moves, seq.steps = {}, 0
+    for i, move in ipairs(moves) do seq.moves[i] = move end
+  end
   local left, right, count, peak = {}, {}, 0, 0
   local scale = seq.scale or 1
   repeat
@@ -244,7 +248,7 @@ end
 
 -- Sound_ApplyFootstepVariation has eight volumes for footsteps but never moves
 -- on from the first.
-local function cachedEffect(self, key, id, gain, level)
+local function cachedEffect(self, key, id, gain, level, moves)
   level=level or footstep(id) and 42 or nil
   local source=self.effects[key]
   local mono=not not self.mono
@@ -255,7 +259,7 @@ local function cachedEffect(self, key, id, gain, level)
     source=nil
   end
   if source==nil then
-    source=loadClip(self,key,makeEffect,id,level)
+    source=loadClip(self,key,makeEffect,id,level,moves)
     self.modes[key]=mono
   end
   if source then
@@ -351,30 +355,43 @@ end
 function Audio:stopEffect(name)
   -- A script can also stop what the ground plays.
   if self.environment and self.environment.id == name then return releaseAmbient(self) end
-  local key = effectKeys[name] or name
-  releaseTails(self, key)
-  local source = self.effects[key]
-  if source then
-    source:stop()
-    self.voices[source] = nil
+  local base = effectKeys[name] or name
+  for key in pairs(self.places[base] or {[base]=true}) do
+    releaseTails(self, key)
+    local source = self.effects[key]
+    if source then
+      source:stop()
+      self.voices[source] = nil
+    end
   end
 end
 
 -- WaitSE/WaitCry follow the game clock during fast-forward. A voice that
 -- finishes or is interrupted earlier on the audio device also ends the wait.
 function Audio:effectPlaying(name)
-  local key = effectKeys[name] or name
-  local source = self.effects[key]
-  return self.voices[source] and source:isPlaying() or false
+  local base = effectKeys[name] or name
+  for key in pairs(self.places[base] or {[base]=true}) do
+    local source = self.effects[key]
+    if self.voices[source] and source:isPlaying() then return true end
+  end
+  return false
 end
 
-function Audio:effect(name, pitch, level)
+-- moves is where it plays, from -128 to 127, and from which tick on.
+-- src/sound_playback.c:299
+function Audio:effect(name, pitch, level, moves)
   local id = sequenceId(effects, name)
   if not self.archive or self.paused or self.sfxGain == 0 or not id then return false end
   if id == effects.liftStop then self:stopEffect("lift") end
   local key = effectKeys[id] or id
+  local base = key
   if level then key = key .. "@" .. level end
-  local source = cachedEffect(self, key, id, nil, level)
+  if moves then
+    for _, move in ipairs(moves) do key = key .. "<" .. move.at .. ":" .. move.side end
+    self.places[base] = self.places[base] or {[base]=true}
+    self.places[base][key] = true
+  end
+  local source = cachedEffect(self, key, id, nil, level, moves)
   if not source then return false end
   -- The low HP alert polls for another beep until HP recovers.
   if id == 1796 and source:isPlaying() then return true end
@@ -402,7 +419,21 @@ local function plain(wave, rate, speed, level)
   return out, count
 end
 
-local function pcm(left, right, count)
+-- src/sound_playback.c:387
+local function pcm(self, left, right, count, side)
+  if side then
+    local pan = math.floor(math.abs(side) / 2) * (side < 0 and -1 or 1) + 64
+    if pan == 127 then pan = 128 end
+    local l, r = {}, {}
+    for i = 1, count do l[i], r[i] = left[i] * (128 - pan) / 64, right[i] * pan / 64 end
+    left, right = l, r
+  end
+  if self.mono then
+    for i = 1, count do
+      local both = (left[i] + right[i]) / 2
+      left[i], right[i] = both, both
+    end
+  end
   local data = love.sound.newSoundData(math.max(1, count), Sequence.rate, 16, 2)
   for i = 1, count do
     data:setSample(i - 1, 1, sample(left[i]))
@@ -411,7 +442,7 @@ local function pcm(left, right, count)
   return data, count / Sequence.rate
 end
 
-local function makeCry(self, species, pattern, level)
+local function makeCry(self, species, pattern, level, side)
   local bytes, rate = DSAudio.cry(self, species)
   local timer = math.floor(16756991 / rate)
   local back = backwards[pattern]
@@ -422,7 +453,7 @@ local function makeCry(self, species, pattern, level)
       local second = math.max(1, (level or 120) - 30) / (level or 120)
       for i = 1, count do out[i] = out[i] * (1 + second) end
     end
-    return pcm(out, out, count)
+    return pcm(self, out, out, count, side or 0)
   end
   local how = cries[pattern] or {}
   local archive = self.archive
@@ -434,11 +465,12 @@ local function makeCry(self, species, pattern, level)
   end
   self.cryWave = Archive.samples(bytes, timer)
   local voices = {Sequence.new(source, 2)}
-  voices[1].tune = how.tune
+  voices[1].tune, voices[1].side = how.tune, pattern ~= 13 and side or nil
   local base = level or 120
   voices[1].level = Sequence.loudness[pattern == 13 and 127 or base]
   if how.chorus then
     voices[2] = Sequence.new(source, 2)
+    voices[2].side = side
     voices[2].tune, voices[2].level = how.chorus, Sequence.loudness[pattern == 13 and base or math.max(1, base - 30)]
   end
   local levels = {voices[1].level, voices[2] and voices[2].level}
@@ -459,17 +491,17 @@ local function makeCry(self, species, pattern, level)
     count, tick = last, tick + 1
   end
   self.cryWave = nil
-  return pcm(left, right, count)
+  return pcm(self, left, right, count)
 end
 
 -- What a Chatot was taught (Chatot_PlayCry). The sound chip holds each sample
 -- until the next one, and every time it is up to a quarter faster.
-local function makeSaying(_, text, speed, level)
+local function makeSaying(self, text, speed, level, side)
   local samples = Chatot.decode(text)
   local wave = {size = #samples}
   for i, v in ipairs(samples) do wave[i - 1] = v / 128 end
   local out, count = plain(wave, 2000, speed, level or 127)
-  return pcm(out, out, count)
+  return pcm(self, out, out, count, side or 0)
 end
 
 function Audio:cryPlaying()
@@ -477,7 +509,7 @@ function Audio:cryPlaying()
 end
 
 -- level is as for effects. Without one a cry has the 120 of its sequence.
-function Audio:cry(species, pattern, level)
+function Audio:cry(species, pattern, level, side)
   if not self.archive or self.paused or self.sfxGain == 0 or type(species) ~= "number"
       or species < 1 or species > 494 or species % 1 ~= 0 then return false end
   if pattern == true or pattern == "faint" then pattern = 5
@@ -494,6 +526,8 @@ function Audio:cry(species, pattern, level)
   local key = "cry" .. species
   if cries[pattern] or backwards[pattern] then key = key .. ":" .. pattern end
   if level then key = key .. "@" .. level end
+  if side then key = key .. "<" .. side end
+  if self.mono then key = key .. "m" end
   local source=self.effects[key]
   if text then
     key = "chatot"
@@ -504,9 +538,9 @@ function Audio:cry(species, pattern, level)
       self.voices[source] = nil
       source:release()
     end
-    source = loadClip(self, key, makeSaying, text, 32768 + love.math.random(0, 8191), level)
+    source = loadClip(self, key, makeSaying, text, 32768 + love.math.random(0, 8191), level, side)
   end
-  if source==nil then source=loadClip(self,key,makeCry,species,pattern,level) end
+  if source==nil then source=loadClip(self,key,makeCry,species,pattern,level,side) end
   if not source then return false end
   if self.lastCry and self.voices[self.lastCry] then
     self.lastCry:stop()
@@ -720,7 +754,7 @@ function Audio:stop()
     end
   end
   self.source, self.buffer, self.effects, self.lastCry = nil, nil, {}, nil
-  self.durations, self.modes = {}, {}
+  self.durations, self.modes, self.places = {}, {}, {}
   self.voices = {}
   self.duck, self.duckRamp = 1, nil
   self.jingle, self.wait, self.jingleLeft, self.resumeJingle, self.archive = nil, nil, nil, nil, nil

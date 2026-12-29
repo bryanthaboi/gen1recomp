@@ -43,6 +43,10 @@ do
         assert(i >= 0 and i < count and (channel == 1 or channel == 2))
         assert(value >= -1 and value <= 1)
         self.peak = math.max(self.peak, math.abs(value))
+        if value ~= 0 then
+          self.first, self.last = self.first or {}, self.last or {}
+          self.first[channel], self.last[channel] = self.first[channel] or i, i
+        end
         if channel == 1 then self.left = value
         elseif self.left ~= value then self.stereo = true end
       end,
@@ -214,6 +218,24 @@ if cart then
   T.eq(audio.lastCry.data.count, math.floor(20 * tick), "move cry time limit")
   audio:cry(158, 10)
   T.check(longer(44), "deeper move cry")
+  audio:cry(158, nil, 127, 117)
+  local ends = audio.lastCry.data.last
+  T.check(ends[2] and not ends[1], "the cry of a foe comes from the right")
+  audio:cry(158, nil, 127, -117)
+  ends = audio.lastCry.data.last
+  T.check(ends[1] and not ends[2], "the cry of one's own comes from the left")
+  audio:cry(158, 9, 127, 117)
+  T.check(audio.lastCry.data.stereo and audio.lastCry.data.last[1], "a reversed cry keeps a little of the other side")
+  audio.mono = true
+  audio:cry(158, nil, 127, 117)
+  T.check(not audio.lastCry.data.stereo, "mono has both sides")
+  audio.mono = nil
+  audio:effect(1798, nil, nil, {{at=0, side=-117}, {at=6, side=117}})
+  local swept = audio.effects["1798<0:-117<6:117"].data
+  T.check(math.abs(swept.last[1] - 6 * tick) < 180 and math.abs(swept.first[2] - 6 * tick) < 180, "a sound crosses over")
+  T.check(audio:effectPlaying(1798), "a script waits for a sound from the side")
+  audio:stopEffect(1798)
+  T.check(not audio:effectPlaying(1798), "and stops it")
   audio:cry(158, 2, 127)
   T.check(audio.lastCry.peak > usual.peak and not audio.lastCry.data.stereo, "a move cry with two voices")
   audio:cry(155)
