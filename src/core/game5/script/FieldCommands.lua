@@ -174,7 +174,7 @@ return function(C)
   C[0x248]=function(s)
     local song,ticks=s:value(),s:word()
     s.g:music(song)
-    s.g.audio:fadeMusic(1,ticks,true)
+    s.g.audio:fadeMusic(127,ticks,true)
   end
   C[0x25f]=function(s)
     if s.target then s.g.field:clearAnimation() end

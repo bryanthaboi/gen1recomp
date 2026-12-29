@@ -45,6 +45,7 @@ local function host()
   function g:place(target)
     local p=self.player
     p.map,p.x,p.y,p.dir=target.map,target.x,target.y,target.dir
+    p.rail,p.upper=target.rail,target.upper
   end
   function g:finish(answer)
     for _=1,320 do
@@ -103,6 +104,28 @@ for _,case in ipairs({
   start(bad)
   T.check(bad.scriptError and bad.scriptError:find(case[2],1,true),bad.scriptError or case[2])
   T.eq(bad.player.flags[9],nil,"failed event rolled back")
+end
+
+do
+  local bad=fixture(words(0xeeee))
+  local p=bad.player
+  p.map,p.x,p.y,p.dir,p.rail="zone:249",11,2,"right",4
+  function bad.field:triggerAt() return {script=1} end
+  T.check(Story.step(bad,{x=3,y=1,rail=2}),"rail step event")
+  bad:finish()
+  T.check(bad.scriptError and p.x==3 and p.y==1 and p.rail==2,"rail step rollback")
+  function bad.field:zone() return {id=7,script=14,init=15,text=22} end
+  bad:event(Story.warp,{map="zone:7",x=5,y=6,dir="up"})
+  bad:finish()
+  T.check(bad.scriptError and p.map=="zone:249" and p.x==3 and p.y==1 and p.rail==2,
+    "rail exit rollback")
+  p.map,p.x,p.y,p.rail="zone:155",25,43,nil
+  T.check(Story.step(bad,{x=25,y=44,upper=true}),"upper exit event")
+  bad:finish()
+  T.check(p.upper and p.x==25 and p.y==44,"upper exit rollback")
+  bad:event(Story.warp,{map="zone:7",x=5,y=6,dir="up"})
+  bad:finish()
+  T.check(p.upper and p.map=="zone:155","upper warp rollback")
 end
 
 local path=os.getenv("BLACK_ROM")
@@ -225,6 +248,80 @@ if path then
     game:finish()
     T.eq(game.scriptError,nil,"ranger after battle")
     T.eq(p.inventory[item],1,"berry once")
+  end
+  -- This fixture exercises city events directly, independently of the
+  -- bridge geometry. Only scripts advance the local objective variables.
+  for _,answer in ipairs({false,true}) do
+    local game=session()
+    local p=game.player
+    game:event(Story.warp,assert(field:warp(p,41,0)))
+    game:finish()
+    T.eq(game.scriptError,nil,"Castelia Center arrival")
+    T.eq(field:objectAt(p,7,12).id,10,"globe visitor at counter")
+    p.x,p.y,p.dir=7,13,"up"
+    game:event(Story.talk,"actor",7,12)
+    game:finish(answer)
+    T.eq(game.scriptError,nil,"globe visitor dialogue")
+    T.check(p.flags[0x169] and not field:objectAt(p,7,12),"visitor clears the way")
+    p.y=12
+    game:event(Story.talk,"wall",7,11)
+    game:finish(true)
+    T.check(game.battle.healed,"Castelia nurse accessible")
+  end
+  do
+    local game=session()
+    local p=game.player
+    local function step(zone,x,y,dir,answer,rail)
+      p.rail=rail
+      p.map,p.x,p.y,p.dir="zone:"..zone,x,y,dir
+      T.check(Story.step(game),"city trigger "..zone)
+      game:finish(answer)
+      T.eq(game.scriptError,nil,"city event "..zone)
+    end
+    step(31,24,48,"right")
+    T.eq(p.vars[0x40af],1,"Gym entrance starts search")
+    game:event(Story.warp,assert(field:warp(p,38,1)))
+    game:finish()
+    T.eq(game.scriptError,nil,"pier meeting")
+    T.eq(p.vars[0x40d3],2,"pier complete")
+    step(28,24,0,"up",nil,4)
+    T.check(not p.services.objects["zone:28"][10],"stationary rail pose stays in map data")
+    T.check(require("src.core.game5.Services").valid(p,game.battle,field),"rail event remains saveable")
+    T.eq(p.vars[0x40af],2,"pursuit after pier")
+    local opponents={}
+    function game:fight(kind,options)
+      opponents[#opponents+1]=options.trainerId
+      return "win"
+    end
+    step(31,10,35,"up",true)
+    T.eq(p.vars[0x40d9],1,"building opened after battle")
+    T.eq(opponents[1],552,"building guard")
+    game:event(Story.warp,assert(field:warp(p,56,0)))
+    game:finish()
+    T.eq(game.scriptError,nil,"building arrival")
+    step(56,7,10,"up")
+    T.eq(p.vars[0x40d9],2,"building objective complete")
+    T.eq(p.inventory[188],1,"building reward")
+    game:event(Story.warp,assert(field:warp(p,29,0)))
+    game:finish()
+    T.eq(game.scriptError,nil,"Castelia switch initialization")
+    for _,button in ipairs({{32,29,6},{38,25,8},{44,29,7},{44,21,4},{38,17,1},
+        {26,17,0},{20,21,2},{20,29,9},{26,25,5},{32,21,3}}) do
+      step(29,button[1],button[2],"up")
+      T.eq(p.vars[0x4000+button[3]],1,"activated switch")
+    end
+    T.same(opponents,{552,199,200},"trap trainers")
+    for i=0,9 do T.check(field.gates and field.gates[i],"gate "..i) end
+    p.x,p.y,p.dir=32,5,"up"
+    game:event(Story.talk,"actor",32,4)
+    game:finish()
+    T.eq(game.scriptError,nil,"third leader")
+    T.eq(opponents[4],22,"third leader roster")
+    T.check(p.badges[3] and p.inventory[403]==1,"third badge and machine")
+    game:event(Story.warp,assert(field:warp(p,31,2)))
+    game:finish()
+    T.eq(game.scriptError,nil,"Gym exit")
+    T.eq(p.vars[0x40af],5,"post-badge call")
   end
   for i=1,6 do
     local game=session()
@@ -464,6 +561,12 @@ if path then
             game:finish(true)
             T.eq(game.scriptError,nil,"library script")
             T.eq(p.vars[0x408a],step[3],"library stage "..step[3])
+            if step[1]==13 and step[2]==11 then
+              T.check(p.x==12 and p.y==12,"trainer 87 uses current position after re-entry")
+              local trainer=field:objectAt(p,14,12)
+              T.check(trainer and trainer.id==2 and not field:objectAt(p,13,11),
+                "trainer 87 steps away from final book")
+            end
             if step[1]==13 and step[2]==18 then
               for _,exit in ipairs({{17,1},{18,0}}) do
                 game:event(Story.warp,assert(field:warp(p,unpack(exit))))

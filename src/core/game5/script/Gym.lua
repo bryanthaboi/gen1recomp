@@ -8,6 +8,45 @@ local function badge(s)
   return id+1
 end
 return function(C)
+  -- The Castelia entry script names eight switch variables, then resets
+  -- them. There are ten gate animations because two switches open pairs.
+  C[0x18f]=function(s)
+    assert(s.zone.id==29,"unsupported switch puzzle")
+    s.switches={}
+    for i=0,7 do
+      local key=s:word()
+      assert(key==0x4000+i,"unsupported switch variable")
+      s.switches[key]=true
+    end
+    s.g.field.gates={}
+    s:write(0x4008,0)
+    s:write(0x4009,0)
+  end
+  C[0x06]=function(s)
+    local key=s:word()
+    assert(s.switches and s.switches[key],"unsupported variable reset")
+    s:write(key,0)
+  end
+  C[0x18c]=function(s)
+    local switch=s:value()
+    assert(s.zone.id==29 and switch<8,"unknown Gym switch")
+    s.g.field.gymSwitch=switch
+  end
+  C[0x18d]=function(s)
+    local gate=s:value()
+    assert(s.zone.id==29 and gate<10,"unknown Gym gate")
+    local field=s.g.field
+    field.gates=field.gates or {}
+    field.gates[gate]=true
+  end
+  C[0x18e]=function(s)
+    local trap=s:value()
+    assert(s.zone.id==29 and trap<2,"unknown Gym trap")
+    -- Entries 3/4 expose the corresponding hidden actor. Entries 5/6
+    -- run its battle and commit the trigger only after the outcome.
+    s:common(s.zone.script,3+trap)
+    s:common(s.zone.script,5+trap)
+  end
   C[0x1ea]=function(s)
     local id,x,height,y=s:value(),s:value(),s:value(),s:value()
     assert(s.zone.signs[id+1] and s.zone.signs[id+1].id==id,"missing sign "..id)

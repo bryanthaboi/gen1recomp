@@ -40,6 +40,11 @@ shortcut directly from source and packaged builds.
   guard and collected the building reward. Quick saves and reloads
   preserved the route. Separate save fixtures checked recovery when
   bridge data was missing or damaged and preserved existing backup files.
+* **Castelia Gym.** After a loss to the Gym Leader, the player trained
+  on Route 3, returned through Pinwheel Forest and Skyarrow Bridge,
+  solved the switch puzzle again and won the rematch. Continue restored
+  the player outside the Gym with the third badge and one copy of the
+  reward (item 403).
 * **Battle presentation, formations and offline activities.** Targeted
   LuaJIT and LÖVE checks verified form, gender and shiny Pokémon sprites
   (`60` distinct form blocks in `a/0/0/4`), trainer portraits (`0..94`
@@ -68,8 +73,8 @@ shortcut directly from source and packaged builds.
 
 ## Known limits and remaining gaps
 
-* **Campaign frontier.** The verified route ends back on the street
-  after the Castelia building reward. Later badges, the Pokémon League,
+* **Campaign frontier.** The verified route ends outside Castelia
+  Gym after the third badge. Later badges, the Pokémon League,
   both credits sequences and postgame progression remain unverified.
 * **Raw `.sav` files.** Existing 512 KiB cartridge `.sav` files are not
   imported, converted or exported; Black preserves existing files

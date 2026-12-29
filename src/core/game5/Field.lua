@@ -3,6 +3,7 @@
 -- and collision, including the trashed version of the player's room.
 local Maps = require("src.core.game5.field.Maps")
 local Rails = require("src.core.game5.field.Rails")
+local CasteliaGates = require("src.core.game5.field.CasteliaGates")
 local Field = {}
 Field.__index = Field
 local floor = math.floor
@@ -191,6 +192,7 @@ end
 
 local function visible(p,a)
   if p.map=="zone:7" and a.model==185 then return false end
+  if CasteliaGates.hidden(p,a) then return false end
   return a.flag==0 or not (p.flags and p.flags[a.flag])
 end
 
@@ -348,6 +350,7 @@ function Field:warp(p,zone,anchor)
   local landing = setmetatable({map=map,x=x,y=y,rail=false},{__index=p})
   local index,owner = self:cell(landing,floor(x/32),floor(y/32))
   if owner~=zone or terrain(self:block(index),x,y)=="wall" then return nil,"Blocked Black warp landing" end
+  landing=require("src.core.game5.script.Opening").landing(self,landing,z)
   local obj = self:objectAt(landing,x,y)
   if obj and (obj.kind~="sign" or obj.type==1) then return nil,"Occupied Black warp landing" end
   return {map=map,x=x,y=y,dir=dir}
@@ -376,6 +379,14 @@ function Field:tile(p,x,y,rail)
   -- Nuvema's group event begins three steps before the matrix seam.
   if map=="town" and p.stage==4 and p.townMap and y==739 and x>=786 and x<=791 then
     return {map="route",x=788,y=732,dir="right"}
+  end
+  if map==CasteliaGates.map then
+    if CasteliaGates.blocked(self,p,x,y) then return "wall" end
+    -- Only a step has an approach direction. Tile probes and saves also
+    -- query the doorway itself without moving through it.
+    if p.x and p.y and math.abs(x-p.x)+math.abs(y-p.y)==1
+      and (CasteliaGates.wallAt(self,x,y) or CasteliaGates.wallAt(self,p.x,p.y))
+      and not CasteliaGates.canCross(self,p,p.x,p.y,x,y) then return "wall" end
   end
   local curtains=self:curtains(p)
   if curtains then

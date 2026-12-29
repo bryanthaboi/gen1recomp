@@ -40,7 +40,7 @@ local function press(k)
   tick()
 end
 local fought={}
-local defend,training=false,false
+local defend,training,castelia=false,false,false
 local function wait()
   -- Long scripted walks and battles must complete through the game clock.
   for _=1,24000 do
@@ -59,6 +59,9 @@ local function wait()
         for i,m in ipairs(b.hero.moves) do
           if m.pp>0 and (b:move(m.id).power==0)==defend then slot=i break end
         end
+        -- Use Cut against the bugs, but Leaf Blade against the rock type.
+        if castelia and b.foe.id~=557 and b.hero.moves[4]
+            and b.hero.moves[4].id==15 and b.hero.moves[4].pp>0 then slot=4 end
         press(b.cursor==slot and "z" or "right")
       else press("z") end
     else tick() end
@@ -483,23 +486,26 @@ local function trainingBreak()
   walk(15,5)
   assert(g.player.map=="zone:321")
 end
-training=true
-for i=1,24000 do
-  local lead=g.player.party[1]
-  if lead.level>=33 then break end
-  if lead.hp<35 or lead.moves[1].pp<=3 or lead.status and lead.status~=0 then trainingBreak() end
-  walk(i%2==1 and 686 or 687,599)
-  assert(g.player.map=="zone:321" and lead.hp>0,state())
+local function trainRoute3(level)
+  training=true
+  for i=1,48000 do
+    local lead=g.player.party[1]
+    if lead.level>=level then break end
+    if lead.hp<35 or lead.moves[1].pp<=3 or lead.status and lead.status~=0 then trainingBreak() end
+    walk(i%2==1 and 686 or 687,599)
+    assert(g.player.map=="zone:321" and lead.hp>0,state())
+  end
+  training=false
+  assert(g.player.party[1].level>=level)
+  check("Route 3 training")
+  save()
+  walk(678,599)
+  assert(g.player.map=="zone:27")
+  walk(1,5)
+  assert(g.player.map=="zone:16")
+  nacreneCenter()
 end
-training=false
-assert(g.player.party[1].level>=33)
-check("Route 3 training")
-save()
-walk(678,599)
-assert(g.player.map=="zone:27")
-walk(1,5)
-assert(g.player.map=="zone:16")
-nacreneCenter()
+trainRoute3(33)
 walk(644,582)
 check("Museum battle")
 assert(g.battle.result=="win" and g.battle.opponent.id==65)
@@ -752,6 +758,138 @@ check("Building")
 assert(g.player.vars[0x40d9]==2 and g.player.inventory[188]==1)
 walk(7,12)
 assert(g.player.map=="zone:31")
+save()
+
+local function cityCenter()
+  cross("zone:41")
+  if not g.player.flags[0x169] then
+    walk(7,13)
+    talk("up")
+    check("Center queue")
+    assert(g.player.flags[0x169])
+  end
+  walk(7,12)
+  talk("up")
+  for _,mon in ipairs(g.player.party) do assert(mon.hp==mon.maxHp) end
+  walk(7,19)
+  assert(g.player.map=="zone:28")
+  cross("zone:31")
+  walk(25,48)
+  check("Castelia Gym")
+  assert(g.player.map=="zone:29")
+  save()
+end
+local function gymBreak()
+  walk(31,48)
+  assert(g.player.map=="zone:31")
+  walk(10,63)
+  cityCenter()
+end
+local function button(x,y,n)
+  walk(x,y)
+  check("Switch "..n)
+  assert(g.player.vars[0x4000+n]==1)
+end
+local function solve()
+  button(32,29,6)
+  button(44,29,7)
+  -- A trainer appears in the path on this switch. Re-plan from here.
+  walk(38,25)
+  button(44,21,4)
+  button(32,21,3)
+  button(38,17,1)
+  button(26,25,5)
+  button(20,21,2)
+  button(26,17,0)
+  save()
+end
+math.randomseed(624)
+walk(10,63)
+cityCenter()
+button(32,29,6)
+button(44,29,7)
+assert(fought[196])
+gymBreak()
+castelia=true
+button(32,29,6)
+button(44,29,7)
+button(38,25,8)
+assert(fought[199])
+save()
+button(44,21,4)
+button(26,25,5)
+button(20,29,9)
+assert(fought[200])
+save()
+gymBreak()
+solve()
+assert(fought[198])
+gymBreak()
+solve()
+walk(32,5)
+talk("up")
+check("Third Gym challenge")
+assert(g.battle.opponent.id==22)
+if g.battle.result=="lose" then
+  assert(g.player.map=="home")
+  walk(5,10)
+  assert(g.player.map=="town")
+  walk(789,735)
+  check("Back to Route 1")
+  assert(g.player.map=="route")
+  walk(790,671)
+  assert(g.player.map=="zone:397")
+  walk(768,647)
+  walk(1,5)
+  assert(g.player.map=="zone:319")
+  walk(786,607)
+  assert(g.player.map=="zone:6")
+  walk(750,575)
+  check("Back to Route 3")
+  assert(g.player.map=="zone:321")
+  save()
+  castelia=false
+  trainRoute3(41)
+  walk(607,590)
+  assert(g.player.map=="zone:154")
+  walk(584,588)
+  assert(g.player.map=="zone:155")
+  walk(73,71)
+  walk(60,73)
+  walk(46,74)
+  walk(22,53)
+  walk(25,50)
+  walk(25,43)
+  walk(37,43)
+  walk(37,41)
+  walk(43,33)
+  walk(63,35)
+  press("right")
+  wait()
+  assert(g.player.x==65)
+  walk(72,23)
+  assert(g.player.map=="zone:250")
+  walk(20,25)
+  assert(g.player.map=="zone:251")
+  walk(12,0)
+  along("up","zone:252")
+  walk(1,4)
+  cityCenter()
+  -- Keep the rematch reproducible regardless of how many wild encounters occurred.
+  math.randomseed(624)
+  castelia=true
+  solve()
+  walk(32,5)
+  talk("up")
+end
+castelia=false
+check("Third badge")
+assert(g.battle.result=="win" and g.battle.opponent.id==22,state())
+save()
+assert(g.player.badges[3] and g.player.inventory[403]==1)
+walk(31,48)
+check("Third Gym exit")
+assert(g.player.map=="zone:31" and g.player.vars[0x40af]==5)
 save()
 g:reset()
 print("PASS Black early progression")

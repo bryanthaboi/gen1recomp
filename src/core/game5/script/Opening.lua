@@ -4,6 +4,25 @@
 local Opening = {}
 local starter = {[495]=0,[498]=1,[501]=2}
 
+-- Check collision against the same placement that the arrival script
+-- will apply. Only project the verified conditional move. Other actors
+-- remain solid and no cached event or player data changes during a probe.
+function Opening.landing(field,landing,z)
+  if z.id~=62 or not landing.vars or landing.vars[0x4089]~=2 then return landing end
+  local r=require("src.import.gen5.Binary").reader(field.cart:member("a/0/5/7",z.script))
+  local at=84+r.s32(80) -- entry 21
+  for i,word in ipairs({9,0x4089,8,2,0x11,1,0x1f}) do
+    if r.u16(at+2*i-2)~=word then return landing end
+  end
+  if r.u8(at+14)~=255 or r.s32(at+15)~=12 or r.u16(at+19)~=0x6d then return landing end
+  local id,x,y=r.u16(at+21),r.u16(at+23),r.u16(at+27)
+  local objects=landing.services and landing.services.objects or {}
+  local actors=setmetatable({[id]={x=x,y=y}},{__index=objects[landing.map]})
+  local projected=setmetatable({[landing.map]=actors},{__index=objects})
+  local services=setmetatable({objects=projected},{__index=landing.services})
+  return setmetatable({services=services},{__index=landing})
+end
+
 -- Member 310 entry 21 clears these two flags after the battle and sets
 -- them again before leaving. Neither actor occupies the approach while
 -- the pursuit is pending. Old saves can lack their initial hide flags.
