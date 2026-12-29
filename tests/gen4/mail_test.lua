@@ -41,7 +41,7 @@ local function game(p)
   self.audio={effect=function(_,id) self.sounds[#self.sounds+1]=id end}
   return self
 end
-local function run(g,count) for _=1,count or 1 do if g.pc then g.pc:update(1/60) end end end
+local function run(g,count) for _=1,count or 1 do if g.pc then g.pc:update(1/30) end end end
 local function key(g,k,count) g.pc:action(k); run(g,count or 40) end
 local function touch(g,x,y,count) g.pc:pointer(x,y); run(g,count or 40) end
 
@@ -241,16 +241,16 @@ local function answer(menu,steps)
     check(errand~=nil,"something is asked")
     if not errand then return end
     if type(step)=="string" then
-      for _=1,400 do if errand.message and errand.message.text==step then break end; errand:update(1/60) end
+      for _=1,400 do if errand.message and errand.message.text==step then break end; errand:update(1/30) end
       eq(errand.message and errand.message.text,step,"the right words")
-      for _=1,200 do errand:update(1/60) end
+      for _=1,200 do errand:update(1/30) end
       errand:action("z")
-      errand:update(1/60) errand:update(1/60)
+      errand:update(1/30) errand:update(1/30)
     else
-      for _=1,400 do if errand.prompt then break end; errand:update(1/60) end
+      for _=1,400 do if errand.prompt then break end; errand:update(1/30) end
       check(errand.prompt~=nil,"yes or no")
       errand:pointer(210,step and 90 or 120)
-      for _=1,14 do errand:update(1/60) end
+      for _=1,14 do errand:update(1/30) end
     end
   end
 end
@@ -299,7 +299,7 @@ do
   local result="?"
   Handing.give(menu,140,function(given) result=given end)
   answer(menu,{true})
-  for _=1,10 do if menu.errand then menu.errand:update(1/60) end end
+  for _=1,10 do if menu.errand then menu.errand:update(1/30) end end
   check(g.pc and g.pc.writing,"the writer opens")
   -- After a touch the first key only brings the cursor back.
   run(g,20) key(g,"down") key(g,"z") key(g,"right") key(g,"z",60) key(g,"z",60) key(g,"z",80) key(g,"down") key(g,"z") key(g,"z",80)
@@ -313,9 +313,9 @@ do
   eq(Records.get(p,46),1,"a letter is counted")
   menu.cursor=1
   Handing.give(menu,140,function(given) result=given==nil and "gave up" or given end)
-  for _=1,5 do if menu.errand then menu.errand:update(1/60) end end
+  for _=1,5 do if menu.errand then menu.errand:update(1/30) end end
   run(g,20) key(g,"down") key(g,"x",120) key(g,"z",60)
-  for _=1,5 do if menu.errand then menu.errand:update(1/60) end end
+  for _=1,5 do if menu.errand then menu.errand:update(1/30) end end
   eq(result,"gave up","nothing written, nothing given")
   check(not p.party[1].item and Inventory.count(p,140)==1,"the paper is still there")
 end

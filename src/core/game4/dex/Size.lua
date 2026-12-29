@@ -125,7 +125,10 @@ function page.upper(self,kit)
   g.draw(kit:layer(92,91,18))
   local form,female=self.data:first(self.species)
   if self.species==172 then form,female=form==2 and 1 or 0,form>0 end
+  -- src/application/pokedex/pokedex_forms.c:539
+  g.setColor(kit:palette(18)[15*16+1])
   g.draw(kit:picture(self.species,form,false,female,nil,nil,self.player.spinda),72,112+s.monDown,0,s.mon,s.mon,40,40)
+  g.setColor(1,1,1)
   kit:sprite(self.player.sprite==1 and "bigGirl" or "bigBoy",0,184,112+s.manDown,{scale=s.man})
   if s.thrown=="monY" then mon(self,kit,s.monX,s.monY+192) elseif s.thrown then man(self,kit,s.manX,s.manY+192) end
   kit:print(self:message(143),16,0,18,2,2,1,nil,4)

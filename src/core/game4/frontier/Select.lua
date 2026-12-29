@@ -3,8 +3,8 @@
 -- Pokémon can be entered, taken back or looked at, and the lower right button
 -- hands the team in.
 local Art = require("src.core.game4.UiArt")
+local BallCapsules = require("src.core.game4.BallCapsules")
 local Binary = require("src.import.gen5.Binary")
-local Inventory = require("src.core.game4.Inventory")
 local Roster = require("src.core.game4.battle.Roster")
 local Sound = require("src.core.game4.field.Sound")
 local Summary = require("src.core.game4.Summary")
@@ -130,6 +130,7 @@ local function move(self,key)
   if not way then return end
   local list = to==CONFIRM and key=="up" and back.up or to==CANCEL and key=="down" and back.down
   if list then
+    -- src/party_menu.c:973
     for _,slot in ipairs(list[(self.last-1)%2]) do
       if self.mons[slot] then to = slot break end
     end
@@ -138,7 +139,6 @@ local function move(self,key)
   end
   if to and to~=self.cursor then
     self.cursor = to
-    if to<=6 then self.last = to end
     Sound.effect(self,Sound.select)
   end
 end
@@ -190,7 +190,7 @@ function Select:pointer(x,y)
   for i=1,#self.mons do
     local u,v = place(i)
     if x>=u and x<u+128 and y>=v and y<v+48 then
-      self.cursor,self.last = i,i
+      self.cursor = i
       return press(self)
     end
   end
@@ -225,8 +225,10 @@ local function load(self)
   local cart,ui = self.cart,Widgets.new(self.cart)
   self.ui,self.colors = ui,Widgets.colors(cart,path,16)
   self.base = Art.screen(cart,path,15,17,16,{opaque=true})
-  self.outline = Art.cell(cart,path,7,6,1,8,0)
-  self.highlight = Art.cell(cart,path,7,6,1,8,1)
+  self.outline, self.highlight = {}, {}
+  for i=0,1 do
+    self.outline[i], self.highlight[i] = Art.cell(cart,path,7,6,i,8,0), Art.cell(cart,path,7,6,i,8,1)
+  end
   self.tiles = Art.tiles(cart,path,26,16,3,6,{palette=2})
   self.quads,self.corner,self.ball = {},{},{}
   for i=0,17 do self.quads[i] = love.graphics.newQuad(i%3*8,floor(i/3)*8,8,8,24,48) end
@@ -244,7 +246,7 @@ local function drawMon(self,mon,index)
   local g,ui,c = love.graphics,self.ui,self.colors
   local x,y = place(index)
   local active = self.cursor==index
-  if active then (self.buttons and self.highlight or self.outline)(x+64,y+25) end
+  if active then (self.buttons and self.highlight or self.outline)[index==1 and 1 or 0](x+64,y+25) end
   self.ball[active and 1 or 2](x+16,y+14)
   local bounce = active and mon.hp>0 and (floor(self.time*4)%2==0 and -1 or 3) or 0
   ui:icon(mon,x+(active and 16 or 14),y+bounce,self.time)
@@ -258,16 +260,16 @@ local function drawMon(self,mon,index)
     ui.normal:draw(female and "♀" or "♂",x+112,y+8,{color=c[female and 5 or 3],shadow=c[female and 6 or 4]})
   end
   local record = self.player.party[index]
-  local held = record.item and Inventory.icon(self.cart,record.item)
-  if held then g.draw(held,x+33,y+18,0,0.5,0.5) end
-  if mon.status or mon.hp==0 then return ui:status(mon,x+6,y+33) end
+  BallCapsules.held(self.cart,record,x+38,y+24)
+  BallCapsules.mark(self.cart,record,x+46,y+24)
+  if mon.status or mon.hp==0 then return ui:status(mon,x+20,y+36) end
   for i=0,1 do g.draw(ui.numbers,ui.digits[11+i],x+5+i*8,y+34) end
   ui:number(mon.level,x+21,y+34)
 end
 
 local function message(self,id,width,height)
   local mon = self.mons[self.cursor] or self.mons[1]
-  self.ui:partyMessage(self.ui.text:message(300,id,{self.ui:species(mon)}),
+  self.ui:partyMessage(self.ui.text:message(300,id,{self.ui:species(mon)},true),
     self.player.settings and self.player.settings[6] or 0,width,height)
 end
 

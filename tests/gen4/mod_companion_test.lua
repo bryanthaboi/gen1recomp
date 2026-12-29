@@ -188,6 +188,49 @@ T.eq(w:bag()[2].items[1].count,2,"then the Potion stays")
 
 Runtime.events,Runtime.hooks,Runtime.errors=oldEvents,oldHooks,oldErrors
 do
+  local p,game=r.p,r.game
+  local keep={}
+  for _,k in ipairs({"gear","radioCard","mapCard","contacts","phoneOrder","phone","map","x","z","radioX","radioY"}) do keep[k]=p[k] end
+  p.gear=nil
+  local none,why=w:gear()
+  T.check(none==nil and why=="no Pokégear yet",tostring(why))
+  p.gear,p.radioCard,p.mapCard,p.phone=true,nil,nil,nil
+  p.contacts={["0"]=true,["2"]=true,["16"]=true}
+  p.phoneOrder={2}
+  local gear=w:gear()
+  T.same(gear.cards,{"settings","phone"},"the cards")
+  T.same({gear.contacts[1].id,gear.contacts[2].id,gear.contacts[3].id},{2,0,16},"contacts in the player's order")
+  T.check(#gear.contacts[2].name>0 and gear.contacts[2].mapId and gear.contacts[2].canCall and not gear.contacts[2].hasGift,"a contact")
+  T.eq(#gear.stations,0,"no radio yet")
+  require("src.core.game4.Calls").seek(p,16,true)
+  require("src.core.game4.Calls").setGift(p,16,4)
+  local row=w:gear().contacts[3]
+  T.check(row.wantsRematch and row.hasGift,"who waits with a rematch and a gift")
+  none,why=w:tuneRadio("music")
+  T.check(none==nil and why=="no Radio Card",tostring(why))
+  p.radioCard,p.mapCard=true,true
+  gear=w:gear()
+  T.same(gear.cards,{"settings","radio","map","phone"},"all cards")
+  T.eq(#gear.stations,4,"the stations of Johto")
+  T.check(not gear.radioOn and not gear.stations[1].playing and #gear.stations[1].name>0,"the radio is off")
+  local audio=game.audio
+  game.audio=setmetatable({play=function(self,id) self.song,self.radio=id,nil end,stopMusic=function(self) self.song,self.radio=nil,nil end},
+    {__index=function(_,k) return k~="radio" and k~="song" and function() end or nil end})
+  T.check(w:tuneRadio("talk"),"a station")
+  gear=w:gear()
+  T.check(gear.radioOn and gear.stations[2].playing and not gear.stations[1].playing and game.audio.radio==1103,"plays")
+  none,why=w:tuneRadio("flute")
+  T.check(none==nil and why=="no such station here",tostring(why))
+  T.check(w:tuneRadio(),"and off")
+  T.check(not game.audio.radio and game.audio.song==p.map,"the map's own music returns")
+  game.audio=audio
+  none,why=w:openGear("radar")
+  T.check(none==nil and why=="no such card: radar",tostring(why))
+  none,why=w:openGear("phone",7)
+  T.check(none==nil and why=="no such contact",tostring(why))
+  for _,k in ipairs({"gear","radioCard","mapCard","contacts","phoneOrder","phone","map","x","z","radioX","radioY"}) do p[k]=keep[k] end
+end
+do
   local Ids=require("src.mods.gen4.Ids")
   local Maps=require("src.core.game4.Maps")
   local here=w:current().mapId

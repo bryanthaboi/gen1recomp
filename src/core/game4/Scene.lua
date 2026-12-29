@@ -10,6 +10,7 @@ local FieldTextures = require("src.core.game4.field.FieldTextures")
 local Grass = require("src.core.game4.field.Grass")
 local Turbine = require("src.core.game4.field.Turbine")
 local Weather = require("src.core.game4.field.Weather")
+local Tasks = require("src.core.game4.field.WeatherTasks")
 local Shadow = require("src.core.game4.field.Shadow")
 local Maps = require("src.core.game4.Maps")
 local Props = require("src.core.game4.Props")
@@ -560,7 +561,7 @@ end
 
 function Scene:overlay()
   local over, legend = self.over, self.world.legend
-  self.weather:draw(over.map,over.time,over.camera,over.x,over.y)
+  if not self.photo then self.weather:draw(over.time) end
   if legend and legend.overlay then
     g.push("all")
     g.scale(2)
@@ -608,9 +609,13 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   local dark = map == EcruteakGym.map or cave
   local unlit = dark
   if pass then cave, dark = false, false end
+  local tasks = not photo and self.weather:advance(map, time, cx, cz, Tasks.view(camera, self.zoom))
+  local mist = tasks and tasks.fog and tasks.fog.on and tasks.fog or nil
+  -- src/field/gymmick/ecruteak.c:177
+  local misty = map ~= EcruteakGym.map
   g.push("all")
   if self.targets and pass ~= "none" then
-    g.setCanvas(dark and self.foggy or self.targets)
+    g.setCanvas((dark or mist) and self.foggy or self.targets)
     g.clear(0,0,0,0,0,1)
   end
   g.translate(256, 192)
@@ -882,7 +887,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   end
   paint(true)
   self.shader:send("billboard", true)
-  bind(nil,false,false,cave)
+  bind(nil,false,false,misty)
   side()
   local flat={0,0}
   self.shader:send("sprite",flat)
@@ -993,7 +998,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
       self.shader:send("offset", {dx, dy + 32, dz + 5})
       bind()
       bubble(self, a.emote, sx, sy, scale, time-state.start)
-      bind(nil,false,false,cave)
+      bind(nil,false,false,misty)
     end
   end
   for id in pairs(visible) do
@@ -1051,8 +1056,8 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   if camera.far then self.shader:send("farClip", far) end
   g.pop()
   self:forget()
-  if self.edges and pass~="none" then Shading.finish(g,self.edges,self.targets[1],kind,map,dark) end
-  self.over = {map=map,time=time,camera=base,x=cx*zoom*focal,y=(cz*sin-cy*cos)*zoom*focal}
+  if self.edges and pass~="none" then Shading.finish(g,self.edges,self.targets[1],kind,map,dark,nil,nil,mist) end
+  self.over = {map=map,time=time}
   if not pass then self:overlay() end
 end
 

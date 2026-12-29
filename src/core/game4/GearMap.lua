@@ -347,7 +347,7 @@ function GearMap:draw()
     g.push()
     g.translate(ox, oy)
     g.scale(scale)
-    sprite(0, 0, 0, self.tick)
+    sprite(0, 0, 0, 2*self.tick)
     g.pop()
   end
   if sx then g.setScissor(sx, sy, sw, sh) else g.setScissor() end

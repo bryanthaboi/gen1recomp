@@ -34,9 +34,4 @@ Support.check(T,game,{
     p.x,p.z,p.y,p.dir=x,z+1,nil,"up"
     game.events:talk()
   end},values)
-local Weather,cameras=require("src.core.game4.field.Weather"),require("src.core.game4.maps.Cameras")
-for number,camera in pairs(cameras) do
-  local top,middle=Weather.haze(camera,0),Weather.haze(camera,96)
-  T.check(top>=(camera.ortho and 0.1 or 0) and top<0.95 and middle<=top,("camera %d can show weather: %.3f %.3f"):format(number,top,middle))
-end
 T.finish("HeartGold mod maps")

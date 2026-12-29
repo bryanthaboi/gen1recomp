@@ -197,7 +197,7 @@ function Signature.green(ticks)
   return 15+(swing<0 and math.ceil(swing) or floor(swing))
 end
 local function done(self)
-  local green=Signature.green(self.started and self.tick-self.started or 0)
+  local green=Signature.green(self.started and floor((self.tick-self.started)/2) or 0)
   self.done=self.done or {}
   if not self.done[green] then
     -- Its place in the file, after two headers of 16 and 24 bytes.

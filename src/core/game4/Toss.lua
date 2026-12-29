@@ -61,7 +61,6 @@ function Toss:draw()
       cancel=cell(39), cancelLit=cell(39, 9)}
     self.art = art
   end
-  local ink = {color={1,1,1}, shadow={0.29,0.29,0.29}, align="center"}
   local pushed = self.pushed
   if pushed and (bag.elapsed - pushed.at)*30 >= pressed then pushed = nil end
   g.setColor(1, 1, 1)
@@ -71,7 +70,7 @@ function Toss:draw()
       (on and pushed.up and art.upLit or art.up)(136+32*i, 104);
       (on and not pushed.up and art.downLit or art.down)(136+32*i, 152)
     end
-    bag.font:draw(tostring(floor(self.count/10^(self.places-1-i))%10), 128+32*i, 116)
+    bag.font:draw(tostring(floor(self.count/10^(self.places-1-i))%10), 128+32*i, 116, bag.inks.item)
   end
   if self.each then
     bag:amount(83, self.count*self.each, 192, 116)
@@ -80,8 +79,8 @@ function Toss:draw()
   g.setColor(1, 1, 1);
   (bag:glows("word") and art.wordLit or art.word)(136, 176);
   (bag:glows("cancel") and art.cancelLit or art.cancel)(224, 176)
-  bag.font:draw(bag.messages:message(10, self.each and 86 or 1), 135, 168, ink)
-  bag.font:draw(bag.messages:message(10, 8), 224, 168, ink)
+  bag.font:draw(bag.messages:message(10, self.each and 86 or 1), 117, 168, bag.inks.white)
+  bag.font:draw(bag.messages:message(10, 8), 197, 168, bag.inks.white)
 end
 
 return Toss

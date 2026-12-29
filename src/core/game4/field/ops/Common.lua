@@ -151,7 +151,7 @@ return {ops={
     s:flush()
     s:set(s.destination,coroutine.yield("list",s.options))
   end},
-  [746]={"TouchscreenMenuHide","",run=function(s) Choices.hide(s.game,true) end},
+  [746]={"TouchscreenMenuHide","",run=function(s) Choices.hide(s.game,true,s.pending~=nil) end},
   [747]={"TouchscreenMenuShow","",run=function(s) Choices.hide(s.game) end},
   [137]={"GiveMon","hhhhhh",run=giveMon},
   [197]={"BufferMoveName","bh",run=function(s,slot,move)

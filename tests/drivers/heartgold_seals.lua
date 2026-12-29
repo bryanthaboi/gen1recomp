@@ -149,10 +149,11 @@ return function(game)
     game.menu=SealMart.new(game,function() game.menu=nil end,0)
     game.fieldPanel=true
     local m=game.menu
-    take();m:keypressed("z");m:keypressed("up");take()
-    m:keypressed("z");take()
-    m:keypressed("z");take()
-    m:keypressed("z");m:keypressed("x")
+    local function press(key) m:keypressed(key);for _=1,400 do if not m.closed then m:update(1/60) end end end
+    take();press("z");press("up");take()
+    press("z");take()
+    press("z");take()
+    press("z");press("x")
     game.fieldPanel=nil
     save("shop-"..name)
   end

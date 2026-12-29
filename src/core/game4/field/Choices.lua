@@ -55,10 +55,14 @@ local function asks(game)
 end
 
 -- A script puts the field's menu away before it asks, and brings it back later.
-function Choices.hide(game,away) game.menuAway=away and game.events and game.events.thread or nil end
+-- What is still to be read comes first.
+function Choices.hide(game,away,later)
+  game.menuAway=away and game.events and game.events.thread or nil
+  game.awayLater=away and later or nil
+end
 function Choices.shown(game)
   return Choices.list(game) or asks(game)
-    or game.dualScreen and game.menuAway and game.events and game.events.thread==game.menuAway
+    or game.dualScreen and game.menuAway and not game.awayLater and game.events and game.events.thread==game.menuAway
 end
 
 -- What a button says, with its marks: a place to go on from, and the middle.

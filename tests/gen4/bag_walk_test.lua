@@ -227,10 +227,9 @@ end
 do
   local p=player({{17,120},{92},{450},{328,1}})
   local game=gameOf(p,true)
-  local shop=Mart.new(cart,p,function() end)
-  shop.game,shop.audio=game,game.audio
-  keys(shop,"down","z")
-  local bag=shop.bag
+  local left
+  local bag=Mart.sell(game,function() left=true end)
+  local shop=bag
   check(bag.selling,"SELL opens the Bag")
   bag:select(8)
   keys(shop,"z")
@@ -251,14 +250,14 @@ do
   eq(p.money,1000+89*150,"the money")
   eq(Inventory.count(p,17),31,"for the Potions")
   keys(shop,"z")
-  check(shop.bag==bag and not bag.chosen,"and the list again")
+  check(not left and not bag.chosen,"and the list again")
   bag:select(1)
   keys(shop,"z")
   check(bag.question and bag.toss.over,"for the only Nugget the price comes at once")
   keys(shop,"x")
   eq(Inventory.count(p,92),1,"No keeps it")
   keys(shop,"x")
-  check(not shop.bag and shop.page=="welcome" and shop.greeting,"back to the clerk")
+  check(left,"back to the clerk")
 end
 
 -- ------- the menu opens the Bag where it was

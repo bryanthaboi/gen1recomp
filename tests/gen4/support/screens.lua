@@ -35,6 +35,10 @@ function Screens.press(screen,key,frames)
   screen:keypressed(key)
   Screens.run(screen,frames)
 end
+-- Several keys, with time enough for a message after each.
+function Screens.keys(screen,text,frames)
+  for key in text:gmatch("%S+") do Screens.press(screen,key,frames or 420) end
+end
 -- x and y are DS pixels.
 function Screens.tap(screen,x,y,frames)
   screen:mousepressed(2*x,2*y,1)

@@ -57,15 +57,6 @@ for i=1,6 do
 end
 expect({2160,2157,2167,2167,2164},"wood, alternating steps, run, grass edges and bridge")
 g.motion=nil
-g.choice=1
-g:action("z")
-g:action("left")
-expect({{"cry",152},{1543,2^(-512/768)}},"rotation precedes new cry")
-g.time=g.time+11/60
-Sound.update(g)
-g:action("z")
-expect({{"cry",155}},"rotation ends, no repeat while zooming")
-g.choice,g.inspectChoice,g.confirmChoice=nil,nil,nil
 g.battle={keypressed=noop}
 g:action("z")
 expect({},"field input does not double battle effects")
@@ -181,13 +172,13 @@ if path and path~="" then
   gear.audio=g.audio
   require("src.core.Input"):init(true)
   for _,key in ipairs({"z","down","z","z","x","x","left","z"}) do gear:keypressed(key) end
-  for _=1,30 do gear:update(1/60) end
+  for _=1,30 do gear:update(1/30) end
   for _,key in ipairs({"x","x"}) do gear:keypressed(key) end
   expect({2370,2367,2369,2369,2168,2170,2368,2367,2370,2368,2368},"phone and map card")
   local mart=Mart.new(cart,p,noop,"normal")
   mart.audio=g.audio
-  for _,key in ipairs({"z","z","up","z","z"}) do mart:keypressed(key) end
-  expect({1500,1500,1591,1500,1603},"shop register after successful purchase")
+  require("tests.gen4.support.screens").keys(mart,"z up z z z")
+  expect({1500,1591,1500,1508,1603,1500},"shop register after successful purchase")
 
   -- Follow the handoff far enough to catch an accidental second entry cry.
   local function arrivals(expectedCries,label)

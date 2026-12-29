@@ -3,6 +3,8 @@
 -- memory only.
 package.path="./?.lua;"..package.path
 local Maps=require("src.core.game4.Maps")
+local Screens=require("tests.gen4.support.screens")
+local Records=require("src.core.game4.Records")
 for id=280,287 do Maps[id]=Maps.all[id] end
 local Support=require("tests.gen4.support.pokeathlon")
 local cart=Support.cart()
@@ -76,8 +78,7 @@ eq(p.map,281,"still in the Dome");eq(run:continue(),true,"save and continue afte
 
 -- The shops, from the counter.
 local function buy(self,shop)
-  for key in ("z,z,z,z,x"):gmatch("%a") do if self.game.menu==shop then shop:keypressed(key) end end
-  if self.game.menu==shop then shop:keypressed("x") end
+  Screens.keys(shop,"z z z z x")
 end
 for _,at in ipairs{{36,"prizes"},{25,"cards"}} do
   p=player();Save.addPoints(p,50000)
@@ -92,11 +93,14 @@ do
   local game=Support.game(cart);Save.addPoints(game.player,50000)
   local closed
   local shop=Shop.open(game,"cards",function() closed=true end)
-  shop:mousepressed(60,100);eq(shop.page,"confirm","asks first")
-  shop:mousepressed(384,330);eq(shop.page,"list","no goes back");eq(Save.points(game.player),50000,"nothing paid")
-  shop:mousepressed(60,100);shop:mousepressed(128,330);eq(Save.card(game.player,0),true,"card bought by touch")
-  while shop.notice do shop:mousepressed(10,10) end
-  shop:mousepressed(450,350);eq(closed,true,"left by touch")
+  local function tap(x,y) Screens.tap(shop,x,y,400) end
+  tap(30,50);eq(shop.page,"ask","asks first")
+  tap(230,100);eq(shop.page,"list","no goes back");eq(Save.points(game.player),50000,"nothing paid")
+  tap(30,50);tap(230,60);tap(5,5)
+  eq(Save.card(game.player,0),true,"card bought by touch")
+  eq(Records.get(game.player,36),50000-Save.points(game.player),"what was spent is counted")
+  while shop.notice do tap(5,5) end
+  tap(225,180);eq(closed,true,"left by touch")
 end
 
 -- The four machines, each from its own script.
