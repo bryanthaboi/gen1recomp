@@ -337,7 +337,7 @@ function Controls:moves(b,dual)
       text(dual and self.view.font or self.view.medium,entry.name,x+64,y+(dual and 10 or 1),"center")
       love.graphics.setColor(white)
       love.graphics.draw(self.types[entry.kind],x+(dual and 16 or 20),y+(dual and 24 or 13))
-      local pp=b:msg(12,2,move.pp,entry.pp)
+      local pp=b:msg(12,2,move.pp,b.data:pp(move))
       if dual then
         text(self.view.font,b:msg(12,1),x+51,y+26)
         text(self.view.font,pp,x+90,y+26,"center")

@@ -59,6 +59,7 @@ for id=1,626 do
   if info.machine then machines=machines+1 assert(data:move(info.machine).pp>0) end
 end
 T.eq(machines,101,"all machines")
+data.game={player=p,battle={data=data}}
 local mon=data:mon(495,16)
 assert(Storage.receive(p,mon))
 T.check(Inventory.buy(cart,p,17,2) and p.money==2400 and p.potions==2,"buy at cartridge price")

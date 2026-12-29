@@ -91,6 +91,11 @@ below the level of your first party member able to battle. Saving and
 reloading keeps the remaining steps. Wait until the effect wears off
 before using another Repel.
 
+Vitamins, wings and the berries that lower a base stat work from the Bag
+on a party member. PP Up and PP Max ask for a move from a list. Medicine
+also changes friendship as it does in the original, so bitter herbs
+lower it.
+
 In Relic Castle, walk around the edge of a sand pit to stay on the
 same floor. Stepping on the center or running onto the sand pulls
 you down. If you use touch controls, release the run button before

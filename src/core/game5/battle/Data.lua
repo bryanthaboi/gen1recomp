@@ -84,6 +84,12 @@ function Data:move(id)
   return self.moves[id]
 end
 
+-- ARM9 0x0201c158: each PP Up adds a fifth.
+function Data:pp(move)
+  local base=self:move(move.id).pp
+  return base+math.floor(base*(move.ppUps or 0)/5)
+end
+
 function Data:item(id)
   if not id or id==0 then return end
   if not self.items[id] then
@@ -327,7 +333,8 @@ function Data:valid(mon)
   for i=1,#mon.moves do
     local move = mon.moves[i]
     if type(move)~="table" or not integer(move.id,1,559) or known[move.id]
-      or not integer(move.pp,0,self:move(move.id).pp) then return false end
+      or move.ppUps~=nil and not integer(move.ppUps,1,3)
+      or not integer(move.pp,0,self:pp(move)) then return false end
     known[move.id]=true
   end
   return true

@@ -59,7 +59,7 @@ local function ready(data,p,m,c,method,arg)
   elseif method>=25 and method<=27 then return c.locationMethod==method end
 end
 
-local function update(data,mon)
+function Progression.refresh(data,mon)
   local max=data:stat(mon,1)
   mon.hp=mon.hp==0 and 0 or math.max(1,mon.hp+max-mon.maxHp)
   mon.maxHp=max
@@ -69,7 +69,7 @@ end
 function Progression.reform(data,p,mon,form)
   if (mon.form or 0)==form then return end
   mon.form,mon.ability=form~=0 and form or nil,nil
-  update(data,mon)
+  Progression.refresh(data,mon)
   Party.register(p,mon)
 end
 
@@ -96,7 +96,7 @@ function Progression.evolve(data,p,mon,context)
       local old=mon.id
       mon.id,mon.form,mon.ability=target,nil,nil
       if method==6 or method==19 or method==20 then mon.item=nil end
-      update(data,mon)
+      Progression.refresh(data,mon)
       Party.register(p,mon)
       DSHooks.evolved(data.game,mon,old,trigger)
       newMoves(data,mon)
@@ -117,7 +117,7 @@ function Progression.level(data,p,mon)
   if mon.level>=100 then return false,"Already at level 100." end
   mon.level=mon.level+1
   mon.exp=data:personal(mon.id).exp[mon.level]
-  update(data,mon)
+  Progression.refresh(data,mon)
   local learnable={}
   for _,row in ipairs(data:personal(mon.id).learn) do
     if row.level==mon.level then learnable[#learnable+1]=row.id end
@@ -126,7 +126,8 @@ function Progression.level(data,p,mon)
   newMoves(data,mon)
   local changed=Progression.evolve(data,p,mon,{level=true})
   local name=data:personal(mon.id).name
-  return true,changed and "Evolved into "..name.."!" or name.." grew to Lv. "..mon.level.."!"
+  return true,changed and "Evolved into "..name.."!"
+    or require("src.core.game5.Inventory").say(data,157,mon.nickname or name,mon.level)
 end
 
 return Progression

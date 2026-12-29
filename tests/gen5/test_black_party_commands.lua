@@ -21,6 +21,7 @@ local species={
 local data={cart={}}
 function data:personal(id) return species[id] end
 function data:move(id) return {id=id,name="Move "..id,pp=id} end
+function data:pp(move) return self:move(move.id).pp end
 function data:mon(id,level,_,form)
   return {id=id,level=level,form=form,hp=20,maxHp=20,moves={{id=10,pp=10}}}
 end

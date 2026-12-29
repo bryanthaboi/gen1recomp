@@ -203,7 +203,7 @@ local function refit(value,data,seen)
       value.maxHp=max
     end
     value.exp=math.max(exp[value.level],math.min(value.exp,(exp[value.level+1] or exp[100]+1)-1))
-    for _,move in ipairs(value.moves) do move.pp=math.min(move.pp,data:move(move.id).pp) end
+    for _,move in ipairs(value.moves) do move.pp=math.min(move.pp,data:pp(move)) end
   end
   for _,child in pairs(value) do refit(child,data,seen) end
 end
