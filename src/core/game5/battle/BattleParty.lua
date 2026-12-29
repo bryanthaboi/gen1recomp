@@ -5,6 +5,7 @@ local DSArt=require("src.mods.DSArt")
 local Gear=require("src.core.game5.battle.Gear")
 local Progression=require("src.core.game5.Progression")
 local PartyIcon=require("src.core.game5.battle.PartyIcon")
+local Press=require("src.core.game5.battle.Press")
 local BattleParty={}
 local floor,max=math.floor,math.max
 local art="a/1/0/0"
@@ -175,6 +176,7 @@ end
 
 local function back(b,s)
   if s.page=="party" and s.kind=="forced" then return end
+  Press.start(b,"roster",#pages[s.page])
   sound(b,0x552)
   if s.page=="party" or s.page=="learn" or s.page=="restore" then return b:advance(nil) end
   if s.page=="menu" then turn(s,"party")
@@ -186,6 +188,7 @@ end
 local function choose(b,s)
   local i=at(b,s)
   if i==#pages[s.page] or not usable(b,s,i) then return back(b,s) end
+  Press.start(b,"roster",i)
   if s.page=="party" then
     sound(b,0x54d)
     if s.kind=="item" then
@@ -338,10 +341,11 @@ local function plate(controls,a,b,s,slot)
   local down=mon.hp==0 and not mon.egg
   local column=fighting(b,mon) and 0 or 128
   local whole=down and a.fainted or s.order[slot]>6 and a.partner or a.plates
+  local from=s.pressed==slot and 48 or 0
   if mon.egg then
-    controls:drawPart(a.plates,column,0,128,48,x,y)
-    for row=2,3 do controls:drawPart(a.plates,column+40,8*row,8,8,x+48,y+8*row,72,8) end
-  else controls:drawPart(whole,column,0,128,48,x,y) end
+    controls:drawPart(a.plates,column,from,128,48,x,y)
+    for row=2,3 do controls:drawPart(a.plates,column+40,from+8*row,8,8,x+48,y+8*row,72,8) end
+  else controls:drawPart(whole,column,whole==a.plates and from or 0,128,48,x,y) end
   draw(font,b:label(mon),x+32,y+7)
   if mon.egg then return end
   gender(b,font,mon,x+120-font:width(b:msg(18,mon.gender==1 and 23 or 22)),y+7)
@@ -350,10 +354,14 @@ local function plate(controls,a,b,s,slot)
   if not PartyIcon.condition(mon) and DSArt.level(mon,"party") then draw(a.digits,b:msg(18,11,mon.level),x+8,y+32) end
 end
 
+local function leave(controls,a,s)
+  controls:drawPart(a.plates,208,s.pressed==#pages[s.page] and 232 or 192,40,40,216,152)
+end
+
 local places={{16,16},{144,24},{16,64},{144,72},{16,112},{144,120}}
 local function list(controls,a,b,s,time)
   for slot=1,6 do plate(controls,a,b,s,slot) end
-  if s.kind~="forced" then controls:drawPart(a.plates,208,192,40,40,216,152) end
+  if s.kind~="forced" then leave(controls,a,s) end
   for slot,at in ipairs(places) do
     local mon=member(b,s.order[slot])
     if mon then
@@ -377,8 +385,8 @@ local function frame(controls,a,x,y,w,h,line)
   controls.view.font:draw(line,x+8,y+8,{color={11/31,10/31,10/31},shadow={20/31,20/31,21/31},spacing=16})
 end
 
-local function button(controls,a,on,x)
-  controls:drawPart(a.plates,on and 0 or 104,on and 312 or 352,104,40,x,152)
+local function button(controls,a,on,x,pressed)
+  controls:drawPart(a.plates,on and 0 or 104,(pressed or not on) and 352 or 312,104,40,x,152)
 end
 
 local function heading(controls,a,b,mon,time)
@@ -393,20 +401,20 @@ local function heading(controls,a,b,mon,time)
   if species.secondary~=species.kind then kind(a,species.secondary,164,16) end
 end
 
-local function browsing(controls,a,b)
+local function browsing(controls,a,b,one,two)
   local n=paired(b) and 2 or 0
   for _,mon in ipairs(b.p.party) do if not mon.egg then n=n+1 end end
   local x=n>1 and 0 or 120
-  controls:drawPart(a.plates,x,392,40,40,0,152)
-  controls:drawPart(a.plates,x,432,40,40,40,152)
+  controls:drawPart(a.plates,n>1 and one and 40 or x,392,40,40,0,152)
+  controls:drawPart(a.plates,n>1 and two and 40 or x,432,40,40,40,152)
 end
 
 local function menu(controls,a,b,s,time)
   local font,mon=controls.view.font,shown(b,s)
-  controls:drawPart(a.tiles,0,0,240,136,8,0)
-  button(controls,a,not mon.egg,0)
-  button(controls,a,not mon.egg,104)
-  controls:drawPart(a.plates,208,192,40,40,216,152)
+  controls:drawPart(a.tiles,0,s.pressed==1 and 136 or 0,240,136,8,0)
+  button(controls,a,not mon.egg,0,s.pressed==2)
+  button(controls,a,not mon.egg,104,s.pressed==3)
+  leave(controls,a,s)
   local name=b:label(mon)
   local sign=not mon.egg and (mon.gender==0 or mon.gender==1) and b:msg(18,mon.gender==1 and 23 or 22)
   local wide=font:width(name)
@@ -428,9 +436,9 @@ local statRows={{42,2,72},{44,3,88},{46,5,104},{48,6,120},{50,4,136}}
 local statLines={56,72,88,104,120}
 local function summary(controls,a,b,s,time)
   local font,mon=controls.view.font,shown(b,s)
-  browsing(controls,a,b)
-  button(controls,a,true,96)
-  controls:drawPart(a.plates,208,192,40,40,216,152)
+  browsing(controls,a,b,s.pressed==1,s.pressed==2)
+  button(controls,a,true,96,s.pressed==3)
+  leave(controls,a,s)
   heading(controls,a,b,mon,time)
   draw(font,b:msg(18,33),8,32)
   draw(font,b:msg(18,34,mon.level),40,32)
@@ -497,14 +505,14 @@ local function moves(controls,a,b,s,time)
     local x,y=128*((i-1)%2),48*floor((i-1)/2)+48
     if i==5 then x,y=64,144 end
     local on=moveAt(b,s,i)
-    controls:drawPart(a.tiles,on and 0 or 128,on and 408 or 456,128,48,x,y)
+    controls:drawPart(a.tiles,on and s.pressed~=i and 0 or 128,on and 408 or 456,128,48,x,y)
   end
   if s.page=="moves" then
-    browsing(controls,a,b)
-    button(controls,a,true,96)
+    browsing(controls,a,b,s.pressed==5,s.pressed==6)
+    button(controls,a,true,96,s.pressed==7)
     middle(controls.view.font,b:msg(18,24),104,88,165)
   end
-  controls:drawPart(a.plates,208,192,40,40,216,152)
+  leave(controls,a,s)
   heading(controls,a,b,mon,time)
   tiles(controls,a,b,s)
 end
@@ -515,10 +523,10 @@ local function details(controls,a,b,s,time)
   local entry=b:move(move.id)
   if s.page=="move" then
     for i=1,4 do
-      controls:drawPart(a.plates,i==s.move and 80 or 0,472,40,16,i%2==1 and 88 or 128,i<3 and 152 or 168)
+      controls:drawPart(a.plates,i==s.move and 80 or i==s.pressed and 40 or 0,472,40,16,i%2==1 and 88 or 128,i<3 and 152 or 168)
     end
-  else controls:drawPart(a.plates,0,192,208,40,0,152) end
-  controls:drawPart(a.plates,208,192,40,40,216,152)
+  else controls:drawPart(a.plates,0,s.pressed==1 and 232 or 192,208,40,0,152) end
+  leave(controls,a,s)
   heading(controls,a,b,mon,time)
   draw(font,entry.name,32,32)
   draw(font,b:msg(18,20),160,32)

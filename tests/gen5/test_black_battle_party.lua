@@ -20,6 +20,9 @@ assert(b:begin(p,"wild",{species=504,level=2}))
 for _=1,100 do if b.mode=="message" then b:press("start") end end
 local function press(...) for _,key in ipairs({...}) do b:press(key) end end
 
+local function slot(battle,index)
+  for i,other in ipairs(battle.roster.order) do if other==index then return i end end
+end
 b.cursor=3
 press("a")
 T.eq(b.mode,"party","the command opens the party")
@@ -28,6 +31,13 @@ b.cursor=2
 press("a")
 T.eq(b.roster.page,"menu","a Pokémon opens its own page")
 T.eq(b.hero,hero,"picking a Pokémon does not switch yet")
+local Press=require("src.core.game5.battle.Press")
+local old=Press.screen(b)
+T.check(old and old.roster.page=="party" and old.roster.pressed==slot(b,2),"its button is down on the list")
+b.age=b.age+6/60
+T.eq(Press.screen(b).roster.pressed,nil,"then up")
+b.age=b.age+1/60
+T.eq(Press.screen(b),nil,"and the next page shows")
 press("b")
 T.eq(b.roster.page,"party","the arrow leads back to the list")
 b.cursor=3
