@@ -87,6 +87,14 @@ function Services.destinations(g)
   return list
 end
 
+-- These transfers bypass Script.enter. Clear map-local state only after
+-- checking the destination and getting any required confirmation.
+local function travel(g,target)
+  if target.map~=g.player.map then require("src.core.game5.script.Script").resetLocal(g.player) end
+  g:place(target)
+  return true
+end
+
 function Services.fly(g,id)
   local p=g.player
   if not Services.canUse(p,19) or not state(p).visited[id] then return false end
@@ -94,11 +102,11 @@ function Services.fly(g,id)
   local map=g.field:mapName(id)
   local z=g.field:zone(map)
   if not from or not from.matrix.owners or not destination(g.field,z) then return false end
-  local landing={map=map,x=z.x,y=z.y,dir="down",stage=p.stage,flags=p.flags,vars=p.vars,townMap=p.townMap,services=p.services}
+  local landing={map=map,x=z.x,y=z.y,dir="down",stage=p.stage,flags=p.flags,vars=p.vars,
+    townMap=p.townMap,services=p.services}
   local tile=g.field:tile(landing,z.x,z.y)
   if tile~="floor" and tile~="grass" then return false end
-  g:place(landing)
-  return true
+  return travel(g,landing)
 end
 
 -- Keep the entrance through deeper floors. Resolve the return anchor again
@@ -113,8 +121,7 @@ function Services.escape(g)
     return false
   end
   if not g:ask("Use the Escape Rope?") or not inventory.remove(p,78) then return false end
-  g:place(target)
-  return true
+  return travel(g,target)
 end
 
 function Services.heal(g)
@@ -298,6 +305,7 @@ function Services.valid(p,battle,field)
     or s.surf~=nil and s.surf~=p.map
     or s.strength~=nil and type(s.strength)~="string" then return false end
   if s.coaster~=nil and not require("src.core.game5.field.Coaster").valid(s.coaster) then return false end
+  if s.stones~=nil and not require("src.core.game5.field.Stones").valid(p,field) then return false end
   if s.activities~=nil and not require("src.core.game5.activities.Desk").valid(s.activities,battle) then
     return false
   end

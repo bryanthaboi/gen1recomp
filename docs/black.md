@@ -9,7 +9,8 @@ received the Bicycle, completed the [Musical lesson](black-musical.md)
 and won the Ferris wheel battle in Nimbasa City. The run continued
 through the fourth Gym badge, the Route 5 partner battle and the
 Driftveil Drawbridge. The player then cleared Cold Storage, earned
-the fifth badge and saved outside Driftveil Gym.
+the fifth badge and crossed Chargestone Cave. The last verified save
+is at the entrance to Mistralton City.
 See the [playtest notes](black-testing.md) for what each check covered.
 
 In Nimbasa Gym, stand at a platform and press **Up** to board. If a
@@ -19,6 +20,11 @@ trainer steps out, win the battle, return to the platform and press
 At Cold Storage, wait until you stop sliding before saving. In
 Driftveil Gym, face a lift control and press **Z** or **Enter**.
 You can save when the lift stops. Continue restores your floor.
+
+In Chargestone Cave, step toward a floating stone to push it. Wait for
+the stone to stop before saving. Reloading restores its position, but
+changing floors resets the puzzle. The doctor on the lower floor can
+heal your party after you beat him.
 
 ## Launch from source
 

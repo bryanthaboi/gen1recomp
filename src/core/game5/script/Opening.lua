@@ -4,6 +4,17 @@
 local Opening = {}
 local starter = {[495]=0,[498]=1,[501]=2}
 
+-- In member 388 the covered cave entrance moves two tiles north until
+-- the web is removed. Reconstruct the same warp on Continue without
+-- applying the setup script to the shared map records.
+function Opening.warp(p,z,i)
+  local warp=z.warps[i]
+  if z.id==194 and i==0 and warp and (not p.vars or (p.vars[0x409a] or 0)<2) then
+    return setmetatable({x=107,y=337},{__index=warp})
+  end
+  return warp
+end
+
 -- Check collision against the same placement that the arrival script
 -- will apply. Only project the verified conditional move. Other actors
 -- remain solid and no cached event or player data changes during a probe.

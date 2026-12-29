@@ -30,10 +30,10 @@ local function commit(s,placed)
 end
 
 local function animate(s)
-  if #s.moves==0 and not s.camera and not s.reverse then return end
-  Scenes.field(s.g,{script=s.r,commands=s.moves,pan=s.camera,reverse=s.reverse})
+  if #s.moves==0 and not s.camera and not s.reverse and not s.shake then return end
+  Scenes.field(s.g,{script=s.r,commands=s.moves,pan=s.camera,reverse=s.reverse,shake=s.shake})
   commit(s)
-  s.moves,s.camera,s.reverse={},nil,nil
+  s.moves,s.camera,s.reverse,s.shake={},nil,nil,nil
 end
 
 return function(C)
@@ -63,6 +63,12 @@ return function(C)
   end
   C[0x6d]=function(s)
     place(s,s:value(),s:value(),s:value(),s:value(),s:word())
+  end
+  C[0x1eb]=function(s)
+    local id,x,height,y=s:value(),s:value(),s:value(),s:value()
+    local warp=require("src.core.game5.script.Opening").warp(s.g.player,s.zone,id)
+    assert(s.zone.id==194 and id==0 and height==1 and warp and warp.x==x and warp.y==y,
+      "unsupported warp placement")
   end
   C[0x1ec]=function(s)
     local id,dir=s:value(),s:word()
@@ -157,6 +163,16 @@ return function(C)
   C[0x144]=function(s) s.reverse=s:word() end
   C[0x147]=C[0x144]
   C[0x145]=animate
+  C[0x148]=function(s)
+    -- Member 388 shakes the camera while the last actor track finishes.
+    -- Overlay 21 +0x4ae7c uses a periodic offset, then restores the target.
+    local x,y,period,cycles=s:value(),s:value(),s:value(),s:value()
+    local dx,dy,delay,interval=s:value(),s:value(),s:value(),s:value()
+    assert(s.member==388 and s.entry==1 and x==0 and y==1 and period==3 and cycles==6
+      and dx==0 and dy==0 and delay==0 and interval==0 and s.r.u16(s.pc)==0x65,
+      "unsupported camera shake")
+    s.shake={period=period,duration=cycles*period,y=y/16}
+  end
   C[0x142]=function(s) s.cameraAttached=true end
   C[0xda]=function(s)
     local option,value,scope=s:word(),s:word(),s:word()

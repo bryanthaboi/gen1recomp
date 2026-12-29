@@ -230,6 +230,9 @@ function Field:actors(p)
       list[#list+1]=copy
     elseif show and not obj then list[#list+1]=a end
   end
+  if z.id>=195 and z.id<=197 then
+    require("src.core.game5.field.Stones").append(p,list)
+  end
   return list
 end
 
@@ -443,6 +446,7 @@ function Field:tile(p,x,y,rail)
   if obj and obj.kind~="sign" then return obj.kind end
   for i=0,z.warpCount-1 do
     local warp = z.warps[i]
+    if z.id==194 then warp=require("src.core.game5.script.Opening").warp(p,z,i) end
     if not warp.rail and contains(warp,x,y) then
       -- The staircase can also be approached from behind the shelf.
       if z.id==18 and warp.zone==19 and (p.vars and p.vars[0x408a] or 0)<7 then return "wall" end

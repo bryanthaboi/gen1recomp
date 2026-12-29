@@ -353,6 +353,7 @@ end
 function Game5:interact()
   local kind,x,y,_,err = ahead(self.field,self.player)
   if err then return self:notice(err) end
+  if kind=="stone" then return end
   if type(kind)=="table" then self:event(Story.warp,kind)
   else self:event(Story.talk,kind,x,y) end
 end
@@ -372,6 +373,10 @@ function Game5:walk(dir)
   if err then
     self.blocked=dir
     return self:notice(err)
+  end
+  if kind=="stone" then
+    self.blocked=dir
+    return self:event(require("src.core.game5.field.Stones").push,dir)
   end
   local ledge
   if kind=="wall" and not usesPaths(p) then

@@ -78,6 +78,11 @@ local function message(s,id,system)
   local text=s.g.text:get(s.bank,id,true)
   local nextOp=s.pc+2<=s.r.size and s.r.u16(s.pc)
   local prompt=nextOp==0x47 or nextOp==0xb2
+  -- The speaker may turn before opening the choice (member 390).
+  -- Keep the question pending and execute the track and wait normally.
+  if nextOp==0x64 and s.pc+12<=s.r.size then
+    prompt=s.r.u16(s.pc+8)==0x65 and s.r.u16(s.pc+10)==0x47
+  end
   if nextOp==0x1e and s.pc+6<=s.r.size then
     local target=s.pc+6+s.r.s32(s.pc+2)
     prompt=target>=s.base and target+2<=s.r.size and s.r.u16(target)==0x47

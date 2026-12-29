@@ -7,6 +7,7 @@ local Effects = require("src.core.game5.field.Effects")
 local Forest = require("src.core.game5.field.Forest")
 local RailCamera = require("src.core.game5.field.RailCamera")
 local Wheel = require("src.core.game5.field.Wheel")
+local StoneView = require("src.core.game5.field.StoneView")
 local Scene = {}
 Scene.__index = Scene
 local g = love.graphics
@@ -239,6 +240,9 @@ function Scene:sprite(id,dir,frame,absolute)
   if not self.sprites[id] then self.sprites[id] = Nitro.textures(self.cart:member("a/0/4/9",id)) end
   local set = self.sprites[id]
   local flip = #set.textureByIndex==6
+  -- The web is a single sequence. Its facing is unrelated to the
+  -- selected texture, and the script supplies an absolute tear frame.
+  if id==145 and absolute==nil then absolute=0 end
   local index = absolute or (flip and mirrored or direction)[dir]+frame
   local tex = set.textureByIndex[index] or set.textureByIndex[0]
   -- The field's sprite renderer enables index-zero transparency globally.
@@ -283,7 +287,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   if season~=self.season or self.map~=p.map then
     self.season,self.map = season,p.map
     self.blocks,self.textures,self.banks,self.sprites = {},{},{},{}
-    self.liftMeshes=nil
+    self.liftMeshes,self.stoneMeshes=nil,nil
   end
   local shader = self.shader
   local pose = self.field:pose(p)
@@ -293,10 +297,13 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   local elevation=Forest.cameraHeight(self.field,p,motion)
   local wheel=p.map=="zone:64" and self.field.wheelScene
   local lifts=(zone.id==97 or zone.id==98) and require("src.core.game5.field.Lifts")
+  local stones=StoneView.uses(p)
   local cam
   if lifts then
     elevation=self.field.liftMotion and lifts.level(self.field,p,time)
       or lifts.ground(self.field,p,playerX,playerY)
+  elseif stones then
+    elevation=StoneView.height(self.field,p,playerX,playerY)
   elseif wheel then
     x,y,scale,s,c,inv,elevation=Wheel.camera(wheel,time)
   elseif RailCamera.uses(p) then
@@ -379,8 +386,9 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       end
     end
   end
-  if lifts then
-    require("src.core.game5.field.LiftView").draw(self,p,time,meshes,animate,function(parts,tx,h,ty)
+  if lifts or stones and not self.field.hideActors then
+    local view=stones and StoneView or require("src.core.game5.field.LiftView")
+    view.draw(self,p,time,meshes,animate,function(parts,tx,h,ty)
       local offset,turn={(tx-x)*16,h-elevation,(ty-y)*16},{1,0}
       shader:send("offset",offset)
       shader:send("turn",turn)
@@ -448,6 +456,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       if tex and not (lifts and tex==0) and not npc.hidden and (zone.id~=97 or lifts.visible(self.field,p,npc))
           and (npc.kind~="gift" or not self.field.messy) then
         local level=lifts and lifts.actorLevel(self.field,p,npc,time)
+          or stones and StoneView.height(self.field,p,npc.x,npc.y)
         actor(tex,npc.dir,npc.frame or 0,npc.x,npc.y,npc.lift,npc.textureIndex,false,npc.rail,level)
         if npc.icon then icon=npc end
       end
@@ -481,7 +490,8 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       shader:send("mirror",false)
       shader:send("size",0.5)
       shader:send("raise",icon.iconHeight+1.5)
-      local level=lifts and lifts.actorLevel(self.field,p,icon,time) or Forest.height(self.field,p,icon.x,icon.y)
+      local level=lifts and lifts.actorLevel(self.field,p,icon,time)
+        or stones and StoneView.height(self.field,p,icon.x,icon.y) or Forest.height(self.field,p,icon.x,icon.y)
       local dx,dy,dz=(icon.x-x)*16,level-elevation,(icon.y-y)*16
       if cam then dx,dy,dz=RailCamera.offset(cam,icon.rail,icon.x,icon.y) end
       if dx then

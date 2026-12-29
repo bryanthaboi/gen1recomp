@@ -79,7 +79,7 @@ local g=fixture(words(0x23,3,0x10,3,8,1,0x11,1,0x1f)..string.char(255)..words(4,
   0x24,3,4,24,0,0x85,42,0,0,0x8d,0x4000,0xc2,9,10,11,0,2,0x23,4,5))
 local function start(g)
   g:event(function(self)
-    local ok,err=Script.run(self,self.field:zone(),1)
+    local _,err=Script.run(self,self.field:zone(),1)
     self.scriptError=err
   end)
 end
@@ -113,6 +113,7 @@ do
   local p=bad.player
   p.map,p.x,p.y,p.dir,p.rail="zone:249",11,2,"right",4
   p.flags[99],p.vars[0x401e]=true,9
+  p.services={stones={map="zone:195",[0]={x=12,y=39}}}
   function bad.field:triggerAt() return {script=1} end
   T.check(Story.step(bad,{x=3,y=1,rail=2}),"rail step event")
   bad:finish()
@@ -123,6 +124,7 @@ do
   T.check(bad.scriptError and p.map=="zone:249" and p.x==3 and p.y==1 and p.rail==2,
     "rail exit rollback")
   T.check(p.flags[99] and p.vars[0x401e]==9,"failed entry restores map locals")
+  T.eq(p.services.stones[0].x,12,"failed entry restores puzzle state")
   p.map,p.x,p.y,p.rail="zone:155",25,43,nil
   T.check(Story.step(bad,{x=25,y=44,upper=true}),"upper exit event")
   bad:finish()
@@ -130,6 +132,16 @@ do
   bad:event(Story.warp,{map="zone:7",x=5,y=6,dir="up"})
   bad:finish()
   T.check(p.upper and p.map=="zone:155","upper warp rollback")
+end
+
+do
+  local game=host()
+  game:event(Scenes.timed,"stone",0.5)
+  Scenes.update(game,0,true)
+  T.check(Scenes.active(game.mode) and game.script,"stone cannot skip on input")
+  game.time=0.5
+  Scenes.update(game,1/60,false)
+  T.check(not game.script,"stone clock releases input")
 end
 
 local path=os.getenv("BLACK_ROM")
@@ -154,6 +166,17 @@ if path then
     return game
   end
   local visited={}
+  do
+    local game=session()
+    local p=game.player
+    p.map,p.x,p.y="zone:195",16,39
+    p.services={stones={map=p.map,[0]={x=12,y=39}}}
+    p.flags[10],p.vars[0x4000]=true,1
+    game:event(Story.blackout)
+    game:finish()
+    T.check(p.map=="home" and not p.services.stones and not p.flags[10]
+      and not p.vars[0x4000],"blackout clears map state")
+  end
   local original={}
   for op,fn in pairs(Commands) do
     original[op]=fn
@@ -639,6 +662,36 @@ if path then
     T.eq(opponents[#opponents],24,"fifth leader roster")
     T.check(p.badges[5] and p.vars[0x408f]==4 and p.vars[0x409a]==1 and p.flags[598],
       "fifth badge and upstairs actor departure")
+    p.liftHeight=nil
+    step(96,164,404,"left")
+    T.eq(opponents[#opponents],491,"west exit battle")
+    game:event(Story.warp,{map="zone:194",x=107,y=351,dir="up",seamless=true})
+    game:finish()
+    T.eq(game.scriptError,nil,"cave approach")
+    local zone=field:zone(p.map)
+    T.eq(Opening.warp(p,zone,0).y,337,"covered entrance")
+    T.eq(zone.warps[0].y,339,"original cave warp preserved")
+    p.x,p.y=107,340
+    game:event(Story.talk,"actor",107,339)
+    game:finish()
+    T.eq(game.scriptError,nil,"remove web")
+    T.check(p.vars[0x409a]==2 and p.flags[583] and not field:objectAt(p,107,339),
+      "web clears before passage")
+    game:event(Story.warp,assert(field:tile(p,107,339)))
+    game:finish()
+    T.check(not game.scriptError and p.map=="zone:195" and p.x==7 and p.y==59,
+      "uncovered cave warp")
+    -- Probe each event rectangle independently from stone traversal.
+    for i,a in ipairs({{7,54,"up"},{16,41,"up"},{33,25,"right"},
+        {38,41,"right"},{66,13,"right"}}) do
+      step(195,a[1],a[2],a[3],true)
+      T.eq(p.vars[0x409b],i,"cave event ordering")
+    end
+    T.eq(opponents[#opponents],218,"cave exit battle")
+    T.check(p.flags[584] and p.flags[585],"cave actors depart")
+    p.services.stones={map=p.map,[0]={x=12,y=39}}
+    enter(107,5)
+    T.eq(p.services.stones,nil,"new map clears stones")
   end
   for i=1,6 do
     local game=session()

@@ -26,6 +26,12 @@ end
 -- action lists (sBlactAnimeTable, index 40) use absolute texture numbers.
 local glasses = {{12,16},{13,8}}
 local bow = {{3,10},{12,8},{13,25},{14,3},{3,10}}
+-- Model 182 uses billboard table 27, animations 40 and 41. The
+-- paired actions at overlay 21 +0x10f98 and +0x10fb0 play the same cue.
+local appear = {{14,2},{13,2},{12,2}}
+local vanish = {{12,2},{13,2},{14,2}}
+-- Model 148, billboard table 19 action 1 at overlay 21 +0x4ee54.
+local tear = {{0,4},{1,6},{2,6},{3,6}}
 local function gesture(a,frames)
   for _,pair in ipairs(frames) do
     add(a,pair[2]).textureIndex = pair[1]
@@ -71,7 +77,11 @@ local function play(a,at)
       elseif cmd==100 then gesture(a,bow)
       elseif cmd==101 then add(a,8,nil,false,false)
       elseif cmd==161 then add(a,37)
+      elseif cmd==0xab and a.texture==145 then gesture(a,tear)
       elseif cmd==181 then gesture(a,glasses)
+      elseif (cmd==0xb8 or cmd==0xb9) and a.texture==162 then
+        a.markTime,a.markSound=a.finish,0x7b7
+        gesture(a,cmd==0xb8 and appear or vanish)
       else error(("Unimplemented Black movement 0x%04X at +0x%X"):format(cmd,pos)) end
     end
     pos = pos+4
@@ -553,7 +563,10 @@ function Movement.new(field,p,name,old)
     assert(cues[name],"Unknown Black movement cue "..name)(a,field)
   end
   local panEnd = a.pan and a.pan.duration and ((a.pan.start or 0)+a.pan.duration) or 0
-  a.duration = math.max(a.player.finish,panEnd)
+  if scripted and name.shake then
+    a.shake,a.target=name.shake,a.pan
+  end
+  a.duration = math.max(a.player.finish,panEnd,a.shake and a.shake.duration or 0)
   for _,actor in ipairs(a.list) do
     a.duration = math.max(a.duration,actor.finish)
     if actor.markTime then a.markTime,a.markSound = actor.markTime,actor.markSound end
@@ -607,6 +620,14 @@ end
 
 function Movement:update(p,dt)
   self.time = self.time+dt*60
+  if self.shake then
+    local target=self.target or self.player
+    local phase=math.floor(self.time)*2*math.pi/self.shake.period
+    self.pan=self.target
+    if self.time<self.shake.duration then
+      self.pan={x=target.x,y=target.y+self.shake.y*math.sin(phase),t=1}
+    end
+  end
   if self.pan and self.pan.duration then
     local t = math.max(0,math.min(1,(self.time-(self.pan.start or 0))/self.pan.duration))
     self.pan.t = self.pan.reverse and 1-t or t

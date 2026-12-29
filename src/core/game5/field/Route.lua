@@ -4,6 +4,7 @@ local Route = {}
 local Forest=require("src.core.game5.field.Forest")
 local RailCamera=require("src.core.game5.field.RailCamera")
 local RailRoute=require("src.core.game5.field.RailRoute")
+local StoneView=require("src.core.game5.field.StoneView")
 local steps = {{"up",0,-1},{"down",0,1},{"left",-1,0},{"right",1,0}}
 local floor = math.floor
 
@@ -31,6 +32,9 @@ function Route.project(g,x,y,h,rail,upper)
   elseif g.player.map=="zone:97" then
     local lifts=require("src.core.game5.field.Lifts")
     h=(h or 0)+lifts.ground(g.field,g.player,x,y)-lifts.level(g.field,g.player,g.time)
+  elseif StoneView.uses(g.player) then
+    h=(h or 0)+StoneView.height(g.field,g.player,x,y)
+      -StoneView.height(g.field,g.player,g.player.x,g.player.y)
   end
   h = h or 0
   local depth = 1-(h*s+z*c)*inv
@@ -71,6 +75,11 @@ function Route.unproject(g,x,y)
       local gx,gy=at(lifts.ground(g.field,g.player,15,row)-level)
       if floor(gy+0.5)==row or row==11 and gy<11 or row==18 and gy>18 then return gx,gy end
     end
+  elseif StoneView.uses(g.player) then
+    local focus=StoneView.height(g.field,g.player,g.player.x,g.player.y)
+    local gx,gy=at(16-focus)
+    if StoneView.height(g.field,g.player,gx,gy)==16 then return gx,gy end
+    return at(-focus)
   end
   return at(0)
 end
@@ -128,13 +137,18 @@ function Route.pick(g,x,y)
   local hit
   for _,actor in ipairs(field:actors(p)) do
     local gift = actor.kind=="gift"
-    local sx,sy,size = Route.project(g,actor.x,actor.y,2+actor.lift)
+    local stone=actor.kind=="stone"
+    local h=stone and actor.level*16-StoneView.height(field,p,actor.x,actor.y) or 2+actor.lift
+    local sx,sy,size = Route.project(g,actor.x,actor.y,h)
     if sx and not actor.hidden and (not gift or not p.starter) and (not hit or hit.y<actor.y) then
       local dx,dy = (x-sx)/size,(y-sy)/size
-      if math.abs(dx)<=9 and dy>=(gift and -16 or -25) and dy<=5 then hit=actor end
+      if math.abs(dx)<=9 and dy>=(gift and -16 or stone and -36 or -25) and dy<=5 then hit=actor end
     end
   end
   if hit then
+    if hit.kind=="stone" then
+      return {map=p.map,x=hit.x,y=hit.y,use=true,stone=hit.stone}
+    end
     -- Counter staff are reached by interacting with the intervening tile.
     if hit.script==2100 or hit.model==77 or hit.script==2201 then
       local tx,ty=hit.x,hit.y
@@ -237,6 +251,7 @@ function Route.tap(g,x,y)
     end
   end
   local route = Route.plan(g,target)
+  if target.stone and not route.face then return end
   local last = route.nodes[#route.nodes]
   if route.short and #route.nodes==1 and not g.motion then
     local dx,dy = target.x-p.x,target.y-p.y
@@ -253,6 +268,10 @@ function Route.update(g,dt)
   local route,p = g.route,g.player
   if not route or g.motion then return end
   if g.mode~="field" or p.map~=route.goal.map or route.liftHeight~=p.liftHeight then return Route.cancel(g) end
+  if route.goal.stone then
+    local obj=g.field:objectAt(p,route.goal.x,route.goal.y)
+    if not obj or obj.stone~=route.goal.stone then return Route.cancel(g) end
+  end
   local current,nextNode = route.nodes[route.index],route.nodes[route.index+1]
   if current.x~=p.x or current.y~=p.y or current.upper~=p.upper or current.rail~=p.rail then
     return Route.cancel(g)
@@ -278,7 +297,7 @@ function Route.update(g,dt)
     g.route = nil
     if route.face then
       p.dir = route.face
-      if route.goal.warp then g:walk(route.face) else g:interact() end
+      if route.goal.warp or route.goal.stone then g:walk(route.face) else g:interact() end
     end
   end
 end

@@ -114,19 +114,20 @@ end
 -- The companion archive member has six-byte event descriptors. Type 1
 -- points to (variable, expected value, entry) records, terminated by zero.
 -- Type 3 is separate from fresh entry. Street managers use it on reload.
-local function resetLocal(p)
+function Script.resetLocal(p)
   -- Overlay 10 +0x3894 clears flags through decimal 99 and zeroes
   -- (0x401f - 0x4000) words before looking up the type 2 event.
   p.flags,p.vars=p.flags or {},p.vars or {}
   for i=0,99 do p.flags[i]=nil end
   for i=0x4000,0x401e do p.vars[i]=nil end
+  if p.services then p.services.stones=nil end
 end
 
 local function enter(self)
   local zone=self.zone
   if self.entry=="init" then
     self.street=false
-    if self.fresh~=false then resetLocal(self.g.player) end
+    if self.fresh~=false then Script.resetLocal(self.g.player) end
   end
   if not zone.init then return end
   local g=self.g

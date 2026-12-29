@@ -454,6 +454,7 @@ function Story.blackout(g)
   Streets.clear(g)
   g:say((g.text:get(37,3):gsub("{0100:1}",function() return g.player.name end)))
   changeRoom(g,{map="home",x=6,y=6,dir="up"})
+  Script.resetLocal(g.player)
   g.battle:heal(g.player)
   say(g,429,13)
 end

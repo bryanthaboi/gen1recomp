@@ -147,14 +147,44 @@ assert(g.mode=="titlesave" and g.continue and not g.recovered,state())
 press("z")
 wait()
 check("Continue")
+local function awaitMode(mode)
+  for _=1,240 do
+    if g.mode==mode then return end
+    tick()
+  end
+  error("expected "..mode.." in "..state())
+end
+local function useOnLead(item)
+  press("escape")
+  awaitMode("menu")
+  for _=1,5 do
+    if g.menu.choice==2 then break end
+    press("down")
+  end
+  assert(g.menu.choice==2)
+  press("z")
+  awaitMode("bag")
+  for _=1,#g.items do
+    if g.items[g.cursor]==item then break end
+    press("down")
+  end
+  assert(g.items[g.cursor]==item)
+  press("z")
+  if g.bagDetail then press("z") end
+  awaitMode("party")
+  press("z")
+end
 local function middle()
   require("tests.support.black_middle")(g,{
-    press=press,wait=wait,tick=tick,walk=walk,check=check,save=save,talk=talk,fought=fought,
+    press=press,wait=wait,tick=tick,walk=walk,check=check,save=save,talk=talk,useOnLead=useOnLead,
   })
   g:reset()
-  print("PASS Black through the fifth Gym exit")
+  print("PASS Black through Chargestone Cave")
 end
-if checkpoint and g.player.map=="zone:31" and g.player.badges[3] then return middle() end
+if checkpoint and (g.player.map=="zone:31" and g.player.badges[3] or
+    g.player.map=="zone:96" and g.player.x==212 and g.player.y==401 and g.player.badges[5]) then
+  return middle()
+end
 assert(g.player.starter==495 and g.player.map=="route" and #g.player.party==2 and g.player.vars[0x407c]==1)
 walk(791,678)
 check("Route 1")
@@ -331,32 +361,8 @@ save()
 assert(g.player.vars[0x4094]==1 and g.player.inventory[420]==1)
 assert(g.player.flags[541] and g.player.services.objects["zone:9"][2].x==5)
 
-local function awaitMode(mode)
-  for _=1,240 do
-    if g.mode==mode then return end
-    tick()
-  end
-  error("expected "..mode.." in "..state())
-end
 local function teach(item,move,slot)
-  press("escape")
-  awaitMode("menu")
-  for _=1,5 do
-    if g.menu.choice==2 then break end
-    press("down")
-  end
-  assert(g.menu.choice==2)
-  press("z")
-  awaitMode("bag")
-  for _=1,#g.items do
-    if g.items[g.cursor]==item then break end
-    press("down")
-  end
-  assert(g.items[g.cursor]==item)
-  press("z")
-  if g.bagDetail then press("z") end
-  awaitMode("party")
-  press("z")
+  useOnLead(item)
   awaitMode("services")
   for _=2,slot do press("down") end
   press("z")
