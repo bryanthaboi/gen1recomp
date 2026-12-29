@@ -31,11 +31,21 @@ p,highest,ticks=play(0x2d)
 T.eq(p.x..","..p.y,"10,10","a hop stays in place")
 T.eq(highest,6,"height of a hop")
 T.eq(ticks,16,"length of a hop")
+p,highest,ticks=play(0x9a)
+T.eq(p.x..","..p.y,"10,10","pickup stays in place")
+T.eq(highest,4,"height of item pickup")
+T.eq(ticks,20,"length of item pickup")
+local spin={}
+for i=1,32 do spin[i]=(i+1)%4 end
+spin[33],spin[34]=0x31,0x31
+p,highest,ticks=play(unpack(spin))
+T.eq(p.dir,"down","transfer spin and hops face down")
+T.eq(ticks,48,"transfer spin completes both hops")
 p=play(1,71,0xa7,72)
 T.eq(p.y..p.dir,"9down","a slide keeps the way it faces")
 local _,_,_,icons,sound=play(0xa0)
 T.eq(icons[52],true,"third emote")
 T.eq(sound,0x731,"sound of the third emote")
-for _,cmd in ipairs({0x2d,0x36,0x3b,0xa0,0xa7,0xaa}) do T.eq(Movement.supports(cmd),true,"known movement "..cmd) end
+for _,cmd in ipairs({0x2d,0x36,0x3b,0x9a,0xa0,0xa7,0xaa}) do T.eq(Movement.supports(cmd),true,"known movement "..cmd) end
 T.eq(Movement.supports(0x1f0),false,"unknown movement")
 T.finish()

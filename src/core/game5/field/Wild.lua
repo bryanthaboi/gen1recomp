@@ -1,5 +1,6 @@
 -- The kinds of wild encounter and the rate of each, overlay 21 0x021a9f40.
 local Repel=require("src.core.game5.Repel")
+local BlackCity=require("src.core.game5.field.BlackCity")
 local DSHooks=require("src.mods.DSHooks")
 local DSFishing=require("src.mods.DSFishing")
 local Wild={}
@@ -30,15 +31,29 @@ end
 
 local function options(g,method,cave)
   local zone=g.field:zone(g.player.map)
-  if not zone or not zone.encounter then return end
-  return {area=zone.encounter,method=method,cave=cave,
+  if not zone then return end
+  local o={area=zone.encounter,method=method,cave=cave,
     season=g.season or g.player.season or (os.date("*t").month-1)%4+1}
+  -- White Forest has no static encounter table. Both the encounter rate
+  -- and the available species depend on who currently lives there.
+  if zone.id==BlackCity.woods then
+    local city=g.player.services and g.player.services.city
+    if not city or not city.forest or method~=1 and method~=2 and method~=4 then return end
+    o.rate=BlackCity.encounterRate(g.cart,city)
+    o.roll=function() return BlackCity.encounterSlot(g.cart,city,method) end
+  elseif not o.area then return end
+  return o
+end
+
+local function rateFor(g,o)
+  return o.rate or g.battle:rate(o.area,o.method,o.season) or 0
 end
 
 -- The slot and level are drawn once, before anything else is generated.
 local function slot(g,o)
   if o.species then return true end
-  o.species,o.level,o.form=g.battle.data:wildSlot(math.random(100),o.area,o.method,o.season)
+  if o.roll then o.species,o.level,o.form=o.roll()
+  else o.species,o.level,o.form=g.battle.data:wildSlot(math.random(100),o.area,o.method,o.season) end
   return o.species~=nil
 end
 
@@ -64,10 +79,11 @@ function Wild.step(g)
   local method,cave=g.field:encounterMethod(g.player)
   local o=method and options(g,method,cave)
   if not o then return end
-  local rate=Wild.rate(g,g.battle:rate(o.area,method,o.season) or 0)
+  local rate=Wild.rate(g,rateFor(g,o))
   if hunt(g,o,method==4 and "water" or "land",function()
-    return rate>0 and math.random(100)<=rate and Repel.allow(g,o)
+    return rate>0 and math.random(100)<=rate and Repel.allow(g,o) and (not o.roll or slot(g,o))
   end) then
+    o.roll,o.rate=nil,nil
     roaming(g,o)
     return o
   end
@@ -77,17 +93,21 @@ end
 function Wild.special(g,method)
   local _,cave=g.field:encounterMethod(g.player)
   local o=options(g,method,cave)
-  if not o or (g.battle:rate(o.area,method,o.season) or 0)<1 then return end
+  if not o or rateFor(g,o)<1 then return end
   o.paired=false
-  if hunt(g,o,method==5 and "water" or "land",function() return slot(g,o) end) then return o end
+  if hunt(g,o,method==5 and "water" or "land",function() return slot(g,o) end) then
+    o.roll,o.rate=nil,nil
+    return o
+  end
 end
 
 -- Mode 2 calls a Pokémon with Sweet Scent or Honey.
 function Wild.lure(g)
   local method,cave=g.field:encounterMethod(g.player)
   local o=method and options(g,method,cave)
-  if not o or (g.battle:rate(o.area,method,o.season) or 0)<1 then return end
+  if not o or rateFor(g,o)<1 then return end
   if hunt(g,o,method==4 and "water" or "land",function() return slot(g,o) end) then
+    o.roll,o.rate=nil,nil
     roaming(g,o)
     return o
   end

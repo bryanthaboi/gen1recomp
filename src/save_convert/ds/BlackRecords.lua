@@ -141,6 +141,7 @@ BlackRecords.MUSICAL = {
     for _, id in ipairs(state.props or {}) do if v:flag(NEW_PROPS, id) then new[#new + 1] = id end end
     state.newProps = new[1] and new or nil
     if v:u8(LESSON) ~= 0 then state.outfit = dressed(v, state, Records) end
+    state.photo = require("src.save_convert.ds.BlackPhoto").read(v, ctx)
   end,
   write = function(v, _, ctx)
     local state, Records = activities(ctx), require("src.core.game5.activities.MusicalRecords")
@@ -155,6 +156,7 @@ BlackRecords.MUSICAL = {
       v:put8(FANS + i * 4 + 1, fan.gift and 1 or 0)
       v:put16(FANS + i * 4 + 2, fan.prop)
     end
+    require("src.save_convert.ds.BlackPhoto").write(v, state.photo, ctx)
     local known = state.outfit or state.newProps
     for id = 0, 99 do
       local own = Records.owns(state, id)
@@ -174,6 +176,21 @@ BlackRecords.MUSICAL = {
         v:put8(at, EMPTY)
       end
     end
+  end,
+}
+
+-- ARM9 0x0200edec
+local HELP = 0x84
+BlackRecords.BLOCK68 = {
+  read = function(v, p)
+    local marks = {}
+    for mark = 0, 255 do if v:flag(HELP, mark) then marks[#marks + 1] = mark end end
+    p.help = marks[1] and marks or nil
+  end,
+  write = function(v, p)
+    local read = {}
+    for _, mark in ipairs(p.help or {}) do read[mark] = true end
+    for mark = 0, 255 do v:putFlag(HELP, mark, read[mark]) end
   end,
 }
 

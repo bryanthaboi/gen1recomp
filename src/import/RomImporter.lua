@@ -539,13 +539,20 @@ local GB_TITLES = {
   { "POKEMON_GLD", "Gold" }, { "POKEMON_SLV", "Silver" }, { "PM_CRYSTAL", "Crystal" },
 }
 
-local NDS_HEADERS = { IPKE = "heartgold", IPGE = "soulsilver", IRBO = "black" }
+-- Only used for diagnostics. Black and White are the same size, and a
+-- header alone is never sufficient to select a cartridge for extraction.
+local NDS_HEADERS = {}
+for id, info in pairs(GameVersion.VERSIONS) do
+  if info.ndsCode then NDS_HEADERS[info.ndsCode] = id end
+end
 
 local function romHeaderGuess(data)
   if type(data) ~= "string" then return nil end
-  if data:sub(13, 16) == "IRBO" then return "Black (USA, Europe)" end
-  if data:sub(13, 16) == "IPGE" then return "SoulSilver (English)" end
-  if data:sub(13, 16) == "IPKE" then return "HeartGold (USA)" end
+  local nds = NDS_HEADERS[data:sub(13, 16)]
+  if nds then
+    local info = GameVersion.info(nds)
+    return info.label .. (nds == "soulsilver" and " (English)" or info.generation == 5 and " (USA, Europe)" or " (USA)")
+  end
   if #data >= 0xC0 and data:byte(0xB3) == 0x96 then
     local code = data:sub(0xAD, 0xB0)
     local game = GBA_GAME_CODES[code:sub(1, 3)]
@@ -1890,7 +1897,7 @@ local function skinPickCommands()
 end
 
 local function savPickCommands()
-  return linuxPickCommands(shellSafe(Strings("Choose a .sav save file")),
+  return linuxPickCommands(shellSafe(Strings("Choose a save file")),
     "Save file", "*.sav *.srm *.lua")
 end
 
@@ -2040,7 +2047,7 @@ end
 -- dialogs).  Returns the chosen absolute path or nil.  Android uses
 -- love.system.pickFile("sav") instead -- see RomImporter:chooseSaveImport.
 local function chooseSav()
-  local prompt = shellSafe(Strings("Choose a .sav save file"))
+  local prompt = shellSafe(Strings("Choose a save file"))
   local platform = love.system.getOS()
   if platform == "OS X" then
     return commandOutput(
@@ -2803,13 +2810,14 @@ function RomImporter:startData(data, displayName, sourcePath)
   -- an import. Look inside an archive before guessing the cartridge.
   local header = NDS_HEADERS[data:sub(13, 16)]
   -- The mobile picker saves every cartridge as picked_rom.gb. Keep even a
-  -- truncated Johto cartridge's error on its own panel after a restart.
-  local ds = (header and GameVersion.generation(header) == 4)
+  -- truncated DS cartridge's error on its own panel after a restart.
+  local ds = header ~= nil
     or (type(displayName) == "string" and displayName:lower():match("%.nds$"))
   local requested = self._launchRom and self._launchRom.version
     or (self.tab and GameVersion.cartShape(self.tab) == "nds" and self.tab)
     or self.chooseVersion
-  local target = header or (#data == ROM_BYTES_GEN5 and "black")
+  local target = header or (#data == ROM_BYTES_GEN5 and (requested == "white" and "white" or "black"))
+    or (#data == ROM_BYTES_GEN4 and (requested == "soulsilver" and "soulsilver" or "heartgold"))
     or (requested and GameVersion.cartShape(requested) == "nds" and requested)
     or "heartgold"
   if self.launcher and not self._launchRom and ds then
@@ -2818,13 +2826,14 @@ function RomImporter:startData(data, displayName, sourcePath)
   end
   if not isAcceptedRomSize(#data) then
     if ds then
-      local label = target == "black" and "Black needs a 256 MiB" or GameVersion.info(target).label .. " needs a 128 MiB"
-      self:setError(("%s .nds file. This file is %.2f MiB."):format(label, #data / 1024 / 1024))
+      local info = GameVersion.info(target)
+      self:setError(("%s needs a %d MiB .nds file. This file is %.2f MiB.")
+        :format(info.label, info.generation == 5 and 256 or 128, #data / 1024 / 1024))
       return
     end
     self:setError(("Expected a 1 MiB Game Boy ROM (%s), a "
       .. "2 MiB Game Boy Color ROM (%s), a 16 MiB Game Boy Advance ROM (%s), "
-      .. "or a Nintendo DS ROM (128 MiB HeartGold/SoulSilver or 256 MiB Black). "
+      .. "or a Nintendo DS ROM (128 MiB HeartGold/SoulSilver or 256 MiB Black/White). "
       .. "This file is %.2f MiB.")
       :format(cartsSlashed(1, self), cartsSlashed(2, self), cartsSlashed(3, self),
         #data / 1024 / 1024))
@@ -2833,7 +2842,7 @@ function RomImporter:startData(data, displayName, sourcePath)
   local actualHash = sha1(data)
   local version = self:_versionForSha1(actualHash)
   if not version or GameVersion.info(version).romSize ~= #data then
-    if ds or #data == ROM_BYTES_GEN4 or #data == ROM_BYTES_GEN5 or header then
+    if ds or #data == ROM_BYTES_GEN4 or #data == ROM_BYTES_GEN5 then
       local region = target == "heartgold" and "US" or "US or European English"
       self:setError(Strings("This isn't a %s copy of %s, or it was changed, patched or trimmed. Its SHA-1 is %s",
         region, GameVersion.info(target).label, actualHash))
@@ -3239,11 +3248,11 @@ local function reimportFailReason(detail)
   return stripped
 end
 
--- An import that stopped halfway. The Gen 4 files take about 100 MiB, so
+-- An import that stopped halfway. DS game files take substantial space, so
 -- what was written goes again: on a full device it would leave no room for
 -- saves, and nothing can use it.
 function RomImporter:_importFailed(err, version)
-  if not GameVersion.VERSIONS[version] or GameVersion.generation(version) ~= 4 then return self:setError(tostring(err), version) end
+  if not GameVersion.VERSIONS[version] or GameVersion.cartShape(version) ~= "nds" then return self:setError(tostring(err), version) end
   Logger.error("import of %s failed: %s", version, tostring(err))
   local CacheFs = require("src.import.CacheFs")
   local prefix, savedPrefix = GameVersion.info(version).cachePrefix, CacheFs.prefix
@@ -4071,19 +4080,13 @@ function RomImporter:_savedropTarget()
   return "red"
 end
 
--- Import a raw .sav into a fresh slot for a version, from a picker path or a
+-- Import a .sav or launcher backup into a fresh slot, from a picker path or a
 -- dropped file, and surface the outcome on that game's SAVE FILES card.  Brings
 -- the target tab forward so the notice (and, on success, the new active slot)
 -- is visible.  Requires the ROM to be imported first, since a save is only
 -- playable with its game's data present.
 function RomImporter:_importSave(version, source, force)
   if self.workState == "working" then return end
-  local game = GameVersion.VERSIONS[version]
-  if game and game.inGameSaves and not require("src.save_convert.ds.DSSave").supported(version) then
-    self.saveNotice[version] = { ok = false,
-      text = Strings("%s manages save slots in the game. Launcher save import is unavailable.", game.label) }
-    return
-  end
   if GameVersion.VERSIONS[self.tab] or self.tab == "mods" then
     self.tab = version
   end
@@ -4092,6 +4095,8 @@ function RomImporter:_importSave(version, source, force)
       .. GameVersion.info(version).displayName .. " ROM before importing a save." }
     return
   end
+  -- SaveFileIO recognizes a launcher backup by its contents and checks the
+  -- game's cartridge codec before attempting any raw save conversion.
   local ok, res, info = require("src.import.SaveFileIO").importToSlot(source, version, force)
   if ok then
     if force and type(source) == "string"

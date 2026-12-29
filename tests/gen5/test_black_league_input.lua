@@ -42,6 +42,7 @@ local function settle()
     if g.mode=="dialogue" or g.mode=="confirm" then key("z")
     elseif g.mode=="battle" then
       if b.mode=="message" then g:press("start")
+      elseif b.mode=="ask" then key("x") -- Keep the lead for the next opponent.
       elseif b.mode=="moves" then
         local m=b.hero.moves[b.cursor]
         key(b:canUse(b.hero,m) and b:move(m.id).power>0 and "z" or "right")

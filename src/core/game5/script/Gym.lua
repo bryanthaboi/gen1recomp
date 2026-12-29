@@ -1,7 +1,6 @@
 -- Gym commands use zero-based badge numbers. The save and menu are
 -- one-based. Puzzle progress is written by the script only after a correct
 -- switch, independently of the temporary highlight.
-local Scenes=require("src.core.game5.Scenes")
 local function badge(s)
   local id=s:value()
   assert(id<8,"invalid badge")

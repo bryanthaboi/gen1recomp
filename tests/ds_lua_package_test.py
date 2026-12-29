@@ -21,6 +21,8 @@ class LuaPackage(unittest.TestCase):
         self.assertIn("src/core/game5/script/Commands.lua", names)
         self.assertIn("src/core/game5/Audio.lua", names)
         self.assertIn("tools/rom_manifest_black.json", names)
+        self.assertIn("tools/rom_manifest_white.json", names)
+        self.assertIn("src/import/gen5/BwOffsets.lua", names)
         self.assertIn("tools/rom_manifest_heartgold.json", names)
         self.assertIn("tools/rom_manifest_soulsilver.json", names)
         self.assertFalse(any("/game5/native/" in n for n in names))
@@ -84,7 +86,7 @@ class LuaPackage(unittest.TestCase):
                 self.assertEqual(private.read_text(), "untouched")
                 with ZipFile(Path(work) / (name + "-osx-arm64.zip")) as z:
                     expected = {name + ".love", "Read Me.txt", "LICENSE.MD",
-                                "Open Launcher.command", "Play Black.command"}
+                                "Open Launcher.command", "Play Black.command", "Play White.command"}
                     if default == "heartgold":
                         expected.update({"Play HeartGold.command", "Play SoulSilver.command"})
                         self.assertIn(b"--game=soulsilver", z.read(name + "/Play SoulSilver.command"))
@@ -101,6 +103,10 @@ class LuaPackage(unittest.TestCase):
                     command = z.read(name + "/Play Black.command")
                     self.assertIn(b"--game=black", command)
                     self.assertIn((name + ".love").encode(), command)
+                    white = z.read(name + "/Play White.command")
+                    self.assertIn(b"--game=white", white)
+                    self.assertIn(b"--rom=$WHITE_ROM", white)
+                    self.assertNotIn(b"BLACK_ROM", white)
 
 
 class ReleaseNotes(unittest.TestCase):

@@ -174,6 +174,10 @@ Go downstairs to meet Looker and receive the Super Rod. Step outside
 for the National Pokédex upgrade, then visit the lab for an evaluation.
 Returning home lets you heal your party.
 
+The Game Director at Game Freak in Castelia City awards a diploma for the
+Unova Pokédex and another for the National one. Copies then hang in your
+bedroom.
+
 Flying back to the League from another map starts a new challenge.
 Continue keeps the wins from your current visit. Win all four
 rematches to open the statue and face the Champion. The game records
@@ -285,7 +289,7 @@ The two games keep separate slots.
   Icirrus and Opelucid Gyms and while diving. Walk outside, save again
   and then export.
 * Not in an exported file: a Battle Subway run in progress,
-  Musical photos, Global Terminal records and the Wi-Fi Train's
+  Global Terminal records and the Wi-Fi Train's
   downloaded teams. If the slot came from a `.sav`, what the port does not
   use, such as friend lists and the Entree Forest, stays as it was in
   that file.
@@ -367,20 +371,21 @@ choose **UNOVA** for offline tools backed by the imported cartridge:
 * **C-Gear cards and Dream Match** — available once you obtain the C-Gear
   in the story. Local C-Gear cards show detached summaries from another
   registered Black save slot, and [Dream Match](black-dream.md) provides
-  offline forest and berry matching practice.
+  offline forest and berry matching practice. From the field menu, the
+  C-Gear also supports [local Entralink visits and surveys](black-entralink.md).
 
 [Black City](black-city.md) changes with its residents and the calendar.
 Cartridge-backed offline interfaces for [Battle Subway](black-subway.md),
 [Battle Institute](black-institute.md) tests and
 [Musicals](black-musical.md) use optional archives imported from your
-cartridge. External link play, second-console local wireless, Entralink
-missions, Pass Powers, live online services and live transfer receiving
-are currently unavailable; see [Entralink notes](black-entralink.md) and
-[display notes](black-rendering.md).
+cartridge. Second-console local wireless, Entralink missions, Pass Powers,
+live Nintendo WFC and live transfer receiving remain unavailable. See the
+[Entralink notes](black-entralink.md) and [display notes](black-rendering.md).
 
 ## Missing or damaged data during play
 
-Older imports still launch. Fresh imports include the paths for Skyarrow
+Older Black imports still launch. Re-import the cartridge to add the latest
+event effects, Liberty Garden ship and battle restrictions. Fresh imports include the paths for Skyarrow
 Bridge, Castelia City and Celestial Tower, Musical Props, sets and
 all four shows, lift models, street records and Gym animations. They also include trainer
 data for Big Stadium and Small Court, Royal Unova graphics, castle

@@ -17,7 +17,8 @@
     { "id": "rom-emerald", "label": "Your Pokemon Emerald ROM (.gba, or a .zip / .7z that holds it). The US English release.", "optional": true, "formats": [{ "type": "file", "extensions": ["gba", "zip", "7z"] }] },
     { "id": "rom-heartgold", "label": "Your Pokemon HeartGold ROM (.nds). The US English release.", "optional": true, "formats": [{ "type": "file", "extensions": ["nds"] }] },
     { "id": "rom-soulsilver", "label": "Your Pokemon SoulSilver ROM (.nds). The US or European English release.", "optional": true, "formats": [{ "type": "file", "extensions": ["nds"] }] },
-    { "id": "rom-black", "label": "Your Pokemon Black ROM (.nds). The English USA/Europe release.", "optional": true, "formats": [{ "type": "file", "extensions": ["nds"] }] }
+    { "id": "rom-black", "label": "Your Pokemon Black ROM (.nds). The English USA/Europe release.", "optional": true, "formats": [{ "type": "file", "extensions": ["nds"] }] },
+    { "id": "rom-white", "label": "Your Pokemon White ROM (.nds). The English USA/Europe release.", "optional": true, "formats": [{ "type": "file", "extensions": ["nds"] }] }
   ],
   "games": [
     { "id": "red", "name": "Pokemon Red", "args": ["--game=red", "--rom={input:rom-red}"], "inputs": ["rom-red"], "opens": "game" },
@@ -33,7 +34,8 @@
     { "id": "emerald", "name": "Pokemon Emerald", "args": ["--game=emerald", "--rom={input:rom-emerald}"], "inputs": ["rom-emerald"], "opens": "game" },
     { "id": "heartgold", "name": "Pokemon HeartGold", "args": ["--game=heartgold", "--rom={input:rom-heartgold}"], "inputs": ["rom-heartgold"], "opens": "game" },
     { "id": "soulsilver", "name": "Pokemon SoulSilver", "args": ["--game=soulsilver", "--rom={input:rom-soulsilver}"], "inputs": ["rom-soulsilver"], "opens": "game" },
-    { "id": "black", "name": "Pokemon Black", "args": ["--game=black", "--rom={input:rom-black}"], "inputs": ["rom-black"], "opens": "game" }
+    { "id": "black", "name": "Pokemon Black", "args": ["--game=black", "--rom={input:rom-black}"], "inputs": ["rom-black"], "opens": "game" },
+    { "id": "white", "name": "Pokemon White", "args": ["--game=white", "--rom={input:rom-white}"], "inputs": ["rom-white"], "opens": "game" }
   ],
   "start": {
     "program": ["gen1recomp.exe", "gen1recomp.AppImage"]

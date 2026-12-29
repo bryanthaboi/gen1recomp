@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the portable HeartGold, SoulSilver and Black game and launcher commands."""
+"""Build the portable HeartGold, SoulSilver, Black and White game and launcher commands."""
 import argparse
 from pathlib import Path
 

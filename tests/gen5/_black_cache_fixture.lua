@@ -1,5 +1,6 @@
--- Tiny synthetic containers for cache and launcher tests without a cartridge.
+-- Synthetic Black/White containers for cache and launcher tests.
 local Fixture = {}
+local Cart = require("src.import.gen5.Cart")
 local function u16(n) return string.char(n%256, math.floor(n/256)%256) end
 local function u32(n) return u16(n)..u16(math.floor(n/65536)) end
 local function header(tag, size, offset, count)
@@ -12,8 +13,19 @@ local sound = header("SDAT", 92, 64, 3)..u32(0)..u32(0)
   ..u32(64)..u32(8)..u32(72)..u32(12)..u32(84)..u32(8)..string.rep("\0", 16)
   .."INFO"..u32(8).."FAT "..u32(12)..u32(0).."FILE"..u32(8)
 
+-- White checks the length of activity archives at boot. Model their headers
+-- here, leaving the full member checks to the optional cartridge tests.
+local sizes = {}
+for _, path in ipairs(Cart.optional) do
+  sizes[path] = Cart.expectedSize(path)
+  sizes[Cart.fileFor(path)] = sizes[path]
+end
+
 function Fixture.bytes(path)
-  return path:match("%.sdat$") and sound or archive
+  if path:match("%.sdat$") then return sound end
+  local size = sizes[path]
+  if size then return header("NARC", size, 16, 3)..chunks..string.rep("\0", size-#archive) end
+  return archive
 end
 
 return Fixture

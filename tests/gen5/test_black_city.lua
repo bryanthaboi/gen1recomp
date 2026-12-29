@@ -74,7 +74,7 @@ for _,resident in ipairs(city.residents) do
 end
 
 local function player(c)
-  return {map="zone:0",x=43,y=37,dir="down",vars={},flags={},badges={},money=0,inventory={},potions=0,
+  return {map="zone:0",x=43,y=37,dir="down",vars={},flags={},badges={},money=0,inventory={},potions=0,balls=0,stage=6,gender="boy",
     services={visited={},claimed={},care={},objects={},city=c}}
 end
 local function reach(p)

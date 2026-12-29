@@ -1,4 +1,4 @@
--- Black saves share the launcher's slot selection and portable storage root.
+-- Black and White saves share the launcher's slot selection and portable storage root.
 -- The cartridge image directories are outside this module's namespace.
 local SaveData = require("src.core.SaveData")
 local Serializer = require("src.core.SaveSerializer")
@@ -7,25 +7,37 @@ local Persistence = {}
 -- Missing map resources can make a valid save temporarily unreadable.
 -- Use the same codes for copy protection, Continue and trainer cards.
 Persistence.missingData = {rail="rail",lift="lift",ice="Gym switch",cannon="cannon",dragon="dragon puzzle"}
-local directory,legacy = "saves/black","save_black.lua"
+local legacy = "save_black.lua"
 local limits = {maxBytes=8*1024*1024, maxNodes=500000}
 local copies = {"",".tmp",".bak"}
 
-local function filename(fs,slot)
+-- The session and the field's cartridge must agree. Never derive paths
+-- from decoded save data or from the launcher's mutable selection.
+local function version(g)
+  local cart=g.cart or (g.field and g.field.cart)
+  local id=g.version or (cart and cart.version) or "black"
+  if id~="white" and id~="black" then return end
+  if cart and cart.version and cart.version~=id then return end
+  if g.field and g.field.cart and g.field.cart.version and g.field.cart.version~=id then return end
+  return id
+end
+
+local function filename(fs,slot,id)
+  if not id then return end
   if slot==nil then
     -- Resolving an unregistered legacy slot via activeSlot can move the
     -- original before validation. Keep it in place until the launcher adopts it.
     local registry=SaveData.loadOptions(fs).saveSlots
-    local black=registry and registry.black
-    if not (black and type(black.list)=="table" and #black.list>0) then
+    local entry=registry and registry[id]
+    if id=="black" and not (entry and type(entry.list)=="table" and #entry.list>0) then
       for _,suffix in ipairs(copies) do
         if fs.getInfo(legacy..suffix) then return legacy end
       end
     end
-    slot=SaveData.activeSlot("black") or "slot1"
+    slot=SaveData.activeSlot(id) or "slot1"
   end
   if type(slot)~="string" or not slot:match("^slot%d+$") then return nil end
-  return directory.."/"..slot..".lua"
+  return "saves/"..id.."/"..slot..".lua"
 end
 
 -- Prefer a valid committed save. If interrupted after truncation, the staged
@@ -42,6 +54,10 @@ local function inspect(g,fs,main,writing)
       local bytes=fs.read(path)
       if type(bytes)~="string" or info.size and #bytes~=info.size then return nil,"io" end
       local data=Serializer.decode(bytes,limits)
+      -- A misplaced save is not a damaged copy. Keep it intact even if
+      -- the same slot also has a recoverable backup for this edition.
+      if type(data)=="table" and data.engine=="game5" and data.version~=version(g)
+          and (data.version=="black" or data.version=="white") then return nil,"slot" end
       local p,reason=Profile.restore(data,g.field,g.battle)
       -- Missing map resources cannot justify rollback or replacement.
       -- An unavailable older backup still permits reading a good main.
@@ -57,10 +73,12 @@ end
 -- Title Continue and quick load: player, hasFile, recovered, errorCode.
 local function read(g,slot)
   local fs=SaveData.persistenceFs()
-  local main=filename(fs,slot)
+  local id=version(g)
+  local main=filename(fs,slot,id)
   if not main then return nil,true,false,"slot" end
   local best,err=inspect(g,fs,main)
   if not best then return nil,err~=nil,false,err end
+  if best.player.version~=id then return nil,true,false,"damaged" end
   return best.player,true,best.suffix~=""
 end
 
@@ -79,8 +97,9 @@ local function write(g,slot)
   local accepted,reason=Profile.valid(p,g.field,g.battle)
   if not accepted then return false,reason or "invalid" end
   local fs=SaveData.persistenceFs()
-  local main=filename(fs,slot)
-  if not main then return false,"slot" end
+  local id=version(g)
+  local main=filename(fs,slot,id)
+  if not main or p.version~=id then return false,"slot" end
   local best,err=inspect(g,fs,main,true)
   if err then return false,err end
 
@@ -95,7 +114,7 @@ local function write(g,slot)
   accepted,reason=Profile.valid(Serializer.decode(bytes,limits),g.field,g.battle)
   if not accepted then return false,reason or "invalid" end
 
-  if main~=legacy and fs.createDirectory and not fs.createDirectory(directory) then return false,"io" end
+  if main~=legacy and fs.createDirectory and not fs.createDirectory("saves/"..id) then return false,"io" end
   local tmp,bak=main..".tmp",main..".bak"
   if best and best.suffix~=".bak" and not verified(fs,bak,best.bytes) then return false,"io" end
   if not verified(fs,tmp,bytes) then
@@ -108,7 +127,7 @@ local function write(g,slot)
   p.meta=body.meta
   pcall(fs.remove,tmp)
   -- A direct launch can create slot1 before the launcher has a registry.
-  if not best and not slot then SaveData.refreshSlotResolution("black") end
+  if not best and not slot then SaveData.refreshSlotResolution(id) end
   return true
 end
 
@@ -119,11 +138,15 @@ function Persistence.write(g,slot)
 end
 
 function Persistence.importSave(g,file)
-  g:notice("Import .sav files from the launcher.")
+  g:notice(version(g)=="white" and "White cannot import .sav files." or "Import .sav files from the launcher.")
   return false,"unsupported"
 end
 
 function Persistence.exportSave(g)
+  if version(g)~="black" then
+    g:notice("White cannot export .sav files.")
+    return false,"unsupported"
+  end
   local ok,path=require("src.import.SaveFileIO").exportActiveSlot("black")
   g:notice(ok and "Exported "..(path:match("[^/\\]+$") or path) or path)
   return ok,not ok and path or nil

@@ -80,7 +80,9 @@ local function open()
     for _=1,30000 do
       if app.closed then return end
       app:step(1/60)
-      if app.tick-asked<=1 then return end
+      -- A previous poll can be just one tick old while a transition is
+      -- already running. Wait until this tick actually asks for input.
+      if app.tick==asked then return end
     end
     error("it does not stop")
   end

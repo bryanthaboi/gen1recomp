@@ -19,6 +19,7 @@ CacheContract.VERSION_FORMAT = {
   soulsilver = "rom-cache-v1-soulsilver:",
   -- Keep full v4 imports. A smaller host-only v4 is missing required files.
   black = "rom-cache-v4-black:",
+  white = "rom-cache-v1-white:",
   -- v11: Gen 2 maps carry their object list's ROM address, which a .sav
   -- export re-anchoring a save onto another map writes back into
   -- wCurMapObjectEventsPointer. A v10 cache has no address to write, and
@@ -152,7 +153,8 @@ CacheContract.VERSION_REQUIRED_FILES = {
 CacheContract.VERSION_REQUIRED_FILES_OVERRIDE = {
   heartgold = require("src.import.gen4.Cart").files,
   soulsilver = require("src.import.gen4.Cart").files,
-  black = require("src.import.gen5.Cart").files,
+  black = require("src.import.gen5.Cart").filesFor("black"),
+  white = require("src.import.gen5.Cart").filesFor("white"),
   gold = {
     "data/generated/constants.lua",
     "data/generated/maps.lua",
@@ -1046,21 +1048,8 @@ local function headerReader(fs, prefix)
   end
 end
 
-local function blackArchivesReady(fs)
-  local Cart = require("src.import.gen5.Cart")
-  local function header(path)
-    if fs.readHeader then return fs.readHeader(path, Cart.headerBytes) end
-    local bytes = fs.read(path)
-    return bytes, bytes and #bytes
-  end
-  for i, file in ipairs(Cart.files) do
-    if not Cart.validHeader(Cart.paths[i], header(file)) then return false, file end
-  end
-  return true
-end
-
 local function generatedDataReady(version, fs, sha1)
-  if version == "black" then return blackArchivesReady(fs) end
+  if GameVersion.generation(version) == 5 then return require("src.import.gen5.Cart").ready(version, fs) end
   if GameVersion.engine(version) == "game4" then return johtoTablesReady(fs) end
   if GameVersion.generation(version) == 2 then return gen2RomTextReady(fs) end
   if version == "firered" or version == "leafgreen" then return frlgAnimReady(fs) end

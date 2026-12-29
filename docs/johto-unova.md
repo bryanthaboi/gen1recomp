@@ -1,15 +1,14 @@
-# HeartGold, SoulSilver and Black
+# HeartGold, SoulSilver, Black and White
 
-[HeartGold](heartgold.md), [SoulSilver](soulsilver.md) and [Black](black.md)
-share the launcher, display settings and controls. Each has its own save
-slots and imported cartridge archives. Black's campaign is still in
-progress; see the [playtest notes](black-testing.md) for verified
-progression before starting an adventure.
+[HeartGold](heartgold.md), [SoulSilver](soulsilver.md), [Black](black.md) and [White](white.md) share
+the launcher and controls. Each has its own save slots and imported
+cartridge data. Black and White share the Gen 5 screen layout and audio
+settings. Both are in development. See the [Black playtest notes](black-testing.md)
+and [White guide](white.md) for the checks specific to each edition.
 
-In **Mods**, select **HeartGold**, **SoulSilver** or **Black** to choose which mods run
-in each game. All three support [API 3](mod-api-ds.md) with different battle
-and save capabilities. The [DS Step Journal](../mods/examples/example_ds_journal/)
-works in all three games.
+In **Mods**, select a game to choose which [API 3 mods](mod-api-ds.md)
+run in it. The [DS Step Journal](../mods/examples/example_ds_journal/)
+works in all four games.
 
 ## Portable desktop builds
 
@@ -23,20 +22,25 @@ python3 scripts/build_johto_unova.py
 ```
 
 * `build_black.py [--output DIR] [--zip]` writes
-  `dist/Black-Unova/Black-Unova.love` and desktop launcher scripts.
+  `dist/Black-Unova/Black-Unova.love` and shortcuts for Black and White.
 * `build_johto_unova.py [--output DIR]` writes
-  `dist/Johto-Unova/Johto-Unova.love` and desktop launcher scripts with
-  all three DS games ready in the launcher.
+  `dist/Johto-Unova/Johto-Unova.love` and shortcuts for all four DS games.
 * For a standalone `.love` archive with a listing file, run
   `bash scripts/pack_love.sh --output FILE --listing FILE`.
 
 Install LÖVE 11.5, then open `Open Launcher.command` or open
 `dist/Johto-Unova/Johto-Unova.love` / `dist/Black-Unova/Black-Unova.love`
-with LÖVE 11.5. Choose the game under **Games** and
-import each untrimmed `.nds` cartridge as prompted. Keep the archive
-closed when rebuilding, or pass `--output` with a fresh directory.
-Desktop packages use the usual desktop profile; back up your saves
-before changing builds.
+with LÖVE 11.5. In **Games**, choose the matching game and import your
+untrimmed `.nds` file. HeartGold uses the 128 MiB US release. SoulSilver
+uses the 128 MiB US or European English release. Black and White each
+require their own 256 MiB English USA/Europe release. See the
+[accepted cartridge list](../README.md#quick-start) for the SHA-1 values.
+
+On macOS, `Play White.command` starts White directly after import. For the
+first launch you can set `WHITE_ROM` to your file's absolute path. The Black
+shortcut accepts `BLACK_ROM`. Keep the archive closed when rebuilding, or
+pass `--output` with a fresh directory. Back up your saves before changing
+builds. Both packages use the usual desktop profile.
 
 ## Android package
 
@@ -55,7 +59,7 @@ The signed debug APK defaults to
 `--output FILE` to write to another APK path. Use `--stage-only` to
 prepare the Android project without assembling an APK. The combined app
 uses the application ID `com.theboisclub.pokemonred.johtounova` and
-keeps its own private storage; back up its data before replacing builds.
+keeps its own private storage. Back up its data before replacing builds.
 
 Pinned Gradle dependencies resolve normally during assembly. Static
 package verification checks the APK signature, 16K alignment, ABI,
@@ -76,7 +80,8 @@ bash scripts/heartgold-orb/johto-unova-test.sh \
   dist/Johto-Unova /path/to/hg-slot1.lua /path/to/black-slot1.lua
 ```
 
-The guest imports both cartridges into a throwaway profile, boots
-HeartGold, switches to Black, and returns to HeartGold while checking
-save isolation. See the [playtest notes](black-testing.md) and
-[developer guide](johto-unova-development.md) for focused checks.
+This guest check covers HeartGold and Black. It imports both cartridges
+into a throwaway profile, boots HeartGold, switches to Black and returns
+to HeartGold while checking save isolation. For White, follow the
+[developer guide](johto-unova-development.md#choose-a-focused-check) to
+check the launcher, import and game with a separate White cartridge.

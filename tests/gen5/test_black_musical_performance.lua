@@ -4,10 +4,12 @@ love=require("tests.love_stub")
 local T=require("tests.harness")
 local Performance=require("src.core.game5.activities.MusicalPerformance")
 local Outfit=require("src.core.game5.activities.Outfit")
-local path=os.getenv("BLACK_ROM")
-if not path then print("Black Musical performance skipped (set BLACK_ROM)") return end
+local version=(...)=="white" and "white" or "black"
+local env=version:upper().."_ROM"
+local path=os.getenv(env)
+if not path then print("Musical performance skipped (set "..env..")") return end
 local file=assert(io.open(path,"rb"))
-local cart=require("src.import.gen5.Cart").open(file:read("*a"))
+local cart=require("src.import.gen5.Cart").open(file:read("*a"),version)
 file:close()
 local g={cart=cart,track=1047,battle=require("src.core.game5.Battle").new(cart),audio={}}
 local mon=g.battle:mon(495,15)
@@ -117,4 +119,4 @@ T.check(completed and completed.total==state.musicalPoints and #completed.order=
   "four results and one cumulative award")
 T.check(completed and stage.closed and not stage:finish(),"cannot award again")
 T.same(tracks,{1109,false,1110,false,1047},"stop at closing and restore on completion")
-T.finish("Black Musical performance")
+T.finish((version=="white" and "White" or "Black").." Musical performance")

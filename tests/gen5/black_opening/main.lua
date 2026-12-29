@@ -1,4 +1,4 @@
--- Run from the project root in a private LÖVE guest with BLACK_ROM set.
+-- Run with BLACK_ROM, or with WHITE_ROM and the "white" argument.
 -- Optional OPENING_FRAMES is an existing private directory for captures.
 local function checkMenus(cart,canvas,naming)
   local View = require("src.core.game5.View")
@@ -44,11 +44,12 @@ local function checkMenus(cart,canvas,naming)
   assert(not package.loaded["src.core.game5.native.Client"])
 end
 
-local function verify()
+local function verify(version)
   local Opening = require("src.core.game5.Opening")
   local Cart = require("src.import.gen5.Cart")
-  local file = assert(io.open(assert(os.getenv("BLACK_ROM")), "rb"))
-  local cart = Cart.open(file:read("*a"))
+  require("src.core.GameVersion").set(version)
+  local file = assert(io.open(assert(os.getenv(version:upper().."_ROM")), "rb"))
+  local cart = Cart.open(file:read("*a"),version)
   local opening = Opening.new(cart)
   local Arrival = require("src.core.game5.Arrival")
   local arrival = {cart=cart}
@@ -75,12 +76,13 @@ local function verify()
       png:write(data:encode("png"):getString())
       png:close()
     end
-    local low,high,white = 3,0,0
+    local low,high,white,dark = 3,0,0,0
     for y=0,191,2 do
       for x=0,255,2 do
         local r,g,b = data:getPixel(x*2,y*2)
         low,high = math.min(low,r+g+b), math.max(high,r+g+b)
         if x > 136 and y < 170 and r+g+b > 2 then white = white+1 end
+        if x > 136 and y < 170 and r+g+b < 1 then dark = dark+1 end
       end
     end
     local digest=love.data.hash("sha256",data:getString())
@@ -92,7 +94,8 @@ local function verify()
       assert(high-low > (label=="keyboard-grid" and 0.1 or 1), "Blank "..label)
     end
     if label:match("^title") or label:match("^dual%-dragon") then
-      assert(white > 100, "Missing Reshiram in "..label)
+      if version=="white" then assert(dark>100,"Missing Zekrom in "..label)
+      else assert(white > 100, "Missing Reshiram in "..label) end
     end
     return digest
   end
@@ -119,15 +122,16 @@ local function verify()
   assert(not opening:resumeTitle(12,"down"))
   assert(opening:resumeTitle(12,"a"))
   assert(not opening:resumeTitle(13,"a"),"next press must start the game")
+  local period=version=="white" and 479 or 318
   local idle=check("dual-dragon-idle","title",12+2/60,nil,nil,nil,nil,nil,2)
-  assert(idle==check("dual-dragon-loop","title",12+320/60,nil,nil,nil,nil,nil,2))
-  assert(idle~=check("dual-dragon-flap","title",12+321/60,nil,nil,nil,nil,nil,2))
+  assert(idle==check("dual-dragon-loop","title",12+(period+2)/60,nil,nil,nil,nil,nil,2))
+  assert(idle~=check("dual-dragon-flap","title",12+(period+3)/60,nil,nil,nil,nil,nil,2))
   check("backdrop-timeout","title",Opening.titleDuration,nil,nil,nil,nil,nil,2)
   for _,s in ipairs{0.5,1.5} do
     check("cry-logo"..s,"cry",s,nil,nil,nil,nil,nil,1)
     check("dual-dragon-cry"..s,"cry",s,nil,nil,nil,nil,nil,2)
   end
-  check("backdrop-cry","cry",Opening.cryDuration,nil,nil,nil,nil,nil,2)
+  check("backdrop-cry","cry",opening.cryDuration,nil,nil,nil,nil,nil,2)
   check("backdrop-intro","intro",1,"boy",false,nil,nil,nil,2)
   check("backdrop-choice","gender",1,"girl",false,nil,nil,nil,2)
   local rest=check("juniper","intro",0,"boy")
@@ -184,7 +188,7 @@ local function verify()
   check("caption-presenter",2)
   assert(arrival.captionMap==1)
   check("caption-version",7)
-  assert(arrival.captionMap==2)
+  assert(arrival.captionMap==(version=="white" and 3 or 2))
   naming:begin({gender="boy"})
   check("keyboard-grid")
   check("keyboard-dual",0.5,true)
@@ -221,7 +225,7 @@ local function verify()
   ok,name = naming:press("start")
   assert(ok and name=="0000")
   for _,id in ipairs{495,498,501} do
-    naming:begin({},id)
+    naming:begin({starter=id},id)
     ok,name = naming:press("start")
     assert(ok and name==nil)
     naming:tap(28,16)
@@ -232,14 +236,15 @@ local function verify()
   checkMenus(cart,canvas,naming)
 end
 
-function love.load()
-  local ok,err = xpcall(verify,debug.traceback)
+function love.load(args)
+  local version=args[1]=="white" and "white" or "black"
+  local ok,err = xpcall(function() verify(version) end,debug.traceback)
   if not ok then
     love.graphics.setCanvas()
     print(err)
     love.event.quit(1)
   else
-    print("Black opening, title and introduction passed")
+    print(version.." opening, title and introduction passed")
     love.event.quit()
   end
 end

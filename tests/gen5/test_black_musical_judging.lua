@@ -3,10 +3,12 @@
 local T=require("tests.harness")
 local Judging=require("src.core.game5.activities.MusicalJudging")
 local Outfit=require("src.core.game5.activities.Outfit")
-local path=os.getenv("BLACK_ROM")
-if not path then print("Black Musical judging skipped (set BLACK_ROM)") return end
+local version=(...)=="white" and "white" or "black"
+local env=version:upper().."_ROM"
+local path=os.getenv(env)
+if not path then print("Musical judging skipped (set "..env..")") return end
 local file=assert(io.open(path,"rb"))
-local cart=require("src.import.gen5.Cart").open(file:read("*a"))
+local cart=require("src.import.gen5.Cart").open(file:read("*a"),version)
 file:close()
 local props=cart:member("a/0/4/5",101)
 local outfit=assert(Outfit.new(cart,{id=495}))
@@ -108,6 +110,25 @@ result=s:finish()
 T.eq(result.scores[result.player],36,"last hand added once")
 T.eq(result.total,65535,"cumulative local points saturate")
 
+-- A rival reacts to the player's last eligible press. Arbitration restarts
+-- too late to expire naturally. Neither hand may earn a bonus at teardown.
+local react=false
+s=stage(1,0,function(n) return react and 0 or roll(n) end)
+before(s,s.timeline.closeTick)
+react=true
+assert(s:step(8))
+T.eq(s.actors[0].delay,60,"last hand triggers a delayed response")
+before(s,s.timeline.endTick+8)
+local rival=s.actors[0].props[7]
+T.check(s.fade==1 and s.window.prop==rival and not s.window.eligible and s.window.left>1,
+  "overlapping response still pending before the final fade tick")
+assert(s:step())
+T.check(s:complete() and not s.window and not rival.credited and not s.actors[s.player].props[8].credited,
+  "fade releases the unresolved hand without awarding either bonus")
+result=s:finish()
+T.eq(result.scores[result.player],s.actors[result.player].base,"no late player bonus")
+T.eq(result.scores[0],s.actors[0].base,"no late rival bonus")
+
 for n=2,4 do
   s=stage(n,0)
   before(s,s.timeline.closeTick+1)
@@ -144,4 +165,4 @@ T.check(not npc.props[7].spent and npc.delay==1,"last queued update")
 assert(s:step())
 T.check(npc.props[7].spent and npc.busy>0,"solo request reaches the performer")
 s:cancel()
-T.finish("Black Musical judging")
+T.finish((version=="white" and "White" or "Black").." Musical judging")

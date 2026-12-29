@@ -11,7 +11,7 @@ local manifest = "mods/probe/manifest.json"
 local entry = "mods/probe/main.lua"
 local files, disk = {}, {}
 files[manifest] = [[{"id":"probe","name":"Settings Probe","version":"1.0","entry":"main.lua",
-  "api":3,"games":["heartgold","soulsilver","black","red"]}]]
+  "api":3,"games":["heartgold","soulsilver","black","white","red"]}]]
 files[entry] = [[
   local m = ...
   local key = m.generation == 4 and "johto" or "unova"
@@ -66,6 +66,9 @@ T.same(SaveData.loadOptions().modOptions.probe,
   { johto = true, choice = 2, number = 4, text = "OK" }, "shared settings preserve option types")
 T.eq(boot("black").flag, false, "other game's key starts at default")
 T.eq(settings("black")[1].label, "unova", "Black schema")
+T.eq(settings("white"), nil, "White ignores Black's schema")
+T.eq(boot("white").flag, false, "White runs its own mod entry")
+T.eq(settings("white")[1].label, "unova", "White schema")
 T.eq(settings("heartgold")[1].label, "johto", "HeartGold survives another game's boot")
 T.eq(boot("heartgold").flag, true, "loader sees the edit on next boot")
 

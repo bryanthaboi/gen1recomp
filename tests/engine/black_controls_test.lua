@@ -6,8 +6,8 @@ local Game=require("src.core.Game5")
 local view=require("src.core.game4.Preferences")
 local function noop() end
 local game=Game.new()
-game.mode,game.menu,game.audio="field",{begin=noop},{advance=noop,effect=noop,pause=noop}
-game.player={x=8,y=30,map="room",dir="down",playtime=0}
+game.mode,game.menu,game.audio="field",require("src.core.game5.Menu").new({}),{advance=noop,effect=noop,pause=noop}
+game.player={stage=0,x=8,y=30,map="room",dir="down",playtime=0}
 game.field={
   camera=function(_,_,x,y) return x,y,1,1,0,0 end,
   actors=function() return {} end,
@@ -79,7 +79,7 @@ game:joystickremoved()
 T.check(not game.route and not game.tapMark,"controller disconnect cancels navigation")
 pointer(160,96)
 game:skinAction("menu",true)
-T.check(not game.route and game.mode=="menu","menu interrupts tap-to-walk")
+T.check(not game.route and game.mode=="menu" and game.menu.unlit,"menu interrupts tap-to-walk")
 
 -- Queued taps belong to their current session only.
 game.motion={elapsed=0,duration=1}

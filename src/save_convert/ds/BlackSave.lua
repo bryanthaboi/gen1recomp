@@ -605,7 +605,7 @@ sections.TOWER = {
 local ORDER = { "TRAINER", "EVENTS", "MISC", "PARTY", "BAG", "BOXES" }
 for box = 1, 24 do ORDER[#ORDER + 1] = "BOX" .. box end
 for _, section in ipairs({ "BATTLEBOX", "DAYCARE", "MAIL", "POKEDEX", "READY", "CGEAR", "TOWER", "GIFTS", "RECORDS",
-  "INSTITUTE", "MUSICAL", "SUBWAY", "ROAMERS", "PHRASES", "SURVEY", "CITY", "PLACE", "BLOCK66" }) do ORDER[#ORDER + 1] = section end
+  "INSTITUTE", "MUSICAL", "SUBWAY", "ROAMERS", "PHRASES", "SURVEY", "CITY", "PLACE", "BLOCK66", "BLOCK68" }) do ORDER[#ORDER + 1] = section end
 
 local readers = setmetatable({}, { __mode = "k" })
 local function games(cart)

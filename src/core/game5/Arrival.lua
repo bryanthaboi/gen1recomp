@@ -34,7 +34,7 @@ end
 -- doubled flag advances the 510-sample ICA stream at 30 samples/s.
 function Arrival.caption(g,elapsed)
   local tick = floor(elapsed*60)
-  local map = tick<380 and 1 or 2
+  local map = tick<380 and 1 or (g.cart.version=="white" and 3 or 2)
   local t = tick-(map==1 and 80 or 380)-2
   if t>=0 and t<212 then
     if g.captionMap~=map then

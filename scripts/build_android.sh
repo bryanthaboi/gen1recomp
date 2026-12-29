@@ -454,6 +454,7 @@ pack_game_love() {
   [ -f "$ROOT/tools/rom_manifest_heartgold.json" ] || fail "HeartGold import manifest is missing"
   [ -f "$ROOT/tools/rom_manifest_soulsilver.json" ] || fail "SoulSilver import manifest is missing"
   [ -f "$ROOT/tools/rom_manifest_black.json" ] || fail "Black import manifest is missing"
+  [ -f "$ROOT/tools/rom_manifest_white.json" ] || fail "White import manifest is missing"
   mkdir -p "$EMBED_ASSETS"
   if [ -n "${PACKED_GAME_LOVE:-}" ]; then
     python3 "$ROOT/scripts/ds_lua_package.py" --verify "$PACKED_GAME_LOVE"
@@ -502,6 +503,8 @@ pack_game_love() {
     || fail "game.love is missing the SoulSilver ROM import manifest"
   grep -qx 'tools/rom_manifest_black.json' <<< "$archive_entries" \
     || fail "game.love is missing the Black ROM import manifest"
+  grep -qx 'tools/rom_manifest_white.json' <<< "$archive_entries" \
+    || fail "game.love is missing the White ROM import manifest"
   # This gate exists because the launcher's UI toolkit once lived outside
   # src/ (libs/flexlove) and was added to scripts/build.sh's payload and to
   # no other packager, so Android and iOS built an APK/IPA whose launcher

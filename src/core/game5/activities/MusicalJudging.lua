@@ -279,7 +279,12 @@ function Judging:step(hand,onUse,audioBusy)
     a.busy=math.max(0,a.busy-1)
   end
   self.tick=self.tick+1
-  if self.fade then self.fade=self.fade-1 end
+  if self.fade then
+    self.fade=self.fade-1
+    -- A rival's delayed response can restart arbitration after closing.
+    -- The final fade tick still counts, then any unresolved hand lapses.
+    if self.fade==0 then self.window=nil end
+  end
   return hand==nil or not not accepted
 end
 

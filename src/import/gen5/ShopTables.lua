@@ -1,8 +1,9 @@
--- IRBO overlay 21 +0x562a8 points at a list of items for every shop and
--- +0x516de counts each list. +0x5156c picks the ordinary list by badges.
+-- Overlay 21 +0x562a8 points at a list of items for every shop.
+-- The counts and badge tables move between editions.
 -- The Battle Points shops at +0x56264 pair an item with its price.
 local Binary = require("src.import.gen5.Binary")
 local Overlay = require("src.import.gen4.Overlay")
+local offsets = require("src.import.gen5.BwOffsets")
 local ShopTables = {shops=26, badges=9, points=2}
 
 local function half(n) return string.char(n%256,math.floor(n/256)) end
@@ -20,16 +21,16 @@ function ShopTables.pack(members)
 end
 
 function ShopTables.extract(data)
-  assert(data:sub(13,16)=="IRBO")
+  local layout = offsets(data)
   local bytes,base = Overlay.read(data,21)
-  assert(base==0x2187f00)
+  assert(base==layout.fieldBase)
   local r = Binary.reader(bytes)
-  local members = {r.sub(0x5156c,ShopTables.badges).."\0"}
+  local members = {r.sub(layout.badges,ShopTables.badges).."\0"}
   for shop=0,ShopTables.shops-1 do
-    members[#members+1] = r.sub(r.u32(0x562a8+4*shop)-base,2*r.u8(0x516de+shop))
+    members[#members+1] = r.sub(r.u32(0x562a8+4*shop)-base,2*r.u8(layout.shopCounts+shop))
   end
   for shop=0,ShopTables.points-1 do
-    members[#members+1] = r.sub(r.u32(0x56264+4*shop)-base,8*r.u8(0x51530+shop))
+    members[#members+1] = r.sub(r.u32(0x56264+4*shop)-base,8*r.u8(layout.pointCounts+shop))
   end
   return ShopTables.pack(members)
 end

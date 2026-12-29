@@ -75,4 +75,23 @@ issues=Coverage.run(cart).issues
 T.check(issues["unsupported opcode 0x1234"][1]:find("common=2108 script=855"),"scan inside a common event")
 data["a/0/5/7"][1]=script(0x1c,1999,2)
 T.check(Coverage.run(cart).issues["unsupported common event 1999"],"unknown common event")
+data["a/0/5/7"][1]=script(0x85,0x8021,0,0,2)
+T.check(Coverage.run(cart).issues["dynamic trainer"],"unknown trainer variable is still reported")
+data["a/0/5/7"][1]=script(0x85,0x8022,0,0,2)
+T.check(Coverage.run(cart).issues["missing roster"],"missing city resident data fails the scan")
+data["a/0/5/7"][1]=script(0x64,0xff,2,0,2)..words(1,1):rep(33)..words(0xf1,1,254,0)
+T.check(Coverage.run(cart).issues["unsupported movement 0xF1"],"check movements beyond record 32")
+data["a/0/5/7"][1]=script(0x64,0xff,2,0,2,1,1)
+T.check(Coverage.run(cart).issues["unterminated movement"],"missing movement end marker")
+
+-- A Musical performance calls the backstage scripts directly. The scanner
+-- must follow their operands, even in an entry reached from a native desk.
+cart,data=fixture()
+data["a/0/1/2"][1]=words(0,0,0,156,1)..zeros(38)
+data["a/0/5/7"][157]=script(0x16b,20,0,0,0x8010,0x169)..string.char(0x27)..words(0,0x8021,0xf00d)
+out=Coverage.run(cart)
+T.check(not out.counts["native entries"],"the stage uses the script runner")
+T.check(not out.issues["unsupported owner of 0x016B"] and not out.issues["unsupported owner of 0x0169"],
+  "backstage commands belong to member 156")
+T.check(out.issues["unsupported opcode 0xF00D"][1]:find("script=156 entry=1"),"follow the backstage script")
 T.finish()

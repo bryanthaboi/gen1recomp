@@ -16,9 +16,9 @@ end
 
 local STANDARD = set(GEN1, GEN2, GEN3)
 local HG = { heartgold = true, soulsilver = true }
-local DS = set(HG, { black = true })
+local DS = set(HG, { black = true, white = true })
 local THROUGH_HG = set(STANDARD, HG)
-local ALL = set(THROUGH_HG, { black = true })
+local ALL = set(STANDARD, DS)
 
 local EXPECT = {
   { "events", "phone.call_received", GEN2 },

@@ -1,13 +1,14 @@
--- From the project root, set BLACK_ROM to an already verified English dump
--- and run luajit tools/black/validate.lua [--all] [--strict]. Reads only.
+-- From the project root, set BLACK_ROM or WHITE_ROM to a verified English dump
+-- and run luajit tools/black/validate.lua [--white] [--all] [--strict]. Reads only.
 local Cart = require("src.import.gen5.Cart")
 local Coverage = require("tools.black.Coverage")
 local Version = require("src.core.GameVersion")
 local FsIo = require("tests.fs_io")
-local all,strict=false,false
+local all,strict,version=false,false,"black"
 for _,option in ipairs(arg) do
   if option=="--all" then all=true
   elseif option=="--strict" then strict=true
+  elseif option=="--white" then version="white"
   else error("unknown option "..option) end
 end
 local function read(path)
@@ -16,9 +17,11 @@ local function read(path)
   f:close()
   return bytes
 end
-local raw=read(assert(os.getenv("BLACK_ROM"),"set BLACK_ROM to a verified English Black cartridge"))
-assert(#raw==Version.info("black").romSize,"wrong cartridge size")
-local cart=Cart.open(raw)
+local env=version:upper().."_ROM"
+local raw=read(assert(os.getenv(env),"set "..env.." to a verified English cartridge"))
+assert(#raw==Version.info(version).romSize,"wrong cartridge size")
+Version.set(version)
+local cart=Cart.open(raw,version)
 local function keys(t)
   local out={}
   for k in pairs(t) do out[#out+1]=k end
@@ -53,16 +56,19 @@ for _,path in ipairs(keys(uses)) do
     missing=missing+1
   end
 end
-for _,path in ipairs(Cart.paths) do
+for _,path in ipairs(Cart.importPaths) do
   local bytes=cart.read(path)
   assert(Cart.validHeader(path,bytes,#bytes),"invalid archive "..path)
   print("archive",path,Cart.fileFor(path),uses[path] and table.concat(keys(uses[path]),", ") or "(no literal reference)")
 end
 local out=Coverage.run(cart)
 for _,what in ipairs(keys(out.counts)) do print(what,out.counts[what]) end
+local diagnostics=0
 for _,reason in ipairs(keys(out.issues)) do
   local list=out.issues[reason]
+  diagnostics=diagnostics+#list
   print(reason,#list,list[1])
   if all then for i=2,#list do print(reason,"-",list[i]) end end
 end
+print(version,"diagnostics",diagnostics,"missing archives",missing)
 if missing>0 or strict and next(out.issues) then os.exit(1) end
