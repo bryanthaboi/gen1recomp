@@ -4,6 +4,7 @@ local Art = require("src.core.game4.UiArt")
 local Nitro = require("src.core.game4.Nitro")
 local Animation = require("src.import.gen5.Animation")
 local Binary = require("src.import.gen5.Binary")
+local Icons = require("src.core.game5.Icons")
 local Text = require("src.core.game5.Text")
 local DSMenus = require("src.mods.DSMenus")
 local Naming = {}
@@ -81,10 +82,11 @@ local function changePage(self,page)
 end
 
 -- box is the present name of a PC Box.
-function Naming:begin(p,nickname,box)
+function Naming:begin(p,nickname,box,mon)
   local phrase=type(box)=="table" and box or nil
   if phrase then box=phrase.value end
   self.gender,self.species,self.box = p.gender,nickname,box
+  self.mon = mon or {id=nickname}
   self.limit = box and 8 or nickname and 10 or 7
   self.chars,self.error,self.pages = {},nil,{}
   self.tick,self.change,self.flash,self.touch = nil,nil,nil,false
@@ -216,9 +218,7 @@ local function icons(self)
   if self.species then
     local frames = {}
     for i=0,1 do
-      frames[i+1] = Art.tiles(self.cart,"a/0/0/7",self.species*2+7,0,4,4,
-        {palette=self.species==495 and 1 or 0,first=i*16,
-          ramp=require("src.mods.DSSprites").monRamp(self.species)})
+      frames[i+1] = Icons.tiles(self.cart,self.mon,4,i*16)
     end
     return frames
   end
@@ -296,7 +296,7 @@ function Naming:draw(time,dual)
   g.draw(art.background)
   if self.box then art.monitor(34,20)
   else
-    local id = self.species or self.gender
+    local id = self.species and Icons.key(self.mon) or self.gender
     art.icons[id] = art.icons[id] or icons(self)
     local frames = art.icons[id]
     g.draw(frames[floor(tick/18)%#frames+1],self.species and 14 or 18,4)

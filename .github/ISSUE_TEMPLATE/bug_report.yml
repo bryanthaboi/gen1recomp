@@ -43,6 +43,7 @@ body:
         - HeartGold
         - SoulSilver
         - Black
+        - White
         - N/A
     validations:
       required: true

@@ -132,25 +132,14 @@ local function front(b)
   b.hero,b.foe=b.allies[1] or b.hero,b.enemies[1] or b.foe
 end
 
-local function fill(b,opening)
+local function fill(b)
   local gone=clear(b)
   while true do
     local mine,theirs=vacant(b,b.allies,b.p.party),vacant(b,b.enemies,b.foes)
     if #mine+#theirs==0 then break end
-    local own,other={},{}
-    if opening then
-      local function first(places,team,out)
-        for i,mon in ipairs(team) do
-          if mon.hp>0 and #out<#places then out[#out+1]=i end
-        end
-      end
-      first(mine,b.p.party,own)
-      first(theirs,b.foes,other)
-    else
-      own=choose(b,mine)
-      other=named(b,theirs,swap(b,{fill=own}).fill)
-    end
-    opening=false
+    local own,other
+    own=choose(b,mine)
+    other=named(b,theirs,swap(b,{fill=own}).fill)
     local rows=b.duel:seats({b.allies,b.p.party,mine,own},{b.enemies,b.foes,theirs,other})
     for _,row in ipairs(rows) do
       for i,lane in ipairs(row[3]) do
@@ -158,11 +147,7 @@ local function fill(b,opening)
         Events.faints(b)
       end
     end
-    for _,row in ipairs(rows) do
-      for _,mon in ipairs(row[1]) do
-        if mon.hp==0 then b:notify(mon,0,{kind="faint",target=mon}) end
-      end
-    end
+    Formation.fall(b)
     gone=clear(b)
   end
   Formation.settle(b)
@@ -348,9 +333,9 @@ local function rest(b)
       if i==1 or b.format~=3 then Rules.residual(b,mon) end
       b.stages[mon].protect=nil
       Events.faints(b)
-      if mon.hp==0 then b:notify(mon,0,{kind="faint",target=mon}) end
     end
   end
+  Formation.fall(b)
 end
 
 local function turn(b)
@@ -360,6 +345,8 @@ local function turn(b)
   local flinch={}
   for _,action in ipairs(queue) do
     Formation.act(b,action,flinch)
+    Events.faints(b)
+    Formation.fall(b)
     pivot(b)
     if verdict(b) then break end
   end
@@ -370,14 +357,15 @@ local function turn(b)
   if b.turn>=Duel.turns then return count(b) end
   b.turn=b.turn+1
   Rules.tick(b)
-  fill(b,false)
+  fill(b)
   return verdict(b)
 end
 
 local function fight(b)
   b:say(b:msg(15,7,b.class,b.trainer),{kind="challenge"})
   b.allies,b.enemies,b.lanes={},{},{}
-  fill(b,true)
+  Formation.open(b)
+  front(b)
   local result,quit
   repeat result,quit=turn(b) until result
   if quit then b:say(b:msg(15,198)) end

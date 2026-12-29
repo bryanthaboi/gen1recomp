@@ -86,7 +86,7 @@ function BlackPhoto.write(v, photo, ctx)
     end
   end
   put(v, TITLE, LETTERS, ctx.data.text:get(286, 28 + photo.show, true))
-  v:put8(VERSION, 21)
+  v:put8(VERSION, require("src.save_convert.ds.BlackImage").number(ctx.cart.version))
   v:put8(MARK, 1)
 end
 

@@ -119,7 +119,7 @@ function Apps.open(g,choice,switchPage)
       else Trash.run(g,item,function(index) Bag.draw(g,index) end) end
       item=choose(g,"bag",Bag.after(g,item,at))
     end
-    switchPage(g)
+    if item or not g.dualScreen then switchPage(g) else Bag.leave(g) end
     local action=g.bagAction
     g.items,g.bagDetail,g.bagAction=nil,nil,nil
     if action=="give" then

@@ -76,6 +76,17 @@ b.cursor=1
 press("a","a")
 T.eq(hero.moves[1].id,second,"the old move makes way")
 
+-- After a faint in the wild the line stays up over the question.
+team({501,50,150},{506,50,150})
+assert(b:begin(p,"wild",{species=504,level=2}))
+settle()
+b.hero.hp=0
+press("a","a")
+T.eq(b.mode,"ask","a wild battle asks before the next Pokémon")
+T.check(type(b.question)=="string" and b.question:find("fainted",1,true),"the question has its text")
+press("a")
+T.eq(b.mode,"party","yes opens the party")
+
 -- A move that reaches everyone is shown before it is used.
 team({501,50,57},{506,50,150})
 trainer(18)

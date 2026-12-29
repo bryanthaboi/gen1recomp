@@ -79,6 +79,10 @@ local function catalog(version)
 end
 
 function Records.stampOrigin(generation, mon, version)
+  if generation == 5 and type(mon) == "table" then
+    mon.origin = mon.origin or version == "white" and 20 or 21
+    return mon
+  end
   if generation ~= 3 or type(mon) ~= "table" or mon.metGame ~= nil then return mon end
   local code = require("src.core.GameVersion").gameCode(version)
   if type(code) == "number" then mon.metGame = code end

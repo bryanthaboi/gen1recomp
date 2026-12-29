@@ -2,6 +2,7 @@ local ffi = require("ffi")
 local Balls = require("src.core.game5.battle.Balls")
 local Gear = require("src.core.game5.battle.Gear")
 local Identity = require("src.core.game5.Identity")
+local BlackImage = require("src.save_convert.ds.BlackImage")
 local Letters = require("src.save_convert.ds.BlackMail")
 local Mail = require("src.core.game5.Mail")
 local Mon = require("src.save_convert.ds.Mon")
@@ -10,7 +11,7 @@ local Text = require("src.save_convert.ds.Text")
 local View = require("src.save_convert.ds.View")
 local BlackMon = {}
 
-local WHITE, BLACK, ENGLISH, CURED = 20, 21, 2, 16
+local ENGLISH, CURED = 2, 16
 local TOXIC, POISON, SLEEP = 6, 5, 2
 -- a/0/0/2 bank 70 entry 650.
 local EGG = 650
@@ -28,13 +29,13 @@ local function paper()
   return View.new(bytes, 0), bytes
 end
 
-local function letter(player, record)
+local function letter(player, record, version)
   local v, bytes = paper()
-  Letters.blank(v, 0)
+  Letters.blank(v, 0, version)
   local held = not record.egg and Mail.held(record) or nil
   if held then
     local own = held.trainer == player.trainerId and held.author == player.name
-    if not Letters.write(v, 0, held, own and player.secretId or 0) then Letters.blank(v, 0) end
+    if not Letters.write(v, 0, held, own and player.secretId or 0, version) then Letters.blank(v, 0, version) end
   end
   return ffi.string(bytes, Letters.SIZE)
 end
@@ -61,7 +62,7 @@ function BlackMon.toRaw(data, player, record, party)
     evs = evs, ivs = ivs, moves = {}, pp = {}, ppUps = {}, egg = record.egg == true,
     nicknamed = record.egg == true or shown ~= default, fateful = record.fateful == true,
     gender = record.gender or 2, form = record.form or 0, nickname = nickname, ot = ot,
-    origin = record.origin or data.cart.edition == WHITE and WHITE or BLACK,
+    origin = record.origin or BlackImage.number(data.cart.version),
     eggDate = toDate(record.eggOn), metDate = not record.egg and toDate(record.metOn) or nil,
     eggLocation = record.eggLocation or 0, metLocation = not record.egg and record.metLocation or 0,
     markings = record.markings or 0, pokerus = record.pokerus == true and CURED or record.pokerus or 0, ball = record.ball or 4,
@@ -75,7 +76,7 @@ function BlackMon.toRaw(data, player, record, party)
     raw.level, raw.hp, raw.maxHp, raw.stats = record.level, record.hp, record.maxHp, {}
     for i = 2, 6 do raw.stats[i - 1] = data:stat(record, i) end
     raw.status = record.status == TOXIC and POISON or record.status or 0
-    raw.mail = letter(player, record)
+    raw.mail = letter(player, record, BlackImage.number(data.cart.version))
   end
   return raw
 end
@@ -96,7 +97,7 @@ function BlackMon.fromRaw(data, player, raw)
     ivs = {}, evs = {}, moves = {}, item = raw.item ~= 0 and raw.item or nil, friendship = raw.friendship,
     nature = raw.nature, gender = raw.gender < 2 and raw.gender or nil,
     language = raw.language ~= ENGLISH and raw.language or nil, fateful = raw.fateful or nil,
-    origin = raw.origin ~= (data.cart.edition == WHITE and WHITE or BLACK) and raw.origin or nil,
+    origin = raw.origin ~= BlackImage.number(data.cart.version) and raw.origin or nil,
     eggLocation = raw.eggLocation ~= 0 and raw.eggLocation or nil, eggOn = fromDate(raw.eggDate),
     metLocation = raw.metLocation ~= 0 and raw.metLocation or nil, metOn = fromDate(raw.metDate),
     metTerrain = raw.terrain ~= 0 and raw.terrain or nil,

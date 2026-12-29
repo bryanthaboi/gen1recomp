@@ -3,6 +3,7 @@
 local Door=require("src.core.game4.field.Door")
 local Maps=require("src.core.game4.Maps")
 local Movement=require("src.core.game4.field.Movement")
+local Passage=require("src.core.game4.field.Passage")
 local PartnerBall=require("src.core.game4.field.PartnerBall")
 local TitleCard=require("src.core.game4.field.TitleCard")
 local Threshold={}
@@ -21,29 +22,33 @@ local function depart(self,game)
       if not self.door.clip then self.door:play(game,true) end
       self.door:seek(elapsed)
     end
-  elseif self.tick>=self.fadeAt and not self.sounded then
+  elseif self.tick>=self.fadeAt-(self.leave=="circle" and 1.5 or 0) and not self.sounded then
     self.sounded=true
     game:effect(1538)
   end
+  local gone=math.floor(self.tick-self.fadeAt)
+  if self.leave=="circle" and gone>=0 then self.wipe,self.wiped="circle",gone end
   self.opacity=progress(self.tick-self.fadeAt,fade)
 end
 
 function Threshold.new(game,dest,foot,ticks,turning)
   local p=game.player
   local door=at(game,p.map,dest.fromX,dest.fromZ)
-  local pan=door and door.id==61 and 24 or 0
+  local path=door and Passage.path(door.id)
+  local pan=path and 24 or 0
+  local leave=not door and Passage.leaving(p.map,dest.map) or nil
   local stepAt=door and pan+door.open.frames or 0
   local approach=door and walk or ticks
   if p.x==dest.fromX and p.z==dest.fromZ then approach=0 end
   -- The field tasks turn, play the door and finish the step before
   -- fading. A mat exit already starts on the warp, with no step in.
   local lead=door and pan==0 and 9.5 or approach==0 and (turning and 7 or 4) or 0
-  local settle=door and 2 or 0
+  local settle=door and 2 or leave=="circle" and approach>0 and 5.5 or 0
   local self=setmetatable({
-    heading=p.dir,dest=dest,foot=foot,tick=-lead,pan=pan,door=door,
+    heading=p.dir,dest=dest,foot=foot,tick=-lead,pan=pan,path=path,door=door,
+    leave=leave,pale=leave=="light" or nil,x=p.x,z=p.z,map=p.map,
     stepAt=stepAt,approach=approach,fadeAt=stepAt+approach+settle,
   },Threshold)
-  if door then door.transition=self end
   depart(self,game)
   return self
 end
@@ -55,7 +60,7 @@ local function cross(self,game)
   -- reveal step, even when several logic updates share a display frame.
   self.tick=self.tick-self.fadeAt-fade
   game.clock:endFrame()
-  self.entering=true
+  self.entering,self.wipe=true,nil
   p.map,p.x,p.z,p.y,p.dir=d.map,d.x,d.z,d.y,d.dir
   game:place()
   game.motion=TitleCard.new(game,from,d,self.heading) or self
@@ -68,11 +73,14 @@ local function cross(self,game)
   self.tick=self.tick-hold
   if game.areaTimer then game.areaTimer=game.areaTimer+hold/Movement.rate end
   self.door=door
-  if door then door.transition=self end
-  self.stepAt=door and door.open.frames+1 or 0
+  self.map=d.map
+  self.pale=Passage.arriving(from,d.map)=="light" or nil
+  self.arrive=not door and (self.pale and "light" or game.world:tile(d.map,d.toX,d.toZ)%256~=105 and Passage.arriving(from,d.map,d.dir)) or nil
+  self.stepAt=door and door.open.frames+1 or self.arrive=="light" and 1 or self.arrive=="down" and 7 or 0
   self.closeAt=self.stepAt+walk
   self.onMat=d.x==d.toX and d.z==d.toZ
   self.finishAt=self.onMat and fade or self.closeAt+(door and door.close.frames or 0)
+  if self.arrive and not self.pale then self.finishAt=math.max(12,self.finishAt) end
 end
 
 function Threshold:update(game,dt)
@@ -89,17 +97,42 @@ function Threshold:update(game,dt)
   local door=self.door
   self.opacity=1-progress(math.floor(self.tick),fade)
   if self.tick<0 then return end
+  self.wipe,self.wiped=self.arrive~="light" and self.arrive or nil,math.floor(self.tick)
   if door then
     if not door.clip then door:play(game,true) end
     -- FadeFunc_09 uncovers both halves of the main screen from the
     -- center, 16 scanlines at each edge per field tick.
-    self.shutter=16*math.max(0,fade-math.floor(self.tick))
+    self.shutter=not self.pale and 16*math.max(0,fade-math.floor(self.tick)) or nil
     if self.tick>=self.closeAt then
       if door.clip~=door.close then door:play(game,false) end
       door:seek(self.tick-self.closeAt)
     else door:seek(self.tick) end
   end
   if self.tick>=self.finishAt then game:finishWarp() end
+end
+
+-- The camera of the map, base, on the way through.
+function Threshold:camera(base)
+  local door=self.door
+  local still=door and Passage.still(self.map,door.id)
+  local tick=math.floor(self.tick)
+  if self.entering then
+    if still or not door and not self.arrive then return base end
+    return Passage.narrow(base,Passage.wider(tick,not self.pale and (door and 7 or 6) or 0))
+  end
+  if self.path then return tick>0 and Passage.along(base,self.path,tick) or base end
+  if self.leave=="circle" then return tick>=self.fadeAt-1.5 and Passage.narrow(base,12) or base end
+  local k=math.floor(self.tick-(door and 0 or self.fadeAt))
+  if k<0 or still or not door and not self.leave then return base end
+  return Passage.narrow(base,Passage.closer(k))
+end
+
+-- Where the camera stays while the player walks into a door.
+-- src/field/door_transition.c:212
+function Threshold:rest()
+  if self.door and not self.entering and self.tick>=self.pan and not Passage.still(self.map,self.door.id) then
+    return self.x,self.z
+  end
 end
 
 function Threshold:position(hero)
@@ -118,7 +151,7 @@ function Threshold:position(hero)
   local f=self.approach==0 and 0 or progress(t,self.approach)
   hero.x,hero.z=hero.x+(d.fromX-hero.x)*f,hero.z+(d.fromZ-hero.z)*f
   hero.frame=Movement.pose(t,self.approach,self.foot)
-  hero.hidden=self.door and f==1
+  hero.hidden=self.door and f==1 or self.leave=="light" and self.tick>=self.fadeAt
   if self.runStart and not self.door and t>=0 then hero.runTick=self.runStart+math.min(t,self.approach) end
   return f
 end

@@ -171,17 +171,17 @@ end
 local function creature(view,b,mon,back,compact,camera,slotIndex,slotCount)
   local e,t=b.effect,b.elapsed
   if back and e and e.kind=="enter" and e.target==b.foe and not e.replacement then return end
-  if mon.hp==0 and not (e and isTargeted(e,mon)) then return end
+  if b.fallen and b.fallen[mon] and not (e and isTargeted(e,mon)) then return end
   if not back and b.caught and mon==b.foe then return mon.hp end
   local p=Motion.actor(b,mon,back,camera,compact,slotIndex,slotCount)
   drawActor(view,mon,p,back)
   local targeted=e and isTargeted(e,mon)
-  if e and (e.kind=="enter" or e.kind=="release") and e.target==mon and not e.wild then
+  if e and (e.kind=="enter" or e.kind=="release") and targeted and not e.wild then
     local x,y=p.x,p.ground-p.unit*4
-    if e.firstThrow then x,y=125,77
+    if e.firstThrow and not e.targets then x,y=125,77
     elseif not back and b.trainer and not Motion.isMulti(b) then x,y=185,39 end
-    view.effects:sendOut(e,t,x,y,back)
-  elseif e and not b.p.noScene and t>=0 then
+    view.effects:sendOut(e,t-Motion.lag(e,mon),x,y,back)
+  elseif e and not b.p.noScene and not e.follow and t>=0 then
     local size=back and 1 or 0.75
     local center=slotAnchor(b,mon,camera,back)
     if e.move and (e.kind=="hit" and targeted or e.kind=="move" and e.source==mon) then
@@ -219,16 +219,16 @@ local function gauge(view,b,mon,back,hp,compact,time)
   if e and e.move and t>=0 and t<Timing.impact(e,b.p.noScene) then return end
   if e and e.kind=="faint" and e.target==mon and t>=0 then return end
   if back and (b.caught or e and e.kind=="throw" and t>=0) then return end
-  if e and e.kind=="enter" and e.target==mon then
+  if e and e.kind=="enter" and isTargeted(e,mon) then
     if e.wild then return end
-    age=t-(e.firstThrow and 272/60 or 144/60)
+    age=t-Motion.panel(e)
     if e.firstThrow and b.trainer and age<0 then
       if t>=0 and t<166/60 then view.controls:trainerBalls(b,true,t) end
       return
     end
   end
   view.gauge=view.gauge or Gauge.new(b.cart,view.controls,view.medium)
-  local flash=e and e.kind=="hit" and e.target==mon and not b.p.noScene
+  local flash=e and e.kind=="hit" and isTargeted(e,mon) and not b.p.noScene
     and (t-Timing.impact(e))*60
   local g=love.graphics
   if flash and flash>=0 and flash<12 then
@@ -257,6 +257,10 @@ end
 -- commands and attack/reaction animations without colliding with primary gauges.
 local function miniGauge(view,b,mon,hp,p,back)
   if not hp or not p or p.scale<=0 or p.alpha<=0 then return end
+  local e,t=b.effect,b.elapsed
+  if e and e.move and t>=0 and t<Timing.impact(e,b.p.noScene) then return end
+  if e and isTargeted(e,mon) and (e.kind=="faint" and t>=0
+    or e.kind=="enter" and (e.wild or t<Motion.panel(e))) then return end
   local g=love.graphics
   local x=math.max(22,math.min(234,floor(p.x+0.5)))
   local limit=back and 136 or 92

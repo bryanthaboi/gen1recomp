@@ -107,7 +107,7 @@ local function comeHome(entry, version, out, data)
   local generation = GameVersion.generation(version)
   local home = lastOrigin(entry, generation)
   if not home or home.mon.otId ~= out.otId then return nil end
-  local was = home.mon
+  local was = require("src.box.Records").stampOrigin(generation, Store.copy(home.mon), home.version)
   if generation < 3 then
     if generation == 2 then for _, key in ipairs(CAUGHT) do out[key] = Store.copy(was[key]) end
     else out.catchRate = was.catchRate or out.catchRate end

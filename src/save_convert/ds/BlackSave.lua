@@ -88,6 +88,16 @@ local function saved(v)
   return date.month >= 1 and date.month <= 12 and date.day >= 1 and date or nil
 end
 
+-- Overlay 10 0x02168f60: the last time the game looked at the clock, which its daily events count from.
+local FIRST = os.time({ year = 2000, month = 1, day = 1, hour = 12 })
+local function looked(v, date)
+  for i, value in ipairs({ date.year - 2000, date.month, date.day, date.wday - 1, date.hour, date.min, date.sec }) do
+    v:put32(0x10 + i * 4, value)
+  end
+  local noon = os.time({ year = date.year, month = date.month, day = date.day, hour = 12 })
+  v:put32(0x30, max(0, floor((noon - FIRST) / 86400 + 0.5)))
+end
+
 sections.TRAINER = {
   read = function(v, p, ctx)
     p.name = name(v, 4, 8, "TRAINER", "name")
@@ -124,7 +134,8 @@ sections.TRAINER = {
     v:put8(0x27, seconds % 60)
     if ctx.still then return end
     local last = p.clock.last > 0 and p.clock.last or os.time()
-    local date = os.date("*t", last)
+    local date, was = os.date("*t", last), saved(v)
+    if ctx.image.fresh or not was or os.time(was) ~= last then looked(ctx.image:chunk("STARTED"), date) end
     v:put16(0x28, min(99, max(0, date.year - 2000)) + date.month * 128 + date.day * 2048)
     v:put16(0x2A, v:u16(0x2A) - v:u16(0x2A) % 2048 + date.hour + date.min * 32)
   end,
@@ -504,7 +515,8 @@ sections.MAIL = {
     for i = 0, 19 do
       local letter = p.mailbox and p.mailbox[i + 1]
       local ok, bad = Letters.write(v, i * Letters.SIZE, letter,
-        letter and letter.trainer == p.trainerId and letter.author == p.name and p.secretId or 0)
+        letter and letter.trainer == p.trainerId and letter.author == p.name and p.secretId or 0,
+        BlackImage.number(p.version))
       if not ok then stop("MAIL", "author", bad) end
     end
   end,
@@ -523,7 +535,8 @@ sections.READY = {
   write = function(v, p) for i = 0, 24 do v:put8(i, p.ready and p.ready[i + 1] or 25) end end,
 }
 
--- Overlay 20 0x021869d0: ten residents, ten guests, ten found items, then wins and the next goal.
+-- Overlay 20 0x021860d4: which city it is, ten residents, ten guests, ten found items, then wins and the next goal.
+-- Overlay 10 0x02161f14: a forest has the expected find and species in their place.
 local PEOPLE, PERSON, FINDS, HERE = 4, 0x18, 0x1E8, 0x11
 local function people(v, first, p)
   local list = {}
@@ -538,27 +551,37 @@ local function people(v, first, p)
   return list
 end
 
+local function kind(p) return p.version == "white" and 0x10001 or 1 end
+
 local function readCity(v, p)
-  local city = { seed = p.trainerId, wins = v:u16(0x1FC), goal = max(10, v:u16(0x1FE)), 
-    residents = people(v, 0, p), visitors = people(v, 10, p) }
-  for i = 1, 10 do
-    local find = v:u16(FINDS + i * 2 - 2)
-    if find >= 7000 and find <= 7999 then
-      city.finds = city.finds or {}
-      city.finds[i] = find
+  local city = { seed = p.trainerId, wins = 0, goal = 10, residents = people(v, 0, p), visitors = people(v, 10, p) }
+  if p.version == "white" then
+    city.forest, city.finds = true, {}
+    if city.residents[1] and v:u16(0x1FE) > 0 then city.species = v:u16(0x1FE) end
+    for i = 1, 10 do
+      local find = v:u16(FINDS + i * 2 - 2)
+      if find >= 7051 and find <= 7080 then city.finds[i] = find end
     end
-  end
+  else city.wins, city.goal = v:u16(0x1FC), max(10, v:u16(0x1FE)) end
   return city
+end
+
+local function expected(cart, city)
+  for _, resident in ipairs(city.residents) do
+    local entry = require("src.core.game5.field.BlackCity").person(cart, resident.id)
+    for _, id in ipairs(entry.wild) do if id == city.species then return entry.find end end
+  end
+  return 0
 end
 
 sections.CITY = {
   read = function(v, p, ctx)
-    if v:u32(0) ~= 1 then return end
+    if v:u32(0) ~= kind(p) then return end
     local city = readCity(v, p)
     local BlackCity = require("src.core.game5.field.BlackCity")
     local date = saved(ctx.image:chunk("TRAINER"))
     city.day = date and floor(os.time({ year = date.year, month = date.month, day = date.day, hour = 12 }) / 86400) or 0
-    if BlackCity.valid(city) then ctx.services.city = city end
+    if BlackCity.valid(city, p.version) then ctx.services.city = city end
   end,
   write = function(v, p, ctx)
     local city = ctx.services.city
@@ -566,12 +589,13 @@ sections.CITY = {
       if not ctx.image.fresh then return end
       city = require("src.core.game5.field.BlackCity").new(ctx.cart, p.trainerId, floor(os.time() / 86400))
     end
-    local before = v:u32(0) == 1 and readCity(v, p) or {}
-    before.seed, before.day, before.species = city.seed, city.day, city.species
+    local before = v:u32(0) == kind(p) and readCity(v, p) or {}
+    before.seed, before.day = city.seed, city.day
+    if city.forest then before.wins, before.goal = city.wins, city.goal end
     if alike(before, city) then return end
-    v:put32(0, 1)
-    v:put16(0x1FC, city.wins)
-    v:put16(0x1FE, city.goal)
+    v:put32(0, kind(p))
+    v:put16(0x1FC, city.forest and expected(ctx.cart, city) or city.wins)
+    v:put16(0x1FE, city.forest and (city.species or 10) or city.goal)
     for i = 1, 10 do v:put16(FINDS + i * 2 - 2, city.finds and city.finds[i] or 0xFFFF) end
     for i = 0, 19 do
       local at = PEOPLE + i * PERSON
@@ -632,8 +656,8 @@ local function guarded(run)
   return nil, { section = "internal", field = "error", detail = tostring(result) }
 end
 
-local function new()
-  return { engine = "game5", version = "black", schema = require("src.core.game5.Profile").schema, money = 0, speed = 2,
+local function new(version)
+  return { engine = "game5", version = version, schema = require("src.core.game5.Profile").schema, money = 0, speed = 2,
     mono = false, stage = 0, gender = "boy", party = {}, balls = 0, potions = 0, seen = {}, caught = {}, playtime = 0,
     flags = {}, vars = {}, badges = {}, inventory = {}, boxes = {}, defeatedTrainers = {}, postgame = false, credits = 0,
     clock = { offset = 0, last = 0 } }
@@ -642,9 +666,9 @@ end
 function BlackSave.read(cart, data)
   local image, why = BlackImage.open(data)
   if not image then return nil, { section = "file", field = why } end
-  if image:version() ~= "black" then return nil, { section = "file", field = "unknown" } end
+  if image:version() ~= cart.version then return nil, { section = "file", field = "unknown" } end
   return guarded(function()
-    local p = new()
+    local p = new(cart.version)
     local ctx = context(cart, p, image)
     for _, section in ipairs(ORDER) do sections[section].read(image:chunk(section), p, ctx) end
     return p
@@ -666,7 +690,7 @@ end
 function BlackSave.belongs(image, p)
   local v = image:chunk("TRAINER")
   local ok, text = pcall(name, v, 4, 8, "TRAINER", "name")
-  return ok and image:version() == "black" and text == p.name and v:u16(0x14) == p.trainerId
+  return ok and image:version() == (p.version or "black") and text == p.name and v:u16(0x14) == p.trainerId
     and v:u16(0x16) == (p.secretId or 0)
 end
 
@@ -675,7 +699,7 @@ function BlackSave.write(cart, p, template)
   if template then
     image, why = BlackImage.open(template)
     if not image then return nil, { section = "file", field = why } end
-    if image:version() ~= "black" then return nil, { section = "file", field = "unknown" } end
+    if image:version() ~= cart.version then return nil, { section = "file", field = "unknown" } end
   else image = Blank.new(p, os.time() - floor(p.playtime or 0)) end
   return guarded(function()
     local ctx = context(cart, p, image)

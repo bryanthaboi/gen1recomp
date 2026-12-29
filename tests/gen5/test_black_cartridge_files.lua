@@ -1,7 +1,9 @@
 -- Black's cartridge saves, written from an adventure and read back.
 package.path="./?.lua;./?/init.lua;"..package.path
 love=setmetatable({},{__index=require("tests.love_stub")})
-require("src.core.GameVersion").set("black")
+local Unova=require("tests.gen5._unova")
+local version=Unova.version
+require("src.core.GameVersion").set(version)
 local T=require("tests.modkit")
 local Image=require("src.save_convert.ds.BlackImage")
 local DSSave=require("src.save_convert.ds.DSSave")
@@ -14,12 +16,8 @@ local torn=blank:sub(1,100)..("x"):rep(500)..blank:sub(601)
 T.check(Image.open(torn) and Image.open(torn):data()==blank,"a damaged part comes from the other copy")
 T.check(not Image.recognized(("\255"):rep(Image.size)) and not Image.recognized(blank:sub(1,32768)),"other files are refused")
 
-local path=os.getenv("BLACK_ROM")
-if not path then print("[skip] set BLACK_ROM") T.finish("Black cartridge files") return end
-local f=assert(io.open(path,"rb"))
-local cart=require("src.import.gen5.Cart").open(f:read("*a"))
-f:close()
-cart.version="black"
+local cart=Unova.cart()
+if not cart then print("[skip] set BLACK_ROM") T.finish(Unova.label.." cartridge files") return end
 DSSave.setCart(cart)
 local games=require("src.save_convert.ds.BlackSave").games(cart)
 local Profile=require("src.core.game5.Profile")
@@ -31,7 +29,7 @@ local function caught(id,level)
   return mon
 end
 local function adventure()
-  local p=Profile.new()
+  local p=Profile.new(version)
   p.name,p.gender,p.trainerId,p.secretId="Hilda","girl",12345,54321
   p.stage,p.starter,p.returnPoint,p.season,p.playtime,p.money=5,495,3,2,123456,777777
   p.vars={[0x4081]=2,[0x4085]=1,[0x4078]=1,[0x4079]=1,[0x407c]=1}
@@ -72,9 +70,9 @@ for name,move in pairs(spots) do
   move(p)
   T.check(Profile.valid(p,games.field,games.battle),"valid while "..name)
   local before=Serializer.decode(Serializer.encode(p))
-  local bytes,why=DSSave.export(p,"black")
+  local bytes,why=DSSave.export(p,version)
   T.eq(why,nil,"exports while "..name)
-  local q,err,note=DSSave.import(bytes,"black")
+  local q,err,note=DSSave.import(bytes,version)
   T.check(q and not err and not note,"imports while "..name)
   T.check(Profile.valid(q,games.field,games.battle),"the import is playable while "..name)
   for _,key in ipairs({"name","gender","trainerId","secretId","stage","starter","returnPoint","season","playtime","money",
@@ -85,12 +83,12 @@ for name,move in pairs(spots) do
   end
   T.check(same(before.services.care,q.services.care),"the Day Care survives while "..name)
   T.eq(q.services.surf,before.services.surf,"surfing survives while "..name)
-  T.check(DSSave.export(q,"black")==bytes,"an untouched import gives the same file while "..name)
+  T.check(DSSave.export(q,version)==bytes,"an untouched import gives the same file while "..name)
 end
 
 local p=adventure()
 p.map,p.x,p.y,p.dir="zone:97",0,0,"down"
-T.check(not DSSave.export(p,"black"),"a lift puzzle is refused")
+T.check(not DSSave.export(p,version),"a lift puzzle is refused")
 
 local function champion(clears)
   local p=adventure()
@@ -110,19 +108,19 @@ end
 for _,clears in ipairs({1,14,15,17}) do
   p=champion(clears)
   local before=Serializer.decode(Serializer.encode(p.services.postgame))
-  local bytes=assert(DSSave.export(p,"black"))
-  local q=assert(DSSave.import(bytes,"black"))
+  local bytes=assert(DSSave.export(p,version))
+  local q=assert(DSSave.import(bytes,version))
   T.check(same(before.firstClear,q.services.postgame.firstClear),"the first team survives after "..clears)
   T.check(same(before.hallOfFame,q.services.postgame.hallOfFame),"the Hall of Fame survives after "..clears)
   T.eq(q.credits,clears+1,"the next clear is numbered on after "..clears)
   T.check(Profile.valid(q,games.field,games.battle),"and it is playable after "..clears)
-  T.check(DSSave.export(q,"black")==bytes,"an untouched import gives the same file after "..clears)
+  T.check(DSSave.export(q,version)==bytes,"an untouched import gives the same file after "..clears)
   local image=Image.open(bytes)
   local list=image:file("FAME")
   T.eq(list:u32(0x1554),math.min(clears,15)%15,"the next slot after "..clears)
   T.eq(list:u32(0x1558),clears,"the count after "..clears)
   require("src.core.game5.script.Postgame").recordHallOfFame(q,1800000000)
-  local again=DSSave.import(assert(DSSave.export(q,"black")),"black")
+  local again=DSSave.import(assert(DSSave.export(q,version)),version)
   T.eq(#again.services.postgame.hallOfFame,math.min(clears+1,15),"another clear is added after "..clears)
 end
 
@@ -132,10 +130,10 @@ local function dressed(outfit,new)
   local state=Records.state(p)
   for _,id in ipairs({2,3,99}) do Records.add(state,id) end
   state.outfit,state.newProps=outfit,new
-  local bytes=assert(DSSave.export(p,"black"))
-  local q=assert(DSSave.import(bytes,"black"))
+  local bytes=assert(DSSave.export(p,version))
+  local q=assert(DSSave.import(bytes,version))
   T.check(Profile.valid(q,games.field,games.battle),"it is playable")
-  T.check(DSSave.export(q,"black")==bytes,"an untouched import gives the same file")
+  T.check(DSSave.export(q,version)==bytes,"an untouched import gives the same file")
   return q,Image.open(bytes):chunk("MUSICAL")
 end
 local rows={{id=2,slot=4,angle=-2730},{id=48,slot=0,angle=15}}
@@ -149,7 +147,7 @@ T.eq(v:u8(0x1BC),10,"an empty row")
 T.eq(v:u8(0x29F),1,"the lesson has been shown")
 T.check(not v:flag(0x278,48),"a first Prop is no longer new")
 state.outfit,state.newProps={},nil
-q=assert(DSSave.import(assert(DSSave.export(q,"black")),"black"))
+q=assert(DSSave.import(assert(DSSave.export(q,version)),version))
 T.check(same({},q.services.activities.outfit),"an emptied outfit stays emptied")
 T.eq(q.services.activities.newProps,nil,"and its Props stay old")
 q,v=dressed(nil,{2,3,99})
@@ -160,27 +158,27 @@ T.check(v:flag(0x278,48),"the first ones included")
 
 p=adventure()
 p.help={0,31,32,200,255}
-local bytes=assert(DSSave.export(p,"black"))
-q=assert(DSSave.import(bytes,"black"))
+local bytes=assert(DSSave.export(p,version))
+q=assert(DSSave.import(bytes,version))
 T.check(same({0,31,32,200,255},q.help),"the read Help topics survive")
 T.eq(Image.open(bytes):chunk("BLOCK68"):u8(0x88),1,"topic 32 starts the second word")
-T.check(Profile.valid(q,games.field,games.battle) and DSSave.export(q,"black")==bytes,"and the file stays the same")
+T.check(Profile.valid(q,games.field,games.battle) and DSSave.export(q,version)==bytes,"and the file stays the same")
 q.help=nil
-T.eq(assert(DSSave.import(assert(DSSave.export(q,"black")),"black")).help,nil,"nothing read gives no list")
+T.eq(assert(DSSave.import(assert(DSSave.export(q,version)),version)).help,nil,"nothing read gives no list")
 local Photos=require("tests.gen5._black_photos")
 for n=1,8 do
   p=adventure()
   Records.state(p).photo=Photos.make(n)
-  bytes=assert(DSSave.export(p,"black"))
-  q=assert(DSSave.import(bytes,"black"))
+  bytes=assert(DSSave.export(p,version))
+  q=assert(DSSave.import(bytes,version))
   T.check(same(Photos.make(n),q.services.activities.photo),"Musical photo "..n.." survives")
-  T.check(Profile.valid(q,games.field,games.battle) and DSSave.export(q,"black")==bytes,"and the file stays the same")
+  T.check(Profile.valid(q,games.field,games.battle) and DSSave.export(q,version)==bytes,"and the file stays the same")
 end
 local friend=cart:archive("a/1/1/2").member(0)
 local taken=Photos.make(1)
 taken.show,taken.cast[2].id,taken.cast[1].shiny=2,friend:byte(13)+friend:byte(14)*256,true
 q.services.activities.photo=taken
-v=Image.open(assert(DSSave.export(q,"black"))):chunk("MUSICAL")
+v=Image.open(assert(DSSave.export(q,version))):chunk("MUSICAL")
 T.eq(v:bits(0,0,5),3,"the show's own number")
 T.eq(v:bits(0,5,4),2,"the raised performer")
 T.eq(v:bits(0,9,7),11,"the year")
@@ -193,6 +191,59 @@ T.eq(v:u16(12),p.name:byte(1),"the player's name")
 T.eq(v:u16(0x58+12),games.data.text:get(76,friend:byte(16)):byte(1),"a performer's name from the show")
 T.eq(v:u16(0x26),65536-910,"a tilted Prop")
 T.eq(v:u16(0x164),("F"):byte(),"the title")
-T.eq(v:u8(0x1AE),21,"the version")
-T.check(not Records.state(assert(DSSave.import(assert(DSSave.export(adventure(),"black")),"black"))).photo,"no photo stays no photo")
-T.finish("Black cartridge files")
+T.eq(v:u8(0x1AE),Unova.number,"the version")
+T.check(not Records.state(assert(DSSave.import(assert(DSSave.export(adventure(),version)),version))).photo,"no photo stays no photo")
+
+p=adventure()
+p.party[2].origin=41-Unova.number
+bytes=assert(DSSave.export(p,version))
+v=Image.open(bytes)
+T.eq(v:version(),version,"the file is this edition's")
+local BlackMon=require("src.save_convert.ds.BlackMon")
+T.eq(BlackMon.toRaw(games.data,p,p.party[1]).origin,Unova.number,"a Pokémon caught here is from this game")
+q=assert(DSSave.import(bytes,version))
+T.eq(q.party[1].origin,nil,"which needs no note")
+T.eq(q.party[2].origin,41-Unova.number,"one from the other game keeps its origin")
+local other=version=="black" and "white" or "black"
+local no,why=DSSave.import(bytes,other)
+T.check(not no and why:find("cartridge save"),"the other game refuses it")
+
+local City=require("src.core.game5.field.BlackCity")
+math.randomseed(9)
+local city=City.new(cart,p.trainerId,20000)
+if city.finds then city.finds[4]=7055 end
+p.services.city=city
+bytes=assert(DSSave.export(p,version))
+v=Image.open(bytes):chunk("CITY")
+q=assert(DSSave.import(bytes,version))
+local back=q.services.city
+T.check(back and City.valid(back,version),"the city or forest is read back")
+T.check(same(city.residents,back.residents) and same(city.visitors,back.visitors),"with everyone in it")
+T.eq(v:u16(0),1,"it has been set up")
+if version=="white" then
+  T.eq(v:u16(2),1,"as a forest")
+  T.eq(back.species,city.species,"the researcher expects the same species")
+  T.check(same(city.finds,back.finds) and next(back.finds),"the finds are still there")
+  T.eq(v:u16(0x1FE),city.species,"in the original's place")
+  T.check(v:u16(0x1FC)>=7051 and v:u16(0x1FC)<=7080,"next to its resident's find")
+else
+  T.eq(v:u16(2),0,"as a city")
+  T.eq(back.goal,city.goal,"with the next goal")
+end
+T.check(DSSave.export(q,version)==bytes,"and the file stays the same")
+
+p=adventure()
+p.clock.last=os.time({year=2026,month=3,day=9,hour=14,min=5,sec=0})
+p.playtime=400*3600
+bytes=assert(DSSave.export(p,version))
+local function clock(from)
+  local v,out=Image.open(from):chunk("STARTED"),{}
+  for at=0x14,0x30,4 do out[#out+1]=v:u32(at) end
+  return table.concat(out," ")
+end
+T.eq(clock(bytes),"26 3 9 1 14 5 0 9564","the clock was last seen when the adventure was saved")
+q=assert(DSSave.import(bytes,version))
+T.check(DSSave.export(q,version)==bytes,"and an untouched import keeps it")
+q.clock.last=q.clock.last+2*86400
+T.eq(clock(assert(DSSave.export(q,version))),"26 3 11 3 14 5 0 9566","playing on moves it")
+T.finish(Unova.label.." cartridge files")

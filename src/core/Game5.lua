@@ -273,7 +273,7 @@ end
 -- pending answers, never enter a save file.
 function Game5:resume(...)
   local ok, err = coroutine.resume(self.script,...)
-  if not ok then error(debug.traceback(self.script,err),0) end
+  if not ok then error(message(self,debug.traceback(self.script,err)),0) end
   if self.done then return end
   if coroutine.status(self.script)=="dead" then
     self.script = nil
@@ -938,6 +938,7 @@ function Game5:press(key)
   elseif m=="party" or m=="bag" or m=="services" then
     return require("src.core.game5.Apps").press(self,key)
   elseif m=="battle" then
+    if self.dualScreen and require("src.core.game5.battle.Press").busy(self.battle) then return end
     self.battle:press(key)
     self:checkBattle()
   end

@@ -15,7 +15,7 @@ local p=require("src.core.game5.Profile").new()
 p.balls,p.inventory=12,{[137]=3,[50]=1,[328]=1,[450]=1}
 p.party={battle.data:mon(495,20)}
 local g={player=p,cart=cart,battle=battle,text=require("src.core.game5.Text").new(cart),
-  audio={effect=function() end},dualScreen=true}
+  audio={effect=function() end},dualScreen=true,time=0}
 local co
 function g:resume(answer)
   local ok,err=coroutine.resume(co,answer)

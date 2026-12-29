@@ -286,7 +286,7 @@ function Catalog.art(entry)
   local hit = artCache[key]
   if hit then return hit.art or nil, hit.version, hit.mon end
   if DS.is(entry.generation) then
-    for _, version in ipairs({ entry.version, "heartgold", "soulsilver" }) do
+    for _, version in ipairs({ entry.version, "heartgold", "soulsilver", "black", "white" }) do
       local game = GameVersion.generation(version) == entry.generation and DS.game(version)
       if game then
         local art = require("src.box.DSPictures").of(game, mon)

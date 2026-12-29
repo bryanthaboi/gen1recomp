@@ -99,7 +99,7 @@ function Gauge:draw(b,mon,back,compact,hp,time,age)
     self.exp(x+8,y+21)
     local progress=mon.level<100 and b:progress(mon) or 0
     local e=b.effect
-    if e and e.kind=="exp" and e.target==mon then
+    if e and e.kind=="exp" and e.target==mon and b.format==0 then
       progress=math.min(progress,e.old+math.max(0,b.elapsed)*60*(e.again and 0.75 or 1)/80)
     elseif e and e.mon==mon then progress=0 end
     self:fill(32,10,progress,x-32,y+13)

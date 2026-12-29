@@ -1,6 +1,6 @@
 package.path = "./?.lua;" .. package.path
 local out, wanted = arg[1], arg[2]
-assert(out, "usage: HEARTGOLD_ROM=... SOULSILVER_ROM=... BLACK_ROM=... luajit tools/save-compat/dump_ds_mons.lua OUT [heartgold|soulsilver|black]")
+assert(out, "usage: HEARTGOLD_ROM=... SOULSILVER_ROM=... BLACK_ROM=... WHITE_ROM=... luajit tools/save-compat/dump_ds_mons.lua OUT [heartgold|soulsilver|black|white]")
 love = setmetatable({}, { __index = require("tests.love_stub") })
 math.randomseed(tonumber(os.getenv("SEED")) or 7)
 
@@ -201,9 +201,9 @@ local function johto(rom, version, prefix)
   dump("spiky_pichu", p, EventMons.spikyEared(cart, p))
 end
 
-local function black(rom)
-  require("src.core.GameVersion").set("black")
-  local cart = require("src.import.gen5.Cart").open(read(rom))
+local function unova(rom, version)
+  require("src.core.GameVersion").set(version)
+  local cart = require("src.import.gen5.Cart").open(read(rom), version)
   local Adapter = require("src.save_convert.ds.BlackMon")
   local Breeding = require("src.core.game5.Breeding")
   local Identity = require("src.core.game5.Identity")
@@ -211,7 +211,7 @@ local function black(rom)
   local MysteryGift = require("src.core.game5.MysteryGift")
   local Progression = require("src.core.game5.Progression")
   local C = require("src.core.game5.script.Commands")
-  local g = { player = require("src.core.game5.Profile").new(), field = require("src.core.game5.Field").new(cart),
+  local g = { player = require("src.core.game5.Profile").new(version), field = require("src.core.game5.Field").new(cart),
     battle = require("src.core.game5.Battle").new(cart) }
   g.battle.game, g.text, g.cart = g, g.battle.data.text, cart
   local p, data = g.player, g.battle.data
@@ -335,4 +335,5 @@ local function rom(version)
 end
 if rom("heartgold") then johto(rom("heartgold"), "heartgold", "hg") end
 if rom("soulsilver") then johto(rom("soulsilver"), "soulsilver", "ss") end
-if rom("black") then black(rom("black")) end
+if rom("black") then unova(rom("black"), "black") end
+if rom("white") then unova(rom("white"), "white") end

@@ -29,7 +29,7 @@ end
 function Timing.pan(e) return track(e)[1]/60 end
 function Timing.start(e) return track(e)[2]/60 end
 function Timing.retract(e) return track(e)[3]/60 end
-function Timing.impact(e,noScene) return noScene and 0 or track(e)[4]/60 end
+function Timing.impact(e,noScene) return (noScene or e.follow) and 0 or track(e)[4]/60 end
 function Timing.duration(e,noScene)
   local blink=e.kind=="hit" and 33 or 0
   return Timing.impact(e,noScene)+blink/60

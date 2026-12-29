@@ -250,7 +250,7 @@ local function titleSave(g,index)
     local missing=g.refused and require("src.core.game5.Persistence").missingData[g.refused]
     if missing then
       label(g.font,"Missing or damaged "..missing.." data.",128,48,"center")
-      label(g.font,"Please re-import Black.",128,65,"center")
+      label(g.font,g.version=="white" and "Please re-import White." or "Please re-import Black.",128,65,"center")
     else
       label(g.font,unavailable[g.refused] or "Save unavailable.",128,65,"center")
     end
@@ -614,6 +614,7 @@ function View.tap(g,x,y)
   local m=g.mode
   if g.menu.recomp then return g.menu.recomp:pointer(x,y)
   elseif m=="battle" then
+    if g.dualScreen and require("src.core.game5.battle.Press").busy(g.battle) then return end
     g.battle:tap(x,y,g.dualScreen)
     return g:checkBattle()
   elseif m=="field" and g.dowsing then return require("src.core.game5.field.Dowsing").tap(g,x,y)

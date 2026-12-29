@@ -40,9 +40,7 @@ MAKE[5].front = function(game, mon)
 end
 
 MAKE[5].icon = function(game, mon)
-  local id = mon.egg and 650 or mon.id
-  local palette = mon.egg and 1 or game.cart:member("menu_tables", 0):byte(id + 1) % 16
-  return require("src.core.game4.UiArt").tiles(game.cart, "a/0/0/7", id * 2 + 7, 0, 4, 8, { palette = palette })
+  return require("src.core.game5.Icons").tiles(game.cart, mon, 8)
 end
 
 function DSPictures.of(game, mon)

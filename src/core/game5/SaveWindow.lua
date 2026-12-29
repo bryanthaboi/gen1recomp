@@ -4,6 +4,7 @@ local Art = require("src.core.game4.UiArt")
 local Buttons = require("src.core.game5.menu.Buttons")
 local Records = require("src.core.game5.menu.Records")
 local Clock = require("src.core.game5.Clock")
+local Icons = require("src.core.game5.Icons")
 local SaveWindow = {}
 local floor = math.floor
 local path = "a/1/9/6"
@@ -57,12 +58,9 @@ local function actors(g,a)
   local lg = love.graphics
   lg.setColor(white,white,white)
   for i,mon in ipairs(g.player.party) do
-    local id = mon.egg and 650 or mon.id
-    if not a.icons[id] then
-      local palette=mon.egg and 1 or g.cart:member("menu_tables",0):byte(id+1)%16
-      a.icons[id]=Art.cell(g.cart,"a/0/0/7",id*2+7,2,0,0,palette,nil,require("src.mods.DSSprites").monRamp(id))
-    end
-    a.icons[id](40+(i-1)*32,104)
+    local key = Icons.key(mon)
+    a.icons[key] = a.icons[key] or Icons.cell(g.cart,mon)
+    a.icons[key](40+(i-1)*32,104)
   end
   -- REPORT_UpdateSaveAnim lights up to ten pieces, eight ticks apart.
   if g.mode=="saving" or (g.mode=="dialogue" and g.page[1]==fill(a.saved,g.player.name)) then

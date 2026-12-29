@@ -41,7 +41,7 @@ end
 function fill.TRAINER(v, p)
   v:put16(0, 0x201)
   v:put8(0x1E, 2)
-  v:put8(0x1F, 21)
+  v:put8(0x1F, BlackImage.number(p.version))
   -- Overlay 88 0x021bc4b8
   v:put8(0x20, p.trainerId % 8 + (p.gender == "girl" and 8 or 0))
 end
@@ -98,7 +98,9 @@ function fill.BLOCK39(v)
   for at = 0xC, 0xA4, 8 do v:put32(at, 0xFFFFFFFF) end
 end
 
-function fill.MAIL(v) for i = 0, 19 do BlackMail.blank(v, i * BlackMail.SIZE) end end
+function fill.MAIL(v, p)
+  for i = 0, 19 do BlackMail.blank(v, i * BlackMail.SIZE, BlackImage.number(p.version)) end
+end
 
 function fill.MUSICAL(v)
   for at = 0x1B0, 0x1DA, 6 do v:put8(at, 10) end
