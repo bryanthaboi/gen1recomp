@@ -4,6 +4,7 @@ local Party = require("src.core.game5.Party")
 local DSMenus = require("src.mods.DSMenus")
 local DSMechanics = require("src.mods.DSMechanics")
 local Ready = require("src.core.game5.menu.Ready")
+local Scenes = require("src.core.game5.Scenes")
 local Apps = {}
 
 local function choose(g,mode,cursor)
@@ -84,9 +85,21 @@ function Apps.useItem(g,id,switchPage,slot)
     place=require("src.core.game5.menu.Services").move(g,mon,info)
     if not place then return end
   end
-  local ok,reason=Inventory.use(data,p,id,index,place)
+  local ok,reason,found=Inventory.use(data,p,id,index,place,true)
   if not ok then return g:say(reason or Inventory.say(data,81)) end
-  g:say(reason)
+  if reason then g:say(reason) end
+  if not info.stone and not info.candy then return end
+  local Evolution=require("src.core.game5.Evolution")
+  if info.candy then
+    Evolution.moves(g,mon)
+    found=require("src.core.game5.Progression").target(data,p,mon,{level=true})
+  end
+  if found then
+    Scenes.cover(g,g.background,16)
+    Evolution.run(g,mon,found)
+    g:scene("field")
+    Scenes.reveal(g,16)
+  end
 end
 
 function Apps.open(g,choice,switchPage)

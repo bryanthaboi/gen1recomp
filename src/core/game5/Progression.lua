@@ -110,7 +110,8 @@ local function copy(value)
   return out
 end
 
-function Progression.evolve(data,p,mon,context)
+-- What the Pokémon would become, or nothing.
+function Progression.target(data,p,mon,context)
   local kept=not context.item and mon.item==229 and mon.id~=64
   local r=Binary.reader(data.cart:member("a/0/1/9",mon.id))
   local trigger=context.item and "item" or context.trade and "trade" or "level"
@@ -118,36 +119,48 @@ function Progression.evolve(data,p,mon,context)
     local method,arg,target=r.u16(at),r.u16(at+2),r.u16(at+4)
     if method~=0 and target>=1 and target<=649 and DSMechanics.evolves(data.game,mon,method,arg,target,trigger,context.item,
         function() return ready(data,p,mon,context,method,arg) end,kept) then
-      local old=mon.id
-      -- ARM9 0x02017900.
-      local species=data:personal(target)
-      mon.id,mon.ability=target,nil
-      if mon.form and mon.form>=(species.forms or 1) then mon.form=nil end
-      species=data:personal(target,mon.form)
-      if mon.pid then mon.abilitySlot=Identity.slot(species,mon.pid,mon.abilitySlot==3) end
-      if method==6 or method==19 or method==20 then mon.item=nil end
-      Progression.refresh(data,mon)
-      Party.register(p,mon)
-      DSHooks.evolved(data.game,mon,old,trigger)
-      newMoves(data,mon)
-      if method==14 and #p.party<6 and p.balls>0 then
-        local other=copy(mon)
-        other.id,other.form,other.gender,other.ball=292,nil,nil,4
-        other.item,other.nickname,other.status,other.sleepTurns=nil,nil,nil,nil
-        other.abilitySlot=Identity.slot(data:personal(292),other.pid,mon.abilitySlot==3)
-        Progression.refresh(data,other)
-        other.hp=other.maxHp
-        p.balls=p.balls-1
-        p.party[#p.party+1]=other
-        Party.register(p,other)
-      end
-      return true,old
+      return {id=target,method=method,trigger=trigger}
     end
   end
-  return false,"It won't have any effect."
 end
 
-function Progression.level(data,p,mon)
+-- ARM9 0x02017900.
+function Progression.transform(data,p,mon,found)
+  local old,method=mon.id,found.method
+  local species=data:personal(found.id)
+  mon.id,mon.ability=found.id,nil
+  if mon.form and mon.form>=(species.forms or 1) then mon.form=nil end
+  species=data:personal(found.id,mon.form)
+  if mon.pid then mon.abilitySlot=Identity.slot(species,mon.pid,mon.abilitySlot==3) end
+  if method==6 or method==19 or method==20 then mon.item=nil end
+  Progression.refresh(data,mon)
+  Party.register(p,mon)
+  DSHooks.evolved(data.game,mon,old,found.trigger)
+  -- ov195 0x022056e8 runs before the new moves.
+  if method==14 and #p.party<6 and p.balls>0 then
+    local other=copy(mon)
+    other.id,other.form,other.gender,other.ball=292,nil,nil,4
+    other.item,other.nickname,other.status,other.sleepTurns=nil,nil,nil,nil
+    other.abilitySlot=Identity.slot(data:personal(292),other.pid,mon.abilitySlot==3)
+    Progression.refresh(data,other)
+    other.hp=other.maxHp
+    p.balls=p.balls-1
+    p.party[#p.party+1]=other
+    Party.register(p,other)
+  end
+  return old
+end
+
+function Progression.evolve(data,p,mon,context)
+  local found=Progression.target(data,p,mon,context)
+  if not found then return false,"It won't have any effect." end
+  local old=Progression.transform(data,p,mon,found)
+  newMoves(data,mon)
+  return true,old
+end
+
+-- With later the caller shows the new moves and the evolution.
+function Progression.level(data,p,mon,later)
   if mon.level>=100 then return false,"Already at level 100." end
   mon.level=mon.level+1
   mon.exp=data:personal(mon.id).exp[mon.level]
@@ -157,8 +170,11 @@ function Progression.level(data,p,mon)
     if row.level==mon.level then learnable[#learnable+1]=row.id end
   end
   DSHooks.leveled(data.game,mon,mon.level-1,learnable)
-  newMoves(data,mon)
-  local changed=Progression.evolve(data,p,mon,{level=true})
+  local changed
+  if not later then
+    newMoves(data,mon)
+    changed=Progression.evolve(data,p,mon,{level=true})
+  end
   local name=data:personal(mon.id).name
   return true,changed and "Evolved into "..name.."!"
     or require("src.core.game5.Inventory").say(data,157,mon.nickname or name,mon.level)

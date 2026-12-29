@@ -469,7 +469,14 @@ function Game5:fight(kind,options)
     end
   end
   -- The field is rebuilt under black after the 16-tick battle fade.
-  Scenes.cover(self,"battle",16,false,118)
+  local grown=result~="lose" and not options.player and next(self.battle.leveled or {})
+  Scenes.cover(self,"battle",16,false,grown and 0 or 118)
+  if grown then
+    require("src.core.game5.Evolution").after(self)
+    self.blackHold="black"
+    Scenes.timed(self,"fade",118/60)
+    self.blackHold=nil
+  end
   self:scene("field")
   Scenes.reveal(self,4)
   return result
@@ -814,6 +821,7 @@ function Game5:press(key)
     if key=="a" or key=="start" or key=="y" then self.pending = key end
     return
   end
+  if m=="evolution" then return self.evolution:press(key) end
   if Scenes.active(m) then
     if (m=="encounter" or self.cover and self.cover.view=="battle") and key~="start" then return end
     if key=="a" or key=="b" or key=="start" then Scenes.update(self,0,true) end
@@ -849,7 +857,7 @@ function Game5:press(key)
       if self.printTime*self.printRate < self.pageLength then
         self.printTime = self.pageLength/self.printRate+0.01
         self.pageAt,self.scrollFrom=nil,nil
-      else
+      elseif not (self.evolution and self.audio:fanfarePlaying()) then
         self.audio:effect(1351)
         self:resume()
       end
@@ -1083,7 +1091,7 @@ function Game5:step(dt)
       end
     end
     Route.update(self,dt)
-  elseif self.mode=="dialogue" and Input:isDown("b") then
+  elseif self.mode=="dialogue" and Input:isDown("b") and not self.evolution then
     self.waited=self.waited+dt
     if self.waited>=0.28 then self:resume() end
   elseif self.mode=="battle" then
