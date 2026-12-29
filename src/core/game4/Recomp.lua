@@ -59,7 +59,7 @@ local function portRows(game,rows)
         return changed
       end
     end
-    if mixer or supported[id] then list[#list+1]=row end
+    if mixer or supported[id] or id:find("^pipeline:") then list[#list+1]=row end
   end
   return list
 end

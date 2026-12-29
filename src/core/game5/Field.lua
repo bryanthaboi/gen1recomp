@@ -657,10 +657,14 @@ function Field:ledge(p,x,y)
   end
 end
 
+function Field:view()
+  if not self.scene then self.scene = require("src.core.game5.field.Scene").new(self) end
+  return self.scene
+end
+
 function Field:draw(p,time,offsetX,offsetY,stepDuration,motion)
   self.arrival = nil
-  if not self.scene then self.scene = require("src.core.game5.field.Scene").new(self) end
-  self.scene:draw(p,time,offsetX or 0,offsetY or 0,stepDuration,motion)
+  self:view():draw(p,time,offsetX or 0,offsetY or 0,stepDuration,motion)
 end
 
 function Field.drawArrival(g,elapsed)
