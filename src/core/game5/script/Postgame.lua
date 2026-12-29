@@ -136,6 +136,7 @@ function Postgame.recordHallOfFame(p, now)
     party = party,
   }
   log[#log + 1] = entry
+  require("src.core.game5.field.GateBoard").fame(p, now)
   while #log > Postgame.MAX_HOF do table.remove(log, 1) end
   return entry
 end

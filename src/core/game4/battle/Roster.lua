@@ -260,7 +260,7 @@ local feelings={
   outclassed={-5,-5,-10,-100},poison={-5,-5,-10,-50},
 }
 -- points can also be the number itself. An item brings its own.
-function Roster.befriend(cart,p,record,event,mood)
+function Roster.befriend(cart,p,record,event,mood,why)
   if record.egg then return end
   local now=Roster.friendship(cart,record)
   local points=event
@@ -276,6 +276,7 @@ function Roster.befriend(cart,p,record,event,mood)
   end
   record.friendship=max(0,min(255,now+points))
   if mood then record.mood=max(-127,min(127,(record.mood or 0)+mood)) end
+  DSHooks.befriended(DSHooks.owner(p),record,type(event)=="string" and event or why or "script",now,record.friendship)
   return record.friendship~=now
 end
 

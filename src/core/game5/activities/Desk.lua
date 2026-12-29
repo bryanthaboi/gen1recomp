@@ -31,8 +31,6 @@ function Desk.interact(g,_,zone,obj)
   elseif Subway.limit(zone) then
     if obj.script==10333 then
       Subway.board(g,Records.state(g.player),zone)
-    elseif obj.model==76 and obj.script==6 then
-      Subway.exchange(g,Records.state(g.player))
     else return false end
   else return false end
   return true

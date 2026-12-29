@@ -15,6 +15,26 @@ local function run(stage, ticks, appeal)
 end
 
 do
+  -- Each roll of one brings the next blink a tick closer.
+  local stage = Stage.new({moves={{tick=30,name="freeze",mask=2,stream=0,1}}}, nil, actors, 0, nil,
+    function(_, high) return high end)
+  T.eq(stage.actors[0].blink, 74, "first blink is at most 75 ticks in")
+  run(stage, 46)
+  T.check(not stage.actors[0].shut, "eyes open")
+  run(stage, 1)
+  T.check(stage.actors[0].shut and stage.actors[1].shut == false, "eyes close unless frozen")
+  run(stage, 4)
+  T.check(stage.actors[0].shut, "for five counts")
+  run(stage, 2)
+  T.check(not stage.actors[0].shut and stage.actors[0].blink < 45, "and open for the next wait")
+
+  local View = require("src.core.game5.activities.MusicalView")
+  T.check(View.shade({lead=View.lead}) == 1 and View.shade({lead=View.lead-3}) == 0.5
+    and View.shade({lead=0}) == 0, "fade in before the show")
+  T.check(View.shade({fade=7}) == 0 and View.shade({fade=1}) == 1, "fade out after it")
+end
+
+do
   local stage = build({
     {tick=0,name="place",mask=1,-1,0,2297856,634880,327680},
     {tick=1,name="move",mask=1,-1,8,32768,0,0},

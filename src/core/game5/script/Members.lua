@@ -217,9 +217,11 @@ function Members.install(C)
     local mon,n,mode=party(s)[s:value()+1],s:value(),s:word()
     if not mon or mon.egg then return end
     local now=friendship(s,mon)
+    local before=now
     if mode==1 then now=now+n elseif mode==2 then now=now-n else now=n end
     assert(mode<=2,"unsupported friendship change")
     mon.friendship=math.max(0,math.min(255,now))
+    DSHooks.befriended(s.g,mon,"script",before,mon.friendship)
   end
   C[0xff]=function(s)
     local dest,mon=s:word(),party(s)[s:value()+1]

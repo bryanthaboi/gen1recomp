@@ -7,6 +7,8 @@
 -- which leaves the odds as they are: 8 in 65536. Mystery Gifts keep theirs in
 -- otSecret, or their fixed personalities would give the wrong colours.
 local bit=require("bit")
+local DSHooks=require("src.mods.DSHooks")
+local Runtime=require("src.mods.Runtime")
 local bxor,band,bor=bit.bxor,bit.band,bit.bor
 local floor=math.floor
 local Shiny={}
@@ -21,11 +23,20 @@ end
 
 -- mon is a record or a Pokémon in battle. Someone else's has an otId. Those
 -- of trainers never have the other colours, and their shiny says so.
-function Shiny.of(player,mon)
+function Shiny.native(player,mon)
   if not mon then return false end
   if mon.shiny~=nil then return mon.shiny end
   if not mon.pid then return false end
   return Shiny.check((mon.otSecret or 0)*65536+(mon.otId or player and player.trainerId or 0),mon.pid)
+end
+
+function Shiny.of(player,mon)
+  local shiny=Shiny.native(player,mon)
+  local game=DSHooks.owner(player)
+  if not mon or mon.shiny~=nil or not mon.pid or not (DSHooks.live(game) and Runtime.wantsHook("shiny.roll")) then return shiny end
+  local species=mon.species
+  return Runtime.call("shiny.roll",function() return shiny end,{species=species,def={id=species},level=mon.level,
+    personality=mon.pid,ivs=mon.ivs and {unpack(mon.ivs)},otId=mon.otId or player.trainerId,otSecretId=mon.otSecret or 0}) and true or false
 end
 
 -- GenerateShinyPersonality: 0 to 7 in the lowest bits of both halves, and
@@ -80,7 +91,7 @@ function Shiny.identity(cart,player,species,random,plain,tries)
   repeat id.pid=plain and random(0,65535)*65536+random(0,65535) or Shiny.personality(otId,random)
   until (not gender or Identity.gender(cart,species,id.pid)==gender)
     and (not nature or id.pid%25==nature)
-  id.gender=Identity.gender(cart,species,id.pid)
+  id.gender=Identity.decide(cart,species,id.pid)
   return id
 end
 

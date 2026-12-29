@@ -19,12 +19,12 @@ end
 
 -- member reads a/0/4/7. actors[i].base holds the outfit points and
 -- traits[i] the personal data flags that hold a species still.
-function Stage.new(timeline,member,actors,player,traits)
+function Stage.new(timeline,member,actors,player,traits,dice)
   local self=setmetatable({tick=0,player=player,actors={},lights={},tweens={},
-    queue={},next=1,bursts={},curtain=0,scroll=128},Stage)
+    queue={},next=1,dice=dice or math.random,bursts={},curtain=0,scroll=128},Stage)
   for i=0,3 do
     -- ov132 +944, table +5760.
-    self.actors[i]={x=256,y=160,z=170-30*i,rise=0,angle=0,front=true,flip=false,visible=true,clock=0,moves={},
+    self.actors[i]={x=256,y=160,z=170-30*i,rise=0,angle=0,front=true,flip=false,visible=true,clock=0,moves={},blink=math.floor(self.dice(0,149)/2),
       grounded=traits and traits[i] and traits[i].grounded,oneWay=traits and traits[i] and traits[i].oneWay}
   end
   local function add(moves,start,slot)
@@ -186,10 +186,19 @@ function Stage:use(index,slot,prop)
     x=0,y=0,angle=0,sx=1,sy=1,fall=-3}
 end
 
+-- ov112 +3c10. A frozen performer keeps its eyes open.
+local function blink(self,a)
+  if a.frozen then a.shut=false return end
+  a.blink=a.blink+self.dice(0,1)
+  a.shut=a.blink>120
+  if a.blink>125 then a.blink=math.floor(self.dice(0,119)/3) end
+end
+
 function Stage:step(appeal)
   for i=0,3 do
     local a=self.actors[i]
     if not a.frozen then a.clock=a.clock+1/60 end
+    blink(self,a)
     for slot,p in pairs(a.moves) do
       p.age,p.left=p.age+1,p.left-1
       use[p.kind](p,p.age)

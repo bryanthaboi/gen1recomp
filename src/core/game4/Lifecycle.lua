@@ -1,5 +1,6 @@
 -- Only the buses bound to this game may see its actions. Runtime can still
 -- have listeners from another game while HeartGold has no mod loader.
+local DSHooks=require("src.mods.DSHooks")
 local Runtime = require("src.mods.Runtime")
 local Ids = require("src.mods.gen4.Ids")
 local SaveData = require("src.core.SaveData")
@@ -249,7 +250,7 @@ end
 local outcomes={won="win",lost="lose",fled="run",caught="catch"}
 function Lifecycle.battleEnded(b)
   -- Pokérus comes, and passes on, after every battle however it ends.
-  if not b.tutorialMode then Pokerus.afterBattle(b.player.party) end
+  if not b.tutorialMode then Pokerus.afterBattle(b.player.party,DSHooks.owner(b.player)) end
   if not battleOwner(b) then return end
   battles[b]=nil
   if Runtime.wants("battle.ended") then Runtime.emit("battle.ended",{battle=b,result=outcomes[b.result]}) end

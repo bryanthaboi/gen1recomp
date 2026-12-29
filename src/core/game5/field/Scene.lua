@@ -11,6 +11,7 @@ local StoneView = require("src.core.game5.field.StoneView")
 local Winter = require("src.core.game5.field.Winter")
 local RelicCastle = require("src.core.game5.field.RelicCastle")
 local TowerView = require("src.core.game5.field.TowerView")
+local GateBoard = require("src.core.game5.field.GateBoard")
 local LeagueFloor = require("src.core.game5.field.LeagueFloor")
 local Scene = {}
 Scene.__index = Scene
@@ -400,6 +401,11 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     elevation=cam.y*16
   end
   local rx,rz=cam and cam.rx or 1,cam and cam.rz or 0
+  local close,raised=self.field.gateCamera,0
+  if close and close.axis and close.map==p.map then
+    rx,rz,raised=close:axis()
+    elevation=elevation+raised
+  end
   g.push("all")
   g.translate(128,96)
   g.scale(scale,scale)
@@ -497,6 +503,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   local castle=zone.id==278 and self.field.castleEffect and require("src.core.game5.field.CastleEffect")
   local view=castle or statue or ride or dragon or ice and require("src.core.game5.field.IceGymView")
     or stones and not self.field.hideActors and StoneView or lifts and require("src.core.game5.field.LiftView")
+    or self.field.board and self.field.boardMap==p.map and GateBoard
   if view then
     view.draw(self,p,time,meshes,animate,function(parts,tx,h,ty,angle)
       -- The path camera uses world tile centers. The Gym's model
@@ -543,8 +550,9 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     local plane=dragon and require("src.core.game5.field.Dragons").actorPlane(self.field,npc.id)
     return RailCamera.offset(cam,rail,ax,ay,plane and plane.upper)
   end
+  local ground=elevation-raised
   local function actor(id,dir,frame,ax,ay,lift,absolute,hero,rail,level,npc)
-    local height=hero and elevation or level or Forest.height(self.field,p,ax,ay)
+    local height=hero and ground or level or Forest.height(self.field,p,ax,ay)
     local offset={(ax-x)*16,2+lift+height-elevation,(ay-y)*16}
     if cam then
       local dx,dy,dz=cam.heroX or 0,0,cam.heroZ or 0

@@ -1,5 +1,6 @@
 -- Abilities by number, and what they do to an attack, a condition, the
 -- weather or a Pokémon coming in.
+local DSHooks=require("src.mods.DSHooks")
 local Words = require("src.core.game4.battle.Words")
 local Abilities = {
   STURDY=5, DRIZZLE=2, SPEED_BOOST=3, BATTLE_ARMOR=4, DAMP=6, LIMBER=7, SAND_VEIL=8, STATIC=9, VOLT_ABSORB=10,
@@ -48,7 +49,7 @@ function Abilities.of(mon,attacker)
   if attacker and attacker~=mon and fragile[ability] and breaks(attacker) then return 0 end
   if ability==Abilities.LEVITATE then
     local field=mon.side and mon.side.field
-    local ball=mon.holds and mon.holds.effect==106 and not (volatile and volatile.embargo)
+    local ball=mon.holds and not (volatile and volatile.embargo) and (DSHooks.held(mon,mon.holds,106) or {}).effect==106
     if volatile and volatile.rooted or field and (field.gravity or 0)>0 or ball then return 0 end
   end
   return ability

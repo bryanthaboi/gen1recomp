@@ -251,8 +251,8 @@ function MysteryGift.mon(cart, p, gift, random)
   mon.species, mon.level, mon.item, mon.ball = gift.species, gift.level, gift.item, gift.ball or CHERISH_BALL
   mon.ot, mon.otId, mon.otSecret, mon.otGender, mon.fateful = gift.ot, gift.otId, gift.otSecret, 0, true
   mon.pid = gift.pid or mon.pid
-  while not gift.pid and Shiny.of(p, mon) do mon.pid = random(0,65535)*65536 + random(0,65535) end
-  mon.gender = Identity.gender(cart, gift.species, mon.pid)
+  while not gift.pid and Shiny.native(p, mon) do mon.pid = random(0,65535)*65536 + random(0,65535) end
+  mon.gender = Identity.decide(cart, gift.species, mon.pid, gift.level)
   mon.friendship, mon.moves = gift.friendship, {unpack(gift.moves)}
   mon.ribbons = gift.ribbon ~= false and {[gift.ribbon or CLASSIC]=true} or nil
   Memo.met(p, mon)

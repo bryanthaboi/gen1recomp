@@ -398,14 +398,6 @@ function Subway.board(g,state,platform)
   Platform.leave(g,run.partner,function() g:say(line(g,9,g.player.gender=="girl" and 95 or 96)) end)
 end
 
-function Subway.exchange(g,state)
-  if state.points<1 then return g:say("You need 1 BP.") end
-  if not g:ask("Exchange 1 BP for "..g.text:get(54,46).."?") then return end
-  local ok,reason=Inventory.add(g.player,46)
-  if not ok then return g:say(reason) end
-  state.points=state.points-1
-end
-
 function Subway.valid(state,battle)
   for id,required in pairs(qualifying) do
     if state.best[id]~=nil and state.best[required]~=21 then return false end

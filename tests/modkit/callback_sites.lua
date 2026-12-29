@@ -24,6 +24,7 @@ local PATH_GENERATIONS = {
   ["src/render/Zoom.lua"] = ALL,
   ["src/mods/DSWorld.lua"] = { [4] = true, [5] = true },
   ["src/mods/DSScripts.lua"] = { [4] = true, [5] = true },
+  ["src/mods/DSSpeech.lua"] = { [4] = true, [5] = true },
   ["src/mods/DSHooks.lua"] = { [4] = true, [5] = true },
   ["src/ui/LevelDisplay.lua"] = { [1] = true, [2] = true, [3] = true },
   ["src/pokemon/Sprites.lua"] = { [1] = true, [2] = true },

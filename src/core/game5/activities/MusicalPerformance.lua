@@ -43,6 +43,7 @@ local function prepare(g,show,mon,outfit,total)
   end
   stage.show,stage.mon,stage.outfit=show,mon,outfit
   stage.appeals,stage.fraction,stage.sounds=0,0,{}
+  stage.lead=View.lead
   stage.track=g.track
   stage.moving=Stage.new(stage.timeline,function(i) return g.cart:member(Stage.archive,i) end,
     stage.actors,stage.player,traits)
@@ -92,6 +93,9 @@ function Performance.update(g,dt,edges,tap)
   -- consume the press once, before the first tick's stream callbacks.
   stage.fraction=stage.fraction+dt*60
   local slot=hand(edges,tap)
+  while stage.fraction>=1 and stage.lead>0 do
+    stage.fraction,stage.lead,slot=stage.fraction-1,stage.lead-1,nil
+  end
   while stage.fraction>=1 and not stage:complete() do
     stage.fraction=stage.fraction-1
     local tick=stage.tick

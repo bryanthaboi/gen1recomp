@@ -4,6 +4,7 @@
 local Maps = require("src.core.game5.field.Maps")
 local Rails = require("src.core.game5.field.Rails")
 local CasteliaGates = require("src.core.game5.field.CasteliaGates")
+local BlackCity = require("src.core.game5.field.BlackCity")
 local Field = {}
 Field.__index = Field
 local floor = math.floor
@@ -132,7 +133,9 @@ function Field:zone(map)
 end
 
 function Field:block(id)
-  if not id or id<0 or id>=self.cart:archive("a/0/0/8").count then return end
+  if not id or id<0 then return end
+  if self.blocks[id] then return self.blocks[id] end
+  if id>=self.cart:archive("a/0/0/8").count then return end
   if self.blocks[id]==nil then
     local ok,b = pcall(Maps.block,self.cart,id)
     self.blocks[id] = ok and b or false
@@ -154,6 +157,7 @@ function Field:cell(p,cx,cy)
   local index,owner = Maps.cell(z,cx,cy,p.season,selector)
   if not index then return end
   if p.map=="bedroom" and ((p.stage or 0)>0 or self.messy) then index=633 end
+  if BlackCity.uses(index) then index=BlackCity.block(self,p,z.id,index) end
   return index,owner
 end
 
@@ -286,7 +290,7 @@ local function people(self,p)
   end
   if z.id>=195 and z.id<=197 then
     require("src.core.game5.field.Stones").append(p,list)
-  end
+  elseif z.id==BlackCity.zone then BlackCity.append(self,p,list) end
   return list
 end
 
@@ -612,7 +616,7 @@ function Field:tile(p,x,y,rail)
     -- The stadium lobbies reuse a field return anchor as the square
     -- for a transfer script. Other sentinel destinations stay blocked.
     local arrivalOnly=warp.zone==65535 and (z.id==79 and i==1 or z.id==84 and i==2)
-    if not arrivalOnly and not warp.rail and contains(warp,x,y) then
+    if not arrivalOnly and not warp.rail and contains(warp,x,y) and not BlackCity.shut(self,p,z.id,i) then
       -- The staircase can also be approached from behind the shelf.
       if z.id==18 and warp.zone==19 and (p.vars and p.vars[0x408a] or 0)<7 then return "wall" end
       local target,err=self:warp(p,warp.zone,warp.anchor)

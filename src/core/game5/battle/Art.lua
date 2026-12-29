@@ -118,6 +118,29 @@ local function hideMarks(cells)
   end
 end
 
+-- OAM mode 1 marks the eyes. Overlay 112 +0x2480 closes them by moving
+-- the texture down by the height of the piece.
+local function closed(cells)
+  local out={cells={}}
+  for i,cell in ipairs(cells.cells) do
+    local top,bottom=math.huge,-math.huge
+    for _,oam in ipairs(cell.oams) do
+      if oam.obj_mode==1 and oam.palette==0 then
+        top,bottom=math.min(top,oam.draw_y),math.max(bottom,oam.draw_y+oam.height)
+      end
+    end
+    local oams={}
+    for j,oam in ipairs(cell.oams) do
+      oams[j]=oam
+      if oam.obj_mode==1 and oam.palette==0 then
+        oams[j]=setmetatable({tile_index=oam.tile_index+(bottom-top)*4},{__index=oam})
+      end
+    end
+    out.cells[i]={oams=oams}
+  end
+  return out
+end
+
 local function image(data,filter)
   local texture=love.graphics.newImage(data)
   data:release()
@@ -192,7 +215,7 @@ function Art:actor(id,back)
   return actor
 end
 
-function Art:pose(id,time,back,speaking)
+function Art:pose(id,time,back,speaking,shut)
   local isTrainer=type(id)=="string"
   local actor=self:actor(id,back)
   -- Effect 63 asks for sequence 2 while speaking. Cheren has only
@@ -205,10 +228,16 @@ function Art:pose(id,time,back,speaking)
   local step=track[(isTrainer and math.min(tick,#track-1) or tick%#track)+1]
   local frame=step.frame
   local index=frame.map_index
-  local map=actor.maps[index]
+  local key=shut and -1-index or index
+  local map=actor.maps[key]
   if not map then
-    map=poseMap(actor.sprite,index,actor.shiny)
-    actor.maps[index]=map
+    local sprite=actor.sprite
+    if shut then
+      actor.shut=actor.shut or setmetatable({cells=closed(sprite.cells)},{__index=sprite})
+      sprite=actor.shut
+    end
+    map=poseMap(sprite,index,actor.shiny)
+    actor.maps[key]=map
   end
   local age=isTrainer and math.min(step.age,map.ticks-1) or step.age%map.ticks
   return map,map.frames[age+1],frame,age
@@ -219,8 +248,8 @@ function Art:shadow(id,x,y,scale,time,back,speaking,sx,sy,slotSize)
   self.lighting:shadow(atlas,quad,frame,type(id)=="string",back,x,y,scale,sx,sy,slotSize)
 end
 
-function Art:sprite(id,x,y,scale,time,back,bottom,speaking,sink)
-  local atlas,quad,frame=self:pose(id,time,back,speaking)
+function Art:sprite(id,x,y,scale,time,back,bottom,speaking,sink,shut)
+  local atlas,quad,frame=self:pose(id,time,back,speaking,shut)
   local ox=bottom and atlas.origin or atlas.width/2
   local oy=bottom and atlas.baseline or atlas.height/2
   if sink and sink>0 then

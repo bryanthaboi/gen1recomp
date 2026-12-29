@@ -80,12 +80,18 @@ function Egg.receive(cart,p,record)
 end
 
 -- place is the script's index into the gift locations.
-function Egg.give(cart,p,species,gift,place)
+function Egg.make(cart,p,species,gift,place)
   if #p.party>=6 then return end
   species=DSHooks.gift(DSHooks.owner(p),{species=species,level=1,isEgg=true}).species
   local record={species=species,eggLocation=gifts+(place or 0)}
   if gift=="togepi" then fromMrPokemon(cart,record) end
   return Egg.receive(cart,p,record)
+end
+
+function Egg.give(cart,p,species,gift,place)
+  local egg=Egg.make(cart,p,species,gift,place)
+  DSHooks.eggCreated(p,egg)
+  return egg
 end
 
 local function warmth(cart,p)
@@ -126,7 +132,7 @@ end
 -- the Egg's personality and moves. The species joins the Pokédex. A Manaphy
 -- from a Pokémon Ranger game is never shiny: its personality rolls on.
 function Egg.open(cart,p,record)
-  while record.species==manaphy and record.eggLocation==ranger and Shiny.of(p,record) do
+  while record.species==manaphy and record.eggLocation==ranger and Shiny.native(p,record) do
     local high,low=math.floor(record.pid/65536),record.pid%65536
     record.pid=(high*1812433253%65536*65536+low*1812433253+1)%4294967296
   end
