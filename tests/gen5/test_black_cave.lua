@@ -29,7 +29,7 @@ end
 method("route",784,682,4,1,false)
 method("zone:331",128,357,6,2,false)
 method("route",789,673,3,nil,nil)
-method("route",776,706,63,nil,nil)
+method("route",776,706,63,4,false)
 method("zone:202",60,14,10,1,true)
 T.eq(field:zone("zone:202").encounter,46,"mountain table")
 T.eq(b:rate(46,1,4),3,"winter land rate")
