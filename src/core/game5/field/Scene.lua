@@ -366,7 +366,22 @@ local function curtain()
   return g.newMesh(format,vertices,"strip","static")
 end
 
+function Scene:emote(person,x,y,scale)
+  local image=self:effect(person.emote.id,0)
+  local w,h=image:getDimensions()
+  g.draw(image,x,y-(person.emote.height+1.5)*scale,0,16*scale/w,16*scale/h,w/2,h*29/32)
+end
+
+function Scene:overlay(p,time)
+  if self.field.departure then require("src.core.game5.field.RelicExit").draw(self.field,time) end
+  if self.field.street and not self.field.hideActors then
+    require("src.core.game5.field.StreetCrowd").bubbles(self.field,p)
+  end
+end
+
+-- pass is "actors" to draw people over the depth of the map alone, or "none".
 function Scene:draw(p,time,ox,oy,stepDuration,motion)
+  local pass,painted=self.pass,self.pass~="actors"
   local season = p.season or self.season or (os.date("*t").month-1)%4+1
   local zone = self.field:zone(p.map)
   if not zone then return end
@@ -441,6 +456,8 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     rx,rz,raised=close:axis()
     elevation=elevation+raised
   end
+  self.view={x=(cam and cam.x or x+0.5)*16,y=elevation,z=(cam and cam.z or y+0.5)*16,
+    sin=s,cos=c,inv=inv,rx=rx,rz=rz,scale=2*scale}
   g.push("all")
   g.translate(128,96)
   g.scale(scale,scale)
@@ -460,7 +477,18 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   local still = {0,0}
   shader:send("scroll",still)
   local translucent = {}
+  local function paint(on)
+    if pass=="actors" then painted=on; g.setColorMask(on,on,on,on) end
+  end
+  paint(false)
+  local function put(mesh)
+    if pass~="none" then g.draw(mesh) end
+  end
+  local function blend(entry)
+    if painted then translucent[#translucent+1]=entry end
+  end
   local function draw(part)
+    if pass=="none" then return end
     if part.environment and (part.rx~=rx or part.rz~=rz or part.pitch~=s) then
       part.rx,part.rz,part.pitch=rx,rz,s
       part.mapped=part.mapped or {}
@@ -526,7 +554,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
         for _,part in ipairs(model.parts) do
           if part.blended then
             drawSolid(part)
-            translucent[#translucent+1] = {offset,turn,part}
+            blend({offset,turn,part})
           else draw(part) end
         end
       end
@@ -549,6 +577,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     or self.field.board and self.field.boardMap==p.map and GateBoard
     or SubwayTrain.model(p) and SubwayTrain
   if view then
+    paint(view==StoneView)
     view.draw(self,p,time,meshes,animate,function(parts,tx,h,ty,angle)
       -- The path camera uses world tile centers. The Gym's model
       -- placements use tile indices, like the switch triggers.
@@ -563,10 +592,11 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       for _,part in ipairs(parts) do
         if part.blended or overlay then
           if not overlay then drawSolid(part) end
-          translucent[#translucent+1]={offset,turn,part,overlay}
+          blend({offset,turn,part,overlay})
         else draw(part) end
       end
     end)
+    paint(false)
   end
   Ride.draw(self,p,time,meshes,animate,function(parts,dx,dy,dz,angle,size)
     local offset={(playerX-x)*16+dx,dy+heroLift,(playerY-y)*16+dz}
@@ -585,7 +615,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     Dive.draw(self,p,time,meshes,animate,function(parts)
       -- The last layers of water stay around the camera.
       local offset={0,0,0}
-      for _,part in ipairs(parts) do translucent[#translucent+1]={offset,{1,0},part} end
+      for _,part in ipairs(parts) do blend({offset,{1,0},part}) end
     end)
   end
   g.setColor(1,1,1,1)
@@ -596,9 +626,10 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     shader:send("turn",{1,0})
     for _,a in ipairs(gates) do
       shader:send("offset",{(a.x-x)*16,Forest.height(self.field,p,a.x,a.y)-elevation,(a.y-y)*16})
-      g.draw(self.curtain)
+      put(self.curtain)
     end
   end
+  paint(true)
   shader:send("actor",true)
   shader:send("raise",0)
   if p.map~=self.grassMap or p.stage~=self.grassStage then
@@ -630,6 +661,14 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     local img,flip,quad=nil,false,self.quad
     if art then img,quad=art.image,self:picture(art)
     else img,flip = self:sprite(id,dir,frame,absolute) end
+    if pass then
+      local size=lift>0 and 0.83 or 0.9
+      self.people[#self.people+1]={actor=npc or hero and p or nil,texture=id,dir=dir,frame=frame,image=img,mirror=flip,
+        width=art and art.width or img:getWidth(),height=art and art.height or img:getHeight(),
+        x=self.view.x+offset[1],y=elevation+offset[2],z=self.view.z+offset[3],
+        foot=art and art.height+1-(art.feet or art.height) or 3*img:getHeight()/32,
+        jump=0,scale=art and size or size*32/img:getHeight(),alpha=art and npc.alpha or 1}
+    end
     self.quad:setTexture(img)
     shader:send("mirror",flip)
     shader:send("size",lift>0 and 0.83 or 0.9)
@@ -637,13 +676,14 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     if lift==0 and not mounted then
       shader:send("shadow",true)
       g.setDepthMode("lequal",false)
-      g.draw(self.quad)
+      put(self.quad)
       g.setDepthMode("lequal",true)
       shader:send("shadow",false)
       if hero and motion and motion.ledge then
         local t=motion.elapsed/motion.duration
         offset[2]=offset[2]+48*t*(1-t)
         shader:send("offset",offset)
+        if pass then self.people[#self.people].y=elevation+offset[2] end
       end
     end
     local revealed=zone.id==278 and npc and npc.id==5 and ay<7.75
@@ -652,7 +692,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       quad:setTexture(img)
       g.setColor(1,1,1,npc.alpha or 1)
     end
-    g.draw(quad)
+    put(quad)
     g.setColor(1,1,1,1)
     if revealed then g.setDepthMode("lequal",true) end
   end
@@ -735,7 +775,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
         self.quad:setTexture(self:effect(season,index))
         local ground=cam and elevation or Forest.height(self.field,p,gx,gy)
         shader:send("offset",{(gx-x)*16,9+ground-elevation,(gy-y)*16-2})
-        g.draw(self.quad)
+        put(self.quad)
       end)
     end
     if icon then
@@ -756,7 +796,10 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       if dx then
         shader:send("offset",{dx,dy+2,dz})
         self.quad:setTexture(self:effect(icon.icon,0))
-        g.draw(self.quad)
+        put(self.quad)
+        for _,person in ipairs(pass and self.people or {}) do
+          if person.actor==icon then person.emote={id=icon.icon,height=icon.iconHeight} end
+        end
       end
     end
   end
@@ -776,10 +819,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     if overlay then g.setDepthMode("lequal",false) end
   end
   g.pop()
-  if self.field.departure then require("src.core.game5.field.RelicExit").draw(self.field,time) end
-  if self.field.street and not self.field.hideActors then
-    require("src.core.game5.field.StreetCrowd").bubbles(self.field,p)
-  end
+  if not pass then self:overlay(p,time) end
 end
 
 Scene.image = image

@@ -46,7 +46,7 @@ local function portRows(self,rows)
         host.stack:push(Bindings.new(host,{buttons=Bindings.GEN3_BUTTONS}))
       end
     end
-    if mixer or supported[id] then list[#list+1]=row end
+    if mixer or supported[id] or id:find("^pipeline:") then list[#list+1]=row end
   end
   return list
 end

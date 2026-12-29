@@ -21,6 +21,7 @@ for id, row in pairs(Maps) do
 end
 local function sequenceId(names, key)
   -- The US archive has a gap after SEQ_BGM_END and ends at SEQ_SE_END.
+  if DSAudio.own(key) then return key end
   if type(key) == "number" and key % 1 == 0 then
     if key >= 1000 and key < 1361 or names == effects and key >= 1372 and key < 2378 then return key end
   end
@@ -77,14 +78,15 @@ end
 function Audio:play(map, immediate)
   self.radio = nil
   -- theme(map) is a song that the story puts in the place of the map's own.
-  local id = sequenceId(music, type(map) == "number" and map < 1000
-    and (self.override or self.theme and self.theme(map)) or map)
+  local plain = type(map) == "number" and map < 1000
+  local own = plain and (self.override or self.theme and self.theme(map)) or plain and DSAudio.song(DSAudio.owner(self), map)
+  local id = sequenceId(music, own or map)
   id = id and sequenceId(music, DSAudio.select(self, id, map))
   if not id then return end
   -- Without sound the song still counts: the radio draws wild Pokémon.
   if not self.source then self.id = id; return end
   if self.id == id and self.song and self.level == 1 and not self.ramp then return end
-  local ok, song = pcall(Sequence.new, self.archive, self.gameBoy and self.gameBoy[id] or id)
+  local ok, song = pcall(DSAudio.sequence, self, "music", self.gameBoy and self.gameBoy[id] or id, Sequence.new)
   if not ok then
     print("HeartGold song unavailable: " .. tostring(song))
     return
@@ -172,7 +174,7 @@ end
 -- level is the sound driver's, from 0 to 127. It takes the place of the volume
 -- that the archive gives this one.
 local function effectSequence(self, id, level)
-  local seq = Sequence.new(self.archive, id)
+  local seq = DSAudio.sequence(self, "sfx", id, Sequence.new)
   if level then seq.level = level > 0 and 200 * math.log10(level / 127) or -723 end
   -- PlaySEWithFieldBank uses outdoor instruments for flowing water and
   -- Sprout Tower's own bank for its pillar, even when music is muted.
@@ -371,7 +373,7 @@ local cryPitch = {[5]=-224, [7]=-128, [8]=60, [10]=-44, [11]=-96, [12]=-96}
 local cryLimit = {[1]=20, [7]=11, [8]=60, [9]=13, [10]=100, [12]=20}
 
 local function makeCry(self, species, pattern, pitch)
-  local bytes, rate = self.archive:cry(species)
+  local bytes, rate = DSAudio.cry(self, species)
   if pattern == 9 then rate = 13379 end
   local ticks = cryLimit[pattern]
   local samplesPerTick = rate * pitch / 30

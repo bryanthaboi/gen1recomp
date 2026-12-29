@@ -89,6 +89,7 @@ local function write(g,slot)
   local body={}
   for k,v in pairs(p) do if k~="options" then body[k]=v end end
   body.meta=SaveData.buildMeta(nil,p.meta)
+  body.contentEdited=g.cart and g.cart.edits and true or nil
   local ok,bytes=pcall(Serializer.encode,body)
   if not ok then return false,"invalid" end
   accepted,reason=Profile.valid(Serializer.decode(bytes,limits),g.field,g.battle)

@@ -47,7 +47,10 @@ end
 
 function DSHost.start(game, version)
   local generation = GameVersion.generation(version)
-  if game.mods or not ModTargets.eligible(version, generation) then return end
+  if game.mods then return end
+  local Pipelines = package.loaded["src.render.Pipelines"]
+  if Pipelines then Pipelines.install({}, generation) end
+  if not ModTargets.eligible(version, generation) then return end
   local safeMode = Runtime.safeMode
   local loader
   local ok, err = pcall(function()
@@ -55,6 +58,7 @@ function DSHost.start(game, version)
     loader.game = game
     local data = {}
     require("src.mods.DSRecords").bind(data, game)
+    require("src.mods.DSContent").bind(data, game, generation)
     local _, reason = loader:load(data)
     -- One bad entry can return false with healthy siblings still running.
     if not loader.initialized then error(reason or "incomplete mod load") end
@@ -65,6 +69,7 @@ function DSHost.start(game, version)
     game.data, game.modStatus, game.mods = data, status, loader
     opened = game
     require("src.mods.DSScreens").start(game)
+    require("src.mods.DSPipelines").start(game)
   end)
   if ok and game.mods then return end
   if loader then
@@ -109,6 +114,7 @@ end
 function DSHost.close(game)
   local loader = game.mods
   if not loader or loader.game ~= game then return end
+  require("src.mods.DSPipelines").stop(game)
   require("src.mods.DSScreens").stop(game)
   game.mods, game.modStatus, game.data = nil, nil, nil
   if opened == game then opened = nil end
