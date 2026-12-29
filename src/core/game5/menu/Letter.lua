@@ -35,11 +35,7 @@ function Letter.line(g,line,x,y,ink)
       g.font:draw(plain,left,y,ink)
       left=left+g.font:width(plain)
       if word==blank then left=left+gap
-      else
-        word=Phrases.word(g.text,word)
-        g.font:draw(word,left,y,ink)
-        left=left+g.font:width(word)
-      end
+      else left=left+Phrases.draw(g,word,left,y,ink) end
       at=to
     end
     g.font:draw(text:sub(at),left,y,ink)
@@ -77,7 +73,7 @@ function Letter.paper(g,s)
     lg.setColor(1,1,1)
   end
   for i,line in ipairs(s.letter.lines) do Letter.line(g,line,boxes[i][1],boxes[i][2],a.ink) end
-  if s.letter.word~=blank then g.font:draw(Phrases.word(g.text,s.letter.word),64,152,a.ink) end
+  if s.letter.word~=blank then Phrases.draw(g,s.letter.word,64,152,a.ink) end
   if not s.write and not s.blank then g.font:draw(s.letter.author,168,154,a.ink) end
 end
 
@@ -194,12 +190,12 @@ function Letter.compose(g,item)
     if index==CANCEL then return end
     if index==CONFIRM then return letter end
     if index==WORD then
-      local result=Words.run(g,1,{letter.word})
+      local result=Words.run(g,1,{letter.word,pictures=true})
       if result then letter.word=result[1] end
     else
       local line=letter.lines[index]
       local result=Words.run(g,"sentence",{kind=line[1],id=line[2]==blank and 0 or line[2],line[3],line[4],
-        fixed=Mail.fixed(letter),kinds=5})
+        fixed=Mail.fixed(letter),kinds=5,pictures=true})
       if result then letter.lines[index]={result.kind,result.id,result[1],result[2]} end
     end
   end

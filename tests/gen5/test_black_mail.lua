@@ -117,26 +117,79 @@ T.check(not mon.item and not mon.mail and #p.mailbox==1,"sent to the PC")
 T.check(Persistence.write(g) and #assert(Persistence.read(g)).mailbox==1,"the Mailbox is saved")
 
 -- The Mailbox.
+local function settle()
+  g.time=g.time+10
+end
+local function pressing(...)
+  for _,key in ipairs({...}) do settle() press(key) end
+end
 start(function() Menu.open(g) end)
 press("a")
-T.eq(g.service.menu,1,"a letter's choices")
+T.eq(g.service.step,"menu","a letter's choices")
 press("a")
-T.eq(g.service.letter,p.mailbox[1],"reads from the Mailbox")
-press("b","a","down","down","a")
+T.eq(g.service.step,"menu","the first press only ends the line")
+press("a")
+T.eq(g.service.sheet and g.service.sheet.letter,p.mailbox[1],"reads from the Mailbox")
+pressing("b","a","down","down","a")
 T.eq(g.mode,"party","asks who takes it")
 press("a","b")
 done()
 T.check(mon.item==143 and mon.mail and #p.mailbox==0,"given to a Pokémon")
+start(function() Menu.open(g) end)
+press("a")
+T.eq(g.service.step,nil,"an empty place has no choices")
+press("down","right")
+T.eq(g.service.index,4,"the cursor moves over empty places")
+press("right","down","down","down","down")
+T.eq(g.service.index,10,"to the last one on the only page")
+press("b")
+done()
 for _=1,20 do
   local other={item=137}
   Mail.store(p,other)
 end
 T.check(not Mail.store(p,mon) and mon.item==143,"20 letters at most")
 start(function() Menu.open(g) end)
-press("a","down","a","b")
+press("right","right")
+T.eq(g.service.index,12,"the next page in the same column")
+press("left","left")
+T.eq(g.service.index,1,"and back")
+pressing("a","down","a","down","a")
+T.check(g.service.step==nil and #p.mailbox==20,"NO keeps the message")
+pressing("a","down","a","a","a")
+T.eq(g.service.step,"hold","a Pokémon can hold the Mail")
+pressing("down","a")
+T.eq(g.service.step,"bagged","or it goes to the Bag")
+pressing("a","b")
 done()
 T.eq(#p.mailbox,19,"erased")
 T.eq(Inventory.count(p,137),1,"the Mail goes back to the Bag")
+
+-- The PC's front menu.
+start(function() Menu.pc(g) end)
+T.eq(table.concat(g.service.rows,"|"),"Someone's PC|"..p.name.."'s PC|Switch off","nobody's PC is missing")
+press("down","a")
+T.eq(table.concat(g.service.rows,"|"),"Mailbox|Log out","the player's own PC")
+T.check(g.service.box.about[1]:find("20",1,true),"each row is explained")
+press("a","start")
+done()
+T.eq(#p.mailbox,19,"the cross turns the PC off")
+p.flags=p.flags or {}
+p.flags[0x96d],p.flags[0x962]=true,true
+start(function() Menu.pc(g) end)
+T.eq(table.concat(g.service.rows,"|"),"Amanita's PC|"..p.name.."'s PC|Professor's PC|Switch off","the names change")
+press("b")
+done()
+
+-- A new game has a letter from Bianca, with an animated word.
+local box=p.mailbox
+Mail.welcome(g)
+T.check(Mail.validBox(p.mailbox) and p.mailbox[1].author=="Bianca","the first letter")
+local Phrases=require("src.core.game5.script.Phrases")
+T.eq(Phrases.word(g.text,p.mailbox[1].lines[3][4]),"BYE-BYE!","says goodbye")
+T.eq(#Phrases.group(g,11),0,"animated words are only for Mail")
+T.eq(table.concat(Phrases.group(g,11,true),","),"2049,2050,2051,2052,2053,2054,2055,2056,2057,2058","all ten")
+p.mailbox=box
 p.mailbox[21]={}
 T.check(not Persistence.write(g),"a damaged Mailbox is not saved")
 T.finish("Black Mail")

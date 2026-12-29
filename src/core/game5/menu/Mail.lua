@@ -79,16 +79,20 @@ function Mailbox.held(g,mon)
   end
 end
 
--- The Mailbox screen: ten letters to a page.
+-- The Mailbox screen: ten letters to a page, in two columns.
 Mailbox.quiet=true
+local dark={color={0.3,0.3,0.3},shadow={0.7,0.7,0.7}}
+local common="a/0/8/3"
+local NEXT,BACK=0x54d,0x551
 
 local function art(g,s)
   local Art=require("src.core.game4.UiArt")
   local cart,path=g.cart,Mail.art
   s.art={slots=Art.screen(cart,path,0x26,0x25,0x27,{opaque=true}),
-    letter=Art.screen(cart,path,0x26,0x28,0x27),panel=Art.screen(cart,path,0x2a,0x29,0x2b,{opaque=true})}
+    letter=Art.screen(cart,path,0x26,0x28,0x27),panel=Art.screen(cart,path,0x2a,0x29,0x2b,{opaque=true}),icons={}}
   -- The outline fades through its four colors.
   for i=1,4 do s.art[i]=Art.cell(cart,path,0x2c,0x2d,7+i,0x2f) end
+  for _,i in ipairs({0,1,4,5}) do s.art.icons[i]=Art.cell(cart,common,20,21,i,19) end
   return s.art
 end
 
@@ -98,167 +102,262 @@ function Mailbox.release(s)
   s.art,s.sheet=nil,nil
 end
 
-local function box(i) return floor((i-1)/rows)%2*128+8,(i-1)%rows*32 end
-local function pages(g) return math.max(1,math.ceil(#(g.player.mailbox or {})/page)) end
+local function box(i) return (i-1)%2*128+8,floor((i-1)/2)*32 end
+local function list(g) return g.player.mailbox or {} end
+local function pages(g) return math.max(1,math.ceil(#list(g)/page)) end
 local function first(s) return floor((s.index-1)/page)*page end
+
+local function entry(g,a,letter,x,y)
+  love.graphics.setColor(1,1,1)
+  love.graphics.draw(a.letter,x,y)
+  local color=letter.gender=="girl" and {208/255,64/255,72/255} or {0,184/255,248/255}
+  g.font:draw(letter.author,x+32,y+8,{color=color,shadow=false})
+end
+
+-- A step shows its line and then its answers.
+local steps={menu={9,{5,6,7,8}},erase={10,{15,16}},erased={11},hold={12,{15,16}},bagged={13},full={14}}
+
+local function show(g,s,step)
+  s.step,s.choice,s.since=step,1,g.time
+  s.text=step and steps[step] and g.text:get(59,steps[step][1])
+    :gsub("{0100:0}",function() return s.letter.author end) or nil
+end
+
+-- Half a letter of the line for each tick.
+local function typed(g,s)
+  if not s.text then return end
+  local out,left={},math.max(0,floor((g.time-s.since)*30+1e-6))
+  for char in s.text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+    if left<=0 then return table.concat(out),false end
+    out[#out+1],left=char,left-1
+  end
+  return s.text,true
+end
 
 function Mailbox.draw(g)
   local s=g.service
   local a=s.art or art(g,s)
   local lg=love.graphics
-  local list=g.player.mailbox or {}
-  local white={color={1,1,1},shadow={0.35,0.35,0.35}}
+  local letters=list(g)
+  if s.step=="read" and not g.dualScreen then return Letter.paper(g,s.sheet) end
   lg.setColor(1,1,1)
   lg.draw(a.slots)
   for i=1,page do
-    local letter=list[first(s)+i]
-    if letter then
-      local x,y=box(i)
-      lg.draw(a.letter,x,y)
-      g.font:draw(letter.author,x+24,y+8,white)
-    end
+    local letter=letters[first(s)+i]
+    if letter then entry(g,a,letter,box(i)) end
   end
-  if list[s.index] then
-    local x,y=box(s.index-first(s))
-    a[({1,2,3,4,3,2})[floor(g.time*60/8)%6+1]](x+56,y+16)
+  lg.setColor(1,1,1)
+  local at=first(s)
+  if at+page<#letters then a.icons[5](32,168) end
+  if at>0 then a.icons[4](8,168) end
+  a.icons[0](188,168)
+  a.icons[1](224,168)
+  if not s.step then
+    local x,y=box(s.index-at)
+    return a[({1,2,3,4,3,2})[floor(g.time*60/8)%6+1]](x+56,y+16)
   end
-  local buttons=g.options.buttons
-  if pages(g)>1 then
-    buttons:draw("<",0,168,40,false)
-    buttons:draw(">",120,168,40,false)
-  end
-  g.font:draw((floor(first(s)/page)+1).."/"..pages(g),80,174,{color={1,1,1},shadow=false,align="center"})
-  buttons:draw(g.text:get(59,8),184,168,72,false,true)
-  if not s.menu then return end
-  lg.setColor(0,0,0,0.6)
+  lg.setColor(0,0,0,0.5)
   lg.rectangle("fill",0,0,256,192)
-  require("src.core.game5.View").frame(g,0,0,256,48)
-  local text=g.text:get(59,9):gsub("{0100:0}",function() return list[s.index].author end)
-  g.font:draw(text,12,8,{color={0.3,0.3,0.3},shadow={0.7,0.7,0.7}})
-  for i=READ,CANCEL do buttons:draw(g.text:get(59,4+i),168,72+24*i,88,s.menu==i,i==CANCEL) end
+  if s.letter then entry(g,a,s.letter,32,56) end
+  lg.setColor(1,1,1)
+  if s.step=="read" then return a.icons[1](224,168) end
+  require("src.core.game5.View").frame(g,8,0,232,48)
+  local text,over=typed(g,s)
+  g.font:draw(text,16,8,dark)
+  local answers=steps[s.step][2]
+  if not over or not answers then return end
+  for i,id in ipairs(answers) do
+    if s.step=="menu" then g.options.buttons:draw(g.text:get(59,id),160,72+24*i,96,s.choice==i,i==CANCEL)
+    else g.options.buttons:draw(g.text:get(59,id),168,40+24*i,80,s.choice==i) end
+  end
 end
 
 function Mailbox.upper(g)
   local s=g.service
   local a=s.art or art(g,s)
-  local lg=love.graphics
-  local letter=s.menu and (g.player.mailbox or {})[s.index]
-  lg.setColor(1,1,1)
-  if letter then
-    if not s.sheet then s.sheet={letter=letter,since=g.time} end
-    return Letter.paper(g,s.sheet)
+  if s.step=="read" then return Letter.paper(g,s.sheet) end
+  love.graphics.setColor(1,1,1)
+  love.graphics.draw(a.panel)
+  g.font:draw(g.text:get(59,0),60,8,{color=dark.color,shadow=dark.shadow,align="center"})
+end
+
+local function move(g,s,key)
+  local at=s.index-first(s)
+  local column,row=(at-1)%2,floor((at-1)/2)
+  local to
+  if key=="up" and row>0 then to=s.index-2
+  elseif key=="down" and row<rows-1 then to=s.index+2
+  elseif key=="left" then to=column==1 and s.index-1 or first(s)>0 and s.index-page
+  elseif key=="right" then to=column==0 and s.index+1 or first(s)+page<#list(g) and s.index+page end
+  if not to then return end
+  s.index=to
+  g.audio:effect(0x548)
+end
+
+local function answer(g,s,choice)
+  local step=s.step
+  if step=="menu" then
+    if choice==READ then
+      s.sheet={letter=s.letter,since=g.time}
+      return show(g,s,"read")
+    elseif choice==ERASE then return show(g,s,"erase")
+    elseif choice==GIVE then return g:resume("give") end
+  elseif step=="erase" and choice==1 then
+    table.remove(g.player.mailbox,s.index)
+    s.item,s.letter=Mail.item(s.letter),nil
+    return show(g,s,"erased")
+  elseif step=="hold" then
+    if choice==1 then return g:resume("write") end
+    return Mailbox.keep(g,s)
   end
-  lg.draw(a.panel)
-  g.font:draw(g.text:get(59,0),12,8,{color={0.3,0.3,0.3},shadow={0.7,0.7,0.7}})
+  s.letter=nil
+  show(g,s)
+end
+
+-- The blank Mail goes to the Bag if there is room.
+function Mailbox.keep(g,s)
+  local fits=Inventory.add(g.player,s.item)
+  s.item=nil
+  show(g,s,fits and "bagged" or "full")
+end
+
+local function step(g,s,key)
+  if s.step=="read" then
+    if key~="a" and key~="b" then return end
+    g.audio:effect(BACK)
+    Letter.release(s.sheet)
+    s.sheet,s.letter=nil,nil
+    return show(g,s)
+  end
+  local _,over=typed(g,s)
+  if not over then
+    if key=="a" or key=="b" then s.since=-math.huge end
+    return
+  end
+  local answers=steps[s.step][2]
+  if not answers then
+    if key=="a" or key=="b" then show(g,s,s.step=="erased" and "hold" or nil) end
+  elseif key=="up" or key=="down" then
+    s.choice=(s.choice-1+(key=="up" and -1 or 1))%#answers+1
+    g.audio:effect(0x548)
+  elseif key=="a" or key=="b" then
+    local choice=key=="a" and s.choice or #answers
+    g.audio:effect(choice==#answers and BACK or NEXT)
+    return answer(g,s,choice)
+  end
 end
 
 function Mailbox.press(g,key)
   local s=g.service
-  local n=#(g.player.mailbox or {})
-  local audio=g.audio
-  if s.menu then
-    if key=="up" or key=="down" then
-      s.menu=(s.menu+(key=="up" and -2 or 0))%CANCEL+1
-      return audio:effect(0x548)
-    elseif key=="a" and s.menu~=CANCEL then
-      audio:effect(0x54d)
-      return g:resume(s.menu)
-    elseif key=="a" or key=="b" then
-      if s.sheet then Letter.release(s.sheet) end
-      s.menu,s.sheet=nil,nil
-      return audio:effect(0x551)
-    end
-    return
-  end
+  if s.step then return step(g,s,key) end
   if key=="b" or key=="start" then
-    audio:effect(0x551)
-    return g:resume()
-  elseif n==0 then return
+    g.audio:effect(BACK)
+    return g:resume(key=="start" and "leave" or nil)
   elseif key=="a" then
-    s.menu=READ
-    return audio:effect(0x54d)
+    s.letter=list(g)[s.index]
+    if not s.letter then return end
+    g.audio:effect(NEXT)
+    return show(g,s,"menu")
   end
-  local row,column=(s.index-1)%rows,floor((s.index-1)/rows)
-  local to
-  if key=="up" and row>0 then to=s.index-1
-  elseif key=="down" and row<rows-1 then to=s.index+1
-  elseif key=="left" and column>0 then to=s.index-rows
-  elseif key=="right" and column*rows+rows<n then to=math.min(n,s.index+rows) end
-  if to and to<=n then
-    s.index=to
-    return audio:effect(0x548)
-  end
+  return move(g,s,key)
 end
 
 function Mailbox.tap(g,x,y)
   local s=g.service
-  local n=#(g.player.mailbox or {})
-  if s.menu then
-    if x>=168 and y>=96 then
-      s.menu=math.min(CANCEL,floor((y-72)/24))
-      return Mailbox.press(g,"a")
-    end
-    return
+  if s.step then
+    local answers=steps[s.step] and steps[s.step][2]
+    local _,over=typed(g,s)
+    if not answers or not over then return Mailbox.press(g,"a") end
+    local at=floor((y-(s.step=="menu" and 72 or 40))/24)
+    if x<160 or not answers[at] then return end
+    s.choice=at
+    return Mailbox.press(g,"a")
   end
   if y>=168 then
-    if x>=184 then return Mailbox.press(g,"b") end
-    local to=x<40 and s.index-page or x>=120 and x<160 and s.index+page
-    if to and to>=1 and first({index=to})<n then
-      s.index=math.min(n,to)
+    if x>=224 then return Mailbox.press(g,"b") end
+    if x>=184 then return Mailbox.press(g,"start") end
+    local to=x<32 and s.index-page or x<64 and s.index+page
+    if to and to>=1 and floor((to-1)/page)*page<math.max(1,#list(g)) then
+      s.index=to
       g.audio:effect(0x548)
     end
     return
   end
-  local i=first(s)+(x>=128 and rows or 0)+floor(y/32)+1
-  if y<160 and i<=n then
-    s.index=i
-    return Mailbox.press(g,"a")
-  end
+  if y>=160 then return end
+  s.index=first(s)+floor(y/32)*2+(x>=128 and 1 or 0)+1
+  return Mailbox.press(g,"a")
 end
 
-local function lines(text) return (text:gsub("\n"," ")) end
-
+-- Returns "leave" when the player turns the PC off from here.
 function Mailbox.open(g)
   local p=g.player
   if Mail.missing(g) then return end
-  local index=1
+  local s={index=1}
   while true do
-    local s={index=math.max(1,math.min(index,#(p.mailbox or {})))}
     local action=require("src.core.game5.menu.Services").open(g,Mailbox,s)
-    if not action then return end
-    index=s.index
-    local letter=p.mailbox[index]
-    if action==READ then Letter.read(g,letter)
-    elseif action==ERASE then
-      if g:ask(lines(g.text:get(59,10)),true) then
-        table.remove(p.mailbox,index)
-        g:say(g.text:get(59,Inventory.add(p,Mail.item(letter)) and 13 or 14))
-      end
-    elseif action==GIVE and g:ask(lines(g.text:get(59,12))) then
-      local mon=pick(g)
+    if action~="give" and action~="write" then return action end
+    local letter,item=s.letter,s.item
+    s.letter,s.item=nil,nil
+    show(g,s)
+    local mon=pick(g)
+    if action=="write" then
       if mon and not mon.egg then
-        if mon.item and mon.item~=0 then say(g,99)
-        else
-          table.remove(p.mailbox,index)
-          Mail.give(mon,letter)
-          say(g,98)
-        end
+        Inventory.add(p,item)
+        Mailbox.give(g,mon,item)
+      else
+        s.item=item
+        Mailbox.keep(g,s)
+      end
+    elseif mon and not mon.egg then
+      if mon.item and mon.item~=0 then say(g,99)
+      else
+        table.remove(p.mailbox,s.index)
+        Mail.give(mon,letter)
+        say(g,98)
       end
     end
+    s.index=math.min(s.index,pages(g)*page)
   end
 end
 
--- Bank 314: Someone's PC and the player's own.
+-- Common member 868 and bank 314.
 local function line(g,id) return (g.text:get(314,id,true):gsub("{be01:0}",""):gsub("{0100:0}",function() return g.player.name end)) end
 
+local function tell(g,id)
+  g.speaker="system"
+  g:say(line(g,id))
+  g.speaker=nil
+end
+
+-- Each row has a label, and the line that explains it.
+local function menu(g,prompt,options,at)
+  local labels,about={},{}
+  for i,row in ipairs(options) do labels[i],about[i]=line(g,row[1]),row[2] and line(g,row[2]) end
+  local index=require("src.core.game5.menu.Services").choose(g,line(g,prompt),labels,at,{about=about})
+  return index and options[index][1],index
+end
+
 function Mailbox.pc(g)
-  g:say(line(g,0))
+  local flags=g.player.flags or {}
+  local options={{flags[0x96d] and 3 or 2},{4}}
+  if flags[0x962] then options[#options+1]={5} end
+  options[#options+1]={8}
+  tell(g,0)
   while true do
-    local own=choose(g,line(g,1),{line(g,2),line(g,4),line(g,8)})
-    if own==1 then require("src.core.game5.menu.Services").pc(g)
-    elseif own==2 then
-      g:say(line(g,26))
-      while choose(g,line(g,4),{line(g,27),line(g,28)})==1 do Mailbox.open(g) end
+    local own=menu(g,1,options)
+    if own==2 or own==3 then require("src.core.game5.menu.Services").pc(g)
+    elseif own==4 then
+      g.audio:effect(0x55c)
+      tell(g,26)
+      while true do
+        local choice,index=menu(g,40,{{27,29},{28,30}})
+        if index==false or choice==27 and Mailbox.open(g)=="leave" then return end
+        if choice~=27 then break end
+      end
+    elseif own==5 then
+      g.audio:effect(0x55c)
+      tell(g,38)
+      require("src.core.game5.Story").common(g,10382)
     else return end
   end
 end

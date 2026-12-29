@@ -89,8 +89,8 @@ local actions = controls()
 T.check(actions["play-heartgold"] and actions["manage-heartgold"], "playable cart with ROM management")
 T.check(imp._cartridgeLabels.heartgold, "the DS cartridge has label art")
 T.check(actions["mods-heartgold"] and actions["settings-heartgold"], "DS shortcuts")
-T.check(not actions["carts-heartgold"] and not actions["sav-import-heartgold"]
-  and not actions["idsync-heartgold"], "no unsupported cart, .sav import or sync actions")
+T.check(not actions["carts-heartgold"] and not actions["idsync-heartgold"], "no unsupported cart or sync actions")
+T.check(actions["sav-import-heartgold"], "HeartGold offers cartridge save import")
 T.check(actions["slot-new-heartgold"], "HeartGold offers launcher save slots")
 do
   for _, vp in ipairs({ {1024, 768, "desktop 1024x768"}, {390, 844, "phone 390x844"}, {360, 640, "phone 360x640"} }) do

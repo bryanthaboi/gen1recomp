@@ -51,4 +51,23 @@ function Text.write(text, generation, most)
   return out
 end
 
+function Text.field(v, at, count)
+  local units = {}
+  for i = 0, count - 1 do
+    local unit = v:u16(at + i * 2)
+    if unit == 0xFFFF then break end
+    units[#units + 1] = unit
+  end
+  return Text.read(units, 4)
+end
+
+function Text.putField(v, at, count, text)
+  if v:u16(at) ~= 0 and Text.field(v, at, count) == text then return true end
+  local units, bad = Text.write(text or "", 4, count - 1)
+  if not units then return nil, bad end
+  units[#units + 1] = 0xFFFF
+  for i, unit in ipairs(units) do v:put16(at + i * 2 - 2, unit) end
+  return true
+end
+
 return Text
