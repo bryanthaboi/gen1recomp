@@ -79,16 +79,13 @@ if path then
   Services.step(g,feb)
   T.eq(second.level,6,"care gains experience per step")
   T.check(g.battle:valid(second),"level stats use cartridge")
-  p.money=199
-  T.check(not Services.collect(g,1) and p.money==199,"insufficient funds")
   T.check(Persistence.write(g),"in-memory save")
   g.player=assert(Persistence.read(g))
   p=g.player
   T.eq(p.services.care[1].mon.level,6,"reload deposited party")
   T.check(not Services.daily(g,23,feb),"daily flag persists")
-  p.money=200
-  T.check(Services.collect(g,1) and p.money==0 and #p.party==2,"pay for one level")
-  T.check(not Services.collect(g,1),"no duplicated withdrawal")
+  T.check(Services.withdraw(g,1) and #p.party==2,"withdraw Pokémon")
+  T.check(not Services.withdraw(g,1),"no duplicated withdrawal")
   at("zone:152",23,27,"up")
   T.eq(g.field:tile(p,23,26),"actor","Cut barrier")
   Services.interact(g,"actor",23,26)
