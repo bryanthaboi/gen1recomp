@@ -56,7 +56,7 @@ local function cast(show,rows,outfit,total,roll)
   for i=1,3 do
     local actor,offset=performer(),pool[i]
     actor.species,actor.timing=show.u16(offset),show.u16(offset+6)
-    actor.entrant=show.u8(offset+3)
+    actor.model,actor.entrant=show.u8(offset+2),show.u8(offset+3)
     assert(actor.species>=1 and actor.species<=649)
     for at=offset+12,offset+40,4 do
       local id=show.u16(at)
@@ -112,12 +112,29 @@ function Judging.new(program,stream,props,outfit,total,random)
     local sizes={7540,6272,6392,6256}
     assert(show.size==276 and rows.size==3000 and sizes[show.u8(6)+1]==#stream)
     local actors,player,weights=cast(show,rows,outfit,total,roll)
-    return setmetatable({actors=actors,player=player,total=total,roll=roll,
+    return setmetatable({actors=actors,player=player,total=total,roll=roll,weights=weights,
       timeline=timeline,tick=0,nextEvent=1,values=valueProps(actors,weights)},Judging)
   end
   local ok,stage=pcall(build)
   if not ok then return nil,missing end
   return stage
+end
+
+-- Overlay 10 +0xe68 adds the player's Props once the Prop Case closes.
+function Judging:dress(props,outfit)
+  local rows=Binary.reader(props)
+  for i=0,3 do self.actors[i].points,self.actors[i].base={[0]=0,0,0,0},0 end
+  local player=self.actors[self.player]
+  player.props={}
+  for marker,id in pairs(outfit.placed) do prop(rows,player,marker-7,id) end
+  self.values=valueProps(self.actors,self.weights)
+end
+
+-- Overlay 10 +0x2160.
+function Judging:theme()
+  local best=0
+  for style=1,3 do if self.weights[style]>self.weights[best] then best=style end end
+  return best
 end
 
 local function ready(actor,slot)

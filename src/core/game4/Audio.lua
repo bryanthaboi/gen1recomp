@@ -183,7 +183,7 @@ end
 -- that the archive gives this one.
 local function effectSequence(self, id, level)
   local seq = DSAudio.sequence(self, "sfx", id, Sequence.new)
-  if level then seq.level = level > 0 and 200 * math.log10(level / 127) or -723 end
+  if level then seq.level = Sequence.loudness[level] end
   -- PlaySEWithFieldBank uses outdoor instruments for flowing water and
   -- Sprout Tower's own bank for its pillar, even when music is muted.
   if id == 2132 then seq.bank = select(2, self.archive:sequence(music[60]))
@@ -204,10 +204,11 @@ end
 local function makeEffect(self, id, level)
   local seq = effectSequence(self, id, level)
   local left, right, count, peak = {}, {}, 0, 0
+  local scale = seq.scale or 1
   repeat
     local active = chunk(seq, self.l, self.r)
     for i = 1, frames do
-      local l, r = self.l[i], self.r[i]
+      local l, r = self.l[i] * scale, self.r[i] * scale
       if self.mono then l, r = (l + r) / 2, (l + r) / 2 end
       left[count + i], right[count + i] = l, r
       peak = math.max(peak, math.abs(l), math.abs(r))
@@ -216,12 +217,9 @@ local function makeEffect(self, id, level)
   until not active or count >= 12 * Sequence.rate or (seq.looped and count >= 2 * Sequence.rate)
   if peak == 0 then return false end
   local data = love.sound.newSoundData(count, Sequence.rate, 16, 2)
-  -- Reduce hot cues as a whole before PCM conversion. Sample-by-sample
-  -- clamping alone flattens peaks when multiple instruments coincide.
-  local scale = math.min(musicalReward(id) and 0.5 or 1, 0.96 / peak)
   for i = 1, count do
-    data:setSample(i - 1, 1, left[i] * scale)
-    data:setSample(i - 1, 2, right[i] * scale)
+    data:setSample(i - 1, 1, sample(left[i]))
+    data:setSample(i - 1, 2, sample(right[i]))
   end
   return data, count / Sequence.rate
 end
@@ -261,7 +259,7 @@ local function cachedEffect(self, key, id, gain, level)
     self.modes[key]=mono
   end
   if source then
-    source:setVolume(gain or self.sfxGain * 0.85)
+    source:setVolume(gain or self.sfxGain)
   end
   return source
 end
@@ -311,7 +309,7 @@ end
 function Audio:fanfare(id)
   id = sequenceId(effects, id)
   if not self.archive or self.paused or not id then return end
-  local gain = musicalReward(id) and self.musicGain or self.sfxGain * 0.85
+  local gain = musicalReward(id) and self.musicGain or self.sfxGain
   if gain==0 then return end
   local key = "fanfare"..id
   if self.jingle then
@@ -385,40 +383,93 @@ function Audio:effect(name, pitch, level)
   return playVoice(self,source,key,pitch or 1)
 end
 
--- PlayCryEx patterns used by battle moves, fainting and the follower.
--- Track pitch uses 64 units per semitone. Pattern 9 instead reverses
--- the sample and uses a fixed WaveOut sample rate and speed.
-local cryPitch = {[5]=-224, [7]=-128, [8]=60, [10]=-44, [11]=-96, [12]=-96}
-local cryLimit = {[1]=20, [7]=11, [8]=60, [9]=13, [10]=100, [12]=20}
+-- src/sound_playback.c:425
+local cries = {
+  [1]={stop=20}, [2]={tune=64, chorus=20}, [3]={stop=30, tune=192, chorus=16}, [5]={tune=-224},
+  [6]={tune=44, chorus=-64}, [7]={stop=11, tune=-128}, [8]={stop=60, tune=60}, [10]={stop=100, tune=-44},
+  [11]={tune=-96}, [12]={stop=20, tune=-96}, [13]={chorus=20},
+}
+-- src/sound_playback.c:456, src/sound_system.c:846
+local backwards = {[4]={stop=15, speed=34304}, [9]={stop=13, speed=26624}}
+local TICK = Sequence.rate / 30
 
-local function makeCry(self, species, pattern, pitch)
-  local bytes, rate = DSAudio.cry(self, species)
-  if pattern == 9 then rate = 13379 end
-  local ticks = cryLimit[pattern]
-  local samplesPerTick = rate * pitch / 30
-  local count = ticks and math.min(#bytes, math.floor(ticks * samplesPerTick)) or #bytes
-  local data = love.sound.newSoundData(count, rate, 16, 1)
+-- lib/NitroSystem/src/snd_waveout.c:39
+local function plain(wave, rate, speed, level)
+  local increment = 512 / math.floor(16756991 * 32768 / rate / speed)
+  local out, count = {}, math.floor(wave.size / increment)
+  local gain = (level == 127 and 128 or level) / 128 / 2
+  for i = 1, count do out[i] = wave[math.floor((i - 1) * increment)] * gain end
+  return out, count
+end
+
+local function pcm(left, right, count)
+  local data = love.sound.newSoundData(math.max(1, count), Sequence.rate, 16, 2)
   for i = 1, count do
-    local v = bytes:byte(pattern == 9 and #bytes - i + 1 or i)
-    local gain = 1
-    if ticks and pattern ~= 9 then
-      gain = math.min(1, (ticks - i / samplesPerTick) / 10)
-    end
-    data:setSample(i - 1, 1, (v >= 128 and v - 256 or v) * gain / 128)
+    data:setSample(i - 1, 1, sample(left[i]))
+    data:setSample(i - 1, 2, sample(right[i]))
   end
-  return data, count / rate
+  return data, count / Sequence.rate
+end
+
+local function makeCry(self, species, pattern, level)
+  local bytes, rate = DSAudio.cry(self, species)
+  local timer = math.floor(16756991 / rate)
+  local back = backwards[pattern]
+  if back then
+    local out, count = plain(Archive.samples(bytes:reverse(), timer), 13379, back.speed, level or 120)
+    count = math.min(count, math.floor(back.stop * TICK))
+    if pattern == 4 then
+      local second = math.max(1, (level or 120) - 30) / (level or 120)
+      for i = 1, count do out[i] = out[i] * (1 + second) end
+    end
+    return pcm(out, out, count)
+  end
+  local how = cries[pattern] or {}
+  local archive = self.archive
+  local source = {}
+  function source.sequence() return archive:sequence(2) end
+  function source.instrument(_, _, program, key)
+    local inst = archive:instrument(species, program, key)
+    return setmetatable({wave = self.cryWave}, {__index = inst})
+  end
+  self.cryWave = Archive.samples(bytes, timer)
+  local voices = {Sequence.new(source, 2)}
+  voices[1].tune = how.tune
+  local base = level or 120
+  voices[1].level = Sequence.loudness[pattern == 13 and 127 or base]
+  if how.chorus then
+    voices[2] = Sequence.new(source, 2)
+    voices[2].tune, voices[2].level = how.chorus, Sequence.loudness[pattern == 13 and base or math.max(1, base - 30)]
+  end
+  local levels = {voices[1].level, voices[2] and voices[2].level}
+  local left, right, count, tick = {}, {}, 0, 0
+  local active = true
+  while active and tick < (how.stop or 360) do
+    -- src/sound_playback.c:558
+    local still = how.stop and math.min(10, how.stop - tick) or 10
+    local first, last = count + 1, math.floor((tick + 1) * TICK)
+    local l, r = {}, {}
+    for i = 1, last - count do l[i], r[i] = 0, 0 end
+    active = false
+    for i, voice in ipairs(voices) do
+      voice.level = levels[i] + Sequence.loudness[math.floor(127 * still / 10)]
+      active = voice:render(l, r, last - count) or active
+    end
+    for i = first, last do left[i], right[i] = l[i - first + 1], r[i - first + 1] end
+    count, tick = last, tick + 1
+  end
+  self.cryWave = nil
+  return pcm(left, right, count)
 end
 
 -- What a Chatot was taught (Chatot_PlayCry). The sound chip holds each sample
 -- until the next one, and every time it is up to a quarter faster.
-local function makeSaying(_, text)
-  local held = 8
+local function makeSaying(_, text, speed, level)
   local samples = Chatot.decode(text)
-  local data = love.sound.newSoundData(#samples * held, 2000 * held, 16, 1)
-  for i, v in ipairs(samples) do
-    for n = 1, held do data:setSample((i - 1) * held + n - 1, 1, v / 128) end
-  end
-  return data, #samples / 2000
+  local wave = {size = #samples}
+  for i, v in ipairs(samples) do wave[i - 1] = v / 128 end
+  local out, count = plain(wave, 2000, speed, level or 127)
+  return pcm(out, out, count)
 end
 
 function Audio:cryPlaying()
@@ -440,43 +491,41 @@ function Audio:cry(species, pattern, level)
   else own = false end
   local text = own and self.saying and self.saying()
   if not Chatot.valid(text) then text = nil end
-  local pitch = pattern == 9 and 26624 / 32768 or 2 ^ ((cryPitch[pattern] or 0) / 768)
   local key = "cry" .. species
-  if cryLimit[pattern] then key = key .. ":" .. pattern end
+  if cries[pattern] or backwards[pattern] then key = key .. ":" .. pattern end
+  if level then key = key .. "@" .. level end
   local source=self.effects[key]
   if text then
-    key, pitch = "chatot", 1 + love.math.random(0, 8191) / 32768
+    key = "chatot"
     source = self.effects[key]
-    if source and self.taught ~= text then
-      releaseTails(self, key)
+    releaseTails(self, key)
+    if source then
       source:stop()
       self.voices[source] = nil
       source:release()
-      source = nil
     end
-    self.taught = text
-    if source == nil then source = loadClip(self, key, makeSaying, text) end
+    source = loadClip(self, key, makeSaying, text, 32768 + love.math.random(0, 8191), level)
   end
-  if source==nil then source=loadClip(self,key,makeCry,species,pattern,pitch) end
+  if source==nil then source=loadClip(self,key,makeCry,species,pattern,level) end
   if not source then return false end
   if self.lastCry and self.voices[self.lastCry] then
     self.lastCry:stop()
     self.voices[self.lastCry]=nil
   end
   source = retrigger(self, source, key)
-  source:setVolume(self.sfxGain * 0.85 * (level or 120) / 120)
+  source:setVolume(self.sfxGain)
   self.lastCry = source
   DSAudio.played(self, "cry", nil, species)
-  return playVoice(self,source,key,pitch)
+  return playVoice(self,source,key,1)
 end
 
 local function pump(self, stream)
   stream = stream or self
   local source = stream.source
-  local scale = stream == self and 0.5 or 0.85
   for _ = 1, source:getFreeBufferCount() do
     local l, r = self.l, self.r
     local active = chunk(stream.song, l, r)
+    local scale = stream.song.scale or 1
     if stream.previous then
       chunk(self.previous, self.oldL, self.oldR)
       for i = 1, frames do
@@ -487,7 +536,6 @@ local function pump(self, stream)
       self.fade = self.fade + frames
       if self.fade >= fadeLength then self.previous = nil end
     end
-    -- Headroom for dense chords and simultaneous effects.
     for i = 1, frames do
       if self.mono then l[i], r[i] = (l[i]+r[i])/2, (l[i]+r[i])/2 end
       self.buffer:setSample(i - 1, 1, sample(l[i] * scale))

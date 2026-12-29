@@ -91,7 +91,7 @@ do
   love.math={random=function(_,b) return b end}
   love.sound={newSoundData=function(count,rate)
     local data={count=count,rate=rate,values={},release=function() end}
-    function data:setSample(i,_,v) self.values[i]=v end
+    function data:setSample(i,side,v) if side==1 then self.values[i]=v end end
     made[#made+1]=data
     return data
   end}
@@ -102,25 +102,27 @@ do
   end}
   local text=loud(127)
   local audio=setmetatable({effects={},modes={},durations={},voices={},tails={},elapsed=0,sfxGain=1,
-    archive={cry=function() return ("\64"):rep(100),8000 end},saying=function() return text end},{__index=Audio})
+    archive={cry=function() return ("\64"):rep(100),8000 end,
+      sequence=function() return "\60\127\0\255",0,120 end,
+      instrument=function() return {root=60,pan=0,attack=127,decay=127,sustain=1,release=127} end},saying=function() return text end},{__index=Audio})
   audio:cry(441)
-  T.same({audio.lastCry.data.count,audio.lastCry.data.rate},{16000,16000},"each sample is held")
-  T.check(audio.lastCry.pitch>1.24 and audio.lastCry.pitch<1.25,"up to a quarter faster")
+  local function says() return audio.effects.chatot==audio.lastCry end
+  local data=audio.lastCry.data
+  local held=data.count/2000
+  T.check(held>13 and held<13.2 and data.values[0]==data.values[12],"each sample is held, up to a quarter less")
   local first=audio.lastCry
   audio:cry(441,"faint")
-  T.eq(audio.lastCry,first,"it says it when it faints, too")
+  T.check(says() and audio.lastCry.data.count==data.count,"it says it when it faints, too")
+  T.check(first.gone,"a new saying replaces the old one")
   audio:cry(441,7)
-  T.eq(audio.lastCry.data.rate,8000,"a changed cry is the ordinary one")
+  T.check(not says(),"a changed cry is the ordinary one")
   audio:cry(441,"plain")
-  T.eq(audio.lastCry.data.rate,8000,"and so is one that belongs to somebody else")
+  T.check(not says(),"and so is one that belongs to somebody else")
   audio:cry(17)
-  T.eq(audio.lastCry.data.rate,8000,"others say nothing")
-  text=loud(30)
-  audio:cry(441)
-  T.check(audio.lastCry~=first and first.gone,"a new saying replaces the old one")
+  T.check(not says(),"others say nothing")
   text=nil
   audio:cry(441,"weak")
-  T.same({audio.lastCry.data.rate,audio.lastCry.pitch},{8000,1},"without one it only has its ordinary cry")
+  T.check(not says() and audio.lastCry.pitch==1,"without one it only has its ordinary cry")
 end
 love=before
 

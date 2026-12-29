@@ -65,7 +65,7 @@ end
 function Summary:frame()
   if self.cryAt and self.tick>=self.cryAt then
     self.cryAt=nil
-    Sound.cry(self,self.mon)
+    Sound.cry(self,self.mon,nil,127)
   end
 end
 

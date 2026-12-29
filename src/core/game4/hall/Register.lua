@@ -197,7 +197,7 @@ local function animate(self)
   if not mon or not mon.act then return end
   if mon.cry and self.time >= mon.cry then
     mon.cry = nil
-    Sound.cry(game,mon.record)
+    Sound.cry(game,mon.record,nil,127)
   end
   mon.frames[mon.act] = Portrait.frame(game.cart,mon.record.species,mon.act == "back",(self.time-mon.actFrom)/60)
 end

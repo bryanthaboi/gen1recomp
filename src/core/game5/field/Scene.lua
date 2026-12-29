@@ -818,6 +818,10 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
         local model=guest and guest.model or p.vars and p.vars[0x4020+slot]
         tex=self.field.models[model] or tex
       end
+      if zone.id==78 and npc.model>=163 and npc.model<=166 then
+        local model=p.vars and p.vars[0x4020+npc.model-162] or 0
+        tex=model>0 and self.field.models[model] or nil
+      end
       if dragon and npc.id==4 then
         local model=p.vars and p.vars[0x4020]
         if model==180 or model==181 then tex=self.field.models[model] end
