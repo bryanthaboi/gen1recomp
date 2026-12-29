@@ -304,8 +304,10 @@ function Commands.run(s,op,bank,...)
   elseif op==130 then s:set(b,(Inventory.pocket(x) or 1)-1)
   elseif op==131 then
     p.starter=x
+    if #p.party==0 then
+      p.party[1]=require("src.core.game4.EventMons").starter(s.cart,p,x)
+    end
     Roster.prepare(s.cart,p)
-    if p.party[1] then Identity.prepare(s.cart,p.party[1]) end
   elseif op==143 then
     s:flush()
     p.rivalName=pause("name","rival")
@@ -502,7 +504,7 @@ function Commands.run(s,op,bank,...)
       or op==669 or op==688 then Checks.command(s,op,a,b,c,d)
   elseif op==102 or op==103 or op==314 or op==317 or op==374 or op==375 or op==464 or op==523 then
     Stage.command(s,op,a,b,c,d,e)
-  elseif op>=362 and op<=364 or op==426 or op==428 or op==781 then Loan.command(s,op,a,b,c)
+  elseif op>=362 and op<=364 then Loan.command(s,op,a,b,c)
   elseif op==754 then
     s:flush()
     local ok,Headbutt=pcall(require,"src.core.game4.field.Headbutt")

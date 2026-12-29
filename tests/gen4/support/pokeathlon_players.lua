@@ -14,6 +14,7 @@ function Players.start(cart,name,seed,number)
   local Data=require("src.core.game4.pokeathlon.Data")
   -- The party's natures come from here.
   math.randomseed(seed)
+  require("src.core.game4.Rng").seed(seed)
   local game,mons=Support.game(cart,seed),{}
   number=number or 1
   for i=1,3 do mons[i]=Teams.mon(game,game.player.party[i]) end

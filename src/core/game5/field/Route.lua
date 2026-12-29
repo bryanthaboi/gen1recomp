@@ -261,7 +261,9 @@ function Route.pick(g,x,y)
   local kind = field:tile(p,tx,ty)
   if kind=="wall" then
     local attr=field.ids and field:attribute(p,tx,ty)
-    if attr==214 or attr==212 or attr==68 or attr==63 then return goal(g,tx,ty,"action") end
+    if attr==214 or attr==212 or attr==68 or attr==65
+      or field.ids and field:water(p,tx,ty) then
+      return goal(g,tx,ty,"action") end
     -- A door or sign can cover the tile immediately behind it.
     local front = field:tile(p,tx,ty+1)
     if type(front)=="table" or front=="sign" then return goal(g,tx,ty+1,front) end

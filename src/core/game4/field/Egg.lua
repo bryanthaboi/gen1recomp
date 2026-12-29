@@ -4,6 +4,7 @@
 -- the cycle in progress and is shared by every Egg in the party.
 local Records = require("src.core.game4.Records")
 local DSHooks = require("src.mods.DSHooks")
+local Identity = require("src.core.game4.Identity")
 local Roster = require("src.core.game4.battle.Roster")
 local Rules = require("src.core.game4.battle.Rules")
 local Memo = require("src.core.game4.summary.Memo")
@@ -34,7 +35,10 @@ end
 
 -- Personality decides the gender, as for every other Pokémon.
 local function personality(cart,record)
-  record.pid=record.pid or math.random(0,65535)*65536+math.random(0,65535)
+  if not record.pid then
+    local id=Identity.new(cart,record.species)
+    record.pid,record.ivs=id.pid,record.ivs or id.ivs
+  end
   local ratio=personal(cart,record.species,16)
   record.gender=ratio==255 and 2 or (ratio==254 or record.pid%256<ratio) and 1 or 0
 end

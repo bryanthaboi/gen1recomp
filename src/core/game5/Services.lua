@@ -315,17 +315,18 @@ function Services.interact(g,kind,x,y)
   elseif state(p).surf==p.map and require("src.core.game5.field.Dive").spot(field:zone(p.map).id,p.x,p.y) then
     if not move(g,291) then return true end
     require("src.core.game5.field.Dive").descend(g)
-  elseif not obj and (attr==68 or attr==63) then
+  elseif not obj and (attr==68 or attr==65 or field:water(p,x,y)) then
     local s=state(p)
     local tx,ty=x,y
-    if attr==68 then tx,ty=x+dx,y+dy end
-    local target=field:attribute(p,tx,ty)
+    -- Overlay 21 0x021ab2e8: the player crosses a shore in one move.
+    if attr==68 or attr==65 then tx,ty=x+dx,y+dy end
+    local wet=field:water(p,tx,ty)
     if field:objectAt(p,tx,ty) then return true end
     local tile=field:tile(p,tx,ty)
-    if s.surf==p.map and (tile=="floor" or tile=="grass") and target~=63 then
+    if s.surf==p.map and (tile=="floor" or tile=="grass") and not wet then
       p.x,p.y,s.surf=tx,ty,nil
       require("src.core.game5.field.Ride").tune(g)
-    elseif not s.surf and target==63 and move(g,57) then
+    elseif not s.surf and wet and move(g,57) then
       p.x,p.y,s.surf,p.cycling=tx,ty,p.map,nil
       require("src.core.game5.field.Ride").tune(g)
     end
@@ -384,6 +385,7 @@ function Services.valid(p,battle,field)
     or s.hatchSteps~=nil and not integer(s.hatchSteps,0,256)
     or s.friendSteps~=nil and not integer(s.friendSteps,0,127)
     or s.outbreak~=nil and not integer(s.outbreak,0,16) then return false end
+  if not require("src.core.game5.field.Phenomena").valid(s,integer) then return false end
   if s.personality~=nil and not integer(s.personality,0,4) then return false end
   if s.trades~=nil then
     if type(s.trades)~="table" then return false end

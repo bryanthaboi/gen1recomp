@@ -34,6 +34,7 @@ if rom then
   -- An open adventure with two Pokémon, and both ways to get mod.battle.
   local function open(seed)
     math.randomseed(seed)
+    require("src.core.game4.Rng").seed(seed)
     local p=route33(0,155)
     p.party[1].item=221
     p.party[2]={species=158,level=18}
@@ -113,8 +114,10 @@ if rom then
   snap.enemy.hp,snap.player.moves[1].pp,snap.party[1].native.level,snap.enemy.stages.attack=0,0,1,6
   T.eq(state(game,p),kept,"so changing it changes nothing")
   math.randomseed(77)
+  require("src.core.game4.Rng").seed(77)
   local roll=math.random()
   math.randomseed(77)
+  require("src.core.game4.Rng").seed(77)
   for _=1,3 do snap=api:snapshot() end
   T.eq(math.random(),roll,"and looking uses no luck")
 

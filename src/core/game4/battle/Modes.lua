@@ -3,6 +3,7 @@
 local Abilities = require("src.core.game4.battle.Abilities")
 local Identity = require("src.core.game4.Identity")
 local Maps = require("src.core.game4.Maps")
+local Rng = require("src.core.game4.Rng")
 local Roster = require("src.core.game4.battle.Roster")
 local Rules = require("src.core.game4.battle.Rules")
 local Seen = require("src.core.game4.dex.Seen")
@@ -71,7 +72,7 @@ local function wildItem(cart,player,foe)
   local lead=player.party and player.party[1]
   local eyes=lead and not lead.egg and lead.species
     and Abilities.of(Roster.mon(cart,lead))==Abilities.COMPOUND_EYES
-  local chance=math.random(0,99)
+  local chance=Rng.random(0,99)
   if chance<(eyes and 20 or 45) then return nil end
   local item=chance<(eyes and 80 or 95) and usual or rare
   return item>0 and item or nil
@@ -85,7 +86,9 @@ function Modes.wild(cart,player,species,level,onEnd,how)
   elseif player then okId,id=pcall(Shiny.identity,cart,player,species,nil,true)
   else okId,id=pcall(Identity.new,cart,species) end
   id=okId and type(id)=="table" and id or nil
-  local foe=Rules.mon(cart,species,level,nil,nil,id and id.ivs,nil,how and how.form)
+  local form=how and how.form
+  if type(form)=="function" then form=form() end
+  local foe=Rules.mon(cart,species,level,nil,nil,id and id.ivs,nil,form)
   if id then
     foe.pid,foe.gender,foe.female,foe.ivs=id.pid,id.gender,id.gender==1,id.ivs
     if id.pid then Stats.count(cart,foe,id.ivs,nil,id.pid%25) end

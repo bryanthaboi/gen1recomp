@@ -40,6 +40,7 @@ end)
 
 local function visit(loader)
   math.randomseed(2638)
+  require("src.core.game4.Rng").seed(2638)
   local r=Run.new(cart,goldenrod(0,155))
   local g=r.game
   g.mods=loader

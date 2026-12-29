@@ -38,7 +38,7 @@ function HallOfFame.add(p,first)
     for i=1,math.min(4,#record.moves) do moves[i] = record.moves[i] end
     local nick = record.nickname
     mons[#mons+1] = {species=record.species,level=record.level,form=record.form or 0,pid=record.pid,
-      otId=record.otId or p.trainerId%65536,otSecret=record.otSecret,nickname=nick ~= "" and nick or nil,ot=record.ot or p.name,moves=moves}
+      otId=record.otId or p.trainerId%65536,otSecret=record.otSecret or not record.otId and p.secretId or nil,nickname=nick ~= "" and nick or nil,ot=record.ot or p.name,moves=moves}
   end
   hall.total = hall.total+1
   if #hall.teams >= MOST then table.remove(hall.teams,1) end

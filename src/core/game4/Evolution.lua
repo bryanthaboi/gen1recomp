@@ -15,7 +15,7 @@ local function night()
 end
 
 -- The methods that a new level can set off, by their number in the cartridge.
--- 5 and 6 are trades, which don't exist here, so nobody evolves by them.
+-- 5 and 6 are trades, see Evolution.traded.
 -- 24 to 26 need a place that HeartGold doesn't have. 14 only says that the
 -- Pokémon leaves a Shedinja behind.
 local ready={

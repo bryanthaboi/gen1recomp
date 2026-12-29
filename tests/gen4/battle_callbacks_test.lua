@@ -109,6 +109,7 @@ require("src.core.game4.field.Pokerus").roll=function(n) return n-1 end
 local function quiet() return false end
 local function play(loader)
   math.randomseed(123)
+  require("src.core.game4.Rng").seed(123)
   local p=route33(0,155)
   p.party={{species=156,level=20,isStarter=true,nature=12,moves={33,98,172,52},experience=6057},
     {species=16,level=2,ivs={15,21,18,25,14,5}},p.party[2],
@@ -122,6 +123,7 @@ local function play(loader)
   g.mods=loader
   if loader then loader.game=g end
   math.randomseed(123)
+  require("src.core.game4.Rng").seed(123)
   local frame=0
   local function tap(keys)
     for k in keys:gmatch("%S+") do
