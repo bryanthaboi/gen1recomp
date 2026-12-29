@@ -176,6 +176,10 @@ them. Overlay 21 reads both. Older caches still launch without them.
 written and the Mailbox. Overlay 136 reads it. Older caches still launch
 without it.
 
+`a/0/7/8` is the Summary: its pages, tabs, move and ribbon panels and the
+pictures of the Ribbons. Overlay 131 reads it. Older caches still launch
+without it.
+
 `a/2/0/1` is the Battle Institute result screen. Overlay 220 reads it.
 Older caches still launch without it.
 

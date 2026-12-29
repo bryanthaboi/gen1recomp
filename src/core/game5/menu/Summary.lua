@@ -1,57 +1,278 @@
--- Share the same party record between the field and the PC. Never rebuild a
--- move from its ID when switching slots: its remaining PP travels with it.
-local Gear=require("src.core.game5.battle.Gear")
-local Summary={}
-local status={"PAR","SLP","FRZ","BRN","PSN","TOX"}
+-- The Summary, overlay 131. Never rebuild a move from its ID when switching
+-- slots: its remaining PP travels with it.
+local Ready=require("src.core.game5.menu.Ready")
+local Ribbons=require("src.core.game5.Ribbons")
+local Services=require("src.core.game5.menu.Services")
+local View=require("src.core.game5.menu.SummaryView")
+local Progression=require("src.core.game5.Progression")
+local Summary={quiet=true,draw=View.draw,upper=View.upper}
+local floor,max,min,abs=math.floor,math.max,math.min,math.abs
+local missing="Missing or damaged Summary data. Please re-import Black."
 
-function Summary.open(g,mon)
-  if not mon then return end
-  if mon.egg then return g:say("It looks like this Egg may take a little while to hatch.") end
-  local choose=require("src.core.game5.menu.Services").choose
-  local data,text=g.battle.data,g.text
-  local species=data:personal(mon.id,mon.form)
-  local types=text:get(199,species.kind)
-  if species.secondary~=species.kind then types=types.." / "..text:get(199,species.secondary) end
-  local held=mon.item and mon.item~=0 and text:get(54,mon.item) or "None"
-  local ability=Gear.ability(g.battle,mon)
-  local state=mon.hp==0 and "FNT" or status[mon.status]
-  local nature=mon.nature and text:get(24,mon.nature)
-  local rows={
-    ("Lv. %d  %s%s"):format(mon.level,types,state and ("  "..state) or ""),
-    ("HP %d/%d   Exp. %d"):format(mon.hp,mon.maxHp,mon.exp),
-    ("Attack %d   Defense %d"):format(data:stat(mon,2),data:stat(mon,3)),
-    ("Sp. Atk %d   Sp. Def %d"):format(data:stat(mon,5),data:stat(mon,6)),
-    ("Speed %d   %s"):format(data:stat(mon,4),text:get(182,ability)),
-    nature and ("Item   "..held.."   "..nature) or ("Item   "..held),
-  }
-  local cursor=1
-  while true do
-    local moves={}
-    for i,slot in ipairs(mon.moves) do
-      local move=data:move(slot.id)
-      moves[i]=("%s   %d/%d PP"):format(move.name,slot.pp,data:pp(slot))
-      rows[6+i]=moves[i]
-    end
-    cursor=choose(g,g.battle:label(mon),rows,cursor)
-    if not cursor then return end
-    if cursor>6 then
-      local i=cursor-6
-      local move=data:move(mon.moves[i].id)
-      local power=move.power>0 and move.power or "--"
-      local accuracy=(move.accuracy>0 and move.accuracy<=100) and move.accuracy or "--"
-      g:say(("%s  %s\nPower %s  Accuracy %s\n%s"):format(move.name,move.typeName,
-        power,accuracy,text:get(202,move.id):gsub("\n"," ")))
-      if #moves>1 and g:ask("Switch the move order?") then
-        local other=choose(g,"Switch with which move?",moves,i)
-        if other and other~=i then mon.moves[i],mon.moves[other]=mon.moves[other],mon.moves[i] end
-      end
-    elseif cursor==5 and ability>0 then
-      g:say(text:get(182,ability).."\n"..text:get(183,ability))
-    else
-      g:say(species.name.."   "..types..(nature and ("   "..nature) or "")
-        .."\nAbility   "..text:get(182,ability).."\nItem   "..held)
-    end
+function Summary.release() end
+
+-- Overlay 131 0x021d5bac
+local function neighbor(s,step)
+  local i=s.index+step
+  while s.list[i] do
+    local mon=s.list[i]
+    if (s.page==0 or not mon.egg) and (s.page~=2 or #Ribbons.held(mon)>0) then return i end
+    i=i+step
   end
+end
+
+local function show(s,index)
+  s.index,s.mon=index,s.list[index]
+  s.ribbons=not s.mon.egg and Ribbons.held(s.mon) or {}
+  s.select,s.ribbon,s.scroll,s.back=nil,nil,0,nil
+end
+
+local function switch(g,step)
+  local s=g.service
+  local index=neighbor(s,step)
+  if not index then return end
+  show(s,index)
+  s.pressed=step<0 and "up" or "down"
+  s.pressedAt=g.time
+  g.audio:effect(0x664)
+end
+
+local function turn(g,page)
+  local s=g.service
+  if page==s.page or page<0 or s.mon.egg or page>(#s.ribbons>0 and 2 or 1) then return end
+  s.page,s.ribbon,s.scroll=page,nil,0
+  g.audio:effect(0x665)
+end
+
+local function leave(g,result)
+  g.audio:effect(result=="close" and 0x556 or 0x551)
+  return g:resume(result)
+end
+
+local function register(g)
+  local s=g.service
+  Ready.toggle(g.player,Ready.summary+s.page)
+  g.audio:effect(0x646)
+end
+
+-- Overlay 131 0x021db3f0
+local function step(g,s,by)
+  local at=s.select.index
+  local count=s.learn and 5 or 4
+  repeat at=(at-1+by)%count+1 until at==5 or s.mon.moves[at]
+  s.select.index=at
+  g.audio:effect(0x548)
+end
+
+local function cancel(g)
+  local s=g.service
+  g.audio:effect(0x551)
+  if s.select.picked then s.select.picked=nil
+  else s.select=nil end
+end
+
+-- Overlay 131 0x021da998
+local function choose(g)
+  local s=g.service
+  local at,from=s.select.index,s.select.picked
+  if s.fixed then return end
+  if not from then s.select.picked,s.select.since=at,g.time
+  else
+    local moves=s.mon.moves
+    moves[from],moves[at]=moves[at],moves[from]
+    s.select.picked=nil
+  end
+  g.audio:effect(0x54c)
+end
+
+-- Overlay 131 0x021daee4
+local function forget(g,key)
+  local s=g.service
+  local select=s.select
+  if key=="b" then
+    g.audio:effect(0x551)
+    if not s.asking then return g:resume() end
+    select.index,s.asking,select.picked=select.picked,nil,nil
+  elseif s.asking then
+    if key=="a" then
+      g.audio:effect(0x54c)
+      return g:resume(select.picked)
+    end
+  elseif key=="up" or key=="down" then
+    s.warned=nil
+    step(g,s,key=="up" and -1 or 1)
+  elseif key=="a" then
+    if select.index==5 then
+      g.audio:effect(0x54c)
+      return g:resume()
+    end
+    if Progression.hidden(g.battle.data,s.mon.moves[select.index].id) then
+      s.warned=true
+      return g.audio:effect(0x54d)
+    end
+    g.audio:effect(0x54c)
+    s.asking,select.picked,select.index,select.since=true,select.index,5,g.time
+  end
+end
+
+local function scroll(s,by) s.scroll=max(0,min(max(0,24*(#s.ribbons-6)),s.scroll+by)) end
+
+-- Overlay 131 0x021d8ad0
+local function ribbon(g,s,key)
+  if key=="b" then
+    s.ribbon=nil
+    return g.audio:effect(0x551)
+  end
+  local at=s.ribbon+(key=="up" and -1 or key=="down" and 1 or 0)
+  if key~="up" and key~="down" or not s.ribbons[at] then return end
+  s.ribbon=at
+  local y=24*(at-1)+8-s.scroll
+  if y>128 then scroll(s,y-128) elseif y<8 then scroll(s,y-8) end
+  g.audio:effect(0x548)
+end
+
+function Summary.press(g,key)
+  local s=g.service
+  if key=="select" and not g.dualScreen then
+    s.reading=not s.reading
+    return g.audio:effect(0x54c)
+  end
+  if s.learn then return forget(g,key) end
+  if s.select then
+    if key=="b" then return cancel(g) end
+    if key=="up" or key=="down" then return step(g,s,key=="up" and -1 or 1) end
+    if key=="a" then return choose(g) end
+    return
+  end
+  if s.ribbon then return ribbon(g,s,key) end
+  if key=="b" then return leave(g)
+  elseif key=="start" then if s.ready then return leave(g,"close") end
+  elseif key=="y" then if s.ready then register(g) end
+  elseif key=="up" then switch(g,-1)
+  elseif key=="down" then switch(g,1)
+  elseif key=="left" then turn(g,s.page-1)
+  elseif key=="right" then turn(g,s.page+1)
+  elseif key=="a" and s.page==1 then
+    s.select={index=1}
+    g.audio:effect(0x54c)
+  elseif key=="a" and s.page==2 then
+    s.ribbon=floor((s.scroll+23)/24)+1
+    g.audio:effect(0x54c)
+  end
+end
+
+-- Overlay 131 0x021dba14
+local function panel(s,x,y)
+  if x<8 or x>=144 then return end
+  for i=1,s.learn and 5 or 4 do
+    local top=i==5 and 160 or 32*i-16
+    if y>=top and y<top+32 and (i==5 or s.mon.moves[i]) then return i end
+  end
+end
+
+local function touchMove(g,s,x,y)
+  local at=panel(s,x,y)
+  if not at then return end
+  if s.learn then
+    if s.asking then
+      if at==5 then return forget(g,"a") end
+      return
+    end
+    s.select.index,s.warned=at,nil
+    return forget(g,"a")
+  end
+  g.audio:effect(0x54c)
+  s.select=s.select or {}
+  local from=s.select.picked
+  s.select.index=at
+  if from then return choose(g) end
+  if not s.fixed then s.held={from=at,y=y} end
+end
+
+function Summary.tap(g,x,y)
+  local s=g.service
+  if s.reading then
+    s.reading=nil
+    return
+  end
+  if y>=168 and not s.learn then
+    if x<120 then
+      if not s.select and not s.ribbon then turn(g,floor(x/40)) end
+    elseif x>=232 then return Summary.press(g,"b")
+    elseif s.select or s.ribbon then return
+    elseif x<144 then return Summary.press(g,"y")
+    elseif x<168 then return Summary.press(g,"up")
+    elseif x<192 then return Summary.press(g,"down")
+    elseif x>=200 and x<224 then return Summary.press(g,"start") end
+    return
+  end
+  if s.learn and y>=168 and x>=232 then return forget(g,"b") end
+  if (s.page==1 or s.learn) and x<144 then return touchMove(g,s,x,y) end
+  if s.page==2 and x>=8 and x<144 then
+    s.rolling={y=y,from=s.scroll}
+    local at=floor((y-8+s.scroll)/24)+1
+    if s.ribbons[at] and at~=s.ribbon then
+      s.ribbon=at
+      g.audio:effect(0x54c)
+    end
+    return
+  end
+  if g.dualScreen and not s.select and x>=160 and y<152 then s.rub=true return end
+  if not g.dualScreen and not s.learn and x>=152 and y>=32 and y<128 then return Summary.press(g,"select") end
+end
+
+function Summary.drag(g,x,y)
+  local s=g.service
+  if s.rub then
+    if x<160 or y>=152 then s.rub,s.back=nil,not s.back end
+    return
+  end
+  if s.rolling then
+    s.scroll=s.rolling.from
+    return scroll(s,s.rolling.y-y)
+  end
+  if not s.held or not s.select then return end
+  if abs(y-s.held.y)>8 then s.select.picked=s.held.from end
+  if s.select.picked then s.select.index=panel(s,x,y) or s.select.index end
+end
+
+function Summary.lift(g)
+  local s=g.service
+  s.rolling,s.rub=nil,nil
+  if not s.held then return end
+  s.held=nil
+  if s.select and s.select.picked then return choose(g) end
+end
+
+local function begin(g,s)
+  if not pcall(g.cart.archive,g.cart,View.path) then
+    g:say(missing)
+    return
+  end
+  function s.more(by) return neighbor(s,by)~=nil end
+  show(s,s.index)
+  if s.learn then s.select={index=5} end
+  return Services.open(g,Summary,s)
+end
+
+-- opts.list and opts.index let Up and Down change the Pokémon. opts.ready
+-- shows the Ready box and the cross, which returns "close". opts.fixed
+-- keeps the order of the moves. Returns the last index shown as well.
+function Summary.open(g,mon,opts)
+  if not mon then return end
+  opts=opts or {}
+  local s={list=opts.list or {mon},index=opts.list and opts.index or 1,page=opts.page or 0,
+    ready=opts.ready,fixed=opts.fixed}
+  if s.page>0 and mon.egg or s.page==2 and #Ribbons.held(mon)==0 then s.page=0 end
+  local result=begin(g,s)
+  return result,s.index
+end
+
+-- Asks which move to forget for the move numbered learn. Returns its slot,
+-- or nothing when the player keeps the old ones.
+function Summary.pick(g,mon,learn)
+  local s={list={mon},index=1,page=1,learn=learn}
+  return begin(g,s)
 end
 
 return Summary

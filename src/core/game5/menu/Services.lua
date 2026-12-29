@@ -86,12 +86,15 @@ function Services.draw(g)
 end
 
 function Services.move(g,mon,info)
+  if info.machine then
+    return require("src.core.game5.menu.Summary").pick(g,mon,info.machine)
+  end
   local rows={}
   for i,move in ipairs(mon.moves) do
     local spec=g.battle:move(move.id)
     rows[i]=spec.name.."   "..move.pp.." / "..g.battle.data:pp(move)
   end
-  return choose(g,(Inventory.say(g,info.machine and 39 or info.ppUps and 22 or 21):gsub("\n"," ")),rows)
+  return choose(g,(Inventory.say(g,info.ppUps and 22 or 21):gsub("\n"," ")),rows)
 end
 
 function Services.fly(g)
@@ -143,6 +146,7 @@ function Services.party(g,index,switchPage)
       if Moves.known[move.id] and move.id~=19 then add(g.battle:move(move.id).name,nil,move.id) end
     end
   end
+  if mon.egg then add("Summary","SUMMARY") end
   local custom=DSMenus.party(g,native,mon,function(move) return move==19 or Moves.known[move] end)
   if custom then
     rows={}
@@ -154,7 +158,7 @@ function Services.party(g,index,switchPage)
   if picked.onSelect then return picked.onSelect(mon,g) end
   if picked.move then return Moves.use(g,picked.move,mon,switchPage) end
   local row=picked.native or picked
-  if row.action=="SUMMARY" then return require("src.core.game5.menu.Summary").open(g,mon) end
+  if row.action=="SUMMARY" then return require("src.core.game5.menu.Summary").open(g,mon,{list=p.party,index=index,ready=true}) end
   if row.action=="MAIL" then return require("src.core.game5.menu.Mail").held(g,mon) end
   local action=row.place
   if action==1 then
@@ -191,7 +195,12 @@ function Services.pc(g)
     local from=option==1 and 0 or pickBox(g)
     local i=from and pickMon(g,from)
     if i and option==5 then
-      require("src.core.game5.menu.Summary").open(g,p.boxes[from][i])
+      local list,at={},nil
+      for slot=1,Storage.slots do
+        if p.boxes[from][slot] then list[#list+1]=p.boxes[from][slot] end
+        if slot==i then at=#list end
+      end
+      require("src.core.game5.menu.Summary").open(g,list[at],{list=list,index=at})
     elseif i then
       local to,j
       if option==2 then to,j=0,#p.party+1

@@ -45,17 +45,18 @@ first.pp=2
 menu(1)
 press("select")
 choose("Summary")
-T.check(g.service.rows[1]:find("Grass") and g.service.rows[2]:find("HP"),"type and HP")
-T.check(g.service.rows[5]:find("Overgrow") and g.service.rows[6]:find("None"),"ability and item")
-T.check(g.service.rows[7]:find("2/20 PP"),"remaining PP")
+local Summary=require("src.core.game5.menu.Summary")
+T.check(g.service.screen==Summary and g.service.mon==mon and g.service.page==0,"Summary opens on the info page")
 press("right","a")
-T.check(g.message:find(b:move(first.id).name) and g.message:find("Power"),"move detail")
-T.eq(mon.moves[1],first,"decline preserves order")
-g.answer=true
+T.check(g.service.page==1 and g.service.select.index==1,"A on the moves page selects a move")
 press("a","b")
-T.eq(mon.moves[1],first,"cancel second selection")
+T.check(mon.moves[1]==first and g.service.select and not g.service.select.picked,"B lets go of the picked move")
+press("a","a")
+T.check(mon.moves[1]==first and not g.service.select.picked,"picking the same move again changes nothing")
 press("a","down","a")
 T.check(mon.moves[2]==first and mon.moves[1]==second and mon.moves[2].pp==2,"swap entire move slots")
+press("b")
+T.check(g.service and not g.service.select,"B leaves the move list first")
 press("b")
 T.check(not g.script and g.mode=="field","summary returns to field")
 
@@ -65,8 +66,8 @@ press("a","a")
 T.check(p.boxes[1][1]==mon and p.party[1]==other,"deposit the selected Pokémon")
 choose("Summary")
 press("a","a")
-T.check(g.service.rows[8]:find("2/20 PP"),"boxed summary reads stored move order")
-press("right","a","down","a","b")
+T.eq(g.service.mon,mon,"boxed summary shows the stored Pokémon")
+press("right","a","a","down","a","b","b")
 T.check(p.boxes[1][1].moves[1]==first and p.party[1]==other,"reorder in box without withdrawing")
 choose("Withdraw")
 press("a","a","b")
@@ -257,17 +258,55 @@ mon.moves={{id=489,pp=17},{id=348,pp=12}} -- Coil (0 power, 0 acc), Leaf Blade
 menu(1)
 press("right","select")
 choose("Summary")
-T.check(g.service.rows[1]:find("PAR") and not g.service.rows[1]:find(" $"),"status shown without trailing space")
-T.check(g.service.rows[6]:find("Adamant"),"nature shown on page 1")
-View.tap(g,140,178) -- Next button from index 1 -> 7
-T.eq(g.service.index,7,"Next tap jumps to moves page")
-View.tap(g,100,30) -- Tap first move (Coil)
-T.check(g.message:find("Power %-%-") and g.message:find("Accuracy %-%-"),"status move uses -- for 0 power/accuracy")
-View.tap(g,40,178) -- Prev button from index 7 -> 1
-T.eq(g.service.index,1,"Prev tap returns to stats page")
-press("down","down","down","down","a")
-T.check(g.message:find("Overgrow") and g.message:find("Grass"),"ability detail popup")
-View.tap(g,220,178) -- Back button
+local words
+local quiet=function() end
+g.summaryArt=setmetatable({footer={},colors=setmetatable({},{__index=function() return {r=0,g=0,b=0} end})},
+  {__index=function() return quiet end})
+local transform={}
+function transform:setMatrix() return self end
+love.math.newTransform=love.math.newTransform or function() return transform end
+love.graphics.newShader=love.graphics.newShader or quiet
+love.graphics.setShader=love.graphics.setShader or quiet
+love.graphics.applyTransform=love.graphics.applyTransform or quiet
+local function shown()
+  words={}
+  b.sprite=quiet
+  local ready=g.service.ready
+  g.service.ready=nil
+  local draw=g.font.draw
+  g.font.draw=function(_,text) words[#words+1]=tostring(text) end
+  Summary.draw(g)
+  Summary.upper(g)
+  g.font.draw,b.sprite,g.service.ready=draw,nil,ready
+  words=table.concat(words,"\n")
+end
+shown()
+T.check(words:find("Adamant",1,true) and words:find("nature",1,true),"nature on the info page")
+View.tap(g,60,178)
+T.eq(g.service.page,1,"the second tab opens the moves page")
+shown()
+T.check(words:find("Coil",1,true) and words:find("Overgrow",1,true),"moves and Ability on the moves page")
+View.tap(g,60,24)
+shown()
+T.check(g.service.select.index==1 and words:find("%-%-\n[^\n]*%-%-\n"),"status move uses -- for 0 power/accuracy")
+Summary.drag(g,60,60)
+T.eq(g.service.select.index,2,"the stylus carries the move")
+g:touchreleased(1,0,0)
+T.check(mon.moves[1].id==348 and mon.moves[2].id==489 and mon.moves[2].pp==17,"letting go swaps the moves")
+View.tap(g,240,178)
+T.check(g.service and not g.service.select,"the arrow leaves the move list")
+View.tap(g,20,178)
+T.eq(g.service.page,0,"the first tab returns to the info page")
+View.tap(g,156,178)
+T.eq(g.service.mon,other,"the up arrow shows the Pokémon before")
+View.tap(g,156,178)
+T.eq(g.service.mon,other,"it stops at the first Pokémon")
+View.tap(g,180,178)
+T.eq(g.service.mon,mon,"the down arrow shows the next Pokémon")
+p.ready={}
+View.tap(g,130,178)
+T.eq(p.ready[1],7,"the box puts the page on the Ready list")
+View.tap(g,240,178)
 T.eq(g.mode,"field","Back tap closes Summary")
 
 -- Fainted status displays FNT in Summary, and boxed Egg is safe in PC Summary.
@@ -276,12 +315,16 @@ p.boxes[1]={[2]={id=495,level=1,exp=0,iv=0,hp=0,maxHp=12,moves={{id=33,pp=35}},e
 g:event(require("src.core.game5.menu.Services").pc)
 choose("Summary")
 press("a","down","a")
-T.check(g.message:find("Egg"),"boxed Egg summary prints hatch message safely")
-press("b")
+T.check(g.service.mon.egg and g.service.page==0,"boxed Egg opens its own page")
+press("right")
+T.eq(g.service.page,0,"an Egg has one page")
+shown()
+T.check(words:find("Egg Watch",1,true),"boxed Egg shows the Egg Watch")
+press("b","b")
 menu(1)
 press("select")
 choose("Summary")
-T.check(g.service.rows[1]:find("FNT"),"fainted Pokémon shows FNT in Summary")
+T.eq(g.service.mon,other,"a fainted Pokémon has a Summary")
 press("b")
 other.hp=other.maxHp
 
@@ -344,8 +387,10 @@ g.answer=true
 menu(1)
 press("right","select")
 choose("Summary")
-T.check(g.service.rows[7]:find("6/24 PP") and g.service.rows[8]:find("21/24 PP"),"Summary shows PP-Up boosted max PP")
-press("right","a","down","a","b")
+press("right")
+shown()
+T.check(words:find("6\n/\n24",1,true) and words:find("21\n/\n24",1,true),"Summary shows PP-Up boosted max PP")
+press("a","a","down","a","b","b")
 T.check(mon.moves[1].id==348 and mon.moves[1].pp==21 and mon.moves[1].ppUps==3,"party reorder preserves PP Max slot")
 T.check(mon.moves[2].id==21 and mon.moves[2].pp==6 and mon.moves[2].ppUps==1,"party reorder preserves PP Up slot")
 p.boxes[1]={}
@@ -353,8 +398,10 @@ assert(Storage.move(p,0,2,1,1))
 g:event(require("src.core.game5.menu.Services").pc)
 choose("Summary")
 press("a","a")
-T.check(g.service.rows[7]:find("21/24 PP") and g.service.rows[8]:find("6/24 PP"),"boxed Summary shows PP-Up boosted max PP")
-press("right","a","down","a","b")
+press("right")
+shown()
+T.check(words:find("21\n/\n24",1,true) and words:find("6\n/\n24",1,true),"boxed Summary shows PP-Up boosted max PP")
+press("a","a","down","a","b","b")
 T.check(p.boxes[1][1].moves[1].id==21 and p.boxes[1][1].moves[1].ppUps==1,"box reorder preserves PP Up slot")
 choose("Withdraw")
 press("a","a","b")
@@ -363,5 +410,22 @@ assert(Persistence.write(g,"slot2"))
 local reloaded=assert(Persistence.read(g,"slot2"))
 T.same(reloaded.party[#reloaded.party].moves,mon.moves,"reordered PP Up moves survive reload")
 g.answer=false
+
+mon.moves={{id=15,pp=30},{id=33,pp=35},{id=45,pp=40},{id=75,pp=25}}
+local answer
+g:event(function() answer={Summary.pick(g,mon,348)} end)
+press("up")
+T.eq(g.service.select.index,4,"the new move sits below the old four")
+press("up","up","up","a")
+T.check(g.service.warned and not g.service.asking,"an HM move can't be picked")
+press("down","a")
+T.check(g.service.asking and g.service.select.picked==2,"FORGET asks once more")
+press("b")
+T.check(not g.service.asking and g.service.select.index==2,"B goes back to the moves")
+press("a","a")
+T.check(answer[1]==2 and not g.script,"the picked slot comes back")
+g:event(function() answer={Summary.pick(g,mon,348)} end)
+press("a")
+T.eq(answer[1],nil,"picking the new move keeps the old ones")
 
 T.finish()

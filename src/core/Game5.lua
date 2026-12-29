@@ -1164,12 +1164,18 @@ local function drag(self,x,y)
   if sx then screen.drag(self,sx/2,sy/2) end
 end
 
+local function lift(self)
+  local screen=self.mode=="services" and self.service and self.service.screen
+  if screen and screen.lift then screen.lift(self) end
+end
+
 function Game5:touchmoved(id,x,y)
   if self.touchControls and self.touchControls:touchmoved(id,x,y) then return end
   drag(self,x,y)
 end
 function Game5:touchreleased(id,x,y)
   if self.touchControls then self.touchControls:touchreleased(id,x,y) end
+  lift(self)
 end
 function Game5:mousepressed(x,y,button,istouch)
   if button==1 and not istouch then self:pointer(x,y) end
@@ -1233,7 +1239,9 @@ end
 function Game5:mousemoved(x,y)
   if love.mouse.isDown(1) then drag(self,x,y) end
 end
-function Game5:mousereleased() end
+function Game5:mousereleased(_,_,button)
+  if button==1 then lift(self) end
+end
 
 function Game5:focus(f)
   if self.done then return end
