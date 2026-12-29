@@ -255,18 +255,6 @@ function DSHooks.evolved(game, mon, from, via)
   Runtime.emit("pokemon.evolved", { mon = mon, fromSpecies = from, toSpecies = kindOf(mon), via = via })
 end
 
-function DSHooks.evolves(game, mon, method, param, target, trigger, check)
-  if not (live(game) and Runtime.wantsHook("evolution.check")) then return check() end
-  local rules = DSRecords.rules(generation(game))
-  local name = rules.evolutions[method] or method
-  local row = { method = name, methodId = method, param = param,
-    species = named(game, "species", target), speciesId = target }
-  if rules.evolutionItems[name] then row.item = named(game, "item", param)
-  elseif type(name) == "string" and name:find("^EVO_LEVEL") then row.level = param end
-  return Runtime.call("evolution.check", function() return check() end, game, mon, row,
-    { kind = trigger }) == true
-end
-
 function DSHooks.trainerParty(game, class, id, party)
   if not (live(game) and Runtime.wantsHook("trainer.party")) then return party end
   local out = Runtime.call("trainer.party", function(_, _, list) return list end, class, id, party)

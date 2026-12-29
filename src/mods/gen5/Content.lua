@@ -164,7 +164,8 @@ Content.moves = { count = 559, lists = {},
       ctx:put(moves, number, data)
     end } }
 
-Content.items = { count = 626, lists = {}, order = { "name", "description", "price" }, required = { "name", "price" },
+Content.items = { count = 626, lists = {}, order = { "name", "description", "price", "effect" },
+  clear = { effect = false }, required = { "name", "price" },
   read = function(ctx, number)
     local id = ctx:id("item", number)
     if not id then return nil end
@@ -180,7 +181,7 @@ Content.items = { count = 626, lists = {}, order = { "name", "description", "pri
     end
     return out
   end,
-  write = { name = DSContent.text(54), description = DSContent.text(53),
+  write = { name = DSContent.text(54), description = DSContent.text(53), effect = DSContent.itemEffect,
     price = function(ctx, number, value)
       whole(value, 0, 655350, "price")
       if value % 10 ~= 0 then refuse("Black counts prices in tens") end
@@ -301,6 +302,7 @@ function Content.text.ids(ctx)
   return out
 end
 
+function Content.isBall(number) return require("src.core.game5.battle.Balls").valid(number) end
 function Content.refresh(game)
   game.cart.items = nil
   local data = game.battle.data
