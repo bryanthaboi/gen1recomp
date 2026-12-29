@@ -6,6 +6,7 @@ local RailCamera=require("src.core.game5.field.RailCamera")
 local RailRoute=require("src.core.game5.field.RailRoute")
 local StoneView=require("src.core.game5.field.StoneView")
 local Effects=require("src.core.game5.field.Effects")
+local Winter=require("src.core.game5.field.Winter")
 local Rails=require("src.core.game5.field.Rails")
 local steps = {{"up",0,-1},{"down",0,1},{"left",-1,0},{"right",1,0}}
 local floor = math.floor
@@ -14,6 +15,10 @@ local function camera(g)
   local p,m = g.player,g.motion
   local t = m and 1-m.elapsed/m.duration or 0
   local x,y = p.x+(m and t*m.x or 0),p.y+(m and t*m.y or 0)
+  if Winter.uses(p) then
+    local cx,cy,k,s,c,inv=g.field:camera(p,x,y)
+    return cx,cy,k,s,c,inv,Winter.focus(g.field,p,x,y)
+  end
   return g.field:camera(p,x,y)
 end
 
@@ -26,7 +31,7 @@ function Route.project(g,x,y,h,rail,upper)
     if cam then return RailCamera.project(cam,rail,x,y,h) end
     return
   end
-  local cx,cy,k,s,c,inv = camera(g)
+  local cx,cy,k,s,c,inv,winter = camera(g)
   local z = (y-cy)*16
   if g.player.map=="zone:155" then
     if upper==nil and x==g.player.x and y==g.player.y then upper=g.player.upper end
@@ -37,6 +42,8 @@ function Route.project(g,x,y,h,rail,upper)
   elseif g.player.map=="zone:108" then
     local height=require("src.core.game5.field.CannonView").height
     h=(h or 0)+height(g.field,g.player,x,y)-height(g.field,g.player,g.player.x,g.player.y)
+  elseif Winter.uses(g.player) then
+    h=(h or 0)+Winter.height(g.field,g.player,x,y)-winter
   elseif StoneView.uses(g.player) then
     h=(h or 0)+StoneView.height(g.field,g.player,x,y)
       -StoneView.height(g.field,g.player,g.player.x,g.player.y)
@@ -56,7 +63,7 @@ function Route.unproject(g,x,y)
     if hit then return hit.x,hit.y,hit.rail end
     return
   end
-  local cx,cy,k,s,c,inv = camera(g)
+  local cx,cy,k,s,c,inv,winter = camera(g)
   local h = (y-96)/k
   local d = s+h*c*inv
   if d<=0 then return end
@@ -96,6 +103,8 @@ function Route.unproject(g,x,y)
       if Effects.roof(g.field,g.player,gx,gy)==h then return gx,gy end
     end
     return at(80-focus)
+  elseif Winter.uses(g.player) then
+    return Winter.pick(g.field,g.player,winter,at)
   end
   return at(0)
 end

@@ -106,6 +106,12 @@ shortcut directly from source and packaged builds.
   the exit scene preserved the sixth badge and story progress.
   Prepared checks covered flight timing, a single landing while
   holding a direction and save protection if cannon data is unavailable.
+* **Twist Mountain in winter.** From the sixth Gym exit, the player
+  won the rival battle, crossed the snowy courtyard and reached
+  Icirrus City. A quick save and reload after healing restored the
+  player outside the Pokémon Center. Separate December 31 to January 1
+  checks verified Continue on the mountain, a walkable return path
+  and the change to spring when entering the Center.
 * **Battle presentation, formations and offline activities.** Targeted
   LuaJIT and LÖVE checks verified form, gender and shiny Pokémon sprites
   (`60` distinct form blocks in `a/0/0/4`), trainer portraits (`0..94`
@@ -139,9 +145,10 @@ shortcut directly from source and packaged builds.
 
 ## Known limits and remaining gaps
 
-* **Campaign frontier.** The verified route ends in Mistralton City
-  after leaving the sixth Gym. Later badges, the Pokémon League,
-  both credits sequences and postgame remain unverified.
+* **Campaign frontier.** The verified route ends outside the Icirrus
+  Pokémon Center after a winter crossing. Other seasons on Twist
+  Mountain, later badges, the Pokémon League, both credits sequences
+  and postgame remain unverified.
 * **Raw `.sav` files.** Existing 512 KiB cartridge `.sav` files are not
   imported, converted or exported; Black preserves existing files
   untouched.

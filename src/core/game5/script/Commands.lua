@@ -126,7 +126,9 @@ local function actorMessage(s,variant)
   assert(bank==0x400,"unsupported message bank selector")
   if variant then
     local other=s:value()
-    if variant=="gender" and s.g.player.gender=="girl" then id=other end
+    -- In the edition handler (+0x28f74) the third value is passed
+    -- to the dialogue routine. Black uses the second line of the pair.
+    if variant=="edition" or s.g.player.gender=="girl" then id=other end
   end
   s:word() -- speaker actor
   local position=s:word()
@@ -159,7 +161,8 @@ end
 C[0x3b] = function(s) s:word() close(s) end
 C[0x47] = function(s)
   local dest=s:word()
-  s:write(dest,s.g:ask(assert(s.prompt,"choice without prompt")) and 0 or 1)
+  local prompt=assert(s.prompt,"choice without prompt")
+  s:write(dest,s.g:ask(prompt) and 0 or 1)
   s.prompt=nil
 end
 C[0x4c] = function(s) s.slots[s:byte()]=s.g.player.name end
@@ -168,6 +171,12 @@ C[0x50] = function(s)
   local key,id=s:byte(),s:value()
   local machine=require("src.core.game5.Inventory").info(s.g.cart,id).machine
   s.slots[key]=s.g.battle.data:move(assert(machine,"missing machine")).name
+end
+-- 0x0201ee84 reads species (field 5) from the selected party member.
+C[0x53] = function(s)
+  local key,index=s:byte(),s:value()
+  local mon=assert(s.g.player.party[index+1],"missing party member")
+  s.slots[key]=s.g.battle:name(mon.id,mon.form)
 end
 C[0x56] = function(s) s.slots[s:byte()]=s.g.text:get(199,s:value()) end
 C[0x57] = function(s) s.slots[s:byte()]=s.g.battle:name(s:value()) end
@@ -362,6 +371,12 @@ C[0x10d]=function(s)
     end
   end
   s:write(dest,#party)
+end
+C[0xfc]=function(s)
+  local dest,index=s:word(),s:value()
+  local mon=s.g.player.party[index+1]
+  if not mon or mon.egg then return s:write(dest,0) end
+  s:write(dest,mon.friendship or s.g.battle.data:personal(mon.id,mon.form).friendship)
 end
 C[0xfe]=function(s)
   local dest,index=s:word(),s:value()

@@ -8,6 +8,13 @@ local function state(p)
   return p.services
 end
 
+-- Snow changes the routes through the mountain and the city. Keep their
+-- connecting rooms together so a detour cannot close the return path.
+local snowRoute={
+  ["zone:199"]=true,["zone:200"]=true,["zone:201"]=true,["zone:202"]=true,
+  ["zone:203"]=true,["zone:204"]=true,["zone:113"]=true,
+}
+
 local function clock(p,now)
   local s=state(p)
   local c=p.clock
@@ -17,7 +24,14 @@ local function clock(p,now)
   local day=date.year*1000+date.yday
   local month=date.year*12+date.month
   if s.day~=day then s.day,s.claimed=day,{} end
-  if not p.season or s.month and s.month~=month then p.season=(date.month-1)%4+1 end
+  if not p.season or s.month and s.month~=month then
+    local season=(date.month-1)%4+1
+    if p.season and p.season~=season and (p.season==4 or season==4) and snowRoute[p.map] then
+      -- Leave the season change pending until exit, including across saves.
+      -- The calendar and the daily reward reset above keep advancing.
+      month=s.month
+    else p.season=season end
+  end
   c.last,s.month=timestamp,month
   return s
 end

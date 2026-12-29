@@ -131,10 +131,14 @@ end
 function Field:cell(p,cx,cy)
   local z = self:zone(p.map)
   if not z then return end
-  local index,owner = Maps.cell(z,cx,cy)
+  local index,owner = Maps.cell(z,cx,cy,p.season)
   if not index then return end
   if p.map=="bedroom" and ((p.stage or 0)>0 or self.messy) then index=633 end
   return index,owner
+end
+
+function Field:gridCell(p,x,y)
+  return self:cell(p,floor(x/32),floor(y/32))
 end
 
 function Field:room(p)

@@ -132,6 +132,19 @@ do
   bad:event(Story.warp,{map="zone:7",x=5,y=6,dir="up"})
   bad:finish()
   T.check(p.upper and p.map=="zone:155","upper warp rollback")
+  p.map,p.x,p.y,p.upper="zone:200",4,60,nil
+  p.season,bad.season,p.services.month=4,4,12
+  local place=bad.place
+  function bad:place(target)
+    place(self,target)
+    if target.map=="zone:198" then
+      p.season,self.season,p.services.month,p.services.day=1,1,13,367
+    end
+  end
+  bad:event(Story.warp,{map="zone:198",x=140,y=203,dir="down"})
+  bad:finish()
+  T.check(bad.scriptError and p.map=="zone:200" and p.season==4 and bad.season==4
+    and p.services.month==12 and p.services.day==367,"failed exit retains winter and new day")
 end
 
 do
@@ -776,6 +789,34 @@ if path then
     T.eq(game.scriptError,nil,"sixth Gym exit")
     T.check(p.map=="zone:107" and p.vars[0x4099]==3 and p.flags[804],"rival departure")
     T.eq(named,504,"first able member")
+  end
+  do
+    -- Prepared winter arrivals. Terrain traversal is covered separately.
+    local game=session()
+    local p=game.player
+    p.season,game.season=4,4
+    p.vars[0x40b4],p.vars[0x4099]=1,3
+    p.flags[581],p.flags[687]=true,true
+    p.party={{id=495,hp=0},{id=504,hp=10,nickname="Test",friendship=70}}
+    function game:fight(_,opts)
+      T.eq(opts.trainerId,539,"mountain rival")
+      return "win"
+    end
+    for _,pos in ipairs({{198,144,208,"up"},{200,4,52,"up"},{202,52,13,"right"}}) do
+      p.map,p.x,p.y,p.dir="zone:"..pos[1],pos[2],pos[3],pos[4]
+      T.check(Story.step(game),"mountain trigger")
+      game:finish()
+      T.eq(game.scriptError,nil,"mountain script "..pos[1])
+    end
+    T.check(p.vars[0x40b4]==2 and p.flags[658] and p.vars[0x4096]==1 and p.vars[0x40bb]==1,
+      "mountain events complete")
+    p.x,p.y,p.dir=60,14,"right"
+    game:event(Story.warp,assert(field:tile(p,61,14)))
+    game:finish(true)
+    T.check(not game.scriptError and p.map=="zone:113" and p.vars[0x4097]==2 and p.flags[579],
+      game.scriptError or "winter city arrival")
+    T.check(table.concat(game.lines,","):find("118.0,118.1,118.3,118.4,118.7",1,true),
+      "first able member friendship threshold and edition")
   end
   for i=1,6 do
     local game=session()

@@ -37,13 +37,19 @@ local function matrix(field,id)
   return m
 end
 
-function Maps.cell(z,cx,cy)
-  local m = z.matrix
+-- Icirrus shares the outdoor matrix. The winter05_06, winter06_06 and
+-- winter05_05 models replace just the matching city cells. Twist Mountain
+-- instead has a complete second matrix of winter0701 blocks.
+local winterCity = {[64]=194,[65]=195,[66]=196}
+function Maps.cell(z,cx,cy,season)
+  local m = season==4 and z.winter or z.matrix
   if cx<0 or cy<0 or cx>=m.width or cy>=m.height then return end
   local offset = (cx+cy*m.width)*4
   local id = m.r.u32(8+offset)
   if id==0xffffffff then return end
-  return id,m.owners and m.r.u32(m.owners+offset) or z.id
+  local owner=m.owners and m.r.u32(m.owners+offset) or z.id
+  if season==4 and owner==113 then id=winterCity[id] or id end
+  return id,owner
 end
 
 -- The log model spans six tiles on the second collision plane. Derive
@@ -141,6 +147,7 @@ function Maps.zone(field,id)
     encounter=encounter~=65535 and encounter or nil,events=h.u16(base+22),
     x=h.u32(base+36),y=h.u32(base+44),
     actors={},list={},warps={},signs={},triggers={},stages={}}
+  if id==199 then z.winter=matrix(field,193) end
   for season=1,4 do z.songs[season]=h.u16(base+10+2*season) end
   local r = Binary.reader(field.cart:member("a/1/2/5",z.events))
   local length = 4+r.u8(4)*20+r.u8(5)*36+r.u8(6)*20+r.u8(7)*22

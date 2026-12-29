@@ -342,11 +342,18 @@ function Story.warp(g, target)
   if p.stage==0 then return say(g,430,8) end
   if p.stage>=5 and (p.map:match("^zone:") or target.map:match("^zone:")) then
     local before={map=p.map,x=p.x,y=p.y,dir=p.dir,rail=p.rail,upper=p.upper,liftHeight=p.liftHeight}
+    local season,display,month=p.season,g.season,p.services and p.services.month
     if target.seamless then g:place(target) else changeRoom(g,target) end
     local ok,err=Script.enter(g,g.field:zone(p.map),before.map~=p.map)
     g.scriptError=err
     if not ok then
+      -- A visit can apply a pending thaw before running the new script.
+      -- Keep the previous terrain and pending month on a failed transfer.
+      p.season,g.season=season,display
+      if p.services then p.services.month=month end
       g:place(before)
+      p.season,g.season=season,display
+      if p.services then p.services.month=month end
       g:say(err)
     end
     return

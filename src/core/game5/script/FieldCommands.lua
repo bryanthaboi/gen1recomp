@@ -38,6 +38,13 @@ end
 
 return function(C)
   C[0x65]=animate
+  C[0x7b]=function(s)
+    local id,x,height,y=s:value(),s:value(),s:value(),s:value()
+    assert(s.zone.id==198 and s.entry==2 and id==1 and x==142 and height==0 and y==206,
+      "unsupported actor jump")
+    Scenes.field(s.g,{script=s.r,commands={{id=id,jump=true,x=x,y=y}}})
+    commit(s,id)
+  end
   C[0x69]=function(s)
     local x,y,dir,id,model,height=s:value(),s:value(),s:word(),s:value(),s:value(),s:word()
     local texture=s.g.field.models[model]

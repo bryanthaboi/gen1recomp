@@ -12,7 +12,8 @@ Driftveil Drawbridge. The player then cleared Cold Storage, earned
 the fifth badge and crossed Chargestone Cave. In Mistralton City,
 the player received the Pokédex upgrade, then took Route 7 to Celestial
 Tower, rang the rooftop bell and returned to the city. The player
-earned the sixth badge and saved outside Mistralton Gym.
+earned the sixth badge, crossed Twist Mountain in winter and saved
+outside the Pokémon Center in Icirrus City.
 See the [playtest notes](black-testing.md) for what each check covered.
 
 In Nimbasa Gym, stand at a platform and press **Up** to board. If a
@@ -42,6 +43,11 @@ save on a stair once you stop moving.
 In Mistralton Gym, walk into a cannon to launch. Wait until you land
 and regain control before saving. If the cannon data is missing,
 re-import the same supported cartridge from **Games → Black**.
+
+Twist Mountain has a winter route across the snow. If the season
+changes into or out of winter while you're on the mountain or in
+Icirrus City, the terrain stays in place until you leave the area.
+Entering the Icirrus Pokémon Center applies the pending change.
 
 ## Launch from source
 

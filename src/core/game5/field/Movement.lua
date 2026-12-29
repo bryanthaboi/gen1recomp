@@ -9,6 +9,8 @@ local offsets = {up={0,-1},down={0,1},left={-1,0},right={1,0}}
 local waits = {1,2,4,8,15,16,32}
 -- Action 0x39 selects the first vertical curve at overlay 21 +0x55cd4.
 local jumpDown = {4,6,8,10,11,12,12,12,11,10,9,8,6,4,0,0}
+-- Command 7b uses the separate 16-sample arc at 0x217140c.
+local jumpTo = {2,4,6,8,9,10,10,10,9,8,6,5,3,2,0,0}
 
 -- A track may run alongside others until the next WaitAnimeTasks.
 local function add(a,frames,dir,move,hide)
@@ -557,7 +559,10 @@ function Movement.new(field,p,name,old)
       end
       local actor=assert(byId[command.id],"missing actor "..command.id)
       if command.at then play(actor,command.at)
-      elseif command.turn then add(actor,1,command.dir)
+      elseif command.jump then
+        local jump=add(actor,#jumpTo)
+        jump.arc,jump.toX,jump.toY=jumpTo,command.x,command.y
+      elseif command.turn then add(actor,command.frames or 1,command.dir)
       elseif command.walk then walk(actor,command.dir,command.walk)
       else place(actor,command.x,command.y,command.dir) end
     end
@@ -589,7 +594,14 @@ local function advance(actor,time)
     if time<step.start then return end
     step.x,step.y = step.x or actor.x,step.y or actor.y
     local t = math.min(1,(time-step.start)/(step.stop-step.start))
-    if step.dir then
+    if step.arc==jumpTo then
+      local tick=math.min(15,math.floor(time-step.start))
+      actor.x=step.x+(step.toX-step.x)*tick/15
+      actor.y=step.y+(step.toY-step.y)*tick/15
+      step.baseLift=step.baseLift or actor.lift or 0
+      actor.lift=step.baseLift+jumpTo[tick+1]
+      if t<1 then actor.step=step end
+    elseif step.dir then
       if not step.fixed then actor.dir = step.dir end
       if step.move then
         local d = offsets[step.dir]
