@@ -17,6 +17,7 @@ local RelicCastle = require("src.core.game5.field.RelicCastle")
 local SaveData = require("src.core.SaveData")
 local DSHost = require("src.mods.DSHost")
 local DSMapScripts = require("src.mods.DSMapScripts")
+local DSMenus = require("src.mods.DSMenus")
 local DSPipelines = require("src.mods.DSPipelines")
 local DSScreens = require("src.mods.DSScreens")
 local DSWorld = require("src.mods.DSWorld")
@@ -716,6 +717,14 @@ local function useMenu(g, choice)
       g:leave()
     end
   end
+end
+
+function Game5:useItem(id,slot)
+  self:event(function(g)
+    DSMenus.useItem(g,nil,id,slot and g.player.party[slot],function(item)
+      return require("src.core.game5.Apps").useItem(g,item,switchPage,slot)
+    end)
+  end)
 end
 
 function Game5:acceptName(done,name)

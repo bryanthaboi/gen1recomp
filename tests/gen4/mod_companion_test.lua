@@ -54,5 +54,63 @@ T.check(none==nil and why=="unknown ability: NOTHING",tostring(why))
 none,why=w:describe("color")
 T.check(none==nil and why=="unknown kind",tostring(why))
 
+-- ------- the Bag
+r.p.inventory={["17"]=3,["4"]=5,["149"]=2,["450"]=1,["79"]=2,["84"]=1,["50"]=1}
+r.p.bagOrder={}
+local bag=w:bag()
+local ids={}
+for i,pocket in ipairs(bag) do ids[i]=pocket.id end
+T.eq(table.concat(ids," "),"ITEMS MEDICINE BALLS TMS_HMS BERRIES MAIL BATTLE_ITEMS KEY_ITEMS","pockets")
+T.same(bag[2],{id="MEDICINE",name="Medicine",items={{id="POTION",name="Potion",count=3,usable=true},
+  {id="RARE_CANDY",name="Rare Candy",count=1,usable=true}}},"one pocket")
+T.same(bag[3].items,{{id="POKE_BALL",name="Poké Ball",count=5,usable=false}},"Balls are for battles")
+
+local function refused(reason,...)
+  local ok,said=w:useItem(...)
+  T.check(ok==nil and said==reason,reason..": "..tostring(said))
+end
+refused("unknown item: NOTHING","NOTHING")
+refused("not in the Bag","SUPER_POTION")
+refused("that item does nothing in the field","POKE_BALL")
+refused("invalid party slot","POTION",{slot=9})
+refused("unknown item option","POTION",{target=1})
+r.p.party[2]={species=175,level=1,egg=true,pid=1}
+refused("an Egg can't use items","POTION",{slot=2})
+r.p.party[2]=nil
+
+love=require("tests.gen4.support.screens").love()
+require("src.core.Input"):init()
+r.p.settings=r.p.settings or {2,1,0}
+r.p.party[1]={species=155,level=10,pid=1,friendship=100,ot="Ethan",otId=1,moves={33},pp={}}
+Roster.store(r.p.party[1],Roster.mon(cart,r.p.party[1]))
+r.p.party[1].hp=5
+game.audio.effect,game.audio.fanfare=function() end,function() end
+local function finish()
+  for i=1,3000 do
+    if not game.menu and not game.battle then return true end
+    if game.battle then game.battle:update(1/30) else game.menu:update(1/30) end
+    if i%10==0 and game.menu and not game.battle then game.menu:keypressed("z") end
+  end
+end
+T.check(w:useItem("POTION",{slot=1}),"a Potion goes to one of the party")
+refused("world is busy","POTION",{slot=1})
+T.check(finish(),"and the Bag closes on its own")
+T.eq(r.p.party[1].hp,25,"it healed")
+T.eq(w:bag()[2].items[1].count,2,"and is used up")
+T.check(w:useItem("REPEL") and finish(),"a Repel needs nobody")
+T.eq(r.p.repel,100,"and works")
+T.check(w:useItem("RARE_CANDY",{slot=1}) and finish(),"a Rare Candy")
+T.eq(r.p.party[1].level,11,"raises the level")
+local seen,whom
+local DSHost=require("src.mods.DSHost")
+local opened=DSHost.game
+DSHost.game=function() return game end
+require("src.mods.DSRecords").bind(game.data,game)
+local off=bus.hooks:wrap("item.use",function(_,_,_,item,target) seen,whom=item,target.species return true end)
+T.check(w:useItem("POTION",{slot=1}) and finish() and seen==17 and whom==155,"item.use can take it over")
+off()
+DSHost.game=opened
+T.eq(w:bag()[2].items[1].count,2,"then the Potion stays")
+
 Runtime.events,Runtime.hooks,Runtime.errors=oldEvents,oldHooks,oldErrors
 T.finish()
