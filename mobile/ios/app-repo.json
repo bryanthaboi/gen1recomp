@@ -13,6 +13,13 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.4.27",
+          "date": "2026-12-30",
+          "size": 48270377,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.27/gen1recomp++-0.4.27-ios.ipa",
+          "localizedDescription": "- SoulSilver, Black and White are in the launcher, next to HeartGold. All four DS games are in BETA.\n- To play them, import a clean, untrimmed .nds file in English:\n  - HeartGold: US version, 128 MiB\n  - SoulSilver: US or European version, 128 MiB\n  - Black and White: the USA/Europe version, 256 MiB\n- Black and White no longer show brown squares on blocked spots, and Strength boulders are the right size.\n- Mods can add new species in HeartGold and SoulSilver. If the mod is removed, its Pokemon are set aside and come back when the mod does.\n- Mods made for API 3 can change more fields, and three of their hooks now work as they do in API 2.\n\nThe mod changes are by poooooby (wooble).\n\n## Contributors\n\n- @bryanthaboi\n- @poooooby"
+        },
+        {
           "version": "0.4.26",
           "date": "2026-12-30",
           "size": 48265518,
