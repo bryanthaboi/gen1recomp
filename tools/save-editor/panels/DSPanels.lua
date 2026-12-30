@@ -526,20 +526,15 @@ P.trainer = { draw = function(S, Kit, x, y, w, h)
   local pad = 18 * Kit.scale
   Kit.card(x, y, w, h)
   scroller(S, Kit, "trainerScroll", x + pad, y + pad, w - pad - 4 * Kit.scale, h - 2 * pad, function(cx, cy, inner)
-    local save, cells = S.save, {}
-    if save.rawImport then
-      cells[1] = fact(Kit, "Name (kept, because it matches this save to its cartridge file)", save.name)
-    else
-      cells[1] = function(fx, fy, fw)
-        return field(S, Kit, "name", "Name", save.name, fx, fy, fw, function(text) return D.setName(S, text) end)
-      end
-    end
-    cells[2] = fact(Kit, "Trainer ID and Secret ID (kept, because your own Pokémon follow them)",
-      ("%05d  ·  %05d"):format(save.trainerId or 0, save.secretId or 0))
+    local cells = { function(fx, fy, fw)
+      return field(S, Kit, "name", "Name", S.save.name, fx, fy, fw, function(text) return D.setName(S, text) end)
+    end }
     for _, row in ipairs(D.trainer(S)) do
       cells[#cells + 1] = number(S, Kit, row.id, row.title, row.value, 0, row.hi, function(v) D.setTrainer(S, row.id, v) end)
     end
     local used = grid(Kit, cells, cx, cy, inner, 300)
+    used = used + Kit.textWrapped("small", "Pokémon you already have keep the old ID, so they count as traded once you change it.",
+      cx, cy + used, inner, PAL.muted) + 12 * Kit.scale
     local badges = {}
     for i = 1, D.badges(S) do
       badges[i] = { i, D.badges(S) == 8 and "Badge " .. i or (i > 8 and "Kanto " .. i - 8 or "Johto " .. i) }
