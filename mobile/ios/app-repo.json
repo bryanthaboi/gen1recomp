@@ -13,6 +13,13 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.4.24",
+          "date": "2026-12-30",
+          "size": 48249083,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.24/gen1recomp++-0.4.24-ios.ipa",
+          "localizedDescription": "Fixes intro crash on iOS, and default zoom bug.\n\n- HeartGold's intro and the Black and White overworld no longer crash on iPhones.\n- HeartGold, SoulSilver, Black and White keep their own zoom, so another game's setting no longer starts them zoomed out.\n- HeartGold and SoulSilver play an item's jingle after the message before it, not over it.\n- Red, Blue, Yellow, Gold, Silver, Crystal and the GBA games: tap or click the map to walk and interact. Turn it off with Tap to Move in the options.\n- The DS games have High Res Models under Graphics in the options. It is off by default.\n- The DS games' start menu has EXIT, which goes back to the title screen. The RECOMP settings are all in OPTIONS now.\n\nCLOSES #3240\n\n## Issues closed\n\n- #3240 Heart Gold: berry npc plays item recieved jingle before giving the apricorn  box\n\n## Contributors\n\n- @bryanthaboi\n- @Nexhas28"
+        },
+        {
           "version": "0.4.23",
           "date": "2026-12-30",
           "size": 48238892,
