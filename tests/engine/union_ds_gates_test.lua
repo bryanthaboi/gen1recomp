@@ -38,13 +38,15 @@ end
 local mon = { id = 25, level = 5, ivs = { 1, 2, 3, 4, 5, 6 }, nature = 3, gender = 1, moves = {}, hp = 3, maxHp = 20 }
 local boxed = { id = 19, level = 5, ivs = { 6, 5, 4, 3, 2, 1 }, nature = 4, gender = 0, moves = {} }
 local game = { player = { version = "black", trainerId = 77, name = "HILDA", gender = "girl",
-  party = { mon }, boxes = { [3] = { [9] = boxed } } } }
+  party = { mon }, boxes = { [3] = { [9] = boxed } } },
+  battle = { data = { cart = { version = "black" } } } }
 local adapter = Txn.newAdapter(game, "black")
 local owned = adapter:owned()
 T.eq(#owned, 2, "the party and a sparse Box are both offered")
 T.check(owned[2] and owned[2].ref.box == 3 and owned[2].ref.index == 9, "a Box Pokemon keeps its place")
 local rec = adapter:pack(mon)
 T.check(rec.otId == 77 and rec.otName == "HILDA" and rec.otGender == 1, "an own Pokemon leaves with its Trainer")
+T.eq(rec.origin, 21, "an own Pokemon leaves with its game")
 T.check(rec.hp == nil and mon.otId == nil, "the original is not changed")
 T.check(Txn.identityOf(5, rec) ~= Txn.identityOf(5, adapter:pack(boxed)), "two Pokemon are told apart")
 T.finish("union_ds_gates")

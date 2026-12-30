@@ -115,6 +115,8 @@ tap(236,175,"back")
 
 game.dualScreen=true
 layout("moves",5,2)
+tap(0,192+152,nil)
+b.age=(b.age or 0)+1
 tap(0,192+152,5)
 layout("commands",4,2)
 tap(128,96,nil)
