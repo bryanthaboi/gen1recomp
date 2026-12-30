@@ -25,31 +25,54 @@ local function near(a, b, name) T.check(math.abs(a - b) < 1.01, name .. " " .. a
 
 window(844, 390)
 local x, y, scale, area, across, down = Prefs.field(true)
-T.same({ across, down }, { 512, 0 }, "a phone on its side puts the lower screen on the right")
+T.eq(across, 512, "a phone on its side puts the lower screen on the right")
 near(1024 * scale, 844, "two screens fill the width")
+T.same(area, { x = 0, y = 0, w = 844, h = 390 }, "the field fills the phone behind them")
 local lx, ly, lw, lh = Prefs.lower()
 near(lx, x + lw, "the lower screen starts where the upper one ends")
-near(ly, y, "both start at the same height")
+near(ly + lh, 390, "it touches the bottom edge")
 local tx, ty = Prefs.touch(lx + lw / 2, ly + lh / 2, true)
 near(tx, 256, "touch column") near(ty, 192, "touch row")
 T.eq(Prefs.touch(x + lw / 2, y + lh / 2, true), nil, "the upper screen takes no stylus")
 
 inset = 50
-x, y, scale = Prefs.field(true)
-T.check(x >= 50 and x + 1024 * scale <= 795, "the notch stays clear")
 buttons = { dpad = { cx = 90, cy = 310, w = 150 }, a = { cx = 760, cy = 310, w = 140, h = 140 } }
-x, y, scale, area, across = Prefs.field(true)
-T.eq(across, 512, "still side by side with buttons")
-for name, b in pairs(buttons) do
-  local tall = b.h or b.w
-  T.check(x + 1024 * scale <= b.cx - b.w / 2 + 1 or x >= b.cx + b.w / 2 - 1 or y + 384 * scale <= b.cy - tall / 2 + 1,
-    name .. " covers no screen")
-end
+x, y, scale, area = Prefs.field(true)
+T.check(x >= 50 and x + 1024 * scale <= 795, "the notch stays clear")
+near(1024 * scale, 744, "buttons do not shrink the screens")
+T.eq(area.w, 844, "the field goes on under the notch")
+Prefs.makeRoom(Touch, true)
+near(Touch.side, (Prefs.lower()), "the buttons end where the lower screen starts")
+T.eq(Prefs.touch(700, 20, true), nil, "above the lower screen")
+T.check(Prefs.beyond({ dualScreen = true, layer = {} }, 700, 20), "is still the field")
+inset = 0
+Prefs.makeRoom(Touch, false)
+T.eq(Touch.side, nil, "one screen gives the window back")
 
 window(390, 844)
-_, _, _, _, across, down = Prefs.field(true)
-T.same({ across, down }, { 0, 384 }, "upright stacks them again")
-buttons, inset, phone = nil, 0, false
+inset = 0
+local notch = 47
+require("src.core.ScreenPosition").safeTop = function() return notch end
+buttons.a.cy, buttons.a.w, buttons.a.h = 480, 50, nil
+buttons.dpad.cy = 470
+Touch.floor = 551
+x, y, scale, area, across = Prefs.field(true)
+lx, ly, lw, lh = Prefs.lower()
+T.eq(across, 0, "upright stacks them again")
+near(ly + lh, 844, "the lower screen touches the bottom edge")
+near(area.y + area.h, ly, "the field fills everything above it")
+T.check(y >= notch and y + 384 * scale <= 395, "its picture stays clear of the notch and the buttons")
+tx, ty = Prefs.touch(195, 843, true)
+near(tx, 256, "touch column") T.check(ty > 382, "touch reaches the edge")
+local wide, high = Layer.size(x, y, scale, area)
+T.check(wide == 520 and high * scale >= area.h - 1, "the layer covers it")
+Prefs.makeRoom(Touch, true)
+near(Touch.floor, ly, "the buttons stand on the lower screen")
+window(375, 667)
+Prefs.makeRoom(Touch, true)
+T.eq(Touch.floor, nil, "a short phone has no room for them")
+near(select(2, Prefs.lower()) + 281, 667, "it still touches the bottom")
+buttons, phone = nil, false
 window(844, 390)
 _, _, _, _, across, down = Prefs.field(true)
 T.same({ across, down }, { 0, 384 }, "a computer keeps them stacked")

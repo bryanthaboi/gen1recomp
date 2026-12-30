@@ -155,6 +155,7 @@ function Game5:applyDisplay()
 end
 
 function Game5:fitPad()
+  Preferences.makeRoom(self.touchControls,self.dualScreen)
   if not self.dualScreen then return self.touchControls:keepClear() end
   self.touchControls:keepClear(Preferences.lower())
 end

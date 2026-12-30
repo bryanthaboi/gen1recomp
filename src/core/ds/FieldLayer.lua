@@ -2,7 +2,7 @@
 -- the window, and finer than it when the view is zoomed out.
 local Layer = {}
 local width, height = 512, 384
-local widest, tallest = 1536, 1152
+local widest, tallest = 1792, 1152
 local painting
 local budget = 9e6
 
@@ -24,8 +24,11 @@ end
 
 function Layer.size(left, top, scale, area)
   if not area or scale <= 0 then return width, height end
-  return whole(width, (left - area.x) / scale, (area.x + area.w - left) / scale - width, widest),
-    whole(height, (top - area.y) / scale, (area.y + area.h - top) / scale - height, tallest)
+  local w = whole(width, (left - area.x) / scale, (area.x + area.w - left) / scale - width, widest)
+  local h = whole(height, (top - area.y) / scale, (area.y + area.h - top) / scale - height, tallest)
+  if w == width and h == height then return w, h end
+  -- The outlines darken the last pixels, so those lie outside.
+  return math.min(widest, w + 8), math.min(tallest, h + 8)
 end
 
 -- Canvas pixels for each of the 512 by 384.
@@ -213,14 +216,14 @@ end
 
 -- filtered pictures go through display, with the palette and the shaders.
 function Layer.present(game, picture, left, top, scale, area, display, filtered)
-  game.layerVeil = game.dualScreen and 0 or math.max(0, (game.layerVeil or 0) - love.timer.getDelta() * 6)
+  game.layerVeil = not area and 0 or math.max(0, (game.layerVeil or 0) - love.timer.getDelta() * 6)
   show(game.layer, picture, left, top, scale, area, display, filtered, 0, 0, 0, game.layerVeil)
 end
 
 -- A battle or a menu took the place of the field: its surroundings go dark.
 function Layer.leave(game, left, top, scale, area, display, filtered, r, green, b)
   local wide = game.wide
-  if not wide or game.dualScreen or (game.layerVeil or 0) >= 1 then return end
+  if not wide or not area or (game.layerVeil or 0) >= 1 then return end
   local w, h = Layer.size(left, top, scale, area)
   if w ~= wide.width or h ~= wide.height then game.layerVeil = 1 return end
   game.layerVeil = math.min(1, (game.layerVeil or 0) + love.timer.getDelta() * 6)

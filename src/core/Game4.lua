@@ -217,6 +217,7 @@ end
 -- screen is one while it shows a battle, a menu or an app.
 function Game4:fitPad()
   local pad=self.touchControls
+  Preferences.makeRoom(pad,self.dualScreen)
   local left,top,scale=Preferences.viewport(self.dualScreen)
   if self.dualScreen then pad:keepClear(Preferences.lower())
   elseif self.battle or self.menu or self.pc or self.namingScreen or self.choice then

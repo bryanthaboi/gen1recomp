@@ -63,6 +63,7 @@ end
 function P.reset()
   ShaderFX.deactivate()
   Colors.reset()
+  TouchControls:stand()
   Zoom.reset()
   Tilt.reset()
   Zoom.allowSurvey = true
@@ -78,50 +79,53 @@ local function phone()
   return name~="NX" and name~="PS4"
 end
 
--- The largest place for a picture of 1024 by 384 that no button covers.
-local function clearing(l,t,w,h)
-  local zones={}
-  if TouchControls:visible() then
-    local pad=TouchControls:layout()
-    local names=TouchControls:controls()
-    if TouchControls:hotbarShown() then names[#names+1]="hotbar" end
-    for _,name in ipairs(names) do
-      local z=pad[name]
-      if z then
-        local cx,cy=GameViewport.toLocal(z.cx,z.cy)
-        zones[#zones+1]={cx=cx,x=z.w/2,top=cy-(z.h or z.w)/2,bottom=cy+(z.h or z.w)/2}
-      end
-    end
-  end
-  local best,left,top=0,l,t
-  local function try(bottom)
-    local from,to=l,l+w
-    for _,z in ipairs(zones) do
-      if z.top<bottom and z.bottom>t then
-        if z.cx<l+w/3 then from=math.max(from,z.cx+z.x)
-        elseif z.cx>l+w*2/3 then to=math.min(to,z.cx-z.x)
-        else return end
-      end
-    end
-    local scale=math.min((to-from)/1024,(bottom-t)/384)
-    if scale>best then best,left,top=scale,(from+to)/2-512*scale,(t+bottom)/2-192*scale end
-  end
-  try(t+h)
-  for _,z in ipairs(zones) do try(math.min(t+h,z.top)) end
-  return best,left,top
-end
-
--- A phone on its side has room for the two screens next to each other.
+-- On a phone held sideways the lower screen sits in the bottom right corner. The
+-- field fills the rest, with the buttons and the upper picture left of it.
 local function beside(w,h)
   if w<=h or not phone() then return end
-  local scale,left,top=clearing(SafeArea.rect())
+  local l,t,sw=SafeArea.rect()
+  local scale=math.min(sw/1024,h/384)
   if scale<=0 or scale<0.75*math.min(w/512,h/768) then return end
-  if Faithful.scaleCap() then
+  local cap=Faithful.scaleCap()
+  if cap then
     local dots=2*GameViewport.pixelDimensions()/w
-    local fewer=math.max(1,math.floor(scale*dots))/dots
-    if fewer<scale then left,top,scale=left+512*(scale-fewer),top+192*(scale-fewer),fewer end
+    scale=math.min(scale,math.max(1,math.floor(scale*dots))/dots)
   end
-  return math.floor(left),math.floor(top),scale
+  local tall=384*scale
+  local left=math.floor(l+(sw-1024*scale)/2)
+  local top=TouchControls:visible() and math.min(t,h-tall) or (h-tall)/2
+  top=math.floor(top)
+  return left,top,scale,not cap and {x=0,y=0,w=w,h=h} or nil,512,(h-tall-top)/scale
+end
+
+-- On an upright phone the lower screen lies along the bottom edge. The rest
+-- belongs to the upper one, with its picture clear of the notch and the buttons.
+local function dock(w,h)
+  if h<=w or Faithful.scaleCap() or not phone() then return end
+  local scale=math.min(w/512,h/768)
+  local tall=384*scale
+  local floor=h-tall
+  local spare=floor-tall
+  local top=math.min(Screen.safeTop(),spare)
+  local y=spare/2
+  if Screen.mode~="center" then y=y-Screen.lift(floor,tall,top) end
+  if TouchControls.floor and TouchControls:visible() and not TouchControls.positions then
+    local pad=TouchControls:layout()
+    local _,highest=GameViewport.toLocal(0,math.min(pad.dpad.cy-pad.dpad.w/2,(pad.x or pad.a).cy-pad.a.w/2))
+    y=math.min(y,highest-tall)
+  end
+  return math.floor((w-512*scale)/2),math.floor(math.max(top,y)),scale,floor,top
+end
+
+-- The buttons keep to the field when there is room for them there.
+function P.makeRoom(pad,dual)
+  local w,h=GameViewport.dimensions()
+  if not dual or Playfield.cutout(w,h) then return pad:stand() end
+  if beside(w,h) then return pad:stand(nil,(P.lower())) end
+  local x,_,scale,floor,top=dock(w,h)
+  if not x or floor-top-384*scale<pad:layout().dpad.w*1.12 then return pad:stand() end
+  local _,zero=GameViewport.toLocal(0,0)
+  pad:stand(floor-zero)
 end
 
 -- Where the upper picture goes, what its field may fill, and how far away the
@@ -137,8 +141,10 @@ local function fit(dual)
       not dual and {x=x,y=y,w=cw,h=ch} or nil,0,384
   end
   if dual then
-    local left,top,size=beside(w,h)
-    if left then return left,top,size,nil,512,0 end
+    local left,top,size,area,across,down=beside(w,h)
+    if left then return left,top,size,area,across,down end
+    local from,down,k,floor=dock(w,h)
+    if from then return from,down,k,{x=0,y=0,w=w,h=floor},0,(floor-down)/k end
   end
   local scale=math.min(w/512,h/height)
   local cap=Faithful.scaleCap()
@@ -282,11 +288,11 @@ end
 
 -- A place on the field outside the DS picture, for a game that shows one.
 function P.beyond(game,x,y)
-  local layer=not game.dualScreen and game.layer
-  if not layer then return end
-  local left,top,scale=P.viewport(false)
-  x,y=(x-left)/scale,(y-top)/scale
-  if x>=-layer.x and y>=-layer.y and x<512+layer.x and y<384+layer.y then return x,y end
+  local area=game.layer and select(4,P.field(game.dualScreen))
+  local lx,ly=GameViewport.toLocal(x,y)
+  if not area or lx<area.x or ly<area.y or lx>=area.x+area.w or ly>=area.y+area.h then return end
+  local left,top,scale=P.viewport(game.dualScreen)
+  return (x-left)/scale,(y-top)/scale
 end
 
 function P.zoom(opts,dir,wrap)

@@ -13,7 +13,7 @@ Features intentionally added to the games themselves, beyond what the original c
 * **UI LAYOUT DYNAMIC** on Gen 1 and Gen 2, docking the START menu and save panel to the window's right edge while the text box stays centered
 * **Perspective tilt mode** for an HD-2D-style overworld in every game, HeartGold, SoulSilver, Black and White included
 * **Full screen field** in HeartGold, SoulSilver, Black and White, more of the map instead of bars around one DS screen
-* **Side by side screens** in HeartGold, SoulSilver, Black and White when a phone is held sideways with both screens on
+* **Phone layouts for both screens** in HeartGold, SoulSilver, Black and White, side by side when held sideways, with the field filling all the space around the touch screen
 * **High Res Models** in HeartGold, SoulSilver, Black and White, 3D at the resolution of your display, on by default
 * **Tilt silhouettes** in HeartGold, SoulSilver, Black and White, see-through black shapes for you, NPCs, items and boulders behind buildings
 * **Multiple color modes**, including original, SGB, advanced GBC, monochrome, and classic green, with the palettes in the Gen 3 and DS games too

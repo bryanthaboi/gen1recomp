@@ -20,7 +20,7 @@ return function(game)
   game.dualScreen = options.dualScreen
   options.highResModels = os.getenv("LAYOUT_HIGH") ~= "0"
   if os.getenv("LAYOUT_COLORS") then require("src.core.ds.Colors").set(options, os.getenv("LAYOUT_COLORS"), gen) end
-  options.shaderfx = os.getenv("LAYOUT_SHADER")
+  options.shaderfx, options.shaderfxSecondary = os.getenv("LAYOUT_SHADER"), nil
   options.tilt = tonumber(os.getenv("LAYOUT_TILT") or 0)
   options[require("src.core.ds.Zoom").key()] = tonumber(os.getenv("LAYOUT_ZOOM") or 0)
   game.flat = os.getenv("LAYOUT_PLAIN") == "1" or nil

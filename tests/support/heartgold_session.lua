@@ -141,6 +141,7 @@ local function startScenario(opts)
   local screens = require("src.core.game4.Preferences")
   screens.modelDpi = function() return 1 end
   stubG4("Preferences", { touchControls = obj, viewport = function() return 0, 0, 1 end,
+    makeRoom = nop,
     lower = function() return 0, 384, 512, 384 end,
     configureScreens = screens.configureScreens,
     newScreen = screens.newScreen,

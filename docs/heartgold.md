@@ -273,8 +273,9 @@ applies at once.
   The setting is shared across DS games and is on by default. With it off,
   3D is drawn at 512×384, and at the full resolution when you zoom out.
 - With one screen, the field fills the whole window or phone screen. Menus and
-  battles keep the shape of the DS screen. With two screens, a phone held
-  sideways shows them side by side, the upper one on the left.
+  battles keep the shape of the DS screen. With two screens on a phone, the
+  touch screen lies along the bottom edge, or in the bottom right corner when
+  the phone is held sideways, and the field fills the rest.
 - **Controls** and **Performance** are as in the other games. Tilt, speed and bindings are shared across
   games. Zoom is shared with SoulSilver only.
 
