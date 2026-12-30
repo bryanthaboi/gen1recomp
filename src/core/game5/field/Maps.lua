@@ -37,50 +37,67 @@ local function matrix(field,id)
   return m
 end
 
--- pokeblack/asm/overlay_010_02155160.s:10689
-local function versions(field)
-  if field.versions then return field.versions end
-  local out={blocks={},matrices={}}
-  if field.cart.version=="white" then
-    local r = Binary.reader(field.cart:member("a/0/1/0",0))
-    assert(r.size%16==0,"Invalid map replacement table")
-    for at=0,r.size-16,16 do
-      local id,scope,kind,first = r.u16(at),r.u8(at+2),r.u8(at+3),r.u16(at+4)
-      if kind==1 and scope==0 then
-        out.blocks[id]=out.blocks[id] or {}
-        out.blocks[id][first]=r.u16(at+6)
-      elseif kind==1 and scope==1 then
-        local other=r.u16(at+6)
-        out.matrices[id]={other,other,other,other}
-      elseif kind==2 and scope==1 then
-        out.matrices[id]={r.u16(at+6),r.u16(at+8),r.u16(at+10),r.u16(at+12)}
-      end
-    end
+-- pokeblack/asm/overlay_010_02155160.s:47624
+Maps.switches = {[0]={0x4031,0x1220},{0x4032,0x224},{0x4033,0x206},{0x4034,0x1209},{0x4035,0x316},
+  {0x4036,0x1227},{0x4037,0x830},{0x4038,0x408},{0x4039,0x120},{0x403a,0x1028}}
+
+-- pokeblack/asm/overlay_010_02155160.s:10878
+-- Older saves recorded the setting without its variable, and the bedroom
+-- battle (option 6) only as the story stage.
+function Maps.switched(p,option)
+  local row=Maps.switches[option]
+  if not row or not p then return false end
+  local value=p.vars and p.vars[row[1]]
+  if value~=nil then return value==row[2] end
+  local setting=type(p.fieldSettings)=="table" and p.fieldSettings[option]
+  if option==6 and not setting then return (p.stage or 0)>0 end
+  return type(setting)=="table" and setting.scope==1 and setting.value==1
+end
+
+local function replacements(field)
+  if field.replacements then return field.replacements end
+  local out={}
+  local r=Binary.reader(field.cart:member("a/0/1/0",0))
+  assert(r.size>0 and r.size%16==0,"Invalid map replacement table")
+  for at=0,r.size-16,16 do
+    local id,row=r.u16(at),{whole=r.u8(at+2)==1,kind=r.u8(at+3)}
+    assert(r.u8(at+2)<=1 and row.kind<=12,"Invalid map replacement")
+    for i=0,4 do row[i]=r.u16(at+4+i*2) end
+    out[id]=out[id] or {}
+    table.insert(out[id],row)
   end
-  field.versions=out
+  field.replacements=out
   return out
 end
 
--- The winter variants of outdoor blocks keep their matrix coordinates
--- and ownership. Twist Mountain has a separate winter0701 matrix.
-local winterBlocks = {
-  [113]={[64]=194,[65]=195,[66]=196}, -- Icirrus
-  [205]={[67]=197},                   -- tower approach
-  [345]={[68]=198,[69]=199},          -- Route 8
-}
-function Maps.cell(z,cx,cy,season,selector)
-  local m = season==4 and z.winter or z.seasons and z.seasons[season or 1] or z.matrix
-  -- The script can switch layouts while the room is loaded. Select
-  -- the current one without overwriting the cached base matrix.
-  if z.alternate and selector==z.selectorValue then m=z.alternate end
+-- pokeblack/asm/overlay_010_02155160.s:10778
+local function pick(z,row,season,p)
+  local kind,index=row.kind,nil
+  if kind==0 then index=(season or 1)-1
+  elseif kind==1 then index=z.white and 1 or 0
+  elseif kind==2 then index=z.white and (season or 1) or 0
+  else index=Maps.switched(p,kind-3) and 1 or 0 end
+  return row[index]
+end
+
+-- pokeblack/asm/overlay_010_02155160.s:10499
+function Maps.cell(z,cx,cy,season,p)
+  local m,rows = z.matrix,z.replacements
+  if rows then
+    for i=1,#rows do
+      if rows[i].whole then m=z.layouts[pick(z,rows[i],season,p)] or m end
+    end
+  end
   if cx<0 or cy<0 or cx>=m.width or cy>=m.height then return end
   local offset = (cx+cy*m.width)*4
   local id = m.r.u32(8+offset)
   if id==0xffffffff then return end
-  local owner=m.owners and m.r.u32(m.owners+offset) or z.id
-  local winter=season==4 and winterBlocks[owner]
-  if winter then id=winter[id] or id end
-  return z.swaps and z.swaps[id] or id,owner
+  if rows then
+    for i=1,#rows do
+      if not rows[i].whole and rows[i][0]==id then id=pick(z,rows[i],season,p) end
+    end
+  end
+  return id,m.owners and m.r.u32(m.owners+offset) or z.id
 end
 
 -- The log model spans six tiles on the second collision plane. Derive
@@ -190,18 +207,16 @@ function Maps.zone(field,id)
     actors={},list={},warps={},signs={},triggers={},stages={}}
   local own=field.cart.words and field.cart.words.mapWeather
   z.weather=own and own[id] or z.weather
-  if id==199 then z.winter=matrix(field,193) end
-  local swaps=versions(field)
-  z.swaps=swaps.blocks[h.u16(base+4)]
-  local list=swaps.matrices[h.u16(base+4)]
-  if list then
-    z.seasons={}
-    for season=1,4 do z.seasons[season]=matrix(field,list[season]) end
+  z.white=field.cart.version=="white"
+  z.replacements=replacements(field)[h.u16(base+4)]
+  for _,row in ipairs(z.replacements or {}) do
+    if row.whole then
+      z.layouts=z.layouts or {}
+      for i=0,4 do
+        if row[i]~=0 and row[i]~=0xffff then z.layouts[row[i]]=matrix(field,row[i]) end
+      end
+    end
   end
-  -- Full matrix substitutions in a/0/1/0, rows at offsets 592, 672 and 688.
-  if id==144 then z.alternate,z.selectorVar,z.selectorValue=matrix(field,218),0x4032,0x224 end
-  if id==278 then z.alternate,z.selectorVar,z.selectorValue=matrix(field,212),0x4034,0x1209 end
-  if id==206 then z.alternate,z.selectorValue=matrix(field,208),0x316 end
   for season=1,4 do z.songs[season]=h.u16(base+10+2*season) end
   local r = Binary.reader(field.cart:member("a/1/2/5",z.events))
   local length = 4+r.u8(4)*20+r.u8(5)*36+r.u8(6)*20+r.u8(7)*22

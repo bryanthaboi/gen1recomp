@@ -517,9 +517,9 @@ C[0xdd]=function(s)
   s:write(s:word(),require("src.core.game5.menu.Records").count(entries))
 end
 C[0xd8]=function(s)
-  -- The mode 5 record at 0x2170fb0 selects variable 4036 and value 1227.
-  assert(s:value()==5,"unsupported map condition")
-  s:write(s:word(),s:read(0x4036)==0x1227 and 1 or 0)
+  -- pokeblack/asm/overlay_010_02155160.s:10877
+  local row=require("src.core.game5.field.Maps").switches[s:value()]
+  s:write(s:word(),row and s:read(row[1])==row[2] and 1 or 0)
 end
 C[0xde]=function(s)
   local kind,id=s:value(),s:value()

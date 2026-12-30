@@ -2,6 +2,7 @@ local Scenes=require("src.core.game5.Scenes")
 local Trace=require("src.core.game5.field.Trace")
 local LeagueProps=require("src.core.game5.field.LeagueProps")
 local Gates=require("src.core.game5.script.Gates")
+local Maps=require("src.core.game5.field.Maps")
 local dirs={up=0,down=1,left=2,right=3}
 local facing={[0]="up","down","left","right"}
 
@@ -281,13 +282,9 @@ return function(C)
   C[0xda]=function(s)
     local option,value,scope=s:value(),s:value(),s:value()
     local p=s.g.player
-    -- Option 4 selects the tower matrix (overlay 10 +0x1be68).
-    -- Both scopes write the variable. The only supplied writer runs
-    -- inside the Gym, before the tower matrix is loaded.
-    if option==4 then s:write(0x4035,value~=0 and 0x316 or 0)
-    elseif option==1 then s:write(0x4032,value~=0 and 0x224 or 0)
-    elseif option==3 then s:write(0x4034,value~=0 and 0x1209 or 0)
-    elseif option==5 then s:write(0x4036,value~=0 and 0x1227 or 0) end
+    -- pokeblack/asm/overlay_010_02155160.s:10852
+    local row=Maps.switches[option]
+    if row then s:write(row[1],value~=0 and row[2] or 0) end
     p.fieldSettings=p.fieldSettings or {}
     p.fieldSettings[option]={value=value,scope=scope}
   end

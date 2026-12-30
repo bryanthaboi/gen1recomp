@@ -73,6 +73,53 @@ local function check(version,path)
       T.check(open,version.." zone "..id.." warp "..i.." can be reached")
     end
   end
+  local function has(zone,season,vars,want,label)
+    local p={map=field:mapName(zone),season=season,vars=vars or {},stage=5}
+    local seen={}
+    for cy=0,31 do for cx=0,31 do
+      local index=field:cell(p,cx,cy)
+      if index then seen[index]=true end
+    end end
+    for _,id in ipairs(want) do T.check(seen[id],version.." "..label.." shows "..id) end
+    return seen
+  end
+  local blocks={{273,274},{275,276},{277,278}}
+  T.check(has(317,1,nil,{3,4},"spring Route 1")[273]==nil,version.." spring Route 1 has no summer blocks")
+  for season=2,4 do
+    T.check(not has(317,season,nil,blocks[season-1],"Route 1, season "..season)[3],version.." Route 1 changes")
+  end
+  T.same(cells(346,4),whole(253),version.." winter Moor of Icirrus")
+  T.same(cells(346,3),whole(183),version.." autumn Moor of Icirrus")
+  T.same(cells(199,4),whole(193),version.." winter Twist Mountain")
+  for option,row in pairs({[0]={17,52,181,0x4031,0x1220},[5]={165,22,77,0x4036,0x1227},
+      [6]={391,40,242,0x4037,0x830},[7]={385,237,238,0x4038,0x408}}) do
+    local zone,off,on,var,value=unpack(row)
+    local name=field:mapName(zone)
+    local p={map=name,season=1,vars={[var]=0},stage=5}
+    local function shown()
+      local out={}
+      local _,w,ht=raw(off,0,0)
+      for cy=0,ht-1 do for cx=0,w-1 do out[#out+1]=field:cell(p,cx,cy) end end
+      table.sort(out)
+      return out
+    end
+    local commands=require("src.core.game5.script.Commands")
+    local function set(state)
+      local at={option,state,1}
+      commands[0xda]({g={player=p},value=function() return table.remove(at,1) end,
+        write=function(_,id,v) p.vars[id]=v end})
+    end
+    T.same(shown(),whole(off),version.." zone "..zone.." before the event")
+    set(1)
+    T.eq(p.vars[var],value,version.." zone "..zone.." variable")
+    T.same(shown(),whole(on),version.." zone "..zone.." after the event")
+    p.vars[var]=nil
+    T.same(shown(),whole(on),version.." zone "..zone.." from an older save")
+    set(0)
+    T.same(shown(),whole(off),version.." zone "..zone.." switched back")
+  end
+  local view=has(293,1,{[0x4033]=0x206},{200,201,202,203},"Opelucid view with its switch")
+  T.check(not view[74],version.." Opelucid view changes")
   T.eq(field.lastError,nil,version.." maps load")
 end
 

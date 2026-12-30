@@ -10,6 +10,7 @@ local function zeros(n) return string.rep("\0",n) end
 local function script(...) return words(2,0,0xfd13,...) end
 local function fixture()
   local data={
+    ["a/0/1/0"]={words(65535,0,0,0,0,0,0,0)},
     ["a/0/1/2"]={words(0,0,0,0,1,0,0,0,0,0,0,0)..zeros(24)},
     ["a/0/4/8"]={zeros(4)},
     ["a/0/0/9"]={words(0,0,1,1,0,0)},
