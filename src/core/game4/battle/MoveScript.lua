@@ -1,5 +1,6 @@
 -- Singles subset of battle_anim_system.c. Decode the cartridge script
 -- once per move and side. All offsets are relative to the operand word.
+local MoveList = require("src.core.game4.MoveList")
 local Binary = require("src.import.gen5.Binary")
 local MoveScript = {}
 local cache=setmetatable({},{__mode="k"})
@@ -81,7 +82,9 @@ function MoveScript.decode(data,enemy)
 end
 
 function MoveScript.read(cart,id,enemy,effect)
-  local key=(effect and 2000 or 0)+(enemy and 1000 or 0)+id
+  -- an added move without an animation of its own has its base's
+  if not effect and not (cart.edits and cart.edits["a/0/1/0"] and cart.edits["a/0/1/0"][id]) then id=MoveList.base(id) end
+  local key=(effect and 20000 or 0)+(enemy and 10000 or 0)+id
   cache[cart]=cache[cart] or {}
   local bank=cache[cart]
   if bank[key]==nil then

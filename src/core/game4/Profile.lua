@@ -1,3 +1,4 @@
+local MoveList = require("src.core.game4.MoveList")
 local Actors = require("src.core.game4.Actors")
 local Cart = require("src.import.gen4.Cart")
 local Maps = require("src.core.game4.Maps")
@@ -25,7 +26,7 @@ local function known(mon)
   if type(mon)~="table" or not Species.known(mon.species) or not integer(mon.level,1,100)
       or type(mon.moves)~="table"
       or mon.experience~=nil and type(mon.experience)~="number" then return false end
-  for _,id in ipairs(mon.moves) do if not integer(id,1,467) then return false end end
+  for _,id in ipairs(mon.moves) do if not MoveList.known(id) then return false end end
   return true
 end
 
@@ -178,7 +179,7 @@ local fields={
   hallOfFame={default={total=0,teams={}},valid=shape({total=whole(0,9999),
       teams=list(30,shape({mons=list(6,shape({species=Species.known,level=whole(1,100)},
         {form=whole(0,31),pid=natural,otId=whole(0,65535),otSecret=whole(0,65535),nickname=text,ot=text,
-          moves=list(4,whole(1,467))}))},{date=text}))}),
+          moves=list(4,MoveList.stored)}))},{date=text}))}),
     must="must hold a total and up to 30 teams"},
   -- By species, in the order they were first seen. Genders as in Identity.
   seenGenders={default={},valid=bySpecies(list(2,whole(0,1))),must="must list 0 and 1 by species"},
@@ -429,10 +430,11 @@ local function reclaim(p)
       local species=type(records[i])=="table" and records[i].species
       if integer(species,Species.FIRST,Species.MAX) and not Species.known(species) then
         out[#out+1]=table.remove(records,i)
-      end
+      else MoveList.drop(records[i]) end
     end
   end
   for _,mon in ipairs(waiting) do
+    if type(mon)=="table" and Species.known(mon.species) then MoveList.drop(mon) end
     if type(p.box)=="table" and #p.box<540 and known(mon) then
       mon.pcSlot=nil
       p.box[#p.box+1]=mon

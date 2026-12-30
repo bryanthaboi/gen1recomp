@@ -1,6 +1,7 @@
 -- The Route 34 Day Care, after get_egg.c and scrcmd_daycare.c. p.daycare.mons
 -- holds up to two ordinary records, oldest first, each counting its steps.
 -- p.daycare.egg is the personality of an Egg waiting to be collected.
+local MoveList = require("src.core.game4.MoveList")
 local Records = require("src.core.game4.Records")
 local DSHooks=require("src.mods.DSHooks")
 local Runtime=require("src.mods.Runtime")
@@ -42,7 +43,7 @@ local Species = require("src.core.game4.Species")
 local function sound(record)
   if type(record)~="table" or record.egg or not Species.known(record.species)
       or not integer(record.level,1,100) or type(record.moves)~="table" then return false end
-  for _,id in ipairs(record.moves) do if not integer(id,1,467) then return false end end
+  for _,id in ipairs(record.moves) do if not MoveList.stored(id) then return false end end
   return #record.moves<=4
 end
 
@@ -243,12 +244,8 @@ local function inheritStats(p,ivs,random)
 end
 
 local function allLevels(cart,species)
-  local data,ids=Binary.reader(cart:member("a/0/3/3",species)),{}
-  for at=0,data.size-2,2 do
-    local entry=data.u16(at)
-    if entry==65535 then break end
-    ids[entry%512]=true
-  end
+  local ids={}
+  for _,row in ipairs(MoveList.learned(cart,species)) do ids[row[2]]=true end
   return ids
 end
 

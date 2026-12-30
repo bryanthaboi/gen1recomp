@@ -2,6 +2,7 @@
 -- back exactly what was saved. This asks Continue's own code, so the two can't
 -- drift apart. Then it looks for values that Continue keeps although they stop
 -- the game later. Nothing here changes the player or touches a file.
+local MoveList = require("src.core.game4.MoveList")
 local SaveSerializer = require("src.core.SaveSerializer")
 local Cart = require("src.import.gen4.Cart")
 local Profile = require("src.core.game4.Profile")
@@ -148,7 +149,7 @@ local function pokemon(cart,record,path)
   for _ in pairs(record.moves) do count=count+1 end
   field(count==#record.moves and count<=4 and (count>0 or record.egg),"moves","must be a list of 1 to 4 moves")
   for _,id in ipairs(record.moves) do
-    field(integer(id,1,467),"moves","has a bad move number: "..tostring(id))
+    field(MoveList.known(id),"moves","has a bad move number: "..tostring(id))
     field(not known[id],"moves","has move "..id.." twice")
     known[id]=true
     field(record.ppUps==nil or type(record.ppUps)=="table" and integer(record.ppUps[tostring(id)] or 0,0,3),
