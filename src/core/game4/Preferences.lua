@@ -83,8 +83,8 @@ end
 -- field fills the rest, with the buttons and the upper picture left of it.
 local function beside(w,h)
   if w<=h or not phone() then return end
-  local l,t,sw=SafeArea.rect()
-  local scale=math.min(sw/1024,h/384)
+  local l,t=SafeArea.rect()
+  local scale=math.min((w-l)/1024,h/384)
   if scale<=0 or scale<0.75*math.min(w/512,h/768) then return end
   local cap=Faithful.scaleCap()
   if cap then
@@ -92,7 +92,7 @@ local function beside(w,h)
     scale=math.min(scale,math.max(1,math.floor(scale*dots))/dots)
   end
   local tall=384*scale
-  local left=math.floor(l+(sw-1024*scale)/2)
+  local left=math.ceil(w-1024*scale)
   local top=TouchControls:visible() and math.min(t,h-tall) or (h-tall)/2
   top=math.floor(top)
   return left,top,scale,not cap and {x=0,y=0,w=w,h=h} or nil,512,(h-tall-top)/scale

@@ -38,8 +38,11 @@ T.eq(Prefs.touch(x + lw / 2, y + lh / 2, true), nil, "the upper screen takes no 
 inset = 50
 buttons = { dpad = { cx = 90, cy = 310, w = 150 }, a = { cx = 760, cy = 310, w = 140, h = 140 } }
 x, y, scale, area = Prefs.field(true)
-T.check(x >= 50 and x + 1024 * scale <= 795, "the notch stays clear")
-near(1024 * scale, 744, "buttons do not shrink the screens")
+T.check(x >= 50, "the upper picture stays clear of the notch")
+lx, ly, lw, lh = Prefs.lower()
+near(lx + lw, 844, "the lower screen touches the right wall")
+near(ly + lh, 390, "and the bottom")
+near(1024 * scale, 794, "buttons do not shrink the screens")
 T.eq(area.w, 844, "the field goes on under the notch")
 Prefs.makeRoom(Touch, true)
 near(Touch.side, (Prefs.lower()), "the buttons end where the lower screen starts")
