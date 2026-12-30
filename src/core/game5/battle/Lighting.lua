@@ -33,7 +33,7 @@ function Lighting.shade(part,v,light)
     local c=diffuse
     if part.lights~=0 and light then
       local ambient=floor(part.ambient[i]*31+0.5)
-      c=math.min(31,floor(ambient*light[i]/32)+floor(diffuse*light[i]*dot/32))
+      c=math.min(31,floor(light[i]*(ambient+diffuse*dot)/32+1e-3))
     end
     v[5+i]=rgb6(c)
   end

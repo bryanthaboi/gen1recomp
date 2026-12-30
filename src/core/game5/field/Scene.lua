@@ -70,10 +70,9 @@ local shader = [[
     vec3 sum = emission;
     for (int i=0; i<4; i++) {
       float d = max(0.0, -dot(n, lampDir[i].xyz));
-      sum += lampColor[i].w*(floor(lampColor[i].rgb*diffuse*d/32.0+0.001)
-        +floor(lampColor[i].rgb*ambient/32.0+0.001));
+      sum += lampColor[i].w*lampColor[i].rgb*(diffuse*d+ambient)/32.0;
     }
-    sum = min(sum, 31.0);
+    sum = min(floor(sum+0.001), 31.0);
     return 2.0*sum+min(sum, 1.0);
   }
   vec4 position(mat4 transform_projection, vec4 p) {
@@ -338,9 +337,6 @@ function Scene:block(index,zone,p)
   for i=1,r.u32(at) do
     local q = at+4+(i-1)*16
     local id = r.u8(q+14)*256+r.u8(q+15)
-    -- Route 1 stores the spring pair in the map. The other seasons
-    -- follow in pairs in the same bank, each with its own BTA track.
-    if not indoor and (id==295 or id==296) then id=id+2*(self.season-1) end
     if zone.id==418 then id=Trains.parked(p,id) end
     local def = id and prop(id)
     local x,y,z = r.s32(q)/4096,r.s32(q+4)/4096,-r.s32(q+8)/4096
