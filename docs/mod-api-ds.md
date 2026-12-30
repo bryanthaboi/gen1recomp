@@ -196,6 +196,8 @@ mod.content.pokemon:register("SPROUT", {
 - The save has them like any other Pokémon. Without the mod they wait in
   `save.orphaned` and go to the Boxes when it is back.
 
+The save editor loads mods as well. There `mod.game` has no world and no player.
+
 ### Trainers and wild encounters
 
 `mod.content.trainers` and `encounters` work the same way.

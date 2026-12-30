@@ -109,6 +109,7 @@ use [independent storage](mod-api-ds.md#persistence).
 - **Save editor:** **Edit save** on a slot opens your party, Boxes, Bag, Events, Map, Pokédex and
   Trainer. Limits follow the game's own rules, and **Save** waits until the game would accept the
   file. Events nobody has named show their number. Map draws the walking grid, not the 3D scenery.
+  Your mods are loaded, so their Pokémon can be edited too.
   If you change your name, Trainer ID or Secret ID, the Pokémon you already own keep the old ones,
   so they look the same.
 - The editor does not make a Pokémon look caught. In the originals a wild Pokémon's IVs, nature and

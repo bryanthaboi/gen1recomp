@@ -420,7 +420,7 @@ end
 
 -- As on the other games (SaveData.lua), Pokémon whose mod is off wait in
 -- orphaned.mons and go to the Boxes once their species is back.
-local function reclaim(p)
+function Profile.reclaim(p)
   if type(p)~="table" or p.engine~="game4" then return end
   local waiting=type(p.orphaned)=="table" and type(p.orphaned.mons)=="table" and p.orphaned.mons or {}
   local out={}
@@ -456,7 +456,7 @@ function Profile.open(world, rehearse, version)
   local occupied,spare,damaged=peek(main)
   local refused
   if occupied then
-    reclaim(spare)
+    Profile.reclaim(spare)
     local ran=type(spare)=="table" and pcall(settle,world,spare)
     refused=Profile.refusal(world,spare,ver)
     -- Continuing brings the starter's own record up to date, so look again.
@@ -470,7 +470,7 @@ function Profile.open(world, rehearse, version)
       local ok,save,recovered=pcall(SaveData.load,ver)
       if ok and type(save)=="table" then
         save.options=nil
-        reclaim(save)
+        Profile.reclaim(save)
         aside(save)
         settle(world,save)
         Profile.prepare(save)
