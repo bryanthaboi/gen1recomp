@@ -29,7 +29,7 @@ end
 local cart=Unova.cart()
 if not cart then
   print("Trainer Card screens skipped (set BLACK_ROM)")
-  T.finish("Black Trainer Card")
+  T.finish(Unova.label.." Trainer Card")
   return
 end
 local Card=require("src.core.game5.menu.TrainerCard")
@@ -86,4 +86,4 @@ open()
 T.check(g.service.screen==Card and g.service.page=="front","the card comes first after the Hall of Fame")
 Card.press(g,"x")
 T.eq(result,"close","X closes the menu")
-T.finish("Black Trainer Card")
+T.finish(Unova.label.." Trainer Card")
