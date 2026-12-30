@@ -5,6 +5,7 @@ local Input = require("src.core.Input")
 local Strings = require("src.core.Strings")
 local Preferences = require("src.core.game4.Preferences")
 local FieldLayer = require("src.core.ds.FieldLayer")
+local Companion = require("src.core.ds.Companion")
 local Tilt = require("src.core.ds.Tilt")
 local TouchControls = require("src.core.TouchControls")
 local GameSpeed = require("src.core.GameSpeed")
@@ -974,6 +975,7 @@ end
 function Game5:update(dt)
   if self.restarting then self:returnToTitle() end
   if self.done or self.leaving or self.paused then return end
+  Companion.update(self)
   DeferredWrite.tick()
   dt = math.min(dt,0.1)
   if self.hintTime then
@@ -1250,7 +1252,7 @@ function Game5:skinAction(action,pressed)
 end
 
 function Game5:touchpressed(id,x,y)
-  if self.touchControls then
+  if self.touchControls and id~="companion" then
     self:fitPad()
     if self.touchControls:touchpressed(id,x,y) then return end
   end

@@ -148,7 +148,7 @@ end
 
 -- Pulling scrolls the map. The cursor stays on its square and in view.
 local function drag(self)
-  local mouse = love and love.mouse
+  local mouse = require("src.core.ds.Companion").mouse()
   if not (mouse and mouse.isDown(1)) then self.anchor = nil; return end
   local x, y = mouse.getPosition()
   local game = self.gear.game

@@ -27,6 +27,7 @@ do
       void love_android_push_secondary(const void *rgba, int w, int h);
       void love_android_secondary_enable(int on);
       int love_android_secondary_detected();
+      int love_android_secondary_built_in();
       int love_android_present_secondary(const void *rgba, int w, int h,
         unsigned int background, int cover);
       int love_android_present_secondary_scaled(const void *rgba, int w, int h,
@@ -98,6 +99,14 @@ function SecondScreen.detected()
     return ok and r ~= 0
   end
   return SecondScreen.available()
+end
+
+-- Whether that display belongs to the device, unlike a TV or a cast. Always
+-- false on an older APK.
+function SecondScreen.builtIn()
+  if not C then return false end
+  local ok, r = pcall(function() return C.love_android_secondary_built_in() end)
+  return ok and r ~= 0
 end
 
 -- Explicit :fit and :integer preferences need the matching native APK.

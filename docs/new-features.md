@@ -14,6 +14,7 @@ Features intentionally added to the games themselves, beyond what the original c
 * **Perspective tilt mode** for an HD-2D-style overworld in every game, HeartGold, SoulSilver, Black and White included
 * **Full screen field** in HeartGold, SoulSilver, Black and White, more of the map instead of bars around one DS screen
 * **Phone layouts for both screens** in HeartGold, SoulSilver, Black and White, side by side when held sideways, with the field filling all the space around the touch screen
+* **Second display support** in HeartGold, SoulSilver, Black and White: with SCREENS on DUAL, Android handhelds with two displays show the touch screen on the second one
 * **High Res Models** in HeartGold, SoulSilver, Black and White, 3D at the resolution of your display, on by default
 * **Tilt silhouettes** in HeartGold, SoulSilver, Black and White, see-through black shapes for you, NPCs, items and boulders behind buildings
 * **Multiple color modes**, including original, SGB, advanced GBC, monochrome, and classic green, with the palettes in the Gen 3 and DS games too

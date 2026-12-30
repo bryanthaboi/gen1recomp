@@ -162,7 +162,7 @@ end
 -- screen. ui.held has the same, once per tick.
 function Ui:pointer()
   if not self.touching then return end
-  local mouse=love and love.mouse
+  local mouse=require("src.core.ds.Companion").mouse()
   if self.finger then return self.finger() end
   if not mouse or not mouse.isDown(1) then self.touching=false;return end
   local x,y=mouse.getPosition()

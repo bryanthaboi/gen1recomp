@@ -32,7 +32,7 @@ function Words:finished() return self.done end
 
 local function touching(owner)
   if owner.tap then return true end
-  local mouse=love and love.mouse
+  local mouse=require("src.core.ds.Companion").mouse()
   if owner.stylus and not (mouse and mouse.isDown and mouse.isDown(1)) then owner.stylus=nil end
   return owner.stylus
 end

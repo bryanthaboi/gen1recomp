@@ -62,7 +62,7 @@ end
 
 -- Where the stylus rests on the lower screen, in DS pixels.
 function methods:stylus()
-  local mouse=love and love.mouse
+  local mouse=require("src.core.ds.Companion").mouse()
   if self.other or not mouse or not mouse.isDown(1) then return end
   local x,y=mouse.getPosition()
   x,y=Preferences.touch(x,y,self.game.dualScreen)
