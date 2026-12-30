@@ -160,7 +160,7 @@ function Cutin.render(scene,tick)
   local lg=love.graphics
   if scene.dim then
     lg.setColor(0,0,0,0.5)
-    lg.rectangle("fill",0,0,256,192)
+    lg.rectangle("fill",require("src.core.ds.FieldLayer").bounds(2))
     lg.setColor(1,1,1,1)
   end
   if tick<scene.frames then

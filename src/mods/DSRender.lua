@@ -24,7 +24,7 @@ local function call(name, vanilla, ...)
   return require("src.render.GraphicsFence").call(Runtime.call, name, vanilla, ...)
 end
 
-function DSRender.present(canvas, bottom, left, top, scale, r, green, b)
+function DSRender.present(canvas, bottom, left, top, scale, across, down, r, green, b)
   local game = DSHost.game()
   if not game then return false end
   local composing, letterbox = Runtime.wantsHook("render.compose"), Runtime.wantsHook("render.letterbox")
@@ -77,7 +77,7 @@ function DSRender.present(canvas, bottom, left, top, scale, r, green, b)
   g.scale(scale, scale)
   if not (zones and zones[1]) then Preferences.display(canvas) end
   if bottom then
-    g.translate(0, 384)
+    g.translate(across, down)
     Preferences.display(bottom)
   end
   g.pop()

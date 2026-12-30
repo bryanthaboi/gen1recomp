@@ -37,9 +37,9 @@ function Intro.new(game,trainer,snapshot)
   -- closed that, so the picture is taken without it.
   if game.canvas and game.world then
     local battle=game.battle
-    game.battle=nil
+    game.battle,game.flat=nil,true
     game:draw()
-    game.battle=battle
+    game.battle,game.flat=battle,nil
   end
   return setmetatable({game=game,tick=0,order=shuffled(),
     image=snapshot(game.canvas),lower=game.dualScreen and snapshot(game.bottom)},Intro)

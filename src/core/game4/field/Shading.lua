@@ -222,27 +222,28 @@ local outline = [[
 
 -- The two passes share the color and polygon textures. Rebind the outline
 -- shader when switching resolution without rebuilding any model or program.
-function Shading.targets(g, edges, dpi)
+function Shading.targets(g, edges, dpi, width, height)
+  width, height = width or 512, height or 384
   -- Keep the fractional bits until after shadows and glass have blended.
   local wide = g.getSupported().multicanvasformats and g.getCanvasFormats().rgba16f
-  local colors = g.newCanvas(512,384,{dpiscale=dpi,format=wide and "rgba16f" or "rgba8"})
-  local ids = g.newCanvas(512,384,{dpiscale=dpi})
-  local fog = g.newCanvas(512,384,{dpiscale=dpi})
+  local colors = g.newCanvas(width,height,{dpiscale=dpi,format=wide and "rgba16f" or "rgba8"})
+  local ids = g.newCanvas(width,height,{dpiscale=dpi})
+  local fog = g.newCanvas(width,height,{dpiscale=dpi})
   colors:setFilter("nearest","nearest")
   ids:setFilter("nearest","nearest")
   fog:setFilter("nearest","nearest")
   edges:send("ids", ids)
-  edges:send("stepUV", {1/(256*dpi),1/(192*dpi)})
+  edges:send("stepUV", {2/(width*dpi),2/(height*dpi)})
   edges:send("fog", fog)
   return {colors, ids, depth=true}, {colors, ids, fog, depth=true}
 end
 
-function Shading.new(g, projection, dpi)
+function Shading.new(g, projection, dpi, width, height)
   local multi = g.getSystemLimits and g.getSystemLimits().multicanvas >= 3
   local program = g.newShader(vertex .. projection .. pixel .. (multi and multiple or single))
   if not multi then return program end
   local edges = g.newShader(outline)
-  local targets, foggy = Shading.targets(g, edges, dpi or 1)
+  local targets, foggy = Shading.targets(g, edges, dpi or 1, width, height)
   return program, targets, edges, foggy
 end
 
@@ -259,12 +260,14 @@ end
 function Shading.prepare(g, scene, projection, game, layered)
   local dpi = game and game.modelDpi or 1
   local depth = game and game.depth
-  if scene.shader and scene.modelDpi == dpi and scene.depth == depth then return end
+  local width, height = game and game.width or 512, game and game.height or 384
+  if scene.shader and scene.modelDpi == dpi and scene.depth == depth
+    and scene.spanX == width and scene.spanY == height then return end
   if not scene.shader then
-    scene.shader, scene.targets, scene.edges, scene.foggy = Shading.new(g, projection, dpi)
+    scene.shader, scene.targets, scene.edges, scene.foggy = Shading.new(g, projection, dpi, width, height)
   elseif scene.edges then
     releaseTargets(scene)
-    scene.targets, scene.foggy = Shading.targets(g, scene.edges, dpi)
+    scene.targets, scene.foggy = Shading.targets(g, scene.edges, dpi, width, height)
   end
   if scene.targets and depth then
     -- The game owns depth. Translucent layers reuse the opaque pass's depth.
@@ -275,7 +278,7 @@ function Shading.prepare(g, scene, projection, game, layered)
       scene.layer:setFilter("nearest","nearest")
     end
   end
-  scene.modelDpi, scene.depth = dpi, depth
+  scene.modelDpi, scene.depth, scene.spanX, scene.spanY = dpi, depth, width, height
 end
 
 function Shading.release(scene)
@@ -302,7 +305,7 @@ end
 -- AreaDataManager_Load and the special edge color table in Violet Gym.
 local gray, black = {4,4,4}, {0,0,0}
 local gym = {black, {9,9,9}, {16,11,4}, {20,28,31}}
-function Shading.finish(g, edges, colors, kind, map, dark, ink, mist, raster, depth)
+function Shading.finish(g, edges, colors, kind, map, dark, ink, mist, raster, depth, width, height)
   edges:send("quantize", kind~=nil)
   edges:send("dark", dark or false)
   edges:send("raster", raster or false)
@@ -319,7 +322,7 @@ function Shading.finish(g, edges, colors, kind, map, dark, ink, mist, raster, de
   g.setColor(1,1,1,1)
   g.setBlendMode("alpha","premultiplied")
   g.setShader(edges)
-  g.draw(colors)
+  g.draw(colors, (512 - (width or 512)) / 2, (384 - (height or 384)) / 2)
   g.pop()
 end
 

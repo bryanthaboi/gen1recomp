@@ -5,6 +5,7 @@ local Graphics = require("src.import.gen5.Graphics")
 local Choices = require("src.core.game4.field.Choices")
 local Font = require("src.core.game4.Font")
 local Maps = require("src.core.game4.Maps")
+local FieldLayer = require("src.core.ds.FieldLayer")
 local Hud = {}
 Hud.__index = Hud
 local g = love and love.graphics
@@ -236,13 +237,18 @@ function Hud:fade(game,lower)
   local opacity=game.fade and game.fade/0.22 or game.motion and game.motion.opacity
   local shutter=not lower and game.motion and game.motion.shutter
   local wipe=not lower and game.motion and game.motion.wipe
-  if shutter and shutter>0 then
+  local function close(x,y,w,h)
     g.setColor(0,0,0,1)
-    g.rectangle("fill",0,0,256,shutter)
-    g.rectangle("fill",0,192-shutter,256,shutter)
-  elseif wipe then
-    g.setColor(0,0,0,1)
-    require("src.core.game4.field.Passage").wipe(wipe,game.motion.wiped,function(x,y,w,h) g.rectangle("fill",x,y,w,h) end)
+    local function cover(...) g.rectangle("fill",...) end
+    if wipe then return require("src.core.game4.field.Passage").wipe(wipe,game.motion.wiped,cover,x,y,w,h) end
+    local k=shutter*h/192
+    cover(x,y,w,k)
+    cover(x,y+h-k,w,k)
+  end
+  if shutter and shutter<=0 then shutter=nil end
+  if shutter then wipe=nil end
+  if shutter or wipe then
+    if not FieldLayer.paint(game,2,close) then close(0,0,256,192) end
   elseif opacity and opacity>0 then
     local white=game.motion and game.motion.pale and 1 or 0
     g.setColor(white,white,white,opacity)

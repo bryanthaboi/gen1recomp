@@ -11,7 +11,7 @@ local w,h=1024,768
 love.graphics.getDimensions=function() return w,h end
 love.graphics.getPixelDimensions=love.graphics.getDimensions
 local opts=Save.defaultOptions()
-T.eq(opts.highResModels,false,"high resolution models are opt-in")
+T.eq(opts.highResModels,true,"high resolution models start on")
 do
   local g=love.graphics
   local getLimits=g.getSystemLimits
@@ -288,11 +288,11 @@ local graphics=r:top()
 graphics:focusRow("highResModels")
 local models=graphics.view[graphics.index]
 T.eq(models.label,"High Res Models","model quality is under Graphics")
-T.eq(models.value(),"OFF","models default to the original resolution")
+T.eq(models.value(),"ON","models default to the display resolution")
+tap("left")
+T.eq(Save.loadOptions().highResModels,false,"original resolution persists")
 tap("right")
 T.check(game.options.highResModels and Save.loadOptions().highResModels,"model quality persists")
-tap("left")
-T.eq(Save.loadOptions().highResModels,false,"restore original resolution")
 click(180,108)
 T.eq(r:top().screenId,"ShaderFXScreen","shared graphics preset picker")
 tap("down")

@@ -64,25 +64,27 @@ end
 
 -- src/screen_wipe_effects.c:229 and :946. Calls cover(x, y, width, height) for
 -- what is black in DS pixels.
-function Passage.wipe(kind, k, cover)
+function Passage.wipe(kind, k, cover, x, y, w, h)
   k = max(0, min(6, k))
+  x, y, w, h = x or 0, y or 0, w or 256, h or 192
   if kind == "circle" then
-    local radius = k == 6 and 0 or floor((32768 - 5461 * k) / 128)
-    for y = 0, 191 do
-      local away = math.abs(y - 96)
+    local grown = max(w / 256, h / 192)
+    local radius = k == 6 and 0 or floor((32768 - 5461 * k) / 128 * grown)
+    for row = y, y + h - 1 do
+      local away = math.abs(row - 96)
       local half = away < radius and floor(math.sqrt(radius * radius - away * away)) or 0
-      local left = half > 0 and max(0, 128 - half) or 0
-      local right = min(255, left + half * 2)
-      if left > 0 then cover(0, y, left, 1) end
-      cover(right, y, 256 - right, 1)
+      local left = half > 0 and max(x, 128 - half) or x
+      local right = min(x + w - 1, left + half * 2)
+      if left > x then cover(x, row, left - x, 1) end
+      cover(right, row, x + w - right, 1)
     end
   elseif k == 6 then return
-  elseif kind == "up" then cover(0, 32 * k, 256, 192 - 32 * k)
-  elseif kind == "down" then cover(0, 0, 256, 192 - 32 * k)
+  elseif kind == "up" then cover(x, y + h * k / 6, w, h - h * k / 6)
+  elseif kind == "down" then cover(x, y, w, h - h * k / 6)
   elseif kind == "left" then
-    local right = floor(5440 * k / 128)
-    cover(right, 0, 256 - right, 192)
-  elseif kind == "right" then cover(0, 0, floor((32640 - 5440 * k) / 128), 192) end
+    local right = floor(5440 * k / 128 * w / 256)
+    cover(x + right, y, w - right, h)
+  elseif kind == "right" then cover(x, y, floor((32640 - 5440 * k) / 128 * w / 256), h) end
 end
 
 return Passage

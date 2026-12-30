@@ -2,6 +2,7 @@
 -- a/0/5/6 holds its sprites and layers, a/0/6/2 the light and the fog.
 local Clock=require("src.core.game5.Clock")
 local Light=require("src.core.game5.field.Light")
+local FieldLayer=require("src.core.ds.FieldLayer")
 local Kinds=require("src.core.game5.field.WeatherKinds")
 local Weather=require("src.core.game5.field.Weather")
 local View={archive="a/0/5/6",lights="a/0/6/2"}
@@ -318,15 +319,18 @@ function View.draw(field,map)
       local image=cache.layers[i]
       local w,h=image:getDimensions()
       cache.quad=cache.quad or g.newQuad(0,0,256,192,w,h)
-      cache.quad:setViewport(layer.x%w,layer.y%h,256*layer.sx,192*layer.sy,w,h)
-      g.draw(image,cache.quad,0,0,0,1/layer.sx,1/layer.sy)
+      local x,y,across,down=FieldLayer.bounds(2)
+      cache.quad:setViewport((layer.x+x*layer.sx)%w,(layer.y+y*layer.sy)%h,across*layer.sx,down*layer.sy,w,h)
+      g.draw(image,cache.quad,x,y,0,1/layer.sx,1/layer.sy)
     end
   end
-  for _,s in ipairs(now.list) do
-    local cell=cache.cells[s.frame]
-    local unit=s.fine and 8 or 1
-    if cell then cell(floor(s.x/unit),floor(s.y/unit)) end
-  end
+  FieldLayer.tile(2,function(x,y)
+    for _,s in ipairs(now.list) do
+      local cell=cache.cells[s.frame]
+      local unit=s.fine and 8 or 1
+      if cell then cell(floor(s.x/unit)+x,floor(s.y/unit)+y) end
+    end
+  end)
   g.pop()
 end
 

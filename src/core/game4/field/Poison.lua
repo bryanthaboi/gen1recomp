@@ -58,10 +58,11 @@ function Poison.draw(game)
   local far = shake[tick]
   if not far then game.poisonAt = nil;return end
   if far == 0 then return end
-  local g, from = love.graphics, game.canvas
+  local layer = game.layer
+  local g, from = love.graphics, (layer or game).canvas
   local wide, high = from:getDimensions()
-  local size = high/192
-  Poison.copy = ScreenCanvas.ensure(Poison.copy,game.modelDpi)
+  local size = 2
+  Poison.copy = ScreenCanvas.ensure(Poison.copy,(layer or game).modelDpi,wide,high)
   g.push("all")
   g.origin()
   g.setShader()
@@ -79,7 +80,7 @@ function Poison.draw(game)
   g.rectangle("fill",0,0,wide,high)
   g.setColor(1,1,1)
   g.setBlendMode("replace","premultiplied")
-  for i = 0,math.ceil(192/band)-1 do
+  for i = 0,math.ceil(high/size/band)-1 do
     local quad = g.newQuad(0,i*band*size,wide,band*size,wide,high)
     g.draw(Poison.copy,quad,(i%2 == 0 and far or -far)*size,i*band*size)
   end

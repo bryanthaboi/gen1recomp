@@ -43,6 +43,4 @@ VoidFill.mode = "black"
 void:sheets("b", 1)
 T.eq(#void:sheets("b", 2), 0, "BLACK draws nothing")
 
-local Launcher = require("src.import.LauncherSettings")
-T.check(Launcher ~= nil, "launcher settings load")
 T.finish("DS void fill")

@@ -106,8 +106,10 @@ function Wipes.new(game)
   local kind=b and b.foe and Wipes.kind(b.foe.species,b.terrain)
   if not kind then return end
   local hour=os.date("*t").hour
-  return setmetatable({game=game,kind=kind,tick=0,image=Transition.snapshot(game.canvas),
-    lower=game.dualScreen and Transition.snapshot(game.bottom) or nil,
+  local image,lower
+  if game.layer then image,lower=Transition.still(game)
+  else image,lower=Transition.snapshot(game.canvas),game.dualScreen and Transition.snapshot(game.bottom) or nil end
+  return setmetatable({game=game,kind=kind,tick=0,image=image,lower=lower,
     -- Only the effects of ordinary Pokémon come in black at night.
     dark=kind=="wave" and (hour>=20 or hour<4)},Wipes)
 end

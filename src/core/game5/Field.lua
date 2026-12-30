@@ -270,7 +270,7 @@ function Field:camera(p,x,y)
   local lens=self:preset(p)
   local scale,sine,cosine,inv=lens.scale*(self.zoom or 1),lens.sine,lens.cosine,1/lens.ground
   local ground
-  if (self.tilt or 0)>0 then sine,cosine,inv,ground=Tilt.ground(sine,cosine,inv,scale,self.tilt) end
+  sine,cosine,inv,ground=Tilt.ground(sine,cosine,inv,scale,self.tilt or 0,self.extent)
   return x,y+lens.shift,scale,sine,cosine,inv,ground
 end
 

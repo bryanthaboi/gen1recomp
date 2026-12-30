@@ -15,7 +15,8 @@ pad:init()
 pad:applyOptions(view.touchControls(game.host,5))
 T.check(pad.shoulders and pad.generation==5,"Black shoulder layout")
 local function touch(x,y)
-  local l,t,s=view.viewport(game.dualScreen)
+  local l,t,s,across,down=view.viewport(game.dualScreen)
+  if game.dualScreen and y>=192 then l,t=l+across*s,t+down*s-384*s end
   local px,py=l+2*s*(x+.25),t+2*s*(y+.25)
   game:touchpressed(1,px,py)
   game:touchreleased(1,px,py)
@@ -26,9 +27,9 @@ for _,size in ipairs({{360,800},{800,360}}) do
   for _,dual in ipairs({false,true}) do
     game.dualScreen=dual
     game:fitPad()
-    local l,t,s=view.viewport(dual)
+    local l,t,s,across,down=view.viewport(dual)
     if dual then
-      T.same({pad.clearX,pad.clearY,pad.clearW,pad.clearH},{l,t+384*s,512*s,384*s},"reserve touch LCD")
+      T.same({pad.clearX,pad.clearY,pad.clearW,pad.clearH},{l+across*s,t+down*s,512*s,384*s},"reserve touch LCD")
     else
       T.eq(pad.clearX,nil,"single LCD releases reserved area")
     end

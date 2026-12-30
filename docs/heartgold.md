@@ -270,7 +270,11 @@ applies at once.
   occupied by each screen as you resize the window or go fullscreen. A single
   screen on a 4K display renders at 2880×2160. Smaller views keep at least
   1024×768 per screen. This uses more GPU memory and processing time.
-  The setting is shared across DS games and defaults to off (512×384).
+  The setting is shared across DS games and is on by default. With it off,
+  3D is drawn at 512×384, and at the full resolution when you zoom out.
+- With one screen, the field fills the whole window or phone screen. Menus and
+  battles keep the shape of the DS screen. With two screens, a phone held
+  sideways shows them side by side, the upper one on the left.
 - **Controls** and **Performance** are as in the other games. Tilt, speed and bindings are shared across
   games. Zoom is shared with SoulSilver only.
 

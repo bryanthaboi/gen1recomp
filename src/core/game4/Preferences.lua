@@ -14,6 +14,9 @@ local Playfield = require("src.render.Playfield")
 local GameViewport = require("src.render.GameViewport")
 local DSRender = require("src.mods.DSRender")
 local DSPipelines = require("src.mods.DSPipelines")
+local SafeArea = require("src.core.SafeArea")
+local TouchControls = require("src.core.TouchControls")
+local FieldLayer = require("src.core.ds.FieldLayer")
 local Colors = require("src.core.ds.Colors")
 local P = {}
 
@@ -69,6 +72,60 @@ function P.reset()
   GameViewport.reset()
 end
 
+local function phone()
+  if not Faithful.fixedDisplay() then return false end
+  local name=love.system and love.system.getOS()
+  return name~="NX" and name~="PS4"
+end
+
+-- The largest place for a picture of 1024 by 384 that no button covers.
+local function clearing(l,t,w,h)
+  local zones={}
+  if TouchControls:visible() then
+    local pad=TouchControls:layout()
+    local names=TouchControls:controls()
+    if TouchControls:hotbarShown() then names[#names+1]="hotbar" end
+    for _,name in ipairs(names) do
+      local z=pad[name]
+      if z then
+        local cx,cy=GameViewport.toLocal(z.cx,z.cy)
+        zones[#zones+1]={cx=cx,x=z.w/2,top=cy-(z.h or z.w)/2,bottom=cy+(z.h or z.w)/2}
+      end
+    end
+  end
+  local best,left,top=0,l,t
+  local function try(bottom)
+    local from,to=l,l+w
+    for _,z in ipairs(zones) do
+      if z.top<bottom and z.bottom>t then
+        if z.cx<l+w/3 then from=math.max(from,z.cx+z.x)
+        elseif z.cx>l+w*2/3 then to=math.min(to,z.cx-z.x)
+        else return end
+      end
+    end
+    local scale=math.min((to-from)/1024,(bottom-t)/384)
+    if scale>best then best,left,top=scale,(from+to)/2-512*scale,(t+bottom)/2-192*scale end
+  end
+  try(t+h)
+  for _,z in ipairs(zones) do try(math.min(t+h,z.top)) end
+  return best,left,top
+end
+
+-- A phone on its side has room for the two screens next to each other.
+local function beside(w,h)
+  if w<=h or not phone() then return end
+  local scale,left,top=clearing(SafeArea.rect())
+  if scale<=0 or scale<0.75*math.min(w/512,h/768) then return end
+  if Faithful.scaleCap() then
+    local dots=2*GameViewport.pixelDimensions()/w
+    local fewer=math.max(1,math.floor(scale*dots))/dots
+    if fewer<scale then left,top,scale=left+512*(scale-fewer),top+192*(scale-fewer),fewer end
+  end
+  return math.floor(left),math.floor(top),scale
+end
+
+-- Where the upper picture goes, what its field may fill, and how far away the
+-- lower picture is, in units of 512 by 384.
 local function fit(dual)
   local w,h=GameViewport.dimensions()
   local height=dual and 768 or 384
@@ -76,7 +133,12 @@ local function fit(dual)
   local x,y,cw,ch=Playfield.cutout(w,h)
   if x then
     local scale=math.min(cw/512,ch/height)
-    return math.floor(x+(cw-512*scale)/2),math.floor(y+(ch-height*scale)/2),scale
+    return math.floor(x+(cw-512*scale)/2),math.floor(y+(ch-height*scale)/2),scale,
+      not dual and {x=x,y=y,w=cw,h=ch} or nil,0,384
+  end
+  if dual then
+    local left,top,size=beside(w,h)
+    if left then return left,top,size,nil,512,0 end
   end
   local scale=math.min(w/512,h/height)
   local cap=Faithful.scaleCap()
@@ -86,8 +148,9 @@ local function fit(dual)
   end
   y=math.floor((h-height*scale)/2)
   if Screen.mode~="center" then y=y-Screen.lift(h,height*scale,Screen.safeTop()) end
-  return math.floor((w-512*scale)/2),y,scale
+  return math.floor((w-512*scale)/2),y,scale,not dual and not cap and {x=0,y=0,w=w,h=h} or nil,0,384
 end
+P.field=fit
 
 -- Measure one fitted screen in physical pixels, excluding letterboxing.
 -- 512:384 = 128 * (4:3). Round up in 4x3 pixel steps so both axes have
@@ -136,9 +199,15 @@ function P.configureScreens(game,options,stencil)
 end
 
 function P.viewport(dual)
-  local x,y,scale=fit(dual)
+  local x,y,scale,_,across,down=fit(dual)
   local left,top=GameViewport.toLocal(0,0)
-  return x-left,y-top,scale
+  return x-left,y-top,scale,across,down
+end
+
+-- The lower of two screens in the window.
+function P.lower()
+  local x,y,scale,across,down=P.viewport(true)
+  return x+across*scale,y+down*scale,512*scale,384*scale
 end
 
 -- render.hud draws in window units over the primary 256×192 display.
@@ -203,16 +272,20 @@ function P.display(target)
     {viewport=shownSize(target)})
 end
 
-function P.present(canvas,bottom)
-  local left,top,scale=fit(bottom~=nil)
+function P.present(canvas,bottom,game)
+  local left,top,scale,area,across,down=fit(bottom~=nil)
   local g=love.graphics
-  if DSRender.present(canvas,bottom,left,top,scale,Letterbox.fill(0.035,0.05,0.08,paper)) then return end
+  local layer=game and game.layer
+  if not layer and DSRender.present(canvas,bottom,left,top,scale,across,down,Letterbox.fill(0.035,0.05,0.08,paper)) then return end
   g.clear(Letterbox.fill(0.035,0.05,0.08,paper))
+  if layer then FieldLayer.present(game,canvas,left,top,scale,area,P.display,ShaderFX.active() or Colors.paper()~=nil)
+  elseif game then FieldLayer.leave(game,left,top,scale,area,P.display,ShaderFX.active() or Colors.paper()~=nil,
+    Letterbox.fill(0.035,0.05,0.08,paper)) end
   g.translate(left,top)
   g.scale(scale,scale)
-  P.display(canvas)
+  if not layer then P.display(canvas) end
   if bottom then
-    g.translate(0,384)
+    g.translate(across,down)
     P.display(bottom)
   end
 end
@@ -221,10 +294,20 @@ end
 -- displays. Only the lower display accepts a stylus in dual mode.
 -- upper asks about the upper of two screens instead of the lower.
 function P.touch(x,y,dual,upper)
-  local left,top,scale=P.viewport(dual)
+  local left,top,scale,across,down=P.viewport(dual)
   if scale<=0 then return end
-  x,y=(x-left)/scale,(y-top)/scale-(dual and not upper and 384 or 0)
+  x,y=(x-left)/scale,(y-top)/scale
+  if dual and not upper then x,y=x-across,y-down end
   if x>=0 and y>=0 and x<512 and y<384 then return x,y end
+end
+
+-- A place on the field outside the DS picture, for a game that shows one.
+function P.beyond(game,x,y)
+  local layer=not game.dualScreen and game.layer
+  if not layer then return end
+  local left,top,scale=P.viewport(false)
+  x,y=(x-left)/scale,(y-top)/scale
+  if x>=-layer.x and y>=-layer.y and x<512+layer.x and y<384+layer.y then return x,y end
 end
 
 function P.zoom(opts,dir,wrap)

@@ -102,8 +102,9 @@ end
 -- in landscape. Respect the player's skin cutout and custom positions.
 function Android.fit(game)
   local pad=game.touchControls
-  local x,y,s=Preferences.viewport(game.dualScreen)
-  local w,h=512*s,(game.dualScreen and 768 or 384)*s
+  local x,y,s,across,down=Preferences.viewport(game.dualScreen)
+  if not game.dualScreen then across,down=0,0 end
+  local w,h=(512+across)*s,(384+down)*s
   if s<=0 then return end
   local l,t,sw,sh=SafeArea.windowRect()
   if pad:skin() then l,t,sw,sh=x,y,w,h

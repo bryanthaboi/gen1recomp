@@ -49,6 +49,7 @@ local shader = [[
   uniform float nearClip;
   uniform float farClip;
   uniform bool raster;
+  uniform highp vec2 dots;
   uniform float nearer; // how far a silhouette stands before its person
   vec4 position(mat4 transform_projection, vec4 p) {
     vec3 eye = vec3(turn.x * camera.y, camera.x, turn.y * camera.y);
@@ -78,8 +79,8 @@ local shader = [[
     vec2 bias = raster || billboard ? vec2(0.0) : camera.z == 0.0 ? vec2(0.0,0.5) : vec2(0.35);
     vec4 clip = transform_projection * (billboard ? p*q : vec4(screen - bias*q, 0.0, q));
     if (raster && !billboard && clip.w > 0.0) {
-      vec2 at = floor((clip.xy / clip.w * 0.5 + 0.5) * vec2(256.0,192.0) + 0.001) + 0.24;
-      clip.xy = (at / vec2(128.0,96.0) - 1.0) * clip.w;
+      vec2 at = floor((clip.xy / clip.w * 0.5 + 0.5) * dots + 0.001) + 0.24;
+      clip.xy = (at / (dots * 0.5) - 1.0) * clip.w;
     }
     // At this height the perspective divisor is q/(1 + invDistance*delta).
     // Change only clip.z so perspective interpolation cannot warp the art.
@@ -162,7 +163,7 @@ local dim, margin = 0.5, 6
 local sunken = 52
 
 function Scene.new(cart, world, game)
-  local self = setmetatable({cart = cart, world = world, actors = Actors.new(cart),
+  local self = setmetatable({cart = cart, world = world, game = game, actors = Actors.new(cart),
     textures = FieldTextures.new(cart), grass = Grass.new(cart,world), ground = Ground.new(cart,world), weather = Weather.new(world), shadow = Shadow.new(),
     trail = Trail.new(), areas = {}, lands = {}, frame = 0, objects = {}, bubbles = {}, emotes = setmetatable({}, {__mode="k"}),
     lighting=Lighting.new(cart)}, Scene)
@@ -598,6 +599,8 @@ end
 -- pass is "actors" to draw people over the depth of the map alone, or "none".
 function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   local pass, painted = self.pass, self.pass ~= "actors"
+  if self.game then self:prepareScreen(self.game.fieldHost or self.game) end
+  local across, down = (self.spanX or 512) / 512, (self.spanY or 384) / 384
   self.frame = self.frame + 1
   -- The wipes of legendary Pokémon bring a camera of their own.
   local base = self.shot or Maps.cameras[self.world:camera(map)]
@@ -666,21 +669,24 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   local sin, cos, inv = Lens.placed(camera)
   local near, back = camera.near, camera.far or far
   local tilt = not (wide or self.shot or photo) and self.tilt or 0
-  local north, below, aside = 9*reach, 12*reach, 10*reach
+  local north, below, aside = 9*reach*down, 12*reach*down, 10*reach*across
   local depth
-  if tilt > 0 then
-    local ahead, before, beside
-    local distance = inv > 0 and 1 / inv or camera.ortho.distance
-    depth = {near=near,far=back,distance=inv > 0 and distance or 0}
-    sin, cos, inv, ahead, before, beside = Tilt.lens(sin, cos, inv, zoom * (camera.zoom or 1) * focal, tilt)
-    pitch = math.atan2(sin, cos)
-    near = near / distance / inv
-    back = math.max(back, 1 / inv + ahead * cos + 256)
+  if tilt > 0 or not wide and (zoom < 1 or across > 1 or down > 1) then
+    local lowSin, lowCos, lowInv, ahead, before, beside =
+      Tilt.lens(sin, cos, inv, zoom * (camera.zoom or 1) * focal, tilt, across, down)
     north, aside = math.max(north, ahead / 16), math.max(aside, beside / 16)
     below = math.max(below, before / 16 + 6)
-    depth.toNear, depth.toFar, depth.toDistance = near, back, 1 / inv
+    if tilt > 0 or lowInv < inv * 0.999 then
+      local distance = inv > 0 and 1 / inv or camera.ortho.distance
+      depth = {near=near,far=back,distance=inv > 0 and distance or 0}
+      sin, cos, inv = lowSin, lowCos, lowInv
+      pitch = math.atan2(sin, cos)
+      near = near / distance / inv
+      back = math.max(back, 1 / inv + ahead * cos + 256)
+      depth.toNear, depth.toFar, depth.toDistance = near, back, 1 / inv
+    end
   end
-  local around = (tilt > 0 or zoom < 1) and not pass and not photo and self.world:surroundings(map)
+  local around = (tilt > 0 or zoom < 1 or across > 1 or down > 1) and not pass and not photo and self.world:surroundings(map)
   local fills = around and around:sheets(map, time)
   local deeper = 0
   if fills and inv > 0 then
@@ -691,6 +697,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   -- The original vertex and outline passes snap to the DS pixel grid.
   local crisp = self.modelDpi == 1 and zoom == 1 and roll == 0 and tilt == 0
   self.shader:send("raster", crisp)
+  self.shader:send("dots", {256*across, 192*down})
   self.shader:send("camera", {sin, cos, inv})
   local yaw = (camera.yaw or 0) * math.pi / 32768
   local east, south = math.sin(yaw), math.cos(yaw)
@@ -1023,7 +1030,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     owner = owner or a
     if not a.emote then self.emotes[owner] = nil end
     local dx, dz = turned(a.x * 16 + 8 - cx, a.z * 16 + 8 - cz)
-    if math.abs(dx) > math.max(160*reach, aside*16) or math.abs(dz) > math.max(176*reach, north*16) then return end
+    if math.abs(dx) > math.max(160*reach*across, aside*16) or math.abs(dz) > math.max(176*reach*down, north*16) then return end
     -- y puts an actor in the air. floor only says which floor it walks on.
     local dy = (a.y or self:height(map, a.x, a.z, a.floor)) - cy
     local q = 1 - inv * (dz * cos + dy * sin)
@@ -1164,7 +1171,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   self.shader:send("raster", false)
   g.pop()
   self:forget()
-  if self.edges and pass~="none" then Shading.finish(g,self.edges,self.targets[1],kind,map,dark,nil,mist,crisp,depth) end
+  if self.edges and pass~="none" then Shading.finish(g,self.edges,self.targets[1],kind,map,dark,nil,mist,crisp,depth,self.spanX,self.spanY) end
   self.over = {map=map,time=time}
   if not pass then self:overlay() end
 end

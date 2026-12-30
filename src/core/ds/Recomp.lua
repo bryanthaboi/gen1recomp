@@ -102,7 +102,7 @@ local function portRows(self,rows)
     id="highResModels", label=Strings("High Res Models"),
     value=function() return options.highResModels == true and Strings("ON") or Strings("OFF") end,
     step=function()
-      options.highResModels = options.highResModels ~= true
+      options.highResModels, options.highResPicked = options.highResModels ~= true, true
       skin.applyDisplay(game)
       return true
     end,

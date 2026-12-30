@@ -690,7 +690,8 @@ function SaveData.defaultOptions()
     -- survey zoom offset from window fit scale (0 = FIT); see Zoom.lua
     zoom = 0,
     dualScreen = false, -- HeartGold touch display
-    highResModels = false, -- shared by the DS games
+    highResModels = true, -- shared by the DS games
+    highResPicked = false, -- true once the player has used that row
     -- OVERWORLD beyond-edge fill: trees | water | black
     voidFill = "trees",
     uiLetterbox = "auto",
@@ -806,6 +807,7 @@ function SaveData.mergeOptions(loaded)
       opts.speedBattle = loaded.speed
       opts.speedMenu = loaded.speed
     end
+    if loaded.highResModels == false and not loaded.highResPicked then opts.highResModels = true end
     opts.speed = nil
     opts.modIndexCache = nil
     opts.modUpdateCache = nil

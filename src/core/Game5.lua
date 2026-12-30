@@ -4,6 +4,7 @@ local GameVersion = require("src.core.GameVersion")
 local Input = require("src.core.Input")
 local Strings = require("src.core.Strings")
 local Preferences = require("src.core.game4.Preferences")
+local FieldLayer = require("src.core.ds.FieldLayer")
 local Tilt = require("src.core.ds.Tilt")
 local TouchControls = require("src.core.TouchControls")
 local GameSpeed = require("src.core.GameSpeed")
@@ -155,8 +156,7 @@ end
 
 function Game5:fitPad()
   if not self.dualScreen then return self.touchControls:keepClear() end
-  local x,y,s=Preferences.viewport(true)
-  self.touchControls:keepClear(x,y+384*s,512*s,384*s)
+  self.touchControls:keepClear(Preferences.lower())
 end
 
 function Game5:toggleScreens(deferWrite)
@@ -1200,7 +1200,12 @@ function Game5:pointer(x,y)
   self.pendingTap=nil
   local upper=self.dualScreen and select(1,Preferences.touch(x,y,true,true))~=nil
   local sx,sy=Preferences.touch(x,y,self.dualScreen,upper)
-  if not sx then return end
+  if not sx then
+    sx,sy=Preferences.beyond(self,x,y)
+    if not sx or self.mode~="field" or self.global or self.unionUi or self.dowsing
+        or self.touchControls and self.touchControls:near(x,y) then return end
+    return Route.tap(self,sx/2,sy/2,Input:isDown("b"))
+  end
   sx,sy=sx/2,sy/2
   if self.musical then
     if not self.dualScreen or not upper then self.musicalTap={x=sx,y=sy} end
@@ -1372,6 +1377,7 @@ function Game5:reset()
     cleanup(self.touchControls.reset,self.touchControls)
     self.touchControls:keepClear()
   end
+  cleanup(FieldLayer.release,self)
   for _,key in ipairs({"canvas","depth","bottom"}) do
     local canvas=self[key]
     if canvas then cleanup(canvas.release,canvas) end

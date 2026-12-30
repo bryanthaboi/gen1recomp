@@ -15,6 +15,7 @@ local SubwayTrain=require("src.core.game5.field.SubwayTrain")
 local Harbor=require("src.core.game5.field.Harbor")
 local StoneView = require("src.core.game5.field.StoneView")
 local VoidFill = require("src.core.ds.VoidFill")
+local Tilt = require("src.core.ds.Tilt")
 local Winter = require("src.core.game5.field.Winter")
 local RelicCastle = require("src.core.game5.field.RelicCastle")
 local TowerView = require("src.core.game5.field.TowerView")
@@ -653,18 +654,26 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     end
   end
   local reach = math.min(3,math.max(1,1/(self.field.zoom or 1)))
-  local north,south,aside=14*reach,13*reach,12*reach
-  if tilted then
-    north,south=math.max(north,ground.ahead/16+4),math.max(south,ground.before/16+8)
-    aside=math.max(aside,ground.beside/16+4)
+  local extent=self.field.extent or {x=1,y=1}
+  local north,south,aside=14*reach*extent.y,13*reach*extent.y,12*reach*extent.x
+  local lens=ground
+  if not lens and (extent.x>1 or extent.y>1 or (self.field.zoom or 1)<1) then
+    local ahead,before,beside=select(4,Tilt.lens(s,c,inv,scale,0,extent.x,extent.y))
+    lens={ahead=ahead,before=before,beside=beside}
+  end
+  if lens then
+    north,south=math.max(north,lens.ahead/16+4),math.max(south,lens.before/16+8)
+    aside=math.max(aside,lens.beside/16+4)
   end
   local whole=cam or single or own[2]>0.75 and zone.matrix.width*zone.matrix.height<=12
-  local around=(tilted or (self.field.zoom or 1)<1) and not whole and not pass and self.field:surroundings(p,season)
+  local around=(tilted or (self.field.zoom or 1)<1 or extent.x>1 or extent.y>1) and not whole and not pass and self.field:surroundings(p,season)
   local fills=around and around:sheets(zone.id,time)
-  for cy=whole and 0 or floor((y-north)/32),whole and zone.matrix.height-1 or floor((y+south)/32) do
-    for cx=whole and 0 or floor((x-aside)/32),whole and zone.matrix.width-1 or floor((x+aside)/32) do
+  local deeper=fills and math.min(96,sunken/16*(c+north*16*inv)/s) or 0
+  for cy=whole and 0 or floor((y-north-deeper)/32),whole and zone.matrix.height-1 or floor((y+south)/32) do
+    for cx=whole and 0 or floor((x-aside-deeper)/32),whole and zone.matrix.width-1 or floor((x+aside+deeper)/32) do
       local index,owner = self.field:cell(p,cx,cy)
-      if index then
+      local close=whole or cy>=floor((y-north)/32) and cx>=floor((x-aside)/32) and cx<=floor((x+aside)/32)
+      if index and close then
         local neighbor = self.field:zone(self.field:mapName(owner))
         land(index,cx,cy,neighbor or zone)
       end
@@ -673,7 +682,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
           local model,area=sheet.fill.model,self.field:zone(self.field:mapName(sheet.fill.map)) or zone
           share=sheet.share
           shader:send("dissolve",share)
-          if not index then land(model,cx,cy,area) end
+          if close and not index then land(model,cx,cy,area) end
           -- The cells stand at different heights. Fill the gaps between them too.
           land(model,cx,cy,area,sunken)
         end
