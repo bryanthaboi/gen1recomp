@@ -384,6 +384,22 @@ function Scene:picture(art)
   return self.pictures[key]
 end
 
+function Scene:solid(npc)
+  local shape=self.field.solids[npc.model]
+  if not shape or npc.look or npc.picture then return end
+  self.solids=self.solids or {}
+  local id=npc.texture
+  if self.solids[id]==nil then
+    local bytes=self.cart:member("a/0/4/9",id)
+    local set=Nitro.textures(bytes)
+    local model=Model.new(bytes,set)
+    local flat=false
+    for i=0,model.count-1 do flat=flat or model.nodes[i].billboard end
+    self.solids[id]=not flat and meshes(bytes,set)
+  end
+  return self.solids[id],shape
+end
+
 function Scene:effect(id,frame)
   if not self.effects[id] then
     self.effects[id]=Nitro.textures(self.cart:member("a/0/7/5",id))
@@ -749,6 +765,25 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   end
   Phenomena.draw(self,p,time,meshes,animate,float)
   Fishing.draw(self,p,time,meshes,float)
+  local cast=not wheel and not self.field.hideActors and (pose and pose.list or self.field:cast(p,time)) or {}
+  local function standing(npc)
+    return lifts and lifts.actorLevel(self.field,p,npc,time)
+      or ride and ride.height(self.field,p,npc.x,npc.y)
+      or ice and ice.height(self.field,npc.x,npc.y)
+      or stones and StoneView.height(self.field,p,npc.x,npc.y)
+      or roof and Effects.roof(self.field,p,npc.x,npc.y)
+      or winter and Winter.height(self.field,p,npc.x,npc.y)
+      or tower and TowerView.height(self.field,p,npc.x,npc.y)
+      or chamber and LeagueFloor.height(p,npc.y)
+      or sand and RelicCastle.height(self.field,p,npc.x,npc.y)
+  end
+  for _,npc in ipairs(cast) do
+    local parts,shape=self:solid(npc)
+    if parts and not npc.hidden then
+      float(parts,npc.x+shape.x/16,2+(npc.lift or 0)+shape.y+(standing(npc) or Forest.height(self.field,p,npc.x,npc.y)),
+        npc.y+shape.z/16)
+    end
+  end
   local function ridden() Ride.draw(self,p,time,meshes,animate,function(parts,dx,dy,dz,angle,size)
     local offset={(playerX-x)*16+dx,dy+heroLift-behind,(playerY-y)*16+dz}
     if cam then offset={(cam.heroX or 0)+dx,offset[2]+(cam.heroY or 0),(cam.heroZ or 0)+dz} end
@@ -859,8 +894,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     end
     if not waiting then return show() end
     waiting[#waiting+1]=show
-    -- Model 185 marks blocked places with texture 0.
-    if revealed or id==0 then return end
+    if revealed then return end
     aim()
     shader:send("nearer",margin)
     g.setDepthMode("greater",false)
@@ -890,7 +924,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       require("src.core.game5.field.StreetCrowd").draw(self.field,p,time,actor)
     end
     local icon
-    for _,npc in ipairs(pose and pose.list or self.field:cast(p,time)) do
+    for _,npc in ipairs(cast) do
       local tex = Wheel.actorTexture(self.field,p,npc)
       if (zone.id==278 or zone.id==76) and (npc.model==162 or npc.model==163)
           or zone.id==149 and npc.model and npc.model>=162 and npc.model<=166 then
@@ -909,19 +943,11 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
         local model=p.vars and p.vars[0x4020]
         if model==180 or model==181 then tex=self.field.models[model] end
       end
-      if tex and not ((lifts or ice) and tex==0) and not npc.hidden and (zone.id~=97 or lifts.visible(self.field,p,npc))
+      if tex and not self:solid(npc) and (tex~=0 or npc.look or npc.picture) and not npc.hidden and (zone.id~=97 or lifts.visible(self.field,p,npc))
           and not (self.field.departure and npc.id==self.field.departure.id)
           and not (dragon and dragon.actorHidden(self.field,p,npc))
           and (npc.kind~="gift" or not self.field.messy) then
-        local level=lifts and lifts.actorLevel(self.field,p,npc,time)
-          or ride and ride.height(self.field,p,npc.x,npc.y)
-          or ice and ice.height(self.field,npc.x,npc.y)
-          or stones and StoneView.height(self.field,p,npc.x,npc.y)
-          or roof and Effects.roof(self.field,p,npc.x,npc.y)
-          or winter and Winter.height(self.field,p,npc.x,npc.y)
-          or tower and TowerView.height(self.field,p,npc.x,npc.y)
-          or chamber and LeagueFloor.height(p,npc.y)
-          or sand and RelicCastle.height(self.field,p,npc.x,npc.y)
+        local level=standing(npc)
         local textureIndex=npc.textureIndex
         if zone.id==278 and npc.id==4 and npc.cryStart then
           textureIndex=require("src.core.game5.field.Movement").cryFrame(npc,time)
