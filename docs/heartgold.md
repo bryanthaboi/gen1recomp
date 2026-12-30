@@ -527,9 +527,8 @@ Picture and sound:
 - Light and outlines follow the DS's whole numbers at the field's normal size. The color that
   shines through an outline comes from the pixel beside it, not from what the DS drew below it, and
   the edges of slanted surfaces can be one pixel off. A zoomed view has smoother edges.
-- The camera at doors, gates, cave mouths and on slopes follows the DS. Some timings are approximate,
-  and leaving a gate to the side ends one tile further from it. Dark specks can show round the torches
-  of Blaine's Gym.
+- The camera at doors, gates, cave mouths and on slopes follows the DS. Some timings are approximate.
+  Dark specks can show round the torches of Blaine's Gym.
 - Instruments, cries and the fades between songs follow the DS. Sound effects have channels of their
   own, so they never cut off a note of the music as they can on a DS, and the DS's coarser 10-bit
   output is left out.

@@ -46,7 +46,7 @@ return function(game)
     assert(Profile.valid(game.world,p),"cannot save after leaving "..name)
   end
   crossing("Violet to Route 32",{73,471,287},"down",{36,471,288},"up")
-  crossing("Route 32 gate",{36,455,293},"left",{98,10,7},"right")
+  crossing("Route 32 gate",{36,454,293},"left",{98,10,7},"right")
   crossing("Route 32 Center",{36,468,419},"up",{169,8,19},"down")
   crossing("Center escalator",{169,13,17},"right",{170,13,10},"right")
   crossing("north cave mouth",{36,462,431},"up",{99,27,43},"down")

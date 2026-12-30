@@ -27,8 +27,8 @@ for season=1,4 do T.eq(Light.member(field,town,season),31+season,"table of seaso
 local rows={
   {7,37,"12 12 22","19 19 31","27 27 31"},
   {12,0,"18 18 21","29 29 31","31 31 31"},
-  {17,37,"19 16 12","31 25 19","31 31 27"},
-  {20,50,"9 10 20","14 15 31","22 23 31"},
+  {17,37,"19 16 12","31 26 19","31 31 27"},
+  {20,50,"9 10 20","14 16 31","22 24 31"},
 }
 for _,row in ipairs(rows) do
   field.dayLight=nil
@@ -36,6 +36,13 @@ for _,row in ipairs(rows) do
   T.eq(table.concat(lamps[1].color," "),row[3],"first light at "..row[1])
   T.eq(shade(lamps,{0,1,0}),row[4],"ground at "..row[1])
   T.eq(table.concat(Light.person(lamps)," "),row[5],"people at "..row[1])
+end
+
+-- Levels of a white cap in the original, 9 to 15 of light 0.
+for color,level in pairs({[9]=22,[10]=24,[11]=25,[12]=27,[13]=28,[15]=31}) do
+  field.dayLight=nil
+  local lamps=at(20,50)
+  T.eq(Light.person(Light.paint(lamps,{color,color,color}))[1],level,"people under light "..color)
 end
 
 -- A new record comes in over 60 ticks of a thirtieth of a second.

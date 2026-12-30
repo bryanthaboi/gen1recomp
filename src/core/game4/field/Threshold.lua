@@ -43,7 +43,7 @@ function Threshold.new(game,dest,foot,ticks,turning)
   -- The field tasks turn, play the door and finish the step before
   -- fading. A mat exit already starts on the warp, with no step in.
   local lead=door and pan==0 and 9.5 or approach==0 and (turning and 7 or 4) or 0
-  local settle=door and 2 or leave=="circle" and approach>0 and 5.5 or 0
+  local settle=door and 2 or leave=="circle" and (approach>0 and 5.5 or 1.5) or 0
   local self=setmetatable({
     heading=p.dir,dest=dest,foot=foot,tick=-lead,pan=pan,path=path,door=door,
     leave=leave,pale=leave=="light" or nil,x=p.x,z=p.z,map=p.map,

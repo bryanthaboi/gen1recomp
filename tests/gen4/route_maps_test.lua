@@ -74,6 +74,7 @@ T.check(not p.liftUp,"and rides it down again")
 -- Steep steps lead to this door. The friend waits on it until flag 418.
 game,p=start(60,688,396,function(p) p.flags["418"]=true end)
 game.tapTile(688,392); game.settle()
+for _=1,200 do if p.map==62 then break end game:step(1/60) end
 T.eq(p.map,62,"up the steps into Elm's Home")
 
 -- The walkways of Goldenrod Gym, tapped from the floor below.
@@ -126,8 +127,8 @@ T.eq(p.map,33,"over there")
 -- extends over unused tiles behind the wall. Both belong to their exits.
 local function gate(p) p.vars[tostring(0x4132)]=1 end -- already met the friend
 for _,tap in ipairs({
-  {79,180,73,510,269}, {64,225,73,510,269}, {36,192,73,510,269},
-  {465,180,35,519,269}, {480,225,35,519,269}, {500,212,35,519,269},
+  {79,180,73,511,269}, {64,225,73,511,269}, {36,192,73,511,269},
+  {465,180,35,518,269}, {480,225,35,518,269}, {500,212,35,518,269},
 }) do
   game,p=start(97,5,7,gate)
   Route.tap(game,tap[1],tap[2])

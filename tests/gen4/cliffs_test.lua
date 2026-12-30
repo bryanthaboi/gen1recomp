@@ -178,7 +178,7 @@ do
 end
 
 -- 4. Chuck, who has heard of the Orb, from both of the gate's doors.
-for _,side in ipairs({{CIANWOOD,172,347,"left","from Cianwood","39,21 down"},{R47,149,385,"up","from Route 47","18,46 up"}}) do
+for _,side in ipairs({{CIANWOOD,171,347,"left","from Cianwood","40,21 down"},{R47,149,385,"up","from Route 47","18,46 up"}}) do
   local r=start(side[1],side[2],side[3],side[4],2)
   r:press(side[4])
   eq(heard(r),"136/7 136/8 136/9","Chuck speaks to a player "..side[5])
