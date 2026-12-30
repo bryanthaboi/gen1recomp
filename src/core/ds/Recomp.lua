@@ -113,7 +113,7 @@ function Recomp.new(game,options,skin)
   local root=OptionsMenu.new(host,{adaptRows=function(list) return DSScreens.optionRows(game,portRows(self,list)) end})
   root.title=skin.title(game)
   skin.finish(game,self,root.view)
-  DSScreens.addRows(game,root.view,skin.extra(game),function() skin.leave(game) end)
+  DSScreens.addRows(game,root.view,skin.extra(game),function(after) skin.leave(game,after) end)
   self:push(root)
   return self
 end

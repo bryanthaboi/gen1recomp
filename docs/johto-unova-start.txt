@@ -19,7 +19,7 @@ Walk with the arrows, WASD or tap the field. Z confirms, X cancels and
 Esc opens the field menu. F6 changes between one screen and two. You
 may need fn with the function keys. Press 1 to increase speed and 0
 to slow down. Use 4 to cycle field zoom, or adjust it with − and +.
-All four games offer RECOMP settings.
+Each game has its settings under Options.
 
 HeartGold and SoulSilver • Save in the field menu. Tab or Shift in the field
 offers Save & Quit. Use Continue at the title to load your save. Slots live
@@ -29,9 +29,9 @@ Y and U use registered items 1 and 2. On a controller use Y and R + Y.
 C is DS X and opens the field menu. Q and E are L and R, and Tab or
 Shift is Select. F3 toggles the frame profiler. The right trigger raises
 speed and the left lowers it.
-Open Esc → RECOMP → Controls to rebind buttons.
+Open Esc → Options → Controls to rebind buttons.
 
-Black and White • Press Tab in the field menu or Options to open RECOMP settings.
+Black and White • Settings are in the field menu under Options.
 C opens the field menu and Y the Ready list. F1 saves and F2 reloads
 while standing still in the field. Save before leaving through
 Options → Launcher, or press Cancel at the title.

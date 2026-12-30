@@ -137,7 +137,7 @@ end
 
 -- What each place opens, by the numbers of FieldMenu: the Pokédex, the party
 -- and the Bag move down for CHAT, and LOG stands where the Pokégear isn't.
-local places={"chat",1,2,3,"log",5,7,8}
+local places={"chat",1,2,3,"log",5,7}
 local pictures={chat=45,log=48}
 local words={chat=34,log=35}
 function UnionRoom.menu(menu,game)

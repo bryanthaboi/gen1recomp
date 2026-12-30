@@ -1,6 +1,6 @@
 # Dream Match in Pokémon Black and White
 
-After Fennel gives you the C-Gear, open **RECOMP → UNOVA → C-Gear**
+After Fennel gives you the C-Gear, open **Options → UNOVA → C-Gear**
 from the field menu or Options (**Tab**). You can play alone with no
 account, Game Sync or internet connection.
 

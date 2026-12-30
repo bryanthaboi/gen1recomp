@@ -15,7 +15,7 @@ local function play(g,entry,actor,choices)
   if actor then g.player.x,g.player.y,g.player.dir=actor.x,actor.y+1,"up" end
   if entry=="travel" then
     g.mode="menu"
-    g:openRecomp()
+    g.menu.recomp=require("src.core.game5.Recomp").new(g)
     local menu=g.menu.recomp
     for _,key in ipairs({"select","z","down","down","down","z"}) do menu:action(key) end
   elseif entry=="tree" then g:interact()

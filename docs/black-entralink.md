@@ -1,6 +1,6 @@
 # Entralink and local cards in Black and White
 
-After Fennel gives you the C-Gear, open **RECOMP → UNOVA → C-Gear**
+After Fennel gives you the C-Gear, open **Options → UNOVA → C-Gear**
 from the field menu. Use **Local cards** to choose another adventure
 in the same edition. Both trainers need the C-Gear. The game reads a
 snapshot of the other save. All changes go to the active adventure.

@@ -764,6 +764,7 @@ local function useMenu(g, choice, page)
     return require("src.core.game5.Apps").open(g,choice,switchPage,page)
   elseif choice==5 then
     g.mode = "options"
+    g.menu:begin(p,true,g)
     g.menu.recomp=require("src.core.game5.Recomp").new(g)
     g.optionsPage=g.menu.recomp
     local action = coroutine.yield()
@@ -795,7 +796,6 @@ function Game5:menuAction(choice)
   if choice==6 then
     self.mode="field"
     self.menu.openAt,self.menu.closeAt=nil,self.time
-  elseif choice==8 then self:openRecomp()
   elseif choice==9 then
     self.menu.openAt,self.menu.closeAt=nil,self.time
     self:event(Ready.open,useMenu,switchPage)
@@ -814,11 +814,6 @@ end
 function Game5:closeMenu()
   self.menu.recomp,self.mode=nil,"field"
   self.menu.openAt,self.menu.closeAt=nil,self.time
-end
-
-function Game5:openRecomp()
-  self.menu.recomp=require("src.core.game5.Recomp").new(self)
-  self.audio:effect(1356)
 end
 
 function Game5:askLauncher()
@@ -875,9 +870,6 @@ function Game5:press(key)
   local m, p = self.mode, self.player
   if self.menu.recomp then
     return self.menu.recomp:action(({a="z",b="x",start="escape"})[key] or key)
-  end
-  if key=="select" and m=="menu" then
-    return self:openRecomp()
   end
   if self.motion then
     if key=="a" or key=="start" or key=="y" then self.pending = key end

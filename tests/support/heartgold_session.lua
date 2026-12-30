@@ -397,8 +397,8 @@ local function startScenario(opts)
     ctx.press("z") -- enter field
     ctx.press("escape") -- open field menu
     ctx.draw(g)
-    ctx.press("up") -- move to RECOMP icon
-    ctx.press("z") -- open RECOMP screen
+    g.menu.cursor = 7
+    ctx.press("z") -- open Options
     return ctx.drawHgExtras(g)
   end
   ctx.checkCoreHostCallbacksIntact = function(label)

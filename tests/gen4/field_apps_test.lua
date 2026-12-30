@@ -237,7 +237,7 @@ if rom and rom~="" then
   game={cart=cart,player=p,hud={message=noop,yesNo=noop},effect=noop,
     dialogue=require("src.core.game4.Dialogue").new(cart),font=require("src.core.game4.Font").new(cart)}
   menu=FieldMenu.new(game)
-  T.eq(#menu.icons,8,"seven cartridge applications and Recomp")
+  T.eq(#menu.icons,7,"seven cartridge applications")
   menu.cursor=5
   menu:action(game,"z")
   T.check(game.pc and getmetatable(game.pc).drawUpper and not menu.panel,"the Trainer Card covers the menu")
@@ -289,14 +289,16 @@ if rom and rom~="" then
   menu:action(game,"x")
   game.dualScreen=false
   menu:pointer(game,124,162)
-  T.eq(menu.recomp:top().view[1].id,"group.speed","RECOMP opens the options")
+  T.check(not menu.icons[8] and not menu.recomp,"nothing below Options")
+  menu:pointer(game,124,122)
+  T.eq(menu.recomp:top().view[1].id,"group.speed","Options opens the settings")
   menu:draw(game)
   menu:action(game,"z")
   menu:draw(game)
   menu:action(game,"x")
   menu:action(game,"x")
   for _=1,14 do menu:update(1/60) end
-  T.check(not menu.recomp,"return from Recomp")
+  T.check(not menu.recomp,"return from Options")
   menu:draw(game)
   p.gearCard=2
   for _,slot in ipairs({1,2,3,4,5,6}) do

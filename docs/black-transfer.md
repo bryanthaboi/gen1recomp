@@ -1,6 +1,6 @@
 # Local Donor Check (Poké Transfer and Relocator)
 
-From the field menu or Options, press **Tab** (or select **RECOMP**) and
+Open **Options** in the field menu and
 choose **UNOVA → Donor Check** to inspect eligible Gen IV Pokémon
 without modifying either save file.
 

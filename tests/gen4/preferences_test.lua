@@ -169,7 +169,7 @@ T.check(asked and game.options.tilt==1,"and alone still asks to leave")
 game.say,game.player.canSave=nil,nil
 for _=1,3 do game:keypressed("3") end
 T.eq(game.options.tilt,0,"3 steps through the levels")
-game.menu=setmetatable({time=0,cursor=8,icons={[8]=true}},Menu)
+game.menu=setmetatable({time=0,cursor=7,icons={[7]={slot=7}}},Menu)
 game:action("z")
 local r=game.menu.recomp
 local function enter(id)

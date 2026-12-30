@@ -1,4 +1,4 @@
--- The real HeartGold RECOMP button uses API 3 strings only while enabled.
+-- The real HeartGold Options screen uses API 3 strings only while enabled.
 package.path = "./?.lua;./?/init.lua;" .. package.path
 local T = require("tests.harness")
 local Session = require("tests.support.heartgold_session")
@@ -6,7 +6,7 @@ local c = Session.start({ canRestart = false })
 local function drawn(game, label)
   c.enterHgContinueMenu(game)
   local ink = "|" .. c.openHgRecompLabels(game) .. "|"
-  T.check(ink:find("|" .. label .. "|", 1, true), "RECOMP draws " .. label .. " in " .. ink)
+  T.check(ink:find("|" .. label .. "|", 1, true), "Options draws " .. label .. " in " .. ink)
 end
 
 c.files["mods/labels/manifest.json"] = [[

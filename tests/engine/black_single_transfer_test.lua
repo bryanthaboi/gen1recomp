@@ -32,7 +32,7 @@ local function tap(x,y,upper)
 end
 for _,dual in ipairs({false,true}) do
   game.dualScreen=dual
-  game:openRecomp()
+  game.menu.recomp=require("src.core.game5.Recomp").new(game)
   local menu=game.menu.recomp
   local root=menu:top()
   for i,row in ipairs(root.view) do if row.id=="unova" then root.index=i end end

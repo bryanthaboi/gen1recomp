@@ -62,7 +62,10 @@ function Recomp.onChange(game)
   end
 end
 function Recomp.extra(game) return game.menu and game.menu.extra end
-function Recomp.leave(game) game.menu=nil end
+function Recomp.leave(game,after)
+  game.menu=nil
+  if after then after() end
+end
 function Recomp.closed(game) if game.menu then game.menu.recomp=nil end end
 
 function Recomp.finish(game,_,view)

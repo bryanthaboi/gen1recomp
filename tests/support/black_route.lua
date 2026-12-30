@@ -84,14 +84,10 @@ return function(g, choice, shot, turn)
     g:mousepressed(left+2*s*x,top+2*s*(y+(lower and 192 or 0)),1,false)
   end
   local function menu(choice)
-    -- Reach the footer, then Down wraps to the first icon.
     assert(g.mode=="menu" and not g.menu.card)
-    for _=1,4 do
-      if g.menu.choice==8 then break end
-      key("down")
-    end
-    assert(g.menu.choice==8)
-    key("down")
+    if g.menu.unlit then key("z") end
+    for _=1,2 do key("up") end
+    if g.menu.slot%2==0 then key("left") end
     local slot=({1,3,2,5,6,[7]=4})[choice]
     for _=1,math.floor((slot-1)/2) do key("down") end
     if slot%2==0 then key("right") end
