@@ -88,7 +88,7 @@ function Moves.draw(field,time)
   local tick=floor((time-field.scent)*30+1e-6)
   local level=math.min(8,floor(tick/3),floor(math.max(0,79-tick)/3))
   love.graphics.setColor(1,1,1,level/16)
-  love.graphics.rectangle("fill",0,0,256,192)
+  love.graphics.rectangle("fill",require("src.core.ds.FieldLayer").bounds(2))
   love.graphics.setColor(1,1,1,1)
 end
 

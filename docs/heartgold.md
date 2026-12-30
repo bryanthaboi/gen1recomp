@@ -252,19 +252,30 @@ applies at once.
 - **Speed** has the text speed and sets overworld, battle and menu speeds independently. **0**
   and **1** lower or raise all three together. Music, ambience, reward
   jingles, sound effects and Pokémon cries always play at 1×.
-- **Extras** has **Tilt** and **Zoom**. Tilt leans the field camera by 15, 35
-  or 50 degrees, and **3** cycles it. A building that would hide you becomes
-  see-through around you. Zoom changes the map camera while the menus and battle screen stay
-  at their native size. Use **−** and **=** or the mouse wheel to zoom
+- **Extras** has **Tilt**, **Zoom** and **Void Fill**. Tilt leans the field camera by 15, 35
+  or 50 degrees, and **3** cycles it. You, other people and items show as
+  see-through black shapes behind buildings. Void Fill picks what lies past the edge of the
+  outdoor map: **Fade** (the closest filler), **Water**, **Trees** or **Black**. Zoom changes the
+  map camera while the menus and battle screen stay at their native size. Use **−** and **=** or the mouse wheel to zoom
   out and in. Press **4** to cycle zoom levels in the field.
 - **Battle Options** has the battle scene and style, **Audio** the sound
   mode, **Graphics** the frame type and **Video** the screens. **Button
   Mode** is below the groups.
+- **Graphics → Colors** recolors both screens with the palettes of the older
+  games. The picture is turned gray and split into four shades first. **GEN 4**
+  is off. The choice is shared with SoulSilver only.
+- **Graphics → Shader FX** and **Shader FX 2** run at 256×192 per screen, with
+  High Res Models on or off.
 - **Graphics → High Res Models** adapts 3D rendering to the physical pixels
   occupied by each screen as you resize the window or go fullscreen. A single
   screen on a 4K display renders at 2880×2160. Smaller views keep at least
   1024×768 per screen. This uses more GPU memory and processing time.
-  The setting is shared across DS games and defaults to off (512×384).
+  The setting is shared across DS games and is on by default. With it off,
+  3D is drawn at 512×384, and at the full resolution when you zoom out.
+- With one screen, the field fills the whole window or phone screen. Menus and
+  battles keep the shape of the DS screen. With two screens on a phone, the
+  touch screen lies along the bottom edge, or in the bottom right corner when
+  the phone is held sideways, and the field fills the rest.
 - **Controls** and **Performance** are as in the other games. Tilt, speed and bindings are shared across
   games. Zoom is shared with SoulSilver only.
 

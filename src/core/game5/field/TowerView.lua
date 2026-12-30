@@ -32,9 +32,9 @@ function TowerView.usesRail(p)
   return p~=nil and TowerView.railZones[p.map]==true
 end
 
--- Enable roof cutaway in Scene.lua on zone:208 so the player stays visible when
--- walking on the 0u ground underpasses beneath the y=9 fallen column arches.
-function TowerView.cutaway(p)
+-- Silhouettes in Scene.lua on zone:208 keep the player visible on the 0u ground
+-- underpasses beneath the y=9 fallen column arches.
+function TowerView.roofed(p)
   return TowerView.uses(p)
 end
 

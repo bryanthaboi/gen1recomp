@@ -9,22 +9,27 @@ function Tilt.angle()
 end
 
 -- Answers sin, cos, inv, and the units in view ahead, before and beside.
-function Tilt.lens(sin, cos, inv, scale, angle)
+-- across and down are the size of the view in DS pictures.
+function Tilt.lens(sin, cos, inv, scale, angle, across, down)
+  across, down = across or 1, down or 1
   local slant = math.atan2(sin, cos)
   local floor = math.min(slant, lowest)
   local low = floor + (slant - floor) * (1 - angle / (math.pi / 2))
   local s, c = math.sin(low), math.cos(low)
   local own = 192 * inv * cos / (scale * sin)
   local lean = math.sqrt(own * own + math.tan(angle) ^ 2 / (Engine.FOCAL ^ 2))
-  local reach = 2 * (1 - 96 / (scale * s * farthest))
-  lean = math.max(own, math.min(lean, horizon, reach))
-  local far = math.max(0.25, 1 - lean / 2)
-  return s, c, lean * scale * s / (192 * c), 96 / (scale * s * far), 96 / (scale * s * (1 + lean / 2)),
-    128 / (scale * far)
+  local reach = 2 * (1 - 96 * down / (scale * s * farthest))
+  lean = math.max(math.min(own, horizon / down), math.min(lean, horizon / down, reach / down))
+  local far = math.max(0.25, 1 - lean * down / 2)
+  return s, c, lean * scale * s / (192 * c), 96 * down / (scale * s * far),
+    96 * down / (scale * s * (1 + lean * down / 2)), 128 * across / (scale * far)
 end
 
-function Tilt.ground(sin, cos, inv, scale, angle)
-  local s, c, near, ahead, before, beside = Tilt.lens(sin, cos, inv, scale, angle)
+-- Also for a level view so tall or so far out that it would show the horizon.
+function Tilt.ground(sin, cos, inv, scale, angle, extent)
+  local flat = inv
+  local s, c, near, ahead, before, beside = Tilt.lens(sin, cos, inv, scale, angle, extent and extent.x, extent and extent.y)
+  if angle <= 0 and near >= flat * 0.999 then return sin, cos, inv end
   return s, c, near, {ahead=ahead, before=before, beside=beside, own={sin, cos, inv}}
 end
 

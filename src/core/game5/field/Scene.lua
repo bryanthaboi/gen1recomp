@@ -14,6 +14,8 @@ local Phenomena=require("src.core.game5.field.Phenomena")
 local SubwayTrain=require("src.core.game5.field.SubwayTrain")
 local Harbor=require("src.core.game5.field.Harbor")
 local StoneView = require("src.core.game5.field.StoneView")
+local VoidFill = require("src.core.ds.VoidFill")
+local Tilt = require("src.core.ds.Tilt")
 local Winter = require("src.core.game5.field.Winter")
 local RelicCastle = require("src.core.game5.field.RelicCastle")
 local TowerView = require("src.core.game5.field.TowerView")
@@ -29,6 +31,10 @@ local Scene = {}
 Scene.__index = Scene
 local g = love.graphics
 local floor = math.floor
+-- Silhouettes: how dark, and how many units deep a person has to be hidden.
+local dim, margin = 0.5, 6
+-- No land lies below -144, and the trees of block 104 are 56 units tall.
+local sunken = 202
 
 local shader = [[
   uniform highp vec3 offset;
@@ -41,9 +47,8 @@ local shader = [[
   uniform highp float raise;
   uniform highp vec2 scroll;
   uniform bool shadow;
-  uniform highp float cutaway;
   uniform highp vec3 own;
-  uniform highp vec3 hero;
+  uniform highp float nearer;
   uniform highp float coverage;
   uniform highp vec3 light;
   uniform bool lit;
@@ -59,7 +64,6 @@ local shader = [[
   varying highp vec2 view;
   varying highp float reach;
   varying highp float haze;
-  varying highp vec4 foreground;
   varying highp vec3 shine;
   #ifdef VERTEX
   attribute vec4 VertexNormal;
@@ -89,7 +93,6 @@ local shader = [[
     vec2 screen = vec2(w.x, w.z*camera.x - w.y*camera.y);
     reach = q/camera.z;
     haze = (1.0 - dot(w.yz, own.xy) * own.z)/own.z;
-    foreground = vec4(screen,w.z,w.y);
     // Keep sprites facing the viewer while testing each scanline against
     // the space above their feet. Grass and walls can hide their lower half.
     if (actor) {
@@ -97,24 +100,18 @@ local shader = [[
       screen.y -= raise;
       if (!shadow) d -= p.y*size*camera.x/max(0.1,camera.y);
     }
+    d += nearer;
     view = vec2(screen.x, screen.y/camera.x);
     vec4 clip = transform_projection * vec4(screen, 0.0, q);
     clip.z = q-32.0*camera.z;
-    if (actor) clip.z = q-32.0*camera.z*q/max(0.0001,1.0-d*camera.z);
+    if (actor || nearer > 0.0) clip.z = q-32.0*camera.z*q/max(0.0001,1.0-d*camera.z);
     return clip;
   }
   #endif
   #ifdef PIXEL
+]] .. VoidFill.dissolve .. [[
   vec4 effect(vec4 tint, Image tex, vec2 uv, vec2 pixel) {
-    // Cut back a roof between the camera and the player's head. Keep
-    // the floor, horizon, sprites and geometry behind the player intact.
-    if (cutaway > 0.0 && !actor && foreground.z > hero.z+3.0 && foreground.w > hero.y+cutaway) {
-      highp float near = 1.0 - (hero.y*camera.x+hero.z*camera.y)*camera.z;
-      highp vec2 center = vec2(hero.x, hero.z*camera.x-hero.y*camera.y);
-      highp vec2 away = foreground.xy*near/(reach*camera.z)-center;
-      float r = length((away-vec2(0.0,-11.0))/vec2(25.0,30.0));
-      if (r < 0.78 || (r < 1.0 && mod(floor(pixel.x)+floor(pixel.y),2.0)<1.0)) discard;
-    }
+    if (dissolve != 0.0 && dissolved(gl_FragCoord.xy)) discard;
     if (shadow) {
       vec2 xy = (uv - vec2(0.5, 0.91)) * vec2(4.0, 12.0);
       if (dot(xy,xy)>1.0) discard;
@@ -530,14 +527,11 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   g.setShader(shader)
   shader:send("camera",{s,c,inv})
   shader:send("rightAxis",{rx,rz})
-  local roofed=cam~=nil or p.map=="zone:155" or zone.id==97 or zone.id==108 or TowerView.cutaway(p)
-  local hx,hy,hz=cam and cam.heroX or 0,cam and cam.heroY or 0,cam and cam.heroZ or 0
-  if tilted and not cam and not wheel then
-    hx,hy,hz=(playerX-x)*16,heroLift-raised,(playerY-y)*16
-  end
-  shader:send("cutaway",roofed and 4 or tilted and not wheel and 20 or 0)
+  local roofed=cam~=nil or p.map=="zone:155" or zone.id==97 or zone.id==108 or TowerView.roofed(p)
+  -- Silhouettes need the depth of the map alone, so people wait for them.
+  local waiting=(roofed or tilted and not wheel) and not pass and {}
   shader:send("own",own)
-  shader:send("hero",{hx*rx+hz*rz,hy,hz*rx-hx*rz})
+  shader:send("nearer",0)
   shader:send("actor",false)
   shader:send("shadow",false)
   shader:send("coverage",0)
@@ -614,7 +608,8 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   local smokeFrame = pose and pose.name=="smoke" and floor(pose.time)
   local room=not cam and self.field:room(p)
   local single=room and self.field:block(room)
-  local function land(index,cx,cy,area)
+  local share=0
+  local function land(index,cx,cy,area,sunk)
     local dx,dz = (cx*32+15.5-x)*16,(cy*32+15.5-y)*16
     if single and single.width then
       dx,dz=((single.width-1)/2-x)*16,((single.height-1)/2-y)*16
@@ -645,32 +640,54 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
         elseif model.parts.anim then
           animate(model.parts,model.smoke and smokeFrame or floor(30*time))
         end
-        local offset = {dx+model.x,model.y-elevation,dz+model.z}
+        local offset = {dx+model.x,model.y-elevation-(sunk or 0),dz+model.z}
         local turn = {math.cos(model.angle),math.sin(model.angle)}
         shader:send("offset",offset)
         shader:send("turn",turn)
         for _,part in ipairs(model.parts) do
           if part.blended then
             drawSolid(part)
-            blend({offset,turn,part})
+            blend({offset,turn,part,nil,share})
           else draw(part) end
         end
       end
     end
   end
   local reach = math.min(3,math.max(1,1/(self.field.zoom or 1)))
-  local north,south,aside=14*reach,13*reach,12*reach
-  if tilted then
-    north,south=math.max(north,ground.ahead/16+4),math.max(south,ground.before/16+8)
-    aside=math.max(aside,ground.beside/16+4)
+  local extent=self.field.extent or {x=1,y=1}
+  local north,south,aside=14*reach*extent.y,13*reach*extent.y,12*reach*extent.x
+  local lens=ground
+  if not lens and (extent.x>1 or extent.y>1 or (self.field.zoom or 1)<1) then
+    local ahead,before,beside=select(4,Tilt.lens(s,c,inv,scale,0,extent.x,extent.y))
+    lens={ahead=ahead,before=before,beside=beside}
+  end
+  if lens then
+    north,south=math.max(north,lens.ahead/16+4),math.max(south,lens.before/16+8)
+    aside=math.max(aside,lens.beside/16+4)
   end
   local whole=cam or single or own[2]>0.75 and zone.matrix.width*zone.matrix.height<=12
-  for cy=whole and 0 or floor((y-north)/32),whole and zone.matrix.height-1 or floor((y+south)/32) do
-    for cx=whole and 0 or floor((x-aside)/32),whole and zone.matrix.width-1 or floor((x+aside)/32) do
+  local around=(tilted or (self.field.zoom or 1)<1 or extent.x>1 or extent.y>1) and not whole and not pass and self.field:surroundings(p,season)
+  local fills=around and around:sheets(zone.id,time)
+  local deeper=fills and math.min(96,sunken/16*(c+north*16*inv)/s) or 0
+  for cy=whole and 0 or floor((y-north-deeper)/32),whole and zone.matrix.height-1 or floor((y+south)/32) do
+    for cx=whole and 0 or floor((x-aside-deeper)/32),whole and zone.matrix.width-1 or floor((x+aside+deeper)/32) do
       local index,owner = self.field:cell(p,cx,cy)
-      if index then
+      local close=whole or cy>=floor((y-north)/32) and cx>=floor((x-aside)/32) and cx<=floor((x+aside)/32)
+      if index and close then
         local neighbor = self.field:zone(self.field:mapName(owner))
         land(index,cx,cy,neighbor or zone)
+      end
+      if fills then
+        for _,sheet in ipairs(fills) do
+          local model,area=sheet.fill.model,self.field:zone(self.field:mapName(sheet.fill.map)) or zone
+          share=sheet.share
+          shader:send("dissolve",share)
+          if close and not index then land(model,cx,cy,area) end
+          -- The cells stand at different heights. Fill the gaps between them too.
+          land(model,cx,cy,area,sunken)
+        end
+        share=0
+        shader:send("dissolve",0)
       end
     end
   end
@@ -682,7 +699,8 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     or Harbor.uses(p) and Harbor
   if view then
     paint(view==StoneView)
-    view.draw(self,p,time,meshes,animate,function(parts,tx,h,ty,angle)
+    local hidden=waiting and view==StoneView
+    local function place(parts,tx,h,ty,angle)
       -- The path camera uses world tile centers. The Gym's model
       -- placements use tile indices, like the switch triggers.
       if dragon then tx,ty=tx+0.5,ty+0.5 end
@@ -694,12 +712,28 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       shader:send("offset",offset)
       shader:send("turn",turn)
       for _,part in ipairs(parts) do
-        if part.blended or overlay then
+        if hidden then
+          if not part.blended then
+            g.setMeshCullMode("back")
+            g.setColor(0,0,0,dim)
+            g.draw(part.mesh)
+          end
+        elseif part.blended or overlay then
           if not overlay then drawSolid(part) end
           blend({offset,turn,part,overlay})
         else draw(part) end
       end
-    end)
+    end
+    if hidden then
+      g.setDepthMode("greater",false)
+      -- The crystals stand partly inside the walls and the floor.
+      shader:send("nearer",4*margin)
+      view.draw(self,p,time,meshes,animate,place)
+      shader:send("nearer",0)
+      g.setDepthMode("lequal",true)
+      hidden=false
+    end
+    view.draw(self,p,time,meshes,animate,place)
     paint(false)
   end
   local function float(parts,tx,h,ty)
@@ -715,7 +749,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   end
   Phenomena.draw(self,p,time,meshes,animate,float)
   Fishing.draw(self,p,time,meshes,float)
-  Ride.draw(self,p,time,meshes,animate,function(parts,dx,dy,dz,angle,size)
+  local function ridden() Ride.draw(self,p,time,meshes,animate,function(parts,dx,dy,dz,angle,size)
     local offset={(playerX-x)*16+dx,dy+heroLift-behind,(playerY-y)*16+dz}
     if cam then offset={(cam.heroX or 0)+dx,offset[2]+(cam.heroY or 0),(cam.heroZ or 0)+dz} end
     local turn={size*math.cos(angle),size*math.sin(angle)}
@@ -727,7 +761,8 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
         drawSolid(part)
       else draw(part) end
     end
-  end)
+  end) end
+  if not waiting then ridden() end
   if Dive.uses(self.field,p) then
     Dive.draw(self,p,time,meshes,animate,function(parts)
       -- The last layers of water stay around the camera.
@@ -789,34 +824,62 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
         foot=art and art.height+1-(art.feet or art.height) or 3*img:getHeight()/32,
         jump=0,scale=art and size or size*32/img:getHeight(),alpha=art and npc and npc.alpha or 1,light=soft}
     end
-    self.quad:setTexture(img)
-    shader:send("mirror",flip)
-    shader:send("size",lift>0 and 0.83 or 0.9)
-    shader:send("offset",offset)
-    if lift==0 and not mounted then
-      shader:send("shadow",true)
-      g.setDepthMode("lequal",false)
-      put(self.quad)
-      g.setDepthMode("lequal",true)
-      shader:send("shadow",false)
-      if hero and motion and motion.ledge then
-        local t=motion.elapsed/motion.duration
-        offset[2]=offset[2]+48*t*(1-t)
-        shader:send("offset",offset)
-        if pass then self.people[#self.people].y=elevation+offset[2] end
-      end
+    local function aim()
+      quad:setTexture(img)
+      shader:send("mirror",flip)
+      shader:send("size",lift>0 and 0.83 or 0.9)
+      shader:send("offset",offset)
+    end
+    local grounded,below=lift==0 and not mounted,offset
+    if grounded and hero and motion and motion.ledge then
+      local t=motion.elapsed/motion.duration
+      offset={offset[1],offset[2]+48*t*(1-t),offset[3]}
+      if pass then self.people[#self.people].y=elevation+offset[2] end
     end
     local revealed=zone.id==278 and npc and npc.id==5 and ay<7.75
-    if revealed then g.setDepthMode("always",false) end
-    if art then
-      quad:setTexture(img)
-      g.setColor(1,1,1,npc and npc.alpha or 1)
+    local function show()
+      aim()
+      if grounded then
+        self.quad:setTexture(img)
+        shader:send("offset",below)
+        shader:send("shadow",true)
+        g.setDepthMode("lequal",false)
+        put(self.quad)
+        g.setDepthMode("lequal",true)
+        shader:send("shadow",false)
+        shader:send("offset",offset)
+      end
+      if revealed then g.setDepthMode("always",false) end
+      if art then g.setColor(1,1,1,npc and npc.alpha or 1) end
+      shader:send(art and "light" or "tone",art and soft or tone)
+      put(quad)
+      shader:send(art and "light" or "tone",art and plain or none)
+      g.setColor(1,1,1,1)
+      if revealed then g.setDepthMode("lequal",true) end
     end
-    shader:send(art and "light" or "tone",art and soft or tone)
+    if not waiting then return show() end
+    waiting[#waiting+1]=show
+    -- Model 185 marks blocked places with texture 0.
+    if revealed or id==0 then return end
+    aim()
+    shader:send("nearer",margin)
+    g.setDepthMode("greater",false)
+    g.setColor(0,0,0,dim*(art and npc and npc.alpha or 1))
     put(quad)
-    shader:send(art and "light" or "tone",art and plain or none)
     g.setColor(1,1,1,1)
-    if revealed then g.setDepthMode("lequal",true) end
+    g.setDepthMode("lequal",true)
+    shader:send("nearer",0)
+  end
+  local function reveal()
+    if not waiting then return end
+    shader:send("actor",false)
+    ridden()
+    shader:send("actor",true)
+    shader:send("raise",0)
+    g.setColor(1,1,1,1)
+    g.setMeshCullMode("none")
+    for _,show in ipairs(waiting) do show() end
+    waiting=nil
   end
   if wheel then
     for _,rider in ipairs(Wheel.actors(self.field,p,wheel,time)) do
@@ -891,6 +954,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
         playerX,playerY,hop and hop.heightOffset or heroLift+(player~=p and player.lift or 0),texture,true,
         nil,nil,angler,near and near>0 and {rise,near})
     end
+    reveal()
     if self.grass then
       local step=player.step
       Effects.step(self.grass,self.field,p,"player",step and step.toX or player.x,step and step.toY or player.y,
@@ -937,6 +1001,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       end
     end
   end
+  reveal()
   shader:send("actor",false)
   g.setDepthMode("lequal",false)
   for _,part in ipairs(translucent) do
@@ -948,10 +1013,12 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     if overlay then g.setDepthMode("always",false) end
     local rest=part[3].mixed and not part[4]
     if rest then shader:send("coverage",2) end
+    shader:send("dissolve",part[5] or 0)
     draw(part[3])
     if rest then shader:send("coverage",0) end
     if overlay then g.setDepthMode("lequal",false) end
   end
+  shader:send("dissolve",0)
   g.pop()
   if not pass then self:overlay(p,time) end
 end

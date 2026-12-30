@@ -136,7 +136,7 @@ local function render(scene,elapsed,index)
     lg.setMeshCullMode("none")
     local c=level>0 and 1 or 0
     lg.setColor(c,c,c,math.floor(math.abs(level)+1e-6)/16)
-    lg.rectangle("fill",0,0,256,192)
+    lg.rectangle("fill",require("src.core.ds.FieldLayer").bounds(2))
   end
 end
 

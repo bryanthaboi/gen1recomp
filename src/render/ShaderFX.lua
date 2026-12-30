@@ -1360,6 +1360,8 @@ local function renderImpl(canvas, rect, source, dpiX, dpiY, opts)
   local geo = gridGeometry(rect, scale, opts and opts.originX, opts and opts.originY)
   local viewport = geo and geo.viewport
     or { w = roundDim(uRect.w * scale), h = roundDim(uRect.h * scale) }
+  local shown = opts and opts.viewport
+  if shown then viewport = { w = roundDim(shown.w * scale), h = roundDim(shown.h * scale) } end
 
   if layer == "main" then
     -- exposed for tests only (tests/drivers/gold_shaderfx_zoom_sizing_test.lua)

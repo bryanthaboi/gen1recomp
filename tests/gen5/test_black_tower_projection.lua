@@ -13,7 +13,7 @@ local TowerView=require("src.core.game5.field.TowerView")
 
 -- 1. Synthetic checks (no BLACK_ROM required)
 check(TowerView.uses({map="zone:208"}) and not TowerView.uses({map="zone:209"}),"TowerView.uses matches zone:208 only")
-check(TowerView.cutaway({map="zone:208"}) and not TowerView.cutaway({map="zone:210"}),"TowerView.cutaway matches zone:208")
+check(TowerView.roofed({map="zone:208"}) and not TowerView.roofed({map="zone:210"}),"TowerView.roofed matches zone:208")
 check(TowerView.usesRail({map="zone:209"}) and TowerView.usesRail({map="zone:211"})
   and not TowerView.usesRail({map="zone:208"}),"TowerView.usesRail matches 209 and 211")
 check(TowerView.isUpper(6,9) and TowerView.isUpper(13,9) and TowerView.isUpper(24,9)

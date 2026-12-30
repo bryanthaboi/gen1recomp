@@ -637,8 +637,7 @@ function Game:fitPad()
     if self.androidView then return end
   end
   if not self.dualScreen then return self.touchControls:keepClear() end
-  local x,y,s=Preferences.viewport(true)
-  self.touchControls:keepClear(x,y+384*s,512*s,384*s)
+  self.touchControls:keepClear(Preferences.lower())
 end
 
 local function hudViewport(game)

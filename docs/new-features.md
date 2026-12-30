@@ -9,10 +9,14 @@ Features intentionally added to the games themselves, beyond what the original c
 * **Gen 3 PNG overrides**, named tilesets, trainer portraits, Pokemon and field sprites
 * **Gen 3 mod map layouts**, repaint metatiles on vanilla maps and give new maps their own grid
 * **Survey zoom** with connected-map rendering and configurable void fill
-* **Void fill fade** blends map borders over 20 ticks in all three generations
+* **Void fill fade** blends map borders over 20 ticks in every game, HeartGold, SoulSilver, Black and White included
 * **UI LAYOUT DYNAMIC** on Gen 1 and Gen 2, docking the START menu and save panel to the window's right edge while the text box stays centered
 * **Perspective tilt mode** for an HD-2D-style overworld in every game, HeartGold, SoulSilver, Black and White included
-* **Multiple color modes**, including original, SGB, advanced GBC, monochrome, and classic green
+* **Full screen field** in HeartGold, SoulSilver, Black and White, more of the map instead of bars around one DS screen
+* **Phone layouts for both screens** in HeartGold, SoulSilver, Black and White, side by side when held sideways, with the field filling all the space around the touch screen
+* **High Res Models** in HeartGold, SoulSilver, Black and White, 3D at the resolution of your display, on by default
+* **Tilt silhouettes** in HeartGold, SoulSilver, Black and White, see-through black shapes for you, NPCs, items and boulders behind buildings
+* **Multiple color modes**, including original, SGB, advanced GBC, monochrome, and classic green, with the palettes in the Gen 3 and DS games too
 * **Optional GBC screen effects**, including pixel grids, shadows, glare, and transparency
 * **Performance presets** and configurable FPS limits
 * **V-SYNC row and a DISPLAY frame cap**, for panels whose refresh is not a multiple of 60Hz

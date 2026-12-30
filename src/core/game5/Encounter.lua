@@ -171,7 +171,9 @@ local function capture(g,scene,drawField)
   lg.push("all")
   lg.setCanvas({scene.screen,depthstencil=g.depth})
   lg.clear(0,0,0,1,0,1)
+  g.flat=true
   drawField(g)
+  g.flat=nil
   lg.pop()
   scene.shader=lg.newShader(projection)
 end

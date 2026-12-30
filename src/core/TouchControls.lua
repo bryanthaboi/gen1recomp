@@ -524,6 +524,12 @@ function TouchControls:keepClear(x, y, w, h)
   self.clearX, self.clearY, self.clearW, self.clearH = x, y, w, h
 end
 
+-- The buttons stay above floor and left of side, where a game's own touch screen
+-- begins. Neither for the whole window.
+function TouchControls:stand(floor, side)
+  self.floor, self.side = floor, side
+end
+
 local function covers(self, zone)
   local r = zone.w * 0.5
   local rh = (zone.h or zone.w) * 0.5
@@ -567,6 +573,10 @@ end
 
 function TouchControls:layout()
   local ox, oy, sw, sh = SafeArea.windowRect()
+  if not self.preview then
+    if self.floor then sh = math.min(sh, self.floor - oy) end
+    if self.side then sw = math.min(sw, self.side - ox) end
+  end
   if self.layoutW == sw and self.layoutH == sh
      and self.layoutOx == ox and self.layoutOy == oy and self.L then
     return self.L

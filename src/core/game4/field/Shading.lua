@@ -1,5 +1,6 @@
 -- The DS lights vertices, then modulates the texture. Edge marking uses
 -- the visible polygon ID and depth, so a seam within one roof stays clean.
+local Dissolve = require("src.core.ds.VoidFill").dissolve
 local Shading = {}
 
 local vertex = [[
@@ -11,10 +12,6 @@ local vertex = [[
   uniform float lightMask;
   uniform float lightOn[4];
   varying vec3 illumination;
-  #ifdef SEE_THROUGH
-  varying vec4 front;
-  varying float frontQ;
-  #endif
 
   // The DS works in whole numbers: normals and lights are cut to 1/512 once
   // they face the camera, and each product is cut again. A full channel
@@ -68,17 +65,9 @@ local pixel = [[
   uniform float alphaPass;
   uniform highp vec4 fieldUV; // normalized texture scale and translation
   uniform highp vec2 fieldSkew; // the rest of a texture that turns
-  #ifdef SEE_THROUGH
-  varying highp vec4 front;
-  varying highp float frontQ;
-  uniform bool seeThrough;
-  uniform highp vec2 sight; // the middle of the player on the screen
-  #endif
+]] .. Dissolve .. [[
   vec4 fieldPixel(vec4 color, Image tex, highp vec2 uv) {
-    #ifdef SEE_THROUGH
-    if (seeThrough && front.z > 3.0 && front.w > 20.0
-        && length((front.xy / frontQ - sight) / vec2(25.0, 30.0)) < 0.8) discard;
-    #endif
+    if (dissolve != 0.0 && dissolved(gl_FragCoord.xy)) discard;
     vec4 pixel = Texel(tex, uv * fieldUV.xy + uv.yx * fieldSkew + fieldUV.zw);
     pixel.a *= color.a;
     // The faintest DS texel, 1/31, still draws.
@@ -233,28 +222,28 @@ local outline = [[
 
 -- The two passes share the color and polygon textures. Rebind the outline
 -- shader when switching resolution without rebuilding any model or program.
-function Shading.targets(g, edges, dpi)
+function Shading.targets(g, edges, dpi, width, height)
+  width, height = width or 512, height or 384
   -- Keep the fractional bits until after shadows and glass have blended.
   local wide = g.getSupported().multicanvasformats and g.getCanvasFormats().rgba16f
-  local colors = g.newCanvas(512,384,{dpiscale=dpi,format=wide and "rgba16f" or "rgba8"})
-  local ids = g.newCanvas(512,384,{dpiscale=dpi})
-  local fog = g.newCanvas(512,384,{dpiscale=dpi})
+  local colors = g.newCanvas(width,height,{dpiscale=dpi,format=wide and "rgba16f" or "rgba8"})
+  local ids = g.newCanvas(width,height,{dpiscale=dpi})
+  local fog = g.newCanvas(width,height,{dpiscale=dpi})
   colors:setFilter("nearest","nearest")
   ids:setFilter("nearest","nearest")
   fog:setFilter("nearest","nearest")
   edges:send("ids", ids)
-  edges:send("stepUV", {1/(256*dpi),1/(192*dpi)})
+  edges:send("stepUV", {2/(width*dpi),2/(height*dpi)})
   edges:send("fog", fog)
   return {colors, ids, depth=true}, {colors, ids, fog, depth=true}
 end
 
-function Shading.new(g, projection, dpi)
+function Shading.new(g, projection, dpi, width, height)
   local multi = g.getSystemLimits and g.getSystemLimits().multicanvas >= 3
-  local sight = projection:find("frontQ", 1, true) and "#define SEE_THROUGH\n" or ""
-  local program = g.newShader(sight .. vertex .. projection .. pixel .. (multi and multiple or single))
+  local program = g.newShader(vertex .. projection .. pixel .. (multi and multiple or single))
   if not multi then return program end
   local edges = g.newShader(outline)
-  local targets, foggy = Shading.targets(g, edges, dpi or 1)
+  local targets, foggy = Shading.targets(g, edges, dpi or 1, width, height)
   return program, targets, edges, foggy
 end
 
@@ -271,12 +260,14 @@ end
 function Shading.prepare(g, scene, projection, game, layered)
   local dpi = game and game.modelDpi or 1
   local depth = game and game.depth
-  if scene.shader and scene.modelDpi == dpi and scene.depth == depth then return end
+  local width, height = game and game.width or 512, game and game.height or 384
+  if scene.shader and scene.modelDpi == dpi and scene.depth == depth
+    and scene.spanX == width and scene.spanY == height then return end
   if not scene.shader then
-    scene.shader, scene.targets, scene.edges, scene.foggy = Shading.new(g, projection, dpi)
+    scene.shader, scene.targets, scene.edges, scene.foggy = Shading.new(g, projection, dpi, width, height)
   elseif scene.edges then
     releaseTargets(scene)
-    scene.targets, scene.foggy = Shading.targets(g, scene.edges, dpi)
+    scene.targets, scene.foggy = Shading.targets(g, scene.edges, dpi, width, height)
   end
   if scene.targets and depth then
     -- The game owns depth. Translucent layers reuse the opaque pass's depth.
@@ -287,7 +278,7 @@ function Shading.prepare(g, scene, projection, game, layered)
       scene.layer:setFilter("nearest","nearest")
     end
   end
-  scene.modelDpi, scene.depth = dpi, depth
+  scene.modelDpi, scene.depth, scene.spanX, scene.spanY = dpi, depth, width, height
 end
 
 function Shading.release(scene)
@@ -314,7 +305,7 @@ end
 -- AreaDataManager_Load and the special edge color table in Violet Gym.
 local gray, black = {4,4,4}, {0,0,0}
 local gym = {black, {9,9,9}, {16,11,4}, {20,28,31}}
-function Shading.finish(g, edges, colors, kind, map, dark, ink, mist, raster, depth)
+function Shading.finish(g, edges, colors, kind, map, dark, ink, mist, raster, depth, width, height)
   edges:send("quantize", kind~=nil)
   edges:send("dark", dark or false)
   edges:send("raster", raster or false)
@@ -331,7 +322,7 @@ function Shading.finish(g, edges, colors, kind, map, dark, ink, mist, raster, de
   g.setColor(1,1,1,1)
   g.setBlendMode("alpha","premultiplied")
   g.setShader(edges)
-  g.draw(colors)
+  g.draw(colors, (512 - (width or 512)) / 2, (384 - (height or 384)) / 2)
   g.pop()
 end
 
@@ -359,7 +350,7 @@ function Shading.bind(program, entry, kind, edges)
     program:send("lightRGB", lights[1].color, lights[2].color, lights[3].color, lights[4].color)
   end
   -- foggy is for sprites. They stand clear of the fog without it.
-  return function(part, blended, split, foggy)
+  return function(part, blended, split, foggy, share)
     local uv = part and (part.fieldUV or part.ownUV) or identityUV
     if uv ~= lastUV then
       program:send("fieldUV", uv)
@@ -375,7 +366,7 @@ function Shading.bind(program, entry, kind, edges)
       program:send("alphaPass", pass)
       lastPass=pass
     end
-    local id = part and not blended and part.polygonId and part.polygonId+1 or 0
+    local id = part and not blended and (share or 0) == 0 and part.polygonId and part.polygonId+1 or 0
     if edges and id~=lastId then
       program:send("polygon", id)
       lastId=id

@@ -51,9 +51,9 @@ end
 function Transition.still(game)
   if game.draw and game.canvas and game.world then
     local battle=game.battle
-    game.battle=nil
+    game.battle,game.flat=nil,true
     game:draw()
-    game.battle=battle
+    game.battle,game.flat=battle,nil
   end
   return Transition.snapshot(game.canvas),game.dualScreen and Transition.snapshot(game.bottom) or nil
 end

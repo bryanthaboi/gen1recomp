@@ -203,7 +203,7 @@ function Camera.frame(field,p,motion,player,time)
   local sine,cosine,inv=dy/distance,flat/distance,1/distance
   local k=field:preset(p).focal*inv*(field.zoom or 1)
   local ground
-  if (field.tilt or 0)>0 then sine,cosine,inv,ground=Tilt.ground(sine,cosine,inv,k,field.tilt) end
+  sine,cosine,inv,ground=Tilt.ground(sine,cosine,inv,k,field.tilt or 0,field.extent)
   return {data=data,x=v[1]/16,y=v[2]/16,z=v[3]/16,rx=dz/flat,rz=-dx/flat,s=sine,c=cosine,k=k,inv=inv,ground=ground,
     heroX=x*16-v[1],heroY=y*16-v[2],heroZ=z*16-v[3]}
 end

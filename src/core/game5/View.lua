@@ -10,6 +10,7 @@ local Records = require("src.core.game5.menu.Records")
 local Inventory = require("src.core.game5.Inventory")
 local DSHost = require("src.mods.DSHost")
 local DSPipelines = require("src.mods.DSPipelines")
+local FieldLayer = require("src.core.ds.FieldLayer")
 local DSScreens = require("src.mods.DSScreens")
 local DSRender = require("src.mods.DSRender")
 local GameViewport = require("src.render.GameViewport")
@@ -373,16 +374,20 @@ local function world(g)
   local motion=g.motion
   local t=motion and (1-motion.elapsed/motion.duration) or 0
   local scene=g.field:view()
-  DSPipelines.draw(g,scene,function()
-    g.field:draw(g.player,g.time,motion and t*motion.x or 0,motion and t*motion.y or 0,motion and motion.duration,motion)
-    if not scene.pass then WeatherView.draw(g.field,g.player.map) end
-  end,function()
-    scene:overlay(g.player,g.time)
-    WeatherView.draw(g.field,g.player.map)
-  end,g.mode=="encounter")
-  if g.mode=="field" then
-    Route.draw(g)
-  end
+  FieldLayer.draw(g,g.field.zoom,g.host,true,function(layer)
+    if layer then love.graphics.scale(2) end
+    g.field.extent=layer and {x=layer.width/512,y=layer.height/384} or nil
+    DSPipelines.draw(g,scene,function()
+      g.field:draw(g.player,g.time,motion and t*motion.x or 0,motion and t*motion.y or 0,motion and motion.duration,motion)
+      if not scene.pass then WeatherView.draw(g.field,g.player.map) end
+    end,function()
+      scene:overlay(g.player,g.time)
+      WeatherView.draw(g.field,g.player.map)
+    end,g.mode=="encounter")
+    if g.mode=="field" then
+      Route.draw(g)
+    end
+  end)
   local scripted = g.scriptBanner and (g.mode=="walkscene" or g.mode=="wipe")
   if g.banner and (g.mode=="field" or scripted or (g.player.map=="route" and g.player.stage==4)) then
     g.field:banner(g.player,g.font,g.time-g.banner)
@@ -598,6 +603,7 @@ function View.draw(g)
   lg.push("all")
   lg.origin()
   DSRender.begin(g)
+  g.layer=nil
   if g.host and g.host.highResModels then Preferences.configureScreens(g,g.host,true) end
   if g.dualScreen and not g.bottom then
     g.bottom=Preferences.newScreen(g.modelDpi)
@@ -605,7 +611,7 @@ function View.draw(g)
   render(g,g.canvas,g.dualScreen and 1 or nil)
   if g.dualScreen then render(g,g.bottom,2) end
   lg.setColor(white)
-  Preferences.present(g.canvas,g.dualScreen and g.bottom or nil)
+  Preferences.present(g.canvas,g.dualScreen and g.bottom or nil,g)
   lg.pop()
   if GameViewport.active() then GameViewport.setTarget() end
   DSHost.hud(g,Preferences.hudViewport)

@@ -128,7 +128,8 @@ local function strings(list, known)
 end
 
 function Sources.calls(text, name)
-  local list, known, calls = tokens(text), {}, {}
+  local known = { ["VoidFill.dissolve"] = { require("src.core.ds.VoidFill").dissolve } }
+  local list, calls = tokens(text), {}
   strings(list, known)
   for at = 1, #list - 1 do
     if list[at].kind == "name" and list[at].value == name

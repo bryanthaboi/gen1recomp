@@ -3,6 +3,7 @@
 local Records = require("src.core.game4.Records")
 local Runtime=require("src.mods.Runtime")
 local Cart = require("src.import.gen4.Cart")
+local FieldLayer = require("src.core.ds.FieldLayer")
 local SaveData = require("src.core.SaveData")
 local Input = require("src.core.Input")
 local TextSpeed = require("src.core.game4.TextSpeed")
@@ -216,8 +217,9 @@ end
 -- screen is one while it shows a battle, a menu or an app.
 function Game4:fitPad()
   local pad=self.touchControls
+  Preferences.makeRoom(pad,self.dualScreen)
   local left,top,scale=Preferences.viewport(self.dualScreen)
-  if self.dualScreen then pad:keepClear(left,top+384*scale,512*scale,384*scale)
+  if self.dualScreen then pad:keepClear(Preferences.lower())
   elseif self.battle or self.menu or self.pc or self.namingScreen or self.choice then
     pad:keepClear(left,top,512*scale,384*scale)
   else pad:keepClear() end
@@ -1069,13 +1071,21 @@ function Game4:field()
     local escalator=m and m.escalator and m:escalatorFrame()
     self.scene.passage=m and m.camera and m or nil
     self.scene.lifting=m and m.ladder and m.entering
-    DSPipelines.draw(self,self.scene,function()
-      self.scene:draw(self.player.map,cast[1].x,cast[1].z,cast,self.time,escalator,
-        m and m.door or self.scriptDoor)
-    end,function() self.scene:overlay() end)
+    local function paint(layer)
+      self.fieldHost=layer
+      DSPipelines.draw(self,self.scene,function()
+        self.scene:draw(self.player.map,cast[1].x,cast[1].z,cast,self.time,escalator,
+          m and m.door or self.scriptDoor)
+      end,function() self.scene:overlay() end)
+      self.fieldHost=nil
+      Poison.draw(self)
+      Route.draw(self)
+    end
+    if self.world.legend then
+      self.layer=nil
+      paint()
+    else FieldLayer.draw(self,self.scene.zoom,self.options,false,paint) end
     self.scene.passage,self.scene.lifting=nil,nil
-    Poison.draw(self)
-    Route.draw(self)
   end
   love.graphics.push("all")
   love.graphics.scale(2)
@@ -1110,6 +1120,7 @@ function Game4:draw()
   g.origin()
   -- Resolve the mod viewport before sizing either DS screen for this frame.
   DSRender.begin(self)
+  self.layer=nil
   if self.options.highResModels and Preferences.configureScreens(self,self.options) then
     self.scene:prepareScreen(self)
   end
@@ -1142,7 +1153,7 @@ function Game4:draw()
   end
   GameViewport.setTarget()
   g.setColor(1, 1, 1, 1)
-  Preferences.present(self.canvas,self.dualScreen and self.bottom or nil)
+  Preferences.present(self.canvas,self.dualScreen and self.bottom or nil,self)
   g.pop()
   if GameViewport.active() then GameViewport.setTarget() end
   DSHost.hud(self,Preferences.hudViewport)
@@ -1162,7 +1173,13 @@ function Game4:pointer(x, y)
     end
   end
   x,y=Preferences.touch(ux,uy,self.dualScreen)
-  if not x then return end
+  if not x then
+    x,y=Preferences.beyond(self,ux,uy)
+    if x and not (self.title or self.battle or self.menu or self.list or self.choice or self.prompt or self.events.thread and not self.dialog) then
+      return self:tapField(x,y,ux,uy)
+    end
+    return
+  end
   if self.pc then return self.pc:pointer(x/2,y/2) end
   if self.namingScreen then return self.namingScreen:pointer(x/2,y/2) end
   if Choices.pointer(self,x/2,y/2) then return end
@@ -1363,6 +1380,7 @@ function Game4:reset()
     self.touchControls.idleShoulders=nil
     self.touchControls=nil
   end
+  FieldLayer.release(self)
   if self.canvas then self.canvas:release(); self.canvas = nil end
   if self.depth then self.depth:release(); self.depth = nil end
   if self.bottom then self.bottom:release(); self.bottom = nil end

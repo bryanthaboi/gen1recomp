@@ -5,6 +5,7 @@ local Movement = require("src.core.game4.field.Movement")
 local Tasks = require("src.core.game4.field.WeatherTasks")
 local Weather = {}
 Weather.__index = Weather
+local FieldLayer = require("src.core.ds.FieldLayer")
 local g = love and love.graphics
 local floor = math.floor
 
@@ -91,7 +92,7 @@ function Weather:draw(time)
     -- FADE_MAIN_ONLY: the lower screen stays as it is.
     g.push("all")
     g.setColor(1, 1, 1, white)
-    g.rectangle("fill", 0, 0, 512, 384)
+    g.rectangle("fill", FieldLayer.bounds(1))
     g.pop()
   end
   local tasks = self.tasks
@@ -102,11 +103,13 @@ function Weather:draw(time)
   g.push("all")
   g.scale(2)
   g.setColor(1, 1, 1, 1)
-  for i = #tasks.list, 1, -1 do
-    local o = tasks.list[i]
-    local image = sheet:image(frames[o.frame + 1].cell_id)
-    g.draw(image.image, floor(o.x / 4096) + image.x, floor(o.y / 4096) + image.y)
-  end
+  FieldLayer.tile(2, function(x, y)
+    for i = #tasks.list, 1, -1 do
+      local o = tasks.list[i]
+      local image = sheet:image(frames[o.frame + 1].cell_id)
+      g.draw(image.image, floor(o.x / 4096) + image.x + x, floor(o.y / 4096) + image.y + y)
+    end
+  end)
   g.pop()
 end
 

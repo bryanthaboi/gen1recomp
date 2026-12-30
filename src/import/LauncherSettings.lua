@@ -314,7 +314,15 @@ local function coreRows(opts, hooks, gen, version)
   end
 
   local okPal, PaletteFX = pcall(require, "src.render.PaletteFX")
-  if okPal then
+  if (gen or 1) >= 3 then
+    local Colors = require("src.core.ds.Colors")
+    add(Strings("COLORS"),
+      function() return Colors.label(opts, gen) end,
+      function(dir)
+        Colors.step(opts, dir, gen)
+        return true
+      end)
+  elseif okPal then
     add(Strings("COLORS"),
       function() return PaletteFX.modeLabel(opts.colors or "gbc") end,
       function(dir)
@@ -352,7 +360,15 @@ local function coreRows(opts, hooks, gen, version)
   end
 
   local okTile, TileRenderer = pcall(require, "src.render.TileRenderer")
-  if okTile and TileRenderer.VOID_FILLS then
+  if (gen or 1) >= 4 then
+    local VoidFill = require("src.core.ds.VoidFill")
+    add(Strings("VOID FILL"),
+      function() return VoidFill.label(opts, gen) end,
+      function(dir)
+        VoidFill.step(opts, dir, gen)
+        return true
+      end)
+  elseif okTile and TileRenderer.VOID_FILLS then
     add(Strings("VOID FILL"),
       function() return TileRenderer.voidFillLabel(opts.voidFill) end,
       function(dir)

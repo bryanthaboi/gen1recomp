@@ -4,6 +4,7 @@
 local Maps = require("src.core.game5.field.Maps")
 local Rails = require("src.core.game5.field.Rails")
 local Tilt = require("src.core.ds.Tilt")
+local VoidFill = require("src.core.ds.VoidFill")
 local Binary = require("src.import.gen5.Binary")
 local CasteliaGates = require("src.core.game5.field.CasteliaGates")
 local BlackCity = require("src.core.game5.field.BlackCity")
@@ -160,6 +161,18 @@ function Field:cell(p,cx,cy)
   return index,owner
 end
 
+-- Blocks 104, 106 and 204 fill the map of Unova between its places.
+local fillers={[104]="trees",[106]="water",[204]="trees"}
+function Field:surroundings(p,season)
+  local z=self:zone(p.map)
+  local m=z and not z.indoor and z.matrix
+  if not (m and m.owners) then return end
+  if not m.void then
+    m.void=VoidFill.new(fillers,m.width,m.height,function(x,y) return Maps.cell(z,x,y,season,p) end)
+  end
+  return m.void:beside(0,0) and m.void or nil
+end
+
 function Field:room(p)
   local z = self:zone(p.map)
   if z and not z.matrix.owners and z.matrix.width==1 and z.matrix.height==1 then
@@ -257,7 +270,7 @@ function Field:camera(p,x,y)
   local lens=self:preset(p)
   local scale,sine,cosine,inv=lens.scale*(self.zoom or 1),lens.sine,lens.cosine,1/lens.ground
   local ground
-  if (self.tilt or 0)>0 then sine,cosine,inv,ground=Tilt.ground(sine,cosine,inv,scale,self.tilt) end
+  sine,cosine,inv,ground=Tilt.ground(sine,cosine,inv,scale,self.tilt or 0,self.extent)
   return x,y+lens.shift,scale,sine,cosine,inv,ground
 end
 

@@ -129,7 +129,7 @@ function Recomp.draw(self,p,list,start,confirm)
   local game,g=self.game,love.graphics
   local ui,font,small=game.options,game.font,game.small
   ui:drawHeader(fit(font,p.title,116))
-  local count=math.min(6,#list)
+  local count=p.grid and 0 or math.min(6,#list)
   local index=math.min(p.index,#list)
   local counter=("%d / %d"):format(index,#list)
   small:draw(counter,246-small:width(counter),6,white)
@@ -169,7 +169,12 @@ function Recomp.draw(self,p,list,start,confirm)
     Ready.box(game,Ready.options,48,168)
     ui.close(80,168)
   elseif p.onSelectKey then btn:draw("Clear",0,168,104,false) end
-  if #list>6 then btn:draw(start+5>=#list and "Top" or "More",112,168,72,false) end
+  local last=start+5>=#list
+  if p.grid then
+    p:drawGrid()
+    last=p:atEnd()
+  end
+  if #list>(p.grid and 20 or 6) then btn:draw(last and "Top" or "More",112,168,72,false) end
   btn:draw(game.text:get(9,66),184,168,72,p.index>#list,true)
   if confirm or p.capture then
     g.setColor(0,0,0,0.8)

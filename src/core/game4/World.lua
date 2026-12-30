@@ -6,6 +6,7 @@ local Maps = require("src.core.game4.Maps")
 local Swarm = require("src.core.game4.field.Swarm")
 local Terrain = require("src.core.game4.field.Terrain")
 local Tiles = require("src.core.game4.field.tiles.Index")
+local VoidFill = require("src.core.ds.VoidFill")
 local World = {}
 World.__index = World
 
@@ -75,6 +76,23 @@ function World:renderCell(mapId, x, z)
     altitude = m.heights and r.u8(m.heights + i) or 0 }
   m.cells[key] = cell
   return cell
+end
+
+-- Land models 208 to 210 lie between the maps.
+local fillers = {[208]="trees", [209]="water", [210]="rock"}
+function World:surroundings(mapId)
+  if not maps[mapId] or maps[mapId].matrix ~= 0 then return end
+  if not self.void then
+    self:renderCell(mapId, 0, 0)
+    local m = self.matrices[0]
+    self.void = VoidFill.new(fillers, m.width, m.height, function(x, z)
+      local i = x + z * m.width
+      local model = m.reader.u16(m.models + i * 2)
+      if model ~= 0xFFFF then return model, m.reader.u16(m.ids + i * 2) end
+    end)
+    for _, cell in ipairs(self.void.models) do cell.altitude = m.reader.u8(m.heights + cell.x + cell.y * m.width) end
+  end
+  return self.void
 end
 
 function World:cell(mapId, x, z)

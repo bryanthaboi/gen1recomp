@@ -3,6 +3,7 @@ local Controller = require("src.core.ds.Recomp")
 local Bindings = require("src.ui.BindingsMenu")
 local Strings = require("src.core.Strings")
 local Preferences = require("src.core.game4.Preferences")
+local Colors = require("src.core.ds.Colors")
 local Sound = require("src.core.game4.field.Sound")
 local Art = require("src.core.game4.UiArt")
 local TextSpeed = require("src.core.game4.TextSpeed")
@@ -185,21 +186,34 @@ function Recomp.draw(self,p,list,start,confirm)
     end
   end
   local back=p.index>#list
-  if not back then g.draw(art.cursor,0,(p.index-start+1)*24-16) end
-  if #list>6 then
+  if not back and not p.grid then
+    local y=(p.index-start+1)*24
+    g.draw(art.cursor,0,y-16)
+    if Colors.paper() then
+      g.rectangle("fill",1,y-3,254,2);g.rectangle("fill",1,y+25,254,2)
+      g.rectangle("fill",1,y-3,2,30);g.rectangle("fill",253,y-3,2,30)
+    end
+  end
+  if #list>(p.grid and 20 or 6) then
+    local last=start+5>=#list
+    if p.grid then last=p:atEnd() end
     art.button(116,170)
-    font:draw(start+5>=#list and "TOP" or "MORE",148,174,middle)
+    font:draw(last and "TOP" or "MORE",148,174,middle)
   end
   local button=back and art.active or art.button
   button(188,170)
   font:draw(Strings("BACK"),220,174,middle)
+  if p.grid then
+    p:drawGrid()
+    font:draw(fit(font,p.footer or "",240),128,150,middle)
+  end
   if confirm then
     game.hud:message(p.footer)
     game.hud:yesNo(confirm.index==2)
   elseif self.failed then font:draw("SAVE FAILED",8,174,white)
   elseif p.capture then game.hud:message("Press a key or button.\nTap to cancel.")
   elseif getmetatable(p)==Bindings then font:draw("SELECT  Clear",8,174,white)
-  elseif p.footer then font:draw(fit(font,p.footer:match("[^\n]+") or "",102),8,174,white) end
+  elseif p.footer and not p.grid then font:draw(fit(font,p.footer:match("[^\n]+") or "",102),8,174,white) end
   if shown and shown.page==p and not game.dualScreen and (game.time or 0)<shown.since+1.4 then
     sample(game,shown.typed and shown.since)
   end

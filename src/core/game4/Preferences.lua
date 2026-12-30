@@ -14,6 +14,10 @@ local Playfield = require("src.render.Playfield")
 local GameViewport = require("src.render.GameViewport")
 local DSRender = require("src.mods.DSRender")
 local DSPipelines = require("src.mods.DSPipelines")
+local SafeArea = require("src.core.SafeArea")
+local TouchControls = require("src.core.TouchControls")
+local FieldLayer = require("src.core.ds.FieldLayer")
+local Colors = require("src.core.ds.Colors")
 local P = {}
 
 function P.apply(opts)
@@ -29,11 +33,13 @@ function P.apply(opts)
   require("src.core.LogicClock").applyOptions(opts)
   require("src.core.PresentSync").applyFixedStepPeriod()
   ShaderFX.applyOptions(opts)
+  Colors.apply(opts)
   local caps = Performance.applyOptions(opts)
   if not caps.shaderfx then ShaderFX.deactivate() end
   if caps.fpsMax then FrameCap.clampToPerformance(caps.fpsMax) end
   Zoom.allowSurvey = caps.survey
   FieldZoom.apply(opts)
+  require("src.core.ds.VoidFill").apply(opts)
   Tilt.apply(opts,caps)
   DSPipelines.applyOptions(opts)
 end
@@ -56,6 +62,8 @@ end
 
 function P.reset()
   ShaderFX.deactivate()
+  Colors.reset()
+  TouchControls:stand()
   Zoom.reset()
   Tilt.reset()
   Zoom.allowSurvey = true
@@ -65,6 +73,63 @@ function P.reset()
   GameViewport.reset()
 end
 
+local function phone()
+  if not Faithful.fixedDisplay() then return false end
+  local name=love.system and love.system.getOS()
+  return name~="NX" and name~="PS4"
+end
+
+-- On a phone held sideways the lower screen sits in the bottom right corner. The
+-- field fills the rest, with the buttons and the upper picture left of it.
+local function beside(w,h)
+  if w<=h or not phone() then return end
+  local l,t=SafeArea.rect()
+  local scale=math.min((w-l)/1024,h/384)
+  if scale<=0 or scale<0.75*math.min(w/512,h/768) then return end
+  local cap=Faithful.scaleCap()
+  if cap then
+    local dots=2*GameViewport.pixelDimensions()/w
+    scale=math.min(scale,math.max(1,math.floor(scale*dots))/dots)
+  end
+  local tall=384*scale
+  local left=math.ceil(w-1024*scale)
+  local top=TouchControls:visible() and math.min(t,h-tall) or (h-tall)/2
+  top=math.floor(top)
+  return left,top,scale,not cap and {x=0,y=0,w=w,h=h} or nil,512,(h-tall-top)/scale
+end
+
+-- On an upright phone the lower screen lies along the bottom edge. The rest
+-- belongs to the upper one, with its picture clear of the notch and the buttons.
+local function dock(w,h)
+  if h<=w or Faithful.scaleCap() or not phone() then return end
+  local scale=math.min(w/512,h/768)
+  local tall=384*scale
+  local floor=h-tall
+  local spare=floor-tall
+  local top=math.min(Screen.safeTop(),spare)
+  local y=spare/2
+  if Screen.mode~="center" then y=y-Screen.lift(floor,tall,top) end
+  if TouchControls.floor and TouchControls:visible() and not TouchControls.positions then
+    local pad=TouchControls:layout()
+    local _,highest=GameViewport.toLocal(0,math.min(pad.dpad.cy-pad.dpad.w/2,(pad.x or pad.a).cy-pad.a.w/2))
+    y=math.min(y,highest-tall)
+  end
+  return math.floor((w-512*scale)/2),math.floor(math.max(top,y)),scale,floor,top
+end
+
+-- The buttons keep to the field when there is room for them there.
+function P.makeRoom(pad,dual)
+  local w,h=GameViewport.dimensions()
+  if not dual or Playfield.cutout(w,h) then return pad:stand() end
+  if beside(w,h) then return pad:stand(nil,(P.lower())) end
+  local x,_,scale,floor,top=dock(w,h)
+  if not x or floor-top-384*scale<pad:layout().dpad.w*1.12 then return pad:stand() end
+  local _,zero=GameViewport.toLocal(0,0)
+  pad:stand(floor-zero)
+end
+
+-- Where the upper picture goes, what its field may fill, and how far away the
+-- lower picture is, in units of 512 by 384.
 local function fit(dual)
   local w,h=GameViewport.dimensions()
   local height=dual and 768 or 384
@@ -72,7 +137,14 @@ local function fit(dual)
   local x,y,cw,ch=Playfield.cutout(w,h)
   if x then
     local scale=math.min(cw/512,ch/height)
-    return math.floor(x+(cw-512*scale)/2),math.floor(y+(ch-height*scale)/2),scale
+    return math.floor(x+(cw-512*scale)/2),math.floor(y+(ch-height*scale)/2),scale,
+      not dual and {x=x,y=y,w=cw,h=ch} or nil,0,384
+  end
+  if dual then
+    local left,top,size,area,across,down=beside(w,h)
+    if left then return left,top,size,area,across,down end
+    local from,down,k,floor=dock(w,h)
+    if from then return from,down,k,{x=0,y=0,w=w,h=floor},0,(floor-down)/k end
   end
   local scale=math.min(w/512,h/height)
   local cap=Faithful.scaleCap()
@@ -82,8 +154,9 @@ local function fit(dual)
   end
   y=math.floor((h-height*scale)/2)
   if Screen.mode~="center" then y=y-Screen.lift(h,height*scale,Screen.safeTop()) end
-  return math.floor((w-512*scale)/2),y,scale
+  return math.floor((w-512*scale)/2),y,scale,not dual and not cap and {x=0,y=0,w=w,h=h} or nil,0,384
 end
+P.field=fit
 
 -- Measure one fitted screen in physical pixels, excluding letterboxing.
 -- 512:384 = 128 * (4:3). Round up in 4x3 pixel steps so both axes have
@@ -132,9 +205,15 @@ function P.configureScreens(game,options,stencil)
 end
 
 function P.viewport(dual)
-  local x,y,scale=fit(dual)
+  local x,y,scale,_,across,down=fit(dual)
   local left,top=GameViewport.toLocal(0,0)
-  return x-left,y-top,scale
+  return x-left,y-top,scale,across,down
+end
+
+-- The lower of two screens in the window.
+function P.lower()
+  local x,y,scale,across,down=P.viewport(true)
+  return x+across*scale,y+down*scale,512*scale,384*scale
 end
 
 -- render.hud draws in window units over the primary 256×192 display.
@@ -149,28 +228,49 @@ function P.hudViewport(game)
 end
 
 -- OptionsApp's paper shade (palette 2, color 13).
-local function paper() return 231/255,239/255,239/255 end
-
-function P.display(target)
-  if not ShaderFX.active() then return love.graphics.draw(target) end
-  -- ShaderFX crops in physical pixels. Keep the original DS pixel grid
-  -- for standard mode and feed every model sample to high-res presets.
-  local dpi=target:getDPIScale()
-  local w,h=target:getPixelDimensions()
-  local scale=dpi>1 and 1 or 2
-  ShaderFX.render(target,{x=0,y=0,w=w,h=h,scale=scale},{w=w/scale,h=h/scale},dpi,dpi)
+local function paper()
+  local r,g,b=Colors.paper()
+  if r then return r,g,b end
+  return 231/255,239/255,239/255
 end
 
-function P.present(canvas,bottom)
-  local left,top,scale=fit(bottom~=nil)
+local function shownSize(target)
   local g=love.graphics
-  if DSRender.present(canvas,bottom,left,top,scale,Letterbox.fill(0.035,0.05,0.08,paper)) then return end
+  if not g.transformPoint then return end
+  local x,y=g.transformPoint(0,0)
+  local right,bottom=g.transformPoint(target:getWidth(),target:getHeight())
+  local dpi=g.getDPIScale and g.getDPIScale() or 1
+  return {w=(right-x)*dpi,h=(bottom-y)*dpi}
+end
+
+function P.display(target)
+  local g=love.graphics
+  if not ShaderFX.active() then
+    g.push("all")
+    Colors.use(target)
+    g.draw(target)
+    return g.pop()
+  end
+  local dpi=target:getDPIScale()
+  local w,h=target:getPixelDimensions()
+  ShaderFX.render(Colors.recolor(target),{x=0,y=0,w=w,h=h,scale=2*dpi},{w=w/(2*dpi),h=h/(2*dpi)},dpi,dpi,
+    {viewport=shownSize(target)})
+end
+
+function P.present(canvas,bottom,game)
+  local left,top,scale,area,across,down=fit(bottom~=nil)
+  local g=love.graphics
+  local layer=game and game.layer
+  if not layer and DSRender.present(canvas,bottom,left,top,scale,across,down,Letterbox.fill(0.035,0.05,0.08,paper)) then return end
   g.clear(Letterbox.fill(0.035,0.05,0.08,paper))
+  if layer then FieldLayer.present(game,canvas,left,top,scale,area,P.display,ShaderFX.active() or Colors.paper()~=nil)
+  elseif game then FieldLayer.leave(game,left,top,scale,area,P.display,ShaderFX.active() or Colors.paper()~=nil,
+    Letterbox.fill(0.035,0.05,0.08,paper)) end
   g.translate(left,top)
   g.scale(scale,scale)
-  P.display(canvas)
+  if not layer then P.display(canvas) end
   if bottom then
-    g.translate(0,384)
+    g.translate(across,down)
     P.display(bottom)
   end
 end
@@ -179,10 +279,20 @@ end
 -- displays. Only the lower display accepts a stylus in dual mode.
 -- upper asks about the upper of two screens instead of the lower.
 function P.touch(x,y,dual,upper)
-  local left,top,scale=P.viewport(dual)
+  local left,top,scale,across,down=P.viewport(dual)
   if scale<=0 then return end
-  x,y=(x-left)/scale,(y-top)/scale-(dual and not upper and 384 or 0)
+  x,y=(x-left)/scale,(y-top)/scale
+  if dual and not upper then x,y=x-across,y-down end
   if x>=0 and y>=0 and x<512 and y<384 then return x,y end
+end
+
+-- A place on the field outside the DS picture, for a game that shows one.
+function P.beyond(game,x,y)
+  local area=game.layer and select(4,P.field(game.dualScreen))
+  local lx,ly=GameViewport.toLocal(x,y)
+  if not area or lx<area.x or ly<area.y or lx>=area.x+area.w or ly>=area.y+area.h then return end
+  local left,top,scale=P.viewport(game.dualScreen)
+  return (x-left)/scale,(y-top)/scale
 end
 
 function P.zoom(opts,dir,wrap)

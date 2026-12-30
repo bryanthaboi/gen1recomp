@@ -76,6 +76,36 @@ do
 end
 
 do
+  local Colors = require("src.core.ds.Colors")
+  local Palette = require("src.render.Palette")
+  stub(require("src.ui.game3.frlg_font"), "measure", function(text) return #text * 6 end)
+  local writes = 0
+  local game = { options = {}, writeOptions = function() writes = writes + 1 end }
+  local rows = ids(Rows.build({ options = game.options }))
+  check(rows.colors ~= nil, "Gen 3 OPTION lists COLORS")
+  local c = { game = game, options = game.options }
+  eq(rows.colors.value(c), "GEN 3", "COLORS starts on the game's own colors")
+  rows.colors.activate(c)
+  check(ShaderFXMenu.isOpen(), "A on COLORS opens the picker")
+  local page = ShaderFXMenu._st.states[1]
+  ShaderFXMenu.handleInput(input({ "up" }))
+  eq(page.index, #page.items, "UP on the first row wraps to the last")
+  ShaderFXMenu.handleInput(input({ "down" }))
+  eq(page.index, 1, "DOWN on the last row wraps to the first")
+  ShaderFXMenu.handleInput(input({ "a" }))
+  check(page.grid, "a palette folder opens as a grid")
+  ShaderFXMenu.handleInput(input({ "right" }))
+  ShaderFXMenu.handleInput(input({ "a" }))
+  eq(game.options.gen3Colors, Palette.categories()[1].palettes[2].id, "the pick persists under gen3Colors")
+  eq(game.options.heartgoldColors, nil, "the DS games keep their own pick")
+  check(Colors.active() and writes >= 1, "the pick is live and written")
+  ShaderFXMenu.handleInput(input({ "b" }))
+  ShaderFXMenu.handleInput(input({ "b" }))
+  check(not ShaderFXMenu.isOpen(), "B backs out to OPTION")
+  Colors.reset()
+end
+
+do
   local game = { options = { shaderfxSecondary = "fake-lcd.slangp" }, writeOptions = function() end }
   active.secondary = fake
   ShaderFXMenu.show({ game = game })
