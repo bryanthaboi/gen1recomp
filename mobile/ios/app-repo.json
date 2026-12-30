@@ -13,6 +13,13 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.4.29",
+          "date": "2026-12-30",
+          "size": 48272214,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.29/gen1recomp++-0.4.29-ios.ipa",
+          "localizedDescription": "- The Black and White title menu has EXIT GAME, which was missing.\n- NINTENDO WFC SETTINGS and MIC TEST are gone from that menu, since they did nothing.\n- In HeartGold and SoulSilver, B no longer sends you back to the title screen when you choose a boy or a girl.\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
           "version": "0.4.28",
           "date": "2026-12-30",
           "size": 48273010,
