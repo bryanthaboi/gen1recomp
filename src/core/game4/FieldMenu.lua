@@ -20,6 +20,7 @@ local Registered = require("src.core.game4.field.Registered")
 local Saving = require("src.core.game4.field.Saving")
 local Inventory = require("src.core.game4.Inventory")
 local DSScreens = require("src.mods.DSScreens")
+local Strings = require("src.core.Strings")
 local Menu = {}
 local Sound = require("src.core.game4.field.Sound")
 Menu.__index = Menu
@@ -32,9 +33,10 @@ local label = {color={1,1,1},shadow={0.42,0.42,0.42},align="center"}
 -- By button. Its place is the same number, except in the Bug-Catching Contest
 -- and in the Safari Zone, whose own module this gives.
 local function visit(p) return Safari.layout(p) and Safari or Contest.layout(p) and Contest or nil end
-local captions = {0,1,2,14,3,4,5,[Contest.retire]=8}
-local icons = {18,21,24,30,33,36,39,[Contest.retire]=42}
-local function position(slot)
+local captions = {0,1,2,14,3,4,5,6,[Contest.retire]=8}
+local icons = {18,21,24,30,33,36,39,42,[Contest.retire]=42}
+local function position(slot,contest)
+  if contest and slot==8 then return contest.x or 200, contest.y or 30 end
   return slot <= 4 and 24 or 104, 22 + (slot-1)%4 * 40
 end
 
@@ -78,7 +80,7 @@ function Menu.new(game)
   local p, cart = game.player, game.cart
   local self = setmetatable({icons={}, cursor=game.lastSelection or 1,
     bg=Art.screen(cart,path,8,9,7,{opaque=true}), buttons={}, time=0},Menu)
-  local available = {p.dex,p.starter,p.bag,p.gear,p.trainerCard,p.canSave,true,[Contest.retire]=true}
+  local available = {p.dex,p.starter,p.bag,p.gear,p.trainerCard,p.canSave,true,true,true}
   self.contest=visit(p)
   local layout=self.contest and self.contest.layout(p)
   for place=1,8 do
@@ -99,7 +101,7 @@ function Menu.new(game)
   return self
 end
 
-local names={"dex","party","bag","gear","trainerCard","save","options"}
+local names={"dex","party","bag","gear","trainerCard","save","options","exit"}
 function Menu:customize(game)
   if not DSScreens.wantsStartRows(game) then return end
   local items={}
@@ -183,6 +185,12 @@ function Menu:choose(game,place)
       if result.why then game:unsaved(result.why,result.wait) end
     end)
   elseif slot == 7 then self.recomp = require("src.core.game4.Recomp").new(game)
+  elseif slot == 8 then
+    game.menu = nil
+    game:say(Strings("RETURN TO MAIN\nMENU?"),function(yes)
+      if yes then game:restart(true) else game.menu = Menu.new(game) end
+    end,true)
+    game.no = true
   elseif slot == 5 then require("src.core.game4.TrainerCard").open(game)
   else
     self.panel = apps[slot].new(game.cart,game.player,function()
@@ -213,8 +221,9 @@ function Menu:pointer(game,x,y)
   if self.panel then return self.panel:mousepressed(x*2,y*2,1) end
   if self.saving then return self.saving:pointer(x,y) end
   for slot in pairs(self.icons) do
-    local left, top = position(slot)
-    if x>=left-8 and x<left+52 and y>=top and y<top+40 then
+    local left, top = position(slot,self.contest)
+    local narrow=slot==8 and self.contest
+    if x>=left-(narrow and 0 or 8) and x<left+(narrow and 42 or 52) and y>=top and y<top+40 then
       self.cursor = slot
       return self:action(game,"z")
     end
@@ -363,7 +372,7 @@ function Menu:draw(game)
     self.bold:draw(self.confirm,192,160,white)
   end
   for slot, icon in pairs(self.icons) do
-    local x,y = position(slot)
+    local x,y = position(slot,self.contest)
     local active = slot==self.cursor
     local dy = active and math.floor(math.sin(math.min(self.time*14,math.pi))*6) or 0
     translucent(self.dim or open and not active)
@@ -372,7 +381,9 @@ function Menu:draw(game)
     font:draw(icon.caption,x+20,y+26,label)
   end
   if self.contest then self.contest.draw(self,game) end
-  Menu.drawCaller(game,11,19)
+  -- EXIT takes the place beside the Pokégear. The window then goes to the
+  -- top right corner, where it is on the map too.
+  if self.icons[8] and not self.contest then Menu.drawCaller(game,nil,1) else Menu.drawCaller(game,11,19) end
 end
 
 -- The registered items. A used one hops: cells 54 and animation 2 of 55.
@@ -424,6 +435,8 @@ local function lower(game)
     menu=Menu.new(game)
     if not gear and not menu.places then menu.icons[4]=nil end
     menu.cursor,menu.lower,menu.mask=nil,p,mask
+    -- EXIT is only in the explicitly opened menu.
+    menu.icons[8]=nil
     if not p.optionsButton then menu.icons[7]=nil end
     menu.check,menu.talk=game.dialogue:message(196,18),game.dialogue:message(196,17)
     menu.nextLabel,menu.rod=game.dialogue:message(196,23),game.dialogue:message(196,22)

@@ -115,7 +115,7 @@ function Title:startOpening(game)
   game.audio:play(1004,true)
 end
 
-local function startTitle(self,game)
+function Title:startTitle(game)
   self.opening,self.since,self.skippedAt=nil,game.time,nil
   game.audio:play("title",true)
 end
@@ -146,7 +146,7 @@ function Title:update(game,dt)
     local tick=titleTick(self,game)
     if self.opening then
       local field=openingField(self,game)
-      if field>=(self.skippedAt and self.skippedAt+Opening.white or Opening.duration) then startTitle(self,game) end
+      if field>=(self.skippedAt and self.skippedAt+Opening.white or Opening.duration) then self:startTitle(game) end
       return
     end
     if self.service then

@@ -245,7 +245,7 @@ the signature.
 ## Settings
 
 Press **Esc** or **Start** in the field and choose **Options**, which is
-there from the start. It has the
+there from the start. **Exit** below it returns to the title screen without saving. It has the
 groups of the other games, with HeartGold's own settings among them. A change
 applies at once.
 

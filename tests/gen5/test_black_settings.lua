@@ -40,8 +40,10 @@ menu:press("right")
 menu:press("down")
 local prior=menu.choice
 menu:press("down")
-T.eq(menu.choice,prior,"nothing below the shorter column")
-T.eq(menu:tap(40,180),nil,"nor in the footer")
+T.eq(menu:press("a"),8,"EXIT below the shorter column")
+menu:press("up")
+T.eq(menu.choice,prior,"return to previous menu column")
+T.eq(menu:tap(40,180),8,"EXIT by touch")
 T.eq(menu:tap(64,85),7,"tap opens the trainer card")
 local ticks,seconds,sounds,mix=0,0,{}
 local function noop() end

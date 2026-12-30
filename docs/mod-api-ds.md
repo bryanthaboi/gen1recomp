@@ -744,7 +744,7 @@ Rows for `ui.start_menu.items` are `{id, label, onSelect}`. The buttons are
 fixed in all four games, so a removed row loses its button, a new `label` or
 `onSelect` is used in place, and the order is kept. Added rows come first on
 the Options page, which keeps its button while there are any. The IDs are `dex`, `party`, `bag`, `gear` on HeartGold,
-`trainerCard`, `save` and `options`.
+`trainerCard`, `save`, `options` and `exit`.
 
 Rows for `ui.party.submenu` are `{label, action}`. HeartGold has `SUMMARY`,
 `SWITCH`, `ITEM` or `MAIL`, and `CANCEL`. Black and White have `SUMMARY`,

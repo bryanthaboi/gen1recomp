@@ -2,6 +2,7 @@
 -- spans several gameplay ticks or a change of scene.
 local GameVersion = require("src.core.GameVersion")
 local Input = require("src.core.Input")
+local Strings = require("src.core.Strings")
 local Preferences = require("src.core.game4.Preferences")
 local Tilt = require("src.core.ds.Tilt")
 local TouchControls = require("src.core.TouchControls")
@@ -792,21 +793,28 @@ function Game5:acceptWords(done,words)
   if done then self:resume(words) end
 end
 
+local function reopenMenu(g)
+  g.mode="menu"
+  g.menu:begin(g.player,true,g)
+  g.menu.openAt,g.menu.closeAt=nil,nil
+end
+
 function Game5:menuAction(choice)
   if choice==6 then
     self.mode="field"
     self.menu.openAt,self.menu.closeAt=nil,self.time
+  elseif choice==8 then
+    self:event(function(g)
+      if g:ask(Strings("RETURN TO MAIN\nMENU?"),true) then g.leaving,g.restarting=true,true
+      else g.afterEvent=function() reopenMenu(g) end end
+    end)
   elseif choice==9 then
     self.menu.openAt,self.menu.closeAt=nil,self.time
     self:event(Ready.open,useMenu,switchPage)
   elseif choice then
     self:event(function(g)
       if useMenu(g,choice)~="menu" then return end
-      g.afterEvent=function()
-        g.mode="menu"
-        g.menu:begin(g.player,true,g)
-        g.menu.openAt,g.menu.closeAt=nil,nil
-      end
+      g.afterEvent=function() reopenMenu(g) end
     end)
   end
 end
@@ -956,7 +964,14 @@ function Game5:press(key)
   end
 end
 
+function Game5:returnToTitle()
+  self:reset()
+  self:load()
+  openTitle(self)
+end
+
 function Game5:update(dt)
+  if self.restarting then self:returnToTitle() end
   if self.done or self.leaving or self.paused then return end
   DeferredWrite.tick()
   dt = math.min(dt,0.1)

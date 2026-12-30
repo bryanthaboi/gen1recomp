@@ -125,7 +125,7 @@ return function(game)
       free()
       p.optionsButton = not early
       game.menu = require("src.core.game4.FieldMenu").new(game)
-      check(game.menu.icons[7] and not game.menu.icons[8], early and "OPTIONS before the story gives it" or "one options button")
+      check(game.menu.icons[7] and game.menu.icons[8], early and "OPTIONS and EXIT before the story gives OPTIONS" or "OPTIONS and EXIT")
       shot(early and "menu_early" or "menu")
       local left, top, scale = require("src.core.game4.Preferences").viewport(false)
       game:mousepressed(left + 2 * scale * 124, top + 2 * scale * 122, 1, false)
@@ -139,9 +139,63 @@ return function(game)
       game.menu.openAt, game.menu.closeAt = nil, nil
       game.menu:begin(p, true, game)
       check(game.menu:focus(5), "OPTIONS at stage " .. stage)
-      check(not game.menu:tap(52, 180), "nothing in the footer")
       shot("menu_" .. stage)
     end
+  end
+  local function tap(x, y)
+    local left, top, scale = require("src.core.game4.Preferences").viewport(game.dualScreen)
+    game:mousepressed(left + 2 * scale * x, top + 2 * scale * (y + (game.dualScreen and 192 or 0)), 1, false)
+    game:mousereleased(0, 0, 1)
+    wait(40)
+  end
+  for _, screens in ipairs({ false, true }) do
+    if gen == 4 then
+      for _, name in ipairs({ "title", "dialog", "menu", "fade" }) do game[name] = nil end
+      game.player = p
+      game:place()
+      game.fade = nil
+    else
+      p.stage = 4
+      game.player, game.opening, game.season = p, nil, 1
+      game.background, game.mode, game.script = "field", "field", nil
+    end
+    dual(screens)
+    wait(20)
+    local function menu()
+      free()
+      if gen == 4 then game.menu = require("src.core.game4.FieldMenu").new(game)
+      else
+        game.mode = "menu"
+        game.menu:begin(p, true, game)
+        game.menu.openAt, game.menu.closeAt = nil, nil
+      end
+      wait(4)
+    end
+    local name = screens and "two screens" or "one screen"
+    menu()
+    shot("exit_menu_" .. (screens and 2 or 1))
+    if gen == 4 then tap(124, 162) else tap(44, 180) end
+    wait(60)
+    shot("exit_ask_" .. (screens and 2 or 1))
+    key("z")
+    wait(60)
+    check(game.player == p and (gen == 4 and game.menu or game.mode == "menu"), "EXIT asks on NO and returns to the menu, " .. name)
+    menu()
+    if gen == 4 then game.menu.cursor = 8 else game.menu:focus(8) end
+    key("z")
+    wait(150)
+    key("up")
+    key("z")
+    wait(60)
+    if gen == 4 then
+      check(game.title and game.title.mode == "title" and not game.title.opening and not game.player, "YES is the title screen, " .. name)
+    else
+      check(game.mode == "title" and not game.leaving and game.player ~= p, "YES is the title screen, " .. name)
+    end
+    shot("exit_title_" .. (screens and 2 or 1))
+    key("z")
+    wait(200)
+    check(gen == 4 and game.title.mode ~= "title" or gen == 5 and game.mode ~= "title", "and the title goes on, " .. name)
   end
   love.event.quit(failed == 0 and 0 or 1)
 end

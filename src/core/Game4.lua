@@ -149,7 +149,7 @@ local session={"pc","events","motion","follower","battle","runNext","deferred","
   "showSavings","release","mayRelease","comeOut","tucked","floorBox","alarm","phone","lastSelection","hooked","more","marks","followingMon","boxes",
   "bikeLocked","bagPlace","lowerMenu","dowsing","frontier","union","scratched","entered","judged","saveDesk","keepSong","asks",
   "extraKey","itemKey","shortcutHint","player"}
-function Game4:restart()
+function Game4:restart(skipOpening)
   Plaza.close(self)
   for _,key in ipairs(session) do self[key]=nil end
   self.toastTimer,self.areaTimer=0,0
@@ -157,7 +157,7 @@ function Game4:restart()
   self.world=World.new(self.cart)
   self.scene=Scene.new(self.cart,self.world,self)
   self.title=require("src.core.game4.Title").new(self,self:openSlot())
-  self.title:startOpening(self)
+  if skipOpening then self.title:startTitle(self) else self.title:startOpening(self) end
 end
 
 -- Returns the active slot's save. When the slot has one that can't be

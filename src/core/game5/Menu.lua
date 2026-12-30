@@ -6,6 +6,7 @@ local Text = require("src.core.game5.Text")
 local Cells = require("src.import.gen5.Cells")
 local Animation = require("src.import.gen5.Animation")
 local DSScreens = require("src.mods.DSScreens")
+local Strings = require("src.core.Strings")
 local Ready = require("src.core.game5.menu.Ready")
 local Gear = require("src.core.game5.menu.Gear")
 local Menu = {}
@@ -72,6 +73,11 @@ end
 
 function Menu:focus(choice)
   self.unlit=nil
+  if choice==8 then
+    if self.hidden and self.layout[1] then return false end
+    self.slot,self.choice,self.since=#self.layout+1,8,nil
+    return true
+  end
   for slot,button in ipairs(self.layout) do
     if action[button]==choice then
       self.slot,self.choice,self.since = slot,choice,nil
@@ -90,8 +96,9 @@ end
 
 function Menu:begin(p,silent,game)
   self.unlit=nil
-  self.extra,self.captions,self.selects=nil,nil,nil
+  self.extra,self.captions,self.selects,self.hidden=nil,nil,nil,nil
   self.layout = layouts[p.stage>=4 and 6 or p.stage>0 and 5 or 4]
+  if self.lastSlot and not self.layout[self.lastSlot] then self.lastSlot=nil end
   if not self:focus(self.choice) then self:focus(action[self.layout[1]]) end
   self.game=game or self.game
   if game then self:customize(game) end
@@ -113,22 +120,25 @@ function Menu:customize(game)
     items[#items+1]={id=names[id],place=id,label=id==4 and game.player.name or text(self)[id],
       onSelect=function() self:choose(game,action[id]) end}
   end
+  items[#items+1]={id="exit",place=8,label=Strings("EXIT"),onSelect=function() self:choose(game,8) end}
   local kept,extra=DSScreens.startRows(game,items)
   self.extra=extra
   if kept==items then return end
-  self.captions,self.selects={},{}
+  self.captions,self.selects,self.hidden={},{},true
   local list,options={},not extra[1]
   for _,item in ipairs(kept) do
-    list[#list+1]=item.place
+    if item.place==8 then self.hidden=false
+    else list[#list+1]=item.place end
     options=options or item.id=="options"
     self.captions[item.place]=item.label
-    self.selects[action[item.place]]=item.onSelect
+    self.selects[item.place==8 and 8 or action[item.place]]=item.onSelect
   end
   if not options then list[#list+1]=6 end
   list.screen=layouts[math.max(4,#list)].screen
   self.layout=list
+  if self.lastSlot and not list[self.lastSlot] then self.lastSlot=nil end
   if not self:focus(self.choice) and not (list[1] and self:focus(action[list[1]])) then
-    self.slot,self.choice=1,nil
+    if self.hidden then self.slot,self.choice=1,nil else self:focus(8) end
   end
 end
 
@@ -151,10 +161,25 @@ function Menu:press(key)
       select()
       return
     end
+    if self.choice==8 then return not self.hidden and 8 or nil end
     sound(self,0x54C)
     return self.choice
   else
     local i = self.slot
+    if self.choice==8 then
+      if not self.layout[1] then return end
+      if key=="up" then self:focus(action[self.layout[self.lastSlot or #self.layout]])
+      elseif key=="down" then self:focus(action[self.layout[1]])
+      else return end
+      sound(self,0x548)
+      return
+    elseif key=="down" and not self.layout[i+2] then
+      if self.hidden then return end
+      self.lastSlot=i
+      self:focus(8)
+      sound(self,0x548)
+      return
+    end
     if key=="up" then i=i-2
     elseif key=="down" then i=i+2
     elseif key=="left" and i%2==0 then i=i-1
@@ -169,6 +194,11 @@ end
 function Menu:tap(x,y)
   if x>=224 and x<248 and y>=168 and y<192 then return self:press("b") end
   if x>=136 and x<184 and y>=168 and y<192 then return self:press("y") end
+  if x>=0 and x<88 and y>=168 and y<192 then
+    if self.hidden then return end
+    self:focus(8)
+    return self:press("a")
+  end
   if x<0 or x>=256 or y<24 or y>=160 then return end
   if x%128<8 or x%128>=120 or (y-24)%48>=40 then return end
   local id = self.layout[1+floor(x/128)+floor((y-24)/48)*2]
@@ -263,10 +293,11 @@ function Menu:draw(p,time,passive)
   end
   g.draw(self.footer)
   if not passive then
-    if p.ready then
-      self.buttons=self.buttons or require("src.core.game5.menu.Buttons").new(self.cart,self.font)
-      self.buttons:draw("Y",136,168,48,false)
+    self.buttons=self.buttons or require("src.core.game5.menu.Buttons").new(self.cart,self.font)
+    if not self.hidden then
+      self.buttons:draw(self.captions and self.captions[8] or Strings("EXIT"),0,168,88,not bare and self.choice==8)
     end
+    if p.ready then self.buttons:draw("Y",136,168,48,false) end
     self.close(224,168)
   end
   g.pop()

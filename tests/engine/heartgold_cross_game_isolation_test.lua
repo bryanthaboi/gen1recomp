@@ -47,9 +47,9 @@ for _, desktopOS in ipairs({ "OS X", "Linux" }) do
   eq(hg.title.mode, "menu", "S1 " .. desktopOS .. " cold boot: HG reached Continue menu")
   local recompInk = c.openHgRecompLabels(hg)
   check(recompInk:find("|ZOOM|", 1, true) ~= nil and not recompInk:find("CZOOM", 1, true),
-    "S1 " .. desktopOS .. " cold boot: HG Recomp draws native ZOOM (not CZOOM): " .. recompInk)
+    "S1 " .. desktopOS .. " cold boot: HG Options draws native ZOOM (not CZOOM): " .. recompInk)
   check(recompInk:find("|BACK", 1, true) ~= nil and not recompInk:find("CBACK", 1, true),
-    "S1 " .. desktopOS .. " cold boot: HG Recomp draws native BACK (not CBACK): " .. recompInk)
+    "S1 " .. desktopOS .. " cold boot: HG Options draws native BACK (not CBACK): " .. recompInk)
   eq(c.schemaReads, readsBeforeMenu, "S1 " .. desktopOS .. " cold boot: HG menus ignore mod schemas")
 
   -- Return from HG to launcher -> launcher restores catalog
@@ -213,13 +213,13 @@ do
     eq(redExports.tapped, 1, "S3 iOS: zero stale touch dispatch in HG after Red unmount")
     if hg.menu then
       c.draw(hg)
-      c.press("up")
+      hg.menu.cursor = 7
       c.press("z")
       local recompInk = c.drawHgExtras(hg)
       check(recompInk:find("|ZOOM|", 1, true) ~= nil and not recompInk:find("RZOOM", 1, true) and not recompInk:find("CZOOM", 1, true),
-        "S3 iOS: HG Recomp draws native ZOOM (not RZOOM/CZOOM): " .. recompInk)
+        "S3 iOS: HG Options draws native ZOOM (not RZOOM/CZOOM): " .. recompInk)
       check(recompInk:find("|BACK", 1, true) ~= nil and not recompInk:find("RBACK", 1, true) and not recompInk:find("CBACK", 1, true),
-        "S3 iOS: HG Recomp draws native BACK (not RBACK/CBACK): " .. recompInk)
+        "S3 iOS: HG Options draws native BACK (not RBACK/CBACK): " .. recompInk)
     end
   end
 
@@ -348,7 +348,7 @@ do
   eq(hg.title.index, 2, "S5 restarted process: HG title Down moves cursor 1 -> 2")
   local ink = cNext.openHgRecompLabels(hg)
   check(ink:find("|ZOOM|", 1, true) ~= nil and not ink:find("CZOOM", 1, true),
-    "S5 restarted process: HG Recomp draws native ZOOM: " .. ink)
+    "S5 restarted process: HG Options draws native ZOOM: " .. ink)
   cNext.SaveData.invalidateOptionsCache()
   eq(cNext.SaveData.loadOptions().musicVol, 3, "S5 restarted process: saved options preserved")
 

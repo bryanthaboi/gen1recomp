@@ -4,11 +4,12 @@
 local Inventory = require("src.core.game4.Inventory")
 local Zone = require("src.core.game4.safari.Zone")
 local retire = require("src.core.game4.field.BugContestMenu").retire
--- items: registered ones stay.
-local Menu = {exit=8806, items=true}
+-- items: registered ones stay. x and y: the port's own button goes between
+-- them and Options, where the original has nothing.
+local Menu = {exit=8806, items=true, x=158, y=22}
 local centered = {color={1,1,1}, shadow={0.42,0.42,0.42}, align="center"}
 
-local layout = {retire,1,2,3,4,5,7}
+local layout = {retire,1,2,3,4,5,7,8}
 function Menu.layout(p) return Zone.active(p) and layout or nil end
 
 function Menu.draw(menu, game)
