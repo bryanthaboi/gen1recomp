@@ -311,11 +311,13 @@ The two games keep separate slots.
   use, such as friend lists and the Entree Forest, stays as it was in
   that file.
 * **Save editor:** **Edit save** on a slot opens your party, Boxes, Bag,
-  Pokédex and Trainer. Limits follow the game's own rules, and **Save**
-  waits until the game would accept the file. The Events and Map pages of
-  the older games are not there, and the Battle Box can't be edited. Your
-  Trainer ID and Secret ID can't be changed, nor can your name if the slot
-  came from a `.sav`. Edited Pokémon may be flagged by legality checkers.
+  Events, Map, Pokédex and Trainer. Limits follow the game's own rules, and
+  **Save** waits until the game would accept the file. Events nobody has
+  named show their number. Map draws the walking grid, not the 3D scenery,
+  and leaves out maps made only of paths, such as Skyarrow Bridge. The
+  Battle Box can't be edited. If you change your name, Trainer ID or Secret
+  ID, the Pokémon you already own keep the old ones, so they look the same.
+  Edited Pokémon may be flagged by legality checkers.
 * Re-importing the ROM never modifies or converts a save.
 
 ## Weather
