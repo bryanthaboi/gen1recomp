@@ -95,12 +95,6 @@ function Records.install(C)
     s.g.gearSuspended=true
   end
   C[0x19d]=function(s) s.g.gearSuspended=nil end
-  -- Script member 885 hands over Dream World items, which never arrive.
-  C[0x1ef]=function(s)
-    local mode,dest=s:value(),s:word()
-    assert(mode==0 or mode==4,"no Dream World items")
-    s:write(dest,0)
-  end
 end
 
 return Records

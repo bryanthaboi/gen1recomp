@@ -103,18 +103,21 @@ local phrases, wordEntry = "phrase_tables", "a/0/4/3"
 local terminal, talks = "a/0/9/6", "a/1/4/4"
 local club, palPad = "a/0/8/9", "a/0/6/3"
 local reminder = "a/1/2/4"
+local forest, figures, dreamers = "forest_tables", "a/2/1/1", "a/2/2/7"
 local dexAreas, dexForms, footprints, formPrints = "a/1/7/8", "a/0/9/8", "a/1/6/7", "a/2/3/3"
 Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street, switches,
   cannon, coaster, dragons, credits, creditTables, stadium, cruise, castle, statue, musical, trades, terrain,
   babies, eggMoves, residents, buildings, shops, outbreaks, boards, news, boardModel, forecast, songLayers, ruins, collectors, storms, release, transform, ship, cutins, railMap,
   testResult, diploma, phrases, wordEntry, weather, weatherLight, terminal, townMap, readyList,
-  dowsing, dark, darkShape, mail, regulations, summary, pcBoxes, reminder, talks, club, palPad, dexAreas, dexForms, footprints, formPrints}
+  dowsing, dark, darkShape, mail, regulations, summary, pcBoxes, reminder, talks, club, palPad, dexAreas, dexForms, footprints, formPrints,
+  forest, figures, dreamers}
 local dexData = "Pokédex data"
 local eggData = "egg data"
 local boardData = "bulletin board data"
 local creditsData = "credits data"
 local musicalData = "Musical data"
 local cityData = "Black City data"
+local forestData = "Entree Forest data"
 -- Members with Nitro headers declare their own size. Raw tables use byte lengths.
 local layouts = {
   [Cart.rails] = {size=164308, count=34, subject="rail data"},
@@ -242,6 +245,9 @@ local layouts = {
     members={1974,5256}},
   [shops] = {size=1170, subject="shop data",
     members={10,4,22,28,34,36,38,14,16,18,22,14,22,8,6,22,16,16,18,16,16,8,18,32,4,32,12,304,80}},
+  [forest] = {size=176, subject=forestData, members={40,20,40}},
+  [figures] = {size=4588, subject=forestData, members={4528}},
+  [dreamers] = {size=556, subject=forestData, members={494}},
   [outbreaks] = {size=324, subject="outbreak data",
     members={8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8}},
   [residents] = {size=3996, count=37, subject=cityData},
@@ -446,6 +452,7 @@ function Cart.open(data, version)
     if path == phrases then return require("src.import.gen5.PhraseTables").extract(data) end
     if path == Cart.areaTables then return require("src.import.gen5.AreaTables").extract(data) end
     if path == shops then return require("src.import.gen5.ShopTables").extract(data) end
+    if path == forest then return require("src.import.gen5.ForestTables").extract(data) end
     if path == outbreaks then return require("src.import.gen5.OutbreakTables").extract(data) end
     if path ~= Cart.menuTables then return file(path) end
     if not tables then tables = require("src.import.gen5.MenuTables").extract(data) end

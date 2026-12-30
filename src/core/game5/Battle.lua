@@ -736,8 +736,8 @@ function Battle:throwBall()
   local shakes,critical=3,false
   if b.kind~="tutorial" then shakes,critical=Balls.throw(b) end
   b.critical=critical
-  DSHooks.ballThrown(b,ballId,foe,shakes==3,shakes)
-  local line=b.kind=="tutorial" and b:msg(20,1) or b:msg(15,33,b.p.name,b:msg(54,ballId))
+  DSHooks.ballThrown(b,Balls.item(ballId),foe,shakes==3,shakes)
+  local line=b.kind=="tutorial" and b:msg(20,1) or b:msg(15,33,b.p.name,b:msg(54,Balls.item(ballId)))
   say(b,line,{kind="throw",shakes=shakes,critical=critical,ballId=ballId})
   local caught=shakes==3
   if caught then
@@ -756,7 +756,7 @@ function Battle:throwBall()
         b.captureBox,b.captureSlot=box,slot
       end
       if b.p.caught then require("src.core.game5.Party").register(b.p,foe) end
-      DSHooks.caught(b,foe,ballId,newEntry,box>0 and box or nil,slot,claimed and "mod" or nil)
+      DSHooks.caught(b,foe,Balls.item(ballId),newEntry,box>0 and box or nil,slot,claimed and "mod" or nil)
       local nickname=not claimed and DSHooks.nickname(b,foe,b:label(foe))
       if type(nickname)=="string" then foe.nickname=nickname end
     end
@@ -933,8 +933,10 @@ function Battle:useItem(item,mon,run,move)
       for _,text in ipairs(texts) do say(self,text) end
       return result and {source=self.hero,used=id,spent=true} or nil
     end
-    if not Balls.valid(id) then return run(id) end
-    self.ballId=id
+    if not (self.dream and id==Balls.item(Balls.dream)) then
+      if not Balls.valid(id) then return run(id) end
+      self.ballId=id
+    end
     return run(false)
   end))
 end

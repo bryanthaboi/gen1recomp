@@ -157,22 +157,9 @@ local function partners(session)
   page(session,"LOCAL CARDS",rows,#rows>0 and "Choose a saved adventure." or "No other saved adventures.")
 end
 
--- Cards of other players from the server.
-local refusals={rate_limited="Please wait a moment.",not_saved="The game could not be saved.",
-  not_found="Nobody can be found right now."}
-local function passersby(session)
+-- Work for the server, while a page waits for the answer.
+local function jobs(session,terminal)
   local Link=require("src.core.game5.global.Link")
-  local Passes=require("src.online.global.Passes")
-  local City=require("src.core.game5.script.CityActivities")
-  local game,p=session.game,session.owner
-  local terminal=Link.terminal(game)
-  local passes=Passes.new(terminal,game)
-  local known=game.passersby
-  if not known or known.owner~=p then
-    known={owner=p,list={}}
-    game.passersby=known
-  end
-  local own
   local function run(on,work,done)
     if on.downloadJob then return end
     on.downloadJob=Link.job(function() return {work()} end)
@@ -197,6 +184,26 @@ local function passersby(session)
       update(self)
     end
   end
+  return run,watch
+end
+
+-- Cards of other players from the server.
+local refusals={rate_limited="Please wait a moment.",not_saved="The game could not be saved.",
+  not_found="Nobody can be found right now."}
+local function passersby(session)
+  local Link=require("src.core.game5.global.Link")
+  local Passes=require("src.online.global.Passes")
+  local City=require("src.core.game5.script.CityActivities")
+  local game,p=session.game,session.owner
+  local terminal=Link.terminal(game)
+  local passes=Passes.new(terminal,game)
+  local known=game.passersby
+  if not known or known.owner~=p then
+    known={owner=p,list={}}
+    game.passersby=known
+  end
+  local own
+  local run,watch=jobs(session,terminal)
   local function fill()
     local rows=own.view
     for i=#rows,3,-1 do rows[i]=nil end
@@ -269,6 +276,119 @@ local function matches(session,garden)
   page(session,garden and "BERRY GARDEN" or "HABITATS",rows)
 end
 
+-- One dream a day. The matching game is the dream, and what it brings waits
+-- in the Entralink.
+local function sync(session)
+  local Link=require("src.core.game5.global.Link")
+  local Dreams=require("src.online.global.Dreams")
+  local Forest=require("src.core.game5.script.DreamForest")
+  local Inventory=require("src.core.game5.Inventory")
+  local game,p,menu=session.game,session.owner,session.menu
+  local terminal=Link.terminal(game)
+  local run,watch=jobs(session,terminal)
+  local own
+  local mon,berry
+  local party,bag={},{}
+  for _,one in ipairs(p.party) do if not one.egg then party[#party+1]=one end end
+  for id=Dreams.FIRST,Dreams.LAST do if Inventory.count(p,id)>0 then bag[#bag+1]=id end end
+  mon=party[1]
+  local function after(list,value)
+    for i,one in ipairs(list) do if one==value then return list[i+1] end end
+    return list[1]
+  end
+  local function dream() return p.services and p.services.dream end
+  local fill
+  local function bring(garden)
+    return function(_,_,ids)
+      local rows={}
+      for i,id in ipairs(ids) do
+        rows[i]={label=Dream.name(game,id),right=garden and "× 3" or "Invite",select=function()
+          local d=dream()
+          if garden then
+            if not Forest.send(p,-id,3) then return end
+            d.garden=nil
+            own.footer="The Berries are at the Entree Forest."
+          else
+            if not Forest.invite(game.battle.data,p,id) then return end
+            d.asleep=nil
+            own.footer=Dream.name(game,id).." is in the Entree Forest."
+          end
+          menu:pop()
+          fill()
+        end}
+      end
+      page(session,garden and "PICK BERRIES" or "INVITE ONE",rows)
+    end
+  end
+  local function play(garden)
+    local d=dream()
+    if garden and #d.parcels>=Forest.parcels then own.footer="Pick up your parcels first." return end
+    if not garden and not Forest.room(p) then own.footer="The Entree Forest is full." return end
+    if garden then
+      local beds=Dream.beds(game)
+      menu:push(Dream.board(game,menu,beds[love.math.random(#beds)],nil,bring(true),tables))
+    else
+      menu:push(Dream.board(game,menu,Dream.areas[d.area],nil,bring(false),tables))
+    end
+  end
+  local function sleep()
+    local d=dream()
+    if not mon then own.footer="There is nobody to tuck in." return end
+    if d and #d.parcels>=Forest.parcels then own.footer="Pick up your parcels first." return end
+    if not pcall(game.cart.archive,game.cart,"forest_tables") then
+      own.footer="Please re-import the game first."
+      return
+    end
+    own.footer="Falling asleep..."
+    run(own,function()
+      local data,why=Dreams.new(terminal,game):sleep(mon.id,berry)
+      if not data then return nil,why end
+      local services=require("src.core.game5.Services").care(p)
+      d=services.dream
+      if d and d.day>=data.day then return data,false end
+      services.dream={day=data.day,area=data.area,asleep=true,garden=true,visitors=d and d.visitors or {},
+        parcels=d and d.parcels or {}}
+      if data.took then Inventory.remove(p,data.took,1) end
+      if data.found then Forest.send(p,data.found,1) end
+      if not Link.write(game) then return nil,"not_saved" end
+      return data,true
+    end,function(data,more)
+      if not data then own.footer=refusals[more] or "The server cannot be reached." return end
+      game.dreamers={owner=p,pals=data.pals}
+      own.footer=not more and "One dream a day."
+        or data.found and "Someone left you a "..Dream.name(game,-data.found).."." or "Sweet dreams!"
+      berry=nil
+      fill()
+    end)
+  end
+  own=page(session,"GAME SYNC",{},"One dream a day. Saves the game.")
+  watch(own)
+  function fill()
+    local rows={
+      {label="Tuck in",right=mon and game.battle:label(mon) or "--",select=function()
+        mon=after(party,mon) or party[1]
+        fill()
+      end},
+      {label="Leave a Berry",right=berry and Dream.name(game,-berry) or "None",select=function()
+        berry=after(bag,berry)
+        fill()
+      end},
+      {label="Sleep",right="Go",select=sleep},
+    }
+    local d=dream()
+    if d and d.asleep then
+      rows[#rows+1]={label=Dream.areas[d.area].name,right="Dream",select=function() play(false) end}
+    end
+    if d and d.garden then rows[#rows+1]={label="Berry garden",right="Dream",select=function() play(true) end} end
+    local known=game.dreamers
+    for _,pal in ipairs(known and known.owner==p and known.pals or {}) do
+      rows[#rows+1]={label=pal.name,right=game.text:get(70,pal.species)}
+    end
+    own.view,own.index=rows,math.min(own.index,#rows)
+  end
+  fill()
+end
+
 local function gear(session)
   if not session.owner.cgear then return session.game:notice("Get the C-Gear first.") end
   local link=require("src.core.game5.script.Entralink")
@@ -279,7 +399,8 @@ local function gear(session)
     {label="Entralink",right=link.inside(session.owner) and "Return" or "Visit",
       select=function() link.visit(session.game) end},
     {label="Passersby",right="Online",select=function() passersby(session) end},
-  },"Only Passersby goes online.")
+    {label="Game Sync",right="Online",select=function() sync(session) end},
+  },"The last two go online.")
   menu.onClose=function() session.peer=nil end
 end
 

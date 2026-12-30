@@ -335,6 +335,7 @@ local function people(self,p)
     require("src.core.game5.field.Stones").append(p,list)
   elseif z.id==76 then require("src.core.game5.script.SubwayStop").append(self,p,list)
   elseif z.id==294 or z.id==295 then require("src.core.game5.script.Entralink").append(self,p,z.id,list)
+  elseif z.id>=280 and z.id<=288 then require("src.core.game5.script.DreamForest").append(self,p,z.id,list)
   else BlackCity.append(self,p,z.id,list) end
   return list
 end

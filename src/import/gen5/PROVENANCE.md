@@ -117,6 +117,12 @@ The derived `outbreak_tables` archive stores the 17 daily outbreaks from
 overlay 21 at offset 0x50ee8 in Black (IRBO) or 0x50ee0 in White (IRAO).
 Older caches can launch without outbreaks until the player re-imports the game.
 
+The derived `forest_tables` archive stores where visitors stand in the Entree
+Forest, from overlay 18 at offsets 0x8858, 0x87d8 and 0x8830 in both games.
+`a/2/1/1` gives each species its field figure and `a/2/2/7` the level at which it
+visits. Older caches can launch without Game Sync until the player re-imports the
+game.
+
 Word entry uses the art in `a/0/4/3`. The derived `phrase_tables` archive
 stores the word lists of the 12 groups and 27 letters from overlay 110
 (0x88e4 and 0x86e8), the quiz answers from overlay 21 and the
