@@ -1,5 +1,3 @@
--- The edition a shared Unova save test runs as. The archives a save needs are the same in both cartridges, so
--- White's rules can be checked with a Black dump.
 local Unova={version=UNOVA_EDITION or "black"}
 Unova.label=Unova.version=="white" and "White" or "Black"
 Unova.number=Unova.version=="white" and 20 or 21

@@ -5,6 +5,7 @@ local Camera = require("src.core.game5.battle.Camera")
 local Font = require("src.core.game5.Font")
 local Controls = require("src.core.game5.battle.Controls")
 local Gauge = require("src.core.game5.battle.Gauge")
+local Formation = require("src.core.game5.battle.Formation")
 local Motion = require("src.core.game5.battle.Motion")
 local Timing = require("src.core.game5.battle.Timing")
 local Message = require("src.core.game5.battle.Message")
@@ -194,7 +195,7 @@ local function creature(view,b,mon,back,compact,camera,slotIndex,slotCount)
         or (e.kind=="heal" and targeted)
         or (e.kind=="critical" and targeted)
         or (e.kind=="level" and back and (not e.target or e.target==mon))
-        or ((e.kind=="shift" or e.kind=="rotate") and (e.source==mon or e.target==mon)) then
+        or (e.kind=="shift" and (e.source==mon or e.target==mon)) then
       view.effects:reaction(e,t,center.x,center.y,size)
     end
   end
@@ -230,8 +231,18 @@ local function gauge(view,b,mon,back,hp,compact,time)
   view.gauge=view.gauge or Gauge.new(b.cart,view.controls,view.medium)
   local flash=e and e.kind=="hit" and isTargeted(e,mon) and not b.p.noScene
     and (t-Timing.impact(e))*60
+  if e and e.kind=="rotated" and back==(e.side==b.allies) and t<8/60 then
+    if t>=3/60 and t<7/60 then return end
+    age=t>=7/60 and 0 or nil
+  end
   local g=love.graphics
-  if flash and flash>=0 and flash<12 then
+  local behind=b.format==3 and Gauge.row(b,mon)~=1
+  if behind then
+    g.push("all")
+    palette(view,{0,0,0,0.55})
+    view.gauge:draw(b,mon,back,compact,hp,time,age)
+    g.pop()
+  elseif flash and flash>=0 and flash<12 then
     g.push("all")
     palette(view,{0.6,0,0,0.48*math.sin(math.pi*flash/12)})
     view.gauge:draw(b,mon,back,compact,hp,time,age)
@@ -252,33 +263,6 @@ local function messageAge(b,e)
   return Message.look(b)
 end
 
--- Compact HP strip for additional active combatants in doubles, triples and
--- rotation so every live ally and opponent remains readable during both
--- commands and attack/reaction animations without colliding with primary gauges.
-local function miniGauge(view,b,mon,hp,p,back)
-  if not hp or not p or p.scale<=0 or p.alpha<=0 then return end
-  local e,t=b.effect,b.elapsed
-  if e and e.move and t>=0 and t<Timing.impact(e,b.p.noScene) then return end
-  if e and isTargeted(e,mon) and (e.kind=="faint" and t>=0
-    or e.kind=="enter" and (e.wild or t<Motion.panel(e))) then return end
-  local g=love.graphics
-  local x=math.max(22,math.min(234,floor(p.x+0.5)))
-  local limit=back and 136 or 92
-  if back and b.mode=="commands" then limit=129 end
-  local y=math.max(6,math.min(limit,floor(p.ground+(back and -2 or 2))))
-  local frac=mon.maxHp>0 and math.max(0,math.min(1,hp/mon.maxHp)) or 0
-  g.setColor(0.05,0.09,0.12,0.92)
-  g.rectangle("fill",x-20,y,40,12)
-  g.setColor(back and {0.2,0.55,0.85,0.9} or {0.75,0.22,0.25,0.9})
-  g.rectangle("line",x-20,y,40,12)
-  view.small:draw(b:label(mon):sub(1,7),x-18,y+1,{color=white,shadow={0,0,0}})
-  g.setColor(0.15,0.18,0.22,0.95)
-  g.rectangle("fill",x-18,y+8,36,3)
-  g.setColor(frac<=0.2 and {0.95,0.25,0.35} or frac<=0.5 and {0.95,0.8,0.2} or {0.17,0.88,0.45})
-  g.rectangle("fill",x-18,y+8,math.max(hp>0 and 1 or 0,floor(36*frac)),3)
-  g.setColor(white)
-end
-
 local function aimed(b,mon)
   for _,one in ipairs(b.picks) do if one==mon then return true end end
 end
@@ -287,7 +271,7 @@ local function drawTeam(view,b,team,back,compact,camera,time)
   local list,fmt={},b.format or 0
   local count=fmt==2 and 3 or #team
   for i,mon in ipairs(team) do
-    local lane=(b.lanes and b.lanes[mon]) or i
+    local lane=(b.shown and b.shown[mon] or b.lanes and b.lanes[mon]) or i
     local slot=Camera.slot(camera,back,lane,count,fmt)
     list[#list+1]={mon=mon,lane=lane,count=count,depth=slot.w}
   end
@@ -298,17 +282,15 @@ local function drawTeam(view,b,team,back,compact,camera,time)
   end)
   local selected=b.picks and b.picks[b.cursor]
   local selectedMon=type(selected)=="table" and (selected.hp and selected or selected.mon) or nil
-  local focusHp,extras=nil,{}
-  local focus=back and b.hero or b.foe
+  local boxes={}
   for _,item in ipairs(list) do
     local hp,pose=creature(view,b,item.mon,back,compact,camera,item.lane,item.count)
     if (selectedMon==item.mon or b.whole and aimed(b,item.mon)) and pose and pose.scale>0 then
       targetHighlight(pose.x,pose.ground,pose.unit,time)
     end
-    if item.mon==focus then focusHp=hp
-    elseif hp then extras[#extras+1]={mon=item.mon,hp=hp,pose=pose} end
+    if hp then boxes[#boxes+1]={mon=item.mon,hp=hp,back=back} end
   end
-  return focusHp,extras
+  return boxes
 end
 
 local function drawScreen(self,b,time,screen)
@@ -330,12 +312,12 @@ local function drawScreen(self,b,time,screen)
       if b.elapsed<0 then self.controls:trainerBalls(b,false) end
     end
     local multi=Motion.isMulti(b) and b.allies and b.enemies
-    local foeHp,heroHp,enemyExtras,allyExtras
+    local foeHp,heroHp,foes,allies
     if multi then
-      foeHp,enemyExtras=drawTeam(self,b,b.enemies,false,compact,camera,time)
+      foes=drawTeam(self,b,b.enemies,false,compact,camera,time)
       if Motion.speaking(e) then trainer(self,b,camera,true) end
       if e and e.firstThrow then sendTrainer(self,b) end
-      heroHp,allyExtras=drawTeam(self,b,b.allies,true,compact,camera,time)
+      allies=drawTeam(self,b,b.allies,true,compact,camera,time)
     else
       foeHp=creature(self,b,b.foe,false,compact,camera)
       if Motion.speaking(e) then trainer(self,b,camera,true) end
@@ -344,13 +326,11 @@ local function drawScreen(self,b,time,screen)
     end
     if b.caught or e and e.kind=="throw" and b.elapsed>=0 then self.effects:capture(b,camera) end
     local panels=DSHooks.statusVisible(b)
-    if panels and enemyExtras then
-      for _,row in ipairs(enemyExtras) do miniGauge(self,b,row.mon,row.hp,row.pose,false) end
-    end
-    if panels and allyExtras then
-      for _,row in ipairs(allyExtras) do miniGauge(self,b,row.mon,row.hp,row.pose,true) end
-    end
-    if panels then
+    if panels and multi then
+      for _,side in ipairs({foes,allies}) do
+        for _,row in ipairs(side) do gauge(self,b,row.mon,row.back,row.hp,compact,time) end
+      end
+    elseif panels then
       gauge(self,b,b.foe,false,foeHp,false,time)
       gauge(self,b,b.hero,true,heroHp,compact,time)
     end
@@ -374,7 +354,7 @@ local function drawScreen(self,b,time,screen)
     self.controls:message(b.question,true,b.elapsed)
     if not screen then self.controls:answers(b,false) end
   elseif screen==1 then
-    self.controls:message(b:msg(15,69,b:label(b.hero)),true)
+    self.controls:message(Formation.prompt(b),true)
   elseif b.mode=="target" then
     self.controls:targets(b,false)
   elseif b.mode=="commands" then

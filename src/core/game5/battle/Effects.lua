@@ -197,7 +197,7 @@ function Effects:reaction(e,t,x,y,scale)
     self:draw(149,t,x,y,scale)
   elseif e.kind=="critical" then
     self:draw(195,t,x,y,scale*1.2)
-  elseif e.kind=="shift" or e.kind=="rotate" then
+  elseif e.kind=="shift" then
     self:draw(6,t,x,y,scale*0.45)
   end
 end

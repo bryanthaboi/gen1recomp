@@ -26,17 +26,22 @@ end
 b.cursor=3
 press("a")
 T.eq(b.mode,"party","the command opens the party")
+local Press=require("src.core.game5.battle.Press")
+T.check(Press.busy(b) and Press.screen(b).mode=="commands","the commands stay while the screen darkens")
+b.age=b.age+31/60
+T.check(Press.screen(b)==nil and Press.shade(b)==1,"the party appears out of black")
+b.age=b.age+7/60
+T.check(not Press.busy(b) and Press.shade(b)==0,"and is ready")
 T.eq(b.roster.page,"party","the list comes first")
 b.cursor=2
 press("a")
 T.eq(b.roster.page,"menu","a Pokémon opens its own page")
 T.eq(b.hero,hero,"picking a Pokémon does not switch yet")
-local Press=require("src.core.game5.battle.Press")
 local old=Press.screen(b)
 T.check(old and old.roster.page=="party" and old.roster.pressed==slot(b,2),"its button is down on the list")
 b.age=b.age+6/60
 T.eq(Press.screen(b).roster.pressed,nil,"then up")
-b.age=b.age+1/60
+b.age=b.age+7/60
 T.eq(Press.screen(b),nil,"and the next page shows")
 press("b")
 T.eq(b.roster.page,"party","the arrow leads back to the list")

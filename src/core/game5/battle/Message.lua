@@ -1,6 +1,6 @@
 -- The battle's message box, in frames. A line prints at the text speed,
 -- then every wait after its last letter is the same at any speed.
-local Message={opening=8,next=85,action=95,ball=86,exp=87,earn=105,panel=181,menu=17,struck=10,faint=86,own=30,settle=15,fade=5}
+local Message={opening=8,next=85,action=95,ball=86,exp=87,earn=105,panel=181,menu=17,struck=10,faint=86,own=30,settle=15,fade=5,roll=91}
 local pace={4,2,0.5}
 
 function Message.rate(speed) return 60/pace[speed or 2] end
@@ -9,7 +9,27 @@ function Message.rate(speed) return 60/pace[speed or 2] end
 function Message.length(text,speed)
   local count=0
   for _ in text:gsub("\n",""):gmatch("[\1-\127\194-\244][\128-\191]*") do count=count+1 end
-  return math.floor(math.max(0,count-1)*pace[speed or 2])
+  return math.floor(math.max(0,count-1)*pace[speed or 2])+Message.roll*math.max(0,select(2,text:gsub("\n",""))-1)
+end
+
+-- A third line waits, then moves the text up. Returns the two lines in view.
+function Message.window(text,age,speed)
+  local lines,step={},pace[speed or 2]
+  for line in (text.."\n"):gmatch("([^\n]*)\n") do lines[#lines+1]=line end
+  local tick=age and math.floor(age*60+1e-6)
+  local start,shown=0,{}
+  for i,line in ipairs(lines) do
+    if i>2 then start=start+Message.roll end
+    if tick and tick<start then break end
+    local ends=0
+    for at in line:gmatch("[\1-\127\194-\244][\128-\191]*()") do
+      if tick and tick<start then break end
+      ends,start=at-1,start+step
+    end
+    shown[i]=line:sub(1,ends)
+  end
+  if #shown>2 then return {shown[#shown-1],shown[#shown]} end
+  return shown
 end
 
 -- The age of the first letter in seconds and the strength of the box.

@@ -2,7 +2,7 @@
 local Camera = require("src.core.game5.battle.Camera")
 local Capture = require("src.core.game5.battle.Capture")
 local Timing = require("src.core.game5.battle.Timing")
-local Motion = {challenge=80/60,go=52/60,shift=24/60}
+local Motion = {challenge=80/60,go=52/60,shift=24/60,turn=55/60}
 local floor, min, max = math.floor, math.min, math.max
 function Motion.ramp(value)
   return min(1,max(0,value))
@@ -20,7 +20,7 @@ function Motion.slotOf(b,mon)
     local count=fmt==2 and 3 or #b.allies
     for i,candidate in ipairs(b.allies) do
       if candidate==mon then
-        local lane=(b.lanes and b.lanes[mon]) or i
+        local lane=(b.shown and b.shown[mon] or b.lanes and b.lanes[mon]) or i
         return true,lane,count,i
       end
     end
@@ -29,7 +29,7 @@ function Motion.slotOf(b,mon)
     local count=fmt==2 and 3 or #b.enemies
     for i,candidate in ipairs(b.enemies) do
       if candidate==mon then
-        local lane=(b.lanes and b.lanes[mon]) or i
+        local lane=(b.shown and b.shown[mon] or b.lanes and b.lanes[mon]) or i
         return false,lane,count,i
       end
     end
@@ -61,7 +61,7 @@ end
 -- a/0/6/7 members 3 and 8. Wait for the trainer's NMAR track, then
 -- the flight and the trainer's alpha tween, before opening the Ball.
 function Motion.throw(e)
-  return (e.firstThrow and 90 or e.targets and 20 or 6)/60
+  return (e.firstThrow and 90 or e.targets and (#e.targets>2 and 38 or 20) or 6)/60
 end
 
 function Motion.members(e) return e.targets or {e.target} end
@@ -70,25 +70,26 @@ function Motion.members(e) return e.targets or {e.target} end
 -- foe and four for the player.
 function Motion.lag(e,mon)
   if e.targets and not e.wild then
-    for i,one in ipairs(e.targets) do if one==mon then return (i-1)*(e.firstThrow and 4 or 1)/60 end end
+    for i,one in ipairs(e.targets) do if one==mon then return (#e.targets>2 and math.min(2,2*i-2) or (i-1)*(e.firstThrow and 4 or 1))/60 end end
   end
   return 0
 end
 
 function Motion.panel(e)
-  if e.firstThrow then return (e.targets and 280 or 272)/60 end
-  return (e.targets and 165 or 144)/60
+  local more=e.targets and #e.targets>2 and (e.firstThrow and 13 or 14) or 0
+  if e.firstThrow then return ((e.targets and 280 or 272)+more)/60 end
+  return ((e.targets and 165 or 144)+more)/60
 end
 
 function Motion.release(e)
   if e.kind=="release" then return 0 end
   if e.wild then return 31/60 end
-  return (e.firstThrow and 156 or e.targets and 50 or 36)/60
+  return (e.firstThrow and (e.targets and #e.targets>2 and 166 or 156) or e.targets and (#e.targets>2 and 70 or 50) or 36)/60
 end
 
 function Motion.landing(e)
   if e.kind=="release" then return 58/60 end
-  return (e.firstThrow and 230 or e.targets and 140 or 128)/60
+  return (e.firstThrow and (e.targets and #e.targets>2 and 254 or 230) or e.targets and (#e.targets>2 and 158 or 140) or 128)/60
 end
 
 -- The cry comes first, then the sprite sinks.
@@ -97,12 +98,16 @@ Motion.sink=35/60
 function Motion.duration(e)
   if e.kind=="challenge" then return 344/60 end
   if e.kind=="faint" then return Motion.sink+36/60 end
-  if e.kind=="shift" or e.kind=="rotate" then return Motion.shift end
+  if e.kind=="shift" then return Motion.shift end
+  if e.kind=="rotate" then return Motion.turn+7/60 end
   if e.kind=="critical" then return 18/60 end
   if e.kind=="enter" or e.kind=="release" then
     if e.wild then return 230/60 end
     if e.kind=="release" then return 76/60 end
-    if e.targets then return (e.firstThrow and 302 or 176)/60 end
+    if e.targets then
+      local three=#e.targets>2
+      return (e.firstThrow and (three and 315 or 302) or three and 190 or 176)/60
+    end
     return (e.firstThrow and 288 or 154)/60
   end
 end
@@ -286,7 +291,7 @@ function Motion.actor(b,mon,back,camera,compact,slotIndex,slotCount)
       elseif e.swapped and e.swapped[mon] then fromLane=e.swapped[mon] end
       if fromLane and fromLane~=lane then
         local origin=Camera.slot(camera,back,fromLane,count,fmt)
-        local u=Motion.ramp(b.elapsed/Motion.shift)
+        local u=Motion.ramp(b.elapsed/(e.kind=="rotate" and Motion.turn or Motion.shift))
         local s=u*u*(3-2*u)
         x=origin.x+(x-origin.x)*s
         ground=origin.y+(ground-origin.y)*s

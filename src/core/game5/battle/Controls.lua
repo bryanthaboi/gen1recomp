@@ -68,10 +68,11 @@ function Controls:message(line,translucent,age,alpha)
   self:drawPart(self.frame,8,0,8,8,0,144,256,8,opacity)
   self:drawPart(self.frame,24,0,8,8,0,152,256,32,opacity)
   self:drawPart(self.frame,48,0,8,8,0,184,256,8,opacity)
-  local lines=self.view.font:wrap(line,240)
+  local rolled=select(2,line:gsub("\n",""))>1
+  local lines=rolled and Message.window(line,age,self.view.battle.p.speed) or self.view.font:wrap(line,240)
   if #lines>2 then lines=self.view.font:wrap(line:gsub("%s+"," "),240) end
   local rate=Message.rate(self.view.battle.p.speed)
-  local remaining=age and (age<0 and 0 or math.floor(age*rate+1e-6)+1)
+  local remaining=not rolled and age and (age<0 and 0 or math.floor(age*rate+1e-6)+1)
   for i,s in ipairs(lines) do
     -- Wrap first so a partially printed word never jumps between rows.
     if remaining then
@@ -316,7 +317,7 @@ function Controls:commands(b,dual)
     local right=256
     love.graphics.setColor(0.05,0.07,0.12,0.85)
     love.graphics.rectangle("fill",0,142,right,18)
-    text(self.view.medium,b:msg(15,69,b:label(b.hero)),right/2,144,"center")
+    text(self.view.medium,Formation.prompt(b),right/2,144,"center")
   end
 end
 
@@ -531,6 +532,7 @@ function Controls:lower(b,time)
     end
   end
   local shown=DSHooks.bottomVisible(b)
+  local dark=Press.shade(b)
   b=Press.screen(b) or b
   if BattleParty.owns(b.mode) then BattleParty.draw(self,b,time)
   elseif b.mode=="bag" then self:bag(b)
@@ -553,6 +555,10 @@ function Controls:lower(b,time)
     end
   end
   if not BattleParty.owns(b.mode) and b.mode~="bag" then Clock.draw(self.cart) end
+  if dark>0 then
+    g.setColor(0,0,0,dark)
+    g.rectangle("fill",0,0,256,192)
+  end
   g.setColor(white)
 end
 

@@ -6,6 +6,7 @@ local Timing = require("src.core.game5.battle.Timing")
 local Capture = require("src.core.game5.battle.Capture")
 local Tutorial = require("src.core.game5.battle.Tutorial")
 local Sound = {}
+local Gauge = require("src.core.game5.battle.Gauge")
 local moves = {
   [1]={{0,1420,0,115},{8,1420,300,100}}, -- Pound
   [22]={{-10,1421,-100,115},{0,1443,-400,120},{7,1442,-200,120}},
@@ -79,7 +80,7 @@ function Sound.update(b,from,to)
     if at(0) then a:cry(e.target.id,"faint") end
     if at(Motion.sink) then a:effect(1388) end
   elseif e.kind=="exp" then
-    if e.target==b.hero and b.format==0 then
+    if Gauge.fielded(b,e.target) then
       if at(0) then a:effect(1389) end
       if at(b.duration) then a:stopEffect(1389) end
     end

@@ -50,6 +50,11 @@ for _,more in ipairs({{},{pid=4294967295,shiny=true,metLocation=60001,metLevel=2
     "it keeps where it was met and how it looks, or that nothing is known of it")
 end
 T.eq(cargo:refusal({where="party",index=6}),"missing","an empty place has nothing to give")
+T.eq(cargo:pack(p.party[2]).origin,21,"it carries the game it was met in")
+T.eq(p.party[2].origin,nil,"and the one in the party stays as it was")
+game.battle.data.cart.version="white"
+T.eq(cargo:pack(p.party[2]).origin,20,"White's own number")
+game.battle.data.cart.version="black"
 local bad=cargo:pack(p.party[2])
 bad.id=9999
 T.check(not cargo:open(bad),"no such species is taken in")

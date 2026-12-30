@@ -198,6 +198,20 @@ boarding because saving and loading are disabled during the trip.
 After the first clear, the PC's **Record System** shows the team of your
 first clear and the teams of your later League wins.
 
+## Battle Competition
+
+**BATTLE COMPETITION** on the main menu leads to a competition every
+weekend, from Friday to Monday at 12:00 UTC. Single, Double, Triple and
+Rotation Battles take turns, with the rules of Random Matchup. Black and
+White players meet each other.
+
+You enter with the Pokémon in your Battle Box, before or during the
+competition. The Battle Box stays closed until the competition is over
+or you cancel. Who cancels can't enter the same one again. Two players
+meet three times at most. **Check your Digital Player ID** shows your
+Rating and place, also those of the last competition. The Live
+Competition over infrared is left out.
+
 ## Pal Pad and Wi-Fi Club
 
 The Wi-Fi Club is online. Your Friend Code is in the **Pal Pad**. Two

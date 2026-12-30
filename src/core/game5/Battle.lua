@@ -18,6 +18,7 @@ local Balls = require("src.core.game5.battle.Balls")
 local Items = require("src.core.game5.battle.Items")
 local BattleBag = require("src.core.game5.battle.BattleBag")
 local BattleParty=require("src.core.game5.battle.BattleParty")
+local Press=require("src.core.game5.battle.Press")
 local TrainerAI = require("src.core.game5.battle.TrainerAI")
 local Events = require("src.core.game5.BattleEvents")
 local Identity = require("src.core.game5.Identity")
@@ -110,6 +111,7 @@ local function playback(b,e)
     return math.max(Timing.duration(e,b.p.noScene),blink+Gauge.drain(e)/60)
   end
   if kind=="enter" and not e.firstThrow and not e.wild then e.lead=b.printed+(Message.ball+(e.back and Message.own or 0))/60 end
+  if kind=="rotate" then e.lead=Message.fade/60 end
   if kind=="faint" then e.lead=b.printed+Message.faint/60 end
   if kind=="menu" then return e.wait/60 end
   if Tutorial[kind] then return Tutorial[kind].duration/60 end
@@ -120,7 +122,11 @@ local function playback(b,e)
   if kind=="learn" or kind=="stats" or kind=="caught" then return 0 end
   if kind=="level" then return b.printed+Message.panel/60 end
   local rest=b.printed+Message.next/60
-  if kind=="exp" and b.format~=0 then return b.printed+Message.earn/60 end
+  if kind=="exp" and b.format~=0 then
+    if not Gauge.fielded(b,e.target) then return b.printed+(Message.earn-Message.opening)/60 end
+    e.lead=b.printed+Message.exp/60
+    return (math.ceil((b:progress(e.target)-e.old)*80)+Message.earn-Message.exp-Message.opening)/60
+  end
   if kind=="exp" and e.target==b.hero then
     e.lead=not e.again and b.printed+Message.exp/60 or nil
     return Gauge.earn(b,e)/60
@@ -130,7 +136,7 @@ local function playback(b,e)
     return (e.back and 86 or 59)/60
   end
   if kind=="heal" or kind=="drain" then return math.max(rest,Gauge.drain(e)/60) end
-  if e.lead and (kind=="faint" or e.targets) then return Motion.duration(e) end
+  if e.lead and (kind=="faint" or kind=="rotate" or e.targets) then return Motion.duration(e) end
   return math.max(rest,Motion.duration(e) or 0)
 end
 
@@ -143,6 +149,7 @@ function say(b,text,effect)
     say(b,"",effect)
     return say(b,text)
   end
+  if b.mode=="bag" or BattleParty.owns(b.mode) then Press.leave(b) end
   b.mode,b.message,b.effect="message",text,effect
   b.opened=b.boxed and 0 or Message.opening
   b.printed=(effect and (effect.again or effect.kind=="stats") and 0
@@ -170,6 +177,9 @@ local function choose(b,mode,count,cursor)
   local wait=b.boxed and Message.menu or b.struck and Message.struck
   if mode=="commands" and wait then say(b,"",{kind="menu",wait=wait}) end
   b.boxed,b.struck=nil,nil
+  local before=b.mode
+  if before=="commands" and (mode=="bag" or BattleParty.owns(mode)) then Press.enter(b)
+  elseif (before=="bag" or BattleParty.owns(before)) and not (mode=="bag" or BattleParty.owns(mode)) then Press.leave(b) end
   b.mode,b.count,b.cursor,b.elapsed=mode,count,cursor or 1,0
   if mode=="bag" then BattleBag.open(b) end
   if BattleParty.owns(mode) then BattleParty.open(b,mode) end
@@ -1076,6 +1086,7 @@ function Battle:begin(p,kind,options)
   self.tape,self.judge,self.duel=options.tape,options.judge,options.duel
   self.choosing=nil
   self.mode,self.effect,self.cameraStart=nil,nil,nil
+  self.shown,self.boxes=nil,nil
   self.age,self.appeared,self.fallen,self.panel=0,{},{},0
   if self.view then self.view.art.atlases={} end
   self.p,self.kind,self.trainer=p,kind,nil
