@@ -99,6 +99,7 @@ return function(game)
     game.field.extras = { ["zone:249"] = { { id = 90, x = 4, y = 0, rail = 13, dir = "down", texture = 9, lift = 0 },
       { id = 91, x = 5, y = 2, rail = 13, dir = "left", texture = 9, lift = 0 } } }
     local standIn
+    local Encounter = require("src.core.game5.Encounter")
     function place(name)
       local at = places[name]
       local zone = game.field:zone(at[1])
@@ -128,8 +129,12 @@ return function(game)
         end
       end
       if standIn then game.field.weather = nil end
-      game.encounter = {}
-      if at.battle then game.mode, game.since = "encounter", game.time - 90 / 60 end
+      if game.encounter then Encounter.release(game.encounter) end
+      game.encounter = nil
+      if at.battle then
+        game.encounter = Encounter.new(game, 0)
+        game.encounter.started, game.mode = game.time - 90 / 60, "encounter"
+      end
       game.paused = true
     end
   end

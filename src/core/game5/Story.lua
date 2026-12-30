@@ -272,6 +272,7 @@ local function gift(g)
   g.field.messy = nil
   p.stage = 1
   Opening.begin(p,g.battle.data.cart)
+  p.vars[0x4037] = 0x830 -- a/0/5/7 member 782 +0x3e9
 end
 
 local function question(g,bank,id)

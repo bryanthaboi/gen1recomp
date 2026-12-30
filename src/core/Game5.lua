@@ -747,7 +747,7 @@ end
 -- Pause on the outgoing page, change the controls while covered, and
 -- fade in the new app. Save uses the existing lower LCD over the field.
 local function switchPage(g)
-  Scenes.cover(g,g.mode,6)
+  require("src.core.game5.menu.Services").fade(g,function() Scenes.cover(g,g.mode,6) end)
   Scenes.reveal(g,6)
 end
 
@@ -758,7 +758,8 @@ local function useMenu(g, choice, page)
   if choice==7 then
     local result=require("src.core.game5.menu.TrainerCard").open(g,page)
     switchPage(g)
-    if result=="close" then g:closeMenu() end
+    if result~="close" then return "menu" end
+    g:closeMenu()
   elseif choice>=1 and choice<=3 then
     return require("src.core.game5.Apps").open(g,choice,switchPage)
   elseif choice==5 then

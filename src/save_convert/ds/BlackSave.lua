@@ -279,6 +279,7 @@ sections.EVENTS = {
       local value = v:u16(i * 2)
       if value ~= 0 then p.vars[FIRST_VAR + i] = value end
     end
+    p.vars[0x4037] = p.vars[0x4037] or 0
     for id = 0, FLAG_COUNT - 1 do
       if v:flag(FLAGS, id) and id ~= CONTINUE then
         if id > TRAINERS and id <= TRAINERS + TRAINER_COUNT then p.defeatedTrainers[id - TRAINERS] = true

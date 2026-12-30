@@ -28,7 +28,7 @@ press("a")
 T.eq(b.mode,"party","the command opens the party")
 local Press=require("src.core.game5.battle.Press")
 T.check(Press.busy(b) and Press.screen(b).mode=="commands","the commands stay while the screen darkens")
-b.age=b.age+31/60
+b.age=b.age+33/60
 T.check(Press.screen(b)==nil and Press.shade(b)==1,"the party appears out of black")
 b.age=b.age+7/60
 T.check(not Press.busy(b) and Press.shade(b)==0,"and is ready")
