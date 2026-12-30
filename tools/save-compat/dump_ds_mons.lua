@@ -220,7 +220,7 @@ local function unova(rom, version)
   local function dump(name, record)
     assert(data:valid(record), name .. " cannot be saved")
     local bytes, field, detail = Adapter.pack(data, p, record)
-    if bytes then write("bw_" .. name .. ".pk5", bytes) else print("FAILED", name, field, detail) end
+    if bytes then write((version == "white" and "w_" or "bw_") .. name .. ".pk5", bytes) else print("FAILED", name, field, detail) end
   end
   local function call(op, args)
     local at = 0
