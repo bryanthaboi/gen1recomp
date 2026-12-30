@@ -183,14 +183,18 @@ end
 
 function Game4:applyOptions(options)
   self.options = options or self.options
-  self.dualScreen = self.options.dualScreen == true
-  Preferences.apply(self.options)
+  self.dualScreen = Companion.dual(self.options)
+  Preferences.apply(self.options,self.dualScreen)
   if self.canvas and Preferences.configureScreens(self,self.options) then
     self.scene:prepareScreen(self)
   end
   if self.touchControls then
     self.touchControls:applyOptions(Preferences.touchControls(self.options))
   end
+end
+
+function Game4:displaysChanged()
+  if self.dualScreen ~= Companion.dual(self.options) then self:applyOptions() end
 end
 
 -- Buttons of a touch skin that aren't keys or console buttons.
@@ -277,7 +281,7 @@ local function shortcut(self,text)
 end
 
 function Game4:toggleScreens()
-  self.options.dualScreen=not self.dualScreen
+  self.options.dualScreen,self.options.screensPicked=not self.dualScreen,true
   self:applyOptions()
   shortcut(self,self.dualScreen and "Dual screens" or "Single screen")
   return self:writeOptions()

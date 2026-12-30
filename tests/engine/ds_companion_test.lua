@@ -5,9 +5,10 @@ love.graphics.getDimensions = function() return w, h end
 love.graphics.getPixelDimensions = love.graphics.getDimensions
 local clock = 0
 love.timer.getTime = function() return clock end
-local seen, takes, on, pushed, queue = true, true, nil, 0, {}
+local seen, takes, on, pushed, queue, built = true, true, nil, 0, {}, false
 package.loaded["src.render.SecondScreen"] = {
   detected = function() return seen end,
+  builtIn = function() return built end,
   setEnabled = function(value) on = value end,
   push = function(_, width, height, background)
     T.same({ width, height, background }, { 512, 384, 0 }, "the display gets one DS screen")
@@ -102,4 +103,38 @@ T.eq(on, false, "one screen leaves the display alone")
 local before = pushed
 frame() frame()
 T.eq(pushed, before, "and sends it nothing")
+
+local Game4 = require("src.core.Game4")
+local Save = require("src.core.SaveData")
+local options = Save.mergeOptions({ dualScreen = false })
+local hg = { options = options, dualScreen = false }
+function hg:applyOptions() self.dualScreen = Companion.dual(self.options) Companion.apply(self.dualScreen) end
+hg.displaysChanged = Game4.displaysChanged
+hg.touchreleased = function() end
+hg.writeOptions = function() return true end
+hg.toggleScreens = Game4.toggleScreens
+local function look() clock = clock + 1 Companion.update(hg) end
+look()
+T.eq(hg.dualScreen, false, "a TV does not turn on two screens")
+built = true
+look()
+T.eq(hg.dualScreen, true, "a built-in display does, also with an old saved SINGLE")
+T.eq(options.dualScreen, false, "and leaves the option as it was")
+seen = false
+look()
+T.eq(hg.dualScreen, false, "one screen without the display")
+seen = true
+modded = true
+look()
+T.eq(hg.dualScreen, false, "or with a mod on it")
+modded = false
+look()
+hg:toggleScreens()
+T.eq(hg.dualScreen, false, "a player who picks SINGLE")
+look() look()
+T.eq(hg.dualScreen, false, "keeps it")
+options = Save.mergeOptions(options)
+T.eq(Companion.dual(options), false, "after a restart as well")
+hg:toggleScreens()
+T.eq(hg.dualScreen, true, "and can go back to DUAL")
 T.finish()

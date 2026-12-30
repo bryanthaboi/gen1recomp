@@ -21,9 +21,9 @@ local Colors = require("src.core.ds.Colors")
 local Companion = require("src.core.ds.Companion")
 local P = {}
 
-function P.apply(opts)
+function P.apply(opts,dual)
   VideoMode.retina(opts.highResModels == true)
-  Companion.apply(opts.dualScreen == true)
+  Companion.apply(dual or opts.dualScreen == true)
   VideoMode.applyOptions(opts)
   require("src.core.Orientation").applyOptions(opts)
   Faithful.applyOptions(opts)

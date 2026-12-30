@@ -690,6 +690,7 @@ function SaveData.defaultOptions()
     -- survey zoom offset from window fit scale (0 = FIT); see Zoom.lua
     zoom = 0,
     dualScreen = false, -- HeartGold touch display
+    screensPicked = false, -- true once the player has switched it
     highResModels = true, -- shared by the DS games
     highResPicked = false, -- true once the player has used that row
     -- OVERWORLD beyond-edge fill: trees | water | black

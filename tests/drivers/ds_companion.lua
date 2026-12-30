@@ -6,6 +6,7 @@ return function(game)
   local Bridge = require("src.render.SecondScreen")
   local queue, frames, last = {}, 0, nil
   Bridge.detected = function() return true end
+  Bridge.builtIn = function() return true end
   Bridge.setEnabled = function() end
   Bridge.push = function(image)
     frames, last = frames + 1, image:encode("png")

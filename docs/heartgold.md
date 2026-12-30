@@ -154,7 +154,8 @@ live server or with several real devices.
 
 ## Choose one or two screens
 
-HeartGold starts in single-screen mode. Press **F6** at the title, in
+HeartGold starts in single-screen mode, or in dual mode on an Android handheld
+with two built-in displays. Press **F6** at the title, in
 the field or during a battle to toggle the layout. You can also open
 **Options → Video → Screens** in the field menu and choose **Dual** or **Single**.
 HeartGold and SoulSilver share this setting. It saves immediately.

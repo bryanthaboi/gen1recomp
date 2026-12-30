@@ -1553,6 +1553,22 @@ int love_android_secondary_detected()
 	return detected ? 1 : 0;
 }
 
+extern "C" __attribute__((visibility("default")))
+int love_android_secondary_built_in()
+{
+	JNIEnv *env = (JNIEnv*) SDL_AndroidGetJNIEnv();
+	jclass activity = env->FindClass("org/love2d/android/GameActivity");
+	jmethodID method = env->GetStaticMethodID(activity,
+		"isSecondaryDisplayBuiltIn", "()Z");
+	jboolean builtIn = JNI_FALSE;
+	if (method)
+		builtIn = env->CallStaticBooleanMethod(activity, method);
+	else
+		env->ExceptionClear();
+	env->DeleteLocalRef(activity);
+	return builtIn ? 1 : 0;
+}
+
 static int present_secondary(const void *rgba, int width, int height,
 	unsigned int background, int scaling, bool explicitScaling, int filtering = -1)
 {

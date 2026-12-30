@@ -2924,6 +2924,24 @@ public class GameActivity extends SDLActivity {
         return secondaryDetected;
     }
 
+    // Display.getType is hidden, but toString names the type: INTERNAL, or
+    // BUILT_IN before Android 11. TVs are EXTERNAL or HDMI, casts WIFI or VIRTUAL.
+    private static boolean isBuiltInDisplay(Display display) {
+        if (display == null) return false;
+        if (display.getDisplayId() == Display.DEFAULT_DISPLAY
+                || AYN_SECOND_SCREEN.equals(display.getName())) return true;
+        String text = display.toString();
+        return text.contains(", type INTERNAL") || text.contains(", type BUILT_IN");
+    }
+
+    @Keep
+    public static boolean isSecondaryDisplayBuiltIn() {
+        GameActivity self = (GameActivity) mSingleton;
+        if (self == null) return false;
+        self.refreshDualScreenDisplayMode();
+        return isBuiltInDisplay(findSecondaryDisplay(self, false));
+    }
+
     @Keep
     public static boolean presentSecondaryFrame(
             java.nio.ByteBuffer rgba, int width, int height,

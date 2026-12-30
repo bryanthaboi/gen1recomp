@@ -11,6 +11,12 @@ local function bridge() return require("src.render.SecondScreen") end
 
 function Companion.apart() return state.apart == true end
 
+-- Two screens for the DS games that start with one, on a device made with two
+-- displays, until the player picks.
+function Companion.dual(options)
+  return options.dualScreen == true or state.built == true and not options.screensPicked
+end
+
 local function size()
   require("src.core.FaithfulRes").setNativeSize(256, state.dual and not state.apart and 384 or 192)
 end
@@ -67,14 +73,22 @@ end
 -- Shows the last picture and reads the touches. The window gives the lower
 -- screen up only once the display has taken a picture.
 function Companion.update(game)
-  if not game.dualScreen or require("src.core.ds.FieldLayer").modded(game) then
+  local modded = require("src.core.ds.FieldLayer").modded(game)
+  local now, probed, seen = love.timer.getTime(), false, false
+  if modded or now >= state.nextProbe then
+    state.nextProbe, probed = now + PROBE, true
+    seen = not modded and bridge().detected()
+    local built = seen and bridge().builtIn()
+    if built ~= state.built then
+      state.built = built
+      if game.displaysChanged then game:displaysChanged() end
+    end
+  end
+  if not game.dualScreen or modded then
     if state.enabled then Companion.close(game) end
     return
   end
-  local now = love.timer.getTime()
-  if now >= state.nextProbe then
-    state.nextProbe = now + PROBE
-    local seen = bridge().detected()
+  if probed then
     if not seen then
       if state.enabled then Companion.close(game) end
       return

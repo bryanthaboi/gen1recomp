@@ -53,7 +53,7 @@ function Recomp.applyAudio(game)
 end
 function Recomp.applyDisplay(game) game:applyOptions() end
 function Recomp.toggleScreens(game)
-  game.options.dualScreen=not game.options.dualScreen
+  game.options.dualScreen,game.options.screensPicked=not game.dualScreen,true
   game:applyOptions()
 end
 function Recomp.sound(game,key) game:effect(key=="x" and Sound.cancel or Sound.select) end
