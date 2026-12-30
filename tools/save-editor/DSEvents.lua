@@ -5,9 +5,11 @@ local Ops = require("Ops")
 local M = {}
 local floor = math.floor
 
-local Four = { trainers = 0x550, trainerCount = 738, first = 0x41, last = 2911, vars = 0x170, system = 0x960 }
+local Four = { trainers = 0x550, trainerCount = 738, first = 0x41, last = 2911, vars = 0x170, system = 0x960,
+  continue = 0x966, starter = 0x4030 }
 local Five = { trainers = 0x58C, trainerCount = 615, first = 100, last = 0xB5F, vars = 0x13E, continue = 0x966,
-  clear = 0x960, potion = 0x84 }
+  clear = 0x960, potion = 0x84, progress = { [0x4030] = true, [0x4078] = true, [0x4079] = true, [0x407C] = true,
+    [0x4081] = true, [0x4085] = true } }
 
 local HINTS = {
   story = "Story events. Checked means it has happened. Events nobody has named yet show their number.",
@@ -35,10 +37,21 @@ local function trainerOf(set, id)
     and id - set.trainers or nil
 end
 
-function Four.get(save, id)
+function Four.mirrors(S, save)
+  local on = {}
+  for id, key in pairs(require("src.core.game4.field.Script").names) do on[id] = save[key] == true or nil end
+  for key in pairs(save.taken or {}) do
+    local map, object = key:match("^(%d+):(%d+)$")
+    object = map and M.world(S):object(tonumber(map), tonumber(object))
+    if object and object.flag > 0 then on[object.flag] = true end
+  end
+  return on
+end
+
+function Four.get(S, save, id)
   local trainer = trainerOf(Four, id)
   if trainer then return save.trainers[tostring(trainer)] == true end
-  return save.flags[tostring(id)] == true
+  return save.flags[tostring(id)] == true or M.mirrors(S, save)[id] == true
 end
 
 function Four.set(S, save, id, on)
@@ -46,20 +59,37 @@ function Four.set(S, save, id, on)
   if trainer then save.trainers[tostring(trainer)] = on or nil return end
   require("src.core.game4.field.Script").flag({ p = save, game = {} }, id, on)
   if on then return end
-  for key in pairs(save.taken) do
+  for key in pairs(save.taken or {}) do
     local map, object = key:match("^(%d+):(%d+)$")
     object = map and M.world(S):object(tonumber(map), tonumber(object))
     if object and object.flag == id then save.taken[key] = nil end
   end
 end
 
-function Four.var(save, id) return save.vars[tostring(id)] or 0 end
-function Four.setVar(save, id, value) require("src.core.game4.field.Script").set({ p = save }, id, value) end
+function Four.var(save, id) return id == Four.starter and save.starter or save.vars[tostring(id)] or 0 end
+function Four.setVar(_, save, id, value)
+  if id == Four.starter then
+    if value ~= 152 and value ~= 155 and value ~= 158 then return nil, "Choose 152, 155 or 158." end
+    save.starter = value
+    save.seen[tostring(value)], save.caught[tostring(value)] = true, true
+  end
+  require("src.core.game4.field.Script").set({ p = save }, id, value)
+  return true
+end
 
-function Five.get(save, id)
+function Five.mirrors(S, save)
+  local on = { [Five.potion] = save.potionGift == true or nil, [Five.clear] = save.postgame == true or nil }
+  local visited = save.services and save.services.visited or {}
+  for _, place in ipairs(require("src.core.game5.menu.TownMap").places(D.game(S).cart)) do
+    if place.flag and visited[place.zone] then on[place.flag] = true end
+  end
+  return on
+end
+
+function Five.get(S, save, id)
   local trainer = trainerOf(Five, id)
   if trainer then return save.defeatedTrainers ~= nil and save.defeatedTrainers[trainer] == true end
-  return save.flags[id] == true
+  return save.flags[id] == true or M.mirrors(S, save)[id] == true
 end
 
 function Five.set(S, save, id, on)
@@ -79,7 +109,23 @@ function Five.set(S, save, id, on)
 end
 
 function Five.var(save, id) return save.vars[id] or 0 end
-function Five.setVar(save, id, value) save.vars[id] = value > 0 and value or nil end
+function Five.setVar(S, save, id, value)
+  save.vars[id] = value > 0 and value or nil
+  if not Five.progress[id] then return true end
+  local g, Profile = D.game(S), require("src.core.game5.Profile")
+  save.stage, save.starter = require("src.save_convert.ds.BlackSave").progress(save)
+  if not Profile.valid(save, g.field, g.battle) then return nil, "The story can't be at that point with this team and place." end
+  return true
+end
+
+function M.mirrors(S, save)
+  local seen = S._dsMirrors
+  if not seen or seen.save ~= save or seen.revision ~= S.revision then
+    seen = { save = save, revision = S.revision, on = rules(S).mirrors(S, save) }
+    S._dsMirrors = seen
+  end
+  return seen.on
+end
 
 function M.world(S)
   if not S._dsWorld then S._dsWorld = require("src.core.game4.World").new(D.game(S).cart) end
@@ -208,7 +254,7 @@ function M.list(S, tab)
   return S._dsEvents[tab]
 end
 
-function M.get(S, id) return rules(S).get(S.save, id) end
+function M.get(S, id) return rules(S).get(S, S.save, id) end
 
 function M.set(S, row, on)
   return D.change(S, row.label .. (on and ": on" or ": off"), function(save)
@@ -220,8 +266,7 @@ end
 function M.setVar(S, row, value)
   return D.change(S, row.label .. ": " .. value, function(save)
     if type(value) ~= "number" or value ~= floor(value) or value < 0 or value > 65535 then return nil, "Choose 0 to 65535." end
-    rules(S).setVar(save, row.id, value)
-    return true
+    return rules(S).setVar(S, save, row.id, value)
   end)
 end
 
@@ -246,7 +291,7 @@ function M.rows(S, filter)
         rows[#rows + 1] = { isVar = true, label = row.label, val = set.var(S.save, row.id),
           set = function(value) M.setVar(S, row, value) end, typed = true }
       else
-        rows[#rows + 1] = { label = row.label, checked = set.get(S.save, row.id), set = function(on) M.set(S, row, on) end }
+        rows[#rows + 1] = { label = row.label, checked = set.get(S, S.save, row.id), set = function(on) M.set(S, row, on) end }
       end
     end
   end

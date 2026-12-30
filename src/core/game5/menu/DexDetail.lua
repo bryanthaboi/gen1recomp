@@ -199,14 +199,14 @@ function Detail.draw(g) return both(g,g.service,false) end
 
 function Detail.release() end
 
-function Detail.open(g,list,index)
+function Detail.open(g,list,index,first)
   for _,path in ipairs({"a/1/7/8","a/0/9/8","a/1/6/7","a/2/3/3"}) do
     if not pcall(g.cart.archive,g.cart,path) then
       g:say("Missing or damaged Pokédex data. Please re-import Black.")
       return index,"back"
     end
   end
-  local s={list=list,index=index,page=1,at=g.time}
+  local s={list=list,index=index,page=first and available(g,first) and first or 1,at=g.time}
   enter(g,s,true)
   local action=Services.open(g,Detail,s)
   return s.index,action

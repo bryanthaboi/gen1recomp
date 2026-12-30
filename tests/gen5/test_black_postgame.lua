@@ -110,7 +110,10 @@ do
   T.eq(e1.party[2].form, 2, "non-zero form preserved")
   T.check(Postgame.valid(p.services.postgame), "recorded Hall of Fame passes Postgame.valid")
 
+  T.check(p.services.card and p.services.card.debut, "the Hall of Fame dates the Trainer Card")
+  p.services.card = nil
   Postgame.firstClear(p, t0)
+  T.check(not p.services.card, "the first clear leaves the card's date alone")
   local first = p.services.postgame.firstClear
   T.check(first.year == 2026 and first.month == 6 and first.day == 15 and #first.party == 2,
     "the first clear keeps its own team")

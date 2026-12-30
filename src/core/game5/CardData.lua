@@ -50,6 +50,7 @@ local function today(p)
 end
 
 function Card.begin(p) Card.state(p).began=today(p) end
+-- Overlay 205 0x021b9b04, only from the second ending.
 function Card.famed(p)
   local c=Card.state(p)
   c.debut=c.debut or today(p)
@@ -66,8 +67,8 @@ function Card.badge(p,id)
 end
 
 function Card.debut(p)
-  local first=p.services and p.services.postgame and p.services.postgame.firstClear
-  return Card.read(p).debut or first or nil
+  local log=p.services and p.services.postgame and p.services.postgame.hallOfFame
+  return Card.read(p).debut or log and log[1] or nil
 end
 
 function Card.now(p) return max(0,os.time()+(p.clock and p.clock.offset or 0)) end

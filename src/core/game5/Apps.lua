@@ -102,7 +102,7 @@ function Apps.useItem(g,id,switchPage,slot)
   end
 end
 
-function Apps.open(g,choice,switchPage)
+function Apps.open(g,choice,switchPage,page)
   local p=g.player
   if choice==1 then
     if #p.party>0 then return require("src.core.game5.menu.Member").open(g,switchPage) end
@@ -132,7 +132,7 @@ function Apps.open(g,choice,switchPage)
       DSMenus.useItem(g,nil,item,nil,function(id) return Apps.useItem(g,id,switchPage) end)
     end
   elseif choice==3 then
-    local result=require("src.core.game5.Dex").open(g)
+    local result=require("src.core.game5.Dex").open(g,page)
     switchPage(g)
     g.dex=nil
     if result~="close" then return "menu" end

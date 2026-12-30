@@ -12,11 +12,12 @@ local CacheContract = {}
 -- engine/movie/title.asm:97, engine/events/hidden_events/school_blackboard.asm:70
 CacheContract.FORMAT = "rom-cache-v17-gen1:"
 CacheContract.VERSION_FORMAT = {
+  -- v6: the tables of the Wi-Fi Plaza.
   -- v5: the rest of the archives, the Lighthouse lights and the tables
   -- that stand beside the program's code (src/import/gen4/Tables.lua), so that
   -- later features need no further import.
-  heartgold = "rom-cache-v5-heartgold:",
-  soulsilver = "rom-cache-v1-soulsilver:",
+  heartgold = "rom-cache-v6-heartgold:",
+  soulsilver = "rom-cache-v2-soulsilver:",
   -- Keep full v4 imports. A smaller host-only v4 is missing required files.
   black = "rom-cache-v4-black:",
   white = "rom-cache-v1-white:",

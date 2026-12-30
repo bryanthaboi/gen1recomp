@@ -11,11 +11,12 @@ local UnionRoom=require("src.core.game4.field.UnionRoom")
 local WifiClub=require("src.core.game4.field.WifiClub")
 local Club=require("src.core.game4.club.Club")
 local Gts=require("src.core.game4.gts.App")
+local WifiPlaza=require("src.core.game4.plaza.App")
 local Recorder=require("src.core.game4.recorder.App")
 
 -- What the server must offer for a desk to connect: the GTS by its map, the
 -- others by what they open.
-local desks={[207]="gts",[265]="rooms"}
+local desks={[207]="gts",[265]="rooms",[516]="plaza"}
 local terminals={[2]="videos",[3]="videos",[4]="rankings",[5]="dressup",[6]="boxes"}
 local entering,desk=40,0x8005
 
@@ -159,7 +160,9 @@ local ops={
     screen(s,function(done) Recorder.open(s.game,done,mode) end)
     s:set(to,1)
   end},
-  [663]={"LaunchWiFiPlaza","h",run=none},
+  [663]={"LaunchWiFiPlaza","h",run=function(s,connected)
+    if s:get(connected)==WifiClub.connected then screen(s,function(done) WifiPlaza.open(s.game,done) end) end
+  end},
   [691]={"CheckPlazaLoginTimeElapsed","h",run=answer(1)}, -- nobody has just left the Plaza
   [671]={"SetFavoriteMon","",run=function(s)
     local mon=s.p.party[1]

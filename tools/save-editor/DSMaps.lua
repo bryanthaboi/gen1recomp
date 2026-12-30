@@ -108,7 +108,7 @@ function Five.list(S)
   for id = 0, f.zoneCount - 1 do
     local map = f:mapName(id)
     local ok, zone = pcall(f.zone, f, map)
-    if ok and zone and not f:isRailMap(map) and Five.bounds(S, id) then
+    if ok and zone and not f:isRailMap(map) and Five.floor(S, id) then
       local outdoor = zone.matrix.owners ~= nil
       local name = DS.plain(DS.place(S.version, zone.place) or "")
       out[#out + 1] = { id = id, name = name, tail = outdoor and "" or ", inside", outdoor = outdoor }
@@ -152,6 +152,19 @@ function Five.tiles(S, id)
     if f:objectAt(at, x, y) then return "person" end
     return (attr == 4 or attr == 6) and "grass" or "floor"
   end
+end
+
+function Five.floor(S, id)
+  local left, top, right, bottom = Five.bounds(S, id)
+  if not left then return false end
+  local kind = Five.tiles(S, id)
+  for y = top, bottom - 1 do
+    for x = left, right - 1 do
+      local here = kind(x, y)
+      if here == "floor" or here == "grass" then return true end
+    end
+  end
+  return false
 end
 
 function Five.warps(S, id)
@@ -308,7 +321,7 @@ function M.preview(S)
   for y = 0, map.heightCells - 1 do
     for x = 0, map.widthCells - 1 do kinds[y * map.widthCells + x] = tiles(x + left, y + top) end
   end
-  if not row.outdoor then empties(map, kinds) end
+  if D.gen4(S) and not row.outdoor then empties(map, kinds) end
   local l, t, r, b = map.widthCells, map.heightCells, 0, 0
   for y = 0, map.heightCells - 1 do
     for x = 0, map.widthCells - 1 do

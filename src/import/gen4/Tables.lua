@@ -5,7 +5,8 @@
 -- A table that nobody has named yet can then be read without a new import.
 --
 -- A section starts after the last function of its file, so no code is copied.
--- The main menu and overlays that only serve wireless or online play are left out.
+-- The main menu and overlays that only serve wireless or online play are left
+-- out, apart from the two of the Wi-Fi Plaza.
 --
 -- They are stored as one small archive: the loose files first, then one
 -- member per block, in the order of the two lists below.
@@ -49,6 +50,7 @@ Tables.blocks = {
   {111,0x21E5900,0x1274,0x1EC}, {113,0x21E5900,0x126C,0x214}, {115,0x225F020,0x1350,0x190},
   {116,0x225F020,0x35C,0x104}, {117,0x225F020,0xA9C,0x104}, {118,0x225F020,0x244,0x5C},
   {120,0x225F020,0x1168,0x1D8}, {121,0x21E5900,0x170C,0x194}, {122,0x21E5900,0x3968,0x958},
+  {45,0x2229EE0,0x2AB48,0x2D98}, {49,0x2258800,0x10E24,0x12FC},
 }
 
 -- SoulSilver's data starts four bytes earlier in overlay 18 and eight
@@ -146,6 +148,17 @@ Tables.names = {
   ["battle.moonBall"]={12,0x34B28,0x1C}, ["battle.ranges"]={12,0x36D8C,0xC0},
   ["battle.natures"]={"arm9",0xFF639,0x7D}, ["battle.flavors"]={"arm9",0xFF5BC,0x7D},
   ["battle.friendship"]={"arm9",0xFF524,0x1E},
+  -- Wi-Fi Plaza
+  ["plaza.phases"]={45,0x2AB48,0x14}, ["plaza.floats"]={45,0x2AB5C,0x24},
+  ["plaza.looks"]={45,0x2ABA4,0x40}, ["plaza.types"]={45,0x2ACD4,0x14},
+  ["plaza.persons"]={49,0x10E78,0x20}, ["plaza.cards"]={49,0x1108C,0x90},
+  ["plaza.shifts"]={49,0x11274,0x8}, ["plaza.fronts"]={49,0x1127C,0xC},
+  ["plaza.movers"]={49,0x11288,0x24}, ["plaza.props"]={49,0x112AC,0x8C},
+  ["plaza.toys"]={49,0x11E10,0x6C}, ["plaza.neon"]={49,0x11FD8,0x8},
+  ["plaza.lights"]={49,0x11FE0,0x3C}, ["plaza.alternate"]={49,0x1203C,0xE},
+  ["plaza.finale"]={49,0x12064,0x18}, ["plaza.groups"]={49,0x12094,0x20},
+  ["plaza.shown"]={49,0x120B4,0x11}, ["plaza.marks"]={49,0x120C8,0x3}, ["plaza.sets"]={49,0x1201C,0x1E},
+  ["plaza.sounds"]={49,0x120DC,0x3C},
 }
 
 local members, loose = {}, {}

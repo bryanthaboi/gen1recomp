@@ -33,7 +33,7 @@ fill(fs)
 T.check(not Contract.isReady("heartgold", fs), "files without the marker are not playable")
 T.check(Contract.publish("heartgold", fs, sha1), "a complete import is published")
 T.check(Contract.isReady("heartgold", fs), "a fresh cache is playable")
-T.eq(fs.files[marker], "rom-cache-v5-heartgold:" .. sha1, "cache version")
+T.eq(fs.files[marker], "rom-cache-v6-heartgold:" .. sha1, "cache version")
 
 -- The v4 cache of the last release has its marker and files, but none of the
 -- files v5 adds.
@@ -49,15 +49,15 @@ local function untouched(label)
   T.eq(v4.files[legacySave], "legacy data", "legacy save " .. label)
   T.eq(v4.files[optsFile], "options data", "options " .. label)
 end
-T.check(not Contract.isReady("heartgold", v4), "a v4 cache must be imported again for v5")
+T.check(not Contract.isReady("heartgold", v4), "a v4 cache must be imported again")
 v4.files[marker] = Contract.markerFor("heartgold", sha1)
-T.check(not Contract.isReady("heartgold", v4), "a v5 marker cannot hide missing v5 files")
-T.check(not Contract.publish("heartgold", v4, sha1), "a v4 file set cannot be published as v5")
-T.eq(v4.files[marker], nil, "the failed v5 publish withdraws the marker")
+T.check(not Contract.isReady("heartgold", v4), "a new marker cannot hide missing files")
+T.check(not Contract.publish("heartgold", v4, sha1), "a v4 file set cannot be published as new")
+T.eq(v4.files[marker], nil, "the failed publish withdraws the marker")
 untouched("is untouched by the v5 check")
 fill(v4)
 T.check(Contract.publish("heartgold", v4, sha1) and Contract.isReady("heartgold", v4),
-  "importing again upgrades v4 to v5")
+  "importing again upgrades v4")
 untouched("survives v4 -> v5 upgrade")
 
 -- Older Route 33 (v2): its marker and files, none of the later additions.
