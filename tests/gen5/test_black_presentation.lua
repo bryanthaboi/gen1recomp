@@ -16,7 +16,7 @@ do
   T.same({sAlly.x, sAlly.y, sAlly.w}, {singleCam.heroX, singleCam.heroY, singleCam.heroW}, "singles ally slot exact")
   T.same({sFoe.x, sFoe.y, sFoe.w}, {singleCam.foeX, singleCam.foeY, singleCam.foeW}, "singles foe slot exact")
 
-  local teamCam = Camera.project(Camera.teamAction)
+  local teamCam = Camera.project(Camera.action)
   local d1 = Camera.slot(teamCam, true, 1, 2, 1)
   local d2 = Camera.slot(teamCam, true, 2, 2, 1)
   T.check(d1.x < d2.x and d1.w > 0 and d2.w > 0, "doubles ally slots separated in viewport")
@@ -30,6 +30,15 @@ do
   local rBackL = Camera.slot(teamCam, false, 2, 3, 3)
   local rBackR = Camera.slot(teamCam, false, 3, 3, 3)
   T.check(rFront.w > rBackL.w and rFront.w > rBackR.w, "rotation front slot closer than reserve slots")
+
+  -- The original's picture before and after the keys that turn.
+  local function at(lane, back, slot)
+    local spot = Camera.slot(Camera.project(Camera.commands[3][lane]), back, slot, 3, 3)
+    return {spot.x, spot.y}
+  end
+  T.same(at(1, true, 1), {114, 138}, "rotation command view")
+  T.same(at(3, true, 1), {82, 134}, "the left key looks at the third place")
+  T.same(at(2, false, 1), {237, 92}, "the right key at the second")
 
   local pair = Camera.trainers(singleCam, true)
   T.eq(#pair, 2, "paired trainers project two spots")
