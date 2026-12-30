@@ -112,29 +112,24 @@ end
 View.draw(g)
 T.check(labels["Badges 2"] and labels["Seen 1"],"Continue shows earned badges and seen entries")
 T.eq(Records.count(Records.caught(g.continue)),2,"count stored catches without duplicating the party")
-T.eq(#rows,6,"Continue and all five commands are drawn")
+T.eq(#rows,5,"Continue and all four commands are drawn")
+T.check(labels["EXIT GAME"],"EXIT GAME is drawn")
 local bottom=0
 for i,row in ipairs(rows) do
   T.check(row.top>=bottom and row.bottom<=192,"complete, separate row "..i)
   bottom=row.bottom
   g.pressed=nil
   View.tap(g,128,(row.top+row.bottom)/2)
-  if i<=4 then
-    T.check(g.pressed=="a" and g.cursor==i,"tap matches row "..i)
-  else
-    T.eq(g.pressed,nil,"unavailable command ignores taps")
-  end
+  T.check(g.pressed=="a" and g.cursor==i,"tap matches row "..i)
 end
 g.dualScreen,g.cursor=true,1
-View.tap(g,128,127)
-T.eq(g.cursor,1,"stacked Continue unchanged")
-View.tap(g,128,128)
-T.eq(g.cursor,2,"stacked New Game unchanged")
-View.tap(g,128,180)
-T.eq(g.cursor,4,"stacked Battle Competition")
+local single=rows
 rows={}
 View.draw(g)
-T.check(rows[1].top==104 and rows[3].bottom==176,"scrolls into view")
+T.same(rows,single,"both layouts show every row")
+View.tap(g,128,180)
+T.eq(g.cursor,5,"stacked EXIT GAME")
+g.cursor=1
 g.field={zone=function(_,map) if map=="zone:397" then return {place=5} end end}
 g.continue.map="zone:397"
 View.draw(g)
@@ -146,7 +141,10 @@ for _,dual in ipairs({true,false}) do
   T.check(g.pressed=="a" and g.cursor==1,"New Game occupies the first row without a save")
   g.pressed=nil
   View.tap(g,128,52)
-  T.eq(g.pressed,nil,"disabled rows stay inert without a save")
+  T.check(g.pressed=="a" and g.cursor==2,"EXIT GAME follows it")
+  g.pressed=nil
+  View.tap(g,128,72)
+  T.eq(g.pressed,nil,"nothing else without a save")
 end
 g.hasFile=true
 g.refused="future"
@@ -175,6 +173,8 @@ View.tap(g,128,105)
 T.eq(g.pressed,nil,"refused slots cannot start New Game")
 View.tap(g,128,88)
 T.eq(g.pressed,"b","tap the title return prompt")
+View.tap(g,128,130)
+T.check(g.pressed=="a" and g.cursor==1,"a damaged save still has EXIT GAME")
 
 -- A re-import notice can exceed the width of the field overlay.
 local box,notice

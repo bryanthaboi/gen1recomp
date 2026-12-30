@@ -437,8 +437,8 @@ do
   quiet("a refusal")
   for _=1,3 do
     game.press("x");again()
-    begin(game);game.press("x")
-    T.eq(game.title.mode,"title","B leaves the introduction")
+    begin(game);game.press("escape")
+    T.eq(game.title.mode,"title","Start leaves the introduction")
     again()
   end
   T.eq(game.title.mode,"refused","backing out of New Game returns to the refusal")

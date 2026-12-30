@@ -9,6 +9,27 @@ function Title.layout(commands)
   return math.floor((192-card-commands*row)/2),card,row
 end
 
+local saved={"continue","new","gift","competition","exit"}
+local fresh,refused={"new","exit"},{"exit"}
+
+function Title.rows(g)
+  return g.continue and saved or g.refused and refused or fresh
+end
+
+function Title.place(g)
+  if g.continue then return Title.layout(#saved-1) end
+  return g.refused and 120 or 16,0,24
+end
+
+function Title.hit(g,x,y)
+  if x<32 or x>=224 then return end
+  local top,card,row=Title.place(g)
+  if y<top then return end
+  if y<top+card then return 1 end
+  local i=math.floor((y-top-card)/row)+(g.continue and 2 or 1)
+  if Title.rows(g)[i] then return i end
+end
+
 function Title.art(cart)
   local path="a/0/3/5"
   return {bg=Art.screen(cart,path,3,2,4,{opaque=true}),

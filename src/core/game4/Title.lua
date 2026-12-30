@@ -4,7 +4,6 @@ local Actors = require("src.core.game4.Actors")
 local Font = require("src.core.game4.Font")
 local Intro = require("src.core.game4.field.Intro")
 local UnionRoom = require("src.core.game4.field.UnionRoom")
-local State = require("src.core.game4.State")
 local Delete = require("src.core.game4.title.Delete")
 local Flight = require("src.core.game4.title.Flight")
 local Opening = require("src.core.game4.title.Opening")
@@ -209,12 +208,12 @@ function Title:action(game, key)
     return
   end
   if key == "x" or key == "escape" then
+    if mode == "trainer" then return end -- src/oaks_speech.c:1413
     game:effect("confirm")
     if mode == "confirm" or mode == "confirmName" then
       if self.intro:isPrinting() then return end
       return self.intro:askAgain()
     end
-    if mode == "trainer" then State.close(game) end
     if mode == "menu" or not self.save then return enter(self, game, "title") end
     return enter(self, game, "menu", 2)
   end

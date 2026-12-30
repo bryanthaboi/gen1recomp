@@ -40,6 +40,7 @@ local Menu = require("src.core.game5.Menu")
 local Naming = require("src.core.game5.Naming")
 local Options = require("src.core.game5.Options")
 local Box = require("src.core.game5.menu.Box")
+local TitleMenu = require("src.core.game5.menu.Title")
 local Scenes = require("src.core.game5.Scenes")
 local Story = require("src.core.game5.Story")
 local UnionPlaza = require("src.core.game5.field.UnionPlaza")
@@ -842,18 +843,22 @@ local function restore(g)
 end
 
 local function chooseStartRow(g)
-  if g.cursor==3 then
+  local row=TitleMenu.rows(g)[g.cursor]
+  if row=="gift" then
     Scenes.timed(g,"startrow",20/60)
     return require("src.core.game5.menu.MysteryGift").run(g)
-  elseif g.cursor==4 then
+  elseif row=="competition" then
     Scenes.timed(g,"startrow",20/60)
     return require("src.core.game5.global.Competition").run(g)
+  elseif row=="exit" then
+    Scenes.timed(g,"startrow",20/60)
+    return g:leave()
   end
   -- ov088 STARTMENU_StateSelectAnim alternates palette 3 and palette 1
   -- for five ticks each, twice, then starts the six-frame screen wipe.
   Scenes.timed(g,"startrow",20/60)
   Scenes.cover(g,"titlesave",6)
-  if g.cursor==1 and g.continue then
+  if row=="continue" then
     g.player,g.continue=g.continue,nil
     g.audio.mono=g.player.mono
     restore(g)
@@ -894,7 +899,6 @@ function Game5:press(key)
   if m=="cry" then return end
   if m=="fishing" then return require("src.core.game5.field.Fishing").press(self,key) end
   if m=="words" then return self:acceptWords(self.words:press(key)) end
-  if m=="titlesave" and self.refused and key~="b" then return end
   if m~="field" and m~="opening" and m~="title" and m~="battle" and m~="dialogue"
       and m~="menu" and m~="name" and m~="options"
       and not (m=="services" and self.service.screen and self.service.screen.quiet) then
@@ -912,7 +916,7 @@ function Game5:press(key)
     elseif key=="b" then self:leave() end
   elseif m=="titlesave" then
     if key=="b" then self:scene("title")
-    elseif dirs[key] and self.continue then self.cursor=(self.cursor-1+delta(key))%4+1
+    elseif dirs[key] then self.cursor=(self.cursor-1+delta(key))%#TitleMenu.rows(self)+1
     elseif key=="a" or key=="start" then self:event(chooseStartRow) end
   elseif m=="portrait" then
     if key=="a" or key=="b" then self:resume() end
