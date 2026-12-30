@@ -4,7 +4,8 @@ local Terminal = require("src.online.global.Terminal")
 local Link = { job = Shared.job }
 
 function Link.write(game)
-  local ran, ok = pcall(require("src.core.game5.Lifecycle").write, game)
+  local writer = game.home and "src.core.game5.Persistence" or "src.core.game5.Lifecycle"
+  local ran, ok = pcall(require(writer).write, game)
   return ran and ok == true
 end
 

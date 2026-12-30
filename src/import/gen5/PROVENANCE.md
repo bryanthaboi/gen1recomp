@@ -208,6 +208,9 @@ launch without it.
 `a/2/0/2` has the two Pokédex diplomas. Overlays 221 and 222 read it.
 Older caches still launch without it.
 
+`a/0/4/0` holds the Trainer Card and the Badge case. Overlay 111 reads it.
+Members 49 to 52 are the ring of Gym Leaders, first White's and then Black's.
+
 `a/2/0/1` is the Battle Institute result screen. Overlay 220 reads it.
 Older caches still launch without it.
 

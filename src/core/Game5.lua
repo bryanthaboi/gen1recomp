@@ -473,8 +473,9 @@ function Game5:fight(kind,options)
   options.theme=options.theme or require("src.core.game5.battle.Theme").at(self,kind,options)
   self:music(options.theme.song)
   local white=require("src.core.game5.Encounter").play(self,options.theme.opening)
-  if not options.player then options.weather=require("src.core.game5.field.Weather").battle(self) end
-  options.place=options.place or require("src.core.game5.battle.Arena").at(self,kind)
+  if not options.player and not options.duel then options.weather=require("src.core.game5.field.Weather").battle(self) end
+  local Arena=require("src.core.game5.battle.Arena")
+  options.place=options.place or self.home and Arena.hall(self) or Arena.at(self,kind)
   -- No battle view exists when the table has no opponent or the party
   -- has no fit member. Let the calling event handle that result directly.
   if self.battle:begin(options and options.player or self.player,kind,options)==false then
