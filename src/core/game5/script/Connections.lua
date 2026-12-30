@@ -58,6 +58,12 @@ local function gallery(s,kind)
 end
 
 function Connections.install(C)
+  local signal=C[0x13b]
+  -- The lab reads another adventure of this device.
+  C[0x13b]=function(s)
+    if s.member==878 then return s:write(s:word(),1) end
+    signal(s)
+  end
   local connected={[0x13b]=C[0x13b],[0x1ba]=C[0x1ba]}
   Terminal.install(connected)
   C[0x152]=function(s) Geonet.open(s.g) end
@@ -113,10 +119,11 @@ function Connections.install(C)
     Props.play(s,handle,clip,true)
   end
   C[0x1c0]=function(s)
-    -- Member 878 distinguishes a broken link (3) from receiving one
-    -- or more Pokémon before a disconnect (5). Donor Check reads only.
-    s.g:say("Poké Transfer requires DS Download Play.\nUse Donor Check in UNOVA to check a local file.")
-    s.transferResult=3
+    local result,score=require("src.core.game5.offline.TransferLab").run(s.g)
+    s.transferResult=result
+    s.slots[0]=s.g.player.name
+    if result<2 then s.limit.committed=true end
+    s:write(0x4000,score)
   end
   C[0x1c1]=function(s)
     assert(s:byte()==0,"invalid Poké Transfer query")

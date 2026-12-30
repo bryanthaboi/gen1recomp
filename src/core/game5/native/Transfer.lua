@@ -1,7 +1,7 @@
 -- The original cartridge handles the Lab event, Relocator password, PC
 -- storage and saving. This is the optional local Download Play partner.
 local Donor=require("src.core.game5.native.Donor")
-local Slingshot=require("src.core.game5.native.Slingshot")
+local Slingshot=require("src.core.game5.offline.Slingshot")
 local Input=require("src.core.Input")
 local Transfer={}
 Transfer.__index=Transfer
@@ -73,7 +73,7 @@ function Transfer.open(game,files)
   if not Transfer.ready(game) or game.menu.recomp then return end
   if not game.donor then
     local ok,art=pcall(function()
-      return require("src.core.game5.native.TransferArt").new(game)
+      return require("src.core.game5.offline.TransferArt").new(game)
     end)
     if not ok then
       print("Black donor artwork: "..tostring(art))

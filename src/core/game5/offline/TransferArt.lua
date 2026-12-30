@@ -3,20 +3,12 @@
 local Art=require("src.core.game4.UiArt")
 local Graphics=require("src.import.gen5.Graphics")
 local Nitro=require("src.core.game4.Nitro")
-local Narc=require("src.import.gen5.Narc")
+local Icons=require("src.core.game5.Icons")
 local Volume=require("src.core.ds.Volume")
-local single=require("src.core.game5.native.Slingshot").single
+local single=require("src.core.game5.offline.Slingshot").single
 local TransferArt={}
 TransferArt.__index=TransferArt
 local floor=math.floor
-local function read(path,offset,n)
-  local f=assert(io.open(path,"rb"))
-  if offset then f:seek("set",offset) end
-  local bytes=f:read(n or "*a")
-  f:close()
-  return assert(bytes)
-end
-
 local function image(w,h,bytes)
   local data=love.image.newImageData(w,h,"rgba8",bytes)
   local obj=love.graphics.newImage(data)
@@ -63,10 +55,9 @@ local function strip(data,w)
 end
 
 function TransferArt.new(game)
-  local path=game.native.paths.data
-  local member=Narc.open(read(path.."/data/a/1/4/2")).member
-  local self=setmetatable({game=game,palettes=read(path.."/arm9_dec.bin",0x9a474,494),
-    textures={},digits={},icons={}},TransferArt)
+  local cart=game.cart
+  local function member(i) return cart:member("a/1/4/2",i) end
+  local self=setmetatable({game=game,textures={},digits={},icons={}},TransferArt)
   local lab={member=function(_,_,i) return member(i) end}
   self.deck=Art.screen(lab,"",2,3,1,{opaque=true})
   self.meadow=Art.screen(lab,"",5,6,4,{opaque=true})
@@ -88,13 +79,11 @@ function TransferArt:audio()
 end
 
 function TransferArt:icon(row,x,y,tick,flip,scale)
-  local id=row.species
+  local id=Icons.key(row.mon)
   if not self.icons[id] then
     local frames={}
     for i=0,1 do
-      frames[i]=Art.tiles(self.game.cart,"a/0/0/7",id*2+7,0,4,4,
-        {palette=self.palettes:byte(id+1)%16,first=i*16,
-          ramp=require("src.mods.DSSprites").monRamp(id)})
+      frames[i]=Icons.tiles(self.game.cart,row.mon,4,i*16)
     end
     self.icons[id]=frames
   end

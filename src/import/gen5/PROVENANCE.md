@@ -119,6 +119,7 @@ Older caches can launch without outbreaks until the player re-imports the game.
 
 The derived `forest_tables` archive stores where visitors stand in the Entree
 Forest, from overlay 18 at offsets 0x8858, 0x87d8 and 0x8830 in both games.
+`a/1/4/2` holds the catching game that Poké Transfer sends to the second console.
 `a/2/1/1` gives each species its field figure and `a/2/2/7` the level at which it
 visits. Older caches can launch without Game Sync until the player re-imports the
 game.

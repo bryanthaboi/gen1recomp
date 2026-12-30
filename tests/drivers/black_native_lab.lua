@@ -5,7 +5,7 @@ return function(game)
   local ui=assert(loadfile((source:gsub("[^/]+$","black_host.lua"))))()(game)
   local f,press,touch,wait=ui.frame,ui.press,ui.touch,ui.wait
   local view=require("src.core.game4.Preferences")
-  local single=require("src.core.game5.native.Slingshot").single
+  local single=require("src.core.game5.offline.Slingshot").single
   local function at(x,y)
     local l,t,s=view.viewport(false)
     return l+2*s*(x+.25),t+2*s*(y+.25)

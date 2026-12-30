@@ -171,7 +171,7 @@ local function entry(cart,p,m,mode,slot)
   local ok,record,ot=pcall(convert,cart,p,m,mode)
   if ok then
     return {slot=slot,record=record,species=record.species,level=record.level,
-      nickname=m.nickname,ot=ot,held=(m.item or 0)~=0,
+      nickname=m.nickname,ot=ot,mon={id=record.species,form=record.form},held=(m.item or 0)~=0,
       key=("%08x-%08x"):format(record.pid,record.ot_id)}
   end
   local why=type(record)=="string" and not record:find(":",1,true) and record or "Incompatible record."

@@ -103,6 +103,7 @@ local phrases, wordEntry = "phrase_tables", "a/0/4/3"
 local terminal, talks = "a/0/9/6", "a/1/4/4"
 local club, palPad = "a/0/8/9", "a/0/6/3"
 local reminder = "a/1/2/4"
+local catching = "a/1/4/2"
 local forest, figures, dreamers = "forest_tables", "a/2/1/1", "a/2/2/7"
 local dexAreas, dexForms, footprints, formPrints = "a/1/7/8", "a/0/9/8", "a/1/6/7", "a/2/3/3"
 Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street, switches,
@@ -110,7 +111,7 @@ Cart.optional = {"a/2/1/4", "a/2/1/5", Cart.rails, props, joints, lifts, street,
   babies, eggMoves, residents, buildings, shops, outbreaks, boards, news, boardModel, forecast, songLayers, ruins, collectors, storms, release, transform, ship, cutins, railMap,
   testResult, diploma, phrases, wordEntry, weather, weatherLight, terminal, townMap, readyList,
   dowsing, dark, darkShape, mail, regulations, summary, pcBoxes, reminder, talks, club, palPad, dexAreas, dexForms, footprints, formPrints,
-  forest, figures, dreamers}
+  forest, figures, dreamers, catching}
 local dexData = "Pokédex data"
 local eggData = "egg data"
 local boardData = "bulletin board data"
@@ -247,6 +248,10 @@ local layouts = {
     members={10,4,22,28,34,36,38,14,16,18,22,14,22,8,6,22,16,16,18,16,16,8,18,32,4,32,12,304,80}},
   [forest] = {size=176, subject=forestData, members={40,20,40}},
   [figures] = {size=4588, subject=forestData, members={4528}},
+  [catching] = {size=342860, subject="Poké Transfer data",
+    members={"SDAT","RLCN","RGCN","RCSN","RLCN","RGCN","RCSN","RCSN","RLCN","RGCN","RCSN","RLCN","RGCN","RECN","RNAN",
+      "BTX0","BTX0","BTX0","BTX0","BTX0","BTX0","BTX0","BTX0","BTX0","BTX0","BTX0","BTX0","BTX0","BTX0","BTX0",
+      "BTX0","BTX0","BTX0","BTX0","BTX0","BTX0","BTX0","BTX0","BTX0"}},
   [dreamers] = {size=556, subject=forestData, members={494}},
   [outbreaks] = {size=324, subject="outbreak data",
     members={8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8}},

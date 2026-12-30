@@ -253,6 +253,7 @@ local function addRecord(p, id, delta)
   data.records[id] = math.min(Postgame.MAX_RECORD, cur + delta)
 end
 Postgame.record = addRecord
+function Postgame.records(p) return store(p).records or {} end
 
 function Postgame.install(C)
   -- ARM9 0x020056EC: uniform random integer in [0, n-1] (or [0, 65535] if n==0).

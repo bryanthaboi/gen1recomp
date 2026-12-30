@@ -136,6 +136,7 @@ local fieldErrors = {
   forest_tables = "Missing or damaged Entree Forest data. Please re-import Black.",
   ["a/2/1/1"] = "Missing or damaged Entree Forest data. Please re-import Black.",
   ["a/2/2/7"] = "Missing or damaged Entree Forest data. Please re-import Black.",
+  ["a/1/4/2"] = "Missing or damaged Poké Transfer data. Please re-import Black.",
   outbreak_tables = "Missing or damaged outbreak data. Please re-import Black.",
   shop_tables = "Missing or damaged shop data. Please re-import Black.",
   ["a/1/5/4"] = "Missing or damaged Black City data. Please re-import Black.",
