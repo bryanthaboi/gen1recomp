@@ -56,10 +56,18 @@ end
 -- Doubles and triples stack a side's displays, four pixels further out each.
 -- Measured from the original; triples have no numbers and no EXP bar.
 local stacks={[1]={own=98,foe=28,step={30,26}},[2]={own=95,foe=19,step={21,21}}}
+stacks[3]=stacks[2]
+-- In a rotation battle the one in front has the middle row.
+local circle={[1]=1,[2]=2,[3]=0}
+function Gauge.row(b,mon)
+  local lane=b.boxes and b.boxes[mon] or b.lanes and b.lanes[mon] or 1
+  return b.format==3 and circle[lane] or lane-1
+end
+
 function Gauge.place(b,mon,back)
   local stack=stacks[b.format]
   if not stack then return back and 200 or 60,back and 120 or 40 end
-  local row=(b.lanes and b.lanes[mon] or 1)-1
+  local row=Gauge.row(b,mon)
   if back then return 200+4*row,stack.own+stack.step[1]*row end
   return 64-4*row,stack.foe+stack.step[2]*row
 end
@@ -73,7 +81,7 @@ function Gauge:draw(b,mon,back,compact,hp,time,age)
   -- Singles settle two eight-pixel steps in from the initial positions,
   -- the others one.
   local x,y=Gauge.place(b,mon,back)
-  local full=back and b.format~=2
+  local full=back and (b.format or 0)<2
   if age then
     if age<0 then return end
     x=x+(back and 8 or -8)*math.max(0,(stacks[b.format] and 1 or 2)-math.floor(age*60))

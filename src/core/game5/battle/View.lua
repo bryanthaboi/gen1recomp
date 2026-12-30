@@ -5,6 +5,7 @@ local Camera = require("src.core.game5.battle.Camera")
 local Font = require("src.core.game5.Font")
 local Controls = require("src.core.game5.battle.Controls")
 local Gauge = require("src.core.game5.battle.Gauge")
+local Formation = require("src.core.game5.battle.Formation")
 local Motion = require("src.core.game5.battle.Motion")
 local Timing = require("src.core.game5.battle.Timing")
 local Message = require("src.core.game5.battle.Message")
@@ -194,7 +195,7 @@ local function creature(view,b,mon,back,compact,camera,slotIndex,slotCount)
         or (e.kind=="heal" and targeted)
         or (e.kind=="critical" and targeted)
         or (e.kind=="level" and back and (not e.target or e.target==mon))
-        or ((e.kind=="shift" or e.kind=="rotate") and (e.source==mon or e.target==mon)) then
+        or (e.kind=="shift" and (e.source==mon or e.target==mon)) then
       view.effects:reaction(e,t,center.x,center.y,size)
     end
   end
@@ -230,8 +231,18 @@ local function gauge(view,b,mon,back,hp,compact,time)
   view.gauge=view.gauge or Gauge.new(b.cart,view.controls,view.medium)
   local flash=e and e.kind=="hit" and isTargeted(e,mon) and not b.p.noScene
     and (t-Timing.impact(e))*60
+  if e and e.kind=="rotated" and back==(e.side==b.allies) and t<8/60 then
+    if t>=3/60 and t<7/60 then return end
+    age=t>=7/60 and 0 or nil
+  end
   local g=love.graphics
-  if flash and flash>=0 and flash<12 then
+  local behind=b.format==3 and Gauge.row(b,mon)~=1
+  if behind then
+    g.push("all")
+    palette(view,{0,0,0,0.55})
+    view.gauge:draw(b,mon,back,compact,hp,time,age)
+    g.pop()
+  elseif flash and flash>=0 and flash<12 then
     g.push("all")
     palette(view,{0.6,0,0,0.48*math.sin(math.pi*flash/12)})
     view.gauge:draw(b,mon,back,compact,hp,time,age)
@@ -260,7 +271,7 @@ local function drawTeam(view,b,team,back,compact,camera,time)
   local list,fmt={},b.format or 0
   local count=fmt==2 and 3 or #team
   for i,mon in ipairs(team) do
-    local lane=(b.lanes and b.lanes[mon]) or i
+    local lane=(b.shown and b.shown[mon] or b.lanes and b.lanes[mon]) or i
     local slot=Camera.slot(camera,back,lane,count,fmt)
     list[#list+1]={mon=mon,lane=lane,count=count,depth=slot.w}
   end
@@ -277,7 +288,7 @@ local function drawTeam(view,b,team,back,compact,camera,time)
     if (selectedMon==item.mon or b.whole and aimed(b,item.mon)) and pose and pose.scale>0 then
       targetHighlight(pose.x,pose.ground,pose.unit,time)
     end
-    if hp and (fmt~=3 or item.lane==1) then boxes[#boxes+1]={mon=item.mon,hp=hp,back=back} end
+    if hp then boxes[#boxes+1]={mon=item.mon,hp=hp,back=back} end
   end
   return boxes
 end
@@ -343,7 +354,7 @@ local function drawScreen(self,b,time,screen)
     self.controls:message(b.question,true,b.elapsed)
     if not screen then self.controls:answers(b,false) end
   elseif screen==1 then
-    self.controls:message(b:msg(15,69,b:label(b.hero)),true)
+    self.controls:message(Formation.prompt(b),true)
   elseif b.mode=="target" then
     self.controls:targets(b,false)
   elseif b.mode=="commands" then
