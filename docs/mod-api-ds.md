@@ -621,7 +621,7 @@ chain. Registration returns a function that removes the wrapper.
 | `trainer.party` | `class, id, party` | Return the list to fight | Same |
 | `screen.render_visible` | `state` | Return `false` to leave a mod screen out of the picture while it keeps its input | Same |
 | `ui.start_menu.items` | `game, items` | Return the menu's rows, asked each time it opens. See [mod screens](#mod-screens) | Same |
-| `ui.options.rows` | `game, rows` | Return the rows of the RECOMP page | Same |
+| `ui.options.rows` | `game, rows` | Return the rows of the Options screen | Same |
 | `ui.party.submenu` | `game, items, mon, {overworld}` | Return the rows of the party menu outside battle. See [mod screens](#mod-screens) | Same |
 | `ui.party.grid_navigation` | `partyMenu` | Return `false` to step through the battle party as a list with up and down | Same |
 | `ui.list_menu` | `opts, {game, title, kind, itemCount}` | Options of a `mod.ui.ListMenu` | Same. The port's own lists have the kind `services` and use `wrap` and `pageJump` |
@@ -712,14 +712,13 @@ World units are the same in both games: 16 to a tile, `x` east, `y` up and
 `z` south. The center of tile (3, 5) is `x` 56, `z` 88.
 
 `available`, `gate`, `update`, `invalidate`, `priority`, `defaultLevel`,
-`required`, `actors` and `ownsField` work as they do on Gen 3. Returning
+`required`, `actors`, `keepTilt` and `ownsField` work as they do on Gen 3. Returning
 `nil` hands the frame back to the game, and an error retires the pipeline.
 `render.compose` finds the claimed picture in `ctx.worldOverride`.
 
 Some parts of the Gen 1 to 3 contract have no counterpart here:
 
 - `paletteFor` and `spriteColors`: DS textures and sprites have their colors already.
-- `keepTilt`: the DS games have no Tilt. A pipeline leaves the setting of the other games alone.
 - `deferNativeTiles`: the DS field is made of models, not tiles.
 - `drawFx` covers emotes only. Other effects are models of the map, or are in `worldCanvas`.
 - The field is never larger than 512 × 384. Everything the game draws over it shares that canvas.

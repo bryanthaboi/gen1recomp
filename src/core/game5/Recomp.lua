@@ -1,15 +1,89 @@
--- Gen1Recomp pages inside Black's original Options app. The DS controller
--- owns navigation and persistence. The cartridge supplies the LCD artwork.
+-- The OPTIONS screen in the graphics of Black's options app.
 local Controller = require("src.core.ds.Recomp")
 local Preferences = require("src.core.game4.Preferences")
+local Strings = require("src.core.Strings")
+local Ready = require("src.core.game5.menu.Ready")
 local Recomp = {generation=5}
+
+local function text(game,i) return game.text:get(29,i) end
+
+-- Label, help and first caption in text bank 29, and the profile's key.
+local own = {
+  {"textSpeed",1,25,10,"speed"}, {"battleScene",2,26,13,"noScene"}, {"battleStyle",3,27,15,"setStyle"},
+  {"sound",4,28,17,"mono"}, {"irSave",7,31,23,"noIrSave"},
+}
+
+function Recomp.title(game) return text(game,0) end
+
+function Recomp.rows(game)
+  local p,list=game.player,{}
+  for _,info in ipairs(own) do
+    local id,_,_,first,key=unpack(info)
+    local speed,choices=key=="speed",{}
+    for i=1,speed and 3 or 2 do choices[i]=text(game,first+i-1) end
+    local row=Controller.choice(id,text(game,info[2]),choices,
+      function()
+        if speed then return p.speed or 2 end
+        return p[key] and 2 or 1
+      end,
+      function(choice)
+        if speed then p.speed=choice else p[key]=choice==2 end
+        if key=="mono" then game.audio.mono=p.mono end
+      end)
+    row.help=text(game,info[3])
+    list[id]=row
+  end
+  return list
+end
+
+function Recomp.finish(game,menu,view)
+  view[#view+1]={id="unova",label="UNOVA",value=function() return Strings("%d OPTIONS",3) end,
+    activate=function() menu:top().shortcut() end}
+  view[#view+1]={id="launcher",label=Strings("LAUNCHER"),value=function() return Strings("QUIT") end,
+    activate=function()
+      if game.mode=="options" then return Recomp.finished(game,"launcher") end
+      game.menu.recomp=nil
+      game:event(function(g) g:askLauncher() end)
+    end}
+end
 
 function Recomp.new(game)
   local menu=Controller.new(game,game.host,Recomp)
-  if game.player then
-    require("src.core.game5.Accessories").attach(game,menu)
-  end
+  require("src.core.game5.Accessories").attach(game,menu)
   return menu
+end
+
+-- Opened from OPTIONS, a script waits for the answer. RECOMP has none.
+function Recomp.finished(game,answer)
+  game.menu.recomp=nil
+  if game.mode=="options" then game:resume(answer) end
+end
+function Recomp.closed(game) Recomp.finished(game,"close") end
+function Recomp.leave(game)
+  if game.mode=="options" then Recomp.finished(game,"field") else game:closeMenu() end
+end
+function Recomp.extra(game) return game.mode=="menu" and game.menu.extra or nil end
+
+function Recomp.press(menu,key)
+  if key~="y" then return false end
+  Ready.toggle(menu.game.player,Ready.options)
+  menu.game.audio:effect(0x54C)
+  return true
+end
+
+function Recomp.tap(menu,x,y)
+  if y<168 then return false end
+  if x>=48 and x<64 then return Recomp.press(menu,"y") end
+  if x>=84 and x<100 then
+    menu.game.audio:effect(0x551)
+    Recomp.leave(menu.game)
+    return true
+  end
+  return false
+end
+
+function Recomp.pick(row,x)
+  if x>=112 then return math.floor((x-112)/(#row.choices==3 and 48 or 72))+1 end
 end
 
 function Recomp.applyAudio(game) game:applyAudio() end
@@ -40,7 +114,9 @@ local white={color={1,1,1},shadow={0.12,0.12,0.18}}
 local help={color=white.color,shadow=white.shadow,align="center"}
 local hints={
   ["group.speed"]="Overworld, battle and menu speed",
-  zoom="Change the field camera with + and -.",
+  ["group.extras"]="Tilt and zoom of the field",
+  tilt="Press 3 to lean the field camera.",
+  zoom="Press 4, + or - to zoom the field camera.",
   dualScreen="Press F6 to switch screens.",
   ["group.audio"]="Music, effects and audio mode",
   controls="Change keyboard and controller buttons.",
@@ -74,8 +150,9 @@ function Recomp.draw(self,p,list,start,confirm)
     local limit=adjust and 76 or 96
     local face=font:width(value)>limit and small or font
     value=fit(face,value,limit)
-    face:draw(value,196-math.floor(face:width(value)/2),y+(face==font and 4 or 6),ink)
-    if adjust then
+    if not row.choices then face:draw(value,196-math.floor(face:width(value)/2),y+(face==font and 4 or 6),ink) end
+    if row.choices then ui:drawChoices(row,y,active,tick)
+    elseif adjust then
       font:draw("<",146,y+4,ink)
       font:draw(">",238,y+4,ink)
     end
@@ -83,12 +160,17 @@ function Recomp.draw(self,p,list,start,confirm)
   local row=list[p.index]
   if count<6 then
     g.draw(ui.blurb,0,144)
+    local own=row and row.help
     local hint=row and hints[row.id] or p.footer
-    if hint then small:draw(fit(small,hint:match("[^\n]+") or "",244),128,150,help) end
+    if own then
+      if not game.dualScreen then small:draw(own,128,own:find("\n") and 146 or 151,help) end
+    elseif hint then small:draw(fit(small,hint:match("[^\n]+") or "",244),128,150,help) end
   end
   local btn=ui.buttons
   if self.failed then small:draw("Save failed",8,174,white)
-  elseif p.shortcut then btn:draw("UNOVA",0,168,104,false)
+  elseif p==self.pages[1] then
+    Ready.box(game,Ready.options,48,168)
+    ui.close(80,168)
   elseif p.onSelectKey then btn:draw("Clear",0,168,104,false) end
   if #list>6 then btn:draw(start+5>=#list and "Top" or "More",112,168,72,false) end
   btn:draw(game.text:get(9,66),184,168,72,p.index>#list,true)
@@ -104,6 +186,13 @@ function Recomp.draw(self,p,list,start,confirm)
       small:draw("Tap to cancel",128,100,help)
     end
   end
+end
+
+-- The upper screen.
+function Recomp.drawTop(menu)
+  local game,p=menu.game,menu:top()
+  local row=p.view and p.view[p.index]
+  game.options:drawTop(game.time,row and row.help,row and row.id=="textSpeed" and row.get() or nil)
 end
 
 return Recomp

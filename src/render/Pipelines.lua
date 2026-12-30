@@ -43,15 +43,15 @@ Pipelines.DEFAULT_LEVELS = { "OFF", "ON" }
 -- default -- Game.data is that very table -- and install() lets a headless
 -- caller (the SDK harness, a tool) point this at a dataset of its own.
 local source = Data
-local worldFlag, hasTilt = nil, true
+local worldFlag
 
 function Pipelines.install(data, generation)
   source = data or Data
   if generation == 4 or generation == 5 then
-    worldFlag, hasTilt = "gen" .. generation, false
+    worldFlag = "gen" .. generation
   else
     local Schemas = require("src.mods.Schemas")
-    worldFlag, hasTilt = Schemas.isGen3Data(source) and "gen3" or nil, true
+    worldFlag = Schemas.isGen3Data(source) and "gen3" or nil
   end
   Pipelines.reset()
 end
@@ -198,7 +198,7 @@ local function excludeTilt(id, level)
   local def = Pipelines.get(id)
   if not (def and drawsWorld(def)) or level <= 0 then return end
   -- keepTilt: a pipeline that projects through the engine's Tilt state needs it
-  if hasTilt and not def.keepTilt then
+  if not def.keepTilt then
     local Tilt = require("src.render.Tilt")
     if Tilt.level > 0 then Tilt.setLevel(0) end
   end
@@ -278,7 +278,7 @@ function Pipelines.syncOptions(opts)
   end
   for _, entry in ipairs(Pipelines.list()) do
     bucket[entry.id] = Pipelines.level(entry.id)
-    if hasTilt and drawsWorld(entry.def) and not entry.def.keepTilt and Pipelines.level(entry.id) > 0 then
+    if drawsWorld(entry.def) and not entry.def.keepTilt and Pipelines.level(entry.id) > 0 then
       opts.tilt = 0
     end
   end
@@ -319,7 +319,7 @@ function Pipelines.applyOptions(opts)
       levels[entry.id] = 0
     end
   end
-  local dropTilt = hasTilt and world ~= nil and not world.def.keepTilt
+  local dropTilt = world ~= nil and not world.def.keepTilt
   -- a restored world pipeline and tilt are two answers to the same
   -- question; the pipeline wins, as it does at every place that sets one
   if dropTilt then require("src.render.Tilt").setLevel(0) end
@@ -504,7 +504,7 @@ function Pipelines.rows(game)
           Pipelines.syncOptions(opts)
           -- the exclusion above may have switched tilt off; keep the live
           -- module in step with the option it just wrote
-          if hasTilt then require("src.render.Tilt").setLevel(opts.tilt or 0) end
+          require("src.render.Tilt").setLevel(opts.tilt or 0)
         end
         return true
       end,

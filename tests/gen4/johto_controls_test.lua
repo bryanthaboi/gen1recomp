@@ -148,6 +148,7 @@ local function exercise(version)
 
   -- Capture must receive the original event, even on a shortcut. Bind a
   -- shoulder to speed and let the old speed trigger inherit the DS button.
+  game.dialogue={message=function(_,_,i) return "T"..i end}
   local menu=Recomp.new(game)
   local page
   local function controls()

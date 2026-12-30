@@ -38,7 +38,8 @@ local function camera(g)
     local cx,cy,k,s,c,inv=g.field:camera(p,x,y)
     return cx,cy,k,s,c,inv,Winter.focus(g.field,p,x,y)
   end
-  return g.field:camera(p,x,y)
+  local cx,cy,k,s,c,inv=g.field:camera(p,x,y)
+  return cx,cy,k,s,c,inv
 end
 
 -- Keep the perspective divide identical to field/Scene's vertex shader,

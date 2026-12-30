@@ -2,7 +2,6 @@
 -- field on demand or stay visible on the touch display.
 local Art = require("src.core.game4.UiArt")
 local Actors = require("src.core.game4.Actors")
-local Options = require("src.core.game4.Options")
 local Dex = require("src.core.game4.Dex")
 local Party = require("src.core.game4.Party")
 local Bag = require("src.core.game4.Bag")
@@ -146,13 +145,12 @@ function Menu:move(game,key)
 end
 
 function Menu.isRoot(menu)
-  return getmetatable(menu)==Menu and not (menu.recomp or menu.panel or menu.options or menu.saving)
+  return getmetatable(menu)==Menu and not (menu.recomp or menu.panel or menu.saving)
 end
 
 function Menu:action(game,key)
   if self.recomp then return self.recomp:action(key) end
   if self.panel then return self.panel:keypressed(key) end
-  if self.options then return self.options:action(game,key) end
   local cancel = key=="escape" or key=="x"
   if self.saving then self.saving:action(key)
   elseif cancel then game.menu = nil;game:effect(Sound.cancel)
@@ -181,8 +179,7 @@ function Menu:choose(game,place)
       game.menu = nil
       if result.why then game:unsaved(result.why,result.wait) end
     end)
-  elseif slot == 7 then self.options = Options.new(game)
-  elseif slot == 8 then self.recomp = require("src.core.game4.Recomp").new(game)
+  elseif slot == 7 or slot == 8 then self.recomp = require("src.core.game4.Recomp").new(game)
   elseif slot == 5 then require("src.core.game4.TrainerCard").open(game)
   else
     self.panel = apps[slot].new(game.cart,game.player,function()
@@ -211,7 +208,6 @@ end
 function Menu:pointer(game,x,y)
   if self.recomp then return self.recomp:pointer(x,y) end
   if self.panel then return self.panel:mousepressed(x*2,y*2,1) end
-  if self.options then return self.options:pointer(game,x,y) end
   if self.saving then return self.saving:pointer(x,y) end
   for slot in pairs(self.icons) do
     local left, top = position(slot,self.contest)
@@ -240,7 +236,7 @@ end
 function Menu:update(dt)
   self.time = self.time+dt
   if self.panel then self.panel:update(dt) end
-  if self.options then self.options:update(dt) end
+  if self.recomp then self.recomp:update(dt) end
   if self.saving then self.saving:update(dt) end
 end
 
@@ -301,7 +297,7 @@ end
 -- src/start_menu.c:469, src/start_menu.c:671
 function Menu.drawStrip(game)
   local menu=game.menu
-  if not menu or getmetatable(menu)~=Menu or menu.recomp or menu.panel or menu.options then return end
+  if not menu or getmetatable(menu)~=Menu or menu.recomp or menu.panel then return end
   local strip=game.menuStrip
   if not strip then
     strip={image=Art.screen(game.cart,path,12,13,15,{bank=14}),cell=Art.cell(game.cart,path,64,62,0,61),
@@ -338,7 +334,6 @@ function Menu:draw(game)
   local g = love.graphics
   if self.recomp then return self.recomp:draw() end
   if self.panel then return self.panel:draw() end
-  if self.options then return self.options:draw(game) end
   local font, p = game.font, game.player
   if self.saving then
     self.saveBg = self.saveBg or Art.screen(game.cart,path,76,77,75,{opaque=true})

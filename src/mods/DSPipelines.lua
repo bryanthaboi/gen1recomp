@@ -43,6 +43,7 @@ function DSPipelines.hotkey(game, key, free, options)
   free = free and not require("src.mods.DSScreens").isOpen(game)
   if not pipelines().hotkey(key, free and game or nil, game) then return false end
   pipelines().syncOptions(options)
+  require("src.render.Tilt").setLevel(options.tilt or 0)
   require("src.core.DeferredWrite").schedule("options", function() game:writeOptions() end)
   return true
 end

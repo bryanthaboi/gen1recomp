@@ -66,7 +66,7 @@ bash scripts/pack_love.sh --output "$PWD/dist/HeartGold-Preview-$(date +%Y%m%d-%
 ## Saves
 
 Save from the field menu (**Esc / Start → Save**) and choose **Continue** on
-the next launch. Closing the window does not save. **RECOMP → LAUNCHER** and
+the next launch. Closing the window does not save. **Options → LAUNCHER** and
 **Tab / Select** in the field ask to save first. As in the original, you can't
 save during the Bug-Catching Contest or in the Safari Zone.
 
@@ -156,7 +156,7 @@ live server or with several real devices.
 
 HeartGold starts in single-screen mode. Press **F6** at the title, in
 the field or during a battle to toggle the layout. You can also open
-**Esc / Start → RECOMP → Screens** and choose **Dual** or **Single**.
+**Options → Video → Screens** in the field menu and choose **Dual** or **Single**.
 HeartGold and SoulSilver share this setting. It saves immediately.
 
 Dual mode stacks two 4:3 screens. Both scale together as you resize the
@@ -196,12 +196,12 @@ Phones and tablets show the same buttons as the other games, plus **X** and
 **Y**. **L** and
 **R** appear where they do something: in the PC, when entering a name, and
 with **L=A**. The **•••** key opens **ITEM 1**, **ITEM 2**, **SPEED**,
-**ZOOM** and **SCREENS**. In
+**TILT**, **ZOOM** and **SCREENS**. In
 dual mode, buttons that would cover the lower screen are hidden. Held
 upright that is all of them, so use taps there. With one screen the same
 goes for battles, menus and the PC, and an answer or a list row always
-comes before a button that lies over it. **RECOMP → LAUNCHER** saves and
-quits. **RECOMP → Controls** turns the buttons off and sets the
+comes before a button that lies over it. **Options → LAUNCHER** saves and
+quits. **Options** also turns the buttons off and sets the
 vibration and the key bar. The launcher's layout editor moves and resizes
 them for both Johto games.
 
@@ -219,6 +219,7 @@ them for both Johto games.
 | Tab or Select in a screen | Other DS screen, or what the screen's own text says: memo in Voltorb Flip, large map on the Map Card |
 | Tab or Select in the field | Ask to save and return to the launcher |
 | 1 and 0 or the right and left triggers | Raise and lower game speed, including during the opening and intro |
+| 3 (controller: Select + B) | Tilt the field camera: off, 15, 35 or 50 |
 | 4, − and + | Cycle field zoom, zoom out or zoom in |
 | F3 | Toggle the frame profiler |
 | F6 | Switch between single and dual screens |
@@ -226,7 +227,8 @@ them for both Johto games.
 | Select + X (controller B) + Up at the title | Open the save deletion prompts |
 
 Either Shift key also works as Select. The number keys and keypad both
-work for speed and zoom.
+work for speed, tilt and zoom. On a controller, Select asks to leave when you
+let go of it.
 
 Register a key item from **Bag → Key Items**. Hold a direction to keep walking
 through doors, gates and route boundaries. On stairs that would take you
@@ -242,18 +244,23 @@ the signature.
 
 ## Settings
 
-Press **Esc** or **Start** in the field and choose **RECOMP**. You can
-also press **Select** or tap **RECOMP** inside the HeartGold Options
-screen. The original options for text speed and battle style remain there.
+Press **Esc** or **Start** in the field and choose **Options**. **RECOMP**
+opens the same screen, also before the story gives you Options. It has the
+groups of the other games, with HeartGold's own settings among them. A change
+applies at once.
 
-- **Speed** sets overworld, battle and menu speeds independently. **0**
+- **Speed** has the text speed and sets overworld, battle and menu speeds independently. **0**
   and **1** lower or raise all three together. Music, ambience, reward
   jingles, sound effects and Pokémon cries always play at 1×.
-- **Zoom** changes the map camera while the menus and battle screen stay
+- **Extras** has **Tilt** and **Zoom**. Tilt leans the field camera by 15, 35
+  or 50 degrees, and **3** cycles it. A building that would hide you becomes
+  see-through around you. Zoom changes the map camera while the menus and battle screen stay
   at their native size. Use **−** and **=** or the mouse wheel to zoom
   out and in. Press **4** to cycle zoom levels in the field.
-- **Controls**, **Video**, **Graphics**, **Audio** and **Performance**
-  use the Gen1Recomp settings. Zoom, speed and bindings are shared across
+- **Battle Options** has the battle scene and style, **Audio** the sound
+  mode, **Graphics** the frame type and **Video** the screens. **Button
+  Mode** is below the groups.
+- **Controls** and **Performance** are as in the other games. Tilt, zoom, speed and bindings are shared across
   games.
 
 For sound, open the gear beside **HeartGold** in the launcher and choose **Game
@@ -262,7 +269,7 @@ controls effects, ambience and Pokémon cries. Each starts at the shared
 setting until you adjust it here. HeartGold then remembers its own level
 from 0 to 7. Set **Audio Mode** to **Both** or **Game Only** to hear the score.
 
-**Options → Battle Scene → Off** skips move effects. The way into a battle still
+**Options → Battle Options → Battle Scene → Off** skips move effects. The way into a battle still
 plays. At higher speeds, a sound can finish after its animation.
 
 ## The story

@@ -175,11 +175,14 @@ function Threshold.drawArrow(hud,game)
   end
   local angle=(65536-Maps.cameras[game.world:camera(p.map)].angle)*math.pi/32768
   local zoom=game.scene.zoom or 1
+  local sin,cos=math.sin(angle),math.cos(angle)
+  local view=game.scene.view
+  if view and view.tilted then sin,cos=view.sin,view.cos end
   local shift=math.floor((game.time-(game.matTime or 0))*Movement.rate/16)%2
   local g=love.graphics
   g.push()
-  g.translate(128,96-2*math.cos(angle)*zoom)
-  g.scale(zoom,zoom*math.sin(angle))
+  g.translate(128,96-2*cos*zoom)
+  g.scale(zoom,zoom*sin)
   g.rotate(rotations[p.dir])
   g.draw(hud.warpArrow,0,16+shift*2,0,1,1,8,8)
   g.pop()

@@ -379,6 +379,14 @@ local function startScenario(opts)
     ctx.press("z"); ctx.tick(110)
     ctx.press("z"); ctx.tick(150)
   end
+  ctx.drawHgExtras = function(g)
+    local root = g.menu.recomp:top()
+    for i, row in ipairs(root.view) do
+      if row.id == "group.extras" then root.index = i end
+    end
+    ctx.press("z")
+    return ctx.draw(g)
+  end
   ctx.openHgRecompLabels = function(g)
     if not (g.title and g.title.mode == "menu") then return "" end
     if g.title.index == 2 then ctx.press("up") end
@@ -387,7 +395,7 @@ local function startScenario(opts)
     ctx.draw(g)
     ctx.press("up") -- move to RECOMP icon
     ctx.press("z") -- open RECOMP screen
-    return ctx.draw(g)
+    return ctx.drawHgExtras(g)
   end
   ctx.checkCoreHostCallbacksIntact = function(label)
     eq(love.errorhandler, ctx.hostCallbacks.errorhandler, label .. ": love.errorhandler intact")

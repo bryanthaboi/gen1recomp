@@ -22,6 +22,7 @@ T.eq(love.filesystem.read("options.lua"),before,"applying preferences does not r
 T.check(Prefs.scale()<1,"saved survey zoom takes effect")
 game.player={settings={1,0,0,0,0,0},map=64,playtime=0}
 game.events={update=noop}
+game.dialogue={message=function(_,bank,i) return "T"..i end}
 game.world={objects=function() return {} end}
 game.scene={lifting=noop,update=noop}
 local mixer,logic=0,0
@@ -58,13 +59,41 @@ T.check(Prefs.scale()>1,"cycle close zoom")
 game:keypressed("-")
 Deferred.flush("options")
 T.eq(Save.loadOptions().zoom,0,"deferred zoom write")
+local asked
+game.player.canSave=true
+game.say=function() asked=true end
+game:gamepadpressed(nil,"back")
+game:gamepadpressed(nil,"b")
+game:gamepadreleased(nil,"b")
+game:gamepadreleased(nil,"back")
+tick()
+T.check(game.options.tilt==1 and not asked,"Select and B tilt the field")
+game:gamepadpressed(nil,"back")
+T.check(not asked,"Select waits for its release")
+game:gamepadreleased(nil,"back")
+T.check(asked and game.options.tilt==1,"and alone still asks to leave")
+game.say,game.player.canSave=nil,nil
+for _=1,3 do game:keypressed("3") end
+T.eq(game.options.tilt,0,"3 steps through the levels")
 game.menu=setmetatable({time=0,cursor=8,icons={[8]=true}},Menu)
 game:action("z")
 local r=game.menu.recomp
-T.check(r and r:top().view[2].id=="zoom","zoom exposed next to Speed")
+local function enter(id)
+  for i,row in ipairs(r:top().view) do if row.id==id then r:top().index=i end end
+  tap("z")
+end
+enter("group.extras")
+T.check(r:top().view[1].id=="tilt" and r:top().view[2].id=="zoom","tilt and zoom in Extras")
+tap("right")
+T.eq(game.options.tilt,1,"the tilt row steps the level")
+tap("left")
+T.eq(Save.loadOptions().tilt,0,"and saves it")
+tap("x")
+r:top().index=1
 game:keypressed("=")
 T.eq(game.options.zoom,0,"field zoom shortcut gated in menu")
 tap("z")
+tap("down")
 tap("left")
 tap("down")
 tap("right")
@@ -91,6 +120,7 @@ local function click(x,y)
   local left,top,scale=Prefs.viewport()
   game:touchpressed(1,left+x*scale*2,top+y*scale*2)
 end
+enter("group.extras")
 for _,size in ipairs({{480,360},{1280,800},{720,1000}}) do
   w,h=size[1],size[2]
   click(232,60)
@@ -98,8 +128,10 @@ for _,size in ipairs({{480,360},{1280,800},{720,1000}}) do
   click(122,60)
   T.eq(game.options.zoom,0,"tap left arrow with zoom active")
 end
-T.eq(r:top().view[3].id,"dualScreen","screen layout directly below zoom")
-click(180,84)
+tap("x")
+enter("group.video")
+T.eq(r:top().view[1].id,"dualScreen","screen layout heads Video")
+click(180,36)
 T.check(game.dualScreen and Save.loadOptions().dualScreen,"native dual screen toggle persists")
 for _,size in ipairs({{480,360},{1280,800},{720,1000},{491,799},{256,384}}) do
   w,h=size[1],size[2]
@@ -113,11 +145,12 @@ for _,size in ipairs({{480,360},{1280,800},{720,1000},{491,799},{256,384}}) do
   local x,y=at(300,484)
   T.check(math.abs(x-300)<1e-6 and math.abs(y-100)<1e-6,"map touch after live resize")
 end
-game:touchpressed(1,180,84)
+game:touchpressed(1,180,36)
 T.check(game.dualScreen,"top touch cannot toggle layout")
 tap("left")
 T.check(not game.dualScreen and not Save.loadOptions().dualScreen,"return to a single screen")
-click(180,108)
+tap("x")
+click(180,60)
 T.eq(#r:top().items,14,"shared controls include X, Y, shoulders and triggers")
 tap("z")
 tap("1")
@@ -137,8 +170,8 @@ T.eq(game:logicSpeed(),1,"bound digit no longer changes speed")
 game:gamepadpressed(nil,"y")
 game:gamepadreleased(nil,"y")
 T.eq(game:logicSpeed(),2,"custom pad speed action")
-click(148,180)
-click(180,132)
+enter("group.audio")
+tap("down")
 tap("left")
 tap("down")
 tap("left")
@@ -156,14 +189,15 @@ Shader.activate=function(slot,entry)
   T.eq(slot,"main","main preset slot")
   return entry.name=="Test.slangp"
 end
-click(180,132)
-click(180,60)
+enter("group.graphics")
+click(180,84)
 T.eq(r:top().screenId,"ShaderFXScreen","shared graphics preset picker")
 tap("down")
 tap("z")
 T.eq(Save.loadOptions()[Shader.OPTION_KEY.main],"Test.slangp","selected preset persists")
 tap("x")
 tap("x")
+for _=1,12 do tick() end
 T.check(not game.menu.recomp,"return to field menu")
 
 -- A saved fast field must not accelerate the opening on its own. An explicit

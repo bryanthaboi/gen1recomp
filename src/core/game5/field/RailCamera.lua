@@ -1,6 +1,7 @@
 -- Rail positions are world coordinates in tiles. The matrix positions
 -- scenery only. Movement, projection and touch all use the same path.
 local Data=require("src.core.game5.field.RailData")
+local Tilt=require("src.core.ds.Tilt")
 local Rails=require("src.core.game5.field.Rails")
 local Camera={}
 local sqrt=math.sqrt
@@ -150,8 +151,8 @@ local function fixedFrame(field,p,motion,player,time)
       if ax then x,y,z=x+t*(ax-x),y+t*(ay-y),z+t*(az-z) end
     end
   end
-  local cx,cz,k,s,c,inv=field:camera(p,x-0.5,z-0.5)
-  cam.x,cam.y,cam.z,cam.k,cam.s,cam.c,cam.inv=cx+0.5,y,cz+0.5,k,s,c,inv
+  local cx,cz,k,s,c,inv,ground=field:camera(p,x-0.5,z-0.5)
+  cam.x,cam.y,cam.z,cam.k,cam.s,cam.c,cam.inv,cam.ground=cx+0.5,y,cz+0.5,k,s,c,inv,ground
   cam.heroX,cam.heroZ,cam.hop=(x-0.5-cx)*16,(z-0.5-cz)*16,hop
   return cam
 end
@@ -199,8 +200,11 @@ function Camera.frame(field,p,motion,player,time)
   local dx,dy,dz=v[4]-v[1],v[5]-v[2],v[6]-v[3]
   local flat=sqrt(dx*dx+dz*dz)
   local distance=sqrt(flat*flat+dy*dy)
-  return {data=data,x=v[1]/16,y=v[2]/16,z=v[3]/16,rx=dz/flat,rz=-dx/flat,s=dy/distance,c=flat/distance,
-    k=field:preset(p).focal/distance*(field.zoom or 1),inv=1/distance,
+  local sine,cosine,inv=dy/distance,flat/distance,1/distance
+  local k=field:preset(p).focal*inv*(field.zoom or 1)
+  local ground
+  if (field.tilt or 0)>0 then sine,cosine,inv,ground=Tilt.ground(sine,cosine,inv,k,field.tilt) end
+  return {data=data,x=v[1]/16,y=v[2]/16,z=v[3]/16,rx=dz/flat,rz=-dx/flat,s=sine,c=cosine,k=k,inv=inv,ground=ground,
     heroX=x*16-v[1],heroY=y*16-v[2],heroZ=z*16-v[3]}
 end
 

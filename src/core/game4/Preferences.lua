@@ -1,5 +1,5 @@
 -- Host presentation uses the shared port preferences. Only the map camera
--- follows Zoom. The HUD, menus and battles keep a 256x192 touch surface.
+-- follows Zoom and Tilt. The HUD, menus and battles keep a 256x192 touch surface.
 local Faithful = require("src.core.FaithfulRes")
 local Screen = require("src.core.ScreenPosition")
 local FrameCap = require("src.core.FrameCap")
@@ -7,6 +7,7 @@ local Performance = require("src.core.Performance")
 local ShaderFX = require("src.render.ShaderFX")
 local Letterbox = require("src.render.Letterbox")
 local Zoom = require("src.render.Zoom")
+local Tilt = require("src.core.ds.Tilt")
 local Playfield = require("src.render.Playfield")
 local GameViewport = require("src.render.GameViewport")
 local DSRender = require("src.mods.DSRender")
@@ -30,6 +31,7 @@ function P.apply(opts)
   if caps.fpsMax then FrameCap.clampToPerformance(caps.fpsMax) end
   Zoom.allowSurvey = caps.survey
   Zoom.applyOptions(opts)
+  Tilt.apply(opts,caps)
   DSPipelines.applyOptions(opts)
 end
 
@@ -52,6 +54,7 @@ end
 function P.reset()
   ShaderFX.deactivate()
   Zoom.reset()
+  Tilt.reset()
   Zoom.allowSurvey = true
   Faithful.apply(0)
   Faithful.setNativeSize()

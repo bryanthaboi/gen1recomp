@@ -76,12 +76,13 @@ local HOTBAR_DS = {
   { action = "item_1", label = "ITEM 1" },
   { action = "item_2", label = "ITEM 2" },
   { action = "fast_forward_toggle", label = "SPEED" },
+  { action = "cycle_tilt", label = "TILT" },
   { action = "cycle_zoom", label = "ZOOM" },
   { action = "toggle_screens", label = "SCREENS" },
 }
 
 -- Black uses the first two slots for its cartridge save shortcuts.
-local HOTBAR_BLACK = {HOTBAR[1], HOTBAR[2], HOTBAR[3], HOTBAR[6], {spec = "key:f6", label = "SCREENS"}}
+local HOTBAR_BLACK = {HOTBAR[1], HOTBAR[2], HOTBAR[3], HOTBAR[5], HOTBAR[6], {spec = "key:f6", label = "SCREENS"}}
 
 -- Per-orientation layout buckets (#633).  Orientation comes from the safe
 -- rect, not the device: sw > sh is landscape, so a resized desktop window
