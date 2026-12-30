@@ -1462,6 +1462,21 @@ function OverworldState:updateParallel()
   for _, runner in ipairs(pool) do runner:update() end
 end
 
+function OverworldState:scriptedMovement(allowHop)
+  return self.runner:isRunning() or self._modScriptLock
+    or (#self.scriptMoves > 0 and not (allowHop and self.player.ledgeHop and #self.scriptMoves == 1))
+    or (not allowHop and (self.hopLand or 0) > 0)
+    or self.engaging or self.emote or self.teleportOut
+    or self.flyAnim or self.flyArrive or self.spinArrive
+    or self.holeFall or self.holeArrive
+    or self.cutAnim
+    or (self.dustAnim and self.dustAnim.boulder)
+end
+
+function OverworldState:inputBlocked(allowHop)
+  return self.transitioning or self.player.inputLocked or self:scriptedMovement(allowHop)
+end
+
 function OverworldState:update(dt)
   if self.voidFade then VoidFade.tick(self.voidFade) end
   if self._modScriptLock then
@@ -1737,28 +1752,14 @@ function OverworldState:update(dt)
   -- one frame of handleInput can sneak through -- holding UP during the
   -- escort then walks an extra tile before PlayerEntryMovementRLE, and
   -- the player lands on desk Oak.
-  local scripted = self.runner:isRunning() or #self.scriptMoves > 0
-                   or self._modScriptLock
-                   or (self.hopLand or 0) > 0
-                   or self.engaging or self.emote or self.teleportOut
-                   or self.flyAnim or self.flyArrive or self.spinArrive
-                   or self.holeFall or self.holeArrive
-                   or self.cutAnim
-                   or (self.dustAnim and self.dustAnim.boulder)
+  local scripted = self:scriptedMovement()
   if not scripted and not self.transitioning then
     self:checkTrainerSight()
     -- CheckFightingMapTrainers (home/trainers.asm) zeroes hJoyHeld and
     -- sets wJoyIgnore the instant a trainer engages, before the loop's
     -- direction handling (JoypadOverworld runs the map script first) --
     -- the player can never start another step after being spotted.
-    scripted = self.runner:isRunning() or #self.scriptMoves > 0
-               or self._modScriptLock
-               or (self.hopLand or 0) > 0
-               or self.engaging or self.emote or self.teleportOut
-               or self.flyAnim or self.flyArrive or self.spinArrive
-               or self.holeFall or self.holeArrive
-               or self.cutAnim
-               or (self.dustAnim and self.dustAnim.boulder)
+    scripted = self:scriptedMovement()
   end
   -- a scriptMove's onDone can push a text box on the frame it retires, and
   -- DisplayTextID owns the loop from there (home/text_script.asm:3)
@@ -1910,8 +1911,13 @@ function OverworldState:handleInput()
     return
   end
 
+  local tapDir
+  if Game.tapWalk then
+    tapDir = require("src.world.TapWalk").direction(Game)
+    if not tapDir then return end
+  end
   for _, dir in ipairs(INPUT_DIRS) do
-    if input:isDown(dir) then
+    if tapDir == dir or input:isDown(dir) then
       local p = self.player
       -- home/overworld.asm:236
       if not p.moving and (p.facing == dir
@@ -2182,54 +2188,42 @@ end
 -- in front + matching input direction -> jump two cells.
 function OverworldState:checkLedgeHop(dir)
   local p = self.player
-  local tileset = self.map.def.tileset
-  local standing = self.map:cellTile(p.cellX, p.cellY)
-  local fx, fy = Collision.target(p.cellX, p.cellY, dir)
-  if not self.map:inBounds(fx, fy) then return false end
-  local front = self.map:cellTile(fx, fy)
-  -- a row without a tileset applies everywhere; the vanilla rows are all
-  -- OVERWORLD, which is what the deleted hard gate used to say
-  for _, ledge in ipairs(Game.data.field.ledges) do
-    if (ledge.tileset or "OVERWORLD") == tileset
-       and ledge.facing == dir and ledge.input == dir
-       and ledge.standingTile == standing and ledge.ledgeTile == front then
-      local lx, ly = Collision.target(fx, fy, dir)
-      if not self.map:inBounds(lx, ly) then
-        -- The landing is on the CONNECTED map.  pokered never checks where a
-        -- hop lands (engine/overworld/ledges.asm HandleLedges just simulates
-        -- two presses in the hop direction) and the connection strip is
-        -- loaded, so ROUTE_4's bottom-row ledge at (12,17)/(13,17) really
-        -- does drop onto ROUTE_3 row 0 (south connection, offset -25 ->
-        -- destX = curX + 50; ROUTE_3 (62,0)/(63,0) are walkable $39/$23):
-        -- the one-way shortcut off the Mt Moon plaza that the in-bounds gate
-        -- was silently refusing, which is issue #223.  Validate the seam
-        -- cell the way crossConnection does, hop the first cell onto the
-        -- ledge tile, and hand the second to checkEdgeExit, which owns the
-        -- crossing.
-        local dest, ts, cx, cy = self:connectionLanding(dir)
-        if not (dest and Map.defPassable(dest, ts, cx, cy, p.surfing)) then
-          return false
-        end
-        require("src.core.Sound").play(Game.data, "Ledge")
-        p.ledgeHop = true -- BIT_LEDGE_OR_FISHING, no bike speedup mid-hop
-        local hop = p:stepLength() * 2
-        p.hopFrames, p.hopTotal = hop, hop -- jump arc (cosmetic)
-        self:scriptMove(p, dir, 1, function()
-          self:checkEdgeExit(dir)
-          self:finishLedgeHop()
-        end)
-        return true
-      end
-      if not Collision.occupied(self.entities, lx, ly, p)
-         and self.map:isWalkableCell(lx, ly) then
-        require("src.core.Sound").play(Game.data, "Ledge")
-        p.ledgeHop = true -- BIT_LEDGE_OR_FISHING, no bike speedup mid-hop
-        local hop = p:stepLength() * 2
-        p.hopFrames, p.hopTotal = hop, hop -- jump arc (cosmetic)
-        self:scriptMove(p, dir, 2, function() self:finishLedgeHop() end)
-        return true
-      end
+  local lx, ly = Collision.ledgeLanding(self.map, Game.data.field.ledges, p.cellX, p.cellY, dir)
+  if not lx then return false end
+  if not self.map:inBounds(lx, ly) then
+    -- The landing is on the CONNECTED map.  pokered never checks where a
+    -- hop lands (engine/overworld/ledges.asm HandleLedges just simulates
+    -- two presses in the hop direction) and the connection strip is
+    -- loaded, so ROUTE_4's bottom-row ledge at (12,17)/(13,17) really
+    -- does drop onto ROUTE_3 row 0 (south connection, offset -25 ->
+    -- destX = curX + 50; ROUTE_3 (62,0)/(63,0) are walkable $39/$23):
+    -- the one-way shortcut off the Mt Moon plaza that the in-bounds gate
+    -- was silently refusing, which is issue #223.  Validate the seam
+    -- cell the way crossConnection does, hop the first cell onto the
+    -- ledge tile, and hand the second to checkEdgeExit, which owns the
+    -- crossing.
+    local dest, ts, cx, cy = self:connectionLanding(dir)
+    if not (dest and Map.defPassable(dest, ts, cx, cy, p.surfing)) then
+      return false
     end
+    require("src.core.Sound").play(Game.data, "Ledge")
+    p.ledgeHop = true -- BIT_LEDGE_OR_FISHING, no bike speedup mid-hop
+    local hop = p:stepLength() * 2
+    p.hopFrames, p.hopTotal = hop, hop -- jump arc (cosmetic)
+    self:scriptMove(p, dir, 1, function()
+      self:checkEdgeExit(dir)
+      self:finishLedgeHop()
+    end)
+    return true
+  end
+  if not Collision.occupied(self.entities, lx, ly, p)
+     and self.map:isWalkableCell(lx, ly) then
+    require("src.core.Sound").play(Game.data, "Ledge")
+    p.ledgeHop = true -- BIT_LEDGE_OR_FISHING, no bike speedup mid-hop
+    local hop = p:stepLength() * 2
+    p.hopFrames, p.hopTotal = hop, hop -- jump arc (cosmetic)
+    self:scriptMove(p, dir, 2, function() self:finishLedgeHop() end)
+    return true
   end
   return false
 end
@@ -2824,13 +2818,17 @@ end
 -- collision tile -> what to show.  Only fires facing up, like the
 -- original.  An entry carries `kind` (one of the five vanilla flavors),
 -- `text` (a data.text key) or `screen` (a state module to push).
-function OverworldState:tryBookshelf(fx, fy)
-  if self.player.facing ~= "up" then return false end
+function OverworldState:bookshelfAt(fx, fy)
   if not self.map:inBounds(fx, fy) then return false end
   local shelves = FieldDefaults.field(Game.data, "bookshelves")
   local table_ = shelves and shelves[self.map.def.tileset]
   if not table_ then return false end
-  local entry = table_[self.map:cellTile(fx, fy)]
+  return table_[self.map:cellTile(fx, fy)]
+end
+
+function OverworldState:tryBookshelf(fx, fy)
+  if self.player.facing ~= "up" then return false end
+  local entry = self:bookshelfAt(fx, fy)
   if not entry then return false end
   local t = Game.data.text
   if entry.text then

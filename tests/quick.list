@@ -793,6 +793,7 @@ tests/engine/title_zone_seams.lua
 tests/engine/tm_gift_explain_bug2583.lua
 tests/engine/tool_mod_hooks.lua
 tests/engine/tool_save_safety.lua
+tests/engine/tap_walk.lua
 tests/engine/touch_controls_gen3_test.lua
 tests/engine/touch_controls_pad_cursor_test.lua
 tests/engine/touch_hotbar_1592.lua

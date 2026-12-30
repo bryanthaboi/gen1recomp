@@ -1502,6 +1502,14 @@ function Player.update(game, input)
   end
   if Player.moving then return end
   if Player.action and not tryInterruptAction(game, dirs_from_input(input)) then return end
+  if game and game.tapWalk and input then
+    -- Poll after tick commits the landing and its events. Only locomotion
+    -- sees the direction, including the Hoenn bike controls.
+    local dir = lazyReq("src.world.TapWalk").direction(game)
+    if dir then
+      input = setmetatable({isDown=function(_, key) return key == dir end}, {__index=input})
+    end
+  end
   if Player.biking then
     local BikeRse = rseBike()
     -- pokeemerald/src/field_player_avatar.c:393 MovePlayerAvatarUsingKeypadInput

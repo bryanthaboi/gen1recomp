@@ -9,6 +9,8 @@ local Input = require("src.core.Input")
 local Logger = require("src.core.Logger")
 local Renderer = require("src.render.Renderer")
 local GameViewport = require("src.render.GameViewport")
+local TapWalk = require("src.world.TapWalk")
+local TapView = require("src.render.TapView")
 local SaveData = require("src.core.SaveData")
 local StateStack = require("src.core.StateStack")
 local TouchControls = require("src.core.TouchControls")
@@ -321,6 +323,7 @@ function Game:step(dt)
   -- this logic tick, not one tick later.  With no wrapper this is a no-op.
   ModRuntime.call("input.step", noop, self, dt)
   self.input:step()
+  if self.tapWalk then TapWalk.update(self) end
   -- A+B+SELECT+START held for 16 steps: SoftReset (home/init.asm) stops the
   -- audio, whites the palettes out and falls through into Init, i.e. the
   -- power-on boot, so everything unsaved is gone and the title sequence
@@ -812,6 +815,12 @@ function Game:draw()
     worldZones = self.overworld:sgbWorldZones()
   end
   local viewport = Renderer:endFrame(zones, worldZones)
+  self.tapView = top == self.overworld and Renderer.tapView or nil
+  if self.tapView then
+    local cam = self.overworld.camera
+    self.tapView.camX, self.tapView.camY, self.tapView.map = cam.x, cam.y, self.overworld.map.id
+    TapView.draw(self)
+  end
   -- Persistent tool status is screen-space UI: draw it over the completed
   -- render pipeline with exact playfield/margin geometry, but below mobile
   -- controls. It never becomes an updating game state.
@@ -833,9 +842,7 @@ function Game:zoomStep(delta)
   end
 end
 
--- RFC 0020: input.wheel is a plain observer, contract-identical to
--- input.pointer -- nothing else depends on suppressing a wheel event, so
--- there is no real behavior to gate here, only to watch.
+-- RFC 0020: the end of the input.wheel chain handles zoom.
 function Game:wheelmoved(_, dy)
   local function vanilla()
     if dy > 0 then
@@ -1195,7 +1202,7 @@ function Game:focus(f)
     DeferredWrite.flush("options")
   end
   TouchControls:reset()
-  self:cancelPointers()
+  self:cancelPointers(TapWalk.keepOnFocus(f))
 end
 
 function Game:visible(v)
@@ -1269,7 +1276,7 @@ end
 -- (TouchControls only tracks ids it captured at press).  Everything a
 -- subscriber costs -- the per-pointer records in self.modPointers, the
 -- payload tables -- sits behind wantsHook, so a mod-free boot allocates
--- nothing here.
+-- no mod pointer records here.
 
 -- vanilla for input.pointer: nobody consumed the event
 local function pointerUnclaimed() return false end
@@ -1287,14 +1294,8 @@ end
 
 function Game:touchpressed(id, x, y, dx, dy, pressure)
   if TouchControls:touchpressed(id, x, y) then return end
-  if not ModRuntime.wantsHook("input.pointer") then return end
-  -- POKEPORT_TOUCH routes the mouse through here as a stand-in finger
-  -- under the id "mouse" (see main.lua); mods still see its true source
   local source = id == "mouse" and "mouse" or "touch"
-  self.modPointers = self.modPointers or {}
-  self.modPointers[id] = { source = source, x = x, y = y,
-                           pressure = pressure }
-  self:pointerEvent("pressed", source, id, x, y, dx, dy, pressure)
+  TapWalk.press(self, 1, source, id, x, y, dx, dy, pressure)
 end
 
 function Game:touchmoved(id, x, y, dx, dy, pressure)
@@ -1321,23 +1322,11 @@ function Game:touchreleased(id, x, y, dx, dy, pressure)
   end
 end
 
--- A real mouse without POKEPORT_TOUCH (#807).  Gameplay itself has no
--- mouse verbs, so the pointer hook is the only consumer and everything is
--- behind the wantsHook gate.  A synthesized istouch twin is dropped
--- unconditionally: the same contact already arrived through
--- Game:touchpressed, and forwarding both would fire a mobile touch twice.
+-- Drop the synthetic mouse twin. Touch already went through the pad,
+-- mod hooks and field hit test.
 function Game:mousepressed(x, y, button, istouch)
   if istouch then return end
-  if not ModRuntime.wantsHook("input.pointer") then return end
-  self.modPointers = self.modPointers or {}
-  local p = self.modPointers.mouse
-  if p then
-    p.held, p.x, p.y = (p.held or 1) + 1, x, y
-  else
-    self.modPointers.mouse = { source = "mouse", x = x, y = y,
-                               held = 1, button = button }
-  end
-  self:pointerEvent("pressed", "mouse", "mouse", x, y, 0, 0, nil, button)
+  TapWalk.press(self, 1, "mouse", "mouse", x, y, 0, 0, nil, button)
 end
 
 -- hover moves are delivered too (button = nil); only pressed pointers are
@@ -1367,7 +1356,8 @@ end
 -- subscribers waiting on a "released" that can never arrive (#807).
 -- Cleared even when the subscriber is already gone, so no stale record
 -- outlives its mod.
-function Game:cancelPointers()
+function Game:cancelPointers(keepWalk)
+  if not keepWalk then self.tapWalk = nil end
   local pointers = self.modPointers
   if not pointers then return end
   self.modPointers = nil
@@ -1689,6 +1679,7 @@ end
 -- been observed to leave Game.load nil after EXIT GAME on Android.
 -- Explicit GPU owners are released below; everything else is just dropped.
 function Game:reset()
+  self.tapWalk, self.tapView = nil, nil
   DeferredWrite.flush("options")
   if self.stack and self.stack.clear then
     pcall(function() self.stack:clear() end)
