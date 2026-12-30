@@ -111,6 +111,7 @@ local function playback(b,e)
     return math.max(Timing.duration(e,b.p.noScene),blink+Gauge.drain(e)/60)
   end
   if kind=="enter" and not e.firstThrow and not e.wild then e.lead=b.printed+(Message.ball+(e.back and Message.own or 0))/60 end
+  if kind=="rotate" then e.lead=Message.fade/60 end
   if kind=="faint" then e.lead=b.printed+Message.faint/60 end
   if kind=="menu" then return e.wait/60 end
   if Tutorial[kind] then return Tutorial[kind].duration/60 end
@@ -135,7 +136,7 @@ local function playback(b,e)
     return (e.back and 86 or 59)/60
   end
   if kind=="heal" or kind=="drain" then return math.max(rest,Gauge.drain(e)/60) end
-  if e.lead and (kind=="faint" or e.targets) then return Motion.duration(e) end
+  if e.lead and (kind=="faint" or kind=="rotate" or e.targets) then return Motion.duration(e) end
   return math.max(rest,Motion.duration(e) or 0)
 end
 
@@ -1085,6 +1086,7 @@ function Battle:begin(p,kind,options)
   self.tape,self.judge,self.duel=options.tape,options.judge,options.duel
   self.choosing=nil
   self.mode,self.effect,self.cameraStart=nil,nil,nil
+  self.shown,self.boxes=nil,nil
   self.age,self.appeared,self.fallen,self.panel=0,{},{},0
   if self.view then self.view.art.atlases={} end
   self.p,self.kind,self.trainer=p,kind,nil

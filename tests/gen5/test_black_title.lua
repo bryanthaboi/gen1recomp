@@ -70,24 +70,29 @@ end
 View.draw(g)
 T.check(labels["Badges 2"] and labels["Seen 1"],"Continue shows earned badges and seen entries")
 T.eq(Records.count(Records.caught(g.continue)),2,"count stored catches without duplicating the party")
-T.eq(#rows,5,"Continue and all four commands are drawn")
+T.eq(#rows,6,"Continue and all five commands are drawn")
 local bottom=0
 for i,row in ipairs(rows) do
   T.check(row.top>=bottom and row.bottom<=192,"complete, separate row "..i)
   bottom=row.bottom
   g.pressed=nil
   View.tap(g,128,(row.top+row.bottom)/2)
-  if i<=3 then
+  if i<=4 then
     T.check(g.pressed=="a" and g.cursor==i,"tap matches row "..i)
   else
     T.eq(g.pressed,nil,"unavailable command ignores taps")
   end
 end
-g.dualScreen=true
+g.dualScreen,g.cursor=true,1
 View.tap(g,128,127)
 T.eq(g.cursor,1,"stacked Continue unchanged")
 View.tap(g,128,128)
 T.eq(g.cursor,2,"stacked New Game unchanged")
+View.tap(g,128,180)
+T.eq(g.cursor,4,"stacked Battle Competition")
+rows={}
+View.draw(g)
+T.check(rows[1].top==104 and rows[3].bottom==176,"scrolls into view")
 g.field={zone=function(_,map) if map=="zone:397" then return {place=5} end end}
 g.continue.map="zone:397"
 View.draw(g)

@@ -2,7 +2,7 @@
 -- Run in an isolated black-test-* identity with a shot folder. GTS_AWAY=1 has
 -- no server, and GTS_ONE=1 shows one screen.
 return function(game)
-  assert((os.getenv("POKEPORT_IDENTITY") or ""):match("^black%-test%-"), "black_gts must run in a black-test-* profile")
+  assert((os.getenv("POKEPORT_IDENTITY") or ""):match("^%a+%-test%-"), "black_gts must run in a test profile")
   local Link = require("src.core.game5.global.Link")
   local Storage = require("src.core.game5.Storage")
   local dir = os.getenv("POKEPORT_SHOT_DIR")
@@ -19,7 +19,7 @@ return function(game)
   Link.transport = server.transport
   if (game.dualScreen or false) ~= not os.getenv("GTS_ONE") then game:keypressed("f6") game:keyreleased("f6") end
 
-  local p = require("src.core.game5.Profile").new()
+  local p = require("src.core.game5.Profile").new(game.version)
   p.name, p.stage, p.starter, p.postgame = "Hilbert", 65, 495, true
   p.map, p.x, p.y, p.dir = "zone:41", 10, 5, "up"
   p.flags[0x73] = true
@@ -83,7 +83,7 @@ return function(game)
     asked = self.tick
     return poll(self)
   end
-  local function step(n) for _ = 1, n or 1 do if not app.closed then app:step(1 / 60) end end end
+  local function step(n) for _ = 1, n or 1 do if not app.closed then app:step(1 / 30) end end end
   local function settle(limit)
     for _ = 1, limit or 4000 do
       step()

@@ -357,7 +357,22 @@ end
 local function turned(b,side,before,name)
   local front=side[1]
   if not before[front] or before[front]==1 then return end
-  b:say(b:msg(15,before[front]==2 and 38 or 40,name),{kind="rotate",source=front,swapped=side~=b.allies and before or nil})
+  for _,mon in ipairs(side) do b.shown[mon]=b.lanes[mon] end
+  b:say("",{kind="rotate",source=front,swapped=before})
+  for _,mon in ipairs(side) do b.boxes[mon]=b.lanes[mon] end
+  b:say(b:msg(15,before[front]==2 and 38 or 40,name),{kind="rotated",side=side})
+end
+
+-- Nobody moves on the field until both sides have chosen.
+function Formation.hold(b)
+  if b.format~=3 then return end
+  b.shown,b.boxes={},{}
+  for mon,lane in pairs(b.lanes) do b.shown[mon],b.boxes[mon]=lane,lane end
+end
+
+function Formation.prompt(b)
+  if b.format==3 then return b:msg(15,70,b.p.name) end
+  return b:msg(15,69,b:label(b.hero))
 end
 
 local function places(b,side)
@@ -500,6 +515,7 @@ end
 local function collect(b)
   local queue,reserved={},{}
   b.reserved=reserved
+  Formation.hold(b)
   local rotate=b.format==3
   local own=rotate and 1 or #b.allies
   if b.allyTrainer then own=at(b,b.allies,1) and 1 or 0 end
@@ -632,8 +648,11 @@ Formation.turn,Formation.settle,Formation.places=turn,settle,places
 
 -- What both sides did before the first move of a rotation battle.
 function Formation.announce(b,mine,theirs)
-  if mine then turned(b,b.allies,mine,b.p.name) end
-  if theirs then turned(b,b.enemies,theirs,(b:owner(b.opponent))) end
+  local function first() if mine then turned(b,b.allies,mine,b.p.name) end end
+  local function second() if theirs then turned(b,b.enemies,theirs,(b:owner(b.opponent))) end end
+  if Rules.stat(b,b.enemies[1],4)>=Rules.stat(b,b.allies[1],4) then second() first()
+  else first() second() end
+  b.shown,b.boxes=nil,nil
 end
 
 function Formation.play(b)

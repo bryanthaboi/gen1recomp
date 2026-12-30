@@ -8,7 +8,7 @@ local TradeConvert = require("src.online.xgen.TradeConvert")
 local Project = require("src.online.xgen.Project")
 local GameVersion = require("src.core.GameVersion")
 
-local ds = { "heartgold", "soulsilver", "black" }
+local ds = { "heartgold", "soulsilver", "black", "white" }
 local real, cart = {}, {}
 for _, v in ipairs(ds) do
   real[v] = F.real(v)
@@ -16,7 +16,7 @@ for _, v in ipairs(ds) do
   if cart[v] and GameVersion.generation(v) == 4 then T.eq(cart[v].version, v, v .. ": the dataset uses its own cartridge") end
 end
 if not next(cart) then
-  print("[skip] union_trade_ds: no HeartGold, SoulSilver or Black import")
+  print("[skip] union_trade_ds: no HeartGold, SoulSilver, Black or White import")
   os.exit(0)
 end
 for _, v in ipairs({ "firered", "crystal", "red" }) do real[v] = F.real(v) end
@@ -51,16 +51,19 @@ end
 local MAKE = {}
 function MAKE.heartgold(...) return johto("heartgold", ...) end
 function MAKE.soulsilver(...) return johto("soulsilver", ...) end
-function MAKE.black(national, extra)
+local function unova(version, national, extra)
   local Data = require("src.core.game5.battle.Data")
-  local rec = Data.new(cart.black):mon(national, 30, 31)
+  local rec = Data.new(cart[version]):mon(national, 30, 31)
   if national < 494 then
     rec.moves = {}
-    for i, id in ipairs(movesOf(real.black, national)) do rec.moves[i] = { id = id, pp = real.black.moves[id].pp } end
+    for i, id in ipairs(movesOf(real[version], national)) do rec.moves[i] = { id = id, pp = real[version].moves[id].pp } end
   end
   for k, v in pairs(extra or {}) do rec[k] = v end
   return rec
 end
+
+function MAKE.black(...) return unova("black", ...) end
+function MAKE.white(...) return unova("white", ...) end
 
 local function game(version, mon)
   if GameVersion.generation(version) == 4 then
@@ -71,9 +74,9 @@ local function game(version, mon)
     require("src.core.game4.SaveCheck").prepare(g.cart, p)
     return g
   end
-  local p = require("src.core.game5.Profile").new()
-  p.trainerId, p.name, p.party = 4242, "HILBERT", { MAKE.black(495), mon }
-  local data = require("src.core.game5.battle.Data").new(cart.black)
+  local p = require("src.core.game5.Profile").new(version)
+  p.trainerId, p.name, p.party = 4242, "HILBERT", { MAKE[version](495), mon }
+  local data = require("src.core.game5.battle.Data").new(cart[version])
   return { player = p, battle = { data = data, valid = function(_, m) return data:valid(m) end } }
 end
 
@@ -123,9 +126,10 @@ for _, sv in ipairs(ds) do
       local label = sv .. " to " .. dv
       local species, received = trade(sv, dv, MAKE[sv](25), label)
       T.eq(species, 25, label .. ": stays a Pikachu")
-      if GameVersion.generation(dv) == 4 and sv ~= dv then
-        local origin = ({ heartgold = 7, soulsilver = 8, black = 0 })[sv]
-        T.eq(received and received.metGame, origin, label .. ": preserves the original game")
+      if sv ~= dv then
+        local gen = GameVersion.generation(dv)
+        local origin = gen == GameVersion.generation(sv) and ({ heartgold = 7, soulsilver = 8, black = 21, white = 20 })[sv] or 0
+        T.eq(received and received[gen == 4 and "metGame" or "origin"], origin, label .. ": preserves the original game")
       end
       local n, _, p = trade(sv, dv, MAKE[sv](64), label .. ", Kadabra")
       T.eq(n, 65, label .. ": Kadabra evolves")
@@ -164,7 +168,7 @@ local EVERY = {
     fateful = true, pokerus = 18, markings = 63, shinyLeaves = 31, ribbons = { ["12"] = true }, cool = 1, beauty = 2,
     cute = 3, smart = 4, tough = 5, sheen = 6, ball = 500, item = 234 },
   black = { pid = 0xF2345679, otId = 9, otSecret = 65535, otName = "KAZ", otGender = 1, language = 3, nickname = "Smoky",
-    metOn = { 10, 9, 18 }, metLocation = 60001, metLevel = 1, eggOn = { 10, 9, 17 }, eggLocation = 30002, origin = 21,
+    metOn = { 10, 9, 18 }, metLocation = 60001, metLevel = 1, eggOn = { 10, 9, 17 }, eggLocation = 30002, origin = 20,
     fateful = true, pokerus = 0x43, shiny = true, nature = 7, item = 234, form = 1, ability = 120, abilitySlot = 1,
     evs = { 1, 2, 3, 4, 5, 6 }, ivs = { 31, 1, 2, 3, 4, 5 }, iv = 31, ball = 25 },
 }

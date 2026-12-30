@@ -273,6 +273,7 @@ local function final(b,raw)
 end
 
 local function collect(b)
+  Formation.hold(b)
   local mine,said=decide(b)
   local answer=swap(b,{turn=said})
   local before=b.format==3 and Formation.places(b,b.enemies)

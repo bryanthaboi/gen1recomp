@@ -338,7 +338,7 @@ function TradeConvert.convert(args)
     mark("nickname", "carried")
   else
     if g2 == 3 then out.nickname = dsp.name end
-    if view.nickname and not (g2 > 3) and view.nickname ~= (g2 == 3 and dsp.name or nil) then
+    if view.nickname and g2 <= 3 and view.nickname ~= (g2 == 3 and dsp.name or nil) then
       mark("nickname", "changed", view.nickname, out.nickname)
     else
       mark("nickname", "carried")
@@ -711,7 +711,8 @@ function TradeConvert.convert(args)
   if g2 > 3 and out.personality then
     out.shiny = Project.shiny3(out.personality, out.otId, out.otSecretId)
     local native, form = DSRecord.close(out, dst, sameGen and cartRec or nil)
-    if g2 == 4 and native.metGame == nil then
+    if g2 == 5 and not sameGen then native.origin = 0
+    elseif g2 == 4 and native.metGame == nil then
       -- A missing origin means the current cartridge. Keep Oak's check valid
       -- even when the Union Room is using the other edition's move tables.
       local from = args.source.version and args.source or src

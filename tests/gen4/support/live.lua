@@ -5,6 +5,12 @@ local Server={}
 function Server.new()
   local self={asked={},cards={},results={},now=1000,lose=0,players=0}
   local waiting,match
+  local rule,entries=1,{}
+  local function contest(id)
+    local own=entries[id]
+    return {contest={id=9,rule=self.rule or rule,opens=self.opens or 0,closes=self.closes or 7200},last=self.last,
+      own=own and {out=own.out,team=not own.out and own.team or nil,card=self.cards[id] or {rating=1500,battles=0,wins=0,losses=0},rank=own.rank,of=own.rank}}
+  end
   local function card(id) return self.cards[id] or {rating=1500,battles=0,wins=0,losses=0} end
   local function seat(body) return match and (match[0].id==body.player and 0 or match[1].id==body.player and 1) or nil end
   local function found(id)
@@ -16,7 +22,7 @@ function Server.new()
   end
   local names={}
   local answers={
-    status=function() return {v=1,features={live=1}} end,
+    status=function() return {v=1,features={live=1,contests=self.contests~=false and 1 or nil}} end,
     join=function(body)
       self.players=self.players+1
       local id=("%016x"):format(self.players)
@@ -25,6 +31,7 @@ function Server.new()
     end,
     ["live/card"]=function(body) return {card=card(body.player)} end,
     ["live/seek"]=function(body)
+      if body.mode=="contest" then body.team=entries[body.player].team end
       if not found(body.player) or match.done then
         if waiting and waiting.id~=body.player then
           match={[0]=waiting,{id=body.player,name=names[body.player],wish=body},seed=self.seed or 77}
@@ -32,6 +39,15 @@ function Server.new()
         else waiting={id=body.player,name=names[body.player],wish=body} match=match and match.done and nil or match end
       end
       return found(body.player) or {waiting=true}
+    end,
+    ["contests/now"]=function(body) return contest(body.player) end,
+    ["contests/join"]=function(body)
+      entries[body.player]={out=false,team=body.team}
+      return contest(body.player)
+    end,
+    ["contests/leave"]=function(body)
+      entries[body.player].out=true
+      return contest(body.player)
     end,
     ["live/stop"]=function(body)
       if waiting and waiting.id==body.player then waiting=nil end

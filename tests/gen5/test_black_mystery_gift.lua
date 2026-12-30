@@ -117,7 +117,7 @@ end
 local function open()
   game:scene("titlesave")
   game.cursor=1
-  key("up")
+  key("down") key("down")
   T.eq(game.cursor,3,"Up reaches MYSTERY GIFT")
   key("a")
   settle("list")

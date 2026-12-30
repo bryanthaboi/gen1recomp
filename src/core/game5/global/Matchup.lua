@@ -84,7 +84,7 @@ local function build(g,rule,team)
   end
   return rule:fits(out) and out or nil
 end
-Matchup.entry,Matchup.build=entry,build
+Matchup.closed,Matchup.entry,Matchup.build=closed,entry,build
 
 -- ------- waiting, with a way out
 
@@ -223,6 +223,8 @@ local function meet(g,rule,live,got,mine)
   if result=="win" or result=="lose" or result=="draw" or result=="gone" then return result end
   return "void"
 end
+
+Matchup.search,Matchup.numbers,Matchup.meet=search,numbers,meet
 
 local modes={"free","rating"}
 local function launch(g,rule,box,mode)
