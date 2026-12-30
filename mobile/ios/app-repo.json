@@ -13,6 +13,13 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.4.26",
+          "date": "2026-12-30",
+          "size": 48265518,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.26/gen1recomp++-0.4.26-ios.ipa",
+          "localizedDescription": "- HeartGold, SoulSilver, Black and White show the touch screen on the second display of Android handhelds that have two screens. You can touch it there, and the map fills the main display.\n- HeartGold and SoulSilver turn on Dual by themselves on those handhelds. Pick Single under Screens in the options and it stays that way.\n- On Android, install the new APK to get the automatic switch. With an older APK, set Screens to Dual yourself.\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
           "version": "0.4.25",
           "date": "2026-12-30",
           "size": 48263281,
