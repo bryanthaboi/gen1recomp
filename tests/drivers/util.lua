@@ -1,6 +1,8 @@
 -- Shared helpers for POKEPORT_DRIVER scripts (frame-stepped coroutines
 -- run by main.lua under xvfb for scripted screenshots).
 
+require("src.import.SecretGames").ONLY = nil
+
 local U = {}
 
 local frame = 0

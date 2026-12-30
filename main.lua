@@ -1162,7 +1162,7 @@ function love.load(args)
   -- Edit on a save row opens the bundled editor on that slot (openEditor).
   if not relaunched then
     Importer = makeLauncher({ launchRequest = resolvedLaunch.launcher and resolvedLaunch or nil })
-    launcherSplash = require("src.import.LauncherSplash").new()
+    launcherSplash = require("src.import.LauncherTheme").splash()
     autoUpdateMods(resolvedLaunch,
       not resolvedLaunch.game and "mods" or nil)
     return
@@ -1311,7 +1311,7 @@ function love.draw()
     GameViewport.reset()
     HostDisplay.beginFrame("launcher", Importer)
     local result = Importer:draw()
-    if launcherSplash then launcherSplash:draw() end
+    if launcherSplash then launcherSplash:draw(Importer) end
     HostDisplay.endFrame("launcher", Importer)
     return result
   end
@@ -1933,7 +1933,7 @@ end
 -- Shane #1830 idle render governor (POKEPORT_IDLE_*): drop presentation rate
 -- on static in-game screens; game logic and audio stay at full speed.
 local function idlePresentationCap(idleFor)
-  if Importer then return 30 end
+  if Importer then return launcherSplash and 60 or 30 end
   local after = tonumber(os.getenv("POKEPORT_IDLE_AFTER"))
   local fps = tonumber(os.getenv("POKEPORT_IDLE_FPS"))
   if not after or after <= 0 or not fps or fps <= 0 then return nil end

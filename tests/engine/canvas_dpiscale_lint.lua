@@ -12,6 +12,7 @@ local ALLOW = {
   { "src/render/ShaderFX.lua", "love.graphics.newCanvas(outW, outH)" },
   { "src/box/Showcase.lua", "love.graphics.newCanvas(1136,432)" },
   { "src/import/LauncherSplash.lua", "love.graphics.newCanvas(width, height)" },
+  { "src/import/LauncherIntro.lua", "self.stage = g.newCanvas(w, h)" },
   { "src/import/CartLabelArt.lua", "g.newCanvas(w, h)" },
 }
 

@@ -40,6 +40,7 @@ local Version = require("src.core.Version")
 local Strings = require("src.core.Strings")
 local WebClip = require("src.core.WebClip")
 
+require("src.import.LauncherTheme").apply()
 local PAL = Theme.PAL
 local LauncherView = {}
 
@@ -81,7 +82,7 @@ local function inRect(rect, x, y)
     and y >= rect.y and y <= rect.y + rect.h
 end
 
-local function tabKeyOf(imp) return imp.tab or "red" end
+local function tabKeyOf(imp) return imp.tab or SecretGames.first() end
 
 local function tabScrollMax(imp)
   local t = imp._tabScrollMax
@@ -254,11 +255,12 @@ function LauncherView.update(imp, dt)
     local ok, options = pcall(require("src.core.SaveData").loadOptions)
     imp._themeVideoOptions = ok and type(options) == "table" and options or {}
   end
+  local LauncherTheme = require("src.import.LauncherTheme")
   local videoEnabled = imp._themeVideoOptions.themeVideoBg ~= false
-    and require("src.import.LauncherSplash").spooky
+    and (LauncherTheme.ACTIVE ~= nil or require("src.import.LauncherSplash").spooky)
   if videoEnabled and not imp._themeVideo and not imp._themeVideoFailed then
     local ok, player = pcall(function()
-      return require("src.import.LauncherThemeVideo").new()
+      return LauncherTheme.background() or require("src.import.LauncherThemeVideo").new()
     end)
     if ok then imp._themeVideo = player end
     imp._themeVideoFailed = not imp._themeVideo
@@ -1810,7 +1812,7 @@ local function buildHeader(imp, m)
     local dw, dh = lw * scale, lh * scale
     local lx = mobile and boxX or (boxX + (boxW - dw) / 2)
     local ly = y + (rowH - dh) / 2
-    love.graphics.setColor(1, 1, 1, 1)
+    love.graphics.setColor(1, 1, 1, imp._logoHeld and 0 or 1)
     love.graphics.draw(imp.logo, Theme.snap(lx), Theme.snap(ly), 0, scale, scale)
     local r = imp._logoRect or {}
     r.x, r.y, r.w, r.h = lx, ly, dw, dh
@@ -2451,14 +2453,20 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
     status, statusColor = Strings(info.developmentLabel), PAL.yellow
   end
   local statusW = Kit.textWidth("micro", status) + 18 * m.s
+  local betaW = info and info.beta and math.floor(Kit.textWidth("micro", "BETA") + 18 * m.s) or 0
+  local tagsW = statusW + (betaW > 0 and betaW + gap or 0)
   local nameW = Kit.textWidth("title", gameName)
-  local inline = nameW + statusW + 3 * gap + 150 * m.s <= w
-  local titleW = inline and w - statusW - 3 * gap - 150 * m.s or w
+  local inline = nameW + tagsW + 3 * gap + 150 * m.s <= w
+  local titleW = inline and w - tagsW - 3 * gap - 150 * m.s or w
   local title = Kit.ellipsize("title", gameName, titleW)
   Kit.textBold("title", title, x, y, PAL.heading)
   local tx = x + Kit.textWidth("title", title) + gap
   local sy = y + (titleH - tagH) / 2
   if not inline then tx, sy = x, y + titleH + math.floor(4 * m.s) end
+  if betaW > 0 then
+    Kit.tag(tx, sy, betaW, tagH, "BETA", PAL.yellow, { fill = true, bold = true })
+    tx = tx + betaW + gap
+  end
   Kit.tag(tx, sy, statusW, tagH, status, statusColor)
   if ready then
     local hx = tx + statusW + gap
@@ -2520,6 +2528,10 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
       cartW = math.min(cartAreaW, math.floor(playH * 0.88))
     end
     local cartX = lx + math.floor((cartAreaW - cartW) / 2)
+    local scene = imp._themeVideo
+    if scene and scene.drawAura then
+      scene:drawAura(cartX + cartW / 2, ly + cartH / 2, cartH)
+    end
     cartridgeButton(imp, cartX, ly, cartW, cartH, "play-" .. version,
       skin, ready and function() imp:play(version, true) end, version)
     btn(imp, lx + lw - mgW, ly, mgW, mgW, "manage-" .. version, "", {
@@ -4655,11 +4667,17 @@ local function buildGameModal(imp, m)
   for i, g in ipairs(tabs) do
     local bx = px + pad + ((i - 1) % cols) * (colW + gap)
     local id = "gamepop-" .. g.id
-    btn(imp, bx, mark(id, math.floor((i - 1) / cols) * (btnH + gap), btnH), colW, btnH, id,
-      Strings(g.label), {
+    local by = mark(id, math.floor((i - 1) / cols) * (btnH + gap), btnH)
+    btn(imp, bx, by, colW, btnH, id, Strings(g.label), {
         face = "tab", font = "small", letter = g.letter, color = g.color,
         active = imp.tab == g.id,
         action = chrome.tab[g.id] })
+    if (GameVersion.info(g.id) or {}).beta then
+      local tagW = math.floor(Kit.textWidth("micro", "BETA") + 16 * m.s)
+      local tagH = Kit.textHeight("micro") + math.floor(6 * m.s)
+      Kit.tag(bx + colW - tagW - math.floor(10 * m.s), by + (btnH - tagH) / 2, tagW, tagH,
+        "BETA", imp.tab == g.id and PAL.inverse or PAL.yellow, { bold = true })
+    end
   end
   done()
   btn(imp, px + pad, footY, pw - 2 * pad, btnH, "gamepop-close",

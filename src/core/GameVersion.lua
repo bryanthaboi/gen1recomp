@@ -204,7 +204,7 @@ GameVersion.VERSIONS = {
   },
   heartgold = {
     id = "heartgold", label = "HeartGold", displayName = "Pokemon HeartGold",
-    launcherName = "HeartGold", ndsCode = "IPKE",
+    launcherName = "HeartGold", ndsCode = "IPKE", beta = true,
     sha1 = "4fcded0e2713dc03929845de631d0932ea2b5a37",
     romSize = 128 * 1024 * 1024,
     manifest = "tools/rom_manifest_heartgold.json",

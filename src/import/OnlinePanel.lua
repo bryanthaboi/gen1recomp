@@ -114,7 +114,10 @@ end
 function OnlinePanel.readyVersions(imp)
   local out = {}
   for _, version in ipairs(GameVersion.standardOrder()) do
-    if imp.ready and imp.ready[version] then out[#out + 1] = version end
+    if imp.ready and imp.ready[version]
+        and require("src.import.SecretGames").shown(imp, version) then
+      out[#out + 1] = version
+    end
   end
   return out
 end

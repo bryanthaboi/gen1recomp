@@ -2233,7 +2233,8 @@ function RomImporter.new(onComplete, opts)
     -- player at least arrives on the tab they asked for (src/core/LaunchOptions).
     tab = (function()
       local okLO, LO = pcall(require, "src.core.LaunchOptions")
-      return (okLO and LO.pendingTab) or os.getenv("POKEPORT_LAUNCHER_TAB") or "red"
+      return (okLO and LO.pendingTab) or os.getenv("POKEPORT_LAUNCHER_TAB")
+        or (opts.launcher and SecretGames.first() or "red")
     end)(),
     logo = love.graphics.newImage("assets/logo/logo.png"),
     bcg = love.graphics.newImage("assets/logo/bcg.png"),
@@ -2331,7 +2332,7 @@ function RomImporter.new(onComplete, opts)
     self.romName[version] = "pokemon_" .. info.id .. ext
   end
   if GameVersion.VERSIONS[self.tab] and not SecretGames.shown(self, self.tab) then
-    self.tab = "red"
+    self.tab = SecretGames.first(self)
   end
   local portableErr = CacheFs.portableError()
   if portableErr then
@@ -3148,7 +3149,7 @@ function RomImporter:_queueLaunchReimports(request)
   for _, version in ipairs(GameVersion.ORDER) do order[#order + 1] = version end
   for _, version in ipairs(order) do
     if GameVersion.VERSIONS[version] and not self.ready[version]
-        and RomSources.get(version, opts) then
+        and SecretGames.shown(self, version) and RomSources.get(version, opts) then
       self:_queueReimport(version)
       return
     end

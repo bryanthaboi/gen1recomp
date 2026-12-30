@@ -33,7 +33,8 @@ def runtime_file(name):
     if name.startswith("assets/"):
         return (Path(name).suffix in {".png", ".ogv", ".cfg", ".txt", ".ttf", ".md", ".webp",
                                       ".json", ".mesh", ".svg"}
-                or name in {"assets/launcher/current_theme_sheet.bin", "assets/launcher/lucide/LICENSE"})
+                or name in {"assets/launcher/current_theme_sheet.bin", "assets/launcher/ember/intro.ogg",
+                             "assets/launcher/lucide/LICENSE"})
     return False
 
 
