@@ -281,7 +281,7 @@ local function vocabulary(cart)
 end
 
 local function seen(p, species)
-  local key = tostring(species)
+  local key = require("src.core.game4.Species").key(species)
   return p.seen and p.seen[key] or p.caught and p.caught[key] or false
 end
 
@@ -316,11 +316,12 @@ end
 
 -- The menu picture of a Pokémon in a letter: which file of a/0/2/0 and which
 -- palette (pokemon_icon_idx.c).
+local Species = require("src.core.game4.Species")
 function Mail.icon(cart, icon)
   local species = icon.species or 0
-  if species < 1 or species > 493 then return end
+  if species < 1 or not Species.known(species) then return end
   local member, palette = Forms.icon(species, icon.form, nil, icon.egg)
-  return member, palette or cart:tableAt("arm9", 0xFFC10 + species, 1):byte()
+  return member, palette or cart:tableAt("arm9", 0xFFC10 + Species.base(species), 1):byte()
 end
 
 return Mail

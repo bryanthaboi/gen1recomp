@@ -129,6 +129,7 @@ A write here is dropped and reported on a Gen 3 boot.
 | `flicker` | boolean | no |
 | `hpFactor` | integer >= 1 | no |
 | `randMax` | integer 0..255 | yes |
+| `specialty` | any value | no |
 | `tossAnim` | string | no |
 | `wobbleFactor` | integer >= 1 | no |
 
@@ -719,6 +720,7 @@ mod.content.icons:override("TOTODILE", "ICON_MONSTER")
 
 | field | type | required |
 |---|---|---|
+| `action` | string | no |
 | `battle` | boolean | no |
 | `field` | boolean | no |
 | `needsTarget` | boolean | no |
@@ -767,13 +769,21 @@ do not.
 | field | type | required |
 |---|---|---|
 | `ball` | balls id | no |
+| `battleMenu` | string | no |
+| `canSelect` | any value | no |
 | `effect` | item_effects id | no |
+| `fieldMenu` | string | no |
+| `heldEffect` | string | no |
+| `heldParameter` | number | no |
 | `id` | string | yes |
 | `index` | integer 1..65535 | no |
 | `machine` | {kind, move, number} | no |
 | `name` | string | no |
 | `needsTarget` | boolean | no |
 | `price` | integer >= 0 | yes |
+| `teaches` | moves id | no |
+| `tmLabel` | string | no |
+| `tmNumber` | number | no |
 | `tossable` | boolean | no |
 
 New records receive an unused script index above the native range, up to 65535. Existing indices cannot change; collisions and reserved species 253, move 255 and item 255 are rejected. Cartridge save export refuses named records whose index exceeds one byte.
@@ -1148,8 +1158,15 @@ mod.content.migrations:register("my_mod", { since = "1.0.0", run = fn })
 | field | type | required |
 |---|---|---|
 | `accuracyChecked` | boolean | no |
+| `afterDamage` | function | no |
+| `charge` | any value | no |
+| `chooseDamage` | function | no |
+| `gate` | function | no |
+| `hitCount` | function | no |
 | `kind` | one of "primary" \| "secondary" \| "full" | yes |
 | `missText` | one of "didntAffect" \| "butItFailed" \| "evadedAttack" | no |
+| `neverMiss` | any value | no |
+| `onMiss` | function | no |
 | `run` | function | no |
 
 <!-- snippet: illustrative -->
@@ -1522,6 +1539,7 @@ A write here is dropped and reported on a Gen 3 boot.
 | `actors` | any value | no |
 | `available` | function | no |
 | `defaultLevel` | number | no |
+| `deferNativeTiles` | boolean | no |
 | `drawWorld` | function | no |
 | `gate` | function | no |
 | `gen3` | boolean | no |
@@ -1580,7 +1598,24 @@ do not.
 
 | field | type | required |
 |---|---|---|
+| `badgeBoostReapplyBug` | any value | no |
+| `critIgnoresStages` | any value | no |
+| `critUsesBaseSpeed` | any value | no |
+| `enemyUnlimitedPP` | any value | no |
+| `focusEnergyBug` | any value | no |
+| `healHpLowByteBug` | any value | no |
+| `hidden` | any value | no |
+| `hyperBeamSkipRechargeOnKO` | any value | no |
 | `name` | string | yes |
+| `oneIn256Miss` | any value | no |
+| `randMax` | number | no |
+| `randMin` | number | no |
+| `residualAfterMove` | any value | no |
+| `statCapRollbackBug` | any value | no |
+| `statusPenaltyIsBaked` | any value | no |
+| `substituteZeroHpBug` | any value | no |
+| `toxicFlagSurvivesCure` | any value | no |
+| `zeroDamageMiss` | any value | no |
 
 <!-- snippet: illustrative -->
 ```lua
@@ -1694,6 +1729,10 @@ do not.
 
 | field | type | required |
 |---|---|---|
+| `anchorX` | number | no |
+| `anchorY` | number | no |
+| `frameHeight` | number | no |
+| `frameWidth` | number | no |
 | `frames` | integer >= 1 | yes |
 | `icon` | string | no |
 | `id` | string | no |

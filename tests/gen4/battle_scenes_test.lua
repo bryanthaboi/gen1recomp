@@ -76,13 +76,13 @@ local function always() return true end
 
 do
   local seen={}
-  for form=0,3 do seen[Portrait.decode(cart,351+1000*form,false,false)]=true end
+  for form=0,3 do seen[Portrait.decode(cart,351+10000*form,false,false)]=true end
   local n=0
   for _ in pairs(seen) do n=n+1 end
   eq(n,4,"Castform has four pictures")
-  check(Portrait.decode(cart,421,true,false,nil,nil,false)~=Portrait.decode(cart,1421,true,false,nil,nil,false),
+  check(Portrait.decode(cart,421,true,false,nil,nil,false)~=Portrait.decode(cart,10421,true,false,nil,nil,false),
     "Cherrim has two")
-  check(Portrait.lift(cart,1421,false,false)~=Portrait.lift(cart,421,false,false),"of a different height")
+  check(Portrait.lift(cart,10421,false,false)~=Portrait.lift(cart,421,false,false),"of a different height")
   check(Portrait.decode(cart,351,false,false,nil,nil,true)~=Portrait.decode(cart,351,false,false,nil,nil,false),
     "and shiny ones")
   eq(Portrait.decode(cart,Portrait.of({species=351,form=9}),false,false),Portrait.decode(cart,351,false,false,nil,nil,false),
@@ -114,9 +114,9 @@ do
   ticks(b,16-math.floor(b.anim.frame+.5))
   same({Animation.look(b,mon)},{351,8},"it dissolves in eight steps of two ticks")
   ticks(b,2)
-  same({Animation.look(b,mon)},{1351,8},"into the other one")
+  same({Animation.look(b,mon)},{10351,8},"into the other one")
   ticks(b,10)
-  same({Animation.look(b,mon)},{1351,3},"which takes shape")
+  same({Animation.look(b,mon)},{10351,3},"which takes shape")
   check(not find(b,said(721,mon.name)),"before anything is said")
   local cues={}
   for i=at,#b.heard do if b.heard[i][2]==1980 or b.heard[i][2]==1984 then cues[#cues+1]=b.heard[i][2] end end

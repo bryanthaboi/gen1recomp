@@ -1,6 +1,7 @@
 -- HGSS pokegra stores two 80x80 frames side by side in a linear 4bpp
 -- NCGR. The member order is documented in pokegra.mk. These frames don't
 -- use the tile addressing of the overworld sprites.
+local Species = require("src.core.game4.Species")
 local DSArt = require("src.mods.DSArt")
 local DSSprites = require("src.mods.DSSprites")
 local Binary = require("src.import.gen5.Binary")
@@ -14,7 +15,7 @@ local floor, max = math.floor, math.max
 local rate = 30
 local function signed(n) return (n+128)%256-128 end
 
--- What to show for a Pokémon: its species, plus 1000 for each form after the
+-- What to show for a Pokémon: its species, plus Species.FORM for each form after the
 -- first, or the personality of a Spinda (see Forms.look). Every species below
 -- can be such a number. All forms move alike.
 function Portrait.of(mon)
@@ -66,7 +67,7 @@ end
 function Portrait.timing(cart,species,back)
   if not cart or not cart.member then return fallback end
   local res=resources(cart)
-  species=species%1000
+  species=species%Species.FORM
   local id=species*2+(back and 1 or 0)
   if res.timings[id] then return res.timings[id] end
   if res.info==nil then
@@ -205,15 +206,15 @@ end
 function Portrait.lift(cart,species,back,female)
   local member=Forms.height(species,back)
   if member then return cart:member("a/1/1/7",member):byte() end
-  return facing(cart,"a/0/0/5",species%1000*4,back,female):byte()
+  return facing(cart,"a/0/0/5",species%Species.FORM*4,back,female):byte()
 end
 
 -- Two palettes follow the pictures, the second one for shiny Pokémon.
 function Portrait.decode(cart, species, back, female, fade, target, shiny, ramp)
   local member, colors = Forms.picture(species, back, shiny)
   if member then return decode(cart:member("a/1/1/4", member), cart:member("a/1/1/4", colors), fade, target, nil, ramp) end
-  local base = species % 1000 * 6
-  local marks = species%1000==SPINDA and not back and spots(cart,max(0,floor(species/1000)-1)) or nil
+  local base = species % Species.FORM * 6
+  local marks = species%Species.FORM==SPINDA and not back and spots(cart,max(0,floor(species/Species.FORM)-1)) or nil
   return decode(facing(cart,"a/0/0/4",base,back,female),
     cart:member("a/0/0/4", base + (shiny and 5 or 4)),fade,target,marks,ramp)
 end
@@ -246,7 +247,7 @@ end
 
 function Portrait.get(cart, species, back, frame, female, shiny, kind, mon)
   local pose = type(frame)=="table" and frame or nil
-  local path, game = DSArt.sprite(species%1000, back, kind, mon, shiny)
+  local path, game = DSArt.sprite(species%Species.FORM, back, kind, mon, shiny)
   local own = path and DSArt.portrait(path, game)
   if own then return own[pose and pose.frame or frame or 1] end
   local fade = pose and pose.fade or 0
@@ -256,7 +257,7 @@ function Portrait.get(cart, species, back, frame, female, shiny, kind, mon)
   local mosaic = pose and pose.mosaic or 0
   if fade>0 then id=id.."/"..fade.."/"..color end
   if mosaic>0 then id=id..":"..mosaic end
-  local ramp = DSSprites.monRamp(species%1000, shiny)
+  local ramp = DSSprites.monRamp(species%Species.FORM, shiny)
   if ramp then id=id.."/"..tostring(ramp) end
   local images = sprites[id]
   if not images then
@@ -266,7 +267,7 @@ function Portrait.get(cart, species, back, frame, female, shiny, kind, mon)
     end
     sprites[id] = images
     -- One Spinda after another would fill the memory. The last 16 stay.
-    if species%1000==SPINDA then
+    if species%Species.FORM==SPINDA then
       local order=resources(cart).order or {}
       resources(cart).order=order
       order[#order+1]=id

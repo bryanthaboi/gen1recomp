@@ -159,6 +159,21 @@ local EXTRA_ENCOUNTERS = fields("fishGroups timeFishGroups treeSets treeMonsAsle
 local MAP_KINDS = { "grass", "water", "swarmGrass", "swarmWater", "trees", "rocks" }
 local MON_BATTLE_FIELDS = fields("battleScaleFront battleScaleBack battleTheme")
 
+-- Fields that only one generation's records have. They are written as they are,
+-- and a read has them here as well as under `native`.
+local OWN_FIELDS = {
+  [2] = { pokemon = fields("eggGroups cry"),
+    items = fields("heldEffect heldParameter fieldMenu battleMenu canSelect teaches tmLabel tmNumber") },
+  [3] = { pokemon = fields("abilities friendship eggGroups"), moves = fields("target flags"),
+    items = fields("fieldUse holdEffect holdEffectParam importance registrability battleUsage secondaryId") },
+}
+local function ownFields(name, generation) return (OWN_FIELDS[generation] or {})[name] or {} end
+local function withOwn(name, allowed, generation)
+  local out = copy(allowed)
+  for key in pairs(ownFields(name, generation)) do out[key] = true end
+  return out
+end
+
 local function coreFields(name, allowed, generation)
   if generation ~= 1 then
     if name ~= "pokemon" then return allowed end
@@ -179,7 +194,7 @@ local CORE_FIELDS = { pokemon = MON_FIELDS, moves = MOVE_FIELDS, items = ITEM_FI
 
 fieldsFor = function(name, generation)
   if generation >= 4 and DSContent.NAMES[name] then return DSContent.fields(name, generation) end
-  if CORE_FIELDS[name] then return coreFields(name, CORE_FIELDS[name], generation) end
+  if CORE_FIELDS[name] then return withOwn(name, coreFields(name, CORE_FIELDS[name], generation), generation) end
   return Schemas.shapeFor(name, Schemas.REGISTRIES[name], generation).fields or {}
 end
 
@@ -323,7 +338,7 @@ end
 
 local function monWrite(value, old, generation, patch)
   local allowed = coreFields("pokemon", MON_FIELDS, generation)
-  keys(value, allowed)
+  keys(value, withOwn("pokemon", allowed, generation))
   nativeExtension(value, old, allowed)
   local out = copy(value)
   out.native = nil
@@ -785,7 +800,14 @@ local function validate(name, id, value, mode, generation)
   expect(ok, reason or "schema mismatch")
 end
 
+local readShared
 local function readCore(name, value, generation)
+  local out = readShared(name, value, generation)
+  for key in pairs(out and ownFields(name, generation) or {}) do out[key] = copy(value[key]) end
+  return out
+end
+
+readShared = function(name, value, generation)
   if value == nil then return nil end
   if name == "pokemon" then return monRead(value, generation) end
   if name == "trainers" then return trainerRead(value, generation) end
@@ -814,7 +836,7 @@ local function writeCore(name, value, old, generation, patch)
   if name == "pokemon" then return monWrite(value, old, generation, patch) end
   if name == "trainers" then return trainerWrite(value, old, generation, patch) end
   local allowed = coreFields(name, name == "moves" and MOVE_FIELDS or ITEM_FIELDS, generation)
-  keys(value, allowed)
+  keys(value, withOwn(name, allowed, generation))
   nativeExtension(value, old, allowed)
   local out = copy(value)
   out.native = nil

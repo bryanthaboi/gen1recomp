@@ -1,6 +1,7 @@
 -- Notes who has been met: the species, and for the Pokédex pages the sexes and
 -- the forms in the order they were seen (Pokedex_SetMonSeenFlag).
 local Language = require("src.core.game4.dex.Language")
+local Species = require("src.core.game4.Species")
 local Seen = {}
 local shapes={[201]=true,[386]=true,[412]=true,[413]=true,[422]=true,[423]=true,[479]=true,[487]=true,[492]=true}
 
@@ -16,7 +17,7 @@ end
 -- a sex counts as male, as in the original. Spinda keeps the spots of the
 -- first one that was met.
 function Seen.see(p,mon)
-  local id=tostring(mon.species)
+  local id=Species.key(mon.species)
   p.seen=p.seen or {}
   if mon.species==327 and not p.seen[id] then p.spinda=mon.pid end
   p.seen[id]=true
@@ -29,8 +30,8 @@ end
 function Seen.catch(p,mon)
   Seen.see(p,mon)
   p.caught=p.caught or {}
-  p.caught[tostring(mon.species)]=true
-  if mon.language then Language.note(p,mon.species,mon.language) end
+  p.caught[Species.key(mon.species)]=true
+  if mon.language then Language.note(p,Species.page(mon.species),mon.language) end
   if mon.species==201 then add(p,"caughtForms","201",mon.form or 0,28) end
 end
 

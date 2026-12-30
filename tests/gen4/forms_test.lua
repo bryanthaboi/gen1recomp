@@ -164,9 +164,9 @@ for _=1,400 do
   Animation.advance(b,1/30)
 end
 T.eq(most,8,"blocks of 16 dots")
-T.eq((Animation.look(b,m)),1421,"it has changed")
+T.eq((Animation.look(b,m)),10421,"it has changed")
 T.same(heard,{1980,1984},"with two sounds")
-local pixels=Portrait.decode(cart,1421,false,false)
+local pixels=Portrait.decode(cart,10421,false,false)
 local coarse=Portrait.blocks(pixels,16)
 T.eq(#coarse,#pixels,"a picture in blocks")
 T.eq(coarse:sub(4*(80*17+18)+1,4*(80*17+18)+4),pixels:sub(4*(80*16+16)+1,4*(80*16+16)+4),"of its own dots")

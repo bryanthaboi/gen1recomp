@@ -79,6 +79,7 @@ for id = 263, 269 do acts[id] = tree end
 
 -- The follower bank is in National Dex order with variant models inserted
 -- directly after their species.
+local Species = require("src.core.game4.Species")
 local followers = { 428 }
 for species = 1, 492 do
   followers[species + 1] = followers[species] + 1 + Forms.walkers(species)
@@ -86,6 +87,7 @@ end
 
 -- gender 1 is a woman, who has a model of her own in some species.
 function Actors.follower(species, form, gender)
+  species = Species.base(species)
   return followers[species] and followers[species] + Forms.walker(species, form, gender)
 end
 

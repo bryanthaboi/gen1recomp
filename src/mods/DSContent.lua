@@ -17,7 +17,7 @@ DSContent.KINDS = { pokemon = "species", moves = "move", items = "item", trainer
   type_chart = "matchup", growth_rates = "growth rate", text = "message", map_songs = "map", icons = "species",
   maps = "map", landmarks = "landmark", battle_anims = "move" }
 local FIELDS = {
-  pokemon = "id name dex index types baseStats catchRate baseExp growthRate level1Moves learnset evolutions "
+  pokemon = "id base name dex index types abilities friendship eggGroups baseStats catchRate baseExp growthRate level1Moves learnset evolutions "
     .. "tmhm spriteFront spriteBack dexEntry eggMoves genderRatio eggCycles itemCommon itemRare native",
   moves = "id name index type power accuracy pp effect category priority secondaryChance description native",
   items = { [4] = "id name index price machine tossable description effect native",
@@ -134,6 +134,7 @@ function Context:set(bank, index, text)
 end
 
 function DSContent.bind(data, game, generation)
+  require("src.core.game4.Species").reset()
   engine.schemas, engine.effects = require("src.mods.Schemas"), require("src.mods.UnifiedEffects")
   engine.spell = require("src.mods.UnifiedIds").spell
   engine.chart = require("src.core.game4.battle.Types").matchup
@@ -204,6 +205,8 @@ function DSContent.write(name)
     if not ctx then return end
     local base, cart = DSContent.at(name), ctx.game.cart
     local problems = {}
+    -- a mod whose entry failed leaves its species without a record
+    if ctx:codec()[name].drop then ctx:codec()[name].drop(ctx, nil, registry.ops) end
     for id in pairs(registry.ops) do
       local value, old = registry:get(id), base(target, id)
       if value and old and not equal(value, old) then
@@ -266,7 +269,14 @@ function DSContent.mutate(loader, name, mode, id, value, owner)
   if not ctx then DSContent.refuse("no cartridge is open") end
   local base, codec = DSContent.at(name)(target, id), ctx:codec()[name]
   ctx.content = loader.content
-  if mode == "register" and not (codec.open and base ~= nil) then
+  local fresh = mode == "register" and not base and codec.add ~= nil
+  if fresh then
+    expect(type(value) == "table", "expected record")
+    for _, key in ipairs(codec.required) do expect(value[key] ~= nil, name .. "." .. key .. " is required") end
+    value = codec.add(ctx, id, value)
+    ctx.records[name][id] = nil
+    base = DSContent.at(name)(target, id)
+  elseif mode == "register" and not (codec.open and base ~= nil) then
     if base then error(name .. " already registered: " .. id, 0) end
     DSContent.refuse("the cartridge has no room for new " .. name)
   end
@@ -287,10 +297,14 @@ function DSContent.mutate(loader, name, mode, id, value, owner)
     for _, key in ipairs(codec.required) do expect(value[key] ~= nil, name .. "." .. key .. " is required") end
   end
   loader:_journal(name)
-  registry:patchTransformed(id, source, owner, function(current, change)
+  local ok, reason = pcall(registry.patchTransformed, registry, id, source, owner, function(current, change)
     if mode ~= "patch" then current = base end
     return checked(ctx, name, id, base, merged(codec, current, change))
   end)
+  if not ok then
+    if fresh then codec.drop(ctx, id) end
+    error(reason, 0)
+  end
   return registry:get(id)
 end
 
