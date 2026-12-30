@@ -338,7 +338,7 @@ function TradeConvert.convert(args)
     mark("nickname", "carried")
   else
     if g2 == 3 then out.nickname = dsp.name end
-    if view.nickname and not (g2 > 3) and view.nickname ~= (g2 == 3 and dsp.name or nil) then
+    if view.nickname and g2 <= 3 and view.nickname ~= (g2 == 3 and dsp.name or nil) then
       mark("nickname", "changed", view.nickname, out.nickname)
     else
       mark("nickname", "carried")

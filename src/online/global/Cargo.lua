@@ -163,8 +163,6 @@ function Cargo:pack(mon)
   -- An implicit local origin would become the other player's edition.
   if record and self.gen == 4 and record.metGame == nil then
     record.metGame = require("src.import.gen4.Cart").gameVersionId(self.game.cart)
-  elseif record and self.gen == 5 and record.origin == nil then
-    record.origin = self.game.battle.data.cart.edition
   end
   return record
 end
