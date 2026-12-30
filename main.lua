@@ -790,7 +790,6 @@ function bootGame(version, cartId, opts)
     local Version = require("src.core.Version")
     local info = GameVersion.info()
     local name = info.displayName
-    if info.developmentLabel then name = name .. " - " .. info.developmentLabel end
     love.window.setTitle(Version.title(name .. " (Gen 1 Recompilation Project)"))
   end
   -- Gen 2: Gen 1 Game:load cannot consume a Gen 2 cache -- different generated

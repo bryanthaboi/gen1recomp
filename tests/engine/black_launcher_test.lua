@@ -26,7 +26,7 @@ local CacheFs = require("src.import.CacheFs")
 local Cart = require("src.import.gen5.Cart")
 local Fixture = require("tests.gen5._black_cache_fixture")
 T.eq(info.displayName,"Black","game title")
-T.eq(info.developmentLabel,"In development","development warning")
+T.check(info.beta,"beta tag")
 local function panel(imp)
   local lines,buttons = {},{}
   local wrap = Kit.textWrapped

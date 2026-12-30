@@ -35,16 +35,25 @@ SecretGames.HIDDEN = require("src.import.SecretGames").HIDDEN
 package.loaded["src.import.SecretGames"] = SecretGames
 SecretGames.rev = SecretGames.rev + 1
 local imp = newLauncher()
-check(listed(imp) == "red blue yellow gold silver crystal firered leafgreen ruby sapphire emerald heartgold",
-  "release: Gen 1 to 3 and one DS game are listed: " .. listed(imp))
+check(listed(imp) == "red blue yellow gold silver crystal firered leafgreen ruby sapphire emerald "
+  .. "heartgold soulsilver black white", "release: Gen 1 to 3 and four DS games are listed: " .. listed(imp))
 check(imp.tab == "red", "release: the launcher opens on the first game: " .. tostring(imp.tab))
 local rows = SecretGames.saves({ { version = "red" }, { version = "heartgold" },
   { version = "soulsilver" }, { version = "black" }, { version = "white" } })
-check(#rows == 2 and rows[1].version == "red" and rows[2].version == "heartgold",
-  "release: the Box lists the saves of listed games only")
+check(#rows == 5, "release: the Box lists the saves of every game")
 check(not SecretGames.anyLocked(), "release: a hidden game is not a locked one")
 check(SecretGames.shown({}, "white"), "release: outside the launcher nothing is hidden")
-check(GameVersion.VERSIONS.heartgold.beta == true, "the DS game carries the beta tag")
+for _, id in ipairs({ "heartgold", "soulsilver", "black", "white" }) do
+  check(GameVersion.VERSIONS[id].beta == true, id .. " carries the beta tag")
+end
+
+SecretGames.HIDDEN = { soulsilver = true, white = true }
+SecretGames.rev = SecretGames.rev + 1
+check(listed(newLauncher()) == "red blue yellow gold silver crystal firered leafgreen ruby sapphire emerald heartgold black",
+  "a hidden game is left out")
+rows = SecretGames.saves({ { version = "red" }, { version = "soulsilver" }, { version = "black" } })
+check(#rows == 2 and rows[1].version == "red" and rows[2].version == "black",
+  "the Box lists the saves of listed games only")
 
 SecretGames.HIDDEN = {}
 SecretGames.rev = SecretGames.rev + 1
