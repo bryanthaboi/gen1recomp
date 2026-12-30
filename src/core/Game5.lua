@@ -758,6 +758,7 @@ local function useMenu(g, choice, page)
     local result=require("src.core.game5.menu.TrainerCard").open(g,page)
     switchPage(g)
     if result=="close" then g:closeMenu() end
+    if result~="close" then return "menu" end
   elseif choice>=1 and choice<=3 then
     return require("src.core.game5.Apps").open(g,choice,switchPage)
   elseif choice==5 then

@@ -150,10 +150,7 @@ end
 -- The team of the first ending, save block 0x42.
 function Postgame.firstClear(p, now)
   local entry = snapshot(p, now)
-  if entry then
-    store(p).firstClear = entry
-    require("src.core.game5.CardData").famed(p)
-  end
+  if entry then store(p).firstClear = entry end
 end
 
 -- Snapshot the eligible Hall of Fame party after a verified postgame
@@ -172,6 +169,7 @@ function Postgame.recordHallOfFame(p, now)
   if nextNum > 65535 then return nil, "invalid" end
   entry.entry = nextNum
   log[#log + 1] = entry
+  require("src.core.game5.CardData").famed(p)
   require("src.core.game5.field.GateBoard").fame(p, now)
   while #log > Postgame.MAX_HOF do table.remove(log, 1) end
   return entry

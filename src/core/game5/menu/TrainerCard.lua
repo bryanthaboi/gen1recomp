@@ -165,8 +165,8 @@ local function flip(g)
   local s=g.service
   if not s.flip then return 1 end
   local t=frames(g,s.flip)
-  if t<=16 then return math.cos(math.pi/32*max(0,t)) end
-  return math.cos(math.pi/32*max(0,16-max(0,t-19)))
+  local turn=t<=16 and max(0,t) or max(0,16-max(0,t-19))
+  return max(1/32,math.cos(math.pi/32*turn))
 end
 
 local function ground(g,a)
@@ -226,7 +226,6 @@ function Card.draw(g)
     lg.scale(flip(g),1)
     lg.translate(-128,0)
   end
-  -- The card has its own colors behind clear ones.
   lg.setBlendMode("alpha","premultiplied")
   lg.draw(a.canvas)
   lg.setBlendMode("alpha")
