@@ -37,6 +37,7 @@ function Talks:prepare()
   self.talks = Client.new(Link.terminal(self.game), 5, self.game)
   self.gts = Gts.new(self.talks.terminal, self.cargo, "talk")
   local cargo, refusal = self.cargo, self.cargo.refusal
+  cargo.club = self.nested
   cargo.refusal = function(own, ref)
     local mon = own.adapter:listFor(ref)[ref.index]
     for _, one in ipairs(self.offered or {}) do if one.mon == mon then return "chosen" end end

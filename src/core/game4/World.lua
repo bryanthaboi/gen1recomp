@@ -413,8 +413,11 @@ local cliff = 20
 -- FieldSystem_CheckMapTransition tests the tile underfoot, not the tile
 -- ahead, for directional stairs and ladders. It is legal to stand there.
 local mats = {[98]="right", [99]="left", [100]="up", [101]="down"}
--- A cave mouth (111) is left the same way from inside, but has no arrow.
-local departure = {[94]="right", [95]="left", [60]="up", [61]="down", [111]="down"}
+-- src/field/field_control.c:532. The mouth of a gate or cave at the side
+-- (108, 109) and a cave mouth from inside (111) have no arrow.
+local mouths = {[108]="right", [109]="left", [111]="down"}
+local departure = {[94]="right", [95]="left", [60]="up", [61]="down"}
+for tile,dir in pairs(mouths) do departure[tile]=dir end
 for tile,dir in pairs(mats) do departure[tile]=dir end
 local arrival = {
   [60] = "down", [61] = "up", [62] = "up",
@@ -426,8 +429,7 @@ local arrival = {
 -- Doors, cave mouths, panels, escalators and holes act as soon as the player walks
 -- into them. The value is the way they lead, for warps that arrive on a
 -- plain tile. A warp record on any other tile is only an arrival point.
-local entrance = {[62]="down", [103]="down", [105]="up", [106]="right", [107]="left",
-  [108]="right", [109]="left", [110]="up"}
+local entrance = {[62]="down", [103]="down", [105]="up", [106]="right", [107]="left", [110]="up"}
 
 local panel, escalator = 103, 107
 -- A lift has no fixed way out. Its door leads to p.dynamicWarp.
@@ -440,15 +442,6 @@ local function warpAt(self, mapId, x, z)
   end
 end
 
--- A side entrance in a passage one tile wide, as in Mt. Silver Cave. There is
--- no tile to step out onto, so the player stands in it, walks past it, and
--- leaves by pressing against the wall.
-local function inPassage(self, mapId, x, z, kind)
-  if kind ~= 108 and kind ~= 109 then return false end
-  return not open(self, mapId, x + delta[arrival[kind]][1], z, false)
-    and open(self, mapId, x, z - 1, false) and open(self, mapId, x, z + 1, false)
-end
-
 -- A step looks for a trigger before a doorway (FieldSystem_ProcessStep). The
 -- one at the Power Plant asks whether there is power, and its warp record is
 -- only the way back out. The other like it, beside Elm's lab, leads where the
@@ -458,7 +451,6 @@ local function scripted(mapId, x, z) return mapId == 18 and x == 1423 and z == 1
 -- Whether someone can stop on a tile although a warp starts there.
 local function restful(self, mapId, x, z, kind)
   return not entrance[kind] or kind == panel or scripted(mapId, x, z) or not warpAt(self, mapId, x, z)
-    or inPassage(self, mapId, x, z, kind)
 end
 
 -- The gym's movable plate occupies the same nine tiles at both heights.
@@ -552,21 +544,19 @@ function World:warp(mapId, x, z, state)
   if not attr then return nil, "boundary" end
   local kind = self:tile(mapId,x,z)%256
   local leads = departure[kind] or entrance[kind]
-  local plain = not arrival[attr % 256] or inPassage(self, w.map, anchor.x, anchor.z, attr % 256)
+  local plain = not arrival[attr % 256]
   local dir = arrival[attr % 256] or leads
   -- This kind of escalator keeps the direction. It has only one open side.
   if attr % 256 == escalator then
     plain, dir = false, open(self, w.map, anchor.x + 1, anchor.z, false) and "right" or "left"
   end
-  -- The lab's side entrance faces the stairs, not an east-west gate.
-  if w.map == 60 and attr % 256 == 109 then dir = "down" end
   if not dir then return nil, "boundary" end
   -- PlaceOffWarpStairs starts one tile inside the stairwell. The first
   -- step ends on the paired landing itself, aligned with the map script.
   local side = attr%256==94 or attr%256==95
   -- Interior mats and plain tiles are themselves the destination. Only an exterior
   -- doorway (or stairs with a landing step) walks beyond its anchor.
-  local mat = plain or mats[attr%256] or attr%256==111
+  local mat = plain or mats[attr%256] or mouths[attr%256]
   local dx = (side or mat) and anchor.x or anchor.x + delta[dir][1]
   local dz = mat and anchor.z or anchor.z + delta[dir][2]
   -- Who stands behind a door is only settled on the way in: after the takeover
@@ -613,8 +603,7 @@ function World:step(mapId, x, z, dir, hasStarter, liftUp, state)
     if state and not ruled.y then ruled.y = self:height(ruled.map, ruled.x, ruled.z, state.y) end
     return ruled
   end
-  local exit = here and (departure[here%256]==dir
-    or entrance[here%256]==dir and inPassage(self,mapId,x,z,here%256))
+  local exit = here and departure[here%256]==dir
   if exit and warpAt(self,mapId,x,z) then return self:warp(mapId,x,z,state) end
   if not attr then
     -- The sea and forest between the maps are a wall, not a closed map.
@@ -650,7 +639,7 @@ function World:step(mapId, x, z, dir, hasStarter, liftUp, state)
   -- via the underfoot test on the next step.
   -- Nobody walks into a cave mouth from the rock above it.
   local above = y and attr < 0x8000 and math.abs(floor - y) >= cliff
-  if entrance[attr%256] and not above and not scripted(dest, tx, tz) and not inPassage(self, dest, tx, tz, attr%256) then
+  if entrance[attr%256] and not above and not scripted(dest, tx, tz) then
     local warp, reason = self:warp(dest, tx, tz, state)
     if warp or reason then return warp, reason end
   end

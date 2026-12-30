@@ -106,10 +106,11 @@ use [independent storage](mod-api-ds.md#persistence).
 - Not in an exported file: presents still waiting with the deliveryman, a saved Battle Video and
   the Battle Hall's records for each species. If the slot came from a `.sav`, what the port does
   not use, such as friend lists, stays as it was in that file.
-- **Save editor:** **Edit save** on a slot opens your party, Boxes, Bag, Pokédex and Trainer. Limits
-  follow the game's own rules, and **Save** waits until the game would accept the file. The
-  Events and Map pages of the older games are not there. Your Trainer ID and Secret ID can't be
-  changed, nor can your name if the slot came from a `.sav`.
+- **Save editor:** **Edit save** on a slot opens your party, Boxes, Bag, Events, Map, Pokédex and
+  Trainer. Limits follow the game's own rules, and **Save** waits until the game would accept the
+  file. Events nobody has named show their number. Map draws the walking grid, not the 3D scenery.
+  If you change your name, Trainer ID or Secret ID, the Pokémon you already own keep the old ones,
+  so they look the same.
 - The editor does not make a Pokémon look caught. In the originals a wild Pokémon's IVs, nature and
   shininess come from one number, so changing any of them is something legality checkers notice.
 
@@ -526,9 +527,8 @@ Picture and sound:
 - Light and outlines follow the DS's whole numbers at the field's normal size. The color that
   shines through an outline comes from the pixel beside it, not from what the DS drew below it, and
   the edges of slanted surfaces can be one pixel off. A zoomed view has smoother edges.
-- The camera at doors, gates, cave mouths and on slopes follows the DS. Some timings are approximate,
-  and leaving a gate to the side ends one tile further from it. Dark specks can show round the torches
-  of Blaine's Gym.
+- The camera at doors, gates, cave mouths and on slopes follows the DS. Some timings are approximate.
+  Dark specks can show round the torches of Blaine's Gym.
 - Instruments, cries and the fades between songs follow the DS. Sound effects have channels of their
   own, so they never cut off a note of the music as they can on a DS, and the DS's coarser 10-bit
   output is left out.

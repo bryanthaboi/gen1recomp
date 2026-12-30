@@ -227,7 +227,7 @@ if cart then
     {36,462,431,"up", 99,27,43, "down","north cave mouth"},
     {37,467,462,"up", 99,27,93, "down","south cave mouth"},
     {36,468,419,"up", 169,8,19, "down","Route 32 Center"},
-    {36,455,293,"left", 98,10,7, "right","Route 32 gate"},
+    {36,454,293,"left", 98,10,7, "right","Route 32 gate"},
     {169,13,17,"right", 170,13,10, "right","Center escalator"},
   }) do
     local map,x,z,dir,inside,ix,iz,out,name=unpack(link)
@@ -241,8 +241,8 @@ if cart then
   -- Azalea to Goldenrod.
   for _, link in ipairs({
     {37,448,470,"left", 74,447,470, "right","Azalea Town"},
-    {74,393,462,"left", 100,10,7, "right","Ilex Forest gate, east side"},
-    {100,1,7,"left", 117,14,80, "right","Ilex Forest"},
+    {74,392,462,"left", 100,10,7, "right","Ilex Forest gate, east side"},
+    {100,1,7,"left", 117,15,80, "right","Ilex Forest"},
     {74,405,472,"up", 136,7,11, "down","Azalea Gym"},
     {74,410,461,"up", 166,8,19, "down","Azalea Center"},
     {166,13,17,"right", 168,13,10, "right","Azalea Center escalator"},
@@ -264,9 +264,9 @@ if cart then
     {39,358,316,"down", 101,5,3, "up","Route 35 gate from the north"},
     {39,362,267,"up", 102,25,11, "down","National Park gate"},
     {102,25,3,"up", 96,40,86, "down","National Park, south"},
-    {96,74,39,"right", 104,1,7, "left","National Park, east"},
-    {40,375,237,"left", 104,10,7, "right","Route 36 from the park"},
-    {40,446,246,"right", 149,1,7, "left","Violet's Route 36 gate"},
+    {96,75,39,"right", 104,1,7, "left","National Park, east"},
+    {40,374,237,"left", 104,10,7, "right","Route 36 from the park"},
+    {40,447,246,"right", 149,1,7, "left","Violet's Route 36 gate"},
     {40,390,224,"up", 41,390,223, "down","Route 37"},
     {78,376,150,"up", 7,15,26, "down","Burned Tower"},
     {78,375,174,"up", 85,4,8, "down","Ecruteak house, west"},
@@ -329,7 +329,7 @@ if cart then
     {76,347,375,"up","Underground, south"}, {76,341,367,"up","Bill's house"},
     {76,373,363,"up","friendship house"}, {76,376,336,"up","northeast house"},
     {76,352,335,"up","Name Rater"}, {76,316,349,"up","Global Terminal"},
-    {78,359,166,"left","Route 38 gate"}, {78,414,175,"right","Route 42 gate"},
+    {78,358,166,"left","Route 38 gate"}, {78,415,175,"right","Route 42 gate"},
     {83,15,3,"right","Bell Tower path"}, {81,7,3,"up","Union Room"},
     {134,5,3,"up","Route 46"},
   }) do
