@@ -184,7 +184,13 @@ local function start(game, gen, mapId, tx, ty)
   game.tapWalk = {gen=gen, field=field, map=mapId, goal=goal, retries=0, idle=0}
 end
 
+local function enabled(game)
+  local options = game.options or (game.save and game.save.options)
+  return not options or options.tapToMove ~= false
+end
+
 function Walk.tap(game, gen, x, y)
+  if not enabled(game) then return end
   local v = game.tapView
   if not v then return end
   local tx, ty = View.pick(v, x, y)
@@ -203,6 +209,7 @@ end
 function Walk.update(game)
   local route = game.tapWalk
   if not route then return end
+  if not enabled(game) then game.tapWalk = nil; return end
   -- Only carry the destination over the specific continuous boundary
   -- we just stepped across. A warp or script still ends the walk.
   local cross = route.crossing

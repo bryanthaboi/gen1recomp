@@ -82,6 +82,11 @@ for _, p in ipairs(platforms) do
       end
       eq(indexOf(menu.view, "group.speed"), 1,
         version .. " " .. tag .. ": SPEED still leads")
+      eq(indexOf(menu.view, "tapToMove"), i+1, version .. " offers TAP TO MOVE below CONTROLS")
+      menu:focusRow("tapToMove")
+      menu.game.input.wasPressed = function(_, k) return k == "a" end
+      menu:update()
+      eq(menu.game.save.options.tapToMove, false, version .. " A disables tap movement")
     end
 
     for _, version in ipairs({ "gold", "silver", "crystal" }) do
@@ -102,6 +107,12 @@ for _, p in ipairs(platforms) do
         .. #firstPage .. " rows, CONTROLS at " .. tostring(i) .. ")")
       eq(firstPage[2] and firstPage[2].row.id, "controls",
         version .. " " .. tag .. ": CONTROLS second on the first page")
+      eq(indexOf(view, "tapToMove"), indexOf(view, "group.extras")+1,
+        version .. " offers TAP TO MOVE below EXTRAS")
+      menu:focusRow("tapToMove")
+      game.input.wasPressed = function(_, k) return k == "left" end
+      menu:update()
+      eq(game.options.tapToMove, false, version .. " left disables tap movement")
       menu.index = i or #view
       menu.scroll = 0
       menu:ensureVisible()
@@ -183,6 +194,12 @@ for _, p in ipairs(platforms) do
         for _ = 1, (i or #top.rows) - 1 do how.down(menu) end
         eq(top.index, i, version .. " " .. tag .. ": cursor reaches CONTROLS")
         eq(top.scroll, 0, version .. " " .. tag .. ": cursor on CONTROLS needs no scroll")
+        how.down(menu)
+        eq(top.rows[top.index].id, "tapToMove", version .. " offers TAP TO MOVE below CONTROLS")
+        menu.handleInput(gen3Input("right"))
+        eq(game.options.tapToMove, false, version .. " right disables tap movement")
+        menu.handleInput(gen3Input("a"))
+        eq(game.options.tapToMove, true, version .. " A enables tap movement")
         for _, id in ipairs({ "group.speed", "group.video", "group.graphics",
                               "group.audio", "group.battle", "group.extras",
                               "buttonMode", "mods" }) do
@@ -209,6 +226,30 @@ end
 local TouchControls = require("src.core.TouchControls")
 local Gen2Save = require("src.core.gen2.Save")
 local Game3 = require("src.core.Game3")
+
+for _, version in ipairs({"red", "crystal", "firered"}) do
+  local model = LauncherSettings.open({}, version)
+  local row = findRow(model, "TAP TO MOVE")
+  eq(row.value(), "ON", version .. " defaults to ON")
+  row.step(-1)
+  eq(model.opts.tapToMove, false, version .. " launcher edits the shared preference")
+  eq(row.value(), "OFF", version .. " launcher displays OFF")
+end
+for _, version in ipairs({"heartgold", "black"}) do
+  eq(findRow(LauncherSettings.open({}, version), "TAP TO MOVE"), nil,
+    version .. " does not use this movement setting")
+end
+
+local model = LauncherSettings.open({}, "red")
+findRow(model, "TAP TO MOVE").step(1)
+check(model.save(), "launcher saves the disabled preference")
+local gold = Gen2Save.loadOptions()
+eq(gold.tapToMove, false, "Gen 2 reads the launcher preference")
+gold.tapToMove = true
+check(Gen2Save.saveOptions(gold), "Gen 2 saves its change")
+local reopened = LauncherSettings.open({}, "firered")
+eq(reopened.opts.tapToMove, true, "Gen 3 sees the Gen 2 change")
+eq(reopened.opts.gold.tapToMove, nil, "no separate preference in the Gold block")
 
 local function same(a, b)
   if type(a) ~= "table" or type(b) ~= "table" then return a == b end

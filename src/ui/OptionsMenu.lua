@@ -596,6 +596,13 @@ local function buildRows(game)
       activate = function(g)
         require("src.ui.Screens").push(g, "BindingsMenu")
       end },
+    { id = "tapToMove", label = Strings("TAP TO MOVE"),
+      value = function(g) return Strings(g.save.options.tapToMove == false and "OFF" or "ON") end,
+      step = function(g)
+        local o = g.save.options
+        o.tapToMove = o.tapToMove == false
+        return true
+      end },
     { id = "dateFormat", label = Strings("DATE FORMAT"),
       value = function(g)
         return Strings(preferenceLabel(DATE_FORMATS, g.save.options.dateFormat))
@@ -758,7 +765,7 @@ local GROUPS = {
 -- The top level's order, groups and singles alike.  Anything not named here
 -- (a mod's row, the touch rows) keeps its flat position after these.
 local ORDER = {
-  "group.speed", "controls", "group.video", "group.graphics", "group.audio",
+  "group.speed", "controls", "tapToMove", "group.video", "group.graphics", "group.audio",
   "performance", "ruleset", "group.battle", "group.extras",
   "buttonMode", "irSave", "mods",
 }

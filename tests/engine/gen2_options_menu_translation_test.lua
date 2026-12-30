@@ -95,6 +95,7 @@ do
   Strings.load({
     strings = {
       ["CONTROLS"] = "COMMANDES",
+      ["TAP TO MOVE"] = "MOUVEMENT TACTILE",
       ["SPEED"] = "VITESSE",
       ["AUTO"] = "AUTO-FR",
       ["GEN 2"] = "GEN2-FR",
@@ -150,9 +151,23 @@ do
   local performance = menu:focusRow("performance")
   drawn = {}
   performance:drawPanel()
-  local performanceSlot = performance.index - performance.scroll
-  T.eq(drawnAt(VALUE_X, (3 + (performanceSlot - 1) * 2) * 8),
+  -- The root mixes two-line openers and three-line value rows.
+  local function focusedEntry(screen)
+    for _, entry in ipairs(screen:layout()) do
+      if entry.index == screen.index then return entry end
+    end
+  end
+  T.eq(drawnAt(VALUE_X, focusedEntry(performance).valueY * 8),
     "AUTO-FR", "a helper-produced PERFORMANCE value is translated")
+
+  local tap = menu:focusRow("tapToMove")
+  tap:cycle(tap:row(), 1)
+  drawn = {}
+  tap:drawPanel()
+  local entry = focusedEntry(tap)
+  T.eq(drawnAt(LABEL_X, entry.labelY * 8), "MOUVEMENT TACTILE",
+    "the tap setting has a translated label")
+  T.eq(drawnAt(VALUE_X, entry.valueY * 8), "SANS", "OFF is translated")
 
   local color = menu:focusRow("color")
   color.options.palette = ""

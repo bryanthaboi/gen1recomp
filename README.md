@@ -184,6 +184,10 @@ Tap beyond a one-way ledge to jump down and keep walking. If the destination
 is unreachable, your character stays on the near side of the ledge.
 A button press, dialogue, menu or battle ends the walk.
 
+**Options → Tap to Move** controls both touch and mouse movement across
+Generations 1–3. It defaults to **On**. Turning it off leaves the on-screen
+pad available. You can also change it in the launcher's **Game Options**.
+
 | Action | Keyboard          | Controller         |
 | ------ | ----------------- | ------------------ |
 | Move   | Arrow keys / WASD | D-pad / left stick |
