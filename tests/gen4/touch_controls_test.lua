@@ -207,7 +207,7 @@ local function cell(label)
 end
 local names={}
 for _,c in ipairs(Pad:hotbarItems()) do names[#names+1]=c.label end
-T.eq(table.concat(names,","),"ITEM 1,ITEM 2,SPEED,ZOOM,SCREENS","key bar")
+T.eq(table.concat(names,","),"ITEM 1,ITEM 2,SPEED,TILT,ZOOM,SCREENS","key bar")
 local function hot(label)
   if not Pad.hotbarOpen then press("hotbar"); lift("hotbar") end
   local c=assert(cell(label))
@@ -218,6 +218,8 @@ end
 local speed=game:logicSpeed()
 hot("SPEED")
 T.check(game:logicSpeed()~=speed,"SPEED")
+hot("TILT")
+T.eq(game.options.tilt,1,"TILT")
 hot("SCREENS")
 T.check(game.dualScreen and Save.loadOptions().dualScreen,"SCREENS")
 T.eq(next(Input.state) and Input:isDown("a"),false,"nothing stays held")

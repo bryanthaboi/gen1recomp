@@ -3,7 +3,6 @@ local Cells = require("src.import.gen5.Cells")
 local Font = require("src.core.game4.Font")
 local Profile = require("src.core.game4.Profile")
 local Game = require("src.core.Game4")
-local Options = require("src.core.game4.Options")
 local FieldMenu = require("src.core.game4.FieldMenu")
 
 local function word(n) return string.char(n%256,math.floor(n/256)) end
@@ -39,31 +38,39 @@ for _,bad in ipairs({{"dir","sideways"},{"sprite",600},{"map",99},{"starter",155
 end
 
 game.player,game.effect,game.audio = p,function() end,{}
-local settings = setmetatable({row=6,values={1,0,0,0,0,19,0}},Options)
-local menu = setmetatable({time=0,cursor=5,icons={[5]=true,[6]=true,[7]=true},options=settings}, FieldMenu)
+love=require("tests.love_stub")
+game.options=require("src.core.SaveData").defaultOptions()
+game.writeOptions=function() return true end
+game.dialogue={message=function(_,_,i) return "T"..i end}
+local menu = setmetatable({time=0,cursor=7,icons={[5]=true,[6]=true,[7]=true}}, FieldMenu)
 game.menu = menu
-game:action("right")
-T.eq(settings.values[6],0,"twenty frame types wrap")
-game:action("left")
 game:action("z")
-T.eq(settings.values[6],19,"A only works on the buttons")
-game:action("x")
-T.eq(p.settings[6],0,"quit discards changes")
-game:action("right")
-T.check(menu.options and settings.values[6]==19,"no key works while the button lights up")
-for _=1,20 do menu:update(1/60) end
-T.check(menu.options,"it goes dark in six steps, 30 a second")
-for _=1,4 do menu:update(1/60) end
-T.check(not menu.options,"and then the menu is back")
-menu.options = settings
-settings.values[7]=1
+local page = menu.recomp
+local function enter(id)
+  for i,row in ipairs(page:top().view) do if row.id==id then page:top().index=i end end
+  game:action("z")
+end
+enter("group.graphics")
 game:action("down")
-game:action("right")
-T.eq(settings.values[7],1,"QUIT is on the right")
+T.eq(page:top().view[2].id,"frameType","the frame type is with the graphics")
 game:action("left")
-game:action("z")
-for _=1,24 do menu:update(1/60) end
-T.eq(p.settings[6],19,"confirm commits changes")
+T.eq(p.settings[6],19,"twenty frame types wrap")
+game:action("right")
+T.eq(p.settings[6],0,"both ways")
+game:action("left")
+game:action("x")
+enter("group.audio")
+game:action("right")
+T.check(p.settings[4]==0 and game.audio.mono==false,"sound applies at once")
+game:action("x")
+game:action("x")
+game:action("right")
+T.check(menu.recomp==page and p.settings[6]==19,"no key works while it goes dark")
+for _=1,11 do menu:update(1/60) end
+T.check(menu.recomp,"it goes dark in six steps, 30 a second")
+for _=1,2 do menu:update(1/60) end
+T.check(not menu.recomp,"and then the menu is back")
+menu.cursor=5
 game:action("down")
 T.eq(menu.cursor,6,"navigate to save")
 

@@ -98,10 +98,10 @@ return function(game)
       end
       lower(124,118)
       U.wait(2)
-      assert(game.menu and game.menu.options,"Options did not open")
-      lower(212,180) -- Quit
+      assert(game.menu and game.menu.recomp,"Options did not open")
+      lower(212,180) -- Back
       U.wait(24)
-      assert(game.menu and not game.menu.options,"did not return to the field menu")
+      assert(game.menu and not game.menu.recomp,"did not return to the field menu")
     end
     local tx,tz
     for r=6,2,-1 do for _,c in ipairs({{r,0},{-r,0},{r,-1},{-r,-1},{2,-r},{-2,-r}}) do

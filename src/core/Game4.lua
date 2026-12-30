@@ -14,6 +14,7 @@ local DeferredWrite = require("src.core.DeferredWrite")
 local TouchControls = require("src.core.TouchControls")
 local Route = require("src.core.game4.field.Route")
 local Preferences = require("src.core.game4.Preferences")
+local Tilt = require("src.core.ds.Tilt")
 local Actors = require("src.core.game4.Actors")
 local World = require("src.core.game4.World")
 local Scene = require("src.core.game4.Scene")
@@ -199,6 +200,7 @@ function Game4:skinAction(action,pressed)
   elseif action=="fast_forward_toggle" then
     if pressed then self:_cycleSpeed(1) end
   elseif action=="cycle_zoom" and pressed then self:zoomStep()
+  elseif action=="cycle_tilt" and pressed then self:tiltStep()
   elseif action=="toggle_screens" and pressed then self:toggleScreens()
   elseif action=="item_1" and pressed then self.extraKey="y"
   elseif action=="item_2" and pressed then self.extraKey="u"
@@ -287,9 +289,20 @@ function Game4:_cycleSpeed(dir)
   self:writeOptions()
 end
 
+local function freeRoaming(self)
+  return not (self.title or self.battle or self.menu or self.dialog or self.choice or self.list
+      or self.namingScreen or self.pc or not self.player or (self.events and self.events.thread))
+end
+
+function Game4:tiltStep()
+  if not freeRoaming(self) then return end
+  shortcut(self,"Tilt  "..Tilt.cycle(self.options))
+  DeferredWrite.schedule("options",function() self:writeOptions() end)
+  return true
+end
+
 function Game4:zoomStep(dir)
-  if self.title or self.battle or self.menu or self.dialog or self.choice or self.list
-      or self.namingScreen or self.pc or not self.player or (self.events and self.events.thread) then return end
+  if not freeRoaming(self) then return end
   Preferences.zoom(self.options,dir)
   shortcut(self,"Zoom  "..require("src.render.Zoom").offsetLabel(self.options.zoom))
   DeferredWrite.schedule("options",function() self:writeOptions() end)
@@ -861,6 +874,7 @@ function Game4:update(dt)
   self.clock:update(dt,self.frameSpeed)
   self.audio:update(dt,true)
   DSPipelines.update(self,dt)
+  Tilt.update(dt)
 end
 
 local function escapeRope(game)
@@ -1047,7 +1061,7 @@ end
 
 function Game4:field()
   if (self.dualScreen or not self.menu or self.menu.overField) and not self.choice then
-    self.scene.zoom=Preferences.scale()
+    self.scene.zoom,self.scene.tilt=Preferences.scale(),Tilt.angle()
     local cast=self:cast()
     local m=self.motion
     local escalator=m and m.escalator and m:escalatorFrame()
@@ -1231,6 +1245,7 @@ function Game4:keypressed(key,isrepeat,scancode)
     if key=="u" then self.extraKey=key; return end
     local hot=Input.hotkeyKey(key,scancode)
     if hot=="1" or hot=="0" then return self:_cycleSpeed(hot=="1" and 1 or -1) end
+    if hot=="3" then return self:tiltStep() end
     if hot=="4" then return self:zoomStep() end
     if key=="-" or key=="kp-" then return self:zoomStep(-1) end
     if key=="=" or key=="+" or key=="kp+" then return self:zoomStep(1) end
@@ -1248,7 +1263,25 @@ function Game4:gamepadpressed(joystick,button)
   Input:padEventSeen(button)
   local action=not Input.captureArmed and Input:padAction(button,true)
   if action then return self:_cycleSpeed(action=="speedUp" and 1 or -1) end
+  if require("src.core.ds.Controls").tilts(self,button,self.selectHeld) then
+    self.selectHeld="used"
+    return
+  end
+  if not Input.captureArmed and Input.padBindings[button]=="select" and freeRoaming(self) then
+    self.selectHeld="alone"
+    return
+  end
   Input:gamepadpressed(joystick,button)
+end
+
+function Game4:gamepadreleased(joystick,button)
+  if self.selectHeld and Input.padBindings[button]=="select" then
+    local alone=self.selectHeld=="alone" and freeRoaming(self)
+    self.selectHeld=nil
+    if alone then self:action("select") end
+    return
+  end
+  Input:gamepadreleased(joystick,button)
 end
 
 function Game4:gamepadaxis(joystick,axis,value)
@@ -1285,7 +1318,7 @@ function Game4:joystickpressed(joystick,button)
   Input:joystickpressed(joystick,button)
 end
 
-for _, name in ipairs({"keyreleased","gamepadreleased","joystickreleased"}) do
+for _, name in ipairs({"keyreleased","joystickreleased"}) do
   Game4[name] = function(_, ...) Input[name](Input, ...) end
 end
 function Game4:joystickaxis(joystick,axis,value)

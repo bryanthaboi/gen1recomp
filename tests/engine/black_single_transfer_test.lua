@@ -6,6 +6,7 @@ local Donor=require("src.core.game5.offline.Donor")
 local Serializer=require("src.core.SaveSerializer")
 local view=require("src.core.game4.Preferences")
 local game=Game.new()
+game.text={get=function(_,_,i) return "T"..i end}
 game.input:init(true)
 game.mode,game.menu,game.audio="menu",{},{effect=function() end}
 game.player=require("src.core.game5.Profile").new()
@@ -34,11 +35,12 @@ for _,dual in ipairs({false,true}) do
   game:openRecomp()
   local menu=game.menu.recomp
   local root=menu:top()
+  for i,row in ipairs(root.view) do if row.id=="unova" then root.index=i end end
   if dual then
-    tap(40,180,true)
-    T.eq(menu:top(),root,"upper LCD does not select a shortcut")
+    tap(200,156,true)
+    T.eq(menu:top(),root,"upper LCD does not select a row")
   end
-  tap(40,180)
+  tap(200,156)
   local unova=menu:top()
   T.eq(unova.title,"UNOVA","accessories shortcut")
   tap(100,84)

@@ -22,7 +22,7 @@ again. Your save slots live separately under `saves/soulsilver/slot*.lua`.
 
 ## Playing
 
-Save from the field menu before quitting. Open **Esc → RECOMP → Controls**
+Save from the field menu before quitting. Open **Esc → Options → Controls**
 to change button bindings.
 
 | Shortcut | Action |
@@ -34,6 +34,7 @@ to change button bindings.
 | Tab or either Shift | Select, which switches views in menus and offers Save & Quit in the field |
 | Q / E or left / right Ctrl | DS L / R |
 | **1** / **0** or right / left trigger | Raise / lower game speed, including during the opening and intro |
+| **3** or controller Select + B | Cycle field tilt |
 | **4** | Cycle field zoom |
 | **−** / **=** or **+**, or mouse wheel | Zoom out / in |
 | **F3** | Toggle the frame profiler |
@@ -50,7 +51,7 @@ to music stay at normal speed. On a Mac, use **fn** with the function
 keys if they control system features.
 
 On touch devices, the **•••** bar has **Item 1**, **Item 2**, **Speed**,
-**Zoom** and **Screens**. Those buttons keep working if you rebind the
+**Tilt**, **Zoom** and **Screens**. Those buttons keep working if you rebind the
 corresponding keys.
 
 If the app stops responding, holding Esc + Return, left Alt + F4, or

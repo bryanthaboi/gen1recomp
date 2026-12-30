@@ -254,16 +254,20 @@ if rom and rom~="" then
   game.time,p.settings=0,{1,0,0,0,0,0}
   local frames={}
   game.hud.message=function(_,text,frame) frames[#frames+1]={text,frame} end
-  local options=require("src.core.game4.Options").new(game)
-  options:pointer(game,230,151)
-  options:draw(game)
+  menu.recomp=require("src.core.game4.Recomp").new(game)
+  local options=menu.recomp
+  for i,row in ipairs(options:top().view) do if row.id=="group.graphics" then options:top().index=i end end
+  options:action("z")
+  options:pointer(230,60)
+  options:draw()
   T.same(frames[1],{"WINDOW TYPE 2",1},"frame sample uses the preview text bank")
   game.time=2
-  options:draw(game)
+  options:draw()
   T.eq(#frames,1,"temporary preview clears")
   game.dualScreen,game.screen=true,dual.screen
-  options:draw(game)
+  options:draw()
   T.same(frames[2],frames[1],"upper display keeps the frame sample visible")
+  menu.recomp=nil
   local selected
   game.hud.yesNo=function(_,value) selected=value end
   game.dialog,game.prompt,game.pages,game.no="Test",true,{},true
@@ -285,12 +289,13 @@ if rom and rom~="" then
   menu:action(game,"x")
   game.dualScreen=false
   menu:pointer(game,124,162)
-  T.eq(menu.recomp:top().view[2].id,"zoom","direct camera row in Recomp")
+  T.eq(menu.recomp:top().view[1].id,"group.speed","RECOMP opens the options")
   menu:draw(game)
   menu:action(game,"z")
   menu:draw(game)
   menu:action(game,"x")
   menu:action(game,"x")
+  for _=1,14 do menu:update(1/60) end
   T.check(not menu.recomp,"return from Recomp")
   menu:draw(game)
   p.gearCard=2

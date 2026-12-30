@@ -2,6 +2,7 @@
 -- with the pointer hit tests below. The field uses a double-size depth buffer.
 local Art = require("src.core.game4.UiArt")
 local Preferences = require("src.core.game4.Preferences")
+local Tilt = require("src.core.ds.Tilt")
 local Route = require("src.core.game5.field.Route")
 local Buttons = require("src.core.game5.menu.Buttons")
 local Title = require("src.core.game5.menu.Title")
@@ -368,6 +369,7 @@ end
 
 local function world(g)
   if g.host.zoom~=nil then g.field.zoom=Preferences.scale() end
+  g.field.tilt=Tilt.angle()
   local motion=g.motion
   local t=motion and (1-motion.elapsed/motion.duration) or 0
   local scene=g.field:view()
@@ -421,7 +423,7 @@ local function application(g)
   local m,p=g.cover and g.cover.view or g.mode,g.player
   if g.menu.recomp then g.menu.recomp:draw()
   elseif m=="menu" or m=="field" and g.menu.closeAt then g.menu:draw(p,g.time)
-  elseif m=="options" then g.options:draw(p,g.time,g.dualScreen)
+  elseif m=="options" then g.optionsPage:draw()
   elseif m=="party" then
     g.battle:drawParty(p,g.cursor,g.time,g.partyPrompt or g.text:get(157,g.usingPotion and 13 or 9))
   elseif m=="services" then require("src.core.game5.menu.Services").draw(g)
@@ -461,7 +463,8 @@ local function screen(g,index)
     if index==1 then world(g) end
     return require("src.core.game5.SaveWindow").draw(g,index,frame,location)
   end
-  if m=="options" and index==1 then return g.options:drawTop(g.time) end
+  local page=g.menu.recomp or m=="options" and g.optionsPage
+  if page and index==1 then return require("src.core.game5.Recomp").drawTop(page) end
   if m=="party" and index==1 then return g.battle:drawPartyTop() end
   if m=="bag" and index then return require("src.core.game5.Bag").draw(g,index) end
   if m=="services" and g.service and g.service.screen and g.service.screen.over then
@@ -622,7 +625,6 @@ function View.tap(g,x,y)
     if g.dualScreen and g.player.cgear and not g.script and require("src.core.game5.menu.Gear").tap(g,x,y) then return end
     return g:press("start")
   elseif m=="menu" then return g:menuAction(g.menu:tap(x,y))
-  elseif m=="options" then return g:optionsAction(g.options:tap(x,y))
   elseif m=="words" then return g:acceptWords(g.words:tap(x,y))
   elseif m=="services" then return require("src.core.game5.menu.Services").tap(g,x,y)
   elseif m=="party" then

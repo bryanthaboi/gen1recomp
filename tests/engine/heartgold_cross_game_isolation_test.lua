@@ -215,7 +215,7 @@ do
       c.draw(hg)
       c.press("up")
       c.press("z")
-      local recompInk = c.draw(hg)
+      local recompInk = c.drawHgExtras(hg)
       check(recompInk:find("|ZOOM|", 1, true) ~= nil and not recompInk:find("RZOOM", 1, true) and not recompInk:find("CZOOM", 1, true),
         "S3 iOS: HG Recomp draws native ZOOM (not RZOOM/CZOOM): " .. recompInk)
       check(recompInk:find("|BACK", 1, true) ~= nil and not recompInk:find("RBACK", 1, true) and not recompInk:find("CBACK", 1, true),

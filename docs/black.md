@@ -268,15 +268,21 @@ touch, audio and graphics still need testing on each target platform.
 | Cancel | X or Backspace |
 | Open the field menu | Esc, C or controller X |
 | Open the Ready list | Y or controller Y |
-| Open RECOMP from the menu or Options | Tab |
+| Open Options from the field menu | Tab |
 | Switch between single and stacked screens | F6 |
 | Adjust speed | 0 and 1 |
+| Tilt the field camera (off, 15, 35 or 50) | 3, or Select + B on a controller |
 | Adjust field zoom | Scroll, − and +, or 4 to cycle |
 | Save or reload while idle in the field | F1 or F2 |
 
 Save before leaving through **Options → Launcher**. At the title, use
 Cancel to return to the launcher. Each DS game remembers its own screen
 layout and per-game audio volume overrides.
+
+**Options** has the groups of the other games, with Black's own settings among
+them: text speed in **Speed**, battle scene and style in **Battle Options** and
+sound in **Audio**. **Tilt** and **Zoom** are in **Extras**. A change applies
+at once. **RECOMP** opens the same screen.
 
 ## Saves and upgrades
 
@@ -397,7 +403,7 @@ Vs. Recorder have boxes of their own. The list is saved. Press **Select** on it 
 
 ## Offline tools and activities
 
-From the field menu or Options, press **Tab** (or select **RECOMP**) and
+From the field menu, open **Options** and
 choose **UNOVA** for offline tools backed by the imported cartridge:
 
 * **Mic Test** — checks generated puff input or a dropped short 16-bit

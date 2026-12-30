@@ -7,6 +7,7 @@ local Actors = require("src.core.game4.Actors")
 local Lighting = require("src.core.game4.field.Lighting")
 local Shading = require("src.core.game4.field.Shading")
 local Lens = require("src.core.game4.field.Lens")
+local Tilt = require("src.core.ds.Tilt")
 local Trail = require("src.core.game4.field.Trail")
 local FieldTextures = require("src.core.game4.field.FieldTextures")
 local Grass = require("src.core.game4.field.Grass")
@@ -47,6 +48,7 @@ local shader = [[
   uniform float nearClip;
   uniform float farClip;
   uniform bool raster;
+  uniform vec2 stand; // height and depth of the player
   vec4 position(mat4 transform_projection, vec4 p) {
     vec3 eye = vec3(turn.x * camera.y, camera.x, turn.y * camera.y);
     illumination = vec3(32.0);
@@ -60,6 +62,8 @@ local shader = [[
     vec3 d = billboard ? offset : w;
     float depth = d.z * camera.y + d.y * camera.x;
     float q = 1.0 - depth * camera.z;
+    front = billboard ? vec4(0.0) : vec4(screen, w.z - stand.y, w.y - stand.x);
+    frontQ = q;
     // Keep sprites facing the camera, but depth-test each row against
     // the upright plane through the feet. A single depth for the whole
     // texture lets the top of a wall behind an actor cut through its head.
@@ -652,18 +656,44 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   g.setShader(self.shader)
   local pitch = (65536 - camera.angle) * math.pi / 32768
   local sin, cos, inv = Lens.placed(camera)
-  self.shader:send("raster", zoom == 1 and roll == 0)
+  local near, back = camera.near, camera.far or far
+  local tilt = not (wide or self.shot or photo) and self.tilt or 0
+  local north, below, aside = 9*reach, 12*reach, 10*reach
+  local depth
+  if tilt > 0 then
+    local ahead, before, beside
+    local distance = inv > 0 and 1 / inv or camera.ortho.distance
+    depth = {near=near,far=back,distance=inv > 0 and distance or 0}
+    sin, cos, inv, ahead, before, beside = Tilt.lens(sin, cos, inv, zoom * (camera.zoom or 1) * focal, tilt)
+    pitch = math.atan2(sin, cos)
+    near = near / distance / inv
+    back = math.max(back, 1 / inv + ahead * cos + 256)
+    north, aside = math.max(north, ahead / 16), math.max(aside, beside / 16)
+    below = math.max(below, before / 16 + 6)
+    depth.toNear, depth.toFar, depth.toDistance = near, back, 1 / inv
+  end
+  local crisp = zoom == 1 and roll == 0 and tilt == 0
+  self.shader:send("raster", crisp)
   self.shader:send("camera", {sin, cos, inv})
   local yaw = (camera.yaw or 0) * math.pi / 32768
   local east, south = math.sin(yaw), math.cos(yaw)
   self.shader:send("turn", {east, south})
   -- The shader turns the models. Sprites are placed here.
   local function turned(dx, dz) return dx * south - dz * east, dx * east + dz * south end
-  self.view = {x=cx,y=cy,z=cz,sin=sin,cos=cos,inv=inv,near=camera.near,ground=y,
+  self.view = {x=cx,y=cy,z=cz,sin=sin,cos=cos,inv=inv,near=near,ground=y,tilted=tilt>0,
     rx=south,rz=-east,dark=unlit,
     scale=2 * zoom * (camera.zoom or 1) * lens, tall=tall}
-  self.shader:send("nearClip", camera.near)
-  if camera.far then self.shader:send("farClip", camera.far) end
+  local seen = tilt > 0 and hero
+  self.shader:send("seeThrough", seen and true or false)
+  if seen then
+    local hx, hz = turned(hero.x*16+8-cx, hero.z*16+8-cz)
+    local hy = (hero.y or self:height(map,hero.x,hero.z,hero.floor)) - cy
+    local q = 1 - inv * (hz*cos + hy*sin)
+    self.shader:send("stand", {hy, hz})
+    self.shader:send("sight", {hx/q, (hz*sin - hy*cos)/q - 11})
+  end
+  self.shader:send("nearClip", near)
+  self.shader:send("farClip", back)
   self.shader:send("billboard", false)
   local bind=Shading.bind(self.shader,entry,kind,self.edges)
   local translucent, flash={}
@@ -770,8 +800,8 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   local visible = {}
   -- Buildings hang over the edge of their 32-tile land cell. Violet Gym is
   -- on screen while its cell is still 14 tiles away, so look past the view.
-  for j = math.floor((z - 9*reach - overhang) / 32), math.floor((z + 12*reach + overhang) / 32) do
-    for i = math.floor((x - 10*reach - overhang) / 32), math.floor((x + 10*reach + overhang) / 32) do
+  for j = math.floor((z - north - overhang) / 32), math.floor((z + below + overhang) / 32) do
+    for i = math.floor((x - aside - overhang) / 32), math.floor((x + aside + overhang) / 32) do
       local cell = self.world:renderCell(map, i * 32, j * 32)
       if cell then
         local ox, oy, oz = origin(cell)
@@ -900,6 +930,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     effect(light, light.tick, light.x, light.y, light.z)
   end
   if cave and hero then
+    self.shader:send("seeThrough", false)
     local parts, size = spot(self, self.world.player or {}, time)
     local px, py, pz = hero.x*16+8-cx, (hero.y or self:height(map,hero.x,hero.z,hero.floor))-cy, hero.z*16+8-cz
     draw(parts, px*2/3, py*2/3 + sin/inv/3, pz*2/3 + cos/inv/3, nil, size)
@@ -912,7 +943,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   self.shader:send("sprite",flat)
   local function billboard(pose,dx,dy,bz,jump,size,alpha)
     local q=1-inv*(bz*cos+dy*sin)
-    if pass=="none" or q<=camera.near*inv or cos<=inv*bz then return end
+    if pass=="none" or q<=near*inv or cos<=inv*bz then return end
     local scale=1/q
     size=size or 1
     g.setColor(1,1,1,alpha or 1)
@@ -954,11 +985,11 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     owner = owner or a
     if not a.emote then self.emotes[owner] = nil end
     local dx, dz = turned(a.x * 16 + 8 - cx, a.z * 16 + 8 - cz)
-    if math.abs(dx) > 160*reach or math.abs(dz) > 176*reach then return end
+    if math.abs(dx) > math.max(160*reach, aside*16) or math.abs(dz) > math.max(176*reach, north*16) then return end
     -- y puts an actor in the air. floor only says which floor it walks on.
     local dy = (a.y or self:height(map, a.x, a.z, a.floor)) - cy
     local q = 1 - inv * (dz * cos + dy * sin)
-    if q <= camera.near * inv then return end
+    if q <= near * inv then return end
     local scale = 1 / q
     local sx, sy = dx * scale, (dz * sin - dy * cos) * scale
     local sprite = a.sprite
@@ -1064,6 +1095,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     if self.targets then g.setCanvas(self.targets[1]) end
     g.setDepthMode()
     self.shader:send("billboard",false)
+    self.shader:send("seeThrough",false)
     self.shader:send("offset",flash.offset)
     for _,part in ipairs(flash.parts) do
       bind(part.material,true,false)
@@ -1072,11 +1104,12 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
       g.draw(part.mesh)
     end
   end
-  if camera.far then self.shader:send("farClip", far) end
+  self.shader:send("farClip", far)
   self.shader:send("raster", false)
+  self.shader:send("seeThrough", false)
   g.pop()
   self:forget()
-  if self.edges and pass~="none" then Shading.finish(g,self.edges,self.targets[1],kind,map,dark,nil,mist,zoom==1 and roll==0) end
+  if self.edges and pass~="none" then Shading.finish(g,self.edges,self.targets[1],kind,map,dark,nil,mist,crisp,depth) end
   self.over = {map=map,time=time}
   if not pass then self:overlay() end
 end

@@ -8,9 +8,16 @@ local function usingPad(game)
   if game.touchControls then game.touchControls:noteGamepad() end
 end
 
+-- Select held and B tilt the field, as in the other games.
+function Controls.tilts(game,button,select)
+  return select and not Input.captureArmed
+    and require("src.core.GamepadMap").displayChordDigit(button)=="3" and game:tiltStep()==true
+end
+
 function Controls:gamepadpressed(joystick,button)
   usingPad(self)
   Input:padEventSeen(button)
+  if Controls.tilts(self,button,Input:isDown("select")) then return end
   local action=not Input.captureArmed and Input:padAction(button,true)
   if action then return self:_cycleSpeed(action=="speedUp" and 1 or -1) end
   Input:gamepadpressed(joystick,button)

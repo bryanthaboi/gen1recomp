@@ -191,16 +191,14 @@ L and R work in Gen 3, HeartGold and SoulSilver. X and Y are for the DS games.
 X opens the field menu. Y uses registered item 1 in HeartGold and SoulSilver,
 where `U` or R + Y uses item 2. In Black and White, Y opens the Ready list.
 
-Rebind any of these in-game under **OPTIONS > CONTROLS**. In
-[HeartGold](docs/heartgold.md#keys-and-buttons) and
-[SoulSilver](docs/soulsilver.md#playing), use **Esc → RECOMP → Controls**.
+Rebind any of these in-game under **OPTIONS > CONTROLS**.
 
 | Key       | What it does                                           |
 | --------- | ------------------------------------------------------ |
 | `-` / `=` | Zoom out / in (overworld; also mouse wheel)            |
 | `1` / `0` | GAME SPEED up / down (controller: R2 faster, L2 slower) |
 | `2`       | Cycle COLORS in Gen 1–3                                |
-| `3`       | Cycle TILT in the Gen 1–3 overworld                     |
+| `3`       | Cycle TILT (free-roam overworld; controller: Select + B) |
 | `4`       | Cycle ZOOM through every level (free-roam overworld)   |
 | `F1` / `F2` | Save / load in Gen 1–3, Black and White. In HeartGold and SoulSilver, save from the field menu and choose Continue at the title. |
 | `F3` | Toggle the frame profiler. In Black and White, export the last save as a cartridge `.sav` to `exports/black/` or `exports/white/`. |

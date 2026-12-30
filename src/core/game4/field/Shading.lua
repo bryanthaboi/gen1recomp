@@ -11,6 +11,8 @@ local vertex = [[
   uniform float lightMask;
   uniform float lightOn[4];
   varying vec3 illumination;
+  varying vec4 front;
+  varying float frontQ;
 
   // The DS works in whole numbers: normals and lights are cut to 1/512 once
   // they face the camera, and each product is cut again. A full channel
@@ -64,7 +66,13 @@ local pixel = [[
   uniform float alphaPass;
   uniform highp vec4 fieldUV; // normalized texture scale and translation
   uniform highp vec2 fieldSkew; // the rest of a texture that turns
+  varying highp vec4 front;
+  varying highp float frontQ;
+  uniform bool seeThrough;
+  uniform highp vec2 sight; // the middle of the player on the screen
   vec4 fieldPixel(vec4 color, Image tex, highp vec2 uv) {
+    if (seeThrough && front.z > 3.0 && front.w > 20.0
+        && length((front.xy / frontQ - sight) / vec2(25.0, 30.0)) < 0.8) discard;
     vec4 pixel = Texel(tex, uv * fieldUV.xy + uv.yx * fieldSkew + fieldUV.zw);
     pixel.a *= color.a;
     // The faintest DS texel, 1/31, still draws.
@@ -123,6 +131,18 @@ local outline = [[
   uniform float mistTable[34]; // the first and last entries stand twice
   uniform vec3 mistColor;
   uniform highp vec2 mistRange; // offset and step of the 15-bit depth
+  uniform bool tilted;
+  uniform highp vec3 tiltLens; // near, far and distance of the tilted camera
+  uniform highp vec3 ownLens; // the same for the camera of the map
+
+  // The depth that a tilted pixel would have with the camera of the map.
+  highp float untilt(highp float z) {
+    highp float n = tiltLens.x, f = tiltLens.y;
+    highp float off = f*n / (f - z/65535.0*(f - n)) - tiltLens.z;
+    if (ownLens.z == 0.0) return 65535.0 * clamp(0.5 + off/2048.0, 0.0, 1.0);
+    n = ownLens.x; f = ownLens.y;
+    return 65535.0 * clamp(f*(off + ownLens.z - n) / ((f - n)*max(n, off + ownLens.z)), 0.0, 1.0);
+  }
 
   vec3 six(vec3 five) { return five * 2.0 + step(vec3(0.5), five); }
 
@@ -130,7 +150,9 @@ local outline = [[
   vec3 fogged(vec3 rgb, vec2 uv) {
     if (!mist || Texel(fog, uv).r < 0.5) return rgb;
     highp vec2 z = floor(Texel(ids, uv).gb * 255.0 + 0.5);
-    highp float at = clamp((floor((z.x*256.0 + z.y) / 2.0) - mistRange.x) / mistRange.y, 0.0, 32.0);
+    highp float deep = z.x*256.0 + z.y;
+    if (tilted) deep = untilt(deep);
+    highp float at = clamp((floor(deep / 2.0) - mistRange.x) / mistRange.y, 0.0, 32.0);
     float density = mistTable[33];
     for (int i = 0; i < 32; i++)
       if (int(at) == i) density = mix(mistTable[i], mistTable[i+1], at - float(i));
@@ -239,11 +261,16 @@ end
 -- AreaDataManager_Load and the special edge color table in Violet Gym.
 local gray, black = {4,4,4}, {0,0,0}
 local gym = {black, {9,9,9}, {16,11,4}, {20,28,31}}
-function Shading.finish(g, edges, colors, kind, map, dark, ink, mist, raster)
+function Shading.finish(g, edges, colors, kind, map, dark, ink, mist, raster, depth)
   edges:send("quantize", kind~=nil)
   edges:send("dark", dark or false)
   edges:send("raster", raster or false)
   send(edges, mist)
+  edges:send("tilted", depth ~= nil)
+  if depth then
+    edges:send("tiltLens", {depth.toNear, depth.toFar, depth.toDistance})
+    edges:send("ownLens", {depth.near, depth.far, depth.distance})
+  end
   if ink then edges:send("ink", unpack(ink))
   elseif map==135 then edges:send("ink", unpack(gym))
   else edges:send("ink", kind==0 and black or gray, gray, gray, gray) end

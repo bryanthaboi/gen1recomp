@@ -3,6 +3,7 @@
 -- and collision, including the trashed version of the player's room.
 local Maps = require("src.core.game5.field.Maps")
 local Rails = require("src.core.game5.field.Rails")
+local Tilt = require("src.core.ds.Tilt")
 local Binary = require("src.import.gen5.Binary")
 local CasteliaGates = require("src.core.game5.field.CasteliaGates")
 local BlackCity = require("src.core.game5.field.BlackCity")
@@ -254,7 +255,10 @@ function Field:camera(p,x,y)
   end
   x,y=self:confine(p,x,y)
   local lens=self:preset(p)
-  return x,y+lens.shift,lens.scale*(self.zoom or 1),lens.sine,lens.cosine,1/lens.ground
+  local scale,sine,cosine,inv=lens.scale*(self.zoom or 1),lens.sine,lens.cosine,1/lens.ground
+  local ground
+  if (self.tilt or 0)>0 then sine,cosine,inv,ground=Tilt.ground(sine,cosine,inv,scale,self.tilt) end
+  return x,y+lens.shift,scale,sine,cosine,inv,ground
 end
 
 -- Match the actor projection in the scene shader for touch controls.

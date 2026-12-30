@@ -138,13 +138,12 @@ return function(game)
   end
   function scenes.options()
     local menu=require("src.core.game4.FieldMenu").new(game)
-    game.menu,menu.options=menu,require("src.core.game4.Options").new(game)
+    game.menu,menu.recomp=menu,require("src.core.game4.Recomp").new(game)
     run(3) take() run(10)
-    shot("up",10)
-    game:keypressed("z") run(4) take() run(6) take() run(5) take()
-    game:keyreleased("z")
+    game:keypressed("x") run(4) take() run(6) take() run(5) take()
+    game:keyreleased("x")
     run(20)
-    assert(not menu.options,"Options is still there")
+    assert(not menu.recomp,"Options is still there")
     game.menu=nil
   end
   function scenes.title(two)

@@ -131,7 +131,7 @@ game:mousepressed(wx,wy,1)
 T.check(game.menu==panel and not game.route,"a script's field panel stays open")
 local menu=setmetatable({icons={}},Menu)
 game.menu,game.fieldPanel=menu,nil
-for _,name in ipairs({"panel","options","recomp","saving"}) do
+for _,name in ipairs({"panel","recomp","saving"}) do
   menu[name]={}
   game:mousepressed(wx,wy,1)
   T.check(game.menu==menu and menu[name] and not game.route,"map taps leave "..name.." alone")

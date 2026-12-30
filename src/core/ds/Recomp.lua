@@ -1,28 +1,42 @@
--- Shared DS controller for the Gen1Recomp options, shader and binding pages.
--- Each game supplies its own cartridge graphics, sounds and display settings.
+-- The OPTIONS screen of the DS games, grouped by src/ui/OptionsMenu.lua.
 local OptionsMenu = require("src.ui.OptionsMenu")
 local Bindings = require("src.ui.BindingsMenu")
 local ChoiceBox = require("src.ui.ChoiceBox")
 local Strings = require("src.core.Strings")
 local Input = require("src.core.Input")
 local Preferences = require("src.core.game4.Preferences")
+local Tilt = require("src.core.ds.Tilt")
 local DSScreens = require("src.mods.DSScreens")
 local Recomp = {}
 Recomp.__index = Recomp
 
--- Keep cartridge options such as battle style and text speed in their own
--- app and save slot. Only show rows the DS game can apply while running.
 local supported = {
   speedOverworld=true, speedBattle=true, speedMenu=true, controls=true,
   videoMode=true, orientation=true, faithfulRes=true, screenPos=true,
   fpsCap=true, vsync=true, logicClock=true, performance=true,
-  uiLetterbox=true, shaderfx=true, shaderfx2=true, zoom=true,
+  uiLetterbox=true, shaderfx=true, shaderfx2=true, tilt=true, zoom=true,
   touchControls=true, haptics=true, hotbar=true,
 }
 
+-- A cartridge setting, kept in the save and not in options.lua.
+function Recomp.choice(id,label,choices,get,set)
+  return {
+    id=id, label=label, choices=choices, get=get, set=set,
+    value=function() return choices[get()] end,
+    step=function(_,dir) set((get()-1+dir)%#choices+1) end,
+  }
+end
+
+local function place(list,row,before)
+  for i,other in ipairs(list) do
+    if other.id==before then return table.insert(list,i,row) end
+  end
+  list[#list+1]=row
+end
+
 local function portRows(self,rows)
   local game,options,skin = self.game,self.options,self.skin
-  local audio = require("src.import.LauncherSettings").audioRows(options,skin.generation)
+  local audio = require("src.import.LauncherSettings").audioRows(options,skin.generation,game.version)
   local list = {}
   for _,row in ipairs(rows) do
     local id = row.id
@@ -40,6 +54,11 @@ local function portRows(self,rows)
         Preferences.zoom(options,dir,true)
         return true
       end
+    elseif id=="tilt" then
+      row.step = function(_,dir)
+        Tilt.step(options,dir)
+        return true
+      end
     elseif id=="controls" then
       row.value = function() return Strings("%d OPTIONS",#Bindings.DS_BUTTONS) end
       row.activate = function(host)
@@ -48,6 +67,21 @@ local function portRows(self,rows)
     end
     if mixer or supported[id] or id:find("^pipeline:") then list[#list+1]=row end
   end
+  local own = skin.rows(game)
+  place(list,own.textSpeed,"speedOverworld")
+  place(list,own.sound,"musicVol")
+  if own.frameType then place(list,own.frameType,"shaderfx") end
+  for _,id in ipairs({"battleScene","battleStyle","buttonMode","irSave"}) do
+    if own[id] then list[#list+1]=own[id] end
+  end
+  place(list,{
+    id="dualScreen", label=Strings("SCREENS"),
+    value=function() return game.dualScreen and Strings("DUAL") or Strings("SINGLE") end,
+    step=function()
+      skin.toggleScreens(game)
+      return true
+    end,
+  },"videoMode")
   return list
 end
 
@@ -56,7 +90,7 @@ local function rows(page)
 end
 
 function Recomp.new(game,options,skin)
-  local self=setmetatable({game=game,options=options,skin=skin,pages={}},Recomp)
+  local self=setmetatable({game=game,options=options,skin=skin,pages={},tick=0},Recomp)
   local host={
     stack=self, save={options=options}, options=options,
     input={wasPressed=function(_,key) return self.key==key end, isDown=function() return false end},
@@ -67,23 +101,9 @@ function Recomp.new(game,options,skin)
     end,
   }
   local root=OptionsMenu.new(host,{adaptRows=function(list) return DSScreens.optionRows(game,portRows(self,list)) end})
-  -- Zoom is the one supported Extras row. Keep it next to Speed so both
-  -- controls are on the first page even in a six-row layout.
-  for i,row in ipairs(root.view) do
-    if row.id=="group.extras" then table.remove(root.view,i); break end
-  end
-  for _,row in ipairs(root.rows) do
-    if row.id=="zoom" then table.insert(root.view,2,row); break end
-  end
-  table.insert(root.view,3,{
-    id="dualScreen", label="SCREENS",
-    value=function() return game.dualScreen and "DUAL" or "SINGLE" end,
-    step=function()
-      skin.toggleScreens(game)
-      return true
-    end,
-  })
-  DSScreens.addRows(game,root.view,game.mode=="menu" and game.menu.extra or nil,function() game:closeMenu() end)
+  root.title=skin.title(game)
+  skin.finish(game,self,root.view)
+  DSScreens.addRows(game,root.view,skin.extra(game),function() skin.leave(game) end)
   self:push(root)
   return self
 end
@@ -103,13 +123,22 @@ function Recomp:push(page)
 end
 
 function Recomp:pop()
+  if #self.pages==1 then
+    if self.skin.fade then self.leaving=self.tick else self.skin.closed(self.game) end
+    return
+  end
   self.pages[#self.pages]=nil
-  if #self.pages==0 then self.game.menu.recomp=nil end
+end
+
+function Recomp:update(dt)
+  self.tick=self.tick+dt*60
+  if self.leaving and self.tick-self.leaving>=self.skin.fade then self.skin.closed(self.game) end
 end
 
 -- Controls capture consumes raw events on release. Drain it before normal
 -- field input so the new key can't activate another row in the same step.
 function Recomp:captureInput()
+  if self.leaving then return false end
   local p=self:top()
   if p.capture then
     if Input.captureArmed then p:drainCapture() else p:endCapture() end
@@ -124,8 +153,10 @@ end
 
 local buttons={z="a",x="b",escape="start"}
 function Recomp:action(key)
+  if self.leaving then return end
   local p=self:top()
   if p.capture then return p:endCapture() end
+  if p==self.pages[1] and self.skin.press and self.skin.press(self,key) then return end
   if key=="select" and p.shortcut then
     p.shortcut()
     return self.skin.sound(self.game,key)
@@ -144,8 +175,10 @@ local function first(p)
 end
 
 function Recomp:pointer(x,y)
+  if self.leaving then return end
   local p=self:top()
   if p.capture then return p:endCapture() end
+  if p==self.pages[1] and self.skin.tap and self.skin.tap(self,x,y) then return end
   if p.labels then
     if x>=208 and y>=80 and y<144 then
       p.index=y<112 and 1 or 2
@@ -155,13 +188,19 @@ function Recomp:pointer(x,y)
     if x>=184 then return self:action("x") end
     if x>=112 and #rows(p)>6 then
       p.index=first(p)+5>=#rows(p) and 1 or math.min(#rows(p),first(p)+11)
-    elseif x<112 and (p.onSelectKey or p.shortcut) then self:action("select") end
+    elseif x<112 and p.onSelectKey then self:action("select") end
   elseif y>=24 then
     local index=first(p)+math.floor(y/24)-1
     local row=rows(p)[index]
     if row then
       p.index=index
-      self:action((row.step or row.param) and x<180 and "left" or "z")
+      local choice=row.choices and self.skin.pick(row,x)
+      if choice then
+        row.set(choice)
+        self.skin.sound(self.game,"z")
+      elseif not row.choices then
+        self:action((row.step or row.param) and x<180 and "left" or "z")
+      end
     end
   end
 end

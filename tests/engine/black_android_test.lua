@@ -7,6 +7,7 @@ local pad=require("src.core.TouchControls")
 local view=require("src.core.game4.Preferences")
 local fs=love.filesystem
 local game=Game.new()
+game.text={get=function(_,_,i) return "T"..i end}
 game.menu,game.audio,game.player={},{effect=function() end,pause=function() end},{}
 game.input:init(true)
 game.touchControls=pad

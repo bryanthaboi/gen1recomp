@@ -3,6 +3,7 @@
 local GameVersion = require("src.core.GameVersion")
 local Input = require("src.core.Input")
 local Preferences = require("src.core.game4.Preferences")
+local Tilt = require("src.core.ds.Tilt")
 local TouchControls = require("src.core.TouchControls")
 local GameSpeed = require("src.core.GameSpeed")
 local FixedStep = require("src.core.FixedStep")
@@ -764,15 +765,14 @@ local function useMenu(g, choice, page)
     return require("src.core.game5.Apps").open(g,choice,switchPage,page)
   elseif choice==5 then
     g.mode = "options"
-    g.options:begin(p)
+    g.menu.recomp=require("src.core.game5.Recomp").new(g)
+    g.optionsPage=g.menu.recomp
     local action = coroutine.yield()
     switchPage(g)
+    g.optionsPage=nil
     if action=="field" then g:closeMenu() end
-    g.audio.mono = p.mono
     if action~="field" and action~="launcher" then return "menu" end
-    if action=="launcher" and g:ask("Return to the launcher? Unsaved progress will be lost.",true) then
-      g:leave()
-    end
+    if action=="launcher" then g:askLauncher() end
   end
 end
 
@@ -822,8 +822,8 @@ function Game5:openRecomp()
   self.audio:effect(1356)
 end
 
-function Game5:optionsAction(action)
-  if action then self:resume(action) end
+function Game5:askLauncher()
+  if self:ask("Return to the launcher? Unsaved progress will be lost.",true) then self:leave() end
 end
 
 local function restore(g)
@@ -877,7 +877,7 @@ function Game5:press(key)
   if self.menu.recomp then
     return self.menu.recomp:action(({a="z",b="x",start="escape"})[key] or key)
   end
-  if key=="select" and (m=="menu" or m=="options" and not self.options.ask) then
+  if key=="select" and m=="menu" then
     return self:openRecomp()
   end
   if self.motion then
@@ -956,7 +956,6 @@ function Game5:press(key)
       self.menu.openAt,self.menu.closeAt=self.time,nil
     end
   elseif m=="menu" then self:menuAction(self.menu:press(key))
-  elseif m=="options" then self:optionsAction(self.options:press(key))
   elseif m=="party" or m=="bag" or m=="services" then
     return require("src.core.game5.Apps").press(self,key)
   elseif m=="battle" then
@@ -981,6 +980,7 @@ function Game5:update(dt)
   if not self.done then
     self.audio:update(dt,true)
     DSPipelines.update(self,dt)
+    Tilt.update(dt)
   end
 end
 
@@ -1267,6 +1267,12 @@ end
 function Game5:mousepressed(x,y,button,istouch)
   if button==1 and not istouch then self:pointer(x,y) end
 end
+function Game5:tiltStep()
+  if self.mode~="field" or self.script then return end
+  self:notice("Tilt   "..Tilt.cycle(self.host))
+  DeferredWrite.schedule("options",function() self:writeOptions() end)
+  return true
+end
 function Game5:zoomStep(dir)
   if self.mode~="field" or self.script then return end
   Preferences.zoom(self.host,dir)
@@ -1295,6 +1301,7 @@ function Game5:keypressed(key,isrepeat)
     if hot=="1" or hot=="0" then
       return self:_cycleSpeed(hot=="1" and 1 or -1)
     end
+    if hot=="3" then return self:tiltStep() end
     if hot=="4" then return self:zoomStep() end
     if key=="-" or key=="kp-" then return self:zoomStep(-1) end
     if key=="=" or key=="+" or key=="kp+" then return self:zoomStep(1) end

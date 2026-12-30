@@ -41,7 +41,8 @@ local shader = [[
   uniform float raise;
   uniform vec2 scroll;
   uniform bool shadow;
-  uniform bool cutaway;
+  uniform float cutaway;
+  uniform vec3 own;
   uniform vec3 hero;
   uniform float coverage;
   uniform vec3 light;
@@ -57,6 +58,7 @@ local shader = [[
   uniform float lamp;
   varying vec2 view;
   varying float reach;
+  varying float haze;
   varying vec4 foreground;
   varying vec3 shine;
   #ifdef VERTEX
@@ -86,6 +88,7 @@ local shader = [[
     float q = 1.0 - d * camera.z;
     vec2 screen = vec2(w.x, w.z*camera.x - w.y*camera.y);
     reach = q/camera.z;
+    haze = (1.0 - dot(w.yz, own.xy) * own.z)/own.z;
     foreground = vec4(screen,w.z,w.y);
     // Keep sprites facing the viewer while testing each scanline against
     // the space above their feet. Grass and walls can hide their lower half.
@@ -105,7 +108,7 @@ local shader = [[
   vec4 effect(vec4 tint, Image tex, vec2 uv, vec2 pixel) {
     // Cut back a roof between the camera and the player's head. Keep
     // the floor, horizon, sprites and geometry behind the player intact.
-    if (cutaway && !actor && foreground.z > hero.z+3.0 && foreground.w > hero.y+4.0) {
+    if (cutaway > 0.0 && !actor && foreground.z > hero.z+3.0 && foreground.w > hero.y+cutaway) {
       float near = 1.0 - (hero.y*camera.x+hero.z*camera.y)*camera.z;
       vec2 center = vec2(hero.x, hero.z*camera.x-hero.y*camera.y);
       vec2 away = foreground.xy*near/(reach*camera.z)-center;
@@ -130,7 +133,7 @@ local shader = [[
     // a/0/6/0 record 0 sets a near plane of 1 and a far plane of 1024.
     // Overlay 21 0x021a01d8 fills the fog table in steps of four.
     if (fogRange.y > 0.0) {
-      float depth = 32767.0*1024.0/1023.0*(1.0-1.0/max(1.0,reach));
+      float depth = 32767.0*1024.0/1023.0*(1.0-1.0/max(1.0,haze));
       float entry = clamp((depth-fogRange.x)/fogRange.y-1.0, 0.0, 31.0);
       c.rgb = mix(c.rgb, fogColor, entry*4.0/128.0);
     }
@@ -487,7 +490,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     playerX,playerY,elevation=require("src.core.game5.field.Moves").position(self.field.fall,time)
   end
   heroLift=heroLift+Dive.lift(self.field,time)
-  local x,y,scale,s,c,inv = self.field:camera(p,playerX,playerY)
+  local x,y,scale,s,c,inv,ground = self.field:camera(p,playerX,playerY)
   local wheel=p.map=="zone:64" and self.field.wheelScene
   local lifts=(zone.id==97 or zone.id==98) and require("src.core.game5.field.Lifts")
   local cam
@@ -496,12 +499,15 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       or lifts.ground(self.field,p,playerX,playerY)
   elseif wheel then
     x,y,scale,s,c,inv,elevation=Wheel.camera(wheel,time)
+    ground=nil
   elseif RailCamera.uses(p) then
     cam=RailCamera.frame(self.field,p,motion,player,time)
     if not cam then return end
-    x,y,scale,s,c,inv=cam.x,cam.z,cam.k,cam.s,cam.c,cam.inv
+    x,y,scale,s,c,inv,ground=cam.x,cam.z,cam.k,cam.s,cam.c,cam.inv,cam.ground
     elevation=cam.y*16
   end
+  local tilted=ground~=nil
+  local own=ground and ground.own or {s,c,inv}
   local rx,rz=cam and cam.rx or 1,cam and cam.rz or 0
   local close,raised=self.field.gateCamera,0
   if close and close.axis and close.map==p.map then
@@ -524,9 +530,14 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   g.setShader(shader)
   shader:send("camera",{s,c,inv})
   shader:send("rightAxis",{rx,rz})
-  shader:send("cutaway",cam~=nil or p.map=="zone:155" or zone.id==97 or zone.id==108 or TowerView.cutaway(p))
-  local hx,hz=cam and cam.heroX or 0,cam and cam.heroZ or 0
-  shader:send("hero",{hx*rx+hz*rz,cam and cam.heroY or 0,hz*rx-hx*rz})
+  local roofed=cam~=nil or p.map=="zone:155" or zone.id==97 or zone.id==108 or TowerView.cutaway(p)
+  local hx,hy,hz=cam and cam.heroX or 0,cam and cam.heroY or 0,cam and cam.heroZ or 0
+  if tilted and not cam and not wheel then
+    hx,hy,hz=(playerX-x)*16,heroLift-raised,(playerY-y)*16
+  end
+  shader:send("cutaway",roofed and 4 or tilted and not wheel and 20 or 0)
+  shader:send("own",own)
+  shader:send("hero",{hx*rx+hz*rz,hy,hz*rx-hx*rz})
   shader:send("actor",false)
   shader:send("shadow",false)
   shader:send("coverage",0)
@@ -648,9 +659,14 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
     end
   end
   local reach = math.min(3,math.max(1,1/(self.field.zoom or 1)))
-  local whole=cam or single or c>0.75 and zone.matrix.width*zone.matrix.height<=12
-  for cy=whole and 0 or floor((y-14*reach)/32),whole and zone.matrix.height-1 or floor((y+13*reach)/32) do
-    for cx=whole and 0 or floor((x-12*reach)/32),whole and zone.matrix.width-1 or floor((x+12*reach)/32) do
+  local north,south,aside=14*reach,13*reach,12*reach
+  if tilted then
+    north,south=math.max(north,ground.ahead/16+4),math.max(south,ground.before/16+8)
+    aside=math.max(aside,ground.beside/16+4)
+  end
+  local whole=cam or single or own[2]>0.75 and zone.matrix.width*zone.matrix.height<=12
+  for cy=whole and 0 or floor((y-north)/32),whole and zone.matrix.height-1 or floor((y+south)/32) do
+    for cx=whole and 0 or floor((x-aside)/32),whole and zone.matrix.width-1 or floor((x+aside)/32) do
       local index,owner = self.field:cell(p,cx,cy)
       if index then
         local neighbor = self.field:zone(self.field:mapName(owner))
