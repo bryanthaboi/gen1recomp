@@ -105,6 +105,45 @@ local Records=require("src.core.game4.pokeathlon.Save")
 T.eq(table.concat({Records.unpacked(Records.packed({species=9999}))}," ").." "..table.concat({Records.unpacked(Records.packed({species=479,form=2}))}," "),
   "9999 0 479 2","and fits a Pokéathlon record")
 
+-- ------- where the cartridge's tables end with its own species
+do
+  local LinkRules=require("src.core.game4.field.LinkRules")
+  local function cup(index,species)
+    return pcall(LinkRules.check,game.cart,index,{{species=species,level=20},{species=16,level=20},{species=25,level=20}})
+  end
+  for _,index in ipairs({1,3,8}) do
+    local ok,result=cup(index,901)
+    local _,own=cup(index,152)
+    T.eq(ok and result,own,"Cup "..index.." weighs it as its base")
+  end
+  local Follower=require("src.core.game4.field.Follower")
+  local Events=require("src.core.game4.field.Events")
+  local function noop() end
+  local failed
+  local field={cart=game.cart,effect=noop,audio={play=noop,cry=noop},follower={x=10,z=10,dir="right"},
+    world={tile=function() return 0 end,objects=function() return {} end},say=noop,
+    dialogue=require("src.core.game4.Dialogue").new(game.cart),
+    player={name="A",x=11,z=10,map=33,dir="left",starter=155,flags={},vars={},
+      party={{species=901,level=12,hp=20,maxHp=20,friendship=70,pid=5,moves={33}}}}}
+  field.events=Events.new(field)
+  field.events.data={background={},conditions={}}
+  Follower.step(field)
+  for seed=1,60 do
+    math.randomseed(seed)
+    field.events.thread,field.follower.talking=nil,nil
+    local ok,reason=pcall(Follower.talk,field)
+    if not ok then failed=failed or reason end
+  end
+  T.eq(failed,nil,"it can be talked to")
+  local Size=require("src.core.game4.dex.Size")
+  local function scales(species)
+    local page={cart=game.cart,data=require("src.core.game4.dex.Data").new(game.cart,{caught={},seen={}}),player={sprite=0},species=species}
+    local ok,reason=pcall(Size.setup,page)
+    return ok and page.scales.mon..","..page.scales.monDown or reason
+  end
+  T.eq(scales(901),scales(152),"the Pokédex shows it at its base's size")
+end
+
 -- ------- in the save
 local function stored(species)
   local b=Roster.mon(game.cart,{species=species,level=12,pid=species})

@@ -97,6 +97,23 @@ for _, version in ipairs({ "red", "gold", "firered" }) do
   end
 end
 
+-- a row added before next() is still the mod's own
+for _, version in ipairs({ "gold", "firered" }) do
+  local generation = GameVersion.generation(version)
+  local loader = boot(version, generation, { early = { api = 3, body = [[
+    local mod = ...
+    mod.hooks:wrap("ui.party.submenu", function(next, game, rows, ...)
+      rows[#rows + 1] = { id = "row", label = "ROW", onSelect = function(mon) mod.exports.native = mon.native end }
+      return next(game, rows, ...)
+    end)
+  ]] } })
+  local mon = { species = generation == 3 and 129 or "MAGIKARP", level = 5, hp = 9, moves = {} }
+  local rows = Runtime.call("ui.party.submenu", function(_, list) return list end, loader.game, {}, mon, {})
+  rows[1].onSelect(mon, loader.game)
+  T.check(loader.exports.early.native ~= nil, version .. ": a row added before next() gets the API 3 view")
+  T.sdk.restoreRuntime()
+end
+
 -- the cartridge's own chances, which end on 255
 for api = 2, 3 do
   boot("gold", 2, { fish = { api = api, body = FISH } })

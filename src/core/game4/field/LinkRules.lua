@@ -2,6 +2,7 @@
 -- lists them and whether a party can form a team. From battle_regulation.c,
 -- link_ruleset_data.c and battle_regulation_menu.c.
 local Binary=require("src.import.gen5.Binary")
+local Species=require("src.core.game4.Species")
 local LinkRules={}
 
 -- name is the message in bank 182. height and weight are limits in dex units
@@ -47,7 +48,7 @@ local function allowed(cart,rules,mon)
   if not rules.evolved and not own[mon.species] and cart:baby(mon.species)~=mon.species then return false end
   local function within(limit,member,scale)
     if limit==0 then return true end
-    local value=Binary.reader(cart:member("a/0/7/4",member)).u32(4*mon.species)
+    local value=Binary.reader(cart:member("a/0/7/4",member)).u32(4*Species.base(mon.species))
     if limit>0 then return value>=limit*scale end
     return value<=-limit*scale
   end

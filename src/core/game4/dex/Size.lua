@@ -1,12 +1,13 @@
 -- How tall and how heavy a Pokémon is beside the player. The scales below
 -- swing, tip over or throw the lighter one off.
 local Binary = require("src.import.gen5.Binary")
+local Species = require("src.core.game4.Species")
 local Size = {}
 local floor = math.floor
 
 local function measure(self,index)
   local r=Binary.reader(self.cart:member(self.data.path,index))
-  local n=r.u16(self.species*2)
+  local n=r.u16(Species.base(self.species)*2)
   return n>=32768 and n-65536 or n
 end
 
