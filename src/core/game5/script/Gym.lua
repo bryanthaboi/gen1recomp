@@ -68,6 +68,7 @@ return function(C)
     local id=badge(s)
     assert(s.result=="win" and s.badge==id,"badge without leader victory")
     s.g.player.badges[id]=true
+    require("src.core.game5.CardData").badge(s.g.player,id)
   end
   C[0x11e]=function(s)
     local p=s.g.player

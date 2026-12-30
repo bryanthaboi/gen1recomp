@@ -924,6 +924,40 @@ function D.setItemCount(S, id, count)
   end)
 end
 
+local function everyMon(node, generation, visit)
+  if type(node) ~= "table" then return end
+  if whole(node[generation == 4 and "species" or "id"], 1, 649) and whole(node.level, 1, 100) and node.pid
+      and type(node.moves or node.pp) == "table" then return visit(node) end
+  for key, child in pairs(node) do
+    if key ~= "hallOfFame" and key ~= "recorder" and key ~= "photos" then everyMon(child, generation, visit) end
+  end
+end
+
+local function remember(save)
+  if save.rawImport and not save.cartOwner then
+    save.cartOwner = { name = save.name, trainerId = save.trainerId, secretId = save.secretId or 0 }
+  end
+end
+
+local function setOwner(S, save, field, value)
+  local generation = game(S).generation
+  local nameKey = generation == 4 and "ot" or "otName"
+  local female
+  if generation == 4 then female = save.sprite == require("src.core.game4.Actors").female else female = save.gender == "girl" end
+  local gender, id, secret = female and 1 or 0, save.trainerId or 0, save.secretId or 0
+  remember(save)
+  everyMon(save, generation, function(mon)
+    if mon.otId == nil then mon.otId, mon.otSecret, mon.otGender, mon[nameKey] = id, secret, gender, save.name end
+  end)
+  save[field] = value
+  everyMon(save, generation, function(mon)
+    if mon.otId == save.trainerId and (mon.otSecret or 0) == (save.secretId or 0) and mon[nameKey] == save.name
+        and mon.otGender == gender then
+      mon.otId, mon.otSecret, mon.otGender, mon[nameKey] = nil, nil, nil, nil
+    end
+  end)
+end
+
 local function activities(save) return save.services and save.services.activities end
 
 function D.trainer(S)
@@ -935,6 +969,8 @@ function D.trainer(S)
       p[key][field] = v
     end
   end
+  row("id", "Trainer ID", save.trainerId or 0, 65535, function(p, v) setOwner(S, p, "trainerId", v) end)
+  row("secret", "Secret ID", save.secretId or 0, 65535, function(p, v) setOwner(S, p, "secretId", v) end)
   row("money", "Money", save.money, gen4(S) and 999999 or 9999999, function(p, v) p.money = v end)
   if gen4(S) then
     row("savings", "Mom's savings", save.savings or 0, 999999, function(p, v) p.savings = v end)
@@ -969,10 +1005,10 @@ end
 function D.setName(S, text)
   text = tostring(text or ""):gsub("^%s+", ""):gsub("%s+$", "")
   return D.change(S, "Name changed to " .. text, function(save)
-    if save.rawImport then return nil, "This save came from a cartridge file that is matched by its name." end
     if text == "" then return nil, "Enter a name." end
     local ok, why = D.nameLimit(S, text, 7)
     if not ok then return nil, why end
+    remember(save)
     save.name = text
     return true
   end)

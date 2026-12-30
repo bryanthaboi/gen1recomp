@@ -78,8 +78,7 @@ options:begin(p)
 options:press("y")
 local menu=Menu.new(cart)
 menu:begin(p,true)
-menu.game,menu.card=g,true
-menu:press("y")
+Ready.toggle(p,Ready.card)
 T.eq(table.concat(p.ready,","),"0,1,14,24,21","the options and the card join the end of the list")
 
 T.check(Profile.valid(p,field,battle),"the list can be saved")
