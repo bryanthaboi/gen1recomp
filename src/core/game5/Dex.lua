@@ -31,6 +31,7 @@ end
 local function known(g,id) return id~=nil and g.player.seen[tostring(id)]==true end
 
 local function build(g,unova)
+  local filters=g.dex and g.dex.filters
   local p,last=g.player,501
   g.national=p.nationalDex==true and not unova
   for id,seen in pairs(p.seen) do
@@ -44,7 +45,7 @@ local function build(g,unova)
   local first=g.national and 1 or p.seen["494"] and 494 or 495
   for id=first,last do g.regional[#g.regional+1]=id end
   g.dex=nil
-  Search.open(g)
+  Search.open(g,filters)
 end
 
 -- 0x021bc9a8
@@ -124,13 +125,9 @@ end
 
 function Dex.press(g,key)
   local s,view=g.service,g.dex
+  if Search.busy(g) then return end
+  if view and view.page then return Search.press(g,key) end
   if key=="x" then g.audio:effect(CLOSE) remember(g) return g:resume("close") end
-  if view and (view.page=="search" or view.page=="empty") then
-    if key=="start" and view.page=="search" then Search.run(g) else Search.press(g,key) end
-    g.audio:effect(key=="b" and BACK or (key=="up" or key=="down") and MOVE or CHOOSE)
-    if not view.page then settle(g,s) end
-    return
-  end
   if key=="up" then return line(g,-1) end
   if key=="down" then return line(g,1) end
   if key=="left" then return page(g,-1) end
@@ -140,14 +137,14 @@ function Dex.press(g,key)
     g.audio:effect(BACK)
     remember(g)
     if not (view and view.results) then return g:resume("back") end
-    local id=view.results[g.cursor]
-    view.results,view.matches=nil,nil
-    find(g,id)
+    view.results=nil
+    find(g,g.player.dexLast)
     return settle(g,s)
   end
   if key=="start" and view then
-    g.audio:effect(CHOOSE)
-    view.page="search"
+    remember(g)
+    if not pcall(g.cart.archive,g.cart,Search.orders) then return g:resume("missing") end
+    return Search.start(g)
   elseif view and view.results then return
   elseif key=="select" and g.player.nationalDex then return toggle(g)
   elseif key=="y" then
@@ -167,14 +164,8 @@ end
 -- 0x021beae0
 function Dex.tap(g,x,y)
   local s,view=g.service,g.dex
-  if view and view.page=="empty" then return Dex.press(g,"b") end
-  if view and view.page=="search" then
-    if y>=168 then return Dex.press(g,x>=168 and "b" or "start") end
-    if y<24 then return end
-    view.row=floor(y/24)
-    if x>=88 then return Dex.press(g,x<120 and "left" or "right") end
-    return
-  end
+  if Search.busy(g) then return end
+  if view and view.page then return Search.tap(g,x,y) end
   if y>=168 then
     if x<72 then return Dex.press(g,"start") end
     if x<136 then return Dex.press(g,"select") end
@@ -190,10 +181,16 @@ function Dex.tap(g,x,y)
 end
 
 function Dex.drag(g,_,y)
+  if g.dex and g.dex.page then return Search.drag(g,y) end
   if g.service.held then slide(g,y) end
 end
 
-function Dex.lift(g) g.service.held=nil end
+function Dex.lift(g)
+  g.service.held=nil
+  if g.dex then Search.lift(g) end
+end
+
+function Dex.update(g) Search.update(g) end
 
 local function load(g)
   local cart=g.cart
@@ -260,16 +257,17 @@ local function list(g,a,caught,y)
   end
 end
 
-local function away(g) return 48-8*max(0,min(6,frames(g,g.service.at))) end
+local function away(g) return Search.away(g,g.service.at) end
 
 function Dex.upper(g)
   local lg=love.graphics
   g.dexList=g.dexList or load(g)
   local a,view=g.dexList,g.dex
+  if view and view.page then return Search.upper(g) end
   local caught=Records.caught(g.player)
   lg.setColor(1,1,1)
-  ground(g,a.upper)
-  if not (view and view.page) then
+  if not (view and view.leave) then
+    ground(g,a.upper)
     local target=lg.getCanvas()
     lg.push("all")
     lg.reset()
@@ -317,7 +315,7 @@ local function footer(g,a)
   local last,results=Dex.last(g),view and view.results
   love.graphics.setColor(1,1,1)
   love.graphics.draw(a.footer,0,y)
-  if view then a.cells[0](36,180+y) end
+  if view then a.cells[Search.pressed(g,"start") and 4 or 0](36,180+y) end
   if g.player.nationalDex and not results then a.cells[1](104,180+y) end
   a.buttons[lit(g,s,-1) and 12 or g.cursor==1 and 18 or 4](136,168+y)
   a.buttons[lit(g,s,1) and 13 or g.cursor==last and 19 or 5](160,168+y)
@@ -330,14 +328,8 @@ function Dex.draw(g)
   g.dexList=g.dexList or load(g)
   local a,view=g.dexList,g.dex
   love.graphics.setColor(1,1,1)
-  if view and view.page then
-    if not a.actions then
-      local Buttons=require("src.core.game5.menu.Buttons")
-      a.actions=Buttons.new(g.cart,g.font)
-      a.focus={color=focus.color,shadow={0,0,0},align="center"}
-    end
-    return Search.draw(g,a)
-  end
+  if view and view.page then return Search.draw(g) end
+  if view and view.leave then return footer(g,a) end
   ground(g,a.lower)
   local top,cursor=moving(g)
   local id,last=rows(g)[cursor],Dex.last(g)
@@ -355,18 +347,36 @@ end
 
 function Dex.release() end
 
-function Dex.open(g)
+local function closed(g)
+  find(g,g.player.dexLast)
+  settle(g,g.service)
+  g.service.at=g.time
+end
+
+local function quit(g) g:resume("close") end
+
+function Dex.open(g,entry)
   local p=g.player
   build(g,p.dexUnova)
   find(g,p.dexLast)
+  local first=entry and entry>1 and known(g,rows(g)[g.cursor]) and entry-1
+  if entry==1 and g.dex and pcall(g.cart.archive,g.cart,Search.orders) then Search.enter(g) end
   while true do
-    local s={at=g.time}
-    settle(g,s)
-    local action=Services.open(g,Dex,s)
-    if action~="info" then return action end
-    g.cursor,action=Detail.open(g,rows(g),g.cursor)
-    remember(g)
-    if action=="close" then return action end
+    if g.dex then g.dex.closed,g.dex.quit=closed,quit end
+    local action="info"
+    if not first then
+      local s={at=g.time}
+      settle(g,s)
+      action=Services.open(g,Dex,s)
+    end
+    if action=="missing" then g:say("Missing or damaged Pokédex data. Please re-import Black.")
+    elseif action~="info" then return action
+    else
+      g.cursor,action=Detail.open(g,rows(g),g.cursor,first)
+      first=nil
+      remember(g)
+      if action=="close" then return action end
+    end
   end
 end
 
