@@ -544,6 +544,11 @@ P.trainer = { draw = function(S, Kit, x, y, w, h)
   end)
 end }
 
+P.events = { draw = function(S, Kit, x, y, w, h)
+  if locked(S, Kit, x, y, w, h) then return end
+  require("Events").draw(S, Kit, x, y, w, h)
+end }
+
 P.legality = { draw = function(S, Kit, x, y, w, h)
   if locked(S, Kit, x, y, w, h) then return end
   local s = Kit.scale
