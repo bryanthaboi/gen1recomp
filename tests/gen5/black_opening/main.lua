@@ -24,7 +24,7 @@ local function checkMenus(cart,canvas,naming)
   local single=render("titlesave")
   assert(single~=fresh,"Continue must add a trainer card")
   g.dualScreen=true
-  assert(render("titlesave")~=single,"Continue expands on the upper LCD")
+  assert(render("titlesave")==single,"both layouts share the title menu")
   g.background,g.menu.game="field",g
   g.menu:begin(p,true)
   local menu=render("menu")

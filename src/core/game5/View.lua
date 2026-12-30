@@ -7,6 +7,7 @@ local Route = require("src.core.game5.field.Route")
 local Buttons = require("src.core.game5.menu.Buttons")
 local Title = require("src.core.game5.menu.Title")
 local Records = require("src.core.game5.menu.Records")
+local Strings = require("src.core.Strings")
 local Inventory = require("src.core.game5.Inventory")
 local DSHost = require("src.mods.DSHost")
 local DSPipelines = require("src.mods.DSPipelines")
@@ -195,19 +196,13 @@ local function location(g,p)
   return (g.text:get(428,id,true):gsub("{0100:0}",function() return p.name end))
 end
 
-local titleCommands={1,2,4,3,7}
+local titleLabels={new=1,gift=2,competition=4}
 local unavailable={
   future="Save requires a newer version.",
   damaged="Save data is damaged.",
   slot="Save slot unavailable.",
   io="Could not read the save.",
 }
-local function titleLayout(g)
-  if g.hasFile and not g.dualScreen then return Title.layout(#titleCommands) end
-  -- A row that the screen has no room for scrolls the others up.
-  return g.continue and g.cursor==4 and -8 or 16,g.hasFile and 112 or 0,24
-end
-
 local function titleSave(g,index)
   local lg,p=love.graphics,g.continue
   if not g.startArt then
@@ -224,7 +219,7 @@ local function titleSave(g,index)
   if index==2 then return lg.draw(a.lower) end
   lg.draw(a.bg)
   local flash=g.mode=="startrow" and floor((g.time-g.since)*12+1e-6)%2==0
-  local top,height,row=titleLayout(g)
+  local top,height,row=Title.place(g)
   if p then
     if a.avatarGender~=p.gender then
       local n=p.gender=="girl" and 2 or 0
@@ -233,10 +228,9 @@ local function titleSave(g,index)
     end
     -- Only resize the frame. The portrait and all five lines of save
     -- information keep their original pixels.
-    local nameY=top+(height==112 and 32 or 24)
-    local statsY=top+(height==112 and 72 or 56)
+    local nameY,statsY=top+24,top+56
     lg.draw(g.cursor==1 and (flash and a.flashLong or a.selectedLong) or a.long,24,top,0,1,height/112)
-    label(g.font,g.text:get(179,0),40,top+(height==112 and 4 or 2))
+    label(g.font,g.text:get(179,0),40,top+2)
     a.avatar(56,nameY+16)
     g.font:draw(p.name,80,nameY,{color=p.gender=="girl" and {1,0.1,0.2} or {0.15,0.65,1},shadow=black})
     label(g.font,location(g,p),80,nameY+16)
@@ -258,17 +252,15 @@ local function titleSave(g,index)
     end
     if g.refused then
       label(g.font,"B to return to the title",128,84,"center")
-      return
     end
   end
   local y=top+height
-  -- The last two rows are visible but unavailable here.
-  for _,id in ipairs(titleCommands) do
-    if y>=192 then break end
-    local active=id==1 and (not p or g.cursor==2) or id==2 and p and g.cursor==3 or id==4 and p and g.cursor==4
-    lg.draw(active and (flash and a.flash or a.selected) or a.short,24,y,0,1,row/24)
-    label(g.font,g.text:get(179,id),40,y+floor((row-16)/2))
-    y=y+row
+  for i,id in ipairs(Title.rows(g)) do
+    if id~="continue" then
+      lg.draw(g.cursor==i and (flash and a.flash or a.selected) or a.short,24,y,0,1,row/24)
+      label(g.font,id=="exit" and Strings("EXIT GAME") or g.text:get(179,titleLabels[id]),40,y+floor((row-16)/2))
+      y=y+row
+    end
   end
 end
 
@@ -663,16 +655,10 @@ function View.tap(g,x,y)
   elseif m=="titlesave" then
     if g.refused then
       if y>=80 and y<104 and x>=32 and x<224 then return g:press("b") end
-      return
     end
-    if x<32 or x>=224 then return end
-    local top,height,row=titleLayout(g)
-    local y0=top+height
-    if y>=y0 and y<y0+row then g.cursor=g.continue and 2 or 1
-    elseif g.continue and y>=y0+row and y<y0+2*row then g.cursor=3
-    elseif g.continue and y>=y0+2*row and y<y0+3*row then g.cursor=4
-    elseif g.continue and y>=top and y<y0 then g.cursor=1
-    else return end
+    local hit=Title.hit(g,x,y)
+    if not hit then return end
+    g.cursor=hit
   elseif m=="confirm" then
     if g.saveWindow then
       if x<192 or y<48 or y>=96 then return end

@@ -46,7 +46,7 @@ for _,size in ipairs({{360,800},{800,360}}) do
     game.mode,game.hasFile,game.continue,game.chosen="titlesave",true,{},nil
     touch(128,56)
     T.eq(game.chosen,1,"Continue on upper display")
-    touch(128,dual and 130 or 106)
+    touch(128,106)
     T.eq(game.chosen,2,"New Game below Continue")
     if dual then
       game.chosen=nil
