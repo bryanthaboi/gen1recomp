@@ -388,7 +388,7 @@ do
   rope(74,433,453,"Slowpoke Well")
   r:walk(117,11,70)
   saved(r,"in the forest from Azalea")
-  rope(74,393,462,"Ilex Forest from Azalea")
+  rope(74,392,462,"Ilex Forest from Azalea")
   r.p.map,r.p.x,r.p.z=38,372,440
   r.game:place();r:drain()
   r:walk(117,16,61)

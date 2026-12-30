@@ -320,7 +320,7 @@ do
 end
 
 -- 7. The gates: ask, stay, leave.
-for _,gate in ipairs({{40,86,"down",102},{74,39,"right",104}}) do
+for _,gate in ipairs({{40,86,"down",102},{75,39,"right",104}}) do
   local r=Contest.new(cart,0,155,party(30))
   Contest.enter(r)
   forget(r)

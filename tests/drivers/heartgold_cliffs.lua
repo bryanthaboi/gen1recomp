@@ -75,7 +75,7 @@ return function(game)
   local function part(name) return story:find(name,1,true) end
 
   if part("gate") then
-    go(CIANWOOD,172,347,"left");shot("cianwood-door")
+    go(CIANWOOD,171,347,"left");shot("cianwood-door")
     game:walk("left")
     line();shot("gate-chuck")
     game:action("z");line();shot("gate-chuck-tells")
