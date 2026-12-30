@@ -15,8 +15,18 @@ extern vec2 view;
 extern float calm;
 extern vec4 night;
 
+float steps(float v, float n) {
+  float s = v * n;
+  return (floor(s) + smoothstep(0.90, 1.0, fract(s))) / n;
+}
+
 float ridge(float x, float row, float base, float amp) {
   return base - amp * Texel(noise, vec2(x, row)).r;
+}
+
+vec3 hill(vec3 sky, float y, float top, vec3 body, vec3 edge) {
+  sky = mix(sky, edge, smoothstep(top - 0.0025, top, y));
+  return mix(sky, body, smoothstep(top + 0.0050, top + 0.0075, y));
 }
 
 vec4 effect(vec4 color, Image image, vec2 uv, vec2 screen) {
@@ -25,53 +35,66 @@ vec4 effect(vec4 color, Image image, vec2 uv, vec2 screen) {
   vec2 p = vec2((uv.x - sun.x) * aspect, uv.y - sun.y);
   float d = length(p);
   float rise = sun.w;
+  float wob = Texel(noise, vec2(uv.x * aspect * 0.16 + drift.z * 0.4, 0.37)).r - 0.5;
   float y = uv.y / horizon;
+  float bands = steps(clamp(y + wob * 0.085, 0.0, 1.05), 8.0);
 
-  vec3 sky = mix(vec3(0.115, 0.030, 0.085), vec3(0.420, 0.075, 0.075), smoothstep(0.0, 0.55, y));
-  sky = mix(sky, vec3(0.930, 0.360, 0.090), smoothstep(0.38, 0.88, y));
-  sky = mix(sky, vec3(1.000, 0.720, 0.290), smoothstep(0.80, 1.04, y));
-  sky *= 0.35 + 0.65 * rise;
+  vec3 sky = mix(vec3(0.200, 0.045, 0.130), vec3(0.560, 0.085, 0.110), smoothstep(0.0, 0.50, bands));
+  sky = mix(sky, vec3(0.960, 0.360, 0.090), smoothstep(0.30, 0.80, bands));
+  sky = mix(sky, vec3(1.000, 0.740, 0.270), smoothstep(0.72, 1.0, bands));
+  sky *= 0.45 + 0.55 * rise;
 
   float turn = atan(p.y, p.x) / 6.2831853;
   float beam = Texel(noise, vec2(turn * 2.0 + drift.x, 0.13)).r
              * Texel(noise, vec2(turn * 3.0 - drift.y, 0.61)).g;
-  sky += vec3(1.0, 0.52, 0.16) * smoothstep(0.16, 0.46, beam) * exp(-d * 1.5) * 0.62 * rise;
+  float ray = smoothstep(0.265, 0.280, beam) * (1.0 - steps(clamp(d * 0.95, 0.0, 1.0), 4.0));
+  sky += vec3(0.42, 0.21, 0.07) * ray * rise;
 
-  vec2 q = vec2(uv.x * aspect * 0.42 + drift.z, uv.y * uv.y * 2.3);
-  float n = Texel(noise, q).r * 0.62 + Texel(noise, q * vec2(2.0, 3.0) + vec2(drift.w, 0.3)).g * 0.38;
-  float cloud = smoothstep(0.47, 0.72, n) * smoothstep(-0.05, 0.25, y);
-  vec3 lit = mix(vec3(0.560, 0.110, 0.130), vec3(1.0, 0.700, 0.330), clamp(exp(-d * 2.0) * 1.5, 0.0, 1.0));
-  sky = mix(sky, lit * (0.4 + 0.6 * rise), cloud * 0.62);
+  float halo = steps(clamp(exp(-max(0.0, d - sun.z) * 5.2), 0.0, 0.999), 4.0);
+  sky = mix(sky, vec3(1.0, 0.780, 0.330), halo * 0.62 * rise);
+  float disc = 1.0 - smoothstep(sun.z - 0.004, sun.z, d);
+  float core = 1.0 - smoothstep(sun.z * 0.80 - 0.004, sun.z * 0.80, d);
+  vec3 face = mix(mix(vec3(1.0, 0.860, 0.460), vec3(1.0, 0.975, 0.780), core),
+    mix(vec3(1.0, 0.600, 0.240), vec3(1.0, 0.700, 0.330), core), calm);
+  sky = mix(sky, face, disc * rise);
 
-  sky += vec3(1.0, 0.56, 0.17) * exp(-d * 3.4) * 0.72 * rise;
-  float disc = smoothstep(sun.z, sun.z - 0.010, d);
-  sky = mix(sky, mix(vec3(1.0, 0.930, 0.700), vec3(1.0, 0.660, 0.300), calm), disc * rise);
-  sky += vec3(1.0, 0.70, 0.30) * exp(-max(0.0, d - sun.z) * 15.0) * 0.45 * rise;
+  vec2 q = vec2(uv.x * aspect * 0.40 + drift.z, uv.y * uv.y * 2.1);
+  float n = Texel(noise, q).r * 0.72 + Texel(noise, q * vec2(2.0, 3.0) + vec2(drift.w, 0.3)).g * 0.28;
+  float over = Texel(noise, q + vec2(0.012, 0.055)).r * 0.72 + Texel(noise, (q + vec2(0.012, 0.055)) * vec2(2.0, 3.0) + vec2(drift.w, 0.3)).g * 0.28;
+  float room = smoothstep(-0.05, 0.12, y) * (1.0 - smoothstep(0.66, 0.90, y));
+  float cloud = smoothstep(0.555, 0.565, n * room);
+  float top = smoothstep(0.590, 0.600, n) * smoothstep(0.004, 0.010, n - over);
+  float warm = steps(clamp(exp(-d * 1.7) * 1.25, 0.0, 0.999), 3.0);
+  vec3 under = mix(vec3(0.400, 0.070, 0.130), vec3(0.900, 0.320, 0.120), warm);
+  vec3 lit = mix(vec3(0.720, 0.170, 0.150), vec3(1.0, 0.800, 0.420), warm);
+  sky = mix(sky, mix(under, lit, top) * (0.5 + 0.5 * rise), cloud * 0.92);
 
-  float dark = night.w * smoothstep(night.z - 0.36, night.z, length(vec2((uv.x - night.x) * aspect, uv.y - night.y)));
-  vec3 dusk = mix(vec3(0.030, 0.026, 0.085), vec3(0.120, 0.070, 0.200), smoothstep(0.0, 0.62, y));
-  dusk = mix(dusk, vec3(0.330, 0.130, 0.240), smoothstep(0.55, 1.02, y));
-  dusk += vec3(0.300, 0.080, 0.090) * exp(-p.x * p.x * 3.0) * smoothstep(0.60, 1.05, y);
-  dusk = mix(dusk, vec3(0.045, 0.030, 0.075), cloud * 0.55);
-  LOVE_HIGHP_OR_MEDIUMP vec2 cell = floor(vec2(uv.x * aspect, uv.y) * 64.0);
+  float dark = night.w * smoothstep(night.z - 0.030, night.z, length(vec2((uv.x - night.x) * aspect, uv.y - night.y)));
+  vec3 dusk = mix(vec3(0.040, 0.035, 0.125), vec3(0.165, 0.085, 0.270), smoothstep(0.0, 0.62, bands));
+  dusk = mix(dusk, vec3(0.460, 0.150, 0.310), smoothstep(0.55, 1.0, bands));
+  dusk = mix(dusk, mix(vec3(0.075, 0.050, 0.170), vec3(0.200, 0.110, 0.310), top), cloud * 0.90);
+  LOVE_HIGHP_OR_MEDIUMP vec2 cell = floor(vec2(uv.x * aspect, uv.y) * 34.0);
   LOVE_HIGHP_OR_MEDIUMP float seed = fract(sin(dot(cell, vec2(41.3, 289.1))) * 9173.7);
-  vec2 at = fract(vec2(uv.x * aspect, uv.y) * 64.0) - 0.5;
-  dusk += vec3(0.95, 0.88, 1.0) * step(0.975, seed) * smoothstep(0.20, 0.0, length(at))
-        * (0.35 + 0.65 * fract(seed * 77.0)) * (1.0 - smoothstep(0.35, 0.85, y));
+  vec2 at = abs(fract(vec2(uv.x * aspect, uv.y) * 34.0) - 0.5);
+  float star = 1.0 - smoothstep(0.10, 0.16, (sqrt(at.x) + sqrt(at.y)) * (0.30 + 0.32 * fract(seed * 77.0)));
+  dusk = mix(dusk, vec3(1.0, 0.93, 0.80), star * step(0.955, seed) * (1.0 - cloud) * (1.0 - smoothstep(0.55, 0.75, y)));
   sky = mix(sky, dusk, dark);
 
   sky.g = min(sky.g, mix(1.0, sky.r * 0.60, calm));
   sky.b = min(sky.b, mix(1.0, sky.r * 0.34, calm * 0.8));
 
   float x = uv.x * aspect;
-  float glow = clamp(exp(-abs(p.x) * 1.3), 0.0, 1.0) * rise;
+  float glow = steps(clamp(exp(-abs(p.x) * 1.5), 0.0, 0.999), 3.0) * rise;
   float r1 = ridge(x * 0.21 + 0.11, 0.21, horizon + 0.060, 0.215);
   float r2 = ridge(x * 0.33 + 0.47, 0.53, horizon + 0.085, 0.190);
   float r3 = ridge(x * 0.47 + 0.73, 0.87, horizon + 0.120, 0.165);
-  sky = mix(sky, mix(mix(vec3(0.480, 0.125, 0.115), vec3(0.940, 0.420, 0.150), glow), vec3(0.190, 0.065, 0.110), dark), smoothstep(r1, r1 + 0.005, uv.y));
-  sky = mix(sky, mix(mix(vec3(0.300, 0.065, 0.090), vec3(0.620, 0.190, 0.100), glow), vec3(0.115, 0.042, 0.082), dark), smoothstep(r2, r2 + 0.005, uv.y));
-  sky = mix(sky, mix(mix(vec3(0.165, 0.035, 0.065), vec3(0.330, 0.080, 0.075), glow), vec3(0.060, 0.026, 0.058), dark), smoothstep(r3, r3 + 0.005, uv.y));
-  sky += (fract(sin(dot(uv, vec2(127.1, 311.7))) * 437.585) - 0.5) / 110.0;
+  float gold = rise * (1.0 - dark);
+  vec3 b1 = mix(mix(vec3(0.560, 0.120, 0.130), vec3(0.860, 0.300, 0.120), glow), vec3(0.250, 0.085, 0.190), dark);
+  vec3 b2 = mix(mix(vec3(0.350, 0.065, 0.110), vec3(0.560, 0.140, 0.110), glow), vec3(0.150, 0.052, 0.140), dark);
+  vec3 b3 = mix(mix(vec3(0.190, 0.035, 0.085), vec3(0.300, 0.062, 0.090), glow), vec3(0.080, 0.032, 0.095), dark);
+  sky = hill(sky, uv.y, r1, b1, mix(b1 * 1.35, vec3(1.0, 0.660, 0.260), gold * 0.8));
+  sky = hill(sky, uv.y, r2, b2, mix(b2 * 1.45, vec3(0.980, 0.460, 0.160), gold * 0.7));
+  sky = hill(sky, uv.y, r3, b3, mix(b3 * 1.60, vec3(0.800, 0.270, 0.130), gold * 0.6));
   return vec4(sky, 1.0) * color;
 }
 ]]
@@ -92,22 +115,27 @@ vec4 effect(vec4 color, Image image, vec2 uv, vec2 screen) {
   float a = Texel(noise, vec2(x * far * 0.045 + drift.x, far * 0.23 + drift.z)).r;
   float b = Texel(noise, vec2(x * far * 0.110 - drift.y, far * 0.61 + drift.w)).g;
   float wave = a * 0.6 + b * 0.4 - 0.5;
+  wave = (floor(wave * 9.0) + smoothstep(0.80, 1.0, fract(wave * 9.0))) / 9.0;
 
   float y = line + depth * (1.0 - line);
-  vec2 away = vec2((uv.x - ripple.x) * view.x, (y - line - 0.05) * 3.6);
-  float band = exp(-pow((length(away) - ripple.z) / 0.045, 2.0)) * ripple.w;
-  wave += band * 0.20;
+  float ring = length(vec2((uv.x - ripple.x) * view.x, (y - line - 0.05) * 3.6)) - ripple.z;
+  float band = (1.0 - smoothstep(0.016, 0.021, abs(ring))) * smoothstep(0.02, 0.10, ripple.w);
+  band += (1.0 - smoothstep(0.006, 0.010, abs(ring + 0.075))) * smoothstep(0.25, 0.45, ripple.w);
 
   vec2 at = vec2(uv.x + wave * (0.012 + 0.085 * depth), line - depth * (1.0 - line) * 1.75 + wave * 0.10 * depth);
   vec3 c = Texel(mirror, clamp(at, vec2(0.002), vec2(0.998, line))).rgb;
-  c = mix(c, c * vec3(0.74, 0.62, 0.82), 0.45 + 0.35 * depth);
-  c += vec3(0.020, 0.008, 0.034) * (0.4 + depth);
+  float deep = (floor(depth * 4.0 + wave * 1.5) + 1.0) * 0.25;
+  c = mix(c, c * vec3(0.66, 0.50, 0.76), clamp(0.42 + 0.42 * deep, 0.0, 0.95));
+  c += vec3(0.022, 0.008, 0.045) * (0.6 + deep);
 
   float lane = exp(-abs(uv.x - sun.x) * view.x * (3.6 - 1.8 * depth)) * sun.w;
-  float glitter = smoothstep(0.58, 0.72, a * 0.45 + b * 0.55);
-  c += vec3(1.0, 0.66, 0.30) * glitter * (0.10 * sun.w + 0.62 * lane);
-  c += vec3(1.0, 0.60, 0.26) * exp(-depth * 42.0) * (0.05 + 0.34 * lane);
-  c += vec3(1.0, 0.72, 0.34) * band * 0.55;
+  float foam = a * 0.45 + b * 0.55;
+  float cut = 0.735 - 0.150 * lane;
+  float dash = smoothstep(cut, cut + 0.012, foam);
+  vec3 spark = mix(c * 1.35 + vec3(0.07, 0.04, 0.07), vec3(1.0, 0.840, 0.450), clamp(lane * 1.6 + 0.35 * sun.w, 0.0, 1.0));
+  c = mix(c, spark, dash * 0.88);
+  c = mix(c, mix(c * 1.5, vec3(1.0, 0.760, 0.380), sun.w), 1.0 - smoothstep(0.014, 0.022, depth));
+  c = mix(c, vec3(1.0, 0.860, 0.480), clamp(band, 0.0, 1.0) * 0.92);
   return vec4(c, 1.0) * color;
 }
 ]]
@@ -124,15 +152,15 @@ vec4 effect(vec4 color, Image image, vec2 uv, vec2 screen) {
   vec4 p = Texel(image, uv);
   float light = dot(p.rgb, vec3(0.40, 0.45, 0.15));
   float along = 1.0 - uv.y;
-  vec3 gold = mix(vec3(0.94, 0.34, 0.03), vec3(1.0, 0.80, 0.27), smoothstep(0.25, 0.85, light));
-  vec3 base = mix(p.rgb, gold * (0.42 + 0.85 * light), 0.70);
-  vec3 film = spectrum(along * 0.85 + (uv.x - 0.5) * 0.30 + phase);
-  float tip = smoothstep(0.50, 0.96, along + (uv.x - 0.5) * 0.18);
-  vec3 c = mix(base, film * (0.50 + 0.80 * light), tip * amount);
-  float edge = smoothstep(0.16, 0.44, abs(uv.x - 0.48));
-  c += film * edge * smoothstep(0.12, 0.5, along) * 0.20 * amount;
-  c += vec3(1.0, 0.90, 0.66) * exp(-pow((uv.x - 0.47) / 0.035, 2.0)) * 0.34 * amount;
-  return vec4(c, p.a) * color;
+  float line = smoothstep(0.16, 0.30, light);
+  vec3 gold = mix(vec3(0.900, 0.360, 0.040), vec3(1.0, 0.660, 0.120), smoothstep(0.52, 0.56, light));
+  gold = mix(gold, vec3(1.0, 0.930, 0.560), smoothstep(0.80, 0.84, light));
+  float place = along * 0.95 + abs(uv.x - 0.47) * 0.35;
+  float k = floor(place * 9.0) + smoothstep(0.88, 1.0, fract(place * 9.0));
+  vec3 film = spectrum(k / 9.0 + phase) * (0.74 + 0.36 * smoothstep(0.52, 0.56, light)) + 0.22 * smoothstep(0.80, 0.84, light);
+  float tip = smoothstep(0.50, 0.53, place) * amount;
+  vec3 c = mix(gold, film, tip);
+  return vec4(mix(vec3(0.200, 0.035, 0.090), c, line), p.a) * color;
 }
 ]]
 
@@ -195,6 +223,7 @@ function LauncherScene.new()
     self.feather = image("feather")
     self.plume = image("plume")
     self.glow = glowImage(128)
+    self.quill, self.body = image("quill"), image("body")
     self.rainbow = rainbowImage(RAINBOW)
     self.sky = g.newShader(SKY)
     self.lake = g.newShader(LAKE)
@@ -255,8 +284,8 @@ function LauncherScene:sunAt(w, h)
 end
 
 function LauncherScene:_ensureCanvas(w, h)
-  local cw = math.max(64, math.min(720, math.floor(w / 2)))
-  local ch = math.max(64, math.min(720, math.floor(h / 2)))
+  local k = math.min(1, 1100 / math.max(w, h))
+  local cw, ch = math.max(64, math.floor(w * k)), math.max(64, math.floor(h * k))
   if self.canvas and self.cw == cw and self.ch == ch then return end
   if self.canvas then self.canvas:release() end
   if self.mirror then self.mirror:release() end
@@ -294,6 +323,10 @@ local function quill(img, x, y, dir, len, width, r, g, b, a)
   love.graphics.draw(img, x, y, dir + math.pi / 2, width / iw, len / ih, iw * 0.44, ih * 0.985)
 end
 
+local TAIL = { -3, 3, -2, 2, -1, 1, 0 }
+local CRIMSON, SCARLET, AMBER = { 0.80, 0.13, 0.17 }, { 0.96, 0.33, 0.14 }, { 1, 0.56, 0.15 }
+local GOLD, CREAM = { 1, 0.76, 0.24 }, { 1, 0.94, 0.72 }
+
 function LauncherScene:drawBird(x, y, scale, opts)
   local g = love.graphics
   local flap, open, alpha = opts.flap or 0, opts.open or 1, opts.alpha or 1
@@ -306,102 +339,82 @@ function LauncherScene:drawBird(x, y, scale, opts)
   g.rotate(opts.tilt or 0)
   g.scale(scale, scale)
 
-  g.setBlendMode("add")
-  local gw = self.glow:getWidth()
-  g.setColor(1, 0.40, 0.10, 0.34 * alpha * lit)
-  g.draw(self.glow, 0, 0, 0, 3.4 * (0.35 + 0.65 * open) / gw, 1.9 / gw, gw / 2, gw / 2)
+  local red, green, blue = 1 - 0.93 * shade, 1 - 0.985 * shade, 1 - 0.95 * shade
+  if not opts.plain then
+    local gw = self.glow:getWidth()
+    g.setBlendMode("add")
+    g.setColor(1, 0.40, 0.10, 0.34 * alpha * lit)
+    g.draw(self.glow, 0, 0, 0, 3.4 * (0.35 + 0.65 * open) / gw, 1.9 / gw, gw / 2, gw / 2)
+  end
+  g.setBlendMode("alpha")
 
-  local function layer(img, additive)
-    g.setBlendMode(additive and "add" or "alpha")
-    local grow = additive and 1.05 or 1
-    local a = additive and alpha * (0.085 - 0.055 * shade) or alpha
-    local red, green, blue = 1 - 0.955 * shade ^ 2.2, 1 - 0.985 * shade, 1 - 0.965 * shade ^ 0.7
-    for i = 1, 7 do
-      local k = (i - 4) / 3
-      local sway = math.sin(t * 2.1 - math.abs(k) * 0.7) * 0.05
-      local dir = math.pi / 2 - k * 0.50 * open + sway
-      local len = (1.24 - 0.30 * math.abs(k)) * (0.55 + 0.45 * open)
-      local c = RAINBOW[i]
-      quill(self.plume, k * 0.035, 0.22, dir, len * grow, 0.17 * grow,
-        c[1] * red, c[2] * green, c[3] * blue, a * (0.94 + 0.06 * shade))
+  local img = self.quill
+  for _, i in ipairs(TAIL) do
+    local k = i / 3
+    local sway = math.sin(t * 2.1 - math.abs(k) * 0.7) * 0.05
+    local c = RAINBOW[i + 4]
+    quill(img, k * 0.045, 0.16, math.pi / 2 - k * 0.54 * open + sway,
+      (1.22 - 0.34 * math.abs(k)) * (0.55 + 0.45 * open), 0.26, c[1] * red, c[2] * green, c[3] * blue, alpha)
+  end
+
+  local fold = 1 - open
+  local a1 = 0.40 + flap * 0.40 + fold * 0.75
+  local a2 = 0.10 + flap * 0.675 + fold * 1.25
+  local sx, sy = 0.07, -0.05
+  local ex, ey = sx + math.cos(a1) * 0.36, sy - math.sin(a1) * 0.36
+  local wx, wy = ex + math.cos(a2) * 0.44, ey - math.sin(a2) * 0.44
+  for side = -1, 1, 2 do
+    local function blade(px, py, ang, len, width, c)
+      quill(img, side * px, py, side > 0 and -ang or math.pi + ang, len, width,
+        c[1] * red, c[2] * green, c[3] * blue, alpha)
     end
-    for side = -1, 1, 2 do
-      local e = 0.50 * flap
-      local fold = 1 - open
-      local a1 = 0.40 + e * 0.8 + fold * 0.75
-      local a2 = 0.10 + e * 1.35 + fold * 1.25
-      local sx, sy = 0.07, -0.05
-      local ex, ey = sx + math.cos(a1) * 0.36, sy - math.sin(a1) * 0.36
-      local wx, wy = ex + math.cos(a2) * 0.44, ey - math.sin(a2) * 0.44
-      local function plumeAt(px, py, ang, len, width, tone)
-        local dir = side > 0 and -ang or math.pi + ang
-        if additive then
-          quill(self.plume, side * px, py, dir, len * grow, width * grow, 1, 0.55, 0.16, a)
-        else
-          quill(img, side * px, py, dir, len, width, (0.80 + 0.20 * tone) * red,
-            (0.38 + 0.54 * tone) * green, (0.30 + 0.50 * tone) * blue, a)
-        end
-      end
-      for i = 0, 9 do
-        local k = i / 9
-        local px, py = ex + (wx - ex) * (1 - k), ey + (wy - ey) * (1 - k)
-        plumeAt(px, py, a2 - (0.95 + 0.42 * k) * open - fold * 0.35, 0.60 - 0.14 * k, 0.150, (i % 2) * 0.22 + 0.10)
-      end
-      for i = 0, 5 do
-        local k = i / 5
-        plumeAt(ex + (sx - ex) * k, ey + (sy - ey) * k, a1 - 1.42 * open - fold * 0.5, 0.45 - 0.08 * k, 0.145, (i % 2) * 0.22)
-      end
-      for i = 9, 0, -1 do
-        local k = i / 9
-        plumeAt(wx, wy, a2 + 0.42 - 1.32 * k * open, 0.94 - 0.30 * k, 0.150, (i % 2) * 0.22 + 0.55 * (1 - k))
-      end
-      for i = 0, 11 do
-        local k = i / 11
-        local px, py
-        if k < 0.5 then px, py = wx + (ex - wx) * k * 2, wy + (ey - wy) * k * 2
-        else px, py = ex + (sx - ex) * (k * 2 - 1), ey + (sy - ey) * (k * 2 - 1) end
-        plumeAt(px, py, (k < 0.5 and a2 or a1) - 0.72 * open, 0.27, 0.115, 1)
-      end
-      for i = 6, 0, -1 do
-        local k = i / 6
-        plumeAt(wx - 0.05 * math.cos(a2), wy + 0.05 * math.sin(a2), a2 + 0.44 - 1.36 * k * open, 0.42 - 0.08 * k, 0.140, 0.95)
-      end
+    for i = 5, 0, -1 do
+      local k = i / 5
+      blade(ex + (sx - ex) * k, ey + (sy - ey) * k, a1 - 1.42 * open - fold * 0.5, 0.52 - 0.10 * k, 0.190, CRIMSON)
     end
-    if additive then return end
+    for i = 5, 0, -1 do
+      local k = i / 5
+      blade(ex + (wx - ex) * (1 - k), ey + (wy - ey) * (1 - k),
+        a2 - (0.95 + 0.42 * k) * open - fold * 0.35, 0.64 - 0.14 * k, 0.200, i % 2 == 0 and CRIMSON or SCARLET)
+    end
     for i = 6, 0, -1 do
       local k = i / 6
-      quill(img, (i % 2 == 0 and -1 or 1) * 0.030 * (1 - k), 0.26 - 0.34 * k,
-        math.pi / 2 + (i % 2 == 0 and 0.16 or -0.16), 0.36, 0.20, red, 0.9 * green, 0.82 * blue, a)
+      blade(wx, wy, a2 + 0.42 - 1.32 * k * open, 0.92 - 0.28 * k, 0.200, i % 2 == 0 and SCARLET or AMBER)
     end
-    for i = 0, 5 do
-      local k = i / 5
-      quill(img, 0, 0.02 - 0.30 * k, math.pi / 2, 0.24 - 0.09 * k, 0.150 - 0.075 * k,
-        red, 0.95 * green, 0.88 * blue, a)
+    for i = 0, 7 do
+      local k = i / 7
+      local px, py
+      if k < 0.5 then px, py = wx + (ex - wx) * k * 2, wy + (ey - wy) * k * 2
+      else px, py = ex + (sx - ex) * (k * 2 - 1), ey + (sy - ey) * (k * 2 - 1) end
+      blade(px, py, (k < 0.5 and a2 or a1) - 0.72 * open, 0.34, 0.165, GOLD)
     end
-    for i = -1, 1 do
-      quill(self.plume, 0, -0.26, -math.pi / 2 + i * 0.42, 0.20 - 0.05 * math.abs(i), 0.055,
-        red, 0.88 * green, 0.45 * blue, a)
+    for i = 4, 0, -1 do
+      local k = i / 4
+      blade(wx - 0.05 * math.cos(a2), wy + 0.05 * math.sin(a2), a2 + 0.44 - 1.36 * k * open, 0.42 - 0.08 * k, 0.165, CREAM)
     end
   end
-  layer(self.feather, false)
-  if opts.plain then return g.pop() end
-  layer(self.plume, true)
-
-  g.setBlendMode("add")
-  g.setColor(1, 0.80, 0.45, 0.38 * alpha * lit)
-  g.draw(self.glow, 0, -0.02, 0, 0.62 / gw, 0.95 / gw, gw / 2, gw / 2)
-  g.setColor(1, 0.95, 0.8, 0.85 * alpha * lit)
-  g.draw(self.glow, 0, -0.29, 0, 0.17 / gw, 0.17 / gw, gw / 2, gw / 2)
+  local bw, bh = self.body:getDimensions()
+  g.setColor(red, green, blue, alpha)
+  g.draw(self.body, 0, -0.08, 0, 0.51 / bw, 1.02 / bh, bw / 2, bh / 2)
   g.pop()
 end
 
-function LauncherScene:_drawFlyby(w, h)
+function LauncherScene:_poseFlyby(w, h)
+  self.flyby = nil
   if self.still then return end
   local at = (self.time + FLYBY_EVERY - 7) % FLYBY_EVERY
   if at > FLYBY_SECONDS then return end
-  local g = love.graphics
   local k = at / FLYBY_SECONDS
-  local fade = smooth(k * 6) * smooth((1 - k) * 6)
+  local size = math.min(w, h) * 0.058
+  self.flyby = { k = k, size = size, opts = { flap = math.sin(self.time * 5.2), open = 1,
+    alpha = smooth(k * 6) * smooth((1 - k) * 6) } }
+end
+
+function LauncherScene:_drawFlyby(w, h)
+  local fly = self.flyby
+  if not fly then return end
+  local g = love.graphics
+  local k, fade = fly.k, fly.opts.alpha
   local unit = math.min(w, h)
   local function pos(v)
     return w * (-0.10 + 1.20 * v), h * (0.33 - 0.20 * math.sin(v * math.pi * 0.95) + 0.015 * math.sin(v * 21))
@@ -428,10 +441,8 @@ function LauncherScene:_drawFlyby(w, h)
   g.draw(trail)
   local x, y = pos(k)
   local x2, y2 = pos(k + 0.01)
-  self:drawBird(x, y, unit * 0.058, {
-    flap = math.sin(self.time * 5.2), open = 1, alpha = fade,
-    tilt = math.pi / 2 + math.atan2(y2 - y, x2 - x),
-  })
+  fly.opts.tilt = math.pi / 2 + math.atan2(y2 - y, x2 - x)
+  self:drawBird(x, y, fly.size, fly.opts)
 end
 
 function LauncherScene:_drawMotes(w, h)
@@ -523,6 +534,7 @@ function LauncherScene:draw(opts)
   g.setBlendMode("alpha", "alphamultiply")
   g.setColor(1, 1, 1, 1)
   self:_ensureCanvas(w, h)
+  self:_poseFlyby(w, h)
   local nw, nh = self.noise:getDimensions()
   local sun = { sx - self.px * 0.012, sy + (1 - rise) * 0.32 - self.py * 0.010, sr, rise }
   self.sky:send("view", { aspect, HORIZON })
@@ -606,7 +618,7 @@ function LauncherScene:release()
   if self.users > 0 then return end
   if live == self then live = nil end
   for _, key in ipairs({ "canvas", "mirror", "trail", "rainbow", "leafBatch", "moteBatch", "noise", "pagoda", "leaves",
-    "feather", "plume", "glow", "sky", "lake", "sheen" }) do
+    "feather", "plume", "quill", "body", "glow", "sky", "lake", "sheen" }) do
     local resource = self[key]
     if resource then resource:release(); self[key] = nil end
   end

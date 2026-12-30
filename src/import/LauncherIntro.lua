@@ -14,8 +14,9 @@ extern vec4 ring;
 extern float aspect;
 vec4 effect(vec4 color, Image image, vec2 uv, vec2 screen) {
   float d = length(vec2((uv.x - ring.x) * aspect, uv.y - ring.y));
-  float edge = exp(-pow((d - ring.z + 0.14) / 0.075, 2.0)) * ring.w;
-  return vec4(mix(vec3(1.0, 0.46, 0.16), vec3(1.0, 0.86, 0.50), edge), edge * 0.62) * color;
+  float outer = 1.0 - smoothstep(0.012, 0.016, abs(d - ring.z + 0.016));
+  float inner = 1.0 - smoothstep(0.005, 0.009, abs(d - ring.z + 0.050));
+  return vec4(mix(vec3(1.0, 0.560, 0.180), vec3(1.0, 0.900, 0.560), outer), max(outer, inner * 0.8) * smoothstep(0.0, 0.25, ring.w)) * color;
 }
 ]]
 
@@ -177,24 +178,28 @@ function LauncherIntro:_burst(w, h, unit, at, power, cx, cy)
   end
 end
 
-function LauncherIntro:_bird(w, h, plain)
-  local unit = math.min(h, w * 0.80)
+function LauncherIntro:_poseBird(w, h)
   local t = self.elapsed
-  if t < UNFURL - 0.30 or t > SOAR + 0.85 then return nil end
+  self.bird = nil
+  if t < UNFURL - 0.30 or t > SOAR + 0.85 then return end
   local grow = smooth((t - UNFURL + 0.30) / 0.95)
   local soar = math.max(0, (t - SOAR) / 0.80)
   local pull = soar * soar
-  local x = w * 0.5
-  local y = h * (0.56 - 0.07 * grow) - pull * h * 1.10
-  local size = unit * (0.10 + 0.27 * grow) * (1 + 1.9 * pull)
-  local beat = (t - UNFURL) * 4.9
-  local flap = t < UNFURL and 0.7 or math.cos(beat) * 0.92
-  self.scene:drawBird(x, y, size, {
-    flap = flap, open = smooth((t - UNFURL + 0.12) / 0.85),
-    alpha = smooth((t - UNFURL + 0.30) / 0.28) * (1 - smooth((soar - 0.62) / 0.38)), time = t, plain = plain,
+  self.bird = {
+    x = w * 0.5, y = h * (0.56 - 0.07 * grow) - pull * h * 1.10,
+    size = math.min(h, w * 0.80) * (0.10 + 0.27 * grow) * (1 + 1.9 * pull),
+    flap = t < UNFURL and 0.7 or math.cos((t - UNFURL) * 4.9) * 0.92,
+    open = smooth((t - UNFURL + 0.12) / 0.85), time = t,
+    alpha = smooth((t - UNFURL + 0.30) / 0.28) * (1 - smooth((soar - 0.62) / 0.38)),
     shade = 1 - smooth((t - 2.55) / 0.75),
-  })
-  return x, y
+  }
+end
+
+function LauncherIntro:_bird(plain)
+  local b = self.bird
+  if not b then return end
+  b.plain = plain
+  self.scene:drawBird(b.x, b.y, b.size, b)
 end
 
 function LauncherIntro:_logo(w, h, unit)
@@ -250,6 +255,7 @@ function LauncherIntro:draw(owner)
     if fading then g.setCanvas(self.stage) end
     g.clear(0.035, 0.008, 0.020, 1)
     g.setBlendMode("alpha", "alphamultiply")
+    self:_poseBird(w, h)
     local calm = smooth((t - LOGO) / 1.1)
     local spread = smooth((t - TOUCH) / 1.45)
     local reach = t < TOUCH and 0 or 0.10 + 2.6 * spread
@@ -259,13 +265,13 @@ function LauncherIntro:draw(owner)
       ripple = { 0.5, 0, 0.05 + 1.5 * (t - TOUCH), t < TOUCH and 0 or math.max(0, 1 - (t - TOUCH) / 1.5) },
       subject = function()
         self:_feather(w, h, unit)
-        self:_bird(w, h, true)
+        self:_bird(true)
       end })
     if t > TOUCH and spread < 1 then
       self.ring:send("aspect", w / h)
       self.ring:send("ring", { 0.5, 0.5, reach, 1 - smooth((t - TOUCH) / 1.2) })
       g.setShader(self.ring)
-      g.setBlendMode("add")
+      g.setBlendMode("alpha")
       g.setColor(1, 1, 1, 1)
       local nw, nh = self.scene.noise:getDimensions()
       g.draw(self.scene.noise, 0, 0, 0, w / nw, h / nh)
@@ -273,7 +279,7 @@ function LauncherIntro:draw(owner)
     end
     self:_feather(w, h, unit)
     self:_burst(w, h, unit, TOUCH, 0.72, w * 0.5, h * 0.5)
-    self:_bird(w, h)
+    self:_bird()
     self:_burst(w, h, unit, SOAR + 0.38, 1.25, w * 0.5, h * 0.42)
     local flash = math.max(0, 1 - math.abs(t - TOUCH - 0.10) / 0.16) * 0.34
       + math.max(0, 1 - math.abs(t - LOGO + 0.02) / 0.32) * 0.62
