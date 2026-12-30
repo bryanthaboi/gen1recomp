@@ -97,6 +97,11 @@ offset 0x53aa0 and the plane distances from 0x54258 in IRBO overlay 21.
 Tiles in `a/0/0/8` name entries in both. Older caches can launch and draw
 raised ground at sea level until the player re-imports Black.
 
+`a/0/1/0` lists the map blocks and matrices that depend on the edition or
+the season. Each 16-byte row holds a matrix, a scope, a selector and up
+to five numbers. White reads its rows for Opelucid City, Mistralton City
+and the Driftveil market from it.
+
 Black City and White Forest come from `a/1/5/4` and `a/1/5/6`. The first holds a 48-byte
 record for each of 30 residents, the layouts of both editions, the
 buildings each door needs and the places where residents stand. White uses
