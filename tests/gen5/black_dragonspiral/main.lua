@@ -183,13 +183,13 @@ function love.load()
     local pLow={map="zone:208",x=13,y=9,upper=nil,dir="up"}
     local cx1,cy1,k1,s1,c1,inv1=field:camera(pLow,13,9)
     local eLow=TowerView.cameraHeight(field,pLow)
-    local imgLow=renderShot(m407,cx1,cy1,k1,s1,c1,inv1,1,0,eLow,15.5,TowerView.cutaway(pLow))
+    local imgLow=renderShot(m407,cx1,cy1,k1,s1,c1,inv1,1,0,eLow,15.5,TowerView.roofed(pLow))
     local mLow,nbLow=countMagenta(imgLow,128,96,24)
     assert(nbLow>5000 and mLow>=80,"z208 lower underpass player not visible ("..mLow..","..nbLow..")")
 
     local pHigh={map="zone:208",x=13,y=9,upper=true,dir="left"}
     local eHigh=TowerView.cameraHeight(field,pHigh)
-    local imgHigh=renderShot(m407,cx1,cy1,k1,s1,c1,inv1,1,0,eHigh,15.5,TowerView.cutaway(pHigh))
+    local imgHigh=renderShot(m407,cx1,cy1,k1,s1,c1,inv1,1,0,eHigh,15.5,TowerView.roofed(pHigh))
     local mHigh,nbHigh=countMagenta(imgHigh,128,96,24)
     assert(nbHigh>5000 and mHigh>=80,"z208 upper bridge player not visible ("..mHigh..","..nbHigh..")")
     local diffLH=frameDiff(imgLow,imgHigh)

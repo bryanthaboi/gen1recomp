@@ -8,6 +8,7 @@ local Lighting = require("src.core.game4.field.Lighting")
 local Shading = require("src.core.game4.field.Shading")
 local Lens = require("src.core.game4.field.Lens")
 local Tilt = require("src.core.ds.Tilt")
+local VoidFill = require("src.core.ds.VoidFill")
 local Trail = require("src.core.game4.field.Trail")
 local FieldTextures = require("src.core.game4.field.FieldTextures")
 local Grass = require("src.core.game4.field.Grass")
@@ -48,7 +49,7 @@ local shader = [[
   uniform float nearClip;
   uniform float farClip;
   uniform bool raster;
-  uniform vec2 stand; // height and depth of the player
+  uniform float nearer; // how far a silhouette stands before its person
   vec4 position(mat4 transform_projection, vec4 p) {
     vec3 eye = vec3(turn.x * camera.y, camera.x, turn.y * camera.y);
     illumination = vec3(32.0);
@@ -62,8 +63,6 @@ local shader = [[
     vec3 d = billboard ? offset : w;
     float depth = d.z * camera.y + d.y * camera.x;
     float q = 1.0 - depth * camera.z;
-    front = billboard ? vec4(0.0) : vec4(screen, w.z - stand.y, w.y - stand.x);
-    frontQ = q;
     // Keep sprites facing the camera, but depth-test each row against
     // the upright plane through the feet. A single depth for the whole
     // texture lets the top of a wall behind an actor cut through its head.
@@ -71,7 +70,7 @@ local shader = [[
     float delta = 0.0;
     if (billboard && sprite.x > 0.0) {
       float rise = (1.0 - VertexTexCoord.y) * sprite.x + sprite.y;
-      delta = rise * camera.x / max(0.001, camera.y - camera.z * offset.z);
+      delta = rise * camera.x / max(0.001, camera.y - camera.z * offset.z) + nearer;
     }
     // The DS cuts the place of a vertex down to a whole pixel and samples at
     // the corner of each pixel. Sprites already have their own origin. A view
@@ -157,6 +156,10 @@ end
 
 -- The far plane of most cameras. Only a few of them have another.
 local far = 1200
+-- Silhouettes: how dark, and how many units deep a person has to be hidden.
+local dim, margin = 0.5, 6
+-- No land lies below 0, and the trees of model 208 are 50 units tall.
+local sunken = 52
 
 function Scene.new(cart, world, game)
   local self = setmetatable({cart = cart, world = world, actors = Actors.new(cart),
@@ -677,6 +680,14 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     below = math.max(below, before / 16 + 6)
     depth.toNear, depth.toFar, depth.toDistance = near, back, 1 / inv
   end
+  local around = (tilt > 0 or zoom < 1) and not pass and not photo and self.world:surroundings(map)
+  local fills = around and around:sheets(map, time)
+  local deeper = 0
+  if fills and inv > 0 then
+    deeper = math.min(96, (cy + sunken) / 16 * (cos + north*16*inv) / sin)
+    back = math.max(back, 1 / inv + (north + deeper) * 16 * cos + 256)
+    if depth then depth.toFar = back end
+  end
   -- The original vertex and outline passes snap to the DS pixel grid.
   local crisp = self.modelDpi == 1 and zoom == 1 and roll == 0 and tilt == 0
   self.shader:send("raster", crisp)
@@ -689,20 +700,13 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   self.view = {x=cx,y=cy,z=cz,sin=sin,cos=cos,inv=inv,near=near,ground=y,tilted=tilt>0,
     rx=south,rz=-east,dark=unlit,
     scale=2 * zoom * (camera.zoom or 1) * lens, tall=tall}
-  local seen = tilt > 0 and hero
-  self.shader:send("seeThrough", seen and true or false)
-  if seen then
-    local hx, hz = turned(hero.x*16+8-cx, hero.z*16+8-cz)
-    local hy = (hero.y or self:height(map,hero.x,hero.z,hero.floor)) - cy
-    local q = 1 - inv * (hz*cos + hy*sin)
-    self.shader:send("stand", {hy, hz})
-    self.shader:send("sight", {hx/q, (hz*sin - hy*cos)/q - 11})
-  end
+  self.shader:send("nearer", 0)
   self.shader:send("nearClip", near)
   self.shader:send("farClip", back)
   self.shader:send("billboard", false)
   local bind=Shading.bind(self.shader,entry,kind,self.edges)
   local translucent, flash={}
+  local share = 0
   -- Map models are closed on the side that faces the camera only. The DS
   -- never draws the outside of a cave wall.
   local cull="none"
@@ -741,10 +745,10 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
       -- texels on the same mesh. Only the former write depth and IDs.
       if painted and opacity>0 and (opacity<1 or part.blended) then
         translucent[#translucent+1]={mesh=part.mesh,material=part.material,offset={dx,dy,dz},
-          alpha=opacity,depth=(dx*east+dz*south)*cos+dy*sin,split=opacity==1}
+          alpha=opacity,share=share,depth=(dx*east+dz*south)*cos+dy*sin,split=opacity==1}
       end
       if opacity==1 then
-        bind(part.material,false,part.blended)
+        bind(part.material,false,part.blended,nil,share)
         side(part.material)
         g.setColor(1,1,1,1)
         g.draw(part.mesh)
@@ -804,6 +808,18 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     end
   end
   local visible = {}
+  local function fill(ox, oy, oz)
+    for _, sheet in ipairs(fills) do
+      local model = sheet.fill.model
+      local parts = self:land({cx=0, cz=0, area=0, model=model}).parts
+      share = sheet.share
+      self.shader:send("dissolve", share)
+      FieldTextures.apply(parts, model, tick, uv)
+      draw(parts, ox - cx, oy - cy, oz - cz)
+    end
+    share = 0
+    self.shader:send("dissolve", 0)
+  end
   -- Buildings hang over the edge of their 32-tile land cell. Violet Gym is
   -- on screen while its cell is still 14 tiles away, so look past the view.
   for j = math.floor((z - north - overhang) / 32), math.floor((z + below + overhang) / 32) do
@@ -836,6 +852,18 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
         end
         visible[cell.map] = true
       end
+      if fills and not cell then
+        local ox, oy, oz = origin({cx=i, cz=j, altitude=around:beside(i, j).altitude})
+        fill(ox, oy, oz)
+      end
+    end
+  end
+  -- The cells stand at different heights. Fill the gaps between them too.
+  if fills then
+    for j = math.floor((z - north - deeper) / 32), math.floor((z + below) / 32) do
+      for i = math.floor((x - aside - deeper) / 32), math.floor((x + aside + deeper) / 32) do
+        fill(i * 512 + 256, -sunken, j * 512 + 256)
+      end
     end
   end
   self.shown = visible
@@ -854,12 +882,17 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   local swim = hero and hero.surf and bob(time)
   local lift = 8*cos
   local liftX,liftY,liftZ = lift*cos*east,lift*sin,lift*cos*south
-  if mount then
-    draw(mountModel(self,mount.dir), mount.x*16+8-cx+liftX, self:height(map,mount.x,mount.z)-cy+liftY, mount.z*16+8-cz+liftZ)
-  elseif swim then
-    draw(mountModel(self,hero.dir), hero.x*16+8-cx+liftX,
-      (hero.y or self:height(map,hero.x,hero.z,hero.floor))+swim-1-cy+liftY, hero.z*16+8-cz+liftZ)
+  local function float()
+    if mount then
+      draw(mountModel(self,mount.dir), mount.x*16+8-cx+liftX, self:height(map,mount.x,mount.z)-cy+liftY, mount.z*16+8-cz+liftZ)
+    elseif swim then
+      draw(mountModel(self,hero.dir), hero.x*16+8-cx+liftX,
+        (hero.y or self:height(map,hero.x,hero.z,hero.floor))+swim-1-cy+liftY, hero.z*16+8-cz+liftZ)
+    end
   end
+  -- Silhouettes need the depth of the map alone, so people wait for them.
+  local waiting = tilt > 0 and not pass and {}
+  if not waiting then float() end
   paint(false)
   if map==61 and active then
     -- The script adds up to three instances of labo_mb to labo_select.
@@ -936,7 +969,6 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     effect(light, light.tick, light.x, light.y, light.z)
   end
   if cave and hero then
-    self.shader:send("seeThrough", false)
     local parts, size = spot(self, self.world.player or {}, time)
     local px, py, pz = hero.x*16+8-cx, (hero.y or self:height(map,hero.x,hero.z,hero.floor))-cy, hero.z*16+8-cz
     draw(parts, px*2/3, py*2/3 + sin/inv/3, pz*2/3 + cos/inv/3, nil, size)
@@ -947,12 +979,12 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   side()
   local flat={0,0}
   self.shader:send("sprite",flat)
-  local function billboard(pose,dx,dy,bz,jump,size,alpha)
+  local function billboard(pose,dx,dy,bz,jump,size,alpha,tone)
     local q=1-inv*(bz*cos+dy*sin)
     if pass=="none" or q<=near*inv or cos<=inv*bz then return end
     local scale=1/q
-    size=size or 1
-    g.setColor(1,1,1,alpha or 1)
+    size,tone=size or 1,tone or 1
+    g.setColor(tone,tone,tone,alpha or 1)
     self.shader:send("offset", {dx,dy,bz})
     self.shader:send("sprite",{pose.height*size,jump})
     g.draw(pose.image,dx*scale,(bz*sin-dy*cos-jump)*scale,
@@ -1041,21 +1073,30 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
       draw(shade, a.x*16+8-cx-0.5+offX+liftX*above, dy-4+liftY*above, a.z*16+8-cz+1+offZ+liftZ*above)
     end
     -- A fishing rod takes the picture off the middle of the tile.
-    billboard(pose,dx+leanX,dy-(a.drop or 0),bz+leanZ,a.jump or 0,a.scale,a.alpha)
-    if self.ground:foam(map,spot) then sheet("foam",math.floor(time*30)%12,dx,dy,dz+8) end
-    if a.emote and a.emote >= 1 and a.emote <= 14 then
-      local state = self.emotes[owner]
-      if not state or state.id ~= a.emote then
-        state = {id=a.emote,start=time}
-        self.emotes[owner] = state
+    local function show()
+      billboard(pose,dx+leanX,dy-(a.drop or 0),bz+leanZ,a.jump or 0,a.scale,a.alpha)
+      if self.ground:foam(map,spot) then sheet("foam",math.floor(time*30)%12,dx,dy,dz+8) end
+      if a.emote and a.emote >= 1 and a.emote <= 14 then
+        local state = self.emotes[owner]
+        if not state or state.id ~= a.emote then
+          state = {id=a.emote,start=time}
+          self.emotes[owner] = state
+        end
+        if person then person.emote={id=a.emote,time=time-state.start,x=a.x*16+8,y=still+cy,z=a.z*16+8} end
+        if pass=="none" then return end
+        self.shader:send("offset", {dx, dy + 32, dz + 5})
+        bind()
+        bubble(self, a.emote, sx, sy, scale, time-state.start)
+        bind(nil,false,false,misty)
       end
-      if person then person.emote={id=a.emote,time=time-state.start,x=a.x*16+8,y=still+cy,z=a.z*16+8} end
-      if pass=="none" then return end
-      self.shader:send("offset", {dx, dy + 32, dz + 5})
-      bind()
-      bubble(self, a.emote, sx, sy, scale, time-state.start)
-      bind(nil,false,false,misty)
     end
+    if not waiting then return show() end
+    waiting[#waiting+1]=show
+    g.setDepthMode("greater",false)
+    self.shader:send("nearer",margin)
+    billboard(pose,dx+leanX,dy-(a.drop or 0),bz+leanZ,a.jump or 0,a.scale,(a.alpha or 1)*dim,0)
+    self.shader:send("nearer",0)
+    g.setDepthMode("lequal",true)
   end
   for id in pairs(visible) do
     for _, a in ipairs(self.world:objects(id)) do
@@ -1069,6 +1110,14 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   -- Key their emote timers by cast index, and NPC timers by object.
   if not characters[2] then self.emotes[2] = nil end
   for i, a in ipairs(characters) do actor(a, i) end
+  if waiting then
+    self.shader:send("billboard", false)
+    float()
+    self.shader:send("billboard", true)
+    bind(nil,false,false,misty)
+    side()
+    for _, show in ipairs(waiting) do show() end
+  end
   self.grass:each(map,time,function(tx,tz,pose)
     -- Both grass billboards sit ten units toward the camera from the
     -- tile centre, just in front of the actor's feet.
@@ -1089,11 +1138,13 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     table.sort(translucent,function(a,b) return a.depth<b.depth end)
     for _,part in ipairs(translucent) do
       bind(part.material,true,part.split)
+      self.shader:send("dissolve",part.share)
       side(part.material)
       self.shader:send("offset",part.offset)
       g.setColor(1,1,1,part.alpha)
       g.draw(part.mesh)
     end
+    self.shader:send("dissolve",0)
   end
   -- The flash spreads over the whole view. Testing its depth against the
   -- water would cut Lugia's ring in half. Leave the field's edge IDs intact.
@@ -1101,7 +1152,6 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     if self.targets then g.setCanvas(self.targets[1]) end
     g.setDepthMode()
     self.shader:send("billboard",false)
-    self.shader:send("seeThrough",false)
     self.shader:send("offset",flash.offset)
     for _,part in ipairs(flash.parts) do
       bind(part.material,true,false)
@@ -1112,7 +1162,6 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   end
   self.shader:send("farClip", far)
   self.shader:send("raster", false)
-  self.shader:send("seeThrough", false)
   g.pop()
   self:forget()
   if self.edges and pass~="none" then Shading.finish(g,self.edges,self.targets[1],kind,map,dark,nil,mist,crisp,depth) end

@@ -352,7 +352,15 @@ local function coreRows(opts, hooks, gen, version)
   end
 
   local okTile, TileRenderer = pcall(require, "src.render.TileRenderer")
-  if okTile and TileRenderer.VOID_FILLS then
+  if (gen or 1) >= 4 then
+    local VoidFill = require("src.core.ds.VoidFill")
+    add(Strings("VOID FILL"),
+      function() return VoidFill.label(opts, gen) end,
+      function(dir)
+        VoidFill.step(opts, dir, gen)
+        return true
+      end)
+  elseif okTile and TileRenderer.VOID_FILLS then
     add(Strings("VOID FILL"),
       function() return TileRenderer.voidFillLabel(opts.voidFill) end,
       function(dir)

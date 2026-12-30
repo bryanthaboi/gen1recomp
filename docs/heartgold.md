@@ -252,10 +252,11 @@ applies at once.
 - **Speed** has the text speed and sets overworld, battle and menu speeds independently. **0**
   and **1** lower or raise all three together. Music, ambience, reward
   jingles, sound effects and Pokémon cries always play at 1×.
-- **Extras** has **Tilt** and **Zoom**. Tilt leans the field camera by 15, 35
-  or 50 degrees, and **3** cycles it. A building that would hide you becomes
-  see-through around you. Zoom changes the map camera while the menus and battle screen stay
-  at their native size. Use **−** and **=** or the mouse wheel to zoom
+- **Extras** has **Tilt**, **Zoom** and **Void Fill**. Tilt leans the field camera by 15, 35
+  or 50 degrees, and **3** cycles it. You, other people and items show as
+  see-through black shapes behind buildings. Void Fill picks what lies past the edge of the
+  outdoor map: **Fade** (the closest filler), **Water**, **Trees** or **Black**. Zoom changes the
+  map camera while the menus and battle screen stay at their native size. Use **−** and **=** or the mouse wheel to zoom
   out and in. Press **4** to cycle zoom levels in the field.
 - **Battle Options** has the battle scene and style, **Audio** the sound
   mode, **Graphics** the frame type and **Video** the screens. **Button

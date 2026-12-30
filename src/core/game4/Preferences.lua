@@ -34,6 +34,7 @@ function P.apply(opts)
   if caps.fpsMax then FrameCap.clampToPerformance(caps.fpsMax) end
   Zoom.allowSurvey = caps.survey
   FieldZoom.apply(opts)
+  require("src.core.ds.VoidFill").apply(opts)
   Tilt.apply(opts,caps)
   DSPipelines.applyOptions(opts)
 end

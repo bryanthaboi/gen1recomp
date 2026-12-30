@@ -6,6 +6,7 @@ local Strings = require("src.core.Strings")
 local Input = require("src.core.Input")
 local Preferences = require("src.core.game4.Preferences")
 local Tilt = require("src.core.ds.Tilt")
+local VoidFill = require("src.core.ds.VoidFill")
 local DSScreens = require("src.mods.DSScreens")
 local Recomp = {}
 Recomp.__index = Recomp
@@ -14,7 +15,7 @@ local supported = {
   speedOverworld=true, speedBattle=true, speedMenu=true, controls=true,
   videoMode=true, orientation=true, faithfulRes=true, screenPos=true,
   fpsCap=true, vsync=true, logicClock=true, performance=true,
-  uiLetterbox=true, shaderfx=true, shaderfx2=true, tilt=true, zoom=true,
+  uiLetterbox=true, shaderfx=true, shaderfx2=true, tilt=true, zoom=true, voidFill=true,
   touchControls=true, haptics=true, hotbar=true,
 }
 
@@ -53,6 +54,13 @@ local function portRows(self,rows)
       row.value = function() return Strings(require("src.core.ds.Zoom").label(options)) end
       row.step = function(_,dir)
         Preferences.zoom(options,dir,true)
+        return true
+      end
+    elseif id=="voidFill" then
+      row.value = function() return VoidFill.label(options) end
+      row.step = function(_,dir)
+        VoidFill.step(options,dir)
+        VoidFill.apply(options)
         return true
       end
     elseif id=="tilt" then

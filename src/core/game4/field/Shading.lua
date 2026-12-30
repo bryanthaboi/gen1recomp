@@ -1,5 +1,6 @@
 -- The DS lights vertices, then modulates the texture. Edge marking uses
 -- the visible polygon ID and depth, so a seam within one roof stays clean.
+local Dissolve = require("src.core.ds.VoidFill").dissolve
 local Shading = {}
 
 local vertex = [[
@@ -11,10 +12,6 @@ local vertex = [[
   uniform float lightMask;
   uniform float lightOn[4];
   varying vec3 illumination;
-  #ifdef SEE_THROUGH
-  varying vec4 front;
-  varying float frontQ;
-  #endif
 
   // The DS works in whole numbers: normals and lights are cut to 1/512 once
   // they face the camera, and each product is cut again. A full channel
@@ -68,17 +65,9 @@ local pixel = [[
   uniform float alphaPass;
   uniform highp vec4 fieldUV; // normalized texture scale and translation
   uniform highp vec2 fieldSkew; // the rest of a texture that turns
-  #ifdef SEE_THROUGH
-  varying highp vec4 front;
-  varying highp float frontQ;
-  uniform bool seeThrough;
-  uniform highp vec2 sight; // the middle of the player on the screen
-  #endif
+]] .. Dissolve .. [[
   vec4 fieldPixel(vec4 color, Image tex, highp vec2 uv) {
-    #ifdef SEE_THROUGH
-    if (seeThrough && front.z > 3.0 && front.w > 20.0
-        && length((front.xy / frontQ - sight) / vec2(25.0, 30.0)) < 0.8) discard;
-    #endif
+    if (dissolve != 0.0 && dissolved(gl_FragCoord.xy)) discard;
     vec4 pixel = Texel(tex, uv * fieldUV.xy + uv.yx * fieldSkew + fieldUV.zw);
     pixel.a *= color.a;
     // The faintest DS texel, 1/31, still draws.
@@ -250,8 +239,7 @@ end
 
 function Shading.new(g, projection, dpi)
   local multi = g.getSystemLimits and g.getSystemLimits().multicanvas >= 3
-  local sight = projection:find("frontQ", 1, true) and "#define SEE_THROUGH\n" or ""
-  local program = g.newShader(sight .. vertex .. projection .. pixel .. (multi and multiple or single))
+  local program = g.newShader(vertex .. projection .. pixel .. (multi and multiple or single))
   if not multi then return program end
   local edges = g.newShader(outline)
   local targets, foggy = Shading.targets(g, edges, dpi or 1)
@@ -359,7 +347,7 @@ function Shading.bind(program, entry, kind, edges)
     program:send("lightRGB", lights[1].color, lights[2].color, lights[3].color, lights[4].color)
   end
   -- foggy is for sprites. They stand clear of the fog without it.
-  return function(part, blended, split, foggy)
+  return function(part, blended, split, foggy, share)
     local uv = part and (part.fieldUV or part.ownUV) or identityUV
     if uv ~= lastUV then
       program:send("fieldUV", uv)
@@ -375,7 +363,7 @@ function Shading.bind(program, entry, kind, edges)
       program:send("alphaPass", pass)
       lastPass=pass
     end
-    local id = part and not blended and part.polygonId and part.polygonId+1 or 0
+    local id = part and not blended and (share or 0) == 0 and part.polygonId and part.polygonId+1 or 0
     if edges and id~=lastId then
       program:send("polygon", id)
       lastId=id
