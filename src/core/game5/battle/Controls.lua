@@ -68,10 +68,11 @@ function Controls:message(line,translucent,age,alpha)
   self:drawPart(self.frame,8,0,8,8,0,144,256,8,opacity)
   self:drawPart(self.frame,24,0,8,8,0,152,256,32,opacity)
   self:drawPart(self.frame,48,0,8,8,0,184,256,8,opacity)
-  local lines=self.view.font:wrap(line,240)
+  local rolled=select(2,line:gsub("\n",""))>1
+  local lines=rolled and Message.window(line,age,self.view.battle.p.speed) or self.view.font:wrap(line,240)
   if #lines>2 then lines=self.view.font:wrap(line:gsub("%s+"," "),240) end
   local rate=Message.rate(self.view.battle.p.speed)
-  local remaining=age and (age<0 and 0 or math.floor(age*rate+1e-6)+1)
+  local remaining=not rolled and age and (age<0 and 0 or math.floor(age*rate+1e-6)+1)
   for i,s in ipairs(lines) do
     -- Wrap first so a partially printed word never jumps between rows.
     if remaining then
@@ -306,6 +307,13 @@ function Controls:commands(b,dual)
   if dual then
     self:drawPart(self.main,0,0,256,192,0,0)
     self:drawPart(self:keySheet(b.canBack and 96 or 93),0,0,256,192,0,0)
+    if (b.light or 0)>0 then
+      local g,x=love.graphics,b.cursor==2 and 0 or 168
+      g.push("all")
+      self.view.tint(self.view,{1,1,1,b.light})
+      self:drawPart(self:keySheet(b.canBack and 96 or 93),x,128,88,64,x,128)
+      g.pop()
+    end
     self:partyBalls(b)
     if b.showCursor and actions[b.cursor] then self:cursor(unpack(actions[b.cursor])) end
     return
@@ -316,7 +324,7 @@ function Controls:commands(b,dual)
     local right=256
     love.graphics.setColor(0.05,0.07,0.12,0.85)
     love.graphics.rectangle("fill",0,142,right,18)
-    text(self.view.medium,b:msg(15,69,b:label(b.hero)),right/2,144,"center")
+    text(self.view.medium,Formation.prompt(b),right/2,144,"center")
   end
 end
 
@@ -542,7 +550,7 @@ function Controls:lower(b,time)
   else
     -- BTLV_INPUT_BgZoomTaskMain advances BG7's inverse scale by 0x400
     -- and its scroll by two pixels on each tick, then swaps BG4/5 in.
-    local step=math.floor(b.panel+1e-6)
+    local step=math.max(0,math.floor(b.panel+1e-6))
     local zoom=1/(3-step/4)
     self.waiting=self.waiting or waitingScreen(self.cart)
     self:drawPart(self.waiting,0,0,1,1,0,0,256,192)

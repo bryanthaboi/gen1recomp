@@ -37,6 +37,9 @@ the game it came from. An exported save loads in the original White, and
 the file that game writes imports without a byte changed. PKHeX opens
 exported saves with good checksums.
 
+The [Trainer Card and Badges](black.md#trainer-card-and-badges) have White's
+colors and leaders, and the Pokédex shows where Pokémon live in White.
+
 White uses its own encounter tables and story choices. Opelucid City is
 the old stone town instead of Black's modern one, indoors and out, and
 Mistralton City and Driftveil City's market use White's own maps. Iris leads the
@@ -72,7 +75,8 @@ Separate playtests exercise the ferries, Unity Tower, the Battle Subway,
 Musicals, Passerby Analytics HQ, the Entralink and event Pokémon.
 [Local cards](black-entralink.md) supply offline contacts. The
 [Union Room](union-room.md) offers trades and battles over the relay.
-The Global Terminal uses the port's own service. Wireless missions,
+The Global Terminal uses the port's own service, and so does the weekend
+[Battle Competition](black.md#battle-competition) on the main menu. Wireless missions,
 live Nintendo WFC and DS Download Play remain unavailable. A clean static
 scan cannot establish every optional event, timing or hardware behavior.
 

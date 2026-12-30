@@ -78,7 +78,7 @@ function Sound.update(b,from,to)
     if e.changed and not b.p.noScene and at(0) then a:effect(e.up and 1557 or 1558) end
   elseif e.kind=="faint" then
     if at(0) then a:cry(e.target.id,"faint") end
-    if at(Motion.sink) then a:effect(1388) end
+    if at(Motion.sink(e)) then a:effect(1388) end
   elseif e.kind=="exp" then
     if Gauge.fielded(b,e.target) then
       if at(0) then a:effect(1389) end

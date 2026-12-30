@@ -112,7 +112,7 @@ local PANELS = {
 
 local DS_TABS = {}
 for _, tab in ipairs(TABS) do
-  if tab.id ~= "events" and tab.id ~= "map" then DS_TABS[#DS_TABS + 1] = tab end
+  if tab.id ~= "map" then DS_TABS[#DS_TABS + 1] = tab end
 end
 
 local function tabs() return S.ds and DS_TABS or TABS end

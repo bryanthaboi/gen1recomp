@@ -902,9 +902,9 @@ local function unmoved(ctx)
 end
 
 function HeartGoldSave.belongs(image, p)
-  local found = {}
+  local found, was = {}, p.cartOwner or p
   return image:version() == p.version and pcall(sections.PLAYERDATA.read, image:chunk("PLAYERDATA"), found)
-    and found.name == p.name and found.trainerId == p.trainerId and found.secretId == (p.secretId or 0)
+    and found.name == was.name and found.trainerId == was.trainerId and found.secretId == (was.secretId or 0)
 end
 
 function HeartGoldSave.write(cart, p, template)

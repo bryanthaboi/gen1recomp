@@ -85,7 +85,10 @@ end
 local function replacement(b,reserved,forced,stuck)
   local team=b.p.party
   local first=bench(team,b.allies,reserved)
-  if not first then return end
+  if not first then
+    if forced then return end
+    first=1
+  end
   repeat
     b.mustPick,b.stuck=forced,stuck
     local i=b:choose("party",#team,first)
@@ -357,7 +360,22 @@ end
 local function turned(b,side,before,name)
   local front=side[1]
   if not before[front] or before[front]==1 then return end
-  b:say(b:msg(15,before[front]==2 and 38 or 40,name),{kind="rotate",source=front,swapped=side~=b.allies and before or nil})
+  for _,mon in ipairs(side) do b.shown[mon]=b.lanes[mon] end
+  b:say("",{kind="rotate",source=front,swapped=before})
+  for _,mon in ipairs(side) do b.boxes[mon]=b.lanes[mon] end
+  b:say(b:msg(15,before[front]==3 and 38 or 40,name),{kind="rotated",side=side})
+end
+
+-- Nobody moves on the field until both sides have chosen.
+function Formation.hold(b)
+  if b.format~=3 then return end
+  b.shown,b.boxes={},{}
+  for mon,lane in pairs(b.lanes) do b.shown[mon],b.boxes[mon]=lane,lane end
+end
+
+function Formation.prompt(b)
+  if b.format==3 then return b:msg(15,70,b.p.name) end
+  return b:msg(15,69,b:label(b.hero))
 end
 
 local function places(b,side)
@@ -402,9 +420,10 @@ local function fightPage(b,source)
     if not usable and not ring then break end
     b.canShift=b.format==2 and b.lanes[source]~=2
     if ring then
+      -- The left key brings the third place to the front, the right one the second.
       b.canTurn={}
       for i=2,#b.allies do
-        if (front==1 or i==front) and not Rules.forced(b,b.allies[i]) then b.canTurn[b.lanes[b.allies[i]]]=i end
+        if (front==1 or i==front) and not Rules.forced(b,b.allies[i]) then b.canTurn[5-b.lanes[b.allies[i]]]=i end
       end
     end
     local i=b:choose("moves",#source.moves)
@@ -500,6 +519,7 @@ end
 local function collect(b)
   local queue,reserved={},{}
   b.reserved=reserved
+  Formation.hold(b)
   local rotate=b.format==3
   local own=rotate and 1 or #b.allies
   if b.allyTrainer then own=at(b,b.allies,1) and 1 or 0 end
@@ -632,8 +652,11 @@ Formation.turn,Formation.settle,Formation.places=turn,settle,places
 
 -- What both sides did before the first move of a rotation battle.
 function Formation.announce(b,mine,theirs)
-  if mine then turned(b,b.allies,mine,b.p.name) end
-  if theirs then turned(b,b.enemies,theirs,(b:owner(b.opponent))) end
+  local function first() if mine then turned(b,b.allies,mine,b.p.name) end end
+  local function second() if theirs then turned(b,b.enemies,theirs,(b:owner(b.opponent))) end end
+  if Rules.stat(b,b.enemies[1],4)>=Rules.stat(b,b.allies[1],4) then second() first()
+  else first() second() end
+  b.shown,b.boxes=nil,nil
 end
 
 function Formation.play(b)

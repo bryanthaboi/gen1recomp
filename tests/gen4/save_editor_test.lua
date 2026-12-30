@@ -163,6 +163,8 @@ refused("1000 of them", function() return D.setItemCount(S, 50, 1000) end)
 edit("one machine", function() return D.setItemCount(S, 328, 99) end)
 refused("two of a key item", function() return D.setItemCount(S, 450, 2) end)
 edit("no items", function() return D.setItemCount(S, 50, 0) end)
+require("tests.support.ds_owner_checks")(T, D, S, version, edit)
+require("tests.support.ds_event_checks")(T, D, S, version, edit)
 for _, row in ipairs(D.trainer(S)) do edit(row.id, function() return D.setTrainer(S, row.id, row.hi) end) end
 refused("too much money", function() return D.setTrainer(S, "money", 1000000) end)
 local badges = S.save.badges
