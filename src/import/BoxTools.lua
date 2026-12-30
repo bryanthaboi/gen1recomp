@@ -296,7 +296,7 @@ function Tools.draw(imp, s, x, y, w, m, api)
     local Migration=require("src.box.Migration")
     local GameVersion=require("src.core.GameVersion")
     local versions={}
-    for _,version in ipairs(GameVersion.ORDER) do
+    for _,version in ipairs(require("src.import.SecretGames").order()) do
       if require("src.box.Catalog").get(version).ready then versions[#versions+1]=version end
     end
     local selectionKey={}

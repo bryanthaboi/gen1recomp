@@ -81,6 +81,14 @@ function SecretGames.order(imp)
   return out
 end
 
+function SecretGames.saves(rows)
+  local out = {}
+  for _, row in ipairs(rows) do
+    if SecretGames.listed(row.version) then out[#out + 1] = row end
+  end
+  return out
+end
+
 function SecretGames.first(imp)
   return SecretGames.order(imp)[1] or GameVersion.ORDER[1]
 end

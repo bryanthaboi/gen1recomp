@@ -3,6 +3,7 @@ local Theme = require("src.ui.kit.Theme")
 local Strings = require("src.core.Strings")
 local GameVersion = require("src.core.GameVersion")
 local Service = require("src.box.Service")
+local SecretGames = require("src.import.SecretGames")
 local Store = require("src.box.Store")
 local Records = require("src.box.Records")
 local Catalog = require("src.box.Catalog")
@@ -38,7 +39,7 @@ function BoxPanel.refresh(imp)
   local previous = imp._boxState or {}
   local service, why = Service.open()
   local s = { service = service, notice = why or (service and service.recoveryNotice), noticeKind = why and "error" or "info",
-    sources = Service.sources(),
+    sources = SecretGames.saves(Service.sources()),
     sourceIndex = 1, box = previous.box or 1,
     pcBox = previous.pcBox or 1, query = previous.query or "", sort = previous.sort or "slot",
     selectedBox = {}, selectedPC = {}, pageBox = 1, pagePC = 1, sourcePage = 1, filterQuery = previous.filterQuery,

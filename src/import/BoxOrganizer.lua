@@ -27,7 +27,7 @@ local function computeValues(field, layout, target, source)
     local out = {}; for level = 0, 255 do out[#out + 1] = level end; return out
   end
   if field == "game" then
-    local games, labels = GameVersion.ORDER, {}
+    local games, labels = require("src.import.SecretGames").order(), {}
     for _, version in ipairs(games) do labels[version] = GameVersion.info(version).label end
     return games, labels
   end

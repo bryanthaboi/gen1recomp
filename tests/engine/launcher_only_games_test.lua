@@ -35,6 +35,8 @@ SecretGames.rev = SecretGames.rev + 1
 local imp = newLauncher()
 check(listed(imp) == "heartgold", "switch: one game is listed: " .. listed(imp))
 check(imp.tab == "heartgold", "switch: the launcher opens on it: " .. tostring(imp.tab))
+local rows = SecretGames.saves({ { version = "red" }, { version = "heartgold" } })
+check(#rows == 1 and rows[1].version == "heartgold", "switch: the Box lists that game's saves only")
 check(SecretGames.first(imp) == "heartgold", "switch: it is the first game")
 check(not SecretGames.anyLocked(), "switch: a hidden game is not a locked one")
 check(SecretGames.shown({}, "red"), "switch: outside the launcher nothing is hidden")
