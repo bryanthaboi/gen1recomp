@@ -2,11 +2,23 @@ local UnifiedBattle = {}
 
 local MODULES = {
   "src.battle.BattleAPI", "src.battle.gen2.BattleAPI", "src.battle.game3.BattleAPI",
+  "src.battle.game4.BattleAPI", "src.battle.game5.BattleAPI",
 }
 local TYPES = { [0] = "NORMAL", "FIGHTING", "FLYING", "POISON", "GROUND",
   "ROCK", "BUG", "GHOST", "STEEL", "MYSTERY", "FIRE", "WATER", "GRASS",
   "ELECTRIC", "PSYCHIC", "ICE", "DRAGON", "DARK" }
+UnifiedBattle.TYPES = TYPES
 
+function UnifiedBattle.moduleFor(generation) return MODULES[generation] end
+
+function UnifiedBattle.supports(name, generation)
+  if not MODULES[generation] then return false, "unsupported generation" end
+  if name == "snapshot" then return true end
+  if name == "submit" then
+    return true
+  end
+  return false, "unknown battle method"
+end
 
 local function copy(value, seen)
   if type(value) ~= "table" then
@@ -56,9 +68,13 @@ local FIELDS = {
   menu = { choice = true }, move = { slot = true }, target = { target = true },
   back = {}, safari = { action = true }, mimic = { index = true },
 }
+local DS_FIELDS = {
+  switch = { slot = true }, item = { item = true, slot = true, move = true },
+}
 local MENU = { fight = true, party = true, item = true, run = true }
 
-local function intentCopy(intent)
+local function intentCopy(intent, last, ds)
+  last = last or 3
   if type(intent) ~= "table" or getmetatable(intent) ~= nil then
     return nil, "intent must be a plain table"
   end
@@ -68,7 +84,7 @@ local function intentCopy(intent)
   if not integer(intent.revision, 1, 9007199254740991) then
     return nil, "invalid battle revision"
   end
-  local fields = type(intent.kind) == "string" and FIELDS[intent.kind]
+  local fields = type(intent.kind) == "string" and (FIELDS[intent.kind] or ds and DS_FIELDS[intent.kind])
   if not fields then return nil, "unknown battle intent" end
   for key in pairs(intent) do
     if key ~= "id" and key ~= "revision" and key ~= "kind" and not fields[key] then
@@ -80,8 +96,15 @@ local function intentCopy(intent)
     return nil, "unknown battle menu choice"
   elseif kind == "move" and not integer(intent.slot, 1, 4) then
     return nil, "invalid move slot"
-  elseif kind == "target" and not integer(intent.target, 0, 3) then
-    return nil, "target must be a battler id 0-3"
+  elseif kind == "switch" and not integer(intent.slot, 1, 6)
+      or kind == "item" and intent.slot ~= nil and not integer(intent.slot, 1, 6) then
+    return nil, "invalid party slot"
+  elseif kind == "item" and type(intent.item) ~= "string" then
+    return nil, "item must be an item id"
+  elseif kind == "item" and intent.move ~= nil and not integer(intent.move, 1, 4) then
+    return nil, "invalid move slot"
+  elseif kind == "target" and not integer(intent.target, 0, last) then
+    return nil, "target must be a battler id 0-" .. last
   elseif kind == "mimic" and not integer(intent.index, 1, 4) then
     return nil, "invalid mimic index"
   elseif kind == "safari" and type(intent.action) ~= "string" then
@@ -90,8 +113,13 @@ local function intentCopy(intent)
   return copy(intent)
 end
 
+-- A copy of what a mod submits, or nil and what is wrong with it.
+UnifiedBattle.intent = intentCopy
+
 function UnifiedBattle.new(gameProvider, generation, version, engineRequire)
   local req = engineRequire or require
+  -- The DS adapters already answer in the portable shape.
+  if generation == 4 or generation == 5 then return req(MODULES[generation]).new(gameProvider) end
   local facade = {}
   local owners = {}
 

@@ -33,7 +33,7 @@ for _, cmd in ipairs(commands) do
 end
 T.check(zenity ~= nil, "Linux Choose ROM runs zenity")
 T.check(kdialog ~= nil, "Linux Choose ROM falls back to kdialog")
-for _, ext in ipairs({ "gb", "gbc", "gba", "GB", "GBC", "GBA" }) do
+for _, ext in ipairs({ "gb", "gbc", "gba", "nds", "GB", "GBC", "GBA", "NDS" }) do
   T.check(zenity and zenity:find("*." .. ext .. " ", 1, true) ~= nil
       or zenity and zenity:find("*." .. ext .. "\"", 1, true) ~= nil,
     "zenity filter lists *." .. ext)

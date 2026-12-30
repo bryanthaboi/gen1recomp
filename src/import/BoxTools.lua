@@ -296,7 +296,7 @@ function Tools.draw(imp, s, x, y, w, m, api)
     local Migration=require("src.box.Migration")
     local GameVersion=require("src.core.GameVersion")
     local versions={}
-    for _,version in ipairs(GameVersion.ORDER) do
+    for _,version in ipairs(require("src.import.SecretGames").order()) do
       if require("src.box.Catalog").get(version).ready then versions[#versions+1]=version end
     end
     local selectionKey={}
@@ -398,10 +398,10 @@ function Tools.draw(imp, s, x, y, w, m, api)
       end
       UI.dropdown(imp, x, y, w, h, "item-withdraw", "Send to bag · " .. #withdraw, withdraw, nil, nil, "upload"); nextRow()
     else text("Choose a game save to move items.", true) end
-    for _, family in ipairs({ "gen12", "gen3" }) do
+    for _, family in ipairs({ "gen12", "gen3", "gen45" }) do
       local rows = Items.locker(s.service.state, family)
       if #rows > 0 then
-        Kit.textBold("small", family == "gen3" and "Gen 3 items" or "Gen 1 and 2 items", x, y, PAL.heading)
+        Kit.textBold("small", family == "gen3" and "Gen 3 items" or family == "gen45" and "Gen 4 and 5 items" or "Gen 1 and 2 items", x, y, PAL.heading)
         y = y + Kit.textHeight("small") + gap
         local parts = {}
         for _, row in ipairs(rows) do parts[#parts + 1] = row.name .. " × " .. row.count end
@@ -425,7 +425,7 @@ function Tools.draw(imp, s, x, y, w, m, api)
     if entry then
       local family = Items.family(entry.generation)
       text(entry.display.name .. " · " .. (entry.display.item ~= "" and entry.display.item or "no held item")
-        .. (entry.generation == 3 and entry.display.ball and " · " .. entry.display.ball or ""))
+        .. (entry.generation >= 3 and entry.display.ball and " · " .. entry.display.ball or ""))
       local give = {}
       for _, row in ipairs(Items.locker(s.service.state, family)) do
         if not Items.isMail(row.name) then
@@ -438,7 +438,7 @@ function Tools.draw(imp, s, x, y, w, m, api)
       UI.dropdown(imp, x, y, cw, h, "item-give", "Give item", give, nil, nil, "package")
       button("item-take", "Take item", function()
         operation(function() return s.service:takeHeld(ref) end, "Item stored in Box.")
-      end, entry.display.item == "" or entry.mon.isEgg, cw, x + cw + gap, false, "download"); nextRow()
+      end, entry.display.item == "" or entry.display.egg, cw, x + cw + gap, false, "download"); nextRow()
       if entry.generation == 3 then
         local balls = {}
         for _, row in ipairs(Items.balls(s.service.state)) do
@@ -448,7 +448,7 @@ function Tools.draw(imp, s, x, y, w, m, api)
         end
         UI.dropdown(imp, x, y, w, h, "item-ball", "Change ball · " .. #balls, balls, nil, nil, "award"); nextRow()
       end
-    else text("Pick a Gen 2 or Gen 3 Pokémon to give it an item or change its ball.", true) end
+    else text("Pick a Pokémon from Gen 2 or later to give it an item. Gen 3 Pokémon can also change balls.", true) end
   elseif page == "Events" then
     local Events=require("src.box.Events")
     local source=s.sources[s.sourceIndex]
@@ -797,7 +797,7 @@ function Tools.draw(imp, s, x, y, w, m, api)
       cycle("filter-" .. key, key:gsub("^%l", string.upper), choices(key), s.filters[key] or "Any",
         function(value) s.filters[key] = value; query() end, index % 2 == 1 and 1 or 2)
     end
-    cycle("filter-mark", "Marked", { "Any", "circle", "square", "triangle", "heart" }, s.filters.mark or "Any",
+    cycle("filter-mark", "Marked", { "Any", "circle", "square", "triangle", "heart", "star", "diamond" }, s.filters.mark or "Any",
       function(value) s.filters.mark = value; query() end, 2)
     for index, key in ipairs({ "shiny", "egg" }) do
       button("filter-" .. key, key:gsub("^%l", string.upper) .. " only", function()
@@ -834,7 +834,16 @@ function Tools.draw(imp, s, x, y, w, m, api)
       y = y + require("src.import.BoxOrganizer").draw(imp, s, x, y, w, m, api, section == "Sort" and "sort" or "rules")
     elseif section == "Labels" then
     s.editMarkings = s.editMarkings or 0
-    for i, label in ipairs({ "Circle", "Square", "Triangle", "Heart" }) do
+    local newer, older = 0, 0
+    for _, ref in ipairs(refs) do
+      local entry = Store.at(s.service.state, ref.box, ref.slot)
+      if entry and entry.generation > 3 then newer = newer + 1 else older = older + 1 end
+    end
+    local onlyDS, mixed = newer > 0 and older == 0, newer > 0 and older > 0
+    if mixed then text("Mark Gen 4 and 5 Pokémon separately from the older ones.", true) end
+    if not onlyDS then s.editMarkings = s.editMarkings % 16 end
+    for i, label in ipairs(onlyDS and { "Circle", "Triangle", "Square", "Heart", "Star", "Diamond" }
+        or { "Circle", "Square", "Triangle", "Heart" }) do
       local mask = 2^(i - 1)
       local checked = math.floor(s.editMarkings / mask) % 2 == 1
       button("mark-" .. i, label, function()
@@ -844,7 +853,7 @@ function Tools.draw(imp, s, x, y, w, m, api)
     end
     actions({ { "apply-marks", "Apply marks", function()
       operation(function() return s.service:mark(refs, s.editMarkings) end, "Markings saved.")
-    end, #refs == 0 }, { "tags", "Set tags", function()
+    end, #refs == 0 or mixed }, { "tags", "Set tags", function()
       namePrompt("Local tags", "", function(value)
         operation(function() return s.service:mark(refs, s.editMarkings, value) end, "Tags saved.")
       end)

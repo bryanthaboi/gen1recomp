@@ -5,6 +5,7 @@
 -- are generated from it, so neither can drift from the engine.
 -- Pure Lua, no love.*, so the headless loader and doc generator run it.
 local Merge = require("src.mods.Merge")
+local DSContent = require("src.mods.DSContent")
 
 local Schemas = {}
 
@@ -691,8 +692,24 @@ local mergedRouting = setmetatable({}, { __mode = "k" })
 
 -- The routing table for a generation: which one is consulted is the only
 local NO_ROUTING = {}
+-- The DS hosts only consume the registries listed here. Gate every other
+-- registry, including future additions, before it can inherit a Gen 1 path.
+local DS_ROUTING = setmetatable({ strings = "strings", screens = "screens",
+  pokemon = "dsPokemon", moves = "dsMoves", items = "dsItems",
+  trainers = "dsTrainers", encounters = "dsEncounters",
+  type_chart = "dsTypeChart", growth_rates = "dsGrowthRates", text = "dsText",
+  map_songs = "dsMapSongs", icons = "dsIcons",
+  music = "music", sfx = "sfx", cries = "cries", commands = "commands", tokens = "tokens",
+  balls = "balls", item_effects = "item_effects", evolution_methods = "evolution_methods",
+  move_effects = "move_effects", statuses = "statuses", ai_classes = "ai_classes",
+  sprites = "sprites", palettes = "dsPalettes", font = "font",
+  map_scripts = "map_scripts", maps = "dsMaps", landmarks = "dsLandmarks", battle_anims = "dsBattleAnims",
+  render_pipelines = "render_pipelines" }, {
+  __index = function() return false end,
+})
 
 function Schemas.routing(generation, version)
+  if generation == 4 or generation == 5 then return DS_ROUTING end
   if generation == 3 then
     local overlay = type(version) == "string" and Schemas.GEN3_ROUTING[version]
     if not overlay then return Schemas.GEN3 end
@@ -774,6 +791,10 @@ for _, generation in ipairs({ 2, 3 }) do
     map["gen" .. generation .. suffix] = slot
   end
   SHAPES[generation] = map
+end
+SHAPES[4], SHAPES[5] = {}, {}
+for suffix, slot in pairs(SHAPE_SLOTS) do
+  SHAPES[4]["ds" .. suffix], SHAPES[5]["ds" .. suffix] = slot, slot
 end
 
 -- Schemas.check reads these four in a fixed order (keys/keyValue, then value,
@@ -2123,6 +2144,8 @@ local gen2PaletteRow = f.list(gen2Color)
 
 R.pokemon = {
   semantics = "record", target = "pokemon",
+  dsFields = false, dsWrite = DSContent.write("pokemon"),
+  dsBaseAt = DSContent.at("pokemon"), dsBaseIds = DSContent.ids("pokemon"),
   gen2BaseAt = pokemonGen2BaseAt, gen2BaseIds = pokemonGen2BaseIds,
   gen2ReservedIds = pokemonGen2ReservedIds,
   fields = {
@@ -2283,6 +2306,8 @@ end
 
 R.moves = {
   semantics = "record", target = "moves",
+  dsFields = false, dsWrite = DSContent.write("moves"),
+  dsBaseAt = DSContent.at("moves"), dsBaseIds = DSContent.ids("moves"),
   gen2BaseAt = movesGen2BaseAt, gen2BaseIds = movesGen2BaseIds,
   gen2ReservedIds = movesGen2ReservedIds, gen2Write = movesGen2Write,
   fields = {
@@ -2322,6 +2347,8 @@ R.moves = {
 
 R.items = {
   semantics = "record", target = "items",
+  dsFields = false, dsWrite = DSContent.write("items"),
+  dsBaseAt = DSContent.at("items"), dsBaseIds = DSContent.ids("items"),
   gen2BaseAt = itemsGen2BaseAt, gen2BaseIds = itemsGen2BaseIds,
   gen2ReservedIds = itemsGen2ReservedIds,
   fields = {
@@ -2381,6 +2408,8 @@ end
 
 R.maps = {
   semantics = "record", target = "maps",
+  dsFields = false, dsExtra = false, dsWrite = DSContent.write("maps"),
+  dsBaseAt = DSContent.at("maps"), dsBaseIds = DSContent.ids("maps"),
   fields = {
     -- the byte cap is a ROM table artifact; mod maps use ids at or above
     -- 1000, and the indoor/connection range compares read the number
@@ -2551,6 +2580,8 @@ local gen3Area = f.partial{
 
 R.encounters = {
   semantics = "record", target = "encounters",
+  dsFields = false, dsWrite = DSContent.write("encounters"),
+  dsBaseAt = DSContent.at("encounters"), dsBaseIds = DSContent.ids("encounters"),
   fields = {
     id = f.opt(f.str),
     grass = f.opt(f.rec{ rate = f.int(0, 255),
@@ -2646,6 +2677,8 @@ kind, and that call is refused rather than silently dropped.]],
 
 R.trainers = {
   semantics = "record", target = "trainers",
+  dsFields = false, dsWrite = DSContent.write("trainers"),
+  dsBaseAt = DSContent.at("trainers"), dsBaseIds = DSContent.ids("trainers"),
   fields = {
     id = f.str, name = f.str,
     index = f.opt(f.int(0, 255)),
@@ -2829,6 +2862,8 @@ R.sprites = {
 
 R.text = {
   semantics = "record", target = "text",
+  dsWrite = DSContent.write("text"),
+  dsBaseAt = DSContent.at("text"), dsBaseIds = DSContent.ids("text"),
   value = f.str,
   example = 'mod.content.text:override("_PalletTownText1", "HELLO!")',
   gen2BaseAt = textGen2BaseAt, gen2BaseIds = textGen2BaseIds,
@@ -2871,6 +2906,7 @@ local chipProgram = f.rec{
 -- an authored chip program (ChipAsm)
 R.music = {
   semantics = "record", target = "audio.songs",
+  dsValue = f.rec{ file = f.path, loopFile = f.opt(f.path) },
   value = f.union{
     f.rec{ address = f.int(0), bank = f.int(0), engine = f.opt(f.num) },
     f.rec{ file = f.path, loopFile = f.opt(f.path), seconds = f.opt(f.num),
@@ -2925,6 +2961,11 @@ R.map_scripts = {
     priority = f.opt(f.num),
   },
   example = 'mod.content.map_scripts:register("PALLET_TOWN", { talk = { ... } })',
+  dsExtra = function(_, value)
+    for _, name in ipairs({ "scripts", "snorlaxWake" }) do
+      if value[name] ~= nil then return name .. " has nothing to run it in a DS game" end
+    end
+  end,
   gen3Semantics = "record",
   gen3Value = f.list(f.any),
   gen3Example = 'mod.content.map_scripts:override("EventScript_BufferItemsPocket", '
@@ -2977,6 +3018,8 @@ R.screens = {
 -- matchups and types from the op order.
 R.type_chart = {
   semantics = "record", target = "type_chart",
+  dsFields = { multiplier = f.int(0) }, dsValue = false, dsWrite = DSContent.write("type_chart"),
+  dsBaseAt = DSContent.at("type_chart"), dsBaseIds = DSContent.ids("type_chart"),
   value = f.union{
     f.rec{ multiplier = f.int(0) },
     f.rec{ name = f.opt(f.str), category = f.enum{ "physical", "special" },
@@ -3067,6 +3110,9 @@ R.balls = {
   gen3Fields = {
     multiplier = f.opt(f.int(0, 255)), autoCatch = f.opt(f.bool),
   },
+  dsFields = {
+    multiplier = f.opt(f.int(0, 255)), autoCatch = f.opt(f.bool),
+  },
   gen3Example = 'mod.content.balls:register("MOD_BALL", { multiplier = 25 })',
   example = 'mod.content.balls:override("GREAT_BALL", { randMax = 180, hpFactor = 12 })',
 }
@@ -3105,6 +3151,8 @@ end
 
 R.battle_anims = {
   semantics = "record", target = "battle_anims",
+  dsFields = false, dsValue = false, dsWrite = DSContent.write("battle_anims"),
+  dsBaseAt = DSContent.at("battle_anims"), dsBaseIds = DSContent.ids("battle_anims"),
   value = f.union{
     f.rec{ seq = f.list(f.any), source = f.opt(f.str) },
     f.rec{ blocks = f.list(f.any), type = f.opt(f.str) },
@@ -3258,6 +3306,9 @@ R.render_pipelines = {
     -- true: drawWorld understands Gen 3's ctx and runs on the Gen 3 field.
     -- Without it the world half stays inert there.
     gen3 = f.opt(f.bool),
+    -- true: the same for HeartGold's ctx and field, and for Black's
+    gen4 = f.opt(f.bool),
+    gen5 = f.opt(f.bool),
     -- level before the player has chosen one (default 0, OFF)
     defaultLevel = f.opt(f.num),
     -- true: always on, with no OFF level (for a mod whose look depends on it)
@@ -3265,10 +3316,10 @@ R.render_pipelines = {
     -- true: being on leaves the engine's Tilt alone, for a pipeline that
     -- projects through it
     keepTilt = f.opt(f.bool),
-    -- Gen 3: who draws the field's actors, "engine" or "mod", or
+    -- Gen 3 and later: who draws the field's actors, "engine" or "mod", or
     -- (level) -> either.  See Pipelines.actorMode.
     actors = f.opt(f.any),
-    -- Gen 3, true: while on, this pipeline owns the field outright.  Every
+    -- Gen 3 and later, true: while on, this pipeline owns the field outright.  Every
     -- field frame is its own, battle transitions included, and a frame it
     -- does not draw (declined, not available, retired) is black: the
     -- engine's own map never shows.
@@ -3353,6 +3404,8 @@ R.evolution_methods = {
 
 R.growth_rates = {
   semantics = "record", target = "growth_rates",
+  dsFields = false, dsWrite = DSContent.write("growth_rates"),
+  dsBaseAt = DSContent.at("growth_rates"), dsBaseIds = DSContent.ids("growth_rates"),
   fields = { expForLevel = f.fn },
   -- a curve that does not grow makes levelForExp loop forever
   extra = function(_, value)
@@ -3373,6 +3426,7 @@ R.growth_rates = {
 
 R.sfx = {
   semantics = "record", target = "audio.sfx",
+  dsValue = f.rec{ file = f.path },
   value = f.union{
     f.str,
     f.rec{ address = f.int(0), bank = f.int(0), engine = f.opt(f.num) },
@@ -3397,6 +3451,7 @@ end
 
 R.cries = {
   semantics = "record", target = "audio.cries",
+  dsValue = f.union{ f.rec{ file = f.path }, f.rec{ base = f.id("pokemon") } },
   value = cryValue(255),
   -- pokegold/data/pokemon/cries.asm:3
   gen2Value = cryValue(65535),
@@ -3405,6 +3460,8 @@ R.cries = {
 
 R.map_songs = {
   semantics = "record", target = "audio.mapSongs",
+  dsValue = f.union{ f.int(1000), f.id("music") }, dsWrite = DSContent.write("map_songs"),
+  dsBaseAt = DSContent.at("map_songs"), dsBaseIds = DSContent.ids("map_songs"),
   value = f.id("music"),
   example = 'mod.content.map_songs:override("PALLET_TOWN", "Music_Routes1")',
 }
@@ -3487,6 +3544,8 @@ end
 
 R.icons = {
   semantics = "record", target = "icons.bySpecies",
+  dsWrite = DSContent.write("icons"),
+  dsBaseAt = DSContent.at("icons"), dsBaseIds = DSContent.ids("icons"),
   -- trueColor is the same 4-shade opt-out the pokemon and trainers records
   -- carry: flagged art skips the OBP bake and reports its rect so the SGB
   -- pass re-blits it unshaded, instead of being bucketed by red channel.
@@ -4013,6 +4072,8 @@ R.apricorns = {
 -- can already draw.
 R.landmarks = {
   semantics = "record",
+  dsFields = false, dsWrite = DSContent.write("landmarks"),
+  dsBaseAt = DSContent.at("landmarks"), dsBaseIds = DSContent.ids("landmarks"),
   fields = {
     id = f.opt(f.str),
     -- the two-line name the town map prints, "\n" and all

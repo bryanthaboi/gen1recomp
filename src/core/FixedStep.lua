@@ -62,6 +62,17 @@ local function phaseOffset(period, step)
   return (step - bestCentre) % step
 end
 
+-- The other games run on FixedStep itself, so it can still hold the frame
+-- times and phase of one played earlier. Share only its rules and settings.
+local shared={init=true, update=true, endFrame=true, discardCatchup=true, STEP=true, refreshPeriod=true}
+local Clock={__index=function(_,key) if shared[key] then return FixedStep[key] end end}
+
+function FixedStep.newClock(callback)
+  local clock=setmetatable({}, Clock)
+  clock:init(callback)
+  return clock
+end
+
 function FixedStep:init(callback)
   self.accum = 0
   self.callback = callback

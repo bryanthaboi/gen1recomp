@@ -6,6 +6,7 @@ local readerOverride = nil
 local resolved = {}
 local tables = {}
 local hostBases = {}
+local dsArt = {}
 local stats = { reads = 0, resolves = 0, images = 0 }
 
 Avatars.GB_FRAME = 16
@@ -23,6 +24,18 @@ local GB2_FEMALE = { "crystal" }
 local FRLG = { "firered", "leafgreen" }
 local RSE = { "ruby", "sapphire", "emerald" }
 local RSE_CLASSES = { "emerald" }
+
+local function family(gen)
+  local out = {}
+  for _, version in ipairs(GameVersion.ORDER) do
+    if GameVersion.generation(version) == gen then out[#out + 1] = version end
+  end
+  return out
+end
+
+-- pokeheartgold/include/constants/sprites.h:4
+Avatars.DS_PLAYER = { [4] = { [0] = 0, [1] = 97 }, [5] = { [0] = 1, [1] = 4 } }
+Avatars.DS_FIRST = { down = 0, up = 3, left = 6, right = 9 }
 
 local SPRITE_GB1 = "assets/generated/sprites/red.png"
 -- pokecrystal/data/sprites/player_sprites.asm:1
@@ -61,6 +74,7 @@ end
 function Avatars.reset()
   resolved = {}
   tables = {}
+  dsArt = {}
   hostBases = {}
   stats = { reads = 0, resolves = 0, images = 0 }
 end
@@ -68,6 +82,7 @@ end
 function Avatars.refresh()
   resolved = {}
   tables = {}
+  dsArt = {}
   hostBases = {}
 end
 
@@ -147,6 +162,8 @@ function Avatars.family(p)
     if cls then return "rse:class", ordered(version, RSE_CLASSES) end
     return "rse:player", ordered(version, RSE)
   end
+  if gen == 4 then return "hg:player", ordered(version, family(4)) end
+  if gen == 5 then return "black:player", ordered(version, family(5)) end
   return nil, {}
 end
 
@@ -231,7 +248,98 @@ local function gbaEntry(version, kind, p)
   }
 end
 
+local DS_FACINGS = { "down", "up", "left", "right" }
+local DS_SIZE = 32
+
+local function dsCart(version, gen)
+  local hit = dsArt[version]
+  if hit == nil then
+    local ok, cart = pcall(require("src.online.xgen.DSData").cart, gen, function(rel) return read(version, rel) end, version)
+    hit = ok and { cart = cart } or false
+    dsArt[version] = hit
+  end
+  return hit or nil
+end
+
+local DS_FRAMES = {}
+
+DS_FRAMES[4] = function(art, sprite)
+  art.actors = art.actors or require("src.core.game4.Actors").new(art.cart)
+  return function(dir, step)
+    local pose = art.actors:frame(sprite, dir, step)
+    if pose then return pose.width, pose.height, pose.rgba, false end
+  end
+end
+
+DS_FRAMES[5] = function(art, model)
+  local Nitro = require("src.core.game4.Nitro")
+  if not art.models then
+    art.models = {}
+    local r = require("src.import.gen5.Binary").reader(art.cart:member("a/0/4/8", 0))
+    for i = 0, r.u32(0) - 1 do art.models[r.u16(4 + i * 28)] = r.u16(20 + i * 28) end
+  end
+  local set = Nitro.textures(art.cart:member("a/0/4/9", assert(art.models[model])))
+  local short = #set.textureByIndex == 6
+  local first = short and { up = 0, down = 2, left = 4, right = 4 } or { up = 0, down = 3, left = 6, right = 9 }
+  return function(dir, step)
+    local tex = set.textureByIndex[first[dir] + (short and math.min(step, 1) or step)]
+    if not tex then return nil end
+    tex.clear = true
+    return tex.width, tex.height, Nitro.pixels(set, tex, set.paletteByIndex[0]), short and dir == "right"
+  end
+end
+
+local function dsPaste(rows, w, h, rgba, mirror)
+  local left = math.floor((DS_SIZE - w) / 2)
+  local blank = string.rep("\0", DS_SIZE * 4)
+  for _ = 1, DS_SIZE - h do rows[#rows + 1] = blank end
+  for y = 0, h - 1 do
+    local row = {}
+    for x = 0, DS_SIZE - 1 do
+      local sx = (mirror and DS_SIZE - 1 - x or x) - left
+      row[#row + 1] = sx >= 0 and sx < w and rgba:sub((y * w + sx) * 4 + 1, (y * w + sx) * 4 + 4) or "\0\0\0\0"
+    end
+    rows[#rows + 1] = table.concat(row)
+  end
+end
+
+local function dsFeet(rows)
+  for y = DS_SIZE, 1, -1 do
+    for x = 4, DS_SIZE * 4, 4 do
+      if rows[y]:byte(x) > 0 then return y end
+    end
+  end
+  return DS_SIZE
+end
+
+local function dsEntry(version, ref)
+  local gen = GameVersion.generation(version)
+  local art = dsCart(version, gen)
+  if not (art and ref) then return nil end
+  local ok, frame = pcall(DS_FRAMES[gen], art, ref)
+  if not ok then return nil end
+  local rows = {}
+  for _, dir in ipairs(DS_FACINGS) do
+    for step = 0, 2 do
+      local good, w, h, rgba, mirror = pcall(frame, dir, step)
+      if not good or not w or w > DS_SIZE or h > DS_SIZE then return nil end
+      dsPaste(rows, w, h, rgba, mirror)
+    end
+  end
+  return {
+    version = version, gen = gen, layout = "ds",
+    source = { kind = "rgba", bytes = table.concat(rows) },
+    w = DS_SIZE, h = DS_SIZE, frames = 12, sheetW = DS_SIZE, sheetH = DS_SIZE * 12,
+    rects = rects(DS_SIZE, DS_SIZE, 12),
+    anchor = { x = DS_SIZE / 2, y = dsFeet(rows) },
+    palette = { mode = "rgba" },
+  }
+end
+
 local function candidate(kind, version, p)
+  if kind == "hg:player" or kind == "black:player" then
+    return dsEntry(version, Avatars.DS_PLAYER[GameVersion.generation(version)][p.gender == 1 and 1 or 0])
+  end
   if kind == "gb1" then
     return gbEntry(version, 1, SPRITE_GB1, { mode = "dmg" })
   end
@@ -278,10 +386,19 @@ Avatars.HOST_RSE = {
   [0] = { 7, 9, 13, 19, 23, 31, 35, 36, 37, 38, 39, 44, 46, 48, 49, 50, 55 },
   [1] = { 8, 10, 14, 16, 32, 40, 45, 47 },
 }
+-- pokeheartgold/include/constants/sprites.h:4
+Avatars.HOST_HG = {
+  [0] = { 3, 5, 11, 31, 50, 51, 62, 70 },
+  [1] = { 6, 7, 13, 14, 35, 37, 42, 63 },
+}
+Avatars.HOST_BLACK = {
+  [0] = { 10, 11, 12, 13, 18, 19, 20, 30, 32, 38, 44, 46, 57 },
+  [1] = { 15, 17, 22, 23, 26, 31, 33, 39, 43, 47 },
+}
 
 local function hashOf(text)
   local h = 5381
-  for i = 1, #text do h = (h * 33 + text:byte(i)) % 4294967296 end
+  for i = 1, #text do h = (h * 37 + text:byte(i)) % 4294967296 end
   return h
 end
 
@@ -302,6 +419,8 @@ function Avatars.hostList(version, gender)
   local lists
   if gen == 1 then lists = Avatars.HOST_GB1
   elseif gen == 2 then lists = Avatars.HOST_GB2
+  elseif gen == 4 then lists = Avatars.HOST_HG
+  elseif gen == 5 then lists = Avatars.HOST_BLACK
   elseif version == "firered" or version == "leafgreen" then lists = Avatars.HOST_FRLG
   else lists = Avatars.HOST_RSE end
   return lists[gender == 1 and 1 or 0]
@@ -313,7 +432,9 @@ local function hostBase(version, ref)
   if hit ~= nil then return hit or nil end
   local gen = GameVersion.generation(version)
   local entry
-  if gen == 3 then
+  if gen > 3 then
+    entry = dsEntry(version, ref)
+  elseif gen == 3 then
     entry = gbaEntry(version, "host", { gid = ref })
   else
     local sprites = tableAt(version, GB2_SPRITES)
@@ -394,6 +515,9 @@ end
 function Avatars.pose(entry, facing, walkPhase, stepFlip)
   facing = facing or "down"
   if type(entry) ~= "table" or entry.standin then return 0, facing == "right" end
+  if entry.layout == "ds" then
+    return Avatars.DS_FIRST[facing] + (walkPhase == 1 and (stepFlip and 2 or 1) or 0), false
+  end
   local flip = facing == "right"
   local frame
   if entry.layout == "gba" then
@@ -498,7 +622,52 @@ function Avatars.draw(entry, footX, footY, facing, walkPhase, stepFlip, scale, c
   return true
 end
 
+function Avatars.poseImage(entry, frame, flip)
+  if type(entry) ~= "table" or entry.standin or not Avatars.image(entry) then return nil end
+  local base = Avatars.imageData(entry)
+  if entry.palette.mode ~= "rgba" then
+    base = base:clone()
+    bakeShades(base, entry.palette.colors)
+  end
+  local r = entry.rects[frame]
+  local id = love.image.newImageData(r.w, entry.layout == "ds" and r.h or math.min(r.h, entry.anchor.y))
+  id:paste(base, 0, 0, r.x, r.y, r.w, id:getHeight())
+  if flip then
+    local from = id:clone()
+    id:mapPixel(function(x, y) return from:getPixel(r.w - 1 - x, y) end)
+  end
+  local img = love.graphics.newImage(id)
+  img:setFilter("nearest", "nearest")
+  return img
+end
+
 Avatars.STANDIN_H = 16
+
+local heights = setmetatable({}, { __mode = "k" })
+
+function Avatars.artHeight(entry)
+  if not entry or entry.standin then return Avatars.STANDIN_H end
+  if heights[entry] then return heights[entry] end
+  local h = entry.anchor.y
+  local id = Avatars.imageData(entry)
+  local rect = entry.rects and entry.rects[0]
+  if id and id.getPixel and rect then
+    local gb = entry.layout == "gb"
+    for y = 0, rect.h - 1 do
+      local opaque = false
+      for x = 0, rect.w - 1 do
+        local r, _, _, a = id:getPixel(rect.x + x, rect.y + y)
+        if (gb and r <= 0.83) or (not gb and a > 0) then opaque = true break end
+      end
+      if opaque then
+        h = entry.anchor.y - y
+        break
+      end
+    end
+  end
+  heights[entry] = h
+  return h
+end
 
 function Avatars.drawStandin()
   return false

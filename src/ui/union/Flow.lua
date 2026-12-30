@@ -28,6 +28,7 @@ function Flow.myName(game, gen)
     end
     return s and s.name or nil
   end
+  if gen > 3 then return game and game.player and game.player.name or nil end
   local player = game and game.save and game.save.player
   return player and player.name or nil
 end
@@ -58,6 +59,7 @@ function Flow.session(act, gen)
   return {
     ruleset = go.ruleset, net = net, seat = seat, go = go, gens = gens, names = names,
     records = bp.records, team = bp.team, client = C, roomId = room.room,
+    foeGender = peer.gender,
   }
 end
 

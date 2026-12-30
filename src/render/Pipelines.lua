@@ -43,19 +43,23 @@ Pipelines.DEFAULT_LEVELS = { "OFF", "ON" }
 -- default -- Game.data is that very table -- and install() lets a headless
 -- caller (the SDK harness, a tool) point this at a dataset of its own.
 local source = Data
-local worldPass = true
+local worldFlag
 
-function Pipelines.install(data)
+function Pipelines.install(data, generation)
   source = data or Data
-  local Schemas = require("src.mods.Schemas")
-  worldPass = not Schemas.isGen3Data(source)
+  if generation == 4 or generation == 5 then
+    worldFlag = "gen" .. generation
+  else
+    local Schemas = require("src.mods.Schemas")
+    worldFlag = Schemas.isGen3Data(source) and "gen3" or nil
+  end
   Pipelines.reset()
 end
 
--- Gen 3 has no pipeline world pass unless a record says it knows Gen 3's ctx
--- (`gen3 = true`): a Gen 1 pipeline's drawWorld stays inert there.
+-- Gen 3 and the DS games run a drawWorld only when its record says it knows
+-- their ctx (`gen3`, `gen4` or `gen5` = true). It stays inert there otherwise.
 local function drawsWorld(def)
-  return def.drawWorld ~= nil and (worldPass or def.gen3 == true)
+  return def.drawWorld ~= nil and (worldFlag == nil or def[worldFlag] == true)
 end
 
 local function inert(def)
@@ -393,9 +397,10 @@ function Pipelines.fieldOwner()
   return nil
 end
 
--- Who draws the field's actors under a Gen 3 world pipeline: "engine" (the
--- upright pass still runs, into Renderer.uprightCanvas) or "mod" (it does not;
--- the pipeline draws them itself, e.g. with FieldView.draw's actorsOnly).
+-- Who draws the field's actors under a Gen 3 or DS world pipeline: "engine"
+-- (the upright pass still runs, into ctx.renderer.uprightCanvas) or "mod" (it
+-- does not; the pipeline draws them itself, e.g. with FieldView.draw's
+-- actorsOnly on Gen 3 or ctx.drawActors on a DS game).
 -- A record's `actors` may be either string or (level) -> string.
 function Pipelines.actorMode(id)
   local def = Pipelines.get(id)
@@ -488,7 +493,7 @@ function Pipelines.rows(game)
   local rows = {}
   for _, entry in ipairs(Pipelines.list()) do
     local id = entry.id
-    rows[#rows + 1] = {
+    if not inert(entry.def) then rows[#rows + 1] = {
       id = "pipeline:" .. id,
       label = entry.def.label or id:upper(),
       value = function() return Pipelines.levelLabel(id) end,
@@ -503,7 +508,7 @@ function Pipelines.rows(game)
         end
         return true
       end,
-    }
+    } end
   end
   return rows
 end

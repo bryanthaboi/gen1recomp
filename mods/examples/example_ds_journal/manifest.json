@@ -1,0 +1,12 @@
+{
+  "id": "example_ds_journal",
+  "name": "DS Step Journal",
+  "version": "1.1.0",
+  "api": 3,
+  "games": ["heartgold", "soulsilver", "black", "white"],
+  "entry": "main.lua",
+  "profile": "content",
+  "category": "TOOL",
+  "game_version": ">=0.0.0-0 <2.0.0",
+  "description": "Count steps during the current session on HeartGold, SoulSilver, Black or White."
+}

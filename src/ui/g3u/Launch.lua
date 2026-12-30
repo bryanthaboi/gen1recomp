@@ -6,13 +6,16 @@ Launch.PRESENTERS = {
   [1] = "src.ui.g3u.Gen1Screen",
   [2] = "src.ui.g3u.Gen2Facade",
   [3] = "src.ui.g3u.Gen3Presenter",
+  [4] = "src.ui.g3u.DSPresenter",
+  [5] = "src.ui.g3u.DSPresenter",
 }
 
 Launch.NATIVE_WAIT = 60
 
 local function version(game)
   local GameVersion = require("src.core.GameVersion")
-  return (game and game.save and game.save.version) or GameVersion.get()
+  return (game and type(game.save) == "table" and game.save.version)
+    or (game and type(game.player) == "table" and game.player.version) or GameVersion.get()
 end
 
 local function once(fn)
@@ -75,6 +78,7 @@ local function startG3u(game, gen, session)
   local handle, err = mod.start(game, bs, {
     names = Launch.names(session, bs.seat),
     foeClass = session.foeClass,
+    foeGender = session.foeGender,
     onDone = function(result) done(result) end,
   })
   if not handle then
@@ -203,7 +207,7 @@ Launch.RESULT_TEXT = {
 }
 
 function Launch.resultText(gen, result)
-  local set = Launch.RESULT_TEXT[gen == 3 and 3 or "gb"]
+  local set = Launch.RESULT_TEXT[gen >= 3 and 3 or "gb"]
   if type(result) == "string" then return set[result] or set.error end
   if type(result) ~= "table" then return set.error end
   local why = result.why
@@ -222,6 +226,8 @@ function Launch.start(game, gen, session, act)
     for k, v in pairs(session) do wrapped[k] = v end
     wrapped.onDone = function(result)
       if inner then inner(result) end
+      if gen > 3 then require("src.online.global.Tally").battle(gen, game.player, "near",
+        type(result) == "table" and result.outcome or result) end
       if type(act) == "table" and type(act.finish) == "function" then
         act:finish("battle_end", Launch.resultText(gen, result))
       end

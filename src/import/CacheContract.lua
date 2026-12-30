@@ -12,6 +12,15 @@ local CacheContract = {}
 -- engine/movie/title.asm:97, engine/events/hidden_events/school_blackboard.asm:70
 CacheContract.FORMAT = "rom-cache-v17-gen1:"
 CacheContract.VERSION_FORMAT = {
+  -- v6: the tables of the Wi-Fi Plaza.
+  -- v5: the rest of the archives, the Lighthouse lights and the tables
+  -- that stand beside the program's code (src/import/gen4/Tables.lua), so that
+  -- later features need no further import.
+  heartgold = "rom-cache-v6-heartgold:",
+  soulsilver = "rom-cache-v2-soulsilver:",
+  -- Keep full v4 imports. A smaller host-only v4 is missing required files.
+  black = "rom-cache-v4-black:",
+  white = "rom-cache-v1-white:",
   -- v11: Gen 2 maps carry their object list's ROM address, which a .sav
   -- export re-anchoring a save onto another map writes back into
   -- wCurMapObjectEventsPointer. A v10 cache has no address to write, and
@@ -143,6 +152,10 @@ CacheContract.VERSION_REQUIRED_FILES = {
 }
 
 CacheContract.VERSION_REQUIRED_FILES_OVERRIDE = {
+  heartgold = require("src.import.gen4.Cart").files,
+  soulsilver = require("src.import.gen4.Cart").files,
+  black = require("src.import.gen5.Cart").filesFor("black"),
+  white = require("src.import.gen5.Cart").filesFor("white"),
   gold = {
     "data/generated/constants.lua",
     "data/generated/maps.lua",
@@ -995,7 +1008,50 @@ local function gen2RomTextReady(fs)
   return true
 end
 
+-- Check the small tables in full, so a damaged one asks for a re-import
+-- in the launcher instead of failing during play.
+local function johtoTablesReady(fs)
+  local Cart = require("src.import.gen4.Cart")
+  local Narc = require("src.import.gen5.Narc")
+  local routes, tutors = Cart.fileFor(Cart.azalea), Cart.fileFor(Cart.tutors)
+  if not pcall(function()
+    require("src.import.gen4.AzaleaRoutes").decode((fs.read(routes)))
+  end) then return false, routes end
+  local bytes = fs.read(tutors)
+  if type(bytes) ~= "string" or #bytes % 8 ~= 0 or #bytes < 493 * 8 then return false, tutors end
+  local babies = Cart.fileFor(Cart.babies)
+  bytes = fs.read(babies)
+  if type(bytes) ~= "string" or #bytes % 2 ~= 0 or #bytes < 494 * 2 then return false, babies end
+  for _, path in ipairs(Cart.checked) do
+    if not pcall(function()
+      local archive = Narc.open((fs.read(Cart.fileFor(path))))
+      for i = 0, archive.count - 1 do archive.member(i) end
+    end) then return false, Cart.fileFor(path) end
+  end
+  return true
+end
+
+-- Give the source and inspection adapters the same bounded reads as CacheFs.
+-- A plain in-memory adapter may only provide read(), in which case the
+-- validator below can use the bytes directly.
+local function headerReader(fs, prefix)
+  if fs.readHeaderAt then
+    return function(path, count) return fs.readHeaderAt(prefix .. path, count) end
+  end
+  if fs.getInfo and fs.read and not fs.readAt then
+    return function(path, count)
+      local full = prefix .. path
+      local info = fs.getInfo(full, "file")
+      if info and info.size then return fs.read(full, count), info.size end
+      local bytes = fs.read(full)
+      return bytes, bytes and #bytes
+    end
+  end
+end
+
 local function generatedDataReady(version, fs, sha1)
+  if GameVersion.generation(version) == 5 then return require("src.import.gen5.Cart").ready(version, fs) end
+  if GameVersion.engine(version) == "game4" then return johtoTablesReady(fs) end
   if GameVersion.generation(version) == 2 then return gen2RomTextReady(fs) end
   if version == "firered" or version == "leafgreen" then return frlgAnimReady(fs) end
   if not nativeRs(version) then return true end
@@ -1142,8 +1198,9 @@ function CacheContract.sourceTreeHasData(version)
       end
     end
   end
-  if nativeRs(version) or GameVersion.generation(version) == 2 then
+  if nativeRs(version) or GameVersion.generation(version) == 2 or GameVersion.cartShape(version) == "nds" then
     local exact = {
+      readHeader = headerReader(love.filesystem, prefix),
       read = function(path)
         local full = prefix .. path
         if love.filesystem.getRealDirectory(full) == source then return require("src.import.CacheBlob").readFs(full) end
@@ -1191,12 +1248,13 @@ local function sourceReady(version, fs, semantic)
   if not complete then return nil end
   local first = prefix .. CacheContract.requiredFiles(version, semantic)[1]
   if fs.getRealDirectory(first) ~= fs.getSource() then return nil end
-  if nativeRs(version) or GameVersion.generation(version) == 2 then
+  if nativeRs(version) or GameVersion.generation(version) == 2 or GameVersion.cartShape(version) == "nds" then
     local source = fs.getSource()
     for _, path in ipairs(CacheContract.requiredFiles(version, semantic)) do
       if fs.getRealDirectory(prefix .. path) ~= source then return nil end
     end
     local relative = {
+      readHeader = headerReader(fs, prefix),
       read = function(path)
         local full = prefix .. path
         if fs.getRealDirectory(full) == source then return readAt(fs, full) end
@@ -1229,8 +1287,9 @@ function CacheContract.inspect(version, fs, opts)
   if not complete then
     return nil, "not_imported", "required cache file is missing: " .. tostring(missing)
   end
-  if nativeRs(version) then
+  if nativeRs(version) or GameVersion.cartShape(version) == "nds" then
     local relative = {
+      readHeader = headerReader(fs, prefix),
       read = function(path) return readAt(fs, prefix .. path) end,
       exists = function(path) return isFileAt(fs, prefix .. path) end,
     }

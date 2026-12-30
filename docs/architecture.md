@@ -1,5 +1,9 @@
 # Architecture
 
+For the DS launcher, see [Developing the DS games](johto-unova-development.md).
+It covers the Lua and native game hosts, save ownership, the Black frame
+protocol and isolated tests. The diagram below follows Pokémon Red.
+
 ```text
 packaged first boot
 user-provided Pokemon Red ROM

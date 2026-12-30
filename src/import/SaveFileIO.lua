@@ -100,9 +100,9 @@ local SAVE_SIZE = SaveConvert.SAVE_SIZE
 -- Resolve raw save bytes from whatever the launcher hands us:
 --   * a LOVE DroppedFile (a table/userdata with :open/:read/:getSize), read the
 --     way RomImporter reads a dropped ROM;
---   * a raw 32768-byte string (the tests and the in-memory path) used as-is;
+--   * a raw 32 KiB or 512 KiB cartridge image used as-is;
 --   * any other string treated as an absolute picker path opened natively.
--- A picker path is never 32768 bytes long, so the length test disambiguates it
+-- A picker path is never this long, so the length test disambiguates it
 -- from a raw image cleanly.  RetroArch RZIP-compressed images are unwrapped
 -- here; size policy stays in importToSlot.  Returns bytes, or nil + an error.
 local function readSource(source)
@@ -130,8 +130,8 @@ local function readSource(source)
   if t ~= "string" then
     return nil, "no save file was provided"
   end
-  if #source == SAVE_SIZE and not SrmDecompress.isCompressed(source) then
-    return source
+  if #source == SAVE_SIZE or #source == 512 * 1024 then
+    return handleBytes(source)
   end
   local f, openErr = SaveData.openNative(source, "rb")
   if f then
@@ -177,6 +177,8 @@ local function cartImageDamaged(save, version)
     return not codec.templateIntact(md.cartImage)
   end
   if type(save.rawImport) ~= "string" then return false end
+  local DSSave = require("src.save_convert.ds.DSSave")
+  if DSSave.supported(version) then return not DSSave.intact(save, version) end
   if generation == 2 then
     return not require("src.save_convert.Gen2Save").templateIntact(save.rawImport, version)
   end
@@ -204,7 +206,7 @@ local function importLuaSlot(bytes, version)
   if type(saveVersion) ~= "string" or not GameVersion.VERSIONS[saveVersion] then
     return false, "That save is for a game this launcher does not know."
   end
-  local generation = save.generation == nil and 1 or save.generation
+  local generation = save.generation or save.engine == "game4" and 4 or save.engine == "game5" and 5 or 1
   local engineOk = save.engine == nil or save.engine == GameVersion.engine(version)
   if saveVersion ~= version or generation ~= GameVersion.generation(version)
       or not engineOk then
@@ -230,7 +232,7 @@ local function importLuaSlot(bytes, version)
   return true, slotId, dropped and { note = SaveFileIO.DAMAGED_CART_NOTE } or nil
 end
 
-local function importGen3Cart(bytes, version)
+local function importCart(bytes, version)
   local save, convertErr, note = SaveConvert.importSav(bytes, version, version)
   if not save then return false, convertErr end
   save.version = version
@@ -273,8 +275,8 @@ function SaveFileIO.importToSlot(source, version, force)
   if isLuaSlotExport(bytes) then return importLuaSlot(bytes, version) end
   local supported, unsupportedWhy = SaveConvert.importSupported(version)
   if not supported then return false, unsupportedWhy end
-  if GameVersion.VERSIONS[version] and GameVersion.generation(version) == 3 then
-    return importGen3Cart(bytes, version)
+  if GameVersion.VERSIONS[version] and GameVersion.generation(version) >= 3 then
+    return importCart(bytes, version)
   end
   if #bytes ~= SAVE_SIZE then
     local check, checkWhy = SaveConvert.mainChecksumValid(bytes, version)

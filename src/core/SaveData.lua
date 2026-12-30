@@ -689,6 +689,7 @@ function SaveData.defaultOptions()
     tilt = 0,
     -- survey zoom offset from window fit scale (0 = FIT); see Zoom.lua
     zoom = 0,
+    dualScreen = false, -- HeartGold touch display
     -- OVERWORLD beyond-edge fill: trees | water | black
     voidFill = "trees",
     uiLetterbox = "auto",
@@ -828,6 +829,16 @@ function SaveData.decode(str)
   return SaveSerializer.decode(str)
 end
 
+-- A portable drive can disappear partway through a read. When the file
+-- size is known, a short read is an I/O failure, not proof of corruption.
+local function readWhole(fs, name, info)
+  local body = fs.read(name)
+  if type(body) ~= "string" then return nil end
+  local size = type(info) == "table" and info.size
+  if type(size) == "number" and size >= 0 and size ~= #body then return nil end
+  return body
+end
+
 local function readTable(fs, name)
   if not fs.getInfo(name) then return nil, "no file: " .. name end
   local body = fs.read(name)
@@ -862,12 +873,18 @@ end
 -- learn the active skin), and every call was a getInfo+read+decode of the
 -- whole options file against the save volume.  The file can only change
 -- through saveOptions (or loadOptions' own recovery write below), so a
--- per-filesystem revision counter is enough: saveOptions bumps it and
--- loadOptions re-reads only when it moved.  Callers still receive a deep
+-- per-filesystem revision counter lets us skip reads until the revision
+-- changes or a failed repair is due for retry. Callers still receive a deep
 -- copy per call, never the cached tree -- the no-aliasing contract above is
 -- unchanged, and the cart overlay keeps applying per call because the
 -- active cart can move between reads without any write.
 local optionsCache = setmetatable({}, { __mode = "k" })
+local OPTIONS_REPAIR_DELAY = 30 -- seconds between attempts on a failing volume
+
+local function optionsClock()
+  local timer = love and love.timer
+  return timer and timer.getTime and timer.getTime() or os.time()
+end
 
 local function optionsCacheSlot(fs)
   local slot = optionsCache[fs]
@@ -956,14 +973,52 @@ function SaveData.invalidateOptionsCache()
   for _, slot in pairs(optionsCache) do slot.rev = slot.rev + 1 end
 end
 
+-- A settings edit can be the first operation after an interrupted rewrite.
+-- Use the same source as loadOptions, even for a one-key change. An I/O error
+-- leaves the newer file's contents unknown, so a fallback is read-only.
+local optionFiles = { OPTIONS_FILENAME, OPTIONS_TMP_FILENAME, OPTIONS_BACKUP_FILENAME }
+local function optionSource(fs)
+  local unreadable
+  for _, name in ipairs(optionFiles) do
+    local info = fs.getInfo(name)
+    if info then
+      local body = readWhole(fs, name, info)
+      if body then
+        local data, err = SaveSerializer.decode(body)
+        if data then return data, name, body, unreadable end
+        if name == OPTIONS_FILENAME then Logger.error("options load failed: %s", tostring(err)) end
+      else
+        unreadable = unreadable or name
+      end
+    end
+  end
+  return nil, nil, nil, unreadable
+end
+
+-- Some external storage reports success for truncated writes (#828).
+local function writeOptionsCopy(fs, name, body)
+  local ok, err = fs.write(name, body)
+  if not ok then
+    Logger.error("options save failed: %s: %s", name, tostring(err))
+    return false
+  end
+  local wrote = fs.getInfo(name) and fs.read(name)
+  if wrote ~= body then
+    Logger.error("options save did not land in %s (%d bytes written, %s on disk)",
+      name, #body, type(wrote) == "string" and tostring(#wrote) or "nothing")
+    return false
+  end
+  return true
+end
+
 local writeOptions
 
 function SaveData.saveOptions(opts, fs)
-  return writeOptions(opts, fs, false)
+  return (writeOptions(opts, fs, false))
 end
 
 function SaveData.saveSessionOptions(opts, fs)
-  return writeOptions(opts, fs, true)
+  return (writeOptions(opts, fs, true))
 end
 
 writeOptions = function(opts, fs, launcherFromDisk)
@@ -983,7 +1038,11 @@ writeOptions = function(opts, fs, launcherFromDisk)
   -- table is never aliased).  This is the reconciling rule: bindings and
   -- activeProfile -- not defaultOptions members -- can be deleted by their
   -- sites precisely because those sites always write full tables.
-  local onDisk = readTable(fs, OPTIONS_FILENAME)
+  local onDisk, source, prev, unreadable = optionSource(fs)
+  if unreadable then
+    Logger.error("options save failed: could not read %s", unreadable)
+    return nil
+  end
   -- Fold from the cart's view of the file, not the globals underneath it, or
   -- a partial write would push the global value into the cart's bucket.
   local cartGlobalValues = cartGlobals(onDisk)
@@ -1034,98 +1093,66 @@ writeOptions = function(opts, fs, launcherFromDisk)
   end
   splitCartOverlay(opts, cartGlobalValues, onDisk)
   local encoded = SaveSerializer.encode(opts)
-  -- Stage the new bytes and roll the last good file aside BEFORE the main
-  -- write truncates it, the same tmp/bak dance SaveData.save uses for
-  -- progress: whatever ends the process mid-write, one of the three copies
-  -- is complete and loadOptions promotes it instead of falling back to
-  -- defaults (#828).
-  local ok, err = fs.write(OPTIONS_TMP_FILENAME, encoded)
-  if not ok then
-    Logger.error("options save failed: %s", tostring(err))
-    return nil
-  end
-  local prev = fs.getInfo(OPTIONS_FILENAME) and fs.read(OPTIONS_FILENAME)
-  if type(prev) == "string" and prev ~= "" and prev ~= encoded then
-    fs.write(OPTIONS_BACKUP_FILENAME, prev)
-  end
-  ok, err = fs.write(OPTIONS_FILENAME, encoded)
-  if not ok then
-    Logger.error("options save failed: %s", tostring(err))
-    return nil
-  end
-  -- #828: settings "reset" on Android and Steam Deck with nothing in the log.
-  -- Every options write is a WHOLE-FILE rewrite, so a write that reports
-  -- success without the bytes landing (an external-storage volume that went
-  -- away mid-session, a read-only or full save dir) is indistinguishable from
-  -- "the launcher never saved".  Read the file back and fail loudly instead:
-  -- callers already treat nil as a failed write, and the log line is what the
-  -- next report from those platforms needs to carry.
-  local wrote = fs.getInfo(OPTIONS_FILENAME) and fs.read(OPTIONS_FILENAME)
-  if wrote ~= encoded then
-    Logger.error("options save did not land (%d bytes written, %s on disk)",
-      #encoded, type(wrote) == "string" and tostring(#wrote) or "nothing")
-    return nil
-  end
-  -- #828: roll the backup FORWARD to the bytes just verified.  The
-  -- pre-write roll above only preserves the previous file for a death
-  -- during this rewrite; at rest the backup must hold the newest verified
-  -- state, because the hard teardown out of a game session (HostShell's
-  -- restartApp kill on Android, execv on a SteamOS AppImage) can eat the
-  -- main file outright and loadOptions then promotes this copy.  The
-  -- encoder is key-sorted, so the follow-up rewrites a play session makes
-  -- (play()'s lastVersion stamp, the in-game save flush) are byte-identical
-  -- and skip the conditional roll -- without this line the backup still
-  -- held the file from BEFORE the launcher's change, and recovery reverted
-  -- the just-changed setting (BATTLE LAYOUT back to OG).
-  fs.write(OPTIONS_BACKUP_FILENAME, encoded)
-  -- the staged witness has served its purpose; the main file is verified
-  remove(fs, OPTIONS_TMP_FILENAME)
-  -- the cached decode no longer matches the bytes on disk
+  -- Even a failed write can change which copy the next load will select.
   local slot = optionsCacheSlot(fs)
   slot.rev = slot.rev + 1
+  -- The staged file may be the only readable copy. Secure it before reuse.
+  if source == OPTIONS_TMP_FILENAME and not writeOptionsCopy(fs, OPTIONS_BACKUP_FILENAME, prev) then
+    return nil
+  end
+  -- A failed backup refresh leaves the last verified main in tmp as well.
+  -- Repair that mirror before a new, possibly short, write consumes tmp.
+  local mirrored = false
+  if source == OPTIONS_FILENAME and fs.getInfo(OPTIONS_TMP_FILENAME) and fs.read(OPTIONS_TMP_FILENAME) == prev then
+    mirrored = (fs.getInfo(OPTIONS_BACKUP_FILENAME) and fs.read(OPTIONS_BACKUP_FILENAME) == prev)
+      or writeOptionsCopy(fs, OPTIONS_BACKUP_FILENAME, prev)
+  end
+  -- The private second return lets a slot edit check whether a failed write
+  -- still published its registry via recovery before it removes any files.
+  if not writeOptionsCopy(fs, OPTIONS_TMP_FILENAME, encoded) then return nil, encoded end
+  if source == OPTIONS_FILENAME and prev ~= encoded and not mirrored then
+    fs.write(OPTIONS_BACKUP_FILENAME, prev)
+  end
+  if not writeOptionsCopy(fs, OPTIONS_FILENAME, encoded) then return nil, encoded end
+  -- #828: a hard teardown can lose the main file. Keep the verified stage
+  -- until the backup holds this revision too, even on an identical rewrite.
+  if writeOptionsCopy(fs, OPTIONS_BACKUP_FILENAME, encoded) then
+    remove(fs, OPTIONS_TMP_FILENAME)
+  end
   -- hand back the cart's view, matching what loadOptions would answer
   return applyCartOverlay(opts)
 end
 
-function SaveData.loadOptions(fs)
+local function loadOptions(fs)
   fs = persistFs(fs)
   local slot = optionsCacheSlot(fs)
-  if slot.atRev ~= slot.rev then
-    local data, err = readTable(fs, OPTIONS_FILENAME)
-    if not data then
-      if fs.getInfo(OPTIONS_FILENAME) then
-        Logger.error("options load failed: %s", tostring(err))
-      end
-      -- #828: answering defaults here is what "closing the game reset all my
-      -- settings" looked like -- one interrupted whole-file rewrite and every
-      -- preference, the mod enable-state and the slot registry were gone.
-      -- Promote the staged copy, then the rolled-aside backup, exactly as
-      -- SaveData.load does for progress, and heal the main file from whichever
-      -- one parsed.
-      local recovered = readTable(fs, OPTIONS_TMP_FILENAME)
-      local from = "tmp"
-      if not recovered then
-        recovered = readTable(fs, OPTIONS_BACKUP_FILENAME)
-        from = "bak"
-      end
-      if recovered then
-        Logger.warn("options.lua %s; recovered from %s copy",
-          fs.getInfo(OPTIONS_FILENAME) and "corrupt" or "missing", from)
-        if fs.write then
-          fs.write(OPTIONS_FILENAME, SaveSerializer.encode(recovered))
-        end
-        slot.tree = SaveData.mergeOptions(recovered)
-      else
-        slot.tree = SaveData.defaultOptions()
-      end
-    else
-      slot.tree = SaveData.mergeOptions(data)
+  if slot.atRev ~= slot.rev or (slot.repairAt and optionsClock() >= slot.repairAt) then
+    -- Recheck all copies instead of writing a cached backup over a main
+    -- file that may have become readable again since the first attempt.
+    slot.repairAt = nil
+    local data, source, body, unreadable = optionSource(fs)
+    if unreadable then
+      -- Do not cache a temporary fallback or promote it over an unread copy.
+      slot.atRev = -1
+      return applyCartOverlay(SaveData.mergeOptions(data)), unreadable
     end
+    if source and source ~= OPTIONS_FILENAME then
+      Logger.warn("options.lua %s; recovered from %s copy",
+        fs.getInfo(OPTIONS_FILENAME) and "corrupt" or "missing", source == OPTIONS_TMP_FILENAME and "tmp" or "bak")
+      if fs.write and not writeOptionsCopy(fs, OPTIONS_FILENAME, body) then
+        slot.repairAt = optionsClock() + OPTIONS_REPAIR_DELAY
+      end
+    end
+    slot.tree = SaveData.mergeOptions(data)
     slot.atRev = slot.rev
   end
   -- A copy, not the cache: callers mutate what they load (then re-save), and
   -- applyCartOverlay writes the cart's keys into whatever it is handed.
   return applyCartOverlay(deepCopy(slot.tree))
+end
+
+function SaveData.loadOptions(fs)
+  return (loadOptions(fs))
 end
 
 -- ------- per-game mod enablement
@@ -1400,6 +1427,48 @@ local function putRegistry(opts, key, reg)
   end
 end
 
+-- A read-only fallback is fine for display. It must never become the base
+-- of a whole-registry rewrite, even if the next read happens to succeed.
+local function slotOptions(fs)
+  local opts, unreadable = loadOptions(fs)
+  if not unreadable then return opts end
+end
+
+-- Only switch the active slot after its entry is durable. A short main write
+-- may still leave a complete, recoverable registry in the staging file.
+-- False means the edit did not land. Nil means the disk state is unknown,
+-- so a caller must keep any files the new registry might reference.
+local function commitSlots(fs, opts, key, activate)
+  if activate then registryOf(opts, key).active = activate end
+  local saved, attempted = writeOptions(opts, fs, false)
+  if not saved then
+    if not attempted then return false end
+    local _, source, body, unreadable = optionSource(fs)
+    if unreadable then return nil end
+    if body ~= attempted then
+      -- An intact older main still wins. Discard our failed edit so that
+      -- losing the main later cannot resurrect a row we rolled back.
+      if source == OPTIONS_FILENAME then
+        local info = fs.getInfo(OPTIONS_TMP_FILENAME)
+        if info then
+          local stage = readWhole(fs, OPTIONS_TMP_FILENAME, info)
+          if not stage then return nil end
+          if stage == attempted then
+            remove(fs, OPTIONS_TMP_FILENAME)
+            if fs.getInfo(OPTIONS_TMP_FILENAME) then return nil end
+          end
+        end
+      end
+      return false
+    end
+  end
+  if activate then
+    slotsChecked[key] = true
+    activeSlotCache[key] = activate
+  end
+  return true
+end
+
 -- Create the parent directory of a slot path when the fs supports it.
 -- love.filesystem.createDirectory makes the whole tree; the injected memfs
 -- stub keys files by full path and exposes no such method, so this is a
@@ -1423,44 +1492,158 @@ local function decodeSlot(fs, key, id)
   return data or nil
 end
 
--- One-time legacy consolidation: a pre-slots install has a flat save file
--- (+ .bak) and no saves/<version>/ registry.  Copy both into slot1, verify
--- the copy reads back, then remove the originals and register slot1 as the
--- active slot.  Returns the new slot id, or nil when there is nothing to
--- migrate or the copy could not be verified (originals left in place so no
--- data is ever lost to a failed move).
-local function tryMigrateLegacy(key, fs)
-  local lmain, lbak, ltmp = legacyNames(key)
-  local mainBody = fs.getInfo(lmain) and fs.read(lmain)
-  local bakBody = fs.getInfo(lbak) and fs.read(lbak)
-  if not (mainBody or bakBody) then return nil end
-  local id = "slot1"
-  local dmain, dbak = slotNames(key, id)
-  ensureParentDir(fs, dmain)
-  if mainBody then fs.write(dmain, mainBody) end
-  if bakBody then fs.write(dbak, bakBody) end
-  -- refuse to delete the originals unless the new slot is loadable (from
-  -- the main copy or, failing that, the backup)
-  if not decodeSlot(fs, key, id) then return nil end
-  local lbase, dbase = lmain:gsub("%.lua$", ""), dmain:gsub("%.lua$", "")
-  for _, suffix in ipairs({ "_trade.lua", "_xtrade.lua", "_xtrade.lua.tmp" }) do
-    local from = lbase .. suffix
-    local body = fs.getInfo(from) and fs.read(from)
-    if body then
-      fs.write(dbase .. suffix, body)
-      if not fs.getInfo(dbase .. suffix) then return nil end
+-- Every file a slot can own, as suffixes of saves/<version>/slotN.  The first
+-- three hold a save, in the order load() tries them; a flat legacy save can
+-- bring all but the last.
+local SLOT_FILES = { ".lua", ".lua.tmp", ".lua.bak",
+  "_trade.lua", "_xtrade.lua", "_xtrade.lua.tmp", ".cart" }
+
+local function hasFile(fs, base, last)
+  for i = 1, last or #SLOT_FILES do
+    if fs.getInfo(base .. SLOT_FILES[i]) then return true end
+  end
+  return false
+end
+
+-- Every slot id with a file on disk, in numeric order, whether or not that
+-- file can be read.  Without a directory listing only slot1-30 are probed.
+local function diskSlots(key, fs)
+  local dir = slotDir(key)
+  local ids, seen = {}, {}
+  if fs.getDirectoryItems and fs.getInfo(dir) then
+    local ok, items = pcall(fs.getDirectoryItems, dir)
+    for _, item in ipairs(ok and items or {}) do
+      local id = item:lower():match("^slot%d+")
+      if id and not seen[id] then
+        seen[id] = true
+        ids[#ids + 1] = id
+      end
+    end
+    table.sort(ids, function(x, y)
+      local m, n = tonumber(x:sub(5)), tonumber(y:sub(5))
+      if m ~= n then return m < n end
+      return x < y
+    end)
+  else
+    for i = 1, 30 do
+      if hasFile(fs, dir .. "/slot" .. i) then ids[#ids + 1] = "slot" .. i end
     end
   end
-  for _, suffix in ipairs({ "_trade.lua", "_xtrade.lua", "_xtrade.lua.tmp" }) do
-    if fs.getInfo(lbase .. suffix) then remove(fs, lbase .. suffix) end
+  return ids
+end
+
+-- The slots that hold a save, including one left with only its .bak or .tmp.
+local function scanDiskSlots(key, fs)
+  local slots = {}
+  for _, id in ipairs(diskSlots(key, fs)) do
+    if hasFile(fs, slotDir(key) .. "/" .. id, 3) then slots[#slots + 1] = id end
   end
-  remove(fs, lmain)
-  remove(fs, lbak)
-  remove(fs, ltmp)
+  return slots
+end
+
+-- A slot id with no file on disk and no place in list: one past the highest
+-- number in use, so a new slot can never land on a lingering file.
+local function freeSlotId(key, fs, list)
+  local taken, top = {}, 0
+  local function reserve(ids)
+    for _, id in ipairs(ids) do
+      taken[id] = true
+      local n = tonumber(tostring(id):match("^slot(%d+)$"))
+      if n and n > top and n < 1e9 then top = n end
+    end
+  end
+  reserve(list or {})
+  reserve(diskSlots(key, fs))
+  local id
+  repeat
+    top = top + 1
+    id = "slot" .. top
+  until not taken[id] and not hasFile(fs, slotDir(key) .. "/" .. id)
+  return id
+end
+
+-- Whether slot id already holds these legacy files and opens the same save.
+-- That is so for a whole copy, whatever its older .bak, and for one that was
+-- interrupted: the first files match and the rest are missing.  One differing
+-- byte, or a file load() would prefer, makes it another save.
+local function holdsLegacy(fs, key, id, bodies)
+  local base = slotDir(key) .. "/" .. id
+  local same, unfinished, older = false, false, false
+  for _, suffix in ipairs(SLOT_FILES) do
+    local there, want = fs.getInfo(base .. suffix), bodies[suffix]
+    if there and want then
+      if unfinished or fs.read(base .. suffix) ~= want then return false end
+      same = true
+    elseif there then
+      if suffix ~= ".lua.bak" then return false end
+      older = true
+    elseif want then
+      unfinished = true
+    end
+  end
+  return same and not (unfinished and older)
+end
+
+-- One-time legacy consolidation: a pre-slots install has a flat save file
+-- (+ .bak/.tmp and trade journals) and no slot registry.  Copy them into a
+-- slot of their own -- slot1, unless any slot is occupied -- and register
+-- every slot on disk with the moved one active.  No existing slot file is ever
+-- written to, and the originals go only once each copy matches its source and
+-- the registry reads back from disk.
+-- Returns the slot id.  Otherwise nil, plus true when there is a flat save but
+-- it could not be read or moved: the caller must then stay on the flat path
+-- without registering anything, so the next start can try again.
+local function tryMigrateLegacy(key, fs)
+  local lbase = legacyNames(key):gsub("%.lua$", "")
+  if not hasFile(fs, lbase, 3) then return nil end
+  local bodies, loadable = {}, false
+  for i = 1, #SLOT_FILES - 1 do
+    local name = lbase .. SLOT_FILES[i]
+    if fs.getInfo(name) then
+      local body = fs.read(name)
+      if type(body) ~= "string" then
+        Logger.error("could not read %s; leaving the old save where it is", name)
+        return nil, true
+      end
+      bodies[SLOT_FILES[i]] = body
+      loadable = loadable or (i <= 3 and SaveSerializer.decode(body) ~= nil)
+    end
+  end
+  if not loadable then return nil end
+
+  local id
+  for _, slot in ipairs(diskSlots(key, fs)) do
+    if holdsLegacy(fs, key, slot, bodies) then id = slot break end
+  end
+  id = id or freeSlotId(key, fs)
+  local base = slotDir(key) .. "/" .. id
+  local made = {}
+  local function copied(suffix)
+    return fs.getInfo(base .. suffix) ~= nil and fs.read(base .. suffix) == bodies[suffix]
+  end
+  local function giveUp()
+    for _, name in ipairs(made) do remove(fs, name) end
+    Logger.error("could not move the old save into %s; it stays where it is", base)
+    return nil, true
+  end
+  ensureParentDir(fs, base .. ".lua")
+  for _, suffix in ipairs(SLOT_FILES) do
+    if bodies[suffix] and not copied(suffix) then
+      if fs.getInfo(base .. suffix) then return giveUp() end
+      made[#made + 1] = base .. suffix
+      fs.write(base .. suffix, bodies[suffix])
+      if not copied(suffix) then return giveUp() end
+    end
+  end
+
   local opts = SaveData.loadOptions(fs)
-  putRegistry(opts, key, { list = { id }, active = id })
+  local list = scanDiskSlots(key, fs)
+  local listed = false
+  for _, slot in ipairs(list) do listed = listed or slot == id end
+  if not listed then list[#list + 1] = id end
+  putRegistry(opts, key, { list = list, active = id })
   -- A tool may have allocated the legacy scope before the player made their
-  -- first ordinary SAVE. Promoting that flat save into slot1 must preserve the
+  -- first ordinary SAVE. Promoting that flat save into a slot must preserve the
   -- same opaque identity; otherwise title-selected mod storage becomes
   -- unreachable after the migration even though every durable record exists.
   local ids = opts.playthroughIds and opts.playthroughIds[key]
@@ -1468,45 +1651,25 @@ local function tryMigrateLegacy(key, fs)
     if type(ids[id]) ~= "string" or ids[id] == "" then ids[id] = ids.legacy end
     ids.legacy = nil
   end
-  SaveData.saveOptions(opts, fs)
+  local saved = SaveData.saveOptions(opts, fs)
+  -- Ask what the next start would find.  A failed write can still have left
+  -- the new registry in the staged copy that loadOptions recovers from.
+  local cache = optionsCacheSlot(fs)
+  cache.rev = cache.rev + 1
+  local reg = registryOf(SaveData.loadOptions(fs), key)
+  if not (reg and reg.active == id) then return giveUp() end
+  if saved then
+    -- main last: whatever interrupts this, no older copy outlives it
+    for i = #SLOT_FILES - 1, 1, -1 do
+      if bodies[SLOT_FILES[i]] then remove(fs, lbase .. SLOT_FILES[i]) end
+    end
+  end
   return id
 end
 
--- Scan the filesystem for orphaned slot files under saves/<version>/ when options.lua
--- has no registered slots for this version (e.g. options.lua was reset or lost).
-local function scanDiskSlots(key, fs)
-  if not fs then return nil end
-  local dir = slotDir(key)
-  local slots = {}
-  if fs.getDirectoryItems and fs.getInfo and fs.getInfo(dir) then
-    local items = pcall(fs.getDirectoryItems, dir) and fs.getDirectoryItems(dir) or {}
-    local numbers = {}
-    for _, item in ipairs(items) do
-      local slotId = item:match("^(slot%d+)%.lua$")
-      if slotId then
-        local n = tonumber(slotId:match("%d+"))
-        table.insert(numbers, { id = slotId, num = n or 0 })
-      end
-    end
-    table.sort(numbers, function(a, b) return a.num < b.num end)
-    for _, item in ipairs(numbers) do
-      table.insert(slots, item.id)
-    end
-  else
-    for i = 1, 30 do
-      local slotId = "slot" .. i
-      local path = dir .. "/" .. slotId .. ".lua"
-      if fs.getInfo and fs.getInfo(path) then
-        table.insert(slots, slotId)
-      end
-    end
-  end
-  return #slots > 0 and slots or nil
-end
-
 -- Resolve (once per scope per process) which slot in-game saves use: an
--- existing registry wins; otherwise a lazy legacy migration may create
--- slot1; otherwise auto-recover disk slots; otherwise false (flat legacy path).
+-- existing registry wins; otherwise a lazy legacy migration may create a
+-- slot; otherwise auto-recover disk slots; otherwise false (flat legacy path).
 local function ensureSlots(key, fs)
   if slotsChecked[key] then return end
   slotsChecked[key] = true
@@ -1514,23 +1677,32 @@ local function ensureSlots(key, fs)
     activeSlotCache[key] = false
     return
   end
-  local opts = SaveData.loadOptions(fs)
+  local opts, unreadable = loadOptions(fs)
   local reg = registryOf(opts, key)
+  -- A failed settings read is not an empty installation. Skip migration
+  -- and auto-registration, and retry discovery on the next access.
+  if unreadable then slotsChecked[key] = nil end
   if reg and type(reg.list) == "table" and #reg.list > 0 then
     activeSlotCache[key] = reg.active or reg.list[1]
     return
   end
-  local migrated = tryMigrateLegacy(key, fs)
-  if migrated then
-    activeSlotCache[key] = migrated
+  if unreadable then return end
+  local migrated, waiting = tryMigrateLegacy(key, fs)
+  if migrated or waiting then
+    activeSlotCache[key] = migrated or false
     return
   end
-  -- Auto-recovery: if options.lua lost its slot registry, scan disk for orphaned slot files
+  -- Auto-recovery: if options.lua lost its slot registry, scan disk for
+  -- orphaned slot files and select the first one that still loads
   local recovered = scanDiskSlots(key, fs)
-  if recovered and #recovered > 0 then
-    putRegistry(opts, key, { list = recovered, active = recovered[1] })
+  if #recovered > 0 then
+    local active = recovered[1]
+    for _, id in ipairs(recovered) do
+      if decodeSlot(fs, key, id) then active = id break end
+    end
+    putRegistry(opts, key, { list = recovered, active = active })
     SaveData.saveOptions(opts, fs)
-    activeSlotCache[key] = recovered[1]
+    activeSlotCache[key] = active
     Logger.info("auto-recovered %d save slot(s) for %s from disk", #recovered, key)
     return
   end
@@ -1552,6 +1724,41 @@ function saveNames(version, injectedFs)
   return legacyNames(key)
 end
 
+-- HeartGold counts its badges and Pokédex as its own Continue screen does.
+-- dexSeen is for the sync question, which shows the species seen.
+local function dsSummary(save)
+  local caught, seen, known = 0, 0, {}
+  for _, key in ipairs({ "caught", "seen" }) do
+    for id, has in pairs(type(save[key]) == "table" and save[key] or {}) do
+      id = tostring(id)
+      if has and not known[id] then
+        known[id], seen = true, seen + 1
+        if key == "caught" then caught = caught + 1 end
+      end
+    end
+  end
+  local badges, set, count = 0, save.badgeSet, save.badges
+  if type(set) == "table" then
+    for id = 0, 15 do
+      if set[tostring(id)] == true then badges = badges + 1 end
+    end
+  elseif type(count) == "table" then
+    badges = 0
+    for id = 1, 8 do if count[id] == true then badges = badges + 1 end end
+  elseif type(count) == "number" and count > 0 and count <= 16 and count % 1 == 0 then
+    -- Saves from before Azalea only counted the first Johto Badge.
+    badges = 1
+  end
+  local t = save.playtime
+  if type(t) ~= "number" or not (t >= 0 and t < math.huge) then t = 0 end
+  return type(save.name) == "string" and save.name or nil, {
+    badges = badges,
+    timeText = ("%d:%02d"):format(math.floor(t / 3600), math.floor(t / 60) % 60),
+    dexCount = caught,
+    dexSeen = seen,
+  }
+end
+
 -- Pure extraction of the launcher's per-slot summary from a decoded save,
 -- factored out so it is unit-testable with no filesystem: the player name
 -- (nil for an empty slot) and { badges, timeText, dexCount } -- the same
@@ -1560,6 +1767,7 @@ end
 -- flat launcher meta line needs.
 function SaveData.slotSummary(save)
   if type(save) ~= "table" then return nil, nil end
+  if save.engine == "game4" or save.engine == "game5" then return dsSummary(save) end
   local name = (save.player and save.player.name) or save.name or save.playerName or nil
   -- A Gen 2 slot carries no badge items and fills pokedex.caught, so both
   -- counts come off wJohtoBadges/wPokedexCaught (engine/menus/intro_menu.asm:461).
@@ -1728,13 +1936,14 @@ end
 -- registry next to list/active, never in the save file itself, so renaming
 -- needs no save rewrite and an empty slot can be labeled too.  The label is
 -- trimmed; an empty (or whitespace-only) one clears it.  Returns true, or
--- false + an error string when the id is not registered.
+-- false + an error string if the id is unknown or the edit cannot be saved.
 local function renameSlotIn(key, slotId, name)
   if type(slotId) ~= "string" or slotId == "" then
     return false, "missing slot id"
   end
   local fs = persistFs(nil)
-  local opts = SaveData.loadOptions(fs)
+  local opts = slotOptions(fs)
+  if not opts then return false, "Could not read save slots." end
   local reg = registryOf(opts, key)
   if not reg or type(reg.list) ~= "table" then return false, "slot not registered" end
   local found = false
@@ -1748,7 +1957,7 @@ local function renameSlotIn(key, slotId, name)
   reg.names[slotId] = label
   if next(reg.names) == nil then reg.names = nil end
   putRegistry(opts, key, reg)
-  SaveData.saveOptions(opts, fs)
+  if not commitSlots(fs, opts, key) then return false, "Could not save the slot name." end
   return true
 end
 
@@ -1785,33 +1994,34 @@ function SaveData.setActiveSlot(version, slotId)
   return setActiveSlotIn(version, slotId)
 end
 
--- Register a new empty slot for the scope and return its id.  Does NOT
--- write a save file and does NOT change the active slot: an empty slot
--- means the title screen offers NEW GAME only.  Ids are "slot%d+",
--- allocated one past the highest existing number so a reused id can never
--- collide with a lingering file.
-local function createSlotIn(key)
+-- Register an empty slot without writing a save. Only the launcher asks
+-- to select it in the same edit. Ids are "slot%d+",
+-- allocated one past the highest existing number, registered or on disk, so a
+-- reused id can never collide with a lingering file.
+local function createSlotIn(key, selectNew)
   local fs = persistFs(nil)
+  -- A flat save that could not be moved earlier gets another try first: once a
+  -- registry exists it is no longer looked for.
+  if not activeSlotCache[key] then slotsChecked[key] = nil end
   ensureSlots(key, fs)
-  local opts = SaveData.loadOptions(fs)
+  local opts = slotOptions(fs)
+  if not opts then return nil, "Could not read save slots." end
   local reg = registryOf(opts, key) or { list = {}, active = nil }
   reg.list = type(reg.list) == "table" and reg.list or {}
-  local maxN = 0
-  for _, id in ipairs(reg.list) do
-    local n = tonumber(tostring(id):match("^slot(%d+)$"))
-    if n and n > maxN then maxN = n end
-  end
-  local id = "slot" .. (maxN + 1)
+  if #reg.list == 0 then reg.list = scanDiskSlots(key, fs) end
+  local id = freeSlotId(key, fs, reg.list)
   reg.list[#reg.list + 1] = id
   putRegistry(opts, key, reg)
-  SaveData.saveOptions(opts, fs)
+  if not commitSlots(fs, opts, key, selectNew == true and id) then
+    return nil, "Could not register the new save slot."
+  end
   return id
 end
 
-function SaveData.createSlot(version)
+function SaveData.createSlot(version, selectNew)
   version = version or GameVersion.get()
   if not knownVersion(version) then return nil end
-  return createSlotIn(version)
+  return createSlotIn(version, selectNew)
 end
 
 -- The active slot id in use for a scope (resolved once per process like
@@ -1828,6 +2038,49 @@ function SaveData.activeSlot(version)
   version = version or GameVersion.get()
   if not knownVersion(version) then return nil end
   return activeSlotIn(version)
+end
+
+-- Write a file and check that it landed: a full or failing disk can cut one
+-- short and still report success.
+local function writeWhole(fs, name, body)
+  local ok, err = fs.write(name, body)
+  if ok and fs.read(name) ~= body then ok, err = false, name .. " did not read back" end
+  return ok, err
+end
+
+-- Replace a save, keeping a copy that loads on disk at every step so that no
+-- run of failed writes can cost them all.  love.filesystem has no atomic
+-- rename: roll the old save into .bak, stage the new one in .tmp, then
+-- remove + rewrite the main file with .tmp as the recovery witness between.
+local function replaceSave(fs, main, bak, tmp, encoded)
+  -- the bytes of a file that loads, and whether there is one that can't be read
+  local function good(name)
+    if not fs.getInfo(name) then return nil, false end
+    local body = fs.read(name)
+    if type(body) ~= "string" then return nil, true end
+    return SaveSerializer.decode(body) and body, false
+  end
+  local prev = good(main)
+  if prev then
+    fs.write(bak, prev)
+  else
+    -- An earlier save failed partway.  What is left of the main file must not
+    -- replace the backup, and .tmp, which then holds the newest save, has to
+    -- be backed up before it is written over.
+    local staged, unreadable = good(tmp)
+    if unreadable then return false, tmp .. " could not be read" end
+    if staged then
+      local ok, err = writeWhole(fs, bak, staged)
+      if not ok then return false, err end
+    end
+  end
+  local ok, err = writeWhole(fs, tmp, encoded)
+  if not ok then return false, err end
+  remove(fs, main)
+  ok, err = writeWhole(fs, main, encoded)
+  if not ok then return false, err end
+  remove(fs, tmp)
+  return true
 end
 
 -- Write saveTable into an existing slot's file (SaveSerializer.encode), through
@@ -1858,17 +2111,7 @@ local function writeSlotIn(key, slotId, saveTable)
   local encoded = SaveSerializer.encode(body)
   local fs = persistFs(nil)
   ensureParentDir(fs, main)
-  if fs.getInfo(main) then
-    local prev = fs.read(main)
-    if prev then fs.write(bak, prev) end
-  end
-  local ok, err = fs.write(tmp, encoded)
-  if not ok then return false, err end
-  remove(fs, main)
-  ok, err = fs.write(main, encoded)
-  if not ok then return false, err end
-  remove(fs, tmp)
-  return true
+  return replaceSave(fs, main, bak, tmp, encoded)
 end
 
 function SaveData.writeSlot(version, slotId, saveTable)
@@ -1955,14 +2198,31 @@ function SaveData.deleteSlot(version, slotId)
   return deleteSlotIn(version, slotId)
 end
 
-local function copyTree(fs, from, to)
-  if not (fs.getDirectoryItems and fs.getInfo(from)) then return end
-  for _, name in ipairs(fs.getDirectoryItems(from)) do
+local function copySlotFile(fs, src, dst, info, made)
+  local body = readWhole(fs, src, info)
+  if not body then return false, "Could not read " .. src end
+  if fs.getInfo(dst) then return false, "File already exists at " .. dst end
+  ensureParentDir(fs, dst)
+  made[#made + 1] = dst
+  return writeWhole(fs, dst, body)
+end
+
+local function copyTree(fs, from, to, made)
+  if not fs.getInfo(from) then return true end
+  if not fs.getDirectoryItems then return false, "Could not list " .. from end
+  local ok, names = pcall(fs.getDirectoryItems, from)
+  if not ok or type(names) ~= "table" then return false, "Could not list " .. from end
+  for _, name in ipairs(names) do
     local src, dst = from .. "/" .. name, to .. "/" .. name
     local info = fs.getInfo(src)
     if info and info.type == "directory" then
-      if fs.createDirectory then fs.createDirectory(dst) end
-      copyTree(fs, src, dst)
+      if not made and fs.createDirectory then fs.createDirectory(dst) end
+      local copied, err = copyTree(fs, src, dst, made)
+      if made and not copied then return false, err end
+    elseif made then
+      if not info then return false, "Could not read " .. src end
+      local copied, err = copySlotFile(fs, src, dst, info, made)
+      if not copied then return false, err end
     elseif info then
       local body = fs.read(src)
       if type(body) == "string" then
@@ -1971,6 +2231,7 @@ local function copyTree(fs, from, to)
       end
     end
   end
+  return true
 end
 
 local function pendingTradeSent(fs, main)
@@ -1990,10 +2251,11 @@ local function pendingTradeSent(fs, main)
   return false
 end
 
-local function duplicateSlotIn(key, srcId, label)
+local function duplicateSlotIn(key, srcId, label, selectNew)
   local fs = persistFs(nil)
   ensureSlots(key, fs)
-  local opts = SaveData.loadOptions(fs)
+  local opts = slotOptions(fs)
+  if not opts then return nil, "Could not read save slots." end
   local reg = registryOf(opts, key)
   local found = false
   for _, id in ipairs(reg and type(reg.list) == "table" and reg.list or {}) do
@@ -2016,19 +2278,37 @@ local function duplicateSlotIn(key, srcId, label)
   end
   local newId = SaveData.newPlaythroughId()
   save.meta.playthroughId = newId
-  local id = createSlotIn(key)
+  -- Reserve only in memory. Publish progress, sidecar, name, seal and
+  -- playthrough identity together after all of the new files read back.
+  local id = freeSlotId(key, fs, reg.list)
+  local made = { slotNames(key, id) }
+  local function rollback(reason)
+    local leftover
+    for i = #made, 1, -1 do
+      remove(fs, made[i])
+      if fs.getInfo(made[i]) then leftover = made[i] end
+    end
+    if leftover then return nil, "Copy failed. Could not remove " .. leftover end
+    return nil, reason or "Could not copy the save."
+  end
   local ok, err = writeSlotIn(key, id, save)
   if not ok or not readSlotSourceIn(key, id, fs) then
-    deleteSlotIn(key, id)
-    return nil, err or "the copy did not read back"
+    return rollback(err or "The copy did not read back.")
   end
   local cart = slotDir(key) .. "/" .. srcId .. ".cart"
-  if fs.getInfo(cart) then
-    local bytes = fs.read(cart)
-    if type(bytes) == "string" then fs.write(slotDir(key) .. "/" .. id .. ".cart", bytes) end
+  local info = fs.getInfo(cart)
+  if info then
+    ok, err = copySlotFile(fs, cart, slotDir(key) .. "/" .. id .. ".cart", info, made)
+    if not ok then return rollback(err) end
   end
-  opts = SaveData.loadOptions(fs)
-  reg = registryOf(opts, key)
+  local version = save.version == nil and not isCartKey(key) and key or save.version
+  if type(oldId) == "string" and oldId:match("^[%w_-]+$")
+      and type(version) == "string" and version:match("^[%w_-]+$") then
+    local root = "mod_storage/" .. version .. "/"
+    ok, err = copyTree(fs, root .. oldId, root .. newId, made)
+    if not ok then return rollback(err) end
+  end
+  reg.list[#reg.list + 1] = id
   local name = type(label) == "string" and label:match("^%s*(.-)%s*$") or ""
   if name ~= "" then
     reg.names = type(reg.names) == "table" and reg.names or {}
@@ -2038,28 +2318,26 @@ local function duplicateSlotIn(key, srcId, label)
   if type(reg.broken) == "table" and reg.broken[srcId] then reg.broken[id] = true end
   putRegistry(opts, key, reg)
   opts.playthroughIds = type(opts.playthroughIds) == "table" and opts.playthroughIds or {}
-  opts.playthroughIds[key] = opts.playthroughIds[key] or {}
+  opts.playthroughIds[key] = type(opts.playthroughIds[key]) == "table" and opts.playthroughIds[key] or {}
   opts.playthroughIds[key][id] = newId
-  SaveData.saveOptions(opts, fs)
-  local version = save.version == nil and not isCartKey(key) and key or save.version
-  if type(oldId) == "string" and oldId:match("^[%w_-]+$")
-      and type(version) == "string" and version:match("^[%w_-]+$") then
-    copyTree(fs, "mod_storage/" .. version .. "/" .. oldId,
-      "mod_storage/" .. version .. "/" .. newId)
+  local committed = commitSlots(fs, opts, key, selectNew == true and id)
+  if committed == false then return rollback("Could not register the copied save.") end
+  if not committed then
+    return nil, "Could not verify the slot list. The copied files were kept."
   end
   return id
 end
 
-function SaveData.duplicateSlot(version, slotId, label)
+function SaveData.duplicateSlot(version, slotId, label, selectNew)
   version = version or GameVersion.get()
   if not knownVersion(version) then return nil, "unknown version" end
-  return duplicateSlotIn(version, slotId, label)
+  return duplicateSlotIn(version, slotId, label, selectNew)
 end
 
-function SaveData.duplicateCartSlot(cartId, slotId, label)
+function SaveData.duplicateCartSlot(cartId, slotId, label, selectNew)
   local key = cartKey(cartId or activeCart)
   if not key then return nil, "unknown cart" end
-  return duplicateSlotIn(key, slotId, label)
+  return duplicateSlotIn(key, slotId, label, selectNew)
 end
 
 local function playthroughIdTaken(fs, opts, key, slotId, id)
@@ -2250,10 +2528,10 @@ function SaveData.readCartSlotSource(cartId, slotId, injectedFs)
   return readSlotSourceIn(key, slotId, injectedFs)
 end
 
-function SaveData.createCartSlot(cartId)
+function SaveData.createCartSlot(cartId, selectNew)
   local key = cartKey(cartId or activeCart)
   if not key then return nil end
-  return createSlotIn(key)
+  return createSlotIn(key, selectNew)
 end
 
 function SaveData.setActiveCartSlot(cartId, slotId)
@@ -2696,7 +2974,7 @@ local function semverLt(a, b)
   return order ~= nil and order < 0
 end
 
-function SaveData.runMigrations(save, modChains, activeMods)
+function SaveData.runMigrations(save, modChains, activeMods, rejectOnFailure)
   table.sort(coreMigrations, function(a, b)
     if a.from ~= b.from then return a.from < b.from end
     return a.seq < b.seq
@@ -2727,6 +3005,9 @@ function SaveData.runMigrations(save, modChains, activeMods)
           -- re-raise on every load and lock the player out of the save
           local ok, err = pcall(m.apply, modSave, save)
           if not ok then
+            -- The DS hosts migrate a disposable draft. Reject the entire
+            -- draft so the previous data and version can be retried together.
+            if rejectOnFailure then error(tostring(err), 0) end
             Logger.error("[%s] migration %s: %s -- skipped",
               active.id, tostring(m.since), tostring(err))
             break
@@ -2773,14 +3054,14 @@ SaveData.addCoreMigration(1, function(save)
   end
 end)
 
--- Migrate options that still live inside an old save.lua into the
--- standalone options file (once); load always re-attaches options.lua
--- afterwards either way
+-- Only seed standalone settings on a first migration. A missing main file
+-- can also indicate a power loss with a newer launcher registry on disk.
 SaveData.addCoreMigration(1, function(save)
-  if type(save.options) == "table"
-      and not persistFs(nil).getInfo(OPTIONS_FILENAME) then
-    SaveData.saveOptions(save.options)
-  end
+  if type(save.options) ~= "table" then return end
+  local fs = persistFs(nil)
+  if fs.getInfo(OPTIONS_FILENAME) then return end
+  local existing, _, _, unreadable = optionSource(fs)
+  if not existing and not unreadable then SaveData.saveOptions(save.options, fs) end
 end)
 
 -- settle the box shape (single `box` list -> 12 boxes) before the
@@ -2845,11 +3126,12 @@ function SaveData.save(data, mods)
   if mods ~= nil or data.meta == nil then
     data.meta = SaveData.buildMeta(mods, data.meta)
   end
+  local routed
   if data.options then
     SaveData.saveLiveOptions(data)
   else
     local opts, changed = rememberPlaythroughId(data)
-    if changed then SaveData.saveSessionOptions(opts) end
+    if changed then routed = opts end
   end
   if activeCart and type(data.meta) == "table" then
     data.meta.cartId = activeCart
@@ -2867,24 +3149,16 @@ function SaveData.save(data, mods)
   -- the active slot may live in saves/<version>/, which must exist before
   -- the .tmp/.bak/main writes land (a no-op for the flat legacy path)
   ensureParentDir(fs, FILENAME)
-  if fs.getInfo(FILENAME) then
-    local prev = fs.read(FILENAME)
-    if prev then fs.write(BACKUP_FILENAME, prev) end
-  end
-  local ok, err = fs.write(TMP_FILENAME, encoded)
+  local ok, err = replaceSave(fs, FILENAME, BACKUP_FILENAME, TMP_FILENAME, encoded)
   if not ok then
     Logger.error("save failed: %s", tostring(err))
     return false
   end
-  -- love.filesystem has no atomic rename: remove + rewrite, with the
-  -- .tmp copy as the recovery witness in between
-  remove(fs, FILENAME)
-  ok, err = fs.write(FILENAME, encoded)
-  if not ok then
-    Logger.error("save failed: %s", tostring(err))
-    return false
-  end
-  remove(fs, TMP_FILENAME)
+  -- A new adventure takes the slot over from the one before it only now. Had
+  -- its save failed, the slot would still open the old save with the new one's
+  -- mod storage. The save is safe, so an error here must not make it a failure:
+  -- the next one tries again.
+  if routed then pcall(SaveData.saveSessionOptions, routed) end
   stampActiveCartHash(fs)
   local slot = data.version and GameVersion.VERSIONS[data.version]
     and GameVersion.generation(data.version) == 3 and SaveData.activeSlot(data.version)
@@ -2906,7 +3180,7 @@ function SaveData.load(version)
   local data, err = readTable(fs, FILENAME)
   local recovered
   if not data then
-    local tmp = readTable(fs, TMP_FILENAME)
+    local tmp, tmpErr = readTable(fs, TMP_FILENAME)
     if tmp then
       data, recovered = tmp, "tmp"
     else
@@ -2916,7 +3190,12 @@ function SaveData.load(version)
     if data then
       Logger.warn("save.lua %s; recovered from %s copy",
         fs.getInfo(FILENAME) and "corrupt" or "missing", recovered)
-      fs.write(FILENAME, SaveSerializer.encode(data))
+      -- A main or .tmp file that is there but could not be read may still hold
+      -- a newer save.  Then don't put this copy in front of it.
+      local function unread(why) return why ~= nil and why:find("^unreadable") ~= nil end
+      if not unread(err) and not unread(tmpErr) then
+        fs.write(FILENAME, SaveSerializer.encode(data))
+      end
     end
   end
   if not data then

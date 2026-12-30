@@ -1,14 +1,14 @@
 # Save conversion
 
 Cartridge `.sav` files go in and out of the launcher through `src/save_convert/`. One codec per generation:
-`GenSave` (Red/Blue/Yellow), `Gen2Save` (Gold/Silver/Crystal), `Gen3Save` (FireRed/LeafGreen/Emerald/Ruby/Sapphire).
+`GenSave` (Red/Blue/Yellow), `Gen2Save` (Gold/Silver/Crystal), `Gen3Save` (FireRed/LeafGreen/Emerald/Ruby/Sapphire) and `DSSave` (HeartGold/SoulSilver/Black).
 `SaveConvert.importSav` / `exportSav` are the only entry points; both return `nil, message` instead of raising.
 
 ## Supported
 
-- Gen 1: 32768 bytes, English. Gen 2: 32768 bytes plus an optional RTC footer, English. Gen 3: 128 KB flash plus an optional footer.
+- Gen 1: 32768 bytes, English. Gen 2: 32768 bytes plus an optional RTC footer, English. Gen 3: 128 KB flash plus an optional footer. HeartGold, SoulSilver, Black and White use 512 KB English saves.
 - Not converted: Japanese and Korean carts. Detected ones are refused with a named reason.
-- Gen 1 and Gen 2 need the selected game's imported ROM cache; missing data refuses conversion with a named reason.
+- Gen 1, Gen 2, HeartGold, SoulSilver, Black and White need the selected game's imported ROM cache. If data is missing, the launcher explains which ROM to import.
 
 ## Round trips
 
@@ -20,6 +20,9 @@ Cartridge `.sav` files go in and out of the launcher through `src/save_convert/`
 - Gen 2 preserves the current map's object visibility and rebuilds visible NPCs when exporting onto a new map. Fresh and moved exports need the current ROM cache's sprite metadata; re-import the ROM when an older cache is refused.
 - Successful exports return named reader warnings to the launcher and CLI. Damaged embedded Gen 3 images refuse export unless a valid matching template can recover them.
 - Gen 3 `modData.cartImage` is `PKCI1:<length>:<base64 of LZ>` (`gen3_port/imagepack.lua`, about 5 KB for a typical slot instead of 190 KB); a raw image from an older build is still read.
+- HeartGold and SoulSilver share `src/save_convert/ds/`. `HeartGoldImage` handles both copies, footers and extra sectors. `HeartGoldBlank` writes a new game. `HeartGoldSave` works with `HeartGoldMail`, `HeartGoldMemory`, `HeartGoldAlbum` and `HeartGoldRecords` for each section, and `HeartGoldMon` handles one Pokémon. `DSSave` is the entry point.
+  `rawImport` holds the packed file (about 28 KB). It is the base of an export only while the name and both halves of the ID still match. Tested by `tests/gen4/cartridge_save_test.lua`.
+- Black uses the same folder and entry point. `BlackImage` handles the 69 checksummed blocks and their second copy, `BlackBlank` a new game, `BlackSave` with `BlackPlaces`, `BlackRecords` and `BlackMail` each block, and `BlackMon` one Pokémon. Tested by `tests/gen5/test_black_cartridge_files.lua`.
 - Gen 3 regions with no engine state are carried and proven so in `regions/gen3.lua` (`proof` per row, checked by `tests/save_compat/gen3_carry_contract_test.lua`).
   The FireRed quest log is carried and reset with the map window: the engine's own quest log is a sampled replay, the cart's is an input script.
 - Emerald and FireRed engine sections (TV, Frontier, Trainer Hill, Mauville, Lilycove, Apprentices, Hall records, VS Seeker, Trainer Tower, minigame records, Mystery Gift news/card/metadata) live in `gen3_port/sections/`.

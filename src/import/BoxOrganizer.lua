@@ -27,10 +27,11 @@ local function computeValues(field, layout, target, source)
     local out = {}; for level = 0, 255 do out[#out + 1] = level end; return out
   end
   if field == "game" then
-    local labels = {}; for _, version in ipairs(GameVersion.ORDER) do labels[version] = GameVersion.info(version).label end
-    return GameVersion.ORDER, labels
+    local games, labels = require("src.import.SecretGames").order(), {}
+    for _, version in ipairs(games) do labels[version] = GameVersion.info(version).label end
+    return games, labels
   end
-  if field == "mark" then return { "circle", "square", "triangle", "heart" } end
+  if field == "mark" then return { "circle", "square", "triangle", "heart", "star", "diamond" } end
   if field == "gender" then return { "Male", "Female", "Genderless" } end
   local out, seen = {}, {}
   local function add(value)

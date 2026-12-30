@@ -43,22 +43,8 @@ done
 mkdir -p "$(dirname "$OUTPUT")" "$(dirname "$LISTING")"
 
 say "packing game.love"
-rm -f "$OUTPUT"
-# The launcher UI kit lives at src/ui/kit (inside src/, packed wholesale);
-# the vendored libs/flexlove tree it replaced is gone.
-(cd "$ROOT" && zip -q -9 -r "$OUTPUT" \
-  main.lua conf.lua src data assets tools/save-editor \
-  tools/rom_manifest.json tools/rom_manifest_blue.json \
-  tools/rom_manifest_yellow.json tools/rom_manifest_gold.json \
-  tools/rom_manifest_silver.json tools/rom_manifest_crystal.json \
-  tools/rom_manifest_firered.json tools/rom_manifest_leafgreen.json tools/rom_manifest_emerald.json tools/rom_manifest_ruby.json tools/rom_manifest_sapphire.json \
-  -x '*.DS_Store' '*.psd' 'data/generated/*' 'assets/generated/*')
-if [ -f "$ROOT/PATCH_NOTES.md" ]; then
-  (cd "$ROOT" && zip -q "$OUTPUT" PATCH_NOTES.md)
-fi
-if [ -f "$ROOT/mobile/ios/app-repo.json" ]; then
-  (cd "$ROOT" && zip -q "$OUTPUT" mobile/ios/app-repo.json)
-fi
+OUTPUT="$(cd "$(dirname "$OUTPUT")" && pwd)/$(basename "$OUTPUT")"
+python3 "$ROOT/scripts/ds_lua_package.py" "$OUTPUT"
 
 if [ -n "$BUILD_INFO" ]; then
   [ -f "$BUILD_INFO" ] || fail "missing build-info: $BUILD_INFO"
@@ -92,14 +78,20 @@ if grep -Eq '^(data|assets)/generated/[^/]+|^(data|assets)/generated/.+/' "$LIST
 fi
 
 for required in tools/save-editor/App.lua tools/save-editor/Kit.lua \
+                src/core/Game5.lua src/core/game5/Field.lua src/core/game5/Battle.lua src/core/game5/menu/Title.lua \
+                src/import/RomExtractorGen5.lua src/import/gen5/Cart.lua \
+                src/core/game4/FieldMenu.lua src/core/game4/Bag.lua \
+                src/core/game4/Party.lua src/core/game4/Dex.lua src/core/game4/Gear.lua \
                 tools/save-editor/PadInput.lua \
                 tools/save-editor/panels/Party.lua \
                 tools/rom_manifest.json tools/rom_manifest_blue.json \
                 tools/rom_manifest_yellow.json tools/rom_manifest_gold.json \
                 tools/rom_manifest_silver.json \
                 tools/rom_manifest_crystal.json \
-                tools/rom_manifest_firered.json tools/rom_manifest_leafgreen.json tools/rom_manifest_emerald.json tools/rom_manifest_ruby.json tools/rom_manifest_sapphire.json \
+                tools/rom_manifest_firered.json tools/rom_manifest_leafgreen.json tools/rom_manifest_emerald.json tools/rom_manifest_ruby.json tools/rom_manifest_sapphire.json tools/rom_manifest_heartgold.json tools/rom_manifest_soulsilver.json tools/rom_manifest_black.json tools/rom_manifest_white.json \
                 src/ui/kit/Kit.lua \
+                src/import/NdsCartridge.lua assets/models/nds.mesh assets/models/nds.txt \
+                assets/labels/gold.png assets/labels/silver.png \
                 src/import/LauncherView.lua; do
   grep -qxF "$required" "$LISTING" \
     || fail "game.love is missing $required"

@@ -188,7 +188,7 @@ end
 
 local function scopes(SaveData)
   local out = {}
-  for _, version in ipairs(GameVersion.ORDER) do out[#out + 1] = { key = version, version = version } end
+  for _, version in ipairs(GameVersion.standardOrder()) do out[#out + 1] = { key = version, version = version } end
   local options = SaveData.loadOptions()
   for _, id in ipairs(SaveData.cartsWithSlots()) do
     local row = type(options.carts) == "table" and options.carts[id]

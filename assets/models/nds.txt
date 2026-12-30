@@ -1,0 +1,11 @@
+Nintendo DS Cartridge by Pcwer
+https://sketchfab.com/Pcwer
+https://sketchfab.com/3d-models/nintendo-ds-cartridge-364e487e31fd4135b6c6941a0ffaba82
+
+The model and its adapted geometry are licensed under Creative Commons
+Attribution 4.0 International. https://creativecommons.org/licenses/by/4.0/
+
+The launcher version adjusts the proportions, welds split vertices, removes
+a degenerate face, corrects the label orientation, remaps UVs and converts
+the triangles to a LÖVE mesh. Shell colors and label art are applied at
+runtime. This license covers the cartridge model only.

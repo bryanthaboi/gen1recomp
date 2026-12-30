@@ -20,6 +20,18 @@ local methods = {
   "npc", "queueScript", "startWildBattle", "invalidateMap",
 }
 T.same(UnifiedWorld.METHODS, methods, "all generations share the 24 world calls")
+for _, name in ipairs(UnifiedWorld.DS_METHODS) do
+  for generation = 1, 3 do
+    local ok, why = UnifiedWorld.supports(name, generation, "red")
+    T.check(ok == false and why == "only on HeartGold, SoulSilver, Black and White", name .. " says where it works")
+    local facade = UnifiedWorld.new(function() end, generation, "red", "probe")
+    local result, reason = facade[name](facade)
+    T.check(result == nil and reason == name .. " is only on HeartGold, SoulSilver, Black and White", name .. " answers in Gen " .. generation)
+  end
+  local pokegear = name == "gear" or name == "openGear" or name == "tuneRadio"
+  T.eq(UnifiedWorld.supports(name, 4), true, name .. " in Gen 4")
+  T.eq(UnifiedWorld.supports(name, 5), not pokegear, name .. " in Gen 5")
+end
 
 local savedRuntime = { Runtime.events, Runtime.hooks, Runtime.errors }
 local oldTextBoxNew = TextBox.new

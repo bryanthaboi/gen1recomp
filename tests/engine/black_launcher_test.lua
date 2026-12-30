@@ -1,0 +1,189 @@
+-- Small synthetic DS drop. Exercise the real game selector, scanner, manifest
+-- dispatch, import publication and cache invalidation without a ROM.
+love = require("tests.love_stub")
+local T = require("tests.harness").suite("Black launcher")
+local Version = require("src.core.GameVersion")
+local info = Version.info("black")
+T.eq(info.romSize,256*1024*1024,"English Black cartridge size")
+T.check(info.inGameSaves and not Version.isStandard("black"),"Black manages its own saves")
+local data = ("x"):rep(12).."IRBO"..("x"):rep(112)
+info.romSize = #data
+local f = assert(io.open(info.manifest,"rb"))
+love.filesystem.write(info.manifest,f:read("*a"))
+f:close()
+love.data = {
+  hash=function(_,bytes) return bytes==data and info.sha1 or ("0"):rep(40) end,
+  encode=function(_,_,hash) return hash end,
+}
+love.graphics.getDimensions = function() return 1024,768 end
+love.graphics.getPixelDimensions = love.graphics.getDimensions
+love.graphics.setLineJoin = function() end
+love.graphics.newShader = function() return {} end
+local Importer = require("src.import.RomImporter")
+local View = require("src.import.LauncherView")
+local Kit = require("src.ui.kit.Kit")
+local CacheFs = require("src.import.CacheFs")
+local Cart = require("src.import.gen5.Cart")
+local Fixture = require("tests.gen5._black_cache_fixture")
+T.eq(info.displayName,"Black","game title")
+T.eq(info.developmentLabel,"In development","development warning")
+local function panel(imp)
+  local lines,buttons = {},{}
+  local wrap = Kit.textWrapped
+  Kit.textWrapped=function(font,text,...)
+    lines[#lines+1]=text
+    return wrap(font,text,...)
+  end
+  View.draw(imp)
+  Kit.textWrapped=wrap
+  for i=1,Kit._navPrevN do buttons[Kit._nav[i].id]=true end
+  return buttons,table.concat(lines,"\n")
+end
+local launched
+local imp = Importer.new(function(id) launched=id end,
+  {launcher=true,initialTab="heartgold",reduceMotion=true})
+T.eq(imp.romName.black,"pokemon_black.nds","DS file extension")
+imp:startData(data:sub(1,16),"bad.nds")
+T.eq(imp.tab,"black","IRBO errors are shown on the Black tab")
+T.eq(imp.errorVersion,"black","truncated drop")
+imp:startData(("0"):rep(#data),"other.nds")
+T.check(imp.detail:find("SHA-1",1,true),"header cannot replace hash verification")
+T.eq(View.currentGame(imp).id,"black","launcher selects Black")
+local modTabs = {}
+for _,tab in ipairs(View.gameTabs(imp,true)) do modTabs[tab.id] = true end
+T.check(modTabs.black,"Black appears in the mod picker")
+T.check(panel(imp)["rom-black"],"ROM import available before cache publication")
+love.filesystem.write("baseroms/test.NDS",data)
+imp:_queueBaseRomScan()
+imp:_stepBaseRomScan()
+T.check(imp.baseRoms.black,"finds Black in baseroms")
+imp._startExtractThread=function() return false end
+package.loaded["src.import.RomExtractorGen5"]={
+  new=function(bytes,manifest,progress,hash)
+    T.eq(bytes,data,"input bytes")
+    T.eq(manifest.gameCode,"IRBO","correct manifest")
+    T.eq(hash,info.sha1,"verified digest")
+    return {run=function()
+      for i,path in ipairs(Cart.files) do
+        assert(CacheFs.write(path,Fixture.bytes(path)))
+        progress(i,#Cart.files,"test",i,#Cart.files)
+      end
+    end}
+  end,
+}
+imp:choose("black")
+while coroutine.status(imp.worker)~="dead" do assert(coroutine.resume(imp.worker)) end
+T.check(Importer.isReady("black"),"ready after complete cache publication")
+T.eq(launched,nil,"launcher import waits for Play")
+local folder = "saves/black/full/saves/"
+love.filesystem.write(folder.."slot.txt", "2\n")
+love.filesystem.write(folder.."slots/save2.sav", ("x"):rep(524288))
+local buttons,body=panel(imp)
+T.check(imp._cartridgeLabels.black and buttons["play-black"] and buttons["manage-black"],
+  "Black gets a labelled play cart and ROM management")
+T.check(buttons["mods-black"] and buttons["settings-black"],"Black offers DS shortcuts")
+T.check(buttons["slot-new-black"] and buttons["sav-import-black"] and not buttons["idsync-black"],
+  "Black uses the launcher's save slots")
+T.check(body:find("still in development",1,true) and body:find("Continue",1,true),
+  "the panel describes unfinished features and in-game saves")
+T.check(not imp:playArena("black",nil,{}),"arena handoff rejects Black")
+imp:_importSave("black","slot.sav")
+T.check(imp.saveNotice.black.ok==false,"a missing file is reported")
+T.eq(love.filesystem.read(folder.."slot.txt"),"2\n","previous slot marker untouched")
+T.eq(love.filesystem.read(folder.."slots/save2.sav"),("x"):rep(524288),"previous cartridge file untouched")
+do
+  local ios,install = imp.ios,love.system.installWebClip
+  imp.ios,imp._gameManage,love.system.installWebClip = true,"black",function() end
+  local manage=panel(imp)
+  T.check(manage["manage-rom"] and manage["manage-webclip"],
+    "a verified cache enables re-import and home screen shortcuts")
+  imp.ios,imp._gameManage,love.system.installWebClip = ios,nil,install
+end
+imp:gamepadpressed(nil,"start")
+T.eq(launched,"black","Start launches Black")
+for _,path in ipairs({"a/0/0/2","a/0/2/3","a/0/2/7","a/0/3/5"}) do
+  local cached=Version.cachePrefix("black")..Cart.fileFor(path)
+  love.filesystem.remove(cached)
+  T.check(not Importer.isReady("black"),"re-import a cache missing interface data "..path)
+  love.filesystem.write(cached,Fixture.bytes(cached))
+end
+love.filesystem.remove(Version.cachePrefix("black")..Cart.fileFor(Cart.sound))
+T.check(not Importer.isReady("black"),"missing audio invalidates an otherwise ready cache")
+
+-- A desktop launcher shortcut can supply a ROM and still wait for Play.
+local LaunchOptions = require("src.core.LaunchOptions")
+local request = LaunchOptions.resolveRequest({
+  "--launcher", "--game=black", "--rom=Pokemon Black.nds",
+})
+T.check(request.launcher,"launcher flag is retained")
+LaunchOptions.pendingTab = request.game
+local reads = 0
+local startPath = Importer.startPath
+Importer.startPath = function(self,path)
+  reads = reads + 1
+  T.eq(path,"Pokemon Black.nds","launcher reads the supplied path")
+  T.eq(self._launchRom.version,"black","explicit ROM must match the requested game")
+  self._startExtractThread=function() return false end
+  self:startData(data,path)
+end
+local function openLauncher()
+  return Importer.new(function(id) launched=id end,
+    {launcher=true,launchRequest=request,reduceMotion=true})
+end
+launched = nil
+local first = openLauncher()
+while coroutine.status(first.worker)~="dead" do assert(coroutine.resume(first.worker)) end
+T.eq(first.tab,"black","opens the Black panel")
+T.check(first.ready.black and not first._handedOff,"import leaves Play enabled")
+T.eq(first._launchRom,nil,"completed import clears the path constraint")
+T.eq(launched,nil,"launcher shortcut waits for Play")
+first:gamepadpressed(nil,"start")
+T.eq(launched,"black","Play starts the verified game")
+local again = openLauncher()
+T.check(again.ready.black,"reopening uses the completed cache")
+T.eq(reads,1,"a ready game skips the ROM read")
+T.check(panel(again)["play-black"],"the published cache makes the cartridge playable")
+launched=nil
+again:startLaunchRom(request.rom,"black",function(id) launched=id end)
+while coroutine.status(again.worker)~="dead" do assert(coroutine.resume(again.worker)) end
+T.check(again.ready.black and again._handedOff and launched=="black",
+  "explicit import automatically launches after verification")
+Importer.startPath = startPath
+LaunchOptions.pendingTab = nil
+
+local getOS,updateShortcuts = love.system.getOS,love.system.updateShortcuts
+local shortcuts
+love.system.getOS=function() return "Android" end
+love.system.updateShortcuts=function(ids) shortcuts=ids end
+Importer.syncAndroidShortcuts("black",again.ready)
+T.eq(shortcuts[1],"black","Android shortcut uses the verified game")
+Importer.syncAndroidShortcuts("black",{black=false})
+for _,id in ipairs(shortcuts) do T.neq(id,"black","incomplete Black cache excluded") end
+love.system.getOS,love.system.updateShortcuts=getOS,updateShortcuts
+
+-- Exercise real discovery and writes against the test filesystem.
+love.filesystem.write("mods/ds/manifest.json", [[
+  {"id":"ds","name":"DS","api":3,"version":"1.0.0","entry":"main.lua","games":["gen4","black"]}
+]])
+love.filesystem.write("mods/other/manifest.json", [[
+  {"id":"other","name":"Older games","api":3,"version":"1.0.0","entry":"main.lua","games":["all"]}
+]])
+again:_setModScope("black")
+T.eq(again.modScope,"black","Black stays selected in Mods")
+T.eq(#again.mods,1,"Black filters out wildcard mods")
+T.eq(again.mods[1].id,"ds","explicit DS manifest appears")
+T.eq(again:_cartCaptureCount("black"),0,"Black mods cannot become custom carts")
+again:_toggleMod("ds",nil,"black")
+T.eq(again.mods[1].enabled,false,"Black switch persisted")
+again:_setModScope("heartgold")
+T.eq(again.mods[1].enabled,true,"HeartGold stayed enabled")
+again:_setAllMods(false)
+again:_setModScope("black")
+again:_setAllMods(true)
+T.eq(again.mods[1].enabledByVersion.black,true,"bulk enable scopes to Black")
+T.eq(again.mods[1].enabledByVersion.heartgold,false,"bulk enable preserved HeartGold")
+again:_setModScope(nil)
+again:_setAllMods(false)
+again:_setModScope("black")
+T.eq(again.mods[1].enabled,false,"all-games bulk disable includes DS targets")
+T.finish()

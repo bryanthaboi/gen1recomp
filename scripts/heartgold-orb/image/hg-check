@@ -1,0 +1,33 @@
+#!/bin/bash
+# Proves the guest works: isolation, software graphics and both engines.
+fail=0
+check() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; fail=1; fi; }
+# More than a handful of colours means the engine drew something.
+drawn() { [ "$(identify -format %k "$1" 2>/dev/null || echo 0)" -gt "$2" ]; }
+
+glxinfo -B 2>/dev/null | grep -E "OpenGL (renderer|core profile version)"
+check "not root" '[ "$(id -u)" != 0 ]'
+check "ROM is read-only" '[ -r /rom/heartgold.nds ] && ! touch /rom/x 2>/dev/null && ! [ -w /rom/heartgold.nds ]'
+check "project is read-only" '! touch /project/x 2>/dev/null'
+check "project has no .git, .build or dist" '! ls -d /project/.git /project/.build /project/dist >/dev/null 2>&1'
+check "no route off the guest" '[ "$(tail -n +2 /proc/net/route | wc -l)" = 0 ]'
+check "no Docker socket" '! [ -e /var/run/docker.sock ]'
+check "output folder is writable" 'touch /out/.w && rm /out/.w'
+
+echo "== LÖVE"
+hg-driver tests/drivers/heartgold_title.lua >/out/love.log 2>&1
+code=$?
+tail -5 /out/love.log
+check "LÖVE imports the ROM and passes the title driver" '[ $code = 0 ]'
+
+echo "== melonDS"
+hg-melonds >/out/melonds.log 2>&1 &
+pid=$!
+for t in 10 20 30; do sleep 10; hg-shot "/out/melonds-$t.png"; done
+check "melonDS is still running after 30 s" 'kill -0 $pid 2>/dev/null'
+check "melonDS drew the game" 'drawn /out/melonds-10.png 200 || drawn /out/melonds-20.png 200 || drawn /out/melonds-30.png 200'
+xdotool search --name melonDS getwindowname getwindowgeometry 2>/dev/null | head -4
+# melonDS catches the polite signal and keeps running.
+kill -KILL "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
+check "nothing written beside the ROM" '[ "$(ls /rom)" = heartgold.nds ]'
+exit $fail

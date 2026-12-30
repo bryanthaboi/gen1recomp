@@ -306,6 +306,7 @@ local function foreignHeight(eo)
   local Avatars = require("src.online.union.Avatars")
   local entry = Avatars.resolve(eo.foreign, eo.foreign.host)
   if entry.standin then return Avatars.STANDIN_H end
+  if entry.layout == "ds" then return Avatars.artHeight(entry) end
   return tonumber(entry.h) or Avatars.GB_FRAME
 end
 

@@ -2,7 +2,7 @@
 -- entry loads clean through the real loader, produces its stated effect,
 -- and carries the metadata the polish checklist requires.
 --
--- The eight entries load TOGETHER against one dataset, which is the case a
+-- The eight Gen 1 entries load TOGETHER against one dataset, which is the case a
 -- player who enables the whole gallery gets and the only way to catch two
 -- examples fighting over the same id.
 package.path = "./?.lua;./?/init.lua;" .. package.path
@@ -23,6 +23,8 @@ local IDS = {
   "example_lost_parcel", "example_weather", "example_dexnav",
   "example_mini_conversion", "example_silly_oak",
 }
+local gallery = { "example_ds_journal" }
+for _, id in ipairs(IDS) do gallery[#gallery + 1] = id end
 
 -- the closed vocabulary from 25 3.1; GAMEPLAY is the accepted v1 alias
 local CATEGORIES = {
@@ -78,9 +80,10 @@ end
 
 -- ------- static metadata: true with or without an imported dataset
 
-for _, id in ipairs(IDS) do
+for _, id in ipairs(gallery) do
   local dir = GALLERY_ROOT .. "/" .. id
   local prefix = id .. ": "
+  local api = id == "example_ds_journal" and 3 or 2
 
   local manifestBody = io.open(dir .. "/manifest.json", "rb")
   if not check(manifestBody ~= nil, prefix .. "ships a manifest.json") then
@@ -94,7 +97,7 @@ for _, id in ipairs(IDS) do
     check(ok, prefix .. "the manifest validates (" .. tostring(parsed) .. ")")
     if ok then
       eq(parsed.id, id, prefix .. "the manifest id matches the directory")
-      eq(parsed.api, 2, prefix .. "is an api 2 mod")
+      eq(parsed.api, api, prefix .. "declares the expected API")
       check(CATEGORIES[parsed.category],
         prefix .. "category " .. tostring(parsed.category) .. " is in the taxonomy")
       check(parsed.game_version ~= nil and parsed.game_version ~= "",
@@ -135,8 +138,8 @@ for _, id in ipairs(IDS) do
         check(type(entry.who) == "string" and type(entry.for_) == "string",
           prefix .. "every credit says who and what for")
       end
-      check(type(card.compat) == "table" and card.compat.modApi == 2,
-        prefix .. "compat declares modApi 2")
+      check(type(card.compat) == "table" and card.compat.modApi == api,
+        prefix .. "compat agrees with the manifest API")
     end
   end
 end
@@ -173,7 +176,7 @@ do
   for _, name in ipairs(fs.getDirectoryItems("mods")) do
     if fs.getInfo("mods/" .. name .. "/manifest.json") then top[name] = true end
   end
-  for _, id in ipairs(IDS) do
+  for _, id in ipairs(gallery) do
     check(not top[id], id .. " is not discoverable at the mods/ root")
   end
   check(top.example_mew_starter,

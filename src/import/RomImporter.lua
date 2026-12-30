@@ -1,4 +1,5 @@
 local GameVersion = require("src.core.GameVersion")
+local ModTargets = require("src.mods.ModTargets")
 local GamepadMap = require("src.core.GamepadMap")
 local Logger = require("src.core.Logger")
 local Strings = require("src.core.Strings")
@@ -232,8 +233,9 @@ function RomImporter.syncAndroidShortcuts(activeVersion, results)
   end
 
   local function isReady(version)
-    if results and results[version] ~= nil then return results[version] end
-    return RomImporter.isReady(version)
+    local imported = results and results[version]
+    if imported == nil then imported = RomImporter.isReady(version) end
+    return imported
   end
   local allVersions = SecretGames.order()
   local ready = {}
@@ -493,20 +495,24 @@ local PICKED_CART = "picked_cart.g1rcart"
 local ROM_BYTES_GEN1 = 1024 * 1024
 local ROM_BYTES_GEN2 = 2 * 1024 * 1024
 local ROM_BYTES_GEN3 = 16 * 1024 * 1024
+local ROM_BYTES_GEN4 = GameVersion.info("heartgold").romSize
+local ROM_BYTES_GEN5 = GameVersion.info("black").romSize
 -- Historical alias: Gen 1 helpers and tests still refer to ROM_BYTES.
 local ROM_BYTES = ROM_BYTES_GEN1
 
 local function isAcceptedRomSize(n)
   return n == ROM_BYTES_GEN1 or n == ROM_BYTES_GEN2 or n == ROM_BYTES_GEN3
+    or n == ROM_BYTES_GEN4 or n == ROM_BYTES_GEN5
 end
 
--- .gb / .gbc / .gba (case-insensitive after lowercasing the name).
 local function isRomFilename(name)
-  return type(name) == "string" and name:lower():match("%.gb[ac]?$") ~= nil
+  if type(name) ~= "string" then return false end
+  name = name:lower()
+  return name:match("%.gb[ac]?$") ~= nil or name:match("%.nds$") ~= nil
 end
 
 local ROM_CANDIDATE_EXTS = {
-  gb = true, gbc = true, gba = true, agb = true, bin = true, zip = true, ["7z"] = true,
+  gb = true, gbc = true, gba = true, nds = true, agb = true, bin = true, zip = true, ["7z"] = true,
 }
 
 local function isRomCandidateName(name)
@@ -519,7 +525,7 @@ end
 local function isRomCandidateSize(n)
   local mib = 1024 * 1024
   return n == mib or n == 2 * mib or n == 4 * mib or n == 8 * mib
-    or n == 16 * mib or n == 32 * mib
+    or n == 16 * mib or n == 32 * mib or n == ROM_BYTES_GEN4 or n == ROM_BYTES_GEN5
 end
 
 local GBA_GAME_CODES = {
@@ -533,8 +539,20 @@ local GB_TITLES = {
   { "POKEMON_GLD", "Gold" }, { "POKEMON_SLV", "Silver" }, { "PM_CRYSTAL", "Crystal" },
 }
 
+-- Only used for diagnostics. Black and White are the same size, and a
+-- header alone is never sufficient to select a cartridge for extraction.
+local NDS_HEADERS = {}
+for id, info in pairs(GameVersion.VERSIONS) do
+  if info.ndsCode then NDS_HEADERS[info.ndsCode] = id end
+end
+
 local function romHeaderGuess(data)
   if type(data) ~= "string" then return nil end
+  local nds = NDS_HEADERS[data:sub(13, 16)]
+  if nds then
+    local info = GameVersion.info(nds)
+    return info.label .. (nds == "soulsilver" and " (English)" or info.generation == 5 and " (USA, Europe)" or " (USA)")
+  end
   if #data >= 0xC0 and data:byte(0xB3) == 0x96 then
     local code = data:sub(0xAD, 0xB0)
     local game = GBA_GAME_CODES[code:sub(1, 3)]
@@ -561,14 +579,14 @@ local function romSkipReason(self, name, data)
   if kind then
     local caps = RomArchive.capabilities()
     if (kind == "zip" and not caps.zip) or (kind == "7z" and not caps.z7) then
-      return ("a .%s archive this device cannot open; extract the raw .gb/.gbc/.gba next to it")
+      return ("a .%s archive this device cannot open; extract the raw .gb/.gbc/.gba/.nds next to it")
         :format(kind)
     end
-    return ("a .%s archive; pick it from the file browser or extract the raw .gb/.gbc/.gba next to it")
+    return ("a .%s archive; pick it from the file browser or extract the raw .gb/.gbc/.gba/.nds next to it")
       :format(kind)
   end
   if not isAcceptedRomSize(#data) then
-    return ("wrong size %.2f MiB (%d bytes); a clean cart is exactly 1 MiB (.gb), 2 MiB (.gbc) or 16 MiB (.gba)")
+    return ("wrong size %.2f MiB (%d bytes); expected 1 MiB (.gb), 2 MiB (.gbc), 16 MiB (.gba) or 128/256 MiB (.nds)")
       :format(math.floor(#data / 1024 / 1024 * 100) / 100, #data)
   end
   local hash = sha1(data)
@@ -578,7 +596,8 @@ local function romSkipReason(self, name, data)
       :format(hash, guess and (", header says " .. guess) or "")
   end
   if not isRomFilename(name) then
-    local ext = #data == ROM_BYTES_GEN3 and "gba" or (#data == ROM_BYTES_GEN2 and "gbc" or "gb")
+    local ext = (#data == ROM_BYTES_GEN4 or #data == ROM_BYTES_GEN5) and "nds" or #data == ROM_BYTES_GEN3 and "gba"
+      or (#data == ROM_BYTES_GEN2 and "gbc" or "gb")
     return ("unrecognized extension .%s; rename it to .%s")
       :format(name:match("%.([^.]+)$") or "", ext)
   end
@@ -744,7 +763,7 @@ function RomImporter:_setNxInboxNotice(version)
   if rel ~= "" and rel:sub(-1) ~= "/" then rel = rel .. "/" end
   self.notice = {
     version = version,
-    status = Strings("Copy your .gb/.gbc/.gba into:"),
+    status = Strings("Copy your .gb/.gbc/.gba/.nds into:"),
     detail = Platform.inboxTransfer() == "ftp"
       and Strings("%s/imports/\nover FTP (GoldHEN, port 2121)", saveDir)
       or Strings("%s/imports/\nDBI MTP → 1: SD Card/%simports/", saveDir, rel),
@@ -1824,7 +1843,7 @@ function RomImporter._pickerGlobs(exts)
 end
 
 local function romPickerExts()
-  local exts = { "gb", "gbc", "gba" }
+  local exts = { "gb", "gbc", "gba", "nds" }
   local ok, RomArchive = pcall(require, "src.import.RomArchive")
   if ok then
     local caps = RomArchive.capabilities()
@@ -1859,7 +1878,7 @@ end
 local function romPickCommands(promptName)
   return linuxPickCommands(
     shellSafe("Choose your " .. (promptName or "Pokemon") .. " ROM"),
-    "Game Boy / GBA ROM",
+    "Game Boy / GBA / DS ROM",
     table.concat(RomImporter._pickerGlobs(romPickerExts()), " "))
 end
 
@@ -1878,7 +1897,7 @@ local function skinPickCommands()
 end
 
 local function savPickCommands()
-  return linuxPickCommands(shellSafe(Strings("Choose a .sav save file")),
+  return linuxPickCommands(shellSafe(Strings("Choose a save file")),
     "Save file", "*.sav *.srm *.lua")
 end
 
@@ -1904,7 +1923,7 @@ local function chooseRom(promptName)
     local script = table.concat({
       HostPicker.WIN_OPEN_DIALOG,
       "$d.Title='" .. prompt .. "';",
-      "$d.Filter='Game Boy / GBA ROM (" .. table.concat(semis, ";") .. ")|"
+      "$d.Filter='Game Boy / GBA / DS ROM (" .. table.concat(semis, ";") .. ")|"
         .. table.concat(semis, ";") .. "|All files (*.*)|*.*';",
       -- copy the pick to a plain-ASCII temp name and answer with that:
       -- the console's OEM codepage would mangle a non-ASCII path
@@ -2028,7 +2047,7 @@ end
 -- dialogs).  Returns the chosen absolute path or nil.  Android uses
 -- love.system.pickFile("sav") instead -- see RomImporter:chooseSaveImport.
 local function chooseSav()
-  local prompt = shellSafe(Strings("Choose a .sav save file"))
+  local prompt = shellSafe(Strings("Choose a save file"))
   local platform = love.system.getOS()
   if platform == "OS X" then
     return commandOutput(
@@ -2214,7 +2233,8 @@ function RomImporter.new(onComplete, opts)
     -- player at least arrives on the tab they asked for (src/core/LaunchOptions).
     tab = (function()
       local okLO, LO = pcall(require, "src.core.LaunchOptions")
-      return (okLO and LO.pendingTab) or os.getenv("POKEPORT_LAUNCHER_TAB") or "red"
+      return (okLO and LO.pendingTab) or os.getenv("POKEPORT_LAUNCHER_TAB")
+        or (opts.launcher and SecretGames.first() or "red")
     end)(),
     logo = love.graphics.newImage("assets/logo/logo.png"),
     bcg = love.graphics.newImage("assets/logo/bcg.png"),
@@ -2296,14 +2316,15 @@ function RomImporter.new(onComplete, opts)
     results[version] = not not RomImporter.isReady(version)
     local ready = results[version] and not self.forceImport
     self.ready[version] = ready
-    -- a marker present but for an older cache generation / different ROM means
-    -- "update required" (re-import) rather than a clean first-run choose
+    -- A DS cache can have a matching marker but missing archives.
     local marker = CacheContract.readMarker(version, CacheFs)
     self.returning[version] =
-      (not ready) and marker ~= nil and not CacheContract.markerMatches(version, marker)
+      (not results[version]) and marker ~= nil and (info.cartShape == "nds" or not CacheContract.markerMatches(version, marker))
     local gen = GameVersion.generation(version)
     local ext = ".gb"
-    if gen == 3 then
+    if gen == 4 or gen == 5 then
+      ext = ".nds"
+    elseif gen == 3 then
       ext = ".gba"
     elseif info.id == "yellow" or gen == 2 then
       ext = ".gbc"
@@ -2311,7 +2332,7 @@ function RomImporter.new(onComplete, opts)
     self.romName[version] = "pokemon_" .. info.id .. ext
   end
   if GameVersion.VERSIONS[self.tab] and not SecretGames.shown(self, self.tab) then
-    self.tab = "red"
+    self.tab = SecretGames.first(self)
   end
   local portableErr = CacheFs.portableError()
   if portableErr then
@@ -2321,7 +2342,6 @@ function RomImporter.new(onComplete, opts)
       detail = portableErr,
     }
   end
-  RomImporter.syncAndroidShortcuts(nil, results)
   Transition.reset()
   Transition.armed = false
   local okMotion, motionOpts = pcall(function()
@@ -2335,6 +2355,10 @@ function RomImporter.new(onComplete, opts)
   if type(opts.initialTab) == "string" and opts.initialTab ~= "" then
     self:_switchTab(opts.initialTab)
   end
+  -- The four Android shortcuts otherwise drop both Johto DS games on
+  -- restart whenever four earlier cartridges are already installed.
+  local selected = self.launcher and GameVersion.VERSIONS[self.tab]
+  RomImporter.syncAndroidShortcuts(selected and selected.generation == 4 and self.tab or nil, results)
   if type(opts.invite) == "string" and opts.invite ~= "" then
     self:_switchTab("online")
     local okOnline, OnlinePanel = pcall(require, "src.import.OnlinePanel")
@@ -2343,7 +2367,8 @@ function RomImporter.new(onComplete, opts)
     end
   end
   self:_queueBaseRomScan()
-  self:_queueLaunchReimports()
+  local request = opts.launchRequest
+  self:_queueLaunchReimports(request)
 
   -- Android: import a save-dir .gb/.gbc/.gba that is not yet ready (USB drop or a
   -- leftover SAF pick), routed by SHA-1.  Already-imported carts are skipped
@@ -2352,7 +2377,10 @@ function RomImporter.new(onComplete, opts)
   for _, version in ipairs(GameVersion.ORDER) do
     if not self.ready[version] then needRom = true; break end
   end
-  if mobileFileBridge and needRom then
+  if request and request.rom and request.game == self.tab and not self.ready[self.tab] then
+    -- Verify the requested version, then wait for Play like a manual import.
+    self:startLaunchRom(request.rom, request.game)
+  elseif mobileFileBridge and needRom then
     local name, data = findPendingRom(self)
     if name then
       self:startData(data, name)
@@ -2430,7 +2458,7 @@ function RomImporter.new(onComplete, opts)
     end
   end
 
-  if GameVersion.VERSIONS[self.tab] then
+  if ModTargets.eligible(self.tab) then
     self.modScope = self.tab
   end
 
@@ -2487,6 +2515,12 @@ function RomImporter:focus(f)
   local pickError = love.filesystem.getInfo("pick_error.flag", "file")
     and love.filesystem.read("pick_error.flag")
   if pickError then love.filesystem.remove("pick_error.flag") end
+  if self.pickerPendingKind == "rom" then
+    -- Android can refocus before the picker worker finishes a large copy.
+    -- Avoid consuming an unrelated USB copy while it is still writing.
+    if not pickError and not love.filesystem.getInfo("picked_rom.gb", "file") then return end
+    self.pickerPendingKind, self.pickPending = nil, nil
+  end
   if pickError and self:_importerPickPending() then
     local destination = pickError:gsub("^cancelled:", "")
     if destination ~= importerPickName(self.pickerPendingImporterId) then
@@ -2717,7 +2751,8 @@ function RomImporter:setError(message, version)
   -- like a hang.  Log what broke and exit non-zero instead.  Logger, not a
   -- literal write: this is a diagnostic for whoever ran the import, never text
   -- a player sees, so it is deliberately not a translated string.
-  if os.getenv("POKEPORT_IMPORT_ONLY") == "1" then
+  if os.getenv("POKEPORT_IMPORT_ONLY") == "1" or (not self.launcher and GameVersion.cartShape(self.errorVersion) == "nds"
+      and (os.getenv("POKEPORT_DRIVER") or os.getenv("POKEPORT_AUTOPILOT") or os.getenv("POKEPORT_IMPORT_ROM"))) then
     Logger.error("import failed: %s", tostring(message))
     love.event.quit(1)
   end
@@ -2753,8 +2788,8 @@ function RomImporter:startData(data, displayName, sourcePath)
   local kind = RomArchive.kind(data)
   if kind then
     if #data > RomArchive.MAX_ARCHIVE_BYTES then
-      self:setError(("That .%s is %.1f MiB; a ROM archive only has to hold "
-        .. "one small cart. Drop the raw .gb/.gbc/.gba instead.")
+      self:setError(("That .%s is %.1f MiB and exceeds the archive limit. "
+        .. "Drop the raw .gb/.gbc/.gba/.nds instead.")
         :format(kind, #data / 1024 / 1024))
       return
     end
@@ -2772,18 +2807,49 @@ function RomImporter:startData(data, displayName, sourcePath)
     data = bytes
     displayName = displayName and (displayName .. " / " .. entry) or entry
   end
+  -- The header selects the panel for an error. Only the digest can start
+  -- an import. Look inside an archive before guessing the cartridge.
+  local header = NDS_HEADERS[data:sub(13, 16)]
+  -- The mobile picker saves every cartridge as picked_rom.gb. Keep even a
+  -- truncated DS cartridge's error on its own panel after a restart.
+  local ds = header ~= nil
+    or (type(displayName) == "string" and displayName:lower():match("%.nds$"))
+  local requested = self._launchRom and self._launchRom.version
+    or (self.tab and GameVersion.cartShape(self.tab) == "nds" and self.tab)
+    or self.chooseVersion
+  local target = header or (#data == ROM_BYTES_GEN5 and (requested == "white" and "white" or "black"))
+    or (#data == ROM_BYTES_GEN4 and (requested == "soulsilver" and "soulsilver" or "heartgold"))
+    or (requested and GameVersion.cartShape(requested) == "nds" and requested)
+    or "heartgold"
+  if self.launcher and not self._launchRom and ds then
+    self.chooseVersion = target
+    if self.tab ~= target then self:_switchTab(target) end
+  end
   if not isAcceptedRomSize(#data) then
+    if ds then
+      local info = GameVersion.info(target)
+      self:setError(("%s needs a %d MiB .nds file. This file is %.2f MiB.")
+        :format(info.label, info.generation == 5 and 256 or 128, #data / 1024 / 1024))
+      return
+    end
     self:setError(("Expected a 1 MiB Game Boy ROM (%s), a "
-      .. "2 MiB Game Boy Color ROM (%s), or a 16 MiB Game Boy Advance ROM (%s); "
-      .. "this file is %.2f MiB.")
+      .. "2 MiB Game Boy Color ROM (%s), a 16 MiB Game Boy Advance ROM (%s), "
+      .. "or a Nintendo DS ROM (128 MiB HeartGold/SoulSilver or 256 MiB Black/White). "
+      .. "This file is %.2f MiB.")
       :format(cartsSlashed(1, self), cartsSlashed(2, self), cartsSlashed(3, self),
         #data / 1024 / 1024))
     return
   end
   local actualHash = sha1(data)
   local version = self:_versionForSha1(actualHash)
-  if not version then
-    self:setError(unsupportedRomText(self, actualHash))
+  if not version or GameVersion.info(version).romSize ~= #data then
+    if ds or #data == ROM_BYTES_GEN4 or #data == ROM_BYTES_GEN5 then
+      local region = target == "heartgold" and "US" or "US or European English"
+      self:setError(Strings("This isn't a %s copy of %s, or it was changed, patched or trimmed. Its SHA-1 is %s",
+        region, GameVersion.info(target).label, actualHash))
+    else
+      self:setError(unsupportedRomText(self, actualHash))
+    end
     return
   end
   local wanted = self._launchRom and self._launchRom.version
@@ -2798,7 +2864,9 @@ function RomImporter:startData(data, displayName, sourcePath)
 
   -- Bring the launcher to this version's tab so its progress bar is on screen
   -- (a dropped cart is routed by SHA-1 regardless of which tab was showing).
-  if GameVersion.VERSIONS[self.tab] then
+  if info.inGameSaves and self.launcher and self.tab ~= version then
+    self:_switchTab(version)
+  elseif GameVersion.VERSIONS[self.tab] then
     self.tab = version
   end
   self.importing = version
@@ -2816,6 +2884,7 @@ function RomImporter:startData(data, displayName, sourcePath)
   local CacheFs = require("src.import.CacheFs")
   local prefix = info.cachePrefix
   local savedPrefix = CacheFs.prefix
+  if self.ready then self.ready[version] = false end
   CacheFs.prefix = prefix
   local cleared, clearError = pcall(function()
     removeTree(prefix .. "data/generated")
@@ -2856,7 +2925,7 @@ function RomImporter:_startExtractThread(version, prefix, data, displayName)
     progress = love.thread.getChannel(progressName),
     result = love.thread.getChannel(resultName),
   }
-  -- The worker owns the bytes now; drop ours so the 1-16 MiB string can go.
+  -- The worker owns the bytes now. Release the importer's reference.
   self.romData = nil
   return true
 end
@@ -2868,7 +2937,11 @@ function RomImporter:_startExtractCoroutine(version, info, prefix, displayName)
     CacheFs.prefix = prefix
     local manifest = require("src.import.RomManifest").decode(version)
     local gen = GameVersion.generation(version)
-    local RomExtractor = gen == 3
+    local RomExtractor = gen == 5
+      and require("src.import.RomExtractorGen5")
+      or gen == 4
+      and require("src.import.RomExtractorGen4")
+      or gen == 3
       and require("src.import.RomExtractorGen3")
       or gen == 2
       and require("src.import.RomExtractorGen2")
@@ -2880,7 +2953,7 @@ function RomImporter:_startExtractCoroutine(version, info, prefix, displayName)
         self.stageCurrent = current
         self.stageTotal = stageTotal
         coroutine.yield()
-      end, self.romSha1)
+      end, self.romSha1, version)
     extractor:run()
     CacheFs.prefix = ""   -- restore the default so later writes stay at the root
     self.romData = nil
@@ -2912,6 +2985,7 @@ function RomImporter:_completeImport(version, prefix, displayName)
   self.romName[version] = (displayName
     and (displayName:match("[^/\\]+$") or displayName)) or self.romName[version]
   pcall(self._rememberRomSource, self, version, displayName)
+  if info.cartShape == "nds" then self.saveNotice[version] = nil end
   -- Android: drop the consumed save-dir .gb/.gbc/.gba (picked_rom.gb or a USB copy)
   -- so the next Choose / focus cannot treat it as a fresh pending ROM.
   if self.mobileFileBridge and type(displayName) == "string"
@@ -2932,16 +3006,13 @@ function RomImporter:_completeImport(version, prefix, displayName)
     self.detail = "Starting " .. info.displayName .. "..."
   end
   self.progress = 1
-  local launchRom = self._launchRom
+  local onImported = self._launchRom and self._launchRom.onImported
   self._launchRom = nil
-  if self.launcher and not launchRom then
-    -- Stay on the launcher; the player presses Play to boot the new game.
-    return
-  end
+  if self.launcher and not onImported then return end
   self._handedOff = true
   resetPointerCursor(self)
   if self._flex then require("src.import.LauncherView").detach(self) end
-  if launchRom then return launchRom.onImported(version) end
+  if onImported then return onImported(version) end
   if self.onComplete then self.onComplete(version) end
 end
 
@@ -2964,18 +3035,18 @@ function RomImporter:_pumpExtract()
     local threadError = job.thread.getError and job.thread:getError()
     if threadError then
       self._extract = nil
-      self:setError(tostring(threadError), job.version)
+      self:_importFailed(threadError, job.version)
     end
     return
   end
   self._extract = nil
   if not res.ok then
-    self:setError(tostring(res.error), job.version)
+    self:_importFailed(res.error, job.version)
     return
   end
   local ok, err = pcall(self._completeImport, self, job.version, job.prefix,
     job.displayName)
-  if not ok then self:setError(tostring(err), job.version) end
+  if not ok then self:_importFailed(err, job.version) end
 end
 
 function RomImporter:_rememberRomSource(version, displayName)
@@ -3053,11 +3124,17 @@ function RomImporter:_queueReimport(version)
   self._reimportQueue[#self._reimportQueue + 1] = version
 end
 
-function RomImporter:_queueLaunchReimports()
+function RomImporter:_queueLaunchReimports(request)
   if not self.launcher or self.forceImport then return end
   local RomSources = require("src.import.RomSources")
   if not RomSources.promptsAllowed() then return end
   pcall(RomSources.migrateKept)
+  -- Keep a targeted launcher on its game. Other games still get their
+  -- re-import prompts when the player selects them.
+  if request and request.game then
+    if not request.rom then self:_queueReimport(request.game) end
+    return
+  end
   local okOpt, opts = pcall(require("src.core.SaveData").loadOptions)
   if not okOpt then return end
   if RomSources.autoReimport(opts) then
@@ -3072,7 +3149,7 @@ function RomImporter:_queueLaunchReimports()
   for _, version in ipairs(GameVersion.ORDER) do order[#order + 1] = version end
   for _, version in ipairs(order) do
     if GameVersion.VERSIONS[version] and not self.ready[version]
-        and RomSources.get(version, opts) then
+        and SecretGames.shown(self, version) and RomSources.get(version, opts) then
       self:_queueReimport(version)
       return
     end
@@ -3170,6 +3247,21 @@ local function reimportFailReason(detail)
     return Strings("Something went wrong while importing. Details were written to the log.")
   end
   return stripped
+end
+
+-- An import that stopped halfway. DS game files take substantial space, so
+-- what was written goes again: on a full device it would leave no room for
+-- saves, and nothing can use it.
+function RomImporter:_importFailed(err, version)
+  if not GameVersion.VERSIONS[version] or GameVersion.cartShape(version) ~= "nds" then return self:setError(tostring(err), version) end
+  Logger.error("import of %s failed: %s", version, tostring(err))
+  local CacheFs = require("src.import.CacheFs")
+  local prefix, savedPrefix = GameVersion.info(version).cachePrefix, CacheFs.prefix
+  CacheFs.prefix = prefix
+  pcall(removeTree, prefix .. "data/generated")
+  pcall(CacheFs.removeTree, "data/generated")
+  CacheFs.prefix = savedPrefix
+  self:setError(reimportFailReason(err), version)
 end
 
 function RomImporter:_offerReimportFailed(version)
@@ -3989,7 +4081,7 @@ function RomImporter:_savedropTarget()
   return "red"
 end
 
--- Import a raw .sav into a fresh slot for a version, from a picker path or a
+-- Import a .sav or launcher backup into a fresh slot, from a picker path or a
 -- dropped file, and surface the outcome on that game's SAVE FILES card.  Brings
 -- the target tab forward so the notice (and, on success, the new active slot)
 -- is visible.  Requires the ROM to be imported first, since a save is only
@@ -4004,6 +4096,8 @@ function RomImporter:_importSave(version, source, force)
       .. GameVersion.info(version).displayName .. " ROM before importing a save." }
     return
   end
+  -- SaveFileIO recognizes a launcher backup by its contents and checks the
+  -- game's cartridge codec before attempting any raw save conversion.
   local ok, res, info = require("src.import.SaveFileIO").importToSlot(source, version, force)
   if ok then
     if force and type(source) == "string"
@@ -4292,6 +4386,7 @@ function RomImporter:choose(version)
         detail = love.filesystem.getSaveDirectory(),
       }
     else
+      if love.system.getOS() == "Android" then self.pickerPendingKind = "rom" end
       self.pickPending = true
       self.pickTimer = 0
     end
@@ -4357,13 +4452,13 @@ function RomImporter:_romPicked(path)
       or "the game folder"
     self.notice = {
       version = self.chooseVersion,
-      status = "No file picker. Copy your .gb/.gbc/.gba into:",
+      status = "No file picker. Copy your .gb/.gbc/.gba/.nds into:",
       detail = where,
     }
     return
   end
   if love.system.getOS() ~= "OS X" and love.system.getOS() ~= "Windows" then
-    self:setError("File selection is unavailable here. Drop the .gb/.gbc/.gba file onto the window.")
+    self:setError("File selection is unavailable here. Drop the .gb/.gbc/.gba/.nds file onto the window.")
   end
 end
 
@@ -4421,7 +4516,9 @@ function RomImporter:_pollPickedFiles(dt)
     or (not importerPending and (
       love.filesystem.getInfo("export_done.flag", "file") ~= nil
       or love.filesystem.getInfo(PICK_COMPLETE_FILENAME, "file") ~= nil))
-  if not found and self:_importerPickPending() then
+  if not found and self.pickerPendingKind == "rom" then
+    found = love.filesystem.getInfo("picked_rom.gb", "file") ~= nil
+  elseif not found and self:_importerPickPending() then
     found = findPendingImporter(self) ~= nil
   elseif not found then
     for _, name in ipairs(love.filesystem.getDirectoryItems("")) do
@@ -4718,7 +4815,7 @@ function RomImporter:update(dt)
     local ok, workerError = coroutine.resume(self.worker)
     if not ok then
       print(debug.traceback(self.worker, tostring(workerError)))
-      self:setError(tostring(workerError))
+      self:_importFailed(workerError, self.importing)
       return
     end
     if coroutine.status(self.worker) == "dead" then
@@ -5384,6 +5481,9 @@ function RomImporter:play(version, fade)
   -- with the rest of the launcher's persisted state.  A failed write only
   -- costs the memory of the choice, so it must never block the boot.
   local cartId = self.activeCart and self.activeCart[version] or nil
+  if self.android and GameVersion.generation(version) == 4 then
+    RomImporter.syncAndroidShortcuts(version, self.ready)
+  end
   pcall(function()
     local SaveData = require("src.core.SaveData")
     local opts = SaveData.loadOptions()
@@ -7402,7 +7502,7 @@ function RomImporter:_restoreActiveCarts(opts)
   local saved = opts and opts.activeCart
   if type(saved) ~= "table" then return end
   for version, id in pairs(saved) do
-    if GameVersion.VERSIONS[version] and type(id) == "string"
+    if GameVersion.isStandard(version) and type(id) == "string"
         and self:_cartById(version, id) then
       self.activeCart[version] = id
     end
@@ -7441,7 +7541,7 @@ end
 -- Every mod that targets this game, switched on or off: CartStore.capture
 -- pins the off ones too, so they are part of the cart it would write.
 function RomImporter:_cartCaptureCount(version)
-  if not GameVersion.VERSIONS[version] then return 0 end
+  if not GameVersion.isStandard(version) then return 0 end
   local cache = self._cartCaptureCache
   if cache and cache.version == version then return cache.n end
   local n = #cartModRows(self, version)
@@ -7471,7 +7571,7 @@ local function cartIdentity(st, id, title)
 end
 
 function RomImporter:_beginCartSave(version)
-  if not GameVersion.VERSIONS[version] then return end
+  if not GameVersion.isStandard(version) then return end
   local LauncherMods = require("src.mods.LauncherMods")
   local CartStore = require("src.carts.CartStore")
   local st = {
@@ -7830,7 +7930,7 @@ function RomImporter:_commitOnlineField()
 end
 
 function RomImporter:playArena(version, cartId, spec)
-  if not version or not spec then return false end
+  if not GameVersion.isStandard(version) or not spec then return false end
   self:_cancelInboxJob()
   self._handedOff = true
   resetPointerCursor(self)
@@ -7875,11 +7975,13 @@ function RomImporter:_commitRename()
   self:_disarmTextInput()
   local SaveData = require("src.core.SaveData")
   local cart = cartOfScope(r.version)
+  local ok, err
   if cart then
-    SaveData.renameCartSlot(cart, r.id, r.text)
+    ok, err = SaveData.renameCartSlot(cart, r.id, r.text)
   else
-    SaveData.renameSlot(r.version, r.id, r.text)
+    ok, err = SaveData.renameSlot(r.version, r.id, r.text)
   end
+  if ok == false then self.saveNotice[r.version] = { ok = false, text = tostring(err) } end
   self:_refreshSlots(r.version)
 end
 
@@ -7968,16 +8070,17 @@ end
 function RomImporter:_newSlot(scope)
   local SaveData = require("src.core.SaveData")
   local cart = cartOfScope(scope)
-  local id
+  local id, err
   if cart then
-    id = SaveData.createCartSlot(cart)
-    if id then SaveData.setActiveCartSlot(cart, id) end
+    id, err = SaveData.createCartSlot(cart, true)
   else
-    id = SaveData.createSlot(scope)
-    SaveData.setActiveSlot(scope, id)
+    id, err = SaveData.createSlot(scope, true)
+  end
+  if not id then
+    self.saveNotice[scope] = { ok = false, text = err or Strings("Could not create the save slot.") }
+    return
   end
   self:_refreshSlots(scope)
-  self.activeSlot[scope] = id
   self.slotScroll[scope] = math.huge
 end
 
@@ -7994,17 +8097,15 @@ function RomImporter:_duplicateSlot(scope, id)
     MAX_SLOT_LABEL)
   local newId, err
   if cart then
-    newId, err = SaveData.duplicateCartSlot(cart, id, label)
+    newId, err = SaveData.duplicateCartSlot(cart, id, label, true)
   else
-    newId, err = SaveData.duplicateSlot(scope, id, label)
+    newId, err = SaveData.duplicateSlot(scope, id, label, true)
   end
   if not newId then
     self.saveNotice[scope] = { ok = false, text = tostring(err) }
     return
   end
-  self:_selectSlot(scope, newId)
   self:_refreshSlots(scope)
-  self.activeSlot[scope] = newId
   local eng = self:_syncEngine()
   if eng then pcall(eng.noteSaveWritten, eng) end
   self.saveNotice[scope] = { ok = true, text = Strings("Copied to %s.", label) }
@@ -8074,7 +8175,7 @@ end
 -- pins, or nil when the panel is on a base game.
 function RomImporter:modCartPlan(listed)
   local version = self.modScope
-  if not version then return nil end
+  if not GameVersion.isStandard(version) then return nil end
   local id = self.activeCart and self.activeCart[version] or nil
   if not id then return nil end
   local report = self:cartPlan(version, listed)
@@ -8145,7 +8246,7 @@ end
 -- Point the MODS panel at one game (or nil for all of them) and relist, so
 -- every row's status is answered for that game.
 function RomImporter:_setModScope(version)
-  self.modScope = GameVersion.VERSIONS[version] and version or nil
+  self.modScope = ModTargets.eligible(version) and version or nil
   self:_refreshMods()
 end
 
@@ -8389,7 +8490,7 @@ function RomImporter:_setAllMods(want, confirmed)
     if not self.modScope and type(m.enabledByVersion) == "table" then
       mismatched = false
       for _, game in ipairs(GameVersion.ORDER) do
-        if m.enabledByVersion[game] ~= want then
+        if ModTargets.selectable(m.manifest or m, game) and m.enabledByVersion[game] ~= want then
           mismatched = true
           break
         end
@@ -8420,7 +8521,7 @@ function RomImporter:_setAllMods(want, confirmed)
     return
   end
   self._modConfirm = nil
-  LauncherMods.setAllEnabled(ids, want, self.modScope)
+  LauncherMods.setAllEnabled(ids, want, self.modScope, self.mods)
   self:_refreshMods()
   self.modNotice = { ok = true, text = want
     and Strings("Enabled %d mods.", #ids)

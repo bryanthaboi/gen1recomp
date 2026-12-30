@@ -136,32 +136,55 @@ GAME_SRC="$WORK/lovegame"
 rm -rf "$GAME_SRC"
 mkdir -p "$GAME_SRC"
 
-# Same payload as scripts/build.sh's game.love — never ship ROM-derived cache.
-# tools/save-editor is part of that payload: the launcher's Edit button on a
-# save row opens it in-process (main.lua).
-rm -f "$WORK/game-payload.zip"
-(cd "$SOURCE_DIR" && zip -q -9 -r "$WORK/game-payload.zip" \
-  main.lua conf.lua src libs data assets tools/save-editor \
-  tools/rom_manifest.json tools/rom_manifest_blue.json \
-  tools/rom_manifest_yellow.json tools/rom_manifest_gold.json \
-  tools/rom_manifest_silver.json tools/rom_manifest_crystal.json \
-  tools/rom_manifest_firered.json tools/rom_manifest_leafgreen.json tools/rom_manifest_emerald.json tools/rom_manifest_ruby.json tools/rom_manifest_sapphire.json \
-  -x '*.DS_Store' 'data/generated/*' 'assets/generated/*')
-if [ -f "$SOURCE_DIR/PATCH_NOTES.md" ]; then
-  (cd "$SOURCE_DIR" && zip -q "$WORK/game-payload.zip" PATCH_NOTES.md)
-fi
-unzip -Z1 "$WORK/game-payload.zip" > "$WORK/payload-listing.txt"
-if grep -Eq '^(data|assets)/generated/[^/]+|^(data|assets)/generated/.+/' "$WORK/payload-listing.txt"; then
-  fail "payload unexpectedly contains generated ROM data"
-fi
-for manifest in rom_manifest.json rom_manifest_blue.json rom_manifest_yellow.json \
-                rom_manifest_gold.json rom_manifest_silver.json rom_manifest_crystal.json \
-                rom_manifest_firered.json rom_manifest_leafgreen.json rom_manifest_emerald.json rom_manifest_ruby.json rom_manifest_sapphire.json; do
-  grep -qxF "tools/$manifest" "$WORK/payload-listing.txt" \
-    || fail "payload is missing tools/$manifest"
-done
+command -v python3 >/dev/null || fail "python3 is required"
+command -v git >/dev/null || fail "git is required"
+pack_source() (
+  local pack_root="$ROOT" inventory_root="$ROOT"
+  if [ ! "$SOURCE_DIR" -ef "$ROOT" ]; then
+    # Use this builder's packer even when the selected release has no
+    # scripts. A tarball has no index, so require the builder's tracked
+    # inventory. Never fill gaps with files from another revision.
+    if [ -e "$SOURCE_DIR/.git" ]; then
+      inventory_root="$SOURCE_DIR"
+      unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+    fi
+    GIT_DIR="$(git -C "$inventory_root" rev-parse --absolute-git-dir)"
+    export GIT_DIR GIT_OPTIONAL_LOCKS=0
+    pack_root="$(mktemp -d "$WORK/pack-source.XXXXXX")"
+    trap 'rm -rf "$pack_root"' EXIT
+    mkdir -p "$pack_root/scripts/switch"
+    cp "$ROOT/scripts/pack_love.sh" "$ROOT/scripts/ds_lua_package.py" "$pack_root/scripts/"
+    cp "$ROOT/scripts/switch/verify_payload.sh" "$pack_root/scripts/switch/"
+
+    GIT_WORK_TREE="$SOURCE_DIR" python3 -IB - "$SOURCE_DIR" "$pack_root" <<'PY'
+from pathlib import Path
+import shutil
+import sys
+
+source, stage = (Path(arg).resolve() for arg in sys.argv[1:])
+sys.path.insert(0, str(stage / "scripts"))
+import ds_lua_package as payload
+
+payload.ROOT = source
+for name in payload.inventory():
+    target = stage / name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source / name, target)
+PY
+    export GIT_WORK_TREE="$pack_root"
+  fi
+  bash "$pack_root/scripts/pack_love.sh" --output "$WORK/game-payload.zip" \
+    --listing "$WORK/payload-listing.txt"
+)
+pack_source
 unzip -q "$WORK/game-payload.zip" -d "$GAME_SRC"
 rm -f "$WORK/game-payload.zip"
+
+# Keep the release workflow's notes paired with the checkout it packaged.
+if [ "$SOURCE_DIR" -ef "$ROOT" ] && [ "${GITHUB_ACTIONS:-}" = true ] &&
+   [ -f "$ROOT/dist/release-notes/release-notes.md" ]; then
+  cp "$ROOT/dist/release-notes/release-notes.md" "$GAME_SRC/PATCH_NOTES.md"
+fi
 
 # Stamp release version into the staged tree only (never the working tree).
 if printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then

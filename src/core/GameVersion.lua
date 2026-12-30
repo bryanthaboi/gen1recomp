@@ -202,12 +202,73 @@ GameVersion.VERSIONS = {
     cartShape = "gba", cartShell = "#355ec4",
     cartLabel = "assets/labels/sapphire.png",
   },
+  heartgold = {
+    id = "heartgold", label = "HeartGold", displayName = "Pokemon HeartGold",
+    launcherName = "HeartGold", ndsCode = "IPKE", beta = true,
+    sha1 = "4fcded0e2713dc03929845de631d0932ea2b5a37",
+    romSize = 128 * 1024 * 1024,
+    manifest = "tools/rom_manifest_heartgold.json",
+    cachePrefix = "heartgold/", saveSuffix = "_heartgold",
+    generation = 4, engine = "game4", cartShape = "nds", inGameSaves = true,
+    cartShell = "#efaa34", cartLabel = "assets/labels/gold.png",
+  },
+  soulsilver = {
+    id = "soulsilver", label = "SoulSilver", displayName = "Pokemon SoulSilver",
+    launcherName = "SoulSilver", ndsCode = "IPGE",
+    sha1 = "27a25c23aa1c0ecabe48a30a004b96c9dbc97730",
+    revisions = {
+      { sha1 = "27a25c23aa1c0ecabe48a30a004b96c9dbc97730", label = "Europe" },
+      { sha1 = "f8dc38ea20c17541a43b58c5e6d18c1732c7e582", label = "US" },
+    },
+    romSize = 128 * 1024 * 1024,
+    manifest = "tools/rom_manifest_soulsilver.json",
+    cachePrefix = "soulsilver/", saveSuffix = "_soulsilver",
+    generation = 4, engine = "game4", cartShape = "nds", inGameSaves = true,
+    cartShell = "#c9d4e2", cartLabel = "assets/labels/silver.png",
+  },
+  black = {
+    id = "black", label = "Black", displayName = "Black",
+    launcherName = "Black", ndsCode = "IRBO",
+    sha1 = "26ad0b9967aa279c4a266ee69f52b9b2332399a5",
+    romSize = 256 * 1024 * 1024,
+    manifest = "tools/rom_manifest_black.json",
+    cachePrefix = "black/", saveSuffix = "_black",
+    generation = 5, engine = "game5", cartShape = "nds", inGameSaves = true,
+    developmentLabel = "In development",
+    cartShell = "#455366", cartLabel = "assets/labels/silver.png",
+  },
+  white = {
+    id = "white", label = "White", displayName = "White",
+    launcherName = "White", ndsCode = "IRAO",
+    sha1 = "bc696a0dfb448c7b3a8a206f0f8214411a039208",
+    romSize = 256 * 1024 * 1024,
+    manifest = "tools/rom_manifest_white.json",
+    cachePrefix = "white/", saveSuffix = "_white",
+    generation = 5, engine = "game5", cartShape = "nds", inGameSaves = true,
+    developmentLabel = "In development",
+    cartShell = "#dfe6ef", cartLabel = "assets/labels/silver.png",
+  },
 }
 
 local NO_FIXES = {}
 
 -- Launcher column order.
-GameVersion.ORDER = { "red", "blue", "yellow", "gold", "silver", "crystal", "firered", "leafgreen", "ruby", "sapphire", "emerald" }
+GameVersion.ORDER = { "red", "blue", "yellow", "gold", "silver", "crystal", "firered", "leafgreen", "ruby", "sapphire", "emerald", "heartgold", "soulsilver", "black", "white" }
+
+-- The DS games manage saves in-game and do not support custom carts or the
+-- older games' online play. ModTargets separately controls explicit mod support.
+function GameVersion.isStandard(id)
+  local info = GameVersion.VERSIONS[id]
+  return info ~= nil and not info.inGameSaves
+end
+
+function GameVersion.standardOrder()
+  local out = {}
+  for _, id in ipairs(GameVersion.ORDER) do
+    if GameVersion.isStandard(id) then out[#out + 1] = id end
+  end
+  return out
+end
 
 GameVersion.current = "red"
 
@@ -232,7 +293,7 @@ function GameVersion.isGold()
   return GameVersion.current == "gold"
 end
 
--- 1, 2, or 3.  The mod API is shared across generations (same hook names,
+-- 1 through 5.  The mod API is shared across generations (same hook names,
 -- same registry names), so the pieces that must branch -- the manifest
 -- gen2compat gate, the registry target routing, the mod.world arm -- ask
 -- this rather than each spelling out its own isGold() test.  A new
@@ -242,7 +303,7 @@ function GameVersion.generation(id)
   return GameVersion.info(id).generation or 1
 end
 
--- "gen1" | "gs" | "crystal" | "game3": lineage within a generation.
+-- "gen1" | "gs" | "crystal" | "game3" | "game4" | "game5": lineage within a generation.
 function GameVersion.engine(id)
   return GameVersion.info(id).engine or "gen1"
 end
@@ -260,7 +321,7 @@ end
 -- Launcher shell; defaults to GB.
 function GameVersion.cartShape(id)
   local info = GameVersion.info(id)
-  return info and info.cartShape == "gba" and "gba" or "gb"
+  return info and info.cartShape or "gb"
 end
 
 -- Cart bugs a version FIXED, by fix name; an absent row reads {} and stays bugged.

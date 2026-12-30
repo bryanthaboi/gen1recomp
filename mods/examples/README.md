@@ -1,8 +1,6 @@
 # Example mod gallery
 
-Eight reference mods, one per modder persona. Each is small enough to read
-in one sitting, exercises a different slice of the mod API, and is a real,
-runnable, tested mod — not a snippet.
+These runnable examples cover different parts of the mod API.
 
 Copy the one closest to what you want to build.
 
@@ -17,6 +15,7 @@ Copy the one closest to what you want to build.
 | 6 | [`example_dexnav`](example_dexnav) | Tool builder | `TOOL` | A START-menu dex overlay with an inter-mod API |
 | 7 | [`example_mini_conversion`](example_mini_conversion) | TC team | `TOTAL_CONVERSION` | Sable Cove: one town, three species, one badge |
 | 8 | [`example_silly_oak`](example_silly_oak) | Intro author | `UI` | Extra Oak questions, sprite swaps, answers in `mod.save` |
+| 9 | [`example_ds_journal`](example_ds_journal) | DS tool builder | `TOOL` | Counts steps in HeartGold, SoulSilver, Black and White on the primary screen |
 
 ## None of these load by default
 
@@ -32,8 +31,9 @@ cp -r mods/examples/example_balance_tweaks mods/
 python3 tools/modkit.py validate mods/example_balance_tweaks --base imported
 ```
 
-then enable it in `options.lua` (`mods = { example_balance_tweaks = true }`)
-or toggle it in the F10 mod manager.
+Select the game in the launcher and enable the example in **Mods**.
+For HeartGold, SoulSilver, Black and White, follow the [DS Step Journal guide](example_ds_journal).
+Its API 3 manifest targets all four DS games.
 
 ## Coverage
 
@@ -59,7 +59,7 @@ and `field`, and exercises:
 
 ```
 mods/examples/<id>/
-  manifest.json     api = 2, a category from the taxonomy, a semver engine range
+  manifest.json     API version, category and engine version range
   main.lua          the entry chunk
   mod.card          sharing metadata: summary, author, tags, differences, credits
   README.md         what it demonstrates, which persona, the commands to try it
@@ -68,7 +68,7 @@ mods/examples/<id>/
   .modkitignore     keeps the suite out of the distributed package
 ```
 
-`tests/mod_examples_tests.lua` in the engine's own suite loads all eight
-together and asserts the above, so the gallery cannot rot.
-
-These example mods arent perfect and are just examples to show you basics of wahts possible, but way more than just this is possible.
+`tests/mod_examples_tests.lua` checks the gallery metadata and loads the
+eight Gen 1 examples together when imported data is available. The
+[DS journal suite](example_ds_journal/tests/example_ds_journal_test.lua)
+exercises all four DS games with ROM-free fixtures.

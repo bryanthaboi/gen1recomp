@@ -592,6 +592,7 @@ local function makeLauncher(launcherOpts)
   end, {
     launcher = true,
     forceImport = forceImport,
+    launchRequest = launcherOpts and launcherOpts.launchRequest,
     initialTab = launcherOpts and launcherOpts.initialTab or nil,
     invite = launcherOpts and launcherOpts.invite or nil,
     onEditSave = openEditor,
@@ -635,8 +636,9 @@ local function rebuildLauncherInProcess(opts, sessionEnded)
   applySavedOrientation()
   applySavedAudioMode()
 
+  -- An empty launcher catalog must also replace the last game's overrides.
   local preload = require("src.mods.LauncherMods").translationStrings()
-  if preload then require("src.core.Strings").load({ strings = preload }) end
+  require("src.core.Strings").load({ strings = preload })
 
   if love.window and love.window.setTitle then
     local Version = require("src.core.Version")
@@ -681,6 +683,9 @@ local function returnToLauncher(opts)
   autopilot = nil
   driverCo = nil
   endProcessOnce()
+  -- Events already queued behind EXIT GAME can run before the restart.
+  local compat = package.loaded["src.mods.LegacyCompat"]
+  if compat then compat.resetInputs() end
   if opts.restarting then return end
   require("src.core.HostShell").restart()
 end
@@ -690,11 +695,45 @@ local driverHost = {
   returnToLauncher = function(o) pendingLauncherReturn = o or {} end,
 }
 
+local function dsLaunchFailed(version, reason, previousVersion)
+  local label = require("src.core.GameVersion").info(version).label
+  require("src.core.Logger").error("Cannot start %s: %s", label, tostring(reason))
+  launchedIntoGame, pendingLauncherReturn = false, nil
+  local scripted = os.getenv("POKEPORT_DRIVER") or os.getenv("POKEPORT_AUTOPILOT")
+    or os.getenv("POKEPORT_IMPORT_ROM") or os.getenv("POKEPORT_IMPORT_ONLY") == "1"
+  if previousVersion then
+    -- A failed load can already own audio, graphics and mod state.
+    if scripted then
+      SessionLifecycle.endGameSession(Game)
+      SessionLifecycle.endMountedSession(version)
+      Game = nil
+    else
+      rebuildLauncherInProcess({ tab = version })
+    end
+    require("src.core.GameVersion").set(previousVersion)
+    require("src.import.CacheFs").prefix = ""
+  end
+  if scripted then return love.event.quit(1) end
+  if not previousVersion then Importer = makeLauncher({ initialTab = version }) end
+  if Importer.saveNotice then
+    Importer.saveNotice[version] = { ok = false, text = require("src.core.Strings")(
+      "%s could not start. Check the game files and re-import your ROM. Your saves are separate.", label) }
+  end
+end
+
 function bootGame(version, cartId, opts)
   wrapPresent()
   opts = opts or {}
   if require("src.core.RequireGuard").repair() then
     print("boot: restored love.filesystem searcher (see #2001)")
+  end
+  -- Recheck after launcher fades and prelaunch tasks, before changing save
+  -- scope. A missing or damaged cache must go back to the launcher.
+  version = version or os.getenv("POKEPORT_VERSION") or "red"
+  local GameVersion = require("src.core.GameVersion")
+  if GameVersion.cartShape(version) == "nds" then
+    local importer = require("src.import.RomImporter")
+    if not importer.isReady(version) then return dsLaunchFailed(version, "Missing or incomplete cache") end
   end
   local recovered, recoveryError, recoveryNotice = require("src.box.Transaction").recover(
     require("src.core.SaveData").persistenceFs())
@@ -713,13 +752,16 @@ function bootGame(version, cartId, opts)
   -- Set the active version and overlay its extracted cache BEFORE anything
   -- requires generated data, so data/generated + assets/generated resolve
   -- to that version's files.
-  local GameVersion = require("src.core.GameVersion")
-  GameVersion.set(version or os.getenv("POKEPORT_VERSION") or "red")
+  local previousVersion = GameVersion.get()
+  GameVersion.set(version)
   local CacheFs = require("src.import.CacheFs")
   -- Keep CacheFs.prefix aligned for any CacheFs.read fallback during Data:load
   -- (Blue/Yellow/Gold caches live under blue/ / yellow/ / gold/).
   CacheFs.prefix = GameVersion.cachePrefix()
   CacheFs.mountVersion(GameVersion.get())
+  -- Scripted runs can supply POKEPORT_CART independently of the selected
+  -- version. Never scope DS saves or options to a custom cart.
+  if not GameVersion.isStandard(GameVersion.get()) then cartId = nil end
   local cartHash, cartSpeeds, cartOptions
   if cartId then
     local ok, cart, hash = pcall(function()
@@ -746,8 +788,10 @@ function bootGame(version, cartId, opts)
   end)
   if love.window and love.window.setTitle then
     local Version = require("src.core.Version")
-    love.window.setTitle(Version.title(
-      GameVersion.info().displayName .. " (Gen 1 Recompilation Project)"))
+    local info = GameVersion.info()
+    local name = info.displayName
+    if info.developmentLabel then name = name .. " - " .. info.developmentLabel end
+    love.window.setTitle(Version.title(name .. " (Gen 1 Recompilation Project)"))
   end
   -- Gen 2: Gen 1 Game:load cannot consume a Gen 2 cache -- different generated
   -- tables, save shape and screen registry -- so Gold and Silver boot their
@@ -756,7 +800,18 @@ function bootGame(version, cartId, opts)
   -- wiring.
   local arena = opts.arena
   local loadOpts = { arena = arena, cartId = cartId, onExit = opts.onExit }
-  if GameVersion.generation() == 3 then
+  if GameVersion.cartShape() == "nds" then
+    -- Drop the launcher catalog before the game loads its own translations.
+    require("src.core.Strings").load({})
+    local ok, err = pcall(function()
+      if GameVersion.generation() == 4 then Game = require("src.core.Game4").new(version)
+      else Game = require("src.core.Game5").new(version) end
+      Game.returnToLauncher = function() pendingLauncherReturn = { tab = version } end
+      local loaded, reason = Game:load()
+      if loaded == false or (loaded == nil and reason) then error(reason or "Game failed to load") end
+    end)
+    if not ok then return dsLaunchFailed(version, err, previousVersion) end
+  elseif GameVersion.generation() == 3 then
     Game = require("src.core.Game3").new()
     Game.returnToLauncher = function(o) pendingLauncherReturn = o or {} end
     Game:load(loadOpts)
@@ -1020,10 +1075,26 @@ function love.load(args)
 
   local handoff = readRelaunchHandoff()
   local relaunched = handoff ~= nil
-  if relaunched and os.getenv("POKEPORT_DRIVER") then scripted = nil end
+  -- Honor an explicit return to the launcher even if the original import
+  -- path is still in the environment after a LÖVE restart.
+  if relaunched then scripted = nil end
 
   if scripted then
+    local Version = require("src.core.GameVersion")
+    local ds = Version.cartShape(scriptedVersion) == "nds"
+    local function bootScripted(version, cart)
+      -- Drivers and explicit imports bypass bootShortcut. Only apply a slot
+      -- when the actual cartridge matches the requested Johto edition.
+      if resolvedLaunch.slot and resolvedLaunch.game == version and Version.generation(version) == 4 then
+        LaunchOptions.selectSlot(version, resolvedLaunch.slot)
+      end
+      bootGame(version, cart, scriptedOpts)
+    end
     if forceImport or not ready then
+      if ds then
+        if resolvedLaunch.game == scriptedVersion then importPath = importPath or resolvedLaunch.rom end
+        if not importPath then return dsLaunchFailed(scriptedVersion, "Need a verified cache or ROM path") end
+      end
       -- The importer detects the dropped/loaded ROM's version by SHA-1 and
       -- passes it to onComplete; boot that version.
       Importer = RomImporter.new(function(version)
@@ -1032,13 +1103,20 @@ function love.load(args)
           return
         end
         Importer = nil
-        bootGame(version or scriptedVersion, nil, scriptedOpts)
+        bootScripted(version or scriptedVersion)
       end)
-      if importPath then Importer:startPath(importPath) end
+      if ds then
+        Importer:startLaunchRom(importPath, scriptedVersion)
+      elseif importPath then
+        Importer:startPath(importPath)
+      end
       return
     end
+    if ds and os.getenv("POKEPORT_IMPORT_ONLY") == "1" then
+      return love.event.quit()
+    end
     local scriptedCart = os.getenv("POKEPORT_CART")
-    bootGame(scriptedVersion, scriptedCart ~= "" and scriptedCart or nil, scriptedOpts)
+    bootScripted(scriptedVersion, scriptedCart ~= "" and scriptedCart or nil)
     return
   end
 
@@ -1083,8 +1161,8 @@ function love.load(args)
   -- goes to its own service owner, src/core/Game2.lua -- docs/gold-phase1.md).
   -- Edit on a save row opens the bundled editor on that slot (openEditor).
   if not relaunched then
-    Importer = makeLauncher()
-    launcherSplash = require("src.import.LauncherSplash").new()
+    Importer = makeLauncher({ launchRequest = resolvedLaunch.launcher and resolvedLaunch or nil })
+    launcherSplash = require("src.import.LauncherTheme").splash()
     autoUpdateMods(resolvedLaunch,
       not resolvedLaunch.game and "mods" or nil)
     return
@@ -1154,7 +1232,9 @@ function love.update(dt)
         return
       end
     end
-    return Importer:update(dt)
+    -- A launcher action can finish the import and boot the game synchronously.
+    if Importer then return Importer:update(dt) end
+    return
   end
   if not Game then return end
 
@@ -1230,8 +1310,11 @@ function love.draw()
   if Importer then
     GameViewport.reset()
     HostDisplay.beginFrame("launcher", Importer)
-    local result = Importer:draw()
-    if launcherSplash then launcherSplash:draw() end
+    local result
+    if not (launcherSplash and launcherSplash.covers and launcherSplash:covers()) then
+      result = Importer:draw()
+    end
+    if launcherSplash then launcherSplash:draw(Importer) end
     HostDisplay.endFrame("launcher", Importer)
     return result
   end
@@ -1268,10 +1351,13 @@ function love.keypressed(key, scancode, isrepeat)
   if Prelaunch then return Prelaunch:cancel() end
   if Importer then return Importer:keypressed(key) end
   if not Game then return end
+  -- Game5 owns F3 for save export and handles its own
+  -- repeat filtering for actions that require two distinct presses.
+  if Game.exportSave then return Game:keypressed(key, isrepeat, scancode) end
   if key == "f3" then
-    return FrameProfiler.keypressed(key, Game, require("src.core.Input"))
+    return FrameProfiler.keypressed(key, Game, require("src.core.Input"), isrepeat)
   end
-  Game:keypressed(key)
+  Game:keypressed(key, isrepeat, scancode)
 end
 
 function love.keyreleased(key)
@@ -1804,6 +1890,10 @@ function love.quit()
   -- and the quit-to-launcher paths above return true and keep the run alive
   -- (scripted/bench runs never take those paths, so their summary and jit.p
   -- report still land exactly once, here).
+  if not Studio and Game and Game.reset
+      and require("src.core.GameVersion").generation() == 5 then
+    Game:reset()
+  end
   FrameProfiler.finish()
   endProcessOnce()
 end
@@ -1821,6 +1911,17 @@ function love.filedropped(file)
     return EditorApp.filedropped(file)
   end
   if Studio then return Studio.filedropped(file) end
+  if Game and Game.dropDonor and filename and Game:dropDonor(file,filename) then return end
+  if Game and Game.dropSkin and filename and Game:dropSkin(file) then return end
+  if Game and Game.dropMicrophone and filename and filename:lower():match("%.wav$") then
+    return Game:dropMicrophone(file)
+  end
+  if Game and Game.gift and filename and filename:lower():match("%.pgf$") then
+    return Game:gift(file)
+  end
+  if Game and Game.importSave and filename and filename:lower():match("%.sav$") then
+    return Game:importSave(file)
+  end
   if Importer then Importer:filedropped(file) end
 end
 
@@ -1835,7 +1936,7 @@ end
 -- Shane #1830 idle render governor (POKEPORT_IDLE_*): drop presentation rate
 -- on static in-game screens; game logic and audio stay at full speed.
 local function idlePresentationCap(idleFor)
-  if Importer then return 30 end
+  if Importer then return launcherSplash and 60 or 30 end
   local after = tonumber(os.getenv("POKEPORT_IDLE_AFTER"))
   local fps = tonumber(os.getenv("POKEPORT_IDLE_FPS"))
   if not after or after <= 0 or not fps or fps <= 0 then return nil end

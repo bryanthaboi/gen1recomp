@@ -1,6 +1,7 @@
 local CacheFs = require("src.import.CacheFs")
 local GameVersion = require("src.core.GameVersion")
 local Store = require("src.box.Store")
+local DS = require("src.box.DS")
 
 local Catalog = {}
 local cached = {}
@@ -24,6 +25,7 @@ function Catalog.reset()
   local themes = package.loaded["src.box.Themes"]
   if type(themes) == "table" and themes.reset then themes.reset() end
   cached, artCache = {}, {}
+  DS.reset()
   require("src.online.OnlineSprites").reset()
 end
 
@@ -31,7 +33,9 @@ function Catalog.get(version)
   if cached[version] then return cached[version] end
   local generation = GameVersion.generation(version)
   local data = { generation = generation }
-  if generation == 3 then
+  if DS.is(generation) then
+    data = DS.catalog(version)
+  elseif generation == 3 then
     local root = "data/generated/gba/pokemon/"
     data.names = read(version, root .. "names.lua")
     data.national = read(version, root .. "national.lua") or {}
@@ -71,6 +75,7 @@ end
 
 function Catalog.describe(version, mon)
   local data = Catalog.get(version)
+  if DS.is(data.generation) then return DS.describe(data, version, mon) end
   local def = data.pokemon and data.pokemon[mon.species]
   local species = data.names and data.names[tonumber(mon.species)]
     or (def and def.name) or tostring(mon.species or "Unknown")
@@ -137,6 +142,10 @@ end
 function Catalog.check(version, mon)
   local data = Catalog.get(version)
   if type(mon) ~= "table" then return "This Pokémon's data is missing.", {} end
+  if DS.is(data.generation) then
+    local ok, why, detail = DS.unpack(version, mon)
+    return not ok and (why .. (detail and " (" .. tostring(detail) .. ")" or "")) or nil, {}
+  end
   local known
   if data.generation == 3 then
     local name = data.names and data.names[tonumber(mon.species)]
@@ -272,11 +281,22 @@ function Catalog.art(entry)
   local letter = display.national == 201 and entry.generation == 2
     and (mon.unownLetter or require("src.core.gen2.Unown").letterFromDVs(mon.dvs)) or ""
   local key = table.concat({ entry.version, tostring(mon.species), tostring(display.national),
-    tostring(mon.personality), tostring(letter), tostring(display.shiny), tostring(display.egg) }, "|")
+    tostring(mon.personality or mon.pid), tostring(letter), tostring(display.shiny), tostring(display.egg),
+    tostring(mon.form), tostring(mon.gender) }, "|")
   local hit = artCache[key]
   if hit then return hit.art or nil, hit.version, hit.mon end
+  if DS.is(entry.generation) then
+    for _, version in ipairs({ entry.version, "heartgold", "soulsilver", "black", "white" }) do
+      local game = GameVersion.generation(version) == entry.generation and DS.game(version)
+      if game then
+        local art = require("src.box.DSPictures").of(game, mon)
+        artCache[key] = { art = art, version = version, mon = mon }
+        return art, version, mon
+      end
+    end
+  end
   local order = {}
-  for i, version in ipairs(GameVersion.ORDER) do
+  for i, version in ipairs(GameVersion.standardOrder()) do
     order[#order + 1] = { version = version, generation = GameVersion.generation(version), index = i }
   end
   table.sort(order, function(a, b)
@@ -294,6 +314,7 @@ function Catalog.art(entry)
     if data.ready and species and (not display.egg or data.generation >= 2) then
       local artMon = Store.copy(mon)
       artMon.species, artMon.isShiny, artMon.shiny = species, display.shiny, display.shiny
+      artMon.personality = artMon.personality or mon.pid
       if data.generation == 3 and entry.generation == 2 and display.national == 201 then
         local Unown = require("src.core.gen2.Unown")
         local letter = Unown.index(mon.unownLetter or Unown.letterFromDVs(mon.dvs)) or 1

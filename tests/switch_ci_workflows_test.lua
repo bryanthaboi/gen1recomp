@@ -39,23 +39,15 @@ mustContain(ci, SWITCH_PATH_REGEX, "ci.yml path regex")
 mustContain(ci, 'echo "changed=true"', "ci.yml BASE_SHA fallback")
 mustContain(ci, "0000000000000000000000000000000000000000", "ci.yml all-zero BASE_SHA")
 
--- SWCI-01 extension: NX runtime modules + NX engine suites must be gated
-for _, fragment in ipairs({
-  "NxAssetOverlay",
-  "Platform",
-  "GameVersion",
-  "CacheFs",
-  "assets_version_fallback",
-  "nx_generated_guard",
-  "nx_yellow_boot",
-  "switch_diagnostics",
-  "cache_fs_gold_nx_load",
-  "tests/engine/platform_nx",
-}) do
-  mustContain(ci, fragment, "ci.yml path regex NX fragment")
-end
-
 -- --- SWCI-02 / SWCI-03: offline selftest job ---
+local nxSuites = {
+  "tests/engine/assets_version_fallback_test.lua",
+  "tests/engine/nx_generated_guard_test.lua",
+  "tests/engine/nx_yellow_boot_test.lua",
+  "tests/engine/cache_fs_gold_nx_load_test.lua",
+  "tests/engine/switch_diagnostics_test.lua",
+}
+
 mustContain(ci, "switch-selftest:", "ci.yml")
 mustContain(ci, "needs: switch-changes", "ci.yml")
 mustContain(ci, "needs.switch-changes.outputs.changed == 'true'", "ci.yml")
@@ -76,10 +68,9 @@ do
   mustContain(block, "verify_payload.sh --self-test", "switch-selftest")
   mustContain(block, "tests/switch_ci_workflows_test.lua", "switch-selftest")
   mustContain(block, "tests/switch_transfer_docs_test.lua", "switch-selftest")
-  mustContain(block, "luajit tests/engine/assets_version_fallback_test.lua", "switch-selftest")
-  mustContain(block, "luajit tests/engine/nx_generated_guard_test.lua", "switch-selftest")
-  mustContain(block, "luajit tests/engine/nx_yellow_boot_test.lua", "switch-selftest")
-  mustContain(block, "luajit tests/engine/cache_fs_gold_nx_load_test.lua", "switch-selftest")
+  for _, path in ipairs(nxSuites) do
+    mustContain(block, "luajit " .. path, "switch-selftest")
+  end
   mustNotContain(block, "continue-on-error:", "switch-selftest")
 end
 
@@ -178,11 +169,16 @@ mustContain(test_sh, "tests/switch_ci_workflows_test.lua", "scripts/test.sh")
 mustContain(test_sh, "T0 switch CI workflow content gate", "scripts/test.sh")
 mustContain(test_sh, "tests/switch_transfer_docs_test.lua", "scripts/test.sh")
 mustContain(test_sh, "T0 switch transfer docs gate", "scripts/test.sh")
--- NX suites also run in the unified entry point (not only switch-selftest)
-mustContain(test_sh, "tests/engine/assets_version_fallback_test.lua", "scripts/test.sh")
-mustContain(test_sh, "tests/engine/nx_generated_guard_test.lua", "scripts/test.sh")
-mustContain(test_sh, "tests/engine/nx_yellow_boot_test.lua", "scripts/test.sh")
-mustContain(test_sh, "tests/engine/cache_fs_gold_nx_load_test.lua", "scripts/test.sh")
+-- The engine tier discovers NX suites even when switch-selftest is skipped.
+mustContain(test_sh, "tests/run_engine.lua", "scripts/test.sh")
+local engine = {}
+for _, path in ipairs(require("tests.tier_runner").suites("tests/engine")) do
+  engine[path] = true
+end
+for _, path in ipairs(nxSuites) do
+  check(engine[path], "engine tier includes " .. path)
+  mustContain(build_doc, path, "switch-build.md path list")
+end
 mustContain(build_doc, "tests/switch_ci_workflows_test.lua", "switch-build.md path list")
 mustContain(build_doc, "tests/switch_transfer_docs_test.lua", "switch-build.md path list")
 
@@ -192,11 +188,6 @@ for _, path in ipairs({
   "src/core/Platform.lua",
   "src/core/GameVersion.lua",
   "src/import/CacheFs.lua",
-  "tests/engine/assets_version_fallback_test.lua",
-  "tests/engine/nx_generated_guard_test.lua",
-  "tests/engine/nx_yellow_boot_test.lua",
-  "tests/engine/cache_fs_gold_nx_load_test.lua",
-  "tests/engine/switch_diagnostics_test.lua",
   "tests/engine/platform_nx_*",
 }) do
   mustContain(build_doc, path, "switch-build.md path list")

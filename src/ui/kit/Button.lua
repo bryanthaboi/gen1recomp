@@ -142,10 +142,13 @@ function Button.draw(Kit, x, y, w, h, label, opts, hot, focused)
     doRing = opts.ring
   end
   if G then
-    if face ~= "bare" then
+    local painted = Theme.paint and enabled and face ~= "bare" and (doEmboss or invert)
+    if painted then
+      Theme.paint.button(x, y, w, h, fill, radius, hot or focused)
+    elseif face ~= "bare" then
       Theme.fillRounded(x, y, w, h, fill, enabled and 1 or B.disabledA, radius, segments)
     end
-    if doEmboss then
+    if doEmboss and not painted then
       local es = enabled and ((hot or focused) and B.embossHot or B.embossRest) or B.embossDisabled
       Theme.emboss(x, y, w, h, es)
     end

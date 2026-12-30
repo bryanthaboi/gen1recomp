@@ -161,7 +161,7 @@ do
   eq(entry.code, nil, "a lobby entry never keeps a code")
   eq(entry.locked, true, "a lobby entry keeps its lock")
   eq(entry.engine, 3, "and its engine")
-  eq(Wire.profile({ engine = 5 }).engine, 3, "the profile engine clamps to 1..3")
+  eq(Wire.profile({ engine = 9 }).engine, 5, "the profile engine clamps to 1..5")
 end
 
 do

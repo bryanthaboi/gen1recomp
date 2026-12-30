@@ -4,6 +4,8 @@
 --   love . --game=yellow --slot=2   -- boot Yellow on save slot 2
 --   love . --game=gold              -- boot Gold (src/core/Game2.lua)
 --   love . --game=firered           -- boot FireRed (src/core/game3.lua)
+--   love . --game=black             -- boot Black from the verified cache
+--   love . --game=white             -- boot White from the verified cache
 --   love . --game=red --launcher    -- open the launcher anyway (a shortcut
 --                                      the player wants to edit)
 --   POKEPORT_GAME=blue love .       -- same, for launchers that only pass env
@@ -100,6 +102,10 @@ normalizeVersion = function(v)
     firered = "firered", fr = "firered", fire_red = "firered",
     leafgreen = "leafgreen", lg = "leafgreen", leaf_green = "leafgreen",
     emerald = "emerald", em = "emerald",
+    heartgold = "heartgold", hg = "heartgold", heart_gold = "heartgold",
+    soulsilver = "soulsilver", ss = "soulsilver", soul_silver = "soulsilver",
+    black = "black", pokemon_black = "black",
+    white = "white", pokemon_white = "white",
     ruby = "ruby", ru = "ruby",
     sapphire = "sapphire", sa = "sapphire",
   }
@@ -355,6 +361,9 @@ end
 -- ignored: booting the game on its previous slot beats refusing to start.
 -- Returns the id actually selected, or nil.
 function LaunchOptions.selectSlot(version, slot)
+  -- The Johto DS games share the launcher's slot registry with Continue.
+  local info = GameVersion.VERSIONS[version]
+  if not info or (info.inGameSaves and info.generation ~= 4) then return nil end
   local ok, SaveData = pcall(require, "src.core.SaveData")
   if not ok then return nil end
   local listed = SaveData.listSlots and SaveData.listSlots(version) or nil
@@ -377,8 +386,11 @@ end
 -- The shortcut command a player would use for this game, for the launcher to
 -- show and for docs to quote.
 function LaunchOptions.commandFor(version, slot, tasks)
-  local cmd = "--game " .. tostring(version)
-  if slot then cmd = cmd .. " --slot " .. tostring(slot) end
+  local cmd = (GameVersion.cartShape(version) == "nds" and "--game=" or "--game ") .. tostring(version)
+  if slot then
+    local info = GameVersion.VERSIONS[version]
+    cmd = cmd .. (info and info.generation == 4 and " --slot=" or " --slot ") .. tostring(slot)
+  end
   if type(tasks) == "table" then
     if tasks.update then cmd = cmd .. " --update" end
     if tasks.mods then cmd = cmd .. " --update-mods" end

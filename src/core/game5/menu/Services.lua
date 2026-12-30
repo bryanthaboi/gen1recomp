@@ -1,0 +1,182 @@
+-- Compact lists share the Options panel, cursor and touch geometry.
+local Inventory=require("src.core.game5.Inventory")
+local Records=require("src.core.game5.menu.Records")
+local DSMenus=require("src.mods.DSMenus")
+local Services={}
+
+local Box=require("src.core.game5.menu.Box")
+
+-- box shows the rows over the field with the title as the message below.
+local function choose(g,title,rows,selected,box)
+  if #rows==0 then g:say("There is nothing here.") return end
+  local opts=DSMenus.list(g,title,#rows,box and {wrap=false,pageJump=true})
+  g.service={title=title,rows=rows,index=selected or 1,wrap=opts.wrap,pageJump=opts.pageJump,box=box}
+  if box then Box.open(g.service) end
+  g.mode="services"
+  local index=coroutine.yield()
+  g.service=nil
+  return index
+end
+
+-- The question stays in its window beside the rows.
+function Services.ask(g,question,rows,selected)
+  g:say(question,true)
+  local index=Services.choose(g,question,rows,selected,{prompt=true,speech=g.speaker~="system"})
+  g.balloon,g.balloonTop=g.speaker,g.textTop
+  return index
+end
+
+-- The balloon of a speaker stays open until fn is done.
+function Services.converse(g,speaker,fn)
+  local outer=g.talker
+  g.talker=speaker
+  local result=fn()
+  if speaker and g.balloon==speaker then
+    g.speaker,g.scrollFrom=speaker,nil
+    require("src.core.game5.Scenes").timed(g,"closeText",8/60)
+  end
+  g.talker,g.speaker,g.balloon,g.page=outer,nil,nil,nil
+  return result
+end
+
+-- A screen handles its own keys, touches and drawing until it resumes.
+function Services.open(g,screen,state)
+  state.screen=screen
+  g.service,g.mode=state,"services"
+  local result=coroutine.yield()
+  g.service,g.departed=nil,state
+  screen.release(state)
+  return result
+end
+
+-- Draws the screen that has just closed once more while fn fades it out.
+function Services.fade(g,fn)
+  local state=g.mode=="services" and not g.service and g.departed or nil
+  g.service,g.departed=state or g.service,nil
+  fn()
+  if state then
+    g.service=nil
+    state.screen.release(state)
+  end
+end
+
+function Services.press(g,key)
+  local s=g.service
+  if s.screen then return s.screen.press(g,key) end
+  if s.box then
+    if s.box.prompt and Box.printing(g) then
+      if key=="a" or key=="b" then Box.printAll(g) end
+      return
+    end
+    if key=="start" then return end
+    if key=="b" then return s.box.cancel~=false and g:resume() end
+    if key=="a" then return g:resume(s.index) end
+    return Box.press(g,s,key)
+  end
+  if key=="b" or key=="start" then return g:resume() end
+  if key=="a" then return g:resume(s.index) end
+  if (key=="up" or key=="down") and s.wrap==false then
+    s.index=math.max(1,math.min(#s.rows,s.index+(key=="up" and -1 or 1)))
+  elseif key=="up" or key=="down" then s.index=(s.index+(key=="up" and -2 or 0))%#s.rows+1
+  elseif s.pageJump==false then return
+  elseif key=="left" then s.index=math.max(1,s.index-6)
+  elseif key=="right" then s.index=math.min(#s.rows,s.index+6) end
+end
+
+local function first(s) return math.floor((s.index-1)/6)*6+1 end
+
+function Services.tap(g,x,y)
+  local s=g.service
+  if s.screen then return s.screen.tap(g,x,y) end
+  if s.box then
+    if s.box.prompt and Box.printing(g) then return Box.printAll(g) end
+    s.index=Box.at(g,s,x,y) or s.index
+    return Box.at(g,s,x,y) and g:press("a")
+  end
+  if y>=168 then
+    if x>=184 then return g:press("b") end
+    if #s.rows>6 then return g:press(x<92 and "left" or "right") end
+    return
+  elseif y>=24 then
+    local i=first(s)+math.floor(y/24)-1
+    if s.rows[i] then s.index=i return g:press("a") end
+  end
+end
+
+function Services.update(g,dt,held)
+  local s=g.service
+  if s and s.screen and s.screen.update then s.screen.update(g,dt,held) end
+end
+
+-- The upper screen of a screen that owns both, true when it drew.
+function Services.upper(g)
+  local s=g.service
+  if not (s and s.screen and s.screen.upper) then return false end
+  s.screen.upper(g)
+  return true
+end
+
+function Services.draw(g)
+  local ui,s=g.options,g.service
+  if s.screen then return s.screen.draw(g) end
+  if s.box then return Box.draw(g,s) end
+  ui:drawHeader(s.title)
+  local start=first(s)
+  g.small:draw(s.index.." / "..#s.rows,190,6,ui.ink[8])
+  for i=start,math.min(#s.rows,start+5) do
+    local y,active=(i-start+1)*24,s.index==i
+    ui:drawBar(y,active,1,math.floor(g.time*60))
+    local font=g.font:width(s.rows[i])<=240 and g.font or g.small
+    font:draw(s.rows[i],8,y+(font==g.font and 4 or 6),ui.ink[active and 7 or 0])
+  end
+  if #s.rows>6 then
+    ui.buttons:draw("Prev",0,168,88,false)
+    ui.buttons:draw("Next",96,168,88,false)
+  end
+  ui.buttons:draw(g.text:get(9,66),184,168,72,false,true)
+end
+
+function Services.move(g,mon,info)
+  if info.machine then
+    return require("src.core.game5.menu.Summary").pick(g,mon,info.machine)
+  end
+  local rows={}
+  for i,move in ipairs(mon.moves) do
+    local spec=g.battle:move(move.id)
+    rows[i]=spec.name.."   "..move.pp.." / "..g.battle.data:pp(move)
+  end
+  return choose(g,(Inventory.say(g,info.ppUps and 22 or 21):gsub("\n"," ")),rows)
+end
+
+function Services.fly(g)
+  local field=require("src.core.game5.Services")
+  local place=require("src.core.game5.menu.TownMap").open(g,"fly")
+  if place and not field.fly(g,place.zone) then g:say(Inventory.say(g.battle.data,80)) end
+end
+
+-- Ordinary shops expand as the player earns badges.
+local function ordinary(p)
+  local stock={4,17,18,22}
+  local tiers={{3,26,19,20,21,78,79},{28},{76},{2,25,27},{77},{24},{}, {23}}
+  for i=1,Records.count(p.badges) do
+    for _,id in ipairs(tiers[i]) do stock[#stock+1]=id end
+  end
+  return stock
+end
+
+-- An offer lists its items and may hold prices and a Battle Points record.
+function Services.trade(g,offer)
+  if offer then return require("src.core.game5.menu.Shop").run(g,offer) end
+  return require("src.core.game5.Bag").sell(g)
+end
+
+function Services.shop(g)
+  while true do
+    local action=choose(g,"Shop",{"Buy","Sell"})
+    if not action then return end
+    Services.trade(g,action==1 and {items=ordinary(g.player)} or nil)
+  end
+end
+
+Services.choose=choose
+return Services

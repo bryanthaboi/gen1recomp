@@ -282,8 +282,9 @@ function SyncBox.validate(snapshot)
       saves[key] = { version = version, id = id, deleted = true }
     else
       local save = entry.save
-      local native = save and save.engine == "game3" and type(save.name) == "string"
-        and type(save.party) == "table" and type(save.bag) == "table"
+      local ds = require("src.box.DS").is(Version.generation(version))
+      local native = save and type(save.name) == "string" and type(save.party) == "table"
+        and (ds and save.engine ~= "game3" or save.engine == "game3" and type(save.bag) == "table")
       if type(save) ~= "table" or (type(save.player) ~= "table" and not native)
           or save.version and save.version ~= version or save.generation and save.generation ~= Version.generation(version)
           or save.meta and type(save.meta) ~= "table"

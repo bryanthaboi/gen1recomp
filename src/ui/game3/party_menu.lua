@@ -2174,6 +2174,7 @@ function PartyMenu.handleInput(input)
             session = PartyMenu._session,
             facingObject = facingObj,
             isFacingWater = isWater,
+            isFastCurrent = FieldMoves.isFastWater(facingBeh),
             isFacingWaterfall = FieldMoves.isWaterfallBehavior(facingBeh),
             facing = P.facing,
             isSurfing = P.surfing == true,

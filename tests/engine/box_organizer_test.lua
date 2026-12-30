@@ -17,7 +17,7 @@ local defs = { BULBASAUR = { dex = 1, name = "BULBASAUR", types = { "GRASS" } },
   PIKACHU = { dex = 25, name = "PIKACHU", types = { "ELECTRIC" } },
   MEWTWO = { dex = 150, name = "MEWTWO", types = { "PSYCHIC" } },
   MEW = { dex = 151, name = "MEW", types = { "PSYCHIC" } } }
-for _, version in ipairs(GameVersion.ORDER) do
+for _, version in ipairs(GameVersion.standardOrder()) do
   local prefix = GameVersion.cachePrefix(version)
   if GameVersion.generation(version) == 3 then
     local names, national = {}, { toNational = {}, toSpecies = {} }
@@ -209,7 +209,7 @@ local function nativeInventory(save, generation)
   end
   table.sort(out); return out
 end
-for _, version in ipairs(GameVersion.ORDER) do
+for _, version in ipairs(GameVersion.standardOrder()) do
   local fs, files, _, writes = filesystem()
   local source = { version = version, slotId = "slot1", path = "saves/" .. version .. "/slot1.lua" }
   local save, generation = fixture(version), GameVersion.generation(version)

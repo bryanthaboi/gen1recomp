@@ -103,6 +103,19 @@ withLove(love_stub.filesystem, function()
   end)
 end)
 
+-- The base game and DS build share updates/ on macOS. Check the actual
+-- package identity so a cached release cannot hide the two DS games.
+do
+  local v = require(VERSION_KEY)
+  local base = { name = "gen1recomp-0.4.20.love", engine = "0.4.20", payloadHost = "love" }
+  local chosen, remove = Boot.select({base}, "0.0.0-dev", v.shell, v.payloadHost)
+  eq(chosen, nil, "the DS launcher ignores a cached base release")
+  eq(#remove, 0, "the base release remains available to the original app")
+  local ds = { name = "gen1recomp-0.4.19.love", engine = "0.4.19", payloadHost = v.payloadHost }
+  eq(Boot.select({base, ds}, "0.0.0-dev", v.shell, v.payloadHost), ds.name,
+    "only a compatible DS update can replace the bundled launcher")
+end
+
 -- overlay shadowing protection: when a base package is upgraded, an older or
 -- equal payload in updates/ must never be chosen and must be queued for deletion
 do

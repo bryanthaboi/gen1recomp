@@ -10,6 +10,23 @@ scripts/run.sh
 
 then `love .` for later launches.
 
+For [HeartGold](../heartgold.md), use a raw US Nintendo DS dump
+with `love . --game=heartgold --rom="/path/to/HeartGold.nds"`. Once imported,
+`love . --game=heartgold` opens the title directly. [SoulSilver](../soulsilver.md)
+works the same way with `--game=soulsilver` and a US or European English
+SoulSilver dump.
+
+For [Black](../black.md) or [White](../white.md), use the matching 256 MiB
+English USA/Europe cartridge. Omit `--rom` on later launches.
+
+```sh
+love . --game=black --rom="/path/to/Black.nds"
+love . --game=white --rom="/path/to/White.nds"
+```
+
+Black and White are in development. See the [Black playtest notes](../black-testing.md)
+and [White guide](../white.md). All four games support [DS mods](../mod-api-ds.md).
+
 ## The `baseroms/` drop folder
 
 The launcher scans `baseroms/` once at startup on desktop, the same way the
@@ -24,7 +41,7 @@ Where the folder is looked for:
 - inside the portable folder when `portable.txt` is present.
 
 A file is identified by its SHA-1. The size is only a gate: a clean dump is
-1, 2 or 16 MiB and nothing else, so a file of any other size is skipped
+1, 2, 16, 128 or 256 MiB, so a file of any other size is skipped
 without being read. The filename is ignored on purpose, because a name proves
 nothing and the importer re-verifies the hash before it writes a cache.
 

@@ -44,6 +44,7 @@ local function scenario(now, expectedPath, expectedDuration, background)
   local created, updated, released = 0, 0, 0
   local viewEnv = setmetatable({ LauncherView = {}, require = function(name)
     if name == "src.import.LauncherSplash" then return splash end
+    if name == "src.import.LauncherTheme" then return { background = function() end } end
     assert(name == "src.import.LauncherThemeVideo")
     return { new = function()
       created = created + 1

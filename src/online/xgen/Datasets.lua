@@ -1,4 +1,6 @@
+local DSData = require("src.online.xgen.DSData")
 local Identity = require("src.online.xgen.Identity")
+local Policy = require("src.online.xgen.Policy")
 
 local Datasets = {}
 
@@ -64,6 +66,9 @@ end
 
 local function readTables(version, reader)
   local generation = versionInfo(version)
+  if generation > 3 then
+    return { cart = DSData.cart(generation, function(rel) return reader(version, rel) end, version) }
+  end
   local files = generation == 3 and GBA_FILES or GB_FILES
   local out = {}
   for name, rel in pairs(files) do
@@ -92,8 +97,7 @@ end
 local function newData(version, generation)
   return {
     version = version, generation = generation,
-    dexMax = generation == 1 and 151 or generation == 2 and 251 or 386,
-    moveMax = generation == 1 and 165 or generation == 2 and 251 or 354,
+    dexMax = Policy.GEN_LIMITS[generation].dexMax, moveMax = Policy.GEN_LIMITS[generation].moveMax,
     species = {}, moves = {},
     localToNational = {}, nationalToLocal = {},
     localToMove = {}, moveToLocal = {},
@@ -283,7 +287,7 @@ end
 
 local function canonicalizeLearnsets(data)
   local function moveOf(m)
-    if type(m) == "number" and data.generation == 3 then return data.moves[m] and m or nil end
+    if type(m) == "number" and data.generation >= 3 then return data.moves[m] and m or nil end
     return data.localToMove[m]
   end
   local function setOf(list)
@@ -319,9 +323,12 @@ end
 
 function Datasets.build(version, raw)
   local generation = versionInfo(version)
-  if not generation then return nil, "unknown_version" end
+  if not Policy.GEN_LIMITS[generation or 0] then return nil, "unknown_version" end
   local data = newData(version, generation)
-  if generation == 3 then
+  if generation > 3 then
+    if type(raw.cart) ~= "table" then return nil, "missing_import" end
+    if not pcall(DSData.build, data, raw.cart) then return nil, "missing_import" end
+  elseif generation == 3 then
     for _, name in ipairs(GBA_REQUIRED) do
       if type(raw[name]) ~= "table" then return nil, "missing_import", { file = GBA_FILES[name] } end
     end

@@ -8,6 +8,8 @@ Wire.MAX_BYTES = {
   g3u_table = 16384, g3u_party = 4096, g3u_action = 128, g3u_replace = 96, g3u_hash = 96, g3u_bye = 128,
 }
 
+Wire.MAX_TABLE3_BYTES = 32768
+
 Wire.BYE = { forfeit = true, desync = true, illegal = true, timeout = true, quit = true, error = true,
   bad_table = true, bad_party = true }
 
@@ -185,7 +187,9 @@ function Wire.validate(m, ctx)
   if type(m) ~= "table" or type(m.type) ~= "string" then return nil, "not_a_message" end
   local fn = V[m.type]
   if not fn then return nil, "unknown_type" end
-  if ctx and ctx.bytes and ctx.bytes > Wire.MAX_BYTES[m.type] then return nil, "too_big" end
+  local cap = Wire.MAX_BYTES[m.type]
+  if m.type == "g3u_table" and ctx and ctx.gen == 3 then cap = Wire.MAX_TABLE3_BYTES end
+  if ctx and ctx.bytes and ctx.bytes > cap then return nil, "too_big" end
   return fn(m, ctx)
 end
 

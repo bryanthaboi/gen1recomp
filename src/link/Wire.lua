@@ -344,7 +344,8 @@ local MAX_AVATAR_NAME = 16
 local MAX_AVATAR_CHARS = 10
 local MAX_AVATAR_STYLE = 16
 local MAX_CAPS_FP = 64
-local MAX_CAPS_ENTRIES = 11
+local MAX_GEN, MAX_XGEN = 5, 2
+local MAX_CAPS_ENTRIES = 15
 local MAX_MON_TEXT = 32
 local MAX_CHAT_NAME = 7
 local MAX_CHAT_TEXT = 15
@@ -477,7 +478,7 @@ function Wire.avatar(v)
     gender = Wire.num(v.gender, 0, 0, 1),
     version = Wire.str(v.version, nil, MAX_AVATAR_NAME),
     style = avatarStyle(v.style),
-    gen = Wire.num(v.gen, nil, 1, 3),
+    gen = Wire.num(v.gen, nil, 1, MAX_GEN),
     canLinkNationally = Wire.bool(v.canLinkNationally, nil),
   }
 end
@@ -497,7 +498,7 @@ function Wire.caps(v)
   if type(v) ~= "table" then return nil end
   local gens, total = {}, 0
   local src = type(v.gens) == "table" and v.gens or {}
-  for gen = 1, 3 do
+  for gen = 1, 5 do
     local list = src[tostring(gen)]
     if list == nil then list = src[gen] end
     if type(list) == "table" then
@@ -589,7 +590,7 @@ end
 local function profile(v)
   if type(v) ~= "table" then return nil end
   return {
-    engine = Wire.num(v.engine, nil, 1, 3),
+    engine = Wire.num(v.engine, nil, 1, MAX_GEN),
     version = Wire.str(v.version, nil, MAX_NAME),
     engineVersion = Wire.str(v.engineVersion, nil, MAX_STRING),
     apiVersion = Wire.num(v.apiVersion, nil, 0, MAX_INT),
@@ -667,7 +668,7 @@ local function lobbyEntry(v)
     online = Wire.bool(v.online, true),
     where = Wire.str(v.where, nil, MAX_NAME),
     status = Wire.str(v.status, nil, MAX_NAME),
-    engine = Wire.num(v.engine, nil, 0, 3),
+    engine = Wire.num(v.engine, nil, 0, MAX_GEN),
     version = Wire.str(v.version, nil, MAX_NAME),
     intent = Wire.str(v.intent, nil, MAX_NAME),
     profile = profile(v.profile),
@@ -698,7 +699,7 @@ local function playerEntry(v)
     seat = Wire.num(v.seat, nil, 0, MAX_SEAT),
     party = Wire.list(v.party, MAX_TEAM, mon),
     partyDigest = Wire.str(v.partyDigest, nil, MAX_STRING),
-    gen = Wire.num(v.gen, nil, 1, 3),
+    gen = Wire.num(v.gen, nil, 1, MAX_GEN),
     avatar = Wire.avatar(v.avatar),
   }
 end
@@ -711,7 +712,7 @@ end
 
 local function xgGens(v)
   if type(v) ~= "table" then return nil end
-  local a, b = Wire.num(v[1], nil, 1, 3), Wire.num(v[2], nil, 1, 3)
+  local a, b = Wire.num(v[1], nil, 1, MAX_GEN), Wire.num(v[2], nil, 1, MAX_GEN)
   if not a or not b then return nil end
   return { a, b }
 end
@@ -824,7 +825,7 @@ local function presenceFields(v)
     where = Wire.str(v.where, nil, MAX_NAME),
     status = Wire.str(v.status, nil, MAX_NAME),
     version = Wire.str(v.version, nil, MAX_NAME),
-    engine = Wire.num(v.engine, nil, 1, 3),
+    engine = Wire.num(v.engine, nil, 1, MAX_GEN),
   }
   if v.board == false then
     out.board = false
@@ -843,7 +844,7 @@ SCHEMAS.lobby_hello = function(m)
     platform = Wire.str(m.platform, nil, MAX_NAME),
     profiles = Wire.list(m.profiles, MAX_PROFILES, profile),
     presence = presenceFields(m.presence),
-    xgen = Wire.num(m.xgen, nil, 0, 1),
+    xgen = Wire.num(m.xgen, nil, 0, MAX_XGEN),
   }
 end
 
@@ -998,7 +999,7 @@ SCHEMAS.room_state = function(m)
   return {
     room = Wire.roomId(m.room),
     intent = Wire.str(m.intent, nil, MAX_NAME),
-    engine = Wire.num(m.engine, nil, 1, 3),
+    engine = Wire.num(m.engine, nil, 1, MAX_GEN),
     profile = profile(m.profile),
     rule = m.rule ~= nil and arenaRule(m.rule) or nil,
     seats = Wire.num(m.seats, nil, 2, MAX_SEATS),
@@ -1133,7 +1134,7 @@ SCHEMAS.plaza_join = function(m)
     cap = Wire.num(m.cap, nil, 1, MAX_PLAZA),
     profile = profile(m.profile),
     avatar = Wire.avatar(m.avatar),
-    xgen = Wire.num(m.xgen, nil, 0, 1),
+    xgen = Wire.num(m.xgen, nil, 0, MAX_XGEN),
     caps = Wire.caps(m.caps),
   }
 end

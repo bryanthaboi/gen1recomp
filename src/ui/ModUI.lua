@@ -24,6 +24,13 @@ local function onGame3()
   return version ~= nil and GameVersion.generation(version) == 3
 end
 
+local function onDS()
+  local GameVersion = require("src.core.GameVersion")
+  local version = GameVersion.get()
+  local generation = version ~= nil and GameVersion.generation(version)
+  return generation == 4 or generation == 5
+end
+
 setmetatable(ModUI, { __index = function(t, key)
   local path = MODULES[key]
   if not path then return nil end
@@ -31,6 +38,8 @@ setmetatable(ModUI, { __index = function(t, key)
   if perGeneration and onGame3() then
     return require("src.ui.game3.mod_ui")[key]
   end
+  if key == "PokemonIcon" and onDS() then return require("src.mods.DSScreens").PokemonIcon end
+  if key == "TextBox" and onDS() then return require("src.mods.DSScreens").TextBox end
   local module = require(path)
   if not perGeneration then rawset(t, key, module) end
   return module
@@ -38,6 +47,7 @@ end })
 
 function ModUI.push(game, id, ...)
   if onGame3() then return require("src.ui.game3.mod_ui").push(game, id, ...) end
+  if onDS() then return require("src.mods.DSScreens").push(game, id, ...) end
   return require("src.ui.Screens").push(game, id, ...)
 end
 

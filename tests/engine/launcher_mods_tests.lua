@@ -149,6 +149,24 @@ do
   check(not row.enabled, "the selected game's row state matches its checkbox")
 end
 
+do
+  local manifests = {
+    mf({ id = "unova", name = "Unova", version = "1.0.0", entry = "m.lua",
+         api = 3, games = { "gen5" } }),
+    mf({ id = "old", name = "Old", version = "1.0.0", entry = "m.lua",
+         api = 3, games = { "all" } }),
+  }
+  local options = { mods = { old = true }, modsGen2 = { old = { black = true } },
+    modsByVersion = { heartgold = { unova = true } } }
+  local rows = byId(LauncherMods.deriveList(manifests, options, "black"))
+  eq(rows.unova.targets, "GEN 5", "Black mod is labelled by generation")
+  check(rows.unova.enabled and rows.unova.targetsHere, "Black target is active")
+  eq(rows.unova.enabledByVersion.heartgold, false, "stale flags cannot add HeartGold")
+  eq(rows.old.status, "other_game", "old force flags cannot add Black")
+  eq(rows.old.enabled, false, "unsupported mods do not show as enabled on Black")
+  eq(rows.old.enabledByVersion.black, false, "the per-game switch agrees")
+end
+
 -- ------- experimental defaults to disabled; github surfaces on the row
 
 do

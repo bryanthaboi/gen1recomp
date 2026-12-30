@@ -8,6 +8,9 @@ SecretGames.TAPS = 20
 SecretGames.EMERALD_RELEASE_AT = 1790856000
 SecretGames.rev = 0
 
+-- Games the launcher leaves out.
+SecretGames.HIDDEN = { soulsilver = true, black = true, white = true }
+
 local unlocked, releasedBuild
 
 local function load()
@@ -44,10 +47,18 @@ function SecretGames.reload()
   SecretGames.rev = SecretGames.rev + 1
 end
 
-function SecretGames.visible(id)
-  if not SecretGames.GAMES[id] then return true end
+local function locked(id)
+  if not SecretGames.GAMES[id] then return false end
   SecretGames.update()
-  return unlocked[id] == true
+  return unlocked[id] ~= true
+end
+
+function SecretGames.listed(id)
+  return SecretGames.HIDDEN[id] ~= true
+end
+
+function SecretGames.visible(id)
+  return SecretGames.listed(id) and not locked(id)
 end
 
 function SecretGames.shown(imp, id)
@@ -57,7 +68,7 @@ end
 
 function SecretGames.anyLocked()
   for id in pairs(SecretGames.GAMES) do
-    if not SecretGames.visible(id) then return true end
+    if locked(id) then return true end
   end
   return false
 end
@@ -68,6 +79,18 @@ function SecretGames.order(imp)
     if SecretGames.shown(imp, id) then out[#out + 1] = id end
   end
   return out
+end
+
+function SecretGames.saves(rows)
+  local out = {}
+  for _, row in ipairs(rows) do
+    if SecretGames.listed(row.version) then out[#out + 1] = row end
+  end
+  return out
+end
+
+function SecretGames.first(imp)
+  return SecretGames.order(imp)[1] or GameVersion.ORDER[1]
 end
 
 function SecretGames.unlock()

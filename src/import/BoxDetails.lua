@@ -13,13 +13,15 @@ Details.HELP = {
 }
 function Details.help(entry, section)
   if section ~= "Stats" then return Details.HELP[section] end
-  return entry.generation == 3
+  return entry.generation >= 3
     and "IVs are the pokémon’s built-in potential. EVs are effort from training. — means it wasn’t recorded."
     or "DVs are the pokémon’s built-in potential. Stat Exp is effort from training. Gen 2 shares its Special DV and effort between both special stats."
 end
 local OVERVIEW = { Experience = true, Gender = true, ["Friendship / egg cycles"] = true,
   Nature = true, Ability = true, Markings = true, ["Pokérus"] = true }
 local STAT_FIELDS = { Stats = true, IVs = true, DVs = true, EVs = true, ["Stat experience"] = true, Contest = true }
+local MET_GAMES = { [7] = "HeartGold", [8] = "SoulSilver", [10] = "Diamond", [11] = "Pearl", [12] = "Platinum",
+  [15] = "Colosseum / XD", [20] = "White", [21] = "Black" }
 local STAT_ORDER = { "hp", "attack", "defense", "spAtk", "spDef", "speed", "special" }
 local ALIASES = { atk = "attack", def = "defense", spe = "speed", spa = "spAtk", spd = "spDef",
   specialAttack = "spAtk", specialDefense = "spDef" }
@@ -58,8 +60,8 @@ end
 local function statRows(entry)
   local mon, gen = entry.mon, entry.generation
   local stats = normalized(entry.display.stats)
-  local genes = normalized(gen == 3 and mon.ivs or mon.dvs)
-  local effort = normalized(gen == 3 and mon.evs or mon.statExp)
+  local genes = normalized(gen > 3 and entry.display.ivs or gen == 3 and mon.ivs or mon.dvs)
+  local effort = normalized(gen > 3 and entry.display.evs or gen == 3 and mon.evs or mon.statExp)
   local derived
   if gen <= 2 and genes.hp == nil and genes.attack ~= nil and genes.defense ~= nil
       and genes.speed ~= nil and genes.special ~= nil then
@@ -90,7 +92,7 @@ local function statRows(entry)
   table.sort(sorted, function(a, b) return tostring(a) < tostring(b) end)
   for _, key in ipairs(sorted) do add(key) end
   local rows = {}
-  local effortRecorded = type(gen == 3 and mon.evs or mon.statExp) == "table"
+  local effortRecorded = type(gen >= 3 and mon.evs or mon.statExp) == "table"
   for _, key in ipairs(keys) do rows[#rows + 1] = { label = human(key), value = stats[key], gene = genes[key],
     effort = effort[key] ~= nil and effort[key] or effortRecorded and 0 or nil } end
   return rows, derived
@@ -107,7 +109,8 @@ function Details.model(entry)
       if label == "Experience" and d.experience ~= nil then value = number(d.experience)
       elseif label == "Friendship / egg cycles" then label = d.egg and "Egg cycles" or "Friendship"
       elseif label == "Markings" and tonumber(value) then
-        local marks = {}; for i, mark in ipairs({ "Circle", "Square", "Triangle", "Heart" }) do
+        local marks = {}; for i, mark in ipairs(entry.generation > 3
+            and { "Circle", "Triangle", "Square", "Heart", "Star", "Diamond" } or { "Circle", "Square", "Triangle", "Heart" }) do
           if math.floor(tonumber(value) / 2 ^ (i - 1)) % 2 == 1 then marks[#marks + 1] = mark end
         end
         value = #marks > 0 and table.concat(marks, " · ") or "None"
@@ -118,6 +121,7 @@ function Details.model(entry)
       elseif label == "Fateful encounter" then value = shown(d.fateful)
       elseif (label == "Trainer ID" or label == "Secret ID") and tonumber(value) then
         value = string.format("%05d", tonumber(value))
+      elseif label == "Met game" and MET_GAMES[tonumber(value)] then value = MET_GAMES[tonumber(value)]
       elseif label == "Met game" and tonumber(value) then
         for _, layout in ipairs({ "rs", "emerald", "frlg" }) do
           local version = require("src.save_convert.gen3_layouts." .. layout).GAME_CODES[tonumber(value)]
@@ -130,14 +134,19 @@ function Details.model(entry)
   model.overview[#model.overview + 1] = { label = "Held item", value = d.item == nil and "Not recorded" or d.item ~= "" and d.item or "None", icon = "backpack" }
   if entry.tags and entry.tags ~= "" then model.overview[#model.overview + 1] = { label = "Tags", value = entry.tags, icon = "file-pen-line" } end
   model.stats, model.derivedHP = statRows(entry)
-  local contestKeys = {}; for key in pairs(mon.contest or {}) do contestKeys[#contestKeys + 1] = key end
+  local contestKeys = {}; for key in pairs(d.contest or mon.contest or {}) do contestKeys[#contestKeys + 1] = key end
   table.sort(contestKeys, function(a, b) return tostring(a) < tostring(b) end)
-  for _, key in ipairs(contestKeys) do model.contest[#model.contest + 1] = { label = human(key), value = tostring(mon.contest[key]), icon = "award" } end
+  for _, key in ipairs(contestKeys) do model.contest[#model.contest + 1] = { label = human(key), value = tostring((d.contest or mon.contest)[key]), icon = "award" } end
   if entry.generation == 3 then
     local Ribbons = require("src.core.game3.rse.ribbons")
     for _, key in ipairs(Ribbons.COUNTED) do
       local count = Ribbons.get(mon, key)
       if count > 0 then model.ribbons[#model.ribbons + 1] = { label = human(key), value = count > 1 and "×" .. count or "Earned", icon = "award" } end
+    end
+    model.hasRibbons = true
+  elseif entry.generation > 3 then
+    for _, name in ipairs(require("src.box.DS").ribbons(entry.version, mon)) do
+      model.ribbons[#model.ribbons + 1] = { label = name, value = "Earned", icon = "award" }
     end
     model.hasRibbons = true
   end
@@ -182,7 +191,7 @@ local function statTable(entry, model, x, y, w, m)
   Theme.card(x, y, w, 2 * pad + headerH + #model.stats * rowH, { shadow = true })
   local inner, labelW = w - 2 * pad, (w - 2 * pad) * .37
   local numberW = (inner - labelW) / 3
-  local headers = { "Value", gen == 3 and "IV" or "DV", gen == 3 and "EV" or "Stat Exp" }
+  local headers = { "Value", gen >= 3 and "IV" or "DV", gen >= 3 and "EV" or "Stat Exp" }
   Kit.text("micro", "Stat", x + pad, y + pad + 6 * m.s, PAL.muted)
   for i, label in ipairs(headers) do Kit.textCenter("micro", label, x + pad + labelW + (i - 1) * numberW,
     y + pad + 6 * m.s, numberW, PAL.muted) end

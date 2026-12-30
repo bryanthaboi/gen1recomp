@@ -14,7 +14,48 @@ local MAX_SEGMENTS = 24
 
 LegacyCompat.reports = {}
 
+-- Legacy mods can wrap input and lifecycle callbacks on the host's love
+-- table. Keep the host handler from before each chain of mod wrappers.
+local callbackOverrides = {}
+local callbackHandlers = setmetatable({}, { __mode = "k" })
+
+-- A debugger may wrap the mod's callback and keep a reference to it. Once
+-- the game ends, even that reference should forward to the original host.
+local function installCallback(key, value)
+  local entry = callbackOverrides[key]
+  if not entry or entry.host ~= love or entry.installed ~= love[key] then
+    entry = { host = love, original = love[key] }
+    callbackOverrides[key] = entry
+  end
+  if value then
+    local original = entry.original
+    local function forward(...)
+      local handler = callbackHandlers[forward] or original
+      if handler then return handler(...) end
+    end
+    callbackHandlers[forward] = value
+    entry.installed = forward
+  else
+    entry.installed = nil
+  end
+  return entry.installed
+end
+
+-- Keep the existing host and sandbox entry points. Both input and lifecycle
+-- callbacks must retire before queued events can reach a finished game.
+function LegacyCompat.resetInputs()
+  for handler in pairs(callbackHandlers) do callbackHandlers[handler] = nil end
+  for key, entry in pairs(callbackOverrides) do
+    -- A debugger or the application may have replaced the mod's handler.
+    if entry.host[key] == entry.installed then
+      entry.host[key] = entry.original
+    end
+  end
+  callbackOverrides = {}
+end
+
 function LegacyCompat.reset()
+  LegacyCompat.resetInputs()
   LegacyCompat.reports = {}
 end
 
@@ -846,15 +887,16 @@ end
 -- ------- love callbacks
 
 local CALLBACKS = {
-  load = true, update = true, draw = true, quit = true, lowmemory = true,
-  threaderror = true, keypressed = true, keyreleased = true,
+  keypressed = true, keyreleased = true,
   textinput = true, textedited = true, mousemoved = true,
   mousepressed = true, mousereleased = true, wheelmoved = true,
   mousefocus = true, touchpressed = true, touchreleased = true,
   touchmoved = true, joystickadded = true, joystickremoved = true,
   joystickpressed = true, joystickreleased = true, joystickaxis = true,
   joystickhat = true, gamepadpressed = true, gamepadreleased = true,
-  gamepadaxis = true, focus = true, visible = true, resize = true,
+  gamepadaxis = true,
+  load = true, update = true, draw = true, quit = true, lowmemory = true,
+  threaderror = true, focus = true, visible = true, resize = true,
   filedropped = true, directorydropped = true, displayrotated = true,
   audiodevicechanged = true, localechanged = true,
 }
@@ -929,6 +971,12 @@ function LegacyCompat.new(opts)
     return nil
   end
 
+  -- Mods comparing a callback with their own function should see the
+  -- assigned function while the host holds the revocable forwarder.
+  function compat.inputCallback(key)
+    if CALLBACKS[key] then return callbackHandlers[love[key]] end
+  end
+
   -- true when the assignment is a callback chain, which is what a mod
   -- wrapping love.mousemoved did before the sandbox; false plus a reason for
   -- the two names the engine owns, false alone for a module table.
@@ -942,7 +990,7 @@ function LegacyCompat.new(opts)
     note(ctx, ("love.%s assignment"):format(key),
       "the callback lands on the real love table the way it did before the "
       .. "sandbox; prefer mod.hooks and mod.events")
-    return true
+    return true, nil, love and installCallback(key, value)
   end
 
   function compat.bind(env, compile)

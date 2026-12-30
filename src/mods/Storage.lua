@@ -5,6 +5,7 @@
 local SaveData = require("src.core.SaveData")
 local SaveSerializer = require("src.core.SaveSerializer")
 local Version = require("src.core.Version")
+local activeSave = require("src.mods.ActiveSave")
 
 local Storage = {}
 Storage.__index = Storage
@@ -71,7 +72,7 @@ function Storage.new(modId, fs)
 end
 
 function Storage:_scope(game)
-  local save = game and game.save
+  local save = activeSave(game)
   local meta = save and save.meta
   local version = save and save.version
   if not (save and validSegment(version)) then
@@ -95,7 +96,11 @@ function Storage:_scope(game)
            base = base, fs = fs }
 end
 
+-- HeartGold's title isn't on a stack, and only HeartGold counts titleRevision.
 local function isTitleSession(game)
+  if type(game) == "table" and game.titleRevision then
+    return game.title ~= nil and not game.adopted
+  end
   local states = game and game.stack and game.stack.states
   if type(states) ~= "table" then return false end
   for _, state in ipairs(states) do
@@ -114,7 +119,21 @@ function Storage:selected(game)
     return failure("not_at_title",
       "Selected playthrough storage is available only from the title session.")
   end
-  local save = game and game.save
+  local save, current = game.save, nil
+  if game.titleRevision then
+    -- The save that Continue would open. Once it is played, or another slot is
+    -- shown, what was returned here must not write to it any more.
+    local title, revision = game.title, game.titleRevision
+    save = title.save
+    if not save then
+      return failure("no_selected_playthrough",
+        "The selected slot has no saved game that can be continued.")
+    end
+    current = function()
+      return game.title == title and not game.adopted
+        and game.titleRevision == revision
+    end
+  end
   local version = save and save.version
   if not validSegment(version) then
     return failure("not_in_playthrough",
@@ -124,9 +143,13 @@ function Storage:selected(game)
     SaveData.selectedPlaythroughId(save, self.injectedFs)
   if not validSegment(playthroughId) then return failure(code, message) end
 
-  local selectedGame = {
-    save = { version = version, meta = { playthroughId = playthroughId } },
-  }
+  local selectedSave = { version = version, meta = { playthroughId = playthroughId } }
+  local selectedGame = { save = selectedSave }
+  if current then
+    selectedGame = setmetatable({}, { __index = function(_, field)
+      if field == "save" and current() then return selectedSave end
+    end })
+  end
   local context = {
     engineVersion = Version.engine,
     gameVersion = version,
@@ -239,9 +262,10 @@ function Storage:read(game, key)
     return failure("type_mismatch",
       "This storage key contains opaque bytes; use readBytes instead.")
   end
-  local data, body = decodeAt(fs, main)
+  local data = decodeAt(fs, main)
   if data then return data end
 
+  local body
   data, body = decodeAt(fs, tmp)
   if not data then data, body = decodeAt(fs, bak) end
   if not data then

@@ -41,6 +41,9 @@ do
   local em = SaveData.createSlot("emerald")
   SaveData.writeSlot("emerald", em, { version = "emerald", engine = "game3", generation = 3,
     trainerId = 333, secretId = 5, name = "MAY", party = { { species = 25, otId = 333, otSecretId = 5, otName = "MAY", personality = 12345 } } })
+  local hg = SaveData.createSlot("heartgold")
+  SaveData.writeSlot("heartgold", hg, { version = "heartgold", engine = "game4", map = 64 })
+  local previewSave = SaveData.readSlotSource("heartgold", hg)
 
   local job = TrainerIdSync.newJob({ scope = "gold", slot = gold })
   local steps, last = 0, -1
@@ -54,6 +57,8 @@ do
   T.eq(job.error, nil, "job finishes without error")
   T.eq(job.newId, 222, "source save's id is the target")
   T.eq(job.written, 3, "both other saves plus the source (its traded-in Abra) are written")
+  T.eq(SaveData.readSlotSource("heartgold", hg), previewSave,
+    "ID Sync skips preview saves without trainer profiles")
 
   local r = SaveData.decode(SaveData.readSlotSource("red", red))
   T.eq(r.player.id, 222, "red save took gold's id")
