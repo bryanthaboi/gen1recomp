@@ -761,7 +761,7 @@ local function useMenu(g, choice, page)
     if result~="close" then return "menu" end
     g:closeMenu()
   elseif choice>=1 and choice<=3 then
-    return require("src.core.game5.Apps").open(g,choice,switchPage)
+    return require("src.core.game5.Apps").open(g,choice,switchPage,page)
   elseif choice==5 then
     g.mode = "options"
     g.options:begin(p)

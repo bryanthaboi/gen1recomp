@@ -273,6 +273,10 @@ local function stage(p)
   end
   return 1
 end
+function BlackSave.progress(p)
+  local at = stage(p)
+  return at, at > 0 and STARTERS[p.vars[0x4030] or 0] or nil
+end
 
 sections.EVENTS = {
   read = function(v, p, ctx)
