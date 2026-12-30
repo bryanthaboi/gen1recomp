@@ -39,6 +39,7 @@ function DS.stopMods()
   require("src.mods.DSHost").close(modded.host)
   require("src.core.game4.Species").reset()
   DSSave.setCart(modded.cart)
+  require("src.core.game5.Species").reset()
   modded = nil
   DS.reset()
 end
@@ -297,6 +298,8 @@ local function heartgoldText(game, bank, id)
   return require("src.core.game4.battle.Data").message(game.cart, bank, id)
 end
 
+function DS.species(generation) return require("src.core.game" .. generation .. ".Species") end
+
 function DS.catalog(version)
   local game = DS.game(version)
   local data = { generation = GameVersion.generation(version), ready = game ~= nil, names = {}, moves = {}, items = {},
@@ -309,10 +312,11 @@ function DS.catalog(version)
     data.national.toNational[id], data.national.toSpecies[id] = id, id
   end
   data.lastSpecies, data.added = #data.names, {}
-  local Species = require("src.core.game4.Species")
-  for _, id in ipairs(heartgold and Species.list(game.cart) or {}) do
-    data.added[#data.added + 1], data.names[id] = id, heartgoldText(game, 237, id)
-    data.national.toNational[id] = Species.national(game.cart, id)
+  local Species = DS.species(data.generation)
+  for _, id in ipairs(Species.list(game.cart)) do
+    data.added[#data.added + 1] = id
+    data.names[id] = heartgold and heartgoldText(game, 237, id) or DS.plain(game.data.text:get(70, id))
+    data.national.toNational[id] = heartgold and Species.national(game.cart, id) or Species.national(id)
   end
   local function move(id)
     data.moves[id] = heartgold and { name = heartgoldText(game, 750, id), pp = game.cart:member("a/0/1/1", id):byte(7) }

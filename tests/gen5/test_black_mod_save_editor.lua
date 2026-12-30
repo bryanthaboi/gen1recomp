@@ -49,5 +49,36 @@ T.check(D.facts(S, D.mon(S)).stats.hp > 250, "with the mod's stats")
 T.check(D.check(S), "the game takes the save")
 App.unload()
 T.eq(require("src.mods.DSHost").game(), nil, "closing takes the mod down")
+
+-- ------- a species of the mod's own
+local ENTRY = [[
+  (...).content.pokemon:register("MOD_SPROUT", { base = "SNIVY", index = 901, dex = 701, name = "Sprout", types = { "GRASS" },
+    catchRate = 45, baseExp = 62, growthRate = "MEDIUM_SLOW", learnset = {}, evolutions = {}, tmhm = {}, eggMoves = {}, level1Moves = { "TACKLE" },
+    baseStats = { hp = 45, attack = 45, defense = 55, speed = 63, specialAttack = 45, specialDefense = 55 } })
+]]
+local function with(entry)
+  love.filesystem.write("mods/names/main.lua", entry)
+  require("src.save_convert.ds.DSSave").setCart(Unova.cart())
+  DS.reset()
+  App.load(path, { version = version, embedded = true, onClose = function() end })
+  return App.getState()
+end
+S = with(ENTRY)
+T.eq(#S.choices.species, 650, "a new species can be chosen: " .. tostring(S.status))
+T.eq(S.choices.species[650][2], "701 Sprout", "by its number and name")
+T.check(D.add(S, 901), "one is added: " .. tostring(S.status))
+T.check(D.setDex(S, 901, "seen") == false or S.save.caught["901"], "the party's stays caught")
+T.check(D.check(S), "the game takes the save")
+local out, why = require("src.save_convert.ds.DSSave").export(S.save, version)
+T.check(not out and tostring(type(why) == "table" and why[1] or why):find("species", 1, true), "a cartridge's save can't have it")
+T.check(App.save(), "the save is written")
+App.unload()
+S = with(ENTRY .. "\nerror('stop')")
+T.eq(#S.choices.species, 649, "a mod that stops leaves no species behind")
+T.eq(S.save.orphaned and #S.save.orphaned.mons, 1, "and its Pokemon waits: " .. tostring(S.status))
+App.unload()
+S = with(ENTRY)
+App.unload()
+T.eq(#require("src.core.game5.Species").list(), 0, "closing the editor leaves none either")
 os.remove(path)
 T.finish(Unova.label .. " save editor with mods")

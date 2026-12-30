@@ -1,4 +1,5 @@
 -- The Prop Case, the last show, its visitors and the framed photo.
+local Species = require("src.core.game5.Species")
 local Records={}
 -- ARM9 +0x6544 puts these zero-based Prop ids in a new Prop Case.
 local starters={48,70,83,75,0,1,10,28,8,59,63,66,16,89,76}
@@ -167,7 +168,7 @@ local function photograph(photo)
     or not integer(photo.month,1,12) or not integer(photo.day,1,31)
     or type(photo.cast)~="table" or #photo.cast~=4 then return false end
   for _,actor in ipairs(photo.cast) do
-    if type(actor)~="table" or not integer(actor.id,1,649) or not integer(actor.form,0,63)
+    if type(actor)~="table" or not Species.stored(actor.id) or not integer(actor.form,0,63)
       or actor.gender~=nil and not integer(actor.gender,0,2)
       or actor.shiny~=nil and type(actor.shiny)~="boolean"
       or type(actor.top)~="boolean" or type(actor.worn)~="table" or #actor.worn>9 then return false end

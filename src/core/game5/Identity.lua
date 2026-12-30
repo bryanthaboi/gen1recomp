@@ -1,3 +1,4 @@
+local Species = require("src.core.game5.Species")
 local bit=require("bit")
 local Rng=require("src.core.game5.Rng")
 local dice=require("src.core.game5.battle.Random").dice
@@ -167,7 +168,7 @@ end
 local function whole(n,high) return type(n)=="number" and n%1==0 and n>=0 and n<=high end
 
 function Identity.prepare(data,p,mon)
-  if type(mon)~="table" or mon.pid~=nil or not whole(mon.id,649) then return end
+  if type(mon)~="table" or mon.pid~=nil or not Species.known(mon.id) then return end
   local species=data:personal(mon.id,mon.form)
   local slot=mon.abilitySlot==2 and 1 or 0
   mon.pid=Identity.roll(Identity.origin(p,mon),species.genderRatio or 0,mon.gender or 2,slot,mon.shiny and 1 or 0)

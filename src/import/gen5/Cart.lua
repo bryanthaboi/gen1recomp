@@ -1,4 +1,5 @@
 -- English Black and White share an archive inventory. See PROVENANCE.md.
+local Species = require("src.core.game5.Species")
 local Nds = require("src.import.gen5.Nds")
 local Narc = require("src.import.gen5.Narc")
 local Binary = require("src.import.gen5.Binary")
@@ -494,7 +495,7 @@ end
 
 function Cart:member(path, index)
   local edited = self.edits and self.edits[path]
-  return edited and edited[index] or self:archive(path).member(index)
+  return edited and edited[index] or self:archive(path).member(Species.member(path, index))
 end
 
 function Cart:readSound() return self.read(Cart.sound) end

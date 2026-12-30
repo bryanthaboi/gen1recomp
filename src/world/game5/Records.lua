@@ -1,3 +1,4 @@
+local Species = require("src.core.game5.Species")
 local Ids=require("src.mods.UnifiedIds")
 local copy=require("src.mods.Merge").deepCopy
 local Records={}
@@ -31,7 +32,7 @@ local codes={paralyze=1,sleep=2,freeze=3,burn=4,poison=5,toxic=6}
 local limits={species=649,item=626,move=559}
 
 function Records.name(game,kind,number)
-  if number<1 or number>limits[kind] then return end
+  if number<1 or number>limits[kind] and not (kind=="species" and Species.added(number)) then return end
   return (Records.lookup(game,kind,number))
 end
 
@@ -47,6 +48,16 @@ function Records.number(game,kind,id)
     end
   end
   return cache[kind][id]
+end
+
+-- The ID of a species that a mod added, or takes it back without one.
+function Records.set(game,number,id)
+  local old=Records.name(game,"species",number)
+  Records.number(game,"species","")
+  local cache=numbers[game.text].species
+  if old and cache[old]==number then cache[old]=nil end
+  names[game.text].species[number]=id and {name=game.text:get(banks.species,number),id=id} or nil
+  if id then cache[id]=number end
 end
 
 local function member(game,m)

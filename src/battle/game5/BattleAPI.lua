@@ -57,7 +57,7 @@ local function read(game,b)
   local function add(mon,id)
     assert(integer(id,0,lanes*2-1) and not occupied[id] and not occupied[mon])
     occupied[id],occupied[mon]=true,id
-    assert(integer(mon.id,1,649) and integer(mon.level,1,100)
+    assert(require("src.core.game5.Species").known(mon.id) and integer(mon.level,1,100)
       and integer(mon.maxHp,1,65535) and integer(mon.hp,0,mon.maxHp))
     local species,name=Records.lookup(game,"species",mon.id)
     local own=id%2==0
