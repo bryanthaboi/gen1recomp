@@ -158,8 +158,9 @@ mod.content.items:patch("POTION", { price = 100 })
 
 - A new name changes what the player reads. The ID stays the same.
 - The cartridge has a fixed number of records, so `register` for a new ID and
-  `remove` return `nil` and a reason. So does a value the cartridge has no
-  place for, such as a move effect it doesn't know.
+  `remove` return `nil` and a reason, except for [new species](#new-species-in-heartgold)
+  in HeartGold. So does a value the cartridge has no place for, such as a move
+  effect it doesn't know.
 - `effect` takes the IDs of Gen 1 to 3. Effects that are new since then read as
   `native:4:<number>` or `native:5:<number>` and can be given to other moves.
 - `tmhm` lists moves that a machine teaches. The machines themselves are fixed.
@@ -169,6 +170,30 @@ mod.content.items:patch("POTION", { price = 100 })
 - Changes to a species apply to its first form.
 - A save keeps working when such a mod is added or removed. HP, PP and
   experience are brought into the range of the species and moves as they are now.
+
+### New species in HeartGold
+
+HeartGold and SoulSilver can take new species.
+
+```lua
+mod.content.pokemon:register("SPROUT", {
+  base = "CHIKORITA", index = 901, dex = 701, name = "Sprout",
+  types = { "GRASS" }, catchRate = 45, baseExp = 62, growthRate = "MEDIUM_SLOW",
+  baseStats = { hp = 45, attack = 45, defense = 55, speed = 63,
+    specialAttack = 45, specialDefense = 55 },
+  level1Moves = { "TACKLE" }, learnset = { { level = 7, move = "VINE_WHIP" } },
+})
+```
+
+- `base` is a species of the cartridge. It gives the picture, cry, icon and
+  follower, and every field the record leaves out.
+- `index` is the number in saves, 552 to 999. Pick it once and never change it.
+  `dex` is the number in the Pokédex.
+- To evolve into another new species, register both, then `patch` `evolutions`.
+- `abilities`, `friendship` and `eggGroups` take the cartridge's numbers, on its own
+  species too.
+- The save has them like any other Pokémon. Without the mod they wait in
+  `save.orphaned` and go to the Boxes when it is back.
 
 ### Trainers and wild encounters
 

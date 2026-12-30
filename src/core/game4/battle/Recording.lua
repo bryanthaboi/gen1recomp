@@ -414,7 +414,7 @@ local function text(v,most) return type(v)=="string" and #v<=most end
 local function mons(list,check)
   if type(list)~="table" or #list<1 or #list>6 then return false end
   for _,mon in ipairs(list) do
-    if type(mon)~="table" or not whole(mon.species,1,493) or not whole(mon.level,1,100) or type(mon.moves)~="table" then return false end
+    if type(mon)~="table" or not require("src.core.game4.Species").known(mon.species) or not whole(mon.level,1,100) or type(mon.moves)~="table" then return false end
     if check and not check(mon) then return false end
   end
   return true

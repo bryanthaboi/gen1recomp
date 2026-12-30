@@ -11,6 +11,7 @@
 -- Every member but points may be missing. Lists by number have text keys, as
 -- everywhere in a save.
 local Data=require("src.core.game4.pokeathlon.Data")
+local Species=require("src.core.game4.Species")
 local Save={}
 local max=math.max
 local min=math.min
@@ -139,10 +140,10 @@ local function keyed(v,low,high,check)
   return true
 end
 local function mon(v)
-  return type(v)=="table" and whole(v.species,1,493) and whole(v.form or 0,0,31) and whole(v.gender or 0,0,2)
+  return type(v)=="table" and Species.stored(v.species) and whole(v.form or 0,0,31) and whole(v.gender or 0,0,2)
     and whole(v.pid or 0,0,4294967295) and (v.shiny==nil or type(v.shiny)=="boolean")
 end
-local function packed(v) return whole(v,1,32767) and v%1024>=1 and v%1024<=493 end
+local function packed(v) return whole(v,1,32767) and Species.stored(v%1024) end
 local function score(v) return whole(v,0,Data.maxTotal) end
 local named={}
 for _,name in ipairs(Save.counts) do named[name]=true end
@@ -156,7 +157,10 @@ function Save.valid(v)
   if v.statues~=nil and not (type(v.statues)=="table" and (#v.statues==0 or each(v.statues,3,mon))) then return false end
   if v.daily~=nil and not (type(v.daily)=="table" and type(v.daily.day)=="string"
       and type(v.daily.bought)=="table" and keyed(v.daily.bought,0,15,function(b) return b==true end)) then return false end
-  return keyed(v.medals,1,493,function(n) return whole(n,0,31) end)
+  for key in pairs(type(v.medals)=="table" and v.medals or {}) do
+    if not Species.stored(tonumber(key)) then return false end
+  end
+  return keyed(v.medals,1,Species.MAX,function(n) return whole(n,0,31) end)
     and keyed(v.courses,0,4,function(r)
       return type(r)=="table" and score(r.total) and each(r.scores,3,score) and each(r.mons,3,mon)
     end)

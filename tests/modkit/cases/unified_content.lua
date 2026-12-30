@@ -253,6 +253,30 @@ local evolution = content.pokemon:get("MEW").evolutions[1]
 assert(evolution.method == "LEVEL" and evolution.species == "FIXMON_A"
   and evolution.level == 30 and evolution.into == nil)
 must(content.moves:patch("POUND", { power = 61 }))
+-- fields of one generation's records: written as they are, refused elsewhere
+do
+  local own = ({
+    [2] = { { "pokemon", "MEW", "eggGroups", { "EGG_NONE", "EGG_NONE" } },
+      { "items", "POTION", "heldEffect", "HELD_BERRY" }, { "items", "POTION", "heldParameter", 10 } },
+    [3] = { { "pokemon", "MEW", "friendship", 99 }, { "pokemon", "MEW", "abilities", { "SYNCHRONIZE" } },
+      { "moves", "POUND", "target", 8 }, { "items", "POTION", "holdEffectParam", 7 } },
+  })[mod.generation] or {}
+  for _, row in ipairs(own) do
+    local name, id, field, value = row[1], row[2], row[3], row[4]
+    must(content[name]:patch(id, { [field] = value }))
+    local back = content[name]:get(id)[field]
+    if type(value) == "table" then back, value = back[1], value[1] end
+    assert(back == value, field)
+    assert(mod:supports("content", name, "patch", field))
+  end
+  if mod.generation ~= 3 then
+    rejected(function() content.pokemon:patch("MEW", { friendship = 99 }) end)
+    rejected(function() content.moves:patch("POUND", { target = 8 }) end)
+  end
+  if mod.generation ~= 2 then
+    rejected(function() content.items:patch("POTION", { heldEffect = "HELD_BERRY" }) end)
+  end
+end
 must(content.items:patch("POTION", { price = 100 }))
 if mod.generation == 1 then
   must(content.items:patch("POTION", { tossable = mod.DELETE }))

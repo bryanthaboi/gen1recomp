@@ -6,6 +6,7 @@ local AzaleaRoutes = require("src.import.gen4.AzaleaRoutes")
 local Tables = require("src.import.gen4.Tables")
 local TrainerAI = require("src.import.gen4.TrainerAI")
 local GameVersion = require("src.core.GameVersion")
+local Species = require("src.core.game4.Species")
 local Cart = {}
 Cart.__index = Cart
 Cart.VERSION_CODES = {heartgold = "IPKE", soulsilver = "IPGE"}
@@ -169,6 +170,7 @@ function Cart:tutorBit(species, bit)
 end
 
 function Cart:baby(species)
+  if Species.added(species) then return species end
   local low, high = self.read(Cart.babies):byte(species*2+1, species*2+2)
   return low+high*256
 end
@@ -265,7 +267,7 @@ end
 
 function Cart:member(path, index)
   local edited = self.edits and self.edits[path]
-  return edited and edited[index] or self:archive(path).member(index)
+  return edited and edited[index] or self:archive(path).member(Species.member(path, index))
 end
 
 return Cart

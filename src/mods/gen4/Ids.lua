@@ -42,5 +42,11 @@ end
 
 function Ids:name(kind, number) return self.names[kind][number] end
 function Ids:id(kind, name) return self.numbers[kind][name] end
+function Ids:set(kind, number, name)
+  self.names[kind][number], self.numbers[kind][name] = name, number
+end
+function Ids:drop(kind, number)
+  self.numbers[kind][self.names[kind][number]], self.names[kind][number] = nil, nil
+end
 
 return Ids

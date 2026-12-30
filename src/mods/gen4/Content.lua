@@ -11,6 +11,7 @@ local Trainer = require("src.core.game4.battle.Trainer")
 local Ids = require("src.mods.gen4.Ids")
 local Merge = require("src.mods.Merge")
 local DexData = require("src.core.game4.dex.Data")
+local Species = require("src.core.game4.Species")
 local Content = {}
 local refuse, whole = DSContent.refuse, DSContent.whole
 
@@ -35,7 +36,10 @@ Content.pokemon = species
 function species.read(ctx, number)
   local out, data = DSContent.readSpecies(ctx, number, personal, machines, at)
   out.name, out.baseExp = words(ctx, 237, number), data:u8(9)
+  out.dex = Species.national(ctx.game.cart, number)
   out.native.abilities = { data:u8(22), data:u8(23) }
+  out.abilities, out.eggGroups = { data:u8(22), data:u8(23) }, { data:u8(at.groups), data:u8(at.groups + 1) }
+  out.friendship = data:u8(at.friendship)
   local learn, rows = ctx:edit("a/0/3/3", number), {}
   for offset = 0, #learn - 2, 2 do
     local entry = learn:u16(offset)
@@ -53,8 +57,60 @@ function species.read(ctx, number)
   return out
 end
 
+-- A species of a mod's own. `index` is its number in saves, so the mod picks it
+-- once; `base` is one of the cartridge's, for all that the record leaves out.
+function species.add(ctx, id, value)
+  local cart, out = ctx.game.cart, Merge.deepCopy(value)
+  local ids = Ids.of(cart)
+  local base, number = ctx:number("species", value.base), whole(value.index, Species.FIRST, Species.MAX, "index")
+  DSContent.expect(not Species.added(base), "base must be a species of the cartridge")
+  DSContent.expect(not Species.added(number), "index " .. number .. " belongs to " .. tostring(ids:name("species", number)))
+  Species.add(number, base)
+  ids:set("species", number, id)
+  out.base, out.index = nil, nil
+  return out
+end
+-- Takes one back, or all that have no record in `kept`.
+function species.drop(ctx, id, kept)
+  local ids = Ids.of(ctx.game.cart)
+  for _, number in ipairs(Species.list(ctx.game.cart)) do
+    local name = ids:name("species", number)
+    if name == id or kept and not kept[name] then
+      Species.add(number, nil)
+      ids:drop("species", number)
+      if ctx.records.pokemon then ctx.records.pokemon[name] = nil end
+    end
+  end
+end
+function species.ids(ctx)
+  local out = {}
+  for number = 1, species.count do out[number] = ctx:id("species", number) end
+  for _, number in ipairs(Species.list(ctx.game.cart)) do out[#out + 1] = ctx:id("species", number) end
+  return out
+end
+
 species.write.name = DSContent.text(237)
+function species.write.dex(ctx, number, value, _, old)
+  if value == old.dex then return end
+  if not Species.added(number) then refuse("pokemon.dex of the cartridge's species") end
+  ctx:set("speciesDex", number, whole(value, 1, 65535, "dex"))
+end
+table.insert(species.order, 1, "dex")
 species.write.baseExp = DSContent.byte(personal, 9, 0, 255, "baseExp")
+species.write.friendship = DSContent.byte(personal, at.friendship, 0, 255, "friendship")
+-- One number is for both places. A second ability of 0 means it has one.
+local function pair(offset, max, name, second)
+  return function(ctx, number, value)
+    DSContent.expect(type(value) == "table" and (#value == 1 or #value == 2), name .. " must have one or two numbers")
+    local data = ctx:edit(personal, number)
+    data:put8(offset, whole(value[1], 1, max, name))
+    data:put8(offset + 1, whole(value[2] or second or value[1], second or 1, max, name))
+    ctx:put(personal, number, data)
+  end
+end
+species.write.abilities = pair(22, 123, "abilities", 0)
+species.write.eggGroups = pair(at.groups, 15, "eggGroups")
+for _, name in ipairs({ "friendship", "abilities", "eggGroups" }) do species.order[#species.order + 1] = name end
 function species.write.learnset(ctx, number, _, new)
   local rows = DSContent.learned(ctx, new)
   local data = DSContent.bytes("")

@@ -3,6 +3,7 @@ local Sequence = require("src.core.game4.audio.Sequence")
 local Chatot = require("src.core.game4.Chatot")
 local Maps = require("src.core.game4.Maps")
 local DSAudio = require("src.mods.DSAudio")
+local Species = require("src.core.game4.Species")
 local Volume = require("src.core.ds.Volume")
 local Cart = require("src.import.gen4.Cart")
 local Audio = {}
@@ -526,7 +527,7 @@ local function makeCry(self, species, pattern, level, side)
   local source = {}
   function source.sequence() return archive:sequence(2) end
   function source.instrument(_, _, program, key)
-    local inst = archive:instrument(species, program, key)
+    local inst = archive:instrument(Species.base(species), program, key)
     return setmetatable({wave = self.cryWave}, {__index = inst})
   end
   self.cryWave = Archive.samples(bytes, timer)
@@ -577,7 +578,7 @@ end
 -- level is as for effects. Without one a cry has the 120 of its sequence.
 function Audio:cry(species, pattern, level, side)
   if not self.archive or self.paused or self.sfxGain == 0 or type(species) ~= "number"
-      or species < 1 or species > 494 or species % 1 ~= 0 then return false end
+      or not (Species.known(species) or species == 494) then return false end
   if pattern == true or pattern == "faint" then pattern = 5
   elseif pattern == "weak" then pattern = 11 end
   -- Chatot has nothing but its ordinary cry for these. "plain" asks for that

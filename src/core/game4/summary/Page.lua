@@ -206,7 +206,7 @@ lowers[0]=function(self,kit)
   write(kit,self:message(7),160,8,label)
   for i,id in ipairs({8,10,12,13,15,17}) do write(kit,self:message(id),8,16*i-8,label) end
   write(kit,self:message(19),8,120,label)
-  local number=player.nationalDex==true and mon.species or self:johto(mon.species)
+  local number=player.nationalDex==true and require("src.core.game4.Species").national(self.cart,mon.species) or self:johto(mon.species)
   write(kit,number>0 and ("%03d"):format(number) or self:message(22),108,8,self.shiny and female or plain,"center")
   write(kit,self.words:message(237,mon.species),108,24,plain,"center")
   local other=record.otGender or player.sprite==Actors.female and 1 or 0

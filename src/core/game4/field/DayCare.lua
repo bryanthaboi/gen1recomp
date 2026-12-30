@@ -38,8 +38,9 @@ local function integer(n,min,max)
   return type(n)=="number" and n%1==0 and n>=min and n<=max
 end
 
+local Species = require("src.core.game4.Species")
 local function sound(record)
-  if type(record)~="table" or record.egg or not integer(record.species,1,493)
+  if type(record)~="table" or record.egg or not Species.known(record.species)
       or not integer(record.level,1,100) or type(record.moves)~="table" then return false end
   for _,id in ipairs(record.moves) do if not integer(id,1,467) then return false end end
   return #record.moves<=4
