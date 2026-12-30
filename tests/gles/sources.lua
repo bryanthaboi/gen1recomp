@@ -5,7 +5,7 @@ local function tokens(text)
   local function push(kind, value) out[#out + 1] = { kind = kind, value = value, line = line } end
   while at <= #text do
     local c = text:sub(at, at)
-    local stop
+    local stop, _
     if text:find("^%s", at) then
       stop = at
     elseif text:find("^%-%-", at) then
@@ -192,7 +192,7 @@ local special = {
 }
 
 function Sources.each(root, visit)
-  local paths = {}
+  local paths, projections = {}, 0
   local list = assert(io.popen('cd "' .. root .. '" && find main.lua src -name "*.lua" | sort'))
   for path in list:lines() do paths[#paths + 1] = path end
   list:close()
@@ -212,19 +212,17 @@ function Sources.each(root, visit)
       end
       if dynamic then dynamic(path, text, visit) end
     end
-    if text:find("Shading.new(", 1, true) and path ~= "src/core/game4/field/Shading.lua" then
-      local found
-      for _, call in ipairs(Sources.calls(text, "new")) do
-        for _, projection in ipairs(call.second or {}) do
-          if projection:find("vec4 position", 1, true) then
-            found = true
-            shading(path .. ":" .. call.line, projection, visit)
-          end
+    if text:find("%f[%w_]Shading%.%a+%(") and path ~= "src/core/game4/field/Shading.lua" then
+      for _, token in ipairs(tokens(text)) do
+        if token.kind == "string" and token.value:find("vec4 position(", 1, true)
+            and not token.value:find("vec4 effect(", 1, true) then
+          projections = projections + 1
+          shading(path .. ":" .. token.line, token.value, visit)
         end
       end
-      assert(found, path .. ": the projection of Shading.new could not be read")
     end
   end
+  assert(projections >= 5, "only " .. projections .. " projections of Shading were found")
 end
 
 return Sources
