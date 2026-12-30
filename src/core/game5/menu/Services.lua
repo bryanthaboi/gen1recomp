@@ -1,6 +1,5 @@
 -- Compact lists share the Options panel, cursor and touch geometry.
 local Inventory=require("src.core.game5.Inventory")
-local Storage=require("src.core.game5.Storage")
 local Records=require("src.core.game5.menu.Records")
 local DSMenus=require("src.mods.DSMenus")
 local Services={}
