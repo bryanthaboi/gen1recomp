@@ -116,7 +116,11 @@ local FILTERS = { "OFF", "1X", "2X", "3X" }
 -- The core rows.  Helper modules are required lazily under pcall: they are
 -- pure label/cycle tables, but the launcher must never die because a render
 -- module grew a dependency on live game data.
-local function addTouchRows(rows, add, opts, hooks)
+local function addTouchRows(rows, add, opts, hooks, gen)
+  -- Mouse users can walk by clicking even when the virtual pad is hidden.
+  if gen and gen <= 3 then
+    add(Strings("TAP TO MOVE"), ladder(opts, "tapToMove", { { true, "ON" }, { false, "OFF" } }, true))
+  end
   -- TOUCH PAD only where the overlay can appear, mirroring OptionsMenu's
   -- gate (mobile, or desktop forced by POKEPORT_TOUCH=1).
   local env = os.getenv("POKEPORT_TOUCH")
@@ -336,9 +340,13 @@ local function coreRows(opts, hooks, gen, version)
   local okZ, Zoom = pcall(require, "src.render.Zoom")
   if okZ then
     add(Strings("ZOOM"),
-      function() return Zoom.offsetLabel(opts.zoom or 0) end,
+      function()
+        if (gen or 1) >= 4 then return require("src.core.ds.Zoom").label(opts, gen) end
+        return Zoom.offsetLabel(opts.zoom or 0)
+      end,
       function(dir)
-        Zoom.nudgeOptions(opts, dir, Zoom.windowFitScale())
+        if (gen or 1) >= 4 then require("src.core.ds.Zoom").nudge(opts, dir, gen)
+        else Zoom.nudgeOptions(opts, dir, Zoom.windowFitScale()) end
         return true
       end)
   end
@@ -423,7 +431,7 @@ local function coreRows(opts, hooks, gen, version)
       end)
   end
 
-  addTouchRows(rows, add, opts, hooks)
+  addTouchRows(rows, add, opts, hooks, gen)
 
   -- RESET REBINDS, directly under the touch-pad row.  Rebinds are additive
   -- (src/core/Input.lua:applyBindings layers options.bindings over the
@@ -843,7 +851,7 @@ local function gen2Rows(opts, hooks, shared)
     ladder(opts, "uiLayout",
       { { "centered", "CENTERED" }, { "dynamic", "DYNAMIC" } }, "centered"))
 
-  addTouchRows(rows, add, shared, hooks)
+  addTouchRows(rows, add, shared, hooks, 2)
   addOrientationRow(add, shared)
 
   rows[#rows + 1] = {

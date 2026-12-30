@@ -2,13 +2,14 @@
 -- spans several gameplay ticks or a change of scene.
 local GameVersion = require("src.core.GameVersion")
 local Input = require("src.core.Input")
+local Strings = require("src.core.Strings")
 local Preferences = require("src.core.game4.Preferences")
 local Tilt = require("src.core.ds.Tilt")
 local TouchControls = require("src.core.TouchControls")
 local GameSpeed = require("src.core.GameSpeed")
 local FixedStep = require("src.core.FixedStep")
 local DeferredWrite = require("src.core.DeferredWrite")
-local Zoom = require("src.render.Zoom")
+local Zoom = require("src.core.ds.Zoom")
 local Volume = require("src.core.ds.Volume")
 local Route = require("src.core.game5.field.Route")
 local Rails = require("src.core.game5.field.Rails")
@@ -92,9 +93,7 @@ local function loadSession(self)
   TouchControls:init()
   TouchControls:setHotkeyHandler(function(action,pressed) self:skinAction(action,pressed) end)
   self:applyDisplay()
-  self.canvas = love.graphics.newCanvas(512,384,{dpiscale=1})
-  self.canvas:setFilter("nearest","nearest")
-  self.depth = love.graphics.newCanvas(512,384,{format="depth24stencil8",readable=false,dpiscale=1})
+  Preferences.configureScreens(self,self.host,true)
   DSHost.ready(self)
 end
 
@@ -146,6 +145,7 @@ end
 function Game5:applyDisplay()
   local opts=setmetatable({dualScreen=self.dualScreen},{__index=self.host})
   Preferences.apply(opts)
+  if self.canvas then Preferences.configureScreens(self,self.host,true) end
   if self.touchControls then
     self.touchControls:applyOptions(Preferences.touchControls(self.host,5))
     self:fitPad()
@@ -765,6 +765,7 @@ local function useMenu(g, choice, page)
     return require("src.core.game5.Apps").open(g,choice,switchPage,page)
   elseif choice==5 then
     g.mode = "options"
+    g.menu:begin(p,true,g)
     g.menu.recomp=require("src.core.game5.Recomp").new(g)
     g.optionsPage=g.menu.recomp
     local action = coroutine.yield()
@@ -792,22 +793,28 @@ function Game5:acceptWords(done,words)
   if done then self:resume(words) end
 end
 
+local function reopenMenu(g)
+  g.mode="menu"
+  g.menu:begin(g.player,true,g)
+  g.menu.openAt,g.menu.closeAt=nil,nil
+end
+
 function Game5:menuAction(choice)
   if choice==6 then
     self.mode="field"
     self.menu.openAt,self.menu.closeAt=nil,self.time
-  elseif choice==8 then self:openRecomp()
+  elseif choice==8 then
+    self:event(function(g)
+      if g:ask(Strings("RETURN TO MAIN\nMENU?"),true) then g.leaving,g.restarting=true,true
+      else g.afterEvent=function() reopenMenu(g) end end
+    end)
   elseif choice==9 then
     self.menu.openAt,self.menu.closeAt=nil,self.time
     self:event(Ready.open,useMenu,switchPage)
   elseif choice then
     self:event(function(g)
       if useMenu(g,choice)~="menu" then return end
-      g.afterEvent=function()
-        g.mode="menu"
-        g.menu:begin(g.player,true,g)
-        g.menu.openAt,g.menu.closeAt=nil,nil
-      end
+      g.afterEvent=function() reopenMenu(g) end
     end)
   end
 end
@@ -815,11 +822,6 @@ end
 function Game5:closeMenu()
   self.menu.recomp,self.mode=nil,"field"
   self.menu.openAt,self.menu.closeAt=nil,self.time
-end
-
-function Game5:openRecomp()
-  self.menu.recomp=require("src.core.game5.Recomp").new(self)
-  self.audio:effect(1356)
 end
 
 function Game5:askLauncher()
@@ -876,9 +878,6 @@ function Game5:press(key)
   local m, p = self.mode, self.player
   if self.menu.recomp then
     return self.menu.recomp:action(({a="z",b="x",start="escape"})[key] or key)
-  end
-  if key=="select" and m=="menu" then
-    return self:openRecomp()
   end
   if self.motion then
     if key=="a" or key=="start" or key=="y" then self.pending = key end
@@ -965,7 +964,14 @@ function Game5:press(key)
   end
 end
 
+function Game5:returnToTitle()
+  self:reset()
+  self:load()
+  openTitle(self)
+end
+
 function Game5:update(dt)
+  if self.restarting then self:returnToTitle() end
   if self.done or self.leaving or self.paused then return end
   DeferredWrite.tick()
   dt = math.min(dt,0.1)
@@ -1277,7 +1283,7 @@ function Game5:zoomStep(dir)
   if self.mode~="field" or self.script then return end
   Preferences.zoom(self.host,dir)
   self.field.zoom=Preferences.scale()
-  self:notice("Zoom   "..Zoom.offsetLabel(self.host.zoom))
+  self:notice("Zoom   "..Zoom.label(self.host))
   DeferredWrite.schedule("options",function() self:writeOptions() end)
 end
 function Game5:wheelmoved(_,y)

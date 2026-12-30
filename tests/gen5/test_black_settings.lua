@@ -17,7 +17,7 @@ opts.musicVol,opts.sfxVol=0,0
 opts.heartgoldMusicVol,opts.heartgoldSfxVol=5,6
 opts.speedOverworld,opts.speedBattle,opts.speedMenu=2,4,1
 opts.game5={dualScreen=true,touchControls={scale=0.9}}
-opts.zoom=0
+opts.zoom=-3
 assert(Save.saveOptions(opts))
 local rows=Launcher.audioRows(opts,5)
 T.eq(rows.musicVol.value(),"4","shared mute does not silence a new Black profile")
@@ -40,10 +40,10 @@ menu:press("right")
 menu:press("down")
 local prior=menu.choice
 menu:press("down")
-T.eq(menu:press("a"),8,"RECOMP below the shorter column")
+T.eq(menu:press("a"),8,"EXIT below the shorter column")
 menu:press("up")
 T.eq(menu.choice,prior,"return to previous menu column")
-T.eq(menu:tap(40,180),8,"RECOMP touch shortcut")
+T.eq(menu:tap(40,180),8,"EXIT by touch")
 T.eq(menu:tap(64,85),7,"tap opens the trainer card")
 local ticks,seconds,sounds,mix=0,0,{}
 local function noop() end
@@ -99,17 +99,19 @@ g:update(1/60)
 g:wheelmoved(0,1)
 T.check(g.field.zoom>1,"wheel changes field projection")
 Deferred.flush("options")
-T.eq(Save.loadOptions().zoom,1,"zoom persists")
+T.eq(Save.loadOptions().blackZoom,1,"zoom persists")
 tap("escape")
-tap("tab")
+g:press("select")
+T.check(not g.menu.recomp,"Select opens nothing")
+g.menu.recomp=require("src.core.game5.Recomp").new(g)
 local r=g.menu.recomp
-T.eq(r:top().view[1].id,"group.speed","Select opens RECOMP")
+T.eq(r:top().view[1].id,"group.speed","settings come in groups")
 local function enter(id)
   for i,row in ipairs(r:top().view) do if row.id==id then r:top().index=i end end
   tap("z")
 end
 tap("-")
-T.eq(g.host.zoom,1,"zoom hotkeys gated in menus")
+T.eq(g.host.blackZoom,1,"zoom hotkeys gated in menus")
 local function click(x,y)
   local left,top,s=Prefs.viewport(g.dualScreen)
   g:mousepressed(left+x*2*s,top+(y+(g.dualScreen and 192 or 0))*2*s,1,false)
@@ -147,6 +149,13 @@ T.eq(r:top().view[2].id,"speedOverworld","single-screen touch opens speed settin
 tap("x")
 tap("f6")
 T.check(g.dualScreen and not Save.loadOptions().dualScreen,"F6 keeps HeartGold independent")
+enter("group.graphics")
+local graphics=r:top()
+graphics:focusRow("highResModels")
+click(230,24*graphics.index+12)
+T.eq(graphics.view[graphics.index].value(),"ON","tap enables High Res Models")
+T.check(g.host.highResModels and Save.loadOptions().highResModels,"model quality uses shared options")
+tap("x")
 enter("group.audio")
 click(200,36)
 T.check(g.player.mono and g.audio.mono,"mono applies at once")

@@ -126,9 +126,8 @@ function Game4:load()
   ModHost.start(self)
   self.world = World.new(self.cart)
   self.dialogue = Dialogue.new(self.cart)
-  self.scene = Scene.new(self.cart, self.world)
-  self.canvas = love.graphics.newCanvas(512, 384, {dpiscale = 1})
-  self.canvas:setFilter("nearest", "nearest")
+  Preferences.configureScreens(self,self.options)
+  self.scene = Scene.new(self.cart, self.world, self)
   self.font = Font.new(self.cart)
   self.hud = Hud.new(self.cart, self.font)
   self.starterView = Starter.new(self.cart)
@@ -150,15 +149,15 @@ local session={"pc","events","motion","follower","battle","runNext","deferred","
   "showSavings","release","mayRelease","comeOut","tucked","floorBox","alarm","phone","lastSelection","hooked","more","marks","followingMon","boxes",
   "bikeLocked","bagPlace","lowerMenu","dowsing","frontier","union","scratched","entered","judged","saveDesk","keepSong","asks",
   "extraKey","itemKey","shortcutHint","player"}
-function Game4:restart()
+function Game4:restart(skipOpening)
   Plaza.close(self)
   for _,key in ipairs(session) do self[key]=nil end
   self.toastTimer,self.areaTimer=0,0
   if self.audio.restart then self.audio:restart() else self.audio.theme=nil end
   self.world=World.new(self.cart)
-  self.scene=Scene.new(self.cart,self.world)
+  self.scene=Scene.new(self.cart,self.world,self)
   self.title=require("src.core.game4.Title").new(self,self:openSlot())
-  self.title:startOpening(self)
+  if skipOpening then self.title:startTitle(self) else self.title:startOpening(self) end
 end
 
 -- Returns the active slot's save. When the slot has one that can't be
@@ -184,6 +183,9 @@ function Game4:applyOptions(options)
   self.options = options or self.options
   self.dualScreen = self.options.dualScreen == true
   Preferences.apply(self.options)
+  if self.canvas and Preferences.configureScreens(self,self.options) then
+    self.scene:prepareScreen(self)
+  end
   if self.touchControls then
     self.touchControls:applyOptions(Preferences.touchControls(self.options))
   end
@@ -304,7 +306,7 @@ end
 function Game4:zoomStep(dir)
   if not freeRoaming(self) then return end
   Preferences.zoom(self.options,dir)
-  shortcut(self,"Zoom  "..require("src.render.Zoom").offsetLabel(self.options.zoom))
+  shortcut(self,"Zoom  "..require("src.core.ds.Zoom").label(self.options))
   DeferredWrite.schedule("options",function() self:writeOptions() end)
 end
 
@@ -1096,12 +1098,9 @@ function Game4:field()
   love.graphics.pop()
 end
 
--- Independent depth buffers let the two engines share DS coordinates and
--- transforms, including for the 3D starter machine and the title flight.
 function Game4:screen(index)
-  love.graphics.setCanvas({index==2 and self.dualScreen and self.bottom or self.canvas, depth=true})
-  -- The screens share a temporary depth buffer. Phones drop what it held on
-  -- every switch, so 3D drawn after one must never rely on an earlier clear.
+  love.graphics.setCanvas({index==2 and self.dualScreen and self.bottom or self.canvas, depthstencil=self.depth})
+  -- Both screens share depth. Clear it on every switch.
   love.graphics.clear(false,false,true)
 end
 
@@ -1109,11 +1108,13 @@ function Game4:draw()
   local g = love.graphics
   g.push("all")
   g.origin()
+  -- Resolve the mod viewport before sizing either DS screen for this frame.
+  DSRender.begin(self)
+  if self.options.highResModels and Preferences.configureScreens(self,self.options) then
+    self.scene:prepareScreen(self)
+  end
   if self.dualScreen then
-    if not self.bottom then
-      self.bottom=g.newCanvas(512,384,{dpiscale=1})
-      self.bottom:setFilter("nearest","nearest")
-    end
+    self.bottom=self.bottom or Preferences.newScreen(self.modelDpi)
     self:screen(2)
     g.clear(0,0,0,1,0,1)
   end
@@ -1139,7 +1140,7 @@ function Game4:draw()
     self:screen(1)
     g.push("all");g.origin();g.scale(2);self.hud:shortcut(self.shortcutHint.text);g.pop()
   end
-  DSRender.begin(self)
+  GameViewport.setTarget()
   g.setColor(1, 1, 1, 1)
   Preferences.present(self.canvas,self.dualScreen and self.bottom or nil)
   g.pop()
@@ -1363,6 +1364,7 @@ function Game4:reset()
     self.touchControls=nil
   end
   if self.canvas then self.canvas:release(); self.canvas = nil end
+  if self.depth then self.depth:release(); self.depth = nil end
   if self.bottom then self.bottom:release(); self.bottom = nil end
   Input:reset()
 end

@@ -1340,6 +1340,8 @@ without `POKEPORT_TOUCH` (synthesized `istouch` mouse twins are dropped, so
 a mobile touch fires once), and focus or visibility loss and input recovery
 deliver a `"cancelled"` for every pointer the hook saw pressed but not yet
 released. Return `true` without calling `next` to consume the event.
+In Generations 1–3, consuming a press prevents that tap or left click from
+starting a walk.
 
 `input.key` (RFC 0020) and `input.gamepad` (RFC 0020) deliver raw keyboard
 and gamepad events *before* anything else in the engine sees them --
@@ -1366,11 +1368,8 @@ navigation), calling `next` immediately otherwise.
 `input.wheel` (RFC 0020) delivers the mouse wheel. The callback receives
 `(next, game, dy)`, where `dy` is the same vertical delta
 `love.wheelmoved`'s second argument carries (the engine does not currently
-read the horizontal delta either). Contract-identical to `input.pointer`:
-return `true` without calling `next` to consume. As with `input.pointer`,
-no current engine behavior reads what the hook chain returns -- "consume"
-here means "stop other mods in the chain from also seeing this event," not
-"suppress the zoom," which today has no way to be gated at all.
+read the horizontal delta either). In Generations 1–3, call `next(game, dy)`
+to pass the event on to later handlers and the built-in zoom.
 
 `mod.input` presses GB buttons source-safely. `mod.input:tap(game, btn)`
 queues exactly one `wasPressed` edge for the next fixed step and holds

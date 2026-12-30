@@ -1,5 +1,5 @@
 -- Single and stacked presentations. UI positions are in DS pixels, shared
--- with the pointer hit tests below. The field uses a double-size depth buffer.
+-- with the pointer hit tests below. Both displays share a matching depth buffer.
 local Art = require("src.core.game4.UiArt")
 local Preferences = require("src.core.game4.Preferences")
 local Tilt = require("src.core.ds.Tilt")
@@ -368,7 +368,7 @@ local function inventory(g)
 end
 
 local function world(g)
-  if g.host.zoom~=nil then g.field.zoom=Preferences.scale() end
+  g.field.zoom=Preferences.scale()
   g.field.tilt=Tilt.angle()
   local motion=g.motion
   local t=motion and (1-motion.elapsed/motion.duration) or 0
@@ -597,14 +597,14 @@ function View.draw(g)
   local lg=love.graphics
   lg.push("all")
   lg.origin()
+  DSRender.begin(g)
+  if g.host and g.host.highResModels then Preferences.configureScreens(g,g.host,true) end
   if g.dualScreen and not g.bottom then
-    g.bottom=lg.newCanvas(512,384,{dpiscale=1})
-    g.bottom:setFilter("nearest","nearest")
+    g.bottom=Preferences.newScreen(g.modelDpi)
   end
   render(g,g.canvas,g.dualScreen and 1 or nil)
   if g.dualScreen then render(g,g.bottom,2) end
   lg.setColor(white)
-  DSRender.begin(g)
   Preferences.present(g.canvas,g.dualScreen and g.bottom or nil)
   lg.pop()
   if GameViewport.active() then GameViewport.setTarget() end

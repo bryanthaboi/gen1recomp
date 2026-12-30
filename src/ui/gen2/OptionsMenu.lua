@@ -414,6 +414,12 @@ local ROWS = {
     activate = function(game)
       game.stack:push(require("src.ui.TouchControlsEditor").new(game))
     end },
+  { id = "tapToMove", label = Strings.source("TAP TO MOVE"), port = true,
+    text = function(options) return Strings(options.tapToMove == false and "OFF" or "ON") end,
+    cycle = function(options, _delta, game)
+      options.tapToMove = options.tapToMove == false
+      if game and game.persistOptions then game:persistOptions() end
+    end },
   { id = "haptics", label = Strings.source("VIBRATION"), port = true,
     text = function(options)
       return Strings(require("src.core.TouchControls").hapticLabel(options.haptics))
@@ -580,7 +586,7 @@ local GROUPS = {
 
 local ORDER = {
   "group.speed", "controls", "group.video", "group.graphics", "group.audio",
-  "performance", "group.battle", "group.extras",
+  "performance", "group.battle", "group.extras", "tapToMove",
 }
 
 -- A group's page is this same screen driving the rows it was handed, with

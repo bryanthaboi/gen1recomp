@@ -116,21 +116,8 @@ function Voyage.film(game, port, light)
   local self = setmetatable({game=game, film=true, id=id, light=light, time=0, tick=0, fade={n=0}, clips={}}, Film)
   for i = 1, clips do self.clips[i] = id+i end
   self.length = Props.load(game.cart, id+1, archive).frames
-  if love and love.graphics then self:open() end
+  if love and love.graphics then self.parts = load(game.cart, id) end
   return self
-end
-
-function Film:open()
-  local g = love.graphics
-  self.parts = load(self.game.cart, self.id)
-  self.shader, self.targets, self.edges, self.fogged = Shading.new(g, shader)
-  if not self.targets then return end
-  -- What shines through needs the depth of the picture again.
-  self.depth = g.newCanvas(512,384,{dpiscale=1,readable=false,
-    format=g.getCanvasFormats(false).depth24 and "depth24" or "depth16"})
-  self.targets.depth, self.targets.depthstencil = nil, self.depth
-  self.layer = g.newCanvas(512,384,{dpiscale=1})
-  self.layer:setFilter("nearest","nearest")
 end
 
 function Film:close()
@@ -138,12 +125,8 @@ function Film:close()
   if not self.parts then return end
   for _, part in ipairs(self.parts) do part.mesh:release() end
   for _, image in pairs(self.parts.motion.set.images) do image:release() end
-  self.shader:release()
+  Shading.release(self)
   self.parts = nil
-  if not self.targets then return end
-  for _, thing in ipairs({self.edges, self.depth, self.layer, self.fogged[1], self.fogged[2], self.fogged[3]}) do
-    thing:release()
-  end
 end
 
 -- One tick of the original. The picture before last starts the fade, and a
@@ -198,6 +181,7 @@ function Film:layers(g, clear, draw)
 end
 
 function Film:picture(g)
+  Shading.prepare(g, self, shader, self.game, true)
   local parts, at, program = self.parts, Voyage.view, self.shader
   local frame, set = math.min(self.tick, self.length-1), parts.motion.set
   for _, clip in ipairs(self.clips) do

@@ -26,7 +26,7 @@ local starters={{85,51,2,{6,7,8}},{93,106,1,{3,4,5}},{89,152,2,{0,1,2}}}
 local bank,member="a/0/5/9",4
 
 local blend=[[
-  uniform int pass;
+  uniform highp int pass;
   #ifdef VERTEX
   uniform float layer;
   vec4 position(mat4 tp, vec4 v) {

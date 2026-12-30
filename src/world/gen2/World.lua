@@ -8628,14 +8628,14 @@ end
 -- it compares the FACING and not the button that produced it.
 local BGEVENT_FACING = { [1] = "up", [2] = "down", [3] = "right", [4] = "left" }
 
-function World:bgEventAt(cx, cy)
+function World:bgEventAt(cx, cy, facing)
   for _, ev in ipairs(self.map.def.bgEvents or {}) do
     if ev.x == cx and ev.y == cy then
       local kind = ev.kind or 0
       if kind == 0 then
         return ev
       elseif BGEVENT_FACING[kind] then
-        if self.player and self.player.facing == BGEVENT_FACING[kind] then
+        if (facing or self.player and self.player.facing) == BGEVENT_FACING[kind] then
           return ev
         end
       elseif kind == 5 or kind == 6 then
@@ -8846,6 +8846,13 @@ local TILE_COLLISION_STD_SCRIPTS = {
   [0x9d] = "WindowScript",            -- COLL_WINDOW
   [0x9f] = "IncenseBurnerScript",     -- COLL_INCENSE_BURNER
 }
+
+function World:tapInteraction(x, y, dir)
+  if TILE_COLLISION_STD_SCRIPTS[self.map:cellCollision(x,y)] then return true end
+  if dir then return self:bgEventAt(x,y,dir) end
+  local event = self.map:signAtCell(x,y)
+  return event and (event.scriptKey or event.onTalk)
+end
 
 -- what the A press resolved to, for world.interacted's listeners.  Same four
 -- payload keys as Gen 1 and the same `kind` vocabulary where the two engines
@@ -11402,21 +11409,27 @@ local function sameFrames(frames) return frames end
 -- runs it after .TryStep fails for any reason (permission or NPC alike).  The
 -- landing tile is checked here where the cart does not bother -- no real map
 -- has a blocked landing, and a hop into scenery would strand the player.
-function World:tryLedgeJump(dir)
+function World:ledgeLanding(x, y, dir)
   local p, map = self.player, self.map
-  local facings = Permissions.ledgeFacings(
-    map:cellCollision(p.cellX, p.cellY))
-  if not (facings and facings[dir]) then return false end
+  local facings = Permissions.ledgeFacings(map:cellCollision(x, y))
+  if not (facings and facings[dir]) then return nil end
   local d = Map.DELTA[dir]
-  local tx, ty = p.cellX + d[1] * 2, p.cellY + d[2] * 2
-  if not map:inBounds(tx, ty) then return false end
-  if not map:isWalkable(tx, ty) then return false end
+  local tx, ty = x + d[1] * 2, y + d[2] * 2
+  if not map:inBounds(tx, ty) then return nil end
+  if not map:isWalkable(tx, ty) then return nil end
   for _, e in ipairs(self.entities or {}) do
     if e ~= p then
-      if e.cellX == tx and e.cellY == ty then return false end
-      if e.moving and e.targetX == tx and e.targetY == ty then return false end
+      if e.cellX == tx and e.cellY == ty then return nil end
+      if e.moving and e.targetX == tx and e.targetY == ty then return nil end
     end
   end
+  return tx, ty
+end
+
+function World:tryLedgeJump(dir)
+  local p = self.player
+  local tx, ty = self:ledgeLanding(p.cellX, p.cellY, dir)
+  if not tx then return false end
   p.targetX, p.targetY = tx, ty
   p.moving = true
   p.jumping = true
@@ -12252,15 +12265,19 @@ function World:stepBody()
     -- .CheckTile tests CheckWhirlpoolTile above the nybble ladder
     -- -- engine/overworld/player_movement.asm:117-123 (#1716)
     if Permissions.isWhirlpool(coll) and self:runForcedMovement() then
+      if self.game then self.game.tapWalk = nil end
       return
     end
     local current = Permissions.currentDirection(coll)
       or Permissions.doorForcedDirection(coll)
+      or (Permissions.isIce(coll) and self.turningDirection)
     if current then
+      if self.game then self.game.tapWalk = nil end
       dir = current
-    elseif self.turningDirection
-        and Permissions.isIce(coll) then
-      dir = self.turningDirection
+    elseif self.game and self.game.tapWalk then
+      dir = require("src.world.TapWalk").direction(self.game)
+      if not dir then return end
+      self.heldDir = dir
     elseif not dir then
       self.turningDirection = nil
     end
@@ -12886,6 +12903,14 @@ function World:draw()
   local posLift = liftPx / d
 
   local override = pipelineId and self:drawPipeline(pipelineId, w, h, s) or nil
+  if self.game and not override then
+    local box = Playfield.box
+    local x, y = box and box.x or 0, box and box.y or 0
+    local view = {vux=x, vuy=y, vuw=w, vuh=h, map=self.map.id,
+      camX=-math.floor(-self.camera.x*sp)/sp, camY=-math.floor(-self.camera.y*sp)/sp}
+    self.game.tapView = require("src.render.TapView").capture(view,
+      x+(pw-gw)/(2*d), y+(ph-gh)/(2*d), s, s, gw/sp, gh/sp, tilt)
+  end
 
   -- TILT projects the finished world frame, so with it on the map, people and
   -- emote go into a canvas first and that canvas is drawn as a perspective

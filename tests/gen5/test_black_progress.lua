@@ -235,7 +235,6 @@ local function menu(choice)
   awaitMode("menu")
   if g.menu.unlit then press("z") end
   local slot=assert(({1,3,2,5,6})[choice])
-  if g.menu.choice==8 then press("down") end
   if g.menu.slot%2~=slot%2 then press(slot%2==0 and "right" or "left") end
   for _=1,2 do
     if g.menu.slot~=slot then press(g.menu.slot<slot and "down" or "up") end

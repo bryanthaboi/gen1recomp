@@ -40,11 +40,7 @@ function Recomp.finish(game,menu,view)
   view[#view+1]={id="unova",label="UNOVA",value=function() return Strings("%d OPTIONS",3) end,
     activate=function() menu:top().shortcut() end}
   view[#view+1]={id="launcher",label=Strings("LAUNCHER"),value=function() return Strings("QUIT") end,
-    activate=function()
-      if game.mode=="options" then return Recomp.finished(game,"launcher") end
-      game.menu.recomp=nil
-      game:event(function(g) g:askLauncher() end)
-    end}
+    activate=function() Recomp.finished(game,"launcher") end}
 end
 
 function Recomp.new(game)
@@ -58,10 +54,11 @@ function Recomp.finished(game,answer)
   if game.mode=="options" then game:resume(answer) end
 end
 function Recomp.closed(game) Recomp.finished(game,"close") end
-function Recomp.leave(game)
-  if game.mode=="options" then Recomp.finished(game,"field") else game:closeMenu() end
+function Recomp.leave(game,after)
+  game.afterEvent=after
+  Recomp.finished(game,"field")
 end
-function Recomp.extra(game) return game.mode=="menu" and game.menu.extra or nil end
+function Recomp.extra(game) return game.menu.extra end
 
 function Recomp.press(menu,key)
   if key~="y" then return false end
@@ -117,6 +114,7 @@ local hints={
   tilt="Press 3 to lean the field camera.",
   zoom="Press 4, + or - to zoom the field camera.",
   dualScreen="Press F6 to switch screens.",
+  highResModels="Scale 3D models to the display resolution.",
   ["group.audio"]="Music, effects and audio mode",
   controls="Change keyboard and controller buttons.",
   speedOverworld="Press 0 or 1 to change all speeds.",

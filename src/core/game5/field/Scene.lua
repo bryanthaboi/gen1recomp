@@ -31,36 +31,36 @@ local g = love.graphics
 local floor = math.floor
 
 local shader = [[
-  uniform vec3 offset;
-  uniform vec2 turn;
-  uniform vec2 rightAxis;
-  uniform vec3 camera;
+  uniform highp vec3 offset;
+  uniform highp vec2 turn;
+  uniform highp vec2 rightAxis;
+  uniform highp vec3 camera;
   uniform bool actor;
   uniform bool mirror;
-  uniform float size;
-  uniform float raise;
-  uniform vec2 scroll;
+  uniform highp float size;
+  uniform highp float raise;
+  uniform highp vec2 scroll;
   uniform bool shadow;
-  uniform float cutaway;
-  uniform vec3 own;
-  uniform vec3 hero;
-  uniform float coverage;
-  uniform vec3 light;
+  uniform highp float cutaway;
+  uniform highp vec3 own;
+  uniform highp vec3 hero;
+  uniform highp float coverage;
+  uniform highp vec3 light;
   uniform bool lit;
-  uniform vec3 tone;
-  uniform vec4 lampColor[4];
-  uniform vec4 lampDir[4];
-  uniform vec3 diffuse;
-  uniform vec3 ambient;
-  uniform vec3 emission;
-  uniform vec3 fogColor;
-  uniform vec2 fogRange;
-  uniform float lamp;
-  varying vec2 view;
-  varying float reach;
-  varying float haze;
-  varying vec4 foreground;
-  varying vec3 shine;
+  uniform highp vec3 tone;
+  uniform highp vec4 lampColor[4];
+  uniform highp vec4 lampDir[4];
+  uniform highp vec3 diffuse;
+  uniform highp vec3 ambient;
+  uniform highp vec3 emission;
+  uniform highp vec3 fogColor;
+  uniform highp vec2 fogRange;
+  uniform highp float lamp;
+  varying highp vec2 view;
+  varying highp float reach;
+  varying highp float haze;
+  varying highp vec4 foreground;
+  varying highp vec3 shine;
   #ifdef VERTEX
   attribute vec4 VertexNormal;
   // The geometry engine adds its lights in 32 levels per channel.
@@ -109,9 +109,9 @@ local shader = [[
     // Cut back a roof between the camera and the player's head. Keep
     // the floor, horizon, sprites and geometry behind the player intact.
     if (cutaway > 0.0 && !actor && foreground.z > hero.z+3.0 && foreground.w > hero.y+cutaway) {
-      float near = 1.0 - (hero.y*camera.x+hero.z*camera.y)*camera.z;
-      vec2 center = vec2(hero.x, hero.z*camera.x-hero.y*camera.y);
-      vec2 away = foreground.xy*near/(reach*camera.z)-center;
+      highp float near = 1.0 - (hero.y*camera.x+hero.z*camera.y)*camera.z;
+      highp vec2 center = vec2(hero.x, hero.z*camera.x-hero.y*camera.y);
+      highp vec2 away = foreground.xy*near/(reach*camera.z)-center;
       float r = length((away-vec2(0.0,-11.0))/vec2(25.0,30.0));
       if (r < 0.78 || (r < 1.0 && mod(floor(pixel.x)+floor(pixel.y),2.0)<1.0)) discard;
     }
@@ -133,7 +133,7 @@ local shader = [[
     // a/0/6/0 record 0 sets a near plane of 1 and a far plane of 1024.
     // Overlay 21 0x021a01d8 fills the fog table in steps of four.
     if (fogRange.y > 0.0) {
-      float depth = 32767.0*1024.0/1023.0*(1.0-1.0/max(1.0,haze));
+      highp float depth = 32767.0*1024.0/1023.0*(1.0-1.0/max(1.0,haze));
       float entry = clamp((depth-fogRange.x)/fogRange.y-1.0, 0.0, 31.0);
       c.rgb = mix(c.rgb, fogColor, entry*4.0/128.0);
     }

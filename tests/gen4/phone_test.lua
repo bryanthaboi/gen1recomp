@@ -372,7 +372,7 @@ do
     Menu.drawLower(r.game)
     check(drawn>quiet+12,"the lower screen names the caller")
   end
-  -- The caller's window covers no icon or caption, with RECOMP or without.
+  -- The caller's window covers no icon or caption.
   local function window(menu)
     local x,y,x2,y2
     local draw=Menu.drawCaller
@@ -396,7 +396,7 @@ do
     for _,dual in ipairs({true,false}) do
       r.game.dualScreen=dual
       local menu=Menu.new(r.game)
-      check(menu.icons[4] and menu.icons[8],"the menu has the Pokégear and RECOMP")
+      check(menu.icons[4] and menu.icons[8],"the menu has the Pokégear and EXIT")
       local x=window(menu)
       check(x>=144,"the window is beside the buttons")
     end

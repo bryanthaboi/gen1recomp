@@ -126,7 +126,7 @@ function Opening:draw(stage,seconds,gender,minccino,friend,releaseTime,drawMincc
     self.title = self.title or Title.new(self.cart, self.version)
     local tick = math.floor(seconds*60+1e-6)
     local cry = stage=="cry"
-    self.title:draw(tick,screen,cry,not cry and self.resumeAt)
+    self.title:draw(tick,screen,cry,not cry and self.resumeAt,game)
     if not cry and tick>=Opening.titleFade*60 then
       overlay(brightness(tick-Opening.titleFade*60,2)-1)
     elseif cry and tick>=self.cryTicks then

@@ -50,6 +50,7 @@ local function portRows(self,rows)
         return true
       end
     elseif id=="zoom" then
+      row.value = function() return Strings(require("src.core.ds.Zoom").label(options)) end
       row.step = function(_,dir)
         Preferences.zoom(options,dir,true)
         return true
@@ -82,6 +83,15 @@ local function portRows(self,rows)
       return true
     end,
   },"videoMode")
+  list[#list+1]={
+    id="highResModels", label=Strings("High Res Models"),
+    value=function() return options.highResModels == true and Strings("ON") or Strings("OFF") end,
+    step=function()
+      options.highResModels = options.highResModels ~= true
+      skin.applyDisplay(game)
+      return true
+    end,
+  }
   return list
 end
 
@@ -103,7 +113,7 @@ function Recomp.new(game,options,skin)
   local root=OptionsMenu.new(host,{adaptRows=function(list) return DSScreens.optionRows(game,portRows(self,list)) end})
   root.title=skin.title(game)
   skin.finish(game,self,root.view)
-  DSScreens.addRows(game,root.view,skin.extra(game),function() skin.leave(game) end)
+  DSScreens.addRows(game,root.view,skin.extra(game),function(after) skin.leave(game,after) end)
   self:push(root)
   return self
 end

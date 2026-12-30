@@ -118,7 +118,7 @@ function Stage:draw(people)
   local g, show, game = love.graphics, self.show, self.game
   local t = self.target
   self.eye = {t[1], t[2]+CAMERA.distance*BACK[2], t[3]+CAMERA.distance*BACK[3]}
-  if not self.shader then self.shader, self.targets, self.edges = Shading.new(g, shader) end
+  Shading.prepare(g, self, shader, game)
   local program, list, clear = self.shader, {}, {}
   local function add(one, parts)
     if one.visible and visible(self, parts, one.x, one.y, one.z, one.scale) then list[#list+1] = {one=one, parts=parts} end
@@ -135,7 +135,7 @@ function Stage:draw(people)
     g.setCanvas(self.targets)
     g.clear(0,0,0,0,0,1)
   else
-    g.setCanvas({game.canvas, depth=true})
+    g.setCanvas({game.canvas, depthstencil=game.depth})
     g.clear(CLEAR,CLEAR,CLEAR,1,0,1)
   end
   g.translate(256,192)
@@ -220,12 +220,7 @@ end
 function Stage:release()
   for _, parts in pairs(self.files) do LegendModel.release(parts) end
   self.files = {}
-  if self.targets then
-    self.edges:release()
-    for _, canvas in ipairs(self.targets) do canvas:release() end
-  end
-  if self.shader then self.shader:release() end
-  self.shader, self.targets, self.edges = nil, nil, nil
+  Shading.release(self)
 end
 
 return Stage

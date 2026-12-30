@@ -6,7 +6,7 @@ return function(game)
   p.map,p.x,p.z,p.dir=33,661,403,"left"
   p.starter,p.level,p.delivered,p.eggReturned=155,5,true,true
   game.strict,game.title,game.player,game.speedOverride=true,nil,p,1
-  game.options.zoom,game.options.dualScreen=0,false
+  game.options.heartgoldZoom,game.options.dualScreen=0,false
   game:applyOptions()
   game:place()
   p.shoes,p.run=false,false

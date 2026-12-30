@@ -774,6 +774,8 @@ local function collWalkable(coll)
   return coll ~= 0x07 and coll ~= 0xff and coll ~= 0x29
 end
 
+Collision.walkableCollision = collWalkable
+
 local function connectionTarget(game, fromX, fromY, dir)
   local mapDef = Collision._mapDef
   if not mapDef or not mapDef.connections then return end

@@ -364,6 +364,7 @@ end
 
 -- transparent: the world pass shows through (UI pass draws overlays only)
 function Renderer:beginFrame(transparent)
+  self.tapView = nil
   self.uiOpaque = not transparent
   self.worldActive = false
   self.uprightActive = false
@@ -1261,6 +1262,8 @@ function Renderer:endFrame(zones, worldZones, frameOpts)
     local projected =
       Tilt.active() and self:drawTiltedWorld(worldZones or zones, sx, sy, wox, woy,
                                              present, vux, vuy, vuw, vuh)
+    self.tapView = require("src.render.TapView").capture(
+      R, wox, woy, sx, sy, wvw, wvh, projected)
     if not projected then
       if worldZones then
         blit(self.worldCanvas, sx, sy, worldZones, sx, sy, wox, woy, vux, vuy, vuw, vuh)

@@ -6,6 +6,7 @@ local Text = require("src.core.game5.Text")
 local Cells = require("src.import.gen5.Cells")
 local Animation = require("src.import.gen5.Animation")
 local DSScreens = require("src.mods.DSScreens")
+local Strings = require("src.core.Strings")
 local Ready = require("src.core.game5.menu.Ready")
 local Gear = require("src.core.game5.menu.Gear")
 local Menu = {}
@@ -119,22 +120,26 @@ function Menu:customize(game)
     items[#items+1]={id=names[id],place=id,label=id==4 and game.player.name or text(self)[id],
       onSelect=function() self:choose(game,action[id]) end}
   end
-  items[#items+1]={id="recomp",place=8,label="RECOMP",onSelect=function() game:openRecomp() end}
+  items[#items+1]={id="exit",place=8,label=Strings("EXIT"),onSelect=function() self:choose(game,8) end}
   local kept,extra=DSScreens.startRows(game,items)
   self.extra=extra
   if kept==items then return end
-  self.captions,self.selects,self.hidden={},{},not extra[1]
-  local list={}
+  self.captions,self.selects,self.hidden={},{},true
+  local list,options={},not extra[1]
   for _,item in ipairs(kept) do
     if item.place==8 then self.hidden=false
     else list[#list+1]=item.place end
+    options=options or item.id=="options"
     self.captions[item.place]=item.label
     self.selects[item.place==8 and 8 or action[item.place]]=item.onSelect
   end
+  if not options then list[#list+1]=6 end
   list.screen=layouts[math.max(4,#list)].screen
   self.layout=list
   if self.lastSlot and not list[self.lastSlot] then self.lastSlot=nil end
-  if not self:focus(self.choice) and not (list[1] and self:focus(action[list[1]])) then self:focus(8) end
+  if not self:focus(self.choice) and not (list[1] and self:focus(action[list[1]])) then
+    if self.hidden then self.slot,self.choice=1,nil else self:focus(8) end
+  end
 end
 
 function Menu:choose(game,choice)
@@ -290,8 +295,7 @@ function Menu:draw(p,time,passive)
   if not passive then
     self.buttons=self.buttons or require("src.core.game5.menu.Buttons").new(self.cart,self.font)
     if not self.hidden then
-      self.buttons:draw(self.captions and self.captions[8] or "RECOMP",0,168,88,not bare and self.choice==8)
-      self.small:draw("Select",95,174,white)
+      self.buttons:draw(self.captions and self.captions[8] or Strings("EXIT"),0,168,88,not bare and self.choice==8)
     end
     if p.ready then self.buttons:draw("Y",136,168,48,false) end
     self.close(224,168)

@@ -18,7 +18,8 @@ return function(game)
   math.randomseed(1)
   local U = dofile("tests/drivers/util.lua")
   local options = gen == 5 and game.host or game.options
-  options.pipelines, options.tilt, options.zoom, options.performance = {}, 0, 0, "high"
+  local zoomKey = require("src.core.ds.Zoom").key()
+  options.pipelines, options.tilt, options[zoomKey], options.performance = {}, 0, 0, "high"
   local places, place, free
   if gen == 4 then
     local Profile = require("src.core.game4.Profile")
@@ -74,7 +75,7 @@ return function(game)
     settle()
     free()
     for _ = 1, math.abs(zoom) do game:keypressed(zoom < 0 and "-" or "=") free() end
-    check(options.zoom == zoom, name .. " zoom " .. Zoom.offsetLabel(options.zoom))
+    check(options[zoomKey] == zoom, name .. " zoom " .. Zoom.offsetLabel(options[zoomKey]))
     for level = 0, 3 do
       check(Tilt.level == level and (options.tilt or 0) == level, name .. " tilt " .. Tilt.levelLabel())
       if movie then
@@ -93,7 +94,7 @@ return function(game)
       settle()
     end
     check(Tilt.level == 0 and Tilt.angle == 0, name .. " wraps to off")
-    while options.zoom ~= 0 do free() game:keypressed(zoom < 0 and "=" or "-") end
+    while options[zoomKey] ~= 0 do free() game:keypressed(zoom < 0 and "=" or "-") end
   end
   love.event.quit(failed == 0 and 0 or 1)
 end

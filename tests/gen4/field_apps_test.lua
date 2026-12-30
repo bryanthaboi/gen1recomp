@@ -237,7 +237,7 @@ if rom and rom~="" then
   game={cart=cart,player=p,hud={message=noop,yesNo=noop},effect=noop,
     dialogue=require("src.core.game4.Dialogue").new(cart),font=require("src.core.game4.Font").new(cart)}
   menu=FieldMenu.new(game)
-  T.eq(#menu.icons,8,"seven cartridge applications and Recomp")
+  T.eq(#menu.icons,8,"seven cartridge applications and EXIT")
   menu.cursor=5
   menu:action(game,"z")
   T.check(game.pc and getmetatable(game.pc).drawUpper and not menu.panel,"the Trainer Card covers the menu")
@@ -288,15 +288,29 @@ if rom and rom~="" then
   T.eq(menu.panel.picked,"phone","with the card of the last time")
   menu:action(game,"x")
   game.dualScreen=false
+  local asked,restarted
+  local say,before=game.say,game.menu
+  game.say=function(self,text,after,prompt) asked={text,after,prompt} end
+  game.restart=function(_,title) restarted=title end
+  game.menu=menu
+  T.eq(menu.icons[8].caption,"EXIT","the caption of the cartridge")
   menu:pointer(game,124,162)
-  T.eq(menu.recomp:top().view[1].id,"group.speed","RECOMP opens the options")
+  T.check(asked[1]=="RETURN TO MAIN\nMENU?" and asked[3] and game.no,"EXIT asks as in the older games, on NO")
+  T.check(not game.menu and not restarted,"and does nothing yet")
+  asked[2](false)
+  T.check(game.menu and not restarted,"NO goes back to the menu")
+  asked[2](true)
+  T.eq(restarted,true,"YES goes to the title screen")
+  game.say,game.restart,game.no,game.menu=say,nil,nil,before
+  menu:pointer(game,124,122)
+  T.eq(menu.recomp:top().view[1].id,"group.speed","Options opens the settings")
   menu:draw(game)
   menu:action(game,"z")
   menu:draw(game)
   menu:action(game,"x")
   menu:action(game,"x")
   for _=1,14 do menu:update(1/60) end
-  T.check(not menu.recomp,"return from Recomp")
+  T.check(not menu.recomp,"return from Options")
   menu:draw(game)
   p.gearCard=2
   for _,slot in ipairs({1,2,3,4,5,6}) do

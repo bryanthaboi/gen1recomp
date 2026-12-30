@@ -120,12 +120,12 @@ p.dex,p.starter,p.bag,p.gear,p.trainerCard,p.canSave,p.optionsButton=true,155,tr
 game.options=game.options or require("src.core.SaveData").defaultOptions()
 local FieldMenu=require("src.core.game4.FieldMenu")
 game.menu=FieldMenu.new(game)
-T.check(not game.menu.icons[7],"a removed row loses its button")
+T.check(game.menu.icons[7],"Options stays while a mod row is on its page")
 T.eq(game.menu.icons[2].caption,"TEAM","a renamed row")
-game.menu.cursor=8
+game.menu.cursor=7
 game.menu:action(game,"z")
 local page=game.menu.recomp:top()
-T.eq(page.view[1].label,"QUESTS","a mod row heads the RECOMP page")
+T.eq(page.view[1].label,"QUESTS","a mod row heads the Options page")
 local seen={}
 for _,row in ipairs(page.view) do seen[row.id or row.label]=row end
 T.check(not seen.controls and seen["probe.row"],"options rows are removed and added")
@@ -135,7 +135,16 @@ T.check(probe.stepped[1]==game and probe.stepped[2]==1,"and its step too")
 page.index=1
 game.menu:action(game,"z")
 T.check(called and not game.menu,"choosing the row closes the menu and calls the mod")
+probe.force["ui.start_menu.items"]=function(nextLink,gm,items)
+  items=nextLink(gm,items)
+  for i=#items,1,-1 do if items[i].id=="options" then table.remove(items,i) end end
+  return items
+end
+T.check(not FieldMenu.new(game).icons[7],"a removed row loses its button")
 probe.force["ui.start_menu.items"]=function() return "bad" end
+p.optionsButton=nil
+T.check(FieldMenu.new(game).icons[7],"Options is there before the story gives it")
+p.optionsButton=true
 T.check(FieldMenu.new(game).icons[7],"an invalid answer keeps the vanilla rows")
 probe.force["ui.start_menu.items"]=function(nextLink,gm,items)
   for _,item in ipairs(items) do

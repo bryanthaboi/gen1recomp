@@ -37,7 +37,7 @@ return function(game)
     local Profile = require("src.core.game4.Profile")
     game.title = nil
     game.world.random = function() return 100 end
-    game.options.zoom = 0
+    game.options.heartgoldZoom = 0
     places = { town = { 60, 694, 398 }, lab = { 61, 7, 10 }, rain = { 60, 694, 398, weather = 2 },
       wipe = { 60, 694, 398, battle = 380 }, trainer = { 60, 694, 398, trainer = 2 } }
     local Trainer = require("src.core.game4.battle.Trainer")

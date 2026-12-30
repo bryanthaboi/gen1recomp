@@ -176,6 +176,18 @@ a flagged file on [VirusTotal](https://www.virustotal.com).
 
 ## Controls
 
+In Generations 1–3, tap or left-click the map to walk. Tap a person or
+sign to approach and interact, a doorway or exit mat to go through, or
+your character to press **A**. A white frame marks the destination and a
+gold frame marks an interaction or exit. Tap again to change direction.
+Tap beyond a one-way ledge to jump down and keep walking. If the destination
+is unreachable, your character stays on the near side of the ledge.
+A button press, dialogue, menu or battle ends the walk.
+
+**Options → Tap to Move** controls both touch and mouse movement across
+Generations 1–3. It defaults to **On**. Turning it off leaves the on-screen
+pad available. You can also change it in the launcher's **Game Options**.
+
 | Action | Keyboard          | Controller         |
 | ------ | ----------------- | ------------------ |
 | Move   | Arrow keys / WASD | D-pad / left stick |

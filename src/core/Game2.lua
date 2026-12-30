@@ -34,6 +34,8 @@ local MapNameSign = require("src.world.gen2.MapNameSign")
 -- other engine file, so a call site here is the same call site Gen 1 has.
 local ModRuntime = require("src.mods.Runtime")
 local GameViewport = require("src.render.GameViewport")
+local TapWalk = require("src.world.TapWalk")
+local TapView = require("src.render.TapView")
 local Playfield = require("src.render.Playfield")
 -- Only for the mod-supplied save migrations and the mods-changed report, which
 -- are keyed off save.meta and know nothing about a generation; Gold's own save
@@ -1327,6 +1329,7 @@ function Game2:load(opts)
     -- the queue alongside it.
     self.autoInput:step(self.input)
     self.input:step()
+    if self.tapWalk then TapWalk.update(self) end
     -- UpdateJoypad's soft reset (home/joypad.asm:99-102) is `and PAD_BUTTONS /
     -- cp PAD_BUTTONS`, so the d-pad is masked off and the chord fires at once.
     if self.input.isDown and self.input:isDown("a") and self.input:isDown("b")
@@ -1879,7 +1882,9 @@ end
 function Game2:draw()
   GameViewport.begin(2)
   GameViewport.setTarget()
+  self.tapView = nil
   self:drawViewportFrame()
+  TapView.draw(self)
   GameViewport.finish(self)
   -- OS-window chrome: draw after companion composition so viewport layouts
   -- neither shrink nor cover the touch pad.
@@ -2428,7 +2433,7 @@ end
 --
 -- Everything a subscriber costs -- the per-pointer records in self.modPointers,
 -- the payload tables -- is behind wantsHook, so a mod-free boot allocates
--- nothing here.
+-- no mod pointer records here.
 
 -- coordinates are LOVE window units, the same space render.hud's viewport is in
 function Game2:pointerEvent(phase, source, id, x, y, dx, dy, pressure, button)
@@ -2442,13 +2447,8 @@ end
 
 function Game2:touchpressed(id, x, y, dx, dy, pressure)
   if TouchControls:touchpressed(id, x, y) then return end
-  if not ModRuntime.wantsHook("input.pointer") then return end
-  -- POKEPORT_TOUCH routes the mouse through here as a stand-in finger under the
-  -- id "mouse" (see main.lua); mods still see its true source
   local source = id == "mouse" and "mouse" or "touch"
-  self.modPointers = self.modPointers or {}
-  self.modPointers[id] = { source = source, x = x, y = y, pressure = pressure }
-  self:pointerEvent("pressed", source, id, x, y, dx, dy, pressure)
+  TapWalk.press(self, 2, source, id, x, y, dx, dy, pressure)
 end
 
 function Game2:touchmoved(id, x, y, dx, dy, pressure)
@@ -2478,23 +2478,11 @@ function Game2:touchreleased(id, x, y, dx, dy, pressure)
   end
 end
 
--- A real mouse without POKEPORT_TOUCH.  Gameplay itself has no mouse verbs, so
--- the pointer hook is the only consumer and everything is behind the wantsHook
--- gate.  A synthesized istouch twin is dropped unconditionally: the same
--- contact already arrived through touchpressed, and forwarding both would fire
--- a mobile touch twice.
+-- Drop the synthetic mouse twin. Touch already went through the pad,
+-- mod hooks and field hit test.
 function Game2:mousepressed(x, y, button, istouch)
   if istouch then return end
-  if not ModRuntime.wantsHook("input.pointer") then return end
-  self.modPointers = self.modPointers or {}
-  local p = self.modPointers.mouse
-  if p then
-    p.held, p.x, p.y = (p.held or 1) + 1, x, y
-  else
-    self.modPointers.mouse = { source = "mouse", x = x, y = y,
-                               held = 1, button = button }
-  end
-  self:pointerEvent("pressed", "mouse", "mouse", x, y, 0, 0, nil, button)
+  TapWalk.press(self, 2, "mouse", "mouse", x, y, 0, 0, nil, button)
 end
 
 -- hover moves are delivered too (button = nil); only pressed pointers are
@@ -2523,7 +2511,8 @@ end
 -- "cancelled" instead of leaving subscribers waiting on a "released" that can
 -- never arrive.  Cleared even when the subscriber is already gone, so no stale
 -- record outlives its mod.
-function Game2:cancelPointers()
+function Game2:cancelPointers(keepWalk)
+  if not keepWalk then self.tapWalk = nil end
   local pointers = self.modPointers
   if not pointers then return end
   self.modPointers = nil
@@ -2545,7 +2534,7 @@ function Game2:focus(f)
   Input:reset()
   TouchControls:reset()
   if f then Input:reconcile() else require("src.core.DeferredWrite").flush("options") end
-  self:cancelPointers()
+  self:cancelPointers(TapWalk.keepOnFocus(f))
 end
 
 function Game2:visible(v)
@@ -2814,6 +2803,7 @@ end
 -- Same rule as Gen1: only release known GPU owners -- never fan out
 -- arbitrary field:release() (shared modules use :release as a handle API).
 function Game2:reset()
+  self.tapWalk, self.tapView = nil, nil
   require("src.core.DeferredWrite").flush("options")
   if self.stack and self.stack.clear then
     pcall(function() self.stack:clear() end)

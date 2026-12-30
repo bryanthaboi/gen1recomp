@@ -64,7 +64,7 @@ for _,size in ipairs({{360,800},{800,360}}) do
   end
 end
 game.mode="menu"
-game:openRecomp()
+game.menu.recomp=require("src.core.game5.Recomp").new(game)
 touch(216,192+180)
 T.eq(game.menu.recomp,nil,"Back closes settings")
 local calls=0

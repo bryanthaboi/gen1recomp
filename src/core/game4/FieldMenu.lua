@@ -20,6 +20,7 @@ local Registered = require("src.core.game4.field.Registered")
 local Saving = require("src.core.game4.field.Saving")
 local Inventory = require("src.core.game4.Inventory")
 local DSScreens = require("src.mods.DSScreens")
+local Strings = require("src.core.Strings")
 local Menu = {}
 local Sound = require("src.core.game4.field.Sound")
 Menu.__index = Menu
@@ -32,8 +33,8 @@ local label = {color={1,1,1},shadow={0.42,0.42,0.42},align="center"}
 -- By button. Its place is the same number, except in the Bug-Catching Contest
 -- and in the Safari Zone, whose own module this gives.
 local function visit(p) return Safari.layout(p) and Safari or Contest.layout(p) and Contest or nil end
-local captions = {0,1,2,14,3,4,5,[Contest.retire]=8}
-local icons = {18,21,24,30,33,36,39,39,[Contest.retire]=42}
+local captions = {0,1,2,14,3,4,5,6,[Contest.retire]=8}
+local icons = {18,21,24,30,33,36,39,42,[Contest.retire]=42}
 local function position(slot,contest)
   if contest and slot==8 then return contest.x or 200, contest.y or 30 end
   return slot <= 4 and 24 or 104, 22 + (slot-1)%4 * 40
@@ -49,7 +50,7 @@ local function iconFor(game,slot)
   local p=game.player
   local first=slot==3 and p.sprite==Actors.female and 27 or icons[slot]
   return {
-    slot=slot,caption=slot==8 and "RECOMP" or game.dialogue:message(196,captions[slot],p.name),
+    slot=slot,caption=game.dialogue:message(196,captions[slot],p.name),
     Art.cell(game.cart,path,first,16,0,14,0),Art.cell(game.cart,path,first,16,0,14,1),
   }
 end
@@ -79,7 +80,7 @@ function Menu.new(game)
   local p, cart = game.player, game.cart
   local self = setmetatable({icons={}, cursor=game.lastSelection or 1,
     bg=Art.screen(cart,path,8,9,7,{opaque=true}), buttons={}, time=0},Menu)
-  local available = {p.dex,p.starter,p.bag,p.gear,p.trainerCard,p.canSave,p.optionsButton,true,true}
+  local available = {p.dex,p.starter,p.bag,p.gear,p.trainerCard,p.canSave,true,true,true}
   self.contest=visit(p)
   local layout=self.contest and self.contest.layout(p)
   for place=1,8 do
@@ -100,7 +101,7 @@ function Menu.new(game)
   return self
 end
 
-local names={"dex","party","bag","gear","trainerCard","save","options","recomp"}
+local names={"dex","party","bag","gear","trainerCard","save","options","exit"}
 function Menu:customize(game)
   if not DSScreens.wantsStartRows(game) then return end
   local items={}
@@ -120,7 +121,11 @@ function Menu:customize(game)
     icons[item.place].caption=item.label
     self.icons[item.place],self.selects[item.place]=icons[item.place],item.onSelect
   end
-  if extra[1] then self.icons[8]=self.icons[8] or icons[8] end
+  if extra[1] then
+    for place,icon in pairs(icons) do
+      if icon.slot==7 then self.icons[place]=icon end
+    end
+  end
   if not self.icons[self.cursor] then
     self.cursor=0
     for i=1,8 do if self.icons[i] then self.cursor=i; break end end
@@ -179,7 +184,13 @@ function Menu:choose(game,place)
       game.menu = nil
       if result.why then game:unsaved(result.why,result.wait) end
     end)
-  elseif slot == 7 or slot == 8 then self.recomp = require("src.core.game4.Recomp").new(game)
+  elseif slot == 7 then self.recomp = require("src.core.game4.Recomp").new(game)
+  elseif slot == 8 then
+    game.menu = nil
+    game:say(Strings("RETURN TO MAIN\nMENU?"),function(yes)
+      if yes then game:restart(true) else game.menu = Menu.new(game) end
+    end,true)
+    game.no = true
   elseif slot == 5 then require("src.core.game4.TrainerCard").open(game)
   else
     self.panel = apps[slot].new(game.cart,game.player,function()
@@ -367,22 +378,10 @@ function Menu:draw(game)
     translucent(self.dim or open and not active)
     self:drawIcon(game,slot,x,y-dy,active)
     translucent(false)
-    if slot==8 then
-      -- A small plus distinguishes the port's wrench from Options.
-      local bx,by=x+28,y+12-dy
-      g.setColor(41/255,90/255,148/255)
-      g.rectangle("fill",bx+1,by,9,11)
-      g.rectangle("fill",bx,by+1,11,9)
-      g.setColor(49/255,132/255,222/255)
-      g.rectangle("fill",bx+1,by+1,9,9)
-      g.setColor(1,1,1)
-      g.rectangle("fill",bx+2,by+4,7,3)
-      g.rectangle("fill",bx+4,by+2,3,7)
-    end
     font:draw(icon.caption,x+20,y+26,label)
   end
   if self.contest then self.contest.draw(self,game) end
-  -- RECOMP takes the place beside the Pokégear. The window then goes to the
+  -- EXIT takes the place beside the Pokégear. The window then goes to the
   -- top right corner, where it is on the map too.
   if self.icons[8] and not self.contest then Menu.drawCaller(game,nil,1) else Menu.drawCaller(game,11,19) end
 end
@@ -436,8 +435,9 @@ local function lower(game)
     menu=Menu.new(game)
     if not gear and not menu.places then menu.icons[4]=nil end
     menu.cursor,menu.lower,menu.mask=nil,p,mask
-    -- Reserve the extra RECOMP icon for the explicitly opened menu.
+    -- EXIT is only in the explicitly opened menu.
     menu.icons[8]=nil
+    if not p.optionsButton then menu.icons[7]=nil end
     menu.check,menu.talk=game.dialogue:message(196,18),game.dialogue:message(196,17)
     menu.nextLabel,menu.rod=game.dialogue:message(196,23),game.dialogue:message(196,22)
     game.lowerMenu=menu

@@ -244,8 +244,8 @@ the signature.
 
 ## Settings
 
-Press **Esc** or **Start** in the field and choose **Options**. **RECOMP**
-opens the same screen, also before the story gives you Options. It has the
+Press **Esc** or **Start** in the field and choose **Options**, which is
+there from the start. **Exit** below it returns to the title screen without saving. It has the
 groups of the other games, with HeartGold's own settings among them. A change
 applies at once.
 
@@ -260,8 +260,13 @@ applies at once.
 - **Battle Options** has the battle scene and style, **Audio** the sound
   mode, **Graphics** the frame type and **Video** the screens. **Button
   Mode** is below the groups.
-- **Controls** and **Performance** are as in the other games. Tilt, zoom, speed and bindings are shared across
-  games.
+- **Graphics → High Res Models** adapts 3D rendering to the physical pixels
+  occupied by each screen as you resize the window or go fullscreen. A single
+  screen on a 4K display renders at 2880×2160. Smaller views keep at least
+  1024×768 per screen. This uses more GPU memory and processing time.
+  The setting is shared across DS games and defaults to off (512×384).
+- **Controls** and **Performance** are as in the other games. Tilt, speed and bindings are shared across
+  games. Zoom is shared with SoulSilver only.
 
 For sound, open the gear beside **HeartGold** in the launcher and choose **Game
 Options**. **Music Vol** controls the score and reward jingles. **SFX Vol**
@@ -534,7 +539,7 @@ Numbers and rules:
 
 Picture and sound:
 
-- Some places on a single screen, and the cursors for the keys, are the port's own. So are RECOMP,
+- Some places on a single screen, and the cursors for the keys, are the port's own. So are
   the notices at closed ways and the messages about saves.
 - Light and outlines follow the DS's whole numbers at the field's normal size. The color that
   shines through an outline comes from the pixel beside it, not from what the DS drew below it, and
