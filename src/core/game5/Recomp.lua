@@ -190,6 +190,7 @@ end
 function Recomp.drawTop(menu)
   local game,p=menu.game,menu:top()
   local row=p.view and p.view[p.index]
+  if type(row)~="table" then row=nil end
   game.options:drawTop(game.time,row and row.help,row and row.id=="textSpeed" and row.get() or nil)
 end
 

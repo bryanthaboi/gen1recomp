@@ -32,8 +32,8 @@ too.
    **YES** they are in your PC Boxes and **no longer in the older adventure**.
    They can't go back.
 
-Both adventures are saved right away. If either save fails, both stay as they
-were. The ones you did not catch never leave.
+Both adventures are saved right away. If the older one can't be written, the
+newer one is saved again without them. The ones you did not catch never leave.
 
 ## Current limits
 

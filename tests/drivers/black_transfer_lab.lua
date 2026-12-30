@@ -33,7 +33,6 @@ return function(game)
   p.name,p.stage,p.starter,p.trainerId="Hilbert",65,495,3
   p.party,p.badges={game.battle:mon(497,90)},{true,true,true,true,true,true,true,true}
   game.player,game.continue=p,nil
-  require("src.core.game5.Lifecycle").write=function() return true end
   game:scene("field")
   wait(60)
   game:event(require("src.core.game5.Story").warp,{map="zone:381",x=10,y=8,dir="up"})
@@ -95,7 +94,14 @@ return function(game)
   check(p.boxes[1] and p.boxes[1][caught]~=nil,"they are in the Box")
   local left=require("src.core.SaveSerializer").decode(SaveData.readSlotSource("heartgold",slot))
   check(#left.box==7-caught,"and no longer in HeartGold, "..#left.box.." left")
-  SaveData.deleteSlot("heartgold",slot)
+  local Cart4=require("src.import.gen4.Cart")
+  local cart=Cart4.cached("heartgold")
+  local world=require("src.core.game4.World").new(cart)
+  local why=require("src.core.game4.Profile").refusal(world,left,"heartgold")
+  check(why==nil,"HeartGold continues it, "..tostring(why))
+  check(require("src.core.game4.Inventory").count(left,17)==1,"with the held item in the Bag")
+  local kept,_,recovered,err=require("src.core.game5.Persistence").read(game)
+  check(kept and not recovered and kept.boxes[1] and kept.boxes[1][caught],"the written save has them too, "..tostring(err))
   love.event.quit(failed and 1 or 0)
   while true do coroutine.yield() end
 end

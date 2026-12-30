@@ -1,7 +1,6 @@
 -- Poké Transfer, overlay 21 command 0x1c0. Banks 71 and 72 are the texts of the
 -- two consoles; this one plays both parts.
 local Input=require("src.core.Input")
-local Link=require("src.core.game5.global.Link")
 local Postgame=require("src.core.game5.script.Postgame")
 local Services=require("src.core.game5.menu.Services")
 local Slingshot=require("src.core.game5.offline.Slingshot")
@@ -171,7 +170,7 @@ end
 
 -- Answers what member 878 tells apart: 0 and 1 with a catch, 2 without one, 4
 -- for a player who changed their mind. The second value is the score.
-local function run(g)
+local function run(g,write)
   local ok,why=pcall(g.cart.archive,g.cart,"a/1/4/2")
   if not ok then
     g:say((tostring(why):gsub("^.-:%d+: ","")))
@@ -193,19 +192,20 @@ local function run(g)
   end
   local best=Postgame.records and Postgame.records(g.player)[highScore] or 0
   if play.score>best then Postgame.record(g.player,highScore,play.score-best) end
-  local saved,trouble=Transfer.commit(g,from,play.caught,Link.write)
+  local saved,trouble=Transfer.commit(g,from,play.caught,write)
+  if trouble=="twice" then g:say(Strings.get("Neither game could be saved. Please save before you quit.")) end
   if not saved then
-    g:say(words(g,trouble=="space" and 7 or trouble=="write" and 11 or trouble=="changed" and 9 or 21))
+    g:say(words(g,trouble=="space" and 7 or (trouble=="write" or trouble=="twice") and 11 or trouble=="changed" and 9 or 21))
     g:say(words(g,13))
     return 4,0
   end
   return #play.caught==Transfer.size and 1 or 0,play.score
 end
 
-function Lab.run(g)
+function Lab.run(g,write)
   local speaker=g.speaker
   g.speaker="system"
-  local result,score=run(g)
+  local result,score=run(g,write)
   g.speaker=speaker
   return result,score
 end

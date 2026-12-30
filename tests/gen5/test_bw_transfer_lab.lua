@@ -59,6 +59,11 @@ T.eq(mon.otId,1234,"ID No.")
 T.eq(mon.otSecret,4321,"secret ID")
 T.eq(mon.otGender,1,"original Trainer's gender")
 T.eq(mon.item,nil,"no item")
+T.eq(mon.ball,4,"a Ball that Black lacks becomes a Poké Ball")
+mon.ball=25
+local BlackMon=require("src.save_convert.ds.BlackMon")
+local Mon=require("src.save_convert.ds.Mon")
+T.eq(BlackMon.fromRaw(g.battle.data,p,Mon.decode(Mon.encode(assert(BlackMon.toRaw(g.battle.data,p,mon))),5)).ball,25,"a Dream Ball survives an export")
 T.eq(mon.metLocation,0x7531,"arrived through Poké Transfer")
 T.eq(mon.origin,7,"from HeartGold")
 T.eq(mon.ivs[6],6,"individual values")
@@ -84,14 +89,14 @@ T.check(not ok and why=="changed" and Transfer.space(p)==720,"a save that moved 
 bytes=whole
 T.check(Transfer.commit(g,from,two,write),"transferred")
 T.check(p.boxes[1][1].id==19 and p.boxes[1][2].id==92 and p.caught["19"],"in the Boxes and the Pokédex")
-T.check(require("src.core.game5.Profile").valid~=nil and g.battle.data:valid(p.boxes[1][1]),"valid here")
+T.check(g.battle.data:valid(p.boxes[1][1]) and g.battle.data:valid(p.boxes[1][2]),"valid here")
 local left=assert(Serializer.decode(bytes))
 T.eq(#left.box,3,"three stay in HeartGold")
 T.check(left.box[1].species==172 and left.box[2].species==158 and left.box[3].species==16,"the right ones")
 T.eq(left.box[2].pcSlot,2,"in their places")
 T.eq(Bag4.count(left,17),1,"the item is in the older Bag")
 T.eq(#left.party,1,"the party is untouched")
-T.check(require("src.core.game4.SaveCheck")~=nil and left.trainerId==1234,"the rest stays")
+T.eq(left.trainerId,1234,"the rest stays")
 bytes=whole
 local again=assert(Transfer.open(g,source))
 local same=0

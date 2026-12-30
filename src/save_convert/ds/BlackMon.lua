@@ -103,7 +103,7 @@ function BlackMon.fromRaw(data, player, raw)
     metTerrain = raw.terrain ~= 0 and raw.terrain or nil,
     metLevel = raw.metLevel > 0 and raw.metLevel or nil, pokerus = raw.pokerus ~= 0 and raw.pokerus or nil,
     ribbons = Ribbons.read(raw.ribbons), markings = (raw.markings or 0) % 64 > 0 and raw.markings % 64 or nil,
-    ball = Balls.valid(raw.ball) and raw.ball or 4, egg = raw.egg or nil,
+    ball = (Balls.valid(raw.ball) or raw.ball == Balls.dream) and raw.ball or 4, egg = raw.egg or nil,
     shiny = Identity.sparkles(raw.otId, raw.pid) or nil }
   if raw.nicknamed and not raw.egg then record.nickname = nickname end
   if not own then record.otId, record.otSecret, record.otName, record.otGender = owner, secret, ot, raw.otGender end

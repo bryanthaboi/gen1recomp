@@ -59,9 +59,12 @@ end
 
 function Connections.install(C)
   local signal=C[0x13b]
-  -- The lab reads another adventure of this device.
   C[0x13b]=function(s)
-    if s.member==878 then return s:write(s:word(),1) end
+    if s.member==878 then
+      local p=s.g.player
+      s.labSpot={x=p.x,y=p.y,dir=p.dir}
+      return s:write(s:word(),1)
+    end
     signal(s)
   end
   local connected={[0x13b]=C[0x13b],[0x1ba]=C[0x1ba]}
@@ -119,7 +122,16 @@ function Connections.install(C)
     Props.play(s,handle,clip,true)
   end
   C[0x1c0]=function(s)
-    local result,score=require("src.core.game5.offline.TransferLab").run(s.g)
+    local result,score=require("src.core.game5.offline.TransferLab").run(s.g,function(g)
+      local p,spot,mark=g.player,s.labSpot,s:read(0x40c5)
+      local x,y,dir=p.x,p.y,p.dir
+      p.x,p.y,p.dir=spot.x,spot.y,spot.dir
+      s:write(0x40c5,0)
+      local ok=require("src.core.game5.global.Link").write(g)
+      p.x,p.y,p.dir=x,y,dir
+      s:write(0x40c5,mark)
+      return ok
+    end)
     s.transferResult=result
     s.slots[0]=s.g.player.name
     if result<2 then s.limit.committed=true end

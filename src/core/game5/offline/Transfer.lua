@@ -175,8 +175,7 @@ function Transfer.commit(g,from,rows,write)
   local ran,ok=pcall(SaveData.writeSlot,source.version,source.slot,old)
   if not (ran and ok) and SaveData.readSlotSource(source.version,source.slot)==from.bytes then
     undo()
-    write(g)
-    return false,"write"
+    return false,write(g) and "write" or "twice"
   end
   return true,mons
 end
