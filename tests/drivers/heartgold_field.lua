@@ -6,7 +6,7 @@ return function(game)
   game.strict=true
   game.title=nil
   game.world.random=function() return 100 end -- keep Sprout Tower free of wild battles
-  game.options.heartgoldZoom=0
+  game.options.heartgoldZoom,game.options.highResModels,game.options.highResPicked=0,false,true
   game:applyOptions(game.options)
   local at=game.scene.lighting.at
   function game.scene.lighting:at(kind) return at(self,kind,12*3600) end

@@ -2385,6 +2385,10 @@ for _, name in ipairs({ "moves", "items" }) do
 end
 
 R.items.gen2Fields.name = f.opt(f.str)
+for key, field in pairs({
+  heldEffect = f.str, heldParameter = f.num, fieldMenu = f.str, battleMenu = f.str,
+  canSelect = f.any, teaches = f.id("moves"), tmLabel = f.str, tmNumber = f.num,
+}) do R.items.gen2Fields[key] = f.opt(field) end
 local gen2NamelessItems = {
   ITEM_C3 = 0xC3, -- pokegold/constants/item_constants.asm:224
   ITEM_DC = 0xDC, -- pokegold/constants/item_constants.asm:249
@@ -2853,6 +2857,9 @@ R.sprites = {
     -- a POKEMON_SPRITE names the species it follows and the party icon it
     -- borrows its art from
     species = f.opt(f.id("pokemon")), icon = f.opt(f.str),
+    -- a mod's sheet, as in the Gen 1 shape
+    frameWidth = f.opt(f.num), frameHeight = f.opt(f.num),
+    anchorX = f.opt(f.num), anchorY = f.opt(f.num),
     source = f.opt(f.str),
   },
   example = 'mod.content.sprites:register("SPRITE_HERO", { image = "...", frames = 6 })',
@@ -3079,6 +3086,10 @@ R.move_effects = {
     accuracyChecked = f.opt(f.bool),
     missText = f.opt(f.enum{ "didntAffect", "butItFailed", "evadedAttack" }),
     run = f.opt(f.fn),
+    -- the steps of a "full" effect that src/battle/EffectRegistry.lua asks for
+    gate = f.opt(f.fn), chooseDamage = f.opt(f.fn), hitCount = f.opt(f.fn),
+    afterDamage = f.opt(f.fn), onMiss = f.opt(f.fn), neverMiss = f.opt(f.any),
+    charge = f.opt(f.any),
   },
   example = 'mod.content.move_effects:register("DRAIN_PP_EFFECT", { kind = "primary", run = fn })',
   notes = 'A "primary" handler returns its messages as an array. Set '
@@ -3093,6 +3104,8 @@ R.item_effects = {
   fields = {
     use = f.fn,
     needsTarget = f.opt(f.bool), battle = f.opt(f.bool), field = f.opt(f.bool),
+    -- Gen 2: the PACK's own action to run (src/core/gen2/ItemEffects.lua)
+    action = f.opt(f.str),
   },
   example = 'mod.content.item_effects:register("MOON_FLUTE", { use = fn, field = true })',
 }
@@ -3106,6 +3119,8 @@ R.balls = {
     hpFactor = f.opt(f.int(1)), wobbleFactor = f.opt(f.int(1)),
     autoCatch = f.opt(f.bool), flicker = f.opt(f.bool),
     tossAnim = f.opt(f.str), attempt = f.opt(f.fn),
+    -- Gen 2: the rate function of src/battle/gen2/Catching.lua
+    specialty = f.opt(f.any),
   },
   gen3Fields = {
     multiplier = f.opt(f.int(0, 255)), autoCatch = f.opt(f.bool),
@@ -3119,7 +3134,24 @@ R.balls = {
 
 R.rulesets = {
   semantics = "record", target = "rulesets",
-  fields = { name = f.str },
+  fields = { name = f.str, hidden = f.opt(f.any),
+    randMin = f.opt(f.num), randMax = f.opt(f.num),
+    -- the rules of the cart that a set turns on or off
+    badgeBoostReapplyBug = f.opt(f.any),
+    critIgnoresStages = f.opt(f.any),
+    critUsesBaseSpeed = f.opt(f.any),
+    enemyUnlimitedPP = f.opt(f.any),
+    focusEnergyBug = f.opt(f.any),
+    healHpLowByteBug = f.opt(f.any),
+    hyperBeamSkipRechargeOnKO = f.opt(f.any),
+    oneIn256Miss = f.opt(f.any),
+    residualAfterMove = f.opt(f.any),
+    statCapRollbackBug = f.opt(f.any),
+    statusPenaltyIsBaked = f.opt(f.any),
+    substituteZeroHpBug = f.opt(f.any),
+    toxicFlagSurvivesCure = f.opt(f.any),
+    zeroDamageMiss = f.opt(f.any),
+  },
   example = 'mod.content.rulesets:register("no_crits", { name = "no crits", critRate = 0 })',
 }
 

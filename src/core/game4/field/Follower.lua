@@ -8,6 +8,7 @@ local Aprijuice = require("src.core.game4.Aprijuice")
 local Actors = require("src.core.game4.Actors")
 local Forms = require("src.core.game4.Forms")
 local Maps = require("src.core.game4.Maps")
+local Species = require("src.core.game4.Species")
 local Stats = require("src.core.game4.pokeathlon.Stats")
 local Roster = require("src.core.game4.battle.Roster")
 local bit = require("bit")
@@ -164,7 +165,7 @@ local function situation(game, mon)
     item=pockets[Inventory.pocket(mon.item)] or 8,
     nature=natureGroup[mon.nature], gender=(gender==1 or gender=="female" or gender==2) and 2 or 1,
     primary=types[personal:byte(7)], secondary=types[personal:byte(8)],
-    attr=game.cart:member("a/2/3/1",0):byte(mon.species), leaves=mon.shinyLeaves or 0,
+    attr=game.cart:member("a/2/3/1",0):byte(Species.base(mon.species)), leaves=mon.shinyLeaves or 0,
     nearby=min(5,nearby), hidden=min(4,hidden), tile=tile, encounter=ground[tile] and 1 or 2,
     weather=weather(game), talent=talent(game,mon),
     facing=facing[f.dir], time=hour<4 and 5 or hour<10 and 1 or hour<17 and 2 or hour<20 and 3 or 4,

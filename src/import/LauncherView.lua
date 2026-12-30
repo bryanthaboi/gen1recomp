@@ -2449,9 +2449,6 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
     or imp.baseRoms and imp.baseRoms[version] and Strings("ROM FOUND")
     or locked and Strings("COMING SOON") or Strings("ROM REQUIRED")
   local statusColor = ready and PAL.green or locked and PAL.steel or PAL.yellow
-  if ready and info.developmentLabel then
-    status, statusColor = Strings(info.developmentLabel), PAL.yellow
-  end
   local statusW = Kit.textWidth("micro", status) + 18 * m.s
   local betaW = info and info.beta and math.floor(Kit.textWidth("micro", "BETA") + 18 * m.s) or 0
   local tagsW = statusW + (betaW > 0 and betaW + gap or 0)

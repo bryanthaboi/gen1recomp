@@ -317,12 +317,18 @@ local function push(g,obj,dx,dy)
     g:say(require("src.core.game5.field.Moves").line(g,11,g.fieldMove or Services.user(p,70)))
     return
   end
-  if g.field:objectAt(p,x,y) then return end
-  local tile=g.field:tile(p,x,y)
-  local emptyHole=tile=="wall" and g.field:attribute(p,x,y)==29
-  if tile~="floor" and not emptyHole then return end
+  local size=g.field.solids[obj.model]
+  local sinks=true
+  for cy=y-size.depth+1,y do
+    for cx=x,x+size.width-1 do
+      local tile=not g.field:covers(obj,cx,cy) and g.field:tile(p,cx,cy)
+      local hole=g.field:attribute(p,cx,cy)==29 and not g.field:filled(p,cx,cy)
+      if tile and tile~="floor" and not (hole and not g.field:objectAt(p,cx,cy)) then return end
+      sinks=sinks and hole
+    end
+  end
   local change=object(g,obj)
-  change.x,change.y,change.sunk=x,y,emptyHole
+  change.x,change.y,change.sunk=x,y,sinks
   DSWorld.boulder(g,obj.id,x,y)
 end
 

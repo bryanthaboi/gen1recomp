@@ -4,6 +4,7 @@ local Maps = require("src.core.game4.Maps")
 local Rng = require("src.core.game4.Rng")
 local SaveData = require("src.core.SaveData")
 local SaveSerializer = require("src.core.SaveSerializer")
+local Species = require("src.core.game4.Species")
 local Travel = require("src.core.game4.field.Travel")
 local Profile = {}
 
@@ -21,7 +22,7 @@ local function finite(x) return type(x)=="number" and x>-math.huge and x<math.hu
 
 -- What a record needs in the party, a Box or the Day Care.
 local function known(mon)
-  if type(mon)~="table" or not integer(mon.species,1,493) or not integer(mon.level,1,100)
+  if type(mon)~="table" or not Species.known(mon.species) or not integer(mon.level,1,100)
       or type(mon.moves)~="table"
       or mon.experience~=nil and type(mon.experience)~="number" then return false end
   for _,id in ipairs(mon.moves) do if not integer(id,1,467) then return false end end
@@ -31,6 +32,7 @@ end
 -- ------- the fields of a save
 
 local function whole(min,max) return function(v) return integer(v,min,max) end end
+local function pictured(v) return v==0 or Species.known(v) end
 local function typed(kind) return function(v) return type(v)==kind end end
 
 -- Up to max values without a gap.
@@ -52,6 +54,19 @@ local function keyed(min,max,item)
     for key,entry in pairs(v) do
       local id=type(key)=="string" and tonumber(key)
       if not id or tostring(id)~=key or not integer(id,min,max) or not item(entry) then return false end
+    end
+    return true
+  end
+end
+
+-- By species. A mod's stay when the mod is off.
+local function bySpecies(item)
+  local own,added=keyed(1,Species.LAST,item),keyed(Species.FIRST,Species.MAX,item)
+  return function(v)
+    if type(v)~="table" then return false end
+    for key,entry in pairs(v) do
+      local one={[key]=entry}
+      if not own(one) and not added(one) then return false end
     end
     return true
   end
@@ -161,20 +176,20 @@ local fields={
     must="must have a map and a warp number"},
   -- The oldest team first. total also counts those that made room.
   hallOfFame={default={total=0,teams={}},valid=shape({total=whole(0,9999),
-      teams=list(30,shape({mons=list(6,shape({species=whole(1,493),level=whole(1,100)},
+      teams=list(30,shape({mons=list(6,shape({species=Species.known,level=whole(1,100)},
         {form=whole(0,31),pid=natural,otId=whole(0,65535),otSecret=whole(0,65535),nickname=text,ot=text,
           moves=list(4,whole(1,467))}))},{date=text}))}),
     must="must hold a total and up to 30 teams"},
   -- By species, in the order they were first seen. Genders as in Identity.
-  seenGenders={default={},valid=keyed(1,493,list(2,whole(0,1))),must="must list 0 and 1 by species"},
-  seenForms={default={},valid=keyed(1,493,list(28,whole(0,31))),must="must list forms by species"},
+  seenGenders={default={},valid=bySpecies(list(2,whole(0,1))),must="must list 0 and 1 by species"},
+  seenForms={default={},valid=bySpecies(list(28,whole(0,31))),must="must list forms by species"},
   -- Flags of the foreign languages in which each species was caught, and the
   -- personality of the first Spinda met.
-  dexLanguages={default={},valid=keyed(1,493,list(5,whole(0,5))),must="must list languages by species"},
+  dexLanguages={default={},valid=bySpecies(list(5,whole(0,5))),must="must list languages by species"},
   -- What Chatot was taught to say, see Chatot.lua.
   chatot={valid=function(v) return require("src.core.game4.Chatot").valid(v) end,must="must be 1000 bytes in hexadecimal"},
   spinda={valid=whole(0,4294967295),must="must be a personality"},
-  caughtForms={default={},valid=keyed(1,493,list(28,whole(0,31))),must="must list forms by species"},
+  caughtForms={default={},valid=bySpecies(list(28,whole(0,31))),must="must list forms by species"},
   -- The items of the Bag in the player's order. See Inventory.list.
   bagOrder={valid=list(600,whole(1,536)),must="must be a list of items"},
   registered={default={},valid=list(2,whole(1,536)),must="must be a list of up to 2 items"},
@@ -184,7 +199,7 @@ local fields={
   -- kind is 0 to 11 for items 137 to 148. A message is a bank, 0 to 4, its
   -- number and the words that go into it.
   mailbox={default={},valid=list(20,shape({kind=whole(0,11)},{author=text,gender=whole(0,2),otId=whole(0,65535),
-      icons=list(3,shape({species=whole(0,493)},{form=whole(0,31)})),
+      icons=list(3,shape({species=pictured},{form=whole(0,31)})),
       messages=list(3,shape({bank=whole(0,4),number=whole(0,65535)},{words=list(2,whole(0,65535))}))})),
     must="must be a list of up to 20 letters"},
   -- Sayings that people taught the player to use in letters, from 0.
@@ -213,7 +228,7 @@ local fields={
   photos={default={},valid=list(36,shape({map=whole(0,65535),x=whole(0,65535),z=whole(0,65535)},
       {icon=whole(0,9),subject=whole(0,65535),hide=list(2,whole(0,65535)),state=whole(0,3),nick=text,
       year=whole(1970,9999),month=whole(1,12),day=whole(1,31),hour=whole(0,23),min=whole(0,59),
-      mons=list(6,shape({species=whole(0,493)},{form=whole(0,31),shiny=typed("boolean"),gender=whole(0,2)}))})),
+      mons=list(6,shape({species=pictured},{form=whole(0,31),shiny=typed("boolean"),gender=whole(0,2)}))})),
     must="must be a list of up to 36 photos"},
   -- owned counts each seal. A capsule, 1 to 12, has up to 8 with their places.
   seals={default={owned={},capsules={}},valid=shape({owned=keyed(1,80,whole(1,99)),
@@ -245,7 +260,7 @@ local fields={
     must="must hold up to 99999 points and sound records"},
   -- See field/BugContest.lua. The rest of the party is in it meanwhile.
   contest={strict=true,kind="table",valid=shape({balls=whole(0,20),elapsed=whole(0,20),day=whole(0,6),
-      slot=whole(1,6),held=records(5),opponents=list(5,shape({id=whole(0,9),species=whole(1,493),
+      slot=whole(1,6),held=records(5),opponents=list(5,shape({id=whole(0,9),species=Species.known,
         score=whole(0,65535)}))},{national=typed("boolean"),caught=caught,placement=whole(0,3),
       ranking=list(6,whole(0,5)),prize=whole(0,536),score=whole(0,65535)})},
   previousMap={valid=whole(0,65535)},
@@ -271,7 +286,7 @@ local fields={
     must="must hold 0 to 9999 points and records by number"},
   -- The Global Terminal: the Pokémon others hear about, the greeting before a
   -- wireless battle and the home on Geonet.
-  favourite={valid=shape({species=whole(0,493)},{form=whole(0,255),egg=typed("boolean")})},
+  favourite={valid=shape({species=pictured},{form=whole(0,255),egg=typed("boolean")})},
   greeting={valid=shape({bank=whole(0,4),number=whole(0,65535),words=list(2,whole(0,65535))})},
   geonet={valid=shape({country=whole(0,255),region=whole(0,255)})},
   globalTerminal={strict=true,kind="table",
@@ -403,6 +418,29 @@ local function setAside(main, body)
   end
 end
 
+-- As on the other games (SaveData.lua), Pokémon whose mod is off wait in
+-- orphaned.mons and go to the Boxes once their species is back.
+local function reclaim(p)
+  if type(p)~="table" or p.engine~="game4" then return end
+  local waiting=type(p.orphaned)=="table" and type(p.orphaned.mons)=="table" and p.orphaned.mons or {}
+  local out={}
+  for _,records in ipairs({p.party or {},p.box or {},type(p.daycare)=="table" and p.daycare.mons or {}}) do
+    for i=type(records)=="table" and #records or 0,1,-1 do
+      local species=type(records[i])=="table" and records[i].species
+      if integer(species,Species.FIRST,Species.MAX) and not Species.known(species) then
+        out[#out+1]=table.remove(records,i)
+      end
+    end
+  end
+  for _,mon in ipairs(waiting) do
+    if type(p.box)=="table" and #p.box<540 and known(mon) then
+      mon.pcSlot=nil
+      p.box[#p.box+1]=mon
+    else out[#out+1]=mon end
+  end
+  p.orphaned=#out>0 and {mons=out,items=p.orphaned and p.orphaned.items} or nil
+end
+
 local function settle(world, p)
   world:setPlayer(p)
   world:resetObjects(p.map)
@@ -418,6 +456,7 @@ function Profile.open(world, rehearse, version)
   local occupied,spare,damaged=peek(main)
   local refused
   if occupied then
+    reclaim(spare)
     local ran=type(spare)=="table" and pcall(settle,world,spare)
     refused=Profile.refusal(world,spare,ver)
     -- Continuing brings the starter's own record up to date, so look again.
@@ -431,6 +470,7 @@ function Profile.open(world, rehearse, version)
       local ok,save,recovered=pcall(SaveData.load,ver)
       if ok and type(save)=="table" then
         save.options=nil
+        reclaim(save)
         aside(save)
         settle(world,save)
         Profile.prepare(save)

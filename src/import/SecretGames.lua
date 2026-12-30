@@ -9,7 +9,7 @@ SecretGames.EMERALD_RELEASE_AT = 1790856000
 SecretGames.rev = 0
 
 -- Games the launcher leaves out.
-SecretGames.HIDDEN = { soulsilver = true, black = true, white = true }
+SecretGames.HIDDEN = {}
 
 local unlocked, releasedBuild
 

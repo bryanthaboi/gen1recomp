@@ -1,6 +1,7 @@
 -- What the Pokédex knows: its orders, the search, where Pokémon live, their
 -- measures and their forms. Nothing here draws.
 local Binary = require("src.import.gen5.Binary")
+local Species = require("src.core.game4.Species")
 local Data = {}
 Data.__index = Data
 local sorted, areas = "a/2/1/4", "a/1/3/3"
@@ -26,21 +27,28 @@ function Data.new(cart,player)
   return self
 end
 
-function Data:seen(species) return (self.player.seen or {})[tostring(species)]==true or self:caught(species) end
-function Data:caught(species) return (self.player.caught or {})[tostring(species)]==true end
+function Data:seen(species) return (self.player.seen or {})[Species.key(species)]==true or self:caught(species) end
+function Data:caught(species) return (self.player.caught or {})[Species.key(species)]==true end
 
 function Data:order(index)
-  self.lists[index]=self.lists[index] or list(self.cart,self.path,index,2)
+  if not self.lists[index] then
+    local out=list(self.cart,self.path,index,2)
+    -- The National order and those the search sorts by.
+    if index==11 or index>=13 and index<=17 then
+      for _,id in ipairs(Species.list(self.cart)) do if Species.page(id)==id then out[#out+1]=id end end
+    end
+    self.lists[index]=out
+  end
   return self.lists[index]
 end
 
 function Data:measure(name,species)
   self.sizes=self.sizes or {height=list(self.cart,self.path,0,4),weight=list(self.cart,self.path,1,4)}
-  return self.sizes[name][species+1]
+  return self.sizes[name][Species.base(species)+1]
 end
 
 function Data:number(national,species)
-  return national and species or self.johto[species+1] or 0
+  return national and Species.national(self.cart,species) or self.johto[species+1] or 0
 end
 
 -- The orders behind the search's body styles, as they stand on its page.
@@ -78,7 +86,7 @@ function Data:search(national,want)
     -- Without the National Pokédex, Kanto counts as unknown.
     local hidden=want.area==2 and not self.player.nationalDex
     keep(function(id)
-      local mask=self.regions:byte(id+1)
+      local mask=(self.regions:byte(id+1) or 0)
       if hidden then return mask%8>=2 and mask%2==0 end
       return floor(mask/2^want.area)%2==1
     end)
@@ -145,6 +153,7 @@ end
 -- morning, day and night. Each place says whether it is found there then
 -- (timed) and whether it is found in some other way (other).
 function Data:areas(species,time,region)
+  if Species.added(species) then return {} end
   local places,out=tables(self),{}
   local function add(kind,maps,base,flag)
     local r=Binary.reader(self.cart:member(areas,base+species))

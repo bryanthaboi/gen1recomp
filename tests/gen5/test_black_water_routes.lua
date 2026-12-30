@@ -141,7 +141,7 @@ for _,map in ipairs({"town","zone:324","zone:335"}) do
   T.eq(runMove(148),g.text:get(157,80),"Flash refused on lit map "..map)
 end
 at("zone:331",128,357,"down")
-at("zone:333",3,14,"down")
+at("zone:333",2,14,"down")
 assert(Persistence.write(g,"slot1"))
 local msg=runMove(148)
 T.check(msg==g.battle:label(p.party[1]).." used Flash!" and dim(g)==false,
@@ -248,19 +248,43 @@ T.eq(Services.faces(g),nil,"Surf refused when water behind bank is occupied")
 p.services.objects["zone:331"]={}
 
 -- Strength hole safety: sink into empty hole, support boulder on filled hole, block occupied hole.
-at("zone:333",10,8,"left")
+at("zone:333",11,8,"left")
 runMove(70)
 T.eq(p.services.strength,"zone:333","Strength activates on map")
+for y=7,8 do for x=9,10 do
+  T.eq((g.field:objectAt(p,x,y) or {}).id,2,"boulder covers "..x..","..y)
+end end
+Services.interact(g,"actor",10,8)
+T.check(p.services.objects["zone:333"][2].x==8 and p.services.objects["zone:333"][2].sunk==false,
+  "boulder halfway over the hole stays up")
+p.x=10
 Services.interact(g,"actor",9,8)
-T.check(p.services.objects["zone:333"][2].sunk==true and g.field:tile(p,8,8)=="floor",
+T.check(p.services.objects["zone:333"][2].x==7 and p.services.objects["zone:333"][2].sunk==true,
   "boulder sinks into empty hole")
+for y=7,8 do for x=7,8 do T.eq(g.field:tile(p,x,y),"floor","filled hole at "..x..","..y) end end
+p.x=11
 p.services.objects["zone:333"][0]={x=9,y=8}
-Services.interact(g,"actor",9,8)
+Services.interact(g,"actor",10,8)
 T.check(p.services.objects["zone:333"][0].x==8 and p.services.objects["zone:333"][0].y==8
-  and p.services.objects["zone:333"][0].sunk==false,"filled hole supports boulder without re-sinking")
-p.services.objects["zone:333"]={[0]={x=8,y=8,sunk=false},[2]={x=9,y=8,sunk=false}}
+  and p.services.objects["zone:333"][0].sunk==false,"filled hole supports boulder")
+p.x=10
 Services.interact(g,"actor",9,8)
+T.check(p.services.objects["zone:333"][0].x==7 and p.services.objects["zone:333"][0].sunk==false,
+  "filled hole supports boulder without re-sinking")
+p.x=11
+p.services.objects["zone:333"]={[0]={x=7,y=8,sunk=false},[2]={x=9,y=8,sunk=false}}
+Services.interact(g,"actor",10,8)
 T.eq(p.services.objects["zone:333"][2].x,9,"occupied hole blocks boulder push")
+
+-- tests/black/controls_hm.lua plays these pushes in the original.
+p.services.objects["zone:333"]={}
+for _,step in ipairs({{2,14,3,14,4,15},{3,14,4,14,5,15},{5,13,5,14,5,16},{5,14,5,15,5,17}}) do
+  p.x,p.y=step[1],step[2]
+  Services.interact(g,"actor",step[3],step[4])
+  local moved=p.services.objects["zone:333"][0]
+  T.same({moved.x,moved.y,moved.sunk},{step[5],step[6],step[6]==17},"push from "..step[1]..","..step[2])
+end
+T.eq(g.field:tile(p,5,16),"floor","the filled hole can be crossed")
 
 -- 6. Reusable Super Rod via Bag (dual/single) and Ready (single/multi + unowned refusal) + surf fishing.
 start()

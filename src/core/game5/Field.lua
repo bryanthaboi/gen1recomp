@@ -398,6 +398,21 @@ function Field:cast(p,time)
   return out
 end
 
+function Field:covers(a,x,y)
+  local solid=self.solids and self.solids[a.model]
+  if not solid then return a.x==x and a.y==y end
+  return x>=a.x and x<a.x+solid.width and y<=a.y and y>a.y-solid.depth
+end
+
+function Field:filled(p,x,y)
+  local z=self:zone(p.map)
+  for id,change in pairs(p.services and p.services.objects[p.map] or {}) do
+    local actor=change.sunk and z.actors[id]
+    if actor and self:covers({model=actor.model,x=change.x,y=change.y},x,y) then return true end
+  end
+  return false
+end
+
 function Field:objectAt(p,x,y,rail)
   if p.map=="zone:121" and p.rail~=false then return dragons().objectAt(self,p,x,y) end
   local z = self:zone(p.map)
@@ -410,7 +425,7 @@ function Field:objectAt(p,x,y,rail)
   local moved=p.services and p.services.signs and p.services.signs[p.map]
   for _,a in ipairs(self:actors(p)) do
     -- The library shelf is the moving model for the four book signs.
-    if not a.hidden and rail==a.rail and x==a.x and y==a.y
+    if not a.hidden and rail==a.rail and self:covers(a,x,y)
       and not (z.id==18 and a.id==3 and a.model==185) then return a end
   end
   -- The mine reuses the same panel coordinates on different floors.
@@ -728,11 +743,7 @@ function Field:tile(p,x,y,rail)
   if kind=="wall" and p.services then
     local attr=self:attribute(p,x,y)
     if p.services.surf==map and self:water(p,x,y) then return "floor" end
-    if attr==29 then
-      for _,change in pairs(p.services.objects[map] or {}) do
-        if change.sunk and change.x==x and change.y==y then return "floor" end
-      end
-    end
+    if attr==29 and self:filled(p,x,y) then return "floor" end
   end
   return kind,nil,upper
 end

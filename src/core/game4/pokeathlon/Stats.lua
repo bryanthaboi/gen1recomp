@@ -19,7 +19,7 @@ end
 -- it is tall, how wide it is to bump into (1 to 3), its height (1 to 3) and
 -- how large its picture is (1 to 3).
 function Stats.base(cart,species,form)
-  local member=Data.reader(cart,"pokeathlon.records").u16(species*2)+(form or 0)
+  local member=Data.reader(cart,"pokeathlon.records").u16(require("src.core.game4.Species").base(species)*2)+(form or 0)
   local r=Binary.reader(cart:member("a/1/6/9",member))
   local out={base={},low={},high={},course={},tall=r.u8(5)~=0,wide=r.u8(6),height=r.u8(7),size=r.u8(8)}
   for i,at in ipairs(filed) do

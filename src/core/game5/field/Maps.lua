@@ -7,11 +7,14 @@ local floor = math.floor
 local directions = {"up","down","left","right"}
 local aliases = {[391]="bedroom",[390]="home",[392]="bianca",[396]="lab",[389]="town",[317]="route"}
 
+local function signed(byte) return byte<128 and byte or byte-256 end
+
 function Maps.init(field,cart)
   local headers = Binary.reader(cart:member("a/0/1/2",0))
   assert(headers.size%48==0 and headers.size>0 and headers.size<=48*4096,"Invalid Black zone table")
   field.headers,field.zoneCount = headers,headers.size/48
   field.byZone,field.ids,field.matrices,field.models = {},{},{},{}
+  field.solids = {}
   for id=0,field.zoneCount-1 do
     local name = aliases[id] or "zone:"..id
     field.byZone[id],field.ids[name] = name,id
@@ -21,7 +24,12 @@ function Maps.init(field,cart)
   assert(count<=4096 and 4+count*28<=models.size,"Invalid Black actor table")
   for i=0,count-1 do
     local at = 4+i*28
-    field.models[models.u16(at)] = models.u16(at+16)
+    local id,class = models.u16(at),models.u8(at+2)
+    field.models[id] = models.u16(at+16)
+    if class==2 then
+      field.solids[id]={width=models.u8(at+11),depth=models.u8(at+12),
+        x=signed(models.u8(at+13)),y=signed(models.u8(at+14)),z=signed(models.u8(at+15))}
+    end
   end
   field.indoorBase = 2+4*cart:archive("a/2/2/9").count
 end

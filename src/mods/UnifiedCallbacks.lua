@@ -664,7 +664,14 @@ local function boundary(loader, name, fishing)
       if role == false then out[i] = args[i]
       elseif role == "itemId" then out[i] = nativeId(args[i], "item", originals[i])
       elseif role == "moveId" then out[i] = nativeId(args[i], "move", originals[i], true)
-      else out[i] = restoreValue(args[i], originals[i], role or "context") end
+      else
+        -- A table of the mod's own goes on to next(). The game's keeps its fields.
+        local original = originals[i]
+        if type(args[i]) == "table" and type(original) == "table" and not bindings[args[i]] then
+          original = setmetatable(shallow(original), getmetatable(original))
+        end
+        out[i] = restoreValue(args[i], original, role or "context")
+      end
     end
     return out
   end
@@ -733,7 +740,7 @@ local function fishingArguments(loader, name, originals)
         valid = false
       else previous = chance end
     end
-    valid = valid and previous == 256
+    valid = valid and previous >= 255 -- the cartridge's lists end on 255
     if not unchanged and not valid then
       for i, row in ipairs(rows) do row.chance = math.floor(i * 256 / #rows) end
     end
@@ -746,12 +753,24 @@ end
 
 local function menuSelections(loader, modId, name, originals)
   if name ~= "ui.start_menu.items" and name ~= "ui.party.submenu" then return end
-  local nativeSelections = {}
-  for _, row in pairs(type(originals[2]) == "table" and originals[2] or {}) do
-    if type(row) == "table" and type(row.onSelect) == "function" then
-      nativeSelections[row.onSelect] = true
+  -- The rows this mod was given, by the game or by other mods, stay as they are.
+  local nativeSelections, ownSelections = {}, {}
+  local function each(rows, fn)
+    for _, row in pairs(type(rows) == "table" and rows or {}) do
+      if type(row) == "table" and type(row.onSelect) == "function" then fn(row.onSelect) end
     end
   end
+  local function given(rows)
+    each(rows, function(callback)
+      if not ownSelections[callback] then nativeSelections[callback] = true end
+    end)
+  end
+  local function supplied(rows)
+    each(rows, function(callback)
+      if not nativeSelections[callback] then ownSelections[callback] = true end
+    end)
+  end
+  given(originals[2])
   local provider, game = loader._game, originals[1]
   local currentGame = loader:_game()
   local save, session = game and game.save, game and game.session
@@ -803,7 +822,7 @@ local function menuSelections(loader, modId, name, originals)
       end
     end
     return out
-  end
+  end, given, supplied
 end
 
 function UnifiedCallbacks.new(loader, modId)
@@ -846,7 +865,7 @@ function UnifiedCallbacks.new(loader, modId)
         assert(type(callback) == "function", "hook callback must be a function")
         return loader.hooks:wrap(name, function(nextFn, ...)
           local originals = pack(...)
-          local selections = menuSelections(loader, modId, name, originals)
+          local selections, given, suppliedRows = menuSelections(loader, modId, name, originals)
           local restoreFishing
           originals, restoreFishing = fishingArguments(loader, name, originals)
           local view, _, arguments, rawArguments = boundary(loader, name, name == "encounter.fishing")
@@ -857,10 +876,12 @@ function UnifiedCallbacks.new(loader, modId)
               local supplied = select("#", ...) > 0 and pack(...) or public
               local native = rawArguments(supplied, originals)
               if restoreFishing then native = restoreFishing(native) end
+              if suppliedRows then suppliedRows(native[2]) end
               called = true
               downstream = pack(pcall(nextFn, unpack(native, 1, native.n)))
               if downstream[1] then
                 downstreamPublic = pack(unpack(downstream, 2, downstream.n))
+                if given then given(downstreamPublic[1]) end
                 local role = resultRole(name)
                 if role and type(downstreamPublic[1]) == "table" then
                   downstreamPublic[1] = view(downstreamPublic[1], role)
