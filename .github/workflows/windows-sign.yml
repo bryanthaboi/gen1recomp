@@ -57,6 +57,26 @@ jobs:
           run-id: ${{ inputs.source_run }}
           github-token: ${{ github.token }}
 
+      - name: Check the payload for release notes
+        id: notes
+        run: |
+          set -euo pipefail
+          entries="$(unzip -Z1 dist/payload/game.love)"
+          if grep -Fxq PATCH_NOTES.md <<< "$entries"; then
+            echo "bundled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "bundled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download release notes for verification
+        if: steps.notes.outputs.bundled == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: gen1recomp-release-notes
+          path: dist/release-notes
+          run-id: ${{ inputs.source_run }}
+          github-token: ${{ github.token }}
+
       - name: Install icon tools
         run: |
           set -euo pipefail
@@ -72,6 +92,7 @@ jobs:
       - name: Build Windows
         env:
           GEN1TLS_DLL: ${{ github.workspace }}/dist/native/win-x64/gen1tls.dll
+          POKEPORT_RELEASE_NOTES: ${{ steps.notes.outputs.bundled }}
           SHADERFX_BRIDGE_REQUIRED: "1"
         run: |
           set -euo pipefail
