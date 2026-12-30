@@ -42,7 +42,9 @@ function Match.start(game, live, rule, got, mine, words, ended)
     trainer=Duel.rival(game.cart, got.rival.name, got.rival.look == 1 and 1 or 0, theirs),
     exchange=Exchange.new(live:link(got.match), got.seat)}, function(result)
     game.battle = nil
-    ended(battle.duel.broken == "gone" and "gone" or result)
+    local how = battle.duel.broken == "gone" and "gone" or result
+    require("src.online.global.Tally").battle(4, p, "far", how)
+    ended(how)
   end)
   battle.tally = p
   battle.game, battle.audio, battle.hud = game, game.audio, game.hud

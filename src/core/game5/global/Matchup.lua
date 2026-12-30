@@ -220,6 +220,7 @@ local function meet(g,rule,live,got,mine)
   local ran,result=pcall(g.fight,g,"trainer",Duel.options(exchange,got.seed,trainer,rule.format,rule.turn>0 and rule.turn or nil))
   g.player.party=party
   if not ran then error(result,0) end
+  require("src.online.global.Tally").battle(5,g.player,"far",result)
   if result=="win" or result=="lose" or result=="draw" or result=="gone" then return result end
   return "void"
 end
