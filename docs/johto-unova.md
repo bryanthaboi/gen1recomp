@@ -3,7 +3,7 @@
 [HeartGold](heartgold.md), [SoulSilver](soulsilver.md), [Black](black.md) and [White](white.md) share
 the launcher and controls. Each has its own save slots and imported
 cartridge data. Black and White share the Gen 5 screen layout and audio
-settings. Both are in development. See the [Black playtest notes](black-testing.md)
+settings. See the [Black playtest notes](black-testing.md)
 and [White guide](white.md) for the checks specific to each edition.
 
 In **Mods**, select a game to choose which [API 3 mods](mod-api-ds.md)

@@ -84,8 +84,8 @@ T.check(imp._cartridgeLabels.black and buttons["play-black"] and buttons["manage
 T.check(buttons["carts-black"] and buttons["idsync-black"],"Black offers custom carts and ID Sync")
 T.check(buttons["slot-new-black"] and buttons["sav-import-black"] and not buttons["mods-black"],
   "Black uses the launcher's save slots")
-T.check(body:find("still in development",1,true) and body:find("Continue",1,true),
-  "the panel describes unfinished features and in-game saves")
+T.check(not body:find("in development",1,true) and not body:find("unfinished",1,true),
+  "the panel does not call the story unfinished")
 T.check(not imp:playArena("black",nil,{}),"arena handoff rejects Black")
 imp:_importSave("black","slot.sav")
 T.check(imp.saveNotice.black.ok==false,"a missing file is reported")

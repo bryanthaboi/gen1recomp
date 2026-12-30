@@ -24,7 +24,7 @@ love . --game=black --rom="/path/to/Black.nds"
 love . --game=white --rom="/path/to/White.nds"
 ```
 
-Black and White are in development. See the [Black playtest notes](../black-testing.md)
+See the [Black playtest notes](../black-testing.md)
 and [White guide](../white.md). All four games support [DS mods](../mod-api-ds.md).
 
 ## The `baseroms/` drop folder

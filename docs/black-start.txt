@@ -45,7 +45,7 @@ If you see the message on Continue, leave your save slot in place.
 Choose the same game in the launcher and re-import its cartridge once.
 Your saves and settings stay separate. Use Continue to resume.
 
-Both games are in development. Offline tools under
+Offline tools under
 Options → UNOVA include Mic Test, Donor Check (read-only), local C-Gear
 card summaries and Dream Match practice once you have the C-Gear.
 The Union Room and Global Terminal use the port's own services.

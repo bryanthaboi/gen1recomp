@@ -2423,15 +2423,6 @@ local function buildCartCard(imp, x, y, w, m, version)
   return h
 end
 
-local function buildGen5Note(x, y, w, m, info)
-  local pad = math.floor(14 * m.s)
-  local help = Strings("%s is still in development. Some story events and features are unfinished. Save in the game and choose Continue on the title screen to resume.", info.label)
-  local h = 2 * pad + Kit.wrapHeight("small", help, w - 2 * pad)
-  Kit.card(x, y, w, h)
-  Kit.textWrapped("small", help, x + pad, y + pad, w - 2 * pad, PAL.muted)
-  return h
-end
-
 local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
   imp.panelVersion = version
   local info = GameVersion.info(version)
@@ -2567,7 +2558,6 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
     local slotY = m.twoCol and cy or ly
     local slotAvail = m.twoCol and budgetLeft or (cy + budgetLeft - ly)
     local slotH = buildSlotCard(imp, rx2, slotY, rw, slotAvail, m, version, ready)
-    if info.generation == 5 then slotH = slotH + gap + buildGen5Note(rx2, slotY + slotH + gap, rw, m, info) end
     bottom = math.max(bottom, slotY + (slotH or 0))
   end
   return bottom - y

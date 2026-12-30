@@ -11,7 +11,8 @@ Press **F6** to switch between one screen and two stacked screens.
   Pokémon League, Kanto and Red on Mt. Silver.
 - [SoulSilver](docs/soulsilver.md) follows the same route through Red with
   its own encounters, the Tidal Bell and Lugia in the Whirl Islands.
-- [Black](docs/black.md) is still in development. [Playtests](docs/black-testing.md) covered all three starters
+- [Black](docs/black.md) follows the story through the League rematches.
+  [Playtests](docs/black-testing.md) covered all three starters
   through the first catch, save and Continue. A winter run with Snivy
   earned all eight badges and reached the first credits. A separate
   run from the automatic save earned the National Pokédex, won the
@@ -22,8 +23,7 @@ Press **F6** to switch between one screen and two stacked screens.
   All three starters passed the first catch, save and Continue checks.
   A winter run with Snivy earned all eight badges, caught Zekrom and
   reached both endings. Continue restored the Hall of Fame record.
-  Each edition keeps its own cartridge data and saves. Both Unova games
-  are in development.
+  Each edition keeps its own cartridge data and saves.
 
 The DS games have an online [Union Room](docs/union-room.md) for battles and trades,
 and a Wi-Fi Club for players who have each other's Friend Code.
