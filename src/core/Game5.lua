@@ -757,6 +757,7 @@ local function useMenu(g, choice)
     switchPage(g)
     if action=="field" then g:closeMenu() end
     g.audio.mono = p.mono
+    if action~="field" and action~="launcher" then return "menu" end
     if action=="launcher" and g:ask("Return to the launcher? Unsaved progress will be lost.",true) then
       g:leave()
     end
@@ -787,7 +788,16 @@ function Game5:menuAction(choice)
   elseif choice==9 then
     self.menu.openAt,self.menu.closeAt=nil,self.time
     self:event(Ready.open,useMenu,switchPage)
-  elseif choice then self:event(useMenu,choice) end
+  elseif choice then
+    self:event(function(g)
+      if useMenu(g,choice)~="menu" then return end
+      g.afterEvent=function()
+        g.mode="menu"
+        g.menu:begin(g.player,true,g)
+        g.menu.openAt,g.menu.closeAt=nil,nil
+      end
+    end)
+  end
 end
 
 function Game5:closeMenu()

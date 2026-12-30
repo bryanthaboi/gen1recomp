@@ -94,7 +94,7 @@ battle.caught=true
 T.eq(sample(nil,0).foeY,133,"capture stays framed through the Pokédex message")
 battle.caught=false
 local faint={kind="faint",target=foe}
-local sink=Motion.sink*60
+local sink=Motion.sink(faint)*60
 T.eq(sample(faint,sink-1,foe).sink,0,"hold pose through faint cry")
 T.eq(sample(faint,sink+10,foe).sink,1,"sprite disappears below the stage")
 

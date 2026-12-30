@@ -307,6 +307,13 @@ function Controls:commands(b,dual)
   if dual then
     self:drawPart(self.main,0,0,256,192,0,0)
     self:drawPart(self:keySheet(b.canBack and 96 or 93),0,0,256,192,0,0)
+    if (b.light or 0)>0 then
+      local g,x=love.graphics,b.cursor==2 and 0 or 168
+      g.push("all")
+      self.view.tint(self.view,{1,1,1,b.light})
+      self:drawPart(self:keySheet(b.canBack and 96 or 93),x,128,88,64,x,128)
+      g.pop()
+    end
     self:partyBalls(b)
     if b.showCursor and actions[b.cursor] then self:cursor(unpack(actions[b.cursor])) end
     return
@@ -543,7 +550,7 @@ function Controls:lower(b,time)
   else
     -- BTLV_INPUT_BgZoomTaskMain advances BG7's inverse scale by 0x400
     -- and its scroll by two pixels on each tick, then swaps BG4/5 in.
-    local step=math.floor(b.panel+1e-6)
+    local step=math.max(0,math.floor(b.panel+1e-6))
     local zoom=1/(3-step/4)
     self.waiting=self.waiting or waitingScreen(self.cart)
     self:drawPart(self.waiting,0,0,1,1,0,0,256,192)

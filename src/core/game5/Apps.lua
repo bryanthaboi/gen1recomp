@@ -119,9 +119,11 @@ function Apps.open(g,choice,switchPage)
       else Trash.run(g,item,function(index) Bag.draw(g,index) end) end
       item=choose(g,"bag",Bag.after(g,item,at))
     end
+    local field=g.bagKey==0
     if item or not g.dualScreen then switchPage(g) else Bag.leave(g) end
     local action=g.bagAction
     g.items,g.bagDetail,g.bagAction=nil,nil,nil
+    if not item and not field then return "menu" end
     if action=="give" then
       if require("src.core.game5.Mail").is(item) then return require("src.core.game5.menu.Mail").hand(g,item,switchPage) end
       return require("src.core.game5.menu.Member").hand(g,item)
@@ -132,6 +134,7 @@ function Apps.open(g,choice,switchPage)
   elseif choice==3 then
     require("src.core.game5.Dex").open(g)
     switchPage(g)
+    return "menu"
   end
 end
 
