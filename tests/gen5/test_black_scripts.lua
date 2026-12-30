@@ -128,8 +128,9 @@ do
     local p=game.player
     T.check(p.vars[0x4035]==790 and p.fieldSettings[4].scope==scope,"tower matrix option")
     p.vars[0x4035]=nil
-    local value=Opening.towerSelector(p)
-    T.check(p.vars[0x4035]==nil and value==(scope==1 and 790 or nil),"read-only legacy probe")
+    local Maps=require("src.core.game5.field.Maps")
+    local value=scope==1 and 790 or nil
+    T.check(Maps.switched(p,4)==(scope==1) and p.vars[0x4035]==nil,"read-only legacy probe")
     Opening.restore(p)
     T.eq(p.vars[0x4035],value,"restore only recorded Gym option")
     for _,v in ipairs({0,791}) do

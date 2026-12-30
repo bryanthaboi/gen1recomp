@@ -228,7 +228,7 @@ r:talk()
 check(heard(r)=="211/22" and r:at(CAVE,44,59),"no Rock Climb without the Earth Badge")
 -- The three ways down from the lower mountainside end in front of their doors.
 for _,way in ipairs({{19,20,55,24},{23,37,53,41},{27,42,51,46}}) do
-  r=start(LOWER,way[1]+1,way[2],"left")
+  r=start(LOWER,way[1],way[2],"left")
   r:press("left")
   check(r:at(CAVE,way[3]-1,way[4]) or r:at(CAVE,way[3],way[4]),
     ("the door at %d,%d leads to %d %d,%d"):format(way[1],way[2],r.p.map,r.p.x,r.p.z))

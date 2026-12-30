@@ -6,6 +6,7 @@ local Arena = require("src.core.game5.battle.Arena")
 local Nitro = require("src.core.game4.Nitro")
 local Camera = require("src.core.game5.battle.Camera")
 local Timing = require("src.core.game5.battle.Timing")
+local Turntable = require("src.core.game5.battle.Turntable")
 local Lighting = {}
 Lighting.__index = Lighting
 local floor = math.floor
@@ -33,7 +34,7 @@ function Lighting.shade(part,v,light)
     local c=diffuse
     if part.lights~=0 and light then
       local ambient=floor(part.ambient[i]*31+0.5)
-      c=math.min(31,floor(ambient*light[i]/32)+floor(diffuse*light[i]*dot/32))
+      c=math.min(31,floor(light[i]*(ambient+diffuse*dot)/32+1e-3))
     end
     v[5+i]=rgb6(c)
   end
@@ -113,11 +114,13 @@ function Lighting.ground(parts)
   return 1
 end
 
-function Lighting.new(cart,place,season,date,weather)
+function Lighting.new(cart,place,season,date,weather,format)
   local field,joints,stage,lit=Lighting.models(cart,place,season)
+  local spun=format==3 and Turntable.model(cart) or nil
+  stage=spun or stage
   local light=lit and place.light and Arena.color(cart,place,season,date,weather) or {31,31,31}
-  local self=setmetatable({field=field,joints=joints,meshes={},shader=love.graphics.newShader(shader)},Lighting)
-  self.stage=mesh(stage.set,stage:skin()[1],light)
+  local self=setmetatable({field=field,joints=joints,table=spun,meshes={},shader=love.graphics.newShader(shader)},Lighting)
+  self.stage=mesh(stage.set,stage:skin()[1],light,spun~=nil)
   local parts=field:skin()
   self.ground=Lighting.ground(parts)
   for i,part in ipairs(parts) do self.meshes[i]=mesh(field.set,part,light,i>2) end
@@ -171,26 +174,13 @@ function Lighting:draw(time,camera,battle)
   for i,m in ipairs(self.meshes) do if i~=self.ground then g.draw(m) end end
   g.draw(self.meshes[self.ground])
   s:send("stage",true)
-  local multi=battle and ((battle.format and battle.format~=0)
-    or (battle.allies and #battle.allies>1) or (battle.enemies and #battle.enemies>1))
-  if multi then
-    local fmt=battle.format or 0
-    local eCount=fmt==2 and 3 or math.max(1,battle.enemies and #battle.enemies or 1)
-    local aCount=fmt==2 and 3 or math.max(1,battle.allies and #battle.allies or 1)
-    for i=1,eCount do
-      local w=Camera.slotWorld(false,i,eCount,fmt)
-      s:send("offset",{-eye.x+w.x,-eye.y,-eye.z+w.z-2.7})
-      g.draw(self.stage)
+  for side,z in ipairs(self.table and {-15,10} or {-0xcb7d/4096,0x572f/4096}) do
+    if self.table then
+      local clip=Turntable.clip(battle.cart)
+      self.table:pose(0,clip:sample(Turntable.tick(battle,side==2),0,self.table.nodes[0].bind))
+      self.stage:setVertices(self.table:skin()[1].vertices)
     end
-    for i=1,aCount do
-      local w=Camera.slotWorld(true,i,aCount,fmt)
-      s:send("offset",{-eye.x+w.x,-eye.y,-eye.z+w.z-1.5})
-      g.draw(self.stage)
-    end
-  else
-    s:send("offset",{-eye.x,-eye.y,-eye.z-0xcb7d/4096})
-    g.draw(self.stage)
-    s:send("offset",{-eye.x,-eye.y,-eye.z+0x572f/4096})
+    s:send("offset",{-eye.x,-eye.y,-eye.z+z})
     g.draw(self.stage)
   end
   s:send("stage",false)

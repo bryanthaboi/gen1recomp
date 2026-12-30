@@ -128,7 +128,7 @@ for _, sv in ipairs(ds) do
       T.eq(species, 25, label .. ": stays a Pikachu")
       if sv ~= dv then
         local gen = GameVersion.generation(dv)
-        local origin = gen == GameVersion.generation(sv) and ({ heartgold = 7, soulsilver = 8, black = 21, white = 20 })[sv] or 0
+        local origin = gen >= GameVersion.generation(sv) and ({ heartgold = 7, soulsilver = 8, black = 21, white = 20 })[sv] or 0
         T.eq(received and received[gen == 4 and "metGame" or "origin"], origin, label .. ": preserves the original game")
       end
       local n, _, p = trade(sv, dv, MAKE[sv](64), label .. ", Kadabra")

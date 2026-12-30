@@ -2,6 +2,7 @@
 -- Schema-1 saves only store the stage, so fill absent values at the same
 -- boundaries. Never reset a variable advanced by a later cartridge event.
 local Binary=require("src.import.gen5.Binary")
+local Maps=require("src.core.game5.field.Maps")
 local Opening = {}
 local starter = {[495]=0,[498]=1,[501]=2}
 
@@ -92,21 +93,11 @@ function Opening.resetRecovery(p)
   if actors then actors[10]=nil end
 end
 
--- Position validation runs before restore. Older profiles recorded the
--- DA operands from member 228 +0x14a without the resulting map variable.
-function Opening.towerSelector(p)
-  local current=p.vars and p.vars[0x4035]
-  if current~=nil then return current end
-  local setting=type(p.fieldSettings)=="table" and p.fieldSettings[4]
-  if type(setting)~="table" or setting.scope~=1 then return end
-  if setting.value==1 then return 0x316 end
-end
-
 -- Member 310 entry 21 clears these two flags after the battle and sets
 -- them again before leaving. Neither actor occupies the approach while
 -- the pursuit is pending. Old saves can lack their initial hide flags.
 function Opening.restore(p)
-  if p.vars[0x4035]==nil then p.vars[0x4035]=Opening.towerSelector(p) end
+  if p.vars[0x4035]==nil and Maps.switched(p,4) then p.vars[0x4035]=0x316 end
   -- The visit to Bianca follows town entry 16, which advances 407f.
   -- Earlier profiles retained the prior value and replayed that visit.
   if p.stage>=3 and p.vars[0x407f]==1 then p.vars[0x407f]=2 end

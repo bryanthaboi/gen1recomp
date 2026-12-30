@@ -46,9 +46,9 @@ end
 
 -- Check the matrix lookup in isolation. No player progression is changed.
 local approach=field:zone("zone:206")
-T.eq(Maps.cell(approach,0,1,4,789),414,"base approach")
-T.eq(Maps.cell(approach,0,1,4,790),418,"selector seven")
-T.eq(Maps.cell(approach,0,1,4,791),414,"base restored")
+T.eq(Maps.cell(approach,0,1,4,{vars={[0x4035]=789}}),414,"base approach")
+T.eq(Maps.cell(approach,0,1,4,{vars={[0x4035]=790}}),418,"selector seven")
+T.eq(Maps.cell(approach,0,1,4,{vars={[0x4035]=791}}),414,"base restored")
 
 anchor(208,0)
 walk("U3 L1 U6")

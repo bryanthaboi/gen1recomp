@@ -56,7 +56,7 @@ T.eq(lifts,9,"ways out that were not fixed")
 T.eq(panels,52,"warp panels")
 
 -- Mt. Silver Cave: the way in has rock on both sides.
-local cave=w:step(460,20,20,"left")
+local cave=w:step(460,19,20,"left")
 T.eq(cave.map..":"..cave.x..","..cave.z..cave.dir,"122:55,24left","stands in the entrance itself")
 T.check(not w:step(122,55,25,"up").warp and not w:step(122,55,24,"up").warp,"which one can walk past")
 T.eq(w:step(122,55,24,"left"),nil,"rock on the far side")

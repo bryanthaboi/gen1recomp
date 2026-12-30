@@ -111,6 +111,16 @@ T.eq(g.mode,"bag","the menu opens the Bag")
 g:press("b")
 tick(60)
 T.eq(g.mode,"menu","and the Bag closes to the menu")
+for _,choice in ipairs({3,7}) do
+  g:menuAction(choice)
+  tick(60)
+  T.eq(g.mode,"services","the menu opens entry "..choice)
+  g:press("b")
+  tick(2)
+  T.check(g.cover~=nil and g.service~=nil,"the page is still there to fade out")
+  tick(60)
+  T.check(g.mode=="menu" and g.service==nil,"and leads back to the menu")
+end
 g:press("start")
 tick(10)
 

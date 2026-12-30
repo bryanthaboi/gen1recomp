@@ -124,6 +124,39 @@ for _,clears in ipairs({1,14,15,17}) do
   T.eq(#again.services.postgame.hallOfFame,math.min(clears+1,15),"another clear is added after "..clears)
 end
 
+p=champion(1)
+local CardData=require("src.core.game5.CardData")
+local ink={}
+for x=0,191 do ink[(x%64)*192+x]=true end
+CardData.sign(p,ink)
+local card=CardData.state(p)
+card.class,card.nature,card.moving,card.seen=5,13,true,1790000000
+card.began,card.debut={year=2026,month=9,day=18,hour=7,min=5},{year=2026,month=10,day=2,hour=21,min=40}
+card.dates,card.shine={},{}
+for id=1,8 do card.dates[id],card.shine[id]={year=2026,month=9,day=18+id},CardData.shine+id end
+card=Serializer.decode(Serializer.encode(card))
+local signed=assert(DSSave.export(p,version))
+local reader=Image.open(signed)
+local v=reader:chunk("CARD")
+T.eq(v:u8(0),1,"the first pixel is the lowest bit of the first byte")
+T.eq(v:u8(0x600),13,"the Nature follows the signature")
+T.eq(v:u8(0x602),1,"the class has been chosen")
+T.eq(v:u8(0x603),1,"the picture moves")
+T.eq(v:sub(0x608,4),string.char(26,9,20,0),"the second Badge's date")
+T.eq(v:u16(0x638),241,"the first Badge's shine")
+T.eq(reader:chunk("TRAINER"):u8(0x20),p.gender=="girl" and 12 or 4,"the class is the trainer's look")
+local owner=assert(DSSave.import(signed,version))
+T.check(same(card,owner.services.card),"the Trainer Card survives")
+T.check(DSSave.export(owner,version)==signed,"an untouched card gives the same file")
+CardData.sign(owner,{})
+owner.services.card.moving=nil
+local wiped=assert(DSSave.import(assert(DSSave.export(owner,version)),version))
+T.check(wiped.services.card.signature==nil and wiped.services.card.moving==nil and wiped.services.card.class==5,
+  "an erased signature is gone")
+owner=assert(DSSave.import(signed,version))
+owner.services.card=nil
+T.check(DSSave.export(owner,version)==signed,"a slot from before the card keeps the one in its file")
+
 local Records=require("src.core.game5.activities.MusicalRecords")
 local function dressed(outfit,new)
   local p=adventure()

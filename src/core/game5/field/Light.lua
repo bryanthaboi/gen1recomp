@@ -119,12 +119,13 @@ function Light.person(lamps)
   local dot=lamp.on and math.max(0,-(0.7656*lamp.dir[2]+0.6426*lamp.dir[3])) or 0
   for k=1,3 do
     local c=lamp.on and lamp.color[k] or 0
-    out[k]=min(31,9+floor(c*31*dot/32)+floor(c*16/32)+floor(c*16*0.71/32))
+    out[k]=min(31,9+floor((c*31*dot+c*16+c*16*0.64)/32+1e-3))
   end
   return out
 end
 
 -- The geometry engine's vertex color, one of 32 levels per channel.
+-- It adds every light before dropping the fraction.
 function Light.level(lamps,mask,diffuse,ambient,emission,n)
   local out={}
   for k=1,3 do
@@ -132,10 +133,10 @@ function Light.level(lamps,mask,diffuse,ambient,emission,n)
     for i,lamp in ipairs(lamps) do
       if floor(mask/2^(i-1))%2==1 and lamp.on then
         local dot=math.max(0,-(n[1]*lamp.dir[1]+n[2]*lamp.dir[2]+n[3]*lamp.dir[3]))
-        c=c+floor(lamp.color[k]*diffuse[k]*dot/32)+floor(lamp.color[k]*ambient[k]/32)
+        c=c+lamp.color[k]*(diffuse[k]*dot+ambient[k])/32
       end
     end
-    out[k]=min(31,c)
+    out[k]=min(31,floor(c+1e-3))
   end
   return out
 end

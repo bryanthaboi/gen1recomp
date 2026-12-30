@@ -62,6 +62,8 @@ function Card.badge(p,id)
   if not c.dates[id] then c.dates[id]=today(p) end
   c.dates[id].hour,c.dates[id].min=nil,nil
   c.shine[id]=Card.shine
+  -- ARM9 0x02008a7c
+  c.seen=Card.now(p)
 end
 
 function Card.debut(p)
