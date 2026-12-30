@@ -45,9 +45,20 @@ function Services.open(g,screen,state)
   state.screen=screen
   g.service,g.mode=state,"services"
   local result=coroutine.yield()
-  g.service=nil
+  g.service,g.departed=nil,state
   screen.release(state)
   return result
+end
+
+-- Draws the screen that has just closed once more while fn fades it out.
+function Services.fade(g,fn)
+  local state=g.mode=="services" and not g.service and g.departed or nil
+  g.service,g.departed=state or g.service,nil
+  fn()
+  if state then
+    g.service=nil
+    state.screen.release(state)
+  end
 end
 
 function Services.press(g,key)

@@ -132,9 +132,10 @@ function Apps.open(g,choice,switchPage)
       DSMenus.useItem(g,nil,item,nil,function(id) return Apps.useItem(g,id,switchPage) end)
     end
   elseif choice==3 then
-    require("src.core.game5.Dex").open(g)
+    local result=require("src.core.game5.Dex").open(g)
     switchPage(g)
-    return "menu"
+    g.dex=nil
+    if result~="close" then return "menu" end
   end
 end
 
