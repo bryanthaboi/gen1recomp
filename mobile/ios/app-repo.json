@@ -13,6 +13,13 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.4.25",
+          "date": "2026-12-30",
+          "size": 48263281,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.25/gen1recomp++-0.4.25-ios.ipa",
+          "localizedDescription": "- HeartGold, SoulSilver, Black and White fill the whole screen with the map instead of showing bars around it.\n- With both DS screens on, phones get their own layouts: side by side when held sideways, and the touch screen along the bottom when upright.\n- With Tilt on, you, other people and items show as see-through black shapes behind buildings, instead of a hole cut in the building.\n- The DS games have Void Fill, with the fade, for the space past the edge of the map.\n- Zoomed out views in the DS games are sharp.\n- High Res Models is now on by default in the DS games. Turn it off under Graphics in the options.\n- FireRed, LeafGreen, Ruby, Sapphire, Emerald and the DS games have color palettes, under Colors in the options.\n- Screen shaders in the DS games line up with the DS pixels.\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
           "version": "0.4.24",
           "date": "2026-12-30",
           "size": 48249083,
