@@ -11,21 +11,22 @@ local blur = [[
   }
 ]]
 
+local ScreenCanvas = require("src.core.ds.ScreenCanvas")
 local MotionBlur = {}
 MotionBlur.__index = MotionBlur
 
 function MotionBlur.new(parts)
-  local g = love.graphics
-  local function canvas()
-    local image = g.newCanvas(512,384,{dpiscale=1})
-    image:setFilter("nearest","nearest")
-    return image
-  end
-  return setmetatable({parts=parts, shader=g.newShader(blur), current=canvas(), before=canvas()}, MotionBlur)
+  return setmetatable({parts=parts, shader=love.graphics.newShader(blur)}, MotionBlur)
 end
 
 -- Keep the capture on the GPU and mix each field tick only once.
 function MotionBlur:capture(live, tick)
+  local dpi = live:getDPIScale()
+  if self.modelDpi ~= dpi then
+    self.current = ScreenCanvas.ensure(self.current, dpi)
+    self.before = ScreenCanvas.ensure(self.before, dpi)
+    self.modelDpi, self.tick = dpi, nil
+  end
   if self.tick == tick then return end
   local g = love.graphics
   g.push("all")
@@ -43,8 +44,8 @@ end
 
 function MotionBlur:release()
   self.shader:release()
-  self.before:release()
-  self.current:release()
+  if self.before then self.before:release() end
+  if self.current then self.current:release() end
 end
 
 return MotionBlur

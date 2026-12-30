@@ -83,6 +83,15 @@ local function portRows(self,rows)
       return true
     end,
   },"videoMode")
+  list[#list+1]={
+    id="highResModels", label=Strings("High Res Models"),
+    value=function() return options.highResModels == true and Strings("ON") or Strings("OFF") end,
+    step=function()
+      options.highResModels = options.highResModels ~= true
+      skin.applyDisplay(game)
+      return true
+    end,
+  }
   return list
 end
 

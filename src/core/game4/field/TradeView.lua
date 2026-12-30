@@ -7,6 +7,7 @@ local Graphics = require("src.import.gen5.Graphics")
 local Nitro = require("src.core.game4.Nitro")
 local Portrait = require("src.core.game4.battle.Portrait")
 local Shading = require("src.core.game4.field.Shading")
+local ScreenCanvas = require("src.core.ds.ScreenCanvas")
 local Shiny = require("src.core.game4.battle.Shiny")
 local View = {}
 local path, rate = "a/0/8/9", 30
@@ -93,7 +94,7 @@ local mixed=[[
   vec4 effect(vec4 color, Image tex, vec2 uv, vec2 px) {
     vec4 pixel=Texel(tex,uv);
     if (pixel.a<0.5) discard;
-    return vec4(min(vec3(1.0),pixel.rgb+Texel(behind,px/vec2(512.0,384.0)).rgb*0.5),1.0);
+    return vec4(min(vec3(1.0),pixel.rgb+Texel(behind,px/love_ScreenSize.xy).rgb*0.5),1.0);
   }
 ]]
 
@@ -171,9 +172,8 @@ local function load(self)
     stage=Art.screen(cart,path,22,21,ink(cart,23),{opaque=true}),between=Art.screen(cart,path,19,18,ink(cart,20),{opaque=true}),
     open=Art.screen(cart,path,16,15,ink(cart,17),{opaque=true,height=512,bank=-period}),
     heaven={[0]=heaven(cart,0,period),heaven(cart,1,period)},rings=rings(cart),
-    canvas=g.newCanvas(512,384,{dpiscale=1}),quad=g.newQuad(0,0,1,1,1,1),cells={},streak={}}
+    quad=g.newQuad(0,0,1,1,1,1),cells={},streak={}}
   art.mixed:send("behind",art.between)
-  art.canvas:setFilter("nearest","nearest")
   for i=0,14 do art.cells[i]=Art.cell(cart,path,9,7,i,flash,0) end
   for i=0,1 do art.streak[i]=Art.cell(cart,path,13,11,i,streak,0) end
   -- A Pokémon that may be mirrored looks the other way as it comes.
@@ -192,8 +192,9 @@ end
 local function render(self,g)
   local b,c,art=self.ball,self.camera,self.art
   if not b or not b.visible or b.alpha<=0 then return end
+  art.canvas=ScreenCanvas.ensure(art.canvas,self.game.modelDpi)
   g.push("all")
-  g.setCanvas({art.canvas,depth=true})
+  g.setCanvas({art.canvas,depthstencil=self.game.depth})
   g.clear(0,0,0,0,0,1)
   g.origin()
   g.scale(2)

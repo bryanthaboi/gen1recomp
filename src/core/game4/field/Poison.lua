@@ -3,6 +3,7 @@
 -- Reference: pokeheartgold's FieldSystem_UpdatePoison, ApplyPoisonStep and
 -- field_poison_effect.c.
 local Movement = require("src.core.game4.field.Movement")
+local ScreenCanvas = require("src.core.ds.ScreenCanvas")
 local Roster = require("src.core.game4.battle.Roster")
 local Poison = {}
 
@@ -60,10 +61,7 @@ function Poison.draw(game)
   local g, from = love.graphics, game.canvas
   local wide, high = from:getDimensions()
   local size = high/192
-  if not Poison.copy or Poison.copy:getWidth() ~= wide then
-    Poison.copy = g.newCanvas(wide,high,{dpiscale=1})
-    Poison.copy:setFilter("nearest","nearest")
-  end
+  Poison.copy = ScreenCanvas.ensure(Poison.copy,game.modelDpi)
   g.push("all")
   g.origin()
   g.setShader()

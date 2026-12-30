@@ -4,6 +4,8 @@
 local Art = require("src.core.game4.UiArt")
 local Maps = require("src.core.game4.Maps")
 local Movement = require("src.core.game4.field.Movement")
+local Transition = require("src.core.game4.battle.Transition")
+local ScreenCanvas = require("src.core.ds.ScreenCanvas")
 local DSPipelines = require("src.mods.DSPipelines")
 local MotionBlur = require("src.core.game4.field.MotionBlur")
 local Wipes = {}
@@ -99,33 +101,13 @@ end
 
 -- ------- the pictures
 
-local function canvas(depth)
-  local image=love.graphics.newCanvas(512,384,{dpiscale=1,format=depth})
-  if not depth then image:setFilter("nearest","nearest") end
-  return image
-end
-
--- The next draw clears the game's canvases. Copy them on the GPU now.
-local function snapshot(source)
-  local g=love and love.graphics
-  if not (source and g and g.newCanvas) then return end
-  local image=canvas()
-  g.push("all")
-  g.reset()
-  g.setCanvas(image)
-  g.setBlendMode("replace","premultiplied")
-  g.draw(source)
-  g.pop()
-  return image
-end
-
 function Wipes.new(game)
   local b=game.battle
   local kind=b and b.foe and Wipes.kind(b.foe.species,b.terrain)
   if not kind then return end
   local hour=os.date("*t").hour
-  return setmetatable({game=game,kind=kind,tick=0,image=snapshot(game.canvas),
-    lower=game.dualScreen and snapshot(game.bottom) or nil,
+  return setmetatable({game=game,kind=kind,tick=0,image=Transition.snapshot(game.canvas),
+    lower=game.dualScreen and Transition.snapshot(game.bottom) or nil,
     -- Only the effects of ordinary Pokémon come in black at night.
     dark=kind=="wave" and (hour>=20 or hour<4)},Wipes)
 end
@@ -134,7 +116,7 @@ function Wipes:update(dt)
   self.tick=self.tick+dt*Movement.rate
   if self.tick+1e-6<Wipes.over(self.kind)+3 then return false end
   if self.blur then self.blur:release(); self.blur=nil end
-  for _,name in ipairs {"image","lower","live","depth","back","front"} do
+  for _,name in ipairs {"image","lower","live","back","front"} do
     if self[name] then self[name]:release(); self[name]=nil end
   end
   return true
@@ -173,14 +155,14 @@ end
 local function capture(self,g,tick)
   local game,plan=self.game,plans[self.kind]
   local map=game.player.map
-  if not self.live then
-    self.live,self.depth=canvas(),canvas("depth24")
+  self.live=ScreenCanvas.ensure(self.live,game.modelDpi)
+  if not self.blur then
     self.blur=MotionBlur.new(plan.blur)
     self.cast=game:cast()
   end
   g.push("all")
   g.reset()
-  g.setCanvas {self.live,depthstencil=self.depth}
+  g.setCanvas {self.live,depthstencil=game.depth}
   g.clear(0,0,0,1,0,1)
   local scene=game.scene
   scene.shot=Wipes.camera(self.kind,tick,Maps.cameras[game.world:camera(map)])

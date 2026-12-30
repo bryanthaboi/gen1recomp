@@ -3,6 +3,7 @@
 -- world.legend is meanwhile.
 -- Reference: pokeheartgold's event_cutscene_celebi.c and field_motion_blur.c.
 local Maps = require("src.core.game4.Maps")
+local ScreenCanvas = require("src.core.ds.ScreenCanvas")
 local Movement = require("src.core.game4.field.Movement")
 local TimeTravel = {}
 TimeTravel.__index = TimeTravel
@@ -63,14 +64,15 @@ end
 
 local function blur(self)
   local g, game = love.graphics, self.game
-  local first = not self.trail
-  if first then self.trail = g.newCanvas(512,384,{dpiscale=1}) end
+  local trail = ScreenCanvas.ensure(self.trail,game.modelDpi)
+  local first = trail ~= self.trail
+  self.trail = trail
   g.push("all")
   g.origin()
   g.setScissor()
   g.setShader()
   g.setDepthMode()
-  if self.seen ~= self.n then
+  if first or self.seen ~= self.n then
     self.seen = self.n
     g.setCanvas(self.trail)
     g.setColor(1,1,1,first and 1 or fresh/16)

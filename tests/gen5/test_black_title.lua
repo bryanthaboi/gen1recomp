@@ -35,6 +35,48 @@ T.eq(math.floor(Opening.again*60+0.5),171,"an idle title goes back to the copyri
 T.eq(math.floor(Opening.titleReady*60+0.5),23,"the title takes keys after its fade")
 T.eq(math.floor(Opening.titleFade*60+0.5),4705,"length of the idle title")
 
+-- A window resize can arrive between two draws of the same animation tick.
+do
+  local Title=require("src.core.game5.opening.Title")
+  local demo,game=Opening.new(),{modelDpi=1.5}
+  local empty={model={count=0,skin=function() return {} end}}
+  local camera={u32=function(at) return at==0 and 10000 or 0 end}
+  local function noop() end
+  local title=setmetatable({camera=camera,shader={send=noop},dragon=empty,reflection=empty,stage=empty},Title)
+  demo.title=title
+  local g,alpha=love.graphics,{}
+  love.graphics=setmetatable({
+    setDepthMode=noop,setMeshCullMode=noop,
+    newCanvas=function(w,h,opts)
+      local canvas=g.newCanvas(w,h)
+      canvas.dpi=opts.dpiscale
+      return canvas
+    end,
+    draw=function(image)
+      if image==title.canvas and g.getCanvas()==title.capture then
+        alpha[#alpha+1]=select(4,g.getColor())
+      end
+    end,
+  },{__index=g})
+  local function draw(frame) demo:draw("cry",frame/60,nil,nil,nil,nil,nil,2,game) end
+  draw(30)
+  local canvas,capture=title.canvas,title.capture
+  T.check(canvas.dpi==1.5 and capture.dpi==1.5,"both title targets match the display")
+  draw(30)
+  T.check(canvas==title.canvas and capture==title.capture,"same size reuses both targets")
+  game.modelDpi=2.375
+  draw(30)
+  T.check(canvas.released and capture.released,"resize retires the old targets")
+  T.check(title.canvas.dpi==2.375 and title.capture.dpi==2.375,"title follows fractional DPI changes")
+  T.check(title.camera==camera and title.dragon==empty and title.scroll==30,"resize preserves the shot")
+  draw(31)
+  T.same(alpha,{1,1,0.5},"resize fills the capture immediately, then resumes cry blending")
+  game.modelDpi=nil
+  draw(32)
+  T.check(title.canvas.dpi==1 and title.capture.dpi==1,"default title uses the original resolution")
+  love.graphics=g
+end
+
 do
   local Game5=require("src.core.Game5")
   local calls={}

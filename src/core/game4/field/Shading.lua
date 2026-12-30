@@ -231,24 +231,70 @@ local outline = [[
   }
 ]]
 
-function Shading.new(g, projection)
+-- The two passes share the color and polygon textures. Rebind the outline
+-- shader when switching resolution without rebuilding any model or program.
+function Shading.targets(g, edges, dpi)
+  -- Keep the fractional bits until after shadows and glass have blended.
+  local wide = g.getSupported().multicanvasformats and g.getCanvasFormats().rgba16f
+  local colors = g.newCanvas(512,384,{dpiscale=dpi,format=wide and "rgba16f" or "rgba8"})
+  local ids = g.newCanvas(512,384,{dpiscale=dpi})
+  local fog = g.newCanvas(512,384,{dpiscale=dpi})
+  colors:setFilter("nearest","nearest")
+  ids:setFilter("nearest","nearest")
+  fog:setFilter("nearest","nearest")
+  edges:send("ids", ids)
+  edges:send("stepUV", {1/(256*dpi),1/(192*dpi)})
+  edges:send("fog", fog)
+  return {colors, ids, depth=true}, {colors, ids, fog, depth=true}
+end
+
+function Shading.new(g, projection, dpi)
   local multi = g.getSystemLimits and g.getSystemLimits().multicanvas >= 3
   local sight = projection:find("frontQ", 1, true) and "#define SEE_THROUGH\n" or ""
   local program = g.newShader(sight .. vertex .. projection .. pixel .. (multi and multiple or single))
   if not multi then return program end
-  -- Keep the fractional bits until after shadows and glass have blended.
-  local wide = g.getSupported().multicanvasformats and g.getCanvasFormats().rgba16f
-  local colors = g.newCanvas(512,384,{dpiscale=1,format=wide and "rgba16f" or "rgba8"})
-  local ids = g.newCanvas(512,384,{dpiscale=1})
-  colors:setFilter("nearest","nearest")
-  ids:setFilter("nearest","nearest")
   local edges = g.newShader(outline)
-  edges:send("ids", ids)
-  edges:send("stepUV", {1/256,1/192})
-  local fog = g.newCanvas(512,384,{dpiscale=1})
-  fog:setFilter("nearest","nearest")
-  edges:send("fog", fog)
-  return program, {colors, ids, depth=true}, edges, {colors, ids, fog, depth=true}
+  local targets, foggy = Shading.targets(g, edges, dpi or 1)
+  return program, targets, edges, foggy
+end
+
+local function releaseTargets(scene)
+  if not scene.targets then return end
+  -- The fog pass owns all three textures, including the two shared ones.
+  for _, canvas in ipairs(scene.foggy) do canvas:release() end
+  if scene.layer then scene.layer:release() end
+  scene.targets, scene.foggy, scene.layer, scene.depth = nil, nil, nil, nil
+end
+
+-- A window can resize in the middle of a film. Keep the programs, models
+-- and animation state, and replace only the resolution-dependent textures.
+function Shading.prepare(g, scene, projection, game, layered)
+  local dpi = game and game.modelDpi or 1
+  local depth = game and game.depth
+  if scene.shader and scene.modelDpi == dpi and scene.depth == depth then return end
+  if not scene.shader then
+    scene.shader, scene.targets, scene.edges, scene.foggy = Shading.new(g, projection, dpi)
+  elseif scene.edges then
+    releaseTargets(scene)
+    scene.targets, scene.foggy = Shading.targets(g, scene.edges, dpi)
+  end
+  if scene.targets and depth then
+    -- The game owns depth. Translucent layers reuse the opaque pass's depth.
+    scene.targets.depth, scene.targets.depthstencil = nil, depth
+    scene.foggy.depth, scene.foggy.depthstencil = nil, depth
+    if layered then
+      scene.layer = g.newCanvas(512,384,{dpiscale=dpi})
+      scene.layer:setFilter("nearest","nearest")
+    end
+  end
+  scene.modelDpi, scene.depth = dpi, depth
+end
+
+function Shading.release(scene)
+  if scene.shader then scene.shader:release() end
+  if scene.edges then scene.edges:release() end
+  releaseTargets(scene)
+  scene.shader, scene.edges, scene.modelDpi = nil, nil, nil
 end
 
 -- src/field/weather_manager.c:1545. mist has the table, or is nil.

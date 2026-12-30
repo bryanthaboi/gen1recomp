@@ -1,6 +1,7 @@
 -- Wild encounter effects 0/1 and 4/5. Grass uses mirrored rows.
 -- Cave-floor tiles in Sprout Tower use two interleaved diagonal passes.
 local Movement = require("src.core.game4.field.Movement")
+local ScreenCanvas = require("src.core.ds.ScreenCanvas")
 local Transition = {}
 Transition.__index = Transition
 local floor = math.floor
@@ -31,8 +32,7 @@ function Transition.snapshot(source)
   local g=love and love.graphics
   if not (source and g and g.newCanvas) then return end
   -- The next draw clears the game's canvas. Copy it on the GPU now.
-  local image=g.newCanvas(512,384,{dpiscale=1})
-  image:setFilter("nearest","nearest")
+  local image=ScreenCanvas.ensure(nil,source.getDPIScale and source:getDPIScale())
   g.push("all")
   g.setCanvas(image)
   g.origin()

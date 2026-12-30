@@ -748,7 +748,7 @@ local GROUPS = {
   { id = "group.speed", label = "SPEED",
     members = { "textSpeed", "speedOverworld", "speedBattle", "speedMenu" } },
   { id = "group.graphics", label = "GRAPHICS",
-    members = { "colors", "uiLetterbox", "frameType", "shaderfx", "shaderfx2" } },
+    members = { "colors", "uiLetterbox", "frameType", "shaderfx", "shaderfx2", "highResModels" } },
   -- A mod's Pipelines row splices in after TILT and is in no group, so it
   -- stays on the top level rather than being swallowed into this page.
   { id = "group.extras", label = "EXTRAS",

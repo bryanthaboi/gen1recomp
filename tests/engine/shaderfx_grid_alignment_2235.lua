@@ -195,6 +195,35 @@ do
   end
 end
 
+do
+  local Preferences = require("src.core.game4.Preferences")
+  local g = love.graphics
+  local transformPoint = g.transformPoint
+  -- The lower DS screen is drawn below the first one, inside a scaled viewport.
+  g.transformPoint = function(x, y) return 80 + x * 0.75, 300 + y * 0.75 end
+  for _, dpi in ipairs({1, 2, 2.8125, 5.625}) do
+    quads, draws, scissors, sends, captured = {}, {}, {}, {}, nil
+    local w, h = 512 * dpi, 384 * dpi
+    local target = windowCanvas(512, 384)
+    function target:getDPIScale() return dpi end
+    function target:getPixelWidth() return w end
+    function target:getPixelHeight() return h end
+    function target:getPixelDimensions() return w, h end
+    Preferences.display(target)
+    local q = quads[1]
+    check(q and q.w == w and q.h == h, "DS shader crop includes the entire framebuffer")
+    eq(captured.original.w, dpi == 1 and 256 or w, "DS shader source preserves high-res detail")
+    eq(captured.original.h, dpi == 1 and 192 or h, "DS shader source preserves the full height")
+    local final = findDraw(captured.out)
+    check(final and near(final.sx * captured.out:getWidth(), 512)
+      and near(final.sy * captured.out:getHeight(), 384), "DS output keeps its logical size")
+    local sc = scissors[#scissors - 1]
+    check(sc and sc[1] == 80 and sc[2] == 300 and sc[3] == 384 and sc[4] == 288,
+      "DS shader clips to the lower screen in window coordinates")
+  end
+  g.transformPoint = transformPoint
+end
+
 ShaderFX.runChain = realRunChain
 ShaderFX.deactivate("main")
 
