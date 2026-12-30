@@ -40,6 +40,13 @@ do
   T.same(at(3, true, 1), {82, 134}, "the left key looks at the third place")
   T.same(at(2, false, 1), {237, 92}, "the right key at the second")
 
+  local double = {format=1, allies={{}, {}}, enemies={{}, {}}, mode="moves", pageBefore="commands"}
+  double.hero, double.heroBefore = double.allies[1], double.allies[1]
+  T.check(Motion.menuView(double, Camera.action, 60) == Camera.wide, "the move page shows the whole field")
+  double.mode, double.pageBefore, double.hero = "commands", "target", double.allies[2]
+  T.check(Motion.menuView(double, Camera.wide, 20) ~= Camera.wide, "a chosen target cuts back")
+  T.check(Motion.menuView(double, Camera.wide, 60) == Camera.commands[1][2], "then on to the second Pokémon")
+
   local pair = Camera.trainers(singleCam, true)
   T.eq(#pair, 2, "paired trainers project two spots")
   T.check(pair[1].x ~= pair[2].x and pair[1].scale > 0 and pair[2].scale > 0, "paired trainers distinct")
