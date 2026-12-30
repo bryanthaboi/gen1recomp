@@ -193,7 +193,7 @@ local function location(g,p)
   return (g.text:get(428,id,true):gsub("{0100:0}",function() return p.name end))
 end
 
-local titleCommands={1,2,3,7}
+local titleCommands={1,2,4,3,7}
 local unavailable={
   future="Save requires a newer version.",
   damaged="Save data is damaged.",
@@ -202,7 +202,8 @@ local unavailable={
 }
 local function titleLayout(g)
   if g.hasFile and not g.dualScreen then return Title.layout(#titleCommands) end
-  return 16,g.hasFile and 112 or 0,24
+  -- A row that the screen has no room for scrolls the others up.
+  return g.continue and g.cursor==4 and -8 or 16,g.hasFile and 112 or 0,24
 end
 
 local function titleSave(g,index)
@@ -262,7 +263,7 @@ local function titleSave(g,index)
   -- The last two rows are visible but unavailable here.
   for _,id in ipairs(titleCommands) do
     if y>=192 then break end
-    local active=id==1 and (not p or g.cursor==2) or id==2 and p and g.cursor==3
+    local active=id==1 and (not p or g.cursor==2) or id==2 and p and g.cursor==3 or id==4 and p and g.cursor==4
     lg.draw(active and (flash and a.flash or a.selected) or a.short,24,y,0,1,row/24)
     label(g.font,g.text:get(179,id),40,y+floor((row-16)/2))
     y=y+row
@@ -509,6 +510,15 @@ local function screen(g,index)
     if m=="confirm" and index~=2 then confirmation(g) end
     return
   end
+  if g.background=="competition" then
+    if index~=1 and application(g) then return end
+    love.graphics.setColor(white)
+    love.graphics.draw(index==2 and g.startArt.lower or g.startArt.bg)
+    if index==2 then return end
+    if m=="dialogue" then message(g,g.page,floor(g.printTime*g.printRate))
+    elseif m=="confirm" then confirmation(g) end
+    return
+  end
   if index==2 then return lower(g) end
   if not index and (m=="menu" or g.menu.closeAt) then
     world(g)
@@ -652,6 +662,7 @@ function View.tap(g,x,y)
     local y0=top+height
     if y>=y0 and y<y0+row then g.cursor=g.continue and 2 or 1
     elseif g.continue and y>=y0+row and y<y0+2*row then g.cursor=3
+    elseif g.continue and y>=y0+2*row and y<y0+3*row then g.cursor=4
     elseif g.continue and y>=top and y<y0 then g.cursor=1
     else return end
   elseif m=="confirm" then

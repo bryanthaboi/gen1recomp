@@ -14,6 +14,7 @@ love.graphics.getDimensions=function() return 873,711 end
 function game:event() self.chosen=self.cursor end
 local function tap(x,y)
   game.chosen=nil
+  if game.continue then game.cursor=1 end
   local l,t,s=view.viewport(game.dualScreen)
   game:mousepressed(l+2*s*(x+.5),t+2*s*(y+.5),1,false)
   return game.chosen
@@ -30,16 +31,17 @@ for _,dual in ipairs({false,true}) do
     end
     last=i
   end
-  T.same(order,{1,2,3},"Continue, New Game, Mystery Gift, and unavailable rows stay inert")
-  T.same(heights,{dual and 112 or 92,24,24},"full hit areas")
-  local seam=dual and 128 or 94
+  T.same(order,{1,2,3,4},"Continue, New Game, Mystery Gift, Battle Competition, and unavailable rows stay inert")
+  T.same(heights,{dual and 112 or 92,dual and 24 or 19,dual and 24 or 19,dual and 16 or 19},"full hit areas")
+  local seam,row=dual and 128 or 94,dual and 24 or 19
   T.eq(tap(32,seam-1),1,"last Continue pixel")
   T.eq(tap(223,seam),2,"first New Game pixel")
   T.eq(tap(31,seam),nil,"left margin")
   T.eq(tap(224,seam-1),nil,"right margin")
-  T.eq(tap(128,seam+24),3,"first Mystery Gift pixel")
-  T.eq(tap(128,seam+47),3,"last Mystery Gift pixel")
-  T.eq(tap(128,seam+48),nil,"disabled command")
+  T.eq(tap(128,seam+row),3,"first Mystery Gift pixel")
+  T.eq(tap(128,seam+2*row-1),3,"last Mystery Gift pixel")
+  T.eq(tap(128,seam+2*row),4,"first Battle Competition pixel")
+  if not dual then T.eq(tap(128,seam+3*row),nil,"disabled command") end
   if dual then T.eq(tap(128,192+56),nil,"lower LCD cannot confirm Continue") end
   game.hasFile,game.continue=false,nil
   T.eq(tap(128,15),nil,"no save top margin")

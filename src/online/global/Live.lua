@@ -21,6 +21,8 @@ local function card(raw)
   return { rating = raw.rating, battles = raw.battles, wins = raw.wins, losses = raw.losses }
 end
 
+Live.record = card
+
 function Live.new(terminal, gen, game)
   local self = setmetatable(Videos.new(terminal, gen, game), Live)
   self.clock = os.time

@@ -238,6 +238,7 @@ function Game5:scene(name)
   if name=="title" then
     self.opening.resumeAt=nil
     self:music(1007)
+  elseif name=="competition" then self:music(1007)
   elseif name=="intro" then self:music(1009)
   elseif name=="field" then
     self.opening=nil
@@ -477,7 +478,7 @@ function Game5:fight(kind,options)
   -- No battle view exists when the table has no opponent or the party
   -- has no fit member. Let the calling event handle that result directly.
   if self.battle:begin(options and options.player or self.player,kind,options)==false then
-    self:scene("field")
+    self:scene(self.home or "field")
     Scenes.reveal(self,4)
     return self.battle.result
   end
@@ -505,7 +506,7 @@ function Game5:fight(kind,options)
     Scenes.timed(self,"fade",118/60)
     self.blackHold=nil
   end
-  self:scene("field")
+  self:scene(self.home or "field")
   Scenes.reveal(self,4)
   return result
 end
@@ -818,6 +819,9 @@ local function chooseStartRow(g)
   if g.cursor==3 then
     Scenes.timed(g,"startrow",20/60)
     return require("src.core.game5.menu.MysteryGift").run(g)
+  elseif g.cursor==4 then
+    Scenes.timed(g,"startrow",20/60)
+    return require("src.core.game5.global.Competition").run(g)
   end
   -- ov088 STARTMENU_StateSelectAnim alternates palette 3 and palette 1
   -- for five ticks each, twice, then starts the six-frame screen wipe.
@@ -885,7 +889,7 @@ function Game5:press(key)
     elseif key=="b" then self:leave() end
   elseif m=="titlesave" then
     if key=="b" then self:scene("title")
-    elseif dirs[key] and self.continue then self.cursor=(self.cursor-1+delta(key))%3+1
+    elseif dirs[key] and self.continue then self.cursor=(self.cursor-1+delta(key))%4+1
     elseif key=="a" or key=="start" then self:event(chooseStartRow) end
   elseif m=="portrait" then
     if key=="a" or key=="b" then self:resume() end
@@ -1033,7 +1037,7 @@ function Game5:step(dt)
       Scenes.reveal(self,6)
       self.cursor=1
     end
-  elseif self.background~="title" and self.background~="titlesave" and self.background~="mysterygift" then
+  elseif self.background~="title" and self.background~="titlesave" and self.background~="mysterygift" and self.background~="competition" then
     self.player.playtime=self.player.playtime+dt
   end
   local service=self.mode=="services" and self.service
