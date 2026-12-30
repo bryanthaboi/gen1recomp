@@ -110,12 +110,6 @@ local PANELS = {
   legality = require("Checks"),
 }
 
-local DS_TABS = {}
-for _, tab in ipairs(TABS) do
-  if tab.id ~= "map" then DS_TABS[#DS_TABS + 1] = tab end
-end
-
-local function tabs() return S.ds and DS_TABS or TABS end
 local function panels() return S.ds and require("DSPanels") or PANELS end
 
 local function fileExists(path)
@@ -386,7 +380,7 @@ local function cycleTab(delta)
     return
   end
   local idx = 1
-  local list = tabs()
+  local list = TABS
   for i, t in ipairs(list) do
     if t.id == S.tab then
       idx = i
@@ -860,7 +854,7 @@ local function drawTabRail(x, y, w, h)
     Kit,
     "tab",
     "Save editor page",
-    tabs(),
+    TABS,
     x + pad,
     y,
     math.min(w - 2 * pad, (Kit.desktop and 240 or 360) * Kit.scale),

@@ -6,11 +6,11 @@ local Press={}
 local down=5/60
 local whole={sack=11/60,roster=13/60}
 -- The first dark tick, the ticks for each step, the black one and the end.
-local leaving={from=2,black=9,back=21}
-local opening={from=17,black=31,back=38}
+local leaving={from=5,black=12,back=24}
+local opening={from=19,black=33,back=40}
 
 -- How far the touched command turns white, by tick.
-local lighter={[3]=1/8,[4]=2/8,[5]=3/8,[6]=4/8,[7]=4/8,[8]=3/8,[9]=2/8,[10]=1/8}
+local lighter={[4]=1/8,[5]=2/8,[6]=3/8,[7]=4/8,[8]=4/8,[9]=3/8,[10]=2/8,[11]=1/8}
 
 local function snapshot(b,field,page)
   return setmetatable({[field]=page,mode=b.mode,cursor=b.cursor,showCursor=false,learning=b.learning or false,
@@ -26,12 +26,12 @@ function Press.start(b,field,button)
 end
 
 -- The screen itself closes with the press. The Ball is there after the black and
--- opens to the commands, eight ticks that end at the 45th.
+-- opens to the commands, eight ticks that end at the 50th.
 function Press.leave(b,commands)
   local touch=b.touch
   if touch and touch.page and touch.at==(b.age or 0) then
-    touch.fade,touch.whole=leaving,(commands and 45 or leaving.back)/60
-    b.panel=commands and -37 or 0
+    touch.fade,touch.whole=leaving,(commands and 50 or leaving.back)/60
+    b.panel=commands and -42 or 0
   end
 end
 

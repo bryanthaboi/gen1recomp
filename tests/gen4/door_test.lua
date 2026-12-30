@@ -1,5 +1,6 @@
--- HEARTGOLD_ROM=/path/to/your.nds luajit tests/gen4/door_test.lua
-local T=require("tests.harness").suite("HeartGold door transitions")
+-- Set HEARTGOLD_ROM or SOULSILVER_ROM before running.
+local Johto=require("tests.gen4.support.johto")
+local T=require("tests.harness").suite(Johto.label.." door transitions")
 local Door=require("src.core.game4.field.Door")
 local Threshold=require("src.core.game4.field.Threshold")
 local Game=require("src.core.Game4")
@@ -7,7 +8,7 @@ local World=require("src.core.game4.World")
 local Nitro=require("src.core.game4.Nitro")
 local Binary=require("src.import.gen5.Binary")
 
-local g=Game.new()
+local g=Game.new(Johto.version)
 local p={map=35,x=519,z=269,dir="left",sprite=0,playtime=0,settings={}}
 g.player=p
 g.input:init(true)
@@ -59,7 +60,7 @@ local Trail=require("src.core.game4.field.Trail")
 local Maps=require("src.core.game4.Maps")
 local field={inv=1/666.922119,near=150,angle=0xDD62,fov=0x5C1}
 -- Goldenrod's gates lead outside without a door.
-local out={map=35,fromX=10,fromZ=4,toX=518,toZ=269,dir="right",x=519,z=269,warp=true}
+local out={map=35,fromX=10,fromZ=4,toX=518,toZ=269,dir="right",x=518,z=269,warp=true}
 p.map,p.x,p.z,p.dir=97,10,4,"right"
 g.motion=Threshold.new(g,out,1,8)
 ticks(9)
@@ -72,7 +73,7 @@ T.eq(g.motion:camera(field).fov,0x5C1-80,"the camera waits for the wipe")
 ticks(5)
 T.check(g.motion:camera(field).fov==0x5C1-48,"then draws back")
 ticks(4)
-T.check(not g.motion and p.x==519,"and lets the player go")
+T.check(not g.motion and p.x==518,"and lets the player go from the gate's mouth")
 g.motion=nil
 local function area(kind,k)
   local n=0
@@ -95,11 +96,8 @@ T.check(high[6]==0 and math.abs(high[10]-4)<1e-6 and math.abs(high[14]-8)<1e-6,"
 T.eq(trail:height(31/30,40,50,0),50,"another place starts level")
 T.eq(trail:height(32/30,40,60,0,true),60,"a ladder takes the camera along")
 
-local path=os.getenv("HEARTGOLD_ROM")
-if not path or path=="" then T.finish();return end
-local file=assert(io.open(path,"rb"))
-local cart=require("src.import.gen4.Cart").open(file:read("*a"))
-file:close()
+local cart=Johto.open()
+if not cart then T.finish();return end
 g.cart,g.world=cart,World.new(cart)
 local w=g.world
 local sets={}
@@ -206,6 +204,24 @@ for _,item in ipairs(placements) do
   local automatic=id==15 or id==16
   T.same(sounds,automatic and {1543,1538,1543} or {1540,1538,1540,1542},"one sound per phase")
 end
+
+-- src/field/field_control.c:532: whoever leaves a gate sideways stands in its
+-- mouth, and only a step against the wall there leads back in.
+for _,gate in ipairs({{97,10,"right",35,518},{97,1,"left",73,511},{98,10,"right",36,454},{149,1,"left",40,447}}) do
+  local inside,x,dir,map,mouth=unpack(gate)
+  local back=dir=="right" and "left" or "right"
+  local out=w:step(inside,x,7,dir)
+  local label=" "..inside.." to "..map
+  T.same({out.map,out.x,out.toX,out.dir},{map,mouth,mouth,dir},"stop in the mouth of the gate"..label)
+  local on=w:step(map,mouth,out.z,dir)
+  T.check(on and not on.warp and math.abs(on.x-mouth)==1,"walk on from it"..label)
+  local home=w:step(map,on.x,out.z,back)
+  T.check(home and not home.warp and home.x==mouth,"stand in it again"..label)
+  home=w:step(map,mouth,out.z,back)
+  T.check(home and home.warp and home.map==inside and home.x==x and home.dir==back,"and go back in"..label)
+end
+local side=w:step(62,12,6,"right")
+T.same({side.map,side.x,side.z,side.dir},{60,688,392,"right"},"Elm's side door")
 
 -- NPC scripts load a tagged door independently of the player's path.
 p.map=60

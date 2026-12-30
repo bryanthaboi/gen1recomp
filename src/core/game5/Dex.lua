@@ -362,13 +362,12 @@ function Dex.open(g)
   while true do
     local s={at=g.time}
     settle(g,s)
-    if Services.open(g,Dex,s)~="info" then break end
-    local action
+    local action=Services.open(g,Dex,s)
+    if action~="info" then return action end
     g.cursor,action=Detail.open(g,rows(g),g.cursor)
     remember(g)
-    if action=="close" then break end
+    if action=="close" then return action end
   end
-  g.dex=nil
 end
 
 return Dex

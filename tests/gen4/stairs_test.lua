@@ -151,10 +151,26 @@ game:keyreleased("up")
 ticks(12)
 T.check(not game.motion and p.z==12,"stop after releasing on the next floor")
 hold(35,518,271,"up")
-ticks(24)
-T.check(p.map==97 and game.motion and game.motion.dest.z==6,"a gate turn still allows the held direction")
+ticks(36)
+T.check(p.map==35 and p.x==518 and p.z<269,"walk past the mouth of a gate")
 game:keyreleased("up")
 ticks(12)
+-- As in the original, the Pokémon only shows once the player has stepped on.
+local starter,party=p.starter,p.party
+p.starter,p.party=155,{{species=155,level=12,hp=30,maxHp=30,moves={33}}}
+for _,gate in ipairs({{10,"right",35,518},{1,"left",73,511}}) do
+  local x,dir,map,mouth=unpack(gate)
+  local on=mouth+(dir=="right" and 1 or -1)
+  hold(97,x,7,dir)
+  game:keyreleased(dir)
+  ticks(60)
+  T.check(p.map==map and p.x==mouth and p.z==269 and p.dir==dir and not game.motion,"out in the gate's mouth "..map)
+  T.check(not game:followerVisible(),"alone at first "..map)
+  game:walk(dir)
+  ticks(9)
+  T.check(p.x==on and game:followerVisible() and game.follower.x==mouth and game.follower.z==269,"followed out of the gate "..map)
+end
+p.starter,p.party,game.follower=starter,party,nil
 hold(110,10,14,"down")
 ticks(80)
 T.check(p.map==155 and p.z==13 and not game.motion,"do not climb straight back down")

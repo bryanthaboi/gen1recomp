@@ -226,6 +226,8 @@ function Launch.start(game, gen, session, act)
     for k, v in pairs(session) do wrapped[k] = v end
     wrapped.onDone = function(result)
       if inner then inner(result) end
+      if gen > 3 then require("src.online.global.Tally").battle(gen, game.player, "near",
+        type(result) == "table" and result.outcome or result) end
       if type(act) == "table" and type(act.finish) == "function" then
         act:finish("battle_end", Launch.resultText(gen, result))
       end
