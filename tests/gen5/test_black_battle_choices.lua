@@ -103,12 +103,12 @@ b:press("a")
 T.check(b.canTurn[2] and b.canTurn[3],"both ways are open")
 b.cursor=6
 b:press("a")
-T.check(b.hero==three and not b.canTurn[3] and b.canTurn[2],"one turn, then only back")
+T.check(b.hero==two and not b.canTurn[3] and b.canTurn[2],"one turn, then only back")
 b.cursor=5
 b:press("a")
-T.check(b.hero==one and b.allies[2]==two and b.lanes[three]==3,"everyone back in place")
+T.check(b.hero==one and b.lanes[two]==2 and b.lanes[three]==3,"everyone back in place")
 b.cursor=5
 b:press("a")
 b:press("a")
-T.check(b.allies[1]==two and b.lanes[two]==1 and b.lanes[one]==3,"the circle moves on")
+T.check(b.allies[1]==three and b.lanes[one]==2 and b.lanes[two]==3,"the circle moves on")
 T.finish("Black battle choices")

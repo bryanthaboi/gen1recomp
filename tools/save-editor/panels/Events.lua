@@ -249,6 +249,7 @@ end
 
 local function buildRows(S)
   local filter = S.eventFilter or ""
+  if S.ds then return require("DSEvents").rows(S, filter) end
   if Gen.of(S.save) == 3 then
     return buildRowsGen3(S, filter)
   end
@@ -258,7 +259,7 @@ end
 local function drawSection(S, Kit, x, y, w, h)
   local s = Kit.scale
   local pad = 20 * s
-  local gen = Gen.of(S.save)
+  local gen = S.ds and 3 or Gen.of(S.save)
 
   if gen == 3 then
     if not S.eventsTab or S.eventsTab == "flags" then
@@ -285,7 +286,9 @@ local function drawSection(S, Kit, x, y, w, h)
   local py = y + pad
   local pills = SUB_TABS_GEN1
   local hints = HINTS_GEN1
-  if gen == 3 then
+  if S.ds then
+    pills, hints = require("DSEvents").tabs(S)
+  elseif gen == 3 then
     pills = SUB_TABS_GEN3
     local game = require("Gen3Flags").rseGame()
     hints = (game == "ruby" or game == "sapphire") and HINTS_RS or game and HINTS_RSE or HINTS_GEN3
@@ -419,14 +422,19 @@ local function drawSection(S, Kit, x, y, w, h)
       then
         row.set(math.max(0, row.val - 1))
       end
-      Kit.textCenter(
+      if row.typed then
+        if Kit.button(bx + btnW, by, valW - 2 * btnW, btnH, tostring(row.val), { font = "mono", id = "event-value-" .. row.label }) then
+          require("TouchEditor").open(S, Kit, { mode = "number", id = "event-value", title = row.label, value = row.val,
+            limits = { lo = 0, hi = 65535 }, apply = function(v) if v ~= row.val then row.set(v) end end })
+        end
+      else Kit.textCenter(
         "mono",
         tostring(row.val),
         bx + btnW,
         ry + (rowH - Kit.textHeight("mono")) / 2,
         valW - 2 * btnW,
         PAL.heading
-      )
+      ) end
       if
         Kit.stepper(
           bx + valW - btnW,
@@ -466,7 +474,9 @@ local function drawSection(S, Kit, x, y, w, h)
         { kind = "danger", font = "small", radius = 8 * s }
       )
     then
-      if clearKey == "trainers" then
+      if S.ds then
+        require("DSEvents").clear(S, clearKey)
+      elseif clearKey == "trainers" then
         Ops.clearTrainers(S)
       elseif clearKey == "items" then
         Ops.clearItems(S)

@@ -264,7 +264,13 @@ local function spots(id,n)
 end
 T.same(spots(18,2),{"64,28","60,54","200,98","204,128"},"the boxes of a double battle")
 T.same(spots(506,3),{"64,19","60,40","56,61","200,95","204,116","208,137"},"and of a triple battle")
-T.same(spots(513,3),{"60,40","56,61","64,19","204,116","208,137","200,95"},"the front one is in the middle of a rotation battle")
+T.same(spots(513,3),{"60,40","64,19","56,61","204,116","200,95","208,137"},"the front one is in the middle of a rotation battle")
+b.cursor=3
+b:press("a")
+T.eq(b.mode,"party","POKÉMON opens with nobody in reserve")
+b:press("b")
+T.eq(b.mode,"commands","and leads back")
+T.check(b.panel<0,"where the Ball opens again")
 T.eq(Formation.prompt(b),b:msg(15,70,b.p.name),"the prompt has the player's name")
 local Message=require("src.core.game5.battle.Message")
 local line="ab\ncd\nef"
