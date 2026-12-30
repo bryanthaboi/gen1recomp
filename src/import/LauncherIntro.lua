@@ -9,14 +9,13 @@ local SPARKS = 90
 local TAU = math.pi * 2
 local SOUND = "assets/launcher/ember/intro.ogg"
 
-local VEIL = [[
+local RING = [[
 extern vec4 ring;
 extern float aspect;
 vec4 effect(vec4 color, Image image, vec2 uv, vec2 screen) {
   float d = length(vec2((uv.x - ring.x) * aspect, uv.y - ring.y));
-  float dark = smoothstep(ring.z - 0.34, ring.z, d);
-  float edge = exp(-pow((d - ring.z + 0.12) / 0.07, 2.0)) * ring.w;
-  return vec4(mix(vec3(0.035, 0.008, 0.020), vec3(1.0, 0.72, 0.30), edge), max(dark, edge * 0.85)) * color;
+  float edge = exp(-pow((d - ring.z + 0.14) / 0.075, 2.0)) * ring.w;
+  return vec4(mix(vec3(1.0, 0.46, 0.16), vec3(1.0, 0.86, 0.50), edge), edge * 0.62) * color;
 }
 ]]
 
@@ -36,8 +35,8 @@ function LauncherIntro.new()
   local self = setmetatable({ elapsed = 0 }, LauncherIntro)
   local ok, err = pcall(function()
     self.scene = assert(Scene.new(), "no scene")
-    self.scene.time = 40
-    self.veil = love.graphics.newShader(VEIL)
+    self.scene.time = 44
+    self.ring = love.graphics.newShader(RING)
     self.glint = love.graphics.newShader(GLINT)
     self.logo = love.graphics.newImage("assets/logo/logo.png")
     self.logo:setFilter("linear", "linear")
@@ -135,14 +134,17 @@ function LauncherIntro:_feather(w, h, unit)
         0, s, s, gw / 2, gw / 2)
     end
   end
-  g.setColor(1, 0.50, 0.14, 0.50 * fade)
+  g.setColor(1, 0.50, 0.18, 0.42 * fade)
   g.draw(scene.glow, x, y, 0, unit * 0.62 / gw, unit * 0.62 / gw, gw / 2, gw / 2)
-  local fw, fh = scene.feather:getDimensions()
+  local fh = scene.feather:getHeight()
   local s = unit * 0.24 / fh
   local turn = 1.15 * math.cos(k * 8.4 + 0.6) * (1 - k * 0.8) + 0.5
-  g.setBlendMode("alpha")
-  g.setColor(1, 1, 1, fade)
-  g.draw(scene.feather, x, y, turn, s * (0.82 + 0.18 * math.cos(t * 5)), s, fw / 2, fh / 2)
+  scene:drawFeather(x, y, turn, s * (0.82 + 0.18 * math.cos(t * 5)), s, fade, t * 0.42 + turn * 0.12, 1)
+  local reach = unit * 0.24 * 0.485
+  local twinkle = 0.65 + 0.35 * math.sin(t * 13)
+  scene:drawStar(x - math.sin(turn) * reach, y + math.cos(turn) * reach, unit * 0.10 * twinkle, fade)
+  scene:drawStar(x + math.sin(turn) * reach * 0.62, y - math.cos(turn) * reach * 0.62,
+    unit * 0.11 * math.max(0, math.sin(t * 4.1)) ^ 2, 0.9 * fade)
 end
 
 function LauncherIntro:_burst(w, h, unit, at, power, cx, cy)
@@ -150,7 +152,7 @@ function LauncherIntro:_burst(w, h, unit, at, power, cx, cy)
   if age < 0 or age > 2.6 then return end
   local g, scene = love.graphics, self.scene
   local gw = scene.glow:getWidth()
-  local fw, fh = scene.feather:getDimensions()
+  local fh = scene.feather:getHeight()
   for _, p in ipairs(self.sparks) do
     local k = age / p.life
     if k < 1 then
@@ -159,9 +161,7 @@ function LauncherIntro:_burst(w, h, unit, at, power, cx, cy)
       local y = cy + math.sin(p.angle) * reach * unit + 0.10 * age * age * unit
       if p.feather then
         local s = unit * 0.085 / fh
-        g.setBlendMode("alpha")
-        g.setColor(1, 0.95, 0.85, (1 - k) ^ 0.6)
-        g.draw(scene.feather, x, y, p.angle + age * p.spin, s, s, fw / 2, fh / 2)
+        scene:drawFeather(x, y, p.angle + age * p.spin, s, s, (1 - k) ^ 0.6, p.angle + age * 0.3, 1)
       else
         local s = unit * p.size * 1.7 * (1 - k) / gw
         g.setBlendMode("add")
@@ -186,6 +186,7 @@ function LauncherIntro:_bird(w, h, unit)
   self.scene:drawBird(x, y, size, {
     flap = flap, open = smooth((t - UNFURL + 0.12) / 0.85),
     alpha = smooth((t - UNFURL + 0.30) / 0.28) * (1 - smooth((soar - 0.62) / 0.38)), time = t,
+    shade = 1 - smooth((t - 2.55) / 0.75),
   })
   return x, y
 end
@@ -241,16 +242,22 @@ function LauncherIntro:draw(owner)
     g.setCanvas(self.stage)
     g.clear(0.035, 0.008, 0.020, 1)
     g.setBlendMode("alpha", "alphamultiply")
-    if t > TOUCH - 0.05 then
-      local calm = smooth((t - LOGO) / 1.1)
-      self.scene:draw({ rise = smooth((t - TOUCH) / 1.5), dim = 0.46 * calm,
-        gust = 0.30 * smooth((t - UNFURL) / 2.2) })
-    end
-    local reach = t < TOUCH and 0 or 0.30 + 2.1 * smooth((t - TOUCH) / 1.45)
-    if reach < 2.35 then
-      self.veil:send("aspect", w / h)
-      self.veil:send("ring", { 0.5, 0.5, reach, t < TOUCH and 0 or 1 - smooth((t - TOUCH) / 1.2) })
-      g.setShader(self.veil)
+    local calm = smooth((t - LOGO) / 1.1)
+    local spread = smooth((t - TOUCH) / 1.45)
+    local reach = t < TOUCH and 0 or 0.10 + 2.6 * spread
+    self.scene:draw({ rise = smooth((t - TOUCH) / 1.5), dim = 0.46 * calm,
+      gust = 0.30 * smooth((t - UNFURL) / 2.2), stage = 1 - smooth((t - LOGO) / 1.9),
+      night = { 0.5, 0.5, reach, reach < 2.6 and 1 or 0 },
+      ripple = { 0.5, 0, 0.05 + 1.5 * (t - TOUCH), t < TOUCH and 0 or math.max(0, 1 - (t - TOUCH) / 1.5) },
+      subject = function()
+        self:_feather(w, h, unit)
+        self:_bird(w, h, unit)
+      end })
+    if t > TOUCH and spread < 1 then
+      self.ring:send("aspect", w / h)
+      self.ring:send("ring", { 0.5, 0.5, reach, 1 - smooth((t - TOUCH) / 1.2) })
+      g.setShader(self.ring)
+      g.setBlendMode("add")
       g.setColor(1, 1, 1, 1)
       local nw, nh = self.scene.noise:getDimensions()
       g.draw(self.scene.noise, 0, 0, 0, w / nw, h / nh)
@@ -267,6 +274,12 @@ function LauncherIntro:draw(owner)
       g.setBlendMode("add")
       g.setColor(1, 0.80, 0.46, flash)
       g.draw(self.scene.glow, w / 2, h * 0.48, 0, 2.6 * w / gw, 2.6 * h / gw, gw / 2, gw / 2)
+    end
+    local black = 1 - smooth(t / 0.45)
+    if black > 0 then
+      g.setBlendMode("alpha")
+      g.setColor(0.018, 0.012, 0.040, black)
+      g.rectangle("fill", 0, 0, w, h)
     end
     g.setCanvas(target)
     g.setBlendMode("alpha", "premultiplied")
@@ -288,7 +301,7 @@ function LauncherIntro:release()
     if self.elapsed < DONE then self.source:stop() end
     self.source = nil
   end
-  for _, key in ipairs({ "scene", "veil", "glint", "logo", "stage" }) do
+  for _, key in ipairs({ "scene", "ring", "glint", "logo", "stage" }) do
     local resource = self[key]
     if resource then resource:release(); self[key] = nil end
   end

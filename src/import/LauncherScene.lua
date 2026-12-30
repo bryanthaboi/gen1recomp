@@ -3,7 +3,7 @@ LauncherScene.__index = LauncherScene
 
 local ART = "assets/launcher/ember/"
 local TAU = math.pi * 2
-local HORIZON = 0.80
+local HORIZON, WATER = 0.72, 0.76
 local LEAVES, MOTES, FEATHERS = 46, 44, 4
 local FLYBY_EVERY, FLYBY_SECONDS = 26, 9
 
@@ -13,6 +13,7 @@ extern vec4 drift;
 extern vec4 sun;
 extern vec2 view;
 extern float calm;
+extern vec4 night;
 
 float ridge(float x, float row, float base, float amp) {
   return base - amp * Texel(noise, vec2(x, row)).r;
@@ -47,6 +48,18 @@ vec4 effect(vec4 color, Image image, vec2 uv, vec2 screen) {
   sky = mix(sky, mix(vec3(1.0, 0.930, 0.700), vec3(1.0, 0.660, 0.300), calm), disc * rise);
   sky += vec3(1.0, 0.70, 0.30) * exp(-max(0.0, d - sun.z) * 15.0) * 0.45 * rise;
 
+  float dark = night.w * smoothstep(night.z - 0.36, night.z, length(vec2((uv.x - night.x) * aspect, uv.y - night.y)));
+  vec3 dusk = mix(vec3(0.030, 0.026, 0.085), vec3(0.120, 0.070, 0.200), smoothstep(0.0, 0.62, y));
+  dusk = mix(dusk, vec3(0.330, 0.130, 0.240), smoothstep(0.55, 1.02, y));
+  dusk += vec3(0.300, 0.080, 0.090) * exp(-p.x * p.x * 3.0) * smoothstep(0.60, 1.05, y);
+  dusk = mix(dusk, vec3(0.045, 0.030, 0.075), cloud * 0.55);
+  LOVE_HIGHP_OR_MEDIUMP vec2 cell = floor(vec2(uv.x * aspect, uv.y) * 64.0);
+  LOVE_HIGHP_OR_MEDIUMP float seed = fract(sin(dot(cell, vec2(41.3, 289.1))) * 9173.7);
+  vec2 at = fract(vec2(uv.x * aspect, uv.y) * 64.0) - 0.5;
+  dusk += vec3(0.95, 0.88, 1.0) * step(0.975, seed) * smoothstep(0.20, 0.0, length(at))
+        * (0.35 + 0.65 * fract(seed * 77.0)) * (1.0 - smoothstep(0.35, 0.85, y));
+  sky = mix(sky, dusk, dark);
+
   sky.g = min(sky.g, mix(1.0, sky.r * 0.60, calm));
   sky.b = min(sky.b, mix(1.0, sky.r * 0.34, calm * 0.8));
 
@@ -55,37 +68,71 @@ vec4 effect(vec4 color, Image image, vec2 uv, vec2 screen) {
   float r1 = ridge(x * 0.21 + 0.11, 0.21, horizon + 0.060, 0.215);
   float r2 = ridge(x * 0.33 + 0.47, 0.53, horizon + 0.085, 0.190);
   float r3 = ridge(x * 0.47 + 0.73, 0.87, horizon + 0.120, 0.165);
-  sky = mix(sky, mix(vec3(0.480, 0.125, 0.115), vec3(0.940, 0.420, 0.150), glow), smoothstep(r1, r1 + 0.005, uv.y));
-  sky = mix(sky, mix(vec3(0.300, 0.065, 0.090), vec3(0.620, 0.190, 0.100), glow), smoothstep(r2, r2 + 0.005, uv.y));
-  sky = mix(sky, mix(vec3(0.165, 0.035, 0.065), vec3(0.330, 0.080, 0.075), glow), smoothstep(r3, r3 + 0.005, uv.y));
+  sky = mix(sky, mix(mix(vec3(0.480, 0.125, 0.115), vec3(0.940, 0.420, 0.150), glow), vec3(0.190, 0.065, 0.110), dark), smoothstep(r1, r1 + 0.005, uv.y));
+  sky = mix(sky, mix(mix(vec3(0.300, 0.065, 0.090), vec3(0.620, 0.190, 0.100), glow), vec3(0.115, 0.042, 0.082), dark), smoothstep(r2, r2 + 0.005, uv.y));
+  sky = mix(sky, mix(mix(vec3(0.165, 0.035, 0.065), vec3(0.330, 0.080, 0.075), glow), vec3(0.060, 0.026, 0.058), dark), smoothstep(r3, r3 + 0.005, uv.y));
   sky += (fract(sin(dot(uv, vec2(127.1, 311.7))) * 437.585) - 0.5) / 110.0;
   return vec4(sky, 1.0) * color;
 }
 ]]
 
-local SEA = [[
+local LAKE = [[
 extern Image noise;
+extern Image mirror;
 extern vec4 drift;
 extern vec4 sun;
-extern vec2 view;
+extern vec4 ripple;
+extern vec3 view;
 
 vec4 effect(vec4 color, Image image, vec2 uv, vec2 screen) {
-  float x = uv.x * view.x;
+  float line = view.y;
   float depth = uv.y;
-  float a = Texel(noise, vec2(x * 0.30 + drift.x, depth * 0.55 + 0.10)).r;
-  float b = Texel(noise, vec2(x * 0.62 - drift.y, depth * 0.90 + 0.45)).g;
-  float n = a * 0.62 + b * 0.38;
-  float top = 0.40 - 0.42 * n;
-  float body = smoothstep(top, top + 0.20, depth);
-  float crest = smoothstep(top, top + 0.10, depth) * (1.0 - smoothstep(top + 0.05, top + 0.34, depth));
-  float near = clamp(exp(-abs(uv.x - sun.x) * view.x * 1.25), 0.0, 1.0);
-  vec3 low = vec3(0.170, 0.040, 0.075);
-  vec3 mid = mix(vec3(0.480, 0.110, 0.115), vec3(0.900, 0.370, 0.130), near);
-  vec3 rim = mix(vec3(0.900, 0.390, 0.200), vec3(1.0, 0.850, 0.520), near);
-  vec3 c = mix(mid, low, smoothstep(0.15, 1.0, depth));
-  c = mix(c, rim, crest * (0.45 + 0.45 * near));
-  c += vec3(0.32, 0.10, 0.04) * smoothstep(0.50, 0.78, b) * (1.0 - depth);
-  return vec4(c * (0.35 + 0.65 * sun.w), body) * color;
+  float x = (uv.x - 0.5) * view.x;
+  float far = 1.0 / (depth + 0.16);
+  float a = Texel(noise, vec2(x * far * 0.045 + drift.x, far * 0.23 + drift.z)).r;
+  float b = Texel(noise, vec2(x * far * 0.110 - drift.y, far * 0.61 + drift.w)).g;
+  float wave = a * 0.6 + b * 0.4 - 0.5;
+
+  float y = line + depth * (1.0 - line);
+  vec2 away = vec2((uv.x - ripple.x) * view.x, (y - line - 0.05) * 3.6);
+  float band = exp(-pow((length(away) - ripple.z) / 0.045, 2.0)) * ripple.w;
+  wave += band * 0.20;
+
+  vec2 at = vec2(uv.x + wave * (0.012 + 0.085 * depth), line - depth * (1.0 - line) * 1.75 + wave * 0.10 * depth);
+  vec3 c = Texel(mirror, clamp(at, vec2(0.002), vec2(0.998, line))).rgb;
+  c = mix(c, c * vec3(0.74, 0.62, 0.82), 0.45 + 0.35 * depth);
+  c += vec3(0.020, 0.008, 0.034) * (0.4 + depth);
+
+  float lane = exp(-abs(uv.x - sun.x) * view.x * (3.6 - 1.8 * depth)) * sun.w;
+  float glitter = smoothstep(0.58, 0.72, a * 0.45 + b * 0.55);
+  c += vec3(1.0, 0.66, 0.30) * glitter * (0.10 * sun.w + 0.62 * lane);
+  c += vec3(1.0, 0.60, 0.26) * exp(-depth * 42.0) * (0.05 + 0.34 * lane);
+  c += vec3(1.0, 0.72, 0.34) * band * 0.55;
+  return vec4(c, 1.0) * color;
+}
+]]
+
+local SHEEN = [[
+extern float phase;
+extern float amount;
+
+vec3 spectrum(float t) {
+  return vec3(0.70, 0.50, 0.84) + vec3(0.30, 0.34, 0.16) * cos(6.2831853 * (t + vec3(0.0, 0.42, 0.62)));
+}
+
+vec4 effect(vec4 color, Image image, vec2 uv, vec2 screen) {
+  vec4 p = Texel(image, uv);
+  float light = dot(p.rgb, vec3(0.40, 0.45, 0.15));
+  float along = 1.0 - uv.y;
+  vec3 gold = mix(vec3(0.94, 0.34, 0.03), vec3(1.0, 0.80, 0.27), smoothstep(0.25, 0.85, light));
+  vec3 base = mix(p.rgb, gold * (0.42 + 0.85 * light), 0.70);
+  vec3 film = spectrum(along * 0.85 + (uv.x - 0.5) * 0.30 + phase);
+  float tip = smoothstep(0.50, 0.96, along + (uv.x - 0.5) * 0.18);
+  vec3 c = mix(base, film * (0.50 + 0.80 * light), tip * amount);
+  float edge = smoothstep(0.16, 0.44, abs(uv.x - 0.48));
+  c += film * edge * smoothstep(0.12, 0.5, along) * 0.20 * amount;
+  c += vec3(1.0, 0.90, 0.66) * exp(-pow((uv.x - 0.47) / 0.035, 2.0)) * 0.34 * amount;
+  return vec4(c, p.a) * color;
 }
 ]]
 
@@ -128,9 +175,10 @@ function LauncherScene.new()
     self.plume = image("plume")
     self.glow = glowImage(128)
     self.sky = g.newShader(SKY)
-    self.sea = g.newShader(SEA)
+    self.lake = g.newShader(LAKE)
+    self.sheen = g.newShader(SHEEN)
     self.sky:send("noise", self.noise)
-    self.sea:send("noise", self.noise)
+    self.lake:send("noise", self.noise)
     self.leafQuads = {}
     local lw, lh = self.leaves:getDimensions()
     local cell = lh / 2
@@ -188,8 +236,11 @@ function LauncherScene:_ensureCanvas(w, h)
   local ch = math.max(64, math.min(720, math.floor(h / 2)))
   if self.canvas and self.cw == cw and self.ch == ch then return end
   if self.canvas then self.canvas:release() end
+  if self.mirror then self.mirror:release() end
   self.canvas = love.graphics.newCanvas(cw, ch, { dpiscale = 1 })
   self.canvas:setFilter("linear", "linear")
+  self.mirror = love.graphics.newCanvas(cw, ch, { dpiscale = 1 })
+  self.mirror:setFilter("linear", "linear")
   self.cw, self.ch = cw, ch
 end
 
@@ -198,6 +249,27 @@ local RAINBOW = {
   { 0.34, 0.80, 0.80 }, { 0.40, 0.52, 0.94 }, { 0.72, 0.38, 0.86 },
 }
 LauncherScene.RAINBOW = RAINBOW
+
+function LauncherScene:drawFeather(x, y, turn, sx, sy, alpha, phase, amount)
+  local g = love.graphics
+  local fw, fh = self.feather:getDimensions()
+  self.sheen:send("phase", phase % 1)
+  self.sheen:send("amount", amount)
+  g.setBlendMode("alpha")
+  g.setShader(self.sheen)
+  g.setColor(1, 1, 1, alpha)
+  g.draw(self.feather, x, y, turn, sx, sy, fw / 2, fh / 2)
+  g.setShader()
+end
+
+function LauncherScene:drawStar(x, y, size, alpha)
+  local g, gw = love.graphics, self.glow:getWidth()
+  g.setBlendMode("add")
+  g.setColor(1, 0.88, 0.62, alpha)
+  g.draw(self.glow, x, y, 0, size * 2.0 / gw, size * 0.10 / gw, gw / 2, gw / 2)
+  g.draw(self.glow, x, y, 0, size * 0.10 / gw, size * 1.1 / gw, gw / 2, gw / 2)
+  g.draw(self.glow, x, y, 0, size * 0.42 / gw, size * 0.42 / gw, gw / 2, gw / 2)
+end
 
 local function quill(img, x, y, dir, len, width, r, g, b, a)
   local iw, ih = img:getDimensions()
@@ -209,6 +281,8 @@ function LauncherScene:drawBird(x, y, scale, opts)
   local g = love.graphics
   local flap, open, alpha = opts.flap or 0, opts.open or 1, opts.alpha or 1
   local t = opts.time or self.time
+  local shade = opts.shade or 0
+  local lit = 1 - shade
   if alpha <= 0 or scale <= 0 then return end
   g.push("all")
   g.translate(x, y)
@@ -217,20 +291,22 @@ function LauncherScene:drawBird(x, y, scale, opts)
 
   g.setBlendMode("add")
   local gw = self.glow:getWidth()
-  g.setColor(1, 0.40, 0.10, 0.34 * alpha)
+  g.setColor(1, 0.40, 0.10, 0.34 * alpha * lit)
   g.draw(self.glow, 0, 0, 0, 3.4 * (0.35 + 0.65 * open) / gw, 1.9 / gw, gw / 2, gw / 2)
 
   local function layer(img, additive)
     g.setBlendMode(additive and "add" or "alpha")
     local grow = additive and 1.05 or 1
-    local a = additive and alpha * 0.085 or alpha
+    local a = additive and alpha * (0.085 - 0.055 * shade) or alpha
+    local red, green, blue = 1 - 0.955 * shade ^ 2.2, 1 - 0.985 * shade, 1 - 0.965 * shade ^ 0.7
     for i = 1, 7 do
       local k = (i - 4) / 3
       local sway = math.sin(t * 2.1 - math.abs(k) * 0.7) * 0.05
       local dir = math.pi / 2 - k * 0.50 * open + sway
       local len = (1.24 - 0.30 * math.abs(k)) * (0.55 + 0.45 * open)
       local c = RAINBOW[i]
-      quill(self.plume, k * 0.035, 0.22, dir, len * grow, 0.17 * grow, c[1], c[2], c[3], a * 0.94)
+      quill(self.plume, k * 0.035, 0.22, dir, len * grow, 0.17 * grow,
+        c[1] * red, c[2] * green, c[3] * blue, a * (0.94 + 0.06 * shade))
     end
     for side = -1, 1, 2 do
       local e = 0.50 * flap
@@ -245,7 +321,8 @@ function LauncherScene:drawBird(x, y, scale, opts)
         if additive then
           quill(self.plume, side * px, py, dir, len * grow, width * grow, 1, 0.55, 0.16, a)
         else
-          quill(img, side * px, py, dir, len, width, 0.86 + 0.14 * tone, 0.46 + 0.46 * tone, 0.40 + 0.45 * tone, a)
+          quill(img, side * px, py, dir, len, width, (0.80 + 0.20 * tone) * red,
+            (0.38 + 0.54 * tone) * green, (0.30 + 0.50 * tone) * blue, a)
         end
       end
       for i = 0, 9 do
@@ -277,23 +354,25 @@ function LauncherScene:drawBird(x, y, scale, opts)
     for i = 6, 0, -1 do
       local k = i / 6
       quill(img, (i % 2 == 0 and -1 or 1) * 0.030 * (1 - k), 0.26 - 0.34 * k,
-        math.pi / 2 + (i % 2 == 0 and 0.16 or -0.16), 0.36, 0.20, 1, 0.9, 0.82, a)
+        math.pi / 2 + (i % 2 == 0 and 0.16 or -0.16), 0.36, 0.20, red, 0.9 * green, 0.82 * blue, a)
     end
     for i = 0, 5 do
       local k = i / 5
-      quill(img, 0, 0.02 - 0.30 * k, math.pi / 2, 0.24 - 0.09 * k, 0.150 - 0.075 * k, 1, 0.95, 0.88, a)
+      quill(img, 0, 0.02 - 0.30 * k, math.pi / 2, 0.24 - 0.09 * k, 0.150 - 0.075 * k,
+        red, 0.95 * green, 0.88 * blue, a)
     end
     for i = -1, 1 do
-      quill(self.plume, 0, -0.26, -math.pi / 2 + i * 0.42, 0.20 - 0.05 * math.abs(i), 0.055, 1, 0.88, 0.45, a)
+      quill(self.plume, 0, -0.26, -math.pi / 2 + i * 0.42, 0.20 - 0.05 * math.abs(i), 0.055,
+        red, 0.88 * green, 0.45 * blue, a)
     end
   end
   layer(self.feather, false)
   layer(self.plume, true)
 
   g.setBlendMode("add")
-  g.setColor(1, 0.80, 0.45, 0.38 * alpha)
+  g.setColor(1, 0.80, 0.45, 0.38 * alpha * lit)
   g.draw(self.glow, 0, -0.02, 0, 0.62 / gw, 0.95 / gw, gw / 2, gw / 2)
-  g.setColor(1, 0.95, 0.8, 0.85 * alpha)
+  g.setColor(1, 0.95, 0.8, 0.85 * alpha * lit)
   g.draw(self.glow, 0, -0.29, 0, 0.17 / gw, 0.17 / gw, gw / 2, gw / 2)
   g.pop()
 end
@@ -358,7 +437,7 @@ function LauncherScene:_drawMotes(w, h)
   g.draw(batch)
 end
 
-function LauncherScene:_drawLeaves(w, h, gust)
+function LauncherScene:_drawLeaves(w, h, gust, rise)
   local g = love.graphics
   local batch, unit, t = self.leafBatch, math.min(w, h), self.time
   local half = self.leafCell / 2
@@ -376,17 +455,35 @@ function LauncherScene:_drawLeaves(w, h, gust)
       l.phase + math.sin(t * l.spin * 0.8 + l.phase) * 0.9, s, s, half, half)
   end
   g.setBlendMode("alpha")
-  g.setColor(1, 1, 1, 1)
+  g.setColor(0.46 + 0.54 * rise, 0.36 + 0.64 * rise, 0.52 + 0.48 * rise, 0.70 + 0.30 * rise)
   g.draw(batch)
-  local fw, fh = self.feather:getDimensions()
+  local fh = self.feather:getHeight()
   for _, f in ipairs(self.featherSeeds) do
     local y = ((f.y + t * 0.020 * (0.7 + f.z)) % 1.3) - 0.15
     local swing = math.sin(t * 0.85 + f.phase)
     local s = unit * 0.115 * f.z / fh
-    g.setColor(1, 0.94, 0.86, 0.85)
-    g.draw(self.feather, (f.x + swing * 0.035 - self.px * 0.04) * w, y * h,
-      1.25 * math.cos(t * 0.85 + f.phase) * 0.7 + 1.2, s, s, fw / 2, fh / 2)
+    self:drawFeather((f.x + swing * 0.035 - self.px * 0.04) * w, y * h,
+      1.25 * math.cos(t * 0.85 + f.phase) * 0.7 + 1.2, s, s, 0.35 + 0.55 * rise, t * 0.10 + f.phase, 0.60)
   end
+end
+
+function LauncherScene:_drawPagoda(w, h, rise)
+  local g, t = love.graphics, self.time
+  local aspect = w / h
+  local pw, ph = self.pagoda:getDimensions()
+  local tall = aspect >= 1 and h * 0.58 or math.min(h * 0.40, w * 0.92)
+  local ps = tall / ph
+  local cx = (aspect >= 1 and 0.865 or 0.80) * w - self.px * w * 0.022
+  local base = h * (WATER + 0.008)
+  local gw = self.glow:getWidth()
+  local flicker = 0.92 + 0.08 * math.sin(t * 2.3) * math.sin(t * 3.7 + 1)
+  g.setBlendMode("alpha", "alphamultiply")
+  g.setColor(0.66 + 0.34 * rise, 0.56 + 0.41 * rise, 0.62 + 0.32 * rise, 1)
+  g.draw(self.pagoda, cx, base, 0, ps, ps, pw / 2, ph)
+  g.setBlendMode("add")
+  g.setColor(1, 0.42, 0.10, (0.12 + 0.05 * rise) * flicker)
+  g.draw(self.glow, cx, base - tall * 0.36, 0, tall * 1.05 / gw, tall * 1.10 / gw, gw / 2, gw / 2)
+  g.setBlendMode("alpha", "alphamultiply")
 end
 
 function LauncherScene:draw(opts)
@@ -398,7 +495,10 @@ function LauncherScene:draw(opts)
   local dim = opts.dim == nil and 0.46 or opts.dim
   local t = self.time
   local sx, sy, sr = self:sunAt(w, h)
+  local stage = opts.stage or 0
+  sx, sr = sx + (0.5 - sx) * stage, sr * (1 + 0.45 * stage)
   local aspect = w / h
+  local night = opts.night or { 0.5, 0.5, 0, 0 }
   local target = g.getCanvas()
 
   g.push("all")
@@ -411,51 +511,50 @@ function LauncherScene:draw(opts)
   local sun = { sx - self.px * 0.012, sy + (1 - rise) * 0.32 - self.py * 0.010, sr, rise }
   self.sky:send("view", { aspect, HORIZON })
   self.sky:send("sun", sun)
+  self.sky:send("night", night)
   self.sky:send("calm", dim / 0.46)
   self.sky:send("drift", { (t * 0.0050) % 1, (t * 0.0037) % 1, (t * 0.0048) % 1, (t * 0.0061) % 1 })
   g.setCanvas(self.canvas)
   g.setShader(self.sky)
   g.draw(self.noise, 0, 0, 0, self.cw / nw, self.ch / nh)
   g.setShader()
+
+  local function backdrop()
+    g.setColor(1, 1, 1, 1)
+    g.setBlendMode("replace", "premultiplied")
+    g.draw(self.canvas, 0, 0, 0, w / self.cw, h / self.ch)
+    g.setBlendMode("alpha", "alphamultiply")
+    self:_drawFlyby(w, h)
+    self:_drawPagoda(w, h, rise)
+  end
+
+  g.setCanvas(self.mirror)
+  g.push()
+  g.scale(self.cw / w, self.ch / h)
+  backdrop()
+  if opts.subject then opts.subject() end
+  g.pop()
   g.setCanvas(target)
-  g.setBlendMode("replace", "premultiplied")
-  g.draw(self.canvas, 0, 0, 0, w / self.cw, h / self.ch)
-  g.setBlendMode("alpha", "alphamultiply")
-
-  self:_drawFlyby(w, h)
-
-  local pw, ph = self.pagoda:getDimensions()
-  local tall = aspect >= 1 and h * 0.70 or math.min(h * 0.46, w * 1.05)
-  local ps = tall / ph
-  local light = 0.42 + 0.58 * rise
-  local cx = (aspect >= 1 and 0.865 or 0.80) * w - self.px * w * 0.022
-  local base = h * 0.965 - self.py * h * 0.010
-  g.setBlendMode("add")
-  local gw = self.glow:getWidth()
-  local flicker = 0.92 + 0.08 * math.sin(t * 2.3) * math.sin(t * 3.7 + 1)
-  g.setBlendMode("alpha", "alphamultiply")
-  g.setColor(light, light * 0.97, light * 0.94, 1)
-  g.draw(self.pagoda, cx, base, 0, ps, ps, pw / 2, ph)
-  g.setBlendMode("add")
-  g.setColor(1, 0.42, 0.10, 0.17 * flicker)
-  g.draw(self.glow, cx, base - tall * 0.36, 0, tall * 1.05 / gw, tall * 1.10 / gw, gw / 2, gw / 2)
+  backdrop()
 
   g.setBlendMode("alpha", "alphamultiply")
-  local seaY = h * (HORIZON - 0.06)
-  self.sea:send("view", { aspect, HORIZON })
-  self.sea:send("sun", sun)
-  self.sea:send("drift", { (t * 0.0085 + self.px * 0.03) % 1, (t * 0.0062) % 1, 0, 0 })
-  g.setShader(self.sea)
+  local lakeY = math.floor(h * WATER)
+  self.lake:send("mirror", self.mirror)
+  self.lake:send("view", { aspect, WATER, 0 })
+  self.lake:send("sun", sun)
+  self.lake:send("ripple", opts.ripple or { 0.5, 0, 0, 0 })
+  self.lake:send("drift", { (t * 0.0040 + self.px * 0.01) % 1, (t * 0.0062) % 1, (t * 0.0110) % 1, (t * 0.0190) % 1 })
+  g.setShader(self.lake)
   g.setColor(1, 1, 1, 1)
-  g.draw(self.noise, 0, seaY, 0, w / nw, (h - seaY) / nh)
+  g.draw(self.noise, 0, lakeY, 0, w / nw, (h - lakeY) / nh)
   g.setShader()
 
   self:_drawMotes(w, h)
-  self:_drawLeaves(w, h, opts.gust)
+  self:_drawLeaves(w, h, opts.gust, rise)
 
   if dim > 0 then
     g.setBlendMode("multiply", "premultiplied")
-    g.setColor(1 - 0.84 * dim, 1 - 1.22 * dim, 1 - 1.50 * dim, 1)
+    g.setColor(1 - 0.84 * dim, 1 - 1.22 * dim, 1 - 1.34 * dim, 1)
     g.rectangle("fill", 0, 0, w, h)
   end
   g.pop()
@@ -487,8 +586,8 @@ function LauncherScene:drawAura(x, y, size)
 end
 
 function LauncherScene:release()
-  for _, key in ipairs({ "canvas", "trail", "leafBatch", "moteBatch", "noise", "pagoda", "leaves",
-    "feather", "plume", "glow", "sky", "sea" }) do
+  for _, key in ipairs({ "canvas", "mirror", "trail", "leafBatch", "moteBatch", "noise", "pagoda", "leaves",
+    "feather", "plume", "glow", "sky", "lake", "sheen" }) do
     local resource = self[key]
     if resource then resource:release(); self[key] = nil end
   end
