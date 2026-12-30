@@ -79,7 +79,7 @@ local function meet(kind,mode,change)
       if what=="commands" then
         local able=0
         for _,mon in ipairs(subject.p.party) do if mon.hp>0 then able=able+1 end end
-        return roll(6)==1 and able>1 and 3 or 1
+        return roll(6)==1 and able>#subject.allies and 3 or 1
       end
       return roll(subject.count)
     end)
