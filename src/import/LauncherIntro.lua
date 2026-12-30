@@ -188,17 +188,15 @@ function LauncherIntro:_poseBird(w, h)
   self.bird = {
     x = w * 0.5, y = h * (0.56 - 0.07 * grow) - pull * h * 1.10,
     size = math.min(h, w * 0.80) * (0.10 + 0.27 * grow) * (1 + 1.9 * pull),
-    flap = t < UNFURL and 0.7 or math.cos((t - UNFURL) * 4.9) * 0.92,
-    open = smooth((t - UNFURL + 0.12) / 0.85), time = t,
+    beat = (t - UNFURL) / (t < UNFURL and 0.80 or 1.28),
     alpha = smooth((t - UNFURL + 0.30) / 0.28) * (1 - smooth((soar - 0.62) / 0.38)),
     shade = 1 - smooth((t - 2.55) / 0.75),
   }
 end
 
-function LauncherIntro:_bird(plain)
+function LauncherIntro:_bird()
   local b = self.bird
   if not b then return end
-  b.plain = plain
   self.scene:drawBird(b.x, b.y, b.size, b)
 end
 
@@ -265,7 +263,7 @@ function LauncherIntro:draw(owner)
       ripple = { 0.5, 0, 0.05 + 1.5 * (t - TOUCH), t < TOUCH and 0 or math.max(0, 1 - (t - TOUCH) / 1.5) },
       subject = function()
         self:_feather(w, h, unit)
-        self:_bird(true)
+        self:_bird()
       end })
     if t > TOUCH and spread < 1 then
       self.ring:send("aspect", w / h)

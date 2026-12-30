@@ -223,7 +223,7 @@ function LauncherScene.new()
     self.feather = image("feather")
     self.plume = image("plume")
     self.glow = glowImage(128)
-    self.quill, self.body = image("quill"), image("body")
+    self.phoenix = require("src.import.LauncherPhoenix").new()
     self.rainbow = rainbowImage(RAINBOW)
     self.sky = g.newShader(SKY)
     self.lake = g.newShader(LAKE)
@@ -317,86 +317,9 @@ function LauncherScene:drawStar(x, y, size, alpha)
   g.draw(self.glow, x, y, 0, size * 0.42 / gw, size * 0.42 / gw, gw / 2, gw / 2)
 end
 
-local function quill(img, x, y, dir, len, width, r, g, b, a)
-  local iw, ih = img:getDimensions()
-  love.graphics.setColor(r, g, b, a)
-  love.graphics.draw(img, x, y, dir + math.pi / 2, width / iw, len / ih, iw * 0.44, ih * 0.985)
-end
-
-local TAIL = { -3, 3, -2, 2, -1, 1, 0 }
-local CRIMSON, SCARLET, AMBER = { 0.80, 0.13, 0.17 }, { 0.96, 0.33, 0.14 }, { 1, 0.56, 0.15 }
-local GOLD, CREAM = { 1, 0.76, 0.24 }, { 1, 0.94, 0.72 }
-
 function LauncherScene:drawBird(x, y, scale, opts)
-  local g = love.graphics
-  local flap, open, alpha = opts.flap or 0, opts.open or 1, opts.alpha or 1
-  local t = opts.time or self.time
-  local shade = opts.shade or 0
-  local lit = 1 - shade
-  if alpha <= 0 or scale <= 0 then return end
-  g.push("all")
-  g.translate(x, y)
-  g.rotate(opts.tilt or 0)
-  g.scale(scale, scale)
-
-  local red, green, blue = 1 - 0.93 * shade, 1 - 0.985 * shade, 1 - 0.95 * shade
-  if not opts.plain then
-    local gw = self.glow:getWidth()
-    g.setBlendMode("add")
-    g.setColor(1, 0.40, 0.10, 0.34 * alpha * lit)
-    g.draw(self.glow, 0, 0, 0, 3.4 * (0.35 + 0.65 * open) / gw, 1.9 / gw, gw / 2, gw / 2)
-  end
-  g.setBlendMode("alpha")
-
-  local img = self.quill
-  for _, i in ipairs(TAIL) do
-    local k = i / 3
-    local sway = math.sin(t * 2.1 - math.abs(k) * 0.7) * 0.05
-    local c = RAINBOW[i + 4]
-    quill(img, k * 0.045, 0.16, math.pi / 2 - k * 0.54 * open + sway,
-      (1.22 - 0.34 * math.abs(k)) * (0.55 + 0.45 * open), 0.26, c[1] * red, c[2] * green, c[3] * blue, alpha)
-  end
-
-  local fold = 1 - open
-  local a1 = 0.40 + flap * 0.40 + fold * 0.75
-  local a2 = 0.10 + flap * 0.675 + fold * 1.25
-  local sx, sy = 0.07, -0.05
-  local ex, ey = sx + math.cos(a1) * 0.36, sy - math.sin(a1) * 0.36
-  local wx, wy = ex + math.cos(a2) * 0.44, ey - math.sin(a2) * 0.44
-  for side = -1, 1, 2 do
-    local function blade(px, py, ang, len, width, c)
-      quill(img, side * px, py, side > 0 and -ang or math.pi + ang, len, width,
-        c[1] * red, c[2] * green, c[3] * blue, alpha)
-    end
-    for i = 5, 0, -1 do
-      local k = i / 5
-      blade(ex + (sx - ex) * k, ey + (sy - ey) * k, a1 - 1.42 * open - fold * 0.5, 0.52 - 0.10 * k, 0.190, CRIMSON)
-    end
-    for i = 5, 0, -1 do
-      local k = i / 5
-      blade(ex + (wx - ex) * (1 - k), ey + (wy - ey) * (1 - k),
-        a2 - (0.95 + 0.42 * k) * open - fold * 0.35, 0.64 - 0.14 * k, 0.200, i % 2 == 0 and CRIMSON or SCARLET)
-    end
-    for i = 6, 0, -1 do
-      local k = i / 6
-      blade(wx, wy, a2 + 0.42 - 1.32 * k * open, 0.92 - 0.28 * k, 0.200, i % 2 == 0 and SCARLET or AMBER)
-    end
-    for i = 0, 7 do
-      local k = i / 7
-      local px, py
-      if k < 0.5 then px, py = wx + (ex - wx) * k * 2, wy + (ey - wy) * k * 2
-      else px, py = ex + (sx - ex) * (k * 2 - 1), ey + (sy - ey) * (k * 2 - 1) end
-      blade(px, py, (k < 0.5 and a2 or a1) - 0.72 * open, 0.34, 0.165, GOLD)
-    end
-    for i = 4, 0, -1 do
-      local k = i / 4
-      blade(wx - 0.05 * math.cos(a2), wy + 0.05 * math.sin(a2), a2 + 0.44 - 1.36 * k * open, 0.42 - 0.08 * k, 0.165, CREAM)
-    end
-  end
-  local bw, bh = self.body:getDimensions()
-  g.setColor(red, green, blue, alpha)
-  g.draw(self.body, 0, -0.08, 0, 0.51 / bw, 1.02 / bh, bw / 2, bh / 2)
-  g.pop()
+  if not self.phoenix or (opts.alpha or 1) <= 0 or scale <= 0 then return end
+  self.phoenix:draw(x, y, scale * 1.90, opts)
 end
 
 function LauncherScene:_poseFlyby(w, h)
@@ -406,7 +329,8 @@ function LauncherScene:_poseFlyby(w, h)
   if at > FLYBY_SECONDS then return end
   local k = at / FLYBY_SECONDS
   local size = math.min(w, h) * 0.058
-  self.flyby = { k = k, size = size, opts = { flap = math.sin(self.time * 5.2), open = 1,
+  self.flyby = { k = k, size = size, opts = {
+    beat = self.time * 5.2 / TAU, side = true,
     alpha = smooth(k * 6) * smooth((1 - k) * 6) } }
 end
 
@@ -441,7 +365,8 @@ function LauncherScene:_drawFlyby(w, h)
   g.draw(trail)
   local x, y = pos(k)
   local x2, y2 = pos(k + 0.01)
-  fly.opts.tilt = math.pi / 2 + math.atan2(y2 - y, x2 - x)
+  local lean = math.atan2(y2 - y, x2 - x)
+  fly.opts.lean = lean
   self:drawBird(x, y, fly.size, fly.opts)
 end
 
@@ -618,7 +543,7 @@ function LauncherScene:release()
   if self.users > 0 then return end
   if live == self then live = nil end
   for _, key in ipairs({ "canvas", "mirror", "trail", "rainbow", "leafBatch", "moteBatch", "noise", "pagoda", "leaves",
-    "feather", "plume", "quill", "body", "glow", "sky", "lake", "sheen" }) do
+    "feather", "plume", "glow", "phoenix", "sky", "lake", "sheen" }) do
     local resource = self[key]
     if resource then resource:release(); self[key] = nil end
   end
