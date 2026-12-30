@@ -1207,7 +1207,7 @@ local function cartridgeButton(imp, x, y, w, h, key, skin, action, version)
   end
 
   if skin.shape == "nds" then
-    local label = cartridgeLabel(imp, skin.cacheKey, skin.labelPath)
+    local label = cartridgeLabel(imp, skin.cacheKey, skin.labelPath, skin.cartId)
     love.graphics.push("all")
     love.graphics.translate(cx + pressX, cy + pressY)
     love.graphics.rotate(juiceR * 2)
@@ -1543,7 +1543,6 @@ end
 
 local function buildSaveCartRow(imp, x, y, w, m)
   local version = imp.modScope
-  if version and not GameVersion.isStandard(version) then return 0 end
   local h = m.btnH
   local gap = math.floor(8 * m.s)
   local label = Strings("Save as cart")
@@ -2424,19 +2423,9 @@ local function buildCartCard(imp, x, y, w, m, version)
   return h
 end
 
-local function buildGen5Note(x, y, w, m, info)
-  local pad = math.floor(14 * m.s)
-  local help = Strings("%s is still in development. Some story events and features are unfinished. Save in the game and choose Continue on the title screen to resume.", info.label)
-  local h = 2 * pad + Kit.wrapHeight("small", help, w - 2 * pad)
-  Kit.card(x, y, w, h)
-  Kit.textWrapped("small", help, x + pad, y + pad, w - 2 * pad, PAL.muted)
-  return h
-end
-
 local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
   imp.panelVersion = version
   local info = GameVersion.info(version)
-  local ds = info and info.cartShape == "nds"
   local locked = info == nil
   local skin = cartSkin(imp, version)
   local gameName = skin.name or (info and (info.launcherName or info.displayName))
@@ -2537,25 +2526,21 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
     })
     ly = ly + cartH + gap
     local halfW = math.floor((lw - bgap) / 2)
-    btn(imp, lx, ly, halfW, m.btnH, (ds and "mods-" or "carts-") .. version,
-      ds and Strings("Mods") or Strings("Custom Carts"), {
+    btn(imp, lx, ly, halfW, m.btnH, "carts-" .. version,
+      Strings("Custom Carts"), {
         kind = "accent", font = "small",
         action = function()
-          if ds then return imp:_switchTab("mods") end
           imp._cartPopup = version
           imp._cartNotice = nil
         end,
       })
     btn(imp, lx + halfW + bgap, ly, lw - halfW - bgap, m.btnH,
-      (ds and "settings-" or "idsync-") .. version, ds and Strings("Settings") or Strings("ID Sync"), {
+      "idsync-" .. version, Strings("ID Sync"), {
         kind = "accent", fill = PAL.buttonPurple, font = "small",
-        action = function()
-          if ds then return imp:_openSettings() end
-          imp:askIdSync(version)
-        end,
+        action = function() imp:askIdSync(version) end,
       })
     ly = ly + m.btnH + gap
-    local sealH = not ds and buildCartCard(imp, lx, ly, lw, m, version) or 0
+    local sealH = buildCartCard(imp, lx, ly, lw, m, version)
     if sealH > 0 then ly = ly + sealH + gap end
   end
 
@@ -2573,7 +2558,6 @@ local function buildGamePanel(imp, x, y, w, availH, m, version, budgetH)
     local slotY = m.twoCol and cy or ly
     local slotAvail = m.twoCol and budgetLeft or (cy + budgetLeft - ly)
     local slotH = buildSlotCard(imp, rx2, slotY, rw, slotAvail, m, version, ready)
-    if info.generation == 5 then slotH = slotH + gap + buildGen5Note(rx2, slotY + slotH + gap, rw, m, info) end
     bottom = math.max(bottom, slotY + (slotH or 0))
   end
   return bottom - y
@@ -4661,25 +4645,33 @@ local function buildGameModal(imp, m)
   local _, rw, mark, done = open()
   local chrome = headerChrome(imp)
   local colW = math.floor((rw - (cols - 1) * gap) / cols)
+  local betaW = Kit.textWidth("micro", "BETA")
+  local tagW, margin = math.floor(betaW + 16 * m.s), math.floor(10 * m.s)
+  local tagH = Kit.textHeight("micro") + math.floor(6 * m.s)
+  local textX = btnH + math.floor(4 * m.s)
+  local stacked, rise = false, 0
+  for _, g in ipairs(tabs) do
+    if (GameVersion.info(g.id) or {}).beta and Kit.textWidth("small", Strings(g.label)) > colW - margin - tagW - textX - 6 * m.s then
+      stacked, tagW, tagH = true, math.floor(betaW + 10 * m.s), Kit.textHeight("micro")
+      rise = tagH / 2 + m.s
+      break
+    end
+  end
   for i, g in ipairs(tabs) do
     local bx = px + pad + ((i - 1) % cols) * (colW + gap)
     local id = "gamepop-" .. g.id
     local by = mark(id, math.floor((i - 1) / cols) * (btnH + gap), btnH)
+    local beta = (GameVersion.info(g.id) or {}).beta
     btn(imp, bx, by, colW, btnH, id, Strings(g.label), {
+        labelRise = beta and rise or nil,
         face = "tab", font = "small", letter = g.letter, color = g.color,
         active = imp.tab == g.id,
         action = chrome.tab[g.id] })
-    if (GameVersion.info(g.id) or {}).beta then
-      local tagW = math.floor(Kit.textWidth("micro", "BETA") + 16 * m.s)
-      local tagH = Kit.textHeight("micro") + math.floor(6 * m.s)
-      local tagX = bx + colW - tagW - math.floor(10 * m.s)
-      local inside = tagX >= bx + btnH + Kit.textWidth("small", Strings(g.label)) + 20 * m.s
-      if not inside then
-        tagH = Kit.textHeight("micro") + math.floor(2 * m.s)
-        tagX = bx + colW - tagW - math.floor(4 * m.s)
-      end
-      Kit.tag(tagX, inside and by + (btnH - tagH) / 2 or by - math.floor(tagH * 0.55), tagW, tagH, "BETA",
-        inside and imp.tab == g.id and PAL.inverse or PAL.yellow, { fill = not inside, bold = true })
+    if beta then
+      local tagX, tagY = bx + colW - tagW - margin, by + (btnH - tagH) / 2
+      if stacked then tagX, tagY = bx + textX, by + btnH / 2 + Kit.textHeight("small") / 2 - rise + m.s end
+      Kit.tag(tagX, tagY, tagW, tagH, "BETA",
+        imp.tab == g.id and PAL.inverse or PAL.yellow, { bold = true })
     end
   end
   done()
@@ -4956,7 +4948,7 @@ local function findGameOptions(imp)
   local seen = {}
   local games = {}
   for _, game in ipairs(gameTabs(imp, true)) do
-    if imp.findKind ~= "carts" or GameVersion.isStandard(game.id) then games[#games + 1] = game.id end
+    games[#games + 1] = game.id
   end
   for _, version in ipairs(games) do
     local gen = GameVersion.generation(version)

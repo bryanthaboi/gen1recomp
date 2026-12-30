@@ -36,13 +36,24 @@ vec4 position(mat4 transform_projection, vec4 vertex) {
 
 #ifdef PIXEL
 uniform bool outline;
+uniform vec3 plate;
 vec4 effect(vec4 color, Image label, vec2 uv, vec2 screen) {
   if (outline) return color;
-  if (surface.a < .5) return Texel(label, uv);
+  if (surface.a < .5) return Texel(label, uv) * vec4(plate, 1.);
   return vec4(surface.rgb, 1.);
 }
 #endif
 ]]
+
+local function blankLabel(cart, color)
+  if not cart.blank then
+    local pixel = love.image.newImageData(1, 1)
+    pixel:setPixel(0, 0, 1, 1, 1, 1)
+    cart.blank = { image = love.graphics.newImage(pixel) }
+  end
+  cart.shader:send("plate", { color[1] / 425, color[2] / 425, color[3] / 425 })
+  return cart.blank
+end
 
 local function setup()
   local g = love.graphics
@@ -64,7 +75,7 @@ function Cart.draw(imp, skin, label, size, yaw, pitch, focused, ink)
   end
   local cart = imp._ndsCart
   local c = skin.color
-  if not cart or not label then
+  if not cart then
     g.setColor(c[1] / 255, c[2] / 255, c[3] / 255)
     g.rectangle("fill", -size * .47, -size * .5, size * .94, size)
     if label then
@@ -74,6 +85,8 @@ function Cart.draw(imp, skin, label, size, yaw, pitch, focused, ink)
     return
   end
   local mesh, shader = cart.mesh, cart.shader
+  shader:send("plate", { 1, 1, 1 })
+  label = label or blankLabel(cart, c)
   mesh:setTexture(label.image)
   shader:send("turn", { math.cos(yaw), math.sin(yaw), math.cos(pitch), math.sin(pitch) })
   shader:send("shell", { c[1] / 255, c[2] / 255, c[3] / 255 })

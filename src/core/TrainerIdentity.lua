@@ -15,7 +15,7 @@ end
 function Identity.nameOf(save, gen)
   if type(save) ~= "table" then return nil end
   local player = type(save.player) == "table" and save.player or {}
-  local name = gen == 3 and (save.name or save.playerName or player.name) or player.name
+  local name = gen >= 3 and (save.name or save.playerName or player.name) or player.name
   return type(name) == "string" and name ~= "" and name or nil
 end
 function Identity.monName(mon)
@@ -43,8 +43,9 @@ end
 function Identity.profile(save, gen)
   if type(save) ~= "table" then return nil end
   local name = Identity.nameOf(save, gen)
-  local id = gen == 3 and save.trainerId or save.player and save.player.id
-  local packed = Identity.packed(id, gen == 3 and save.secretId or 0)
+  local id = save.player and save.player.id
+  if gen >= 3 then id = save.trainerId or gen == 3 and id or nil end
+  local packed = Identity.packed(id, gen >= 3 and save.secretId or 0)
   if not packed or not name then return nil end
   local sid = math.floor(packed / 65536)
   if gen == 3 and save.secretId == nil and tonumber(id) < 65536 then
@@ -65,21 +66,23 @@ function Identity.profile(save, gen)
     end
     sid = sid or 0
   end
-  return { id = packed % 65536, sid = gen == 3 and sid or nil, name = name }
+  return { id = packed % 65536, sid = gen >= 3 and sid or nil, name = name }
 end
 function Identity.key(gen, id, name, sid)
-  return table.concat({ gen, id, #name, name, gen == 3 and (sid or 0) or 0 }, "|")
+  return table.concat({ math.min(gen, 3), id, #name, name, gen >= 3 and (sid or 0) or 0 }, "|")
 end
+function Identity.secretKey(gen) return gen == 3 and "otSecretId" or "otSecret" end
 function Identity.owner(mon, gen, owners, localOwner)
   local id = Identity.u16(mon.otId) or Identity.rawId(mon, gen)
   if id == nil then return nil end
   local name = Identity.monName(mon)
-  local packed = gen == 3 and Identity.packed(mon.otId, mon.otSecretId)
+  local secret = mon[Identity.secretKey(gen)]
+  local packed = gen >= 3 and Identity.packed(mon.otId, secret)
   local sid = packed and math.floor(packed / 65536) or 0
   if name == nil and localOwner and not mon.traded and id == localOwner.id
-      and (gen ~= 3 or sid == (localOwner.sid or 0)) then name = localOwner.name end
+      and (gen < 3 or sid == (localOwner.sid or 0)) then name = localOwner.name end
   if name == nil then return nil end
-  if gen == 3 and mon.otSecretId == nil and localOwner and not mon.traded and id == localOwner.id
+  if gen >= 3 and secret == nil and localOwner and not mon.traded and id == localOwner.id
       and name == localOwner.name and tonumber(mon.otId) == id then sid = localOwner.sid or 0 end
   return owners[Identity.key(gen, id, name, sid)]
 end
@@ -91,23 +94,28 @@ end
 local function shiny(pid, id, sid)
   return bit.bxor(id, sid, pid % 65536, math.floor(pid / 65536)) < 8
 end
+local FORMS = { [3] = { unown = 201, wurmple = 290 }, [4] = { wurmple = 265 }, [5] = { wurmple = 265 } }
 -- pokefirered/src/pokemon.c:6062 IsShinyOtIdPersonality
-function Identity.personality(mon, target)
-  local pid = tonumber(mon.personality)
+function Identity.personality(mon, target, gen, owner)
+  gen = gen or 3
+  local pid = tonumber(gen == 3 and mon.personality or mon.pid)
   if not pid or pid ~= math.floor(pid) or pid < 0 or pid >= U32 then
-    return nil, "A Gen 3 Pokémon has no valid personality value."
+    return nil, "A Gen " .. gen .. " Pokémon has no valid personality value."
   end
-  local originalId = Identity.packed(mon.otId, mon.otSecretId) or 0
+  local originalId = Identity.packed(mon.otId, mon[Identity.secretKey(gen)])
+    or owner and Identity.packed(owner.id, owner.sid) or 0
   local old = shiny(pid, originalId % 65536, math.floor(originalId / 65536))
-  if mon.isShiny ~= nil then old = not not mon.isShiny end
+  if gen == 3 and mon.isShiny ~= nil then old = not not mon.isShiny end
+  if gen == 5 then old = mon.shiny == true end
   if shiny(pid, target.id, target.sid) == old then return pid end
   local low, high = pid % 65536, math.floor(pid / 65536)
   if not old then
     local nextHigh = high + 25600 <= 65535 and high + 25600 or high - 25600
     return nextHigh * 65536 + low
   end
-  local isUnown = tonumber(mon.species) == 201
-  local isWurmple = tonumber(mon.species) == 290
+  local species = tonumber(mon.species or mon.id)
+  local isUnown = species ~= nil and species == FORMS[gen].unown
+  local isWurmple = species == FORMS[gen].wurmple
   local limit = isUnown and 65536 or 256
   for offset = 0, limit - 1 do
     local nextLow = isUnown and (low + offset) % 65536
@@ -116,6 +124,7 @@ function Identity.personality(mon, target)
       local nextHigh = bit.bxor(target.id, target.sid, nextLow, key)
       local nextPid = nextHigh * 65536 + nextLow
       if nextPid % 25 == pid % 25 and nextPid % 2 == pid % 2
+          and (gen ~= 5 or nextHigh % 2 == high % 2)
           and (not isUnown or unown(nextPid) == unown(pid))
           and (not isWurmple or (nextHigh % 10 < 5) == (high % 10 < 5)) then return nextPid end
     end
@@ -153,7 +162,7 @@ function Identity.rename(mon, name, gen)
       if mon[key] ~= name then mon[key], changed = name, true end
     end
   end
-  if not found then mon[gen == 3 and "otName" or "ot"], changed = name, true end
+  if not found then mon[(gen == 3 or gen == 5) and "otName" or "ot"], changed = name, true end
   if gen == 1 and type(mon.cartOt) == "string" then
     local codes, err = Identity.nameCodes(name, gen)
     if not codes then return nil, err end

@@ -9,6 +9,7 @@ function TrainerIdSync.generationOf(save, version)
   if type(save) ~= "table" then return nil end
   if save.engine == "game3" or save.generation == 3 then return 3 end
   if save.generation == 2 then return 2 end
+  if save.engine == "game4" then return 4 elseif save.engine == "game5" then return 5 end
   local info = GameVersion.info(type(save.version) == "string" and save.version or version)
     or GameVersion.info(version)
   return info and info.generation or 1
@@ -16,22 +17,37 @@ end
 
 function TrainerIdSync.playerIdOf(save, gen)
   if type(save) ~= "table" then return nil end
-  return Identity.u16(gen == 3 and save.trainerId or save.player and save.player.id)
+  return Identity.u16(gen >= 3 and save.trainerId or save.player and save.player.id)
 end
 
 function TrainerIdSync.addOwner(owners, profile, gen)
   for g = 1, 2 do owners[Identity.key(g, profile.id, profile.name)] = profile end
-  owners[Identity.key(3, profile.id, profile.name, gen == 3 and profile.sid or 0)] = profile
+  owners[Identity.key(3, profile.id, profile.name, gen >= 3 and profile.sid or 0)] = profile
 end
 
 local function each(list, fn)
   for _, value in pairs(type(list) == "table" and list or {}) do fn(value) end
 end
 
+-- Records of the past keep the identity they were made with.
+local DS_PAST = { hallOfFame = true, recorder = true, photos = true, fashion = true, setAside = true }
+
+local function walkDS(node, gen, add, seen)
+  if type(node) ~= "table" or seen[node] then return end
+  seen[node] = true
+  if type(node[gen == 4 and "species" or "id"]) == "number" and type(node.level) == "number"
+      and type(node.pid) == "number" then return add(node) end
+  for key, child in pairs(node) do if not DS_PAST[key] then walkDS(child, gen, add, seen) end end
+end
+
 function TrainerIdSync.monsOf(save, gen)
   local out, seen = {}, {}
   local function add(mon)
     if type(mon) == "table" and not seen[mon] then seen[mon], out[#out + 1] = true, mon end
+  end
+  if gen > 3 then
+    walkDS(save, gen, add, {})
+    return out
   end
   each(save.party, add)
   if gen == 3 then
@@ -62,7 +78,28 @@ function TrainerIdSync.monsOf(save, gen)
   return out
 end
 
+local function syncPersonality(mon, gen, target, localOwner, report)
+  local key = gen == 3 and "personality" or "pid"
+  if gen > 3 and mon.pid == nil then return false end
+  local pid, why = Identity.personality(mon, target, gen, localOwner)
+  if not pid then return nil, why end
+  if pid == mon[key] then return false end
+  mon[key] = pid
+  report.personalities = report.personalities + 1
+  if tonumber(mon.species or mon.id) == (gen == 3 and 308 or 327) then report.spinda = report.spinda + 1 end
+  return true
+end
+
+local function same(a, b) return a.id == b.id and a.name == b.name and (a.sid or 0) == (b.sid or 0) end
+
 local function syncMon(mon, gen, target, owners, localOwner, report)
+  if gen > 3 and localOwner and mon.otId == nil then
+    if same(localOwner, target) then return false end
+    local changed, why = syncPersonality(mon, gen, target, localOwner, report)
+    if changed == nil then return nil, why end
+    report.mons = report.mons + 1
+    return true
+  end
   if not Identity.owner(mon, gen, owners, localOwner) then
     if (mon.otId ~= nil or mon.cartRaw ~= nil) and Identity.monName(mon) == nil then
       report.unknown = report.unknown + 1
@@ -70,15 +107,12 @@ local function syncMon(mon, gen, target, owners, localOwner, report)
     return false
   end
   local changed = false
-  if gen == 3 then
-    local pid, why = Identity.personality(mon, target)
-    if not pid then return nil, why end
-    if pid ~= mon.personality then
-      mon.personality, changed = pid, true
-      report.personalities = report.personalities + 1
-      if tonumber(mon.species) == 308 then report.spinda = report.spinda + 1 end
-    end
-    if mon.otSecretId ~= target.sid then mon.otSecretId, changed = target.sid, true end
+  if gen >= 3 then
+    local moved, why = syncPersonality(mon, gen, target, localOwner, report)
+    if moved == nil then return nil, why end
+    local secret = Identity.secretKey(gen)
+    changed = moved
+    if mon[secret] ~= target.sid then mon[secret], changed = target.sid, true end
   end
   local id = Identity.u16(mon.otId) or Identity.rawId(mon, gen)
   if id ~= target.id or mon.otId ~= nil and mon.otId ~= target.id then
@@ -126,6 +160,44 @@ local function syncMail(mail, gen, target, owners, localOwner)
   return true
 end
 
+local function syncLetter(letter, gen, target, owners)
+  local key = gen == 4 and "otId" or "trainer"
+  local id = type(letter) == "table" and Identity.u16(letter[key])
+  if not id or type(letter.author) ~= "string" or not owners[Identity.key(1, id, letter.author)] then return false end
+  if id == target.id and letter.author == target.name then return false end
+  letter[key], letter.author = target.id, target.name
+  return true
+end
+
+-- A synced DS Pokémon is its player's own, which DS saves store by leaving the owner out.
+local function settleDS(gen, target, mons)
+  local name, changed = gen == 4 and "ot" or "otName", false
+  for _, mon in ipairs(mons) do
+    if mon.otId == target.id and (mon.otSecret or 0) == target.sid and mon[name] == target.name then
+      mon.ot, mon.otName, mon.otId, mon.otSecret, mon.otGender, changed = nil, nil, nil, nil, nil, true
+    end
+  end
+  return changed
+end
+
+local function syncDS(save, gen, target, owners, old, mons)
+  local changed = settleDS(gen, target, mons)
+  each(save.mailbox, function(letter) changed = syncLetter(letter, gen, target, owners) or changed end)
+  for _, mon in ipairs(mons) do changed = syncLetter(mon.mail, gen, target, owners) or changed end
+  if same(old, target) then return changed end
+  local care = gen == 4 and save.daycare
+  if type(care) == "table" and type(care.egg) == "number" then
+    care.egg = Identity.personality({ pid = care.egg }, target, gen, old) or care.egg
+  end
+  for _, group in pairs(gen == 4 and type(save.groups) == "table" and save.groups or {}) do
+    if group.leader == old.name then group.leader = target.name end
+  end
+  if save.rawImport and not save.cartOwner then
+    save.cartOwner = { name = old.name, trainerId = old.id, secretId = old.sid }
+  end
+  return true
+end
+
 local function syncExtras(save, gen, target, owners, old)
   local changed = false
   if gen == 2 then
@@ -169,8 +241,9 @@ function TrainerIdSync.rewriteSave(save, gen, target, owners, report)
   local old = Identity.profile(save, gen)
   if not old or type(target) ~= "table" then return nil, "The save has no complete trainer identity." end
   report = report or reportNew()
-  local changed = old.id ~= target.id or old.name ~= target.name or gen == 3 and old.sid ~= target.sid
-  for _, mon in ipairs(TrainerIdSync.monsOf(save, gen)) do
+  local changed = old.id ~= target.id or old.name ~= target.name or gen >= 3 and old.sid ~= target.sid
+  local mons = TrainerIdSync.monsOf(save, gen)
+  for _, mon in ipairs(mons) do
     local updated, why = syncMon(mon, gen, target, owners, old, report)
     if updated == nil then return nil, why end
     changed = updated or changed
@@ -179,7 +252,8 @@ function TrainerIdSync.rewriteSave(save, gen, target, owners, report)
   if daycare == nil then return nil, why end
   changed = daycare or changed
   changed = syncExtras(save, gen, target, owners, old) or changed
-  if gen == 3 then
+  if gen > 3 then changed = syncDS(save, gen, target, owners, old, mons) or changed end
+  if gen >= 3 then
     save.trainerId, save.secretId, save.name = target.id, target.sid, target.name
     if save.playerName ~= nil then save.playerName = target.name end
   else save.player.id, save.player.name = target.id, target.name end
@@ -188,7 +262,7 @@ end
 
 local function scopes(SaveData)
   local out = {}
-  for _, version in ipairs(GameVersion.standardOrder()) do out[#out + 1] = { key = version, version = version } end
+  for _, version in ipairs(GameVersion.ORDER) do out[#out + 1] = { key = version, version = version } end
   local options = SaveData.loadOptions()
   for _, id in ipairs(SaveData.cartsWithSlots()) do
     local row = type(options.carts) == "table" and options.carts[id]
@@ -243,6 +317,15 @@ function TrainerIdSync:_read(e)
   e.version = e.save.version or e.version
   e.gen = TrainerIdSync.generationOf(e.save, e.version)
   e.profile = Identity.profile(e.save, e.gen)
+  if e.gen > 3 and not e.profile and e.save.name == nil then
+    table.remove(self.entries, self.at)
+    self.at = self.at - 1
+    return true
+  end
+  local terminal = e.gen > 3 and e.save.globalTerminal
+  if type(terminal) == "table" and (terminal.gts or terminal.talk) then
+    return nil, "A Pokémon is still at the Global Terminal. Take it back in the game before using ID Sync."
+  end
   if not GameVersion.VERSIONS[e.version] or not e.profile
       or e.gen ~= GameVersion.generation(e.version) then
     return nil, "A save has an incomplete or mismatched trainer profile: " .. e.path
@@ -256,7 +339,7 @@ function TrainerIdSync:_target()
   if not self.target then return nil, "The selected save has no complete trainer identity." end
   if self.target.sid == nil then
     for _, e in ipairs(self.entries) do
-      if e.gen == 3 then self.target.sid = bit.bxor(e.profile.sid, e.profile.id, self.target.id); break end
+      if e.gen >= 3 then self.target.sid = bit.bxor(e.profile.sid, e.profile.id, self.target.id); break end
     end
     self.target.sid = self.target.sid or 0
   end
@@ -273,6 +356,9 @@ function TrainerIdSync:_target()
   for gen in pairs(checked) do
     local codes, why
     if gen < 3 then codes, why = Identity.nameCodes(self.target.name, gen)
+    elseif gen > 3 then
+      codes = require("src.save_convert.ds.Text").write(self.target.name, gen, 7)
+      if not codes then why = "The trainer name cannot be represented in a Gen " .. gen .. " save." end
     else
       local Codec = require("src.save_convert.Gen3Save")
       local encoded = Codec.encodeString(self.target.name, 8)

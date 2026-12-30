@@ -7502,7 +7502,7 @@ function RomImporter:_restoreActiveCarts(opts)
   local saved = opts and opts.activeCart
   if type(saved) ~= "table" then return end
   for version, id in pairs(saved) do
-    if GameVersion.isStandard(version) and type(id) == "string"
+    if GameVersion.VERSIONS[version] and type(id) == "string"
         and self:_cartById(version, id) then
       self.activeCart[version] = id
     end
@@ -7512,10 +7512,13 @@ end
 local CART_RAIL = { red = "railRed", blue = "railBlue", yellow = "railGold",
                     gold = "railAmber", silver = "railSilver", crystal = "railCrystal",
                     firered = "railFireRed", leafgreen = "railLeafGreen",
-                    emerald = "railEmerald", ruby = "railRuby", sapphire = "railSapphire" }
+                    emerald = "railEmerald", ruby = "railRuby", sapphire = "railSapphire",
+                    heartgold = "railAmber", soulsilver = "railSilver" }
+local CART_SHELL = { black = "#9ab9d2", white = "#e8eef6" }
 local CART_START_VERSION = "1.0.0"
 
 local function cartShellHex(version)
+  if CART_SHELL[version] then return CART_SHELL[version] end
   local Theme = require("src.ui.kit.Theme")
   local col = Theme.PAL[CART_RAIL[version] or ""] or Theme.PAL.green
   return ("#%02x%02x%02x"):format(col[1] or 0, col[2] or 0, col[3] or 0)
@@ -7541,7 +7544,7 @@ end
 -- Every mod that targets this game, switched on or off: CartStore.capture
 -- pins the off ones too, so they are part of the cart it would write.
 function RomImporter:_cartCaptureCount(version)
-  if not GameVersion.isStandard(version) then return 0 end
+  if not GameVersion.VERSIONS[version] then return 0 end
   local cache = self._cartCaptureCache
   if cache and cache.version == version then return cache.n end
   local n = #cartModRows(self, version)
@@ -7571,7 +7574,7 @@ local function cartIdentity(st, id, title)
 end
 
 function RomImporter:_beginCartSave(version)
-  if not GameVersion.isStandard(version) then return end
+  if not GameVersion.VERSIONS[version] then return end
   local LauncherMods = require("src.mods.LauncherMods")
   local CartStore = require("src.carts.CartStore")
   local st = {
@@ -7819,7 +7822,7 @@ function RomImporter:askIdSync(version)
     yesLabel = Strings("Sync"),
     lines = {
       Strings("Use %s · ID %05d across your saves?", profile.name, profile.id),
-      Strings("Your Pokemon get the same OT name and ID, including the secret ID in Gen 3. Party, PC, daycare and launcher Box are included."),
+      Strings("Your Pokemon get the same OT name and ID, including the secret ID from Gen 3 on. Party, PC, daycare and launcher Box are included."),
       Strings("Shiny stays shiny. Personality only changes if needed; a Spinda's spots can change with it."),
     },
     onYes = function() self:_startIdSync(scope, slot.id) end,
@@ -8175,7 +8178,7 @@ end
 -- pins, or nil when the panel is on a base game.
 function RomImporter:modCartPlan(listed)
   local version = self.modScope
-  if not GameVersion.isStandard(version) then return nil end
+  if not GameVersion.VERSIONS[version] then return nil end
   local id = self.activeCart and self.activeCart[version] or nil
   if not id then return nil end
   local report = self:cartPlan(version, listed)

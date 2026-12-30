@@ -253,8 +253,8 @@ local NO_FIXES = {}
 -- Launcher column order.
 GameVersion.ORDER = { "red", "blue", "yellow", "gold", "silver", "crystal", "firered", "leafgreen", "ruby", "sapphire", "emerald", "heartgold", "soulsilver", "black", "white" }
 
--- The DS games manage saves in-game and do not support custom carts or the
--- older games' online play. ModTargets separately controls explicit mod support.
+-- The DS games manage saves in-game and do not share the older games' online
+-- play. ModTargets separately controls explicit mod support.
 function GameVersion.isStandard(id)
   local info = GameVersion.VERSIONS[id]
   return info ~= nil and not info.inGameSaves

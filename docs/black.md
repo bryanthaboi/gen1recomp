@@ -1,6 +1,6 @@
 # Pokémon Black | Unova
 
-Black is in active development. All three starters have passed automated
+All three starters have passed automated
 checks through both rival battles, the Route 1 catching lesson, a catch,
 a field save and Continue. A Snivy run earned the Striaton, Nacrene and
 Castelia Gym badges. Continue restored the player outside Castelia Gym

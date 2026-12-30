@@ -759,9 +759,6 @@ function bootGame(version, cartId, opts)
   -- (Blue/Yellow/Gold caches live under blue/ / yellow/ / gold/).
   CacheFs.prefix = GameVersion.cachePrefix()
   CacheFs.mountVersion(GameVersion.get())
-  -- Scripted runs can supply POKEPORT_CART independently of the selected
-  -- version. Never scope DS saves or options to a custom cart.
-  if not GameVersion.isStandard(GameVersion.get()) then cartId = nil end
   local cartHash, cartSpeeds, cartOptions
   if cartId then
     local ok, cart, hash = pcall(function()

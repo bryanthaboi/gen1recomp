@@ -250,7 +250,7 @@ function CartManifest.parse(tbl)
     if not label then return nil, "cart label must stay inside the cart" end
   end
 
-  if type(tbl.base) ~= "string" or not GameVersion.isStandard(tbl.base) then
+  if type(tbl.base) ~= "string" or not GameVersion.VERSIONS[tbl.base] then
     return nil, "cart base must name a game this engine knows"
   end
 
