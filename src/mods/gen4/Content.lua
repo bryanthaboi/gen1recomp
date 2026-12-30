@@ -65,7 +65,7 @@ function species.add(ctx, id, value)
   local base, number = ctx:number("species", value.base), whole(value.index, Species.FIRST, Species.MAX, "index")
   DSContent.expect(not Species.added(base), "base must be a species of the cartridge")
   DSContent.expect(not Species.added(number), "index " .. number .. " belongs to " .. tostring(ids:name("species", number)))
-  Species.add(number, base)
+  Species.add(number, base, cart)
   ids:set("species", number, id)
   out.base, out.index = nil, nil
   return out
@@ -94,6 +94,7 @@ function species.write.dex(ctx, number, value, _, old)
   if value == old.dex then return end
   if not Species.added(number) then refuse("pokemon.dex of the cartridge's species") end
   ctx:set("speciesDex", number, whole(value, 1, 65535, "dex"))
+  Species.changed()
 end
 table.insert(species.order, 1, "dex")
 species.write.baseExp = DSContent.byte(personal, 9, 0, 255, "baseExp")

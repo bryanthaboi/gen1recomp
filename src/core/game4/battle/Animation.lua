@@ -1,5 +1,6 @@
 -- Timeline shared by battle input, the renderer and the native sound player.
 -- The result of a command is rolled once. Displayed HP catches up on impact.
+local Species = require("src.core.game4.Species")
 local Ailments = require("src.core.game4.battle.Ailments")
 local Chatot = require("src.core.game4.Chatot")
 local Portrait=require("src.core.game4.battle.Portrait")
@@ -628,7 +629,7 @@ function Animation.morph(b,mon,from,returning)
     swap(false,true)
   else
     local now=mon.volatile.shape
-    mon.volatile.shape=floor(from/1000)
+    mon.volatile.shape=floor(from/Species.FORM)
     if doll then
       swap(true,false)
       b.held[mon]={hp=mon.hp,status=Ailments.shown(mon),doll=false}

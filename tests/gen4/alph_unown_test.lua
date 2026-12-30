@@ -89,8 +89,8 @@ for form=0,27 do
     check(lift>=0 and lift<=80,"height of letter "..form)
   end
 end
-local plain=Portrait.decode(cart,5201,false)
-check(plain~=Portrait.decode(cart,5201,false,nil,nil,nil,true),"shiny ones differ")
+local plain=Portrait.decode(cart,50201,false)
+check(plain~=Portrait.decode(cart,50201,false,nil,nil,nil,true),"shiny ones differ")
 eq(Portrait.of({species=201}),201,"no letter is A")
 check(Portrait.decode(cart,Portrait.of({species=155,form=3}),false)==Portrait.decode(cart,155,false),"nothing changes for others")
 

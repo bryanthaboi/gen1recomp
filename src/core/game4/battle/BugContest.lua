@@ -1,6 +1,7 @@
 -- A battle in the Bug-Catching Contest. It is an ordinary wild battle with a
 -- Sport Ball in place of the Bag, and what is caught is held up against what
 -- the player has so far. battle.contest is what View.lua asks for.
+local Species = require("src.core.game4.Species")
 local Records = require("src.core.game4.Records")
 local Animation = require("src.core.game4.battle.Animation")
 local Art = require("src.core.game4.UiArt")
@@ -183,7 +184,7 @@ function Contest.start(game, species, level)
   Records.add(p, 8) -- src/encounter.c:487
   if game.audio.ambient then game.audio:ambient(nil) end
   Phone.stop(game)
-  local first = not p.caught[tostring(species)]
+  local first = not p.caught[Species.key(species)]
   game.battle = Contest.new(game.cart, p, species, level, function(result, mon)
     finished(game, first, result, mon)
   end)

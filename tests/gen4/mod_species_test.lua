@@ -29,6 +29,8 @@ love.filesystem.write("mods/dex/main.lua",[[
   out.first={c:register("MOD_SPROUT",record("Sprout",901,701))}
   out.second={c:register("MOD_SHRUB",record("Shrub",902,702))}
   out.evolves={c:patch("MOD_SPROUT",{evolutions={{method="LEVEL",species="MOD_SHRUB",level=17}}})}
+  -- regional forms, of a species of the cartridge and of a mod's
+  out.forms={c:register("CHIKORITA_MOD",record("Chikorita",1524,152)),c:register("MOD_SPROUT_MOD",record("Sprout",9999,701))}
   out.taken={pcall(c.register,c,"MOD_TAKEN",record("Taken",901,703))}
   out.low={pcall(c.register,c,"MOD_LOW",record("Low",300,703))}
   out.half={pcall(c.register,c,"MOD_HALF",record("Half",903,703,{types={"NO_SUCH_TYPE"}}))}
@@ -72,7 +74,7 @@ for _,name in ipairs({"taken","low","half","baseless"}) do
   T.check(not (out[name][1] and out[name][2]),name.." is refused")
 end
 T.eq(out.dex[1],nil,"the cartridge's species keep their National number")
-T.eq(out.listed,495,"a refused one leaves nothing behind")
+T.eq(out.listed,497,"a refused one leaves nothing behind")
 local s=out.sprout
 T.eq(table.concat({s.index,s.dex,s.name,s.types[1],s.baseStats.speed,s.abilities[1],s.friendship,s.learnset[1].move,s.eggMoves[1],
   s.evolutions[1].species}," "),"901 701 Sprout GRASS 63 65 71 VINE_WHIP SPLASH MOD_SHRUB","it reads back")
@@ -81,6 +83,27 @@ T.eq(mon.name,"Sprout","its name in battle")
 T.eq(#mon.moves,2,"its moves")
 T.eq((require("src.core.game4.Evolution").target(game.cart,{},{species=901,level=17,moves={33}})),902,"it evolves")
 T.eq(Roster.mon(game.cart,{species=152,level=10,pid=2}).name,Roster.mon(cart,{species=152,level=10,pid=2}).name,"its base stays")
+
+-- ------- forms share the page of their base
+local Species,Seen=require("src.core.game4.Species"),require("src.core.game4.dex.Seen")
+T.eq(#out.forms,2,"numbers to 9999")
+T.eq(Species.page(1524).." "..Species.page(9999).." "..Species.page(902),"152 901 902","whose page they have")
+local met={}
+Seen.catch(met,{species=1524})
+Seen.catch(met,{species=9999})
+local keys={}
+for key in pairs(met.caught) do keys[#keys+1]=key end
+table.sort(keys)
+T.eq(table.concat(keys," "),"152 901","a form counts for its base")
+local pages=require("src.core.game4.dex.Data").new(game.cart,met)
+T.eq(#pages:order(11),495,"and has no line of its own")
+T.eq(pages:caught(1524) and pages:caught(9999) and not pages:caught(902),true,"both are caught there")
+local Portrait=require("src.core.game4.battle.Portrait")
+T.eq((Portrait.decode(game.cart,Portrait.of({species=9999}),false)),(Portrait.decode(cart,152,false)),"with the picture of its base")
+T.eq((Portrait.decode(game.cart,Portrait.of({species=479,form=2}),false))==(Portrait.decode(cart,479,false)),false,"the cartridge's forms keep theirs")
+local Records=require("src.core.game4.pokeathlon.Save")
+T.eq(table.concat({Records.unpacked(Records.packed({species=9999}))}," ").." "..table.concat({Records.unpacked(Records.packed({species=479,form=2}))}," "),
+  "9999 0 479 2","and fits a Pokéathlon record")
 
 -- ------- in the save
 local function stored(species)
@@ -91,7 +114,7 @@ local function stored(species)
 end
 local p=Profile.new(0,"Test",version)
 Profile.prepare(p)
-p.party,p.box={stored(155),stored(901)},{stored(902)}
+p.party,p.box={stored(155),stored(901)},{stored(902),stored(1524)}
 p.map,p.x,p.z=64,6,6
 p.hallOfFame={total=1,teams={{mons={{species=901,level=12}}}}}
 p.pokeathlon={points=5,medals={["25"]=1,["901"]=3},events={["0"]={times=1,top={{score=9,mons={901,25,152}}}}}}
@@ -107,14 +130,14 @@ local function continue(from)
   return (assert(Profile.open(world,function(q) SaveCheck.prepare(from.cart,q) end,version)))
 end
 local q=continue(game)
-T.eq(#q.party.." "..#q.box.." "..#q.hallOfFame.teams,"2 1 1","CONTINUE has them where they were")
+T.eq(#q.party.." "..#q.box.." "..#q.hallOfFame.teams,"2 2 1","CONTINUE has them where they were")
 T.eq(q.orphaned,nil,"with nothing set aside")
 T.eq(q.pokeathlon.medals["901"],3,"nor its medals")
 close(game)
 
 game=session(false)
 q=continue(game)
-T.eq(#q.party.." "..#q.box.." "..#q.orphaned.mons,"1 0 2","without the mod they wait in orphaned")
+T.eq(#q.party.." "..#q.box.." "..#q.orphaned.mons,"1 0 3","without the mod they wait in orphaned")
 T.eq(q.pokeathlon.medals["901"].." "..q.pokeathlon.medals["25"],"3 1","and every medal stays")
 SaveCheck.prepare(game.cart,q)
 T.eq(SaveData.save(q),true,"and stay there when the game saves")
@@ -122,7 +145,7 @@ close(game)
 
 game=session(true)
 q=continue(game)
-T.eq(#q.party.." "..#q.box,"1 2","with it they are in the Boxes")
+T.eq(#q.party.." "..#q.box,"1 3","with it they are in the Boxes")
 T.eq(q.orphaned,nil,"all of them")
 close(game)
 T.finish("gen4 mod species")

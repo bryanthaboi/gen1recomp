@@ -187,8 +187,9 @@ mod.content.pokemon:register("SPROUT", {
 
 - `base` is a species of the cartridge. It gives the picture, cry, icon and
   follower, and every field the record leaves out.
-- `index` is the number in saves, 552 to 999. Pick it once and never change it.
-  `dex` is the number in the Pokédex.
+- `index` is the number in saves, 552 to 9999. Pick it once and never change it.
+  `dex` is the number in the Pokédex. A regional form with its base's `dex` shares
+  that page and counts once.
 - To evolve into another new species, register both, then `patch` `evolutions`.
 - `abilities`, `friendship` and `eggGroups` take the cartridge's numbers, on its own
   species too.

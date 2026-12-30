@@ -2,6 +2,7 @@
 -- to each, and what turns one into another (pokemon.c). A record without form
 -- is in the first one, 0. Records of the party, a Box or the Day Care go
 -- through the functions below, which also see to stats, ability and moves.
+local Species = require("src.core.game4.Species")
 local Forms = {}
 local floor = math.floor
 
@@ -47,13 +48,13 @@ end
 
 -- ------- pictures
 
--- What to show is one number, species + 1000 times the form, so that a species
--- alone is its first form. Every Spinda looks different: for it the thousands
--- are its personality and one more. Kept apart from the pictures of all species are, in
+-- What to show is one number, species + Species.FORM times the form, so that a species
+-- alone is its first form. Every Spinda looks different: for it the rest
+-- is its personality and one more. Kept apart from the pictures of all species are, in
 -- a/1/1/4, back, front, usual and shiny colors of each form.
 function Forms.look(species,form,pid)
-  if species==327 then return 327+1000*((pid or 0)+1) end
-  return species+1000*Forms.valid(species,form)
+  if species==327 then return 327+Species.FORM*((pid or 0)+1) end
+  return species+Species.FORM*Forms.valid(species,form)
 end
 local pictures={
   [172]=function(f) return 0x9a+f*2,0x9b+f*2,0xfc+f*2,0xfd+f*2 end,
@@ -73,16 +74,16 @@ local pictures={
 }
 -- The members of a picture and of its colors, or nil when it is an ordinary one.
 function Forms.picture(look,back,shiny)
-  local species=look%1000
+  local species=look%Species.FORM
   if not pictures[species] then return end
-  local behind,front,usual,rare=pictures[species](floor(look/1000))
+  local behind,front,usual,rare=pictures[species](floor(look/Species.FORM))
   return back and behind or front,shiny and rare or usual
 end
 -- Its height in a/1/1/7. There four of them are two further on.
 local later={[172]=2,[479]=2,[487]=2,[492]=2}
 function Forms.height(look,back)
   local member=Forms.picture(look,back)
-  return member and member+(later[look%1000] or 0)
+  return member and member+(later[look%Species.FORM] or 0)
 end
 
 -- The icons after those of all species: the first one, and the palette of each.

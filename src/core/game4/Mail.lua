@@ -281,7 +281,7 @@ local function vocabulary(cart)
 end
 
 local function seen(p, species)
-  local key = tostring(species)
+  local key = require("src.core.game4.Species").key(species)
   return p.seen and p.seen[key] or p.caught and p.caught[key] or false
 end
 

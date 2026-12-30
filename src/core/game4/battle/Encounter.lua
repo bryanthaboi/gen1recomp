@@ -4,6 +4,7 @@
 -- are in Slots (who stands where), Turn (choices and actions), Upkeep (what
 -- comes between and after them), Switching, Rewards, BagUse and Visitor. Modes
 -- says what each kind of battle starts with, and Rules is what one move does.
+local Species = require("src.core.game4.Species")
 local DSStatus = require("src.mods.DSStatus")
 local AI = require("src.core.game4.battle.AI")
 local Animation = require("src.core.game4.battle.Animation")
@@ -50,7 +51,7 @@ local function begin(fields)
   self.falls,self.owed,self.aims={},{},{}
   for _,place in ipairs(self:places()) do place.mon.side=self.sides[place.side] end
   self:lineup(1)
-  self.familiar=not self.trainer and self.player.caught and self.player.caught[tostring(self.foe.species)] or false
+  self.familiar=not self.trainer and self.player.caught and self.player.caught[Species.key(self.foe.species)] or false
   return self
 end
 

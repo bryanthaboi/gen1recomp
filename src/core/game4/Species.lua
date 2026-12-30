@@ -1,13 +1,15 @@
 -- The species of this session: the cartridge's, and those that mods added with
 -- pokemon:register. An added one has no files, so what its record leaves out
 -- comes from the species it names as its base.
-local Species = {LAST=493,FIRST=552,MAX=999}
+local Species = {LAST=493,FIRST=552,MAX=9999,FORM=10000}
 -- added[number] is the base's number. FIRST is past the icons of forms, and
--- a picture is asked for as species + 1000 times the form.
+-- a picture is asked for as species + FORM times the form.
 local added = {}
+local carts, pages = {}, nil
 
-function Species.reset() for number in pairs(added) do added[number]=nil end end
-function Species.add(number,base) added[number]=base end
+function Species.changed() pages=nil end
+function Species.reset() for number in pairs(added) do added[number],carts[number]=nil,nil end pages=nil end
+function Species.add(number,base,cart) added[number],carts[number]=base,cart pages=nil end
 function Species.added(number) return added[number]~=nil end
 function Species.base(number) return added[number] or number end
 
@@ -26,6 +28,24 @@ function Species.national(cart,number)
   local own=cart.words and cart.words.speciesDex
   return own and own[number] or number
 end
+
+-- The species whose Pokédex page this one has. Those that share a number, such
+-- as a regional form and its base, share a page: the cartridge's, or the lowest.
+function Species.page(number)
+  if not added[number] then return number end
+  if not pages then
+    pages={}
+    local first={}
+    for own in pairs(added) do
+      local dex=Species.national(carts[own],own)
+      pages[own]=dex
+      if dex>Species.LAST and own<(first[dex] or math.huge) then first[dex]=own end
+    end
+    for own,dex in pairs(pages) do pages[own]=first[dex] or dex end
+  end
+  return pages[number]
+end
+function Species.key(number) return tostring(Species.page(number)) end
 
 -- The added ones in the order of the National Pokédex.
 function Species.list(cart)

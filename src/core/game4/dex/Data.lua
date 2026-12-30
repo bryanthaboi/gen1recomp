@@ -27,15 +27,15 @@ function Data.new(cart,player)
   return self
 end
 
-function Data:seen(species) return (self.player.seen or {})[tostring(species)]==true or self:caught(species) end
-function Data:caught(species) return (self.player.caught or {})[tostring(species)]==true end
+function Data:seen(species) return (self.player.seen or {})[Species.key(species)]==true or self:caught(species) end
+function Data:caught(species) return (self.player.caught or {})[Species.key(species)]==true end
 
 function Data:order(index)
   if not self.lists[index] then
     local out=list(self.cart,self.path,index,2)
     -- The National order and those the search sorts by.
     if index==11 or index>=13 and index<=17 then
-      for _,id in ipairs(Species.list(self.cart)) do out[#out+1]=id end
+      for _,id in ipairs(Species.list(self.cart)) do if Species.page(id)==id then out[#out+1]=id end end
     end
     self.lists[index]=out
   end

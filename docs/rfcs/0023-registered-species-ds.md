@@ -37,10 +37,10 @@ mod.content.pokemon:register("SPROUT", {
 
 - `base` is a species of the cartridge. Whatever the record leaves out, and its
   picture, cry, icon and follower, come from it.
-- `index` is the species' number in saves, 552 to 999. The mod picks it and never
-  changes it. Numbers to 551 are icons of forms, and pictures are asked for as species
-  plus 1000 times the form, which sets both ends.
-- `dex` is the number the Pokédex shows. It defaults to `index`.
+- `index` is the species' number in saves, 552 to 9999. The mod picks it and never
+  changes it. Numbers to 551 are icons of forms.
+- `dex` is the number the Pokédex shows. It defaults to `index`. Species with the same
+  `dex`, such as a regional form and its base, share a page and count once.
 - `abilities`, `friendship` and `eggGroups` can be written, as numbers, on every species there.
 - An index that is taken or out of range, or a base that isn't there, is an error, and
   leaves nothing behind.

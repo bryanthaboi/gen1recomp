@@ -247,11 +247,11 @@ function Widgets:icon(mon, x, y, time)
   local body=own(mon)
   local member,palette=Forms.icon(body.species,body.form,nil,mon.egg)
   local index = member*2 + floor(time*4)%2
-  if DSArt.icon(body.species%1000,mon,index%2,x,y) then return end
+  if DSArt.icon(body.species%Species.FORM,mon,index%2,x,y) then return end
   if not self.icons[index] then
     self.icons[index] = Art.tiles(self.cart,icons,member,0,4,4,
       {palette=palette or iconPalette(mon.species), first=index%2*16,
-        ramp=not mon.egg and DSSprites.monRamp(body.species%1000) or nil})
+        ramp=not mon.egg and DSSprites.monRamp(body.species%Species.FORM) or nil})
   end
   love.graphics.draw(self.icons[index],x,y)
 end

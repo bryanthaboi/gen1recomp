@@ -89,9 +89,14 @@ function Save.beats(event,old,score)
   if Data.lowest(event) then return score<old end
   return score>old
 end
--- A record keeps species and form in one number.
-function Save.packed(mon) return (mon.form or 0)*1024+mon.species end
-function Save.unpacked(n) return n%1024,math.floor(n/1024) end
+-- A record keeps species and form in one number. A species of a mod has no
+-- forms there, and is above all others.
+local own=32768
+function Save.packed(mon) return mon.species>=Species.FIRST and own+mon.species or (mon.form or 0)*1024+mon.species end
+function Save.unpacked(n)
+  if n>own then return n-own,0 end
+  return n%1024,math.floor(n/1024)
+end
 
 function Save.card(p,n) return read(p,"cards")[tostring(n)]==true end
 function Save.buyCard(p,n) part(p,"cards")[tostring(n)]=true end
@@ -143,7 +148,7 @@ local function mon(v)
   return type(v)=="table" and Species.stored(v.species) and whole(v.form or 0,0,31) and whole(v.gender or 0,0,2)
     and whole(v.pid or 0,0,4294967295) and (v.shiny==nil or type(v.shiny)=="boolean")
 end
-local function packed(v) return whole(v,1,32767) and Species.stored(v%1024) end
+local function packed(v) return whole(v,1,own+Species.MAX) and Species.stored((Save.unpacked(v))) end
 local function score(v) return whole(v,0,Data.maxTotal) end
 local named={}
 for _,name in ipairs(Save.counts) do named[name]=true end
