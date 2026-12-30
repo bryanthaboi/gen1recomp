@@ -392,8 +392,8 @@ function DSScreens.addRows(game, view, extra, close)
   for i, item in ipairs(extra or {}) do
     table.insert(view, i, { id = item.id or "mod." .. i, label = item.label,
       activate = function()
-        if not item.keepOpen then close() end
-        item.onSelect(game)
+        if item.keepOpen then return item.onSelect(game) end
+        close(function() item.onSelect(game) end)
       end })
   end
 end

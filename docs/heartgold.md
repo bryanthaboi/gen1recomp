@@ -244,8 +244,8 @@ the signature.
 
 ## Settings
 
-Press **Esc** or **Start** in the field and choose **Options**. **RECOMP**
-opens the same screen, also before the story gives you Options. It has the
+Press **Esc** or **Start** in the field and choose **Options**, which is
+there from the start. It has the
 groups of the other games, with HeartGold's own settings among them. A change
 applies at once.
 
@@ -539,7 +539,7 @@ Numbers and rules:
 
 Picture and sound:
 
-- Some places on a single screen, and the cursors for the keys, are the port's own. So are RECOMP,
+- Some places on a single screen, and the cursors for the keys, are the port's own. So are
   the notices at closed ways and the messages about saves.
 - Light and outlines follow the DS's whole numbers at the field's normal size. The color that
   shines through an outline comes from the pixel beside it, not from what the DS drew below it, and

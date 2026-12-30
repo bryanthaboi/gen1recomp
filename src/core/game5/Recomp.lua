@@ -40,11 +40,7 @@ function Recomp.finish(game,menu,view)
   view[#view+1]={id="unova",label="UNOVA",value=function() return Strings("%d OPTIONS",3) end,
     activate=function() menu:top().shortcut() end}
   view[#view+1]={id="launcher",label=Strings("LAUNCHER"),value=function() return Strings("QUIT") end,
-    activate=function()
-      if game.mode=="options" then return Recomp.finished(game,"launcher") end
-      game.menu.recomp=nil
-      game:event(function(g) g:askLauncher() end)
-    end}
+    activate=function() Recomp.finished(game,"launcher") end}
 end
 
 function Recomp.new(game)
@@ -58,10 +54,11 @@ function Recomp.finished(game,answer)
   if game.mode=="options" then game:resume(answer) end
 end
 function Recomp.closed(game) Recomp.finished(game,"close") end
-function Recomp.leave(game)
-  if game.mode=="options" then Recomp.finished(game,"field") else game:closeMenu() end
+function Recomp.leave(game,after)
+  game.afterEvent=after
+  Recomp.finished(game,"field")
 end
-function Recomp.extra(game) return game.mode=="menu" and game.menu.extra or nil end
+function Recomp.extra(game) return game.menu.extra end
 
 function Recomp.press(menu,key)
   if key~="y" then return false end

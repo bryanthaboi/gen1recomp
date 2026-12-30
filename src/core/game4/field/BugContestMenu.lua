@@ -11,7 +11,7 @@ local centered = {color={1,1,1}, shadow={0.42,0.42,0.42}, align="center"}
 -- eighth is the port's own, which makes room for what was caught: the menu
 -- shows it where the registered items are at other times. nil outside the
 -- Contest.
-local layout = {Menu.retire,1,2,4,5,7,[8]=8}
+local layout = {Menu.retire,1,2,4,5,7}
 function Menu.layout(p)
   return BugContest.active(p) and layout or nil
 end

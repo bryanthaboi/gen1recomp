@@ -119,13 +119,15 @@ end
 
 game:press("start")
 T.eq(game.mode,"menu","the menu opens")
-T.check(not game.menu:focus(5),"a removed row loses its button")
-T.eq(#game.menu.layout,5,"the others close up")
+T.check(game.menu:focus(5),"Options stays while a mod row is on its page")
 T.eq(game.menu.captions[1],"TEAM","a renamed row")
-game.menu:focus(8)
+local function settle()
+  for _=1,120 do if game.script and game.mode~="options" or game.cover then game:update(1/60) end end
+end
 game:press("a")
+settle()
 local page=game.menu.recomp:top()
-T.eq(page.view[1].label,"QUESTS","a mod row heads the RECOMP page")
+T.eq(page.view[1].label,"QUESTS","a mod row heads the Options page")
 local seen={}
 for _,row in ipairs(page.view) do seen[row.id or row.label]=row end
 T.check(not seen.controls and seen["probe.row"],"options rows are removed and added")
@@ -134,7 +136,17 @@ seen["probe.row"].step({},1)
 T.check(probe.stepped[1]==game and probe.stepped[2]==1,"and its step too")
 page.index=1
 game:press("a")
+settle()
 T.check(called and game.mode=="field" and not game.menu.recomp,"choosing the row closes the menu and calls the mod")
+probe.force["ui.start_menu.items"]=function(nextLink,gm,items)
+  items=nextLink(gm,items)
+  for i=#items,1,-1 do if items[i].id=="options" then table.remove(items,i) end end
+  return items
+end
+game:press("start")
+T.check(not game.menu:focus(5),"a removed row loses its button")
+T.eq(#game.menu.layout,5,"the others close up")
+game:press("b")
 probe.force["ui.start_menu.items"]=function() return "bad" end
 game:press("start")
 T.check(game.menu:focus(5),"an invalid answer keeps the vanilla rows")

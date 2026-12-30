@@ -40,10 +40,8 @@ menu:press("right")
 menu:press("down")
 local prior=menu.choice
 menu:press("down")
-T.eq(menu:press("a"),8,"RECOMP below the shorter column")
-menu:press("up")
-T.eq(menu.choice,prior,"return to previous menu column")
-T.eq(menu:tap(40,180),8,"RECOMP touch shortcut")
+T.eq(menu.choice,prior,"nothing below the shorter column")
+T.eq(menu:tap(40,180),nil,"nor in the footer")
 T.eq(menu:tap(64,85),7,"tap opens the trainer card")
 local ticks,seconds,sounds,mix=0,0,{}
 local function noop() end
@@ -101,9 +99,11 @@ T.check(g.field.zoom>1,"wheel changes field projection")
 Deferred.flush("options")
 T.eq(Save.loadOptions().blackZoom,1,"zoom persists")
 tap("escape")
-tap("tab")
+g:press("select")
+T.check(not g.menu.recomp,"Select opens nothing")
+g.menu.recomp=require("src.core.game5.Recomp").new(g)
 local r=g.menu.recomp
-T.eq(r:top().view[1].id,"group.speed","Select opens RECOMP")
+T.eq(r:top().view[1].id,"group.speed","settings come in groups")
 local function enter(id)
   for i,row in ipairs(r:top().view) do if row.id==id then r:top().index=i end end
   tap("z")

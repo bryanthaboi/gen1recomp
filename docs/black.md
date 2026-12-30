@@ -282,7 +282,7 @@ layout and per-game audio volume overrides.
 **Options** has the groups of the other games, with Black's own settings among
 them: text speed in **Speed**, battle scene and style in **Battle Options** and
 sound in **Audio**. **Tilt** and **Zoom** are in **Extras**. A change applies
-at once. **RECOMP** opens the same screen.
+at once.
 
 **Graphics → High Res Models** matches 3D rendering to the physical size
 of each screen in the window or in fullscreen, with a minimum of 1024×768
