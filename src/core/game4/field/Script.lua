@@ -28,6 +28,7 @@ local groups = {
 }
 local names = {[0x6B]="dex",[0x9C]="gear",[0x11B]="bag",[0x11C]="trainerCard",
   [0x11D]="canSave",[0x11E]="optionsButton",[0x76]="towerCleared",[0x986]="saveMoney"}
+Script.names = names
 local menuSlots = {[0x11B]=3,[0x11C]=5,[0x11D]=6,[0x11E]=7}
 local icons = {[0x6A]=true,[0x6B]=true,[0x9C]=true,[0x11B]=true,[0x11C]=true,[0x11D]=true,[0x11E]=true}
 local function load(cart,map,id)
