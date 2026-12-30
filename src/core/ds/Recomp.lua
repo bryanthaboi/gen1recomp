@@ -7,6 +7,8 @@ local Input = require("src.core.Input")
 local Preferences = require("src.core.game4.Preferences")
 local Tilt = require("src.core.ds.Tilt")
 local VoidFill = require("src.core.ds.VoidFill")
+local Colors = require("src.core.ds.Colors")
+local PalettePage = require("src.core.ds.PalettePage")
 local DSScreens = require("src.mods.DSScreens")
 local Recomp = {}
 Recomp.__index = Recomp
@@ -15,7 +17,7 @@ local supported = {
   speedOverworld=true, speedBattle=true, speedMenu=true, controls=true,
   videoMode=true, orientation=true, faithfulRes=true, screenPos=true,
   fpsCap=true, vsync=true, logicClock=true, performance=true,
-  uiLetterbox=true, shaderfx=true, shaderfx2=true, tilt=true, zoom=true, voidFill=true,
+  colors=true, uiLetterbox=true, shaderfx=true, shaderfx2=true, tilt=true, zoom=true, voidFill=true,
   touchControls=true, haptics=true, hotbar=true,
 }
 
@@ -55,6 +57,11 @@ local function portRows(self,rows)
       row.step = function(_,dir)
         Preferences.zoom(options,dir,true)
         return true
+      end
+    elseif id=="colors" then
+      row.value = function() return Colors.label(options,skin.generation) end
+      row.activate = function(host)
+        host.stack:push(PalettePage.new(host,skin.generation,function() Colors.apply(options,skin.generation) end))
       end
     elseif id=="voidFill" then
       row.value = function() return VoidFill.label(options) end
@@ -204,9 +211,22 @@ function Recomp:pointer(x,y)
     end
   elseif y>=168 then
     if x>=184 then return self:action("x") end
+    if p.grid then
+      if x>=112 and #rows(p)>20 then
+        p:more()
+        self.skin.sound(self.game,"right")
+      end
+      return
+    end
     if x>=112 and #rows(p)>6 then
       p.index=first(p)+5>=#rows(p) and 1 or math.min(#rows(p),first(p)+11)
     elseif x<112 and p.onSelectKey then self:action("select") end
+  elseif p.grid then
+    local index=p:at(x,y)
+    if index then
+      p.index=index
+      self:action("z")
+    end
   elseif y>=24 then
     local index=first(p)+math.floor(y/24)-1
     local row=rows(p)[index]
@@ -227,7 +247,7 @@ function Recomp:draw()
   local p=self:top()
   local confirm=p.labels and p
   if confirm then p=self.pages[#self.pages-1] end
-  self.skin.draw(self,p,rows(p),first(p),confirm)
+  self.skin.draw(self,p,rows(p),p.grid and #rows(p)+1 or first(p),confirm)
 end
 
 return Recomp

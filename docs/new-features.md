@@ -13,7 +13,7 @@ Features intentionally added to the games themselves, beyond what the original c
 * **UI LAYOUT DYNAMIC** on Gen 1 and Gen 2, docking the START menu and save panel to the window's right edge while the text box stays centered
 * **Perspective tilt mode** for an HD-2D-style overworld in every game, HeartGold, SoulSilver, Black and White included
 * **Tilt silhouettes** in HeartGold, SoulSilver, Black and White, see-through black shapes for you, NPCs, items and boulders behind buildings
-* **Multiple color modes**, including original, SGB, advanced GBC, monochrome, and classic green
+* **Multiple color modes**, including original, SGB, advanced GBC, monochrome, and classic green, with the palettes in HeartGold, SoulSilver, Black and White too
 * **Optional GBC screen effects**, including pixel grids, shadows, glare, and transparency
 * **Performance presets** and configurable FPS limits
 * **V-SYNC row and a DISPLAY frame cap**, for panels whose refresh is not a multiple of 60Hz

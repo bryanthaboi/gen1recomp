@@ -14,6 +14,7 @@ local Playfield = require("src.render.Playfield")
 local GameViewport = require("src.render.GameViewport")
 local DSRender = require("src.mods.DSRender")
 local DSPipelines = require("src.mods.DSPipelines")
+local Colors = require("src.core.ds.Colors")
 local P = {}
 
 function P.apply(opts)
@@ -29,6 +30,7 @@ function P.apply(opts)
   require("src.core.LogicClock").applyOptions(opts)
   require("src.core.PresentSync").applyFixedStepPeriod()
   ShaderFX.applyOptions(opts)
+  Colors.apply(opts)
   local caps = Performance.applyOptions(opts)
   if not caps.shaderfx then ShaderFX.deactivate() end
   if caps.fpsMax then FrameCap.clampToPerformance(caps.fpsMax) end
@@ -57,6 +59,7 @@ end
 
 function P.reset()
   ShaderFX.deactivate()
+  Colors.reset()
   Zoom.reset()
   Tilt.reset()
   Zoom.allowSurvey = true
@@ -150,16 +153,54 @@ function P.hudViewport(game)
 end
 
 -- OptionsApp's paper shade (palette 2, color 13).
-local function paper() return 231/255,239/255,239/255 end
+local function paper()
+  local r,g,b=Colors.paper()
+  if r then return r,g,b end
+  return 231/255,239/255,239/255
+end
+
+local recolored
+local function recolor(target)
+  local g=love.graphics
+  g.push("all")
+  if not Colors.use(target) then g.pop(); return target end
+  local w,h,dpi=target:getWidth(),target:getHeight(),target:getDPIScale()
+  if not recolored or recolored:getWidth()~=w or recolored:getHeight()~=h or recolored:getDPIScale()~=dpi then
+    if recolored then recolored:release() end
+    recolored=g.newCanvas(w,h,{dpiscale=dpi})
+    recolored:setFilter("nearest","nearest")
+  end
+  g.setCanvas(recolored)
+  g.origin()
+  g.setScissor()
+  g.setColor(1,1,1,1)
+  g.setBlendMode("replace","premultiplied")
+  g.draw(target)
+  g.pop()
+  return recolored
+end
+
+local function shownSize(target)
+  local g=love.graphics
+  if not g.transformPoint then return end
+  local x,y=g.transformPoint(0,0)
+  local right,bottom=g.transformPoint(target:getWidth(),target:getHeight())
+  local dpi=g.getDPIScale and g.getDPIScale() or 1
+  return {w=(right-x)*dpi,h=(bottom-y)*dpi}
+end
 
 function P.display(target)
-  if not ShaderFX.active() then return love.graphics.draw(target) end
-  -- ShaderFX crops in physical pixels. Keep the original DS pixel grid
-  -- for standard mode and feed every model sample to high-res presets.
+  local g=love.graphics
+  if not ShaderFX.active() then
+    g.push("all")
+    Colors.use(target)
+    g.draw(target)
+    return g.pop()
+  end
   local dpi=target:getDPIScale()
   local w,h=target:getPixelDimensions()
-  local scale=dpi>1 and 1 or 2
-  ShaderFX.render(target,{x=0,y=0,w=w,h=h,scale=scale},{w=w/scale,h=h/scale},dpi,dpi)
+  ShaderFX.render(recolor(target),{x=0,y=0,w=w,h=h,scale=2*dpi},{w=w/(2*dpi),h=h/(2*dpi)},dpi,dpi,
+    {viewport=shownSize(target)})
 end
 
 function P.present(canvas,bottom)

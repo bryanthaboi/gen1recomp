@@ -284,6 +284,10 @@ them: text speed in **Speed**, battle scene and style in **Battle Options** and
 sound in **Audio**. **Tilt**, **Zoom** and **Void Fill** are in **Extras**. A change applies
 at once. **Exit** in the field menu returns to the title screen without saving.
 
+**Graphics → Colors** recolors both screens with the palettes of the older
+games. **GEN 5** is off. The choice is shared with White only. **Shader FX** and
+**Shader FX 2** run at 256×192 per screen, with High Res Models on or off.
+
 **Graphics → High Res Models** matches 3D rendering to the physical size
 of each screen in the window or in fullscreen, with a minimum of 1024×768
 per screen. It uses more GPU memory and processing time. The setting is

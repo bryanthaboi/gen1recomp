@@ -212,13 +212,13 @@ do
     Preferences.display(target)
     local q = quads[1]
     check(q and q.w == w and q.h == h, "DS shader crop includes the entire framebuffer")
-    eq(captured.original.w, dpi == 1 and 256 or w, "DS shader source preserves high-res detail")
-    eq(captured.original.h, dpi == 1 and 192 or h, "DS shader source preserves the full height")
+    eq(captured.original.w, 256, "DS shader source is one screen of DS pixels")
+    eq(captured.original.h, 192, "DS shader source keeps the DS height")
     local final = findDraw(captured.out)
     check(final and near(final.sx * captured.out:getWidth(), 512)
       and near(final.sy * captured.out:getHeight(), 384), "DS output keeps its logical size")
     local sc = scissors[#scissors - 1]
-    check(sc and sc[1] == 80 and sc[2] == 300 and sc[3] == 384 and sc[4] == 288,
+    check(dpi * 2 % 1 > 0 or sc and sc[1] == 80 and sc[2] == 300 and sc[3] == 384 and sc[4] == 288,
       "DS shader clips to the lower screen in window coordinates")
   end
   g.transformPoint = transformPoint

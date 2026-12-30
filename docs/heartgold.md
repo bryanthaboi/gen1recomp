@@ -261,6 +261,11 @@ applies at once.
 - **Battle Options** has the battle scene and style, **Audio** the sound
   mode, **Graphics** the frame type and **Video** the screens. **Button
   Mode** is below the groups.
+- **Graphics → Colors** recolors both screens with the palettes of the older
+  games. The picture is turned gray and split into four shades first. **GEN 4**
+  is off. The choice is shared with SoulSilver only.
+- **Graphics → Shader FX** and **Shader FX 2** run at 256×192 per screen, with
+  High Res Models on or off.
 - **Graphics → High Res Models** adapts 3D rendering to the physical pixels
   occupied by each screen as you resize the window or go fullscreen. A single
   screen on a 4K display renders at 2880×2160. Smaller views keep at least

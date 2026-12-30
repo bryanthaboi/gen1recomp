@@ -314,7 +314,15 @@ local function coreRows(opts, hooks, gen, version)
   end
 
   local okPal, PaletteFX = pcall(require, "src.render.PaletteFX")
-  if okPal then
+  if (gen or 1) >= 4 then
+    local Colors = require("src.core.ds.Colors")
+    add(Strings("COLORS"),
+      function() return Colors.label(opts, gen) end,
+      function(dir)
+        Colors.step(opts, dir, gen)
+        return true
+      end)
+  elseif okPal then
     add(Strings("COLORS"),
       function() return PaletteFX.modeLabel(opts.colors or "gbc") end,
       function(dir)
