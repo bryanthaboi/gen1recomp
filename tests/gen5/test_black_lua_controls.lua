@@ -100,12 +100,15 @@ for _,dual in ipairs({true,false}) do
   touch(180,92)
   g:press("a")
   T.eq(g.mode,"options","touch opens options through the fade")
-  touch(234,32)
-  T.eq(g.options.values[1],3,"right side of text speed row")
+  local page=g.menu.recomp
+  touch(200,32)
+  T.eq(page:top().view[1].id,"textSpeed","a tap opens the first group")
+  touch(220,32)
+  T.eq(g.player.speed,3,"right side of text speed row")
   g:gamepadpressed(nil,"dpdown")
   g:gamepadreleased(nil,"dpdown")
   g:update(1/60)
-  T.eq(g.options.row,2,"controller press and release between steps")
+  T.eq(page:top().index,2,"controller press and release between steps")
   local before=g.time
   g:skinAction("fast_forward_hold",true)
   g:update(1/60)

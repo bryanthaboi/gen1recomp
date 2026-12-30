@@ -1,6 +1,4 @@
--- English Black, ov068/option_menu.c. The graphics of the options screen,
--- which src/core/game5/Recomp.lua fills with rows. Other screens borrow the
--- frame, bars and buttons.
+-- English Black, ov068/option_menu.c.
 local Art = require("src.core.game4.UiArt")
 local Graphics = require("src.import.gen5.Graphics")
 local Animation = require("src.import.gen5.Animation")
@@ -37,7 +35,6 @@ local function load(self)
   self.close = Art.cell(cart,"a/0/8/3",20,21,0,19)
 end
 
--- Other screens never need the choice labels or selection markers.
 local function loadRows(self)
   local cart = self.cart
   self.sequence = assert(Animation.nanr(Art.member(cart,path,3)))
@@ -96,8 +93,6 @@ local function box(self,top,text,limit)
   self.font:draw(text,8,top+8,self.panel)
 end
 
--- help is the text of the row under the cursor. speed is only given for the
--- text speed, which its own help shows.
 function Options:drawTop(time,help,speed)
   if not self.grid then loadRows(self) end
   love.graphics.setColor(1,1,1,1)

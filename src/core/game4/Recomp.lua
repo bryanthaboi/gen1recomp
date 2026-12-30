@@ -94,8 +94,6 @@ end
 
 local path="a/0/7/2"
 local function background(cart,kinds)
-  -- A strip takes its value side from the cartridge's text speed, sound or
-  -- frame row. Unused strips continue their plain tiles.
   local sheet=Art.member(cart,path,17)
   local map=require("src.core.game4.battle.Widgets").map(cart,path,sheet)
   for slot=1,6 do

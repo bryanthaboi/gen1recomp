@@ -1,6 +1,4 @@
--- The levels, key and tween are those of src/render/Tilt.lua. That one leans
--- a flat map away from straight above. A DS camera already looks at a slant,
--- so here the same share of what is left above the lowest slant is taken off.
+-- src/render/Tilt.lua for a DS camera, which already looks at a slant.
 local Engine = require("src.render.Tilt")
 local Pipelines = require("src.render.Pipelines")
 local Tilt = {}
@@ -10,16 +8,12 @@ function Tilt.angle()
   return Engine.active() and Engine.angle or 0
 end
 
--- sin and cos of the slant, inv one over the distance to the look-at point and
--- scale the pixels of a 256x192 screen per field unit there. Answers the
--- tilted sin, cos and inv, and the ground in view: units beyond the look-at
--- point, before it and to either side.
+-- Answers sin, cos, inv, and the units in view ahead, before and beside.
 function Tilt.lens(sin, cos, inv, scale, angle)
   local slant = math.atan2(sin, cos)
   local floor = math.min(slant, lowest)
   local low = floor + (slant - floor) * (1 - angle / (math.pi / 2))
   local s, c = math.sin(low), math.cos(low)
-  -- How much closer the bottom of the screen is than its top.
   local own = 192 * inv * cos / (scale * sin)
   local lean = math.sqrt(own * own + math.tan(angle) ^ 2 / (Engine.FOCAL ^ 2))
   local reach = 2 * (1 - 96 / (scale * s * farthest))
@@ -29,7 +23,6 @@ function Tilt.lens(sin, cos, inv, scale, angle)
     128 / (scale * far)
 end
 
--- The same, with the ground in view and the camera it came from in one table.
 function Tilt.ground(sin, cos, inv, scale, angle)
   local s, c, near, ahead, before, beside = Tilt.lens(sin, cos, inv, scale, angle)
   return s, c, near, {ahead=ahead, before=before, beside=beside, own={sin, cos, inv}}

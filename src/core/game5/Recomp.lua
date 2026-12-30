@@ -53,7 +53,6 @@ function Recomp.new(game)
   return menu
 end
 
--- Opened from OPTIONS, a script waits for the answer. RECOMP has none.
 function Recomp.finished(game,answer)
   game.menu.recomp=nil
   if game.mode=="options" then game:resume(answer) end
@@ -188,7 +187,6 @@ function Recomp.draw(self,p,list,start,confirm)
   end
 end
 
--- The upper screen.
 function Recomp.drawTop(menu)
   local game,p=menu.game,menu:top()
   local row=p.view and p.view[p.index]

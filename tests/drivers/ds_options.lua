@@ -107,5 +107,23 @@ return function(game)
   wait(60)
   dual(false)
   shot("after")
+  for _, entry in ipairs(gen == 5 and { "OPTIONS", "RECOMP" } or { "OPTIONS" }) do
+    if entry == "OPTIONS" then open()
+    else
+      key("escape")
+      wait(40)
+      game:openRecomp()
+    end
+    local last = game.menu.recomp:top()
+    last.index = #last.view
+    check(last.view[last.index].id == "launcher", "LAUNCHER is last in " .. entry)
+    key("z")
+    wait(60)
+    local asks = game.mode == "confirm"
+    if gen == 4 then asks = game.dialog ~= nil end
+    check(asks and not game.leaving, "LAUNCHER asks first from " .. entry)
+    for _ = 1, 4 do key("x") wait(20) end
+    check(gen == 4 or not game.leaving, "and B stays")
+  end
   love.event.quit(failed == 0 and 0 or 1)
 end

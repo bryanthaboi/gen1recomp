@@ -1267,7 +1267,6 @@ function Game4:gamepadpressed(joystick,button)
     self.selectHeld="used"
     return
   end
-  -- In the field Select waits for its release, so that B can join it.
   if not Input.captureArmed and Input.padBindings[button]=="select" and freeRoaming(self) then
     self.selectHeld="alone"
     return

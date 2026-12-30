@@ -1,6 +1,4 @@
--- The OPTIONS screen of the DS games. The groups and their order are those
--- of src/ui/OptionsMenu.lua, with the cartridge's own settings among them.
--- Each game supplies those rows, its graphics, sounds and display settings.
+-- The OPTIONS screen of the DS games, grouped by src/ui/OptionsMenu.lua.
 local OptionsMenu = require("src.ui.OptionsMenu")
 local Bindings = require("src.ui.BindingsMenu")
 local ChoiceBox = require("src.ui.ChoiceBox")
@@ -20,8 +18,7 @@ local supported = {
   touchControls=true, haptics=true, hotbar=true,
 }
 
--- A cartridge setting. choices are its captions, get answers which one is on
--- and set takes another. It belongs to the save, not to options.lua.
+-- A cartridge setting, kept in the save and not in options.lua.
 function Recomp.choice(id,label,choices,get,set)
   return {
     id=id, label=label, choices=choices, get=get, set=set,
@@ -125,7 +122,6 @@ function Recomp:push(page)
   self.pages[#self.pages+1]=page
 end
 
--- The page stays in place for as long as the game takes to fade it out.
 function Recomp:pop()
   if #self.pages==1 then
     if self.skin.fade then self.leaving=self.tick else self.skin.closed(self.game) end
