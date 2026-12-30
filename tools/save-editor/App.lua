@@ -110,6 +110,8 @@ local PANELS = {
   legality = require("Checks"),
 }
 
+local function panels() return S.ds and require("DSPanels") or PANELS end
+
 local function fileExists(path)
   local f = io.open(path, "rb")
   if f then
@@ -127,6 +129,7 @@ local function applyLoaded(path, statusVerb)
   S.path = path
   local existed = fileExists(path)
   local save, err = SaveIO.load(path)
+  if S.ds then return require("DSOps").load(S, path, save, err, statusVerb) end
   local kind = "ok"
   if save then
     S.save = save
@@ -231,6 +234,18 @@ function App.load(pathOverride, opts)
   S.onClose = opts.onClose
   if opts.version then
     require("src.core.GameVersion").set(opts.version)
+  end
+  local GameVersion = require("src.core.GameVersion")
+  if GameVersion.generation(opts.version or GameVersion.get()) > 3 then
+    S.ds, S.version = true, opts.version or GameVersion.get()
+    if not require("src.box.DS").game(S.version) then
+      S.path = pathOverride or SaveIO.defaultPath()
+      S.missingCache = Gen.missingCacheMessage(S.version)
+      S.status = S.missingCache
+      S.loadError, S.allowSave = true, false
+      return
+    end
+    return applyLoaded(pathOverride or SaveIO.defaultPath(), "Loaded")
   end
   local editGeneration = Gen.of(nil, opts.version)
   local runGeneration = require("src.core.GameVersion").generation()
@@ -365,15 +380,16 @@ local function cycleTab(delta)
     return
   end
   local idx = 1
-  for i, t in ipairs(TABS) do
+  local list = TABS
+  for i, t in ipairs(list) do
     if t.id == S.tab then
       idx = i
       break
     end
   end
-  idx = ((idx - 1 + delta) % #TABS) + 1
-  Motion.change(S, "tab", TABS[idx].id, delta)
-  Ops.note(S, "Tab: " .. TABS[idx].label)
+  idx = ((idx - 1 + delta) % #list) + 1
+  Motion.change(S, "tab", list[idx].id, delta)
+  Ops.note(S, "Tab: " .. list[idx].label)
 end
 
 -- Pad / Joy-Con actions from PadInput.gamepadpressed (A/B via GamepadMap so
@@ -391,7 +407,7 @@ local function handlePadAction(action)
     elseif S.navPopup then
       Chooser.close(S)
     elseif S.speciesPicker or S.movePicker or S.itemPicker or S.itemMenu or S.chromeMenu
-        or Kit.focus or S.editingMon or (S.tab == "map" and S.mapFocused) then
+        or S.ds and (S.dsMove or S.mobileInspector) or Kit.focus or S.editingMon or (S.tab == "map" and S.mapFocused) then
       App.keypressed("escape")
     else
       App.close()
@@ -419,6 +435,7 @@ function App.save()
   if S.missingCache then
     return Ops.say(S, S.missingCache)
   end
+  if S.ds then return require("DSOps").write(S) end
   if not S.allowSave then
     return Ops.say(S, "Save disabled,  corrupt save loaded; fix the file and Reload first")
   end
@@ -449,7 +466,7 @@ function App.reload()
     return Ops.say(S, S.missingCache)
   end
   local save, err = SaveIO.load(S.path)
-  if save then
+  if save or S.ds then
     applyLoaded(S.path, "Reloaded")
     return not S.loadError
   end
@@ -517,7 +534,9 @@ function App.update(dt)
         S.tab = tab
       end
       local monSlot = tonumber(os.getenv("POKEPORT_EDITOR_MON") or "")
-      if monSlot and S and S.save and S.save.party then
+      if S and S.ds then
+        if monSlot then require("DSOps").select(S, { where = "party", index = monSlot }) end
+      elseif monSlot and S and S.save and S.save.party then
         S.editingMon = S.save.party[monSlot]
       end
       if os.getenv("POKEPORT_EDITOR_ITEMPICK") == "1" and S then
@@ -1006,11 +1025,11 @@ function App.draw()
   local pw, ph = sw - 20 * s, math.max(1, contentH - 16 * s)
   local ok, err = xpcall(function()
     Motion.pages(S, Kit, "tab", px, py, pw, ph, function(state, kit, dx, dy, dw, dh)
-      local panel = PANELS[state.tab]
+      local panel = panels()[state.tab]
       if not panel then
         return
       end
-      local minH = (state.tab == "events" and 360 or state.tab == "dex" and 580 or 0) * s
+      local minH = state.ds and 0 or (state.tab == "events" and 360 or state.tab == "dex" and 580 or 0) * s
       state._scrollingPage = minH > dh
       kit.pushClip(dx, dy, dw, dh)
       if minH > dh then
@@ -1184,7 +1203,7 @@ function App.keypressed(key)
     return
   end
   if key == "escape" then
-    S.editingMon = nil
+    S.editingMon, S.dsMove, S.mobileInspector = nil, nil, false
     Ops.disarm(S)
     Ops.note(S, "Selection cleared")
   elseif key == "z" and mod then

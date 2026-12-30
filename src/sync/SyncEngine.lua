@@ -45,6 +45,19 @@ end
 
 SyncEngine.unixSeconds = unixSeconds
 
+local function gen4(version)
+  return version == "heartgold" or version == "soulsilver"
+end
+
+-- A misplaced file must never be published or installed as the other
+-- edition. An older blob can omit the version and inherit its sync key.
+local function matchesScope(key, save)
+  if gen4(key) then
+    return save.engine == "game4" and (save.version == nil or save.version == key)
+  end
+  return save.engine ~= "game4" and not gen4(save.version)
+end
+
 local function saveApi()
   return require("src.core.SaveData")
 end
@@ -125,6 +138,7 @@ local function slotForPlaythrough(options, version, playthroughId)
   for slotId, id in pairs(byVersion or {}) do
     if id == playthroughId and tostring(slotId):match("^slot%d+$") then return version, slotId end
   end
+  if gen4(version) then return nil end
   local bestKey, bestSlot
   for key, byScope in pairs(root) do
     if key ~= version and cartOfScope(key) and type(byScope) == "table" then
@@ -149,7 +163,7 @@ local function slotKey(scopeKey, slotId)
     source = SaveData.readSlotSource(scopeKey, slotId)
   end
   local save = source and SaveData.decode(source)
-  if type(save) ~= "table" then return nil end
+  if type(save) ~= "table" or not matchesScope(scopeKey, save) then return nil end
   local id
   local scope = { key = scopeKey, cart = cart, version = scopeKey }
   if cart then
@@ -163,6 +177,31 @@ local function slotKey(scopeKey, slotId)
   end
   if not id then return nil end
   return SyncState.key(wireVersion(save, scope), id)
+end
+
+local function summaryOf(save)
+  local name, summary = saveApi().slotSummary(save)
+  return {
+    name = name,
+    badges = summary and summary.badges,
+    timeText = summary and summary.timeText,
+    dexCount = summary and (summary.dexSeen or summary.dexCount),
+  }
+end
+
+-- Whether what was read of a slot is its backup or an unfinished write,
+-- because its own file is lost, damaged or can't be read right now.
+local function recovered(scopeKey, slotId, source)
+  local fs = saveApi().persistenceFs()
+  return fs.read("saves/" .. scopeKey .. "/" .. slotId .. ".lua") ~= source
+end
+
+-- The time to remember with a revision. All copies of a HeartGold save from an
+-- older build have the same time, so a backup doesn't vouch for the slot's own
+-- file: that may hold more once it can be read again.
+local function syncedTime(entry)
+  if entry.recovered then return nil end
+  return unixSeconds(entry.meta and entry.meta.savedAt)
 end
 
 function SyncEngine.defaultSaves()
@@ -206,7 +245,7 @@ function SyncEngine.defaultSaves()
               source = SaveData.readSlotSource(scope.version, slot.id)
             end
             local save = source and SaveData.decode(source)
-            if type(save) == "table" then
+            if type(save) == "table" and matchesScope(scope.key, save) then
               local meta = type(save.meta) == "table" and save.meta or {}
               local id
               if scope.cart then
@@ -215,13 +254,14 @@ function SyncEngine.defaultSaves()
                 id = SaveData.slotPlaythroughId(scope.version, slot.id, save)
               end
               if id then
-                local name, summary = SaveData.slotSummary(save)
                 out[#out + 1] = {
                   version = wireVersion(save, scope),
                   cart = scope.cart,
                   slot = slot.id,
                   playthroughId = id,
                   blob = source,
+                  recovered = gen4(wireVersion(save, scope))
+                    and recovered(scope.key, slot.id, source) or nil,
                   meta = {
                     savedAt = unixSeconds(meta.savedAt)
                       or unixSeconds(save.savedAt),
@@ -233,12 +273,7 @@ function SyncEngine.defaultSaves()
                     -- predate modCount, rather than this device's current mods.
                     modCount = #(type(meta.mods) == "table" and meta.mods or {}),
                     playTime = tonumber(save.playTime),
-                    summary = {
-                      name = name,
-                      badges = summary and summary.badges,
-                      timeText = summary and summary.timeText,
-                      dexCount = summary and summary.dexCount,
-                    },
+                    summary = summaryOf(save),
                   },
                 }
               end
@@ -249,10 +284,30 @@ function SyncEngine.defaultSaves()
       return out
     end,
 
+    -- Whether this save has a file here that can't be read right now, or that
+    -- can be read again since list() left it out. That isn't an empty slot.
+    unread = function(version, playthroughId)
+      local SaveData = saveApi()
+      local scopeKey, slotId = slotForPlaythrough(SaveData.loadOptions(), version, playthroughId)
+      if not slotId then return false end
+      local fs = SaveData.persistenceFs()
+      for _, ending in ipairs({ ".lua", ".lua.tmp", ".lua.bak" }) do
+        local path = "saves/" .. scopeKey .. "/" .. slotId .. ending
+        if fs.getInfo(path) then
+          local body = fs.read(path)
+          if type(body) ~= "string" or SaveData.decode(body) then return true end
+        end
+      end
+      return false
+    end,
+
     write = function(version, playthroughId, blob, mode)
       local SaveData = saveApi()
       local save = SaveData.decode(blob)
       if type(save) ~= "table" then return nil, "the downloaded save is unreadable" end
+      if not matchesScope(version, save) then
+        return false, "A downloaded save belongs to a different game. It was skipped."
+      end
       save.version = save.version or version
       local options = SaveData.loadOptions()
       local scopeKey, slotId, created
@@ -265,6 +320,9 @@ function SyncEngine.defaultSaves()
       if not slotId then
         local cartId = blobCart(save)
         if cartId then
+          if gen4(version) then
+            return false, "A Gen 4 save cannot be downloaded into a custom cart."
+          end
           if not cartInstalled(options, cartId) then
             return false, ("install the \"%s\" cart to receive its save")
               :format(cartId)
@@ -291,6 +349,23 @@ function SyncEngine.defaultSaves()
         ok, err = SaveData.writeSlot(version, slotId, save)
       end
       if not ok then return nil, err or "could not write the save" end
+      if created then
+        -- When the options can't be written, the new slot isn't in the list and
+        -- nobody would find the save. Look at what is really stored before
+        -- anyone relies on this copy.
+        SaveData.invalidateOptionsCache()
+        local listed = false
+        for _, slot in ipairs(cart and SaveData.listCartSlots(cart) or SaveData.listSlots(version)) do
+          listed = listed or slot.id == slotId and slot.exists
+        end
+        local source = listed and (cart and SaveData.readCartSlotSource(cart, slotId)
+          or not cart and SaveData.readSlotSource(version, slotId))
+        local stored = source and SaveData.decode(source)
+        if type(stored) ~= "table"
+            or (stored.meta and stored.meta.playthroughId) ~= (save.meta and save.meta.playthroughId) then
+          return nil, "could not make a save slot"
+        end
+      end
       options = SaveData.loadOptions()
       options.playthroughIds = options.playthroughIds or {}
       options.playthroughIds[scopeKey] = options.playthroughIds[scopeKey] or {}
@@ -353,8 +428,9 @@ local function contents(blob, decoded)
   if save == nil then ok, save = pcall(saveApi().decode, blob) end
   if not ok or type(save) ~= "table"
       or (save.meta ~= nil and type(save.meta) ~= "table") then return nil end
-  local native = save.engine == "game3" and save.generation == 3
-    and type(save.name) == "string" and type(save.party) == "table" and type(save.bag) == "table"
+  local native = type(save.name) == "string" and type(save.party) == "table"
+    and (save.engine == "game3" and save.generation == 3 and type(save.bag) == "table"
+      or (save.engine == "game4" or save.engine == "game5") and type(save.party) == "table")
   if type(save.player) ~= "table" and not native then return nil end
   save.savedAt = nil
   if save.meta then save.meta.savedAt, save.meta.sessionStart = nil, nil end
@@ -369,6 +445,7 @@ local function equalValues(a, b)
   return true
 end
 
+-- Also returns the second save, or nil when it can't be read.
 local function sameContents(a, b)
   local decoded = {}
   for i, blob in ipairs({ a, b }) do
@@ -376,7 +453,18 @@ local function sameContents(a, b)
       and Work.call("decode", blob) or nil
   end
   local left, right = contents(a, decoded[1]), contents(b, decoded[2])
-  return left ~= nil and right ~= nil and equalValues(left, right)
+  return left ~= nil and right ~= nil and equalValues(left, right), right
+end
+
+-- What a question shows about the cloud's copy. An older build sent no badges
+-- and no Pokédex for HeartGold, so for that game read them from the save.
+local function cloudMeta(meta, save)
+  if not save or save.engine ~= "game4" then return meta end
+  local ok, summary = pcall(summaryOf, save)
+  if not ok then return meta end
+  local out = snapshot(type(meta) == "table" and meta or {})
+  out.summary = summary
+  return out
 end
 
 local function revision(value)
@@ -905,23 +993,31 @@ function SyncEngine:_planFrom(remoteState)
       else
         localChanged = liveStamp ~= stamp
       end
+      -- A Gen 4 save whose last synced time isn't known, see
+      -- SyncState.sanitize, or that was read from a backup. It may hold progress
+      -- that no other device has, or be older than the cloud's copy, so compare
+      -- and ask. Never remove it.
+      local unsure = gen4(entry.version) and (stamp == nil or entry.recovered)
+      if unsure then localChanged = true end
+      -- One older than what was synced is a backup that became the slot's file.
+      local older = gen4(entry.version) and liveStamp and stamp and liveStamp < stamp
       local remoteRev = row and tonumber(row.rev)
       local remoteChanged = row ~= nil and remoteRev ~= knownRev
       local tomb = not row and type(tombs[key]) == "table" and tombs[key] or nil
-      local buried = tomb ~= nil and knownRev ~= nil
+      local buried = tomb ~= nil and knownRev ~= nil and not unsure
         and (tonumber(tomb.rev) or 0) >= knownRev
         and not (localChanged and liveStamp
           and liveStamp > (unixSeconds(tomb.deletedAt) or 0))
       if buried then
         self:_removeLocal(entry, key, tomb)
       elseif not row then
-        self:_queueUpload(entry, key, false)
-      elseif localChanged and remoteChanged then
+        self:_queueUpload(entry, key)
+      elseif localChanged and (remoteChanged or unsure or older) then
         self:_queueComparison(entry, key, row)
       elseif localChanged then
-        self:_queueUpload(entry, key, false)
+        self:_queueUpload(entry, key)
       elseif remoteChanged and key ~= self.protectedKey then
-        self:_queueDownload(key, entry.version, entry.playthroughId, "replace")
+        self:_queueDownload(key, entry.version, entry.playthroughId, "replace", nil, entry)
       end
     end
   end
@@ -1236,7 +1332,7 @@ function SyncEngine:_queueComparison(entry, key, row)
     if eng:_newBoxMember(key) then return end
     eng.phase = "checking"
     eng.status = "Checking save contents..."
-    local function conflict(e, data)
+    local function conflict(e, data, theirs)
       data = type(data) == "table" and data or {}
       local meta = snapshot(SyncEngine.metaOf(row) or {})
       local fetchedMeta = type(data.meta) == "table" and data.meta
@@ -1244,7 +1340,7 @@ function SyncEngine:_queueComparison(entry, key, row)
       for k, v in pairs(fetchedMeta) do meta[k] = v end
       e:_addConflict(entry, key, {
         rev = revision(data.rev) or row.rev,
-        meta = meta,
+        meta = cloudMeta(meta, theirs),
       })
       if not e:busy() then e:_finish() end
     end
@@ -1254,12 +1350,13 @@ function SyncEngine:_queueComparison(entry, key, row)
       local data = type(res.data) == "table" and res.data or {}
       if e:_newBoxMember(key) then return end
       local fetched, observed = revision(data.rev), revision(row.rev)
-      if fetched and observed and fetched >= observed
-          and sameContents(entry.blob, data.blob) then
-        SyncState.setRev(e.state, key, fetched, unixSeconds(entry.meta and entry.meta.savedAt))
+      local current = fetched and observed and fetched >= observed
+      local same, theirs = sameContents(entry.blob, data.blob)
+      if current and same then
+        SyncState.setRev(e.state, key, fetched, syncedTime(entry))
         e:_persist()
         if not e:busy() then e:_finish() end
-      else conflict(e, data) end
+      else conflict(e, data, current and theirs) end
     end, function(e, res)
       conflict(e, res.data)
       return true
@@ -1267,7 +1364,9 @@ function SyncEngine:_queueComparison(entry, key, row)
   end)
 end
 
-function SyncEngine:_queueUpload(entry, key, force)
+-- Always sent with the revision this device knows. When the cloud has another
+-- one the server refuses, and sync compares and asks.
+function SyncEngine:_queueUpload(entry, key)
   entry = snapshot(entry)
   self:_enqueue(function(eng)
     if eng:_newBoxMember(key) then return end
@@ -1279,22 +1378,15 @@ function SyncEngine:_queueUpload(entry, key, force)
       meta = entry.meta,
       blob = entry.blob,
       baseRev = SyncState.rev(eng.state, key),
-      force = force,
     })
     eng:_request(handle, err, function(e, res)
       local data = res.data or {}
-      SyncState.setRev(e.state, key, tonumber(data.rev),
-        unixSeconds(entry.meta and entry.meta.savedAt))
+      SyncState.setRev(e.state, key, tonumber(data.rev), syncedTime(entry))
       e:_persist()
       if not e:busy() then e:_finish() end
     end, function(e, res)
       if res.code == 409 then
-        local row = res.data or {}
-        if not force then
-          e:_queueComparison(entry, key, row)
-        else
-          e:_addConflict(entry, key, row)
-        end
+        e:_queueComparison(entry, key, res.data or {})
         if not e:busy() then e:_finish() end
         return true
       end
@@ -1303,7 +1395,11 @@ function SyncEngine:_queueUpload(entry, key, force)
   end)
 end
 
-function SyncEngine:_queueDownload(key, version, playthroughId, mode, knownRev)
+-- seen: the local save this download was chosen to replace.
+-- shownRev: the revision the player chose, when they were asked.
+-- after: runs once the download is written, with its revision.
+function SyncEngine:_queueDownload(key, version, playthroughId, mode, knownRev, seen, shownRev, after)
+  local seenBlob = seen and seen.blob
   self:_enqueue(function(eng)
     if eng:_newBoxMember(key) then return end
     eng.phase = "downloading"
@@ -1315,6 +1411,34 @@ function SyncEngine:_queueDownload(key, version, playthroughId, mode, knownRev)
       if type(data.blob) ~= "string" or data.blob == "" then
         e:_fail("the server sent no save data")
         return
+      end
+      local rev = tonumber(data.rev) or knownRev
+      if shownRev or gen4(version) and mode ~= "new" then
+        -- The game may have been started, played and saved while this was on
+        -- its way. Such a save isn't the one to replace. Nor may a newer copy
+        -- in the cloud stand in for the one the player chose.
+        local moved, found = shownRev and rev ~= shownRev, false
+        for _, entry in ipairs(e.saves.list() or {}) do
+          if SyncState.key(entry.version, entry.playthroughId) == key
+              and (moved or entry.blob ~= seenBlob) then
+            local same, theirs = sameContents(entry.blob, data.blob)
+            if same then
+              SyncState.setRev(e.state, key, rev, syncedTime(entry))
+              e:_persist()
+            else
+              e:_addConflict(entry, key, { rev = rev, meta = cloudMeta(data.meta, theirs) })
+            end
+            if not e:busy() then e:_finish() end
+            return
+          end
+          found = found or SyncState.key(entry.version, entry.playthroughId) == key
+        end
+        if not found and mode ~= "new" and e.saves.unread and e.saves.unread(version, playthroughId) then
+          e.skipped = e.skipped or {}
+          e.skipped[#e.skipped + 1] = "A save on this device can't be read right now. It was left as it is."
+          if not e:busy() then e:_finish() end
+          return
+        end
       end
       local slotId, detail, cartId =
         e.saves.write(version, playthroughId, data.blob, mode)
@@ -1332,8 +1456,7 @@ function SyncEngine:_queueDownload(key, version, playthroughId, mode, knownRev)
       local created = detail == true
       local meta = type(data.meta) == "table" and data.meta or {}
       if mode ~= "new" then
-        SyncState.setRev(e.state, key, tonumber(data.rev) or knownRev,
-          unixSeconds(meta.savedAt))
+        SyncState.setRev(e.state, key, rev, unixSeconds(meta.savedAt))
       end
       e.lastDownloads = e.lastDownloads or {}
       e.lastDownloads[#e.lastDownloads + 1] = {
@@ -1345,6 +1468,7 @@ function SyncEngine:_queueDownload(key, version, playthroughId, mode, knownRev)
           and meta.device or nil,
       }
       e.changed = true
+      if after then after(e, rev) end
       e:_persist()
       if not e:busy() then e:_finish() end
     end)
@@ -1384,15 +1508,17 @@ function SyncEngine:resolveConflict(key, choice)
     else self:_queueBoxDownload(current.fingerprint, conflict.remote) end
   elseif choice == "local" then
     SyncState.setRev(self.state, key, conflict.remoteRev, nil)
-    self:_queueUpload(conflict.entry, key, true)
+    self:_queueUpload(conflict.entry, key)
   elseif choice == "remote" then
     self:_queueDownload(key, conflict.version, conflict.playthroughId,
-      "replace", conflict.remoteRev)
+      "replace", conflict.remoteRev, conflict.entry, conflict.remoteRev)
   elseif choice == "both" then
+    -- This copy may take the cloud's place only once that one is saved here.
     self:_queueDownload(key, conflict.version, conflict.playthroughId,
-      "new", conflict.remoteRev)
-    SyncState.setRev(self.state, key, conflict.remoteRev, nil)
-    self:_queueUpload(conflict.entry, key, true)
+      "new", conflict.remoteRev, nil, nil, function(e, rev)
+        SyncState.setRev(e.state, key, rev, nil)
+        e:_queueUpload(conflict.entry, key)
+      end)
   else
     return false, "unknown resolution"
   end

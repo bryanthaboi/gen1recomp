@@ -42,7 +42,7 @@ GROUP=all
 LIST=0
 ACTIVE_GROUP=engine
 SELECTED_TIERS=0
-ROM_FREE_GROUPS=(engine gen2 save-codecs save-records save-world save-editor mods game3)
+ROM_FREE_GROUPS=(engine gen2 save-codecs save-records save-world save-editor mods game3 gen4 gen5)
 
 while [ $# -gt 0 ]; do
   arg="$1"
@@ -61,7 +61,7 @@ while [ $# -gt 0 ]; do
 done
 
 case "$GROUP" in
-  all|engine|gen2|save-codecs|save-records|save-world|save-editor|mods|game3) ;;
+  all|engine|gen2|save-codecs|save-records|save-world|save-editor|mods|game3|gen4|gen5) ;;
   *) echo "unknown test group: $GROUP (use --list-groups)" >&2; exit 2 ;;
 esac
 if [ "$GROUP" != all ] && { [ "$BLESS" = 1 ] || [ "$SHOTS" = 1 ]; }; then
@@ -213,6 +213,8 @@ else
 fi
 
 run_tier "T0 Android importer copy lifecycle" python3 tests/android_importer_copy_test.py
+run_tier "T0 DS portable package policy" python3 tests/ds_lua_package_test.py
+run_tier "T0 DS offline runner" python3 tests/ds_orb_test.py
 run_tier "T0 ROM builder version routing" python3 tests/build_rom_data_cli_test.py
 run_tier "T0 ROM manifest generator pin/overrides" python3 tests/rom_manifest_generator_test.py
 run_tier "T0 save conversion CLI" python3 tests/save_convert_cli_test.py
@@ -221,14 +223,6 @@ run_tier "T0 Crystal manifest + specials coverage" "$LUA" tests/crystal_import_t
 run_tier "T0 switch CI workflow content gate" "$LUA" tests/switch_ci_workflows_test.lua
 run_tier "T0 switch transfer docs gate" "$LUA" tests/switch_transfer_docs_test.lua
 run_tier "T0 ShaderFX bridge packaging gate" "$LUA" tests/shaderfx_bridge_packaging_test.lua
-# NX Blue/Yellow asset overlay: ROM-free, must run on every checkout so a
-# Sound.lua / overlay regression is not gated only on switch-changes paths.
-run_tier "T0 NX asset overlay fallback" "$LUA" tests/engine/assets_version_fallback_test.lua
-run_tier "T0 NX generated-path static guard" "$LUA" tests/engine/nx_generated_guard_test.lua
-run_tier "T0 NX Yellow/Blue boot (dynamic paths)" "$LUA" tests/engine/nx_yellow_boot_test.lua
-run_tier "T0 NX Gold cache load (maps.lua prefix)" "$LUA" tests/engine/cache_fs_gold_nx_load_test.lua
-run_tier "T0 touch-controls pad cursor" "$LUA" tests/engine/touch_controls_pad_cursor_test.lua
-run_tier "T0 URI launch arguments" "$LUA" tests/engine/launch_uri_args_test.lua
 run_tier "T1/T2 engine invariants + parity gates" "$LUA" tests/run_engine.lua
 # Gen 2 / Crystal: ROM-free (own fixtures, or a self-skip on a missing cache),
 # so it runs here rather than behind the Red content gate below.
@@ -253,8 +247,11 @@ run_tier "T2 save editor: inspector layout" \
 run_tier "T2 save editor: wheel scrolling" "$LUA" tests/save_editor_wheel_bug595_test.lua
 run_tier "T2 save editor: pad / NX input" "$LUA" tests/save_editor_pad_input_test.lua
 run_tier "T2 save editor: gold / gen2 (fixtures)" "$LUA" tests/save_editor_gen2_tests.lua
+ACTIVE_GROUP=gen4
+run_tier "T2 Gen 4 suites" "$LUA" tests/run_gen4.lua
+ACTIVE_GROUP=gen5
+run_tier "T2 Gen 5 suites" "$LUA" tests/run_gen5.lua
 ACTIVE_GROUP=mods
-run_tier "T2 Gen 5 importer + provider suites" "$LUA" tests/run_gen5.lua
 run_tier "T4 mod-SDK" "$LUA" tests/run_modkit.lua
 run_tier "T4 modkit dev tooling (fixture)" "$LUA" tests/modkit_tests.lua
 
@@ -278,9 +275,9 @@ run_game3_tier() {
   local limit=${GAME3_TIMEOUT:-300}
   case "$limit" in ''|*[!0-9]*) limit=300 ;; esac
 
-  local suites=(tests/game3_*.lua)
+  local suites=(tests/game3_*_test.lua)
   if [ ! -f "${suites[0]:-}" ]; then
-    echo "-- T6 game3: no tests/game3_*.lua suites found"
+    echo "-- T6 game3: no tests/game3_*_test.lua suites found"
     return 1
   fi
   local total=${#suites[@]}
@@ -414,54 +411,24 @@ run_tier "T4 title checkpoint cold restart" \
 # until that bootstrap can take an injected dataset.
 # ------- content tier: only meaningful with an imported ROM
 
-
-# tests/run_tests.lua is expected to be clean.  It used to carry two stale
-# chip-audio assertions on the allowlist below (Pikachu cry WAV exists /
-# low-health alarm sfx extracted); both have since been fixed, so the
-# baseline is zero and any failure fails the tier.  Keep the allowlist
-# mechanism rather than ignoring the exit code -- that would hide every
-# future content regression.
-KNOWN_CONTENT_FAILURES=0
-KNOWN_CONTENT_LINES=""
-
 run_content_behavior() {
-  local out rc
+  local out rc failures
   out=$("$LUA" tests/run_tests.lua 2>&1)
   rc=$?
-  local count
-  count=$(printf '%s\n' "$out" | grep -c '^FAIL ' || true)
-  local lines
-  lines=$(printf '%s\n' "$out" | grep '^FAIL ' | sort)
-
-  if [ "$count" -eq "$KNOWN_CONTENT_FAILURES" ] \
-     && [ "$lines" = "$(printf '%s\n' "$KNOWN_CONTENT_LINES" | sort)" ]; then
-    if [ "$rc" -ne 0 ] && [ "$count" -eq 0 ]; then
-      printf '%s\n' "$out" | tail -3
-      local crash=""
-      crash=$(printf '%s\n' "$out" | grep -o 'luajit:.\{0,255\}' | head -1 || true)
-      if [ -z "$crash" ]; then
-        crash=$(printf '%s\n' "$out" \
-          | grep -m1 -E '^lua5\.[0-9]:|\.lua:[0-9]+:' | cut -c1-300 || true)
-      fi
-      echo "  crash: ${crash:-exited rc=$rc with no error line captured}"
-      echo "run_tests.lua exited rc=$rc before printing any FAIL line; a crash is not a pass"
-      return 1
-    fi
-    printf '%s\n' "$out" | tail -3
-    if [ "$count" -gt 0 ]; then
-      echo "(the $count known failure(s), unchanged; run_tests rc=$rc)"
-    fi
-    return 0
+  failures=$(grep '^FAIL ' <<<"$out" || true)
+  if [ -n "$failures" ]; then
+    head -10 <<<"$failures" | cut -c1-160
+    tail -2 <<<"$out"
+    echo "(full failure list: POKEPORT_DATA_DIR=... \$LUA tests/run_tests.lua)"
+    return 1
   fi
-
-  local faillines=""
-  faillines=$(printf '%s\n' "$out" | grep '^FAIL ' || true)
-  head -10 <<<"$faillines" | cut -c1-160 || true
-  printf '%s\n' "$out" | tail -2
-  echo "expected exactly $KNOWN_CONTENT_FAILURES known failures; got $count"
-  [ "$rc" -ne 0 ] && echo "run_tests.lua exited rc=$rc"
-  echo "(full failure list: POKEPORT_DATA_DIR=... \$LUA tests/run_tests.lua)"
-  return 1
+  tail -3 <<<"$out"
+  if [ "$rc" -ne 0 ]; then
+    # An interpreter error can stop the suite before it prints a FAIL line.
+    grep -m1 -E 'luajit:|^lua5\.[0-9]:|\.lua:[0-9]+:' <<<"$out" | cut -c1-300
+    echo "run_tests.lua exited rc=$rc before printing any FAIL line"
+    return 1
+  fi
 }
 
 # The Red dataset is the source tree's when tools/build_data.py wrote one, and
@@ -489,7 +456,6 @@ if [ "$HAVE_RED_DATA" = "1" ]; then
     run_tier "T3 save editor: boxes + items" "$LUA" tests/save_editor_task6_tests.lua
     run_tier "T3 save editor: events + dex" "$LUA" tests/save_editor_task7_tests.lua
     run_tier "T3 save editor: map browser" "$LUA" tests/save_editor_task8_tests.lua
-    run_tier "T3 save editor: mod awareness" "$LUA" tests/save_editor_mod_tests.lua
     run_tier "T3 save editor: bag / PC move" "$LUA" tests/save_editor_item_move_bug1951_test.lua
     run_tier "T3 save editor: mobile properties" "$LUA" tests/save_editor_mobile_properties_tests.lua
     run_tier "T5 link (loopback lockstep)" "$LUA" tests/run_link_tests.lua

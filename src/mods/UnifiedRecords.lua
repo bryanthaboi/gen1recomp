@@ -1,5 +1,6 @@
 
 local Ids = require("src.mods.UnifiedIds")
+local DSRecords = require("src.mods.DSRecords")
 local Schemas = require("src.mods.Schemas")
 local Stats = require("src.pokemon.Stats")
 local Records = {}
@@ -218,6 +219,7 @@ end
 
 function Records.mon(native, generation, data, version)
   if type(native) ~= "table" then return nil end
+  if DSRecords.handles(native, generation) then return DSRecords.mon(native, generation, data) end
   local species = readId(native.species or native.speciesId, "species", generation, data, native)
   local stats, moves = {}, {}
   for _, key in ipairs(STAT_KEYS) do stats[key] = statOf(native, key, generation) end
@@ -474,6 +476,9 @@ local function prepare(native, canonical, generation, data, version)
 end
 
 function Records.applyMon(native, canonical, generation, data, version)
+  if DSRecords.handles(native, generation) then
+    return DSRecords.applyMon(native, canonical, generation, data)
+  end
   local ok, pending, touched = pcall(prepare, native, canonical, generation, data, version)
   if not ok then return nil, tostring(pending) end
   for key in pairs(touched) do native[key] = pending[key] end
@@ -481,10 +486,17 @@ function Records.applyMon(native, canonical, generation, data, version)
 end
 
 function Records.id(value, kind, generation, data, native)
+  if generation == 4 or generation == 5 then return DSRecords.id(value, kind, generation, data) end
   return readId(value, kind, generation, data, native)
 end
 
 function Records.nativeId(value, kind, generation, data, original, native)
+  if generation == 4 or generation == 5 then
+    if type(original) == "string" then return value end
+    local ok, result = pcall(DSRecords.number, value, kind, generation, data)
+    if ok then return result end
+    return nil, tostring(result)
+  end
   local ok, result = pcall(writeId, value, kind, generation, data, original, native or {})
   if not ok then return nil, tostring(result) end
   return result

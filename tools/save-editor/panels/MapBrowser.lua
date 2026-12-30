@@ -23,6 +23,10 @@ local Chooser = require("Chooser")
 local CELL = 16 -- the walk grid; a cell is 16px of map art
 
 local function playerPos(S)
+  if S.ds then
+    local map, x, y = require("DSMaps").player(S)
+    return map, x or 0, y or 0
+  end
   local map, x, y = Gen.playerMap(S.save)
   return map, x or 0, y or 0
 end
@@ -176,6 +180,16 @@ local OUTSIDE_TILESETS = { OVERWORLD = true, PLATEAU = true }
 
 local function goToWarp(S, warp)
   local def = warp.def
+  if S.ds then
+    local dest, x, y = require("DSMaps").follow(S, warp)
+    if not dest then return Ops.say(S, "That way has no map to show", "info") end
+    MapBrowser.select(S, dest)
+    if x then
+      centerOn(S, x + 0.5, y + 0.5)
+      S.mapAutoFit, S._mapCenteredFor = false, dest
+    end
+    return Ops.note(S, "Followed warp to " .. dest)
+  end
   if Gen.of(S.save) == 3 or Gen.of(S.save) == 2 then
     local dest = def.destMap or def.map
     if dest then
@@ -281,13 +295,13 @@ local function drawOverlays(S, map)
     love.graphics.setColor(1, 0.36, 0.4, 0.9)
     love.graphics.rectangle("fill", cellRect(px, py))
   end
-  if Gen.of(S.save) == 3 then
+  if not S.ds and Gen.of(S.save) == 3 then
     local healMap = S.save.healMap
     if healMap == S.mapId and S.save.healX and S.save.healY then
       love.graphics.setColor(0.24, 0.88, 0.54, 0.9)
       love.graphics.rectangle("line", cellRect(S.save.healX, S.save.healY))
     end
-  elseif Gen.of(S.save) ~= 2 then
+  elseif not S.ds and Gen.of(S.save) ~= 2 then
     local heal = S.save.lastHeal
     if heal and heal.map == S.mapId then
       love.graphics.setColor(0.24, 0.88, 0.54, 0.9)
@@ -325,6 +339,7 @@ local function gridMap(def, id, generation)
 end
 
 function MapBrowser.preview(S)
+  if S.ds then return require("DSMaps").preview(S) end
   local generation = Gen.of(S.save, S.version)
   local def = Gen.maps(S.data)[S.mapId]
   if not def then return false, "unknown map" end
@@ -420,6 +435,7 @@ end
 MapBrowser.insideOverlay = insideOverlay
 
 function MapBrowser.pointActions(S, map)
+  if S.ds then return require("DSMaps").actions(S) end
   local pmap, px, py = playerPos(S)
   local function at(id, cx, cy)
     return id and ("%s (%d,%d)"):format(id, cx or 0, cy or 0) or "unset"
@@ -619,7 +635,7 @@ local function drawSection(S, Kit, x, y, w, h)
     )
 
     local ids = {}
-    for _, id in ipairs(sortedMapIds(S.data)) do
+    for _, id in ipairs(S.ds and require("DSMaps").ids(S) or sortedMapIds(S.data)) do
       if S.mapQuery == "" or id:lower():find(S.mapQuery:lower(), 1, true) then
         ids[#ids + 1] = id
       end
@@ -726,7 +742,7 @@ local function drawSection(S, Kit, x, y, w, h)
   end
 
   if not stacked or S.mapSection == "view" then
-    local outdoor = Ops.isOutdoor(S, map)
+    local outdoor = S.ds and map.outdoor or not S.ds and Ops.isOutdoor(S, map)
     local oLabel = outdoor and "OUTDOOR" or "INDOOR"
     local oW = Kit.textWidth("tiny", oLabel) + 16 * s
     local oX = vx0 + Kit.textWidth("monoBig", tostring(S.mapId)) + 14 * s
@@ -817,8 +833,8 @@ local function drawSection(S, Kit, x, y, w, h)
       else
         centerOn(
           S,
-          (map.widthCells or map.width or 10) / 2,
-          (map.heightCells or map.height or 10) / 2
+          map.midX or (map.widthCells or map.width or 10) / 2,
+          map.midY or (map.heightCells or map.height or 10) / 2
         )
         S.mapAutoFit = false
       end
@@ -925,6 +941,10 @@ local function drawSection(S, Kit, x, y, w, h)
       { PAL.green, "last heal", false },
       { PAL.yellow, "last outdoor", false },
     }
+    if S.ds then
+      legend = { legend[1], legend[2] }
+      for _, item in ipairs(require("DSMaps").legend) do legend[#legend + 1] = item end
+    end
     if stacked then
       if not inlineZoom then
         local toolY = ly - row - 6 * s

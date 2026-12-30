@@ -1,0 +1,17 @@
+#!/bin/sh
+# hg-driver tests/drivers/X.lua [more drivers]: imports the ROM into a
+# throwaway profile once, then runs each POKEPORT_DRIVER script in turn.
+[ $# -gt 0 ] || { echo "usage: hg-driver tests/drivers/X.lua ..." >&2; exit 64; }
+cd /project || exit 1
+export POKEPORT_IDENTITY=heartgold-test-orb
+game=${HGSS_GAME:-heartgold}
+echo "== import"
+POKEPORT_IMPORT_ONLY=1 POKEPORT_IMPORT_ROM="$HEARTGOLD_ROM" timeout 300 love . --game="$game" || { echo "FAIL import"; exit 1; }
+failed=0
+for driver in "$@"; do
+  echo "== $driver"
+  POKEPORT_DRIVER="$driver" timeout "${HG_DRIVER_TIMEOUT:-600}" love . --game="$game"
+  code=$?
+  if [ "$code" = 0 ]; then echo "PASS $driver"; else echo "FAIL $driver (exit $code)"; failed=1; fi
+done
+exit "$failed"

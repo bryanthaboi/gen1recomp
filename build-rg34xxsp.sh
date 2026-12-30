@@ -64,6 +64,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 
+command -v python3 >/dev/null || fail "python3 is required"
 command -v curl >/dev/null || fail "curl is required"
 command -v zip  >/dev/null || fail "zip is required"
 command -v unzip >/dev/null || fail "unzip is required"
@@ -82,32 +83,16 @@ GAME_SRC="$WORK/lovegame"
 rm -rf "$GAME_SRC"
 mkdir -p "$GAME_SRC"
 
-# Same payload as scripts/build.sh's game.love — never ship ROM-derived cache.
-# tools/save-editor is part of that payload: the launcher's Edit button on a
-# save row opens it in-process (main.lua).
-rm -f "$WORK/game-payload.zip"
-(cd "$ROOT" && zip -q -9 -r "$WORK/game-payload.zip" \
-  main.lua conf.lua src libs data assets tools/save-editor \
-  tools/rom_manifest.json tools/rom_manifest_blue.json \
-  tools/rom_manifest_yellow.json tools/rom_manifest_gold.json \
-  tools/rom_manifest_silver.json tools/rom_manifest_crystal.json \
-  tools/rom_manifest_firered.json tools/rom_manifest_leafgreen.json tools/rom_manifest_emerald.json tools/rom_manifest_ruby.json tools/rom_manifest_sapphire.json \
-  -x '*.DS_Store' 'data/generated/*' 'assets/generated/*')
-if [ -f "$ROOT/PATCH_NOTES.md" ]; then
-  (cd "$ROOT" && zip -q "$WORK/game-payload.zip" PATCH_NOTES.md)
-fi
-unzip -Z1 "$WORK/game-payload.zip" > "$WORK/payload-listing.txt"
-if grep -Eq '^(data|assets)/generated/[^/]+|^(data|assets)/generated/.+/' "$WORK/payload-listing.txt"; then
-  fail "payload unexpectedly contains generated ROM data"
-fi
-for manifest in rom_manifest.json rom_manifest_blue.json rom_manifest_yellow.json \
-                rom_manifest_gold.json rom_manifest_silver.json rom_manifest_crystal.json \
-                rom_manifest_firered.json rom_manifest_leafgreen.json rom_manifest_emerald.json rom_manifest_ruby.json rom_manifest_sapphire.json; do
-  grep -qxF "tools/$manifest" "$WORK/payload-listing.txt" \
-    || fail "payload is missing tools/$manifest"
-done
+# Stage the shared tracked payload.
+bash "$ROOT/scripts/pack_love.sh" --output "$WORK/game-payload.zip" \
+  --listing "$WORK/payload-listing.txt"
 unzip -q "$WORK/game-payload.zip" -d "$GAME_SRC"
 rm -f "$WORK/game-payload.zip"
+
+# The release workflow supplies notes as a separate build artifact.
+if [ "${GITHUB_ACTIONS:-}" = true ] && [ -f "$ROOT/dist/release-notes/release-notes.md" ]; then
+  cp "$ROOT/dist/release-notes/release-notes.md" "$GAME_SRC/PATCH_NOTES.md"
+fi
 
 # Stamp release version into the staged tree only (never the working tree).
 if printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then

@@ -87,6 +87,11 @@ do
   T.eq(p.caps.gens["2"][1].fp, "abcdef0123456789", "caps fingerprints are lowercased")
   T.eq(Participant.badgeDigit(p), 2, "the badge digit is the source gen")
 
+  for version, gen in pairs({ heartgold = 4, black = 5 }) do
+    local ds = Participant.fromMember(Wire.member({ id = pid(12), slot = 2, name = "LYRA", online = true,
+      avatar = { name = "LYRA", trainerId = 7, gender = 1, version = version, style = "player", gen = gen } }))
+    T.eq(ds and ds.gen, gen, "a player from " .. version .. " is in the room")
+  end
   local legacy = Participant.fromMember(Wire.member({ id = pid(8), slot = 4,
     avatar = { name = "LEAF", trainerId = 5, gender = 1, version = "leafgreen" } }))
   T.eq(legacy.legacy, true, "a row without avatar.gen is legacy")
@@ -159,11 +164,11 @@ do
   T.check(rc:join(ctxFor("emerald", "MAY", 300, 1, "g3:2")), "a Gen 3 game joins")
   w:pump()
   local sent = w.relay:sent(w.seats[1], "plaza_join")[1]
-  T.eq(sent.xgen, 1, "the room join sends xgen")
+  T.eq(sent.xgen, require("src.online.Protocol2").XGEN, "the room join sends xgen")
   T.eq(sent.profile.rulesetId, "union", "a Gen 1 profile carries rulesetId union")
   T.eq(sent.caps.gens["1"][1].version, "red", "the join sends the active game's caps")
   local hello = w.relay:sent(w.seats[1], "lobby_hello")[1]
-  T.eq(hello.xgen, 1, "the client hello advertises xgen")
+  T.eq(hello.xgen, require("src.online.Protocol2").XGEN, "the client hello advertises xgen")
   local da, dc = ra:poll(), rc:poll()
   T.eq(#da.joined, 2, "Gen 1 sees two others join")
   T.eq(slots(da.joined), "2,3", "joined rows come by slot")

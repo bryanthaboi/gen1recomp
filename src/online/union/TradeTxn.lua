@@ -144,6 +144,7 @@ end
 
 local function identityOf(gen, rec)
   if type(rec) ~= "table" then return nil end
+  if gen > 3 then return require("src.online.union.DSTradeAdapter").identity(gen, rec) end
   if gen == 3 then
     return ("%s:%s:%s"):format(tostring(tonumber(rec.personality) or 0), tostring((tonumber(rec.otId) or 0) % 65536),
       tostring(tonumber(rec.otSecretId) or 0))
@@ -158,7 +159,11 @@ local Adapter = {}
 Adapter.__index = Adapter
 
 local function newAdapter(game, gen, version)
-  return setmetatable({ game = game, gen = gen, version = version }, Adapter)
+  local self = setmetatable({ game = game, gen = gen, version = version }, Adapter)
+  if gen > 3 then
+    for name, fn in pairs(require("src.online.union.DSTradeAdapter")) do self[name] = fn end
+  end
+  return self
 end
 
 function Adapter:data()
@@ -251,14 +256,24 @@ function Adapter:lockOf(ref, mon, pending)
   return nil
 end
 
+local function eachOf(l)
+  local out = {}
+  for i = 1, l.slots or #l.list do
+    local mon = l.list[i]
+    if type(mon) == "table" then out[#out + 1] = { index = i, box = l.boxOf and l.boxOf(mon) or l.box, mon = mon } end
+  end
+  return out
+end
+
 function Adapter:owned()
   local out, pending = {}, {}
   for _, e in ipairs(Txn.readJournal(self.version)) do
     if type(e.out) == "table" and e.out.identity then pending[e.out.identity] = true end
   end
   for _, l in ipairs(self:lists()) do
-    for i, mon in ipairs(l.list) do
-      local ref = { where = l.where, box = l.box, index = i }
+    for _, cell in ipairs(eachOf(l)) do
+      local mon = cell.mon
+      local ref = { where = l.where, box = cell.box, index = cell.index }
       out[#out + 1] = { ref = ref, rec = self:pack(mon), live = mon, locked = self:lockOf(ref, mon, pending) }
     end
   end
@@ -419,9 +434,9 @@ end
 
 function Adapter:find(test)
   for _, l in ipairs(self:lists()) do
-    for i, mon in ipairs(l.list) do
-      local rec = self:pack(mon)
-      if rec and test(rec) then return { where = l.where, box = l.box, index = i } end
+    for _, cell in ipairs(eachOf(l)) do
+      local rec = self:pack(cell.mon)
+      if rec and test(rec) then return { where = l.where, box = cell.box, index = cell.index } end
     end
   end
   return nil
@@ -434,6 +449,7 @@ function Txn.adapterFor(game, opts)
   if type(opts.adapter) == "table" then return opts.adapter end
   if type(game) == "table" and type(game.unionTradeAdapter) == "table" then return game.unionTradeAdapter end
   local version = opts.version or (type(game) == "table" and type(game.save) == "table" and game.save.version)
+    or (type(game) == "table" and type(game.player) == "table" and game.player.version)
   if type(game) == "table" and type(game.session) == "table" and game.session.version then
     version = opts.version or game.session.version
   end
@@ -466,6 +482,7 @@ function Txn.applyEntry(adapter, entry)
   if not mon then return "invalid", code end
   local ok, evolved = adapter:put(ref, mon)
   if not ok then return "invalid", evolved end
+  if adapter.gen > 3 then require("src.online.global.Tally").trade(adapter.gen, adapter:save(), "near") end
   adapter:mark(entry.key)
   entry.evolved = evolved
   return "applied", evolved
@@ -648,7 +665,7 @@ function Txn:recheck()
   local list = self.adapter:listFor(m.ref)
   if not (list and list[m.ref.index]) then return false, "capacity" end
   if self.adapter:canonicalAt(m.ref) ~= m.half.source then return false, "changed" end
-  local ok, code = self.adapter:validate(self.model.peer and self.model.peer.final)
+  local ok, code = self.adapter:validate(self.model.peer and self.model.peer.final, m.ref)
   if not ok then return false, code end
   return true
 end

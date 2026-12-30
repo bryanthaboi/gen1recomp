@@ -1,7 +1,21 @@
 local Store = require("src.box.Store")
+local DS = require("src.box.DS")
 local Records = {}
+local LAYOUT = { { 12, 20 }, { 14, 20 }, { 14, 30 } }
+
+function Records.layout(generation, save)
+  if DS.is(generation) then return DS.layout(generation, save) end
+  return LAYOUT[generation][1], LAYOUT[generation][2]
+end
+
+function Records.boxName(save, generation, box)
+  if DS.is(generation) then return DS.boxName(save, box) end
+  local row = generation == 3 and Records.boxes(save, generation)[box]
+  return row and row.name or save.boxNames and save.boxNames[box] or "BOX " .. box
+end
 
 function Records.boxes(save, generation)
+  if DS.is(generation) then return DS.boxes(save, generation) end
   if generation == 3 then
     return save.storage and save.storage.boxes or {}
   end
@@ -26,14 +40,14 @@ function Records.candidates(save, generation)
   for i, mon in ipairs(save.party or {}) do
     out[#out + 1] = { where = "party", index = i, mon = mon, source = "Party" }
   end
-  local count, size = generation == 1 and 12 or 14, generation == 3 and 30 or 20
+  local count, size = Records.layout(generation, save)
+  local boxes = Records.boxes(save, generation)
   for b = 1, count do
-    local row = Records.boxes(save, generation)[b]
-    local name = generation == 3 and row and row.name
-      or save.boxNames and save.boxNames[b] or "BOX " .. b
+    local row = boxes[b]
+    local name = Records.boxName(save, generation, b)
+    local list = type(row) == "table" and (generation == 3 and row.mons or row) or {}
     for i = 1, size do
-      local mon = Records.list(save, generation, b)[i]
-        or Records.list(save, generation, b)[tostring(i)]
+      local mon = list[i] or list[tostring(i)]
       if type(mon) == "table" then
         out[#out + 1] = { where = "box", box = b, index = i, mon = mon, source = name }
       end
@@ -47,6 +61,7 @@ function Records.key(ref)
 end
 
 function Records.identity(generation, mon)
+  if DS.is(generation) then return DS.identity(generation, mon) end
   if generation == 3 then
     if type(mon.personality) ~= "number" then return nil end
     return "3|" .. mon.personality .. "|" .. tostring(mon.otId or 0) .. "|" .. tostring(mon.otSecretId or 0)
@@ -64,6 +79,10 @@ local function catalog(version)
 end
 
 function Records.stampOrigin(generation, mon, version)
+  if generation == 5 and type(mon) == "table" then
+    mon.origin = mon.origin or version == "white" and 20 or 21
+    return mon
+  end
   if generation ~= 3 or type(mon) ~= "table" or mon.metGame ~= nil then return mon end
   local code = require("src.core.GameVersion").gameCode(version)
   if type(code) == "number" then mon.metGame = code end
@@ -93,6 +112,7 @@ function Records.leaveBox(version, generation, mon)
 end
 
 function Records.registerReceived(save, generation, mon)
+  if DS.is(generation) then return DS.register(save, generation, mon) end
   if mon.isEgg then return end
   if generation == 3 then
     save.dex = save.dex or {}
@@ -117,6 +137,13 @@ end
 
 function Records.remove(save, generation, refs)
   local nextSave = Store.copy(save)
+  if DS.is(generation) then
+    local picked, why = DS.take(nextSave, generation, refs)
+    if not picked then return nil, why end
+    why = DS.kept(nextSave, generation)
+    if why then return nil, why end
+    return DS.sync(nextSave, generation), picked
+  end
   local seen, party = {}, false
   for _, ref in ipairs(refs) do
     local key = Records.key(ref)
@@ -169,11 +196,21 @@ function Records.remove(save, generation, refs)
 end
 
 function Records.insert(save, generation, box, entries)
-  local count, capacity = generation == 1 and 12 or 14, generation == 3 and 30 or 20
+  local count, capacity = Records.layout(generation, save)
   if type(box) ~= "number" or box < 1 or box > count or box ~= math.floor(box) then
     return nil, "Choose a valid destination PC box."
   end
   local nextSave = Store.copy(save)
+  if DS.is(generation) then
+    local mons = {}
+    for i, entry in ipairs(entries) do
+      mons[i] = Store.copy(entry.mon)
+      DS.register(nextSave, generation, mons[i])
+    end
+    local ok, why = DS.put(nextSave, generation, box, 1, mons)
+    if not ok then return nil, why end
+    return DS.sync(nextSave, generation)
+  end
   local boxes
   if generation == 3 then
     nextSave.storage = nextSave.storage or { currentBox = 1, boxes = {} }

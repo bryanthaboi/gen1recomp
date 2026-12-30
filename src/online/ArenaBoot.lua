@@ -5,7 +5,7 @@ local ArenaBoot = {}
 
 local VERSIONS = {}
 local GEN3_VERSIONS = {}
-for id in pairs(GameVersion.VERSIONS) do
+for _, id in ipairs(GameVersion.standardOrder()) do
   VERSIONS[id] = true
   if GameVersion.generation(id) == 3 then GEN3_VERSIONS[id] = true end
 end

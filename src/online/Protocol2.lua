@@ -117,7 +117,8 @@ end
 
 Protocol2.PLAZA_CAP = 40
 
-Protocol2.XGEN = 1
+Protocol2.XGEN = 2
+Protocol2.XGEN_MAX_GEN = { 3, 5 }
 
 function Protocol2.plazaJoin(kind, profile, avatar, cap, opts)
   opts = opts or {}

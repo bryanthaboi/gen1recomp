@@ -37,6 +37,10 @@ function BattleSession.lowerSeat(gens)
   return 0
 end
 
+local SHEDINJA, DEOXYS = 292, 386
+-- pokefirered/src/pokemon.c:1642
+local DEOXYS_LOW, DEOXYS_HIGH = 20, 180
+
 -- pokefirered/src/pokemon.c:2845
 local function hpRange(base, level)
   local lo = math.floor((2 * base) * level / 100) + level + 10
@@ -51,10 +55,23 @@ local function statRange(base, level)
   return lo, hi
 end
 
+function BattleSession.fitPp(records, t)
+  if t.gen < 3 or type(records) ~= "table" then return end
+  for _, r in ipairs(records) do
+    for _, mv in ipairs(type(r) == "table" and type(r.moves) == "table" and r.moves or {}) do
+      local row = type(mv) == "table" and t.moves[mv.id]
+      if row and type(mv.pp) == "number" and type(mv.ppUps or 0) == "number" then
+        mv.pp = math.min(mv.pp, 64, Policy.maxPp(row[4], mv.ppUps or 0))
+      end
+    end
+  end
+end
+
 local STAT_KEYS = { { "atk", "atk" }, { "def", "def" }, { "speed", "spe" }, { "spAtk", "spa" }, { "spDef", "spd" } }
 
 function BattleSession.checkParty(records, t, opts)
   opts = opts or {}
+  BattleSession.fitPp(records, t)
   local msg = Wire.party(records)
   local ok, why = Wire.validate(msg, { table = t, bytes = msgBytes(msg) })
   if not ok then return nil, why end
@@ -64,11 +81,15 @@ function BattleSession.checkParty(records, t, opts)
     local base = Table.baseStats(t, r.species)
     if r.hp ~= r.maxHp then return nil, "record_" .. i .. ":hp_not_full" end
     local lo, hi = hpRange(base.hp, r.level)
+    if r.species == SHEDINJA then lo, hi = 1, 1 end
     if r.maxHp < lo or r.maxHp > hi then return nil, "record_" .. i .. ":hp_range" end
     for _, pair in ipairs(STAT_KEYS) do
       local key, b = pair[1], pair[2]
       if not (loose and (b == "spa" or b == "spd")) then
         local slo, shi = statRange(base[b], r.level)
+        if r.species == DEOXYS then
+          slo, shi = statRange(DEOXYS_LOW, r.level), select(2, statRange(DEOXYS_HIGH, r.level))
+        end
         if r[key] < slo or r[key] > shi then return nil, "record_" .. i .. ":" .. key .. "_range" end
       end
     end
@@ -159,7 +180,7 @@ function BattleSession.new(opts)
     log = {},
   }, BattleSession)
   self.lower = BattleSession.lowerSeat(self.gens)
-  self.tableGen = math.min(self.gens[0] or 3, self.gens[1] or 3)
+  self.tableGen = Table.genFor(math.min(self.gens[0] or 3, self.gens[1] or 3))
   self.startedAt = self.now()
   self:_begin()
   return self

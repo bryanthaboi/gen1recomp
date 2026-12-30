@@ -30,6 +30,7 @@
 local CacheFs = {}
 local Platform = require("src.core.Platform")
 local CacheBlob = require("src.import.CacheBlob")
+local GameVersion = require("src.core.GameVersion")
 local SaveData = setmetatable({}, {
   __index = function(_, k) return require("src.core.SaveData")[k] end,
 })
@@ -344,8 +345,10 @@ function CacheFs.write(rel, data)
     ensureParents(root, rel)
     local f, err = SaveData.openNative(realPath(root, rel), "wb")
     if not f then return false, err end
-    f:write(data)
-    f:close()
+    local okWrite, writeErr = f:write(data)
+    local okClose, closeErr = f:close()
+    if not okWrite then return false, writeErr or "write failed" end
+    if not okClose then return false, closeErr or "close failed" end
     return true
   end
   local parent = rel:match("^(.*)/[^/]+$")
@@ -423,6 +426,27 @@ function CacheFs.read(rel)
   return CacheFs.readAt(withPrefix(rel))
 end
 
+-- A small prefix and the total size of an unpacked cache file. The launcher
+-- can check archive lengths without loading the complete sound bank or maps.
+function CacheFs.readHeaderAt(rel, count)
+  if unsafe_rel(rel) or CacheBlob.packs(rel) then return nil end
+  local root = CacheFs.root()
+  if root then
+    local f = SaveData.openNative(realPath(root, rel), "rb")
+    if not f then return nil end
+    local header, size = f:read(count), f:seek("end")
+    f:close()
+    return header, size
+  end
+  local fs = love and love.filesystem
+  local info = fs and fs.getInfo and fs.getInfo(rel, "file")
+  if info then return fs.read(rel, count), info.size end
+end
+
+function CacheFs.readHeader(rel, count)
+  return CacheFs.readHeaderAt(withPrefix(rel), count)
+end
+
 -- Read cache-relative `rel` for the active GameVersion when PhysFS may hide
 -- prefixed Blue/Yellow/Gold trees (fused NX mount hole): active version
 -- prefix with CacheFs.prefix cleared, then `rel` under the caller's
@@ -430,11 +454,10 @@ end
 -- tree), so no other version reads it. Returns the bytes or nil.
 local function rootIsActiveVersion(saved)
   if saved ~= nil and saved ~= "" then return true end
-  return require("src.core.GameVersion").get() == "red"
+  return GameVersion.get() == "red"
 end
 
 function CacheFs.readActive(rel)
-  local GameVersion = require("src.core.GameVersion")
   local prefix = GameVersion.cachePrefix()
   local saved = CacheFs.prefix
   CacheFs.prefix = ""
@@ -455,7 +478,6 @@ end
 function CacheFs.loadActive(rel)
   local bytes = CacheFs.readActive(rel)
   if type(bytes) == "string" then
-    local GameVersion = require("src.core.GameVersion")
     local loader = loadstring or load
     local chunk, err = loader(bytes, "@" .. GameVersion.cachePrefix() .. rel)
     if not chunk then return nil, err end
@@ -696,7 +718,7 @@ function CacheFs.mountVersion(version)
   -- A legacy root Red cache has to move into red/ before anything probes
   -- red/ paths (idempotent and near-free once migrated, issue #899).
   if version == "red" then CacheFs.migrateLegacyRedCache() end
-  local prefix = require("src.core.GameVersion").cachePrefix(version)
+  local prefix = GameVersion.cachePrefix(version)
   local sub = prefix:gsub("/+$", "")
 
   -- Save-dir relative mount first (NX / no-FFI). Prepend so the version wins.
@@ -736,7 +758,7 @@ end
 --
 -- Returns true when nothing was mounted or the unmount took.
 function CacheFs.unmountVersion(version)
-  local prefix = require("src.core.GameVersion").cachePrefix(version)
+  local prefix = GameVersion.cachePrefix(version)
   if prefix == "" then return true end
   local sub = prefix:gsub("/+$", "")
   local base = CacheFs.root()

@@ -1,6 +1,6 @@
 """Run production Android picker copy helpers with javac (no Android SDK required).
 
-The worker's stream/file implementation is extracted unchanged; only Log is stubbed.
+The worker's stream/file implementation is extracted unchanged; Android APIs are stubbed.
 Fixtures verify streaming publication, failure cleanup and destination allowlisting.
 """
 from pathlib import Path
@@ -30,8 +30,10 @@ def main():
     args = parser.parse_args()
     src = args.source.read_text()
 
-    assert 'if (directRequired || isImporterDestination(destName)) {' in src
-    worker = src[src.index('if (directRequired ||'):src.index('if (!copyAssetFile(pickedSource')]
+    routing = method(src, 'if (directRequired || isImporterDestination(destName)')
+    assert 'PICKED_ROM_FILENAME.equals(destName)' in routing
+    assert 'handedOff = startPickerCopy(getApplicationContext().getContentResolver()' in routing
+    worker = method(src, 'private static boolean startPickerCopy(')
     assert 'new Thread(new Runnable()' in worker
     assert 'if (directRequired) {' in worker
     assert 'writeFlagFile(pickedRoot, PICK_ERROR_FILENAME, destName)' in worker
@@ -53,19 +55,13 @@ def main():
         'private static final class PickCopyResult',
         'private static String hex(',
         'private static void writeFlagFile(',
-        'private static PickCopyResult copyRequiredImport(',
+        'private static InputStream openPickedSource(',
+        'private static boolean startPickerCopy(',
+        'private static PickCopyResult copyPickedFile(',
     ))
 
     helpers += '\nstatic final PickerTransferGate pickerTransfer = new PickerTransferGate();\n'
     helpers += 'static final String PICK_ERROR_FILENAME="pick_error.flag", PICK_COMPLETE_FILENAME="pick_complete.flag";\n'
-    helpers += '''static void startProductionCopy(final InputStream pickedSource,
-        final File destFile, final File pickedRoot, final String destName,
-        final boolean directRequired) {\n'''
-    helpers += method(src, 'if (directRequired || isImporterDestination(destName))')
-
-    helpers = helpers.replace('final boolean directRequired) {\nif',
-        'final boolean directRequired) {\nboolean handedOff=false;\nif')
-    helpers += '\n}\n'
     helpers += 'static File cancelRoot;\nstatic final String PICK_CANCELLED_PREFIX="cancelled:";\n'
     helpers += 'static void writeSaveDirFlag(String name,String body) { writeFlagFile(cancelRoot,name,body); }\n'
     helpers += 'static void productionCancel(String destName) { Object uri=null; try {\n'+cancelled+'\n} finally { pickerTransfer.finish(); } }\n'
@@ -74,6 +70,24 @@ def main():
         if (!value) throw new AssertionError(label);
     }
     static class Log { static void d(String tag, String message) {} }
+    static class Uri {
+        String getScheme() { return "content"; }
+        String getPath() { return null; }
+    }
+    static class ContentResolver {
+        final Thread caller = Thread.currentThread();
+        final InputStream input;
+        ContentResolver(InputStream input) { this.input = input; }
+        InputStream openInputStream(Uri uri) {
+            check(Thread.currentThread()!=caller,"provider must open on the worker");
+            if (input==null) throw new SecurityException("permission denied");
+            return input;
+        }
+    }
+    static void startProductionCopy(InputStream input, File file, File root, String name, boolean receipt) {
+        check(startPickerCopy(new ContentResolver(input),new Uri(),file,root,name,receipt),
+            "worker took ownership");
+    }
     static void awaitReleased(String label) throws Exception {
         long until=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
         while(!pickerTransfer.beginPicker()) {
@@ -120,7 +134,7 @@ def main():
         for(int i=0;i<data.length;i++) data[i]=(byte)(i*31);
         File target=new File(root,"picked_importer_gen5_bw.bin");
         CheckedInput input=new CheckedInput(data,target);
-        PickCopyResult ok=copyRequiredImport(input,target);
+        PickCopyResult ok=copyPickedFile(input,target,true);
         check(ok.ok && ok.bytes==data.length,"successful stream copy size");
         check(input.closed,"successful stream closed");
         check(ok.md5.equals(hex(MessageDigest.getInstance("MD5").digest(data))),"MD5 exact");
@@ -128,17 +142,35 @@ def main():
         check(!new File(target+".part").exists(),"success has no partial");
         byte[] old=java.nio.file.Files.readAllBytes(target.toPath());
         InputStream broken=new InputStream(){public int read() throws IOException {throw new IOException("fixture read failure");}};
-        PickCopyResult fail=copyRequiredImport(broken,target);
+        PickCopyResult fail=copyPickedFile(broken,target,true);
         check(!fail.ok,"failure reported");
         check(java.util.Arrays.equals(old,java.nio.file.Files.readAllBytes(target.toPath())),"read failure preserves prior final");
         check(!new File(target+".part").exists(),"failure partial removed");
         File missing=new File(root,"missing.bin");
-        check(!copyRequiredImport(new InputStream(){public int read() throws IOException {throw new IOException();}},missing).ok,"missing failure");
+        check(!copyPickedFile(new InputStream(){public int read() throws IOException {throw new IOException();}},missing,true).ok,"missing failure");
         check(!missing.exists() && !new File(missing+".part").exists(),"failure never publishes final");
         File blocked=new File(root,"blocked.bin"); blocked.mkdir();
         new FileOutputStream(new File(blocked,"prevent-delete")).close();
-        check(!copyRequiredImport(new ByteArrayInputStream(data),blocked).ok,"publish failure reported");
+        check(!copyPickedFile(new ByteArrayInputStream(data),blocked,true).ok,"publish failure reported");
         check(blocked.isDirectory() && !new File(blocked+".part").exists(),"publication failure cleanup");
+        File rom = new File(root,"picked_rom.gb");
+        PausedInput waiting = new PausedInput(data);
+        check(pickerTransfer.beginPicker() && pickerTransfer.claimResult(),"ROM picker accepted");
+        startProductionCopy(waiting,rom,root,rom.getName(),false);
+        check(waiting.entered.await(5,java.util.concurrent.TimeUnit.SECONDS),"ROM read on worker");
+        check(!rom.exists() && new File(rom+".part").isFile(),"poll cannot see an incomplete ROM");
+        pickerTransfer.restorePicker();
+        check(!pickerTransfer.beginPicker(),"rotation retains worker ownership");
+        waiting.proceed.countDown(); awaitReleased("ROM worker");
+        check(Arrays.equals(data,java.nio.file.Files.readAllBytes(rom.toPath())),"complete ROM published");
+        check(!new File(root,PICK_COMPLETE_FILENAME).exists(),"ROM creates no mod receipt");
+        check(pickerTransfer.beginPicker() && pickerTransfer.claimResult(),"second ROM pick");
+        startProductionCopy(null,rom,root,rom.getName(),false);
+        awaitReleased("provider refused access");
+        File error = new File(root,PICK_ERROR_FILENAME);
+        check(new String(java.nio.file.Files.readAllBytes(error.toPath()),"UTF-8").equals(rom.getName()),
+            "provider errors identify the ROM picker");
+        check(error.delete(),"reset error marker");
         // Force the old race window: worker A owns the shared .part while B
         // requests the exact same importer destination or submits a duplicate result.
         File racing=new File(root,"picked_importer_race.bin");

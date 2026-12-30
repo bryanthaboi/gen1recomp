@@ -12,6 +12,13 @@ editor, and developer setup live on the
 - [Portable mode](guides/portable-mode.md): keep saves and cache next to the game
 - [Running from source](guides/running-from-source.md)
 - [New features](new-features.md): what this port adds over the originals
+- [HeartGold](heartgold.md)
+- [SoulSilver](soulsilver.md)
+- [Black](black.md) and [saves](black.md#saves-and-upgrades)
+- [White](white.md)
+- [Building and testing the DS games](johto-unova.md)
+- [Black playtest results](black-testing.md)
+- [DS test guest](heartgold-orbstack.md): the Linux container for DS checks
 
 ## Platforms
 
@@ -25,8 +32,12 @@ editor, and developer setup live on the
 ## Modding
 
 - [Modding overview](modding-overview.md)
+- [DS mod capabilities](mod-api-ds.md)
+- [What Gen 4 and Gen 5 add](gen4-gen5-additions.md)
+- [Manifest and API reference](modding.md)
 
 ## Internals
 
+- [Developing the DS games](johto-unova-development.md)
 - [Architecture](architecture.md)
 - [Link security](link-security.md)

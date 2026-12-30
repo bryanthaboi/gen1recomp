@@ -288,6 +288,9 @@ function Theme.card(x, y, w, h, variant)
   local shadow = spec.shadow
   if v and v.shadow ~= nil then shadow = v.shadow end
   local strokeW = (v and v.strokeW) or 1
+  if Theme.paint and (v == nil or v == Theme.CARD_VARIANT.emphasis) then
+    return Theme.paint.card(x, y, w, h, v ~= nil)
+  end
   if fillA > 0 and fill then
     if shadow then Theme.shadow(x, y, w, h, radius) end
     Theme.fillRounded(x, y, w, h, fill, fillA, radius)
@@ -330,7 +333,7 @@ local railColors = {
 -- batched rectangle pipeline as the rest of the theme, without a shader.
 function Theme.versionRail(x, y, w, h, colors)
   if not G then return end
-  local railColors = (colors and #colors > 0) and colors or railColors
+  local railColors = Theme.railOverride or (colors and #colors > 0) and colors or railColors
   x, y, w, h = snap(x), snap(y), snap(w), snap(h)
   if w <= 0 or h <= 0 then return end
   local now = love.timer and love.timer.getTime and love.timer.getTime() or 0

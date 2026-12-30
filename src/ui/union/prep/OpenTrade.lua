@@ -10,6 +10,8 @@ Open.RENDERERS = {
   [1] = "src.ui.union.prep.Gen1TradePrep",
   [2] = "src.ui.union.prep.Gen2TradePrep",
   [3] = "src.ui.union.prep.Gen3TradePrep",
+  [4] = "src.ui.union.ds.TradePrep",
+  [5] = "src.ui.union.ds.TradePrep",
 }
 
 local TEXT = {
@@ -94,6 +96,7 @@ local CODE_TEXT = {
   bad_payload = "Its data can't be read.",
   unsupported_version = "Its game isn't supported.",
   not_valid_here = "This game can't store it as it is.",
+  mailbox_full = "The PC's Mailbox has no room for its letter.",
   too_big = "It carries too much data to send.",
   not_ready = "It can't be offered yet.",
 }
@@ -496,7 +499,9 @@ function Ctl:receivePeer()
   if not (offer and offer.payload) then return end
   if self.seenPeer == offer then return end
   self.seenPeer = offer
-  self.model:receive(offer.payload, function(final) return self.adapter:validate(final) end)
+  self.model:receive(offer.payload, function(final)
+    return self.adapter:validate(final, self.model.mine and self.model.mine.ref)
+  end)
   local r = self.model.refusal
   if r and self.step ~= "trading" and self.step ~= "done" then
     self.prep:cancel(Open.REFUSED .. tostring(r.code))

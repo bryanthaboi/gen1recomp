@@ -247,7 +247,6 @@ public class GameActivity extends SDLActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         Log.d("GameActivity", "started");
-
         int res = checkCallingOrSelfPermission(Manifest.permission.VIBRATE);
         if (res == PackageManager.PERMISSION_GRANTED) {
             vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
@@ -1072,6 +1071,16 @@ public class GameActivity extends SDLActivity {
                         longLabel = "Play Emerald";
                         iconResId = context.getResources().getIdentifier("ic_shortcut_emerald", "drawable", context.getPackageName());
                         break;
+                    case "heartgold":
+                        shortLabel = "Play HeartGold";
+                        longLabel = "Play HeartGold";
+                        iconResId = context.getResources().getIdentifier("ic_shortcut_gold", "drawable", context.getPackageName());
+                        break;
+                    case "soulsilver":
+                        shortLabel = "Play SoulSilver";
+                        longLabel = "Play SoulSilver";
+                        iconResId = context.getResources().getIdentifier("ic_shortcut_silver", "drawable", context.getPackageName());
+                        break;
                     default:
                         String capitalized = lower.substring(0, 1).toUpperCase() + lower.substring(1);
                         shortLabel = "Play " + capitalized;
@@ -1880,67 +1889,19 @@ public class GameActivity extends SDLActivity {
                 return;
             }
 
-
-
-
-
-
-
-            InputStream source = null;
-            try {
-                source = getContentResolver().openInputStream(uri);
-            } catch (Exception e) {
-                Log.d("GameActivity", "could not open picked file: " + e.getMessage());
+            // Opening a cloud provider and copying a 256 MiB DS cartridge
+            // can both block the UI. Publish the file only after EOF.
+            if (directRequired || isImporterDestination(destName) || PICKED_ROM_FILENAME.equals(destName)) {
+                handedOff = startPickerCopy(getApplicationContext().getContentResolver(), uri,
+                    destFile, destDir, destName, directRequired);
+                return;
             }
-            if (source == null && "file".equals(uri.getScheme()) && uri.getPath() != null) {
-                try {
-                    source = new FileInputStream(uri.getPath());
-                } catch (FileNotFoundException e) {
-                    Log.d("GameActivity", "could not open picked path: " + e.getMessage());
-                }
-            }
-            if (source == null) {
-                Log.d("GameActivity", "no readable stream for picked file " + uri);
+
+            InputStream pickedSource = openPickedSource(getContentResolver(), uri);
+            if (pickedSource == null) {
                 writeSaveDirFlag(PICK_ERROR_FILENAME, destName);
                 return;
             }
-            final InputStream pickedSource = source;
-            final File pickedRoot = destDir;
-            if (directRequired || isImporterDestination(destName)) {
-
-
-                if (!pickerTransfer.beginCopy()) {
-                    try { pickedSource.close(); } catch (IOException ignored) {}
-                    return;
-                }
-                try {
-                    new Thread(new Runnable() {
-                        @Override public void run() {
-                            try {
-                                PickCopyResult result = copyRequiredImport(pickedSource, destFile);
-                                if (!result.ok) {
-                                    writeFlagFile(pickedRoot, PICK_ERROR_FILENAME, destName);
-                                    return;
-                                }
-                                if (directRequired) {
-                                    String marker = "v1\n" + destName + "\n" + result.md5 + "\n"
-                                        + Long.toString(result.bytes) + "\n";
-                                    writeFlagFile(pickedRoot, PICK_COMPLETE_FILENAME, marker);
-                                }
-                            } finally {
-                                pickerTransfer.finish();
-                            }
-                        }
-                    }, "gen1recomp-picker-import").start();
-                    handedOff = true;
-                } catch (RuntimeException e) {
-                    try { pickedSource.close(); } catch (IOException ignored) {}
-                    writeFlagFile(pickedRoot, PICK_ERROR_FILENAME, destName);
-                    Log.d("GameActivity", "could not start picker copy: " + e.getMessage());
-                }
-                return;
-            }
-
             if (!copyAssetFile(pickedSource, destFile.getPath())) {
                 Log.d("GameActivity", "could not copy picked file to " + destFile);
                 destFile.delete();
@@ -1948,6 +1909,60 @@ public class GameActivity extends SDLActivity {
             }
         } finally {
             if (!handedOff) pickerTransfer.finish();
+        }
+    }
+
+    private static InputStream openPickedSource(ContentResolver resolver, Uri uri) {
+        try {
+            InputStream source = resolver.openInputStream(uri);
+            if (source != null) return source;
+        } catch (Exception e) {
+            Log.d("GameActivity", "could not open picked file: " + e.getMessage());
+        }
+        if ("file".equals(uri.getScheme()) && uri.getPath() != null) {
+            try {
+                return new FileInputStream(uri.getPath());
+            } catch (IOException | SecurityException e) {
+                Log.d("GameActivity", "could not open picked path: " + e.getMessage());
+            }
+        }
+        return null;
+    }
+
+    // Keep only the application resolver and the validated destination across
+    // activity recreation. The Lua picker poll sees the final name only at EOF.
+    private static boolean startPickerCopy(final ContentResolver resolver, final Uri uri,
+            final File destFile, final File pickedRoot, final String destName, final boolean directRequired) {
+        if (!pickerTransfer.beginCopy()) return false;
+        try {
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        InputStream source = openPickedSource(resolver, uri);
+                        if (source == null) {
+                            writeFlagFile(pickedRoot, PICK_ERROR_FILENAME, destName);
+                            return;
+                        }
+                        PickCopyResult result = copyPickedFile(source, destFile, directRequired);
+                        if (!result.ok) {
+                            writeFlagFile(pickedRoot, PICK_ERROR_FILENAME, destName);
+                            return;
+                        }
+                        if (directRequired) {
+                            String marker = "v1\n" + destName + "\n" + result.md5 + "\n"
+                                + Long.toString(result.bytes) + "\n";
+                            writeFlagFile(pickedRoot, PICK_COMPLETE_FILENAME, marker);
+                        }
+                    } finally {
+                        pickerTransfer.finish();
+                    }
+                }
+            }, "gen1recomp-picker-import").start();
+            return true;
+        } catch (RuntimeException e) {
+            writeFlagFile(pickedRoot, PICK_ERROR_FILENAME, destName);
+            Log.d("GameActivity", "could not start picker copy: " + e.getMessage());
+            return false;
         }
     }
 
@@ -1979,7 +1994,7 @@ public class GameActivity extends SDLActivity {
         }
     }
 
-    private static PickCopyResult copyRequiredImport(InputStream source, File destination) {
+    private static PickCopyResult copyPickedFile(InputStream source, File destination, boolean receipt) {
         PickCopyResult result = new PickCopyResult();
         File parent = destination.getParentFile();
         File partial = new File(destination.getPath() + ".part");
@@ -1990,7 +2005,9 @@ public class GameActivity extends SDLActivity {
         try {
             if (parent != null && !parent.isDirectory() && !parent.mkdirs()) return result;
             if (partial.exists() && !partial.delete()) return result;
-            MessageDigest md5 = MessageDigest.getInstance("MD5");
+            // Only direct mod imports use a receipt. The game importer
+            // verifies its own manifest while reading the finished file.
+            MessageDigest md5 = receipt ? MessageDigest.getInstance("MD5") : null;
             in = new BufferedInputStream(source, 1024 * 1024);
             sourceWrapped = true;
             rawOut = new FileOutputStream(partial, false);
@@ -2001,7 +2018,7 @@ public class GameActivity extends SDLActivity {
             while ((n = in.read(buf)) != -1) {
                 if (n == 0) continue;
                 out.write(buf, 0, n);
-                md5.update(buf, 0, n);
+                if (md5 != null) md5.update(buf, 0, n);
                 total += n;
             }
             out.flush();
@@ -2015,12 +2032,12 @@ public class GameActivity extends SDLActivity {
             if (!partial.renameTo(destination)) return result;
             result.ok = true;
             result.bytes = total;
-            result.md5 = hex(md5.digest());
-            Log.d("GameActivity", "direct required import copied " + total
+            if (md5 != null) result.md5 = hex(md5.digest());
+            Log.d("GameActivity", "picker copied " + total
                 + " bytes to " + destination);
             return result;
         } catch (Exception e) {
-            Log.d("GameActivity", "direct required import failed: " + e.getMessage());
+            Log.d("GameActivity", "picker copy failed: " + e.getMessage());
             return result;
         } finally {
             try { if (in != null) in.close(); } catch (IOException ignored) {}

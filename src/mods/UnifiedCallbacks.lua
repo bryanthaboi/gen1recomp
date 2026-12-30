@@ -1,3 +1,4 @@
+local DSRecords = require("src.mods.DSRecords")
 local Records = require("src.mods.UnifiedRecords")
 local GameVersion = require("src.core.GameVersion")
 local Runtime = require("src.mods.Runtime")
@@ -74,7 +75,6 @@ names("hooks", 2, [[
 ]])
 
 local GEN2_VERSIONS = "gold silver crystal"
-local GEN3_VERSIONS = "firered leafgreen ruby sapphire emerald"
 local native = { events = {}, hooks = {} }
 local function nativeTo(surface, versions, list)
   for name in list:gmatch("%S+") do
@@ -88,20 +88,13 @@ nativeTo("events", GEN2_VERSIONS, [[
   intro.boot.movie_ended clock.day_changed phone.call_received radio.channel
   mail.written mail.read unown.unlocked apricorn.converted bug_contest.scored
 ]])
-nativeTo("events", GEN2_VERSIONS .. " " .. GEN3_VERSIONS, [[
-  breeding.egg_created egg.hatched happiness.changed pokerus.infected
-  roamer.moved roamer.encountered
-]])
 nativeTo("hooks", GEN2_VERSIONS, "phone.contact_list")
 nativeTo("hooks", "yellow", "partner.species")
-nativeTo("hooks", GEN2_VERSIONS .. " " .. GEN3_VERSIONS, [[
-  shiny.roll gender.roll held_item.trigger breeding.compatibility battle.enemy_switch_or_item
-]])
 
 local sitesByGeneration = { events = {}, hooks = {} }
 local function sites(surface, generations, list)
   for name in list:gmatch("%S+") do
-    local set = {}
+    local set = sitesByGeneration[surface][name] or {}
     for gen in generations:gmatch("%d") do set[tonumber(gen)] = true end
     sitesByGeneration[surface][name] = set
   end
@@ -174,6 +167,44 @@ sites("hooks", "2", [[
 ]])
 sites("hooks", "1", "partner.species")
 
+-- DS adapters publish just the callbacks their hosts actually dispatch.
+-- Keep this additive so opting a mod into DS cannot drop a Gen 1–3 site.
+sites("events", "45", [[
+  assets.transformed battle.ball_thrown battle.battler_switched battle.damage_dealt
+  battle.ended battle.exp_gained battle.fainted battle.move_used battle.started
+  battle.status_inflicted battle.turn_ended battle.turn_started breeding.egg_created
+  egg.hatched flag.changed game.ready happiness.changed roamer.encountered roamer.moved
+  intro.oak_speech.answered intro.oak_speech.finished intro.oak_speech.started intro.oak_speech.step
+  map.entered map.exited map.reloaded mods.loaded music.started music.stopped
+  player.warped pokemon.before_give pokemon.caught pokemon.evolved pokemon.level_up
+  pokemon.move_learned save.created save.loaded save.loading save.writing
+  screen.popped screen.pushed script.ended script.started session.ending
+  sound.played world.blacked_out world.boulder_moved world.interacted
+  world.npc_spawned world.object_toggled world.stepped world.trainer_engaged
+]])
+sites("events", "45", "pokerus.infected")
+sites("hooks", "45", [[
+  battle.accuracy battle.bottom_ui_visible battle.catch_exp
+  battle.caught_marker_visible battle.charge_required battle.crit battle.damage
+  battle.enemy_action battle.enemy_switch_or_item battle.exp_award
+  battle.field_residual battle.low_health_alarm battle.menu_auxiliary
+  battle.move_grid_navigation battle.overlay battle.run battle.status_hud_visible
+  battle.turn_order breeding.compatibility catch.nickname catch.party_full
+  catch.rate core.logic_speed core.quit_to_launcher core.update encounter.fishing encounter.roll
+  encounter.species encounter.table evolution.check exp.gain fieldmove.eligibility
+  gender.roll held_item.trigger input.gamepad input.key input.pointer input.step
+  input.wheel item.use movement.collision movement.speed music.select music.volume
+  pokemon.icon pokemon.level_visible pokemon.sprite render.compose render.hud
+  render.letterbox render.output render.output_enabled render.viewport render.window
+  render.zones save.new_game save.write screen.render_visible script.command shiny.roll
+  trainer.before_battle trainer.party ui.list_menu ui.naming.grid ui.options.rows
+  ui.party.grid_navigation ui.party.submenu ui.start_menu.items warp.destination
+  world.talk zoom.range
+]])
+sites("hooks", "4", [[
+  battle.style world.follower.spawn
+]])
+
 function UnifiedCallbacks.catalog()
   return { events = shallow(catalogs.events), hooks = shallow(catalogs.hooks) }
 end
@@ -200,7 +231,7 @@ end
 
 function UnifiedCallbacks.supports(surface, name, generation, version)
   if not catalogs[surface] then return false, "unsupported callback surface: " .. tostring(surface) end
-  if generation ~= 1 and generation ~= 2 and generation ~= 3 then
+  if generation ~= 1 and generation ~= 2 and generation ~= 3 and generation ~= 4 and generation ~= 5 then
     return false, "unsupported generation: " .. tostring(generation)
   end
   if version ~= nil then
@@ -245,7 +276,8 @@ end
 local MON_FIELDS = [[species speciesId speciesNumbering item heldItem nickname name
   level hp maxHp maxhp status isEgg egg stats moves pp maxPp ppBonusesPacked
   attack atk defense def speed spe special specialAttack specialDefense spAtk spDef spa spd]]
-local function safeMon(raw)
+local function safeMon(raw, generation)
+  if DSRecords.handles(raw, generation) then return raw end
   local out = {}
   for key, value in pairs(raw) do
     local kind = type(value)
@@ -322,6 +354,7 @@ local function boundary(loader, name, fishing)
       if name == "catch.rate" or name == "shiny.roll" or name == "gender.roll" then return "species" end
       return nil
     end
+    if key == "target" and name == "world.interacted" then return nil end
     return RECORD_KEYS[key]
   end
 
@@ -358,7 +391,7 @@ local function boundary(loader, name, fishing)
   end
   local function monView(raw)
     if mons[raw] then return mons[raw] end
-    local out = bind(Records.mon(safeMon(raw), generation, data, version), raw, "mon")
+    local out = bind(Records.mon(safeMon(raw, generation), generation, data, version), raw, "mon")
     mons[raw] = out
     return out
   end
@@ -366,9 +399,12 @@ local function boundary(loader, name, fishing)
     if type(raw) ~= "table" then return raw end
     depth = depth or 0
     if kind == "battler" then
-      if not (raw.mon or raw.species or raw.speciesId) then return raw end
+      if not (raw.mon or raw.species or raw.speciesId or DSRecords.handles(raw, generation)) then return raw end
       local out = { mon = monView(raw.mon or raw), id = raw.id,
         side = raw.side or (raw.isPlayer == true and "player" or raw.isPlayer == false and "enemy" or nil) }
+      if DSRecords.handles(raw, generation) then
+        out.id, out.side, out.partyIndex = DSRecords.place(raw, generation, data)
+      elseif generation == 4 then out.partyIndex = raw.partyIndex end
       for k, v in pairs(out.mon) do if k ~= "native" then out[k] = v end end
       return bind(out, raw, "battler")
     elseif kind == "mon" then return monView(raw)
@@ -382,6 +418,8 @@ local function boundary(loader, name, fishing)
       local role = kind == "party" and "mon" or "encounter"
       for i, record in ipairs(raw) do out[i] = view(record, role) end
       return bind(out, raw, kind)
+    elseif kind == "move" and generation >= 4 and type(raw.id) ~= "string" then
+      return bind(DSRecords.move(raw, generation, data), raw, kind)
     elseif kind == "move" or kind == "species" or kind == "item" then
       local out = {}
       for k, v in pairs(raw) do if type(v) ~= "table" and type(v) ~= "function" then out[k] = v end end
@@ -418,7 +456,7 @@ local function boundary(loader, name, fishing)
           end)
           local results = pack(pcall(operation, native, ...))
           for original, public in pairs(mons) do
-            local current = Records.mon(safeMon(original), generation, data, version)
+            local current = Records.mon(safeMon(original, generation), generation, data, version)
             for field in pairs(public) do public[field] = nil end
             for field, fieldValue in pairs(current) do public[field] = fieldValue end
             bindings[public].before = recordData(public, 5)
@@ -463,6 +501,16 @@ local function boundary(loader, name, fishing)
         for k, v in pairs(value) do if k ~= "native" then changes[k] = v end end
       end
       if next(changes) == nil then return raw end
+      if generation >= 4 and (DSRecords.handles(original, generation) or next(original) == nil) then
+        if next(original) == nil then
+          for k, v in pairs(DSRecords.create(changes, generation, data)) do original[k] = v end
+        else
+          local ok, reason = DSRecords.applyMon(original, changes, generation, data)
+          if not ok then error(reason, 0) end
+        end
+        remember(entry, recordData(value, 5))
+        return raw
+      end
       local safe = safeMon(original)
       if not entry and next(original) == nil then
         if changes.species == nil then error("a new Pokemon needs species", 0) end
@@ -530,6 +578,11 @@ local function boundary(loader, name, fishing)
       if unchanged then return raw end
       return out
     end
+    if kind == "move" and generation >= 4 and type(raw.id) ~= "string" then
+      DSRecords.applyMove(original, value, before, generation, data)
+      remember(entry, recordData(value, 5))
+      return raw
+    end
     local keys = shallow(before)
     for k in pairs(value) do keys[k] = true end
     for key in pairs(keys) do
@@ -580,6 +633,7 @@ local function boundary(loader, name, fishing)
     if name == "pokemon.level_visible" or name == "catch.nickname" then return { "mon", "context" } end
     if name == "evolution.check" then return { false, "mon", "context", "context" } end
     if name == "item.use" then return { false, false, "itemId", "mon" } end
+    if name == "script.command" and generation >= 4 then return { "context", false, false } end
     if name == "ui.party.submenu" then return { false, false, "mon", "context" } end
     if name == "battle.enemy_action" or name == "battle.enemy_switch_or_item"
         or name == "battle.overlay" or name == "battle.status_hud_visible"
@@ -666,8 +720,8 @@ local function fishingArguments(loader, name, originals)
       native[3] = nil
       return native
     end
-    local rows, unchanged, valid, previous = {}, true, true, 0
-    unchanged = #candidates == #(selected or {})
+    local rows, valid, previous = {}, true, 0
+    local unchanged = #candidates == #(selected or {})
     for i, row in ipairs(candidates) do
       rows[i] = shallow(row)
       local chance = row.chance
@@ -724,10 +778,13 @@ local function menuSelections(loader, modId, name, originals)
             if native and (package.loaded["src.core.game3.runtime"] ~= native
                 or native.getSession and native.getSession() ~= nativeSession) then return end
             if name == "ui.party.submenu" and callbackGame ~= game then return end
-            Runtime.currentMod = modId
-            if name == "ui.start_menu.items" then return callback() end
+            if name == "ui.start_menu.items" then
+              Runtime.currentMod = modId
+              return callback()
+            end
             local view, restore = boundary(loader, name)
             local public = view(mon, "mon")
+            Runtime.currentMod = modId
             local selected = pack(callback(public, game))
             restore(public, mon, "mon")
             return unpack(selected, 1, selected.n)

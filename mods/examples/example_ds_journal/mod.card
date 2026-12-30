@@ -1,0 +1,14 @@
+return {
+  summary = "A session step counter for HeartGold, SoulSilver, Black and White.",
+  author = "Gen1Recomp contributors",
+  tags = { "hud", "tool", "ds" },
+  differences = {
+    changed = {},
+    added = { "Step counter in the upper right of the primary LCD" },
+    known = { "The count resets when you restart the game." },
+  },
+  credits = {
+    { who = "Gen1Recomp contributors", for_ = "Mod API and DS host adapters" },
+  },
+  compat = { engine = ">=0.0.0-0 <2.0.0", modApi = 3 },
+}

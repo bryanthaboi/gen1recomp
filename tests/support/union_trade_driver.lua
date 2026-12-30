@@ -16,7 +16,7 @@ local FP = "1234123412341234"
 local function identityRoot(version)
   local home = os.getenv("HOME") or ""
   local prefix = GameVersion.cachePrefix(version)
-  local probe = GameVersion.generation(version) == 3 and "data/generated/gba/pokemon/names.lua" or "data/generated/pokemon.lua"
+  local probe = GameVersion.generation(version) > 3 and "rom-cache.complete" or GameVersion.generation(version) == 3 and "data/generated/gba/pokemon/names.lua" or "data/generated/pokemon.lua"
   local ids = { os.getenv("POKEPORT_IDENTITY") or "", "g1r-" .. version, "pokeport-test-caches" }
   for _, base in ipairs({ home .. "/Library/Application Support/LOVE", home .. "/.local/share/love" }) do
     for _, id in ipairs(ids) do
@@ -261,6 +261,7 @@ function D.run(game, cfg)
   choose("stop")
   step(20)
   ok(called, "the screen closes and reports back")
+  if cfg.after then cfg.after(ok) end
   return finish()
 end
 

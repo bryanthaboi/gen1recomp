@@ -40,6 +40,10 @@ body:
         - Emerald
         - Ruby
         - Sapphire
+        - HeartGold
+        - SoulSilver
+        - Black
+        - White
         - N/A
     validations:
       required: true

@@ -3,6 +3,7 @@ local Theme = require("src.ui.kit.Theme")
 local Strings = require("src.core.Strings")
 local GameVersion = require("src.core.GameVersion")
 local Service = require("src.box.Service")
+local SecretGames = require("src.import.SecretGames")
 local Store = require("src.box.Store")
 local Records = require("src.box.Records")
 local Catalog = require("src.box.Catalog")
@@ -38,7 +39,7 @@ function BoxPanel.refresh(imp)
   local previous = imp._boxState or {}
   local service, why = Service.open()
   local s = { service = service, notice = why or (service and service.recoveryNotice), noticeKind = why and "error" or "info",
-    sources = Service.sources(),
+    sources = SecretGames.saves(Service.sources()),
     sourceIndex = 1, box = previous.box or 1,
     pcBox = previous.pcBox or 1, query = previous.query or "", sort = previous.sort or "slot",
     selectedBox = {}, selectedPC = {}, pageBox = 1, pagePC = 1, sourcePage = 1, filterQuery = previous.filterQuery,
@@ -54,7 +55,7 @@ function BoxPanel.refresh(imp)
     end
   end
   local current = s.sources[s.sourceIndex]
-  local total = current and GameVersion.generation(current.version) == 1 and 12 or 14
+  local total = current and Records.layout(GameVersion.generation(current.version)) or 14
   if type(s.pcBox) ~= "number" or s.pcBox < 0 or s.pcBox > total then s.pcBox = 1 end
   imp._boxState = s
   readPC(s)
@@ -207,7 +208,7 @@ local function rowsForPC(s)
   end
   if s.query == "" then
     local source = s.sources[s.sourceIndex]
-    local capacity = s.pcBox == 0 and 6 or source and GameVersion.generation(source.version) == 3 and 30 or 20
+    local capacity = s.pcBox == 0 and 6 or source and select(2, Records.layout(GameVersion.generation(source.version))) or 20
     for i = 1, capacity do
       local ref = { where = s.pcBox == 0 and "party" or "box", box = s.pcBox, index = i }
       ref.key = Records.key(ref)
@@ -528,17 +529,13 @@ local function boxName(s)
   if s.view ~= "pc" then return s.service.state.boxes[s.box].name end
   if s.pcBox == 0 then return Strings("Party") end
   local source = s.sources[s.sourceIndex]
-  local name = s.pcSave and (GameVersion.generation(source.version) == 3
-    and s.pcSave.storage and s.pcSave.storage.boxes and s.pcSave.storage.boxes[s.pcBox]
-      and s.pcSave.storage.boxes[s.pcBox].name
-    or s.pcSave.boxNames and s.pcSave.boxNames[s.pcBox])
-  return name or "PC BOX " .. s.pcBox
+  return s.pcSave and Records.boxName(s.pcSave, GameVersion.generation(source.version), s.pcBox) or "PC BOX " .. s.pcBox
 end
 
 local function changeBox(imp, s, delta)
   if s.view == "pc" then
     local source = s.sources[s.sourceIndex]
-    local total = source and GameVersion.generation(source.version) == 1 and 12 or 14
+    local total = source and Records.layout(GameVersion.generation(source.version), s.pcSave) or 14
     UI.change(imp, s, "pcBox", (s.pcBox + delta) % (total + 1), delta); s.pagePC = 1
   else
     UI.change(imp, s, "box", (s.box - 1 + delta) % Store.BOXES + 1, delta); s.pageBox, s.railFirst = 1, nil
@@ -563,8 +560,7 @@ local function thumbnail(imp, s, x, y, w, h, m, kind, box)
   Kit.textCenterBold("micro", Kit.ellipsize("micro", label, w - 10), x + 5, y + 5 * m.s, w - 10, active and accent or PAL.heading)
   local entries, occupied, capacity = {}, 0, Store.SLOTS
   if kind == "pc" then
-    capacity = s.pcBox == 0 and 6 or s.sources[s.sourceIndex]
-      and GameVersion.generation(s.sources[s.sourceIndex].version) == 3 and 30 or 20
+    capacity = s.pcBox == 0 and 6 or source and select(2, Records.layout(GameVersion.generation(source.version))) or 20
     for _, row in ipairs(s.pcRows) do
       if (s.pcBox == 0 and row.where == "party") or row.where == "box" and row.box == s.pcBox then
         entries[row.index] = row.entry; occupied = occupied + 1
@@ -618,7 +614,7 @@ local function locations(s, pc, party)
   local options = {}
   if pc then
     local source = s.sources[s.sourceIndex]
-    local total = source and GameVersion.generation(source.version) == 1 and 12 or 14
+    local total = source and Records.layout(GameVersion.generation(source.version), s.pcSave) or 14
     if party then options[#options + 1] = { id = 0, label = "Party", icon = "users" } end
     for b = 1, total do options[#options + 1] = { id = b, label = "PC box " .. b, icon = "monitor" } end
   else

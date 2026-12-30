@@ -134,6 +134,22 @@ local function inList(list, v)
 end
 
 do
+  local Actors = require("src.core.game4.Actors")
+  local saved, new, seen = GameVersion.get(), Actors.new, nil
+  GameVersion.set("heartgold")
+  Actors.new = function(cart)
+    seen = cart.version
+    return { frame = function() return { width = 1, height = 1, rgba = "\0\0\0\255" } end }
+  end
+  local entry = Avatars.resolve(who("soulsilver", 1), { version = "heartgold" })
+  Actors.new = new
+  GameVersion.set(saved)
+  T.eq(entry.version, "soulsilver", "a visiting player prefers her own edition's art")
+  T.eq(seen, "soulsilver", "the actor reader uses the visiting player's edition")
+  T.eq(entry.frames, 12, "all walking poses are available")
+end
+
+do
   Avatars.setReader(synthetic(GameVersion.ORDER))
   local host = { version = "red" }
   local r = Avatars.resolve(who("red"), host)
@@ -325,10 +341,12 @@ do
   for _ = 1, 100 do Badge.draw(10, 10, 1, 1, 2) end
   Badge.draw(10, 10, 2, 1, 2)
   T.eq(Badge.builds(), 2, "badge images are built once per digit and style")
-  T.check(not Badge.draw(0, 0, 4, 1), "only 1, 2 and 3 have badges")
+  T.check(Badge.draw(0, 0, 4, 4) and Badge.draw(0, 0, 5, 5), "4 and 5 have badges")
+  T.check(not Badge.draw(0, 0, 6, 1), "no badge past 5")
 end
 
 local function cacheRoot(version)
+  if GameVersion.generation(version) == 4 then return require("tests.engine._xgen_fixture").cacheRoot(version) end
   local home = os.getenv("HOME")
   if not home then return nil end
   local prefix = GameVersion.cachePrefix(version)
@@ -367,6 +385,12 @@ do
       if not e.standin then
         T.eq(e.gen, gen, v .. ": the sprite comes from the participant's own gen")
         T.check(e.frames >= (gen == 3 and 9 or 6), v .. ": the sheet has every walk frame")
+        if gen == 4 then
+          T.eq(e.version, v, v .. ": Ethan uses the participant's cartridge")
+          local lyra = Avatars.resolve(who(v, 1))
+          T.eq(lyra.version, v, v .. ": Lyra uses the participant's cartridge")
+          T.eq(lyra.frames, 12, v .. ": Lyra has every walking pose")
+        end
         if gen == 2 then T.eq(#e.palette.colors, 4, v .. ": the real Gen 2 palette has four colors") end
       end
       local missing = {}

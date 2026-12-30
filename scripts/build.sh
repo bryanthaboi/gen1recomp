@@ -66,81 +66,25 @@ mkdir -p "$CACHE" "$WORK" "$DIST/mac" "$DIST/win" "$DIST/linux"
 # `--editor` / POKEPORT_EDITOR=1 opens it standalone.  It is required through
 # love.filesystem's require path, so it has to live inside the archive.
 LOVE_FILE="$WORK/game.love"
-rm -f "$LOVE_FILE"
+LOVE_LISTING="$WORK/love-listing.txt"
 if [ -n "$GAME_LOVE_IN" ]; then
   [ -f "$GAME_LOVE_IN" ] || fail "--game-love: no such file: $GAME_LOVE_IN"
-  say "using prebuilt payload: $GAME_LOVE_IN"
-  cp "$GAME_LOVE_IN" "$LOVE_FILE"
-else
-  say "packing game.love"
-  # The launcher UI kit lives at src/ui/kit (inside src/, packed wholesale);
-  # the vendored libs/flexlove tree it replaced is gone.
-  (cd "$ROOT" && zip -q -9 -r "$LOVE_FILE" \
-    main.lua conf.lua src data assets tools/save-editor \
-    tools/rom_manifest.json tools/rom_manifest_blue.json \
-    tools/rom_manifest_yellow.json tools/rom_manifest_gold.json \
-    tools/rom_manifest_silver.json tools/rom_manifest_crystal.json \
-    tools/rom_manifest_firered.json tools/rom_manifest_leafgreen.json tools/rom_manifest_emerald.json tools/rom_manifest_ruby.json tools/rom_manifest_sapphire.json \
-    -x '*.DS_Store' '*.psd' 'data/generated/*' 'assets/generated/*')
-fi
-# Materialize the listing once and grep the file: piping unzip straight into
-# grep -q under `set -o pipefail` SIGPIPEs unzip when grep exits early on a
-# match, and the pipeline's failure reads as "missing <file>" for whichever
-# entry happened to match first (see the same fix in pack_love.sh).
-LOVE_LISTING="$WORK/love-listing.txt"
-unzip -Z1 "$LOVE_FILE" > "$LOVE_LISTING"
-if grep -Eq '^(data|assets)/generated/[^/]+|^(data|assets)/generated/.+/' "$LOVE_LISTING"; then
-  fail "game.love unexpectedly contains generated ROM data"
-fi
-# The editor is only reachable if its entry point and both module directories
-# made it in, and every version's import manifest has to ship or that game's
-# ROM import fails in the built app (dev reads them off the source tree, so
-# the miss only ever shows up in a build -- the Yellow manifest shipped this
-# way once).
-for required in tools/save-editor/App.lua tools/save-editor/Kit.lua \
-                tools/save-editor/panels/Party.lua \
-                src/ui/kit/Kit.lua \
-                tools/rom_manifest.json tools/rom_manifest_blue.json \
-                tools/rom_manifest_yellow.json tools/rom_manifest_gold.json \
-                tools/rom_manifest_silver.json \
-                tools/rom_manifest_crystal.json \
-                tools/rom_manifest_firered.json tools/rom_manifest_leafgreen.json tools/rom_manifest_emerald.json tools/rom_manifest_ruby.json tools/rom_manifest_sapphire.json; do
-  grep -qxF "$required" "$LOVE_LISTING" \
-    || fail "game.love is missing $required"
-done
-say "game.love: $(du -h "$LOVE_FILE" | cut -f1)"
-
-# ------------------------------------------------------- stamp release version
-# The working tree ships Version.lua with engine "0.0.0-dev"; the real release
-# number only ever lives inside the packed archive. When --version is a strict
-# X.Y.Z, patch a copy of Version.lua (engine set to that number) under a staging
-# dir and replace the entry inside game.love in place -- never the source tree.
-# Short-hash / "dev" builds are left with the "-dev" default so they cannot be
-# mistaken for a release. The stamp is then read back out of the archive and the
-# build fails if it did not take.
-if printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-  if [ -n "$GAME_LOVE_IN" ]; then
-    version_re="$(printf '%s' "$VERSION" | sed 's/\./\\./g')"
-    unzip -p "$LOVE_FILE" src/core/Version.lua \
-      | grep -Eq "engine[[:space:]]*=[[:space:]]*\"$version_re\"" \
-      || fail "prebuilt payload does not report engine $VERSION (pack it with pack_love.sh --version $VERSION)"
-    say "prebuilt payload already stamped: $VERSION"
-  else
-    say "stamping engine version $VERSION into game.love"
-    stamp_dir="$WORK/stamp"
-    rm -rf "$stamp_dir"
-    mkdir -p "$stamp_dir/src/core"
-    sed -E "s/(engine[[:space:]]*=[[:space:]]*\")[^\"]*(\")/\1$VERSION\2/" \
-      "$ROOT/src/core/Version.lua" > "$stamp_dir/src/core/Version.lua"
-    (cd "$stamp_dir" && zip -q "$LOVE_FILE" src/core/Version.lua)
-    version_re="$(printf '%s' "$VERSION" | sed 's/\./\\./g')"
-    unzip -p "$LOVE_FILE" src/core/Version.lua \
-      | grep -Eq "engine[[:space:]]*=[[:space:]]*\"$version_re\"" \
-      || fail "version stamp failed: game.love does not report engine $VERSION"
-    say "stamped engine version: $VERSION"
+  python3 "$ROOT/scripts/ds_lua_package.py" --verify "$GAME_LOVE_IN"
+  if ! [ "$GAME_LOVE_IN" -ef "$LOVE_FILE" ]; then
+    cp "$GAME_LOVE_IN" "$LOVE_FILE"
+  fi
+  if printf '%s' "$VERSION" | grep -Eq '^[0-9]+[.][0-9]+[.][0-9]+$'; then
+    version_re="${VERSION//./[.]}"
+    unzip -p "$LOVE_FILE" src/core/Version.lua |
+      grep -E "engine[[:space:]]*=[[:space:]]*\"$version_re\"" >/dev/null ||
+      fail "prebuilt payload does not report engine $VERSION"
   fi
 else
-  say "version '$VERSION' is not X.Y.Z,  shipping default engine (no stamp)"
+  pack_args=(--output "$LOVE_FILE" --listing "$LOVE_LISTING")
+  if printf '%s' "$VERSION" | grep -Eq '^[0-9]+[.][0-9]+[.][0-9]+$'; then
+    pack_args+=(--version "$VERSION")
+  fi
+  bash "$ROOT/scripts/pack_love.sh" "${pack_args[@]}"
 fi
 
 # --------------------------------------------------------------- app icon
@@ -246,6 +190,12 @@ build_mac() {
     || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string $VERSION" "$plist"
   /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $VERSION" "$plist" 2>/dev/null \
     || /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string $VERSION" "$plist"
+
+  # Chatter in HeartGold records a saying. macOS ends an app that opens the
+  # microphone without saying why, and asks the player the first time.
+  local mic="Chatot learns what you say with the move Chatter."
+  /usr/libexec/PlistBuddy -c "Set :NSMicrophoneUsageDescription $mic" "$plist" 2>/dev/null \
+    || /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string $mic" "$plist"
 
   # Brand the app icon. LÖVE.app resolves its icon through CFBundleIconName ->
   # Assets.car first, so overwriting the loose .icns files alone changes
@@ -546,7 +496,7 @@ build_android() {
   if [ "$IOS_IPA" = true ]; then
     args+=(--ipa)
   fi
-  "$ROOT/scripts/build_android.sh" ${args[@]+"${args[@]}"}
+  PACKED_GAME_LOVE="$LOVE_FILE" "$ROOT/scripts/build_android.sh" ${args[@]+"${args[@]}"}
 }
 
 # --------------------------------------------------------------- iOS
@@ -559,7 +509,7 @@ build_ios() {
   if [ "$VERSION_EXPLICIT" = true ]; then
     args+=(--version "$VERSION")
   fi
-  "$ROOT/scripts/build_ios.sh" ${args[@]+"${args[@]}"}
+  PACKED_GAME_LOVE="$LOVE_FILE" "$ROOT/scripts/build_ios.sh" ${args[@]+"${args[@]}"}
 }
 
 case "$TARGET" in

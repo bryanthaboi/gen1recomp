@@ -16,11 +16,14 @@ function Cells.parse(data)
   assert(count>0 and count<=1024,"NCER cell count exceeds bounds")
   local offset=r:u32(section+12)
   local tableStart=section+8+offset
-  local oamBase=tableStart+count*8
+  -- The low bit marks an extra bounding rectangle after each cell,
+  -- as used by the HeartGold party buttons.
+  local stride = r:u16(section+10)%2 == 1 and 16 or 8
+  local oamBase=tableStart+count*stride
   assert(offset>=0x18 and oamBase<=section+size,"invalid NCER cell table")
   local cells={}
   for index=0,count-1 do
-    local entry=tableStart+index*8
+    local entry=tableStart+index*stride
     local oamCount,attr,rawOffset=r:u16(entry),r:u16(entry+2),r:u32(entry+4)
     local start=oamBase+rawOffset
     assert(oamCount<=128 and start+oamCount*6<=section+size,"invalid NCER OAM range")
@@ -45,7 +48,7 @@ function Cells.parse(data)
     end
     cells[index+1]={oams=oams,oam_count=oamCount,cell_attr=attr,raw_oam_offset=rawOffset}
   end
-  return {cells=cells,cell_count=count,cellCount=count}
+  return {cells=cells,cell_count=count,cellCount=count,mapping=r:u32(section+16)}
 end
 Cells.ncer=Cells.parse
 return Cells

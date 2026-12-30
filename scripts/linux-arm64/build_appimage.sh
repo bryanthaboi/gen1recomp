@@ -456,6 +456,14 @@ grep -qxF "tools/rom_manifest_ruby.json" "$WORK/love-listing.txt" \
   || fail "game.love is missing tools/rom_manifest_ruby.json"
 grep -qxF "tools/rom_manifest_sapphire.json" "$WORK/love-listing.txt" \
   || fail "game.love is missing tools/rom_manifest_sapphire.json"
+grep -qxF "tools/rom_manifest_heartgold.json" "$WORK/love-listing.txt" \
+  || fail "game.love is missing tools/rom_manifest_heartgold.json"
+grep -qxF "tools/rom_manifest_soulsilver.json" "$WORK/love-listing.txt" \
+  || fail "game.love is missing tools/rom_manifest_soulsilver.json"
+grep -qxF "tools/rom_manifest_black.json" "$WORK/love-listing.txt" \
+  || fail "game.love is missing tools/rom_manifest_black.json"
+grep -qxF "tools/rom_manifest_white.json" "$WORK/love-listing.txt" \
+  || fail "game.love is missing tools/rom_manifest_white.json"
 # The .desktop's Icon= resolves against the AppDir root by basename, and
 # .DirIcon is what appimaged and file-manager thumbnailers read.
 cp "$IN/icon.png" "$APPDIR/$APP_NAME.png"

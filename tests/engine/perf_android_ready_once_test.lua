@@ -6,6 +6,7 @@ love.filesystem.getInfo=function() end
 love.filesystem.read=function() end
 love.filesystem.getDirectoryItems=function() return {} end
 require("src.core.SaveData").saveOptions=function() return true end
+require("src.import.SecretGames").HIDDEN = {}
 local R=require("src.import.RomImporter")
 local versions=require("src.core.GameVersion").ORDER
 local checks, missing={}, "red"

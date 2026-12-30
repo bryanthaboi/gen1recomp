@@ -1,0 +1,391 @@
+local DSContent = require("src.mods.DSContent")
+local Cart = require("src.import.gen4.Cart")
+local Language = require("src.core.game4.dex.Language")
+local DSMaps = require("src.mods.DSMaps")
+local MoveScript = require("src.core.game4.battle.MoveScript")
+local Dialogue = require("src.core.game4.Dialogue")
+local Inventory = require("src.core.game4.Inventory")
+local Machines = require("src.core.game4.Machines")
+local Maps = require("src.core.game4.Maps")
+local Trainer = require("src.core.game4.battle.Trainer")
+local Ids = require("src.mods.gen4.Ids")
+local Merge = require("src.mods.Merge")
+local DexData = require("src.core.game4.dex.Data")
+local Content = {}
+local refuse, whole = DSContent.refuse, DSContent.whole
+
+local personal, moves, items = "a/0/0/2", "a/0/1/1", "a/0/1/7"
+
+local function words(ctx, bank, index)
+  ctx.text = ctx.text or Dialogue.new(ctx.game.cart)
+  return ctx.text:message(bank, index)
+end
+
+local function machines()
+  local out = {}
+  for i, move in ipairs(Machines) do out[i - 1] = move end
+  return out
+end
+
+local at = { count = 493, hatch = 17, gender = 16, growth = 19, friendship = 18, groups = 20,
+  machines = 28, machineCount = #Machines }
+local species = DSContent.species(personal, machines, at)
+Content.pokemon = species
+
+function species.read(ctx, number)
+  local out, data = DSContent.readSpecies(ctx, number, personal, machines, at)
+  out.name, out.baseExp = words(ctx, 237, number), data:u8(9)
+  out.native.abilities = { data:u8(22), data:u8(23) }
+  local learn, rows = ctx:edit("a/0/3/3", number), {}
+  for offset = 0, #learn - 2, 2 do
+    local entry = learn:u16(offset)
+    if entry == 65535 then break end
+    rows[#rows + 1] = { level = math.floor(entry / 512), move = ctx:id("move", entry % 512) }
+  end
+  out.level1Moves, out.learnset = DSContent.level1(rows)
+  out.evolutions = DSContent.evolutions(ctx, ctx:edit("a/0/3/4", number))
+  for i, move in ipairs(ctx.game.cart:eggMoves(number)) do out.eggMoves[i] = ctx:id("move", move) end
+  ctx.dex = ctx.dex or DexData.new(ctx.game.cart, {})
+  local dex = ctx.dex
+  local height, weight = dex:measure("height", number), dex:measure("weight", number)
+  out.dexEntry = { kind = words(ctx, 816, number), text = words(ctx, Language.words(Language.english, ctx.game.cart), number),
+    height = height, weight = weight, heightM = height / 10, weightKg = weight / 10 }
+  return out
+end
+
+species.write.name = DSContent.text(237)
+species.write.baseExp = DSContent.byte(personal, 9, 0, 255, "baseExp")
+function species.write.learnset(ctx, number, _, new)
+  local rows = DSContent.learned(ctx, new)
+  local data = DSContent.bytes("")
+  for i, row in ipairs(rows) do data:put16(i * 2 - 2, row[1] * 512 + row[2]) end
+  data:put16(#rows * 2, 65535)
+  if #data % 4 ~= 0 then data:put16(#data, 0) end
+  ctx:put("a/0/3/3", number, data)
+end
+species.write.level1Moves = species.write.learnset
+function species.write.evolutions(ctx, number, rows) DSContent.putEvolutions(ctx, "a/0/3/4", number, rows) end
+function species.write.eggMoves(ctx, number, list)
+  local old, out, skipping, found = ctx:edit("a/2/2/9", 0), DSContent.bytes(""), false, false
+  local function add(value) out:put16(#out, value) end
+  local function own()
+    add(20000 + number)
+    for _, move in ipairs(list) do add(ctx:number("move", move)) end
+  end
+  for offset = 0, #old - 2, 2 do
+    local value = old:u16(offset)
+    if value > 20000 then
+      skipping = value == 20000 + number
+      if skipping then found = true own()
+      elseif value == 65535 and not found and #list > 0 then found = true own() end
+    end
+    if not skipping then add(value) end
+  end
+  if not found and #list == 0 then return end
+  if not found then own() end
+  ctx:put("a/2/2/9", 0, out)
+end
+function species.write.dexEntry(ctx, number, value, _, old)
+  for key, part in pairs(value) do
+    if part ~= old.dexEntry[key] then
+      if key == "kind" then ctx:word(816, number, part)
+      elseif key == "text" then ctx:word(Language.words(Language.english, ctx.game.cart), number, part)
+      else refuse("pokemon.dexEntry." .. tostring(key)) end
+    end
+  end
+end
+
+local categories = { [0] = "physical", "special", "status" }
+local numbers = { physical = 0, special = 1, status = 2 }
+local function donors(ctx)
+  local root = ctx.shared or ctx
+  if not root.donors then
+    root.donors = {}
+    for id = 1, 467 do
+      local effect = root:vanilla(moves, id):u16(0)
+      root.donors[effect] = root.donors[effect] or id
+    end
+  end
+  return root.donors
+end
+
+Content.moves = { count = 467, lists = {},
+  order = { "name", "description", "type", "power", "accuracy", "pp", "category", "effect", "secondaryChance", "priority" },
+  required = { "name", "type", "power", "accuracy", "pp" },
+  read = function(ctx, number)
+    local data = ctx:edit(moves, number)
+    local priority = data:u8(10)
+    return { id = ctx:id("move", number), index = number, name = words(ctx, 750, number),
+      description = words(ctx, 749, number), type = ctx.rules.types[data:u8(4)] or "MYSTERY", power = data:u8(3),
+      accuracy = data:u8(5), pp = data:u8(6), effect = DSContent.effect(ctx, data:u16(0), data:u8(7)),
+      secondaryChance = data:u8(7), category = categories[data:u8(2)],
+      priority = priority >= 128 and priority - 256 or priority,
+      native = { target = data:u16(8), flags = data:u8(11) } }
+  end,
+  write = { name = DSContent.text(750), description = DSContent.text(749),
+    power = DSContent.byte(moves, 3, 0, 255, "power"), accuracy = DSContent.byte(moves, 5, 0, 100, "accuracy"),
+    pp = DSContent.byte(moves, 6, 1, 64, "pp"), priority = DSContent.byte(moves, 10, -7, 7, "priority"),
+    secondaryChance = DSContent.byte(moves, 7, 0, 100, "secondaryChance"),
+    type = function(ctx, number, value)
+      local data = ctx:edit(moves, number)
+      data:put8(4, DSContent.typeNumber(ctx, value))
+      ctx:put(moves, number, data)
+    end,
+    category = function(ctx, number, value)
+      if not numbers[value] then refuse("move category " .. tostring(value)) end
+      local data = ctx:edit(moves, number)
+      data:put8(2, numbers[value])
+      ctx:put(moves, number, data)
+    end,
+    effect = function(ctx, number, value, new, old)
+      local effect, chance = 0, new.secondaryChance
+      if not DSContent.moveEffect(ctx, number, value) then
+        effect, chance = DSContent.effectNumber(ctx, value, donors(ctx))
+      end
+      local data = ctx:edit(moves, number)
+      data:put16(0, effect)
+      if new.secondaryChance == old.secondaryChance then
+        data:put8(7, chance or ctx:vanilla(moves, donors(ctx)[effect]):u8(7))
+      end
+      ctx:put(moves, number, data)
+    end } }
+
+local function member(id) return id - (id > 428 and 23 or id > 134 and 22 or 0) end
+Content.items = { count = 536, lists = {}, order = { "name", "description", "price", "tossable", "effect" }, clear = { effect = false },
+  required = { "name", "price" },
+  read = function(ctx, number)
+    if not Inventory.pocket(number) then return nil end
+    local data = ctx:edit(items, member(number))
+    local move, bag = Inventory.move(number), Inventory.pocket(number)
+    return { id = ctx:id("item", number), index = number, name = words(ctx, 222, number),
+      description = words(ctx, 221, number), price = data:u16(0), tossable = math.floor(data:u8(8) / 32) % 2 == 0,
+      machine = move and { kind = number >= 420 and "HM" or "TM", move = ctx:id("move", move),
+        number = number >= 420 and number - 419 or number - 327 } or nil,
+      native = { pocket = bag, holdEffect = data:u8(2), holdEffectParam = data:u8(3) } }
+  end,
+  write = { name = DSContent.text(222), description = DSContent.text(221), effect = DSContent.itemEffect,
+    price = function(ctx, number, value)
+      local data = ctx:edit(items, member(number))
+      data:put16(0, whole(value, 0, 65535, "price"))
+      ctx:put(items, member(number), data)
+    end,
+    tossable = function(ctx, number, value)
+      DSContent.expect(type(value) == "boolean", "tossable must be true or false")
+      local data = ctx:edit(items, member(number))
+      local stays = math.floor(data:u8(8) / 32) % 2 == 1
+      if stays == value then data:put8(8, data:u8(8) + (value and -32 or 32)) end
+      ctx:put(items, member(number), data)
+    end } }
+
+local info, teams = "a/0/5/5", "a/0/5/6"
+Content.trainers = DSContent.trainers({ path = info, teams = teams, names = 729, header = 6, packed = true,
+  name = function(ctx, number) return words(ctx, 729, number) or "" end,
+  class = function(ctx, class) return words(ctx, 730, class) end,
+  double = function(data) return data:u16(16) == 2 end,
+  money = function(ctx, number, data) return Trainer.baseMoney(ctx.game.cart, number, data:u8(1)) end,
+  pay = function(ctx, number, value) ctx:set("baseMoney", number, whole(value, 0, 255, "baseMoney")) end })
+
+local grassChances = { 20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1 }
+local waterChances = { 60, 30, 5, 4, 1 }
+local rodChances = { 40, 30, 15, 10, 5 }
+local times = { "MORN", "DAY", "NITE" }
+local areas = { water = { rates = { 1 }, tables = { { 100, waterChances } } },
+  rocks = { rates = { 2 }, tables = { { 0x78, { 90, 10 } } } },
+  fishing = { rates = { 3, 4, 5 }, tables = { { 0x80, rodChances }, { 0x94, rodChances }, { 0xA8, rodChances } } } }
+
+local function each(area, visit)
+  local i = 0
+  for _, row in ipairs(area.tables) do
+    for slot, chance in ipairs(row[2]) do
+      i = i + 1
+      visit(i, row[1] + (slot - 1) * 4, chance)
+    end
+  end
+end
+
+Content.encounters = { lists = {}, required = {}, order = { "grass", "water", "rocks", "fishing" },
+  number = function(_, id)
+    local map = Ids.mapNumber(id)
+    return map and Maps.all[map] and Maps.all[map].land and map or nil
+  end,
+  ids = function()
+    local out = {}
+    for map, row in pairs(Maps.all) do if row.land and Ids.map(map) then out[#out + 1] = Ids.map(map) end end
+    table.sort(out)
+    return out
+  end,
+  read = function(ctx, map)
+    local data = ctx:edit(Cart.encounterArchive(ctx.game.cart), Maps.all[map].land)
+    local grass = { rate = data:u8(0), times = {} }
+    for period, time in ipairs(times) do
+      local slots = {}
+      for i, chance in ipairs(grassChances) do
+        local level = data:u8(7 + i)
+        slots[i] = { species = ctx:id("species", data:u16(20 + (period - 1) * 24 + (i - 1) * 2)),
+          level = level, minLevel = level, maxLevel = level, chance = chance }
+      end
+      grass.times[time] = { rate = grass.rate, slots = slots }
+    end
+    grass.slots = grass.times.DAY.slots
+    local out = { id = Ids.map(map), grass = grass, native = { bank = Maps.all[map].land,
+      swarm = { grass = ctx:id("species", data:u16(0xBC)), water = ctx:id("species", data:u16(0xBE)),
+        fishing = ctx:id("species", data:u16(0xC2)) }, nightFishing = ctx:id("species", data:u16(0xC0)) } }
+    for name, area in pairs(areas) do
+      local slots = {}
+      each(area, function(i, place, chance)
+        local a, b = data:u8(place), data:u8(place + 1)
+        slots[i] = { species = ctx:id("species", data:u16(place + 2)), minLevel = math.min(a, b),
+          maxLevel = math.max(a, b), chance = chance }
+      end)
+      out[name] = { rate = data:u8(area.rates[1]), slots = slots }
+    end
+    return out
+  end,
+  merge = function(out, change)
+    local grass, own = out.grass, change.grass
+    DSContent.levels(grass, true)
+    for name in pairs(areas) do DSContent.levels(out[name]) end
+    if type(grass) ~= "table" or type(own) ~= "table" or type(grass.times) ~= "table" then return end
+    for _, time in ipairs(times) do
+      local row, wanted = grass.times[time], own.times and own.times[time] or {}
+      if type(row) == "table" then
+        if own.slots ~= nil and wanted.slots == nil then row.slots = Merge.deepCopy(grass.slots) end
+        if own.rate ~= nil and wanted.rate == nil then row.rate = grass.rate end
+      end
+    end
+    local day = grass.times.DAY
+    if type(day) == "table" then grass.rate, grass.slots = day.rate, Merge.deepCopy(day.slots) end
+  end,
+  write = {
+    grass = function(ctx, map, value, _, old)
+      local wild = Cart.encounterArchive(ctx.game.cart)
+      local bank = Maps.all[map].land
+      local data, levels = ctx:edit(wild, bank), {}
+      data:put8(0, DSContent.area(value, old.grass, "grass"))
+      for period, time in ipairs(times) do
+        local row = type(value.times) == "table" and value.times[time]
+        DSContent.expect(type(row) == "table", "grass needs MORN, DAY and NITE")
+        if row.rate ~= value.rate then refuse("one rate for grass at every time of day") end
+        for i, slot in ipairs(DSContent.slots(ctx, row.slots, old.grass.times[time].slots, "grass")) do
+          if slot.low ~= slot.high then refuse("a level range in grass") end
+          if slot.changed then
+            if levels[i] and levels[i] ~= slot.low then refuse("one level per grass slot at every time of day") end
+            levels[i] = slot.low
+          end
+          if slot.species then data:put16(20 + (period - 1) * 24 + (i - 1) * 2, slot.species) end
+        end
+      end
+      for i, level in pairs(levels) do data:put8(7 + i, level) end
+      ctx:put(wild, bank, data)
+    end } }
+for name, area in pairs(areas) do
+  Content.encounters.write[name] = function(ctx, map, value, _, old)
+    local wild = Cart.encounterArchive(ctx.game.cart)
+    local bank = Maps.all[map].land
+    local data, rate = ctx:edit(wild, bank), DSContent.area(value, old[name], name)
+    if value.times ~= nil then refuse("times of day outside grass") end
+    if rate ~= old[name].rate then for _, place in ipairs(area.rates) do data:put8(place, rate) end end
+    local slots = DSContent.slots(ctx, value.slots, old[name].slots, name)
+    each(area, function(i, place)
+      if slots[i].species then data:put16(place + 2, slots[i].species) end
+      if slots[i].changed then
+        data:put8(place, slots[i].high)
+        data:put8(place + 1, slots[i].low)
+      end
+    end)
+    ctx:put(wild, bank, data)
+  end
+end
+
+local scripts = "a/0/1/0"
+local function signed(data, at)
+  local value = data:u16(at) + data:u16(at + 2) * 65536
+  return value >= 2147483648 and value - 4294967296 or value
+end
+Content.battle_anims = { count = 467, open = true, lists = { seq = true }, required = {}, order = { "base", "seq" },
+  read = function(ctx, number)
+    local data, seq, at = ctx:edit(scripts, number), {}, 0
+    while at < #data do
+      local row, op = { args = {} }, signed(data, at)
+      local size = MoveScript.width(op, function(n) return signed(data, at + n * 4) end)
+      row.op = op
+      for i = 1, size do row.args[i] = signed(data, at + i * 4) end
+      seq[#seq + 1], at = row, at + (size + 1) * 4
+    end
+    return { seq = seq }
+  end,
+  write = {
+    base = function(ctx, number, value)
+      ctx:put(scripts, number, ctx:vanilla(scripts, ctx:number("move", value)))
+    end,
+    seq = function(ctx, number, value)
+      local out, ends = DSContent.bytes(""), false
+      DSContent.expect(type(value) == "table", "seq must be a list")
+      for i, row in ipairs(value) do
+        local at, args = "seq[" .. i .. "]", type(row) == "table" and row.args or {}
+        DSContent.expect(type(row) == "table" and type(args) == "table", at .. " must have op and args")
+        local op = DSContent.whole(row.op, 0, 87, at .. ".op")
+        for n = 1, #args do DSContent.whole(args[n], -2147483648, 4294967295, at .. ".args") end
+        local size, least = MoveScript.width(op, function(n) return args[n] or 0 end)
+        DSContent.expect(#args >= least and #args == size, at .. " needs " .. size .. " args")
+        for n = 0, size do
+          local word = (n == 0 and op or args[n]) % 4294967296
+          local place = #out
+          out:put16(place, word % 65536)
+          out:put16(place + 2, math.floor(word / 65536))
+        end
+        ends = ends or op == 4
+      end
+      DSContent.expect(ends, "seq needs a row with op 4 to end")
+      ctx:put(scripts, number, out)
+    end } }
+Content.type_chart = DSContent.typeChart(function(number) return number end)
+Content.growth_rates = DSContent.growthRates("a/0/0/3")
+Content.map_songs = { value = true, lists = {}, open = true, number = function(_, id)
+    local map = Ids.mapNumber(id)
+    return map and Maps.all[map] and map or nil
+  end,
+  ids = function()
+    local out = {}
+    for map in pairs(Maps.all) do out[#out + 1] = Ids.map(map) end
+    table.sort(out)
+    return out
+  end,
+  read = function(_, map) return Maps.all[map].music end, write = DSContent.song(1000, 1360) }
+function Content.mapName(_, map) return Ids.map(map) end
+Content.maps = DSMaps.codec(DSMaps.gen4(function(_, map) return Maps.all[map].events end,
+  function(_, map) return Maps.all[map].weather or 0 end), Content.map_songs)
+Content.icons = { value = true, lists = {}, open = true, count = 493, write = DSContent.icons,
+  read = function(ctx, number) return Cart.normalizeVersion(ctx.game.cart.version) .. "/icons/" .. ctx:id("species", number) end }
+
+local slots = setmetatable({}, { __index = function(_, slot) return "{" .. slot - 1 .. "}" end })
+local function messages(ctx, bank)
+  if bank >= ctx.game.cart:archive("a/0/2/7").count then return 0 end
+  return ctx:edit("a/0/2/7", bank):u16(0)
+end
+Content.text = DSContent.messages(function(ctx, id)
+  local bank, index = id:match("^(%d+):(%d+)$")
+  bank, index = tonumber(bank), tonumber(index)
+  if bank and bank .. ":" .. index == id and index < messages(ctx, bank) then return bank, index end
+end)
+function Content.text.read(ctx, at)
+  ctx.text = ctx.text or Dialogue.new(ctx.game.cart)
+  return ctx.text:message(at.bank, at.index, slots, true) or ""
+end
+function Content.text.ids(ctx)
+  local out = {}
+  for bank = 0, ctx.game.cart:archive("a/0/2/7").count - 1 do
+    for index = 0, messages(ctx, bank) - 1 do out[#out + 1] = bank .. ":" .. index end
+  end
+  return out
+end
+
+Content.landmarks = DSContent.landmarks(279, function(ctx) return messages(ctx, 279) end)
+
+function Content.isBall(number) return number >= 1 and number <= 16 or number >= 492 and number <= 500 end
+function Content.refresh(game)
+  game.cart.eggs = nil
+  if game.world and game.world.events then game.world.events = {} end
+end
+
+return Content

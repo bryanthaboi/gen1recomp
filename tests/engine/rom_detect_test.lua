@@ -16,6 +16,11 @@ local SHA = {
   crystal11 = "f2f52230b536214ef7c9924f483392993e226cfb",
   firered = "41cb23d8dccc8ebd7c649cd8fbb58eeace6e2fdc",
   emerald = "f3ae088181bf583e55daf962a92bb46f4f1d07b7",
+  black = "26ad0b9967aa279c4a266ee69f52b9b2332399a5",
+  white = "bc696a0dfb448c7b3a8a206f0f8214411a039208",
+  soulsilver = "27a25c23aa1c0ecabe48a30a004b96c9dbc97730",
+  soulsilverUS = "f8dc38ea20c17541a43b58c5e6d18c1732c7e582",
+  heartgold = "4fcded0e2713dc03929845de631d0932ea2b5a37",
 }
 local UNKNOWN = "0000000000000000000000000000000000000000"
 
@@ -29,6 +34,10 @@ T.eq(names(RomDetect.versionsForSize(2 * MIB)), "gold,silver,crystal",
 T.eq(names(RomDetect.versionsForSize(16 * MIB)),
   "firered,leafgreen,ruby,sapphire,emerald",
   "16 MiB is only the five GBA games")
+T.eq(names(RomDetect.versionsForSize(128 * MIB)), "heartgold,soulsilver",
+  "128 MiB can be either Johto DS cartridge")
+T.eq(names(RomDetect.versionsForSize(256 * MIB)), "black,white",
+  "256 MiB covers Black and White")
 T.eq(#RomDetect.versionsForSize(3 * MIB), 0, "3 MiB is no cart at all")
 T.eq(#RomDetect.versionsForSize(nil), 0, "a missing size is no cart at all")
 T.eq(#RomDetect.versionsForSize("1048576"), 0, "a string size is not a size")
@@ -43,7 +52,7 @@ for _, version in ipairs(GameVersion.ORDER) do
   T.check(found, version .. " is reachable through its own size")
   rows = rows + #GameVersion.revisions(version)
 end
-T.eq(rows, 18, "the README table still has 18 accepted revisions")
+T.eq(rows, 23, "all 23 accepted revisions are reachable")
 
 
 local function identify(hash, size, extra)
@@ -62,6 +71,26 @@ T.eq(hit.revision, "1.1", "and the revision label is carried through")
 
 hit = identify(SHA.emerald, 16 * MIB)
 T.eq(hit.version, "emerald", "a 16 MiB GBA dump resolves through its own size")
+
+hit = RomDetect.identify({ size = 256 * MIB, sha1 = SHA.black })
+T.eq(hit.version, "black", "the clean English Black hash resolves to Black")
+T.eq(RomDetect.identify({ size = 128 * MIB, sha1 = SHA.black }).reject, "unknown",
+  "Black cannot masquerade as a smaller cartridge")
+
+hit = RomDetect.identify({ size = 256 * MIB, sha1 = SHA.white, name = "Black.nds" })
+T.eq(hit.version, "white", "the clean English White digest beats a misleading filename")
+T.eq(RomDetect.identify({ size = 128 * MIB, sha1 = SHA.white }).reject, "unknown",
+  "White cannot masquerade as a smaller cartridge")
+
+hit = RomDetect.identify({ size = 128 * MIB, sha1 = SHA.heartgold })
+T.eq(hit.version, "heartgold", "the clean US HeartGold hash resolves to HeartGold")
+
+hit = RomDetect.identify({ size = 128 * MIB, sha1 = SHA.soulsilver, name = "HeartGold.nds" })
+T.eq(hit.version, "soulsilver", "digest distinguishes the two Johto cartridges irrespective of filename")
+T.eq(hit.revision, "Europe", "the European SoulSilver release is named")
+hit = RomDetect.identify({ size = 128 * MIB, sha1 = SHA.soulsilverUS })
+T.eq(hit.version, "soulsilver", "the US hash resolves to SoulSilver")
+T.eq(hit.revision, "US", "the US SoulSilver release is named")
 
 hit = identify(SHA.blue, MIB, { name = "totally unrelated name.gb" })
 T.eq(hit.version, "blue", "the name has no say in the result")

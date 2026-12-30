@@ -451,26 +451,18 @@ pack_game_love() {
   [ -f "$ROOT/tools/rom_manifest_emerald.json" ] || fail "Emerald import manifest is missing"
   [ -f "$ROOT/tools/rom_manifest_ruby.json" ] || fail "Ruby import manifest is missing"
   [ -f "$ROOT/tools/rom_manifest_sapphire.json" ] || fail "Sapphire import manifest is missing"
+  [ -f "$ROOT/tools/rom_manifest_heartgold.json" ] || fail "HeartGold import manifest is missing"
+  [ -f "$ROOT/tools/rom_manifest_soulsilver.json" ] || fail "SoulSilver import manifest is missing"
+  [ -f "$ROOT/tools/rom_manifest_black.json" ] || fail "Black import manifest is missing"
+  [ -f "$ROOT/tools/rom_manifest_white.json" ] || fail "White import manifest is missing"
   mkdir -p "$EMBED_ASSETS"
-  rm -f "$LOVE_FILE"
-  # tools/save-editor ships with the app: the launcher's Edit button on a save
-  # row opens it in-process, so it must be inside the archive (see build.sh).
-  # Deliberately NO fused mods: a mod inside game.love sits in the read-only
-  # APK, so the mod manager's Delete can't remove it and it reappears every
-  # launch.  Pokewalker ships as an importable .zip instead, which gives it
-  # a real install/upgrade/delete lifecycle.
-  # The launcher UI kit lives at src/ui/kit (inside src/, packed wholesale);
-  # the vendored libs/flexlove tree it replaced is gone.
-  (cd "$ROOT" && zip -q -9 -r "$LOVE_FILE" \
-    main.lua conf.lua src data assets tools/save-editor \
-    tools/rom_manifest.json tools/rom_manifest_blue.json \
-    tools/rom_manifest_yellow.json tools/rom_manifest_gold.json \
-    tools/rom_manifest_silver.json tools/rom_manifest_crystal.json \
-    tools/rom_manifest_firered.json tools/rom_manifest_leafgreen.json tools/rom_manifest_emerald.json tools/rom_manifest_ruby.json tools/rom_manifest_sapphire.json \
-    -x '*.DS_Store' -x '*/.git/*' -x '*/.DS_Store' -x '*.psd' \
-    -x 'data/generated/*' -x 'assets/generated/*')
-  if [ -f "$ROOT/PATCH_NOTES.md" ]; then
-    (cd "$ROOT" && zip -q "$LOVE_FILE" PATCH_NOTES.md)
+  if [ -n "${PACKED_GAME_LOVE:-}" ]; then
+    python3 "$ROOT/scripts/ds_lua_package.py" --verify "$PACKED_GAME_LOVE"
+    cp "$PACKED_GAME_LOVE" "$LOVE_FILE"
+  else
+    local pack_args=(--output "$LOVE_FILE" --listing "$ROOT/.bazinga/work/android-listing.txt")
+    if [ -n "$VERSION" ]; then pack_args+=(--version "$VERSION"); fi
+    bash "$ROOT/scripts/pack_love.sh" "${pack_args[@]}"
   fi
   # List once and match against the captured text: piping unzip straight into
   # grep under `set -o pipefail` SIGPIPEs unzip as soon as grep exits early,
@@ -505,6 +497,14 @@ pack_game_love() {
     || fail "game.love is missing the Ruby ROM import manifest"
   grep -qx 'tools/rom_manifest_sapphire.json' <<< "$archive_entries" \
     || fail "game.love is missing the Sapphire ROM import manifest"
+  grep -qx 'tools/rom_manifest_heartgold.json' <<< "$archive_entries" \
+    || fail "game.love is missing the HeartGold ROM import manifest"
+  grep -qx 'tools/rom_manifest_soulsilver.json' <<< "$archive_entries" \
+    || fail "game.love is missing the SoulSilver ROM import manifest"
+  grep -qx 'tools/rom_manifest_black.json' <<< "$archive_entries" \
+    || fail "game.love is missing the Black ROM import manifest"
+  grep -qx 'tools/rom_manifest_white.json' <<< "$archive_entries" \
+    || fail "game.love is missing the White ROM import manifest"
   # This gate exists because the launcher's UI toolkit once lived outside
   # src/ (libs/flexlove) and was added to scripts/build.sh's payload and to
   # no other packager, so Android and iOS built an APK/IPA whose launcher
@@ -514,32 +514,6 @@ pack_game_love() {
   grep -qx 'src/ui/kit/Kit.lua' <<< "$archive_entries" \
     || fail "game.love is missing the launcher UI kit (launcher dies on frame 1)"
   say "game.love: $(du -h "$LOVE_FILE" | cut -f1) -> $LOVE_FILE"
-
-  # This script packs its own game.love (it does not reuse build.sh's), so it
-  # stamps the release version the same way: patch a copy of Version.lua
-  # (engine set to $VERSION) under a throwaway staging dir and replace the
-  # entry inside the archive in place -- never the source tree. VERSION is
-  # already validated as X.Y.Z above; when it is empty the packaged game keeps
-  # the "0.0.0-dev" default. The stamp is read back out and the build fails if
-  # it did not take.
-  if printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-    say "stamping engine version $VERSION into game.love"
-    local stamp_dir
-    stamp_dir="$(mktemp -d)"
-    mkdir -p "$stamp_dir/src/core"
-    sed -E "s/(engine[[:space:]]*=[[:space:]]*\")[^\"]*(\")/\1$VERSION\2/" \
-      "$ROOT/src/core/Version.lua" > "$stamp_dir/src/core/Version.lua"
-    (cd "$stamp_dir" && zip -q "$LOVE_FILE" src/core/Version.lua)
-    local version_re
-    version_re="$(printf '%s' "$VERSION" | sed 's/\./\\./g')"
-    unzip -p "$LOVE_FILE" src/core/Version.lua \
-      | grep -Eq "engine[[:space:]]*=[[:space:]]*\"$version_re\"" \
-      || fail "version stamp failed: game.love does not report engine $VERSION"
-    rm -rf "$stamp_dir"
-    say "stamped engine version: $VERSION"
-  else
-    say "no X.Y.Z --version,  shipping default engine (no stamp)"
-  fi
 }
 
 # --------------------------------------------------------------- ShaderFX bridge

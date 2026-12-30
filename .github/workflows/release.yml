@@ -124,6 +124,8 @@ jobs:
 
   love-payload:
     name: build release game.love
+    outputs:
+      notes: ${{ needs.notes.result }}
     needs: [version, notes]
     if: ${{ !cancelled() && needs.version.result == 'success' }}
     runs-on: ubuntu-latest
@@ -137,7 +139,9 @@ jobs:
           path: dist/release-notes
       - name: Stage release notes for the payload
         if: needs.notes.result == 'success'
-        run: cp dist/release-notes/release-notes.md PATCH_NOTES.md
+        run: |
+          cp dist/release-notes/release-notes.md PATCH_NOTES.md
+          echo "POKEPORT_RELEASE_NOTES=true" >> "$GITHUB_ENV"
       - name: Build shared payload
         run: |
           scripts/pack_love.sh \
@@ -501,9 +505,14 @@ jobs:
           done
           ls -lR dist/native
 
-      # The same game.love the arm64 AppImage and Xbox UWP builds fused, so
-      # every release asset ships one identical payload (build.sh's own pack
-      # would omit PATCH_NOTES.md and mobile/ios/app-repo.json).
+      # Verify the shared payload against the same notes used to build it.
+      - name: Download release notes for verification
+        if: needs.love-payload.outputs.notes == 'success'
+        uses: actions/download-artifact@v8
+        with:
+          name: gen1recomp-release-notes
+          path: dist/release-notes
+
       - name: Download shared payload
         uses: actions/download-artifact@v8
         with:
@@ -516,6 +525,7 @@ jobs:
 
       - name: Build macOS + Linux
         env:
+          POKEPORT_RELEASE_NOTES: ${{ needs.love-payload.outputs.notes == 'success' }}
           SHADERFX_BRIDGE_REQUIRED: "1"
         run: |
           set -euo pipefail
@@ -597,7 +607,9 @@ jobs:
 
       - name: Stage release notes for the payload
         if: needs.notes.result == 'success'
-        run: cp dist/release-notes/release-notes.md PATCH_NOTES.md
+        run: |
+          cp dist/release-notes/release-notes.md PATCH_NOTES.md
+          echo "POKEPORT_RELEASE_NOTES=true" >> "$GITHUB_ENV"
 
       - name: Download the Android ShaderFX bridge
         uses: actions/download-artifact@v8
@@ -670,7 +682,9 @@ jobs:
 
       - name: Stage release notes for the payload
         if: needs.notes.result == 'success'
-        run: cp dist/release-notes/release-notes.md PATCH_NOTES.md
+        run: |
+          cp dist/release-notes/release-notes.md PATCH_NOTES.md
+          echo "POKEPORT_RELEASE_NOTES=true" >> "$GITHUB_ENV"
 
       - name: Import signing certificate into a temporary keychain
         if: github.repository == 'bryanthaboi/gen1recomp'
@@ -738,7 +752,9 @@ jobs:
 
       - name: Stage release notes for the payload
         if: needs.notes.result == 'success'
-        run: cp dist/release-notes/release-notes.md PATCH_NOTES.md
+        run: |
+          cp dist/release-notes/release-notes.md PATCH_NOTES.md
+          echo "POKEPORT_RELEASE_NOTES=true" >> "$GITHUB_ENV"
 
       - name: Restore built love-nx runtime
         uses: actions/cache@v6
@@ -790,7 +806,9 @@ jobs:
 
       - name: Stage release notes for the payload
         if: needs.notes.result == 'success'
-        run: cp dist/release-notes/release-notes.md PATCH_NOTES.md
+        run: |
+          cp dist/release-notes/release-notes.md PATCH_NOTES.md
+          echo "POKEPORT_RELEASE_NOTES=true" >> "$GITHUB_ENV"
 
       - name: Restore pinned love-ps4 runtime
         uses: actions/cache@v6
@@ -911,7 +929,9 @@ jobs:
 
       - name: Stage release notes for the payload
         if: needs.notes.result == 'success'
-        run: cp dist/release-notes/release-notes.md PATCH_NOTES.md
+        run: |
+          cp dist/release-notes/release-notes.md PATCH_NOTES.md
+          echo "POKEPORT_RELEASE_NOTES=true" >> "$GITHUB_ENV"
 
       - name: Download the Linux arm64 ShaderFX bridge
         uses: actions/download-artifact@v8
@@ -975,7 +995,9 @@ jobs:
 
       - name: Stage release notes for the payload
         if: needs.notes.result == 'success'
-        run: cp dist/release-notes/release-notes.md PATCH_NOTES.md
+        run: |
+          cp dist/release-notes/release-notes.md PATCH_NOTES.md
+          echo "POKEPORT_RELEASE_NOTES=true" >> "$GITHUB_ENV"
 
       - name: Download the Linux arm64 ShaderFX bridge
         uses: actions/download-artifact@v8

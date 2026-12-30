@@ -1,4 +1,8 @@
 local Search = {}
+Search.MARKS = {
+  gba = { circle = 1, square = 2, triangle = 4, heart = 8 },
+  ds = { circle = 1, triangle = 2, square = 4, heart = 8, star = 16, diamond = 32 },
+}
 local FOLD = { ["É"]="e",["é"]="e",["È"]="e",["è"]="e",["Ê"]="e",["ê"]="e",
   ["À"]="a",["à"]="a",["Á"]="a",["á"]="a",["Ä"]="a",["ä"]="a",
   ["Í"]="i",["í"]="i",["Ï"]="i",["ï"]="i",["Ó"]="o",["ó"]="o",["Ö"]="o",["ö"]="o",
@@ -47,8 +51,8 @@ function Search.compile(query)
       elseif term == "shiny" then matched = d.shiny == true
       elseif term == "egg" then matched = d.egg == true
       elseif term:match("^mark:") then
-        local mark = ({ circle = 1, square = 2, triangle = 4, heart = 8 })[term:sub(6)]
-        local value = tonumber(entry.generation == 3 and entry.mon.markings or entry.markings) or 0
+        local mark = (entry.generation > 3 and Search.MARKS.ds or Search.MARKS.gba)[term:sub(6)]
+        local value = tonumber(entry.generation >= 3 and entry.mon.markings or entry.markings) or 0
         matched = mark ~= nil and math.floor(value / mark) % 2 == 1
       else
         local key, value = term:match("^(%a+):(.+)$")

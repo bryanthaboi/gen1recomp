@@ -113,15 +113,18 @@ end
 
 function OnlinePanel.readyVersions(imp)
   local out = {}
-  for _, version in ipairs(GameVersion.ORDER) do
-    if imp.ready and imp.ready[version] then out[#out + 1] = version end
+  for _, version in ipairs(GameVersion.standardOrder()) do
+    if imp.ready and imp.ready[version]
+        and require("src.import.SecretGames").shown(imp, version) then
+      out[#out + 1] = version
+    end
   end
   return out
 end
 
 function OnlinePanel.headerVersion(imp)
   local scope = type(imp) == "table" and imp.modScope or nil
-  if scope and imp.ready and imp.ready[scope] then return scope end
+  if GameVersion.isStandard(scope) and imp.ready and imp.ready[scope] then return scope end
   return nil
 end
 
@@ -136,7 +139,7 @@ function OnlinePanel.selectedVersion(imp)
     OnlinePanel.invalidate(imp)
     return st.version
   end
-  if st.version and imp.ready and imp.ready[st.version] then return st.version end
+  if GameVersion.isStandard(st.version) and imp.ready and imp.ready[st.version] then return st.version end
   local list = OnlinePanel.readyVersions(imp)
   st.version = header or list[1]
   return st.version

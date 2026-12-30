@@ -1,5 +1,6 @@
 local Merge = require("src.mods.Merge")
 local Gen2ItemEffects = require("src.core.gen2.ItemEffects")
+local DSContent = require("src.mods.DSContent")
 local Schemas = require("src.mods.Schemas")
 local Ids = require("src.mods.UnifiedIds")
 local GameVersion = require("src.core.GameVersion")
@@ -117,7 +118,7 @@ function UnifiedContent.supports(name, generation, version)
   name = canonicalName(name)
   local spec = Schemas.REGISTRIES[name]
   if not spec then return false, UNSUPPORTED .. "unknown registry" end
-  if generation ~= 1 and generation ~= 2 and generation ~= 3 then
+  if generation ~= 1 and generation ~= 2 and generation ~= 3 and generation ~= 4 and generation ~= 5 then
     return false, UNSUPPORTED .. "unknown generation"
   end
   if version ~= nil and (not GameVersion.VERSIONS[version]
@@ -128,7 +129,7 @@ function UnifiedContent.supports(name, generation, version)
     return false, UNSUPPORTED .. name .. " has no native target"
   end
   if not CORE[name] and Schemas.hasShape(spec, generation) then
-    if not PASSTHROUGH[name] then
+    if not PASSTHROUGH[name] and not (generation >= 4 and (DSContent.NAMES[name] or DSContent.OWN[name])) then
       return false, UNSUPPORTED .. name .. " has no canonical record adapter"
     end
   end
@@ -177,6 +178,7 @@ local CORE_FIELDS = { pokemon = MON_FIELDS, moves = MOVE_FIELDS, items = ITEM_FI
   trainers = TRAINER_FIELDS, encounters = ENCOUNTER_FIELDS }
 
 fieldsFor = function(name, generation)
+  if generation >= 4 and DSContent.NAMES[name] then return DSContent.fields(name, generation) end
   if CORE_FIELDS[name] then return coreFields(name, CORE_FIELDS[name], generation) end
   return Schemas.shapeFor(name, Schemas.REGISTRIES[name], generation).fields or {}
 end
@@ -1166,6 +1168,7 @@ local function accessor(loader, name, native, generation, version, mod)
     if not available then return nil, reason end
     expect(identifier(id), "registry id is required")
     id = nativeId(id)
+    if generation >= 4 and DSContent.NAMES[name] then return copy(native:get(id)) end
     if name == "encounters" then
       return Ids.record(encounterRead(id, native, generation), generation, false)
     end
@@ -1213,6 +1216,9 @@ local function accessor(loader, name, native, generation, version, mod)
     if not available then return nil, reason end
     expect(identifier(id), "registry id is required")
     finite(value)
+    if generation >= 4 and DSContent.NAMES[name] then
+      return DSContent.mutate(loader, name, mode, id, value, mod.manifest and mod.manifest.id or mod.id)
+    end
     if generation == 3 and name == "trainers" then
       local number = tonumber(id)
       if not integer(number, 0, 65535) or tostring(number) ~= id then
@@ -1221,6 +1227,7 @@ local function accessor(loader, name, native, generation, version, mod)
     end
     local registry = loader.content and loader.content[name]
     if registry and registry.frozen then error(name .. ": content is frozen after load", 0) end
+    if generation >= 4 and mode ~= "remove" then DSContent.check(loader, name, id, value) end
     id = nativeId(id)
     value = Ids.record(value, generation, true, containsSpecies, name == "pokemon")
     local old = native:get(id)

@@ -389,7 +389,10 @@ local XG_FAMILIES = {
   [2] = { gold = true, silver = true, crystal = true },
   [3] = { firered = true, leafgreen = true, emerald = true, ruby = true, sapphire = true },
 }
+XG_FAMILIES[4] = { heartgold = true, soulsilver = true }
+XG_FAMILIES[5] = { black = true, white = true }
 FakeRelay.XG_FAMILIES = XG_FAMILIES
+local XG_LEVEL_GENS = { 3, 5 }
 local XG_DEX = { [1] = { 151, 165 }, [2] = { 251, 251 }, [3] = { 386, 354 } }
 local XG_MODE = { xg_battle = "battle", xg_trade = "trade" }
 local XG_STATUS = { battle = "battling", trade = "trading" }
@@ -417,13 +420,13 @@ local function xgAvatar(raw, gen)
            gender = raw.gender == 1 and 1 or 0, version = raw.version, style = style, gen = gen }
 end
 
-local function xgCaps(raw)
+local function xgCaps(raw, level)
   if type(raw) ~= "table" then return nil end
   if type(raw.proto) ~= "number" or type(raw.policy) ~= "number" then return nil end
   local gens = {}
   for k, list in pairs(raw.gens or {}) do
     local gen = tonumber(k)
-    if not XG_FAMILIES[gen] or type(list) ~= "table" then return nil end
+    if not XG_FAMILIES[gen] or gen > XG_LEVEL_GENS[level or 1] or type(list) ~= "table" then return nil end
     local out = {}
     for _, e in ipairs(list) do
       if type(e) ~= "table" or not XG_FAMILIES[gen][e.version] or type(e.fp) ~= "string" then return nil end
@@ -470,7 +473,7 @@ function FakeRelay:plazaJoin(s, msg)
     self.wireless[s.id] = true
     return
   end
-  local xgen = not self.legacy and (msg.xgen == 1 or msg.xgen == true)
+  local xgen = not self.legacy and (msg.xgen == 2 and 2 or (msg.xgen == 1 or msg.xgen == true) and 1)
   if xgen then
     if not (math.floor(tonumber(msg.cap) or 0) >= FakeRelay.PLAZA_CAP) then
       self:to(s, { type = "upgrade_required", protocol = self.minProtocol, minBuild = nil,
@@ -480,19 +483,19 @@ function FakeRelay:plazaJoin(s, msg)
     end
     local p = msg.profile
     local engine = type(p) == "table" and tonumber(p.engine) or nil
-    if not XG_FAMILIES[engine] or not XG_FAMILIES[engine][p.version]
+    if not XG_FAMILIES[engine] or engine > XG_LEVEL_GENS[xgen] or not XG_FAMILIES[engine][p.version]
        or (engine ~= 3 and p.rulesetId ~= "union") then
       return self:joinError(s, "bad_profile")
     end
     local av = xgAvatar(msg.avatar, engine)
     if not av then return self:joinError(s, "bad_avatar") end
     if msg.caps ~= nil then
-      local caps = xgCaps(msg.caps)
+      local caps = xgCaps(msg.caps, xgen)
       if not caps then return self:joinError(s, "bad_caps") end
       s.caps = caps
     end
     s.avatar = av
-    s.xgen = true
+    s.xgen = xgen
     s.plazaProfile = copy(p)
   else
     if type(msg.profile) ~= "table" or msg.profile.engine ~= 3 then
@@ -509,7 +512,7 @@ function FakeRelay:plazaJoin(s, msg)
     s.xgen = false
     s.plazaProfile = copy(msg.profile)
   end
-  local shard = xgen and "u" or "g3"
+  local shard = xgen == 2 and "u2" or xgen and "u" or "g3"
   s.where = "union"
   local current = self:plazaInstance(s)
   if current and current.shard ~= shard then self:plazaLeave(s, "union") end
@@ -977,7 +980,7 @@ function FakeRelay:xgRulesFor(room)
     if c0.policy ~= c1.policy then return { blocked = "policy_mismatch" } end
     return { rules = { mode = "trade", gens = gens, policy = c0.policy } }
   end
-  if gens[1] == gens[2] then
+  if gens[1] == gens[2] and gens[1] <= 3 then
     if gens[1] ~= 3 and x.fps[1] ~= x.fps[2] then return { blocked = "fingerprint" } end
     return { rules = { mode = "battle", ruleset = "native", gen = gens[1], gens = gens } }
   end
@@ -1135,7 +1138,7 @@ function FakeRelay:xgRoomMsg(room, s, seat, clientSeq, inner)
     return true
   end
   if kind == "xg_caps" then
-    local caps = xgCaps(inner.caps)
+    local caps = xgCaps(inner.caps, s.xgen)
     if not caps then return self:xgNack(room, s, seat, kind, "bad", rev) or true end
     x.caps[seat + 1] = caps
     self:xgForward(room, s, seat, clientSeq, { type = "xg_caps", caps = caps })
@@ -1162,10 +1165,10 @@ function FakeRelay:xgRoomMsg(room, s, seat, clientSeq, inner)
     x.sizeReq[seat + 1] = size
     out = { type = kind, rev = rev, size = size }
   elseif kind == "xg_counter" then
-    local low = math.min(x.gens[1], x.gens[2])
+    local low = math.min(x.gens[1], x.gens[2], 3)
     local gen = smallInt(inner.gen, 1, low)
     if not gen then return self:xgNack(room, s, seat, kind, "bad", rev) or true end
-    if x.gens[1] == x.gens[2] then return self:xgNack(room, s, seat, kind, "same_gen", rev) or true end
+    if x.gens[1] == x.gens[2] and x.gens[1] <= 3 then return self:xgNack(room, s, seat, kind, "same_gen", rev) or true end
     x.counter = gen ~= low and gen or nil
     out = { type = kind, rev = rev, gen = gen }
   elseif kind == "xg_offer" then
@@ -1360,7 +1363,7 @@ function FakeRelay:handle(s, msg)
   elseif kind == "invite_reply" then
     self:handleInviteReply(s, msg)
   elseif kind == "set_caps" then
-    local caps = not self.legacy and xgCaps(msg.caps) or nil
+    local caps = not self.legacy and xgCaps(msg.caps, s.xgen) or nil
     if not self.legacy and not caps then return self:joinError(s, "bad_caps") end
     if caps then
       s.caps = caps

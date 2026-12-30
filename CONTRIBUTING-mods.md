@@ -25,8 +25,17 @@ python3 tools/modkit.py scaffold my_mod --profile content
 scaffold refuses to overwrite an existing directory, and prints the next
 commands.
 
-Or copy the gallery entry closest to your intent -- that is what the gallery
-is for:
+For HeartGold, SoulSilver and Black, start with the API 3 event example.
+
+```sh
+python3 tools/modkit.py scaffold my_journal --api 3 --games heartgold,soulsilver,black
+python3 tools/modkit.py validate mods/my_journal --base fixture --strict
+```
+
+Check the [DS capability matrix](docs/mod-api-ds.md) before choosing hooks.
+Test their effects in each game using the [combined build](docs/johto-unova.md).
+
+You can also copy a gallery example.
 
 | You want to... | Copy |
 |---|---|
@@ -36,6 +45,7 @@ is for:
 | add a quest, NPC or dialogue | `mods/examples/example_lost_parcel` |
 | change how battles work | `mods/examples/example_weather` |
 | add a screen or a tool | `mods/examples/example_dexnav` |
+| add a DS step counter | [DS Step Journal](mods/examples/example_ds_journal/) |
 | build a whole new game | `mods/examples/example_mini_conversion` |
 
 ### 2. What the PR must contain
@@ -47,9 +57,10 @@ is for:
    python3 tools/modkit.py lint mods/examples/<id>
    ```
 
-   `validate` drives the *real* loader headlessly, so a mod that passes
-   here does not surface load errors in game. `--base imported` folds
-   against the full vanilla id space; without it, rules that can only be
+   `validate` and `pack` run the loader headlessly. Each declared DS game
+   gets a separate entry check without a ROM. Live callbacks still need
+   gameplay tests. Use `--base imported` for the full Red data set.
+   Without it, rules that can only be
    decided against real Red content (`MK103`, the patch-target check) are
    reported as skipped rather than guessed at.
 
@@ -151,22 +162,19 @@ LAN-style battle or trade on it, hello and fingerprint check intact (see
 
 ### 4. `games` (and the legacy `gen2compat`)
 
-Pokemon Gold, Silver and Crystal are Gen 2, and they run their own battle
-engine, overworld, script VM and save format. The mod API is shared across both
-generations (same hook names, same event names, same registry names) but Gen 2
-cannot serve all of it yet, so it is opt-in. Say which games the mod is for:
+List the games you have tested in the manifest. For example, a mod for
+Red through Crystal can use the first two generation names.
 
 ```json
 "games": ["gen1", "gen2"]
 ```
 
-Each entry is a version id (`"red"`, `"blue"`, `"yellow"`, `"gold"`,
-`"silver"`, `"crystal"`), a generation (`"gen1"`, `"gen2"`) or `"all"`;
-`src/mods/ModTargets.lua` resolves them off `GameVersion.ORDER` so nothing
-restates the game list, which is why `"gen2"` covers Crystal as well as Gold
-and Silver. `python3 tools/modkit.py scaffold my_mod --games gen1,gen2` writes
-the key for you. The mod still installs to one directory, `mods/<id>/`, shared
-by every game -- targeting is declared, never filed.
+Each entry can name a version such as `"red"`, a generation such as
+`"gen2"`, or a Gen 3 family. `"all"` covers Gen 1–3 only. HeartGold,
+SoulSilver and Black require `"api": 3` and explicit targets. Use `"heartgold"`
+or `"soulsilver"` for one of them, `"gen4"` for both, and `"black"` or `"gen5"`
+for Black. All games
+share the same installation directory, `mods/<id>/`.
 
 Absent means Gen 1 only, which is what every mod written before the key existed
 was tested as. `"gen2compat": true` is the legacy spelling, still accepted and
@@ -176,16 +184,9 @@ all: the manager lists it as `ENABLED (NOT THIS GAME)` and says why, because a
 mod that half-applies reads as a broken mod. Claim Gen 2 once you have actually
 run your mod on Gold, Silver or Crystal.
 
-Every token is enforced, per game: the loader gates on the same
-`ModTargets.supports` answer both mod surfaces draw, so `"games": ["blue"]`
-really does not load on Red and the skip line is the launcher's line, `For
-Blue, not Red`, and `"games": ["gold"]` alone does not load on Red either. A
-manifest with neither key still covers every Gen 1 game, so nothing written
-before the key existed changes behavior; list both generations or say `"all"`
-when you mean everywhere. For a newly installed mod with no saved per-game
-choice, the launcher's checkboxes default to enabled only for the games this
-list covers (plus any game the player has forced with TRY HERE ANYWAY);
-existing explicit enable/disable choices are unchanged.
+The loader and launcher use `ModTargets.supports` for each game. Players
+can enable or disable a mod separately for each supported game in **Mods**.
+Experimental mods start disabled.
 
 Gen 3 is FireRed, LeafGreen, Ruby, Sapphire and Emerald, and `"gen3"` covers
 all five. That includes Ruby, Sapphire and Emerald on purpose: a manifest that
@@ -269,12 +270,10 @@ not run here (For Blue, not Red)`). It is reported as a skip, not as a failure,
 and neither mod lands on the boot error list, but the mod does not run, so
 every hard dependency has to cover the same games.
 
-**The player can override you.** The claim is yours, and a mod written before
-the key existed can never carry one, so the manager's detail pane offers
-`TRY HERE ANYWAY` for any mod that does not claim the game being played. It
-persists per game in `options.modsGen2[id][version]` and takes effect on the
-next boot; forcing a mod onto Red does not force it onto Gold. A forced mod
-loads normally and keeps a note saying its author never verified it here.
+**Players can override targets in Gen 1–3.** The manager offers
+`TRY HERE ANYWAY` for a mod that omits the current game. The choice lives
+in `options.modsGen2[id][version]` and takes effect on the next boot.
+Both DS games ignore compatibility overrides, including old saved flags.
 
 **Prefer the API on Gold, but the Gen 1 names still work.** Gen 2 is a
 parallel module tree behind `src/core/Game2.lua`. In new code take the live

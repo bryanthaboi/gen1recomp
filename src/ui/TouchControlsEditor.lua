@@ -99,6 +99,8 @@ function Editor.load(opts)
       hotbar = optsTbl.hotbar,
       generation = 3,
     }
+  elseif gen == 4 or gen == 5 then
+    applied = require("src.core.game4.Preferences").touchControls(optsTbl,gen)
   else
     applied = {
       touchControls = optsTbl.touchControls,
@@ -182,7 +184,7 @@ local function persist()
     local flat = type(opts.touchControls) == "table" and opts.touchControls or {}
     flat.enabled, flat.skin = cfg.enabled, cfg.skin
     opts.touchControls = flat
-    local home = gen == 2 and "gold" or "game3"
+    local home = gen == 2 and "gold" or "game"..gen
     opts[home] = type(opts[home]) == "table" and opts[home] or {}
     opts[home].touchControls = { layouts = cfg.layouts }
   end

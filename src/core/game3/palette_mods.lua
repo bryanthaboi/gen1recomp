@@ -110,6 +110,20 @@ function PaletteMods.recolourRgba(rgba, ramp)
   return table.concat(out) .. rgba:sub(n * 4 + 1)
 end
 
+function PaletteMods.recolourColours(colours, ramp)
+  local lo, hi = 255, 0
+  for i = 2, #colours do
+    local l = luma(colours[i].r, colours[i].g, colours[i].b)
+    lo, hi = math.min(lo, l), math.max(hi, l)
+  end
+  local map, out = mapper(ramp, lo, hi), { colours[1] }
+  for i = 2, #colours do
+    local r, g, b = map(colours[i].r, colours[i].g, colours[i].b)
+    out[i] = { r = r, g = g, b = b, a = colours[i].a }
+  end
+  return out
+end
+
 local function to8(v)
   v = math.floor((tonumber(v) or 0) * 255 + 0.5)
   if v < 0 then return 0 end

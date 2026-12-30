@@ -14,6 +14,8 @@ local AssetTransform = require("src.mods.AssetTransform")
 local Manifest = require("src.mods.Manifest")
 local Merge = require("src.mods.Merge")
 local ModTargets = require("src.mods.ModTargets")
+local UnifiedBattle = require("src.mods.UnifiedBattle")
+local UnifiedWorld = require("src.mods.UnifiedWorld")
 local Registry = require("src.mods.Registry")
 local SafePath = require("src.mods.SafePath")
 local Sandbox = require("src.mods.Sandbox")
@@ -128,11 +130,24 @@ local GEN1_ONLY_MODULES = {
 }
 
 local function moduleGeneration(name)
+  -- Lua accepts both dotted names and paths for the same module.
+  name = name:gsub("[/\\]", "."):gsub("^%.+", ""):gsub("%.+", ".")
+  if GEN1_ONLY_MODULES[name] or name == "src.battle.BattleAPI"
+      or name:find("^src%.[%w_]+%.gen1%.") then
+    return 1
+  end
   if name:find("^src%.[%w_]+%.gen2%.") or name == "src.core.Game2" then
     return 2
   end
   if name:find("^src%.[%w_]+%.game3%.") or name == "src.core.Game3" then
     return 3
+  end
+  if name:find("^src%.[%w_]+%.game4%.") or name:find("^src%.[%w_]+%.gen4%.")
+      or name == "src.core.Game4" then
+    return 4
+  end
+  if name:find("^src%.[%w_]+%.game5%.") or name:find("^src%.[%w_]+%.gen5%.") then
+    return 5
   end
   return nil
 end
@@ -140,9 +155,15 @@ end
 local function crossGenerationDenial(name, generation)
   if type(name) ~= "string" then return nil end
   local owner = moduleGeneration(name)
+  generation = generation or GameVersion.generation()
   if owner == nil or owner == generation then return nil end
-  if owner == 2 and generation ~= 1 and generation ~= 3 then return nil end
-  if owner == 3 and generation ~= 1 and generation ~= 2 then return nil end
+  -- Gold and the GBA games already serve Gen 1 names through their
+  -- compatibility layers. The DS games have no such adapters.
+  if owner == 1 and (generation == 2 or generation == 3) then return nil end
+  if generation == 4 or generation == 5 then
+    return ("%s is a Gen %d engine module and this is a Gen %d game. "
+      .. "Use mod.game for the active game"):format(name, owner, generation)
+  end
   return ("%s is a Gen %d engine module and this is a Gen %d game; the structs "
     .. "it reads and writes are not this game's, so anything it stores lands "
     .. "on the save in the wrong shape. Take the game from mod.game and the "
@@ -402,6 +423,7 @@ end
 -- tripwire on for tests that cannot set the environment.
 function Loader.new(opts)
   local dev = opts and opts.dev
+  local version = opts and opts.version
   if dev == nil then
     dev = os.getenv("POKEPORT_DEV") == "1" or _G.POKEPORT_DEV_MODE == true
   end
@@ -415,12 +437,11 @@ function Loader.new(opts)
     cart = opts and opts.cart or nil,
     dev = dev == true,
     safeMode = false,
-    -- Which generation this boot is (1 or 2).  Fixed at construction: the
-    -- active version is set once in main.lua's bootGame before anything
-    -- builds a loader, and a run never changes generation underneath one.
-    -- opts.generation is the test seam.
-    generation = (opts and opts.generation) or GameVersion.generation(),
-    version = (opts and opts.version) or nil,
+    -- Keep an injected version and its generation together even when the
+    -- process-wide version still belongs to another game.
+    generation = (opts and opts.generation)
+      or GameVersion.generation(GameVersion.VERSIONS[version] and version),
+    version = version,
   }, Loader)
   assert(self.fs, "Loader.new requires opts.fs when love is unavailable")
   if not self.version then self.version = self:_targetVersion() end
@@ -440,9 +461,10 @@ function Loader.new(opts)
   return self
 end
 
--- The game this boot is, or nil when a harness injected a generation the
--- running version disagrees with (only the generation can be trusted then).
+-- Prefer this boot's version. Only a generation-only harness needs to
+-- infer it, and only when the running game belongs to that generation.
 function Loader:_targetVersion()
+  if self.version then return self.version end
   local version = GameVersion.get and GameVersion.get()
   if not (version and GameVersion.VERSIONS[version]) then return nil end
   if GameVersion.generation(version) ~= self.generation then return nil end
@@ -485,9 +507,12 @@ function Loader:_loadState()
   -- the player's target override, resolved for THIS game: forcing a mod onto
   -- Gold never changes whether it runs on Red (SaveData.modForced)
   self.gen2Forced = {}
-  for id in pairs(options.modsGen2 or {}) do
-    if SaveData.modForced(options, id, self:_targetVersion(), self.generation) then
-      self.gen2Forced[id] = true
+  local version = self:_targetVersion()
+  if ModTargets.canForce(version, self.generation) then
+    for id in pairs(options.modsGen2 or {}) do
+      if SaveData.modForced(options, id, version, self.generation) then
+        self.gen2Forced[id] = true
+      end
     end
   end
   -- mod.options reads through this; M11 owns writing it back
@@ -521,6 +546,7 @@ function Loader:_saveState()
   options.mods = options.mods or {}
   local scope = self:_enableScope()
   local version = self:_targetVersion()
+  local canForce = version and ModTargets.canForce(version, self.generation)
   for id in pairs(self.mods) do
     -- a switch the cart owns is answered in the cart's scope by setEnabled,
     -- so it never rewrites what the base game runs
@@ -530,7 +556,9 @@ function Loader:_saveState()
     -- only the games this boot can answer for: another version's overrides
     -- are not this run's to rewrite.  With no version (an injected-generation
     -- harness) the override stays in memory for this boot only.
-    SaveData.setModForced(options, id, self.gen2Forced[id] == true, version)
+    if canForce then
+      SaveData.setModForced(options, id, self.gen2Forced[id] == true, version)
+    end
   end
   SaveData.saveOptions(options, self.fs)
 end
@@ -544,10 +572,15 @@ function Loader:_writeOptionSchemas()
   local fs = SaveData.persistenceFs(self.fs)
   if not (fs and fs.write) then return end
 
-  local mods = {}
+  local ds = ModTargets.isDsHost(self.version)
+  local mods, runtime = {}, {}
   for id, mod in pairs(self.mods) do
     if mod.enabled and not mod.failed then
       local schema = self.optionSchemas[id]
+      if ds and schema and mod.state == "loaded" and mod.manifest.api == 3
+          and not mod.manifest.options_schema then
+        runtime[id] = { version = mod.manifest.version, rows = schema }
+      end
       -- Keep the legacy manifest options_schema path visible to native
       -- consumers too. ManagerState loads this same data-only chunk on
       -- demand; using it here means older mods do not need to migrate to
@@ -567,25 +600,29 @@ function Loader:_writeOptionSchemas()
     end
   end
 
-  -- Do not create storage on a fresh mod-free boot, but do overwrite an old
-  -- snapshot when the current boot has no schemas so disabled/failed mods do
-  -- not leave stale native settings rows behind.
-  if next(mods) == nil
-      and not (fs.getInfo and fs.getInfo(OPTION_SCHEMAS_FILENAME)) then
-    return
+  local function write(path, entries, game)
+    -- Clear stale rows after a failed or disabled mod, without creating
+    -- storage on a fresh mod-free boot.
+    if not next(entries) and not (fs.getInfo and fs.getInfo(path)) then return end
+    local ok, encoded = pcall(Json.encode, {
+      schema_version = OPTION_SCHEMAS_VERSION, mods = entries, game = game,
+    })
+    if not ok then
+      Logger.warn("mod option schema export: failed to encode: %s", tostring(encoded))
+      return
+    end
+    local written, err = fs.write(path, encoded)
+    if not written then
+      Logger.warn("mod option schema export: failed to write: %s", tostring(err))
+    end
   end
 
-  local ok, encoded = pcall(Json.encode, {
-    schema_version = OPTION_SCHEMAS_VERSION,
-    mods = mods,
-  })
-  if not ok then
-    Logger.warn("mod option schema export: failed to encode: %s", tostring(encoded))
-    return
-  end
-  local written, err = fs.write(OPTION_SCHEMAS_FILENAME, encoded)
-  if not written then
-    Logger.warn("mod option schema export: failed to write: %s", tostring(err))
+  -- Preserve the native snapshot exactly. The DS launcher also needs the
+  -- last successful definitions for each game across intervening boots.
+  write(OPTION_SCHEMAS_FILENAME, mods)
+  if ds and not self.safeMode then
+    local ok, err = pcall(write, "mod_option_schemas_" .. self.version .. ".json", runtime, self.version)
+    if not ok then Logger.warn("DS option schema export failed: %s", tostring(err)) end
   end
 end
 
@@ -608,6 +645,7 @@ end
 function Loader:setGen2Forced(id, forced)
   if self.safeMode then return false, false end
   if not self.mods[id] then return false, false end
+  if not ModTargets.canForce(self:_targetVersion(), self.generation) then return false, false end
   self.gen2Forced[id] = forced or nil
   self:_saveState()
   local persisted = self:_targetVersion() ~= nil and self.fs.write ~= nil
@@ -947,13 +985,14 @@ function Loader:_gateGeneration()
   local version = self:_targetVersion()
   for _, id in ipairs(orderedIds(self.mods, isActive)) do
     local mod = self.mods[id]
-    if ModTargets.supports(mod.manifest, version, self.generation) then
-      -- nothing to say: the author claimed this game
-    elseif self.gen2Forced[id] then
-      mod.forcedGen2 = true
-      mod.skipReason = ("forced onto this Gen %d game; not verified by its author")
-        :format(self.generation)
-      Logger.warn("mod %s: %s", id, mod.skipReason)
+    local forced = self.gen2Forced[id]
+    if ModTargets.runsHere(mod.manifest, version, self.generation, forced) then
+      if forced and not ModTargets.supports(mod.manifest, version, self.generation) then
+        mod.forcedGen2 = true
+        mod.skipReason = ("forced onto this Gen %d game; not verified by its author")
+          :format(self.generation)
+        Logger.warn("mod %s: %s", id, mod.skipReason)
+      end
     elseif self.generation == 2 and not mod.manifest.gen2compat then
       -- the whole-generation miss keeps its own wording: gen2compat is the
       -- field the author has to add, so the skip line names it
@@ -1382,6 +1421,16 @@ local GB_BUTTONS = {
   up = true, down = true, left = true, right = true,
   a = true, b = true, start = true, select = true,
 }
+local LATER_BUTTONS = { l = 3, r = 3, x = 4, y = 4 }
+
+local function checkButton(btn, generation)
+  local since = LATER_BUTTONS[btn]
+  if since then
+    assert(generation >= since, "this game has no " .. btn:upper() .. " button")
+  else
+    assert(GB_BUTTONS[btn], "unknown GB button: " .. tostring(btn))
+  end
+end
 
 -- per-mod mod.input ledger (#807): seq numbers this mod's Input sources,
 -- tokens maps each opaque press token to what release must undo.  Living
@@ -1423,6 +1472,11 @@ local GEN3_API_BY_ENGINE = { game3 = GEN3_API.firered }
 local GEN3_API_DEFAULT = GEN3_API.firered
 
 function Loader.apiModule(kind, generation, version)
+  generation = generation or GameVersion.generation(version)
+  if generation == 4 or generation == 5 then
+    if kind == "world" then return UnifiedWorld.moduleFor(generation) end
+    if kind == "battle" then return UnifiedBattle.moduleFor(generation) end
+  end
   if generation == 3 then
     local row = type(version) == "string"
       and (GEN3_API[version] or (GameVersion.VERSIONS[version]
@@ -1432,7 +1486,10 @@ function Loader.apiModule(kind, generation, version)
   if generation == 2 then
     return kind == "battle" and "src.battle.gen2.BattleAPI" or "src.world.gen2.WorldAPI"
   end
-  return kind == "battle" and "src.battle.BattleAPI" or "src.world.WorldAPI"
+  if generation == 1 then
+    return kind == "battle" and "src.battle.BattleAPI" or "src.world.WorldAPI"
+  end
+  return nil, ("mod.%s has no Gen %d adapter"):format(kind, generation)
 end
 
 function Loader:_api(mod)
@@ -1497,7 +1554,7 @@ function Loader:_api(mod)
       tap = function(_, game, btn)
         local input = game and game.input
         assert(input, "mod.input needs the live game (see game.ready)")
-        assert(GB_BUTTONS[btn], "unknown GB button: " .. tostring(btn))
+        checkButton(btn, loader.generation)
         local bucket = loader:_modInput(modId)
         bucket.seq = bucket.seq + 1
         local source = "mod:" .. modId .. ":" .. bucket.seq
@@ -1507,7 +1564,7 @@ function Loader:_api(mod)
       press = function(_, game, btn)
         local input = game and game.input
         assert(input, "mod.input needs the live game (see game.ready)")
-        assert(GB_BUTTONS[btn], "unknown GB button: " .. tostring(btn))
+        checkButton(btn, loader.generation)
         local bucket = loader:_modInput(modId)
         bucket.seq = bucket.seq + 1
         local source = "mod:" .. modId .. ":" .. bucket.seq
@@ -1762,10 +1819,6 @@ function Loader:_api(mod)
       "API 3 content service unavailable")
     local UnifiedCallbacks = assert(engineRequire("src.mods.UnifiedCallbacks"),
       "API 3 callback service unavailable")
-    local UnifiedWorld = assert(engineRequire("src.mods.UnifiedWorld"),
-      "API 3 world service unavailable")
-    local UnifiedBattle = assert(engineRequire("src.mods.UnifiedBattle"),
-      "API 3 battle service unavailable")
     api.content = UnifiedContent.new(loader, mod, api.content)
     local openDataset = api.datasets.open
     local function trustedDataset(fn, ...)
@@ -1809,13 +1862,20 @@ function Loader:_api(mod)
     local function gameProvider() return loader:_game() end
     api.world = UnifiedWorld.new(gameProvider, loader.generation, loader.version,
       modId, engineRequire)
-    api.battle = UnifiedBattle.new(gameProvider, loader.generation, loader.version,
-      engineRequire)
+    -- Expose a battle handle only when it has a native adapter. Otherwise
+    -- access uses the same named refusal as the legacy API below.
+    local battlePath = Loader.apiModule("battle", loader.generation, loader.version)
+    if battlePath then
+      api.battle = UnifiedBattle.new(gameProvider, loader.generation, loader.version,
+        engineRequire)
+    end
     function api:supports(surface, name)
       if surface == "content" then
         return UnifiedContent.supports(name, loader.generation, loader.version)
       elseif surface == "world" then
-        return UnifiedWorld.supports(name, loader.generation, loader.version)
+        return UnifiedWorld.supports(name, loader.generation, loader.version, engineRequire)
+      elseif surface == "battle" then
+        return UnifiedBattle.supports(name, loader.generation)
       elseif surface == "hooks" or surface == "events" then
         return UnifiedCallbacks.supports(surface, name, loader.generation, loader.version)
       end
@@ -1893,22 +1953,22 @@ function Loader:_api(mod)
     -- entry chunk runs.  This is what a mod should hold instead of requiring
     -- src.core.Game, which under Gold hands back a table nothing instantiated.
     if key == "game" then return loader:_game() end
+    if key ~= "world" and key ~= "battle" then return nil end
+    local path, reason = Loader.apiModule(key, loader.generation, loader.version)
+    if not path then error(("[%s] %s"):format(modId, reason), 2) end
     local game = loader:_game()
     if key == "battle" then
       if battle then return battle end
-      local module = game and engineRequire(Loader.apiModule(
-        "battle", loader.generation, loader.version))
+      local module = game and engineRequire(path)
       if not module then return nil end
       battle = module.new(game)
       return battle
     end
-    if key ~= "world" then return nil end
     if world then return world end
     -- one facade name, one arm per generation: Gold's world is not a stack
     -- state and its flags are a bitfield, so the resolution differs even
     -- where the method set does not (src/world/gen2/WorldAPI.lua)
-    local module = game and engineRequire(Loader.apiModule(
-      "world", loader.generation, loader.version))
+    local module = game and engineRequire(path)
     if not module then return nil end
     world = module.new(game, modId)
     return world
@@ -2029,7 +2089,8 @@ function Loader:_validateScripts()
   local MapScripts = engineRequire("src.script.MapScripts")
   if not MapScripts then return end
   local commands = self.content.commands
-  local function lookup(verb) return commands:get(verb) ~= nil end
+  local native = self.generation >= 4 and engineRequire("src.mods.DSScripts")
+  local function lookup(verb) return native and native.knows(verb) or commands:get(verb) ~= nil end
   local failed = false
   for mapId in pairs(registry.ops) do
     local chain = registry:chain(mapId)

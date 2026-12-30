@@ -337,24 +337,13 @@ ensure_manifests() {
 pack_game_love() {
   say "packing game.love for love-ios resources"
   mkdir -p "$RESOURCES_DIR"
-  rm -f "$LOVE_FILE"
-  # Same payload as scripts/build.sh / build_android.sh: game sources plus
-  # tools/save-editor, which the launcher's Edit button opens in-process.
-  # Deliberately NO fused mods: a mod inside game.love sits in the
-  # read-only app bundle, so the mod manager's Delete can't remove it and
-  # it reappears every launch.  Mods install as .zips at runtime instead
-  # (launcher -> MODS -> Import mod .zip), the same lifecycle as every
-  # other platform.
-  # The launcher UI kit lives at src/ui/kit (inside src/, packed wholesale);
-  # the vendored libs/flexlove tree it replaced is gone.
-  # shellcheck disable=SC2086  # MANIFESTS is a deliberate word list
-  (cd "$ROOT" && zip -q -9 -r "$LOVE_FILE" \
-    main.lua conf.lua src data assets tools/save-editor \
-    $MANIFESTS \
-    -x '*.DS_Store' -x '*/.git/*' -x '*/.DS_Store' -x '*.psd' \
-    -x 'data/generated/*' -x 'assets/generated/*')
-  if [ -f "$ROOT/PATCH_NOTES.md" ]; then
-    (cd "$ROOT" && zip -q "$LOVE_FILE" PATCH_NOTES.md)
+  if [ -n "${PACKED_GAME_LOVE:-}" ]; then
+    python3 "$ROOT/scripts/ds_lua_package.py" --verify "$PACKED_GAME_LOVE"
+    cp "$PACKED_GAME_LOVE" "$LOVE_FILE"
+  else
+    local pack_args=(--output "$LOVE_FILE" --listing "$ROOT/.bazinga/work/ios-listing.txt")
+    if [ -n "$VERSION" ]; then pack_args+=(--version "$VERSION"); fi
+    bash "$ROOT/scripts/pack_love.sh" "${pack_args[@]}"
   fi
   # NOTE: grep -q here would race pipefail: it exits on first match, unzip
   # dies of SIGPIPE (141), and the pipeline "fails" nondeterministically.
@@ -382,25 +371,6 @@ pack_game_love() {
       || fail "game.love is missing $required"
   done
   say "game.love: $(du -h "$LOVE_FILE" | cut -f1) -> $LOVE_FILE"
-
-  if printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-    say "stamping engine version $VERSION into game.love"
-    local stamp_dir
-    stamp_dir="$(mktemp -d)"
-    mkdir -p "$stamp_dir/src/core"
-    sed -E "s/(engine[[:space:]]*=[[:space:]]*\")([^\"]*)(\")/\1$VERSION\3/" \
-      "$ROOT/src/core/Version.lua" > "$stamp_dir/src/core/Version.lua"
-    (cd "$stamp_dir" && zip -q "$LOVE_FILE" src/core/Version.lua)
-    local version_re
-    version_re="$(printf '%s' "$VERSION" | sed 's/\./\\./g')"
-    unzip -p "$LOVE_FILE" src/core/Version.lua \
-      | grep -Eq "engine[[:space:]]*=[[:space:]]*\"$version_re\"" \
-      || fail "version stamp failed: game.love does not report engine $VERSION"
-    rm -rf "$stamp_dir"
-    say "stamped engine version: $VERSION"
-  else
-    say "no X.Y.Z --version,  shipping default engine (no stamp)"
-  fi
 }
 
 # Ensure game.love is in the love-ios Copy Bundle Resources phase (idempotent).

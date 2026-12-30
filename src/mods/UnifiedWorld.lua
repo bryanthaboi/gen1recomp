@@ -9,10 +9,23 @@ UnifiedWorld.METHODS = {
   "npc", "queueScript", "startWildBattle", "invalidateMap",
 }
 
-local METHOD_SET = {}
-for _, name in ipairs(UnifiedWorld.METHODS) do METHOD_SET[name] = true end
+-- DS games only.
+UnifiedWorld.DS_METHODS = { "describe", "bag", "useItem", "picture", "townMap", "isBusy",
+  "gear", "openGear", "tuneRadio", "clock", "weeklyEvents", "dayCare", "canStep" }
+UnifiedWorld.ALL = {}
+
+local METHOD_SET, DS_ONLY = {}, {}
+for _, name in ipairs(UnifiedWorld.METHODS) do
+  METHOD_SET[name] = true
+  UnifiedWorld.ALL[#UnifiedWorld.ALL + 1] = name
+end
+for _, name in ipairs(UnifiedWorld.DS_METHODS) do
+  METHOD_SET[name], DS_ONLY[name] = true, "only on HeartGold, SoulSilver, Black and White"
+  UnifiedWorld.ALL[#UnifiedWorld.ALL + 1] = name
+end
 local MODULES = {
   "src.world.WorldAPI", "src.world.gen2.WorldAPI", "src.world.game3.WorldAPI",
+  "src.world.game4.WorldAPI", "src.world.game5.WorldAPI",
 }
 local DIRS = { up = true, down = true, left = true, right = true }
 local SCRIPT_CANCEL = setmetatable({}, { __mode = "k" })
@@ -47,9 +60,56 @@ local function copy(value, seen)
   return out
 end
 
-function UnifiedWorld.supports(name, generation, version)
+function UnifiedWorld.moduleFor(generation) return MODULES[generation] end
+
+-- A mod's own flags are named "mod:key" or "mod.<its id>.key". Returns the key,
+-- nil for the name of a native flag, or nil and what is wrong.
+function UnifiedWorld.modFlagKey(name, modId)
+  if type(name) ~= "string" then return nil end
+  local key = name:match("^mod:(.+)$")
+  if not key and name:sub(1, 4) == "mod." then
+    local prefix = "mod." .. tostring(modId) .. "."
+    if name:sub(1, #prefix) ~= prefix then return nil, "foreign mod flag" end
+    key = name:sub(#prefix + 1)
+  end
+  if key and not (identifier(key) and identifier(modId)) then
+    return nil, "invalid mod flag"
+  end
+  return key
+end
+
+-- Reads a mod's own flag, or writes it when value is a boolean.
+function UnifiedWorld.modFlag(save, modId, key, value, emit)
+  if save.modData ~= nil and type(save.modData) ~= "table" then
+    return nil, "invalid mod save store"
+  end
+  local bucket = save.modData and save.modData[modId]
+  if bucket ~= nil and type(bucket) ~= "table" then return nil, "invalid mod save store" end
+  local flags = bucket and bucket.worldFlags
+  if flags ~= nil and type(flags) ~= "table" then return nil, "invalid mod flag store" end
+  local before = flags ~= nil and flags[key] == true
+  if value == nil then return before end
+  save.modData = save.modData or {}
+  bucket = bucket or {}
+  save.modData[modId] = bucket
+  flags = flags or {}
+  bucket.worldFlags = flags
+  flags[key] = value or nil
+  if emit and before ~= value then
+    emit("flag.changed", { name = "mod." .. modId .. "." .. key, value = value })
+  end
+  return true
+end
+
+function UnifiedWorld.supports(name, generation, version, engineRequire)
   if not METHOD_SET[name] then return false, "unknown world method" end
   if not MODULES[generation] then return false, "unsupported generation" end
+  if generation == 4 or generation == 5 then
+    -- This is a public capability query, not a mod requiring engine internals.
+    local adapter = (engineRequire or require)(MODULES[generation])
+    return adapter.supports(name)
+  end
+  if DS_ONLY[name] then return false, DS_ONLY[name] end
   return true
 end
 
@@ -61,6 +121,8 @@ end
 
 function UnifiedWorld.new(gameProvider, generation, version, modId, engineRequire)
   local req = engineRequire or require
+  -- DS adapters already answer in the portable shape.
+  if generation == 4 or generation == 5 then return req(MODULES[generation]).new(gameProvider, modId) end
   local Ids = req("src.mods.UnifiedIds")
   local facade = {}
   local queueFn
@@ -297,20 +359,9 @@ function UnifiedWorld.new(gameProvider, generation, version, modId, engineRequir
   end
 
   local function flagId(name, game)
-    if type(name) == "string" then
-      local key = name:match("^mod:(.+)$")
-      if not key and name:sub(1, 4) == "mod." then
-        local prefix = "mod." .. tostring(modId) .. "."
-        if name:sub(1, #prefix) ~= prefix then return nil, "foreign mod flag" end
-        key = name:sub(#prefix + 1)
-      end
-      if key then
-        if not identifier(key) or not identifier(modId) then
-          return nil, "invalid mod flag"
-        end
-        return key, "mod"
-      end
-    end
+    local key, problem = UnifiedWorld.modFlagKey(name, modId)
+    if problem then return nil, problem end
+    if key then return key, "mod" end
     if generation == 1 then
       local suffix = version == "yellow" and "_yellow" or ""
       local names = req("src.save_convert.data.event_flags" .. suffix).byBit
@@ -349,26 +400,8 @@ function UnifiedWorld.new(gameProvider, generation, version, modId, engineRequir
     local save = saveOf(game)
     if not save then return nil, "no save" end
     if kind == "mod" then
-      if save.modData ~= nil and type(save.modData) ~= "table" then
-        return nil, "invalid mod save store"
-      end
-      local bucket = save.modData and save.modData[modId]
-      if bucket ~= nil and type(bucket) ~= "table" then return nil, "invalid mod save store" end
-      local flags = bucket and bucket.worldFlags
-      if flags ~= nil and type(flags) ~= "table" then return nil, "invalid mod flag store" end
-      if not write then return flags ~= nil and flags[id] == true end
-      local before = flags ~= nil and flags[id] == true
-      save.modData = save.modData or {}
-      bucket = bucket or {}
-      save.modData[modId] = bucket
-      flags = flags or {}
-      bucket.worldFlags = flags
-      flags[id] = value or nil
-      if before ~= value then
-        req("src.mods.Runtime").emit("flag.changed",
-          { name = "mod." .. modId .. "." .. id, value = value })
-      end
-      return true
+      if not write then value = nil end
+      return UnifiedWorld.modFlag(save, modId, id, value, req("src.mods.Runtime").emit)
     end
     if write then return api:setFlag(id, value) end
     local result, err = api:getFlag(id)
@@ -675,6 +708,9 @@ function UnifiedWorld.new(gameProvider, generation, version, modId, engineRequir
         end
       end
       return handle
+    elseif name == "mapOverview" and generation < 4 and a ~= nil then
+      local here = api:current()
+      if not here or here.mapId ~= a then return nil, "only the map the player is on" end
     elseif name == "canReorderParty" then
       local ok = ready(game, api)
       return ok ~= nil and #partyOf(game) > 1
@@ -702,6 +738,9 @@ function UnifiedWorld.new(gameProvider, generation, version, modId, engineRequir
       if not ok then return nil, "world operation failed: " .. tostring(result) end
       return result, detail
     end
+  end
+  for name, reason in pairs(DS_ONLY) do
+    facade[name] = function() return nil, name .. " is " .. reason end
   end
   return facade
 end

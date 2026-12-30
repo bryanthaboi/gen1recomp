@@ -22,6 +22,8 @@ Policy.GEN_LIMITS = {
   [1] = { dexMax = 151, moveMax = 165 },
   [2] = { dexMax = 251, moveMax = 251 },
   [3] = { dexMax = 386, moveMax = 354 },
+  [4] = { dexMax = 493, moveMax = 467 },
+  [5] = { dexMax = 649, moveMax = 559 },
 }
 
 Policy.STAT_ORDER = { "hp", "atk", "def", "spe", "spa", "spd" }
@@ -40,6 +42,8 @@ Policy.MAX_MOVES = 4
 Policy.GEN2_BASE_HAPPINESS = 70
 -- include/constants/region_map_sections.h:228
 Policy.METLOC_IN_GAME_TRADE = 0xFE
+-- include/constants/map_sections.h:241
+Policy.METLOC_DS_LINK_TRADE = 2001
 -- include/constants/items.h:13
 Policy.ITEM_POKE_BALL = 4
 -- include/constants/global.h:8
@@ -122,7 +126,7 @@ Policy.TRADE = {
   { field = "ribbons", rule = "kept Gen 3 -> Gen 3, else lost" },
   { field = "contest", rule = "kept Gen 3 -> Gen 3, else lost" },
   { field = "egg", rule = "refused" },
-  { field = "mail", rule = "refused" },
+  { field = "mail", rule = "kept between two DS games of one generation, else refused" },
   { field = "hp", rule = "full" },
   { field = "status", rule = "clear" },
   { field = "evolution", rule = "not run here; the destination game applies its own trade evolution after receipt" },

@@ -258,7 +258,7 @@ function Model:rebuildRules()
   self.rentalRev = self.rentalRev + 1
   local target = self:target()
   if not target or target.ruleset == "native" or type(self.data) ~= "table" then return end
-  if self.data.generation == target.gen and self.data.generation <= 2 then
+  if self.data.generation == target.gen and self.data.generation <= 2 or self.data.generation > 3 and target.gen == 3 then
     local Table = require("src.battle.g3u.Table")
     for _, row in ipairs(Table.unsupportedMoves(self.data)) do self.unsupported[#self.unsupported + 1] = row.id end
   end

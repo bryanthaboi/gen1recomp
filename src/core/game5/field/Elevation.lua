@@ -1,0 +1,80 @@
+-- Overlay 21 +0x495c4: ground height from a tile's normal and plane.
+-- Heights are in field units, 16 to a tile.
+local Binary=require("src.import.gen5.Binary")
+local Elevation={archive="terrain_tables"}
+local floor=math.floor
+
+local function tables(field)
+  if field.terrain==nil then
+    local ok,archive=pcall(function() return field.cart:archive(Elevation.archive) end)
+    field.terrain=ok and {normals=Binary.reader(archive.member(0)),planes=Binary.reader(archive.member(1))}
+      or false
+  end
+  return field.terrain or nil
+end
+
+local function plane(t,normal,record,x,z)
+  local at=normal*6
+  local nx,ny,nz=t.normals.s16(at),t.normals.s16(at+2),-t.normals.s16(at+4)
+  if ny==0 then return 0 end
+  return -(t.planes.s32(record*4)+nx*x+nz*z)/ny
+end
+
+function Elevation.sample(t,block,x,y,upper)
+  local r,grid=block.r,upper and block.upper or block.grid
+  x,y=x+0.5,y+0.5
+  local tx,ty,fx,fz=floor(x)%block.width,floor(y)%block.height,x%1,y%1
+  local at=grid+(tx+ty*block.width)*8
+  local shape,record=r.u16(at),r.u16(at+2)
+  local mode=shape%4
+  local cx,cz=(tx+fx-block.width/2)*16,(ty+fz-block.height/2)*16
+  if mode==0 then return plane(t,floor(shape/4),record,cx,cz) end
+  if mode~=2 then return 0 end
+  -- The sign bit chooses the diagonal between a tile's two triangles.
+  local first
+  if r.u32(at+4)>=2^31 then first=fx>fz else first=fx+fz<1 end
+  local pair=grid+block.width*block.height*8+record*8
+  if first then return plane(t,floor(r.u16(pair)/4),r.u16(pair+4),cx,cz) end
+  return plane(t,r.u16(pair+2),r.u16(pair+6),cx,cz)
+end
+
+function Elevation.height(field,p,x,y,upper)
+  if p.rail~=nil or not field.ids or not field.gridCell then return 0 end
+  local index=field:gridCell(p,floor(x+0.5),floor(y+0.5))
+  local block=index and field:block(index)
+  local t=block and block.grid and tables(field)
+  if not t then return 0 end
+  return Elevation.sample(t,block,x,y,upper)
+end
+
+-- A step onto higher ground takes 24, 12 or 8 frames instead of 16, 8 or 4.
+function Elevation.rises(field,p,x,y,upper,rail)
+  if p.rail~=nil or rail~=nil then return false end
+  return Elevation.height(field,p,x,y,upper)-Elevation.height(field,p,p.x,p.y,p.upper)>0.5
+end
+
+-- Touch the highest open surface in view that the ray reaches. The rail
+-- of a stairwell is a wall in front of the lower steps.
+function Elevation.pick(field,p,focus,at)
+  local heights,seen={},{}
+  for y=p.y-9,p.y+9 do
+    for x=p.x-10,p.x+10 do
+      local h=Elevation.height(field,p,x,y)
+      if not seen[h] then seen[h]=true heights[#heights+1]=h end
+    end
+  end
+  table.sort(heights,function(a,b) return a>b end)
+  local wx,wy
+  for _,h in ipairs(heights) do
+    local x,y=at(h-focus)
+    local tx,ty=floor(x+0.5),floor(y+0.5)
+    if Elevation.height(field,p,tx,ty)==h then
+      if field:tile(p,tx,ty)~="wall" then return x,y end
+      wx,wy=wx or x,wy or y
+    end
+  end
+  if wx then return wx,wy end
+  return at(0)
+end
+
+return Elevation

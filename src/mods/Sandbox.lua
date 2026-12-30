@@ -139,15 +139,15 @@ local function loveFacade(compat, permissions, modId)
         error(("love.%s is not available to mods%s"):format(key,
           type(hint) == "string" and (", use " .. hint) or ""), 2)
       end
-      return _G.love[key]
+      return (compat and compat.inputCallback and compat.inputCallback(key)) or _G.love[key]
     end,
     -- a callback chain lands on the real table (compat.assign decides which
     -- names qualify); a module table never does
     __newindex = function(_, key, value)
       if compat then
-        local allowed, reason = compat.assign(key, value)
+        local allowed, reason, installed = compat.assign(key, value)
         if allowed then
-          _G.love[key] = value
+          _G.love[key] = installed or value
           return
         end
         if reason then error(reason, 2) end

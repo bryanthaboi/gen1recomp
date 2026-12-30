@@ -15,7 +15,8 @@ function Collection.dashboard(state, save)
         if d.shiny then result.shiny = result.shiny + 1 end
         if dex == 201 then
           local letter
-          if entry.generation == 2 then
+          if entry.generation > 3 then letter = entry.mon.form or 0
+          elseif entry.generation == 2 then
             local Unown = require("src.core.gen2.Unown")
             local index = Unown.index(entry.mon.unownLetter)
               or type(entry.mon.dvs) == "table" and Unown.letterFromDVs(entry.mon.dvs)
@@ -34,9 +35,10 @@ function Collection.dashboard(state, save)
     if count > 1 then result.duplicates[#result.duplicates + 1] = { dex = dex, count = count } end
   end
   table.sort(result.duplicates, function(a, b) return a.dex < b.dex end)
-  local pokedex = save and (save.dex or save.pokedex) or {}
+  local ds = save and save.version and require("src.box.DS").is(require("src.core.GameVersion").generation(save.version))
+  local pokedex = save and (ds and { caught = save.caught } or save.dex or save.pokedex) or {}
   local caught = {}
-  local data = save and save.version and require("src.box.Catalog").get(save.version)
+  local data = save and save.version and not ds and require("src.box.Catalog").get(save.version)
   local function national(key)
     if not data then return tostring(key) end
     local def = data.pokemon and data.pokemon[key]
@@ -48,7 +50,7 @@ function Collection.dashboard(state, save)
   local imported = save and save.modData and save.modData.cartImport
   for _, dex in ipairs(imported and imported.dexOwned or {}) do caught[tostring(dex)] = true end
   for _ in pairs(caught) do result.caught = result.caught + 1 end
-  for dex = 1, 386 do if not result.held[dex] then result.missing[#result.missing + 1] = dex end end
+  for dex = 1, ds and require("src.box.DS").lastSpecies(save.version) or 386 do if not result.held[dex] then result.missing[#result.missing + 1] = dex end end
   return result
 end
 

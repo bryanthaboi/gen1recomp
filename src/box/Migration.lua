@@ -159,6 +159,8 @@ function Migration.convert(entry,version,opts)
   local from,to=Catalog.get(entry.version),Catalog.get(version)
   local g1,g2=entry.generation,GameVersion.generation(version)
   if not g2 or g1==g2 then return nil,"Choose a different generation; same-generation Pokémon can be withdrawn directly." end
+  local DS=require("src.box.DS")
+  if DS.is(g1) or DS.is(g2) then return require("src.box.DSMigration").convert(entry,version,opts) end
   if not from.ready or not to.ready then return nil,"Import both games' ROMs before converting." end
   local mon=entry.mon
   if mon.isBadEgg then return nil,"A Bad Egg cannot be migrated." end
