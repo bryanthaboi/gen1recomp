@@ -2,8 +2,8 @@ local Palette = require("src.render.Palette")
 local PaletteFX = require("src.render.PaletteFX")
 local Strings = require("src.core.Strings")
 local Colors = {}
-local keys = {[4]="heartgoldColors", [5]="blackColors"}
-local native = {[4]="GEN 4", [5]="GEN 5"}
+local keys = {[3]="gen3Colors", [4]="heartgoldColors", [5]="blackColors"}
+local native = {[3]="GEN 3", [4]="GEN 4", [5]="GEN 5"}
 
 local grays = PaletteFX.GRAYS
 local modes = {
@@ -66,7 +66,10 @@ function Colors.apply(opts, gen)
 end
 
 function Colors.reset()
-  active, Colors.raw = nil, nil
+  active, Colors.raw, Colors.rawRect = nil, nil, nil
+end
+function Colors.active()
+  return active ~= nil
 end
 function Colors.paper()
   if active then return active[1][1]/255, active[1][2]/255, active[1][3]/255 end
@@ -78,32 +81,73 @@ function Colors.shader()
     shader = love.graphics.newShader([[
       extern vec3 c0; extern vec3 c1; extern vec3 c2; extern vec3 c3;
       extern vec3 cuts;
+      extern float layer;
       vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
         vec4 p = Texel(tex, tc);
-        float light = dot(p.rgb, vec3(0.299, 0.587, 0.114));
+        float cover = layer > 0.5 ? p.a : 1.0;
+        float light = dot(p.rgb, vec3(0.299, 0.587, 0.114)) / max(cover, 0.001);
         vec3 mapped = light > cuts.x ? c0 : (light > cuts.y ? c1 : (light > cuts.z ? c2 : c3));
-        return vec4(mapped, p.a) * color;
+        return vec4(mapped * cover, p.a) * color;
       }
     ]])
     shader:send("cuts", Colors.thresholds())
   end
   return shader
 end
-function Colors.keepRaw()
+function Colors.keepRaw(x, y, w, h)
   local canvas = love.graphics.getCanvas()
   if type(canvas) == "table" then canvas = canvas[1] end
   if type(canvas) == "table" then canvas = canvas[1] end
-  Colors.raw = canvas
+  Colors.raw, Colors.rawRect = canvas, {x, y, w, h}
 end
 
-function Colors.use(target)
+function Colors.takeRaw(canvas)
+  local rect = Colors.raw == canvas and Colors.rawRect or nil
+  Colors.raw, Colors.rawRect = nil, nil
+  return rect
+end
+
+function Colors.use(target, layer)
   local raw = Colors.raw == target
   if raw then Colors.raw = nil end
   if raw or not active then return false end
   local sh = Colors.shader()
   PaletteFX.sendShades(sh, active)
+  sh:send("layer", layer and 1 or 0)
   love.graphics.setShader(sh)
   return true
+end
+
+local recolored = {}
+function Colors.recolor(target, opts)
+  opts = opts or {}
+  local g = love.graphics
+  g.push("all")
+  if not Colors.use(target, opts.layer) then g.pop(); return target end
+  local slot = opts.layer and "layer" or "main"
+  local out = recolored[slot]
+  local w, h, dpi = target:getWidth(), target:getHeight(), target:getDPIScale()
+  if not out or out:getWidth() ~= w or out:getHeight() ~= h or out:getDPIScale() ~= dpi then
+    if out then out:release() end
+    out = g.newCanvas(w, h, {dpiscale=dpi})
+    recolored[slot] = out
+  end
+  out:setFilter(opts.filter or "nearest", opts.filter or "nearest")
+  local sh = g.getShader()
+  local function pass(shader, rect)
+    g.setShader(shader)
+    if rect then g.setScissor(rect[1], rect[2], rect[3], rect[4]) else g.setScissor() end
+    g.draw(target)
+  end
+  g.setCanvas(out)
+  g.origin()
+  g.setColor(1, 1, 1, 1)
+  g.setBlendMode("replace", "premultiplied")
+  if opts.region then pass(nil) end
+  pass(sh, opts.region)
+  if opts.keep then pass(nil, opts.keep) end
+  g.pop()
+  return out
 end
 
 return Colors

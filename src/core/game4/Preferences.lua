@@ -228,27 +228,6 @@ local function paper()
   return 231/255,239/255,239/255
 end
 
-local recolored
-local function recolor(target)
-  local g=love.graphics
-  g.push("all")
-  if not Colors.use(target) then g.pop(); return target end
-  local w,h,dpi=target:getWidth(),target:getHeight(),target:getDPIScale()
-  if not recolored or recolored:getWidth()~=w or recolored:getHeight()~=h or recolored:getDPIScale()~=dpi then
-    if recolored then recolored:release() end
-    recolored=g.newCanvas(w,h,{dpiscale=dpi})
-    recolored:setFilter("nearest","nearest")
-  end
-  g.setCanvas(recolored)
-  g.origin()
-  g.setScissor()
-  g.setColor(1,1,1,1)
-  g.setBlendMode("replace","premultiplied")
-  g.draw(target)
-  g.pop()
-  return recolored
-end
-
 local function shownSize(target)
   local g=love.graphics
   if not g.transformPoint then return end
@@ -268,7 +247,7 @@ function P.display(target)
   end
   local dpi=target:getDPIScale()
   local w,h=target:getPixelDimensions()
-  ShaderFX.render(recolor(target),{x=0,y=0,w=w,h=h,scale=2*dpi},{w=w/(2*dpi),h=h/(2*dpi)},dpi,dpi,
+  ShaderFX.render(Colors.recolor(target),{x=0,y=0,w=w,h=h,scale=2*dpi},{w=w/(2*dpi),h=h/(2*dpi)},dpi,dpi,
     {viewport=shownSize(target)})
 end
 

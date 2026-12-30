@@ -89,7 +89,9 @@ function ShaderFXMenu.show(opts)
   st.onClose = opts.onClose
   st.host = newHost(game)
   ShaderFXMenu.open = true
-  if opts.slot then
+  if opts.page then
+    st.host.stack:push(opts.page(st.host))
+  elseif opts.slot then
     require("src.ui.Screens").push(st.host, "ShaderFXScreen", opts.slot)
   else
     st.host.stack:push(slotRoot(st.host))
@@ -195,7 +197,7 @@ end
 
 local function helpText(list, confirm)
   if confirm then return Strings("A:OK  B:CANCEL") end
-  local footer = list and list.footer
+  local footer = list and not list.grid and list.footer
   if type(footer) == "string" and footer ~= "" then
     return (footer:gsub("\n", "  "))
   end
@@ -239,10 +241,14 @@ function ShaderFXMenu.draw()
   Window.userFrame(Window.template(2, 7, 26, 12), frameType())
 
   if list then
-    Window.printPx(fit(list, list.title, 200), 16 + 8, 24 + 1, { colors = FrlgFont.COLOR.NORMAL })
+    Window.printPx(fit(list, list.grid and list.footer or list.title, 200), 16 + 8, 24 + 1, { colors = FrlgFont.COLOR.NORMAL })
     local first, last = window(list)
+    if list.grid then
+      list:drawGrid()
+      first = list.picker.scroll + 1
+    end
     local vcol = valueColors()
-    for i = first, last do
+    for i = first, list.grid and 0 or last do
       local item = list.items[i]
       local y = ROW_Y0 + (i - first) * ROW_STEP
       local right = item.right and tostring(item.right) or nil
@@ -257,7 +263,7 @@ function ShaderFXMenu.draw()
     end
     local k = st.k or 0
     if first > 1 then scrollArrow("up", 208, WIN_Y + bob(k, 8)) end
-    if last < #list.items then scrollArrow("down", 208, WIN_Y + WIN_H - 16 + bob(k, -8)) end
+    if (list.grid and not list:atEnd()) or (not list.grid and last < #list.items) then scrollArrow("down", 208, WIN_Y + WIN_H - 16 + bob(k, -8)) end
   end
   if confirm then drawConfirm(s, list) end
   love.graphics.pop()

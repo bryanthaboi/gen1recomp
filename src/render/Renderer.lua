@@ -1075,7 +1075,9 @@ function Renderer:endFrame(zones, worldZones, frameOpts)
   -- to the screen exactly as it always did.
   local hasOutputHook = Runtime.wantsHook("render.output")
     and Runtime.call("render.output_enabled", function() return false end) == true
-  local needPresent = ShaderFX.active() or Pipelines.wantsPresent() or hasOutputHook
+  local Colors = generation == 3 and require("src.core.ds.Colors") or nil
+  if Colors and not Colors.active() then Colors = nil end
+  local needPresent = Colors or ShaderFX.active() or Pipelines.wantsPresent() or hasOutputHook
   local present = nil
   if needPresent then
     if not self.presentCanvas or self.presentCanvas:getWidth() ~= ww
@@ -1516,14 +1518,28 @@ function Renderer:endFrame(zones, worldZones, frameOpts)
 
   if present then
     GameViewport.setTarget()
+    local shown = present
+    if Colors then
+      local region
+      if not self.worldActive and clearR + clearG + clearB == 0
+         and not (voidVeil and (voidVeil[4] or 0) > 0) then
+        region = { clipToView(uox, uoy, uvpw, uvph) }
+      end
+      local keep = Colors.takeRaw(self.canvas)
+      if keep then
+        keep = { clipToView(uox + keep[1] * Ux, uoy + keep[2] * Uy, keep[3] * Ux, keep[4] * Uy) }
+      end
+      shown = Colors.recolor(present, { region = region, keep = keep, filter = "linear" })
+      if uiLayer then uiLayer = Colors.recolor(uiLayer, { layer = true, filter = "linear" }) end
+    end
     -- Post-process pipelines run over the finished composite -- world, UI
     -- and all -- and before ShaderFX, so a blur or colour grade is what a
     -- shader preset is then drawn over rather than something that smears
     -- it.  Each pass hands back a canvas; with none registered
     -- this returns `present` unchanged and the frame is byte-identical.
-    local composed = Pipelines.present(present,
+    local composed = Pipelines.present(shown,
       { width = ww, height = wh, scale = Sp, dpi = dpiY, dpiX = dpiX, dpiY = dpiY,
-        generation = generation }) or present
+        generation = generation }) or shown
     local outputHandled = hasOutputHook
       and Runtime.call("render.output", function() return false end, {
         canvas = composed,

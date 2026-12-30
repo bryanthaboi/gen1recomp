@@ -16,7 +16,7 @@ Features intentionally added to the games themselves, beyond what the original c
 * **Side by side screens** in HeartGold, SoulSilver, Black and White when a phone is held sideways with both screens on
 * **High Res Models** in HeartGold, SoulSilver, Black and White, 3D at the resolution of your display, on by default
 * **Tilt silhouettes** in HeartGold, SoulSilver, Black and White, see-through black shapes for you, NPCs, items and boulders behind buildings
-* **Multiple color modes**, including original, SGB, advanced GBC, monochrome, and classic green, with the palettes in HeartGold, SoulSilver, Black and White too
+* **Multiple color modes**, including original, SGB, advanced GBC, monochrome, and classic green, with the palettes in the Gen 3 and DS games too
 * **Optional GBC screen effects**, including pixel grids, shadows, glare, and transparency
 * **Performance presets** and configurable FPS limits
 * **V-SYNC row and a DISPLAY frame cap**, for panels whose refresh is not a multiple of 60Hz

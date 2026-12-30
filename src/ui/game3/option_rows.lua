@@ -181,6 +181,23 @@ local function buildRows(ctx, skip)
       return true
     end,
   })
+  add({
+    id = "colors", label = Strings("COLORS"),
+    value = function(c)
+      local FrlgFont = require("src.ui.game3.frlg_font")
+      local text = require("src.ui.PaletteScreen").sanitize(require("src.core.ds.Colors").label(c.options, 3))
+      while #text > 1 and FrlgFont.measure(text) > 80 do text = text:sub(1, -2) end
+      return text
+    end,
+    activate = function(c)
+      local Colors = require("src.core.ds.Colors")
+      require("src.ui.game3.shaderfx_menu").show({ game = c.game, page = function(host)
+        return require("src.core.ds.PalettePage").new(host, 3,
+          function() Colors.apply(host.options, 3) end,
+          { left = 20, top = 60, cellW = 40, cellH = 22, wrap = true })
+      end })
+    end,
+  })
   addCart("frameType", function() return {
       id = "frameType", label = cartName(5),
       value = function(c)
@@ -618,7 +635,7 @@ Rows.GROUPS = {
     members = { "uiLayout", "videoMode", "orientation", "faithfulRes",
                 "screenPos", "fpsCap", "vsync", "logicClock" } },
   { id = "group.graphics", label = "GRAPHICS",
-    members = { "uiLetterbox", "frameType", "shaderfx", "shaderfx2" } },
+    members = { "colors", "uiLetterbox", "frameType", "shaderfx", "shaderfx2" } },
   { id = "group.audio", label = "AUDIO",
     members = { "sound", "musicVol", "sfxVol", "musicFilter" } },
   { id = "group.battle", label = "BATTLE OPTIONS",
