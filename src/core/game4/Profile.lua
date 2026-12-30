@@ -484,21 +484,17 @@ function Profile.open(world, rehearse, version)
 end
 
 -- The registered slots, and the one the next launch will open.
-local function slots(version)
-  local all=SaveData.loadOptions().saveSlots
-  local own=type(all)=="table" and all[version]
-  if type(own)~="table" or type(own.list)~="table" then return {} end
-  return own.list,own.active
-end
+local live=SaveData.live
+local slots=live.registry
 
 -- Options that couldn't be written still name the slot used before. Correct
 -- them after a save that worked, or the next launch won't open that save.
 function Profile.keepSlot(version)
   local ver=Cart.normalizeVersion(version)
-  local id,list,active=SaveData.activeSlot(ver),slots(ver)
+  local id,list,active=live.activeSlot(ver),slots(ver)
   if active==id then return end
   for _,listed in ipairs(list) do
-    if listed==id then return SaveData.setActiveSlot(ver,id) end
+    if listed==id then return live.setActiveSlot(ver,id) end
   end
 end
 
@@ -507,10 +503,10 @@ end
 -- whatever stops the game before that, the next launch opens the old slot.
 function Profile.saveApart(p)
   local ver=Cart.normalizeVersion(p.version)
-  local folder="saves/"..ver.."/"
+  local folder="saves/"..live.key(ver).."/"
   -- A slot's files can outlive its registration, so look before using it.
   for _=1,100 do
-    local id=SaveData.createSlot(ver)
+    local id=live.createSlot(ver)
     if not id then return false end
     SaveData.invalidateOptionsCache()
     local listed=slots(ver)
@@ -518,14 +514,16 @@ function Profile.saveApart(p)
     if listed[#listed]~=id then return false end
     if not peek(folder..id..".lua") then
       p.meta=p.meta or SaveData.buildMeta()
-      local ran,ok=pcall(SaveData.writeSlot,ver,id,p)
+      SaveData.stampCart(p.meta)
+      local ran,ok=pcall(live.writeSlot,ver,id,p)
       if ran and ok then
-        SaveData.setActiveSlot(ver,id)
+        live.setActiveSlot(ver,id)
+        pcall(SaveData.stampCartSlot)
         -- Mods look their stored data up by slot.
-        if p.meta.playthroughId then pcall(SaveData.slotPlaythroughId,ver,id,p) end
+        if p.meta.playthroughId then pcall(live.slotPlaythroughId,ver,id,p) end
         return true
       end
-      SaveData.deleteSlot(ver,id)
+      live.deleteSlot(ver,id)
       if not ran then error(ok,0) end
       return false
     end
@@ -536,8 +534,8 @@ end
 -- The next slot after the active one that has files, or nil.
 function Profile.nextSlot(version)
   local ver=Cart.normalizeVersion(version)
-  local folder="saves/"..ver.."/"
-  local active,list,at=SaveData.activeSlot(ver),slots(ver),0
+  local folder="saves/"..live.key(ver).."/"
+  local active,list,at=live.activeSlot(ver),slots(ver),0
   for i,id in ipairs(list) do if id==active then at=i end end
   for i=1,#list do
     local id=list[(at+i-1)%#list+1]

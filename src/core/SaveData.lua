@@ -2656,6 +2656,15 @@ function SaveData.adoptCartSeal(cartId)
   return true
 end
 
+function SaveData.stampCart(meta)
+  if type(meta) ~= "table" then return end
+  if activeCart then
+    meta.cartId = activeCart
+    if activeCartHash then meta.cartHash = activeCartHash end
+  end
+  if sealBroken then meta.sealBroken = true end
+end
+
 local function stampActiveCartHash(fs)
   if not (activeCart and activeCartHash) then return end
   local key = CART_PREFIX .. activeCart
@@ -2669,6 +2678,28 @@ local function stampActiveCartHash(fs)
   reg.hashes[slot] = activeCartHash
   putRegistry(opts, key, reg)
   SaveData.saveOptions(opts, fs)
+end
+SaveData.stampCartSlot = stampActiveCartHash
+
+-- The slots of the running game: the active cart's own, or the version's.
+local live = {}
+SaveData.live = live
+
+function live.key(version) return activeScopeKey(version) end
+
+function live.registry(version, fs)
+  local reg = registryOf(SaveData.loadOptions(fs), activeScopeKey(version))
+  if not reg or type(reg.list) ~= "table" then return {} end
+  return reg.list, reg.active
+end
+
+for name, cartName in pairs({ activeSlot = "activeCartSlot", setActiveSlot = "setActiveCartSlot",
+    createSlot = "createCartSlot", writeSlot = "writeCartSlot", deleteSlot = "deleteCartSlot",
+    slotPlaythroughId = "cartSlotPlaythroughId" }) do
+  live[name] = function(version, ...)
+    if activeCart then return SaveData[cartName](activeCart, ...) end
+    return SaveData[name](version, ...)
+  end
 end
 
 -- ------- opaque playthrough identity
@@ -3138,13 +3169,7 @@ function SaveData.save(data, mods)
     local opts, changed = rememberPlaythroughId(data)
     if changed then routed = opts end
   end
-  if activeCart and type(data.meta) == "table" then
-    data.meta.cartId = activeCart
-    if activeCartHash then data.meta.cartHash = activeCartHash end
-  end
-  if sealBroken and type(data.meta) == "table" then
-    data.meta.sealBroken = true
-  end
+  SaveData.stampCart(data.meta)
   local gameOnly = {}
   for k, v in pairs(data) do
     if k ~= "options" then gameOnly[k] = v end

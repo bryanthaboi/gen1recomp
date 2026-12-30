@@ -75,11 +75,11 @@ T.eq(imp.modScope, "soulsilver", "Mods follows SoulSilver")
 View.draw(imp)
 local controls = {}
 for i=1,Kit._navPrevN do controls[Kit._nav[i].id] = true end
-for _,action in ipairs({"play", "manage", "settings", "mods", "slot-new"}) do
+for _,action in ipairs({"play", "manage", "carts", "idsync", "slot-new"}) do
   T.check(controls[action.."-soulsilver"], action.." action available")
 end
 T.check(controls["sav-import-soulsilver"], "SoulSilver offers cartridge save import")
-T.check(not controls["carts-soulsilver"] and not controls["idsync-soulsilver"], "no custom carts or ID sync")
+T.check(not controls["mods-soulsilver"] and not controls["settings-soulsilver"], "Mods and Settings stay in the top bar")
 imp:gamepadpressed(nil, "start")
 T.eq(launched, "soulsilver", "Play starts SoulSilver")
 local opts = Settings.open(nil, "soulsilver")

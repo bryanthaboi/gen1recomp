@@ -18,20 +18,20 @@ function Delete.held() return Input.state and Input:isDown("b") and Input:isDown
 
 -- The syncing service must not bring the adventure back.
 local function erase(version)
-  local slot = SaveData.activeSlot(version)
+  local slot = SaveData.live.activeSlot(version)
   if not slot then
     -- With no slot left the last adventure was saved without one. It gets one
     -- now, as at the next launch.
     SaveData.refreshSlotResolution()
-    slot = SaveData.activeSlot(version)
+    slot = SaveData.live.activeSlot(version)
     if not slot then return true end
   end
   local eng, key
   pcall(function()
     eng = require("src.sync.SyncEngine").shared()
-    key = eng and eng.saves and eng.saves.keyForSlot and eng.saves.keyForSlot(version, slot)
+    key = eng and eng.saves and eng.saves.keyForSlot and eng.saves.keyForSlot(SaveData.live.key(version), slot)
   end)
-  local ok, why = SaveData.deleteSlot(version, slot)
+  local ok, why = SaveData.live.deleteSlot(version, slot)
   if ok and eng and key then pcall(eng.noteSaveDeleted, eng, key) end
   return ok, why
 end

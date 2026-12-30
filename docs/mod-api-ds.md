@@ -51,7 +51,7 @@ end
   forcing compatibility cannot enable a DS target. API 1 and 2 cannot run here.
 - The launcher stores enablement per game. Eligible mods default to enabled
   unless marked `experimental` or disabled by the player. Safe Mode disables
-  all mods. The DS games do not support custom carts.
+  all mods. A custom cart built on a DS game loads its own pinned mods.
 - At boot the [loader](../src/mods/Loader.lua) checks targets, imports,
   dependencies and conflicts. Dependencies run first. The sandbox passes
   `mod` to the entry chunk and any function it returns. A failed entry loses

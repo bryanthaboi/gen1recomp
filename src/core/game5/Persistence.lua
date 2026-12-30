@@ -27,17 +27,15 @@ local function filename(fs,slot,id)
   if slot==nil then
     -- Resolving an unregistered legacy slot via activeSlot can move the
     -- original before validation. Keep it in place until the launcher adopts it.
-    local registry=SaveData.loadOptions(fs).saveSlots
-    local entry=registry and registry[id]
-    if id=="black" and not (entry and type(entry.list)=="table" and #entry.list>0) then
+    if id=="black" and not SaveData.getCart() and #SaveData.live.registry(id,fs)==0 then
       for _,suffix in ipairs(copies) do
         if fs.getInfo(legacy..suffix) then return legacy end
       end
     end
-    slot=SaveData.activeSlot(id) or "slot1"
+    slot=SaveData.live.activeSlot(id) or "slot1"
   end
   if type(slot)~="string" or not slot:match("^slot%d+$") then return nil end
-  return "saves/"..id.."/"..slot..".lua"
+  return "saves/"..SaveData.live.key(id).."/"..slot..".lua"
 end
 
 -- Prefer a valid committed save. If interrupted after truncation, the staged
@@ -108,13 +106,14 @@ local function write(g,slot)
   local body={}
   for k,v in pairs(p) do if k~="options" then body[k]=v end end
   body.meta=SaveData.buildMeta(nil,p.meta)
+  SaveData.stampCart(body.meta)
   body.contentEdited=g.cart and g.cart.edits and true or nil
   local ok,bytes=pcall(Serializer.encode,body)
   if not ok then return false,"invalid" end
   accepted,reason=Profile.valid(Serializer.decode(bytes,limits),g.field,g.battle)
   if not accepted then return false,reason or "invalid" end
 
-  if main~=legacy and fs.createDirectory and not fs.createDirectory("saves/"..id) then return false,"io" end
+  if main~=legacy and fs.createDirectory and not fs.createDirectory(main:match("^(.*)/")) then return false,"io" end
   local tmp,bak=main..".tmp",main..".bak"
   if best and best.suffix~=".bak" and not verified(fs,bak,best.bytes) then return false,"io" end
   if not verified(fs,tmp,bytes) then
@@ -127,7 +126,11 @@ local function write(g,slot)
   p.meta=body.meta
   pcall(fs.remove,tmp)
   -- A direct launch can create slot1 before the launcher has a registry.
-  if not best and not slot then SaveData.refreshSlotResolution(id) end
+  if not best and not slot then
+    SaveData.refreshSlotResolution(SaveData.live.key(id))
+    if SaveData.getCart() then SaveData.live.activeSlot(id) end
+  end
+  if not slot then pcall(SaveData.stampCartSlot,fs) end
   return true
 end
 

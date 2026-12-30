@@ -17,7 +17,7 @@ entry: a desktop shortcut per game, a Steam entry, or a handheld frontend.
 
 `--game=black` launches [Black](../black.md) and `--game=white` launches [White](../white.md).
 For [DS games](../johto-unova.md), choose [compatible mods](../mod-api-ds.md)
-in the launcher before using a shortcut. Custom carts are limited to Gen 1–3.
+in the launcher before using a shortcut.
 
 If this device is linked for save sync, a shortcut syncs before it boots so
 CONTINUE never loads a save another device has already moved past. The screen

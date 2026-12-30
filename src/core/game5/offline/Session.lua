@@ -7,12 +7,8 @@ local Session={}
 Session.__index=Session
 
 local function slots(game)
-  local registry=SaveData.loadOptions().saveSlots
-  local entry=registry and registry[game.version or "black"]
-  if type(entry)=="table" and type(entry.list)=="table" then
-    return entry.list,entry.active or entry.list[1]
-  end
-  return {}
+  local list,active=SaveData.live.registry(game.version or "black")
+  return list,active or list[1]
 end
 
 function Session.new(game,menu)

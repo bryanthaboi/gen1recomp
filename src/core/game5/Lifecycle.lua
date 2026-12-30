@@ -201,9 +201,7 @@ function Lifecycle.enter(game,fresh)
   local token=game.adopted
   if not token.slot then
     -- Looking up a slot through activeSlot can move a legacy save.
-    local slots=SaveData.loadOptions().saveSlots
-    local registry=type(slots)=="table" and slots[p.version]
-    local slot=type(registry)=="table" and registry.active
+    local _,slot=SaveData.live.registry(p.version)
     token.slot=tonumber(tostring(slot):match("^slot(%d+)$")) or 1
   end
   local zone=game.field:zone(p.map)

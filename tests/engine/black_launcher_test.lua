@@ -81,8 +81,8 @@ love.filesystem.write(folder.."slots/save2.sav", ("x"):rep(524288))
 local buttons,body=panel(imp)
 T.check(imp._cartridgeLabels.black and buttons["play-black"] and buttons["manage-black"],
   "Black gets a labelled play cart and ROM management")
-T.check(buttons["mods-black"] and buttons["settings-black"],"Black offers DS shortcuts")
-T.check(buttons["slot-new-black"] and buttons["sav-import-black"] and not buttons["idsync-black"],
+T.check(buttons["carts-black"] and buttons["idsync-black"],"Black offers custom carts and ID Sync")
+T.check(buttons["slot-new-black"] and buttons["sav-import-black"] and not buttons["mods-black"],
   "Black uses the launcher's save slots")
 T.check(body:find("still in development",1,true) and body:find("Continue",1,true),
   "the panel describes unfinished features and in-game saves")
@@ -172,7 +172,7 @@ again:_setModScope("black")
 T.eq(again.modScope,"black","Black stays selected in Mods")
 T.eq(#again.mods,1,"Black filters out wildcard mods")
 T.eq(again.mods[1].id,"ds","explicit DS manifest appears")
-T.eq(again:_cartCaptureCount("black"),0,"Black mods cannot become custom carts")
+T.eq(again:_cartCaptureCount("black"),1,"Black mods can become a custom cart")
 again:_toggleMod("ds",nil,"black")
 T.eq(again.mods[1].enabled,false,"Black switch persisted")
 again:_setModScope("heartgold")

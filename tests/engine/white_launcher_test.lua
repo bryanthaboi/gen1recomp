@@ -96,9 +96,9 @@ for _, size in ipairs({ {1024, 768}, {360, 640} }) do
   View.draw(imp)
   local buttons = {}
   for i = 1, Kit._navPrevN do buttons[Kit._nav[i].id] = true end
-  T.check(buttons["play-white"] and buttons["mods-white"] and buttons["settings-white"],
-    "White play and settings controls at width " .. w)
-  T.check(buttons["slot-new-white"] and buttons["sav-import-white"] and not buttons["idsync-white"],
+  T.check(buttons["play-white"] and buttons["carts-white"] and buttons["idsync-white"],
+    "White play, custom cart and ID Sync controls at width " .. w)
+  T.check(buttons["slot-new-white"] and buttons["sav-import-white"] and not buttons["mods-white"],
     "White launcher slot controls at width " .. w)
 end
 local Save = require("src.core.SaveData")

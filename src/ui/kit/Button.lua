@@ -310,6 +310,7 @@ function Button.draw(Kit, x, y, w, h, label, opts, hot, focused)
       end
       if hasLabel then
         local lx = x + h + B.letterGap * Kit.scale
+        ty = ty - (opts.labelRise or 0)
         if bold then
           Kit.textBold(fname, label, lx, ty, ink)
         else

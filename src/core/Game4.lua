@@ -178,7 +178,7 @@ function Game4:openSlot()
 end
 
 function Game4:changeSlot()
-  SaveData.setActiveSlot(self.version,self.nextSlot)
+  SaveData.live.setActiveSlot(self.version,self.nextSlot)
   return self:openSlot()
 end
 

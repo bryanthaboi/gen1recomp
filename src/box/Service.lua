@@ -48,7 +48,7 @@ function Service.sources()
       if slot.exists and not SaveData.slotSealBroken(cartId, slot.id) then
         local body = SaveData.readCartSlotSource(cartId, slot.id)
         local save = body and Serializer.decode(body)
-        if type(save) == "table" and GameVersion.isStandard(save.version) then
+        if type(save) == "table" and GameVersion.VERSIONS[save.version] then
           out[#out + 1] = { version = save.version, slotId = slot.id, cartId = cartId,
             path = "saves/cart_" .. cartId .. "/" .. slot.id .. ".lua",
             label = cartId .. " · " .. tostring(slot.name or slot.id) }
