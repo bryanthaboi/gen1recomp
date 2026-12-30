@@ -110,6 +110,7 @@ local function startScenario(opts)
     timer = { getTime = function() return 1 end, step = nop },
     window = { setTitle = nop, getMode = function() return 1024, 768, {} end },
     graphics = setmetatable({
+      getCanvasFormats = obj,
       newCanvas = function() return { release = nop, setFilter = nop } end,
     }, {
       __index = function(_, k)
@@ -137,7 +138,10 @@ local function startScenario(opts)
   stubG4("TitleArt", { logo = obj, background = obj, credits = obj, menu = function() return { window = nop } end })
   stubG4("title.Opening", { new = function() return { draw = nop } end, rate = 60, duration = 99999,
     skippable = 220, white = 31 })
+  local screens = require("src.core.game4.Preferences")
   stubG4("Preferences", { touchControls = obj, viewport = function() return 0, 0, 1 end,
+    configureScreens = screens.configureScreens,
+    newScreen = screens.newScreen,
     apply = nop,
     reset = nop,
     scale = function() return 1 end,
