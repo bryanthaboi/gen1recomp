@@ -248,7 +248,10 @@ function Commands.run(s,op,bank,...)
       while playing(audio,x) do pause("wait",1/Movement.rate) end
     end
   elseif op==76 then Sound.cry(game,x,y,100)
-  elseif op==78 then playFanfare(game,x)
+  elseif op==78 then
+    -- src/render_text.c:270
+    if s.pending and s.pending:find("[\r\f]$") then s:flush() end
+    playFanfare(game,x)
   elseif op==79 then
     if s.newIcon then
       pause("reveal",s.newIcon)
