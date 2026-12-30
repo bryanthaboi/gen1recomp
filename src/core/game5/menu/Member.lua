@@ -239,7 +239,8 @@ function Member.open(g,switchPage)
     local slot=show(g,s)
     if not slot then
       leave(g,s)
-      return Scenes.reveal(g,6)
+      Scenes.reveal(g,6)
+      return "menu"
     end
     local mon=p.party[slot]
     local row=menu(g,s,Member.rows(g,mon))

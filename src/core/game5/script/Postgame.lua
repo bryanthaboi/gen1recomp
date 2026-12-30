@@ -150,7 +150,10 @@ end
 -- The team of the first ending, save block 0x42.
 function Postgame.firstClear(p, now)
   local entry = snapshot(p, now)
-  if entry then store(p).firstClear = entry end
+  if entry then
+    store(p).firstClear = entry
+    require("src.core.game5.CardData").famed(p)
+  end
 end
 
 -- Snapshot the eligible Hall of Fame party after a verified postgame

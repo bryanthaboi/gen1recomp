@@ -98,7 +98,6 @@ function Menu:begin(p,silent,game)
   self.extra,self.captions,self.selects,self.hidden=nil,nil,nil,nil
   self.layout = layouts[p.stage>=4 and 6 or p.stage>0 and 5 or 4]
   if self.lastSlot and not self.layout[self.lastSlot] then self.lastSlot=nil end
-  self.card = false
   if not self:focus(self.choice) then self:focus(action[self.layout[1]]) end
   self.game=game or self.game
   if game then self:customize(game) end
@@ -139,20 +138,11 @@ function Menu:customize(game)
 end
 
 function Menu:choose(game,choice)
-  if choice==7 then self.card=true
-  else game:menuAction(choice) end
+  game:menuAction(choice)
 end
 
 function Menu:press(key)
-  if self.card then
-    if key=="y" then
-      Ready.toggle(self.game.player,Ready.card)
-      sound(self,0x54C)
-    elseif key=="b" or key=="a" or key=="start" or key=="x" then
-      self.card = false
-      sound(self,0x548)
-    end
-  elseif key=="y" then return self.game.player.ready and 9 or nil
+  if key=="y" then return self.game.player.ready and 9 or nil
   elseif self.unlit and key~="b" and key~="start" and key~="x" then
     self.unlit,self.since=nil,nil
     sound(self,0x548)
@@ -168,8 +158,7 @@ function Menu:press(key)
     end
     if self.choice==8 then return not self.hidden and 8 or nil end
     sound(self,0x54C)
-    if self.choice==7 then self.card = true
-    else return self.choice end
+    return self.choice
   else
     local i = self.slot
     if self.choice==8 then
@@ -199,14 +188,13 @@ end
 
 function Menu:tap(x,y)
   if x>=224 and x<248 and y>=168 and y<192 then return self:press("b") end
-  if not self.card and x>=136 and x<184 and y>=168 and y<192 then return self:press("y") end
-  if not self.card and x>=0 and x<88 and y>=168 and y<192 then
+  if x>=136 and x<184 and y>=168 and y<192 then return self:press("y") end
+  if x>=0 and x<88 and y>=168 and y<192 then
     if self.hidden then return end
     self:focus(8)
     return self:press("a")
   end
-  if self.card and x>=172 and x<204 and y>=168 and y<192 then return self:press("y") end
-  if self.card or x<0 or x>=256 or y<24 or y>=160 then return end
+  if x<0 or x>=256 or y<24 or y>=160 then return end
   if x%128<8 or x%128>=120 or (y-24)%48>=40 then return end
   local id = self.layout[1+floor(x/128)+floor((y-24)/48)*2]
   if id then
@@ -282,38 +270,30 @@ function Menu:draw(p,time,passive)
     if not passive then self:idle(p) end
     g.translate(0,offset)
   end
-  if self.card then
-    if not self.trainer then self.trainer = require("src.core.game5.menu.TrainerCard").new(self) end
-    self.trainer:draw(p)
-  else
-    local screen = self.layout.screen
-    if not self.backgrounds[screen] then self.backgrounds[screen] = Art.screen(self.cart,path,2,screen,0) end
-    g.draw(self.bg)
-    g.draw(self.backgrounds[screen])
-    Clock.draw(self.cart,p)
-    self.since = self.since or time
-    local tick = floor((time-self.since)*60)
-    for i,id in ipairs(self.layout) do
-      local x,y = 64+(i-1)%2*128,44+floor((i-1)/2)*48
-      local index = iconNumbers[id]
-      if p.gender=="girl" and (id==2 or id==3) then index=index+1 end
-      if not self.icons[index] then self.icons[index] = icon(self.cart,index) end
-      if not bare and i==self.slot then self.cursor(x,y,floor(time*60)) end
-      self.icons[index](x-32,y,not bare and i==self.slot,tick)
-      self.font:draw(self.captions and self.captions[id] or id==4 and p.name or self.labels[id],x-14,y-6,white)
-    end
+  local screen = self.layout.screen
+  if not self.backgrounds[screen] then self.backgrounds[screen] = Art.screen(self.cart,path,2,screen,0) end
+  g.draw(self.bg)
+  g.draw(self.backgrounds[screen])
+  Clock.draw(self.cart,p)
+  self.since = self.since or time
+  local tick = floor((time-self.since)*60)
+  for i,id in ipairs(self.layout) do
+    local x,y = 64+(i-1)%2*128,44+floor((i-1)/2)*48
+    local index = iconNumbers[id]
+    if p.gender=="girl" and (id==2 or id==3) then index=index+1 end
+    if not self.icons[index] then self.icons[index] = icon(self.cart,index) end
+    if not bare and i==self.slot then self.cursor(x,y,floor(time*60)) end
+    self.icons[index](x-32,y,not bare and i==self.slot,tick)
+    self.font:draw(self.captions and self.captions[id] or id==4 and p.name or self.labels[id],x-14,y-6,white)
   end
   g.draw(self.footer)
   if not passive then
-    if not self.card then
-      self.buttons=self.buttons or require("src.core.game5.menu.Buttons").new(self.cart,self.font)
-      if not self.hidden then
-        self.buttons:draw(self.captions and self.captions[8] or "RECOMP",0,168,88,not bare and self.choice==8)
-        self.small:draw("Select",95,174,white)
-      end
-      if p.ready then self.buttons:draw("Y",136,168,48,false) end
+    self.buttons=self.buttons or require("src.core.game5.menu.Buttons").new(self.cart,self.font)
+    if not self.hidden then
+      self.buttons:draw(self.captions and self.captions[8] or "RECOMP",0,168,88,not bare and self.choice==8)
+      self.small:draw("Select",95,174,white)
     end
-    if self.card then Ready.box(self.game,Ready.card,180,172) end
+    if p.ready then self.buttons:draw("Y",136,168,48,false) end
     self.close(224,168)
   end
   g.pop()

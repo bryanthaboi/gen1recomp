@@ -691,8 +691,9 @@ end
 function BlackSave.belongs(image, p)
   local v = image:chunk("TRAINER")
   local ok, text = pcall(name, v, 4, 8, "TRAINER", "name")
-  return ok and image:version() == (p.version or "black") and text == p.name and v:u16(0x14) == p.trainerId
-    and v:u16(0x16) == (p.secretId or 0)
+  local was = p.cartOwner or p
+  return ok and image:version() == (p.version or "black") and text == was.name and v:u16(0x14) == was.trainerId
+    and v:u16(0x16) == (was.secretId or 0)
 end
 
 function BlackSave.write(cart, p, template)

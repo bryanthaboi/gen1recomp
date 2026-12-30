@@ -467,6 +467,7 @@ function Services.valid(p,battle,field)
     or s.flash~=nil and s.flash~=true
     or s.strength~=nil and type(s.strength)~="string" then return false end
   if not require("src.core.game5.field.Dive").valid(s) then return false end
+  if s.card~=nil and not require("src.core.game5.CardData").valid(s.card) then return false end
   if s.fame~=nil then
     if type(s.fame)~="table" or not integer(s.fame.at,0,4294967295) or type(s.fame.party)~="table"
       or #s.fame.party<1 or #s.fame.party>6 then return false end

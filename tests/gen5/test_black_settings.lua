@@ -62,10 +62,7 @@ T.eq(menu:press("a"),8,"RECOMP below the shorter column")
 menu:press("up")
 T.eq(menu.choice,prior,"return to previous menu column")
 T.eq(menu:tap(40,180),8,"RECOMP touch shortcut")
-menu:tap(64,85)
-T.check(menu.card,"tap opens the trainer card")
-menu:tap(236,180)
-T.check(not menu.card,"tap returns from the trainer card")
+T.eq(menu:tap(64,85),7,"tap opens the trainer card")
 local ticks,seconds,sounds,mix=0,0,{}
 local function noop() end
 g.field={tile=function() return "floor" end,clearAnimation=noop}

@@ -6,8 +6,11 @@ local Press={}
 local down=5/60
 local whole={sack=11/60,roster=13/60}
 -- The first dark tick, the ticks for each step, the black one and the end.
-local leaving={from=2,black=9,back=9}
+local leaving={from=2,black=9,back=21}
 local opening={from=17,black=31,back=38}
+
+-- How far the touched command turns white, by tick.
+local lighter={[3]=1/8,[4]=2/8,[5]=3/8,[6]=4/8,[7]=4/8,[8]=3/8,[9]=2/8,[10]=1/8}
 
 local function snapshot(b,field,page)
   return setmetatable({[field]=page,mode=b.mode,cursor=b.cursor,showCursor=false,learning=b.learning or false,
@@ -22,14 +25,18 @@ function Press.start(b,field,button)
   b.touch={at=b.age or 0,page=page,button=button,whole=whole[field],screen=snapshot(b,field,page)}
 end
 
--- The screen itself closes with the press.
-function Press.leave(b)
+-- The screen itself closes with the press. The Ball is there after the black and
+-- opens to the commands, eight ticks that end at the 45th.
+function Press.leave(b,commands)
   local touch=b.touch
-  if touch and touch.page and touch.at==(b.age or 0) then touch.fade,touch.whole=leaving,leaving.back/60 end
+  if touch and touch.page and touch.at==(b.age or 0) then
+    touch.fade,touch.whole=leaving,(commands and 45 or leaving.back)/60
+    b.panel=commands and -37 or 0
+  end
 end
 
 function Press.enter(b)
-  b.touch={at=b.age or 0,fade=opening,whole=opening.back/60,screen=snapshot(b,"mode",b.mode)}
+  b.touch={at=b.age or 0,fade=opening,whole=opening.back/60,screen=snapshot(b,"panel",8)}
 end
 
 local function age(b)
@@ -49,6 +56,7 @@ function Press.screen(b)
   if not t then return end
   local touch=b.touch
   if touch.page then touch.page.pressed=t<down-1e-6 and touch.button or nil end
+  if touch.fade==opening then touch.screen.light=lighter[math.floor(t*60+1e-6)] or 0 end
   if touch.fade and t*60>=touch.fade.black-1e-6 then return end
   return touch.screen
 end
@@ -64,7 +72,8 @@ function Press.shade(b)
     local step=fade==opening and 2 or 1
     return math.floor((t-fade.from)/step+1)*step/(fade.black-fade.from+step)
   end
-  return 1-(t-fade.black)/(fade.back-fade.black)
+  if fade==leaving then return t<fade.back and 1 or 0 end
+  return math.max(0,1-(t-fade.black)/(fade.back-fade.black))
 end
 
 return Press

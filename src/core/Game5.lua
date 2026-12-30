@@ -484,7 +484,12 @@ function Game5:fight(kind,options)
   end
   Scenes.reveal(self,white and 20 or 24,white)
   self.mode = "battle"
-  if not (options and options.player) then Lifecycle.battleStarted(self) end
+  if not options.player then
+    if kind~="tutorial" and not self.battle.facility then
+      require("src.core.game5.script.Postgame").record(self.player,kind=="wild" and 5 or 6,1)
+    end
+    Lifecycle.battleStarted(self)
+  end
   local result = coroutine.yield()
   if kind=="wild" and not options.player then require("src.core.game5.field.Roamers").finished(self,self.battle.foe,result) end
   if not options or not options.player then
@@ -532,6 +537,7 @@ local function startGame(g)
   end
   g.player,g.continue,g.fresh = Profile.new(g.version),nil,true
   require("src.core.game5.Mail").welcome(g)
+  require("src.core.game5.CardData").begin(g.player)
   Story.clearStreet(g)
   Story.intro(g)
 end
@@ -744,11 +750,15 @@ local function switchPage(g)
   Scenes.reveal(g,6)
 end
 
-local function useMenu(g, choice)
+local function useMenu(g, choice, page)
   local p = g.player
   if choice==4 then return saveGame(g) end
   switchPage(g)
-  if choice>=1 and choice<=3 then
+  if choice==7 then
+    local result=require("src.core.game5.menu.TrainerCard").open(g,page)
+    switchPage(g)
+    if result=="close" then g:closeMenu() end
+  elseif choice>=1 and choice<=3 then
     return require("src.core.game5.Apps").open(g,choice,switchPage)
   elseif choice==5 then
     g.mode = "options"
@@ -757,6 +767,7 @@ local function useMenu(g, choice)
     switchPage(g)
     if action=="field" then g:closeMenu() end
     g.audio.mono = p.mono
+    if action~="field" and action~="launcher" then return "menu" end
     if action=="launcher" and g:ask("Return to the launcher? Unsaved progress will be lost.",true) then
       g:leave()
     end
@@ -787,7 +798,16 @@ function Game5:menuAction(choice)
   elseif choice==9 then
     self.menu.openAt,self.menu.closeAt=nil,self.time
     self:event(Ready.open,useMenu,switchPage)
-  elseif choice then self:event(useMenu,choice) end
+  elseif choice then
+    self:event(function(g)
+      if useMenu(g,choice)~="menu" then return end
+      g.afterEvent=function()
+        g.mode="menu"
+        g.menu:begin(g.player,true,g)
+        g.menu.openAt,g.menu.closeAt=nil,nil
+      end
+    end)
+  end
 end
 
 function Game5:closeMenu()
@@ -855,7 +875,7 @@ function Game5:press(key)
   if self.menu.recomp then
     return self.menu.recomp:action(({a="z",b="x",start="escape"})[key] or key)
   end
-  if key=="select" and (m=="menu" and not self.menu.card or m=="options" and not self.options.ask) then
+  if key=="select" and (m=="menu" or m=="options" and not self.options.ask) then
     return self:openRecomp()
   end
   if self.motion then
