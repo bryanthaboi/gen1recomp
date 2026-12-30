@@ -13,6 +13,188 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.4.21",
+          "date": "2026-12-28",
+          "size": 44841682,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.21/gen1recomp++-0.4.21-ios.ipa",
+          "localizedDescription": "bug deez\n\n## Issues closed\n\n- #3213 FixedStep frame-time rounding causes simulation time drift under uneven frame pacing\n- #3216 bug: Can't open mods tab\n- #3220 learn new attack is cut off\n- #3221 Missing Transitions and Sound Effects and Fainted Pokemon Sprite clipping.\n- #3222 Can't import game carts in Xbox Dev Mode\n- #3223 [Linux] \"Import ROM\" freezes application\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
+          "version": "0.4.20",
+          "date": "2026-12-21",
+          "size": 44833468,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.20/gen1recomp++-0.4.20-ios.ipa",
+          "localizedDescription": "Wide and tall views show no seam in the Rayquaza, Kyogre and Groudon transition backdrops.\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
+          "version": "0.4.19",
+          "date": "2026-12-21",
+          "size": 44837301,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.19/gen1recomp++-0.4.19-ios.ipa",
+          "localizedDescription": "dev into main\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
+          "version": "0.4.18",
+          "date": "2026-12-17",
+          "size": 44836681,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.18/gen1recomp++-0.4.18-ios.ipa",
+          "localizedDescription": "dev into main\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
+          "version": "0.4.17",
+          "date": "2026-12-17",
+          "size": 44830326,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.17/gen1recomp++-0.4.17-ios.ipa",
+          "localizedDescription": "important enhancements\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
+          "version": "0.4.16",
+          "date": "2026-12-16",
+          "size": 44829675,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.16/gen1recomp++-0.4.16-ios.ipa",
+          "localizedDescription": "actually featured\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
+          "version": "0.4.15",
+          "date": "2026-12-16",
+          "size": 44829402,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.15/gen1recomp++-0.4.15-ios.ipa",
+          "localizedDescription": "featured\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
+          "version": "0.4.14",
+          "date": "2026-12-16",
+          "size": 44829557,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.14/gen1recomp++-0.4.14-ios.ipa",
+          "localizedDescription": "smh @ belacmu\n\n## Issues closed\n\n- #1642 Gold mod translation do not work in some words\n- #3188 mod.fetch: no POST with a reply, and the User-Agent can't carry the mod's version\n- #3189 Yellow's partner species is hard-coded to PIKACHU, so a mod can't change the partner\n- #3190 Gen 3: wild catches never get an origin game, so Box exports stamp the destination game (PKHeX legality mismatch)\n- #3200 Going into battle cause a line on across the screen\n- #3201 trying mystery events on sapphire crashes\n\n## Contributors\n\n- @belacmu\n- @bryanthaboi\n- @thibautbus"
+        },
+        {
+          "version": "0.4.13",
+          "date": "2026-12-14",
+          "size": 44831193,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.13/gen1recomp++-0.4.13-ios.ipa",
+          "localizedDescription": "wtf why does it still say beta\n\n## Contributors\n\n- @bryanthaboi\n- @Nexhas28"
+        },
+        {
+          "version": "0.4.12",
+          "date": "2026-12-13",
+          "size": 44826256,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.12/gen1recomp++-0.4.12-ios.ipa",
+          "localizedDescription": "enhancement\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
+          "version": "0.4.11",
+          "date": "2026-12-13",
+          "size": 44825231,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.11/gen1recomp++-0.4.11-ios.ipa",
+          "localizedDescription": "Performance enhancements all gens\n\n## Issues closed\n\n- #3192 [Gen3, Modding] Local Generated Cache Issues\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
+          "version": "0.4.10",
+          "date": "2026-12-07",
+          "size": 44818970,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.10/gen1recomp++-0.4.10-ios.ipa",
+          "localizedDescription": "Download the right version for your device below.\n\n## Issues closed\n\n- #3180 LeafGreen ↔ FireRed: Union Room battle doesn’t start, and exiting traps players behind the Pokémon Center counter\n- #3183 Incorrect Trainer Appears music is being played on many trainer classes when they spot you\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
+          "version": "0.4.9",
+          "date": "2026-12-04",
+          "size": 44819513,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.9/gen1recomp++-0.4.9-ios.ipa",
+          "localizedDescription": "security.ubuntu.com now 403s the openssl pool listing the love-ps4 runtime scrapes for libssl1.1, which failed the PS4 release job. The release job now downloads a pinned libssl1.1 .deb by name, checks its sha256 and hands it to make-pkg-plus.sh through PS4_PKGTOOL_OPENSSL_LIB.\n\n## Issues closed\n\n- #3150 [Idea - Not a bug] Derive default enable settings from configured games for a mod\n- #3151 Unable to trade between fire red and emerald\n- #3153 Problem in Red's AI\n- #3154 [Modding API] No way to replace second frame of animated Pokemon sprites\n- #3155 [Gen 2] Crash when opening PC Box: ROM text SetDefaultBoxNames.Box is not in the cache\n- #3156 Lag druing Flamethrower attack animation\n- #3158 Some NPC Pokémon have the wrong ability\n- #3159 FRLG: script menus are confirmed by the A press that opened them when text is instant (Seagallop ferry stuck between One/Two Island, elevator)\n- #3160 Lua memory grows ~0.1 MB on every quick load (F2) and is never released\n- #3162 Stat increases don't show up when you level up a pokémon with rare candies.\n- #3163 Crosshair problem in PokéNav\n- #3164 Sync Bug\n- #3167 Missing Animations Fire Red\n- #3169 Substitute not working correctly in Gen 3\n- #3170 Strength unobtainable in Emerald\n- #3172 Gen 2: changeblock/CUT edits survive CONTINUE, soft reset and return to title\n- #3173 [FireRed/0.4.8] Opponent Pokémon after the lead are never registered as seen\n- #3174 Copy error in android devices touchscreen\n- #3175 Game random Crashes and makes me reupdate\n\n## Contributors\n\n- @bryanthaboi\n- @Ellimisty\n- @Fileover\n- @Waifu4Life"
+        },
+        {
+          "version": "0.4.8",
+          "date": "2026-11-17",
+          "size": 44801773,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.8/gen1recomp++-0.4.8-ios.ipa",
+          "localizedDescription": "Added recomp launcher support and some other junk type stuff\n\n## Issues closed\n\n- #887 MacOS Closing game just keeps reopening\n- #960 Missing sounds for logging off & walking into NPCs\n- #1151 [Gold] Following up of #1127\n- #1153 Battle hooks can't gate whether an action happens at all\n- #1154 Red rom not installing.\n- #1188 GoldenRod tower softlock\n\n## Contributors\n\n- @bryanthaboi\n- @Xarishark"
+        },
+        {
+          "version": "0.4.7",
+          "date": "2026-11-15",
+          "size": 44801142,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.7/gen1recomp++-0.4.7-ios.ipa",
+          "localizedDescription": "fixes gen 2 mods that reach into engine internals dying on boot since 0.4.6 (engine flags werent bound before game.ready)\n\nheads up mod authors, 0.4.6 moved a bunch of gen 2 stuff onto the cache so if ur mod pokes at engine internals u may need to update:\n- gen 2 engine flags are names now, read from the cache. src.core.gen2.FlagNames is gone, use src.core.gen2.FlagIds.events(constants) instead\n- gen 2 ui text, landmarks and swarm data are required cache reads now, theres no hand typed fallback anymore\n- if ur mod tests build a fake game.data u need to feed it real rom_text, text, landmarks and encounters or those screens will throw\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
+          "version": "0.4.6",
+          "date": "2026-11-15",
+          "size": 44804672,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.6/gen1recomp++-0.4.6-ios.ipa",
+          "localizedDescription": "ripped out hand typed rom text and fallbacks, fixed crystal engine flags, odd egg ids, frlg mail, quest log, link names and transitions\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
+          "version": "0.4.5",
+          "date": "2026-11-14",
+          "size": 44742127,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.5/gen1recomp++-0.4.5-ios.ipa",
+          "localizedDescription": "Download the right version for your device below.\n\n## Issues closed\n\n- #3138 Battle Bag in Battle Pyramid doesn't work in Battle\n- #3139 when using a controller and navigating though menus and such, sometimes when navigating through them, one dpad click or joystick move move through two options instead of one and skip one of them, and its very annoying.\n- #3140 Gift Castform in Gen 3 isn't holding the Mystic Water like it should\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
+          "version": "0.4.4",
+          "date": "2026-11-12",
+          "size": 44750328,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.4/gen1recomp++-0.4.4-ios.ipa",
+          "localizedDescription": "Bingo\n\n## Issues closed\n\n- #3132 [GB audio] Emulation bugs\n- #3133 A nickname on a trainer.party row shows in Gold, Silver and Crystal but is dropped in Red, Blue, Yellow and the Gen 3 games\n- #3134 Opponent held items fail\n\n## Contributors\n\n- @bryanthaboi\n- @Nexhas28"
+        },
+        {
+          "version": "0.4.3",
+          "date": "2026-11-11",
+          "size": 44747096,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.3/gen1recomp++-0.4.3-ios.ipa",
+          "localizedDescription": "Download the right version for your device below.\n\n## Issues closed\n\n- #3121 Mod API 3 returns broken mon with fieldmove.eligibility\n- #3122 Gen 3: a mod can't change which metatiles a map shows\n- #3124 [Red/Android/0.4.1] Professor Oak missing after Champion\n- #3126 Quest Log recap doesn’t draw the surf blob or the Fly bird\n- #3127 Pokemon emerald wild encounter transition\n- #3128 catch.nickname never fires in Gen 2 or Gen 3, so mods can't answer the nickname question after a catch\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
+          "version": "0.4.2",
+          "date": "2026-11-08",
+          "size": 44739710,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.2/gen1recomp++-0.4.2-ios.ipa",
+          "localizedDescription": "fox me silly\n\n## Contributors\n\n- @AverageConsumer\n- @bryanthaboi\n- @Nexhas28"
+        },
+        {
+          "version": "0.4.1",
+          "date": "2026-11-06",
+          "size": 44734536,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.1/gen1recomp++-0.4.1-ios.ipa",
+          "localizedDescription": "squashed some shiz tyvm iykyk\n\n## Issues closed\n\n- #3099 Patch notes aren't working on switch\n- #3112 cartridge failing checksum prevening save exports???\n- #3113 Keep Update button Visible without scroll\n- #3116 bunch of emerald bugs, missing text and battle freeze\n- #3117 Poke flute gen 3 not working in battle\n- #3118 [Feature Request] Keyboard hotkeys to change game in the Launcher menu\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
+          "version": "0.4.0",
+          "date": "2026-11-02",
+          "size": 44727368,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.0/gen1recomp++-0.4.0-ios.ipa",
+          "localizedDescription": "bugs and some switch stuff\n\n## Issues closed\n\n- #3083 Whitescreen on Trendy Phrase/Gabbys Interview screen\n- #3088 Scrolling issues on iOS\n- #3089 Missing phone jingle\n- #3090 Gen2 Bug-Catching Contest ignores the encounters registry\n- #3091 Gold: script.command's ctx.mapId is never the map label\n- #3092 Gen 2: mods can't add Fly destinations\n- #3094 Pokeball catching animation is skipping CRYSTAL\n- #3096 Asking to press button while trainer send pokemon\n- #3097 Shaders cant be downloaded on switch\n- #3098 No dynamic option UI on crystal\n\n## Contributors\n\n- @booshankles\n- @bryanthaboi"
+        },
+        {
+          "version": "0.3.99",
+          "date": "2026-10-31",
+          "size": 44722207,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.3.99/gen1recomp++-0.3.99-ios.ipa",
+          "localizedDescription": "JdsjziziakakLLl\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
+          "version": "0.3.98",
+          "date": "2026-10-29",
+          "size": 44721717,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.3.98/gen1recomp++-0.3.98-ios.ipa",
+          "localizedDescription": "squash deez\n\n## Issues closed\n\n- #3066 Trainer gender bug? (Sapphire)\n- #3069 Can't move items in bag in Gen 3 (Emerald, FRLG)\n- #3071 Jessie james sprites are not colored with advanced colors (OVERWORLD)\n- #3073 some attack moves like SMOG, bug the color pallete in battle while its attacking (ADVANCE COLORS)\n- #3075 Pressing L and  ZL or zr etc speed up the game\n- #3076 Dynamic UI isnt working properly\n- #3078 Button mapping option missing\n- #3079 modkit lint MK301 rejects the assets/generated/ paths that mod.datasets view.assets:path requires\n- #3080 emerald export\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
+          "version": "0.3.97",
+          "date": "2026-10-26",
+          "size": 44714538,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.3.97/gen1recomp++-0.3.97-ios.ipa",
+          "localizedDescription": "… CLOSES #3059, CLOSES #3061, CLOSES #3062\n\n## Issues closed\n\n- #3048 emerald data gets imported twice on portable installation\n- #3049 (Modding API v3) battleScaleBack causes error in gen2 games\n- #3055 mod.datasets:open(\"crystal\") rejects Crystal's pokemon data over its tutorMoves table\n- #3057 Mod update fails with \"string length overflow\" when baseroms/ holds a ~2 GiB import\n- #3058 mod.datasets: Gen 2's fishing art (menu_gfx emotes) can't be reached\n- #3059 Oak music in Gold starts too early\n- #3061 CD icons for Dark TMs in the TM Case are invisible.\n- #3062 Event Pokemon are missing the \"Fateful Encounter\" flag\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
+          "version": "0.3.96",
+          "date": "2026-10-23",
+          "size": 44711034,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.3.96/gen1recomp++-0.3.96-ios.ipa",
+          "localizedDescription": "honestly RIP zaboomafoo we will never forget u\n\n## Issues closed\n\n- #3036 Gen2: a mod can't add a phone contact\n- #3037 Mods can't change Gen2 shops (no registry for data.gen2Marts)\n- #3038 Gen 2: new species and items get no script number (index capped at 255, never assigned)\n- #3040 FRLG: Hoenn species + Celebi play the wrong cries\n- #3042 Goldenrod game corner card game bugs\n- #3043 Emerald Isn't Available on Switch\n- #3046 (Modding API) mod.options:define doesn't work anymore\n\n## Contributors\n\n- @bryanthaboi\n- @Nexhas28\n- @poooooby"
+        },
+        {
           "version": "0.3.95",
           "date": "2026-10-21",
           "size": 44713427,
