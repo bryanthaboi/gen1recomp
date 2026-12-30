@@ -30,7 +30,13 @@ return function(game)
   while game.background~="title" and game.background~="titlesave" and not game.battle do coroutine.yield() end
   game.script,game.motion=nil,nil
   game.player,game.continue,game.hasFile,game.refused=p,p,true,nil
-  require("src.core.game5.Lifecycle").write=function() return true end
+  local Persistence=require("src.core.game5.Persistence")
+  local saved,why=Persistence.write(game)
+  check(saved,"the test save, "..tostring(why))
+  p=assert(Persistence.read(game))
+  local before=require("src.core.SaveSerializer").encode({p.map,p.x,p.y,p.dir,p.playtime,p.party,p.money,p.flags,p.vars})
+  game.player,game.continue=p,p
+  game.weather={map=p.map,id=2}
   game:scene("titlesave")
   game.cursor=1
   game.audio.fanfarePlaying=function() return false end
@@ -42,6 +48,8 @@ return function(game)
   -- One process sends one request at a time, so the other game has its own way out.
   local Link=require("src.core.game5.global.Link")
   local terminal,own,sent=Link.terminal,{},0
+  local write=Link.write
+  Link.write=function(who) return who==other or write(who) end
   local place=love.filesystem.getSaveDirectory().."/matchup-"
   function own:begin(req)
     sent=sent+1
@@ -153,6 +161,13 @@ return function(game)
   check(seen.result==true,"and there is a battle")
   check(p.battleBox.locked==true and #p.battleBox.mons==6 and #p.party==1,"the Battle Box stays closed, the party is as before")
   check(game.background=="title","and it returns to the title")
+  check(game.battle.weather==nil and game.battle.fieldWeather==nil,"the weather at the save doesn't matter")
+  local kept=Persistence.read(game)
+  check(kept.battleBox.locked==true,"the save knows that the Battle Box is closed")
+  local State=require("src.online.global.State")
+  check(State.of(kept).player~=nil and State.of(kept).player==State.of(p).player,"and who entered")
+  check(require("src.core.SaveSerializer").encode({kept.map,kept.x,kept.y,kept.dir,kept.playtime,kept.party,kept.money,kept.flags,kept.vars})==before,
+    "and nothing else has changed")
   check(other.fought~=nil and other.fought.name=="Hilbert","the other game met this one")
   over()
 end

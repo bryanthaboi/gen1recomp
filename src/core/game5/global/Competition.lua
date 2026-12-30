@@ -94,7 +94,7 @@ local function join(g,on,contests)
     if why=="over" then return g:say(text(g,109)) end
     return trouble(g)
   end
-  lock(g,true)
+  if not lock(g,true) then return trouble(g) end
   g:say(text(g,72))
 end
 

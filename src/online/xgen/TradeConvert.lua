@@ -711,7 +711,9 @@ function TradeConvert.convert(args)
   if g2 > 3 and out.personality then
     out.shiny = Project.shiny3(out.personality, out.otId, out.otSecretId)
     local native, form = DSRecord.close(out, dst, sameGen and cartRec or nil)
-    if g2 == 5 and not sameGen then native.origin = 0
+    if g2 == 5 and not sameGen then
+      native.origin = g1 == 4 and (rec.metGame or require("src.import.gen4.Cart").gameVersionId(
+        { version = args.source.version or src.version })) or 0
     elseif g2 == 4 and native.metGame == nil then
       -- A missing origin means the current cartridge. Keep Oak's check valid
       -- even when the Union Room is using the other edition's move tables.
