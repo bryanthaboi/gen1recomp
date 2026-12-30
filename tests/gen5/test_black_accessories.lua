@@ -132,6 +132,8 @@ T.check(not g:dropDonor(source,"test.lua"),"no file input outside activity")
 T.eq(Save.activeSlot("black"),"slot1","active slot unchanged")
 T.eq(fs.read("saves/black/slot1.lua"),raw1,"host save intact")
 T.eq(fs.read("saves/black/slot2.lua"),raw2,"second save intact")
+T.eq(owner.services.survey.passed,1,"the visit counts as a person passed by")
+owner.services=nil
 T.eq(Serializer.encode(owner),raw1,"no durable activity state")
 
 -- A recruited statistician can put a thank-you on their own card. The

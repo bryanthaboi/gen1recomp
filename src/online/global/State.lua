@@ -64,6 +64,7 @@ function State.valid(value, member)
       end
     end
   end
+  if value.passing ~= nil and value.passing ~= true then return false end
   if value.friends ~= nil and not roster(value.friends) then return false end
   if value.owed ~= nil then
     if type(value.owed) ~= "table" then return false end

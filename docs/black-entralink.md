@@ -23,6 +23,20 @@ snapshot of the other save. All changes go to the active adventure.
   Castelia. Locations stay on this device.
 * **Forest match** and **Berry match** are [offline practice](black-dream.md).
 
+## Passersby
+
+**C-Gear → Passersby** meets other Black and White players through the port's
+own server. Turn on **Share my card**, then choose **Look around**. Up to six
+new players pass by at a time and 30 a day, each once a day.
+
+* They count for the survey at Passerby Analytics HQ and for "People passed
+  by" on the Trainer Card. Save afterwards to keep them.
+* Open a card to bring that player's waiting residents to the Entralink.
+* **Say thanks** tells the other player so. Your own words are not sent.
+* A card holds your name, gender, version, Badges, Pokémon seen, hours played,
+  first partner, survey answers and waiting residents. It has no location, so
+  Unity Tower keeps to local cards.
+
 ## Current limits
 
 Local cards work offline. For online battles and trades, visit the

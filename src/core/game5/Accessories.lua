@@ -120,34 +120,133 @@ local function donor(session)
   end
 end
 
+-- A trainer card, with what the survey office made of it. thank is called
+-- when the player says thanks.
+local function card(session,peer,footer,thank)
+  local trainer=page(session,peer.name,{
+    {label="Badges",right=tostring(peer.badges)},
+    {label="Seen",right=tostring(peer.seen)},
+    {label="Play time",right=("%d:%02d"):format(math.floor(peer.time/60),peer.time%60)},
+  },footer)
+  local survey=peer.survey
+  if survey then
+    local rows=trainer.view
+    local thanks=survey.thanks or survey.thankful and session.game.text:get(47,345,true)
+    if survey.greeting then rows[#rows+1]={label="Greeting",right=survey.greeting} end
+    if thanks then rows[#rows+1]={label="Their thanks",right=thanks} end
+    rows[#rows+1]={label="Say thanks",right=survey.thanked and "On card" or "Add",select=function(_,row)
+      if require("src.core.game5.script.CityActivities").thank(session.game,survey) then
+        row.right="On card"
+        if thank then thank(trainer) else trainer.footer="Save to keep it on your card." end
+      end
+    end}
+    if not thank then trainer.footer="Thanks go on your own card." end
+  end
+  return trainer
+end
+
 local function partners(session)
   local rows={}
   for _,slot in ipairs(session:partners()) do
     rows[#rows+1]={label=slot,right="View",select=function(p,row)
-      local card,err=session:connect(row.label)
-      if not card then session.game:notice(err) return end
-      local trainer=page(session,card.name,{
-        {label="Badges",right=tostring(card.badges)},
-        {label="Seen",right=tostring(card.seen)},
-        {label="Play time",right=("%d:%02d"):format(math.floor(card.time/60),card.time%60)},
-      },"Saved trainer card. Read only.")
-      local survey=card.survey
-      if survey then
-        local rows=trainer.view
-        if survey.greeting then rows[#rows+1]={label="Greeting",right=survey.greeting} end
-        if survey.thanks then rows[#rows+1]={label="Their thanks",right=survey.thanks} end
-        rows[#rows+1]={label="Say thanks",right=survey.thanked and "On card" or "Add",select=function(_,row)
-          if require("src.core.game5.script.CityActivities").thank(session.game,survey) then
-            row.right="On card"
-            trainer.footer="Save to keep it on your card."
-          end
-        end}
-        trainer.footer="Thanks go on your own card."
-      end
-      trainer.onClose=function() session.peer=nil end
+      local peer,err=session:connect(row.label)
+      if not peer then session.game:notice(err) return end
+      card(session,peer,"Saved trainer card. Read only.").onClose=function() session.peer=nil end
     end}
   end
   page(session,"LOCAL CARDS",rows,#rows>0 and "Choose a saved adventure." or "No other saved adventures.")
+end
+
+-- Cards of other players from the server.
+local refusals={rate_limited="Please wait a moment.",not_saved="The game could not be saved.",
+  not_found="Nobody can be found right now."}
+local function passersby(session)
+  local Link=require("src.core.game5.global.Link")
+  local Passes=require("src.online.global.Passes")
+  local City=require("src.core.game5.script.CityActivities")
+  local game,p=session.game,session.owner
+  local terminal=Link.terminal(game)
+  local passes=Passes.new(terminal,game)
+  local known=game.passersby
+  if not known or known.owner~=p then
+    known={owner=p,list={}}
+    game.passersby=known
+  end
+  local own
+  local function run(on,work,done)
+    if on.downloadJob then return end
+    on.downloadJob=Link.job(function() return {work()} end)
+    on.job=function(result)
+      on.downloadJob,on.job=nil,nil
+      done((unpack or table.unpack)(result))
+    end
+  end
+  local function watch(on)
+    local update=on.update
+    function on:update()
+      if self.downloadJob then
+        if not session:current() or session.menu.key=="b" then
+          terminal:cancel()
+          self.downloadJob,self.job=nil,nil
+        else
+          local ready,result=self.downloadJob()
+          if ready then self.job(result) end
+          return
+        end
+      end
+      update(self)
+    end
+  end
+  local function fill()
+    local rows=own.view
+    for i=#rows,3,-1 do rows[i]=nil end
+    for _,one in ipairs(known.list) do
+      rows[#rows+1]={label=one.name,right=one.version=="white" and "White" or "Black",select=function()
+        require("src.core.game5.script.Entralink").meet(game,one)
+        local shown
+        shown=card(session,{name=one.name,badges=one.badges,seen=one.seen,time=math.floor(one.playtime/60),
+          survey=one.survey},"Their visitors are in the Entralink.",function(on)
+          run(on,function() return passes:thank(one.key) end,function(data)
+            on.footer=data and "Your thanks are on the way." or "It will stay on your card."
+          end)
+        end)
+        watch(shown)
+      end}
+    end
+  end
+  local function look()
+    if not Passes.agreed(p) then own.footer="Turn on Share my card first." return end
+    own.footer="Looking around..."
+    run(own,function() return passes:look(p) end,function(list,more)
+      if not list then own.footer=refusals[more] or "The server cannot be reached." return end
+      City.thanked(p,more)
+      local new=0
+      for _,one in ipairs(list) do
+        if one.fresh then
+          new=new+1
+          one.survey=City.meet(p,one)
+        else
+          for _,old in ipairs(known.list) do if old.key==one.key then one.survey=old.survey end end
+          one.survey=one.survey or City.card(p,one)
+        end
+      end
+      known.list=list
+      fill()
+      own.footer=new>0 and ("%d passed by. Save to keep it."):format(new)
+        or #list>0 and "Nobody new right now." or "Nobody has passed by yet."
+    end)
+  end
+  own=page(session,"PASSERSBY",{
+    {label="Share my card",right=Passes.agreed(p) and "On" or "Off",select=function(self,row)
+      local on=not Passes.agreed(p)
+      Passes.agree(p,on)
+      row.right=on and "On" or "Off"
+      self.footer=on and "Looking around saves the game." or "Your card is no longer sent."
+    end},
+    {label="Look around",right="Go",select=look},
+  },"Name, badges, play time and survey.")
+  watch(own)
+  fill()
 end
 
 local function tables(game)
@@ -179,7 +278,8 @@ local function gear(session)
     {label="Berry match",right="Practice",select=function() matches(session,true) end},
     {label="Entralink",right=link.inside(session.owner) and "Return" or "Visit",
       select=function() link.visit(session.game) end},
-  },"Local play. No deliveries.")
+    {label="Passersby",right="Online",select=function() passersby(session) end},
+  },"Only Passersby goes online.")
   menu.onClose=function() session.peer=nil end
 end
 

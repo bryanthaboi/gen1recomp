@@ -489,7 +489,7 @@ So is the **Wi-Fi Club** in the basement of the Pokémon Centers. Your Friend Co
 its six kinds of battle. Mods that change battles keep you out of them. There is no voice chat,
 and the minigames aren't offered.
 
-The **Wi-Fi Plaza** upstairs is a room of up to 20 players that lights up, sets off fireworks, holds a parade and closes
+The **Wi-Fi Plaza** is a room of up to 20 players that lights up, sets off fireworks, holds a parade and closes
 after 20 minutes. You can talk with the others with the game's own questions and answers, share Tap Toys, read the Plaza
 News and ride a float. Nobody sees where you live. The Plaza Games, the survey, the globe and the footprint boards say
 that they are busy.
