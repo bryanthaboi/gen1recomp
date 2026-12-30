@@ -121,7 +121,7 @@ function Card.rows(g)
   }
   if p.cgear then
     rows[#rows+1]={17,r.feelings}
-    rows[#rows+1]={16,p.services and p.services.passed or 0}
+    rows[#rows+1]={16,p.services and p.services.survey and p.services.survey.passed or 0}
   end
   if r.shows>0 then rows[#rows+1]={19,r.shows} end
   if r.transfer>0 then rows[#rows+1]={20,r.transfer} end

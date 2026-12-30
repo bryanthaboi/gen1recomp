@@ -76,7 +76,8 @@ function Capture.actor(cart,ballId)
   local path="a/0/9/5"
   local bank=assert(Animation.nanr(UiArt.member(cart,path,130)))
   local cells={}
-  local tiles=129+2*(ballId or 4)
+  -- The Dream Ball, 25, comes right after ball 16.
+  local tiles=129+2*(ballId==25 and 17 or ballId or 4)
   local function cell(id)
     if not cells[id] then cells[id]=UiArt.cell(cart,path,tiles,129,id,tiles+1,0,2) end
     return cells[id]

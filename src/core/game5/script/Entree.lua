@@ -45,6 +45,8 @@ end
 -- Overlay 10 +0x16184 preserves the lane through the arch. Place the
 -- player one step inside the destination, clear of the reverse trigger.
 function Entree.cross(s,direction)
+  -- A visitor left. The clearing is drawn from the list each time.
+  if direction==9 then return end
   local room=Entree.enter(s)
   local g,p=s.g,s.g.player
   local at=room.at+assert(offsets[direction],"invalid forest crossing")

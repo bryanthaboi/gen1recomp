@@ -32,6 +32,7 @@ function BattleBag.open(b)
   local old=b.sack
   b.sack={page="pockets",lists=Items.lists(b.cart,b.p),seen=old and old.seen or {{1,1},{1,1},{1,1},{1,1}},
     cursor=old and old.from or 1}
+  if b.dream then b.sack.lists[3]={Balls.item(Balls.dream)} end
 end
 
 function BattleBag.show(b,id)
@@ -104,7 +105,7 @@ local function choose(b)
   if line then s.line=b:msg(17,line) return end
   if Items.left(b,s.item)<1 then return end
   b.lastItem=s.item
-  if Balls.valid(s.item) then b.ballId=s.item end
+  if not b.dream and Balls.valid(s.item) then b.ballId=s.item end
   b:advance(s.item)
 end
 

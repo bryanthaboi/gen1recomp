@@ -7,6 +7,7 @@ local City={}
 -- Overlay 10 0x021721bc / 0x021721dc. The answer labels are consecutive
 -- in general message bank 0. Answers in a trainer's profile are one-based.
 local counts={[0]=2,2,2,2,2,2,2,3,3,3,3,3,4,4,4,4,4,4,4,5,5,5,6,6,6,8,8,11,17,11}
+City.counts=counts
 local first={[0]=1}
 for i=1,29 do first[i]=first[i-1]+counts[i-1] end
 
@@ -77,7 +78,7 @@ local function answerFor(other,q)
   return s and s.answers and s.answers[tostring(q)]
 end
 
-local function trainer(p) return p.trainerId.."/"..p.name end
+local function trainer(p) return p.key or p.trainerId.."/"..p.name end
 
 -- A thank-you stays on the sender's own card. The other trainer picks
 -- it up on opening that saved card, once per pair of local trainers.
@@ -91,12 +92,10 @@ function City.thank(g,card)
   return true
 end
 
--- A local C-Gear meeting is an actual second trainer. Keep only the
--- card fields and answer numbers. Reopening a card cannot add votes.
-function City.meet(p,other)
+-- What the office can show of a trainer that was met.
+function City.card(p,other)
   local t=p.services and p.services.survey
   if not t or t.rank==0 then return end
-  t.passed=math.min(99999,t.passed+1)
   local key=trainer(other)
   local peer=other.services and other.services.survey
   local card={key=key,greeting=peer and peer.greeting,thanked=t.sent and t.sent[key]~=nil}
@@ -105,6 +104,19 @@ function City.meet(p,other)
     t.received[key]=true
     card.thanks=peer.sent[trainer(p)]
   end
+  card.thankful=t.received and t.received[key]
+  return card
+end
+
+-- A local C-Gear meeting is an actual second trainer. Keep only the
+-- card fields and answer numbers. Reopening a card cannot add votes.
+function City.meet(p,other)
+  -- Overlay 32 0x021f01b2, a single count for the Trainer Card and the HQ.
+  local t=state(p)
+  t.passed=math.min(99999,t.passed+1)
+  local card=City.card(p,other)
+  if not card then return end
+  local key=card.key
   if t.request==0 then return card end
   for _,q in ipairs(questions[(t.request-1)%23+1]) do
     local answer=answerFor(other,q)
@@ -118,6 +130,14 @@ function City.meet(p,other)
     end
   end
   return card
+end
+
+-- Thanks from other players, by their key.
+function City.thanked(p,keys)
+  local t=p.services and p.services.survey
+  if not t or t.rank==0 or #keys==0 then return end
+  t.received=t.received or {}
+  for _,key in ipairs(keys) do t.received[key]=true end
 end
 
 local function tally(t,q)

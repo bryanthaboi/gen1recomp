@@ -54,7 +54,7 @@ end
 function Items.kind(b,id)
   local record=own(id)
   if record then return record.needsTarget and 2 or 0 end
-  if Balls.valid(id) then return 1 end
+  if Balls.valid(id) or b.dream and id==Balls.item(Balls.dream) then return 1 end
   return Inventory.info(b.cart,id).use==3 and 3 or 2
 end
 
@@ -154,7 +154,10 @@ local function reserved(b,id)
   return held and held[id] or 0
 end
 
-function Items.left(b,id) return Inventory.count(b.p,id)-reserved(b,id) end
+function Items.left(b,id)
+  if b.dream and id==Balls.item(Balls.dream) then return 1 end
+  return Inventory.count(b.p,id)-reserved(b,id)
+end
 
 function Items.reserve(b,id,n)
   if not b.reserved then return end

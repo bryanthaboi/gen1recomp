@@ -781,4 +781,5 @@ require("src.core.game5.script.CityActivities").install(C)
 require("src.core.game5.script.UnityTower").install(C)
 require("src.core.game5.script.Connections").install(C)
 require("src.core.game5.script.Entralink").install(C)
+require("src.core.game5.script.DreamForest").install(C)
 return C

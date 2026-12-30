@@ -486,6 +486,7 @@ function Services.valid(p,battle,field)
   local records=require("src.core.game5.script.Records")
   if not records.valid(s.partners,s.exchanges) or not records.answers(s.answers) then return false end
   if s.survey~=nil and not require("src.core.game5.script.CityActivities").valid(s.survey) then return false end
+  if s.dream~=nil and not require("src.core.game5.script.DreamForest").valid(s.dream) then return false end
   if s.linkReturn~=nil and not require("src.core.game5.script.Entralink").valid(field,s.linkReturn) then return false end
   if s.tower~=nil then
     local text=require("src.core.game5.Text").new(field.cart)

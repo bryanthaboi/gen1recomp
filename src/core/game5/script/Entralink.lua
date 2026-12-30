@@ -135,7 +135,7 @@ local function tree(s)
   local peer=contact(g)
   local list=candidates(g)
   if not peer then
-    g:say("Choose another adventure under C-Gear, Local cards to meet its visitors. Wireless missions are offline.")
+    g:say("Choose another adventure under C-Gear, Local cards or Passersby, to meet its visitors. Wireless missions are offline.")
     return
   end
   if #list==0 then return g:say("There are no new visitors to invite.") end

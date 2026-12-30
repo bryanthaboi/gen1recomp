@@ -13,7 +13,13 @@ local function count(p,id)
   return p.inventory and Inventory.count(p,id) or 0
 end
 
-function Balls.count(b) return count(b.p,b.ballId or 4) end
+-- Item 576. The forest hands out the one Ball that works there.
+Balls.dream=25
+function Balls.item(id) return id==Balls.dream and 576 or id end
+function Balls.count(b)
+  if b.dream then return 1 end
+  return count(b.p,b.ballId or 4)
+end
 function Balls.list(p)
   local out={}
   for _,id in ipairs(order) do
@@ -38,7 +44,8 @@ local function nextBall(b,step)
 end
 
 function Balls.reset(b,options)
-  b.ballId=4
+  b.dream=options.dream==true or nil
+  b.ballId=b.dream and Balls.dream or 4
   b.waterEncounter=(options.method or 1)>=4
   b.darkGrass=options.method==2
   b.cave=options.cave==true
@@ -104,6 +111,7 @@ end
 -- capture was critical, which has only one shake.
 function Balls.throw(b)
   local id,foe=b.ballId,b.foe
+  if b.dream then foe.ball=Balls.dream return 3,false end
   if b.kind~="wild" or b.trainer or b.facility or not Balls.valid(id) or Balls.count(b)==0
       or not Inventory.remove(b.p,id,1) then return 0 end
   if Balls.count(b)==0 then b.ballId=nextBall(b,1) end
