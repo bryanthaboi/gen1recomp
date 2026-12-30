@@ -37,6 +37,7 @@ end
 function DS.stopMods()
   if not modded then return end
   require("src.mods.DSHost").close(modded.host)
+  require("src.core.game4.TypeList").reset()
   require("src.core.game4.Species").reset()
   DSSave.setCart(modded.cart)
   modded = nil

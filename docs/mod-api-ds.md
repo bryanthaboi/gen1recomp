@@ -176,6 +176,21 @@ mod.content.items:patch("POTION", { price = 100 })
 - A save keeps working when such a mod is added or removed. HP, PP and
   experience are brought into the range of the species and moves as they are now.
 
+### New types in HeartGold
+
+```lua
+mod.content.type_chart:register("FAIRY", { name = "FAIRY", index = 18, icon = "mods/my_mod/fairy.png" })
+mod.content.type_chart:register("FAIRY>DRAGON", { multiplier = 20 })
+mod.content.pokemon:patch("CLEFAIRY", { types = { "FAIRY" } })
+```
+
+- `name` is the ID and `index` the next free number of 18 to 31 if left out.
+  Saves have neither. Register the type before its matchups and before a
+  Pokémon or a move has it. A matchup nobody registers is neutral.
+- `icon` is a picture of 32 x 16. Without one the type has the icon of `???`,
+  and none in the Pokédex.
+- `category` is allowed, as on Gen 3, and does nothing. Moves have their own.
+
 ### New moves in HeartGold
 
 ```lua

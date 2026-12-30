@@ -83,9 +83,12 @@ function Support.check(T,game)
   T.eq(r.tackle[1].power,1,"a patch returns the record")
   T.eq(r.again[1].baseStats.hp,200,"patches stack")
   T.eq(r.again[1].baseStats.attack,201,"in order")
-  for _,name in ipairs({"register","remove","effect","index","machine","short","two","newtype","newgrowth","newtext","songname"}) do
+  for _,name in ipairs({"register","remove","effect","index","machine","short","two","newgrowth","newtext","songname"}) do
     T.check(r[name][1]==nil and tostring(r[name][2]):find("^unsupported: "),name.." is refused: "..tostring(r[name][2]))
   end
+  local made,why=r.newtype[1],tostring(r.newtype[2])
+  if game.mods.generation==4 then T.eq(made and made.name,"SOUND","a new type")
+  else T.check(made==nil and why:find("^unsupported: "),"newtype is refused: "..why) end
   T.eq(r.wild[1].grass.slots[1].minLevel,9,"a level fills both ends")
   T.eq(r.wild[1].grass.rate,77,"with the new rate")
   T.eq(r.trainer[1].parties[1][2].item,"POTION","a trainer's item")

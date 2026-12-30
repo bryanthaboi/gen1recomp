@@ -33,6 +33,16 @@ function DSHooks.matchup(attacker, defender)
   return words and words.matchups and words.matchups[attacker * 32 + defender]
 end
 
+-- What mods changed for one type of attack, by the target's type, or nil.
+function DSHooks.matchups(attacker)
+  local game = DSHost.game()
+  local words = game and game.cart and game.cart.words
+  if not (words and words.matchups) then return nil end
+  local out = {}
+  for t = 0, 31 do out[t] = words.matchups[attacker * 32 + t] end
+  return next(out) and out or nil
+end
+
 local function generation(game) return game.mods.generation end
 local function named(game, kind, number)
   return number and DSRecords.id(number, kind, generation(game), game.data) or nil

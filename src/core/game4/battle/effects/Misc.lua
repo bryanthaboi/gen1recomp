@@ -1,4 +1,5 @@
 -- Everything that fits nowhere else.
+local TypeList = require("src.core.game4.TypeList")
 local Abilities = require("src.core.game4.battle.Abilities")
 local Carry = require("src.core.game4.battle.Carry")
 local Data = require("src.core.game4.battle.Data")
@@ -110,9 +111,9 @@ end
 local function conversion2(a)
   local user,taken,kinds=a.user,a.user.volatile.taken,{}
   if not taken or Abilities.of(user)==Abilities.MULTITYPE or Carry.kind(taken.by)=="charge" then return "Failed.",796 end
-  for kind=0,17 do
+  for kind=0,TypeList.MAX do
     local stand={primary=kind,secondary=kind,volatile={},ability=0}
-    if kind~=9 and not Types.is(user,kind) and Types.multiplier(taken.type,stand)<1 then kinds[#kinds+1]=kind end
+    if TypeList.names[kind] and kind~=9 and not Types.is(user,kind) and Types.multiplier(taken.type,stand)<1 then kinds[#kinds+1]=kind end
   end
   if #kinds==0 then return "Failed.",796 end
   return become(a,kinds[a.random(#kinds)])
