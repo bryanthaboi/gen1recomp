@@ -157,9 +157,11 @@ key("down")
 key("z")
 S.eq(title.intro.step,1,"repeat control guide")
 key("x")
-key("down")
-key("down")
-key("z")
+S.check(title.mode=="guide" and title.intro.step==2,"B turns the guide's page")
+key("escape")
+S.eq(title.mode,"tutorial","Start goes back to the topics")
+key("x")
+S.eq(title.mode,"oak","B on the topics needs no information")
 advanceTo("oak",false,34)
 for _=1,8 do key("z"); key("x"); tap(128,96) end
 S.eq(title.intro.id,34,"Oak finishes walking aside before input resumes")
@@ -201,6 +203,14 @@ S.eq(title.mode,"trainer","it does not wait")
 S.eq(effects[1798],1,"no repeated ball sound")
 tap(128, 120)
 S.eq(title.mode, "trainer", "gap between portraits ignored")
+do
+  local sounds=effects.confirm
+  for _,button in ipairs({"x","escape"}) do
+    key(button)
+    S.eq(title.mode,"trainer",button.." does nothing on the trainer choice")
+  end
+  S.eq(effects.confirm,sounds,"and makes no sound")
+end
 tap(192, 120)
 S.eq(title.mode, "confirm", "trainer choice needs confirmation")
 tap(64, 140)

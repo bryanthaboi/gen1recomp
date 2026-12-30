@@ -121,8 +121,8 @@ do
   T.eq(loader.modSave.alpha.quest.stage,1,"the title shows no save's values")
   loader.modSave.alpha.hard=true
   begin(game);loader.modSave.alpha.chosen=true
-  game.press("x")
-  T.check(game.title.mode=="menu" and game.titleRevision>revision,"B gives the New Game up")
+  game.press("escape")
+  T.check(game.title.mode=="menu" and game.titleRevision>revision,"Start gives the New Game up")
   T.same(loader.modSave,{alpha={quest={done={},stage=1}}},"with what was chosen for it")
   loader.modSave.alpha.hard=true
   continue(game)

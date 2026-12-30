@@ -242,21 +242,22 @@ function Intro:action(key)
     local count = mode=="tutorial" and 3 or 2
     if key=="up" or key=="down" then
       self.title.index=(choice-1+(key=="up" and -1 or 1))%count+1
-    elseif back and mode=="tutorial" then
+    elseif key=="escape" and mode=="tutorial" then
       State.close(self.game)
       setMode(self,self.title.save and "menu" or "title",self.title.save and 2 or 1)
       self.game.audio:play("title")
     elseif mode=="understood" and (back or ok) then
       self.step=1
       setMode(self,ok and choice==1 and "tutorial" or "guide")
-    elseif ok and choice==3 then speak(self,Intro.greeting(os.date("*t").hour))
+    elseif mode=="tutorial" and (key=="x" or ok and choice==3) then -- src/oaks_speech.c:1317
+      speak(self,Intro.greeting(os.date("*t").hour))
     elseif ok then
       self.guide,self.step=choice,1
       setMode(self,"guide")
     else return end
   elseif mode=="guide" then
-    if back then setMode(self,"tutorial",self.guide)
-    elseif not ok then return
+    if key=="escape" then setMode(self,"tutorial",self.guide)
+    elseif not ok and key~="x" then return -- src/oaks_speech.c:1041
     else
       self.step=self.step+1
       local nextId=guides[self.guide][self.step]
