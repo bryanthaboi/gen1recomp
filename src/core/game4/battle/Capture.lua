@@ -1,4 +1,5 @@
 -- Integer divisions match battle_command.c's shake calculation.
+local ItemList = require("src.core.game4.ItemList")
 local Species = require("src.core.game4.Species")
 local DSHooks = require("src.mods.DSHooks")
 local DSMechanics = require("src.mods.DSMechanics")
@@ -51,6 +52,7 @@ end
 
 local function odds(battle,id,override)
   local own=DSMechanics.ball(battle,id)
+  id=ItemList.base(id)
   if id==1 or own and own.autoCatch then return end
   local mon=battle.foe
   local max=mon.maxHp*3

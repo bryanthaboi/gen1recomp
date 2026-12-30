@@ -67,6 +67,9 @@ function DSHost.start(game, version)
     if #require("src.core.game4.MoveList").list() > 0 then
       content:codec().moves.drop(content, nil, loader.content.moves.ops)
     end
+    if #require("src.core.game4.ItemList").list() > 0 then
+      content:codec().items.drop(content, nil, loader.content.items.ops)
+    end
     -- One bad entry can return false with healthy siblings still running.
     if not loader.initialized then error(reason or "incomplete mod load") end
     local status = loader:status()

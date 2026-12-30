@@ -1,3 +1,4 @@
+local ItemList = require("src.core.game4.ItemList")
 local MoveList = require("src.core.game4.MoveList")
 local Actors = require("src.core.game4.Actors")
 local Cart = require("src.import.gen4.Cart")
@@ -192,8 +193,8 @@ local fields={
   spinda={valid=whole(0,4294967295),must="must be a personality"},
   caughtForms={default={},valid=bySpecies(list(28,whole(0,31))),must="must list forms by species"},
   -- The items of the Bag in the player's order. See Inventory.list.
-  bagOrder={valid=list(600,whole(1,536)),must="must be a list of items"},
-  registered={default={},valid=list(2,whole(1,536)),must="must be a list of up to 2 items"},
+  bagOrder={valid=list(600,ItemList.stored),must="must be a list of items"},
+  registered={default={},valid=list(2,ItemList.stored),must="must be a list of up to 2 items"},
   coins={default=0,valid=whole(0,50000),must="must be 0 to 50000"},
   -- GAME_STAT_* by number.
   records={default={},valid=keyed(0,148,whole(0,999999999)),must="must be counts by number"},
@@ -419,16 +420,45 @@ local function setAside(main, body)
   end
 end
 
+-- What a Pokémon has of a mod that is off: its moves, and what it holds.
+local function strip(mon,items)
+  MoveList.drop(mon)
+  if type(mon)=="table" and ItemList.lost(mon.item) then
+    items[#items+1]={id=mon.item,count=1,from="item"}
+    mon.item=nil
+  end
+end
+
 -- Who takes part in the Bug-Catching Contest or is at the Global Terminal.
-local function away(p)
+local function away(p,items)
   local contest,terminal=p.contest,p.globalTerminal
   if type(contest)=="table" then
-    for _,mon in ipairs(type(contest.held)=="table" and contest.held or {}) do MoveList.drop(mon) end
-    MoveList.drop(contest.caught)
+    for _,mon in ipairs(type(contest.held)=="table" and contest.held or {}) do strip(mon,items) end
+    strip(contest.caught,items)
   end
   for _,slot in ipairs({"gts","talk"}) do
     local held=type(terminal)=="table" and terminal[slot]
-    if type(held)=="table" then MoveList.drop(held.mon) end
+    if type(held)=="table" then strip(held.mon,items) end
+  end
+end
+
+-- Items whose mod is off wait in orphaned.items, and those whose mod is back
+-- return to the Bag.
+local function stow(p,items)
+  for i=#items,1,-1 do
+    local row=items[i]
+    if type(row)=="table" and ItemList.added(row.id) and require("src.core.game4.Inventory").add(p,row.id,row.count) then table.remove(items,i) end
+  end
+  for key,count in pairs(p.inventory) do
+    local id=tonumber(key)
+    if ItemList.lost(id) then
+      items[#items+1]={id=id,count=count,from="inventory"}
+      p.inventory[key]=nil
+    end
+  end
+  for _,name in ipairs({"bagOrder","registered"}) do
+    local list=p[name]
+    for i=type(list)=="table" and #list or 0,1,-1 do if ItemList.lost(list[i]) then table.remove(list,i) end end
   end
 end
 
@@ -436,6 +466,7 @@ end
 -- orphaned.mons and go to the Boxes once their species is back.
 function Profile.reclaim(p)
   if type(p)~="table" or p.engine~="game4" then return end
+  local items=type(p.orphaned)=="table" and type(p.orphaned.items)=="table" and p.orphaned.items or {}
   local waiting=type(p.orphaned)=="table" and type(p.orphaned.mons)=="table" and p.orphaned.mons or {}
   local out,starter={},false
   for _,records in ipairs({p.party or {},p.box or {},type(p.daycare)=="table" and p.daycare.mons or {}}) do
@@ -445,10 +476,11 @@ function Profile.reclaim(p)
         out[#out+1]=table.remove(records,i)
       else
         if species and records[i].isStarter then starter=true end
-        MoveList.drop(records[i])
+        strip(records[i],items)
       end
     end
   end
+  if type(p.inventory)=="table" then stow(p,items) end
   for _,mon in ipairs(waiting) do
     if type(mon)=="table" and Species.known(mon.species) then MoveList.drop(mon) end
     if type(p.box)=="table" and #p.box<540 and known(mon) then
@@ -458,8 +490,8 @@ function Profile.reclaim(p)
       p.box[#p.box+1]=mon
     else out[#out+1]=mon end
   end
-  away(p)
-  p.orphaned=#out>0 and {mons=out,items=p.orphaned and p.orphaned.items} or nil
+  away(p,items)
+  p.orphaned=(#out>0 or #items>0) and {mons=out,items=#items>0 and items or nil} or nil
 end
 
 local function settle(world, p)

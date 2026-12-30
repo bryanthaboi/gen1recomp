@@ -218,6 +218,24 @@ mod.content.pokemon:register("SPROUT", {
 
 The save editor loads mods as well. There `mod.game` has no world and no player.
 
+### New items in HeartGold
+
+```lua
+mod.content.items:register("MOD_STONE", {
+  base = "SUN_STONE", index = 900, name = "Mod Stone",
+  description = "A stone with a faint glow.", price = 3000,
+})
+```
+
+- `base` is an item of the cartridge. It gives the pocket, the picture and what
+  the item does. It can't be a machine or Mail. The `effect` of an
+  [item effect](#balls-item-effects-and-evolution-methods) replaces its use.
+- `index` is the number in saves, 537 to 9999. Pick it once and never change it.
+- Evolutions with `item` and `balls` take one. It doesn't evolve what its base evolves.
+- Without the mod the items wait in the save's `orphaned.items`, as on Gen 1 to
+  3, and return to the Bag with the mod. A Pokémon caught in one of its Balls
+  is in the base Ball.
+
 ### Trainers and wild encounters
 
 `mod.content.trainers` and `encounters` work the same way.

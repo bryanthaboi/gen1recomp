@@ -13,6 +13,7 @@ local Merge = require("src.mods.Merge")
 local DexData = require("src.core.game4.dex.Data")
 local Species = require("src.core.game4.Species")
 local MoveList = require("src.core.game4.MoveList")
+local ItemList = require("src.core.game4.ItemList")
 local Content = {}
 local refuse, whole = DSContent.refuse, DSContent.whole
 
@@ -207,7 +208,7 @@ Content.moves = { count = 467, lists = {},
       ctx:put(moves, number, data)
     end } }
 
-local function member(id) return id - (id > 428 and 23 or id > 134 and 22 or 0) end
+local member = ItemList.place
 Content.items = { count = 536, lists = {}, order = { "name", "description", "price", "tossable", "effect" }, clear = { effect = false },
   required = { "name", "price" },
   read = function(ctx, number)
@@ -220,7 +221,7 @@ Content.items = { count = 536, lists = {}, order = { "name", "description", "pri
         number = number >= 420 and number - 419 or number - 327 } or nil,
       native = { pocket = bag, holdEffect = data:u8(2), holdEffectParam = data:u8(3) } }
   end,
-  write = { name = DSContent.text(222), description = DSContent.text(221), effect = DSContent.itemEffect,
+  write = { description = DSContent.text(221), effect = DSContent.itemEffect,
     price = function(ctx, number, value)
       local data = ctx:edit(items, member(number))
       data:put16(0, whole(value, 0, 65535, "price"))
@@ -396,6 +397,20 @@ Content.battle_anims = { count = 467, open = true, lists = { seq = true }, requi
       DSContent.expect(ends, "seq needs a row with op 4 to end")
       ctx:put(scripts, number, out)
     end } }
+local function dropped(name, kind, registry)
+  return function(ctx, id, kept)
+    local ids = Ids.of(ctx.game.cart)
+    for _, number in ipairs(registry.list()) do
+      local row = ids:name(kind, number)
+      if row == id or kept and not kept[row] then
+        registry.add(number, nil)
+        ids:drop(kind, number)
+        if ctx.records[name] then ctx.records[name][row] = nil end
+      end
+    end
+  end
+end
+
 -- A move of a mod's own. `index` is its number in saves, and `base` is the
 -- cartridge's move whose animation it has, and all that the record leaves out.
 function Content.moves.add(ctx, id, value)
@@ -408,21 +423,40 @@ function Content.moves.add(ctx, id, value)
   out.base, out.index = nil, nil
   return out
 end
-function Content.moves.drop(ctx, id, kept)
-  local ids = Ids.of(ctx.game.cart)
-  for _, number in ipairs(MoveList.list()) do
-    local name = ids:name("move", number)
-    if name == id or kept and not kept[name] then
-      MoveList.add(number, nil)
-      ids:drop("move", number)
-      if ctx.records.moves then ctx.records.moves[name] = nil end
-    end
-  end
-end
+Content.moves.drop = dropped("moves", "move", MoveList)
 function Content.moves.ids(ctx)
   local out = {}
   for number = 1, 467 do out[number] = ctx:id("move", number) end
   for _, number in ipairs(MoveList.list()) do out[#out + 1] = ctx:id("move", number) end
+  return out
+end
+local itemName = DSContent.text(222)
+function Content.items.write.name(ctx, number, value, ...)
+  itemName(ctx, number, value, ...)
+  if ItemList.added(number) then -- one, and more of them
+    ctx:word(223, number, (value:find("^[AEIOUaeiou]") and "an " or "a ") .. value)
+    ctx:word(224, number, value .. (value:find("s$") and "" or "s"))
+  end
+end
+-- An item of a mod's own. `index` is its number in saves, and `base` is the
+-- cartridge's item whose pocket, picture and use it has.
+local lent = { true, true, true, false, true, false, true, true }
+function Content.items.add(ctx, id, value)
+  local out, ids = Merge.deepCopy(value), Ids.of(ctx.game.cart)
+  local base, number = ctx:number("item", value.base), whole(value.index, ItemList.FIRST, ItemList.MAX, "index")
+  DSContent.expect(not ItemList.added(base), "base must be an item of the cartridge")
+  DSContent.expect(lent[Inventory.pocket(base)], "base can't be a machine or Mail")
+  DSContent.expect(not ItemList.added(number), "index " .. number .. " belongs to " .. tostring(ids:name("item", number)))
+  ItemList.add(number, base)
+  ids:set("item", number, id)
+  out.base, out.index = nil, nil
+  return out
+end
+Content.items.drop = dropped("items", "item", ItemList)
+function Content.items.ids(ctx)
+  local out = {}
+  for number = 1, 536 do out[#out + 1] = ctx:id("item", number) end
+  for _, number in ipairs(ItemList.list()) do out[#out + 1] = ctx:id("item", number) end
   return out
 end
 Content.type_chart = DSContent.typeChart(function(number) return number end)
@@ -468,7 +502,10 @@ end
 
 Content.landmarks = DSContent.landmarks(279, function(ctx) return messages(ctx, 279) end)
 
-function Content.isBall(number) return number >= 1 and number <= 16 or number >= 492 and number <= 500 end
+function Content.isBall(number)
+  number = ItemList.base(number)
+  return number >= 1 and number <= 16 or number >= 492 and number <= 500
+end
 function Content.refresh(game)
   game.cart.eggs = nil
   if game.world and game.world.events then game.world.events = {} end

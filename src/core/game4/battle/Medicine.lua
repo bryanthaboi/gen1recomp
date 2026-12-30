@@ -1,17 +1,19 @@
 -- What the item data says about using an item in battle.
+local ItemList = require("src.core.game4.ItemList")
 local DSMechanics = require("src.mods.DSMechanics")
+local Inventory = require("src.core.game4.Inventory")
 local Medicine = {}
 local floor = math.floor
 
 local function data(cart,id)
-  return cart:member("a/0/1/7",id-(id>428 and 23 or id>134 and 22 or 0))
+  return ItemList.data(cart,id)
 end
 
 -- Which of the four lists an item is in: 1 is for HP and PP, 2 for Balls, 3
 -- for status and 4 for the rest. Only Full Restore is in two of them.
 local bits = {{4,16},{1},{8},{2}}
 local function native(cart,id,list)
-  if id>=113 and id<=134 or id>536 then return false end
+  if not Inventory.pocket(id) then return false end
   local pockets = floor(data(cart,id):byte(10)/8)
   for _,bit in ipairs(bits[list] or {}) do
     if floor(pockets/bit)%2==1 then return true end
@@ -41,6 +43,6 @@ end
 function Medicine.restoresHP(cart,id) return floor(data(cart,id):byte(20)/4)%2==1 end
 
 -- The three flutes are never used up.
-function Medicine.lasts(id) return id>=65 and id<=67 end
+function Medicine.lasts(id) id=ItemList.base(id) return id>=65 and id<=67 end
 
 return Medicine

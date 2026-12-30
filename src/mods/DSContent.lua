@@ -20,7 +20,7 @@ local FIELDS = {
   pokemon = "id base name dex index types abilities friendship eggGroups baseStats catchRate baseExp growthRate level1Moves learnset evolutions "
     .. "tmhm spriteFront spriteBack dexEntry eggMoves genderRatio eggCycles itemCommon itemRare native",
   moves = "id base name index type power accuracy pp effect category priority secondaryChance description native",
-  items = { [4] = "id name index price machine tossable description effect native",
+  items = { [4] = "id base name index price machine tossable description effect native",
     [5] = "id name index price machine description effect native" },
   trainers = "id name index baseMoney parties partyNames aiClass aiMods native",
   encounters = { [4] = "id grass water rocks fishing native", [5] = "id grass darkGrass rustlingGrass water ripplingWater fishing ripplingFishing native" },
@@ -136,6 +136,7 @@ end
 function DSContent.bind(data, game, generation)
   require("src.core.game4.Species").reset()
   require("src.core.game4.MoveList").reset()
+  require("src.core.game4.ItemList").reset()
   engine.schemas, engine.effects = require("src.mods.Schemas"), require("src.mods.UnifiedEffects")
   engine.spell = require("src.mods.UnifiedIds").spell
   engine.chart = require("src.core.game4.battle.Types").matchup
