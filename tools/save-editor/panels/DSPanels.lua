@@ -549,6 +549,12 @@ P.events = { draw = function(S, Kit, x, y, w, h)
   require("Events").draw(S, Kit, x, y, w, h)
 end }
 
+P.map = { draw = function(S, Kit, x, y, w, h)
+  if locked(S, Kit, x, y, w, h) then return end
+  require("DSMaps").ready(S)
+  require("MapBrowser").draw(S, Kit, x, y, w, h)
+end }
+
 P.legality = { draw = function(S, Kit, x, y, w, h)
   if locked(S, Kit, x, y, w, h) then return end
   local s = Kit.scale
