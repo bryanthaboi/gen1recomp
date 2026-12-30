@@ -1890,6 +1890,7 @@ function FieldView.draw(game, canvasW, canvasH, opts)
     end
   end
 
+  FieldView.tapX, FieldView.tapY, FieldView.tapMap = camX, camY, mapId
   FieldView._billboard = opts.billboard
     and { vw = canvasW, vh = canvasH } or nil
   FieldView._viewW, FieldView._viewH = canvasW, canvasH

@@ -13,6 +13,22 @@ function Collision.target(cx, cy, dir)
   return cx + d[1], cy + d[2]
 end
 
+-- HandleLedges matches both tiles and the input direction. The caller
+-- checks occupancy and whether the landing is across a map connection.
+function Collision.ledgeLanding(map, ledges, x, y, dir)
+  if not ledges then return end
+  local fx, fy = Collision.target(x,y,dir)
+  if not map:inBounds(fx,fy) then return end
+  local standing, front = map:cellTile(x,y), map:cellTile(fx,fy)
+  for _, ledge in ipairs(ledges) do
+    if (ledge.tileset or "OVERWORLD") == map.def.tileset
+        and ledge.facing == dir and ledge.input == dir
+        and ledge.standingTile == standing and ledge.ledgeTile == front then
+      return Collision.target(fx,fy,dir)
+    end
+  end
+end
+
 -- entities: array of anything with cellX/cellY (and optional targetX/targetY
 -- while mid-step, so nobody walks into a cell being entered).
 -- e.passable entities never block (Yellow's companion Pikachu: the player

@@ -10,6 +10,8 @@ end
 local FixedStep = require("src.core.FixedStep")
 local Input = require("src.core.Input")
 local GameViewport = require("src.render.GameViewport")
+local TapWalk = require("src.world.TapWalk")
+local TapView = require("src.render.TapView")
 local SaveData = require("src.core.SaveData")
 local Schema = require("src.core.game3.save_schema_firered")
 local MapIds = require("src.core.game3.map_ids")
@@ -27,7 +29,6 @@ local QuestLog = require("src.ui.game3.quest_log")
 local QuestRecorder = require("src.core.game3.quest_log_recorder")
 local FieldModules = require("src.core.game3.field_modules")
 local ModRuntime = require("src.mods.Runtime")
-local GameViewport = require("src.render.GameViewport")
 
 local s9Warned = {}
 local function s9log(key, err)
@@ -600,6 +601,7 @@ function Game3:fixedUpdate(dt)
     ModRuntime.call("input.step", noop, self, dt or FixedStep.STEP)
   end
   if self.input and self.input.step then self.input:step() end
+  if self.tapWalk then TapWalk.update(self) end
   if self.phase == "arena" then
     if self.session then Audio.applyOptions(self.session) end
     if self.arena then self.arena:update(dt) end
@@ -899,6 +901,17 @@ function Game3:draw()
   local w, h = GameViewport.dimensions()
   GameViewport.setTarget()
   self:_drawFrame(w, h)
+  local renderer = package.loaded["src.render.Renderer"]
+  local field = package.loaded["src.core.game3.field_view"]
+  self.tapView = self.phase == "field" and field and not Display.planesBroken
+    and renderer and renderer.tapView or nil
+  if self.tapView and field.tapMap then
+    self.tapView.camX, self.tapView.camY = field.tapX, field.tapY
+    self.tapView.map = field.tapMap
+    TapView.draw(self)
+  else
+    self.tapView = nil
+  end
   self:_drawHud(w, h)
   GameViewport.finish(self)
   -- Touch controls belong to the full OS window, outside the game viewport.
@@ -1115,16 +1128,7 @@ function Game3:mousepressed(x, y, button, istouch)
   if os.getenv("POKEPORT_TOUCH") == "1" then
     return self:touchpressed("mouse", x, y)
   end
-  if not ModRuntime.wantsHook("input.pointer") then return end
-  self.modPointers = self.modPointers or {}
-  local p = self.modPointers.mouse
-  if p then
-    p.held, p.x, p.y = (p.held or 1) + 1, x, y
-  else
-    self.modPointers.mouse = { source = "mouse", x = x, y = y,
-                               held = 1, button = button }
-  end
-  self:pointerEvent("pressed", "mouse", "mouse", x, y, 0, 0, nil, button)
+  TapWalk.press(self, 3, "mouse", "mouse", x, y, 0, 0, nil, button)
 end
 
 function Game3:mousemoved(x, y, dx, dy, istouch)
@@ -1178,11 +1182,8 @@ end
 
 function Game3:touchpressed(id, x, y, dx, dy, pressure)
   if self.touchControls and self.touchControls:touchpressed(id, x, y) then return end
-  if not ModRuntime.wantsHook("input.pointer") then return end
   local source = id == "mouse" and "mouse" or "touch"
-  self.modPointers = self.modPointers or {}
-  self.modPointers[id] = { source = source, x = x, y = y, pressure = pressure }
-  self:pointerEvent("pressed", source, id, x, y, dx, dy, pressure)
+  TapWalk.press(self, 3, source, id, x, y, dx, dy, pressure)
 end
 
 function Game3:touchmoved(id, x, y, dx, dy, pressure)
@@ -1207,7 +1208,8 @@ function Game3:touchreleased(id, x, y, dx, dy, pressure)
   end
 end
 
-function Game3:cancelPointers()
+function Game3:cancelPointers(keepWalk)
+  if not keepWalk then self.tapWalk = nil end
   local pointers = self.modPointers
   if not pointers then return end
   self.modPointers = nil
@@ -1290,9 +1292,9 @@ function Game3:joystickhat(joystick, hat, direction)
   if self.input and self.input.joystickhat then self.input:joystickhat(joystick, hat, direction) end
 end
 
-function Game3:_releaseModInput()
+function Game3:_releaseModInput(keepWalk)
   if self.mods and self.mods.releaseModInput then self.mods:releaseModInput() end
-  self:cancelPointers()
+  self:cancelPointers(keepWalk)
 end
 
 function Game3:joystickadded()
@@ -1307,7 +1309,7 @@ end
 function Game3:focus(f)
   if self.input then self.input:reset() end
   if self.touchControls then self.touchControls:reset() end
-  self:_releaseModInput()
+  self:_releaseModInput(TapWalk.keepOnFocus(f))
   if f then
     if self.input then self.input:reconcile() end
     Audio.onFocusGained()
@@ -1582,6 +1584,7 @@ function Game3:returnToTitle(opts)
 end
 
 function Game3:reset()
+  self.tapView = nil
   self:cancelPointers()
   lazyReq("src.core.DeferredWrite").flush("options")
   self.questPlayback = nil
