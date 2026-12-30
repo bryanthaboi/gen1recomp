@@ -380,6 +380,9 @@ spin them around. Badges grow dull with time. Rub one to polish it.
 Saves from before this screen have no dates for their Badges and show
 dashes.
 
+The signature, class, Nature, Badge dates and shine go along with a `.sav`,
+in and out.
+
 ## Ready button
 
 Press **Y** in the field to open your list of shortcuts, on the keyboard

@@ -78,7 +78,8 @@ local function putMon(v, at, size, record, ctx, section)
   v:set(at, bytes)
 end
 
-local sections = { PLACE = BlackPlaces, BLOCK66 = require("src.save_convert.ds.BlackFame") }
+local sections = { PLACE = BlackPlaces, BLOCK66 = require("src.save_convert.ds.BlackFame"),
+  CARD = require("src.save_convert.ds.BlackCard") }
 for section, codec in pairs(Feats) do sections[section] = codec end
 
 local function saved(v)
@@ -630,7 +631,7 @@ sections.TOWER = {
 local ORDER = { "TRAINER", "EVENTS", "MISC", "PARTY", "BAG", "BOXES" }
 for box = 1, 24 do ORDER[#ORDER + 1] = "BOX" .. box end
 for _, section in ipairs({ "BATTLEBOX", "DAYCARE", "MAIL", "POKEDEX", "READY", "CGEAR", "TOWER", "GIFTS", "RECORDS",
-  "INSTITUTE", "MUSICAL", "SUBWAY", "ROAMERS", "PHRASES", "SURVEY", "CITY", "PLACE", "BLOCK66", "BLOCK68" }) do ORDER[#ORDER + 1] = section end
+  "INSTITUTE", "MUSICAL", "SUBWAY", "ROAMERS", "PHRASES", "SURVEY", "CITY", "PLACE", "BLOCK66", "BLOCK68", "CARD" }) do ORDER[#ORDER + 1] = section end
 
 local readers = setmetatable({}, { __mode = "k" })
 local function games(cart)
