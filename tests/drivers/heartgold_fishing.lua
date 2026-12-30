@@ -8,7 +8,7 @@ return function(game)
   local Profile=require("src.core.game4.Profile")
   local Roster=require("src.core.game4.battle.Roster")
   game.strict,game.title,game.speedOverride=true,nil,1
-  game.options.zoom,game.options.dualScreen=0,false
+  game.options.heartgoldZoom,game.options.dualScreen=0,false
   game:applyOptions()
   local shots={}
   local function picture() game:draw();shots[#shots+1]=game.canvas:newImageData() end

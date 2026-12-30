@@ -7,6 +7,7 @@ local Performance = require("src.core.Performance")
 local ShaderFX = require("src.render.ShaderFX")
 local Letterbox = require("src.render.Letterbox")
 local Zoom = require("src.render.Zoom")
+local FieldZoom = require("src.core.ds.Zoom")
 local Tilt = require("src.core.ds.Tilt")
 local Playfield = require("src.render.Playfield")
 local GameViewport = require("src.render.GameViewport")
@@ -30,7 +31,7 @@ function P.apply(opts)
   if not caps.shaderfx then ShaderFX.deactivate() end
   if caps.fpsMax then FrameCap.clampToPerformance(caps.fpsMax) end
   Zoom.allowSurvey = caps.survey
-  Zoom.applyOptions(opts)
+  FieldZoom.apply(opts)
   Tilt.apply(opts,caps)
   DSPipelines.applyOptions(opts)
 end
@@ -131,14 +132,7 @@ function P.touch(x,y,dual,upper)
 end
 
 function P.zoom(opts,dir,wrap)
-  local fit=Zoom.windowFitScale()
-  Zoom.offset=Zoom.clampOffset(opts.zoom,fit)
-  if wrap then
-    opts.zoom=Zoom.offset
-    Zoom.nudgeOptions(opts,dir,fit)
-  else
-    opts.zoom=dir and Zoom.step(dir,fit) or Zoom.cycle(fit)
-  end
+  if wrap then FieldZoom.nudge(opts,dir) else FieldZoom.step(opts,dir) end
 end
 
 function P.scale()

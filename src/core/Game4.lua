@@ -304,7 +304,7 @@ end
 function Game4:zoomStep(dir)
   if not freeRoaming(self) then return end
   Preferences.zoom(self.options,dir)
-  shortcut(self,"Zoom  "..require("src.render.Zoom").offsetLabel(self.options.zoom))
+  shortcut(self,"Zoom  "..require("src.core.ds.Zoom").label(self.options))
   DeferredWrite.schedule("options",function() self:writeOptions() end)
 end
 

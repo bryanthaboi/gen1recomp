@@ -17,7 +17,7 @@ opts.musicVol,opts.sfxVol=0,0
 opts.heartgoldMusicVol,opts.heartgoldSfxVol=5,6
 opts.speedOverworld,opts.speedBattle,opts.speedMenu=2,4,1
 opts.game5={dualScreen=true,touchControls={scale=0.9}}
-opts.zoom=0
+opts.zoom=-3
 assert(Save.saveOptions(opts))
 local rows=Launcher.audioRows(opts,5)
 T.eq(rows.musicVol.value(),"4","shared mute does not silence a new Black profile")
@@ -99,7 +99,7 @@ g:update(1/60)
 g:wheelmoved(0,1)
 T.check(g.field.zoom>1,"wheel changes field projection")
 Deferred.flush("options")
-T.eq(Save.loadOptions().zoom,1,"zoom persists")
+T.eq(Save.loadOptions().blackZoom,1,"zoom persists")
 tap("escape")
 tap("tab")
 local r=g.menu.recomp
@@ -109,7 +109,7 @@ local function enter(id)
   tap("z")
 end
 tap("-")
-T.eq(g.host.zoom,1,"zoom hotkeys gated in menus")
+T.eq(g.host.blackZoom,1,"zoom hotkeys gated in menus")
 local function click(x,y)
   local left,top,s=Prefs.viewport(g.dualScreen)
   g:mousepressed(left+x*2*s,top+(y+(g.dualScreen and 192 or 0))*2*s,1,false)

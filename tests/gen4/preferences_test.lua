@@ -11,9 +11,33 @@ local w,h=1024,768
 love.graphics.getDimensions=function() return w,h end
 love.graphics.getPixelDimensions=love.graphics.getDimensions
 local opts=Save.defaultOptions()
-opts.zoom,opts.speedOverworld,opts.speedBattle,opts.speedMenu=-1,3,3,3
+opts.heartgoldZoom,opts.speedOverworld,opts.speedBattle,opts.speedMenu=-1,3,3,3
 opts.performance,opts.lastVersion="high","heartgold"
 assert(Save.saveOptions(opts))
+local Zoom=require("src.render.Zoom")
+local Launcher=require("src.import.LauncherSettings")
+for _,size in ipairs({{390,844},{844,390},{1024,768}}) do
+  w,h=size[1],size[2]
+  for _,zoom in ipairs({-6,-3,0,5}) do
+    Prefs.apply({performance="high",zoom=zoom})
+    T.eq(Prefs.scale(),1,"another game's zoom "..zoom.." at "..w.."x"..h)
+    Prefs.apply({performance="high",zoom=zoom,heartgoldZoom=1})
+    T.check(Prefs.scale()>1,"HeartGold's own zoom sticks")
+  end
+end
+for version,key in pairs({heartgold="heartgoldZoom",soulsilver="heartgoldZoom",black="blackZoom",white="blackZoom"}) do
+  local model=Launcher.open({},version)
+  local row
+  for _,section in ipairs(model.sections) do
+    for _,item in ipairs(section.rows) do if item.label=="ZOOM" then row=item end end
+  end
+  model.opts.zoom,model.opts[key]=-3,nil
+  T.eq(row.value(),"FIT",version.." starts at FIT in the launcher")
+  row.step(1)
+  T.check(row.value()=="IN1" and model.opts[key]==1 and model.opts.zoom==-3,version.." keeps its own zoom there")
+  model.opts[key],model.opts.zoom=nil,0
+end
+Zoom.reset()
 local before=love.filesystem.read("options.lua")
 local game=Game.new()
 game.input:init(true,true)
@@ -58,7 +82,7 @@ game:keypressed("4")
 T.check(Prefs.scale()>1,"cycle close zoom")
 game:keypressed("-")
 Deferred.flush("options")
-T.eq(Save.loadOptions().zoom,0,"deferred zoom write")
+T.eq(Save.loadOptions().heartgoldZoom,0,"deferred zoom write")
 local asked
 game.player.canSave=true
 game.say=function() asked=true end
@@ -91,7 +115,7 @@ T.eq(Save.loadOptions().tilt,0,"and saves it")
 tap("x")
 r:top().index=1
 game:keypressed("=")
-T.eq(game.options.zoom,0,"field zoom shortcut gated in menu")
+T.eq(game.options.heartgoldZoom,0,"field zoom shortcut gated in menu")
 tap("z")
 tap("down")
 tap("left")
@@ -124,9 +148,9 @@ enter("group.extras")
 for _,size in ipairs({{480,360},{1280,800},{720,1000}}) do
   w,h=size[1],size[2]
   click(232,60)
-  T.eq(game.options.zoom,1,"tap right arrow after resize")
+  T.eq(game.options.heartgoldZoom,1,"tap right arrow after resize")
   click(122,60)
-  T.eq(game.options.zoom,0,"tap left arrow with zoom active")
+  T.eq(game.options.heartgoldZoom,0,"tap left arrow with zoom active")
 end
 tap("x")
 enter("group.video")

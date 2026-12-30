@@ -236,11 +236,11 @@ local function exercise(version)
     end
     error("Missing "..label)
   end
-  local before,speed=game.options.zoom,game:logicSpeed()
+  local before,speed=game.options.heartgoldZoom,game:logicSpeed()
   cell("SPEED")
   eq(game:logicSpeed(),speed+1,"touch speed survives keyboard rebind")
   cell("ZOOM")
-  T.check(game.options.zoom~=before,version.." touch zoom survives keyboard rebind")
+  T.check(game.options.heartgoldZoom~=before,version.." touch zoom survives keyboard rebind")
   seen={}
   cell("ITEM 1");step()
   cell("ITEM 2");step()

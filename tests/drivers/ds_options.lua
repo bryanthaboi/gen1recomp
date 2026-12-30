@@ -9,7 +9,8 @@ return function(game)
     print((ok and "PASS " or "FAIL ") .. gen .. " " .. name)
   end
   local options = gen == 5 and game.host or game.options
-  options.pipelines, options.tilt, options.zoom = {}, 0, 0
+  options.pipelines, options.tilt = {}, 0
+  options[require("src.core.ds.Zoom").key()] = 0
   local p
   if gen == 4 then
     game.title = nil

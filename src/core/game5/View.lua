@@ -368,7 +368,7 @@ local function inventory(g)
 end
 
 local function world(g)
-  if g.host.zoom~=nil then g.field.zoom=Preferences.scale() end
+  g.field.zoom=Preferences.scale()
   g.field.tilt=Tilt.angle()
   local motion=g.motion
   local t=motion and (1-motion.elapsed/motion.duration) or 0

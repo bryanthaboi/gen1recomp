@@ -42,7 +42,7 @@ return function(game)
   game.areaTimer,game.fade=0,nil
   local opts=game.options
   opts.dualScreen=false
-  opts.speedOverworld,opts.speedBattle,opts.speedMenu,opts.zoom=1,1,1,0
+  opts.speedOverworld,opts.speedBattle,opts.speedMenu,opts.heartgoldZoom=1,1,1,0
   opts.performance="high"
   game:applyOptions(opts)
   local at=game.scene.lighting.at
@@ -68,11 +68,11 @@ return function(game)
   assert(not game.dualScreen)
   tap("-")
   local survey=draw("survey")
-  assert(opts.zoom==-1 and game.scene.zoom<1 and survey~=fit,"zoom out")
+  assert(opts.heartgoldZoom==-1 and game.scene.zoom<1 and survey~=fit,"zoom out")
   game:wheelmoved(0,1)
-  assert(opts.zoom==0 and Prefs.scale()==1,"wheel zoom")
+  assert(opts.heartgoldZoom==0 and Prefs.scale()==1,"wheel zoom")
   tap("4")
-  assert(opts.zoom==1 and Prefs.scale()>1,"cycle zoom")
+  assert(opts.heartgoldZoom==1 and Prefs.scale()>1,"cycle zoom")
   tap("-")
   tap("-")
   tap("1")
@@ -119,9 +119,9 @@ return function(game)
   assert(game.options.tilt==1,"tilt row")
   click(122,36)
   click(232,60)
-  assert(game.options.zoom==1 and game.options.tilt==0,"zoom row")
+  assert(game.options.heartgoldZoom==1 and game.options.tilt==0,"zoom row")
   click(122,60)
-  assert(game.options.zoom==0,"restore fit")
+  assert(game.options.heartgoldZoom==0,"restore fit")
   tap("x")
   enter("group.video")
   click(232,36)

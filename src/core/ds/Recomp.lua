@@ -50,6 +50,7 @@ local function portRows(self,rows)
         return true
       end
     elseif id=="zoom" then
+      row.value = function() return Strings(require("src.core.ds.Zoom").label(options)) end
       row.step = function(_,dir)
         Preferences.zoom(options,dir,true)
         return true

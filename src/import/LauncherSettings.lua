@@ -336,9 +336,13 @@ local function coreRows(opts, hooks, gen, version)
   local okZ, Zoom = pcall(require, "src.render.Zoom")
   if okZ then
     add(Strings("ZOOM"),
-      function() return Zoom.offsetLabel(opts.zoom or 0) end,
+      function()
+        if (gen or 1) >= 4 then return require("src.core.ds.Zoom").label(opts, gen) end
+        return Zoom.offsetLabel(opts.zoom or 0)
+      end,
       function(dir)
-        Zoom.nudgeOptions(opts, dir, Zoom.windowFitScale())
+        if (gen or 1) >= 4 then require("src.core.ds.Zoom").nudge(opts, dir, gen)
+        else Zoom.nudgeOptions(opts, dir, Zoom.windowFitScale()) end
         return true
       end)
   end

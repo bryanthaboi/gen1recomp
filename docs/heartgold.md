@@ -260,8 +260,8 @@ applies at once.
 - **Battle Options** has the battle scene and style, **Audio** the sound
   mode, **Graphics** the frame type and **Video** the screens. **Button
   Mode** is below the groups.
-- **Controls** and **Performance** are as in the other games. Tilt, zoom, speed and bindings are shared across
-  games.
+- **Controls** and **Performance** are as in the other games. Tilt, speed and bindings are shared across
+  games. Zoom is shared with SoulSilver only.
 
 For sound, open the gear beside **HeartGold** in the launcher and choose **Game
 Options**. **Music Vol** controls the score and reward jingles. **SFX Vol**
