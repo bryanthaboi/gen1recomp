@@ -127,6 +127,7 @@ edit("items", function() return D.setItemCount(S, 50, 5) end)
 edit("a machine", function() return D.setItemCount(S, 330, 1) end)
 refused("two of it", function() return D.setItemCount(S, 330, 2) end)
 refused("losing the Xtransceiver", function() return D.setItemCount(S, 626, 0) end)
+require("tests.support.ds_owner_checks")(T, D, S, version, edit)
 for _, row in ipairs(D.trainer(S)) do edit(row.id, function() return D.setTrainer(S, row.id, row.hi) end) end
 refused("too much money", function() return D.setTrainer(S, "money", 10000000) end)
 edit("a badge", function() return D.toggleBadge(S, 8) end)
