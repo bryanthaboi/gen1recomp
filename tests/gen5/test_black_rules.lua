@@ -120,7 +120,7 @@ for _,row in ipairs({{18,1,2},{506,2,3},{513,3,3}}) do
     advance("a")
     b.cursor=5
     advance("a")
-    T.eq(b.hero,p.party[2],"rotation selects a new lead")
+    T.eq(b.hero,p.party[3],"the left key brings the third to the front")
     advance("a")
   else
     advance("a","right","a")

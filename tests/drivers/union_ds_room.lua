@@ -36,7 +36,7 @@ HOST.heartgold = {
 
 HOST.black = {
   start = function(game)
-    local p = require("src.core.game5.Profile").new()
+    local p = require("src.core.game5.Profile").new(require("src.core.GameVersion").get())
     p.name, p.stage, p.starter, p.gender = "Hilbert", 65, 495, "boy"
     p.townMap, p.postgame, p.credits, p.season = true, true, 1, 1
     p.map, p.x, p.y, p.dir = "zone:41", 4, 5, "up"
@@ -52,6 +52,7 @@ HOST.black = {
     p.x, p.y, p.dir = x, y, dir
   end,
 }
+HOST.soulsilver, HOST.white = HOST.heartgold, HOST.black
 
 return function(game)
   local fails = 0
@@ -148,7 +149,7 @@ return function(game)
   fake(6, "emerald", "WALLY", 0, "g3:5")
 
   host.start(game)
-  if v == "black" then
+  if (v == "black" or v == "white") then
     step(20)
     tap("a")
     mash("a", function() return game.mode == "services" end, 60)
@@ -337,7 +338,7 @@ return function(game)
   step(60)
   shot("12_full")
 
-  if v == "black" then
+  if (v == "black" or v == "white") then
     host.put(game, 4, 3, "up")
     step(5)
     tap("a")

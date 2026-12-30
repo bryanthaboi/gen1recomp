@@ -367,8 +367,8 @@ return function(g, choice, shot, turn)
     end
     key("down")
     key("b")
-    assert(g.mode=="field")
-    key("start")
+    for _=1,60 do if g.mode~="menu" then g:update(1/60) end end
+    assert(g.mode=="menu",g.mode)
   end
   menu(7)
   key("a")

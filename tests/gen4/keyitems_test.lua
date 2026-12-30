@@ -163,7 +163,7 @@ for _,dual in ipairs({false,true}) do
       if game.pc then
         if i==1 and key then game.pc:action(key) end
         game.pc:update(1/60)
-        if i==count then game.pc:draw() end
+        if i==count and game.pc then game.pc:draw() end
       end
     end
   end
@@ -174,9 +174,13 @@ for _,dual in ipairs({false,true}) do
   run(20,"down") run(20,"x")
   T.eq(pad.panel,"menu","and back")
   run(2,"down") run(20,"z")
-  T.check(pad.message,"nobody to register")
-  run(400) run(5,"z")
+  T.check(game.namingScreen and not game.pc,"a new friend needs a name")
+  game.namingScreen.onAccept()
+  run(20)
+  T.check(game.pc==pad and pad.panel=="menu" and #pad.people==0,"nobody without one")
   run(2,"down") run(20,"z")
+  T.check(pad.message,"the server cannot be reached")
+  run(200) run(20,"z")
   T.eq(pad.panel,"code","no code yet")
   run(20,"z")
   run(60,"x")

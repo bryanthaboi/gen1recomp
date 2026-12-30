@@ -39,7 +39,7 @@ HOST.heartgold = {
 HOST.black = {
   gen = 5,
   start = function(game)
-    local p = require("src.core.game5.Profile").new()
+    local p = require("src.core.game5.Profile").new(require("src.core.GameVersion").get())
     p.name, p.stage, p.starter, p.postgame = "Hilbert", 65, 495, true
     p.map, p.x, p.y, p.dir = "zone:422", 9, 12, "up"
     p.unionReturn = { map = "zone:41", x = 4, y = 5, dir = "down" }
@@ -60,6 +60,7 @@ HOST.black = {
   end,
   battle = function(game) return game.battle.union and game.battle or nil end,
 }
+HOST.soulsilver, HOST.white = HOST.heartgold, HOST.black
 
 local function foe(t, n, level, moves, hp)
   local b = Table.baseStats(t, n)
@@ -172,6 +173,7 @@ local function black(game, host, me, step, still, ok, done)
             for _, a in ipairs(me:legal()) do if a.kind == "switch" then switched = a.index end end
             b.cursor = switched or 1
             b:press(switched and "a" or "b")
+            if b.mode == "party" then b:press("a") end
           else
             b.cursor = 1
             b:press("a")
@@ -188,6 +190,7 @@ local function black(game, host, me, step, still, ok, done)
         still("replacement")
         b.cursor = me:legal()[1].index
         b:press("a")
+        if b.mode == "party" then b:press("a") end
       end
     end
   end

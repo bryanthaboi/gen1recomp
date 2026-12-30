@@ -1,6 +1,7 @@
 local UnifiedBattle=require("src.mods.UnifiedBattle")
 local Balls=require("src.core.game5.battle.Balls")
 local Items=require("src.core.game5.battle.Items")
+local Press=require("src.core.game5.battle.Press")
 local Rules=require("src.core.game5.battle.Rules")
 local Records=require("src.world.game5.Records")
 local Runtime=require("src.mods.Runtime")
@@ -267,6 +268,7 @@ function BattleAPI.new(source)
     local key,cursor=run(b,intent,out,game)
     if not key then return nil,cursor end
     local function press(button,at)
+      if Press.busy(b) then b.touch=nil end
       b.cursor=at
       game:press(button)
     end

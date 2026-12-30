@@ -17,7 +17,7 @@ local function play(g,entry,actor,choices)
     g.mode="menu"
     g:openRecomp()
     local menu=g.menu.recomp
-    for _,key in ipairs({"select","z","up","z"}) do menu:action(key) end
+    for _,key in ipairs({"select","z","down","down","down","z"}) do menu:action(key) end
   elseif entry=="tree" then g:interact()
   else
     g:event(function()

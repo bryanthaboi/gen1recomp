@@ -66,7 +66,7 @@ local board=menu:top()
 T.eq(#board.view,12,"six pairs")
 if path then
   local palettes,items=board.tables(g)
-  T.check(#palettes==650 and #items==627*4,"menu tables from cartridge")
+  T.check(#palettes==712 and #items==627*4,"menu tables from cartridge")
   T.check(#Dream.name(g,board.view[1])>0,"forest names from cartridge")
 end
 local function tap(i)

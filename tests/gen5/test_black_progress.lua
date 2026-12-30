@@ -78,6 +78,7 @@ local function wait(catchId)
         if s.outfit.count>0 then press("x") else press("right") for _=1,10 do tick() end press("z") end
       else tick() end
     elseif mode=="dialogue" or mode=="services" then press("z")
+    elseif mode=="menu" or mode=="bag" or mode=="party" then press("x")
     elseif mode=="confirm" then press(g.cursor==1 and "z" or "up")
     elseif mode=="battle" then
       local b=g.battle
@@ -291,7 +292,9 @@ end
 local function closeParty()
   for _=1,60 do
     if g.mode=="field" and not g.script then return end
-    if g.mode=="services" then press(g.service.line and "z" or "x") else tick() end
+    if g.mode=="services" then press(g.service.line and "z" or "x")
+    elseif g.mode=="menu" then press("x")
+    else tick() end
   end
   error("could not close party in "..state())
 end

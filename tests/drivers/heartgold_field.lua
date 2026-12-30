@@ -55,6 +55,11 @@ return function(game)
   print("HeartGold field: both coasts and both ponds animated")
 
   local function cross(p,direction,destination,hold)
+    if p.dir~=direction then
+      game:keypressed(direction)
+      game:keyreleased(direction)
+      repeat game:update(1/60) until not game.motion
+    end
     local start=p.map
     local original=snapshot()
     local closed=crop(original,231,124,50,28)
@@ -111,6 +116,8 @@ return function(game)
         assert(not game.motion and p.map==interior,"single tap must stay indoors")
       end
       tap("up")
+      tap("down")
+      assert(p.z==9 and p.dir=="down","the first tap turns")
       tap("down")
       assert(p.z==10 and p.dir=="down")
       local first=snapshot()

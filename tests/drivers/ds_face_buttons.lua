@@ -2,7 +2,7 @@
 -- POKEPORT_TOUCH=1 tools/run_driver.sh black black-test-<id> tests/drivers/ds_face_buttons.lua <shots>
 return function(game)
   local version=(os.getenv("POKEPORT_IDENTITY") or ""):match("^(%a+)%-test%-")
-  assert(version=="heartgold" or version=="black","run in a heartgold-test-* or black-test-* profile")
+  assert(version==require("src.core.GameVersion").get(),"run in a <version>-test-* profile")
   local U=require("tests.drivers.util")
   local Pad=require("src.core.TouchControls")
   local out,failed=os.getenv("POKEPORT_SHOT_DIR"),false
@@ -10,10 +10,10 @@ return function(game)
     print((ok and "PASS " or "FAIL ")..version..": "..what)
     failed=failed or not ok
   end
-  local black=version=="black"
+  local black=require("src.core.GameVersion").generation()==5
   local p
   if black then
-    p=require("src.core.game5.Profile").new()
+    p=require("src.core.game5.Profile").new(require("src.core.GameVersion").get())
     p.name,p.stage,p.starter,p.ready="Hilbert",65,495,{require("src.core.game5.menu.Ready").dex,require("src.core.game5.menu.Ready").card}
     p.map,p.x,p.y,p.dir="zone:41",10,5,"up"
     p.flags[0x73]=true

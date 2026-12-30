@@ -158,17 +158,22 @@ local item,resident=actor(0xa0),actor(0x80+city.residents[1].id)
 T.check(item.script==7051 and item.flag==0xaa0 and actor(0xa9).flag==0xaa9,"pickup scripts and daily flags")
 T.check(resident.script==10 and city.residents[1].stay==BlackCity.person(cart,city.residents[1].id).forestStay+3,
   "forest visit bonus")
+local Press=require("src.core.game5.battle.Press")
+local chooseBall=require("tests.support.black_ball")
 local function finish()
   for _=1,4000 do
     if not g.script then return end
     if g.mode=="dialogue" or g.mode=="confirm" then g:press("a")
     elseif g.mode=="battle" then
-      if g.battle.mode=="commands" then
-        g:press("left")
+      local b=g.battle
+      if Press.busy(b) then g:step(1/60)
+      elseif b.mode=="commands" then
+        if b.cursor~=2 then g:press("left") end
         g:press("a")
-        g:press("right") -- Poké Balls
-      end
-      g:press(g.battle.mode=="message" and "start" or "a")
+      elseif b.mode=="bag" then
+        local key=chooseBall(b.sack,1)
+        g:press(key=="z" and "a" or key)
+      else g:press(b.mode=="message" and "start" or "a") end
     else g:step(1/60) end
   end
   error("unfinished forest event")

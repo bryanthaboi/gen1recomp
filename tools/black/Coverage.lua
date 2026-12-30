@@ -4,6 +4,7 @@ local Field = require("src.core.game5.Field")
 local Commands = require("src.core.game5.script.Commands")
 local Opening = require("src.core.game5.script.Opening")
 local Common = require("src.core.game5.script.Common")
+local Maps = require("src.core.game5.field.Maps")
 local Movement = require("src.core.game5.field.Movement")
 local Rewards = require("src.core.game5.script.Rewards")
 local Connections = require("src.core.game5.script.Connections")
@@ -213,9 +214,14 @@ end
 -- Zones with a second matrix can have a door on only one of them.
 local function alternate(field,p,w)
   local z=field:zone(field:mapName(w.zone))
-  if not z or not z.alternate then return end
-  local vars=setmetatable({[z.selectorVar or 0x4035]=z.selectorValue},{__index=p.vars})
-  return field:warp(setmetatable({vars=vars},{__index=p}),w.zone,w.anchor)
+  for _,row in ipairs(z and z.replacements or {}) do
+    local switch=Maps.switches[row.kind-3]
+    if switch then
+      local vars=setmetatable({[switch[1]]=switch[2]},{__index=p.vars})
+      local landing=field:warp(setmetatable({vars=vars},{__index=p}),w.zone,w.anchor)
+      if landing then return landing end
+    end
+  end
 end
 
 local function hooks(r,check)

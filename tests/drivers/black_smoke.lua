@@ -87,6 +87,7 @@ return function(g)
   local root=g.menu.recomp:top()
   root.index=#root.view
   g:press("a")
+  for _=1,60 do if g.mode~="confirm" then g:update(1/60) end end
   assert(g.mode=="confirm" and g.cursor==2)
   g:printAll()
   g:press("up")

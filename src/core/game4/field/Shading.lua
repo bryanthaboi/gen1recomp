@@ -11,8 +11,10 @@ local vertex = [[
   uniform float lightMask;
   uniform float lightOn[4];
   varying vec3 illumination;
+  #ifdef SEE_THROUGH
   varying vec4 front;
   varying float frontQ;
+  #endif
 
   // The DS works in whole numbers: normals and lights are cut to 1/512 once
   // they face the camera, and each product is cut again. A full channel
@@ -66,13 +68,17 @@ local pixel = [[
   uniform float alphaPass;
   uniform highp vec4 fieldUV; // normalized texture scale and translation
   uniform highp vec2 fieldSkew; // the rest of a texture that turns
+  #ifdef SEE_THROUGH
   varying highp vec4 front;
   varying highp float frontQ;
   uniform bool seeThrough;
   uniform highp vec2 sight; // the middle of the player on the screen
+  #endif
   vec4 fieldPixel(vec4 color, Image tex, highp vec2 uv) {
+    #ifdef SEE_THROUGH
     if (seeThrough && front.z > 3.0 && front.w > 20.0
         && length((front.xy / frontQ - sight) / vec2(25.0, 30.0)) < 0.8) discard;
+    #endif
     vec4 pixel = Texel(tex, uv * fieldUV.xy + uv.yx * fieldSkew + fieldUV.zw);
     pixel.a *= color.a;
     // The faintest DS texel, 1/31, still draws.
@@ -227,7 +233,8 @@ local outline = [[
 
 function Shading.new(g, projection)
   local multi = g.getSystemLimits and g.getSystemLimits().multicanvas >= 3
-  local program = g.newShader(vertex .. projection .. pixel .. (multi and multiple or single))
+  local sight = projection:find("frontQ", 1, true) and "#define SEE_THROUGH\n" or ""
+  local program = g.newShader(sight .. vertex .. projection .. pixel .. (multi and multiple or single))
   if not multi then return program end
   -- Keep the fractional bits until after shadows and glass have blended.
   local wide = g.getSupported().multicanvasformats and g.getCanvasFormats().rgba16f

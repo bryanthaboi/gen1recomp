@@ -121,10 +121,10 @@ local function check(version,path)
   T.check(Persistence.write(g),"registered visitor can be saved")
 
   g,p=session(381,9,22)
-  T.check(run(g,10291):find("turned OFF",1,true),"transfer lab introduction reaches offline path")
+  T.check(run(g,10291):find("Error reading the save file",1,true),"transfer lab without an adventure to transfer from")
   T.check(p.x==10 and p.y==8 and p.vars[0x40ae]==1,"walk to the machine")
   g.wirelessAvailable=true
-  T.check(run(g,10290,0):find("communication error",1,true),"no Download Play peer")
+  T.check(run(g,10290,0):find("Error reading the save file",1,true),"nor on a second visit")
   T.check(next(p.boxes)==nil and p.vars[0x40c5]==0,"no transfer or pending delivery")
   local prop=Props.lookup(field,381,9,10,3)
   T.check(prop and prop.id==134 and prop.clips[0] and prop.clips[1],"machine clips come from the cartridge")

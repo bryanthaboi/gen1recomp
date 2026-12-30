@@ -29,7 +29,7 @@ HOST.heartgold = {
 
 HOST.black = {
   start = function(game)
-    local p = require("src.core.game5.Profile").new()
+    local p = require("src.core.game5.Profile").new(require("src.core.GameVersion").get())
     p.name, p.stage, p.starter, p.postgame = "Hilbert", 65, 495, true
     p.map, p.x, p.y, p.dir = "zone:422", 9, 12, "up"
     p.unionReturn = { map = "zone:41", x = 4, y = 5, dir = "down" }
@@ -45,6 +45,7 @@ HOST.black = {
   end,
   inside = function(game) return game.player.map == "zone:422" and game.player.x == 9 end,
 }
+HOST.soulsilver, HOST.white = HOST.heartgold, HOST.black
 
 return function(game)
   local host = assert(HOST[GameVersion.get()])

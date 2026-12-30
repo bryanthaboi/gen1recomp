@@ -10,6 +10,7 @@ return function(game)
   function world:camera() return self.preset end
   function world:objects() return self.npcs end
   function world:weather() return 0 end
+  function world:tile() end
   function world.renderCell(_,_,x,z) if x==0 and z==0 then return cell end end
   local scene=Scene.new(game.cart,world)
   local land={parts={},props={}}
@@ -21,7 +22,7 @@ return function(game)
       {"VertexPosition","float",3},{"VertexTexCoord","float",2},{"VertexColor","byte",4},
     },{vertex(-60,-32),vertex(60,-32),vertex(60,90),vertex(-60,90)},"fan","static")}}
   end
-  local rear,front,glass=wall(-8),wall(10),wall(10,0.5)
+  local far,rear,front,glass=wall(-20),wall(-8),wall(10),wall(10,0.5)
   local function draw(actor,npc,parts)
     world.npcs=npc and {actor} or {}
     land.parts=parts or {}
@@ -37,7 +38,7 @@ return function(game)
   local function check(preset,id,dir,actorX,actorZ,step,jump)
     local npc=id==365
     local actor={x=actorX,z=actorZ,y=0,sprite=id,dir=dir,frame=step,jump=jump}
-    local plain=draw(actor,npc)
+    local plain=draw(actor,npc,far)
     actor.y=nil -- enable the shadow under the same sprite
     local behind=draw(actor,npc,rear)
     local covered=draw(actor,npc,front)
@@ -46,7 +47,7 @@ return function(game)
     for y=0,239 do
       for x=0,119 do
         local r,green,b,a=plain:getPixel(x,y)
-        if a>0.99 then
+        if a>0.99 and not (r==0 and green==1 and b==0) then
           visible=visible+1
           local r1,g1,b1=behind:getPixel(x,y)
           if r~=r1 or green~=g1 or b~=b1 then missing=missing+1 end

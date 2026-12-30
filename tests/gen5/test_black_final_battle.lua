@@ -19,6 +19,8 @@ local Profile=require("src.core.game5.Profile")
 local Script=require("src.core.game5.script.Script")
 local commands=require("src.core.game5.script.Commands")
 local b=g.battle
+local Press=require("src.core.game5.battle.Press")
+local chooseBall=require("tests.support.black_ball")
 local zone=g.field:zone("zone:278")
 local r=require("src.import.gen5.Binary").reader(cart:member("a/0/5/7",zone.script))
 local p,s
@@ -54,6 +56,7 @@ local function play(fn,action)
   for _=1,3000 do
     if not g.script then return end
     if g.mode=="dialogue" then g:press("a")
+    elseif g.mode=="battle" and Press.busy(b) then g:step(1/60)
     elseif g.mode=="battle" and b.mode=="message" then g:press("start")
     elseif g.mode=="battle" or g.mode=="confirm" or g.mode=="services" then
       if g.mode=="confirm" and g:printing() then g:press("a") end
@@ -69,9 +72,13 @@ local function wild(action)
   T.eq(not not p.flags[0x133],s.result=="caught","only capture sets the story flag")
 end
 local function capture()
-  if b.mode=="commands" then g:press("left")
-  else require("src.core.game5.battle.BattleBag").show(b,1) end
-  g:press("a")
+  if b.mode=="commands" then
+    if b.cursor~=2 then g:press("left") end
+    g:press("a")
+  else
+    local key=chooseBall(b.sack,1)
+    g:press(key=="z" and "a" or key)
+  end
 end
 local function count(mon)
   local n=0

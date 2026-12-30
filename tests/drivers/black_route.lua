@@ -56,6 +56,9 @@ return function(game, checks)
     assert(game.mode=="services" and game.service.screen==require("src.core.game5.menu.Member"),"lower touch menu")
     game:press("b")
     for _=1,14 do game:update(1/60) end
+    assert(game.mode=="menu")
+    game:press("b")
+    for _=1,14 do game:update(1/60) end
     assert(game.mode=="field")
     print("PASS "..name.." Continue, single screen, dual screen, touch and party")
   else

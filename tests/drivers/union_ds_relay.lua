@@ -45,7 +45,7 @@ HOST.heartgold = {
 
 HOST.black = {
   start = function(game)
-    local p = require("src.core.game5.Profile").new()
+    local p = require("src.core.game5.Profile").new(require("src.core.GameVersion").get())
     p.name, p.stage, p.starter, p.postgame = NAME, 65, 495, true
     p.map, p.x, p.y, p.dir = "zone:422", 9, 12, "up"
     p.unionReturn = { map = "zone:41", x = 4, y = 5, dir = "down" }
@@ -74,10 +74,12 @@ HOST.black = {
     elseif b.mode == "party" and me.phase == "replace" then
       b.cursor = me:legal()[1].index
       b:press("a")
+      if b.mode == "party" then b:press("a") end
       return true
     end
   end,
 }
+HOST.soulsilver, HOST.white = HOST.heartgold, HOST.black
 
 local function pick(items, id)
   for i, item in ipairs(items or {}) do

@@ -27,10 +27,11 @@ if cart then
       setVertices=function(self,v) self.vertices=v end}
   end
   local draws, cull, wrong, culled = 0, "none", 0, 0
+  local saved = {}
   love = {
     graphics={newImage=resource,newQuad=resource,newShader=resource,
       newMesh=function(_,v) local m=resource(); m.first=v; return m end,
-      push=noop,pop=noop,scale=noop,translate=noop,setShader=noop,setDepthMode=noop,
+      push=function() saved[#saved+1]=cull end,pop=function() cull=table.remove(saved) end,scale=noop,translate=noop,setShader=noop,setDepthMode=noop,
       setMeshCullMode=function(mode) cull=mode end,
       draw=function(v)
         assert(v); draws=draws+1

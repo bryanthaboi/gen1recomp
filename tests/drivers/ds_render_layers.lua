@@ -21,6 +21,7 @@ return function(game)
 
   local U = dofile("tests/drivers/util.lua")
   local function shot(name)
+    game.shortcutHint, game.hint = nil, nil
     local path = dir .. "/" .. gen .. "_" .. name .. ".png"
     assert(U.still(game, path), "no picture")
     local f = assert(io.open(path, "rb"))
@@ -250,17 +251,15 @@ return function(game)
   out.stage = "world"
   Pipelines.applyOptions({ pipelines = { ["ds_layers:world"] = 1 } })
   local rows = {}
-  local page
-  if gen == 4 then page = require("src.core.game4.Recomp").new(game)
-  else page = require("src.core.ds.Recomp").new(game, options, { generation = 5 }) end
+  local page = require("src.core.game" .. gen .. ".Recomp").new(game)
   for _, row in ipairs(page:top().view) do rows[row.id] = row end
   local row = rows["pipeline:ds_layers:world"]
   check(row and row.value() == "ENGINE", "the options list has a row for it")
   check(rows["pipeline:ds_layers:screen"] and not rows["pipeline:ds_layers:old"], "and none for an inert one")
   options.tilt = 3
   row.step(page:top().game, 1)
-  check(row.value() == "MOD" and options.pipelines["ds_layers:world"] == 2 and options.tilt == 3,
-    "its row saves the level and leaves Tilt alone")
+  check(row.value() == "MOD" and options.pipelines["ds_layers:world"] == 2 and options.tilt == 0,
+    "its row saves the level and switches Tilt off")
   level("world", 1)
   for _, name in ipairs(names) do
     if name ~= town then

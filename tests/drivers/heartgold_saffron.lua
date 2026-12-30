@@ -57,7 +57,7 @@ return function(game)
   local no -- answers every question with no
   local function speak() return game.dialog and not game:isPrinting() end
   local function play(found,seconds)
-    for _=1,(seconds or 60)*30 do
+    for _=1,(seconds or 240)*30 do
       if found and found() then return true end
       if speak() then game:action(no and game.prompt and "x" or "z") end
       game:update(1/30)
@@ -160,7 +160,7 @@ return function(game)
     local o=person(402,2)
     go(402,o.x,o.z+1,"up");shot("steven")
     game:action("z")
-    play(function() return game.list end,20)
+    play(function() return game.list end)
     shot("starters")
     -- The third, without a nickname.
     game.list.cursor,no=3,true

@@ -33,6 +33,13 @@ return function(game)
     return pixels
   end
   local function step(key)
+    if key and p.dir~=key then
+      for _=1,6 do game:update(1/60) end
+      game:keypressed(key)
+      game:keyreleased(key)
+      repeat game:update(1/60) until not game.motion
+      assert(p.dir==key and not game.motion,"the first tap turns")
+    end
     if key then game:keypressed(key) end
     repeat
       game:update(1/60)
