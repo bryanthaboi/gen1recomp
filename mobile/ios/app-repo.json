@@ -13,6 +13,13 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.4.28",
+          "date": "2026-12-30",
+          "size": 48273010,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.28/gen1recomp++-0.4.28-ios.ipa",
+          "localizedDescription": "- Custom carts work for HeartGold, SoulSilver, Black and White.\n- ID Sync works for them too, so your name and ID can match across your saves.\n- Both buttons sit under the cartridge in the launcher, like in the older games. Mods and Settings are still at the top of the launcher.\n- The note about unfinished story events is gone for Black and White. Both have been run from a new game through the second credits.\n- The BETA tags in the game picker stay inside their buttons on phones.\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
           "version": "0.4.27",
           "date": "2026-12-30",
           "size": 48270377,
