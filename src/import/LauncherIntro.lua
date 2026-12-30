@@ -84,6 +84,10 @@ function LauncherIntro:update(dt)
     self.source:play()
   end
   self.elapsed = self.elapsed + dt
+  if self.source and not self.skipped and self.source:isPlaying() then
+    local heard = self.source:tell("seconds")
+    if heard - self.elapsed > 0.10 then self.elapsed = heard end
+  end
   local down = pressed()
   if self.elapsed > 0.25 and self.elapsed < HOME and down and self.wasDown == false then
     self.elapsed = HOME
@@ -93,12 +97,13 @@ function LauncherIntro:update(dt)
   if self.skipped and self.source then
     self.source:setVolume(self.volume * math.max(0, 1 - (self.elapsed - HOME) / (DONE - HOME)))
   end
-  self.scene:update(dt)
-  local shared = self.owner and self.owner._themeVideo
-  if shared and shared.sky then
-    shared.time, shared.px, shared.py = self.scene.time, self.scene.px, self.scene.py
-  end
+  if not self.owner or self.owner._themeVideo ~= self.scene then self.scene:update(dt) end
   return self.elapsed >= DONE
+end
+
+function LauncherIntro:covers()
+  local w, h = love.graphics.getDimensions()
+  return self.elapsed > 0.20 and self.elapsed < HOME - 0.15 and self.drawnW == w and self.drawnH == h
 end
 
 function LauncherIntro:blocksInput()
@@ -172,7 +177,8 @@ function LauncherIntro:_burst(w, h, unit, at, power, cx, cy)
   end
 end
 
-function LauncherIntro:_bird(w, h, unit)
+function LauncherIntro:_bird(w, h, plain)
+  local unit = math.min(h, w * 0.80)
   local t = self.elapsed
   if t < UNFURL - 0.30 or t > SOAR + 0.85 then return nil end
   local grow = smooth((t - UNFURL + 0.30) / 0.95)
@@ -185,7 +191,7 @@ function LauncherIntro:_bird(w, h, unit)
   local flap = t < UNFURL and 0.7 or math.cos(beat) * 0.92
   self.scene:drawBird(x, y, size, {
     flap = flap, open = smooth((t - UNFURL + 0.12) / 0.85),
-    alpha = smooth((t - UNFURL + 0.30) / 0.28) * (1 - smooth((soar - 0.62) / 0.38)), time = t,
+    alpha = smooth((t - UNFURL + 0.30) / 0.28) * (1 - smooth((soar - 0.62) / 0.38)), time = t, plain = plain,
     shade = 1 - smooth((t - 2.55) / 0.75),
   })
   return x, y
@@ -226,10 +232,12 @@ function LauncherIntro:draw(owner)
   local w, h = g.getDimensions()
   if w <= 0 or h <= 0 then return end
   local unit, t = math.min(w, h), self.elapsed
+  self.drawnW, self.drawnH = w, h
   local cover = 1 - smooth((t - HOME - 0.08) / 0.72)
 
   if cover > 0 then
-    if not self.stage or self.stageW ~= w or self.stageH ~= h then
+    local fading = cover < 1
+    if fading and (not self.stage or self.stageW ~= w or self.stageH ~= h) then
       if self.stage then self.stage:release() end
       self.stage = g.newCanvas(w, h)
       self.stageW, self.stageH = w, h
@@ -239,7 +247,7 @@ function LauncherIntro:draw(owner)
     g.origin()
     g.setScissor()
     g.setShader()
-    g.setCanvas(self.stage)
+    if fading then g.setCanvas(self.stage) end
     g.clear(0.035, 0.008, 0.020, 1)
     g.setBlendMode("alpha", "alphamultiply")
     local calm = smooth((t - LOGO) / 1.1)
@@ -251,7 +259,7 @@ function LauncherIntro:draw(owner)
       ripple = { 0.5, 0, 0.05 + 1.5 * (t - TOUCH), t < TOUCH and 0 or math.max(0, 1 - (t - TOUCH) / 1.5) },
       subject = function()
         self:_feather(w, h, unit)
-        self:_bird(w, h, unit)
+        self:_bird(w, h, true)
       end })
     if t > TOUCH and spread < 1 then
       self.ring:send("aspect", w / h)
@@ -265,7 +273,7 @@ function LauncherIntro:draw(owner)
     end
     self:_feather(w, h, unit)
     self:_burst(w, h, unit, TOUCH, 0.72, w * 0.5, h * 0.5)
-    self:_bird(w, h, unit)
+    self:_bird(w, h)
     self:_burst(w, h, unit, SOAR + 0.38, 1.25, w * 0.5, h * 0.42)
     local flash = math.max(0, 1 - math.abs(t - TOUCH - 0.10) / 0.16) * 0.34
       + math.max(0, 1 - math.abs(t - LOGO + 0.02) / 0.32) * 0.62
@@ -281,10 +289,12 @@ function LauncherIntro:draw(owner)
       g.setColor(0.018, 0.012, 0.040, black)
       g.rectangle("fill", 0, 0, w, h)
     end
-    g.setCanvas(target)
-    g.setBlendMode("alpha", "premultiplied")
-    g.setColor(cover, cover, cover, cover)
-    g.draw(self.stage, 0, 0)
+    if fading then
+      g.setCanvas(target)
+      g.setBlendMode("alpha", "premultiplied")
+      g.setColor(cover, cover, cover, cover)
+      g.draw(self.stage, 0, 0)
+    end
     g.pop()
   end
   g.push("all")

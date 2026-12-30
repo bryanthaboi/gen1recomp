@@ -1310,7 +1310,10 @@ function love.draw()
   if Importer then
     GameViewport.reset()
     HostDisplay.beginFrame("launcher", Importer)
-    local result = Importer:draw()
+    local result
+    if not (launcherSplash and launcherSplash.covers and launcherSplash:covers()) then
+      result = Importer:draw()
+    end
     if launcherSplash then launcherSplash:draw(Importer) end
     HostDisplay.endFrame("launcher", Importer)
     return result

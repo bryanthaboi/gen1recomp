@@ -143,10 +143,25 @@ local function smooth(v)
 end
 LauncherScene.smooth = smooth
 
+local RAINBOW = {
+  { 0.95, 0.26, 0.20 }, { 1.00, 0.50, 0.16 }, { 1.00, 0.82, 0.30 }, { 0.62, 0.88, 0.40 },
+  { 0.34, 0.80, 0.80 }, { 0.40, 0.52, 0.94 }, { 0.72, 0.38, 0.86 },
+}
+LauncherScene.RAINBOW = RAINBOW
+
 local function image(name, wrap)
   local img = love.graphics.newImage(ART .. name .. ".png")
   img:setFilter("linear", "linear")
   if wrap then img:setWrap("repeat", "repeat") end
+  return img
+end
+
+local function rainbowImage(colors)
+  local data = love.image.newImageData(1, #colors)
+  for i, c in ipairs(colors) do data:setPixel(0, i - 1, c[1], c[2], c[3], 1) end
+  local img = love.graphics.newImage(data)
+  data:release()
+  img:setFilter("linear", "linear")
   return img
 end
 
@@ -164,8 +179,14 @@ local function glowImage(size)
   return img
 end
 
+local live
+
 function LauncherScene.new()
-  local self = setmetatable({ time = 0, rise = 1, px = 0, py = 0 }, LauncherScene)
+  if live then
+    live.users = live.users + 1
+    return live
+  end
+  local self = setmetatable({ time = 0, rise = 1, px = 0, py = 0, users = 1 }, LauncherScene)
   local ok, err = pcall(function()
     local g = love.graphics
     self.noise = image("noise", true)
@@ -174,6 +195,7 @@ function LauncherScene.new()
     self.feather = image("feather")
     self.plume = image("plume")
     self.glow = glowImage(128)
+    self.rainbow = rainbowImage(RAINBOW)
     self.sky = g.newShader(SKY)
     self.lake = g.newShader(LAKE)
     self.sheen = g.newShader(SHEEN)
@@ -208,6 +230,7 @@ function LauncherScene.new()
     self.featherSeeds[i] = { x = (i - 0.5) / FEATHERS + (rng:random() - 0.5) * 0.12,
       y = (i * 0.37) % 1, z = 0.4 + 0.6 * rng:random(), phase = rng:random() * TAU }
   end
+  live = self
   return self
 end
 
@@ -243,12 +266,6 @@ function LauncherScene:_ensureCanvas(w, h)
   self.mirror:setFilter("linear", "linear")
   self.cw, self.ch = cw, ch
 end
-
-local RAINBOW = {
-  { 0.95, 0.26, 0.20 }, { 1.00, 0.50, 0.16 }, { 1.00, 0.82, 0.30 }, { 0.62, 0.88, 0.40 },
-  { 0.34, 0.80, 0.80 }, { 0.40, 0.52, 0.94 }, { 0.72, 0.38, 0.86 },
-}
-LauncherScene.RAINBOW = RAINBOW
 
 function LauncherScene:drawFeather(x, y, turn, sx, sy, alpha, phase, amount)
   local g = love.graphics
@@ -367,6 +384,7 @@ function LauncherScene:drawBird(x, y, scale, opts)
     end
   end
   layer(self.feather, false)
+  if opts.plain then return g.pop() end
   layer(self.plume, true)
 
   g.setBlendMode("add")
@@ -389,27 +407,25 @@ function LauncherScene:_drawFlyby(w, h)
     return w * (-0.10 + 1.20 * v), h * (0.33 - 0.20 * math.sin(v * math.pi * 0.95) + 0.015 * math.sin(v * 21))
   end
   g.setBlendMode("add")
-  local verts, steps = {}, 34
+  local steps = 24
+  if not self.trail then
+    self.trail = g.newMesh((steps + 1) * 2, "strip", "stream")
+    self.trail:setTexture(self.rainbow)
+  end
+  local trail = self.trail
   for i = 0, steps do
-    local v = k - i * 0.0075
+    local v = k - i * 0.0106
     local x, y = pos(v)
     local x2, y2 = pos(v + 0.004)
     local len = math.max(0.001, math.sqrt((x2 - x) ^ 2 + (y2 - y) ^ 2))
     local nx, ny = -(y2 - y) / len, (x2 - x) / len
-    verts[i + 1] = { x, y, nx, ny, unit * (0.0105 + 0.012 * i / steps), 1 - i / steps }
+    local wide = unit * (0.0105 + 0.012 * i / steps)
+    local a = 0.42 * fade * (1 - i / steps) ^ 1.4
+    trail:setVertex(i * 2 + 1, x - nx * wide, y - ny * wide, 0.5, 0, 1, 1, 1, a)
+    trail:setVertex(i * 2 + 2, x + nx * wide, y + ny * wide, 0.5, 1, 1, 1, 1, a)
   end
-  self.trail = self.trail or g.newMesh((steps + 1) * 2, "strip", "stream")
-  for band = 1, #RAINBOW do
-    local c = RAINBOW[band]
-    local lo, hi = (band - 1) / #RAINBOW * 2 - 1, band / #RAINBOW * 2 - 1
-    for i, v in ipairs(verts) do
-      local a = 0.42 * fade * v[6] ^ 1.4
-      self.trail:setVertex(i * 2 - 1, v[1] + v[3] * v[5] * lo, v[2] + v[4] * v[5] * lo, 0, 0, c[1], c[2], c[3], a)
-      self.trail:setVertex(i * 2, v[1] + v[3] * v[5] * hi, v[2] + v[4] * v[5] * hi, 0, 0, c[1], c[2], c[3], a)
-    end
-    g.setColor(1, 1, 1, 1)
-    g.draw(self.trail)
-  end
+  g.setColor(1, 1, 1, 1)
+  g.draw(trail)
   local x, y = pos(k)
   local x2, y2 = pos(k + 0.01)
   self:drawBird(x, y, unit * 0.058, {
@@ -519,19 +535,19 @@ function LauncherScene:draw(opts)
   g.draw(self.noise, 0, 0, 0, self.cw / nw, self.ch / nh)
   g.setShader()
 
-  local function backdrop()
+  local function backdrop(mirrored)
     g.setColor(1, 1, 1, 1)
     g.setBlendMode("replace", "premultiplied")
     g.draw(self.canvas, 0, 0, 0, w / self.cw, h / self.ch)
     g.setBlendMode("alpha", "alphamultiply")
-    self:_drawFlyby(w, h)
+    if not mirrored then self:_drawFlyby(w, h) end
     self:_drawPagoda(w, h, rise)
   end
 
   g.setCanvas(self.mirror)
   g.push()
   g.scale(self.cw / w, self.ch / h)
-  backdrop()
+  backdrop(true)
   if opts.subject then opts.subject() end
   g.pop()
   g.setCanvas(target)
@@ -586,7 +602,10 @@ function LauncherScene:drawAura(x, y, size)
 end
 
 function LauncherScene:release()
-  for _, key in ipairs({ "canvas", "mirror", "trail", "leafBatch", "moteBatch", "noise", "pagoda", "leaves",
+  self.users = self.users - 1
+  if self.users > 0 then return end
+  if live == self then live = nil end
+  for _, key in ipairs({ "canvas", "mirror", "trail", "rainbow", "leafBatch", "moteBatch", "noise", "pagoda", "leaves",
     "feather", "plume", "glow", "sky", "lake", "sheen" }) do
     local resource = self[key]
     if resource then resource:release(); self[key] = nil end
