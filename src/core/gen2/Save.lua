@@ -357,6 +357,7 @@ Save.DEFAULT_OPTIONS = {
   musicFilter = 0,          -- low-pass steps, 0 = off
   audioMode = "both",
   haptics = "light",
+  tapToMove = true,
   touchControls = { enabled = true },
   screenPos = "center",
   orientation = "auto",
@@ -381,7 +382,7 @@ Save.OPTIONS_KEY = "gold"
 
 local SHARED_KEYS = {
   audioMode = true,
-  haptics = true, hotbar = true, screenPos = true,
+  haptics = true, hotbar = true, tapToMove = true, screenPos = true,
   videoMode = true, faithfulRes = true, orientation = true,
   mods = true, modsByVersion = true, modsGen2 = true,
   modOptions = true, modProfiles = true, modProfilesSeeded = true,

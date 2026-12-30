@@ -750,6 +750,7 @@ function SaveData.defaultOptions()
     -- layout (#633).  Pre-#633 files stored one top-level positions table;
     -- TouchControls.normalizeConfig folds it into both orientations on load.
     touchControls = { enabled = true },
+    tapToMove = true,
     -- Haptic feedback level for on-screen pad presses (#806):
     -- off | light | normal | strong, mapped to a love.system.vibrate duration
     -- in src/core/TouchControls.lua.  LIGHT by default, so an options.lua

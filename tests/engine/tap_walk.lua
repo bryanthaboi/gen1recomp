@@ -95,6 +95,19 @@ T.eq(game.tapWalk,nil,"mod consumed the press")
 T.eq(game.modPointers.mouse.held,1,"consumed pointer still tracked for release")
 runtime.wantsHook = wantsHook
 
+game.save = {options={tapToMove=false}}
+Walk.press(game,1,"mouse","mouse",24,24,0,0,nil,1)
+T.eq(game.tapWalk,nil,"disabled map clicks do not walk")
+Walk.press(game,1,"touch",7,40,40,0,0,1)
+T.eq(game.tapWalk,nil,"disabled player taps do not interact")
+game.save.options.tapToMove = true
+tap(1,1)
+T.check(game.tapWalk,"re-enabled without a restart")
+game.save.options.tapToMove = false
+Walk.update(game)
+T.eq(game.tapWalk,nil,"disabling cancels an active route")
+game.save.options.tapToMove = true
+
 -- A continuous wall with one south-facing ledge. Jumping is optional
 -- only if the player can actually reach the selected tile on the far side.
 game.data.field.ledges = {{tileset="test",facing="down",input="down",standingTile=1,ledgeTile=2}}

@@ -173,6 +173,14 @@ local function buildRows(ctx, skip)
         .show({ game = c.game, session = c.session, options = c.options })
     end,
   })
+  add({
+    id = "tapToMove", label = Strings("TAP TO MOVE"),
+    value = function(c) return Strings(c.options.tapToMove == false and "OFF" or "ON") end,
+    step = function(c)
+      c.options.tapToMove = c.options.tapToMove == false
+      return true
+    end,
+  })
   addCart("frameType", function() return {
       id = "frameType", label = cartName(5),
       value = function(c)
@@ -620,7 +628,7 @@ Rows.GROUPS = {
 }
 
 Rows.ORDER = {
-  "group.speed", "controls", "group.video", "group.graphics", "group.audio",
+  "group.speed", "controls", "tapToMove", "group.video", "group.graphics", "group.audio",
   "performance", "group.battle", "group.extras", "buttonMode", "mods",
 }
 
