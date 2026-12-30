@@ -13,6 +13,13 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.4.23",
+          "date": "2026-12-30",
+          "size": 48238892,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.23/gen1recomp++-0.4.23-ios.ipa",
+          "localizedDescription": "In-app updates work again from 0.4.21 and older.\n\nIf you installed 0.4.22 by hand, download this version one more time. Updates after this one install in the app.\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
           "version": "0.4.22",
           "date": "2026-12-30",
           "size": 48238088,
