@@ -89,10 +89,11 @@ end
 
 -- build makes the meshes. Files of the film are compressed, those for the
 -- field aren't. turn moves a vertex, for a model without clips for its joints.
-function Model.load(cart, archive, id, build, turn)
+-- skin is another file with the textures.
+function Model.load(cart, archive, id, build, turn, skin)
   local files = {member=function(_,path,member) return Art.member(cart,path,member) end}
   local bytes = files:member(archive,id)
-  local set = Nitro.textures(bytes)
+  local set = Nitro.textures(skin and files:member(archive,skin) or bytes)
   local parts = build(bytes,set)
   parts.motion = Props.new(files,set,bytes,archive)
   paint(parts,bytes)

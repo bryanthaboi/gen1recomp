@@ -80,9 +80,9 @@ function App:tell(id,values)
 end
 
 -- src/gts/gts.c:509
-function App:ask(id,values)
+function App:ask(id,values,no)
   if id then self:say(id,values) end
-  local q={no=false}
+  local q={no=no or false}
   self.question=q
   local answer
   repeat

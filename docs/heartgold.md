@@ -38,7 +38,7 @@ the path of a packaged `.love` build to use that build instead.
 The importer checks game code `IPKE` and SHA-1
 `4fcded0e2713dc03929845de631d0932ea2b5a37`. The expanded private cache
 uses about 98 MiB under `heartgold/data/generated/nds` in the active LÖVE
-profile (`rom-cache-v5-heartgold`, 277 files). The port plays from this cache.
+profile (`rom-cache-v6-heartgold`, 277 files). The port plays from this cache.
 It needs no emulator.
 
 ### Update to a newer build
@@ -46,7 +46,7 @@ It needs no emulator.
 Start the newer build and choose **Continue**. Saves and settings live outside
 the cache, so an update never touches them.
 
-- **From a build with an older cache** (`rom-cache-v4-heartgold` or before):
+- **From a build with an older cache** (`rom-cache-v5-heartgold` or before):
   import your US ROM once more. If the launcher remembers the path of your ROM
   it offers to do so by itself.
 - **If a file of the cache is missing or damaged**, the launcher blocks Play
@@ -489,12 +489,17 @@ So is the **Wi-Fi Club** in the basement of the Pokémon Centers. Your Friend Co
 its six kinds of battle. Mods that change battles keep you out of them. There is no voice chat,
 and the minigames aren't offered.
 
+The **Wi-Fi Plaza** upstairs is a room of up to 20 players that lights up, sets off fireworks, holds a parade and closes
+after 20 minutes. You can talk with the others with the game's own questions and answers, share Tap Toys, read the Plaza
+News and ride a float. Nobody sees where you live. The Plaza Games, the survey, the globe and the footprint boards say
+that they are busy.
+
 What needs another DS, Wi-Fi, a Pokéwalker or a Game Boy Advance cartridge answers as a DS does
 with no connection:
 
 - The **Colosseum** searches and finds nobody.
 - **Pal Park** turns you away, because nothing can be migrated.
-- Outside the Union Room, the Wi-Fi Club and the GTS there is no trade, no link battle, no friend's Safari Zone and no linked Pokéathlon or
+- Outside the Union Room, the Wi-Fi Club, the Wi-Fi Plaza and the GTS there is no trade, no link battle, no friend's Safari Zone and no linked Pokéathlon or
   Frontier mode. The menu has no line for the Pokéwalker.
 
 ### Known differences
