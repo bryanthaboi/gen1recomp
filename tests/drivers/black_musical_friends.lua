@@ -2,7 +2,7 @@
 -- POKEPORT_SYNC_URL. SHOW_ONE=1 shows one screen, and SHOW_ROLE=join lets the
 -- friend lead.
 return function(game)
-  assert((os.getenv("POKEPORT_IDENTITY") or ""):match("^black%-test%-"),"black_musical_friends must run in a black-test-* profile")
+  assert((os.getenv("POKEPORT_IDENTITY") or ""):match("^%a+%-test%-"),"black_musical_friends must run in a test profile")
   assert((os.getenv("POKEPORT_SYNC_URL") or ""):match("^http://127%.0%.0%.1"),"black_musical_friends needs a server on this computer")
   local Cast=require("tests.gen5._black_matchup")
   local Friends=require("src.online.global.Friends")
@@ -21,7 +21,7 @@ return function(game)
     while true do coroutine.yield() end
   end
   if (game.dualScreen or false)~=not one then game:keypressed("f6") game:keyreleased("f6") end
-  local p=require("src.core.game5.Profile").new()
+  local p=require("src.core.game5.Profile").new(game.version)
   p.name,p.stage,p.starter,p.postgame="Hilbert",65,495,true
   p.map,p.x,p.y,p.dir="zone:77",14,12,"up"
   p.vars[0x4089],p.vars[0x40b3]=2,1

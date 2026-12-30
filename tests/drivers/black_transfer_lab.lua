@@ -1,4 +1,6 @@
--- Poké Transfer from a HeartGold adventure of this test profile into Black.
+-- Poké Transfer from a HeartGold adventure of this test profile into Black or
+-- White. TRANSFER_FROM=soulsilver takes a SoulSilver one. The profile needs the
+-- data of both games.
 return function(game)
   assert((os.getenv("POKEPORT_IDENTITY") or ""):match("^%a+%-test%-"),"black_transfer_lab must run in a test profile")
   local dir,failed=os.getenv("POKEPORT_SHOT_DIR"),false
@@ -19,16 +21,17 @@ return function(game)
   end
   local function key(name) game:keypressed(name) wait(1) game:keyreleased(name) wait(40) end
   local SaveData=require("src.core.SaveData")
-  local hg=require("src.core.game4.Profile").new(97,"LYRA","heartgold")
+  local from=os.getenv("TRANSFER_FROM") or "heartgold"
+  local hg=require("src.core.game4.Profile").new(97,"LYRA",from)
   hg.trainerId,hg.secretId=1234,4321
   hg.party={{species=155,level=5,moves={33},hp=1,pp={}}}
   hg.box={}
   for i,species in ipairs({19,161,152,155,158,179,175}) do
     hg.box[i]={species=species,pid=77660+i,level=15,moves={33},pp={},ball=4,hp=1,pcSlot=i,item=i==1 and 17 or nil,egg=i==7 or nil}
   end
-  for _,old in ipairs(SaveData.listSlots("heartgold")) do SaveData.deleteSlot("heartgold",old.id) end
-  local slot=assert(SaveData.createSlot("heartgold"))
-  assert(SaveData.writeSlot("heartgold",slot,hg))
+  for _,old in ipairs(SaveData.listSlots(from)) do SaveData.deleteSlot(from,old.id) end
+  local slot=assert(SaveData.createSlot(from))
+  assert(SaveData.writeSlot(from,slot,hg))
   local p=require("src.core.game5.Profile").new(game.version)
   p.name,p.stage,p.starter,p.trainerId="Hilbert",65,495,3
   p.party,p.badges={game.battle:mon(497,90)},{true,true,true,true,true,true,true,true}
@@ -92,13 +95,13 @@ return function(game)
   end
   check(not game.script,"the event ends")
   check(p.boxes[1] and p.boxes[1][caught]~=nil,"they are in the Box")
-  local left=require("src.core.SaveSerializer").decode(SaveData.readSlotSource("heartgold",slot))
-  check(#left.box==7-caught,"and no longer in HeartGold, "..#left.box.." left")
+  local left=require("src.core.SaveSerializer").decode(SaveData.readSlotSource(from,slot))
+  check(#left.box==7-caught,"and no longer in "..from..", "..#left.box.." left")
   local Cart4=require("src.import.gen4.Cart")
-  local cart=Cart4.cached("heartgold")
+  local cart=Cart4.cached(from)
   local world=require("src.core.game4.World").new(cart)
-  local why=require("src.core.game4.Profile").refusal(world,left,"heartgold")
-  check(why==nil,"HeartGold continues it, "..tostring(why))
+  local why=require("src.core.game4.Profile").refusal(world,left,from)
+  check(why==nil,from.." continues it, "..tostring(why))
   check(require("src.core.game4.Inventory").count(left,17)==1,"with the held item in the Bag")
   local kept,_,recovered,err=require("src.core.game5.Persistence").read(game)
   check(kept and not recovered and kept.boxes[1] and kept.boxes[1][caught],"the written save has them too, "..tostring(err))

@@ -1,9 +1,10 @@
 -- Phases: saffron sabrina
--- Aside: train
+-- Aside: asks train
 -- Saffron City from Vermilion: Silph Co., the Copycat, Mr. Psychic and the
 -- station while the power is out, then the panels of the Gym and Sabrina.
 -- Starts anywhere the walker can reach Saffron's Center from, after the
 -- League. Ends in that Center.
+-- asks is played once the Power Plant works: the Copycat asks for her doll.
 -- train is played once the Power Plant works and the player carries the
 -- Copycat's Lost Item: the Pass, and the Magnet Train to Goldenrod and back.
 local Profile=require("src.core.game4.Profile")
@@ -91,6 +92,15 @@ return function(game,P)
     assert(p.map==CENTER and p.hp==p.maxHp,"Rested in Saffron")
   end}
 
+  phases.asks={needs=function()
+    assert(flag(0x118) and not flag(0x119),"Power, and the Copycat has not asked")
+  end,run=function()
+    walk(ROOM,6,7,"left")
+    P.shot("asks")
+    rest()
+  end,after=function()
+    assert(flag(0x119) and count(479)==0,"The Copycat asked for her doll")
+  end}
   phases.train={needs=function()
     assert(flag(0x118) and flag(0x119) and count(479)==1,"Power, and the Lost Item")
     assert(count(480)==0,"No Pass yet")

@@ -1,7 +1,7 @@
 -- GTS Negotiations with a second player who plays along unseen. Both talk to
 -- the server of POKEPORT_SYNC_URL. TALKS_ONE=1 shows one screen.
 return function(game)
-  assert((os.getenv("POKEPORT_IDENTITY") or ""):match("^black%-test%-"),"black_talks must run in a black-test-* profile")
+  assert((os.getenv("POKEPORT_IDENTITY") or ""):match("^%a+%-test%-"),"black_talks must run in a test profile")
   assert((os.getenv("POKEPORT_SYNC_URL") or ""):match("^http://127%.0%.0%.1"),"black_talks needs a server on this computer")
   local Cargo=require("src.online.global.Cargo")
   local Client=require("src.online.global.Talks")
@@ -20,7 +20,7 @@ return function(game)
   end
   if (game.dualScreen or false)~=not one then game:keypressed("f6") game:keyreleased("f6") end
   local function player(name,ids)
-    local p=require("src.core.game5.Profile").new()
+    local p=require("src.core.game5.Profile").new(game.version)
     p.name,p.stage,p.starter,p.postgame=name,65,495,true
     p.map,p.x,p.y,p.dir="zone:41",10,5,"up"
     p.flags[0x73]=true

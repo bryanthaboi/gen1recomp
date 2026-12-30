@@ -1,6 +1,6 @@
 -- TRAIN_URL=1 uses the server of POKEPORT_SYNC_URL, TRAIN_ONE=1 shows one screen.
 return function(game)
-  assert((os.getenv("POKEPORT_IDENTITY") or ""):match("^black%-test%-"),"black_wifi_train must run in a black-test-* profile")
+  assert((os.getenv("POKEPORT_IDENTITY") or ""):match("^%a+%-test%-"),"black_wifi_train must run in a test profile")
   local Cast=require("tests.gen5._black_rooms")
   local Desk=require("src.core.game5.activities.Desk")
   local Link=require("src.core.game5.global.Link")
@@ -17,7 +17,7 @@ return function(game)
     while true do coroutine.yield() end
   end
   if (game.dualScreen or false)~=not one then game:keypressed("f6") game:keyreleased("f6") end
-  local p=require("src.core.game5.Profile").new()
+  local p=require("src.core.game5.Profile").new(game.version)
   p.name,p.stage,p.starter,p.postgame="Hilbert",65,495,true
   p.map,p.x,p.y,p.dir="zone:73",12,16,"up"
   p.flags[0x960]=true
@@ -38,6 +38,7 @@ return function(game)
   game:scene("field")
   game.audio.fanfarePlaying=function() return false end
 
+  local Box=require("src.core.game5.menu.Box")
   local count=0
   local function shot(name)
     if not dir then return end
@@ -83,6 +84,7 @@ return function(game)
   end
   local function pick(row)
     local s=list(row,row)
+    till("the text",function() return not Box.printing(game) end)
     for i,text in ipairs(s.rows) do if text:find(row,1,true) then s.index=i game:press("a") return end end
   end
   local function pad() return till("the number pad",function() return game.service and game.service.digits and game.service end) end
@@ -95,14 +97,14 @@ return function(game)
   list("the menu","Board")
   shot("menu")
   pick("Board")
+  local team=till("the party",function() return game.service and game.service.order and game.service end)
+  shot("party")
   for i=1,3 do
-    local s=till("choice "..i,function()
-      local now=game.service
-      return now and now.title and now.title:find("Choose "..i,1,true) and now
-    end)
-    s.index=i
-    game:press("a")
+    team.index=i
+    game:press("a") step(2) game:press("a") step(2)
   end
+  check(#team.order==3,"three Pokémon enter")
+  game:press("a")
   till("the wait",function() return game.service and game.service.job and game.service end)
   step(3)
   shot("wait")
@@ -123,6 +125,7 @@ return function(game)
       return game.mode=="services" and game.service.rows and fights==car and game.service
     end)
     if car==1 then shot("between") end
+    till("the text",function() return not Box.printing(game) end)
     game.service.index=1
     game:press("a")
   end

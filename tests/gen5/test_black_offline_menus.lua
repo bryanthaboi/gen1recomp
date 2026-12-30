@@ -284,6 +284,13 @@ press("a")
 row("SUMMARY")
 T.eq(g.service.mon,other,"a fainted Pokémon has a Summary")
 home()
+menu(1)
+press("a")
+row("SUMMARY")
+press("start")
+for _=1,60 do if g.script then g:step(1/60) end end
+T.check(not g.script and g.mode=="field","the cross in the Summary closes the whole menu")
+home()
 other.hp=other.maxHp
 
 p.badges[1]=true

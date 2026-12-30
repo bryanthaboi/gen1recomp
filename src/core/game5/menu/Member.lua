@@ -255,9 +255,10 @@ function Member.open(g,switchPage)
     if action=="SUMMARY" then
       leave(g,s)
       Scenes.reveal(g,6)
-      local _,at=require("src.core.game5.menu.Summary").open(g,mon,{list=p.party,index=slot,ready=true})
-      s.index=at or slot
+      local result,at=require("src.core.game5.menu.Summary").open(g,mon,{list=p.party,index=slot,ready=true})
       Scenes.reveal(g,6)
+      if result=="close" then return result end
+      s.index=at or slot
     elseif action=="SWITCH" then
       s.prompt,s.from=11,slot
       local other=show(g,s)

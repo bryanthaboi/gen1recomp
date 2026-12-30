@@ -1,14 +1,14 @@
 -- Black's Summary from the party menu, on both layouts. Run in an isolated
 -- black-test-* identity with a shot folder.
 return function(game)
-  assert((os.getenv("POKEPORT_IDENTITY") or ""):match("^black%-test%-"),"black_summary must run in a black-test-* profile")
+  assert((os.getenv("POKEPORT_IDENTITY") or ""):match("^%a+%-test%-"),"black_summary must run in a test profile")
   local dir=os.getenv("POKEPORT_SHOT_DIR")
   local g,failed=love.graphics,false
   local function check(ok,what)
     print((ok and "PASS " or "FAIL ")..what)
     failed=failed or not ok
   end
-  local p=require("src.core.game5.Profile").new()
+  local p=require("src.core.game5.Profile").new(game.version)
   p.name,p.stage,p.starter="Hilbert",65,495
   p.map,p.x,p.y,p.dir="zone:41",10,5,"up"
   local b=game.battle
@@ -39,11 +39,18 @@ return function(game)
     end
   end
   local Summary=require("src.core.game5.menu.Summary")
-  game:event(function(v) require("src.core.game5.menu.Services").party(v,2,function() end) end)
+  press("start")
+  for _=1,30 do game:step(1/60) end
+  game:menuAction(1)
+  for _=1,40 do game:step(1/60) end
+  press("right","a")
   for i,row in ipairs(game.service.rows) do
-    if row=="Summary" then while game.service.index~=i do press("down") end end
+    if type(row)=="table" and row.action=="SUMMARY" then
+      for _=1,#game.service.rows do if game.service.menu~=i then press("down") end end
+    end
   end
   press("a")
+  for _=1,30 do game:step(1/60) end
   local s=game.service
   check(s and s.screen==Summary and s.mon==p.party[2],"the party menu opens the Summary")
   shot("summary_01_info")
@@ -68,6 +75,7 @@ return function(game)
   check(game.service.reading,"Select turns one screen to the upper page")
   shot("summary_07_one_screen_upper")
   press("select","start")
+  for _=1,40 do game:step(1/60) end
   check(not game.script and game.mode=="field","the cross closes the menu")
   love.event.quit(failed and 1 or 0)
   while true do coroutine.yield() end
