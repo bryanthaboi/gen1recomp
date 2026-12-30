@@ -187,7 +187,7 @@ local function zoom(self)
 end
 
 local function holding(self)
-  local mouse=love and love.mouse
+  local mouse=require("src.core.ds.Companion").mouse()
   if self.stylus then return self.stylus() end -- for tests
   if not (mouse and mouse.isDown(1)) then return end
   local x,y=mouse.getPosition()

@@ -4,6 +4,7 @@ local Records = require("src.core.game4.Records")
 local Runtime=require("src.mods.Runtime")
 local Cart = require("src.import.gen4.Cart")
 local FieldLayer = require("src.core.ds.FieldLayer")
+local Companion = require("src.core.ds.Companion")
 local SaveData = require("src.core.SaveData")
 local Input = require("src.core.Input")
 local TextSpeed = require("src.core.game4.TextSpeed")
@@ -866,6 +867,7 @@ end
 
 function Game4:update(dt)
   if self.paused then return end
+  Companion.update(self)
   -- Keep the shortcut visible for the same duration even at 200×.
   if self.shortcutHint then
     self.shortcutHint.remaining=self.shortcutHint.remaining-dt
@@ -1239,7 +1241,7 @@ function Game4:touchpressed(id, x, y)
   -- While a control is being rebound, any touch cancels.
   local page=self.menu and self.menu.recomp and self.menu.recomp:top()
   if page and page.capture then return page:endCapture() end
-  if self.touchControls then
+  if self.touchControls and id~="companion" then
     self:fitPad()
     if not self:answerAt(x,y) and self.touchControls:touchpressed(id,x,y) then return end
   end

@@ -114,7 +114,7 @@ local function quit(self)
 end
 
 local function pointer(self)
-  local mouse = love and love.mouse
+  local mouse = require("src.core.ds.Companion").mouse()
   if not (mouse and mouse.isDown(1)) then return end
   local x, y = mouse.getPosition()
   x, y = Preferences.touch(x, y, self.game.dualScreen)

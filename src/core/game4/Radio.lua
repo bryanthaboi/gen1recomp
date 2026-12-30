@@ -434,7 +434,7 @@ function Radio:pointer(x,y)
 end
 
 local function move(self)
-  local mouse = love and love.mouse
+  local mouse = require("src.core.ds.Companion").mouse()
   if self.drag then
     self.drag = mouse ~= nil and mouse.isDown(1)
     if not self.drag then return end

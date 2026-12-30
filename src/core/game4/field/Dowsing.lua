@@ -174,7 +174,7 @@ end
 local function within(x, y) return (x-cx)^2+(y-cy)^2 <= 72*72 end
 
 local function stylus(self)
-  local mouse = love and love.mouse
+  local mouse = require("src.core.ds.Companion").mouse()
   if mouse and mouse.isDown and mouse.isDown(1) then
     local x, y = mouse.getPosition()
     x, y = Preferences.touch(x, y, self.game.dualScreen)

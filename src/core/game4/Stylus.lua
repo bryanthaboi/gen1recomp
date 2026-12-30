@@ -1,6 +1,7 @@
 -- Where the finger or the mouse that pressed last is now, in DS pixels of the
 -- touch screen. Screens that are dragged need it: Game4 only reports presses.
 local Preferences = require("src.core.game4.Preferences")
+local Companion = require("src.core.ds.Companion")
 local Stylus = {}
 Stylus.__index = Stylus
 
@@ -37,8 +38,11 @@ function Stylus:held()
     local ok,tx,ty=pcall(love.touch.getPosition,self.touch)
     if not ok then self.down=false;return end
     x,y=tx,ty
-  elseif love and love.mouse and love.mouse.isDown and love.mouse.isDown(1) then x,y=love.mouse.getPosition()
-  else self.down=false;return end
+  else
+    local mouse=Companion.mouse()
+    if not (mouse and mouse.isDown and mouse.isDown(1)) then self.down=false;return end
+    x,y=mouse.getPosition()
+  end
   x,y=place(self,x,y)
   if x then self.x,self.y=x,y end
   return self.x,self.y

@@ -275,7 +275,9 @@ applies at once.
 - With one screen, the field fills the whole window or phone screen. Menus and
   battles keep the shape of the DS screen. With two screens on a phone, the
   touch screen lies along the bottom edge, or in the bottom right corner when
-  the phone is held sideways, and the field fills the rest.
+  the phone is held sideways, and the field fills the rest. An Android handheld
+  with a second display shows the touch screen there in **Dual**, with its own
+  touches, and the field fills the main display.
 - **Controls** and **Performance** are as in the other games. Tilt, speed and bindings are shared across
   games. Zoom is shared with SoulSilver only.
 

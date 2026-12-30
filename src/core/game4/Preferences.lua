@@ -18,11 +18,12 @@ local SafeArea = require("src.core.SafeArea")
 local TouchControls = require("src.core.TouchControls")
 local FieldLayer = require("src.core.ds.FieldLayer")
 local Colors = require("src.core.ds.Colors")
+local Companion = require("src.core.ds.Companion")
 local P = {}
 
 function P.apply(opts)
   VideoMode.retina(opts.highResModels == true)
-  Faithful.setNativeSize(256,opts.dualScreen == true and 384 or 192)
+  Companion.apply(opts.dualScreen == true)
   VideoMode.applyOptions(opts)
   require("src.core.Orientation").applyOptions(opts)
   Faithful.applyOptions(opts)
@@ -61,6 +62,7 @@ function P.touchControls(opts,gen)
 end
 
 function P.reset()
+  Companion.close()
   ShaderFX.deactivate()
   Colors.reset()
   TouchControls:stand()
@@ -120,7 +122,7 @@ end
 -- The buttons keep to the field when there is room for them there.
 function P.makeRoom(pad,dual)
   local w,h=GameViewport.dimensions()
-  if not dual or Playfield.cutout(w,h) then return pad:stand() end
+  if not dual or Companion.apart() or Playfield.cutout(w,h) then return pad:stand() end
   if beside(w,h) then return pad:stand(nil,(P.lower())) end
   local x,_,scale,floor,top=dock(w,h)
   if not x or floor-top-384*scale<pad:layout().dpad.w*1.12 then return pad:stand() end
@@ -131,6 +133,10 @@ end
 -- Where the upper picture goes, what its field may fill, and how far away the
 -- lower picture is, in units of 512 by 384.
 local function fit(dual)
+  if dual and Companion.apart() then
+    local x,y,scale,area=P.field(false)
+    return x,y,scale,area,0,Companion.AWAY
+  end
   local w,h=GameViewport.dimensions()
   local height=dual and 768 or 384
   -- A touch skin says where the picture goes.
@@ -259,6 +265,8 @@ end
 
 function P.present(canvas,bottom,game)
   local left,top,scale,area,across,down=fit(bottom~=nil)
+  if bottom then Companion.draw(bottom,P.display) end
+  if Companion.apart() then bottom=nil end
   local g=love.graphics
   local layer=game and game.layer
   if not layer and DSRender.present(canvas,bottom,left,top,scale,across,down,Letterbox.fill(0.035,0.05,0.08,paper)) then return end

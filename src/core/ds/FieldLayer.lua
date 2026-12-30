@@ -6,7 +6,7 @@ local widest, tallest = 1792, 1152
 local painting
 local budget = 9e6
 
-local function modded(game)
+function Layer.modded(game)
   if not require("src.mods.DSHost").active(game) then return false end
   local Pipelines, Runtime = require("src.render.Pipelines"), require("src.mods.Runtime")
   if Pipelines.worldPipeline() or Pipelines.fieldOwner() or Pipelines.wantsPresent() then return true end
@@ -68,7 +68,7 @@ end
 -- layer it goes straight to the bound canvas.
 function Layer.draw(game, zoom, options, stencil, draw)
   game.layer = nil
-  if game.flat or not game.canvas or modded(game) then return draw() end
+  if game.flat or not game.canvas or Layer.modded(game) then return draw() end
   local left, top, scale, area = require("src.core.game4.Preferences").field(game.dualScreen)
   local w, h = Layer.size(left, top, scale, area)
   local high = options.highResModels == true

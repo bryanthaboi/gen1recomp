@@ -297,7 +297,9 @@ shared across DS games and is on by default. With it off, 3D is drawn at
 With one screen, the field fills the whole window or phone screen. Menus and
 battles keep the shape of the DS screen. With two screens on a phone, the touch
 screen lies along the bottom edge, or in the bottom right corner when the phone
-is held sideways, and the field fills the rest.
+is held sideways, and the field fills the rest. An Android handheld with a second
+display shows the touch screen there, with its own touches, and the field fills
+the main display.
 
 ## Saves and upgrades
 
