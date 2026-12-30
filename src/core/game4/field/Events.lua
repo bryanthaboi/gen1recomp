@@ -502,7 +502,7 @@ function Events:ahead(p)
   if tile==128 then tx,tz=x+d[1],z+d[2] end
   for _,o in ipairs(world:objects(p.map)) do
     if o.x==tx and o.z==tz and world:level(p.map,o,p.y) then
-      if o.onTalk or self:answers(o.script) or DSMapScripts.speaks(self.game,p.map,o) then return "npc",o.script,o end
+      if o.onTalk or self:answers(o.script) or DSMapScripts.speaks(self.game,p.map,o) or DSWorld.listens(self.game,o) then return "npc",o.script,o end
       return
     end
   end

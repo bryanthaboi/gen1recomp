@@ -9,6 +9,7 @@ local Memo = require("src.core.game4.summary.Memo")
 local Roster = require("src.core.game4.battle.Roster")
 local Seen = require("src.core.game4.dex.Seen")
 local Shiny = require("src.core.game4.battle.Shiny")
+local DSHooks = require("src.mods.DSHooks")
 local EventMons = {}
 
 local PICHU, PIKACHU, RAICHU, CELEBI, ARCEUS = 172, 25, 26, 251, 493
@@ -70,9 +71,12 @@ function EventMons.join(cart, p, mon)
 end
 
 -- src/choose_starter.c:60
+-- A mod can hand over another one. p.starter stays the ball that was picked.
 function EventMons.starter(cart, p, species)
+  local given = DSHooks.gift(DSHooks.owner(p), {species=species, level=5})
+  species = given.species
   local mon = Identity.new(cart,species)
-  mon.species, mon.level, mon.isStarter = species, 5, true
+  mon.species, mon.level, mon.isStarter, mon.nickname = species, given.level, true, given.nickname
   Memo.met(p,mon)
   mon.metTerrain = 12
   return mon

@@ -285,7 +285,8 @@ function DSHooks.hunting(game)
   return live(game) and (Runtime.wantsHook("encounter.roll") or Runtime.wantsHook("encounter.species"))
 end
 
-function DSHooks.encounter(game, mapId, terrain, roll)
+-- kind and table say where the roll comes from, as ctx.kind does in Gen 2.
+function DSHooks.encounter(game, mapId, terrain, roll, kind, name)
   local wantsRoll = live(game) and Runtime.wantsHook("encounter.roll")
   local wantsSpecies = live(game) and Runtime.wantsHook("encounter.species")
   if not (wantsRoll or wantsSpecies) then return roll() end
@@ -294,7 +295,7 @@ function DSHooks.encounter(game, mapId, terrain, roll)
     found = { roll() }
     if found[1] then return { species = found[1], level = found[2] } end
   end
-  local ctx = { mapId = mapId, terrain = terrain, rng = dice({}) }
+  local ctx = { mapId = mapId, terrain = terrain, rng = dice({}), kind = kind or "wild", table = name }
   local enc
   if wantsRoll then enc = Runtime.call("encounter.roll", native, {}, ctx) else enc = native() end
   if enc and wantsSpecies then enc = Runtime.call("encounter.species", vanilla, enc, ctx) end
