@@ -53,11 +53,11 @@ local function person(value)
   return type(value.name)=="string" and whole(value.gender,0,1) and whole(value.look,0,15)
 end
 local function fighter(mon)
-  return type(mon)=="table" and whole(mon.species,1,493) and every(mon.moves,4,function(id) return whole(id,1,467) end)
+  return type(mon)=="table" and require("src.core.game4.Species").stored(mon.species) and every(mon.moves,4,function(id) return whole(id,1,467) end)
     and mon.moves[1]~=nil
 end
 local function made(mon)
-  return type(mon)=="table" and whole(mon.species,1,493) and whole(mon.form,0,63) and whole(mon.item,0,65535)
+  return type(mon)=="table" and require("src.core.game4.Species").stored(mon.species) and whole(mon.form,0,63) and whole(mon.item,0,65535)
     and every(mon.moves,4,function(id) return whole(id,0,467) end) and whole(mon.pid,0,4294967295)
     and whole(mon.otId,0,4294967295) and whole(mon.iv,0,31) and whole(mon.mask,0,63) and whole(mon.friendship,0,255)
 end

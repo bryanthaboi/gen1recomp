@@ -14,6 +14,7 @@ local Egg = require("src.core.game4.field.Egg")
 local DayCare = require("src.core.game4.field.DayCare")
 local Loan = require("src.core.game4.field.Loan")
 local Roamer = require("src.core.game4.field.Roamer")
+local Species = require("src.core.game4.Species")
 local SaveCheck = {}
 
 local function bounds(cart,record)
@@ -140,7 +141,7 @@ local ranges={friendship=255,otId=65535,otSecret=65535,otGender=2,ball=536,abili
 local function pokemon(cart,record,path)
   if type(record)~="table" then stop(path,"is not a Pokémon record") end
   local function field(ok,key,why) need(ok,path,key,why) end
-  field(integer(record.species,1,493),"species","must be 1 to 493, not "..tostring(record.species))
+  field(Species.known(record.species),"species","must be 1 to 493, not "..tostring(record.species))
   field(integer(record.level,1,100),"level","must be 1 to 100, not "..tostring(record.level))
   field(type(record.moves)=="table","moves","is not a list")
   local known,count={},0

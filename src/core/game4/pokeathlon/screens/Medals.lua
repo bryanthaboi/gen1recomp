@@ -4,6 +4,7 @@ local Forms=require("src.core.game4.Forms")
 local Portrait=require("src.core.game4.battle.Portrait")
 local Records=require("src.core.game4.pokeathlon.Records")
 local Save=require("src.core.game4.pokeathlon.Save")
+local Species=require("src.core.game4.Species")
 local floor=math.floor
 local g=love and love.graphics
 local Medals={}
@@ -15,7 +16,7 @@ local names={{15,5},{17,9},{18,13},{17,17},{15,21}}
 function Medals.new(ui)
   local p=ui.player
   local self=setmetatable({ui=ui,species={},page=0,cursor=0,above=0,scroll=nil},Medals)
-  for n=1,493 do if Save.medals(p,n)>0 then self.species[#self.species+1]=n end end
+  for n=1,Species.MAX do if Species.known(n) and Save.medals(p,n)>0 then self.species[#self.species+1]=n end end
   self.pages=math.max(1,math.ceil(#self.species/size))
   return Records.screen(self)
 end

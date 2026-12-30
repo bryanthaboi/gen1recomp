@@ -41,8 +41,10 @@ local function glyph(self,first,x,y)
   love.graphics.draw(self.glyphs[first],x,y)
 end
 
+local Species = require("src.core.game4.Species")
 function Info:number(species)
-  if self.player.nationalDex then return species end
+  if self.player.nationalDex then return Species.national(self.cart,species) end
+  if Species.added(species) then return 0 end
   local low,high=self.cart:member("a/1/3/8",0):byte(species*2+1,species*2+2)
   return low+high*256
 end

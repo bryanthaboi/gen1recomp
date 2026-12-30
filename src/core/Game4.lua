@@ -1,5 +1,6 @@
 -- US HeartGold and SoulSilver. Keep the saved field state separate from
 -- transient animation, menu, battle, GPU and cartridge resources.
+local Species = require("src.core.game4.Species")
 local Records = require("src.core.game4.Records")
 local Runtime=require("src.mods.Runtime")
 local Cart = require("src.import.gen4.Cart")
@@ -589,7 +590,7 @@ function Game4:startBattle(species, level, after, roamer, roamerId, how)
   Records.add(p,8) -- src/encounter.c:356
   if self.audio.ambient then self.audio:ambient(nil) end
   Phone.stop(self)
-  local first=not p.caught[tostring(species)]
+  local first=not p.caught[Species.key(species)]
   local previousBox=#p.party==6 and (p.activeBox or 1)
   local savings=p.savings
   if species==Unown.species then how=how or Unown.wild(self) end

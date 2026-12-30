@@ -26,9 +26,9 @@ local function moved(a,b)
   return n,left,top
 end
 local function look(pid) return Forms.look(327,0,pid) end
-T.eq(look(0),1327,"personality 0 has spots too")
-T.eq(look(nil),1327,"and stands for a missing one")
-T.eq(look(4294967295)%1000,327,"the species can be had back")
+T.eq(look(0),10327,"personality 0 has spots too")
+T.eq(look(nil),10327,"and stands for a missing one")
+T.eq(look(4294967295)%10000,327,"the species can be had back")
 local one,two=Portrait.decode(cart,look(0))
 T.check((Portrait.decode(cart,look(0x88)))~=(Portrait.decode(cart,look(0x89))),"another personality, another picture")
 T.eq((Portrait.decode(cart,look(0),true)),(Portrait.decode(cart,look(99),true)),"its back is always the same")

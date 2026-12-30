@@ -1,5 +1,6 @@
 -- Only scalar data, move IDs and PP cross the save boundary. Reconstruct
 -- combat stats and learnsets from the cartridge when a member is sent out.
+local Species = require("src.core.game4.Species")
 local Records = require("src.core.game4.Records")
 local Binary = require("src.import.gen5.Binary")
 local Forms = require("src.core.game4.Forms")
@@ -119,7 +120,7 @@ function Roster.prepare(cart,p)
     share(record,mon)
     Roster.store(record,mon)
     -- An older save keeps what it says of the Pokédex.
-    if not record.egg and not p.caught[tostring(record.species)] then register(p,mon) end
+    if not record.egg and not p.caught[Species.key(record.species)] then register(p,mon) end
   end
   -- Elsewhere HP can only differ for what those rules are about.
   for _,records in ipairs({p.box,p.daycare and p.daycare.mons or {}}) do
@@ -229,7 +230,7 @@ end
 function Roster.keep(battle,ball)
   local p,foe=battle.player,battle.foe
   local original=foe.volatile.original
-  local first=not p.caught[tostring(original and original.species or foe.species)]
+  local first=not p.caught[Species.key(original and original.species or foe.species)]
   local record,boxed,claimed=Roster.catch(p,foe,ball,function(record)
     return DSHooks.partyFull(battle,record,foe.name)
   end)

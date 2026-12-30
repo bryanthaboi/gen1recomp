@@ -1,4 +1,5 @@
 -- Integer divisions match battle_command.c's shake calculation.
+local Species = require("src.core.game4.Species")
 local DSHooks = require("src.mods.DSHooks")
 local DSMechanics = require("src.mods.DSMechanics")
 local DSStatus = require("src.mods.DSStatus")
@@ -17,7 +18,7 @@ local function strength(battle,id)
   if id==6 and (foe.primary==6 or foe.secondary==6 or foe.primary==11 or foe.secondary==11) then return 30 end
   if id==7 and battle.terrain==7 then return 35 end -- Dive Ball on water
   if id==8 then return math.max(10,40-foe.level) end
-  if id==9 and battle.player.caught[tostring(foe.species)] then return 30 end
+  if id==9 and battle.player.caught[Species.key(foe.species)] then return 30 end
   if id==10 then return math.min(40,battle.turns+10) end
   if id==13 then
     if battle.terrain==5 or battle.tile==8 then return 35 end -- TERRAIN_CAVE / cave floor
