@@ -391,6 +391,13 @@ local function makeCry(self, species, pattern, pitch)
   return data, count / rate
 end
 
+-- How long the cry of a fainting Pokémon lasts, in seconds.
+function Audio:faintCry(species)
+  if not self.archive then return end
+  local bytes,rate=DSAudio.cry(self,species)
+  return bytes and #bytes/rate/2^(cryPitch[5]/768)
+end
+
 function Audio:cryPlaying()
   return self.voices[self.lastCry] and self.lastCry:isPlaying() or false
 end

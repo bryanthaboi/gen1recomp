@@ -82,6 +82,8 @@ local function palette(view,color)
   g.setShader(view.palette)
 end
 
+View.tint=palette
+
 -- The back trainer is a screen-space sprite. The camera pulls back while
 -- the trainer walks on, before sequence 1 begins its five-map throw.
 local function sendTrainer(view,b)

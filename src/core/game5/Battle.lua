@@ -82,6 +82,14 @@ local function phrase(b,id,mon)
   return b:msg(14,id+wording(b,mon),b:label(mon))
 end
 
+-- With more than two on the field the line names whom the move hit.
+local function effective(b,strong,hit)
+  if b.format==0 then return b:msg(15,strong and 78 or 79) end
+  local names={}
+  for i,mon in ipairs(hit) do names[i]=b:label(mon) end
+  return b:msg(14,(strong and 6 or 15)+3*(#names-1)+wording(b,hit[1]),unpack(names))
+end
+
 -- BTLV_GAUGE_UpdateLowHpBgm checks the gauge once its HP animation
 -- finishes. Also check on advance if the player skips the animation.
 local function siren(b,on)
@@ -112,7 +120,11 @@ local function playback(b,e)
   end
   if kind=="enter" and not e.firstThrow and not e.wild then e.lead=b.printed+(Message.ball+(e.back and Message.own or 0))/60 end
   if kind=="rotate" then e.lead=Message.fade/60 end
-  if kind=="faint" then e.lead=b.printed+Message.faint/60 end
+  e.wide=b.format==2 or nil
+  if kind=="faint" then
+    e.lead=b.printed+Message.faint/60
+    e.cry=b.audio and b.audio.faintCry and b.audio:faintCry(e.target.id) or nil
+  end
   if kind=="menu" then return e.wait/60 end
   if Tutorial[kind] then return Tutorial[kind].duration/60 end
   if kind=="throw" then
@@ -179,7 +191,7 @@ local function choose(b,mode,count,cursor)
   b.boxed,b.struck=nil,nil
   local before=b.mode
   if before=="commands" and (mode=="bag" or BattleParty.owns(mode)) then Press.enter(b)
-  elseif (before=="bag" or BattleParty.owns(before)) and not (mode=="bag" or BattleParty.owns(mode)) then Press.leave(b) end
+  elseif (before=="bag" or BattleParty.owns(before)) and not (mode=="bag" or BattleParty.owns(mode)) then Press.leave(b,true) end
   b.mode,b.count,b.cursor,b.elapsed=mode,count,cursor or 1,0
   if mode=="bag" then BattleBag.open(b) end
   if BattleParty.owns(mode) then BattleParty.open(b,mode) end
@@ -422,8 +434,8 @@ local function strike(b,source,target,slot,extra,spread,called)
     DSHooks.damageDealt(b,source,target,move,old-target.hp,crit,factor)
     if not slot then source.hp=math.max(0,source.hp-math.max(1,math.floor(source.maxHp/4))) end
     say(b,action,{kind="hit",source=source,target=target,old=old,move=move,again=hit>1 or nil})
-    if crit then say(b,b:msg(15,81),{kind="critical",target=target}) end
-    if factor~=1 then say(b,b:msg(15,factor>1 and 78 or 79)) end
+    if factor~=1 then say(b,effective(b,factor>1,{target})) end
+    if crit then say(b,b.format==0 and b:msg(15,81) or phrase(b,384,target),{kind="critical",target=target}) end
     local dealt=old-target.hp
     Rules.afterHit(b,source,target,move,dealt)
     if dealt>0 and target.hp>0 then ModBattle.landed(b,source,target,slot,move,action) end
@@ -496,16 +508,14 @@ local function sweep(b,source,targets,slot,called)
     say(b,action or "",{kind="hit",source=source,target=list[1],targets=list,olds=olds,old=olds[list[1]],
       move=move,again=again or not action or nil,follow=played or nil})
     action,played,landed=nil,true,true
-    local said={}
+    local strong,weak={},{}
     for _,row in ipairs(group) do
-      if row.crit then say(b,b:msg(15,81),{kind="critical",target=row.target}) end
+      if row.factor>1 then strong[#strong+1]=row.target elseif row.factor<1 then weak[#weak+1]=row.target end
     end
+    if strong[1] then say(b,effective(b,true,strong)) end
+    if weak[1] then say(b,effective(b,false,weak)) end
     for _,row in ipairs(group) do
-      local id=row.factor>1 and 78 or row.factor<1 and 79
-      if id and not said[id] then
-        said[id]=true
-        say(b,b:msg(15,id))
-      end
+      if row.crit then say(b,phrase(b,384,row.target),{kind="critical",target=row.target}) end
     end
     for _,row in ipairs(group) do
       local target=row.target
@@ -1170,7 +1180,7 @@ end
 function Battle:update(dt)
   if not self.mode or self.mode=="done" then return end
   local panel=self.mode=="commands" or self.mode=="moves" or self.mode=="target" or self.mode=="ask"
-  self.panel=math.max(0,math.min(8,self.panel+(panel and 60 or -60)*dt))
+  self.panel=panel and math.min(8,self.panel+60*dt) or math.max(0,math.min(8,self.panel-60*dt))
   self.age=self.age+dt
   local before=self.elapsed
   self.elapsed=self.elapsed+dt

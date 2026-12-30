@@ -58,7 +58,7 @@ end
 local stacks={[1]={own=98,foe=28,step={30,26}},[2]={own=95,foe=19,step={21,21}}}
 stacks[3]=stacks[2]
 -- In a rotation battle the one in front has the middle row.
-local circle={[1]=1,[2]=2,[3]=0}
+local circle={[1]=1,[2]=0,[3]=2}
 function Gauge.row(b,mon)
   local lane=b.boxes and b.boxes[mon] or b.lanes and b.lanes[mon] or 1
   return b.format==3 and circle[lane] or lane-1
@@ -101,7 +101,8 @@ function Gauge:draw(b,mon,back,compact,hp,time,age)
   local ink={color=white,shadow=shadow}
   self.font:draw(name,label+(self.font:width(name)>48 and 2 or 8),y-11,ink)
   if DSArt.level(mon,back and "battle.player" or "battle.enemy") then
-    self.font:draw(tostring(mon.level),label+80,y-11,ink)
+    local digits=tostring(mon.level)
+    for i=1,#digits do self:tile(41+digits:byte(i)-48,label+72+8*i,y-8) end
   end
   if b.data:personal(mon.id).genderRatio~=255 then
     local gender=28+2*(mon.gender or 0)

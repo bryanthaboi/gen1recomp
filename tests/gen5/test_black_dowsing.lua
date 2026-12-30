@@ -102,6 +102,18 @@ tick(2)
 T.eq(g.mode,"field","X closes the menu")
 g:gamepadreleased(nil,x)
 
+-- The Bag leads back to the menu it was opened from.
+tick(10)
+g:press("start")
+g:menuAction(2)
+tick(30)
+T.eq(g.mode,"bag","the menu opens the Bag")
+g:press("b")
+tick(60)
+T.eq(g.mode,"menu","and the Bag closes to the menu")
+g:press("start")
+tick(10)
+
 -- Flash.
 local cave
 for id=0,426 do

@@ -70,13 +70,13 @@ function Motion.members(e) return e.targets or {e.target} end
 -- foe and four for the player.
 function Motion.lag(e,mon)
   if e.targets and not e.wild then
-    for i,one in ipairs(e.targets) do if one==mon then return (#e.targets>2 and math.min(2,2*i-2) or (i-1)*(e.firstThrow and 4 or 1))/60 end end
+    for i,one in ipairs(e.targets) do if one==mon then return (#e.targets>2 and (e.wide and e.firstThrow and 2*i-2 or math.min(2,2*i-2)) or (i-1)*(e.firstThrow and 4 or 1))/60 end end
   end
   return 0
 end
 
 function Motion.panel(e)
-  local more=e.targets and #e.targets>2 and (e.firstThrow and 13 or 14) or 0
+  local more=e.targets and #e.targets>2 and (e.wide and (e.firstThrow and 3 or 31) or e.firstThrow and 13 or 14) or 0
   if e.firstThrow then return ((e.targets and 280 or 272)+more)/60 end
   return ((e.targets and 165 or 144)+more)/60
 end
@@ -93,11 +93,11 @@ function Motion.landing(e)
 end
 
 -- The cry comes first, then the sprite sinks.
-Motion.sink=35/60
+function Motion.sink(e) return e.cry or 35/60 end
 
 function Motion.duration(e)
   if e.kind=="challenge" then return 344/60 end
-  if e.kind=="faint" then return Motion.sink+36/60 end
+  if e.kind=="faint" then return Motion.sink(e)+(e.wide and 72 or 36)/60 end
   if e.kind=="shift" then return Motion.shift end
   if e.kind=="rotate" then return Motion.turn+7/60 end
   if e.kind=="critical" then return 18/60 end
@@ -106,7 +106,7 @@ function Motion.duration(e)
     if e.kind=="release" then return 76/60 end
     if e.targets then
       local three=#e.targets>2
-      return (e.firstThrow and (three and 315 or 302) or three and 190 or 176)/60
+      return (e.firstThrow and (three and (e.wide and 305 or 315) or 302) or three and (e.wide and 207 or 190) or 176)/60
     end
     return (e.firstThrow and 288 or 154)/60
   end
@@ -174,7 +174,7 @@ local function view(b,e,t)
       return Camera.pan(from,Camera.teamAction,t,10)
     end
     if e.kind=="faint" and e.back then
-      local back=t-Motion.sink*60-28
+      local back=t-Motion.sink(e)*60-28
       if back<0 then return Camera.pan(from,Camera.faint,t,10,3) end
       return Camera.pan(Camera.faint,baseAction,back,10,8)
     end
@@ -354,7 +354,7 @@ function Motion.actor(b,mon,back,camera,compact,slotIndex,slotCount)
     local f=math.sin(math.pi*Motion.ramp(t/28))
     p.color=e.up and {0.95,0.35,0.25,0.4*f} or {0.25,0.55,0.95,0.4*f}
   elseif e.kind=="faint" and e.target==mon then
-    local age=t-floor(Motion.sink*60+0.5)
+    local age=t-floor(Motion.sink(e)*60+0.5)
     -- Clip each row as it crosses the stage. Snivy descends by its
     -- full height in about ten ticks, while its palette is fading.
     p.sink=Motion.ramp(age/10)
