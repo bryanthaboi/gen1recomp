@@ -28,22 +28,26 @@ end
 SecretGames.unlock()
 local every = listed(newLauncher())
 check(every:find("red", 1, true) and every:find("heartgold", 1, true)
-  and every:find("white", 1, true), "no switch: every game is listed: " .. every)
+  and every:find("white", 1, true), "nothing hidden: every game is listed: " .. every)
 
-SecretGames.ONLY = { heartgold = true }
+package.loaded["src.import.SecretGames"] = nil
+SecretGames.HIDDEN = require("src.import.SecretGames").HIDDEN
+package.loaded["src.import.SecretGames"] = SecretGames
 SecretGames.rev = SecretGames.rev + 1
 local imp = newLauncher()
-check(listed(imp) == "heartgold", "switch: one game is listed: " .. listed(imp))
-check(imp.tab == "heartgold", "switch: the launcher opens on it: " .. tostring(imp.tab))
-local rows = SecretGames.saves({ { version = "red" }, { version = "heartgold" } })
-check(#rows == 1 and rows[1].version == "heartgold", "switch: the Box lists that game's saves only")
-check(SecretGames.first(imp) == "heartgold", "switch: it is the first game")
-check(not SecretGames.anyLocked(), "switch: a hidden game is not a locked one")
-check(SecretGames.shown({}, "red"), "switch: outside the launcher nothing is hidden")
-check(GameVersion.VERSIONS.heartgold.beta == true, "the listed game carries the beta tag")
+check(listed(imp) == "red blue yellow gold silver crystal firered leafgreen ruby sapphire emerald heartgold",
+  "release: Gen 1 to 3 and one DS game are listed: " .. listed(imp))
+check(imp.tab == "red", "release: the launcher opens on the first game: " .. tostring(imp.tab))
+local rows = SecretGames.saves({ { version = "red" }, { version = "heartgold" },
+  { version = "soulsilver" }, { version = "black" }, { version = "white" } })
+check(#rows == 2 and rows[1].version == "red" and rows[2].version == "heartgold",
+  "release: the Box lists the saves of listed games only")
+check(not SecretGames.anyLocked(), "release: a hidden game is not a locked one")
+check(SecretGames.shown({}, "white"), "release: outside the launcher nothing is hidden")
+check(GameVersion.VERSIONS.heartgold.beta == true, "the DS game carries the beta tag")
 
-SecretGames.ONLY = nil
+SecretGames.HIDDEN = {}
 SecretGames.rev = SecretGames.rev + 1
-check(listed(newLauncher()) == every, "switch off: the full list is back")
+check(listed(newLauncher()) == every, "nothing hidden: the full list is back")
 
 T.finish("launcher_only_games")

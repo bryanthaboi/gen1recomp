@@ -4675,8 +4675,14 @@ local function buildGameModal(imp, m)
     if (GameVersion.info(g.id) or {}).beta then
       local tagW = math.floor(Kit.textWidth("micro", "BETA") + 16 * m.s)
       local tagH = Kit.textHeight("micro") + math.floor(6 * m.s)
-      Kit.tag(bx + colW - tagW - math.floor(10 * m.s), by + (btnH - tagH) / 2, tagW, tagH,
-        "BETA", imp.tab == g.id and PAL.inverse or PAL.yellow, { bold = true })
+      local tagX = bx + colW - tagW - math.floor(10 * m.s)
+      local inside = tagX >= bx + btnH + Kit.textWidth("small", Strings(g.label)) + 20 * m.s
+      if not inside then
+        tagH = Kit.textHeight("micro") + math.floor(2 * m.s)
+        tagX = bx + colW - tagW - math.floor(4 * m.s)
+      end
+      Kit.tag(tagX, inside and by + (btnH - tagH) / 2 or by - math.floor(tagH * 0.55), tagW, tagH, "BETA",
+        inside and imp.tab == g.id and PAL.inverse or PAL.yellow, { fill = not inside, bold = true })
     end
   end
   done()

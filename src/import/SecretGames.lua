@@ -8,8 +8,8 @@ SecretGames.TAPS = 20
 SecretGames.EMERALD_RELEASE_AT = 1790856000
 SecretGames.rev = 0
 
--- The games the launcher lists, or nil for every game.
-SecretGames.ONLY = { heartgold = true }
+-- Games the launcher leaves out.
+SecretGames.HIDDEN = { soulsilver = true, black = true, white = true }
 
 local unlocked, releasedBuild
 
@@ -54,7 +54,7 @@ local function locked(id)
 end
 
 function SecretGames.listed(id)
-  return SecretGames.ONLY == nil or SecretGames.ONLY[id] == true
+  return SecretGames.HIDDEN[id] ~= true
 end
 
 function SecretGames.visible(id)

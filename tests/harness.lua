@@ -21,7 +21,7 @@ if not package.path:find("./?/init.lua", 1, true) then
 end
 
 -- The launcher's release switch; suites cover the full library.
-require("src.import.SecretGames").ONLY = nil
+require("src.import.SecretGames").HIDDEN = {}
 
 local T = {}
 
