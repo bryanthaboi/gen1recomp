@@ -33,6 +33,10 @@ Features intentionally added to the games themselves, beyond what the original c
 * **Union Room in Ruby and Sapphire**, a door added to every Pokémon Center 2F
 * **Cross-generation battles** under one Gen 3 ruleset limited to the older game's Pokémon and moves, with substitutes, move fixes and type-covering rentals that never touch the save
 * **Cross-generation trades** with both players shown every permanent change before confirming, journaled so an interrupted trade finishes exactly once
+* **Online play again for HeartGold, SoulSilver, Black and White** on this project's own server, now that Nintendo's is closed: the GTS, the Wi-Fi Club, Battle Videos, HeartGold and SoulSilver's Wi-Fi Plaza, and Black and White's Random Matchup and Game Sync
+* **Mystery Gift from the server** in HeartGold, SoulSilver, Black and White: pick from a list of the event gifts that are switched on and that the save has not had yet
+* **Battle Competition every weekend** in Black and White, from Friday to Monday at 12:00 UTC
+* **Passersby online** in Black and White: share a card from the C-Gear and meet other players without being near them, off until you turn it on
 * **Translation mods stay online** on Gen 3: mods that only change text, fonts, names or visuals can still link, trade and battle
 * **Button remapping** on every game: OPTION -> CONTROLS (keys, pads, L/R on FireRed/LeafGreen/Emerald, fast-forward buttons)
 * **Full controller support**: both thumbsticks move and navigate menus, and stick directions, triggers, stick clicks and extra SDL buttons can be bound in CONTROLS

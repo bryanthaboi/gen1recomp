@@ -13,6 +13,13 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.4.22",
+          "date": "2026-12-30",
+          "size": 48238088,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.22/gen1recomp++-0.4.22-ios.ipa",
+          "localizedDescription": "Ho-oh-py New Year\n\nCo-authored-by: Shane McGovern <45065431+Nexhas28@users.noreply.github.com>\n\n## Contributors\n\n- @AverageConsumer\n- @belacmu\n- @bryanthaboi\n- @Nexhas28\n- @Xarishark"
+        },
+        {
           "version": "0.4.21",
           "date": "2026-12-28",
           "size": 44841682,
