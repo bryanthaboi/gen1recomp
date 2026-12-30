@@ -4,7 +4,7 @@ local Art=require("src.core.game4.UiArt")
 local Services=require("src.core.game5.menu.Services")
 local Inventory=require("src.core.game5.Inventory")
 local DSMenus=require("src.mods.DSMenus")
-local Ready={limit=25,over=true,quiet=true,items={[450]=0,[442]=1,[465]=2,[447]=4,[471]=5,[466]=6},summary=7,bag=10,dex=15,card=21,options=24}
+local Ready={limit=25,over=true,quiet=true,items={[450]=0,[442]=1,[465]=2,[447]=4,[471]=5,[466]=6},summary=7,bag=10,dex=15,card=21,reverse=22,badges=23,options=24}
 local floor,min,max=math.floor,math.min,math.max
 local path="a/1/2/8"
 local missing="Missing or damaged Ready button data. Please re-import Black."
@@ -174,21 +174,7 @@ end
 
 function Ready.release() end
 
-local card={release=function() end}
-function card.press(g,key)
-  if key=="y" then Ready.toggle(g.player,Ready.card)
-  elseif key=="a" or key=="b" or key=="start" then return g:resume() end
-end
-function card.tap(g,x,y)
-  if y<168 then return end
-  if x>=172 and x<204 then return card.press(g,"y") end
-  if x>=224 then return card.press(g,"b") end
-end
-function card.draw(g)
-  g.menu.game,g.menu.card=g,true
-  g.menu:draw(g.player,g.time)
-  g.menu.card=false
-end
+local cardPages={[Ready.card]="front",[Ready.reverse]="back",[Ready.badges]="badges"}
 
 local function run(g,id,useMenu,switchPage)
   local Apps=require("src.core.game5.Apps")
@@ -207,10 +193,7 @@ local function run(g,id,useMenu,switchPage)
     require("src.core.game5.menu.Summary").open(g,party[1],{list=party,index=1,page=id-Ready.summary,ready=true})
     return switchPage(g)
   elseif id==Ready.options then return useMenu(g,5)
-  elseif id==Ready.card then
-    switchPage(g)
-    Services.open(g,card,{})
-    return switchPage(g)
+  elseif id>=Ready.card and id<=Ready.badges then return useMenu(g,7,cardPages[id])
   end
 end
 

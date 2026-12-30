@@ -347,6 +347,23 @@ With both screens showing, touch the Pokémon to turn it around, and again
 to bring it back. Rub it sideways to make it hop from side to side, up and
 down to make it leap, or in circles to make it float.
 
+## Trainer Card and Badges
+
+Choose your name in the field menu. Your Badges open first, and once you
+have entered the Hall of Fame the Trainer Card does. Press **A** on either
+one to turn to the other.
+
+On the card, press **Left** or **Right** to turn it over. On the front, touch
+your class, your Nature or your greeting to change it. The back lists your
+records, which you can drag up and down. Write in the white box with the
+touch screen or the mouse. The buttons below it zoom in, switch between the
+pen and the eraser, and play the two halves as a moving picture.
+
+Touch a Badge or a Gym Leader to read about them, and drag the leaders to
+spin them around. Badges grow dull with time. Rub one to polish it.
+Saves from before this screen have no dates for their Badges and show
+dashes.
+
 ## Ready button
 
 Press **Y** in the field to open your list of shortcuts, on the keyboard
@@ -354,10 +371,9 @@ or a controller. With one shortcut it is used at once. The touch pad
 has a **Y** button, and so does the footer of the field menu.
 
 To add or remove a shortcut, press **Y** or tap the box on the pages of
-the Bag, the Summary, the Pokédex list, the Trainer Card and the
-Options. In the Key
-Items, the Bicycle, the Town Map and the Vs. Recorder have boxes of their
-own. The list is saved. Press **Select** on it to move an entry.
+the Bag, the Summary, the Pokédex list, both sides of the Trainer Card, the
+Badges and the Options. In the Key Items, the Bicycle, the Town Map and the
+Vs. Recorder have boxes of their own. The list is saved. Press **Select** on it to move an entry.
 
 ## Offline tools and activities
 
