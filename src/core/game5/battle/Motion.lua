@@ -126,9 +126,16 @@ local function moveView(b,from,e,t)
   local id=Timing.shown(e)
   local target=focusSource[id] and e.source or e.target
   local view
-  if multi then
+  if multi and target~=e.source and e.targets and #e.targets>1 then
+    local sides={}
+    for _,mon in ipairs(e.targets) do sides[Motion.slotOf(b,mon) and 1 or 2]=true end
+    view=sides[1] and (sides[2] and Camera.wide or Camera.hero) or Camera.foe
+  elseif multi then
     local back,lane=Motion.slotOf(b,target)
-    if back~=nil then
+    -- Surf and the like, which reach the user's own side first.
+    if target~=e.source and e.kind=="hit" and back~=nil and back==Motion.slotOf(b,e.source) then
+      view=Camera.wide
+    elseif back~=nil then
       view=Camera.view(b.format,lane,back)
     else
       view=target==b.hero and Camera.hero or Camera.foe
@@ -151,24 +158,51 @@ function Motion.trainerTick(b)
   return floor(b.elapsed*60+1e-6)-(b.effect.kind=="victory" and not b.trainerOnStage and 40 or 0)
 end
 
+-- The move and target pages of doubles and triples show the whole field.
+local picking={moves=true,target=true}
+local plain,whole,ring={1,1},{0xa66/4096,0xb9a/4096},{0.75,0.75}
+-- The view behind the menus, how far it has moved, and the size of the
+-- sprites, ours and theirs, before and after.
+function Motion.menuView(b,from,t)
+  local commands=Camera.commands[b.format]
+  if not commands then return Camera.pan(from,Camera.command,t,7),1,plain,plain end
+  local _,lane=Motion.slotOf(b,b.hero)
+  local goal=commands[lane or 1]
+  if b.format==3 then
+    t=t-(b.cameraWait or 0)
+    return Camera.pan(from,goal,t,16),Motion.ramp(t/16),b.pageBefore=="message" and plain or ring,ring
+  end
+  local back,here=picking[b.pageBefore],picking[b.mode]
+  if here then
+    if back then return Camera.wide,1,whole,whole end
+    return Camera.pan(from,Camera.wide,t-19,16),Motion.ramp((t-19)/16),plain,whole
+  end
+  if not back then return Camera.pan(from,goal,t,7),1,plain,plain end
+  if b.heroBefore==b.hero then
+    return Camera.pan(from,goal,t-19,16),Motion.ramp((t-19)/16),whole,plain
+  end
+  if t<17 then return from,0,whole,plain end
+  return Camera.pan(Camera.action,goal,t-43,7),1,plain,plain
+end
+
+local function menuSize(b,back,t)
+  local _,share,old,new=Motion.menuView(b,Camera.action,t)
+  local i=back and 1 or 2
+  return (back and 2 or 1)*(old[i]+(new[i]-old[i])*share)
+end
+
 local function view(b,e,t)
   local multi=Motion.isMulti(b)
   local baseAction=Camera.action
-  local commands=Camera.commands[b.format]
-  local baseCommand=Camera.command
-  if commands then
-    local _,lane=Motion.slotOf(b,b.hero)
-    baseCommand=commands[lane or 1]
-  end
   local from=b.cameraStart or baseAction
   if e and e.kind=="tutorialBag" then
     return Camera.pan(from,Camera.command,t-110,7)
   end
   if b.mode~="message" and b.mode~="done" or e and e.kind=="tutorialFight" then
     if b.mode=="commands" and not multi and t>540 then return Camera.idle((t-540)%1133) end
-    -- A touched key turns the view in a rotation battle once its page is open.
-    return Camera.pan(from,baseCommand,t-(b.cameraWait or 0),b.format==3 and 16 or 7)
+    return (Motion.menuView(b,from,t))
   end
+  if picking[b.pageBefore] and (b.format==1 or b.format==2) then from=baseAction end
   if b.caught then return Camera.capture(Camera.action,60) end
   if e then
     if e.kind=="challenge" then return Camera.intro(t,false) end
@@ -179,6 +213,12 @@ local function view(b,e,t)
     if e.kind=="release" then return Camera.pan(from,baseAction,t,40) end
     if e.kind=="shift" or e.kind=="rotate" then
       return Camera.pan(from,baseAction,t,10)
+    end
+    if e.kind=="faint" and b.format==1 then return Camera.pan(from,baseAction,t,7) end
+    if e.kind=="faint" and b.format==2 then
+      local since=t-Motion.sink(e)*60
+      if since<90 then return Camera.pan(from,Camera.wide,since,18) end
+      return Camera.pan(Camera.wide,baseAction,since-90,7)
     end
     if e.kind=="faint" and e.back then
       local back=t-Motion.sink(e)*60-28
@@ -310,7 +350,9 @@ function Motion.actor(b,mon,back,camera,compact,slotIndex,slotCount)
     end
   end
   local scale=back and 2 or 1
-  if not compact then
+  if not compact and multi and b.mode~="message" and b.mode~="done" then
+    scale=menuSize(b,back,t)
+  elseif not compact then
     local _,lane=Motion.slotOf(b,mon)
     local size=Camera.sizes[multi and b.format or 0][multi and lane or 1][back and 1 or 2]
     scale=unit*size/65536

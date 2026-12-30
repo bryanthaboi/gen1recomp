@@ -14,7 +14,6 @@ local Warp = require("src.world.Warp")
 local Theme = require("Theme")
 local Ops = require("Ops")
 local Gen = require("Gen")
-local DSMaps = require("DSMaps")
 local PAL = Theme.PAL
 
 local MapBrowser = {}
@@ -25,7 +24,7 @@ local CELL = 16 -- the walk grid; a cell is 16px of map art
 
 local function playerPos(S)
   if S.ds then
-    local map, x, y = DSMaps.player(S)
+    local map, x, y = require("DSMaps").player(S)
     return map, x or 0, y or 0
   end
   local map, x, y = Gen.playerMap(S.save)
@@ -182,7 +181,7 @@ local OUTSIDE_TILESETS = { OVERWORLD = true, PLATEAU = true }
 local function goToWarp(S, warp)
   local def = warp.def
   if S.ds then
-    local dest, x, y = DSMaps.follow(S, warp)
+    local dest, x, y = require("DSMaps").follow(S, warp)
     if not dest then return Ops.say(S, "That way has no map to show", "info") end
     MapBrowser.select(S, dest)
     if x then
@@ -340,7 +339,7 @@ local function gridMap(def, id, generation)
 end
 
 function MapBrowser.preview(S)
-  if S.ds then return DSMaps.preview(S) end
+  if S.ds then return require("DSMaps").preview(S) end
   local generation = Gen.of(S.save, S.version)
   local def = Gen.maps(S.data)[S.mapId]
   if not def then return false, "unknown map" end
@@ -436,7 +435,7 @@ end
 MapBrowser.insideOverlay = insideOverlay
 
 function MapBrowser.pointActions(S, map)
-  if S.ds then return DSMaps.actions(S) end
+  if S.ds then return require("DSMaps").actions(S) end
   local pmap, px, py = playerPos(S)
   local function at(id, cx, cy)
     return id and ("%s (%d,%d)"):format(id, cx or 0, cy or 0) or "unset"
@@ -636,7 +635,7 @@ local function drawSection(S, Kit, x, y, w, h)
     )
 
     local ids = {}
-    for _, id in ipairs(S.ds and DSMaps.ids(S) or sortedMapIds(S.data)) do
+    for _, id in ipairs(S.ds and require("DSMaps").ids(S) or sortedMapIds(S.data)) do
       if S.mapQuery == "" or id:lower():find(S.mapQuery:lower(), 1, true) then
         ids[#ids + 1] = id
       end
@@ -944,7 +943,7 @@ local function drawSection(S, Kit, x, y, w, h)
     }
     if S.ds then
       legend = { legend[1], legend[2] }
-      for _, item in ipairs(DSMaps.legend) do legend[#legend + 1] = item end
+      for _, item in ipairs(require("DSMaps").legend) do legend[#legend + 1] = item end
     end
     if stacked then
       if not inlineZoom then

@@ -82,7 +82,7 @@ end
 -- Set the parts to one field tick of a clip. Clips of different kinds can
 -- play together, like the drifting mist in Ecruteak Gym. image(material, texture,
 -- palette) supplies the picture for clips that swap textures.
-function Props:apply(parts, member, tick, image)
+function Props:apply(parts, member, tick, image, only)
   local clip = self:clip(member)
   local frame = math.floor(tick) % clip.frames
   local shown = parts.shown or {}
@@ -92,7 +92,7 @@ function Props:apply(parts, member, tick, image)
   shown[clip.kind], parts.clip, parts.clipFrame = key, member, frame
   if clip.joints then
     local model = self:pose()
-    for i = 0, model.count - 1 do
+    for i = only or 0, only or model.count - 1 do
       model:pose(i, clip:sample(frame, i, model.nodes[i].bind))
     end
     for i, pose in ipairs(model:skin()) do parts[i].mesh:setVertices(pose.vertices) end

@@ -192,7 +192,7 @@ T.check(not g.national and g.regional[1]==495,"without Victini regional list sta
 press("b")
 p.seen["25"]=true
 menu(3)
-T.check(g.national and g.regional[1]==1 and g.dex.entries[25]~=nil,"older non-Unova sighting remains accessible")
+T.check(g.national and g.regional[1]==1 and g.regional[25]==25,"older non-Unova sighting remains accessible")
 T.eq(p.nationalDex,nil,"older non-Unova sighting does not award nationalDex")
 press("b")
 p.seen,p.caught,p.seenForms,p.nationalDex,p.dexUpgrade,p.dexLast=savedSeen,savedCaught,savedForms,savedNat,savedUp,savedLast

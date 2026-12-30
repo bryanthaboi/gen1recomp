@@ -509,11 +509,13 @@ end
 
 -- Models that a script or a film shows for a moment, with textures and clips
 -- in the same archive. Some turn the way the player faces, dir.
-function Scene:show(archive, id, dir)
+function Scene:show(archive, id, dir, skin)
   return LegendModel.load(self.cart, archive, id, function(bytes, set)
     return model(bytes, set, nil, nil, true)
-  end, dir and facing(dir))
+  end, dir and facing(dir), skin)
 end
+
+function Scene.picture(...) return (textureImage(...)) end
 
 -- Another set of clips starts from what the model looks like by itself.
 function Scene.play(parts, clips, tick)

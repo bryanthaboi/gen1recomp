@@ -54,8 +54,9 @@ heal your party after you beat him.
 In the Pokédex, press **A** on a Pokémon you have seen to open its pages,
 then **Left** or **Right** to change the page. On the Area page,
 **A** looks at the map and **L** or **R** changes the season. After the Mistralton
-upgrade, press **Start** on the list to search by initial, type or color,
-and use the Forms page to compare the forms you have seen. With the
+upgrade, press **Start** on the list to search by initial, type, color or
+form, in any of six orders. **Start** begins the search and **Select**
+clears it. Use the Forms page to compare the forms you have seen. With the
 National Pokédex, **Select** switches to the Unova list. Older saves
 may lack a form history. The Pokédex can still show forms represented
 in your party, storage or Day Care.
@@ -396,7 +397,7 @@ or a controller. With one shortcut it is used at once. The touch pad
 has a **Y** button, and so does the footer of the field menu.
 
 To add or remove a shortcut, press **Y** or tap the box on the pages of
-the Bag, the Summary, the Pokédex list, both sides of the Trainer Card, the
+the Bag, the Summary, the Pokédex, both sides of the Trainer Card, the
 Badges and the Options. In the Key Items, the Bicycle, the Town Map and the
 Vs. Recorder have boxes of their own. The list is saved. Press **Select** on it to move an entry.
 

@@ -4,7 +4,7 @@ local Art=require("src.core.game4.UiArt")
 local Services=require("src.core.game5.menu.Services")
 local Inventory=require("src.core.game5.Inventory")
 local DSMenus=require("src.mods.DSMenus")
-local Ready={limit=25,over=true,quiet=true,items={[450]=0,[442]=1,[465]=2,[447]=4,[471]=5,[466]=6},summary=7,bag=10,dex=15,card=21,reverse=22,badges=23,options=24}
+local Ready={limit=25,over=true,quiet=true,items={[450]=0,[442]=1,[465]=2,[447]=4,[471]=5,[466]=6},summary=7,bag=10,dex=15,search=16,card=21,reverse=22,badges=23,options=24}
 local floor,min,max=math.floor,math.min,math.max
 local path="a/1/2/8"
 local missing="Missing or damaged Ready button data. Please re-import Black."
@@ -185,7 +185,7 @@ local function run(g,id,useMenu,switchPage)
   elseif id>=Ready.bag and id<Ready.dex then
     g.bagPage=id-Ready.bag
     return useMenu(g,2)
-  elseif id==Ready.dex then return useMenu(g,3)
+  elseif id>=Ready.dex and id<Ready.card then return useMenu(g,3,id-Ready.dex)
   elseif id>=Ready.summary and id<Ready.summary+3 then
     local party=g.player.party
     if not party[1] then return end

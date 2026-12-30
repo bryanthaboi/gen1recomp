@@ -54,7 +54,7 @@ T.check(not Contract.isReady(version), "files without a marker are incomplete")
 assert(CacheFs.write(Contract.MARKER_PATH, Contract.markerFor(other)))
 T.check(not Contract.isReady(version), "HeartGold's marker cannot publish SoulSilver")
 T.check(Contract.publish(version) and Contract.isReady(version), "publish a complete cache")
-T.eq(Contract.readMarker(version), "rom-cache-v1-soulsilver:" .. info.sha1, "versioned marker")
+T.eq(Contract.readMarker(version), "rom-cache-v2-soulsilver:" .. info.sha1, "versioned marker")
 T.eq(Contract.inspect(version, CacheFs).prefix, info.cachePrefix, "launcher sees SoulSilver")
 
 GameVersion.set(version)
