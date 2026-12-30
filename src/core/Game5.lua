@@ -92,9 +92,7 @@ local function loadSession(self)
   TouchControls:init()
   TouchControls:setHotkeyHandler(function(action,pressed) self:skinAction(action,pressed) end)
   self:applyDisplay()
-  self.canvas = love.graphics.newCanvas(512,384,{dpiscale=1})
-  self.canvas:setFilter("nearest","nearest")
-  self.depth = love.graphics.newCanvas(512,384,{format="depth24stencil8",readable=false,dpiscale=1})
+  Preferences.configureScreens(self,self.host,true)
   DSHost.ready(self)
 end
 
@@ -146,6 +144,7 @@ end
 function Game5:applyDisplay()
   local opts=setmetatable({dualScreen=self.dualScreen},{__index=self.host})
   Preferences.apply(opts)
+  if self.canvas then Preferences.configureScreens(self,self.host,true) end
   if self.touchControls then
     self.touchControls:applyOptions(Preferences.touchControls(self.host,5))
     self:fitPad()

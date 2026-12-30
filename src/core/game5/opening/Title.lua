@@ -154,8 +154,6 @@ function Title.new(cart, version)
     dragon=object(cart,ed.dragon,ed.checker), reflection=object(cart,ed.reflection,ed.checker),
     stage=object(cart,ed.stage,ed.checker),
     shader=love.graphics.newShader(shader),
-    canvas=love.graphics.newCanvas(512,384,{dpiscale=1}),
-    capture=love.graphics.newCanvas(512,384,{dpiscale=1}),
     logo=Art.screen(cart,LOGO,0,1,2), checker=Art.screen(cart,LOGO,0,3,2),
     shade=shade(ed==editions.white), white=ed==editions.white,
     credit=Art.screen(cart,LOGO,9,10,8),
@@ -163,8 +161,21 @@ function Title.new(cart, version)
     blink=assert(Animation.nanr(Art.member(cart,LOGO,7))),
   },Title)
   self.dragon.pattern = Materials.texturePattern(Art.member(cart,DEMO,ed.pattern))
-  self.capture:setFilter("linear","nearest")
   return self
+end
+
+local function targets(self,dpi)
+  if self.modelDpi==dpi then return end
+  if self.canvas then
+    self.canvas:release()
+    self.capture:release()
+  end
+  self.canvas=love.graphics.newCanvas(512,384,{dpiscale=dpi})
+  self.capture=love.graphics.newCanvas(512,384,{dpiscale=dpi})
+  self.capture:setFilter("linear","nearest")
+  self.modelDpi=dpi
+  -- Seed the new capture at full opacity even if the animation tick hasn't changed.
+  self.lastTick=nil
 end
 
 local function drawChecker(self,tick)
@@ -193,7 +204,7 @@ local function capture(self,tick,cry)
   g.draw(self.canvas)
 end
 
-function Title:draw(elapsed,screen,cry,resumeAt)
+function Title:draw(elapsed,screen,cry,resumeAt,game)
   local g = love.graphics
   local count = self.camera.u32(0)
   -- The title key jumps straight to the close-up in the same camera
@@ -217,8 +228,9 @@ function Title:draw(elapsed,screen,cry,resumeAt)
     g.setColor(1,1,1)
     return tour
   end
+  targets(self,game and game.modelDpi or 1)
   g.push("all")
-  g.setCanvas({self.canvas, depth=true})
+  g.setCanvas({self.canvas, depthstencil=game and game.depth, depth=not (game and game.depth)})
   g.origin()
   g.scale(2,2)
   g.setScissor()

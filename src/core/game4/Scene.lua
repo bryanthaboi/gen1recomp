@@ -158,13 +158,18 @@ end
 -- The far plane of most cameras. Only a few of them have another.
 local far = 1200
 
-function Scene.new(cart, world)
-  local program,targets,edges,foggy = Shading.new(g,shader)
-  program:send("farClip", far)
-  return setmetatable({cart = cart, world = world, actors = Actors.new(cart),
+function Scene.new(cart, world, game)
+  local self = setmetatable({cart = cart, world = world, actors = Actors.new(cart),
     textures = FieldTextures.new(cart), grass = Grass.new(cart,world), ground = Ground.new(cart,world), weather = Weather.new(world), shadow = Shadow.new(),
     trail = Trail.new(), areas = {}, lands = {}, frame = 0, objects = {}, bubbles = {}, emotes = setmetatable({}, {__mode="k"}),
-    lighting=Lighting.new(cart), shader=program, targets=targets, foggy=foggy, edges=edges}, Scene)
+    lighting=Lighting.new(cart)}, Scene)
+  self:prepareScreen(game)
+  self.shader:send("farClip", far)
+  return self
+end
+
+function Scene:prepareScreen(game)
+  Shading.prepare(g, self, shader, game)
 end
 
 function Scene:area(id)
@@ -672,7 +677,8 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     below = math.max(below, before / 16 + 6)
     depth.toNear, depth.toFar, depth.toDistance = near, back, 1 / inv
   end
-  local crisp = zoom == 1 and roll == 0 and tilt == 0
+  -- The original vertex and outline passes snap to the DS pixel grid.
+  local crisp = self.modelDpi == 1 and zoom == 1 and roll == 0 and tilt == 0
   self.shader:send("raster", crisp)
   self.shader:send("camera", {sin, cos, inv})
   local yaw = (camera.yaw or 0) * math.pi / 32768

@@ -7,6 +7,7 @@ local Art=require("src.core.game4.UiArt")
 local Maps=require("src.core.game4.Maps")
 local Movement=require("src.core.game4.field.Movement")
 local Transition=require("src.core.game4.battle.Transition")
+local ScreenCanvas=require("src.core.ds.ScreenCanvas")
 local DSPipelines=require("src.mods.DSPipelines")
 local Kit={path="a/1/0/9"}
 Kit.__index=Kit
@@ -80,7 +81,7 @@ function Kit:update(dt)
   while self.tick>=1-1e-6 do
     self.tick=self.tick-1
     if self:advance() then
-      for _,name in ipairs {"image","lower","live","depth","layer"} do
+      for _,name in ipairs {"image","lower","live","layer"} do
         if self[name] then self[name]:release();self[name]=nil end
       end
       return true
@@ -179,12 +180,6 @@ local function cover(g,level)
   g.setColor(1,1,1)
 end
 
-local function canvas(depth)
-  local image=love.graphics.newCanvas(512,384,{dpiscale=1,format=depth})
-  if not depth then image:setFilter("nearest","nearest") end
-  return image
-end
-
 -- files = {colors, tiles, cells, animation}
 function Kit:sprite(files,sequence,x,y,scale,turn)
   local g=love.graphics
@@ -225,7 +220,7 @@ end
 local cutter
 function Kit:together(alpha,draw,within)
   local g=love.graphics
-  self.layer=self.layer or canvas()
+  self.layer=ScreenCanvas.ensure(self.layer,self.game.modelDpi)
   g.push("all")
   g.setCanvas(self.layer)
   g.origin()
@@ -264,12 +259,13 @@ local function approach(self)
   for k,v in pairs(base) do shot[k]=v end
   shot.fov=base.fov or math.atan(96*base.inv)*32768/math.pi
   shot.inv,shot.zoom=1/distance,scene.zoom
-  self.live,self.depth=self.live or canvas(),self.depth or canvas("depth24")
+  self.live=ScreenCanvas.ensure(self.live,game.modelDpi)
+  self.modelDpi=game.modelDpi
   self.cast=self.cast or game:cast()
   local g=love.graphics
   g.push("all")
   g.reset()
-  g.setCanvas {self.live,depthstencil=self.depth}
+  g.setCanvas {self.live,depthstencil=game.depth}
   g.clear(0,0,0,1,0,1)
   local legend=world.legend
   world.legend={view=function() return shot end,models=function() return {} end}
@@ -282,7 +278,7 @@ end
 
 -- shift says how far to the left a line has moved.
 function Kit:field(g,shift)
-  if self.closer and self.closer~=self.seen then approach(self) end
+  if self.closer and (self.closer~=self.seen or self.live and self.modelDpi~=self.game.modelDpi) then approach(self) end
   g.setColor(0,0,0)
   g.rectangle("fill",0,0,256,192)
   g.setColor(1,1,1)

@@ -284,6 +284,11 @@ them: text speed in **Speed**, battle scene and style in **Battle Options** and
 sound in **Audio**. **Tilt** and **Zoom** are in **Extras**. A change applies
 at once. **RECOMP** opens the same screen.
 
+**Graphics → High Res Models** matches 3D rendering to the physical size
+of each screen in the window or in fullscreen, with a minimum of 1024×768
+per screen. It uses more GPU memory and processing time. The setting is
+shared across DS games and defaults to off (512×384).
+
 ## Saves and upgrades
 
 Back up `saves/black/`, any `save_black.lua` and `options.lua` with their

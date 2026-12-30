@@ -11,6 +11,76 @@ local w,h=1024,768
 love.graphics.getDimensions=function() return w,h end
 love.graphics.getPixelDimensions=love.graphics.getDimensions
 local opts=Save.defaultOptions()
+T.eq(opts.highResModels,false,"high resolution models are opt-in")
+do
+  local g=love.graphics
+  local getLimits=g.getSystemLimits
+  g.getSystemLimits=function() return {texturesize=4096} end
+  local scale=1
+  g.getPixelDimensions=function() return w*scale,h*scale end
+  local function size(width,height,density,dual,expectedW,expectedH)
+    w,h,scale=width,height,density
+    local dpi=Prefs.modelDpi(dual)
+    T.same({512*dpi,384*dpi},{expectedW,expectedH},"per-screen physical size")
+  end
+  size(1920,1080,1,false,1440,1080)
+  size(1920,1080,2,false,2880,2160)
+  size(3840,2160,1,true,1440,1080)
+  size(1024,768,2,true,1024,768)
+  size(1440,2560,1,true,1440,1080)
+  size(1279,853,2,false,2276,1707)
+  size(640,480,1,false,1024,768)
+  size(8192,6144,1,false,4096,3072)
+  local playfield=require("src.render.Playfield")
+  local cutout=playfield.cutout
+  playfield.cutout=function() return 100,200,800,600 end
+  size(1920,1080,2,false,1600,1200)
+  playfield.cutout=cutout
+  local host={dualScreen=false}
+  local options={highResModels=true}
+  T.check(Prefs.configureScreens(host,options,true),"allocate screen and depth")
+  host.bottom=Prefs.newScreen(host.modelDpi)
+  local screen,bottom,depth=host.canvas,host.bottom,host.depth
+  T.check(not Prefs.configureScreens(host,options,true),"stable viewport reuses buffers")
+  w,h=0,0
+  T.check(not Prefs.configureScreens(host,options,true),"minimize retains valid targets")
+  w,h=1024,768
+  T.check(Prefs.configureScreens(host,options,true),"resize replaces buffers")
+  T.check(screen.released and bottom.released and depth.released,"resize releases the old screens and depth")
+  options.highResModels=false
+  Prefs.configureScreens(host,options,true)
+  T.eq(host.modelDpi,1,"off restores the original resolution on Retina")
+  g.getPixelDimensions,g.getSystemLimits=g.getDimensions,getLimits
+end
+do
+  local VideoMode=require("src.core.VideoMode")
+  local osName,window=love._os,love.window
+  local full,retina,changes=false,false,0
+  love._os="OS X"
+  love.window={
+    getMode=function()
+      return full and 1800 or 960,full and 1130 or 720,
+        {fullscreen=full,fullscreentype="desktop",highdpi=retina}
+    end,
+    setFullscreen=function(value) full=value end,
+    updateMode=function(width,height,flags)
+      T.same({width,height,flags.fullscreen},{960,720,false},"preserve the windowed size on Retina")
+      full,retina,changes=flags.fullscreen,flags.highdpi,changes+1
+      return true
+    end,
+  }
+  VideoMode.apply("borderless")
+  VideoMode.retina(true)
+  T.check(full and retina,"enabling Retina keeps fullscreen")
+  VideoMode.retina(true)
+  VideoMode.retina(false)
+  T.check(full and not retina and changes==2,"return to standard density without redundant changes")
+  retina=true
+  VideoMode.retina(true)
+  VideoMode.retina(false)
+  T.check(retina and changes==2,"preserve an existing high-DPI window")
+  love._os,love.window=osName,window
+end
 opts.heartgoldZoom,opts.speedOverworld,opts.speedBattle,opts.speedMenu=-1,3,3,3
 opts.performance,opts.lastVersion="high","heartgold"
 assert(Save.saveOptions(opts))
@@ -214,6 +284,15 @@ Shader.activate=function(slot,entry)
   return entry.name=="Test.slangp"
 end
 enter("group.graphics")
+local graphics=r:top()
+graphics:focusRow("highResModels")
+local models=graphics.view[graphics.index]
+T.eq(models.label,"High Res Models","model quality is under Graphics")
+T.eq(models.value(),"OFF","models default to the original resolution")
+tap("right")
+T.check(game.options.highResModels and Save.loadOptions().highResModels,"model quality persists")
+tap("left")
+T.eq(Save.loadOptions().highResModels,false,"restore original resolution")
 click(180,84)
 T.eq(r:top().screenId,"ShaderFXScreen","shared graphics preset picker")
 tap("down")

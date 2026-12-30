@@ -127,7 +127,6 @@ function TrainRide:load()
     end
   end
   self.light = self.game.scene.lighting:at(1)
-  self.shader, self.targets, self.edges, self.foggy = Shading.new(g, shader)
 end
 
 local function finish(self)
@@ -136,11 +135,7 @@ local function finish(self)
     for _, part in ipairs(shot.parts or {}) do part.mesh:release() end
     if shot.parts then for _, image in pairs(shot.motion.set.images) do image:release() end end
   end
-  if self.edges then
-    self.edges:release()
-    for _, canvas in ipairs(self.foggy) do canvas:release() end
-  end
-  if self.shader then self.shader:release() end
+  Shading.release(self)
   if self.done then self.done() end
 end
 
@@ -191,6 +186,7 @@ local function cover(g, fade)
 end
 
 local function paint(self, g, shot)
+  Shading.prepare(g, self, shader, self.game)
   local view, program = shot.view, self.shader
   local id = self.ids[self.shot]
   local function image(mat, texture, palette) return picture(shot.motion.set, mat, texture, palette) end

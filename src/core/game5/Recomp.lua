@@ -117,6 +117,7 @@ local hints={
   tilt="Press 3 to lean the field camera.",
   zoom="Press 4, + or - to zoom the field camera.",
   dualScreen="Press F6 to switch screens.",
+  highResModels="Scale 3D models to the display resolution.",
   ["group.audio"]="Music, effects and audio mode",
   controls="Change keyboard and controller buttons.",
   speedOverworld="Press 0 or 1 to change all speeds.",

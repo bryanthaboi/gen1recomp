@@ -126,18 +126,6 @@ function Film:load()
     for i = 1, part.clips do clips[i] = id+i end
     self.models[1] = loadOne(id, clips)
   end
-  if not self.shader then
-    local g = love.graphics
-    self.shader, self.targets, self.edges, self.fogged = Shading.new(g, shader)
-    if self.targets then
-      -- The layer below needs the depth of the picture again.
-      self.depth = g.newCanvas(512,384,{dpiscale=1,readable=false,
-        format=g.getCanvasFormats(false).depth24 and "depth24" or "depth16"})
-      self.targets.depth, self.targets.depthstencil = nil, self.depth
-      self.layer = g.newCanvas(512,384,{dpiscale=1})
-      self.layer:setFilter("nearest","nearest")
-    end
-  end
 end
 
 function Film:close()
@@ -151,15 +139,7 @@ end
 local function finish(self)
   local game = self.game
   self:close()
-  if self.targets then
-    self.edges:release()
-    self.depth:release()
-    self.layer:release()
-    for _, list in ipairs({self.targets, self.fogged}) do
-      for _, canvas in ipairs(list) do canvas:release() end
-    end
-  end
-  if self.shader then self.shader:release() end
+  Shading.release(self)
   game.pc = nil
   -- The field comes back as after a battle.
   game.events:resume()
@@ -270,6 +250,7 @@ local function layers(self, clear)
 end
 
 function Film:picture(g, tick)
+  Shading.prepare(g, self, shader, self.game, true)
   local models, at, program = self.models, self.lens, self.shader
   local frame = math.min(tick or self.tick,self.part.pictures-1)
   for _, entry in ipairs(models) do

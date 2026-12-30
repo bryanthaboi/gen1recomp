@@ -2,6 +2,7 @@
 -- follows Zoom and Tilt. The HUD, menus and battles keep a 256x192 touch surface.
 local Faithful = require("src.core.FaithfulRes")
 local Screen = require("src.core.ScreenPosition")
+local VideoMode = require("src.core.VideoMode")
 local FrameCap = require("src.core.FrameCap")
 local Performance = require("src.core.Performance")
 local ShaderFX = require("src.render.ShaderFX")
@@ -16,8 +17,9 @@ local DSPipelines = require("src.mods.DSPipelines")
 local P = {}
 
 function P.apply(opts)
+  VideoMode.retina(opts.highResModels == true)
   Faithful.setNativeSize(256,opts.dualScreen == true and 384 or 192)
-  require("src.core.VideoMode").applyOptions(opts)
+  VideoMode.applyOptions(opts)
   require("src.core.Orientation").applyOptions(opts)
   Faithful.applyOptions(opts)
   Screen.applyOptions(opts)
@@ -58,6 +60,7 @@ function P.reset()
   Tilt.reset()
   Zoom.allowSurvey = true
   Faithful.apply(0)
+  VideoMode.retina(false)
   Faithful.setNativeSize()
   GameViewport.reset()
 end
@@ -82,6 +85,52 @@ local function fit(dual)
   return math.floor((w-512*scale)/2),y,scale
 end
 
+-- Measure one fitted screen in physical pixels, excluding letterboxing.
+-- 512:384 = 128 * (4:3). Round up in 4x3 pixel steps so both axes have
+-- exactly the same DPI, even for fractional scales and odd window sizes.
+local maxTexture
+function P.modelDpi(dual)
+  local w,h=GameViewport.dimensions()
+  local pw,ph=GameViewport.pixelDimensions()
+  if w<=0 or h<=0 or pw<=0 or ph<=0 then return end
+  local _,_,scale=fit(dual)
+  local units=math.ceil(128*scale*math.max(pw/w,ph/h)-1e-6)
+  if not maxTexture then
+    local limits=love.graphics.getSystemLimits and love.graphics.getSystemLimits()
+    maxTexture=limits and limits.texturesize or math.huge
+  end
+  -- Keep the previous 1024x768 supersampling for small views.
+  return math.min(math.max(256,units),math.floor(maxTexture/4))/128
+end
+
+-- Scissors, projections and pointer coordinates stay in the same 512x384
+-- space. Only the number of samples in the underlying textures changes.
+function P.newScreen(dpi)
+  local canvas=love.graphics.newCanvas(512,384,{dpiscale=dpi or 1})
+  canvas:setFilter((dpi or 1)>1 and "linear" or "nearest","nearest")
+  return canvas
+end
+
+function P.configureScreens(game,options,stencil)
+  local dpi=1
+  if options.highResModels==true then dpi=P.modelDpi(game.dualScreen) or game.modelDpi or 2 end
+  if game.canvas and game.modelDpi==dpi then return false end
+  -- LÖVE retains temporary depth buffers for several frames per size.
+  -- Share one explicit buffer across passes and retire it on a live resize.
+  local g=love.graphics
+  local format=stencil and "depth24stencil8" or
+    (g.getCanvasFormats and g.getCanvasFormats(false).depth24 and "depth24" or "depth16")
+  local canvas=P.newScreen(dpi)
+  local depth=g.newCanvas(512,384,{format=format,readable=false,dpiscale=dpi})
+  if game.canvas then game.canvas:release() end
+  if game.depth then game.depth:release() end
+  -- The second screen is allocated on demand, including after a change
+  -- made in single-screen mode.
+  if game.bottom then game.bottom:release(); game.bottom=nil end
+  game.canvas,game.depth,game.modelDpi=canvas,depth,dpi
+  return true
+end
+
 function P.viewport(dual)
   local x,y,scale=fit(dual)
   local left,top=GameViewport.toLocal(0,0)
@@ -104,7 +153,12 @@ local function paper() return 231/255,239/255,239/255 end
 
 function P.display(target)
   if not ShaderFX.active() then return love.graphics.draw(target) end
-  ShaderFX.render(target,{x=0,y=0,w=512,h=384,scale=2},{w=256,h=192},1,1)
+  -- ShaderFX crops in physical pixels. Keep the original DS pixel grid
+  -- for standard mode and feed every model sample to high-res presets.
+  local dpi=target:getDPIScale()
+  local w,h=target:getPixelDimensions()
+  local scale=dpi>1 and 1 or 2
+  ShaderFX.render(target,{x=0,y=0,w=w,h=h,scale=scale},{w=w/scale,h=h/scale},dpi,dpi)
 end
 
 function P.present(canvas,bottom)

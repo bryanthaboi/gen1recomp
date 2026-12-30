@@ -8,8 +8,6 @@ local ALLOW = {
   { "src/core/Game2.lua", "pcall(love.graphics.newCanvas, w, h)" },
   { "src/ui/gen2/BattleTransition.lua", "pcall(love.graphics.newCanvas, w, h)" },
   { "src/render/GameViewport.lua", "love.graphics.newCanvas(rect.width, rect.height)" },
-  { "src/render/ShaderFX.lua", "love.graphics.newCanvas(dims.w, dims.h)" },
-  { "src/render/ShaderFX.lua", "love.graphics.newCanvas(outW, outH)" },
   { "src/box/Showcase.lua", "love.graphics.newCanvas(1136,432)" },
   { "src/import/LauncherSplash.lua", "love.graphics.newCanvas(width, height)" },
   { "src/import/LauncherIntro.lua", "self.stage = g.newCanvas(w, h)" },

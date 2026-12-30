@@ -166,10 +166,10 @@ local format={{"VertexPosition","float",3},{"VertexTexCoord","float",2}}
 
 local function capture(g,scene,drawField)
   local lg=love.graphics
-  scene.screen=lg.newCanvas(512,384,{dpiscale=1})
+  scene.screen=lg.newCanvas(512,384,{dpiscale=g.modelDpi or 1})
   scene.screen:setFilter("nearest","nearest")
   lg.push("all")
-  lg.setCanvas({scene.screen,depth=true})
+  lg.setCanvas({scene.screen,depthstencil=g.depth})
   lg.clear(0,0,0,1,0,1)
   drawField(g)
   lg.pop()
