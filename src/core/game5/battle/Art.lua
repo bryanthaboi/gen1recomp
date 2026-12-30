@@ -394,10 +394,10 @@ end
 function Art:background(battle,time,camera)
   -- Sample the area's light at battle start, keeping it fixed through the
   -- rest of the fight.
-  if self.place~=battle.place or not self.lighting then
+  if self.place~=battle.place or self.format~=battle.format or not self.lighting then
     if self.lighting then self.lighting:release() end
-    self.place=battle.place
-    self.lighting=Lighting.new(self.cart,battle.place,battle.place.season or battle.season or 1,Clock.date(battle.p),battle.fieldWeather)
+    self.place,self.format=battle.place,battle.format
+    self.lighting=Lighting.new(self.cart,battle.place,battle.place.season or battle.season or 1,Clock.date(battle.p),battle.fieldWeather,battle.format)
   end
   self.lighting:draw(time,camera,battle)
 end

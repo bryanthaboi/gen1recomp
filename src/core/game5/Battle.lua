@@ -1060,6 +1060,7 @@ local function resume(b,answer)
   b.trainerOnStage=Motion.speaking(b.effect)
   local message,effect=b.message,b.effect
   local tape=b.tape
+  b.cameraWait=nil
   if tape and b.mode and b.mode~="message" then tape:answer(b,answer) end
   local ok,result=Random.with(tape and tape.roll,coroutine.resume,b.script,answer)
   assert(ok,result)

@@ -2,7 +2,8 @@
 local Camera = require("src.core.game5.battle.Camera")
 local Capture = require("src.core.game5.battle.Capture")
 local Timing = require("src.core.game5.battle.Timing")
-local Motion = {challenge=80/60,go=52/60,shift=24/60,turn=55/60}
+local Turntable = require("src.core.game5.battle.Turntable")
+local Motion = {challenge=80/60,go=52/60,shift=24/60,turn=1}
 local floor, min, max = math.floor, math.min, math.max
 function Motion.ramp(value)
   return min(1,max(0,value))
@@ -99,7 +100,7 @@ function Motion.duration(e)
   if e.kind=="challenge" then return 344/60 end
   if e.kind=="faint" then return Motion.sink(e)+(e.wide and 72 or 36)/60 end
   if e.kind=="shift" then return Motion.shift end
-  if e.kind=="rotate" then return Motion.turn+7/60 end
+  if e.kind=="rotate" then return Motion.turn+2/60 end
   if e.kind=="critical" then return 18/60 end
   if e.kind=="enter" or e.kind=="release" then
     if e.wild then return 230/60 end
@@ -120,15 +121,15 @@ local panDelay={[22]=10,[55]=26,[165]=48}
 local function moveView(b,from,e,t)
   local length=Timing.pan(e)*60
   local multi=Motion.isMulti(b)
-  local rest=multi and Camera.teamAction or Camera.action
+  local rest=Camera.action
   if length==0 then return Camera.pan(from,rest,t,7) end
   local id=Timing.shown(e)
   local target=focusSource[id] and e.source or e.target
   local view
   if multi then
-    local back,lane,count=Motion.slotOf(b,target)
+    local back,lane=Motion.slotOf(b,target)
     if back~=nil then
-      view=Camera.focusSlot(Camera.slotWorld(back,lane,count,b.format or 0),back)
+      view=Camera.view(b.format,lane,back)
     else
       view=target==b.hero and Camera.hero or Camera.foe
     end
@@ -152,15 +153,21 @@ end
 
 local function view(b,e,t)
   local multi=Motion.isMulti(b)
-  local baseAction=multi and Camera.teamAction or Camera.action
-  local baseCommand=multi and Camera.teamCommand or Camera.command
+  local baseAction=Camera.action
+  local commands=Camera.commands[b.format]
+  local baseCommand=Camera.command
+  if commands then
+    local _,lane=Motion.slotOf(b,b.hero)
+    baseCommand=commands[lane or 1]
+  end
   local from=b.cameraStart or baseAction
   if e and e.kind=="tutorialBag" then
     return Camera.pan(from,Camera.command,t-110,7)
   end
   if b.mode~="message" and b.mode~="done" or e and e.kind=="tutorialFight" then
     if b.mode=="commands" and not multi and t>540 then return Camera.idle((t-540)%1133) end
-    return Camera.pan(from,baseCommand,t,7)
+    -- A touched key turns the view in a rotation battle once its page is open.
+    return Camera.pan(from,baseCommand,t-(b.cameraWait or 0),b.format==3 and 16 or 7)
   end
   if b.caught then return Camera.capture(Camera.action,60) end
   if e then
@@ -171,7 +178,7 @@ local function view(b,e,t)
     if e.kind=="throw" then return Camera.capture(e.lead and baseAction or from,t) end
     if e.kind=="release" then return Camera.pan(from,baseAction,t,40) end
     if e.kind=="shift" or e.kind=="rotate" then
-      return Camera.pan(from,Camera.teamAction,t,10)
+      return Camera.pan(from,baseAction,t,10)
     end
     if e.kind=="faint" and e.back then
       local back=t-Motion.sink(e)*60-28
@@ -289,9 +296,11 @@ function Motion.actor(b,mon,back,camera,compact,slotIndex,slotCount)
       if e.source==mon and e.from then fromLane=e.from
       elseif e.target==mon and e.to then fromLane=e.to
       elseif e.swapped and e.swapped[mon] then fromLane=e.swapped[mon] end
-      if fromLane and fromLane~=lane then
+      if e.kind=="rotate" then
+        if fromLane then x,ground,unit=camera.at(Turntable.place(b,back,fromLane)) end
+      elseif fromLane and fromLane~=lane then
         local origin=Camera.slot(camera,back,fromLane,count,fmt)
-        local u=Motion.ramp(b.elapsed/(e.kind=="rotate" and Motion.turn or Motion.shift))
+        local u=Motion.ramp(b.elapsed/Motion.shift)
         local s=u*u*(3-2*u)
         x=origin.x+(x-origin.x)*s
         ground=origin.y+(ground-origin.y)*s
@@ -302,7 +311,10 @@ function Motion.actor(b,mon,back,camera,compact,slotIndex,slotCount)
   end
   local scale=back and 2 or 1
   if not compact then
-    scale=back and min(2,unit*4144/65536) or unit*4543/65536
+    local _,lane=Motion.slotOf(b,mon)
+    local size=Camera.sizes[multi and b.format or 0][multi and lane or 1][back and 1 or 2]
+    scale=unit*size/65536
+    if back then scale=min(2,scale) end
     if not back and not multi and math.abs(scale-1)<0.06 then scale=1 end
   elseif multi then
     scale=back and min(1.5,unit*3400/65536) or min(0.95,unit*3800/65536)

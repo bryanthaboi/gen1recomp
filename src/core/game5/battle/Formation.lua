@@ -434,10 +434,14 @@ local function fightPage(b,source)
     if way then
       local old=b.allies[1]
       turn(b,b.allies,way)
+      b.cameraWait=21
       front=front==1 and position(b.allies,old) or 1
       source=b.allies[1]
     elseif not i or i>#source.moves then
-      if front~=1 then turn(b,b.allies,front) end
+      if front~=1 then
+        turn(b,b.allies,front)
+        b.cameraWait=21
+      end
       return
     else
       local slot=source.moves[i]

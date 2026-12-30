@@ -101,8 +101,9 @@ function Gauge:draw(b,mon,back,compact,hp,time,age)
   local ink={color=white,shadow=shadow}
   self.font:draw(name,label+(self.font:width(name)>48 and 2 or 8),y-11,ink)
   if DSArt.level(mon,back and "battle.player" or "battle.enemy") then
-    local digits=tostring(mon.level)
-    for i=1,#digits do self:tile(41+digits:byte(i)-48,label+72+8*i,y-8) end
+    -- Full-width digits, a pixel lower in our displays without numbers.
+    local digits=tostring(mon.level):gsub("%d",function(digit) return "\239\188"..string.char(144+digit) end)
+    self.font:draw(digits,label+80,y-11+(back and not full and 1 or 0),ink)
   end
   if b.data:personal(mon.id).genderRatio~=255 then
     local gender=28+2*(mon.gender or 0)
