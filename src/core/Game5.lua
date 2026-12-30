@@ -473,8 +473,9 @@ function Game5:fight(kind,options)
   options.theme=options.theme or require("src.core.game5.battle.Theme").at(self,kind,options)
   self:music(options.theme.song)
   local white=require("src.core.game5.Encounter").play(self,options.theme.opening)
-  if not options.player then options.weather=require("src.core.game5.field.Weather").battle(self) end
-  options.place=options.place or require("src.core.game5.battle.Arena").at(self,kind)
+  if not options.player and not options.duel then options.weather=require("src.core.game5.field.Weather").battle(self) end
+  local Arena=require("src.core.game5.battle.Arena")
+  options.place=options.place or self.home and Arena.hall(self) or Arena.at(self,kind)
   -- No battle view exists when the table has no opponent or the party
   -- has no fit member. Let the calling event handle that result directly.
   if self.battle:begin(options and options.player or self.player,kind,options)==false then
@@ -746,7 +747,7 @@ end
 -- Pause on the outgoing page, change the controls while covered, and
 -- fade in the new app. Save uses the existing lower LCD over the field.
 local function switchPage(g)
-  Scenes.cover(g,g.mode,6)
+  require("src.core.game5.menu.Services").fade(g,function() Scenes.cover(g,g.mode,6) end)
   Scenes.reveal(g,6)
 end
 
@@ -757,7 +758,8 @@ local function useMenu(g, choice, page)
   if choice==7 then
     local result=require("src.core.game5.menu.TrainerCard").open(g,page)
     switchPage(g)
-    if result=="close" then g:closeMenu() end
+    if result~="close" then return "menu" end
+    g:closeMenu()
   elseif choice>=1 and choice<=3 then
     return require("src.core.game5.Apps").open(g,choice,switchPage)
   elseif choice==5 then

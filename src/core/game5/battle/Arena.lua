@@ -29,6 +29,14 @@ function Arena.at(g,kind)
   return place
 end
 
+-- The counters of the Global Terminal, zone 41.
+function Arena.hall(g)
+  local p={map="zone:41",x=10,y=5}
+  local zone,season=g.field:zone(p.map),g.season or 1
+  return {background=zone.background,terrain=Arena.terrain(g.field:attribute(p,p.x,p.y)),
+    season=season,light=Light.member(g.field,zone,season)}
+end
+
 function Arena.classTerrain(place,class)
   local own=classes[class]
   if not own then return place end

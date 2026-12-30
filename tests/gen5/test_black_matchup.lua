@@ -76,7 +76,11 @@ local function meet(kind,mode,change)
     local g=Cast.game(cart,name,teams[i],function(g,what,subject)
       if what=="ask" then return not subject:find("continue battling",1,true) and not subject:find("search",1,true) or subject:find("search",1,true) and true end
       if g.slow then return "slow" end
-      if what=="commands" then return roll(6)==1 and 3 or 1 end
+      if what=="commands" then
+        local able=0
+        for _,mon in ipairs(subject.p.party) do if mon.hp>0 then able=able+1 end end
+        return roll(6)==1 and able>1 and 3 or 1
+      end
       return roll(subject.count)
     end)
     g.pick=function(g,s)

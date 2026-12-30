@@ -22,6 +22,7 @@ local trigger=words(42,1,201,0,0,5,6,4,1,0,0)
 local events=words(82,0,256,257)..actor..door(1,0,5,5,2)..trigger
 local data={
   ["a/0/6/0"]={words(200,0,8192)..blank("\0",12)..words(4640)..blank("\0",24)},
+  ["a/0/1/0"]={words(65535,0,0,0,0,0,0,0)},
   ["a/0/1/2"]={header(0)..header(1)},
   ["a/0/4/8"]={words(1,0,101)..blank("\0",14)..words(24)..blank("\0",10)},
   ["a/0/0/9"]={words(1,0,2,1,0,0,0,0,0,0,1,0)},

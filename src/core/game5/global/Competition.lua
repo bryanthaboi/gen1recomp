@@ -94,7 +94,7 @@ local function join(g,on,contests)
     if why=="over" then return g:say(text(g,109)) end
     return trouble(g)
   end
-  lock(g,true)
+  if not lock(g,true) then return trouble(g) end
   g:say(text(g,72))
 end
 
@@ -122,6 +122,7 @@ local function battle(g,on,contests)
     g:say(text(g,87))
     local result=Matchup.meet(g,rule,contests,got,mine)
     local card,counted=busy(g,70,function() return contests:finish(got.match,result=="gone" and "win" or result) end)
+    Link.write(g)
     if result=="gone" or result=="void" then trouble(g) end
     if card and counted then Services.choose(g,title,standing(g,{card=card})) end
   until not g:ask(text(g,92))

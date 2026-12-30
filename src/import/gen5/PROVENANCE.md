@@ -99,8 +99,9 @@ raised ground at sea level until the player re-imports Black.
 
 `a/0/1/0` lists the map blocks and matrices that depend on the edition or
 the season. Each 16-byte row holds a matrix, a scope, a selector and up
-to five numbers. White reads its rows for Opelucid City, Mistralton City
-and the Driftveil market from it.
+to five numbers. The selector is the
+season, the edition, both, or one of ten story switches. Every row is
+applied in order, so the maps need no list of their own.
 
 Black City and White Forest come from `a/1/5/4` and `a/1/5/6`. The first holds a 48-byte
 record for each of 30 residents, the layouts of both editions, the
@@ -206,6 +207,9 @@ launch without it.
 
 `a/2/0/2` has the two Pokédex diplomas. Overlays 221 and 222 read it.
 Older caches still launch without it.
+
+`a/0/4/0` holds the Trainer Card and the Badge case. Overlay 111 reads it.
+Members 49 to 52 are the ring of Gym Leaders, first White's and then Black's.
 
 `a/2/0/1` is the Battle Institute result screen. Overlay 220 reads it.
 Older caches still launch without it.

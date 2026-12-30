@@ -482,6 +482,7 @@ function Txn.applyEntry(adapter, entry)
   if not mon then return "invalid", code end
   local ok, evolved = adapter:put(ref, mon)
   if not ok then return "invalid", evolved end
+  if adapter.gen > 3 then require("src.online.global.Tally").trade(adapter.gen, adapter:save(), "near") end
   adapter:mark(entry.key)
   entry.evolved = evolved
   return "applied", evolved
