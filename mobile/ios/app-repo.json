@@ -13,6 +13,13 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.4.32",
+          "date": "2026-12-31",
+          "size": 48287314,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.32/gen1recomp++-0.4.32-ios.ipa",
+          "localizedDescription": "mods list smooth as eggs\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
           "version": "0.4.31",
           "date": "2026-12-31",
           "size": 48285109,
