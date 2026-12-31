@@ -656,8 +656,8 @@ chain. Registration returns a function that removes the wrapper.
 | `pokemon.sprite` | `path, {species, side, kind, mon, shiny, trueColor, data}` | Return the path of a PNG. Up to 80 × 80 pixels, or two frames side by side | Same, with one frame of any size |
 | `pokemon.icon` | `path, {species, mon, name, data, kind}` | Return the path of a PNG, square or with two frames one above the other. It is drawn at 32 × 32 pixels. `false` draws none | Same |
 | `pokemon.level_visible` | `mon, {where, game}` with `battle.enemy`, `battle.player`, `party` or `summary` | Return `false` to hide the level | Same |
-| `encounter.roll` | `encDef, {mapId, terrain, rng}` | Return `{species, level}` or `nil` | Same |
-| `encounter.species` | `enc, {mapId, terrain, rng}` | Return `{species, level}` | Same |
+| `encounter.roll` | `encDef, {mapId, terrain, rng, kind, table}` | Return `{species, level}` or `nil`. `kind` is `wild`, `contest`, `safari` or `sweet_scent` | Same. `kind` is `wild`, `sweet_scent` or `fishing`, and `table` is `grass`, `darkGrass`, `rustlingGrass`, `water`, `ripplingWater`, `fishing` or `ripplingFishing` |
+| `encounter.species` | `enc, {mapId, terrain, rng, kind, table}` | Return `{species, level}` | Same |
 | `encounter.table` | `dist, {mapId, terrain, preview, opts}` | Return the `species = percent` table that `effectiveEncounters` reports | Same |
 | `encounter.fishing` | `rod, mapId, candidates` | Return `{species, level}` or `nil` | Same. The rod is always `SUPER_ROD` |
 | `trainer.before_battle` | `game, {trainerClass, partyIndex, trainerId, mapId, npcId}, continue` | Return `true` to hold the battle, then call `continue()` or `continue({cancel=true})` once | Same |

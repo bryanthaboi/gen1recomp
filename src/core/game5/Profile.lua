@@ -194,11 +194,12 @@ local function valid(p,field,battle,legacy)
   local partner,alive=false,false
   for _,mon in ipairs(p.party) do
     if not member(mon,battle) then return false end
-    if mon.id==p.starter or not legacy and integer(mon.id,p.starter,p.starter+2) then partner=true end
+    if mon.id==p.starter then partner=true end
     if mon.hp>0 then alive=true end
   end
-  -- The starter can evolve, then leave the party once the tutorial is over.
-  if p.stage>0 and (not alive or (legacy or p.stage<5) and not partner) then return false end
+  -- The starter can evolve, leave the party or be another one that a mod gave.
+  -- Only the oldest saves are asked for it.
+  if p.stage>0 and (not alive or legacy and not partner) then return false end
   if p.globalTerminal~=nil and (legacy or not require("src.online.global.State").valid(p.globalTerminal,
       function(mon) return member(mon,battle)==true end)) then return false end
   if not legacy then

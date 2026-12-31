@@ -7,6 +7,8 @@ local Maps = require("src.core.game4.Maps")
 local Show = require("src.core.game4.field.Show")
 local Swarm = require("src.core.game4.field.Swarm")
 local Wild = require("src.core.game4.battle.Wild")
+local DSHooks = require("src.mods.DSHooks")
+local Ids = require("src.mods.gen4.Ids")
 local SweetScent = {}
 local grass = 12
 local nothing, faded = 2018, 2019
@@ -30,10 +32,12 @@ function SweetScent.encounter(game)
   if context.lead then context.lead.level = 0 end
   -- The first two rolls are whether anything comes.
   local rolls = 0
-  return Wild.roll(game.cart, table, function(...)
-    rolls = rolls + 1
-    return rolls <= 2 and 1 or world.random(...)
-  end, os.date("*t").hour, context)
+  return DSHooks.encounter(game, Ids.map(p.map), context.surf and "water" or "land", function()
+    return Wild.roll(game.cart, table, function(...)
+      rolls = rolls + 1
+      return rolls <= 2 and 1 or world.random(...)
+    end, os.date("*t").hour, context)
+  end, "sweet_scent")
 end
 
 local function tint(show, from, to, ticks)
