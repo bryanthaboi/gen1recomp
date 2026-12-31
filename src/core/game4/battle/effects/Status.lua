@@ -4,6 +4,7 @@ local Abilities = require("src.core.game4.battle.Abilities")
 local Ailments = require("src.core.game4.battle.Ailments")
 local Carry = require("src.core.game4.battle.Carry")
 local Field = require("src.core.game4.battle.Field")
+local MoveList = require("src.core.game4.MoveList")
 local Moves = require("src.core.game4.battle.Moves")
 local Types = require("src.core.game4.battle.Types")
 local Wards = require("src.core.game4.battle.Wards")
@@ -136,7 +137,7 @@ end
 -- has a party of its own, whose places count on from 7, and each of two
 -- trainers only cures their own.
 local function ring(a)
-  local bell=a.move.id==215
+  local bell=MoveList.base(a.move.id)==215
   local lines={{"The team was cured.",bell and 821 or 592}}
   local battle,deaf,side,slot=a.battle,{},nil,nil
   if battle then side,slot=battle:position(a.user) end
@@ -177,7 +178,7 @@ local function sacrifice(a)
   local battle=a.battle
   if not battle or not battle:_hasReserve(a.user) then return failed() end
   local side,slot=battle:position(a.user)
-  battle.sides[side].state.blessing={slot=slot,move=a.move.id}
+  battle.sides[side].state.blessing={slot=slot,move=MoveList.base(a.move.id)}
   a.user.hp=0
   return a.user.name.." gave itself up."
 end

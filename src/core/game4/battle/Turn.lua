@@ -14,6 +14,7 @@ local HeldItems = require("src.core.game4.battle.HeldItems")
 local Holding = require("src.core.game4.battle.Holding")
 local Inventory = require("src.core.game4.Inventory")
 local Lifecycle = require("src.core.game4.Lifecycle")
+local MoveList = require("src.core.game4.MoveList")
 local Order = require("src.core.game4.battle.Order")
 local Pages = require("src.core.game4.battle.Pages")
 local Report = require("src.core.game4.battle.Report")
@@ -415,6 +416,14 @@ end
 -- Still asleep, storing energy, or out of focus: the move itself isn't seen.
 local still={[299]=true,[332]=true,[600]=true}
 
+-- "X used Y!", three for each move. An added one has the line of its base.
+local function announced(battle,user,move)
+  local id=move.id or 165
+  local text=Rules.message(battle.cart,3,3*MoveList.base(id)+battle:side(user),user.name,true)
+  if not text or not MoveList.added(id) then return text end
+  return (text:gsub("[^\n]+$",function() return move.name.."!" end))
+end
+
 -- Each move has three cartridge strings for the player, a wild opponent and a
 -- trainer's Pokémon. Returns that and any line about what it did.
 function Turn:_attack(user,target,move,action)
@@ -461,7 +470,7 @@ function Turn:_attack(user,target,move,action)
   if not self.cart.archive then return not action.spreadFollowup and fallback or nil end
   self.refusal=id==false and subject or nil
   if id==false then return Report.refusal(self,user,fallback,subject,value or move.name) end
-  local text=Rules.message(self.cart,3,3*(move.id or 165)+self:side(user),user.name,true)
+  local text=announced(self,user,move)
   if not text then return fallback end
   local said=opts.said and opts.said[1]
   said=said and id and said[2]==id and said or {nil,id,subject,value}
@@ -605,7 +614,7 @@ function Turn:_missing(action)
   AI.idle(user)
   AI.acted(user)
   if bide then return self:_show(self:_text(335+self:side(user),user.name,user.name.." unleashed energy!"),none) end
-  self:_show(Rules.message(self.cart,3,3*(move.id or 165)+self:side(user),user.name,true)
+  self:_show(announced(self,user,move)
     or user.name.." used "..move.name.."!",none)
 end
 

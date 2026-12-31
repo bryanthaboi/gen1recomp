@@ -1,6 +1,7 @@
 -- Timeline shared by battle input, the renderer and the native sound player.
 -- The result of a command is rolled once. Displayed HP catches up on impact.
 local Species = require("src.core.game4.Species")
+local MoveList = require("src.core.game4.MoveList")
 local Ailments = require("src.core.game4.battle.Ailments")
 local Chatot = require("src.core.game4.Chatot")
 local Portrait=require("src.core.game4.battle.Portrait")
@@ -686,7 +687,7 @@ function Animation.action(b,user,target,move,outcome,old,oldTarget)
     if outcome==348 then a.dolls[user]={shown=false,untilFrame=a.length} end
   elseif enabled and not move then
     local effect=Show.alone[outcome]
-    if effect==33 then effect=Show.wraps[user.volatile.wrapMove] or effect
+    if effect==33 then effect=Show.wraps[MoveList.base(user.volatile.wrapMove)] or effect
     elseif not effect and outcome~=285 and old>user.hp then
       effect=(user.status=="poison" or user.status=="toxic") and 2 or user.status=="burn" and 3 or nil
     end
@@ -715,7 +716,7 @@ function Animation.action(b,user,target,move,outcome,old,oldTarget)
   -- What the move brought about comes after the damage.
   local after=a.move and Show.after[outcome]
   if after then
-    a.stat=b.look and b.look.about or (after==12 or a.move==156) and user or target
+    a.stat=b.look and b.look.about or (after==12 or MoveList.base(a.move)==156) and user or target
     if a.stat and a.stat.hp>0 then play(b,a,a.length,a.stat,a.stat,nil,0,after) end
   end
   -- What the user loses or gains itself comes after the target's HP.

@@ -419,6 +419,19 @@ local function setAside(main, body)
   end
 end
 
+-- Who takes part in the Bug-Catching Contest or is at the Global Terminal.
+local function away(p)
+  local contest,terminal=p.contest,p.globalTerminal
+  if type(contest)=="table" then
+    for _,mon in ipairs(type(contest.held)=="table" and contest.held or {}) do MoveList.drop(mon) end
+    MoveList.drop(contest.caught)
+  end
+  for _,slot in ipairs({"gts","talk"}) do
+    local held=type(terminal)=="table" and terminal[slot]
+    if type(held)=="table" then MoveList.drop(held.mon) end
+  end
+end
+
 -- As on the other games (SaveData.lua), Pokémon whose mod is off wait in
 -- orphaned.mons and go to the Boxes once their species is back.
 function Profile.reclaim(p)
@@ -445,6 +458,7 @@ function Profile.reclaim(p)
       p.box[#p.box+1]=mon
     else out[#out+1]=mon end
   end
+  away(p)
   p.orphaned=#out>0 and {mons=out,items=p.orphaned and p.orphaned.items} or nil
 end
 

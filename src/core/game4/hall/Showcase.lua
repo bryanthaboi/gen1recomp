@@ -186,7 +186,7 @@ local function drawMon(self,g)
   print(by,144,112)
   print(mon.ot or "",144+art.font:width(by),112)
   for i,move in ipairs(mon.moves or {}) do
-    local name = text:message(750,move)
+    local name = text:message(750,move) or "-"
     print(name,(i%2 == 1 and 8 or 136)+56-math.floor(art.font:width(name)/2),i > 2 and 168 or 144)
   end
 end

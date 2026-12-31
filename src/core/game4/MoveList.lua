@@ -54,14 +54,16 @@ end
 -- Takes out the moves whose mod is off, as the other games do on loading.
 function MoveList.drop(mon)
   if type(mon)~="table" or type(mon.moves)~="table" then return end
+  local gone=false
   for i=#mon.moves,1,-1 do
     local id=mon.moves[i]
     if MoveList.stored(id) and not MoveList.known(id) then
       table.remove(mon.moves,i)
+      gone=true
       for _,key in ipairs({"pp","ppUps"}) do if type(mon[key])=="table" then mon[key][tostring(id)]=nil end end
     end
   end
-  if #mon.moves==0 and not mon.egg then mon.moves[1]=33 end -- Tackle
+  if gone and #mon.moves==0 then mon.moves[1]=33 end -- Tackle
 end
 
 return MoveList

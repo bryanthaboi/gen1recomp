@@ -69,7 +69,7 @@ local unsketched={[165]=true,[166]=true,[448]=true}
 local function sketch(a)
   local user,id=a.user,a.target.volatile.shown
   local slot
-  for i,mv in ipairs(user.moves) do if mv.id==166 then slot=i break end end
+  for i,mv in ipairs(user.moves) do if mv.id==a.move.id then slot=i break end end
   if not slot or not id or not a.opts.cart or unsketched[id] or Moves.known(user,id) or user.volatile.original
       or Wards.covers(a.target) then return "Failed.",796 end
   local move=Data.move(a.opts.cart,id,{})
@@ -80,7 +80,7 @@ local function sketch(a)
   local record=side==1 and a.battle:recordAt(side,place)
   if record and record.moves then
     record.moves[slot]=id
-    if record.ppUps then record.ppUps["166"]=nil end
+    if record.ppUps then record.ppUps[tostring(a.move.id)]=nil end
   end
   return user.name.." sketched "..move.name.."!",Words.move(a.opts.cart,385,user,id),user
 end

@@ -153,7 +153,9 @@ local function record(entry)
 end
 
 function Wifi.fighter(cart,entry)
-  local mon=Roster.mon(cart,record(entry))
+  local own=record(entry)
+  MoveList.drop(own)
+  local mon=Roster.mon(cart,own)
   mon.shiny=entry.shiny==true
   return mon
 end
