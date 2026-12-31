@@ -504,7 +504,7 @@ local function row(self,cam,out,m,p,kind,axis,plane,s,t,dx,dy)
   local vx=wx*cam.rx+wy*cam.ry+wz*cam.rz+ox
   local vy=wx*cam.ux+wy*cam.uy+wz*cam.uz+oy
   local away=-(wx*cam.bx+wy*cam.by+wz*cam.bz)-(e.cameraOffset and e.z or 0)
-  local zoom,depth=96/16384,-1
+  local zoom,depth=self.zoom or 96/16384,-1
   if self.perspective==0 then
     if away<=4096 then return end
     zoom=(self.focal or 96)/away
@@ -560,8 +560,9 @@ local function row(self,cam,out,m,p,kind,axis,plane,s,t,dx,dy)
   end
   vx,vy=vx+ax*dx/4096+bx*dy/4096,vy+ay*dx/4096+by*dy/4096
   local n=#out
-  out[n+1],out[n+2],out[n+3]=p.texture,128+vx*zoom,96-vy*zoom
-  out[n+4],out[n+5],out[n+6],out[n+7]=ax*zoom,-ay*zoom,bx*zoom,-by*zoom
+  local across=zoom*(self.across or 1)
+  out[n+1],out[n+2],out[n+3]=p.texture,128+vx*across,96-vy*zoom
+  out[n+4],out[n+5],out[n+6],out[n+7]=ax*across,-ay*zoom,bx*across,-by*zoom
   out[n+8],out[n+9],out[n+10]=s,t,alpha
   -- Each part of the colour is multiplied by the emitter's.
   local c,by32=p.color,m.color

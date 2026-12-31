@@ -3,6 +3,7 @@ local Archive = require("src.core.game5.audio.Archive")
 local Sequence = require("src.core.game5.audio.Sequence")
 local Maps = require("src.core.game4.Maps")
 local DSAudio = require("src.mods.DSAudio")
+local Players = require("src.core.game5.audio.Players")
 local Audio = {}
 Audio.__index = Audio
 
@@ -203,7 +204,7 @@ end
 
 -- Render one-shots on first use without incurring the music queue's
 -- latency. Looping field ambience has its own streaming player below.
-local function makeEffect(self, id)
+local function makeEffect(self, id, flat)
   local seq = effectSequence(self, id)
   local left, right, count, peak = {}, {}, 0, 0
   repeat
@@ -217,13 +218,16 @@ local function makeEffect(self, id)
     count = count + frames
   until not active or count >= 12 * Sequence.rate or (seq.looped and count >= 2 * Sequence.rate)
   if peak == 0 then return false end
-  local data = love.sound.newSoundData(count, Sequence.rate, 16, 2)
+  local data = love.sound.newSoundData(count, Sequence.rate, 16, flat and 1 or 2)
   -- Reduce hot cues as a whole before PCM conversion. Sample-by-sample
   -- clamping alone flattens peaks when multiple instruments coincide.
   local scale = math.min(musicalReward(self,id) and 0.5 or 1, 0.96 / peak)
   for i = 1, count do
-    data:setSample(i - 1, 1, left[i] * scale)
-    data:setSample(i - 1, 2, right[i] * scale)
+    if flat then data:setSample(i - 1, 1, (left[i] + right[i]) / 2 * scale)
+    else
+      data:setSample(i - 1, 1, left[i] * scale)
+      data:setSample(i - 1, 2, right[i] * scale)
+    end
   end
   return data, count / Sequence.rate
 end
@@ -390,6 +394,33 @@ local function makeCry(self, species, pattern, pitch)
     data:setSample(i - 1, 1, (v >= 128 and v - 256 or v) * gain / 128)
   end
   return data, count / rate
+end
+
+function Audio:clip(id, flat)
+  if not self.archive or self.paused or self.sfxGain == 0 then return end
+  if not flat then return cachedEffect(self, id, id) or nil end
+  local key = "flat" .. id
+  if self.effects[key] == nil then loadClip(self, key, makeEffect, id, true) end
+  return self.effects[key] or nil, self.durations[key]
+end
+function Audio:cryClip(species, reverse)
+  if not self.archive or self.paused or self.sfxGain == 0 then return end
+  local key = "call" .. species .. (reverse and ":9" or "")
+  if self.effects[key] == nil then loadClip(self, key, makeCry, species, reverse and 9 or nil, math.huge) end
+  return self.effects[key] or nil, self.durations[key]
+end
+function Audio:hasClip(id, flat) return self.effects[flat and "flat" .. id or id] ~= nil end
+function Audio:callLength(species)
+  local _, length = self:cryClip(species)
+  return length or 0
+end
+function Audio:clipLength(id)
+  if not self:clip(id, true) then return 0 end
+  return self.durations["flat" .. id] or 0
+end
+function Audio:script()
+  self.players = self.players or Players.new(self)
+  return self.players
 end
 
 -- How long the cry of a fainting Pokémon lasts, in seconds.
@@ -579,6 +610,7 @@ function Audio:pause(paused)
   self.paused = paused
   if paused then
     releaseTails(self, nil, true)
+    if self.players then self.players:stop() end
     if self.source then self.source:pause() end
     if self.environment then self.environment.source:pause() end
     for _, effect in pairs(self.effects) do
@@ -598,6 +630,7 @@ end
 
 function Audio:stop()
   self:stopMusic()
+  if self.players then self.players:stop() end
   releaseTails(self, nil, true)
   releaseAmbient(self)
   if self.source then

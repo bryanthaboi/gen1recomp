@@ -113,45 +113,10 @@ function Motion.duration(e)
   end
 end
 
--- a/0/6/6 CmdSetupCamera 9 targets the attacker, 11 the defender.
--- Single battles ignore views 14-16. The projectile scripts delay their
--- pan while the first emitters are active at the attacking side.
-local focusSource={[43]=true,[45]=true,[116]=true,[117]=true}
-local panDelay={[22]=10,[55]=26,[165]=48}
-local function moveView(b,from,e,t)
-  local length=Timing.pan(e)*60
-  local multi=Motion.isMulti(b)
-  local rest=Camera.action
-  if length==0 then return Camera.pan(from,rest,t,7) end
-  local id=Timing.shown(e)
-  local target=focusSource[id] and e.source or e.target
-  local view
-  if multi and target~=e.source and e.targets and #e.targets>1 then
-    local sides={}
-    for _,mon in ipairs(e.targets) do sides[Motion.slotOf(b,mon) and 1 or 2]=true end
-    view=sides[1] and (sides[2] and Camera.wide or Camera.hero) or Camera.foe
-  elseif multi then
-    local back,lane=Motion.slotOf(b,target)
-    -- Surf and the like, which reach the user's own side first.
-    if target~=e.source and e.kind=="hit" and back~=nil and back==Motion.slotOf(b,e.source) then
-      view=Camera.wide
-    elseif back~=nil then
-      view=Camera.view(b.format,lane,back)
-    else
-      view=target==b.hero and Camera.hero or Camera.foe
-    end
-  else
-    view=target==b.hero and Camera.hero or Camera.foe
-  end
-  local retract=Timing.retract(e)*60
-  if t<retract then
-    t=t-(panDelay[id] or 0)
-    -- Most scripts move in 16 steps, halving the step size at 8.
-    local steps=id==44 and 10 or id==46 and 26 or 16
-    return Camera.pan(from,view,t,steps,2*steps-length+1)
-  end
-  local steps=(id==44 or id==43 or id==45) and 10 or 16
-  return Camera.pan(view,rest,t-retract,steps,id==46 and 12 or 8)
+local function moveView(e,t)
+  local live=e.scene:at(t/60)
+  if live then return live:pose() end
+  return Camera.pan(e.scene.final,Camera.action,t-e.scene.length,7)
 end
 
 function Motion.trainerTick(b)
@@ -232,8 +197,7 @@ local function view(b,e,t)
       return Camera.pan(Camera.distant,baseAction,t-250,10,8)
     end
     if e.move then
-      if b.p.noScene or e.follow then return baseAction end
-      return moveView(b,baseAction,e,t)
+      return e.scene and moveView(e,t) or baseAction
     end
   end
   return Camera.pan(from,baseAction,t,7)
@@ -256,13 +220,6 @@ function Motion.camera(b,compact)
   return c
 end
 
--- Targeted position and scale tweens in a/0/6/6. Tackle stretches the
--- recipient on contact, then the ordinary damage blink follows the pan.
-local squash={
-  [1]={0.1,-0.1,2,1},[22]={0.2,-0.2,12,1},[33]={0.3,-0.3,4,1},
-  [35]={-0.3,0.3,12,5},[43]={-0.2,0.2,20,1},[52]={0.3,-0.2,6,1},
-  [55]={0.3,-0.1,4,6},[346]={0.2,-0.2,4,4},
-}
 local function hitTarget(e,mon)
   if not e or not mon then return false end
   if e.target==mon then return true end
@@ -272,47 +229,50 @@ local function hitTarget(e,mon)
   return false
 end
 
-local function movePose(p,e,mon,back,t)
-  local id=Timing.shown(e)
-  local dt=t-floor(Timing.start(e)*60+0.5)
-  local dir=back and 1 or -1
-  if e.follow then dt=-1 end
-  if e.source==mon then
-    if id==33 or id==165 then
-      local a=id==33 and dt+8 or dt-30
-      local half=id==33 and 8 or 12
-      if a>=0 and a<=2*half then p.x=p.x+dir*p.unit*(1-math.abs(a-half)/half) end
-    elseif id==316 and dt>=60 and dt<68 then
-      p.x=p.x+dir*0.5*p.unit*math.sin(math.pi*(dt-60)/8)
-    elseif id==39 and dt>=0 and dt<64 then
-      p.x=p.x+dir*p.unit*math.sin(math.pi*dt/8)
-    elseif id==22 and t<20 and not e.follow then
-      p.y=p.y-p.unit*math.sin(math.pi*t/20)
-    end
-  elseif hitTarget(e,mon) then
-    local tween=squash[id]
-    local phase=dt
-    if id==55 then phase=dt-24 elseif id==346 then phase=dt-98
-    elseif id==43 then phase=dt-32 end
-    if tween and phase>=0 and phase<2*tween[3]*tween[4] then
-      local f=1-math.abs(phase/tween[3]%2-1)
-      p.sx,p.sy=1+tween[1]*f,1+tween[2]*f
-    end
-    if id==316 and dt>=0 and dt<32 then
-      p.x=p.x+dir*3*p.unit*math.sin(math.pi*dt/2)
-    elseif id==43 or id==44 or id==45 or id==46 then
-      local age=dt-(id==44 and 10 or 32)
-      if age>=0 and age<24 then p.x=p.x+dir*0.3*p.unit*math.sin(math.pi*age/2) end
-    end
-    if id==52 and dt>=0 and dt<46 then p.color={1,0,0,0.75*min(1,dt/6,(46-dt)/6)} end
-    if e.kind=="hit" then
-      local blink=t-floor(Timing.impact(e)*60+0.5)
-      if blink>=0 and blink<36 then
-        if blink%12<4 then p.light=0.075
-        elseif blink%12<8 then p.alpha=0 end
-      end
-    end
+local function blink(p,e,mon,t)
+  if e.kind~="hit" or not hitTarget(e,mon) then return end
+  local age=t-floor(Timing.impact(e)*60+0.5)
+  if age>=0 and age<36 then
+    if age%12<4 then p.light=0.075
+    elseif age%12<8 then p.alpha=0 end
   end
+end
+
+local function away(b,e,mon,t)
+  local state=b.stages and b.stages[mon]
+  if e and e.move and e.source==mon and e.scene then
+    if e.charge then return t>=0 and state and state.hidden end
+    return t<0 and e.scene.options.hidden[e.scene.slots[mon]]
+  end
+  return state and state.hidden
+end
+
+local function perform(p,m,camera)
+  if m.hidden then
+    p.alpha,p.noShadow=0,true
+    return
+  end
+  local x,y,z=(m.x+m.dx)/4096,(m.y+m.dy)/4096,(m.z+m.dz)/4096
+  local floorY=m.home.y/4096
+  if x~=m.home.x/4096 or y~=floorY or z~=m.home.z/4096 then
+    local px,py,unit=camera.at(x,y,z)
+    local gx,ground=camera.at(x,floorY,z)
+    local hx,hy=camera.at(m.home.x/4096,floorY,m.home.z/4096)
+    local size=p.unit>0 and unit/p.unit or 1
+    p.scale,p.unit=p.scale*size,unit
+    p.x,p.y=p.x+px-hx,p.y+py-hy
+    p.shadowX,p.ground=p.x+gx-px,p.ground+ground-hy
+    if p.y>p.ground then p.below,p.y=p.y-p.ground,p.ground end
+    if unit<=0 then p.alpha=0 end
+  end
+  p.sx,p.sy,p.turn=m.sx/4096,m.sy/4096,-m.turn/4096*math.pi/32768
+  p.alpha=max(0,min(31,m.alpha))/31
+  if m.level>0 then
+    local c=m.color
+    p.color={c%32/31,floor(c/32)%32/31,floor(c/1024)%32/31,min(1,m.level/16)}
+  end
+  p.noShadow=m.noShadow
+  p.clock=max(0,p.clock-(m.held or 0)/60)
 end
 
 -- Map the projected stage to each battler's orthographic billboard. Near
@@ -363,6 +323,7 @@ function Motion.actor(b,mon,back,camera,compact,slotIndex,slotCount)
   end
   local p={x=x,y=ground,ground=ground,unit=unit,scale=scale,alpha=1,light=1,sx=1,sy=1,
     clock=max(0,b.age-(b.appeared[mon] or 0))}
+  if away(b,e,mon,t) and not (e and e.scene and e.scene:at(b.elapsed)) then p.alpha,p.noShadow=0,true end
   if not e then return p end
   if e.firstThrow and not multi then
     -- The outgoing and incoming MCSS scales are animated independently
@@ -390,13 +351,18 @@ function Motion.actor(b,mon,back,camera,compact,slotIndex,slotCount)
   elseif e.move and not b.p.noScene and t>=0 then
     -- In the close-up the billboard feet sit slightly above the centre
     -- of the projected platform, most visibly for back-facing sprites.
-    local focus=focusSource[Timing.shown(e)] and e.source or e.target
-    if not multi and focus==mon then
+    if not multi then
       local u=back and Motion.ramp((camera.heroX-62)/57) or Motion.ramp((unit-14.6)/7.25)
       local lift=u*(back and 10 or 3)
       p.y,p.ground=p.y-lift,p.ground-lift
     end
-    movePose(p,e,mon,back,t)
+    local live=e.scene and e.scene:at(b.elapsed)
+    local slot=live and e.scene.slots[mon]
+    if slot then
+      if live.actors[slot] then perform(p,live.actors[slot],camera)
+      elseif live.hidden[slot] then p.alpha,p.noShadow=0,true end
+    end
+    blink(p,e,mon,t)
   elseif e.kind=="critical" and hitTarget(e,mon) and not b.p.noScene and t>=0 then
     local f=Motion.ramp(1-t/18)
     p.color={1,0.92,0.4,0.65*f}

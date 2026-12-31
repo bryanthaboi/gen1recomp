@@ -59,8 +59,15 @@ local rival={kind="enter",target=foe,lead=152/60}
 local enemy=sample(rival,Motion.landing(rival)*60,foe)
 T.eq(enemy.y,enemy.ground,"trainer and player releases use separate landing times")
 
-local tackle={kind="hit",move={id=33},source=foe,target=hero,lead=126/60}
-local contact=Timing.start(tackle)*60
+battle.stages={[hero]={},[foe]={}}
+battle.cart=require("tests.gen5._black_move_script")({[33]={{{0,1,11,16,0,8},{56,0},
+  {21,16,2,1229,-1229,4,0,1},{56,0},{0,1,8,16,0,8},{56,0},{77}}}})
+local function scripted(e)
+  e.scene=require("src.core.game5.battle.MoveScene").open(battle,e)
+  return e
+end
+local tackle=scripted({kind="hit",move={id=33,target=0},source=foe,target=hero,lead=126/60})
+local contact=28
 local impact=Timing.impact(tackle)*60
 T.eq(sample(tackle,-1).heroX,62,"announcement remains at the action camera")
 T.eq(sample(tackle,contact).heroX,119,"opponent Tackle focuses the hero")
@@ -73,14 +80,27 @@ for i=0,2 do
   T.eq(sample(tackle,tick+4,hero).alpha,0,"invisible blink phase")
   T.eq(sample(tackle,tick+8,hero).alpha,1,"visible blink phase")
 end
-tackle.source,tackle.target=hero,foe
+tackle=scripted({kind="hit",move={id=33,target=0},source=hero,target=foe,lead=126/60})
 T.eq(sample(tackle,contact).foeX,132,"player Tackle focuses the opponent")
 battle.p.noScene=true
+scripted(tackle)
 T.eq(sample(tackle,contact).foeX,184,"disabling scenes skips the pan")
 T.eq(sample(tackle,impact+4,foe).alpha,1,"disabling scenes skips the blink")
 battle.p.noScene=false
-local leer={kind="move",move={id=43},source=foe,target=hero}
-T.eq(sample(leer,Timing.pan(leer)*60).foeX,132,"Leer focuses the attacker")
+
+battle.cart=require("tests.gen5._black_move_script")({[19]={{{57,5},{28,14,3},{57,5},{77}},{{57,10},{28,14,4},{57,5},{77}}}})
+local fly={id=19,target=0}
+battle.stages[hero].hidden="air"
+local up=scripted({kind="move",move=fly,source=hero,target=foe,lead=1,charge=true})
+T.eq(sample(up,-10,hero).alpha,1,"visible while the move is announced")
+T.eq(sample(up,2,hero).alpha,1,"visible before the leap")
+T.eq(sample(up,9,hero).alpha,0,"gone after it")
+T.eq(sample(nil,0,hero).alpha,0,"and between the turns")
+battle.stages[hero].hidden=nil
+local down=scripted({kind="hit",move=fly,source=hero,target=foe,lead=1})
+T.eq(sample(down,-10,hero).alpha,0,"still away as the attack is announced")
+T.eq(sample(down,5,hero).alpha,0,"until it comes down")
+T.eq(sample(down,14,hero).alpha,1,"back for the hit")
 
 local ball={kind="throw",shakes=3,target=foe,lead=90/60}
 battle.cameraStart=Camera.command

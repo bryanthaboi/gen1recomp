@@ -56,6 +56,7 @@ Cart.paths = {
   "a/0/0/4", "a/0/1/1", "a/0/7/2", -- Pokémon, battle stages, trainers
   "a/0/7/3", "a/0/7/5", -- throwing poses and animated field effects
   "a/0/9/5", -- capture ball cells, frames and palette
+  "a/0/6/6",
   "a/0/6/1", -- time-of-day lighting tables
   "a/1/2/9", -- encounter screen capture models and skeletal animation
   "a/0/1/6", "a/0/1/7", "a/0/1/8", "a/0/2/1", -- species, growth, learnsets, moves

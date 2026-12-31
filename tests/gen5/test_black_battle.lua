@@ -55,6 +55,8 @@ local function recordAudio(b)
   end
   b.audio={play=record,cry=record,effect=record,fanfare=record,
     stopEffect=function(_,id) record(nil,-id) end}
+  local players={stop=function() end,sound=function(_,c) record(nil,c.id,c.pitch,c.volume) end}
+  b.audio.script=function() return players end
   return plays,params
 end
 
@@ -119,6 +121,8 @@ do
 end
 do
   local plays,params=recordAudio(b)
+  b.cart=require("tests.gen5._black_move_script")({[33]={{{57,34},{58,0},{52,1437,1,16,0,0,120,0,0,0},
+    {52,1424,2,16,8,-300,115,0,0,0},{58,1},{57,50},{77}}}})
   local p=player(b,495)
   b:begin(p,"bianca")
   advance(b)
@@ -136,12 +140,11 @@ do
   T.eq(plays[1437],1,"Tackle starts with its move sound")
   T.eq(plays[1380],nil,"damage sound waits for contact")
   b:update(8/60)
-  T.eq(plays[1424],1,"first Tackle layer")
-  T.eq(params[1424].pitch,2^(-300/768),"Tackle pitch from effect VM")
-  T.eq(params[1424].gain,115/127,"Tackle volume from effect VM")
-  b:update(43/60)
-  T.eq(plays[1424],2,"second Tackle layer")
-  T.eq(plays[1380],nil,"damage waits for the camera to return")
+  T.eq(plays[1424],1,"second Tackle layer")
+  T.eq(params[1424].pitch,-300,"Tackle pitch from effect VM")
+  T.eq(params[1424].gain,115,"Tackle volume from effect VM")
+  b:update(47/60)
+  T.eq(plays[1380],nil,"damage waits for the end of the script")
   b:update(1/60)
   T.eq(plays[1380],1,"contact plays normal damage sound")
   finishMessage(b)
@@ -162,7 +165,7 @@ do
   b:update(0.5-b.elapsed)
   T.eq(plays[1437],nil,"no move animation audio with battle scenes off")
   T.eq(plays[1380],1,"damage is still audible")
-  b.audio=nil
+  b.audio,b.cart=nil,nil
 end
 do
   local fixed=math.random

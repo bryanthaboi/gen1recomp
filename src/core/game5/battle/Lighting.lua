@@ -5,20 +5,17 @@ local Joints = require("src.core.game4.title.Joints")
 local Arena = require("src.core.game5.battle.Arena")
 local Nitro = require("src.core.game4.Nitro")
 local Camera = require("src.core.game5.battle.Camera")
-local Timing = require("src.core.game5.battle.Timing")
+local Scene = require("src.core.game5.battle.MoveScene")
 local Turntable = require("src.core.game5.battle.Turntable")
 local Lighting = {}
 Lighting.__index = Lighting
 local floor = math.floor
 
--- Leer (a/0/6/6 #43) sends CmdSetStageFieldTint twice, with a one-tick
--- wait between each palette step. Leave actors and move particles alone.
-function Lighting.fade(battle)
-  local e=battle and battle.effect
-  if not e or e.kind~="move" or e.move.id~=43 or battle.p.noScene then return 0 end
-  local tick=floor(battle.elapsed*60+1e-6)
-  local finish=floor(Timing.impact(e)*60+0.5)
-  return math.max(0,math.min(12,floor(tick/2),math.ceil((finish-tick)/2)))
+local plain={0,0,0,0}
+function Lighting.tint(layer)
+  if not layer or layer.level<=0 then return plain end
+  local c=layer.color
+  return {c%32,floor(c/32)%32,floor(c/1024)%32,math.min(1,layer.level/16)}
 end
 
 -- Unlit bedroom materials use their diffuse color directly. Outdoors
@@ -59,12 +56,12 @@ local shader=[[
   }
   #endif
   #ifdef PIXEL
-  uniform float paletteScale;
+  uniform vec4 fade;
   vec4 effect(vec4 tint,Image tex,vec2 uv,vec2 px) {
     vec4 pixel=Texel(tex,uv);
     // GX expands nonzero RGB5 texels to odd RGB6 channels, then
     // modulates them with the interpolated six-bit vertex color.
-    vec3 c=floor(floor(pixel.rgb*31.0+0.5)*paletteScale);
+    vec3 c=floor(mix(floor(pixel.rgb*31.0+0.5),fade.rgb,fade.a)+0.001);
     c=2.0*c+min(c,vec3(1.0));
     vec3 light=floor(tint.rgb*63.0+0.5);
     c=floor(((c+1.0)*(light+1.0)-1.0)/64.0);
@@ -165,15 +162,22 @@ function Lighting:draw(time,camera,battle)
   sendAxis(s,"upAxis",camera.up)
   sendAxis(s,"backAxis",camera.back)
   s:send("lens",{Camera.fx,Camera.fy})
-  s:send("paletteScale",1-Lighting.fade(battle)/16)
+  local layers=Scene.live(battle)
+  layers=layers and layers.layers
+  local field=layers and layers.field
+  local platforms=layers and layers.stage
+  s:send("fade",Lighting.tint(field))
   s:send("stage",false)
   s:send("anchor",{0,0,0})
   s:send("offset",{-eye.x,-eye.y,-eye.z})
   -- The field floor covers the lower edge of the sky on canvases
   -- without a depth buffer.
-  for i,m in ipairs(self.meshes) do if i~=self.ground then g.draw(m) end end
-  g.draw(self.meshes[self.ground])
+  if not (field and field.hidden) then
+    for i,m in ipairs(self.meshes) do if i~=self.ground then g.draw(m) end end
+    g.draw(self.meshes[self.ground])
+  end
   s:send("stage",true)
+  s:send("fade",Lighting.tint(platforms))
   for side,z in ipairs(self.table and {-15,10} or {-0xcb7d/4096,0x572f/4096}) do
     if self.table then
       local clip=Turntable.clip(battle.cart)
@@ -181,9 +185,10 @@ function Lighting:draw(time,camera,battle)
       self.stage:setVertices(self.table:skin()[1].vertices)
     end
     s:send("offset",{-eye.x,-eye.y,-eye.z+z})
-    g.draw(self.stage)
+    if not (platforms and platforms.hidden) then g.draw(self.stage) end
   end
   s:send("stage",false)
+  s:send("fade",plain)
   g.pop()
   g.setColor(1,1,1)
 end

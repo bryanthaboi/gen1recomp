@@ -589,6 +589,9 @@ end
 local TILT_SHADER = [[
   varying float vScale;
 #ifdef VERTEX
+  #if __VERSION__ >= 300
+  layout(location = 4)
+  #endif
   attribute float VertexScale;
   vec4 position(mat4 transform_projection, vec4 vertex_position) {
     vScale = VertexScale;

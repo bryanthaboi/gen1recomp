@@ -34,23 +34,8 @@ T.same(tint(noon),{47,43,39},"sky receives ambient light")
 vertex[11]=-1
 T.same(tint({11,11,16}),{21,21,31},"night ambient only on downward faces")
 
-local battle={p={},effect={kind="move",move={id=43}}}
-local function fade(tick)
-  battle.elapsed=tick/60
-  return Lighting.fade(battle)
-end
-T.eq(fade(-1),0,"the text lead-in stays bright")
-T.eq(fade(1),0,"Leer waits a tick between palette changes")
-T.eq(fade(2),1,"first step toward black")
-T.eq(fade(24),12,"maximum fade at the end of the pan")
-T.eq(fade(88),12,"hold through target shake")
-T.eq(fade(100),6,"restore palette over 24 ticks")
-T.eq(fade(112),0,"restore the unmodified field")
-battle.p.noScene=true
-T.eq(fade(40),0,"battle scenes disabled")
-battle.p.noScene=false
-battle.effect.move.id=39
-T.eq(fade(40),0,"Tail Whip leaves field and stage alone")
+T.same(Lighting.tint(nil),{0,0,0,0},"no script leaves the field alone")
+T.same(Lighting.tint({level=12,color=32767}),{31,31,31,0.75},"a script's tint, in sixteenths")
 
 -- Project a vertical strip of an actor onto the same plane used by
 -- MCSS_Draw, independently of LÖVE's vertex rasterization.

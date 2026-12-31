@@ -1,17 +1,8 @@
--- Black's effect scripts load SPL resources from archive 6. These are
--- the CmdLoadParticleResource keys in a/0/6/6 for the early moves. The
--- common effects in a/0/6/7 also select a bank by the kind of Ball.
 local Particles = require("src.core.game4.battle.Particles")
 local Motion = require("src.core.game5.battle.Motion")
 local Capture = require("src.core.game5.battle.Capture")
-local Timing = require("src.core.game5.battle.Timing")
 local Effects = {}
 Effects.__index = Effects
-
-local animations={
-  [1]=161,[22]=184,[33]=195,[35]=197,[43]=204,[44]=205,[45]=206,
-  [46]=207,[52]=213,[55]=216,[116]=282,[117]=283,[165]=331,[346]=519,
-}
 
 function Effects.new(cart)
   return setmetatable({cart=cart,banks={},balls={}},Effects)
@@ -22,11 +13,7 @@ local function ticks(age)
 end
 
 -- SPLUtil_DrawXYPlane uses the resource's polygonY offset as a local
--- pivot. A ray expands out from its narrow end and each jaw of Bite is
--- hinged at the opposite edge. The groups below share a pivot by texture.
-local pivots={
-  [6]={[2]=1},[205]={[2]=-1,[3]=1},[282]={[2]=1},[519]={[2]=1},
-}
+local pivots={[6]={[2]=1}}
 local function projectedGraphics(set,offsets)
   local g=love.graphics
   local function draw(image,quad,x,y,r,sx,sy,ox,oy)
@@ -40,14 +27,8 @@ end
 
 -- Unbatched CmdStartParticleEffect calls consume a tick apiece. Keep
 -- their launch order separate from the startDelay in each SPL resource.
-local launch={
-  [149]={[0]=1},[161]={1},[184]={1,3},[195]={1},
-  [197]={[2]=1,[3]=2,[4]=3},[204]={1,2},[205]={1,2,3,4},
-  [206]={1},[207]={1},[282]={1},[283]={1},[331]={1},
-}
+local launch={[149]={[0]=1},[195]={1}}
 
--- Preserve the local offset of each emitter. The paired jaws of Bite,
--- for example, are separated in Y and pulled towards a shared origin.
 local function addCloud(bank,set,i,e)
   local units=4096/172
   local cloud={set=set,e=e,at=e.offset,untilFrame=e.offset+e.life+e.span,
@@ -81,8 +62,8 @@ function Effects:bank(id)
     if core and core.tex~=e.tex then
       local tex=set.textures[core.tex]
       local child=setmetatable({tex=core.tex,core=false,frames=false,tint=false,
-        color=core.color,scale=e.scale*core.scale,repeatX=tex.mirrorX and 2 or 1,
-        repeatY=tex.mirrorY and 2 or 1},{__index=e})
+        color=core.color,scale=e.scale*core.scale,repeatX=tex.wrapX=="mirroredrepeat" and 2 or 1,
+        repeatY=tex.wrapY=="mirroredrepeat" and 2 or 1},{__index=e})
       addCloud(bank,set,i,child)
     end
   end
@@ -105,71 +86,11 @@ function Effects:draw(id,age,x,y,scale,only)
   g.pop()
 end
 
--- ov094 BTLV_EFFVM_ParticleMotionStep. Kind 1 has zero amplitude
--- (Water Gun); kind 2 follows a half ellipse for the Ball throw.
+-- ov094 BTLV_EFFVM_ParticleMotionStep
 local function travel(f,x1,y1,x2,y2,arc)
   local phase=math.pi*math.min(1,f)
   local u=(1-math.cos(phase))*0.5
   return x1+(x2-x1)*u,y1+(y2-y1)*u-arc*math.sin(phase)
-end
-
--- In a/0/6/6[55], CmdStartParticleEffectOffset + WaitFrames(1)
--- takes three ticks including the wait callback (arm9/vm.c VM_Control).
--- The two splash emitters start as the jet reaches the defender.
-local jetTicks={0,3,7,10,13,16,19,23,25,27,31,35,38,42,45}
-local function waterGun(view,tick,source,target,scale)
-  for _,at in ipairs(jetTicks) do
-    local age=tick-at
-    if age>=0 and age<30 then
-      local x,y=travel(age/30,source.x,source.y,target.x,target.y,0)
-      view:draw(216,age/60,x,y,scale,1)
-    end
-  end
-  for i=30,34,4 do view:draw(216,(tick-i)/60,target.x,target.y,scale,0) end
-end
-
-function Effects:move(e,t,x,y,scale,source,target)
-  local id=Timing.shown(e)
-  local bank=animations[id]
-  if not bank and e.kind~="hit" then return end
-  local age=t-Timing.start(e)
-  local tick=ticks(age)
-  if tick<0 then return end
-  -- The contact flash is projected at the close-up camera's scale.
-  if id==33 or id==1 then scale=scale*(e.back and 1.33 or 1.28) end
-  if id==55 then
-    waterGun(self,tick,source,target,scale)
-  elseif id==35 then
-    -- Wrap starts a second set of coils after 60 ticks. Emitter 1
-    -- belongs to another animation and is omitted by this move.
-    for i=0,1 do
-      for j=4,0,-1 do
-        if j~=1 then self:draw(bank,age-i,x,y,scale,j) end
-      end
-    end
-  elseif id==46 then
-    self:draw(bank,age,x,y,scale,0)
-    local g=love.graphics
-    g.push()
-    g.translate(x,y)
-    g.rotate(math.atan2(target.y-y,target.x-x))
-    self:draw(bank,age,0,0,scale,1)
-    g.pop()
-  elseif id==117 then
-    -- Bide's charging variant uses anchor 9 (attacker), even though
-    -- the move is classified as a physical hit in the move table.
-    self:draw(bank,age,source.x,source.y,e.back and 0.75 or 1)
-  elseif id==346 then
-    self:draw(bank,age,x,y,scale*0.5,2)
-    self:draw(bank,age,x,y,scale*0.5,1)
-    self:draw(bank,age-88/60,target.x,target.y,scale*0.5,0)
-  elseif id==165 then
-    self:draw(bank,age-50/60,x,y,scale)
-    self:draw(bank,age-70/60,x,y,scale)
-  else
-    if id==43 then y=y-5*scale end
-    self:draw(bank or 195,age,x,y,scale)
-  end
 end
 
 -- BTLV_EFFVM_ResolveParticleKey for a standard Poké Ball (item 4)
