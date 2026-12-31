@@ -176,6 +176,21 @@ mod.content.items:patch("POTION", { price = 100 })
 - A save keeps working when such a mod is added or removed. HP, PP and
   experience are brought into the range of the species and moves as they are now.
 
+### New moves in HeartGold
+
+```lua
+mod.content.moves:register("MOD_KICK", {
+  base = "TACKLE", index = 901, name = "Mod Kick", type = "FIGHTING",
+  power = 70, accuracy = 95, pp = 15,
+})
+```
+
+- `base` is a move of the cartridge. It gives the animation and every field the record
+  leaves out, such as the `effect`. `battle_anims` can give the move its own animation.
+- `index` is the number in saves, 468 to 9999. Pick it once and never change it.
+- Species learn it through `learnset`, `level1Moves` and `eggMoves`.
+- Without the mod a Pokémon loses the move on CONTINUE, as on Gen 1 to 3.
+
 ### New species in HeartGold
 
 HeartGold and SoulSilver can take new species.

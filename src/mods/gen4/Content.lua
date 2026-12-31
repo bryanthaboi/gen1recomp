@@ -12,6 +12,7 @@ local Ids = require("src.mods.gen4.Ids")
 local Merge = require("src.mods.Merge")
 local DexData = require("src.core.game4.dex.Data")
 local Species = require("src.core.game4.Species")
+local MoveList = require("src.core.game4.MoveList")
 local Content = {}
 local refuse, whole = DSContent.refuse, DSContent.whole
 
@@ -40,12 +41,8 @@ function species.read(ctx, number)
   out.native.abilities = { data:u8(22), data:u8(23) }
   out.abilities, out.eggGroups = { data:u8(22), data:u8(23) }, { data:u8(at.groups), data:u8(at.groups + 1) }
   out.friendship = data:u8(at.friendship)
-  local learn, rows = ctx:edit("a/0/3/3", number), {}
-  for offset = 0, #learn - 2, 2 do
-    local entry = learn:u16(offset)
-    if entry == 65535 then break end
-    rows[#rows + 1] = { level = math.floor(entry / 512), move = ctx:id("move", entry % 512) }
-  end
+  local rows = {}
+  for i, row in ipairs(MoveList.learned(ctx, number)) do rows[i] = { level = row[1], move = ctx:id("move", row[2]) } end
   out.level1Moves, out.learnset = DSContent.level1(rows)
   out.evolutions = DSContent.evolutions(ctx, ctx:edit("a/0/3/4", number))
   for i, move in ipairs(ctx.game.cart:eggMoves(number)) do out.eggMoves[i] = ctx:id("move", move) end
@@ -115,8 +112,11 @@ for _, name in ipairs({ "friendship", "abilities", "eggGroups" }) do species.ord
 function species.write.learnset(ctx, number, _, new)
   local rows = DSContent.learned(ctx, new)
   local data = DSContent.bytes("")
-  for i, row in ipairs(rows) do data:put16(i * 2 - 2, row[1] * 512 + row[2]) end
-  data:put16(#rows * 2, 65535)
+  for _, row in ipairs(rows) do -- MoveList.learned reads them
+    data:put16(#data, row[1] * 512 + (row[2] < 512 and row[2] or 0))
+    if row[2] >= 512 then data:put16(#data, row[2]) end
+  end
+  data:put16(#data, 65535)
   if #data % 4 ~= 0 then data:put16(#data, 0) end
   ctx:put("a/0/3/3", number, data)
 end
@@ -373,7 +373,7 @@ Content.battle_anims = { count = 467, open = true, lists = { seq = true }, requi
   end,
   write = {
     base = function(ctx, number, value)
-      ctx:put(scripts, number, ctx:vanilla(scripts, ctx:number("move", value)))
+      ctx:put(scripts, number, ctx:vanilla(scripts, MoveList.base(ctx:number("move", value))))
     end,
     seq = function(ctx, number, value)
       local out, ends = DSContent.bytes(""), false
@@ -396,6 +396,35 @@ Content.battle_anims = { count = 467, open = true, lists = { seq = true }, requi
       DSContent.expect(ends, "seq needs a row with op 4 to end")
       ctx:put(scripts, number, out)
     end } }
+-- A move of a mod's own. `index` is its number in saves, and `base` is the
+-- cartridge's move whose animation it has, and all that the record leaves out.
+function Content.moves.add(ctx, id, value)
+  local out, ids = Merge.deepCopy(value), Ids.of(ctx.game.cart)
+  local base, number = ctx:number("move", value.base), whole(value.index, MoveList.FIRST, MoveList.MAX, "index")
+  DSContent.expect(not MoveList.added(base), "base must be a move of the cartridge")
+  DSContent.expect(not MoveList.added(number), "index " .. number .. " belongs to " .. tostring(ids:name("move", number)))
+  MoveList.add(number, base)
+  ids:set("move", number, id)
+  out.base, out.index = nil, nil
+  return out
+end
+function Content.moves.drop(ctx, id, kept)
+  local ids = Ids.of(ctx.game.cart)
+  for _, number in ipairs(MoveList.list()) do
+    local name = ids:name("move", number)
+    if name == id or kept and not kept[name] then
+      MoveList.add(number, nil)
+      ids:drop("move", number)
+      if ctx.records.moves then ctx.records.moves[name] = nil end
+    end
+  end
+end
+function Content.moves.ids(ctx)
+  local out = {}
+  for number = 1, 467 do out[number] = ctx:id("move", number) end
+  for _, number in ipairs(MoveList.list()) do out[#out + 1] = ctx:id("move", number) end
+  return out
+end
 Content.type_chart = DSContent.typeChart(function(number) return number end)
 Content.growth_rates = DSContent.growthRates("a/0/0/3")
 Content.map_songs = { value = true, lists = {}, open = true, number = function(_, id)
