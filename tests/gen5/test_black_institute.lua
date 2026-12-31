@@ -41,7 +41,7 @@ T.check(Institute.valid(nil),"older saves have no tests")
 T.check(Institute.valid({rank=2,score=2500,last={double=false,score=2500,party={1,2,3}}}),"a saved result")
 for _,bad in ipairs({{rank=-1,score=0},{rank=7,score=0},{rank=0,score=10000},
     {rank=0,score=0,last={double=true,score=1,party={1,2,3}}},
-    {rank=0,score=0,last={double=false,score=1,party={1,2,900}}}}) do
+    {rank=0,score=0,last={double=false,score=1,party={1,2,700}}}}) do
   T.check(not Institute.valid(bad),"damaged results are refused")
 end
 
