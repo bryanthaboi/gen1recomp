@@ -748,6 +748,33 @@ Sapphire and Emerald `mon.species` is the numeric species and ctx adds
 `species` (name) and `speciesId` (number), as `catch.nickname` does. Under API
 3, `ctx.mon` is the portable mon record.
 
+## Balls in trainer battles
+
+On the cart a ball thrown in a trainer battle is blocked ("The trainer blocked
+the BALL! Don't be a thief!"). In Gold, Silver and Crystal
+`battle.trainer_ball` lets a mod lift that block and turn the throw into a
+real catch attempt at the trainer's active mon:
+
+```lua
+mod.hooks:wrap("battle.trainer_ball", function(next, ctx)
+  -- ctx = { battle = <Battle>, screen = <BattleState>, ball = <item id>,
+  --         mon = <the trainer's active mon>, trainer = <trainer record>,
+  --         game = <Game> }
+  if myMode.thiefAllowed then return true end
+  return next(ctx)            -- false: the trainer blocks the ball
+end)
+```
+
+The catch rate, the full-storage refusal and every specialty ball work as in
+the wild. A catch gives the mon to the player exactly like a wild one (#DEX,
+party or box, nickname, `catch.party_full`), and `pokemon.caught` reports
+`stolen = true` and `trainer`. The battle does not end: the mon's roster slot
+counts as gone without a faint line or exp (`battle.catch_exp` still decides
+that), the trainer sends the next mon, and taking the last one beats the
+trainer -- win text, prize money, Pay Day -- with the battle ending as a
+`win`. The hook is never asked in a link battle or the Battle Tower. Red,
+Blue and Yellow keep the block.
+
 ## Yellow's partner species
 
 Yellow picks the player's partner by species plus the player's OT ID and name, as the cart's `IsThisPartyMonStarterPikachu` does. That covers the follower, happiness and mood, the PC refusals, the surfing sprite, the recorded cries and PIKACHU VOL, the evolution-stone refusal, the Oak's Lab gift and the Pallet Town grass battle. `partner.species` names the species:

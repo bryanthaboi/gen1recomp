@@ -3899,41 +3899,8 @@ function Battle:resolveFaints(playerFirst)
     -- engine/battle/core.asm:2008-2012
     if playerDown then self:announcePlayerFaint() end
     self:awardExperience(self.enemy)
-    local nextIndex = Battle.firstHealthy(self.enemyParty)
-    if not nextIndex then
-      if self.trainer then
-        self:emit({ kind = "message", text = self:romLine("BattleText_EnemyWasDefeated",
-          self.trainer.name or "TRAINER") })
-        self:printWinLossText("win")
-        self:awardPrizeMoney()
-      end
-      -- CheckPayDay, on the win arm only (engine/battle/core.asm:7971-7976,
-      -- :8014-8042).
-      local coins = Prize.payDay(self.save, self.payDay, self.amuletCoin)
-      if coins then
-        self:emit({ kind = "money", text = Prize.payDayMessage(self.data, coins,
-          self.save.player and self.save.player.name) })
-      end
-      self.payDay = nil
-      self:endBattle("win")
-      return true
-    end
-    if self.linkBattle then
-      self.pendingEnemySwitch = true
-      self.faintInterrupt = true
-      return false
-    end
-    -- engine/battle/core.asm:2048-2064, :2643-2654
-    if playerDown then
-      self.pendingEnemySwitch = true
-      self.pendingEnemyIndex = nextIndex
-    else
-      -- engine/battle/core.asm:2066-2071
-      self:forcedReplacement("enemy", nextIndex)
-      -- engine/battle/core.asm:887, :903
-      self.faintInterrupt = true
-      return false
-    end
+    local over = self:enemyNextOrWin(playerDown)
+    if over ~= nil then return over end
   end
 
   if playerDown then
@@ -3950,6 +3917,92 @@ function Battle:resolveFaints(playerFirst)
     return false
   end
   return false
+end
+
+-- What the enemy side does once its active mon is gone: the next healthy mon
+-- comes in, or -- with none left -- the trainer is beaten (or the wild battle
+-- won).  The tail of resolveFaints' enemy arm, split out so Battle:stealEnemy
+-- leads into exactly the same thing a faint does.
+--
+-- Returns true when the battle ended, false when the turn stops here for the
+-- replacement, and nil when `playerDown` leaves the player's own faint still
+-- to be handled by the caller (the replacement is held as pendingEnemySwitch).
+function Battle:enemyNextOrWin(playerDown)
+  local nextIndex = Battle.firstHealthy(self.enemyParty)
+  if not nextIndex then
+    if self.trainer then
+      self:emit({ kind = "message", text = self:romLine("BattleText_EnemyWasDefeated",
+        self.trainer.name or "TRAINER") })
+      self:printWinLossText("win")
+      self:awardPrizeMoney()
+    end
+    -- CheckPayDay, on the win arm only (engine/battle/core.asm:7971-7976,
+    -- :8014-8042).
+    local coins = Prize.payDay(self.save, self.payDay, self.amuletCoin)
+    if coins then
+      self:emit({ kind = "money", text = Prize.payDayMessage(self.data, coins,
+        self.save.player and self.save.player.name) })
+    end
+    self.payDay = nil
+    self:endBattle("win")
+    return true
+  end
+  if self.linkBattle then
+    self.pendingEnemySwitch = true
+    self.faintInterrupt = true
+    return false
+  end
+  -- engine/battle/core.asm:2048-2064, :2643-2654
+  if playerDown then
+    self.pendingEnemySwitch = true
+    self.pendingEnemyIndex = nextIndex
+    return nil
+  end
+  -- engine/battle/core.asm:2066-2071
+  self:forcedReplacement("enemy", nextIndex)
+  -- engine/battle/core.asm:887, :903
+  self.faintInterrupt = true
+  return false
+end
+
+-- A trainer's mon taken by a ball the battle.trainer_ball hook let through
+-- (src/ui/gen2/BattleState.lua).  Not a cart path: vanilla never gets past
+-- UseBallInTrainerBattle.  The catch site has already given `mon` to the
+-- player (party or box, #DEX, nickname); this is what the BATTLE still owes
+-- the trainer's side:
+--
+--   * the roster slot becomes a husk at 0 HP, so firstHealthy walks past it,
+--     the HUD's party balls show it as gone, and Prize.rewardLevel -- the LAST
+--     row's level -- still reads what the roster was built with;
+--   * no faint line and no exp: Battle:caught already asked battle.catch_exp,
+--     the same seam a wild catch uses;
+--   * then exactly what an enemy faint leads to (enemyNextOrWin): the next
+--     mon is sent out and the turn ends, or the trainer is beaten -- win
+--     text, prize money, Pay Day -- and the battle ends as a WIN, so the
+--     overworld marks the trainer defeated the way a knockout does.
+--
+-- Returns the events to show.
+function Battle:stealEnemy(mon)
+  mon = mon or self.enemy
+  local party = self.enemyParty or {}
+  local index
+  for i, m in ipairs(party) do
+    if m == mon then index = i break end
+  end
+  local husk = { species = mon.species, level = mon.level, hp = 0,
+    maxHp = mon.maxHp, stats = mon.stats, stolen = true }
+  if index then party[index] = husk end
+  if self.enemy == mon then self.enemy = husk end
+  -- No "fainted!" for a mon that was caught, and resolveFaints must not
+  -- announce the husk later either.
+  self.enemyFaintAnnounced = husk
+  -- The mon leaves the battle as the player's: nothing the fight wrote on it
+  -- (substatuses, the Transform copy) goes with it.
+  self:clearVolatile(mon)
+  self:resetParticipants()
+  self.stolenCount = (self.stolenCount or 0) + 1
+  self:enemyNextOrWin(false)
+  return self:takeEvents()
 end
 
 -- WinTrainerBattle (engine/battle/core.asm:2310-2323), LostBattle's .canlose
@@ -4140,10 +4193,12 @@ end
 --
 -- Safe to call more than once: the reload is a no-op once the identity is
 -- back, and `caughtHandled` keeps a second call from paying the exp twice.
+-- It is keyed on the MON: a trainer battle a mod opened to balls
+-- (battle.trainer_ball) can catch more than one.
 function Battle:caught(mon)
   mon = mon or self.enemy
-  if self.caughtHandled then return mon end
-  self.caughtHandled = true
+  if self.caughtHandled == mon then return mon end
+  self.caughtHandled = mon
   self:untransform(mon)
   if Runtime.wantsHook("battle.catch_exp")
       and Runtime.call("battle.catch_exp", function() return false end,
