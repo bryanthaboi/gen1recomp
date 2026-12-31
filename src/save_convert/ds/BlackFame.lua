@@ -1,3 +1,4 @@
+local Species = require("src.core.game5.Species")
 local Identity = require("src.core.game5.Identity")
 local BlackFame = {}
 
@@ -32,7 +33,10 @@ end
 
 local function putTeam(v, at, team, ctx)
   v:fill(at, TEAM)
-  for i, mon in ipairs(team.party) do
+  local party = {}
+  -- The cartridge has no species that a mod added.
+  for _, mon in ipairs(team.party) do if mon.id <= Species.LAST then party[#party + 1] = mon end end
+  for i, mon in ipairs(party) do
     local from = at + (i - 1) * MON
     v:put16(from, mon.id)
     v:put8(from + 2, mon.level)

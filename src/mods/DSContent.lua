@@ -20,11 +20,11 @@ local FIELDS = {
   pokemon = "id base name dex index types abilities friendship eggGroups baseStats catchRate baseExp growthRate level1Moves learnset evolutions "
     .. "tmhm spriteFront spriteBack dexEntry eggMoves genderRatio eggCycles itemCommon itemRare native",
   moves = "id base name index type power accuracy pp effect category priority secondaryChance description native",
-  items = { [4] = "id name index price machine tossable description effect native",
+  items = { [4] = "id base name index price machine tossable description effect native",
     [5] = "id name index price machine description effect native" },
   trainers = "id name index baseMoney parties partyNames aiClass aiMods native",
   encounters = { [4] = "id grass water rocks fishing native", [5] = "id grass darkGrass rustlingGrass water ripplingWater fishing ripplingFishing native" },
-  type_chart = "multiplier", growth_rates = "expForLevel", text = "", map_songs = "", icons = "",
+  type_chart = { [4] = "multiplier name index category icon", [5] = "multiplier" }, growth_rates = "expForLevel", text = "", map_songs = "", icons = "",
   maps = "id objects signs warps weather", landmarks = "index name",
   battle_anims = { [4] = "base seq", [5] = "base" },
 }
@@ -134,8 +134,11 @@ function Context:set(bank, index, text)
 end
 
 function DSContent.bind(data, game, generation)
+  require("src.core.game4.TypeList").reset()
   require("src.core.game4.Species").reset()
+  require("src.core.game5.Species").reset()
   require("src.core.game4.MoveList").reset()
+  require("src.core.game4.ItemList").reset()
   engine.schemas, engine.effects = require("src.mods.Schemas"), require("src.mods.UnifiedEffects")
   engine.spell = require("src.mods.UnifiedIds").spell
   engine.chart = require("src.core.game4.battle.Types").matchup
@@ -200,12 +203,21 @@ local function encode(draft, name, id, old, new)
   end
 end
 
+-- a mod whose entry failed leaves its types without a record
+local function dropTypes(ctx)
+  local codec, rows = ctx:codec().type_chart, ctx.content and ctx.content.type_chart
+  if codec.drop and rows then codec.drop(ctx, nil, rows.ops) end
+end
+
+local function required(codec, id) return codec.needs and codec.needs(id) or codec.required end
+
 function DSContent.write(name)
   return function(target, registry)
     local ctx = context(target)
     if not ctx then return end
     local base, cart = DSContent.at(name), ctx.game.cart
     local problems = {}
+    dropTypes(ctx)
     -- a mod whose entry failed leaves its species without a record
     if ctx:codec()[name].drop then ctx:codec()[name].drop(ctx, nil, registry.ops) end
     for id in pairs(registry.ops) do
@@ -268,16 +280,17 @@ function DSContent.mutate(loader, name, mode, id, value, owner)
   local target = registry.base and registry.base()
   local ctx = context(target)
   if not ctx then DSContent.refuse("no cartridge is open") end
-  local base, codec = DSContent.at(name)(target, id), ctx:codec()[name]
   ctx.content = loader.content
+  dropTypes(ctx)
+  local base, codec = DSContent.at(name)(target, id), ctx:codec()[name]
   local fresh = mode == "register" and not base and codec.add ~= nil
   if fresh then
     expect(type(value) == "table", "expected record")
-    for _, key in ipairs(codec.required) do expect(value[key] ~= nil, name .. "." .. key .. " is required") end
+    for _, key in ipairs(required(codec, id)) do expect(value[key] ~= nil, name .. "." .. key .. " is required") end
     value = codec.add(ctx, id, value)
     ctx.records[name][id] = nil
     base = DSContent.at(name)(target, id)
-  elseif mode == "register" and not (codec.open and base ~= nil) then
+  elseif mode == "register" and not (codec.open and base ~= nil and not (codec.own and codec.own(id))) then
     if base then error(name .. " already registered: " .. id, 0) end
     DSContent.refuse("the cartridge has no room for new " .. name)
   end
@@ -295,7 +308,7 @@ function DSContent.mutate(loader, name, mode, id, value, owner)
     source.native = nil
   end
   if mode == "override" then
-    for _, key in ipairs(codec.required) do expect(value[key] ~= nil, name .. "." .. key .. " is required") end
+    for _, key in ipairs(required(codec, id)) do expect(value[key] ~= nil, name .. "." .. key .. " is required") end
   end
   loader:_journal(name)
   local ok, reason = pcall(registry.patchTransformed, registry, id, source, owner, function(current, change)

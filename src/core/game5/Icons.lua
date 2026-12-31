@@ -32,7 +32,7 @@ end
 
 function Icons.key(mon)
   if mon.egg then return mon.id==490 and "manaphy" or "egg" end
-  return mon.id+1000*(mon.form or 0)+(mon.gender==1 and 0.5 or 0)
+  return mon.id+10000*(mon.form or 0)+(mon.gender==1 and 0.5 or 0)
 end
 
 return Icons

@@ -1,5 +1,6 @@
 -- English Black and White field commands. Each handler consumes its own operands.
 -- Unknown variants fail at the instruction instead of guessing its length.
+local Species = require("src.core.game5.Species")
 local Scenes = require("src.core.game5.Scenes")
 local Lifecycle = require("src.core.game5.Lifecycle")
 local Common = require("src.core.game5.script.Common")
@@ -523,7 +524,7 @@ C[0xd8]=function(s)
 end
 C[0xde]=function(s)
   local kind,id=s:value(),s:value()
-  assert(id>=1 and id<=649,"invalid Pokédex species")
+  assert(Species.known(id),"invalid Pokédex species")
   if kind==0 then
     local female=s.g.battle.data:personal(id).genderRatio==254
     require("src.core.game5.Party").sight(s.g.player,{id=id,gender=female and 1 or nil})
@@ -531,8 +532,8 @@ C[0xde]=function(s)
 end
 C[0xdf]=function(s)
   local entries,id=dex(s),s:value()
-  assert(id>=1 and id<=649,"invalid Pokédex species")
-  s:write(s:word(),(entries[tostring(id)] or entries[id]) and 1 or 0)
+  assert(Species.known(id),"invalid Pokédex species")
+  s:write(s:word(),(entries[Species.key(id)] or entries[id]) and 1 or 0)
 end
 C[0x1d2]=function(s) s.g.player.dexUpgrade=true end
 -- Party queries return a zero-based slot. The end of the party is

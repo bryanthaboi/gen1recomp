@@ -1,4 +1,5 @@
 -- The Pokédex list, overlay 209. Art a/1/5/9, text bank 276.
+local Species = require("src.core.game5.Species")
 local Art=require("src.core.game4.UiArt")
 local Detail=require("src.core.game5.menu.DexDetail")
 local Icons=require("src.core.game5.Icons")
@@ -37,13 +38,19 @@ local function build(g,unova)
   for id,seen in pairs(p.seen) do
     if seen then
       id=tonumber(id)
-      if id<494 and not p.nationalDex then g.national=true end
-      last=max(last,id)
+      if (id<494 or Species.added(id)) and not p.nationalDex then g.national=true end
+      if id<=Species.LAST then last=max(last,id) end
     end
   end
   g.regional={}
   local first=g.national and 1 or p.seen["494"] and 494 or 495
+  local more={}
+  if g.national then
+    for _,id in ipairs(Species.list()) do if Species.page(id)==id and p.seen[tostring(id)] then more=Species.list() break end end
+  end
+  if #more>0 then last=Species.LAST end
   for id=first,last do g.regional[#g.regional+1]=id end
+  for _,id in ipairs(more) do if Species.page(id)==id then g.regional[#g.regional+1]=id end end
   g.dex=nil
   Search.open(g,filters)
 end
@@ -251,7 +258,7 @@ local function list(g,a,caught,y)
     end
     if seen then icon(g,a,id,96,at-8,chosen) end
     local look=chosen and focus or light
-    g.font:draw(("%03d"):format(g.national and id or id-494),152,at+4,look)
+    g.font:draw(("%03d"):format(g.national and Species.national(id) or id-494),152,at+4,look)
     g.font:draw(seen and g.battle:name(id) or g.text:get(276,7),180,at+4,look)
     lg.setColor(1,1,1)
   end

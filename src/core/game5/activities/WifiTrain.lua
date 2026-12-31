@@ -5,6 +5,7 @@
 --   marks          {day=,rooms=} the rooms visited on a day, by UTC
 --   result         what the last scored ride came to, until it is sent
 --   leaders        {rank=,room=,list=}
+local Species = require("src.core.game5.Species")
 local Phrases=require("src.core.game5.script.Phrases")
 local Recording=require("src.core.game5.battle.Recording")
 local Standing=require("src.online.global.Standing")
@@ -118,7 +119,7 @@ local kept={"id","form","item","pid","otId","otSecret","friendship","ability","a
 
 -- One that somebody sent as this game can fight it, or nil.
 function Train.build(data,entry,level)
-  if type(entry)~="table" or not whole(entry.id,1,649) or type(entry.moves)~="table" then return end
+  if type(entry)~="table" or not Species.stored(entry.id) or type(entry.moves)~="table" then return end
   local species=data:personal(entry.id)
   if entry.form~=nil and not whole(entry.form,0,(species.forms or 1)-1) then return end
   species=data:personal(entry.id,entry.form)

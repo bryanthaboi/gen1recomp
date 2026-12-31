@@ -173,7 +173,7 @@ end
 Records.categories = { [0] = "physical", "special", "status" }
 Records.moveFields = { type = "type", category = "category", power = "power",
   accuracy = "accuracy", priority = "priority", pp = "maxPP" }
-Records.types = require("src.mods.UnifiedBattle").TYPES
+Records.types = require("src.core.game4.TypeList").names
 
 -- include/constants/pokemon.h:565
 Records.evolutions = {

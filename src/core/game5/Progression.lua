@@ -1,5 +1,6 @@
 -- Each evolution record holds up to seven (method, argument, target)
 -- triples. Only evaluate the methods triggered by the current action.
+local Species = require("src.core.game5.Species")
 local Binary=require("src.import.gen5.Binary")
 local Clock=require("src.core.game5.Clock")
 local Party=require("src.core.game5.Party")
@@ -117,7 +118,7 @@ function Progression.target(data,p,mon,context)
   local trigger=context.item and "item" or context.trade and "trade" or "level"
   for at=0,36,6 do
     local method,arg,target=r.u16(at),r.u16(at+2),r.u16(at+4)
-    if method~=0 and target>=1 and target<=649 and DSMechanics.evolves(data.game,mon,method,arg,target,trigger,context.item,
+    if method~=0 and Species.known(target) and DSMechanics.evolves(data.game,mon,method,arg,target,trigger,context.item,
         function() return ready(data,p,mon,context,method,arg) end,kept) then
       return {id=target,method=method,trigger=trigger}
     end

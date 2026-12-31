@@ -2,6 +2,7 @@
 -- to each, and what turns one into another (pokemon.c). A record without form
 -- is in the first one, 0. Records of the party, a Box or the Day Care go
 -- through the functions below, which also see to stats, ability and moves.
+local ItemList = require("src.core.game4.ItemList")
 local Species = require("src.core.game4.Species")
 local Forms = {}
 local floor = math.floor
@@ -136,7 +137,7 @@ end
 local plates={10,11,13,12,15,1,3,4,2,14,6,5,7,16,17,8}
 function Forms.plate(cart,item)
   if not item or item==0 then return 0 end
-  local data=cart:member("a/0/1/7",item-(item>428 and 23 or item>134 and 22 or 0))
+  local data=ItemList.data(cart,item)
   return plates[data:byte(3)-125] or 0
 end
 

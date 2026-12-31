@@ -1,5 +1,6 @@
 -- Reuse the BW multicell compositor, caching a small atlas per pose map.
 -- The NMAR track selects maps and transforms the entire MCSS actor.
+local Species = require("src.core.game5.Species")
 local DSArt = require("src.mods.DSArt")
 local DSRecords = require("src.mods.DSRecords")
 local DSSprites = require("src.mods.DSSprites")
@@ -79,6 +80,7 @@ end
 function Art.spriteIndex(cart,id,form,cache)
   local species,f=id,form or 0
   if type(id)=="table" then species,f=id.id,id.form or 0 end
+  if type(species)=="number" then species=Species.base(species) end
   if type(species)~="number" or species<1 or species>649 then return species,false end
   if type(f)~="number" or f<1 or f%1~=0 then return species,false end
   local info=cache and cache[species]
@@ -109,7 +111,8 @@ function Art.spriteIndex(cart,id,form,cache)
 end
 
 local function readPokemonBlock(archive,block,side,female)
-  if block<=Bw.COUNT then return Bw.readPokemon(archive,block,side,female) end
+  -- Block 0 is a blank one, for a species whose mod is off.
+  if block>0 and block<=Bw.COUNT then return Bw.readPokemon(archive,block,side,female) end
   local base=block*20
   local graphicsOffset=side=="front" and 2 or 11
   if female and #archive.member(base+graphicsOffset+1)>0 then
@@ -213,6 +216,9 @@ function Art:actor(id,back)
     palette=palette+(shiny and 1 or 0)
     key=key..":"..palette
   end
+  -- A mod's species shares the block of its base.
+  local ramp=not isTrainer and DSSprites.monRamp(type(id)=="table" and id.id or id,shiny)
+  if ramp then key=key..":"..tostring(ramp) end
   local actor=self.atlases[key]
   if not actor then
     local archive=not isTrainer and self.cart:archive(self.path or "a/0/0/4")
@@ -226,7 +232,6 @@ function Art:actor(id,back)
       if ok then sprite[shiny and "shiny" or "normal"]=colors end
     end
     local side=shiny and "shiny" or "normal"
-    local ramp=not isTrainer and DSSprites.monRamp(type(id)=="table" and id.id or id,shiny)
     if ramp then sprite[side]=DSSprites.recolor(sprite[side],ramp) end
     actor={sprite=sprite,maps={},tracks={},shiny=shiny}
     self.atlases[key]=actor
@@ -324,7 +329,7 @@ function Art:sprite(id,x,y,scale,time,back,bottom,speaking,sink,shut,kind)
   end
   x,y=x+scale*frame.translate_x,y+scale*frame.translate_y
   local species=type(id)=="table" and id.id or id
-  if type(species)=="number" and species<650 then
+  if type(species)=="number" and (species<650 or Species.added(species)) then
     local mon=type(id)=="table" and DSRecords.handles(id,5) and id.level and id or nil
     local path,game=DSArt.sprite(species,back,kind,mon,mon and mon.shiny)
     local own=path and DSArt.image(path,game)

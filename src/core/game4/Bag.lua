@@ -1,6 +1,7 @@
 -- The Bag (src/application/bag). It is walked as a grid, with the eight tabs
 -- above it and CANCEL below. With one screen two of the three rows fit above
 -- the description, and the trainer is only there for empty pockets.
+local ItemList = require("src.core.game4.ItemList")
 local DSMenus = require("src.mods.DSMenus")
 local DSMechanics = require("src.mods.DSMechanics")
 local Inventory = require("src.core.game4.Inventory")
@@ -499,6 +500,9 @@ local function run(self,id)
     if record.needsTarget and record.field~=false then return toParty(self,USE,id) end
     return own(self,id,record)
   end
+  local kind=ItemList.base(id)
+  -- A key item does what its base does.
+  if Inventory.pocket(id)==8 then id=kind end
   if game then
     -- These come back to the Bag.
     if id==470 then leave(self);return Pots.open(game,function() refresh(self) end) end
@@ -512,7 +516,7 @@ local function run(self,id)
       return
     end
   end
-  if Unown.use(self,id) then
+  if Unown.use(self,kind) then
     if not self.notice then leave(self) end
     return
   end
@@ -530,29 +534,29 @@ local function run(self,id)
     return Travel.set(game,not Travel.riding(p) and "bike" or nil)
   end
   -- Honey works like Sweet Scent, without anybody who has the scent.
-  if id==honey and game then
+  if kind==honey and game then
     Inventory.remove(p,id)
     outside(self)
     return SweetScent.start(game)
   end
   local words={p.name,Inventory.name(self.cart,id)}
   -- The Black and the White Flute are heard until the next map, and stay.
-  if id==68 or id==69 then
-    p.flute=id-67
-    return tell(self,10,id==68 and 65 or 64,words)
+  if kind==68 or kind==69 then
+    p.flute=kind-67
+    return tell(self,10,kind==68 and 65 or 64,words)
   end
   -- The Escape Rope: not with someone walking along, or dressed up as a Rocket.
-  local flags=id==78 and p.flags
+  local flags=kind==78 and p.flags
   if flags and (flags["2401"] or flags["2409"]) then return tell(self,10,flags["2401"] and 118 or 119,p.name) end
   if Inventory.use(p,id,nil,self.cart) then
     if p.escapeRope then return self.onClose() end
-    if id==76 or id==77 or id==79 then Sound.effect(self,sprayed) end
+    if kind==76 or kind==77 or kind==79 then Sound.effect(self,sprayed) end
     return tell(self,10,62,words,function()
       leave(self)
       refresh(self)
     end)
   end
-  if (id==76 or id==77 or id==79) and (p.repel or 0)>0 then return tell(self,10,63) end
+  if (kind==76 or kind==77 or kind==79) and (p.repel or 0)>0 then return tell(self,10,63) end
   tell(self,40,37,p.name)
 end
 
@@ -626,8 +630,8 @@ local function open(self)
     if not fits then line=106 end
   else
     local first=(Inventory.fieldUse(cart,id)~=0 or DSMechanics.itemEffect(id)~=nil) and USE
-    if first and id==Travel.item and Travel.riding(self.player) then first=WALK end
-    if first and id==lookup and self.audio and self.audio.gameBoy then first=STOP end
+    if first and ItemList.base(id)==Travel.item and Travel.riding(self.player) then first=WALK end
+    if first and ItemList.base(id)==lookup and self.audio and self.audio.gameBoy then first=STOP end
     if self.pocket==6 then first=CHECK end
     local second=Inventory.disposable(cart,id) and TRASH
     if Registered.can(cart,id) then second=Registered.slot(self.player,id) and DESELECT or REGISTER end

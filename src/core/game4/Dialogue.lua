@@ -5,6 +5,7 @@ local bit = require("bit")
 local Font = require("src.core.game4.Font")
 local DSHooks = require("src.mods.DSHooks")
 local Species = require("src.core.game4.Species")
+local ItemList = require("src.core.game4.ItemList")
 local MoveList = require("src.core.game4.MoveList")
 local Dialogue = {}
 Dialogue.__index = Dialogue
@@ -171,7 +172,7 @@ local function message(self, bank, index, name, layout)
   if not self.banks[bank] then
     self.banks[bank] = Binary.reader(self.cart:member("a/0/2/7", bank))
   end
-  return read(self.banks[bank], MoveList.line(bank, Species.line(bank, index)), name, layout)
+  return read(self.banks[bank], ItemList.line(bank, MoveList.line(bank, Species.line(bank, index))), name, layout)
 end
 
 local function playerName(player)

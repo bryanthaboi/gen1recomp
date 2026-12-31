@@ -239,6 +239,7 @@ sections.BAG = {
       if #list > pocket[3] then stop("BAG", "pocket", pocket[1]) end
       for i = 0, pocket[3] - 1 do
         local id = list[i + 1]
+        if id and id > 536 then stop("BAG", "item", id) end
         v:put16(pocket[2] + i * 4, id or 0)
         v:put16(pocket[2] + i * 4 + 2, id and Inventory.count(p, id) or 0)
       end

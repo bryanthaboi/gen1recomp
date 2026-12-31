@@ -2,6 +2,7 @@
 -- copies the battle that is going on. submit picks one of its commands with
 -- the keys a player would press, so the battle itself decides what follows.
 -- A switch or an item goes past the Party and Bag screens.
+local TypeList = require("src.core.game4.TypeList")
 local UnifiedBattle = require("src.mods.UnifiedBattle")
 local Inventory = require("src.core.game4.Inventory")
 local Capture = require("src.core.game4.battle.Capture")
@@ -143,7 +144,7 @@ local function moves(cart, battle)
     -- Struggle has no PP of its own here. The original gives it 1.
     out[slot] = { slot = slot, id = move.key and Ids.of(cart):name("move", move.id) or "STRUGGLE",
       name = move.name, pp = move.key and mon.pp[move.key] or 1, maxPp = move.maxPP or 1,
-      type = UnifiedBattle.TYPES[move.type], power = move.power, accuracy = move.accuracy,
+      type = TypeList.names[move.type], power = move.power, accuracy = move.accuracy,
       disabled = Rules.moveBlocked(mon, move) ~= nil }
   end
   return out
