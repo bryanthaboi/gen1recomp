@@ -88,7 +88,8 @@ function Phenomena.step(g)
       local water=kind==5 or kind==6
       local options=require("src.core.game5.field.Wild").special(g,water and 5 or 3)
       if options and not water then
-        field.phenomenon={at=at,start=field.phenomenon and field.phenomenon.start or g.time,leaving=true}
+        local shown=field.phenomenon
+        if shown and shown.at==at then shown.leaving=true end
       end
       return options
     end
