@@ -58,9 +58,10 @@ love.filesystem.write("mods/field/main.lua",[[
   mod.hooks:wrap("encounter.roll",function(next,def,ctx)
     out.rolls[#out.rolls+1]=ctx.mapId.." "..ctx.terrain.." "..ctx.kind
     local enc=next(def,ctx)
-    if enc and out.wild then return {species=out.wild,level=9} end
+    if enc and out.wild then return {species=out.wild,level=out.level} end
     return enc
   end)
+  mod.content.map_scripts:register("GOLDENROD_POKECENTER_1F",{onInteract=function() return out.near==true end})
   mod.hooks:wrap("world.talk",function(next,game,target)
     out.talks[#out.talks+1]=target.id
     if not out.claim then return next(game,target) end
@@ -79,13 +80,19 @@ local kept,ball=p.party,p.starter
 p.party,p.starter={mon},152
 require("src.core.game4.battle.Roster").heal(cart,p)
 T.same({require("src.core.game4.SaveCheck").check(cart,p)},{true},"and the game saves with it")
+out.change={level=2}
+p.party={EventMons.starter(cart,p,152)}
+require("src.core.game4.battle.Roster").heal(cart,p)
+T.same({require("src.core.game4.SaveCheck").check(cart,p)},{true},"below level 5 too")
 p.party,p.starter=kept,ball
 out.change=nil
 
 species=scent(r)
 T.same(out.rolls,{"ROUTE_29 land sweet_scent"},"Sweet Scent asks encounter.roll")
-out.wild="PIKACHU"
+out.wild,out.level="PIKACHU",9
 T.same({scent(r)},{25,9},"and takes its answer")
+out.level=nil
+T.eq(scent(r),nil,"nothing comes without a level")
 
 p.modData=p.modData or {}
 game.mods.modSave=p.modData
@@ -96,4 +103,6 @@ T.check(r.ev:talk(),"A on a mod's person is claimed")
 T.same(out.talks,{id},"world.talk names them")
 out.claim=nil
 T.check(not r.ev:talk(),"and nothing happens when nobody claims it")
+out.near=true
+T.check(r.ev:talk(),"unless the map's onInteract answers")
 T.finish(version.." field hooks")

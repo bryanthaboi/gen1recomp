@@ -550,6 +550,7 @@ function Events:talk()
       if npc.trainer and not p.trainers[tostring(npc.trainer)] then
         DSWorld.engaged(game,npc,Trainer.class(game.cart,npc.trainer),npc.trainer)
       end
+      if npc.runtime and DSMapScripts.interact(game,x,z) then return true end
       return self:answers(id) and self:begin(id,npc)
     end)
   end

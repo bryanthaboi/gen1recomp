@@ -278,7 +278,7 @@ function DSHooks.gift(game, gift, ctx)
 end
 
 local function sound(enc)
-  return type(enc) == "table" and enc.species ~= nil and whole(enc.level, 1, 100) == enc.level
+  return type(enc) == "table" and enc.species ~= nil and enc.level ~= nil and whole(enc.level, 1, 100) == enc.level
 end
 
 function DSHooks.hunting(game)

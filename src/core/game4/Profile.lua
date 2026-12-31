@@ -112,7 +112,7 @@ end
 local function starter(v,p)
   if not v then return true end
   if v~=152 and v~=155 and v~=158 then return false end
-  if not integer(p.level,5,100) or not integer(p.experience,0,2000000)
+  if not integer(p.level,1,100) or not integer(p.experience,0,2000000)
       or not integer(p.maxHp,1,1000) or not integer(p.hp,0,p.maxHp)
       or type(p.pp)~="table" then return false end
   for _,left in pairs(p.pp) do if not integer(left,0,64) then return false end end
@@ -423,18 +423,20 @@ end
 local function reclaim(p)
   if type(p)~="table" or p.engine~="game4" then return end
   local waiting=type(p.orphaned)=="table" and type(p.orphaned.mons)=="table" and p.orphaned.mons or {}
-  local out={}
+  local out,starter={},false
   for _,records in ipairs({p.party or {},p.box or {},type(p.daycare)=="table" and p.daycare.mons or {}}) do
     for i=type(records)=="table" and #records or 0,1,-1 do
       local species=type(records[i])=="table" and records[i].species
       if integer(species,Species.FIRST,Species.MAX) and not Species.known(species) then
         out[#out+1]=table.remove(records,i)
-      end
+      elseif species and records[i].isStarter then starter=true end
     end
   end
   for _,mon in ipairs(waiting) do
     if type(p.box)=="table" and #p.box<540 and known(mon) then
       mon.pcSlot=nil
+      -- Another one was made for a party that was left empty.
+      if starter then mon.isStarter=nil end
       p.box[#p.box+1]=mon
     else out[#out+1]=mon end
   end
