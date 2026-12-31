@@ -1,5 +1,6 @@
 -- Postgame unlocks, daily flag rollover, Hall of Fame records and
 -- verified post-credits script commands (IRBO).
+local Species = require("src.core.game5.Species")
 local Clock = require("src.core.game5.Clock")
 local Scenes = require("src.core.game5.Scenes")
 local Postgame = {
@@ -65,7 +66,7 @@ local function validMon(mon)
       or mon.moves ~= nil and not validMoves(mon.moves) then
     return false
   end
-  return integer(mon.id, 1, 649)
+  return Species.stored(mon.id)
     and integer(mon.level, 1, 100)
     and (mon.form == nil or integer(mon.form, 0, 31))
     and (mon.nickname == nil or name(mon.nickname))
@@ -131,7 +132,7 @@ local function snapshot(p, now)
   local party = {}
   for _, mon in ipairs(p.party or {}) do
     if type(mon) == "table" and not mon.egg then
-      if not integer(mon.id, 1, 649) or not integer(mon.level, 1, 100) then return nil end
+      if not Species.stored(mon.id) or not integer(mon.level, 1, 100) then return nil end
       local snap = {id=mon.id, level=mon.level, gender=mon.gender, shiny=mon.shiny or nil,
         pid=mon.pid, otId=mon.otId or p.trainerId, otSecret=mon.otSecret or not mon.otId and p.secretId or nil,
         otName=mon.otName or p.name, moves={}}

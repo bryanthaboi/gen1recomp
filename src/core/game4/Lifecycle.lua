@@ -162,7 +162,7 @@ function Lifecycle.moveUsed(b,user,target,move,called)
   local actor=battler(b,user,src)
   local num=move.id or 165 -- Struggle has no move slot.
   local id=Ids.of(b.cart):name("move",num)
-  local view={id=id,num=num,name=move.name,type=require("src.mods.UnifiedBattle").TYPES[move.type],
+  local view={id=id,num=num,name=move.name,type=require("src.core.game4.TypeList").names[move.type],
     power=move.power,accuracy=move.accuracy,priority=move.priority,category=move.category,
     pp=move.maxPP,target=move.target}
   Runtime.emit("battle.move_used",{battle=b,turn=b.turns,user=actor,userId=src,side=actor.side,

@@ -1,4 +1,5 @@
 -- Slot numbers are one-based in both the user interface and the profile.
+local Species = require("src.core.game5.Species")
 local bit = require("bit")
 local Party = {}
 
@@ -23,8 +24,10 @@ local together={[351]=true,[421]=true,[555]=true,[648]=true}
 
 -- 0x0200c914, 0x0200ca98
 function Party.sight(p,mon)
-  local id=tostring(mon.id)
+  local id=Species.key(mon.id)
   local form=require("src.core.game5.battle.Data").formIndex(mon.id,mon.form)
+  -- A page of another species has only that one's forms.
+  if id~=tostring(mon.id) then form=0 end
   local look=(mon.gender==1 and 2 or 1)*(mon.shiny and 4 or 1)
   if not p.seen[id] then
     p.dexShown=p.dexShown or {}
@@ -49,7 +52,7 @@ local languages={1,2,4,8,16,[7]=32,[8]=64}
 function Party.register(p,mon)
   if mon.egg then return end
   Party.sight(p,mon)
-  local id=tostring(mon.id)
+  local id=Species.key(mon.id)
   p.caught[id]=true
   local language=languages[mon.language or 2]
   if mon.id>493 or not language then return end

@@ -225,7 +225,10 @@ function Widgets:move(move)
 end
 
 function Widgets:typeIcon(kind, x, y)
-  if not typeTiles[kind] then return end
+  if not typeTiles[kind] then
+    if DSArt.typeIcon(kind,x,y,32,16) then return end
+    kind=9 -- ???
+  end
   if not self.types[kind] then
     self.types[kind] = Art.tiles(self.cart,obj,typeTiles[kind],packed(self.cart,74),4,2,
       {palette=typePal[kind]})

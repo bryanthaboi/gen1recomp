@@ -1,5 +1,6 @@
 -- The Summary's two screens, overlay 131. a/0/7/8 holds its art and text
 -- banks 158, 170 and 188 its words.
+local Species = require("src.core.game5.Species")
 local Art=require("src.core.game4.UiArt")
 local Animation=require("src.import.gen5.Animation")
 local Binary=require("src.import.gen5.Binary")
@@ -293,8 +294,8 @@ function View.memo(g,mon)
 end
 
 local function dexNumber(g,mon)
-  if g.player.nationalDex==true then return ("%03d"):format(mon.id) end
-  local n=Binary.reader(g.cart:member("a/0/1/6",668)).u16(2*mon.id)
+  if g.player.nationalDex==true then return ("%03d"):format(Species.national(mon.id)) end
+  local n=Species.unova(g.cart,mon.id)
   return n==999 and g.text:get(158,22) or ("%03d"):format(n)
 end
 

@@ -1,4 +1,5 @@
 -- Trade partners, the save a common event asks for and other small checks.
+local Species = require("src.core.game5.Species")
 local Records={}
 
 -- Overlay 21 +0x47bdc: the trainer card holds how many people traded.
@@ -20,7 +21,7 @@ function Records.traded(p,name,sent,received)
 end
 
 local function species(n)
-  return type(n)=="number" and n%1==0 and n>=1 and n<=649
+  return Species.stored(n)
 end
 
 function Records.valid(list,exchanges)

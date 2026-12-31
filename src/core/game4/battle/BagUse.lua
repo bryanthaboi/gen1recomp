@@ -1,5 +1,6 @@
 -- Items the player uses in battle, and catching.
 -- These functions belong to every battle (see Encounter.lua).
+local ItemList = require("src.core.game4.ItemList")
 local DSMechanics = require("src.mods.DSMechanics")
 local DSMenus = require("src.mods.DSMenus")
 local Animation = require("src.core.game4.battle.Animation")
@@ -74,19 +75,20 @@ function BagUse:_throw(id,name)
   if not Inventory.remove(self.player,id,1) then return false end
   if not self.tutorialMode then self:_spent(id) end
   local shakes=Capture.roll(self,id)
-  self.ball={id=id,shakes=shakes,start=self.time}
+  local ball=ItemList.base(id) -- how it looks, and what the Pokémon stays in
+  self.ball={id=ball,shakes=shakes,start=self.time}
   local text=self.tutorialMode and self:_text(1228,player)
     or self:_text(857,{player,name},"Threw a "..name.."!")
   self:_display(text,function()
     self.ball=nil
     if shakes==4 then
-      self.caughtBall=id
+      self.caughtBall=ball
       -- STATE_GET_POKEMON_GOTCHA switches to the wild victory music at the click.
       if self.audio and self.audio.play then self.audio:play(1129,true) end
       local spoils=self:_catchSpoils()
       if not self.tutorialMode then
-        if id==14 then self.foe.hp,self.foe.status,self.foe.sleep=self.foe.maxHp,nil,nil end
-        self.captured=Roster.keep(self,id)
+        if ball==14 then self.foe.hp,self.foe.status,self.foe.sleep=self.foe.maxHp,nil,nil end
+        self.captured=Roster.keep(self,ball)
       end
       local caught=self:_text(867,self.foe.name,"Caught "..self.foe.name.."!")
       self:_gotcha(caught,spoils)
@@ -96,7 +98,7 @@ function BagUse:_throw(id,name)
       self:_display(self:_text(863+shakes,nil,"The Pokémon escaped."))
     end
   end,0.8+math.min(3,shakes)*0.45)
-  Animation.throw(self,id,shakes)
+  Animation.throw(self,ball,shakes)
   return true
 end
 
@@ -155,6 +157,7 @@ local function useful(battle,id,index,move)
     if ally.hp<=0 then return false end
     local stat=Inventory.boostStat(id)
     if stat then return (ally.stages[stat] or 0)<6 end
+    id=ItemList.base(id)
     return id==55 and (ally.side.state.mist or 0)<=0 or id==56 and not ally.volatile.focus
   end
   local record=battle.player.party[index]
@@ -167,9 +170,9 @@ end
 -- One of those that only help in battle. The steps are the messages, and what
 -- is seen between them.
 local function strengthen(battle,id)
-  local mon,stat=battle.ally,Inventory.boostStat(id)
+  local mon,stat,kind=battle.ally,Inventory.boostStat(id),ItemList.base(id)
   if stat then Rules.boost(mon,stat,1)
-  elseif id==55 then mon.side.state.mist=5 -- Guard Spec. is Mist
+  elseif kind==55 then mon.side.state.mist=5 -- Guard Spec. is Mist
   else mon.volatile.focus=true end
   local player=battle.player
   local record=player.party[battle:indexAt(1,select(2,battle:position(mon)))]
@@ -178,10 +181,10 @@ local function strengthen(battle,id)
     Inventory.regard(battle.cart,player,id,record)
     mon.friendship=record.friendship
   end
-  local move=id==55 and 54 or id==56 and 116 or nil -- Mist, Focus Energy
-  return mon,battle:_text(stat and 1203 or id==55 and 1204 or 1205,
+  local move=kind==55 and 54 or kind==56 and 116 or nil -- Mist, Focus Energy
+  return mon,battle:_text(stat and 1203 or kind==55 and 1204 or 1205,
     {mon.name,stat and Rules.statName(battle.cart,stat)}),
-    {item=id~=55 and {9,mon} or nil,effect=stat and {12,mon} or nil},
+    {item=kind~=55 and {9,mon} or nil,effect=stat and {12,mon} or nil},
     move and {pictures=true,move=Rules.move(battle.cart,move,{})}
 end
 
@@ -209,7 +212,7 @@ local function nurse(battle,id,index,move)
   local heals,here,there=Medicine.heals(battle.cart,id)
   if mon and (next(heals) or Medicine.restoresHP(battle.cart,id)) then
     if healed>0 then return mon,battle:_text(1214,{name,tostring(healed)}),{item={9,mon},also={14,mon},bars={{mon=mon,hp=mon.hp}}} end
-    if id==23 then here=1250 end -- a Full Restore that only healed its status
+    if ItemList.base(id)==23 then here=1250 end -- a Full Restore that only healed its status
     return mon,battle:_text(here,name),{item={9,mon},also={14,mon}}
   end
   if hp==0 and record.hp>0 then there=88 elseif healed>0 then there=82 elseif not next(heals) then there=87 end
@@ -251,7 +254,8 @@ end
 -- one gets away with. The Bag or the party's screen tells why.
 function BagUse:barred(id,index)
   local bag=Medicine.listed(self.cart,id,4)
-  if bag and (id==55 or id==63 or id==64) or Medicine.listed(self.cart,id,2) then return false end
+  local kind=ItemList.base(id)
+  if bag and (kind==55 or kind==63 or kind==64) or Medicine.listed(self.cart,id,2) then return false end
   local mon=self.ally
   if not bag then mon=out(self,index) end
   if not mon or not mon.volatile.embargo then return false end
@@ -303,7 +307,8 @@ function BagUse:_useItem(id,index,move)
   local effect=DSMechanics.itemEffect(id)
   if effect and effect.battle~=false then return self:_ownItem(id,effect,index,move) end
   if Medicine.listed(self.cart,id,2) then return self:_throw(id,item(self,id)) end
-  if id==63 or id==64 then
+  local kind=ItemList.base(id)
+  if kind==63 or kind==64 then
     if self.trainer then
       if not self.panel then return false end
       -- There is a time and place for everything.

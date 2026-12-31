@@ -1,6 +1,7 @@
 local GameVersion = require("src.core.GameVersion")
 local DSSave = require("src.save_convert.ds.DSSave")
 local Adapter = require("src.online.union.DSTradeAdapter")
+local TypeList = require("src.core.game4.TypeList")
 
 local DS = {}
 local games = {}
@@ -37,8 +38,11 @@ end
 function DS.stopMods()
   if not modded then return end
   require("src.mods.DSHost").close(modded.host)
+  TypeList.reset()
   require("src.core.game4.Species").reset()
+  require("src.core.game4.ItemList").reset()
   DSSave.setCart(modded.cart)
+  require("src.core.game5.Species").reset()
   modded = nil
   DS.reset()
 end
@@ -297,6 +301,8 @@ local function heartgoldText(game, bank, id)
   return require("src.core.game4.battle.Data").message(game.cart, bank, id)
 end
 
+function DS.species(generation) return require("src.core.game" .. generation .. ".Species") end
+
 function DS.catalog(version)
   local game = DS.game(version)
   local data = { generation = GameVersion.generation(version), ready = game ~= nil, names = {}, moves = {}, items = {},
@@ -309,10 +315,11 @@ function DS.catalog(version)
     data.national.toNational[id], data.national.toSpecies[id] = id, id
   end
   data.lastSpecies, data.added = #data.names, {}
-  local Species = require("src.core.game4.Species")
-  for _, id in ipairs(heartgold and Species.list(game.cart) or {}) do
-    data.added[#data.added + 1], data.names[id] = id, heartgoldText(game, 237, id)
-    data.national.toNational[id] = Species.national(game.cart, id)
+  local Species = DS.species(data.generation)
+  for _, id in ipairs(Species.list(game.cart)) do
+    data.added[#data.added + 1] = id
+    data.names[id] = heartgold and heartgoldText(game, 237, id) or DS.plain(game.data.text:get(70, id))
+    data.national.toNational[id] = heartgold and Species.national(game.cart, id) or Species.national(id)
   end
   local function move(id)
     data.moves[id] = heartgold and { name = heartgoldText(game, 750, id), pp = game.cart:member("a/0/1/1", id):byte(7) }
@@ -321,7 +328,7 @@ function DS.catalog(version)
   for id = 1, heartgold and 467 or 559 do move(id) end
   data.lastMove, data.addedMoves = #data.moves, heartgold and require("src.core.game4.MoveList").list() or {}
   for _, id in ipairs(data.addedMoves) do move(id) end
-  for id = 1, heartgold and 536 or 626 do
+  local function item(id)
     local pocket
     if heartgold then
       pocket = Gear.pocket(id)
@@ -333,6 +340,8 @@ function DS.catalog(version)
     local name = pocket and (heartgold and heartgoldText(game, 222, id) or DS.plain(game.data.text:get(54, id)))
     if name and name ~= "" and not name:match("^[%?%-]+$") then data.items[id] = { name = name, pocket = pocket } end
   end
+  for id = 1, heartgold and 536 or 626 do item(id) end
+  for _, id in ipairs(heartgold and require("src.core.game4.ItemList").list() or {}) do item(id) end
   return data
 end
 
@@ -445,6 +454,7 @@ function DS.describe(data, version, rec)
   end
   for _, kind in ipairs(type(d.types) == "table" and d.types or {}) do
     local name = require("src.online.xgen.Identity").canonType(kind, game.generation)
+      or game.generation == 4 and TypeList.added(kind) and TypeList.names[kind]
     if name and not seen[name] then types[#types + 1], seen[name] = name, true end
   end
   d.moves, d.types = table.concat(names, ", "), table.concat(types, " / ")

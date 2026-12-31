@@ -6,6 +6,7 @@
 --   result         what the last visit came to, for sending
 --   leaders        {rank=,room=,list=}
 -- src/frontier_data.c, src/frontier_field_system.c
+local ItemList = require("src.core.game4.ItemList")
 local MoveList = require("src.core.game4.MoveList")
 local Avatar = require("src.core.game4.field.Avatar")
 local Binary = require("src.import.gen5.Binary")
@@ -155,6 +156,7 @@ end
 function Wifi.fighter(cart,entry)
   local own=record(entry)
   MoveList.drop(own)
+  if ItemList.lost(own.item) then own.item=nil end
   local mon=Roster.mon(cart,own)
   mon.shiny=entry.shiny==true
   return mon

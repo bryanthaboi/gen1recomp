@@ -1,5 +1,6 @@
 -- Which Pokémon evolve into what, and what changes when they do (GetMonEvolution
 -- and evolution_scene.c). EvolutionScene shows it.
+local ItemList = require("src.core.game4.ItemList")
 local Binary = require("src.import.gen5.Binary")
 local Inventory = require("src.core.game4.Inventory")
 local Roster = require("src.core.game4.battle.Roster")
@@ -68,7 +69,7 @@ end
 -- Everstones stop everyone but Kadabra, and never a stone.
 function Evolution.target(cart,p,record,item)
   if record.egg or record.species==172 and record.form==1 then return end -- the Pichu with the spiky ear
-  if not item and record.item==229 and record.species~=64 then return end
+  if not item and ItemList.base(record.item)==229 and record.species~=64 then return end
   local data=Binary.reader(cart:member("a/0/3/4",record.species))
   local r=facts(cart,p,record)
   local game,trigger=DSHooks.owner(p),item and "item" or "level"
@@ -138,7 +139,7 @@ end
 
 -- src/pokemon.c:2962
 function Evolution.traded(cart,p,record)
-  if record.egg or record.item==229 and record.species~=64 then return end
+  if record.egg or ItemList.base(record.item)==229 and record.species~=64 then return end
   local data=Binary.reader(cart:member("a/0/3/4",record.species))
   local game=DSHooks.owner(p)
   for pos=0,math.min(data.size,42)-6,6 do

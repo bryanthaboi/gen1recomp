@@ -1,4 +1,5 @@
 -- Moves that take, give, throw or use up held items.
+local ItemList = require("src.core.game4.ItemList")
 local Abilities = require("src.core.game4.battle.Abilities")
 local HeldItems = require("src.core.game4.battle.HeldItems")
 local Holding = require("src.core.game4.battle.Holding")
@@ -77,8 +78,8 @@ local function pluck(a)
   local id=Holding.of(battle,target)
   if not id then return end
   if sticks(a) then return kept(a) end
-  local data=Holding.data(cart,id)
-  if Wards.covers(target) or id<149 or id>212 or target.volatile.hurried=="berry" then return end
+  local data,kind=Holding.data(cart,id),ItemList.base(id)
+  if Wards.covers(target) or kind<149 or kind>212 or target.volatile.hurried=="berry" then return end
   Holding.spend(cart,battle,target)
   a.say(user.name.." stole and ate a Berry!",{id=1141,of=user,names={user.name,Holding.name(cart,id)}},user)
   if Holding.able(user) and user.hp>0 then HeldItems.feel(a,user,id,data.eaten,data.amount) end

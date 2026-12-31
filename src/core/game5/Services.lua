@@ -1,5 +1,6 @@
 -- Durable overworld state belongs to this trainer. A loaded game may have
 -- crossed a midnight or month boundary while the application was closed.
+local Species = require("src.core.game5.Species")
 local DSHooks = require("src.mods.DSHooks")
 local DSWorld = require("src.mods.DSWorld")
 local BlackCity = require("src.core.game5.field.BlackCity")
@@ -477,7 +478,7 @@ function Services.valid(p,battle,field)
   if s.fame~=nil then
     if type(s.fame)~="table" or not integer(s.fame.at,0,4294967295) or type(s.fame.party)~="table"
       or #s.fame.party<1 or #s.fame.party>6 then return false end
-    for _,id in ipairs(s.fame.party) do if not integer(id,1,649) then return false end end
+    for _,id in ipairs(s.fame.party) do if not Species.stored(id) then return false end end
   end
   if s.coaster~=nil and not require("src.core.game5.field.Coaster").valid(s.coaster) then return false end
   if s.stones~=nil and not require("src.core.game5.field.Stones").valid(p,field) then return false end

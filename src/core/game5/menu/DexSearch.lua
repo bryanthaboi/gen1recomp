@@ -1,5 +1,6 @@
 -- The Pokédex search, overlay 210. Art a/1/5/9, text bank 277, orders and
 -- shapes a/0/9/8. The criteria last while the Pokédex is open.
+local Species = require("src.core.game5.Species")
 local Art=require("src.core.game4.UiArt")
 local Binary=require("src.import.gen5.Binary")
 local Detail=require("src.core.game5.menu.DexDetail")
@@ -109,6 +110,10 @@ function Search.find(g)
       local shown=Info.shown(g,id)
       if (not forms or form==shown) and matches(g,t,f,id,shown,caught[id]) then results[#results+1]=id end
     end
+  end
+  -- The cartridge's lists don't have what mods added.
+  for _,id in ipairs(g.regional) do
+    if Species.added(id) and g.player.seen[tostring(id)] and matches(g,t,f,id,Info.shown(g,id),caught[id]) then results[#results+1]=id end
   end
   return results,#list+1
 end

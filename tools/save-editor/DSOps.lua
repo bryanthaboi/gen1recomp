@@ -1,7 +1,6 @@
 local bit = require("bit")
 local DS = require("src.box.DS")
 local Copy = require("src.mods.Merge").deepCopy
-local Species = require("src.core.game4.Species")
 local History = require("History")
 local Ops = require("Ops")
 
@@ -27,6 +26,7 @@ end
 
 local function game(S) return DS.game(S.version) end
 local function gen4(S) return game(S).generation == 4 end
+local function speciesOf(S) return DS.species(game(S).generation) end
 D.gen4, D.game = gen4, game
 
 local function idOf(mon) return mon.species or mon.id end
@@ -51,6 +51,7 @@ local function choices(S)
     out.species[#out.species + 1] = { id, ("%03d %s"):format(data.national.toNational[id], data.names[id]) }
   end
   out.dex = {}
+  local Species = DS.species(g.generation)
   for _, row in ipairs(out.species) do if Species.page(row[1]) == row[1] then out.dex[#out.dex + 1] = row end end
   for id = 1, data.lastMove do out.moves[id] = { id, data.moves[id].name } end
   for _, id in ipairs(data.addedMoves) do out.moves[#out.moves + 1] = { id, data.moves[id].name } end
@@ -83,7 +84,7 @@ function D.load(S, path, raw, why, verb)
     why = "it belongs to another game"
   elseif raw then
     -- Continue does the same, so a mod that is off or back on is no surprise.
-    if game(S) and gen4(S) then require("src.core.game4.Profile").reclaim(raw) end
+    if game(S) then require("src.core.game" .. game(S).generation .. ".Profile").reclaim(raw) end
     save, why = DS.open(S.version, raw, "editing")
   end
   S.save, S.loadError, S.allowSave = save or {}, save == nil, save ~= nil
@@ -938,7 +939,7 @@ end
 local function everyMon(node, generation, visit)
   if type(node) ~= "table" then return end
   local id = node[generation == 4 and "species" or "id"]
-  if (whole(id, 1, 649) or generation == 4 and Species.stored(id)) and whole(node.level, 1, 100) and node.pid
+  if (whole(id, 1, 649) or DS.species(generation).stored(id)) and whole(node.level, 1, 100) and node.pid
       and type(node.moves or node.pp) == "table" then return visit(node) end
   for key, child in pairs(node) do
     if key ~= "hallOfFame" and key ~= "recorder" and key ~= "photos" then everyMon(child, generation, visit) end
@@ -1046,13 +1047,13 @@ function D.toggleBadge(S, index)
 end
 
 function D.dexState(S, id)
-  local key = Species.key(id)
+  local key = speciesOf(S).key(id)
   return S.save.caught[key] and "caught" or S.save.seen[key] and "seen" or "none"
 end
 
-local function owned(save, id)
+local function owned(S, save, id)
   if save.starter == id then return true end
-  for _, mon in ipairs(save.party) do if not mon.egg and Species.page(idOf(mon)) == id then return true end end
+  for _, mon in ipairs(save.party) do if not mon.egg and speciesOf(S).page(idOf(mon)) == id then return true end end
   return false
 end
 
@@ -1086,7 +1087,7 @@ local function note(S, save, id, state)
     save.caught[key] = true
     return true
   end
-  if owned(save, id) then return nil, "It is in your party, so it stays caught." end
+  if owned(S, save, id) then return nil, "It is in your party, so it stays caught." end
   if state == "none" then forget(save, key) return true end
   save.caught[key] = nil
   if save.caughtForms then save.caughtForms[key] = nil end

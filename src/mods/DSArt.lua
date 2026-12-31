@@ -66,6 +66,23 @@ function DSArt.icon(species, mon, frame, x, y, name)
   return true
 end
 
+-- The icon of a type that a mod added, in the middle of the cartridge's place.
+function DSArt.typeIcon(kind, x, y, w, h)
+  local game = DSHost.game()
+  local words = game and game.cart and game.cart.words
+  local path = words and words.typeIcons and words.typeIcons[kind]
+  local image = path and picture(game, "type", path, function(name)
+    local own = Assets.image(name)
+    if own.setFilter then own:setFilter("nearest", "nearest") end
+    return own
+  end)
+  if not image then return false end
+  local iw, ih = image:getDimensions()
+  local scale = math.min(w / iw, h / ih)
+  love.graphics.draw(image, x + (w - iw * scale) / 2, y + (h - ih * scale) / 2, 0, scale, scale)
+  return true
+end
+
 function DSArt.sprite(species, back, kind, mon, shiny)
   local game = DSHost.game()
   if not game then return end

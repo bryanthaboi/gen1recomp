@@ -1,6 +1,7 @@
 -- The Route 34 Day Care, after get_egg.c and scrcmd_daycare.c. p.daycare.mons
 -- holds up to two ordinary records, oldest first, each counting its steps.
 -- p.daycare.egg is the personality of an Egg waiting to be collected.
+local ItemList = require("src.core.game4.ItemList")
 local MoveList = require("src.core.game4.MoveList")
 local Records = require("src.core.game4.Records")
 local DSHooks=require("src.mods.DSHooks")
@@ -175,7 +176,7 @@ end
 -- An Everstone passes on its holder's nature about half of the time.
 local function personality(p,random)
   local mons,holders=p.daycare.mons,{}
-  for i=1,2 do if mons[i].item==everstone then holders[#holders+1]=mons[i] end end
+  for i=1,2 do if ItemList.base(mons[i].item)==everstone then holders[#holders+1]=mons[i] end end
   local parent=holders[#holders==2 and random(0,1)+1 or 1]
   local function roll() return random(0,65535)*65536+random(0,65535) end
   if not parent or random(0,65535)>=32767 then return roll() end
@@ -215,7 +216,7 @@ local function parents(cart,p)
   if twins[species] and floor(p.daycare.egg/32768)%2==1 then species=twins[species] end
   if species==manaphy then species=phione end
   local need=incense[species]
-  if need and mother.item~=need[1] and father.item~=need[1] then species=need[2] end
+  if need and ItemList.base(mother.item)~=need[1] and ItemList.base(father.item)~=need[1] then species=need[2] end
   if father.species==ditto and mother.gender~=1 then mother,father=father,mother end
   return species,mother,father
 end
@@ -228,11 +229,11 @@ end
 local function inheritStats(p,ivs,random)
   local mons,left=p.daycare.mons,{0,1,2,3,4,5}
   local holders={}
-  for i=1,2 do if power[mons[i].item] then holders[#holders+1]=mons[i] end end
+  for i=1,2 do if power[ItemList.base(mons[i].item)] then holders[#holders+1]=mons[i] end end
   local first=holders[#holders==2 and random(0,1)+1 or 1]
   local count=3
   if first then
-    local stat=power[first.item]
+    local stat=power[ItemList.base(first.item)]
     ivs[stat+1]=iv(first,stat)
     table.remove(left,stat+1)
     count=2
@@ -304,7 +305,7 @@ function DayCare.give(cart,p,random)
   for i=1,6 do egg.ivs[i]=random(0,31) end
   inheritStats(p,egg.ivs,random)
   if bred then inheritMoves(cart,egg,mother,father) end
-  if bred and species==pichu and (mother.item==lightBall or father.item==lightBall) then learn(egg,voltTackle) end
+  if bred and species==pichu and (ItemList.base(mother.item)==lightBall or ItemList.base(father.item)==lightBall) then learn(egg,voltTackle) end
   egg.hp,egg.maxHp=nil,nil
   Roster.prepare(cart,p)
   DayCare.forget(p)

@@ -1,6 +1,7 @@
 -- Battle Videos keep the starting teams, one seed and the player's
 -- choices, then fight the battle again. src/battle_record.c stores the
 -- client's actions in 0xC00 bytes and drops a record that overflows.
+local Species = require("src.core.game5.Species")
 local Random=require("src.core.game5.battle.Random")
 local Recording={version=1,limit=0xC00}
 local Tape={}
@@ -118,7 +119,8 @@ local function whole(n,low,high)
   return type(n)=="number" and n%1==0 and n>=low and n<=high
 end
 
--- Another version's video stays in the save but will not play.
+-- Another version's video stays in the save but will not play. So does one
+-- with a species whose mod is off.
 function Recording.valid(video,battle)
   if type(video)~="table" or not whole(video.version,1,65535) or not whole(video.seed,1,2147483646)
     or not whole(video.platform,67,73) or not whole(video.car,1,65535)
@@ -130,7 +132,7 @@ function Recording.valid(video,battle)
     if type(party)~="table" or #party<1 or #party>4 then return false end
     for i in pairs(party) do if not whole(i,1,#party) then return false end end
     for _,mon in ipairs(party) do
-      if type(mon)~="table" or battle and not battle:valid(mon) then return false end
+      if type(mon)~="table" or battle and not Species.lost(mon.id) and not battle:valid(mon) then return false end
     end
     return true
   end

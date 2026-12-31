@@ -1,5 +1,6 @@
 -- Shared field and battle inventory. Keys are decimal strings so sparse
 -- pockets retain their item IDs when serialized to JSON.
+local ItemList = require("src.core.game4.ItemList")
 local Dialogue = require("src.core.game4.Dialogue")
 local Art = require("src.core.game4.UiArt")
 local Forms = require("src.core.game4.Forms")
@@ -16,6 +17,7 @@ local ranges = {
 }
 function Inventory.pocket(id)
   if type(id) ~= "number" or id < 1 or id % 1 ~= 0 then return end
+  id = ItemList.base(id)
   for _, r in ipairs(ranges) do
     if id <= r[1] then return r[2] or nil end
   end
@@ -111,6 +113,7 @@ local pp = {[38]=10,[39]=99,[40]=10,[41]=99,[154]=10}
 local repel = {[76]=200,[77]=250,[79]=100}
 -- What a medicine is for: hp, revive and cure, or pp for one move or for all.
 function Inventory.medicine(id)
+  id = ItemList.base(id)
   return {hp=hp[id],revive=revives[id],cure=cures[id],pp=pp[id],all=id==40 or id==41}
 end
 -- TM01 to HM08 are items 328 to 427.
@@ -156,19 +159,18 @@ local function learn(cart,record,id,replace)
   return require("src.core.game4.battle.Roster").replace(cart,record,slot,id)
 end
 
-function Inventory.boostStat(id) return boosts[id] end
+function Inventory.boostStat(id) return boosts[ItemList.base(id)] end
 function Inventory.battlePocket(id)
   if Inventory.pocket(id) == 3 then return 2 end
+  id = ItemList.base(id)
   if hp[id] or pp[id] then return 1 end
   if cures[id] or revives[id] then return 3 end
   if id and id >= 55 and id <= 64 then return 4 end
 end
 
--- item_data omits the unused item IDs and the gap between HMs and key items.
 -- Also says whether the item has to stay in the Bag, as HMs and key items do.
 local function itemData(cart,id)
-  local member = id - (id > 428 and 23 or id > 134 and 22 or 0)
-  local data = cart:member("a/0/1/7",member)
+  local data = ItemList.data(cart,id)
   return data,math.floor(data:byte(9)/32)%2 == 1
 end
 
@@ -180,7 +182,8 @@ end
 
 -- A Pokémon can hold anything else but the Balls Kurt makes.
 function Inventory.holdable(cart,id)
-  if not Inventory.pocket(id) or id>=492 and id<=500 then return false end
+  local kind = ItemList.base(id)
+  if not Inventory.pocket(id) or kind>=492 and kind<=500 then return false end
   local _,stays = itemData(cart,id)
   return not stays
 end
@@ -230,7 +233,7 @@ local function opinion(cart,id,record)
 end
 function Inventory.regard(cart,p,id,record)
   local points=opinion(cart,id,record)
-  if points then battleRoster().befriend(cart,p,record,points,moods[id],"item") end
+  if points then battleRoster().befriend(cart,p,record,points,moods[ItemList.base(id)],"item") end
 end
 
 -- CalcMonExpToNextLevel and what follows from it. A fainted Pokémon gets up
@@ -292,12 +295,12 @@ end
 -- of a level or a stone one by one.
 function Inventory.use(p,id,record,cart,move)
   if Inventory.count(p,id) < 1 or (record and record.egg) then return false end
-  local used = false
+  local used, kind = false, ItemList.base(id)
   local growth = record and cart and cart.archive and Inventory.growth(cart,id)
-  if repel[id] then
+  if repel[kind] then
     if (p.repel or 0) > 0 then return false end
-    p.repel, used = repel[id], true
-  elseif id == 78 then
+    p.repel, used = repel[kind], true
+  elseif kind==78 then
     if p.escapeRope or not require("src.core.game4.field.Rope").allowed(p) then return false end
     p.escapeRope, used = true, true
   elseif not record then
@@ -323,34 +326,34 @@ function Inventory.use(p,id,record,cart,move)
     if not Inventory.canTeach(cart,id,record) then return false end
     used=learn(cart,record,Inventory.move(id),move)
     if used then battleRoster().befriend(cart,p,record,"machine") end
-  elseif cart and (id==51 or id==53) and move then
+  elseif cart and (kind==51 or kind==53) and move then
     local key=tostring(move)
     if not record.pp[key] then return false end
     local base=cart:member("a/0/1/1",move):byte(7)
     local old=record.ppUps and record.ppUps[key] or 0
     if base<5 or old>=3 then return false end
-    local up=id==53 and 3 or old+1
+    local up=kind==53 and 3 or old+1
     record.ppUps=record.ppUps or {}
     record.ppUps[key]=up
     record.pp[key]=record.pp[key]+math.floor(base*up/5)-math.floor(base*old/5)
     used=true
-  elseif revives[id] then
+  elseif revives[kind] then
     if record.hp ~= 0 then return false end
-    record.hp = math.max(1,math.floor(record.maxHp*revives[id]))
+    record.hp = math.max(1,math.floor(record.maxHp*revives[kind]))
     record.status, used = nil, true
   -- One that has fainted can still get its PP back.
-  elseif record.hp > 0 or pp[id] then
-    if hp[id] and record.hp < record.maxHp then
-      local amount = hp[id] == "quarter" and math.max(1,math.floor(record.maxHp/4)) or hp[id]
+  elseif record.hp > 0 or pp[kind] then
+    if hp[kind] and record.hp < record.maxHp then
+      local amount = hp[kind] == "quarter" and math.max(1,math.floor(record.maxHp/4)) or hp[kind]
       record.hp, used = math.min(record.maxHp,record.hp+amount), true
     end
     -- What cures poison cures bad poison.
     local status=record.status=="toxic" and "poison" or record.status
-    if status and (cures[id]=="all" or cures[id]==status) then
+    if status and (cures[kind]=="all" or cures[kind]==status) then
       record.status,record.sleep,used = nil,nil,true
     end
-    if pp[id] and cart then
-      local all = id == 40 or id == 41
+    if pp[kind] and cart then
+      local all = kind==40 or kind==41
       local keys = {}
       for key in pairs(record.pp or {}) do keys[#keys+1]=key end
       table.sort(keys,function(a,b) return tonumber(a)<tonumber(b) end)
@@ -359,7 +362,7 @@ function Inventory.use(p,id,record,cart,move)
           local base = cart:member("a/0/1/1",tonumber(key)):byte(7)
           local max = base+math.floor(base*(record.ppUps and record.ppUps[key] or 0)/5)
           if record.pp[key] < max then
-            record.pp[key], used = math.min(max,record.pp[key]+pp[id]), true
+            record.pp[key], used = math.min(max,record.pp[key]+pp[kind]), true
             if not all then break end
           end
         end
@@ -385,9 +388,10 @@ end
 function Inventory.held(record,cart)
   local id = record.item
   if Inventory.pocket(id) ~= 5 or record.hp <= 0 then return end
-  if hp[id] and record.hp*2 > record.maxHp then return end
+  local kind = ItemList.base(id)
+  if hp[kind] and record.hp*2 > record.maxHp then return end
   local move
-  if id==154 then
+  if kind==154 then
     for key,n in pairs(record.pp or {}) do
       if n==0 then move=key; break end
     end
@@ -470,6 +474,7 @@ for i,colors in ipairs({
 }) do art[327+i]=art[327+i] or {397,colors} end
 local icons = setmetatable({}, {__mode="k"})
 function Inventory.icon(cart,id)
+  id = ItemList.base(id)
   local pair = art[id]
   -- The rest come from the cartridge's own list: eight bytes for each item.
   if not pair and id >= 1 and id <= 536 then

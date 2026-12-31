@@ -1,5 +1,6 @@
 -- IRBO Dress Up uses its own front sprite attachments. An outfit belongs
 -- to one visit and never changes the party member or the player's Bag.
+local Species = require("src.core.game5.Species")
 local Binary=require("src.import.gen5.Binary")
 local Records=require("src.core.game5.activities.MusicalRecords")
 local bit=require("bit")
@@ -14,6 +15,7 @@ local function number(n,max)
 end
 
 local function block(cart,id,form)
+  id=Species.base(id)
   if form==0 then return id end
   local row=Binary.reader(cart:member("a/0/1/6",id))
   -- The same legacy form encoding accepted by battle/Data.
@@ -56,7 +58,7 @@ local function read(cart,mon,owned)
 end
 
 function Outfit.new(cart,mon,owned)
-  if type(mon)~="table" or not number(mon.id,649) or mon.id==0
+  if type(mon)~="table" or not Species.stored(mon.id)
     or mon.form~=nil and not number(mon.form,63) then return nil,invalid end
   if mon.egg then return false end
   local ok,outfit,err=pcall(read,cart,mon,owned or Records.owned())
