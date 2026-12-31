@@ -138,8 +138,9 @@ end
 
 local function nextFloor(field,p,x,y,dir)
   local d=delta[dir]
+  local probe=setmetatable({x=x,y=y},{__index=p})
   x,y=x+d[1],y+d[2]
-  if field:tile(p,x,y)=="floor" then return x,y end
+  if field:tile(probe,x,y)=="floor" then return x,y end
 end
 
 -- A slide continues only while standing on ice. Resolve each new step

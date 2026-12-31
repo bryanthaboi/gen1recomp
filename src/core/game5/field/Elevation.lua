@@ -53,6 +53,25 @@ function Elevation.rises(field,p,x,y,upper,rail)
   return Elevation.height(field,p,x,y,upper)-Elevation.height(field,p,p.x,p.y,p.upper)>0.5
 end
 
+local function floors(field,p,x,y)
+  local index=field:gridCell(p,x,y)
+  local block=index and field:block(index)
+  local ground=Elevation.height(field,p,x,y)
+  if not block or not block.upper then return ground,ground end
+  local at=block.upper+(x%block.width+y%block.height*block.width)*8
+  if block.r.u16(at+6)%2==1 then return ground,ground end
+  return ground,Elevation.height(field,p,x,y,true)
+end
+
+-- pokeblack/asm/overlay_010_02155160.s:25664
+function Elevation.steep(field,p,x,y)
+  if p.rail~=nil or p.map=="zone:97" or not field.gridCell or not p.x or not p.y
+    or math.abs(x-p.x)+math.abs(y-p.y)~=1 then return false end
+  local a,b=floors(field,p,p.x,p.y)
+  local c,d=floors(field,p,x,y)
+  return math.min(math.abs(a-c),math.abs(a-d),math.abs(b-c),math.abs(b-d))>=20
+end
+
 -- Touch the highest open surface in view that the ray reaches. The rail
 -- of a stairwell is a wall in front of the lower steps.
 function Elevation.pick(field,p,focus,at)
