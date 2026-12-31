@@ -202,12 +202,21 @@ local function encode(draft, name, id, old, new)
   end
 end
 
+-- a mod whose entry failed leaves its types without a record
+local function dropTypes(ctx)
+  local codec, rows = ctx:codec().type_chart, ctx.content and ctx.content.type_chart
+  if codec.drop and rows then codec.drop(ctx, nil, rows.ops) end
+end
+
+local function required(codec, id) return codec.needs and codec.needs(id) or codec.required end
+
 function DSContent.write(name)
   return function(target, registry)
     local ctx = context(target)
     if not ctx then return end
     local base, cart = DSContent.at(name), ctx.game.cart
     local problems = {}
+    dropTypes(ctx)
     -- a mod whose entry failed leaves its species without a record
     if ctx:codec()[name].drop then ctx:codec()[name].drop(ctx, nil, registry.ops) end
     for id in pairs(registry.ops) do
@@ -270,16 +279,17 @@ function DSContent.mutate(loader, name, mode, id, value, owner)
   local target = registry.base and registry.base()
   local ctx = context(target)
   if not ctx then DSContent.refuse("no cartridge is open") end
-  local base, codec = DSContent.at(name)(target, id), ctx:codec()[name]
   ctx.content = loader.content
+  dropTypes(ctx)
+  local base, codec = DSContent.at(name)(target, id), ctx:codec()[name]
   local fresh = mode == "register" and not base and codec.add ~= nil
   if fresh then
     expect(type(value) == "table", "expected record")
-    for _, key in ipairs(codec.needs or codec.required) do expect(value[key] ~= nil, name .. "." .. key .. " is required") end
+    for _, key in ipairs(required(codec, id)) do expect(value[key] ~= nil, name .. "." .. key .. " is required") end
     value = codec.add(ctx, id, value)
     ctx.records[name][id] = nil
     base = DSContent.at(name)(target, id)
-  elseif mode == "register" and not (codec.open and base ~= nil) then
+  elseif mode == "register" and not (codec.open and base ~= nil and not (codec.own and codec.own(id))) then
     if base then error(name .. " already registered: " .. id, 0) end
     DSContent.refuse("the cartridge has no room for new " .. name)
   end
@@ -297,7 +307,7 @@ function DSContent.mutate(loader, name, mode, id, value, owner)
     source.native = nil
   end
   if mode == "override" then
-    for _, key in ipairs(codec.required) do expect(value[key] ~= nil, name .. "." .. key .. " is required") end
+    for _, key in ipairs(required(codec, id)) do expect(value[key] ~= nil, name .. "." .. key .. " is required") end
   end
   loader:_journal(name)
   local ok, reason = pcall(registry.patchTransformed, registry, id, source, owner, function(current, change)

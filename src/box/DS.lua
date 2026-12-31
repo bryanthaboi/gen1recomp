@@ -1,6 +1,7 @@
 local GameVersion = require("src.core.GameVersion")
 local DSSave = require("src.save_convert.ds.DSSave")
 local Adapter = require("src.online.union.DSTradeAdapter")
+local TypeList = require("src.core.game4.TypeList")
 
 local DS = {}
 local games = {}
@@ -37,7 +38,7 @@ end
 function DS.stopMods()
   if not modded then return end
   require("src.mods.DSHost").close(modded.host)
-  require("src.core.game4.TypeList").reset()
+  TypeList.reset()
   require("src.core.game4.Species").reset()
   require("src.core.game4.ItemList").reset()
   DSSave.setCart(modded.cart)
@@ -449,6 +450,7 @@ function DS.describe(data, version, rec)
   end
   for _, kind in ipairs(type(d.types) == "table" and d.types or {}) do
     local name = require("src.online.xgen.Identity").canonType(kind, game.generation)
+      or game.generation == 4 and TypeList.added(kind) and TypeList.names[kind]
     if name and not seen[name] then types[#types + 1], seen[name] = name, true end
   end
   d.moves, d.types = table.concat(names, ", "), table.concat(types, " / ")

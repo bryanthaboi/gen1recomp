@@ -35,8 +35,9 @@ end
 local function versus(kind)
   local own,out=DSHooks.matchups(kind),{}
   if not own then return chart[kind] or out end
-  for i,row in ipairs(chart[kind] or {}) do
-    out[i]={row[1],own[row[1]] or row[2]}
+  for _,row in ipairs(chart[kind] or {}) do
+    local times=own[row[1]] or row[2]
+    if times~=1 then out[#out+1]={row[1],times} end
     own[row[1]]=nil
   end
   for t=0,31 do if own[t] and own[t]~=1 then out[#out+1]={t,own[t]} end end
@@ -97,7 +98,7 @@ function Estimate.against(battle,user,target,move,kind,damage,fixed)
     local seen=volatile.identified or mine==Abilities.SCRAPPY
     for _,row in ipairs(versus(kind)) do
       local t,times=row[1],row[2]
-      local skip=t==2 and (volatile.roost or times==0 and low) or t==17 and times==0 and volatile.eyed
+      local skip=t==2 and (volatile.roost or kind==4 and low) or t==17 and kind==14 and volatile.eyed
         or t==7 and seen and (kind==0 or kind==1)
       if (t==target.primary or t==target.secondary) and not skip then
         if not fixed then damage=share(damage*times*10,10) end
@@ -129,7 +130,7 @@ function Estimate.flags(battle,move,kind,mine,theirs,item,primary,secondary)
   else
     for _,row in ipairs(versus(kind)) do
       local t,times=row[1],row[2]
-      local skip=t==2 and times==0 and low or t==7 and mine==Abilities.SCRAPPY and (kind==0 or kind==1)
+      local skip=t==2 and kind==4 and low or t==7 and mine==Abilities.SCRAPPY and (kind==0 or kind==1)
       if (t==primary or t==secondary) and not skip then tell(flags,times,true) end
     end
   end

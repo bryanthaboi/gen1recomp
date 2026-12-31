@@ -465,8 +465,10 @@ Content.type_chart = DSContent.typeChart(function(number) return number end)
 local TypeList = require("src.core.game4.TypeList")
 local chart = Content.type_chart
 local pair, pairIds, matchup = chart.number, chart.ids, chart.read
-chart.needs = {}
-chart.order = { "name", "icon", "multiplier" }
+function chart.own(id) return not id:find(">", 1, true) end
+function chart.needs(id) return chart.own(id) and {} or chart.required end
+function chart.merge(out) if out.index then out.name = out.name or TypeList.names[out.index] end end
+chart.order = { "name", "category", "icon", "multiplier" }
 function chart.number(ctx, id)
   if id:find(">", 1, true) then return pair(ctx, id) end
   for _, number in ipairs(TypeList.list()) do if TypeList.names[number] == id then return 1024 + number end end
@@ -484,6 +486,7 @@ function chart.write.name(ctx, number, value)
   DSContent.expect(number >= 1024, "a matchup has no name")
   ctx:word(735, number - 1024, value)
 end
+function chart.write.category(_, number) DSContent.expect(number >= 1024, "a matchup has no category") end
 function chart.write.icon(ctx, number, value)
   DSContent.expect(number >= 1024, "a matchup has no icon")
   DSContent.picture("typeIcons")(ctx, number - 1024, value)
