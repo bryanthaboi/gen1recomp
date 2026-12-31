@@ -67,8 +67,8 @@ function Effects:bank(id)
     if core and core.tex~=e.tex then
       local tex=set.textures[core.tex]
       local child=setmetatable({tex=core.tex,core=false,frames=false,tint=false,
-        color=core.color,scale=e.scale*core.scale,repeatX=tex.mirrorX and 2 or 1,
-        repeatY=tex.mirrorY and 2 or 1},{__index=e})
+        color=core.color,scale=e.scale*core.scale,repeatX=tex.wrapX=="mirroredrepeat" and 2 or 1,
+        repeatY=tex.wrapY=="mirroredrepeat" and 2 or 1},{__index=e})
       addCloud(bank,set,i,child)
     end
   end

@@ -66,6 +66,9 @@ local shader = [[
   varying highp float haze;
   varying highp vec3 shine;
   #ifdef VERTEX
+  #if __VERSION__ >= 300
+  layout(location = 4)
+  #endif
   attribute vec4 VertexNormal;
   // The geometry engine adds its lights in 32 levels per channel.
   vec3 relight() {

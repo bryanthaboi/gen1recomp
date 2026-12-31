@@ -10,7 +10,13 @@ local format = {
 local source = [[
 varying vec4 surface;
 #ifdef VERTEX
+#if __VERSION__ >= 300
+layout(location = 4)
+#endif
 attribute vec3 SurfaceNormal;
+#if __VERSION__ >= 300
+layout(location = 5)
+#endif
 attribute float Part;
 uniform vec4 turn;
 uniform vec3 shell;
