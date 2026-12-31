@@ -811,6 +811,19 @@ the same letter raises a second event.
 | `shiny.roll` | `Mon` | `dvs`, `species`, `def`, `level` | the DV-derived boolean |
 | `gender.roll` | `Mon` | `def`, `dvs`, `ratio`, `species`, `level` | the DV-derived gender |
 | `battle.enemy_switch_or_item` | `Battle:enemyTrySwitchOrItem` | called `(battle)` | `true` when the foe spent the turn rotating or drinking |
+| `battle.trainer_ball` | `BattleState:trainerBallAllowed` (UseBallInTrainerBattle's gate) | `battle`, `screen`, `ball`, `mon`, `trainer`, `game` | `false` (the trainer blocks the ball) |
+
+`battle.trainer_ball` opens a TRAINER battle to balls. Return `true` and the
+ball is a real catch attempt at the trainer's active mon (`catch.rate`, the
+storage gate and the specialty balls apply as in the wild). A catch keeps the
+wild tail's #DEX, party / box and nickname steps, but the battle goes on:
+`pushCaught` queues `steal-resume` instead of closing the screen, and
+`Battle:stealEnemy` turns the roster slot into a 0 HP husk (no faint line, no
+exp unless `battle.catch_exp` says so) and leads into what an enemy faint
+leads to -- the next mon is sent out, or the trainer is beaten (win text,
+prize money, Pay Day) and the battle ends as a `win`. `pokemon.caught` carries
+`stolen = true` and `trainer` for such a catch. Never asked in a link battle
+or the Battle Tower; with no subscriber the ball is blocked as on the cart.
 
 `battle.enemy_switch_or_item` is the companion to the shared
 `battle.enemy_action`: that one rewrites which MOVE the foe picks, this one

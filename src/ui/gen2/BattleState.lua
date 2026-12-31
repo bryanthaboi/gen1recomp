@@ -2250,6 +2250,31 @@ function BattleState:advanceQueue()
     self:applyQueuedNickname(event)
     return self:advanceQueue()
   end
+  -- A catch out of a trainer battle (battle.trainer_ball) is over once the
+  -- #DEX, nickname and box lines are: the battle screen comes back -- the
+  -- caught mon's pic and HUD stay down -- and Battle:stealEnemy plays the
+  -- trainer's side, the next send-out or the win.
+  if event.kind == "steal-resume" then
+    self.captureFade = nil
+    self.captureScreen = nil
+    self.namingBackdrop = nil
+    self.dexPicMon = nil
+    self.enemyHudLatch = nil
+    self.ballThrow = nil
+    self.showEnemyHud = false
+    self.picHidden.enemy = true
+    self.message, self.messagePages = nil, nil
+    local battle = self.battle
+    self:pushFront(battle:stealEnemy(event.mon))
+    if battle.over and battle.outcome == "win" then
+      -- The same latch and jingle a trainer's last faint gets (see the
+      -- `faint` arm below), which a steal never emits.
+      self:stopAlarm()
+      self.lowHealthAlarmDisabled = true
+      self:playVictoryMusic()
+    end
+    return self:advanceQueue()
+  end
   if event.kind == "capture-clear" then
     if event.fade or self.captureScreen == "naming" then
       self.captureFade = 0
@@ -3614,6 +3639,29 @@ function BattleState:ballFailureText()
     math.max(1, math.min(#BALL_FAILURE_TEXT, wobble))])
 end
 
+local function refuseTrainerBall() return false end
+
+-- battle.trainer_ball: asked when a ball is used in a TRAINER battle, before
+-- UseBallInTrainerBattle.  The wrapper receives `(next, ctx)` with
+-- ctx = { battle, screen, ball, mon, trainer, game }; returning true throws
+-- the ball as a real catch attempt at the trainer's active mon (catch.rate,
+-- the storage gate and every specialty ball apply as in the wild), and a
+-- catch takes the mon from the trainer (Battle:stealEnemy): the trainer sends
+-- the next one, or is beaten.  `next(ctx)` -- or no subscriber -- keeps the
+-- vanilla block.  Never asked in a link battle or the Battle Tower.
+function BattleState:trainerBallAllowed(itemId)
+  local battle = self.battle
+  if not (battle and battle.trainer) then return false end
+  if self.link or battle.linkBattle or battle.inBattleTowerBattle then
+    return false
+  end
+  if not Runtime.wantsHook("battle.trainer_ball") then return false end
+  return Runtime.call("battle.trainer_ball", refuseTrainerBall, {
+    battle = battle, screen = self, ball = itemId, mon = battle.enemy,
+    trainer = battle.trainer, game = self.game,
+  }) == true
+end
+
 -- UseBallInTrainerBattle (item_effects.asm:2579).  Not a bare refusal: the ball
 -- is thrown with wBattleAnimParam = 0, which BattleAnim_ThrowPokeBall's
 -- `anim_if_param_equal NO_ITEM` sends to .TheTrainerBlockedTheBall, then BOTH
@@ -3689,10 +3737,17 @@ end
 -- Text_GotchaMonWasCaught, CheckCaughtMon / SetSeenAndCaughtMon, the new-entry
 -- line and NewPokedexEntry, the party add or .SendToPC, then
 -- AskGiveNicknameText.
-function BattleState:pushCaught(enemy, itemId)
+--
+-- `stolen` is a catch out of a TRAINER battle (battle.trainer_ball): the same
+-- #DEX / party / box / nickname steps, but the battle is NOT over -- every
+-- arm that would close it (capture-clear, Pay Day) queues `steal-resume`
+-- instead, which hands the trainer's side to Battle:stealEnemy.
+function BattleState:pushCaught(enemy, itemId, stolen)
   local save = self.save
-  self.battle.over = true
-  self.battle.outcome = "caught"
+  if not stolen then
+    self.battle.over = true
+    self.battle.outcome = "caught"
+  end
   -- PokeBallEffect's FRIEND_BALL arm: the caught mon's happiness is set to
   -- FRIEND_BALL_HAPPINESS (200) instead of the base 70.  That is the ball's
   -- whole effect; its catch rate is a plain ball's.  It applies on the box
@@ -3750,7 +3805,10 @@ function BattleState:pushCaught(enemy, itemId)
     Runtime.emit("pokemon.caught", {
       battle = self.battle, mon = enemy, species = enemy.species,
       isNew = not knew, ball = itemId, destination = "mod", game = self.game,
+      stolen = stolen or nil,
+      trainer = stolen and self.battle.trainer or nil,
     })
+    if stolen then return self:push({ kind = "steal-resume", mon = enemy }) end
     self:push({ kind = "capture-clear" })
     return self:pushPayDay()
   end
@@ -3798,10 +3856,14 @@ function BattleState:pushCaught(enemy, itemId)
   -- the box or the Unown dex sees the settled state.  A tutorial catch and a
   -- contest catch both returned above without ever owning the mon, which is
   -- why neither reaches this line.
+  -- `stolen` / `trainer`: set only for a catch out of a trainer battle
+  -- (battle.trainer_ball), so a listener can tell a steal from a wild catch.
   local caught = {
     battle = self.battle, mon = enemy, species = enemy.species,
     isNew = not knew, ball = itemId,
     destination = toPc and "box" or "party", game = self.game,
+    stolen = stolen or nil,
+    trainer = stolen and self.battle.trainer or nil,
   }
   local _, hooked = self:offerNickname(enemy, nil, caught)
   if not hooked then Runtime.emit("pokemon.caught", caught) end
@@ -3809,6 +3871,13 @@ function BattleState:pushCaught(enemy, itemId)
     -- ../pokecrystal/engine/items/item_effects.asm:666-678
     self:push({ kind = "message", sentToPc = enemy,
       text = self:sentToPcText(hooked or self:name(enemy)) })
+  end
+  if stolen then
+    -- The battle goes on: no capture-clear (that closes the battle screen)
+    -- and no Pay Day here (it is paid on the win arm, if the trainer runs out).
+    return self:push({ kind = "steal-resume", mon = enemy })
+  end
+  if toPc then
     -- ../pokecrystal/engine/items/item_effects.asm:680
     self:push({ kind = "capture-clear", fade = true })
   else
@@ -4249,8 +4318,14 @@ function BattleState:useItemBody(itemId)
   if pocket == "BALL" then
     -- `ld a, [wBattleMode] / dec a / jp nz, UseBallInTrainerBattle`, the very
     -- first thing PokeBallEffect does.
+    -- battle.trainer_ball lets a mod open a trainer battle to balls; vanilla
+    -- (and every link / Battle Tower fight) always takes the block.
+    local stealing = false
     if not self.battle.wild then
-      return self:throwBallAtTrainer(itemId)
+      if not self:trainerBallAllowed(itemId) then
+        return self:throwBallAtTrainer(itemId)
+      end
+      stealing = true
     end
     -- The storage gate, before the ball is spent and before the rate is
     -- computed (item_effects.asm:217-226): a full party AND a full current box
@@ -4299,7 +4374,7 @@ function BattleState:useItemBody(itemId)
     end
     self.queue = {}
     if caught then
-      self:pushCaught(enemy, itemId)
+      self:pushCaught(enemy, itemId, stealing)
     else
       -- Resolved at drain time, because which of the four lines it is depends
       -- on how far the wobble counter got inside the animation.

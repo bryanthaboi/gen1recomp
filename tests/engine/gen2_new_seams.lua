@@ -738,12 +738,45 @@ for _, name in ipairs({ "intro.boot.copyright", "intro.boot.gamefreak",
   T.eq(Runtime.wants(name), false,
     "every case unsubscribed: " .. name)
 end
+-- ------- battle.trainer_ball
+-- UseBallInTrainerBattle's gate.  The steal tail itself is driven in
+-- tests/gen2_trainer_ball_steal_test.lua; this is the seam's contract.
+do
+  love = love or require("tests.love_stub")
+  local BattleUI = require("src.ui.gen2.BattleState")
+  local trainer, foe = { name = "FALKNER" }, { species = "SEEDMON" }
+  local screen = setmetatable({
+    battle = { wild = false, trainer = trainer, enemy = foe },
+  }, { __index = BattleUI })
+  T.eq(screen:trainerBallAllowed("POKE_BALL"), false,
+    "battle.trainer_ball: with no subscriber the trainer blocks the ball")
+  local seen
+  withHook("battle.trainer_ball", function(nextFn, ctx)
+    seen = ctx
+    T.eq(nextFn(ctx), false, "battle.trainer_ball's vanilla answer is false")
+    return true
+  end, function()
+    T.eq(screen:trainerBallAllowed("GREAT_BALL"), true,
+      "battle.trainer_ball can open a trainer battle to balls")
+  end)
+  T.eq(seen and seen.ball, "GREAT_BALL", "battle.trainer_ball ctx.ball")
+  T.eq(seen and seen.mon, foe, "battle.trainer_ball ctx.mon is the active foe")
+  T.eq(seen and seen.trainer, trainer, "battle.trainer_ball ctx.trainer")
+  T.eq(seen and seen.screen, screen, "battle.trainer_ball ctx.screen")
+  local link = setmetatable({
+    battle = { wild = false, trainer = trainer, enemy = foe, linkBattle = true },
+  }, { __index = BattleUI })
+  withHook("battle.trainer_ball", function() return true end, function()
+    T.eq(link:trainerBallAllowed("POKE_BALL"), false,
+      "battle.trainer_ball is never asked in a link battle")
+  end)
+end
 -- Hooks:wrap's remover empties the chain but leaves the (empty) table, the
 -- same residue gate_events.lua documents for the event bus, so the check is on
 -- the chain's contents rather than on wantsHook.
 for _, name in ipairs({ "held_item.trigger", "breeding.compatibility",
                         "phone.contact_list", "shiny.roll", "gender.roll",
-                        "battle.enemy_switch_or_item" }) do
+                        "battle.enemy_switch_or_item", "battle.trainer_ball" }) do
   T.eq(#(hooks.chains[name] or {}), 0, "every hook case unwrapped: " .. name)
 end
 

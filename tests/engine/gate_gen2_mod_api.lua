@@ -595,6 +595,10 @@ local GEN2_ONLY_HOOKS = {
   -- at all (src/battle/TrainerAI.lua picks a move and nothing else), so there
   -- is no Gen 1 site to share the name with.
   "battle.enemy_switch_or_item",
+  -- UseBallInTrainerBattle's gate (src/ui/gen2/BattleState.lua
+  -- trainerBallAllowed).  Gold only for now: Red's throwBall has its own
+  -- block and would need its own steal tail.
+  "battle.trainer_ball",
 }
 
 local sourceCache = {}
