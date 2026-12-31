@@ -3,6 +3,7 @@
 -- not out. Flags say how a type fares: super, weak (not very effective), none
 -- (no effect), and lifted, risen and wonder for what Levitate, Magnet Rise
 -- and Wonder Guard keep off. (trainer_ai.c, battle_util.c)
+local DSHooks = require("src.mods.DSHooks")
 local Abilities = require("src.core.game4.battle.Abilities")
 local Damage = require("src.core.game4.battle.Damage")
 local Data = require("src.core.game4.battle.Data")
@@ -28,6 +29,19 @@ for kind,list in pairs(order) do
   for i,t in ipairs(list) do
     chart[kind][i]={t,Types.multiplier(kind,{primary=t,secondary=t,volatile={},ability=0})}
   end
+end
+
+-- With the matchups that mods changed.
+local function versus(kind)
+  local own,out=DSHooks.matchups(kind),{}
+  if not own then return chart[kind] or out end
+  for _,row in ipairs(chart[kind] or {}) do
+    local times=own[row[1]] or row[2]
+    if times~=1 then out[#out+1]={row[1],times} end
+    own[row[1]]=nil
+  end
+  for t=0,31 do if own[t] and own[t]~=1 then out[#out+1]={t,own[t]} end end
+  return out
 end
 
 local records=setmetatable({},{__mode="k"})
@@ -82,9 +96,9 @@ function Estimate.against(battle,user,target,move,kind,damage,fixed)
   elseif kind==4 and volatile.risen and not low then flags.risen=true
   else
     local seen=volatile.identified or mine==Abilities.SCRAPPY
-    for _,row in ipairs(chart[kind] or {}) do
+    for _,row in ipairs(versus(kind)) do
       local t,times=row[1],row[2]
-      local skip=t==2 and (volatile.roost or times==0 and low) or t==17 and times==0 and volatile.eyed
+      local skip=t==2 and (volatile.roost or kind==4 and low) or t==17 and kind==14 and volatile.eyed
         or t==7 and seen and (kind==0 or kind==1)
       if (t==target.primary or t==target.secondary) and not skip then
         if not fixed then damage=share(damage*times*10,10) end
@@ -114,9 +128,9 @@ function Estimate.flags(battle,move,kind,mine,theirs,item,primary,secondary)
   local low=(battle.field.gravity or 0)>0 or item==IRON_BALL
   if kind==4 and theirs==Abilities.LEVITATE and not low then flags.none=true
   else
-    for _,row in ipairs(chart[kind] or {}) do
+    for _,row in ipairs(versus(kind)) do
       local t,times=row[1],row[2]
-      local skip=t==2 and times==0 and low or t==7 and mine==Abilities.SCRAPPY and (kind==0 or kind==1)
+      local skip=t==2 and kind==4 and low or t==7 and mine==Abilities.SCRAPPY and (kind==0 or kind==1)
       if (t==primary or t==secondary) and not skip then tell(flags,times,true) end
     end
   end
@@ -128,7 +142,7 @@ end
 -- 40 for a type that is as good as any other (CalculateTypeEffectiveness).
 function Estimate.typed(kind,primary,secondary)
   local value=40
-  for _,row in ipairs(chart[kind] or {}) do
+  for _,row in ipairs(versus(kind)) do
     if row[1]==primary or row[1]==secondary then value=floor(value*row[2]) end
   end
   return value

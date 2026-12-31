@@ -61,7 +61,7 @@ function DSAudio.cry(audio, species)
   elseif record and record.base then
     species = require("src.mods.DSRecords").number(record.base, "species", game.mods.generation, game.data) or species
   end
-  return audio.archive:cry(require("src.core.game4.Species").base(species))
+  return audio.archive:cry(require("src.core.game" .. (game and game.mods.generation or 4) .. ".Species").base(species))
 end
 
 local function battle(game)

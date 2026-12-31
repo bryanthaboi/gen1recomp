@@ -1,5 +1,6 @@
 -- Read Black's personal, growth, learnset, move, trainer and encounter tables.
 -- Only changing party data is saved. The rest always comes from the cartridge.
+local Species = require("src.core.game5.Species")
 local Pokerus=require("src.core.game5.Pokerus")
 local DSHooks=require("src.mods.DSHooks")
 local Binary = require("src.import.gen5.Binary")
@@ -126,7 +127,7 @@ local function addMove(data,mon,id)
 end
 
 function Data:mon(id,level,iv,form,pid)
-  assert(integer(id,1,649) and integer(level,1,100),"Invalid battle species or level")
+  assert(Species.known(id) and integer(level,1,100),"Invalid battle species or level")
   local species = self:personal(id,form)
   local mon={id=id,form=form,level=level,exp=species.exp[level],iv=iv,moves={},friendship=species.friendship,
     metLevel=level}
@@ -303,7 +304,7 @@ function Data:wild(roll,area,method,season)
 end
 
 function Data:valid(mon)
-  if type(mon)~="table" or not integer(mon.id,1,649)
+  if type(mon)~="table" or not Species.known(mon.id)
     or mon.form~=nil and not integer(mon.form,0,63)
     or mon.ball~=nil and not integer(mon.ball,1,25)
     or not Pokerus.valid(mon.pokerus)

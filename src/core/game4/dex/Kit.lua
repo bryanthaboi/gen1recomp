@@ -8,6 +8,7 @@ local Animation = require("src.import.gen5.Animation")
 local Art = require("src.core.game4.UiArt")
 local Forms = require("src.core.game4.Forms")
 local Portrait = require("src.core.game4.battle.Portrait")
+local DSArt = require("src.mods.DSArt")
 local Kit = {}
 Kit.__index = Kit
 local icons, fonts = "a/0/2/0", "a/0/1/6"
@@ -161,7 +162,7 @@ end
 function Kit:typeIcon(kind,x,y)
   local files={[0]=36,42,50,46,44,41,47,43,45,36,37,39,38,40,51,49,52,48}
   local palettes={[0]=0,2,0,3,1,1,3,2,0,0,2,2,1,1,1,0,2,3}
-  if not files[kind] then return end
+  if not files[kind] then DSArt.typeIcon(kind,x-24,y-8,48,16) return end
   local key="type"..kind
   if not self.cells[key] then self.cells[key]=Art.cell(self.cart,self.path,files[kind],33,0,35,palettes[kind],2) end
   self.cells[key](x,y)

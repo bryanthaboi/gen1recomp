@@ -23,6 +23,7 @@ REFUSE[4] = function(self, ref, mon)
   local p = self.game.player
   local Ribbons = require("src.core.game4.summary.Ribbons")
   if mon.egg then return "egg" end
+  if require("src.core.game4.Species").added(mon.species) then return "species" end
   if ref.where == "party" then
     local ready = false
     for i, other in ipairs(p.party) do ready = ready or i ~= ref.index and not other.egg and (other.hp or 0) > 0 end
@@ -41,6 +42,7 @@ end
 
 REFUSE[5] = function(self, ref, mon)
   if mon.egg then return "egg" end
+  if require("src.core.game5.Species").added(mon.id) then return "species" end
   if ref.where == "party" and require("src.core.game5.Storage").kept(self.game.player, ref.index) then return "last" end
 end
 

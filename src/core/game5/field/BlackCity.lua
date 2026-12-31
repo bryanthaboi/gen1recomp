@@ -2,6 +2,7 @@
 -- residents. The RD blocks of a/0/0/8 hold the ground and walls. Overlay 21
 -- +0xbe28 picks a building for every 8x8 cell of the 64x64 map from
 -- a/1/5/4 and copies its tiles and model placement from a/1/5/6.
+local Species = require("src.core.game5.Species")
 local Binary=require("src.import.gen5.Binary")
 local BlackCity={}
 local floor=math.floor
@@ -388,7 +389,7 @@ function BlackCity.valid(city,version)
     if city.forest~=true or (version or city.finds~=nil) and type(city.finds)~="table" then return false end
     if city.species==nil then
       if type(city.residents)~="table" or next(city.residents) then return false end
-    elseif not integer(city.species,1,649) then return false end
+    elseif not Species.stored(city.species) then return false end
     for i,find in pairs(city.finds or {}) do
       if not integer(i,1,capacity) or not integer(find,7051,7080) then return false end
     end

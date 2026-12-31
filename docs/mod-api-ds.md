@@ -163,18 +163,33 @@ mod.content.items:patch("POTION", { price = 100 })
 
 - A new name changes what the player reads. The ID stays the same.
 - The cartridge has a fixed number of records, so `register` for a new ID and
-  `remove` return `nil` and a reason, except for [new species](#new-species-in-heartgold)
-  in HeartGold. So does a value the cartridge has no place for, such as a move
+  `remove` return `nil` and a reason, except for [new species](#new-species)
+  and, in HeartGold, new moves, items and types. So does a value the cartridge has no place for, such as a move
   effect it doesn't know.
 - `effect` takes the IDs of Gen 1 to 3. Effects that are new since then read as
   `native:4:<number>` or `native:5:<number>` and can be given to other moves.
 - `tmhm` lists moves that a machine teaches. The machines themselves are fixed.
-- `dexEntry` has `kind`, `height` and `weight`, and in HeartGold `text`.
-  HeartGold can change only `kind` and `text`, Black only `height` and `weight`.
+- `dexEntry` has `kind`, `text`, `height` and `weight`. HeartGold can change only
+  `kind` and `text`.
 - Black counts prices in tens. HeartGold also has `tossable` for items.
 - Changes to a species apply to its first form.
 - A save keeps working when such a mod is added or removed. HP, PP and
   experience are brought into the range of the species and moves as they are now.
+
+### New types in HeartGold
+
+```lua
+mod.content.type_chart:register("FAIRY", { name = "FAIRY", index = 18, icon = "mods/my_mod/fairy.png" })
+mod.content.type_chart:register("FAIRY>DRAGON", { multiplier = 20 })
+mod.content.pokemon:patch("CLEFAIRY", { types = { "FAIRY" } })
+```
+
+- `name` is the ID and `index` the next free number of 18 to 31 if left out.
+  Saves have neither. Register the type before its matchups and before a
+  Pokémon or a move has it. A matchup nobody registers is neutral.
+- `icon` is a picture of 32 x 16. Without one the type has the icon of `???`,
+  and none in the Pokédex.
+- `category` is allowed, as on Gen 3, and does nothing. Moves have their own.
 
 ### New moves in HeartGold
 
@@ -191,9 +206,9 @@ mod.content.moves:register("MOD_KICK", {
 - Species learn it through `learnset`, `level1Moves` and `eggMoves`.
 - Without the mod a Pokémon loses the move on CONTINUE, as on Gen 1 to 3.
 
-### New species in HeartGold
+### New species
 
-HeartGold and SoulSilver can take new species.
+All four games can take new species.
 
 ```lua
 mod.content.pokemon:register("SPROUT", {
@@ -207,16 +222,36 @@ mod.content.pokemon:register("SPROUT", {
 
 - `base` is a species of the cartridge. It gives the picture, cry, icon and
   follower, and every field the record leaves out.
-- `index` is the number in saves, 552 to 9999. Pick it once and never change it.
+- `index` is the number in saves, 552 to 9999 in HeartGold and 712 to 2047 in Black.
+  Pick it once and never change it.
   `dex` is the number in the Pokédex. A regional form with its base's `dex` shares
   that page and counts once.
 - To evolve into another new species, register both, then `patch` `evolutions`.
 - `abilities`, `friendship` and `eggGroups` take the cartridge's numbers, on its own
-  species too.
+  species too. Black has a third, hidden ability.
+- An Egg has the first stage of its parent's evolutions.
 - The save has them like any other Pokémon. Without the mod they wait in
   `save.orphaned` and go to the Boxes when it is back.
 
 The save editor loads mods as well. There `mod.game` has no world and no player.
+
+### New items in HeartGold
+
+```lua
+mod.content.items:register("MOD_STONE", {
+  base = "SUN_STONE", index = 900, name = "Mod Stone",
+  description = "A stone with a faint glow.", price = 3000,
+})
+```
+
+- `base` is an item of the cartridge. It gives the pocket, the picture and what
+  the item does. It can't be a machine or Mail. The `effect` of an
+  [item effect](#balls-item-effects-and-evolution-methods) replaces its use.
+- `index` is the number in saves, 537 to 9999. Pick it once and never change it.
+- Evolutions with `item` and `balls` take one. It doesn't evolve what its base evolves.
+- Without the mod the items wait in the save's `orphaned.items`, as on Gen 1 to
+  3, and return to the Bag with the mod. A Pokémon caught in one of its Balls
+  is in the base Ball.
 
 ### Trainers and wild encounters
 

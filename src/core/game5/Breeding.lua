@@ -1,5 +1,6 @@
 -- Day Care eggs. Overlay 21 +0x3b7ec compares two parents, +0x3b95c rolls
 -- for an egg on each step and +0x3b9f4 builds the egg.
+local Species=require("src.core.game5.Species")
 local Binary=require("src.import.gen5.Binary")
 local Inventory=require("src.core.game5.Inventory")
 local Party=require("src.core.game5.Party")
@@ -54,10 +55,13 @@ end
 
 local function species(data,a,b)
   local lead=b.id==Breeding.ditto and a or b
-  local id=Binary.reader(data.cart:member("a/0/2/0",lead.id)).u16(0)
-  if lead.id==29 or lead.id>=32 and lead.id<=34 then id=chance(2)==0 and 29 or 32
-  elseif lead.id==313 or lead.id==314 then id=313+chance(2)
-  elseif lead.id==490 then id=489 end
+  local first=lead.id
+  if Species.added(first) then first=require("src.core.ds.FirstStage")(data.cart,"a/0/1/9",first,Species.list(),Species.LAST) end
+  local id=first
+  if not Species.added(id) then id=Binary.reader(data.cart:member("a/0/2/0",id)).u16(0) end
+  if first==29 or first>=32 and first<=34 then id=chance(2)==0 and 29 or 32
+  elseif first==313 or first==314 then id=313+chance(2)
+  elseif first==490 then id=489 end
   for _,row in ipairs(incense) do
     if id==row[1] and a.item~=row[2] and b.item~=row[2] then id=row[3] break end
   end

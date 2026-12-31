@@ -1,3 +1,4 @@
+local Species = require("src.core.game5.Species")
 local Text = require("src.save_convert.ds.Text")
 local BlackPhoto = {}
 
@@ -56,6 +57,8 @@ end
 
 function BlackPhoto.write(v, photo, ctx)
   if not photo then return end
+  -- The cartridge has no species that a mod added.
+  for _, actor in ipairs(photo.cast) do if actor.id > Species.LAST then return end end
   local old = BlackPhoto.read(v, ctx)
   if old and ctx.alike(plain(old), plain(photo)) then return end
   v:fill(0, TITLE + LETTERS * 2)

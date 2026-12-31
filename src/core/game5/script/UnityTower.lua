@@ -1,6 +1,7 @@
 -- Members 74, 296 and 298. Match a recorded Union Room trade to a
 -- local Geonet card. No location data is sent to the trade partner.
 local Geonet=require("src.core.game5.script.Geonet")
+local Species = require("src.core.game5.Species")
 local Tower={}
 
 local function number(n,lo,hi)
@@ -18,7 +19,7 @@ function Tower.valid(text,t)
       if not number(j,1,5) or type(guest)~="table" or not Geonet.valid(text,guest)
         or type(guest.name)~="string" or #guest.name>64 or not number(guest.id,0,4294967295)
         or not number(guest.hobby,0,8) or not number(guest.style,0,4)
-        or not number(guest.sent,1,649) or not number(guest.received,1,649)
+        or not Species.stored(guest.sent) or not Species.stored(guest.received)
         or not number(guest.places,0,130) or type(guest.girl)~="boolean"
         or guest.met~=nil and guest.met~=true then return false end
       count=count+1

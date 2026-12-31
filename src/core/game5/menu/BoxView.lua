@@ -1,5 +1,6 @@
 -- The PC Box's two screens, overlay 170. a/1/1/6 holds its art and text
 -- banks 9 and 10 its words.
+local Species = require("src.core.game5.Species")
 local Art=require("src.core.game4.UiArt")
 local Animation=require("src.import.gen5.Animation")
 local Binary=require("src.import.gen5.Binary")
@@ -136,8 +137,8 @@ local function typeIcon(a,kind,x,y) a.cell(common,34+kind,61,0,33,x,y,nil,typeBa
 local function details(g,a,mon)
   local text=g.text
   if not mon.egg then
-    local n=mon.id
-    if g.player.nationalDex~=true then n=Binary.reader(g.cart:member("a/0/1/6",668)).u16(2*n) end
+    local n=Species.national(mon.id)
+    if g.player.nationalDex~=true then n=Species.unova(g.cart,mon.id) end
     put(g,text:get(9,108)..(n==999 and text:get(9,106) or ("%03d"):format(n)),8,32,ink)
     put(g,text:get(70,mon.id),8,48,ink)
     local species=g.battle.data:personal(mon.id,mon.form)

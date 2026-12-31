@@ -224,7 +224,7 @@ local function gift(g)
   p.party[1] = Identity.gift(g.battle,p,given.species,given.level)
   Identity.met(g,p,p.party[1])
   p.party[1].nickname=given.nickname
-  p.seen[tostring(given.species)] = true
+  p.seen[require("src.core.game5.Species").key(given.species)] = true
   g:scene("field")
   Scenes.reveal(g,16,true)
   g.audio:fanfare(1304)

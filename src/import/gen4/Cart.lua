@@ -7,6 +7,7 @@ local Tables = require("src.import.gen4.Tables")
 local TrainerAI = require("src.import.gen4.TrainerAI")
 local GameVersion = require("src.core.GameVersion")
 local Species = require("src.core.game4.Species")
+local ItemList = require("src.core.game4.ItemList")
 local MoveList = require("src.core.game4.MoveList")
 local Cart = {}
 Cart.__index = Cart
@@ -171,7 +172,10 @@ function Cart:tutorBit(species, bit)
 end
 
 function Cart:baby(species)
-  if Species.added(species) then return species end
+  if Species.added(species) then
+    species = require("src.core.ds.FirstStage")(self, "a/0/3/4", species, Species.list(self), Species.LAST)
+    if Species.added(species) then return species end
+  end
   local low, high = self.read(Cart.babies):byte(species*2+1, species*2+2)
   return low+high*256
 end
@@ -268,7 +272,7 @@ end
 
 function Cart:member(path, index)
   local edited = self.edits and self.edits[path]
-  return edited and edited[index] or self:archive(path).member(MoveList.member(path, Species.member(path, index)))
+  return edited and edited[index] or self:archive(path).member(ItemList.member(path, MoveList.member(path, Species.member(path, index))))
 end
 
 return Cart

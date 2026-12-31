@@ -3025,7 +3025,8 @@ R.screens = {
 -- matchups and types from the op order.
 R.type_chart = {
   semantics = "record", target = "type_chart",
-  dsFields = { multiplier = f.int(0) }, dsValue = false, dsWrite = DSContent.write("type_chart"),
+  dsFields = { multiplier = f.opt(f.int(0)), name = f.opt(f.str), index = f.opt(f.int(0)),
+    category = f.opt(f.enum{ "physical", "special" }), icon = f.opt(f.str) }, dsValue = false, dsWrite = DSContent.write("type_chart"),
   dsBaseAt = DSContent.at("type_chart"), dsBaseIds = DSContent.ids("type_chart"),
   value = f.union{
     f.rec{ multiplier = f.int(0) },

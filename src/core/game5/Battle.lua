@@ -714,7 +714,7 @@ local function captureSlot(p)
 end
 
 function Battle:owned(id)
-  if self.p.caught and self.p.caught[tostring(id)] then return true end
+  if self.p.caught and self.p.caught[require("src.core.game5.Species").key(id)] then return true end
   for _,mon in ipairs(self.p.party) do if mon.id==id then return true end end
   return false
 end

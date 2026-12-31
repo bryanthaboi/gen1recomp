@@ -1,3 +1,4 @@
+local Species = require("src.core.game5.Species")
 local Archive = require("src.core.game5.audio.Archive")
 local Sequence = require("src.core.game5.audio.Sequence")
 local Maps = require("src.core.game4.Maps")
@@ -404,7 +405,7 @@ end
 
 function Audio:cry(species, pattern)
   if not self.archive or self.paused or self.sfxGain == 0 or type(species) ~= "number"
-      or species < 1 or species > (self.maxSpecies or 493) or species % 1 ~= 0 then return false end
+      or species < 1 or species > (self.maxSpecies or 493) and not Species.added(species) or species % 1 ~= 0 then return false end
   if pattern == true or pattern == "faint" then pattern = 5
   elseif pattern == "weak" then pattern = 11 end
   local pitch = pattern == 9 and 26624 / 32768 or 2 ^ ((cryPitch[pattern] or 0) / 768)

@@ -6,6 +6,7 @@
 -- off, which is back after the battle, and battle.spent what was used up last
 -- at each place, for Recycle. Whoever finds something after losing its own has
 -- it in mon.volatile.stray, and only until it leaves.
+local ItemList = require("src.core.game4.ItemList")
 local Abilities = require("src.core.game4.battle.Abilities")
 local Inventory = require("src.core.game4.Inventory")
 local DSHooks = require("src.mods.DSHooks")
@@ -35,7 +36,7 @@ end
 -- what Fling and Natural Gift make of it.
 function Holding.data(cart,id)
   if not cart or not id then return nil end
-  local data=cart:member("a/0/1/7",id-(id>428 and 23 or id>134 and 22 or 0))
+  local data=ItemList.data(cart,id)
   return {effect=data:byte(3),amount=data:byte(4),eaten=data:byte(5),flung=data:byte(6),
     fling=data:byte(7),gift=data:byte(8),type=data:byte(9)%32}
 end

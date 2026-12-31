@@ -2,6 +2,7 @@
 -- stays on screen for it: HP fills up one by one, a new level has its numbers
 -- and moves, a machine its questions. It runs over a party menu, as its
 -- party.errand. Then the evolution scene may play, and the Bag comes back.
+local ItemList = require("src.core.game4.ItemList")
 local Evolution = require("src.core.game4.Evolution")
 local ForgetMove = require("src.core.game4.ForgetMove")
 local Inventory = require("src.core.game4.Inventory")
@@ -152,7 +153,7 @@ local function train(self)
   if not stat then return say(self, 102) end
   show(self)
   local words = {named(self), self.text:message(443, stat - 1)}
-  if self.id <= 52 then
+  if ItemList.base(self.id) <= 52 then
     self:effect(heals)
     return say(self, 76, words)
   end
@@ -162,7 +163,7 @@ end
 
 -- Which move gets PP. nil after QUIT, when another Pokémon can be chosen.
 local function choose(self)
-  local party, buttons = self.party, {text=(self.id == 51 or self.id == 53) and 42 or 41}
+  local party, buttons = self.party, {text=(ItemList.base(self.id) == 51 or ItemList.base(self.id) == 53) and 42 or 41}
   for i, id in ipairs(self.record.moves) do buttons[i] = {128, 32*i - 16, 128, 32, 144 + i, field={move=id}} end
   buttons[#buttons+1] = quit
   party.buttons, party.choice = buttons, 1
@@ -189,7 +190,7 @@ local function points(self)
   if not id then return "again" end
   if not use(self, id) then return say(self, 102) end
   self:effect(heals)
-  if self.id == 51 or self.id == 53 then return say(self, 73, {move(self, id)}) end
+  if ItemList.base(self.id) == 51 or ItemList.base(self.id) == 53 then return say(self, 73, {move(self, id)}) end
   say(self, 70)
 end
 
@@ -242,7 +243,7 @@ local function wake(self)
       self.message = nil
     end
   end
-  if some then Inventory.remove(p, ash)
+  if some then Inventory.remove(p, self.id)
   else
     party.cursor = 1
     say(self, 102)
@@ -267,8 +268,9 @@ end
 
 function Treat:run()
   if DSMechanics.itemEffect(self.id) then return own(self) end
-  if self.id == ash then return wake(self) end
-  if self.id == 38 or self.id == 39 or self.id == 154 or self.id == 51 or self.id == 53 then return points(self) end
+  if ItemList.base(self.id) == ash then return wake(self) end
+  local base = ItemList.base(self.id)
+  if base == 38 or base == 39 or base == 154 or base == 51 or base == 53 then return points(self) end
   if Inventory.move(self.id) then return machine(self) end
   local kind = Inventory.growth(self.cart, self.id)
   return (kind == "candy" and candy or kind == "stone" and stone or kind == "train" and train or medicine)(self)
@@ -285,13 +287,13 @@ local function evolve(game, scene, done)
 end
 
 -- Whether an item goes to work without a question who gets it.
-function Treat.alone(id) return id == ash and not DSMechanics.itemEffect(id) end
+function Treat.alone(id) return ItemList.base(id) == ash and not DSMechanics.itemEffect(id) end
 
 -- Starts on the Pokémon under the cursor. close puts the party away, and done
 -- follows when all is over. Returns false for an Egg, which gets nothing.
 function Treat.start(party, id, close, done)
   local record = party.player.party[party.cursor]
-  if id ~= ash and record.egg then
+  if ItemList.base(id) ~= ash and record.egg then
     Sound.effect(party, refused)
     return false
   end

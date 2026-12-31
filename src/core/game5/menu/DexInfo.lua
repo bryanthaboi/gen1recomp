@@ -1,4 +1,5 @@
 -- The INFO page, overlay 208 0x021bea04, and its panel, overlay 206.
+local Species = require("src.core.game5.Species")
 local Art=require("src.core.game4.UiArt")
 local Binary=require("src.import.gen5.Binary")
 local Records=require("src.core.game5.menu.Records")
@@ -67,7 +68,7 @@ end
 -- The shape of a Pokémon can change its height, weight and types. The chain
 -- of a/0/9/8 leads from a species to the text of each form.
 local function metric(g,id,form)
-  if form==0 then return id end
+  if form==0 or id>Species.LAST then return id end
   g.dexForms=g.dexForms or Binary.reader(Art.member(g.cart,"a/0/9/8",0))
   local at=id
   for _=1,form do
@@ -139,8 +140,8 @@ function Info.panel(g,a,id,y,language)
   local put=require("src.core.game5.menu.DexDetail").put
   a.screen(25,40,9,0,y)
   if caught then ball(g,a,y) end
-  local number=id
-  if not p.nationalDex then number=Binary.reader(g.cart:member("a/0/1/6",668)).u16(2*id) end
+  local number=Species.national(id)
+  if not p.nationalDex then number=Species.unova(g.cart,id) end
   local bank=language and language.bank
   number=number==999 and text:get(234,194) or ("%03d"):format(number)
   -- 0x021bacb0 writes the number in wide digits in Japanese.
@@ -160,7 +161,7 @@ function Info.panel(g,a,id,y,language)
     kind(g,a,language,species.kind,168,y+84)
     if species.secondary~=species.kind then kind(g,a,language,species.secondary,208,y+84) end
     local own=id==487 and form==1 and 0 or id==492 and form==1 and 1
-    a.cell(own and "a/2/3/3" or "a/1/6/7",own or id+5,2,0,0,120,y+88,nil,4)
+    a.cell(own and "a/2/3/3" or "a/1/6/7",own or Species.base(id)+5,2,0,0,120,y+88,nil,4)
   end
   Info.sprite(g,Info.mon(g,id,form,look),50,y+72)
 end

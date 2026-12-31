@@ -1,4 +1,5 @@
 -- The Continue card, report, Trainer Card and Pokédex share these totals.
+local Species = require("src.core.game5.Species")
 local Records = {}
 
 function Records.count(flags)
@@ -15,7 +16,7 @@ function Records.caught(p)
     if known then caught[tonumber(id)] = true end
   end
   -- Older profiles only recorded the current party.
-  for _,mon in ipairs(p.party) do caught[mon.id] = true end
+  for _,mon in ipairs(p.party) do caught[Species.page(mon.id)] = true end
   return caught
 end
 

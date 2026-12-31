@@ -1,5 +1,6 @@
 -- Only scalar data, move IDs and PP cross the save boundary. Reconstruct
 -- combat stats and learnsets from the cartridge when a member is sent out.
+local ItemList = require("src.core.game4.ItemList")
 local Species = require("src.core.game4.Species")
 local Records = require("src.core.game4.Records")
 local Binary = require("src.import.gen5.Binary")
@@ -277,7 +278,7 @@ function Roster.befriend(cart,p,record,event,mood,why)
     if record.ball==11 then points=points+1 end -- Luxury Ball
     local map=p and Maps[p.map]
     if record.eggLocation and map and record.eggLocation==map.section then points=points+1 end
-    if record.item==218 then points=floor(points*150/100) end -- Soothe Bell
+    if ItemList.base(record.item)==218 then points=floor(points*150/100) end -- Soothe Bell
   end
   record.friendship=max(0,min(255,now+points))
   if mood then record.mood=max(-127,min(127,(record.mood or 0)+mood)) end
@@ -297,9 +298,9 @@ function Roster.train(cart,record,species)
   for i=1,6 do
     if total>=510 then break end
     local gain=floor(yield/4^(i-1))%4
-    if trains[record.item]==i then gain=gain+4 end
+    if trains[ItemList.base(record.item)]==i then gain=gain+4 end
     if Pokerus.had(record) then gain=gain*2 end
-    if record.item==215 then gain=gain*2 end -- Macho Brace
+    if ItemList.base(record.item)==215 then gain=gain*2 end -- Macho Brace
     gain=min(gain,510-total,255-evs[i])
     if gain>0 then evs[i],total,grew=evs[i]+gain,total+gain,true end
   end

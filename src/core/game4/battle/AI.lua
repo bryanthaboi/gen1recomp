@@ -6,6 +6,7 @@
 -- mon.volatile.seen, what the computer has seen of a Pokémon since it came in:
 -- moves (numbers, in the order it saw them), ability, item, previous (the last
 -- move, if it worked), hit and by (the move that last hit it, and whose).
+local ItemList = require("src.core.game4.ItemList")
 local Abilities = require("src.core.game4.battle.Abilities")
 local Estimate = require("src.core.game4.battle.Estimate")
 local Holding = require("src.core.game4.battle.Holding")
@@ -426,7 +427,7 @@ local raises={{"attack",16,true},{"defense",17},{"specialAttack",17,true},{"spec
 -- and by how much, and guard is Guard Spec. Only the first one counts, so a
 -- Full Heal is only ever used on someone asleep.
 function AI.remedy(cart,id)
-  local data=cart:member("a/0/1/7",id-(id>428 and 23 or id>134 and 22 or 0))
+  local data=ItemList.data(cart,id)
   if floor(data:byte(20)/4)%2==1 then return {heals=data:byte(28)} end
   for _,row in ipairs(cured) do
     if floor(data:byte(15)/row[2])%2==1 then return {cures=row[1],message=row[3]} end

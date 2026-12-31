@@ -82,6 +82,7 @@ local mon=Roster.mon(game.cart,{species=901,level=10,pid=2})
 T.eq(mon.name,"Sprout","its name in battle")
 T.eq(#mon.moves,2,"its moves")
 T.eq((require("src.core.game4.Evolution").target(game.cart,{},{species=901,level=17,moves={33}})),902,"it evolves")
+T.eq(game.cart:baby(902).." "..game.cart:baby(1524),"901 1524","an Egg hatches the first stage")
 T.eq(Roster.mon(game.cart,{species=152,level=10,pid=2}).name,Roster.mon(cart,{species=152,level=10,pid=2}).name,"its base stays")
 
 -- ------- forms share the page of their base

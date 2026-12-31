@@ -1,6 +1,7 @@
 -- The two key items that work from the field without opening the Bag
 -- (field_use_item.c, bag.c). They are in p.registered by item number, and the
 -- second moves up when the first is taken away.
+local ItemList = require("src.core.game4.ItemList")
 local Profile = require("src.core.game4.Profile")
 local Inventory = require("src.core.game4.Inventory")
 local Travel = require("src.core.game4.field.Travel")
@@ -17,7 +18,7 @@ end
 
 -- Whether an item can have a button at all: bit 6 of the flags at byte 8.
 function Registered.can(cart,id)
-  return id>428 and Inventory.pocket(id)==8 and math.floor(cart:member("a/0/1/7",id-23):byte(9)/64)%2==1
+  return Inventory.pocket(id)==8 and math.floor(ItemList.data(cart,id):byte(9)/64)%2==1
 end
 
 -- False when both buttons are taken.
@@ -98,6 +99,7 @@ local function refused(game,bank,line) say(game,game.dialogue:message(bank,line,
 
 local function start(game,id)
   local p=game.player
+  id=ItemList.base(id)
   local rod=Fishing.rods[id]
   if id==Travel.item or rod then
     local bank,line=(rod and Fishing or Travel).refusal(game)

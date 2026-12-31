@@ -1,5 +1,6 @@
 -- Land encounter roll from field/encounter_check.c. The field supplies
 -- the encounter archive member and how the player reached the tile.
+local ItemList = require("src.core.game4.ItemList")
 local Cart = require("src.import.gen4.Cart")
 local Binary = require("src.import.gen5.Binary")
 local Roster = require("src.core.game4.battle.Roster")
@@ -44,6 +45,7 @@ local function rate(base,ability,item,weather,flute)
   if doubles[ability] then base=min(100,base*2)
   elseif halves[ability] or ability==81 and weather==5 then base=floor(base/2) end -- Snow Cloak in snow
   if flute==1 then base=floor(base/2) elseif flute==2 then base=base+floor(base/2) end
+  item=ItemList.base(item)
   if item==224 or item==320 then base=floor(base*2/3) end -- Cleanse Tag, Pure Incense
   return base
 end
