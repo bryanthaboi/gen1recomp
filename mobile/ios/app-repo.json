@@ -13,6 +13,13 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.4.31",
+          "date": "2026-12-31",
+          "size": 48285109,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.31/gen1recomp++-0.4.31-ios.ipa",
+          "localizedDescription": "wooblefest 2k is because wooble was born in the year 2000\n\n## Contributors\n\n- @bryanthaboi\n- @poooooby"
+        },
+        {
           "version": "0.4.30",
           "date": "2026-12-31",
           "size": 48276519,
