@@ -102,7 +102,12 @@ remains separate.
 `:define()` also supplies defaults for `:get()`. Supported rows are
 `toggle`, `choice` with `{label, value}` pairs, `number` with `min/max/step`,
 and `text` with `maxLen`. Values in the profile's `modOptions[mod.id]` are
-shared across games and slots. Relaunch the game to apply changes.
+shared across games and slots.
+
+In the game they are under **OPTIONS > MODS**, except that `text` is typed in the
+launcher. A change there takes effect at once: `:get()` returns the new value and
+`mod.options_changed` fires with `{mod, key, value}`. A change in the launcher
+applies when the game starts.
 
 ## Capability matrix
 
@@ -133,7 +138,7 @@ end
 | `battle` | `snapshot`, `submit` | Same |
 | `mod.save` | Embedded in the save slot | Embedded in the save slot |
 | `mod.storage` | Active adventure and title selection | Active adventure only |
-| [Engine events](#events) | 53 | 53 |
+| [Engine events](#events) | 54 | 54 |
 | [Hooks](#hooks) | 73 | 71 |
 
 `mod.content.strings:override("BACK", "EXIT")` changes controls that use that
@@ -531,6 +536,7 @@ when there is no corresponding object, such as a trainer in a wild battle.
 | --- | --- | --- |
 | `assets.transformed` | `modId, count` when a transform runs | Same |
 | `mods.loaded` | `loader.exports, data` after merge | Same |
+| `mod.options_changed` | `mod, key, value` when the player changes a setting in the game | Same |
 | `screen.pushed`, `screen.popped` | `state`, for mod screens only | Same |
 | `game.ready`, `session.ending` | `game` | Same |
 | `save.created` | `save` on New Game | Same, with a mod data view |

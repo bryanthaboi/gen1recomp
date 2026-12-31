@@ -10,6 +10,7 @@ local VoidFill = require("src.core.ds.VoidFill")
 local Colors = require("src.core.ds.Colors")
 local PalettePage = require("src.core.ds.PalettePage")
 local DSScreens = require("src.mods.DSScreens")
+local ModSettings = require("src.core.ds.ModSettings")
 local Recomp = {}
 Recomp.__index = Recomp
 
@@ -107,6 +108,7 @@ local function portRows(self,rows)
       return true
     end,
   }
+  list[#list+1]=ModSettings.row(game)
   return list
 end
 
