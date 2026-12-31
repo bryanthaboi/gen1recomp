@@ -138,6 +138,9 @@ function DSHost.close(game)
   release(loader)
   -- The launcher reads saves after this without the mod.
   require("src.core.game" .. loader.generation .. ".Species").reset()
+  if loader.generation == 4 then
+    for _, list in ipairs({ "MoveList", "ItemList", "TypeList" }) do require("src.core.game4." .. list).reset() end
+  end
 end
 
 return DSHost
