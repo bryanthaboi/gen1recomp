@@ -13,6 +13,13 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.4.30",
+          "date": "2026-12-31",
+          "size": 48276519,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.30/gen1recomp++-0.4.30-ios.ipa",
+          "localizedDescription": "wooblefest\n\n## Contributors\n\n- @bryanthaboi\n- @poooooby"
+        },
+        {
           "version": "0.4.29",
           "date": "2026-12-30",
           "size": 48272214,
