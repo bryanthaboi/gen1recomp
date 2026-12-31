@@ -28,6 +28,9 @@ local format={{"VertexPosition","float",3},{"VertexTexCoord","float",2},{"Vertex
 local solid=[[
   varying vec3 illumination;
   #ifdef VERTEX
+  #if __VERSION__ >= 300
+  layout(location = 4)
+  #endif
   attribute vec3 SurfaceNormal;
   uniform vec3 rowX;
   uniform vec3 rowY;
