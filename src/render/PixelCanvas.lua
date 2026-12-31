@@ -34,8 +34,8 @@ local PixelCanvas = {}
 
 -- One framebuffer pixel per w/h unit, always.  `filter` is applied only when
 -- given, so callers that relied on LOVE's default ("linear") keep it.
-function PixelCanvas.new(w, h, filter)
-  local canvas = love.graphics.newCanvas(w, h, { dpiscale = 1 })
+function PixelCanvas.new(w, h, filter, dpiscale)
+  local canvas = love.graphics.newCanvas(w, h, { dpiscale = dpiscale or 1 })
   if filter and canvas and canvas.setFilter then
     canvas:setFilter(filter, filter)
   end
