@@ -243,7 +243,7 @@ local function wake(self)
       self.message = nil
     end
   end
-  if some then Inventory.remove(p, ash)
+  if some then Inventory.remove(p, self.id)
   else
     party.cursor = 1
     say(self, 102)
@@ -287,13 +287,13 @@ local function evolve(game, scene, done)
 end
 
 -- Whether an item goes to work without a question who gets it.
-function Treat.alone(id) return id == ash and not DSMechanics.itemEffect(id) end
+function Treat.alone(id) return ItemList.base(id) == ash and not DSMechanics.itemEffect(id) end
 
 -- Starts on the Pokémon under the cursor. close puts the party away, and done
 -- follows when all is over. Returns false for an Egg, which gets nothing.
 function Treat.start(party, id, close, done)
   local record = party.player.party[party.cursor]
-  if id ~= ash and record.egg then
+  if ItemList.base(id) ~= ash and record.egg then
     Sound.effect(party, refused)
     return false
   end

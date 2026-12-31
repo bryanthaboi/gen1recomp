@@ -426,6 +426,7 @@ local function strip(mon,items)
   if type(mon)=="table" and ItemList.lost(mon.item) then
     items[#items+1]={id=mon.item,count=1,from="item"}
     mon.item=nil
+    if mon.species==493 then mon.form=nil end -- Arceus, whose form is its plate's
   end
 end
 
@@ -482,7 +483,7 @@ function Profile.reclaim(p)
   end
   if type(p.inventory)=="table" then stow(p,items) end
   for _,mon in ipairs(waiting) do
-    if type(mon)=="table" and Species.known(mon.species) then MoveList.drop(mon) end
+    if type(mon)=="table" and Species.known(mon.species) then strip(mon,items) end
     if type(p.box)=="table" and #p.box<540 and known(mon) then
       mon.pcSlot=nil
       -- Another one was made for a party that was left empty.

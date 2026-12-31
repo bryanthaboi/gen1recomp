@@ -182,7 +182,8 @@ end
 
 -- A Pokémon can hold anything else but the Balls Kurt makes.
 function Inventory.holdable(cart,id)
-  if not Inventory.pocket(id) or id>=492 and id<=500 then return false end
+  local kind = ItemList.base(id)
+  if not Inventory.pocket(id) or kind>=492 and kind<=500 then return false end
   local _,stays = itemData(cart,id)
   return not stays
 end

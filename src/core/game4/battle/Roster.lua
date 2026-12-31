@@ -298,7 +298,7 @@ function Roster.train(cart,record,species)
   for i=1,6 do
     if total>=510 then break end
     local gain=floor(yield/4^(i-1))%4
-    if trains[record.item]==i then gain=gain+4 end
+    if trains[ItemList.base(record.item)]==i then gain=gain+4 end
     if Pokerus.had(record) then gain=gain*2 end
     if ItemList.base(record.item)==215 then gain=gain*2 end -- Macho Brace
     gain=min(gain,510-total,255-evs[i])

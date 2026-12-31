@@ -516,7 +516,7 @@ local function run(self,id)
       return
     end
   end
-  if Unown.use(self,id) then
+  if Unown.use(self,kind) then
     if not self.notice then leave(self) end
     return
   end

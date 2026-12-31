@@ -75,20 +75,20 @@ function BagUse:_throw(id,name)
   if not Inventory.remove(self.player,id,1) then return false end
   if not self.tutorialMode then self:_spent(id) end
   local shakes=Capture.roll(self,id)
-  id=ItemList.base(id) -- how it looks, and what the Pokémon stays in
-  self.ball={id=id,shakes=shakes,start=self.time}
+  local ball=ItemList.base(id) -- how it looks, and what the Pokémon stays in
+  self.ball={id=ball,shakes=shakes,start=self.time}
   local text=self.tutorialMode and self:_text(1228,player)
     or self:_text(857,{player,name},"Threw a "..name.."!")
   self:_display(text,function()
     self.ball=nil
     if shakes==4 then
-      self.caughtBall=id
+      self.caughtBall=ball
       -- STATE_GET_POKEMON_GOTCHA switches to the wild victory music at the click.
       if self.audio and self.audio.play then self.audio:play(1129,true) end
       local spoils=self:_catchSpoils()
       if not self.tutorialMode then
-        if id==14 then self.foe.hp,self.foe.status,self.foe.sleep=self.foe.maxHp,nil,nil end
-        self.captured=Roster.keep(self,id)
+        if ball==14 then self.foe.hp,self.foe.status,self.foe.sleep=self.foe.maxHp,nil,nil end
+        self.captured=Roster.keep(self,ball)
       end
       local caught=self:_text(867,self.foe.name,"Caught "..self.foe.name.."!")
       self:_gotcha(caught,spoils)
@@ -98,7 +98,7 @@ function BagUse:_throw(id,name)
       self:_display(self:_text(863+shakes,nil,"The Pokémon escaped."))
     end
   end,0.8+math.min(3,shakes)*0.45)
-  Animation.throw(self,id,shakes)
+  Animation.throw(self,ball,shakes)
   return true
 end
 
