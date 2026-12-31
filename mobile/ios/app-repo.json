@@ -13,6 +13,13 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.4.34",
+          "date": "2026-12-31",
+          "size": 48298277,
+          "downloadURL": "https://github.com/bryanthaboi/gen1recomp/releases/download/v0.4.34/gen1recomp++-0.4.34-ios.ipa",
+          "localizedDescription": "Download the right version for your device below.\n\n## Issues closed\n\n- #3267 Pokemon Sprites errors GTS and chain encounters\n\n## Contributors\n\n- @bryanthaboi"
+        },
+        {
           "version": "0.4.33",
           "date": "2026-12-31",
           "size": 48298101,
