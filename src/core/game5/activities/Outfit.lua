@@ -15,6 +15,7 @@ local function number(n,max)
 end
 
 local function block(cart,id,form)
+  id=Species.base(id)
   if form==0 then return id end
   local row=Binary.reader(cart:member("a/0/1/6",id))
   -- The same legacy form encoding accepted by battle/Data.

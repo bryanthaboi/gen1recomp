@@ -136,6 +136,8 @@ function DSHost.close(game)
   game.mods, game.modStatus, game.data = nil, nil, nil
   if opened == game then opened = nil end
   release(loader)
+  -- The launcher reads saves after this without the mod.
+  require("src.core.game" .. loader.generation .. ".Species").reset()
 end
 
 return DSHost

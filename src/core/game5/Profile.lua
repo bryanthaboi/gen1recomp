@@ -97,7 +97,7 @@ end
 
 local looks={[1]=true,[2]=true,[4]=true,[8]=true}
 local function history(p,battle)
-  local function forms(id) return Species.known(id) and battle.data:personal(id).forms or 31 end
+  local function forms(id) return id<=Species.LAST and battle.data:personal(id).forms or 31 end
   local function known(t,check)
     return t==nil or keyed(t,1,Species.MAX,function(v,id) return Species.stored(id) and p.seen[tostring(id)]==true and check(v,id) end)
   end
@@ -210,7 +210,7 @@ local function valid(p,field,battle,legacy)
         -- The seen list above already requires canonical species keys.
         if p.seen[key]~=true then return false end
         local id=tonumber(key)
-        local count=Species.known(id) and battle.data:personal(id).forms or 31
+        local count=id<=Species.LAST and battle.data:personal(id).forms or 31
         if not integer(mask,1,2^count-1) then return false end
       end
     end
@@ -262,16 +262,48 @@ local function refit(value,data,seen)
   for _,child in pairs(value) do refit(child,data,seen) end
 end
 
+local function lost(mon) return type(mon)=="table" and Species.lost(mon.id) end
+local function gone(team)
+  for _,mon in ipairs(type(team)=="table" and team or {}) do if lost(mon) then return true end end
+end
+
+-- A challenge of the Battle Subway has copies of its team. It ends when the
+-- mod of one is off, and the stop of the train leads back to the platform.
+local function ride(p)
+  local s=type(p.services)=="table" and p.services.activities
+  if type(s)~="table" then return end
+  local run,wifi=type(s.run)=="table" and s.run or {},type(s.wifi)=="table" and s.wifi or {}
+  local room=type(wifi.room)=="table" and type(wifi.room.trainers)=="table" and wifi.room.trainers or {}
+  if type(wifi.result)=="table" and gone(wifi.result.team) then wifi.result=nil end
+  local ended=gone(run.team)
+  for _,one in ipairs(room) do
+    if type(one)=="table" and gone(one.team) then
+      wifi.room,ended=nil,ended or run.platform==73
+    end
+  end
+  if not ended then return end
+  s.run=nil
+  if s.stop==nil then return end
+  s.stop=nil
+  if type(p.vars)=="table" then p.vars[0x4133]=0 end
+  if p.map=="zone:76" then p.map,p.x,p.y,p.dir="zone:"..run.platform,11,15,"right" end
+end
+
 -- As on the other games (SaveData.lua), Pokémon whose mod is off wait in
 -- orphaned.mons and go to the Boxes once their species is back.
 function Profile.reclaim(p)
   if type(p)~="table" or p.engine~="game5" or type(p.party)~="table" or type(p.boxes)~="table" then return end
   local waiting=type(p.orphaned)=="table" and type(p.orphaned.mons)=="table" and p.orphaned.mons or {}
   local out={}
-  local function lost(mon) return type(mon)=="table" and Species.lost(mon.id) end
+  ride(p)
   local care=type(p.services)=="table" and type(p.services.care)=="table" and p.services.care or {}
   for i=#care,1,-1 do
-    if type(care[i])=="table" and lost(care[i].mon) then out[#out+1]=table.remove(care,i).mon end
+    if type(care[i])=="table" and lost(care[i].mon) then
+      out[#out+1]=table.remove(care,i).mon
+      -- Its Egg needs both parents.
+      p.services.eggWaiting=nil
+      if type(p.vars)=="table" then p.vars[0x4139]=0 end
+    end
   end
   for _,group in ipairs({p.party,type(p.battleBox)=="table" and p.battleBox.mons or {}}) do
     for i=#group,1,-1 do if lost(group[i]) then out[#out+1]=table.remove(group,i) end end
@@ -282,17 +314,24 @@ function Profile.reclaim(p)
   -- Somebody has to be able to battle.
   local ready=#out==0
   for _,mon in ipairs(p.party) do ready=ready or type(mon)=="table" and (mon.hp or 0)>0 end
-  for box=1,ready and 0 or 24 do
-    for i=1,30 do
-      local mon=p.boxes[box] and p.boxes[box][i]
-      if not ready and type(mon)=="table" and not mon.egg and (mon.hp or 0)>0 and #p.party<6 then
-        p.party[#p.party+1],p.boxes[box][i],ready=mon,nil,true
+  local function able(mon) return not ready and type(mon)=="table" and not mon.egg end
+  local function board(rested)
+    for box=1,ready and 0 or 24 do
+      for i=1,30 do
+        local mon=p.boxes[box] and p.boxes[box][i]
+        if able(mon) and (rested or (mon.hp or 0)>0) and #p.party<6 then
+          if rested then mon.hp=mon.maxHp end
+          p.party[#p.party+1],p.boxes[box][i],ready=mon,nil,true
+        end
       end
     end
   end
+  board()
+  for _,mon in ipairs(p.party) do if able(mon) then mon.hp,ready=mon.maxHp,true end end
+  board(true)
   for _,mon in ipairs(waiting) do
     local free
-    for box=1,not lost(mon) and 24 or 0 do
+    for box=1,type(mon)=="table" and Species.known(mon.id) and 24 or 0 do
       for i=1,30 do if not free and not (p.boxes[box] and p.boxes[box][i]) then free={box,i} end end
     end
     if free then

@@ -1,4 +1,5 @@
 -- The AREA page, overlay 208 0x021bf788. a/1/7/8 holds the places.
+local Species = require("src.core.game5.Species")
 local Art=require("src.core.game4.UiArt")
 local Animation=require("src.import.gen5.Animation")
 local TownMap=require("src.core.game5.menu.TownMap")
@@ -14,7 +15,7 @@ local function id(s) return s.list[s.index] end
 
 -- 0x021c1ad4. A flag, then a flag and 61 places for each season.
 function Area.read(cart,species)
-  local bytes=cart:member(Area.path,species-1)
+  local bytes=cart:member(Area.path,Species.base(species)-1)
   local area={seasonal=bytes:byte(1)==0}
   for season=1,4 do
     local from=2+62*(area.seasonal and season-1 or 0)

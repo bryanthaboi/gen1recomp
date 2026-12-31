@@ -65,7 +65,7 @@ function Species.list()
   return out
 end
 
-local members={["a/0/1/6"]=true,["a/0/1/8"]=true,["a/0/1/9"]=true,["a/0/2/0"]=true,["a/1/2/3"]=true,["a/1/7/8"]=true}
+local members={["a/0/1/6"]=true,["a/0/1/8"]=true,["a/0/1/9"]=true,["a/0/2/0"]=true,["a/1/2/3"]=true}
 function Species.member(path,index) return members[path] and Species.base(index) or index end
 -- The message banks with a line for each species.
 function Species.line(bank,index)

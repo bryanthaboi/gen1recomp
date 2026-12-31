@@ -62,6 +62,7 @@ CODECS.black = {
     local out, services = {}, p.services or {}
     local activities = services.activities or {}
     if activities.run or activities.wifi and activities.wifi.run then out[#out + 1] = DSSave.RUN end
+    if p.orphaned and next(p.orphaned.mons or {}) then out[#out + 1] = DSSave.MODDED end
     return out
   end,
   settle = function(cart, p)
@@ -90,6 +91,7 @@ DSSave.MOVED = "That place isn't open yet, so the adventure continues outside th
 DSSave.WAITING = "Presents still waiting with the deliveryman are not in the exported file. Pick them up first."
 DSSave.HALL = "The Battle Hall's records for each species are not in the exported file."
 DSSave.RUN = "The Battle Subway run in progress is not in the exported file."
+DSSave.MODDED = "The Pokémon of a mod that is off are not in the exported file."
 DSSave.VIDEO = "The saved Battle Video is not in the exported file."
 
 function DSSave.supported(version) return CODECS[version] ~= nil end

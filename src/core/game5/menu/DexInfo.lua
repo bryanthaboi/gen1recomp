@@ -68,7 +68,7 @@ end
 -- The shape of a Pokémon can change its height, weight and types. The chain
 -- of a/0/9/8 leads from a species to the text of each form.
 local function metric(g,id,form)
-  if form==0 then return id end
+  if form==0 or id>Species.LAST then return id end
   g.dexForms=g.dexForms or Binary.reader(Art.member(g.cart,"a/0/9/8",0))
   local at=id
   for _=1,form do
