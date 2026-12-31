@@ -3,6 +3,7 @@
 -- and collision, including the trashed version of the player's room.
 local Maps = require("src.core.game5.field.Maps")
 local Rails = require("src.core.game5.field.Rails")
+local Elevation = require("src.core.game5.field.Elevation")
 local Tilt = require("src.core.ds.Tilt")
 local VoidFill = require("src.core.ds.VoidFill")
 local Binary = require("src.import.gen5.Binary")
@@ -745,6 +746,7 @@ function Field:tile(p,x,y,rail)
     if p.services.surf==map and self:water(p,x,y) then return "floor" end
     if attr==29 and self:filled(p,x,y) then return "floor" end
   end
+  if kind~="wall" and Elevation.steep(self,p,x,y) then return "wall" end
   return kind,nil,upper
 end
 

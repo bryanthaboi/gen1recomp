@@ -68,6 +68,12 @@ local function inspect(g,fs,main,writing)
   return best
 end
 
+local function leaveCounter(field,p)
+  if field.room and p.rail==nil and field:room(p)==489 and p.x>=5 and p.x<=9 and p.y>=7 and p.y<=10 then
+    p.x,p.y,p.dir=7,12,"up"
+  end
+end
+
 -- Title Continue and quick load: player, hasFile, recovered, errorCode.
 local function read(g,slot)
   local fs=SaveData.persistenceFs()
@@ -77,6 +83,7 @@ local function read(g,slot)
   local best,err=inspect(g,fs,main)
   if not best then return nil,err~=nil,false,err end
   if best.player.version~=id then return nil,true,false,"damaged" end
+  leaveCounter(g.field,best.player)
   return best.player,true,best.suffix~=""
 end
 
