@@ -130,13 +130,13 @@ eq(modImp._pages.mods, nil,
 eq(modImp._tabScroll.mods, modImp._tabScrollMax.mods,
   "the list just rests at its end")
 
-modImp._modActions = "mod1"
+modImp._sortPopup = "mods"
 local shieldedAt = modImp._tabScroll.mods
 modImp._wheelY = -1
 LauncherView.draw(modImp)
 eq(modImp._tabScroll.mods, shieldedAt,
   "a shielded mod list ignores the notch under the scrim")
-modImp._modActions = nil
+modImp._sortPopup = nil
 modImp._wheelY = 0
 LauncherView.draw(modImp)
 

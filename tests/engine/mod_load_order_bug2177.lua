@@ -441,24 +441,24 @@ do
     T.check(found, tag .. ": the list is sorted by load order with #n badges")
     local det, up = seen["mod-row-va"], seen["mod-up-va"]
     if det and up then
-      T.check(det.y == up.y and det.x + det.w <= up.x,
-        tag .. ": the move buttons share the Details line, row height unchanged")
+      T.check(det.y <= up.y and up.y + up.h <= det.y + det.h and det.x + det.w <= up.x,
+        tag .. ": the move buttons share the mod's line")
     end
     seen["mod-down-va"].opts.action()
     T.eq(moved and moved[1], "va", tag .. ": Down moves that mod")
     T.eq(moved and moved[2], 1, tag .. ": by one slot")
-    imp._modActions = "va"
+    imp._modOpen = "va"
     seen, texts = {}, {}
     imp._uiActions = {}
     ok, err = pcall(LauncherView.draw, imp)
-    T.check(ok, tag .. " details modal draws: " .. tostring(err))
-    T.check(seen["modact-up"] and seen["modact-down"] and seen["modact-top"]
-      and seen["modact-bottom"], tag .. ": Details offers the four Move buttons")
-    T.check(seen["modact-top"] and seen["modact-top"].opts.enabled == true,
+    T.check(ok, tag .. " unfolded box draws: " .. tostring(err))
+    T.check(seen["mod-order-up-va"] and seen["mod-order-down-va"] and seen["mod-order-top-va"]
+      and seen["mod-order-bottom-va"], tag .. ": the unfolded box offers the four Move buttons")
+    T.check(seen["mod-order-top-va"] and seen["mod-order-top-va"].opts.enabled == true,
       tag .. ": the middle mod can move to the top")
-    seen["modact-bottom"].opts.action()
+    seen["mod-order-bottom-va"].opts.action()
     T.eq(moved and moved[2], math.huge, tag .. ": Move to bottom")
-    imp._modActions = nil
+    imp._modOpen = nil
     imp._sortPopup = "mods"
     seen = {}
     pcall(LauncherView.draw, imp)

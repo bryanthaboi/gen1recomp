@@ -197,14 +197,14 @@ local modal = modsLauncher()
 flick(modal, 6, fx, fy, 30)
 frame(modal)
 check(modal._fling ~= nil, "the list is gliding")
-modal._modActions = "mod1"
+modal._sortPopup = "mods"
 LauncherView.draw(modal)
 local shieldedAt = modal._tabScroll.mods
 frame(modal)
 frame(modal)
 eq(modal._tabScroll.mods, shieldedAt, "a modal opening over the list stops the glide")
 eq(modal._fling, nil, "and clears it")
-modal._modActions = nil
+modal._sortPopup = nil
 
 local wheel = modsLauncher()
 flick(wheel, 7, fx, fy, 30)
