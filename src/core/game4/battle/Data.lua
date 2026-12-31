@@ -1,4 +1,5 @@
 -- What the cartridge says about a species and a move.
+local MoveList = require("src.core.game4.MoveList")
 local Binary = require("src.import.gen5.Binary")
 local Dialogue = require("src.core.game4.Dialogue")
 local Forms = require("src.core.game4.Forms")
@@ -38,13 +39,10 @@ end
 
 -- species is Forms.index of a Pokémon in another form.
 function Data.learnset(cart, species, level, after)
-  local learn = Binary.reader(cart:member("a/0/3/3", species))
   local ids = {}
-  for offset = 0, learn.size - 2, 2 do
-    local entry = learn.u16(offset)
-    local when = floor(entry / 512)
-    if entry == 65535 or when > level then break end
-    if when > (after or -1) then Data.learn(ids,entry%512) end
+  for _,row in ipairs(MoveList.learned(cart,species)) do
+    if row[1] > level then break end
+    if row[1] > (after or -1) then Data.learn(ids,row[2]) end
   end
   return ids
 end

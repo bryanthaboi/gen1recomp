@@ -96,11 +96,8 @@ local function heartgold(data, cart)
   for n = 1, data.dexMax do
     local r = Binary.reader(cart:member("a/0/0/2", n))
     local level, tutor = {}, {}
-    local learn = Binary.reader(cart:member("a/0/3/3", n))
-    for at = 0, learn.size - 2, 2 do
-      local entry = learn.u16(at)
-      if entry == 65535 then break end
-      level[#level + 1] = { level = math.floor(entry / 512), move = entry % 512 }
+    for _, row in ipairs(require("src.core.game4.MoveList").learned(cart, n)) do
+      level[#level + 1] = { level = row[1], move = row[2] }
     end
     for i = 0, tutors.size / 4 - 1 do
       if cart:tutorBit(n, i) then tutor[#tutor + 1] = tutors.u16(i * 4) end

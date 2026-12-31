@@ -57,11 +57,13 @@ local function slot(g,o)
   return o.species~=nil
 end
 
-local function hunt(g,o,terrain,appears)
+local tables={"grass","darkGrass","rustlingGrass","water","ripplingWater","fishing","ripplingFishing"}
+
+local function hunt(g,o,terrain,appears,kind)
   if not DSHooks.hunting(g) then return appears() end
   local id,level,form=DSHooks.encounter(g,"ZONE_"..g.field:zone(g.player.map).id,terrain,function()
     if appears() and slot(g,o) then return o.species,o.level,o.form end
-  end)
+  end,kind,tables[o.method])
   o.species,o.level,o.form=id,level,form
   return id~=nil
 end
@@ -106,7 +108,7 @@ function Wild.lure(g)
   local method,cave=g.field:encounterMethod(g.player)
   local o=method and options(g,method,cave)
   if not o or rateFor(g,o)<1 then return end
-  if hunt(g,o,method==4 and "water" or "land",function() return slot(g,o) end) then
+  if hunt(g,o,method==4 and "water" or "land",function() return slot(g,o) end,"sweet_scent") then
     o.roll,o.rate=nil,nil
     roaming(g,o)
     return o
@@ -131,7 +133,7 @@ function Wild.fish(g,special)
     if id~=o.species then o.form=nil end
     o.species,o.level=id,level
     return id~=nil
-  end) then return o end
+  end,"fishing") then return o end
 end
 
 return Wild

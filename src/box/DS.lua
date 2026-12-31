@@ -4,6 +4,7 @@ local Adapter = require("src.online.union.DSTradeAdapter")
 
 local DS = {}
 local games = {}
+local modded
 local STATS = { "hp", "attack", "defense", "speed", "spAtk", "spDef" }
 local GENES = { "hp", "atk", "def", "spe", "spa", "spd" }
 local CONTEST = { "cool", "beauty", "cute", "smart", "tough", "sheen" }
@@ -17,6 +18,30 @@ local function copy(value) return require("src.box.Store").copy(value) end
 function DS.is(generation) return generation ~= nil and generation > 3 end
 
 function DS.reset() games = {} end
+
+-- The save editor opens a cartridge with the player's mods on it, as the game does.
+-- Returns their loader, or nil when none runs on this game.
+function DS.startMods(version)
+  DS.stopMods()
+  games[version] = nil
+  local game = DS.game(version)
+  if not game then return nil end
+  local host = { version = version, cart = game.cart, battle = game.battle, field = game.field,
+    text = game.data and game.data.text, editor = true }
+  require("src.mods.DSHost").start(host, version)
+  if not host.mods then return nil end
+  modded = { host = host, cart = DSSave.setCart(game.cart) }
+  return host.mods
+end
+
+function DS.stopMods()
+  if not modded then return end
+  require("src.mods.DSHost").close(modded.host)
+  require("src.core.game4.Species").reset()
+  DSSave.setCart(modded.cart)
+  modded = nil
+  DS.reset()
+end
 
 function DS.lastSpecies(version) return GameVersion.generation(version) == 4 and 493 or 649 end
 
@@ -283,10 +308,19 @@ function DS.catalog(version)
     data.names[id] = heartgold and heartgoldText(game, 237, id) or DS.plain(game.data.text:get(70, id))
     data.national.toNational[id], data.national.toSpecies[id] = id, id
   end
-  for id = 1, heartgold and 467 or 559 do
+  data.lastSpecies, data.added = #data.names, {}
+  local Species = require("src.core.game4.Species")
+  for _, id in ipairs(heartgold and Species.list(game.cart) or {}) do
+    data.added[#data.added + 1], data.names[id] = id, heartgoldText(game, 237, id)
+    data.national.toNational[id] = Species.national(game.cart, id)
+  end
+  local function move(id)
     data.moves[id] = heartgold and { name = heartgoldText(game, 750, id), pp = game.cart:member("a/0/1/1", id):byte(7) }
       or { name = game.data:move(id).name, pp = game.data:move(id).pp }
   end
+  for id = 1, heartgold and 467 or 559 do move(id) end
+  data.lastMove, data.addedMoves = #data.moves, heartgold and require("src.core.game4.MoveList").list() or {}
+  for _, id in ipairs(data.addedMoves) do move(id) end
   for id = 1, heartgold and 536 or 626 do
     local pocket
     if heartgold then

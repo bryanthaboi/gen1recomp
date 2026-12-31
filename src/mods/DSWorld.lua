@@ -66,6 +66,11 @@ local function respond(game, target, answer)
   return answer()
 end
 
+-- A person that a mod placed has no script: only the hook can answer for it.
+function DSWorld.listens(game, target)
+  return target.runtime and live(game) and Runtime.wantsHook("world.talk") or false
+end
+
 function DSWorld.talk(game, target, vanilla)
   local function answer() return respond(game, target, vanilla) end
   if not (live(game) and Runtime.wantsHook("world.talk")) then return answer(), false end

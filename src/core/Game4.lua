@@ -781,7 +781,8 @@ function Game4:arrive()
     local context=Wild.step(self,running)
     if not context then return end
     local species, level, roamer, roamerId = DSHooks.encounter(self, Ids.map(p.map), context.surf and "water" or "land",
-      function() return self.world:encounter(p.map, p.x, p.z, nil, context) end)
+      function() return self.world:encounter(p.map, p.x, p.z, nil, context) end,
+      context.contest and "contest" or context.safari and "safari" or nil)
     if species and ((p.repel or 0)==0 or level>=p.party[Roster.first(p) or 1].level) then
       self.buffer = nil
       self:startBattle(species, level, nil, roamer, roamerId)

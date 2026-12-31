@@ -58,8 +58,15 @@ function DSHost.start(game, version)
     loader.game = game
     local data = {}
     require("src.mods.DSRecords").bind(data, game)
-    require("src.mods.DSContent").bind(data, game, generation)
+    local content = require("src.mods.DSContent").bind(data, game, generation)
     local _, reason = loader:load(data)
+    -- a mod whose entry failed leaves its species and moves without a record
+    if #require("src.core.game4.Species").list(game.cart) > 0 then
+      content:codec().pokemon.drop(content, nil, loader.content.pokemon.ops)
+    end
+    if #require("src.core.game4.MoveList").list() > 0 then
+      content:codec().moves.drop(content, nil, loader.content.moves.ops)
+    end
     -- One bad entry can return false with healthy siblings still running.
     if not loader.initialized then error(reason or "incomplete mod load") end
     local status = loader:status()
@@ -68,6 +75,7 @@ function DSHost.start(game, version)
     Strings.load(data)
     game.data, game.modStatus, game.mods = data, status, loader
     opened = game
+    if game.editor then return end
     require("src.mods.DSScreens").start(game)
     require("src.mods.DSPipelines").start(game)
     require("src.mods.DSFont").install(data.font)

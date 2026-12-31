@@ -6,6 +6,7 @@ local Damage = require("src.core.game4.battle.Damage")
 local Data = require("src.core.game4.battle.Data")
 local Forms = require("src.core.game4.Forms")
 local Holding = require("src.core.game4.battle.Holding")
+local MoveList = require("src.core.game4.MoveList")
 
 local floor = math.floor
 
@@ -17,7 +18,7 @@ local function hold(a)
   if target.hp<=0 or target.volatile.wrap then return end
   target.volatile.wrap,target.volatile.wrapMove=Holding.has(a.user,114) and 6 or a.random(4)+2,a.move.id -- Grip Claw
   target.volatile.wrapper=a.user
-  return "Trapped.",bindText[a.move.id],target
+  return "Trapped.",bindText[MoveList.base(a.move.id)],target
 end
 
 -- Beat Up: everyone in the party who is healthy, and the user in any case,

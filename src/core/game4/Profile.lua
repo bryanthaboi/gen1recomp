@@ -1,3 +1,4 @@
+local MoveList = require("src.core.game4.MoveList")
 local Actors = require("src.core.game4.Actors")
 local Cart = require("src.import.gen4.Cart")
 local Maps = require("src.core.game4.Maps")
@@ -25,7 +26,7 @@ local function known(mon)
   if type(mon)~="table" or not Species.known(mon.species) or not integer(mon.level,1,100)
       or type(mon.moves)~="table"
       or mon.experience~=nil and type(mon.experience)~="number" then return false end
-  for _,id in ipairs(mon.moves) do if not integer(id,1,467) then return false end end
+  for _,id in ipairs(mon.moves) do if not MoveList.known(id) then return false end end
   return true
 end
 
@@ -112,7 +113,7 @@ end
 local function starter(v,p)
   if not v then return true end
   if v~=152 and v~=155 and v~=158 then return false end
-  if not integer(p.level,5,100) or not integer(p.experience,0,2000000)
+  if not integer(p.level,1,100) or not integer(p.experience,0,2000000)
       or not integer(p.maxHp,1,1000) or not integer(p.hp,0,p.maxHp)
       or type(p.pp)~="table" then return false end
   for _,left in pairs(p.pp) do if not integer(left,0,64) then return false end end
@@ -178,7 +179,7 @@ local fields={
   hallOfFame={default={total=0,teams={}},valid=shape({total=whole(0,9999),
       teams=list(30,shape({mons=list(6,shape({species=Species.known,level=whole(1,100)},
         {form=whole(0,31),pid=natural,otId=whole(0,65535),otSecret=whole(0,65535),nickname=text,ot=text,
-          moves=list(4,whole(1,467))}))},{date=text}))}),
+          moves=list(4,MoveList.stored)}))},{date=text}))}),
     must="must hold a total and up to 30 teams"},
   -- By species, in the order they were first seen. Genders as in Identity.
   seenGenders={default={},valid=bySpecies(list(2,whole(0,1))),must="must list 0 and 1 by species"},
@@ -418,26 +419,46 @@ local function setAside(main, body)
   end
 end
 
+-- Who takes part in the Bug-Catching Contest or is at the Global Terminal.
+local function away(p)
+  local contest,terminal=p.contest,p.globalTerminal
+  if type(contest)=="table" then
+    for _,mon in ipairs(type(contest.held)=="table" and contest.held or {}) do MoveList.drop(mon) end
+    MoveList.drop(contest.caught)
+  end
+  for _,slot in ipairs({"gts","talk"}) do
+    local held=type(terminal)=="table" and terminal[slot]
+    if type(held)=="table" then MoveList.drop(held.mon) end
+  end
+end
+
 -- As on the other games (SaveData.lua), Pokémon whose mod is off wait in
 -- orphaned.mons and go to the Boxes once their species is back.
-local function reclaim(p)
+function Profile.reclaim(p)
   if type(p)~="table" or p.engine~="game4" then return end
   local waiting=type(p.orphaned)=="table" and type(p.orphaned.mons)=="table" and p.orphaned.mons or {}
-  local out={}
+  local out,starter={},false
   for _,records in ipairs({p.party or {},p.box or {},type(p.daycare)=="table" and p.daycare.mons or {}}) do
     for i=type(records)=="table" and #records or 0,1,-1 do
       local species=type(records[i])=="table" and records[i].species
       if integer(species,Species.FIRST,Species.MAX) and not Species.known(species) then
         out[#out+1]=table.remove(records,i)
+      else
+        if species and records[i].isStarter then starter=true end
+        MoveList.drop(records[i])
       end
     end
   end
   for _,mon in ipairs(waiting) do
+    if type(mon)=="table" and Species.known(mon.species) then MoveList.drop(mon) end
     if type(p.box)=="table" and #p.box<540 and known(mon) then
       mon.pcSlot=nil
+      -- Another one was made for a party that was left empty.
+      if starter then mon.isStarter=nil end
       p.box[#p.box+1]=mon
     else out[#out+1]=mon end
   end
+  away(p)
   p.orphaned=#out>0 and {mons=out,items=p.orphaned and p.orphaned.items} or nil
 end
 
@@ -456,7 +477,7 @@ function Profile.open(world, rehearse, version)
   local occupied,spare,damaged=peek(main)
   local refused
   if occupied then
-    reclaim(spare)
+    Profile.reclaim(spare)
     local ran=type(spare)=="table" and pcall(settle,world,spare)
     refused=Profile.refusal(world,spare,ver)
     -- Continuing brings the starter's own record up to date, so look again.
@@ -470,7 +491,7 @@ function Profile.open(world, rehearse, version)
       local ok,save,recovered=pcall(SaveData.load,ver)
       if ok and type(save)=="table" then
         save.options=nil
-        reclaim(save)
+        Profile.reclaim(save)
         aside(save)
         settle(world,save)
         Profile.prepare(save)

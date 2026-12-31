@@ -16,6 +16,7 @@ local PATH_GENERATIONS = {
   ["src/core/SessionLifecycle.lua"] = ALL,
   ["src/mods/AssetTransform.lua"] = ALL,
   ["src/mods/Loader.lua"] = ALL,
+  ["src/mods/ManagerState.lua"] = ALL,
   ["src/mods/DSHost.lua"] = { [4] = true, [5] = true },
   ["src/mods/DSScreens.lua"] = { [4] = true, [5] = true },
   ["src/mods/DSMenus.lua"] = { [4] = true, [5] = true },

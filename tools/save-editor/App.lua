@@ -245,6 +245,7 @@ function App.load(pathOverride, opts)
       S.loadError, S.allowSave = true, false
       return
     end
+    S.mods = require("src.box.DS").startMods(S.version)
     return applyLoaded(pathOverride or SaveIO.defaultPath(), "Loaded")
   end
   local editGeneration = Gen.of(nil, opts.version)
@@ -360,6 +361,7 @@ function App.unload()
   touch = nil
   Kit.touchDown, Kit.ignoreMouseDown = nil, nil
   Kit._touchDrag, Kit._pointerDrag, Kit._tapPending, Kit._dragDelta = nil, nil, nil, 0
+  if S and S.ds then require("src.box.DS").stopMods() end
   S = nil
   mods = nil
   App.dataVersion = nil
