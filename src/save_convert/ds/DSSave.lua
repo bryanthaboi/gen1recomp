@@ -113,7 +113,11 @@ local function explain(why, version)
 end
 
 local override
-function DSSave.setCart(cart) override = cart end
+function DSSave.setCart(cart)
+  local was = override
+  override = cart
+  return was
+end
 
 local function open(version)
   if override and override.version == version then return override end

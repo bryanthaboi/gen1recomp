@@ -68,6 +68,7 @@ function DSHost.start(game, version)
     Strings.load(data)
     game.data, game.modStatus, game.mods = data, status, loader
     opened = game
+    if game.editor then return end
     require("src.mods.DSScreens").start(game)
     require("src.mods.DSPipelines").start(game)
     require("src.mods.DSFont").install(data.font)

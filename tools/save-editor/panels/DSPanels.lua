@@ -497,7 +497,7 @@ P.dex = { draw = function(S, Kit, x, y, w, h)
   cy = cy + Form.flow(Kit, nil, { all("seen", "See all"), all("caught", "Catch all"), all("none", "Clear all") }, cx, cy, inner)
     + 12 * s
   local list = {}
-  for _, entry in ipairs(S.choices.species) do
+  for _, entry in ipairs(S.choices.dex) do
     if entry[2]:lower():find(query, 1, true) then list[#list + 1] = entry end
   end
   local listH, rowH = y + h - pad - cy, row + 12 * s
