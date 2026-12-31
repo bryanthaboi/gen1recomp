@@ -51,7 +51,10 @@ function Terminal.install(C)
   end
   C[0x166] = desk("Talks")
   -- Whether the player has a Friend Code, and how many friends.
-  C[0x15f] = function(s) s:write(s:word(), State.of(s.g.player).friends and State.of(s.g.player).friends.code and 1 or 0) end
+  C[0x15f] = function(s)
+    s:write(s:word(), State.of(s.g.player).friends and State.of(s.g.player).friends.code and 1 or 0)
+    s.slots[0] = ""
+  end
   C[0x160] = function(s)
     local friends = State.of(s.g.player).friends
     s:write(s:word(), friends and #friends.list or 0)

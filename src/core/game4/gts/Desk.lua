@@ -234,6 +234,9 @@ local function search(self)
           for i,row in ipairs(rows) do self.room.people[i]=row.trainer end
           self:effect("arrive")
           self:say(30)
+          -- src/gts/gts_search.c:679
+          self:wait(46)
+          self:say(32)
         end
       end
     elseif hit==5 and found then
