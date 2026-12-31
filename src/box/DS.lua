@@ -314,10 +314,13 @@ function DS.catalog(version)
     data.added[#data.added + 1], data.names[id] = id, heartgoldText(game, 237, id)
     data.national.toNational[id] = Species.national(game.cart, id)
   end
-  for id = 1, heartgold and 467 or 559 do
+  local function move(id)
     data.moves[id] = heartgold and { name = heartgoldText(game, 750, id), pp = game.cart:member("a/0/1/1", id):byte(7) }
       or { name = game.data:move(id).name, pp = game.data:move(id).pp }
   end
+  for id = 1, heartgold and 467 or 559 do move(id) end
+  data.lastMove, data.addedMoves = #data.moves, heartgold and require("src.core.game4.MoveList").list() or {}
+  for _, id in ipairs(data.addedMoves) do move(id) end
   for id = 1, heartgold and 536 or 626 do
     local pocket
     if heartgold then

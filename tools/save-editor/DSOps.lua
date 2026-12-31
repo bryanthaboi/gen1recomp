@@ -52,7 +52,8 @@ local function choices(S)
   end
   out.dex = {}
   for _, row in ipairs(out.species) do if Species.page(row[1]) == row[1] then out.dex[#out.dex + 1] = row end end
-  for id, move in ipairs(data.moves) do out.moves[#out.moves + 1] = { id, move.name } end
+  for id = 1, data.lastMove do out.moves[id] = { id, data.moves[id].name } end
+  for _, id in ipairs(data.addedMoves) do out.moves[#out.moves + 1] = { id, data.moves[id].name } end
   for id, item in pairs(data.items) do
     out.bag[#out.bag + 1] = { id, item.name }
     if DS.holdable(S.version, id) and not DS.isMail(g.generation, id) then out.held[#out.held + 1] = { id, item.name } end
