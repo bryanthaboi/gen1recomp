@@ -3,6 +3,7 @@
 -- (frontier_cmd_factory.c) and its battles.
 -- Types: 0 single, 1 double, 2 and 3 with somebody on another system. Only the
 -- first two can be played. Level 0 is 50 and level 1 is 100.
+local TypeList = require("src.core.game4.TypeList")
 local Binary = require("src.import.gen5.Binary")
 local Dialogue = require("src.core.game4.Dialogue")
 local Fight = require("src.core.game4.frontier.Fight")
@@ -180,14 +181,14 @@ end
 -- The type that most of them have, or 255 if no two share one.
 function Factory:favorite()
   local count,best={},0
-  for kind=0,17 do count[kind]=0 end
+  for kind=0,TypeList.MAX do count[kind]=0 end
   for _,mon in ipairs(self.next) do
     local fighter=Trainers.fighter(self.cart,mon,self:mons())
     local one,two=fighter.primary,fighter.secondary
     count[one]=count[one]+1
     if two~=one then count[two]=count[two]+1 end
   end
-  for kind=1,17 do if count[kind]>count[best] then best=kind end end
+  for kind=1,TypeList.MAX do if count[kind]>count[best] then best=kind end end
   return count[best]>1 and best or NOBODY
 end
 

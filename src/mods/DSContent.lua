@@ -24,7 +24,7 @@ local FIELDS = {
     [5] = "id name index price machine description effect native" },
   trainers = "id name index baseMoney parties partyNames aiClass aiMods native",
   encounters = { [4] = "id grass water rocks fishing native", [5] = "id grass darkGrass rustlingGrass water ripplingWater fishing ripplingFishing native" },
-  type_chart = "multiplier", growth_rates = "expForLevel", text = "", map_songs = "", icons = "",
+  type_chart = { [4] = "multiplier name index category icon", [5] = "multiplier" }, growth_rates = "expForLevel", text = "", map_songs = "", icons = "",
   maps = "id objects signs warps weather", landmarks = "index name",
   battle_anims = { [4] = "base seq", [5] = "base" },
 }
@@ -134,6 +134,7 @@ function Context:set(bank, index, text)
 end
 
 function DSContent.bind(data, game, generation)
+  require("src.core.game4.TypeList").reset()
   require("src.core.game4.Species").reset()
   require("src.core.game4.MoveList").reset()
   require("src.core.game4.ItemList").reset()
@@ -274,7 +275,7 @@ function DSContent.mutate(loader, name, mode, id, value, owner)
   local fresh = mode == "register" and not base and codec.add ~= nil
   if fresh then
     expect(type(value) == "table", "expected record")
-    for _, key in ipairs(codec.required) do expect(value[key] ~= nil, name .. "." .. key .. " is required") end
+    for _, key in ipairs(codec.needs or codec.required) do expect(value[key] ~= nil, name .. "." .. key .. " is required") end
     value = codec.add(ctx, id, value)
     ctx.records[name][id] = nil
     base = DSContent.at(name)(target, id)

@@ -60,6 +60,9 @@ function DSHost.start(game, version)
     require("src.mods.DSRecords").bind(data, game)
     local content = require("src.mods.DSContent").bind(data, game, generation)
     local _, reason = loader:load(data)
+    if #require("src.core.game4.TypeList").list() > 0 then
+      content:codec().type_chart.drop(content, nil, loader.content.type_chart.ops)
+    end
     -- a mod whose entry failed leaves its species and moves without a record
     if #require("src.core.game4.Species").list(game.cart) > 0 then
       content:codec().pokemon.drop(content, nil, loader.content.pokemon.ops)
