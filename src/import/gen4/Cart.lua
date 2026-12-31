@@ -172,7 +172,10 @@ function Cart:tutorBit(species, bit)
 end
 
 function Cart:baby(species)
-  if Species.added(species) then return species end
+  if Species.added(species) then
+    species = require("src.core.ds.FirstStage")(self, "a/0/3/4", species, Species.list(self), Species.LAST)
+    if Species.added(species) then return species end
+  end
   local low, high = self.read(Cart.babies):byte(species*2+1, species*2+2)
   return low+high*256
 end

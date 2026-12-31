@@ -1,5 +1,6 @@
 -- English message banks. Layout and string iteration follow Aletheia's
 -- arm9/msgdata.c (MSGDATA_ReadString). Keep variable slots until display.
+local Species = require("src.core.game5.Species")
 local Binary = require("src.import.gen5.Binary")
 local bxor = require("bit").bxor
 local DSHooks = require("src.mods.DSHooks")
@@ -45,6 +46,7 @@ end
 function Text:get(bank, index, story)
   local words = self.cart.words and self.cart.words[story and "story:"..bank or bank]
   if words and words[index] then return DSHooks.tokens(words[index]) end
+  if not story then index = Species.line(bank, index) end
   local r = self:bank(bank, story)
   assert(index >= 0 and index < r.u16(2), "Missing Black message")
   local base = r.u32(12)

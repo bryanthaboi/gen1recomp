@@ -1,6 +1,8 @@
+local Species = require("src.core.game5.Species")
 local DSContent = require("src.mods.DSContent")
 local DSMaps = require("src.mods.DSMaps")
 local Records = require("src.world.game5.Records")
+local Merge = require("src.mods.Merge")
 local Content = {}
 local refuse, whole = DSContent.refuse, DSContent.whole
 
@@ -30,7 +32,10 @@ Content.pokemon = species
 function species.read(ctx, number)
   local out, data = DSContent.readSpecies(ctx, number, personal, machines, at)
   out.name, out.baseExp = select(2, Records.lookup(ctx.game, "species", number)), data:u16(34)
+  out.dex = Species.national(number)
   out.native.abilities = { data:u8(24), data:u8(25), data:u8(26) }
+  out.abilities, out.eggGroups = { data:u8(24), data:u8(25), data:u8(26) }, { data:u8(at.groups), data:u8(at.groups + 1) }
+  out.friendship = data:u8(at.friendship)
   local learn, rows = ctx:edit("a/0/1/8", number), {}
   for offset = 0, #learn - 4, 4 do
     if learn:u16(offset) == 65535 then break end
@@ -42,11 +47,62 @@ function species.read(ctx, number)
   for i = 1, #eggs > 1 and eggs:u16(0) or 0 do out.eggMoves[i] = ctx:id("move", eggs:u16(i * 2)) end
   local height, weight = data:u16(36), data:u16(38)
   out.dexEntry = { kind = words(ctx, 260, number), height = height, weight = weight,
-    heightM = height / 10, weightKg = weight / 10 }
+    heightM = height / 10, weightKg = weight / 10,
+    text = words(ctx, 236, number) }
+  return out
+end
+
+-- A species of a mod's own. `index` is its number in saves, and `base` is the
+-- cartridge's species that lends it all that the record leaves out.
+function species.add(ctx, id, value)
+  local game, out = ctx.game, Merge.deepCopy(value)
+  local base, number = ctx:number("species", value.base), whole(value.index, Species.FIRST, Species.MAX, "index")
+  DSContent.expect(not Species.added(base), "base must be a species of the cartridge")
+  DSContent.expect(not Species.added(number), "index " .. number .. " belongs to " .. tostring((ctx:id("species", number))))
+  Species.add(number, base, game.cart)
+  Records.set(game, number, id)
+  out.base, out.index = nil, nil
+  return out
+end
+-- Takes one back, or all that have no record in `kept`.
+function species.drop(ctx, id, kept)
+  for _, number in ipairs(Species.list()) do
+    local name = ctx:id("species", number)
+    if name == id or kept and not kept[name] then
+      Records.set(ctx.game, number, nil)
+      Species.add(number, nil)
+      if ctx.records.pokemon then ctx.records.pokemon[name] = nil end
+    end
+  end
+end
+function species.ids(ctx)
+  local out = {}
+  for number = 1, species.count do out[number] = ctx:id("species", number) end
+  for _, number in ipairs(Species.list()) do out[#out + 1] = ctx:id("species", number) end
   return out
 end
 
 species.write.name = DSContent.text(70)
+function species.write.dex(ctx, number, value, _, old)
+  if value == old.dex then return end
+  if not Species.added(number) then refuse("pokemon.dex of the cartridge's species") end
+  ctx:set("speciesDex", number, whole(value, 1, 65535, "dex"))
+  Species.changed()
+end
+table.insert(species.order, 1, "dex")
+species.write.friendship = DSContent.byte(personal, at.friendship, 0, 255, "friendship")
+-- One number is for all places. A second or third ability of 0 is none.
+local function several(offset, count, max, name, rest)
+  return function(ctx, number, value)
+    DSContent.expect(type(value) == "table" and #value >= 1 and #value <= count, name .. " must have 1 to " .. count .. " numbers")
+    local data = ctx:edit(personal, number)
+    for i = 1, count do data:put8(offset + i - 1, whole(value[i] or rest or value[1], i > 1 and rest or 1, max, name)) end
+    ctx:put(personal, number, data)
+  end
+end
+species.write.abilities = several(24, 3, 164, "abilities", 0)
+species.write.eggGroups = several(at.groups, 2, 15, "eggGroups")
+for _, name in ipairs({ "friendship", "abilities", "eggGroups" }) do species.order[#species.order + 1] = name end
 function species.write.baseExp(ctx, number, value)
   local data = ctx:edit(personal, number)
   data:put16(34, whole(value, 0, 65535, "baseExp"))
@@ -70,12 +126,24 @@ function species.write.eggMoves(ctx, number, list)
   for i, move in ipairs(list) do data:put16(i * 2, ctx:number("move", move)) end
   ctx:put("a/1/2/3", number, data)
 end
+-- The Pokédex has its own words for both, in feet and pounds.
+local function feet(height)
+  local inches = math.floor(height * 3.93701 + 0.5)
+  return ("%d'%02d\""):format(math.floor(inches / 12), inches % 12)
+end
+local function pounds(weight) return ("%.1f lbs."):format(math.floor(weight * 2.204585 + 0.5) / 10) end
 function species.write.dexEntry(ctx, number, value, _, old)
   local data = ctx:edit(personal, number)
   for key, part in pairs(value) do
     if part ~= old.dexEntry[key] then
-      if key == "height" then data:put16(36, whole(part, 1, 65535, "height"))
-      elseif key == "weight" then data:put16(38, whole(part, 1, 65535, "weight"))
+      if key == "height" then
+        data:put16(36, whole(part, 1, 65535, "height"))
+        ctx:word(245, number, feet(part))
+      elseif key == "weight" then
+        data:put16(38, whole(part, 1, 65535, "weight"))
+        ctx:word(268, number, pounds(part))
+      elseif key == "kind" then ctx:word(260, number, part)
+      elseif key == "text" then ctx:word(236, number, part)
       else refuse("pokemon.dexEntry." .. tostring(key)) end
     end
   end

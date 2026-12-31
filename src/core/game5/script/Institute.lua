@@ -1,5 +1,6 @@
 -- Battle Institute tests. Member 890 and overlays 10 and 21, commands
 -- 0x1f9 to 0x208. The result screen is overlay 220.
+local Species = require("src.core.game5.Species")
 local Scenes=require("src.core.game5.Scenes")
 local Institute={}
 local art="a/2/0/1"
@@ -22,7 +23,7 @@ function Institute.valid(s)
   if last==nil then return true end
   if type(last)~="table" or type(last.double)~="boolean" or not integer(last.score,0,9999)
     or type(last.party)~="table" or #last.party~=(last.double and 4 or 3) then return false end
-  for _,id in ipairs(last.party) do if not integer(id,1,649) then return false end end
+  for _,id in ipairs(last.party) do if not Species.stored(id) then return false end end
   for key,high in pairs({forms=31,genders=2}) do
     local list=last[key]
     if list~=nil and (type(list)~="table" or #list~=#last.party) then return false end

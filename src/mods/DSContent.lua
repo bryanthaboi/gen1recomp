@@ -136,6 +136,7 @@ end
 function DSContent.bind(data, game, generation)
   require("src.core.game4.TypeList").reset()
   require("src.core.game4.Species").reset()
+  require("src.core.game5.Species").reset()
   require("src.core.game4.MoveList").reset()
   require("src.core.game4.ItemList").reset()
   engine.schemas, engine.effects = require("src.mods.Schemas"), require("src.mods.UnifiedEffects")
