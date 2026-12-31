@@ -8,6 +8,7 @@ local function stage(code, name)
   for line in (code .. "\n"):gmatch("(.-)\n") do
     local word, arg = line:match("^%s*#(%a+)%s*(%S*)")
     if word == "ifdef" then on[#on + 1] = on[#on] and defined[arg] == true
+    elseif word == "if" then on[#on + 1] = on[#on]
     elseif word == "endif" then on[#on] = nil
     elseif on[#on] then
       if word == "define" then defined[arg] = true end

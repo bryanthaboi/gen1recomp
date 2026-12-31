@@ -359,6 +359,9 @@ end
 
 local shader=[[
   #ifdef VERTEX
+  #if __VERSION__ >= 300
+  layout(location = 4)
+  #endif
   attribute vec3 VertexNormal;
   uniform vec3 row0;
   uniform vec3 row1;
