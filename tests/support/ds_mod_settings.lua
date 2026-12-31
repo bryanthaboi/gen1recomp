@@ -4,7 +4,7 @@ return function(T, game, options, version, new)
   local SaveData = require("src.core.SaveData")
   local function find(menu, id)
     local page = menu:top()
-    for i, row in ipairs(page.view or page.items) do if row.id == id then page.index = i return row end end
+    for i, row in ipairs(page.view or page.items) do if row.id == id or row.id == "option:" .. id then page.index = i return row end end
   end
   T.eq(find(new(), "mods"), nil, "without a mod there is no MODS row")
 
@@ -54,7 +54,7 @@ return function(T, game, options, version, new)
   find(menu, "mode") menu:action("right")
   T.eq(out.get("mode"), 2, "a choice")
   T.eq(#menu:top().view, 6, "brings up the setting that depends on it")
-  T.eq(menu:top().view[menu:top().index].id, "mode", "and keeps the cursor")
+  T.eq(menu:top().view[menu:top().index].id, "option:mode", "and keeps the cursor")
   find(menu, "count") menu:action("right")
   T.eq(out.get("count"), 5, "a number stays inside its limits")
   menu:action("left")

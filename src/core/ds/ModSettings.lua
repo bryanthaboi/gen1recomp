@@ -17,10 +17,14 @@ local function settings(loader, host, mod, schema)
     local id = page.view[page.index] and page.view[page.index].id
     local rows = manager:buildOptionRows(mod, schema)
     for i, row in ipairs(rows) do
+      -- Apart from the screen's own rows, which Black knows by ID.
+      row.id, row.label = "option:" .. row.id, tostring(row.label)
+      local value = row.value
+      row.value = function() return tostring(value() or "") end
       if row.id == id then page.index = i end
       -- A number and a text open a screen of the Game Boy games there. Here
       -- numbers have the arrows, and text is typed in the launcher.
-      local change = row.step or row.id == "__reset" and row.activate or function() end
+      local change = row.step or row.id == "option:__reset" and row.activate or function() end
       local function run(...)
         change(...)
         if changed then changed = nil host:writeOptions() end
