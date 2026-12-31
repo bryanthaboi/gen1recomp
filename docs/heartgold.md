@@ -743,7 +743,6 @@ The full suite includes these checks.
 | --- | --- |
 | `open_commands_test.lua` | Every script command on open maps is known |
 | `map_rows_test.lua` | Every map has one complete row, and all regions can be open at once |
-| `warps_test.lua` | Every door, lift, panel and escalator leads somewhere one can stand |
 | `save_fields_test.lua` | Every saved field survives a save, and old saves open |
 | `battle_same_test.lua` | Battles go as recorded |
 
