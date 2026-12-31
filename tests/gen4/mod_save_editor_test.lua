@@ -13,7 +13,7 @@ local SaveData = require("src.core.SaveData")
 local Species = require("src.core.game4.Species")
 
 local MANIFEST = "mods/dex/manifest.json"
-love.filesystem.write("mods/dex/main.lua", [[
+local ENTRY = [[
   local pokemon = (...).content.pokemon
   local function add(id, name, index, dex)
     pokemon:register(id, { base = "CHIKORITA", index = index, dex = dex, name = name, types = { "GRASS" },
@@ -24,7 +24,8 @@ love.filesystem.write("mods/dex/main.lua", [[
   add("MOD_SPROUT", "Sprout", 901, 701)
   add("CHIKORITA_MOD", "Chikorita", 1524, 152)
   pokemon:patch("PIDGEY", { name = "Pidgeot Jr" })
-]])
+]]
+love.filesystem.write("mods/dex/main.lua", ENTRY)
 local function mods(on)
   if on then
     love.filesystem.write(MANIFEST, [[{"id":"dex","name":"Dex","version":"1.0","api":3,"games":["]] .. version
@@ -100,6 +101,30 @@ S = open(true)
 T.eq(#S.save.box, 2, "with the mod they are in the Boxes")
 T.eq(S.save.orphaned, nil, "and wait no more")
 T.check(D.check(S), "unharmed")
+local kept = SaveData.encode(S.save.box)
+App.unload()
+
+-- ------- its entry fails, alone and beside a mod that works
+love.filesystem.write("mods/dex/main.lua", ENTRY .. "error('typo')")
+for _, other in ipairs({ false, true }) do
+  if other then
+    love.filesystem.write("mods/moves/main.lua", '(...).content.moves:patch("TACKLE", { power = 50 })')
+    love.filesystem.write("mods/moves/manifest.json", [[{"id":"moves","name":"Moves","version":"1.0","api":3,"games":["]]
+      .. version .. [["],"entry":"main.lua"}]])
+  end
+  S = open(true)
+  T.eq(S.mods ~= nil, other, "only a mod that works is loaded")
+  T.eq(#S.choices.species, 493, "a failed one adds no species")
+  T.eq(S.save.orphaned and #S.save.orphaned.mons, 2, "its Pokemon wait: " .. tostring(S.status))
+  T.check(D.setTrainer(S, "money", other and 2 or 1), "the save can be edited: " .. tostring(S.status))
+  T.check(App.save(), "and written")
+  App.unload()
+  T.check(not Species.known(901), "nothing is left of it afterwards")
+end
+love.filesystem.remove("mods/moves/manifest.json")
+love.filesystem.write("mods/dex/main.lua", ENTRY)
+S = open(true)
+T.eq(SaveData.encode(S.save.box), kept, "once it works they are back as they were")
 App.unload()
 os.remove(path)
 T.finish("gen4 mod save editor")
