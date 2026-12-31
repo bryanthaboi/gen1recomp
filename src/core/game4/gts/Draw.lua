@@ -183,7 +183,8 @@ function Draw:form(page)
   for i,id in ipairs({69,67,238}) do
     kit.ui.bold:draw(self:text(id),176,40*i-16,self.lit(i,page.found) and {color=white.color,shadow=white.shadow} or nil)
   end
-  local x,y=page.at<4 and 0 or 192,page.at<4 and 40*page.at-40 or 40*page.at-128
+  -- src/gts/gts_search.c:128
+  local x,y=page.at<4 and 0 or 192,page.at<4 and 40*page.at-40 or 40*page.at-168
   if not self.selector then kit:sprite("main",page.at<4 and 45 or 46,x,y,{tick=self.tick/2}) end
 end
 
