@@ -48,6 +48,7 @@ Features intentionally added to the games themselves, beyond what the original c
 * **Duplicate a save slot** from the launcher, a one-tap independent copy for backups or trimming a save before export
 * **Android Storage Folder** in Launcher Options: keep saves, options, mods and the ROM cache in a folder of your own (Internal/G1R, Documents/G1R, Download/G1R or a custom one) instead of the hidden app storage, with Move Files carrying everything over and back
 * **Animated launcher theme**: a sunset scene drawn live behind every screen, with its own skippable intro; Theme Video BG, Splash Video and Reduce Motion still apply
+* **One line mod boxes** in the launcher: a checkbox switches the whole mod and remembers its games, and tapping the box unfolds its games, load order, updates, requirements and delete
 * **Q / E switch games in the launcher**, a one-press keyboard twin of the controller shoulders, in the GAMES dropdown's order
 * **Bank-style Box migration** from Gen 1 and 2 to Gen 3: nature from EXP, IVs from DVs (Special fills both Sp. Atk and Sp. Def), EVs reset, second ability when there is one
 * **EXP-to-nature helper** in Box migration, showing how much EXP each nature needs before a Gen 1 or 2 Pokémon moves to Gen 3

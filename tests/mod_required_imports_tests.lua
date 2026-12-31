@@ -354,37 +354,39 @@ love.mouse.getPosition = function() return -100, -100 end
 love.mouse.isDown = function() return false end
 local Kit = require("src.ui.kit.Kit")
 local LauncherView = require("src.import.LauncherView")
-local function importsButton(row)
+local function requirements(row)
   local imp = require("src.import.RomImporter").new(function() end, { launcher = true })
   local rows = { row }
   imp.tab = "mods"
   imp.mods = rows
   imp._ensureMods = function() return rows end
   imp._refreshMods = function() end
-  imp._modActions = row.id
-  LauncherView.draw(imp)
-  Kit.audit = {}
-  LauncherView.draw(imp)
-  local audit = Kit.audit
-  Kit.audit = nil
-  for _, r in ipairs(audit) do
-    if r.label:find("Imported files", 1, true) then return r.label end
+  imp._modOpen = row.id
+  local found
+  local button = Kit.button
+  Kit.button = function(x, y, w, h, label, opts)
+    if opts and opts.id == "mod-req-" .. row.id then
+      found = { label = label, kind = opts.kind, glow = opts.glow }
+    end
+    return button(x, y, w, h, label, opts)
   end
+  LauncherView.draw(imp)
+  LauncherView.draw(imp)
+  Kit.button = button
+  return found or {}
 end
-eq(importsButton(optBefore), "Imported files (1 optional)",
-  "the mod's button says an optional import is still missing")
+eq(requirements(optBefore).label, "Requirements",
+  "a mod with imports has a Requirements button")
+eq(requirements(optBefore).glow, false, "a missing optional import does not make it glow")
 
 love.filesystem.write("mods/launcher_opt/baseroms/bonus.bin", "BONUS")
 local optAfter = optRow()
 eq(optAfter and optAfter.missingOptionalImports, 0,
   "storing the optional file clears the count")
-eq(importsButton(optAfter), "Imported files",
-  "and the button goes back to its plain label")
 
 local reqRow = optRow()
 reqRow.missingRequiredImports, reqRow.missingOptionalImports = 2, 1
-eq(importsButton(reqRow), "Imported files (2 required)",
-  "a missing required import outranks the optional count")
+eq(requirements(reqRow).glow, true, "a missing required import makes it glow")
 Kit.focusId = nil
 
 S.finish()

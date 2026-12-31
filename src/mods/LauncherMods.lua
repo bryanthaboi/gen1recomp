@@ -76,7 +76,7 @@ local function statusFor(mods, id, enabledSet, enabled, version, forcedFor,
       local otherId = r.conflicts[1]
       local other = mods[otherId]
       return "conflict",
-        "Conflicts with " .. ((other and other.name) or otherId)
+        "Conflicts with " .. ((other and other.name) or otherId), otherId
     end
   end
   -- warn: the engine is outside the mod's game_version range.  The dev
@@ -348,16 +348,46 @@ function LauncherMods.deriveList(manifests, options, version)
     end
   end
 
+  local onByGame, runsByGame, gameSets, anyConflicts = {}, {}, {}, false
+  for _, game in ipairs(GameVersion.ORDER) do gameSets[game] = {} end
+  for _, m in ipairs(ordered) do
+    local answers, runs = {}, {}
+    for _, game in ipairs(GameVersion.ORDER) do
+      local answer = SaveData.modEnabled(options, m.id, game)
+      local forced = SaveData.modForced(options, m.id, game)
+      answers[game] = ModTargets.selectable(m, game) and not safeMode and (answer == true
+        or (answer == nil and ModTargets.defaultEnabled(m, game, forced)))
+      runs[game] = answers[game] and ModTargets.runsHere(m, game, nil, forced)
+      if runs[game] then gameSets[game][m.id] = true end
+    end
+    onByGame[m.id], runsByGame[m.id] = answers, runs
+    if #(m.conflictSpecs or {}) > 0 then anyConflicts = true end
+  end
+  local perGame = version == nil and SaveData.PER_VERSION_MODS
+  local function conflictInAnyGame(id)
+    if not (perGame and anyConflicts) then return nil end
+    for _, game in ipairs(GameVersion.ORDER) do
+      if runsByGame[id][game] then
+        local status, detail, other = statusFor(byId, id, gameSets[game], true,
+          nil, forcedFor, explicitSet)
+        if status == "conflict" then return status, detail, other end
+      end
+    end
+  end
+
   local out = {}
   for _, m in ipairs(ordered) do
     local enabled = not safeMode and enabledSet[m.id] == true
     local forced = forcedFor(m.id)
-    local status, detail
+    local status, detail, conflictWith
     if safeMode then
       status, detail = "safe_mode", "Disabled by safe mode"
     else
-      status, detail = statusFor(byId, m.id, enabledSet, enabled, version,
-        forcedFor, explicitSet)
+      status, detail, conflictWith = conflictInAnyGame(m.id)
+      if not status then
+        status, detail, conflictWith = statusFor(byId, m.id, enabledSet,
+          enabled and not perGame, version, forcedFor, explicitSet)
+      end
     end
     -- nil, not false, when the panel is showing every game at once
     local here = nil
@@ -372,18 +402,11 @@ function LauncherMods.deriveList(manifests, options, version)
       badge = badge,
       description = rowDescription(m.description),
       enabled = enabled,
-      enabledByVersion = (function()
-        local answers = {}
-        for _, game in ipairs(GameVersion.ORDER) do
-          local answer = SaveData.modEnabled(options, m.id, game)
-          local forced = SaveData.modForced(options, m.id, game)
-          answers[game] = ModTargets.selectable(m, game) and not safeMode and (answer == true
-            or (answer == nil and ModTargets.defaultEnabled(m, game, forced)))
-        end
-        return answers
-      end)(),
+      enabledByVersion = onByGame[m.id],
+      runsByVersion = runsByGame[m.id],
       status = status,
       statusDetail = detail,
+      conflictWith = conflictWith,
       github = m.github,
       experimental = m.experimental == true,
       dependencySpecs = m.dependencySpecs,
@@ -683,6 +706,38 @@ function LauncherMods.setEnabled(id, enabled, version)
   local options = SaveData.loadOptions()
   if SaveData.isSafeMode(options) then return false end
   SaveData.setModEnabled(options, id, enabled, SaveData.modScope(version))
+  SaveData.saveOptions(options)
+  LauncherMods.syncActiveProfile(options)
+  return true
+end
+
+function LauncherMods.toggleGames(row)
+  local options = SaveData.loadOptions()
+  if SaveData.isSafeMode(options) then return false end
+  local manifest = row.manifest or row
+  local remembered, supported = {}, {}
+  local last = options.modLastGames and options.modLastGames[row.id] or {}
+  local runs = {}
+  for _, game in ipairs(GameVersion.ORDER) do
+    if row.runsByVersion and row.runsByVersion[game] then runs[game] = true end
+    if last[game] and ModTargets.selectable(manifest, game) then
+      remembered[#remembered + 1] = game
+    end
+    if ModTargets.supports(manifest, game) then supported[#supported + 1] = game end
+  end
+  if next(runs) then
+    options.modLastGames = options.modLastGames or {}
+    options.modLastGames[row.id] = runs
+    for _, game in ipairs(GameVersion.ORDER) do
+      if row.enabledByVersion[game] then
+        SaveData.setModEnabled(options, row.id, false, SaveData.modScope(game))
+      end
+    end
+  else
+    for _, game in ipairs(#remembered > 0 and remembered or supported) do
+      SaveData.setModEnabled(options, row.id, true, SaveData.modScope(game))
+    end
+  end
   SaveData.saveOptions(options)
   LauncherMods.syncActiveProfile(options)
   return true
@@ -1565,6 +1620,10 @@ function LauncherMods.uninstall(id)
   local changed = false
   if options.mods and options.mods[id] ~= nil then
     options.mods[id] = nil
+    changed = true
+  end
+  if options.modLastGames and options.modLastGames[id] ~= nil then
+    options.modLastGames[id] = nil
     changed = true
   end
   for _, version in ipairs(GameVersion.ORDER) do

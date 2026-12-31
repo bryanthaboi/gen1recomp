@@ -5252,9 +5252,9 @@ function RomImporter:gamepadpressed(_, button)
     end
   end
 
-  if self._saveExport or self._savePicker or self._modGames or self._cartPopup then
+  if self._saveExport or self._savePicker or self._cartPopup then
     if action == "b" then
-      self._saveExport, self._savePicker, self._modGames, self._cartPopup = nil, nil, nil, nil
+      self._saveExport, self._savePicker, self._cartPopup = nil, nil, nil
       return
     end
     if button == "start" or button == "leftshoulder" or button == "rightshoulder" then return end
@@ -7093,9 +7093,9 @@ function RomImporter:keypressed(key)
     end
     return
   end
-  if self._saveExport or self._savePicker or self._modGames then
+  if self._saveExport or self._savePicker then
     if key == "escape" then
-      self._saveExport, self._savePicker, self._modGames = nil, nil, nil
+      self._saveExport, self._savePicker = nil, nil
     elseif self._flex then
       require("src.import.LauncherView").keypressed(self, key)
     end
@@ -8408,6 +8408,36 @@ function RomImporter:_toggleMod(id, confirmed, version)
   end
   self._modConfirm = nil
   LauncherMods.setEnabled(id, want, version or self.modScope)
+  self:_refreshMods()
+end
+
+function RomImporter:_toggleModGames(id, confirmed)
+  local cartId = self:modCartPlan()
+  if self.safeMode or cartId then
+    return self:_toggleMod(id, confirmed)
+  end
+  local row
+  for _, m in ipairs(self.mods or {}) do
+    if m.id == id then row = m break end
+  end
+  if not row then return end
+  local on = false
+  for _, runs in pairs(row.runsByVersion or {}) do on = on or runs end
+  if not on and row.experimental and not confirmed then
+    self._modConfirm = {
+      kind = "experimental", id = id,
+      title = "Experimental mod",
+      yesLabel = "Enable",
+      lines = {
+        "This mod is marked experimental.",
+        "It may be unfinished or unstable.",
+        "Enable it anyway?",
+      },
+      onYes = function() self:_toggleModGames(id, true) end,
+    }
+    return
+  end
+  require("src.mods.LauncherMods").toggleGames(row)
   self:_refreshMods()
 end
 

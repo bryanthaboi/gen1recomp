@@ -119,18 +119,22 @@ T.eq(imp._savePicker, nil, "controller Back closes picker")
 imp.tab = "mods"
 imp._pageScroll = 0
 draw(imp)
-activate(imp, "mod-games-test")
-T.check(imp._modGames ~= nil, "mod selector opens game picker")
+imp.modScope = nil
+T.eq(imp._modOpen, nil, "a mod box starts folded")
+activate(imp, "mod-row-test")
+T.eq(imp._modOpen, "test", "pressing a mod box unfolds it")
 draw(imp)
-activate(imp, "_modGames-row-2")
-T.eq(imp.toggled and imp.toggled.version, "blue", "picker toggles the named game only")
-T.eq(imp.toggled and imp.toggled.id, "test", "picker preserves mod identity")
+activate(imp, "mod-game-test-blue")
+T.eq(imp.toggled and imp.toggled.version, "blue", "a game button toggles the named game only")
+T.eq(imp.toggled and imp.toggled.id, "test", "and keeps the mod's identity")
 imp.toggled, imp.safeMode = nil, true
 draw(imp)
-activate(imp, "_modGames-row-1")
+activate(imp, "mod-game-test-red")
 T.eq(imp.toggled, nil, "safe mode blocks game toggles")
-imp:keypressed("escape")
-T.eq(imp._modGames, nil, "Escape closes game picker")
+imp.safeMode = false
+draw(imp)
+activate(imp, "mod-row-test")
+T.eq(imp._modOpen, nil, "pressing it again folds it")
 
 local function luminance(c)
   local function linear(v)

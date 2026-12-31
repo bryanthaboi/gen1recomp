@@ -898,6 +898,7 @@ eq(pinRows.pin_off.cartTogglable, true, "sealed+ hands every pin's switch over")
 eq(pinRows.pin_on.enabledByVersion, nil,
   "and a cart row carries no per-game answer, because a cart is one game")
 
+pins._modOpen = "pin_on"
 local pinText = drawAndCapture(pins)
 check(pinText:find("PINNED", 1, true) ~= nil,
   "the list says on every row that these are the cart's mods")
@@ -979,8 +980,9 @@ sealedPins:_ensureSlots(hardScope)
 eq(SaveData.slotSealBroken("hard_mods",
   sealedPins.activeSlot[hardScope] or "slot1"), false,
   "a refused press breaks no seal of its own")
+sealedPins._modOpen = "pin_on"
 local hardText = drawAndCapture(sealedPins)
-check(hardText:find("Pinned, sealed:", 1, true) ~= nil,
+check(hardText:find("Pinned, sealed", 1, true) ~= nil,
   "and the row itself reads as locked")
 
 local gapPins = freshLauncher()
