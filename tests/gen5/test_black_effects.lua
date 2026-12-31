@@ -4,13 +4,13 @@ local Effects=require("src.core.game5.battle.Effects")
 local Timing=require("src.core.game5.battle.Timing")
 local Motion=require("src.core.game5.battle.Motion")
 
-local hit={kind="hit",move={id=33}}
-local tail={kind="move",move={id=39}}
-T.eq(Timing.pan(tail),0,"Tail Whip keeps the singles view")
-T.check(Timing.start(hit)>Timing.pan(hit),"Tackle flash waits for the defender pan")
-T.check(Timing.impact(hit)>Timing.retract(hit),"Tackle damage follows the return pan")
-T.eq(Timing.impact(hit,true),0,"scenes off skips the camera")
+local hit={kind="hit",move={id=33},scene={length=87}}
+local tail={kind="move",move={id=39},scene={length=70}}
+T.eq(Timing.impact(hit),91/60,"damage follows the script")
+T.eq(Timing.restored(hit),88/60,"the gauges return before the blink")
+T.eq(Timing.impact(hit,true),0,"scenes off skips the script")
 T.eq(Timing.duration(hit,true),33/60,"scenes off retains damage feedback")
+T.eq(Timing.duration(tail),74/60,"a status move ends with its script")
 T.eq(Timing.duration(tail,true),0,"scenes off skips the tail motion")
 
 T.eq(Capture.height(Capture.fall),40,"Ball drops from its closing position")
@@ -32,25 +32,6 @@ local calls={}
 local recorder={draw=function(_,id,age,x,y,scale,only)
   if age>=0 then calls[#calls+1]={id=id,x=x,y=y,scale=scale,only=only} end
 end}
-local src,dst={x=56,y=144},{x=190,y=75}
-Effects.move(recorder,hit,Timing.start(hit)-1/60,dst.x,dst.y,1,src,dst)
-T.eq(#calls,0,"no flash during approach")
-Effects.move(recorder,hit,Timing.start(hit),dst.x,dst.y,1,src,dst)
-T.eq(calls[1].id,195,"Tackle uses archive 6 member 195")
-calls={}
-local water={kind="hit",move={id=55}}
-Effects.move(recorder,water,15/60,dst.x,dst.y,1,src,dst)
-T.eq(#calls,5,"Water Gun staggers the first five jets without an early splash")
-T.eq(math.floor(calls[1].x+0.5),(src.x+dst.x)/2,"first jet crosses midpoint at frame fifteen")
-calls={}
-Effects.move(recorder,water,30/60,dst.x,dst.y,1,src,dst)
-T.eq(calls[#calls].x,dst.x,"splash lands on defender")
-T.eq(calls[#calls].only,0,"splash is emitter zero")
-calls={}
-local bide={kind="hit",move={id=117}}
-Effects.move(recorder,bide,Timing.start(bide),dst.x,dst.y,0.75,src,dst)
-T.eq(calls[1].x,src.x,"Bide charges on the attacker")
-calls={}
 local enter={kind="enter",firstThrow=true}
 Effects.sendOut(recorder,enter,Motion.throw(enter)-1/60,129,76,true)
 T.eq(#calls,0,"no Ball before windup")
@@ -98,17 +79,6 @@ if path then
   local flash=fx:bank(195)
   T.eq(#flash[0].clouds,2,"Tackle spark retains its differently textured core")
   T.eq(flash[1].clouds[1].at,1,"impact flash follows the spark emitter")
-  local jaws=fx:bank(205)
-  T.check(jaws[1].clouds[1].origin.y<0 and jaws[3].clouds[1].origin.y>0,
-    "Bite emitters straddle the target")
-  for _,id in ipairs({1,22,33,35,43,44,45,46,52,55,116,117,165,346}) do
-    local before=count
-    local e={kind="hit",move={id=id}}
-    for tick=-1,math.ceil(Timing.duration(e)*60) do
-      fx:move(e,tick/60,dst.x,dst.y,1,src,dst)
-    end
-    T.check(count>before,"renders move "..id)
-  end
   for _,id in ipairs({6,149,153,154}) do
     local before=count
     for tick=0,90 do fx:draw(id,tick/60,125,77,1) end

@@ -103,7 +103,7 @@ end
 
 local function announce(b,source,target,move)
   local variant=own(b,source) and 0 or b.trainer and 2 or 1
-  b:say(b:msg(13,3*move.id+variant,b:label(source)),{kind="move",source=source,target=target,move=move})
+  b:say(b:msg(13,3*move.id+variant,b:label(source)),{kind="move",source=source,target=target,move=move,charge=true})
 end
 
 function Rules.prepare(b,source,target,slot,extra,called)
@@ -174,6 +174,7 @@ function Rules.prepare(b,source,target,slot,extra,called)
       end
     end
   end
+  b.moveBefore=b.lastMove and b.lastMove.id
   s.last,b.lastMove=move,move
   if move.effect==135 then move=hidden(source,move)
   elseif move.effect==203 and b.weather then
@@ -256,7 +257,9 @@ end
 function Rules.baseDamage(b,source,target,move,amount)
   local e=move.effect
   local field=side(b,target)
-  if e==186 then field.reflect,field.light=nil,nil
+  if e==186 then
+    b.stages[source].broke=(field.reflect or field.light) and true or nil
+    field.reflect,field.light=nil,nil
   elseif move.category==1 and field.reflect or move.category==2 and field.light then
     amount=max(1,floor(amount*(b.format and b.format~=0 and 2/3 or 0.5)))
   end
@@ -296,6 +299,7 @@ local function request(b,mon,forced,pass)
   local s=b.stages[mon]
   if mon.hp<=0 or forced and (s.rooted or Rules.ability(b,mon)==21) then return false end
   b.switching={mon=mon,forced=forced,pass=pass}
+  if b.blown and b.blown:gone(mon) then b.fallen[mon]=true end
   return true
 end
 

@@ -9,6 +9,7 @@ local Gauge = require("src.core.game5.battle.Gauge")
 local Arena = require("src.core.game5.battle.Arena")
 local Theme = require("src.core.game5.battle.Theme")
 local Timing = require("src.core.game5.battle.Timing")
+local MoveScene = require("src.core.game5.battle.MoveScene")
 local Capture = require("src.core.game5.battle.Capture")
 local Tutorial = require("src.core.game5.battle.Tutorial")
 local Rules = require("src.core.game5.battle.Rules")
@@ -115,6 +116,7 @@ local function playback(b,e)
   if e.target then e.back=e.target==b.hero end
   if e.move then
     e.lead=not e.again and b.printed+Message.action/60 or nil
+    e.scene=MoveScene.open(b,e)
     local blink=e.kind=="hit" and Timing.impact(e,b.p.noScene) or 0
     return math.max(Timing.duration(e,b.p.noScene),blink+Gauge.drain(e)/60)
   end
@@ -181,6 +183,7 @@ function say(b,text,effect)
   coroutine.yield()
   Sound.finish(b)
   gaugeMusic(b)
+  b.blown=effect and effect.scene
   if effect and effect.kind=="faint" and effect.target then b.fallen[effect.target]=true end
   b.effect,b.message=nil,nil
 end
@@ -1205,6 +1208,8 @@ function Battle:update(dt)
     self.duel:tick(self,dt)
     if self.duration==0 and self.elapsed>=self.duel.message then return self:advance() end
   end
+  local scene=self.effect and self.effect.scene
+  if scene and self.elapsed<0 then scene:load() end
   Sound.update(self,before,self.elapsed)
   if self.elapsed+1e-8<self.duration then return end
   if self.duration>0 or self.kind=="tutorial" and self.elapsed>=1.8 then resume(self) end

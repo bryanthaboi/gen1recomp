@@ -1,32 +1,9 @@
--- Black a/0/6/6, ov094 BTLV_EFFVM_CmdPlaySe (opcode 52).
--- Cues are in ticks relative to the script's action, then sequence ID,
--- pitch in 1/64 semitones and volume out of 127.
 local Motion = require("src.core.game5.battle.Motion")
 local Timing = require("src.core.game5.battle.Timing")
 local Capture = require("src.core.game5.battle.Capture")
 local Tutorial = require("src.core.game5.battle.Tutorial")
 local Sound = {}
 local Gauge = require("src.core.game5.battle.Gauge")
-local moves = {
-  [1]={{0,1420,0,115},{8,1420,300,100}}, -- Pound
-  [22]={{-10,1421,-100,115},{0,1443,-400,120},{7,1442,-200,120}},
-  [33]={{0,1437,0,120},{8,1424,-300,115},{12,1424,-300,115}}, -- Tackle
-  [35]={},
-  [39]={{0,1527,0,90},{35,1527,0,90}},
-  [43]={{0,1449,0,115},{15,1449,0,50},{24,1836,-200,127}},
-  [44]={{20,1491,0,80},{20,1720,-500,127}},
-  [52]={{0,1426,0,127},{20,1426,0,60}},
-  [55]={{6,1407,12,100},{6,1408,12,100},{39,1409,0,100}},
-  [116]={{0,1474,-100,120},{0,1418,0,110}},
-  [117]={{0,1418,1000,127},{12,1418,1000,127},{24,1418,1000,127},{36,1418,1000,127}},
-  [165]={{0,1463,0,50},{30,1463,0,50},{50,1420,0,120},{70,1420,0,120}},
-  [316]={{10,1421,700,120},{20,1421,700,60},{60,1452,0,120}},
-  [346]={{0,1452,0,110},{10,1407,100,115},{108,1511,-60,120},{118,1511,-60,90}},
-}
-for _,t in ipairs({0,10,20,35,45,60,70,80,95,105,120}) do
-  table.insert(moves[35],{t,1441,-300,115})
-end
-
 local immediate = {heal=1391,run=1386,stats=1351,release=1383}
 
 function Sound.update(b,from,to)
@@ -34,15 +11,8 @@ function Sound.update(b,from,to)
   if not (a and e) then return end
   -- Snap floating point boundaries consistently even when accelerated.
   local function at(t) return from+1e-8<t and t<=to+1e-8 end
-  if e.move and not b.p.noScene and not e.follow then
-    local start=Timing.start(e)
-    local cues=moves[Timing.shown(e)]
-    if cues then
-      for _,cue in ipairs(cues) do
-        if at(start+cue[1]/60) then a:effect(cue[2],2^(cue[3]/768),cue[4]/127) end
-      end
-    elseif (Timing.shown(e)==45 or Timing.shown(e)==46) and at(start) then a:cry(e.source.id) end
-  end
+  if a.players then a.players:advance((to-from)*60) end
+  if e.move and e.scene then e.scene:sounds(from,to) end
   if e.kind=="hit" then
     if at(Timing.impact(e,b.p.noScene)) then a:effect(1380) end
   elseif e.kind=="enter" then
@@ -107,6 +77,7 @@ function Sound.finish(b)
   local a,e=b.audio,b.effect
   if not (a and e) then return end
   local t=b.elapsed+1e-8
+  if e.move and a.players and t<Timing.impact(e,b.p.noScene) then a.players:stop() end
   if e.kind=="hit" and t<Timing.impact(e,b.p.noScene) then a:effect(1380)
   elseif e.kind=="enter" and t<Motion.release(e) then a:cry(e.target.id)
   elseif e.kind=="exp" and t>0 and t<b.duration then a:stopEffect(1389) end

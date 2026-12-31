@@ -10,6 +10,8 @@ local Motion = require("src.core.game5.battle.Motion")
 local Timing = require("src.core.game5.battle.Timing")
 local Message = require("src.core.game5.battle.Message")
 local Effects = require("src.core.game5.battle.Effects")
+local MoveScene = require("src.core.game5.battle.MoveScene")
+local MoveStage = require("src.core.game5.battle.MoveStage")
 local View = {}
 View.__index = View
 
@@ -19,7 +21,7 @@ local white = {1,1,1}
 
 function View.new(cart,battle)
   local self=setmetatable({art=Art.new(cart),font=Font.new(cart),small=Font.new(cart,1),
-    medium=Font.new(cart,2),battle=battle,effects=Effects.new(cart)},View)
+    medium=Font.new(cart,2),battle=battle,effects=Effects.new(cart),stage=MoveStage.new(cart)},View)
   self.controls=Controls.new(self,cart)
   return self
 end
@@ -156,17 +158,24 @@ local function drawActor(view,mon,p,back)
   local g=love.graphics
   if not p.noShadow then
     g.setColor(0,0,0,0.5*p.alpha)
-    view.art:shadow(mon,p.x,p.ground,p.scale,p.clock,back,nil,p.sx,p.sy,p.unit)
+    view.art:shadow(mon,p.shadowX or p.x,p.ground,p.scale,p.clock,back,nil,p.sx,p.sy,p.unit)
   end
   g.push("all")
-  if p.sx~=1 or p.sy~=1 then
+  local sink=p.sink
+  if p.below then
+    local _,quad=view.art:pose(mon,p.clock,back)
+    local _,_,_,h=quad:getViewport()
+    sink=clamp(p.below/math.max(1,h*p.scale*math.abs(p.sy)))
+  end
+  if p.sx~=1 or p.sy~=1 or p.turn and p.turn~=0 then
     g.translate(p.x,p.y)
+    g.rotate(p.turn or 0)
     g.scale(p.sx,p.sy)
     g.translate(-p.x,-p.y)
   end
   palette(view,p.color)
   g.setColor(p.light,p.light,p.light,p.alpha)
-  view.art:sprite(mon,p.x,p.y,p.scale,p.clock,back,true,nil,p.sink,nil,"battle")
+  view.art:sprite(mon,p.x,p.y,p.scale,p.clock,back,true,nil,sink,nil,"battle")
   g.pop()
   g.setColor(white)
 end
@@ -187,13 +196,7 @@ local function creature(view,b,mon,back,compact,camera,slotIndex,slotCount)
   elseif e and not b.p.noScene and not e.follow and t>=0 then
     local size=back and 1 or 0.75
     local center=slotAnchor(b,mon,camera,back)
-    if e.move and (e.kind=="hit" and targeted or e.kind=="move" and e.source==mon) then
-      local srcBack=Motion.slotOf(b,e.source)
-      local dstBack=Motion.slotOf(b,mon)
-      view.effects:move(e,t,center.x,center.y,size,
-        slotAnchor(b,e.source,camera,srcBack~=nil and srcBack or e.source==b.hero),
-        slotAnchor(b,mon,camera,dstBack~=nil and dstBack or mon==b.hero))
-    elseif (e.kind=="status" and targeted and e.changed)
+    if (e.kind=="status" and targeted and e.changed)
         or (e.kind=="heal" and targeted)
         or (e.kind=="critical" and targeted)
         or (e.kind=="level" and back and (not e.target or e.target==mon))
@@ -219,7 +222,7 @@ end
 local function gauge(view,b,mon,back,hp,compact,time)
   if not hp then return end
   local e,t,age=b.effect,b.elapsed
-  if e and e.move and t>=0 and t<Timing.impact(e,b.p.noScene) then return end
+  if e and e.move and t>=0 and t<Timing.restored(e,b.p.noScene) then return end
   if e and e.kind=="faint" and e.target==mon and t>=0 then return end
   if back and (b.caught or e and e.kind=="throw" and t>=0) then return end
   if e and e.kind=="enter" and isTargeted(e,mon) then
@@ -304,7 +307,10 @@ local function drawScreen(self,b,time,screen)
   if compact and BattleParty.owns(b.mode) then return BattleParty.draw(self.controls,b,time) end
   if compact and b.mode=="bag" then return self.controls:bag(b) end
   local camera=Motion.camera(b,compact)
+  local script=MoveScene.live(b)
+  if script then self.stage:backdrop(script) end
   self.art:background(b,b.age,camera)
+  local parts=script and self.stage:particles(script,camera,b)
   if e and e.kind=="challenge" then
     trainer(self,b,camera,false)
     if b.elapsed>=Motion.challenge then self.controls:trainerBalls(b,false,b.elapsed-Motion.challenge) end
@@ -315,17 +321,21 @@ local function drawScreen(self,b,time,screen)
     end
     local multi=Motion.isMulti(b) and b.allies and b.enemies
     local foeHp,heroHp,foes,allies
+    if parts then self.stage:show(parts,1) end
     if multi then
       foes=drawTeam(self,b,b.enemies,false,compact,camera,time)
       if Motion.speaking(e) then trainer(self,b,camera,true) end
       if e and e.firstThrow then sendTrainer(self,b) end
+      if parts then self.stage:show(parts,2) end
       allies=drawTeam(self,b,b.allies,true,compact,camera,time)
     else
       foeHp=creature(self,b,b.foe,false,compact,camera)
       if Motion.speaking(e) then trainer(self,b,camera,true) end
       if e and e.firstThrow then sendTrainer(self,b) end
+      if parts then self.stage:show(parts,2) end
       heroHp=creature(self,b,b.hero,true,compact,camera)
     end
+    if parts then self.stage:show(parts,3) end
     if b.caught or e and e.kind=="throw" and b.elapsed>=0 then self.effects:capture(b,camera) end
     local panels=DSHooks.statusVisible(b)
     if panels and multi then
