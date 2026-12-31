@@ -1,6 +1,7 @@
 -- What a fainted opponent brings: EXP, new moves, prize money, and evolution
 -- once the battle is over. These functions belong to every battle (see
 -- Encounter.lua).
+local ItemList = require("src.core.game4.ItemList")
 local Animation = require("src.core.game4.battle.Animation")
 local Evolution = require("src.core.game4.Evolution")
 local Forms = require("src.core.game4.Forms")
@@ -197,7 +198,7 @@ local function gain(battle,index,foe,share,after,count,silent)
   if not Roster.eligible(record) or record.level>=100 then return after() end
   local before=Roster.mon(battle.cart,record)
   local amount=share
-  if record.item==231 then amount=floor(amount*150/100) end -- Lucky Egg
+  if ItemList.base(record.item)==231 then amount=floor(amount*150/100) end -- Lucky Egg
   if battle.trainer then amount=floor(amount*150/100) end
   local own=Rules.isPlayerOT(battle.player,record)
   -- One from abroad is worth even more than another Trainer's.
@@ -237,7 +238,7 @@ function Rewards:_spoils(foe,participants)
   for i,record in ipairs(party) do
     if Roster.eligible(record) then
       if participants[i] then fought,sent[i]=fought+1,true end
-      if record.item==216 then sharing,holders[i]=sharing+1,true end
+      if ItemList.base(record.item)==216 then sharing,holders[i]=sharing+1,true end
     end
   end
   local whole=floor(foe.yield*foe.level/7)
@@ -259,7 +260,7 @@ function Rewards:_spoils(foe,participants)
   end
   DSHooks.award(self,foe,party,sent,holders,function()
     for i,record in ipairs(party) do
-      local amount=(participants[i] and each or 0)+(record.item==216 and share or 0)
+      local amount=(participants[i] and each or 0)+(ItemList.base(record.item)==216 and share or 0)
       if amount>0 and Roster.eligible(record) then give(i,amount,fought) end
     end
   end,function(i,split,silent)

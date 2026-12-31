@@ -38,6 +38,7 @@ function DS.stopMods()
   if not modded then return end
   require("src.mods.DSHost").close(modded.host)
   require("src.core.game4.Species").reset()
+  require("src.core.game4.ItemList").reset()
   DSSave.setCart(modded.cart)
   modded = nil
   DS.reset()
@@ -321,7 +322,7 @@ function DS.catalog(version)
   for id = 1, heartgold and 467 or 559 do move(id) end
   data.lastMove, data.addedMoves = #data.moves, heartgold and require("src.core.game4.MoveList").list() or {}
   for _, id in ipairs(data.addedMoves) do move(id) end
-  for id = 1, heartgold and 536 or 626 do
+  local function item(id)
     local pocket
     if heartgold then
       pocket = Gear.pocket(id)
@@ -333,6 +334,8 @@ function DS.catalog(version)
     local name = pocket and (heartgold and heartgoldText(game, 222, id) or DS.plain(game.data.text:get(54, id)))
     if name and name ~= "" and not name:match("^[%?%-]+$") then data.items[id] = { name = name, pocket = pocket } end
   end
+  for id = 1, heartgold and 536 or 626 do item(id) end
+  for _, id in ipairs(heartgold and require("src.core.game4.ItemList").list() or {}) do item(id) end
   return data
 end
 
