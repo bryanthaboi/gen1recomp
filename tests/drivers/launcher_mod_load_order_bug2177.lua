@@ -174,17 +174,17 @@ end
     "loader_follows_player_order_a_wins", tostring(order1) .. " " .. tostring(name1))
   shot("2177_02_a_moved_down.png")
 
-  imp._modActions = IDS[1]
+  imp._modOpen = IDS[1]
   step(4)
-  expect(buttons["modact-up"] and buttons["modact-down"]
-    and buttons["modact-top"] and buttons["modact-bottom"],
+  expect(buttons["mod-order-up-driver_order_a"] and buttons["mod-order-down-driver_order_a"]
+    and buttons["mod-order-top-driver_order_a"] and buttons["mod-order-bottom-driver_order_a"],
     "details_has_move_buttons")
-  expect(buttons["modact-top"] and buttons["modact-top"].opts.enabled ~= false,
+  expect(buttons["mod-order-top-driver_order_a"] and buttons["mod-order-top-driver_order_a"].opts.enabled ~= false,
     "details_move_to_top_enabled")
   shot("2177_03_details_move_buttons.png")
-  expect(press("modact-top"), "press_move_to_top")
+  expect(press("mod-order-top-driver_order_a"), "press_move_to_top")
   step(4)
-  imp._modActions = nil
+  imp._modOpen = nil
   expect(savedBefore(IDS[1], IDS[2]), "saved_order_a_first_again")
   local order2, name2 = realBoot()
   expect(order2 == "driver_order_a,driver_order_b" and name2 == "BBBB",

@@ -289,10 +289,6 @@ local SWEEP = {
       imp._skinExport = { dir = "/tmp" }
       imp._skinActions = { id = "pad" }
     end },
-  { key = "_modActions", tab = "mods", foot = "Close", scrolls = true, open = function(imp)
-      richMods(imp)
-      imp._modActions = "alpha"
-    end },
   { key = "_modImports", tab = "mods", foot = "Close", scrolls = true, open = function(imp)
       richMods(imp)
       imp._modImports = "alpha"
@@ -501,18 +497,6 @@ do
   model.confirm = nil
   draw(imp)
   T.eq(imp._modalScroll._settingsConfirm, nil, "closing the confirm drops its scroll state")
-end
-
-width, height = 1280, 720
-do
-  local spec
-  for _, s in ipairs(SWEEP) do if s.key == "_modActions" then spec = s end end
-  local imp = opened(spec)
-  local state = imp._modalScroll._modActions
-  local del = state.rows["modact-del"]
-  T.check(state.rows["modact-top"] ~= nil, "mod actions shows the reorder rows")
-  T.eq(state.maxScroll, 0, "mod actions fits at 1280x720")
-  T.eq(del[1] + del[2], state.rect.h, "mod actions body ends at Delete with no blank row")
 end
 
 T.finish("launcher modal scroll")

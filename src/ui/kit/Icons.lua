@@ -74,7 +74,7 @@ end
 
 Icons.NAMES[#Icons.NAMES + 1] = "triangle-alert"
 local vectors = {}
-for _, name in ipairs({ "circle-help", "music", "play", "square", "monitor", "gamepad-2", "chart-no-axes-column" }) do
+for _, name in ipairs({ "circle-help", "music", "play", "square", "monitor", "gamepad-2", "chart-no-axes-column", "chevrons-down" }) do
   Icons.NAMES[#Icons.NAMES + 1] = name; vectors[name] = true
 end
 local MUSIC_NOTES = { { .3, .79 }, { .7, .68 } }
@@ -128,6 +128,9 @@ function Icons.draw(name, x, y, size, color, alpha)
       g.line(x + size * .335, y + size * .37, x + size * .335, y + size * .55)
       g.circle("fill", x + size * .73, y + size * .42, size * .035)
       g.circle("fill", x + size * .81, y + size * .5, size * .035)
+    elseif name == "chevrons-down" then
+      g.line(x + size * .29, y + size * .25, x + size * .5, y + size * .46, x + size * .71, y + size * .25)
+      g.line(x + size * .29, y + size * .54, x + size * .5, y + size * .75, x + size * .71, y + size * .54)
     elseif name == "chart-no-axes-column" then
       for i = 1, #CHART_BARS do
         local bar = CHART_BARS[i]
