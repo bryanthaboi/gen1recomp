@@ -11,7 +11,6 @@ local Lighting = {}
 Lighting.__index = Lighting
 local floor = math.floor
 
--- A move script tints the platforms and the field, BGR555 and 16 steps.
 local plain={0,0,0,0}
 function Lighting.tint(layer)
   if not layer or layer.level<=0 then return plain end

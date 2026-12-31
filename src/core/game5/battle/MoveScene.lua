@@ -1,5 +1,3 @@
--- A move of the battle and its script: who stands where, which version of
--- the script plays, and the script's sounds.
 local Camera=require("src.core.game5.battle.Camera")
 local MoveScript=require("src.core.game5.battle.MoveScript")
 local Motion=require("src.core.game5.battle.Motion")
@@ -9,8 +7,7 @@ Scene.__index=Scene
 local floor=math.floor
 local SEVERAL,GHOST,TACKLE,CURSE=0xff,7,33,174
 
--- battle_view_core 0x021e0ed8, 0x021e1178, 0x021e11dc and 0x021e2c4c pick
--- the version of a script. A move of two turns has one for each.
+-- battle_view_core, 0x021e0ed8, 0x021e1178, 0x021e11dc, 0x021e2c4c
 local charged={[13]=true,[19]=true,[76]=true,[91]=true,[117]=true,[130]=true,[143]=true,[291]=true,[340]=true,
   [467]=true,[507]=true,[553]=true,[554]=true,[248]=true,[353]=true}
 local away={[19]=true,[91]=true,[291]=true,[340]=true,[467]=true,[507]=true}
@@ -33,7 +30,6 @@ local function version(b,e,id)
   return 0
 end
 
--- Slots 0 and 1 of a single battle, and two to a lane in the others.
 local function slotOf(b,mon)
   local back,lane=Motion.slotOf(b,mon)
   if back==nil then return end
@@ -43,7 +39,6 @@ end
 
 local spread={[4]=true,[5]=true,[6]=true,[8]=true,[10]=true,[11]=true,[12]=true}
 
--- A script always takes the same course from the same places.
 local measured=setmetatable({},{__mode="k"})
 local function measure(self,cart,o)
   local all=measured[cart]
@@ -96,7 +91,6 @@ function Scene.open(b,e)
   return self
 end
 
--- Whirlwind and Roar end with the target off the field.
 function Scene:gone(mon)
   local m=self.left[self.slots[mon]]
   return m and m.hidden or false
@@ -107,7 +101,6 @@ function Scene.live(b)
   return e and e.move and e.scene and e.scene:at(b.elapsed) or nil
 end
 
--- The script as it stands at a time in seconds, from 0 to its end.
 function Scene:at(time)
   local tick=math.min(self.length,floor(time*60+1e-6))
   if tick<0 then return end
@@ -134,7 +127,6 @@ function Scene:sounds(from,to)
   end
 end
 
--- Reads the next of the script's sounds ahead of time.
 function Scene:load()
   local audio=self.audio
   if not (audio and audio.clip) then return end

@@ -1,5 +1,3 @@
--- What a move script puts on the screen besides the battlers: its picture
--- behind the field and its particles.
 local Binary=require("src.import.gen5.Binary")
 local Camera=require("src.core.game5.battle.Camera")
 local Graphics=require("src.import.gen5.Graphics")
@@ -14,8 +12,7 @@ local ROW=Spl.FIELDS
 
 function Stage.new(cart) return setmetatable({cart=cart,pictures={},sets={}},Stage) end
 
--- Three members: the screen, its tiles and palettes 8 to 15.
--- Overlay 94 0x021fc398.
+-- overlay 94 0x021fc398
 local function decode(cart,id)
   local path=MoveScript.pictures
   local sections,r=Binary.sections(cart:member(path,id),"RCSN")
@@ -24,7 +21,6 @@ local function decode(cart,id)
   local tiles=Graphics.ncgr(cart:member(path,id+1))
   local colors=Graphics.nclr(cart:member(path,id+2)).colors
   local data=love.image.newImageData(w,h)
-  -- Each quarter of 32 by 32 tiles is stored on its own.
   for i=0,w*h/64-1 do
     local entry=r.u16(at+12+i*2)
     local page,cell=floor(i/1024),i%1024
@@ -70,8 +66,6 @@ function Stage:backdrop(script)
   g.setColor(1,1,1)
 end
 
--- Distances of the two sides from the camera. Particles draw behind both,
--- between them or in front.
 local function distances(b,camera)
   local function side(team,mon)
     local list=Motion.isMulti(b) and team or {mon}

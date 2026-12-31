@@ -1,6 +1,4 @@
--- Black's move scripts (a/0/6/6, one member per move) and the machine that
--- runs them, overlay 94 BTLV_EFFVM. One step is one tick, sixty a second.
--- Lengths are in 4096ths of a unit, as in the scripts.
+-- overlay 94 BTLV_EFFVM
 local Binary=require("src.import.gen5.Binary")
 local Camera=require("src.core.game5.battle.Camera")
 local Spl=require("src.core.game4.battle.anim.Spl")
@@ -16,9 +14,7 @@ local function round(v) return floor(v+0.5) end
 local function vec(v) return {x=floor(v.x*FX+0.5),y=floor(v.y*FX+0.5),z=floor(v.z*FX+0.5)} end
 local function wave(angle) return math.sin(angle*math.pi/32768) end
 
--- ------- reading
-
--- Arguments of each command, 02209e88. The moves use these only.
+-- 0x02209e88
 local arguments={[0]=5,[1]=10,[3]=6,[4]=2,[6]=1,[7]=11,[8]=15,[9]=11,[11]=1,[12]=11,[13]=13,[14]=11,
   [16]=10,[18]=7,[19]=9,[21]=7,[22]=6,[23]=6,[26]=2,[27]=5,[28]=2,[29]=2,[36]=1,[37]=6,[42]=5,[43]=2,
   [51]=2,[52]=9,[54]=8,[55]=9,[56]=1,[57]=1,[58]=1,[59]=4,[67]=7,[72]=1,[74]=1,[77]=0}
@@ -28,10 +24,7 @@ local function read(cart,id)
   return {r=r,count=r.u32(0),id=id}
 end
 
--- ------- moving a value, 0x021f9260
-
--- keys names the values that move together. to is where they end for kinds
--- 1, 4 and 5, and how far they swing for kinds 2 and 3.
+-- 0x021f9260
 local function tween(kind,value,keys,to,steps,wait,count)
   steps=max(1,steps)
   local m={kind=kind,value=value,keys=keys,to=to,by={},from={},wait=wait or 0,timer=0,steps=steps,left=steps}
@@ -92,9 +85,7 @@ local function stop(self,group)
   for i=#self.tasks,1,-1 do if self.tasks[i].group==group then table.remove(self.tasks,i) end end
 end
 
--- ------- who and where
-
--- Overlay 94 02209e34: the neighbours of slots 0 to 3 in a triple battle.
+-- overlay 94 0x02209e34
 local near={{4,5,7},{4,5,6},{3,4,5},{2,4,5}}
 
 local function targets(self)
@@ -157,17 +148,15 @@ local function actor(self,slot)
   return m
 end
 
--- ------- the camera
-
 local function preset(a,b,c,d,e,f)
   return {eye={x=a,y=b,z=c},target={x=d,y=e,z=f}}
 end
--- Overlay 94 0x021f9b34 builds these two itself.
+-- overlay 94 0x021f9b34
 local corner=preset(39731,27443,70861,12288,10650,0)
 local ring=preset(27443,31539,126157,0,14746,55296)
 local fixed={[0x12]=corner,[0x13]=ring}
 
--- 0x021f9b34. Nothing means that the camera stays.
+-- 0x021f9b34
 local function view(self,code)
   local a,format=self.attacker,self.format
   local several=format==1 or format==2
@@ -250,8 +239,6 @@ local function place(self,to)
   for part,v in pairs(to) do for k,n in pairs(v) do self.camera[part][k]=n end end
 end
 
--- ------- particles
-
 local function bank(self,id)
   for _,s in ipairs(self.systems) do if s.id==id then return s end end
   local s=Spl.new(self.cart,Script.particles,id,self.random)
@@ -259,7 +246,7 @@ local function bank(self,id)
   return s
 end
 
--- 0x021fbd6c turns the emitter's axis from its own heading to the path's.
+-- 0x021fbd6c
 local function aim(m,v,negate)
   local ax,az=m.ax,m.az
   if (ax~=0 or az~=0) and (v.x~=0 or v.z~=0) then
@@ -291,7 +278,6 @@ local function size(m,radius,life,scale,speed)
   if speed~=0 then m.velocity,m.along=times(m.velocity,speed),times(m.along,speed) end
 end
 
--- A point of the field on the flat screen, which shows eight units by six.
 local function onScreen(self,p)
   local c=self:project()
   local x,y=c.at(p.x/FX,p.y/FX,p.z/FX)
@@ -306,7 +292,7 @@ local function spot(self,slot,y)
   return {x=p.x,y=p.y+(y or 0),z=p.z+0x500}
 end
 
--- The slots an emitter starts from, 0x021fb5bc.
+-- 0x021fb5bc
 local function sources(self,code,to)
   if code<8 then return {code} end
   if (to==code or to==8) and (code==11 or code==12) then return targets(self) end
@@ -360,7 +346,6 @@ local function path(self,m,kind,from,to,frames,height,turns)
     local y,z=wave(phase)*height,0
     if kind==5 then y=wave(second)*height
     elseif kind==6 then y,z=0,wave(second+0x4000)*height end
-    -- x runs along the path.
     local px,py=x*cp-y*sp,x*sp+y*cp
     set(m,{x=floor(base.x+px*cy-z*sy),y=floor(base.y+py),z=floor(base.z+px*sy+z*cy)})
   end
@@ -378,8 +363,6 @@ local function path(self,m,kind,from,to,frames,height,turns)
     at()
   end
 end
-
--- ------- commands
 
 local commands={}
 
@@ -620,8 +603,6 @@ commands[43]=function(self,a) self.layers[layers[a[1]]].hidden=a[2]==1 end
 
 commands[51]=function() end
 
--- ------- sound
-
 local function cue(self,kind,at,values)
   values.kind,values.tick=kind,self.tick+at
   self.cues[#self.cues+1]=values
@@ -659,8 +640,6 @@ commands[67]=function(self,a)
     self.cry=max(self.cry or 0,self.tick+a[7]+ends)
   end
 end
-
--- ------- order
 
 local function dust(self)
   for _,s in ipairs(self.systems) do if #s.emitters>0 then return true end end
@@ -722,10 +701,6 @@ commands[77]=function(self)
   end
 end
 
--- ------- running
-
--- o: move, turn, attacker, defender (0xff for several), range, format,
--- present and hidden by slot, camera, duration(sound), cryLength(slot).
 function Script.new(cart,o)
   local from=o.camera or Camera.action
   local self=setmetatable({cart=cart,turn=o.turn or 0,attacker=o.attacker,defender=o.defender,range=o.range,
@@ -779,8 +754,6 @@ function Script:step()
   return true
 end
 
--- How many ticks a script takes, its sounds in order, and how it leaves the
--- camera and the battlers.
 function Script.measure(cart,o)
   local self=Script.new(cart,o)
   while self:step() do assert(self.tick<3000,"endless move script") end

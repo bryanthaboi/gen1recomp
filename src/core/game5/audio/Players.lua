@@ -1,5 +1,4 @@
--- The sound players of the move scripts, overlay 94 0x021fcf94. Each holds
--- one sound, and its pitch, volume and side can change while it plays.
+-- overlay 94 0x021fcf94
 local Players={}
 Players.__index=Players
 local floor,min,max=math.floor,math.min,math.max
@@ -8,7 +7,7 @@ function Players.new(audio) return setmetatable({audio=audio,voices={},now=0},Pl
 
 local function pitchOf(v,t)
   local p=v.pitch
-  -- SND_GetLfoValue: 192 steps a second, 512 of them to a wave at speed 1.
+  -- SND_GetLfoValue
   if v.depth>0 then p=p+63*v.depth/127*math.sin(2*math.pi*0.375*v.speed*t/60) end
   return 2^(p/768)
 end

@@ -1,5 +1,3 @@
--- Damage, the silhouette and the HP loss follow the move's own script.
--- Ticks from the script's end to the gauges, and on to the blink.
 local Timing={gauges=1,settle=4}
 function Timing.shown(e) return e.move.shown or e.move.id end
 function Timing.impact(e,noScene)

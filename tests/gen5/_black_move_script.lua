@@ -1,5 +1,3 @@
--- A cartridge that holds only the given move scripts: lists of commands,
--- one list for each version of a move.
 local function u16(v) v=v%65536 return string.char(v%256,math.floor(v/256)) end
 local function u32(v) v=v%4294967296 return u16(v%65536)..u16(math.floor(v/65536)) end
 

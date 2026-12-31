@@ -121,7 +121,6 @@ do
 end
 do
   local plays,params=recordAudio(b)
-  -- Two sounds, a wait and the end.
   b.cart=require("tests.gen5._black_move_script")({[33]={{{57,34},{58,0},{52,1437,1,16,0,0,120,0,0,0},
     {52,1424,2,16,8,-300,115,0,0,0},{58,1},{57,50},{77}}}})
   local p=player(b,495)

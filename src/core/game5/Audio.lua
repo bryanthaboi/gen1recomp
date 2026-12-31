@@ -396,7 +396,6 @@ local function makeCry(self, species, pattern, pitch)
   return data, count / rate
 end
 
--- The clips behind a move script's players, and how long they last.
 function Audio:clip(id, flat)
   if not self.archive or self.paused or self.sfxGain == 0 then return end
   if not flat then return cachedEffect(self, id, id) or nil end

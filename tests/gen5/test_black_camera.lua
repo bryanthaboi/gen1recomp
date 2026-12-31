@@ -59,7 +59,6 @@ local rival={kind="enter",target=foe,lead=152/60}
 local enemy=sample(rival,Motion.landing(rival)*60,foe)
 T.eq(enemy.y,enemy.ground,"trainer and player releases use separate landing times")
 
--- Pan to the target, squash it, then pan back.
 battle.stages={[hero]={},[foe]={}}
 battle.cart=require("tests.gen5._black_move_script")({[33]={{{0,1,11,16,0,8},{56,0},
   {21,16,2,1229,-1229,4,0,1},{56,0},{0,1,8,16,0,8},{56,0},{77}}}})
@@ -89,7 +88,6 @@ T.eq(sample(tackle,contact).foeX,184,"disabling scenes skips the pan")
 T.eq(sample(tackle,impact+4,foe).alpha,1,"disabling scenes skips the blink")
 battle.p.noScene=false
 
--- Fly: gone at the end of the first turn, and until the second lands.
 battle.cart=require("tests.gen5._black_move_script")({[19]={{{57,5},{28,14,3},{57,5},{77}},{{57,10},{28,14,4},{57,5},{77}}}})
 local fly={id=19,target=0}
 battle.stages[hero].hidden="air"

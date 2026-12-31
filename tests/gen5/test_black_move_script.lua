@@ -1,4 +1,3 @@
--- The machine behind the move animations, overlay 94 and a/0/6/6.
 local T=require("tests.harness")
 local MoveScript=require("src.core.game5.battle.MoveScript")
 local Camera=require("src.core.game5.battle.Camera")

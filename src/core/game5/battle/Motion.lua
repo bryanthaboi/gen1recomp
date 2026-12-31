@@ -113,7 +113,6 @@ function Motion.duration(e)
   end
 end
 
--- The script moves the camera itself. A few leave it away from its rest.
 local function moveView(e,t)
   local live=e.scene:at(t/60)
   if live then return live:pose() end
@@ -230,7 +229,6 @@ local function hitTarget(e,mon)
   return false
 end
 
--- The damage blink after the script.
 local function blink(p,e,mon,t)
   if e.kind~="hit" or not hitTarget(e,mon) then return end
   local age=t-floor(Timing.impact(e)*60+0.5)
@@ -240,7 +238,6 @@ local function blink(p,e,mon,t)
   end
 end
 
--- Between the two turns of Fly, Dig and the like.
 local function away(b,e,mon,t)
   local state=b.stages and b.stages[mon]
   if e and e.move and e.source==mon and e.scene then
@@ -250,7 +247,6 @@ local function away(b,e,mon,t)
   return state and state.hidden
 end
 
--- What a script does to one battler.
 local function perform(p,m,camera)
   if m.hidden then
     p.alpha,p.noShadow=0,true

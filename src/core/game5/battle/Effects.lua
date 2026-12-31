@@ -1,5 +1,3 @@
--- The common effects of a/0/6/7 load SPL resources from archive 6, and
--- select a bank by the kind of Ball.
 local Particles = require("src.core.game4.battle.Particles")
 local Motion = require("src.core.game5.battle.Motion")
 local Capture = require("src.core.game5.battle.Capture")
@@ -15,8 +13,6 @@ local function ticks(age)
 end
 
 -- SPLUtil_DrawXYPlane uses the resource's polygonY offset as a local
--- pivot. A ray expands out from its narrow end. The groups below share a
--- pivot by texture.
 local pivots={[6]={[2]=1}}
 local function projectedGraphics(set,offsets)
   local g=love.graphics
@@ -33,7 +29,6 @@ end
 -- their launch order separate from the startDelay in each SPL resource.
 local launch={[149]={[0]=1},[195]={1}}
 
--- Preserve the local offset of each emitter.
 local function addCloud(bank,set,i,e)
   local units=4096/172
   local cloud={set=set,e=e,at=e.offset,untilFrame=e.offset+e.life+e.span,
@@ -91,8 +86,7 @@ function Effects:draw(id,age,x,y,scale,only)
   g.pop()
 end
 
--- ov094 BTLV_EFFVM_ParticleMotionStep. Kind 2 follows a half ellipse
--- for the Ball throw.
+-- ov094 BTLV_EFFVM_ParticleMotionStep
 local function travel(f,x1,y1,x2,y2,arc)
   local phase=math.pi*math.min(1,f)
   local u=(1-math.cos(phase))*0.5
