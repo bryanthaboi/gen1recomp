@@ -1,6 +1,7 @@
 -- Starts the pictures of a move for the battle on screen. The whole script
 -- runs at once, with random numbers of its own, and Draw.lua shows what it
 -- noted down for each tick. Nothing here changes the battle.
+local MoveList = require("src.core.game4.MoveList")
 local Portrait=require("src.core.game4.battle.Portrait")
 local Forms=require("src.core.game4.Forms")
 local Rules=require("src.core.game4.battle.Rules")
@@ -98,7 +99,7 @@ end
 local strikes={[13]=true,[19]=true,[76]=true,[91]=true,[117]=true,[130]=true,[143]=true,[248]=true,
   [264]=true,[291]=true,[340]=true,[467]=true}
 local function variant(b,user,target,move,dealt)
-  local id=move and move.id
+  local id=move and move.id and MoveList.base(move.id)
   if strikes[id] then return dealt>0 and 1 or 0 end
   if id==217 then return dealt==0 and target.hp>0 and 1 or 0 end -- Present heals
   if id==174 then return (user.primary==7 or user.secondary==7) and 1 or 0 end -- Curse of a Ghost
@@ -108,7 +109,7 @@ end
 -- Secret Power borrows the pictures of a move that suits the ground.
 local ground=0x18E44
 local function pictures(b,id)
-  if id==290 then
+  if MoveList.base(id)==290 then
     local field=b.ui and b.ui.field
     local terrain=field and field.row.terrain or b.terrain or 0
     local ok,list=pcall(function() return b.cart:tableAt(7,ground,0x64) end)
@@ -117,7 +118,7 @@ local function pictures(b,id)
       id=terrain<24 and r.u32(4*terrain) or 161
     end
   end
-  return id>0 and id<468 and id or 1
+  return MoveList.known(id) and id or 1
 end
 
 -- effect: the number of a script that belongs to no move. dealt: HP lost.

@@ -336,7 +336,8 @@ The two games keep separate slots.
   that file.
 * **Save editor:** **Edit save** on a slot opens your party, Boxes, Bag,
   Events, Map, Pokédex and Trainer. Limits follow the game's own rules, and
-  **Save** waits until the game would accept the file. Events nobody has
+  **Save** waits until the game would accept the file. Your mods are loaded, so
+  what they change shows here too. Events nobody has
   named show their number. Map draws the walking grid, not the 3D scenery,
   and leaves out maps made only of paths, such as Skyarrow Bridge. The
   Battle Box can't be edited. If you change your name, Trainer ID or Secret

@@ -102,7 +102,12 @@ remains separate.
 `:define()` also supplies defaults for `:get()`. Supported rows are
 `toggle`, `choice` with `{label, value}` pairs, `number` with `min/max/step`,
 and `text` with `maxLen`. Values in the profile's `modOptions[mod.id]` are
-shared across games and slots. Relaunch the game to apply changes.
+shared across games and slots.
+
+In the game they are under **OPTIONS > MODS**, except that `text` is typed in the
+launcher. A change there takes effect at once: `:get()` returns the new value and
+`mod.options_changed` fires with `{mod, key, value}`. A change in the launcher
+applies when the game starts.
 
 ## Capability matrix
 
@@ -133,7 +138,7 @@ end
 | `battle` | `snapshot`, `submit` | Same |
 | `mod.save` | Embedded in the save slot | Embedded in the save slot |
 | `mod.storage` | Active adventure and title selection | Active adventure only |
-| [Engine events](#events) | 53 | 53 |
+| [Engine events](#events) | 54 | 54 |
 | [Hooks](#hooks) | 73 | 71 |
 
 `mod.content.strings:override("BACK", "EXIT")` changes controls that use that
@@ -171,6 +176,21 @@ mod.content.items:patch("POTION", { price = 100 })
 - A save keeps working when such a mod is added or removed. HP, PP and
   experience are brought into the range of the species and moves as they are now.
 
+### New moves in HeartGold
+
+```lua
+mod.content.moves:register("MOD_KICK", {
+  base = "TACKLE", index = 901, name = "Mod Kick", type = "FIGHTING",
+  power = 70, accuracy = 95, pp = 15,
+})
+```
+
+- `base` is a move of the cartridge. It gives the animation and every field the record
+  leaves out, such as the `effect`. `battle_anims` can give the move its own animation.
+- `index` is the number in saves, 468 to 9999. Pick it once and never change it.
+- Species learn it through `learnset`, `level1Moves` and `eggMoves`.
+- Without the mod a Pokémon loses the move on CONTINUE, as on Gen 1 to 3.
+
 ### New species in HeartGold
 
 HeartGold and SoulSilver can take new species.
@@ -195,6 +215,8 @@ mod.content.pokemon:register("SPROUT", {
   species too.
 - The save has them like any other Pokémon. Without the mod they wait in
   `save.orphaned` and go to the Boxes when it is back.
+
+The save editor loads mods as well. There `mod.game` has no world and no player.
 
 ### Trainers and wild encounters
 
@@ -529,6 +551,7 @@ when there is no corresponding object, such as a trainer in a wild battle.
 | --- | --- | --- |
 | `assets.transformed` | `modId, count` when a transform runs | Same |
 | `mods.loaded` | `loader.exports, data` after merge | Same |
+| `mod.options_changed` | `mod, key, value` when the player changes a setting in the game | Same |
 | `screen.pushed`, `screen.popped` | `state`, for mod screens only | Same |
 | `game.ready`, `session.ending` | `game` | Same |
 | `save.created` | `save` on New Game | Same, with a mod data view |
@@ -656,8 +679,8 @@ chain. Registration returns a function that removes the wrapper.
 | `pokemon.sprite` | `path, {species, side, kind, mon, shiny, trueColor, data}` | Return the path of a PNG. Up to 80 × 80 pixels, or two frames side by side | Same, with one frame of any size |
 | `pokemon.icon` | `path, {species, mon, name, data, kind}` | Return the path of a PNG, square or with two frames one above the other. It is drawn at 32 × 32 pixels. `false` draws none | Same |
 | `pokemon.level_visible` | `mon, {where, game}` with `battle.enemy`, `battle.player`, `party` or `summary` | Return `false` to hide the level | Same |
-| `encounter.roll` | `encDef, {mapId, terrain, rng}` | Return `{species, level}` or `nil` | Same |
-| `encounter.species` | `enc, {mapId, terrain, rng}` | Return `{species, level}` | Same |
+| `encounter.roll` | `encDef, {mapId, terrain, rng, kind, table}` | Return `{species, level}` or `nil`. `kind` is `wild`, `contest`, `safari` or `sweet_scent` | Same. `kind` is `wild`, `sweet_scent` or `fishing`, and `table` is `grass`, `darkGrass`, `rustlingGrass`, `water`, `ripplingWater`, `fishing` or `ripplingFishing` |
+| `encounter.species` | `enc, {mapId, terrain, rng, kind, table}` | Return `{species, level}` | Same |
 | `encounter.table` | `dist, {mapId, terrain, preview, opts}` | Return the `species = percent` table that `effectiveEncounters` reports | Same |
 | `encounter.fishing` | `rod, mapId, candidates` | Return `{species, level}` or `nil` | Same. The rod is always `SUPER_ROD` |
 | `trainer.before_battle` | `game, {trainerClass, partyIndex, trainerId, mapId, npcId}, continue` | Return `true` to hold the battle, then call `continue()` or `continue({cancel=true})` once | Same |

@@ -175,7 +175,7 @@ sites("events", "45", [[
   battle.status_inflicted battle.turn_ended battle.turn_started breeding.egg_created
   egg.hatched flag.changed game.ready happiness.changed roamer.encountered roamer.moved
   intro.oak_speech.answered intro.oak_speech.finished intro.oak_speech.started intro.oak_speech.step
-  map.entered map.exited map.reloaded mods.loaded music.started music.stopped
+  map.entered map.exited map.reloaded mod.options_changed mods.loaded music.started music.stopped
   player.warped pokemon.before_give pokemon.caught pokemon.evolved pokemon.level_up
   pokemon.move_learned save.created save.loaded save.loading save.writing
   screen.popped screen.pushed script.ended script.started session.ending

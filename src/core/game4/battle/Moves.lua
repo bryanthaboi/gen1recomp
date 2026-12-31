@@ -1,4 +1,5 @@
 -- Moves the original singles out by number rather than by effect.
+local MoveList = require("src.core.game4.MoveList")
 local Moves = {}
 
 -- sMetronomeUnuseableMoves / sEncoreFailMoves (battle_util.c:5999-6065).
@@ -19,7 +20,9 @@ end
 -- barred(id) says what the field doesn't allow.
 function Moves.metronome(user,random,barred)
   for _=1,2000 do
-    local id=random(467)
+    local list=MoveList.list()
+    local id=random(467+#list)
+    id=list[id-467] or id
     if not Moves.noMetronome[id] and not Moves.known(user,id) and not (barred and barred(id)) then return id end
   end
   return 33

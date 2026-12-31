@@ -319,7 +319,7 @@ function Album.writeHall(image, p, ctx)
         to:put16(from + 10, mon.otSecret or 0)
         putText(to, from + 12, 11, mon.nickname or Rules.message(ctx.cart, NAMES, mon.species), "HALL", "nick")
         putText(to, from + 34, 8, mon.ot or p.name, "HALL", "ot")
-        for k, move in ipairs(mon.moves or {}) do to:put16(from + 48 + k * 2, move) end
+        for k, move in ipairs(mon.moves or {}) do to:put16(from + 48 + k * 2, move < 468 and move or 0) end
       end
       local year, month, day = tostring(team.date):match("^(%d+)%-(%d+)%-(%d+)$")
       to:put16(at + 360, year and (tonumber(year) - 2000) % 65536 or 0)

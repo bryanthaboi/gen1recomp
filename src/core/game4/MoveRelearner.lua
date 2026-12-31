@@ -2,9 +2,9 @@
 -- (move_relearner_app.c). It runs as a coroutine that yields once per 30 Hz
 -- update, in the order of the original's states. The list is on the lower
 -- screen, and what the Pokémon knows on the upper.
+local MoveList = require("src.core.game4.MoveList")
 local Animation = require("src.import.gen5.Animation")
 local Art = require("src.core.game4.UiArt")
-local Binary = require("src.import.gen5.Binary")
 local Forms = require("src.core.game4.Forms")
 local ForgetMove = require("src.core.game4.ForgetMove")
 local Input = require("src.core.Input")
@@ -28,14 +28,11 @@ local DOWN, UP, RETURN, TEACH = 5, 6, 7, 8
 -- Every move a Pokémon has learned by its level and doesn't know now, in the
 -- order it learns them (GetEligibleLevelUpMoves).
 function Relearner.moves(cart,record)
-  local learn=Binary.reader(cart:member("a/0/3/3",Forms.index(record.species,record.form)))
   local list,known={},{}
   for _,id in ipairs(record.moves) do known[id]=true end
-  for offset=0,learn.size-2,2 do
-    local entry=learn.u16(offset)
-    if entry==65535 then break end
-    local id=entry%512
-    if floor(entry/512)<=record.level and not known[id] then
+  for _,row in ipairs(MoveList.learned(cart,Forms.index(record.species,record.form))) do
+    local id=row[2]
+    if row[1]<=record.level and not known[id] then
       known[id]=true
       list[#list+1]=id
     end

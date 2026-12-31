@@ -6,6 +6,7 @@
 --   result         what the last visit came to, for sending
 --   leaders        {rank=,room=,list=}
 -- src/frontier_data.c, src/frontier_field_system.c
+local MoveList = require("src.core.game4.MoveList")
 local Avatar = require("src.core.game4.field.Avatar")
 local Binary = require("src.import.gen5.Binary")
 local Chat = require("src.core.game4.field.Chat")
@@ -53,12 +54,12 @@ local function person(value)
   return type(value.name)=="string" and whole(value.gender,0,1) and whole(value.look,0,15)
 end
 local function fighter(mon)
-  return type(mon)=="table" and require("src.core.game4.Species").stored(mon.species) and every(mon.moves,4,function(id) return whole(id,1,467) end)
+  return type(mon)=="table" and require("src.core.game4.Species").stored(mon.species) and every(mon.moves,4,function(id) return MoveList.stored(id) end)
     and mon.moves[1]~=nil
 end
 local function made(mon)
   return type(mon)=="table" and require("src.core.game4.Species").stored(mon.species) and whole(mon.form,0,63) and whole(mon.item,0,65535)
-    and every(mon.moves,4,function(id) return whole(id,0,467) end) and whole(mon.pid,0,4294967295)
+    and every(mon.moves,4,function(id) return (id==0 or MoveList.stored(id)) end) and whole(mon.pid,0,4294967295)
     and whole(mon.otId,0,4294967295) and whole(mon.iv,0,31) and whole(mon.mask,0,63) and whole(mon.friendship,0,255)
 end
 local function trainer(value)
@@ -152,7 +153,9 @@ local function record(entry)
 end
 
 function Wifi.fighter(cart,entry)
-  local mon=Roster.mon(cart,record(entry))
+  local own=record(entry)
+  MoveList.drop(own)
+  local mon=Roster.mon(cart,own)
   mon.shiny=entry.shiny==true
   return mon
 end
