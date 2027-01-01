@@ -229,7 +229,7 @@ function Route.pick(g,x,y)
     local gift = actor.kind=="gift"
     local stone=actor.kind=="stone"
     local h=stone and actor.level*16-StoneView.height(field,p,actor.x,actor.y) or 2+actor.lift
-    local sx,sy,size = Route.project(g,actor.x,actor.y,h)
+    local sx,sy,size = Route.project(g,actor.x,actor.y,h,nil,Elevation.standing(field,p,actor)~=nil or nil)
     if sx and not actor.hidden and not (p.map=="zone:114" and actor.model==0)
         and (not gift or not p.starter) and (not hit or hit.y<actor.y) then
       local dx,dy = (x-sx)/size,(y-sy)/size

@@ -66,6 +66,14 @@ function Elevation.levels(field,p,x,y)
   return ground,upper
 end
 
+-- The bridge height under a character whose record places it there.
+function Elevation.standing(field,p,a)
+  if not a.altitude then return end
+  local ground,bridge=Elevation.levels(field,p,floor(a.x+0.5),floor(a.y+0.5))
+  local h=a.altitude*16
+  return bridge and math.abs(bridge-h)<math.abs(ground-h) and bridge or nil
+end
+
 -- A step keeps to the surface nearest in height: nil for the ground, true
 -- for a bridge and false when neither surface can be reached.
 function Elevation.layer(field,p,x,y)

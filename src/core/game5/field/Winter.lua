@@ -56,7 +56,7 @@ function Winter.pick(field,p,focus,at)
   for _,h in ipairs(levels[field.ids[p.map]]) do
     local x,y=at(h-focus)
     local _,bridge=Elevation.levels(field,p,floor(x+0.5),floor(y+0.5))
-    if bridge==h then return x,y,true end
+    if bridge and math.abs(bridge-h)<0.5 then return x,y,true end
     if Winter.height(field,p,x,y)==h then return x,y end
   end
 end

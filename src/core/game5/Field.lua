@@ -720,6 +720,9 @@ function Field:tile(p,x,y,rail)
   end
   local obj = self:objectAt(p,x,y)
   if obj and obj.passable then obj=nil end
+  -- Someone on a bridge leaves the way beneath it open, and the reverse.
+  if obj and obj.altitude and p.x and p.y and math.abs(x-p.x)+math.abs(y-p.y)==1
+    and (Elevation.standing(self,p,obj)~=nil)~=(upper==true) then obj=nil end
   if obj and obj.kind~="sign" then return obj.kind end
   local placed=p.services and p.services.warps and p.services.warps[map]
   for i=0,z.warpCount-1 do
