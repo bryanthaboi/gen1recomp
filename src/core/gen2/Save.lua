@@ -351,6 +351,7 @@ Save.DEFAULT_OPTIONS = {
   -- border block with the dissolve across a boundary (#1418).
   voidFill = "fade",
   uiLetterbox = "auto",
+  screenFade = "classic",
   uiLayout = "centered",
   musicVol = 7,             -- 0-7, like the GB's NR50 master volume
   sfxVol = 7,               -- 0-7
@@ -383,6 +384,7 @@ Save.OPTIONS_KEY = "gold"
 local SHARED_KEYS = {
   audioMode = true,
   haptics = true, hotbar = true, tapToMove = true, screenPos = true,
+  screenFade = true,
   videoMode = true, faithfulRes = true, orientation = true,
   mods = true, modsByVersion = true, modsGen2 = true,
   modOptions = true, modProfiles = true, modProfilesSeeded = true,

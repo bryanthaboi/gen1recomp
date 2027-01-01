@@ -34,6 +34,7 @@ local Font = require("src.render.Font")
 -- Two call sites only (World:step's tail, World:interact), both no-ops until
 -- a mod has taken a facade (src/mods/Gen2Compat.lua).
 local Gen1Facade = require("src.mods.Gen2Compat")
+local FadeTone = require("src.render.FadeTone")
 local GbcPalette = require("src.render.GbcPalette")
 local Playfield = require("src.render.Playfield")
 local Gen2Save = require("src.core.gen2.Save")
@@ -3545,11 +3546,11 @@ function World:screenFade(kind)
     self.fadeHold, self.fadeWhiten = nil, nil
     return
   end
-  self.fade = (kind == "outWhite") and "white" or "black"
+  self.fade = (kind == "outWhite") and FadeTone.name() or "black"
   self.fadeLevel = 1
   self.fadeHold = nil
   -- engine/tilesets/timeofday_pals.asm:122-128
-  self.fadeWhiten = (kind == "outWhite") or nil
+  self.fadeWhiten = (self.fade == "white") or nil
 end
 
 -- RunMapSetupScript (engine/overworld/map_setup.asm): every map entry runs one
@@ -3643,7 +3644,7 @@ function World:runMapSetup(method, load, fly, opts)
     -- only the way back in is a fade.
     local ok = wrapped()
     if completion and not ok then return false end
-    self.fade, self.fadeLevel = "white", 1
+    self.fade, self.fadeLevel = FadeTone.name(), 1
     self.fadeWhiten = nil
     self.fadeHold = WARP_LOAD_WHITE_FRAMES
     self.mapSetup = { phase = "in", step = FADE_STEPS,
@@ -3651,7 +3652,7 @@ function World:runMapSetup(method, load, fly, opts)
     return ok
   end
   -- engine/tilesets/timeofday_pals.asm:122-128
-  self.fadeWhiten = true
+  self.fadeWhiten = not FadeTone.isBlack() or nil
   self.fadeHold = nil
   self.mapSetup = {
     phase = "out", step = 0, wait = FADE_STEP_FRAMES, load = wrapped,
@@ -3665,7 +3666,7 @@ end
 -- ramp with no load between the halves (home/map.asm:2281-2292).
 function World:exitMenusFade(whiteFrames)
   cancelWarpCompletion(self)
-  self.fade, self.fadeLevel = "white", 1
+  self.fade, self.fadeLevel = FadeTone.name(), 1
   self.fadeWhiten = nil
   self.fadeHold = whiteFrames or MENU_EXIT_WHITE_FRAMES
   self.mapSetup = {
@@ -3714,7 +3715,7 @@ end
 -- data/maps/setup_scripts.asm:124-139
 function World:battleReturnFade()
   if self.mapSetup then return end
-  self.fade, self.fadeLevel = "white", 1
+  self.fade, self.fadeLevel = FadeTone.name(), 1
   self.fadeWhiten = nil
   self.fadeHold = WARP_LOAD_WHITE_FRAMES
   self.mapSetup = { phase = "in", step = FADE_STEPS,
@@ -3814,7 +3815,7 @@ function World:updateMapSetup()
     ms.step = ms.step + 1
     -- engine/tilesets/timeofday_pals.asm:122-128
     if ms.step <= FADE_STEPS then
-      self.fade, self.fadeLevel = "white", ms.step / FADE_STEPS
+      self.fade, self.fadeLevel = FadeTone.name(), ms.step / FADE_STEPS
       return
     end
     local ok = ms.load()
@@ -3828,7 +3829,7 @@ function World:updateMapSetup()
     end
     ms.phase = "in"
     ms.step = FADE_STEPS
-    self.fade, self.fadeLevel = "white", 1
+    self.fade, self.fadeLevel = FadeTone.name(), 1
     self.fadeWhiten = nil
     local white = ms.white or MAP_LOAD_WHITE_FRAMES
     -- home/lcd.asm:35-72

@@ -25,6 +25,7 @@
 -- Everything that decides WHICH tiles go black is a pure function below and is
 -- covered by tests; the state at the bottom is the only part that draws.
 
+local FadeTone = require("src.render.FadeTone")
 local GbcPalette = require("src.render.GbcPalette")
 local Playfield = require("src.render.Playfield")
 local Palettes = require("src.world.gen2.Palettes")
@@ -651,7 +652,9 @@ function BattleTransition:flashPal()
   local slot = self.frame % BattleTransition.FLASH_SLOT_FRAMES
   local index = math.min(math.floor(slot / BattleTransition.FLASH_HOLD),
     #BattleTransition.FLASH_PALS - 1) + 1
-  return BattleTransition.FLASH_PALS[index]
+  local pal = BattleTransition.FLASH_PALS[index]
+  if FadeTone.isBlack() and BattleTransition.flashVeil(pal) < 0 then return nil end
+  return pal
 end
 
 -- The palette lists the flash's remap needs: the map's eight BG palettes, which

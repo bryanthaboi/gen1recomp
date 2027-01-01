@@ -3,6 +3,7 @@
 
 local Chrome = require("src.ui.gen2.Chrome")
 local GameVersion = require("src.core.GameVersion")
+local FadeTone = require("src.render.FadeTone")
 
 local MenuFade = {}
 MenuFade.__index = MenuFade
@@ -133,7 +134,8 @@ function MenuFade:drawsWidescreen() return true end
 
 local function sheet(w, h, a)
   local G = love.graphics
-  G.setColor(1, 1, 1, a)
+  local shade = FadeTone.shade()
+  G.setColor(shade, shade, shade, a)
   G.rectangle("fill", 0, 0, w, h)
   G.setColor(1, 1, 1, 1)
 end

@@ -17,6 +17,7 @@ local Tilt = require("src.render.Tilt")
 local ShaderFX = require("src.render.ShaderFX")
 local Zoom = require("src.render.Zoom")
 local Letterbox = require("src.render.Letterbox")
+local FadeTone = require("src.render.FadeTone")
 local TileRenderer = require("src.render.TileRenderer")
 local GameSpeed = require("src.core.GameSpeed")
 local GameVersion = require("src.core.GameVersion")
@@ -410,6 +411,16 @@ local function buildRows(game)
         Letterbox.setMode(o.uiLetterbox)
         return true
       end },
+    { id = "screenFade", label = Strings("SCREEN FADE"),
+      value = function(g)
+        return Strings(FadeTone.label(g.save.options.screenFade))
+      end,
+      step = function(g)
+        local o = g.save.options
+        o.screenFade = FadeTone.cycle(o.screenFade)
+        FadeTone.setMode(o.screenFade)
+        return true
+      end },
     { id = "shaderfx", label = Strings("SHADER FX"),
       value = function(g)
         return shaderfxLabel(ShaderFX.activeEntry("main"))
@@ -755,7 +766,7 @@ local GROUPS = {
   { id = "group.speed", label = "SPEED",
     members = { "textSpeed", "speedOverworld", "speedBattle", "speedMenu" } },
   { id = "group.graphics", label = "GRAPHICS",
-    members = { "colors", "uiLetterbox", "frameType", "shaderfx", "shaderfx2", "highResModels" } },
+    members = { "colors", "uiLetterbox", "screenFade", "frameType", "shaderfx", "shaderfx2", "highResModels" } },
   -- A mod's Pipelines row splices in after TILT and is in no group, so it
   -- stays on the top level rather than being swallowed into this page.
   { id = "group.extras", label = "EXTRAS",

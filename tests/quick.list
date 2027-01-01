@@ -723,6 +723,7 @@ tests/engine/save_menu_location_bug2328.lua
 tests/engine/save_serializer_backslash_newline.lua
 tests/engine/save_slot_duplicate_2484.lua
 tests/engine/save_slots.lua
+tests/engine/screen_fade_3268_test.lua
 tests/engine/screen_position.lua
 tests/engine/scripted_battle_checkpoint_test.lua
 tests/engine/seafoam_hole_current_bug2274.lua

@@ -10,6 +10,7 @@
 -- Pushed above the overworld; pops itself and runs onDone at the end.
 
 local Runtime = require("src.mods.Runtime")
+local FadeTone = require("src.render.FadeTone")
 
 local BattleTransition = {}
 BattleTransition.__index = BattleTransition
@@ -347,6 +348,7 @@ function BattleTransition:draw()
   if self.phase == "flash" then
     local step = math.floor(self.t / FLASH_HOLD) % #FLASH_STEPS + 1
     local v = FLASH_STEPS[step]
+    if v < 0 and FadeTone.isBlack() then v = 0 end
     if v ~= 0 then
       local shade = v > 0 and 0 or 1
       -- The flash is a palette write (rBGP), so on hardware it tints every

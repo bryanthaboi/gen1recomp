@@ -25,6 +25,7 @@ local CatchTutorial = require("src.core.gen2.CatchTutorial")
 local Catching = require("src.battle.gen2.Catching")
 local Chrome = require("src.ui.gen2.Chrome")
 local Evolution = require("src.core.gen2.Evolution")
+local FadeTone = require("src.render.FadeTone")
 local GbcPalette = require("src.render.GbcPalette")
 local Gen2Save = require("src.core.gen2.Save")
 local GameVersion = require("src.core.GameVersion")
@@ -2646,7 +2647,7 @@ function BattleState:stepCaptureFade()
   return self:clearCaptureScreen()
 end
 
-function BattleState:exitFadeBgp()
+local function exitFadeRow(self)
   if self.captureFade then
     local rows = BattleState.EXIT_FADE_ROWS
     local index = math.floor(self.captureFade / BattleState.EXIT_FADE_FRAMES) + 1
@@ -2658,6 +2659,23 @@ function BattleState:exitFadeBgp()
   local frames = fade and fade.frames or BattleState.EXIT_FADE_FRAMES
   local index = math.floor((self.fadeTick or 0) / frames) + 1
   return rows[math.min(#rows, index)]
+end
+
+function BattleState:exitFadeBgp()
+  if FadeTone.isBlack() then return nil end
+  return exitFadeRow(self)
+end
+
+-- SCREEN FADE BLACK: the same steps as a sheet over the finished frame, so the
+-- white bars around the panel darken with it.
+local EXIT_VEIL = { [0x90] = 1 / 3, [0x40] = 2 / 3, [0x00] = 1 }
+
+local function drawExitVeil(self, w, h)
+  local alpha = FadeTone.isBlack() and EXIT_VEIL[exitFadeRow(self)]
+  if not alpha then return end
+  love.graphics.setColor(0, 0, 0, alpha)
+  love.graphics.rectangle("fill", 0, 0, w, h)
+  love.graphics.setColor(1, 1, 1, 1)
 end
 
 function BattleState:completeBattle()
@@ -5285,7 +5303,10 @@ end
 
 function BattleState:draw()
   if self:wideLayout() then return end
-  Chrome.withClip(function() self:drawScene() end)
+  Chrome.withClip(function()
+    self:drawScene()
+    drawExitVeil(self, Chrome.SCREEN_W * 8, Chrome.SCREEN_H * 8)
+  end)
 end
 
 function BattleState:drawNamingBackdrop(winW, winH)
@@ -5302,7 +5323,7 @@ function BattleState:drawNamingBackdrop(winW, winH)
   GbcPalette.setBgp(previousBgp)
 end
 
-function BattleState:drawWidescreen(winW, winH)
+local function drawWidescreenBody(self, winW, winH)
   if self.captureScreen == "naming" and self.namingBackdrop
       and type(self.namingBackdrop.drawWidescreen) == "function" then
     return self:drawNamingBackdrop(winW, winH)
@@ -5312,6 +5333,11 @@ function BattleState:drawWidescreen(winW, winH)
   end
   Chrome.withPanel(winW, winH, 1, 1, 1, function() self:drawScene() end,
     self:battlePanelScale(winW, winH))
+end
+
+function BattleState:drawWidescreen(winW, winH)
+  drawWidescreenBody(self, winW, winH)
+  drawExitVeil(self, winW, winH)
 end
 
 BattleState.MENU = MENU
