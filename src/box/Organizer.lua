@@ -242,23 +242,61 @@ function Organizer.plan(layout, config)
       boxes[row.box][row.slot] = row
     else rest[#rest + 1] = row end
   end
-  local function place(rows, firstBox, lastBox, skipReserved)
+  local free = {}
+  for b = 1, layout.count do
+    free[b] = 0
+    for slot = 1, layout.capacity do if not boxes[b][slot] then free[b] = free[b] + 1 end end
+  end
+  -- Room in first..last once rules from..to, where confined to it, are seated.
+  local function spare(first, last, from, to)
+    local room = 0
+    for b = first, last do room = room + free[b] end
+    for i = from, to do
+      local rule = config.rules[i]
+      if rule.firstBox >= first and rule.lastBox <= last then room = room - #groups[i] end
+    end
+    return room
+  end
+  local function place(rows, firstBox, lastBox, skipReserved, limit)
     table.sort(rows, function(a, b) return compare(a, b, config) end)
     local index = 1
     for b = firstBox, lastBox do
       if not skipReserved or not reserved[b] then
+        local quota = limit and limit(b) or layout.capacity
         for slot = 1, layout.capacity do
-          if not boxes[b][slot] and rows[index] then boxes[b][slot], index = rows[index], index + 1 end
+          if quota > 0 and not boxes[b][slot] and rows[index] then
+            boxes[b][slot], index = rows[index], index + 1
+            quota, free[b] = quota - 1, free[b] - 1
+          end
         end
       end
     end
     return index > #rows
   end
   if config.mode == "rules" then
+    -- Box ranges are intervals, so the rules fit exactly when no run of boxes
+    -- is asked to hold more than it has room for.
     for i, rule in ipairs(config.rules) do
-      if not place(groups[i], rule.firstBox, rule.lastBox) then
-        return nil, "Rule " .. i .. " needs more room in its destination. Widen its box range."
+      for first = 1, rule.firstBox do
+        for last = rule.lastBox, layout.count do
+          if #groups[i] > 0 and spare(first, last, 1, i) < 0 then
+            return nil, "Rule " .. i .. " needs more room in its destination. Widen its box range."
+          end
+        end
       end
+    end
+    for i, rule in ipairs(config.rules) do
+      -- Fill each box in turn, but leave the slots later rules cannot do without.
+      -- A run reaching rule.lastBox holds all of this rule either way.
+      place(groups[i], rule.firstBox, rule.lastBox, false, function(b)
+        local most = free[b]
+        for first = 1, b do
+          for last = b, rule.lastBox - 1 do
+            most = math.min(most, spare(first, last, i + 1, #config.rules))
+          end
+        end
+        return most
+      end)
     end
   end
   if not place(rest, config.box or 1, config.box or layout.count, config.mode == "rules") then

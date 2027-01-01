@@ -125,6 +125,95 @@ cfg.rules[1].lastBox = 2
 local spill = assert(Organizer.applyWarehouse(crowded, cfg))
 T.eq(Store.count(spill), 61, "box ranges spill without dropping entries")
 T.eq(spill.boxes[2].mons[1].display.level, 60, "each box fills before next")
+do
+  -- Small boxes; each row is { box, slot, species, level }.
+  local function small(count, capacity, rows, compact)
+    local layout = { count = count, capacity = capacity, rows = {}, names = {}, compact = compact }
+    for i, row in ipairs(rows) do
+      layout.rows[i] = { box = row[1], slot = row[2], entry = entry(i, row[3], row[4]) }
+    end
+    return layout
+  end
+  local function rulesFor(...)
+    local c = config("rules")
+    c.sort, c.rules = "level", {}
+    for i, rule in ipairs({ ... }) do
+      c.rules[i] = { firstBox = rule[2], lastBox = rule[3], match = "all",
+        conditions = { { field = "species", value = rule[1] } } }
+    end
+    return c
+  end
+  -- "box.slot=species level" for every seat, in box order.
+  local function seats(result)
+    local out = {}
+    for i, a in ipairs(result.assignments) do
+      out[i] = a.box .. "." .. a.slot .. "=" .. a.entry.display.species:sub(1, 1) .. a.entry.display.level
+    end
+    return table.concat(out, " ")
+  end
+  local function planned(layout, c, expected, label)
+    local result, err = Organizer.plan(layout, c)
+    T.eq(result and seats(result) or err, expected, label)
+  end
+
+  local pair = { { 1, 1, "PIKACHU", 9 }, { 2, 1, "PIKACHU", 3 }, { 3, 1, "BULBASAUR", 5 } }
+  planned(small(3, 2, pair), rulesFor({ "PIKACHU", 1, 2 }, { "BULBASAUR", 1, 1 }),
+    "1.1=P3 1.2=B5 2.1=P9", "a wide rule leaves room for a later narrow one")
+  planned(small(3, 2, pair), rulesFor({ "PIKACHU", 1, 2 }, { "BULBASAUR", 2, 2 }),
+    "1.1=P3 1.2=P9 2.1=B5", "a layout that already fit is unchanged")
+
+  local chain = { { 1, 1, "PIKACHU", 1 }, { 2, 1, "MEW", 2 }, { 3, 1, "BULBASAUR", 3 } }
+  planned(small(3, 1, chain), rulesFor({ "PIKACHU", 1, 3 }, { "MEW", 1, 2 }, { "BULBASAUR", 1, 2 }),
+    "1.1=M2 2.1=B3 3.1=P1", "room is kept for several later rules that share boxes")
+
+  local fixed = { { 1, 2, "MEWTWO", 70 }, { 2, 1, "PIKACHU", 1 }, { 2, 2, "PIKACHU", 2 }, { 3, 3, "BULBASAUR", 3 } }
+  local overlap = rulesFor({ "PIKACHU", 1, 2 }, { "BULBASAUR", 1, 1 })
+  planned(small(3, 3, fixed), overlap, "1.1=P1 1.2=M70 1.3=B3 2.1=P2", "kept Pokémon hold their slots")
+  local dense = { { 1, 3, "MEWTWO", 70 }, { 2, 1, "PIKACHU", 1 }, { 2, 2, "PIKACHU", 2 }, { 3, 1, "BULBASAUR", 3 } }
+  planned(small(3, 4, dense, true), rulesFor({ "PIKACHU", 2, 2 }), "1.1=M70 2.1=P1 2.2=P2 3.1=B3",
+    "compact boxes still close gaps")
+  planned(small(3, 3, dense, true), overlap, "1.1=P1 1.2=B3 1.3=M70 2.1=P2", "compact boxes share an overlap")
+  overlap.fallback = "sort"
+  planned(small(3, 2, { { 1, 1, "PIKACHU", 1 }, { 1, 2, "PIKACHU", 2 }, { 2, 1, "MEWTWO", 70 }, { 2, 2, "BULBASAUR", 3 } }),
+    overlap, "1.1=P1 1.2=B3 2.1=P2 3.1=M70", "the rest still sort outside an overlap")
+
+  local function blocked(layout, c, rule, label)
+    local result, err = Organizer.plan(layout, c)
+    T.eq(result, nil, label)
+    T.check(tostring(err):find("Rule " .. rule .. " needs more room", 1, true), label .. " names the rule")
+  end
+  blocked(small(3, 1, chain), rulesFor({ "PIKACHU", 1, 2 }, { "MEW", 1, 1 }, { "BULBASAUR", 1, 2 }), 3,
+    "rules that cannot all fit are refused")
+  blocked(small(4, 1, { { 1, 1, "PIKACHU", 1 }, { 2, 1, "MEW", 2 }, { 3, 1, "BULBASAUR", 3 }, { 4, 1, "BULBASAUR", 4 } }),
+    rulesFor({ "PIKACHU", 1, 2 }, { "MEW", 1, 1 }, { "BULBASAUR", 3, 3 }), 3, "a rule that fits is not blamed")
+
+  -- Every set of three ranges over three boxes, against an exhaustive search.
+  local species, ranges = { "PIKACHU", "MEW", "BULBASAUR" }, { { 1, 1 }, { 1, 2 }, { 1, 3 }, { 2, 2 }, { 2, 3 }, { 3, 3 } }
+  local function fits(room, picks, owners, at)
+    if at > #owners then return true end
+    for b = picks[owners[at]][1], picks[owners[at]][2] do
+      if room[b] > 0 then
+        room[b] = room[b] - 1
+        local ok = fits(room, picks, owners, at + 1)
+        room[b] = room[b] + 1
+        if ok then return true end
+      end
+    end
+    return false
+  end
+  local wrong = 0
+  for _, owners in ipairs({ { 1, 2, 3 }, { 1, 1, 2, 3 }, { 1, 2, 2, 3, 3 }, { 1, 1, 2, 2, 3, 3 } }) do
+    local rows = {}
+    for i, owner in ipairs(owners) do rows[i] = { math.ceil(i / 2), (i - 1) % 2 + 1, species[owner], i } end
+    for _, a in ipairs(ranges) do for _, b in ipairs(ranges) do for _, c in ipairs(ranges) do
+      local result = Organizer.plan(small(3, 2, rows), rulesFor({ "PIKACHU", a[1], a[2] },
+        { "MEW", b[1], b[2] }, { "BULBASAUR", c[1], c[2] }))
+      if (result ~= nil) ~= fits({ 2, 2, 2 }, { a, b, c }, owners, 1)
+          or result and #result.assignments ~= #rows then wrong = wrong + 1 end
+    end end end
+  end
+  T.eq(wrong, 0, "rules are refused only when no layout exists")
+end
 cfg.rules[1].conditions[1] = { field = "bogus", value = "x" }
 T.eq(Organizer.validate(cfg), nil, "unknown conditions are blocked")
 T.eq(Organizer.validate({ mode = "sort", sort = "bogus", descending = false }), nil, "unknown sort is blocked")
