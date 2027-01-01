@@ -192,7 +192,7 @@ local function creature(view,b,mon,back,compact,camera,slotIndex,slotCount)
     local x,y=p.x,p.ground-p.unit*4
     if e.firstThrow and not e.targets then x,y=125,77
     elseif not back and b.trainer and not Motion.isMulti(b) then x,y=185,39 end
-    view.effects:sendOut(e,t-Motion.lag(e,mon),x,y,back)
+    view.effects:sendOut(e,t-Motion.lag(e,mon),x,y,back,mon.ball)
   elseif e and not b.p.noScene and not e.follow and t>=0 then
     local size=back and 1 or 0.75
     local center=slotAnchor(b,mon,camera,back)
@@ -201,7 +201,7 @@ local function creature(view,b,mon,back,compact,camera,slotIndex,slotCount)
         or (e.kind=="critical" and targeted)
         or (e.kind=="level" and back and (not e.target or e.target==mon))
         or (e.kind=="shift" and (e.source==mon or e.target==mon)) then
-      view.effects:reaction(e,t,center.x,center.y,size)
+      view.effects:reaction(e,t,center.x,center.y,size,mon.ball)
     end
   end
   if p.sink and p.sink>=1 then return end
