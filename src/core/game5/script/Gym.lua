@@ -84,6 +84,7 @@ return function(C)
   C[0x188]=function(s)
     local id=s:value()
     assert(id<3,"invalid curtain")
+    require("src.core.game5.field.Curtains").open(s.g,id)
     s.g.field.curtainMask=require("bit").bor(s.g.field.curtainMask or 0,2^id)
   end
   C[0x189]=function(s)

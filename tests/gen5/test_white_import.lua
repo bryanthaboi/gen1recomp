@@ -35,9 +35,10 @@ T.raises(function() Cart.open(("x"):rep(12) .. "IRBO" .. ("x"):rep(496), "white"
 T.raises(function() Cart.open("", "red") end, "Unsupported", "reject unknown editions")
 
 local required = Contract.requiredFiles("white")
-T.eq(#required, #Cart.paths + #Cart.optional, "require all activity archives at launch")
+-- The Gym curtains came later. An import without them still launches.
+T.eq(#required, #Cart.importPaths - 1, "require the other activity archives at launch")
 for i, path in ipairs(Cart.importPaths) do
-  T.eq(required[i], Cart.fileFor(path), "required archive " .. path)
+  T.eq(required[i], path ~= "a/1/2/2" and Cart.fileFor(path) or nil, "required archive " .. path)
 end
 
 Version.set("white")
@@ -92,7 +93,7 @@ if rom and rom ~= "" then
   local channels = {
     progress={push=function(_, msg)
       steps = steps + 1
-      assert(msg.stage == "Importing White" and msg.progress == steps and msg.total == #required)
+      assert(msg.stage == "Importing White" and msg.progress == steps and msg.total == #Cart.importPaths)
     end},
     result={push=function(_, msg) result = msg end},
   }
@@ -101,7 +102,7 @@ if rom and rom ~= "" then
   assert(loadfile("src/import/ExtractThread.lua"))("white", "white/", data, "progress", "result", info.sha1)
   assert(result.ok, result.error)
   CacheFs.prefix = "black/"
-  T.eq(steps, #required, "extract every archive in the worker")
+  T.eq(steps, #Cart.importPaths, "extract every archive in the worker")
   T.check(not fs.read(marker), "worker leaves publication to launcher")
   T.check(Contract.publish("white", CacheFs, info.sha1) and Contract.isReady("white"), "publish White")
   T.check(Contract.inspect("white", CacheFs), "read-only cache inspection")

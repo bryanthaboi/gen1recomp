@@ -182,6 +182,16 @@ if path then
   for _ in pairs(looping) do count=count+1 end
   T.check(count>50,"looping props have clips")
   T.check(globe and globe.motion.count,"the globe turns")
+  -- The curtains and floor switches of the first Gym.
+  local Curtains=require("src.core.game5.field.Curtains")
+  local gym=require("src.core.game5.Field").new(cart)
+  local models=assert(Curtains.load(gym),"Gym curtains")
+  local zone=gym:zone("zone:7")
+  for i=0,2 do
+    T.eq(models.switches[i].clip.frames,2,"switch clip")
+    T.eq(models.drapes[i].clip.frames,81,"curtain clip")
+    T.eq(zone.actors[i+4].y,Curtains.drapes[i][2],"curtain row")
+  end
   for season=1,4 do
     local demo = Arrival.new(cart,season)
     T.check(#demo.camera==8+510*24 and Arrival.frame(17)==509,"flyover camera ends on the last sample")

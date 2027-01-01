@@ -67,6 +67,10 @@ set from members 30-34, with texture, pattern and joint animations at
 Members 9, 10 and 15 draw the curtain and spotlights. Performers use the
 marked sprites of `a/0/5/2` and the Prop textures of `a/0/4/5`.
 
+The first Gym uses `a/1/2/2` for three floor switches (members 0–8) and
+three curtains (9–14). White checks every other archive at boot, but not
+this one, so an older import still launches and draws a plain curtain.
+
 The fifth Gym uses `a/1/3/8` for three models, four material animations and
 one joint animation. Check availability before entering the lift rooms.
 Street crowds use `a/1/8/6` for five tables, the zone list and the model

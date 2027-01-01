@@ -25,6 +25,7 @@ local Dive = require("src.core.game5.field.Dive")
 local LeagueFloor = require("src.core.game5.field.LeagueFloor")
 local Ride = require("src.core.game5.field.Ride")
 local Nurse = require("src.core.game5.field.Nurse")
+local Curtains = require("src.core.game5.field.Curtains")
 local Light = require("src.core.game5.field.Light")
 local WeatherView = require("src.core.game5.field.WeatherView")
 local DSSprites = require("src.mods.DSSprites")
@@ -429,7 +430,7 @@ function Scene.tint(window,alpha)
   else g.setColor(1,1,1,alpha) end
 end
 
--- Model 185 is a trigger marker with no billboard of its own. Draw a
+-- An older import has no curtain models. Draw a
 -- pleated barrier over the exact floor cells closed by the field script.
 local function curtain()
   local vertices={}
@@ -734,6 +735,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   end
   local castle=zone.id==278 and self.field.castleEffect and require("src.core.game5.field.CastleEffect")
   local view=castle or self.field.release and require("src.core.game5.field.Release") or statue or ride or dragon or ice and require("src.core.game5.field.IceGymView")
+    or p.map==Curtains.map and Curtains.load(self.field) and Curtains
     or stones and not self.field.hideActors and StoneView or lifts and require("src.core.game5.field.LiftView")
     or self.field.board and self.field.boardMap==p.map and GateBoard
     or SubwayTrain.present(self.field,p) and SubwayTrain
@@ -832,7 +834,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   end
   g.setColor(1,1,1,1)
   g.setMeshCullMode("none")
-  local gates=self.field:curtains(p)
+  local gates=view~=Curtains and self.field:curtains(p)
   if gates and #gates>0 then
     self.curtain=self.curtain or curtain()
     shader:send("turn",{1,0})
