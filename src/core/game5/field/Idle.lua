@@ -196,10 +196,17 @@ function Idle.update(g,dt)
     -- A trainer who sees the player coming stops everybody.
     if g.motion and Trainers.spotted(g) then return end
     list=list or people(g,state)
-    for _,row in ipairs(list) do tick(g,row[1],row[2]) end
-    if not g.motion then
+    local turned
+    for _,row in ipairs(list) do
+      local a,m=row[1],row[2]
+      local x,y,dir=m.x,m.y,m.dir
+      tick(g,a,m)
+      if m.x~=x or m.y~=y or m.dir~=dir then turned=turned or {} turned[a.id]=true end
+    end
+    -- Whoever stands still only sees a player who takes a step.
+    if turned and not g.motion then
       local seen=Trainers.spotted(g)
-      if seen then return seen end
+      if seen and (turned[seen.id] or seen.partner and turned[seen.partner.id]) then return seen end
     end
   end
 end

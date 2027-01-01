@@ -113,6 +113,10 @@ g.player.x,g.player.y = 13,10
 local found = run(g,60)
 T.check(found and found.dir=="right" and found.distance==3,"a trainer who turns spots the player")
 
+g = world({{movement=15,trainer=1,script=3005,sight=5,dir="down"},{movement=2,x=3,y=3}})
+g.player.x,g.player.y = 10,12
+T.eq(run(g,30),nil,"a trainer who stands still waits for a step")
+
 g = world({{movement=3}})
 g.field.animation = {map="zone:400",stage=9,list={}}
 run(g,10)
