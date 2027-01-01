@@ -240,10 +240,7 @@ end
 
 -- Each room mechanism owns its playback state. Pattern-only clips
 -- select an image without modifying the model's joints or UVs.
-local function mechanism(field,p,parts,time)
-  local frame,index=require("src.core.game5.field.LeagueProps").frame(field,p,parts.prop,nil,time)
-  local clip=parts.clips[index]
-  if parts.lastClip==index and parts.lastFrame==frame then return end
+local function playClip(parts,clip,frame)
   for _,track in ipairs(clip.tracks) do
     if track.type=="BCA0" then
       animate(parts,frame,track.anim)
@@ -265,6 +262,11 @@ local function mechanism(field,p,parts,time)
       end
     end
   end
+end
+local function mechanism(field,p,parts,time)
+  local frame,index=require("src.core.game5.field.LeagueProps").frame(field,p,parts.prop,nil,time)
+  if parts.lastClip==index and parts.lastFrame==frame then return end
+  playClip(parts,parts.clips[index],frame)
   parts.lastClip,parts.lastFrame=index,frame
 end
 
@@ -291,12 +293,19 @@ local function propBank(cart,indoor,id)
       if indoor and (id>=51 and id<=53 or id==21 and index==134) and not clips then
         clips=require("src.core.game5.field.LeagueProps").clips(r,entry.clips,index,indoor)
       end
+      -- The first byte tells how a prop moves: 1 repeats its clip all the time.
+      if not clips and r.u8(entry.clips)==1 then
+        clips=require("src.core.game5.field.LeagueProps").first(r,entry.clips)
+      end
       entry.doorClips=clips and clips.door
       entry.scripted=clips and clips.scripted
       entry.screens=clips and clips.screens
       local tag=indoor and index==140 and "smoke" or nil
       entry.parts = meshes(r.sub(at,r.u32(at+8)),set,tag,clips and clips.motion,clips and clips.color,
         clips and clips.pattern)
+      if clips and clips.clip then
+        entry.parts.reel,entry.parts.set=clips.clip,set
+      end
       if clips and clips.leagueClips then
         entry.parts.prop,entry.parts.clips,entry.parts.set=index,clips.leagueClips,set
         entry.scripted=nil
@@ -648,6 +657,8 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       if (not model.scripted or scripted) and (not model.smoke or smokeFrame and smokeFrame<model.parts.anim.frames) then
         if model.parts.clips then
           mechanism(self.field,p,model.parts,time)
+        elseif model.parts.reel then
+          playClip(model.parts,model.parts.reel,floor(30*time)%model.parts.reel.frames)
         elseif model.screens then
           local clip,frame=Computer.frame(self.field,p,cx*32+15.5+model.x/16,cy*32+15.5+model.z/16,model.screens,time)
           animate(model.parts,frame,clip)

@@ -161,6 +161,27 @@ if path then
     local door=prop("a/2/2/9",0,id,false).door
     T.check(door.open.frames==8 and door.close.frames==8,"door clip length "..id)
   end
+  -- Props of type 1 repeat their clip, such as the globe of a Pokémon Center.
+  local LeagueProps=require("src.core.game5.field.LeagueProps")
+  local looping,globe={},nil
+  for _,archive in ipairs({"a/2/2/9","a/2/3/0"}) do
+    for bank=0,cart:archive(archive).count-1 do
+      local r=require("src.import.gen5.Binary").reader(cart:member(archive,bank))
+      for i=0,r.u16(2)/2-1 do
+        local at=r.u32(4+i*4)
+        if r.u8(at+16)==1 then
+          local first=LeagueProps.first(r,at+16)
+          assert(first and first.clip.frames>0,"no clip for prop "..r.u16(at))
+          looping[archive..r.u16(at)]=true
+          if archive=="a/2/3/0" and r.u16(at)==127 then globe=first end
+        end
+      end
+    end
+  end
+  local count=0
+  for _ in pairs(looping) do count=count+1 end
+  T.check(count>50,"looping props have clips")
+  T.check(globe and globe.motion.count,"the globe turns")
   for season=1,4 do
     local demo = Arrival.new(cart,season)
     T.check(#demo.camera==8+510*24 and Arrival.frame(17)==509,"flyover camera ends on the last sample")
