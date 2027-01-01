@@ -340,7 +340,7 @@ function Route.plan(g,target,running)
       local x,y = node.x+d[2],node.y+d[3]
       local kind,upper
       if ice then
-        x,y=IceGym.preview(field,probe,d[1])
+        x,y,upper=IceGym.preview(field,probe,d[1])
         if x then kind="floor" end
       else
         local tile,_,deck=field:tile(probe,x,y)
@@ -441,8 +441,8 @@ function Route.update(g,dt)
       if kind~="floor" or x~=nextNode.x or y~=nextNode.y or rail~=nextNode.rail
           or upper~=nextNode.upper then return Route.cancel(g) end
     elseif IceGym.uses(p) then
-      local x,y=IceGym.preview(g.field,p,nextNode.dir)
-      if x~=nextNode.x or y~=nextNode.y then return Route.cancel(g) end
+      local x,y,upper=IceGym.preview(g.field,p,nextNode.dir)
+      if x~=nextNode.x or y~=nextNode.y or upper~=nextNode.upper then return Route.cancel(g) end
     elseif math.abs(dx)==2 or math.abs(dy)==2 then
       local kind,lx,ly=g.field:ledge(p,p.x+dx/2,p.y+dy/2)
       if not kind or lx~=nextNode.x or ly~=nextNode.y then return Route.cancel(g) end
