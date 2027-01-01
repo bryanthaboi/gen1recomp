@@ -281,6 +281,9 @@ function Game5:resume(...)
   if self.done then return end
   if coroutine.status(self.script)=="dead" then
     self.script = nil
+    -- An event that stops early can leave a crowd's balloons open.
+    self.attended=nil
+    if self.field then self.field.bubbles=nil end
     if not self.leaving and self.mode~="title" then self:scene("field") end
     local after=self.afterEvent
     self.afterEvent=nil
