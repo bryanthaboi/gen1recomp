@@ -24,6 +24,7 @@ local Trace = require("src.core.game5.field.Trace")
 local Dive = require("src.core.game5.field.Dive")
 local LeagueFloor = require("src.core.game5.field.LeagueFloor")
 local Ride = require("src.core.game5.field.Ride")
+local Nurse = require("src.core.game5.field.Nurse")
 local Light = require("src.core.game5.field.Light")
 local WeatherView = require("src.core.game5.field.WeatherView")
 local DSSprites = require("src.mods.DSSprites")
@@ -294,7 +295,7 @@ local function propBank(cart,indoor,id)
         clips=require("src.core.game5.field.LeagueProps").clips(r,entry.clips,index,indoor)
       end
       -- The first byte tells how a prop moves: 1 repeats its clip all the time.
-      if not clips and r.u8(entry.clips)==1 then
+      if not clips and (r.u8(entry.clips)==1 or indoor and Nurse.props[index]) then
         clips=require("src.core.game5.field.LeagueProps").first(r,entry.clips)
       end
       entry.doorClips=clips and clips.door
@@ -354,7 +355,8 @@ function Scene:block(index,zone,p)
     local x,y,z = r.s32(q)/4096,r.s32(q+4)/4096,-r.s32(q+8)/4096
     local angle = r.u16(q+12)*math.pi/32768
     if def then
-      block[#block+1] = {parts=def.parts,x=x,y=y,z=z,angle=angle,smoke=indoor and id==140,scripted=def.scripted,
+      block[#block+1] = {parts=def.parts,machine=indoor and id==Nurse.machine and prop(Nurse.ball).parts,
+        x=x,y=y,z=z,angle=angle,smoke=indoor and id==140,scripted=def.scripted,
         screens=def.screens}
     end
     if def and def.door~=65535 then
@@ -657,6 +659,8 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       if (not model.scripted or scripted) and (not model.smoke or smokeFrame and smokeFrame<model.parts.anim.frames) then
         if model.parts.clips then
           mechanism(self.field,p,model.parts,time)
+        elseif model.machine then
+          playClip(model.parts,model.parts.reel,Nurse.frame(self.field,p,time,model.parts.reel.frames))
         elseif model.parts.reel then
           playClip(model.parts,model.parts.reel,floor(30*time)%model.parts.reel.frames)
         elseif model.screens then
@@ -681,6 +685,11 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
             drawSolid(part)
             blend({offset,turn,part,nil,share})
           else draw(part) end
+        end
+        for _,at in ipairs(model.machine and Nurse.balls(self.field,p) or {}) do
+          playClip(model.machine,model.machine.reel,Nurse.frame(self.field,p,time,model.machine.reel.frames))
+          shader:send("offset",{offset[1]+at[1],offset[2]+at[2],offset[3]+at[3]})
+          for _,part in ipairs(model.machine) do draw(part) end
         end
       end
     end

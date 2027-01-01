@@ -96,6 +96,7 @@ if path then
       zone=function() return {id=0} end}}
   function g:say(line) said[#said+1]=line end
   function g:ask() return true end
+  require("src.core.game5.field.Nurse").heal=function() end -- black_nurse_test
   Services.interact(g,"tile",5,5)
   local last=text:get(346,12,true):gsub("{be01:0}\n?","\f"):gsub("\f$","")
   T.eq(said[#said],last,"the nurse tells about the Pokérus")
