@@ -55,26 +55,56 @@ local PERMISSION_ROWS = {
 
 local OPTION_TYPES = { toggle = true, choice = true, number = true, text = true }
 
+local function fitSpanCount(spans, budget)
+  local fit = Font.spansFitting(spans, budget)
+  while fit > 0 and fit < #spans and spans[fit].to == spans[fit + 1].to do
+    fit = fit - 1
+  end
+  return fit
+end
+
 local function wrap(text, width)
+  local budget = math.max(1, width) * 8
+  local spaceW = Font.width(" ")
   local lines = {}
   for paragraph in tostring(text or ""):gmatch("[^\n]+") do
     local line = ""
+    local lineW = 0
     for word in paragraph:gmatch("%S+") do
-      while #word > width do
+      local wordW = Font.width(word)
+      if wordW > budget then
         if line ~= "" then
           lines[#lines + 1] = line
-          line = ""
+          line, lineW = "", 0
         end
-        lines[#lines + 1] = word:sub(1, width)
-        word = word:sub(width + 1)
-      end
-      if word ~= "" then
-        local candidate = line == "" and word or line .. " " .. word
-        if #candidate > width and line ~= "" then
+        while word ~= "" do
+          local spans = Font.split(word)
+          if #spans == 0 then break end
+          local fit = fitSpanCount(spans, budget)
+          if fit <= 0 then
+            fit = 1
+            while fit < #spans and spans[fit + 1].to == spans[1].to do
+              fit = fit + 1
+            end
+          end
+          local cut = spans[fit].to
+          local chunk = word:sub(1, cut)
+          word = word:sub(cut + 1)
+          if word ~= "" then
+            lines[#lines + 1] = chunk
+          else
+            line = chunk
+            lineW = Font.width(chunk)
+          end
+        end
+      else
+        local candidateW = line == "" and wordW or (lineW + spaceW + wordW)
+        if candidateW > budget and line ~= "" then
           lines[#lines + 1] = line
-          line = word
+          line, lineW = word, wordW
         else
-          line = candidate
+          line = line == "" and word or (line .. " " .. word)
+          lineW = candidateW
         end
       end
     end
@@ -83,6 +113,8 @@ local function wrap(text, width)
   if #lines == 0 then lines[1] = "" end
   return lines
 end
+
+ManagerState.wrap = wrap
 
 local function clampIndex(i, n)
   if i < 1 then return n end
@@ -1296,10 +1328,15 @@ end
 -- ------- drawing
 
 local function drawTruncated(text, x, y, cols)
-  text = tostring(text or "")
-  if #text > cols then text = text:sub(1, cols) end
-  Font.draw(text, x, y)
+  local s = tostring(text or "")
+  local spans = Font.split(s)
+  local fit = fitSpanCount(spans, cols * 8)
+  if fit > 0 then
+    Font.draw(s:sub(1, spans[fit].to), x, y)
+  end
 end
+
+ManagerState.drawTruncated = drawTruncated
 
 function ManagerState:drawRows(rows)
   local last = math.min(#rows, self.scroll + LIST_ROWS - 1)
