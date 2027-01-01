@@ -94,12 +94,12 @@ T.eq(x,32,"tap on the bridge") T.eq(y,5,"tapped row") T.eq(deck,true,"tapped sur
 p.season=4
 x,_,deck=Winter.pick(field,p,48,function(h) return math.abs(h)<0.5 and 32 or 31,5 end)
 T.eq(x,32,"winter tap on the bridge")
+T.eq(deck,true,"tapped winter surface")
 -- Icirrus City plans winter taps through the ice, which looks a slide ahead.
 local route=require("src.core.game5.field.Route").plan({field=field,player=p},{map=p.map,x=33,y=5,upper=true})
 T.check(not route.short,"winter route reaches the bridge")
 T.eq(#route.nodes,5,"winter route is straight")
 for i=2,#route.nodes do T.eq(route.nodes[i].upper,true,"winter route stays up at "..route.nodes[i].x) end
- T.eq(deck,true,"tapped winter surface")
 
 local path=os.getenv("BLACK_ROM")
 if path then
