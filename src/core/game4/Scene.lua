@@ -741,7 +741,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   local function draw(parts, dx, dy, dz, alpha, size, foreground)
     if pass == "none" then return end
     local box=sights and parts.box
-    if box and not foreground and not sights(box,dx,dy,dz) then return end
+    local away=box and not foreground and not sights(box,dx,dy,dz)
     local each=box and parts.each
     if parts.turbine then
       local poses=parts.turbine:sample(photo and 0 or time)
@@ -761,17 +761,20 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
       if painted then flash={parts=parts,offset={dx,dy,dz}} end
       return
     end
-    self.shader:send("offset", {dx, dy, dz})
+    if not away then self.shader:send("offset", {dx, dy, dz}) end
     for _, part in ipairs(parts) do
       local opacity=part.alpha*(alpha or 1)
-      if each and part.box and not sights(part.box,dx,dy,dz) then opacity=0 end
+      local unseen=away or each and part.box and not sights(part.box,dx,dy,dz)
       -- A3I5 and A5I3 may have solid geometry and translucent shadow
       -- texels on the same mesh. Only the former write depth and IDs.
       if painted and opacity>0 and (opacity<1 or part.blended) then
-        translucent[#translucent+1]={order=#translucent,mesh=part.mesh,material=part.material,offset={dx,dy,dz},
-          alpha=opacity,share=share,depth=(dx*east+dz*south)*cos+dy*sin,split=opacity==1}
+        -- Parts of equal depth come out of the sort in an order that depends
+        -- on the whole list, so those out of sight keep their place in it.
+        local depth=(dx*east+dz*south)*cos+dy*sin
+        translucent[#translucent+1]=unseen and {depth=depth} or {mesh=part.mesh,material=part.material,offset={dx,dy,dz},
+          alpha=opacity,share=share,depth=depth,split=opacity==1}
       end
-      if opacity==1 then
+      if opacity==1 and not unseen then
         bind(part.material,false,part.blended,nil,share)
         side(part.material)
         g.setColor(1,1,1,1)
@@ -1160,18 +1163,15 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   if #translucent>0 then
     self.shader:send("billboard",false)
     g.setDepthMode("lequal",false)
-    table.sort(translucent,function(a,b)
-      if a.depth~=b.depth then return a.depth<b.depth end
-      return a.order<b.order -- or parts of one model swap from frame to frame
-    end)
-    for _,part in ipairs(translucent) do
+    table.sort(translucent,function(a,b) return a.depth<b.depth end)
+    for _,part in ipairs(translucent) do if part.mesh then
       bind(part.material,true,part.split)
       self.shader:send("dissolve",part.share)
       side(part.material)
       self.shader:send("offset",part.offset)
       g.setColor(1,1,1,part.alpha)
       g.draw(part.mesh)
-    end
+    end end
     self.shader:send("dissolve",0)
   end
   -- The flash spreads over the whole view. Testing its depth against the
