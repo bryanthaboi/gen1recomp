@@ -487,8 +487,9 @@ end
 
 -- nil selects the ground, true the upper grid, false an invalid transition.
 -- A player underneath can cross the log but cannot climb its side.
-local function layer(block,p,x,y)
+local function layer(self,block,p,x,y)
   if p.map=="zone:208" then return require("src.core.game5.field.Dragonspiral").layer(block,p,x,y) end
+  if p.map~="zone:155" then return Elevation.layer(self,p,x,y) end
   local pos=x%32+y%32*32
   local log=block.logs and block.logs[pos]
   local deck=block.decks
@@ -537,7 +538,7 @@ local function gridAttributes(self,p,x,y)
   if self:mapName(owner)~=p.map then return end
   local b=self:block(index)
   if b and b.grid then
-    local upper=layer(b,p,x,y)
+    local upper=layer(self,b,p,x,y)
     if upper~=false then
       local at=tileOffset(b,x,y,upper)
       return b.r.u16(at+4),b.r.u16(at+6)
@@ -667,7 +668,7 @@ function Field:tile(p,x,y,rail)
   local map = self:mapName(owner)
   local z = self:zone(map)
   if not z then return "wall" end
-  local upper=layer(block,p,x,y)
+  local upper=layer(self,block,p,x,y)
   if upper==false then return "wall" end
   local kind = terrain(block,x,y,upper)
   -- The resident-built groves use 33 for tall grass and 61 for ponds.
@@ -697,7 +698,7 @@ function Field:tile(p,x,y,rail)
     if self:objectAt(dest,x,y) then return "wall" end
     local dir = floor(p.x/32)~=floor(x/32) and (x>p.x and "right" or "left")
       or (y>p.y and "down" or "up")
-    return {map=map,x=x,y=y,dir=dir,seamless=true,surf=surf or nil}
+    return {map=map,x=x,y=y,dir=dir,upper=upper,seamless=true,surf=surf or nil}
   end
   -- Nuvema's group event begins three steps before the matrix seam.
   if map=="town" and p.stage==4 and p.townMap and y==739 and x>=786 and x<=791 then

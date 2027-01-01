@@ -53,8 +53,8 @@ function Route.project(g,x,y,h,rail,upper)
   end
   local cx,cy,k,s,c,inv,level = camera(g)
   local z = (y-cy)*16
+  if upper==nil and x==g.player.x and y==g.player.y then upper=g.player.upper end
   if g.player.map=="zone:155" then
-    if upper==nil and x==g.player.x and y==g.player.y then upper=g.player.upper end
     h=(h or 0)+Forest.height(g.field,g.player,x,y,upper)-Forest.cameraHeight(g.field,g.player,g.motion)
   elseif g.player.map=="zone:97" then
     local lifts=require("src.core.game5.field.Lifts")
@@ -63,9 +63,8 @@ function Route.project(g,x,y,h,rail,upper)
     local height=require("src.core.game5.field.CannonView").height
     h=(h or 0)+height(g.field,g.player,x,y)-height(g.field,g.player,g.player.x,g.player.y)
   elseif Winter.uses(g.player) then
-    h=(h or 0)+Winter.height(g.field,g.player,x,y)-level
+    h=(h or 0)+Winter.height(g.field,g.player,x,y,upper)-level
   elseif TowerView.uses(g.player) then
-    if upper==nil and x==g.player.x and y==g.player.y then upper=g.player.upper end
     h=(h or 0)+TowerView.height(g.field,g.player,x,y,upper)-TowerView.cameraHeight(g.field,g.player,g.motion)
   elseif g.field.sand or RelicCastle.uses(g.player) then
     h=(h or 0)+RelicCastle.height(g.field,g.player,x,y)-level
@@ -79,7 +78,7 @@ function Route.project(g,x,y,h,rail,upper)
   elseif g.player.map=="zone:342" then
     h=(h or 0)+Effects.roof(g.field,g.player,x,y)-Effects.roof(g.field,g.player,g.player.x,g.player.y)
   elseif not g.field.wheelScene then
-    h=(h or 0)+Forest.height(g.field,g.player,x,y)-Forest.cameraHeight(g.field,g.player,g.motion)
+    h=(h or 0)+Forest.height(g.field,g.player,x,y,upper)-Forest.cameraHeight(g.field,g.player,g.motion)
   end
   h = h or 0
   local depth = 1-(h*s+z*c)*inv
@@ -254,7 +253,7 @@ function Route.pick(g,x,y)
   local gx,gy,upper = Route.unproject(g,x,y)
   if not gx then return end
   local tx,ty = floor(gx+0.5),floor(gy+0.5)
-  if TowerView.uses(p) then
+  if upper or TowerView.uses(p) then
     -- Probe the selected plane at the destination. An approach from
     -- elsewhere on the map cannot tell which surface was tapped.
     local probe=setmetatable({x=tx,y=ty,upper=upper or nil},{__index=function(_,key)
@@ -475,7 +474,7 @@ function Route.draw(g)
     if not cam or g.motion then return end
     sx,sy,size=RailCamera.lip(cam,target.lip)
     if not sx then return end
-  elseif target.rail or g.player.map=="zone:121" or TowerView.uses(g.player) then
+  elseif target.rail or target.upper or g.player.map=="zone:121" or TowerView.uses(g.player) then
     sx,sy,size=Route.project(g,target.x,target.y,0,target.rail,target.upper)
     if not sx then return end
   end
