@@ -83,8 +83,8 @@ function Scenes.active(mode)
     or locked[mode]==true
 end
 
--- No button shortens a walk, a wait or a fade on the cartridge.
-local whole={walkscene=true,wipe=true,fade=true,takeball=true,closeText=true}
+-- No button shortens a scripted walk or wait on the cartridge.
+local whole={walkscene=true,wipe=true,takeball=true}
 function Scenes.plays(mode) return whole[mode]==true end
 
 function Scenes.update(g,dt,skip)

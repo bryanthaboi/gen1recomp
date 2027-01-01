@@ -37,11 +37,9 @@ game.resume=function() done=true end
 game.mode,game.walkScene="walkscene",{commands={}}
 for _,key in ipairs({"a","b","start"}) do game:press(key) end
 T.check(played==0 and not done,"no button shortens a scripted walk")
-for _,mode in ipairs({"wipe","fade"}) do
-  game.mode,game.since,game.duration=mode,game.time,1
-  game:press("a")
-  T.check(not done,"no button shortens a "..mode)
-end
+game.mode,game.since,game.duration="wipe",game.time,1
+game:press("a")
+T.check(not done,"no button shortens a scripted wait")
 game.mode,game.duration="letter",nil
 game:press("a")
 T.check(done,"a letter still waits for a button")

@@ -26,7 +26,11 @@ local stride=8
 local rests={16,32,48,64}
 
 -- Dice of their own, so that nobody's whims change a wild encounter.
-Idle.random=math.random
+local seed=1
+function Idle.random(n)
+  seed=seed*48271%2147483647
+  return seed%n+1
+end
 local function rest() return rests[Idle.random(4)] end
 local function pick(list)
   local i=Idle.random(#list)

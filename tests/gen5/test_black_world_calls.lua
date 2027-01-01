@@ -6,6 +6,8 @@ local T=require("tests.modkit")
 love.audio=nil
 local DSHost=require("src.mods.DSHost")
 local Lifecycle=require("src.core.game5.Lifecycle")
+-- Keep everyone where the events put them while this drives the field.
+require("src.core.game5.field.Idle").update=function() end
 require("src.core.GameVersion").set("black")
 local f=assert(io.open(path,"rb"))
 local cart=require("src.import.gen5.Cart").open(f:read("*a"))
