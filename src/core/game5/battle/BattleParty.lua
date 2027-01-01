@@ -349,7 +349,6 @@ local function plate(controls,a,b,s,slot)
   draw(font,b:label(mon),x+32,y+7)
   if mon.egg then return end
   gender(b,font,mon,x+120-font:width(b:msg(18,mon.gender==1 and 23 or 22)),y+7)
-  health(mon,x+64,y+24)
   points(a.digits,b,mon,x+92,y+32)
   if not PartyIcon.condition(mon) and DSArt.level(mon,"party") then draw(a.digits,b:msg(18,11,mon.level),x+8,y+32) end
 end
@@ -369,7 +368,9 @@ local function list(controls,a,b,s,time)
       local sick=PartyIcon.condition(mon)
       if sick then a.cell(12,11,13,sick,at[1]+12,at[2]+24) end
       if not mon.egg then
+        -- The gauge's own cell has a black trough, so the fill goes on top.
         a.cell(2,0,5,0,at[1]+71,at[2]+12)
+        health(mon,at[1]+48,at[2]+8)
       end
     end
   end
@@ -453,8 +454,8 @@ local function summary(controls,a,b,s,time)
   draw(font,slash,left,32)
   right(font,b:msg(18,39,mon.hp),left,32)
   draw(font,b:msg(18,40,mon.maxHp),left+w,32)
-  health(mon,200,48)
   a.cell(2,0,5,0,223,52)
+  health(mon,200,48)
   for i,row in ipairs(statRows) do
     draw(font,b:msg(18,row[1]),168,statLines[i])
     right(font,b:msg(18,row[1]+1,b.data:stat(mon,row[2])),248,statLines[i])
