@@ -1194,6 +1194,7 @@ function Game5:step(dt)
   elseif self.mode=="dialogue" and Input:isDown("b") and not self.evolution and not self.stage then
     self.waited=self.waited+dt
     if self.waited>=0.28 then self:resume() end
+  elseif self.mode=="dialogue" and self.attended and not self:printing() then self:resume()
   elseif self.mode=="battle" then
     self.battle:update(dt)
     self:checkBattle()

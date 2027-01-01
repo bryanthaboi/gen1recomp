@@ -54,9 +54,10 @@ end
 View.frame=frame
 
 -- The balloon of a choice stays until the event closes it.
-local function voice(g) return g.speaker or g.mode=="wipe" and g.balloon or nil end
+local function held(g) return g.mode=="wipe" or g.attended and g.mode=="walkscene" end
+local function voice(g) return g.speaker or held(g) and g.balloon or nil end
 
-local function high(g) return g.textTop or g.mode=="wipe" and not g.speaker and g.balloonTop end
+local function high(g) return g.textTop or held(g) and not g.speaker and g.balloonTop end
 
 local function speech(g)
   local who=voice(g)
@@ -527,6 +528,7 @@ local function screen(g,index)
   if not index and application(g) then return end
   if g.background=="field" then
     world(g)
+    if g.field.bubbles then require("src.core.game5.field.Bubbles").draw(g) end
     if g.moneyBox then require("src.core.game5.menu.Box").money(g) end
     if not index and g.dowsing and m=="field" then require("src.core.game5.field.Dowsing").inset(g) end
     if m=="portrait" then
@@ -543,7 +545,7 @@ local function screen(g,index)
   else opening(g,index) end
   if m=="dialogue" then message(g,g.page,floor(g.printTime*g.printRate))
   elseif m=="closeText" then message(g,g.page,0)
-  elseif m=="wipe" and g.page and not g.presenting then message(g,g.page)
+  elseif held(g) and g.page and not g.presenting then message(g,g.page)
   elseif m=="confirm" then confirmation(g)
   elseif m=="gender" then
     message(g,g.font:wrap(g.text:get(44,11):gsub("{.-}",""),232))
