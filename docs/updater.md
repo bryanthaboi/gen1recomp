@@ -101,7 +101,12 @@ updates/gen1recomp-<X.Y.Z>.love                 downloaded payload(s)
 updates/gen1recomp-<X.Y.Z>-sbc-portmaster.zip   downloaded port package (ports)
 updates/pending.txt                             crash-guard marker
 updates/full-update.json                        persistent native-package requirement
+updates/<asset>.<token>.part, .done             one download attempt in progress
 ```
+
+Every download attempt uses its own `<token>`, so a curl left running by an
+earlier session cannot write into, or finish, a newer download. The worker
+removes attempt files that nothing has written to for 20 minutes.
 
 `pending.txt` holds the filename of the payload currently being chainloaded.
 `Boot.run`'s `chainload` writes it immediately before mounting, and removes it
@@ -114,6 +119,11 @@ rollback clears the strike. A process killed during boot (Steam's Exit Game in
 gaming mode) therefore no longer throws away a good update. Boot may still
 fall back to an older valid payload, or to the bundled game, once a payload is
 deleted.
+
+Only the payload's own start-up is covered by the rollback. A game requested by
+a shortcut (`--game`) starts from the first `love.update`, after the handoff
+has completed, so a game that cannot load shows the crash screen and does not
+delete the update.
 
 ## Update flow
 
@@ -132,7 +142,8 @@ deleted.
    worker to fetch the payload, polling the growing `.part` file for
    progress. On completion the worker re-fetches `sha256sums.txt`, verifies
    the payload's sha256, and probes it with `Boot.probePayload` to gate its
-   `minShell` against this shell's `shell`. A verified, runnable payload is
+   `minShell` against the installed package's shell (`Boot.installedShell`;
+   the running payload's own `shell` can be higher). A verified, runnable payload is
    renamed into place and reported as `ready`; anything else reports
    `error` or `needs_full` and leaves `updates/` clean.
 4. **Restart to apply**: a `ready` payload just sits in `updates/` until the
@@ -142,7 +153,9 @@ deleted.
    the one path that does this without the launcher on screen: it runs steps
    2-3 before `bootGame`, and on `ready` writes the one-shot
    `launch_update.txt` marker and restarts, so the fresh boot chainloads the
-   payload in step 1 and then boots the game. The marker is consumed on that
+   payload in step 1 and then boots the game. The launch request itself goes
+   into the relaunch marker, because a fused Windows build is restarted without
+   its command line. The `launch_update.txt` marker is consumed on that
    next launch, so a payload that will not apply cannot restart-loop the
    shortcut. `needs_full` is never acted on unattended; it falls through and
    boots the game.
@@ -155,7 +168,9 @@ deleted.
    the installer bridge links its full package for one manual bootstrap
    update, including when its downloaded payload already reports the latest
    engine version. iOS links the sideload repository for a re-sideload; Xbox
-   and desktop builds link their correctly named full package. A
+   and desktop builds link their correctly named full package.
+   The notice survives a check that fails offline, and is dropped once the
+   running engine is at least that version. A
    PortMaster-style port has no browser to open a download in, so it fetches
    its own package (`-sbc-portmaster.zip`, `-rg34xxsp-stockos64-mod.zip`) into
    the save directory through the same verified download, and the player

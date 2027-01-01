@@ -73,7 +73,7 @@ local function runWorker(boot, cached, sumsDown)
       if name == "update_check_state" then
         return { push = function(_, state) states[#states + 1] = state end }
       end
-      return { demand = function()
+      return { peek = function() end, demand = function()
         index = index + 1
         assert(commands[index], "worker consumed all fixture commands")
         return commands[index]

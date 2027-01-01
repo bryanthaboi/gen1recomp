@@ -147,6 +147,8 @@ local function boot()
   arg = { "--game=white", "--no-sync" }
   dofile("main.lua")
   love.load(arg)
+  -- a shortcut starts its game from the first update
+  if not (env.POKEPORT_DRIVER or env.POKEPORT_IMPORT_ONLY) then love.update(0) end
 end
 local path = white.cachePrefix .. Cart.fileFor("a/0/0/2")
 local saved = fs.read(path)

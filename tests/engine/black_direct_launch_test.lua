@@ -13,7 +13,7 @@ local Save = require("src.core.SaveData")
 local cache = require("src.import.CacheFs")
 local ready, fail, loaded, resets, exitCode, tab = false, false, 0, 0
 Importer.isReady = function(version) return ready and version == "black" end
-Importer.new = function(_, opts) tab = opts.initialTab return {saveNotice={}} end
+Importer.new = function(_, opts) tab = opts.initialTab return {saveNotice={},update=function() end} end
 love.event = { quit = function(code) exitCode = code end }
 local slots = 0
 Save.setActiveSlot = function() slots = slots + 1 end
@@ -38,6 +38,8 @@ local function boot(...)
   tab, exitCode = nil, nil
   dofile("main.lua")
   love.load(arg)
+  -- a shortcut starts its game from the first update
+  if not env.POKEPORT_AUTOPILOT then love.update(0) end
 end
 boot()
 T.eq(tab, "black", "missing cache opens the Black tab")

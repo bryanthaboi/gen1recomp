@@ -51,6 +51,8 @@ local stateCh = love.thread.getChannel("update_check_state")
 -- messages consistently preserve its release notes instead of accidentally
 -- reading a global named `pending`.
 local pending = nil
+local fullRequired = false -- did the last check end in needs_full?
+local installedShell = nil -- the installed package's shell, from Check's target
 
 local function post(t)
   if pending and type(t) == "table" and t.notes == nil then
@@ -154,7 +156,9 @@ local function gatePasses(rel)
   end
   local ok, info = pcall(Boot.probePayload, rel)
   if not ok or type(info) ~= "table" then return false, "payload_probe_failed" end
-  local shell = (Version and Version.shell) or 1
+  -- This thread reads the mounted payload's Version.lua, so the installed
+  -- package's shell has to come from the main thread.
+  local shell = installedShell or (Version and Version.shell) or 1
   local payloadHost = (Version and Version.payloadHost) or "love"
   if info.payloadHost and info.payloadHost ~= payloadHost then return false, "payload_host" end
   if info.minShell and info.minShell > shell then return false, "min_shell" end
@@ -163,6 +167,7 @@ local function gatePasses(rel)
 end
 
 local function postFullRequirement(rel, reason)
+  fullRequired = true
   post({ status = "needs_full", latest = rel and rel.version, reason = reason,
     full = rel and rel.full and { name = rel.fullName, url = rel.full.url, size = rel.full.size } or nil })
 end
@@ -172,6 +177,8 @@ end
 -- ---------------------------------------------------------------------------
 
 local function doCheck(target)
+  fullRequired = false
+  installedShell = type(target) == "table" and tonumber(target.shell) or nil
   post({ status = "checking" })
 
   if not canFetch() then
@@ -260,9 +267,9 @@ end
 -- exits.  Returns without waiting so the caller can poll the growing file for
 -- progress.  We deliberately do not capture curl's exit code: an incomplete or
 -- failed transfer simply fails the checksum below, which is the real gate.
-local function launchDownload(url, partAbs, doneAbs)
+local function launchDownload(url, partAbs, doneAbs, batRel)
   if isWindows then
-    local batRel = "updates/dl.bat"
+    local batName = batRel:match("[^/]+$")
     local partName = partAbs:match("[^/\\]+$")
     local doneName = doneAbs:match("[^/\\]+$")
     love.filesystem.write(batRel,
@@ -276,7 +283,7 @@ local function launchDownload(url, partAbs, doneAbs)
     if type(comspec) ~= "string" or comspec == "" or comspec:find("[\128-\255]") then
       comspec = (os.getenv("SystemRoot") or "C:\\Windows") .. "\\System32\\cmd.exe"
     end
-    if not (WinApi and WinApi.spawn(comspec, { "/d", "/c", "dl.bat" }, {
+    if not (WinApi and WinApi.spawn(comspec, { "/d", "/c", batName }, {
       cwd = updatesDir,
       flags = WinApi.CREATE_NO_WINDOW + WinApi.CREATE_NEW_PROCESS_GROUP,
     })) then
@@ -295,69 +302,115 @@ local function launchDownload(url, partAbs, doneAbs)
   end
 end
 
+-- A quit leaves its detached curl running, so every attempt gets its own file
+-- names: a leftover one can then neither write into nor finish a new download.
+local attempts = 0
+local function attemptToken()
+  attempts = attempts + 1
+  return string.format("%x-%x-%d", os.time(),
+    math.floor(os.clock() * 1e6) % 0x1000000, attempts)
+end
+
+-- Remove what abandoned attempts left behind.  curl gives up after 900s, so a
+-- file untouched for longer than that has no writer.
+local STALE_SECONDS = 1200
+local function sweepStaleTransfers()
+  local fs = love.filesystem
+  if not (fs.getDirectoryItems and fs.getInfo("updates")) then return end
+  for _, name in ipairs(fs.getDirectoryItems("updates")) do
+    if (name:match("^gen1recomp") and (name:match("%.part$") or name:match("%.done$")))
+        or name:match("^dl.*%.bat$") then
+      local rel = "updates/" .. name
+      local info = fs.getInfo(rel)
+      if info and info.modtime and os.time() - info.modtime > STALE_SECONDS then
+        fs.remove(rel)
+      end
+    end
+  end
+end
+
+-- A queued quit means the window already closed or the game is being left.  It
+-- stays on the channel for the command loop.
+local function quitting()
+  local peeked = cmdCh:peek()
+  return type(peeked) == "table" and peeked.cmd == "quit"
+end
+
+-- Fetch url into a fresh file under updates/.  Returns "done", "failed" or
+-- "quit", plus the save-relative path of the file when there is one to verify.
+local function transfer(url, name, size, onProgress)
+  love.filesystem.createDirectory("updates")
+  local token   = attemptToken()
+  local partRel = "updates/" .. name .. "." .. token .. ".part"
+  local doneRel = "updates/" .. name .. "." .. token .. ".done"
+  local batRel  = "updates/dl-" .. token .. ".bat"
+  local partAbs = saveDir .. "/" .. partRel
+
+  if quitting() then return "quit" end
+  if not (HostShell and HostShell.haveCurl()) then
+    -- Android JNI bridge: blocking write, same as fetch_worker.  Progress
+    -- cannot be sampled from inside httpDownload, and neither can a quit
+    -- (Check.blocksExit keeps the main thread from waiting on it).
+    local ok = HostShell and HostShell.httpDownload(url, partAbs, UA, nil, 900)
+    if ok and not quitting() then return "done", partRel end
+    love.filesystem.remove(partRel)
+    return ok and "quit" or "failed"
+  end
+
+  launchDownload(url, partAbs, saveDir .. "/" .. doneRel, batRel)
+
+  -- poll the .part size for progress until curl drops the done-marker; a
+  -- stalled or run-away transfer gives up
+  local outcome = "failed"
+  local waited, lastSize, lastChange = 0, -1, 0
+  while true do
+    -- Bail on a quit so the join in Check.shutdown does not hold the dead
+    -- window's process (and, on Windows, its folder) open for up to the whole
+    -- transfer (#727).  The detached curl times out on its own.
+    if quitting() then outcome = "quit" break end
+    if love.filesystem.getInfo(doneRel) then outcome = "done" break end
+    local pinfo = love.filesystem.getInfo(partRel)
+    local cur = (pinfo and pinfo.size) or 0
+    local p
+    if size > 0 then p = math.min(cur / size, 0.999) end -- 1.0 is reserved for "ready"
+    onProgress(p)
+    if cur ~= lastSize then lastSize, lastChange = cur, waited end
+    if waited - lastChange > 60 then break end -- 60s with no growth: give up
+    if waited > 960 then break end             -- absolute ceiling
+    love.timer.sleep(0.25)
+    waited = waited + 0.25
+  end
+  if outcome == "done" then
+    love.filesystem.remove(doneRel)
+    love.filesystem.remove(batRel)
+    if love.filesystem.getInfo(partRel) then return "done", partRel end
+    return "failed" -- curl -f writes nothing on an HTTP error
+  end
+  love.filesystem.remove(partRel)
+  return outcome
+end
+
 local function doDownload()
   if not (pending and pending.payload and pending.payload.url) then
     post({ status = "error", error = "nothing to download" })
     return
   end
   local rel = pending
-  post({ status = "downloading", latest = rel.version, progress = 0 })
-
-  love.filesystem.createDirectory("updates")
-  local partRel  = "updates/" .. rel.payloadName .. ".part"
-  local doneRel  = "updates/" .. rel.payloadName .. ".done"
-  local finalRel = "updates/" .. rel.payloadName
-  love.filesystem.remove(partRel)
-  love.filesystem.remove(doneRel)
-
-  local partAbs = saveDir .. "/updates/" .. rel.payloadName .. ".part"
-  local doneAbs = saveDir .. "/updates/" .. rel.payloadName .. ".done"
-  local size    = rel.payload.size or 0
-
-  if HostShell and HostShell.haveCurl() then
-    launchDownload(rel.payload.url, partAbs, doneAbs)
-
-    -- poll the .part size for progress until curl drops the done-marker; a
-    -- stalled or run-away transfer breaks out and lets verification fail cleanly
-    local waited, lastSize, lastChange = 0, -1, 0
-    while true do
-      -- A queued quit means the window already closed.  Bail so the join in
-      -- Check.shutdown does not hold the dead window's process (and, on
-      -- Windows, its folder) open for up to the whole transfer (#727).  The
-      -- quit stays on the channel for the command loop; the detached curl
-      -- times out on its own and the next launch's doCheck verifies and
-      -- re-offers whatever landed.
-      local peeked = cmdCh:peek()
-      if type(peeked) == "table" and peeked.cmd == "quit" then return end
-      if love.filesystem.getInfo(doneRel) then break end
-      local pinfo = love.filesystem.getInfo(partRel)
-      local cur = (pinfo and pinfo.size) or 0
-      if size > 0 then
-        local p = cur / size
-        if p > 0.999 then p = 0.999 end -- 1.0 is reserved for "ready"
-        post({ status = "downloading", latest = rel.version, progress = p })
-      else
-        post({ status = "downloading", latest = rel.version })
-      end
-      if cur ~= lastSize then lastSize, lastChange = cur, waited end
-      if waited - lastChange > 60 then break end -- 60s with no growth: give up
-      if waited > 960 then break end             -- absolute ceiling
-      love.timer.sleep(0.25)
-      waited = waited + 0.25
-    end
-    love.filesystem.remove(doneRel)
-  else
-    -- Android JNI bridge: blocking write, same as fetch_worker.  Progress
-    -- cannot be sampled from inside httpDownload.
-    local ok = HostShell and HostShell.httpDownload(
-      rel.payload.url, partAbs, UA, nil, 900)
-    if not ok then
-      love.filesystem.remove(partRel)
-      post({ status = "error", error = "download failed" })
-      return
-    end
-    post({ status = "downloading", latest = rel.version, progress = 0.999 })
+  local function progress(p)
+    post({ status = "downloading", latest = rel.version, progress = p })
   end
+  progress(0)
+  sweepStaleTransfers()
+
+  local finalRel = "updates/" .. rel.payloadName
+  local outcome, partRel = transfer(rel.payload.url, rel.payloadName,
+    rel.payload.size or 0, progress)
+  if outcome == "quit" then return end
+  if outcome ~= "done" then
+    post({ status = "error", error = "download failed" })
+    return
+  end
+  progress(0.999)
 
   local sums = fetchText(rel.sums and rel.sums.url or "")
   if not sums then
@@ -382,7 +435,7 @@ local function doDownload()
 
   -- finalize: rename the verified .part to its real name (fall back to a
   -- love.filesystem copy if os.rename is unavailable on this platform)
-  if not os.rename(partAbs, saveDir .. "/updates/" .. rel.payloadName) then
+  if not os.rename(saveDir .. "/" .. partRel, saveDir .. "/" .. finalRel) then
     local data = love.filesystem.read(partRel)
     if not data then
       post({ status = "error", error = "finalize failed" })
@@ -399,8 +452,14 @@ end
 -- through its Package Installer bridge. Other platforms retain the same
 -- release metadata and fall back to their platform-specific external update
 -- channel rather than attempting to overwrite a running executable.
-local function doDownloadFull()
-  if not (pending and pending.full and pending.full.url and pending.fullName
+local function doDownloadFull(target)
+  -- The notice can come from the saved record after a check that failed
+  -- offline; look the release up now, and stop if it no longer needs this.
+  if not pending then
+    doCheck(target)
+    if not (pending and fullRequired) then return end
+  end
+  if not (pending.full and pending.full.url and pending.fullName
       and pending.sums and pending.sums.url) then
     post({ status = "error", error = "full package is unavailable" })
     return
@@ -409,19 +468,19 @@ local function doDownloadFull()
   local rel = pending
   local asset = rel.full
   local name = rel.fullName
-  love.filesystem.createDirectory("updates")
-  local partRel = "updates/" .. name .. ".part"
-  local doneRel = "updates/" .. name
-  local partAbs = saveDir .. "/" .. partRel
-  local doneAbs = saveDir .. "/" .. doneRel
-  love.filesystem.remove(partRel)
-  love.filesystem.remove(doneRel)
-  post({ status = "full_downloading", latest = rel.version, progress = 0,
-    reason = "full_package_required", full = { name = name, url = asset.url, size = asset.size } })
+  local finalRel = "updates/" .. name
+  local finalAbs = saveDir .. "/" .. finalRel
+  local function progress(p)
+    post({ status = "full_downloading", latest = rel.version, progress = p,
+      reason = "full_package_required", full = { name = name, url = asset.url, size = asset.size } })
+  end
+  love.filesystem.remove(finalRel)
+  progress(0)
+  sweepStaleTransfers()
 
-  local ok = HostShell and HostShell.httpDownload(asset.url, partAbs, UA, nil, 900)
-  if not ok then
-    love.filesystem.remove(partRel)
+  local outcome, partRel = transfer(asset.url, name, asset.size or 0, progress)
+  if outcome == "quit" then return end
+  if outcome ~= "done" then
     postFullRequirement(rel, "full_download_failed")
     return
   end
@@ -438,17 +497,17 @@ local function doDownloadFull()
     post({ status = "error", error = err or "full package verification failed" })
     return
   end
-  if not os.rename(partAbs, doneAbs) then
+  if not os.rename(saveDir .. "/" .. partRel, finalAbs) then
     local data = love.filesystem.read(partRel)
     if not data then
       post({ status = "error", error = "full package finalize failed" })
       return
     end
-    love.filesystem.write(doneRel, data)
+    love.filesystem.write(finalRel, data)
     love.filesystem.remove(partRel)
   end
   post({ status = "full_ready", latest = rel.version, reason = "full_package_required",
-    full = { name = name, url = asset.url, size = asset.size, path = doneAbs } })
+    full = { name = name, url = asset.url, size = asset.size, path = finalAbs } })
 end
 
 -- ---------------------------------------------------------------------------
@@ -461,13 +520,14 @@ while true do
     if cmd.cmd == "quit" then
       break
     elseif cmd.cmd == "check" then
+      pcall(sweepStaleTransfers)
       local ok, err = pcall(doCheck, cmd.target)
       if not ok then post({ status = "error", error = tostring(err) }) end
     elseif cmd.cmd == "download" then
       local ok, err = pcall(doDownload)
       if not ok then post({ status = "error", error = tostring(err) }) end
     elseif cmd.cmd == "download_full" then
-      local ok, err = pcall(doDownloadFull)
+      local ok, err = pcall(doDownloadFull, cmd.target)
       if not ok then post({ status = "error", error = tostring(err) }) end
     end
   end

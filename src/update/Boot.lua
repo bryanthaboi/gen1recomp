@@ -221,6 +221,19 @@ function Boot.canHost(info, bundledShell, bundledPayloadHost)
     <= (tonumber(bundledShell) or 1)
 end
 
+-- The native contract of the installed package.  Once a payload is mounted,
+-- Version.shell is the payload's own number, so chainload records the real one.
+-- Packages from before that record are told apart by their running love.run:
+-- only the shell 3 loop sets POKEPORT_LOOP_RESTART.
+function Boot.installedShell()
+  local declared = tonumber(require("src.core.Version").shell) or 1
+  if not rawget(_G, "POKEPORT_PAYLOAD_MOUNTED") then return declared end
+  local recorded = tonumber(rawget(_G, "POKEPORT_INSTALLED_SHELL"))
+  if recorded then return recorded end
+  return math.min(declared,
+    rawget(_G, "POKEPORT_LOOP_RESTART") == true and 3 or 2)
+end
+
 local function samePayloadHost(info, bundledPayloadHost)
   local payloadHost = type(info.payloadHost) == "string"
     and info.payloadHost or "love"
@@ -288,7 +301,7 @@ end
 -- Mount the chosen payload and hand control to it.  Returns true when the
 -- payload is live and has completed its own love.load; false (with full
 -- rollback) on any failure, so the caller runs the bundled game instead.
-local function chainload(name, args)
+local function chainload(name, args, installedShell)
   local rel = PAYLOAD_DIR .. "/" .. name
 
   love.filesystem.write(PENDING, name)
@@ -304,6 +317,7 @@ local function chainload(name, args)
   local snapshot = snapshotCallbacks()
   purgeBundledModules()
   _G.POKEPORT_PAYLOAD_MOUNTED = true
+  _G.POKEPORT_INSTALLED_SHELL = installedShell
 
   -- Chainload: run the payload's main.lua (redefines the love callbacks from
   -- the NEW code), then call its love.load.  The new love.load calls Boot.run
@@ -325,6 +339,7 @@ local function chainload(name, args)
     pcall(love.filesystem.append, PAYLOAD_DIR .. "/handoff.log",
       name .. ": " .. tostring(err) .. "\n")
     _G.POKEPORT_PAYLOAD_MOUNTED = nil
+    _G.POKEPORT_INSTALLED_SHELL = nil
     pcall(unmountArchive, mounted)
     purgeBundledModules()
     restoreCallbacks(snapshot)
@@ -386,7 +401,7 @@ local function runInner(args)
   end
 
   if not chosen then return false end
-  return chainload(chosen, args)
+  return chainload(chosen, args, Version.shell)
 end
 
 -- Boot.canUpdateInPlace() -> boolean

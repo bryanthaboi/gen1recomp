@@ -137,6 +137,8 @@ T.eq(Launch.resolveRequest({"--game=soul_silver"}).game, "soulsilver", "alias")
 arg = {"--game=ss", "--slot=slot2", "--no-sync"}
 dofile("main.lua")
 love.load(arg)
+T.check(not game, "love.load only queues the shortcut")
+love.update(0)
 T.check(game and type(game.returnToLauncher) == "function", "shortcut reached Game4")
 -- An explicit import path takes the scripted boot path even with a warm cache.
 -- Continue should still see the shortcut's slot before Game4:load.

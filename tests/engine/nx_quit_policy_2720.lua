@@ -14,6 +14,7 @@ local main = read("main.lua")
 local hostSource = read("src/core/HostShell.lua")
 local quitSource = assert(main:match("\nfunction love%.quit%(%).-\nend\n"))
 local returnSource = assert(main:match("local function returnToLauncher%([^)]*%).-\nend\n"))
+local handoffSource = assert(main:match("local function writeRelaunchHandoff%([^)]*%).-\nend\n"))
 local endSource = assert(main:match("local function endProcessOnce%(%).-\nend\n"))
 local dispatchSource = assert(main:match('(        if name == "quit" then.-)\n        if WAKE'))
 
@@ -73,7 +74,7 @@ local function scenario(osName, state, options)
     end
     error("unexpected module " .. name)
   end
-  local chunk = assert(loadstring(endSource .. "\n" .. returnSource .. "\n"
+  local chunk = assert(loadstring(endSource .. "\n" .. handoffSource .. "\n" .. returnSource .. "\n"
     .. quitSource .. '\nreturn { quit = love.quit, explicitReturn = returnToLauncher, dispatch = function(a)\n'
     .. 'local name = "quit"\n' .. dispatchSource .. '\nreturn "veto"\nend }', "@main.lua:quit-policy"))
   setfenv(chunk, env)
