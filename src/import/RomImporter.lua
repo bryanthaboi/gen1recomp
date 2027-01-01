@@ -8510,23 +8510,25 @@ function RomImporter:_pumpModInfoFetch()
   end
 end
 
--- "Name: reason" for each check that failed, or the one line that covers them
--- all when GitHub is refusing everybody.
+-- "Name: reason" for each check that failed.  A reason that holds for every mod
+-- is said once, without a name; the raw error goes to the log.
 local function checkFailureLines(failures)
   local ModUpdate = require("src.mods.ModUpdate")
-  local lines = {}
+  local lines, named, said = {}, {}, {}
   for _, f in ipairs(failures) do
-    if ModUpdate.isRateLimited(f.why) then
-      return { ModUpdate.describeFailure(f.why) }
+    local name = tostring(f.mod.name or f.mod.id)
+    print(("mod update check: %s: %s"):format(name, tostring(f.why)))
+    local text, shared = ModUpdate.describeFailure(f.why)
+    if not shared then
+      named[#named + 1] = ("%s: %s"):format(name, text)
+    elseif not said[text] then
+      said[text] = true
+      lines[#lines + 1] = text
     end
   end
-  for i = 1, math.min(#failures, 5) do
-    local f = failures[i]
-    lines[i] = ("%s: %s"):format(tostring(f.mod.name or f.mod.id),
-      ModUpdate.describeFailure(f.why))
-  end
-  if #failures > 5 then
-    lines[#lines + 1] = Strings("and %d more", #failures - 5)
+  for i = 1, math.min(#named, 5) do lines[#lines + 1] = named[i] end
+  if #named > 5 then
+    lines[#lines + 1] = Strings("and %d more", #named - 5)
   end
   return lines
 end

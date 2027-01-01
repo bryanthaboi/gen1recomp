@@ -348,6 +348,28 @@ do
   eq(imp.modNotice and #imp.modNotice.failures, 1, "and one line explains them all")
 end
 
+-- a player reads one sentence, not curl's own words and a web address per mod
+do
+  reset()
+  replies["*"] = OFFLINE
+  replies["me/gone"] = GONE
+  replies["me/broken"] = "HTTP 502: Bad Gateway (https://api.github.com/x)"
+  local imp = launcher({ mod("one", "1.0.0", "me/one"), mod("two", "1.0.0", "me/two"),
+    mod("gone", "1.0.0", "me/gone"), mod("broken", "1.0.0", "me/broken") })
+  imp:_syncModUpdateInfo(true)
+  frames(imp)
+  local lines = imp.modNotice and imp.modNotice.failures or {}
+  eq(imp.modNotice and imp.modNotice.text, "Could not check 4 of 4 mods for updates:",
+    "the button counts what it could not check")
+  eq(lines[1], "GitHub could not be reached. Check your connection and try again.",
+    "no connection is explained once for every mod")
+  eq(lines[2], "GONE: its GitHub repository was not found", "a mod's own problem names it")
+  eq(lines[3], "BROKEN: GitHub answered with error 502", "without the page GitHub sent")
+  eq(#lines, 3, "and there is nothing else")
+  eq(ModUpdate.describeFailure("download failed for https://api.github.com/x"), lines[1],
+    "a phone says the same")
+end
+
 -- ------- the mod index answers when GitHub will not
 
 do

@@ -614,14 +614,28 @@ function ModUpdate.isGone(err)
   return tostring(err or ""):find("HTTP 404", 1, true) ~= nil
 end
 
--- What a failed check should say to a player.
+-- No answer came back at all: offline, or something blocks the way.  The phone
+-- bridge has no reason to give and words it as a failed download.
+function ModUpdate.isUnreachable(err)
+  err = tostring(err or "")
+  return err:find("^fetch failed") ~= nil or err:find("^download failed for") ~= nil
+    or err:find("^empty response from") ~= nil
+end
+
+-- What a failed check should say to a player.  The second result is true when
+-- the reason is GitHub's or the connection's, so that it holds for every mod.
 function ModUpdate.describeFailure(err)
   if ModUpdate.isRateLimited(err) then
-    return Strings("GitHub's hourly request limit is used up. Try again later.")
+    return Strings("GitHub's hourly request limit is used up. Try again later."), true
+  end
+  if ModUpdate.isUnreachable(err) then
+    return Strings("GitHub could not be reached. Check your connection and try again."), true
   end
   if ModUpdate.isGone(err) then
     return Strings("its GitHub repository was not found")
   end
+  local code = tostring(err or ""):match("^HTTP (%d+)")
+  if code then return Strings("GitHub answered with error %s", code) end
   return tostring(err or "release check failed")
 end
 
