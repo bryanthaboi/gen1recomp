@@ -13,6 +13,7 @@ local MoveScene = require("src.core.game5.battle.MoveScene")
 local Capture = require("src.core.game5.battle.Capture")
 local Tutorial = require("src.core.game5.battle.Tutorial")
 local Rules = require("src.core.game5.battle.Rules")
+local Lines = require("src.core.game5.battle.Lines")
 local Formation = require("src.core.game5.battle.Formation")
 local Rewards = require("src.core.game5.battle.Rewards")
 local Balls = require("src.core.game5.battle.Balls")
@@ -251,7 +252,17 @@ local function replaceMove(b,mon,move)
   end
 end
 
-local function learn(b,mon,id)
+local learn
+function learn(b,mon,id)
+  -- A transformed Pokémon learns for its own moves, not the borrowed ones.
+  local lent=b.borrowed and b.borrowed[mon]
+  if lent then
+    local copied=mon.moves
+    mon.moves,b.borrowed[mon]=lent,nil
+    learn(b,mon,id)
+    mon.moves,b.borrowed[mon]=copied,mon.moves
+    return
+  end
   for _,known in ipairs(mon.moves) do if known.id==id then return end end
   local move=b:move(id)
   local slot=#mon.moves+1
@@ -356,41 +367,78 @@ local function status(b,source,target,move)
   elseif not Rules.effects(b,source,target,move) then
     say(b,b:msg(15,71))
   end
+  Rules.berry(b,source)
+  if target~=source then Rules.berry(b,target) end
 end
 
 -- What a hit is worked out from.
 local function measure(b,source,target,move)
-  local special=move.category==2
-  local species=b.data:personal(source.id,source.form)
-  return {offense=stat(b,source,special and 5 or 2),defense=stat(b,target,special and 6 or 3),
-    same=species.kind==move.kind or species.secondary==move.kind,effectiveness=Rules.multiplier(b,move,target,source)}
+  return {same=Rules.is(b,source,move.kind),effectiveness=Rules.multiplier(b,move,target,source)}
 end
 
 local function blow(b,source,target,m,o,crit)
+  local set=Rules.isSet(m)
+  local critical=not set and crit()
   local power=Rules.power(b,source,target,m,o.effectiveness)
-  local amount=math.floor((math.floor(2*source.level/5)+2)*power*o.offense/o.defense/50)+2
-  local critical=crit()
-  amount=math.floor(amount*(critical and 2 or 1)*dice(85,100)/100)
+  local offense,defense=Rules.offense(b,source,target,m,critical),Rules.defense(b,source,target,m,critical)
+  local amount=math.floor((math.floor(2*source.level/5)+2)*power*offense/defense/50)+2
+  local times=critical and (Rules.ability(b,source)==97 and 3 or 2) or 1
+  amount=math.floor(amount*times*dice(85,100)/100)
   if o.same then amount=math.floor(amount*(Rules.ability(b,source)==91 and 2 or 1.5)) end
   amount=math.max(1,math.floor(amount*o.effectiveness*(o.spread and 0.75 or 1)))
-  return Rules.baseDamage(b,source,target,m,amount),critical,o.effectiveness
+  return Rules.baseDamage(b,source,target,m,amount,critical),critical,set and 1 or o.effectiveness
+end
+
+-- Status moves that someone else takes for themselves or sends back.
+local strike
+local function diverted(b,source,target,move)
+  if move.category~=0 or b.diverted then return false end
+  local by,at
+  if Rules.flag(move,"snatch") then
+    for _,mon in ipairs(Rules.field(b)) do
+      if mon~=source and mon.hp>0 and b.stages[mon].snatching then by,at=mon,mon break end
+    end
+    if by then
+      b.stages[by].snatching=nil
+      Lines.both(b,"snatched",by,source)
+    end
+  elseif Rules.flag(move,"reflect") and source~=target and target.hp>0 then
+    if b.stages[target].coat then
+      by,at=target,source
+      Lines.tell(b,"bounced",target,move.name)
+    elseif Rules.against(b,source,target)==156 then
+      by,at=target,source
+      Rules.talents.show(b,target)
+      Lines.tell(b,466,target,move.name)
+    end
+  end
+  if not by then return false end
+  local s=b.stages[by]
+  local action,shown=s.action,s.shown
+  b.diverted,s.action,s.shown=true,move,nil
+  strike(b,by,at,{id=move.id,pp=1},true,true)
+  b.diverted,s.action,s.shown=nil,action,shown
+  return true
 end
 
 function Battle:blow(source,target,move,critical)
   return (blow(self,source,target,move,measure(self,source,target,move),function() return critical end))
 end
 
-local function strike(b,source,target,slot,extra,spread,called)
+function strike(b,source,target,slot,extra,spread,called)
   local move=Rules.prepare(b,source,target,slot,extra,called)
   if not move then return end
   if not extra then Events.moveUsed(b,source,target,move,slot) end
   local action=b:msg(13,3*move.id+wording(b,source),b:label(source))
   local shown=extra and b.stages[source].shown
   b.stages[source].shown=shown
-  local function tell() if not extra then say(b,action) end end
-  if move.target~=7 and b.stages[target].protect then
+  if b.stages[source].told then action="" end
+  local function tell() if not extra and action~="" then say(b,action) end end
+  local safe=Rules.shielded(b,source,target,move)
+  if safe then
     tell()
-    b:notify(target,216)
+    Lines.tell(b,safe,target)
+    Rules.missed(b,source,target,move)
     return
   end
   local hits=DSHooks.accuracy(b,source,target,move,function(m)
@@ -399,6 +447,11 @@ local function strike(b,source,target,slot,extra,spread,called)
   if not hits then
     tell()
     if not ModBattle.missed(b,target,move) then say(b,phrase(b,213,target)) end
+    Rules.missed(b,source,target,move)
+    return
+  end
+  if Rules.talents.takes(b,source,target,move,tell) then
+    Rules.missed(b,source,target,move,true)
     return
   end
   if move.category==0 then
@@ -407,6 +460,7 @@ local function strike(b,source,target,slot,extra,spread,called)
       say(b,extra and "" or action,{kind="move",source=source,target=target,move=move,again=extra or nil})
     end
     b.stages[source].shown=true
+    if diverted(b,source,target,move) then return end
     if move.effect==67 and Rules.multiplier(b,move,target,source)==0 then b:notify(target,210)
     else status(b,source,target,move) end
     return
@@ -419,18 +473,19 @@ local function strike(b,source,target,slot,extra,spread,called)
   if effectiveness==0 then
     tell()
     b:notify(target,210)
+    Rules.missed(b,source,target,move,true)
     return
   end
-  local ability=Rules.ability(b,target)
   local flinch=false
   for hit=1,Rules.hits(b,source,move) do
     local damage,crit,factor=DSHooks.damage(b,source,target,move,function(m)
       return blow(b,source,target,m,o,function()
         return DSHooks.crit(b,source,m,b.stages[source].focus,function()
-          return ability~=4 and ability~=75 and b.kind~="tutorial" and dice(b.stages[source].focus and 4 or 16)==1
+          return Rules.critical(b,source,target,m)
         end)
       end)
     end)
+    if not Rules.isSet(move) then damage=Rules.items.soften(b,target,move,damage,factor) end
     damage=Rules.absorb(b,source,target,move,damage)
     local old=target.hp
     target.hp=math.max(b.kind=="tutorial" and 1 or 0,old-damage)
@@ -440,13 +495,14 @@ local function strike(b,source,target,slot,extra,spread,called)
     if factor~=1 then say(b,effective(b,factor>1,{target})) end
     if crit then say(b,b.format==0 and b:msg(15,81) or phrase(b,384,target),{kind="critical",target=target}) end
     local dealt=old-target.hp
-    Rules.afterHit(b,source,target,move,dealt)
+    Rules.afterHit(b,source,target,move,dealt,factor,crit)
     if dealt>0 and target.hp>0 then ModBattle.landed(b,source,target,slot,move,action) end
     if source.hp==0 or target.hp==0 then break end
-    if old>target.hp and move.flinch>0 and ability~=39 and dice(100)<=move.flinch then flinch=true end
+    if old>target.hp and Rules.flinches(b,source,target,move) then flinch=true end
   end
-  if not spread then Rules.finishMove(b,source,move) end
-  return flinch and not b.stages[target].subHit,true
+  if flinch and not b.stages[target].subHit then b.stages[target].startled=true end
+  if not spread then Rules.finishMove(b,source,move,target) end
+  return b.stages[target].startled,true
 end
 
 -- A damaging move on several targets. Allies are hit before foes, and the
@@ -466,15 +522,16 @@ local function sweep(b,source,targets,slot,called)
     if not move then return flinch,false end
     if i==1 then
       Events.moveUsed(b,source,target,move,slot)
-      action=b:msg(13,3*move.id+wording(b,source),b:label(source))
+      action=not b.stages[source].told and b:msg(13,3*move.id+wording(b,source),b:label(source)) or nil
     end
-    if b.stages[target].protect then
+    local safe=Rules.shielded(b,source,target,move)
+    if safe then
       tell()
-      b:notify(target,216)
+      Lines.tell(b,safe,target)
     elseif not DSHooks.accuracy(b,source,target,move,function(m) return Rules.accurate(b,source,target,m) end) then
       tell()
       if not ModBattle.missed(b,target,move) then say(b,phrase(b,213,target)) end
-    else
+    elseif not Rules.talents.takes(b,source,target,move,tell) then
       local o=measure(b,source,target,move)
       o.spread=true
       if b.judge then b.judge:hit(b.used[source]==true,o.effectiveness) end
@@ -493,14 +550,14 @@ local function sweep(b,source,targets,slot,called)
     for _,row in ipairs(group) do
       local target=row.target
       face(target)
-      row.ability=Rules.ability(b,target)
       local damage,crit,factor=DSHooks.damage(b,source,target,move,function(m)
         return blow(b,source,target,m,row.o,function()
           return DSHooks.crit(b,source,m,b.stages[source].focus,function()
-            return row.ability~=4 and row.ability~=75 and dice(b.stages[source].focus and 4 or 16)==1
+            return Rules.critical(b,source,target,m)
           end)
         end)
       end)
+      if not Rules.isSet(move) then damage=Rules.items.soften(b,target,move,damage,factor) end
       damage=Rules.absorb(b,source,target,move,damage)
       row.old,row.crit,row.factor=target.hp,crit,factor
       list[#list+1],olds[target]=target,target.hp
@@ -524,10 +581,10 @@ local function sweep(b,source,targets,slot,called)
       local target=row.target
       face(target)
       local dealt=row.old-target.hp
-      Rules.afterHit(b,source,target,move,dealt)
+      Rules.afterHit(b,source,target,move,dealt,row.factor,row.crit)
       if dealt>0 and target.hp>0 then ModBattle.landed(b,source,target,slot,move,line) end
-      if dealt>0 and move.flinch>0 and row.ability~=39 and dice(100)<=move.flinch then row.flinch=true end
-      if row.flinch and not b.stages[target].subHit then flinch[target]=true end
+      if dealt>0 and Rules.flinches(b,source,target,move) then b.stages[target].startled=true end
+      if b.stages[target].startled then flinch[target]=true end
     end
   end
   for _,group in ipairs(groups) do
@@ -542,6 +599,7 @@ local function sweep(b,source,targets,slot,called)
       Formation.fall(b)
     end
   end
+  if not landed then Rules.missed(b,source,targets[#targets],move) end
   return flinch,landed
 end
 Battle.sweep=sweep
@@ -555,10 +613,12 @@ function Battle:call(source,target,id,slot)
   else choices={source==self.hero and self.foe or self.hero} end
   if not spreads[move.target] then
     for _,mon in ipairs(choices) do if mon==target then choices={mon} break end end
-    choices={choices[1]}
+    choices={Rules.redirect(self,source,choices[1],move)}
   end
+  choices=Formation.once(source,move,choices)
   if #choices>1 and move.category~=0 then
-    sweep(self,source,choices,slot or {id=id,pp=1},move)
+    local _,landed=sweep(self,source,choices,slot or {id=id,pp=1},move)
+    if landed then Rules.finishMove(self,source,move) end
     stages.action=outer
     return
   end
@@ -604,7 +664,8 @@ local function preferred(b,moves)
       local move=b:move(slot.id)
       local power=move.power*Rules.multiplier(b,move,b.hero,b.foe)
       local value=power*(move.accuracy==0 and 100 or math.min(100,move.accuracy))/100
-      if move.category==0 then
+      if move.category~=0 and Rules.useless(b,b.foe,b.hero,move) then value=-1
+      elseif move.category==0 then
         value=20
         if move.ailment>0 and not b.hero.status then value=50 end
         if move.heal>0 then value=b.foe.hp*2<=b.foe.maxHp and 110 or -1 end
@@ -653,10 +714,15 @@ local function flee(b)
   return true
 end
 
-local function respond(b,mine)
-  if b.hero.hp<=0 or b.foe.hp<=0 then return end
-  local item,slot=decide(b)
+-- chosen is what the opponent had already picked, and whether it is done.
+local function respond(b,mine,chosen)
+  if b.foe.hp<=0 or b.hero.hp<=0 then return end
+  local item,slot
+  if chosen then item,slot=chosen.item,chosen.slot else item,slot=decide(b) end
   Events.turnStarted(b,{mine,item or {source=b.foe,slot=slot,target=b.hero}})
+  if chosen and chosen.done then return end
+  b.queue,b.acting={},true
+  if not item then Rules.ready(b,{{source=b.foe,move=b:move(slot and slot.id or 165)}}) end
   if not flee(b) and not (item and TrainerAI.use(b,item)) then attack(b,b.foe,b.hero,slot) end
 end
 
@@ -673,6 +739,7 @@ end
 
 local function sendHero(b,mon,reason)
   local previous=Events.leaving(b,b.hero)
+  Rules.leave(b,b.hero)
   b.hero=mon
   b.stages[mon]={}
   DSStatus.returned(mon)
@@ -682,7 +749,15 @@ local function sendHero(b,mon,reason)
   Rules.enter(b,mon)
 end
 
-local function switch(b,forced,free)
+-- Pursuit catches the one that is being called back.
+local function chase(b,source,target,slot)
+  b.queue,b.acting,b.fleeing={},true,target
+  attack(b,source,target,slot)
+  b.fleeing=nil
+end
+
+-- before runs once a replacement is chosen and can keep it from coming in.
+local function switch(b,forced,free,before)
   local stuck=not forced and not free and Rules.trapped(b,b.hero) and b.hero or nil
   local party=b.p.party
   local first=reserve(party,b.hero)
@@ -700,7 +775,7 @@ local function switch(b,forced,free)
     elseif party[index].egg then say(b,b:msg(18,89))
     elseif stuck then say(b,b:msg(18,88,b:label(stuck)))
     else
-      sendHero(b,party[index])
+      if not before or before() then sendHero(b,party[index]) end
       return true
     end
   until false
@@ -829,6 +904,7 @@ local function replaceFoe(b,index,reason)
   local previous=Events.leaving(b,b.foe)
   -- A previous opponent can return after a pivot. Keep the participants
   -- for each opponent separate until its experience is awarded.
+  Rules.leave(b,b.foe)
   b.participants[b.foe]=b.used
   b.used=b.participants[b.foes[index]] or {}
   b.used[b.hero]=true
@@ -857,11 +933,22 @@ local function fight(b,slot)
   local hero,foe=b.hero,b.foe
   local item,other=decide(b)
   Events.turnStarted(b,{{source=hero,slot=slot,target=foe},item or {source=foe,slot=other,target=hero}})
-  if item and TrainerAI.use(b,item) then
-    attack(b,hero,b.foe,slot)
-    return
-  end
   local mine,theirs=b:move(slot and slot.id or 165),b:move(other and other.id or 165)
+  b.acting=true
+  if item then
+    b.queue={{source=hero,slot=slot,move=mine}}
+    Rules.ready(b,b.queue)
+    if item.switch and mine.effect==128 then
+      chase(b,hero,foe,slot)
+      if foe.hp>0 and hero.hp>0 then TrainerAI.use(b,item) end
+      return
+    end
+    if TrainerAI.use(b,item) then
+      b.queue={}
+      attack(b,hero,b.foe,slot)
+      return
+    end
+  end
   local first=DSHooks.first(b,hero,mine,foe,theirs,function()
     local p1,p2=Rules.priority(b,hero,mine),Rules.priority(b,foe,theirs)
     local speed=stat(b,hero,4)-stat(b,foe,4)
@@ -870,16 +957,22 @@ local function fight(b,slot)
   end)
   if not first then
     hero,foe,slot,other=foe,hero,other,slot
+    mine,theirs=theirs,mine
   end
+  b.queue={{source=hero,slot=slot,move=mine},{source=foe,slot=other,move=theirs}}
+  Rules.ready(b,b.queue)
+  table.remove(b.queue,1)
   if hero==b.foe and flee(b) then return "run" end
-  local flinch=attack(b,hero,foe,slot)
+  attack(b,hero,foe,slot)
+  local flinch=b.stages[foe].startled
   if resolveSwitch(b) then return "run" end
   if b.hero.hp==0 or b.foe.hp==0 then return end
   -- A forced replacement forfeits its predecessor's action. A pivot by
   -- the first attacker redirects the remaining action to the new member.
   if foe~=b.hero and foe~=b.foe then return end
   if foe==b.foe and not flinch and flee(b) then return "run" end
-  if flinch then say(b,phrase(b,363,foe))
+  b.queue={}
+  if flinch then Rules.startle(b,foe)
   else attack(b,foe,foe==b.hero and b.foe or b.hero,other) end
 end
 
@@ -917,6 +1010,12 @@ local function victory(b)
     end
     b.p.money=math.min(9999999,(b.p.money or 3000)+prize)
     say(b,b:msg(15,58,b.p.name,prize),{kind="prize"})
+  end
+  if b.coins and not b.facility then
+    local coins=b.coins
+    for mon in pairs(b.used) do if Rules.held(b,mon)==58 then coins=coins*2 break end end
+    b.p.money=math.min(9999999,(b.p.money or 3000)+coins)
+    Lines.field(b,"pickedUp",b.p.name,coins)
   end
 end
 
@@ -983,9 +1082,21 @@ local function turn(b)
     if action=="caught" or action=="run" then return action end
     respond(b,action)
   elseif command==3 then
-    if not switch(b,false) then return end
+    local chosen
+    if not switch(b,false,false,function()
+      for _,slot in ipairs(b.foe.moves) do
+        if b:move(slot.id).effect==128 and b:canUse(b.foe,slot) then chosen=chosen or {} end
+      end
+      if not chosen then return true end
+      chosen.item,chosen.slot=decide(b)
+      if chosen.slot and b:move(chosen.slot.id).effect==128 then
+        chosen.done=true
+        chase(b,b.foe,b.hero,chosen.slot)
+      end
+      return b.hero.hp>0
+    end) then return end
     if b.judge then b.judge.switches=b.judge.switches+1 end
-    respond(b,{source=b.hero,switch=b.hero})
+    respond(b,{source=b.hero,switch=b.hero},chosen)
   elseif command==4 then
     local escaped=b:escape()
     if escaped==nil then return end
@@ -995,6 +1106,7 @@ local function turn(b)
     return
   end
   if b.fled or resolveSwitch(b) then return "run" end
+  Rules.delayed(b)
   if b.hero.hp>0 and b.foe.hp>0 then
     Rules.residual(b,b.hero)
     Rules.residual(b,b.foe)
@@ -1005,6 +1117,8 @@ local function turn(b)
   Events.faints(b)
   Events.turnEnded(b)
   b.turn=b.turn+1
+  for _,mon in ipairs({b.hero,b.foe}) do if mon.hp==0 then Rules.side(b,mon).fell=b.turn-1 end end
+  Rules.hold(b)
   while b.hero.hp==0 do
     local line=phrase(b,0,b.hero)
     say(b,line,{kind="faint",target=b.hero})
@@ -1026,6 +1140,7 @@ local function turn(b)
       return "win"
     end
   end
+  Rules.arrive(b)
 end
 
 Battle.attack,Battle.reward,Battle.victory=attack,reward,victory
@@ -1040,9 +1155,11 @@ local function script(b)
     say(b,line,{kind="challenge"})
   end
   if b.format==0 then
+    Rules.hold(b)
     sendFoe(b,1)
     say(b,b:msg(15,11,b:label(b.hero)),{kind="enter",target=b.hero,firstThrow=true})
     Rules.enter(b,b.hero)
+    Rules.arrive(b)
   end
   if b.kind=="tutorial" then
     say(b,b:msg(15,69,b:label(b.hero)),{kind="tutorialFight"})
@@ -1072,6 +1189,7 @@ local function resume(b,answer)
   if b.judge and b.judge.watch then b.judge:watch(b) end
   if result then
     if tape then tape:finish(b,result) end
+    Rules.finish(b)
     -- Keep the final prompt on both LCDs while the field fades back in.
     b.mode,b.result,b.script="done",result,nil
     b.message,b.effect=message,effect
@@ -1092,6 +1210,7 @@ function Battle:follow()
 end
 
 function Battle:halt(result)
+  Rules.finish(self)
   self.mode,self.result,self.script="done",result,nil
   self.message=self.message or ""
 end
