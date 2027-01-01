@@ -9,7 +9,8 @@
 --   { name    = "PROFILE 1",
 --     enabled = { [modId] = true|false },     -- missing means enabled
 --     options = { [modId] = { key = value } },-- mirrors options.modOptions
---     slots   = { red = "slot1", blue = "slot2", yellow = nil } }
+--     slots   = { red = "slot1", blue = "slot2", yellow = nil },
+--     complete = true }                       -- captured here; not exported
 -- Exports are SaveSerializer-encoded (data-only parse, an imported file can
 -- never execute code) under profiles/<NAME>.g1rmodlist in the save dir, the
 -- same shape SaveFileIO uses for exports/ (src/import/SaveFileIO.lua).
@@ -82,7 +83,19 @@ function ModProfile.capture(available, modOptions, byVersion, order)
     if flags then perVersion[id] = flags end
   end
   return { enabled = enabled, options = options, slots = slots,
-           enabledByVersion = perVersion, order = copyOrder(order) }
+           enabledByVersion = perVersion, order = copyOrder(order),
+           complete = true }
+end
+
+-- Does this profile want `id` on in `version`?  The game's own answer wins and
+-- the shared one fills the gaps, the order SaveData.modEnabled reads them in.
+function ModProfile.wants(p, id, version)
+  local byVersion = type(p.enabledByVersion) == "table" and p.enabledByVersion
+  local flags = version and byVersion and byVersion[version]
+  if type(flags) == "table" and type(flags[id]) == "boolean" then
+    return flags[id]
+  end
+  return (p.enabled or {})[id] ~= false
 end
 
 function ModProfile.restoreOrder(p, options)
@@ -104,14 +117,27 @@ end
 -- Write a profile's per-game answers back into an options table, replacing
 -- only the games it carries: a profile shared by someone who never played
 -- Gold must not blank the Gold set here.
+-- One captured on this machine (`complete`) saw every game, so there a missing
+-- answer means the game had none: whatever was switched since has to go, or a
+-- mod turned off under another profile stays off in this one.
 function ModProfile.restoreVersions(p, options)
   if type(options) ~= "table" then return end
   local wanted = type(p) == "table" and p.enabledByVersion or nil
   if type(wanted) ~= "table" then return end
   options.modsByVersion = options.modsByVersion or {}
+  local known = p.complete and (p.enabled or {}) or nil
   for _, id in ipairs(VERSION_ORDER) do
     local flags = copyFlags(wanted[id])
-    if flags then options.modsByVersion[id] = flags end
+    if known then
+      flags = flags or {}
+      for modId, on in pairs(options.modsByVersion[id] or {}) do
+        -- installed after the capture: the profile has no say in it
+        if known[modId] == nil and flags[modId] == nil then flags[modId] = on end
+      end
+      options.modsByVersion[id] = next(flags) and flags or nil
+    elseif flags then
+      options.modsByVersion[id] = flags
+    end
   end
 end
 
@@ -125,8 +151,10 @@ function ModProfile.matchesVersions(p, options)
     local want, got = wanted[id], live[id]
     if type(want) == "table" then
       for modId, on in pairs(want) do
-        local cur = type(got) == "table" and got[modId] or nil
-        if (cur and true or false) ~= (on and true or false) then return false end
+        -- an answer that agrees with the shared switch is not stored per game
+        local cur = type(got) == "table" and got[modId]
+        if type(cur) ~= "boolean" then cur = SaveData.modEnabled(options, modId) end
+        if (cur ~= false) ~= (on and true or false) then return false end
       end
     end
   end

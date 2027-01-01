@@ -120,8 +120,26 @@ local function statusFor(mods, id, enabledSet, enabled, version, forcedFor,
   return "ok", "Ready"
 end
 
+-- No game named: is the mod on in at least one?  The switches are per game, so
+-- the shared flag underneath them is usually stale.
+local function enabledAnywhere(m, options)
+  for _, game in ipairs(GameVersion.ORDER) do
+    if ModTargets.selectable(m, game) then
+      local on = SaveData.modEnabled(options, m.id, SaveData.modScope(game))
+      if on == nil then
+        on = ModTargets.defaultEnabled(m, game,
+          SaveData.modForced(options, m.id, game) or false)
+      end
+      if on then return true end
+    end
+  end
+  return false
+end
+
 -- Resolves the best-known GitHub owner/repo string for a dependency spec, if any.
-function LauncherMods.resolveDependencyRepo(depId, parentManifest, installedDep)
+-- `indexRepos` (optional) supplies LauncherMods.indexedRepos() for a caller that
+-- resolves more than one.
+function LauncherMods.resolveDependencyRepo(depId, parentManifest, installedDep, indexRepos)
   if not depId or depId == "" then return nil end
   for _, specs in ipairs({ parentManifest and parentManifest.dependencySpecs or {},
       parentManifest and parentManifest.optionalSpecs or {} }) do
@@ -144,21 +162,31 @@ function LauncherMods.resolveDependencyRepo(depId, parentManifest, installedDep)
     return installedDep.github
   end
   -- 4. Check ModIndex entries if available
+  local listed = indexRepos and indexRepos() or LauncherMods.indexedRepos()
+  return listed[depId]
+end
+
+-- { [modId] = "owner/repo" } for every mod the cached index listings name.
+-- Reading a listing copies all of it, so a caller with several dependencies to
+-- look up should do this once.
+function LauncherMods.indexedRepos()
+  local out = {}
   local okModIndex, ModIndex = pcall(require, "src.mods.ModIndex")
-  if okModIndex and ModIndex and type(ModIndex.sources) == "function" then
-    for _, src in ipairs(ModIndex.sources() or {}) do
-      local cached = ModIndex.readCache and ModIndex.readCache(src.feed)
-      if cached and type(cached.index) == "table" then
-        for _, entry in ipairs(cached.index) do
-          if type(entry) == "table" and entry.id == depId and entry.github then
-            local ok, clean = pcall(Manifest.parseGithub, entry.github)
-            if ok and clean then return clean end
-          end
-        end
+  if not (okModIndex and type(ModIndex) == "table"
+      and type(ModIndex.sources) == "function" and ModIndex.readCache) then
+    return out
+  end
+  for _, src in ipairs(ModIndex.sources() or {}) do
+    local cached = ModIndex.readCache(src.feed)
+    for _, entry in ipairs(cached and cached.mods or {}) do
+      if type(entry) == "table" and type(entry.id) == "string"
+          and out[entry.id] == nil and entry.github then
+        local ok, clean = pcall(Manifest.parseGithub, entry.github)
+        if ok and clean then out[entry.id] = clean end
       end
     end
   end
-  return nil
+  return out
 end
 
 -- Inspect manifest dependencies and conflicts against installed mods.
@@ -173,6 +201,19 @@ function LauncherMods.checkDependencies(manifest, options, version, installedMan
   local installedMap = {}
   for _, m in ipairs(manifests) do
     installedMap[m.id] = m
+  end
+  -- Most callers only know which mod they just installed.  A bare id declares
+  -- no dependencies, so without its manifest every install looked complete.
+  if manifest.dependencySpecs == nil and manifest.id
+      and installedMap[manifest.id] then
+    manifest = installedMap[manifest.id]
+  end
+  options = options or SaveData.loadOptions()
+
+  local listedRepos
+  local function indexRepos()
+    listedRepos = listedRepos or LauncherMods.indexedRepos()
+    return listedRepos
   end
 
   local depsResult = {}
@@ -202,7 +243,8 @@ function LauncherMods.checkDependencies(manifest, options, version, installedMan
           if required then hasIssues = true end
         end
 
-        local ghRepo = LauncherMods.resolveDependencyRepo(depId, manifest, installedDep)
+        local ghRepo = LauncherMods.resolveDependencyRepo(depId, manifest,
+          installedDep, indexRepos)
         local safeUrl = ghRepo and ("https://github.com/" .. ghRepo) or nil
 
         depsResult[#depsResult + 1] = {
@@ -227,10 +269,11 @@ function LauncherMods.checkDependencies(manifest, options, version, installedMan
   local isEnabled = function(modId)
     local m = installedMap[modId]
     if not m or (version and not ModTargets.selectable(m, version)) then return false end
+    if not version then return enabledAnywhere(m, options) end
     local dec = SaveData.modEnabled(options, modId, scope)
     if dec ~= nil then return dec == true end
-    local forced = version and SaveData.modForced(options, modId, version) or false
-    return ModTargets.defaultEnabled(m, version, forced)
+    return ModTargets.defaultEnabled(m, version,
+      SaveData.modForced(options, modId, version) or false)
   end
 
   local function conflictApplies(spec, other)
@@ -289,6 +332,7 @@ function LauncherMods.checkDependencies(manifest, options, version, installedMan
 
   return {
     hasIssues = hasIssues,
+    version = version,
     targetMod = {
       id = manifest.id,
       name = manifest.name or manifest.id,
@@ -1642,41 +1686,97 @@ end
 -- ----------------------------------------------------------- Mod Profiles (#593)
 local ModProfile = require("src.mods.ModProfile")
 
-function LauncherMods.getProfiles(options)
+-- What ModProfile.capture reads: the installed mods with their shared switch,
+-- the answer for any game that has none of its own (those are captured beside
+-- it).  A raw manifest carries no `enabled`, so capturing discover()'s rows as
+-- they are recorded every mod as off.
+local function captureRows(options)
+  local rows = {}
+  for _, m in ipairs(discover()) do
+    local on = SaveData.modEnabled(options, m.id)
+    if on == nil then on = ModTargets.defaultEnabled(m) end
+    rows[#rows + 1] = { id = m.id, enabled = on }
+  end
+  return rows
+end
+
+local function captureLive(options)
+  return ModProfile.capture(captureRows(options), options.modOptions,
+    options.modsByVersion, options.modOrder)
+end
+
+local function findProfile(options, name)
+  for i, p in ipairs(options.modProfiles or {}) do
+    if p.name == name then return p, i end
+  end
+  return nil
+end
+
+-- The options table every profile call works on.  The setup that existed
+-- before profiles did becomes PROFILE 1 here rather than on screen, so the
+-- first rename or copy finds the profile the panel has been showing.
+local function profileOptions(options)
   options = options or SaveData.loadOptions()
   if not options.modProfilesSeeded then
-    ModProfile.ensureFirst(options, discover(), options.modOptions)
+    ModProfile.ensureFirst(options, captureRows(options), options.modOptions)
   end
-  return options.modProfiles or {}, options.activeProfile or "PROFILE 1"
+  return options
+end
+
+function LauncherMods.getProfiles(options)
+  options = profileOptions(options)
+  local list = options.modProfiles or {}
+  -- No active profile beside saved ones means the in-game manager found a
+  -- setup that matches none of them.
+  return list, options.activeProfile or (#list == 0 and "PROFILE 1") or nil
+end
+
+-- The first "PROFILE n" nobody is using.  Counting the profiles names an
+-- existing one as soon as an earlier one has been deleted.
+function LauncherMods.freeProfileName(options)
+  options = profileOptions(options)
+  local n = #(options.modProfiles or {}) + 1
+  while findProfile(options, "PROFILE " .. n) do n = n + 1 end
+  return "PROFILE " .. n
+end
+
+function LauncherMods.profileExists(name, options)
+  return findProfile(profileOptions(options), name) ~= nil
 end
 
 function LauncherMods.applyProfile(profileName, options)
-  options = options or SaveData.loadOptions()
+  options = profileOptions(options)
   if SaveData.isSafeMode(options) then return false end
-  local profiles = options.modProfiles or {}
-  local targetProfile
-  for _, p in ipairs(profiles) do
-    if p.name == profileName then targetProfile = p; break end
-  end
+  local targetProfile = findProfile(options, profileName)
   if not targetProfile then return false end
+  -- Mod settings changed in game are not written back to the profile, so the
+  -- one being left takes a last look at itself before the target replaces it.
+  local leaving = options.activeProfile ~= profileName
+    and findProfile(options, options.activeProfile)
+  if leaving then
+    local snap = captureLive(options)
+    leaving.order = nil
+    for key, value in pairs(snap) do leaving[key] = value end
+  end
   ModProfile.restoreVersions(targetProfile, options)
   ModProfile.restoreOrder(targetProfile, options)
+  options.modOptions = options.modOptions or {}
+  for modId, values in pairs(targetProfile.options or {}) do
+    local bucket = options.modOptions[modId] or {}
+    for key, value in pairs(values) do bucket[key] = value end
+    options.modOptions[modId] = bucket
+  end
   options.activeProfile = profileName
   SaveData.saveOptions(options)
   return true
 end
 
 function LauncherMods.saveProfile(profileName, options)
-  options = options or SaveData.loadOptions()
-  local manifests = discover()
+  options = profileOptions(options)
   options.modProfiles = options.modProfiles or {}
-  local snap = ModProfile.capture(manifests, options.modOptions,
-    options.modsByVersion, options.modOrder)
+  local snap = captureLive(options)
   snap.name = profileName
-  local existingIdx
-  for i, p in ipairs(options.modProfiles) do
-    if p.name == profileName then existingIdx = i; break end
-  end
+  local _, existingIdx = findProfile(options, profileName)
   if existingIdx then
     options.modProfiles[existingIdx] = snap
   else
@@ -1698,11 +1798,11 @@ end
 
 function LauncherMods.syncActiveProfile(options)
   options = options or SaveData.loadOptions()
-  local activeName = options.activeProfile or "PROFILE 1"
   local profiles = options.modProfiles or {}
-  local manifests = discover()
-  local snap = ModProfile.capture(manifests, options.modOptions,
-    options.modsByVersion, options.modOrder)
+  -- an unsaved setup belongs to no profile, so it must not overwrite one
+  if not options.activeProfile and #profiles > 0 then return nil end
+  local activeName = options.activeProfile or "PROFILE 1"
+  local snap = captureLive(options)
   snap.name = activeName
 
   local found = false
@@ -1723,7 +1823,7 @@ function LauncherMods.syncActiveProfile(options)
 end
 
 function LauncherMods.duplicateProfile(sourceName, options)
-  options = options or SaveData.loadOptions()
+  options = profileOptions(options)
   local profiles = options.modProfiles or {}
   local sourceProfile
   for _, p in ipairs(profiles) do
@@ -1748,17 +1848,28 @@ function LauncherMods.duplicateProfile(sourceName, options)
     slots = copyTable(sourceProfile.slots),
     enabledByVersion = copyTable(sourceProfile.enabledByVersion),
     order = copyTable(sourceProfile.order),
+    complete = sourceProfile.complete,
   }
   profiles[#profiles + 1] = snap
   options.modProfiles = profiles
-  options.activeProfile = newName
-  SaveData.saveOptions(options)
+  -- Active has to mean live: a copy of some other profile only becomes the
+  -- active one by being applied, or the next change overwrites it with the
+  -- setup that was really running.
+  if options.activeProfile == sourceName then
+    options.activeProfile = newName
+    SaveData.saveOptions(options)
+  elseif not LauncherMods.applyProfile(newName, options) then
+    SaveData.saveOptions(options)
+  end
   return snap
 end
 
 function LauncherMods.renameProfile(oldName, newName, options)
-  options = options or SaveData.loadOptions()
+  options = profileOptions(options)
   if not newName or newName == "" then return false end
+  if newName ~= oldName and findProfile(options, newName) then
+    return false, "taken"
+  end
   local profiles = options.modProfiles or {}
   for i, p in ipairs(profiles) do
     if p.name == oldName then
@@ -1774,19 +1885,24 @@ function LauncherMods.renameProfile(oldName, newName, options)
 end
 
 function LauncherMods.deleteProfile(profileName, options)
-  options = options or SaveData.loadOptions()
+  options = profileOptions(options)
   options.modProfiles = options.modProfiles or {}
-  local newProfiles = {}
+  local newProfiles, removed = {}, false
   for _, p in ipairs(options.modProfiles) do
-    if p.name ~= profileName then newProfiles[#newProfiles + 1] = p end
+    if not removed and p.name == profileName then
+      removed = true
+    else
+      newProfiles[#newProfiles + 1] = p
+    end
   end
   options.modProfiles = newProfiles
-  if options.activeProfile == profileName then
+  if options.activeProfile == profileName
+      and not findProfile(options, profileName) then
     local fallback = newProfiles[1] and newProfiles[1].name or "PROFILE 1"
-    LauncherMods.applyProfile(fallback, options)
-  else
-    SaveData.saveOptions(options)
+    if LauncherMods.applyProfile(fallback, options) then return true end
+    options.activeProfile = nil
   end
+  SaveData.saveOptions(options)
   return true
 end
 

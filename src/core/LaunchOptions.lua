@@ -360,13 +360,16 @@ end
 -- have to know the internal id scheme.  A slot that does not exist is
 -- ignored: booting the game on its previous slot beats refusing to start.
 -- Returns the id actually selected, or nil.
-function LaunchOptions.selectSlot(version, slot)
+-- With `cartId` it is that cart's own save that is picked, never the base game's.
+function LaunchOptions.selectSlot(version, slot, cartId)
   -- The Johto DS games share the launcher's slot registry with Continue.
   local info = GameVersion.VERSIONS[version]
   if not info or (info.inGameSaves and info.generation ~= 4) then return nil end
   local ok, SaveData = pcall(require, "src.core.SaveData")
   if not ok then return nil end
-  local listed = SaveData.listSlots and SaveData.listSlots(version) or nil
+  local listed
+  if cartId then listed = SaveData.listCartSlots(cartId)
+  elseif SaveData.listSlots then listed = SaveData.listSlots(version) end
   if type(listed) ~= "table" or #listed == 0 then return nil end
 
   local target
@@ -379,7 +382,8 @@ function LaunchOptions.selectSlot(version, slot)
     end
   end
   if not target then return nil end
-  pcall(SaveData.setActiveSlot, version, target)
+  if cartId then pcall(SaveData.setActiveCartSlot, cartId, target)
+  else pcall(SaveData.setActiveSlot, version, target) end
   return target
 end
 

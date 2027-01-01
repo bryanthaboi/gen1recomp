@@ -620,6 +620,13 @@ end
 
 -- Async download of a mod zip into the save directory.  Returns a handle;
 -- pump it for done, savePath, err.
+-- Closing the window waits for a running transfer, so the usual ceiling is
+-- short.  A big mod gets the time a 1 Mbit/s line needs, up to five minutes:
+-- under the short one it could never be installed at all.
+local function downloadSeconds(size)
+  return math.floor(math.min(300, math.max(90, (tonumber(size) or 0) / 125000)))
+end
+
 function ModUpdate.beginDownloadZip(url, destName, size)
   local h = { stage = "done" }
   if type(url) ~= "string" or url == "" then
@@ -633,11 +640,26 @@ function ModUpdate.beginDownloadZip(url, destName, size)
   local name = destName or ("mod_update_" .. tostring(os.time()) .. ".zip")
   name = tostring(name):gsub("[/\\]", "_")
   local Fetch = require("src.net.Fetch")
+  -- a cancelled download of the same file may still be running
+  local base, n = name, 1
+  while Fetch.writing and Fetch.writing(name) do
+    n = n + 1
+    name = n .. "_" .. base
+  end
   h.name = name
   h.stage = "fetching"
   h.job = Fetch.download(url, name, {
-    size = size, userAgent = "gen1recomp-mod-updater" })
+    size = size, userAgent = "gen1recomp-mod-updater",
+    maxSeconds = downloadSeconds(size) })
   return h
+end
+
+-- Give up on a download.  The transfer cannot be stopped, so Fetch lets it end
+-- and then deletes what it wrote.
+function ModUpdate.cancelDownloadZip(h)
+  if not h or h.stage == "done" then return end
+  if h.job then require("src.net.Fetch").cancel(h.job) end
+  h.job, h.stage, h.err = nil, "done", "cancelled"
 end
 
 function ModUpdate.pumpDownloadZip(h)
@@ -676,9 +698,13 @@ function ModUpdate.downloadZip(url, destName)
     return nil, "no save directory"
   end
   local abs = saveDir .. "/" .. name
+  local got, why = HostShell.httpDownload(url, abs, "gen1recomp-mod-updater")
+  if not got and why then
+    pcall(love.filesystem.remove, name)
+    return nil, why
+  end
   -- Either transport can fail quietly; the getInfo size check below is what
   -- actually decides whether we got a file (#597).
-  HostShell.httpDownload(url, abs, "gen1recomp-mod-updater")
   local infoOk, info = pcall(love.filesystem.getInfo, name)
   if not infoOk or not info or (info.size or 0) == 0 then
     pcall(love.filesystem.remove, name)

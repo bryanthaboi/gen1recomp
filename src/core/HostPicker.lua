@@ -18,6 +18,36 @@ HostPicker.WIN_OPEN_DIALOG = table.concat({
 })
 HostPicker.WIN_SHOW = "if($d.ShowDialog($o) -eq 'OK'){"
 
+-- What a dialog prints when the player closes it without choosing, so that it
+-- does not look like a machine with no dialog.
+HostPicker.CLOSED = "rc=1"
+-- Ends the block WIN_SHOW opens.
+HostPicker.WIN_CLOSED = "}else{[Console]::Write('" .. HostPicker.CLOSED .. "')}"
+-- zenity and kdialog exit with 1 when they are closed; a missing one is 127.
+HostPicker.LINUX_CLOSED = ' || { [ $? -eq 1 ] && echo "' .. HostPicker.CLOSED .. '"; }'
+
+-- AppleScript reports a closed dialog as error -128; anything else that goes
+-- wrong still means there was no dialog.
+function HostPicker.macChooseFile(what)
+  return ([[osascript -e 'try' -e 'POSIX path of (choose file %s)' -e 'on error number -128' -e 'return "%s"' -e 'end try' 2>/dev/null]])
+    :format(what, HostPicker.CLOSED)
+end
+
+-- What a dialog's output means: path, answered.  `answered` is true once the
+-- dialog really ran, closed or not.
+function HostPicker.answer(output)
+  output = tostring(output or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if output == HostPicker.CLOSED then return nil, true end
+  if output == "" then return nil, false end
+  return output, true
+end
+
+-- Hand an answer on.  A closed dialog has been answered: nothing more to do.
+-- With no dialog, `picked` gets nil and decides what to offer instead.
+function HostPicker.finish(picked, path, answered)
+  if path or not answered then picked(path) end
+end
+
 local jobs = {}
 local nextId = 0
 local resCh

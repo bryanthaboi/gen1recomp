@@ -38,9 +38,9 @@ end
 
 -- Split "owner/repo" out of the several ways a player can name a GitHub repo.
 local function githubSlug(url)
-  local owner, repo = url:match("^https?://github%.com/([%w%-%.]+)/([%w%-%.]+)")
+  local owner, repo = url:match("^https?://github%.com/([%w%-%.]+)/([%w%-%._]+)")
   if not owner then
-    owner, repo = url:match("^([%w%-%.]+)/([%w%-%.]+)$")
+    owner, repo = url:match("^([%w%-%.]+)/([%w%-%._]+)$")
   end
   if not owner then return nil end
   repo = repo:gsub("%.git$", "")

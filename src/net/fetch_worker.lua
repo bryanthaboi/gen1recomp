@@ -94,6 +94,12 @@ local function doDownload(job)
   local ok, err, notModified = HostShell.httpDownload(job.url, abs, job.userAgent,
     job.accept, tonumber(job.maxSeconds) or DOWNLOAD_MAX_SECONDS, etagAbs)
   if not ok then
+    -- Half a file must not outlive the failure, nor must the ETag that came
+    -- with it: the next request would be told that the file is current.
+    if love.filesystem.getInfo(rel) then
+      love.filesystem.remove(rel)
+      if job.etagRel then love.filesystem.remove(job.etagRel) end
+    end
     post({ id = job.id, ok = false, err = err or "download failed" })
     return
   end

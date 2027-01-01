@@ -90,6 +90,10 @@ local function drain()
           j.notModified = msg.notModified
           j.progress = msg.ok and 1 or j.progress
         end
+      elseif j and j.status == "cancelled" and (msg.done or not msg.progress) then
+        -- nobody is waiting for this file any more
+        if j.dest then pcall(love.filesystem.remove, j.dest) end
+        jobs[msg.id] = nil
       end
     end
     msg = resCh:pop()
@@ -113,7 +117,7 @@ local function submit(cmd)
   nextId = nextId + 1
   local id = nextId
   cmd.id = id
-  jobs[id] = { status = "pending", progress = 0 }
+  jobs[id] = { status = "pending", progress = 0, dest = cmd.dest }
   if not ensureWorkers() then
     jobs[id].status = "error"
     jobs[id].err = unavailableReason
@@ -194,6 +198,17 @@ end
 function Fetch.cancel(id)
   local j = jobs[id]
   if j and j.status == "pending" then j.status = "cancelled" end
+end
+
+-- Whether a download, cancelled ones included, is still writing `saveRel`.
+function Fetch.writing(saveRel)
+  drain()
+  for _, j in pairs(jobs) do
+    if j.dest == saveRel and (j.status == "pending" or j.status == "cancelled") then
+      return true
+    end
+  end
+  return false
 end
 
 -- True while any job is still running -- drives the "working" indicator in
