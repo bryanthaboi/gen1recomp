@@ -465,7 +465,9 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   local pose = self.field:pose(p)
   local player = pose and not (type(pose.name)=="table" and pose.time>=pose.duration) and pose.player or p
   local playerX,playerY = player.x+ox,player.y+oy
-  local elevation=Forest.cameraHeight(self.field,p,motion)
+  -- A scripted walk keeps the player's own position until it ends.
+  local elevation=player~=p and Forest.height(self.field,p,player.x,player.y,p.upper)
+    or Forest.cameraHeight(self.field,p,motion)
   local cannons=zone.id==108 and require("src.core.game5.field.CannonView")
   local coaster=zone.id==63 and require("src.core.game5.field.CoasterView")
   local ice=zone.id==114 and require("src.core.game5.field.IceGym")

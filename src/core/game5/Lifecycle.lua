@@ -72,7 +72,7 @@ end
 local function adopt(game,loader,fresh)
   local p,mods=game.player,game.modStatus.loaded
   game.modDefaults=game.modDefaults or copy(loader.modSave)
-  game.field.extras,game.field.traits,game.field.strides=nil,nil,nil
+  game.field.extras,game.field.traits,game.field.strides,game.field.idle=nil,nil,nil,nil
   p.meta=p.meta or SaveData.buildMeta()
   local id=p.meta.playthroughId
   if fresh or type(id)~="string" or not id:match("^[%w_%-]+$") then

@@ -83,6 +83,10 @@ function Scenes.active(mode)
     or locked[mode]==true
 end
 
+-- No button shortens a walk, a wait or a fade on the cartridge.
+local whole={walkscene=true,wipe=true,fade=true,takeball=true,closeText=true}
+function Scenes.plays(mode) return whole[mode]==true end
+
 function Scenes.update(g,dt,skip)
   if g.mode=="credits" then
     if dt>0 and not skip then g:updateCredits(dt) end

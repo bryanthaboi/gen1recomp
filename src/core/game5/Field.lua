@@ -314,6 +314,7 @@ local function visible(p,a)
   return a.flag==0 or not (p.flags and p.flags[a.flag])
 end
 
+local Idle=require("src.core.game5.field.Idle")
 local function people(self,p)
   local z = self:zone(p.map)
   if not z then return {} end
@@ -346,8 +347,8 @@ local function people(self,p)
       local copy={}
       for k,v in pairs(a) do copy[k]=v end
       copy.x,copy.y,copy.dir=obj.x,obj.y,obj.dir or a.dir
-      list[#list+1]=copy
-    elseif show and not obj then list[#list+1]=a end
+      list[#list+1]=Idle.at(self,p,copy)
+    elseif show and not obj then list[#list+1]=Idle.at(self,p,a) end
   end
   if z.id>=195 and z.id<=197 then
     require("src.core.game5.field.Stones").append(p,list)
