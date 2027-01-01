@@ -60,6 +60,12 @@ function Idle.at(field,p,a)
   return copy
 end
 
+-- A trainer who came to battle stays where the battle was.
+function Idle.stop(field,p,id)
+  local state=field.idle
+  if state and state.map==p.map then state.still[id]=true end
+end
+
 -- The collision grid asks who takes the step. Nobody but the player is on a
 -- path or an upper walkway.
 local function probe(p,x,y)
@@ -160,7 +166,7 @@ end
 local function people(g,state)
   local out={}
   for _,a in ipairs(g.field:actors(g.player)) do
-    if not a.hidden and moves(a) and not g.field.solids[a.model] then
+    if not a.hidden and moves(a) and not state.still[a.id] and not g.field.solids[a.model] then
       local m=state.people[a.id] or person(g,a)
       state.people[a.id]=m
       out[#out+1]={a,m}
@@ -175,7 +181,7 @@ function Idle.update(g,dt)
   if p.rail~=nil or not field.zone or field:pose(p) then return end
   local state=field.idle
   if not state or state.map~=p.map then
-    state={map=p.map,people={},time=0}
+    state={map=p.map,people={},still={},time=0}
     field.idle=state
   end
   state.time=state.time+dt*30

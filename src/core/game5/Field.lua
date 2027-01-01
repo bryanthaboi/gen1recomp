@@ -757,8 +757,7 @@ function Field:ledge(p,x,y)
   if p.upper or p.rail then return end
   local dx,dy=x-p.x,y-p.y
   if math.abs(dx)+math.abs(dy)~=1 then return end
-  local down=p.map=="zone:223" or p.map=="zone:160" or p.map=="zone:161"
-  local attr=dx==1 and 114 or dx==-1 and 115 or dy==1 and down and 117
+  local attr=dx==1 and 114 or dx==-1 and 115 or dy==-1 and 116 or 117
   if not attr or self:attribute(p,x,y)~=attr then return end
   if self:tile(p,x,y)~="wall" or self:objectAt(p,x,y) then return end
   local lx,ly=x+dx,y+dy

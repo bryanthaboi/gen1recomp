@@ -683,6 +683,7 @@ function Movement.new(field,p,name,old)
       elseif command.emote then
         add(actor,command.frames).icon=command.emote
         actor.markTime,actor.markSound=0,command.emote==50 and 0x678 or 0x730
+      elseif command.wait then add(actor,command.wait)
       elseif command.turn then add(actor,command.frames or 1,command.dir)
       elseif command.walk then walk(actor,command.dir,command.walk)
       else
