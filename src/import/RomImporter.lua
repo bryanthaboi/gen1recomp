@@ -4578,6 +4578,7 @@ function RomImporter:update(dt)
   -- before a tab switch still completes.
   self:_pumpFindFetch()
   self:_pumpFindDetails()
+  self:_autoCheckModUpdates()
   self:_pumpModInfoFetch()
   self:_queueFindEnrichment()
   self:_pumpFindStats()
@@ -6595,7 +6596,7 @@ function RomImporter:_toggleSafeMode()
   self.findInstalled = nil
   self._modSortCache = nil
   self._cartCaptureCache = nil
-  self._modInfoFetch = nil
+  self:_dropModInfoFetch()
   self.modNotice = nil
 end
 
@@ -7448,24 +7449,37 @@ function RomImporter:_pumpCartFill()
       { force = true })
     job.stage = "fetch"
     self:_setBusy(Strings("Finding %s v%s", tostring(job.row.id),
-      tostring(job.row.version)))
+      tostring(job.row.version)), nil, function() self:_cancelCartFill() end)
     return
   end
 
   if job.stage == "fetch" then
-    local done, releases, err = ModUpdate.pumpFetchReleases(job.fetch)
+    local done, releases, err, meta = ModUpdate.pumpFetchReleases(job.fetch)
     if not done then return end
     job.fetch = nil
     if type(releases) ~= "table" then
       return self:_cartFillFailed("could not be looked up: "
         .. tostring(err or "release check failed"))
     end
-    local pick
+    -- Some authors tag v1.2.3-beta.1 and leave 1.2.3 in the manifest the pin
+    -- was made from, so the bare number counts when nothing matches outright.
+    local pick, loose
     for _, rel in ipairs(releases) do
-      if type(rel) == "table" and pinSameVersion(job.row.version, rel.version) then
-        pick = rel
-        break
+      if type(rel) == "table" and type(rel.version) == "string" then
+        if pinSameVersion(job.row.version, rel.version) then
+          pick = rel
+          break
+        end
+        if not loose and pinSameVersion(job.row.version,
+            rel.version:match("^%d+%.%d+%.%d+")) then
+          loose = rel
+        end
       end
+    end
+    pick = pick or loose
+    if not pick and meta and meta.stale then
+      return self:_cartFillFailed("could not be looked up: "
+        .. ModUpdate.describeFailure(meta.err))
     end
     if not pick then
       return self:_cartFillFailed(("has no release tagged v%s")
@@ -8257,28 +8271,164 @@ function RomImporter:_ensureMods()
   if not self.mods then self:_refreshMods() end
 end
 
--- Resolve GitHub status for every installed mod that declares a github field.
--- This is deliberately opt-in: only the explicit "Check for updates" action
--- calls it. Opening, scrolling, toggling, or relisting the MODS tab must not
--- create a burst of release work behind the list. force=true bypasses the 6h
--- cache on every repo. Results live on self.modUpdateInfo[id] = {
--- status, latest, best, releases } and resolve asynchronously across frames.
-function RomImporter:_syncModUpdateInfo(force)
+-- The automatic release check.  update() calls this every frame, so all it
+-- does on an ordinary one is compare the list it last looked at.
+--
+-- It is driven from here and not from _refreshMods on purpose.  Relisting
+-- happens on every toggle and must stay display work; hanging the check off it
+-- put a burst of fetches behind a scrolling list, and taking the check out
+-- again to cure the scrolling left nothing that ever looked for a
+-- release.  So: each repo is asked about at most once per AUTO_CHECK_EVERY,
+-- a couple at a time, and a mod that turns up later (installed, or listed by
+-- a change of game) is picked up when the list changes.
+local AUTO_CHECK_EVERY = 60 * 60
+-- GitHub allows 60 unauthenticated calls an hour, shared with the buttons on
+-- this panel.  A bigger library gets the rest from the cache and the mod
+-- index now, and its turn at GitHub on a later pass.
+local AUTO_CHECK_FETCHES = 30
+local AUTO_CHECK_MAX_SECONDS = 10
+-- Checks handed to the fetch pool at a time.  The pool is shared, so queueing
+-- a whole library would put every thumbnail and download the player asks for
+-- behind it, and would leave nothing to call off once GitHub starts refusing.
+local AUTO_CHECK_AT_ONCE = 2
+local CHECK_AT_ONCE = 6
+
+function RomImporter:_autoCheckModUpdates()
+  if not self.launcher or not self.mods then return end
+  if self._modSeedList ~= self.mods then
+    self._modSeedList = self.mods
+    self:_seedModUpdateInfo()
+  end
+  local now = os.time()
+  if self._modAutoList == self.mods and now < (self._modAutoNext or 0) then
+    return
+  end
+  -- Wait out anything that owns the network or the list; the index prewarm is
+  -- in here because its answer is the fallback for a check that cannot run.
+  if self._modInfoFetch or self._findFetch or self._modCheck or self._updateAll
+      or self._modInstall or self._cartInstall or self._cartFill then
+    return
+  end
+  self._modAutoList, self._modAutoNext = self.mods, now + AUTO_CHECK_EVERY
+  self:_rejudgeChangedMods()
+  if not Platform.canFetchRemote() then return end
+  self._modAutoAsked = self._modAutoAsked or {}
+  local due = {}
+  for _, m in ipairs(self.mods) do
+    if m.github and m.github ~= "" then
+      local asked = self._modAutoAsked[m.id]
+      if not asked or now - asked >= AUTO_CHECK_EVERY then
+        due[#due + 1] = m
+      else
+        self._modAutoNext = math.min(self._modAutoNext, asked + AUTO_CHECK_EVERY)
+      end
+    end
+  end
+  if #due == 0 then return end
+  -- longest unchecked first, so a library past the hourly allowance gets
+  -- through all of it instead of asking about the same first thirty
+  local ModUpdate = require("src.mods.ModUpdate")
+  local rank = {}
+  for i, m in ipairs(due) do
+    rank[m] = { ModUpdate.checkedAt(m.github) or 0, i }
+  end
+  table.sort(due, function(a, b)
+    local x, y = rank[a], rank[b]
+    if x[1] ~= y[1] then return x[1] < y[1] end
+    return x[2] < y[2]
+  end)
+  self:_syncModUpdateInfo(false, due)
+end
+
+-- What the last check left on disk, on the row before anything is asked: an
+-- update found yesterday does not wait for the network today, and a list
+-- sorted by downloads opens in the order it will keep.
+function RomImporter:_seedModUpdateInfo()
   local ModUpdate = require("src.mods.ModUpdate")
   self.modUpdateInfo = self.modUpdateInfo or {}
-  local pending = {}
-  for _, m in ipairs(self.mods or {}) do
+  for _, m in ipairs(self.mods) do
+    if m.github and m.github ~= "" and not self.modUpdateInfo[m.id] then
+      local ok, _, releases, _, meta = pcall(ModUpdate.pumpFetchReleases,
+        ModUpdate.beginFetchReleases(m.github, m.id,
+          { cacheOnly = "not checked yet" }))
+      if ok and type(releases) == "table" and #releases > 0 then
+        self:_judgeMod(m, releases, meta and meta.stale and meta.err, true)
+      end
+    end
+  end
+  self._modUpdateRev = (self._modUpdateRev or 0) + 1
+end
+
+-- Record what `releases` says about installed mod `m`.  `why` is the reason
+-- the list could not be refreshed, nil when it is current.  An old list can
+-- show that a newer release exists; it cannot show that none does, so it never
+-- earns "up to date": the row says the check failed when the player asked for
+-- one, and nothing (`quiet`) when they did not.
+function RomImporter:_judgeMod(m, releases, why, quiet)
+  local ModUpdate = require("src.mods.ModUpdate")
+  local status, best = ModUpdate.statusFor(m.version, releases)
+  if why and status ~= "available" then
+    status = quiet and "unknown" or "error"
+  end
+  self.modUpdateInfo[m.id] = {
+    status = status,
+    latest = best and best.version or nil,
+    best = best,
+    releases = releases,
+    downloads = ModUpdate.totalDownloads(releases),
+    dates = ModUpdate.releaseDates(releases),
+    err = why and tostring(why) or nil,
+    installed = m.version,
+    checkedAt = ModUpdate.checkedAt(m.github) or os.time(),
+  }
+end
+
+-- Resolve GitHub status for installed mods that declare a github field:
+-- every listed one, or just `auto`, the list the automatic check is due on.
+-- force=true bypasses the 6h cache on every repo.  Results live on
+-- self.modUpdateInfo[id] = { status, latest, best, releases } and resolve
+-- asynchronously across frames.
+function RomImporter:_syncModUpdateInfo(force, auto)
+  local ModUpdate = require("src.mods.ModUpdate")
+  self.modUpdateInfo = self.modUpdateInfo or {}
+  self._modAutoAsked = self._modAutoAsked or {}
+  self:_dropModInfoFetch()
+  local pending = { auto = auto and true or nil }
+  local now, fetches = os.time(), 0
+  for _, m in ipairs(auto or self.mods or {}) do
     if m.github and m.github ~= "" then
+      local opts = { force = force == true, deferWrite = true }
+      if auto then
+        opts.maxSeconds = AUTO_CHECK_MAX_SECONDS
+        if not ModUpdate.cacheFresh({ checkedAt = ModUpdate.checkedAt(m.github) }) then
+          fetches = fetches + 1
+          if fetches > AUTO_CHECK_FETCHES then opts.cacheOnly = "not checked yet" end
+        end
+      end
+      self._modAutoAsked[m.id] = now
       pending[#pending + 1] = { mod = m,
-        h = ModUpdate.beginFetchReleases(m.github, m.id, { force = force == true }) }
+        h = ModUpdate.beginFetchReleases(m.github, m.id, opts) }
     else
       self.modUpdateInfo[m.id] = nil
     end
   end
+  pending.total = #pending
   self._modInfoFetch = (#pending > 0) and pending or nil
   -- Bump immediately so a mod that lost its github field (or a list that
   -- shrank) is reflected without waiting on the network.
   self._modUpdateRev = (self._modUpdateRev or 0) + 1
+end
+
+-- Abandon the checks still in flight.  The mods they were for count as never
+-- asked about, or the automatic check would skip them for the next hour.
+function RomImporter:_dropModInfoFetch()
+  local ModUpdate = require("src.mods.ModUpdate")
+  for _, item in ipairs(self._modInfoFetch or {}) do
+    ModUpdate.cancelFetchReleases(item.h)
+    if self._modAutoAsked then self._modAutoAsked[item.mod.id] = nil end
+  end
+  self._modInfoFetch = nil
+  ModUpdate.flushCache()
 end
 
 -- Drive in-flight release checks one frame at a time.  Called from update().
@@ -8290,31 +8440,48 @@ function RomImporter:_pumpModInfoFetch()
   local pending = self._modInfoFetch
   if not pending then return end
   local ModUpdate = require("src.mods.ModUpdate")
-  local remaining, changed = {}, false
-  for _, item in ipairs(pending) do
+  local remaining, changed = { auto = pending.auto, total = pending.total,
+    failures = pending.failures or {} }, false
+  local atOnce = pending.auto and AUTO_CHECK_AT_ONCE or CHECK_AT_ONCE
+  for at, item in ipairs(pending) do
     local m = item.mod
-    local ok, done, releases, err = pcall(ModUpdate.pumpFetchReleases, item.h)
+    local ok, done, releases, err, meta
+    if at > atOnce then
+      ok, done = true, false
+    else
+      ok, done, releases, err, meta = pcall(ModUpdate.pumpFetchReleases, item.h)
+    end
+    local why = ok and done
+      and (meta and meta.stale and meta.err or not releases and err) or nil
+    if why then
+      -- Once GitHub says the hour is used up, every further call is refused
+      -- too; with no connection each one would sit out its own timeout.
+      if ModUpdate.isRateLimited(why)
+          or (pending.auto and tostring(why):find("^fetch failed")) then
+        remaining.stop = tostring(why)
+      end
+      local listed = not ModUpdate.isGone(why) and self:_indexedRelease(m)
+      local known = releases and ModUpdate.pickBest(releases)
+      if listed and ModUpdate.isNewer(m.version, listed.version)
+          and not (known and not ModUpdate.isNewer(known.version, listed.version)) then
+        releases = { listed }
+      end
+    end
     if not ok then
       self.modUpdateInfo[m.id] = { status = "error", err = tostring(done) }
+      remaining.failures[#remaining.failures + 1] = { mod = m, why = tostring(done) }
       changed = true
     elseif done then
       changed = true
+      if why then
+        remaining.failures[#remaining.failures + 1] = { mod = m, why = tostring(why) }
+      end
       if releases then
-        local status, best = ModUpdate.statusFor(m.version, releases)
-        local cached = ModUpdate.readCache(m.github)
-        self.modUpdateInfo[m.id] = {
-          status = status,
-          latest = best and best.version or nil,
-          best = best,
-          releases = releases,
-          downloads = ModUpdate.totalDownloads(releases),
-          dates = ModUpdate.releaseDates(releases),
-          err = nil,
-          checkedAt = (cached and cached.checkedAt) or os.time(),
-        }
+        self:_judgeMod(m, releases, why, pending.auto)
       else
         self.modUpdateInfo[m.id] = {
-          status = "error", latest = nil, best = nil, releases = nil,
+          status = pending.auto and "unknown" or "error",
+          latest = nil, best = nil, releases = nil,
           err = tostring(err),
         }
       end
@@ -8322,12 +8489,54 @@ function RomImporter:_pumpModInfoFetch()
       remaining[#remaining + 1] = item
     end
   end
+  if remaining.stop then
+    for _, item in ipairs(remaining) do
+      if item.h and item.h.stage == "start" and item.h.opts then
+        item.h.opts.force, item.h.opts.cacheOnly = nil, remaining.stop
+      end
+    end
+  end
   self._modInfoFetch = (#remaining > 0) and remaining or nil
+  if not self._modInfoFetch then
+    ModUpdate.flushCache()
+    if not pending.auto and not self._updateAll then
+      self:_reportCheckFailures(remaining.failures, remaining.total)
+    end
+  end
   if changed then
     -- Bump so the view's sorted-list cache (keyed on this revision) rebuilds
     -- when release/download data actually changes, not every frame.
     self._modUpdateRev = (self._modUpdateRev or 0) + 1
   end
+end
+
+-- "Name: reason" for each check that failed, or the one line that covers them
+-- all when GitHub is refusing everybody.
+local function checkFailureLines(failures)
+  local ModUpdate = require("src.mods.ModUpdate")
+  local lines = {}
+  for _, f in ipairs(failures) do
+    if ModUpdate.isRateLimited(f.why) then
+      return { ModUpdate.describeFailure(f.why) }
+    end
+  end
+  for i = 1, math.min(#failures, 5) do
+    local f = failures[i]
+    lines[i] = ("%s: %s"):format(tostring(f.mod.name or f.mod.id),
+      ModUpdate.describeFailure(f.why))
+  end
+  if #failures > 5 then
+    lines[#lines + 1] = Strings("and %d more", #failures - 5)
+  end
+  return lines
+end
+
+function RomImporter:_reportCheckFailures(failures, total)
+  if #failures == 0 then return end
+  self.modNotice = { ok = false,
+    text = Strings("Could not check %d of %d mods for updates:", #failures,
+      total or #failures),
+    failures = checkFailureLines(failures) }
 end
 
 -- True while any mod's release check is still in flight, so a row can show
@@ -8343,6 +8552,37 @@ function RomImporter:_modUpdateInfo(id)
   return self.modUpdateInfo and self.modUpdateInfo[id] or nil
 end
 
+-- The mod index's word on an installed mod, as a release, or nil.  The feed is
+-- already in memory and costs no GitHub call, so it answers when GitHub will
+-- not.  Only for the repo the manifest itself names: an index row that shares
+-- the id but lives elsewhere is somebody else's build.
+function RomImporter:_indexedRelease(m)
+  local mine = type(m.github) == "string" and m.github:lower()
+  if not mine then return nil end
+  for _, entry in ipairs((self.findIndex or {}).mods or {}) do
+    if entry.id == m.id and type(entry.github) == "string"
+        and entry.github:lower() == mine then
+      if entry.update_check ~= "ok" or not entry.latest
+          or not (entry.latest.zip and entry.latest.zip.url) then
+        return nil
+      end
+      return entry.latest
+    end
+  end
+  return nil
+end
+
+-- A mod replaced from a .zip never goes through the updater, so its row would
+-- keep offering the version that was just put on disk.
+function RomImporter:_rejudgeChangedMods()
+  for _, m in ipairs(self.mods or {}) do
+    local info = self:_modUpdateInfo(m.id)
+    if info and info.installed and info.installed ~= m.version then
+      self:_rejudgeModUpdate(m.id)
+    end
+  end
+end
+
 function RomImporter:_rejudgeModUpdate(id, fallbackVersion)
   if type(id) ~= "string" then return end
   local info = self:_modUpdateInfo(id)
@@ -8356,10 +8596,13 @@ function RomImporter:_rejudgeModUpdate(id, fallbackVersion)
   if type(installed) ~= "string" or installed == "" then return end
   local ModUpdate = require("src.mods.ModUpdate")
   local status, best = ModUpdate.statusFor(installed, releases)
+  -- info.err means the list could not be refreshed: still no proof of being
+  -- up to date, whatever is installed now
+  if info.err and status ~= "available" then status = "unknown" end
   info.status = status
   info.latest = best and best.version or nil
   info.best = best
-  info.err = nil
+  info.installed = installed
   self._modUpdateRev = (self._modUpdateRev or 0) + 1
   for _, item in ipairs(self._modInfoFetch or {}) do
     if item.mod and item.mod.id == id then item.mod.version = installed end
@@ -8670,7 +8913,7 @@ function RomImporter:_pumpModCheck()
   local job = self._modCheck
   if not job then return end
   local ModUpdate = require("src.mods.ModUpdate")
-  local ok, done, releases, err = pcall(ModUpdate.pumpFetchReleases, job.h)
+  local ok, done, releases, err, meta = pcall(ModUpdate.pumpFetchReleases, job.h)
   if ok and not done then return end
   self._modCheck = nil
   self:_clearBusy()
@@ -8680,7 +8923,7 @@ function RomImporter:_pumpModCheck()
     return
   end
   if not releases then
-    self.modNotice = { ok = false, text = tostring(err) }
+    self.modNotice = { ok = false, text = ModUpdate.describeFailure(err) }
     return
   end
   if #releases == 0 then
@@ -8689,10 +8932,14 @@ function RomImporter:_pumpModCheck()
   end
 
   local status, best = ModUpdate.statusFor(job.version, releases)
+  -- see _pumpModInfoFetch: a list that could not be refreshed proves nothing
+  -- about being up to date
+  local unproven = meta and meta.stale and status ~= "available"
+  if unproven then status = "error" end
   self.modUpdateInfo = self.modUpdateInfo or {}
   self.modUpdateInfo[job.id] = {
     status = status, latest = best and best.version, best = best,
-    releases = releases, checkedAt = os.time(),
+    releases = releases, checkedAt = os.time(), installed = job.version,
     downloads = ModUpdate.totalDownloads(releases),
     dates = ModUpdate.releaseDates(releases),
   }
@@ -8720,6 +8967,10 @@ function RomImporter:_pumpModCheck()
         "Latest v" .. tostring(best.version),
       },
     }
+  elseif unproven then
+    self.modNotice = { ok = false,
+      text = Strings("Could not check %s: %s", job.name,
+        ModUpdate.describeFailure(meta.err)) }
   else
     self.modNotice = { ok = true,
       text = job.name .. " is up to date (v" .. tostring(job.version) .. ")" }
@@ -9339,6 +9590,15 @@ function RomImporter:_pumpUpdateAll()
       or (self.findIndex and self.findIndex.stale) == true
     job.rows = self:_updateAllRows()
     job.skippedCarts = (self._cartUpdateCache or {}).skipped
+    job.unchecked = {}
+    if not (self.modCartPlan and self:modCartPlan()) then
+      for _, m in ipairs(self.mods or {}) do
+        local info = self:_modUpdateInfo(m.id)
+        if info and info.status == "error" then
+          job.unchecked[#job.unchecked + 1] = { mod = m, why = info.err }
+        end
+      end
+    end
     job.total = #job.rows
     if job.cancelled or job.total == 0 then
       return self:_finishUpdateAll(job.cancelled)
@@ -9425,16 +9685,22 @@ function RomImporter:_finishUpdateAll(cancelled)
       text = Strings("Stopped after updating %d items.", job.updated) }
   elseif (job.total or 0) == 0 then
     local skipped = #(job.skippedCarts or {})
+    local unchecked = #(job.unchecked or {})
     local text
     if job.feedStale then
       text = Strings("Could not reach the mod index; compared against the cached listing.")
     elseif skipped > 0 then
       text = Strings("Nothing to update. %d cart(s) came from another repo:",
         skipped)
+    elseif unchecked > 0 then
+      text = Strings("No updates found, but %d mod(s) could not be checked:",
+        unchecked)
     else
       text = Strings("Everything is up to date.")
     end
-    self.modNotice = { ok = skipped == 0, text = text }
+    self.modNotice = { ok = skipped == 0 and unchecked == 0, text = text,
+      failures = unchecked > 0 and skipped == 0
+        and checkFailureLines(job.unchecked) or nil }
   elseif #job.failures == 0 then
     self.modNotice = { ok = true,
       text = Strings("Updated %d items.", job.updated) }

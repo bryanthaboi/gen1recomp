@@ -58,6 +58,13 @@ local function ensureWorkers()
   -- flag and leftovers or its workers quit on their first job.
   quitCh:clear()
   cmdCh:clear()
+  -- Where there is no curl every GET lands in a file of its own first (see
+  -- HostShell.httpGet), and an app killed halfway through leaves it behind.
+  pcall(function()
+    for _, name in ipairs(love.filesystem.getDirectoryItems("")) do
+      if name:match("^http_fetch.*%.tmp") then love.filesystem.remove(name) end
+    end
+  end)
   for i = 1, POOL do
     local ok, th = pcall(love.thread.newThread, "src/net/fetch_worker.lua")
     if ok and th and pcall(function() th:start() end) then
