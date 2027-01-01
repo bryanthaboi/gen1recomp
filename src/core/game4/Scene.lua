@@ -7,8 +7,8 @@ local Actors = require("src.core.game4.Actors")
 local Lighting = require("src.core.game4.field.Lighting")
 local Shading = require("src.core.game4.field.Shading")
 local Lens = require("src.core.game4.field.Lens")
+local Bounds = require("src.core.game4.field.Bounds")
 local Tilt = require("src.core.ds.Tilt")
-local VoidFill = require("src.core.ds.VoidFill")
 local Trail = require("src.core.game4.field.Trail")
 local FieldTextures = require("src.core.game4.field.FieldTextures")
 local Grass = require("src.core.game4.field.Grass")
@@ -141,7 +141,7 @@ local function model(bytes, set, escalatorFrame, turbine, moving, turn)
     local mesh = g.newMesh(meshFormat, vertices, "triangles", (turbine or moving) and "dynamic" or "static")
     if image then mesh:setTexture(image) end
     local frames = tex and set.animations and set.animations:images(set,mat,key,createImage)
-    parts[#parts + 1] = {mesh=mesh,vertices=moving and turn and vertices,alpha=mat.alpha,material=mat,frames=frames,image=image,
+    parts[#parts + 1] = {mesh=mesh,vertices=moving and turn and vertices,alpha=mat.alpha,material=mat,frames=frames,image=image,box=Bounds.box(vertices),
       blended=tex and (tex.format==1 or tex.format==6)}
   end
   if turbine then
@@ -188,7 +188,9 @@ function Scene:area(id)
       lightKind = r.u8(7), uvAnimation = r.u16(4),
       path = r.u8(6) == 0 and "a/1/4/8" or "a/0/4/0", models = {},
     }
-    self.areas[id].terrain.animations = self.textures
+    local area = self.areas[id]
+    area.terrain.animations = self.textures
+    area.picture = function(...) return (textureImage(area.props, ...)) end
   end
   self.areas[id].used = self.frame
   return self.areas[id]
@@ -242,10 +244,11 @@ local function propModel(self, area, id, frame, tag)
     local parts=model(bytes,area.props,frame,turbine,jointed)
     if not turbine then
       parts.motion=Props.new(self.cart,area.props,bytes)
-      if jointed then
-        for i,pose in ipairs(parts.motion:pose():skin()) do parts[i].mesh:setVertices(pose.vertices) end
-      end
+      local poses=jointed and parts.motion:pose():skin()
+      for i,pose in ipairs(poses or {}) do parts[i].mesh:setVertices(pose.vertices) end
       parts.clips=Props.clips(self.cart,outdoor,id)
+      -- Props.apply takes the box away once a joint moves.
+      if not parts.billboard then Bounds.set(parts,poses) end
     end
     area.models[key]=parts
   end
@@ -257,7 +260,7 @@ end
 local function platformModel(self, area, i, turn)
   local parts=propModel(self,area,BlackthornGym.models[i],nil,"platform"..i)
   if parts.turn~=turn then
-    parts.turn=turn
+    parts.turn,parts.box=turn,nil
     local angle=turn*math.pi/2
     local c,s=math.cos(angle),math.sin(angle)
     local pose,world=parts.motion:pose(),{}
@@ -314,9 +317,9 @@ function Scene:land(cell)
   local terrain = objects + r.u32(4)
   local bytes = r.sub(terrain, r.u32(8))
   local parts = model(bytes, area.terrain)
-  if Props.jointed(bytes) then
-    for i,pose in ipairs(Props.new(self.cart,area.terrain,bytes):pose():skin()) do parts[i].mesh:setVertices(pose.vertices) end
-  end
+  local poses = Props.jointed(bytes) and Props.new(self.cart,area.terrain,bytes):pose():skin()
+  for i,pose in ipairs(poses or {}) do parts[i].mesh:setVertices(pose.vertices) end
+  if not parts.billboard then Bounds.set(parts, poses, true) end
   local land = {parts = parts, props = {}, used = self.frame, area = cell.area}
   local ox, oy, oz = origin(cell)
   if cell.placed then furnish(self, land, area, cell.placed) end
@@ -596,6 +599,13 @@ function Scene:overlay()
   end
 end
 
+-- The canvas that is drawn on, or nil for the screen.
+function Scene.canvas()
+  local canvas = g.getCanvas and g.getCanvas()
+  while type(canvas) == "table" do canvas = canvas[1] end
+  return canvas
+end
+
 -- pass is "actors" to draw people over the depth of the map alone, or "none".
 function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   local pass, painted = self.pass, self.pass ~= "actors"
@@ -713,6 +723,9 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   self.shader:send("billboard", false)
   local bind=Shading.bind(self.shader,entry,kind,self.edges)
   local translucent, flash={}
+  local sights
+  local left,top,right,bottom=Bounds.edges(g,self.targets and pass~="none" and self.targets[1] or Scene.canvas())
+  if left then sights=Bounds.test(left,top,right,bottom,sin,cos,inv,east,south) end
   local share = 0
   -- Map models are closed on the side that faces the camera only. The DS
   -- never draws the outside of a cave wall.
@@ -727,6 +740,9 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   paint(false)
   local function draw(parts, dx, dy, dz, alpha, size, foreground)
     if pass == "none" then return end
+    local box=sights and parts.box
+    if box and not foreground and not sights(box,dx,dy,dz) then return end
+    local each=box and parts.each
     if parts.turbine then
       local poses=parts.turbine:sample(photo and 0 or time)
       if parts.frame~=parts.turbine.frame then
@@ -748,10 +764,11 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     self.shader:send("offset", {dx, dy, dz})
     for _, part in ipairs(parts) do
       local opacity=part.alpha*(alpha or 1)
+      if each and part.box and not sights(part.box,dx,dy,dz) then opacity=0 end
       -- A3I5 and A5I3 may have solid geometry and translucent shadow
       -- texels on the same mesh. Only the former write depth and IDs.
       if painted and opacity>0 and (opacity<1 or part.blended) then
-        translucent[#translucent+1]={mesh=part.mesh,material=part.material,offset={dx,dy,dz},
+        translucent[#translucent+1]={order=#translucent,mesh=part.mesh,material=part.material,offset={dx,dy,dz},
           alpha=opacity,share=share,depth=(dx*east+dz*south)*cos+dy*sin,split=opacity==1}
       end
       if opacity==1 then
@@ -763,7 +780,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     end
   end
   local function animate(area, parts, clip, at)
-    parts.motion:apply(parts, clip, at, function(...) return (textureImage(area.props, ...)) end)
+    parts.motion:apply(parts, clip, at, area.picture)
   end
   -- Loops run on the field clock. The puzzle webs hold the clip of their
   -- switch, and time-of-day props follow the real clock. A script can play a
@@ -874,9 +891,10 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     end
   end
   self.shown = visible
+  for id in pairs(visible) do visible[id] = self.world:objects(id) end
   paint(true)
-  for id in pairs(visible) do
-    for _, o in ipairs(self.world:objects(id)) do
+  for _, objects in pairs(visible) do
+    for _, o in ipairs(objects) do
       if (Actors.models[o.sprite] or Actors.doors[o.sprite]) and not o.hidden and not o.unseen then
         draw(objectModel(self,o.sprite), o.x*16+8-cx, self:height(map,o.x,o.z,o.floor)-cy, o.z*16+8-cz)
       end
@@ -964,8 +982,8 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   end)
   -- People of the movement types 51 to 54 wait underground beneath a flat
   -- cover, such as those that make Snorlax as wide as it looks.
-  for id in pairs(visible) do
-    for _, o in ipairs(self.world:objects(id)) do
+  for _, objects in pairs(visible) do
+    for _, o in ipairs(objects) do
       if covered(o) then
         effect({model=o.movement+49, clips={}, archive="a/1/0/3", tag="cover"}, 0,
           o.x*16+8, self:height(map,o.x,o.z,o.floor), o.z*16+8)
@@ -1105,8 +1123,8 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
     self.shader:send("nearer",0)
     g.setDepthMode("lequal",true)
   end
-  for id in pairs(visible) do
-    for _, a in ipairs(self.world:objects(id)) do
+  for id, objects in pairs(visible) do
+    for _, a in ipairs(objects) do
       if a.sprite==Trees.bare then
         self.ground:tree(map,a,Trees.sprite(self.world.player,id,a)==Trees.bare,time)
       end
@@ -1142,7 +1160,10 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   if #translucent>0 then
     self.shader:send("billboard",false)
     g.setDepthMode("lequal",false)
-    table.sort(translucent,function(a,b) return a.depth<b.depth end)
+    table.sort(translucent,function(a,b)
+      if a.depth~=b.depth then return a.depth<b.depth end
+      return a.order<b.order -- or parts of one model swap from frame to frame
+    end)
     for _,part in ipairs(translucent) do
       bind(part.material,true,part.split)
       self.shader:send("dissolve",part.share)

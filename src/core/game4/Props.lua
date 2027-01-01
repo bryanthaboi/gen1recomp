@@ -95,6 +95,7 @@ function Props:apply(parts, member, tick, image, only)
     for i = only or 0, only or model.count - 1 do
       model:pose(i, clip:sample(frame, i, model.nodes[i].bind))
     end
+    parts.box = nil -- see Bounds.lua
     for i, pose in ipairs(model:skin()) do parts[i].mesh:setVertices(pose.vertices) end
     return
   end
