@@ -337,7 +337,7 @@ end
 function Turn:_target(user,move,preferred,meant,called)
   if self.double then return self:_resolveTarget(user,move,preferred,meant,called) end
   local target=user==self.ally and self.foe or self.ally
-  if target.hp<=0 then return aims(user,move) and nil or target end
+  if target.hp<=0 and aims(user,move) then return nil end
   return target
 end
 

@@ -16,11 +16,16 @@ Days.passed = {
   function(p,days,cart) if cart then require("src.core.game4.safari.Zone").days(cart,p,days) end end,
 }
 
--- The number of a date written as in p.day.
+-- The number of a date written as in p.day, counted on the calendar alone. The
+-- seconds of os.time move by an hour when summer time starts or ends, which
+-- made one night count as none or as two.
 local function number(day)
   local y,m,d = tostring(day):match("^(%d%d%d%d)(%d%d)(%d%d)$")
-  local noon = y and os.time({year=tonumber(y),month=tonumber(m),day=tonumber(d),hour=12})
-  return noon and math.floor(noon/86400+0.5)
+  if not y then return end
+  y,m,d = tonumber(y),tonumber(m),tonumber(d)
+  -- The year starts in March, so that a leap day comes last.
+  if m<3 then y,m = y-1,m+12 end
+  return 365*y+math.floor(y/4)-math.floor(y/100)+math.floor(y/400)+math.floor((153*(m-3)+2)/5)+d
 end
 
 function Days.update(p,cart)

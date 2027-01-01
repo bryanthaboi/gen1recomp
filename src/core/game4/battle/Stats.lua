@@ -62,10 +62,11 @@ function Stats.turnSpeed(mon,weather)
   return Stats.stat(mon,"speed")*(weather=="rain" and Abilities.of(mon)==Abilities.SWIFT_SWIM and 2 or 1)
 end
 
--- Returns whether the stage moved.
-function Stats.boost(mon,stat,delta)
+-- Returns whether the stage moved. user is who does it, if someone else does:
+-- Mold Breaker gets past an ability that keeps the stat.
+function Stats.boost(mon,stat,delta,user)
   local old = mon.stages[stat] or 0
-  if delta < 0 and Abilities.keepsStat(mon,stat) then return false end
+  if delta < 0 and Abilities.keepsStat(mon,stat,user) then return false end
   mon.stages[stat] = min(6,max(-6,old+delta))
   return old ~= mon.stages[stat]
 end
