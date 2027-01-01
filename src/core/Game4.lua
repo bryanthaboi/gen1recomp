@@ -145,7 +145,7 @@ end
 
 -- OS_ResetSystem after the credits or Frontier: the opening movie and the save read
 -- back from disk. Nothing of the old session may be left.
-local session={"pc","events","motion","follower","battle","runNext","deferred","buffer","slide","dialog","pages","after",
+local session={"pc","events","motion","follower","battle","runNext","deferred","buffer","slide","dialog","pages","typed","after",
   "prompt","no","choice","list","menu","fieldPanel","namingScreen",
   "fade","shade","route","tapMark","lowerTap","unlock","menuAway","pressing","scriptDoor","fishing","stepUntil","bumpUntil","matTime",
   "blockedDir","wild","avatarBits","poisonAt","toast","ice","bike","turnGrace","skipStep","showMoney",
@@ -418,9 +418,10 @@ end
 -- The cartridge distinguishes a line break, a clean page and a one-line
 -- scroll. Wrap only if a substitution really exceeds the window.
 function Game4:say(text, after, prompt)
-  local pages,lines={},{}
+  local pages,typed,lines,kept={},{},{},0
   local function push()
-    if #lines>0 then pages[#pages+1]=table.concat(lines,"\n") end
+    if #lines>0 then pages[#pages+1],typed[#typed+1]=table.concat(lines,"\n"),kept end
+    kept=0
   end
   self.more,self.marks=text:find("[\r\f]$")~=nil,nil -- src/render_text.c:252
   text=text:gsub("[\r\n\f]+$","")
@@ -432,11 +433,16 @@ function Game4:say(text, after, prompt)
       ink=part:match(".*\4(%d)") or ink
     end
     if control=="\r" then push();lines={}
-    elseif control=="\f" then push();lines={lines[#lines]} end
+    elseif control=="\f" then
+      push()
+      lines={lines[#lines]}
+      -- The line that moves up is already printed.
+      kept=lines[1] and #Font.plain(lines[1])+1 or 0
+    end
   end
-  self.pages=pages
+  self.pages,self.typed=pages,typed
   self.dialog, self.after, self.prompt, self.no = table.remove(pages,1), after, prompt, false
-  self.textTime,self.loose = 0,nil
+  self.textTime,self.loose = table.remove(typed,1) or 0,nil
   return pages[#pages] or self.dialog
 end
 
@@ -449,10 +455,10 @@ function Game4:advance(key)
   elseif key == "z" or key == "x" or key == "escape" then
     if self:isPrinting() then self.textTime = math.huge; return end
     if self.prompt and not self.pages[1] then self:effect(Sound.prompt) end
-    self.dialog, self.textTime = table.remove(self.pages,1), 0
+    self.dialog, self.textTime = table.remove(self.pages,1), self.typed and table.remove(self.typed,1) or 0
     if not self.dialog then
       local after = self.after
-      self.after, self.pages, self.prompt = nil, nil, nil
+      self.after, self.pages, self.typed, self.prompt = nil, nil, nil, nil
       if after then after(key=="z" and not self.no) end
     end
   end
