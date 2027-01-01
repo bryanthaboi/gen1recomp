@@ -273,6 +273,10 @@ function Kit.wrapLines(name, str, w)
   if not f then return nil end
   local ok, _, wrapped = pcall(f.getWrap, f, str, w)
   lines = (ok and wrapped) or { str }
+  -- getWrap leaves the space it broke on at the end of a line and does not
+  -- count it against the limit, so a full line can measure wider than `w`.
+  -- Centring that puts its first letter left of the box, under the clip.
+  for i = 1, #lines do lines[i] = lines[i]:match("^(.-) *$") end
   wrapCache[key] = lines
   return lines
 end

@@ -4007,8 +4007,13 @@ local function footerBarHeight(imp, m)
   return h
 end
 
+-- Centred in the full column, so the scrollbar's gutter comes off both sides.
+local function trustWidth(m)
+  return m.contentW - 2 * Kit.scrollGutter(m.s)
+end
+
 local function trustHeight(m)
-  return math.floor(6 * m.s) + Kit.wrapHeight("micro", TRUST_WARNING, m.contentW)
+  return math.floor(6 * m.s) + Kit.wrapHeight("micro", TRUST_WARNING, trustWidth(m))
     + math.floor(8 * m.s)
 end
 
@@ -4086,7 +4091,7 @@ local function buildTrustNote(imp, m, y)
   -- the URL inside it IS the link -- no separate link floating elsewhere.
   -- font:getWrap never splits an unspaced word, so the URL stays whole on
   -- one line and a plain substring find locates it.
-  local lines = Kit.wrapLines("micro", TRUST_WARNING, m.contentW)
+  local lines = Kit.wrapLines("micro", TRUST_WARNING, trustWidth(m))
   local lh = Kit.textHeight("micro")
   for i, line in ipairs(lines or {}) do
     local lw = Kit.textWidth("micro", line)

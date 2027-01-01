@@ -489,6 +489,7 @@ tests/engine/jessie_james_pic.lua
 tests/engine/jigglypuff_dance_gate_bug2335.lua
 tests/engine/kit_spinner_trail_bug2048.lua
 tests/engine/kit_transition.lua
+tests/engine/kit_wrap_trailing_space_3279.lua
 tests/engine/lance_side_trigger_facing_bug2669.lua
 tests/engine/lance_victory_music_bug2659.lua
 tests/engine/lance_walk_in_bug2665.lua
