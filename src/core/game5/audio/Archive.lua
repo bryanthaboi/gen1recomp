@@ -95,6 +95,12 @@ function Archive:sequence(id)
   return self.r.sub(data + start, size - start), self.r.u16(rec + 4), self.r.u8(rec + 6) / 127
 end
 
+-- The sound player of a sequence. It holds one sound at a time.
+function Archive:player(id)
+  local _, rec = lookup(self, 0, id, "SSEQ")
+  return self.r.u8(rec + 9)
+end
+
 -- HeartGold plays a shared one-note sequence with the species as the
 -- bank number. The corresponding SWAR holds one signed 8-bit PCM sample.
 function Archive:cry(species)

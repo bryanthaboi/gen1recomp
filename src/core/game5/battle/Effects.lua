@@ -13,7 +13,9 @@ local function ticks(age)
 end
 
 -- SPLUtil_DrawXYPlane uses the resource's polygonY offset as a local
-local pivots={[6]={[2]=1}}
+-- pivot. Each Ball's release has one such texture.
+local pivots={}
+for i,tex in ipairs({3,3,2,2,2,2,4,3,2,2,3,3,2,3,2,2,2,2,2,2,2,2,2,2,2}) do pivots[2+i]={[tex]=1} end
 local function projectedGraphics(set,offsets)
   local g=love.graphics
   local function draw(image,quad,x,y,r,sx,sy,ox,oy)
@@ -77,7 +79,7 @@ function Effects:draw(id,age,x,y,scale,only)
   local bank=self:bank(id)
   local anim=only and bank[only] or bank
   -- The flying Ball repeats the eight textures every 16 ticks.
-  anim.frame=id==60 and math.floor(tick%16*100/16+0.5) or tick
+  anim.frame=id>=48 and id<=144 and id%4==0 and math.floor(tick%16*100/16+0.5) or tick
   local g=love.graphics
   g.push()
   g.translate(x,y)
@@ -93,9 +95,17 @@ local function travel(f,x1,y1,x2,y2,arc)
   return x1+(x2-x1)*u,y1+(y2-y1)*u-arc*math.sin(phase)
 end
 
--- BTLV_EFFVM_ResolveParticleKey for a standard Poké Ball (item 4)
--- maps the release to 6, suction to 32 and flying Ball to 60.
-function Effects:sendOut(e,t,x,y,back)
+-- BTLV_EFFVM_ResolveParticleKey. The scripts name the effects of the
+-- standard Poké Ball (item 4): the release 6, the suction 32, the closing
+-- flash 58, the flying Ball 60 and the opening 61. Every Ball has its own.
+function Effects.ball(id,ball)
+  ball=ball or 4
+  if id==6 then return 2+ball end
+  if id==32 then return ball==25 and 45 or ball>16 and 32 or 28+ball end
+  return id+4*(ball-4)
+end
+
+function Effects:sendOut(e,t,x,y,back,ball)
   local age=ticks(t-Motion.release(e))
   if age<0 then
     local flight=t-Motion.throw(e)
@@ -104,13 +114,13 @@ function Effects:sendOut(e,t,x,y,back)
     -- Member 3 sends the partner's Ball from the trainer's hand.
     local bx,by=x,y
     if back then bx,by=travel(flight*60/32,50,90,x,y,29) end
-    self:draw(60,flight,bx,by,back and 0.64 or 0.56)
+    self:draw(Effects.ball(60,ball),flight,bx,by,back and 0.64 or 0.56)
   else
-    self:draw(6,age/60,x,y,back and 0.62 or 0.56)
+    self:draw(Effects.ball(6,ball),age/60,x,y,back and 0.62 or 0.56)
   end
 end
 
-function Effects:reaction(e,t,x,y,scale)
+function Effects:reaction(e,t,x,y,scale,ball)
   if not e or t<0 then return end
   if e.kind=="status" and e.changed then
     self:draw(e.up and 153 or 154,t,x,y+(e.up and 24 or -24),scale)
@@ -119,7 +129,7 @@ function Effects:reaction(e,t,x,y,scale)
   elseif e.kind=="critical" then
     self:draw(195,t,x,y,scale*1.2)
   elseif e.kind=="shift" then
-    self:draw(6,t,x,y,scale*0.45)
+    self:draw(Effects.ball(6,ball),t,x,y,scale*0.45)
   end
 end
 
@@ -133,21 +143,22 @@ function Effects:capture(b,camera)
     if slot and slot.w>0 then x,ground,width=slot.x,slot.y,slot.w end
   end
   local scale=width/18.6
+  -- The last Ball of a stack changes b.ballId before this is over.
+  local ballId=b.effect and b.effect.ballId or b.caught and b.foe and b.foe.ball or b.ballId or 4
   local y=ground-46*scale
   if tick<Capture.open then
     local age=tick-Capture.launch
     local bx,by,size=Capture.flight(camera,age)
-    self:draw(60,age/60,bx,by,size*172/4096)
+    self:draw(Effects.ball(60,ballId),age/60,bx,by,size*172/4096)
   elseif tick<Capture.close then
     local age=(tick-Capture.open)/60
-    self:draw(32,age,x,y,0.5*scale)
-    self:draw(61,age,x,y,0.9*scale)
+    self:draw(Effects.ball(32,ballId),age,x,y,0.5*scale)
+    self:draw(Effects.ball(61,ballId),age,x,y,0.9*scale)
   elseif tick<Capture.fall then
     -- Retain the Ball as the closing flash resolves into the CLAct cell.
     local age=tick-Capture.close
-    self:draw(58,math.min(29,math.floor(age/2))/60,x,y,0.9*scale)
+    self:draw(Effects.ball(58,ballId),math.min(29,math.floor(age/2))/60,x,y,0.9*scale)
   else
-    local ballId=(b.effect and b.effect.ballId) or b.ballId or 4
     self.balls=self.balls or {}
     local actor=self.balls[ballId]
     if not actor then

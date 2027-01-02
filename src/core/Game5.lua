@@ -281,6 +281,9 @@ function Game5:resume(...)
   if self.done then return end
   if coroutine.status(self.script)=="dead" then
     self.script = nil
+    -- An event that stops early can leave a crowd's balloons open.
+    self.attended=nil
+    if self.field then self.field.bubbles=nil end
     if not self.leaving and self.mode~="title" then self:scene("field") end
     local after=self.afterEvent
     self.afterEvent=nil
@@ -572,9 +575,11 @@ function Game5:interact()
       if not ok and reason then g:say(reason) end
     end)
   end
+  local object=type(kind)~="table" and kind~="sign" and self.field.objectAt and self.field:objectAt(self.player,x,y)
+  -- Someone in the middle of a step finishes it first.
+  if object and self.field.idle and self.field:striding(self.player,object.id,self.time) then self.pending="a" return end
   Lifecycle.interacted(self,kind,x,y,rail)
   if type(kind)=="table" then return self:event(Story.warp,kind) end
-  local object=kind~="sign" and self.field.objectAt and self.field:objectAt(self.player,x,y)
   if object and object.onTalk then return object.onTalk() end
   if kind=="sign" and DSMapScripts.sign(self,x,y) then return end
   if not object and (kind=="floor" or kind=="grass" or kind=="wall") and DSMapScripts.interact(self,x,y) then return end
@@ -649,8 +654,8 @@ function Game5:walk(dir)
     if kind=="grass" then self.audio:effect(1657) end
     local running=not p.cycling and Input:isDown("b")
     local sand=RelicCastle.uses(p)
-    local from = (sand or ledge or p.map=="zone:155" or p.map=="zone:208" or IceGym.uses(p) or usesPaths(p))
-      and {x=p.x,y=p.y,upper=p.upper,rail=p.rail} or nil
+    -- The camera climbs stairs and slopes along with the step.
+    local from = {x=p.x,y=p.y,upper=p.upper,rail=p.rail}
     if sand then
       -- A planned route depends on whether the first pit rim is safe.
       if self.route and self.route.running~=nil then running=self.route.running end
@@ -723,6 +728,7 @@ function Game5:quickLoad()
   self.player,self.steps,self.blocked=p,0,nil
   self.audio.mono=p.mono
   self.field:clearAnimation()
+  self.field.idle=nil
   local streetError=restoreStreet(self)
   self.menu.choice=nil
   self.banner,self.season=self.time,season(p)
@@ -893,7 +899,7 @@ function Game5:press(key)
   if m=="evolution" then return self.evolution:press(key) end
   if Scenes.active(m) then
     if (m=="encounter" or self.cover and self.cover.view=="battle") and key~="start" then return end
-    if key=="a" or key=="b" or key=="start" then Scenes.update(self,0,true) end
+    if (key=="a" or key=="b" or key=="start") and not Scenes.plays(m) then Scenes.update(self,0,true) end
     return
   end
   if m=="cry" then return end
@@ -1104,6 +1110,7 @@ function Game5:step(dt)
   if self.mode=="field" and not self.script then
     if self.player.royal and require("src.core.game5.script.RoyalUnova").update(self,dt) then return end
     if self.field.activeStreet then Story.tickStreet(self,dt) end
+    if Story.idle(self,dt) then return end
   end
   if self.background=="mysterygift" and require("src.core.game5.menu.MysteryGift").tick(self) then return end
   if self.blocked and not Input:isDown(self.blocked) then self.blocked=nil end
@@ -1190,6 +1197,7 @@ function Game5:step(dt)
   elseif self.mode=="dialogue" and Input:isDown("b") and not self.evolution and not self.stage then
     self.waited=self.waited+dt
     if self.waited>=0.28 then self:resume() end
+  elseif self.mode=="dialogue" and self.attended and not self:printing() then self:resume()
   elseif self.mode=="battle" then
     self.battle:update(dt)
     self:checkBattle()

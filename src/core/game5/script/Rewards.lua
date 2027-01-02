@@ -117,6 +117,14 @@ function Rewards.onFoot(p)
   return not (p.cycling or services.surf==p.map or services.dive)
 end
 
+-- An earlier script can leave a pose that still holds the item.
+local function conceal(g,object)
+  local pose=g.field:pose(g.player)
+  for _,actor in ipairs(pose and pose.list or {}) do
+    if object and actor.id==object.id then actor.hidden=true end
+  end
+end
+
 local function pickup(s,id,n,flag,visible)
   local g=s.g
   local p=g.player
@@ -127,6 +135,10 @@ local function pickup(s,id,n,flag,visible)
   s:write(0x8008,id)
   s:write(0x8009,n)
   local ok=Inventory.add(p,id,n)
+  if ok then
+    Lifecycle.setFlag(g,flag,true)
+    if visible then conceal(g,s.object) end
+  end
   if ok or visible then s:common(862,9,283) end
   -- Common events 2809 and 2810 raise the item and put it away.
   local pose=ok and visible and Rewards.onFoot(p)
@@ -145,7 +157,6 @@ local function pickup(s,id,n,flag,visible)
   Scenes.waitFanfare(g)
   if pose then s:common(862,11,283) end
   system(g,11,{[0]=p.name,amount(g,id,n,false),g.text:get(55,info.pocket)})
-  Lifecycle.setFlag(g,flag,true)
   s:write(0x8010,1)
 end
 
@@ -191,6 +202,8 @@ function Rewards.run(s,id)
       and r.u16(a+20)==0x30 and r.u16(a+22)==0x2f and r.u16(a+24)==2,
       "unknown visible pickup format")
     pickup(s,r.u16(a+6),r.u16(a+12),actorFlag(s,s:read(0x8011)),true)
+    -- The record ends with 0x30, which releases the actors.
+    s.g.field:clearAnimation()
   elseif id>=8000 and id<=8176 then
     local r,a=record(s,865,id-8000,0x2c4,30)
     for i=0,2 do

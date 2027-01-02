@@ -64,6 +64,7 @@ if path then
   T.check(not Services.fly(g,389),"indoor Fly refused")
   p.vars[0x407b],first.hp,first.status=1,1,1
   g.answer=false
+  require("src.core.game5.field.Nurse").heal=function() end -- black_nurse_test
   Services.interact(g,"wall",7,11)
   T.check(first.hp==1 and p.vars[0x407b]==1,"declined heal")
   g.answer=true

@@ -77,6 +77,7 @@ Cart.rails = "a/0/7/9"
 local props, joints = "a/0/4/5", "a/0/5/2"
 local lifts, street = "a/1/3/8", "a/1/8/6"
 local switches = "a/1/5/3"
+local curtains = "a/1/2/2"
 local cannon, coaster = "a/1/2/1", "a/1/0/7"
 local dragons = "a/1/6/2"
 local credits, creditTables = "a/2/2/0", "credits_tables"
@@ -131,6 +132,9 @@ local layouts = {
   [street] = {size=468, count=7, subject="street data"},
   [switches] = {size=60708, subject="Gym switch data",
     members={"BMD0","BMD0","BMD0","BCA0","BCA0","BCA0","BCA0","BTA0","BTA0"}},
+  [curtains] = {size=31264, subject="Gym curtain data",
+    members={"BMD0","BCA0","BTA0","BMD0","BCA0","BTA0","BMD0","BCA0","BTA0",
+      "BMD0","BCA0","BMD0","BCA0","BMD0","BCA0"}},
   [cannon] = {size=62356, subject="cannon data",
     members={"BMD0","BCA0","BMA0","BCA0","BMA0","BCA0","BMA0","BCA0","BMA0",
       968,968,1004,1148,968,968,968,968,968,1064,1112,1448,968,1232}},
@@ -285,6 +289,7 @@ for i, show in ipairs(shows) do
   Cart.optional[#Cart.optional+1] = path
   layouts[path] = {size=show.size, count=6, subject=musicalData, show=i}
 end
+Cart.optional[#Cart.optional+1] = curtains
 for i = 1, 29 do layouts[regulations].members[i] = 188 end
 for i = 1, 649 do layouts[dexAreas].members[i] = 249 end
 for i = 1, 24 do layouts[boards].members[i] = 124 end
@@ -303,7 +308,8 @@ for _, paths in ipairs({Cart.paths, Cart.optional}) do
     local name = path == Cart.sound and path or path:gsub("/", "") .. ".narc"
     files[path] = "data/generated/nds/" .. name
     Cart.importPaths[#Cart.importPaths+1] = path
-    importFiles[#importFiles+1] = files[path]
+    -- An older White import launches without the curtains.
+    if path ~= curtains then importFiles[#importFiles+1] = files[path] end
     if paths==Cart.paths then Cart.files[i] = files[path] end
   end
 end

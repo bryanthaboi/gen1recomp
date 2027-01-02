@@ -314,6 +314,7 @@ local function visible(p,a)
   return a.flag==0 or not (p.flags and p.flags[a.flag])
 end
 
+local Idle=require("src.core.game5.field.Idle")
 local function people(self,p)
   local z = self:zone(p.map)
   if not z then return {} end
@@ -346,8 +347,8 @@ local function people(self,p)
       local copy={}
       for k,v in pairs(a) do copy[k]=v end
       copy.x,copy.y,copy.dir=obj.x,obj.y,obj.dir or a.dir
-      list[#list+1]=copy
-    elseif show and not obj then list[#list+1]=a end
+      list[#list+1]=Idle.at(self,p,copy)
+    elseif show and not obj then list[#list+1]=Idle.at(self,p,a) end
   end
   if z.id>=195 and z.id<=197 then
     require("src.core.game5.field.Stones").append(p,list)
@@ -756,8 +757,7 @@ function Field:ledge(p,x,y)
   if p.upper or p.rail then return end
   local dx,dy=x-p.x,y-p.y
   if math.abs(dx)+math.abs(dy)~=1 then return end
-  local down=p.map=="zone:223" or p.map=="zone:160" or p.map=="zone:161"
-  local attr=dx==1 and 114 or dx==-1 and 115 or dy==1 and down and 117
+  local attr=dx==1 and 114 or dx==-1 and 115 or dy==-1 and 116 or 117
   if not attr or self:attribute(p,x,y)~=attr then return end
   if self:tile(p,x,y)~="wall" or self:objectAt(p,x,y) then return end
   local lx,ly=x+dx,y+dy

@@ -24,6 +24,8 @@ local Trace = require("src.core.game5.field.Trace")
 local Dive = require("src.core.game5.field.Dive")
 local LeagueFloor = require("src.core.game5.field.LeagueFloor")
 local Ride = require("src.core.game5.field.Ride")
+local Nurse = require("src.core.game5.field.Nurse")
+local Curtains = require("src.core.game5.field.Curtains")
 local Light = require("src.core.game5.field.Light")
 local WeatherView = require("src.core.game5.field.WeatherView")
 local DSSprites = require("src.mods.DSSprites")
@@ -240,10 +242,7 @@ end
 
 -- Each room mechanism owns its playback state. Pattern-only clips
 -- select an image without modifying the model's joints or UVs.
-local function mechanism(field,p,parts,time)
-  local frame,index=require("src.core.game5.field.LeagueProps").frame(field,p,parts.prop,nil,time)
-  local clip=parts.clips[index]
-  if parts.lastClip==index and parts.lastFrame==frame then return end
+local function playClip(parts,clip,frame)
   for _,track in ipairs(clip.tracks) do
     if track.type=="BCA0" then
       animate(parts,frame,track.anim)
@@ -265,6 +264,11 @@ local function mechanism(field,p,parts,time)
       end
     end
   end
+end
+local function mechanism(field,p,parts,time)
+  local frame,index=require("src.core.game5.field.LeagueProps").frame(field,p,parts.prop,nil,time)
+  if parts.lastClip==index and parts.lastFrame==frame then return end
+  playClip(parts,parts.clips[index],frame)
   parts.lastClip,parts.lastFrame=index,frame
 end
 
@@ -291,12 +295,19 @@ local function propBank(cart,indoor,id)
       if indoor and (id>=51 and id<=53 or id==21 and index==134) and not clips then
         clips=require("src.core.game5.field.LeagueProps").clips(r,entry.clips,index,indoor)
       end
+      -- The first byte tells how a prop moves: 1 repeats its clip all the time.
+      if not clips and (r.u8(entry.clips)==1 or indoor and Nurse.props[index]) then
+        clips=require("src.core.game5.field.LeagueProps").first(r,entry.clips)
+      end
       entry.doorClips=clips and clips.door
       entry.scripted=clips and clips.scripted
       entry.screens=clips and clips.screens
       local tag=indoor and index==140 and "smoke" or nil
       entry.parts = meshes(r.sub(at,r.u32(at+8)),set,tag,clips and clips.motion,clips and clips.color,
         clips and clips.pattern)
+      if clips and clips.clip then
+        entry.parts.reel,entry.parts.set=clips.clip,set
+      end
       if clips and clips.leagueClips then
         entry.parts.prop,entry.parts.clips,entry.parts.set=index,clips.leagueClips,set
         entry.scripted=nil
@@ -345,7 +356,8 @@ function Scene:block(index,zone,p)
     local x,y,z = r.s32(q)/4096,r.s32(q+4)/4096,-r.s32(q+8)/4096
     local angle = r.u16(q+12)*math.pi/32768
     if def then
-      block[#block+1] = {parts=def.parts,x=x,y=y,z=z,angle=angle,smoke=indoor and id==140,scripted=def.scripted,
+      block[#block+1] = {parts=def.parts,machine=indoor and id==Nurse.machine and prop(Nurse.ball).parts,
+        x=x,y=y,z=z,angle=angle,smoke=indoor and id==140,scripted=def.scripted,
         screens=def.screens}
     end
     if def and def.door~=65535 then
@@ -418,7 +430,7 @@ function Scene.tint(window,alpha)
   else g.setColor(1,1,1,alpha) end
 end
 
--- Model 185 is a trigger marker with no billboard of its own. Draw a
+-- An older import has no curtain models. Draw a
 -- pleated barrier over the exact floor cells closed by the field script.
 local function curtain()
   local vertices={}
@@ -465,7 +477,9 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   local pose = self.field:pose(p)
   local player = pose and not (type(pose.name)=="table" and pose.time>=pose.duration) and pose.player or p
   local playerX,playerY = player.x+ox,player.y+oy
-  local elevation=Forest.cameraHeight(self.field,p,motion)
+  -- A scripted walk keeps the player's own position until it ends.
+  local elevation=player~=p and Forest.height(self.field,p,player.x,player.y,p.upper)
+    or Forest.cameraHeight(self.field,p,motion)
   local cannons=zone.id==108 and require("src.core.game5.field.CannonView")
   local coaster=zone.id==63 and require("src.core.game5.field.CoasterView")
   local ice=zone.id==114 and require("src.core.game5.field.IceGym")
@@ -646,6 +660,10 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
       if (not model.scripted or scripted) and (not model.smoke or smokeFrame and smokeFrame<model.parts.anim.frames) then
         if model.parts.clips then
           mechanism(self.field,p,model.parts,time)
+        elseif model.machine then
+          playClip(model.parts,model.parts.reel,Nurse.frame(self.field,p,time,model.parts.reel.frames))
+        elseif model.parts.reel then
+          playClip(model.parts,model.parts.reel,floor(30*time)%model.parts.reel.frames)
         elseif model.screens then
           local clip,frame=Computer.frame(self.field,p,cx*32+15.5+model.x/16,cy*32+15.5+model.z/16,model.screens,time)
           animate(model.parts,frame,clip)
@@ -668,6 +686,11 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
             drawSolid(part)
             blend({offset,turn,part,nil,share})
           else draw(part) end
+        end
+        for _,at in ipairs(model.machine and Nurse.balls(self.field,p) or {}) do
+          playClip(model.machine,model.machine.reel,Nurse.frame(self.field,p,time,model.machine.reel.frames))
+          shader:send("offset",{offset[1]+at[1],offset[2]+at[2],offset[3]+at[3]})
+          for _,part in ipairs(model.machine) do draw(part) end
         end
       end
     end
@@ -712,6 +735,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   end
   local castle=zone.id==278 and self.field.castleEffect and require("src.core.game5.field.CastleEffect")
   local view=castle or self.field.release and require("src.core.game5.field.Release") or statue or ride or dragon or ice and require("src.core.game5.field.IceGymView")
+    or p.map==Curtains.map and Curtains.load(self.field) and Curtains
     or stones and not self.field.hideActors and StoneView or lifts and require("src.core.game5.field.LiftView")
     or self.field.board and self.field.boardMap==p.map and GateBoard
     or SubwayTrain.present(self.field,p) and SubwayTrain
@@ -810,7 +834,7 @@ function Scene:draw(p,time,ox,oy,stepDuration,motion)
   end
   g.setColor(1,1,1,1)
   g.setMeshCullMode("none")
-  local gates=self.field:curtains(p)
+  local gates=view~=Curtains and self.field:curtains(p)
   if gates and #gates>0 then
     self.curtain=self.curtain or curtain()
     shader:send("turn",{1,0})

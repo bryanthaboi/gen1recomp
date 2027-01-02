@@ -170,12 +170,13 @@ local partner=member(p,495,5,33)
 partner.hp=1
 g:scene("field")
 g:event(story.wild,{species=506,level=90})
-for _=1,150 do
+for _=1,1500 do
   if not g.script then break end
   if g.mode=="battle" then
     g.battle.foe.moves={{id=33,pp=10}}
     g:press(g.battle.mode=="message" and "start" or "a")
   elseif g.mode=="dialogue" then g:resume()
+  elseif g.mode=="walkscene" or g.mode=="wipe" then g:step(1/60)
   else g:press("start") end
 end
 T.eq(g.battle.result,"lose","blackout battle finished")

@@ -572,6 +572,17 @@ function Story.step(g,from)
   return true
 end
 
+-- A trainer who looks around or strolls can also find the player.
+function Story.idle(g,dt)
+  local p=g.player
+  if p.stage<5 then return false end
+  local seen=require("src.core.game5.field.Idle").update(g,dt)
+  if not seen then return false end
+  require("src.core.game5.field.Route").cancel(g)
+  g:event(dispatch,g.field:zone(p.map),seen)
+  return true
+end
+
 -- Shared event 2250 announces the first egg whose cycles have run out.
 function Story.common(g,id)
   if g.script then return dispatch(g,g.field:zone(g.player.map),{script=id}) end

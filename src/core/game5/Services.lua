@@ -406,6 +406,7 @@ function Services.interact(g,kind,x,y)
     g:say(intro)
     if g:ask(prompt) then
       g:say(line(6))
+      require("src.core.game5.field.Nurse").heal(g,obj)
       Services.heal(g)
       -- Script member 855 +0x0166
       if not p.flags[0x65] and require("src.core.game5.Pokerus").inParty(p.party) then

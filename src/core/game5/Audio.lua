@@ -39,6 +39,7 @@ local function sequenceId(self, names, key)
   if profile == heartgold then return names[key] end
 end
 local frames, buffers = 1024, 4
+local longest = 12 -- seconds of an effect without an end
 local fadeLength = math.floor(Sequence.rate * 0.18)
 local function volume(value)
   return math.max(0, math.min(7, tonumber(value) or 7)) / 7
@@ -77,7 +78,7 @@ end
 function Audio.new(cart, opts)
   local self = setmetatable({ maxSpecies = cart and cart.maxSpecies, profile = cart and cart.soundProfile,
     linearPan = cart and cart.linearPan,
-    effects = {}, modes = {}, durations = {}, duck = 1, elapsed = 0, voices = {},
+    effects = {}, modes = {}, durations = {}, duck = 1, elapsed = 0, voices = {}, channels = {},
     tails = {}, l = {}, r = {}, oldL = {}, oldR = {} }, Audio)
   if love and love.audio and love.sound then
     self:applyOptions(cart, opts or require("src.core.SaveData").loadOptions() or {})
@@ -216,7 +217,7 @@ local function makeEffect(self, id, flat)
       peak = math.max(peak, math.abs(l), math.abs(r))
     end
     count = count + frames
-  until not active or count >= 12 * Sequence.rate or (seq.looped and count >= 2 * Sequence.rate)
+  until not active or count >= longest * Sequence.rate or (seq.looped and count >= 2 * Sequence.rate)
   if peak == 0 then return false end
   local data = love.sound.newSoundData(count, Sequence.rate, 16, flat and 1 or 2)
   -- Reduce hot cues as a whole before PCM conversion. Sample-by-sample
@@ -365,6 +366,12 @@ function Audio:effect(name, pitch, gain)
   if not source then return false end
   -- The low HP alert polls for another beep until HP recovers.
   if self.profile == heartgold and id == 1796 and source:isPlaying() then return true end
+  -- An endless note lasts until the next effect on its player.
+  if self.profile ~= heartgold and not DSAudio.own(id) then
+    local player = self.archive:player(id)
+    if self.channels[player] then self:stopEffect(self.channels[player]) end
+    self.channels[player] = self.durations[key] >= longest and key or nil
+  end
   source = retrigger(self, source, key)
   local level = self.sfxGain * (footstep(id) and 0.38 or 0.85)
   source:setVolume(gain and level * math.max(0, math.min(1, gain)) or level)

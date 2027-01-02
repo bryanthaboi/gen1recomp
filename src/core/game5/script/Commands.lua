@@ -121,6 +121,19 @@ local function fill(s,text)
   end))
 end
 
+-- Do small balloons join this one before it closes?
+local function joined(s)
+  local at=s.pc
+  while at+2<=s.r.size do
+    local op=s.r.u16(at)
+    if op==0x3a then return true end
+    local width=({[3]=2,[0x64]=6,[0x65]=0})[op]
+    if not width then return false end
+    at=at+2+width
+  end
+  return false
+end
+
 local function message(s,id,system)
   local text=s.g.text:get(s.bank,id,true)
   local nextOp=s.pc+2<=s.r.size and s.r.u16(s.pc)
@@ -152,6 +165,13 @@ local function message(s,id,system)
     local before,last=text:match("^(.*)\f(.-)%s*$")
     if before and last~="" then s.g:say(before,nil,true) else last=text:gsub("%s+$","") end
     s.prompt,s.asker=last,{speaker=s.g.speaker,top=s.g.textTop}
+  elseif not text:match("\f%s*$") and joined(s) then
+    -- The script goes on without a button once the last line is out.
+    local g=s.g
+    g:say(text,true)
+    g.attended=true
+    while g:printing() do coroutine.yield() end
+    g.balloon,g.balloonTop=g.speaker,g.textTop
   else s.g:say(text,nil,true) end
   s.g.speaker=nil
 end
@@ -229,17 +249,24 @@ local function close(s)
     g.speaker,g.textTop,g.scrollFrom=open,g.balloonTop,nil
     Scenes.timed(g,"closeText",8/60)
   end
-  g.speaker,g.textTop,g.page,g.balloon=nil,nil,nil,nil
+  g.speaker,g.textTop,g.page,g.balloon,g.attended=nil,nil,nil,nil,nil
 end
-C[0x32],C[0x36],C[0x39],C[0x3e],C[0x3f],C[0x44],C[0x4b]=close,close,close,close,close,close,close
+C[0x32],C[0x36],C[0x39],C[0x3e],C[0x3f],C[0x44]=close,close,close,close,close,close
+C[0x4b]=function(s)
+  local g=s.g
+  if g.attended and g.balloon then
+    g.attended=nil
+    g.speaker,g.textTop=g.balloon,g.balloonTop
+    g.mode,g.waited="dialogue",0
+    coroutine.yield()
+  end
+  close(s)
+end
 C[0x3a] = function(s)
-  local id=s:value()
-  s:word()
-  s:word()
-  s:word()
-  message(s,id,false)
+  local id,x,y,slot=s:value(),s:value(),s:value(),s:word()
+  require("src.core.game5.field.Bubbles").open(s.g,slot,fill(s,s.g.text:get(s.bank,id,true)),x,y)
 end
-C[0x3b] = function(s) s:word() close(s) end
+C[0x3b] = function(s) require("src.core.game5.field.Bubbles").close(s.g,s:word()) end
 -- A choice stands beside its question, in the speaker's balloon.
 local function asking(s,fn)
   local g,by=s.g,s.asker or {}

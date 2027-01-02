@@ -31,6 +31,8 @@ end
 assert(require("src.core.SaveData").persistenceFs()==love.filesystem)
 local cart=require("src.import.gen5.Cart").open(read(rom),version)
 local Game5=require("src.core.Game5")
+-- Keep everyone where the events put them while this drives the field.
+require("src.core.game5.field.Idle").update=function() end
 require("src.core.GameVersion").set(version)
 if checkpoint then
   love.filesystem.write("saves/"..version.."/slot1.lua",read(checkpoint))

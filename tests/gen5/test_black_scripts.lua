@@ -30,6 +30,8 @@ local function host()
     self.mode="dialogue"
     coroutine.yield()
   end
+  function g:printing() return false end
+  g.font={width=function(_,text) return #text*6 end}
   function g:ask(text) self.mode="confirm" return coroutine.yield() end
   function g:resume(answer)
     local ok,err=coroutine.resume(self.script,answer)

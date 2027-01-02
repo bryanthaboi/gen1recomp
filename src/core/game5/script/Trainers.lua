@@ -95,9 +95,23 @@ function Trainers.install(C)
     s:write(s:word(),number(a))
   end
   C[0x80]=function(s)
+    -- Overlay 21 +0x26598: the mark, a pause, the walk, and then the player
+    -- turns. Trainers in hiding (51 to 54) show no mark.
     local a=actor(s)
-    s.g.player.dir=opposite[a.dir]
+    local event=s.zone.actors[a.id]
+    local movement=event and event.movement or 0
+    local lead=(movement<51 or movement>54) and 37 or 0
+    if lead>0 then
+      s.moves[#s.moves+1]={id=a.id,emote=50,frames=lead}
+      s.moves[#s.moves+1]={id=a.id,wait=30}
+      lead=lead+30
+    end
     s.moves[#s.moves+1]={id=a.id,dir=a.dir,walk=a.distance-1}
+    s.moves[#s.moves+1]={id=a.id,wait=8}
+    require("src.core.game5.field.Idle").stop(s.g.field,s.g.player,a.id)
+    for _,move in ipairs(s.moves) do if move.id==255 then return end end
+    s.moves[#s.moves+1]={id=255,wait=lead+8*a.distance}
+    s.moves[#s.moves+1]={id=255,dir=opposite[a.dir],turn=true}
   end
   C[0x81]=function(s) C[0x65](s) end
   C[0x82]=function(s)
@@ -106,12 +120,7 @@ function Trainers.install(C)
   end
   C[0x83]=function(s)
     -- This command reads the encounter layout, distinct from the map's
-    -- sight type. Tower trainers use type 11. Route 9's two type 13
-    -- trainers have single rosters, separate from the paired team 157.
-    local a=s.object
-    local route9=s.zone.id==348 and a.trainer==13 and (a.script==3180 or a.script==3181)
-    local single=(a.trainer==11 or route9) and not a.partner and opponent(s,number(a)).format==0
-    assert(a.trainer==1 or a.trainer==2 or single,"unsupported trainer sight type")
+    -- sight type.
     s:write(s:word(),s.object.partner and 1 or 0)
   end
   C[0x84]=function(s) s:write(s:word(),number(s.object)) end

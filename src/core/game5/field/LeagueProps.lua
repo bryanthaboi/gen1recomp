@@ -307,6 +307,19 @@ function LeagueProps.clips(r,clipsAt,index,indoor)
   return out
 end
 
+-- The first clip of any prop, and what the meshes need to play it.
+function LeagueProps.first(r,clipsAt)
+  local clip=parseDescriptor(r,clipsAt-16).clips[0]
+  if not clip then return end
+  local out={clip=clip}
+  for _,tr in ipairs(clip.tracks) do
+    if tr.type=="BMA0" then out.color=tr.anim
+    elseif tr.type=="BTP0" then out.pattern=tr.anim
+    else out.motion=out.motion or tr.anim end
+  end
+  return out
+end
+
 -- Scene/Effects helper: query active (frame, clipIndex) for a League room prop.
 function LeagueProps.frame(field,p,id,frames,time)
   local map=field and field.leagueProps
