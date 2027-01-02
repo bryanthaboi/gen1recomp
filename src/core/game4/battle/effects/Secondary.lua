@@ -24,7 +24,7 @@ end
 
 local function lower(stat,by)
   return function(a)
-    if Stats.boost(a.target,stat,-(by or 1)) then return "",by==2 and 765 or 762,a.target,stat end
+    if Stats.boost(a.target,stat,-(by or 1),a.user) then return "",by==2 and 765 or 762,a.target,stat end
   end
 end
 

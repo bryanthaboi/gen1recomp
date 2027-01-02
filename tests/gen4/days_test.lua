@@ -33,6 +33,18 @@ p={flags={["2720"]=true},vars={}}
 Days.update(p)
 T.eq(p.day,today,"a save from before the calendar")
 T.eq(p.flags["2720"],true,"starts with today")
+-- Summer time starts and ends in these nights. In Britain and Ireland one of
+-- them used to count as no day, the other as two.
+for _,row in ipairs({{"20270327","20270328",1},{"20271030","20271031",1},{"20271231","20280101",1},
+    {"20280228","20280301",2},{"20270228","20270301",1},{"20270101","20280101",365}}) do
+  today=row[2]
+  p={flags={},vars={},trees={},day=row[1]}
+  local passed
+  Days.passed[#Days.passed+1]=function(_,days) passed=days end
+  Days.update(p)
+  Days.passed[#Days.passed]=nil
+  T.eq(passed,row[3],row[1].." to "..row[2])
+end
 os.date=date
 local Font=require("src.core.game4.Font")
 T.eq(Font.character(0xEE)..Font.character(0xEF),"㊚㊛","the signs in the trade questions")
