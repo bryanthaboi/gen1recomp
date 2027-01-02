@@ -377,7 +377,7 @@ local options = OptionsMenu.new(optionsGame, {
 })
 -- The cart's seven rows, then the port's: CONTROLS, audio, PERFORMANCE,
 -- speed, display, SHADER FX + SHADER FX 2 (the second slot added alongside
-check("thirty-nine row descriptors", #OptionsMenu.ROWS, 39)
+check("forty row descriptors", #OptionsMenu.ROWS, 40)
 check("the cart's rows come first", OptionsMenu.ROWS[7].key, "frame")
 check("then the rebind screen", OptionsMenu.ROWS[8].id, "controls")
 check("then the port's audio group", OptionsMenu.ROWS[9].key, "musicVol")
@@ -1101,7 +1101,7 @@ check("and TILT follows VOID FILL", OptionsMenu.ROWS[zoomIndex + 2].label,
 -- By sequence rather than by offset, so inserting a row in the display block
 -- moves the whole run instead of breaking six separate index assertions.
 do
-  local run = { "TILT", "COLOR", "UI LETTERBOX", "SHADER FX",
+  local run = { "TILT", "COLOR", "UI LETTERBOX", "SCREEN FADE", "SHADER FX",
                 "SHADER FX 2", "VIDEO MODE", "FAITHFUL RATIO", "SCREEN POS",
                 "TOUCH PAD" }
   for at, want in ipairs(run) do

@@ -1442,7 +1442,8 @@ function FadeOverlay:update()
 end
 
 function FadeOverlay:draw()
-  local shade = (self.color == "white") and 1 or 0
+  local shade = (self.color == "white")
+    and require("src.render.FadeTone").shade() or 0
   -- home/fade.asm:26
   local r = self.game and self.game.renderer
   if r then

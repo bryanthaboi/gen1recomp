@@ -2,6 +2,7 @@
 -- Pushed on the state stack above the overworld.
 
 local Timing = require("src.core.Timing")
+local FadeTone = require("src.render.FadeTone")
 
 local Transition = {}
 Transition.__index = Transition
@@ -96,6 +97,10 @@ function Transition.new(game, onMidpoint, onDone, warp, opts)
   self.t = 0
   self.phase = "out"
   self.color = opts.color or { 0, 0, 0 }
+  local c = self.color
+  if FadeTone.isBlack() and c[1] == 1 and c[2] == 1 and c[3] == 1 then
+    self.color = { 0, 0, 0 }
+  end
   local style = styleOf(game, "warp_fade")
   self.frames = opts.frames or style.frames or FRAMES
   self.hold = opts.hold
@@ -240,8 +245,10 @@ function WhiteFlash:update(dt)
 end
 
 function WhiteFlash:draw()
-  love.graphics.setColor(1, 1, 1, 1)
+  local shade = FadeTone.shade()
+  love.graphics.setColor(shade, shade, shade, 1)
   love.graphics.rectangle("fill", 0, 0, 160, 144)
+  love.graphics.setColor(1, 1, 1, 1)
 end
 
 -- home/fade.asm:26-41
@@ -325,14 +332,15 @@ end
 
 function BattleReturn:draw()
   local a = self:alpha()
+  local shade = FadeTone.shade()
   -- the fade is a palette write, so it covers the whole surface; the
   -- renderer paints it in screen space (see Renderer.screenVeil)
   local r = self.game and self.game.renderer
   if r then
-    r.screenVeil = { 1, a }
+    r.screenVeil = { shade, a }
     return
   end
-  love.graphics.setColor(1, 1, 1, a)
+  love.graphics.setColor(shade, shade, shade, a)
   love.graphics.rectangle("fill", 0, 0, 160, 144)
   love.graphics.setColor(1, 1, 1, 1)
 end

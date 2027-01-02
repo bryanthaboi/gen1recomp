@@ -345,6 +345,15 @@ local ROWS = {
       local Letterbox = require("src.render.Letterbox")
       return Strings(Letterbox.label(options.uiLetterbox))
     end },
+  { id = "screenFade", label = Strings.source("SCREEN FADE"), port = true,
+    cycle = function(options)
+      local FadeTone = require("src.render.FadeTone")
+      options.screenFade = FadeTone.cycle(options.screenFade)
+      FadeTone.setMode(options.screenFade)
+    end,
+    text = function(options)
+      return Strings(require("src.render.FadeTone").label(options.screenFade))
+    end },
   { id = "shaderfx", label = Strings.source("SHADER FX"), port = true,
     text = function(options)
       local ShaderFX = require("src.render.ShaderFX")
@@ -574,7 +583,7 @@ local GROUPS = {
     members = { "uiLayout", "videoMode", "orientation", "faithfulRes", "screenPos", "fpsCap",
       "vsync", "logicClock" } },
   { id = "group.graphics", label = Strings.source("GRAPHICS"),
-    members = { "color", "uiLetterbox", "shaderfx", "shaderfx2", "frame" } },
+    members = { "color", "uiLetterbox", "screenFade", "shaderfx", "shaderfx2", "frame" } },
   { id = "group.audio", label = Strings.source("AUDIO"),
     members = { "sound", "musicVol", "sfxVol", "musicFilter", "audioMode" } },
   { id = "group.battle", label = Strings.source("BATTLE OPTIONS"),

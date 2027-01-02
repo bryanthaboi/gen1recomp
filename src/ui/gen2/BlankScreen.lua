@@ -3,6 +3,7 @@
 -- ExitAllMenus (home/map.asm:2282).
 
 local Chrome = require("src.ui.gen2.Chrome")
+local FadeTone = require("src.render.FadeTone")
 
 local BlankScreen = {}
 BlankScreen.__index = BlankScreen
@@ -24,13 +25,16 @@ function BlankScreen:drawsWidescreen() return true end
 
 function BlankScreen:draw()
   local G = love.graphics
-  G.setColor(1, 1, 1, 1)
+  local shade = FadeTone.shade()
+  G.setColor(shade, shade, shade, 1)
   G.rectangle("fill", 0, 0, Chrome.SCREEN_W * 8, Chrome.SCREEN_H * 8)
+  G.setColor(1, 1, 1, 1)
 end
 
 function BlankScreen:drawWidescreen(winW, winH)
   local G = love.graphics
-  Chrome.letterbox(winW, winH, 1, 1, 1)
+  local shade = FadeTone.shade()
+  Chrome.letterbox(winW, winH, shade, shade, shade)
   local scale = Chrome.fitScale(winW, winH)
   G.push()
   G.translate(Chrome.fitOrigin(winW, winH, scale))
