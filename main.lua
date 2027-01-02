@@ -656,6 +656,13 @@ local function rebuildLauncherInProcess(opts, sessionEnded)
   if type(opts.request) == "table" then deferredLaunchRequest = opts.request end
 end
 
+-- Carried across a restart: the fresh process may get no command line (a fused
+-- Windows build is spawned without one).
+local function writeRelaunchHandoff(handoff)
+  local okEncode, body = pcall(require("src.core.SaveSerializer").encode, handoff)
+  pcall(love.filesystem.write, RELAUNCH_MARKER, okEncode and body or "return {}\n")
+end
+
 local function returnToLauncher(opts)
   if not Game or quitToLauncher then return end
   opts = opts or {}
@@ -663,7 +670,11 @@ local function returnToLauncher(opts)
     return rebuildLauncherInProcess(opts)
   end
   local onIOS = love.system and love.system.getOS and love.system.getOS() == "iOS"
-  if onIOS and require("src.mods.ModThreads").modCodeRan then
+  -- A restart joins the update worker, which the native download bridge can
+  -- hold for the whole transfer; keep it running behind the launcher instead.
+  local Check = package.loaded["src.update.Check"]
+  if (onIOS and require("src.mods.ModThreads").modCodeRan)
+      or (Check and Check.blocksExit()) then
     require("src.core.HostShell").restarting = false
     rebuildLauncherInProcess(opts)
     return "in_process"
@@ -675,9 +686,7 @@ local function returnToLauncher(opts)
     return "in_process"
   end
   quitToLauncher = true
-  local handoff = { tab = opts.tab, invite = opts.invite, request = opts.request }
-  local okEncode, body = pcall(require("src.core.SaveSerializer").encode, handoff)
-  pcall(love.filesystem.write, RELAUNCH_MARKER, okEncode and body or "return {}\n")
+  writeRelaunchHandoff({ tab = opts.tab, invite = opts.invite, request = opts.request })
 
   Game = nil
   autopilot = nil
@@ -870,7 +879,9 @@ local function autoUpdateMods(request, tab)
 end
 
 local function launcherBusy()
-  return launcherSplash ~= nil or Importer ~= nil and (Importer._updateAll ~= nil
+  return launcherSplash ~= nil or Prelaunch ~= nil
+    or editorMode or TouchEditor ~= nil or Studio ~= nil
+    or Importer ~= nil and (Importer._updateAll ~= nil
     or Importer._modInstall ~= nil or Importer._cartInstall ~= nil
     or Importer._autoUpdateAll ~= nil)
 end
@@ -879,8 +890,11 @@ local function startLaunchRequest(request)
   if type(request) ~= "table" then return false end
   if launcherBusy() then
     deferredLaunchRequest = request
+    -- The newest request wins over the one still in its pre-boot stage.
+    if Prelaunch then Prelaunch:cancel() end
     return true
   end
+  deferredLaunchRequest = nil
 
   if Game then
     returnToLauncher({ request = request })
@@ -896,7 +910,6 @@ local function startLaunchRequest(request)
 
   local RomImporter = require("src.import.RomImporter")
   Importer = nil
-  if Prelaunch then return true end
 
   local cartId
   if request.cartSpecified then
@@ -955,9 +968,19 @@ local function startLaunchRequest(request)
   Prelaunch = require("src.core.Prelaunch").new({
     version = version,
     tasks = request.tasks or {},
+    restart = function()
+      local resumed, tasks = {}, {}
+      for key, value in pairs(request) do resumed[key] = value end
+      for key, value in pairs(request.tasks or {}) do tasks[key] = value end
+      tasks.update = false
+      resumed.tasks = tasks
+      writeRelaunchHandoff({ request = resumed })
+      require("src.core.HostShell").restart()
+    end,
     done = function(outcome)
       if outcome == "restart" then return end
       Prelaunch = nil
+      if deferredLaunchRequest then return end
       if outcome == "launcher" then
         showLauncher(version)
         return
@@ -1142,8 +1165,10 @@ function love.load(args)
   -- forever (#887).  Consumed on read, so the very next launch is normal.
   if relaunched then launchOptionsSuppressed = true end
 
-  if not relaunched and resolvedLaunch.game and not resolvedLaunch.launcher
-      and startLaunchRequest(resolvedLaunch) then
+  -- The game starts from the first love.update, not here: this function runs
+  -- inside Boot's payload handoff, where any error deletes the update.
+  if not relaunched and resolvedLaunch.game and not resolvedLaunch.launcher then
+    deferredLaunchRequest = resolvedLaunch
     return
   end
   if not relaunched and resolvedLaunch.launcher and resolvedLaunch.game then
@@ -1172,7 +1197,7 @@ function love.load(args)
   if driverPath then
     driverCo = coroutine.create(assert(loadfile(driverPath))())
   end
-  if type(handoff.request) == "table" then startLaunchRequest(handoff.request) end
+  if type(handoff.request) == "table" then deferredLaunchRequest = handoff.request end
 end
 
 function love.update(dt)
@@ -1201,6 +1226,7 @@ function love.update(dt)
     local request = deferredLaunchRequest
     deferredLaunchRequest = nil
     startLaunchRequest(request)
+    if Game then return end -- as after Play: its first step is the next frame
   end
   if Prelaunch then return Prelaunch:update(dt) end
   local connect = package.loaded["src.online.Connect"]

@@ -53,6 +53,8 @@ local function boot(...)
   launcher, exitCode, game = nil, nil, nil
   dofile("main.lua")
   love.load(arg)
+  -- a shortcut starts its game from the first update
+  if not (env.POKEPORT_DRIVER or env.POKEPORT_IMPORT_ONLY) then love.update(0) end
 end
 local function stop()
   T.check(game and game.canvas and not game.done, "Game5.load completed")

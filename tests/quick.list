@@ -495,6 +495,7 @@ tests/engine/lance_victory_music_bug2659.lua
 tests/engine/lance_walk_in_bug2665.lua
 tests/engine/launch_options_flags_bug1657.lua
 tests/engine/launch_prelaunch_bug1657.lua
+tests/engine/launch_request_lifecycle.lua
 tests/engine/launch_rom_arg_test.lua
 tests/engine/launch_update_mods_bug2037.lua
 tests/engine/launch_uri_args_test.lua
@@ -825,10 +826,12 @@ tests/engine/ui_layout_option.lua
 tests/engine/ui_letterbox_test.lua
 tests/engine/uifont_gender_symbols_test.lua
 tests/engine/update_boot_host_gate.lua
+tests/engine/update_check_state.lua
 tests/engine/update_check_tests.lua
 tests/engine/update_signed_mount.lua
 tests/engine/update_tests.lua
 tests/engine/update_worker_probe_gate.lua
+tests/engine/update_worker_transfers.lua
 tests/engine/updater_allowed_test.lua
 tests/engine/uwp_native_picker_test.lua
 tests/engine/vending_machine_bug1876.lua

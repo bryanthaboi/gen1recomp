@@ -177,7 +177,10 @@ local function target()
   local osName = love and love.system and love.system.getOS and love.system.getOS() or nil
   local arch = jit and jit.arch or nil
   local port = Check.hostPort()
-  return { os = osName, arch = arch, port = port }
+  local okBoot, shell = pcall(function()
+    return require("src.update.Boot").installedShell()
+  end)
+  return { os = osName, arch = arch, port = port, shell = okBoot and shell or nil }
 end
 
 local FULL_UPDATE_PATH = "updates/full-update.json"
@@ -207,7 +210,34 @@ end
 local function readPersistedFullRequirement()
   local requirement = readJsonFile(persistenceFs(), FULL_UPDATE_PATH)
   if not requirement or type(requirement.version) ~= "string" then return nil end
+  -- A reinstall since the record was written may have settled it already.
+  if requirement.reason == "native_installer_missing" then
+    if love and love.system and type(love.system.installApk) == "function" then
+      return nil
+    end
+  elseif require("src.update.Semver").compare(requirement.version,
+      require("src.core.Version").engine) <= 0 then
+    return nil
+  end
   return requirement
+end
+
+local function requirementState(requirement, err)
+  return {
+    status = "needs_full",
+    latest = requirement.version,
+    reason = requirement.reason,
+    full = requirement.full,
+    error = err,
+  }
+end
+
+-- A check that could not reach the network says nothing new about a recorded
+-- native-package requirement, so the notice outlives the error.
+local function failedState(err)
+  local read, requirement = pcall(readPersistedFullRequirement)
+  if read and requirement then return requirementState(requirement, err) end
+  return { status = "error", error = err }
 end
 
 local persistedLoaded = false
@@ -216,12 +246,7 @@ local function loadPersistedRequirement()
   persistedLoaded = true
   local persistedRequirement = readPersistedFullRequirement()
   if persistedRequirement and cache.status == "idle" then
-    cache = {
-      status = "needs_full",
-      latest = persistedRequirement.version,
-      reason = persistedRequirement.reason,
-      full = persistedRequirement.full,
-    }
+    cache = requirementState(persistedRequirement)
   end
 end
 
@@ -253,6 +278,12 @@ local function ingest(msg)
   if type(msg) ~= "table" then return end
   if msg.status == "checking" then notesPersisted = {} end
   pcall(persistMessage, msg)
+  if msg.status == "error"
+      and (cache.status == "checking" or cache.status == "full_downloading") then
+    local notes = msg.notes
+    msg = failedState(msg.error)
+    msg.notes = notes
+  end
   if type(msg.notes) ~= "string" and type(cache.notes) == "string" then
     msg.notes = cache.notes
   end
@@ -313,10 +344,11 @@ function Check.start(force)
   -- Do not offer standalone SBC archives over a catalogue-managed install.
   if os.getenv("POKEPORT_PORTMASTER_MANAGED") == "1" then return end
   drain()
-  if cache.status == "checking" or cache.status == "downloading" then return end
+  if cache.status == "checking" or cache.status == "downloading"
+      or cache.status == "full_downloading" then return end
   if not force and requested and cache.status ~= "error" and cache.status ~= "idle" then return end
   if not ensureWorker() then
-    cache = { status = "error", error = "background threads unavailable" }
+    cache = failedState("background threads unavailable")
     return
   end
   requested = true
@@ -396,7 +428,7 @@ function Check.downloadFull()
   if not (cache.full and cache.full.url) then return false end
   cache = { status = "full_downloading", latest = cache.latest, progress = 0,
     reason = cache.reason, full = cache.full, notes = cache.notes }
-  cmdCh:push({ cmd = "download_full" })
+  cmdCh:push({ cmd = "download_full", target = target() })
   return true
 end
 
@@ -432,12 +464,29 @@ function Check.download()
   cmdCh:push({ cmd = "download" })
 end
 
+-- True while the worker may be inside the native download bridge, which cannot
+-- be interrupted: joining it then can take as long as the whole transfer.
+-- curl transfers are polled and stop on a quit command instead.
+function Check.blocksExit()
+  if not worker then return false end
+  drain()
+  if cache.status ~= "downloading" and cache.status ~= "full_downloading" then
+    return false
+  end
+  return not require("src.core.HostShell").haveCurl()
+end
+
 -- End the worker thread.  Its command loop sits in Channel:demand(), which
 -- never returns on its own, and LOVE waits for every live love.thread before
--- the process exits (#339).
+-- the process exits (#339).  A plain Android quit ends in os.exit, so there an
+-- uninterruptible transfer is left for the process exit to end.
 function Check.shutdown()
+  local HostShell = require("src.core.HostShell")
+  local abandon = love and love.system and love.system.getOS
+    and love.system.getOS() == "Android" and not HostShell.restarting
+    and Check.blocksExit()
   if cmdCh then cmdCh:push({ cmd = "quit" }) end
-  if worker then pcall(function() worker:wait() end) end
+  if worker and not abandon then pcall(function() worker:wait() end) end
   worker, cmdCh, stateCh = nil, nil, nil
   workerReady = nil
 end
