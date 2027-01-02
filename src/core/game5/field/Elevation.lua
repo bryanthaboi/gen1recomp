@@ -47,6 +47,52 @@ function Elevation.height(field,p,x,y,upper)
   return Elevation.sample(t,block,x,y,upper)
 end
 
+-- Ground and bridge heights of a tile. Most of the second grid repeats the
+-- ground, so a bridge is an open tile there at a height of its own.
+-- Pinwheel Forest matches its logs and walkways in field/Maps.
+function Elevation.levels(field,p,x,y)
+  if not field.ids or not field.gridCell then return end
+  local index=field:gridCell(p,x,y)
+  local block=index and field:block(index)
+  if not block or not block.grid then return end
+  local ground=Elevation.height(field,p,x,y)
+  if not block.upper or p.map=="zone:155" then return ground end
+  local pos=(x%block.width+y%block.height*block.width)*8
+  local r,at=block.r,block.upper+pos
+  local attr=r.u16(at+4)
+  if r.u32(at)==r.u32(block.grid+pos) or r.u16(at+6)%2==1 or attr>=61 and attr<=68 then return ground end
+  local upper=Elevation.height(field,p,x,y,true)
+  if math.abs(upper-ground)<=8 then return ground end
+  return ground,upper
+end
+
+-- The bridge height under a character whose record places it there.
+function Elevation.standing(field,p,a)
+  if not a.altitude then return end
+  local ground,bridge=Elevation.levels(field,p,floor(a.x+0.5),floor(a.y+0.5))
+  local h=a.altitude*16
+  return bridge and math.abs(bridge-h)<math.abs(ground-h) and bridge or nil
+end
+
+-- A step keeps to the surface nearest in height: nil for the ground, true
+-- for a bridge and false when neither surface can be reached.
+function Elevation.layer(field,p,x,y)
+  local ground,bridge=Elevation.levels(field,p,x,y)
+  local distance=math.abs(x-(p.x or x))+math.abs(y-(p.y or y))
+  if distance==0 then
+    if p.upper~=nil then return p.upper==true and bridge~=nil end
+    return
+  end
+  if distance~=1 or not ground then return end
+  local below,above=Elevation.levels(field,p,p.x,p.y)
+  if p.upper and not above then return false end
+  if not below or not bridge and not above then return end
+  local from=p.upper and above or below
+  local up=bridge and math.abs(bridge-from)<math.abs(ground-from)
+  if math.abs((up and bridge or ground)-from)>=20 then return false end
+  return up or nil
+end
+
 -- A step onto higher ground takes 24, 12 or 8 frames instead of 16, 8 or 4.
 function Elevation.rises(field,p,x,y,upper,rail)
   if p.rail~=nil or rail~=nil then return false end
@@ -75,11 +121,16 @@ end
 -- Touch the highest open surface in view that the ray reaches. The rail
 -- of a stairwell is a wall in front of the lower steps.
 function Elevation.pick(field,p,focus,at)
-  local heights,seen={},{}
+  local heights,seen,bridges={},{},{}
   for y=p.y-9,p.y+9 do
     for x=p.x-10,p.x+10 do
       local h=Elevation.height(field,p,x,y)
       if not seen[h] then seen[h]=true heights[#heights+1]=h end
+      local _,bridge=Elevation.levels(field,p,x,y)
+      if bridge then
+        bridges[y*65536+x]=bridge
+        if not seen[bridge] then seen[bridge]=true heights[#heights+1]=bridge end
+      end
     end
   end
   table.sort(heights,function(a,b) return a>b end)
@@ -87,6 +138,7 @@ function Elevation.pick(field,p,focus,at)
   for _,h in ipairs(heights) do
     local x,y=at(h-focus)
     local tx,ty=floor(x+0.5),floor(y+0.5)
+    if bridges[ty*65536+tx]==h then return x,y,true end
     if Elevation.height(field,p,tx,ty)==h then
       if field:tile(p,tx,ty)~="wall" then return x,y end
       wx,wy=wx or x,wy or y

@@ -136,11 +136,18 @@ function IceGym.uses(p)
     (p.season==4 and (p.map=="zone:113" or p.map=="zone:345"))
 end
 
-local function nextFloor(field,p,x,y,dir)
+local function at(p,x,y,upper)
+  return setmetatable({x=x,y=y,upper=upper},{__index=function(_,name)
+    if name~="upper" then return p[name] end
+  end})
+end
+
+local function nextFloor(field,p,x,y,dir,upper)
   local d=delta[dir]
-  local probe=setmetatable({x=x,y=y},{__index=p})
+  local probe=at(p,x,y,upper)
   x,y=x+d[1],y+d[2]
-  if field:tile(probe,x,y)=="floor" then return x,y end
+  local kind,_,deck=field:tile(probe,x,y)
+  if kind=="floor" then return x,y,deck end
 end
 
 -- A slide continues only while standing on ice. Resolve each new step
@@ -160,17 +167,17 @@ function IceGym.advance(g,motion)
     return false
   end
   if field:attribute(p,p.x,p.y)~=24 then return false end
-  local x,y=nextFloor(field,p,p.x,p.y,p.dir)
+  local x,y,upper=nextFloor(field,p,p.x,p.y,p.dir,p.upper)
   if not x then return false end
   g.motion={x=p.x-x,y=p.y-y,elapsed=0,duration=4/30,kind="floor",from=motion.from}
-  p.x,p.y=x,y
+  p.x,p.y,p.upper=x,y,upper
   return true
 end
 
 -- Touch planning stops at script entries, just like a directional step.
 function IceGym.preview(field,p,dir)
   if not IceGym.uses(p) then return end
-  local x,y=nextFloor(field,p,p.x,p.y,dir)
+  local x,y,upper=nextFloor(field,p,p.x,p.y,dir,p.upper)
   if not x then
     if p.map==map and field:attribute(p,p.x,p.y)==163 then
       local m=ride(field,p,dir,false)
@@ -178,12 +185,12 @@ function IceGym.preview(field,p,dir)
     end
     return
   end
-  while field:attribute(p,x,y)==24 do
-    local nx,ny=nextFloor(field,p,x,y,dir)
+  while field:attribute(at(p,x,y,upper),x,y)==24 do
+    local nx,ny,deck=nextFloor(field,p,x,y,dir,upper)
     if not nx then break end
-    x,y=nx,ny
+    x,y,upper=nx,ny,deck
   end
-  return x,y
+  return x,y,upper
 end
 
 -- WB surface indices in blocks 527, 606 and 607. The stairs interpolate

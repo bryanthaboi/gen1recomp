@@ -242,6 +242,7 @@ function Maps.zone(field,id)
       movement=r.u16(at+4),sight=r.u16(at+14),params={r.u16(at+14),r.u16(at+16),r.u16(at+18)},trainer=r.u16(at+6),flag=r.u16(at+8),script=r.u16(at+10),
       rangeX=r.s16(at+20),rangeY=r.s16(at+22),
       dir=directions[r.u16(at+12)+1] or "down",x=r.u16(at+28),y=r.u16(at+30)}
+    if r.u16(at+24)==0 then obj.altitude=r.s32(at+32)/65536 end
     if r.u16(at+24)==1 then railPosition(obj,r,at+28) end
     z.actors[key],z.list[i] = obj,obj
     at = at+36
