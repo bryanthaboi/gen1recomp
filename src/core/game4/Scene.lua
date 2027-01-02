@@ -159,8 +159,9 @@ end
 local far = 1200
 -- Silhouettes: how dark, and how many units deep a person has to be hidden.
 local dim, margin = 0.5, 6
--- No land lies below 0, and the trees of model 208 are 50 units tall.
-local sunken = 52
+-- No land lies below -36, and the trees of model 208 are 50 units tall.
+local sunken = 88
+Scene.sunken = sunken
 
 function Scene.new(cart, world, game)
   local self = setmetatable({cart = cart, world = world, game = game, actors = Actors.new(cart),
