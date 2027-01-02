@@ -9,9 +9,9 @@ end
 
 local function frameType(sess)
   local ok, Options = pcall(require, "src.core.game3.options")
-  if not ok or not (Options and Options.block) then return 0 end
-  local okB, block = pcall(Options.block, sess and sess.options)
-  return okB and type(block) == "table" and tonumber(block.frameType) or 0
+  if not ok or not (Options and Options.frameType) then return 0 end
+  local okF, frame = pcall(Options.frameType, sess)
+  return okF and frame or 0
 end
 RegionMapNatives.frameType = frameType
 

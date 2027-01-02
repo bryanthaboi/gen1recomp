@@ -40,8 +40,34 @@ local function migrate_root(engine, o)
   engine.l_equals_a = nil
 end
 
+-- Folds blocks nested inside a block of the same id (#3234) back into the
+-- outer one. Nesting moved the player's values down a level each time and
+-- refilled the levels above with defaults, so the deepest changed value wins.
+function Options.flatten(engine, blockId)
+  local outer = type(engine) == "table" and engine[blockId]
+  if type(outer) ~= "table" or type(outer[blockId]) ~= "table" then return false end
+  local out, seen, level = {}, {}, outer
+  while type(level) == "table" and not seen[level] do
+    seen[level] = true
+    for k, v in pairs(level) do
+      if k ~= blockId and (out[k] == nil or v ~= Options.DEFAULTS[k]) then out[k] = v end
+    end
+    level = level[blockId]
+  end
+  -- bind derives these from textSpeed and buttonMode
+  out.text_speed, out.l_equals_a = nil, nil
+  for k in pairs(outer) do outer[k] = nil end
+  for k, v in pairs(out) do outer[k] = v end
+  return true
+end
+
+-- Tables handed out as a block, so a block passed back in is not mistaken for
+-- the engine options and given a second block inside it.
+local blocks = setmetatable({}, { __mode = "k" })
+
 function Options.block(engine, blockId)
   if type(engine) ~= "table" then return fill_defaults({}) end
+  if blocks[engine] then return fill_defaults(engine) end
   blockId = blockId or Profile.active().optionsBlock
   local o = engine[blockId]
   if type(o) ~= "table" then
@@ -49,6 +75,8 @@ function Options.block(engine, blockId)
     engine[blockId] = o
     migrate_root(engine, o)
   end
+  Options.flatten(engine, blockId)
+  blocks[o] = true
   return fill_defaults(o)
 end
 

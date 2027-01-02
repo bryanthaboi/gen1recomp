@@ -978,6 +978,27 @@ function SaveData.invalidateOptionsCache()
   for _, slot in pairs(optionsCache) do slot.rev = slot.rev + 1 end
 end
 
+-- #3234: Gen 3 options could nest inside themselves until the file passed the
+-- reader's depth cap. Reread such a file without the cap, and accept it only
+-- if folding the nested blocks back together brings it within the cap.
+local function decodeOptions(body)
+  local data, err = SaveSerializer.decode(body)
+  local tooDeep = not data and tostring(err):find("nesting too deep", 1, true)
+  if tooDeep then data = SaveSerializer.decode(body, { maxDepth = math.huge }) end
+  if not data then return nil, err end
+  local folded = false
+  for id, info in pairs(GameVersion.VERSIONS) do
+    if info.generation == 3 and type(data[id]) == "table" and type(data[id][id]) == "table" then
+      folded = require("src.core.game3.options").flatten(data, id) or folded
+    end
+  end
+  if tooDeep then
+    if not folded then return nil, err end
+    return SaveSerializer.decode(SaveSerializer.encode(data))
+  end
+  return data
+end
+
 -- A settings edit can be the first operation after an interrupted rewrite.
 -- Use the same source as loadOptions, even for a one-key change. An I/O error
 -- leaves the newer file's contents unknown, so a fallback is read-only.
@@ -989,7 +1010,7 @@ local function optionSource(fs)
     if info then
       local body = readWhole(fs, name, info)
       if body then
-        local data, err = SaveSerializer.decode(body)
+        local data, err = decodeOptions(body)
         if data then return data, name, body, unreadable end
         if name == OPTIONS_FILENAME then Logger.error("options load failed: %s", tostring(err)) end
       else
