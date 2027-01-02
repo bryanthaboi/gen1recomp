@@ -142,9 +142,13 @@ local function parseLatest(raw)
     zip = { name = str(raw.zip.name), url = raw.zip.url,
             size = tonumber(raw.zip.size) }
   end
+  -- the feed cuts a tag to its first three numbers; the MODS tab does not, and
+  -- the two have to agree on what is newer
+  local tag = str(raw.tag)
   return {
-    version = str(raw.version),
-    tag = str(raw.tag),
+    version = tag and require("src.mods.ModUpdate").versionOf(tag)
+      or str(raw.version),
+    tag = tag,
     name = str(raw.name),
     prerelease = raw.prerelease == true,
     published_at = str(raw.published_at),

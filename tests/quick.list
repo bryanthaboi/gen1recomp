@@ -450,6 +450,7 @@ tests/engine/host_display_test.lua
 tests/engine/host_hide_console_bug606.lua
 tests/engine/host_picker_async_bug2292.lua
 tests/engine/host_restart_android_bug575.lua
+tests/engine/host_shell_bridge_overlap.lua
 tests/engine/host_shell_bridge_request.lua
 tests/engine/host_shell_fetch_errors.lua
 tests/engine/host_shell_postlog.lua
@@ -566,6 +567,7 @@ tests/engine/mod_load_order_bug2177.lua
 tests/engine/mod_optional_deps_bug2833.lua
 tests/engine/mod_targets_tests.lua
 tests/engine/mod_trainer_palette_names_theme.lua
+tests/engine/mod_auto_update_check.lua
 tests/engine/mod_update_badge.lua
 tests/engine/mod_update_tests.lua
 tests/engine/move_box_overlap_2320.lua

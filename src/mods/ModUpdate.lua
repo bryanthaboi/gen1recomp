@@ -13,14 +13,33 @@ local function stripV(tag)
   return (tostring(tag):gsub("^[vV]", ""))
 end
 
--- Prefer "<id>-<version>.zip", then any "<id>*.zip", then the first .zip.
+-- The version a tag names.  "v1.0.0-beta.2" stays whole: cut to "1.0.0" it
+-- outranks the very beta that is installed, so the row offers an "update" that
+-- never goes away.  So does "0.3.5.57", which semver cannot read but
+-- isNewer below can.  Anything stranger falls back to its first three parts.
+local function versionOf(tag)
+  local full = stripV(tag):gsub("%+.*$", "")
+  local triple = full:match("^%d+%.%d+%.%d+")
+  if not triple then return nil end
+  if full:match("^%d[%d%.]*%d$") or require("src.mods.Semver").parse(full) then
+    return full
+  end
+  return triple
+end
+
+-- Prefer "<id>-<version>.zip", then "<id>-*.zip", then any "<id>*.zip", then
+-- the first .zip.
+-- Takes GitHub's asset rows or the { name, url, size } rows the cache keeps.
 function ModUpdate.pickZipAsset(assets, modId, version)
   if type(assets) ~= "table" then return nil end
-  local prefer = nil
+  local prefer, preferCore = nil, nil
   if modId and version then
-    prefer = tostring(modId) .. "-" .. tostring(version) .. ".zip"
+    version = tostring(version)
+    prefer = tostring(modId) .. "-" .. version .. ".zip"
+    preferCore = tostring(modId) .. "-"
+      .. (version:match("^%d+%.%d+%.%d+") or version) .. ".zip"
   end
-  local idPrefix, idPrefixZip, anyZip = nil, nil, nil
+  local idPrefix, ownZip, idPrefixZip, anyZip = nil, nil, nil, nil
   if modId then idPrefix = tostring(modId):lower() end
   for _, a in ipairs(assets) do
     if type(a) == "table" and type(a.name) == "string" then
@@ -28,19 +47,54 @@ function ModUpdate.pickZipAsset(assets, modId, version)
       if name:lower():match("%.zip$") then
         local row = {
           name = name,
-          url = a.browser_download_url,
+          url = a.browser_download_url or a.url,
           size = tonumber(a.size),
         }
-        if prefer and name == prefer then return row end
-        if idPrefix and not idPrefixZip
-            and name:lower():find(idPrefix, 1, true) == 1 then
-          idPrefixZip = row
+        if prefer and (name == prefer or name == preferCore) then return row end
+        if idPrefix and name:lower():find(idPrefix, 1, true) == 1 then
+          -- "mod_online-1.0.zip" starts with "mod" but is not mod's
+          if not ownZip and name:sub(#idPrefix + 1):match("^[%-%.]") then
+            ownZip = row
+          end
+          idPrefixZip = idPrefixZip or row
         end
         if not anyZip then anyZip = row end
       end
     end
   end
-  return idPrefixZip or anyZip
+  return ownZip or idPrefixZip or anyZip
+end
+
+-- Every .zip a release carries, kept only when there is a choice to make: one
+-- repo can publish several mods, and which zip is right depends on the mod
+-- asking, not on the mod whose check happened to fill the cache.
+local function zipChoices(assets)
+  if type(assets) ~= "table" then return nil end
+  local out = {}
+  for _, a in ipairs(assets) do
+    if type(a) == "table" and type(a.name) == "string"
+        and a.name:lower():match("%.zip$") then
+      out[#out + 1] = { name = a.name, url = a.browser_download_url or a.url,
+                        size = tonumber(a.size) }
+    end
+  end
+  return #out > 1 and out or nil
+end
+
+-- Point a cached release list at `modId`'s own zips, and re-read each version
+-- from its tag: an older build cached them cut short.
+local function zipsFor(releases, modId)
+  for _, rel in ipairs(releases or {}) do
+    if type(rel) == "table" then
+      if type(rel.tag) == "string" then
+        rel.version = versionOf(rel.tag) or rel.version
+      end
+      if type(rel.zips) == "table" then
+        rel.zip = ModUpdate.pickZipAsset(rel.zips, modId, rel.version) or rel.zip
+      end
+    end
+  end
+  return releases
 end
 
 -- Byte-length cut that never lands mid UTF-8 codepoint.
@@ -111,12 +165,11 @@ function ModUpdate.parseRelease(doc, modId)
   if type(doc) ~= "table" or not doc.tag_name then
     return nil, "no tag_name in release"
   end
-  local version = stripV(doc.tag_name)
-  if not version:match("^%d+%.%d+%.%d+") then
+  local version = versionOf(doc.tag_name)
+  if not version then
     return nil, "release tag is not semver-like: " .. tostring(doc.tag_name)
   end
-  local triple = version:match("^(%d+%.%d+%.%d+)")
-  local zip = ModUpdate.pickZipAsset(doc.assets, modId, triple)
+  local zip = ModUpdate.pickZipAsset(doc.assets, modId, version)
   local body = type(doc.body) == "string" and doc.body or ""
   local downloads = 0
   if type(doc.assets) == "table" then
@@ -126,11 +179,12 @@ function ModUpdate.parseRelease(doc, modId)
     end
   end
   return {
-    version = triple,
+    version = version,
     tag = tostring(doc.tag_name),
     zip = zip,
+    zips = zipChoices(doc.assets),
     prerelease = doc.prerelease == true,
-    name = type(doc.name) == "string" and doc.name or triple,
+    name = type(doc.name) == "string" and doc.name or version,
     body = body,
     downloads = downloads,
     published = (doc.published_at or doc.created_at or ""):match("^(%d+%-%d+%-%d+)"),
@@ -176,14 +230,32 @@ function ModUpdate.apiLatestUrl(repo)
   return "https://api.github.com/repos/" .. repo .. "/releases/latest"
 end
 
+ModUpdate.versionOf = versionOf
+
+-- A manifest's version is free-form and Semver reads three numbers at most, so
+-- "0.4.0.0" could not be compared and always read as up to date.  Where semver
+-- cannot judge, the leading numbers do.
+local function numericParts(version)
+  local out = {}
+  for part in (stripV(version):match("^%s*(%d[%d%.]*)") or ""):gmatch("%d+") do
+    out[#out + 1] = tonumber(part)
+  end
+  return out
+end
+
 function ModUpdate.isNewer(installed, candidate)
-  local Semver = require("src.mods.Semver")
   if type(installed) ~= "string" or type(candidate) ~= "string" then
     return false
   end
-  local a, b = Semver.parse(installed), Semver.parse(candidate)
-  if not a or not b then return false end
-  return Semver.compare(candidate, installed) > 0
+  local order = require("src.mods.Semver").compare(candidate, installed)
+  if order then return order > 0 end
+  local a, b = numericParts(installed), numericParts(candidate)
+  if #a == 0 or #b == 0 then return false end
+  for i = 1, math.max(#a, #b) do
+    local x, y = a[i] or 0, b[i] or 0
+    if x ~= y then return y > x end
+  end
+  return false
 end
 
 -- Newest non-prerelease, else newest overall.
@@ -317,6 +389,7 @@ ModUpdate.CACHE_FILE = "mod_update_cache.lua"
 
 local cacheTrees = setmetatable({}, { __mode = "k" })
 local migrated = setmetatable({}, { __mode = "k" })
+local cacheDirty = false
 
 local function deepCopy(v)
   if type(v) ~= "table" then return v end
@@ -344,6 +417,7 @@ local function writeCacheTree(all)
   if not fs then return false end
   local ok = fs.write(ModUpdate.CACHE_FILE, require("src.core.SaveSerializer").encode(all))
   cacheTrees[fs] = ok and all or nil
+  cacheDirty = false
   return ok and true or false
 end
 
@@ -409,6 +483,7 @@ end
 function ModUpdate._resetCacheForTests()
   cacheTrees = setmetatable({}, { __mode = "k" })
   migrated = setmetatable({}, { __mode = "k" })
+  cacheDirty = false
 end
 
 function ModUpdate.readCache(repo)
@@ -421,6 +496,14 @@ function ModUpdate.readCache(repo)
   end
   if type(entry.releases) ~= "table" then return nil end
   return deepCopy(entry)
+end
+
+-- When `repo` was last answered for, without readCache's copy of every release:
+-- the automatic check asks this about a whole library in one frame.
+function ModUpdate.checkedAt(repo)
+  local ok, all = pcall(cacheTree)
+  local entry = ok and type(all) == "table" and all[repo]
+  return type(entry) == "table" and tonumber(entry.checkedAt) or nil
 end
 
 function ModUpdate.cacheFresh(entry, now, ttl)
@@ -446,7 +529,10 @@ function ModUpdate.cacheUsable(cached)
   return false
 end
 
-function ModUpdate.writeCache(repo, releases)
+-- `defer` updates the in-memory tree only; the caller owes a flushCache().
+-- The file holds every repo's release notes and is rewritten whole, so a
+-- batch of checks writes it once at the end instead of once per mod.
+function ModUpdate.writeCache(repo, releases, defer)
   if type(repo) ~= "string" or repo == "" then return false end
   local ok, wrote = pcall(function()
     local all = cacheTree()
@@ -469,6 +555,7 @@ function ModUpdate.writeCache(repo, releases)
           url = rel.zip.url,
           size = rel.zip.size,
         } or nil,
+        zips = deepCopy(rel.zips),
       }
     end
     all[repo] = {
@@ -476,7 +563,28 @@ function ModUpdate.writeCache(repo, releases)
       latest = best and best.version or nil,
       releases = lean,
     }
+    if defer then
+      cacheDirty = true
+      return true
+    end
     return writeCacheTree(all)
+  end)
+  return ok and wrote == true
+end
+
+-- A repo that is gone takes its cached list with it.
+local function forgetCache(repo)
+  pcall(function()
+    local all = cacheTree()
+    if all and all[repo] then all[repo], cacheDirty = nil, true end
+  end)
+end
+
+function ModUpdate.flushCache()
+  if not cacheDirty then return true end
+  local ok, wrote = pcall(function()
+    local all = cacheTree()
+    return all ~= nil and writeCacheTree(all)
   end)
   return ok and wrote == true
 end
@@ -490,6 +598,45 @@ function ModUpdate.statusFor(installedVersion, releases)
     return "available", best
   end
   return "current", best
+end
+
+-- GitHub answers an unauthenticated address 60 times an hour, and says so in
+-- the body of the 403 (or a 429) that every later call gets.
+function ModUpdate.isRateLimited(err)
+  err = tostring(err or "")
+  return err:find("HTTP 429", 1, true) ~= nil
+    or err:lower():find("rate limit", 1, true) ~= nil
+end
+
+-- The repo itself is gone (or private).  Unlike every other failure this is an
+-- answer: whatever an old cache lists can no longer be downloaded.
+function ModUpdate.isGone(err)
+  return tostring(err or ""):find("HTTP 404", 1, true) ~= nil
+end
+
+-- No answer came back at all: offline, or something blocks the way.  The phone
+-- bridge has no reason to give and words it as a failed download.
+function ModUpdate.isUnreachable(err)
+  err = tostring(err or "")
+  return err:find("^fetch failed") ~= nil or err:find("^download failed for") ~= nil
+    or err:find("^empty response from") ~= nil
+end
+
+-- What a failed check should say to a player.  The second result is true when
+-- the reason is GitHub's or the connection's, so that it holds for every mod.
+function ModUpdate.describeFailure(err)
+  if ModUpdate.isRateLimited(err) then
+    return Strings("GitHub's hourly request limit is used up. Try again later."), true
+  end
+  if ModUpdate.isUnreachable(err) then
+    return Strings("GitHub could not be reached. Check your connection and try again."), true
+  end
+  if ModUpdate.isGone(err) then
+    return Strings("its GitHub repository was not found")
+  end
+  local code = tostring(err or ""):match("^HTTP (%d+)")
+  if code then return Strings("GitHub answered with error %s", code) end
+  return tostring(err or "release check failed")
 end
 
 -- ------- host I/O (HostShell's transport: curl, or the Android JNI bridge)
@@ -519,7 +666,7 @@ function ModUpdate.fetchReleases(repo, modId, opts)
   if not opts.force then
     local cached = ModUpdate.readCache(repo)
     if ModUpdate.cacheFresh(cached) and ModUpdate.cacheUsable(cached) then
-      return cached.releases, nil, { fromCache = true }
+      return zipsFor(cached.releases, modId), nil, { fromCache = true }
     end
   end
   local HostShell = require("src.core.HostShell")
@@ -527,15 +674,18 @@ function ModUpdate.fetchReleases(repo, modId, opts)
     -- Stale cache is better than nothing when offline
     local cached = ModUpdate.readCache(repo)
     if cached and cached.releases then
-      return cached.releases, nil, { fromCache = true, stale = true }
+      return zipsFor(cached.releases, modId), nil,
+        { fromCache = true, stale = true }
     end
     return nil, "no network transport on this platform"
   end
   local body, curlErr = apiFetch(ModUpdate.apiReleasesUrl(repo))
   if not body then
+    if ModUpdate.isGone(curlErr) then return nil, curlErr end
     local cached = ModUpdate.readCache(repo)
     if cached and cached.releases then
-      return cached.releases, nil, { fromCache = true, stale = true }
+      return zipsFor(cached.releases, modId), nil,
+        { fromCache = true, stale = true, err = curlErr }
     end
     return nil, curlErr
   end
@@ -552,6 +702,11 @@ end
 -- over src/net/Fetch.lua so a release check never stalls the render thread.
 --     local h = ModUpdate.beginFetchReleases(repo, modId, { force = true })
 --     local done, releases, err, meta = ModUpdate.pumpFetchReleases(h)
+-- meta.stale marks a list that could not be refreshed, with meta.err saying
+-- why.  Such a list can prove a newer release exists; it can never prove that
+-- none does, so a caller must not turn it into "up to date".
+-- opts: force (skip the 6h cache), cacheOnly (never touch the network),
+-- deferWrite (see writeCache), maxSeconds (transfer ceiling).
 function ModUpdate.beginFetchReleases(repo, modId, opts)
   opts = opts or {}
   local h = { repo = repo, modId = modId, opts = opts, stage = "start" }
@@ -561,12 +716,21 @@ function ModUpdate.beginFetchReleases(repo, modId, opts)
   return h
 end
 
-local function staleReleases(repo)
+local function staleReleases(repo, modId, err)
   local cached = ModUpdate.readCache(repo)
   if cached and cached.releases then
-    return cached.releases, nil, { fromCache = true, stale = true }
+    return zipsFor(cached.releases, modId), nil,
+      { fromCache = true, stale = true, err = err }
   end
   return nil
+end
+
+-- Drop a check nobody will read.  The worker's transfer still runs out, but
+-- its result has nowhere to land.
+function ModUpdate.cancelFetchReleases(h)
+  if not h or h.stage == "done" then return end
+  if h.job then require("src.net.Fetch").release(h.job) end
+  h.job, h.stage, h.err = nil, "done", "cancelled"
 end
 
 -- Returns done, releases, err, meta.
@@ -579,14 +743,21 @@ function ModUpdate.pumpFetchReleases(h)
     if not h.opts.force then
       local cached = ModUpdate.readCache(h.repo)
       if ModUpdate.cacheFresh(cached) and ModUpdate.cacheUsable(cached) then
-        h.releases, h.meta = cached.releases, { fromCache = true }
+        h.releases, h.meta = zipsFor(cached.releases, h.modId), { fromCache = true }
         h.stage = "done"
         return true, h.releases, nil, h.meta
       end
     end
+    if h.opts.cacheOnly then
+      h.stage = "done"
+      h.releases, h.err, h.meta = staleReleases(h.repo, h.modId, h.opts.cacheOnly)
+      if not h.releases then h.err = h.opts.cacheOnly end
+      return true, h.releases, h.err, h.meta
+    end
     h.job = Fetch.get(ModUpdate.apiReleasesUrl(h.repo), {
       userAgent = "gen1recomp-mod-updater",
       accept = "application/vnd.github+json",
+      maxSeconds = h.opts.maxSeconds,
     })
     h.stage = "fetching"
     return false
@@ -600,7 +771,7 @@ function ModUpdate.pumpFetchReleases(h)
   if st.status == "ok" and st.body then
     local list, parseErr = ModUpdate.parseReleases(st.body, h.modId)
     if list then
-      ModUpdate.writeCache(h.repo, list)
+      ModUpdate.writeCache(h.repo, list, h.opts.deferWrite)
       h.releases, h.meta = list, { fromCache = false }
       return true, list, nil, h.meta
     end
@@ -609,7 +780,14 @@ function ModUpdate.pumpFetchReleases(h)
   end
 
   -- Offline or a failed call: stale cache beats an empty list.
-  local rel, _, meta = staleReleases(h.repo)
+  local rel, meta, _
+  if ModUpdate.isGone(st.err) then
+    forgetCache(h.repo)
+    if not h.opts.deferWrite then ModUpdate.flushCache() end
+  else
+    rel, _, meta = staleReleases(h.repo, h.modId,
+      st.err or "release check failed")
+  end
   if rel then
     h.releases, h.meta = rel, meta
     return true, rel, nil, meta

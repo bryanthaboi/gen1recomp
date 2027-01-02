@@ -2644,9 +2644,11 @@ local RESORT_DEBOUNCE = 0.25
 -- True when the cached order is still good.  `rev` is only part of the key
 -- for a stats-dependent sort: Name order does not depend on release data, so
 -- a stats arrival used to invalidate a sort whose result could not change.
-local function sortCacheOk(cache, src, key, rev, pending)
+-- `hold` keeps the order for as long as results are pending: nobody pressed
+-- anything to start an automatic check, so nothing may move until it is over.
+local function sortCacheOk(cache, src, key, rev, pending, hold)
   if not (cache and cache.src == src and cache.key == key) then return false end
-  if cache.rev == rev then return true end
+  if cache.rev == rev or (pending and hold) then return true end
   return pending and (Kit.time - (cache.at or 0)) < RESORT_DEBOUNCE
 end
 
@@ -3283,7 +3285,8 @@ local function buildModsPanel(imp, x, y, w, availH, m)
   local rev = statsSort and (imp._modUpdateRev or 0) or 0
   local cache = imp._modSortCache
   if cache and cache.n == #mods
-      and sortCacheOk(cache, mods, sortKey, rev, imp._modInfoFetch ~= nil) then
+      and sortCacheOk(cache, mods, sortKey, rev, imp._modInfoFetch ~= nil,
+        imp._modInfoFetch and imp._modInfoFetch.auto) then
     mods = cache.list
   else
     local scratch = imp._modSortScratch or {}

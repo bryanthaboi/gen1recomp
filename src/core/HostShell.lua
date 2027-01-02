@@ -693,6 +693,20 @@ function HostShell.httpDownload(url, absPath, userAgent, accept, maxTime, etagPa
   return nil, "download failed for " .. url
 end
 
+-- Several fetch workers run at once, each with its own copy of this module, so
+-- the bridge's hand-off file needs a name no other one is using.  With a single
+-- shared name two overlapping GETs read each other's reply: one mod's release
+-- list arrived, and was cached, as another's.  The address of a table this
+-- state keeps alive is unique among the states of one process.
+local fetchTag = {}
+local fetchTagText = tostring(fetchTag):gsub("[^%w]", "")
+local fetchSeq = 0
+
+local function fetchTempName()
+  fetchSeq = fetchSeq + 1
+  return ("http_fetch_%s_%d.tmp"):format(fetchTagText, fetchSeq)
+end
+
 -- GET returning the body. curl streams it through a pipe; the native bridge
 -- can only write a file, so there we fetch into the save directory and read
 -- it back.
@@ -733,10 +747,13 @@ function HostShell.httpGet(url, userAgent, accept, maxTime)
   if not dirOk or not saveDir or saveDir == "" then
     return nil, "no save directory"
   end
-  local name = "http_fetch.tmp"
+  local name = fetchTempName()
   pcall(love.filesystem.remove, name)
   local ok, err = HostShell.httpDownload(url, saveDir .. "/" .. name, userAgent, accept)
-  if not ok then return nil, err end
+  if not ok then
+    pcall(love.filesystem.remove, name)
+    return nil, err
+  end
   local readOk, body = pcall(love.filesystem.read, name)
   pcall(love.filesystem.remove, name)
   if not readOk or type(body) ~= "string" or body == "" then
