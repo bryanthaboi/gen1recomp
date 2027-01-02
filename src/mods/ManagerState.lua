@@ -899,8 +899,9 @@ function ManagerState:findProfile(name)
 end
 
 function ManagerState:matchesProfile(p)
+  local scope = self:enableScope()
   for _, m in ipairs(self.status.available or {}) do
-    local want = p.enabled[m.id] ~= false
+    local want = ModProfile.wants(p, m.id, scope)
     if (m.enabled and true or false) ~= want then return false end
   end
   -- the per-game answers count too, or a profile that only differs on Gold
@@ -920,9 +921,10 @@ function ManagerState:applyProfile(p)
   end
   local mods = self:manifestMap()
   local set = self:enabledSet()
+  local scope = self:enableScope()
   local combined = {}
   for _, m in ipairs(self.status.available or {}) do
-    local want = p.enabled[m.id] ~= false
+    local want = ModProfile.wants(p, m.id, scope)
     local cur = set[m.id] and true or false
     if cur ~= want then
       local r = ManagerState.resolveToggle(mods, m.id, want, set)

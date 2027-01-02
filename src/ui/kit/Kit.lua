@@ -444,6 +444,13 @@ function Kit.focusable(id, x, y, w, h)
   return Kit._ringShown and Kit.focusId == id
 end
 
+-- Forget the controls registered so far this frame.  Whatever draws next is
+-- on top of all of them, and the ring must not reach what it covers.
+function Kit.resetNav()
+  Kit._navN = 0
+  for k in pairs(Kit._navSeen) do Kit._navSeen[k] = nil end
+end
+
 function Kit.navigate(dir)
   Kit._navQueue = dir
   Kit._ringShown = true

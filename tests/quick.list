@@ -114,6 +114,7 @@ tests/engine/faithful_res.lua
 tests/engine/falling_objects_delta_bug2428.lua
 tests/engine/fanfare_music_hold.lua
 tests/engine/fast_forward_rate_bug2471.lua
+tests/engine/fetch_leftovers.lua
 tests/engine/field_move_submenu_bug2273.lua
 tests/engine/file_browser_desktop_test.lua
 tests/engine/firered_house_wall_warp_bug2297.lua
@@ -508,6 +509,7 @@ tests/engine/launcher_game_hotkeys_3118.lua
 tests/engine/launcher_game_popup_fill_bug1874.lua
 tests/engine/launcher_gba_cart.lua
 tests/engine/launcher_gold_touch_rows.lua
+tests/engine/launcher_input_shield.lua
 tests/engine/launcher_mod_downloads.lua
 tests/engine/launcher_mod_scope_dropdown.lua
 tests/engine/launcher_modal_focus_input_test.lua
@@ -520,7 +522,9 @@ tests/engine/launcher_one_column_reach_bug852.lua
 tests/engine/launcher_osk_touch_bug1861.lua
 tests/engine/launcher_patch_notes.lua
 tests/engine/launcher_pinned_footer_3113.lua
+tests/engine/launcher_profiles_and_deps.lua
 tests/engine/launcher_return_pointer_bug2079.lua
+tests/engine/launcher_rom_import_recovery.lua
 tests/engine/launcher_scroll_test.lua
 tests/engine/launcher_secret_emerald_test.lua
 tests/engine/launcher_settings_persist_2740.lua

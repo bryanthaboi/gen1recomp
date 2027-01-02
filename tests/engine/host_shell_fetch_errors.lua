@@ -115,6 +115,15 @@ local ok2, dlErr2 = HostShell.httpDownload(URL, "/tmp/gen1recomp-test.bin",
   "gen1recomp", nil, 10)
 check(ok2 == true, "a 200 download succeeds: " .. tostring(dlErr2))
 
+-- the status comes with the headers, so it says nothing about the body
+stubPopen("curl: (28) Operation timed out after 90000 milliseconds with 100 out of 900 bytes received"
+  .. MARK .. "200")
+local ok3, dlErr3 = HostShell.httpDownload(URL, "/tmp/gen1recomp-test.bin",
+  "gen1recomp", nil, 10)
+check(ok3 == nil, "a 200 that was cut off halfway is not a download")
+check(tostring(dlErr3):find("timed out", 1, true) ~= nil,
+  "and says why: " .. tostring(dlErr3))
+
 restorePopen()
 
 -- ---------------------------------------------------------------- pclose

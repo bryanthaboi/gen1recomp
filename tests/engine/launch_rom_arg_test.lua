@@ -41,7 +41,7 @@ local function launchScenario(opts)
     rec.booted[#rec.booted + 1] = { version = version, cart = cartId }
   end
   env.LaunchOptions = {
-    selectSlot = function(version, slot) rec.slots[#rec.slots + 1] = { version, slot } end,
+    selectSlot = function(version, slot, cart) rec.slots[#rec.slots + 1] = { version, slot, cart } end,
   }
   local prelaunch = { new = function(o) rec.prelaunchVersion = o.version return nil end }
   local window = { observe = function() end, flush = function() end }
@@ -50,6 +50,9 @@ local function launchScenario(opts)
       return { isReady = function(version) return ready[version] == true end }
     end
     if name == "src.core.Prelaunch" then return prelaunch end
+    if name == "src.carts.CartStore" then
+      return { get = function(id) return id == "kanto_plus" and { base = "red" } or nil end }
+    end
     if name == "src.import.LauncherWindow" then return window end
     error("unexpected module " .. name)
   end
@@ -145,6 +148,25 @@ do
   local imp = launchImporter("blue")
   imp:startData("not a rom", "blue.gb")
   eq(imp.errorVersion, "blue", "a ROM that fails to import shows its error on the --game tab")
+end
+
+-- --slot beside --cart means the cart's own save, not the base game's
+do
+  local start, rec = launchScenario({ ready = { red = true } })
+  start({ game = "red", cartSpecified = true, cart = "kanto_plus", slot = "2" })
+  eq(rec.booted[1] and rec.booted[1].cart, "kanto_plus", "--cart boots the cart")
+  eq(rec.slots[1] and rec.slots[1][3], "kanto_plus", "and --slot is looked up in it")
+
+  local SaveData = require("src.core.SaveData")
+  SaveData.createSlot("red"); SaveData.createSlot("red")
+  SaveData.setActiveSlot("red", "slot1")
+  SaveData.createCartSlot("kanto_plus"); SaveData.createCartSlot("kanto_plus")
+  SaveData.setActiveCartSlot("kanto_plus", "slot1")
+  eq(LaunchOptions.selectSlot("red", "2", "kanto_plus"), "slot2", "a cart's second slot is found")
+  eq(SaveData.activeCartSlot("kanto_plus"), "slot2", "and picked")
+  eq(SaveData.activeSlot("red"), "slot1", "leaving Red's own alone")
+  eq(LaunchOptions.selectSlot("red", "2"), "slot2", "without a cart it is Red's")
+  eq(SaveData.activeSlot("red"), "slot2", "as before")
 end
 
 T.finish("launch --rom argument")

@@ -44,6 +44,7 @@ love.thread = {
   end,
 }
 local popens = 0
+local realPopen = io.popen
 io.popen = function()
   popens = popens + 1
   return { read = function() return "" end, close = function() return true end }
@@ -100,6 +101,25 @@ for _, case in ipairs(CASES) do
   queue[1] = { id = started[1] and started[1].id, output = "/home/p/late.bin" }
   imp:_pumpHostPick()
   eq(imp.got[1], nil, label .. ": a late answer is ignored")
+end
+
+for _, case in ipairs(CASES) do
+  local label, open = case[1], case[2]
+  local imp = importer()
+  open(imp)
+  queue[1] = { id = started[1] and started[1].id, output = HostPicker.CLOSED .. "\n" }
+  imp:_pumpHostPick()
+  eq(imp._hostPick, nil, label .. ": closing the dialog ends the pick")
+  eq(imp.got[1], nil, label .. ": and imports nothing")
+  eq(opened, nil, label .. ": and opens no second browser")
+end
+
+-- what the shell makes of each way a dialog can end
+for _, case in ipairs({ { "echo /r/x", "/r/x", "a pick" }, { "false", HostPicker.CLOSED, "a closed dialog" },
+    { "no-such-dialog-tool 2>/dev/null", "", "a missing tool" } }) do
+  local pipe = realPopen(case[1] .. HostPicker.LINUX_CLOSED)
+  eq((pipe:read("*a"):gsub("%s+$", "")), case[2], case[3] .. " is told apart")
+  pipe:close()
 end
 
 local imp = importer()

@@ -30,6 +30,7 @@ local FileBrowser = {
   selectedIdx = 1,
   page = 1,
   perPage = 8,
+  MAX_ROWS = 8,
   onSelect = nil,
   onCancel = nil,
   shortcutIdx = 1,
@@ -452,14 +453,33 @@ function FileBrowser.keypressed(key)
     return FileBrowser.gamepadpressed("dpleft")
   elseif key == "right" then
     return FileBrowser.gamepadpressed("dpright")
-  elseif key == "return" then
+  elseif key == "pageup" then
+    return FileBrowser.gamepadpressed("leftshoulder")
+  elseif key == "pagedown" then
+    return FileBrowser.gamepadpressed("rightshoulder")
+  elseif key == "return" or key == "kpenter" or key == "space" then
     return FileBrowser.gamepadpressed("a")
   elseif key == "backspace" then
     return FileBrowser.gamepadpressed("b")
   end
-  return false
+  -- it covers the whole window, so no key may reach the launcher underneath
+  return true
 end
 
+local function openEntry(entry)
+  return function()
+    if not FileBrowser.active then return end
+    if entry.isDir then
+      FileBrowser.setDirectory(entry.path)
+    else
+      FileBrowser.close(entry.path)
+    end
+  end
+end
+
+-- Returns what a click on a row asked for, as a function to call once the
+-- frame is done: opening a file can read and hash a whole ROM, and changing
+-- folder swaps the very list being drawn.
 function FileBrowser.draw(m)
   if not FileBrowser.active then return end
 
@@ -469,7 +489,7 @@ function FileBrowser.draw(m)
   local H = (m and m.H) or (love.graphics and love.graphics.getHeight()) or 480
 
   Theme.fill(0, 0, W, H, PAL.bg, 0.94)
-  Kit.blockClicks = true
+  local clicked
 
   local pad = math.floor(14 * s)
   local modalW = math.floor(math.min(560 * s, W - 20 * s))
@@ -501,13 +521,29 @@ function FileBrowser.draw(m)
       PAL.red, 2) + math.floor(6 * s)
   end
 
-  -- File / Directory List
+  -- File / Directory List.  A short window gets fewer rows a page, so the
+  -- buttons under the list always have their room.
   local total = #FileBrowser.entries
-  local perPage = FileBrowser.perPage
-  local startIdx = (FileBrowser.page - 1) * perPage + 1
-  local endIdx = math.min(total, startIdx + perPage - 1)
   local rowH = math.floor(26 * s)
   local rowGap = math.floor(3 * s)
+  local bottomY = py + modalH - pad - math.floor(18 * s)
+  local btnH = math.max(Kit.tapMin(), math.floor(30 * s))
+  local btnY = bottomY - btnH - math.floor(6 * s)
+  local listH = btnY - math.floor(6 * s) - cy
+  local perPage = math.max(1, math.min(FileBrowser.MAX_ROWS,
+    math.floor((listH + rowGap) / (rowH + rowGap))))
+  if perPage ~= FileBrowser.perPage then
+    FileBrowser.perPage = perPage
+    FileBrowser.page = math.floor((FileBrowser.selectedIdx - 1) / perPage) + 1
+  end
+  local pages = math.max(1, math.ceil(total / perPage))
+  local page = Kit.wheelPage(px, py, modalW, modalH, FileBrowser.page, total, perPage)
+  if page ~= FileBrowser.page then
+    FileBrowser.page = page
+    FileBrowser.selectedIdx = math.min(total, (page - 1) * perPage + 1)
+  end
+  local startIdx = (FileBrowser.page - 1) * perPage + 1
+  local endIdx = math.min(total, startIdx + perPage - 1)
 
   if total == 0 then
     Theme.fillRounded(px + pad, cy, modalW - 2 * pad, rowH * 4, PAL.bg, 1)
@@ -522,11 +558,7 @@ function FileBrowser.draw(m)
 
       if Kit.press(rx, cy, rw, rowH) then
         FileBrowser.selectedIdx = i
-        if entry.isDir then
-          FileBrowser.setDirectory(entry.path)
-        else
-          FileBrowser.close(entry.path)
-        end
+        clicked = openEntry(entry)
       end
 
       if isSel then
@@ -545,15 +577,34 @@ function FileBrowser.draw(m)
     end
   end
 
+  -- The same moves the pad has, for a mouse or a finger
+  local btnGap = math.floor(6 * s)
+  local btnW = math.floor((modalW - 2 * pad - 4 * btnGap) / 5)
+  local buttons = {
+    { "Up", "b", not isRootPath(FileBrowser.currentDir) },
+    { "Prev", "leftshoulder", FileBrowser.page > 1 },
+    { "Next", "rightshoulder", FileBrowser.page < pages },
+    { "Places", "x", #shortcuts() > 0 },
+    { "Cancel", "back", true },
+  }
+  for i, b in ipairs(buttons) do
+    if Kit.button(px + pad + (i - 1) * (btnW + btnGap), btnY, btnW, btnH, b[1],
+        { kind = "ghost", font = "small", enabled = b[3] }) then
+      if b[2] == "back" then
+        clicked = function() FileBrowser.close(nil) end
+      else
+        FileBrowser.gamepadpressed(b[2])
+      end
+    end
+  end
+
   -- Pager info & Controls guide
-  local bottomY = py + modalH - pad - math.floor(18 * s)
-  local pageInfo = string.format("Page %d of %d (%d items)", FileBrowser.page, math.max(1, math.ceil(total / perPage)), total)
+  local pageInfo = string.format("Page %d of %d (%d items)", FileBrowser.page, pages, total)
   Kit.text("micro", pageInfo, px + pad, bottomY, PAL.muted)
 
   local guide = "A: Open/Select  B: Parent  X: Shortcut  Start: Confirm  Select: Cancel"
   Kit.textRight("micro", guide, px + modalW - pad, bottomY, PAL.muted)
-
-  Kit.blockClicks = false
+  return clicked
 end
 
 return FileBrowser

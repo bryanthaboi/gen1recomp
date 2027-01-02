@@ -482,6 +482,11 @@ local function commandOutput(command)
   return result ~= "" and result or nil
 end
 
+-- commandOutput for a file dialog: path, answered (see HostPicker.answer).
+local function dialogOutput(command)
+  return HostPicker.answer(commandOutput(command))
+end
+
 local function pfs()
   return require("src.core.SaveData").persistenceFs(love.filesystem)
 end
@@ -1855,24 +1860,23 @@ end
 
 local function firstOutput(commands)
   for _, command in ipairs(commands) do
-    local path = commandOutput(command)
-    if path then return path end
+    local path, answered = dialogOutput(command)
+    if path or answered then return path, answered end
   end
-  return nil
+  return nil, false
 end
 
 local function linuxPickCommands(prompt, label, globs)
-  if not label then
-    return {
-      ([[zenity --file-selection --title="%s" 2>/dev/null]]):format(prompt),
-      [[kdialog --getopenfilename "$HOME" 2>/dev/null]],
-    }
+  local zenity, kdialog
+  if label then
+    zenity = ([[zenity --file-selection --title="%s" --file-filter="%s | %s" 2>/dev/null]])
+      :format(prompt, label, globs)
+    kdialog = ([[kdialog --getopenfilename "$HOME" "%s|%s" 2>/dev/null]]):format(globs, label)
+  else
+    zenity = ([[zenity --file-selection --title="%s" 2>/dev/null]]):format(prompt)
+    kdialog = [[kdialog --getopenfilename "$HOME" 2>/dev/null]]
   end
-  return {
-    ([[zenity --file-selection --title="%s" --file-filter="%s | %s" 2>/dev/null]])
-      :format(prompt, label, globs),
-    ([[kdialog --getopenfilename "$HOME" "%s|%s" 2>/dev/null]]):format(globs, label),
-  }
+  return { zenity .. HostPicker.LINUX_CLOSED, kdialog .. HostPicker.LINUX_CLOSED }
 end
 
 local function romPickCommands(promptName)
@@ -1916,9 +1920,9 @@ local function chooseRom(promptName)
     semis[#semis + 1] = "*." .. ext
   end
   if platform == "OS X" then
-    return commandOutput(
-      ([[osascript -e 'POSIX path of (choose file with prompt "%s" of type {%s})' 2>/dev/null]])
-        :format(prompt, table.concat(quoted, ", ")))
+    return dialogOutput(
+      HostPicker.macChooseFile(([[with prompt "%s" of type {%s}]])
+        :format(prompt, table.concat(quoted, ", "))))
   elseif platform == "Windows" then
     local script = table.concat({
       HostPicker.WIN_OPEN_DIALOG,
@@ -1934,9 +1938,9 @@ local function chooseRom(promptName)
       "$t=Join-Path $env:TEMP 'pokeport_rom_pick.gb';",
       "Copy-Item -LiteralPath $d.FileName -Destination $t -Force;",
       "[Console]::OutputEncoding=[Text.Encoding]::UTF8;",
-      "[Console]::Write($t)}",
+      "[Console]::Write($t)" .. HostPicker.WIN_CLOSED,
     })
-    return commandOutput(
+    return dialogOutput(
       'powershell -NoProfile -STA -Command "' .. script .. '"')
   elseif platform == "Linux" then
     return firstOutput(romPickCommands(promptName))
@@ -1955,9 +1959,9 @@ local function chooseImporterFile(promptName, exts)
     semis[#semis + 1] = "*." .. ext
   end
   if platform == "OS X" then
-    return commandOutput(
-      ([[osascript -e 'POSIX path of (choose file with prompt "%s" of type {%s})' 2>/dev/null]])
-        :format(prompt, table.concat(quoted, ", ")))
+    return dialogOutput(
+      HostPicker.macChooseFile(([[with prompt "%s" of type {%s}]])
+        :format(prompt, table.concat(quoted, ", "))))
   elseif platform == "Windows" then
     local script = table.concat({
       HostPicker.WIN_OPEN_DIALOG,
@@ -1966,9 +1970,9 @@ local function chooseImporterFile(promptName, exts)
         .. table.concat(semis, ";") .. "|All files (*.*)|*.*';",
       HostPicker.WIN_SHOW,
       "[Console]::OutputEncoding=[Text.Encoding]::UTF8;",
-      "[Console]::Write($d.FileName)}",
+      "[Console]::Write($d.FileName)" .. HostPicker.WIN_CLOSED,
     })
-    return commandOutput(
+    return dialogOutput(
       'powershell -NoProfile -STA -Command "' .. script .. '"')
   elseif platform == "Linux" then
     return firstOutput(importerPickCommands(promptName, exts))
@@ -1981,8 +1985,7 @@ local function zipPickCommands()
   local platform = love.system.getOS()
   if platform == "OS X" then
     return {
-      ([[osascript -e 'POSIX path of (choose file with prompt "%s" of type {"zip"})' 2>/dev/null]])
-        :format(prompt) }
+      HostPicker.macChooseFile(([[with prompt "%s" of type {"zip"}]]):format(prompt)) }
   elseif platform == "Windows" then
     local script = table.concat({
       HostPicker.WIN_OPEN_DIALOG,
@@ -2001,11 +2004,7 @@ local function zipPickCommands()
     })
     return { 'powershell -NoProfile -STA -Command "' .. script .. '"' }
   elseif platform == "Linux" then
-    return {
-      ([[zenity --file-selection --title="%s" --file-filter="Mod archive | *.zip" 2>/dev/null]])
-        :format(prompt),
-      [[kdialog --getopenfilename "$HOME" "*.zip|Mod archive" 2>/dev/null]],
-    }
+    return linuxPickCommands(prompt, "Mod archive", "*.zip")
   end
   return nil
 end
@@ -2050,14 +2049,13 @@ local function chooseSav()
   local prompt = shellSafe(Strings("Choose a save file"))
   local platform = love.system.getOS()
   if platform == "OS X" then
-    return commandOutput(
-      ([[osascript -e 'POSIX path of (choose file with prompt "%s" of type {"sav", "srm", "lua"})' 2>/dev/null]])
-        :format(prompt))
+    return dialogOutput(
+      HostPicker.macChooseFile(([[with prompt "%s" of type {"sav", "srm", "lua"}]]):format(prompt)))
   elseif platform == "Windows" then
     local script = table.concat({
       HostPicker.WIN_OPEN_DIALOG,
       "$d.Title='" .. prompt .. "';",
-      "$d.Filter='Save file (*.sav;*.lua)|*.sav;*.lua|All files (*.*)|*.*';",
+      "$d.Filter='Save file (*.sav;*.srm;*.lua)|*.sav;*.srm;*.lua|All files (*.*)|*.*';",
       -- copy the pick to a plain-ASCII temp name: io.open on Windows
       -- needs ANSI bytes, so a non-ASCII path (Pokémon -> Pok\x82mon)
       -- could never have been opened (#325, #665)
@@ -2065,9 +2063,9 @@ local function chooseSav()
       "$t=Join-Path $env:TEMP 'pokeport_sav_pick.sav';",
       "Copy-Item -LiteralPath $d.FileName -Destination $t -Force;",
       "[Console]::OutputEncoding=[Text.Encoding]::UTF8;",
-      "[Console]::Write($t)}",
+      "[Console]::Write($t)" .. HostPicker.WIN_CLOSED,
     })
-    return commandOutput(
+    return dialogOutput(
       'powershell -NoProfile -STA -Command "' .. script .. '"')
   elseif platform == "Linux" then
     return firstOutput(savPickCommands())
@@ -2734,8 +2732,12 @@ function RomImporter:setError(message, version)
   self.workState = "error"
   local launchRom = self._launchRom
   self._launchRom = nil
+  -- The tab on screen comes before the last game a picker was opened for: a
+  -- file dropped on Blue has to be turned down on Blue.
   self.errorVersion = version or self.importing
-    or (launchRom and launchRom.version) or self.chooseVersion or "red"
+    or (launchRom and launchRom.version) or self._reimportRunning
+    or (GameVersion.VERSIONS[self.tab] and self.tab)
+    or self.chooseVersion or "red"
   self.importing = nil
   self.notice = nil
   self.status = "That ROM could not be imported"
@@ -2881,6 +2883,9 @@ function RomImporter:startData(data, displayName, sourcePath)
   -- Clear this version's previous cache from both homes before anything
   -- writes.  Stays on the main thread so delete-then-fill-then-mark keeps one
   -- owner; the prefix is restored at once because the worker sets its own.
+  -- From here the old import is gone whether or not the new one works out.
+  if self.ready then self.ready[version] = false end
+  if self._reimportFrom then self._reimportFrom[version] = nil end
   local CacheFs = require("src.import.CacheFs")
   local prefix = info.cachePrefix
   local savedPrefix = CacheFs.prefix
@@ -3383,10 +3388,10 @@ function RomImporter:filedropped(file)
     end
     return
   end
-  -- A dropped .sav is a battery save: import it to a new slot for the active
+  -- A dropped .sav or .srm is a battery save: import it to a new slot for the active
   -- game tab (see _savedropTarget for the tab-selection rule).  It never steals
   -- .gb/.zip routing above.
-  if name:lower():match("%.sav$")
+  if name:lower():match("%.sav$") or name:lower():match("%.srm$")
       or (name:lower():match("%.lua$") and GameVersion.VERSIONS[self.tab]) then
     self:_importSave(self:_savedropTarget(), file)
     return
@@ -3407,6 +3412,10 @@ function RomImporter:filedropped(file)
     return
   end
   self:startData(data, file:getFilename(), file:getFilename())
+  -- MODS, SKINS and the rest have nowhere to show why a ROM was turned down.
+  if self.workState == "error" and self.tab ~= self.errorVersion then
+    self:_switchTab(self.errorVersion)
+  end
 end
 
 function RomImporter:_importBoxFile(source)
@@ -3472,7 +3481,7 @@ function RomImporter:chooseBoxImport()
       nil, picked) then
     return
   end
-  picked(chooseImporterFile("Pokémon Box save", { "gci", "sav" }))
+  HostPicker.finish(picked, chooseImporterFile("Pokémon Box save", { "gci", "sav" }))
 end
 
 -- Install a mod .zip from a picker path or a dropped file, then surface the
@@ -3625,7 +3634,7 @@ function RomImporter:chooseMod()
       end, picked) then
     return
   end
-  picked(chooseZip())
+  HostPicker.finish(picked, chooseZip())
 end
 
 function RomImporter:_startLinuxPick(commands, show, picked)
@@ -3678,8 +3687,7 @@ function RomImporter:_pumpHostPick()
   if job.picked then
     if job.clear then job.clear() end
     self:_resyncPointerAfterDialog()
-    output = trim(output)
-    job.picked(output ~= "" and output or nil)
+    HostPicker.finish(job.picked, HostPicker.answer(output))
     return
   end
   if job.kind == "cart" then
@@ -4068,7 +4076,7 @@ function RomImporter:chooseRequiredImport(modId, importId)
       end, picked) then
     return
   end
-  picked(chooseRequiredFile(spec))
+  HostPicker.finish(picked, chooseRequiredFile(spec))
 end
 
 -- Which game a dropped .sav imports into: a .sav has no version signature of
@@ -4225,7 +4233,7 @@ function RomImporter:chooseSaveImport(version)
       end, picked) then
     return
   end
-  picked(chooseSav())
+  HostPicker.finish(picked, chooseSav())
 end
 
 -- "Export save" button: write the active slot back out to a raw .sav in the save
@@ -4422,7 +4430,7 @@ function RomImporter:choose(version)
       end, function(path) self:_romPicked(path) end) then
     return
   end
-  self:_romPicked(chooseRom(displayName))
+  HostPicker.finish(function(path) self:_romPicked(path) end, chooseRom(displayName))
 end
 
 function RomImporter:_romPicked(path)
@@ -4548,6 +4556,7 @@ function RomImporter:update(dt)
     if changed then self._headerChrome = nil end
   end
   self.pulse = self.pulse + dt
+  self:_expireDeleteArm()
   if self._importerJob then self:_stepImporter() end
   if not Transition.armed then
     self._motionFrames = (self._motionFrames or 0) + 1
@@ -4588,6 +4597,7 @@ function RomImporter:update(dt)
   self:_pumpOnline(dt)
   self:_pumpModCheck()
   self:_pumpModInstall()
+  self:_pumpDepPulls()
   self:_pumpCartInstall()
   self:_pumpCartFill()
   self:_pumpIdSync()
@@ -5124,6 +5134,65 @@ function RomImporter:_updatePadCursor(dt)
   end
 end
 
+-- The loader covers the window and has one control at most, so keys and pad
+-- buttons stop here while it is up; the view does the same for clicks.
+function RomImporter:_loaderUp()
+  return self._busy ~= nil or self.workState == "working"
+end
+
+function RomImporter:_cancelBusy()
+  if self.workState == "working" then return end
+  local cancel = self._busy and self._busy.cancel
+  if cancel then cancel() end
+end
+
+do
+-- Popups that own nothing: closing one is forgetting it, which is all their
+-- own Close button does.
+local PLAIN_POPUPS = {}
+for _, key in ipairs({ "_modReleaseNotes", "_appPatchNotes", "_idSyncResult",
+    "_modVersions", "_modDepResolver", "_modImports", "_singleProfileActions",
+    "_profilesPopup", "_modHeaderActionsPopup", "_sortPopup", "_gamePopup",
+    "_cartPopup", "_modScopePopup", "_filterPopup", "_indexManage",
+    "_skinActions", "_findEntry", "_gameManage", "_saveExport",
+    "_savePicker" }) do
+  PLAIN_POPUPS[key] = true
+end
+local ONLINE_POPUPS = { _pinModal = "pinClose", _pcPicker = "pcClose",
+  _invitePicker = "invitePickerClose", _tradeModal = "tradeModalClose" }
+local TEXT_PROMPTS = { _indexPrompt = true, _rename = true,
+  _profileRenamePrompt = true, _profileSavePrompt = true, _settingsText = true }
+
+-- Escape, and B on a pad: close the popup on top.  True when there was one.
+function RomImporter:_dismissPopup()
+  local key = require("src.import.LauncherView").modalKey(self)
+  if not key then return false end
+  if PLAIN_POPUPS[key] then
+    self[key] = nil
+    if key == "_cartPopup" then self._cartNotice = nil end
+  elseif TEXT_PROMPTS[key] then
+    self[key] = nil
+    self:_disarmTextInput()
+  elseif key == "_modConfirm" then
+    self._modConfirm, self._modVersions = nil, nil
+  elseif key == "_findDetails" then
+    self._findDetails = nil
+    self:_cancelFindDetails()
+  elseif key == "_settings" then
+    if self._settings.confirm then self._settings.confirm = nil
+    else self:_closeSettings() end
+  elseif key == "_syncModal" then self:_closeSync()
+  elseif key == "_cartSave" then self:_cancelCartSave()
+  elseif key == "_bugModal" then self:_closeBugPanel()
+  elseif key == "_boxPrompt" then require("src.import.BoxPrompt").close(self, false)
+  elseif key == "_boxPopup" then require("src.import.BoxUI").close(self)
+  elseif ONLINE_POPUPS[key] then
+    require("src.import.OnlinePanel")[ONLINE_POPUPS[key]](self)
+  end
+  return true
+end
+end
+
 function RomImporter:gamepadpressed(_, button)
   if Transition.active() then return end
   if self._hostPick then
@@ -5139,6 +5208,20 @@ function RomImporter:gamepadpressed(_, button)
     if Kit.FileBrowser and Kit.FileBrowser.active then
       if Kit.FileBrowser.gamepadpressed(action) then return end
     end
+  end
+  if self:_loaderUp() then
+    local pointer = self._padCursorActive or self.isNX
+    if action == "b" then self:_cancelBusy()
+    elseif action == "a" and pointer and self._flex then
+      require("src.import.LauncherView").clickAt(self,
+        self._padCursor.x, self._padCursor.y)
+    elseif action == "a" and okKit and Kit.focusId == "loader:cancel" then
+      Kit.activateFocused()
+    elseif pointer and (button == "dpup" or button == "dpdown"
+        or button == "dpleft" or button == "dpright") then
+      self._padDir[button] = true
+    end
+    return
   end
   if self._secretPopup then
     if action == "a" or action == "start" then self:_confirmSecret() end
@@ -5208,7 +5291,7 @@ function RomImporter:gamepadpressed(_, button)
           text = self._profileRenamePrompt.text or "",
           title = "Rename profile",
           onDone = function(newText, confirmed)
-            if confirmed and self._profileRenamePrompt then self._profileRenamePrompt.text = newText end
+            if confirmed then self:_setPromptText(self._profileRenamePrompt, newText) end
           end
         })
         return
@@ -5217,7 +5300,7 @@ function RomImporter:gamepadpressed(_, button)
           text = self._profileSavePrompt.text or "",
           title = "Save mod profile",
           onDone = function(newText, confirmed)
-            if confirmed and self._profileSavePrompt then self._profileSavePrompt.text = newText end
+            if confirmed then self:_setPromptText(self._profileSavePrompt, newText) end
           end
         })
         return
@@ -5227,6 +5310,24 @@ function RomImporter:gamepadpressed(_, button)
           title = (self._settingsText.row and self._settingsText.row.label) or "Edit Text",
           onDone = function(newText, confirmed)
             if confirmed and self._settingsText then self._settingsText.text = newText end
+          end
+        })
+        return
+      elseif self._cartSave then
+        Kit.VirtualKeyboard.open({
+          text = self._cartSave.text or "",
+          title = "Save as cart",
+          onDone = function(newText, confirmed)
+            if confirmed and self._cartSave then self:_setCartTitle(newText) end
+          end
+        })
+        return
+      elseif self.tab == "skins" then
+        Kit.VirtualKeyboard.open({
+          text = self.skinUrl or "",
+          title = "Skin link",
+          onDone = function(newText, confirmed)
+            if confirmed then self:_setSkinUrl(newText) end
           end
         })
         return
@@ -5287,7 +5388,8 @@ function RomImporter:gamepadpressed(_, button)
 
   -- Start button: Play / Choose ROM
   if button == "start" then
-    if self.workState == "working" then return end
+    -- a popup covers the game it would start
+    if require("src.import.LauncherView").modalKey(self) ~= nil then return end
     local version = self.tab
     if GameVersion.VERSIONS[version] then
       if self.ready[version] then self:play(version) else self:_romAction(version) end
@@ -5306,20 +5408,12 @@ function RomImporter:gamepadpressed(_, button)
       end
       return
     elseif action == "b" then
-      if self._bugModal then self:_closeBugPanel(); return end
+      -- B leaves a popup the way Escape does (keypressed): a pad-only
+      -- console had no way out but the pointer.
+      if self:_dismissPopup() then return end
       if self.tab == "online" then
         local okOnline, OnlinePanel = pcall(require, "src.import.OnlinePanel")
         if okOnline and OnlinePanel.back(self) then return end
-      end
-      if self._boxPrompt then require("src.import.BoxPrompt").close(self, false); return
-      elseif self._indexPrompt then self._indexPrompt = nil; self:_disarmTextInput(); return
-      elseif self._rename then self._rename = nil; self:_disarmTextInput(); return
-      elseif self._profileRenamePrompt then self._profileRenamePrompt = nil; self:_disarmTextInput(); return
-      elseif self._profileSavePrompt then self._profileSavePrompt = nil; self:_disarmTextInput(); return
-      elseif self._settingsText then self._settingsText = nil; self:_disarmTextInput(); return
-      -- B leaves Settings the way Escape does (keypressed): a pad-only
-      -- console had no way out but the pointer.
-      elseif self._settings then self:_closeSettings(); return
       end
     elseif button == "dpup" or action == "dpup" then
       if okKit then Kit.navigate("up") end
@@ -5342,20 +5436,10 @@ function RomImporter:gamepadpressed(_, button)
           self._padCursor.x, self._padCursor.y)
       end
     elseif action == "b" then
-      if self._bugModal then self:_closeBugPanel(); return end
+      if self:_dismissPopup() then return end
       if self.tab == "online" then
         local okOnline, OnlinePanel = pcall(require, "src.import.OnlinePanel")
         if okOnline and OnlinePanel.back(self) then return end
-      end
-      if self._boxPrompt then require("src.import.BoxPrompt").close(self, false); return
-      elseif self._indexPrompt then self._indexPrompt = nil; self:_disarmTextInput(); return
-      elseif self._rename then self._rename = nil; self:_disarmTextInput(); return
-      elseif self._profileRenamePrompt then self._profileRenamePrompt = nil; self:_disarmTextInput(); return
-      elseif self._profileSavePrompt then self._profileSavePrompt = nil; self:_disarmTextInput(); return
-      elseif self._settingsText then self._settingsText = nil; self:_disarmTextInput(); return
-      -- B leaves Settings the way Escape does (keypressed): a pad-only
-      -- console had no way out but the pointer.
-      elseif self._settings then self:_closeSettings(); return
       end
     elseif button == "dpup" or button == "dpdown"
         or button == "dpleft" or button == "dpright" then
@@ -5516,11 +5600,29 @@ function RomImporter:reimport(version)
   if self.workState == "working" or self._inboxJob then return end
   if not self.ready[version] then return end
   self.ready[version] = false
+  self._reimportFrom = self._reimportFrom or {}
+  self._reimportFrom[version] = true
   self.returning[version] = false
   self.chooseVersion = version
   if self.baseRomDiscovery then
     self.baseRoms[version] = nil
     self:_queueBaseRomScan()
+  end
+end
+
+-- Whether the import that reimport() set aside is still on disk to go back to.
+function RomImporter:canKeepImport(version)
+  return self._reimportFrom ~= nil and self._reimportFrom[version] == true
+    and self.importing ~= version
+end
+
+function RomImporter:keepImport(version)
+  if not self:canKeepImport(version) then return end
+  self._reimportFrom[version] = nil
+  self.ready[version] = RomImporter.isReady(version)
+  if self.workState == "error" and self.errorVersion == version then
+    self.workState = nil
+    self.errorVersion = nil
   end
 end
 
@@ -5594,17 +5696,30 @@ end
 -- routes every non-delete action through a disarm).
 local DELETE_CONFIRM_SECONDS = 4
 
+local function armExpired(arm)
+  -- breaking a cart's seal explains itself in a paragraph first
+  return love.timer.getTime() - arm.t
+    > (arm.kind == "seal" and 20 or DELETE_CONFIRM_SECONDS)
+end
+
 function RomImporter:pressDelete(kind, id, version, commit)
   local a = self._confirmDelete
   self._confirmDelete = nil
   if a ~= nil and a.kind == kind and a.id == id and a.version == version
-      and (love.timer.getTime() - a.t) <= DELETE_CONFIRM_SECONDS then
+      and not armExpired(a) then
     commit()
     return true
   end
   self._confirmDelete = { kind = kind, id = id, version = version,
     t = love.timer.getTime() }
   return false
+end
+
+-- The button reads "Sure?" for as long as this is set, so it has to go when
+-- the window does: a late press would only arm it again and look ignored.
+function RomImporter:_expireDeleteArm()
+  local a = self._confirmDelete
+  if a and armExpired(a) then self._confirmDelete = nil end
 end
 
 -- Drain one frame's queued launcher actions; LauncherView.update hands the
@@ -5767,7 +5882,7 @@ function RomImporter:_beginImporterImport(importerId)
       end, picked) then
     return
   end
-  picked(chooseImporterFile(desc.name, formats))
+  HostPicker.finish(picked, chooseImporterFile(desc.name, formats))
 end
 
 function RomImporter:_runImporter(importerId, path)
@@ -6044,11 +6159,14 @@ function RomImporter:_toggleSkinUrlFocus()
   end
 end
 
+function RomImporter:_setSkinUrl(text)
+  self.skinUrl = utf8Cap(tostring(text or ""):gsub("%s", ""), MAX_SKIN_URL)
+end
+
 function RomImporter:_pasteSkinUrl()
   local ok, text = pcall(love.system.getClipboardText)
   if ok and type(text) == "string" then
-    self.skinUrl = utf8Cap((self.skinUrl or "") .. text:gsub("%s", ""),
-      MAX_SKIN_URL)
+    self:_setSkinUrl((self.skinUrl or "") .. text)
   end
 end
 
@@ -6498,7 +6616,7 @@ function RomImporter:chooseSkin()
       end, picked) then
     return
   end
-  picked(chooseSkinZip())
+  HostPicker.finish(picked, chooseSkinZip())
 end
 
 function RomImporter:_toggleFindSearchFocus()
@@ -6936,6 +7054,17 @@ function RomImporter:keypressed(key)
       if Kit.VirtualKeyboard.keypressed(key) then return end
     end
   end
+  if self:_loaderUp() then
+    if key == "escape" then self:_cancelBusy()
+    elseif key == "up" or key == "down" or key == "left" or key == "right" then
+      self._ringArmed = true
+      if okKit then Kit._ringShown = true end
+    elseif (key == "return" or key == "kpenter" or key == "space")
+        and self._ringArmed and okKit and Kit.focusId == "loader:cancel" then
+      Kit.activateFocused()
+    end
+    return
+  end
   if self._boxPrompt then
     local prompt = self._boxPrompt
     if key == "backspace" then prompt.text = utf8Back(prompt.text)
@@ -6955,15 +7084,9 @@ function RomImporter:keypressed(key)
   if self._profileSavePrompt then
     if key == "backspace" then
       self._profileSavePrompt.text = utf8Back(self._profileSavePrompt.text or "")
+      self._profileSavePrompt.error = nil
     elseif key == "return" or key == "kpenter" then
-      local txt = self._profileSavePrompt and self._profileSavePrompt.text
-      if txt and txt ~= "" then
-        local LauncherMods = require("src.mods.LauncherMods")
-        LauncherMods.saveProfile(txt)
-        self._profileSavePrompt = nil
-        self:_disarmTextInput()
-        if self._refreshMods then self:_refreshMods() end
-      end
+      self:_commitProfileSave()
     elseif key == "escape" then
       self._profileSavePrompt = nil
       self:_disarmTextInput()
@@ -6973,16 +7096,9 @@ function RomImporter:keypressed(key)
   if self._profileRenamePrompt then
     if key == "backspace" then
       self._profileRenamePrompt.text = utf8Back(self._profileRenamePrompt.text or "")
+      self._profileRenamePrompt.error = nil
     elseif key == "return" or key == "kpenter" then
-      local txt = self._profileRenamePrompt and self._profileRenamePrompt.text
-      local old = self._profileRenamePrompt and self._profileRenamePrompt.oldName
-      if txt and txt ~= "" and old then
-        local LauncherMods = require("src.mods.LauncherMods")
-        LauncherMods.renameProfile(old, txt)
-        self._profileRenamePrompt = nil
-        self:_disarmTextInput()
-        if self._refreshMods then self:_refreshMods() end
-      end
+      self:_commitProfileRename()
     elseif key == "escape" then
       self._profileRenamePrompt = nil
       self:_disarmTextInput()
@@ -7162,11 +7278,11 @@ function RomImporter:keypressed(key)
     end
     return
   end
+  if key == "escape" and self:_dismissPopup() then return end
   if key == "escape" and self.tab == "online" then
     local okOnline, OnlinePanel = pcall(require, "src.import.OnlinePanel")
     if okOnline and OnlinePanel.back(self) then return end
   end
-  if self.workState == "working" then return end
   if self._flex and (key == "q" or key == "e") then
     local okKit, Kit = pcall(require, "src.ui.kit.Kit")
     local modal = require("src.import.LauncherView").modalKey(self)
@@ -7182,6 +7298,8 @@ function RomImporter:keypressed(key)
     return
   end
   if key == "return" or key == "space" or key == "kpenter" then
+    -- a popup covers the game Enter would start
+    if require("src.import.LauncherView").modalKey(self) ~= nil then return end
     -- Enter acts on the visible game tab: Play if its ROM is ready, otherwise
     -- open its picker.  The mods tab has no keyboard action.
     local version = self.tab
@@ -7410,6 +7528,22 @@ function RomImporter:_cartFillFailed(msg)
   job.stage = "next"
 end
 
+-- Stops the whole queue, not only the mod it had got to.
+function RomImporter:_cancelCartFill()
+  local job = self._cartFill
+  if not job then return end
+  local ModUpdate = require("src.mods.ModUpdate")
+  if job.fetch and job.fetch.job then
+    require("src.net.Fetch").release(job.fetch.job)
+  end
+  if self._modInstall then
+    ModUpdate.cancelDownloadZip(self._modInstall.h)
+    self._modInstall = nil
+  end
+  self:_cartFillFailed("was not installed: the download was cancelled")
+  self:_finishCartFill()
+end
+
 function RomImporter:_finishCartFill()
   local job = self._cartFill
   self._cartFill = nil
@@ -7500,6 +7634,7 @@ function RomImporter:_pumpCartFill()
     self:_beginModInstall({
       modId = row.id, name = row.id, release = job.release,
       verb = "Installed", notice = "cart", sha256 = row.pin.sha256,
+      cancel = function() self:_cancelCartFill() end,
       done = function(ok, text)
         if ok then
           job.installed = job.installed + 1
@@ -7548,10 +7683,18 @@ end
 
 local function cartModRows(imp, version)
   local LauncherMods = require("src.mods.LauncherMods")
-  local rows, kept = LauncherMods.list(version) or {}, {}
-  for _, row in ipairs(rows) do
+  local rows, kept, at = LauncherMods.list(version) or {}, {}, {}
+  for i, row in ipairs(rows) do
+    at[row] = i
     if row.targetsHere ~= false then kept[#kept + 1] = row end
   end
+  -- The cart freezes the order these come in as its load order, so it has to
+  -- be the order they load in now, not the list's own sorting by id.
+  table.sort(kept, function(a, b)
+    local x, y = a.loadRank or math.huge, b.loadRank or math.huge
+    if x ~= y then return x < y end
+    return at[a] < at[b]
+  end)
   return kept
 end
 
@@ -7615,6 +7758,41 @@ end
 function RomImporter:_cancelCartSave()
   self._cartSave = nil
   self:_disarmTextInput()
+end
+
+-- Both profile prompts refuse a name that is taken: saving over a profile, or
+-- giving two the same name, loses one of them.
+function RomImporter:_commitProfileSave()
+  local st = self._profileSavePrompt
+  if not st or (st.text or "") == "" then return end
+  local LauncherMods = require("src.mods.LauncherMods")
+  if LauncherMods.profileExists(st.text) then
+    st.error = Strings("A profile with that name already exists.")
+    return
+  end
+  LauncherMods.saveProfile(st.text)
+  self._profileSavePrompt = nil
+  self:_disarmTextInput()
+  self:_refreshMods()
+end
+
+function RomImporter:_commitProfileRename()
+  local st = self._profileRenamePrompt
+  if not st or not st.oldName or (st.text or "") == "" then return end
+  local ok, why = require("src.mods.LauncherMods").renameProfile(st.oldName, st.text)
+  if not ok and why == "taken" then
+    st.error = Strings("A profile with that name already exists.")
+    return
+  end
+  self._profileRenamePrompt = nil
+  self:_disarmTextInput()
+  self:_refreshMods()
+end
+
+function RomImporter:_setCartTitle(text)
+  self._cartSave.text = utf8Cap(tostring(text or ""),
+    require("src.carts.CartManifest").MAX_TITLE)
+  self._cartSave.error = nil
 end
 
 function RomImporter:_commitCartSave()
@@ -7906,6 +8084,14 @@ local MAX_SLOT_LABEL = 24
 local MAX_INDEX_URL = 200
 local MAX_FIND_QUERY = 48
 
+-- A profile name from the on-screen keyboard: the same limit as a typed one,
+-- and a new answer clears what was wrong with the last.
+function RomImporter:_setPromptText(prompt, text)
+  if not prompt then return end
+  prompt.text = utf8Cap(tostring(text or ""), MAX_SLOT_LABEL)
+  prompt.error = nil
+end
+
 -- Mobile LOVE only delivers love.textinput while setTextInput(true) is armed,
 -- and arming it is also what raises the soft keyboard, so a cabled USB
 -- keyboard is just as dead without it (#578).  Every site that opens one of
@@ -8020,17 +8206,16 @@ function RomImporter:textinput(text)
   end
   if self._profileSavePrompt then
     self._profileSavePrompt.text = utf8Cap((self._profileSavePrompt.text or "") .. text, MAX_SLOT_LABEL)
+    self._profileSavePrompt.error = nil
     return
   end
   if self._profileRenamePrompt then
     self._profileRenamePrompt.text = utf8Cap((self._profileRenamePrompt.text or "") .. text, MAX_SLOT_LABEL)
+    self._profileRenamePrompt.error = nil
     return
   end
   if self._cartSave then
-    local CartManifest = require("src.carts.CartManifest")
-    self._cartSave.text =
-      utf8Cap(self._cartSave.text .. text, CartManifest.MAX_TITLE)
-    self._cartSave.error = nil
+    self:_setCartTitle(self._cartSave.text .. text)
     return
   end
   if self._settingsText then
@@ -8905,7 +9090,14 @@ function RomImporter:_modGithubAction(id, action)
       { force = action ~= "versions" }),
   }
   self:_setBusy(action == "versions" and Strings("Loading versions")
-    or Strings("Checking for updates"), row.name)
+    or Strings("Checking for updates"), row.name, function()
+      if not self._modCheck then return end
+      if self._modCheck.h.job then
+        require("src.net.Fetch").release(self._modCheck.h.job)
+      end
+      self._modCheck = nil
+      self:_clearBusy()
+    end)
 end
 
 -- Drive the in-flight per-mod release check.  Called from _pumpModInfoFetch's
@@ -9025,7 +9217,16 @@ function RomImporter:_beginModInstall(spec)
       release.zip.size),
   }
   self:_setBusy(Strings("Downloading %s", tostring(spec.name or spec.modId)),
-    "v" .. tostring(release.version or "?"))
+    "v" .. tostring(release.version or "?"),
+    spec.cancel or function() self:_cancelModInstall() end)
+end
+
+function RomImporter:_cancelModInstall()
+  local job = self._modInstall
+  if not job then return end
+  self._modInstall = nil
+  require("src.mods.ModUpdate").cancelDownloadZip(job.h)
+  self:_modInstallFailed(job.spec, Strings("Download cancelled."))
 end
 
 function RomImporter:_modInstallFailed(spec, msg)
@@ -9167,7 +9368,15 @@ function RomImporter:_beginCartInstall(entry, spec)
     h = ModUpdate.beginDownloadZip(release.zip.url, tmpName, release.zip.size),
   }
   self:_setBusy(Strings("Downloading %s", tostring(entry.title or entry.id)),
-    "v" .. tostring(release.version or entry.version or "?"))
+    "v" .. tostring(release.version or entry.version or "?"),
+    function() self:_cancelCartInstall() end)
+end
+
+function RomImporter:_cancelCartInstall()
+  local job = self._cartInstall
+  if not job then return end
+  require("src.mods.ModUpdate").cancelDownloadZip(job.h)
+  self:_cartInstallFailed(Strings("Download cancelled."), job)
 end
 
 function RomImporter:_cartInstallFailed(msg, job)
@@ -9361,6 +9570,8 @@ end
 function RomImporter:_startDepPull(dep)
   if not dep or not dep.github then return end
   self._depPullState = self._depPullState or {}
+  local running = self._depPullState[dep.id]
+  if running and running.stage ~= "done" and running.stage ~= "error" then return end
   local hFetch = require("src.mods.ModUpdate").beginFetchReleases(dep.github, dep.id, { force = true })
   self._depPullState[dep.id] = {
     dep = dep,
@@ -9369,13 +9580,32 @@ function RomImporter:_startDepPull(dep)
   }
 end
 
--- Pump all in-flight dependency pulls
+-- The release a dependency pull should install: the newest one the dependent
+-- mod accepts, not simply the newest one.
+local function dependencyRelease(releases, range)
+  local ModUpdate = require("src.mods.ModUpdate")
+  if type(range) ~= "string" or range == "" then
+    return ModUpdate.pickBest(releases)
+  end
+  local Semver = require("src.mods.Semver")
+  local fits = {}
+  for _, rel in ipairs(releases) do
+    if Semver.satisfies(rel.version, range) then fits[#fits + 1] = rel end
+  end
+  local best = ModUpdate.pickBest(fits)
+  if best then return best end
+  return nil, Strings("No release fits the version this mod needs (%s).", range)
+end
+
+-- Pump all in-flight dependency pulls.  Runs from update(), not from the
+-- window that started them, so closing that window does not strand a download.
 function RomImporter:_pumpDepPulls()
   if not self._depPullState then return end
   local ModUpdate = require("src.mods.ModUpdate")
   local LauncherMods = require("src.mods.LauncherMods")
 
   for depId, state in pairs(self._depPullState) do
+    local was = state.stage
     if state.stage == "fetching" then
       local done, releases, err = ModUpdate.pumpFetchReleases(state.fetchHandle)
       if done then
@@ -9383,9 +9613,12 @@ function RomImporter:_pumpDepPulls()
           state.stage = "error"
           state.err = err or "No downloadable releases found on GitHub"
         else
-          local rel = releases[1]
+          local rel, noFit = dependencyRelease(releases, state.dep and state.dep.range)
           local tooLarge = rel and LauncherMods.nxReleaseTooLarge(depId, rel)
-          if not rel or not rel.zip or not rel.zip.url then
+          if noFit then
+            state.stage = "error"
+            state.err = noFit
+          elseif not rel or not rel.zip or not rel.zip.url then
             state.stage = "error"
             state.err = "Latest release has no downloadable .zip asset"
           elseif tooLarge then
@@ -9413,7 +9646,8 @@ function RomImporter:_pumpDepPulls()
             state.stage = "done"
             pcall(self._refreshMods, self)
             if self._modDepResolver and self._modDepResolver.targetMod then
-              local updated = LauncherMods.checkDependencies(self._modDepResolver.targetMod)
+              local updated = LauncherMods.checkDependencies(
+                self._modDepResolver.targetMod, nil, self._modDepResolver.version)
               self._modDepResolver = updated
             end
           else
@@ -9421,6 +9655,17 @@ function RomImporter:_pumpDepPulls()
             state.err = tostring(versionRes or "Installation failed")
           end
         end
+      end
+    end
+    -- The window shows its own outcome; with it closed the panel has to.
+    if state.stage ~= was and not self._modDepResolver then
+      local name = tostring(state.dep and state.dep.name or depId)
+      if state.stage == "done" then
+        self.modNotice = { ok = true,
+          text = Strings("Installed %s %s", name, tostring(state.targetVersion or "")) }
+      elseif state.stage == "error" then
+        self.modNotice = { ok = false,
+          text = Strings("Could not install %s: %s", name, tostring(state.err)) }
       end
     end
   end
@@ -9732,8 +9977,21 @@ function RomImporter:_finishUpdateAll(cancelled)
     end
   end
   local LauncherMods = require("src.mods.LauncherMods")
+  local off = {}
+  for _, m in ipairs(self.mods or {}) do
+    if type(m.enabledByVersion) == "table" then
+      off[m.id] = true
+      for _, on in pairs(m.enabledByVersion) do
+        if on then off[m.id] = false break end
+      end
+    end
+  end
   for _, id in ipairs(job.updatedIds or {}) do
-    local ok, depCheck = pcall(LauncherMods.checkDependencies, { id = id })
+    -- a mod that is switched off misses nothing it needs right now
+    local ok, depCheck
+    if not off[id] then
+      ok, depCheck = pcall(LauncherMods.checkDependencies, { id = id })
+    end
     if ok and depCheck and depCheck.hasIssues then
       self._modDepResolver = depCheck
       break
@@ -9893,8 +10151,16 @@ function RomImporter:_refreshFind(force, opts)
     return
   end
   -- One in-flight refresh at a time: a second Refresh press while the first
-  -- is running would double-count every row into the merge.
-  if self._findFetch then return end
+  -- is running would double-count every row into the merge.  One that is
+  -- already reading a different set of indexes has to be followed by another,
+  -- or an index added meanwhile never shows up.
+  local feeds = {}
+  for i, source in ipairs(sources) do feeds[i] = tostring(source.feed) end
+  feeds = table.concat(feeds, "\n")
+  if self._findFetch then
+    self._findFetch.again = self._findFetch.feeds ~= feeds
+    return
+  end
   local handles = {}
   for i, source in ipairs(sources) do
     handles[i] = { source = source,
@@ -9902,7 +10168,7 @@ function RomImporter:_refreshFind(force, opts)
   end
   local quiet = (opts and opts.quiet) == true
   self._findFetch = {
-    handles = handles, force = force == true, quiet = quiet,
+    handles = handles, force = force == true, quiet = quiet, feeds = feeds,
     mods = {}, seen = {}, cats = {}, catSeen = {}, errs = {},
     carts = {}, cartSeen = {}, bases = {}, baseSeen = {},
     stale = false, oldest = nil, at = 1,
@@ -9910,7 +10176,12 @@ function RomImporter:_refreshFind(force, opts)
   if force == true and not quiet then
     self:_setBusy(Strings("Fetching mod index"),
       #sources == 1 and (sources[1].label or sources[1].feed)
-        or Strings("%d indexes", #sources))
+        or Strings("%d indexes", #sources),
+      -- the listing goes on loading behind the page
+      function()
+        if self._findFetch then self._findFetch.quiet = true end
+        self:_clearBusy()
+      end)
   end
 end
 
@@ -10012,7 +10283,12 @@ function RomImporter:_pumpFindFetch()
   end
   self.findPage = 1
   self._findFetch = nil
-  self:_clearBusy()
+  -- a quiet refresh never raised the loader, so the one up is not its own
+  if not f.quiet then self:_clearBusy() end
+  if f.again then
+    self.findLoaded = false
+    self:_ensureFind()
+  end
 end
 
 -- Clearing rebinds used to live here, behind a button on the game panel.  It
@@ -10103,15 +10379,9 @@ end
 function RomImporter:_findInstalledMap()
   if self:findingCarts() then return self:_findInstalledCarts() end
   if self.findInstalled then return self.findInstalled end
-  local LauncherMods = require("src.mods.LauncherMods")
-  if self.mods then
-    self.findInstalled = {}
-    for _, m in ipairs(self.mods) do
-      self.findInstalled[m.id] = m.version or true
-    end
-  else
-    self.findInstalled = LauncherMods.installedVersions() or {}
-  end
+  -- Not self.mods: that is the list the MODS tab is showing, which leaves out
+  -- other games' mods and, under a cart, lists pins that are not on disk.
+  self.findInstalled = require("src.mods.LauncherMods").installedVersions() or {}
   return self.findInstalled
 end
 

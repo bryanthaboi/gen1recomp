@@ -679,6 +679,11 @@ function HostShell.httpDownload(url, absPath, userAgent, accept, maxTime, etagPa
     if not status and (noise or ""):match("%S") then
       return nil, fetchError(url, nil, noise)
     end
+    -- The status arrives with the headers, so a transfer that then ran out of
+    -- time or lost its connection still reports 200 beside half a file.  The
+    -- body goes to `absPath`; what is left on the pipe is curl's own account.
+    local cutOff = (tostring(body or "") .. "\n" .. tostring(noise or "")):match("curl: %(%d+%)[^\r\n]*")
+    if cutOff then return nil, fetchError(url, nil, cutOff) end
     return true
   end
   if not haveBridge() then

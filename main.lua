@@ -943,7 +943,7 @@ local function startLaunchRequest(request)
   end
 
   local function bootShortcut()
-    if request.slot then LaunchOptions.selectSlot(version, request.slot) end
+    if request.slot then LaunchOptions.selectSlot(version, request.slot, cartId) end
     launchedIntoGame = true
     bootGame(version, cartId)
   end

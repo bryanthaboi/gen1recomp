@@ -655,11 +655,15 @@ local function textField(imp, x, y, w, h, key, rawText, placeholder, focused, ac
             elseif imp._rename and key:find("rename") then
               imp._rename.text = newText
             elseif imp._profileRenamePrompt and key:find("profren") then
-              imp._profileRenamePrompt.text = newText
+              imp:_setPromptText(imp._profileRenamePrompt, newText)
             elseif imp._profileSavePrompt and key:find("profsave") then
-              imp._profileSavePrompt.text = newText
+              imp:_setPromptText(imp._profileSavePrompt, newText)
             elseif imp._settingsText and key:find("settext") then
               imp._settingsText.text = newText
+            elseif imp._cartSave and key:find("cartsave") then
+              imp:_setCartTitle(newText)
+            elseif key == "skins-url" then
+              imp:_setSkinUrl(newText)
             elseif imp.tab == "find" then
               imp.findQuery = newText
               if imp._refreshFind then imp:_refreshFind() end
@@ -1428,7 +1432,10 @@ local function profileState(imp)
     local SaveData = require("src.core.SaveData")
     local options = SaveData.loadOptions()
     local list, cur = LauncherMods.getProfiles(options)
-    imp._profileCache = { options = options, list = list, active = cur }
+    -- names only: these options are as old as the cache, and saving them would
+    -- undo everything written since (new save slots included)
+    imp._profileCache = { list = list, active = cur,
+      nextName = LauncherMods.freeProfileName(options) }
   end
   return imp._profileCache
 end
@@ -1445,7 +1452,7 @@ local function buildModScopeRow(imp, x, y, w, m)
   -- Dedicated Profile control section (cycle button + gear icon button) on right side of Scope Bar
   local activeProf = profileState(imp).active
   local isCompact = (w < math.floor(500 * m.s))
-  local nameText = tostring(activeProf or "Default")
+  local nameText = tostring(activeProf or Strings("Custom"))
   local profLabel = isCompact and nameText or Strings("Profile: %s", nameText)
   local profW = Kit.textWidth("micro", profLabel) + math.floor(20 * m.s)
   local gearW = h
@@ -1594,6 +1601,18 @@ end
 
 local function setPage(imp, key, v)
   imp._pages[key] = v
+end
+
+-- A popup's page belongs to what it is showing: `owner` is the state table the
+-- popup was opened with, so opening it on something else starts at page one.
+local function popupPage(imp, key, owner)
+  local owners = imp._pageOwners or {}
+  imp._pageOwners = owners
+  if owners[key] ~= owner then
+    owners[key] = owner
+    setPage(imp, key, 1)
+  end
+  return page(imp, key)
 end
 
 local function drawCheck(x, y, size, color)
@@ -1988,6 +2007,7 @@ local function romModel(imp, version, info, ready, locked)
   local baseRom = imp.baseRoms and imp.baseRoms[version]
   local scanning = imp.baseRomDiscovery and imp.baseRomScan
     and imp.baseRomScan.state ~= "done"
+  local canKeep = not ready and imp.canKeepImport and imp:canKeepImport(version)
   local busyText = imp.inboxJobText and imp:inboxJobText()
   if importing and (imp.workState == "working" or imp.workState == "complete") then
     return { state = imp.status or Strings("Importing"),
@@ -2004,30 +2024,36 @@ local function romModel(imp, version, info, ready, locked)
     -- "Import failed with no explanation" report).
     return { state = Strings("Import failed"),
       detail = imp.detail or Strings("That ROM could not be imported."),
-      label = importLabel, enabled = true }
+      label = importLabel, enabled = true, canKeep = canKeep }
   elseif ready then
     return { label = Strings("Re-import ROM"), enabled = true }
   elseif notice then
     return { state = Strings("No ROM imported"),
       detail = ((notice.status or "") .. " " .. (notice.detail or ""))
         :gsub("^%s+", ""):gsub("%s+$", ""),
-      label = importLabel, enabled = true }
+      label = importLabel, enabled = true, canKeep = canKeep }
   elseif baseRom then
     local revision = baseRom.revision and (" rev " .. baseRom.revision) or ""
     return { state = Strings("Compatible ROM found"),
       detail = Strings("Found in baseroms/: %s (SHA-1%s)",
         baseRom.name, revision),
-      label = Strings("Import detected ROM"), enabled = true }
+      label = Strings("Import detected ROM"), enabled = true, canKeep = canKeep }
   elseif scanning then
     return { state = Strings("Checking baseroms..."),
       detail = imp.baseRomDirHint and Strings("Looking in %s", imp.baseRomDirHint)
         or Strings("Looking for compatible ROMs in baseroms/."),
-      label = Strings("Import ROM"), enabled = false }
+      label = Strings("Import ROM"), enabled = false, canKeep = canKeep }
   elseif imp.returning[version] then
     return { state = Strings("Update required"),
       detail = Strings("This build needs a few more things from your ")
         .. info.label .. Strings(" ROM. Re-import to continue."),
       label = Strings("Re-import ROM"), enabled = true }
+  end
+  if canKeep then
+    return { state = Strings("Re-import ROM"),
+      detail = Strings("Your current game stays as it is until a new ROM is accepted. ")
+        .. dropHint,
+      label = importLabel, enabled = true, canKeep = true }
   end
   if gen == 4 or gen == 5 then
     local required = version == "soulsilver" and Strings("Use a clean 128 MiB English SoulSilver .nds file (USA or Europe).")
@@ -2052,8 +2078,13 @@ LauncherView._romModel = romModel
 local function romAction(imp, version, mdl)
   if not mdl.enabled then return nil end
   return function()
-    if imp.ready[version] then imp:reimport(version)
-    else imp:choose(version) end
+    -- "Import failed" on a game that still plays: its button is Import ROM,
+    -- so it has to ask for one and not just take Play away.
+    if imp.ready[version] then
+      imp:reimport(version)
+      if not mdl.state then return end
+    end
+    imp:choose(version)
   end
 end
 
@@ -2096,10 +2127,19 @@ local function buildRomCard(imp, x, y, w, m, version, mdl, maxH)
     Kit.progress(x + pad, cy + (m.btnH - math.floor(10 * m.s)) / 2, iw,
       math.floor(10 * m.s), mdl.progress)
   elseif hasButton then
-    btn(imp, x + pad, cy, iw, m.btnH, "rom-" .. version, mdl.label, {
+    local bw, gap = iw, math.floor(8 * m.s)
+    if mdl.canKeep then bw = math.floor((iw - gap) / 2) end
+    btn(imp, x + pad, cy, bw, m.btnH, "rom-" .. version, mdl.label, {
       kind = "accent", enabled = mdl.enabled,
       action = romAction(imp, version, mdl),
     })
+    if mdl.canKeep then
+      btn(imp, x + pad + bw + gap, cy, iw - bw - gap, m.btnH, "keep-" .. version,
+        Strings("Keep current game"), {
+          kind = "ghost",
+          action = function() imp:keepImport(version) end,
+        })
+    end
   end
   return h
 end
@@ -4403,7 +4443,8 @@ local function buildPrompt(imp, m, spec)
   end
   cy = cy + m.btnH + math.floor(8 * m.s)
   if spec.footnote then
-    Kit.text("micro", spec.footnote, px + pad, cy, PAL.muted)
+    Kit.text("micro", Kit.ellipsize("micro", spec.err or spec.footnote, inner),
+      px + pad, cy, spec.err and PAL.red or PAL.muted)
   end
 end
 
@@ -4495,7 +4536,7 @@ end
 -- A body of text, paginated rather than scrolled (release notes, mod
 -- descriptions).  Long-form text is the one place a scrollbar was genuinely
 -- convenient, so the pager here moves a LINE window instead of a row window.
-local function buildTextModal(imp, m, key, title, body, closeFn)
+local function buildTextModal(imp, m, key, title, body, closeFn, owner)
   local pad = math.floor(18 * m.s)
   local w = math.floor(520 * m.s)
   local h = math.floor(math.min(m.H - 2 * m.pad, 460 * m.s))
@@ -4515,9 +4556,9 @@ local function buildTextModal(imp, m, key, title, body, closeFn)
   local lineH = Kit.textHeight("small")
   local perPage = math.max(1, math.floor(bodyH / lineH))
   local lines = Kit.wrapLines("small", body, pw - 2 * pad) or { "" }
-  local first, last, cur = Kit.pageBounds(page(imp, key), #lines, perPage)
-  setPage(imp, key, cur)
-  setPage(imp, key, Kit.wheelPage(px, cy, pw, bodyH, cur, #lines, perPage))
+  local first, last, cur = Kit.pageBounds(popupPage(imp, key, owner), #lines, perPage)
+  -- the pager below is drawn from `cur` and has the last word on the page
+  cur = Kit.wheelPage(px, cy, pw, bodyH, cur, #lines, perPage)
   for i = first, last do
     Kit.text("small", lines[i], px + pad, cy + (i - first) * lineH, PAL.detail)
   end
@@ -4564,10 +4605,10 @@ local function buildVersionsModal(imp, m)
     - pagerH - math.floor(8 * m.s)
   local perPage = Kit.rowsThatFit(listH, rowH, gap, 1, 12)
   local n = #v.releases
-  local first, last, cur = Kit.pageBounds(page(imp, "versions"), n, perPage)
-  setPage(imp, "versions", cur)
-  setPage(imp, "versions",
-    Kit.wheelPage(px, cy, pw, listH, cur, n, perPage))
+  local first, last, cur = Kit.pageBounds(
+    popupPage(imp, "versions", imp._modVersions), n, perPage)
+  -- the pager below is drawn from `cur` and has the last word on the page
+  cur = Kit.wheelPage(px, cy, pw, listH, cur, n, perPage)
 
   for i = first, last do
     local rel = v.releases[i]
@@ -4621,7 +4662,7 @@ local function buildSingleProfileActionsModal(imp, m)
 
   local LauncherMods = require("src.mods.LauncherMods")
   local prof = profileState(imp)
-  local options, profiles = prof.options, prof.list
+  local profiles = prof.list
 
   local pad = math.floor(18 * m.s)
   local w = math.min(math.floor(380 * m.s), m.w - 2 * m.pad)
@@ -4634,7 +4675,7 @@ local function buildSingleProfileActionsModal(imp, m)
       label = Strings("Duplicate profile"),
       kind = "accent",
       action = function()
-        LauncherMods.duplicateProfile(pName, options)
+        LauncherMods.duplicateProfile(pName)
         imp._singleProfileActions = nil
         if imp._refreshMods then imp:_refreshMods() end
       end
@@ -4656,7 +4697,7 @@ local function buildSingleProfileActionsModal(imp, m)
       keepArm = true,
       action = function()
         imp:pressDelete("profile", pName, nil, function()
-          LauncherMods.deleteProfile(pName, options)
+          LauncherMods.deleteProfile(pName)
           imp._singleProfileActions = nil
           if imp._refreshMods then imp:_refreshMods() end
         end)
@@ -4695,7 +4736,7 @@ end
 local function buildProfilesModal(imp, m)
   local LauncherMods = require("src.mods.LauncherMods")
   local prof = profileState(imp)
-  local options, profiles, active = prof.options, prof.list, prof.active
+  local profiles, active = prof.list, prof.active
 
   local pad = math.floor(18 * m.s)
   local w = math.min(math.floor(460 * m.s), m.w - 2 * m.pad)
@@ -4720,7 +4761,7 @@ local function buildProfilesModal(imp, m)
     Strings("+ Create New Profile"), {
       kind = "accent", font = "small",
       action = function()
-        imp._profileSavePrompt = { text = "PROFILE " .. tostring(#profiles + 1) }
+        imp._profileSavePrompt = { text = prof.nextName }
         imp:_armTextInput(imp._profileSavePrompt.text)
       end,
     })
@@ -4767,7 +4808,7 @@ local function buildProfilesModal(imp, m)
           kind = "good", font = "micro",
           enabled = not imp.safeMode,
           action = function()
-            LauncherMods.applyProfile(p.name, options)
+            LauncherMods.applyProfile(p.name)
             if imp._refreshMods then imp:_refreshMods() end
           end,
         })
@@ -6055,10 +6096,6 @@ local function buildDepResolverModal(imp, m)
     imp._depScrollOffset = clamp(imp._depScrollOffset or 0, 0, scrollMax)
   end
 
-  -- Pump active in-flight pulls
-  if imp._pumpDepPulls then
-    imp:_pumpDepPulls()
-  end
 
   -- Clipped vertical scroll container
   Kit.pushClip(px + pad, cy, pw - 2 * pad, listH)
@@ -6117,22 +6154,27 @@ local function buildDepResolverModal(imp, m)
       end
       Kit.text("micro", statusText, ix, ry + math.floor(8 * m.s) + Kit.textHeight("small") + math.floor(2 * m.s), statusCol)
 
+      local pState = imp._depPullState and imp._depPullState[dep.id]
+
       -- Repo source line or Conflict reason
       local repoLine
-      if dep.status == "conflict" or dep.kind == "conflict" then
+      local repoCol = PAL.muted
+      if pState and pState.stage == "error" and dep.status ~= "satisfied" then
+        repoLine = tostring(pState.err or Strings("Download failed"))
+        repoCol = PAL.red
+      elseif dep.status == "conflict" or dep.kind == "conflict" then
         repoLine = Strings("Listed as incompatible with ") .. tostring(res.targetMod.name or res.targetMod.id)
       elseif dep.github then
         repoLine = Strings("Source: github.com/") .. dep.github
       else
         repoLine = Strings("Source: Unknown (no repo listed)")
       end
-      Kit.text("micro", repoLine, ix, ry + math.floor(8 * m.s) + Kit.textHeight("small") + Kit.textHeight("micro") + math.floor(4 * m.s), PAL.muted)
+      Kit.text("micro", Kit.ellipsize("micro", repoLine, innerW - math.floor(210 * m.s)),
+        ix, ry + math.floor(8 * m.s) + Kit.textHeight("small") + Kit.textHeight("micro") + math.floor(4 * m.s), repoCol)
 
       -- Action buttons right cluster (vertically centered inside card)
       local ly = ry + math.floor((rowH - chipH) / 2)
       local place = Layout.rightCluster(ix, innerW, math.floor(8 * m.s))
-
-      local pState = imp._depPullState and imp._depPullState[dep.id]
 
       if pState and pState.stage ~= "done" and pState.stage ~= "error" then
         local label = Strings("Pulling...")
@@ -6154,9 +6196,12 @@ local function buildDepResolverModal(imp, m)
           kind = "warn", font = "small",
           enabled = not imp.safeMode,
           action = function()
+            -- off everywhere the check looked: with no game named that is every
+            -- game, and the shared flag alone loses to the per-game switches
             local LauncherMods = require("src.mods.LauncherMods")
-            LauncherMods.setEnabled(dep.id, false, imp.modScope)
-            dep.status = "disabled"
+            if LauncherMods.setAllEnabled({ dep.id }, false, res.version) then
+              dep.status = "disabled"
+            end
             if imp._refreshMods then imp:_refreshMods() end
           end,
         })
@@ -6756,7 +6801,8 @@ local function buildModals(imp, m)
     return true
   end
   if Kit.FileBrowser and Kit.FileBrowser.active then
-    Kit.FileBrowser.draw(m)
+    local clicked = Kit.FileBrowser.draw(m)
+    if clicked then queueAction(imp, "file-browser", clicked) end
     return true
   end
   if imp._boxPrompt then
@@ -6777,17 +6823,8 @@ local function buildModals(imp, m)
       key = "profren", modal = "_profileRenamePrompt", title = Strings("Rename profile"),
       hint = Strings("Enter a new name for this profile:"),
       text = imp._profileRenamePrompt.text or "", okLabel = Strings("Save"),
-      commit = function()
-        local txt = imp._profileRenamePrompt and imp._profileRenamePrompt.text
-        local old = imp._profileRenamePrompt and imp._profileRenamePrompt.oldName
-        if txt and txt ~= "" and old then
-          local LauncherMods = require("src.mods.LauncherMods")
-          LauncherMods.renameProfile(old, txt)
-          imp._profileRenamePrompt = nil
-          imp:_disarmTextInput()
-          if imp._refreshMods then imp:_refreshMods() end
-        end
-      end,
+      err = imp._profileRenamePrompt.error,
+      commit = function() imp:_commitProfileRename() end,
       cancel = function()
         imp._profileRenamePrompt = nil
         imp:_disarmTextInput()
@@ -6801,16 +6838,8 @@ local function buildModals(imp, m)
       key = "profsave", modal = "_profileSavePrompt", title = Strings("Save mod profile"),
       hint = Strings("Enter a name for this mod profile:"),
       text = imp._profileSavePrompt.text or "", okLabel = Strings("Save"),
-      commit = function()
-        local txt = imp._profileSavePrompt and imp._profileSavePrompt.text
-        if txt and txt ~= "" then
-          local LauncherMods = require("src.mods.LauncherMods")
-          LauncherMods.saveProfile(txt)
-          imp._profileSavePrompt = nil
-          imp:_disarmTextInput()
-          if imp._refreshMods then imp:_refreshMods() end
-        end
-      end,
+      err = imp._profileSavePrompt.error,
+      commit = function() imp:_commitProfileSave() end,
       cancel = function()
         imp._profileSavePrompt = nil
         imp:_disarmTextInput()
@@ -6867,7 +6896,8 @@ local function buildModals(imp, m)
   if imp._modConfirm then buildConfirmModal(imp, m) return true end
   if imp._idSyncResult then
     buildTextModal(imp, m, "idsync-result", imp._idSyncResult.title,
-      imp._idSyncResult.body, function() imp._idSyncResult = nil end)
+      imp._idSyncResult.body, function() imp._idSyncResult = nil end,
+      imp._idSyncResult)
     return true
   end
   if imp._appPatchNotes then
@@ -6891,7 +6921,7 @@ local function buildModals(imp, m)
     if body == "" then body = Strings("(No release notes.)") end
     buildTextModal(imp, m, "release-notes",
       "v" .. tostring(n.version) .. Strings(" notes"), body,
-      function() imp._modReleaseNotes = nil end)
+      function() imp._modReleaseNotes = nil end, imp._modReleaseNotes)
     return true
   end
   if imp._findDetails then
@@ -7100,6 +7130,20 @@ function LauncherView.draw(imp)
   Toast.occlude(imp)
   require("src.import.BoxUI").occludeToast(imp)
 
+  -- While the loader is up nothing under it may take a click, an Enter or the
+  -- wheel, popups included.  Those lower the shield for themselves, so the
+  -- input is put away until the loader draws rather than only shielded.
+  local spec = loaderSpec(imp)
+  local heldClick, heldActivate = Kit.mouseClicked, Kit._activateId
+  if spec then
+    Kit.mouseClicked, Kit._activateId, Kit.wheelY = false, nil, 0
+    if imp._loaderFocus == nil then imp._loaderFocus = Kit.focusId or false end
+  elseif imp._loaderFocus ~= nil then
+    -- hand the ring back to the control that started the work
+    Kit.focusId = imp._loaderFocus or nil
+    imp._loaderFocus = nil
+  end
+
   Theme.field()
   if imp._themeVideo then imp._themeVideo:draw() end
 
@@ -7135,7 +7179,7 @@ function LauncherView.draw(imp)
   end
   imp._modalUpNow = mkey ~= nil
   if imp._modalUpNow then imp:_blurPanelFields() end
-  Kit.blockClicks = imp._modalUpNow or Transition.active()
+  Kit.blockClicks = imp._modalUpNow or Transition.active() or spec ~= nil
 
   local step = Kit.scrollStep(m.s)
   do
@@ -7190,7 +7234,6 @@ function LauncherView.draw(imp)
   endModalDraw(m)
   if held then imp[held.key] = nil end
 
-  local spec = loaderSpec(imp)
   Toast.draw(imp, m, contentY + math.floor(8 * m.s), spec ~= nil
     or (Kit.VirtualKeyboard and Kit.VirtualKeyboard.active)
     or (Kit.FileBrowser and Kit.FileBrowser.active) or false)
@@ -7199,6 +7242,8 @@ function LauncherView.draw(imp)
   -- The loader sits above everything, including modals: it is the one thing
   -- that must never be clicked around.
   if spec then
+    Kit.mouseClicked, Kit._activateId = heldClick, heldActivate
+    Kit.resetNav()
     if Loader.overlay(m, spec) and spec.onCancel then
       queueAction(imp, "loader-cancel", spec.onCancel)
     end
