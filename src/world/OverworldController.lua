@@ -7054,4 +7054,11 @@ function OverworldState:captureSave(save)
   save.player.surfing = self.player.surfing and true or false
 end
 
+-- This module outlives a session that returns to the launcher in-process, and
+-- setMap reuses self.player.  releaseSession frees the sheets that player
+-- draws from, so the next session has to build its own (#3233).
+Assets.register({
+  release = function() OverworldState.player = nil end,
+})
+
 return OverworldState
