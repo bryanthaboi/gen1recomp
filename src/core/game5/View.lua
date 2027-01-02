@@ -326,6 +326,7 @@ local function inventory(g)
     local path="a/0/8/8"
     g.bagArt={bg=Art.screen(g.cart,path,6,7,8,{opaque=true}),slot=Art.screen(g.cart,path,17,23,8)}
   end
+  g.buttons=g.buttons or Buttons.new(g.cart,g.font)
   local a,id=g.bagArt,g.items[g.cursor]
   lg.setColor(white)
   lg.draw(a.bg)
