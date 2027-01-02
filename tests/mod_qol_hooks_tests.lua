@@ -323,6 +323,34 @@ do
   gold:update(0)
   check(gold.moveIndex == 1,
     "Gold still takes the vertical direction when horizontal opposites cancel")
+  pressed, moveCount, gold.moveIndex = { up = true, down = true }, 4, 1
+  gold:update(0)
+  check(gold.moveIndex == 1,
+    "Gold UP+DOWN cancel instead of wrapping the move list")
+
+  local gen1Pressed, gen1MoveCount = { up = true, down = true }, 4
+  local gen1 = setmetatable({
+    phase = "moveSelect", moveIndex = 1, frame = 0,
+    player = { curMoves = {} },
+    tickFx = function() end,
+    game = {
+      save = { options = { battleLayout = "wide" } },
+      input = {
+        wasPressed = function(_, key)
+          if type(gen1Pressed) == "table" then return gen1Pressed[key] == true end
+          return key == gen1Pressed
+        end,
+      },
+    },
+  }, { __index = BattleState })
+  for i = 1, gen1MoveCount do gen1.player.curMoves[i] = {} end
+  gen1:update(0)
+  check(gen1.moveIndex == 1,
+    "wide moveSelect UP+DOWN cancel instead of wrapping the move list")
+  gen1.phase, gen1.mimicIndex, gen1.mimicMoves = "mimicSelect", 1, gen1.player.curMoves
+  gen1:update(0)
+  check(gen1.mimicIndex == 1,
+    "wide mimicSelect UP+DOWN cancel instead of wrapping the copy list")
   unsub()
   pressed, gold.moveIndex = "right", 1
   gold:update(0)

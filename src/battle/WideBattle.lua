@@ -468,9 +468,6 @@ function WideBattle.zones()
   return { { colors = false, x = 0, y = 0, w = w, h = h } }
 end
 
--- 2x2 move-grid navigation: each direction moves one cell in that direction
--- and holds at the edge or an empty slot.  LEFT/RIGHT change the column and
--- UP/DOWN change the row; neither wraps or toggles to the opposite side.
 function WideBattle.moveGridIndex(index, count, direction)
   if count < 1 then return nil end
   local row = math.floor((index - 1) / 2)
@@ -494,10 +491,6 @@ function WideBattle.moveGridIndex(index, count, direction)
   return other <= count and other or index
 end
 
--- the slot a directional press selects, or nil when none was pressed (the
--- caller then runs its normal list navigation / A / B / SELECT handling).
--- Opposite directions on the same axis cancel out, so a left+right chord
--- (or a neutral pad reporting both) leaves the cursor where it is.
 function WideBattle.navigate(index, count, input)
   local left, right = input:wasPressed("left"), input:wasPressed("right")
   local up, down = input:wasPressed("up"), input:wasPressed("down")
@@ -506,6 +499,9 @@ function WideBattle.navigate(index, count, input)
   end
   if up ~= down then
     return WideBattle.moveGridIndex(index, count, up and "up" or "down")
+  end
+  if left or right or up or down then
+    return index
   end
   return nil
 end

@@ -30,7 +30,6 @@ T.eq(WideBattle.moveGridIndex(3, 3, "right"), 3,
 T.eq(WideBattle.moveGridIndex(1, 0, "right"), nil,
   "an empty move list has nothing to navigate")
 
--- a direction moves one cell and holds at the edge instead of toggling back
 T.eq(WideBattle.moveGridIndex(1, 4, "left"), 1,
   "LEFT at the left edge holds the cursor")
 T.eq(WideBattle.moveGridIndex(2, 4, "right"), 2,
@@ -59,13 +58,13 @@ T.eq(WideBattle.navigate(2, 4, pressing("right")), 2,
   "navigate holds at the edge")
 T.eq(WideBattle.navigate(1, 4, pressing("a")), nil,
   "navigate leaves A / B / SELECT to the battle engine")
-T.eq(WideBattle.navigate(2, 4, pressing("left", "right")), nil,
+T.eq(WideBattle.navigate(2, 4, pressing("left", "right")), 2,
   "LEFT+RIGHT cancel on the horizontal axis")
-T.eq(WideBattle.navigate(3, 4, pressing("up", "down")), nil,
+T.eq(WideBattle.navigate(3, 4, pressing("up", "down")), 3,
   "UP+DOWN cancel on the vertical axis")
 T.eq(WideBattle.navigate(3, 4, pressing("left", "right", "up")), 1,
   "a cancelled horizontal chord still lets the vertical direction through")
-T.eq(WideBattle.navigate(2, 4, pressing("left", "right", "up", "down")), nil,
+T.eq(WideBattle.navigate(2, 4, pressing("left", "right", "up", "down")), 2,
   "opposite directions on both axes leave the cursor untouched")
 
 -- animation frames shift as one rigid group toward the side they play on
