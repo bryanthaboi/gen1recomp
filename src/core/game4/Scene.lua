@@ -640,7 +640,7 @@ function Scene:draw(map, x, z, characters, time, escalatorFrame, door)
   local entry = kind and self.lighting:at(kind, photo and photo.seconds)
   self.light = entry -- a film keeps the light of the map
   local y = focus and focus.y or not focus and not restX and hero and hero.y or self:height(map,x,z,hero and hero.floor)
-  if not photo then y = self.trail:height(time, x, y, z, self.lifting) end
+  if not photo then y = self.trail:height(time, x, y, z, self.climbing) end
   local ride = map == AzaleaGym.map and self.world.ride
   local quake = self.world.quake
   local cx = x * 16 + 8 + (camera.x or 0) + (quake and quake.x or 0)

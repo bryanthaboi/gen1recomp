@@ -1084,7 +1084,7 @@ function Game4:field()
     local m=self.motion
     local escalator=m and m.escalator and m:escalatorFrame()
     self.scene.passage=m and type(m.camera)=="function" and m or nil
-    self.scene.lifting=m and m.ladder and m.entering
+    self.scene.climbing=m and m.ladder and m.entering
     local function paint(layer)
       self.fieldHost=layer
       DSPipelines.draw(self,self.scene,function()
@@ -1099,7 +1099,7 @@ function Game4:field()
       self.layer=nil
       paint()
     else FieldLayer.draw(self,self.scene.zoom,self.options,false,paint) end
-    self.scene.passage,self.scene.lifting=nil,nil
+    self.scene.passage,self.scene.climbing=nil,nil
   end
   love.graphics.push("all")
   love.graphics.scale(2)
