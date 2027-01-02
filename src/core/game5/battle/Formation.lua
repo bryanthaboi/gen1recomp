@@ -113,6 +113,7 @@ local function fall(b)
       elseif not b.fallen[mon] then
         b:notify(mon,0,{kind="faint",target=mon})
         b.fallen[mon]=true
+        Rules.side(b,mon).fell=b.turn
         if side==b.enemies then table.insert(b.owed,mon) end
       end
     end
@@ -137,7 +138,10 @@ end
 local function send(b,side,lane,mon,left,reason)
   local old,i=at(b,side,lane)
   local previous=left or old and Events.leaving(b,old)
-  if old then b.stages[old],b.lanes[old]={},nil end
+  if old then
+    Rules.leave(b,old)
+    b.lanes[old]=nil
+  end
   side[i or #side+1],b.lanes[mon]=mon,lane
   if side==b.allies then
     b.hero,b.stages[mon],b.used[mon]=mon,{},true
@@ -174,6 +178,7 @@ end
 -- Everyone who stands beside each other comes out at once, with one line
 -- for each trainer.
 local function open(b)
+  Rules.hold(b)
   for _,side in ipairs({b.enemies,b.allies}) do
     for i=#side,1,-1 do table.remove(side,i) end
     local groups={}
@@ -229,15 +234,18 @@ local function open(b)
   end
   settle(b)
   b.hero,b.foe=b.allies[1],b.enemies[1]
+  Rules.arrive(b)
 end
 
 local function fill(b)
   Events.faints(b)
+  Rules.hold(b)
   for _,side in ipairs({b.enemies,b.allies}) do
     local left={}
     for i=#side,1,-1 do
       if side[i].hp==0 then
         left[b.lanes[side[i]]]=Events.leaving(b,side[i])
+        Rules.leave(b,side[i])
         b.fallen[side[i]]=nil
         b.lanes[table.remove(side,i)]=nil
       end
@@ -264,6 +272,7 @@ local function fill(b)
   end
   settle(b)
   b.hero,b.foe=b.allies[1],b.enemies[1]
+  Rules.arrive(b)
 end
 
 -- Bit 11 of the move flags marks distant targets (including pulses).
@@ -396,7 +405,7 @@ end
 local function forced(b,source)
   local slot=Rules.forced(b,source)
   if not slot then return end
-  local charge=b.stages[source].charge
+  local charge=b.stages[source].charge or b.stages[source].lock
   local action=order(b,source,nil,slot)
   if charge then action.lane,action.same=charge.lane,charge.same end
   action.forced=true
@@ -578,13 +587,42 @@ local function collect(b)
   return queue
 end
 
-local function act(b,action,flinch)
+-- Status moves for a whole side or the whole field only happen once.
+function Formation.once(source,move,choices)
+  if move.category~=0 or #choices<2 then return choices end
+  if move.target==6 or move.target==8 then return {source} end
+  if move.target~=11 then return choices end
+  return {choices[1]}
+end
+
+local act
+-- Pursuit strikes those who are called back before they are gone.
+local function chase(b,source)
+  local own=b.used[source]==true
+  for i=#(b.queue or {}),1,-1 do
+    local action=b.queue[i]
+    if action and action.move and action.move.effect==128 and (b.used[action.source]==true)~=own
+        and not action.same and action.lane==b.lanes[source] and source.hp>0 then
+      table.remove(b.queue,i)
+      b.fleeing=source
+      act(b,action)
+      b.fleeing=nil
+    end
+  end
+  if own then b.hero=source else b.foe=source end
+end
+
+function act(b,action)
   local source=action.source
   local lane=b.lanes[source]
   if not lane or source.hp==0 then return end
   local own=b.used[source]
   local friends,foes=own and b.allies or b.enemies,own and b.enemies or b.allies
   if own then b.hero=source else b.foe=source end
+  if action.switch then
+    chase(b,source)
+    if source.hp==0 then return end
+  end
   if action.switch and not own then AI.withdraw(b,source) end
   if action.switch and own and b.judge then b.judge.switches=b.judge.switches+1 end
   if action.switch then send(b,friends,lane,action.switch) return end
@@ -592,7 +630,7 @@ local function act(b,action,flinch)
   if action.item then AI.use(b,action) return end
   if action.run then if b:escape() then return "run" end return end
   if action.ball then if b:throwBall() then return "caught" end return end
-  if flinch[source] then b:notify(source,363) return end
+  if b.stages[source].startled then Rules.startle(b,source) return end
   if action.shift then
     local other=at(b,friends,2)
     if other then b.lanes[other]=lane end
@@ -614,8 +652,9 @@ local function act(b,action,flinch)
         for _,mon in ipairs(choices) do if position(foes,mon) then chosen=mon break end end
       end
     end
-    choices={chosen}
+    choices={Rules.redirect(b,source,chosen,move)}
   end
+  choices=Formation.once(source,move,choices)
   local stages=b.stages[source]
   if #choices==0 and (stages.recharge or stages.charge) then
     Rules.prepare(b,source,source,action.slot)
@@ -630,9 +669,9 @@ local function act(b,action,flinch)
     return
   end
   if #choices>1 and move.category~=0 then
-    local struck,landed=b:sweep(source,choices,action.slot)
-    for target in pairs(struck) do flinch[target]=true end
-    if stages.charge then stages.charge.lane,stages.charge.same=action.lane,action.same end
+    local _,landed=b:sweep(source,choices,action.slot)
+    local held=stages.charge or stages.lock
+    if held then held.lane,held.same=action.lane,action.same end
     if landed then Rules.finishMove(b,source,move) end
     return
   end
@@ -640,10 +679,10 @@ local function act(b,action,flinch)
   for i,target in ipairs(choices) do
     if own and not b.used[target] then b.foe=target
     elseif not own and b.used[target] then b.hero=target end
-    local stagger,hit=b:attack(source,target,action.slot,i>1,#choices>1)
-    if stagger then flinch[target]=true end
+    local _,hit=b:attack(source,target,action.slot,i>1,#choices>1)
     if hit then landed=true end
-    if stages.charge then stages.charge.lane,stages.charge.same=action.lane,action.same end
+    local held=stages.charge or stages.lock
+    if held then held.lane,held.same=action.lane,action.same end
     if source.hp==0 or not stages.action then break end
   end
   if #choices>1 and landed then Rules.finishMove(b,source,move) end
@@ -675,9 +714,10 @@ function Formation.play(b)
       Formation.announce(b,own,queue.places)
     end
     Events.turnStarted(b,queue)
-    local flinch={}
-    for _,action in ipairs(queue) do
-      local result=act(b,action,flinch)
+    b.queue,b.acting=queue,true
+    Rules.ready(b,queue)
+    while #queue>0 do
+      local result=act(b,table.remove(queue,1))
       if result then return result end
       Events.faints(b)
       fall(b)
@@ -703,6 +743,7 @@ function Formation.play(b)
       for i,mon in ipairs(team) do if i==1 or b.format~=3 then hit[#hit+1]=mon end end
     end
     Rules.fieldResidual(b,hit)
+    Rules.delayed(b)
     for _,team in ipairs({b.allies,b.enemies}) do
       for i,mon in ipairs(team) do
         if team==b.allies then b.hero=mon else b.foe=mon end
@@ -715,6 +756,7 @@ function Formation.play(b)
     share(b)
     Events.turnEnded(b)
     if not standing(b) then return "lose" end
+    b.acting=nil
     local result=fill(b)
     if result=="lose" then return result end
     if result=="win" then

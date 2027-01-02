@@ -75,7 +75,7 @@ function Data:move(id)
     local shown=self.cart.words and self.cart.words.moveAnims
     self.moves[id]={id=id,shown=shown and shown[id],name=self.text:get(203,id),kind=r.u8(0),typeName=self.text:get(199,r.u8(0)),category=r.u8(2),
       power=r.u8(3),accuracy=r.u8(4),pp=r.u8(5),priority=priority>=128 and priority-256 or priority,
-      flinch=r.u8(15),target=r.u8(20),stat=r.u8(21),change=r.u8(24),
+      crit=r.u8(14),flinch=r.u8(15),flags=r.size>35 and r.u32(32) or 0,target=r.u8(20),stat=r.u8(21),change=r.u8(24),
       effect=r.u16(16),ailment=r.u16(8),chance=r.u8(10),class=r.u8(1),hits=r.u8(7),
       minTurns=r.u8(12),maxTurns=r.u8(13),drain=r.u8(18),heal=r.u8(19),changes={}}
     local move=self.moves[id]
@@ -101,6 +101,11 @@ function Data:item(id)
   if not self.items[id] then
     local row=Binary.reader(self.cart:member("a/0/2/4",id))
     self.items[id]={id=id,effect=row.u8(2),amount=row.u8(3)}
+    if row.size>9 then
+      local item,gift=self.items[id],row.u16(8)%32
+      item.flung,item.fling=row.u8(5),row.u8(6)
+      item.gift,item.giftKind=row.u8(7),gift<17 and gift or nil
+    end
   end
   return self.items[id]
 end

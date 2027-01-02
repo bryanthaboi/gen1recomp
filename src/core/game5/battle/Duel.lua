@@ -121,6 +121,7 @@ local function clear(b)
       if side[i].hp==0 then
         gone[side]=gone[side] or {}
         gone[side][b.lanes[side[i]]]=Events.leaving(b,side[i])
+        Rules.leave(b,side[i])
         b.lanes[table.remove(side,i)]=nil
       end
     end
@@ -133,6 +134,7 @@ local function front(b)
 end
 
 local function fill(b)
+  Rules.hold(b)
   local gone=clear(b)
   while true do
     local mine,theirs=vacant(b,b.allies,b.p.party),vacant(b,b.enemies,b.foes)
@@ -152,6 +154,7 @@ local function fill(b)
   end
   Formation.settle(b)
   front(b)
+  Rules.arrive(b)
 end
 
 local function verdict(b)
@@ -328,6 +331,7 @@ local function rest(b)
     for i,mon in ipairs(team) do if i==1 or b.format~=3 then hit[#hit+1]=mon end end
   end
   Rules.fieldResidual(b,hit)
+  Rules.delayed(b)
   for _,team in ipairs(sides) do
     for i,mon in ipairs(team) do
       if team==b.allies then b.hero=mon else b.foe=mon end
@@ -343,9 +347,10 @@ local function turn(b)
   local queue,quit=collect(b)
   if not queue then return quit,true end
   Events.turnStarted(b,queue)
-  local flinch={}
-  for _,action in ipairs(queue) do
-    Formation.act(b,action,flinch)
+  b.queue,b.acting=queue,true
+  Rules.ready(b,queue)
+  while #queue>0 do
+    Formation.act(b,table.remove(queue,1))
     Events.faints(b)
     Formation.fall(b)
     pivot(b)

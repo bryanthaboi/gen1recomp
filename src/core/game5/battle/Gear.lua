@@ -4,7 +4,11 @@ local DSHooks=require("src.mods.DSHooks")
 local Gear={}
 local floor=math.floor
 
+-- Moves can change, swap or suppress an Ability for one stay on the field.
 function Gear.ability(b,mon)
+  local stage=b.stages and b.stages[mon]
+  if stage and stage.suppressed then return 0 end
+  if stage and stage.ability then return stage.ability end
   if mon.ability and mon.ability~=0 then return mon.ability end
   local slots=b.data:personal(mon.id,mon.form).abilities
   if not slots then return 0 end
@@ -12,9 +16,41 @@ function Gear.ability(b,mon)
   return id and id~=0 and id or slots[1] or 0
 end
 
+-- Klutz, Embargo and Magic Room leave an item without its effect.
 function Gear.item(b,mon)
-  if not mon.item or mon.item==0 or Gear.ability(b,mon)==103 then return end
+  if not mon.item or mon.item==0 or b.magicRoom or Gear.ability(b,mon)==103 then return end
+  local stage=b.stages and b.stages[mon]
+  if stage and stage.embargo then return end
   return DSHooks.held(mon,b.data:item(mon.item))
+end
+
+-- Used up by its holder. Recycle and Harvest can bring it back.
+function Gear.spend(b,mon)
+  b.spent=b.spent or {}
+  b.spent[mon],mon.item=mon.item,nil
+  if b.stages[mon] then b.stages[mon].unburdened=true end
+end
+
+-- Gives an item to one that lost it, or takes it away with nil. Against a
+-- trainer everyone gets their own back after the battle.
+function Gear.hand(b,mon,id)
+  if b.trainer then
+    b.kept=b.kept or {}
+    if b.kept[mon]==nil then b.kept[mon]=mon.item or 0 end
+  end
+  if b.stages[mon] then b.stages[mon].unburdened=not id or nil end
+  mon.item=id
+end
+
+function Gear.restore(b)
+  for mon,id in pairs(b.kept or {}) do mon.item=id~=0 and id or nil end
+  b.kept=nil
+end
+
+-- Arceus's plates, Giratina's orb, Genesect's drives and mail stay put.
+function Gear.fixed(mon,id)
+  return id and (mon.id==493 and id>=298 and id<=313 or mon.id==487 and id==112
+    or mon.id==649 and id>=116 and id<=119 or id>=137 and id<=148) or false
 end
 
 local function choice(b,mon)
@@ -38,6 +74,7 @@ function Gear.stat(b,mon,i,value)
   local ability=Gear.ability(b,mon)
   if id==225 and (mon.id==380 or mon.id==381) and (i==5 or i==6) then value=floor(value*1.5) end
   if i==4 then
+    if ability==84 and b.stages[mon].unburdened and not mon.item then value=value*2 end
     if item and (item.effect==50 or item.effect>=117 and item.effect<=122) then value=floor(value/2) end
     if id==274 and mon.id==132 and not b.stages[mon].transformed then value=value*2 end
   elseif i==2 or i==5 then
@@ -67,7 +104,7 @@ function Gear.power(b,source,target,move,power,factor)
       power=power*1.5
       -- Rules.prepare clears this at the start of the next action.
       if stage and stage.action==move then stage.gemMove=move end
-      source.item=nil
+      Gear.spend(b,source)
     elseif item.effect>=126 and item.effect<=141 and itemType[item.effect-125]==move.kind
         or orb and orb[1]==item.id and (move.kind==15 or orb[2]==move.kind) then
       power=power*(100+item.amount)/100

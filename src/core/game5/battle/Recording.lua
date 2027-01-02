@@ -3,7 +3,7 @@
 -- client's actions in 0xC00 bytes and drops a record that overflows.
 local Species = require("src.core.game5.Species")
 local Random=require("src.core.game5.battle.Random")
-local Recording={version=1,limit=0xC00}
+local Recording={version=2,limit=0xC00}
 local Tape={}
 Tape.__index=Tape
 

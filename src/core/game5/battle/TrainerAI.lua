@@ -117,6 +117,7 @@ function AI.move(b,source,targets,owner)
       local legal=targets(move)
       local function damage(mon)
         local factor=Rules.multiplier(b,move,mon,source)
+        if Rules.useless(b,source,mon,move) then return 0 end
         local stab=(species.kind==move.kind or species.secondary==move.kind) and 1.5 or 1
         return move.power*factor*stab*math.min(100,move.accuracy>0 and move.accuracy or 100)/100
       end
