@@ -57,24 +57,29 @@ end
 -- A line scroll retains the preceding bottom line. A new page clears
 -- both lines. The final explicit page terminator adds no blank page.
 local function paginate(self,id)
-  local pages,lines = {},{}
+  local pages,typed,lines,kept = {},{},{},0
+  local function push()
+    pages[#pages+1],typed[#typed+1]=table.concat(lines,"\n"),kept
+    kept=0
+  end
   local whole = message(self,id,true)
   local raw = whole:gsub("[\r\n\f]+$","")
   for line,control in (raw.."\r"):gmatch("([^\r\n\f]*)([\r\n\f])") do
     for _,part in ipairs(self.game.hud.font:wrap(line,216)) do
-      if #lines==2 then pages[#pages+1]=table.concat(lines,"\n");lines={} end
+      if #lines==2 then push();lines={} end
       lines[#lines+1]=part
     end
     if control~="\n" then
-      pages[#pages+1]=table.concat(lines,"\n")
+      push()
       lines=control=="\f" and {lines[#lines]} or {}
+      kept=lines[1] and #lines[1]+1 or 0
     end
   end
-  return pages,whole~=raw
+  return pages,whole~=raw,typed
 end
 
-local function print(self,text)
-  self.line,self.shown,self.idle=text,0,nil
+local function print(self,text,shown)
+  self.line,self.shown,self.idle=text,shown or 0,nil
 end
 
 function Intro:isPrinting()
@@ -89,7 +94,7 @@ end
 
 local function speak(self,id)
   setMode(self,"oak")
-  self.pages,self.waits = paginate(self,id)
+  self.pages,self.waits,self.typed = paginate(self,id)
   self.page,self.id = 1,id
   if id<=5 then self.speech=DSSpeech.start(self.game) end
   if self.speech then self.speech:step(id,table.concat(self.pages,"\f")) end
@@ -224,7 +229,7 @@ local function advance(self)
   local id = self.id
   if self.page<#self.pages then
     self.page=self.page+1
-    print(self,self.pages[self.page])
+    print(self,self.pages[self.page],self.typed[self.page])
   elseif id<=5 then speak(self,6)
   elseif id==6 then speak(self,34)
   elseif id==34 then speak(self,35)

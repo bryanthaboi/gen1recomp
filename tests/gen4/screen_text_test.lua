@@ -72,6 +72,38 @@ T.eq(talk.marks,nil,"the last text's marks are gone")
 Game4.say(talk,"One\rTwo")
 T.eq(talk.more,false,"one that only stops has none")
 
+local function printed(game) return Font.cut(game.dialog,math.floor(game.textTime)) end
+local function nextPage(game) game.textTime=math.huge;game:advance("z") end
+local scroll=setmetatable({hud=talk.hud},Game4)
+Game4.say(scroll,"One\nTw\0042o\fThree\fFour\rFive\nSix")
+T.eq(printed(scroll),"","a message starts empty")
+nextPage(scroll)
+T.eq(scroll.dialog,"Tw\0042o\n\0042Three","a scroll keeps the lower line")
+T.eq(Font.plain(printed(scroll)),"Two\n","and doesn't print it again")
+T.eq(scroll:isPrinting(),true,"only the new line is printed")
+nextPage(scroll)
+T.eq(Font.plain(printed(scroll)),"Three\n","nor does a second scroll")
+nextPage(scroll)
+T.eq(Font.plain(printed(scroll)),"","a new page starts empty")
+nextPage(scroll)
+T.eq(scroll.dialog,nil,"the message ends")
+Game4.say(scroll,"Seven")
+T.eq(printed(scroll),"","and the next one starts empty")
+
+local Intro=require("src.core.game4.field.Intro")
+local oak=setmetatable({title={mode="tutorial",index=3},game={time=0,hud=talk.hud,audio={play=function() end},
+  effect=function() end,dialogue={message=function() return "One\nTwo\fThree\rFour" end}}},Intro)
+oak:action("z")
+T.eq(oak.line:sub(1,oak.shown),"","Oak's speech starts empty")
+oak.shown=#oak.line
+oak:action("z")
+T.eq(oak.line,"Two\nThree","his speech scrolls too")
+T.eq(oak.line:sub(1,oak.shown),"Two\n","without printing the line again")
+oak.shown=#oak.line
+oak:action("z")
+T.eq(oak.line,"Four","then a new page")
+T.eq(oak.shown,0,"which starts empty")
+
 local thin="\226\128\137"
 T.eq(reader({0x1e2,a,0xffff}):message(1,0,{},true),thin.."a","a figure's blank is kept")
 local glyphs={0x1de,0x1e2}
